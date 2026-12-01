@@ -92,6 +92,14 @@ type Engine struct {
 	active   [numStages][]system.Runner
 	editing  [numStages][]system.Runner
 	minLayer int16
+	// pauseAt is the stack index of the topmost scene with PauseTime, 0
+	// when there is none. realFrom and realEditFrom are, per stage, the
+	// index in active and editing from which the runners belong to that
+	// scene or one above it and see the unscaled delta (len when none
+	// does).
+	pauseAt      int
+	realFrom     [numStages]int
+	realEditFrom [numStages]int
 	// ticks counts the Updates, matching the schedule's tick index.
 	ticks uint64
 	// pending are map levels whose layers are spawned in the assets stage

@@ -217,3 +217,110 @@ func TestTickNoAllocsScaled(t *testing.T) {
 		t.Fatalf("allocs per tick at scale 0 = %v, want 0", n)
 	}
 }
+
+// spawnUnscaled spawns an entity playing the hero clip on real time.
+func spawnUnscaled(t *testing.T, e *Engine) ecs.Entity {
+	t.Helper()
+	en := spawnAnimated(t, e)
+	ecs.SetComp(e.World(), en, gfx.Unscaled{})
+	return en
+}
+
+// TestPauseTimeScene: a PauseTime scene stops the clock for what is under
+// it, keeps marked entities and Unscaled tweens moving, runs its own systems
+// on real time, and popping it restores the game's scale.
+func TestPauseTimeScene(t *testing.T) {
+	e := timeEngine(t, Config{})
+	stopped, marked := spawnAnimated(t, e), spawnUnscaled(t, e)
+	cursor := ecs.NewEntity1(e.World(), gfx.Transform{})
+	var rootDelta, pauseDelta time.Duration
+	e.AddSystem(StageSimulate, func(ctx *system.Context) { rootDelta = ctx.Time.Delta })
+	pause := NewScene("pause", SceneOptions{UpdateBelow: true, DrawBelow: true, PauseTime: true})
+	pause.AddSystem(StageSimulate, func(ctx *system.Context) { pauseDelta = ctx.Time.Delta })
+	e.SetTimeScale(0.5)
+	update(t, e, 2)
+
+	e.Push(pause)
+	update(t, e, 1)
+	tween.To(e.Tweens(), cursor, tween.Pos, gfx.Vec2{X: 100}, 1).Unscaled()
+	at, mt := animTime(e, stopped), animTime(e, marked)
+	update(t, e, 6)
+	if got := animTime(e, stopped); got != at {
+		t.Errorf("Animator under the pause scene moved from %v to %v", at, got)
+	}
+	if got := animTime(e, marked); got != mt+6*testTick {
+		t.Errorf("marked Animator.Time = %v, want %v (real time)", got, mt+6*testTick)
+	}
+	if got := posX(e, cursor); got < 9.9 || got > 10.1 {
+		t.Errorf("Unscaled tween x = %v after 6 real ticks, want 10", got)
+	}
+	if rootDelta != 0 || pauseDelta != testTick {
+		t.Errorf("deltas: root %v, pause scene %v; want 0 and %v", rootDelta, pauseDelta, testTick)
+	}
+	if e.Time().Scale != 0 || e.TimeScale() != 0.5 {
+		t.Errorf("effective scale %v, game scale %v; want 0 and 0.5", e.Time().Scale, e.TimeScale())
+	}
+
+	e.Pop()
+	update(t, e, 2)
+	if e.Time().Scale != 0.5 || rootDelta != testTick/2 {
+		t.Errorf("after Pop: scale %v, root delta %v; want 0.5 and %v", e.Time().Scale, rootDelta, testTick/2)
+	}
+	if got := animTime(e, stopped); got != at+testTick {
+		t.Errorf("Animator.Time = %v after Pop, want %v", got, at+testTick)
+	}
+	if got := animTime(e, marked); got != mt+8*testTick {
+		t.Errorf("marked Animator.Time = %v after Pop, want %v", got, mt+8*testTick)
+	}
+}
+
+// TestPauseTimeSceneBelow: a scene pushed over the pause scene also runs on
+// real time, and time stays stopped.
+func TestPauseTimeSceneBelow(t *testing.T) {
+	e := timeEngine(t, Config{})
+	var optsDelta time.Duration
+	opts := NewScene("options", SceneOptions{})
+	opts.AddSystem(StageSimulate, func(ctx *system.Context) { optsDelta = ctx.Time.Delta })
+	e.Push(NewScene("pause", SceneOptions{PauseTime: true}))
+	e.Push(opts)
+	update(t, e, 2)
+	if e.Time().Scale != 0 || optsDelta != testTick {
+		t.Errorf("scale %v, options delta %v; want 0 and %v", e.Time().Scale, optsDelta, testTick)
+	}
+}
+
+// TestUnscaledParticles: a marked emitter keeps simulating at scale 0.
+func TestUnscaledParticles(t *testing.T) {
+	e := timeEngine(t, Config{})
+	fx := spawnEmitter(t, e)
+	ecs.SetComp(e.World(), fx, gfx.Unscaled{})
+	e.SetTimeScale(0)
+	update(t, e, 10)
+	if p := ecs.GetComp[gfx.Particles](e.World(), fx); p.Live == 0 || p.Time < 0.16 {
+		t.Errorf("marked emitter: Live %d, Time %v after 10 ticks at scale 0; want it running", p.Live, p.Time)
+	}
+}
+
+func TestPauseTimeTickNoAllocs(t *testing.T) {
+	if testing.CoverMode() != "" || raceEnabled {
+		t.Skip("instrumentation allocates")
+	}
+	e := timeEngine(t, Config{})
+	spawnAnimated(t, e)
+	spawnUnscaled(t, e)
+	fx := spawnEmitter(t, e)
+	ecs.SetComp(e.World(), fx, gfx.Unscaled{})
+	spawnEmitter(t, e)
+	for i := range 10 {
+		en := ecs.NewEntity1(e.World(), gfx.Transform{Pos: gfx.Vec2{X: float32(i)}})
+		tween.To(e.Tweens(), en, tween.Pos, gfx.Vec2{X: 50}, 0.5).Repeat(-1).Yoyo().Unscaled()
+		tween.To(e.Tweens(), en, tween.Tint, gfx.RGBA(255, 255, 255, 0), 0.3).Repeat(-1)
+	}
+	pause := NewScene("pause", SceneOptions{UpdateBelow: true, DrawBelow: true, PauseTime: true})
+	pause.AddSystem(StageSimulate, func(*system.Context) {})
+	e.Push(pause)
+	update(t, e, 10)
+	if n := testing.AllocsPerRun(20, func() { e.Update() }); n != 0 {
+		t.Fatalf("allocs per tick under a PauseTime scene = %v, want 0", n)
+	}
+}

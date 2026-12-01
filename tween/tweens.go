@@ -113,13 +113,15 @@ func Sequence(tw *Tweens, ids ...ID) ID {
 	return ids[0]
 }
 
-// Update advances every tween by dt seconds, then runs the OnDone callbacks
-// of the tweens that finished. [System] calls it once per tick; call it
-// yourself only when driving a Tweens without the System. 0 allocations
-// once the pools have grown (callbacks aside).
-func (tw *Tweens) Update(dt float32) {
+// Update advances every tween by dt seconds (the scaled tick of the game
+// clock), the tweens started with [Builder.Unscaled] by unscaled seconds (the
+// real tick), then runs the OnDone callbacks of the tweens that finished.
+// [System] calls it once per tick; call it yourself only when driving a
+// Tweens without the System, with the same value twice if there is no time
+// scale. 0 allocations once the pools have grown (callbacks aside).
+func (tw *Tweens) Update(dt, unscaled float32) {
 	for _, p := range tw.order {
-		p.run(tw, dt)
+		p.run(tw, dt, unscaled)
 	}
 	tw.flush()
 }

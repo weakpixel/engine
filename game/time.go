@@ -28,7 +28,12 @@ func (e *Engine) TimeScale() float32 { return e.timeScale }
 // gfx.Time World resource. Read it; only the Engine writes it.
 func (e *Engine) Time() *gfx.Time { return &e.clock }
 
-// effectiveScale is the scale of the tick about to run.
+// effectiveScale is the scale of the tick about to run: the game's, times
+// the tool's, times 0 while a PauseTime scene is on the stack.
 func (e *Engine) effectiveScale() float32 {
-	return e.timeScale * e.toolTime.factor()
+	s := e.timeScale * e.toolTime.factor() // counts a tool step down either way
+	if e.pauseAt > 0 {
+		return 0
+	}
+	return s
 }

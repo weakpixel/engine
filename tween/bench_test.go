@@ -31,10 +31,10 @@ func BenchmarkTweens(b *testing.B) {
 }
 
 func benchUpdate(b *testing.B, tw *Tweens) {
-	tw.Update(1.0 / 60) // start them all
+	tw.Update(1.0/60, 1.0/60) // start them all
 	b.ReportAllocs()
 	for b.Loop() {
-		tw.Update(1.0 / 60)
+		tw.Update(1.0/60, 1.0/60)
 	}
 	if tw.Len() != 10_000 {
 		b.Fatalf("running %d", tw.Len())

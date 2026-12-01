@@ -18,6 +18,7 @@ var (
 	CID_SoundEmitter = ecs.RegisterComp[SoundEmitter]()
 	CID_Sprite       = ecs.RegisterComp[Sprite]()
 	CID_Transform    = ecs.RegisterComp[Transform]()
+	CID_Unscaled     = ecs.RegisterComp[Unscaled]()
 )
 
 func init() {
@@ -92,6 +93,15 @@ func init() {
 		RuntimeID: CID_Transform,
 		Schema:    s7,
 		Decode:    god.DecodeFunc[Transform](),
+	})
+	s8 := god.MustParseSchema(`{"type":"object"}`)
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "gfx",
+		Name:      "Unscaled",
+		GoType:    "github.com/weakpixel/engine/gfx.Unscaled",
+		RuntimeID: CID_Unscaled,
+		Schema:    s8,
+		Decode:    god.DecodeFunc[Unscaled](),
 	})
 	god.RegisterSchema(god.Schema{
 		SchemaMeta: god.SchemaMeta{Group: "gfx", Class: "AnimatedVisual"},

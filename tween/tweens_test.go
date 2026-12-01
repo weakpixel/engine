@@ -37,7 +37,7 @@ func posX(w *ecs.World, e ecs.Entity) float32 { return ecs.GetComp[gfx.Transform
 
 func ticks(tw *Tweens, n int) {
 	for range n {
-		tw.Update(step)
+		tw.Update(step, step)
 	}
 }
 
@@ -134,7 +134,7 @@ func TestOptions(t *testing.T) {
 			e := spawnAt(w, 3)
 			tc.start(tw, e)
 			if tc.ticks == 0 {
-				tw.Update(0)
+				tw.Update(0, 0)
 			}
 			ticks(tw, tc.ticks)
 			if got := posX(w, e); !near(got, tc.want) {
@@ -148,9 +148,9 @@ func TestStartValueReadAfterDelay(t *testing.T) {
 	w, tw := newTweens()
 	e := spawnAt(w, 0)
 	To(tw, e, Pos, gfx.Vec2{X: 10}, 1).Delay(0.25)
-	tw.Update(step)
+	tw.Update(step, step)
 	ecs.GetComp[gfx.Transform](w, e).Pos.X = 6 // game code moves it during the delay
-	tw.Update(step)                            // starts now, from 6
+	tw.Update(step, step)                      // starts now, from 6
 	ticks(tw, 4)
 	if got := posX(w, e); !near(got, 8) {
 		t.Fatalf("x = %v, want 8 (half way from 6 to 10)", got)
@@ -247,11 +247,11 @@ func TestOverwrite(t *testing.T) {
 	ticks(tw, 2)
 	other := To(tw, e, Rot, 1, 1).ID() // another lens: untouched
 	delayed := To(tw, e, Pos, gfx.Vec2{X: -100}, 1).Delay(0.25).ID()
-	tw.Update(step)
+	tw.Update(step, step)
 	if !tw.Running(old) {
 		t.Fatal("a delayed tween overwrote before it started")
 	}
-	tw.Update(step)
+	tw.Update(step, step)
 	if tw.Running(old) || !tw.Running(delayed) || !tw.Running(other) {
 		t.Fatalf("running old=%v new=%v other=%v; want only the old Pos tween killed",
 			tw.Running(old), tw.Running(delayed), tw.Running(other))
@@ -276,7 +276,7 @@ func TestOverwrite(t *testing.T) {
 	To(tw, e3, Pos, gfx.Vec2{X: 4}, 0.5).Relative().Additive()
 	for range 4 {
 		ecs.GetComp[gfx.Transform](w, e3).Pos.X += 1 // "physics"
-		tw.Update(step)
+		tw.Update(step, step)
 	}
 	if got := posX(w, e3); !near(got, 8) {
 		t.Errorf("additive plus game code = %v, want 8", got)
@@ -343,7 +343,7 @@ func TestDespawnOnDone(t *testing.T) {
 	if w.IsAlive(e) {
 		t.Error("entity still alive after applying the commands")
 	}
-	tw.Update(step) // a dead target is not a problem
+	tw.Update(step, step) // a dead target is not a problem
 }
 
 func TestDeadTargets(t *testing.T) {
@@ -358,14 +358,14 @@ func TestDeadTargets(t *testing.T) {
 	ticks(tw, 2)
 	w.DeleteEntity(deleted)
 	ecs.RemoveComp[gfx.Sprite](w, stripped)
-	tw.Update(step)
+	tw.Update(step, step)
 	if tw.Running(a) || tw.Running(b) || tw.Running(next) || called || tw.Len() != 0 {
 		t.Fatalf("running a=%v b=%v next=%v, called %v", tw.Running(a), tw.Running(b), tw.Running(next), called)
 	}
 	// A tween started on a dead entity is dropped, and nothing panics.
 	To(tw, deleted, Pos, gfx.Vec2{}, 1)
 	tw.Complete(To(tw, deleted, Pos, gfx.Vec2{}, 1).ID())
-	tw.Update(step)
+	tw.Update(step, step)
 	if tw.Len() != 0 {
 		t.Errorf("running %d, want 0", tw.Len())
 	}
@@ -407,7 +407,7 @@ func TestSwapRemoveKeepsIDs(t *testing.T) {
 		ids[i] = To(tw, e, Pos, gfx.Vec2{X: float32(i + 1)}, 1).ID()
 	}
 	tw.Kill(ids[0])
-	tw.Update(step) // removes row 0, moving the last row into it
+	tw.Update(step, step) // removes row 0, moving the last row into it
 	tw.Kill(ids[2])
 	tw.Complete(ids[3])
 	tw.Pause(ids[1], true)
@@ -441,7 +441,7 @@ func TestKillEntityKillLensClear(t *testing.T) {
 	called := false
 	To(tw, b, Pos, gfx.Vec2{}, 0).OnDone(func() { called = true })
 	tw.Clear()
-	tw.Update(step)
+	tw.Update(step, step)
 	if tw.Len() != 0 || tw.Running(rb) || called {
 		t.Fatalf("Clear left %d running, callback %v", tw.Len(), called)
 	}
@@ -463,5 +463,27 @@ func TestSystemUsesDelta(t *testing.T) {
 	NewSystem(tw).Run(&system.Context{World: w, Time: system.Time{Delta: 500 * time.Millisecond}})
 	if posX(w, e) != 5 {
 		t.Errorf("x = %v, want 5", posX(w, e))
+	}
+}
+
+// TestUnscaled: an Unscaled tween advances by the unscaled delta, the
+// others by the scaled one; System takes the unscaled one from gfx.Time.
+func TestUnscaled(t *testing.T) {
+	w, tw := newTweens()
+	scaled, real := spawnAt(w, 0), spawnAt(w, 0)
+	To(tw, scaled, Pos, gfx.Vec2{X: 8}, 1)
+	To(tw, real, Pos, gfx.Vec2{X: 8}, 1).Unscaled()
+	for range 4 {
+		tw.Update(0, step)
+	}
+	if posX(w, scaled) != 0 || !near(posX(w, real), 4) {
+		t.Fatalf("x = %v and %v after 4 ticks at scale 0, want 0 and 4", posX(w, scaled), posX(w, real))
+	}
+
+	ecs.SetResource(w, &gfx.Time{Unscaled: time.Second / 8})
+	sys := NewSystem(tw)
+	sys.Run(&system.Context{World: w, Time: system.Time{Delta: 0}})
+	if posX(w, scaled) != 0 || !near(posX(w, real), 5) {
+		t.Fatalf("System: x = %v and %v, want 0 and 5", posX(w, scaled), posX(w, real))
 	}
 }

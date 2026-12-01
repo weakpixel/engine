@@ -11,7 +11,7 @@ import (
 
 // SceneOptions say how a [Scene] affects the scenes below it on the stack.
 // The zero value is the pause/menu default: scenes below are frozen, get no
-// input and are not drawn.
+// input and are not drawn. Time keeps running unless PauseTime is set.
 type SceneOptions struct {
 	// UpdateBelow keeps the scenes below updating (their systems run) while
 	// this scene is on the stack.
@@ -26,6 +26,17 @@ type SceneOptions struct {
 	DrawBelow bool
 	// Layer is the lowest layer this scene draws on when DrawBelow is false.
 	Layer int16
+	// PauseTime stops the game clock while this scene is on the stack: the
+	// effective time scale is 0, so sprite clips, animated tiles,
+	// particles, tweens, the follow camera, the shader Time and the scenes
+	// below that keep updating (UpdateBelow) stand still. This scene and
+	// the scenes above it run on real time: their systems see the unscaled
+	// tick as ctx.Time.Delta. Entities with the gfx.Unscaled marker and
+	// tweens started with tween.Builder.Unscaled keep moving. Popping the
+	// scene restores the game's own scale ([Engine.SetTimeScale]). Off by
+	// default, so a gameplay scene pushed over a title screen does not
+	// stop time.
+	PauseTime bool
 }
 
 // Scene is one top-level screen of the game (title, gameplay, pause): its own

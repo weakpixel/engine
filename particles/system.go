@@ -32,8 +32,12 @@ import (
 // entity is deleted or loses the component, and its buffers are reused by
 // the next emitter. Run does not allocate once the pools exist.
 type System struct {
-	view    ecs.View2[gfx.Transform, gfx.Particles]
-	effects EffectStore
+	// Two views, so an emitter's delta comes from the view it is in, with
+	// no per-entity lookup: entities with the gfx.Unscaled marker are a
+	// separate set of archetypes and advance by the unscaled tick.
+	scaled   ecs.View2[gfx.Transform, gfx.Particles]
+	unscaled ecs.View3[gfx.Transform, gfx.Particles, gfx.Unscaled]
+	effects  EffectStore
 	// pools is indexed by Particles.Pool - 1. A free pool has the zero
 	// owner, which is never a live entity.
 	pools []*pool
@@ -43,11 +47,15 @@ type System struct {
 // NewSystem returns the system for w. effects resolves the components'
 // effect handles; take it from [EffectStoreOf].
 func NewSystem(w *ecs.World, effects EffectStore) *System {
-	return &System{view: ecs.NewView2[gfx.Transform, gfx.Particles](w), effects: effects}
+	return &System{
+		scaled:   ecs.NewView2[gfx.Transform, gfx.Particles](w, ecs.Without[gfx.Unscaled]()),
+		unscaled: ecs.NewView3[gfx.Transform, gfx.Particles, gfx.Unscaled](w),
+		effects:  effects,
+	}
 }
 
 // Run implements system.Runner: it advances every emitter by the tick's
-// delta. A zero delta (the game clock stands still) only keeps the pools:
+// delta, and those with the gfx.Unscaled marker by gfx.Time.Unscaled. A zero delta (the game clock stands still) only keeps the pools:
 // live particles stay where they are and no emitter spawns, because an
 // emitter's time would stay at 0 and burst every tick. A pending [Seek] in
 // the world replaces the tick with the seek.
@@ -57,8 +65,8 @@ func (s *System) Run(ctx *system.Context) {
 		s.seekTo(sk.Sec, float32(unscaledDelta(ctx).Seconds()))
 		return
 	}
-	dt := float32(ctx.Time.Delta.Seconds())
-	s.advance(dt, dt > 0)
+	dt, realDt := float32(ctx.Time.Delta.Seconds()), float32(unscaledDelta(ctx).Seconds())
+	s.advance(dt, realDt, false)
 }
 
 // unscaledDelta is the real tick: gfx.Time.Unscaled, or the context's delta
@@ -70,50 +78,60 @@ func unscaledDelta(ctx *system.Context) time.Duration {
 	return ctx.Time.Delta
 }
 
-// advance runs one tick of dt for every emitter. With step false it only
-// keeps the pools alive (a paused simulation).
-func (s *System) advance(dt float32, step bool) {
-	for ent, comps := range s.view.Each() {
-		t, c := comps.Unpack()
-		eff, state := s.effects.Lookup(c.Effect)
-		if state != asset.Ready || len(eff.Emitters) == 0 {
-			continue // nothing to play; an unseen pool is released
-		}
-		n := len(eff.Emitters)
-		p := s.poolOf(ent, c.Pool)
-		switch {
-		case p == nil:
-			c.Pool, p = s.acquire(ent)
-			s.restart(p, ent, c, eff)
-		case len(p.lanes) != n:
-			s.restart(p, ent, c, eff) // the file gained or lost emitters
-		}
-		p.seen = true
-		if !step {
-			continue
-		}
-		seed := seedOf(c, ent)
-		live, done := 0, true
-		for i, l := range p.lanes {
-			if c.Time == 0 {
-				l.time = 0 // the game rewound the effect to replay it
-			}
-			resolved := Resolve(&eff.Emitters[i], c)
-			em := &resolved
-			if key := cycleOf(em); l.cycle != key {
-				l.cycle = key
-				l.grow(capacityOf(em))
-				l.reset(laneSeed(seed, i))
-			}
-			l.step(c.Stop, em, t, dt)
-			live += len(l.ps)
-			done = done && l.done
-		}
-		c.Time = p.lanes[0].time
-		c.Live = uint16(min(live, math.MaxUint16))
-		c.Done = done
+// advance runs one tick for every emitter: dt for the scaled ones, realDt
+// for the unscaled ones. An emitter whose delta is 0 only keeps its pool
+// alive (a paused simulation), unless force is set (a seek to 0 shows the
+// start of the cycle).
+func (s *System) advance(dt, realDt float32, force bool) {
+	for ent, c := range s.scaled.Each() {
+		s.play(ent, c.Comp1, c.Comp2, dt, force || dt > 0)
+	}
+	for ent, c := range s.unscaled.Each() {
+		s.play(ent, c.Comp1, c.Comp2, realDt, force || realDt > 0)
 	}
 	s.sweep()
+}
+
+// play runs one tick of dt for the emitter of ent. With step false it only
+// keeps the pool alive.
+func (s *System) play(ent ecs.Entity, t *gfx.Transform, c *gfx.Particles, dt float32, step bool) {
+	eff, state := s.effects.Lookup(c.Effect)
+	if state != asset.Ready || len(eff.Emitters) == 0 {
+		return // nothing to play; an unseen pool is released
+	}
+	n := len(eff.Emitters)
+	p := s.poolOf(ent, c.Pool)
+	switch {
+	case p == nil:
+		c.Pool, p = s.acquire(ent)
+		s.restart(p, ent, c, eff)
+	case len(p.lanes) != n:
+		s.restart(p, ent, c, eff) // the file gained or lost emitters
+	}
+	p.seen = true
+	if !step {
+		return
+	}
+	seed := seedOf(c, ent)
+	live, done := 0, true
+	for i, l := range p.lanes {
+		if c.Time == 0 {
+			l.time = 0 // the game rewound the effect to replay it
+		}
+		resolved := Resolve(&eff.Emitters[i], c)
+		em := &resolved
+		if key := cycleOf(em); l.cycle != key {
+			l.cycle = key
+			l.grow(capacityOf(em))
+			l.reset(laneSeed(seed, i))
+		}
+		l.step(c.Stop, em, t, dt)
+		live += len(l.ps)
+		done = done && l.done
+	}
+	c.Time = p.lanes[0].time
+	c.Live = uint16(min(live, math.MaxUint16))
+	c.Done = done
 }
 
 // seekTo restarts every emitter and simulates sec seconds in steps of the
@@ -123,21 +141,28 @@ func (s *System) seekTo(sec, dt float32) {
 	if dt > 0 {
 		steps = min(int(sec/dt+0.5), maxSeekSteps)
 	}
-	for ent, comps := range s.view.Each() {
-		_, c := comps.Unpack()
-		c.Time, c.Done = 0, false
-		if p := s.poolOf(ent, c.Pool); p != nil {
-			seed := seedOf(c, ent)
-			for i, l := range p.lanes {
-				l.reset(laneSeed(seed, i))
-			}
-		}
+	for ent, c := range s.scaled.Each() {
+		s.rewind(ent, c.Comp2)
+	}
+	for ent, c := range s.unscaled.Each() {
+		s.rewind(ent, c.Comp2)
 	}
 	for range steps {
-		s.advance(dt, true)
+		s.advance(dt, dt, true)
 	}
 	if steps == 0 {
-		s.advance(0, true)
+		s.advance(0, 0, true)
+	}
+}
+
+// rewind puts an emitter back at the start of its cycle, for a seek.
+func (s *System) rewind(ent ecs.Entity, c *gfx.Particles) {
+	c.Time, c.Done = 0, false
+	if p := s.poolOf(ent, c.Pool); p != nil {
+		seed := seedOf(c, ent)
+		for i, l := range p.lanes {
+			l.reset(laneSeed(seed, i))
+		}
 	}
 }
 
