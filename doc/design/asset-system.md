@@ -21,7 +21,7 @@ The facades inline to the generic calls: `Get` costs the same and stays 0 allocs
 ## Authored data
 
 Levels and prefabs are GOD documents.
-Component fields that hold handles are marked `+game:asset:kind=k` and appear as key strings in JSON ([GOD asset fields](../guide/ecs/game-object-definition.md#asset-fields)).
+Component fields that hold handles are marked `+game:asset:kind=k` and appear as key strings in JSON ([GOD asset fields](../guide/god/game-object-definition.md#asset-fields)).
 `god` defines the `AssetResolver` interface and calls it from `Deserialize` and `Serialize`; `resolver` implements it on an `asset.Server`, loading into a settable scope.
 It knows no kind itself: the package that owns an asset type registers its kinds (`sprite`, `clip`, `font`, `shader`, `sound`, `music`, `prefab`, `effect`, `voice`, `dialogue`) in the leaf package `assetkind` from an `init` function.
 The registry is its own package because `render` owns three kinds and must not import `ecs`, which `resolver` does.

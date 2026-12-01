@@ -5,7 +5,7 @@ The API is in the [engine guide](../guide/engine/engine.md#scenes) and [rooms.md
 
 ## Startup screen
 
-The startup screen ([guide](../guide/engine/engine.md#startup-screen)) lives in `game` because it draws with Ebiten.
+The startup screen ([guide](../guide/engine/dev-tools.md#startup-screen)) lives in `game` because it draws with Ebiten.
 Its timing is a small Ebiten-free state machine (`startupSeq`) tested on its own: a screen starts leaving once its `Duration` minus the fade has passed (or on a skip), and the last one only once the initial load is done, so a fast load ends exactly at `Duration`.
 
 Holding the game reuses the `gate` that a Tool's `TickPause` uses: the gate is installed when a Tool is set or the startup screen is on, and while held it runs only the engine's input system, so device state stays current for the skip press.

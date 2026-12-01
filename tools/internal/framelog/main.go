@@ -1,5 +1,5 @@
 // Package framelog implements `wpix framelog`. It summarizes a frame log written by game.Engine
-// (Config.FrameLog or WEAKPIXEL_FRAMELOG, see doc/guide/engine/engine.md#frame-log)
+// (Config.FrameLog or WEAKPIXEL_FRAMELOG, see doc/guide/engine/dev-tools.md#frame-log)
 // and lists the frames that look like a stutter.
 //
 // Usage:

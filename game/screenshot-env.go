@@ -12,7 +12,7 @@ import (
 )
 
 // Environment variables that take screenshots without code, next to
-// WEAKPIXEL_FRAMELOG. See doc/guide/engine/engine.md#screenshots.
+// WEAKPIXEL_FRAMELOG. See doc/guide/engine/dev-tools.md#screenshots.
 const (
 	// shotKeyEnv names the hotkey ("F12"); Config.Screenshots.Key wins.
 	shotKeyEnv = "WEAKPIXEL_SCREENSHOT_KEY"

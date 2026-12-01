@@ -19,7 +19,7 @@ import (
 // engine shows from the first frame until the initial assets have loaded,
 // each for at least a minimum time. Set Config.Startup to turn it on; the
 // zero value shows [WeakpixelScreen] for at least 5 seconds. A [Tool] turns
-// it off. See doc/guide/engine/engine.md#startup-screen.
+// it off. See doc/guide/engine/dev-tools.md#startup-screen.
 type StartupConfig struct {
 	// NoSkip ignores input: by default a key, mouse button, touch or pad
 	// button ends the current screen early (never before the initial load

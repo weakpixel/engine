@@ -168,7 +168,7 @@ canvases.Free(id)               // the ID and its copies go stale
 | `ShadedQuads` | Sprites and canvases drawn through their shader, one quad each. |
 | `ShaderDraws` | Draw calls that went through a shader: batches of shaded quads, shaded layer group composites and post passes. |
 | `Groups` | Layer groups composited. |
-| `PostPasses` | Post-processing passes that ran, the final pass of `DrawFinal` included ([post-processing](shaders.md#post-processing)). |
+| `PostPasses` | Post-processing passes that ran, the final pass of `DrawFinal` included ([post-processing](post-processing.md#post-processing)). |
 | `Placeholders` | Sprite items that drew the placeholder sprite: zero, stale, loading or failed handle. A count that stays above zero usually means a wrong asset key. Text with the default font does not count. |
 | `Culled` | Items the extract systems skipped because they were outside the camera bounds (`Queue.Culled`). `SpriteExtract` and `DebugExtract` report it; `TilemapExtract` never visits cells outside the view, so off-screen tiles do not count. Hidden sprites are not culled. |
 
@@ -180,7 +180,7 @@ var overlay render.StatsOverlay // zero value: top-left corner; set Pos to move 
 overlay.Draw(screen, r.Stats())
 ```
 
-`game.Engine` draws one when `Config.StatsOverlay` is set or after `SetStatsOverlay(true)`. The overlay is a debug aid: it allocates one string per frame. `Renderer.Draw` itself stays allocation-free. [Screenshots](engine.md#screenshots) never contain the overlay.
+`game.Engine` draws one when `Config.StatsOverlay` is set or after `SetStatsOverlay(true)`. The overlay is a debug aid: it allocates one string per frame. `Renderer.Draw` itself stays allocation-free. [Screenshots](dev-tools.md#screenshots) never contain the overlay.
 
 ## Shaders
 
@@ -188,8 +188,132 @@ Sprites can be drawn through a Kage shader: set `Sprite.Shader` (or `Item.Shader
 
 ## Layer groups
 
-A `render.GroupConfig` draws a range of layers into an offscreen image and composites that image onto the layers below, optionally through a shader and with a blend mode. That is how a shader applies to a whole layer (water, fog) and how light maps work. `game.Engine` creates one: `e.Groups()`. A group with `NoComposite` is never composited; post passes read it with `render.TargetGroup` (masks, displacement and light maps). Details and examples: [shaders guide](shaders.md#layer-groups).
+A `render.GroupConfig` draws a range of layers into an offscreen image and composites that image onto the layers below, optionally through a shader and with a blend mode. That is how a shader applies to a whole layer (water, fog) and how light maps work. `game.Engine` creates one: `e.Groups()`. A group with `NoComposite` is never composited; post passes read it with `render.TargetGroup` (masks, displacement and light maps). Details and examples: [shaders guide](post-processing.md#layer-groups).
 
 ## Post-processing
 
-A `render.PostChain` runs full-screen shader passes over the finished frame, and an optional final pass at window resolution through `Renderer.DrawFinal` (for `ebiten.FinalScreenDrawer`). `game.Engine` creates one and wires both: `e.Post()`. `PostChain.Fade` covers the frame with a color (screen fades and flashes without a shader). Passes can also read several images and write offscreen targets (`PostChain.AddBloom` is built on that). Details and examples: [shaders guide](shaders.md#post-processing). A `game.ShotGame` [screenshot](engine.md#screenshots) contains the passes and the fade, a `game.ShotWindow` one the final pass too.
+A `render.PostChain` runs full-screen shader passes over the finished frame, and an optional final pass at window resolution through `Renderer.DrawFinal` (for `ebiten.FinalScreenDrawer`). `game.Engine` creates one and wires both: `e.Post()`. `PostChain.Fade` covers the frame with a color (screen fades and flashes without a shader). Passes can also read several images and write offscreen targets (`PostChain.AddBloom` is built on that). Details and examples: [shaders guide](post-processing.md#post-processing). A `game.ShotGame` [screenshot](dev-tools.md#screenshots) contains the passes and the fade, a `game.ShotWindow` one the final pass too.
+
+## Without game.Engine
+
+A game can skip `game.Engine` and wire the pieces itself. A complete minimal game, one sprite on screen:
+
+```go
+package main
+
+import (
+	"image"
+	"os"
+	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/weakpixel/asset"
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/ecs/system"
+	"github.com/weakpixel/engine/extract"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/render"
+)
+
+type Game struct {
+	world      *ecs.World
+	sched      system.Schedule
+	queue      *render.Queue
+	cam        *render.Camera
+	renderer   *render.Renderer
+	layout     render.Layout
+	screen     *extract.Screen
+	lastUpdate time.Time
+}
+
+func NewGame() *Game {
+	g := &Game{
+		world:  ecs.NewWorld(),
+		queue:  &render.Queue{},
+		cam:    &render.Camera{},
+		layout: render.Layout{Width: 320, Height: 180},
+		screen: &extract.Screen{},
+	}
+
+	// 1. Assets: a server, the render loaders, the stores the renderer reads.
+	srv := asset.NewServer(asset.Options{FS: os.DirFS("assets"), Workers: 2})
+	render.RegisterLoaders(srv, render.LoaderOptions{})
+	stores := render.StoresOf(srv)
+	g.renderer = render.NewRenderer(stores)
+
+	// 2. Resources the engine systems read.
+	ecs.SetResource(g.world, srv)
+	ecs.SetResource(g.world, g.queue)
+	ecs.SetResource(g.world, g.cam)
+	ecs.SetResource(g.world, g.screen)
+	ecs.SetResource(g.world, &stores) // optional: lets SortQueue batch by texture
+
+	// 3. Schedule: assets first, snapshot, your systems, extract, sort last.
+	g.sched.AddStage("assets")
+	g.sched.AddRunner(extract.NewAssetSystem(g.world))
+	g.sched.AddStage("pre", extract.NewSnapshotTransforms(g.world).Run)
+	// ... your systems ...
+	g.sched.AddStage("render-prepare", extract.ResetQueue)
+	g.sched.AddRunner(extract.NewSpriteExtract(g.world), extract.NewLabelExtract(g.world))
+	g.sched.AddRunner(extract.NewSortQueue(g.world))
+
+	// 4. Spawn something.
+	hero := render.LoadSprite(srv.Global(), "player.png")
+	ecs.NewEntity2(g.world,
+		gfx.Transform{Pos: gfx.Vec2{X: 160, Y: 90}},
+		gfx.Sprite{ID: hero},
+	)
+	return g
+}
+
+func (g *Game) Update() error {
+	g.sched.Run(g.world, time.Second/time.Duration(ebiten.TPS()))
+	g.lastUpdate = time.Now()
+	return nil
+}
+
+func (g *Game) Draw(screen *ebiten.Image) {
+	alpha := min(time.Since(g.lastUpdate).Seconds()*float64(ebiten.TPS()), 1)
+	g.renderer.Draw(screen, g.queue, g.cam, alpha)
+}
+
+func (g *Game) Layout(outW, outH int) (int, int) {
+	w, h := g.layout.Size(outW, outH)
+	g.screen.Size = image.Pt(w, h)
+	return w, h
+}
+```
+
+The full wiring is compiled in [extract/example_test.go](../../../extract/example_test.go).
+
+### The frame contract
+
+| Phase | Does | Touches |
+| --- | --- | --- |
+| `Update` (fixed TPS) | runs the schedule; the last stages fill `render.Queue` | World, queue |
+| `Draw` (display rate) | `Renderer.Draw(screen, queue, cam, alpha)` | queue, camera, asset stores only |
+
+Schedule order matters:
+
+1. `assets`: `extract.AssetSystem` commits loaded assets (first).
+2. `pre`: `SnapshotTransforms` copies `Pos` to `PrevPos` (before anything moves).
+3. your input, simulation, animation (`anim.AnimationSystem`) and camera systems.
+4. `ResetQueue`, then the extract systems.
+5. `SortQueue` (last).
+
+`Draw` blends `PrevPos` to `Pos` by `alpha`, so a 60 TPS simulation looks smooth at any refresh rate. See [Interpolation](#interpolation).
+
+### Resources
+
+| Resource | Needed by | Notes |
+| --- | --- | --- |
+| `*asset.Server` | `AssetSystem`, `AnimationSystem` | publishes `*asset.Events` each tick |
+| `*render.Queue` | all extract systems, `SortQueue` | |
+| `*render.Camera` | extract systems (culling) | you write it each tick |
+| `*extract.Screen` | extract systems (culling) | set from `Layout` |
+| `*render.LayerConfig` | `SortQueue` (optional) | Y-sort per layer |
+| `*render.Stores` | `SortQueue` (optional) | `render.StoresOf(srv)`; batches by texture |
+| `*render.Canvases` | `TilemapExtract` (optional) | `render.NewCanvases(stores)`, also `Renderer.SetCanvases`; [chunked tile layers](tilemaps.md#chunk-pre-rendering) |
+
+A missing required resource panics in `Init` with an `ecs:` message.

@@ -12,7 +12,7 @@ import (
 )
 
 // docObject is one object of an editor document: a serialized GOD object
-// (doc/guide/ecs/game-object-definition.md) whose "id" is required, or an
+// (doc/guide/god/game-object-definition.md) whose "id" is required, or an
 // instance of a prefab (Prefab set, Components its overrides) until the
 // session expands it.
 type docObject struct {

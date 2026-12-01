@@ -1,7 +1,7 @@
 # Game Object generator and GOD design
 
 How `+game:*` markers become typed Go views and a JSON definition, and how `god` uses that definition at run time.
-The user-facing behavior is in the guide: [Game Object API](../guide/ecs/api-game-object.md) and [GOD](../guide/ecs/game-object-definition.md).
+The user-facing behavior is in the guide: [Game Object API](../guide/god/api-game-object.md) and [GOD](../guide/god/game-object-definition.md).
 
 ## Goals
 

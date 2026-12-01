@@ -17,7 +17,7 @@ npx http-server build/web/mygame                # any static server; file:// doe
 
 ## The web shell
 
-`web/index.html` loads `game.wasm` with a progress text, then shows "Click to start". The click (or the first key) starts the game, focuses the page and is the user gesture browsers require before audio can play. Starting the game only at the click means its [startup screen](engine.md#startup-screen) runs in view; assets start loading then too. Ebiten adds its own canvas and scales it to the window. Go's panic output, a fatal error or a non-zero exit code is also shown in a red box at the bottom of the page, not only in the console. Copy and change the file for your game; it has no build step.
+`web/index.html` loads `game.wasm` with a progress text, then shows "Click to start". The click (or the first key) starts the game, focuses the page and is the user gesture browsers require before audio can play. Starting the game only at the click means its [startup screen](dev-tools.md#startup-screen) runs in view; assets start loading then too. Ebiten adds its own canvas and scales it to the window. Go's panic output, a fatal error or a non-zero exit code is also shown in a red box at the bottom of the page, not only in the console. Copy and change the file for your game; it has no build step.
 
 ## Assets
 
@@ -46,9 +46,9 @@ web/build.sh -packed ./mygame build/web/mygame-packed
 | --- | --- |
 | Threads | One. `GOMAXPROCS` is 1, decoding runs between frames, and a large PNG, map or WAV stalls the frame it decodes in. Loading costs frames, but the pipeline stays correct. |
 | Audio | Silent until the first click or key (the shell's start overlay). Music started at boot begins then. |
-| Keys | The browser keeps some keys (F5, F11, F12, Ctrl+W, sometimes F1) before the game sees them. Bind important actions elsewhere too. The [screenshot hotkey](engine.md#hotkey-and-environment-variables) is F9 in a browser build for this reason (`game.DevScreenshotKey`). |
+| Keys | The browser keeps some keys (F5, F11, F12, Ctrl+W, sometimes F1) before the game sees them. Bind important actions elsewhere too. The [screenshot hotkey](dev-tools.md#hotkey-and-environment-variables) is F9 in a browser build for this reason (`game.DevScreenshotKey`). |
 | Gamepads | Appear only after a button press on them (Gamepad API rule). |
 | Lua `TickBudget` | Works: the deadline is polled by the VM, no timer goroutine is needed. |
 | Files | No `os` file access: `SetWindowSize`/`SetWindowTitle` do nothing, the frame log reports an error and stays off. Store settings and saves (for example `input.Profile.Marshal` output) in `localStorage` through `syscall/js`. |
-| Screenshots | [`Engine.Screenshot`](engine.md#screenshots) offers the PNG as a browser download instead of writing a file; the encode runs on the one thread. |
+| Screenshots | [`Engine.Screenshot`](dev-tools.md#screenshots) offers the PNG as a browser download instead of writing a file; the encode runs on the one thread. |
 | Exit | `ebiten.Termination` or a `log.Fatal` stops the game and leaves the last frame on the canvas; the shell shows "The game has ended." or the error. |

@@ -17,7 +17,7 @@
 // extract systems convert them to render handles and the Renderer resolves
 // them, so assets that are missing or still loading draw placeholders.
 //
-// A frame's Schedule looks like this (see doc/guide/engine/getting-started.md):
+// A frame's Schedule looks like this (see doc/guide/engine/rendering.md, "Without game.Engine"):
 //
 //	s.AddStage("assets")                                    // first: commits loaded assets
 //	s.AddRunner(extract.NewAssetSystem(w))                  // a Runner, so its Init runs

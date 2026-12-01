@@ -9,14 +9,16 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | Page | Read it to learn |
 | --- | --- |
 | [engine.md](engine.md) | `game.Engine`: config, tick order, levels, escape hatches |
-| [getting-started.md](getting-started.md) | The smallest game wired by hand from the low-level pieces: schedule, resources, `Update`/`Draw` |
+| [dev-tools.md](dev-tools.md) | Development features of `game.Engine`: the startup screen, the frame log, screenshots, the `Tool` hook the editor uses |
+| [getting-started.md](getting-started.md) | A tour of the project `wpix new` creates: its files, adding a component and a system, the editor, tests; then the [recipes](../recipes/README.md) |
 | [components.md](components.md) | `gfx`: `Transform`, `Sprite`, `Animator`, `Label`, ... and the zero-value rules |
 | [asset-kinds.md](asset-kinds.md) | What each asset kind is (sprite, atlas, clip, font, ...), what it is for, how to load it, file formats |
 | [asset-library.md](asset-library.md) | The standard asset folder layout: packages, `global/` and `boot/`, `LoadLevelBase`, `LoadPackage`, packs, `wpix assets` |
 | [assets.md](assets.md) | The engine's asset server, game-facing handles, hot reload and HTTP (the asset system itself: [`github.com/weakpixel/asset`](https://github.com/weakpixel/asset/blob/main/doc/guide.md)) |
-| [rendering.md](rendering.md) | `extract` + `render`: queue, camera, layers, interpolation, culling, writing an extract system |
+| [rendering.md](rendering.md) | `extract` + `render`: queue, camera, layers, interpolation, culling, writing an extract system, the wiring without `game.Engine` |
 | [camera.md](camera.md) | `camera`: the follow camera, its modes (`default`, `smooth`, `deadzone`, `spring`, `lookahead`) and how to combine them, bounds, snapping |
 | [shaders.md](shaders.md) | Kage shaders on sprites: how to write one, tested examples, driving `Params`, costs |
+| [post-processing.md](post-processing.md) | Layer groups (a shader over whole layers, light maps, fog of war) and post-processing passes (bloom, targets, the final pass) |
 | [tilemaps.md](tilemaps.md) | `tiled` + `tilemap`: Tiled maps, tilesets and worlds, what is supported, the map data API, the collision grid, spawning, parallax, flips |
 | [input.md](input.md) | `input`: actions, bindings files, mapping contexts, players and devices, rebinding and profiles, touch, replay |
 | [audio.md](audio.md) | `sound`: effects, music crossfades, buses, positional sound, `SoundEmitter` |
@@ -69,7 +71,7 @@ Which package imports which, and why: [design/architecture.md](../../design/pack
 
 - Components hold **handles and packed values**, never Ebiten images or pointers.
 - A zero, missing, loading, failed or stale handle draws a **placeholder** (a magenta checker by default). Never nothing, never a panic.
-- `Draw` never touches the `World`: systems fill a `render.Queue` during `Update`, and `Draw` reads only the queue, the camera and the asset stores ([the frame contract](getting-started.md#the-frame-contract)).
+- `Draw` never touches the `World`: systems fill a `render.Queue` during `Update`, and `Draw` reads only the queue, the camera and the asset stores ([the frame contract](rendering.md#the-frame-contract)).
 - Zero-valued components draw normally: `Color` 0 is white, `Transform.Scale` zero is (1,1), `Camera.Zoom` zero is 1 ([zero values](components.md#zero-values-draw-normally)).
 - Programmer errors panic (`asset: `, `render: `, `game: `, `input: `, `collision: `, `physics: `, `ecs: `). Bad files put an asset in `Failed` and go to `Options.OnError`.
 

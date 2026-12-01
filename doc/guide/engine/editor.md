@@ -1,6 +1,6 @@
 # Level editor
 
-`editor` is the core of the Weakpixel level editor: a [`game.Tool`](engine.md#development-tools) that edits one GOD level of the running game. The game renders the level with its real systems and assets; the editor picks, selects and drags objects, moves its own camera, and runs Play/Stop. It has no widgets and no undo history: a *shell* drives it. The shell is the [VSCode extension](https://github.com/weakpixel/weakpixel-engine-vscode) (its own repository), which runs the game as WebAssembly in an editor tab and keeps the level file as a text document, so VSCode owns undo, save and diff.
+`editor` is the core of the Weakpixel level editor: a [`game.Tool`](dev-tools.md#the-tool-hook) that edits one GOD level of the running game. The game renders the level with its real systems and assets; the editor picks, selects and drags objects, moves its own camera, and runs Play/Stop. It has no widgets and no undo history: a *shell* drives it. The shell is the [VSCode extension](https://github.com/weakpixel/weakpixel-engine-vscode) (its own repository), which runs the game as WebAssembly in an editor tab and keeps the level file as a text document, so VSCode owns undo, save and diff.
 
 A game that does not attach the editor links none of its code. For the VSCode editor the game has a second `main` behind the `editor` build tag that calls [`host.Run`](#making-a-game-editable-in-vscode). To drive a session by hand instead (your own shell, a test):
 
@@ -54,7 +54,7 @@ An object can be an [instance of a prefab](game-objects.md#prefabs): `{"id", "pr
 
 ## Modes
 
-In **edit mode** (after `Open`) the engine runs paused (`TickPause`): assets load and reload, animations play and the frame draws, but game systems and the input stage do not run, except systems that opt in with [`game.EditRunner`](engine.md#development-tools) (setup work the edited scene needs, such as placing the hero). The editor reads the mouse itself:
+In **edit mode** (after `Open`) the engine runs paused (`TickPause`): assets load and reload, animations play and the frame draws, but game systems and the input stage do not run, except systems that opt in with [`game.EditRunner`](dev-tools.md#the-tool-hook) (setup work the edited scene needs, such as placing the hero). The editor reads the mouse itself:
 
 | Input | Does |
 | --- | --- |
@@ -83,7 +83,7 @@ Picking measures sprites by the visible art of their loaded frame (the bounds of
 
 ## Pacing
 
-A session paces the game so an editor that sits still costs little CPU. It sets the tick rate (`ebiten.SetTPS`) by what is happening, and draws a frame only after a tick that changed the picture (it is a [`game.DrawGate`](engine.md#development-tools)):
+A session paces the game so an editor that sits still costs little CPU. It sets the tick rate (`ebiten.SetTPS`) by what is happening, and draws a frame only after a tick that changed the picture (it is a [`game.DrawGate`](dev-tools.md#the-tool-hook)):
 
 | State | Tick rate (`editor.DefaultRates`) | Frames drawn |
 | --- | --- | --- |
@@ -92,11 +92,11 @@ A session paces the game so an editor that sits still costs little CPU. It sets 
 | An unpaused Play | The game's own rate (`ebiten.TPS()` at the first tick, so `game.Config.TPS` holds) | Every frame |
 | Hidden (`SetVisible(false)`), in any mode | `Hidden`, 0: no ticks | None |
 
-Work in the view is a mouse move, a button or key held, the wheel, a drag, or a camera that moved in an edit tick. `Session.Wake()` (safe from any goroutine) raises the rate at once, so the next tick comes within a frame, and that tick sets the rate of its state again: a wake is not work, so a host that polls the game does not keep it at the active rate. The bridge calls it for every message it receives, and in a browser `editor/host` calls it on every pointer, wheel and key event of the page, so the first click after an idle stretch is not delayed. A frame between two ticks would show the same picture, since `Draw` never reads the World and the editor camera does not blend between ticks; only the shader `Time` and animations step at the tick rate, so at the idle rate they play at 10 frames a second. A tick that changed the picture is one with work in it, one after `Session.Invalidate()` (the bridge calls it for every message but `status`, `inspect` and `screenshot`, since the session draws the selection and outlines over the frame), or one that [`Engine.FrameChanged`](engine.md#development-tools) reports: a level that stands still draws nothing until something moves.
+Work in the view is a mouse move, a button or key held, the wheel, a drag, or a camera that moved in an edit tick. `Session.Wake()` (safe from any goroutine) raises the rate at once, so the next tick comes within a frame, and that tick sets the rate of its state again: a wake is not work, so a host that polls the game does not keep it at the active rate. The bridge calls it for every message it receives, and in a browser `editor/host` calls it on every pointer, wheel and key event of the page, so the first click after an idle stretch is not delayed. A frame between two ticks would show the same picture, since `Draw` never reads the World and the editor camera does not blend between ticks; only the shader `Time` and animations step at the tick rate, so at the idle rate they play at 10 frames a second. A tick that changed the picture is one with work in it, one after `Session.Invalidate()` (the bridge calls it for every message but `status`, `inspect` and `screenshot`, since the session draws the selection and outlines over the frame), or one that [`Engine.FrameChanged`](dev-tools.md#the-tool-hook) reports: a level that stands still draws nothing until something moves.
 
 `Session.SetRates(r)` sets the rates (`Rates.Check`: `Idle` and `Hidden` 0 or more, `Active` 1 or more; idle equal to active gives a fixed rate), `SetVisible` hides or shows the view (a session starts visible; showing it again counts as work), `TPS()` is the rate of the current state and `Draws()` counts the drawn frames. `Config.FixedRate` turns pacing off: the rate is never changed and every frame is drawn. A headless run (`editor/host.RunHeadless`) sets it, since it ticks on its own clock.
 
-A level with anything that moves on its own (a sprite clip, an animated tile, particles, an item with a shader, a post pass) changes on every tick, so it draws at the idle rate forever. `Session.SetAnimate(false)` stops that: outside Play (edit mode and a stage) the session calls [`Engine.SetAnimationsFrozen(true)`](engine.md#development-tools), so clips and animated tiles keep their frame, particles stand still and emit nothing, and the shader `Time` stays, and an idle view draws no frames. Play always animates. A session starts with `Animate()` true; the bridge sets it from `settings.animate`.
+A level with anything that moves on its own (a sprite clip, an animated tile, particles, an item with a shader, a post pass) changes on every tick, so it draws at the idle rate forever. `Session.SetAnimate(false)` stops that: outside Play (edit mode and a stage) the session calls [`Engine.SetAnimationsFrozen(true)`](dev-tools.md#the-tool-hook), so clips and animated tiles keep their frame, particles stand still and emit nothing, and the shader `Time` stays, and an idle view draws no frames. Play always animates. A session starts with `Animate()` true; the bridge sets it from `settings.animate`.
 
 ## Bridge
 

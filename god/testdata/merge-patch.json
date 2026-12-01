@@ -1,5 +1,5 @@
 {
-  "doc": "Cases of the prefab override merge (doc/guide/ecs/game-object-definition.md#prefabs): objects merge key by key, everything else replaces, null sets null. Shared with the VSCode extension (weakpixel/weakpixel-engine-vscode test/fixtures/merge-patch.json): change both.",
+  "doc": "Cases of the prefab override merge (doc/guide/god/game-object-definition.md#prefabs): objects merge key by key, everything else replaces, null sets null. Shared with the VSCode extension (weakpixel/weakpixel-engine-vscode test/fixtures/merge-patch.json): change both.",
   "cases": [
     {"name": "replace scalar", "base": 1, "patch": 2, "want": 2},
     {"name": "merge keys", "base": {"A": 1, "B": 2}, "patch": {"B": 3}, "want": {"A": 1, "B": 3}},

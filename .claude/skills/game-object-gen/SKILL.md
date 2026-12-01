@@ -5,7 +5,7 @@ description: Use for wpix gen, +game markers, generated Game Object views, GOD s
 
 # Game Object generator and GOD runtime
 
-The specs are [the Game Object API](../../../doc/guide/ecs/api-game-object.md) and [the GOD definition](../../../doc/guide/ecs/game-object-definition.md). Use those pages for complete marker, runtime, schema, and serialization requirements; this skill focuses on generator internals and the workflow for changing them.
+The specs are [the Game Object API](../../../doc/guide/god/api-game-object.md) and [the GOD definition](../../../doc/guide/god/game-object-definition.md). Use those pages for complete marker, runtime, schema, and serialization requirements; this skill focuses on generator internals and the workflow for changing them.
 
 ## Generator pipeline
 

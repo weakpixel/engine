@@ -75,7 +75,7 @@ type shotDone struct {
 }
 
 // Screenshot queues a capture of the next drawn frame; see [ShotRequest]
-// for the options and doc/guide/engine/engine.md#screenshots for what a
+// for the options and doc/guide/engine/dev-tools.md#screenshots for what a
 // capture contains. The next Draw serves every queued request (while the
 // startup screen is up, they wait); the PNG is encoded off the game
 // goroutine and the result is delivered at the start of a later Update.

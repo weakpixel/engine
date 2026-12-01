@@ -40,7 +40,7 @@ A 2D game on the Weakpixel Engine (`github.com/weakpixel/engine`, an ECS plus a 
 
 ## Engine docs
 
-The engine's documentation is the spec: https://github.com/weakpixel/engine/tree/main/doc/guide. Start with `engine/getting-started.md`, `ecs/api-game-object.md`, `engine/asset-library.md`, `engine/input.md` and `engine/editor.md`.
+The engine's documentation is the spec: https://github.com/weakpixel/engine/tree/main/doc/guide. Start with `engine/getting-started.md`, `god/api-game-object.md`, `engine/asset-library.md`, `engine/input.md` and `engine/editor.md`.
 -- Makefile --
 # The game's everyday commands. Every tool runs through "go tool wpix",
 # at the engine version in go.mod.
@@ -166,7 +166,7 @@ Install the [Weakpixel VSCode extension](https://github.com/weakpixel/weakpixel-
 ## Learn more
 
 - [Getting started](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/getting-started.md) and the [engine guide](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/README.md)
-- [Game Objects and markers](https://github.com/weakpixel/engine/blob/main/doc/guide/ecs/api-game-object.md)
+- [Game Objects and markers](https://github.com/weakpixel/engine/blob/main/doc/guide/god/api-game-object.md)
 - [Input actions](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/input.md)
 - [Tools](https://github.com/weakpixel/engine/blob/main/doc/guide/tools.md)
 -- assets.go --
@@ -422,7 +422,7 @@ import "github.com/weakpixel/engine/gfx"
 // Components are plain structs. A +game:component marker makes one a Game
 // Object component: levels and prefabs can set it, and the editor's
 // inspector shows its fields. A +game:object groups components into a class
-// with a typed view (zz__gen.go). See doc/guide/ecs/api-game-object.md.
+// with a typed view (zz__gen.go). See doc/guide/god/api-game-object.md.
 
 // PlayerControl makes an entity walk where the player steers it.
 // +game:component
@@ -845,7 +845,7 @@ for (const name of ["log", "error"]) {
 // as the user gesture browsers require before audio may play (Ebiten resumes
 // its AudioContext on the first input it sees). Starting the game only then
 // means its startup screen and minimum time run in view, not behind this
-// overlay (doc/guide/engine/engine.md#startup-screen).
+// overlay (doc/guide/engine/dev-tools.md#startup-screen).
 const clicked = new Promise((resolve) => {
   const start = () => {
     overlay.classList.add("hidden");

@@ -44,7 +44,7 @@ A second `main` behind the `editor` build tag keeps the game's own `main` out of
 Rejected: generating a main with `go build -overlay` (hides what runs), and a generic player shipped by the engine (it would not know the game's components, systems or Lua bindings).
 
 **Two stages, one wasm.**
-A level is edited among the game: its systems run in edit mode if they opt in ([`game.EditRunner`](../guide/engine/engine.md#development-tools)) and its map is its backdrop.
+A level is edited among the game: its systems run in edit mode if they opt in ([`game.EditRunner`](../guide/engine/dev-tools.md#the-tool-hook)) and its map is its backdrop.
 A prefab used to open the same way, so it sat at (0, 0) in the middle of a world, with the hero, the camera rig's bounds and a Play that ran the whole game around it.
 The prefab stage starts none of the game's systems and no levels, resets the camera rig, paints a neutral background and draws a grid and the origin over the picture (`editor.Stage`, drawn in `DrawFinal` in window pixels).
 Play and Step are no-ops.
@@ -79,7 +79,7 @@ A custom `Game.Backdrop` is still called per package.
 
 **The native transport.**
 A native host reaches the game the same way, over loopback TCP instead of the page's script (`bridge.DialHost`).
-The host listens on `127.0.0.1:0` and starts the editor build with `WEAKPIXEL_BRIDGE` (the address), `WEAKPIXEL_BRIDGE_TOKEN`, `WEAKPIXEL_STAGE`, `WEAKPIXEL_PATH` and optionally `WEAKPIXEL_HEADLESS=1` ([variables](../guide/engine/engine.md#host-variables)); `host.PageFromHost` and `bridge.ConnectHost` read them where the browser build reads `globalThis.weakpixelHost`.
+The host listens on `127.0.0.1:0` and starts the editor build with `WEAKPIXEL_BRIDGE` (the address), `WEAKPIXEL_BRIDGE_TOKEN`, `WEAKPIXEL_STAGE`, `WEAKPIXEL_PATH` and optionally `WEAKPIXEL_HEADLESS=1` ([variables](../guide/engine/dev-tools.md#host-variables)); `host.PageFromHost` and `bridge.ConnectHost` read them where the browser build reads `globalThis.weakpixelHost`.
 The game sends the token as the first line, then each message is one JSON object per line (a JSON text holds no raw newline).
 Stdin and stdout were rejected because games print to stdout, and extra file descriptors because `exec.Cmd.ExtraFiles` does not exist on Windows.
 When the host closes the connection the bridge quits the engine at its next tick.
@@ -111,7 +111,7 @@ Entities for new objects are created before any component is decoded, so referen
 When objects were created or deleted, components with entity references are decoded again even if their text is unchanged, because the entity behind an id may be new.
 
 **Prefab instances are expanded first.**
-`types.Prefab.ExpandInstance` turns an instance entry into plain objects: its overrides (`components`, and `children` for the other objects of a [multi-object prefab](../guide/ecs/game-object-definition.md#multi-object-prefabs)) merged over the prefab's objects, the parts with ids `<id>/<part>`.
+`types.Prefab.ExpandInstance` turns an instance entry into plain objects: its overrides (`components`, and `children` for the other objects of a [multi-object prefab](../guide/god/game-object-definition.md#multi-object-prefabs)) merged over the prefab's objects, the parts with ids `<id>/<part>`.
 Everything after compares merged components, so a saved prefab is just another document version: the session keeps a stamp (`Version`, state) of every prefab it used and re-applies the current document when one changes.
 Prefabs load asynchronously and `Apply` must stay synchronous for a shell that answers every document, so a document with a loading prefab is kept as pending and finished in an edit tick; the bridge answers its `document` then.
 Drags of instances are reduced to overrides in Go (`types.Prefab.PartOverrides`, against the prefab's object expanded for that instance), where the schema is known, so the extension never diffs; it only merges, to show values.

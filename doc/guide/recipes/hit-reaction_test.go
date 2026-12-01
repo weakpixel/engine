@@ -1,0 +1,88 @@
+package recipes_test
+
+import (
+	"testing"
+
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/ecs/system"
+	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/tween"
+)
+
+// Collision layers of the recipe.
+var (
+	Hazards  = collision.Layer(3)
+	Fighters = collision.Layer(4)
+)
+
+// Spikes hurt every fighter that touches them.
+type Spikes struct{ Damage int }
+
+// Health is what a fighter can lose.
+type Health struct{ HP int }
+
+// HitSystem reacts to a fighter walking into spikes: it loses health, its
+// sprite flashes red and the camera shakes. Add it after the collision (or
+// physics) system, so it reads this tick's events.
+type HitSystem struct {
+	e      *game.Engine
+	enters *system.EventReader[collision.Enter]
+}
+
+func (s *HitSystem) Init(ctx *system.Context) {
+	s.e = game.EngineOf(ctx)
+	s.enters = system.NewEventReader[collision.Enter](ctx.World)
+}
+
+func (s *HitSystem) Run(ctx *system.Context) {
+	w := ctx.World
+	for ev := range s.enters.Read() {
+		if !w.IsAlive(ev.Other) {
+			continue // a tile grid, or deleted this tick
+		}
+		spikes, hp := ecs.GetCompOrNil[Spikes](w, ev.Other), ecs.GetCompOrNil[Health](w, ev.Self)
+		if spikes == nil || hp == nil {
+			continue
+		}
+		hp.HP -= spikes.Damage
+		// Red and back three times: with Yoyo, an odd Repeat ends on the
+		// start color. Killing a running flash first keeps the start white.
+		tween.KillLens(s.e.Tweens(), ev.Self, tween.Tint)
+		tween.To(s.e.Tweens(), ev.Self, tween.Tint, gfx.RGBA(255, 60, 60, 255), 0.05).Repeat(5).Yoyo()
+		s.e.CameraRig().AddTrauma(0.4) // more for a bigger hit; trauma adds up to 1
+	}
+}
+
+func TestHitReaction(t *testing.T) {
+	e, _ := newEngine(t, game.Config{TPS: 60}, nil, "")
+	e.AddRunner(game.StageSimulate, collision.NewSystem(e.World(), collision.Config{}), &HitSystem{})
+	w := e.World()
+	ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 50}},
+		collision.Collider{Size: gfx.Vec2{X: 16, Y: 8}, Layer: Hazards, Static: true}, Spikes{Damage: 1})
+	fighter := ecs.NewEntity4(w, gfx.Transform{}, gfx.Sprite{},
+		collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}, Layer: Fighters, Mask: collision.LayersOf(Hazards)},
+		Health{HP: 3})
+
+	update(t, e, 2)
+	ecs.GetComp[gfx.Transform](w, fighter).Pos.X = 52 // walk into the spikes
+	update(t, e, 2)
+	if hp := ecs.GetComp[Health](w, fighter).HP; hp != 2 {
+		t.Fatalf("HP %d after the hit, want 2", hp)
+	}
+	if e.CameraRig().Trauma() == 0 {
+		t.Error("the camera does not shake")
+	}
+	if tint := ecs.GetComp[gfx.Sprite](w, fighter).Tint; tint == 0 || tint == gfx.RGBA(255, 255, 255, 255) {
+		t.Errorf("tint %#x during the flash, want reddish", tint)
+	}
+
+	update(t, e, 60) // the flash takes 0.3 s, standing in the spikes does not hit again
+	if hp := ecs.GetComp[Health](w, fighter).HP; hp != 2 {
+		t.Errorf("HP %d while standing in the spikes, want 2: Enter fires once", hp)
+	}
+	if tint := ecs.GetComp[gfx.Sprite](w, fighter).Tint; tint != 0 && tint != gfx.RGBA(255, 255, 255, 255) {
+		t.Errorf("tint %#x after the flash, want white", tint)
+	}
+}

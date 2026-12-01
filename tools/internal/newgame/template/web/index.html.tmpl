@@ -47,7 +47,7 @@ for (const name of ["log", "error"]) {
 // as the user gesture browsers require before audio may play (Ebiten resumes
 // its AudioContext on the first input it sees). Starting the game only then
 // means its startup screen and minimum time run in view, not behind this
-// overlay (doc/guide/engine/engine.md#startup-screen).
+// overlay (doc/guide/engine/dev-tools.md#startup-screen).
 const clicked = new Promise((resolve) => {
   const start = () => {
     overlay.classList.add("hidden");

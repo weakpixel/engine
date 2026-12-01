@@ -50,7 +50,7 @@ Decisions:
 ## Layer groups
 
 A `GroupConfig` maps disjoint layer ranges to offscreen images (`GroupOptions`: `From`..`To`, `Shader`, `Params`, `Blend`, `Clear`, `SampleBelow`).
-How to use them: [shaders guide](../guide/engine/shaders.md#layer-groups).
+How to use them: [shaders guide](../guide/engine/post-processing.md#layer-groups).
 Decisions:
 
 - **Ranges of layers, not a per-layer flag.**
@@ -83,7 +83,7 @@ Decisions:
 ## Post-processing
 
 `PostChain{Passes []Pass; Targets []Target; Final *Pass; Fade gfx.Color}`, `Pass{Shader, Params, Off, Src, Extra, Out}`.
-How to use it: [shaders guide](../guide/engine/shaders.md#post-processing).
+How to use it: [shaders guide](../guide/engine/post-processing.md#post-processing).
 Decisions:
 
 - **Game code owns the chain.**

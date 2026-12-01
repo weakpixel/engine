@@ -17,5 +17,5 @@
 //     input/ebiteninput reads Ebiten, input/inputsys is the ECS glue.
 //   - game: the Engine, which wires all of the above.
 //
-// See doc/guide/engine/getting-started.md for the Update/Draw contract.
+// See doc/guide/engine/rendering.md ("The frame contract") for the Update/Draw contract.
 package engine

@@ -115,7 +115,7 @@ A transition must cover the whole screen at progress 1, because the swap happens
 
 ### A shader
 
-`room.Shader(e, key)` loads a post shader ([post-processing](shaders.md#post-processing)) into the global scope. While the transition runs, the director appends a pass to `e.Post().Passes` and removes it at the end (don't replace `Passes` during a transition). The shader's `Params`:
+`room.Shader(e, key)` loads a post shader ([post-processing](post-processing.md#post-processing)) into the global scope. While the transition runs, the director appends a pass to `e.Post().Passes` and removes it at the end (don't replace `Passes` during a transition). The shader's `Params`:
 
 | Uniform | Value |
 | --- | --- |
