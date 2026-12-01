@@ -35,7 +35,7 @@ ecs.GetComp[hierarchy.Parent](w, sword).Local.Pos = gfx.Vec2{X: 8, Y: -4}
 
 ## Attach in a level
 
-`hierarchy:Parent` is a registered component, so any object of a GOD level or prefab can carry it ([extra components](../ecs/game-object-definition.md#extra-components)). `Entity` is an [entity reference](../ecs/game-object-definition.md): the `id` of an object of the same document. Children and parents may come in any order in the file.
+`hierarchy:Parent` is a registered component, so any object of a GOD level or prefab can carry it ([extra components](../god/game-object-definition.md#extra-components)). `Entity` is an [entity reference](../god/game-object-definition.md): the `id` of an object of the same document. Children and parents may come in any order in the file.
 
 ```json
 {"id":"sword","group":"gfx","class":"Visual","components":{

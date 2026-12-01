@@ -97,13 +97,13 @@ The same values exist as `gfx.Blend` (`Sprite.Blend`, the `blend` key of an effe
 | --- | --- | --- | --- |
 | 0 | `BlendNormal` (default) | source over destination | everything |
 | 1 | `BlendAdditive` | dst + src | glows, fire, sparks |
-| 2 | `BlendMultiply` | dst * src | light maps, shadows ([layer groups](shaders.md#light-maps)) |
+| 2 | `BlendMultiply` | dst * src | light maps, shadows ([layer groups](post-processing.md#light-maps)) |
 | 3 | `BlendScreen` | src + dst * (1 - src) | soft glows that never exceed white, flashes |
 | 4 | `BlendSubtract` | dst - src (alpha unchanged) | darkening tints, negative light |
 | 5 | `BlendLighten` | max(src, dst) | overlapping glows that do not add up |
-| 6 | `BlendErase` | dst * (1 - src alpha) | holes in a layer group: [fog of war](shaders.md#fog-of-war-and-flashlights) |
+| 6 | `BlendErase` | dst * (1 - src alpha) | holes in a layer group: [fog of war](post-processing.md#fog-of-war-and-flashlights) |
 
-Colors are premultiplied, so a transparent source pixel leaves the destination unchanged in every mode but Erase (which erases by alpha). There is no Darken: Ebiten's min operation ignores alpha and would blacken what is below the transparent parts of a sprite. Overlay, soft light and similar modes need the destination inside a formula; use a [`SampleBelow` group shader](shaders.md#group-shaders).
+Colors are premultiplied, so a transparent source pixel leaves the destination unchanged in every mode but Erase (which erases by alpha). There is no Darken: Ebiten's min operation ignores alpha and would blacken what is below the transparent parts of a sprite. Overlay, soft light and similar modes need the destination inside a formula; use a [`SampleBelow` group shader](post-processing.md#group-shaders).
 
 ## Camera follow modes (`camera.FollowMode`)
 

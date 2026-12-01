@@ -8,7 +8,7 @@ import (
 
 // documentSchema builds the JSON Schema of a serialized GOD document (a
 // level, or with prefab set a prefab file) from the project's components and
-// objects (doc/guide/ecs/game-object-definition.md#3-serialized-god).
+// objects (doc/guide/god/game-object-definition.md#3-serialized-god).
 //
 // Every component key is a property of "components"; unknown keys are errors,
 // as in god.Deserialize. The value shapes sit in if/else on "prefab", so a

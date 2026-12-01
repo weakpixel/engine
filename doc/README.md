@@ -12,8 +12,8 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 
 | Page | Covers |
 | --- | --- |
-| [Game Objects](guide/ecs/api-game-object.md) | `+game:*` markers and the generated `<Object>View` |
-| [Game Object Definition (GOD)](guide/ecs/game-object-definition.md) | Component keys (`group:name`), the GOD files, loading and saving entities as JSON (`god`) |
+| [Game Objects](guide/god/api-game-object.md) | `+game:*` markers and the generated `<Object>View` |
+| [Game Object Definition (GOD)](guide/god/game-object-definition.md) | Component keys (`group:name`), the GOD files, loading and saving entities as JSON (`god`) |
 
 ### Lua (module `github.com/weakpixel/contrib/lua`)
 
@@ -24,14 +24,17 @@ Lua scripting is an add-on module in the [weakpixel/contrib](https://github.com/
 | Page | Covers |
 | --- | --- |
 | [Overview](guide/engine/README.md) | Packages, ground rules, where to start |
+| [Getting started](guide/engine/getting-started.md) | A tour of the project `wpix new` creates |
+| [Recipes](guide/recipes/README.md) | Short, tested pages for common tasks: a pause menu, bullets, doors, a platformer character |
 | [game.Engine](guide/engine/engine.md) | The high-level entry point that wires everything |
-| [Getting started by hand](guide/engine/getting-started.md) | The low-level wiring `game.Engine` does for you |
+| [Development tools](guide/engine/dev-tools.md) | Startup screen, frame log, screenshots, the `Tool` hook |
 | [Components](guide/engine/components.md) | `gfx`: `Transform`, `Sprite`, `Animator`, `Label`, zero values |
 | [Asset kinds](guide/engine/asset-kinds.md) | Sprites, atlases, clips, fonts, ...: what they are for, how to load them, file formats |
 | [Assets in the engine](guide/engine/assets.md) | The engine's asset server, game-facing handles, hot reload and HTTP; the asset system itself is [`github.com/weakpixel/asset`](https://github.com/weakpixel/asset/blob/main/doc/guide.md) |
 | [Asset library](guide/engine/asset-library.md) | `asset/library`: the standard folder layout, group loading, packs, `wpix assets` |
 | [Rendering](guide/engine/rendering.md) | `extract` + `render`: queue, camera, layers, interpolation, culling |
 | [Shaders](guide/engine/shaders.md) | Kage shaders on sprites: writing one, examples (flash, outline, palette swap, dissolve), driving `Params` |
+| [Layer groups and post-processing](guide/engine/post-processing.md) | Shaders over whole layers, light maps, full-screen passes, bloom |
 | [Tilemaps](guide/engine/tilemaps.md) | `tiled` + `tilemap`: Tiled maps, tilesets and worlds, spawning, the map data API |
 | [Animation](guide/engine/animation.md) | `anim`: Aseprite clips, `*.anim.json`, hit/hurt boxes, `wpix anim` |
 | [Input](guide/engine/input.md) | `input`: actions, bindings files, mapping contexts, players, rebinding and profiles, touch, replay |

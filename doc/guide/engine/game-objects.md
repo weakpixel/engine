@@ -1,6 +1,6 @@
 # Game Objects and levels (`gfx` markers + `resolver`)
 
-`Transform`, `Sprite`, `Animator` and `Label` are Game Object components, so levels and [prefabs](#prefabs) can be authored as GOD (JSON) and loaded with `types.Deserialize`. The general format is in [Game Object Definition](../ecs/game-object-definition.md); this page covers what the engine adds.
+`Transform`, `Sprite`, `Animator` and `Label` are Game Object components, so levels and [prefabs](#prefabs) can be authored as GOD (JSON) and loaded with `types.Deserialize`. The general format is in [Game Object Definition](../god/game-object-definition.md); this page covers what the engine adds.
 
 ## Objects
 
@@ -27,7 +27,7 @@ type Enemy struct {
 
 ## Asset and runtime fields
 
-Components hold handles (`json:"-"`) and runtime state that has no place in a data file. Two markers on **direct fields of a component struct** describe them (full rules: [GOD asset fields](../ecs/game-object-definition.md#asset-fields)):
+Components hold handles (`json:"-"`) and runtime state that has no place in a data file. Two markers on **direct fields of a component struct** describe them (full rules: [GOD asset fields](../god/game-object-definition.md#asset-fields)):
 
 | Marker | Field holds | In JSON / schema |
 | --- | --- | --- |
@@ -98,7 +98,7 @@ A stale handle (its asset was unloaded) is a serialize error, so a key that no l
 
 ## Prefabs
 
-A prefab (`*.prefab.json`) is a pre-defined Game Object: one object (or a root with attached [parts](#prefabs-with-several-objects)) with its component values and asset keys filled in, placed in levels and spawned from code many times. The format, the override rules and variants are in [Game Object Definition](../ecs/game-object-definition.md#prefabs). Prefabs can live in any folder; with an [asset library](asset-library.md) the package decides how long they stay loaded (`global/prefabs/` for the whole game, `<package>/prefabs/` while something of that package is loaded).
+A prefab (`*.prefab.json`) is a pre-defined Game Object: one object (or a root with attached [parts](#prefabs-with-several-objects)) with its component values and asset keys filled in, placed in levels and spawned from code many times. The format, the override rules and variants are in [Game Object Definition](../god/game-object-definition.md#prefabs). Prefabs can live in any folder; with an [asset library](asset-library.md) the package decides how long they stay loaded (`global/prefabs/` for the whole game, `<package>/prefabs/` while something of that package is loaded).
 
 ```json
 {"objects": [{"group": "gfx", "class": "AnimatedVisual", "components": {
@@ -147,7 +147,7 @@ A prefab is parsed and validated on a decode worker, then bound to the World onc
 
 ### Prefabs with several objects
 
-A prefab file may hold a root plus parts, like a knight with a sword and a shadow; the format (`children` overrides, qualified ids such as `k1/sword`, nesting, variants) is in [Game Object Definition](../ecs/game-object-definition.md#multi-object-prefabs). The engine adds one rule: **every part reaches the root through `hierarchy:Parent`**, directly or through other parts. A part that does not fails the prefab with `prefab "<key>": object "<id>" is not attached to the root (hierarchy:Parent)`. Parts name their parent by the prefab's ids (`"Entity": "knight"`); the instance's ids replace them on expansion. A part with `PlaceMode: PlaceAbsolute` starts at its `Local` relative to where the instance is placed and then stays in world space ([absolute children](hierarchy.md#absolute-children)).
+A prefab file may hold a root plus parts, like a knight with a sword and a shadow; the format (`children` overrides, qualified ids such as `k1/sword`, nesting, variants) is in [Game Object Definition](../god/game-object-definition.md#multi-object-prefabs). The engine adds one rule: **every part reaches the root through `hierarchy:Parent`**, directly or through other parts. A part that does not fails the prefab with `prefab "<key>": object "<id>" is not attached to the root (hierarchy:Parent)`. Parts name their parent by the prefab's ids (`"Entity": "knight"`); the instance's ids replace them on expansion. A part with `PlaceMode: PlaceAbsolute` starts at its `Local` relative to where the instance is placed and then stays in world space ([absolute children](hierarchy.md#absolute-children)).
 
 - **In a level**, one entry places the group. The parts are objects of the level (`Level.Objects()` lists them after their root, with `Object.Part` set), so another level object can attach to one with `"Entity": "k1/sword"`. The level's prefabs, nested ones included, load before the document spawns, and the hierarchy stage places the whole group in the spawn tick.
 - **From code**, `Spawn` creates every part and returns the root; `SpawnAll` returns all entities. Spawning reads no JSON for the `Parent` links.

@@ -132,7 +132,7 @@ e.Start(func(e *game.Engine) {
 	_ = golem
 })
 // your own boot progress (the engine's startup screen already waits for it,
-// see engine.md#startup-screen):
+// see dev-tools.md#startup-screen):
 ready, total := e.Boot().Progress()
 ```
 
