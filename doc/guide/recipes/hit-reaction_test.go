@@ -23,12 +23,14 @@ type Spikes struct{ Damage int }
 // Health is what a fighter can lose.
 type Health struct{ HP int }
 
-// HitSystem reacts to a fighter walking into spikes: it loses health, its
-// sprite flashes red and the camera shakes. Add it after the collision (or
-// physics) system, so it reads this tick's events.
+// HitSystem reacts to a fighter walking into spikes: the game stops for
+// three ticks (hit-stop), the fighter loses health, its sprite flashes red
+// and the camera shakes. Add it after the collision (or physics) system, so
+// it reads this tick's events.
 type HitSystem struct {
 	e      *game.Engine
 	enters *system.EventReader[collision.Enter]
+	stop   int // ticks of hit-stop left
 }
 
 func (s *HitSystem) Init(ctx *system.Context) {
@@ -37,6 +39,14 @@ func (s *HitSystem) Init(ctx *system.Context) {
 }
 
 func (s *HitSystem) Run(ctx *system.Context) {
+	// Game systems still run at time scale 0, with a zero delta, so the
+	// hit-stop counts ticks here.
+	if s.stop > 0 {
+		s.stop--
+		if s.stop == 0 {
+			s.e.SetTimeScale(1)
+		}
+	}
 	w := ctx.World
 	for ev := range s.enters.Read() {
 		if !w.IsAlive(ev.Other) {
@@ -52,6 +62,8 @@ func (s *HitSystem) Run(ctx *system.Context) {
 		tween.KillLens(s.e.Tweens(), ev.Self, tween.Tint)
 		tween.To(s.e.Tweens(), ev.Self, tween.Tint, gfx.RGBA(255, 60, 60, 255), 0.05).Repeat(5).Yoyo()
 		s.e.CameraRig().AddTrauma(0.4) // more for a bigger hit; trauma adds up to 1
+		s.e.SetTimeScale(0)
+		s.stop = 3
 	}
 }
 
@@ -70,6 +82,13 @@ func TestHitReaction(t *testing.T) {
 	update(t, e, 2)
 	if hp := ecs.GetComp[Health](w, fighter).HP; hp != 2 {
 		t.Fatalf("HP %d after the hit, want 2", hp)
+	}
+	if e.Time().Scale != 0 {
+		t.Fatalf("time scale %v during the hit-stop, want 0", e.Time().Scale)
+	}
+	update(t, e, 3)
+	if e.Time().Scale != 1 {
+		t.Fatalf("time scale %v after the hit-stop, want 1", e.Time().Scale)
 	}
 	if e.CameraRig().Trauma() == 0 {
 		t.Error("the camera does not shake")

@@ -2,7 +2,7 @@
 
 Esc (or Start on a pad) freezes the game and shows "Paused" on top of it; pressing it again resumes.
 
-Uses: [scenes](../engine/engine.md#scenes) of `game`, [input actions](../engine/input.md).
+Uses: [scenes](../engine/engine.md#scenes) and [time](../engine/engine.md#time) of `game`, [input actions](../engine/input.md), [tweens](../engine/tweens.md).
 
 Declare the action and bind it:
 
@@ -27,14 +27,22 @@ The menu is a `game.Scene`, and a root system pushes it:
 
 ```go
 // NewPauseMenu returns the pause scene. The zero SceneOptions freeze the
-// game below it; DrawBelow keeps the game visible under the menu's layers.
-func NewPauseMenu(e *game.Engine) *game.Scene {
-	menu := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: 1000})
+// game below it; PauseTime stops its clock, so its animations stand still
+// too; DrawBelow keeps the game visible under the menu's layers. blink is
+// the cursor's clip.
+func NewPauseMenu(e *game.Engine, blink gfx.ClipHandle) *game.Scene {
+	menu := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: 1000, PauseTime: true})
 	menu.OnEnter(func(e *game.Engine, s *game.Scene) {
-		// Own deletes the label when the scene is popped.
+		// Own deletes the label and the cursor when the scene is popped.
 		s.Own(ecs.NewEntity2(e.World(),
 			gfx.Transform{Pos: gfx.Vec2{X: 140, Y: 80}},
 			gfx.Label{Text: "Paused", Layer: 1000}))
+		// The cursor keeps blinking and bobbing on real time.
+		cursor := ecs.NewEntity4(e.World(),
+			gfx.Transform{Pos: gfx.Vec2{X: 128, Y: 80}},
+			gfx.Sprite{Layer: 1000}, gfx.Animator{Clip: blink}, gfx.Unscaled{})
+		s.Own(cursor)
+		tween.To(e.Tweens(), cursor, tween.Pos, gfx.Vec2{X: 128, Y: 76}, 0.4).Repeat(-1).Yoyo().Unscaled()
 	})
 	menu.AddSystem(game.StageInput, func(*system.Context) {
 		if e.Input().Player(0).State().JustPressed(Pause) {
@@ -57,14 +65,16 @@ func AddPauseKey(e *game.Engine, menu *game.Scene) {
 ```
 
 ```go
-AddPauseKey(e, NewPauseMenu(e))
+AddPauseKey(e, NewPauseMenu(e, blink))
 ```
 
 How it works:
 
 - `e.Push` and `e.Pop` only queue the change; it happens at the start of the next `Update`, so no system sees a half-switched stack.
-- The zero `SceneOptions` freeze everything below: the game's systems and their input stop, so the same Esc press is not read twice. Engine systems keep running, so animations and particles under the menu keep playing.
+- The zero `SceneOptions` freeze everything below: the game's systems and their input stop, so the same Esc press is not read twice.
+- `PauseTime` stops the game clock while the menu is up: sprite clips, animated tiles, particles, tweens, the follow camera and the shader `Time` under the menu stand still. The menu's own systems see the real tick as `ctx.Time.Delta`, and popping the menu restores the game's time scale.
+- The cursor keeps moving on real time: `gfx.Unscaled` keeps its sprite clip playing, and `Unscaled()` does the same for its tween.
 - `DrawBelow` keeps the game visible, and `Layer: 1000` puts the menu's items on layers from 1000 up. Give the game's layers lower numbers.
-- `Own` hands the label to the scene, which deletes it when popped. A real menu adds buttons the same way and reads `ui.*` actions in its `StageInput` system.
+- `Own` hands the label and the cursor to the scene, which deletes them when popped. A real menu adds buttons the same way and reads `ui.*` actions in its `StageInput` system.
 
 Tested in [pause-menu_test.go](pause-menu_test.go).

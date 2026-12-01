@@ -22,6 +22,7 @@ Decisions:
   Released pools go to a free list and keep their buffers.
 - **Schedule slot.**
   The system runs in the `anim` stage after the `AnimationSystem`, which keeps running under `TickPause`, so effects play live in the editor; the extract runs in `render-prepare` right after the `SpriteExtract`.
+  It advances by the game clock's delta and keeps its pools without spawning at a zero delta ([time.md](time.md)).
 - **The effect is an asset.**
   A `*.fx.json` file (kind `effect`) holds one to eight emitters, so effects are shared, hot-reloaded and edited as files; the component keeps only per-instance state (layer, seed, stop).
   **Several emitters, one entity:** the system keeps one pool per entity with a lane (buffer, cycle time, burst, rate carry, random stream) per emitter, so stopping, moving and overriding an effect is one operation.
@@ -81,6 +82,7 @@ Decisions:
 - **Schedule slot.**
   `tween.System` runs first in the camera stage: tweens started in `simulate` run in the same tick, the follow camera sees the result, `PrevPos` was snapshotted before, and the gated stage stops tweens under `TickPause`.
   The editor's Stop clears them.
+  Tweens advance by the game clock's delta, unscaled ones by the real tick ([time.md](time.md)).
 
 Not built: authoring components and edit-mode preview, saving running tweens, Lua bindings, lenses over resources (the camera), keyframe tracks and path following.
 

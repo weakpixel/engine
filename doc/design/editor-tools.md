@@ -29,7 +29,7 @@ Everything but `tool.go` is plain Go without Ebiten.
   While editing they are served from `toolshell.OverlayFS` under `fx-builtin/`, which the engine loads like any asset.
   Save as copies the ones in use next to the effect (`name.png`, `name.kage`, then `-2`, ...) and rewrites the keys, so a saved effect never names `fx-builtin/`; a saved file that does gets a Problems finding.
 - **One panel edit is one document edit.**
-  The preview controls use `particles.Clock`, a world resource the engine registers at its defaults: scale, pause, step and a seek that restarts and replays up to 600 ticks.
+  The preview controls drive the engine's tool clock (`Engine.ToolTime`: scale, pause, step; see [time.md](time.md)) and the `particles.Seek` resource, a seek that restarts and replays up to 600 ticks.
   The preview entity is one entity without a `Seed`, so its pool seed is stable and a scrub is deterministic.
 - **Shader parameters** come from `shaderparam.Parse` (`internal/shaderparam`, [shaders.md](../guide/engine/shaders.md#parameter-markers)); the tool reads the shader's source when it changes or its file does, and without markers shows four plain numbers.
 - **Untitled effects.**

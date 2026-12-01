@@ -13,6 +13,7 @@ Plain-data components. No Ebiten import, so they serialize and tools never compi
 | `SoundEmitter` | world (pans by `Transform`) | `sound.AudioSystem` (plays it) | yes (object `SoundSource`) |
 | `Particles` | world | `particles.System` (simulates), `particles.Extract` (draws) | yes (object `ParticleSource`) |
 | `PlayerSlot` | | game systems (read input) | standalone component |
+| `Unscaled` | | `anim.AnimationSystem`, `particles.System` (keep real time) | standalone component |
 
 ```go
 e := ecs.NewEntity2(w,
@@ -123,6 +124,14 @@ an := gfx.Animator{Clip: anim.LoadClip(sc, "chars/player.aseprite.json#run"), Sp
 ```
 
 `Time`, `Frame`, `Done` are written by the system. Restart a clip: set `Clip`, zero `Time`, `Frame`, `Done`. See [animation.md](animation.md).
+
+## Unscaled
+
+```go
+ecs.SetComp(w, cursor, gfx.Unscaled{})
+```
+
+A marker without fields: the entity's sprite clip and particles keep real time while the game's [time scale](engine.md#time) slows down or stops, for the animations of a pause menu.
 
 ## SoundEmitter
 
