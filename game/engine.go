@@ -123,9 +123,8 @@ type Engine struct {
 	clock gfx.Time
 	// timeScale is the game's own scale (SetTimeScale).
 	timeScale float32
-	// frozen is set by SetAnimationsFrozen: the anim stage, animated tiles
-	// and the shader time stand still.
-	frozen   bool
+	// toolTime is the tool's input to the clock (ToolTime).
+	toolTime ToolTime
 	frameLog *frameLog // nil unless Config.FrameLog is set
 
 	// paused is set for ticks a Tool runs in TickPause; the gates of the

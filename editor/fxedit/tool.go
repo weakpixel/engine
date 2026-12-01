@@ -17,6 +17,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/internal/shaderparam"
@@ -91,7 +92,8 @@ type Tool struct {
 	shell *toolshell.Shell
 	key   string
 	st    *State
-	clock *particles.Clock
+	clock *game.ToolTime
+	seek  *particles.Seek
 
 	effect, checker, backdrop ecs.Entity
 	// preview is the handle of the file under previewKey, zero until the
@@ -155,10 +157,11 @@ func (t *Tool) Open(s *toolshell.Shell, key string) error {
 		}
 		ov.Set(checkerKey, checkerPNG())
 	}
-	t.clock = ecs.GetResourceOrNil[particles.Clock](e.World())
-	if t.clock == nil {
-		t.clock = &particles.Clock{}
-		ecs.SetResource(e.World(), t.clock)
+	t.clock = e.ToolTime()
+	t.seek = ecs.GetResourceOrNil[particles.Seek](e.World())
+	if t.seek == nil {
+		t.seek = &particles.Seek{}
+		ecs.SetResource(e.World(), t.seek)
 	}
 	t.st = NewState(key, Hooks{
 		Edit: s.Edit, Create: s.Create,
@@ -491,7 +494,7 @@ func (t *Tool) Set(id string, v json.RawMessage) error {
 			return fmt.Errorf("fx: bad time %s", v)
 		}
 		t.scrub = f
-		t.clock.SeekTo(float32(f))
+		t.seek.SeekTo(float32(f))
 	case idOverlays:
 		var on bool
 		if err := json.Unmarshal(v, &on); err != nil {

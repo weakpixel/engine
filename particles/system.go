@@ -2,6 +2,7 @@ package particles
 
 import (
 	"math"
+	"time"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
@@ -13,7 +14,8 @@ import (
 // and a gfx.Particles: it spawns, moves and removes particles, and writes the
 // component's runtime fields (Pool, Time, Live, Done). Run it in the anim
 // stage, after the AnimationSystem, so it sees the tick's final position and
-// keeps playing while a Tool pauses the game.
+// keeps playing while a Tool pauses the game. It follows the game clock: the
+// tick's delta is scaled, and stops while time stands still.
 //
 // An entity whose effect is not loaded yet (or failed, or is the zero
 // handle) has no particles. The component's override fields are applied on
@@ -44,25 +46,29 @@ func NewSystem(w *ecs.World, effects EffectStore) *System {
 	return &System{view: ecs.NewView2[gfx.Transform, gfx.Particles](w), effects: effects}
 }
 
-// Run implements system.Runner. A [Clock] resource in the world, when
-// present and not at its defaults, scales, pauses or seeks the simulation.
+// Run implements system.Runner: it advances every emitter by the tick's
+// delta. A zero delta (the game clock stands still) only keeps the pools:
+// live particles stay where they are and no emitter spawns, because an
+// emitter's time would stay at 0 and burst every tick. A pending [Seek] in
+// the world replaces the tick with the seek.
 func (s *System) Run(ctx *system.Context) {
-	dt := float32(ctx.Time.Delta.Seconds())
-	if c := ecs.GetResourceOrNil[Clock](ctx.World); c != nil && !c.idle() {
-		s.runClocked(c, dt)
+	if sk := ecs.GetResourceOrNil[Seek](ctx.World); sk != nil && sk.pending {
+		sk.pending = false
+		s.seekTo(sk.Sec, float32(unscaledDelta(ctx).Seconds()))
 		return
 	}
-	// A zero delta (the game clock stands still) only keeps the pools: an
-	// emitter's time would stay at 0 and burst every tick.
+	dt := float32(ctx.Time.Delta.Seconds())
 	s.advance(dt, dt > 0)
 }
 
-// RunPaused runs a tick that simulates nothing, as a paused [Clock] does:
-// live particles stay where they are, no emitter spawns, and the pools of
-// the emitters stay alive (a new emitter gets its pool, but no burst). The
-// engine runs it instead of Run while its animations are frozen (an
-// editor's edit mode). It does not allocate once the pools exist.
-func (s *System) RunPaused(*system.Context) { s.advance(0, false) }
+// unscaledDelta is the real tick: gfx.Time.Unscaled, or the context's delta
+// in a world without the clock.
+func unscaledDelta(ctx *system.Context) time.Duration {
+	if t := ecs.GetResourceOrNil[gfx.Time](ctx.World); t != nil && t.Unscaled > 0 {
+		return t.Unscaled
+	}
+	return ctx.Time.Delta
+}
 
 // advance runs one tick of dt for every emitter. With step false it only
 // keeps the pools alive (a paused simulation).
@@ -108,24 +114,6 @@ func (s *System) advance(dt float32, step bool) {
 		c.Done = done
 	}
 	s.sweep()
-}
-
-// runClocked runs one tick under a non-default clock.
-func (s *System) runClocked(c *Clock, dt float32) {
-	if c.seek {
-		c.seek = false
-		s.seekTo(c.Seek, dt)
-		return
-	}
-	switch {
-	case c.Paused && c.Step > 0:
-		c.Step--
-		s.advance(dt*c.scale(), dt > 0)
-	case c.Paused:
-		s.advance(0, false)
-	default:
-		s.advance(dt*c.scale(), dt > 0)
-	}
 }
 
 // seekTo restarts every emitter and simulates sec seconds in steps of the

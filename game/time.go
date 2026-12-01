@@ -30,8 +30,5 @@ func (e *Engine) Time() *gfx.Time { return &e.clock }
 
 // effectiveScale is the scale of the tick about to run.
 func (e *Engine) effectiveScale() float32 {
-	if e.frozen {
-		return 0
-	}
-	return e.timeScale
+	return e.timeScale * e.toolTime.factor()
 }
