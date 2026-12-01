@@ -255,7 +255,7 @@ func TestUpdateAdvancesShaderTime(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if want := 3 * (time.Second / time.Duration(e.tps())); e.elapsed != want {
-		t.Fatalf("elapsed after 3 Updates = %v, want %v", e.elapsed, want)
+	if want := 3 * (time.Second / time.Duration(e.tps())); e.clock.Elapsed != want {
+		t.Fatalf("elapsed after 3 Updates = %v, want %v", e.clock.Elapsed, want)
 	}
 }

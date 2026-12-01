@@ -428,3 +428,18 @@ func TestRoomsInScene(t *testing.T) {
 		t.Fatal("the hero was deleted with the scene")
 	}
 }
+
+// TestTransitionOnRealTime: a room change finishes while the game clock
+// stands still; fades run on gfx.Time.Unscaled.
+func TestTransitionOnRealTime(t *testing.T) {
+	en := newEnv(t, Config{})
+	en.start(t)
+	en.e.SetTimeScale(0)
+	if !en.rooms.GoTo("b/b", "from-a", Seconds(0.05, 0.05)) {
+		t.Fatal("GoTo refused")
+	}
+	en.idle(t)
+	if en.rooms.Room() != "b/b" {
+		t.Fatalf("room %q at time scale 0, want b/b", en.rooms.Room())
+	}
+}

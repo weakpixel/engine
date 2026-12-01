@@ -52,7 +52,9 @@ func (s *System) Run(ctx *system.Context) {
 		s.runClocked(c, dt)
 		return
 	}
-	s.advance(dt, true)
+	// A zero delta (the game clock stands still) only keeps the pools: an
+	// emitter's time would stay at 0 and burst every tick.
+	s.advance(dt, dt > 0)
 }
 
 // RunPaused runs a tick that simulates nothing, as a paused [Clock] does:
@@ -118,11 +120,11 @@ func (s *System) runClocked(c *Clock, dt float32) {
 	switch {
 	case c.Paused && c.Step > 0:
 		c.Step--
-		s.advance(dt*c.scale(), true)
+		s.advance(dt*c.scale(), dt > 0)
 	case c.Paused:
 		s.advance(0, false)
 	default:
-		s.advance(dt*c.scale(), true)
+		s.advance(dt*c.scale(), dt > 0)
 	}
 }
 

@@ -98,16 +98,16 @@ func TestAnimationsFrozenShaderTime(t *testing.T) {
 	defer e.Close()
 	e.Update()
 	e.SetAnimationsFrozen(true)
-	at := e.elapsed
+	at := e.clock.Elapsed
 	for range 10 {
 		e.Update()
 	}
-	if e.elapsed != at {
-		t.Errorf("elapsed = %v after frozen ticks, want %v", e.elapsed, at)
+	if e.clock.Elapsed != at {
+		t.Errorf("elapsed = %v after frozen ticks, want %v", e.clock.Elapsed, at)
 	}
 	e.SetAnimationsFrozen(false)
 	e.Update()
-	if e.elapsed <= at {
+	if e.clock.Elapsed <= at {
 		t.Error("elapsed did not move after unfreezing")
 	}
 }

@@ -257,7 +257,9 @@ func (r *Rooms) Run(ctx *system.Context) {
 		}
 		return
 	}
-	r.step(float32(ctx.Time.Delta.Seconds()))
+	// Fades run on real time: a slow-motion or paused clock does not
+	// stretch a room change.
+	r.step(float32(r.e.Time().Unscaled.Seconds()))
 }
 
 // step advances the running transition by dt seconds.

@@ -200,6 +200,7 @@ func (e *Engine) registerResources() {
 	ecs.SetResource(e.world, e.camera)
 	ecs.SetResource(e.world, e.rig)
 	ecs.SetResource(e.world, e.tweens)
+	ecs.SetResource(e.world, &e.clock)
 	ecs.SetResource(e.world, &particles.Clock{})
 	ecs.SetResource(e.world, e.screen)
 	ecs.SetResource(e.world, e.layers)
