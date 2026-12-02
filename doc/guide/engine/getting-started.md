@@ -86,8 +86,32 @@ See [editor.md](editor.md#making-a-game-editable-in-vscode).
 ## Test
 
 `make test` runs `main_test.go` and `editor_test.go` without a window.
-The game test feeds keys through an `input.ManualSource`, calls `e.Update()` tick by tick and checks where the player went.
+The game test feeds keys through an `input.ManualSource`, steps the engine tick by tick and checks where the player went.
 Copy it for your own systems.
+
+Package `game/gametest` makes such tests reproducible:
+
+| Function | What it does |
+| --- | --- |
+| `gametest.Config(cfg)` | Returns `cfg` with `NoAudio`, `InlineAssets` and `Input.HideTouchControls` set, and an `input.ManualSource` as `Input.Source` unless `cfg` has a source. Also returns that source; its `Frame` has the logical screen size |
+| `gametest.Step(t, e, n)` | Runs `n` ticks; an error from `Update` fails the test |
+| `gametest.StepUntil(t, e, maxTicks, what, done)` | Runs ticks until `done()` is true and returns how many it ran (0 when it already holds). After `maxTicks` the test fails with `gametest: <what> not reached after <maxTicks> ticks` |
+
+With `Config.InlineAssets` the engine decodes and finishes every asset inside `Update`, on the game goroutine, with no commit budget.
+A level then spawns on the same tick on every machine, so a test counts ticks and never sleeps.
+Leave it off in the game itself: a tick blocks while it decodes.
+
+```go
+cfg, src := gametest.Config(engine.Config{})
+e, err := newGame(cfg, fsys)
+if err != nil {
+	t.Fatal(err)
+}
+defer e.Close()
+gametest.StepUntil(t, e, 60, "the first level spawns the player", playerSpawned)
+src.Frame.Keys.Set(input.KeyD)
+gametest.Step(t, e, 30) // half a second at 60 TPS
+```
 
 ## Build for the browser
 

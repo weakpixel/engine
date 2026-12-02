@@ -4,7 +4,7 @@ The engine loads every file through the asset system of module [`github.com/weak
 
 ## The engine's server
 
-`game.New` creates one `asset.Server` from `game.Config` (`FS`, `Workers`, `CommitBudget`, `KeepAlive`, `WatchInterval`, `OnAssetError`; see [engine.md](engine.md#config)) and registers the loaders of every engine kind. `e.Assets()` returns it, and `extract.AssetSystem` calls `Update` as the first stage of every tick, so assets change only between ticks. The tick's `*asset.Events` is also the World resource `*asset.Events`.
+`game.New` creates one `asset.Server` from `game.Config` (`FS`, `Workers`, `CommitBudget`, `InlineAssets`, `KeepAlive`, `WatchInterval`, `OnAssetError`; see [engine.md](engine.md#config)) and registers the loaders of every engine kind. `e.Assets()` returns it, and `extract.AssetSystem` calls `Update` as the first stage of every tick, so assets change only between ticks. The tick's `*asset.Events` is also the World resource `*asset.Events`.
 
 ```go
 level := e.Assets().NewScope("level1")
@@ -65,4 +65,4 @@ fsys, err := httpfs.New("https://example.com/game/assets/", nil) // nil: http.De
 cfg.FS = fsys
 ```
 
-Keep `Workers` at its default (at least 1) and `WatchInterval` off; in development `wpix serve` pushes changes (`httpfs.WatchChanges` into `Config.AssetChanges`) and sends `Cache-Control: no-cache`. The editor build reads the workspace the same way. Web builds as a whole: [web.md](web.md).
+Keep `Workers` at its default (at least 1), `InlineAssets` and `WatchInterval` off; in development `wpix serve` pushes changes (`httpfs.WatchChanges` into `Config.AssetChanges`) and sends `Cache-Control: no-cache`. The editor build reads the workspace the same way. Web builds as a whole: [web.md](web.md).
