@@ -33,7 +33,7 @@ func prefabFiles(t *testing.T) fstest.MapFS {
 // TestLevelWithPrefabs loads a level of prefab instances: it spawns once the
 // prefab is ready, holds the prefab, and releases it when unloaded.
 func TestLevelWithPrefabs(t *testing.T) {
-	e := New(Config{NoAudio: true, FS: prefabFiles(t), OnAssetError: func(error) {}})
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: prefabFiles(t), OnAssetError: func(error) {}})
 	defer e.Close()
 
 	l, err := e.LoadLevel("lvl.json")
@@ -89,7 +89,7 @@ func TestLevelWithPrefabs(t *testing.T) {
 
 func TestLevelWithPrefabsErrors(t *testing.T) {
 	var reported []error
-	e := New(Config{NoAudio: true, FS: prefabFiles(t), OnAssetError: func(err error) { reported = append(reported, err) }})
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: prefabFiles(t), OnAssetError: func(err error) { reported = append(reported, err) }})
 	defer e.Close()
 
 	for path, want := range map[string]string{
@@ -128,7 +128,7 @@ func TestLevelWithMultiObjectPrefab(t *testing.T) {
 		`{"id":"k1","prefab":"prefabs/knight.prefab.json","components":{"gfx:Transform":{"Pos":{"X":100,"Y":0}}},` +
 		`"children":{"sword":{"hierarchy:Parent":{"Local":{"Pos":{"X":7}}}}}},` +
 		visual("torch", "0", "k1/sword") + `]}`)}
-	e := New(Config{NoAudio: true, FS: fsys, OnAssetError: func(error) {}})
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys, OnAssetError: func(error) {}})
 	defer e.Close()
 	l, err := e.LoadLevel("lvl.json")
 	if err != nil {

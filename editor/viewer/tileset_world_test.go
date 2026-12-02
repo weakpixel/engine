@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
@@ -238,7 +237,6 @@ func TestWorldGroupLevelAndReload(t *testing.T) {
 	before := wv.versions
 	e.Assets().Changed("world-1/level-2.tmj")
 	for range 5 {
-		time.Sleep(10 * time.Millisecond)
 		e.Update()
 		if !slices.Equal(wv.versions, before) {
 			break
@@ -259,7 +257,7 @@ func TestSwitchingAwayFromTiledFiles(t *testing.T) {
 	for _, key := range []string{"world-1/level-1.tmj", "world-1/world-1.world", "temple/temple.tsj"} {
 		v := New().(*Viewer)
 		sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: key, FS: files})
-		e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: files, Tool: sh})
+		e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh})
 		count := func() int {
 			n := 0
 			for range ecs.NewView1[gfx.Transform](e.World()).Each() {

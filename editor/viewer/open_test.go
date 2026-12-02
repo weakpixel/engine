@@ -38,7 +38,7 @@ func TestViewerOpenSwitchesFile(t *testing.T) {
 	tr := &recorder{}
 	v := New().(*Viewer)
 	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: "box.png", FS: files, Transport: tr})
-	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: files, Tool: sh})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh})
 	defer e.Close()
 	update := func() {
 		t.Helper()

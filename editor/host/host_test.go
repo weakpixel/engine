@@ -40,7 +40,7 @@ func newTestGame() *testGame {
 		FS:    func() (fs.FS, error) { return files, nil },
 		Level: "a/one.level.json",
 		Config: func(fsys fs.FS) (game.Config, error) {
-			return game.Config{NoAudio: true, FS: fsys, Width: 320, Height: 180, Input: game.InputConfig{Source: &input.ManualSource{}}}, nil
+			return game.Config{NoAudio: true, InlineAssets: true, FS: fsys, Width: 320, Height: 180, Input: game.InputConfig{Source: &input.ManualSource{}}}, nil
 		},
 		Setup: func(*game.Engine) { g.setup++ },
 	}
@@ -295,15 +295,14 @@ func TestAssetErrorsReachExtension(t *testing.T) {
 	}
 	defer e.Close()
 	render.LoadShader(e.Assets().Global(), "fx/missing.kage")
-	// The load runs on a worker: tick until its failure is reported.
-	for range 400 {
+	// The load runs inline: tick until its failure is reported.
+	for range 60 {
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
 		}
 		if len(own) > 0 {
 			break
 		}
-		time.Sleep(5 * time.Millisecond)
 	}
 	var got []string
 	for _, m := range rec.msgs {

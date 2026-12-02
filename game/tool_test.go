@@ -63,7 +63,7 @@ func (r *toolRunner) Run(*system.Context)  { r.runs++ }
 
 func TestToolPauseAndStep(t *testing.T) {
 	tool := &testTool{script: []TickMode{TickRun, TickPause, TickPause, TickStep, TickPause}}
-	e := New(Config{NoAudio: true, Tool: tool, Input: InputConfig{Source: &input.ManualSource{}}})
+	e := New(Config{NoAudio: true, InlineAssets: true, Tool: tool, Input: InputConfig{Source: &input.ManualSource{}}})
 	defer e.Close()
 	if tool.inits != 1 || tool.inputs != 1 {
 		t.Fatalf("Init %d, Input %d times; want once each", tool.inits, tool.inputs)
@@ -114,7 +114,7 @@ func TestToolPausedEngineStagesRun(t *testing.T) {
 		tool.script = append(tool.script, TickPause)
 	}
 	e := New(Config{
-		NoAudio: true, Tool: tool,
+		NoAudio: true, InlineAssets: true, Tool: tool,
 		FS:    fstest.MapFS{"input/bindings.json": {Data: []byte(testBindings)}},
 		Input: InputConfig{Actions: acts, Bindings: "input/bindings.json", Source: &input.ManualSource{}},
 	})
@@ -132,7 +132,7 @@ func TestToolPausedEngineStagesRun(t *testing.T) {
 }
 
 func TestNoToolUnchanged(t *testing.T) {
-	e := New(Config{NoAudio: true, Input: InputConfig{Source: &input.ManualSource{}}})
+	e := New(Config{NoAudio: true, InlineAssets: true, Input: InputConfig{Source: &input.ManualSource{}}})
 	defer e.Close()
 	ran := 0
 	e.AddSystem(StageSimulate, func(*system.Context) { ran++ })
@@ -152,7 +152,7 @@ func TestTickModeString(t *testing.T) {
 }
 
 func TestWindowToLogical(t *testing.T) {
-	e := New(Config{NoAudio: true})
+	e := New(Config{NoAudio: true, InlineAssets: true})
 	defer e.Close()
 	near := func(got, want float32) bool { return math.Abs(float64(got-want)) < 1e-4 }
 
@@ -198,7 +198,7 @@ func (r *editRunner) RunsWhilePaused() bool { return r.edit }
 // while a Tool pauses, in their original order among the other runners.
 func TestToolEditRunnerRunsWhilePaused(t *testing.T) {
 	tool := &testTool{script: []TickMode{TickRun, TickPause, TickPause}}
-	e := New(Config{NoAudio: true, Tool: tool, Input: InputConfig{Source: &input.ManualSource{}}})
+	e := New(Config{NoAudio: true, InlineAssets: true, Tool: tool, Input: InputConfig{Source: &input.ManualSource{}}})
 	defer e.Close()
 
 	var order []string

@@ -18,7 +18,7 @@ import (
 const visualDoc = `{"objects":[{"group":"gfx","class":"Visual","components":{"gfx:Transform":{"Pos":{"X":1,"Y":2},"PrevPos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},"gfx:Sprite":{"ID":"","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}]}`
 
 func TestLoadLevelData(t *testing.T) {
-	e := New(Config{NoAudio: true}) // no FS: the document comes from memory
+	e := New(Config{NoAudio: true, InlineAssets: true}) // no FS: the document comes from memory
 	defer e.Close()
 	view := ecs.NewView1[gfx.Transform](e.World())
 
@@ -45,7 +45,7 @@ func TestLoadLevelData(t *testing.T) {
 func TestLevels(t *testing.T) {
 	fsys := mapFiles(t)
 	fsys["lvl.json"] = &fstest.MapFile{Data: []byte(visualDoc)}
-	e := New(Config{NoAudio: true, FS: fsys})
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys})
 	defer e.Close()
 
 	god, err := e.LoadLevel("lvl.json")
@@ -84,7 +84,7 @@ func TestLevels(t *testing.T) {
 }
 
 func TestLevelSetObjectsAndScope(t *testing.T) {
-	e := New(Config{NoAudio: true, FS: mapFiles(t)})
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: mapFiles(t)})
 	defer e.Close()
 	l, err := e.LoadLevelData("mem.json", []byte(visualDoc))
 	if err != nil {
@@ -111,7 +111,7 @@ func TestLevelSetObjectsAndScope(t *testing.T) {
 }
 
 func TestLevelName(t *testing.T) {
-	e := New(Config{NoAudio: true, FS: prefabFiles(t), OnAssetError: func(error) {}})
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: prefabFiles(t), OnAssetError: func(error) {}})
 	defer e.Close()
 	const inst = `{"id":"a","prefab":"prefabs/box.prefab.json"}`
 	for _, tc := range []struct{ name, doc, want string }{

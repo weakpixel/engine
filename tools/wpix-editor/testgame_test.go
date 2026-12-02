@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/tools/wpix-editor/testdata/game/testgame"
 )
 
@@ -18,7 +18,7 @@ import (
 // editor host does and checks that its level opens with every object.
 func TestEditorTestGameOpens(t *testing.T) {
 	g := testgame.Game(nil)
-	g.Config = noAudio(g.Config)
+	g.Config = headless(g.Config)
 	e, s, err := host.Build(g, host.Page{})
 	if err != nil {
 		t.Fatal(err)
@@ -27,23 +27,19 @@ func TestEditorTestGameOpens(t *testing.T) {
 	if s.Level() == nil {
 		t.Fatal("the level is not open")
 	}
-	// The prefab decodes on a worker goroutine: tick until the level is
-	// applied, by wall-clock time.
-	for deadline := time.Now().Add(5 * time.Second); s.Pending() && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-		if err := e.Update(); err != nil {
-			t.Fatal(err)
-		}
-	}
+	gametest.StepUntil(t, e, 60, "the level is applied", func() bool { return !s.Pending() })
 	if got := s.IDs(); !slices.Equal(got, testgame.LevelIDs) {
 		t.Errorf("ids = %v, want %v", got, testgame.LevelIDs)
 	}
 }
 
-// noAudio wraps a host.Game Config so the test engine opens no audio device.
-func noAudio(config func(fs.FS) (game.Config, error)) func(fs.FS) (game.Config, error) {
+// headless wraps a host.Game Config so the test engine opens no audio
+// device and loads assets inline.
+func headless(config func(fs.FS) (game.Config, error)) func(fs.FS) (game.Config, error) {
 	return func(fsys fs.FS) (game.Config, error) {
 		cfg, err := config(fsys)
 		cfg.NoAudio = true
+		cfg.InlineAssets = true
 		return cfg, err
 	}
 }

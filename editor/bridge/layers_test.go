@@ -6,7 +6,6 @@ import (
 	"image/png"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/engine/tilemap"
 )
@@ -38,9 +37,9 @@ func mapFixture(t *testing.T, opts tilemap.SpawnOptions) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(10 * time.Second); !l.Spawned(); time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("map never spawned")
+	for n := 0; !l.Spawned(); n++ {
+		if n == 60 {
+			t.Fatal("map not spawned after 60 ticks")
 		}
 		f.recv(`{"type":"frame"}`)
 	}

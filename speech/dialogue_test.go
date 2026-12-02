@@ -236,7 +236,7 @@ func TestPauseDialogue(t *testing.T) {
 }
 
 func TestDialogueWaitsAndFails(t *testing.T) {
-	r := dialogueRigOpts(t, asset.Options{Workers: 1})
+	r := dialogueRigOpts(t, asset.Options{})
 	h := LoadDialogue(r.srv.Global(), village) // still loading
 	b, _ := r.box(h, false)
 	r.s.Play(b, 0)
@@ -248,10 +248,9 @@ func TestDialogueWaitsAndFails(t *testing.T) {
 		t.Error("Line while loading")
 	}
 	for i := 0; !DialogueStoreOf(r.srv).Ready(h); i++ {
-		if i == 1000 {
-			t.Fatal("the dialogue never loaded")
+		if i == 60 {
+			t.Fatal("the dialogue did not load in 60 updates")
 		}
-		time.Sleep(time.Millisecond)
 		r.srv.Update()
 	}
 	r.tick(tick)
@@ -262,7 +261,6 @@ func TestDialogueWaitsAndFails(t *testing.T) {
 	nh := LoadDialogue(r.srv.Global(), "talk/none.dialogue.json")
 	none, _ := r.box(nh, false)
 	for _, st := DialogueStoreOf(r.srv).Lookup(nh); loading(st); _, st = DialogueStoreOf(r.srv).Lookup(nh) {
-		time.Sleep(time.Millisecond)
 		r.srv.Update()
 	}
 	r.boxEvents()

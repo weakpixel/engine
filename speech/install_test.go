@@ -3,7 +3,6 @@ package speech
 import (
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/voice"
 	"github.com/weakpixel/voice/voicetest"
@@ -32,7 +31,7 @@ func newEngine(t *testing.T, cfg Config) (*game.Engine, *Speech) {
 	fsys := speechFiles()
 	fsys["lvl.level.json"] = &fstest.MapFile{Data: []byte(talkerLevel)}
 	fsys["box.level.json"] = &fstest.MapFile{Data: []byte(boxLevel)}
-	e := game.New(game.Config{NoAudio: true, Width: 32, Height: 32, FS: fsys, Input: game.InputConfig{HideTouchControls: true}})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 32, Height: 32, FS: fsys, Input: game.InputConfig{HideTouchControls: true}})
 	t.Cleanup(e.Close)
 	return e, Install(e, cfg)
 }
@@ -68,10 +67,9 @@ func talkers(t *testing.T, e *game.Engine) []ecs.Entity {
 			t.Fatal("speech:Speaker.Voice not resolved")
 		}
 		for i := 0; !voices.Ready(h); i++ {
-			if i == 1000 {
-				t.Fatalf("voice %v never ready: %v", voices.Key(h), voices.Err(h))
+			if i == 60 {
+				t.Fatalf("voice %v not ready after 60 ticks: %v", voices.Key(h), voices.Err(h))
 			}
-			time.Sleep(time.Millisecond)
 			update(t, e, 1)
 		}
 	}
@@ -211,8 +209,8 @@ func TestLevelBoxPauseScene(t *testing.T) {
 	}
 	var b ecs.Entity
 	for i := 0; ; i++ {
-		if i == 1000 {
-			t.Fatal("the box never started")
+		if i == 60 {
+			t.Fatal("the box did not start in 60 ticks")
 		}
 		update(t, e, 1)
 		for en := range ecs.NewView1[DialogueBox](e.World()).Each() {
@@ -221,7 +219,6 @@ func TestLevelBoxPauseScene(t *testing.T) {
 		if _, _, ok := s.Line(b); ok && s.byBox[b].p.Revealed() > 0 {
 			break
 		}
-		time.Sleep(time.Millisecond)
 	}
 	name := ecs.GetComp[DialogueBox](e.World(), b).Name
 	if got := ecs.GetComp[gfx.Label](e.World(), name).Text; got != "bard" {

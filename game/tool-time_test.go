@@ -2,7 +2,6 @@ package game
 
 import (
 	"testing"
-	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -80,7 +79,7 @@ func (s *shaderExtract) Run(ctx *system.Context) {
 // passes change the frame only when they differ from the drawn one.
 func TestFrameChangedToolPaused(t *testing.T) {
 	g := &gateTool{draw: true}
-	e := New(Config{NoAudio: true, Tool: g})
+	e := New(Config{NoAudio: true, InlineAssets: true, Tool: g})
 	defer e.Close()
 	ex := &shaderExtract{sh: render.LoadShader(e.Assets().Global(), "fx/missing.kage")}
 	e.AddExtract(ex)
@@ -92,13 +91,11 @@ func TestFrameChangedToolPaused(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for !e.Assets().Global().Done() { // the shader load fails, with an asset event
-		if time.Now().After(deadline) {
-			t.Fatal("the shader load never ended")
+	for n := 0; !e.Assets().Global().Done(); n++ { // the shader load fails, with an asset event
+		if n == 60 {
+			t.Fatal("the shader load did not end in 60 ticks")
 		}
 		tick()
-		time.Sleep(time.Millisecond)
 	}
 	tick()
 	e.Draw(screen)

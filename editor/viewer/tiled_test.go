@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
@@ -25,7 +24,7 @@ func openFiles(t *testing.T, files fstest.MapFS, key string) (*game.Engine, *Vie
 	src, rec := &input.ManualSource{}, &recorder{}
 	v := New().(*Viewer)
 	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: key, FS: files, Transport: rec})
-	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: src}})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: src}})
 	t.Cleanup(e.Close)
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
@@ -293,7 +292,6 @@ func TestMapReloadKeepsToggles(t *testing.T) {
 	v1 := mv.version
 	e.Assets().Changed("world-1/level-1.tmj")
 	for range 5 {
-		time.Sleep(10 * time.Millisecond)
 		e.Update()
 		if mv.version != v1 {
 			break
@@ -338,7 +336,7 @@ func TestMapFailsToLoad(t *testing.T) {
 	v := New().(*Viewer)
 	files := fstest.MapFS{"bad.tmj": {Data: []byte("{")}}
 	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: "bad.tmj", FS: files})
-	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: src}})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: src}})
 	defer e.Close()
 	if err := e.Update(); err != nil {
 		t.Fatal(err)

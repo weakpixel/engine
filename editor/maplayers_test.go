@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
+	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tilemap"
 )
@@ -49,12 +49,7 @@ func mapFixtureJSON(t *testing.T, mapText string, opts tilemap.SpawnOptions) *fi
 	if err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(10 * time.Second); !l.Spawned(); time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("map never spawned")
-		}
-		f.update()
-	}
+	gametest.StepUntil(t, f.e, 60, "the map spawns", l.Spawned)
 	f.update()
 	return f
 }

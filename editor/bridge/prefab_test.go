@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
@@ -17,17 +16,17 @@ const boxPrefab = `{"objects":[{"id":"box","group":"gfx","class":"Visual","compo
 	`"gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 	`"gfx:Sprite":{"ID":"box.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}]}`
 
-// until runs ticks until cond holds. Prefabs decode on worker goroutines,
-// so it waits by wall-clock time, not a number of ticks.
+// until runs ticks until cond holds, at most 60. The fixture loads assets
+// inline, so a prefab is ready after a few ticks.
 func (f *fixture) until(cond func() bool) {
 	f.t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+	for range 60 {
 		if cond() {
 			return
 		}
 		f.recv(`{"type":"frame"}`)
 	}
-	f.t.Fatal("condition not reached")
+	f.t.Fatal("condition not reached after 60 ticks")
 }
 
 // TestPrefabInstances: a document with instances is answered once the

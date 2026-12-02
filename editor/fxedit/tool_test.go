@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
@@ -45,7 +44,7 @@ func newToolRig(t *testing.T, files fs.FS) *toolRig {
 		Name: "fx", Tool: r.tool, FS: overlay, Overlay: overlay, Document: r.mem, Root: r.root,
 	})
 	r.e = game.New(game.Config{
-		NoAudio: true, Width: 320, Height: 180, FS: overlay, Tool: r.s,
+		NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: overlay, Tool: r.s,
 		Input: game.InputConfig{Source: r.src},
 	})
 	t.Cleanup(r.e.Close)
@@ -82,9 +81,8 @@ func (r *toolRig) fx() *particles.Effect {
 // takes a few ticks to come back from the loader.
 func (r *toolRig) tickUntil(what string, ok func() bool) {
 	r.t.Helper()
-	for range 500 {
+	for range 60 {
 		r.tick(1)
-		time.Sleep(time.Millisecond) // the loader decodes on a worker goroutine
 		if ok() {
 			return
 		}
@@ -268,16 +266,15 @@ func TestOpenFileAndPickers(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := toolshell.New(toolshell.Config{Name: "fx", Tool: tool, Key: "fx/a.fx.json", FS: overlay, Overlay: overlay, Document: doc})
-	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: overlay, Tool: s})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: overlay, Tool: s})
 	defer e.Close()
-	for range 500 {
+	for range 60 {
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
 		}
 		if h := ecs.GetComp[gfx.Particles](e.World(), tool.effect).Effect; particles.EffectStoreOf(e.Assets()).Ready(h) {
 			break
 		}
-		time.Sleep(time.Millisecond)
 	}
 	fx := particles.EffectStoreOf(e.Assets()).Get(ecs.GetComp[gfx.Particles](e.World(), tool.effect).Effect)
 	if fx.Emitters[0].Rate != 10 || fx.Emitters[0].Max != 8 || fx.Emitters[0].SpriteRef == (gfx.SpriteHandle{}) {
