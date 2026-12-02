@@ -46,7 +46,7 @@ assets, snapshot | input, simulate, camera, post | hierarchy, anim, render-prepa
 - The engine snapshots `Transform.PrevPos` and `Camera.PrevPos` before your systems run. Camera systems just assign `Camera.Pos`.
 - The `camera` stage starts with the engine's `tween.System`, which advances the tweens of `Engine.Tweens()` (the `*tween.Tweens` resource): tweens your systems start run in the same tick, and stop while a Tool pauses the game. See [tweens.md](tweens.md).
 - Next in the `camera` stage, the engine's `camera.System` moves the camera after the `camera.Target` entity as `CameraRig()` says, and does nothing when there is no target. It sees the tweened position. Your camera systems run after it and can add a shake or override the position for a tick. See [camera.md](camera.md).
-- `Hold()` holds `StageSimulate` until the returned release is called (holds nest; releasing twice is a no-op), and `Held()` reports it. The input, camera and post stages and the engine stages keep running, so tweens and the follow camera move during, say, a screen transition ([rooms.md](rooms.md#what-happens-in-a-transition)).
+- `Hold()` holds `StageSimulate` until the returned release is called (holds nest; releasing twice is a no-op), and `Held()` reports it. The input, camera and post stages and the engine stages keep running, so tweens and the follow camera move during, say, a screen transition ([rooms.md](rooms.md#what-happens-in-a-transition)). `Hold` stops game logic, not [time](#time).
 - Systems pass events to each other through typed queues (`system.EventsOf`). The schedule ages them once per engine tick; systems in a held or paused stage miss events older than one tick. See [events](https://github.com/weakpixel/ecs/blob/main/doc/api-systems.md#events).
 - `Start(fn)` hooks run once at the first `Update`, after the schedule is built and before tick 0.
 - While the [startup screen](dev-tools.md#startup-screen) is up, the `input`, `simulate`, `camera` and `post` stages run only the engine's input system; the engine's other stages run as usual.
@@ -104,17 +104,43 @@ e.Push(pause) // from a system: the root freezes next tick
 - Popping deletes what the scene owns: the levels loaded with `s.LoadLevel`, `LoadMap` and `LoadLevelBase` (like the Engine's, but owned), the entities passed to `s.Own(...)` that are still alive, and `s.Scope()` (an asset scope named `scene/<name>`, created on first use). A scene pushed again starts empty; its `Init` does not run again. Entities your systems spawn are yours to `Own`; nothing is tracked automatically.
 - Panics: `game: nil scene`, `game: scene already on the stack` (applying a push of a scene that is on it), `game: Pop with only the root scene` (also for `Replace`), `game: Scope before the scene was pushed`.
 
-**Options.** `SceneOptions{UpdateBelow, InputBelow, DrawBelow bool; Layer int16}` say what the scenes below keep doing. The zero value is the pause/menu default: they are frozen, read no input and are not drawn.
+**Options.** `SceneOptions{UpdateBelow, InputBelow, DrawBelow bool; Layer int16; PauseTime bool}` say what the scenes below keep doing. The zero value is the pause/menu default: they are frozen, read no input and are not drawn. Time keeps running unless `PauseTime` is set ([time](#time)).
 
 | Option | When false (default) |
 | --- | --- |
 | `UpdateBelow` | The scene below, and so every scene under it, does not run. A pause scene freezes the root too. |
 | `InputBelow` | Scenes below skip their `StageInput` systems even if `UpdateBelow` keeps them simulating, so the top scene owns the presses. Read intent in `StageInput` (the convention); systems that read the router elsewhere are not filtered. |
 | `DrawBelow` | Items on layers below the scene's `Layer` are not drawn (`render.Queue.SetMinLayer`, counted as culled). Give stacked scenes increasing layer bands: the game 0 to 999, the pause scene 1000 and up. |
+| `PauseTime` | Time keeps running. When true, the game clock stops while the scene is on the stack ([time](#time)). |
 
-Per tick, a stage runs the root's systems and then those of the active scenes, bottom to top, so an overlay acts after the game below it. The engine's own systems are not per scene: the input system, tweens, follow camera, animations, particles, extraction and audio run once for the whole World, so a frozen game below a pause menu keeps its animations and particles playing and the simulation time advances. Per-scene time and tweens are not covered. A Tool's pause, the startup screen and `Hold()` apply to scene systems exactly as to the root's; while a Tool pauses, scene runners that are `EditRunner`s keep running. The `EventReader`s of a frozen scene miss events older than two ticks, as any reader that does not run.
+Per tick, a stage runs the root's systems and then those of the active scenes, bottom to top, so an overlay acts after the game below it. The engine's own systems are not per scene: the input system, tweens, follow camera, animations, particles, extraction and audio run once for the whole World, so a frozen game below a pause menu keeps its animations and particles playing unless the menu sets `PauseTime`. A Tool's pause, the startup screen and `Hold()` apply to scene systems exactly as to the root's; while a Tool pauses, scene runners that are `EditRunner`s keep running. The `EventReader`s of a frozen scene miss events older than two ticks, as any reader that does not run.
 
 A tick costs 0 allocs with and without scenes; only a stack change allocates. Rooms can live in a scene: `room.Config.Scene` ([rooms.md](rooms.md#config)).
+
+## Time
+
+One clock decides how fast everything that moves on its own advances. A tick is `1s/TPS` long; every stage sees it times the effective time scale as `ctx.Time.Delta`, so game systems, physics, sprite clips, animated tiles, particles, tweens, the follow camera and the shader `Time` uniform all slow down and stop with it.
+
+```go
+e.SetTimeScale(0.5) // slow motion
+e.SetTimeScale(0)   // hit-stop: back to 1 a few ticks later
+```
+
+- `SetTimeScale(s)` sets the game's scale (default 1); it applies from the next `Update`. `TimeScale()` returns it. A negative scale panics with `game: negative time scale`.
+- The effective scale is the game's scale, times 0 while a scene with `SceneOptions.PauseTime` is on the stack, times the tool clock (`ToolTime()`, [dev-tools.md](dev-tools.md#the-tool-hook)). Pushing and popping a `PauseTime` scene, or a tool pause, never changes the game's own scale.
+- `Time()` returns the clock of the last tick, also the `*gfx.Time` world resource: `Delta` (scaled), `Unscaled` (the fixed tick), `Scale` (effective), `Elapsed` (sum of `Delta`, the shader `Time`) and `UnscaledElapsed`. Systems only read it. Count a hit-stop in ticks or with `UnscaledElapsed`: game systems keep running at scale 0, with a zero delta.
+- At scale 0 particles stay where they are and no emitter spawns; nothing bursts when time runs again.
+- Real time: room transition fades, music fades and streams, the startup screen and the input system do not slow down. Sounds play at normal pitch in slow motion.
+- `Hold()` stops game logic, not time.
+
+**Pausing time under a menu.** A scene with `PauseTime: true` stops the clock while it is on the stack. It and the scenes above it run on real time: their systems see the unscaled tick as `ctx.Time.Delta`; scenes below it that keep updating (`UpdateBelow`) see 0. Two opt-outs keep the menu's own animations moving:
+
+| Opt-out | Effect |
+| --- | --- |
+| `gfx.Unscaled{}` on an entity | Its sprite clip (`gfx.Animator`) and particles advance by `Unscaled`. A level file can set it (`gfx:Unscaled`). |
+| `tween.To(...).Unscaled()` | The tween advances by `Unscaled` ([tweens.md](tweens.md)). |
+
+Animated tiles, the follow camera and the shader `Time` have no opt-out. See the [pause menu recipe](../recipes/pause-menu.md) and the [design](../../design/time.md).
 
 ## Escape hatches
 
@@ -122,4 +148,4 @@ A tick costs 0 allocs with and without scenes; only a stack change allocates. Ro
 
 ## Not covered
 
-Multiple cameras, variable timestep, per-scene time, tweens and animation.
+Multiple cameras, variable timestep, a clock per scene or per group of entities ([time design](../../design/time.md)).

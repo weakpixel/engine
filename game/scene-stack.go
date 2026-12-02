@@ -148,10 +148,11 @@ func (e *Engine) initScene(s *Scene, dt time.Duration) {
 	cmds.Apply(e.world)
 }
 
-// rebuildActive recomputes what each stage dispatcher runs and the layer
-// floor from the stack. A scene is active when every scene above it has
-// UpdateBelow, and runs its input stage when also every scene above has
-// InputBelow. It allocates only when the stack changed.
+// rebuildActive recomputes what each stage dispatcher runs, the layer
+// floor and the topmost PauseTime scene from the stack. A scene is active
+// when every scene above it has UpdateBelow, and runs its input stage when
+// also every scene above has InputBelow. It allocates only when the stack
+// changed.
 func (e *Engine) rebuildActive() {
 	for st := range numStages {
 		e.active[st] = e.active[st][:0]
@@ -165,8 +166,22 @@ func (e *Engine) rebuildActive() {
 	for input > first && e.stack[input].opts.InputBelow {
 		input--
 	}
+	e.pauseAt = 0
+	for i := n - 1; i > 0; i-- {
+		if e.stack[i].opts.PauseTime {
+			e.pauseAt = i
+			break
+		}
+	}
+	for st := range numStages {
+		e.realFrom[st], e.realEditFrom[st] = -1, -1
+	}
 	for i := first; i < n; i++ {
 		for st := range numStages {
+			if e.pauseAt > 0 && i >= e.pauseAt && e.realFrom[st] < 0 {
+				// The pause scene and the ones above it run on real time.
+				e.realFrom[st], e.realEditFrom[st] = len(e.active[st]), len(e.editing[st])
+			}
 			if st == StageInput && i < input {
 				continue
 			}
@@ -176,6 +191,11 @@ func (e *Engine) rebuildActive() {
 					e.editing[st] = append(e.editing[st], r)
 				}
 			}
+		}
+	}
+	for st := range numStages {
+		if e.realFrom[st] < 0 {
+			e.realFrom[st], e.realEditFrom[st] = len(e.active[st]), len(e.editing[st])
 		}
 	}
 	e.minLayer = math.MinInt16
@@ -194,6 +214,11 @@ func (e *Engine) rebuildActive() {
 type dispatcher struct {
 	e  *Engine
 	st Stage
+	// real is the stage's context with the unscaled delta, for the runners
+	// of a PauseTime scene and above. It lives here, not on the stack:
+	// passed to an interface method, a local copy would escape and
+	// allocate every tick.
+	real system.Context
 }
 
 // RunsWhilePaused implements EditRunner.
@@ -210,11 +235,18 @@ func (d *dispatcher) Init(ctx *system.Context) {
 }
 
 func (d *dispatcher) Run(ctx *system.Context) {
-	rs := d.e.active[d.st]
+	rs, from := d.e.active[d.st], d.e.realFrom[d.st]
 	if d.e.paused {
-		rs = d.e.editing[d.st]
+		rs, from = d.e.editing[d.st], d.e.realEditFrom[d.st]
 	}
-	for _, r := range rs {
+	for i, r := range rs {
+		if i == from {
+			// A copy: the engine's runners after the dispatcher see the
+			// stage's own (scaled) delta.
+			d.real = *ctx
+			d.real.Time.Delta = d.e.clock.Unscaled
+			ctx = &d.real
+		}
 		r.Run(ctx)
 	}
 }

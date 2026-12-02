@@ -11,7 +11,7 @@ Its timing is a small Ebiten-free state machine (`startupSeq`) tested on its own
 Holding the game reuses the `gate` that a Tool's `TickPause` uses: the gate is installed when a Tool is set or the startup screen is on, and while held it runs only the engine's input system, so device state stays current for the skip press.
 The press is read from the router's raw frame as the change from nothing held to something held.
 The screen is drawn in `DrawFinalScreen` at window resolution, so a large image stays sharp in a small logical resolution, and `Draw` skips the half-loaded game.
-Time is simulation time, which keeps tests deterministic.
+Time is the fixed tick, unscaled ([time.md](time.md)), which keeps tests deterministic.
 Everything is dropped when the last screen ends, so the steady-state tick stays 0 allocs; the readiness check walks scope closures and may allocate, only while the screen is up.
 
 The default image is a JPEG re-encode of the original artwork (720x720, quality 85, about 50 KB; `images/weakpixel-screen.png` is a 640x640 palette PNG of about 165 KB for the README); `game/startup/README.md` says how to redo it.
@@ -57,11 +57,11 @@ Decisions:
   The dispatcher sits inside the existing gates (Tool pause, startup, `Hold`), which therefore apply unchanged.
 - **Engine stages are not per scene.**
   Assets, snapshot, tweens, camera follow, animation, particles, extraction and audio run once, as under `Engine.Hold`.
-  Per-scene time, tweens or animation freezing would need those stages to know the scene of an entity; deferred.
+  A pause scene stops them through the one game clock (`SceneOptions.PauseTime`), not per scene; see [time.md](time.md).
 - **Drawing below by a layer floor.**
   Everything draws into one queue and an entity does not know its scene, so `DrawBelow: false` uses the scene's `Layer`: `Queue.Sort` drops the items below the floor of the topmost such scene (counted as culled), one compare per item and no change to the extract systems.
   The cost is the layer-band convention in the guide.
 - **Rooms** take an optional scene (`room.Config.Scene`): the director is added to it and rooms load through it, so replacing the gameplay scene unloads the room.
   Editor and Tool need nothing: the editor opens levels in the Engine (root-owned) and scenes keep their stack while a Tool pauses.
 
-Not built: one World per scene and scene-local resources, scene transitions (use `PostChain.Fade` or rooms), per-scene time, saving a popped scene's state, scenes in GOD files and Lua bindings.
+Not built: one World per scene and scene-local resources, scene transitions (use `PostChain.Fade` or rooms), a clock per scene ([time.md](time.md)), saving a popped scene's state, scenes in GOD files and Lua bindings.

@@ -122,6 +122,7 @@ A tool that runs the engine paused (`game.TickPause` skips `StagePost`) calls `S
 
 Three things hold speech. Each releases the sounding notes, so no note hangs, and continues with the next notes:
 
+- Lines follow the game [clock](engine.md#time): the reveal and the blips stop at time scale 0. Notes play at normal pitch in slow motion.
 - A pause scene pushed above the root (or a Tool's pause) freezes every line and every box: the speech system runs in the root's `StagePost`, and a check in the audio stage notices when it did not run. They continue after the pop.
 - `Pause(e)` and `Resume(e)` hold one speaking entity, for pause screens that keep the scene below running (`SceneOptions.UpdateBelow`).
 - `PauseDialogue(box)` and `ResumeDialogue(box)` hold one box: the line, its delay or its hold. A dialogue that is still loading starts paused. `Next` still works while paused; the next line then waits for `ResumeDialogue`. `Play` resumes.

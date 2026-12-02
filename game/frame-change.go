@@ -25,7 +25,7 @@ type drawnFrame struct {
 	fade   gfx.Color
 	outer  image.Point
 	// passes and final are copies of the post chain, compared while the
-	// animations are frozen (see Engine.SetAnimationsFrozen).
+	// clock stands still (see Engine.Time).
 	passes   []render.Pass
 	final    render.Pass
 	hasFinal bool
@@ -46,9 +46,10 @@ func (e *Engine) noteAssetEvents() {
 // item by item, the camera, background, fade or window size changed, an
 // asset finished loading or reloaded since, or the frame depends on time
 // (an item with a shader, a post-processing pass or a final pass, whose
-// Time uniform moves every tick). While the animations are frozen
-// ([Engine.SetAnimationsFrozen]) Time stands still, so such items and
-// passes count as changed only when they differ from the last drawn frame.
+// Time uniform moves every tick). While the clock stands still (the last
+// tick's scaled delta was 0, see [Engine.Time]) Time stands still too, so
+// such items and passes count as changed only when they differ from the
+// last drawn frame.
 // Before the first drawn frame it is true.
 //
 // A [DrawGate] uses it to skip the frames of a scene that stands still. It
@@ -69,7 +70,7 @@ func (e *Engine) FrameChanged() bool {
 	}
 	for i := range q.Len() {
 		it := q.At(i)
-		if !e.frozen && it.Shader != (gfx.ShaderHandle{}) || *it != d.items[i] {
+		if e.clock.Delta > 0 && it.Shader != (gfx.ShaderHandle{}) || *it != d.items[i] {
 			return true
 		}
 	}
@@ -94,11 +95,11 @@ func (e *Engine) rememberFrame() {
 }
 
 // postChanged reports whether the post chain makes the frame differ from
-// the last drawn one: any pass while the animations run (its Time moves),
+// the last drawn one: any pass while the clock runs (its Time moves),
 // else a pass or the final pass that differs from the drawn frame's.
 func (e *Engine) postChanged() bool {
 	p, d := e.post, &e.drawn
-	if !e.frozen {
+	if e.clock.Delta > 0 {
 		return len(p.Passes) > 0 || p.Final != nil
 	}
 	if (p.Final != nil) != d.hasFinal || p.Final != nil && *p.Final != d.final {

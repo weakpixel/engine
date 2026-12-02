@@ -100,8 +100,8 @@ func TestToolPauseAndStep(t *testing.T) {
 	if tool.ticks != 5 {
 		t.Fatalf("Tick called %d times", tool.ticks)
 	}
-	if e.elapsed != 5*(time.Second/time.Duration(e.tps())) {
-		t.Fatalf("simulation time stopped while paused: %v", e.elapsed)
+	if e.clock.Elapsed != 5*(time.Second/time.Duration(e.tps())) {
+		t.Fatalf("simulation time stopped while paused: %v", e.clock.Elapsed)
 	}
 }
 

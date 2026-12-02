@@ -28,6 +28,7 @@ type common struct {
 	relative bool
 	additive bool
 	despawn  bool
+	unscaled bool // advances by the unscaled delta (Builder.Unscaled)
 	paused   bool
 	held     bool // waits for the previous tween of a sequence
 	started  bool // the delay is over and the start value was read
@@ -63,7 +64,7 @@ type track[V any] struct {
 type runner interface {
 	// run advances every tween by dt seconds. Finished tweens are queued on
 	// tw.done; their callbacks run after every pool has run.
-	run(tw *Tweens, dt float32)
+	run(tw *Tweens, dt, unscaled float32)
 	at(row int32) *common
 	// complete writes the end value of the tween at row and finishes it.
 	complete(tw *Tweens, row int32)
@@ -126,7 +127,7 @@ func (p *pool[C, V]) remove(tw *Tweens, i int) {
 	p.rows = p.rows[:last]
 }
 
-func (p *pool[C, V]) run(tw *Tweens, dt float32) {
+func (p *pool[C, V]) run(tw *Tweens, dt, unscaled float32) {
 	w := tw.world
 	// Index loop: remove swaps the last row into i, which is then looked
 	// at again.
@@ -144,7 +145,11 @@ func (p *pool[C, V]) run(tw *Tweens, dt float32) {
 			i++
 			continue
 		}
-		r.time += dt * r.speed
+		step := dt
+		if r.unscaled {
+			step = unscaled
+		}
+		r.time += step * r.speed
 		if !r.started && r.time < r.delay {
 			i++
 			continue

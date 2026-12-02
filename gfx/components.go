@@ -509,3 +509,13 @@ type PlayerSlot struct {
 // [Particles]: p.Rate = gfx.Override(float32(30)). The value is shared by
 // clones and must not be written through.
 func Override[T any](v T) *T { return &v }
+
+// Unscaled marks an entity that keeps real time while the game clock is
+// slowed down or stopped (Time.Scale): its sprite clip (Animator) and its
+// particles advance by Time.Unscaled instead of the scaled delta. Put it on
+// the entities of a pause menu that must keep moving while time stands. It
+// has no fields; the systems iterate marked entities in their own views, so
+// it costs nothing per entity.
+//
+// +game:component
+type Unscaled struct{}

@@ -18,6 +18,7 @@ import (
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/extract"
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/input"
@@ -91,6 +92,14 @@ type Engine struct {
 	active   [numStages][]system.Runner
 	editing  [numStages][]system.Runner
 	minLayer int16
+	// pauseAt is the stack index of the topmost scene with PauseTime, 0
+	// when there is none. realFrom and realEditFrom are, per stage, the
+	// index in active and editing from which the runners belong to that
+	// scene or one above it and see the unscaled delta (len when none
+	// does).
+	pauseAt      int
+	realFrom     [numStages]int
+	realEditFrom [numStages]int
 	// ticks counts the Updates, matching the schedule's tick index.
 	ticks uint64
 	// pending are map levels whose layers are spawned in the assets stage
@@ -116,12 +125,14 @@ type Engine struct {
 	quit       bool
 	closed     bool
 	lastUpdate time.Time
-	// elapsed is the simulation time: the sum of the tick durations of all
-	// Updates so far. Draw derives the shader Time uniform from it.
-	elapsed time.Duration
-	// frozen is set by SetAnimationsFrozen: the anim stage, animated tiles
-	// and the shader time stand still.
-	frozen   bool
+	// clock is the game clock, published as the gfx.Time resource; Update
+	// advances it before the schedule runs (see time.go). Draw derives the
+	// shader Time uniform from its Elapsed.
+	clock gfx.Time
+	// timeScale is the game's own scale (SetTimeScale).
+	timeScale float32
+	// toolTime is the tool's input to the clock (ToolTime).
+	toolTime ToolTime
 	frameLog *frameLog // nil unless Config.FrameLog is set
 
 	// paused is set for ticks a Tool runs in TickPause; the gates of the
@@ -167,7 +178,7 @@ func New(cfg Config) *Engine {
 		}
 		cfg.FS = cfg.Library.FS()
 	}
-	e := &Engine{cfg: cfg, debug: cfg.Debug, stats: cfg.StatsOverlay}
+	e := &Engine{cfg: cfg, debug: cfg.Debug, stats: cfg.StatsOverlay, timeScale: 1}
 	e.shots.env = shotsEnv
 	e.root = &Scene{name: "root", engine: e}
 	e.stack = []*Scene{e.root}
@@ -531,7 +542,8 @@ func (e *Engine) Quit() { e.quit = true }
 
 // Update implements ebiten.Game: it runs one tick of the schedule. The first
 // call builds the schedule and runs the Start hooks. The tick length is
-// 1s/TPS, constant.
+// 1s/TPS, constant; the stages see it times the time scale (see
+// [Engine.SetTimeScale] and gfx.Time).
 func (e *Engine) Update() error {
 	if e.quit {
 		return ebiten.Termination
@@ -550,16 +562,14 @@ func (e *Engine) Update() error {
 		e.paused = e.cfg.Tool.Tick(e) == TickPause
 	}
 	began := time.Now()
-	dt := time.Second / time.Duration(e.tps())
-	e.applySceneOps(dt)
+	tick := time.Second / time.Duration(e.tps())
+	e.applySceneOps(tick)
 	e.queue.SetMinLayer(e.minLayer)
-	e.held = e.updateStartup(dt)
+	e.held = e.updateStartup(tick)
+	dt := e.clock.Advance(tick, e.effectiveScale())
 	e.sched.Run(e.world, dt)
 	e.updateShots()
 	e.ticks++
-	if !e.frozen {
-		e.elapsed += dt
-	}
 	if e.gate != nil {
 		e.noteAssetEvents()
 	}
@@ -621,11 +631,9 @@ func (e *Engine) Draw(screen *ebiten.Image) {
 	}
 	screen.Fill(e.cfg.Background)
 	r := e.Renderer()
-	timeAlpha := alpha
-	if e.frozen {
-		timeAlpha = 1 // Time stands at elapsed, not between two ticks
-	}
-	r.SetTime(shaderTime(e.elapsed, time.Second/time.Duration(e.tps()), timeAlpha))
+	// The last tick moved Time by its scaled delta, so at scale 0 Time
+	// stands at Elapsed instead of moving between two ticks.
+	r.SetTime(shaderTime(e.clock.Elapsed, e.clock.Delta, alpha))
 	r.Draw(screen, e.queue, e.camera, alpha)
 	if len(e.shots.queue) > 0 {
 		// Before the stats overlay, which a capture never contains.
@@ -639,7 +647,7 @@ func (e *Engine) Draw(screen *ebiten.Image) {
 
 // shaderTime is the value of the shader Time uniform for a Draw with the
 // given alpha: the simulation time elapsed after all Updates so far, moved
-// back by the part of the last tick that alpha has not reached yet. At
+// back by the part of the last (scaled) tick that alpha has not reached yet. At
 // alpha 0 it is the time of the previous tick, at alpha 1 the time of the
 // last one, matching how entities interpolate PrevPos to Pos. So Time stops
 // when the game stops updating (paused window, Termination) and does not

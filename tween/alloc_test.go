@@ -41,10 +41,10 @@ func TestToNoAllocs(t *testing.T) {
 		id := To(tw, e, Pos, gfx.Vec2{X: 10}, 0.5).Ease(OutBack).Delay(0).Repeat(1).Yoyo().OnDone(done).ID()
 		next := To(tw, e, Param(1), 1, 0.5).ID()
 		Sequence(tw, id, next)
-		tw.Update(0.1) // id starts and claims Pos
+		tw.Update(0.1, 0.1) // id starts and claims Pos
 		tw.Complete(id)
 		tw.Kill(next)
-		tw.Update(0) // removes the dead rows
+		tw.Update(0, 0) // removes the dead rows
 	}
 	cycle()
 	if got := testing.AllocsPerRun(200, cycle); got != 0 {

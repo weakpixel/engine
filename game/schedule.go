@@ -154,12 +154,10 @@ func (e *Engine) buildSchedule() {
 	s.AddRunner(e.hierarchySys)
 	s.AddStage("anim")
 	particleSys := particles.NewSystem(w, particles.EffectStoreOf(e.assets))
-	// Frozen animations (SetAnimationsFrozen) run these still.
-	s.AddRunner(&stillClock{inner: anim.NewAnimationSystem(w), on: &e.frozen},
-		&stillParticles{inner: particleSys, on: &e.frozen})
+	s.AddRunner(anim.NewAnimationSystem(w), particleSys)
 	s.AddStage("render-prepare", extract.ResetQueue)
 	s.AddRunner(
-		&stillClock{inner: tilemap.NewTilemapExtract(w), on: &e.frozen}, // animated tiles
+		tilemap.NewTilemapExtract(w), // animated tiles
 		extract.NewSpriteExtract(w),
 		extract.NewNineSliceExtract(w),
 		particles.NewExtract(w, particleSys),
@@ -200,7 +198,8 @@ func (e *Engine) registerResources() {
 	ecs.SetResource(e.world, e.camera)
 	ecs.SetResource(e.world, e.rig)
 	ecs.SetResource(e.world, e.tweens)
-	ecs.SetResource(e.world, &particles.Clock{})
+	ecs.SetResource(e.world, &e.clock)
+	ecs.SetResource(e.world, &particles.Seek{})
 	ecs.SetResource(e.world, e.screen)
 	ecs.SetResource(e.world, e.layers)
 	ecs.SetResource(e.world, e.groups)

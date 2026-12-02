@@ -2,6 +2,7 @@ package particles
 
 import (
 	"math"
+	"time"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
@@ -13,7 +14,8 @@ import (
 // and a gfx.Particles: it spawns, moves and removes particles, and writes the
 // component's runtime fields (Pool, Time, Live, Done). Run it in the anim
 // stage, after the AnimationSystem, so it sees the tick's final position and
-// keeps playing while a Tool pauses the game.
+// keeps playing while a Tool pauses the game. It follows the game clock: the
+// tick's delta is scaled, and stops while time stands still.
 //
 // An entity whose effect is not loaded yet (or failed, or is the zero
 // handle) has no particles. The component's override fields are applied on
@@ -30,8 +32,12 @@ import (
 // entity is deleted or loses the component, and its buffers are reused by
 // the next emitter. Run does not allocate once the pools exist.
 type System struct {
-	view    ecs.View2[gfx.Transform, gfx.Particles]
-	effects EffectStore
+	// Two views, so an emitter's delta comes from the view it is in, with
+	// no per-entity lookup: entities with the gfx.Unscaled marker are a
+	// separate set of archetypes and advance by the unscaled tick.
+	scaled   ecs.View2[gfx.Transform, gfx.Particles]
+	unscaled ecs.View3[gfx.Transform, gfx.Particles, gfx.Unscaled]
+	effects  EffectStore
 	// pools is indexed by Particles.Pool - 1. A free pool has the zero
 	// owner, which is never a live entity.
 	pools []*pool
@@ -41,89 +47,91 @@ type System struct {
 // NewSystem returns the system for w. effects resolves the components'
 // effect handles; take it from [EffectStoreOf].
 func NewSystem(w *ecs.World, effects EffectStore) *System {
-	return &System{view: ecs.NewView2[gfx.Transform, gfx.Particles](w), effects: effects}
+	return &System{
+		scaled:   ecs.NewView2[gfx.Transform, gfx.Particles](w, ecs.Without[gfx.Unscaled]()),
+		unscaled: ecs.NewView3[gfx.Transform, gfx.Particles, gfx.Unscaled](w),
+		effects:  effects,
+	}
 }
 
-// Run implements system.Runner. A [Clock] resource in the world, when
-// present and not at its defaults, scales, pauses or seeks the simulation.
+// Run implements system.Runner: it advances every emitter by the tick's
+// delta, and those with the gfx.Unscaled marker by gfx.Time.Unscaled. A zero delta (the game clock stands still) only keeps the pools:
+// live particles stay where they are and no emitter spawns, because an
+// emitter's time would stay at 0 and burst every tick. A pending [Seek] in
+// the world replaces the tick with the seek.
 func (s *System) Run(ctx *system.Context) {
-	dt := float32(ctx.Time.Delta.Seconds())
-	if c := ecs.GetResourceOrNil[Clock](ctx.World); c != nil && !c.idle() {
-		s.runClocked(c, dt)
+	if sk := ecs.GetResourceOrNil[Seek](ctx.World); sk != nil && sk.pending {
+		sk.pending = false
+		s.seekTo(sk.Sec, float32(unscaledDelta(ctx).Seconds()))
 		return
 	}
-	s.advance(dt, true)
+	dt, realDt := float32(ctx.Time.Delta.Seconds()), float32(unscaledDelta(ctx).Seconds())
+	s.advance(dt, realDt, false)
 }
 
-// RunPaused runs a tick that simulates nothing, as a paused [Clock] does:
-// live particles stay where they are, no emitter spawns, and the pools of
-// the emitters stay alive (a new emitter gets its pool, but no burst). The
-// engine runs it instead of Run while its animations are frozen (an
-// editor's edit mode). It does not allocate once the pools exist.
-func (s *System) RunPaused(*system.Context) { s.advance(0, false) }
+// unscaledDelta is the real tick: gfx.Time.Unscaled, or the context's delta
+// in a world without the clock.
+func unscaledDelta(ctx *system.Context) time.Duration {
+	if t := ecs.GetResourceOrNil[gfx.Time](ctx.World); t != nil && t.Unscaled > 0 {
+		return t.Unscaled
+	}
+	return ctx.Time.Delta
+}
 
-// advance runs one tick of dt for every emitter. With step false it only
-// keeps the pools alive (a paused simulation).
-func (s *System) advance(dt float32, step bool) {
-	for ent, comps := range s.view.Each() {
-		t, c := comps.Unpack()
-		eff, state := s.effects.Lookup(c.Effect)
-		if state != asset.Ready || len(eff.Emitters) == 0 {
-			continue // nothing to play; an unseen pool is released
-		}
-		n := len(eff.Emitters)
-		p := s.poolOf(ent, c.Pool)
-		switch {
-		case p == nil:
-			c.Pool, p = s.acquire(ent)
-			s.restart(p, ent, c, eff)
-		case len(p.lanes) != n:
-			s.restart(p, ent, c, eff) // the file gained or lost emitters
-		}
-		p.seen = true
-		if !step {
-			continue
-		}
-		seed := seedOf(c, ent)
-		live, done := 0, true
-		for i, l := range p.lanes {
-			if c.Time == 0 {
-				l.time = 0 // the game rewound the effect to replay it
-			}
-			resolved := Resolve(&eff.Emitters[i], c)
-			em := &resolved
-			if key := cycleOf(em); l.cycle != key {
-				l.cycle = key
-				l.grow(capacityOf(em))
-				l.reset(laneSeed(seed, i))
-			}
-			l.step(c.Stop, em, t, dt)
-			live += len(l.ps)
-			done = done && l.done
-		}
-		c.Time = p.lanes[0].time
-		c.Live = uint16(min(live, math.MaxUint16))
-		c.Done = done
+// advance runs one tick for every emitter: dt for the scaled ones, realDt
+// for the unscaled ones. An emitter whose delta is 0 only keeps its pool
+// alive (a paused simulation), unless force is set (a seek to 0 shows the
+// start of the cycle).
+func (s *System) advance(dt, realDt float32, force bool) {
+	for ent, c := range s.scaled.Each() {
+		s.play(ent, c.Comp1, c.Comp2, dt, force || dt > 0)
+	}
+	for ent, c := range s.unscaled.Each() {
+		s.play(ent, c.Comp1, c.Comp2, realDt, force || realDt > 0)
 	}
 	s.sweep()
 }
 
-// runClocked runs one tick under a non-default clock.
-func (s *System) runClocked(c *Clock, dt float32) {
-	if c.seek {
-		c.seek = false
-		s.seekTo(c.Seek, dt)
+// play runs one tick of dt for the emitter of ent. With step false it only
+// keeps the pool alive.
+func (s *System) play(ent ecs.Entity, t *gfx.Transform, c *gfx.Particles, dt float32, step bool) {
+	eff, state := s.effects.Lookup(c.Effect)
+	if state != asset.Ready || len(eff.Emitters) == 0 {
+		return // nothing to play; an unseen pool is released
+	}
+	n := len(eff.Emitters)
+	p := s.poolOf(ent, c.Pool)
+	switch {
+	case p == nil:
+		c.Pool, p = s.acquire(ent)
+		s.restart(p, ent, c, eff)
+	case len(p.lanes) != n:
+		s.restart(p, ent, c, eff) // the file gained or lost emitters
+	}
+	p.seen = true
+	if !step {
 		return
 	}
-	switch {
-	case c.Paused && c.Step > 0:
-		c.Step--
-		s.advance(dt*c.scale(), true)
-	case c.Paused:
-		s.advance(0, false)
-	default:
-		s.advance(dt*c.scale(), true)
+	seed := seedOf(c, ent)
+	live, done := 0, true
+	for i, l := range p.lanes {
+		if c.Time == 0 {
+			l.time = 0 // the game rewound the effect to replay it
+		}
+		resolved := Resolve(&eff.Emitters[i], c)
+		em := &resolved
+		if key := cycleOf(em); l.cycle != key {
+			l.cycle = key
+			l.grow(capacityOf(em))
+			l.reset(laneSeed(seed, i))
+		}
+		l.step(c.Stop, em, t, dt)
+		live += len(l.ps)
+		done = done && l.done
 	}
+	c.Time = p.lanes[0].time
+	c.Live = uint16(min(live, math.MaxUint16))
+	c.Done = done
 }
 
 // seekTo restarts every emitter and simulates sec seconds in steps of the
@@ -133,21 +141,28 @@ func (s *System) seekTo(sec, dt float32) {
 	if dt > 0 {
 		steps = min(int(sec/dt+0.5), maxSeekSteps)
 	}
-	for ent, comps := range s.view.Each() {
-		_, c := comps.Unpack()
-		c.Time, c.Done = 0, false
-		if p := s.poolOf(ent, c.Pool); p != nil {
-			seed := seedOf(c, ent)
-			for i, l := range p.lanes {
-				l.reset(laneSeed(seed, i))
-			}
-		}
+	for ent, c := range s.scaled.Each() {
+		s.rewind(ent, c.Comp2)
+	}
+	for ent, c := range s.unscaled.Each() {
+		s.rewind(ent, c.Comp2)
 	}
 	for range steps {
-		s.advance(dt, true)
+		s.advance(dt, dt, true)
 	}
 	if steps == 0 {
-		s.advance(0, true)
+		s.advance(0, 0, true)
+	}
+}
+
+// rewind puts an emitter back at the start of its cycle, for a seek.
+func (s *System) rewind(ent ecs.Entity, c *gfx.Particles) {
+	c.Time, c.Done = 0, false
+	if p := s.poolOf(ent, c.Pool); p != nil {
+		seed := seedOf(c, ent)
+		for i, l := range p.lanes {
+			l.reset(laneSeed(seed, i))
+		}
 	}
 }
 

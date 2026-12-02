@@ -14,49 +14,9 @@ import (
 	"github.com/weakpixel/engine/render"
 )
 
-// deltaRunner records the delta of its last Run and whether Init ran.
-type deltaRunner struct {
-	delta time.Duration
-	init  bool
-}
-
-func (d *deltaRunner) Init(*system.Context) { d.init = true }
-func (d *deltaRunner) Run(ctx *system.Context) {
-	d.delta = ctx.Time.Delta
-}
-
-func TestStillClock(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		frozen bool
-		want   time.Duration
-	}{
-		{"running", false, time.Second / 60},
-		{"frozen", true, 0},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			inner := &deltaRunner{}
-			on := tc.frozen
-			s := &stillClock{inner: inner, on: &on}
-			ctx := &system.Context{Time: system.Time{Delta: time.Second / 60}}
-			s.Init(ctx)
-			s.Run(ctx)
-			if !inner.init {
-				t.Error("Init was not passed on")
-			}
-			if inner.delta != tc.want {
-				t.Errorf("delta = %v, want %v", inner.delta, tc.want)
-			}
-			if ctx.Time.Delta != time.Second/60 {
-				t.Error("the stage's context lost its delta")
-			}
-		})
-	}
-}
-
-// TestAnimationsFrozenParticles: frozen particles keep their count and
-// place and emit nothing; they move again once unfrozen.
-func TestAnimationsFrozenParticles(t *testing.T) {
+// TestToolPausedParticles: under a paused tool clock particles keep their
+// count and place and emit nothing; they move again once it runs.
+func TestToolPausedParticles(t *testing.T) {
 	e := New(Config{NoAudio: true, Width: 64, Height: 32, Input: InputConfig{Source: &input.ManualSource{}},
 		FS: fxFiles(fxfile.Emitter{Rate: 120, LifeMin: 10, LifeMax: 10, SpeedMin: 10, SpeedMax: 20})})
 	defer e.Close()
@@ -70,44 +30,41 @@ func TestAnimationsFrozenParticles(t *testing.T) {
 		}
 	}
 	update(5)
-	e.SetAnimationsFrozen(true)
-	if !e.AnimationsFrozen() {
-		t.Fatal("AnimationsFrozen is false after SetAnimationsFrozen(true)")
-	}
+	e.ToolTime().Paused = true
 	update(1)
 	live := ecs.GetComp[gfx.Particles](e.World(), ent).Live
 	first := *e.queue.At(0)
 	update(30)
 	if got := ecs.GetComp[gfx.Particles](e.World(), ent).Live; got != live {
-		t.Errorf("Live = %d after 30 frozen ticks, want %d", got, live)
+		t.Errorf("Live = %d after 30 paused ticks, want %d", got, live)
 	}
 	if got := *e.queue.At(0); got != first {
-		t.Errorf("a frozen particle moved: %+v, was %+v", got.Pos, first.Pos)
+		t.Errorf("a particle moved while paused: %+v, was %+v", got.Pos, first.Pos)
 	}
-	e.SetAnimationsFrozen(false)
+	e.ToolTime().Paused = false
 	update(5)
 	if got := ecs.GetComp[gfx.Particles](e.World(), ent).Live; got <= live {
 		t.Errorf("Live = %d after unfreezing, want more than %d", got, live)
 	}
 }
 
-// TestAnimationsFrozenShaderTime: the simulation time behind the shader
-// Time uniform stands still while frozen.
-func TestAnimationsFrozenShaderTime(t *testing.T) {
+// TestToolPausedShaderTime: the clock behind the shader Time uniform stands
+// still while the tool clock is paused.
+func TestToolPausedShaderTime(t *testing.T) {
 	e := New(Config{NoAudio: true})
 	defer e.Close()
 	e.Update()
-	e.SetAnimationsFrozen(true)
-	at := e.elapsed
+	e.ToolTime().Paused = true
+	at := e.clock.Elapsed
 	for range 10 {
 		e.Update()
 	}
-	if e.elapsed != at {
-		t.Errorf("elapsed = %v after frozen ticks, want %v", e.elapsed, at)
+	if e.clock.Elapsed != at {
+		t.Errorf("elapsed = %v after paused ticks, want %v", e.clock.Elapsed, at)
 	}
-	e.SetAnimationsFrozen(false)
+	e.ToolTime().Paused = false
 	e.Update()
-	if e.elapsed <= at {
+	if e.clock.Elapsed <= at {
 		t.Error("elapsed did not move after unfreezing")
 	}
 }
@@ -119,9 +76,9 @@ func (s *shaderExtract) Run(ctx *system.Context) {
 	ecs.GetResource[render.Queue](ctx.World).Push(render.Item{Kind: render.KindRect, Shader: s.sh})
 }
 
-// TestFrameChangedFrozen: with frozen animations, shader items and post
+// TestFrameChangedToolPaused: with the tool clock paused, shader items and post
 // passes change the frame only when they differ from the drawn one.
-func TestFrameChangedFrozen(t *testing.T) {
+func TestFrameChangedToolPaused(t *testing.T) {
 	g := &gateTool{draw: true}
 	e := New(Config{NoAudio: true, Tool: g})
 	defer e.Close()
@@ -149,9 +106,14 @@ func TestFrameChangedFrozen(t *testing.T) {
 	if !e.FrameChanged() {
 		t.Fatal("a running shader item and post pass report no change")
 	}
-	e.SetAnimationsFrozen(true)
+	// The clock stops from the next tick on; the frame drawn after it is
+	// the one that stands still.
+	e.ToolTime().Paused = true
+	tick()
+	e.Draw(screen)
+	tick()
 	if e.FrameChanged() {
-		t.Fatal("a frozen frame that stands still reports a change")
+		t.Fatal("a paused frame that stands still reports a change")
 	}
 	for _, tc := range []struct {
 		name   string
@@ -180,9 +142,9 @@ func TestFrameChangedFrozen(t *testing.T) {
 	}
 }
 
-// TestFrozenTickNoAllocs: a frozen tick with particles, and FrameChanged on
+// TestToolPausedTickNoAllocs: a paused tick with particles, and FrameChanged on
 // it, allocate nothing (hot paths are 0 allocs/op).
-func TestFrozenTickNoAllocs(t *testing.T) {
+func TestToolPausedTickNoAllocs(t *testing.T) {
 	if testing.CoverMode() != "" || raceEnabled {
 		t.Skip("instrumentation allocates")
 	}
@@ -195,7 +157,7 @@ func TestFrozenTickNoAllocs(t *testing.T) {
 	for range 60 {
 		e.Update()
 	}
-	e.SetAnimationsFrozen(true)
+	e.ToolTime().Paused = true
 	screen := ebiten.NewImage(8, 8)
 	e.Update()
 	e.Draw(screen)
@@ -203,6 +165,28 @@ func TestFrozenTickNoAllocs(t *testing.T) {
 		e.Update()
 		e.FrameChanged()
 	}); n != 0 {
-		t.Fatalf("allocs per frozen tick = %v, want 0", n)
+		t.Fatalf("allocs per paused tick = %v, want 0", n)
+	}
+}
+
+// TestToolTimeStepAndScale: Step runs paused ticks at the tool scale and is
+// counted down; the tool scale multiplies the game's.
+func TestToolTimeStepAndScale(t *testing.T) {
+	e := timeEngine(t, Config{})
+	an := spawnAnimated(t, e)
+	tt := e.ToolTime()
+	tt.Paused, tt.Step, tt.Scale = true, 2, 2
+	update(t, e, 5)
+	if got := animTime(e, an); got != 4*testTick || tt.Step != 0 {
+		t.Fatalf("Animator.Time = %v, Step = %d after two steps at scale 2; want %v and 0", got, tt.Step, 4*testTick)
+	}
+	tt.Paused = false
+	e.SetTimeScale(0.25)
+	update(t, e, 2)
+	if got := e.Time().Scale; got != 0.5 {
+		t.Errorf("effective scale = %v, want 0.25 x 2", got)
+	}
+	if e.TimeScale() != 0.25 {
+		t.Errorf("TimeScale = %v, want the game's 0.25", e.TimeScale())
 	}
 }

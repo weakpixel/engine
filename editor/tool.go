@@ -47,13 +47,15 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 	if s.pace != nil {
 		s.pace.begin()
 	}
-	e.SetAnimationsFrozen(s.still && !s.play)
+	// The tool clock stops what moves on its own: in edit mode with
+	// Animate off, and while Play is paused.
+	e.ToolTime().Paused = s.still && !s.play || s.play && s.paused
 	if s.play {
 		s.paceTick(false)
 		if !s.paused {
 			return game.TickRun
 		}
-		return s.stepOrPause()
+		return s.stepOrPause(e)
 	}
 	prevMouse, prevCam := s.mouse, s.camState()
 	if !s.editCamSet {
@@ -82,13 +84,17 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 	s.reportCamera()
 	s.reportLayers()
 	s.paceTick(s.src != nil && s.editActivity(prevMouse, prevCam))
-	return s.stepOrPause()
+	return s.stepOrPause(e)
 }
 
-// stepOrPause is the mode of a paused tick: one step after [Session.Step].
-func (s *Session) stepOrPause() game.TickMode {
+// stepOrPause is the mode of a paused tick: one step after [Session.Step],
+// which also runs the stopped tool clock for that tick.
+func (s *Session) stepOrPause(e *game.Engine) game.TickMode {
 	if s.stepping {
 		s.stepping = false
+		if tt := e.ToolTime(); tt.Paused {
+			tt.Step++
+		}
 		return game.TickStep
 	}
 	return game.TickPause
@@ -111,7 +117,8 @@ func (s *Session) Step() {
 }
 
 // Pause pauses (on) or resumes Play: a paused game keeps drawing, its
-// systems do not run, and [Session.Step] advances it one tick. The level
+// systems do not run, the tool clock stands still (animations, particles
+// and tweens stop), and [Session.Step] advances it one tick. The level
 // is not reset; [Session.Stop] ends Play as usual. A change emits [Mode].
 // It does nothing in edit mode, where the game is always paused.
 func (s *Session) Pause(on bool) {
@@ -332,10 +339,11 @@ func (s *Session) SetColliders(show bool) { s.hideColliders = !show }
 func (s *Session) Colliders() bool { return !s.hideColliders }
 
 // SetAnimate lets the level move on its own in edit mode and in a [Stage]
-// (on, the default), or freezes it there: with it off, the session calls
-// game.Engine.SetAnimationsFrozen while not in Play, so sprite clips,
-// animated tiles, particles and the shader Time stand still and an idle
-// view draws no frames (see [game.DrawGate]). Play always animates. It
+// (on, the default), or freezes it there: with it off, the session pauses
+// the tool clock (game.Engine.ToolTime) while not in Play, so sprite clips,
+// animated tiles, particles, tweens and the shader Time stand still and an
+// idle view draws no frames (see [game.DrawGate]). Play always animates,
+// except while it is paused ([Session.Pause] pauses the tool clock too). It
 // takes effect at the next tick.
 func (s *Session) SetAnimate(on bool) { s.still = !on }
 

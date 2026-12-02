@@ -88,6 +88,17 @@ func (b Builder) Yoyo() Builder {
 	return b
 }
 
+// Unscaled runs the tween on real time: it advances by the unscaled tick
+// (gfx.Time.Unscaled, see [Tweens.Update]) while the game clock is slowed
+// down or stopped, for example the pause menu's own animations. Speed,
+// Delay and the ease apply as usual.
+func (b Builder) Unscaled() Builder {
+	if c := b.state(); c != nil {
+		c.unscaled = true
+	}
+	return b
+}
+
 // Relative makes the To (or From) value an offset from the start value:
 // To(tw, e, Pos, gfx.Vec2{X: 16}, 0.2).Relative() moves 16 to the right.
 // Meant for numeric values (float32, gfx.Vec2, [4]float32), not colors.

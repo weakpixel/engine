@@ -960,6 +960,15 @@
           "Scale"
         ]
       }
+    },
+    {
+      "group": "gfx",
+      "name": "Unscaled",
+      "doc": "Unscaled marks an entity that keeps real time while the game clock is\nslowed down or stopped (Time.Scale): its sprite clip (Animator) and its\nparticles advance by Time.Unscaled instead of the scaled delta. Put it on\nthe entities of a pause menu that must keep moving while time stands. It\nhas no fields; the systems iterate marked entities in their own views, so\nit costs nothing per entity.",
+      "goType": "github.com/weakpixel/engine/gfx.Unscaled",
+      "schema": {
+        "type": "object"
+      }
     }
   ],
   "objects": [

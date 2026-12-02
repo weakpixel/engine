@@ -133,7 +133,7 @@ How the shake fits the rest of the camera:
 - **The follow position is never shaken.** The Rig's stages and motions continue from the unshaken position, so a shake doesn't disturb the spring, the dead zone or the look-ahead. A snap keeps a running shake.
 - **Rotation.** With a non-zero `MaxAngle` the shake changes `Camera.Rotation` by the difference to the last tick's angle, so a rotation the game set stays. `Camera.PixelSnap` is ignored while the view is rotated, so pixel art looks best without rotation.
 - **Without a target** the system moves `Camera.Pos` only by the change of the shake offset. A camera the game moves itself shakes too, and ends where it started.
-- **Time.** The shake runs in the camera stage, so it keeps running under `Engine.Hold` (a hit stop) and freezes while a `game.Tool` pauses the game. The editor's Stop calls `StopShake`.
+- **Time.** The shake runs in the camera stage, so it keeps running under `Engine.Hold` and freezes while a `game.Tool` pauses the game. Like the follow smoothing, it runs on the scaled tick of the game [clock](engine.md#time): it slows down in slow motion and stands still at time scale 0 (a hit-stop) or under a `PauseTime` scene. The editor's Stop calls `StopShake`.
 
 ## Other camera-stage systems
 

@@ -144,13 +144,25 @@ func (s *AudioSystem) Run(ctx *system.Context) {
 	s.reap()
 	s.runEmitters(l)
 	s.drainQueue(l)
-	s.runMusic(ctx.Time.Delta)
+	dt := unscaledDelta(ctx)
+	s.runMusic(dt)
 	s.applyGains()
-	s.runStreams(ctx.Time.Delta)
+	s.runStreams(dt)
 
 	s.stats.Voices = len(s.voices)
 	s.stats.Streams = len(s.streams)
 	s.stats.Music = s.track.v != nil
+}
+
+// unscaledDelta is the real length of the tick: music fades and streams
+// keep real time when the game clock slows down or stops. It is the
+// gfx.Time resource's Unscaled, or the context's delta in a World without
+// one.
+func unscaledDelta(ctx *system.Context) time.Duration {
+	if t := ecs.GetResourceOrNil[gfx.Time](ctx.World); t != nil && t.Unscaled > 0 {
+		return t.Unscaled
+	}
+	return ctx.Time.Delta
 }
 
 // Stats returns what the last Run did.
