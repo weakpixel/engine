@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor"
@@ -67,7 +66,7 @@ func newFixtureFiles(t *testing.T, files fstest.MapFS) *fixture {
 	f := &fixture{t: t, host: &fakeHost{}, src: &input.ManualSource{}}
 	f.b = New(editor.Config{Path: "test.level.json"}, f.host)
 	f.e = game.New(game.Config{
-		NoAudio: true, Width: 320, Height: 180, Tool: f.b,
+		NoAudio: true, InlineAssets: true, Width: 320, Height: 180, Tool: f.b,
 		FS:    files,
 		Input: game.InputConfig{Source: f.src},
 	})
@@ -559,12 +558,11 @@ func TestObjectsMessageHasParts(t *testing.T) {
 		`"Hidden":false},"hierarchy:Parent":{"Entity":"knight","Local":{"Pos":{"X":5,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":0,"YSortSide":0}}}}`, 1)
 	f := newFixtureFiles(t, fstest.MapFS{"knight.prefab.json": {Data: []byte(`{"objects":[` + visual("knight", 0, 0) + `,` + kid + `]}`)}})
 	f.recv(documentMsg(`{"id":"k1","prefab":"knight.prefab.json"}`))
-	for range 400 {
+	for range 60 {
 		if len(f.host.take("applied")) > 0 && len(f.b.Level().Objects()) > 0 {
 			break
 		}
 		f.recv(`{"type":"pause","paused":false}`)
-		time.Sleep(time.Millisecond)
 	}
 	f.b.sendObjects()
 	objs := f.host.take("objects")

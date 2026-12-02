@@ -40,7 +40,7 @@ func newLibraryEngine(t *testing.T, fsys fs.FS, onErr func(error)) *Engine {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := New(Config{NoAudio: true, Library: lib, OnAssetError: onErr})
+	e := New(Config{NoAudio: true, InlineAssets: true, Library: lib, OnAssetError: onErr})
 	t.Cleanup(e.Close)
 	return e
 }
@@ -217,14 +217,14 @@ func TestLibraryLevelBaseErrors(t *testing.T) {
 		t.Fatal("a failed level was kept")
 	}
 	mustPanic(t, "game: LoadPackage: Config.Library is nil", func() {
-		plain := New(Config{NoAudio: true})
+		plain := New(Config{NoAudio: true, InlineAssets: true})
 		defer plain.Close()
 		plain.LoadPackage(plain.Assets().Global(), "global")
 	})
 
 	lib, _ := library.Open(libraryFiles(t))
 	mustPanic(t, "game: set Config.FS or Config.Library, not both", func() {
-		New(Config{NoAudio: true, Library: lib, FS: libraryFiles(t)})
+		New(Config{NoAudio: true, InlineAssets: true, Library: lib, FS: libraryFiles(t)})
 	})
 }
 

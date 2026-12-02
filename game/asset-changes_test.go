@@ -12,7 +12,7 @@ import (
 func TestAssetChangesReloadInTick(t *testing.T) {
 	files := fstest.MapFS{"t.png": mapFiles(t)["t.png"]}
 	changes := make(chan []string, 4)
-	e := New(Config{NoAudio: true, FS: files, AssetChanges: changes})
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: files, AssetChanges: changes})
 	t.Cleanup(e.Close)
 	sc := e.Assets().Global()
 	h := asset.Load[render.Texture](sc, "t.png")
@@ -36,7 +36,7 @@ func TestAssetChangesReloadInTick(t *testing.T) {
 func TestAssetChangesClosedChannel(t *testing.T) {
 	changes := make(chan []string)
 	close(changes)
-	e := New(Config{NoAudio: true, FS: fstest.MapFS{}, AssetChanges: changes})
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: fstest.MapFS{}, AssetChanges: changes})
 	t.Cleanup(e.Close)
 	if err := e.Update(); err != nil {
 		t.Fatal(err)

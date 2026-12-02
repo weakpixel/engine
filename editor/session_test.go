@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/testdata/gametypes"
@@ -49,7 +49,7 @@ func newFixtureFS(t *testing.T, cfg Config, files fstest.MapFS) *fixture {
 	cfg.Events = func(ev Event) { f.events = append(f.events, ev) }
 	f.s = New(cfg)
 	f.e = game.New(game.Config{
-		NoAudio: true, Width: screenW, Height: screenH, FS: files, Tool: f.s,
+		NoAudio: true, InlineAssets: true, Width: screenW, Height: screenH, FS: files, Tool: f.s,
 		Input: game.InputConfig{Source: f.src},
 	})
 	t.Cleanup(f.e.Close)
@@ -91,14 +91,9 @@ func (f *fixture) update() {
 // settle ticks until every asset has loaded.
 func (f *fixture) settle() {
 	f.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !f.e.Assets().Global().Done() || (f.s.Level() != nil && !f.s.Level().Scope().Done()) {
-		if time.Now().After(deadline) {
-			f.t.Fatal("assets never loaded")
-		}
-		f.update()
-		time.Sleep(time.Millisecond)
-	}
+	gametest.StepUntil(f.t, f.e, 60, "every asset loaded", func() bool {
+		return f.e.Assets().Global().Done() && (f.s.Level() == nil || f.s.Level().Scope().Done())
+	})
 }
 
 func (f *fixture) entity(id string) ecs.Entity {

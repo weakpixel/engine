@@ -6,7 +6,6 @@ import (
 	"image/png"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
@@ -43,11 +42,10 @@ func mapFiles(t *testing.T) fstest.MapFS {
 }
 
 // tickUntil updates e until done reports true and checks inv after every
-// tick. Assets decode on worker goroutines, so it waits in real time.
+// tick. The engines here load assets inline, so a load takes a few ticks.
 func tickUntil(t *testing.T, e *Engine, done func() bool, inv func()) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
+	for range 60 {
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
 		}
@@ -55,9 +53,8 @@ func tickUntil(t *testing.T, e *Engine, done func() bool, inv func()) {
 		if done() {
 			return
 		}
-		time.Sleep(100 * time.Microsecond)
 	}
-	t.Fatal("condition never met")
+	t.Fatal("condition not met after 60 ticks")
 }
 
 func layerCount(w *ecs.World) (n int) {
@@ -68,7 +65,7 @@ func layerCount(w *ecs.World) (n int) {
 }
 
 func TestLoadMap(t *testing.T) {
-	e := New(Config{FS: mapFiles(t), Width: 64, Height: 32, Camera: render.Camera{Pos: gfx.Vec2{X: 16, Y: 8}}})
+	e := New(Config{InlineAssets: true, FS: mapFiles(t), Width: 64, Height: 32, Camera: render.Camera{Pos: gfx.Vec2{X: 16, Y: 8}}})
 	defer e.Close()
 	var l *Level
 	e.Start(func(e *Engine) {
@@ -133,7 +130,7 @@ func TestLoadMap(t *testing.T) {
 }
 
 func TestLoadMapWorldAndFailures(t *testing.T) {
-	e := New(Config{FS: mapFiles(t), OnAssetError: func(error) {}})
+	e := New(Config{InlineAssets: true, FS: mapFiles(t), OnAssetError: func(error) {}})
 	defer e.Close()
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
@@ -186,7 +183,7 @@ func TestTickNoAllocsWithMap(t *testing.T) {
 	if pixelsEnabled {
 		t.Skip("a real graphics driver renders the chunk canvases, which allocates")
 	}
-	e := New(Config{FS: mapFiles(t), Width: 64, Height: 32, Camera: render.Camera{Pos: gfx.Vec2{X: 16, Y: 8}}})
+	e := New(Config{InlineAssets: true, FS: mapFiles(t), Width: 64, Height: 32, Camera: render.Camera{Pos: gfx.Vec2{X: 16, Y: 8}}})
 	defer e.Close()
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
@@ -212,7 +209,7 @@ func pairEngine(t *testing.T, extra map[string]string, reported *[]error) *Engin
 	for k, v := range extra {
 		fsys[k] = &fstest.MapFile{Data: []byte(v)}
 	}
-	e := New(Config{NoAudio: true, FS: fsys, OnAssetError: func(err error) { *reported = append(*reported, err) }})
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys, OnAssetError: func(err error) { *reported = append(*reported, err) }})
 	t.Cleanup(e.Close)
 	return e
 }

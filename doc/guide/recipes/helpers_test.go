@@ -3,9 +3,9 @@ package recipes_test
 import (
 	"iter"
 	"testing"
-	"time"
 
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/input"
 )
 
@@ -16,11 +16,8 @@ import (
 // needs no ticks for them.
 func newEngine(t *testing.T, cfg game.Config, acts *input.Actions, bindings string) (*game.Engine, *input.ManualSource) {
 	t.Helper()
-	src := &input.ManualSource{}
-	cfg.NoAudio = true
 	cfg.Input.Actions = acts
-	cfg.Input.Source = src
-	cfg.Input.HideTouchControls = true
+	cfg, src := gametest.Config(cfg) // no audio, keys from src, inline assets
 	e := game.New(cfg)
 	t.Cleanup(e.Close)
 	if acts != nil {
@@ -37,25 +34,14 @@ func newEngine(t *testing.T, cfg game.Config, acts *input.Actions, bindings stri
 // update runs n ticks.
 func update(t *testing.T, e *game.Engine, n int) {
 	t.Helper()
-	for range n {
-		if err := e.Update(); err != nil {
-			t.Fatal(err)
-		}
-	}
+	gametest.Step(t, e, n)
 }
 
-// tickUntil runs ticks until done is true. Assets decode on worker
-// goroutines, so it waits in real time, at most 10 seconds.
+// tickUntil runs ticks until done is true, at most 600 (10 seconds of game
+// time at 60 TPS, enough for a room transition).
 func tickUntil(t *testing.T, e *game.Engine, what string, done func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for !done() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		update(t, e, 1)
-		time.Sleep(100 * time.Microsecond)
-	}
+	gametest.StepUntil(t, e, 600, what, done)
 }
 
 // count returns the number of pairs in seq, such as the entities of a view.

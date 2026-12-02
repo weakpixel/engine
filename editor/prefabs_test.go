@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/hierarchy"
@@ -28,18 +28,17 @@ func prefabFixture(t *testing.T) *fixture {
 // its error.
 func (f *fixture) waitApplied() error {
 	f.t.Helper()
-	// Prefabs decode on worker goroutines: wait by wall-clock time.
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+	var err error
+	gametest.StepUntil(f.t, f.e, 60, "an Applied event", func() bool {
 		for _, ev := range f.events {
 			if a, ok := ev.(Applied); ok {
-				f.events = nil
-				return a.Err
+				f.events, err = nil, a.Err
+				return true
 			}
 		}
-		f.update()
-	}
-	f.t.Fatal("no Applied event")
-	return nil
+		return false
+	})
+	return err
 }
 
 func TestPrefabInstances(t *testing.T) {

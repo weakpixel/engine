@@ -40,7 +40,7 @@ func open(t *testing.T, files fstest.MapFS, key string) (*game.Engine, *Viewer, 
 	src := &input.ManualSource{}
 	v := New().(*Viewer)
 	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: key, FS: files})
-	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: src}})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: src}})
 	t.Cleanup(e.Close)
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestAtlasRefusesAGridSheet(t *testing.T) {
 	}
 	v := atlasOnly{&atlasView{}}
 	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: "tiles.sheet.json", FS: files})
-	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: &input.ManualSource{}}})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: &input.ManualSource{}}})
 	t.Cleanup(e.Close)
 	if err := v.Open(sh, "tiles.sheet.json"); err == nil || !strings.Contains(err.Error(), "is not an atlas") {
 		t.Errorf("Open(tiles.sheet.json) = %v, want a refusal", err)
@@ -114,7 +114,7 @@ func TestAtlasWithoutImageFails(t *testing.T) {
 	v := New().(*Viewer)
 	files := fstest.MapFS{"x.atlas.json": {Data: []byte(`{"frames": {"a": {"frame": {"x":0,"y":0,"w":8,"h":8}}}, "meta": {"image": "missing.png"}}`)}}
 	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: "x.atlas.json", FS: files})
-	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: src}})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: src}})
 	defer e.Close()
 	if err := e.Update(); err != nil {
 		t.Fatal(err) // the error is shown in the panel, it does not stop the tool

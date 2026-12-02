@@ -37,7 +37,7 @@ func openShader(t *testing.T, kage string) (*game.Engine, *Viewer, *recorder, *t
 	v := New().(*Viewer)
 	overlay := toolshell.NewOverlayFS(files)
 	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: "fx/flash.kage", FS: overlay, Overlay: overlay, Transport: tr})
-	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: overlay, Tool: sh, Input: game.InputConfig{Source: &input.ManualSource{}}})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: overlay, Tool: sh, Input: game.InputConfig{Source: &input.ManualSource{}}})
 	t.Cleanup(e.Close)
 	if err := e.Update(); err != nil {
 		t.Fatal(err)

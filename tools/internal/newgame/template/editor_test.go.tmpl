@@ -6,10 +6,10 @@ import (
 	"io/fs"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/weakpixel/engine/editor/host"
 	engine "github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
 )
 
 // TestEditorBuild builds the editor build without a window (go test -tags
@@ -21,6 +21,7 @@ func TestEditorBuild(t *testing.T) {
 	g.Config = func(fsys fs.FS) (engine.Config, error) {
 		cfg, err := config(fsys)
 		cfg.NoAudio = true
+		cfg.InlineAssets = true // loads take the same ticks in every run
 		return cfg, err
 	}
 	e, s, err := host.Build(g, host.Page{}) // no VSCode page outside a browser
@@ -28,18 +29,9 @@ func TestEditorBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer e.Close()
-	// The level spawns once its prefab has loaded on a worker goroutine:
-	// wait in real time, not in ticks.
-	deadline := time.Now().Add(10 * time.Second)
-	for !slices.Contains(s.IDs(), "player") {
-		if time.Now().After(deadline) {
-			t.Fatalf("editor objects %v, want the player", s.IDs())
-		}
-		if err := e.Update(); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(time.Millisecond)
-	}
+	gametest.StepUntil(t, e, 60, "the editor objects list the player", func() bool {
+		return slices.Contains(s.IDs(), "player")
+	})
 	if !e.Paused() {
 		t.Error("the editor build does not start paused")
 	}

@@ -331,19 +331,18 @@ func TestSilentVoices(t *testing.T) {
 // TestSayWaitsForVoice checks that a line waits for a voice that is still
 // loading instead of playing it silently.
 func TestSayWaitsForVoice(t *testing.T) {
-	r := newRig(t, asset.Options{Workers: 1})
+	r := newRig(t, asset.Options{}) // decodes inline in the next Update
 	e := r.talker(LoadVoice(r.srv.Global(), "talk/bard.voice.json"))
 	r.s.Say(e, "Ae tha.", SayOptions{})
 	if !r.s.Speaking(e) || r.s.Revealed(e) != 0 {
 		t.Fatal("the waiting line does not speak")
 	}
-	for range 200 {
+	for range 60 {
 		r.srv.Update()
 		r.tick(time.Second / 60)
 		if r.s.Revealed(e) > 0 {
 			break
 		}
-		time.Sleep(time.Millisecond)
 	}
 	if got := r.events(); len(got) == 0 || got[0] != Started {
 		t.Fatalf("events %v", got)

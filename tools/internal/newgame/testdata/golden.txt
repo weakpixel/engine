@@ -376,10 +376,10 @@ import (
 	"io/fs"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/weakpixel/engine/editor/host"
 	engine "github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
 )
 
 // TestEditorBuild builds the editor build without a window (go test -tags
@@ -391,6 +391,7 @@ func TestEditorBuild(t *testing.T) {
 	g.Config = func(fsys fs.FS) (engine.Config, error) {
 		cfg, err := config(fsys)
 		cfg.NoAudio = true
+		cfg.InlineAssets = true // loads take the same ticks in every run
 		return cfg, err
 	}
 	e, s, err := host.Build(g, host.Page{}) // no VSCode page outside a browser
@@ -398,18 +399,9 @@ func TestEditorBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer e.Close()
-	// The level spawns once its prefab has loaded on a worker goroutine:
-	// wait in real time, not in ticks.
-	deadline := time.Now().Add(10 * time.Second)
-	for !slices.Contains(s.IDs(), "player") {
-		if time.Now().After(deadline) {
-			t.Fatalf("editor objects %v, want the player", s.IDs())
-		}
-		if err := e.Update(); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(time.Millisecond)
-	}
+	gametest.StepUntil(t, e, 60, "the editor objects list the player", func() bool {
+		return slices.Contains(s.IDs(), "player")
+	})
 	if !e.Paused() {
 		t.Error("the editor build does not start paused")
 	}
@@ -709,52 +701,42 @@ package main
 
 import (
 	"testing"
-	"time"
 
 	engine "github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 
 	"example.com/mygame/game"
 )
 
-// TestPlayerWalks runs the game without a window: it waits until the first
+// TestPlayerWalks runs the game without a window: it steps until the first
 // level has spawned the player, then holds D for half a second and checks
 // that the player walked right. Copy it for your own systems.
 func TestPlayerWalks(t *testing.T) {
-	src := &input.ManualSource{}
+	// No audio, keys from src, and assets loaded inside each tick: every run
+	// takes the same ticks, so the test counts ticks and never sleeps.
+	cfg, src := gametest.Config(engine.Config{})
 	src.Frame.Width, src.Frame.Height = 320, 180
 	fsys, err := gameAssets()
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := newGame(engine.Config{NoAudio: true, Input: engine.InputConfig{Source: src}}, fsys)
+	e, err := newGame(cfg, fsys)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer e.Close()
 	players := game.NewPlayerView(e.World())
 
-	// Assets load on worker goroutines: wait in real time, not in ticks.
-	deadline := time.Now().Add(10 * time.Second)
-	start, ok := playerPos(players)
-	for !ok {
-		if time.Now().After(deadline) {
-			t.Fatal("the first level never spawned a player")
-		}
-		if err := e.Update(); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(time.Millisecond)
-		start, ok = playerPos(players)
-	}
+	gametest.StepUntil(t, e, 60, "the first level spawns the player", func() bool {
+		_, ok := playerPos(players)
+		return ok
+	})
+	start, _ := playerPos(players)
 
 	src.Frame.Keys.Set(input.KeyD)
-	for range 30 {
-		if err := e.Update(); err != nil {
-			t.Fatal(err)
-		}
-	}
+	gametest.Step(t, e, 30)
 	if got, _ := playerPos(players); got.X <= start.X || got.Y != start.Y {
 		t.Errorf("the player moved from %v to %v, want to the right", start, got)
 	}

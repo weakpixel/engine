@@ -9,6 +9,8 @@ One clock decides how fast everything that moves on its own advances.
 The tick stays fixed (`1s/TPS`); only the delta the stages see changes.
 `Engine.Update` computes the effective scale, writes the `gfx.Time` resource (`Delta`, `Unscaled`, `Scale`, `Elapsed`, `UnscaledElapsed`) and runs the schedule with the scaled delta.
 Systems only read the resource.
+Asset loading is the only wall-clock input of a headless tick: decode workers and the commit budget decide on which tick a load ends.
+`Config.InlineAssets` decodes and finishes assets inside `Update` without a budget, so with `NoAudio` and a `ManualSource` every tick is reproducible ([testing a game](../guide/engine/getting-started.md#test)).
 
 Decisions:
 

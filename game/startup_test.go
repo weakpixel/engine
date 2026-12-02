@@ -289,11 +289,19 @@ func TestStartupWaitsForLevels(t *testing.T) {
 	if !e.StartupActive() || *runs != 0 {
 		t.Fatal("the screen ended before the level loaded")
 	}
-	tickUntil(t, e, func() bool { return !e.StartupActive() }, func() {
+	// The loads run on workers behind a slow file system on purpose, so
+	// this test waits in real time.
+	for deadline := time.Now().Add(10 * time.Second); e.StartupActive(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the startup screen never ended")
+		}
+		if err := e.Update(); err != nil {
+			t.Fatal(err)
+		}
 		if e.StartupActive() && l.Spawned() && *runs > 0 {
 			t.Fatal("a game system ran while the screen was up")
 		}
-	})
+	}
 	if !l.Spawned() {
 		t.Fatal("the screen ended before the level spawned")
 	}
@@ -302,6 +310,7 @@ func TestStartupWaitsForLevels(t *testing.T) {
 func TestStartupFailedAssetEnds(t *testing.T) {
 	var errs []error
 	e, _, _ := newStartupEngine(t, Config{
+		InlineAssets: true,
 		FS:           fstest.MapFS{},
 		OnAssetError: func(err error) { errs = append(errs, err) },
 		Startup:      &StartupConfig{MinDuration: time.Nanosecond, Screens: []StartupScreen{{Image: image.NewRGBA(image.Rect(0, 0, 1, 1)), Fade: -1}}},

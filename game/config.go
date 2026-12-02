@@ -54,11 +54,19 @@ type Config struct {
 	// ([Engine.LoadPackage]). nil, the default, uses FS directly.
 	Library *library.Library
 	// Workers is the number of asset decode workers. 0 means GOMAXPROCS-1,
-	// at least 1.
+	// at least 1. Ignored with InlineAssets.
 	Workers int
 	// CommitBudget bounds the time per tick spent finishing loaded assets
-	// on the game goroutine. 0 means 2ms.
+	// on the game goroutine. 0 means 2ms. Ignored with InlineAssets.
 	CommitBudget time.Duration
+	// InlineAssets decodes and finishes every asset inside Update, on the
+	// game goroutine: no decode workers and no CommitBudget. A load then
+	// takes the same number of ticks on every machine, so a headless test
+	// that steps the engine tick by tick is reproducible (see package
+	// game/gametest). Meant for tests, tools and replays; a tick blocks
+	// while it decodes, so never set it in a browser build or a game that
+	// streams large assets.
+	InlineAssets bool
 	// KeepAlive is the byte budget of released assets that stay loaded
 	// (asset.Options.KeepAlive): returning to a level whose scope was just
 	// released reuses its art instead of decoding it again. 0, the default,
@@ -173,11 +181,18 @@ func (c Config) withDefaults() Config {
 	if c.Width <= 0 || c.Height <= 0 {
 		c.Width, c.Height = 640, 360
 	}
-	if c.Workers <= 0 {
-		c.Workers = max(runtime.GOMAXPROCS(0)-1, 1)
-	}
-	if c.CommitBudget <= 0 {
-		c.CommitBudget = 2 * time.Millisecond
+	if c.InlineAssets {
+		// The asset server's zeros: decode inline, no commit cap. The cap
+		// is measured on the wall clock, so it would make the tick on
+		// which an asset finishes depend on the machine.
+		c.Workers, c.CommitBudget = 0, 0
+	} else {
+		if c.Workers <= 0 {
+			c.Workers = max(runtime.GOMAXPROCS(0)-1, 1)
+		}
+		if c.CommitBudget <= 0 {
+			c.CommitBudget = 2 * time.Millisecond
+		}
 	}
 	if c.SampleRate <= 0 {
 		c.SampleRate = sound.DefaultSampleRate

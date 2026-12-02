@@ -9,13 +9,13 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 )
@@ -98,7 +98,7 @@ func newEnv(t *testing.T, cfg Config) *env {
 	acts := &input.Actions{}
 	acts.Button("interact", "Use a door.")
 	en := &env{src: &input.ManualSource{}}
-	en.e = game.New(game.Config{NoAudio: true, Width: 64, Height: 64, Library: lib,
+	en.e = game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 64, Height: 64, Library: lib,
 		Input: game.InputConfig{Actions: acts, Bindings: "global/bindings.json", Source: en.src, HideTouchControls: true}})
 	t.Cleanup(en.e.Close)
 	en.e.Input().Player(0).Push("gameplay")
@@ -119,20 +119,10 @@ func newEnv(t *testing.T, cfg Config) *env {
 	return en
 }
 
-// tickUntil updates the engine until done is true. Assets decode on worker
-// goroutines, so it waits in real time.
+// tickUntil updates the engine until done is true, at most 60 ticks.
 func (en *env) tickUntil(t *testing.T, what string, done func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for !done() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		if err := en.e.Update(); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(100 * time.Microsecond)
-	}
+	gametest.StepUntil(t, en.e, 60, what, done)
 }
 
 func (en *env) update(t *testing.T, n int) {

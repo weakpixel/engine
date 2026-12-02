@@ -32,7 +32,7 @@ func newSwitcher(t *testing.T, files fstest.MapFS, first string) *switcher {
 	tr := &recorder{}
 	v := New().(*Viewer)
 	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: first, FS: files, Transport: tr})
-	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: files, Tool: sh})
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh})
 	t.Cleanup(e.Close)
 	s := &switcher{t, v, sh, e, tr}
 	s.update()

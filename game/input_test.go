@@ -16,9 +16,9 @@ func TestEngineInput(t *testing.T) {
 	jump := acts.Button("jump", "Jump.")
 	src := &input.ManualSource{}
 	e := New(Config{
-		NoAudio: true,
-		FS:      fstest.MapFS{"input/bindings.json": {Data: []byte(testBindings)}},
-		Input:   InputConfig{Actions: acts, Bindings: "input/bindings.json", Source: src},
+		NoAudio: true, InlineAssets: true,
+		FS:    fstest.MapFS{"input/bindings.json": {Data: []byte(testBindings)}},
+		Input: InputConfig{Actions: acts, Bindings: "input/bindings.json", Source: src},
 	})
 	defer e.Close()
 	w := e.World()
@@ -45,7 +45,7 @@ func TestEngineInput(t *testing.T) {
 }
 
 func TestEngineInputDefaults(t *testing.T) {
-	e := New(Config{NoAudio: true, Input: InputConfig{Source: &input.ManualSource{}, HideTouchControls: true}})
+	e := New(Config{NoAudio: true, InlineAssets: true, Input: InputConfig{Source: &input.ManualSource{}, HideTouchControls: true}})
 	defer e.Close()
 	if e.Input().Actions().Len() != 0 || e.Input().Players() != 1 {
 		t.Fatal("default router")
