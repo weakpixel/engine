@@ -113,6 +113,7 @@ The `hierarchy` stage sits between `post` and `anim` and is **not** gated by a T
 ## Limits
 
 - **Physics and collision run before the hierarchy.** A collider or body on a child sees the placement of the last tick, one tick late. Put bodies on roots or [absolute children](#absolute-children); give a body a child for its visuals, not the other way round.
+- **A child that moves with its parent is not a static collider.** The hierarchy writes the child's `Transform` in place, which collision does not notice for `Static` colliders ([static colliders](collision.md#static-colliders)); leave `Static` false on such a child.
 - **The camera target** and anything else that reads a child's `Transform` before the `hierarchy` stage sees last tick's value, one tick late.
 - **`Sprite.FlipX` and `FlipY` are not inherited.** A parent's mirror comes from a negative `Scale`.
 - **Tween `Local`, not `Transform`.** A tween on a relative child's `Transform` is overwritten every tick; animate `Parent.Local`. An absolute child is the other way round: tween its `Transform`, since its `Local` is only read at placement.

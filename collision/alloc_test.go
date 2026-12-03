@@ -31,7 +31,7 @@ func populate(tb testing.TB, n, statics int, size float32) (sys *System, tick fu
 	for range statics {
 		w.NewEntity(gfx.Transform{Pos: v(r.Float32()*size, r.Float32()*size)}, Collider{Size: v(16, 16), Layer: lWall, Static: true})
 	}
-	sys.Space().AddTiles(floor(int(size/16), -1, int(size/16)+1), TileOptions{Layer: lWall})
+	sys.Space().AddTiles(sliceFloor(int(size/16), -1, int(size/16)+1), TileOptions{Layer: lWall})
 	ticks := 0
 	return sys, func() {
 		d := float32(ticks%7) - 3

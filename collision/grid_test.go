@@ -106,8 +106,9 @@ func TestGridModes(t *testing.T) {
 	tests := []struct {
 		name  string
 		far   bool
+		snap  bool // boxes on cell edges, half of them at negative coordinates
 		dense bool
-	}{{"compact", false, true}, {"far-away box", true, false}}
+	}{{"compact", false, false, true}, {"far-away box", true, false, false}, {"on cell edges", false, true, true}}
 	queries := []gfx.Rect{
 		rect(-50, -50, 50, 50), rect(10, 10, 10, 10), rect(-300, -300, 300, 300),
 		rect(5000, 5000, 5100, 5100), rect(-9000, 0, -8000, 10), rect(150, -9000, 160, 9000),
@@ -116,6 +117,12 @@ func TestGridModes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			boxes := randomBoxes(rand.New(rand.NewPCG(9, 10)), 300)
+			if tt.snap {
+				for i, b := range boxes {
+					x, y := float32(int(b.Min.X)/16*16), float32(int(b.Min.Y)/16*16)
+					boxes[i] = rect(x, y, x+float32(16*(1+i%4)), y+float32(32*(i%3)))
+				}
+			}
 			if tt.far {
 				boxes = append(boxes, rect(1e6, 1e6, 1e6+10, 1e6+10))
 			}

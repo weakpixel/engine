@@ -7,6 +7,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/hierarchy"
 )
@@ -67,6 +68,17 @@ func (s *Session) syncLocal(id string) {
 func (s *Session) dragged(id string) {
 	s.syncLocal(id)
 	s.repositionAbsolute(id)
+	staticsChanged(s.e.World())
+}
+
+// staticsChanged tells the World's collision Space, if it has one, that a
+// Transform or Collider was written in place, so that a moved or edited
+// static collider is placed again on the next run
+// ([collision.Space.StaticsChanged]).
+func staticsChanged(w *ecs.World) {
+	if sp := ecs.GetResourceOrNil[collision.Space](w); sp != nil {
+		sp.StaticsChanged()
+	}
 }
 
 // repositionAbsolute calls [hierarchy.Reposition] on every PlaceAbsolute

@@ -195,11 +195,13 @@ func TestStaticMoved(t *testing.T) {
 		t.Fatalf("enters %+v", en)
 	}
 	tw.move(door, v(5, 0))
+	tw.sys.Space().StaticsChanged()
 	en, _ = tw.step()
 	if len(en) != 1 || en[0].Self != hero || en[0].Other != door {
 		t.Fatalf("moved door: %+v", en)
 	}
 	tw.move(door, v(100, 0))
+	tw.sys.Space().StaticsChanged()
 	if _, ex := tw.step(); len(ex) != 1 || ex[0].Other != door {
 		t.Fatalf("door moved away: %+v", ex)
 	}

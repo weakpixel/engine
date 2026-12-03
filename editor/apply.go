@@ -166,6 +166,9 @@ func (s *Session) apply(text []byte, force bool) error {
 	}
 	s.objs, s.order, s.doc = objs, order, slices.Clone(text)
 	s.level.SetObjects(levelObjs)
+	// SetComp of a present component writes in place, which the collision
+	// Space does not notice by itself for static colliders.
+	staticsChanged(w)
 
 	// Selected objects that are gone drop out of the selection.
 	sel := slices.DeleteFunc(slices.Clone(s.selection), func(id string) bool { return objs[id] == nil })
