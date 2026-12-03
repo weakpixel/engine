@@ -262,6 +262,8 @@ func typeString(s *god.TypeSchema) string {
 		return "map of " + typeString(s.AdditionalProperties)
 	case s.Format == god.FormatEntity:
 		return "reference to another object" // an object id in JSON, an ecs.Entity at runtime
+	case s.Format == god.FormatColor:
+		return `color ("#rrggbbaa")` // a packed gfx.Color at runtime
 	case len(s.XEnum) > 0:
 		names := make([]string, len(s.XEnum))
 		for i, e := range s.XEnum {

@@ -26,7 +26,8 @@ func TestTypeSchemaValidate(t *testing.T) {
 			"shape": {"type": "integer", "format": "int32", "x-enum": [{"value": 0, "name": "EmitPoint"}, {"value": 1, "name": "EmitCircle"}, {"value": 2, "name": "EmitRect"}]},
 			"shapes": {"type": "array", "items": {"type": "integer", "format": "int32", "x-enum": [{"value": 0, "name": "EmitPoint"}, {"value": 1, "name": "EmitCircle"}, {"value": 2, "name": "EmitRect"}]}},
 			"byName": {"type": "object", "additionalProperties": {"type": "integer", "format": "int32", "x-enum": [{"value": 0, "name": "EmitPoint"}, {"value": 1, "name": "EmitCircle"}, {"value": 2, "name": "EmitRect"}]}},
-			"maybe": {"type": "integer", "nullable": true, "x-enum": [{"value": 0, "name": "A"}]}
+			"maybe": {"type": "integer", "nullable": true, "x-enum": [{"value": 0, "name": "A"}]},
+			"tint": {"type": "string", "format": "color"}
 		}
 	}`)
 	for name, tc := range map[string]struct{ json, want string }{
@@ -57,6 +58,10 @@ func TestTypeSchemaValidate(t *testing.T) {
 		"enum not member": {`{"id": 1, "pos": null, "shape": 7}`, "$.shape: 7 is not a value of the enum (0 EmitPoint, 1 EmitCircle, 2 EmitRect)"},
 		"enum in slice":   {`{"id": 1, "pos": null, "shapes": [0, 3]}`, "$.shapes[1]: 3 is not a value of the enum"},
 		"enum in map":     {`{"id": 1, "pos": null, "byName": {"a": -1}}`, "$.byName.a: -1 is not a value of the enum"},
+		"color":           {`{"id": 1, "pos": null, "tint": "#FF8000cc"}`, ""},
+		"color opaque":    {`{"id": 1, "pos": null, "tint": "#ff8000"}`, ""},
+		"color bad":       {`{"id": 1, "pos": null, "tint": "#ff80"}`, `$.tint: color "#ff80" is not #rrggbbaa or #rrggbb`},
+		"color number":    {`{"id": 1, "pos": null, "tint": 4294967295}`, "$.tint: expected string, got number"},
 		"not object":      {`[]`, "$: expected object, got array"},
 		"not json":        {`{`, "unexpected EOF"},
 	} {

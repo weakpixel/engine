@@ -22,7 +22,7 @@ const bridgeGOD = `{"version":0,"components":[{"group":"bridge","name":"Tint","s
 
 const mobPrefab = `{"objects":[{"id":"mob","group":"bridge","class":"Mob","components":{` +
 	`"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-	`"gfx:Sprite":{"ID":"box.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false},` +
+	`"gfx:Sprite":{"ID":"box.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},` +
 	`"bridge:Tint":{"Icon":"box.png","Amount":3}}}]}`
 
 // TestDataOnlyComponents: a prefab and an instance of it holding a

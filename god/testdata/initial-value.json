@@ -2,6 +2,7 @@
   "doc": "Cases of TypeSchema.InitialValue (doc/guide/god/game-object-definition.md#defaults): the value an editor writes for a new component. Shared with the VSCode extension (weakpixel/weakpixel-engine-vscode test/fixtures/initial-value.json): change both.",
   "cases": [
     {"name": "scalars", "schema": {"type": "object", "properties": {"N": {"type": "number"}, "I": {"type": "integer"}, "B": {"type": "boolean"}, "S": {"type": "string"}}}, "want": {"N": 0, "I": 0, "B": false, "S": ""}},
+    {"name": "color is the zero color", "schema": {"type": "object", "properties": {"Tint": {"type": "string", "format": "color"}}}, "want": {"Tint": "#00000000"}},
     {"name": "entity is null", "schema": {"type": "object", "properties": {"E": {"type": "string", "format": "entity", "nullable": true}}}, "want": {"E": null}},
     {"name": "unknown is null", "schema": {"type": "object", "properties": {"U": {"x-preserve-unknown-fields": true}}}, "want": {"U": null}},
     {"name": "slice is empty", "schema": {"type": "object", "properties": {"L": {"type": "array", "nullable": true, "items": {"type": "integer"}}}}, "want": {"L": []}},

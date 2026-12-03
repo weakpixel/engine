@@ -19,11 +19,11 @@ import (
 const talkerLevel = `{"objects":[
  {"group":"speech","class":"Talker","components":{
   "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-  "gfx:Label":{"Text":"","Layer":0,"Color":0},
+  "gfx:Label":{"Text":"","Layer":0,"Color":"#00000000"},
   "speech:Speaker":{"Voice":"chirpy","Speed":1,"Pan":0}}},
  {"group":"speech","class":"Talker","components":{
   "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-  "gfx:Label":{"Text":"","Layer":0,"Color":0},
+  "gfx:Label":{"Text":"","Layer":0,"Color":"#00000000"},
   "speech:Speaker":{"Voice":"talk/bard.voice.json","Speed":1,"Pan":0.5}}}]}`
 
 func newEngine(t *testing.T, cfg Config) (*game.Engine, *Speech) {
@@ -192,10 +192,10 @@ func TestPauseSceneHoldsSpeech(t *testing.T) {
 const boxLevel = `{"objects":[
  {"id":"name","group":"gfx","class":"Text","components":{
   "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-  "gfx:Label":{"Text":"","Layer":0,"Color":0}}},
+  "gfx:Label":{"Text":"","Layer":0,"Color":"#00000000"}}},
  {"group":"speech","class":"Box","components":{
   "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-  "gfx:Label":{"Text":"","Layer":0,"Color":0},
+  "gfx:Label":{"Text":"","Layer":0,"Color":"#00000000"},
   "speech:DialogueBox":{"Dialogue":"talk/town.dialogue.json","Name":"name","AutoStart":true,"AutoAdvance":false}}}]}`
 
 // TestLevelBoxPauseScene checks that a level's box starts by itself, that

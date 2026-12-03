@@ -16,7 +16,7 @@ import (
 
 const boxPrefab = `{"objects":[{"group":"gfx","class":"Visual","components":{` +
 	`"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-	`"gfx:Sprite":{"ID":"t.png","Layer":2,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}]}`
+	`"gfx:Sprite":{"ID":"t.png","Layer":2,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 
 func prefabFiles(t *testing.T) fstest.MapFS {
 	fsys := mapFiles(t)

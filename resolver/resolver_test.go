@@ -60,7 +60,7 @@ func newScene(t *testing.T) *scene {
 
 const prefab = `{"objects":[{"group":"gfx","class":"AnimatedVisual","components":{` +
 	`"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-	`"gfx:Sprite":{"ID":"chars/hero.aseprite.json#hero 0.aseprite","Layer":2,"Origin":{"X":0.5,"Y":0.5},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false},` +
+	`"gfx:Sprite":{"ID":"chars/hero.aseprite.json#hero 0.aseprite","Layer":2,"Origin":{"X":0.5,"Y":0.5},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},` +
 	`"gfx:Animator":{"Clip":"chars/hero.aseprite.json#idle","Speed":2}}}]}`
 
 const flashKage = `//kage:unit pixels
@@ -81,10 +81,10 @@ func TestShaderOnLabelAndPanel(t *testing.T) {
 	transform := `"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},`
 	doc := `{"objects":[` +
 		`{"group":"gfx","class":"Text","components":{` + transform +
-		`"gfx:Label":{"Text":"hi","Layer":0,"Color":0,"Shader":"fx/flash.kage","Params":[1,0,0,0]}}},` +
+		`"gfx:Label":{"Text":"hi","Layer":0,"Color":"#00000000","Shader":"fx/flash.kage","Params":[1,0,0,0]}}},` +
 		`{"group":"gfx","class":"Panel","components":{` + transform +
 		`"gfx:NineSlice":{"Insets":{"Left":0,"Top":0,"Right":0,"Bottom":0},"Size":{"X":0,"Y":0},"Layer":0,` +
-		`"Origin":{"X":0,"Y":0},"Tint":0,"Blend":0,"Tile":false,"Hidden":false,"Shader":"fx/flash.kage","Params":[0,1,0,0]}}}]}`
+		`"Origin":{"X":0,"Y":0},"Tint":"#00000000","Blend":0,"Tile":false,"Hidden":false,"Shader":"fx/flash.kage","Params":[0,1,0,0]}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -247,7 +247,7 @@ func TestTextFontKey(t *testing.T) {
 	s := newScene(t)
 	doc := `{"objects":[{"group":"gfx","class":"Text","components":{` +
 		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-		`"gfx:Label":{"Text":"hi","Font":"fonts/ui.json","Layer":1,"Color":0}}}]}`
+		`"gfx:Label":{"Text":"hi","Font":"fonts/ui.json","Layer":1,"Color":"#00000000"}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -378,7 +378,7 @@ const (
 		`{"Prefab":"` + goblinKey + `","Every":3}}}]}`
 	goblinPrefab = `{"objects":[{"group":"gfx","class":"Visual","components":{` +
 		`"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-		`"gfx:Sprite":{"ID":"chars/hero.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}]}`
+		`"gfx:Sprite":{"ID":"chars/hero.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 )
 
 // prefabScene is a scene with the prefab loader registered and a level scope

@@ -54,11 +54,9 @@
         "type": "object",
         "properties": {
           "Color": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Color is the text color. Zero means white.",
-            "minimum": 0,
-            "maximum": 4294967295
+            "type": "string",
+            "format": "color",
+            "description": "Color is the text color. Zero means white."
           },
           "Font": {
             "type": "string",
@@ -244,11 +242,9 @@
             "description": "Tile repeats the edges and the center at the image's pixel size instead\nof stretching them. The last repeat in a row or column is cropped."
           },
           "Tint": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Tint multiplies the image color. Zero means no tint.",
-            "minimum": 0,
-            "maximum": 4294967295
+            "type": "string",
+            "format": "color",
+            "description": "Tint multiplies the image color. Zero means no tint."
           }
         }
       }
@@ -325,12 +321,10 @@
             "maximum": 65535
           },
           "Color": {
-            "type": "integer",
-            "format": "int32",
+            "type": "string",
+            "format": "color",
             "nullable": true,
             "description": "Color overrides the tint at birth.",
-            "minimum": 0,
-            "maximum": 4294967295,
             "x-editor": {
               "color": true
             }
@@ -362,12 +356,10 @@
             "x-asset": "effect"
           },
           "EndColor": {
-            "type": "integer",
-            "format": "int32",
+            "type": "string",
+            "format": "color",
             "nullable": true,
             "description": "EndColor overrides the tint at death.",
-            "minimum": 0,
-            "maximum": 4294967295,
             "x-editor": {
               "color": true
             }
@@ -804,11 +796,9 @@
             "x-asset": "shader"
           },
           "Tint": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Tint multiplies the sprite's color. Zero means no tint.",
-            "minimum": 0,
-            "maximum": 4294967295
+            "type": "string",
+            "format": "color",
+            "description": "Tint multiplies the sprite's color. Zero means no tint."
           }
         }
       }

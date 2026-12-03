@@ -53,12 +53,14 @@ type Vec2 = xmath.Vec2
 // It is an alias of [xmath.Rect], which holds its methods (Contains, Grow, ...).
 type Rect = xmath.Rect
 
-// Color is a packed 0xRRGGBBAA color, non-premultiplied. It is a plain
-// uint32 so components containing it serialize as a number.
+// Color is a packed 0xRRGGBBAA color, non-premultiplied. In memory it is a
+// plain uint32; in files it is the string "#rrggbbaa" (see
+// [Color.MarshalText]), schema format "color".
 //
 // The zero value means "no tint" (opaque white), not transparent black, so
-// that a zero-valued component draws normally. A fully transparent color is
-// any value with a zero alpha byte but other bits set, such as RGBA(255, 255, 255, 0).
+// that a zero-valued component draws normally. Its text is "#00000000". A
+// fully transparent color is any value with a zero alpha byte but other bits
+// set, such as RGBA(255, 255, 255, 0), "#ffffff00".
 type Color uint32
 
 // Common colors.

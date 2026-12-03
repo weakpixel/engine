@@ -234,10 +234,14 @@ func TestColors(t *testing.T) {
 	if ColorHex(0) != "#ffffffff" || ColorHex(0x11223344) != "#11223344" {
 		t.Error("ColorHex")
 	}
-	if c, err := ParseColor("#11223344"); err != nil || c != 0x11223344 {
-		t.Errorf("ParseColor = %x %v", c, err)
+	var c gfx.Color
+	if err := setColor([]byte(`"#11223344"`), &c); err != nil || c != 0x11223344 {
+		t.Errorf("setColor = %x %v", c, err)
 	}
-	if _, err := ParseColor("#1122"); err == nil {
+	if err := setColor([]byte(`"#00000000"`), &c); err != nil || c != 0xffffff00 {
+		t.Errorf("a picked transparent black = %x %v, want transparent white", c, err)
+	}
+	if err := setColor([]byte(`"#1122"`), &c); err == nil {
 		t.Error("short color accepted")
 	}
 	if Degrees(-math.Pi/2) != -90 {

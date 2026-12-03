@@ -12,11 +12,9 @@
         "type": "object",
         "properties": {
           "Color": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Color is the text color. Zero means white.",
-            "minimum": 0,
-            "maximum": 4294967295
+            "type": "string",
+            "format": "color",
+            "description": "Color is the text color. Zero means white."
           },
           "Font": {
             "type": "string",

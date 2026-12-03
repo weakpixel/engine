@@ -42,7 +42,7 @@ A placed effect can override single values of its file. With several emitters in
 
 This torch spawns 30 per second. Every value it does not override still follows the file, hot reloads included: recoloring the file recolors it, a new `rate` in the file does not change it. Removing the key returns to the file's value at once.
 
-- Values are in the component's units, like every component in a level: radians, packed `0xRRGGBBAA` colors, enum numbers (`Blend`, `Shape`). The file keeps its readable units.
+- Values are in the component's units, like every component in a level: radians, `"#rrggbbaa"` colors, enum numbers (`Blend`, `Shape`). The file keeps its readable units.
 - In Go the fields are pointers, nil meaning "from the effect": `c.Rate = gfx.Override(float32(30))`. The pointee is immutable because clones share it: replace the pointer, never write through it.
 - `Sprite` and `Shader` are asset handles; the zero handle means "from the effect", so an instance cannot override back to the placeholder or to no shader.
 - `particles.Resolve(e, c)` returns the emitter an entity plays for the effect emitter `e`. The system resolves it every tick (a copy, no allocation), so overriding one of the cycle keys listed under [Hot reload](#hot-reload) restarts the pool like a file edit does.

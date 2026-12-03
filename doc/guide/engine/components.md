@@ -190,6 +190,7 @@ red, g, b, a := c.Floats()      // [0,1]; the zero Color returns opaque white
 ```
 
 A fully transparent color is any value with alpha 0 but other bits set, e.g. `gfx.RGBA(255, 255, 255, 0)`.
+In files a `Color` is the string `"#rrggbbaa"` (`"#rrggbb"` is opaque); `gfx.ParseColor` reads it and `c.String()` writes it, see [Colors](../god/game-object-definition.md#colors).
 
 ## Boxes
 

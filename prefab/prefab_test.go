@@ -47,7 +47,7 @@ func (r blobResolver) AssetKey(kind string, h any) (string, error) {
 const (
 	goblin = `{"objects":[{"group":"gfx","class":"Visual","components":{
 		"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-		"gfx:Sprite":{"ID":"art/goblin.png","Layer":3,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":4294967295,"Blend":0,"Hidden":false}}}]}`
+		"gfx:Sprite":{"ID":"art/goblin.png","Layer":3,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#ffffffff","Blend":0,"Hidden":false}}}]}`
 	archer = `{"objects":[{"prefab":"prefabs/goblin.prefab.json","components":{"gfx:Sprite":{"ID":"art/archer.png"}}}]}`
 )
 
@@ -267,7 +267,7 @@ func visual(id, art, parent string, layer int) string {
 	}
 	return fmt.Sprintf(`{"id":%q,"group":"gfx","class":"Visual","components":{
 		"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-		"gfx:Sprite":{"ID":%q,"Layer":%d,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":4294967295,"Blend":0,"Hidden":false}%s}}`, id, art, layer, parentComp)
+		"gfx:Sprite":{"ID":%q,"Layer":%d,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#ffffffff","Blend":0,"Hidden":false}%s}}`, id, art, layer, parentComp)
 }
 
 var (

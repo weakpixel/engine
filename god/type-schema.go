@@ -17,6 +17,14 @@ import (
 // nullable, for every field of type ecs.Entity.
 const FormatEntity = "entity"
 
+// FormatColor is the Format of a color: a string property that holds
+// "#rrggbbaa", or "#rrggbb" for an opaque color, in any case. The generator
+// emits it for every field of type gfx.Color. Its initial value is
+// "#00000000", the zero gfx.Color, which draws white (no tint); a
+// transparent color has other bits set, such as "#ffffff00". Editors show a
+// color picker for it.
+const FormatColor = "color"
+
 // TypeSchema describes the JSON form of a component or one of its parts. It is
 // a subset of OpenAPI v3 / JSON Schema: the same keywords with the same
 // meaning, plus the x- extensions below.
@@ -27,7 +35,7 @@ const FormatEntity = "entity"
 // an object with Properties are invalid.
 type TypeSchema struct {
 	Type     string `json:"type,omitempty"`
-	Format   string `json:"format,omitempty"` // int32, int64, float, double, byte, asset, entity
+	Format   string `json:"format,omitempty"` // int32, int64, float, double, byte, asset, entity, color
 	Nullable bool   `json:"nullable,omitempty"`
 
 	// Description is documentation text (the Go doc comment of a type or
@@ -167,8 +175,8 @@ func (s *TypeSchema) WithoutDescriptions() *TypeSchema {
 // InitialValue is the JSON an editor writes for a new value of this schema:
 // the Default when set, else for an object the initial value of each
 // property, else the zero value (arrays get MinItems zero elements, numbers 0,
-// booleans false, strings "", and entity references and values of unknown
-// shape null). Runtime properties are left out, as they are not authored
+// booleans false, strings "", colors "#00000000", and entity references and
+// values of unknown shape null). Runtime properties are left out, as they are not authored
 // data, and so are pointer properties without a Default: nil is their zero
 // value and means "not set" (the editor offers an override), so a new
 // component does not override what another source, such as a particle
@@ -211,8 +219,11 @@ func (s *TypeSchema) initial() any {
 	case "boolean":
 		return false
 	case "string":
-		if s.Format == FormatEntity {
+		switch s.Format {
+		case FormatEntity:
 			return nil
+		case FormatColor:
+			return zeroColor
 		}
 		return ""
 	}
@@ -340,6 +351,10 @@ func (s *TypeSchema) validate(path string, v any, errs *[]error) {
 			if str == "" {
 				fail("empty entity reference")
 			}
+		case FormatColor:
+			if !isColorText(str) {
+				fail("color %q is not #rrggbbaa or #rrggbb", str)
+			}
 		}
 	case "boolean":
 		if _, ok := v.(bool); !ok {
@@ -367,6 +382,25 @@ func (s *TypeSchema) validate(path string, v any, errs *[]error) {
 			fail("%s is not a value of the enum (%s)", n, s.enumList())
 		}
 	}
+}
+
+// zeroColor is the text of the zero gfx.Color, the initial value of a
+// FormatColor property.
+const zeroColor = "#00000000"
+
+// isColorText reports whether s is "#rrggbbaa" or "#rrggbb" (any case), the
+// strings gfx.ParseColor accepts. god does not import gfx, so it checks the
+// shape itself.
+func isColorText(s string) bool {
+	if len(s) != 7 && len(s) != 9 || s[0] != '#' {
+		return false
+	}
+	for _, c := range s[1:] {
+		if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
+			return false
+		}
+	}
+	return true
 }
 
 // isEnumValue reports whether f is one of the XEnum values.

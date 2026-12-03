@@ -275,11 +275,27 @@ A subset of OpenAPI v3 / JSON Schema, same keywords and meaning, plus the `x-` e
 | `x-preserve-unknown-fields` | any | Value of unknown shape (interfaces, recursive types, funcs). **Not validated**. |
 | `format: "asset"` | string | The string is an asset key, see [Asset fields](#asset-fields). |
 | `format: "entity"` | string | The string is the id of another object of the same document, see [Entity references](#entity-references). An empty string is a validation error. |
+| `format: "color"` | string | A color, see [Colors](#colors). Any other string is a validation error. |
 | `x-asset` | string with `format: "asset"` | The asset kind (`sprite`, `clip`, `font`, ...). A free string; only the resolver interprets it. On a non-string schema it is a validation error. |
 | `default` | any | The value of the property when a file leaves it out, declared with `+game:default`, see [Defaults](#defaults). Decoding fills it in; `Validate` ignores it. |
 | `x-editor` | any property | Hints for editors, declared with `+game:editor`, see [Editor hints](#editor-hints). Never used when decoding; `Validate` ignores them. |
 | `x-runtime` | any property | Runtime state, see [Runtime fields](#runtime-fields). `Validate` rejects the property in input. |
 | `x-enum` | integer | The named values of a `+game:enum` type, `[{"value": 0, "name": "EmitPoint", "doc": "..."}, ...]` sorted by value, see [Enums](#enums). `Validate` accepts only these values. |
+
+### Colors
+
+A component field of type `gfx.Color` (direct, pointer, slice or array element, map value, or nested in a struct) gets the schema `{"type": "string", "format": "color"}`, with no marker.
+Its value is `"#rrggbbaa"`, or `"#rrggbb"` for an opaque color, in any case; writing produces lowercase `"#rrggbbaa"`.
+In memory it stays the packed `uint32`.
+
+```json
+"gfx:Sprite": {"ID": "chars/hero.png", "Tint": "#ff8080ff"}
+```
+
+The zero color, `"#00000000"`, means no tint: it draws white, so a component that leaves its color out draws normally.
+It is the initial value, so writing leaves an untouched color out of the file.
+A transparent color is any other value with alpha `00`, such as `"#ffffff00"`; editors' color pickers write that when you pick transparent black.
+Editors show a color picker for every `format: "color"` field without a hint.
 
 ### Entity references
 
@@ -501,7 +517,7 @@ type Light struct {
 | `min`, `max`, `step` | Bounds and step of a number, or of every element of an array or object of numbers (`Vec2`). With both `min` and `max` the editor shows a slider. They guide the widget; they do not validate. With `unit=deg` they are in degrees. |
 | `unit` | A label such as `s` or `u/s`. `unit=deg` is special: the field is stored in radians and the editor shows degrees. |
 | `order` | Position among the siblings, lowest first. Fields without `order` follow, in declaration order. |
-| `color` | `true` asks for a color picker. The field is an integer packed as `0xRRGGBBAA` (like `gfx.Color`), an object with `R`, `G`, `B` (and `A`), or an array of 3 or 4 numbers. |
+| `color` | `true` asks for a color picker. The field is an integer packed as `0xRRGGBBAA`, an object with `R`, `G`, `B` (and `A`), or an array of 3 or 4 numbers. A `gfx.Color` field gets the picker without the hint ([Colors](#colors)). |
 | `hidden` | `true` keeps the field out of the editor's property list. It stays in the file. |
 | `showIf` | The field is shown only while a condition on a sibling of the same struct holds, named by its JSON name: `Flag` (truthy), `!Flag`, `Shape=EmitRect` (an enum constant name, an integer, `true`/`false`, or a number or string) or `Shape!=EmitPoint`. |
 

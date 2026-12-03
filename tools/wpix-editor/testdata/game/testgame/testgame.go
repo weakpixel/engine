@@ -68,7 +68,7 @@ const level = `{
       "class": "AnimatedVisual",
       "components": {
         "gfx:Transform": {"Pos": {"X": 24, "Y": 40}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-        "gfx:Sprite": {"Layer": 2, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": 0, "Blend": 0, "Hidden": false},
+        "gfx:Sprite": {"Layer": 2, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
         "gfx:Animator": {"Clip": "global/hero/hero.anim.json#idle", "Speed": 1}
       }
     },
@@ -88,7 +88,7 @@ const level = `{
       "class": "Visual",
       "components": {
         "gfx:Transform": {"Pos": {"X": 8, "Y": 56}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-        "gfx:Sprite": {"ID": "temple/temple.png", "Layer": 1, "Origin": {"X": 0, "Y": 0}, "FlipX": false, "FlipY": false, "Tint": 0, "Blend": 0, "Hidden": false}
+        "gfx:Sprite": {"ID": "temple/temple.png", "Layer": 1, "Origin": {"X": 0, "Y": 0}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false}
       }
     }
   ]
@@ -104,7 +104,7 @@ const prefab = `{
       "class": "AnimatedVisual",
       "components": {
         "gfx:Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-        "gfx:Sprite": {"Layer": 4, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": 0, "Blend": 0, "Hidden": false},
+        "gfx:Sprite": {"Layer": 4, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
         "gfx:Animator": {"Clip": "global/hero/hero.anim.json#idle", "Speed": 1}
       }
     }
