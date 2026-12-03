@@ -105,8 +105,8 @@ func TestCameraSnapshotBeforeCameraStage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if c := e.Camera(); c.PrevPos.X != 5 || c.Pos.X != 10 {
-		t.Fatalf("prev=%v pos=%v, want 5 and 10", c.PrevPos.X, c.Pos.X)
+	if c := e.Camera(); c.Prev.Pos.X != 5 || !c.Prev.Set || c.Pos.X != 10 {
+		t.Fatalf("prev=%+v pos=%v, want 5 and 10", c.Prev, c.Pos.X)
 	}
 }
 

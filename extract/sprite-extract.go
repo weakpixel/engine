@@ -96,7 +96,7 @@ func (s *ScreenSpriteExtract) Run(ctx *system.Context) {
 func pushSprite(q *render.Queue, space render.Space, t *gfx.Transform, sp *gfx.Sprite, sortY float32) {
 	q.Push(render.Item{
 		Kind: render.KindSprite, Space: space, Layer: sp.Layer, SortY: sortY,
-		Sprite: sp.ID, Pos: t.Pos, PrevPos: t.PrevPos,
+		Sprite: sp.ID, Pos: t.Pos, Prev: itemPrev(t),
 		Rot: t.Rot, Scale: scaleOrOne(t.Scale), Origin: sp.Origin,
 		FlipX: sp.FlipX, FlipY: sp.FlipY, Color: sp.Tint, Blend: render.Blend(sp.Blend),
 		Shader: sp.Shader, Params: sp.Params, Aux: sp.Aux,

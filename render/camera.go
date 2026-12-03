@@ -16,8 +16,13 @@ import (
 // Ebiten's Layout), because the camera itself does not know it.
 type Camera struct {
 	// Pos is the world position at the viewport center for the current
-	// tick, PrevPos the one for the previous tick (see At).
-	Pos, PrevPos gfx.Vec2
+	// tick.
+	Pos gfx.Vec2
+	// Prev is the view (position, zoom, rotation) at the previous tick,
+	// which Draw blends to the current one (see At). The engine records it
+	// at the start of every tick (Snapshot). The zero Prev means "no
+	// previous view": frames show the current view, as after Jump.
+	Prev CameraPose
 	// Zoom is the scale from world units to pixels. Zero means 1.
 	Zoom float32
 	// Rotation rotates the view, in radians, clockwise on screen.
@@ -28,7 +33,7 @@ type Camera struct {
 	// PixelSnap rounds the camera position so that the world sits on whole
 	// logical pixels: viewport center - Pos*Zoom becomes an integer, which
 	// moves the view by at most half a pixel per axis. The Renderer rounds
-	// once per frame, after blending PrevPos to Pos, and WorldToScreen,
+	// once per frame, after blending the previous view, and WorldToScreen,
 	// ScreenToWorld and WorldBounds round the same way, so picking and
 	// culling match the drawn pixels.
 	//
@@ -45,9 +50,15 @@ type Camera struct {
 // cleared, so the result's methods don't round again. Every world point then
 // keeps its sub-pixel phase on screen while the camera moves, so each sprite
 // is rasterized the same way in every frame and only shifts as a whole.
-// Without PixelSnap, or with a rotation, it returns c unchanged.
+// Without PixelSnap it returns c unchanged; with a rotation, where PixelSnap
+// is ignored, c with PixelSnap cleared (so the methods that call it don't
+// call it again).
 func (c Camera) pixelSnapped(screen image.Point) Camera {
-	if !c.PixelSnap || c.Rotation != 0 {
+	if !c.PixelSnap {
+		return c
+	}
+	if c.Rotation != 0 {
+		c.PixelSnap = false
 		return c
 	}
 	vp := c.ViewportRect(screen)
@@ -82,12 +93,58 @@ func (c *Camera) ViewportRect(screen image.Point) image.Rectangle {
 	return c.Viewport
 }
 
-// At returns a copy whose Pos is blended from PrevPos to Pos by alpha in
-// [0,1], for drawing between ticks. The copy's PrevPos equals its Pos.
+// CameraPose is a camera's view at one tick. The zero CameraPose (Set
+// false) means "none".
+type CameraPose struct {
+	Pos gfx.Vec2
+	// Zoom and Rotation are as in Camera (a zero Zoom means 1).
+	Zoom, Rotation float32
+	// Set reports whether the pose was recorded.
+	Set bool
+}
+
+// Snapshot records the current view in Prev. game.Engine calls it at the
+// start of every tick; a schedule without the engine calls it in its first
+// stage, before anything moves the camera.
+func (c *Camera) Snapshot() {
+	c.Prev = CameraPose{Pos: c.Pos, Zoom: c.Zoom, Rotation: c.Rotation, Set: true}
+}
+
+// Jump clears Prev, so the frames of the rest of the tick show the current
+// view instead of sweeping from the old one: for cuts, snaps and editor
+// camera moves.
+func (c *Camera) Jump() { c.Prev = CameraPose{} }
+
+// PrevPose returns the view at the start of the tick: Prev when it is set,
+// else the current view. The result has Set true.
+func (c *Camera) PrevPose() CameraPose {
+	if c.Prev.Set {
+		return c.Prev
+	}
+	return CameraPose{Pos: c.Pos, Zoom: c.Zoom, Rotation: c.Rotation, Set: true}
+}
+
+// At returns a copy whose view is blended from Prev to the current one by
+// alpha in [0,1], for drawing between ticks: position and zoom linearly,
+// rotation along the shorter arc. The copy has no Prev.
 func (c Camera) At(alpha float32) Camera {
-	c.Pos = c.PrevPos.Lerp(c.Pos, alpha)
-	c.PrevPos = c.Pos
+	if c.Prev.Set && alpha < 1 {
+		p := c.Prev
+		c.Pos = p.Pos.Lerp(c.Pos, alpha)
+		pz, z := p.zoom(), c.zoom()
+		c.Zoom = pz + (z-pz)*alpha
+		c.Rotation = blendAngle(p.Rotation, c.Rotation, alpha)
+	}
+	c.Prev = CameraPose{}
 	return c
+}
+
+// zoom returns Zoom with the zero value resolved to 1.
+func (p CameraPose) zoom() float32 {
+	if p.Zoom == 0 {
+		return 1
+	}
+	return p.Zoom
 }
 
 // WorldToScreen converts a world position to logical screen pixels. With
@@ -153,17 +210,29 @@ func (c *Camera) WorldBounds(screen image.Point) gfx.Rect {
 
 // DrawBounds returns the world rectangle that frames drawn during the
 // current tick can show, for culling in extract systems: the union of
-// WorldBounds at PrevPos and at Pos. The Renderer blends the view between
-// the two, so culling against Pos alone could drop a sliver at the trailing
-// screen edge while the camera moves. PixelSnap needs no extra margin:
-// rounding is monotonic, so the rounded blended view lies between the
-// rounded views at PrevPos and Pos, which WorldBounds already returns.
+// WorldBounds at the previous view and at the current one. The Renderer
+// blends the view between the two, so culling against the current view
+// alone could drop a sliver at the trailing screen edge while the camera
+// moves or zooms. PixelSnap needs no extra margin: rounding is monotonic,
+// so the rounded blended view lies between the rounded end views, which
+// WorldBounds already returns. A blended rotation can show slightly more
+// than both end views; the bounds of a rotated view are already larger
+// than the view, which covers it for the small turns of one tick.
 func (c *Camera) DrawBounds(screen image.Point) gfx.Rect {
 	prev := *c
-	prev.Pos = c.PrevPos
+	p := c.PrevPose()
+	prev.Pos, prev.Zoom, prev.Rotation = p.Pos, p.Zoom, p.Rotation
 	a, b := c.WorldBounds(screen), prev.WorldBounds(screen)
-	return gfx.Rect{
+	r := gfx.Rect{
 		Min: gfx.Vec2{X: min(a.Min.X, b.Min.X), Y: min(a.Min.Y, b.Min.Y)},
 		Max: gfx.Vec2{X: max(a.Max.X, b.Max.X), Y: max(a.Max.Y, b.Max.Y)},
 	}
+	// While the zoom changes, the rounding is no longer monotonic in alpha:
+	// a blended view can be snapped up to half a pixel past both end views.
+	if c.PixelSnap && p.zoom() != c.zoom() {
+		m := 0.5 / min(p.zoom(), c.zoom())
+		r.Min = r.Min.Sub(gfx.Vec2{X: m, Y: m})
+		r.Max = r.Max.Add(gfx.Vec2{X: m, Y: m})
+	}
+	return r
 }

@@ -43,10 +43,18 @@ Top-left pivot: use a tiny non-zero origin, `gfx.Vec2{X: 0.0001, Y: 0.0001}`.
 ## Transform
 
 ```go
-gfx.Transform{Pos: p, PrevPos: p, Rot: 0, Scale: gfx.Vec2{X: 2, Y: 2}}
+gfx.Transform{Pos: p, Rot: 0, Scale: gfx.Vec2{X: 2, Y: 2}}
 ```
 
-`PrevPos` is filled by `extract.SnapshotTransforms` each tick. An entity spawned mid-tick has `PrevPos` zero until the next tick, so **spawn with `PrevPos = Pos`** to avoid a one-frame slide from the origin. `Rot` is radians, clockwise on screen.
+`Rot` is radians, clockwise on screen. `Prev` (a `gfx.Pose`: `Pos`, `Rot`, `Scale`, `Set`) is the pose at the start of the tick, which the renderer blends to the current one ([interpolation](rendering.md#interpolation)). `extract.SnapshotTransforms` records it each tick (`Transform.Snapshot`). The zero `Prev` means "no previous pose", so a Transform created with only `Pos` set is drawn at `Pos` from its first frame, however it was created. It is runtime state, never in a file.
+
+To place an entity somewhere without blending from where it was (a respawn, a door), call `Teleport`. Moving systems just assign `Pos`:
+
+```go
+t.Teleport(door) // Pos = door, Prev cleared: no streak across the screen
+```
+
+`PrevPose()` returns `Prev`, or the current pose when none is recorded (an entity created or teleported this tick). Systems that need the start-of-tick position (velocity from movement, entering an area) read `t.PrevPose().Pos`.
 
 ## Sprite
 

@@ -32,7 +32,7 @@ s.AddRunner(anim.NewAnimationSystem(w))     // simulate stage, before the extrac
 run := anim.LoadClip(sc, "chars/player.aseprite.json#run") // gfx.ClipHandle
 
 ecs.NewEntity3(w,
-	gfx.Transform{Pos: p, PrevPos: p},
+	gfx.Transform{Pos: p},
 	gfx.Sprite{Layer: 2},
 	gfx.Animator{Clip: run, Speed: 1},
 )

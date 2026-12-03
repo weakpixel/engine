@@ -92,7 +92,7 @@ type Parent struct {
 	Local Local
 
 	// placed is set once the System has written the Transform, so the first
-	// placement can also set PrevPos.
+	// placement can also clear Transform.Prev.
 	placed bool
 	// rootY is the Y of the root of the chain, for Y-sorting.
 	rootY float32

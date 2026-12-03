@@ -119,7 +119,7 @@ func TestSpawn(t *testing.T) {
 	f.settle()
 
 	at := gfx.Vec2{X: 10, Y: 20}
-	e := f.store.Spawn(h, gfx.Transform{Pos: at, PrevPos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
+	e := f.store.Spawn(h, gfx.Transform{Pos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
 	if tr := ecs.GetComp[gfx.Transform](f.world, e); tr.Pos != at {
 		t.Errorf("Pos = %v", tr.Pos)
 	}
@@ -350,7 +350,7 @@ func TestAbsolutePartSpawnsRelativeToInstance(t *testing.T) {
 	h := f.load(t, f.srv.Global(), "prefabs/shadowed.prefab.json")
 	f.settle()
 	at := gfx.Vec2{X: 100, Y: 50}
-	ents := f.store.SpawnAll(h, nil, gfx.Transform{Pos: at, PrevPos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
+	ents := f.store.SpawnAll(h, nil, gfx.Transform{Pos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
 	sys := hierarchy.NewSystem(f.world)
 	ctx := &system.Context{World: f.world}
 	sys.Run(ctx)

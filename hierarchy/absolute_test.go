@@ -33,8 +33,8 @@ func TestAbsoluteChild(t *testing.T) {
 			c := tw.absChild(p, v(5, 0))
 			tw.run(1)
 			got := tw.transform(c)
-			if got.Pos != tt.first || got.PrevPos != got.Pos {
-				t.Fatalf("first placement %+v, want Pos = PrevPos = %v (from Local)", got, tt.first)
+			if got.Pos != tt.first || got.Prev.Set {
+				t.Fatalf("first placement %+v, want Pos %v (from Local) and no previous pose", got, tt.first)
 			}
 			tt.move(ecs.GetComp[gfx.Transform](tw.w, p))
 			tw.run(2)
@@ -243,9 +243,10 @@ func TestReposition(t *testing.T) {
 	ecs.GetComp[gfx.Transform](tw.w, p).Pos = v(50, 50)
 	tw.run(1)
 	Reposition(tw.w, c)
+	ecs.GetComp[gfx.Transform](tw.w, c).Snapshot()
 	tw.run(1)
-	if got := tw.transform(c); got.Pos != v(54, 50) || got.PrevPos != got.Pos {
-		t.Fatalf("after Reposition %+v, want Pos = PrevPos = (54, 50)", got)
+	if got := tw.transform(c); got.Pos != v(54, 50) || got.Prev.Set {
+		t.Fatalf("after Reposition %+v, want Pos (54, 50) and no previous pose", got)
 	}
 	ecs.GetComp[gfx.Transform](tw.w, p).Pos = v(0, 0)
 	tw.run(1)

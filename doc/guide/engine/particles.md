@@ -5,7 +5,7 @@
 ```go
 sparks := particles.LoadEffect(sc, "global/fx/sparks.fx.json")
 ecs.NewView2[gfx.Transform, gfx.Particles](w).NewEntity(
-	gfx.Transform{Pos: pos, PrevPos: pos},
+	gfx.Transform{Pos: pos},
 	gfx.Particles{Effect: sparks, Layer: 5},
 )
 ```

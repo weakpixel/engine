@@ -185,9 +185,9 @@ func TestDrawShadedKindsKeepOrder(t *testing.T) {
 	one := gfx.Vec2{X: 1, Y: 1}
 	var q Queue
 	// A large red filled region, then a small green one inside it.
-	q.Push(Item{Kind: KindRect, Space: ScreenSpace, Pos: gfx.Vec2{X: 10, Y: 10}, PrevPos: gfx.Vec2{X: 10, Y: 10},
+	q.Push(Item{Kind: KindRect, Space: ScreenSpace, Pos: gfx.Vec2{X: 10, Y: 10},
 		Scale: one, Size: gfx.Vec2{X: 30, Y: 30}, Shader: e.fill, Color: gfx.RGBA(255, 0, 0, 255)})
-	q.Push(Item{Kind: KindRect, Space: ScreenSpace, Pos: gfx.Vec2{X: 20, Y: 20}, PrevPos: gfx.Vec2{X: 20, Y: 20},
+	q.Push(Item{Kind: KindRect, Space: ScreenSpace, Pos: gfx.Vec2{X: 20, Y: 20},
 		Scale: one, Size: gfx.Vec2{X: 4, Y: 4}, Shader: e.fill, Color: gfx.RGBA(0, 255, 0, 255)})
 	e.r.Draw(dst, &q, &Camera{}, 1)
 	if c := pixel(dst, 21, 21); c != (color.RGBA{0, 255, 0, 255}) {

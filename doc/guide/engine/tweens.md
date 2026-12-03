@@ -176,7 +176,7 @@ A tween whose entity was deleted, or no longer has the component, is dropped in 
 
 ## Pause and the editor
 
-The engine runs `tween.System` first in the camera stage ([tick order](engine.md#tick-order)): a tween started by a game system runs in the same tick, and the follow camera sees the tweened position. `Transform.PrevPos` was snapshotted before, so tweened movement is interpolated like any other.
+The engine runs `tween.System` first in the camera stage ([tick order](engine.md#tick-order)): a tween started by a game system runs in the same tick, and the follow camera sees the tweened position. `Transform.Prev` was recorded before, so tweened movement is interpolated like any other.
 
 Tweens follow the game [clock](engine.md#time): they advance by the scaled tick, so they slow down in slow motion and stop at scale 0 or under a `PauseTime` scene; those started with `Unscaled()` advance by the real tick. The camera stage is paused with the game, so tweens stop while a Tool pauses it (`game.TickPause`, the editor's edit mode). The editor's Stop clears every tween before it calls `Config.OnReset`, so nothing started during Play keeps animating the level. Loading a level clears nothing: tweens on persistent entities keep running, and tweens on deleted level entities end as dead targets.
 

@@ -130,7 +130,7 @@ prefabs := e.Stores().Prefabs()
 // later, in a system:
 if prefabs.Ready(goblin) {
 	at := gfx.Vec2{X: 100, Y: 40}
-	e := prefabs.Spawn(goblin, gfx.Transform{Pos: at, PrevPos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
+	e := prefabs.Spawn(goblin, gfx.Transform{Pos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
 	_ = e
 }
 ```

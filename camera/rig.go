@@ -124,8 +124,8 @@ type rigState struct {
 
 // Snap makes the next tick with a target jump straight to it: the follow
 // position and the dead-zone window move to the goal, the spring velocity
-// and look offset reset, and Camera.PrevPos is set to Pos so the frame does
-// not sweep. Call it after a teleport or a level load. The System also snaps
+// and look offset reset, and Camera.Prev is cleared (Camera.Jump) so the
+// frame does not sweep. Call it after a teleport or a level load. The System also snaps
 // on its own the first tick it has a target after a tick without one, and
 // when TeleportDistance is exceeded.
 func (r *Rig) Snap() { r.state.snap = true }

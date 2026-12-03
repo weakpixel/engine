@@ -19,7 +19,7 @@ var (
 // Follow target is tweened, not its position: physics turns the target into
 // a velocity at the start of every tick, so riders are carried along.
 func SpawnMovingPlatform(e *game.Engine, start, end gfx.Vec2, seconds float32) ecs.Entity {
-	platform := ecs.NewEntity5(e.World(), gfx.Transform{Pos: start, PrevPos: start},
+	platform := ecs.NewEntity5(e.World(), gfx.Transform{Pos: start},
 		collision.Collider{Size: gfx.Vec2{X: 48, Y: 8}, Layer: Platforms},
 		physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.Follow{})
 	tween.To(e.Tweens(), platform, physics.FollowTarget, end, seconds).

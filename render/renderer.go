@@ -195,9 +195,9 @@ func (r *Renderer) SetTime(t time.Duration) { r.time[0] = float32(t.Seconds()) }
 // Stats returns the statistics of the last Draw.
 func (r *Renderer) Stats() Stats { return r.stats }
 
-// Draw renders q onto dst through cam. alpha in [0,1] blends PrevPos to Pos
-// of every item and of the camera, so that a 60 TPS simulation looks smooth
-// at any frame rate. q should have been sorted. Draw never reads the World
+// Draw renders q onto dst through cam. alpha in [0,1] blends the previous
+// pose of every item (Item.Prev) and of the camera (Camera.Prev) to the
+// current one, so that a 60 TPS simulation looks smooth at any frame rate. q should have been sorted. Draw never reads the World
 // and allocates nothing for sprites (shaded or not) and shapes; text may
 // allocate. With a post chain (see [Renderer.SetPost]) whose passes run,
 // the frame, including what dst held before Draw, is drawn offscreen and
@@ -225,7 +225,7 @@ func (r *Renderer) Draw(dst *ebiten.Image, q *Queue, cam *Camera, alpha float64)
 
 	for i := range q.Len() {
 		it := q.At(i)
-		t := transform{pos: it.PrevPos.Lerp(it.Pos, a), rot: it.Rot, scale: it.Scale}
+		t := it.at(a)
 		if it.Space == WorldSpace {
 			t = t.toScreen(&view, r.screen)
 		}

@@ -27,7 +27,8 @@ func TestFrameLogRows(t *testing.T) {
 	l.tick(2 * time.Millisecond)
 	l.tick(3 * time.Millisecond)
 	l.draw(now, now.Add(-time.Millisecond), 0.5, cam, screen, time.Millisecond)
-	cam.PrevPos, cam.Pos = cam.Pos, gfx.Vec2{X: 2.4}
+	cam.Snapshot()
+	cam.Pos = gfx.Vec2{X: 2.4}
 	l.draw(now.Add(16*time.Millisecond), now, 1, cam, screen, time.Millisecond)
 	if err := l.close(); err != nil {
 		t.Fatal(err)

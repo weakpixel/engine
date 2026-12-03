@@ -66,7 +66,7 @@ The GOD objects are `room:ExitArea` (`gfx:Transform` + `room:Exit`) and `room:Sp
 Like any object, an exit can carry more components: a `gfx:Sprite` for a visible door, a `gfx:Particles` for a glow.
 
 - **The area** is the rectangle from `Transform.Pos` (its top-left corner) with `Size`. Rotation and scale are ignored.
-- **`Trigger` 0 (`room.OnEnter`)** fires when a traveler walks in: it is inside this tick and was outside before (its `PrevPos`). A traveler that arrives on a spawn inside an exit does not leave again at once; it has to walk out and back in.
+- **`Trigger` 0 (`room.OnEnter`)** fires when a traveler walks in: it is inside this tick and was outside before (`PrevPose().Pos`, the position at the start of the tick; a traveler created inside an exit has none, so it has not walked in). A traveler that arrives on a spawn inside an exit does not leave again at once; it has to walk out and back in.
 - **`Trigger` 1 (`room.OnAction`)** fires when a traveler inside the area presses the input action named `Action` (a door that needs a button). The press is read from the traveler's `gfx.PlayerSlot` player, or player 0. An action the game did not declare goes to `OnError` once.
 - **`Transition`** names a registered transition; `""` uses the default (`"fade"` unless `Config.Default` says otherwise). An unknown name uses the default and goes to `OnError` once.
 - **Spawn lookup:** first a `room:Spawn` with that name, then a Tiled object with that name in the room's maps, so a Tiled point such as `player` works too. A name that is found nowhere goes to `OnError` and leaves the travelers where they were.
@@ -78,7 +78,7 @@ Exits and spawns are Game Objects in the level, not Tiled objects, because the e
 for l, o := range m.ObjectsOfClass("exit") {
 	min := tilemap.ObjectPos(l, o, lm.Pos)
 	area := gfx.Rect{Min: min, Max: min.Add(gfx.Vec2{X: float32(o.Width), Y: float32(o.Height)})}
-	if area.Contains(hero.Pos) && !area.Contains(hero.PrevPos) && !rooms.Busy() {
+	if area.Contains(hero.Pos) && !area.Contains(hero.PrevPose().Pos) && !rooms.Busy() {
 		target, _ := o.Props.String("target")
 		spawn, _ := o.Props.String("spawn")
 		rooms.GoTo(target, spawn)
@@ -101,7 +101,7 @@ rooms.GoTo("", "checkpoint-2")                                        // same ro
 | Phase | Progress | What the director does |
 | --- | --- | --- |
 | `Out` | 0 to 1 over the out time | Holds `StageSimulate` (`Engine.Hold`), so the hero cannot walk on |
-| `Wait` | 1 | Loads the target level. Once it has spawned and its assets are done: takes the travelers out of the old room's levels, unloads those levels, calls `OnEnter`, and waits for every level of the new room to spawn (also the ones `OnEnter` added with `SetCurrent`). Then it places the travelers on the spawn (`Pos` and `PrevPos`), sets `CameraRig().Bounds` to the room's maps and snaps the camera |
+| `Wait` | 1 | Loads the target level. Once it has spawned and its assets are done: takes the travelers out of the old room's levels, unloads those levels, calls `OnEnter`, and waits for every level of the new room to spawn (also the ones `OnEnter` added with `SetCurrent`). Then it places the travelers on the spawn (`Transform.Teleport`), sets `CameraRig().Bounds` to the room's maps and snaps the camera |
 | `In` | 1 to 0 over the in time | Releases the hold at the end |
 
 - Loading starts only once the screen is covered, because the new room's map spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`.

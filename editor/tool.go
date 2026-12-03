@@ -80,7 +80,7 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 		s.handleMouse(&s.frame.Mouse)
 	}
 	cam := e.Camera()
-	cam.PrevPos = cam.Pos // the editor camera jumps; no blending between ticks
+	cam.Jump() // the editor camera jumps; no blending between ticks
 	s.reportCamera()
 	s.reportLayers()
 	s.paceTick(s.src != nil && s.editActivity(prevMouse, prevCam))
@@ -259,7 +259,7 @@ func (s *Session) unionBounds(ids []string) (all gfx.Rect, found bool) {
 func (s *Session) centerCamera(r gfx.Rect) {
 	cam := s.e.Camera()
 	cam.Pos = r.Min.Add(r.Max).Mul(0.5)
-	cam.PrevPos = cam.Pos
+	cam.Jump()
 }
 
 // camSettleTicks is how many edit ticks the camera must stay put before it
@@ -307,7 +307,8 @@ func (s *Session) SetCamera(pos gfx.Vec2, zoom float32) {
 	}
 	s.camPinned, s.frameLevel = true, false
 	if s.play {
-		s.editCamera.Pos, s.editCamera.PrevPos, s.editCamera.Zoom = pos, pos, zoom
+		s.editCamera.Pos, s.editCamera.Zoom = pos, zoom
+		s.editCamera.Jump()
 		return
 	}
 	if !s.editCamSet {
@@ -315,7 +316,8 @@ func (s *Session) SetCamera(pos gfx.Vec2, zoom float32) {
 		s.gameCamera, s.editCamSet = *s.e.Camera(), true
 	}
 	cam := s.e.Camera()
-	cam.Pos, cam.PrevPos, cam.Zoom = pos, pos, zoom
+	cam.Pos, cam.Zoom = pos, zoom
+	cam.Jump()
 	s.reported = s.camState()
 }
 

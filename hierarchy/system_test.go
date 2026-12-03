@@ -39,19 +39,21 @@ func TestSystemGrandchildAnyOrder(t *testing.T) {
 	}
 }
 
-func TestSystemFirstPlacementSetsPrevPos(t *testing.T) {
+func TestSystemFirstPlacementClearsPrev(t *testing.T) {
 	tw := newTestWorld(t)
 	p := tw.w.NewEntity(gfx.Transform{Pos: v(50, 50)})
 	c := tw.child(p, v(5, 0))
+	ecs.GetComp[gfx.Transform](tw.w, c).Snapshot() // a stale pose at the origin
 	tw.run(1)
-	if got := tw.transform(c); got.Pos != v(55, 50) || got.PrevPos != got.Pos {
-		t.Fatalf("after first run %+v, want PrevPos = Pos = (55, 50)", got)
+	if got := tw.transform(c); got.Pos != v(55, 50) || got.Prev.Set {
+		t.Fatalf("after first run %+v, want Pos (55, 50) and no previous pose", got)
 	}
-	// Later runs leave PrevPos to the snapshot system.
+	// Later runs leave Prev to the snapshot system.
+	ecs.GetComp[gfx.Transform](tw.w, c).Snapshot()
 	ecs.GetComp[gfx.Transform](tw.w, p).Pos = v(60, 50)
 	tw.run(1)
-	if got := tw.transform(c); got.Pos != v(65, 50) || got.PrevPos != v(55, 50) {
-		t.Fatalf("after second run %+v, want Pos (65, 50) PrevPos (55, 50)", got)
+	if got := tw.transform(c); got.Pos != v(65, 50) || got.Prev.Pos != v(55, 50) || !got.Prev.Set {
+		t.Fatalf("after second run %+v, want Pos (65, 50) Prev (55, 50)", got)
 	}
 }
 

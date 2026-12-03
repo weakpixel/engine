@@ -68,7 +68,7 @@ func (s *System) Run(*system.Context) {
 		world, rootY := place(s.transforms, e, s.chain[:n], root)
 		t.Pos, t.Rot, t.Scale = world.Pos, world.Rot, world.Scale
 		if !p.placed {
-			t.PrevPos = t.Pos
+			t.Prev = gfx.Pose{} // placed, not moved: no blending this tick
 			p.placed = true
 		}
 		p.rootY = rootY

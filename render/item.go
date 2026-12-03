@@ -14,7 +14,10 @@
 // "render: ".
 package render
 
-import "github.com/weakpixel/engine/gfx"
+import (
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/xmath"
+)
 
 // Space says what coordinates an Item is in.
 type Space uint8
@@ -91,10 +94,15 @@ type Item struct {
 	// Sprite is the image for KindSprite. The zero handle draws the
 	// placeholder.
 	Sprite gfx.SpriteHandle
-	// Pos is the position at the current tick, PrevPos at the previous one.
-	// The Renderer blends them by the draw alpha. For ScreenSpace items they
-	// are logical screen pixels.
-	Pos, PrevPos gfx.Vec2
+	// Pos is the position at the current tick. For ScreenSpace items it is
+	// in logical screen pixels.
+	Pos gfx.Vec2
+	// Prev is the pose (position, rotation, scale) at the previous tick. The
+	// Renderer blends it to Pos, Rot and Scale by the draw alpha: rotation
+	// along the shorter arc, scale linearly except on an axis whose sign
+	// changes. The zero Prev means "no previous pose": the item is drawn at
+	// its current pose, as static items should be. See [Item.MovedFrom].
+	Prev gfx.Pose
 	// Rot is the rotation in radians.
 	Rot float32
 	// Scale multiplies the size. Extract resolves the "zero means 1" rule,
@@ -151,4 +159,46 @@ type Item struct {
 	// holding a string here is fine.
 	Text string
 	Font gfx.FontHandle
+}
+
+// MovedFrom sets Prev to the pose at the previous tick for an item that only
+// moved: position p, with the item's current Rot and Scale. Call it after
+// Rot and Scale are set.
+func (it *Item) MovedFrom(p gfx.Vec2) {
+	it.Prev = gfx.Pose{Pos: p, Rot: it.Rot, Scale: it.Scale, Set: true}
+}
+
+// at returns the item's placement blended from Prev to the current pose by
+// a in [0,1]: position linearly, rotation along the shorter arc (a game
+// that wraps its angles to ±π must not spin the long way round for a
+// frame), scale linearly per axis except where the sign changes (a flip by
+// negative scale snaps instead of squashing through zero).
+func (it *Item) at(a float32) transform {
+	if !it.Prev.Set || a >= 1 {
+		return transform{pos: it.Pos, rot: it.Rot, scale: it.Scale}
+	}
+	p := &it.Prev
+	return transform{
+		pos:   p.Pos.Lerp(it.Pos, a),
+		rot:   blendAngle(p.Rot, it.Rot, a),
+		scale: gfx.Vec2{X: blendScale(p.Scale.X, it.Scale.X, a), Y: blendScale(p.Scale.Y, it.Scale.Y, a)},
+	}
+}
+
+// blendAngle blends two angles along the shorter arc. Equal angles, the
+// common case, skip the wrap.
+func blendAngle(from, to, a float32) float32 {
+	if from == to {
+		return to
+	}
+	return xmath.LerpAngle(from, to, a)
+}
+
+// blendScale blends one scale axis, snapping to the current value when the
+// sign changes.
+func blendScale(from, to, a float32) float32 {
+	if from == to || from*to < 0 {
+		return to
+	}
+	return from + (to-from)*a
 }

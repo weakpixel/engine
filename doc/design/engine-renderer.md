@@ -28,19 +28,27 @@ What is *not* split: deciding what is visible (culling, `Sprite.Hidden`) happens
 ## The frame contract
 
 ```
-Update (fixed TPS): assets → snapshot PrevPos → game stages → animation → reset queue → extract → sort
+Update (fixed TPS): assets → snapshot poses → game stages → animation → reset queue → extract → sort
 Draw (display rate): Renderer.Draw(screen, queue, camera, alpha)
 ```
 
 - `AssetSystem` runs first so loaded assets are committed before anything reads them.
-- `SnapshotTransforms` copies `Pos` to `PrevPos` before anything moves; `Draw` blends `PrevPos.Lerp(Pos, alpha)` so a 60 TPS simulation looks smooth on a 144 Hz display without running more ticks.
+- `SnapshotTransforms` records each Transform's pose (position, rotation, scale) in `Transform.Prev` before anything moves, and the engine records the camera's view (position, zoom, rotation) in `Camera.Prev`; `Draw` blends both to the current values by `alpha`, so a 60 TPS simulation looks smooth on a 144 Hz display without running more ticks.
+- **The zero previous pose means "none".**
+  A `Transform`, `render.Item` or `Camera` whose `Prev` is not `Set` is drawn at its current pose.
+  So any way of creating an entity (raw `ecs`, `Commands.Spawn`, a prefab override, a whole-value `SetComp`, Lua) draws it where it is in its first frame, and `Teleport`, `Camera.Jump`, a first hierarchy placement and a camera snap only clear `Prev`.
+  The flag is an exported field, not hidden state, so systems, scripts, the inspector and tests see it; components stay plain data.
+- **Rotation blends along the shorter arc and a scale sign change snaps.**
+  A game that wraps its angles to ±π must not spin the long way round for a frame, and a flip by negative scale must not squash through zero.
+  Tiles of a still map and other static items leave `Item.Prev` zero, so they cost the renderer no blending.
 - **Pixel snap after blending, in `Draw`.**
   `Camera.PixelSnap` rounds the blended view once per frame so that viewport center − `Pos`·`Zoom` is an integer.
   It has to happen after blending: rounding `Pos` in the tick and blending two rounded positions gives a sub-pixel view again.
   The camera methods (`WorldToScreen`, `ScreenToWorld`, `WorldBounds`) round the same way, so picking matches the drawn pixels; `Draw` clears `PixelSnap` on its rounded copy so per-item transforms don't round again.
   It is opt-in (the zero value keeps the exact view for non-pixel-art and rotated cameras) and ignored with a rotation.
 - **Culling covers the whole tick.**
-  `Draw` shows any view between `PrevPos` and `Pos`, so extract culls against `Camera.DrawBounds`, the union of both views.
+  `Draw` shows any view between the previous and the current one, so extract culls against `Camera.DrawBounds`, the union of both views.
+  While the zoom changes under `PixelSnap`, rounding is no longer monotonic in alpha, so the union grows by half a pixel.
   Culling against `Pos` alone dropped a sliver at the trailing edge while the camera moved.
   No margin is needed for `PixelSnap`: rounding is monotonic, so the rounded blended view lies between the two rounded end views.
 - `game.Engine` fixes this order and builds the schedule on the first `Update`, so user systems can only go into the four slots between snapshot and animation ([engine.md](../guide/engine/engine.md#tick-order)).
@@ -48,7 +56,7 @@ Draw (display rate): Renderer.Draw(screen, queue, camera, alpha)
 
 ## Items and sorting
 
-- `render.Item` is a fat value (136 bytes): kind, space, layer, sort Y, sprite handle, `Pos`/`PrevPos`, rotation, scale, origin, flips, size, color, blend, shader handle and params, text, font, nine-slice insets.
+- `render.Item` is a fat value (160 bytes): kind, space, layer, sort Y, sprite handle, `Pos` and the previous pose `Prev`, rotation, scale, origin, flips, size, color, blend, shader handle and params, text, font, nine-slice insets.
   The shader fields took it from 96 bytes, which made `BenchmarkTilemapExtract/large` (a pure item-copy loop) about 17% slower.
   Fine for tens of thousands of items and simple to fill.
   If profiles say otherwise, sort a packed `uint64` key slice instead of moving items.
@@ -166,3 +174,4 @@ Decisions:
 
 - Multiple cameras (split screen, minimap) as several viewports over one queue.
 - Engine-level: variable timestep.
+- Blended rotation and size over life for particles: they blend their position only, because every particle would need its previous rotation and size in the pool.

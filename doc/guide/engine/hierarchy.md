@@ -21,7 +21,7 @@ hierarchy.Attach(w, sword, hero, false) // jumps to the hero
 ecs.GetComp[hierarchy.Parent](w, sword).Local.Pos = gfx.Vec2{X: 8, Y: -4}
 ```
 
-`Attach(w, child, parent, keepWorld)` adds a `gfx.Transform` to the child if it has none, then adds or changes its `Parent`. With `keepWorld` the `Local` is computed so that the child stays where it is (it reads the parent's `Transform` as of the last tick); without it the child keeps its `Local` (zero for a new attachment) and moves to the parent. The first placement sets `PrevPos` too, so the jump is not interpolated.
+`Attach(w, child, parent, keepWorld)` adds a `gfx.Transform` to the child if it has none, then adds or changes its `Parent`. With `keepWorld` the `Local` is computed so that the child stays where it is (it reads the parent's `Transform` as of the last tick); without it the child keeps its `Local` (zero for a new attachment) and moves to the parent. The first placement clears the child's `Transform.Prev` too, so the jump is not interpolated.
 
 | Function | Does |
 | --- | --- |
@@ -63,7 +63,7 @@ The system walks from each child up to the root (the first ancestor without a `P
 
 ## Absolute children
 
-With `PlaceMode: PlaceAbsolute` a child is placed from its `Local` once, as a relative child would be, and then keeps its own `Transform`: the parent can move, turn and scale without taking it along. A dropped sword that still goes when its owner is deleted, a footprint, or a decal left by a moving actor need this. The first placement happens when the child spawns (a level or prefab instance starts its absolute parts relative to where the instance is placed), after `Attach`, and after `Reposition`; like any first placement it sets `PrevPos` too.
+With `PlaceMode: PlaceAbsolute` a child is placed from its `Local` once, as a relative child would be, and then keeps its own `Transform`: the parent can move, turn and scale without taking it along. A dropped sword that still goes when its owner is deleted, a footprint, or a decal left by a moving actor need this. The first placement happens when the child spawns (a level or prefab instance starts its absolute parts relative to where the instance is placed), after `Attach`, and after `Reposition`; like any first placement it clears `Transform.Prev` too.
 
 - **Its `Transform` is its own.** Move, tween or simulate it like a root. A body on an absolute child is not a tick late.
 - **`Local` is not written.** It stays the authored placement relative to the parent, not a live offset. Code that needs the current offset calls `LocalOf(parent world, child Transform)`.
@@ -82,7 +82,7 @@ hierarchy.SetPlace(w, sword, hierarchy.PlaceRelative, false) // back to the hand
 | Function | Does |
 | --- | --- |
 | `SetPlace(w, child, mode, keepWorld)` | Sets `Local.PlaceMode`. Switching to `PlaceAbsolute` keeps the child where it is. Switching to `PlaceRelative` with `keepWorld` computes `Local` (`Pos`, `Rot`, `Scale`) from the parent's `WorldOf` and the child's `Transform`, so the child stays put; without it the child moves to its `Local` in the next run. In place, no archetype move. |
-| `Reposition(w, child)` | Places the child from its `Local` again in the next run, in either mode; for an absolute child it moves it back next to its parent. Sets `PrevPos` like a first placement. |
+| `Reposition(w, child)` | Places the child from its `Local` again in the next run, in either mode; for an absolute child it moves it back next to its parent. Clears `Transform.Prev` like a first placement. |
 
 ## Draw layer
 

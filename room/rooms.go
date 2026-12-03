@@ -398,7 +398,7 @@ func (r *Rooms) place(name string) {
 	}
 	for _, c := range r.travelers.Each() {
 		t, _ := c.Unpack()
-		t.Pos, t.PrevPos = pos, pos
+		t.Teleport(pos)
 	}
 	rig := r.e.CameraRig()
 	var bounds gfx.Rect

@@ -49,11 +49,14 @@ func (q *Queue) Push(it Item) {
 	q.sorted = false
 }
 
-// Sprite appends a world-space sprite item with Scale (1,1) and returns a
-// pointer to the slot for filling in more fields. The pointer is valid until
-// the next Push, Sprite or Reset.
+// Sprite appends a world-space sprite item with Scale (1,1) at pos, moved
+// from prev (see Item.MovedFrom), and returns a pointer to the slot for
+// filling in more fields. The pointer is valid until the next Push, Sprite
+// or Reset.
 func (q *Queue) Sprite(layer int16, id gfx.SpriteHandle, pos, prev gfx.Vec2) *Item {
-	q.Push(Item{Kind: KindSprite, Layer: layer, Sprite: id, Pos: pos, PrevPos: prev, Scale: gfx.Vec2{X: 1, Y: 1}})
+	one := gfx.Vec2{X: 1, Y: 1}
+	q.Push(Item{Kind: KindSprite, Layer: layer, Sprite: id, Pos: pos, Scale: one,
+		Prev: gfx.Pose{Pos: prev, Scale: one, Set: true}})
 	return &q.items[len(q.items)-1]
 }
 

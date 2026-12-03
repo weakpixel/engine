@@ -57,7 +57,7 @@
     {
       "group": "gfx",
       "name": "Transform",
-      "doc": "Transform places an entity in the world.\n\nThe zero Scale means (1, 1), so a zero-valued Transform is valid.",
+      "doc": "Transform places an entity in the world.\n\nThe zero Scale means (1, 1), so a zero-valued Transform is valid, and so\nis a new one with only Pos set: it is drawn at Pos from its first frame.",
       "goType": "github.com/weakpixel/engine/gfx.Transform",
       "schema": {
         "type": "object",
@@ -76,17 +76,43 @@
               }
             }
           },
-          "PrevPos": {
+          "Prev": {
             "type": "object",
-            "description": "PrevPos is Pos at the start of the tick. The extract.SnapshotTransforms\nsystem copies Pos here, and the renderer blends PrevPos to Pos so that\n60 TPS looks smooth on faster displays. It is runtime state, not in\nlevel or prefab files: a decoded Transform starts with PrevPos at Pos\n(see AfterDecode).",
+            "description": "Prev is the pose at the start of the tick. The\nextract.SnapshotTransforms system writes it (see Snapshot), and the\nrenderer blends Prev to the current pose so that 60 TPS looks smooth on\nfaster displays. The zero Prev means \"no previous pose\": the entity is\ndrawn at its current pose for the rest of the tick. That is what a\nnew Transform has, whatever created it, and what Teleport sets, so\nneither streaks across the screen for a frame. It is runtime state,\nnever in level or prefab files.",
             "properties": {
-              "X": {
+              "Pos": {
+                "type": "object",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                }
+              },
+              "Rot": {
                 "type": "number",
                 "format": "float"
               },
-              "Y": {
-                "type": "number",
-                "format": "float"
+              "Scale": {
+                "type": "object",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                }
+              },
+              "Set": {
+                "type": "boolean",
+                "description": "Set reports whether the pose was recorded. Readers treat an unset pose\nas the current one."
               }
             },
             "x-runtime": true

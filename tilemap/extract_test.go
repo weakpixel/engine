@@ -121,7 +121,7 @@ func (e *xenv) run(delta time.Duration) {
 }
 
 // look puts the camera at pos for this tick and the last.
-func (e *xenv) look(pos gfx.Vec2) { e.cam.Pos, e.cam.PrevPos = pos, pos }
+func (e *xenv) look(pos gfx.Vec2) { e.cam.Pos = pos; e.cam.Jump() }
 
 func (e *xenv) items() []render.Item {
 	out := make([]render.Item, e.queue.Len())
@@ -152,8 +152,8 @@ func TestExtractCullsAndPlaces(t *testing.T) {
 	wantPos := []gfx.Vec2{{X: 4, Y: 4}, {X: 12, Y: 4}, {X: 4, Y: 12}, {X: 12, Y: 12}}
 	wantSprite := []int{1, 2, 2, 1}
 	for i, it := range items {
-		if it.Pos != wantPos[i] || it.PrevPos != it.Pos || it.Sprite != e.sprite(wantSprite[i]) {
-			t.Errorf("item %d: pos %v prev %v sprite %v", i, it.Pos, it.PrevPos, it.Sprite)
+		if it.Pos != wantPos[i] || it.Prev.Set || it.Sprite != e.sprite(wantSprite[i]) {
+			t.Errorf("item %d: pos %v prev %+v sprite %v", i, it.Pos, it.Prev, it.Sprite)
 		}
 		if it.Kind != render.KindSprite || it.Space != render.WorldSpace || it.Layer != 2 ||
 			it.Origin != (gfx.Vec2{X: 0.5, Y: 0.5}) || it.Scale != (gfx.Vec2{X: 1, Y: 1}) || it.Color != 0 {
@@ -180,14 +180,15 @@ func TestExtractCullsAndPlaces(t *testing.T) {
 }
 
 // TestTilemapExtractCullsDrawnView checks that the tiles of the whole tick's
-// view are pushed: the Renderer blends the camera from PrevPos to Pos, so the
-// column visible only at PrevPos must not be culled.
+// view are pushed: the Renderer blends the camera from the previous view to
+// the current one, so the column visible only in the previous view must not
+// be culled.
 func TestTilemapExtractCullsDrawnView(t *testing.T) {
 	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", "")})
 	e.spawn("m.tmj", SpawnOptions{})
-	// At Pos the view is [12,28) x [0,16): cells x 1..3. At PrevPos it is
+	// At Pos the view is [12,28) x [0,16): cells x 1..3. In the previous view it is
 	// [0,16): cells x 0..1. Row 0 holds 2, h, 0, 4 and row 1 holds 3, 2, d, 0.
-	e.cam.PrevPos, e.cam.Pos = gfx.Vec2{X: 8, Y: 8}, gfx.Vec2{X: 20, Y: 8}
+	e.cam.Prev, e.cam.Pos = render.CameraPose{Pos: gfx.Vec2{X: 8, Y: 8}, Set: true}, gfx.Vec2{X: 20, Y: 8}
 	e.run(0)
 	var col0 int
 	for _, it := range e.items() {
@@ -263,7 +264,7 @@ func TestExtractParallax(t *testing.T) {
 	if first.Pos != (gfx.Vec2{X: 8, Y: 4}) {
 		t.Fatalf("pos = %v", first.Pos)
 	}
-	e.cam.PrevPos, e.cam.Pos = gfx.Vec2{X: 8, Y: 8}, gfx.Vec2{X: 18, Y: 8}
+	e.cam.Prev, e.cam.Pos = render.CameraPose{Pos: gfx.Vec2{X: 8, Y: 8}, Set: true}, gfx.Vec2{X: 18, Y: 8}
 	e.run(0)
 	var moved *render.Item
 	for _, it := range e.items() {
@@ -274,8 +275,8 @@ func TestExtractParallax(t *testing.T) {
 	if moved == nil {
 		t.Fatalf("cell (0,0) not at x 13 after the camera moved 10: %+v", e.items())
 	}
-	if moved.PrevPos != (gfx.Vec2{X: 8, Y: 4}) {
-		t.Errorf("PrevPos = %v, want the previous tick's position", moved.PrevPos)
+	if !moved.Prev.Set || moved.Prev.Pos != (gfx.Vec2{X: 8, Y: 4}) {
+		t.Errorf("Prev = %+v, want the previous tick's position", moved.Prev)
 	}
 }
 

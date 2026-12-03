@@ -43,7 +43,7 @@ sc := srv.Global()        // or a level scope: srv.NewScope("level1")
 cursor := render.LoadSprite(sc, "ui/cursor.png")
 coin := render.LoadSprite(sc, "items/items.sheet.json#3") // frame "3" of a grid sheet
 
-ecs.NewEntity2(w, gfx.Transform{Pos: p, PrevPos: p}, gfx.Sprite{ID: coin, Layer: 1})
+ecs.NewEntity2(w, gfx.Transform{Pos: p}, gfx.Sprite{ID: coin, Layer: 1})
 ```
 
 Until the file is loaded (or if it fails) the sprite draws a magenta placeholder. Use `render.SpriteStoreOf(srv).Lookup(h)` when you need to know whether it is the real image.
@@ -81,7 +81,7 @@ You don't need the atlas handle to draw one frame: `render.LoadSprite(sc, "level
 
 ```go
 run := anim.LoadClip(sc, "chars/player.aseprite.json#run")
-ecs.NewEntity3(w, gfx.Transform{Pos: p, PrevPos: p}, gfx.Sprite{Layer: 2},
+ecs.NewEntity3(w, gfx.Transform{Pos: p}, gfx.Sprite{Layer: 2},
 	gfx.Animator{Clip: run, Speed: 1})
 ```
 

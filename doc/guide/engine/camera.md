@@ -66,7 +66,7 @@ A zero field uses the default in this table.
 How the stages work:
 
 - **Dead zone**: the stage keeps a window center. The center stays still while the goal is inside `±HalfSize` around it. When the goal leaves the window, the center moves just enough to put the goal back on the window's edge. With the hard motion the camera sits on the window center; with smooth or spring it eases toward it.
-- **Look-ahead**: the target's velocity is `(Transform.Pos - Transform.PrevPos) / dt`. The look offset eases toward `Distance` in that direction.
+- **Look-ahead**: the target's velocity is `(Transform.Pos - Transform.PrevPose().Pos) / dt`. The look offset eases toward `Distance` in that direction.
 - When a stage is turned off, its state goes back to neutral: no look offset, and the window centered on the goal.
 - A tick with `dt <= 0` moves nothing.
 
@@ -97,7 +97,7 @@ The clamp only changes the output, `Camera.Pos`. The Rig keeps its own unclamped
 
 This section is about jumping to the goal. Rounding the drawn view to whole pixels for pixel art is `render.Camera.PixelSnap` ([rendering.md](rendering.md#pixel-perfect-pixel-art)); it works with every follow mode.
 
-A snap moves the camera straight to the goal. It sets `Camera.PrevPos = Pos`, so the rendered frame doesn't sweep across the level, and it resets the stages: the window moves to the goal, and the spring velocity and look offset become zero. A snap happens:
+A snap moves the camera straight to the goal. It clears the camera's previous view (`Camera.Jump`), so the rendered frame doesn't sweep across the level, and it resets the stages: the window moves to the goal, and the spring velocity and look offset become zero. A snap happens:
 
 - on the next tick after `Rig.Snap()`. Call it after a teleport or a level load.
 - on the first tick with a target after a tick without one, for example the first tick of the game, or a level reload that spawns the target again.
@@ -147,11 +147,11 @@ When a `game.Tool` pauses the game, the camera stage is skipped like every other
 
 ## Without game.Engine
 
-The system only assigns `Camera.Pos`, plus `PrevPos` when it snaps. Something earlier in the tick must copy `Camera.PrevPos = Camera.Pos`, as the engine's snapshot stage does. The world needs the resources `*render.Camera` and `*extract.Screen`. `System.Init` creates a zero `*camera.Rig` resource if there isn't one. `Init` caches all three resources, so set them before the first `Run`.
+The system only assigns `Camera.Pos` and, while a rotating shake runs, `Rotation`, and clears `Camera.Prev` when it snaps. Something earlier in the tick must call `Camera.Snapshot`, as the engine's snapshot stage does. The world needs the resources `*render.Camera` and `*extract.Screen`. `System.Init` creates a zero `*camera.Rig` resource if there isn't one. `Init` caches all three resources, so set them before the first `Run`.
 
 ```go
 s.AddStage("snapshot", extract.NewSnapshotTransforms(w).Run,
-	func(*system.Context) { cam.PrevPos = cam.Pos })
+	func(*system.Context) { cam.Snapshot() })
 // ... input and simulation stages ...
 s.AddStage("camera")
 s.AddRunner(camera.NewSystem(w))

@@ -85,7 +85,7 @@ func TestDrawShadedAux(t *testing.T) {
 			// The 4x4 sprite at (8,8), scaled to 16x16.
 			got := drawItem(t, r, Item{
 				Kind: KindSprite, Sprite: sprite, Origin: topLeft,
-				Space: ScreenSpace, Pos: gfx.Vec2{X: 8, Y: 8}, PrevPos: gfx.Vec2{X: 8, Y: 8}, Scale: gfx.Vec2{X: 4, Y: 4},
+				Space: ScreenSpace, Pos: gfx.Vec2{X: 8, Y: 8}, Scale: gfx.Vec2{X: 4, Y: 4},
 				Shader: mask, Aux: tc.aux,
 			})
 			if c := got.RGBAAt(11, 15); c != tc.left {
@@ -110,7 +110,7 @@ func TestDrawShadedAuxOnShape(t *testing.T) {
 	e.settle(sc)
 	r := NewRenderer(StoresOf(e.srv))
 	got := drawItem(t, r, Item{
-		Kind: KindRect, Space: ScreenSpace, Pos: gfx.Vec2{X: 10, Y: 10}, PrevPos: gfx.Vec2{X: 10, Y: 10}, Scale: gfx.Vec2{X: 1, Y: 1},
+		Kind: KindRect, Space: ScreenSpace, Pos: gfx.Vec2{X: 10, Y: 10}, Scale: gfx.Vec2{X: 1, Y: 1},
 		Size: gfx.Vec2{X: 40, Y: 20}, Shader: mask, Aux: whole,
 	})
 	// The region is the rect plus the margin, x 6 to 54; the mask's left

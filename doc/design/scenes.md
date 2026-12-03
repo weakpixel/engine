@@ -23,8 +23,9 @@ It sits on top of `game` and is opt-in.
 Decisions:
 
 - **Exits and spawns are GOD components**, not Tiled objects, so the editor validates and places them with prefabs and overrides; spawn names also match Tiled objects, and game code can still fire `GoTo` from Tiled areas.
-- **The entering edge comes from `PrevPos`.**
-  The engine snapshots `PrevPos` before the game's systems, and the director runs in `StagePost`, so `Contains(Pos) && !Contains(PrevPos)` is "walked in this tick" with no per-traveler state.
+- **The entering edge comes from the start-of-tick position.**
+  The engine records `Transform.Prev` before the game's systems, and the director runs in `StagePost`, so `Contains(Pos) && !Contains(PrevPose().Pos)` is "walked in this tick" with no per-traveler state.
+  A traveler created or teleported during the tick has no previous position, so it has not walked in and does not fire.
   Placing sets both, so a spawn inside an exit does not fire it.
 - **Load once covered.**
   The target group loads when `Out` ends, not during it: its map spawns at its world position and would show through a half-covered old room.

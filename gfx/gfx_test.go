@@ -163,10 +163,10 @@ func TestParticlesSchema(t *testing.T) {
 	}
 }
 
-// TestTransformDecodeStartsPrevPosAtPos: PrevPos is runtime state, not in
-// files, and a decoded Transform starts it at Pos, so a level object is not
-// blended in from the origin on its first frame.
-func TestTransformDecodeStartsPrevPosAtPos(t *testing.T) {
+// TestTransformDecodeHasNoPreviousPose: Prev is runtime state, not in files,
+// and a decoded Transform has none, so a level object is drawn at Pos on its
+// first frame instead of being blended in from the origin.
+func TestTransformDecodeHasNoPreviousPose(t *testing.T) {
 	rc, ok := god.LookupComponent("gfx", "Transform")
 	if !ok {
 		t.Fatal("gfx:Transform is not registered")
@@ -178,11 +178,31 @@ func TestTransformDecodeStartsPrevPosAtPos(t *testing.T) {
 		t.Fatal(err)
 	}
 	tr := v.(gfx.Transform)
-	if tr.PrevPos != tr.Pos || tr.Scale != (gfx.Vec2{X: 1, Y: 1}) {
-		t.Errorf("decoded %+v, want PrevPos = Pos and the default Scale", tr)
+	if tr.Prev.Set || tr.Scale != (gfx.Vec2{X: 1, Y: 1}) {
+		t.Errorf("decoded %+v, want no previous pose and the default Scale", tr)
 	}
-	if _, err := god.DecodeComponent(w, c, json.RawMessage(`{"PrevPos":{"X":1,"Y":1}}`), nil); err == nil ||
+	if _, err := god.DecodeComponent(w, c, json.RawMessage(`{"Prev":{"Set":true}}`), nil); err == nil ||
 		!strings.Contains(err.Error(), "runtime field") {
-		t.Errorf("PrevPos in a file: got %v, want a runtime field error", err)
+		t.Errorf("Prev in a file: got %v, want a runtime field error", err)
+	}
+}
+
+// TestTransformPose: Snapshot records the pose, Teleport drops it, and
+// PrevPose falls back to the current pose when none is recorded.
+func TestTransformPose(t *testing.T) {
+	tr := gfx.Transform{Pos: gfx.Vec2{X: 1, Y: 2}, Rot: 0.5}
+	cur := gfx.Pose{Pos: gfx.Vec2{X: 1, Y: 2}, Rot: 0.5, Set: true}
+	if got := tr.PrevPose(); got != cur {
+		t.Fatalf("new Transform: PrevPose %+v, want the current pose %+v", got, cur)
+	}
+	tr.Snapshot()
+	tr.Pos, tr.Rot, tr.Scale = gfx.Vec2{X: 9}, 1, gfx.Vec2{X: 2, Y: 2}
+	if got := tr.PrevPose(); got != cur {
+		t.Fatalf("after Snapshot and a move: PrevPose %+v, want %+v", got, cur)
+	}
+	tr.Teleport(gfx.Vec2{X: -3})
+	want := gfx.Pose{Pos: gfx.Vec2{X: -3}, Rot: 1, Scale: gfx.Vec2{X: 2, Y: 2}, Set: true}
+	if got := tr.PrevPose(); tr.Prev.Set || tr.Pos != want.Pos || got != want {
+		t.Fatalf("after Teleport: %+v, PrevPose %+v, want %+v", tr, got, want)
 	}
 }

@@ -76,7 +76,7 @@ func (x *Extract) queueLane(l *lane, em *fxfile.Emitter, sprite gfx.SpriteHandle
 	// interpolation blends along with the emitter itself.
 	var off, prevOff gfx.Vec2
 	if em.Local {
-		off, prevOff = t.Pos, t.PrevPos
+		off, prevOff = t.Pos, t.PrevPose().Pos
 	}
 	blend := render.Blend(em.Blend)
 	for i := range l.ps {
@@ -91,11 +91,14 @@ func (x *Extract) queueLane(l *lane, em *fxfile.Emitter, sprite gfx.SpriteHandle
 		if !ok {
 			continue
 		}
-		s := scaleAt(em, age)
+		scale := q.Size.Mul(scaleAt(em, age))
+		// Only the position blends: rotation and size over life step at
+		// the tick rate, which nobody has noticed on particles yet.
 		x.queue.Push(render.Item{
 			Kind: render.KindSprite, Layer: layer, SortY: pos.Y,
-			Sprite: sprite, Pos: pos, PrevPos: q.PrevPos.Add(prevOff),
-			Rot: q.Rot, Scale: q.Size.Mul(s),
+			Sprite: sprite, Pos: pos,
+			Prev: gfx.Pose{Pos: q.PrevPos.Add(prevOff), Rot: q.Rot, Scale: scale, Set: true},
+			Rot:  q.Rot, Scale: scale,
 			Color: color, Blend: blend,
 			Shader: shader, Params: em.Params,
 		})

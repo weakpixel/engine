@@ -158,7 +158,7 @@ func newKindsEnv(t testing.TB) kindsEnv {
 // through the scratch image, at pos.
 func (e kindsEnv) kindItems(pos gfx.Vec2) map[string]Item {
 	one := gfx.Vec2{X: 1, Y: 1}
-	base := Item{Space: ScreenSpace, Pos: pos, PrevPos: pos, Scale: one}
+	base := Item{Space: ScreenSpace, Pos: pos, Scale: one}
 	with := func(f func(*Item)) Item {
 		it := base
 		f(&it)

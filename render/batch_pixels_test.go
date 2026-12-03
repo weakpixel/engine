@@ -72,11 +72,11 @@ func TestDrawBatchedMatchesUnbatched(t *testing.T) {
 			it.Space = ScreenSpace
 		}
 	}
-	q.Push(Item{Kind: KindRect, Pos: gfx.Vec2{X: 5, Y: 5}, PrevPos: gfx.Vec2{X: 5, Y: 5}, Scale: gfx.Vec2{X: 1, Y: 1}, Size: gfx.Vec2{X: 20, Y: 12}, Layer: 1})
-	q.Push(Item{Kind: KindCircle, Pos: gfx.Vec2{X: 30, Y: 30}, PrevPos: gfx.Vec2{X: 30, Y: 30}, Scale: gfx.Vec2{X: 1, Y: 1}, Size: gfx.Vec2{X: 9}, Layer: 1,
+	q.Push(Item{Kind: KindRect, Pos: gfx.Vec2{X: 5, Y: 5}, Scale: gfx.Vec2{X: 1, Y: 1}, Size: gfx.Vec2{X: 20, Y: 12}, Layer: 1})
+	q.Push(Item{Kind: KindCircle, Pos: gfx.Vec2{X: 30, Y: 30}, Scale: gfx.Vec2{X: 1, Y: 1}, Size: gfx.Vec2{X: 9}, Layer: 1,
 		Color: gfx.RGBA(0, 255, 0, 255)})
 	q.Sort(nil, StoresOf(e.srv).Sprites)
-	cam := &Camera{Pos: gfx.Vec2{X: 30, Y: 20}, PrevPos: gfx.Vec2{X: 30, Y: 20}, Zoom: 1.25, Rotation: 0.1}
+	cam := &Camera{Pos: gfx.Vec2{X: 30, Y: 20}, Zoom: 1.25, Rotation: 0.1}
 
 	draw := func(noBatch bool) (*ebiten.Image, Stats) {
 		r := NewRenderer(StoresOf(e.srv))
@@ -168,7 +168,7 @@ func TestDrawShadedMatchesDrawRectShader(t *testing.T) {
 		} else {
 			it = q.Sprite(0, frames[i/6%4], gfx.Vec2{X: x, Y: y}, gfx.Vec2{X: x, Y: y})
 		}
-		it.PrevPos = it.Pos
+		it.Prev = gfx.Pose{}
 		it.Space = ScreenSpace
 		// Runs of six sprites share frame, shader, Params and blend.
 		it.Shader = shaders[i/6%3]

@@ -100,7 +100,7 @@ func (s *TouchControlsExtract) draw(tc *input.TouchControl) {
 	pos := gfx.Vec2{X: tc.X0, Y: tc.Y0}
 	s.queue.Push(render.Item{
 		Kind: render.KindRect, Space: render.ScreenSpace, Layer: TouchLayer,
-		Pos: pos, PrevPos: pos, Scale: gfx.Vec2{X: 1, Y: 1},
+		Pos: pos, Scale: gfx.Vec2{X: 1, Y: 1},
 		Size: gfx.Vec2{X: tc.X1 - tc.X0, Y: tc.Y1 - tc.Y0}, Color: col,
 	})
 }
@@ -109,6 +109,6 @@ func (s *TouchControlsExtract) circle(x, y, r float32, col gfx.Color) {
 	c := gfx.Vec2{X: x, Y: y}
 	s.queue.Push(render.Item{
 		Kind: render.KindCircle, Space: render.ScreenSpace, Layer: TouchLayer,
-		Pos: c, PrevPos: c, Scale: gfx.Vec2{X: 1, Y: 1}, Size: gfx.Vec2{X: r}, Color: col,
+		Pos: c, Scale: gfx.Vec2{X: 1, Y: 1}, Size: gfx.Vec2{X: r}, Color: col,
 	})
 }

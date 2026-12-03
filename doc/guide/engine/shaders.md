@@ -57,7 +57,7 @@ e.Start(func(e *game.Engine) {
 	hero := render.LoadSprite(sc, "chars/player.png")
 	p := gfx.Vec2{X: 100, Y: 80}
 	ecs.NewEntity3(e.World(),
-		gfx.Transform{Pos: p, PrevPos: p},
+		gfx.Transform{Pos: p},
 		gfx.Sprite{ID: hero, Shader: flash},
 		Hit{})
 })

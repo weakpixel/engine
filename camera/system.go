@@ -10,10 +10,11 @@ import (
 
 // System moves the render.Camera after the [Target] entity, as configured by
 // the [Rig] resource. Run it in the camera stage, after the game moved its
-// entities and after Camera.PrevPos was copied from Pos for this tick
-// (game.Engine does both and runs it first in StageCamera). It only assigns
-// Camera.Pos, Camera.PrevPos when it snaps, and Camera.Rotation while a
-// rotating shake runs.
+// entities and after the camera's view was recorded for this tick
+// (render.Camera.Snapshot; game.Engine does both and runs it first in
+// StageCamera). It only assigns Camera.Pos, clears Camera.Prev when it
+// snaps (Camera.Jump), and assigns Camera.Rotation while a rotating shake
+// runs.
 //
 // Each tick it picks the target (highest Priority, then lowest entity ID),
 // snaps when asked to (Rig.Snap, the first tick with a target after a tick
@@ -76,13 +77,13 @@ func (s *System) Run(ctx *system.Context) {
 	if st.snap || !st.hadTarget || teleported {
 		r.reset(goal)
 		s.cam.Pos = s.place(goal, off)
-		s.cam.PrevPos = s.cam.Pos
+		s.cam.Jump()
 		return
 	}
 
 	var vel gfx.Vec2
 	if dt > 0 {
-		vel = velocity(tr.PrevPos, tr.Pos, dt)
+		vel = velocity(tr.PrevPose().Pos, tr.Pos, dt)
 	}
 	s.cam.Pos = s.place(r.step(goal, vel, dt), off)
 }

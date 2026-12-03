@@ -236,7 +236,7 @@ func (b *BoundPrefab) Prefab() *Prefab { return b.prefab }
 // registered component type, see [RegisterComponent]): typically the
 // position, which moves a group whose parts follow the root.
 //
-//	e := goblin.Spawn(gfx.Transform{Pos: at, PrevPos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
+//	e := goblin.Spawn(gfx.Transform{Pos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
 //
 // No JSON is read: the values were decoded by Bind. Entity references
 // between the objects are patched into a copy of the decoded value, which

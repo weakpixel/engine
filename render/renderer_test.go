@@ -178,7 +178,7 @@ func TestDrawNoAllocs(t *testing.T) {
 
 	for _, cam := range []*Camera{
 		{Zoom: 1.5, Rotation: 0.2},
-		{Zoom: 1.5, Pos: gfx.Vec2{X: 3.3, Y: 1.7}, PrevPos: gfx.Vec2{X: 2.9, Y: 1.1}, PixelSnap: true},
+		{Zoom: 1.5, Pos: gfx.Vec2{X: 3.3, Y: 1.7}, Prev: CameraPose{Pos: gfx.Vec2{X: 2.9, Y: 1.1}, Zoom: 1.4, Rotation: 0.1, Set: true}, PixelSnap: true},
 	} {
 		r.Draw(dst, &q, cam, 0.5) // warm up
 		calls := r.Stats().DrawCalls

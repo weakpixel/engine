@@ -25,10 +25,11 @@ func TestAttachWithoutKeepWorldJumpsToParent(t *testing.T) {
 	tw := newTestWorld(t)
 	p := tw.w.NewEntity(gfx.Transform{Pos: v(10, 10)})
 	c := tw.w.NewEntity(gfx.Transform{Pos: v(99, 99)})
+	ecs.GetComp[gfx.Transform](tw.w, c).Snapshot() // the pose at (99, 99)
 	Attach(tw.w, c, p, false)
 	tw.run(1)
-	if got := tw.transform(c); got.Pos != v(10, 10) || got.PrevPos != v(10, 10) {
-		t.Fatalf("child %+v, want at the parent with PrevPos set", got)
+	if got := tw.transform(c); got.Pos != v(10, 10) || got.Prev.Set {
+		t.Fatalf("child %+v, want at the parent with no previous pose", got)
 	}
 }
 

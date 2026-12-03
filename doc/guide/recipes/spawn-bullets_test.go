@@ -54,8 +54,7 @@ func (s *GunSystem) Run(ctx *system.Context) {
 		gun.wait = gun.Cooldown
 		pos := g.Comp1.Pos
 		// Spawning inside Each would change the view it walks: queue it.
-		// PrevPos = Pos, so the new bullet does not slide in from the origin.
-		ctx.Commands.Spawn(gfx.Transform{Pos: pos, PrevPos: pos}, gfx.Sprite{Layer: 2},
+		ctx.Commands.Spawn(gfx.Transform{Pos: pos}, gfx.Sprite{Layer: 2},
 			Bullet{Vel: gfx.Vec2{X: 240}, Life: time.Second})
 	}
 }

@@ -347,9 +347,8 @@ see it, but it is not authored data: `Serialize` omits it (the field is `json:"-
 runtime property in the **input** of `Deserialize` is an error
 (`component gfx:Animator: $.Time: runtime field, not authored data`), so an editor that wrongly
 writes one is told. `wpix doc` marks such fields; a scripting binding can read and write them.
-`gfx.Transform.PrevPos` is one: a component type whose pointer has an `AfterDecode()` method
-(`god.AfterDecoder`) sets such state from the authored data after decoding, and `Transform`
-starts `PrevPos` at `Pos`.
+`gfx.Transform.Prev` (the pose at the start of the tick) is one; a decoded `Transform` has
+the zero `Prev`, which means "no previous pose".
 
 ### Enums
 
