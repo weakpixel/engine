@@ -126,9 +126,9 @@ func (f *fixture) mouse(x, y float32, buttons ...input.MouseButton) {
 // visual is a gfx:Visual object with the box sprite.
 func visual(id string, x, y float32, layer int) string {
 	return fmt.Sprintf(`{"id":%q,"group":"gfx","class":"Visual","components":{`+
-		`"gfx:Transform":{"Pos":{"X":%g,"Y":%g},"PrevPos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
+		`"gfx:Transform":{"Pos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
 		`"gfx:Sprite":{"ID":"box.png","Layer":%d,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}`,
-		id, x, y, x, y, layer)
+		id, x, y, layer)
 }
 
 func doc(objs ...string) string { return `{"objects":[` + strings.Join(objs, ",") + `]}` }

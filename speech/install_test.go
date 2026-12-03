@@ -19,11 +19,11 @@ import (
 // one of the bard voice file.
 const talkerLevel = `{"objects":[
  {"group":"speech","class":"Talker","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "gfx:Label":{"Text":"","Layer":0,"Color":0},
   "speech:Speaker":{"Voice":"chirpy","Speed":1,"Pan":0}}},
  {"group":"speech","class":"Talker","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "gfx:Label":{"Text":"","Layer":0,"Color":0},
   "speech:Speaker":{"Voice":"talk/bard.voice.json","Speed":1,"Pan":0.5}}}]}`
 
@@ -193,10 +193,10 @@ func TestPauseSceneHoldsSpeech(t *testing.T) {
 // gfx:Text for the speaker's name.
 const boxLevel = `{"objects":[
  {"id":"name","group":"gfx","class":"Text","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "gfx:Label":{"Text":"","Layer":0,"Color":0}}},
  {"group":"speech","class":"Box","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "gfx:Label":{"Text":"","Layer":0,"Color":0},
   "speech:DialogueBox":{"Dialogue":"talk/town.dialogue.json","Name":"name","AutoStart":true,"AutoAdvance":false}}}]}`
 

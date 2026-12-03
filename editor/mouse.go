@@ -9,6 +9,7 @@ import (
 	"github.com/weakpixel/engine/editor/camzoom"
 	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
 )
 
@@ -385,6 +386,17 @@ func (s *Session) emitComponent(id, key string) {
 	o := s.objs[id]
 	if o == nil {
 		return
+	}
+	if o.prefab == "" {
+		// A plain object's file leaves out what equals the defaults.
+		for _, c := range god.ObjectComponents(o.schema, slices.Values([]string{key})) {
+			if c.Key() != key {
+				continue
+			}
+			if pruned, err := c.Schema.Prune(raw); err == nil {
+				raw = pruned
+			}
+		}
 	}
 	o.comps[key] = compactJSON(raw)
 	ev := Edit{ID: id, Component: key, JSON: raw}

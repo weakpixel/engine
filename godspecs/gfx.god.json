@@ -42,10 +42,7 @@
             "description": "Time is how long the clip has played, scaled by Speed.",
             "x-runtime": true
           }
-        },
-        "required": [
-          "Speed"
-        ]
+        }
       }
     },
     {
@@ -96,12 +93,7 @@
             "type": "string",
             "description": "Text is the string to draw."
           }
-        },
-        "required": [
-          "Text",
-          "Layer",
-          "Color"
-        ]
+        }
       }
     },
     {
@@ -194,13 +186,7 @@
                 "minimum": 0,
                 "maximum": 65535
               }
-            },
-            "required": [
-              "Left",
-              "Top",
-              "Right",
-              "Bottom"
-            ]
+            }
           },
           "Layer": {
             "type": "integer",
@@ -221,11 +207,7 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "Params": {
             "type": "array",
@@ -255,11 +237,7 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "Tile": {
             "type": "boolean",
@@ -272,17 +250,7 @@
             "minimum": 0,
             "maximum": 4294967295
           }
-        },
-        "required": [
-          "Insets",
-          "Size",
-          "Layer",
-          "Origin",
-          "Tint",
-          "Blend",
-          "Tile",
-          "Hidden"
-        ]
+        }
       }
     },
     {
@@ -445,11 +413,7 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "Layer": {
             "type": "integer",
@@ -592,11 +556,7 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "SpeedMax": {
             "type": "number",
@@ -662,12 +622,7 @@
             "description": "Time is how long the current cycle of the effect's first emitter has\nrun, in seconds. Zeroing it restarts the cycle of every emitter.",
             "x-runtime": true
           }
-        },
-        "required": [
-          "Layer",
-          "Stop",
-          "Seed"
-        ]
+        }
       }
     },
     {
@@ -685,10 +640,7 @@
             "minimum": 0,
             "maximum": 255
           }
-        },
-        "required": [
-          "Player"
-        ]
+        }
       }
     },
     {
@@ -735,12 +687,7 @@
             "description": "Volume scales the sound. Zero means 1 (full volume), like\nAnimator.Speed; a negative value is silent. The editor starts a new\nemitter at 1.",
             "default": 1
           }
-        },
-        "required": [
-          "Volume",
-          "Bus",
-          "Loop"
-        ]
+        }
       }
     },
     {
@@ -838,11 +785,7 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "Params": {
             "type": "array",
@@ -867,16 +810,7 @@
             "minimum": 0,
             "maximum": 4294967295
           }
-        },
-        "required": [
-          "Layer",
-          "Origin",
-          "FlipX",
-          "FlipY",
-          "Tint",
-          "Blend",
-          "Hidden"
-        ]
+        }
       }
     },
     {
@@ -899,15 +833,11 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "PrevPos": {
             "type": "object",
-            "description": "PrevPos is Pos at the start of the tick. The extract.SnapshotTransforms\nsystem copies Pos here, and the renderer blends PrevPos to Pos so that\n60 TPS looks smooth on faster displays.",
+            "description": "PrevPos is Pos at the start of the tick. The extract.SnapshotTransforms\nsystem copies Pos here, and the renderer blends PrevPos to Pos so that\n60 TPS looks smooth on faster displays. It is runtime state, not in\nlevel or prefab files: a decoded Transform starts with PrevPos at Pos\n(see AfterDecode).",
             "properties": {
               "X": {
                 "type": "number",
@@ -918,10 +848,7 @@
                 "format": "float"
               }
             },
-            "required": [
-              "X",
-              "Y"
-            ]
+            "x-runtime": true
           },
           "Rot": {
             "type": "number",
@@ -946,19 +873,9 @@
                 "format": "float",
                 "default": 1
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           }
-        },
-        "required": [
-          "Pos",
-          "PrevPos",
-          "Rot",
-          "Scale"
-        ]
+        }
       }
     },
     {

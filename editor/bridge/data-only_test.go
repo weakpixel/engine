@@ -21,7 +21,7 @@ const bridgeGOD = `{"version":0,"components":[{"group":"bridge","name":"Tint","s
 {"component":"gfx:Transform"},{"component":"gfx:Sprite"},{"component":"bridge:Tint","optional":true}]}]}`
 
 const mobPrefab = `{"objects":[{"id":"mob","group":"bridge","class":"Mob","components":{` +
-	`"gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+	`"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 	`"gfx:Sprite":{"ID":"box.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false},` +
 	`"bridge:Tint":{"Icon":"box.png","Amount":3}}}]}`
 
@@ -56,7 +56,7 @@ func TestDataOnlyComponents(t *testing.T) {
 	if len(edits) != 1 || edits[0]["override"] != true || edits[0]["component"] != "gfx:Transform" {
 		t.Fatalf("edits = %v", edits)
 	}
-	if got, _ := json.Marshal(edits[0]["json"]); string(got) != `{"Pos":{"X":15},"PrevPos":{"X":15}}` {
+	if got, _ := json.Marshal(edits[0]["json"]); string(got) != `{"Pos":{"X":15}}` {
 		t.Fatalf("edit json = %s", got)
 	}
 

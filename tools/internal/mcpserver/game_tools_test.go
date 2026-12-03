@@ -132,7 +132,7 @@ func TestViewportEvents(t *testing.T) {
 	f.cl.handle([]byte(`{"type":"edit","id":"left","component":"gfx:Transform","json":{"Pos":{"X":99,"Y":20}},"override":true}`))
 	waitFor("the edit", func() bool { return strings.Contains(flat(), `"X":99`) })
 
-	f.cl.handle([]byte(`{"type":"create","object":{"id":"dropped","group":"demo","class":"Crate","components":{"gfx:Transform":{"Pos":{"X":3,"Y":4},"PrevPos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}},"demo:Health":{"HP":1,"Kind":0}}}}`))
+	f.cl.handle([]byte(`{"type":"create","object":{"id":"dropped","group":"demo","class":"Crate","components":{"gfx:Transform":{"Pos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}},"demo:Health":{"HP":1,"Kind":0}}}}`))
 	waitFor("the object", func() bool { return strings.Contains(readAsset(t, dir, levelA), `"dropped"`) })
 
 	// An override reverted in the window ({}) is removed from the file.

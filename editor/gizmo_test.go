@@ -76,6 +76,11 @@ func TestRotateGizmo(t *testing.T) {
 	if ed.ID != "a" || !strings.Contains(string(ed.JSON), `"Rot":1.5707`) {
 		t.Errorf("edit %s", ed.JSON)
 	}
+	// The file keeps only what differs from the defaults: Pos (0, 0) and
+	// Scale (1, 1) are left out.
+	if strings.Contains(string(ed.JSON), `"Pos"`) || strings.Contains(string(ed.JSON), `"Scale"`) {
+		t.Errorf("edit holds default values: %s", ed.JSON)
+	}
 	if f.transform("a").Pos != (gfx.Vec2{}) {
 		t.Errorf("rotate moved the object to %v", f.transform("a").Pos)
 	}

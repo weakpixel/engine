@@ -58,7 +58,8 @@ func (r objectRefs) RefEntity(id string) (ecs.Entity, error) {
 }
 
 // DecodeComponent turns the JSON of one component into a value ready for
-// World.SetComp or NewEntity: it validates raw against c.Schema, resolves
+// World.SetComp or NewEntity: it validates raw against c.Schema, fills in
+// the properties raw leaves out with their defaults ([TypeSchema.Fill]), resolves
 // entity references through refs, decodes it with c.Decode, and resolves
 // asset keys through the world's AssetResolver. A nil refs is fine for
 // components without references; a non-null reference is then an error
@@ -75,9 +76,11 @@ func decodeComponent(assets AssetResolver, c Component, raw json.RawMessage, ref
 	if err := c.Schema.Validate(raw); err != nil {
 		return nil, err
 	}
-	data := []byte(raw)
+	data, err := c.Schema.Fill(raw)
+	if err != nil {
+		return nil, err
+	}
 	if hasEntityRef(c.Schema) {
-		var err error
 		if data, err = refsToEntities(c.Schema, data, refs); err != nil {
 			return nil, err
 		}

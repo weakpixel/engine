@@ -41,7 +41,7 @@ func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) 
 		if err != nil {
 			return nil, err
 		}
-		patches[editor.TransformKey] = json.RawMessage(fmt.Sprintf(`{"Pos":%s,"PrevPos":%s}`, at, at))
+		patches[editor.TransformKey] = json.RawMessage(fmt.Sprintf(`{"Pos":%s}`, at))
 	}
 	if layer, ok := b.DefaultLayer(pos); ok {
 		for _, key := range layerKeys {

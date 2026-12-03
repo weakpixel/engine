@@ -55,11 +55,11 @@ The GOD objects are `room:ExitArea` (`gfx:Transform` + `room:Exit`) and `room:Sp
 
 ```json
 { "id": "cave-door", "group": "room", "class": "ExitArea", "components": {
-    "gfx:Transform": { "Pos": { "X": 560, "Y": 292 }, "PrevPos": { "X": 560, "Y": 292 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
+    "gfx:Transform": { "Pos": { "X": 560, "Y": 292 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
     "room:Exit": { "Target": "cave-1/cave-1", "Spawn": "cave-entry", "Size": { "X": 16, "Y": 16 },
                    "Trigger": 0, "Action": "", "Transition": "iris" } } },
 { "id": "from-cave", "group": "room", "class": "SpawnPoint", "components": {
-    "gfx:Transform": { "Pos": { "X": 568, "Y": 330 }, "PrevPos": { "X": 568, "Y": 330 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
+    "gfx:Transform": { "Pos": { "X": 568, "Y": 330 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
     "room:Spawn": { "Name": "from-cave" } } }
 ```
 

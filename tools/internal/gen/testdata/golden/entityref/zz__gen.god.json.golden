@@ -63,12 +63,7 @@
             "format": "entity",
             "nullable": true
           }
-        },
-        "required": [
-          "Pair",
-          "Nested",
-          "Distance"
-        ]
+        }
       }
     }
   ],

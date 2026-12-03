@@ -37,7 +37,9 @@ func TestAssets(t *testing.T) {
 			t.Error("a refused edit changed the file")
 		}
 		mustCall(t, s, "set_asset_field", set("Icon", ""))
-		mustContain(t, readAsset(t, dir, levelA), `"Icon": ""`)
+		if strings.Contains(readAsset(t, dir, levelA), `"Icon"`) {
+			t.Error(`an empty asset key (the default) stayed in the file`)
+		}
 	})
 
 	t.Run("create_document", func(t *testing.T) {

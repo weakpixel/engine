@@ -44,10 +44,11 @@ func mergePatch(base, patch json.RawMessage) (json.RawMessage, error) {
 // into value, and whether there is any difference. Sub-objects merge, so
 // only differing keys are kept; arrays and scalars are compared by value
 // (1 equals 1.0) and replaced whole. s, the schema of base and value (nil
-// if unknown), supplies the zero JSON of a property value lacks (an
-// omitempty field, an asset field holding the zero handle), since a merge
-// patch cannot delete a key. A map entry that value lacks cannot be
-// expressed and is an error.
+// if unknown), supplies the value of a property value lacks (see
+// missingJSON), since a merge patch cannot delete a key. Callers pass
+// filled values ([TypeSchema.Fill]), so what a file leaves out compares as
+// its default. A map entry that value lacks cannot be expressed and is an
+// error.
 func diffPatch(s *TypeSchema, base, value json.RawMessage) (json.RawMessage, bool, error) {
 	if !isJSONObject(base) || !isJSONObject(value) {
 		equal, err := jsonEqual(base, value)
@@ -75,9 +76,9 @@ func diffPatch(s *TypeSchema, base, value json.RawMessage) (json.RawMessage, boo
 			errs = append(errs, fmt.Errorf("$.%s: a map entry of the prefab cannot be removed by an override", k))
 			continue
 		}
-		zero := zeroJSON(ps)
-		if equal, err := jsonEqual(b[k], zero); err == nil && !equal {
-			patch[k] = zero
+		missing := missingJSON(ps)
+		if equal, err := jsonEqual(b[k], missing); err == nil && !equal {
+			patch[k] = missing
 		}
 	}
 	for _, k := range sortedKeys(v) {
@@ -117,22 +118,14 @@ func propertySchema(s *TypeSchema, k string) *TypeSchema {
 	return s.AdditionalProperties
 }
 
-// zeroJSON is the JSON of a zero Go value of schema s: what a field that
-// encoding/json left out (omitempty) or an empty asset key stands for.
-func zeroJSON(s *TypeSchema) json.RawMessage {
-	switch {
-	case s == nil || s.Nullable:
+// missingJSON is what a property of schema s that a value leaves out stands
+// for: null for a pointer without a Default (and for an unknown schema),
+// else its initial value (its Default, else its zero value).
+func missingJSON(s *TypeSchema) json.RawMessage {
+	if s == nil || s.isUnsetPointer() {
 		return json.RawMessage("null")
-	case s.Type == "string":
-		return json.RawMessage(`""`)
-	case s.Type == "number" || s.Type == "integer":
-		return json.RawMessage("0")
-	case s.Type == "boolean":
-		return json.RawMessage("false")
-	case s.Type == "array":
-		return json.RawMessage("[]")
 	}
-	return json.RawMessage("null")
+	return s.InitialValue()
 }
 
 // prefixPath puts property k in front of a "$..." error path, in each error

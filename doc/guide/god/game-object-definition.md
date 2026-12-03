@@ -195,8 +195,7 @@ which refer to components by key.
         "properties": {
           "Ammo":   { "type": "integer", "format": "int64" },
           "Damage": { "type": "number",  "format": "double" }
-        },
-        "required": ["Damage", "Ammo"]
+        }
       }
     }
   ],
@@ -266,7 +265,7 @@ A subset of OpenAPI v3 / JSON Schema, same keywords and meaning, plus the `x-` e
 | `format` | numbers, strings | `int32`, `int64`, `float`, `double`, `byte` (base64 string, validated). |
 | `nullable` | all | `null` is accepted (nil pointers, slices, maps). Otherwise `null` is an error. |
 | `properties` | object | Known properties, keyed by JSON name. Other keys are errors. |
-| `required` | object | Property names that must be present. |
+| `required` | object | Property names that must be present. The generator emits none: a file may leave out any field, see [Defaults](#defaults). Hand-written schemas may use it. |
 | `additionalProperties` | object | Schema for every other key (maps). Lifts the unknown-property error. |
 | `items` | array | Schema of each element. |
 | `minItems`, `maxItems` | array | Length bounds (fixed-size Go arrays set both). |
@@ -277,7 +276,7 @@ A subset of OpenAPI v3 / JSON Schema, same keywords and meaning, plus the `x-` e
 | `format: "asset"` | string | The string is an asset key, see [Asset fields](#asset-fields). |
 | `format: "entity"` | string | The string is the id of another object of the same document, see [Entity references](#entity-references). An empty string is a validation error. |
 | `x-asset` | string with `format: "asset"` | The asset kind (`sprite`, `clip`, `font`, ...). A free string; only the resolver interprets it. On a non-string schema it is a validation error. |
-| `default` | any | The value an editor writes for a new component, declared with `+game:default`, see [Defaults](#defaults). Never applied when decoding; `Validate` ignores it. |
+| `default` | any | The value of the property when a file leaves it out, declared with `+game:default`, see [Defaults](#defaults). Decoding fills it in; `Validate` ignores it. |
 | `x-editor` | any property | Hints for editors, declared with `+game:editor`, see [Editor hints](#editor-hints). Never used when decoding; `Validate` ignores them. |
 | `x-runtime` | any property | Runtime state, see [Runtime fields](#runtime-fields). `Validate` rejects the property in input. |
 | `x-enum` | integer | The named values of a `+game:enum` type, `[{"value": 0, "name": "EmitPoint", "doc": "..."}, ...]` sorted by value, see [Enums](#enums). `Validate` accepts only these values. |
@@ -305,7 +304,7 @@ editor) needs to say which sprite or clip an entity uses, so a field marked
 ```
 
 The key is a file path relative to the asset root with an optional `#sub` (an atlas frame or
-an Aseprite tag): `chars/player.aseprite.json#run`. The asset property is never `required`.
+an Aseprite tag): `chars/player.aseprite.json#run`. A missing or empty key is the zero handle.
 `god` converts key and handle through a resolver, which the engine implements on top
 of its asset server. `ecs` and `god` do not import the engine.
 
@@ -343,11 +342,14 @@ Behavior:
 ### Runtime fields
 
 A field marked `+game:runtime` (for example `Animator.Time`) keeps its normal schema plus
-`"x-runtime": true` and is never `required`. It is in the schema so that scripts and docs
+`"x-runtime": true`. It is in the schema so that scripts and docs
 see it, but it is not authored data: `Serialize` omits it (the field is `json:"-"`), and a
 runtime property in the **input** of `Deserialize` is an error
 (`component gfx:Animator: $.Time: runtime field, not authored data`), so an editor that wrongly
 writes one is told. `wpix doc` marks such fields; a scripting binding can read and write them.
+`gfx.Transform.PrevPos` is one: a component type whose pointer has an `AfterDecode()` method
+(`god.AfterDecoder`) sets such state from the authored data after decoding, and `Transform`
+starts `PrevPos` at `Pos`.
 
 ### Enums
 
@@ -397,8 +399,9 @@ must serialize and validate.
 
 ### Defaults
 
-A field marked `+game:default` carries the value an editor writes when it creates the
-component, as the JSON Schema keyword `default` (the wire value):
+A file may leave out any field of a component. A missing field takes its **default**: the
+value of its `+game:default` marker, carried in the schema as the JSON Schema keyword
+`default` (the wire value), or else the Go zero value:
 
 ```go
 type Label struct {
@@ -432,15 +435,35 @@ Values in a path list end at the next comma unless quoted. A path default lands 
 in that use only; a default on a field of a nested struct applies wherever the struct is
 used, and a path from the outer field overrides it for that leaf.
 
-Defaults are **editor seed values, never applied at runtime**: decoding a level or prefab
-that omits the field still gives the Go zero value, and `NewEntity`, `SetComp` and `w.Add`
-are unchanged. The schema's `InitialValue()` is what an editor writes for a new component:
-the `default` if set, else for an object the initial value of each property, else the zero
-value (arrays `minItems` long, numbers 0, `false`, `""`, entity references and values of
-unknown shape `null`; runtime properties are left out, and so are pointer properties
-without a `default`: nil means "not set", so a new object does not override what another
-source provides, such as the particle effect of a `gfx.Particles`). `default` is data, not
+The schema's `InitialValue()` is the value of a property that is left out: the `default` if
+set, else for an object the initial value of each property, else the zero value (arrays
+`minItems` long, numbers 0, `false`, `""`, entity references and values of unknown shape
+`null`; runtime properties are left out, and so are pointer properties without a
+`default`: nil means "not set", so a new object does not override what another source
+provides, such as the particle effect of a `gfx.Particles`). `default` is data, not
 documentation: it stays in the compiled schemas and `RegisterComponent` compares it.
+
+Reading and writing follow two rules, `TypeSchema.Fill` and `TypeSchema.Prune`:
+
+- **Read (`Fill`).** `DecodeComponent`, and so `Deserialize`, prefabs and scripts, fill every
+  missing property of an object with its initial value, recursively, so `"Scale": {"X": 2}`
+  keeps `Y` at its default 1. Arrays and maps are values: a present one is used whole, never
+  merged with its default. Unknown properties, wrong types and runtime properties stay errors.
+- **Write (`Prune`).** `Serialize`, `SerializeComponents` and the editors leave out every
+  property whose value equals its initial value (numbers by value, `1` equals `1.0`; a null
+  pointer without a `default`), recursively for objects that differ. A component equal to its
+  initial value is written as `{}`. `TypeSchema.IsDefault` tells an editor that a value set
+  back to its default can leave the file.
+
+```json
+"gfx:Transform": {"Pos": {"X": 40, "Y": 96}},
+"gfx:Sprite":    {"ID": "chars/player.png", "Layer": 2}
+```
+
+So a field added to a component later does not break existing files, and files stay short.
+Changing a `+game:default` changes every file that leaves the field out; the regenerated
+GOD file shows the change in review. `NewEntity`, `SetComp` and `w.Add` of a zero Go value
+are unchanged: defaults apply to JSON only. `EncodeComponent` writes the complete value.
 
 Generator errors (all collected, at the marker's line):
 
@@ -520,7 +543,7 @@ the value (`$` is the component root):
 ```
 $.Damage: expected number, got string
 $.Ammo: expected integer, got 1.5
-$: missing required property "Ammo"
+$: missing required property "Ammo"   (hand-written schemas only)
 $.Extra: unknown property "Extra"
 $.Pos: null is not allowed
 $.Shape: 7 is not a value of the enum (0 EmitPoint, 1 EmitCircle, 2 EmitRect)
@@ -608,7 +631,7 @@ An entity without its optional component:
 
 A **prefab** is a pre-defined Game Object: a file (`*.prefab.json`) that fixes the component *values* of one object, so levels and code can place or spawn it many times. The object type (`+game:object`) says which components an object has at least; the prefab says what they start with, and may add any other [registered component](#extra-components); an **instance** says where it is and what differs.
 
-A prefab file is a serialized GOD document with **one or more objects**, each valid like any other (every required component and property present). The first object is the **root**; see [multi-object prefabs](#multi-object-prefabs) for the others:
+A prefab file is a serialized GOD document with **one or more objects**, each valid like any other (every required component present; missing properties take their [defaults](#defaults)). The first object is the **root**; see [multi-object prefabs](#multi-object-prefabs) for the others:
 
 ```json
 {"objects": [{"id": "self", "group": "game", "class": "Hero", "components": {
@@ -689,7 +712,7 @@ A component with entity references is decoded once by `Bind`, with placeholder e
 ### Serializing
 
 `types.Serialize(world, w, objs...)` writes one document with one entry per `Object`,
-in argument order. Each object gets every component of its class the entity has, then every other registered component it has. Optional components an entity lacks are left out; a missing required
+in argument order. Each object gets every component of its class the entity has, then every other registered component it has, each without the properties at their [defaults](#defaults). Optional components an entity lacks are left out; a missing required
 component or an unregistered `group:class` is an error. The whole document is built
 before anything is written, so on error nothing is written to `w`. A stale entity is a
 programmer error and panics (see [ecs panics](https://github.com/weakpixel/ecs/blob/main/doc/api-low-level.md#panics)).
@@ -703,8 +726,9 @@ every object an `ID` before saving.
 
 An `Object` with `Prefab` set is written as an instance: `"prefab"` instead of `group` and
 `class`, and as `components` only what differs from the prefab (sub-objects reduced to
-their changed keys, a removed optional component as `null`, a field encoding/json left
-out as its zero value); `components` is omitted when nothing differs. The objects of an instance of a [multi-object prefab](#multi-object-prefabs) (`Object.Part` set) are folded into the root's `children`. So `Deserialize`
+their changed keys, a removed optional component as `null`, a field the entity has at its
+default while the prefab changes it written as that default; both sides are compared
+[filled](#defaults)); `components` is omitted when nothing differs. The objects of an instance of a [multi-object prefab](#multi-object-prefabs) (`Object.Part` set) are folded into the root's `children`. So `Deserialize`
 followed by `Serialize` gives back the authored instances. A map entry of the prefab that
 the entity no longer has cannot be expressed as an override and is an error.
 

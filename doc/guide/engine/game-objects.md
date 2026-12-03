@@ -78,7 +78,7 @@ Level data:
 
 ```json
 {"objects": [{"group": "gfx", "class": "AnimatedVisual", "components": {
-  "gfx:Transform": {"Pos": {"X": 1, "Y": 2}, "PrevPos": {"X": 1, "Y": 2}, "Scale": {"X": 1, "Y": 1}},
+  "gfx:Transform": {"Pos": {"X": 1, "Y": 2}, "Scale": {"X": 1, "Y": 1}},
   "gfx:Sprite":    {"ID": "chars/player.aseprite.json#idle_0", "Layer": 2},
   "gfx:Animator":  {"Clip": "chars/player.aseprite.json#idle", "Speed": 1}
 }}]}
@@ -102,11 +102,13 @@ A prefab (`*.prefab.json`) is a pre-defined Game Object: one object (or a root w
 
 ```json
 {"objects": [{"group": "gfx", "class": "AnimatedVisual", "components": {
-  "gfx:Transform": {"Pos": {"X": 0, "Y": 0}, "PrevPos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-  "gfx:Sprite":    {"Layer": 4, "Origin": {"X": 0, "Y": 0}, "FlipX": false, "FlipY": false, "Tint": 4294967295, "Blend": 0, "Hidden": false},
-  "gfx:Animator":  {"Clip": "global/player/player.anim.json#Idle", "Speed": 1}
+  "gfx:Transform": {},
+  "gfx:Sprite":    {"Layer": 4},
+  "gfx:Animator":  {"Clip": "global/player/player.anim.json#Idle"}
 }}]}
 ```
+
+A field left out has its default (`Scale` 1, `Speed` 1, the rest zero), and editors write files that way ([defaults](../god/game-object-definition.md#defaults)).
 
 A prefab file may carry an optional top-level `"name"`, a label for editors (`Prefab.Name()`); the VS Code extension lists prefabs by it, with the file name as fallback.
 
@@ -114,7 +116,7 @@ A prefab file may carry an optional top-level `"name"`, a label for editors (`Pr
 
 ```json
 {"id": "villager-left",  "prefab": "global/prefabs/villager.prefab.json",
- "components": {"gfx:Transform": {"Pos": {"X": 440, "Y": 250}, "PrevPos": {"X": 440, "Y": 250}}}}
+ "components": {"gfx:Transform": {"Pos": {"X": 440, "Y": 250}}}}
 ```
 
 `LoadLevel`, `LoadLevelData` and `LoadLevelBase` load the document's prefabs into the level's scope first and spawn the document in the tick in which they are all Ready (`Level.Spawned()`); a document without prefab instances still spawns at once. A prefab that fails, or an override that does not validate, goes to `Level.Err()` and `Config.OnAssetError`, and nothing spawns. The [level editor](editor.md#prefab-instances) edits documents with instances, and opens `*.prefab.json` files themselves.

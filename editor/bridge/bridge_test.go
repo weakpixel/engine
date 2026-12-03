@@ -86,9 +86,9 @@ func (f *fixture) recv(msg string) {
 
 func visual(id string, x, y float32) string {
 	return fmt.Sprintf(`{"id":%q,"group":"gfx","class":"Visual","components":{`+
-		`"gfx:Transform":{"Pos":{"X":%g,"Y":%g},"PrevPos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
+		`"gfx:Transform":{"Pos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
 		`"gfx:Sprite":{"ID":"box.png","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}`,
-		id, x, y, x, y)
+		id, x, y)
 }
 
 // documentMsg is a "document" message holding objs.
@@ -287,8 +287,11 @@ func TestDrop(t *testing.T) {
 	// The drop point (window = logical before the first draw) is the world
 	// point the camera shows there.
 	want := f.e.Camera().ScreenToWorld(gfx.Vec2{X: 160, Y: 90}, image.Pt(320, 180))
-	pos := comps["gfx:Transform"].(map[string]any)["Pos"].(map[string]any)
-	if pos["X"] != float64(want.X) || pos["Y"] != float64(want.Y) {
+	// Files leave out what equals the default (a 0 coordinate).
+	pos, _ := comps["gfx:Transform"].(map[string]any)["Pos"].(map[string]any)
+	x, _ := pos["X"].(float64)
+	y, _ := pos["Y"].(float64)
+	if x != float64(want.X) || y != float64(want.Y) {
 		t.Errorf("created at %v, want %v", pos, want)
 	}
 
@@ -341,19 +344,18 @@ func TestCreateAndAssetField(t *testing.T) {
 	if obj["id"] != "visual-2" || pos["X"] != 30.0 || pos["Y"] != 40.0 {
 		t.Fatalf("created %v", obj)
 	}
-	// Required components start at their declared defaults (+game:default).
-	scale := obj["components"].(map[string]any)["gfx:Transform"].(map[string]any)["Scale"].(map[string]any)
-	if scale["X"] != 1.0 || scale["Y"] != 1.0 {
-		t.Errorf("created Scale %v, want the default (1, 1)", scale)
+	// Required components start at their declared defaults (+game:default),
+	// which files leave out: the Scale (1, 1) and the Animator's Speed 1.
+	if tr := obj["components"].(map[string]any)["gfx:Transform"].(map[string]any); tr["Scale"] != nil {
+		t.Errorf("created Transform %v, want the default Scale left out", tr)
 	}
 	f.recv(`{"type":"create","class":"gfx:AnimatedVisual"}`)
 	created = f.host.take("create")
 	if len(created) != 1 {
 		t.Fatalf("create = %v (errors %v)", created, f.host.take("error"))
 	}
-	anim := created[0]["object"].(map[string]any)["components"].(map[string]any)["gfx:Animator"].(map[string]any)
-	if anim["Speed"] != 1.0 {
-		t.Errorf("created Animator %v, want Speed 1", anim)
+	if anim := created[0]["object"].(map[string]any)["components"].(map[string]any)["gfx:Animator"].(map[string]any); anim["Speed"] != nil {
+		t.Errorf("created Animator %v, want the default Speed left out", anim)
 	}
 	f.recv(`{"type":"create","class":"gfx:Nope"}`)
 	if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), `unknown object type "gfx:Nope"`) {

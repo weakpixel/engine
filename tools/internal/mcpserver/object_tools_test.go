@@ -96,7 +96,7 @@ func TestObjects(t *testing.T) {
 			t.Errorf("id = %v", out["id"])
 		}
 		obj := objectOf(t, nil, dir, levelA, "crate-1")
-		want := `{"components":{"gfx:Transform":{"Pos":{"X":12},"PrevPos":{"X":12}}},"id":"crate-1","prefab":"global/prefabs/crate.prefab.json"}`
+		want := `{"components":{"gfx:Transform":{"Pos":{"X":12}}},"id":"crate-1","prefab":"global/prefabs/crate.prefab.json"}`
 		if got, _ := json.Marshal(obj); string(got) != want {
 			t.Errorf("instance = %s\nwant %s", got, want)
 		}

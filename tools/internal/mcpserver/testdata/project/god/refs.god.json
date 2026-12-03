@@ -16,8 +16,7 @@
           "Icon": {"type": "string", "format": "asset", "x-asset": "sprite"},
           "Sound": {"type": "string", "format": "asset", "x-asset": "sound"},
           "Path": {"type": "array", "items": {"type": "integer", "format": "int32"}}
-        },
-        "required": ["Target", "Others", "Icon", "Sound", "Path"]
+        }
       }
     }
   ],

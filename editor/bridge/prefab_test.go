@@ -14,7 +14,7 @@ import (
 )
 
 const boxPrefab = `{"objects":[{"id":"box","group":"gfx","class":"Visual","components":{` +
-	`"gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+	`"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 	`"gfx:Sprite":{"ID":"box.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}]}`
 
 // until runs ticks until cond holds. Prefabs decode on worker goroutines,
@@ -68,7 +68,7 @@ func TestPrefabInstances(t *testing.T) {
 	if len(edits) != 1 || edits[0]["override"] != true {
 		t.Fatalf("edits = %v", edits)
 	}
-	if got, _ := json.Marshal(edits[0]["json"]); string(got) != `{"Pos":{"X":15},"PrevPos":{"X":15}}` {
+	if got, _ := json.Marshal(edits[0]["json"]); string(got) != `{"Pos":{"X":15}}` {
 		t.Fatalf("edit json = %s", got)
 	}
 
@@ -85,7 +85,7 @@ func TestPrefabInstances(t *testing.T) {
 	}
 	// Only the coordinates that differ from the prefab's (0) are written.
 	tr, _ := obj["components"].(map[string]any)["gfx:Transform"].(map[string]any)
-	for _, field := range []string{"Pos", "PrevPos"} {
+	for _, field := range []string{"Pos"} {
 		v, _ := tr[field].(map[string]any)
 		x, _ := v["X"].(float64)
 		y, _ := v["Y"].(float64)

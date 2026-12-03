@@ -50,7 +50,7 @@ The bridge queues incoming messages and handles them at the start of the next ti
 The file's suffix gives its asset kind (`AssetKinds`).
 Candidates are object types with a required component that has an asset field of that kind.
 Exactly one candidate creates an object; several ask the host to choose; none is an error.
-The new object has every required component at its initial value (the schema's `default`s from `+game:default`, else zero), a `gfx:Transform` at the drop point, and the file's key in the asset field (the component's `ID` if it is of that kind, else the first by name; an `*.anim.json` gives its default clip).
+The new object has every required component at its initial value (the schema's `default`s from `+game:default`, else zero), written without the fields at their defaults as files hold it, a `gfx:Transform` at the drop point, and the file's key in the asset field (the component's `ID` if it is of that kind, else the first by name; an `*.anim.json` gives its default clip).
 A `*.prefab.json` (asset kind `prefab`) is not a field value: it becomes `{"id": "<prefab name>-<n>", "prefab", "components": {"gfx:Transform": <position override>}}`.
 Go code names the key `editor.TransformKey`.
 **Default layer.**

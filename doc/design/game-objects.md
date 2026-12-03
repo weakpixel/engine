@@ -102,7 +102,13 @@ Components merge by `group:name` and objects by `group:class`; identical definit
   The rule applies to every object, not only prefabs, because a prefab-only rule would need a second validator and would break the round trip of instances that add components.
   Encoding walks the component registry with one `HasComp` per registered type; `Serialize` is a tool path, not a per-tick one.
   Objects without any class are not supported.
-  `Serialize` runs the inverse (`diffPatch`, with the schema supplying the zero value of a field `encoding/json` left out) so instances round-trip as overrides.
+  `Serialize` runs the inverse (`diffPatch` of the filled prefab and entity values) so instances round-trip as overrides.
+- **Missing fields take their defaults.**
+  A file may leave out any field: `DecodeComponent` fills it from the schema (`TypeSchema.Fill`: the `+game:default`, else zero), and writing leaves out what equals it (`TypeSchema.Prune`).
+  The generator therefore emits no `required` list, so adding a field to a component never breaks existing levels and prefabs, and files stay short enough to read and write by hand.
+  The trade, the same as in scene formats that store only non-default values, is that changing a default changes every file that leaves the field out; the regenerated GOD file shows it in review.
+  Fill works on JSON, not on Go values, so the extension, the studio and the MCP server apply the same rule to text, pinned by the shared fixture `god/testdata/defaults.json`.
+  Runtime state derived from authored data is set after decoding by `god.AfterDecoder` (`gfx.Transform` starts `PrevPos` at `Pos`), so it never needs to be in a file.
   Runtime spawning takes another path: `Bind` decodes the expanded components once, and `BoundPrefab.Spawn` copies the boxed values into `NewEntity` through a reused scratch slice (0 allocs), matching overrides by `reflect.Type` (an override of a registered type outside the prefab is looked up once and cached).
   `PrefabInstance` is an interned 4-byte tag like `ObjectClass`.
   Prefabs are found through a `PrefabSource` world resource; the engine's (`prefab`) serves prefab assets, whose base (for variants) is an asset dependency and whose art is held by a scope the prefab owns.

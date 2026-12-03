@@ -135,8 +135,8 @@ func TestDropWithoutMapKeepsLayer(t *testing.T) {
 	f.recv(documentMsg(visual("a", 0, 0)))
 	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"gfx:Visual"}`)
 	created := f.host.take("create")
-	if layer, ok := layerOf(t, created[0]["object"].(map[string]any), "gfx:Sprite"); !ok || layer != 0 {
-		t.Fatalf("Layer = %v, %v, want the initial 0", layer, ok)
+	if layer, ok := layerOf(t, created[0]["object"].(map[string]any), "gfx:Sprite"); ok {
+		t.Fatalf("Layer = %v, want it left out (the default 0)", layer)
 	}
 }
 

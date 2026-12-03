@@ -43,11 +43,7 @@
                     "format": "double",
                     "default": -1
                   }
-                },
-                "required": [
-                  "X",
-                  "Y"
-                ]
+                }
               },
               "Rest": {
                 "type": "object",
@@ -60,21 +56,11 @@
                         "format": "int64",
                         "default": 7
                       }
-                    },
-                    "required": [
-                      "N"
-                    ]
+                    }
                   }
-                },
-                "required": [
-                  "Inner"
-                ]
+                }
               }
-            },
-            "required": [
-              "Offset",
-              "Rest"
-            ]
+            }
           },
           "Maybe": {
             "type": "integer",
@@ -123,11 +109,7 @@
                 "format": "double",
                 "default": 2
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "Pair": {
             "type": "array",
@@ -156,11 +138,7 @@
                 "format": "double",
                 "default": 2
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "Size": {
             "type": "number",
@@ -227,27 +205,9 @@
                 "format": "double",
                 "default": 0
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           }
-        },
-        "required": [
-          "Caption",
-          "Size",
-          "Visible",
-          "Mode",
-          "Color",
-          "Step",
-          "Alpha",
-          "Pair",
-          "Pos",
-          "Override",
-          "Zeroed",
-          "Deep"
-        ]
+        }
       }
     }
   ],

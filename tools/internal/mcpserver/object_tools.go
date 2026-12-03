@@ -67,7 +67,7 @@ func (t *tools) newClassObject(g *godData, s *god.Schema, id string, x, y float6
 		if comp == nil {
 			return nil, fmt.Errorf("component %s of %s is not in the GOD", c.Key(), s.Key())
 		}
-		raw := initialValue(comp.Schema)
+		raw := comp.Schema.InitialValue()
 		if c.Key() == transformKey || (layer != nil && slices.Contains(layerKeys, c.Key())) {
 			v, err := decodeJSON(raw)
 			if err != nil {
@@ -75,9 +75,6 @@ func (t *tools) newClassObject(g *godData, s *god.Schema, id string, x, y float6
 			}
 			if c.Key() == transformKey {
 				v, err = setIn(v, []any{"Pos"}, point(x, y))
-				if err == nil {
-					v, err = setIn(v, []any{"PrevPos"}, point(x, y))
-				}
 			} else {
 				v, err = setIn(v, []any{"Layer"}, json.Number(strconv.Itoa(*layer)))
 			}
@@ -88,7 +85,7 @@ func (t *tools) newClassObject(g *godData, s *god.Schema, id string, x, y float6
 				return nil, err
 			}
 		}
-		comps[c.Key()] = raw
+		comps[c.Key()] = prune(comp.Schema, raw)
 	}
 	return marshalJSON(struct {
 		ID         string                     `json:"id"`
@@ -108,7 +105,7 @@ func (t *tools) newInstance(key, id string, x, y float64, layer *int, chain []st
 	}
 	patches := map[string]any{}
 	if _, ok := exp.components[transformKey]; ok {
-		patches[transformKey] = map[string]any{"Pos": point(x, y), "PrevPos": point(x, y)}
+		patches[transformKey] = map[string]any{"Pos": point(x, y)}
 	}
 	if layer != nil {
 		for _, k := range layerKeys {
@@ -312,67 +309,12 @@ func (t *tools) objectEditTools() []*mcp.Tool {
 	}
 }
 
-// initialValue is the JSON the editor writes for a new component: the
-// schema's initial value without the optional properties that are at their
-// zero value (a Go field with omitempty or omitzero is not written by the
-// game's encoder, so the editor's objects do not have them either; a
-// required property is always kept).
-func initialValue(s *god.TypeSchema) json.RawMessage {
-	raw := s.InitialValue()
-	if s == nil {
-		return raw
-	}
-	v, err := decodeJSON(raw)
-	if err != nil {
-		return raw
-	}
-	out, err := marshalJSON(dropZero(s, v))
+// prune leaves out of raw what equals the defaults, as files hold it; raw
+// itself if it cannot.
+func prune(s *god.TypeSchema, raw json.RawMessage) json.RawMessage {
+	out, err := s.Prune(raw)
 	if err != nil {
 		return raw
 	}
 	return out
-}
-
-// dropZero removes the optional properties of v that are zero, recursively.
-func dropZero(s *god.TypeSchema, v any) any {
-	m, ok := v.(map[string]any)
-	if !ok || s == nil {
-		return v
-	}
-	for k, sub := range m {
-		p := s.Properties[k]
-		if p != nil {
-			m[k] = dropZero(p, sub)
-		}
-		if !slices.Contains(s.Required, k) && isZero(m[k]) {
-			delete(m, k)
-		}
-	}
-	return m
-}
-
-// isZero reports whether v is a zero value: null, "", 0, false, or a
-// container whose members are all zero.
-func isZero(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return true
-	case string:
-		return x == ""
-	case bool:
-		return !x
-	case json.Number:
-		f, err := x.Float64()
-		return err == nil && f == 0
-	case []any:
-		return !slices.ContainsFunc(x, func(e any) bool { return !isZero(e) })
-	case map[string]any:
-		for _, e := range x {
-			if !isZero(e) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
 }

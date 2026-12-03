@@ -39,7 +39,7 @@ ecs.GetComp[hierarchy.Parent](w, sword).Local.Pos = gfx.Vec2{X: 8, Y: -4}
 
 ```json
 {"id":"sword","group":"gfx","class":"Visual","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "gfx:Sprite":{"ID":"items/sword.png","Layer":0,"...":"..."},
   "hierarchy:Parent":{"Entity":"hero","Local":{"Pos":{"X":8,"Y":-4},"Rot":0,"Scale":{"X":0,"Y":0},
     "PlaceMode":0,"LayerOffset":1,"LayerMode":0,"YSortSide":0}}}}

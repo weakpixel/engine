@@ -79,7 +79,7 @@ func TestVisualGODRoundTrip(t *testing.T) {
 	}
 	world := ecs.NewWorld()
 	doc := `{"objects":[{"group":"gfx","class":"Visual","components":{` +
-		`"gfx:Transform":{"Pos":{"X":1,"Y":2},"PrevPos":{"X":0,"Y":0},"Rot":0.5,"Scale":{"X":2,"Y":2}},` +
+		`"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0.5,"Scale":{"X":2,"Y":2}},` +
 		`"gfx:Sprite":{"Layer":3,"Origin":{"X":0.5,"Y":0.5},"FlipX":true,"FlipY":false,"Tint":4278190335,"Blend":0,"Hidden":false}}}]}`
 
 	objs, err := god.Deserialize(world, strings.NewReader(doc))
@@ -160,5 +160,29 @@ func TestParticlesSchema(t *testing.T) {
 	}
 	if len(props) != 37 {
 		t.Errorf("gfx:Particles has %d properties, want 8 fields, Sprite, Shader and 27 overrides", len(props))
+	}
+}
+
+// TestTransformDecodeStartsPrevPosAtPos: PrevPos is runtime state, not in
+// files, and a decoded Transform starts it at Pos, so a level object is not
+// blended in from the origin on its first frame.
+func TestTransformDecodeStartsPrevPosAtPos(t *testing.T) {
+	rc, ok := god.LookupComponent("gfx", "Transform")
+	if !ok {
+		t.Fatal("gfx:Transform is not registered")
+	}
+	c := god.Component{Group: rc.Group, Name: rc.Name, RuntimeID: rc.RuntimeID, Schema: rc.Schema, Decode: rc.Decode}
+	w := ecs.NewWorld()
+	v, err := god.DecodeComponent(w, c, json.RawMessage(`{"Pos":{"X":4,"Y":5}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := v.(gfx.Transform)
+	if tr.PrevPos != tr.Pos || tr.Scale != (gfx.Vec2{X: 1, Y: 1}) {
+		t.Errorf("decoded %+v, want PrevPos = Pos and the default Scale", tr)
+	}
+	if _, err := god.DecodeComponent(w, c, json.RawMessage(`{"PrevPos":{"X":1,"Y":1}}`), nil); err == nil ||
+		!strings.Contains(err.Error(), "runtime field") {
+		t.Errorf("PrevPos in a file: got %v, want a runtime field error", err)
 	}
 }
