@@ -326,6 +326,12 @@ func TestSceneCleanup(t *testing.T) {
 	if len(s.levels) != 2 || s.Scope() == scope {
 		t.Fatalf("repush: %d levels, same scope %v", len(s.levels), s.Scope() == scope)
 	}
+
+	// A level unloaded while the scene is up (a room change) leaves its list.
+	e.UnloadLevel(lvl)
+	if len(s.levels) != 1 || s.levels[0] != mapLvl {
+		t.Fatalf("after UnloadLevel the scene holds %d levels, want only the map", len(s.levels))
+	}
 }
 
 func TestSceneDrawBelow(t *testing.T) {

@@ -49,7 +49,7 @@ rooms.SetCurrent("world-1/world-1", worldLevel, objectsLevel)
 | --- | --- | --- |
 | `room:Exit` | `Target`, `Spawn`, `Size`, `Trigger`, `Action`, `Transition` | An area that sends the travelers to the room `Target` (a base key; `""` is the current room), onto the spawn `Spawn` |
 | `room:Spawn` | `Name` | An arrival point at the entity's `Transform.Pos` |
-| `room:Traveler` | none | Triggers exits, is moved to the spawn and survives the swap. The hero is one |
+| `room:Traveler` | none | Triggers exits, is moved to the spawn and survives the swap, with everything attached below it (`hierarchy:Parent`, such as the parts of its prefab) and the assets its components use. The hero is one |
 
 The GOD objects are `room:ExitArea` (`gfx:Transform` + `room:Exit`) and `room:SpawnPoint` (`gfx:Transform` + `room:Spawn`). In a level document:
 
@@ -101,7 +101,7 @@ rooms.GoTo("", "checkpoint-2")                                        // same ro
 | Phase | Progress | What the director does |
 | --- | --- | --- |
 | `Out` | 0 to 1 over the out time | Holds `StageSimulate` (`Engine.Hold`), so the hero cannot walk on |
-| `Wait` | 1 | Loads the target level. Once it has spawned and its assets are done: takes the travelers out of the old room's levels, unloads those levels, calls `OnEnter`, and waits for every level of the new room to spawn (also the ones `OnEnter` added with `SetCurrent`). Then it places the travelers on the spawn (`Transform.Teleport`), sets `CameraRig().Bounds` to the room's maps and snaps the camera |
+| `Wait` | 1 | Loads the target level. Once it has spawned and its assets are done: calls `OnLeave`, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room's levels, unloads those levels, sets `CameraRig().Bounds` to the new room's maps, calls `OnEnter`, sends the `Entered` event, and waits for every level of the new room to spawn (also the ones `OnEnter` added with `SetCurrent`). Then it places the travelers on the spawn (`Transform.Teleport`), widens the bounds to levels `OnEnter` added (unless `OnEnter` set its own bounds, which stay) and snaps the camera |
 | `In` | 1 to 0 over the in time | Releases the hold at the end |
 
 - Loading starts only once the screen is covered, because the new room's map spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`.
@@ -188,7 +188,8 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `Spawn` | zero `tilemap.SpawnOptions` | The spawn options of the room with that id |
-| `OnEnter` | none | Runs after each swap (also after `Start` and for a teleport), before the travelers are placed. It may add levels to the room with `SetCurrent` |
+| `OnEnter` | none | Runs after each swap (also after `Start` and for a teleport), before the travelers are placed. It may add levels to the room with `SetCurrent`, and may set `CameraRig().Bounds`, which the director then keeps. The same `room.Entered` value is sent as an event afterwards (`system.EventsOf[room.Entered]`), for systems such as music or a room name in the HUD |
+| `OnLeave` | none | Runs when `GoTo` leaves a room for another one, before the old room's levels unload; `room.Left` has `From`, `To` and the old `Levels`. Use it to save what the room should remember. Not for `Start` or a teleport inside a room |
 | `OnError` | `log.Print` | Receives what goes wrong in a transition |
 | `Default` | `"fade"` | The transition of exits and `GoTo` calls that name none |
 | `Out`, `In` | 0.25 s | Cover and uncover times; negative means none |
@@ -201,6 +202,6 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 
 - Slide or scroll transitions where both rooms are visible at once. Maps placed side by side in one Tiled `.world` already scroll with the camera.
 - Loading the next room's assets while the screen covers.
-- Saving room state (picked-up items) between visits: rooms load fresh.
+- Saving room state (picked-up items) between visits: rooms load fresh. `OnLeave` is the place to save it yourself.
 - An editor gizmo for exit areas beyond the debug shape, and pickers for `Target` and `Spawn`.
 - Lua bindings.

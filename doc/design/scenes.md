@@ -30,13 +30,22 @@ Decisions:
 - **Load once covered.**
   The target group loads when `Out` ends, not during it: its map spawns at its world position and would show through a half-covered old room.
   The swap (detach travelers with `Level.SetObjects`, unload, `OnEnter`) happens as soon as the group is ready; placing waits for every level of the new room, so `OnEnter` can add levels (`SetCurrent`) that hold the spawn.
+- **A traveler leaves with what hangs on it.**
+  An object of the old room stays alive when its `hierarchy:Parent` chain reaches a traveler, so the parts of a hero's prefab come along.
+  Its assets come along too: before the unload, the director walks the components of those entities, loads every handle whose kind the component schema names (`x-asset`, through `assetkind`) into a fresh director scope, and releases the previous one.
+  Loading a loaded key only adds an owner, so this costs nothing at run time and needs no list of handle types.
+- **Bounds before `OnEnter`.**
+  The swap sets the camera bounds to the new room's maps and then calls `OnEnter`; placing recomputes them for levels `OnEnter` added only while the rig still has the swap's value, so bounds a game sets win.
+- **Leaving is a callback, entering also an event.**
+  `OnLeave` must run before the unload, while the old levels can still be read, so it cannot be an event that readers see later in the tick.
+  `Entered` is sent as an event after `OnEnter`, so music, the HUD and saving each listen on their own.
 - **Hold only simulate.**
   `Engine.Hold` skips `StageSimulate` alone, so tweens, the follow camera and input keep running and transitions can animate with them.
   It wraps the slot around the gate of the Tool and the startup screen, so either can hold the stage; a held tick costs one branch.
 - **Shader transitions borrow a post pass** that the director appends at `Begin` and removes at `End`, and find again by shader handle if game code changed the chain.
 - **The timing is a separate state machine** (`seq`, one event per tick), tested without an engine.
 
-Not built: slide transitions with both rooms visible, preloading during `Out`, saved room state, an editor gizmo beyond the debug shape, Lua bindings.
+Not built: slide transitions with both rooms visible, preloading during `Out`, saved room state (games save it in `OnLeave`), an editor gizmo beyond the debug shape, Lua bindings.
 
 ## Scenes
 

@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/xmath"
@@ -34,8 +36,15 @@ type Config struct {
 	// placed: per-room setup such as music, render layers or saving. It may
 	// add levels to the room with SetCurrent (a GOD level loaded beside the
 	// room's base level); the director waits for them to spawn and looks for the spawn
-	// point in them too.
+	// point in them too. The camera bounds are already set to the room's
+	// maps; set CameraRig().Bounds here to replace them, and the director
+	// keeps yours.
 	OnEnter func(Entered)
+	// OnLeave runs when a GoTo leaves a room for another one, while the
+	// screen is covered and before the old room's levels unload: the last
+	// moment to read their objects, for example to save the room's state.
+	// It does not run for Start (no room yet) or a teleport inside a room.
+	OnLeave func(Left)
 	// OnError receives what goes wrong in a transition (an unknown room,
 	// spawn, transition or action, a room that fails to load); nil logs it.
 	OnError func(error)
@@ -61,7 +70,9 @@ type Config struct {
 	Scene *game.Scene
 }
 
-// Entered describes a swap, for Config.OnEnter.
+// Entered describes a swap, for Config.OnEnter. The director also sends it
+// as an event (system.EventsOf[Entered]) after OnEnter, for systems that
+// react to room changes (music, a room name in the HUD).
 type Entered struct {
 	// From and To are the room ids ("" before the first room). They are
 	// equal for a teleport inside a room.
@@ -69,6 +80,15 @@ type Entered struct {
 	// Spawn is the spawn name the travelers were placed on.
 	Spawn string
 	// Levels are the levels of the room now current (Rooms.Current).
+	Levels []*game.Level
+}
+
+// Left describes a room the travelers leave, for Config.OnLeave.
+type Left struct {
+	// From is the room being left, To the room being entered.
+	From, To string
+	// Levels are the levels of the room being left; they unload right after
+	// OnLeave returns.
 	Levels []*game.Level
 }
 
@@ -94,6 +114,13 @@ type Rooms struct {
 
 	seq seq
 	run *run
+
+	// held owns the assets of the travelers since the last swap (see
+	// holdTravelerAssets).
+	held *asset.Scope
+	// auto is the camera bounds the last swap set; place recomputes them
+	// only while the rig still has them, so bounds that OnEnter set stay.
+	auto gfx.Rect
 }
 
 // run is the transition in progress.
@@ -348,15 +375,28 @@ func (r *Rooms) swap() {
 		if err := run.next.Err(); err != nil {
 			r.report(fmt.Errorf("room: GoTo %q: %w", run.target, err))
 		}
+		if r.cfg.OnLeave != nil && r.room != "" {
+			r.cfg.OnLeave(Left{From: r.room, To: run.target, Levels: r.current})
+		}
+		r.holdTravelerAssets(r.travelingEntities())
 		for _, l := range r.current {
 			r.detachTravelers(l)
 			r.e.UnloadLevel(l)
 		}
 		r.room, r.current = run.target, []*game.Level{run.next}
 	}
+	// The bounds are set before OnEnter, so OnEnter can replace them (see
+	// place).
+	r.auto = r.roomBounds()
+	r.e.CameraRig().Bounds = r.auto
+	ev := Entered{From: from, To: r.room, Spawn: run.spawn, Levels: r.current}
 	if r.cfg.OnEnter != nil {
-		r.cfg.OnEnter(Entered{From: from, To: r.room, Spawn: run.spawn, Levels: r.current})
+		r.cfg.OnEnter(ev)
 	}
+	// Other systems learn of the swap from the event; Levels may grow by
+	// what OnEnter added with SetCurrent, which the callback sees and the
+	// event does not.
+	system.EventsOf[Entered](r.w).Send(ev)
 }
 
 // arrive ends Wait: it places the travelers, or reports why the transition
@@ -373,19 +413,60 @@ func (r *Rooms) arrive() {
 	r.place(run.spawn)
 }
 
-// detachTravelers drops the travelers from l's objects, so UnloadLevel
-// keeps them.
+// detachTravelers drops the travelers from l's objects, together with
+// every object attached below a traveler (the parts of a traveler's
+// prefab, a lamp attached to the hero), so UnloadLevel keeps them.
 func (r *Rooms) detachTravelers(l *game.Level) {
 	objs := l.Objects()
 	kept := make([]god.Object, 0, len(objs))
 	for _, o := range objs {
-		if !ecs.HasComp[Traveler](r.w, o.Entity) {
+		if !r.travels(o.Entity) {
 			kept = append(kept, o)
 		}
 	}
 	if len(kept) != len(objs) {
 		l.SetObjects(kept)
 	}
+}
+
+// travelingEntities lists the travelers and the objects of the current
+// room attached below one.
+func (r *Rooms) travelingEntities() []ecs.Entity {
+	var out []ecs.Entity
+	for en := range r.travelers.Each() {
+		out = append(out, en)
+	}
+	for _, l := range r.current {
+		for _, o := range l.Objects() {
+			if !ecs.HasComp[Traveler](r.w, o.Entity) && r.travels(o.Entity) {
+				out = append(out, o.Entity)
+			}
+		}
+	}
+	return out
+}
+
+// maxParentDepth bounds the walk up a hierarchy chain, so a cycle (which
+// hierarchy.CheckCycles reports) cannot hang the swap.
+const maxParentDepth = 64
+
+// travels reports whether en is a traveler or attached, through
+// hierarchy.Parent links, to one.
+func (r *Rooms) travels(en ecs.Entity) bool {
+	for range maxParentDepth {
+		if !r.w.IsAlive(en) {
+			return false
+		}
+		if ecs.HasComp[Traveler](r.w, en) {
+			return true
+		}
+		p := ecs.GetCompOrNil[hierarchy.Parent](r.w, en)
+		if p == nil {
+			return false
+		}
+		en = p.Entity
+	}
+	return false
 }
 
 // place moves every traveler onto the spawn point name and the camera with
@@ -401,12 +482,22 @@ func (r *Rooms) place(name string) {
 		t.Teleport(pos)
 	}
 	rig := r.e.CameraRig()
+	if rig.Bounds == r.auto {
+		// Nobody changed the bounds the swap set: include the levels
+		// OnEnter added, which have spawned by now.
+		rig.Bounds = r.roomBounds()
+	}
+	rig.Snap()
+}
+
+// roomBounds is the union of the current room's map rectangles, zero
+// (no bounds) for a room without maps or before they spawned.
+func (r *Rooms) roomBounds() gfx.Rect {
 	var bounds gfx.Rect
 	for _, l := range r.current {
 		bounds = union(bounds, l.Bounds())
 	}
-	rig.Bounds = bounds
-	rig.Snap()
+	return bounds
 }
 
 // findSpawn looks for a room:Spawn named name, then for a Tiled object of
