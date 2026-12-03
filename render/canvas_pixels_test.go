@@ -37,14 +37,14 @@ func TestCanvasPaintAndDraw(t *testing.T) {
 			var q Queue
 			// World (10, 10) is at screen (10, 10): the camera is centered.
 			p := gfx.Vec2{X: 10, Y: 10}
-			q.Push(Item{Kind: KindCanvas, Canvas: id, Pos: p, PrevPos: p, Scale: gfx.Vec2{X: 1, Y: 1},
+			q.Push(Item{Kind: KindCanvas, Canvas: id, Pos: p, Scale: gfx.Vec2{X: 1, Y: 1},
 				FlipX: tc.flip, Color: gfx.RGBA(255, 255, 255, 255)})
 			if tc.flip {
 				// Mirrored about the pivot: put it on the right edge, so the
 				// canvas still covers x 10..18.
 				q.At(0).Origin = gfx.Vec2{X: 1}
 			}
-			r.Draw(dst, &q, &Camera{Pos: gfx.Vec2{X: 16, Y: 16}, PrevPos: gfx.Vec2{X: 16, Y: 16}}, 1)
+			r.Draw(dst, &q, &Camera{Pos: gfx.Vec2{X: 16, Y: 16}}, 1)
 			if got := pixel(dst, tc.red, 12); got.R != 255 || got.A != 255 {
 				t.Errorf("pixel %d,12 = %v, want red", tc.red, got)
 			}
@@ -84,7 +84,7 @@ func TestDrawCanvasShader(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dst := newTarget(16, 16)
 			var q Queue
-			q.Push(Item{Kind: KindCanvas, Canvas: id, Space: ScreenSpace, Pos: gfx.Vec2{X: 4, Y: 4}, PrevPos: gfx.Vec2{X: 4, Y: 4},
+			q.Push(Item{Kind: KindCanvas, Canvas: id, Space: ScreenSpace, Pos: gfx.Vec2{X: 4, Y: 4},
 				Scale: gfx.Vec2{X: 1, Y: 1}, Shader: tc.shader, Params: tc.params})
 			r.Draw(dst, &q, &Camera{}, 1)
 			if got := pixel(dst, 5, 5); got != tc.want {

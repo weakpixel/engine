@@ -262,7 +262,7 @@ const (
 // moveTo puts the dragged objects where the cursor at the world position
 // cur takes them: start plus the movement since the grab, on the allowed
 // axes. The grabbed object is rounded to the snap grid unless Alt is held,
-// and the others keep their offset to it. PrevPos moves with Pos, so the
+// and the others keep their offset to it. Transform.Prev moves with Pos, so the
 // paused frame shows the new place without blending.
 func (s *Session) moveTo(cur gfx.Vec2) {
 	ms := &s.mouse
@@ -290,7 +290,7 @@ func (s *Session) moveTo(cur gfx.Vec2) {
 			continue
 		}
 		if p := it.start.Add(delta); p != t.Pos {
-			t.PrevPos = t.PrevPos.Add(p.Sub(t.Pos))
+			t.Prev.Pos = t.Prev.Pos.Add(p.Sub(t.Pos))
 			t.Pos = p
 			s.dragged(it.id)
 		}

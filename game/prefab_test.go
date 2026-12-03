@@ -64,7 +64,7 @@ func TestLevelWithPrefabs(t *testing.T) {
 	prefabs := e.Stores().Prefabs()
 	h := prefab.Load(l.Scope(), "prefabs/box.prefab.json")
 	at := gfx.Vec2{X: 7, Y: 8}
-	spawned := prefabs.Spawn(h, gfx.Transform{Pos: at, PrevPos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
+	spawned := prefabs.Spawn(h, gfx.Transform{Pos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
 	if key, _ := god.PrefabOf(w, spawned); key != "prefabs/box.prefab.json" {
 		t.Errorf("PrefabOf(spawned) = %q", key)
 	}
@@ -145,8 +145,8 @@ func TestLevelWithMultiObjectPrefab(t *testing.T) {
 		t.Fatalf("objects = %+v", l.Objects())
 	}
 	for id, want := range map[string]float32{"k1": 100, "k1/sword": 107, "torch": 112} {
-		if tr := ecs.GetComp[gfx.Transform](w, byID[id]); tr.Pos.X != want || tr.PrevPos.X != want {
-			t.Errorf("%s: Pos/PrevPos = %v/%v, want %v", id, tr.Pos.X, tr.PrevPos.X, want)
+		if tr := ecs.GetComp[gfx.Transform](w, byID[id]); tr.Pos.X != want || tr.PrevPose().Pos.X != want {
+			t.Errorf("%s: Pos/PrevPose = %v/%v, want %v", id, tr.Pos.X, tr.PrevPose().Pos.X, want)
 		}
 	}
 

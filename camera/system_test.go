@@ -41,17 +41,17 @@ func newScene(t *testing.T, rig *Rig) *scene {
 
 // spawn creates a target at pos.
 func (s *scene) spawn(pos gfx.Vec2, t Target) ecs.Entity {
-	return ecs.NewEntity2(s.w, t, gfx.Transform{Pos: pos, PrevPos: pos})
+	return ecs.NewEntity2(s.w, t, gfx.Transform{Pos: pos})
 }
 
 // move sets e's position for the next tick (Pos only; tick snapshots).
 func (s *scene) move(e ecs.Entity, pos gfx.Vec2) { ecs.GetComp[gfx.Transform](s.w, e).Pos = pos }
 
 func (s *scene) tick() {
-	s.cam.PrevPos = s.cam.Pos
+	s.cam.Snapshot()
 	s.sys.Run(s.ctx)
 	for _, c := range ecs.NewView1[gfx.Transform](s.w).Each() {
-		c.PrevPos = c.Pos
+		c.Snapshot()
 	}
 }
 
@@ -117,13 +117,13 @@ func TestSystemPicksTarget(t *testing.T) {
 }
 
 func TestSystemSnap(t *testing.T) {
-	t.Run("first target snaps and sets PrevPos", func(t *testing.T) {
+	t.Run("first target snaps and clears Prev", func(t *testing.T) {
 		s := newScene(t, &Rig{Mode: FollowSmooth})
 		s.tick()
 		s.spawn(vec(300, 200), Target{})
 		s.tick()
-		if s.cam.Pos != vec(300, 200) || s.cam.PrevPos != s.cam.Pos {
-			t.Errorf("Pos %v PrevPos %v, want both on the target", s.cam.Pos, s.cam.PrevPos)
+		if s.cam.Pos != vec(300, 200) || s.cam.Prev.Set {
+			t.Errorf("Pos %v Prev %+v, want on the target with no previous view", s.cam.Pos, s.cam.Prev)
 		}
 	})
 	t.Run("target returns after an absence", func(t *testing.T) {
@@ -134,8 +134,8 @@ func TestSystemSnap(t *testing.T) {
 		s.tick()
 		s.spawn(vec(900, 0), Target{})
 		s.tick()
-		if s.cam.Pos != vec(900, 0) || s.cam.PrevPos != s.cam.Pos {
-			t.Errorf("Pos %v PrevPos %v, want a snap to the new target", s.cam.Pos, s.cam.PrevPos)
+		if s.cam.Pos != vec(900, 0) || s.cam.Prev.Set {
+			t.Errorf("Pos %v Prev %+v, want a snap to the new target", s.cam.Pos, s.cam.Prev)
 		}
 	})
 	t.Run("target switch does not snap", func(t *testing.T) {
@@ -163,9 +163,9 @@ func TestSystemSnap(t *testing.T) {
 		s.rig.Snap()
 		s.tick()
 		st := s.rig.state
-		if s.cam.Pos != vec(5000, 5000) || s.cam.PrevPos != s.cam.Pos ||
+		if s.cam.Pos != vec(5000, 5000) || s.cam.Prev.Set ||
 			st.vel != (gfx.Vec2{}) || st.look != (gfx.Vec2{}) || st.window != vec(5000, 5000) || st.snap {
-			t.Errorf("after Snap: cam %v/%v state %+v", s.cam.Pos, s.cam.PrevPos, st)
+			t.Errorf("after Snap: cam %v/%+v state %+v", s.cam.Pos, s.cam.Prev, st)
 		}
 	})
 	t.Run("TeleportDistance", func(t *testing.T) {
@@ -179,8 +179,8 @@ func TestSystemSnap(t *testing.T) {
 		}
 		s.move(e, vec(1000, 0))
 		s.tick()
-		if s.cam.Pos != vec(1000, 0) || s.cam.PrevPos != s.cam.Pos {
-			t.Errorf("a long move did not snap: %v / %v", s.cam.Pos, s.cam.PrevPos)
+		if s.cam.Pos != vec(1000, 0) || s.cam.Prev.Set {
+			t.Errorf("a long move did not snap: %v / %+v", s.cam.Pos, s.cam.Prev)
 		}
 	})
 }

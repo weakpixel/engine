@@ -91,10 +91,14 @@ type Item struct {
 	// Sprite is the image for KindSprite. The zero handle draws the
 	// placeholder.
 	Sprite gfx.SpriteHandle
-	// Pos is the position at the current tick, PrevPos at the previous one.
-	// The Renderer blends them by the draw alpha. For ScreenSpace items they
-	// are logical screen pixels.
-	Pos, PrevPos gfx.Vec2
+	// Pos is the position at the current tick. For ScreenSpace items it is
+	// in logical screen pixels.
+	Pos gfx.Vec2
+	// PrevPos is the position at the previous tick, used when HasPrev is
+	// set: the Renderer blends it to Pos by the draw alpha. Rotation and
+	// scale do not blend; they keep the item small for the copy loops of
+	// extract and sort.
+	PrevPos gfx.Vec2
 	// Rot is the rotation in radians.
 	Rot float32
 	// Scale multiplies the size. Extract resolves the "zero means 1" rule,
@@ -107,6 +111,10 @@ type Item struct {
 	// Tile repeats the edges and center of a KindNineSlice item instead of
 	// stretching them.
 	Tile bool
+	// HasPrev reports whether PrevPos is set. Without it the item is drawn
+	// at Pos for every alpha, as static items should be; see
+	// [Item.MovedFrom]. It sits in padding, so it costs no size.
+	HasPrev bool
 
 	// Size is the rect size, the line end offset, in X the circle radius, or
 	// the size of a KindNineSlice panel (zero is the image's own size).
@@ -151,4 +159,18 @@ type Item struct {
 	// holding a string here is fine.
 	Text string
 	Font gfx.FontHandle
+}
+
+// MovedFrom sets the position at the previous tick: the Renderer blends p
+// to Pos.
+func (it *Item) MovedFrom(p gfx.Vec2) { it.PrevPos, it.HasPrev = p, true }
+
+// at returns the item's placement at alpha a in [0,1]: the position blended
+// from PrevPos when HasPrev is set, rotation and scale as they are.
+func (it *Item) at(a float32) transform {
+	pos := it.Pos
+	if it.HasPrev && a < 1 {
+		pos = it.PrevPos.Lerp(it.Pos, a)
+	}
+	return transform{pos: pos, rot: it.Rot, scale: it.Scale}
 }

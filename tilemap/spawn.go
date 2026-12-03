@@ -86,8 +86,7 @@ func spawnMap(w *ecs.World, m *Map, h MapHandle, opts SpawnOptions, out []ecs.En
 			continue
 		}
 		e := ecs.NewEntity2(w,
-			// PrevPos = Pos, so a layer spawned mid-tick does not slide in.
-			gfx.Transform{Pos: opts.Pos, PrevPos: opts.Pos},
+			gfx.Transform{Pos: opts.Pos},
 			TileLayer{Map: h, Index: int32(i), Layer: layer, Hidden: !l.Visible, Tint: withOpacity(l.Tint, l.Opacity),
 				Shader: l.Shader, Params: l.Params, Chunked: opts.Chunked && l.Kind == Tiles,
 				follow: true, srcShader: l.Shader, srcParams: l.Params})

@@ -297,7 +297,7 @@ func (s *Shell) Tick(e *game.Engine) game.TickMode {
 		}
 		s.cfg.Tool.Update(s)
 	}
-	cam.PrevPos = cam.Pos // the camera jumps; no blending between ticks
+	cam.Jump() // the camera jumps; no blending between ticks
 	if sy, ok := s.cfg.Tool.(Syncer); ok {
 		sy.Sync(s)
 	}

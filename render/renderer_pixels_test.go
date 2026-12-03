@@ -32,7 +32,7 @@ func TestDrawSpriteInterpolation(t *testing.T) {
 		alpha float64
 		wantX int
 	}{
-		{"alpha 0 draws at PrevPos", 0, 10},
+		{"alpha 0 draws at the previous position", 0, 10},
 		{"alpha 1 draws at Pos", 1, 30},
 		{"alpha 0.5 draws between", 0.5, 20},
 	}
@@ -60,7 +60,7 @@ func TestDrawWorldSpaceUsesCamera(t *testing.T) {
 	var q Queue
 	q.Sprite(0, id, gfx.Vec2{X: 100, Y: 100}, gfx.Vec2{X: 100, Y: 100}).Origin = topLeft
 	// The camera looks at the sprite, so it is drawn at the screen center.
-	r.Draw(dst, &q, &Camera{Pos: gfx.Vec2{X: 100, Y: 100}, PrevPos: gfx.Vec2{X: 100, Y: 100}}, 1)
+	r.Draw(dst, &q, &Camera{Pos: gfx.Vec2{X: 100, Y: 100}}, 1)
 	if got := pixel(dst, 32, 32); got.R != 255 {
 		t.Fatalf("center pixel = %v, want red", got)
 	}
@@ -76,11 +76,11 @@ func TestDrawTintAndShapes(t *testing.T) {
 	q.Sprite(0, id, gfx.Vec2{X: 2, Y: 2}, gfx.Vec2{X: 2, Y: 2}).Space = ScreenSpace
 	q.At(0).Origin = topLeft
 	q.At(0).Color = gfx.RGBA(0, 255, 0, 255) // red sprite * green tint = black
-	q.Push(Item{Kind: KindRect, Space: ScreenSpace, Pos: gfx.Vec2{X: 20, Y: 20}, PrevPos: gfx.Vec2{X: 20, Y: 20},
+	q.Push(Item{Kind: KindRect, Space: ScreenSpace, Pos: gfx.Vec2{X: 20, Y: 20},
 		Scale: gfx.Vec2{X: 1, Y: 1}, Size: gfx.Vec2{X: 10, Y: 10}})
-	q.Push(Item{Kind: KindLine, Space: ScreenSpace, Pos: gfx.Vec2{X: 40, Y: 40}, PrevPos: gfx.Vec2{X: 40, Y: 40},
+	q.Push(Item{Kind: KindLine, Space: ScreenSpace, Pos: gfx.Vec2{X: 40, Y: 40},
 		Scale: gfx.Vec2{X: 1, Y: 1}, Size: gfx.Vec2{X: 10, Y: 0}})
-	q.Push(Item{Kind: KindCircle, Space: ScreenSpace, Pos: gfx.Vec2{X: 15, Y: 45}, PrevPos: gfx.Vec2{X: 15, Y: 45},
+	q.Push(Item{Kind: KindCircle, Space: ScreenSpace, Pos: gfx.Vec2{X: 15, Y: 45},
 		Scale: gfx.Vec2{X: 1, Y: 1}, Size: gfx.Vec2{X: 8}})
 	r.Draw(dst, &q, &Camera{}, 1)
 

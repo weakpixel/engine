@@ -143,7 +143,7 @@ func (c *Canvases) Paint(id CanvasID, q *Queue) {
 	// A camera centered on the canvas maps world pixels to canvas pixels one
 	// to one. It is a field so that passing its address does not allocate.
 	center := imageCenter(s.size.X, s.size.Y)
-	c.cam = Camera{Pos: center, PrevPos: center}
+	c.cam = Camera{Pos: center}
 	s.img.Clear()
 	c.painter.Draw(s.img, q, &c.cam, 1)
 }

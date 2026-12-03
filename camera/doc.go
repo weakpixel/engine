@@ -12,7 +12,7 @@
 //
 // game.Engine runs the System first in its camera stage and owns the Rig
 // (Config.CameraRig, Engine.CameraRig). Without a game.Engine, add the
-// System to a schedule after a step that copies Camera.PrevPos = Camera.Pos;
+// System to a schedule after a step that calls Camera.Snapshot;
 // see doc/guide/engine/camera.md.
 //
 // The package imports ecs, ecs/system, gfx, render and extract, never game.

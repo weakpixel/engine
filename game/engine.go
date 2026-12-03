@@ -356,7 +356,7 @@ func (e *Engine) Audio() *sound.AudioSystem { return e.audio }
 func (e *Engine) SampleRate() int { return e.sampleRate }
 
 // Camera returns the camera. Mutate it from [StageCamera] systems; the
-// engine snapshots Pos into PrevPos at the start of every tick.
+// engine records its view in Camera.Prev at the start of every tick.
 func (e *Engine) Camera() *render.Camera { return e.camera }
 
 // CameraRig returns the follow-camera configuration, initially
@@ -649,7 +649,7 @@ func (e *Engine) Draw(screen *ebiten.Image) {
 // given alpha: the simulation time elapsed after all Updates so far, moved
 // back by the part of the last (scaled) tick that alpha has not reached yet. At
 // alpha 0 it is the time of the previous tick, at alpha 1 the time of the
-// last one, matching how entities interpolate PrevPos to Pos. So Time stops
+// last one, matching how entities interpolate their previous pose to the current one. So Time stops
 // when the game stops updating (paused window, Termination) and does not
 // jump with frame rate changes. It is never negative.
 func shaderTime(elapsed, tick time.Duration, alpha float64) time.Duration {

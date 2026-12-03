@@ -11,7 +11,7 @@ Each system caches resources in `Init` and pushes `render.Item`s in `Run` (0 all
 | System | Queues | Notes |
 | --- | --- | --- |
 | `NewAssetSystem(w)` | | runs `Server.Update`; publishes `*asset.Events` |
-| `NewSnapshotTransforms(w)` | | `PrevPos = Pos`; **first** stage of the tick. Use `.Run` |
+| `NewSnapshotTransforms(w)` | | `Transform.Snapshot` for every entity; **first** stage of the tick. Use `.Run` |
 | `ResetQueue` | | empties the queue; plain func |
 | `tilemap.NewTilemapExtract(w)` | world tiles | `tilemap.TileLayer`: one item per visible cell, or per visible chunk of a `Chunked` layer, culled, parallax, animated tiles; **before** `SpriteExtract` ([tilemaps.md](tilemaps.md)) |
 | `NewSpriteExtract(w)` | world sprites | culled against the camera (counted in `Queue.Culled`); skips `Hidden`; field `Margin` |
@@ -36,7 +36,7 @@ s.AddRunner(sprites, extract.NewLabelExtract(w))
 4. Add an extract test and a check in `TestTickNoAllocs` (`extract`).
 
 ```go
-q.Push(render.Item{Kind: render.KindRect, Space: render.WorldSpace, Pos: p, PrevPos: p,
+q.Push(render.Item{Kind: render.KindRect, Space: render.WorldSpace, Pos: p,
 	Size: gfx.Vec2{X: 10, Y: 10}, Color: gfx.RGBA(255, 0, 0, 255)})
 ```
 
@@ -63,20 +63,21 @@ A plain value you write each tick; the renderer reads a copy. To follow an entit
 
 ```go
 cam := &render.Camera{Zoom: 2, Pos: gfx.Vec2{X: 400, Y: 300}}
-// in your camera system, BEFORE moving it:
-cam.PrevPos = cam.Pos
+// first in the tick, BEFORE moving it:
+cam.Snapshot()
 cam.Pos = target
 ```
 
 | Field | |
 | --- | --- |
-| `Pos` / `PrevPos` | world point at the viewport center |
+| `Pos` | world point at the viewport center |
+| `Prev` | the view (`Pos`, `Zoom`, `Rotation`) at the previous tick, a `render.CameraPose`; zero = none (no blending) |
 | `Zoom` | world units to pixels; 0 = 1 |
 | `Rotation` | radians, clockwise |
 | `Viewport` | screen region to draw into; zero = whole screen |
 | `PixelSnap` | round the drawn view to whole pixels; for pixel art, see [Pixel-perfect pixel art](#pixel-perfect-pixel-art) |
 
-Methods (all take the logical screen size, `image.Point`, except `At`): `WorldToScreen`, `ScreenToWorld` (mouse picking), `WorldBounds` (the view at `Pos`), `DrawBounds` (culling: the union of the views at `PrevPos` and `Pos`, which covers every frame drawn during the tick), `ViewportRect`, `At(alpha)` (blended copy). With `PixelSnap`, `WorldToScreen`, `ScreenToWorld`, `WorldBounds` and `DrawBounds` use the rounded view, so picking and culling match the drawn pixels.
+Methods (all take the logical screen size, `image.Point`, except `At`): `WorldToScreen`, `ScreenToWorld` (mouse picking), `WorldBounds` (the view at `Pos`), `DrawBounds` (culling: the union of the previous and the current view, which covers every frame drawn during the tick), `ViewportRect`, `At(alpha)` (blended copy), `Snapshot` (record the view in `Prev`), `Jump` (clear `Prev`, for cuts), `PrevPose`. With `PixelSnap`, `WorldToScreen`, `ScreenToWorld`, `WorldBounds` and `DrawBounds` use the rounded view, so picking and culling match the drawn pixels.
 
 ```go
 mouse := cam.ScreenToWorld(gfx.Vec2{X: float32(mx), Y: float32(my)}, screen.Size)
@@ -92,13 +93,13 @@ Nearest-neighbour sprites at a fractional `Zoom` draw some texels one pixel wide
 
 ## Interpolation
 
-The simulation runs at a fixed TPS; `Draw` at the display rate. Items and the camera carry `PrevPos` and `Pos`, and the renderer draws at `PrevPos.Lerp(Pos, alpha)`.
+The simulation runs at a fixed TPS; `Draw` at the display rate. Items carry their previous position in `Item.PrevPos` (used when `HasPrev` is set) and the camera its previous view in `Camera.Prev`, and the renderer blends them to the current ones by `alpha`: positions and zoom linearly, the camera rotation along the shorter arc. Item rotation and scale do not blend; they step at the tick rate. An item without `HasPrev`, and a camera with a zero `Prev`, are drawn as they are.
 
-- `SnapshotTransforms` must be the first stage.
-- A camera system must copy `PrevPos = Pos` before moving.
-- Spawn entities from code with `PrevPos = Pos`. Objects decoded from levels, prefabs and scripts already start that way; `PrevPos` is runtime state and never in a file.
+- `SnapshotTransforms` and `Camera.Snapshot` must run in the first stage.
+- Entities need no setup: a new `Transform` has no previous pose, so it is drawn where it is. Use `Transform.Teleport` to place an entity without blending, and `Camera.Jump` for a camera cut.
+- An extract system that queues a moving item sets its previous position with `Item.MovedFrom(prevPos)` (or `PrevPos` and `HasPrev`); a static item leaves `HasPrev` unset.
 - With `Camera.PixelSnap`, the blended camera is rounded after blending, once per frame. Rounding `Pos` in the tick would not help: blending two rounded positions gives a sub-pixel position again.
-- Extract systems cull against `Camera.DrawBounds`, the views at both `PrevPos` and `Pos`, so the trailing screen edge isn't missing anything while the camera moves.
+- Extract systems cull against `Camera.DrawBounds`, the previous and the current view, so the trailing screen edge isn't missing anything while the camera moves or zooms.
 
 ## Layout
 
@@ -146,7 +147,7 @@ r.SetCanvases(canvases)
 
 id := canvases.New(256, 256)  // transparent; reuses a freed image of that size
 canvases.Paint(id, &paintQueue) // clears it, draws the queue now, unsorted; (0,0) is the top-left corner
-q.Push(render.Item{Kind: render.KindCanvas, Canvas: id, Pos: p, PrevPos: p, Scale: gfx.Vec2{X: 1, Y: 1}})
+q.Push(render.Item{Kind: render.KindCanvas, Canvas: id, Pos: p, Scale: gfx.Vec2{X: 1, Y: 1}})
 canvases.Free(id)               // the ID and its copies go stale
 ```
 
@@ -297,12 +298,12 @@ The full wiring is compiled in [extract/example_test.go](../../../extract/exampl
 Schedule order matters:
 
 1. `assets`: `extract.AssetSystem` commits loaded assets (first).
-2. `pre`: `SnapshotTransforms` copies `Pos` to `PrevPos` (before anything moves).
+2. `pre`: `SnapshotTransforms` records every Transform's pose in `Prev`, and `cam.Snapshot()` the camera's view (before anything moves).
 3. your input, simulation, animation (`anim.AnimationSystem`) and camera systems.
 4. `ResetQueue`, then the extract systems.
 5. `SortQueue` (last).
 
-`Draw` blends `PrevPos` to `Pos` by `alpha`, so a 60 TPS simulation looks smooth at any refresh rate. See [Interpolation](#interpolation).
+`Draw` blends the previous pose to the current one by `alpha`, so a 60 TPS simulation looks smooth at any refresh rate. See [Interpolation](#interpolation).
 
 ### Resources
 

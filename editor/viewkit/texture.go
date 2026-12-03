@@ -96,7 +96,7 @@ func (t *Texture) Sync(s *toolshell.Shell) {
 		return // nothing of the texture is on screen
 	}
 	p := lo.Add(hi).Mul(0.5)
-	tr.Pos, tr.PrevPos = p, p
+	tr.Teleport(p)
 	// A zero Origin means the default pivot, so keep it just above zero.
 	sp.Origin = gfx.Vec2{X: max(p.X/size.X, cornerOrigin.X), Y: max(p.Y/size.Y, cornerOrigin.Y)}
 }

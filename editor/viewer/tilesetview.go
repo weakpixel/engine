@@ -106,7 +106,7 @@ func (v *tilesetView) spawn() {
 		// The engine culls a sprite by its position: the center keeps a
 		// half visible tile.
 		pos := v.cellOrigin(id).Add(t.Size.Mul(0.5))
-		en := ecs.NewEntity2(w, gfx.Transform{Pos: pos, PrevPos: pos}, gfx.Sprite{ID: t.Sprite})
+		en := ecs.NewEntity2(w, gfx.Transform{Pos: pos}, gfx.Sprite{ID: t.Sprite})
 		v.tiles = append(v.tiles, tileEntity{id: id, entity: en})
 	}
 	v.version = v.tilesetVersion()

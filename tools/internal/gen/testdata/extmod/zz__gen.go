@@ -25,7 +25,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Pos](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"PrevPos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Set":{"type":"boolean"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "gfx",
 		Name:      "Transform",

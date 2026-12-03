@@ -152,14 +152,14 @@ func TestSystemShake(t *testing.T) {
 			}
 		}
 	})
-	t.Run("snap keeps the shake and PrevPos", func(t *testing.T) {
+	t.Run("snap keeps the shake and clears Prev", func(t *testing.T) {
 		s := newScene(t, &Rig{})
 		s.rig.AddTrauma(1)
 		s.ctx.Time.Delta = 70 * time.Millisecond // noise time 1.4: off the lattice, where it is 0
 		s.spawn(vec(10, 10), Target{})
 		s.tick() // first tick with a target snaps
-		if s.cam.PrevPos != s.cam.Pos || s.cam.Pos == vec(10, 10) {
-			t.Errorf("snap: Pos %v PrevPos %v, want equal and shaken", s.cam.Pos, s.cam.PrevPos)
+		if s.cam.Prev.Set || s.cam.Pos == vec(10, 10) {
+			t.Errorf("snap: Pos %v Prev %+v, want no previous view and shaken", s.cam.Pos, s.cam.Prev)
 		}
 		if s.rig.Trauma() == 0 {
 			t.Error("the snap stopped the shake")

@@ -841,27 +841,13 @@ func extraComponent(rc ComponentSchema) Component {
 	return Component{Group: rc.Group, Name: rc.Name, Optional: true, RuntimeID: rc.RuntimeID, Schema: rc.Schema, Decode: rc.Decode, Doc: rc.Doc}
 }
 
-// DecodeFunc returns a Component.Decode for component type T. When *T is an
-// [AfterDecoder], its AfterDecode runs on every decoded value.
+// DecodeFunc returns a Component.Decode for component type T.
 func DecodeFunc[T any]() func(json.RawMessage) (any, error) {
 	return func(raw json.RawMessage) (any, error) {
 		var v T
 		if err := json.Unmarshal(raw, &v); err != nil {
 			return nil, err
 		}
-		if d, ok := any(&v).(AfterDecoder); ok {
-			d.AfterDecode()
-		}
 		return v, nil
 	}
-}
-
-// AfterDecoder is implemented by a component type (on its pointer) that sets
-// runtime state from authored data after decoding: gfx.Transform starts its
-// PrevPos at Pos, so an object decoded from a level, a prefab or a script is
-// not interpolated from the origin on its first frame. AfterDecode runs on
-// every value [DecodeFunc] decodes, including the zero value decoded from
-// null, and must not fail.
-type AfterDecoder interface {
-	AfterDecode()
 }

@@ -80,7 +80,7 @@ Decisions:
 - **Callbacks after the pools.**
   `OnDone`, sequence release and `DespawnOnDone` are queued in a reused slice and run after every pool has run, so a callback can start and kill tweens safely.
 - **Schedule slot.**
-  `tween.System` runs first in the camera stage: tweens started in `simulate` run in the same tick, the follow camera sees the result, `PrevPos` was snapshotted before, and the gated stage stops tweens under `TickPause`.
+  `tween.System` runs first in the camera stage: tweens started in `simulate` run in the same tick, the follow camera sees the result, `Transform.Prev` was recorded before, and the gated stage stops tweens under `TickPause`.
   The editor's Stop clears them.
   Tweens advance by the game clock's delta, unscaled ones by the real tick ([time.md](time.md)).
 

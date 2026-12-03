@@ -30,9 +30,11 @@ func (r *Rooms) checkExits() {
 			fire := false
 			switch ex.Trigger {
 			case OnEnter:
-				// PrevPos is the position before this tick's systems ran
-				// (the engine snapshots it), so this is the entering edge.
-				fire = !area.Contains(t.PrevPos)
+				// PrevPose is the position before this tick's systems ran
+				// (the engine snapshots it), so this is the entering edge. A
+				// traveler created or teleported this tick has no previous
+				// position and does not fire.
+				fire = !area.Contains(t.PrevPose().Pos)
 			case OnAction:
 				fire = r.pressed(en, ex.Action)
 			}

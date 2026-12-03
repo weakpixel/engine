@@ -315,7 +315,7 @@ func (t *Tool) pos() gfx.Vec2 {
 // is never written to the file.
 func (t *Tool) moveEmitter(p gfx.Vec2) {
 	if tr := ecs.GetCompOrNil[gfx.Transform](t.shell.Engine().World(), t.effect); tr != nil {
-		tr.Pos, tr.PrevPos = p, p
+		tr.Teleport(p)
 	}
 }
 
@@ -409,7 +409,8 @@ func (t *Tool) syncBackground(s *toolshell.Shell) {
 			period := 2 * checkerCell * scale // two cells make one repeat of the pattern
 			at := gfx.Vec2{X: float32(math.Round(float64(cam.Pos.X/period))) * period, Y: float32(math.Round(float64(cam.Pos.Y/period))) * period}
 			if tr := ecs.GetCompOrNil[gfx.Transform](w, t.checker); tr != nil {
-				tr.Pos, tr.PrevPos, tr.Scale = at, at, gfx.Vec2{X: scale, Y: scale}
+				tr.Teleport(at)
+				tr.Scale = gfx.Vec2{X: scale, Y: scale}
 			}
 		}
 	}

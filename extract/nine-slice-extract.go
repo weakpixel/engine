@@ -104,7 +104,7 @@ func reach(t *gfx.Transform, ns *gfx.NineSlice) float32 {
 func pushNineSlice(q *render.Queue, space render.Space, t *gfx.Transform, ns *gfx.NineSlice, sortY float32) {
 	q.Push(render.Item{
 		Kind: render.KindNineSlice, Space: space, Layer: ns.Layer, SortY: sortY,
-		Sprite: ns.ID, Pos: t.Pos, PrevPos: t.PrevPos,
+		Sprite: ns.ID, Pos: t.Pos, PrevPos: t.Prev.Pos, HasPrev: t.Prev.Set,
 		Rot: t.Rot, Scale: scaleOrOne(t.Scale), Origin: ns.Origin,
 		Size: ns.Size, Insets: ns.Insets, Tile: ns.Tile,
 		Color: ns.Tint, Blend: render.Blend(ns.Blend),

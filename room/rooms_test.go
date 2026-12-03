@@ -85,6 +85,7 @@ type env struct {
 	hero    ecs.Entity
 	src     *input.ManualSource
 	walkTo  *gfx.Vec2 // where the walk system moves the hero next
+	sim     func()    // run by the walk system each tick, when set
 	errs    []error
 	entered []Entered
 }
@@ -115,6 +116,9 @@ func newEnv(t *testing.T, cfg Config) *env {
 			ecs.GetComp[gfx.Transform](en.e.World(), en.hero).Pos = *en.walkTo
 			en.walkTo = nil
 		}
+		if en.sim != nil {
+			en.sim()
+		}
 	})
 	return en
 }
@@ -142,7 +146,7 @@ func (en *env) idle(t *testing.T) {
 func (en *env) pos() gfx.Vec2 { return ecs.GetComp[gfx.Transform](en.e.World(), en.hero).Pos }
 
 // walk makes the walk system move the hero to p in the next tick, as a
-// game system would: PrevPos keeps where it was before.
+// game system would: its previous pose keeps where it was before.
 func (en *env) walk(p gfx.Vec2) { en.walkTo = &p }
 
 // start enters room a at "start".
@@ -227,6 +231,37 @@ func TestWalkIntoExit(t *testing.T) {
 	}
 	if len(en.errs) != 0 {
 		t.Fatal(en.errs)
+	}
+}
+
+// TestSpawnInsideExitDoesNotFire: a traveler created by code inside an
+// OnEnter exit, after the tick's snapshot, has no previous position, so it
+// has not walked in and the exit stays quiet; walking out and back in fires.
+func TestSpawnInsideExitDoesNotFire(t *testing.T) {
+	en := newEnv(t, Config{})
+	en.start(t)
+	w := en.e.World()
+	var late ecs.Entity
+	var to *gfx.Vec2 // where the late traveler walks next, inside the tick
+	en.sim = func() {
+		switch {
+		case late == (ecs.Entity{}):
+			late = ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: 105, Y: 5}}, Traveler{})
+		case to != nil:
+			ecs.GetComp[gfx.Transform](w, late).Pos = *to
+			to = nil
+		}
+	}
+	en.update(t, 3)
+	if en.rooms.Busy() || en.rooms.Room() != "a/a" {
+		t.Fatal("a traveler spawned inside the exit fired it")
+	}
+	to = &gfx.Vec2{X: 50, Y: 5}
+	en.update(t, 1)
+	to = &gfx.Vec2{X: 105, Y: 5}
+	en.update(t, 1)
+	if !en.rooms.Busy() {
+		t.Fatal("walking back into the exit did not fire it")
 	}
 }
 

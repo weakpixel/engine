@@ -7,7 +7,7 @@
 //	h := prefab.Load(level.Scope(), "global/prefabs/goblin.prefab.json")
 //	...
 //	if prefabs.Ready(h) {
-//		prefabs.Spawn(h, gfx.Transform{Pos: at, PrevPos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
+//		prefabs.Spawn(h, gfx.Transform{Pos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
 //	}
 //
 // A prefab file may hold several objects: a root plus parts attached to it

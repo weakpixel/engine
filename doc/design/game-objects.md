@@ -112,7 +112,7 @@ Components merge by `group:name` and objects by `group:class`; identical definit
   Unknown properties, wrong types and runtime properties stay errors, because `Validate` runs before `Fill`, so typos are still caught.
   `EncodeComponent` stays complete, since the editor bridge sends its output to the hosts as the value to show; only what is written to a file is pruned.
   There is no `+game:required` marker, because no engine field needs one; `TypeSchema.Required` stays for hand-written schemas.
-  Runtime state derived from authored data is set after decoding by `god.AfterDecoder` (`gfx.Transform` starts `PrevPos` at `Pos`), so it never needs to be in a file.
+  Runtime state has a zero value that is correct for a freshly decoded object (`gfx.Transform.Prev` zero means "no previous pose"), so it never needs to be in a file.
   Runtime spawning takes another path: `Bind` decodes the expanded components once, and `BoundPrefab.Spawn` copies the boxed values into `NewEntity` through a reused scratch slice (0 allocs), matching overrides by `reflect.Type` (an override of a registered type outside the prefab is looked up once and cached).
   `PrefabInstance` is an interned 4-byte tag like `ObjectClass`.
   Prefabs are found through a `PrefabSource` world resource; the engine's (`prefab`) serves prefab assets, whose base (for variants) is an asset dependency and whose art is held by a scope the prefab owns.

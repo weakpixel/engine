@@ -104,14 +104,13 @@ func (s *AssetSystem) Run(ctx *system.Context) {
 	}
 }
 
-// SnapshotTransforms copies Transform.Pos to Transform.PrevPos for every
-// entity, so the renderer can interpolate the movement of the tick that
-// follows. It must run before any system that moves entities: the first
-// stage of the tick.
+// SnapshotTransforms records the pose of every Transform in its Prev
+// (Transform.Snapshot), so the renderer can interpolate the movement of the
+// tick that follows. It must run before any system that moves entities: the
+// first stage of the tick.
 //
-// An entity created after this system ran in a tick has PrevPos zero until
-// the next tick, and is drawn sliding in from the origin for one frame.
-// Spawn entities with PrevPos set to Pos to avoid it.
+// An entity created after this system ran in a tick has no Prev until the
+// next tick, and is drawn at its current pose meanwhile.
 type SnapshotTransforms struct {
 	view ecs.View1[gfx.Transform]
 }
@@ -124,7 +123,7 @@ func NewSnapshotTransforms(w *ecs.World) *SnapshotTransforms {
 // Run implements system.Runner.
 func (s *SnapshotTransforms) Run(ctx *system.Context) {
 	for _, t := range s.view.Each() {
-		t.PrevPos = t.Pos
+		t.Snapshot()
 	}
 }
 

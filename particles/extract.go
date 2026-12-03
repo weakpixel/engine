@@ -76,7 +76,7 @@ func (x *Extract) queueLane(l *lane, em *fxfile.Emitter, sprite gfx.SpriteHandle
 	// interpolation blends along with the emitter itself.
 	var off, prevOff gfx.Vec2
 	if em.Local {
-		off, prevOff = t.Pos, t.PrevPos
+		off, prevOff = t.Pos, t.PrevPose().Pos
 	}
 	blend := render.Blend(em.Blend)
 	for i := range l.ps {
@@ -94,7 +94,7 @@ func (x *Extract) queueLane(l *lane, em *fxfile.Emitter, sprite gfx.SpriteHandle
 		s := scaleAt(em, age)
 		x.queue.Push(render.Item{
 			Kind: render.KindSprite, Layer: layer, SortY: pos.Y,
-			Sprite: sprite, Pos: pos, PrevPos: q.PrevPos.Add(prevOff),
+			Sprite: sprite, Pos: pos, PrevPos: q.PrevPos.Add(prevOff), HasPrev: true,
 			Rot: q.Rot, Scale: q.Size.Mul(s),
 			Color: color, Blend: blend,
 			Shader: shader, Params: em.Params,

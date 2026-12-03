@@ -73,7 +73,7 @@ func SpawnPlatformer(e *game.Engine) ecs.Entity {
 	ecs.NewEntity2(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 0, Y: 100}},
 		collision.Collider{Size: gfx.Vec2{X: 320, Y: 16}, Layer: Solid, Static: true})
 	start := gfx.Vec2{X: 40, Y: 60}
-	return ecs.NewEntity5(e.World(), gfx.Transform{Pos: start, PrevPos: start},
+	return ecs.NewEntity5(e.World(), gfx.Transform{Pos: start},
 		// The feet are at Pos: the box is 8 by 16 above it.
 		collision.Collider{Size: gfx.Vec2{X: 8, Y: 16}, Offset: gfx.Vec2{X: -4, Y: -16},
 			Layer: Hero, Mask: collision.LayersOf(Solid)},

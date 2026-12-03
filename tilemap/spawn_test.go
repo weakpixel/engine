@@ -45,7 +45,7 @@ func TestSpawn(t *testing.T) {
 		if l.Name != names[i] || tl.Layer != 3+int16(i) || tl.Map != h {
 			t.Errorf("entity %d: layer %q render layer %d", i, l.Name, tl.Layer)
 		}
-		if trs[i].Pos != pos || trs[i].PrevPos != pos {
+		if trs[i].Pos != pos || trs[i].Prev.Set {
 			t.Errorf("entity %d: transform %+v", i, trs[i])
 		}
 	}

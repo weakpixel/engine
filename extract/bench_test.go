@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/ecs/system"
+	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/gfx"
 )
 
@@ -24,5 +27,20 @@ func BenchmarkExtract(b *testing.B) {
 				s.tick()
 			}
 		})
+	}
+}
+
+// BenchmarkSnapshotTransforms measures the snapshot stage alone: one copy of
+// the pose per Transform.
+func BenchmarkSnapshotTransforms(b *testing.B) {
+	w := ecs.NewWorld()
+	for i := range 10_000 {
+		ecs.NewEntity1(w, gfx.Transform{Pos: gfx.Vec2{X: float32(i)}})
+	}
+	s := extract.NewSnapshotTransforms(w)
+	ctx := &system.Context{World: w}
+	b.ReportAllocs()
+	for b.Loop() {
+		s.Run(ctx)
 	}
 }

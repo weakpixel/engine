@@ -70,7 +70,7 @@ To find stutter, set `Config.FrameLog` to a path, or run any engine game with `W
 | `ticks` | `Update`s that ran since the previous Draw (normally 1 at 60 Hz; 0 or 2+ is a hitch) |
 | `since_update_ms`, `alpha` | Time since the last `Update` ended, and the interpolation alpha the draw used (clamped to 0..1) |
 | `update_ms`, `draw_ms` | CPU time of the last `Update` and of this `Draw` (the render calls only; Ebiten submits the GPU work later) |
-| `cam_x`, `cam_y`, `cam_prev_x`, `cam_prev_y` | The camera's `Pos` and `PrevPos` |
+| `cam_x`, `cam_y`, `cam_prev_x`, `cam_prev_y` | The camera's `Pos` and its position at the start of the tick (`PrevPose().Pos`) |
 | `view_x`, `view_y` | The interpolated camera position the frame was drawn at |
 | `gc` | Number of completed GC cycles (a step between rows is a GC during that frame) |
 | `fps`, `tps` | `ebiten.ActualFPS` and `ebiten.ActualTPS` |

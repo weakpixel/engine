@@ -42,7 +42,7 @@ func TestChunkedQueuesCanvases(t *testing.T) {
 	ecs.GetComp[TileLayer](e.w, es[1]).Tint = gfx.RGBA(255, 0, 0, 128)
 	// The view [224, 288) holds cells 14..17 of both axes: chunks 0 and 1.
 	e.look(gfx.Vec2{X: 256, Y: 256})
-	e.cam.PrevPos = gfx.Vec2{X: 250, Y: 256} // the layers move left by 6
+	e.cam.Prev = render.CameraPose{Pos: gfx.Vec2{X: 250, Y: 256}, Set: true} // no parallax: the layers stay
 	e.run(time.Millisecond)
 
 	items := e.items()
@@ -56,8 +56,8 @@ func TestChunkedQueuesCanvases(t *testing.T) {
 		if it.Kind != render.KindCanvas || it.Canvas.IsZero() {
 			t.Fatalf("item %d is not a canvas: %+v", i, it)
 		}
-		if it.Pos != top || it.PrevPos != top {
-			t.Errorf("item %d at %v (prev %v), want %v", i, it.Pos, it.PrevPos, top)
+		if it.Pos != top || it.HasPrev {
+			t.Errorf("item %d at %v (prev %v), want %v and no previous position", i, it.Pos, it.PrevPos, top)
 		}
 		if want := int16(3 + i/4); it.Layer != want {
 			t.Errorf("item %d layer %d, want %d", i, it.Layer, want)

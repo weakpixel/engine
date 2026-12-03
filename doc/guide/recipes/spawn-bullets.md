@@ -46,8 +46,7 @@ func (s *GunSystem) Run(ctx *system.Context) {
 		gun.wait = gun.Cooldown
 		pos := g.Comp1.Pos
 		// Spawning inside Each would change the view it walks: queue it.
-		// PrevPos = Pos, so the new bullet does not slide in from the origin.
-		ctx.Commands.Spawn(gfx.Transform{Pos: pos, PrevPos: pos}, gfx.Sprite{Layer: 2},
+		ctx.Commands.Spawn(gfx.Transform{Pos: pos}, gfx.Sprite{Layer: 2},
 			Bullet{Vel: gfx.Vec2{X: 240}, Life: time.Second})
 	}
 }
@@ -81,7 +80,7 @@ ecs.NewEntity2(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 10, Y: 20}}, Gun{Cooldo
 How it works:
 
 - `ctx.Commands` queues the spawns and deletes; the schedule applies them after the stage. Changing the world inside `Each` would change the view it walks.
-- A new bullet starts with `PrevPos = Pos`; without it, the renderer blends from the origin for one frame ([interpolation](../engine/rendering.md#interpolation)).
+- A new bullet needs only `Pos`: a new `Transform` has no previous pose, so it is drawn where it spawns ([interpolation](../engine/rendering.md#interpolation)).
 - The bullet's `gfx.Sprite` has no image, so it draws the placeholder. Give it a sprite key with `render.LoadSprite` once, in `Init`.
 - For many bullets that hit things, add a `collision.Collider` and read `collision.Enter` events, as in [hit-reaction.md](hit-reaction.md).
 

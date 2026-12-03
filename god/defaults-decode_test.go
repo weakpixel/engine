@@ -8,16 +8,12 @@ import (
 	"github.com/weakpixel/ecs"
 )
 
-// testMover has a defaulted field, a nested struct with a defaulted leaf and
-// runtime state that AfterDecode derives from authored data.
+// testMover has a defaulted field and a nested struct with a defaulted leaf.
 type testMover struct {
 	Speed float64
 	Scale struct{ X, Y float64 }
 	Hits  int
-	Start float64 `json:"-"`
 }
-
-func (m *testMover) AfterDecode() { m.Start = m.Speed }
 
 var testMoverID = ecs.RegisterComp[testMover]()
 
@@ -55,9 +51,6 @@ func TestDecodeFillsDefaults(t *testing.T) {
 			m := v.(testMover)
 			if m.Speed != tc.speed || m.Scale.X != tc.sx || m.Scale.Y != tc.sy || m.Hits != tc.hits {
 				t.Errorf("decoded %+v", m)
-			}
-			if m.Start != m.Speed {
-				t.Errorf("AfterDecode not run: Start %v, Speed %v", m.Start, m.Speed)
 			}
 		})
 	}

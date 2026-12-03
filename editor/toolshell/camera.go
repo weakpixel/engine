@@ -58,7 +58,7 @@ func FrameRect(cam *render.Camera, r gfx.Rect, screen image.Point, free image.Re
 	cam.Pos = center
 	mid := gfx.Vec2{X: float32(free.Min.X+free.Max.X) / 2, Y: float32(free.Min.Y+free.Max.Y) / 2}
 	cam.Pos = cam.Pos.Add(center.Sub(cam.ScreenToWorld(mid, screen)))
-	cam.PrevPos = cam.Pos
+	cam.Jump()
 }
 
 // cameraInput turns mouse input into camera movement: it remembers the

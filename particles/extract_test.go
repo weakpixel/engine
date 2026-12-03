@@ -50,11 +50,13 @@ func TestExtractLocalFollowsEmitter(t *testing.T) {
 	ctx := ctxOf(w)
 	ent := spawnEmitter(w, fxfile.Emitter{Burst: 1, Local: true, LifeMin: 10, LifeMax: 10})
 	tr := ecs.GetComp[gfx.Transform](w, ent)
-	tr.Pos, tr.PrevPos = gfx.Vec2{X: 10, Y: 20}, gfx.Vec2{X: 9, Y: 19}
+	tr.Pos = gfx.Vec2{X: 9, Y: 19}
+	tr.Snapshot()
+	tr.Pos = gfx.Vec2{X: 10, Y: 20}
 	s.Run(ctx)
 	x.Run(ctx)
 	it := q.At(0)
-	if it.Pos != (gfx.Vec2{X: 10, Y: 20}) || it.PrevPos != (gfx.Vec2{X: 9, Y: 19}) {
+	if it.Pos != (gfx.Vec2{X: 10, Y: 20}) || it.PrevPos != (gfx.Vec2{X: 9, Y: 19}) || !it.HasPrev {
 		t.Fatalf("local item at %+v prev %+v, want the emitter's position", it.Pos, it.PrevPos)
 	}
 }
@@ -115,7 +117,7 @@ func TestExtractScalesWithEmitter(t *testing.T) {
 	ctx := ctxOf(w)
 	ent := spawnEmitter(w, fxfile.Emitter{Burst: 1, Scale: 2, LifeMin: 10, LifeMax: 10})
 	tr := ecs.GetComp[gfx.Transform](w, ent)
-	tr.Pos, tr.PrevPos = gfx.Vec2{X: 10, Y: 10}, gfx.Vec2{X: 10, Y: 10}
+	tr.Teleport(gfx.Vec2{X: 10, Y: 10})
 	tr.Scale = gfx.Vec2{X: 3, Y: -1}
 	s.Run(ctx)
 	x.Run(ctx)

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/xmath"
 )
 
 func near(a, b gfx.Vec2) bool {
@@ -69,7 +70,11 @@ func TestCameraWorldBoundsValues(t *testing.T) {
 }
 
 func TestCameraAt(t *testing.T) {
-	c := Camera{Pos: gfx.Vec2{X: 10}, PrevPos: gfx.Vec2{X: 0}}
+	c := Camera{Pos: gfx.Vec2{X: 10}}
+	if got := c.At(0).Pos.X; got != 10 {
+		t.Fatalf("no previous view: At(0) = %v, want the current 10", got)
+	}
+	c.Prev = CameraPose{Set: true}
 	if got := c.At(0).Pos.X; got != 0 {
 		t.Fatalf("At(0) = %v", got)
 	}
@@ -78,6 +83,31 @@ func TestCameraAt(t *testing.T) {
 	}
 	if got := c.At(0.25).Pos.X; got != 2.5 {
 		t.Fatalf("At(0.25) = %v", got)
+	}
+	if c.At(0.25).Prev.Set {
+		t.Fatal("At kept Prev on the copy")
+	}
+}
+
+// TestCameraAtZoomAndRotation: zoom blends linearly (a zero Zoom is 1 at
+// either end), rotation along the shorter arc.
+func TestCameraAtZoomAndRotation(t *testing.T) {
+	c := Camera{Zoom: 3, Rotation: -3, Prev: CameraPose{Rotation: 3, Set: true}}
+	v := c.At(0.5)
+	if v.Zoom != 2 {
+		t.Fatalf("zoom halfway from 1 (zero) to 3 = %v, want 2", v.Zoom)
+	}
+	// 3 to -3 radians is 0.28 the short way, across ±π.
+	if d := xmath.AngleDiff(v.Rotation, 3+0.5*(2*math.Pi-6)); d > 1e-4 || d < -1e-4 {
+		t.Fatalf("rotation halfway = %v, want about %v", v.Rotation, 3+0.5*(2*math.Pi-6))
+	}
+	c.Jump()
+	if v := c.At(0); v.Zoom != 3 || v.Rotation != -3 {
+		t.Fatalf("after Jump: At(0) = %+v, want the current view", v)
+	}
+	c.Snapshot()
+	if p := c.PrevPose(); p != (CameraPose{Zoom: 3, Rotation: -3, Set: true}) {
+		t.Fatalf("Snapshot recorded %+v", p)
 	}
 }
 
@@ -90,7 +120,8 @@ func TestCameraPixelSnapped(t *testing.T) {
 	for _, z := range []float32{1, 1.49, 2.27, 3, 7.3} {
 		for i := range 200 {
 			p := gfx.Vec2{X: 100 + float32(i)*0.037, Y: -50 + float32(i)*0.053}
-			c := Camera{Pos: p, PrevPos: gfx.Vec2{X: 1, Y: 2}, Zoom: z, PixelSnap: true}.pixelSnapped(screen)
+			prev := CameraPose{Pos: gfx.Vec2{X: 1, Y: 2}, Set: true}
+			c := Camera{Pos: p, Prev: prev, Zoom: z, PixelSnap: true}.pixelSnapped(screen)
 			for _, ax := range []struct{ pos, orig, center float32 }{{c.Pos.X, p.X, 320}, {c.Pos.Y, p.Y, 180.5}} {
 				off := float64(ax.center) - float64(ax.pos)*float64(z)
 				if math.Abs(off-math.Round(off)) > 1e-3 {
@@ -100,16 +131,23 @@ func TestCameraPixelSnapped(t *testing.T) {
 					t.Fatalf("zoom %v pos %v: moved %v pixels", z, p, d)
 				}
 			}
-			if c.PixelSnap || c.PrevPos != (gfx.Vec2{X: 1, Y: 2}) {
-				t.Fatalf("snapped copy has PixelSnap %v, PrevPos %v; want false and unchanged", c.PixelSnap, c.PrevPos)
+			if c.PixelSnap || c.Prev != prev {
+				t.Fatalf("snapped copy has PixelSnap %v, Prev %+v; want false and unchanged", c.PixelSnap, c.Prev)
 			}
 		}
 	}
 	p := gfx.Vec2{X: 10.3, Y: 4.7}
 	for _, c := range []Camera{{Pos: p, Zoom: 1.5}, {Pos: p, Zoom: 1.5, PixelSnap: true, Rotation: 0.1}} {
-		if got := c.pixelSnapped(screen); got != c {
-			t.Errorf("%+v snapped to %+v, want unchanged", c, got)
+		want := c
+		want.PixelSnap = false // ignored under a rotation, and cleared so the methods don't recurse
+		if got := c.pixelSnapped(screen); got != want {
+			t.Errorf("%+v snapped to %+v, want the position unchanged", c, got)
 		}
+	}
+	// A rotated PixelSnap camera converts points (it used to recurse forever).
+	rc := Camera{Pos: p, Zoom: 1.5, PixelSnap: true, Rotation: 0.1}
+	if got := rc.ScreenToWorld(rc.WorldToScreen(p, screen), screen); got.Sub(p).Len() > 1e-3 {
+		t.Errorf("round trip of %v through a rotated PixelSnap camera = %v", p, got)
 	}
 }
 
@@ -144,15 +182,22 @@ func TestCameraPixelSnapPicking(t *testing.T) {
 	}
 }
 
-// TestCameraDrawBounds checks that DrawBounds is the union of the views at
-// PrevPos and Pos, and that it contains the view of every frame the Renderer
-// can draw during the tick (blended, and rounded with PixelSnap).
+// TestCameraDrawBounds checks that DrawBounds is the union of the previous
+// and the current view, and that it contains the view of every frame the
+// Renderer can draw during the tick (blended, and rounded with PixelSnap).
 func TestCameraDrawBounds(t *testing.T) {
 	screen := image.Pt(200, 100)
-	c := Camera{PrevPos: gfx.Vec2{X: 100, Y: 100}, Pos: gfx.Vec2{X: 130, Y: 90}, Zoom: 2}
+	c := Camera{Prev: CameraPose{Pos: gfx.Vec2{X: 100, Y: 100}, Zoom: 2, Set: true}, Pos: gfx.Vec2{X: 130, Y: 90}, Zoom: 2}
 	want := gfx.Rect{Min: gfx.Vec2{X: 50, Y: 65}, Max: gfx.Vec2{X: 180, Y: 125}}
 	if got := c.DrawBounds(screen); got != want {
 		t.Fatalf("DrawBounds = %v, want %v", got, want)
+	}
+	// Zooming in from 1 to 2 at a fixed position: the previous, wider view
+	// is the bounds.
+	zc := Camera{Prev: CameraPose{Pos: gfx.Vec2{X: 100, Y: 100}, Set: true}, Pos: gfx.Vec2{X: 100, Y: 100}, Zoom: 2}
+	wantZ := gfx.Rect{Min: gfx.Vec2{X: 0, Y: 50}, Max: gfx.Vec2{X: 200, Y: 150}}
+	if got := zc.DrawBounds(screen); got != wantZ {
+		t.Fatalf("zooming: DrawBounds = %v, want %v", got, wantZ)
 	}
 	contains := func(outer, inner gfx.Rect) bool {
 		const eps = 1e-3
@@ -162,9 +207,9 @@ func TestCameraDrawBounds(t *testing.T) {
 	for _, z := range []float32{1, 1.49, 3} {
 		for i := range 40 {
 			c := Camera{
-				PrevPos: gfx.Vec2{X: 50 + float32(i)*0.31, Y: 20 - float32(i)*0.17},
-				Pos:     gfx.Vec2{X: 50 + float32(i)*0.31 + 2.6, Y: 20 - float32(i)*0.17 - 0.9},
-				Zoom:    z, PixelSnap: true,
+				Prev: CameraPose{Pos: gfx.Vec2{X: 50 + float32(i)*0.31, Y: 20 - float32(i)*0.17}, Zoom: z * 1.1, Set: true},
+				Pos:  gfx.Vec2{X: 50 + float32(i)*0.31 + 2.6, Y: 20 - float32(i)*0.17 - 0.9},
+				Zoom: z, PixelSnap: true,
 			}
 			b := c.DrawBounds(screen)
 			for _, alpha := range []float32{0, 0.1, 0.33, 0.5, 0.77, 1} {

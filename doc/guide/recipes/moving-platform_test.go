@@ -23,7 +23,7 @@ var (
 // Follow target is tweened, not its position: physics turns the target into
 // a velocity at the start of every tick, so riders are carried along.
 func SpawnMovingPlatform(e *game.Engine, start, end gfx.Vec2, seconds float32) ecs.Entity {
-	platform := ecs.NewEntity5(e.World(), gfx.Transform{Pos: start, PrevPos: start},
+	platform := ecs.NewEntity5(e.World(), gfx.Transform{Pos: start},
 		collision.Collider{Size: gfx.Vec2{X: 48, Y: 8}, Layer: Platforms},
 		physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.Follow{})
 	tween.To(e.Tweens(), platform, physics.FollowTarget, end, seconds).
@@ -36,7 +36,7 @@ func TestMovingPlatform(t *testing.T) {
 	e.AddRunner(game.StageSimulate, physics.NewSystem(e.World(), physics.Config{Gravity: gfx.Vec2{Y: 900}}))
 	platform := SpawnMovingPlatform(e, gfx.Vec2{X: 0, Y: 100}, gfx.Vec2{X: 200, Y: 100}, 2)
 	// A crate dropped onto the platform.
-	crate := ecs.NewEntity5(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 80}, PrevPos: gfx.Vec2{X: 16, Y: 80}},
+	crate := ecs.NewEntity5(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 80}},
 		collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}, Layer: Crates, Mask: collision.LayersOf(Platforms)},
 		physics.Body{GravityScale: 1}, physics.Velocity{}, physics.Touching{})
 	pos := func(en ecs.Entity) gfx.Vec2 { return ecs.GetComp[gfx.Transform](e.World(), en).Pos }

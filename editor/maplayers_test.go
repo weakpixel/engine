@@ -225,7 +225,7 @@ func TestReveal(t *testing.T) {
 	cam.Zoom = 2
 	f.s.Select("far")
 	f.s.Reveal()
-	if cam.Pos.X != 1000 || cam.Zoom != 2 || cam.PrevPos != cam.Pos {
+	if cam.Pos.X != 1000 || cam.Zoom != 2 || cam.Prev.Set {
 		t.Fatalf("camera = %+v, want centered on far with zoom 2", *cam)
 	}
 	// Now in view: a second reveal leaves it alone.

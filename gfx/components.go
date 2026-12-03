@@ -4,18 +4,11 @@ import "time"
 
 // Transform places an entity in the world.
 //
-// The zero Scale means (1, 1), so a zero-valued Transform is valid.
+// The zero Scale means (1, 1), so a zero-valued Transform is valid, and so
+// is a new one with only Pos set: it is drawn at Pos from its first frame.
 type Transform struct {
 	// Pos is the position in world units at the current tick.
 	Pos Vec2
-	// PrevPos is Pos at the start of the tick. The extract.SnapshotTransforms
-	// system copies Pos here, and the renderer blends PrevPos to Pos so that
-	// 60 TPS looks smooth on faster displays. It is runtime state, not in
-	// level or prefab files: a decoded Transform starts with PrevPos at Pos
-	// (see AfterDecode).
-	//
-	// +game:runtime
-	PrevPos Vec2 `json:"-"`
 	// Rot is the rotation in radians, clockwise on screen.
 	//
 	// +game:editor:unit=deg,step=5
@@ -25,12 +18,54 @@ type Transform struct {
 	//
 	// +game:default:X=1,Y=1
 	Scale Vec2
+	// Prev is the pose at the start of the tick. The
+	// extract.SnapshotTransforms system writes it (see Snapshot), and the
+	// renderer blends Prev.Pos to Pos so that 60 TPS looks smooth on faster
+	// displays (rotation and scale are recorded but not blended). The zero Prev means "no previous pose": the entity is
+	// drawn at its current pose for the rest of the tick. That is what a
+	// new Transform has, whatever created it, and what Teleport sets, so
+	// neither streaks across the screen for a frame. It is runtime state,
+	// never in level or prefab files.
+	//
+	// +game:runtime
+	Prev Pose `json:"-"`
 }
 
-// AfterDecode starts PrevPos at Pos, so that an object decoded from a level,
-// a prefab or a script is not blended in from the origin on its first frame.
-// god.DecodeFunc calls it (god.AfterDecoder).
-func (t *Transform) AfterDecode() { t.PrevPos = t.Pos }
+// Pose is where a Transform was at one tick: its position, rotation and
+// scale. The zero Pose (Set false) means "none".
+type Pose struct {
+	Pos   Vec2
+	Rot   float32
+	Scale Vec2
+	// Set reports whether the pose was recorded. Readers treat an unset pose
+	// as the current one.
+	Set bool
+}
+
+// Snapshot records the current pose in Prev. The engine calls it for every
+// Transform at the start of each tick (extract.SnapshotTransforms).
+func (t *Transform) Snapshot() {
+	t.Prev = Pose{Pos: t.Pos, Rot: t.Rot, Scale: t.Scale, Set: true}
+}
+
+// Teleport moves the Transform to p without blending: Prev is cleared, so
+// the rest of the tick draws the entity at its current pose instead of
+// sliding from where it was. Use it for respawns, doors and anything placed
+// rather than moved; moving systems just assign Pos.
+func (t *Transform) Teleport(p Vec2) {
+	t.Pos = p
+	t.Prev = Pose{}
+}
+
+// PrevPose returns the pose at the start of the tick: Prev when it is set,
+// else the current pose (for an entity created or teleported during this
+// tick). The result has Set true.
+func (t *Transform) PrevPose() Pose {
+	if t.Prev.Set {
+		return t.Prev
+	}
+	return Pose{Pos: t.Pos, Rot: t.Rot, Scale: t.Scale, Set: true}
+}
 
 // Sprite draws an image at the entity's Transform.
 type Sprite struct {

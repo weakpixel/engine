@@ -167,7 +167,7 @@ Getters: `String`, `File`, `Int`, `Float`, `Bool`, `Color`, `Object`, `Class`, a
 - A map spawned at `Pos` has its top-left corner there. Map pixels plus `Pos` are world units.
 - A tile sits on the **bottom-left corner** of its cell (Tiled's anchor), shifted by the tileset's `tileoffset`. A tile taller than the cell reaches up into the cells above, as in Tiled.
 - A layer's `Offset` (composed with its groups) shifts it.
-- **Parallax** follows Tiled: the layer is shifted by `(camera center − map position − ParallaxOrigin) × (1 − parallax)`. `Camera.Pos` is the camera center; the previous tick's shift uses `Camera.PrevPos`, so interpolation stays smooth.
+- **Parallax** follows Tiled: the layer is shifted by `(camera center − map position − ParallaxOrigin) × (1 − parallax)`. `Camera.Pos` is the camera center; the previous tick's shift uses the camera's previous view, so interpolation stays smooth.
 - Moving a layer entity's `Transform.Pos` moves the layer. `Transform.Rot` and `Scale` are ignored.
 - Objects are not shifted by parallax: they are gameplay data. `ObjectPos` gives an object's world position.
 

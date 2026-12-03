@@ -21,7 +21,7 @@ import (
 // that the child stays where it is, which reads parent's Transform as of the
 // last System run. Without it the child keeps its existing Local (zero for a
 // new attachment), so it jumps to the parent. The first placement after Attach
-// sets PrevPos, so the move is not interpolated.
+// clears the child's Transform.Prev, so the move is not interpolated.
 func Attach(w *ecs.World, child, parent ecs.Entity, keepWorld bool) {
 	for a := parent; ; {
 		if a == child {
@@ -114,7 +114,7 @@ func SetPlace(w *ecs.World, child ecs.Entity, mode PlaceMode, keepWorld bool) {
 
 // Reposition places child from its Local again in the next [System] run, in
 // either [PlaceMode]; for a [PlaceAbsolute] child it is the way to move it
-// back next to its parent. Like the first placement it sets PrevPos, so the
+// back next to its parent. Like the first placement it clears Transform.Prev, so the
 // move is not interpolated. It panics with
 // "hierarchy: Reposition: <child> has no Parent".
 func Reposition(w *ecs.World, child ecs.Entity) {

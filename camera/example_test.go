@@ -30,7 +30,7 @@ func ExampleSystem() {
 
 	var s system.Schedule
 	s.AddStage("snapshot", extract.NewSnapshotTransforms(w).Run,
-		func(*system.Context) { cam.PrevPos = cam.Pos })
+		func(*system.Context) { cam.Snapshot() })
 	// ... input and simulation stages go here ...
 	s.AddStage("camera")
 	s.AddRunner(camera.NewSystem(w))

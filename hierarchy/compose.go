@@ -14,7 +14,7 @@ func scaleOrOne(s gfx.Vec2) gfx.Vec2 {
 func mirrored(s gfx.Vec2) bool { return s.X*s.Y < 0 }
 
 // Compose returns the world transform of a child placed at l in parent's
-// space. Only Pos, Rot and Scale are set; PrevPos is the caller's business.
+// space. Only Pos, Rot and Scale are set; Prev is the caller's business.
 // Non-uniform scale with rotation has no shear: the offset is scaled and then
 // rotated, and the child's own scale and rotation stay independent.
 func Compose(parent gfx.Transform, l Local) gfx.Transform {

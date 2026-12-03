@@ -99,7 +99,7 @@ func TestLoadMap(t *testing.T) {
 		t.Errorf("second layer on render layer %d, want 6", tl.Layer)
 	}
 	tr := ecs.GetComp[gfx.Transform](e.World(), l.Maps()[0].Layers[0])
-	if tr.Pos != (gfx.Vec2{X: 2, Y: 3}) || tr.PrevPos != tr.Pos {
+	if tr.Pos != (gfx.Vec2{X: 2, Y: 3}) || tr.PrevPose().Pos != tr.Pos {
 		t.Errorf("transform = %+v", tr)
 	}
 	// Objects are data in the map.

@@ -39,8 +39,8 @@ func TestHierarchyLevelChildPlacedInFirstTick(t *testing.T) {
 			kid = ecs.GetComp[gfx.Transform](e.World(), o.Entity)
 		}
 	}
-	if kid.Pos.X != 105 || kid.PrevPos.X != 105 {
-		t.Fatalf("child Pos/PrevPos = %v/%v, want 105/105", kid.Pos.X, kid.PrevPos.X)
+	if kid.Pos.X != 105 || kid.PrevPose().Pos.X != 105 {
+		t.Fatalf("child Pos/PrevPose = %v/%v, want 105/105", kid.Pos.X, kid.PrevPose().Pos.X)
 	}
 }
 

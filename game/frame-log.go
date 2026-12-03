@@ -96,7 +96,7 @@ func (l *frameLog) draw(now, lastUpdate time.Time, alpha float64, cam *render.Ca
 	_, l.err = fmt.Fprintf(l.w, "%d,%.3f,%.3f,%d,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.1f,%.1f,%.3f,%.3f,%.3f,%.3f\n",
 		l.frame, ms(now.Sub(l.start)), ms(now.Sub(l.lastDraw)), l.ticks,
 		ms(now.Sub(lastUpdate)), alpha, ms(l.updateDur), ms(drawDur),
-		cam.Pos.X, cam.Pos.Y, cam.PrevPos.X, cam.PrevPos.Y, view.Pos.X, view.Pos.Y,
+		cam.Pos.X, cam.Pos.Y, cam.PrevPose().Pos.X, cam.PrevPose().Pos.Y, view.Pos.X, view.Pos.Y,
 		gc.NumGC, ebiten.ActualFPS(), ebiten.ActualTPS(),
 		origin.X, origin.Y, scroll.X, scroll.Y)
 	l.frame++

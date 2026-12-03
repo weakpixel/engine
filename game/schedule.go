@@ -33,7 +33,7 @@ import (
 //
 // The assets stage also spawns the layers of maps loaded with
 // [Engine.LoadMap] once they are Ready, before the snapshot, so new layers
-// have a correct PrevPos. The extract stage queues tiles (tilemap) before
+// have their previous pose from the first tick. The extract stage queues tiles (tilemap) before
 // sprites, so in a layer without Y-sorting tiles draw under sprites. The
 // audio stage runs last, so every sound requested during the tick starts in
 // the same tick, with the listener at the camera's final position.
@@ -44,9 +44,9 @@ const (
 	StageInput Stage = iota
 	// StageSimulate is the main game logic.
 	StageSimulate
-	// StageCamera moves the camera. The engine has already copied
-	// Camera.Pos to Camera.PrevPos for this tick, so systems here just
-	// assign Camera.Pos. The engine's tween.System runs first, then its
+	// StageCamera moves the camera. The engine has already recorded the
+	// camera's view for this tick (Camera.Snapshot), so systems here just
+	// assign Camera.Pos, Zoom and Rotation. The engine's tween.System runs first, then its
 	// follow camera (camera.System).
 	StageCamera
 	// StagePost runs after the camera and before animation and extraction:
@@ -109,9 +109,9 @@ func (e *Engine) buildSchedule() {
 		}
 	})
 	// The snapshot comes before any user system touches Transform or the
-	// camera, so PrevPos always holds last tick's value.
+	// camera, so Prev always holds last tick's pose.
 	s.AddStage("snapshot", extract.NewSnapshotTransforms(w).Run,
-		func(*system.Context) { cam.PrevPos = cam.Pos })
+		func(*system.Context) { cam.Snapshot() })
 
 	for st := range numStages {
 		s.AddStage(stageNames[st])

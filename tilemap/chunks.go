@@ -208,7 +208,7 @@ func (s *TilemapExtract) pushChunks(m *Map, l *Layer, tl *TileLayer, pl placemen
 				top := pl.pos.Add(gfx.Vec2{X: float32(cx0*m.TileW - lc.pad), Y: float32(cy0*m.TileH - lc.pad)})
 				s.queue.Push(render.Item{
 					Kind: render.KindCanvas, Layer: tl.Layer, SortY: pl.pos.Y + float32(cy1*m.TileH),
-					Canvas: ch.canvas, Pos: top, PrevPos: top.Add(delta),
+					Canvas: ch.canvas, Pos: top, PrevPos: top.Add(delta), HasPrev: delta != (gfx.Vec2{}),
 					Scale: gfx.Vec2{X: 1, Y: 1}, Color: tl.Tint,
 					// The shader runs every frame on the chunk; bake never sets it.
 					Shader: tl.Shader, Params: tl.Params,
@@ -265,7 +265,7 @@ func (s *TilemapExtract) bake(m *Map, l *Layer, lc *layerChunks, i int32, cx0, c
 		pos, _ := tilePos(m, t, origin, cx, cy)
 		rot, fx, fy := orient(flip)
 		q.Push(render.Item{
-			Kind: render.KindSprite, Sprite: t.Sprite, Pos: pos, PrevPos: pos,
+			Kind: render.KindSprite, Sprite: t.Sprite, Pos: pos,
 			Rot: rot, Scale: t.Scale, Origin: center, FlipX: fx, FlipY: fy,
 		})
 	})

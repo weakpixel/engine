@@ -94,7 +94,7 @@ func newScene(t testing.TB) *scene {
 func (s *scene) tick() { s.sched.Run(s.w, time.Second/60) }
 
 func (s *scene) spawn(pos gfx.Vec2, sp gfx.Sprite) ecs.Entity {
-	return ecs.NewEntity2(s.w, gfx.Transform{Pos: pos, PrevPos: pos}, sp)
+	return ecs.NewEntity2(s.w, gfx.Transform{Pos: pos}, sp)
 }
 
 // Camera at the origin with zoom 1 on a 100x100 screen sees -50..50.
@@ -125,17 +125,17 @@ func TestSpriteExtractCullsAndHides(t *testing.T) {
 }
 
 // TestSpriteExtractCullsDrawnView checks that a sprite seen only at the
-// camera's PrevPos is still queued: the Renderer blends the camera between
-// the two positions.
+// camera's previous view is still queued: the Renderer blends the camera
+// between the two views.
 func TestSpriteExtractCullsDrawnView(t *testing.T) {
 	s := newScene(t)
-	s.spawn(gfx.Vec2{X: -60, Y: 0}, gfx.Sprite{ID: s.h(1)}) // visible at PrevPos only
-	s.cam.PrevPos, s.cam.Pos = gfx.Vec2{X: -20}, gfx.Vec2{X: 20}
+	s.spawn(gfx.Vec2{X: -60, Y: 0}, gfx.Sprite{ID: s.h(1)}) // visible in the previous view only
+	s.cam.Prev, s.cam.Pos = render.CameraPose{Pos: gfx.Vec2{X: -20}, Set: true}, gfx.Vec2{X: 20}
 	s.tick()
 	if s.queue.Len() != 1 || s.queue.Culled() != 0 {
 		t.Fatalf("queued %d, culled %d; want the sprite queued", s.queue.Len(), s.queue.Culled())
 	}
-	s.cam.PrevPos = s.cam.Pos
+	s.cam.Jump()
 	s.tick()
 	if s.queue.Len() != 0 || s.queue.Culled() != 1 {
 		t.Fatalf("camera at rest: queued %d, culled %d; want the sprite culled", s.queue.Len(), s.queue.Culled())
@@ -163,16 +163,17 @@ func TestSpriteItemFields(t *testing.T) {
 	fx := render.LoadShader(s.srv.Global(), "fx/flash.kage")
 	params := [4]float32{0.5, 0, 0, 1}
 	e := ecs.NewEntity2(s.w,
-		gfx.Transform{Pos: gfx.Vec2{X: 5, Y: 6}, PrevPos: gfx.Vec2{X: 4, Y: 6}, Rot: 0.5},
+		gfx.Transform{Pos: gfx.Vec2{X: 5, Y: 6}, Rot: 0.5},
 		gfx.Sprite{ID: s.h(9), Layer: 2, Origin: gfx.Vec2{X: 0.5, Y: 1}, FlipX: true, Tint: gfx.White, Shader: fx, Params: params, Aux: s.h(2)})
 	_ = e
 	s.tick()
 	it := s.queue.At(0)
-	// The snapshot stage copied Pos to PrevPos, so there is no movement
-	// to interpolate.
+	// The snapshot stage recorded the pose, so there is no movement to
+	// interpolate.
 	want := render.Item{
 		Kind: render.KindSprite, Layer: 2, SortY: 6, Sprite: s.sprites[8],
-		Pos: gfx.Vec2{X: 5, Y: 6}, PrevPos: gfx.Vec2{X: 5, Y: 6}, Rot: 0.5,
+		Pos: gfx.Vec2{X: 5, Y: 6}, Rot: 0.5,
+		PrevPos: gfx.Vec2{X: 5, Y: 6}, HasPrev: true,
 		Scale: gfx.Vec2{X: 1, Y: 1}, Origin: gfx.Vec2{X: 0.5, Y: 1}, FlipX: true, Color: gfx.White,
 		Shader: fx, Params: params, Aux: s.h(2),
 	}
@@ -188,12 +189,42 @@ func TestSnapshotKeepsPreviousPosition(t *testing.T) {
 	s.tick()
 	s.tick()
 	tr := ecs.GetComp[gfx.Transform](s.w, e)
-	if tr.Pos.X != 20 || tr.PrevPos.X != 10 {
-		t.Fatalf("Pos/PrevPos = %v/%v, want 20/10", tr.Pos.X, tr.PrevPos.X)
+	if tr.Pos.X != 20 || tr.Prev.Pos.X != 10 || !tr.Prev.Set {
+		t.Fatalf("Pos/Prev = %v/%+v, want 20/10", tr.Pos.X, tr.Prev)
 	}
 	it := s.queue.At(0)
-	if it.Pos.X != 20 || it.PrevPos.X != 10 {
+	if it.Pos.X != 20 || it.PrevPos.X != 10 || !it.HasPrev {
 		t.Fatalf("item Pos/PrevPos = %v/%v, want 20/10", it.Pos.X, it.PrevPos.X)
+	}
+}
+
+// TestSpawnMidTickHasNoPreviousPose: an entity created after the snapshot,
+// with only Pos set, is queued without a previous pose, so it is drawn at
+// Pos for every alpha instead of sliding in from the origin.
+func TestSpawnMidTickHasNoPreviousPose(t *testing.T) {
+	s := newScene(t)
+	var e ecs.Entity
+	s.move = func(ctx *system.Context) {
+		if e == (ecs.Entity{}) {
+			e = ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 30, Y: 4}, Rot: 1}, gfx.Sprite{ID: s.h(1)})
+		}
+	}
+	s.tick()
+	if it := s.queue.At(0); it.Pos.X != 30 || it.HasPrev {
+		t.Fatalf("new entity's item %+v, want no previous pose", *it)
+	}
+	s.move = func(ctx *system.Context) {
+		tr := ecs.GetComp[gfx.Transform](s.w, e)
+		tr.Pos.X, tr.Rot = 40, 2
+	}
+	s.tick()
+	if it := s.queue.At(0); it.Pos.X != 40 || it.Rot != 2 || !it.HasPrev || it.PrevPos != (gfx.Vec2{X: 30, Y: 4}) {
+		t.Fatalf("moved item %+v, want PrevPos (30, 4)", *it)
+	}
+	s.move = func(ctx *system.Context) { ecs.GetComp[gfx.Transform](s.w, e).Teleport(gfx.Vec2{X: -40}) }
+	s.tick()
+	if it := s.queue.At(0); it.Pos.X != -40 || it.HasPrev {
+		t.Fatalf("teleported item %+v, want no previous pose", *it)
 	}
 }
 
@@ -381,7 +412,8 @@ func TestNineSliceItemFields(t *testing.T) {
 	}
 	want := render.Item{
 		Kind: render.KindNineSlice, Layer: 2, SortY: 6, Sprite: s.h(3),
-		Pos: gfx.Vec2{X: 5, Y: 6}, PrevPos: gfx.Vec2{X: 5, Y: 6}, Rot: 0.5, Scale: gfx.Vec2{X: 1, Y: 1},
+		Pos: gfx.Vec2{X: 5, Y: 6}, Rot: 0.5, Scale: gfx.Vec2{X: 1, Y: 1},
+		PrevPos: gfx.Vec2{X: 5, Y: 6}, HasPrev: true,
 		Origin: gfx.Vec2{X: 0.5, Y: 0.5}, Size: gfx.Vec2{X: 20, Y: 10}, Insets: gfx.Insets{Left: 1, Top: 2, Right: 3, Bottom: 4},
 		Tile: true, Color: gfx.White, Blend: render.BlendLighten,
 		Shader: fx, Params: [4]float32{0.5},

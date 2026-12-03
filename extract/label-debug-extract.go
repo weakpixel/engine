@@ -30,7 +30,7 @@ func (s *LabelExtract) Run(ctx *system.Context) {
 		t, l := c.Unpack()
 		s.res.queue.Push(render.Item{
 			Kind: render.KindText, Space: render.ScreenSpace, Layer: l.Layer,
-			Pos: t.Pos, PrevPos: t.PrevPos, Rot: t.Rot, Scale: scaleOrOne(t.Scale),
+			Pos: t.Pos, PrevPos: t.Prev.Pos, HasPrev: t.Prev.Set, Rot: t.Rot, Scale: scaleOrOne(t.Scale),
 			Color: l.Color, Text: l.Text, Font: l.Font,
 			Shader: l.Shader, Params: l.Params,
 		})
@@ -78,7 +78,7 @@ func (s *DebugExtract) Run(ctx *system.Context) {
 		}
 		s.res.queue.Push(render.Item{
 			Kind: shapeKind(d.Kind), Layer: DebugLayer,
-			Pos: t.Pos, PrevPos: t.PrevPos, Rot: t.Rot, Scale: scaleOrOne(t.Scale),
+			Pos: t.Pos, PrevPos: t.Prev.Pos, HasPrev: t.Prev.Set, Rot: t.Rot, Scale: scaleOrOne(t.Scale),
 			Size: d.Size, Color: d.Color,
 		})
 	}
@@ -102,9 +102,9 @@ func (s *DebugExtract) outlines(seq iter.Seq[gfx.DebugOutline], bounds gfx.Rect)
 			continue
 		}
 		it := render.Item{Kind: render.KindRect, Layer: DebugLayer, Scale: one, Color: o.Color,
-			Pos: b.Min, PrevPos: b.Min, Size: b.Max.Sub(b.Min)}
+			Pos: b.Min, Size: b.Max.Sub(b.Min)}
 		if o.Circle {
-			it.Kind, it.Pos, it.PrevPos, it.Size = render.KindCircle, o.Center, o.Center, gfx.Vec2{X: o.Radius}
+			it.Kind, it.Pos, it.Size = render.KindCircle, o.Center, gfx.Vec2{X: o.Radius}
 		}
 		s.res.queue.Push(it)
 	}
