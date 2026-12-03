@@ -96,7 +96,7 @@ The simulation runs at a fixed TPS; `Draw` at the display rate. Items and the ca
 
 - `SnapshotTransforms` must be the first stage.
 - A camera system must copy `PrevPos = Pos` before moving.
-- Spawn entities with `PrevPos = Pos`.
+- Spawn entities from code with `PrevPos = Pos`. Objects decoded from levels, prefabs and scripts already start that way; `PrevPos` is runtime state and never in a file.
 - With `Camera.PixelSnap`, the blended camera is rounded after blending, once per frame. Rounding `Pos` in the tick would not help: blending two rounded positions gives a sub-pixel position again.
 - Extract systems cull against `Camera.DrawBounds`, the views at both `PrevPos` and `Pos`, so the trailing screen edge isn't missing anything while the camera moves.
 

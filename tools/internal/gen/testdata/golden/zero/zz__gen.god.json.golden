@@ -13,10 +13,7 @@
           "Name": {
             "type": "string"
           }
-        },
-        "required": [
-          "Name"
-        ]
+        }
       }
     }
   ],

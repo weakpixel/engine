@@ -440,7 +440,7 @@ const hostGOD = `{"version":0,"components":[{"group":"host","name":"Armor","sche
 {"component":"gfx:Transform"},{"component":"gfx:Sprite"},{"component":"host:Armor"}]}]}`
 
 const knightDoc = `{"objects":[{"id":"k","group":"host","class":"Knight","components":{
-"gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
 "gfx:Sprite":{"Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false},
 "host:Armor":{"Value":3}}}]}`
 

@@ -327,7 +327,7 @@ func diffComponents(s Schema, base, comps map[string]json.RawMessage) (map[strin
 		case has && !inBase:
 			out[c.Key()] = raw
 		case has:
-			d, changed, err := diffPatch(c.Schema, b, raw)
+			d, changed, err := diffFilled(c.Schema, b, raw)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("component %s: %w", c.Key(), err))
 			} else if changed {
@@ -336,4 +336,17 @@ func diffComponents(s Schema, base, comps map[string]json.RawMessage) (map[strin
 		}
 	}
 	return out, errors.Join(errs...)
+}
+
+// diffFilled is diffPatch of base and value with their left-out properties
+// filled in, so a property one of them leaves out compares as its default.
+func diffFilled(s *TypeSchema, base, value json.RawMessage) (json.RawMessage, bool, error) {
+	base, err := s.Fill(base)
+	if err != nil {
+		return nil, false, err
+	}
+	if value, err = s.Fill(value); err != nil {
+		return nil, false, err
+	}
+	return diffPatch(s, base, value)
 }

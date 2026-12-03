@@ -18,11 +18,7 @@
             "type": "number",
             "format": "double"
           }
-        },
-        "required": [
-          "X",
-          "Y"
-        ]
+        }
       }
     },
     {
@@ -40,11 +36,7 @@
             "type": "number",
             "format": "double"
           }
-        },
-        "required": [
-          "X",
-          "Y"
-        ]
+        }
       }
     }
   ],

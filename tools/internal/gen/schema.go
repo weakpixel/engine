@@ -215,12 +215,9 @@ func (s *schemaBuilder) addProperties(out *god.TypeSchema, st *types.Struct) {
 		if hasEditor {
 			s.applyEditor(v, prop, editor)
 		}
+		// No property is required: a file may leave out any field, which
+		// then decodes to its default (god.TypeSchema.Fill).
 		out.Properties[name] = prop
-		// A property is required when it is always written and cannot be null.
-		if !prop.Nullable && !prop.PreserveUnknownFields &&
-			!slices.Contains(strings.Split(opts, ","), "omitempty") && !slices.Contains(strings.Split(opts, ","), "omitzero") {
-			out.Required = append(out.Required, name)
-		}
 	}
 }
 

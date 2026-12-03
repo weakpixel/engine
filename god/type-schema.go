@@ -45,10 +45,11 @@ type TypeSchema struct {
 	Minimum *float64 `json:"minimum,omitempty"`
 	Maximum *float64 `json:"maximum,omitempty"`
 
-	// Default is the JSON value an editor writes when it creates a value of
-	// this schema (see InitialValue), declared with +game:default. It is
-	// editor seed data: decoding never applies it, so an absent field still
-	// decodes to the Go zero value. The generator has already checked it
+	// Default is the value of a property that a file leaves out, declared
+	// with +game:default: decoding fills it in (see Fill), editors show it
+	// and start new components with it (see InitialValue), and writing leaves
+	// a property out when it equals it (see Prune). Without a Default the Go
+	// zero value is the default. The generator has already checked it
 	// against the schema; Validate does not.
 	Default json.RawMessage `json:"default,omitempty"`
 

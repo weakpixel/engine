@@ -14,10 +14,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -31,10 +28,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -48,10 +42,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -65,10 +56,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -82,10 +70,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -99,10 +84,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -116,10 +98,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -133,10 +112,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -150,10 +126,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -167,10 +140,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -184,10 +154,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -201,10 +168,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -218,10 +182,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -235,10 +196,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -252,10 +210,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -269,10 +224,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     },
     {
@@ -286,10 +238,7 @@
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": [
-          "V"
-        ]
+        }
       }
     }
   ],

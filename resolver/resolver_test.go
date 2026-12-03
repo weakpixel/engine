@@ -59,7 +59,7 @@ func newScene(t *testing.T) *scene {
 }
 
 const prefab = `{"objects":[{"group":"gfx","class":"AnimatedVisual","components":{` +
-	`"gfx:Transform":{"Pos":{"X":1,"Y":2},"PrevPos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+	`"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 	`"gfx:Sprite":{"ID":"chars/hero.aseprite.json#hero 0.aseprite","Layer":2,"Origin":{"X":0.5,"Y":0.5},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false},` +
 	`"gfx:Animator":{"Clip":"chars/hero.aseprite.json#idle","Speed":2}}}]}`
 
@@ -78,7 +78,7 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 // Shader and Params from a document like gfx:Sprite.
 func TestShaderOnLabelAndPanel(t *testing.T) {
 	s := newScene(t)
-	transform := `"gfx:Transform":{"Pos":{"X":1,"Y":2},"PrevPos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},`
+	transform := `"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},`
 	doc := `{"objects":[` +
 		`{"group":"gfx","class":"Text","components":{` + transform +
 		`"gfx:Label":{"Text":"hi","Layer":0,"Color":0,"Shader":"fx/flash.kage","Params":[1,0,0,0]}}},` +
@@ -246,7 +246,7 @@ func TestSetScope(t *testing.T) {
 func TestTextFontKey(t *testing.T) {
 	s := newScene(t)
 	doc := `{"objects":[{"group":"gfx","class":"Text","components":{` +
-		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"PrevPos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 		`"gfx:Label":{"Text":"hi","Font":"fonts/ui.json","Layer":1,"Color":0}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
 	if err != nil {
@@ -269,7 +269,7 @@ func TestTextFontKey(t *testing.T) {
 func TestSoundSourceKeys(t *testing.T) {
 	s := newScene(t)
 	doc := `{"objects":[{"group":"gfx","class":"SoundSource","components":{` +
-		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"PrevPos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 		`"gfx:SoundEmitter":{"Sound":"sfx/waterfall.ogg","Volume":0.5,"Bus":0,"Loop":true}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
 	if err != nil {
@@ -299,7 +299,7 @@ func TestSoundSourceKeys(t *testing.T) {
 func TestParticlesEffectKey(t *testing.T) {
 	s := newScene(t)
 	doc := `{"objects":[{"group":"gfx","class":"ParticleSource","components":{` +
-		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"PrevPos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 		`"gfx:Particles":{"Effect":"fx/sparks.fx.json","Layer":3,"Stop":false,"Seed":9}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
 	if err != nil {
@@ -377,7 +377,7 @@ const (
 	spawnerLevel = `{"objects":[{"group":"t","class":"Spawner","components":{"t:Spawner":` +
 		`{"Prefab":"` + goblinKey + `","Every":3}}}]}`
 	goblinPrefab = `{"objects":[{"group":"gfx","class":"Visual","components":{` +
-		`"gfx:Transform":{"Pos":{"X":0,"Y":0},"PrevPos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+		`"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 		`"gfx:Sprite":{"ID":"chars/hero.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}]}`
 )
 

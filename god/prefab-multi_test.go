@@ -220,7 +220,7 @@ func TestMultiObjectPrefabCycle(t *testing.T) {
 const multiLevel = `{"objects":[
 	{"id":"hero","group":"pf","class":"Other","components":{"t:Pos":{"X":1,"Y":1}}},
 	{"id":"k1","prefab":"knight","components":{"t:Pos":{"X":5,"Y":5}},"children":{"sword":{"t:Follow":{"Target":"hero"}},"shadow":null}},
-	{"id":"torch","group":"pf","class":"Unit","components":{"t:Pos":{"X":0,"Y":0},"t:Sprite":{"ID":"t.png","Layer":0},"t:Follow":{"Target":"k1/sword","Speed":1}}},
+	{"id":"torch","group":"pf","class":"Unit","components":{"t:Pos":{"X":0,"Y":0},"t:Sprite":{"ID":"t.png"},"t:Follow":{"Target":"k1/sword","Speed":1}}},
 	{"id":"k2","prefab":"knight"},
 	{"id":"r1","prefab":"rider","children":{"horse/saddle":{"t:Pos":{"X":1}},"hat":null}}
 ]}`

@@ -10,8 +10,12 @@ type Transform struct {
 	Pos Vec2
 	// PrevPos is Pos at the start of the tick. The extract.SnapshotTransforms
 	// system copies Pos here, and the renderer blends PrevPos to Pos so that
-	// 60 TPS looks smooth on faster displays.
-	PrevPos Vec2
+	// 60 TPS looks smooth on faster displays. It is runtime state, not in
+	// level or prefab files: a decoded Transform starts with PrevPos at Pos
+	// (see AfterDecode).
+	//
+	// +game:runtime
+	PrevPos Vec2 `json:"-"`
 	// Rot is the rotation in radians, clockwise on screen.
 	//
 	// +game:editor:unit=deg,step=5
@@ -22,6 +26,11 @@ type Transform struct {
 	// +game:default:X=1,Y=1
 	Scale Vec2
 }
+
+// AfterDecode starts PrevPos at Pos, so that an object decoded from a level,
+// a prefab or a script is not blended in from the origin on its first frame.
+// god.DecodeFunc calls it (god.AfterDecoder).
+func (t *Transform) AfterDecode() { t.PrevPos = t.Pos }
 
 // Sprite draws an image at the entity's Transform.
 type Sprite struct {

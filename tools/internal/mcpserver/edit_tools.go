@@ -137,7 +137,41 @@ func (t *tools) setAt(text []byte, info docInfo, i int, obj docObject, comp stri
 			return jsonedit.Set(text, whole, componentPath(i, comp, field[:k])...)
 		}
 	}
+	if len(field) == 0 {
+		value = prune(t.componentSchema(comp), value)
+	} else if s := t.propertySchema(comp, field); s != nil && s.IsDefault(value) {
+		// A plain object's file leaves out what equals the default.
+		out, err := jsonedit.Delete(text, componentPath(i, comp, field)...)
+		if err != nil {
+			return text, nil // not written yet: nothing to remove
+		}
+		return out, nil
+	}
 	return jsonedit.Set(text, value, componentPath(i, comp, field)...)
+}
+
+// componentSchema is the TypeSchema of component comp, or nil.
+func (t *tools) componentSchema(comp string) *god.TypeSchema {
+	g, err := t.god()
+	if err != nil || g.compByKey[comp] == nil {
+		return nil
+	}
+	return g.compByKey[comp].Schema
+}
+
+// propertySchema is the schema of the struct field at field (a path of
+// field names) in component comp, or nil when the path goes through a map
+// or an array, where leaving a value out would change its meaning.
+func (t *tools) propertySchema(comp string, field []any) *god.TypeSchema {
+	s := t.componentSchema(comp)
+	for _, step := range field {
+		name, ok := step.(string)
+		if s == nil || !ok {
+			return nil
+		}
+		s = s.Properties[name]
+	}
+	return s
 }
 
 // describePath renders a field path: Pos.X, Frames[2].Dur.
@@ -228,6 +262,7 @@ func (t *tools) addComponent(_ context.Context, a addComponentArgs) (any, error)
 	if len(bytes.TrimSpace(value)) == 0 {
 		value = c.Schema.InitialValue()
 	}
+	value = prune(c.Schema, value)
 	return t.editDocument(a.Path, a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		i, obj, err := locate(doc, a.objArgs)
 		if err != nil {
@@ -355,18 +390,20 @@ func (t *tools) editTools() []*mcp.Tool {
 		tool("set_component", "Set a component",
 			"Replaces the whole value of a component the object has, in the document's file, changing only that value's bytes. "+
 				"On a prefab instance the value is an override, merged over the prefab's component (null removes it; use remove_component). "+
+				"On a plain object, fields equal to their default are left out of the file. "+
 				"The value must pass the component's schema and asset keys and entity ids must exist; otherwise nothing is written.",
 			mcp.Object(objProps(map[string]*mcp.Schema{"component": componentArg, "value": valueArg}), "path", "component", "value"),
 			editable, t.setComponent),
 		tool("set_field", "Set a field of a component",
-			"Sets one field of a component (field is a path such as [\"Pos\",\"X\"]), changing only that value in the file. On a prefab "+
+			"Sets one field of a component (field is a path such as [\"Pos\",\"X\"]), changing only that value in the file. On a plain object, "+
+				"a field set to its default is removed from the file instead. On a prefab "+
 				"instance it writes an override at that path; a field inside an array writes the whole array, since overrides replace arrays. "+
 				"Nothing is written if the result is not valid.",
 			mcp.Object(objProps(map[string]*mcp.Schema{"component": componentArg, "field": fieldArg, "value": valueArg}), "path", "component", "field", "value"),
 			editable, t.setField),
 		tool("add_component", "Add a component",
 			"Adds a component the object does not have, with the given value or, without one, the component's initial value "+
-				"(its declared defaults, else zero values). Refuses a component the object already has. Writes the document's file.",
+				"(its declared defaults, else zero values), leaving out the fields that equal their default. Refuses a component the object already has. Writes the document's file.",
 			mcp.Object(objProps(map[string]*mcp.Schema{"component": componentArg, "value": valueArg}), "path", "component"),
 			editable, t.addComponent),
 		tool("remove_component", "Remove a component",

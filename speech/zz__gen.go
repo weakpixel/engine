@@ -18,7 +18,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"AutoAdvance":{"type":"boolean"},"AutoStart":{"type":"boolean"},"Dialogue":{"type":"string","format":"asset","x-asset":"dialogue"},"Name":{"type":"string","format":"entity","nullable":true}},"required":["AutoStart","AutoAdvance"]}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"AutoAdvance":{"type":"boolean"},"AutoStart":{"type":"boolean"},"Dialogue":{"type":"string","format":"asset","x-asset":"dialogue"},"Name":{"type":"string","format":"entity","nullable":true}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "speech",
 		Name:      "DialogueBox",
@@ -27,7 +27,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[DialogueBox](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pan":{"type":"number","format":"float"},"Speed":{"type":"number","format":"float","default":1},"Voice":{"type":"string","format":"asset","x-asset":"voice"}},"required":["Speed","Pan"]}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pan":{"type":"number","format":"float"},"Speed":{"type":"number","format":"float","default":1},"Voice":{"type":"string","format":"asset","x-asset":"voice"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "speech",
 		Name:      "Speaker",
@@ -36,7 +36,7 @@ func init() {
 		Schema:    s1,
 		Decode:    god.DecodeFunc[Speaker](),
 	})
-	s2 := god.MustParseSchema(`{"type":"object","properties":{"Color":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295},"Font":{"type":"string","format":"asset","x-asset":"font"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Text":{"type":"string"}},"required":["Text","Layer","Color"]}`)
+	s2 := god.MustParseSchema(`{"type":"object","properties":{"Color":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295},"Font":{"type":"string","format":"asset","x-asset":"font"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Text":{"type":"string"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "gfx",
 		Name:      "Label",
@@ -45,7 +45,7 @@ func init() {
 		Schema:    s2,
 		Decode:    god.DecodeFunc[gfx.Label](),
 	})
-	s3 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"required":["X","Y"]},"PrevPos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"required":["X","Y"]},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}},"required":["X","Y"]}},"required":["Pos","PrevPos","Rot","Scale"]}`)
+	s3 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"PrevPos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "gfx",
 		Name:      "Transform",

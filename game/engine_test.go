@@ -183,7 +183,7 @@ func count(v ecs.View1[gfx.Transform]) (n int) {
 
 func TestLevel(t *testing.T) {
 	fsys := fstest.MapFS{
-		"lvl.json": {Data: []byte(`{"objects":[{"group":"gfx","class":"Visual","components":{"gfx:Transform":{"Pos":{"X":1,"Y":2},"PrevPos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},"gfx:Sprite":{"ID":"","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}]}`)},
+		"lvl.json": {Data: []byte(`{"objects":[{"group":"gfx","class":"Visual","components":{"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},"gfx:Sprite":{"ID":"","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false}}}]}`)},
 	}
 	e := New(Config{FS: fsys})
 	defer e.Close()

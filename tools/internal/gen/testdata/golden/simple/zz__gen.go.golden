@@ -15,7 +15,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"double"},"Y":{"type":"number","format":"double"}},"required":["X","Y"]}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"double"},"Y":{"type":"number","format":"double"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "simple",
 		Name:      "Pos",
@@ -24,7 +24,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Pos](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"double"},"Y":{"type":"number","format":"double"}},"required":["X","Y"]}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"double"},"Y":{"type":"number","format":"double"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "simple",
 		Name:      "Vel",

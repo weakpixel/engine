@@ -205,7 +205,7 @@ func TestSerializeRefs(t *testing.T) {
 	want := `{"objects":[` +
 		`{"id":"a","group":"ref","class":"Unit","components":{"t:Follow":{"Speed":1,"Target":"b"},"t:Name":{"Name":"a"}}},` +
 		`{"id":"b","group":"ref","class":"Unit","components":{"t:Follow":{"Speed":2,"Target":"b"},"t:Name":{"Name":"b"}}},` +
-		`{"group":"ref","class":"Unit","components":{"t:Follow":{"Speed":3,"Target":null},"t:Name":{"Name":"c"}}}]}`
+		`{"group":"ref","class":"Unit","components":{"t:Follow":{"Speed":3},"t:Name":{"Name":"c"}}}]}`
 	if buf.String() != want {
 		t.Fatalf("Serialize =\n%s\nwant\n%s", buf.String(), want)
 	}

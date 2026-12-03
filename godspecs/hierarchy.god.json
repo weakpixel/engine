@@ -78,11 +78,7 @@
                     "type": "number",
                     "format": "float"
                   }
-                },
-                "required": [
-                  "X",
-                  "Y"
-                ]
+                }
               },
               "Rot": {
                 "type": "number",
@@ -107,11 +103,7 @@
                     "format": "float",
                     "default": 1
                   }
-                },
-                "required": [
-                  "X",
-                  "Y"
-                ]
+                }
               },
               "YSortSide": {
                 "type": "integer",
@@ -132,21 +124,9 @@
                   }
                 ]
               }
-            },
-            "required": [
-              "Pos",
-              "Rot",
-              "Scale",
-              "PlaceMode",
-              "LayerOffset",
-              "LayerMode",
-              "YSortSide"
-            ]
+            }
           }
-        },
-        "required": [
-          "Local"
-        ]
+        }
       }
     }
   ],

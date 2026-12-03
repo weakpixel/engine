@@ -31,6 +31,8 @@ const instructions = "Tools for a weakpixel game project. Start with project_inf
 	"and describe_object_type give one entry's schema. list_documents lists levels (*.level.json) and prefabs " +
 	"(*.prefab.json); read_document returns a document with its problems and a sha, get_object one object. " +
 	"Paths are asset keys, relative to the asset root (forest/forest.level.json). " +
+	"A component's JSON leaves out every field that equals its default (the schema's default, else zero); " +
+	"a field that is not there has that value, and the edit tools leave such values out too. " +
 	"Edit tools (set_component, set_field, add_component, remove_component, set_override, revert_override, place_object, " +
 	"remove_object, set_asset_field, create_document, write_asset_document) change only the bytes of the edited value in " +
 	"the file and refuse a result that would add a problem; pass the sha from read_document as expect to refuse stale edits."

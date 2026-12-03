@@ -23,11 +23,7 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "DropThrough": {
             "type": "boolean",
@@ -84,23 +80,9 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           }
-        },
-        "required": [
-          "Kind",
-          "Mass",
-          "Damping",
-          "GravityScale",
-          "MaxSpeed",
-          "LockX",
-          "LockY",
-          "DropThrough"
-        ]
+        }
       }
     },
     {
@@ -124,10 +106,6 @@
                 "format": "float"
               }
             },
-            "required": [
-              "X",
-              "Y"
-            ],
             "x-runtime": true
           }
         }
@@ -163,18 +141,9 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           }
-        },
-        "required": [
-          "Bounce",
-          "Friction",
-          "SurfaceVel"
-        ]
+        }
       }
     },
     {
@@ -205,10 +174,6 @@
                 "format": "float"
               }
             },
-            "required": [
-              "X",
-              "Y"
-            ],
             "x-runtime": true
           },
           "OnCeiling": {
@@ -252,16 +217,9 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           }
-        },
-        "required": [
-          "Vel"
-        ]
+        }
       }
     }
   ],

@@ -12,17 +12,21 @@ func TestEditComponents(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
 		before := readAsset(t, dir, levelA)
-		mustCall(t, s, "set_component", `{`+doc+`,"index":2,"component":"gfx:Transform","value":{"Pos":{"X":3,"Y":4},"PrevPos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}}}`)
+		mustCall(t, s, "set_component", `{`+doc+`,"index":2,"component":"gfx:Transform","value":{"Pos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}}}`)
 		// A multi-line value is replaced by a multi-line one in the document's indentation.
 		cut := strings.Index(before, `"Pos": {"X": 1, "Y": 2}`)
 		got := readAsset(t, dir, levelA)
 		if !strings.HasPrefix(got, before[:cut]) || !strings.HasSuffix(got, "\n        }\n      }\n    }\n  ]\n}\n") {
 			t.Errorf("text around the value changed:\n%s", got)
 		}
-		mustContain(t, got, "\"Pos\": {\n            \"X\": 3,\n            \"Y\": 4\n          },")
+		// What equals the defaults (Rot 0, Scale 1) is left out.
+		mustContain(t, got, "\"gfx:Transform\": {\n          \"Pos\": {\n            \"X\": 3,\n            \"Y\": 4\n          }\n        }")
 		mustCall(t, s, "set_field", `{`+doc+`,"index":2,"component":"gfx:Transform","field":["Rot"],"value":1.5}`)
-		if after := readAsset(t, dir, levelA); after != strings.Replace(got, `"Rot": 0`, `"Rot": 1.5`, 1) {
-			t.Errorf("set_field:\n%s", after)
+		mustContain(t, readAsset(t, dir, levelA), `"Rot": 1.5`)
+		// Set back to its default, the field leaves the file.
+		mustCall(t, s, "set_field", `{`+doc+`,"index":2,"component":"gfx:Transform","field":["Rot"],"value":0}`)
+		if after := readAsset(t, dir, levelA); after != got {
+			t.Errorf("set_field back to the default:\n%s", after)
 		}
 		mustContain(t, mustFail(t, s, "set_component", `{`+doc+`,"index":2,"component":"demo:Health","value":{"HP":1,"Kind":0}}`), "add_component")
 		mustContain(t, mustFail(t, s, "set_field", `{`+doc+`,"id":"left","component":"gfx:Transform"}`), "field")
@@ -34,14 +38,11 @@ func TestEditComponents(t *testing.T) {
 		s := newServer(t, dir)
 		mustCall(t, s, "add_component", `{`+doc+`,"index":2,"component":"demo:Health"}`)
 		got := readAsset(t, dir, levelA)
-		mustContain(t, got, `"demo:Health": {
-          "HP": 3,
-          "Kind": 0
-        }`)
+		mustContain(t, got, `"demo:Health": {}`) // HP 3 and Kind 0 are its defaults
 		mustContain(t, mustFail(t, s, "add_component", `{`+doc+`,"index":2,"component":"demo:Health"}`), "already has demo:Health")
 		mustContain(t, mustFail(t, s, "add_component", `{`+doc+`,"index":2,"component":"demo:health"}`), "did you mean demo:Health")
 		// A value is used as given, and checked.
-		mustContain(t, mustFail(t, s, "add_component", `{`+doc+`,"id":"left","component":"refs:Follow","value":{"Target":null}}`), "nothing was written")
+		mustContain(t, mustFail(t, s, "add_component", `{`+doc+`,"id":"left","component":"refs:Follow","value":{"Nope":1}}`), "nothing was written")
 		// "bare" removed Health with null; adding it writes the value over the null.
 		mustCall(t, s, "add_component", `{`+doc+`,"id":"bare","component":"demo:Health"}`)
 		mustContain(t, readAsset(t, dir, levelA), `"id": "bare"`)

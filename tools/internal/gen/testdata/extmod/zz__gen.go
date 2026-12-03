@@ -16,7 +16,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"double"},"Y":{"type":"number","format":"double"}},"required":["X","Y"]}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"double"},"Y":{"type":"number","format":"double"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "extmod",
 		Name:      "Pos",
@@ -25,7 +25,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Pos](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"required":["X","Y"]},"PrevPos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"required":["X","Y"]},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}},"required":["X","Y"]}},"required":["Pos","PrevPos","Rot","Scale"]}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"PrevPos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "gfx",
 		Name:      "Transform",

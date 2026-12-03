@@ -22,7 +22,7 @@ import (
 
 // transform is a gfx:Transform document at (x, y).
 func transform(x, y float32) string {
-	return fmt.Sprintf(`"gfx:Transform":{"Pos":{"X":%v,"Y":%v},"PrevPos":{"X":%v,"Y":%v},"Rot":0,"Scale":{"X":1,"Y":1}}`, x, y, x, y)
+	return fmt.Sprintf(`"gfx:Transform":{"Pos":{"X":%v,"Y":%v},"Rot":0,"Scale":{"X":1,"Y":1}}`, x, y)
 }
 
 // exitDoc is a room:ExitArea at (x, y), 10 by 10, to target/spawn.

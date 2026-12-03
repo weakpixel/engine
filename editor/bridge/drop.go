@@ -166,7 +166,8 @@ func (b *Bridge) assetKey(kind, p string) (string, error) {
 }
 
 // newObject builds the document JSON of a new object of c: every required
-// component at its initial value (its declared defaults, else zero), a
+// component at its initial value (its declared defaults, else zero) and
+// written as files hold it, without what equals the defaults, a
 // gfx.Transform at pos, key in the asset
 // field and the map's default layer (see editor.Session.DefaultLayer) in
 // each drawn component. Its id is "<class>-<n>", unused in the level.
@@ -184,7 +185,7 @@ func (b *Bridge) newObject(c candidate, key string, pos gfx.Vec2) (json.RawMessa
 		}
 		if comp.RuntimeID == transformID {
 			t := v.(gfx.Transform)
-			t.Pos, t.PrevPos = pos, pos
+			t.Pos = pos
 			v = t
 		}
 		raw, err := god.EncodeComponent(w, comp, v, nil)
@@ -206,6 +207,13 @@ func (b *Bridge) newObject(c candidate, key string, pos gfx.Vec2) (json.RawMessa
 					return nil, fmt.Errorf("%s: %w", key, err)
 				}
 			}
+		}
+	}
+	for key, raw := range comps {
+		comp, _ := god.ComponentOf(c.schema, key)
+		var err error
+		if comps[key], err = comp.Schema.Prune(raw); err != nil {
+			return nil, fmt.Errorf("%s: %w", key, err)
 		}
 	}
 	return json.Marshal(struct {

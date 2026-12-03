@@ -8,7 +8,6 @@
       "components": {
         "gfx:Transform": {
           "Pos": {"X": 0, "Y": 0},
-          "PrevPos": {"X": 0, "Y": 0},
           "Rot": 0,
           "Scale": {"X": 1, "Y": 1}
         },

@@ -23,15 +23,11 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "PrevPos": {
             "type": "object",
-            "description": "PrevPos is Pos at the start of the tick. The extract.SnapshotTransforms\nsystem copies Pos here, and the renderer blends PrevPos to Pos so that\n60 TPS looks smooth on faster displays.",
+            "description": "PrevPos is Pos at the start of the tick. The extract.SnapshotTransforms\nsystem copies Pos here, and the renderer blends PrevPos to Pos so that\n60 TPS looks smooth on faster displays. It is runtime state, not in\nlevel or prefab files: a decoded Transform starts with PrevPos at Pos\n(see AfterDecode).",
             "properties": {
               "X": {
                 "type": "number",
@@ -42,10 +38,7 @@
                 "format": "float"
               }
             },
-            "required": [
-              "X",
-              "Y"
-            ]
+            "x-runtime": true
           },
           "Rot": {
             "type": "number",
@@ -70,19 +63,9 @@
                 "format": "float",
                 "default": 1
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           }
-        },
-        "required": [
-          "Pos",
-          "PrevPos",
-          "Rot",
-          "Scale"
-        ]
+        }
       }
     },
     {
@@ -109,11 +92,7 @@
                 "type": "number",
                 "format": "float"
               }
-            },
-            "required": [
-              "X",
-              "Y"
-            ]
+            }
           },
           "Spawn": {
             "type": "string",
@@ -146,15 +125,7 @@
               }
             ]
           }
-        },
-        "required": [
-          "Target",
-          "Spawn",
-          "Size",
-          "Trigger",
-          "Action",
-          "Transition"
-        ]
+        }
       }
     },
     {
@@ -169,10 +140,7 @@
             "type": "string",
             "description": "Name is what Exit.Spawn and Rooms.GoTo look for."
           }
-        },
-        "required": [
-          "Name"
-        ]
+        }
       }
     },
     {
