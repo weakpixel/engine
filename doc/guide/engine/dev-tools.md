@@ -61,7 +61,7 @@ Exactly one of `Image`, `Path` and `Draw` must be set; `New` panics with `game: 
 
 ## Frame log
 
-To find stutter, set `Config.FrameLog` to a path, or run any engine game with `WEAKPIXEL_FRAMELOG=frames.csv` (the config field wins). The engine then writes one CSV row per `Draw` and flushes it on `Close` (and every 120 frames, so a crash loses little). It is a debug tool: it allocates and does file I/O. If the file cannot be created, the engine logs the error and runs without it.
+To find stutter, set `Config.FrameLog` to a path, or run any engine game with `WPIX_FRAMELOG=frames.csv` (the config field wins). The engine then writes one CSV row per `Draw` and flushes it on `Close` (and every 120 frames, so a crash loses little). It is a debug tool: it allocates and does file I/O. If the file cannot be created, the engine logs the error and runs without it.
 
 | Column | Meaning |
 | --- | --- |
@@ -124,24 +124,24 @@ Without code changes:
 
 | Variable | Effect |
 | --- | --- |
-| `WEAKPIXEL_SCREENSHOT_KEY` | A key name such as `F12`: turns the hotkey on. A `Key` set in code wins. |
-| `WEAKPIXEL_SCREENSHOT_AT` | Comma-separated tick numbers, counted from the first tick after the startup screen. Each takes one `ShotGame` capture. |
-| `WEAKPIXEL_SCREENSHOT_DIR` | Overrides `Config.Screenshots.Dir`. |
-| `WEAKPIXEL_SCREENSHOT_QUIT` | `1`: quit after the last `WEAKPIXEL_SCREENSHOT_AT` capture was written. |
+| `WPIX_SCREENSHOT_KEY` | A key name such as `F12`: turns the hotkey on. A `Key` set in code wins. |
+| `WPIX_SCREENSHOT_AT` | Comma-separated tick numbers, counted from the first tick after the startup screen. Each takes one `ShotGame` capture. |
+| `WPIX_SCREENSHOT_DIR` | Overrides `Config.Screenshots.Dir`. |
+| `WPIX_SCREENSHOT_QUIT` | `1`: quit after the last `WPIX_SCREENSHOT_AT` capture was written. |
 
-`WEAKPIXEL_SCREENSHOT_AT=1,60 WEAKPIXEL_SCREENSHOT_QUIT=1 go run ./mygame` writes two PNGs and exits, which is how to take golden images in CI. A native window still opens, because Ebiten needs a display: use `xvfb-run` on Linux CI. A bad value is logged and ignored. They work for every program built on `game.Engine`, the `wpix-editor` tools included.
+`WPIX_SCREENSHOT_AT=1,60 WPIX_SCREENSHOT_QUIT=1 go run ./mygame` writes two PNGs and exits, which is how to take golden images in CI. A native window still opens, because Ebiten needs a display: use `xvfb-run` on Linux CI. A bad value is logged and ignored. They work for every program built on `game.Engine`, the `wpix-editor` tools included.
 
 ### Host variables
 
-A native program that drives an editor build (the [MCP server](../tools.md#the-game) does) sets these instead of a browser page; `editor/host` and `editor/bridge` read them. They share no name with the `WEAKPIXEL_SCREENSHOT_*` variables above, and unset they change nothing.
+A native program that drives an editor build (the [MCP server](../tools.md#the-game) does) sets these instead of a browser page; `editor/host` and `editor/bridge` read them. They share no name with the `WPIX_SCREENSHOT_*` variables above, and unset they change nothing.
 
 | Variable | Effect |
 | --- | --- |
-| `WEAKPIXEL_BRIDGE` | `host:port` of the host's TCP listener. The editor bridge connects to it, sends `WEAKPIXEL_BRIDGE_TOKEN` and a newline, then speaks the [editor protocol](../../design/editor-protocol.md#protocol) as JSON lines. When the host closes the connection the game quits. A host that cannot be reached is logged and the editor runs plain. |
-| `WEAKPIXEL_BRIDGE_TOKEN` | The secret the game sends first; the host refuses a connection that does not present it. |
-| `WEAKPIXEL_STAGE` | `level` or `prefab`: the editor stage. |
-| `WEAKPIXEL_PATH` | The asset key of the first file. |
-| `WEAKPIXEL_HEADLESS` | `1`: no window, no sound; the engine ticks at its rate. Needs `WEAKPIXEL_BRIDGE` (the game ends with the connection). Nothing is drawn, so screenshots are not served. |
+| `WPIX_BRIDGE` | `host:port` of the host's TCP listener. The editor bridge connects to it, sends `WPIX_BRIDGE_TOKEN` and a newline, then speaks the [editor protocol](../../design/editor-protocol.md#protocol) as JSON lines. When the host closes the connection the game quits. A host that cannot be reached is logged and the editor runs plain. |
+| `WPIX_BRIDGE_TOKEN` | The secret the game sends first; the host refuses a connection that does not present it. |
+| `WPIX_STAGE` | `level` or `prefab`: the editor stage. |
+| `WPIX_PATH` | The asset key of the first file. |
+| `WPIX_HEADLESS` | `1`: no window, no sound; the engine ticks at its rate. Needs `WPIX_BRIDGE` (the game ends with the connection). Nothing is drawn, so screenshots are not served. |
 
 Costs: a frame without a request does no extra work and allocates nothing. A capture frame copies the frame once on the GPU and waits for the GPU to finish it (`ReadPixels`), one stall on the game goroutine. The PNG is encoded and written on another goroutine; natively that keeps the frames that follow smooth, in a browser (one thread) the encode takes time from them. `ShotWindow` runs the final pass a second time.
 

@@ -19,9 +19,9 @@ import (
 // name the stage, the first file and headless mode are in package hostlink.
 const (
 	// EnvBridge is the address (host:port) of the host's listener.
-	EnvBridge = "WEAKPIXEL_BRIDGE"
+	EnvBridge = "WPIX_BRIDGE"
 	// EnvBridgeToken is the secret the game sends as the first line.
-	EnvBridgeToken = "WEAKPIXEL_BRIDGE_TOKEN"
+	EnvBridgeToken = "WPIX_BRIDGE_TOKEN"
 )
 
 // maxLine caps one message line, a level document included.

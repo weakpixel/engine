@@ -13,13 +13,13 @@ type Transport interface {
 
 // Environment variables a native host sets for the game it starts. They are
 // read on every platform except the browser, where the page's script is the
-// host. They do not overlap the WEAKPIXEL_SCREENSHOT_* variables of the
+// host. They do not overlap the WPIX_SCREENSHOT_* variables of the
 // engine.
 const (
 	// EnvStage is the stage to run, "level" or "prefab" (see [Stage]).
-	EnvStage = "WEAKPIXEL_STAGE"
+	EnvStage = "WPIX_STAGE"
 	// EnvPath is the asset key of the first file (see [Path]).
-	EnvPath = "WEAKPIXEL_PATH"
+	EnvPath = "WPIX_PATH"
 	// EnvHeadless is "1" to run without a window (see [Headless]).
-	EnvHeadless = "WEAKPIXEL_HEADLESS"
+	EnvHeadless = "WPIX_HEADLESS"
 )

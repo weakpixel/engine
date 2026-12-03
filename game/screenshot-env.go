@@ -12,21 +12,21 @@ import (
 )
 
 // Environment variables that take screenshots without code, next to
-// WEAKPIXEL_FRAMELOG. See doc/guide/engine/dev-tools.md#screenshots.
+// WPIX_FRAMELOG. See doc/guide/engine/dev-tools.md#screenshots.
 const (
 	// shotKeyEnv names the hotkey ("F12"); Config.Screenshots.Key wins.
-	shotKeyEnv = "WEAKPIXEL_SCREENSHOT_KEY"
+	shotKeyEnv = "WPIX_SCREENSHOT_KEY"
 	// shotAtEnv is a comma-separated list of ticks, counted from the first
 	// tick after the startup screen, that each take a ShotGame capture.
-	shotAtEnv = "WEAKPIXEL_SCREENSHOT_AT"
+	shotAtEnv = "WPIX_SCREENSHOT_AT"
 	// shotDirEnv overrides Config.Screenshots.Dir.
-	shotDirEnv = "WEAKPIXEL_SCREENSHOT_DIR"
-	// shotQuitEnv ("1") quits once the last WEAKPIXEL_SCREENSHOT_AT capture
+	shotDirEnv = "WPIX_SCREENSHOT_DIR"
+	// shotQuitEnv ("1") quits once the last WPIX_SCREENSHOT_AT capture
 	// was written.
-	shotQuitEnv = "WEAKPIXEL_SCREENSHOT_QUIT"
+	shotQuitEnv = "WPIX_SCREENSHOT_QUIT"
 )
 
-// shotEnv is the WEAKPIXEL_SCREENSHOT_AT schedule: the ticks still to
+// shotEnv is the WPIX_SCREENSHOT_AT schedule: the ticks still to
 // capture (ascending), the ticks counted so far and the captures not
 // delivered yet. The zero value is inactive.
 type shotEnv struct {
@@ -57,7 +57,7 @@ func (s *shotEnv) tick(e *Engine) {
 	}
 }
 
-// quitIfDone quits the engine once WEAKPIXEL_SCREENSHOT_QUIT is set and
+// quitIfDone quits the engine once WPIX_SCREENSHOT_QUIT is set and
 // every scheduled capture was delivered.
 func (s *shotEnv) quitIfDone(e *Engine) {
 	if s.quit && s.n > 0 && len(s.at) == 0 && s.outstanding == 0 {
@@ -65,7 +65,7 @@ func (s *shotEnv) quitIfDone(e *Engine) {
 	}
 }
 
-// resolveShotEnv applies the WEAKPIXEL_SCREENSHOT_* variables (read with
+// resolveShotEnv applies the WPIX_SCREENSHOT_* variables (read with
 // getenv) to cfg and returns the schedule. A bad value is logged and
 // ignored: a development switch must not stop the game.
 func resolveShotEnv(cfg ScreenshotConfig, getenv func(string) string) (ScreenshotConfig, shotEnv) {

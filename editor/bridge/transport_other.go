@@ -9,8 +9,8 @@ import (
 	"github.com/weakpixel/engine/editor"
 )
 
-// ConnectHost returns a bridge to the host named by the WEAKPIXEL_BRIDGE
-// environment variable (host:port, with the secret in WEAKPIXEL_BRIDGE_TOKEN;
+// ConnectHost returns a bridge to the host named by the WPIX_BRIDGE
+// environment variable (host:port, with the secret in WPIX_BRIDGE_TOKEN;
 // see [DialHost]), or false when the variable is not set. A game started by
 // an MCP server or another native host runs this way. A host that cannot be
 // reached is logged and also gives false.

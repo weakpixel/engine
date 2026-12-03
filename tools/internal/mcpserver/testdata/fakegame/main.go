@@ -24,13 +24,13 @@ const onePixelPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN
 func main() {
 	fmt.Println("fakegame stdout hello")
 	fmt.Fprintln(os.Stderr, "fakegame stderr hello")
-	fmt.Printf("stage=%s path=%s headless=%q\n", os.Getenv("WEAKPIXEL_STAGE"), os.Getenv("WEAKPIXEL_PATH"), os.Getenv("WEAKPIXEL_HEADLESS"))
-	conn, err := net.Dial("tcp", os.Getenv("WEAKPIXEL_BRIDGE"))
+	fmt.Printf("stage=%s path=%s headless=%q\n", os.Getenv("WPIX_STAGE"), os.Getenv("WPIX_PATH"), os.Getenv("WPIX_HEADLESS"))
+	conn, err := net.Dial("tcp", os.Getenv("WPIX_BRIDGE"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	fmt.Fprintln(conn, os.Getenv("WEAKPIXEL_BRIDGE_TOKEN"))
+	fmt.Fprintln(conn, os.Getenv("WPIX_BRIDGE_TOKEN"))
 	send := func(v any) {
 		data, _ := json.Marshal(v)
 		fmt.Fprintf(conn, "%s\n", data)

@@ -27,7 +27,7 @@ type ScreenshotConfig struct {
 	Sink func(ShotResult) error
 	// Key is a development hotkey: each press (an edge from up to down of
 	// the raw key state) takes one capture of KeyTarget. The zero Key is
-	// none, unless the WEAKPIXEL_SCREENSHOT_KEY environment variable names
+	// none, unless the WPIX_SCREENSHOT_KEY environment variable names
 	// a key; a Key set here wins over it. It reads the router's raw keys,
 	// so it needs no input action, works in any game and also while a Tool
 	// pauses the game (keys the tool's UI used never reach it).
@@ -56,7 +56,7 @@ type shots struct {
 	// running counts the results not delivered yet (encoding or waiting),
 	// so Update skips the lock on frames without captures. wg waits for the encoders
 	// in Close.
-	// env is the schedule of the WEAKPIXEL_SCREENSHOT_* variables; keyDown
+	// env is the schedule of the WPIX_SCREENSHOT_* variables; keyDown
 	// is the hotkey's state in the last Update.
 	env     shotEnv
 	keyDown bool
@@ -109,7 +109,7 @@ func (e *Engine) hotkeyDown(k input.Key) bool {
 	return !f.Unfocused && f.Keys.Has(k)
 }
 
-// updateShots runs the hotkey and the WEAKPIXEL_SCREENSHOT_AT schedule at
+// updateShots runs the hotkey and the WPIX_SCREENSHOT_AT schedule at
 // the end of an Update, after the input stage has refreshed the router
 // (see hotkeyDown for a paused game). It costs a key test and a nil check on ordinary frames.
 func (e *Engine) updateShots() {
