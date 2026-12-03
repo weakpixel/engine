@@ -108,6 +108,10 @@ Components merge by `group:name` and objects by `group:class`; identical definit
   The generator therefore emits no `required` list, so adding a field to a component never breaks existing levels and prefabs, and files stay short enough to read and write by hand.
   The trade, the same as in scene formats that store only non-default values, is that changing a default changes every file that leaves the field out; the regenerated GOD file shows it in review.
   Fill works on JSON, not on Go values, so the extension, the studio and the MCP server apply the same rule to text, pinned by the shared fixture `god/testdata/defaults.json`.
+  Arrays and maps are values: a present one is used whole, never merged with its default.
+  Unknown properties, wrong types and runtime properties stay errors, because `Validate` runs before `Fill`, so typos are still caught.
+  `EncodeComponent` stays complete, since the editor bridge sends its output to the hosts as the value to show; only what is written to a file is pruned.
+  There is no `+game:required` marker, because no engine field needs one; `TypeSchema.Required` stays for hand-written schemas.
   Runtime state derived from authored data is set after decoding by `god.AfterDecoder` (`gfx.Transform` starts `PrevPos` at `Pos`), so it never needs to be in a file.
   Runtime spawning takes another path: `Bind` decodes the expanded components once, and `BoundPrefab.Spawn` copies the boxed values into `NewEntity` through a reused scratch slice (0 allocs), matching overrides by `reflect.Type` (an override of a registered type outside the prefab is looked up once and cached).
   `PrefabInstance` is an interned 4-byte tag like `ObjectClass`.
