@@ -16,7 +16,7 @@ import (
 
 // frameLogEnv names the environment variable that enables the frame log
 // without changing the game's code; Config.FrameLog wins over it.
-const frameLogEnv = "WEAKPIXEL_FRAMELOG"
+const frameLogEnv = "WPIX_FRAMELOG"
 
 // frameLogFlushEvery is how many rows are written before the file is
 // flushed, so that a crash loses at most this many frames.

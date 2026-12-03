@@ -13,7 +13,7 @@ func newFramelogCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "framelog [--skip n] <frames.csv>",
 		Short: "Summarize a frame log and list the frames that stutter",
-		Long: "framelog reads a frame log written by game.Engine (Config.FrameLog or WEAKPIXEL_FRAMELOG)\n" +
+		Long: "framelog reads a frame log written by game.Engine (Config.FrameLog or WPIX_FRAMELOG)\n" +
 			"and prints the number of frames, histograms of the draw gap and the ticks, the median draw gap\n" +
 			"and one line per hitch.",
 		Args: cli.Args(cobra.ExactArgs(1)),

@@ -125,7 +125,7 @@ func PageFromHost() Page {
 // Run is the main of an editor build: it builds the game for the page it
 // runs in and runs it until the window closes.
 //
-// With WEAKPIXEL_HEADLESS=1 there is no window ([Page.Headless]); see
+// With WPIX_HEADLESS=1 there is no window ([Page.Headless]); see
 // [RunHeadless].
 func Run(g Game) error { return RunPage(g, PageFromHost()) }
 

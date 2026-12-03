@@ -27,7 +27,7 @@ func TestProtocolConstants(t *testing.T) {
 	}
 	// The transport variables must not clash with the screenshot ones.
 	for _, v := range []string{envBridge, envToken, envStage, envPath, envHeadless} {
-		if strings.HasPrefix(v, "WEAKPIXEL_SCREENSHOT_") {
+		if strings.HasPrefix(v, "WPIX_SCREENSHOT_") {
 			t.Errorf("%s clashes with the screenshot variables", v)
 		}
 	}

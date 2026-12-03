@@ -11,7 +11,7 @@ func ConnectPage(func(msg []byte)) (Transport, bool) { return nil, false }
 // own FS, not from a host page.
 func AssetBase() (string, bool) { return "", false }
 
-// Stage returns the WEAKPIXEL_STAGE environment variable ("level" or
+// Stage returns the WPIX_STAGE environment variable ("level" or
 // "prefab"), "" when it is not set.
 func Stage() string { return os.Getenv(EnvStage) }
 
@@ -19,7 +19,7 @@ func Stage() string { return os.Getenv(EnvStage) }
 // file starts from its kind's starter instead.
 func Untitled() bool { return false }
 
-// Path returns the WEAKPIXEL_PATH environment variable, the asset key of
+// Path returns the WPIX_PATH environment variable, the asset key of
 // the file to open first, "" when it is not set.
 func Path() string { return os.Getenv(EnvPath) }
 
@@ -29,6 +29,6 @@ func Files() []string { return nil }
 // GOD returns nil: a native game registers its own components.
 func GOD() []string { return nil }
 
-// Headless reports whether WEAKPIXEL_HEADLESS is "1": the game runs without
+// Headless reports whether WPIX_HEADLESS is "1": the game runs without
 // a window (see editor/host).
 func Headless() bool { return os.Getenv(EnvHeadless) == "1" }

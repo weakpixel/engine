@@ -122,7 +122,7 @@ type Config struct {
 	StatsOverlay bool
 	// FrameLog is the path of a CSV file that receives one row per Draw
 	// (tick count, gaps, alpha, camera positions, GC count) to analyse
-	// stutter. Empty means off, unless the WEAKPIXEL_FRAMELOG environment
+	// stutter. Empty means off, unless the WPIX_FRAMELOG environment
 	// variable names a path. See the engine guide.
 	FrameLog string
 	// Screenshots configures [Engine.Screenshot]: the folder of native

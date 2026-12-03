@@ -20,11 +20,11 @@ func TestNativeSettings(t *testing.T) {
 		t.Errorf("Path = %q", got)
 	}
 	if !hostlink.Headless() {
-		t.Error("Headless = false with WEAKPIXEL_HEADLESS=1")
+		t.Error("Headless = false with WPIX_HEADLESS=1")
 	}
 	t.Setenv(hostlink.EnvHeadless, "0")
 	if hostlink.Headless() {
-		t.Error("Headless = true with WEAKPIXEL_HEADLESS=0")
+		t.Error("Headless = true with WPIX_HEADLESS=0")
 	}
 	if _, ok := hostlink.ConnectPage(func([]byte) {}); ok {
 		t.Error("ConnectPage found a host page outside a browser")

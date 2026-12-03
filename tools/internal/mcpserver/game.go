@@ -22,11 +22,11 @@ import (
 // The environment variables that connect a game to this server. They must
 // equal the Env* constants of editor/bridge (a test checks).
 const (
-	envBridge   = "WEAKPIXEL_BRIDGE"
-	envToken    = "WEAKPIXEL_BRIDGE_TOKEN"
-	envStage    = "WEAKPIXEL_STAGE"
-	envPath     = "WEAKPIXEL_PATH"
-	envHeadless = "WEAKPIXEL_HEADLESS"
+	envBridge   = "WPIX_BRIDGE"
+	envToken    = "WPIX_BRIDGE_TOKEN"
+	envStage    = "WPIX_STAGE"
+	envPath     = "WPIX_PATH"
+	envHeadless = "WPIX_HEADLESS"
 )
 
 // protocolVersion is the editor protocol this server speaks: bridge.Version.

@@ -106,7 +106,7 @@ Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `sheet` (grid she
 ## framelog
 
 ```bash
-WEAKPIXEL_FRAMELOG=/tmp/frames.csv go run .   # play, then quit
+WPIX_FRAMELOG=/tmp/frames.csv go run .   # play, then quit
 go run ./tools/wpix framelog [--skip 60] /tmp/frames.csv
 ```
 
@@ -244,7 +244,7 @@ An object is selected by `id`, or by `index` for one without an id. A field is a
 
 The game tools run the project's editor build as a child process and drive it over the [editor protocol](../design/editor-protocol.md#protocol), the one the VSCode extension speaks. The build needs `editor.game` (or `--game`): `game_start` runs `go build -tags <tags> -o build/wpix-mcp/<name>` in that package, never next to the source, and starts the binary there. **`build/` must be in `.gitignore`** (the generated starter's is; `game_start` warns when it is not). Only one game runs at a time; it is stopped when the server ends. The tools run the project's own code only: nothing an agent writes is compiled or executed except through the files it edits.
 
-By default the game opens a window, so the developer sees what the agent does. `headless: true` (or `WEAKPIXEL_HEADLESS=1` in the game's environment) runs the same build without a window or sound, ticking at the game's rate, for CI and machines without a display. A headless game draws nothing: `step`, `play` and the edit tools work, `screenshot` is refused.
+By default the game opens a window, so the developer sees what the agent does. `headless: true` (or `WPIX_HEADLESS=1` in the game's environment) runs the same build without a window or sound, ticking at the game's rate, for CI and machines without a display. A headless game draws nothing: `step`, `play` and the edit tools work, `screenshot` is refused.
 
 Both sides share the document: an edit tool writes the file and sends the text to the game, which answers whether it applied it. If the game refuses (an unknown class, a value that does not decode), the file is put back as it was and the error, which names the object and component, is the tool's error. The other way, a drag in the game window ends up in the file with the same minimal edits, and a change of the open file by anything else (the developer's editor) is sent to the game within half a second. Other asset files (textures, shaders, sounds, sheets, effects, prefabs) are polled every 500 ms and reported to the game as changed, which reloads them. Code changes need `game_rebuild`: it builds first, and only when that works replaces the running game, with the same document open and the same camera; a compile error is returned (at most 200 lines) and the old game keeps running.
 
@@ -265,7 +265,7 @@ Both sides share the document: an edit tool writes the file and sends the text t
 | `editor_settings` | Drag snap grid and collider outlines |
 | `screenshot` | A PNG of the running game (`target` `game` or `window`, `scale`, `keep_alpha`) as image content, with its size and tick; `last` returns the capture the developer took with the hotkey instead. Needs a window; nothing is written to disk |
 
-Environment of the game process (set by the server; see [the engine guide](engine/dev-tools.md#host-variables)): `WEAKPIXEL_BRIDGE`, `WEAKPIXEL_BRIDGE_TOKEN`, `WEAKPIXEL_STAGE`, `WEAKPIXEL_PATH`, `WEAKPIXEL_HEADLESS`. The server listens on `127.0.0.1` only, and the game must present the token. The game runs with the editor package as its working directory, as `go run` from there would.
+Environment of the game process (set by the server; see [the engine guide](engine/dev-tools.md#host-variables)): `WPIX_BRIDGE`, `WPIX_BRIDGE_TOKEN`, `WPIX_STAGE`, `WPIX_PATH`, `WPIX_HEADLESS`. The server listens on `127.0.0.1` only, and the game must present the token. The game runs with the editor package as its working directory, as `go run` from there would.
 
 Safety: no tool runs code an agent supplies: no shell, no Lua, no `go run` of other packages (`game_start` builds the configured editor package only). The edit tools write only the documents and asset files named above, inside the asset root; they delete no file. Every path argument is an asset key (relative to the asset root) or an absolute path inside it; `..`, paths outside the root and symbolic links that lead out of it are refused. A tool's failure (bad arguments, an unknown key, a missing file, a refused edit) comes back as a tool error whose text says what to change. Exit codes: 0 when stdin closes, 1 an unreadable `.weakpixel.json`, 2 usage error.
 
