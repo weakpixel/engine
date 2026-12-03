@@ -28,6 +28,7 @@ type Grid struct {
 	entries []uint64
 	bounds  []gfx.Rect  // by Proxy
 	masks   []layerMask // by Proxy
+	minCell []cellXY    // by Proxy: the cell of bounds.Min, for ownerKey
 	sorted  bool
 
 	// Dense mode: when the cells the entries occupy fill a small rectangle,
@@ -40,6 +41,9 @@ type Grid struct {
 	offsets []int32
 	tmp     []uint64 // counting sort scratch
 }
+
+// cellXY is a cell's coordinates.
+type cellXY struct{ x, y int32 }
 
 // layerMask is the layer set and mask a proxy was inserted with.
 type layerMask struct{ layer, mask Layers }
@@ -111,6 +115,7 @@ func (g *Grid) Reset() {
 	g.entries = g.entries[:0]
 	g.bounds = g.bounds[:0]
 	g.masks = g.masks[:0]
+	g.minCell = g.minCell[:0]
 	g.sorted = true
 	g.dense = false
 	g.occ = noCells
@@ -130,11 +135,13 @@ func (g *Grid) Insert(id Proxy, b gfx.Rect, layer, mask Layers) {
 	if int(id) >= len(g.bounds) {
 		g.bounds = slices.Grow(g.bounds, int(id)+1-len(g.bounds))[:id+1]
 		g.masks = slices.Grow(g.masks, int(id)+1-len(g.masks))[:id+1]
+		g.minCell = slices.Grow(g.minCell, int(id)+1-len(g.minCell))[:id+1]
 	}
 	g.bounds[id] = b
 	g.masks[id] = layerMask{layer, mask}
 	x0, x1 := g.cellRange(b.Min.X, b.Max.X)
 	y0, y1 := g.cellRange(b.Min.Y, b.Max.Y)
+	g.minCell[id] = cellXY{x0, y0}
 	g.occ = cellRect{min(g.occ.x0, x0), min(g.occ.y0, y0), max(g.occ.x1, x1), max(g.occ.y1, y1)}
 	for cy := y0; cy <= y1; cy++ {
 		for cx := x0; cx <= x1; cx++ {
@@ -202,13 +209,14 @@ func entryCell(e uint64, r cellRect) int {
 	return r.index(int32(k&(1<<cellBits-1))-cellBias, int32(k>>cellBits)-cellBias)
 }
 
-// owns reports whether the cell with key k is the one that reports the
-// overlap of a and b: the cell holding the top-left corner of their
+// ownerKey returns the key of the cell that reports the overlap of two boxes
+// whose min cells are a and b: the cell holding the top-left corner of their
 // intersection. Every pair shares that cell and no other cell claims it, so
-// a pair that shares several cells is still reported once.
-func (g *Grid) owns(k uint64, a, b gfx.Rect) bool {
-	return k == cellKey(g.cellOf(max(a.Min.X, b.Min.X)), g.cellOf(max(a.Min.Y, b.Min.Y)))
-}
+// a pair that shares several cells is still reported once. The corner is
+// (max(a.Min.X, b.Min.X), max(a.Min.Y, b.Min.Y)), and because cellOf only
+// grows with its argument, its cell is the max of the two min cells: two
+// integer compares instead of two float divisions and floors per candidate.
+func ownerKey(a, b cellXY) uint64 { return cellKey(max(a.x, b.x), max(a.y, b.y)) }
 
 // Pairs implements Broadphase.
 func (g *Grid) Pairs(out []Pair) []Pair {
@@ -233,7 +241,7 @@ func (g *Grid) Pairs(out []Pair) []Pair {
 					continue
 				}
 				bb := g.bounds[pb]
-				if ba.Overlaps(bb) && g.owns(key, ba, bb) {
+				if ba.Overlaps(bb) && key == ownerKey(g.minCell[pa], g.minCell[pb]) {
 					out = append(out, Pair{pa, pb})
 				}
 			}
@@ -248,6 +256,7 @@ func (g *Grid) Query(q gfx.Rect, out []Proxy) []Proxy {
 	g.sort()
 	x0, x1 := g.cellRange(q.Min.X, q.Max.X)
 	y0, y1 := g.cellRange(q.Min.Y, q.Max.Y)
+	qMin := cellXY{x0, y0} // before the clamp below: ownerKey needs q's own min cell
 	if g.dense {
 		x0, y0, x1, y1 = max(x0, g.occ.x0), max(y0, g.occ.y0), min(x1, g.occ.x1), min(y1, g.occ.y1)
 		if x0 > x1 {
@@ -269,7 +278,7 @@ func (g *Grid) Query(q gfx.Rect, out []Proxy) []Proxy {
 		for ; i < stop && g.entries[i] <= end; i++ {
 			p := entryProxy(g.entries[i])
 			b := g.bounds[p]
-			if intersects(b, q) && g.owns(entryKey(g.entries[i]), b, q) {
+			if intersects(b, q) && entryKey(g.entries[i]) == ownerKey(g.minCell[p], qMin) {
 				out = append(out, p)
 			}
 		}

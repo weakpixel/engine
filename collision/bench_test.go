@@ -45,14 +45,24 @@ func BenchmarkRaycast(b *testing.B) {
 
 // BenchmarkBullets measures one tick of a bullet-hell scene: 5,000 bullets
 // that only detect enemies and walls, 200 enemies that detect bullets and
-// 10k statics, all over 4000x4000. Bullet pairs share cells but never react.
+// 10k statics, spread over 4000x4000 (sparse) or 1000x1000 (dense, where
+// many bullets share cells). Bullet pairs share cells but never react.
 func BenchmarkBullets(b *testing.B) {
+	for _, layout := range []struct {
+		name string
+		size float32
+	}{{"sparse", 4000}, {"dense", 1000}} {
+		b.Run(layout.name, func(b *testing.B) { benchBullets(b, layout.size) })
+	}
+}
+
+func benchBullets(b *testing.B, size float32) {
 	w := ecs.NewWorld()
 	sys := NewSystem(w, Config{Stay: true})
 	var sched system.Schedule
 	sched.AddRunner(sys)
 	r := rand.New(rand.NewPCG(7, 8))
-	pos := func() gfx.Transform { return gfx.Transform{Pos: v(r.Float32()*4000, r.Float32()*4000)} }
+	pos := func() gfx.Transform { return gfx.Transform{Pos: v(r.Float32()*size, r.Float32()*size)} }
 	bullets := make([]ecs.Entity, 5000)
 	for i := range bullets {
 		bullets[i] = w.NewEntity(pos(), Collider{Size: v(4, 4), Layer: lBullet, Mask: LayersOf(lEnemy, lWall)})

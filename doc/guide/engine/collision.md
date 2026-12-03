@@ -107,7 +107,15 @@ Queries and `Contacts` read the state of the last run: a collider spawned or mov
 
 ### Static colliders
 
-`Static` colliders live in their own broad phase, rebuilt only when one of them is added, removed or changed. The System still compares every static collider's Transform and Collider with the last run's each tick (a compare, no Shape or grid work), so a "static" door moved from code or the editor never leaves a stale grid. Static pairs (static vs static) are never tested, and statics are not tested against tile grids.
+`Static` colliders live in their own broad phase, rebuilt only when one of them is added, removed or changed. The System does not read the statics every tick: it reads them again only when the World's structure changed since the last read (an entity created or deleted, a component added or removed, see `ecs.World.Revision`) or after `Space.StaticsChanged()`, and then compares them with the last read, so an unrelated spawn rebuilds nothing.
+
+A static collider that is moved or changed in place (its `Transform` or `Collider` written through `GetComp`, `SetComp` of a component it already has, a tween, Lua) needs a call to `Space.StaticsChanged()`; without it the old shape stays in the static grid until the next structural change. One call after a batch of writes is enough, and the level editor makes it after every edit. A collider that moves every tick, such as a sliding door, a hierarchy child of a moving parent or a tweened platform, belongs on a dynamic or kinematic collider instead (leave `Static` false). Static pairs (static vs static) are never tested, and statics are not tested against tile grids.
+
+```go
+door := ecs.GetComp[gfx.Transform](w, doorEntity)
+door.Pos.Y -= 32 // the door opens
+collision.SpaceOf(w).StaticsChanged()
+```
 
 ## Tile grids
 
@@ -189,6 +197,8 @@ Kinds print as `rect`, `circle`, `anim-body`, `custom(<n>)`.
 | 10,000 | about 8.4 ms | about 98 ms (dense: most colliders overlap several others) |
 
 The same benchmarks on a 4-core cloud box, before and after the grid, static-compare and contact-sort changes: 1,000 uniform 1.18 ms to 0.81 ms, 1,000 clustered 8.2 ms to 7.6 ms, 10,000 uniform 9.7 ms to 7.5 ms, 10,000 clustered 129 ms to 106 ms, and 5,000 bullets + 200 enemies + 10,000 statics 3.4 ms to 2.4 ms. The Xeon table above predates them.
+
+On another 4-core cloud box, sorting contacts in buckets by Self, placing pairs by integer cells and reading statics only on a change took: 1,000 uniform 0.57 ms to 0.33 ms, 1,000 clustered 4.4 ms to 2.9 ms, 10,000 uniform 4.6 ms to 3.4 ms, 10,000 clustered 64 ms to 39 ms, the bullet scene 1.45 ms to 1.23 ms, and the same 5,000 bullets packed into 1000x1000 7.5 ms. Together with the earlier changes, 1,000 uniform runs about 2.5 times faster than before either. A game that spawns or deletes entities every tick reads its statics every tick and gets less of the static saving.
 
 A 5,600-unit diagonal `Raycast` through the 1,000 + 10,000 scene takes about 11 µs.
 

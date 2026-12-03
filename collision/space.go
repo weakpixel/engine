@@ -21,6 +21,7 @@ type Space struct {
 	cellSize  float32 // the length of the pieces Raycast queries
 	hasSystem bool
 
+	world       *ecs.World
 	view        ecs.View2[gfx.Transform, Collider]
 	enter       *system.Events[Enter]
 	stay        *system.Events[Stay] // nil unless Config.Stay
@@ -30,6 +31,8 @@ type Space struct {
 	statics     []Shape       // by static Proxy
 	staticIn    []staticInput // what the statics were built from
 	newStaticIn []staticInput // statics collected this run, compared with staticIn
+	staticRev   uint64        // World.Revision when the statics were last read
+	staticsRead bool          // false until the first read and after StaticsChanged
 
 	tiles    []tileGrid
 	nextGrid uint32
@@ -39,7 +42,9 @@ type Space struct {
 	pairs          []Pair
 	hits           []Proxy
 	contacts       []Contact // sorted by cmpContact
-	sortKeys       []sortKey // sortContacts scratch
+	sortKeys       []sortKey // sortContacts scratch: the keys in contact order,
+	bucketed       []sortKey // the keys bucketed by Self and sorted,
+	bucketEnd      []int32   // and the bucket bounds by Self's entity ID
 	sortedContacts []Contact // and the buffer it gathers into
 	keys           []pairKey // detecting pairs of this run, sorted
 	prevKeys       []pairKey // and of the run before
@@ -55,6 +60,7 @@ func SpaceOf(w *ecs.World) *Space {
 		return s
 	}
 	s := &Space{
+		world: w,
 		view:  ecs.NewView2[gfx.Transform, Collider](w),
 		enter: system.EventsOf[Enter](w),
 		exit:  system.EventsOf[Exit](w),
@@ -172,48 +178,114 @@ func (s *Space) detect() {
 	s.sortContacts()
 }
 
-// sortContacts orders the contacts by cmpContact. It sorts small integer
-// keys and then moves each contact once, which is several times faster than
-// sorting the contacts themselves when a tick has thousands of them.
+// sortContacts orders the contacts by cmpContact. It packs each contact
+// into a small sortKey, buckets the keys by Self's entity ID with a counting
+// sort (IDs are dense slot indices, so the buckets are a reused []int32 of
+// offsets) and then sorts each bucket, which holds the few contacts of one
+// collider. That replaces one O(n log n) sort of all keys with O(n + IDs)
+// and many tiny sorts, several times faster in crowded scenes. Finally it
+// moves each contact once into the second buffer.
 func (s *Space) sortContacts() {
 	if len(s.contacts) < 2 {
 		return
 	}
 	s.sortKeys = s.sortKeys[:0]
+	maxID := ecs.EntityID(0)
 	for i := range s.contacts {
 		s.sortKeys = append(s.sortKeys, newSortKey(&s.contacts[i], i))
+		maxID = max(maxID, s.contacts[i].Self.ID)
 	}
-	slices.SortFunc(s.sortKeys, cmpSortKey)
+	// bucketEnd[id] counts, then becomes the end in bucketed of id's keys.
+	n := int(maxID) + 1
+	s.bucketEnd = slices.Grow(s.bucketEnd[:0], n)[:n]
+	clear(s.bucketEnd)
+	for i := range s.contacts {
+		s.bucketEnd[s.contacts[i].Self.ID]++
+	}
+	sum := int32(0)
+	for id := range s.bucketEnd {
+		sum += s.bucketEnd[id]
+		s.bucketEnd[id] = sum
+	}
+	// Fill each bucket from its end, walking the keys backwards, so that
+	// bucketEnd[id] ends at the bucket's start and the next bucket's start
+	// is its end: no second offsets table.
+	s.bucketed = slices.Grow(s.bucketed[:0], len(s.sortKeys))[:len(s.sortKeys)]
+	for i := len(s.sortKeys) - 1; i >= 0; i-- {
+		id := s.contacts[i].Self.ID
+		s.bucketEnd[id]--
+		s.bucketed[s.bucketEnd[id]] = s.sortKeys[i]
+	}
+	for id := range s.bucketEnd {
+		start, end := int(s.bucketEnd[id]), len(s.bucketed)
+		if id+1 < n {
+			end = int(s.bucketEnd[id+1])
+		}
+		sortBucket(s.bucketed[start:end])
+	}
 	s.sortedContacts = s.sortedContacts[:0]
-	for _, k := range s.sortKeys {
+	for _, k := range s.bucketed {
 		s.sortedContacts = append(s.sortedContacts, s.contacts[k.i])
 	}
 	s.contacts, s.sortedContacts = s.sortedContacts, s.contacts
 }
 
-// staticInput is what the shape of a static collider is made from. The
-// Space compares these every run and builds a Shape only when one changed.
-type staticInput struct {
-	entity    ecs.Entity
-	transform gfx.Transform
-	collider  Collider
+// maxInsertionSort is the largest bucket sortBucket sorts by insertion; a
+// collider has only a handful of contacts in a normal tick, and insertion
+// sort beats pdqsort's setup on those.
+const maxInsertionSort = 12
+
+// sortBucket sorts the keys of one Self by cmpSortKey.
+func sortBucket(ks []sortKey) {
+	if len(ks) > maxInsertionSort {
+		slices.SortFunc(ks, cmpSortKey)
+		return
+	}
+	for a := 1; a < len(ks); a++ {
+		for b := a; b > 0 && cmpSortKey(ks[b], ks[b-1]) < 0; b-- {
+			ks[b], ks[b-1] = ks[b-1], ks[b]
+		}
+	}
 }
 
+// staticInput is what the shape of a static collider is made from: the
+// fields makeShape reads. The Space compares these when it re-reads the
+// statics and builds Shapes only when one changed.
+type staticInput struct {
+	entity   ecs.Entity
+	pos      gfx.Vec2
+	scale    gfx.Vec2
+	collider Collider
+}
+
+// StaticsChanged tells the Space that a static collider was moved or
+// changed in place (its Transform or Collider written through a pointer,
+// SetComp of a present component, a tween, Lua): the next run re-reads every
+// static. Adding or removing a static collider, or deleting its entity, is
+// noticed without it. Cheap; call it once after a batch of writes. The
+// level editor calls it after every edit.
+func (s *Space) StaticsChanged() { s.staticsRead = false }
+
 // collect places every collider, refills the dynamic broad phase and, when
-// a static collider was added, removed or changed, the static one. The
-// static check is a compare of the statics' Transform and Collider with
-// last run's, so a "static" door moved from code or the editor never leaves
-// a stale grid, and a run without a change builds no static Shape.
+// a static collider was added, removed or changed, the static one.
+//
+// Reading 10,000 statics every tick costs about a fifth of a tick, so the
+// statics are only re-read when the World's structural revision moved
+// since the last read (an entity or a component was added or removed) or
+// after StaticsChanged. Otherwise the walk skips them after one bool. When
+// it does read them, it compares their inputs with last read's, so a
+// revision bump from an unrelated spawn builds no static Shape.
 func (s *Space) collect() {
+	rev := s.world.Revision()
+	readStatics := !s.staticsRead || rev != s.staticRev
 	s.dynamic = s.dynamic[:0]
 	s.newStaticIn = s.newStaticIn[:0]
-	changed := false
 	for e, c := range s.view.Each() {
 		if c.Comp2.Static {
-			in := staticInput{e, *c.Comp1, *c.Comp2}
-			i := len(s.newStaticIn)
-			changed = changed || i >= len(s.staticIn) || s.staticIn[i] != in
-			s.newStaticIn = append(s.newStaticIn, in)
+			if readStatics {
+				t := c.Comp1
+				s.newStaticIn = append(s.newStaticIn, staticInput{e, t.Pos, t.Scale, *c.Comp2})
+			}
 			continue
 		}
 		if sh, ok := makeShape(e, c.Comp1, c.Comp2, &s.narrow); ok {
@@ -224,19 +296,25 @@ func (s *Space) collect() {
 	for i := range s.dynamic {
 		s.dyn.Insert(Proxy(i), s.dynamic[i].Bounds, s.dynamic[i].Layer, s.dynamic[i].Mask)
 	}
-	if changed || len(s.newStaticIn) != len(s.staticIn) {
-		s.staticIn, s.newStaticIn = s.newStaticIn, s.staticIn
-		s.statics = s.statics[:0]
-		for i := range s.staticIn {
-			in := &s.staticIn[i]
-			if sh, ok := makeShape(in.entity, &in.transform, &in.collider, &s.narrow); ok {
-				s.statics = append(s.statics, sh)
-			}
+	if !readStatics {
+		return
+	}
+	s.staticRev, s.staticsRead = rev, true
+	if slices.Equal(s.newStaticIn, s.staticIn) {
+		return
+	}
+	s.staticIn, s.newStaticIn = s.newStaticIn, s.staticIn
+	s.statics = s.statics[:0]
+	for i := range s.staticIn {
+		in := &s.staticIn[i]
+		t := gfx.Transform{Pos: in.pos, Scale: in.scale}
+		if sh, ok := makeShape(in.entity, &t, &in.collider, &s.narrow); ok {
+			s.statics = append(s.statics, sh)
 		}
-		s.stat.Reset()
-		for i := range s.statics {
-			s.stat.Insert(Proxy(i), s.statics[i].Bounds, s.statics[i].Layer, s.statics[i].Mask)
-		}
+	}
+	s.stat.Reset()
+	for i := range s.statics {
+		s.stat.Insert(Proxy(i), s.statics[i].Bounds, s.statics[i].Layer, s.statics[i].Mask)
 	}
 }
 

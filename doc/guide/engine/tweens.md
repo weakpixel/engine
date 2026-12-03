@@ -174,6 +174,8 @@ A function without captures costs nothing. A closure that captures variables all
 
 A tween whose entity was deleted, or no longer has the component, is dropped in the next tick: no value is written, `OnDone` does not run, and the rest of its sequence is killed. A tween started on a dead entity is dropped the same way. Nothing panics, so a system can delete an entity without killing its tweens first.
 
+A tween writes its field in place. Collision does not notice that for a `Static` collider ([static colliders](collision.md#static-colliders)): tween a collider that is not `Static`, or call `Space.StaticsChanged()` in `OnDone`.
+
 ## Pause and the editor
 
 The engine runs `tween.System` first in the camera stage ([tick order](engine.md#tick-order)): a tween started by a game system runs in the same tick, and the follow camera sees the tweened position. `Transform.Prev` was recorded before, so tweened movement is interpolated like any other.

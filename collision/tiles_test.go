@@ -29,6 +29,30 @@ func (g *testGrid) CellOf(p gfx.Vec2) (int, int) {
 	return int(math.Floor(float64(p.X / 16))), int(math.Floor(float64(p.Y / 16)))
 }
 
+// sliceGrid is a TileGrid of 16x16 cells backed by a row-major []bool over
+// the cells [x0, x0+w) x [y0, y0+h), like real tile maps. Benchmarks use it
+// so they measure the Space, not a map lookup.
+type sliceGrid struct {
+	x0, y0, w, h int
+	solid        []bool
+}
+
+func (g *sliceGrid) Solid(cx, cy int) bool {
+	x, y := cx-g.x0, cy-g.y0
+	return x >= 0 && y >= 0 && x < g.w && y < g.h && g.solid[y*g.w+x]
+}
+func (g *sliceGrid) CellRect(cx, cy int) gfx.Rect { return (*testGrid)(nil).CellRect(cx, cy) }
+func (g *sliceGrid) CellOf(p gfx.Vec2) (int, int) { return (*testGrid)(nil).CellOf(p) }
+
+// sliceFloor is floor as a sliceGrid.
+func sliceFloor(y, x0, x1 int) *sliceGrid {
+	g := &sliceGrid{x0: x0, y0: y, w: x1 - x0 + 1, h: 1, solid: make([]bool, x1-x0+1)}
+	for i := range g.solid {
+		g.solid[i] = true
+	}
+	return g
+}
+
 // floor returns a grid with a solid row y from x0 to x1.
 func floor(y, x0, x1 int) *testGrid {
 	g := newTestGrid()
