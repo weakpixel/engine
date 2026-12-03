@@ -168,7 +168,7 @@ func TestDrawShadedMatchesDrawRectShader(t *testing.T) {
 		} else {
 			it = q.Sprite(0, frames[i/6%4], gfx.Vec2{X: x, Y: y}, gfx.Vec2{X: x, Y: y})
 		}
-		it.Prev = gfx.Pose{}
+		it.HasPrev = false
 		it.Space = ScreenSpace
 		// Runs of six sprites share frame, shader, Params and blend.
 		it.Shader = shaders[i/6%3]

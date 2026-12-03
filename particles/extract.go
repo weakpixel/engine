@@ -91,14 +91,11 @@ func (x *Extract) queueLane(l *lane, em *fxfile.Emitter, sprite gfx.SpriteHandle
 		if !ok {
 			continue
 		}
-		scale := q.Size.Mul(scaleAt(em, age))
-		// Only the position blends: rotation and size over life step at
-		// the tick rate, which nobody has noticed on particles yet.
+		s := scaleAt(em, age)
 		x.queue.Push(render.Item{
 			Kind: render.KindSprite, Layer: layer, SortY: pos.Y,
-			Sprite: sprite, Pos: pos,
-			Prev: gfx.Pose{Pos: q.PrevPos.Add(prevOff), Rot: q.Rot, Scale: scale, Set: true},
-			Rot:  q.Rot, Scale: scale,
+			Sprite: sprite, Pos: pos, PrevPos: q.PrevPos.Add(prevOff), HasPrev: true,
+			Rot: q.Rot, Scale: q.Size.Mul(s),
 			Color: color, Blend: blend,
 			Shader: shader, Params: em.Params,
 		})

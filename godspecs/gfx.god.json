@@ -837,7 +837,7 @@
           },
           "Prev": {
             "type": "object",
-            "description": "Prev is the pose at the start of the tick. The\nextract.SnapshotTransforms system writes it (see Snapshot), and the\nrenderer blends Prev to the current pose so that 60 TPS looks smooth on\nfaster displays. The zero Prev means \"no previous pose\": the entity is\ndrawn at its current pose for the rest of the tick. That is what a\nnew Transform has, whatever created it, and what Teleport sets, so\nneither streaks across the screen for a frame. It is runtime state,\nnever in level or prefab files.",
+            "description": "Prev is the pose at the start of the tick. The\nextract.SnapshotTransforms system writes it (see Snapshot), and the\nrenderer blends Prev.Pos to Pos so that 60 TPS looks smooth on faster\ndisplays (rotation and scale are recorded but not blended). The zero Prev means \"no previous pose\": the entity is\ndrawn at its current pose for the rest of the tick. That is what a\nnew Transform has, whatever created it, and what Teleport sets, so\nneither streaks across the screen for a frame. It is runtime state,\nnever in level or prefab files.",
             "properties": {
               "Pos": {
                 "type": "object",

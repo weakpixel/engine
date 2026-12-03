@@ -56,8 +56,8 @@ func TestChunkedQueuesCanvases(t *testing.T) {
 		if it.Kind != render.KindCanvas || it.Canvas.IsZero() {
 			t.Fatalf("item %d is not a canvas: %+v", i, it)
 		}
-		if it.Pos != top || it.Prev.Set {
-			t.Errorf("item %d at %v (prev %+v), want %v and no previous pose", i, it.Pos, it.Prev, top)
+		if it.Pos != top || it.HasPrev {
+			t.Errorf("item %d at %v (prev %v), want %v and no previous position", i, it.Pos, it.PrevPos, top)
 		}
 		if want := int16(3 + i/4); it.Layer != want {
 			t.Errorf("item %d layer %d, want %d", i, it.Layer, want)

@@ -27,7 +27,7 @@ import (
 // corner. Item.SortY is the bottom of the cell, so tiles also work in
 // Y-sorted layers. Parallax uses Tiled's model,
 // offset = (camera center - map position - ParallaxOrigin) * (1 - parallax),
-// with the camera's previous view for Item.Prev so camera interpolation stays smooth.
+// with the camera's previous view for Item.PrevPos so camera interpolation stays smooth.
 //
 // Animated tiles share one clock, the sum of the tick deltas since the
 // system started, so every cell with the same tile shows the same frame.
@@ -142,15 +142,8 @@ type placement struct {
 // position to get its previous one.
 func (p placement) delta() gfx.Vec2 { return p.prev.Sub(p.pos) }
 
-// movedBy returns the Item.Prev of a tile item at pos whose layer moved by
-// delta this tick, with the item's own rotation and scale: no pose for a
-// layer that did not move, so a still map costs the renderer no blending.
-func movedBy(pos, delta gfx.Vec2, rot float32, scale gfx.Vec2) gfx.Pose {
-	if delta == (gfx.Vec2{}) {
-		return gfx.Pose{}
-	}
-	return gfx.Pose{Pos: pos.Add(delta), Rot: rot, Scale: scale, Set: true}
-}
+// Items of a layer that did not move (delta zero) leave Item.HasPrev unset,
+// so a still map costs the renderer no blending.
 
 func (s *TilemapExtract) place(m *Map, l *Layer, tr *gfx.Transform) placement {
 	at := func(mapPos, cam gfx.Vec2) gfx.Vec2 {
@@ -235,7 +228,7 @@ func (s *TilemapExtract) pushCell(m *Map, tl *TileLayer, origin, delta gfx.Vec2,
 	rot, fx, fy := orient(flip)
 	s.queue.Push(render.Item{
 		Kind: render.KindSprite, Layer: tl.Layer, SortY: bottom,
-		Sprite: t.FrameAt(s.clock), Pos: pos, Prev: movedBy(pos, delta, rot, t.Scale),
+		Sprite: t.FrameAt(s.clock), Pos: pos, PrevPos: pos.Add(delta), HasPrev: delta != (gfx.Vec2{}),
 		Rot: rot, Scale: t.Scale, Origin: center, FlipX: fx, FlipY: fy, Color: tl.Tint,
 		Shader: tl.Shader, Params: tl.Params,
 	})
@@ -285,7 +278,7 @@ func (s *TilemapExtract) pushImage(l *Layer, tl *TileLayer, pl placement, bounds
 			pos := gfx.Vec2{X: min.X + w/2, Y: min.Y + h/2}
 			s.queue.Push(render.Item{
 				Kind: render.KindSprite, Layer: tl.Layer, SortY: min.Y + h,
-				Sprite: l.Image, Pos: pos, Prev: movedBy(pos, delta, 0, gfx.Vec2{X: 1, Y: 1}),
+				Sprite: l.Image, Pos: pos, PrevPos: pos.Add(delta), HasPrev: delta != (gfx.Vec2{}),
 				Scale: gfx.Vec2{X: 1, Y: 1}, Origin: center, Color: tl.Tint,
 				Shader: tl.Shader, Params: tl.Params,
 			})

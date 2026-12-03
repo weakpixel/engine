@@ -93,12 +93,11 @@ Nearest-neighbour sprites at a fractional `Zoom` draw some texels one pixel wide
 
 ## Interpolation
 
-The simulation runs at a fixed TPS; `Draw` at the display rate. Items carry their previous pose in `Item.Prev` and the camera its previous view in `Camera.Prev`, and the renderer blends them to the current ones by `alpha`: positions, scale and zoom linearly, rotations along the shorter arc. A scale axis whose sign changes (a flip by negative scale) snaps instead of squashing through zero. A zero `Prev` draws the current pose.
+The simulation runs at a fixed TPS; `Draw` at the display rate. Items carry their previous position in `Item.PrevPos` (used when `HasPrev` is set) and the camera its previous view in `Camera.Prev`, and the renderer blends them to the current ones by `alpha`: positions and zoom linearly, the camera rotation along the shorter arc. Item rotation and scale do not blend; they step at the tick rate. An item without `HasPrev`, and a camera with a zero `Prev`, are drawn as they are.
 
 - `SnapshotTransforms` and `Camera.Snapshot` must run in the first stage.
 - Entities need no setup: a new `Transform` has no previous pose, so it is drawn where it is. Use `Transform.Teleport` to place an entity without blending, and `Camera.Jump` for a camera cut.
-- An extract system that queues a moving item sets `Item.Prev`, for example with `Item.MovedFrom(prevPos)` after `Rot` and `Scale` are set; a static item leaves it zero.
-- Particles blend their position only; their rotation and size over life step at the tick rate.
+- An extract system that queues a moving item sets its previous position with `Item.MovedFrom(prevPos)` (or `PrevPos` and `HasPrev`); a static item leaves `HasPrev` unset.
 - With `Camera.PixelSnap`, the blended camera is rounded after blending, once per frame. Rounding `Pos` in the tick would not help: blending two rounded positions gives a sub-pixel position again.
 - Extract systems cull against `Camera.DrawBounds`, the previous and the current view, so the trailing screen edge isn't missing anything while the camera moves or zooms.
 
@@ -153,7 +152,7 @@ canvases.Free(id)               // the ID and its copies go stale
 ```
 
 - `Paint` draws the items like `Draw` with a camera centered on the canvas, so world and screen space both are canvas pixels; interpolation is off. Sprites that are not ready paint their placeholder, so paint once they are ready. It runs on the game goroutine, in `Update` or `Draw`.
-- A canvas item uses `Pos`, `Prev`, `Rot`, `Scale`, `FlipX/Y`, `Color`, `Blend` and `Origin` (a fraction of the canvas size; zero is the top-left corner); `Shader`, `Params` and `Aux` draw it through a shader like a sprite. A zero or stale ID, or a renderer without canvases, draws nothing.
+- A canvas item uses `Pos`, `PrevPos`, `Rot`, `Scale`, `FlipX/Y`, `Color`, `Blend` and `Origin` (a fraction of the canvas size; zero is the top-left corner); `Shader`, `Params` and `Aux` draw it through a shader like a sprite. A zero or stale ID, or a renderer without canvases, draws nothing.
 - Each canvas is its own image, so each canvas item is its own batch (Ebiten may still merge canvases that share one of its internal atlas pages).
 - `Len()` and `Bytes()` (4 bytes per pixel) report what is allocated. Up to 16 freed images are kept for reuse by `New`.
 - Panics: `render: canvas size` (`New` with a non-positive side), `render: stale canvas` (`Paint` with a zero or freed ID).

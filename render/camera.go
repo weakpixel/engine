@@ -236,3 +236,13 @@ func (c *Camera) DrawBounds(screen image.Point) gfx.Rect {
 	}
 	return r
 }
+
+// blendAngle blends two angles along the shorter arc, so a camera whose
+// rotation wraps at ±π does not spin the long way round for a frame. Equal
+// angles, the common case, skip the wrap.
+func blendAngle(from, to, a float32) float32 {
+	if from == to {
+		return to
+	}
+	return xmath.LerpAngle(from, to, a)
+}

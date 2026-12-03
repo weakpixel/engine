@@ -14,10 +14,7 @@
 // "render: ".
 package render
 
-import (
-	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/xmath"
-)
+import "github.com/weakpixel/engine/gfx"
 
 // Space says what coordinates an Item is in.
 type Space uint8
@@ -97,12 +94,11 @@ type Item struct {
 	// Pos is the position at the current tick. For ScreenSpace items it is
 	// in logical screen pixels.
 	Pos gfx.Vec2
-	// Prev is the pose (position, rotation, scale) at the previous tick. The
-	// Renderer blends it to Pos, Rot and Scale by the draw alpha: rotation
-	// along the shorter arc, scale linearly except on an axis whose sign
-	// changes. The zero Prev means "no previous pose": the item is drawn at
-	// its current pose, as static items should be. See [Item.MovedFrom].
-	Prev gfx.Pose
+	// PrevPos is the position at the previous tick, used when HasPrev is
+	// set: the Renderer blends it to Pos by the draw alpha. Rotation and
+	// scale do not blend; they keep the item small for the copy loops of
+	// extract and sort.
+	PrevPos gfx.Vec2
 	// Rot is the rotation in radians.
 	Rot float32
 	// Scale multiplies the size. Extract resolves the "zero means 1" rule,
@@ -115,6 +111,10 @@ type Item struct {
 	// Tile repeats the edges and center of a KindNineSlice item instead of
 	// stretching them.
 	Tile bool
+	// HasPrev reports whether PrevPos is set. Without it the item is drawn
+	// at Pos for every alpha, as static items should be; see
+	// [Item.MovedFrom]. It sits in padding, so it costs no size.
+	HasPrev bool
 
 	// Size is the rect size, the line end offset, in X the circle radius, or
 	// the size of a KindNineSlice panel (zero is the image's own size).
@@ -161,44 +161,16 @@ type Item struct {
 	Font gfx.FontHandle
 }
 
-// MovedFrom sets Prev to the pose at the previous tick for an item that only
-// moved: position p, with the item's current Rot and Scale. Call it after
-// Rot and Scale are set.
-func (it *Item) MovedFrom(p gfx.Vec2) {
-	it.Prev = gfx.Pose{Pos: p, Rot: it.Rot, Scale: it.Scale, Set: true}
-}
+// MovedFrom sets the position at the previous tick: the Renderer blends p
+// to Pos.
+func (it *Item) MovedFrom(p gfx.Vec2) { it.PrevPos, it.HasPrev = p, true }
 
-// at returns the item's placement blended from Prev to the current pose by
-// a in [0,1]: position linearly, rotation along the shorter arc (a game
-// that wraps its angles to ±π must not spin the long way round for a
-// frame), scale linearly per axis except where the sign changes (a flip by
-// negative scale snaps instead of squashing through zero).
+// at returns the item's placement at alpha a in [0,1]: the position blended
+// from PrevPos when HasPrev is set, rotation and scale as they are.
 func (it *Item) at(a float32) transform {
-	if !it.Prev.Set || a >= 1 {
-		return transform{pos: it.Pos, rot: it.Rot, scale: it.Scale}
+	pos := it.Pos
+	if it.HasPrev && a < 1 {
+		pos = it.PrevPos.Lerp(it.Pos, a)
 	}
-	p := &it.Prev
-	return transform{
-		pos:   p.Pos.Lerp(it.Pos, a),
-		rot:   blendAngle(p.Rot, it.Rot, a),
-		scale: gfx.Vec2{X: blendScale(p.Scale.X, it.Scale.X, a), Y: blendScale(p.Scale.Y, it.Scale.Y, a)},
-	}
-}
-
-// blendAngle blends two angles along the shorter arc. Equal angles, the
-// common case, skip the wrap.
-func blendAngle(from, to, a float32) float32 {
-	if from == to {
-		return to
-	}
-	return xmath.LerpAngle(from, to, a)
-}
-
-// blendScale blends one scale axis, snapping to the current value when the
-// sign changes.
-func blendScale(from, to, a float32) float32 {
-	if from == to || from*to < 0 {
-		return to
-	}
-	return from + (to-from)*a
+	return transform{pos: pos, rot: it.Rot, scale: it.Scale}
 }

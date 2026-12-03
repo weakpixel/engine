@@ -127,17 +127,6 @@ func (s *SnapshotTransforms) Run(ctx *system.Context) {
 	}
 }
 
-// itemPrev is the render.Item.Prev of an item drawn at t: its Prev with the
-// "zero Scale means (1, 1)" rule resolved, or no pose when t has none.
-func itemPrev(t *gfx.Transform) gfx.Pose {
-	if !t.Prev.Set {
-		return gfx.Pose{}
-	}
-	p := t.Prev
-	p.Scale = scaleOrOne(p.Scale)
-	return p
-}
-
 // scaleOrOne resolves the "zero Scale means (1, 1)" rule of gfx.Transform.
 // ySortStep is how far a child sorts from its root's Y: small enough not to
 // pass an actor whose Y differs by a sprite pixel or more, and exact in

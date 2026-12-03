@@ -20,8 +20,8 @@ type Transform struct {
 	Scale Vec2
 	// Prev is the pose at the start of the tick. The
 	// extract.SnapshotTransforms system writes it (see Snapshot), and the
-	// renderer blends Prev to the current pose so that 60 TPS looks smooth on
-	// faster displays. The zero Prev means "no previous pose": the entity is
+	// renderer blends Prev.Pos to Pos so that 60 TPS looks smooth on faster
+	// displays (rotation and scale are recorded but not blended). The zero Prev means "no previous pose": the entity is
 	// drawn at its current pose for the rest of the tick. That is what a
 	// new Transform has, whatever created it, and what Teleport sets, so
 	// neither streaks across the screen for a frame. It is runtime state,

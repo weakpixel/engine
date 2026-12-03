@@ -56,8 +56,8 @@ func TestExtractLocalFollowsEmitter(t *testing.T) {
 	s.Run(ctx)
 	x.Run(ctx)
 	it := q.At(0)
-	if it.Pos != (gfx.Vec2{X: 10, Y: 20}) || it.Prev.Pos != (gfx.Vec2{X: 9, Y: 19}) || !it.Prev.Set {
-		t.Fatalf("local item at %+v prev %+v, want the emitter's position", it.Pos, it.Prev)
+	if it.Pos != (gfx.Vec2{X: 10, Y: 20}) || it.PrevPos != (gfx.Vec2{X: 9, Y: 19}) || !it.HasPrev {
+		t.Fatalf("local item at %+v prev %+v, want the emitter's position", it.Pos, it.PrevPos)
 	}
 }
 

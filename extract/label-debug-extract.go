@@ -30,7 +30,7 @@ func (s *LabelExtract) Run(ctx *system.Context) {
 		t, l := c.Unpack()
 		s.res.queue.Push(render.Item{
 			Kind: render.KindText, Space: render.ScreenSpace, Layer: l.Layer,
-			Pos: t.Pos, Prev: itemPrev(t), Rot: t.Rot, Scale: scaleOrOne(t.Scale),
+			Pos: t.Pos, PrevPos: t.Prev.Pos, HasPrev: t.Prev.Set, Rot: t.Rot, Scale: scaleOrOne(t.Scale),
 			Color: l.Color, Text: l.Text, Font: l.Font,
 			Shader: l.Shader, Params: l.Params,
 		})
@@ -78,7 +78,7 @@ func (s *DebugExtract) Run(ctx *system.Context) {
 		}
 		s.res.queue.Push(render.Item{
 			Kind: shapeKind(d.Kind), Layer: DebugLayer,
-			Pos: t.Pos, Prev: itemPrev(t), Rot: t.Rot, Scale: scaleOrOne(t.Scale),
+			Pos: t.Pos, PrevPos: t.Prev.Pos, HasPrev: t.Prev.Set, Rot: t.Rot, Scale: scaleOrOne(t.Scale),
 			Size: d.Size, Color: d.Color,
 		})
 	}

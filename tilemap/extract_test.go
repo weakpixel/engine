@@ -152,8 +152,8 @@ func TestExtractCullsAndPlaces(t *testing.T) {
 	wantPos := []gfx.Vec2{{X: 4, Y: 4}, {X: 12, Y: 4}, {X: 4, Y: 12}, {X: 12, Y: 12}}
 	wantSprite := []int{1, 2, 2, 1}
 	for i, it := range items {
-		if it.Pos != wantPos[i] || it.Prev.Set || it.Sprite != e.sprite(wantSprite[i]) {
-			t.Errorf("item %d: pos %v prev %+v sprite %v", i, it.Pos, it.Prev, it.Sprite)
+		if it.Pos != wantPos[i] || it.HasPrev || it.Sprite != e.sprite(wantSprite[i]) {
+			t.Errorf("item %d: pos %v prev %v sprite %v", i, it.Pos, it.PrevPos, it.Sprite)
 		}
 		if it.Kind != render.KindSprite || it.Space != render.WorldSpace || it.Layer != 2 ||
 			it.Origin != (gfx.Vec2{X: 0.5, Y: 0.5}) || it.Scale != (gfx.Vec2{X: 1, Y: 1}) || it.Color != 0 {
@@ -275,8 +275,8 @@ func TestExtractParallax(t *testing.T) {
 	if moved == nil {
 		t.Fatalf("cell (0,0) not at x 13 after the camera moved 10: %+v", e.items())
 	}
-	if !moved.Prev.Set || moved.Prev.Pos != (gfx.Vec2{X: 8, Y: 4}) {
-		t.Errorf("Prev = %+v, want the previous tick's position", moved.Prev)
+	if !moved.HasPrev || moved.PrevPos != (gfx.Vec2{X: 8, Y: 4}) {
+		t.Errorf("PrevPos = %v, want the previous tick's position", moved.PrevPos)
 	}
 }
 

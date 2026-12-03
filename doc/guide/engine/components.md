@@ -46,7 +46,7 @@ Top-left pivot: use a tiny non-zero origin, `gfx.Vec2{X: 0.0001, Y: 0.0001}`.
 gfx.Transform{Pos: p, Rot: 0, Scale: gfx.Vec2{X: 2, Y: 2}}
 ```
 
-`Rot` is radians, clockwise on screen. `Prev` (a `gfx.Pose`: `Pos`, `Rot`, `Scale`, `Set`) is the pose at the start of the tick, which the renderer blends to the current one ([interpolation](rendering.md#interpolation)). `extract.SnapshotTransforms` records it each tick (`Transform.Snapshot`). The zero `Prev` means "no previous pose", so a Transform created with only `Pos` set is drawn at `Pos` from its first frame, however it was created. It is runtime state, never in a file.
+`Rot` is radians, clockwise on screen. `Prev` (a `gfx.Pose`: `Pos`, `Rot`, `Scale`, `Set`) is the pose at the start of the tick; the renderer blends its position to `Pos` ([interpolation](rendering.md#interpolation)). `extract.SnapshotTransforms` records it each tick (`Transform.Snapshot`). The zero `Prev` means "no previous pose", so a Transform created with only `Pos` set is drawn at `Pos` from its first frame, however it was created. It is runtime state, never in a file.
 
 To place an entity somewhere without blending from where it was (a respawn, a door), call `Teleport`. Moving systems just assign `Pos`:
 
