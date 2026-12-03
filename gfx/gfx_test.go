@@ -80,7 +80,7 @@ func TestVisualGODRoundTrip(t *testing.T) {
 	world := ecs.NewWorld()
 	doc := `{"objects":[{"group":"gfx","class":"Visual","components":{` +
 		`"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0.5,"Scale":{"X":2,"Y":2}},` +
-		`"gfx:Sprite":{"Layer":3,"Origin":{"X":0.5,"Y":0.5},"FlipX":true,"FlipY":false,"Tint":4278190335,"Blend":0,"Hidden":false}}}]}`
+		`"gfx:Sprite":{"Layer":3,"Origin":{"X":0.5,"Y":0.5},"FlipX":true,"FlipY":false,"Tint":"#ff0000ff","Blend":0,"Hidden":false}}}]}`
 
 	objs, err := god.Deserialize(world, strings.NewReader(doc))
 	if err != nil {

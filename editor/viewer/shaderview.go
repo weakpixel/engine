@@ -310,7 +310,7 @@ func (v *shaderView) setParam(p shaderparam.Param, val json.RawMessage) error {
 		if err := json.Unmarshal(val, &s); err != nil {
 			return fmt.Errorf("view: want a color string: %w", err)
 		}
-		c, err := fxedit.ParseColor(s)
+		c, err := gfx.ParseColor(s)
 		if err != nil {
 			return err
 		}

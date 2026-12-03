@@ -275,18 +275,6 @@ func ColorHex(c gfx.Color) string {
 	return fmt.Sprintf("#%08x", uint32(c))
 }
 
-// ParseColor reads "#rrggbbaa".
-func ParseColor(s string) (gfx.Color, error) {
-	var c uint32
-	if len(s) != 9 || s[0] != '#' {
-		return 0, fmt.Errorf("color %q is not #rrggbbaa", s)
-	}
-	if _, err := fmt.Sscanf(s[1:], "%08x", &c); err != nil {
-		return 0, fmt.Errorf("color %q is not #rrggbbaa", s)
-	}
-	return gfx.Color(c), nil
-}
-
 // Degrees converts radians to degrees for the panel, rounded to hundredths
 // so a stored -1.5708 shows as -90.
 func Degrees(rad float32) float64 {
@@ -329,9 +317,15 @@ func setColor(v json.RawMessage, dst *gfx.Color) error {
 	if err := json.Unmarshal(v, &s); err != nil {
 		return fmt.Errorf("want a color string: %w", err)
 	}
-	c, err := ParseColor(s)
+	c, err := gfx.ParseColor(s)
 	if err != nil {
 		return err
+	}
+	if c == 0 {
+		// The zero Color draws white, so a picked transparent black would
+		// show as white. Any zero-alpha color looks the same; store
+		// transparent white instead.
+		c = gfx.RGBA(255, 255, 255, 0)
 	}
 	*dst = c
 	return nil

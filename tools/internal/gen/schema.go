@@ -274,6 +274,9 @@ func (s *schemaBuilder) schemaOf(t types.Type) *god.TypeSchema {
 	if isEntity(t) {
 		return entitySchema()
 	}
+	if isColor(t) {
+		return colorSchema()
+	}
 	if named, ok := t.(*types.Named); ok {
 		if slices.Contains(s.stack, named) {
 			return unknown()
@@ -329,6 +332,25 @@ func isEntity(t types.Type) bool {
 // id, or null for the zero Entity.
 func entitySchema() *god.TypeSchema {
 	return &god.TypeSchema{Type: "string", Format: god.FormatEntity, Nullable: true}
+}
+
+// colorPath is the import path of the package that declares gfx.Color.
+const colorPath = "github.com/weakpixel/engine/gfx"
+
+// isColor reports whether t is the named type gfx.Color, a packed uint32 in
+// memory that files write as "#rrggbbaa" (its MarshalText).
+func isColor(t types.Type) bool {
+	named, ok := types.Unalias(t).(*types.Named)
+	if !ok {
+		return false
+	}
+	obj := named.Obj()
+	return obj.Name() == "Color" && obj.Pkg() != nil && obj.Pkg().Path() == colorPath
+}
+
+// colorSchema is the schema of a gfx.Color: a "#rrggbbaa" string.
+func colorSchema() *god.TypeSchema {
+	return &god.TypeSchema{Type: "string", Format: god.FormatColor}
 }
 
 func basicSchema(b *types.Basic) *god.TypeSchema {

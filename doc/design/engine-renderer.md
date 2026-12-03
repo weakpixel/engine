@@ -73,6 +73,8 @@ Draw (display rate): Renderer.Draw(screen, queue, camera, alpha)
 Every zero-valued component draws something sensible: packed `gfx.Color` 0 is opaque white (so the zero tint is "no tint"), `Transform.Scale` zero is (1, 1), `Camera.Zoom` zero is 1, the zero handle is the placeholder, and the zero `Sprite.Origin` is the sprite's default pivot.
 That is why top-left needs a tiny non-zero origin.
 A packed `uint32` color (instead of `ebiten.ColorScale`) keeps `gfx` free of Ebiten.
+Files write it as `"#rrggbbaa"` (schema format `color`), not as the number: a packed 4294967295 is unreadable in a diff or by hand, and the string lets editors show a picker without a hint.
+The zero value keeps its meaning in the text form, `"#00000000"` draws white; color pickers write a picked transparent black as `"#ffffff00"`, which looks the same.
 
 ## Placeholders
 

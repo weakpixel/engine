@@ -12,6 +12,9 @@ import (
 // reads draft-07.
 const jsonSchemaURL = "http://json-schema.org/draft-07/schema#"
 
+// colorPattern is the JSON Schema pattern of a god.FormatColor string.
+const colorPattern = "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+
 // toJSONSchema converts a GOD TypeSchema to a JSON Schema (draft-07) value.
 // patch drops every "required", for the overrides of a prefab instance, which
 // are merge patches.
@@ -42,6 +45,11 @@ func toJSONSchema(s *god.TypeSchema, patch bool) map[string]any {
 	}
 	if s.Format == god.FormatEntity {
 		out["x-entity"] = true
+	}
+	if s.Format == god.FormatColor {
+		// VSCode's JSON editor draws a swatch and a picker for color-hex.
+		out["format"] = "color-hex"
+		out["pattern"] = colorPattern
 	}
 	if len(s.Default) > 0 {
 		out["default"] = json.RawMessage(s.Default)

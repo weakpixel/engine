@@ -40,6 +40,7 @@ func TestToJSONSchema(t *testing.T) {
 			"Tmp":   {Type: "number", XRuntime: true},
 			"Image": {Type: "string", Format: "asset", XAsset: "sprite"},
 			"Any":   {PreserveUnknownFields: true},
+			"Tint":  {Type: "string", Format: god.FormatColor},
 			"Inner": {Type: "object", Properties: map[string]*god.TypeSchema{"X": {Type: "number"}}, Required: []string{"X"}},
 		},
 		Required: []string{"Kind", "Tmp", "Inner"},
@@ -51,6 +52,7 @@ func TestToJSONSchema(t *testing.T) {
 		"Kind": {"type": ["integer", "null"], "enum": [0, 1, null], "enumDescriptions": ["Point: one", "Ring", "null"]},
 		"Image": {"type": "string", "x-asset": "sprite"},
 		"Any": {},
+		"Tint": {"type": "string", "format": "color-hex", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"},
 		"Inner": {"type": "object", "additionalProperties": false, "required": ["X"], "properties": {"X": {"type": "number"}}}
 	}}`
 	var wantM map[string]any

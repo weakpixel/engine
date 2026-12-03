@@ -73,7 +73,7 @@ func (s *schemaBuilder) applyEditor(v *types.Var, prop *god.TypeSchema, mv marke
 		bad("min, max, step and unit=deg need a number, or an array or object of numbers")
 	}
 	if h.Color && !colorShaped(prop) {
-		bad("color needs an integer (0xRRGGBBAA), an object with R, G, B (and A) or an array of 3 or 4 numbers")
+		bad("color needs a gfx.Color, an integer (0xRRGGBBAA), an object with R, G, B (and A) or an array of 3 or 4 numbers")
 	}
 	if prop.XRuntime && (h.Hidden || args.ShowIf != "") {
 		bad("hidden and showIf are not needed on a runtime field (the editor never shows it)")
@@ -115,6 +115,8 @@ func numeric(prop *god.TypeSchema) bool {
 // optionally A, or an array of 3 or 4 numbers.
 func colorShaped(prop *god.TypeSchema) bool {
 	switch prop.Type {
+	case "string":
+		return prop.Format == god.FormatColor
 	case "integer":
 		return len(prop.XEnum) == 0
 	case "array":

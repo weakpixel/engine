@@ -441,7 +441,7 @@ const hostGOD = `{"version":0,"components":[{"group":"host","name":"Armor","sche
 
 const knightDoc = `{"objects":[{"id":"k","group":"host","class":"Knight","components":{
 "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-"gfx:Sprite":{"Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":0,"Blend":0,"Hidden":false},
+"gfx:Sprite":{"Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},
 "host:Armor":{"Value":3}}}]}`
 
 // TestPrefabGameDataOnly: the built-in game opens a prefab that holds a
