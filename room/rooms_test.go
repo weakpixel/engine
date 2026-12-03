@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"maps"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -17,6 +18,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/input"
 )
 
@@ -92,7 +94,15 @@ type env struct {
 
 func newEnv(t *testing.T, cfg Config) *env {
 	t.Helper()
-	lib, err := library.Open(roomFiles(t))
+	return newEnvFiles(t, cfg, nil)
+}
+
+// newEnvFiles is newEnv with extra files added to roomFiles.
+func newEnvFiles(t *testing.T, cfg Config, extra fstest.MapFS) *env {
+	t.Helper()
+	files := roomFiles(t)
+	maps.Copy(files, extra)
+	lib, err := library.Open(files)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,5 +476,117 @@ func TestTransitionOnRealTime(t *testing.T) {
 	en.idle(t)
 	if en.rooms.Room() != "b/b" {
 		t.Fatalf("room %q at time scale 0, want b/b", en.rooms.Room())
+	}
+}
+
+// heroRoom is room h: a spawn "start" and an instance of a prefab whose
+// root is a traveler drawn with h/hero.png and whose part "sword" is
+// attached to it. The art and the prefab live in h's package, so only the
+// level holds them.
+func heroRoom(t *testing.T) fstest.MapFS {
+	prefab := `{"objects":[` +
+		`{"id":"hero","group":"gfx","class":"Visual","components":{"gfx:Transform":{},"gfx:Sprite":{"ID":"h/hero.png"},"room:Traveler":{}}},` +
+		`{"id":"sword","group":"gfx","class":"Visual","components":{"gfx:Transform":{},"gfx:Sprite":{"ID":"h/hero.png"},"hierarchy:Parent":{"Entity":"hero","Local":{"Pos":{"X":5}}}}}]}`
+	return fstest.MapFS{
+		"h/hero.png":         tileset(t),
+		"h/hero.prefab.json": {Data: []byte(prefab)},
+		"h/h.level.json":     level(spawnDoc(0, 0, "start"), `{"id":"p1","prefab":"h/hero.prefab.json"}`),
+	}
+}
+
+// TestTravelerPrefabKeepsPartsAndArt: a traveler placed in a room as a
+// multi-object prefab keeps its parts, still attached, and its art when it
+// leaves the room whose package holds them.
+func TestTravelerPrefabKeepsPartsAndArt(t *testing.T) {
+	en := newEnvFiles(t, Config{}, heroRoom(t))
+	en.rooms.Start("h/h", "start")
+	en.idle(t)
+	w := en.e.World()
+	var hero, sword ecs.Entity
+	for _, o := range en.rooms.Current()[0].Objects() {
+		switch o.ID {
+		case "p1":
+			hero = o.Entity
+		case "p1/sword":
+			sword = o.Entity
+		}
+	}
+	if hero == (ecs.Entity{}) || sword == (ecs.Entity{}) {
+		t.Fatalf("objects %+v, want p1 and p1/sword", en.rooms.Current()[0].Objects())
+	}
+	sprites := en.e.Stores().Sprites()
+	art := ecs.GetComp[gfx.Sprite](w, hero).ID
+	en.tickUntil(t, "the hero's art to load", func() bool { return sprites.Ready(art) })
+
+	en.rooms.GoTo("b/b", "from-a")
+	en.idle(t)
+	en.update(t, 2)
+	if !w.IsAlive(hero) || !w.IsAlive(sword) {
+		t.Fatalf("hero alive %v, sword alive %v after the room change", w.IsAlive(hero), w.IsAlive(sword))
+	}
+	if p := ecs.GetComp[hierarchy.Parent](w, sword); p.Entity != hero {
+		t.Fatalf("sword attached to %v, want the hero %v", p.Entity, hero)
+	}
+	if !sprites.Ready(art) {
+		t.Fatalf("the hero's art is %v after the room change, want Ready", sprites.Err(art))
+	}
+	if len(en.errs) != 0 {
+		t.Fatal(en.errs)
+	}
+}
+
+// TestOnEnterKeepsCameraBounds: bounds set in OnEnter survive the placing;
+// without OnEnter setting any, the room's maps bound the camera.
+func TestOnEnterKeepsCameraBounds(t *testing.T) {
+	own := gfx.Rect{Min: gfx.Vec2{X: -40, Y: -40}, Max: gfx.Vec2{X: 400, Y: 300}}
+	var en *env
+	en = newEnv(t, Config{OnEnter: func(ev Entered) {
+		if ev.To == "b/b" {
+			en.e.CameraRig().Bounds = own
+		}
+	}})
+	en.start(t)
+	if b := en.e.CameraRig().Bounds; b != (gfx.Rect{}) {
+		t.Fatalf("bounds in a (no map) %v, want none", b)
+	}
+	en.rooms.GoTo("b/b", "from-a")
+	en.idle(t)
+	if b := en.e.CameraRig().Bounds; b != own {
+		t.Fatalf("bounds %v, want the ones OnEnter set %v", b, own)
+	}
+}
+
+// TestOnLeaveAndEnteredEvent: OnLeave sees the old room's levels before they
+// unload, and every swap sends an Entered event.
+func TestOnLeaveAndEnteredEvent(t *testing.T) {
+	var left []Left
+	var spawnsSeen int
+	var en *env
+	en = newEnv(t, Config{OnLeave: func(l Left) {
+		left = append(left, l)
+		for _, lv := range l.Levels {
+			spawnsSeen += len(lv.Objects())
+		}
+	}})
+	events := system.NewEventReader[Entered](en.e.World())
+	var got []Entered
+	en.e.AddSystem(game.StagePost, func(*system.Context) {
+		for ev := range events.Read() {
+			got = append(got, ev)
+		}
+	})
+	en.start(t)
+	if len(left) != 0 {
+		t.Fatalf("OnLeave ran for Start: %+v", left)
+	}
+	en.rooms.GoTo("b/b", "from-a")
+	en.idle(t)
+	en.rooms.GoTo("", "from-a") // a teleport inside b
+	en.idle(t)
+	if len(left) != 1 || left[0].From != "a/a" || left[0].To != "b/b" || spawnsSeen != 4 {
+		t.Fatalf("left %+v with %d objects, want one a -> b with a's 4 objects", left, spawnsSeen)
+	}
+	if len(got) != 3 || got[0].To != "a/a" || got[1].To != "b/b" || got[2].From != "b/b" || got[2].To != "b/b" {
+		t.Fatalf("events %+v, want Start, a -> b and the teleport", got)
 	}
 }

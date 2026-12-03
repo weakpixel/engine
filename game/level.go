@@ -510,6 +510,13 @@ func (e *Engine) UnloadLevel(l *Level) {
 	if i := slices.Index(e.levels, l); i >= 0 {
 		e.levels = slices.Delete(e.levels, i, i+1)
 	}
+	// A scene forgets a level unloaded before its pop (a room change in a
+	// scene), so its list does not grow by one dead level per room.
+	for _, s := range e.stack {
+		if i := slices.Index(s.levels, l); i >= 0 {
+			s.levels = slices.Delete(s.levels, i, i+1)
+		}
+	}
 	l.scope.Release()
 	l.scope, l.name, l.objects, l.maps, l.docs = nil, "", nil, nil, nil
 }
