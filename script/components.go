@@ -1,6 +1,7 @@
 package script
 
 import (
+	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 )
@@ -18,11 +19,18 @@ type Behavior struct {
 	Script gfx.ScriptHandle `json:"-"`
 	// Params overrides the script's parameters (its exported top-level
 	// vars) for this entity, by name: numbers, strings, bools, Vec2 as
-	// {"X": x, "Y": y} and Color as "#rrggbbaa". A parameter left out keeps
+	// {"X": x, "Y": y}, Color as "#rrggbbaa" and asset parameters (Sprite,
+	// Sound, Prefab, ...) as asset keys. A parameter left out keeps
 	// the script's default. A name the script does not declare, or a value
 	// of the wrong type, is reported to game.Config.OnAssetError and the
 	// default is used.
 	Params map[string]any
+	// Refs sets the script's entity parameters (vars of type Entity) for
+	// this entity, by name: in a GOD file the id of another object of the
+	// same document, or null. A parameter left out reads as nil. Like
+	// Params, a name the script does not declare is reported to
+	// game.Config.OnAssetError.
+	Refs map[string]ecs.Entity
 
 	// inst is the runner's state for the entity. It belongs to the entity
 	// it was made for: a copied component (a prefab spawn, an editor copy)

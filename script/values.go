@@ -216,6 +216,7 @@ func channel(c *goscript.Call, i int) (uint8, error) {
 func addValueFuncs(env *goscript.Env) {
 	env.Type(Vec2Type)
 	env.Type(ColorType)
+	addHandleTypes(env)
 	env.Func("vec2", func(c *goscript.Call) error {
 		x, err := c.Float(0)
 		if err != nil {

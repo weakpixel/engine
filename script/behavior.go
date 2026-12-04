@@ -292,7 +292,8 @@ func (rt *Runtime) loadBehavior(ctx *game.Context, s *behaviorScript, prog *gosc
 }
 
 // buildParams sets the instance's parameters: the script's defaults with
-// the entity's overrides. Bad overrides are reported and keep the default.
+// the entity's overrides (Params, and Refs for entity parameters), asset
+// keys loaded as handles. Bad overrides are reported and keep the default.
 func (rt *Runtime) buildParams(inst *instance, b *Behavior) {
 	s := inst.script
 	if len(inst.params) != len(s.params) {
@@ -308,11 +309,26 @@ func (rt *Runtime) buildParams(inst *instance, b *Behavior) {
 			continue
 		}
 		v, err := s.params[i].convert(x)
+		if err == nil && s.params[i].Type.IsAsset() {
+			key, _ := v.AsString()
+			v, err = rt.paramAsset(s.params[i].Type, key)
+		}
 		if err != nil {
 			rt.engine.ReportAssetError(fmt.Errorf("script: %s, entity %d:%d: override %s: %w", s.key, inst.entity.ID, inst.entity.Generation, name, err))
 			continue
 		}
 		inst.params[i] = v
+	}
+	for name, e := range b.Refs {
+		i := paramIndex(s.params, name)
+		switch {
+		case i < 0:
+			rt.engine.ReportAssetError(fmt.Errorf("script: %s, entity %d:%d: reference %s: the script has no parameter %s", s.key, inst.entity.ID, inst.entity.Generation, name, name))
+		case s.params[i].Type != ParamEntity:
+			rt.engine.ReportAssetError(fmt.Errorf("script: %s, entity %d:%d: reference %s: the parameter is a %s, not an Entity", s.key, inst.entity.ID, inst.entity.Generation, name, s.params[i].Type))
+		case e != ecs.Entity{}:
+			inst.params[i] = entityValue(rt.entityType, e)
+		}
 	}
 }
 

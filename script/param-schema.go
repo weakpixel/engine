@@ -30,9 +30,10 @@ func (rt *Runtime) ParamsOf(prog *goscript.Program) ([]Param, error) {
 // with params: an object with one property per parameter, in script order
 // (x-editor order), each with the script's default, its label (x-editor
 // name), min, max and step, enums as x-enum. A Vec2 is an object of X and
-// Y, a Color a string of format color. Parameters without a type are left
-// out. Editors draw overrides with it; the runtime does not validate
-// Params against it.
+// Y, a Color a string of format color, an asset parameter a string of
+// format asset with its kind (x-asset) and no default. Entity parameters
+// are in [RefSchema], and parameters without a type are left out. Editors
+// draw overrides with it; the runtime does not validate Params against it.
 func ParamSchema(params []Param) *god.TypeSchema {
 	out := &god.TypeSchema{Type: "object", Nullable: true, Properties: map[string]*god.TypeSchema{}}
 	for i, p := range params {
@@ -42,16 +43,39 @@ func ParamSchema(params []Param) *god.TypeSchema {
 		}
 		order := i
 		ts.XEditor = &god.EditorHints{Name: p.Label, Min: p.Min, Max: p.Max, Step: p.Step, Order: &order}
-		if def, err := json.Marshal(paramJSON(p.Default)); err == nil {
-			ts.Default = def
+		if def := paramJSON(p.Default); def != nil {
+			if b, err := json.Marshal(def); err == nil {
+				ts.Default = b
+			}
 		}
 		out.Properties[p.Name] = ts
 	}
 	return out
 }
 
+// RefSchema returns the GOD schema of a [Behavior.Refs] for a script with
+// params: an object with one nullable entity reference per Entity
+// parameter, with its label and script order (x-editor name and order).
+func RefSchema(params []Param) *god.TypeSchema {
+	out := &god.TypeSchema{Type: "object", Nullable: true, Properties: map[string]*god.TypeSchema{}}
+	for i, p := range params {
+		if p.Type != ParamEntity {
+			continue
+		}
+		order := i
+		out.Properties[p.Name] = &god.TypeSchema{
+			Type: "string", Format: god.FormatEntity, Nullable: true,
+			XEditor: &god.EditorHints{Name: p.Label, Order: &order},
+		}
+	}
+	return out
+}
+
 // paramTypeSchema is the schema of one parameter's type.
 func paramTypeSchema(p Param) *god.TypeSchema {
+	if kind := p.Type.AssetKind(); kind != "" {
+		return &god.TypeSchema{Type: "string", Format: "asset", XAsset: kind}
+	}
 	switch p.Type {
 	case ParamInt:
 		ts := &god.TypeSchema{Type: "integer"}

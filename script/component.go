@@ -218,6 +218,8 @@ func fieldAccess(st *structType, f reflect.StructField) goscript.Field {
 				return v, nil
 			},
 		}
+	case handleTypeOf(typ) != nil:
+		return handleField(handleTypeOf(typ), at, setErr)
 	case typ.Kind() == reflect.Struct:
 		nested := structTypeLocked(typ, "")
 		return goscript.Field{

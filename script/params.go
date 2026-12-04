@@ -26,10 +26,38 @@ const (
 	ParamString ParamType = "string"
 	ParamVec2   ParamType = "Vec2"
 	ParamColor  ParamType = "Color"
+	// ParamEntity is another object of the level, set in [Behavior.Refs].
+	ParamEntity ParamType = "Entity"
 )
 
-// paramTypes are the types a parameter may have, by annotation.
-var paramTypes = []ParamType{ParamInt, ParamFloat, ParamBool, ParamString, ParamVec2, ParamColor}
+// paramTypes are the value types a parameter may have, by annotation; the
+// asset handle types (Sprite, Sound, Prefab, ...) are parameter types too.
+var paramTypes = []ParamType{ParamInt, ParamFloat, ParamBool, ParamString, ParamVec2, ParamColor, ParamEntity}
+
+// IsAsset reports whether t is an asset handle type (Sprite, Sound,
+// Prefab, ...), whose overrides in [Behavior.Params] are asset keys.
+func (t ParamType) IsAsset() bool { return handleTypeNamed(string(t)) != nil }
+
+// AssetKind is the asset kind of an asset type's keys ("sprite",
+// "sound", ...), "" for other types.
+func (t ParamType) AssetKind() string {
+	if h := handleTypeNamed(string(t)); h != nil {
+		return h.Kind
+	}
+	return ""
+}
+
+// paramTypeNames lists the parameter types for errors.
+func paramTypeNames() string {
+	names := make([]string, 0, len(paramTypes)+len(handleTypes))
+	for _, t := range paramTypes {
+		names = append(names, string(t))
+	}
+	for _, h := range handleTypes {
+		names = append(names, h.Type.Name)
+	}
+	return strings.Join(names, ", ")
+}
 
 // ParamMarker is the marker that describes a parameter, on the line of its
 // var or in its doc comment:
@@ -88,8 +116,8 @@ func paramsOf(mod *goscript.Module) ([]Param, error) {
 func (p *Param) setType(annot string) error {
 	if annot != "" {
 		t := ParamType(annot)
-		if !slices.Contains(paramTypes, t) {
-			return fmt.Errorf("type %s is not a parameter type (int, float, bool, string, Vec2, Color)", annot)
+		if !slices.Contains(paramTypes, t) && !t.IsAsset() {
+			return fmt.Errorf("type %s is not a parameter type (%s)", annot, paramTypeNames())
 		}
 		p.Type = t
 		if p.Default.IsNil() {
@@ -238,8 +266,19 @@ func markerArgs(s string) ([][2]string, error) {
 }
 
 // convert turns an override from Behavior.Params into a value of p's type.
+// An asset parameter's override is its key; convert checks it and the
+// runner loads it. An entity parameter's override is in Behavior.Refs
+// and never converted.
 func (p *Param) convert(x any) (goscript.Value, error) {
+	if p.Type.IsAsset() {
+		if s, ok := x.(string); ok && s != "" {
+			return goscript.String(s), nil
+		}
+		return goscript.Value{}, wantGot("an asset key", x)
+	}
 	switch p.Type {
+	case ParamEntity:
+		return goscript.Value{}, errors.New("an Entity parameter is set in Refs, not Params")
 	case ParamInt:
 		if s, ok := x.(string); ok && len(p.Enum) > 0 {
 			if i := slices.Index(p.Enum, s); i >= 0 {

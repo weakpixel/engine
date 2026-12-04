@@ -28,6 +28,16 @@
               "x-preserve-unknown-fields": true
             }
           },
+          "Refs": {
+            "type": "object",
+            "nullable": true,
+            "description": "Refs sets the script's entity parameters (vars of type Entity) for\nthis entity, by name: in a GOD file the id of another object of the\nsame document, or null. A parameter left out reads as nil. Like\nParams, a name the script does not declare is reported to\ngame.Config.OnAssetError.",
+            "additionalProperties": {
+              "type": "string",
+              "format": "entity",
+              "nullable": true
+            }
+          },
           "Script": {
             "type": "string",
             "format": "asset",

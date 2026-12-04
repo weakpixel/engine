@@ -119,7 +119,7 @@ func TestParamMarkerErrors(t *testing.T) {
 		{`var A = 1 // +script:param enum=a,,b`, "enum= has an empty name"},
 		{`var A = 1 // +script:param label="x`, "unterminated string"},
 		{`var A = 1 // +script:param flag`, `marker argument "flag" is not key=value`},
-		{`var A Entity`, "type Entity is not a parameter type"},
+		{`var A Query`, "type Query is not a parameter type"},
 		{`var A = list{}`, "a list default is not a parameter type"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {

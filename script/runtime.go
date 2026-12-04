@@ -3,6 +3,7 @@ package script
 import (
 	"errors"
 	"fmt"
+	"github.com/weakpixel/asset"
 	"io"
 	"log"
 
@@ -72,6 +73,10 @@ type Runtime struct {
 
 	// behaviors are the scripts behavior runners run, by handle.
 	behaviors map[gfx.ScriptHandle]*behaviorScript
+	// paramScope holds the assets that asset parameters name, loaded once
+	// per kind and key into paramAssets.
+	paramScope  *asset.Scope
+	paramAssets map[string]asset.Ref
 }
 
 // Install builds the script runtime of e and returns it. It registers the
