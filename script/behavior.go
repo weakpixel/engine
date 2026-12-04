@@ -1,4 +1,336 @@
 package script
 
-// instance is the behavior runner's state for one entity.
-type instance struct{}
+import (
+	"fmt"
+
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/ecs/system"
+	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/physics"
+)
+
+// Behaviors returns the game system that runs behaviors: the scripts of the
+// entities with a [Behavior] that its scene owns ([game.Engine.SceneOf]).
+// Add it to StageSimulate of the root, and of every scene whose entities
+// have behaviors, where it fits against the other systems:
+//
+//	e.AddRunner(game.StageSimulate, input, script.Behaviors(), game.Wrap(phys))
+//
+// Every Run, for each behavior entity of the scene, it calls the script's
+//
+//   - Spawn(self) the first time it runs the entity's script, before its
+//     Update;
+//   - Update(self, dt) with ctx.Time.Dt;
+//   - Despawn(self) once the entity is dead or lost its Behavior, at the
+//     end of a Run; a dead self fails component access, so the function is
+//     for the script's own bookkeeping (world.Alive(self) tells which);
+//
+// and before those, for the tick's collision events whose Self is such an
+// entity, Enter(self, other), Stay(self, other) and Exit(self, other)
+// (collision.Enter, Stay, Exit) and Impact(self, other) (physics.Impact).
+// Every function is optional. Each call runs with the entity's parameters
+// ([Behavior.Params] over the script's defaults) swapped in.
+//
+// A script's module (its lowercase top-level vars) is shared by every
+// entity that runs it, in every scene. When the file is reloaded, the next
+// Run loads it again with fresh top-level vars and rebuilds each entity's
+// parameters; Spawn does not run again, and bags keep their data.
+//
+// Runtime errors go to Config.OnError with the script position and the
+// entity; the entity runs again next tick. Bad parameters and overrides go
+// to game.Config.OnAssetError. Init panics with "script: Install was not
+// called for this Engine" when the Engine has no runtime.
+func Behaviors() game.Runner { return &behaviorRunner{} }
+
+// behaviorRunner is the game.Runner of one scene's behaviors.
+type behaviorRunner struct {
+	rt    *Runtime
+	query ecs.Query
+	// instances are the entities this runner has spawned, for Despawn.
+	instances []*instance
+	// revision is the World's structural revision at the last Despawn
+	// sweep: without a structural change no behavior can have gone.
+	revision uint64
+
+	enter  *system.EventReader[collision.Enter]
+	stay   *system.EventReader[collision.Stay]
+	exit   *system.EventReader[collision.Exit]
+	impact *system.EventReader[physics.Impact]
+
+	args [2]goscript.Value
+}
+
+// instance is the runner's state for one entity.
+type instance struct {
+	entity ecs.Entity
+	script *behaviorScript
+	// version is the module version params were built for.
+	version uint32
+	// params are the entity's parameter values, swapped into the module
+	// around each call.
+	params []goscript.Value
+}
+
+// behaviorScript is one script file run as a behavior: its module and
+// entry points, shared by every entity and runner of the runtime.
+type behaviorScript struct {
+	h       gfx.ScriptHandle
+	key     string
+	version uint32 // of the loaded module; 0: none
+	tick    uint64 // when the version was last checked, plus one
+	mod     *goscript.Module
+	params  []Param
+
+	spawn, update, despawn    *goscript.Func
+	enter, stay, exit, impact *goscript.Func
+}
+
+// Init finds the runtime and builds the query and event readers.
+func (r *behaviorRunner) Init(ctx *game.Context) {
+	r.rt = Of(ctx.World)
+	if r.rt == nil {
+		panic(errNotInstalled.Error())
+	}
+	r.query = ctx.World.Query(CID_Behavior)
+	r.enter = system.NewEventReader[collision.Enter](ctx.World)
+	r.stay = system.NewEventReader[collision.Stay](ctx.World)
+	r.exit = system.NewEventReader[collision.Exit](ctx.World)
+	r.impact = system.NewEventReader[physics.Impact](ctx.World)
+}
+
+// Run dispatches the events, then calls Update, then Despawn.
+func (r *behaviorRunner) Run(ctx *game.Context) {
+	if r.rt == nil {
+		return
+	}
+	r.events(ctx)
+	cur := r.query.Cursor()
+	for cur.Next() {
+		e := cur.Entity()
+		if ctx.Engine.SceneOf(e) != ctx.Scene {
+			continue
+		}
+		b := cur.Comp(0).(*Behavior)
+		inst := r.instanceOf(ctx, e, b)
+		if inst == nil || inst.script.update == nil {
+			continue
+		}
+		r.args[0] = entityValue(r.rt.entityType, e)
+		r.args[1] = goscript.Float(float64(ctx.Time.Dt))
+		r.call(ctx, inst, inst.script.update, r.args[:2])
+	}
+	r.sweep(ctx)
+}
+
+// events calls the handlers of the tick's collision and physics events.
+func (r *behaviorRunner) events(ctx *game.Context) {
+	for ev := range r.enter.Read() {
+		r.handle(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.enter })
+	}
+	for ev := range r.stay.Read() {
+		r.handle(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.stay })
+	}
+	for ev := range r.exit.Read() {
+		r.handle(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.exit })
+	}
+	for ev := range r.impact.Read() {
+		r.handle(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.impact })
+	}
+}
+
+// handle calls the handler pick selects on self's script, if self is a
+// behavior entity of the runner's scene.
+func (r *behaviorRunner) handle(ctx *game.Context, self, other ecs.Entity, pick func(*behaviorScript) *goscript.Func) {
+	if !r.rt.world.IsAlive(self) || ctx.Engine.SceneOf(self) != ctx.Scene {
+		return
+	}
+	b := ecs.GetCompOrNil[Behavior](r.rt.world, self)
+	if b == nil {
+		return
+	}
+	inst := r.instanceOf(ctx, self, b)
+	if inst == nil {
+		return
+	}
+	f := pick(inst.script)
+	if f == nil {
+		return
+	}
+	r.args[0] = entityValue(r.rt.entityType, self)
+	r.args[1] = entityValue(r.rt.entityType, other)
+	r.call(ctx, inst, f, r.args[:2])
+}
+
+// instanceOf returns the entity's instance, ready to call: made (with
+// Spawn called) the first time the entity runs a script, its parameters
+// rebuilt after a reload. It returns nil while the script is not compiled.
+func (r *behaviorRunner) instanceOf(ctx *game.Context, e ecs.Entity, b *Behavior) *instance {
+	s := r.rt.behaviorScript(ctx, b.Script)
+	if s == nil || s.mod == nil {
+		return nil
+	}
+	inst := b.inst
+	if inst == nil || inst.entity != e {
+		// New, or a copy of another entity's component.
+		inst = &instance{entity: e}
+		b.inst = inst
+		r.instances = append(r.instances, inst)
+	}
+	if inst.script == s && inst.version == s.version {
+		return inst
+	}
+	spawn := inst.script != s
+	inst.script, inst.version = s, s.version
+	r.rt.buildParams(inst, b)
+	if spawn && s.spawn != nil {
+		r.args[0] = entityValue(r.rt.entityType, e)
+		r.call(ctx, inst, s.spawn, r.args[:1])
+	}
+	return inst
+}
+
+// sweep calls Despawn for the instances whose entity died or lost its
+// Behavior, and forgets them. It only looks when the World changed
+// structurally since the last sweep.
+func (r *behaviorRunner) sweep(ctx *game.Context) {
+	rev := r.rt.world.Revision()
+	if rev == r.revision {
+		return
+	}
+	r.revision = rev
+	keep := r.instances[:0]
+	for _, inst := range r.instances {
+		if r.rt.world.IsAlive(inst.entity) {
+			if b := ecs.GetCompOrNil[Behavior](r.rt.world, inst.entity); b != nil && b.inst == inst {
+				keep = append(keep, inst)
+				continue
+			}
+		}
+		if f := inst.script.despawn; f != nil && inst.script.mod != nil {
+			r.args[0] = entityValue(r.rt.entityType, inst.entity)
+			r.call(ctx, inst, f, r.args[:1])
+		}
+	}
+	clear(r.instances[len(keep):])
+	r.instances = keep
+}
+
+// call calls f with the entity's parameters swapped in, as an outermost
+// script call, and reports an error with the entity.
+func (r *behaviorRunner) call(ctx *game.Context, inst *instance, f *goscript.Func, args []goscript.Value) {
+	rt := r.rt
+	mod := inst.script.mod
+	outer := rt.begin(ctx)
+	mod.SwapParams(inst.params)
+	var res [1]goscript.Value
+	_, err := f.Call(args, res[:])
+	mod.SwapParams(inst.params)
+	if outer {
+		rt.end()
+	}
+	if err != nil {
+		rt.onErr(fmt.Errorf("behavior %s, entity %d:%d: %w", inst.script.key, inst.entity.ID, inst.entity.Generation, err))
+	}
+}
+
+// behaviorScript returns the runtime's state for script h, loading its
+// module when the asset has a version not loaded yet; the version is
+// checked once per tick.
+func (rt *Runtime) behaviorScript(ctx *game.Context, h gfx.ScriptHandle) *behaviorScript {
+	if h.IsZero() {
+		return nil
+	}
+	s := rt.behaviors[h]
+	if s == nil {
+		s = &behaviorScript{h: h}
+		if rt.behaviors == nil {
+			rt.behaviors = map[gfx.ScriptHandle]*behaviorScript{}
+		}
+		rt.behaviors[h] = s
+	}
+	if s.tick == ctx.Time.Tick+1 {
+		return s
+	}
+	s.tick = ctx.Time.Tick + 1
+	store := StoreOf(rt.engine.Assets())
+	v := store.Version(h)
+	if v == s.version {
+		return s
+	}
+	s.version = v
+	s.key = store.Key(h).Path
+	rt.loadBehavior(ctx, s, store.Get(h).Program)
+	return s
+}
+
+// loadBehavior loads a new version of a behavior script. A version that
+// fails to initialize leaves the script without a module until the next.
+func (rt *Runtime) loadBehavior(ctx *game.Context, s *behaviorScript, prog *goscript.Program) {
+	s.mod = nil
+	if prog == nil {
+		return
+	}
+	outer := rt.begin(ctx)
+	mod, err := rt.vm.Load(prog)
+	if outer {
+		rt.end()
+	}
+	if err != nil {
+		rt.onErr(fmt.Errorf("behavior %s: %w", s.key, err))
+		return
+	}
+	params, err := paramsOf(mod)
+	if err != nil {
+		rt.engine.ReportAssetError(fmt.Errorf("script: %w", err))
+	}
+	s.mod, s.params = mod, params
+	s.spawn, s.update, s.despawn = mod.Func("Spawn"), mod.Func("Update"), mod.Func("Despawn")
+	s.enter, s.stay, s.exit, s.impact = mod.Func("Enter"), mod.Func("Stay"), mod.Func("Exit"), mod.Func("Impact")
+}
+
+// buildParams sets the instance's parameters: the script's defaults with
+// the entity's overrides. Bad overrides are reported and keep the default.
+func (rt *Runtime) buildParams(inst *instance, b *Behavior) {
+	s := inst.script
+	if len(inst.params) != len(s.params) {
+		inst.params = make([]goscript.Value, len(s.params))
+	}
+	for i := range s.params {
+		inst.params[i] = s.params[i].Default
+	}
+	for name, x := range b.Params {
+		i := paramIndex(s.params, name)
+		if i < 0 {
+			rt.engine.ReportAssetError(fmt.Errorf("script: %s, entity %d:%d: override %s: the script has no parameter %s", s.key, inst.entity.ID, inst.entity.Generation, name, name))
+			continue
+		}
+		v, err := s.params[i].convert(x)
+		if err != nil {
+			rt.engine.ReportAssetError(fmt.Errorf("script: %s, entity %d:%d: override %s: %w", s.key, inst.entity.ID, inst.entity.Generation, name, err))
+			continue
+		}
+		inst.params[i] = v
+	}
+}
+
+func paramIndex(ps []Param, name string) int {
+	for i := range ps {
+		if ps[i].Name == name {
+			return i
+		}
+	}
+	return -1
+}
+
+// ScriptParams returns the parameters of the behavior script h as loaded
+// by a behavior runner: name, type, default and editor hints. It returns
+// nil until a runner has run an entity with the script.
+func (rt *Runtime) ScriptParams(h gfx.ScriptHandle) []Param {
+	if s := rt.behaviors[h]; s != nil && s.mod != nil {
+		return s.params
+	}
+	return nil
+}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 )
 
@@ -68,6 +69,9 @@ type Runtime struct {
 
 	// pending are the bags created this tick on entities without one.
 	pending pendingBags
+
+	// behaviors are the scripts behavior runners run, by handle.
+	behaviors map[gfx.ScriptHandle]*behaviorScript
 }
 
 // Install builds the script runtime of e and returns it. It registers the
