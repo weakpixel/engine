@@ -188,7 +188,7 @@ func TestStartupHoldsTheGame(t *testing.T) {
 	if got := time.Duration(ticks) * dt; got < 5*time.Second || got > 5*time.Second+2*dt || *runs != 1 {
 		t.Fatalf("screen ended after %v with %d game runs, want 5s and 1", got, *runs)
 	}
-	if e.held {
+	if e.starting {
 		t.Fatal("still held after the end")
 	}
 }

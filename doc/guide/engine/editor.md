@@ -54,7 +54,7 @@ An object can be an [instance of a prefab](game-objects.md#prefabs): `{"id", "pr
 
 ## Modes
 
-In **edit mode** (after `Open`) the engine runs paused (`TickPause`): assets load and reload, animations play and the frame draws, but game systems and the input stage do not run, except systems that opt in with [`game.EditRunner`](dev-tools.md#the-tool-hook) (setup work the edited scene needs, such as placing the hero). The editor reads the mouse itself:
+In **edit mode** (after `Open`) the engine runs paused (`TickPause`): assets load and reload, animations play and the frame draws, but game systems and the input stage do not run, except systems that opt in with [`game.EditRunner`](dev-tools.md#the-tool-hook) (setup work the edited scene needs, such as placing the hero; [what runs when](engine.md#what-runs-when)). The editor reads the mouse itself:
 
 | Input | Does |
 | --- | --- |

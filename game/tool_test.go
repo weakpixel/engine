@@ -82,8 +82,8 @@ func TestToolPauseAndStep(t *testing.T) {
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
 		}
-		if e.Paused() != wantPaused[i] {
-			t.Fatalf("tick %d: Paused = %v", i, e.Paused())
+		if e.ToolPaused() != wantPaused[i] {
+			t.Fatalf("tick %d: Paused = %v", i, e.ToolPaused())
 		}
 		for st, n := range counts {
 			if n != wantRuns[i] {
@@ -138,8 +138,8 @@ func TestNoToolUnchanged(t *testing.T) {
 	e.AddSystem(StageSimulate, func(*system.Context) { ran++ })
 	e.Update()
 	e.Update()
-	if ran != 2 || e.Paused() {
-		t.Fatalf("ran %d, paused %v", ran, e.Paused())
+	if ran != 2 || e.ToolPaused() {
+		t.Fatalf("ran %d, paused %v", ran, e.ToolPaused())
 	}
 }
 

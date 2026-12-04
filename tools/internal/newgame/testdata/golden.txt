@@ -383,7 +383,7 @@ func TestEditorBuild(t *testing.T) {
 	gametest.StepUntil(t, e, 60, "the editor objects list the player", func() bool {
 		return slices.Contains(s.IDs(), "player")
 	})
-	if !e.Paused() {
+	if !e.ToolPaused() {
 		t.Error("the editor build does not start paused")
 	}
 }
