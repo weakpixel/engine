@@ -70,7 +70,7 @@ func init() {
 		Schema:    s4,
 		Decode:    god.DecodeFunc[Node](),
 	})
-	s5 := god.MustParseSchema(`{"type":"object","properties":{"Amount":{"x-go-type":"full.Money"}}}`)
+	s5 := god.MustParseSchema(`{"type":"object","properties":{"Amount":{"x-go-type":"full.Money","x-entity-refs":true}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "Purse",

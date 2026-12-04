@@ -45,3 +45,8 @@ type EnumOnField struct {
 	// +game:enum
 	V int
 }
+
+// rule: +game:entityrefs needs a custom-JSON type.
+//
+// +game:entityrefs
+type RefsPlain struct{ V int }

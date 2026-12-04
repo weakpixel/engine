@@ -13,7 +13,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"x-go-type":"script.Bag"}`)
+	s0 := god.MustParseSchema(`{"x-go-type":"script.Bag","x-entity-refs":true}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "script",
 		Name:      "Bag",

@@ -70,6 +70,13 @@ type TypeSchema struct {
 	// wire shape is not described and not validated.
 	GoType string `json:"x-go-type,omitempty"`
 
+	// XEntityRefs marks a value of free shape (a custom-JSON type declared
+	// with +game:entityrefs) that holds entity references as
+	// {"$entity": ref} objects anywhere inside it: in a document ref is an
+	// object id, in the type's own JSON the encoded ecs.Entity. The codec
+	// maps them like fields of format entity.
+	XEntityRefs bool `json:"x-entity-refs,omitempty"`
+
 	// XAsset is the asset kind ("sprite", "clip", "font", ...) of a string
 	// property with Format "asset". The string is an asset key
 	// ("chars/hero.aseprite.json#run"); Deserialize and SerializeComponents

@@ -128,7 +128,7 @@ func (p *parser) componentIdentity(info *ComponentInfo) {
 func componentSchema(l *loaded, named *types.Named) (*god.TypeSchema, []diag) {
 	s := &schemaBuilder{l: l, stack: []*types.Named{named}}
 	if hasCustomJSON(named) {
-		return &god.TypeSchema{GoType: types.TypeString(named, func(p *types.Package) string { return p.Name() })}, nil
+		return s.customSchema(named), nil
 	}
 	return s.schemaOf(named.Underlying()), s.diags
 }
@@ -287,7 +287,7 @@ func (s *schemaBuilder) schemaOf(t types.Type) *god.TypeSchema {
 			return unknown()
 		}
 		if hasCustomJSON(named) {
-			return &god.TypeSchema{GoType: types.TypeString(named, func(p *types.Package) string { return p.Name() })}
+			return s.customSchema(named)
 		}
 		s.stack = append(s.stack, named)
 		defer func() { s.stack = s.stack[:len(s.stack)-1] }()
@@ -400,6 +400,17 @@ func integerSchema(b *types.Basic) *god.TypeSchema {
 
 // hasCustomJSON reports whether encoding/json uses a Marshaler or TextMarshaler
 // for named, so its wire shape is not described by its Go layout.
+// customSchema is the schema of a custom-JSON type: its Go type, and
+// x-entity-refs when the type is marked +game:entityrefs.
+func (s *schemaBuilder) customSchema(named *types.Named) *god.TypeSchema {
+	out := &god.TypeSchema{GoType: types.TypeString(named, func(p *types.Package) string { return p.Name() })}
+	if d := s.l.decls[named.Origin().Obj().Pos()]; d != nil {
+		markers, _ := d.typeMarkers()
+		_, out.XEntityRefs = markers[markRefs]
+	}
+	return out
+}
+
 func hasCustomJSON(named *types.Named) bool {
 	ms := types.NewMethodSet(types.NewPointer(named))
 	for _, name := range []string{"MarshalJSON", "MarshalText"} {

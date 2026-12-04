@@ -32,7 +32,7 @@ func hasEntityRef(s *TypeSchema) bool {
 	if v, ok := refsCache.Load(s); ok {
 		return v.(bool)
 	}
-	has := s.Format == FormatEntity || hasEntityRef(s.Items) || hasEntityRef(s.AdditionalProperties)
+	has := s.Format == FormatEntity || s.XEntityRefs || hasEntityRef(s.Items) || hasEntityRef(s.AdditionalProperties)
 	for _, p := range s.Properties {
 		has = has || hasEntityRef(p)
 	}
@@ -46,6 +46,9 @@ func hasEntityRef(s *TypeSchema) bool {
 func rewriteRefs(s *TypeSchema, path string, v any, fn func(path string, v any) (any, error), errs *[]error) any {
 	if s == nil || (v == nil && s.Format != FormatEntity) {
 		return v
+	}
+	if s.XEntityRefs {
+		return rewriteMarkedRefs(path, v, fn, errs)
 	}
 	if s.Format == FormatEntity {
 		out, err := fn(path, v)
@@ -70,6 +73,34 @@ func rewriteRefs(s *TypeSchema, path string, v any, fn func(path string, v any) 
 			for i, item := range val {
 				val[i] = rewriteRefs(s.Items, path+"["+strconv.Itoa(i)+"]", item, fn, errs)
 			}
+		}
+	}
+	return v
+}
+
+// EntityRefKey is the key of the one-member object that stands for an
+// entity reference inside a value marked x-entity-refs: {"$entity": ref}.
+const EntityRefKey = "$entity"
+
+// rewriteMarkedRefs replaces the ref of every {"$entity": ref} object in v
+// with fn's result, keeping the object around it.
+func rewriteMarkedRefs(path string, v any, fn func(path string, v any) (any, error), errs *[]error) any {
+	switch val := v.(type) {
+	case map[string]any:
+		if ref, ok := val[EntityRefKey]; ok && len(val) == 1 {
+			out, err := fn(path, ref)
+			if err != nil {
+				*errs = append(*errs, fmt.Errorf("%s: %w", path, err))
+			}
+			val[EntityRefKey] = out
+			return val
+		}
+		for k, item := range val {
+			val[k] = rewriteMarkedRefs(path+"."+k, item, fn, errs)
+		}
+	case []any:
+		for i, item := range val {
+			val[i] = rewriteMarkedRefs(path+"["+strconv.Itoa(i)+"]", item, fn, errs)
 		}
 	}
 	return v

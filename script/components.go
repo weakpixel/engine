@@ -41,11 +41,17 @@ type Behavior struct {
 // Bag is a data bag: string-keyed, dynamic script data. As a component it
 // holds one entity's data (e.script.Bag in scripts); as a resource,
 // data scripts share (world.script.Bag). In GOD files it is a JSON object
-// of plain data: numbers, strings, bools, lists and objects.
+// of plain data: numbers, strings, bools, lists and objects, and entities
+// as {"$entity": "<object id>"}, mapped like entity fields.
 //
 // +game:component
+// +game:entityrefs
 type Bag struct {
 	dict *goscript.Dict
+	// refs is set when the bag was decoded with entities, which the dict
+	// holds as placeholders until a script reads the bag (the runtime's
+	// Entity type is per runtime; decoding has none).
+	refs bool
 }
 
 // NewBag returns a bag holding d, or an empty one when d is nil.

@@ -138,3 +138,52 @@ func TestBagGOD(t *testing.T) {
 		t.Fatalf("hits = %v", n)
 	}
 }
+
+// A bag in a document holds entities as object ids; scripts read them as
+// entities, and saving writes the ids back.
+func TestBagEntities(t *testing.T) {
+	te := newTestEngine(t, nil)
+	boss := te.w.NewEntity(tHealth{HP: 9})
+	refs := god.ObjectRefs([]god.Object{{ID: "boss", Entity: boss}})
+	rc, _ := god.LookupComponent("script", "Bag")
+	c := god.Component{Group: rc.Group, Name: rc.Name, RuntimeID: rc.RuntimeID, Schema: rc.Schema, Decode: rc.Decode}
+	if !c.Schema.XEntityRefs {
+		t.Fatal("script:Bag has no x-entity-refs")
+	}
+	v, err := god.DecodeComponent(te.w, c, json.RawMessage(`{"boss":{"$entity":"boss"},"none":{"$entity":null},"list":[{"$entity":"boss"}]}`), refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := te.w.NewEntity(v.(Bag))
+	m := te.load(t, `
+func read(e) {
+	b := e.script.Bag
+	return b["boss"].test.Health.HP, b["none"] == nil, b["list"][0] == b["boss"]
+}
+func swap(e, other) { e.script.Bag["boss"] = other }
+`)
+	res, err := te.call(t, m, "read", te.entity(e))
+	if err != nil || format(res) != "9 true true" {
+		t.Fatalf("read = %s, %v", format(res), err)
+	}
+	out, err := god.EncodeComponent(te.w, c, *ecs.GetCompOrNil[Bag](te.w, e), refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out) != `{"boss":{"$entity":"boss"},"list":[{"$entity":"boss"}],"none":null}` {
+		t.Fatalf("encoded %s", out)
+	}
+	// An entity outside the document cannot be saved by id.
+	other := te.w.NewEntity(tTag{})
+	if _, err := te.call(t, m, "swap", te.entity(e), te.entity(other)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := god.EncodeComponent(te.w, c, *ecs.GetCompOrNil[Bag](te.w, e), refs); err == nil {
+		t.Fatal("an entity outside the document was saved")
+	}
+	// Bad entity JSON.
+	var b Bag
+	if err := json.Unmarshal([]byte(`{"x":{"$entity":"boss"}}`), &b); err == nil || !strings.Contains(err.Error(), "a bag entity must be") {
+		t.Fatalf("an id outside a document: %v", err)
+	}
+}

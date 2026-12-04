@@ -15,6 +15,7 @@ const (
 	markEnum      = "game:enum"
 	markDefault   = "game:default"
 	markEditor    = "game:editor"
+	markRefs      = "game:entityrefs"
 
 	markerNamespace = "game:"
 	markerPrefix    = "+" + markerNamespace
@@ -62,6 +63,7 @@ func newRegistry() *marker.Registry {
 		{markAsset, marker.DescribesField, assetArgs{}},
 		{markRuntime, marker.DescribesField, struct{}{}},
 		{markEnum, marker.DescribesType, struct{}{}},
+		{markRefs, marker.DescribesType, struct{}{}},
 		{markEditor, marker.DescribesField, editorArgs{}},
 	} {
 		if err := r.Define(d.name, d.target, d.args); err != nil {

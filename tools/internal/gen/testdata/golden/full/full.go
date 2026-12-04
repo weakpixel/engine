@@ -73,7 +73,10 @@ type Handle struct{ Index, Gen uint32 }
 
 // Money has a custom JSON encoding. As a nested field (see Purse) its
 // schema is x-go-type; a custom-JSON type is only detected for nested
-// fields, not for a component's own top-level type.
+// fields, not for a component's own top-level type. It may hold entity
+// references ({"$entity": ref}), so its schema has x-entity-refs.
+//
+// +game:entityrefs
 type Money struct{ Cents int64 }
 
 func (m *Money) MarshalJSON() ([]byte, error) { return []byte("0"), nil }
