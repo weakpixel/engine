@@ -1,0 +1,97 @@
+package bridge
+
+import (
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/weakpixel/engine/script"
+)
+
+// A game that installed scripts itself keeps its runtime.
+func TestScriptParamsKeepsGameRuntime(t *testing.T) {
+	f := newFixtureFiles(t, fstest.MapFS{"a.gs": {Data: []byte("var A = 1")}})
+	rt := script.Install(f.e, script.Config{}) // in the game's setup, before the first tick
+	f.recv(`{"type":"scriptParams","path":"a.gs"}`)
+	f.recv(`{"type":"status"}`)
+	if script.Of(f.e.World()) != rt || len(f.host.take("scriptParams")) != 1 {
+		t.Fatal("the game's runtime was replaced or no answer came")
+	}
+}
+
+func TestScriptParams(t *testing.T) {
+	files := fstest.MapFS{
+		"bat.gs": {Data: []byte("var Speed = 40.0 // +script:param min=0 max=200\nvar shared = 1\n")},
+		"bad.gs": {Data: []byte("var = 1")},
+		"odd.gs": {Data: []byte("var Who = nil\nvar Ok = true\n")},
+	}
+	f := newFixtureFiles(t, files)
+	// The game installed no scripts: the bridge did on its first tick.
+	f.recv(`{"type":"scriptParams","path":"bat.gs"}`)
+	f.recv(`{"type":"status"}`)
+	if script.Of(f.e.World()) == nil {
+		t.Fatal("no runtime after scriptParams")
+	}
+	got := f.host.take("scriptParams")
+	if len(got) != 1 || got[0]["path"] != "bat.gs" || got[0]["error"] != nil {
+		t.Fatalf("answer: %v", got)
+	}
+	props := got[0]["schema"].(map[string]any)["properties"].(map[string]any)
+	speed, ok := props["Speed"].(map[string]any)
+	if !ok || speed["default"] != 40.0 || speed["x-editor"].(map[string]any)["max"] != 200.0 || len(props) != 1 {
+		t.Fatalf("schema properties: %v", props)
+	}
+
+	// Nothing changed: no new answer.
+	f.recv(`{"type":"status"}`)
+	if got := f.host.take("scriptParams"); len(got) != 0 {
+		t.Fatalf("answered again without a change: %v", got)
+	}
+
+	// A reload answers by itself.
+	files["bat.gs"] = &fstest.MapFile{Data: []byte("var Speed = 50.0\nvar Name = \"x\"\n"), ModTime: time.Unix(10, 0)}
+	f.recv(`{"type":"assetsChanged","paths":["bat.gs"]}`)
+	for range 3 {
+		f.recv(`{"type":"status"}`)
+	}
+	got = f.host.take("scriptParams")
+	if len(got) != 1 {
+		t.Fatalf("after the reload: %v", got)
+	}
+	props = got[0]["schema"].(map[string]any)["properties"].(map[string]any)
+	if props["Speed"].(map[string]any)["default"] != 50.0 || props["Name"] == nil {
+		t.Fatalf("reloaded schema: %v", props)
+	}
+
+	// Asking again answers again.
+	f.recv(`{"type":"scriptParams","path":"bat.gs"}`)
+	if got := f.host.take("scriptParams"); len(got) != 1 {
+		t.Fatalf("asked again: %v", got)
+	}
+
+	// A file that does not compile answers once with its error.
+	f.recv(`{"type":"scriptParams","path":"bad.gs"}`)
+	f.recv(`{"type":"status"}`)
+	got = f.host.take("scriptParams")
+	if len(got) != 1 || !strings.Contains(got[0]["error"].(string), "bad.gs:1:") || got[0]["schema"] != nil {
+		t.Fatalf("bad script: %v", got)
+	}
+
+	// Parameters that cannot be described are an error next to the rest.
+	f.recv(`{"type":"scriptParams","path":"odd.gs"}`)
+	f.recv(`{"type":"status"}`)
+	got = f.host.take("scriptParams")
+	if len(got) != 1 || !strings.Contains(got[0]["error"].(string), "parameter Who: needs a type or a default value") {
+		t.Fatalf("odd script: %v", got)
+	}
+	if props := got[0]["schema"].(map[string]any)["properties"].(map[string]any); props["Ok"] == nil || props["Who"] != nil {
+		t.Fatalf("odd schema: %v", props)
+	}
+
+	f.host.take("error")
+	f.recv(`{"type":"scriptParams"}`)
+	if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), "scriptParams: no path") {
+		t.Fatalf("no path: %v", errs)
+	}
+}

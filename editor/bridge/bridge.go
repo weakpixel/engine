@@ -2,7 +2,9 @@ package bridge
 
 import (
 	"encoding/json"
+
 	"fmt"
+	"github.com/weakpixel/asset"
 	"image/color"
 	"slices"
 	"strconv"
@@ -43,6 +45,11 @@ type Bridge struct {
 	editBg, gameBg color.Color
 	playing        bool
 
+	// scripts are the behavior scripts the host asked parameters for, by
+	// asset key, loaded into scriptScope (script-params.go).
+	scripts     map[string]*watchedScript
+	scriptScope *asset.Scope
+
 	// gone is set when the host closed the connection (see DialHost): the
 	// next tick quits the engine, since nobody is left to edit.
 	gone atomic.Bool
@@ -80,6 +87,7 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 		b.ready = true
 		// The host owns the files: every capture goes to it.
 		shotproto.Sink(e, func(a shotproto.Answer) { b.send(a) })
+		b.installScripts()
 		b.send(readyMsg{Type: "ready", Version: Version, Schemas: slices.Collect(god.Schemas()), Components: slices.Collect(god.Components()), AssetKinds: AssetKinds})
 	}
 	b.mu.Lock()
@@ -89,12 +97,13 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 	for _, m := range msgs {
 		b.handle(m)
 	}
+	b.pollScripts()
 	return b.Session.Tick(e)
 }
 
 // readOnly are the messages that change nothing the game draws, so they
 // do not make a paced game draw its next frame (a host may poll them).
-var readOnly = map[string]bool{"status": true, "inspect": true, shotproto.Type: true}
+var readOnly = map[string]bool{"status": true, "inspect": true, "scriptParams": true, shotproto.Type: true}
 
 // handle applies one host message.
 func (b *Bridge) handle(raw []byte) {
@@ -141,6 +150,8 @@ func (b *Bridge) handle(raw []byte) {
 		b.inspect(m)
 	case "status":
 		b.status()
+	case "scriptParams":
+		b.scriptParams(m.Path)
 	case "input":
 		b.input(m)
 	case "frame":

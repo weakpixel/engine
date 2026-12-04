@@ -114,6 +114,10 @@ The type is the annotation, or the kind of the default. The marker `+script:para
 
 Problems with parameters are asset errors: they go to `game.Config.OnAssetError` when the script loads (a parameter without a type or default, an unknown marker key) or when an entity's parameters are built (an override for a parameter the script does not declare, a value of the wrong type), and the default is used.
 
+### In the editor
+
+The level editor shows a `script:Behavior`'s parameters as fields of `Params`, with the script's defaults and the marker's hints: a slider for a number with `min` and `max`, a list for an enum, a picker for a color. A value set back to the default is removed from `Params`, and a prefab instance writes only the parameters it changes. The game computes the schema (`Runtime.ParamsOf`, `script.ParamSchema`), so the editor reads a script as the runtime does; editing the script updates the fields. The editor build installs scripts itself when the game has not ([editor protocol](../../design/editor-protocol.md)), so install them in the game's setup if it uses them.
+
 ## Data bags
 
 A bag is a dict of script values: `e.script.Bag` holds one entity's, `world.script.Bag` data that scripts share. Use them for data with no component: an AI blackboard that a behavior and a director system both read, a script struct tied to an entity.
@@ -249,4 +253,4 @@ A host function gets its arguments in place and returns results with `c.Return`,
 
 ## Not built yet
 
-Editor support for behaviors (parameter fields, the bag in the inspector), entity and asset parameters, the engine API in scripts (input, sound, tween, camera, ...), asset handles, `prefab.Spawn`, scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).
+The bag in the editor's inspector, entity and asset parameters, the engine API in scripts (input, sound, tween, camera, ...), asset handles, `prefab.Spawn`, scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).

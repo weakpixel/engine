@@ -128,7 +128,7 @@ func main() {
 | --- | --- |
 | `FS` | The game's own assets: a folder on disk (`os.DirFS`) or in-memory extras. An editor build embeds nothing (embedding stays a feature of the game's normal build). In VSCode the workspace's files are read first (over HTTP, so a saved file reloads in place) and these fill in what the workspace lacks; without VSCode they are the assets. Directories are listed from the page's file index (`weakpixelHost.files`, see the design) plus these files, because HTTP cannot list them. |
 | `Config` | The engine config over the FS the host built. The host sets `Tool`. |
-| `Setup` | Adds the game's systems to the engine. Level stage only. |
+| `Setup` | Adds the game's systems to the engine. Level stage only. A game with scripts calls `script.Install` here; when it does not, the bridge installs scripts on its first tick, so behaviors load and show their parameters in every stage ([scripting](scripting.md#in-the-editor)). |
 | `Backdrop`, `NoBackdrop` | What surrounds the edited level, see [stages](#stages). |
 | `Level` | The level key opened when there is no VSCode (`go run -tags editor`), and the default first file. |
 

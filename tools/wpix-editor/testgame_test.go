@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -8,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/weakpixel/engine/editor"
+	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
@@ -64,9 +67,65 @@ func TestEditorTestGameBuilds(t *testing.T) {
 	if out, err := exec.Command("go", "run", "./testdata/game", "-o", assets).CombinedOutput(); err != nil {
 		t.Fatalf("go run: %v\n%s", err, out)
 	}
-	for _, key := range []string{testgame.Level, testgame.Prefab, "global/hero/hero.anim.json"} {
+	for _, key := range []string{testgame.Level, testgame.Prefab, testgame.Script, testgame.BehaviorPrefab, "global/hero/hero.anim.json"} {
 		if _, err := os.Stat(filepath.Join(assets, filepath.FromSlash(key))); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+// recorder is a bridge transport that keeps the messages of one type.
+type recorder struct {
+	typ  string
+	msgs []map[string]any
+}
+
+func (r *recorder) Send(msg []byte) {
+	var m map[string]any
+	if err := json.Unmarshal(msg, &m); err == nil && m["type"] == r.typ {
+		r.msgs = append(r.msgs, m)
+	}
+}
+
+// TestEditorTestGameBehaviorPrefab opens the behavior prefab in a prefab
+// stage, which runs no game setup, and reads its script's parameters
+// through the bridge.
+func TestEditorTestGameBehaviorPrefab(t *testing.T) {
+	g := testgame.Game(nil)
+	g.Config = headless(g.Config)
+	rec := &recorder{typ: "scriptParams"}
+	var br *bridge.Bridge
+	e, s, err := host.Build(g, host.Page{Stage: host.StagePrefab, Path: testgame.BehaviorPrefab, Connect: func(cfg editor.Config) (*bridge.Bridge, bool) {
+		br = bridge.New(cfg, rec)
+		return br, true
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	text, err := fs.ReadFile(testgame.Files(), testgame.BehaviorPrefab)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := json.Marshal(map[string]string{"type": "document", "text": string(text)})
+	br.Receive(doc)
+	gametest.StepUntil(t, e, 60, "the prefab is applied", func() bool { return s.Level() != nil && !s.Pending() })
+	if err := s.Level().Err(); err != nil {
+		t.Fatalf("prefab: %v", err)
+	}
+	br.Receive([]byte(`{"type":"scriptParams","path":"` + testgame.Script + `"}`))
+	gametest.StepUntil(t, e, 60, "the parameters arrive", func() bool { return len(rec.msgs) > 0 })
+	m := rec.msgs[0]
+	if m["error"] != nil {
+		t.Fatalf("scriptParams error: %v", m["error"])
+	}
+	props := m["schema"].(map[string]any)["properties"].(map[string]any)
+	var names []string
+	for n := range props {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"Home", "Loop", "Mood", "Name", "Speed", "Tint"}) {
+		t.Fatalf("parameters %v", names)
 	}
 }

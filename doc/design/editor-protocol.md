@@ -44,7 +44,15 @@ The bridge queues incoming messages and handles them at the start of the next ti
 | host → game | `visible` | `visible` | The host shows (`true`) or hides the view: hidden, the game ticks at the hidden rate (0: not at all, until the next message) and draws nothing; shown again counts as activity. A host that never sends it is always visible. Without `visible` the message answers `error`. |
 | host → game | `create` | `class` or `prefab` | Make a new object of `group:class`, or an instance of the prefab key, at the view center; answered with `create`. |
 | host → game | `assetField` | `id`, `field`, `path` | A file was dropped on an inspector asset field (`field`: component, then properties); answered with `field` or `error`. |
+| host → game | `scriptParams` | `path` | Read the parameters of the behavior script at `path` (an asset key, `*.gs`): answered with `scriptParams` once the script compiled, and again by itself after every reload of that file, so a host asks once per file. |
+| game → host | `scriptParams` | `path`, `schema?`, `error?` | The [parameter schema](../guide/engine/scripting.md#in-the-editor) of the script (`script.ParamSchema`): a GOD `TypeSchema` for `script:Behavior.Params`, one property per parameter with its `default`, `x-editor` hints (`name`, `min`, `max`, `step`, `order`) and `x-enum`. `error` says why the script failed to load or compile (no `schema`), or which parameters could not be described (`schema` holds the rest). |
 | game → host | `field` | `id`, `field`, `value` | Write `value` (an asset key) at `field` of object `id`. |
+
+**Scripts.**
+The bridge imports `script`, so every editor build registers `script:Behavior` and `script:Bag`.
+A game that did not install scripts by the bridge's first tick (a prefab stage runs no `Setup`) gets a runtime from the bridge, so documents with behaviors load and `scriptParams` works; a game that runs scripts installs them in its setup.
+The schema comes from the game because the game compiles the script against its own components: a host reading the file itself could not tell the type of a default that is an expression.
+Loading for the schema runs the script's top-level initializers outside a script call, so one that touches the world fails with an error instead of changing the level.
 
 **Drops.**
 The file's suffix gives its asset kind (`AssetKinds`).

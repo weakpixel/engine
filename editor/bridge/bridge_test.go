@@ -319,6 +319,7 @@ func TestKindOf(t *testing.T) {
 		"sfx/hit.wav":          "sound",
 		"talk/kip.voice.json":  "voice",
 		"talk/v.dialogue.json": "dialogue",
+		"enemies/bat.gs":       "script",
 		"talk/elf.lang.json":   "",
 		"readme.md":            "",
 	} {
