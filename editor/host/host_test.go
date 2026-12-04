@@ -97,7 +97,7 @@ func TestPrefabStage(t *testing.T) {
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
 	}
-	if !e.Paused() {
+	if !e.ToolPaused() {
 		t.Error("the prefab stage is not paused")
 	}
 }

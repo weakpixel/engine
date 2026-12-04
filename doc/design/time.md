@@ -50,8 +50,8 @@ The particle system takes the paused path per emitter whenever its delta is 0, s
 The zero options freeze the scenes below already, and a game that pushes its gameplay scene over an empty root with zero options would otherwise stop all time.
 
 `rebuildActive` records the topmost `PauseTime` scene with the stage lists it already builds.
-The dispatcher of each stage hands the runners of that scene and the ones above it a copy of the context with the unscaled delta.
-The copy lives in the dispatcher, as a context passed to an interface method from the stack would escape and allocate every tick.
+The stage runner of each game stage hands the runners of that scene and the ones above it a copy of the context with the unscaled delta.
+The copy lives in the stage runner, as a context passed to an interface method from the stack would escape and allocate every tick.
 Scenes below that keep updating (`UpdateBelow`) see the scaled delta, which is 0.
 
 ## Opt-outs

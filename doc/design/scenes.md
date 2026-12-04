@@ -8,7 +8,7 @@ The API is in the [engine guide](../guide/engine/engine.md#scenes) and [rooms.md
 The startup screen ([guide](../guide/engine/dev-tools.md#startup-screen)) lives in `game` because it draws with Ebiten.
 Its timing is a small Ebiten-free state machine (`startupSeq`) tested on its own: a screen starts leaving once its `Duration` minus the fade has passed (or on a skip), and the last one only once the initial load is done, so a fast load ends exactly at `Duration`.
 
-Holding the game reuses the `gate` that a Tool's `TickPause` uses: the gate is installed when a Tool is set or the startup screen is on, and while held it runs only the engine's input system, so device state stays current for the skip press.
+While it is up, the stage runners (see [Scenes](#scenes)) run only the engine's input system, so device state stays current for the skip press.
 The press is read from the router's raw frame as the change from nothing held to something held.
 The screen is drawn in `DrawFinalScreen` at window resolution, so a large image stays sharp in a small logical resolution, and `Draw` skips the half-loaded game.
 Time is the fixed tick, unscaled ([time.md](time.md)), which keeps tests deterministic.
@@ -39,9 +39,10 @@ Decisions:
 - **Leaving is a callback, entering also an event.**
   `OnLeave` must run before the unload, while the old levels can still be read, so it cannot be an event that readers see later in the tick.
   `Entered` is sent as an event after `OnEnter`, so music, the HUD and saving each listen on their own.
-- **Hold only simulate.**
+- **Hold only simulate, in every scene.**
   `Engine.Hold` skips `StageSimulate` alone, so tweens, the follow camera and input keep running and transitions can animate with them.
-  It wraps the slot around the gate of the Tool and the startup screen, so either can hold the stage; a held tick costs one branch.
+  It holds every scene, a menu pushed during a fade included; no game needs a menu that simulates during a fade, and a per-scene hold would be one more case in the stage runner.
+  A covered director stops with its scene, so a transition waits under a pause menu.
 - **Shader transitions borrow a post pass** that the director appends at `Begin` and removes at `End`, and find again by shader handle if game code changed the chain.
 - **The timing is a separate state machine** (`seq`, one event per tick), tested without an engine.
 
@@ -61,10 +62,12 @@ Decisions:
 - **Applied between ticks.**
   `Push`, `Pop` and `Replace` queue; `Update` applies the queue at its start, after the Tool tick and before the schedule runs.
   A scene's runners are initialized outside the schedule (which can only append, and initializes what it was built with), with a context built for that call, so the first push of a scene before the very first tick runs `Init` before the root's.
-- **A dispatcher per stage.**
-  The schedule is built once, so each of the four game stage slots holds one dispatcher runner (after the engine's input system, tweens and follow camera) that ranges over a list rebuilt when the stack changes: the root's runners, then the active scenes', and for the input stage only those allowed by `InputBelow`.
+- **One runner per game stage.**
+  The schedule is built once, so each of the four game stage slots holds one stage runner: the slot's engine runners (the input system; tweens and the follow camera), then a list rebuilt when the stack changes: the root's runners, then the active scenes', and for the input stage only those allowed by `InputBelow`.
   Active and editing lists (for a Tool's pause, split once per rebuild by `EditRunner`) are precomputed, so a tick allocates nothing.
-  The dispatcher sits inside the existing gates (Tool pause, startup, `Hold`), which therefore apply unchanged.
+  A pure function of the stage, the Tool pause, the startup screen and `Hold` picks what the runner runs (all, the `EditRunner`s, the engine's input system, or nothing), so the rules have one home in the code; its test mirrors the guide's [what runs when](../guide/engine/engine.md#what-runs-when) table row for row.
+  It is read when the stage runs, so a `Hold` taken in `StageInput` holds the same tick's `simulate`; a tick costs one switch per stage.
+  Earlier the Tool pause, the startup screen and `Hold` were three nested wrappers, two of them installed only on demand; adding a stage or a control meant another wrapper.
 - **Engine stages are not per scene.**
   Assets, snapshot, tweens, camera follow, animation, particles, extraction and audio run once, as under `Engine.Hold`.
   A pause scene stops them through the one game clock (`SceneOptions.PauseTime`), not per scene; see [time.md](time.md).

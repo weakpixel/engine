@@ -12,6 +12,8 @@ import (
 // SceneOptions say how a [Scene] affects the scenes below it on the stack.
 // The zero value is the pause/menu default: scenes below are frozen, get no
 // input and are not drawn. Time keeps running unless PauseTime is set.
+// How the options combine with Engine.Hold, a Tool's pause and the startup
+// screen: doc/guide/engine/engine.md#what-runs-when.
 type SceneOptions struct {
 	// UpdateBelow keeps the scenes below updating (their systems run) while
 	// this scene is on the stack.

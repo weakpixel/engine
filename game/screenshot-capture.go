@@ -100,7 +100,7 @@ func (e *Engine) SetScreenshotSink(sink func(ShotResult) error) {
 // The device changes that poll reports are dropped, so a gamepad plugged
 // in during a pause is noticed only after it is replugged.
 func (e *Engine) hotkeyDown(k input.Key) bool {
-	if !e.paused {
+	if !e.toolPaused {
 		return e.input.Frame().Keys.Has(k)
 	}
 	f := &e.shots.raw

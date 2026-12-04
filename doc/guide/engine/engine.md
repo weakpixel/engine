@@ -38,7 +38,7 @@ The engine builds the schedule on the first `Update` and fixes the order, so ext
 assets, snapshot | input, simulate, camera, post | hierarchy, anim, render-prepare, extract, sort | audio
 ```
 
-- The `hierarchy` stage writes the world `Transform` and the draw layers of entities with a `hierarchy.Parent` and deletes the children of dead parents; the `assets` stage runs it once more right after a document spawned objects. Like `anim` it is not gated by a Tool pause or `Hold`. See [hierarchy.md](hierarchy.md).
+- The `hierarchy` stage writes the world `Transform` and the draw layers of entities with a `hierarchy.Parent` and deletes the children of dead parents; the `assets` stage runs it once more right after a document spawned objects. Like `anim` it runs every tick ([what runs when](#what-runs-when)). See [hierarchy.md](hierarchy.md).
 - The `assets` stage also spawns the layers of maps from `LoadMap` that became Ready this tick, before the snapshot. The extract stage queues tiles (`tilemap.TilemapExtract`) before sprites, and the particles (`particles.Extract`) right after them. The `anim` stage runs the `AnimationSystem` and then the `particles.System`; like animations, particles keep playing while a Tool pauses the game.
 - The `input` stage starts with the engine's `inputsys.InputSystem`: it applies a newly loaded bindings file and runs `Router.Update`, so your input systems read this tick's actions. The extract stage draws the touch regions (`inputsys.TouchControlsExtract`) after labels. See [input.md](input.md).
 - `AddSystem(stage, fns...)` and `AddRunner(stage, runners...)` fill the four slots (`StageInput`, `StageSimulate`, `StageCamera`, `StagePost`). Runners get `Init`; plain functions do not. Lua systems ([`github.com/weakpixel/contrib/lua`](https://github.com/weakpixel/contrib/tree/main/lua)) are runners. They are the systems of the root [scene](#scenes).
@@ -46,16 +46,41 @@ assets, snapshot | input, simulate, camera, post | hierarchy, anim, render-prepa
 - The engine records `Transform.Prev` and `Camera.Prev` before your systems run. Camera systems just assign `Camera.Pos`, `Zoom` and `Rotation`.
 - The `camera` stage starts with the engine's `tween.System`, which advances the tweens of `Engine.Tweens()` (the `*tween.Tweens` resource): tweens your systems start run in the same tick, and stop while a Tool pauses the game. See [tweens.md](tweens.md).
 - Next in the `camera` stage, the engine's `camera.System` moves the camera after the `camera.Target` entity as `CameraRig()` says, and does nothing when there is no target. It sees the tweened position. Your camera systems run after it and can add a shake or override the position for a tick. See [camera.md](camera.md).
-- `Hold()` holds `StageSimulate` until the returned release is called (holds nest; releasing twice is a no-op), and `Held()` reports it. The input, camera and post stages and the engine stages keep running, so tweens and the follow camera move during, say, a screen transition ([rooms.md](rooms.md#what-happens-in-a-transition)). `Hold` stops game logic, not [time](#time).
-- Systems pass events to each other through typed queues (`system.EventsOf`). The schedule ages them once per engine tick; systems in a held or paused stage miss events older than one tick. See [events](https://github.com/weakpixel/ecs/blob/main/doc/api-systems.md#events).
+- `Hold()` holds `StageSimulate` of every scene until the returned release is called (holds nest; releasing twice is a no-op), and `Held()` reports it. The other stages keep running, so tweens and the follow camera move during, say, a screen transition ([rooms.md](rooms.md#what-happens-in-a-transition)). What else stops a stage: [what runs when](#what-runs-when).
+- Systems pass events to each other through typed queues (`system.EventsOf`). See [events](https://github.com/weakpixel/ecs/blob/main/doc/api-systems.md#events).
 - `Start(fn)` hooks run once at the first `Update`, after the schedule is built and before tick 0.
-- While the [startup screen](dev-tools.md#startup-screen) is up, the `input`, `simulate`, `camera` and `post` stages run only the engine's input system; the engine's other stages run as usual.
 - `Quit()` ends the game: `Update` returns `ebiten.Termination`.
 - `SetDebug(true)` draws `gfx.DebugShape`.
 - `SetStatsOverlay(true)` (or `Config.StatsOverlay`) draws the renderer stats, FPS and TPS in the top-left corner after each frame ([rendering.md](rendering.md#stats-and-the-overlay)).
 - The `audio` stage moves the `sound.Listener` to the camera and runs the `sound.AudioSystem`, so every sound requested during the tick starts in it. See [audio.md](audio.md).
-- `AddAudioRunner(runners...)` adds runners to the `audio` stage, before the `AudioSystem`. They run every tick, whatever the scene stack, a Tool's pause or `Hold` do, so an audio source can tell that the game froze and silence what it holds (package `speech` releases its notes when its own `StagePost` system did not run). Use it for that, never for game logic. It panics like `AddRunner`.
-- `AddExtract(runners...)` adds runners to the extract stage, after the engine's own extract systems (touch controls included) and before the debug shapes and the sort. They push their own `render.Item`s onto the `render.Queue` resource (shapes or text through a shader, custom sprites), and the engine sorts them with the rest. Like the other extract systems they run every tick, whatever the scene stack, a Tool's pause or `Hold` do, so their items also show in the editor. Use it for drawing only, never for game logic. It panics like `AddRunner`. See [rendering.md](rendering.md#writing-your-own).
+- `AddAudioRunner(runners...)` adds runners to the `audio` stage, before the `AudioSystem`. They run every tick, whatever the [run controls](#what-runs-when) do, so an audio source can tell that the game froze and silence what it holds (package `speech` releases its notes when its own `StagePost` system did not run). Use it for that, never for game logic. It panics like `AddRunner`.
+- `AddExtract(runners...)` adds runners to the extract stage, after the engine's own extract systems (touch controls included) and before the debug shapes and the sort. They push their own `render.Item`s onto the `render.Queue` resource (shapes or text through a shader, custom sprites), and the engine sorts them with the rest. Like the other extract systems they run every tick, whatever the [run controls](#what-runs-when) do, so their items also show in the editor. Use it for drawing only, never for game logic. It panics like `AddRunner`. See [rendering.md](rendering.md#writing-your-own).
+
+## What runs when
+
+Five controls decide whether a game system (one added with `AddSystem` or `AddRunner`, to the Engine or a scene) runs in a tick, and the clock decides what it sees as `ctx.Time.Delta`. The engine's own stages (assets, snapshot, hierarchy, anim, extract, audio, and runners added with `AddExtract` or `AddAudioRunner`) run in every tick under every control.
+
+| This tick | `input`: engine input system / yours | `simulate` | `camera`: tweens and follow camera / yours | `post` | `Delta` |
+| --- | --- | --- | --- | --- | --- |
+| Normal | yes / yes | yes | yes / yes | yes | scaled tick |
+| Your scene is covered: a scene above has `UpdateBelow: false` | yes / no | no | yes / no | no | not run |
+| A scene above has `InputBelow: false` (and `UpdateBelow: true`) | yes / no | yes | yes / yes | yes | scaled tick |
+| `Engine.Hold` is active (a room transition) | yes / yes | no, in every scene | yes / yes | yes | scaled tick |
+| The [startup screen](dev-tools.md#startup-screen) is up | yes / no | no | no / no | no | not run |
+| A [Tool](dev-tools.md#the-tool-hook) pauses (`TickPause`: the editor's edit mode, a paused Play) | no / `EditRunner`s | `EditRunner`s, unless held | no / `EditRunner`s | `EditRunner`s | tool clock |
+| A Tool steps (`TickStep`) | as Normal | | | | scaled tick |
+| Time scale 0, a `PauseTime` scene, or the tool clock stands still | as Normal | | | | 0; a `PauseTime` scene and those above it get the unscaled tick |
+
+- The rows combine: a system runs only when every row that applies lets it.
+- `Hold` wins over a Tool pause: an `EditRunner` in `simulate` does not run while held.
+- Time never skips a system. It only sets `Delta` ([time](#time)).
+- A system that does not run for more than one tick misses the events sent meanwhile ([events](https://github.com/weakpixel/ecs/blob/main/doc/api-systems.md#events)).
+- `Engine.Held()` reports a `Hold`, `Engine.ToolPaused()` a Tool pause, `Engine.StartupActive()` the startup screen.
+
+Example: the player opens the pause menu (a scene with the default options) during a room fade.
+The gameplay scene is covered, so its systems stop, and so does the room director, which runs in that scene's `post`: the fade waits and the hold stays until the menu closes.
+The menu's own `simulate` systems are held too (`Hold` is engine-wide), and its `input`, `camera` and `post` systems run, so read the menu's input in `StageInput`.
+In the editor's edit mode, only `EditRunner`s outside `simulate` run.
 
 ## Levels
 
@@ -113,7 +138,7 @@ e.Push(pause) // from a system: the root freezes next tick
 | `DrawBelow` | Items on layers below the scene's `Layer` are not drawn (`render.Queue.SetMinLayer`, counted as culled). Give stacked scenes increasing layer bands: the game 0 to 999, the pause scene 1000 and up. |
 | `PauseTime` | Time keeps running. When true, the game clock stops while the scene is on the stack ([time](#time)). |
 
-Per tick, a stage runs the root's systems and then those of the active scenes, bottom to top, so an overlay acts after the game below it. The engine's own systems are not per scene: the input system, tweens, follow camera, animations, particles, extraction and audio run once for the whole World, so a frozen game below a pause menu keeps its animations and particles playing unless the menu sets `PauseTime`. A Tool's pause, the startup screen and `Hold()` apply to scene systems exactly as to the root's; while a Tool pauses, scene runners that are `EditRunner`s keep running. The `EventReader`s of a frozen scene miss events older than two ticks, as any reader that does not run.
+Per tick, a stage runs the root's systems and then those of the active scenes, bottom to top, so an overlay acts after the game below it. The engine's own systems are not per scene: the input system, tweens, follow camera, animations, particles, extraction and audio run once for the whole World, so a frozen game below a pause menu keeps its animations and particles playing unless the menu sets `PauseTime`. A Tool's pause, the startup screen and `Hold()` apply to scene systems exactly as to the root's ([what runs when](#what-runs-when)).
 
 A tick costs 0 allocs with and without scenes; only a stack change allocates. Rooms can live in a scene: `room.Config.Scene` ([rooms.md](rooms.md#config)).
 
@@ -131,7 +156,6 @@ e.SetTimeScale(0)   // hit-stop: back to 1 a few ticks later
 - `Time()` returns the clock of the last tick, also the `*gfx.Time` world resource: `Delta` (scaled), `Unscaled` (the fixed tick), `Scale` (effective), `Elapsed` (sum of `Delta`, the shader `Time`) and `UnscaledElapsed`. Systems only read it. Count a hit-stop in ticks or with `UnscaledElapsed`: game systems keep running at scale 0, with a zero delta.
 - At scale 0 particles stay where they are and no emitter spawns; nothing bursts when time runs again.
 - Real time: room transition fades, music fades and streams, the startup screen and the input system do not slow down. Sounds play at normal pitch in slow motion.
-- `Hold()` stops game logic, not time.
 
 **Pausing time under a menu.** A scene with `PauseTime: true` stops the clock while it is on the stack. It and the scenes above it run on real time: their systems see the unscaled tick as `ctx.Time.Delta`; scenes below it that keep updating (`UpdateBelow`) see 0. Two opt-outs keep the menu's own animations moving:
 

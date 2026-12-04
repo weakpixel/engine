@@ -148,7 +148,7 @@ func (e *Engine) initScene(s *Scene, dt time.Duration) {
 	cmds.Apply(e.world)
 }
 
-// rebuildActive recomputes what each stage dispatcher runs, the layer
+// rebuildActive recomputes what each stage runner runs, the layer
 // floor and the topmost PauseTime scene from the stack. A scene is active
 // when every scene above it has UpdateBelow, and runs its input stage when
 // also every scene above has InputBelow. It allocates only when the stack
@@ -204,49 +204,5 @@ func (e *Engine) rebuildActive() {
 			e.minLayer = s.opts.Layer
 			break
 		}
-	}
-}
-
-// dispatcher runs the active scenes' runners of one stage, bottom to top,
-// where the root's own runners were before. The engine's runners of the slot
-// (input system, tweens, camera) stay outside it. It is an EditRunner so a
-// Tool's pause reaches the scene runners that are EditRunners themselves.
-type dispatcher struct {
-	e  *Engine
-	st Stage
-	// real is the stage's context with the unscaled delta, for the runners
-	// of a PauseTime scene and above. It lives here, not on the stack:
-	// passed to an interface method, a local copy would escape and
-	// allocate every tick.
-	real system.Context
-}
-
-// RunsWhilePaused implements EditRunner.
-func (d *dispatcher) RunsWhilePaused() bool { return true }
-
-// Init initializes the root's runners; the schedule only knows the
-// dispatcher. Scenes initialize their runners when pushed.
-func (d *dispatcher) Init(ctx *system.Context) {
-	for _, r := range d.e.root.runners[d.st] {
-		if in, ok := r.(system.Initializer); ok {
-			in.Init(ctx)
-		}
-	}
-}
-
-func (d *dispatcher) Run(ctx *system.Context) {
-	rs, from := d.e.active[d.st], d.e.realFrom[d.st]
-	if d.e.paused {
-		rs, from = d.e.editing[d.st], d.e.realEditFrom[d.st]
-	}
-	for i, r := range rs {
-		if i == from {
-			// A copy: the engine's runners after the dispatcher see the
-			// stage's own (scaled) delta.
-			d.real = *ctx
-			d.real.Time.Delta = d.e.clock.Unscaled
-			ctx = &d.real
-		}
-		r.Run(ctx)
 	}
 }

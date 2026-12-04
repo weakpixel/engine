@@ -98,7 +98,7 @@ Delete the parent and its children go too: the system deletes every entity with 
 
 ## When it runs
 
-The `hierarchy` stage sits between `post` and `anim` and is **not** gated by a Tool pause or `Hold`, so in the editor's edit mode, children move with their parent. Right after a document spawns objects the assets stage runs it once more, before the snapshot. See [engine.md](engine.md#tick-order).
+The `hierarchy` stage sits between `post` and `anim` and runs every tick ([what runs when](engine.md#what-runs-when)), so in the editor's edit mode, children move with their parent. Right after a document spawns objects the assets stage runs it once more, before the snapshot. See [engine.md](engine.md#tick-order).
 
 ## Panics and errors
 

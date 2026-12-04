@@ -84,7 +84,7 @@ type Engine struct {
 	// root is the root scene: the systems added to the Engine. stack holds
 	// the scenes bottom to top, root first. sceneOps are the queued Push,
 	// Pop and Replace calls. active and editing are, per stage, what the
-	// dispatcher runs normally and while a Tool pauses; minLayer is the
+	// stage runners run normally and while a Tool pauses; minLayer is the
 	// render layer floor (see scene-stack.go).
 	root     *Scene
 	stack    []*Scene
@@ -135,15 +135,15 @@ type Engine struct {
 	toolTime ToolTime
 	frameLog *frameLog // nil unless Config.FrameLog is set
 
-	// paused is set for ticks a Tool runs in TickPause; the gates of the
-	// game stages read it.
-	paused bool
-	// holds counts the active Holds; the gate of StageSimulate reads it.
+	// toolPaused is set for ticks a Tool runs in TickPause; the stage
+	// runners read it (run-gate.go).
+	toolPaused bool
+	// holds counts the active Holds; the simulate stage runner reads it.
 	holds int
-	// startup is the startup screen while it is up, or nil; held is set for
-	// the ticks it holds the game (the gates read it).
-	startup *startupRun
-	held    bool
+	// startup is the startup screen while it is up, or nil; starting is set
+	// for the ticks it holds the game (the stage runners read it).
+	startup  *startupRun
+	starting bool
 	// finalGeoM is the window transform of the last DrawFinalScreen, for
 	// WindowToLogical.
 	finalGeoM ebiten.GeoM
@@ -557,15 +557,15 @@ func (e *Engine) Update() error {
 		}
 		e.starts = nil
 	}
-	e.paused = false
+	e.toolPaused = false
 	if e.cfg.Tool != nil {
-		e.paused = e.cfg.Tool.Tick(e) == TickPause
+		e.toolPaused = e.cfg.Tool.Tick(e) == TickPause
 	}
 	began := time.Now()
 	tick := time.Second / time.Duration(e.tps())
 	e.applySceneOps(tick)
 	e.queue.SetMinLayer(e.minLayer)
-	e.held = e.updateStartup(tick)
+	e.starting = e.updateStartup(tick)
 	dt := e.clock.Advance(tick, e.effectiveScale())
 	e.sched.Run(e.world, dt)
 	e.updateShots()

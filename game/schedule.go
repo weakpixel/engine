@@ -115,36 +115,22 @@ func (e *Engine) buildSchedule() {
 
 	for st := range numStages {
 		s.AddStage(stageNames[st])
-		// The dispatcher runs the game's systems of the stage: the root's,
-		// then those of the active scenes (see scene-stack.go).
-		runners := []system.Runner{&dispatcher{e: e, st: st}}
+		// One stageRunner per slot runs the engine's runners of the stage
+		// and the game's systems (the root's, then the active scenes'), as
+		// the Tool pause, the startup screen and Hold allow (run-gate.go).
+		var engine []system.Runner
 		switch st {
 		case StageInput:
 			// The engine's input system runs before every game input system.
-			runners = append([]system.Runner{e.inputSys}, runners...)
+			engine = []system.Runner{e.inputSys}
 		case StageCamera:
 			// Tweens started by game systems run in the same tick, before
 			// the follow camera reads its target. The follow camera runs
 			// before the game's camera systems, so they can add to its
 			// result (shake) or override it.
-			runners = append([]system.Runner{e.tweensSys, e.cameraSys}, runners...)
+			engine = []system.Runner{e.tweensSys, e.cameraSys}
 		}
-		if e.cfg.Tool != nil || e.startup != nil {
-			// A Tool can pause these stages (TickPause), and the startup
-			// screen holds them; see gate. While held, the engine's input
-			// system still runs, so device state stays current and a
-			// press can skip the screen.
-			var engine []system.Runner
-			if st == StageInput {
-				engine = []system.Runner{e.inputSys}
-			}
-			runners = []system.Runner{newGate(runners, engine, &e.paused, &e.held)}
-		}
-		if st == StageSimulate {
-			// Engine.Hold skips the simulate stage; see holdGate.
-			runners = []system.Runner{&holdGate{inner: runners, holds: &e.holds}}
-		}
-		s.AddRunner(runners...)
+		s.AddRunner(&stageRunner{e: e, st: st, engine: engine})
 	}
 
 	// The hierarchy stage is not gated by a Tool pause or Hold, so the

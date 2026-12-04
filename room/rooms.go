@@ -275,7 +275,7 @@ func (r *Rooms) RunsWhilePaused() bool { return true }
 // transition.
 func (r *Rooms) Run(ctx *system.Context) {
 	r.markShapes()
-	if r.e.Paused() {
+	if r.e.ToolPaused() {
 		return
 	}
 	if r.run == nil {

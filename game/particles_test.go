@@ -50,7 +50,7 @@ func TestParticlesDrawn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !e.Paused() {
+	if !e.ToolPaused() {
 		t.Fatal("the engine did not pause")
 	}
 	if got := ecs.GetComp[gfx.Particles](e.World(), ent).Live; got <= live {

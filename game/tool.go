@@ -5,7 +5,6 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 )
@@ -45,6 +44,8 @@ const (
 	// hot-reload, transforms are snapshotted, animations play, the frame is
 	// extracted and audio is updated, so the paused scene keeps drawing and
 	// stays live. Simulation time (the shader Time uniform) keeps advancing.
+	// Runners that are [EditRunner]s keep running. See
+	// doc/guide/engine/engine.md#what-runs-when.
 	TickPause
 	// TickStep runs one full tick, like TickRun. A tool returns it once
 	// while paused to advance the game by one tick, then TickPause again.
@@ -64,9 +65,10 @@ func (m TickMode) String() string {
 	return "invalid"
 }
 
-// Paused reports whether the current (or, outside Update, the last) tick ran
-// in [TickPause] mode.
-func (e *Engine) Paused() bool { return e.paused }
+// ToolPaused reports whether the current (or, outside Update, the last) tick
+// ran in [TickPause] mode, which only a [Tool] sets. A pause menu is a
+// [Scene], not this. See doc/guide/engine/engine.md#what-runs-when.
+func (e *Engine) ToolPaused() bool { return e.toolPaused }
 
 // WindowToLogical converts a position in window pixels (what
 // ebiten.CursorPosition reports to a Tool, and what DrawFinal draws in) to
@@ -94,57 +96,10 @@ func (e *Engine) LogicalToWindow(p gfx.Vec2) gfx.Vec2 {
 // RunsWhilePaused returns true keeps running while a [Tool] pauses the game
 // ([TickPause]), so an edited scene gets the setup and presentation work it
 // needs (placing the hero once a world has spawned, merging layers). Use it
-// for that, never for simulation. It is asked once, when the schedule is
-// built, and has no effect without a Tool.
+// for that, never for simulation. It is asked when the schedule is built and
+// whenever the scene stack changes, and has no effect without a Tool. A held
+// StageSimulate ([Engine.Hold]) skips EditRunners too.
+// See doc/guide/engine/engine.md#what-runs-when.
 type EditRunner interface {
 	RunsWhilePaused() bool
-}
-
-// gate runs a stage slot's runners, or only its [EditRunner]s while a Tool
-// pauses the engine, or only the engine's own runners of the slot while the
-// startup screen holds the game. It is installed only when a Tool is set or
-// the startup screen is on, so other games keep calling their systems
-// directly. One gate wraps a whole slot and
-// the runner lists are split once at schedule build time, so the paused check
-// costs one branch per stage, not per system.
-type gate struct {
-	runners []system.Runner // every runner, in order
-	editing []system.Runner // the subset that runs while paused, in order
-	engine  []system.Runner // the engine's runners that run while held
-	paused  *bool
-	held    *bool
-}
-
-// newGate splits runners into the full list and the paused subset.
-func newGate(runners, engine []system.Runner, paused, held *bool) *gate {
-	g := &gate{runners: runners, engine: engine, paused: paused, held: held}
-	for _, r := range runners {
-		if er, ok := r.(EditRunner); ok && er.RunsWhilePaused() {
-			g.editing = append(g.editing, r)
-		}
-	}
-	return g
-}
-
-// Init forwards to every runner that has an Init, in order, so wrapped
-// systems are initialized exactly as unwrapped ones.
-func (g *gate) Init(ctx *system.Context) {
-	for _, r := range g.runners {
-		if in, ok := r.(system.Initializer); ok {
-			in.Init(ctx)
-		}
-	}
-}
-
-func (g *gate) Run(ctx *system.Context) {
-	rs := g.runners
-	switch {
-	case *g.paused:
-		rs = g.editing
-	case *g.held:
-		rs = g.engine
-	}
-	for _, r := range rs {
-		r.Run(ctx)
-	}
 }
