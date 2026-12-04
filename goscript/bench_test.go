@@ -75,7 +75,7 @@ func nativeCollatz(limit int64) int64 {
 var benchSink int64
 
 func benchScript(b *testing.B, fn string, arg int64, want int64) {
-	prog, err := Compile("bench.gs", []byte(benchSrc))
+	prog, err := Compile("bench.gs", []byte(benchSrc), testEnv)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -115,5 +115,111 @@ func BenchmarkNativeSquares(b *testing.B) {
 func BenchmarkNativeCollatz(b *testing.B) {
 	for b.Loop() {
 		benchSink = nativeCollatz(10_000)
+	}
+}
+
+// The M2 object benchmarks: a game-shaped update over a list of structs
+// holding host Vec values, and a closure called in a loop.
+const objectBenchSrc = `
+type Particle struct { Pos, Vel Vec; Life int }
+
+var parts = list{}
+
+func setup(n) {
+	for i := range n {
+		parts = append(parts, &Particle{Pos: vec(0, 0), Vel: vec(i, 1), Life: 100})
+	}
+}
+
+func update(steps) {
+	alive := 0
+	for range steps {
+		alive = 0
+		for _, p := range parts {
+			p.Pos = p.Pos + p.Vel
+			p.Vel.Y -= 0.1
+			p.Life--
+			if p.Life > 0 {
+				alive++
+			}
+		}
+	}
+	return alive
+}
+
+func callClosure(n) {
+	k := 3
+	f := func(x) { return x*k + 1 }
+	s := 0
+	for i := range n {
+		s += f(i)
+	}
+	return s
+}
+`
+
+func loadObjectBench(b *testing.B) *Module {
+	prog, err := Compile("bench.gs", []byte(objectBenchSrc), testEnv)
+	if err != nil {
+		b.Fatal(err)
+	}
+	m, err := New(Options{}).Load(prog)
+	if err != nil {
+		b.Fatal(err)
+	}
+	return m
+}
+
+// BenchmarkParticles1000 updates 1000 particles once per op.
+func BenchmarkParticles1000(b *testing.B) {
+	m := loadObjectBench(b)
+	results := make([]Value, 1)
+	if _, err := m.Func("setup").Call([]Value{Int(1000)}, results); err != nil {
+		b.Fatal(err)
+	}
+	f, args := m.Func("update"), []Value{Int(1)}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := f.Call(args, results); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+type nativeParticle struct {
+	px, py, vx, vy float32
+	life           int64
+}
+
+func BenchmarkNativeParticles1000(b *testing.B) {
+	parts := make([]*nativeParticle, 1000)
+	for i := range parts {
+		parts[i] = &nativeParticle{vx: float32(i), vy: 1, life: 100}
+	}
+	var alive int64
+	for b.Loop() {
+		alive = 0
+		for _, p := range parts {
+			p.px += p.vx
+			p.py += p.vy
+			p.vy -= 0.1
+			p.life--
+			if p.life > 0 {
+				alive++
+			}
+		}
+	}
+	benchSink = alive
+}
+
+// BenchmarkClosureCalls calls a capturing closure 1e5 times per op.
+func BenchmarkClosureCalls(b *testing.B) {
+	m := loadObjectBench(b)
+	f, args, results := m.Func("callClosure"), []Value{Int(100_000)}, make([]Value, 1)
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := f.Call(args, results); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

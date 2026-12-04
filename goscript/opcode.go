@@ -52,8 +52,37 @@ const (
 	opJmp       // pc += sBx
 	opJmpIf     // if R[A] { pc += sBx }; error unless bool
 	opJmpIfNot  // if !R[A] { pc += sBx }; error unless bool
-	opRangeInit // R[A] must be an int; R[A+1] = 0
-	opRangeLoop // if R[A+1] < R[A] { R[A+2] = R[A+1]; R[A+1]++; pc += sBx }
+	opJmpIfRef  // unless R[A] is an inline host value { pc += sBx } (skips write-backs)
+	opRangeInit // prepare ranging over R[A] (int, string, list, dict): R[A+1], R[A+2] = iterator state
+	// opRangeLoop advances the range over R[A]: when there is a next
+	// element it sets the key R[A+3] and value R[A+4] and jumps by sBx.
+	opRangeLoop
+
+	// Captured locals (closures).
+	opNewCell  // R[A] = a new cell holding R[A]
+	opGetCell  // R[A] = cell(R[B])
+	opSetCell  // cell(R[A]) = R[B]
+	opGetUpval // R[A] = upvalue B
+	opSetUpval // upvalue B = R[A]
+	opClosure  // R[A] = closure of child proto Bx
+
+	// Lists, dicts, indexing.
+	opNewList    // R[A] = a list with capacity B
+	opListAppend // append R[B..B+C-1] to the list R[A]
+	opNewDict    // R[A] = a dict
+	opGetIndex   // R[A] = R[B][RK[C]]
+	opGetIndexOK // R[A], R[A+1] = R[B][RK[C]], present (dicts)
+	opSetIndex   // R[A][RK[B]] = RK[C]
+	opSlice      // R[A] = R[B][R[C]:R[C+1]], nil bounds omitted
+	opUnpack     // spread the list R[A] into R[A], R[A+1], ...; top = end
+
+	// Structs and host values.
+	opNewStruct  // R[A] = a new struct of type Bx
+	opGetField   // R[A] = R[B].name C
+	opSetField   // R[A].name C = RK[B]
+	opMethod     // R[A+1] = R[B]; R[A] = method name C of R[B]
+	opCopyStruct // R[A] = a copy of the struct R[A] (value receivers)
+	opCheckType  // check R[A] against annotation Bx, converting int to float
 
 	// opCall calls R[A] with B arguments R[A+1..A+B] (B == argsVar: up to
 	// the top set by the previous call). C says what to do with the
@@ -101,7 +130,10 @@ var opNames = [numOpcodes]string{
 	"ADD", "SUB", "MUL", "DIV", "MOD", "BAND", "BOR", "BXOR", "ANDNOT", "SHL", "SHR",
 	"NEG", "NOT", "BNOT", "CHECKBOOL",
 	"EQ", "NE", "LT", "LE",
-	"JMP", "JMPIF", "JMPIFNOT", "RANGEINIT", "RANGELOOP",
+	"JMP", "JMPIF", "JMPIFNOT", "JMPIFREF", "RANGEINIT", "RANGELOOP",
+	"NEWCELL", "GETCELL", "SETCELL", "GETUPVAL", "SETUPVAL", "CLOSURE",
+	"NEWLIST", "LISTAPPEND", "NEWDICT", "GETINDEX", "GETINDEXOK", "SETINDEX", "SLICE", "UNPACK",
+	"NEWSTRUCT", "GETFIELD", "SETFIELD", "METHOD", "COPYSTRUCT", "CHECKTYPE",
 	"CALL", "RETURN",
 }
 

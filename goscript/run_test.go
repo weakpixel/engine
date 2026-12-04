@@ -26,7 +26,7 @@ func TestRun(t *testing.T) {
 			if !ok {
 				t.Fatal(`no "// Output:" comment`)
 			}
-			prog, err := Compile(filepath.Base(file), src)
+			prog, err := Compile(filepath.Base(file), src, testEnv)
 			if err != nil {
 				t.Fatal(err)
 			}

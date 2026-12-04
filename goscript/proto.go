@@ -5,13 +5,27 @@ package goscript
 type proto struct {
 	name      string
 	file      string
-	params    int // fixed parameter count
-	registers int // frame size: parameters, locals and temporaries
+	params    int  // parameter count, the variadic one included
+	variadic  bool // the last parameter collects the extra arguments
+	registers int  // frame size: parameters, locals and temporaries
 	code      []instr
 	consts    []Value
 	// pos holds, per instruction, the packed source position (line<<12 |
 	// col, see packPos) for error messages. Parallel to code.
 	pos []uint32
+
+	protos []*proto    // function literals, by opClosure's Bx
+	upvals []upvalDesc // what a closure captures, in upvalue order
+	names  []int32     // program name ids, by opGetField's (and others') C
+}
+
+// upvalDesc says where a closure's upvalue comes from when the closure is
+// created: a captured local of the enclosing function (its register, which
+// holds the cell), or one of the enclosing function's own upvalues.
+type upvalDesc struct {
+	fromParentLocal bool
+	index           int
+	name            string
 }
 
 // packPos packs a line and column into 32 bits: 20 bits of line, 12 of

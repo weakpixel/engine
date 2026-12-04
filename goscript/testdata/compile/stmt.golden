@@ -14,7 +14,7 @@ func assign params=2 registers=6
   10 ADD       R5 R2 R4             ; 9:11
   11 RETURN    R5 n=1               ; 9:2
   12 RETURN    R0 n=0               ; 10:1
-func loops params=1 registers=5
+func loops params=1 registers=7
    0 LOADK     R1 K(0)              ; 13:7
    1 LOADK     R2 K(0)              ; 14:11
    2 LT        R3 R2 R0             ; 14:16
@@ -29,7 +29,7 @@ func loops params=1 registers=5
   11 MOVE      R2 R0                ; 20:17
   12 RANGEINIT R2                   ; 20:2
   13 JMP       -> 15                ; 20:2
-  14 SUB       R1 R1 R4             ; 21:5
+  14 SUB       R1 R1 R5             ; 21:5
   15 RANGELOOP R2 -> 14             ; 20:2
   16 LOADK     R2 K(3)              ; 25:13
   17 RANGEINIT R2                   ; 25:3

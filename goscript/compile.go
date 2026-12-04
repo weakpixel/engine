@@ -17,6 +17,23 @@ type Program struct {
 	byName map[string]int // exported lookup: global index by name
 	init   *proto         // top-level var initializers, in dependency order
 	inits  []*proto       // func init() declarations, in source order
+
+	env     *Env
+	structs []*structType // by opNewStruct's Bx
+	// names interns every field and method name the script uses; protos
+	// refer to them by id.
+	names   []string
+	nameIDs map[string]int
+	annots  []*annotation // by opCheckType's Bx
+	// hostTables[i] holds host type i's fields and methods by name id,
+	// for the types of env; types from elsewhere are looked up by name.
+	hostTables map[int]*hostTable
+}
+
+// hostTable is a host type's members indexed by a Program's name ids.
+type hostTable struct {
+	fields  []*Field
+	methods []*Func
 }
 
 // Name returns the script name given to [Compile].
@@ -29,9 +46,24 @@ type compiler struct {
 	file    string
 	module  *scope
 	prog    *Program
+	env     *Env
 	funcPos token.Pos // the function being compiled, for size errors
 	// protoRefs are the globals each compiled function refers to.
 	protoRefs map[*proto]map[int]bool
+	// fieldNames and methodNames are every field and method name some
+	// struct or host type declares, to reject a misspelled x.name.
+	fieldNames, methodNames map[string]bool
+}
+
+// nameID interns a field or method name.
+func (c *compiler) nameID(name string) int {
+	if id, ok := c.prog.nameIDs[name]; ok {
+		return id
+	}
+	id := len(c.prog.names)
+	c.prog.names = append(c.prog.names, name)
+	c.prog.nameIDs[name] = id
+	return id
 }
 
 // varSpec is one top-level var declaration (`var a, b = f()` is one spec).
@@ -45,10 +77,11 @@ type varSpec struct {
 	refs map[int]bool
 }
 
-// Compile parses and compiles a script. name is used in positions ("name:
-// line:col") and errors. All problems the compiler finds are returned
-// together as one error (errors.Join of [*Error] values).
-func Compile(name string, src []byte) (*Program, error) {
+// Compile parses and compiles a script against env, the host's functions
+// and types (nil for none). name is used in positions ("name:line:col")
+// and errors. All problems the compiler finds are returned together as one
+// error (errors.Join of [*Error] values).
+func Compile(name string, src []byte, env *Env) (*Program, error) {
 	fset, file, err := parse(name, src)
 	if err != nil {
 		return nil, err
@@ -63,26 +96,81 @@ func Compile(name string, src []byte) (*Program, error) {
 		fset:   fset,
 		file:   name,
 		module: newScope(nil),
-		prog:   &Program{name: name, byName: map[string]int{}},
+		prog:   &Program{name: name, byName: map[string]int{}, env: env, nameIDs: map[string]int{}},
+		env:    env,
+
+		fieldNames:  map[string]bool{},
+		methodNames: map[string]bool{},
 
 		protoRefs: map[*proto]map[int]bool{},
 	}
+	c.declareEnv()
 	vars, funcs, inits := c.collect(file)
 	if err := d.err(); err != nil {
 		return nil, err
 	}
 	c.resolveConsts(file)
 	for _, fd := range funcs {
-		c.prog.funcs[c.module.names[fd.Name.Name].global] = c.compileFunc(fd)
+		g := c.funcGlobal(fd)
+		if g >= 0 {
+			c.prog.funcs[g] = c.compileFunc(fd)
+		}
 	}
 	for _, fd := range inits {
 		c.prog.inits = append(c.prog.inits, c.compileFunc(fd))
 	}
 	c.prog.init = c.compileInit(vars)
+	c.buildHostTables()
 	if err := d.err(); err != nil {
 		return nil, err
 	}
 	return c.prog, nil
+}
+
+// declareEnv records the field and method names of the env's host types.
+func (c *compiler) declareEnv() {
+	if c.env == nil {
+		return
+	}
+	for _, t := range c.env.types {
+		for name := range t.Fields {
+			c.fieldNames[name] = true
+		}
+		for name := range t.Methods {
+			c.methodNames[name] = true
+		}
+	}
+}
+
+// buildHostTables indexes the env's host types by the program's name ids,
+// so the VM reaches their fields and methods without hashing names.
+func (c *compiler) buildHostTables() {
+	if c.env == nil {
+		return
+	}
+	c.prog.hostTables = map[int]*hostTable{}
+	for _, t := range c.env.types {
+		tbl := &hostTable{fields: make([]*Field, len(c.prog.names)), methods: make([]*Func, len(c.prog.names))}
+		for id, name := range c.prog.names {
+			if f, ok := t.Fields[name]; ok {
+				tbl.fields[id] = &f
+			}
+			tbl.methods[id] = t.methodFuncs[name]
+		}
+		c.prog.hostTables[t.index] = tbl
+	}
+}
+
+// funcGlobal returns the global slot of a func or method declaration.
+func (c *compiler) funcGlobal(fd *ast.FuncDecl) int {
+	if fd.Recv == nil {
+		return c.module.names[fd.Name.Name].global
+	}
+	st := c.recvType(fd)
+	if st == nil {
+		return -1
+	}
+	return int(st.methods[c.nameID(fd.Name.Name)])
 }
 
 // collect declares every top-level name in the module scope before any body
@@ -96,20 +184,37 @@ func (c *compiler) collect(file *ast.File) (vars []*varSpec, funcs, inits []*ast
 			c.d.errorf(id.Pos(), "%s redeclared in this block", id.Name)
 			return
 		}
+		if c.env != nil && (c.env.funcs[id.Name] != nil || c.env.namespaces[id.Name]) {
+			c.d.errorf(id.Pos(), "%s redeclares a host function or namespace", id.Name)
+			return
+		}
 		c.module.names[id.Name] = sym
 	}
-	newGlobal := func(name string) int {
-		c.prog.globals = append(c.prog.globals, name)
-		c.prog.funcs = append(c.prog.funcs, nil)
-		g := len(c.prog.globals) - 1
-		if name != "_" && name != "init" {
-			c.prog.byName[name] = g
+	// Types first: struct fields, methods and annotations refer to them.
+	var typeSpecs []*ast.TypeSpec
+	for _, decl := range file.Decls {
+		if g, ok := decl.(*ast.GenDecl); ok && g.Tok == token.TYPE {
+			for _, spec := range g.Specs {
+				ts := spec.(*ast.TypeSpec)
+				st := &structType{name: ts.Name.Name, prog: c.prog}
+				c.prog.structs = append(c.prog.structs, st)
+				declare(ts.Name, &symbol{kind: symType, st: st})
+				typeSpecs = append(typeSpecs, ts)
+			}
 		}
-		return g
+	}
+	for _, ts := range typeSpecs {
+		c.collectFields(ts)
 	}
 	for _, decl := range file.Decls {
 		switch decl := decl.(type) {
 		case *ast.FuncDecl:
+			if decl.Recv != nil {
+				if c.collectMethod(decl) {
+					funcs = append(funcs, decl)
+				}
+				continue
+			}
 			if decl.Name.Name == "init" {
 				if len(decl.Type.Params.List) > 0 {
 					c.d.errorf(decl.Pos(), "func init must have no parameters")
@@ -117,7 +222,7 @@ func (c *compiler) collect(file *ast.File) (vars []*varSpec, funcs, inits []*ast
 				inits = append(inits, decl)
 				continue
 			}
-			g := newGlobal(decl.Name.Name)
+			g := c.newGlobal(decl.Name.Name, true)
 			declare(decl.Name, &symbol{kind: symGlobal, global: g, isFunc: true})
 			funcs = append(funcs, decl)
 		case *ast.GenDecl:
@@ -132,7 +237,7 @@ func (c *compiler) collect(file *ast.File) (vars []*varSpec, funcs, inits []*ast
 						if id.Name == "init" {
 							c.d.errorf(id.Pos(), "cannot declare init: it names the initialization functions")
 						}
-						g := newGlobal(id.Name)
+						g := c.newGlobal(id.Name, true)
 						v.globals = append(v.globals, g)
 						declare(id, &symbol{kind: symGlobal, global: g})
 					}
@@ -141,7 +246,170 @@ func (c *compiler) collect(file *ast.File) (vars []*varSpec, funcs, inits []*ast
 			}
 		}
 	}
+	// Every struct's method table covers every name id known so far; ids
+	// interned later (by code) are never methods.
+	for _, st := range c.prog.structs {
+		for len(st.methods) < len(c.prog.names) {
+			st.methods = append(st.methods, -1)
+		}
+		for len(st.slots) < len(c.prog.names) {
+			st.slots = append(st.slots, -1)
+		}
+	}
 	return vars, funcs, inits
+}
+
+// newGlobal adds a global slot; exported ones are found by Module.Func and
+// Module.Global.
+func (c *compiler) newGlobal(name string, exported bool) int {
+	c.prog.globals = append(c.prog.globals, name)
+	c.prog.funcs = append(c.prog.funcs, nil)
+	g := len(c.prog.globals) - 1
+	if exported && name != "_" && name != "init" {
+		c.prog.byName[name] = g
+	}
+	return g
+}
+
+// collectFields declares the fields of a struct type.
+func (c *compiler) collectFields(ts *ast.TypeSpec) {
+	st := c.module.names[ts.Name.Name].st
+	if st == nil {
+		return
+	}
+	stt, ok := ts.Type.(*ast.StructType)
+	if !ok {
+		return // reported by checkSyntax
+	}
+	for _, f := range stt.Fields.List {
+		ann := c.annotation(f.Type)
+		for _, id := range f.Names {
+			if id.Name == "_" {
+				c.d.errorf(id.Pos(), "blank fields are not supported")
+				continue
+			}
+			for _, old := range st.fields {
+				if old.name == id.Name {
+					c.d.errorf(id.Pos(), "%s redeclared in struct %s", id.Name, st.name)
+				}
+			}
+			nid := c.nameID(id.Name)
+			for len(st.slots) <= nid {
+				st.slots = append(st.slots, -1)
+			}
+			st.slots[nid] = int16(len(st.fields))
+			st.fields = append(st.fields, structField{name: id.Name, typ: ann})
+			st.zero = append(st.zero, zeroOf(ann))
+			c.fieldNames[id.Name] = true
+		}
+	}
+}
+
+// recvType returns the struct type of a method's receiver, or nil (an
+// error is reported by collectMethod).
+func (c *compiler) recvType(fd *ast.FuncDecl) *structType {
+	t := fd.Recv.List[0].Type
+	if star, ok := t.(*ast.StarExpr); ok {
+		t = star.X
+	}
+	id, ok := t.(*ast.Ident)
+	if !ok {
+		return nil
+	}
+	if sym := c.module.names[id.Name]; sym != nil && sym.kind == symType {
+		return sym.st
+	}
+	return nil
+}
+
+// collectMethod declares a method on its receiver's struct type.
+func (c *compiler) collectMethod(fd *ast.FuncDecl) bool {
+	st := c.recvType(fd)
+	if st == nil {
+		c.d.errorf(fd.Recv.Pos(), "method receiver must be a struct type declared in the script")
+		return false
+	}
+	name := fd.Name.Name
+	nid := c.nameID(name)
+	for len(st.methods) <= nid {
+		st.methods = append(st.methods, -1)
+	}
+	if st.methods[nid] >= 0 {
+		c.d.errorf(fd.Name.Pos(), "method %s.%s redeclared", st.name, name)
+		return false
+	}
+	if nid < len(st.slots) && st.slots[nid] >= 0 {
+		c.d.errorf(fd.Name.Pos(), "%s is both a field and a method of %s", name, st.name)
+		return false
+	}
+	st.methods[nid] = int32(c.newGlobal(st.name+"."+name, false))
+	c.methodNames[name] = true
+	return true
+}
+
+// annotation resolves a type annotation; nil means none or any.
+func (c *compiler) annotation(t ast.Expr) *annotation {
+	if t == nil {
+		return nil
+	}
+	if star, ok := t.(*ast.StarExpr); ok {
+		t = star.X // *T is T: structs are references anyway
+	}
+	switch t := t.(type) {
+	case *ast.InterfaceType:
+		return nil // interface{} is any
+	case *ast.FuncType:
+		return &annotation{name: "func", kind: KindFunc}
+	case *ast.Ident:
+		if k, ok := annotationKinds[t.Name]; ok {
+			if k == KindNil {
+				return nil
+			}
+			return &annotation{name: t.Name, kind: k}
+		}
+		if sym := c.module.names[t.Name]; sym != nil && sym.kind == symType {
+			return &annotation{name: t.Name, kind: KindStruct, st: sym.st}
+		}
+		if c.env != nil {
+			if ht := c.env.types[t.Name]; ht != nil {
+				return &annotation{name: t.Name, kind: KindHost, host: ht}
+			}
+		}
+		c.d.errorf(t.Pos(), "unknown type %s", t.Name)
+	default:
+		c.d.errorf(t.Pos(), "unsupported type annotation %s: use a type name, list or dict", exprString(t))
+	}
+	return nil
+}
+
+// annotationKinds are the predeclared annotation names.
+var annotationKinds = map[string]Kind{
+	"any": KindNil, "interface{}": KindNil,
+	"int": KindInt, "int8": KindInt, "int16": KindInt, "int32": KindInt, "int64": KindInt,
+	"uint": KindInt, "uint8": KindInt, "uint16": KindInt, "uint32": KindInt, "uint64": KindInt,
+	"byte": KindInt, "rune": KindInt,
+	"float": KindFloat, "float32": KindFloat, "float64": KindFloat,
+	"bool": KindBool, "string": KindString,
+	"list": KindList, "dict": KindDict, "func": KindFunc,
+}
+
+// zeroOf returns the value a var or field of annotation ann starts with:
+// Go's zero for the scalar types, nil otherwise.
+func zeroOf(ann *annotation) Value {
+	if ann == nil {
+		return Value{}
+	}
+	switch ann.kind {
+	case KindInt:
+		return Int(0)
+	case KindFloat:
+		return Float(0)
+	case KindBool:
+		return Bool(false)
+	case KindString:
+		return String("")
+	}
+	return Value{}
 }
 
 // resolveConsts evaluates every top-level const that no code has used
@@ -186,13 +454,75 @@ func (c *compiler) collectConsts(decl *ast.GenDecl, declare func(*ast.Ident, *sy
 	}
 }
 
-// compileFunc compiles a top-level function declaration.
+// compileFunc compiles a top-level function or method declaration.
 func (c *compiler) compileFunc(fd *ast.FuncDecl) *proto {
 	c.funcPos = fd.Pos()
-	fs := newFuncState(c, fd.Name.Name, c.module)
+	name := fd.Name.Name
+	if fd.Recv != nil {
+		name = c.recvType(fd).name + "." + name
+	}
+	fs := newFuncState(c, name, c.module)
+	fs.captured = findCaptures(fd.Type.Params, fd.Recv, fd.Body)
 	fs.setPos(fd.Pos())
-	for _, field := range fd.Type.Params.List {
+	if fd.Recv != nil {
+		fs.receiver(fd)
+	}
+	fs.body(fd.Type, fd.Body)
+	c.protoRefs[fs.p] = fs.refs
+	return fs.p
+}
+
+// receiver declares a method's receiver as parameter 0. A value receiver
+// whose method writes one of its fields gets a copy, so the caller's struct
+// is unchanged, as in Go.
+func (fs *funcState) receiver(fd *ast.FuncDecl) {
+	field := fd.Recv.List[0]
+	reg := fs.alloc()
+	fs.p.params++
+	_, isPtr := field.Type.(*ast.StarExpr)
+	if len(field.Names) == 0 {
+		return
+	}
+	id := field.Names[0]
+	if !isPtr && writesField(fd.Body, id.Name) {
+		fs.emit(abc(opCopyStruct, reg, 0, 0))
+	}
+	fs.declareLocal(id, reg)
+}
+
+// writesField reports whether body assigns to a field of the variable name
+// (name.f = x, name.f++, name.f += x).
+func writesField(body *ast.BlockStmt, name string) bool {
+	found := false
+	isField := func(e ast.Expr) bool {
+		sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		id, ok := sel.X.(*ast.Ident)
+		return ok && id.Name == name
+	}
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, e := range n.Lhs {
+				found = found || isField(e)
+			}
+		case *ast.IncDecStmt:
+			found = found || isField(n.X)
+		}
+		return !found
+	})
+	return found
+}
+
+// body compiles the parameters (declared after any receiver) and the body
+// of a function, then its final return.
+func (fs *funcState) body(t *ast.FuncType, body *ast.BlockStmt) {
+	c := fs.c
+	for i, field := range t.Params.List {
 		names := field.Names
+		typ := field.Type
 		if names == nil {
 			// An untyped parameter list `(a, b)` parses as unnamed
 			// parameters whose types are the names.
@@ -201,18 +531,41 @@ func (c *compiler) compileFunc(fd *ast.FuncDecl) *proto {
 				c.d.errorf(field.Pos(), "parameter needs a name")
 				continue
 			}
-			names = []*ast.Ident{id}
+			names, typ = []*ast.Ident{id}, nil
 		}
+		if ell, ok := typ.(*ast.Ellipsis); ok {
+			if i != len(t.Params.List)-1 || len(names) != 1 {
+				c.d.errorf(field.Pos(), "can only use ... with the final parameter")
+			}
+			fs.p.variadic = true
+			typ = nil // the parameter is a list; its elements are not checked
+			_ = ell
+		}
+		ann := c.annotation(typ)
 		for _, id := range names {
-			fs.declareLocal(id, fs.alloc())
+			reg := fs.alloc()
 			fs.p.params++
+			if ann != nil {
+				fs.setPos(id.Pos())
+				fs.emit(abx(opCheckType, reg, fs.annotIndex(ann)))
+			}
+			fs.declareLocal(id, reg)
 		}
 	}
-	fs.block(fd.Body.List)
-	fs.setPos(fd.Body.Rbrace)
+	fs.block(body.List)
+	fs.setPos(body.Rbrace)
 	fs.emit(abc(opReturn, 0, 0, 0))
-	c.protoRefs[fs.p] = fs.refs
-	return fs.p
+}
+
+// annotIndex returns ann's index in the program's annotation table.
+func (fs *funcState) annotIndex(ann *annotation) int {
+	for i, a := range fs.c.prog.annots {
+		if a == ann {
+			return i
+		}
+	}
+	fs.c.prog.annots = append(fs.c.prog.annots, ann)
+	return len(fs.c.prog.annots) - 1
 }
 
 // compileInit compiles the top-level var initializers into one function,

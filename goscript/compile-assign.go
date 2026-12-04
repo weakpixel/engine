@@ -1,0 +1,214 @@
+package goscript
+
+import "go/ast"
+
+// targetKind is what the left side of an assignment is.
+type targetKind uint8
+
+const (
+	targetBlank targetKind = iota // _
+	targetSym                     // a variable: local, captured, upvalue or global
+	targetIndex                   // x[k]
+	targetField                   // x.f
+)
+
+// target is the left side of an assignment, resolved. For x[k] and x.f the
+// container x is already evaluated into a register, so it is evaluated
+// once, before the right side, as in Go.
+type target struct {
+	kind targetKind
+	sym  *symbol
+	obj  int // targetIndex, targetField: the register holding x
+	key  int // targetIndex: RK of k; targetField: the name operand
+	// parent is where x came from when x is itself assignable (a field of
+	// a struct, an element of a list): after the store x is written back,
+	// so assigning a field of an inline host value (pos.X = 1, which
+	// changes a copy) changes the variable that holds it. References need
+	// no write-back; opJmpIfRef skips it at run time.
+	parent *target
+}
+
+func (t target) isPlainLocal() bool {
+	return t.kind == targetSym && t.sym.kind == symLocal && !t.sym.boxed
+}
+
+func (fs *funcState) resolveTarget(e ast.Expr) (target, bool) {
+	switch x := ast.Unparen(e).(type) {
+	case *ast.Ident:
+		if x.Name == "_" {
+			return target{kind: targetBlank}, true
+		}
+		sym := fs.lookup(x.Name)
+		switch {
+		case sym == nil:
+			fs.c.d.errorf(x.Pos(), "undefined: %s", x.Name)
+		case sym.kind == symLocal || sym.kind == symUpval || (sym.kind == symGlobal && !sym.isFunc):
+			if sym.kind == symGlobal {
+				fs.refs[sym.global] = true
+			}
+			return target{kind: targetSym, sym: sym}, true
+		default:
+			fs.c.d.errorf(x.Pos(), "cannot assign to %s (neither a variable nor _)", x.Name)
+		}
+		return target{}, false
+	case *ast.IndexExpr:
+		t, ok := fs.container(x.X)
+		if !ok {
+			return target{}, false
+		}
+		t.kind = targetIndex
+		t.key = fs.rk(x.Index)
+		return t, true
+	case *ast.SelectorExpr:
+		if fs.namespaceOf(x) != "" {
+			fs.c.d.errorf(x.Pos(), "cannot assign to %s", exprString(x))
+			return target{}, false
+		}
+		if !fs.checkMemberName(x.Sel) {
+			return target{}, false
+		}
+		t, ok := fs.container(x.X)
+		if !ok {
+			return target{}, false
+		}
+		t.kind = targetField
+		t.key = fs.nameRef(x.Sel.Name)
+		return t, true
+	}
+	fs.c.d.errorf(e.Pos(), "cannot assign to %s", exprString(e))
+	return target{}, false
+}
+
+// container evaluates the x of x[k] or x.f for an assignment. A plain
+// local is used in place; an assignable x is loaded and remembered for the
+// write-back; anything else (a call result) is just evaluated.
+func (fs *funcState) container(x ast.Expr) (target, bool) {
+	x = ast.Unparen(x)
+	assignable := false
+	switch x := x.(type) {
+	case *ast.Ident:
+		sym := fs.lookup(x.Name)
+		if sym != nil && sym.kind == symLocal && !sym.boxed {
+			return target{obj: sym.reg}, true
+		}
+		assignable = sym != nil && (sym.kind == symLocal || sym.kind == symUpval || (sym.kind == symGlobal && !sym.isFunc))
+	case *ast.IndexExpr:
+		assignable = true
+	case *ast.SelectorExpr:
+		assignable = fs.namespaceOf(x) == ""
+	}
+	if !assignable {
+		return target{obj: fs.reg(x)}, true
+	}
+	parent, ok := fs.resolveTarget(x)
+	if !ok {
+		return target{}, false
+	}
+	obj := fs.alloc()
+	fs.load(parent, obj)
+	return target{obj: obj, parent: &parent}, true
+}
+
+// load reads target t into register dst.
+func (fs *funcState) load(t target, dst int) {
+	switch t.kind {
+	case targetSym:
+		fs.loadSym(t.sym, dst)
+	case targetIndex:
+		fs.emit(abc(opGetIndex, dst, t.obj, t.key))
+	case targetField:
+		fs.emit(abc(opGetField, dst, t.obj, t.key))
+	}
+}
+
+// loadSym reads a variable into dst.
+func (fs *funcState) loadSym(sym *symbol, dst int) {
+	switch sym.kind {
+	case symLocal:
+		switch {
+		case sym.boxed:
+			fs.emit(abc(opGetCell, dst, sym.reg, 0))
+		case sym.reg != dst:
+			fs.emit(abc(opMove, dst, sym.reg, 0))
+		}
+	case symUpval:
+		fs.emit(abc(opGetUpval, dst, sym.upval, 0))
+	case symGlobal:
+		fs.refs[sym.global] = true
+		fs.emit(abx(opGetGlobal, dst, sym.global))
+	}
+}
+
+// store writes register src to t.
+func (fs *funcState) store(t target, src int) {
+	switch t.kind {
+	case targetBlank:
+	case targetSym:
+		switch t.sym.kind {
+		case symLocal:
+			switch {
+			case t.sym.boxed:
+				fs.emit(abc(opSetCell, t.sym.reg, src, 0))
+			case t.sym.reg != src:
+				fs.emit(abc(opMove, t.sym.reg, src, 0))
+			}
+		case symUpval:
+			fs.emit(abc(opSetUpval, src, t.sym.upval, 0))
+		case symGlobal:
+			fs.emit(abx(opSetGlobal, src, t.sym.global))
+		}
+	case targetIndex:
+		fs.emit(abc(opSetIndex, t.obj, t.key, src))
+		fs.writeBack(t)
+	case targetField:
+		fs.emit(abc(opSetField, t.obj, src, t.key))
+		fs.writeBack(t)
+	}
+}
+
+// writeBack stores a changed inline container back where it came from.
+func (fs *funcState) writeBack(t target) {
+	if t.parent == nil {
+		return
+	}
+	j := fs.emitJump(opJmpIfRef, t.obj)
+	fs.store(*t.parent, t.obj)
+	fs.patchJump(j, fs.here())
+}
+
+// exprTo compiles e straight into the target's register when it is a
+// plain local, else through a temporary.
+func (fs *funcState) exprTo(t target, e ast.Expr) {
+	if t.isPlainLocal() {
+		fs.expr(e, t.sym.reg)
+		return
+	}
+	mark := fs.freeReg
+	r := fs.alloc()
+	fs.expr(e, r)
+	fs.store(t, r)
+	fs.freeReg = mark
+}
+
+// namespaceOf returns ns when sel is ns.Name for a host namespace that no
+// script name shadows, else "".
+func (fs *funcState) namespaceOf(sel *ast.SelectorExpr) string {
+	id, ok := sel.X.(*ast.Ident)
+	if !ok || fs.c.env == nil || !fs.c.env.namespaces[id.Name] {
+		return ""
+	}
+	if fs.lookup(id.Name) != nil {
+		return ""
+	}
+	return id.Name
+}
+
+// checkMemberName reports an error for a field or method name that no
+// struct or host type declares: almost certainly a typo.
+func (fs *funcState) checkMemberName(id *ast.Ident) bool {
+	if fs.c.fieldNames[id.Name] || fs.c.methodNames[id.Name] {
+		return true
+	}
+	fs.c.d.errorf(id.Pos(), "unknown field or method %s", id.Name)
+	return false
+}

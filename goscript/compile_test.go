@@ -24,7 +24,7 @@ func TestCompileGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			prog, err := Compile(filepath.Base(file), src)
+			prog, err := Compile(filepath.Base(file), src, testEnv)
 			if err != nil {
 				t.Fatal(err)
 			}

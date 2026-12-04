@@ -3,6 +3,7 @@ package goscript
 import (
 	"fmt"
 	"go/token"
+	"math"
 )
 
 // Module is a [Program] loaded into a [VM]: the program's code with its own
@@ -13,19 +14,21 @@ type Module struct {
 	globals []Value
 }
 
-// Func is a script function of a [Module]. A *Func is also how a function
-// value is represented inside the VM.
+// Func is a function value: a script function of a [Module], a closure, or
+// a host function registered with [Env.Func].
 type Func struct {
-	proto *proto
-	mod   *Module
+	proto  *proto
+	mod    *Module
+	upvals []*cell // a closure's captured variables
+
+	native func(*Call) error // host functions only
+	name   string            // host functions only
 }
 
 // Load instantiates prog in vm: it allocates the globals, then runs the
 // top-level var initializers (in dependency order) and the init functions
 // (in source order). An error is the first initializer's [*RuntimeError];
 // the Module is not returned then.
-//
-// Load panics when the VM is running (a script cannot load a script).
 func (vm *VM) Load(prog *Program) (*Module, error) {
 	m := &Module{vm: vm, prog: prog, globals: make([]Value, len(prog.globals))}
 	for g, p := range prog.funcs {
@@ -67,8 +70,41 @@ func (m *Module) Global(name string) (Value, bool) {
 	return m.globals[g], true
 }
 
-// Name returns the function's name as declared.
-func (f *Func) Name() string { return f.proto.name }
+// SetGlobal sets the top-level var name and reports whether the script
+// declares it. Functions cannot be replaced.
+func (m *Module) SetGlobal(name string, v Value) bool {
+	g, ok := m.prog.byName[name]
+	if !ok || m.prog.funcs[g] != nil {
+		return false
+	}
+	m.globals[g] = v
+	return true
+}
+
+// Name returns the function's name as declared ("func" for a closure).
+func (f *Func) Name() string {
+	if f.native != nil {
+		return f.name
+	}
+	return f.proto.name
+}
+
+// Value returns f as a Value, to pass a function to a script.
+func (f *Func) Value() Value {
+	if f == nil {
+		return Value{}
+	}
+	return funcValue(f)
+}
+
+// AsFunc returns v's function and true when v is a script or host function
+// value (not a builtin).
+func (v Value) AsFunc() (*Func, bool) {
+	if v.kind() != KindFunc {
+		return nil, false
+	}
+	return v.fn(), true
+}
 
 // Call runs f with args and copies its results into results. It returns
 // how many results f returned; results beyond len(results) are dropped, and
@@ -79,34 +115,75 @@ func (f *Func) Name() string { return f.proto.name }
 // A script error is returned as a [*RuntimeError] and leaves the VM usable.
 // A wrong number of arguments is such an error too.
 //
-// Call panics when f is nil and when the VM is already running a call:
-// milestone 1 has no host functions, so a call can only start from the
-// host's top level.
+// Call may be used from inside a host function ([Call.VM]): the call runs
+// on top of the running one and shares its instruction budget.
+//
+// Call panics when f is nil.
 func (f *Func) Call(args, results []Value) (int, error) {
 	if f == nil {
 		panic("goscript: Call of a nil *Func")
 	}
+	if f.native != nil {
+		return f.callNative(args, results)
+	}
 	vm := f.mod.vm
-	if vm.running {
-		panic("goscript: Call while the VM is running a call")
-	}
 	p := f.proto
-	if len(args) != p.params {
-		return 0, &RuntimeError{
-			Pos: token.Position{Filename: p.file},
-			Msg: fmt.Sprintf("%s takes %d arguments, got %d", p.name, p.params, len(args)),
-		}
+	if msg := checkArgCount(p, len(args)); msg != "" {
+		return 0, &RuntimeError{Pos: token.Position{Filename: p.file}, Msg: msg}
 	}
-	// Lay the call out like a call from script code: register 0 stands
-	// for the callee and receives the results, the frame starts at 1 with
-	// the arguments in place.
-	vm.ensure(1 + p.registers)
-	copy(vm.regs[1:], args)
-	vm.frames = append(vm.frames, frame{fn: f, base: 1, ret: 0, want: resultsVar})
-	if err := vm.run(0); err != nil {
+	// Lay the call out like a call from script code, above the registers
+	// of a running call: one register for the callee, which receives the
+	// results, then the frame with the arguments in place.
+	start, depth := 0, len(vm.frames)
+	if depth == 0 {
+		vm.steps = vm.budget
+		if vm.budget <= 0 {
+			vm.steps = math.MaxInt64
+		}
+	} else {
+		top := vm.frames[depth-1]
+		start = top.base + top.fn.proto.registers
+	}
+	vm.ensure(start + 1 + max(p.registers, len(args)+1))
+	copy(vm.regs[start+1:], args)
+	nargs := len(args)
+	if p.variadic {
+		nargs = vm.packVariadic(p, start+1, nargs)
+	}
+	vm.frames = append(vm.frames, frame{fn: f, base: start + 1, ret: start, want: resultsVar})
+	if err := vm.run(depth); err != nil {
 		return 0, err
 	}
-	n := vm.top
-	copy(results, vm.regs[:n])
+	n := vm.top - start
+	copy(results, vm.regs[start:start+n])
 	return n, nil
+}
+
+// callNative calls a host function from the host, through the same Call
+// plumbing the VM uses.
+func (f *Func) callNative(args, results []Value) (int, error) {
+	vm := hostCallVM
+	c := &Call{vm: vm, name: f.name, args: args}
+	if err := f.native(c); err != nil {
+		return 0, err
+	}
+	copy(results, c.res[:c.nres])
+	return c.nres, nil
+}
+
+// hostCallVM is the VM of a host function called directly from Go: none.
+var hostCallVM *VM
+
+// checkArgCount returns a message when nargs does not fit p's parameters.
+func checkArgCount(p *proto, nargs int) string {
+	if p.variadic {
+		if nargs < p.params-1 {
+			return fmt.Sprintf("%s takes at least %d arguments, got %d", p.name, p.params-1, nargs)
+		}
+		return ""
+	}
+	if nargs != p.params {
+		return fmt.Sprintf("%s takes %d arguments, got %d", p.name, p.params, nargs)
+	}
+	return ""
 }

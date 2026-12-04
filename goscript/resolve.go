@@ -16,12 +16,17 @@ const (
 	symConst                  // a constant, folded at compile time
 	symBuiltin                // a builtin function
 	symNil                    // the predeclared nil
+	symUpval                  // a captured local of an enclosing function
+	symType                   // a script struct type
 )
 
 // symbol is what a name resolves to.
 type symbol struct {
 	kind    symKind
 	reg     int            // symLocal
+	boxed   bool           // symLocal: a closure captures it, R[reg] holds its cell
+	upval   int            // symUpval
+	st      *structType    // symType
 	global  int            // symGlobal
 	isFunc  bool           // symGlobal: a func declaration, not assignable
 	value   constant.Value // symConst; nil while a top-level const is unresolved
@@ -40,6 +45,9 @@ type symbol struct {
 type scope struct {
 	parent *scope
 	names  map[string]*symbol
+	// fn is the function whose block this is (nil for the module scope),
+	// so a lookup can tell when it leaves a function literal.
+	fn *funcState
 }
 
 func newScope(parent *scope) *scope {

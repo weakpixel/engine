@@ -9,6 +9,12 @@ type Options struct {
 	// MaxCallDepth bounds nested script calls; a deeper call is a runtime
 	// error ("stack overflow"). Zero means 1000.
 	MaxCallDepth int
+	// Budget bounds the work of one call from the host: every loop
+	// iteration (backward jump) and every call uses one unit, and a call
+	// that runs out stops with a runtime error ("budget exhausted"), so a
+	// runaway loop cannot freeze the game. Calls a host function makes
+	// from inside a call share its budget. Zero means unlimited.
+	Budget int64
 }
 
 const defaultMaxCallDepth = 1000
@@ -32,10 +38,14 @@ type VM struct {
 	// top is one past the last result of the latest call with resultsVar
 	// (absolute index): the extent of `f(g())` arguments and `return g()`
 	// results.
-	top int
-	// running is set while a Func runs. Host functions (milestone 2) will
-	// make reentrant calls possible; until then Call refuses them.
-	running bool
+	top    int
+	budget int64 // Options.Budget
+	steps  int64 // what is left of the budget of the running outermost call
+
+	// calls are the Call structs of host functions, one per nesting level
+	// of host calls, reused so a host call allocates nothing.
+	calls     []*Call
+	hostDepth int
 }
 
 // frame is one active call.
@@ -52,6 +62,7 @@ func New(opts Options) *VM {
 	vm := &VM{
 		out:      opts.Output,
 		maxDepth: opts.MaxCallDepth,
+		budget:   opts.Budget,
 		regs:     make([]Value, 256),
 		frames:   make([]frame, 0, 16),
 	}
@@ -62,6 +73,30 @@ func New(opts Options) *VM {
 		vm.maxDepth = defaultMaxCallDepth
 	}
 	return vm
+}
+
+// packVariadic replaces the arguments of a variadic function from the
+// variadic parameter on (absolute register base+params-1) by one list
+// holding them (nil when there are none, as a Go slice would be), and
+// returns the new argument count.
+func (vm *VM) packVariadic(p *proto, base, nargs int) int {
+	first := base + p.params - 1
+	var v Value
+	if n := base + nargs - first; n > 0 {
+		v = NewList(vm.regs[first : first+n]...).Value()
+	}
+	vm.regs[first] = v
+	return p.params
+}
+
+// hostCall returns the Call for the next nesting level of host calls.
+func (vm *VM) hostCall() *Call {
+	if vm.hostDepth == len(vm.calls) {
+		vm.calls = append(vm.calls, &Call{vm: vm})
+	}
+	c := vm.calls[vm.hostDepth]
+	vm.hostDepth++
+	return c
 }
 
 // ensure grows the register file to hold at least n registers. Growth

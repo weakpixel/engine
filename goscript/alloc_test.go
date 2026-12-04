@@ -94,7 +94,96 @@ func TestRegisterFileSteadyState(t *testing.T) {
 	if len(vm.regs) != regs || cap(vm.frames) != frames {
 		t.Fatalf("grew in steady state: regs %d -> %d, frames %d -> %d", regs, len(vm.regs), frames, cap(vm.frames))
 	}
-	if len(vm.frames) != 0 || vm.running {
-		t.Fatalf("frames left behind: %d, running %v", len(vm.frames), vm.running)
+	if len(vm.frames) != 0 {
+		t.Fatalf("frames left behind: %d", len(vm.frames))
+	}
+}
+
+// The M2 hot paths: objects made once (in globals) and then used every
+// call. Making a list, dict, struct or closure allocates; using one does
+// not.
+const objectAllocSrc = `
+type P struct { X, Y int }
+
+func (p *P) Move(dx, dy) { p.X += dx; p.Y += dy }
+
+func (p P) Sum() { return p.X + p.Y }
+
+var pt = &P{X: 1, Y: 2}
+var nums = list{1, 2, 3, 4}
+var table = dict{"a": 1, "b": 2}
+var adder = makeAdder(3)
+var v = vec(1, 2)
+var ctr = host.NewCounter()
+
+func makeAdder(n) { return func(x) { return x + n } }
+
+func fields() {
+	pt.X = pt.Y + 1
+	pt.Move(1, -1)
+	return pt.Sum()
+}
+
+func listIndex() {
+	s := 0
+	for i := range len(nums) {
+		nums[i] = nums[i] + 1
+		s += nums[i]
+	}
+	for _, x := range nums {
+		s += x
+	}
+	return s
+}
+
+func dictGet() {
+	table["a"] = table["b"] + 1
+	n, ok := table["a"]
+	for k, x := range table {
+		_ = k
+		n += x
+	}
+	return n, ok
+}
+
+func closure(x) { return adder(x) }
+
+func hostCalls() {
+	ctr.Inc()
+	w := v + v*2 - v
+	w.X = w.Len()
+	return host.Sum(1, 2, 3), w.Y, ctr.N
+}
+`
+
+func TestAllocsZeroObjects(t *testing.T) {
+	m := load(t, objectAllocSrc, nil)
+	results := make([]Value, 4)
+	tests := []struct {
+		name string
+		fn   string
+		args []Value
+	}{
+		{"struct fields and methods", "fields", nil},
+		{"list index and range", "listIndex", nil},
+		{"dict get, set and range", "dictGet", nil},
+		{"closure call", "closure", []Value{Int(4)}},
+		{"host calls, fields and operators", "hostCalls", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := m.Func(tt.fn)
+			if _, err := f.Call(tt.args, results); err != nil { // warm up
+				t.Fatal(err)
+			}
+			allocs := testing.AllocsPerRun(100, func() {
+				if _, err := f.Call(tt.args, results); err != nil {
+					t.Fatal(err)
+				}
+			})
+			if allocs != 0 {
+				t.Fatalf("%v allocs per call, want 0", allocs)
+			}
+		})
 	}
 }

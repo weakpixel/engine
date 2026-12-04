@@ -3,6 +3,7 @@ package goscript
 import (
 	"go/ast"
 	"go/token"
+	"slices"
 )
 
 // block compiles statements in the current scope.
@@ -78,60 +79,6 @@ func (fs *funcState) stmt(s ast.Stmt) {
 // operand.
 var rkOne = &ast.BasicLit{Kind: token.INT, Value: "1"}
 
-// target is the left side of an assignment, resolved.
-type target struct {
-	blank bool
-	sym   *symbol
-}
-
-func (fs *funcState) resolveTarget(e ast.Expr) (target, bool) {
-	id, ok := ast.Unparen(e).(*ast.Ident)
-	if !ok {
-		fs.c.d.errorf(e.Pos(), "cannot assign to %s", exprString(e))
-		return target{}, false
-	}
-	if id.Name == "_" {
-		return target{blank: true}, true
-	}
-	sym := fs.sc.lookup(id.Name)
-	switch {
-	case sym == nil:
-		fs.c.d.errorf(id.Pos(), "undefined: %s", id.Name)
-	case sym.kind == symLocal || (sym.kind == symGlobal && !sym.isFunc):
-		return target{sym: sym}, true
-	default:
-		fs.c.d.errorf(id.Pos(), "cannot assign to %s (neither a variable nor _)", id.Name)
-	}
-	return target{}, false
-}
-
-// store writes register src to t.
-func (fs *funcState) store(t target, src int) {
-	switch {
-	case t.blank:
-	case t.sym.kind == symLocal:
-		if t.sym.reg != src {
-			fs.emit(abc(opMove, t.sym.reg, src, 0))
-		}
-	default:
-		fs.emit(abx(opSetGlobal, src, t.sym.global))
-	}
-}
-
-// exprTo compiles e straight into the target's register when it is a
-// local, else through a temporary.
-func (fs *funcState) exprTo(t target, e ast.Expr) {
-	if !t.blank && t.sym.kind == symLocal {
-		fs.expr(e, t.sym.reg)
-		return
-	}
-	mark := fs.freeReg
-	r := fs.alloc()
-	fs.expr(e, r)
-	fs.store(t, r)
-	fs.freeReg = mark
-}
-
 // values evaluates rhs for n targets and returns the first of n
 // consecutive registers holding the values: n expressions, or one call
 // returning n results.
@@ -142,6 +89,19 @@ func (fs *funcState) values(rhs []ast.Expr, n int, pos token.Pos) (int, bool) {
 			fs.exprNew(e)
 		}
 		return base, true
+	}
+	if len(rhs) == 1 && n == 2 {
+		if ix, ok := ast.Unparen(rhs[0]).(*ast.IndexExpr); ok {
+			// v, ok := d[k]
+			base := fs.alloc()
+			fs.alloc()
+			obj := fs.reg(ix.X)
+			key := fs.rk(ix.Index)
+			fs.setPos(ix.Lbrack)
+			fs.emit(abc(opGetIndexOK, base, obj, key))
+			fs.freeReg = base + 2
+			return base, true
+		}
 	}
 	if len(rhs) == 1 {
 		if call, ok := ast.Unparen(rhs[0]).(*ast.CallExpr); ok {
@@ -169,6 +129,8 @@ func (fs *funcState) assignStmt(s *ast.AssignStmt) {
 		fs.define(s.Lhs, s.Rhs, s.TokPos)
 		return
 	}
+	mark := fs.freeReg
+	defer func() { fs.freeReg = mark }()
 	targets := make([]target, len(s.Lhs))
 	for i, e := range s.Lhs {
 		t, ok := fs.resolveTarget(e)
@@ -177,7 +139,6 @@ func (fs *funcState) assignStmt(s *ast.AssignStmt) {
 		}
 		targets[i] = t
 	}
-	mark := fs.freeReg
 	if len(targets) == 1 && len(s.Rhs) == 1 {
 		fs.exprTo(targets[0], s.Rhs[0])
 		return
@@ -211,11 +172,13 @@ func (fs *funcState) define(lhs, rhs []ast.Expr, pos token.Pos) {
 		}
 		switch sym, exists := fs.sc.names[id.Name]; {
 		case id.Name == "_":
-			slots[i] = slot{id: id, t: target{blank: true}}
+			slots[i] = slot{id: id, t: target{kind: targetBlank}}
 		case exists && sym.kind == symLocal:
-			slots[i] = slot{id: id, t: target{sym: sym}}
+			slots[i] = slot{id: id, t: target{kind: targetSym, sym: sym}}
 		default:
-			slots[i] = slot{id: id, t: target{sym: &symbol{kind: symLocal, reg: fs.alloc()}}, new: true}
+			// A fresh plain register; boxed (if captured) once it holds
+			// its value.
+			slots[i] = slot{id: id, t: target{kind: targetSym, sym: &symbol{kind: symLocal, reg: fs.alloc()}}, new: true}
 			anyNew = true
 		}
 	}
@@ -233,34 +196,35 @@ func (fs *funcState) define(lhs, rhs []ast.Expr, pos token.Pos) {
 	fs.freeReg = locals
 	for _, s := range slots {
 		if s.new {
-			fs.sc.names[s.id.Name] = s.t.sym
+			fs.sc.names[s.id.Name] = fs.newLocal(s.id, s.t.sym.reg)
 		}
 	}
 }
 
 // opAssign compiles x op= y and x++ / x--.
 func (fs *funcState) opAssign(lhs ast.Expr, op opcode, rhs ast.Expr, pos token.Pos) {
+	mark := fs.freeReg
+	defer func() { fs.freeReg = mark }()
 	t, ok := fs.resolveTarget(lhs)
 	if !ok {
 		return
 	}
-	if t.blank {
+	if t.kind == targetBlank {
 		fs.c.d.errorf(lhs.Pos(), "cannot use _ as value")
 		return
 	}
-	mark := fs.freeReg
-	defer func() { fs.freeReg = mark }()
-	c := fs.rk(rhs)
-	fs.setPos(pos)
-	if t.sym.kind == symLocal {
+	if t.isPlainLocal() {
+		c := fs.rk(rhs)
+		fs.setPos(pos)
 		fs.emit(abc(op, t.sym.reg, t.sym.reg, c))
 		return
 	}
 	r := fs.alloc()
-	fs.refs[t.sym.global] = true
-	fs.emit(abx(opGetGlobal, r, t.sym.global))
+	fs.load(t, r)
+	c := fs.rk(rhs)
+	fs.setPos(pos)
 	fs.emit(abc(op, r, r, c))
-	fs.emit(abx(opSetGlobal, r, t.sym.global))
+	fs.store(t, r)
 }
 
 func (fs *funcState) declStmt(g *ast.GenDecl) {
@@ -297,24 +261,53 @@ func (fs *funcState) varSpecLocal(vs *ast.ValueSpec) {
 	for range vs.Names {
 		fs.alloc()
 	}
-	if len(vs.Values) == 0 {
-		zero := zeroFor(vs.Type)
+	ann := fs.c.annotation(vs.Type)
+	switch {
+	case len(vs.Values) == 0:
 		for i := range vs.Names {
-			fs.loadConst(base+i, zero)
+			fs.zeroValue(base+i, ann, vs.Type)
 		}
-	} else if len(vs.Values) == len(vs.Names) {
+	case len(vs.Values) == len(vs.Names):
 		for i, e := range vs.Values {
 			fs.expr(e, base+i)
 		}
-	} else if vb, ok := fs.values(vs.Values, len(vs.Names), vs.Pos()); ok {
-		for i := range vs.Names {
-			fs.emit(abc(opMove, base+i, vb+i, 0))
+	default:
+		if vb, ok := fs.values(vs.Values, len(vs.Names), vs.Pos()); ok {
+			for i := range vs.Names {
+				fs.emit(abc(opMove, base+i, vb+i, 0))
+			}
 		}
 	}
 	fs.freeReg = base + len(vs.Names)
 	for i, id := range vs.Names {
+		if ann != nil && len(vs.Values) > 0 {
+			fs.setPos(id.Pos())
+			fs.emit(abx(opCheckType, base+i, fs.annotIndex(ann)))
+		}
 		fs.declareLocal(id, base+i)
 	}
+}
+
+// zeroValue loads the starting value of `var x T` into dst: Go's zero for
+// scalars, a new zero struct for a script struct type (so x.f = 1 works,
+// as in Go), nil otherwise, including for a pointer type *T as in Go.
+func (fs *funcState) zeroValue(dst int, ann *annotation, typ ast.Expr) {
+	_, pointer := typ.(*ast.StarExpr)
+	if ann != nil && ann.kind == KindStruct && !pointer {
+		fs.emit(abx(opNewStruct, dst, fs.structIndex(ann.st)))
+		return
+	}
+	fs.loadConst(dst, zeroOf(ann))
+}
+
+// structIndex returns st's index in the program's struct table.
+func (fs *funcState) structIndex(st *structType) int {
+	for i, s := range fs.c.prog.structs {
+		if s == st {
+			return i
+		}
+	}
+	return 0
 }
 
 // varSpecGlobal compiles the initialization of one top-level var spec.
@@ -323,11 +316,11 @@ func (fs *funcState) varSpecGlobal(v *varSpec) {
 	fs.setPos(vs.Pos())
 	mark := fs.freeReg
 	defer func() { fs.freeReg = mark }()
+	ann := fs.c.annotation(vs.Type)
 	if len(vs.Values) == 0 {
-		zero := zeroFor(vs.Type)
 		r := fs.alloc()
-		fs.loadConst(r, zero)
 		for _, g := range v.globals {
+			fs.zeroValue(r, ann, vs.Type)
 			fs.emit(abx(opSetGlobal, r, g))
 		}
 		return
@@ -337,28 +330,11 @@ func (fs *funcState) varSpecGlobal(v *varSpec) {
 		return
 	}
 	for i, g := range v.globals {
+		if ann != nil {
+			fs.emit(abx(opCheckType, base+i, fs.annotIndex(ann)))
+		}
 		fs.emit(abx(opSetGlobal, base+i, g))
 	}
-}
-
-// zeroFor returns the zero value a var of annotated type t starts with:
-// Go's zero for the scalar types, nil otherwise (and without a type).
-func zeroFor(t ast.Expr) Value {
-	id, ok := t.(*ast.Ident)
-	if !ok {
-		return Value{}
-	}
-	switch id.Name {
-	case "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "byte", "rune":
-		return Int(0)
-	case "float", "float32", "float64":
-		return Float(0)
-	case "bool":
-		return Bool(false)
-	case "string":
-		return String("")
-	}
-	return Value{}
 }
 
 // condJump compiles a condition and a jump taken when it is false; it
@@ -432,6 +408,20 @@ func (fs *funcState) forStmt(s *ast.ForStmt) {
 	}
 	fs.scopedBlock(s.Body.List)
 	cont := fs.here()
+	// Each iteration has its own copy of the loop variables (Go 1.22): a
+	// captured one moves to a fresh cell before the post statement, so a
+	// closure made in this iteration keeps this iteration's value.
+	var boxed []int
+	for _, sym := range fs.sc.names {
+		if sym.kind == symLocal && sym.boxed {
+			boxed = append(boxed, sym.reg)
+		}
+	}
+	slices.Sort(boxed) // map order is random; the code must not be
+	for _, reg := range boxed {
+		fs.emit(abc(opGetCell, reg, reg, 0))
+		fs.emit(abc(opNewCell, reg, 0, 0))
+	}
 	if s.Post != nil {
 		fs.stmt(s.Post)
 	}
@@ -444,28 +434,36 @@ func (fs *funcState) forStmt(s *ast.ForStmt) {
 	fs.closeScope(mark)
 }
 
-// rangeStmt compiles `for i := range n` over an int n. Three registers: n,
-// the hidden counter, and the loop variable, which the body may change
-// without affecting the iteration (as in Go).
+// rangeStmt compiles a range over an int, a string, a list or a dict.
+// Five registers: the ranged value, two of iterator state, then the key and
+// the value the body may change without affecting the iteration (as in Go).
 func (fs *funcState) rangeStmt(s *ast.RangeStmt) {
 	mark := fs.freeReg
 	fs.openScope()
 	bt := fs.pushBranch(true)
 	a := fs.alloc()
-	fs.alloc()
-	v := fs.alloc()
+	for range 4 {
+		fs.alloc()
+	}
 	fs.expr(s.X, a)
 	fs.setPos(s.For)
 	fs.emit(abc(opRangeInit, a, 0, 0))
 	jTest := fs.emitJump(opJmp, 0)
 	body := fs.here()
-	if s.Key != nil {
+	// The key and value are new variables each iteration (Go 1.22), so a
+	// captured one gets a fresh cell here.
+	vars := []ast.Expr{s.Key, s.Value}
+	for i, e := range vars {
+		if e == nil {
+			continue
+		}
+		reg := a + 3 + i
 		if s.Tok == token.DEFINE {
-			if id, ok := s.Key.(*ast.Ident); ok {
-				fs.declareLocal(id, v)
+			if id, ok := e.(*ast.Ident); ok {
+				fs.declareLocal(id, reg)
 			}
-		} else if t, ok := fs.resolveTarget(s.Key); ok {
-			fs.store(t, v)
+		} else if t, ok := fs.resolveTarget(e); ok {
+			fs.store(t, reg)
 		}
 	}
 	fs.scopedBlock(s.Body.List)

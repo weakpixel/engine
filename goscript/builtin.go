@@ -16,11 +16,15 @@ const (
 	builtinMax
 	builtinAbs
 	builtinPrint
+	builtinAppend
+	builtinDelete
+	builtinString
+	builtinPanic
 
 	numBuiltins
 )
 
-var builtinNames = [numBuiltins]string{"len", "int", "float", "min", "max", "abs", "print"}
+var builtinNames = [numBuiltins]string{"len", "int", "float", "min", "max", "abs", "print", "append", "delete", "string", "panic"}
 
 func (b builtinID) String() string {
 	if b < numBuiltins {
@@ -30,15 +34,23 @@ func (b builtinID) String() string {
 }
 
 // callBuiltin runs builtin id on args and returns its result count (0 or 1)
-// and the result. It never allocates except in print, which formats.
+// and the result. Only print and string (which format), append past a
+// list's capacity and delete-free dict growth allocate.
 func callBuiltin(id builtinID, args []Value, out io.Writer) (int, Value, string) {
 	switch id {
 	case builtinLen:
 		if len(args) != 1 {
 			return 0, Value{}, "len needs 1 argument"
 		}
-		if s, ok := args[0].AsString(); ok {
-			return 1, Int(int64(len(s))), ""
+		switch a := args[0]; a.kind() {
+		case KindString:
+			return 1, Int(int64(a.u)), ""
+		case KindList:
+			return 1, Int(int64(len(a.list().items))), ""
+		case KindDict:
+			return 1, Int(int64(a.dict().Len())), ""
+		case KindNil:
+			return 1, Int(0), "" // a nil list or dict is empty, as in Go
 		}
 		return 0, Value{}, "invalid argument for len: " + args[0].Kind().String()
 	case builtinInt:
@@ -89,6 +101,46 @@ func callBuiltin(id builtinID, args []Value, out io.Writer) (int, Value, string)
 		}
 		io.WriteString(out, "\n")
 		return 0, Value{}, ""
+	case builtinAppend:
+		if len(args) == 0 {
+			return 0, Value{}, "append needs a list"
+		}
+		var l *List
+		switch a := args[0]; a.kind() {
+		case KindList:
+			l = a.list()
+		case KindNil:
+			l = &List{} // append to nil makes a list, as in Go
+		default:
+			return 0, Value{}, "first argument to append must be a list, got " + a.Kind().String()
+		}
+		l.items = append(l.items, args[1:]...)
+		return 1, l.Value(), ""
+	case builtinDelete:
+		if len(args) != 2 {
+			return 0, Value{}, "delete needs 2 arguments"
+		}
+		switch a := args[0]; a.kind() {
+		case KindDict:
+			a.dict().Delete(args[1])
+		case KindNil:
+		default:
+			return 0, Value{}, "first argument to delete must be a dict, got " + a.Kind().String()
+		}
+		return 0, Value{}, ""
+	case builtinString:
+		if len(args) != 1 {
+			return 0, Value{}, "string needs 1 argument"
+		}
+		if args[0].kind() == KindString {
+			return 1, args[0], ""
+		}
+		return 1, String(args[0].String()), ""
+	case builtinPanic:
+		if len(args) != 1 {
+			return 0, Value{}, "panic needs 1 argument"
+		}
+		return 0, Value{}, "panic: " + args[0].String()
 	}
 	return 0, Value{}, "unknown builtin"
 }

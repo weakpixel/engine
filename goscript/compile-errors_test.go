@@ -19,12 +19,18 @@ func TestCompileErrors(t *testing.T) {
 
 		// The syntax check: one case per unsupported construct.
 		{"import", `import "fmt"`, "t.gs:1:1: goscript: import is not supported"},
-		{"type decl", "type T int", "type declarations are not supported yet"},
-		{"local type decl", "func f() { type T int }", "type declarations are not supported yet"},
-		{"method", "func (t T) m() {}", "methods are not supported yet"},
+		{"type decl", "type T int", "only struct types can be declared"},
+		{"type alias", "type T = int", "type aliases are not supported"},
+		{"generic type", "type T[P any] struct{}", "generics are not supported"},
+		{"embedded field", "type A struct{}\ntype T struct { A }", "embedded fields are not supported"},
+		{"struct tag", "type T struct { A int `json:\"a\"` }", "struct tags are not supported"},
+		{"local type decl", "func f() { type T struct{} }", "local type declarations are not supported"},
+		{"method on unknown", "func (t T) m() {}", "method receiver must be a struct type declared in the script"},
+		{"method on int", "func (t int) m() {}", "method receiver must be a struct type declared in the script"},
+		{"two receivers", "type T struct{}\nfunc (a, b T) m() {}", "a method has one receiver"},
 		{"generics", "func f[T any](x T) {}", "generics are not supported"},
-		{"variadic", "func f(xs ...int) {}", "variadic parameters are not supported yet"},
-		{"bad annotation", "func f(x []int) {}", "unsupported type annotation"},
+		{"variadic not last", "func f(xs ...int, y int) {}", "can only use ... with final parameter"},
+		{"bad annotation", "func f(x [2]int) {}", "unsupported type annotation"},
 		{"bad var annotation", "var x map[string]int", "unsupported type annotation"},
 		{"no body", "func f()", "function f has no body"},
 		{"go", "func f() { go f() }", "go statements are not supported"},
@@ -35,16 +41,24 @@ func TestCompileErrors(t *testing.T) {
 		{"type switch", "func f(x) { switch x.(type) {} }", "type switches are not supported"},
 		{"goto", "func f() { L: goto L }", "goto is not supported"},
 		{"fallthrough", "func f(x) { switch x { case 1: fallthrough; case 2: } }", "fallthrough is not supported"},
-		{"range value", "func f() { for i, v := range 3 { _, _ = i, v } }", "only one iteration variable"},
-		{"func literal", "func f() { g := func() {}; _ = g }", "function literals are not supported yet"},
-		{"composite literal", "var x = list{1}", "composite literals"},
-		{"index", "func f(x) { return x[0] }", "indexing is not supported yet"},
-		{"slice", "func f(x) { return x[1:] }", "indexing is not supported yet"},
-		{"selector", "func f(x) { return x.y }", "selectors (a.b) are not supported yet"},
+		{"untyped composite", "var x = list{{1}}", "composite literal needs a type"},
+		{"slice composite", "var x = []int{1}", "composite literal type must be list, dict or a struct type"},
+		{"unknown composite", "var x = T{1}", "T is not a struct type"},
+		{"3-index slice", "func f(x) { return x[1:2:3] }", "3-index slices are not supported"},
+		{"unknown member", "func f(x) { return x.y }", "unknown field or method y"},
+		{"array annotation", "func f(x []int) {}", "write list or dict"},
+		{"unknown annotation", "var x Foo", "unknown type Foo"},
+		{"type as value", "type T struct{}\nvar x = T", "T is a type, not a value"},
+		{"dup field", "type T struct { A int; A int }", "A redeclared in struct T"},
+		{"dup method", "type T struct{}\nfunc (T) M() {}\nfunc (T) M() {}", "method T.M redeclared"},
+		{"field and method", "type T struct { M int }\nfunc (T) M() {}", "M is both a field and a method of T"},
+		{"unknown struct field", "type T struct { A int }\nvar x = T{B: 1}", "unknown field B in struct literal of type T"},
+		{"few struct values", "type T struct { A, B int }\nvar x = T{1}", "too few values in struct literal of type T"},
+		{"dict without key", "var x = dict{1}", "dict literal elements need a key"},
+		{"list with key", "var x = list{1: 2}", "list literal elements have no keys"},
+		{"pointer to var", "func f(x) { return &x }", "& is only allowed on a struct literal"},
 		{"star", "func f(x) { return *x }", "pointers are not supported"},
-		{"address", "func f(x) { return &x }", "pointers are not supported"},
 		{"type assertion", "func f(x) { return x.(int) }", "type assertions are not supported"},
-		{"spread call", "func f(x) { f(x...) }", "... is not supported yet"},
 		{"imaginary", "var x = 1i", "complex numbers are not supported"},
 		{"type expression", "func f() { return []int(nil) }", "type expressions are not supported here"},
 
@@ -109,7 +123,7 @@ func TestCompileErrorsCollected(t *testing.T) {
 		"func f() { go f(); defer f() }":             {"go statements", "defer"},
 		"func g() { return x + y }\nconst c = 1 / 0": {"undefined: x", "undefined: y", "division by zero"},
 	} {
-		_, err := Compile("t.gs", []byte(src))
+		_, err := Compile("t.gs", []byte(src), testEnv)
 		if err == nil {
 			t.Fatalf("%s: no error", src)
 		}
@@ -119,7 +133,7 @@ func TestCompileErrorsCollected(t *testing.T) {
 			}
 		}
 	}
-	_, err := Compile("t.gs", []byte("func f() { go f() }"))
+	_, err := Compile("t.gs", []byte("func f() { go f() }"), testEnv)
 	var e *Error
 	if !errors.As(err, &e) || e.Pos.Filename != "t.gs" {
 		t.Errorf("errors.As(*Error) = %v, %+v", e, e)
@@ -138,7 +152,7 @@ func TestCompileErrorDeduplicated(t *testing.T) {
 func TestCompileNameWithColon(t *testing.T) {
 	// A colon in the name would break the //line directive; it is
 	// replaced so positions still work.
-	_, err := Compile("c:/x.gs", []byte("func f() { return y }"))
+	_, err := Compile("c:/x.gs", []byte("func f() { return y }"), testEnv)
 	if err == nil || !strings.Contains(err.Error(), "c_/x.gs:1:19") {
 		t.Fatalf("error = %v", err)
 	}

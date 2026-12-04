@@ -8,13 +8,13 @@ The host API is in the package doc of [`goscript`](../../goscript/doc.go); there
 Scripts run inside a game tick, so the hot path must not allocate.
 Calling a script function, its arithmetic, its loops and its recursion allocate nothing once the VM has warmed up (`goscript/alloc_test.go` checks it with `testing.AllocsPerRun`).
 Scripts are single-threaded: there are no goroutines, channels or `select`.
-Scripts import nothing; the host decides what a script can reach by registering bindings (host functions are not built yet).
+Scripts import nothing; the host decides what a script can reach by registering functions and types in an `Env` (see [Host bindings](#host-bindings)).
 
 ## The language
 
 A script file is valid Go syntax without a package clause and without imports.
-It holds top-level `var`, `const` and `func` declarations, and any number of `func init()`.
-Parameters and variables need no types; a type, where given, is an annotation (`func f(n int)`, `var hp int`) that picks the zero value of an uninitialized `var`.
+It holds top-level `var`, `const`, `type T struct` and `func` declarations (methods included), and any number of `func init()`.
+Parameters and variables need no types; a type, where given, is an annotation that is checked at run time (see below).
 
 Decisions:
 
@@ -22,7 +22,7 @@ Decisions:
   `go/parser` parses the file, so a script must be valid Go, editors and `gofmt` work on it, and positions come for free.
   The loader prepends `package script` and a `//line name:1:1` directive, so every position, in compile and runtime errors, points into the file as the author wrote it.
 - **A syntax check runs before compiling.**
-  `checkSyntax` walks the AST and rejects every construct goscript does not support (imports, type declarations, methods, generics, `go`, `defer`, channels, type switches, `goto`, `fallthrough`, function literals, composite literals, indexing, selectors, pointers, variadic parameters), with a message for each.
+  `checkSyntax` walks the AST and rejects every construct goscript does not support (imports, types other than top-level structs, interfaces, embedding, generics, `go`, `defer`, channels, type switches, `goto`, `fallthrough`, arrays, maps, 3-index slices, `&` on anything but a composite literal), with a message for each.
   When it reports anything, compiling is skipped, so each problem is reported once.
 - **Every compile error is collected.**
   `Compile` returns all problems as one `errors.Join` of `*goscript.Error` values (`file:line:col: goscript: message`); the same message at the same position is reported once.
@@ -38,12 +38,43 @@ Decisions:
 - **Results are checked at run time.**
   Without types, the compiler cannot know how many values a call returns, so a mismatch (`x := f()` where `f` returns two values) is a runtime error at the call.
   `f(g())` passes all of `g`'s results and `return g()` returns them all, as in Go.
+- **Strings are Go strings.**
+  `+` concatenates at run time and allocates, as in Go.
+  `s[i]` is the byte as an int, `s[a:b]` shares the bytes, `len(s)` counts bytes and `for i, r := range s` yields runes as ints.
+  `string(x)` formats any value the way `print` does, unlike Go's `string(int)`, which scripts would never want.
+- **Lists and dicts are references.**
+  `list{1, 2}` and `dict{"k": v}` are the literals, because a dynamically typed script has no element types to write in `[]T{}` or `map[K]V{}`.
+  `append(l, x)` appends in place and returns `l`, so Go's `l = append(l, x)` works; `l[a:b]` returns a copy.
+  A dict iterates in insertion order, so replays and tests are deterministic.
+  A missing key reads as nil, `v, ok := d[k]` and `delete(d, k)` work as in Go.
+  A float key with an integral value is the same key as the int, consistent with `1 == 1.0`; a nil or NaN key is a runtime error.
+  Deleted entries leave tombstones that are compacted when they outnumber the live ones; a compaction while a `range` runs over the dict is a runtime error ("dict changed during range") instead of skipped or repeated keys.
+  `==` on lists and dicts compares identity.
+- **Closures box only what they capture.**
+  A capture pass before code generation finds the locals a function literal uses; only those live in a cell, every other local stays in a register.
+  Loop variables are per iteration, as in Go 1.22: a captured loop variable gets a new cell each iteration.
+- **Variadic parameters collect a list.**
+  `func f(a any, rest ...any)` gets the extra arguments as a new list, or nil when there are none; `f(l...)` spreads a list.
+- **Structs are references with Go syntax.**
+  `T{A: 1}`, `T{1, 2}` and `&T{...}` all make the same thing: one heap object that assignments share.
+  `var p T` starts as a new zero struct, so `p.A = 1` works as in Go; `var p *T` starts nil.
+  Methods take pointer or value receivers; a value receiver that writes a field gets a copy at entry, so the caller's struct does not change, as in Go.
+  Field and method names are interned to program-wide ids, and each struct type has an id-to-slot table, so `x.f` is two array loads without inline caches.
+  A name that no struct or host type declares is a compile error.
+  A struct remembers the Module that made it, so another Program reading it looks fields up by name and calls methods in their own Module.
+- **Type annotations are checked where written.**
+  Parameters are checked at function entry, `var x T = v` at the assignment and struct fields at every write; no annotation, no check and no cost.
+  The names are `int` (and sized ints), `float` (`float32`, `float64`), `bool`, `string`, `list`, `dict`, `func(...)`, `any`, script structs and host types.
+  An int stored in a float slot converts; nil is accepted for every reference type.
+- **`panic(v)` stops the call with a runtime error** ("panic: v"); there is no `defer` and no `recover`.
 
 ## Values
 
 A `Value` is two machine words: `{p unsafe.Pointer; u uint64}`.
 Scalars (bool, int, float, builtin functions) store a pointer to a static per-kind sentinel in `p` and their bits in `u`.
-A string stores its data pointer and its length; a function stores its `*Func` with a tag in `u`.
+A string stores its data pointer and its length.
+A heap object (function, list, dict, struct, closure cell, heap host value) stores its pointer in `p` and a tag in `u` that names its kind, and for a host value its type index.
+An inline host value stores a pointer to its type's sentinel in `p` and its 64 bits in `u`, so a vector is a scalar to the VM.
 The pointer gets its own word because a NaN-boxed `uint64` would hide pointers from the garbage collector.
 
 The two-word layout was measured against a plainer three-word one (`{kind, u, p}`) on the VM's hot shape, an add loop over registers (`BenchmarkLayout16`, `BenchmarkLayout24`).
@@ -73,26 +104,56 @@ Decisions:
   Panics are for host programmer errors only, such as calling a nil `*Func`.
 - **A Program is immutable; a Module owns the globals.**
   Loading the same Program twice gives two Modules with their own globals and the shared code.
+- **Calls are reentrant.**
+  A host function may call `Func.Call`; the inner call runs on top of the outer one in the same register file and frame stack.
+- **A budget stops runaway scripts.**
+  `Options.Budget` counts loop iterations (backward jumps and `range` steps) and calls of one outermost `Func.Call`; running out is a runtime error.
+  Counting branches instead of instructions keeps the check off straight-line code.
 - **The package is standalone-ready.**
   `goscript` depends on the standard library only (`internal/deps` checks it) and knows nothing about the engine.
 
+## Host bindings
+
+The host registers what scripts may use in an `Env` before compiling, so the compiler resolves every host name and an unknown one is a compile error.
+The API is in the package doc and `goscript/example_test.go`; the decisions:
+
+- **A host function is `func(*goscript.Call) error`.**
+  `env.Func("sound.Play", fn)` registers it; a dotted name makes a namespace, which a script uses only as `sound.Play`.
+  `Call.Args` is a slice of the VM's registers and `Call.Return` writes results back, so a host call copies no arguments and allocates nothing.
+- **A host type is inline or heap.**
+  An inline type keeps its value in 64 bits (`Type.Make`, `Type.Bits`), so a two-float32 vector costs what an int costs.
+  A heap type wraps a Go pointer (`HostValue`, `HostPointer`), with generics instead of reflection.
+  A type has optional fields (get and set), methods, arithmetic operators (`Binary`), equality and formatting.
+- **Writes to inline values write back.**
+  `b.Pos.X = 1` sets the field on a copy of the inline vector and stores the copy back into `b.Pos`; for a heap value the store is skipped at run time.
+- **The core stays engine-agnostic.**
+  Vectors, colors and entities are bindings of the engine's `script` package, not built into goscript; the tests prove the mechanism with a test vector type.
+
+## Allocation rules
+
+Making something allocates: a list, a dict, a struct, a closure (plus a cell per captured local), a string concatenation, a variadic argument list, a heap host value.
+Using it does not: calling a script function or a closure, reading and writing struct fields, list items and dict entries, calling methods and host functions, ranging over lists and dicts, and arithmetic on inline host values.
+`TestAllocsZero` and `TestAllocsZeroObjects` in `goscript/alloc_test.go` check these hot paths at 0 allocs.
+
 ## Measured costs
 
-`goscript/bench_test.go` runs three scripts next to the same functions in native Go (median of 5 runs, Intel Xeon 2.1 GHz, 4 cores, 2026-12-04):
+`goscript/bench_test.go` runs scripts next to the same work in native Go (median of 5 runs, Intel Xeon 2.1 GHz, 4 cores, 2026-12-04, after milestone 2):
 
 | Benchmark | goscript | native Go | Ratio |
 | --- | --- | --- | --- |
-| `fib(25)`, recursive calls | 10.7 ms | 0.39 ms | 27x |
-| Sum of squares, 1e6 iterations | 13.4 ms | 0.46 ms | 29x |
-| Collatz lengths below 1e4, branchy loop | 51.8 ms | 1.87 ms | 28x |
+| `fib(25)`, recursive calls | 14.7 ms | 0.37 ms | 40x |
+| Sum of squares, 1e6 iterations | 17.2 ms | 0.43 ms | 40x |
+| Collatz lengths below 1e4, branchy loop | 46.7 ms | 1.97 ms | 24x |
+| 1000 structs with two host vectors, one update | 0.17 ms | 0.002 ms | 85x |
 
 None of them allocates.
+Milestone 1 measured `fib(25)` at 10.7 ms; on the same machine in the same session milestone 2 is about 10 to 15% slower, which is within the noise of that shared machine, and removing the budget checks made no measurable difference.
+The struct update pays for a field lookup and a host operator call per access; a script is meant to drive game logic, not inner loops over thousands of objects.
 
 ## Not built yet
 
 The engine integration and the rest of the language come in later milestones on the same branch:
 
-- Strings beyond constants (concatenation at run time), lists and dicts (`list{1, 2}`, `dict{"k": v}`), structs with methods, closures, variadic parameters.
-- Host functions and host types, the vector and entity types, an instruction budget per call, checks of type annotations.
+- Engine types as host types: vectors, colors, entities, rects, assets.
 - The engine integration (package `script`): script systems as `game` runners, one behavior script per entity, component access as `e.gfx.Transform`, queries, resources, editor parameters from exported vars, spawning prefabs.
 - Tooling: a language server and formatter support.

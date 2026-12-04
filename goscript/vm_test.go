@@ -260,7 +260,7 @@ func TestModuleLookup(t *testing.T) {
 }
 
 func TestModulesAreIndependent(t *testing.T) {
-	prog, err := Compile("t.gs", []byte("var n = 0\nfunc Inc() { n++; return n }"))
+	prog, err := Compile("t.gs", []byte("var n = 0\nfunc Inc() { n++; return n }"), testEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func TestModulesAreIndependent(t *testing.T) {
 }
 
 func TestLoadError(t *testing.T) {
-	prog, err := Compile("t.gs", []byte("var zero = 0\nfunc init() { print(1 / zero) }"))
+	prog, err := Compile("t.gs", []byte("var zero = 0\nfunc init() { print(1 / zero) }"), testEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestPrintOutput(t *testing.T) {
 }
 
 func TestMaxCallDepthOption(t *testing.T) {
-	prog, _ := Compile("t.gs", []byte("func d(n) { if n == 0 { return 0 }; return d(n - 1) }"))
+	prog, _ := Compile("t.gs", []byte("func d(n) { if n == 0 { return 0 }; return d(n - 1) }"), testEnv)
 	m, _ := New(Options{MaxCallDepth: 10}).Load(prog)
 	if _, err := call(t, m, "d", Int(8)); err != nil {
 		t.Fatalf("depth 9: %v", err)

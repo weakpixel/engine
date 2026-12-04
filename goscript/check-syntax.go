@@ -21,7 +21,9 @@ func checkSyntax(f *ast.File, d *diags) {
 				d.errorf(decl.Pos(), "import is not supported: scripts reach the host through its bindings")
 				continue
 			case token.TYPE:
-				d.errorf(decl.Pos(), "type declarations are not supported yet")
+				for _, spec := range decl.Specs {
+					checkTypeSpec(spec.(*ast.TypeSpec), d)
+				}
 				continue
 			}
 			for _, spec := range decl.Specs {
@@ -29,7 +31,7 @@ func checkSyntax(f *ast.File, d *diags) {
 			}
 		case *ast.FuncDecl:
 			if decl.Recv != nil {
-				d.errorf(decl.Pos(), "methods are not supported yet")
+				checkReceiver(decl.Recv, d)
 			}
 			checkFuncType(decl.Type, d)
 			if decl.Body == nil {
@@ -55,8 +57,10 @@ func checkFuncType(t *ast.FuncType, d *diags) {
 		d.errorf(t.TypeParams.Pos(), "generics are not supported")
 	}
 	for _, field := range t.Params.List {
-		if _, ok := field.Type.(*ast.Ellipsis); ok {
-			d.errorf(field.Type.Pos(), "variadic parameters are not supported yet")
+		if ell, ok := field.Type.(*ast.Ellipsis); ok {
+			if ell.Elt != nil {
+				checkAnnotation(ell.Elt, d)
+			}
 			continue
 		}
 		checkAnnotation(field.Type, d)
@@ -68,16 +72,65 @@ func checkFuncType(t *ast.FuncType, d *diags) {
 	}
 }
 
+// checkTypeSpec accepts top-level struct types: `type T struct { A int }`.
+func checkTypeSpec(ts *ast.TypeSpec, d *diags) {
+	if ts.TypeParams != nil {
+		d.errorf(ts.TypeParams.Pos(), "generics are not supported")
+	}
+	if ts.Assign.IsValid() {
+		d.errorf(ts.Pos(), "type aliases are not supported")
+		return
+	}
+	st, ok := ts.Type.(*ast.StructType)
+	if !ok {
+		d.errorf(ts.Type.Pos(), "only struct types can be declared")
+		return
+	}
+	for _, f := range st.Fields.List {
+		if len(f.Names) == 0 {
+			d.errorf(f.Pos(), "embedded fields are not supported")
+			continue
+		}
+		if f.Tag != nil {
+			d.errorf(f.Tag.Pos(), "struct tags are not supported")
+		}
+		checkAnnotation(f.Type, d)
+	}
+}
+
+// checkReceiver accepts T or *T, named or not.
+func checkReceiver(recv *ast.FieldList, d *diags) {
+	if len(recv.List) != 1 || len(recv.List[0].Names) > 1 {
+		d.errorf(recv.Pos(), "a method has one receiver")
+		return
+	}
+	t := recv.List[0].Type
+	if star, ok := t.(*ast.StarExpr); ok {
+		t = star.X
+	}
+	if _, ok := t.(*ast.Ident); !ok {
+		d.errorf(t.Pos(), "method receiver must be a struct type name")
+	}
+}
+
 // checkAnnotation accepts the type annotations goscript can read: a name
-// (int, float, Vec2) or a qualified name (pkg.T).
+// (int, float, list, a struct or host type), *T, func(...) and the empty
+// interface. Which names exist is checked by the compiler.
 func checkAnnotation(t ast.Expr, d *diags) {
 	switch t := t.(type) {
-	case *ast.Ident:
+	case *ast.Ident, *ast.FuncType:
 		return
-	case *ast.SelectorExpr:
+	case *ast.StarExpr:
 		if _, ok := t.X.(*ast.Ident); ok {
 			return
 		}
+	case *ast.InterfaceType:
+		if len(t.Methods.List) == 0 {
+			return
+		}
+	case *ast.ArrayType, *ast.MapType:
+		d.errorf(t.Pos(), "unsupported type annotation: write list or dict")
+		return
 	}
 	d.errorf(t.Pos(), "unsupported type annotation: only a type name is allowed")
 }
@@ -107,28 +160,44 @@ func checkNode(n ast.Node, d *diags) bool {
 	case *ast.DeclStmt:
 		g := n.Decl.(*ast.GenDecl)
 		if g.Tok == token.TYPE {
-			d.errorf(n.Pos(), "type declarations are not supported yet")
+			d.errorf(n.Pos(), "local type declarations are not supported: declare types at top level")
 			return false
 		}
 		for _, spec := range g.Specs {
 			checkValueSpec(spec.(*ast.ValueSpec), d)
 		}
 		return false
-	case *ast.RangeStmt:
-		if n.Value != nil {
-			d.errorf(n.Value.Pos(), "range over an int has only one iteration variable")
-		}
 	case *ast.FuncLit:
-		d.errorf(n.Pos(), "function literals are not supported yet")
+		checkFuncType(n.Type, d)
+		ast.Inspect(n.Body, func(n ast.Node) bool { return checkNode(n, d) })
 		return false
 	case *ast.CompositeLit:
-		d.errorf(n.Pos(), "composite literals (list{...}, dict{...}, structs) are not supported yet")
+		if _, ok := n.Type.(*ast.Ident); !ok {
+			if n.Type == nil {
+				d.errorf(n.Pos(), "composite literal needs a type: list{...}, dict{...} or a struct type")
+			} else {
+				d.errorf(n.Type.Pos(), "composite literal type must be list, dict or a struct type")
+			}
+			return false
+		}
+		for _, el := range n.Elts {
+			if kv, ok := el.(*ast.KeyValueExpr); ok {
+				ast.Inspect(kv.Key, func(n ast.Node) bool { return checkNode(n, d) })
+				ast.Inspect(kv.Value, func(n ast.Node) bool { return checkNode(n, d) })
+				continue
+			}
+			ast.Inspect(el, func(n ast.Node) bool { return checkNode(n, d) })
+		}
 		return false
-	case *ast.IndexExpr, *ast.IndexListExpr, *ast.SliceExpr:
-		d.errorf(n.Pos(), "indexing is not supported yet")
+	case *ast.IndexListExpr:
+		d.errorf(n.Pos(), "generics are not supported")
 		return false
+	case *ast.SliceExpr:
+		if n.Slice3 {
+			d.errorf(n.Pos(), "3-index slices are not supported")
+		}
 	case *ast.SelectorExpr:
-		d.errorf(n.Pos(), "selectors (a.b) are not supported yet")
+		ast.Inspect(n.X, func(n ast.Node) bool { return checkNode(n, d) })
 		return false
 	case *ast.StarExpr:
 		d.errorf(n.Pos(), "pointers are not supported")
@@ -143,20 +212,18 @@ func checkNode(n ast.Node, d *diags) bool {
 		d.errorf(n.Pos(), "type expressions are not supported here")
 		return false
 	case *ast.Ellipsis:
-		d.errorf(n.Pos(), "... is not supported yet")
+		d.errorf(n.Pos(), "... is only allowed on the last parameter and in calls")
 		return false
 	case *ast.UnaryExpr:
 		switch n.Op {
 		case token.AND:
-			d.errorf(n.Pos(), "pointers are not supported")
-			return false
+			if _, ok := ast.Unparen(n.X).(*ast.CompositeLit); !ok {
+				d.errorf(n.Pos(), "pointers are not supported (& is only allowed on a struct literal)")
+				return false
+			}
 		case token.ARROW:
 			d.errorf(n.Pos(), "channels are not supported: scripts are single-threaded")
 			return false
-		}
-	case *ast.CallExpr:
-		if n.Ellipsis.IsValid() {
-			d.errorf(n.Ellipsis, "... is not supported yet")
 		}
 	case *ast.BasicLit:
 		if n.Kind == token.IMAG {

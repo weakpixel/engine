@@ -23,7 +23,7 @@ func mustPanic(t *testing.T, want string, f func()) {
 // output to out (nil: discard).
 func load(t *testing.T, src string, out *strings.Builder) *Module {
 	t.Helper()
-	prog, err := Compile("t.gs", []byte(src))
+	prog, err := Compile("t.gs", []byte(src), testEnv)
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
@@ -66,7 +66,7 @@ func formatValues(vs []Value) string {
 
 // compileErr compiles src and returns its error text ("" on success).
 func compileErr(src string) string {
-	_, err := Compile("t.gs", []byte(src))
+	_, err := Compile("t.gs", []byte(src), testEnv)
 	if err == nil {
 		return ""
 	}

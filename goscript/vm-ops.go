@@ -21,7 +21,15 @@ func isFloat(v Value) bool { return v.p == unsafe.Pointer(&scalarTags[KindFloat]
 func isBool(v Value) bool  { return v.p == unsafe.Pointer(&scalarTags[KindBool]) }
 
 func operandsMsg(op opcode, b, c Value) string {
-	return "operator " + opSymbols[op] + " not defined on " + b.Kind().String() + " and " + c.Kind().String()
+	return "operator " + opSymbols[op] + " not defined on " + kindName(b) + " and " + kindName(c)
+}
+
+// kindName names v's type for messages: host values by their type name.
+func kindName(v Value) string {
+	if v.kind() == KindHost {
+		return hostTypeOf(v).Name
+	}
+	return v.Kind().String()
 }
 
 // arith computes b op c for the binary arithmetic and bit operators. Two
@@ -30,6 +38,13 @@ func operandsMsg(op opcode, b, c Value) string {
 func arith(op opcode, b, c Value) (Value, string) {
 	if isInt(b) && isInt(c) {
 		return intArith(op, b.i(), c.i())
+	}
+	if b.kind() == KindHost || c.kind() == KindHost {
+		return hostArith(op, b, c)
+	}
+	if op == opAdd && b.kind() == KindString && c.kind() == KindString {
+		// Concatenation allocates, as in Go.
+		return String(b.str() + c.str()), ""
 	}
 	x, okb := b.Number()
 	y, okc := c.Number()
@@ -92,8 +107,53 @@ func intArith(op opcode, x, y int64) (Value, string) {
 	return Value{}, "unknown operator"
 }
 
+// hostOp maps the arithmetic opcodes a host type can implement. A switch,
+// not a map: this runs on every operator on a host value, and a map lookup
+// was a measurable part of BenchmarkParticles1000.
+func hostOp(op opcode) (Op, bool) {
+	switch op {
+	case opAdd:
+		return OpAdd, true
+	case opSub:
+		return OpSub, true
+	case opMul:
+		return OpMul, true
+	case opDiv:
+		return OpDiv, true
+	case opMod:
+		return OpMod, true
+	}
+	return 0, false
+}
+
+// hostArith asks the Binary hook of the host type of b (or else c).
+func hostArith(op opcode, b, c Value) (Value, string) {
+	hop, ok := hostOp(op)
+	t := hostTypeOf(b)
+	if b.kind() != KindHost {
+		t = hostTypeOf(c)
+	}
+	if !ok || t.Binary == nil {
+		return Value{}, operandsMsg(op, b, c)
+	}
+	v, err := t.Binary(hop, b, c)
+	if err != nil {
+		return Value{}, err.Error()
+	}
+	return v, ""
+}
+
 // unaryOp computes op b for -, ! and ^.
 func unaryOp(op opcode, b Value) (Value, string) {
+	if op == opNeg && b.kind() == KindHost {
+		if t := hostTypeOf(b); t.Binary != nil {
+			v, err := t.Binary(OpNeg, b, Value{})
+			if err != nil {
+				return Value{}, err.Error()
+			}
+			return v, ""
+		}
+	}
 	switch {
 	case op == opNeg && isInt(b):
 		return Int(-b.i()), ""

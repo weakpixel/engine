@@ -3,13 +3,14 @@ package goscript
 import (
 	"math"
 	"strconv"
+	"strings"
 	"unsafe"
 )
 
 // Kind is the dynamic type of a [Value].
 type Kind uint8
 
-// The kinds of milestone 1. The zero Value is KindNil.
+// The kinds of values. The zero Value is KindNil.
 const (
 	KindNil Kind = iota
 	KindBool
@@ -17,14 +18,22 @@ const (
 	KindFloat
 	KindString
 	KindFunc
+	KindList
+	KindDict
+	KindStruct // a script struct
+	KindHost   // a value of a host-defined [Type]
 	// kindBuiltin is a builtin function such as len or print. Scripts see
 	// it as a function; it never leaves the package.
 	kindBuiltin
+	// kindCell is the box of a local that a closure captures. It lives
+	// only in the register of that local and in closures' upvalues;
+	// scripts never see it.
+	kindCell
 
 	numKinds
 )
 
-var kindNames = [numKinds]string{"nil", "bool", "int", "float", "string", "func", "func"}
+var kindNames = [numKinds]string{"nil", "bool", "int", "float", "string", "func", "list", "dict", "struct", "host", "func", "cell"}
 
 // String returns the kind's name as scripts and error messages spell it.
 func (k Kind) String() string {
@@ -45,10 +54,14 @@ func (k Kind) String() string {
 //     (a static sentinel, so the GC ignores it) and u holds the bits.
 //   - string: p is the string's data pointer (or emptyString for ""), u the
 //     length. u's top bit is clear.
-//   - heap objects (functions): p points at the object, u is heapTag | kind.
+//   - inline host values: p points at the type's entry of hostTags, u holds
+//     the bits the host chose (a float32 vector, a packed color).
+//   - heap objects (functions, lists, dicts, structs, cells, host objects):
+//     p points at the object, u is heapTag | kind, plus the host type's
+//     index in bits 8 to 15 for host objects.
 //
-// Kind tells them apart in this order: p == nil, p inside scalarTags, u's top
-// bit.
+// Kind tells them apart in this order: p == nil, p inside scalarTags, p
+// inside hostTags, u's top bit; what is left is a string.
 type Value struct {
 	p unsafe.Pointer
 	u uint64
@@ -109,6 +122,8 @@ func builtinValue(id builtinID) Value { return scalar(kindBuiltin, uint64(id)) }
 
 func funcValue(f *Func) Value { return Value{p: unsafe.Pointer(f), u: heapTag | uint64(KindFunc)} }
 
+func heapValue(p unsafe.Pointer, k Kind) Value { return Value{p: p, u: heapTag | uint64(k)} }
+
 // Kind returns v's dynamic type. Builtin functions report KindFunc.
 func (v Value) Kind() Kind {
 	k := v.kind()
@@ -126,8 +141,11 @@ func (v Value) kind() Kind {
 	if k, ok := scalarKind(v.p); ok {
 		return k
 	}
+	if _, ok := hostTagIndex(v.p); ok {
+		return KindHost
+	}
 	if v.u&heapTag != 0 {
-		return Kind(v.u &^ heapTag)
+		return Kind(v.u & 0xFF)
 	}
 	return KindString
 }
@@ -198,8 +216,16 @@ func (v Value) f() float64 { return math.Float64frombits(v.u) }
 
 // String formats v the way the script builtin print does: nil, true/false,
 // Go's formatting of int64 and float64 ('g', shortest), strings as they are,
-// and functions as func.
+// functions as func name, lists as [a b], dicts as map[k:v], structs as
+// T{F: v}, host values by their type's String. It allocates.
 func (v Value) String() string {
+	var b strings.Builder
+	formatValue(&b, v, 0)
+	return b.String()
+}
+
+// scalarString formats the kinds that have no elements.
+func (v Value) scalarString() string {
 	switch v.kind() {
 	case KindNil:
 		return "nil"
@@ -215,7 +241,7 @@ func (v Value) String() string {
 	case KindString:
 		return v.str()
 	case KindFunc:
-		return "func " + v.fn().proto.name
+		return "func " + v.fn().Name()
 	case kindBuiltin:
 		return "func " + builtinID(v.u).String()
 	}
@@ -242,6 +268,12 @@ func Equal(a, b Value) bool {
 		return a.f() == b.f() // NaN != NaN, -0 == +0, as in Go
 	case KindString:
 		return a.u == b.u && (a.p == b.p || a.str() == b.str())
+	case KindHost:
+		if t := hostTypeOf(a); a.p == b.p && t.Equal != nil {
+			return t.Equal(a, b)
+		}
 	}
+	// Bools, ints, builtins and inline host values compare by bits; heap
+	// objects (lists, dicts, structs, functions) by identity.
 	return a.p == b.p && a.u == b.u
 }

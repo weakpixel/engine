@@ -3,8 +3,10 @@
 // compiled to bytecode and run on a register VM.
 //
 // A script file is valid Go syntax without a package clause and without
-// imports. It holds top-level var, const and func declarations; parameters
-// and variables need no types:
+// imports. It holds top-level var, const, struct type and func
+// declarations; parameters and variables need no types, and a type, where
+// written, is checked at run time. Lists and dicts are written list{1, 2}
+// and dict{"k": v}:
 //
 //	const limit = 100
 //
@@ -21,9 +23,16 @@
 // Use it in three steps: [Compile] turns source into an immutable [Program],
 // [VM.Load] instantiates a [Module] (its globals) and runs the top-level
 // initializers, and [Module.Func] looks up a function to call with
-// [Func.Call]. Calls, arithmetic, loops and recursion allocate nothing once
-// the VM's register file has grown to the deepest call; that is the point of
-// the package, so it can run inside a game tick.
+// [Func.Call]. Calls, arithmetic, loops, recursion and access to existing
+// lists, dicts and structs allocate nothing once the VM's register file has
+// grown to the deepest call; that is the point of the package, so it can run
+// inside a game tick. [Options.Budget] stops a runaway script.
+//
+// The host decides what scripts can reach: it registers functions
+// ([Env.Func], called with a [Call] that aliases the VM's registers) and
+// value types ([Env.Type]: inline types such as a vector kept in 64 bits, or
+// heap types wrapping a Go pointer) in an [Env] passed to [Compile]. Host
+// functions may call script functions back. See the package example.
 //
 // The package depends on the standard library only (go/parser parses the
 // source) and knows nothing about the engine; the engine integration lives

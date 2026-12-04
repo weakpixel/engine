@@ -59,6 +59,19 @@ func (fs *funcState) expr(e ast.Expr, dst int) {
 		if dst != base {
 			fs.emit(abc(opMove, dst, base, 0))
 		}
+	case *ast.FuncLit:
+		fs.funcLit(e, dst)
+	case *ast.CompositeLit:
+		fs.compositeLit(e, dst)
+	case *ast.IndexExpr:
+		obj := fs.reg(e.X)
+		key := fs.rk(e.Index)
+		fs.setPos(e.Lbrack)
+		fs.emit(abc(opGetIndex, dst, obj, key))
+	case *ast.SliceExpr:
+		fs.sliceExpr(e, dst)
+	case *ast.SelectorExpr:
+		fs.selector(e, dst)
 	case *ast.BasicLit:
 		// constOf handles every valid literal; this one had an error,
 		// already reported.
@@ -72,26 +85,52 @@ func (fs *funcState) ident(id *ast.Ident, dst int) {
 		fs.c.d.errorf(id.Pos(), "cannot use _ as value")
 		return
 	}
-	sym := fs.sc.lookup(id.Name)
+	sym := fs.lookup(id.Name)
 	if sym == nil {
+		if env := fs.c.env; env != nil {
+			if f := env.funcs[id.Name]; f != nil {
+				fs.emit(abx(opLoadK, dst, fs.constIndex(funcValue(f))))
+				return
+			}
+			if env.namespaces[id.Name] {
+				fs.c.d.errorf(id.Pos(), "use of namespace %s without a member", id.Name)
+				return
+			}
+		}
 		fs.c.d.errorf(id.Pos(), "undefined: %s", id.Name)
 		return
 	}
 	switch sym.kind {
-	case symLocal:
-		if sym.reg != dst {
-			fs.emit(abc(opMove, dst, sym.reg, 0))
-		}
-	case symGlobal:
-		fs.refs[sym.global] = true
-		fs.emit(abx(opGetGlobal, dst, sym.global))
+	case symLocal, symUpval, symGlobal:
+		fs.loadSym(sym, dst)
 	case symNil:
 		fs.emit(abc(opLoadNil, dst, 0, 0))
 	case symBuiltin:
 		fs.emit(abx(opLoadK, dst, fs.constIndex(builtinValue(sym.builtin))))
+	case symType:
+		fs.c.d.errorf(id.Pos(), "%s is a type, not a value", id.Name)
 	case symConst:
 		// A const whose value failed to resolve; the error is reported.
 	}
+}
+
+// selector compiles ns.Name (a host function) or x.f (a field).
+func (fs *funcState) selector(e *ast.SelectorExpr, dst int) {
+	if ns := fs.namespaceOf(e); ns != "" {
+		f := fs.c.env.funcs[ns+"."+e.Sel.Name]
+		if f == nil {
+			fs.c.d.errorf(e.Sel.Pos(), "undefined: %s.%s", ns, e.Sel.Name)
+			return
+		}
+		fs.emit(abx(opLoadK, dst, fs.constIndex(funcValue(f))))
+		return
+	}
+	if !fs.checkMemberName(e.Sel) {
+		return
+	}
+	obj := fs.reg(e.X)
+	fs.setPos(e.Sel.Pos())
+	fs.emit(abc(opGetField, dst, obj, fs.nameRef(e.Sel.Name)))
 }
 
 // rk returns an RK operand for e: a constant index (from rkConst on) for a
@@ -105,10 +144,11 @@ func (fs *funcState) rk(e ast.Expr) int {
 	return fs.reg(e)
 }
 
-// reg returns a register holding e: a local's own register, or a temporary.
+// reg returns a register holding e: a plain local's own register, or a
+// temporary.
 func (fs *funcState) reg(e ast.Expr) int {
 	if id, ok := ast.Unparen(e).(*ast.Ident); ok {
-		if sym := fs.sc.lookup(id.Name); sym != nil && sym.kind == symLocal {
+		if sym := fs.lookup(id.Name); sym != nil && sym.kind == symLocal && !sym.boxed {
 			return sym.reg
 		}
 	}
@@ -172,6 +212,14 @@ func (fs *funcState) unary(e *ast.UnaryExpr, dst int) {
 		// +x is x; the runtime does not check that x is a number.
 		fs.expr(e.X, dst)
 		return
+	case token.AND:
+		// &T{...} is T{...}: struct values are references already.
+		if lit, ok := ast.Unparen(e.X).(*ast.CompositeLit); ok {
+			fs.compositeLit(lit, dst)
+			return
+		}
+		fs.c.d.errorf(e.Pos(), "& is only allowed on a struct literal")
+		return
 	case token.SUB:
 		op = opNeg
 	case token.NOT:
@@ -211,24 +259,44 @@ func (fs *funcState) logical(e *ast.BinaryExpr, dst int) {
 // there, and the results land there. want is the number of results to keep
 // (exactly), resultsVar or resultsDiscard. freeReg is left at base+1, so
 // the caller decides how many result registers to keep.
+//
+// A method call x.M(args) loads the method and the receiver x into base
+// and base+1, so the receiver is argument 0.
 func (fs *funcState) call(e *ast.CallExpr, want int) int {
 	base := fs.alloc()
-	fs.expr(e.Fun, base)
 	nargs := len(e.Args)
+	if sel, ok := ast.Unparen(e.Fun).(*ast.SelectorExpr); ok && fs.isMethodCall(sel) {
+		fs.alloc() // base+1: the receiver
+		obj := fs.reg(sel.X)
+		fs.setPos(sel.Sel.Pos())
+		fs.emit(abc(opMethod, base, obj, fs.nameRef(sel.Sel.Name)))
+		fs.freeReg = base + 2
+		nargs++
+	} else {
+		fs.expr(e.Fun, base)
+	}
 	var inner *ast.CallExpr
-	if nargs == 1 {
+	if len(e.Args) == 1 && !e.Ellipsis.IsValid() {
 		inner, _ = ast.Unparen(e.Args[0]).(*ast.CallExpr)
 	}
-	if inner != nil {
+	switch {
+	case inner != nil:
 		// f(g()): pass all of g's results, as Go does for a multi-value
 		// g. The count is only known at run time.
 		fs.call(inner, resultsVar)
 		nargs = argsVar
-	} else {
+	default:
+		last := -1
 		for _, arg := range e.Args {
-			fs.exprNew(arg)
+			last = fs.exprNew(arg)
 		}
-		if nargs >= argsVar {
+		if e.Ellipsis.IsValid() && last >= 0 {
+			// f(xs...): spread the list over the registers from last
+			// on; the count is only known at run time.
+			fs.setPos(e.Ellipsis)
+			fs.emit(abc(opUnpack, last, 0, 0))
+			nargs = argsVar
+		} else if nargs >= argsVar-1 {
 			fs.c.d.errorf(e.Pos(), "too many arguments")
 		}
 	}
@@ -237,3 +305,161 @@ func (fs *funcState) call(e *ast.CallExpr, want int) int {
 	fs.freeReg = base + 1
 	return base
 }
+
+// isMethodCall reports whether calling sel needs a receiver: a method name
+// of some struct or host type, not a namespace member or a field holding a
+// function.
+func (fs *funcState) isMethodCall(sel *ast.SelectorExpr) bool {
+	if fs.namespaceOf(sel) != "" {
+		return false
+	}
+	return fs.c.methodNames[sel.Sel.Name]
+}
+
+// funcLit compiles a function literal into a closure in dst.
+func (fs *funcState) funcLit(e *ast.FuncLit, dst int) {
+	child := newFuncState(fs.c, "func", nil)
+	child.sc.parent = fs.sc
+	child.parent = fs
+	child.refs = fs.refs
+	child.p.name = fs.p.name + ".func" + itoaInt(len(fs.p.protos)+1)
+	child.captured = fs.captured
+	for id := range findCaptures(e.Type.Params, nil, e.Body) {
+		child.captured[id] = true
+	}
+	outer := fs.c.funcPos
+	fs.c.funcPos = e.Pos()
+	child.setPos(e.Pos())
+	child.body(e.Type, e.Body)
+	fs.c.funcPos = outer
+	idx := len(fs.p.protos)
+	fs.p.protos = append(fs.p.protos, child.p)
+	fs.setPos(e.Pos())
+	fs.emit(abx(opClosure, dst, idx))
+}
+
+// compositeLit compiles list{...}, dict{k: v} and T{...}.
+func (fs *funcState) compositeLit(e *ast.CompositeLit, dst int) {
+	id, ok := e.Type.(*ast.Ident)
+	if !ok {
+		fs.c.d.errorf(e.Pos(), "composite literal needs a type: list{...}, dict{...} or a struct type")
+		return
+	}
+	switch {
+	case id.Name == "list" && fs.lookup("list") == nil:
+		fs.listLit(e, dst)
+	case id.Name == "dict" && fs.lookup("dict") == nil:
+		fs.dictLit(e, dst)
+	default:
+		sym := fs.lookup(id.Name)
+		if sym == nil || sym.kind != symType {
+			fs.c.d.errorf(id.Pos(), "%s is not a struct type (use list{...} or dict{...})", id.Name)
+			return
+		}
+		fs.structLit(e, sym.st, dst)
+	}
+}
+
+// listChunk is how many items one opListAppend takes from registers.
+const listChunk = 32
+
+func (fs *funcState) listLit(e *ast.CompositeLit, dst int) {
+	fs.emit(abc(opNewList, dst, min(len(e.Elts), 255), 0))
+	for start := 0; start < len(e.Elts); start += listChunk {
+		mark := fs.freeReg
+		first := fs.freeReg
+		chunk := e.Elts[start:min(start+listChunk, len(e.Elts))]
+		for _, el := range chunk {
+			if kv, ok := el.(*ast.KeyValueExpr); ok {
+				fs.c.d.errorf(kv.Pos(), "list literal elements have no keys")
+				continue
+			}
+			fs.expr(el, fs.alloc())
+		}
+		fs.setPos(e.Lbrace)
+		fs.emit(abc(opListAppend, dst, first, len(chunk)))
+		fs.freeReg = mark
+	}
+}
+
+func (fs *funcState) dictLit(e *ast.CompositeLit, dst int) {
+	fs.emit(abc(opNewDict, dst, 0, 0))
+	for _, el := range e.Elts {
+		kv, ok := el.(*ast.KeyValueExpr)
+		if !ok {
+			fs.c.d.errorf(el.Pos(), "dict literal elements need a key: dict{key: value}")
+			continue
+		}
+		mark := fs.freeReg
+		k := fs.rk(kv.Key)
+		v := fs.rk(kv.Value)
+		fs.setPos(kv.Colon)
+		fs.emit(abc(opSetIndex, dst, k, v))
+		fs.freeReg = mark
+	}
+}
+
+func (fs *funcState) structLit(e *ast.CompositeLit, st *structType, dst int) {
+	fs.emit(abx(opNewStruct, dst, fs.structIndex(st)))
+	keyed := len(e.Elts) > 0
+	for _, el := range e.Elts {
+		if _, ok := el.(*ast.KeyValueExpr); !ok {
+			keyed = false
+		}
+	}
+	if !keyed && len(e.Elts) > 0 && len(e.Elts) != len(st.fields) {
+		fs.c.d.errorf(e.Pos(), "too few values in struct literal of type %s (or mix of keyed and positional values)", st.name)
+		return
+	}
+	for i, el := range e.Elts {
+		var name string
+		var val ast.Expr
+		if kv, ok := el.(*ast.KeyValueExpr); ok && keyed {
+			key, ok := kv.Key.(*ast.Ident)
+			if !ok || slotOf(st, key.Name) < 0 {
+				fs.c.d.errorf(kv.Key.Pos(), "unknown field %s in struct literal of type %s", exprString(kv.Key), st.name)
+				continue
+			}
+			name, val = key.Name, kv.Value
+		} else {
+			name, val = st.fields[i].name, el
+		}
+		mark := fs.freeReg
+		v := fs.rk(val)
+		fs.setPos(val.Pos())
+		fs.emit(abc(opSetField, dst, v, fs.nameRef(name)))
+		fs.freeReg = mark
+	}
+}
+
+func slotOf(st *structType, name string) int {
+	for i, f := range st.fields {
+		if f.name == name {
+			return i
+		}
+	}
+	return -1
+}
+
+// sliceExpr compiles x[lo:hi] with two consecutive registers for the
+// bounds (nil when omitted).
+func (fs *funcState) sliceExpr(e *ast.SliceExpr, dst int) {
+	if e.Slice3 {
+		fs.c.d.errorf(e.Pos(), "3-index slices are not supported")
+		return
+	}
+	obj := fs.reg(e.X)
+	bounds := fs.alloc()
+	fs.alloc()
+	for i, b := range []ast.Expr{e.Low, e.High} {
+		if b == nil {
+			fs.emit(abc(opLoadNil, bounds+i, 0, 0))
+		} else {
+			fs.expr(b, bounds+i)
+		}
+	}
+	fs.setPos(e.Lbrack)
+	fs.emit(abc(opSlice, dst, obj, bounds))
+}
+
+func itoaInt(i int) string { return Int(int64(i)).String() }
