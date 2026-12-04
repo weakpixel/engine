@@ -30,7 +30,7 @@ Other modules build on the engine and are not part of this repository: the Lua b
 Nothing here imports them, and the guides do not name the demos: they use neutral sample names (`TestDocsDoNotNameExamples` in `internal/deps`) and tests use generated test data (`testdata/assets`, a small asset library drawn in code, and `testdata/gametypes`).
 
 The module boundary does not keep Ebiten out of the headless packages, so the package rules below are enforced by `internal/deps` (`go test ./internal/deps/`):
-`ecs`, `ecs/system`, `god`, `xmath`, `tools/internal/mcp` and `internal/marker` have only standard-library dependencies (`xmath` not even `ecs`, `tools/internal/mcp` and `marker` no weakpixel package), `internal/shaderparam` adds `internal/marker` to that, and `asset/library`, `input`, `gfx`, `anim/animfile`, `sheetfile`, `particles/fxfile`, `tiled` and the tools (`tools/wpix`, `tools/wpix/cmd` and every package under `tools/internal`) have no Ebiten dependency.
+`ecs`, `ecs/system`, `god`, `xmath`, `goscript`, `tools/internal/mcp` and `internal/marker` have only standard-library dependencies (`xmath` not even `ecs`, `tools/internal/mcp` and `marker` no weakpixel package), `internal/shaderparam` adds `internal/marker` to that, and `asset/library`, `input`, `gfx`, `anim/animfile`, `sheetfile`, `particles/fxfile`, `tiled` and the tools (`tools/wpix`, `tools/wpix/cmd` and every package under `tools/internal`) have no Ebiten dependency.
 
 ## Root packages
 
@@ -38,6 +38,7 @@ The module boundary does not keep Ebiten out of the headless packages, so the pa
 | --- | --- | --- |
 | `ecs` (module `github.com/weakpixel/ecs`) | stdlib | `World`, entities, components, views, queries, resources. Design: [ECS design](https://github.com/weakpixel/ecs/blob/main/doc/design.md) |
 | `xmath` | stdlib | Float32 game math: `Vec2`, `Rect`, `Mat3`, geometry (rays, segments, circles, polygons), seeded `Rand`, noise, interpolation, angles, smoothing, easing. Imports nothing from this module, `ecs` does not import it, and `gfx` aliases its vector and rectangle types (`internal/deps` checks the stdlib-only rule). Guide: [math.md](../guide/engine/math.md) |
+| `goscript` | stdlib | The goscript language core: parser front end (`go/parser`), compiler and register VM. Knows nothing about the engine; `internal/deps` keeps it on the standard library. Design: [goscript.md](goscript.md) |
 | `ecs/system` (module `github.com/weakpixel/ecs`) | `ecs` | `Schedule`, `Context`, `Commands`, the `Events` queues. Not part of `World`: `ecs` has no system concept |
 | `god` | `ecs` (the module), stdlib | Registered Game Object schemas, `TypeSchema`, JSON (de)serialization, `AssetResolver` |
 | `project` | stdlib | Loads `.weakpixel.json` for the tools (`wpix gen`, `wpix doc`, `wpix mcp`, `wpix-editor`) and for editor hosts in other modules; `internal/deps` keeps it on the standard library |

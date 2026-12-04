@@ -106,6 +106,12 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "xmath may depend on nothing but the standard library",
 		},
 		{
+			name:    "the goscript language core uses the standard library only",
+			pkgs:    []string{"goscript"},
+			allowed: func(dep string) bool { return false },
+			reason:  "goscript is the standalone-ready language core (parser, compiler, VM) and may depend on nothing but the standard library; the engine integration belongs in another package",
+		},
+		{
 			name: "headless engine packages and tools do not import Ebiten",
 			pkgs: []string{
 				"xmath", "asset/library", "assetkind", "input", "gfx", "anim/animfile", "sheetfile", "tiled",

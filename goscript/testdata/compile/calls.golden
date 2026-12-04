@@ -1,0 +1,48 @@
+func init params=0 registers=2
+   0 GETGLOBAL R0 G2(sum)           ; 2:13
+   1 LOADK     R1 K(4)              ; 2:17
+   2 CALL      R0 args=1 want=1     ; 2:16
+   3 SETGLOBAL R0 G0(total)         ; 2:16
+   4 LOADK     R0 K(0)              ; 3:5
+   5 SETGLOBAL R0 G1(counter)       ; 3:5
+   6 RETURN    R0 n=0               ; 3:5
+func sum params=1 registers=5
+   0 LOADK     R1 K(0)              ; 6:7
+   1 MOVE      R2 R0                ; 7:17
+   2 RANGEINIT R2                   ; 7:2
+   3 JMP       -> 5                 ; 7:2
+   4 ADD       R1 R1 R4             ; 8:5
+   5 RANGELOOP R2 -> 4              ; 7:2
+   6 RETURN    R1 n=1               ; 10:2
+   7 RETURN    R0 n=0               ; 11:1
+func pair params=0 registers=2
+   0 LOADK     R0 K(1)              ; 13:22
+   1 LOADK     R1 K(2)              ; 13:25
+   2 RETURN    R0 n=2               ; 13:15
+   3 RETURN    R0 n=0               ; 13:27
+func spread params=0 registers=2
+   0 LOADK     R0 K(func max)       ; 16:9
+   1 GETGLOBAL R1 G3(pair)          ; 16:13
+   2 CALL      R1 args=0 want=var   ; 16:17
+   3 CALL      R0 args=var want=var ; 16:12
+   4 RETURN    R0 n=var             ; 16:2
+   5 RETURN    R0 n=0               ; 17:1
+func forward params=0 registers=1
+   0 GETGLOBAL R0 G3(pair)          ; 20:9
+   1 CALL      R0 args=0 want=var   ; 20:13
+   2 RETURN    R0 n=var             ; 20:2
+   3 RETURN    R0 n=0               ; 21:1
+func init params=0 registers=5
+   0 GETGLOBAL R2 G3(pair)          ; 24:10
+   1 CALL      R2 args=0 want=2     ; 24:14
+   2 MOVE      R0 R2                ; 24:14
+   3 MOVE      R1 R3                ; 24:14
+   4 ADD       R2 R0 R1             ; 25:15
+   5 GETGLOBAL R3 G1(counter)       ; 25:10
+   6 ADD       R3 R3 R2             ; 25:10
+   7 SETGLOBAL R3 G1(counter)       ; 25:10
+   8 LOADK     R2 K(func print)     ; 26:2
+   9 GETGLOBAL R3 G1(counter)       ; 26:8
+  10 GETGLOBAL R4 G0(total)         ; 26:17
+  11 CALL      R2 args=2 want=discard ; 26:7
+  12 RETURN    R0 n=0               ; 27:1
