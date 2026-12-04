@@ -116,7 +116,7 @@ type impactKey struct {
 
 // NewSystem creates w's collision.System with cfg.Collision and returns the
 // physics system that drives it. Use it instead of collision.NewSystem, not
-// with it.
+// with it. With game.Engine, add it to a stage with game.Wrap.
 //
 // Panics with "collision: Space already has a system" when w already has a
 // collision or physics system, and "physics: negative Substeps" or

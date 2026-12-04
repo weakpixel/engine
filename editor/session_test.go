@@ -12,7 +12,6 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
@@ -424,7 +423,7 @@ func TestPlayStop(t *testing.T) {
 	// A game system that moves a, deletes b and spawns an entity per tick.
 	runs := 0
 	var spawned []ecs.Entity
-	f.e.AddSystem(game.StageSimulate, func(ctx *system.Context) {
+	f.e.AddSystem(game.StageSimulate, func(ctx *game.Context) {
 		runs++
 		if en, ok := f.s.Entity("a"); ok && w.IsAlive(en) {
 			ecs.GetComp[gfx.Transform](w, en).Pos.X += 1
@@ -705,7 +704,7 @@ func TestOpenAtSwitchesLevel(t *testing.T) {
 	f := newFixture(t, Config{OnReset: func(*game.Engine) { resets++ }})
 	w := f.e.World()
 	var spawned ecs.Entity
-	f.e.AddSystem(game.StageSimulate, func(ctx *system.Context) {
+	f.e.AddSystem(game.StageSimulate, func(ctx *game.Context) {
 		if spawned == (ecs.Entity{}) {
 			spawned = w.NewEntity(gfx.Transform{})
 		}

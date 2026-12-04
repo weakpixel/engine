@@ -34,7 +34,7 @@ type Config struct {
 type System struct{ space *Space }
 
 // NewSystem configures w's Space with cfg and returns the system that
-// updates it.
+// updates it. With game.Engine, add it to a stage with game.Wrap.
 //
 // Panics with "collision: Space already has a system" when called twice for
 // one World.

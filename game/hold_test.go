@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tween"
 )
@@ -14,10 +13,10 @@ type stageCounts struct{ input, simulate, camera, post int }
 
 func countStages(e *Engine) *stageCounts {
 	c := &stageCounts{}
-	e.AddSystem(StageInput, func(*system.Context) { c.input++ })
-	e.AddSystem(StageSimulate, func(*system.Context) { c.simulate++ })
-	e.AddSystem(StageCamera, func(*system.Context) { c.camera++ })
-	e.AddSystem(StagePost, func(*system.Context) { c.post++ })
+	e.AddSystem(StageInput, func(*Context) { c.input++ })
+	e.AddSystem(StageSimulate, func(*Context) { c.simulate++ })
+	e.AddSystem(StageCamera, func(*Context) { c.camera++ })
+	e.AddSystem(StagePost, func(*Context) { c.post++ })
 	return c
 }
 

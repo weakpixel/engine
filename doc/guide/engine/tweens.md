@@ -19,11 +19,11 @@ Tweens are not components. A `tween.Tweens` resource owns every running tween, i
 
 ## Starting a tween
 
-`game.Engine` creates the `Tweens`, publishes it as a World resource and returns it from `Engine.Tweens()`. A system gets it from the World:
+`game.Engine` creates the `Tweens`, publishes it as a World resource and returns it from `Engine.Tweens()`. A game system gets it as `ctx.Engine.Tweens()`; any other system gets it from the World (`ecs.GetResource[tween.Tweens](w)`):
 
 ```go
-func hitSystem(ctx *system.Context) {
-	tw := ecs.GetResource[tween.Tweens](ctx.World)
+func hitSystem(ctx *game.Context) {
+	tw := ctx.Engine.Tweens()
 	tween.To(tw, enemy, tween.Pos, gfx.Vec2{X: 120, Y: 40}, 0.4).Ease(tween.OutBack)
 }
 ```

@@ -17,7 +17,7 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 
 ### Lua (module `github.com/weakpixel/contrib/lua`)
 
-Lua scripting is an add-on module in the [weakpixel/contrib](https://github.com/weakpixel/contrib/tree/main/lua) repository, not part of this one. It runs Lua systems on the Game Object schemas (`god`) through [`Engine.AddRunner`](guide/engine/engine.md). Its guide is in the [lua folder](https://github.com/weakpixel/contrib/blob/main/lua/README.md).
+Lua scripting is an add-on module in the [weakpixel/contrib](https://github.com/weakpixel/contrib/tree/main/lua) repository, not part of this one. It runs Lua systems on the Game Object schemas (`god`), added to an Engine stage with [`game.Wrap`](guide/engine/engine.md#game-systems). Its guide is in the [lua folder](https://github.com/weakpixel/contrib/blob/main/lua/README.md).
 
 ### Engine Runtime (Ebiten)
 

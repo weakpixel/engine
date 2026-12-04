@@ -5,7 +5,6 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
@@ -56,7 +55,7 @@ func TestDoorToLevel(t *testing.T) {
 	e, _ := newEngine(t, game.Config{Library: lib}, nil, "")
 	rooms, hero := SetUpRooms(e)
 	walking := false
-	e.AddSystem(game.StageSimulate, func(*system.Context) {
+	e.AddSystem(game.StageSimulate, func(*game.Context) {
 		if walking {
 			ecs.GetComp[gfx.Transform](e.World(), hero).Pos.X += 4
 		}

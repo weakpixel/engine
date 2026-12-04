@@ -45,61 +45,74 @@ func modeOf(st Stage, toolPaused, starting, held bool) runMode {
 // rebuildActive), so a tick costs one switch per stage and allocates
 // nothing. The mode is read when the stage runs, not once per tick, so a
 // Hold taken in an earlier stage applies to StageSimulate of the same tick.
+//
+// The engine runners get the schedule's system.Context; the game's runners
+// get a game Context with their scene.
 type stageRunner struct {
 	e      *Engine
 	st     Stage
 	engine []system.Runner
-	// real is the stage's context with the unscaled delta, for the runners
-	// of a PauseTime scene and above. It lives here, not on the stack:
-	// passed to an interface method, a local copy would escape and
+	// ctx is the game Context of the stage, with the scaled delta. real and
+	// realSys are the game and ECS contexts with the unscaled delta, for
+	// the runners of a PauseTime scene and above. They live here, not on
+	// the stack: passed to an interface method, a local would escape and
 	// allocate every tick.
-	real system.Context
+	ctx     Context
+	real    Context
+	realSys system.Context
 }
 
 // Init initializes the engine runners, then the root's runners, in order.
 // The schedule only knows the stageRunner; scenes initialize their runners
 // when pushed.
-func (r *stageRunner) Init(ctx *system.Context) {
+func (r *stageRunner) Init(sys *system.Context) {
 	for _, er := range r.engine {
 		if in, ok := er.(system.Initializer); ok {
-			in.Init(ctx)
+			in.Init(sys)
 		}
 	}
+	r.e.fillContext(&r.ctx, sys)
+	r.ctx.Scene = r.e.root
 	for _, sr := range r.e.root.runners[r.st] {
-		if in, ok := sr.(system.Initializer); ok {
-			in.Init(ctx)
+		if in, ok := sr.(Initializer); ok {
+			in.Init(&r.ctx)
 		}
 	}
 }
 
-func (r *stageRunner) Run(ctx *system.Context) {
+func (r *stageRunner) Run(sys *system.Context) {
 	e := r.e
 	switch modeOf(r.st, e.toolPaused, e.starting, e.holds > 0) {
 	case runNone:
 	case runEngine:
 		for _, er := range r.engine {
-			er.Run(ctx)
+			er.Run(sys)
 		}
 	case runEdit:
-		r.runScenes(ctx, e.editing[r.st], e.realEditFrom[r.st])
+		r.runScenes(sys, e.editing[r.st], e.editingScene[r.st], e.realEditFrom[r.st])
 	default:
 		for _, er := range r.engine {
-			er.Run(ctx)
+			er.Run(sys)
 		}
-		r.runScenes(ctx, e.active[r.st], e.realFrom[r.st])
+		r.runScenes(sys, e.active[r.st], e.activeScene[r.st], e.realFrom[r.st])
 	}
 }
 
-// runScenes runs rs; from the index from on, the runners see the unscaled
-// tick (a PauseTime scene and those above it).
-func (r *stageRunner) runScenes(ctx *system.Context, rs []system.Runner, from int) {
+// runScenes runs rs, each with its scene from scenes; from the index from
+// on, the runners see the unscaled tick (a PauseTime scene and those above
+// it).
+func (r *stageRunner) runScenes(sys *system.Context, rs []Runner, scenes []*Scene, from int) {
+	ctx := &r.ctx
+	r.e.fillContext(ctx, sys)
 	for i, sr := range rs {
 		if i == from {
-			// A copy: the stage's own ctx keeps the scaled delta.
-			r.real = *ctx
-			r.real.Time.Delta = r.e.clock.Unscaled
+			// Copies: the stage's own contexts keep the scaled delta.
+			r.realSys = *sys
+			r.realSys.Time.Delta = r.e.clock.Unscaled
+			r.e.fillContext(&r.real, &r.realSys)
 			ctx = &r.real
 		}
+		ctx.Scene = scenes[i]
 		sr.Run(ctx)
 	}
 }

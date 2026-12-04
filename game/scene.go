@@ -5,7 +5,6 @@ import (
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/tilemap"
 )
 
@@ -49,7 +48,7 @@ type Scene struct {
 	name string
 	opts SceneOptions
 
-	runners [numStages][]system.Runner
+	runners [numStages][]Runner
 	// pushed is set when the scene is first pushed (the root: at the first
 	// Update); its systems are fixed from then on.
 	pushed bool
@@ -81,8 +80,8 @@ func (s *Scene) Options() SceneOptions { return s.opts }
 // Panics with "game: AddSystem after the scene was pushed" once the scene
 // has been pushed, with "game: invalid stage" for an unknown stage and with
 // "game: nil system".
-func (s *Scene) AddSystem(st Stage, sys ...system.System) {
-	runners := make([]system.Runner, len(sys))
+func (s *Scene) AddSystem(st Stage, sys ...System) {
+	runners := make([]Runner, len(sys))
 	for i, fn := range sys {
 		if fn == nil {
 			panicf("nil system")
@@ -92,12 +91,13 @@ func (s *Scene) AddSystem(st Stage, sys ...system.System) {
 	s.AddRunner(st, runners...)
 }
 
-// AddRunner is like [Scene.AddSystem] for [system.Runner] values. A runner
-// that implements system.Initializer is initialized when the scene is first
-// pushed, once per Scene value.
+// AddRunner is like [Scene.AddSystem] for [Runner] values. A runner that
+// implements [Initializer] is initialized when the scene is first pushed,
+// once per Scene value. Add a system.Runner (an engine package's system, a
+// Lua system) with [Wrap].
 //
 // Panics like [Scene.AddSystem].
-func (s *Scene) AddRunner(st Stage, runners ...system.Runner) {
+func (s *Scene) AddRunner(st Stage, runners ...Runner) {
 	if s.pushed {
 		panicf("AddSystem after the scene was pushed")
 	}

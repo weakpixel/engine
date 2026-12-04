@@ -10,7 +10,7 @@ var (
 )
 
 sys := collision.NewSystem(e.World(), collision.Config{})
-e.AddRunner(game.StageSimulate, mover, sys, pickups) // after the moves, before the readers
+e.AddRunner(game.StageSimulate, mover, game.Wrap(sys), pickups) // after the moves, before the readers
 
 hero := e.World().NewEntity(gfx.Transform{Pos: start},
 	collision.Collider{Size: gfx.Vec2{X: 8, Y: 13}, Offset: gfx.Vec2{X: -4, Y: -13},
@@ -92,7 +92,7 @@ By default there is no `Stay` event: "still touching" is `SpaceOf(w).Contacts(e)
 
 ## The Space and the System
 
-`collision.SpaceOf(w)` returns the World's `Space` resource (created on first use), shared by game systems, physics and the debug overlay. `NewSystem(w, cfg)` configures it and returns the `System` (a `system.Runner`) that updates it: place it where the tick's moves are done, usually at the end of `StageSimulate`. Readers that run after it see its events in the same tick.
+`collision.SpaceOf(w)` returns the World's `Space` resource (created on first use), shared by game systems, physics and the debug overlay. `NewSystem(w, cfg)` configures it and returns the `System` (a `system.Runner`; add it to an Engine stage with `game.Wrap`) that updates it: place it where the tick's moves are done, usually at the end of `StageSimulate`. Readers that run after it see its events in the same tick.
 
 | `Config` field | Default | |
 | --- | --- | --- |

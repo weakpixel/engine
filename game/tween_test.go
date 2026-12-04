@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tween"
@@ -23,7 +22,7 @@ func TestTweenBeforeFollowCamera(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	en := ecs.NewEntity2(e.World(), camera.Target{}, gfx.Transform{})
 	started := false
-	e.AddSystem(StageSimulate, func(ctx *system.Context) {
+	e.AddSystem(StageSimulate, func(ctx *Context) {
 		if !started {
 			tween.To(ecs.GetResource[tween.Tweens](ctx.World), en, tween.Pos, gfx.Vec2{X: 60, Y: 20}, 0)
 			started = true

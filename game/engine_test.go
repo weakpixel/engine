@@ -77,8 +77,8 @@ func TestStageOrder(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
 	var got []string
-	rec := func(name string) system.System {
-		return func(*system.Context) { got = append(got, name) }
+	rec := func(name string) System {
+		return func(*Context) { got = append(got, name) }
 	}
 	// Added out of order: slots, not call order, decide.
 	e.AddSystem(StagePost, rec("post"))
@@ -99,7 +99,7 @@ func TestStageOrder(t *testing.T) {
 func TestCameraSnapshotBeforeCameraStage(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
-	e.AddSystem(StageCamera, func(*system.Context) { e.Camera().Pos.X += 5 })
+	e.AddSystem(StageCamera, func(*Context) { e.Camera().Pos.X += 5 })
 	for range 2 {
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
@@ -112,8 +112,8 @@ func TestCameraSnapshotBeforeCameraStage(t *testing.T) {
 
 type initRunner struct{ inited, ran int }
 
-func (r *initRunner) Init(*system.Context) { r.inited++ }
-func (r *initRunner) Run(*system.Context)  { r.ran++ }
+func (r *initRunner) Init(*Context) { r.inited++ }
+func (r *initRunner) Run(*Context)  { r.ran++ }
 
 func TestAddRunnerGetsInit(t *testing.T) {
 	e := New(Config{})
@@ -131,13 +131,13 @@ func TestAddAfterUpdatePanics(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
 	e.Update()
-	mustPanic(t, "game: AddSystem after the first Update", func() { e.AddSystem(StageInput, func(*system.Context) {}) })
+	mustPanic(t, "game: AddSystem after the first Update", func() { e.AddSystem(StageInput, func(*Context) {}) })
 }
 
 func TestAddInvalid(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
-	mustPanic(t, "game: invalid stage", func() { e.AddSystem(Stage(99), func(*system.Context) {}) })
+	mustPanic(t, "game: invalid stage", func() { e.AddSystem(Stage(99), func(*Context) {}) })
 	mustPanic(t, "game: nil system", func() { e.AddSystem(StageInput, nil) })
 }
 

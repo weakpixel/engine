@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tween"
 )
@@ -55,14 +54,14 @@ type stageCounterRunner struct {
 	st Stage
 }
 
-func (r stageCounterRunner) Run(ctx *system.Context) {
+func (r stageCounterRunner) Run(ctx *Context) {
 	r.c.ran[r.st]++
 	r.c.delta = ctx.Time.Delta
 }
 
 func (r stageCounterRunner) RunsWhilePaused() bool { return r.c.edit }
 
-func addCounter(add func(Stage, ...system.Runner), edit bool) *stageCounter {
+func addCounter(add func(Stage, ...Runner), edit bool) *stageCounter {
 	c := &stageCounter{edit: edit}
 	for st := range numStages {
 		add(st, stageCounterRunner{c: c, st: st})
@@ -145,14 +144,14 @@ func TestWhatRunsWhen(t *testing.T) {
 func TestHoldTakenInInputAppliesSameTick(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	held := false
-	e.AddSystem(StageInput, func(*system.Context) {
+	e.AddSystem(StageInput, func(*Context) {
 		if !held {
 			held = true
 			e.Hold()
 		}
 	})
 	sim := 0
-	e.AddSystem(StageSimulate, func(*system.Context) { sim++ })
+	e.AddSystem(StageSimulate, func(*Context) { sim++ })
 	update(t, e, 2)
 	if sim != 0 {
 		t.Fatalf("simulate ran %d times after a Hold in the input stage, want 0", sim)

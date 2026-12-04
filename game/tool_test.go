@@ -9,7 +9,6 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/input"
 )
 
@@ -58,8 +57,8 @@ func (t *testTool) DrawFinal(e *Engine, screen ebiten.FinalScreen) {}
 // toolRunner counts Init and Run calls of a stateful system.
 type toolRunner struct{ inits, runs int }
 
-func (r *toolRunner) Init(*system.Context) { r.inits++ }
-func (r *toolRunner) Run(*system.Context)  { r.runs++ }
+func (r *toolRunner) Init(*Context) { r.inits++ }
+func (r *toolRunner) Run(*Context)  { r.runs++ }
 
 func TestToolPauseAndStep(t *testing.T) {
 	tool := &testTool{script: []TickMode{TickRun, TickPause, TickPause, TickStep, TickPause}}
@@ -71,7 +70,7 @@ func TestToolPauseAndStep(t *testing.T) {
 
 	counts := map[Stage]int{}
 	for _, st := range []Stage{StageInput, StageSimulate, StageCamera, StagePost} {
-		e.AddSystem(st, func(*system.Context) { counts[st]++ })
+		e.AddSystem(st, func(*Context) { counts[st]++ })
 	}
 	stateful := &toolRunner{}
 	e.AddRunner(StageSimulate, stateful)
@@ -120,7 +119,7 @@ func TestToolPausedEngineStagesRun(t *testing.T) {
 	})
 	defer e.Close()
 	sim := 0
-	e.AddSystem(StageSimulate, func(*system.Context) { sim++ })
+	e.AddSystem(StageSimulate, func(*Context) { sim++ })
 	// The bindings file loads in the assets stage, which runs while paused.
 	if _, total := e.Assets().Global().Progress(); total == 0 {
 		t.Fatal("bindings not requested")
@@ -135,7 +134,7 @@ func TestNoToolUnchanged(t *testing.T) {
 	e := New(Config{NoAudio: true, InlineAssets: true, Input: InputConfig{Source: &input.ManualSource{}}})
 	defer e.Close()
 	ran := 0
-	e.AddSystem(StageSimulate, func(*system.Context) { ran++ })
+	e.AddSystem(StageSimulate, func(*Context) { ran++ })
 	e.Update()
 	e.Update()
 	if ran != 2 || e.ToolPaused() {
@@ -202,7 +201,7 @@ func TestToolEditRunnerRunsWhilePaused(t *testing.T) {
 	defer e.Close()
 
 	var order []string
-	e.AddSystem(StageSimulate, func(*system.Context) { order = append(order, "plain") })
+	e.AddSystem(StageSimulate, func(*Context) { order = append(order, "plain") })
 	optIn := &editRunner{edit: true}
 	optOut := &editRunner{edit: false}
 	e.AddRunner(StageSimulate, optIn)
