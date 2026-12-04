@@ -2,6 +2,7 @@ package goscript
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -28,11 +29,11 @@ var boxes = map[uint64]*box{}
 
 func boxField(get func(b *box) int64, set func(b *box, n int64)) Field {
 	return Field{
-		Get: func(v Value) Value {
+		Get: func(_ *VM, v Value) (Value, error) {
 			b, _ := HostPointer[box](boxType, v)
-			return Int(get(b))
+			return Int(get(b)), nil
 		},
-		Set: func(v, x Value) (Value, error) {
+		Set: func(_ *VM, v, x Value) (Value, error) {
 			n, ok := x.AsInt()
 			if !ok {
 				return v, errors.New("comp.Box fields need an int")
@@ -69,11 +70,11 @@ func init() {
 	}
 	entType.Fields = map[string]Field{
 		"comp.Box": {
-			Get: func(v Value) Value {
+			Get: func(_ *VM, v Value) (Value, error) {
 				bits, _ := entType.Bits(v)
-				return HostValue(boxType, boxes[bits])
+				return HostValue(boxType, boxes[bits]), nil
 			},
-			Set: func(v, x Value) (Value, error) {
+			Set: func(_ *VM, v, x Value) (Value, error) {
 				b, ok := HostPointer[box](boxType, x)
 				if !ok {
 					return v, errors.New("comp.Box needs a comp.Box")
@@ -83,10 +84,13 @@ func init() {
 				return v, nil
 			},
 		},
-		"ID": {Get: func(v Value) Value { bits, _ := entType.Bits(v); return Int(int64(bits)) }},
+		"Err": {Get: func(vm *VM, v Value) (Value, error) {
+			return Value{}, fmt.Errorf("Err of %v on a VM with host %v", v, vm.Host())
+		}},
+		"ID": {Get: func(_ *VM, v Value) (Value, error) { bits, _ := entType.Bits(v); return Int(int64(bits)), nil }},
 	}
-	bagType.Range = func(v Value) (Value, error) { return Int(0), nil }
-	bagType.Next = func(v Value, state *Value) (Value, Value, bool, error) {
+	bagType.Range = func(_ *VM, v Value) (Value, error) { return Int(0), nil }
+	bagType.Next = func(_ *VM, v Value, state *Value) (Value, Value, bool, error) {
 		b, _ := HostPointer[bag](bagType, v)
 		i := state.i()
 		if int(i) >= len(b.names) {
@@ -182,6 +186,7 @@ func TestHostNameErrors(t *testing.T) {
 		{`return comp.Box{W: "x"}`, "argument 2: want int, got string"},
 		{`ent(1).comp.Box = 3`, "comp.Box needs a comp.Box"},
 		{"ent(1).ID = 3", "field Ent.ID is read-only"},
+		{"return ent(1).Err", "Err of Ent on a VM with host <nil>"},
 	}
 	for _, tt := range runtime {
 		m := load(t, "func f() {\n"+tt.body+"\n}", nil)

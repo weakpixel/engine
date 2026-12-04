@@ -24,9 +24,9 @@ func pointXY(v goscript.Value) (x, y float32) {
 
 func init() {
 	point.Fields = map[string]goscript.Field{
-		"X": {Get: func(v goscript.Value) goscript.Value {
+		"X": {Get: func(_ *goscript.VM, v goscript.Value) (goscript.Value, error) {
 			x, _ := pointXY(v)
-			return goscript.Float(float64(x))
+			return goscript.Float(float64(x)), nil
 		}},
 	}
 	point.Binary = func(op goscript.Op, a, b goscript.Value) (goscript.Value, error) {

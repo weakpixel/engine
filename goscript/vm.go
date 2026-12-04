@@ -46,7 +46,16 @@ type VM struct {
 	// of host calls, reused so a host call allocates nothing.
 	calls     []*Call
 	hostDepth int
+
+	host any // SetHost
 }
+
+// SetHost stores the host's own state for this VM, such as the engine
+// runtime that loaded its scripts. Host hooks reach it with [VM.Host].
+func (vm *VM) SetHost(h any) { vm.host = h }
+
+// Host returns what SetHost stored, or nil.
+func (vm *VM) Host() any { return vm.host }
 
 // frame is one active call.
 type frame struct {

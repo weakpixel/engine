@@ -1,0 +1,28 @@
+// Package script runs goscript scripts inside a game.Engine.
+//
+// [Install] wires the runtime into an Engine: it builds the script
+// environment from the registered Game Object components, registers the
+// script asset kind (*.gs files, compiled on an asset worker and hot
+// reloaded) and returns the [Runtime]. [System] then makes a script a
+// game.Runner:
+//
+//	rt := script.Install(e, script.Config{})
+//	e.AddRunner(game.StageSimulate, script.System("systems/movement.gs"))
+//
+// A system script defines Init() (run once, when the system is set up and
+// after every reload) and Update(dt) (run every tick with ctx.Time.Dt):
+//
+//	func Update(dt) {
+//		for e := range world.Query(gfx.Transform, game.Velocity) {
+//			e.gfx.Transform.Pos += e.game.Velocity.V * dt
+//		}
+//	}
+//
+// Scripts reach components as e.group.Name, resources as world.group.Name,
+// and change the world through world.Spawn, world.Despawn and world.Remove,
+// which queue like ctx.Commands. Reading and writing component fields,
+// vector math and query loops allocate nothing.
+//
+// The guide is doc/guide/engine/scripting.md; the language is
+// doc/design/goscript.md.
+package script

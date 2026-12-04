@@ -146,7 +146,7 @@ func (c *compiler) declareEnv() {
 	if c.env == nil {
 		return
 	}
-	for _, t := range c.env.types {
+	for _, t := range c.env.allTypes() {
 		for name := range t.Fields {
 			c.fieldNames[name] = true
 		}
@@ -163,7 +163,7 @@ func (c *compiler) buildHostTables() {
 		return
 	}
 	c.prog.hostTables = map[int]*hostTable{}
-	for _, t := range c.env.types {
+	for _, t := range c.env.allTypes() {
 		tbl := &hostTable{fields: make([]*Field, len(c.prog.names)), methods: make([]*Func, len(c.prog.names))}
 		for id, name := range c.prog.names {
 			if f, ok := t.Fields[name]; ok {

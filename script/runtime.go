@@ -1,0 +1,174 @@
+package script
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"log"
+
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/goscript"
+)
+
+// Config configures [Install].
+type Config struct {
+	// OnError receives compile errors of scripts that fail to reload and
+	// runtime errors of script calls, with the script position. Nil logs
+	// them with the log package.
+	OnError func(error)
+	// Budget bounds the loop iterations and calls of one script call (see
+	// goscript.Options.Budget). 0 means DefaultBudget; a negative value
+	// means unlimited.
+	Budget int64
+	// Output receives print output. Nil discards it.
+	Output io.Writer
+	// Env, when set, is called with the script environment after the
+	// engine's own functions and types are in it, so a game can add its own
+	// (env.Func("game.Score", ...)). It runs once, in Install.
+	Env func(env *goscript.Env)
+}
+
+// DefaultBudget is the budget of one script call when Config.Budget is 0:
+// about a million loop iterations and calls.
+const DefaultBudget = 1_000_000
+
+// Runtime is the script runtime of one Engine: the script environment, the
+// VM every script of the Engine runs on, and the per-call state. Get it
+// from [Install] or [Of]. Like the Engine it is single-goroutine.
+type Runtime struct {
+	engine *game.Engine
+	world  *ecs.World
+	env    *goscript.Env
+	vm     *goscript.VM
+	onErr  func(error)
+
+	entityType *goscript.Type
+	worldType  *goscript.Type
+	// byScriptType maps the script types of components and resources back
+	// to their Go side.
+	byScriptType map[*goscript.Type]*structType
+	worldValue   goscript.Value
+	queryType    *goscript.Type
+
+	// ctx is the context of the running script call; nil between calls.
+	ctx *game.Context
+	// epoch numbers the outermost script calls. Component references carry
+	// the epoch of the call that made them, so one kept until a later call
+	// is detected instead of read through a pointer that a structural
+	// change may have moved. It skips 0, which marks values that never go
+	// stale (literals).
+	epoch uint32
+
+	queries map[queryKey]*query
+	// cursors are the query cursors of the running call's range loops,
+	// reused across calls so a query loop allocates nothing.
+	cursors []ecs.QueryCursor
+	ncursor int
+}
+
+// Install builds the script runtime of e and returns it. It registers the
+// script asset type on e's asset server and on e's library (when it has
+// one), and builds the script environment from the Game Object components
+// registered at this point ([god.Components]) and the resource types
+// registered with [RegisterResource]: register game types before calling
+// it, as with every Install.
+//
+// Panics with "script: Install called twice for this Engine".
+func Install(e *game.Engine, cfg Config) *Runtime {
+	w := e.World()
+	if ecs.HasResource[Runtime](w) {
+		panic("script: Install called twice for this Engine")
+	}
+	budget := cfg.Budget
+	switch {
+	case budget == 0:
+		budget = DefaultBudget
+	case budget < 0:
+		budget = 0
+	}
+	output := cfg.Output
+	if output == nil {
+		output = io.Discard
+	}
+	rt := &Runtime{
+		engine:  e,
+		world:   w,
+		vm:      goscript.New(goscript.Options{Output: output, Budget: budget}),
+		onErr:   cfg.OnError,
+		queries: map[queryKey]*query{},
+	}
+	if rt.onErr == nil {
+		rt.onErr = func(err error) { log.Printf("script: %v", err) }
+	}
+	rt.vm.SetHost(rt)
+	rt.env = rt.buildEnv()
+	if cfg.Env != nil {
+		cfg.Env(rt.env)
+	}
+	registerAssets(rt)
+	ecs.SetResource(w, rt)
+	return rt
+}
+
+// Of returns the runtime installed on the Engine that owns w, or nil.
+func Of(w *ecs.World) *Runtime { return ecs.GetResourceOrNil[Runtime](w) }
+
+// Env returns the script environment. Scripts compiled against it can run
+// on this runtime only. Do not change it after the first script compiled.
+func (rt *Runtime) Env() *goscript.Env { return rt.env }
+
+// VM returns the VM every script of the runtime runs on.
+func (rt *Runtime) VM() *goscript.VM { return rt.vm }
+
+// runtimeOf returns the runtime of the VM a host hook runs on.
+func runtimeOf(vm *goscript.VM) *Runtime {
+	rt, _ := vm.Host().(*Runtime)
+	return rt
+}
+
+// begin starts an outermost script call with ctx and returns false when one
+// is already running (a nested call keeps the outer call's context).
+func (rt *Runtime) begin(ctx *game.Context) bool {
+	if rt.ctx != nil {
+		return false
+	}
+	rt.ctx = ctx
+	rt.epoch++
+	if rt.epoch == 0 {
+		rt.epoch = 1
+	}
+	rt.ncursor = 0
+	return true
+}
+
+// end finishes the call begin started.
+func (rt *Runtime) end() { rt.ctx = nil }
+
+// call calls f with args as an outermost call with ctx and reports an
+// error to OnError. It returns the error too.
+func (rt *Runtime) call(ctx *game.Context, f *goscript.Func, args ...goscript.Value) error {
+	if rt.begin(ctx) {
+		defer rt.end()
+	}
+	var res [1]goscript.Value
+	_, err := f.Call(args, res[:])
+	if err != nil {
+		rt.onErr(err)
+	}
+	return err
+}
+
+// report sends err to OnError.
+func (rt *Runtime) report(err error) { rt.onErr(err) }
+
+// commands returns the context of the running call, or an error naming the
+// operation when no call runs (a host function called outside a script).
+func (rt *Runtime) context(op string) (*game.Context, error) {
+	if rt.ctx == nil {
+		return nil, fmt.Errorf("%s outside a script call", op)
+	}
+	return rt.ctx, nil
+}
+
+var errNotInstalled = errors.New("script: Install was not called for this Engine")

@@ -123,11 +123,19 @@ The API is in the package doc and `goscript/example_test.go`; the decisions:
 - **A host type is inline or heap.**
   An inline type keeps its value in 64 bits (`Type.Make`, `Type.Bits`), so a two-float32 vector costs what an int costs.
   A heap type wraps a Go pointer (`HostValue`, `HostPointer`), with generics instead of reflection.
-  A type has optional fields (get and set), methods, arithmetic operators (`Binary`), equality and formatting.
+  A type has optional fields (get and set), methods, arithmetic operators (`Binary`), equality and formatting, composite literals (`New`, called with the literal's field names and values) and range loops (`Range` and `Next`, with the loop state kept in a VM register).
+  The type index takes 16 bits of a heap value's tag word (at most 8191 host types, above the ECS's 4096 components), and 32 more bits are the host's own (`Type.Ref`, `Type.Deref`), so a host can check a generation or an epoch on every access without a lookup.
+- **Engine-shaped names.**
+  A host type or function may be named `ns.Name`, which puts it in namespace `ns`.
+  A host field named `g.Name` makes `g` a reserved group: `x.g.Name` compiles to one field access, and a script name equal to a group is a compile error, so the selector cannot mean anything else.
+  A host type name used as a value (`gfx.Sprite` in `world.Remove(e, gfx.Sprite)`) is a constant that `TypeOf` reads back.
+  `Env.Global` registers a read-only global (`world`), and `Env.FieldType` registers a type that is reachable by field access only, such as a struct nested in a component.
+- **Hooks get the VM.**
+  Field, `Range` and `Next` hooks receive the running `*VM` and may return an error, which becomes a runtime error at the access; `VM.SetHost` and `VM.Host` carry the host's own state (the engine's runtime) to them.
 - **Writes to inline values write back.**
   `b.Pos.X = 1` sets the field on a copy of the inline vector and stores the copy back into `b.Pos`; for a heap value the store is skipped at run time.
 - **The core stays engine-agnostic.**
-  Vectors, colors and entities are bindings of the engine's `script` package, not built into goscript; the tests prove the mechanism with a test vector type.
+  Vectors, colors, entities and components are bindings of the engine's `script` package ([scripting.md](scripting.md)), not built into goscript; the tests prove the mechanism with test types.
 
 ## Allocation rules
 
@@ -152,8 +160,7 @@ The struct update pays for a field lookup and a host operator call per access; a
 
 ## Not built yet
 
-The engine integration and the rest of the language come in later milestones on the same branch:
+The engine core (package `script`: values, components, resources, the world, queries, script systems) is built; what the engine integration still lacks is listed in [scripting.md](scripting.md#not-built-yet).
+The language itself still lacks:
 
-- Engine types as host types: vectors, colors, entities, rects, assets.
-- The engine integration (package `script`): script systems as `game` runners, one behavior script per entity, component access as `e.gfx.Transform`, queries, resources, editor parameters from exported vars, spawning prefabs.
 - Tooling: a language server and formatter support.

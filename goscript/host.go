@@ -49,22 +49,26 @@ type Type struct {
 	// is done. The VM keeps the state in a register, so a loop whose hooks
 	// do not allocate allocates nothing. A loop left with break or return
 	// gets no further call. Nil Next makes ranging over the type an error.
-	Range func(v Value) (state Value, err error)
-	Next  func(v Value, state *Value) (key, value Value, ok bool, err error)
+	// Like the Field hooks, they get the VM and must not call scripts.
+	Range func(vm *VM, v Value) (state Value, err error)
+	Next  func(vm *VM, v Value, state *Value) (key, value Value, ok bool, err error)
 
 	index       int              // in hostTypes, from 1; 0 until registered
 	methodFuncs map[string]*Func // Methods as function values, made once
 	newFunc     *Func            // New as a function value, made once
 }
 
-// Field is a field of a host [Type].
+// Field is a field of a host [Type]. The hooks get the VM running the
+// script, so a host that keeps state per VM ([VM.SetHost]) can reach it;
+// they must not call script functions. An error stops the script with a
+// runtime error at the access.
 type Field struct {
 	// Get returns the field of v.
-	Get func(v Value) Value
+	Get func(vm *VM, v Value) (Value, error)
 	// Set returns v with the field set to x: a new value for an inline
 	// type, the same pointer after storing for a heap type. Nil makes the
 	// field read-only.
-	Set func(v, x Value) (Value, error)
+	Set func(vm *VM, v, x Value) (Value, error)
 }
 
 // Op is an arithmetic operator handed to [Type.Binary].
@@ -126,6 +130,15 @@ func hostTagIndex(p unsafe.Pointer) (int, bool) {
 		return int(off), true
 	}
 	return 0, false
+}
+
+// HostTypeOf returns the host type of v and true when v is a host value
+// (inline or heap).
+func HostTypeOf(v Value) (*Type, bool) {
+	if v.kind() != KindHost {
+		return nil, false
+	}
+	return hostTypeOf(v), true
 }
 
 // hostTypeOf returns the type of a KindHost value.
@@ -236,6 +249,7 @@ type Env struct {
 	types      map[string]*Type // by full name, "gfx.Transform" or "Vec"
 	groups     map[string]bool  // first parts of dotted field names
 	globals    map[string]Value
+	unnamed    []*Type // FieldType: reachable by field access only
 }
 
 // NewEnv returns an empty Env.
@@ -331,6 +345,30 @@ func (e *Env) Type(t *Type) {
 	}
 	e.claim(t.Name, ns, dotted, "host type")
 	e.types[t.Name] = t
+}
+
+// FieldType registers t for field and method access only: values of t
+// that host functions or fields return work in scripts, but scripts cannot
+// name t (no annotation, literal or type value), so its name only appears
+// in messages and need not be unique. Use it for the struct types nested in
+// a host type's fields. Dotted field names make groups as for [Env.Type].
+func (e *Env) FieldType(t *Type) {
+	for name := range t.Fields {
+		if g, _, isGroup, ok := cutName(name); ok && isGroup {
+			e.groups[g] = true
+		}
+	}
+	t.register()
+	e.unnamed = append(e.unnamed, t)
+}
+
+// allTypes returns the named and the unnamed types.
+func (e *Env) allTypes() []*Type {
+	all := make([]*Type, 0, len(e.types)+len(e.unnamed))
+	for _, t := range e.types {
+		all = append(all, t)
+	}
+	return append(all, e.unnamed...)
 }
 
 // Global registers a read-only global: scripts read name as v, call its

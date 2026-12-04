@@ -143,7 +143,7 @@ func (vm *VM) run(stop int) error {
 				pc += i.sbx()
 			}
 		case opRangeInit:
-			if msg := rangeInit(regs, i.a()); msg != "" {
+			if msg := rangeInit(vm, regs, i.a()); msg != "" {
 				return vm.fail(stop, pc, msg)
 			}
 		case opRangeLoop:
@@ -157,7 +157,7 @@ func (vm *VM) run(stop int) error {
 				}
 			} else {
 				var msg string
-				if more, msg = rangeNext(regs, a); msg != "" {
+				if more, msg = rangeNext(vm, regs, a); msg != "" {
 					return vm.fail(stop, pc, msg)
 				}
 			}
@@ -236,13 +236,13 @@ func (vm *VM) run(stop int) error {
 		case opNewStruct:
 			regs[i.a()] = newStruct(fr.fn.mod.prog.structs[i.bx()], fr.fn.mod)
 		case opGetField:
-			v, msg := getField(fr.fn.mod.prog, regs[i.b()], int(fr.fn.proto.names[i.c()]))
+			v, msg := getField(vm, fr.fn.mod.prog, regs[i.b()], int(fr.fn.proto.names[i.c()]))
 			if msg != "" {
 				return vm.fail(stop, pc, msg)
 			}
 			regs[i.a()] = v
 		case opSetField:
-			v, msg := setField(fr.fn.mod.prog, regs[i.a()], int(fr.fn.proto.names[i.c()]), rkv(regs, k, i.b()))
+			v, msg := setField(vm, fr.fn.mod.prog, regs[i.a()], int(fr.fn.proto.names[i.c()]), rkv(regs, k, i.b()))
 			if msg != "" {
 				return vm.fail(stop, pc, msg)
 			}

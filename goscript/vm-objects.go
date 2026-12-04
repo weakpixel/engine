@@ -30,7 +30,7 @@ func newClosure(creator *Func, regs []Value, child *proto) Value {
 // the position; for a dict regs[a+2] holds the entry count at the start
 // (keys added during the loop are not visited, as Go allows) and the
 // dict's epoch.
-func rangeInit(regs []Value, a int) string {
+func rangeInit(vm *VM, regs []Value, a int) string {
 	v := regs[a]
 	regs[a+1] = Int(0)
 	switch v.kind() {
@@ -47,7 +47,7 @@ func rangeInit(regs []Value, a int) string {
 		}
 		regs[a+2] = Value{}
 		if t.Range != nil {
-			state, err := t.Range(v)
+			state, err := t.Range(vm, v)
 			if err != nil {
 				return err.Error()
 			}
@@ -61,7 +61,7 @@ func rangeInit(regs []Value, a int) string {
 
 // rangeNext advances a range over a list, string or dict (ints are inline
 // in the loop) and reports whether there is a next element.
-func rangeNext(regs []Value, a int) (bool, string) {
+func rangeNext(vm *VM, regs []Value, a int) (bool, string) {
 	v := regs[a]
 	pos := int(regs[a+1].i())
 	switch v.kind() {
@@ -96,7 +96,7 @@ func rangeNext(regs []Value, a int) (bool, string) {
 		regs[a+3], regs[a+4] = d.keys[pos], d.vals[pos]
 		regs[a+1] = Int(int64(pos + 1))
 	case KindHost:
-		key, val, ok, err := hostTypeOf(v).Next(v, &regs[a+2])
+		key, val, ok, err := hostTypeOf(v).Next(vm, v, &regs[a+2])
 		if err != nil {
 			return false, err.Error()
 		}
@@ -226,7 +226,7 @@ func hostField(prog *Program, t *Type, id int) (*Field, bool) {
 	return &f, ok
 }
 
-func getField(prog *Program, obj Value, id int) (Value, string) {
+func getField(vm *VM, prog *Program, obj Value, id int) (Value, string) {
 	switch obj.kind() {
 	case KindStruct:
 		s := obj.strct()
@@ -240,7 +240,11 @@ func getField(prog *Program, obj Value, id int) (Value, string) {
 	case KindHost:
 		t := hostTypeOf(obj)
 		if f, ok := hostField(prog, t, id); ok && f.Get != nil {
-			return f.Get(obj), ""
+			v, err := f.Get(vm, obj)
+			if err != nil {
+				return Value{}, err.Error()
+			}
+			return v, ""
 		}
 		return Value{}, t.Name + " has no field " + prog.names[id]
 	case KindNil:
@@ -251,7 +255,7 @@ func getField(prog *Program, obj Value, id int) (Value, string) {
 
 // setField stores v in field id of obj and returns obj as it is now: the
 // same reference, or a new inline host value.
-func setField(prog *Program, obj Value, id int, v Value) (Value, string) {
+func setField(vm *VM, prog *Program, obj Value, id int, v Value) (Value, string) {
 	switch obj.kind() {
 	case KindStruct:
 		s := obj.strct()
@@ -277,7 +281,7 @@ func setField(prog *Program, obj Value, id int, v Value) (Value, string) {
 		if f.Set == nil {
 			return obj, "field " + t.Name + "." + prog.names[id] + " is read-only"
 		}
-		nv, err := f.Set(obj, v)
+		nv, err := f.Set(vm, obj, v)
 		if err != nil {
 			return obj, err.Error()
 		}

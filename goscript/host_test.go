@@ -17,8 +17,8 @@ var vecType = &Type{Name: "Vec", Inline: true}
 func init() {
 	vecType.Fields = map[string]Field{
 		"X": {
-			Get: func(v Value) Value { x, _ := vecOf(v); return Float(float64(x)) },
-			Set: func(v, x Value) (Value, error) {
+			Get: func(_ *VM, v Value) (Value, error) { x, _ := vecOf(v); return Float(float64(x)), nil },
+			Set: func(_ *VM, v, x Value) (Value, error) {
 				f, ok := x.Number()
 				if !ok {
 					return v, errors.New("Vec.X needs a number")
@@ -28,8 +28,8 @@ func init() {
 			},
 		},
 		"Y": {
-			Get: func(v Value) Value { _, y := vecOf(v); return Float(float64(y)) },
-			Set: func(v, y Value) (Value, error) {
+			Get: func(_ *VM, v Value) (Value, error) { _, y := vecOf(v); return Float(float64(y)), nil },
+			Set: func(_ *VM, v, y Value) (Value, error) {
 				f, ok := y.Number()
 				if !ok {
 					return v, errors.New("Vec.Y needs a number")
@@ -80,9 +80,9 @@ func init() {
 		return fmt.Sprintf("Vec(%g, %g)", x, y)
 	}
 	counterType.Fields = map[string]Field{
-		"N": {Get: func(v Value) Value {
+		"N": {Get: func(_ *VM, v Value) (Value, error) {
 			c, _ := HostPointer[counter](counterType, v)
-			return Int(c.n)
+			return Int(c.n), nil
 		}},
 	}
 	counterType.Methods = map[string]func(*Call) error{

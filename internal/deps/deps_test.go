@@ -169,6 +169,12 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason: "particles/fxfile may import only gfx and xmath (and what gfx itself needs: ecs, god, the asset module); the loader stays in particles",
 		},
 		{
+			name:    "scripts are opt-in",
+			pkgs:    []string{"game"},
+			allowed: func(dep string) bool { return dep != root+"script" && dep != root+"goscript" },
+			reason:  "game must not import script or goscript: games install scripting with script.Install",
+		},
+		{
 			name:    "rooms are opt-in",
 			pkgs:    []string{"game"},
 			allowed: func(dep string) bool { return dep != root+"room" },

@@ -53,6 +53,7 @@ A package loads without a list of files because the file name says the kind. Loa
 | `*.fx.json` | effect | [particle effect](particles.md#the-effect-file) (`particles`) |
 | `*.prefab.json` | prefab | [prefab](game-objects.md#prefabs) asset (`prefab`) |
 | `*.voice.json`, `*.lang.json`, `*.dialogue.json` | voice, language, dialogue | `speech.Voice`, `speech.Language`, `speech.Dialogue` (`speech`; a voice names its language and samples, a dialogue its voice files, relative to itself) |
+| `*.gs` | script | `script.Script` (`script`; compiled against the runtime's environment when `script.Install` set the loader) |
 
 Use lower-case names of `[a-z0-9._-]`. Embedded files, zips and HTTP are case-sensitive while macOS and Windows are not, so `Hero.png` referenced as `player.png` works on your machine and fails in the browser. `wpix assets check` warns about both.
 
