@@ -17,6 +17,7 @@ type Program struct {
 	byName map[string]int // exported lookup: global index by name
 	init   *proto         // top-level var initializers, in dependency order
 	inits  []*proto       // func init() declarations, in source order
+	params []Param        // exported top-level vars, in source order
 
 	env     *Env
 	structs []*structType // by opNewStruct's Bx
@@ -257,6 +258,7 @@ func (c *compiler) collect(file *ast.File) (vars []*varSpec, funcs, inits []*ast
 						g := c.newGlobal(id.Name, true)
 						v.globals = append(v.globals, g)
 						declare(id, &symbol{kind: symGlobal, global: g})
+						c.collectParam(decl, vs, id, g)
 					}
 					vars = append(vars, v)
 				}
