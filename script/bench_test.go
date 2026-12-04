@@ -52,3 +52,18 @@ func BenchmarkNativeMove1000(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkBehaviors1000 is BenchmarkMove1000 as a behavior: one Update
+// call per entity, with a parameter swapped in.
+func BenchmarkBehaviors1000(b *testing.B) {
+	_, r, ctx := behaviorWorld(b, 1000, `
+var Speed = 1.0
+func Update(self, dt) {
+	self.gfx.Transform.Pos += self.test.Vel.V * dt * Speed
+}
+`)
+	b.ReportAllocs()
+	for b.Loop() {
+		r.Run(ctx)
+	}
+}

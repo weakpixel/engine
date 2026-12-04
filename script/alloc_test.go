@@ -109,3 +109,48 @@ func Update(dt) {
 		t.Fatal(te.errors)
 	}
 }
+
+const allocBehavior = `
+var Speed = 2.0
+func Spawn(self) { self.script.Bag["n"] = 0 }
+func Update(self, dt) {
+	self.gfx.Transform.Pos += self.test.Vel.V * dt * Speed
+	Speed += 1
+	return self.script.Bag["n"]
+}
+func Enter(self, other) {}
+`
+
+// behaviorWorld makes n entities running src as a behavior, its script
+// compiled, and a runner past its spawns.
+func behaviorWorld(t testing.TB, n int, src string) (*testEngine, game.Runner, *game.Context) {
+	te := newTestEngine(&testing.T{}, map[string]string{"b.gs": src})
+	h, err := LoadSync(te.e.Assets().Global(), "b.gs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		te.w.NewEntity(gfx.Transform{Pos: xmath.V(float32(i), 0)}, tVel{V: xmath.V(1, 2)}, Behavior{Script: h, Params: map[string]any{"Speed": 3.0}})
+	}
+	r := Behaviors()
+	ctx := te.ctx()
+	r.(game.Initializer).Init(ctx)
+	for range 2 { // spawns, then the bags are added
+		r.Run(ctx)
+		ctx.Commands.Apply(te.w)
+	}
+	if len(te.errors) > 0 {
+		t.Fatal(te.errors)
+	}
+	return te, r, ctx
+}
+
+func TestAllocsBehaviors(t *testing.T) {
+	te, r, ctx := behaviorWorld(t, 1000, allocBehavior)
+	if n := testing.AllocsPerRun(20, func() { r.Run(ctx) }); n != 0 {
+		t.Fatalf("%v allocs per Run of 1000 behaviors, want 0", n)
+	}
+	if len(te.errors) > 0 {
+		t.Fatal(te.errors)
+	}
+}

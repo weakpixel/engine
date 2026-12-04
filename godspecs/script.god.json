@@ -9,7 +9,7 @@
       "doc": "Bag is a data bag: string-keyed, dynamic script data. As a component it\nholds one entity's data (e.script.Bag in scripts); as a resource,\ndata scripts share (world.script.Bag). In GOD files it is a JSON object\nof plain data: numbers, strings, bools, lists and objects.",
       "goType": "github.com/weakpixel/engine/script.Bag",
       "schema": {
-        "type": "object"
+        "x-go-type": "script.Bag"
       }
     },
     {
