@@ -11,8 +11,8 @@ e := game.New(game.Config{FS: assets, Input: game.InputConfig{
 	Actions: acts, Bindings: "input/bindings.json",
 }})
 e.Start(func(e *game.Engine) { e.Input().Player(0).Push("gameplay") })
-e.AddSystem(game.StageInput, func(ctx *system.Context) {
-	st := ecs.GetResource[input.Router](ctx.World).Player(0).State()
+e.AddSystem(game.StageInput, func(ctx *game.Context) {
+	st := ctx.Engine.Input().Player(0).State()
 	if st.JustPressed(Jump) { /* ... */ }
 	x, y := st.Vec2(Move)
 })
@@ -78,8 +78,8 @@ type Controller struct {
 	Jump, Dash bool // pressed this tick
 }
 
-func controllers(ctx *system.Context) { // StageInput, after the engine's InputSystem
-	r := ecs.GetResource[input.Router](ctx.World)
+func controllers(ctx *game.Context) { // StageInput, after the engine's InputSystem
+	r := ctx.Engine.Input()
 	for _, c := range view.Each() { // View2[gfx.PlayerSlot, Controller]
 		slot, ctl := c.Unpack()
 		st := r.Player(int(slot.Player)).State()

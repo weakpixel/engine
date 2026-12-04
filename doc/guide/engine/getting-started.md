@@ -61,7 +61,7 @@ The markers, classes and generated views are explained in [Game Objects](../god/
 
 ## Add a system
 
-A system is a `system.Runner`: `Init` runs once before the first tick, `Run` every tick.
+A system is an `engine.Runner`: `Init` runs once before the first tick, `Run` every tick, and both get an `*engine.Context` with the World, the Engine and the tick's time ([game systems](engine.md#game-systems)).
 `PlayerSystem` is one. Add yours in `AddSystems` in `game/game.go`:
 
 ```go
@@ -72,7 +72,7 @@ func AddSystems(e *engine.Engine) {
 ```
 
 Create views in `Init`, not in `Run`: the generated `NewPlayerView(ctx.World)` is a typed view of every `Player`.
-Read input as actions (`e.Input().Player(0).State()`), never as keys, so players can rebind them ([input.md](input.md)).
+Read input as actions (`ctx.Engine.Input().Player(0).State()`), never as keys, so players can rebind them ([input.md](input.md)).
 Systems that only draw go to `e.AddExtract` instead ([rendering.md](rendering.md#writing-your-own)).
 
 ## Open the editor

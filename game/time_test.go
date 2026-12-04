@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/anim"
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/gfx"
@@ -75,8 +74,8 @@ func TestTimeResource(t *testing.T) {
 	if got := ecs.GetResource[gfx.Time](e.World()); got != e.Time() {
 		t.Fatalf("gfx.Time resource %p, Engine.Time %p", got, e.Time())
 	}
-	var seen system.Time
-	e.AddSystem(StageSimulate, func(ctx *system.Context) { seen = ctx.Time })
+	var seen Time
+	e.AddSystem(StageSimulate, func(ctx *Context) { seen = ctx.Time })
 	e.SetTimeScale(0.5)
 	update(t, e, 2)
 	tm := e.Time()
@@ -125,7 +124,7 @@ func TestTimeScaleZero(t *testing.T) {
 	tween.To(e.Tweens(), tw, tween.Pos, gfx.Vec2{X: 100}, 1)
 	mover := ecs.NewEntity2(e.World(), gfx.Transform{}, physics.Velocity{Vel: gfx.Vec2{X: 60}})
 	ecs.NewEntity2(e.World(), camera.Target{}, gfx.Transform{Pos: gfx.Vec2{X: 30}})
-	e.AddRunner(StageSimulate, physics.NewMoveSystem(e.World()))
+	e.AddRunner(StageSimulate, Wrap(physics.NewMoveSystem(e.World())))
 	update(t, e, 5)
 
 	e.SetTimeScale(0)
@@ -170,8 +169,8 @@ func TestHitStop(t *testing.T) {
 	e := timeEngine(t, Config{})
 	an := spawnAnimated(t, e)
 	var stopUntil time.Duration
-	e.AddSystem(StageSimulate, func(ctx *system.Context) {
-		eng, tm := EngineOf(ctx), ecs.GetResource[gfx.Time](ctx.World)
+	e.AddSystem(StageSimulate, func(ctx *Context) {
+		eng, tm := ctx.Engine, ecs.GetResource[gfx.Time](ctx.World)
 		switch {
 		case tm.UnscaledElapsed == 2*testTick: // the hit
 			stopUntil = tm.UnscaledElapsed + 3*testTick
@@ -234,9 +233,9 @@ func TestPauseTimeScene(t *testing.T) {
 	stopped, marked := spawnAnimated(t, e), spawnUnscaled(t, e)
 	cursor := ecs.NewEntity1(e.World(), gfx.Transform{})
 	var rootDelta, pauseDelta time.Duration
-	e.AddSystem(StageSimulate, func(ctx *system.Context) { rootDelta = ctx.Time.Delta })
+	e.AddSystem(StageSimulate, func(ctx *Context) { rootDelta = ctx.Time.Delta })
 	pause := NewScene("pause", SceneOptions{UpdateBelow: true, DrawBelow: true, PauseTime: true})
-	pause.AddSystem(StageSimulate, func(ctx *system.Context) { pauseDelta = ctx.Time.Delta })
+	pause.AddSystem(StageSimulate, func(ctx *Context) { pauseDelta = ctx.Time.Delta })
 	e.SetTimeScale(0.5)
 	update(t, e, 2)
 
@@ -280,7 +279,7 @@ func TestPauseTimeSceneBelow(t *testing.T) {
 	e := timeEngine(t, Config{})
 	var optsDelta time.Duration
 	opts := NewScene("options", SceneOptions{})
-	opts.AddSystem(StageSimulate, func(ctx *system.Context) { optsDelta = ctx.Time.Delta })
+	opts.AddSystem(StageSimulate, func(ctx *Context) { optsDelta = ctx.Time.Delta })
 	e.Push(NewScene("pause", SceneOptions{PauseTime: true}))
 	e.Push(opts)
 	update(t, e, 2)
@@ -317,7 +316,7 @@ func TestPauseTimeTickNoAllocs(t *testing.T) {
 		tween.To(e.Tweens(), en, tween.Tint, gfx.RGBA(255, 255, 255, 0), 0.3).Repeat(-1)
 	}
 	pause := NewScene("pause", SceneOptions{UpdateBelow: true, DrawBelow: true, PauseTime: true})
-	pause.AddSystem(StageSimulate, func(*system.Context) {})
+	pause.AddSystem(StageSimulate, func(*Context) {})
 	e.Push(pause)
 	update(t, e, 10)
 	if n := testing.AllocsPerRun(20, func() { e.Update() }); n != 0 {

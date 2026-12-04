@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
@@ -42,7 +41,7 @@ func NewPauseMenu(e *game.Engine, blink gfx.ClipHandle) *game.Scene {
 		s.Own(cursor)
 		tween.To(e.Tweens(), cursor, tween.Pos, gfx.Vec2{X: 128, Y: 76}, 0.4).Repeat(-1).Yoyo().Unscaled()
 	})
-	menu.AddSystem(game.StageInput, func(*system.Context) {
+	menu.AddSystem(game.StageInput, func(*game.Context) {
 		if e.Input().Player(0).State().JustPressed(Pause) {
 			e.Pop()
 		}
@@ -52,7 +51,7 @@ func NewPauseMenu(e *game.Engine, blink gfx.ClipHandle) *game.Scene {
 
 // AddPauseKey pushes menu when Pause is pressed during the game.
 func AddPauseKey(e *game.Engine, menu *game.Scene) {
-	e.AddSystem(game.StageInput, func(*system.Context) {
+	e.AddSystem(game.StageInput, func(*game.Context) {
 		if e.Input().Player(0).State().JustPressed(Pause) {
 			e.Push(menu)
 		}
@@ -69,7 +68,7 @@ func TestPauseMenu(t *testing.T) {
 	driftX := func() float32 { return ecs.GetComp[gfx.Transform](e.World(), drifter).Pos.X }
 	cursors := ecs.NewView2[gfx.Transform, gfx.Unscaled](e.World())
 	ticks := 0
-	e.AddSystem(game.StageSimulate, func(*system.Context) { ticks++ })
+	e.AddSystem(game.StageSimulate, func(*game.Context) { ticks++ })
 	labels := ecs.NewView1[gfx.Label](e.World())
 	press := func() {
 		src.Frame.Keys.Set(input.KeyEscape)

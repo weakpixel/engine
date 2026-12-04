@@ -14,7 +14,6 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/tilemap"
 )
@@ -163,7 +162,7 @@ func newStartupEngine(t *testing.T, cfg Config) (e *Engine, src *input.ManualSou
 	e = New(cfg)
 	t.Cleanup(e.Close)
 	runs = new(int)
-	e.AddSystem(StageSimulate, func(*system.Context) { *runs++ })
+	e.AddSystem(StageSimulate, func(*Context) { *runs++ })
 	return e, src, runs
 }
 
@@ -204,7 +203,7 @@ func TestStartupNilOrTool(t *testing.T) {
 			e := New(cfg)
 			defer e.Close()
 			runs := 0
-			e.AddSystem(StageSimulate, func(*system.Context) { runs++ })
+			e.AddSystem(StageSimulate, func(*Context) { runs++ })
 			if e.StartupActive() {
 				t.Fatal("startup screen active")
 			}

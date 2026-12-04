@@ -41,7 +41,7 @@ assets, snapshot | input, simulate, camera, post | hierarchy, anim, render-prepa
 - The `hierarchy` stage writes the world `Transform` and the draw layers of entities with a `hierarchy.Parent` and deletes the children of dead parents; the `assets` stage runs it once more right after a document spawned objects. Like `anim` it runs every tick ([what runs when](#what-runs-when)). See [hierarchy.md](hierarchy.md).
 - The `assets` stage also spawns the layers of maps from `LoadMap` that became Ready this tick, before the snapshot. The extract stage queues tiles (`tilemap.TilemapExtract`) before sprites, and the particles (`particles.Extract`) right after them. The `anim` stage runs the `AnimationSystem` and then the `particles.System`; like animations, particles keep playing while a Tool pauses the game.
 - The `input` stage starts with the engine's `inputsys.InputSystem`: it applies a newly loaded bindings file and runs `Router.Update`, so your input systems read this tick's actions. The extract stage draws the touch regions (`inputsys.TouchControlsExtract`) after labels. See [input.md](input.md).
-- `AddSystem(stage, fns...)` and `AddRunner(stage, runners...)` fill the four slots (`StageInput`, `StageSimulate`, `StageCamera`, `StagePost`). Runners get `Init`; plain functions do not. Lua systems ([`github.com/weakpixel/contrib/lua`](https://github.com/weakpixel/contrib/tree/main/lua)) are runners. They are the systems of the root [scene](#scenes).
+- `AddSystem(stage, fns...)` and `AddRunner(stage, runners...)` fill the four slots (`StageInput`, `StageSimulate`, `StageCamera`, `StagePost`) with [game systems](#game-systems). Runners get `Init`; plain functions do not. They are the systems of the root [scene](#scenes).
 - Adding after the first `Update` panics (`game: AddSystem after the first Update`).
 - The engine records `Transform.Prev` and `Camera.Prev` before your systems run. Camera systems just assign `Camera.Pos`, `Zoom` and `Rotation`.
 - The `camera` stage starts with the engine's `tween.System`, which advances the tweens of `Engine.Tweens()` (the `*tween.Tweens` resource): tweens your systems start run in the same tick, and stop while a Tool pauses the game. See [tweens.md](tweens.md).
@@ -55,6 +55,41 @@ assets, snapshot | input, simulate, camera, post | hierarchy, anim, render-prepa
 - The `audio` stage moves the `sound.Listener` to the camera and runs the `sound.AudioSystem`, so every sound requested during the tick starts in it. See [audio.md](audio.md).
 - `AddAudioRunner(runners...)` adds runners to the `audio` stage, before the `AudioSystem`. They run every tick, whatever the [run controls](#what-runs-when) do, so an audio source can tell that the game froze and silence what it holds (package `speech` releases its notes when its own `StagePost` system did not run). Use it for that, never for game logic. It panics like `AddRunner`.
 - `AddExtract(runners...)` adds runners to the extract stage, after the engine's own extract systems (touch controls included) and before the debug shapes and the sort. They push their own `render.Item`s onto the `render.Queue` resource (shapes or text through a shader, custom sprites), and the engine sorts them with the rest. Like the other extract systems they run every tick, whatever the [run controls](#what-runs-when) do, so their items also show in the editor. Use it for drawing only, never for game logic. It panics like `AddRunner`. See [rendering.md](rendering.md#writing-your-own).
+
+## Game systems
+
+A game system is a `game.System` (a plain function) or a `game.Runner` (a struct with `Run`, and `Init` when it implements `game.Initializer`). Each call gets a `*game.Context`:
+
+```go
+type HeroSystem struct{ heroes ecs.View2[gfx.Transform, Hero] }
+
+func (s *HeroSystem) Init(ctx *game.Context) {
+	s.heroes = ecs.NewView2[gfx.Transform, Hero](ctx.World)
+}
+
+func (s *HeroSystem) Run(ctx *game.Context) {
+	x, y := ctx.Engine.Input().Player(0).State().Vec2(Move)
+	for _, h := range s.heroes.Each() {
+		h.Comp1.Pos.X += x * h.Comp2.Speed * ctx.Time.Dt
+		h.Comp1.Pos.Y += y * h.Comp2.Speed * ctx.Time.Dt
+	}
+}
+
+e.AddRunner(game.StageSimulate, &HeroSystem{}, game.Wrap(physics.NewSystem(e.World(), physics.Config{})))
+```
+
+| Field | What |
+| --- | --- |
+| `World` | The Engine's World. |
+| `Commands` | The World's deferred-change buffer (`system.CommandsOf`), applied at the end of every stage. |
+| `Time` | `Delta` (the tick in game time, see [time](#time)), `Dt` (`Delta` in seconds), `Unscaled` (the fixed tick, `1s/TPS`) and `Tick` (0 for the first tick). |
+| `Engine` | The Engine, with every getter of this page (`Input()`, `Tweens()`, `CameraRig()`, `Quit()`, `Push(s)`, ...). |
+| `Scene` | The scene the system belongs to: `Engine.Root()` for the systems added to the Engine, the scene itself for a scene's systems, also in `Init`. |
+
+- `ctx.Spawn(values...)` queues a spawn like `ctx.Commands.Spawn` and makes `ctx.Scene` own the entity, so popping the scene deletes it ([scenes](#scenes)).
+- The `*game.Context` is valid only during the call: keep `ctx.Engine`, `ctx.Scene` or `ctx.World`, not `ctx`, `ctx.Time` or `ctx.Commands`.
+- Systems of engine packages (`physics`, `collision`, `animbody`, `hierarchy`, ...) and Lua systems ([`github.com/weakpixel/contrib/lua`](https://github.com/weakpixel/contrib/tree/main/lua)) are `system.Runner`s of the ECS: add them with `game.Wrap(r)`, which runs them with the ECS's `system.Context` of the same call and keeps their `Init` and `EditRunner`. `game.Wrap(nil)` panics with `game: nil system`.
+- `AddExtract` and `AddAudioRunner` take `system.Runner`s too: they run outside the scenes. There, `game.EngineOf(ctx)` returns the Engine.
 
 ## What runs when
 
@@ -117,7 +152,7 @@ A game with screens (title, gameplay, pause, inventory) keeps them on a stack of
 
 ```go
 pause := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: 1000})
-pause.AddSystem(game.StageInput, func(ctx *system.Context) { /* Esc: e.Pop() */ })
+pause.AddSystem(game.StageInput, func(ctx *game.Context) { /* Esc: ctx.Engine.Pop() */ })
 pause.OnEnter(func(e *game.Engine, s *game.Scene) { s.Own(spawnPanel(e, s.Scope())) })
 
 e.Push(pause) // from a system: the root freezes next tick
@@ -126,7 +161,7 @@ e.Push(pause) // from a system: the root freezes next tick
 - `Push(s)`, `Pop()` and `Replace(s)` only queue the change. `Update` applies the queue in call order at its start, before any system runs, so systems never see a half-switched stack. Called before the first `Update` or from a `Start` hook, they apply before the first tick. `Top()` is the topmost scene, `Scenes()` a copy of the stack, root first.
 - `AddSystem` and `AddRunner` of a scene work like the Engine's and panic with `game: AddSystem after the scene was pushed` once the scene was pushed. A runner's `Init` runs the first time the scene is pushed, once per `Scene` value (on the very first tick, before the root's own `Init`).
 - Hooks: `OnEnter` (each push, after `Init`, the scene already on the stack), `OnExit` (pop or replace, before cleanup), `OnCover` (a scene was pushed on top) and `OnUncover` (the scene above was popped). `Replace` is a pop and a push without `OnUncover` and `OnCover` in between.
-- Popping deletes what the scene owns: the levels loaded with `s.LoadLevel`, `LoadMap` and `LoadLevelBase` (like the Engine's, but owned), the entities passed to `s.Own(...)` that are still alive, and `s.Scope()` (an asset scope named `scene/<name>`, created on first use). A scene pushed again starts empty; its `Init` does not run again. Entities your systems spawn are yours to `Own`; nothing is tracked automatically.
+- Popping deletes what the scene owns: the levels loaded with `s.LoadLevel`, `LoadMap` and `LoadLevelBase` (like the Engine's, but owned), the entities passed to `s.Own(...)` that are still alive, and `s.Scope()` (an asset scope named `scene/<name>`, created on first use). A scene pushed again starts empty; its `Init` does not run again. Entities a system spawns with `ctx.Spawn` are owned by its scene; entities spawned any other way are yours to `Own`.
 - Panics: `game: nil scene`, `game: scene already on the stack` (applying a push of a scene that is on it), `game: Pop with only the root scene` (also for `Replace`), `game: Scope before the scene was pushed`.
 
 **Options.** `SceneOptions{UpdateBelow, InputBelow, DrawBelow bool; Layer int16; PauseTime bool}` say what the scenes below keep doing. The zero value is the pause/menu default: they are frozen, read no input and are not drawn. Time keeps running unless `PauseTime` is set ([time](#time)).
@@ -157,7 +192,7 @@ e.SetTimeScale(0)   // hit-stop: back to 1 a few ticks later
 - At scale 0 particles stay where they are and no emitter spawns; nothing bursts when time runs again.
 - Real time: room transition fades, music fades and streams, the startup screen and the input system do not slow down. Sounds play at normal pitch in slow motion.
 
-**Pausing time under a menu.** A scene with `PauseTime: true` stops the clock while it is on the stack. It and the scenes above it run on real time: their systems see the unscaled tick as `ctx.Time.Delta`; scenes below it that keep updating (`UpdateBelow`) see 0. Two opt-outs keep the menu's own animations moving:
+**Pausing time under a menu.** A scene with `PauseTime: true` stops the clock while it is on the stack. It and the scenes above it run on real time: their systems see the unscaled tick as `ctx.Time.Delta` (and `Dt`); scenes below it that keep updating (`UpdateBelow`) see 0. Two opt-outs keep the menu's own animations moving:
 
 | Opt-out | Effect |
 | --- | --- |

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 )
@@ -26,7 +25,7 @@ func transformX(t *testing.T, ent map[string]any) float64 {
 func TestInspect(t *testing.T) {
 	f := newFixture(t)
 	w := f.e.World()
-	f.e.AddSystem(game.StageSimulate, func(*system.Context) {
+	f.e.AddSystem(game.StageSimulate, func(*game.Context) {
 		if en, ok := f.b.Entity("a"); ok {
 			ecs.GetComp[gfx.Transform](w, en).Pos.X += 10
 		}

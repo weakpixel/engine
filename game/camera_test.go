@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
@@ -92,7 +91,7 @@ func TestCameraUserSystemRunsAfter(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	ecs.NewEntity2(e.World(), camera.Target{}, gfx.Transform{Pos: gfx.Vec2{X: 40, Y: 30}})
 	var seen gfx.Vec2
-	e.AddSystem(StageCamera, func(*system.Context) {
+	e.AddSystem(StageCamera, func(*Context) {
 		seen = e.Camera().Pos
 		e.Camera().Pos = e.Camera().Pos.Add(gfx.Vec2{X: 1}) // shake
 	})

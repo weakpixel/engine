@@ -37,10 +37,10 @@ type Hit struct {
 const flashTime = 0.15
 
 // newFlashSystem turns Hit.Left into the shader's Params.x.
-func newFlashSystem(w *ecs.World) system.System {
+func newFlashSystem(w *ecs.World) game.System {
 	hits := ecs.NewView2[Hit, gfx.Sprite](w)
-	return func(ctx *system.Context) {
-		dt := float32(ctx.Time.Delta.Seconds())
+	return func(ctx *game.Context) {
+		dt := ctx.Time.Dt
 		for _, c := range hits.Each() {
 			hit, sp := c.Unpack()
 			hit.Left = max(hit.Left-dt, 0)

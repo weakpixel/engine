@@ -6,7 +6,6 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/sound"
 )
@@ -55,7 +54,7 @@ func TestAudioWiring(t *testing.T) {
 		e.Camera().Pos = gfx.Vec2{X: 10, Y: 20}
 		e.Camera().Zoom = 2
 		e.Layout(320, 180)
-		e.AddSystem(StageSimulate, func(*system.Context) {
+		e.AddSystem(StageSimulate, func(*Context) {
 			e.Sound().Play(sound.PlaySound{Sound: hit})
 		})
 		e.Start(func(e *Engine) {

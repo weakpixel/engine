@@ -109,11 +109,11 @@ Where an eraser sprite is opaque the fog is gone; its soft edge fades the fog ba
 
 ### Animating a group
 
-`Set` replaces a group's options between frames. Changing `Params`, `Shader`, `Blend` or `Clear` allocates nothing, so a system can do it every tick. `game.Engine` registers the config as a world resource:
+`Set` replaces a group's options between frames. Changing `Params`, `Shader`, `Blend` or `Clear` allocates nothing, so a system can do it every tick. A game system reaches it as `ctx.Engine.Groups()` (also a world resource):
 
 ```go
-func WaterSystem(ctx *system.Context) {
-	groups := ecs.GetResource[render.GroupConfig](ctx.World)
+func WaterSystem(ctx *game.Context) {
+	groups := ctx.Engine.Groups()
 	o := groups.Options(water)
 	o.Params[0] = 2 // ripple height; the ripples move with the built-in Time
 	if ecs.GetResource[Weather](ctx.World).Storm {
@@ -299,13 +299,13 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 }
 ```
 
-Drive it from a system. `game.Engine` registers the chain as a world resource:
+Drive it from a system. A game system reaches it as `ctx.Engine.Post()` (also a world resource):
 
 ```go
-func FlashSystem(ctx *system.Context) {
-	post := ecs.GetResource[render.PostChain](ctx.World)
+func FlashSystem(ctx *game.Context) {
+	post := ctx.Engine.Post()
 	flash := &post.Passes[0].Params
-	flash[3] = max(flash[3]-float32(ctx.Time.Delta.Seconds())*4, 0) // fade out
+	flash[3] = max(flash[3]-ctx.Time.Dt*4, 0) // fade out
 }
 
 // On a hit: post.Passes[0].Params = [4]float32{1, 1, 1, 0.8}
