@@ -89,6 +89,10 @@ func (b *Bridge) fieldSchema(id string, path []string) (*god.TypeSchema, error) 
 		} else {
 			return nil, fmt.Errorf("%s is not a registered component", key)
 		}
+		if key == behaviorKey && len(path) == 3 && path[1] == "Params" {
+			// The parameters are the script's, not the component's.
+			return b.paramSchema(o.Entity, path[2])
+		}
 		for _, p := range path[1:] {
 			if ts == nil || ts.Properties[p] == nil {
 				return nil, fmt.Errorf("%s has no field %s", key, strings.Join(path[1:], "."))

@@ -125,7 +125,10 @@ func TestEditorTestGameBehaviorPrefab(t *testing.T) {
 		names = append(names, n)
 	}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"Home", "Loop", "Mood", "Name", "Speed", "Tint"}) {
+	if !slices.Equal(names, []string{"Badge", "Home", "Loop", "Mood", "Name", "Speed", "Tint"}) {
 		t.Fatalf("parameters %v", names)
+	}
+	if refs := m["refs"].(map[string]any)["properties"].(map[string]any); refs["Leader"] == nil || len(refs) != 1 {
+		t.Fatalf("entity parameters %v", refs)
 	}
 }

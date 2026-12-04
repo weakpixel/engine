@@ -95,3 +95,41 @@ func TestScriptParams(t *testing.T) {
 		t.Fatalf("no path: %v", errs)
 	}
 }
+
+// Entity parameters come in refs; a file dropped on an asset parameter is
+// checked against the script's parameter kind.
+func TestScriptParamRefsAndAssetField(t *testing.T) {
+	src := "var Pic Sprite\nvar Follow Entity // +script:param label=\"Leader\"\nvar N = 1\n"
+	f := newFixtureFiles(t, fstest.MapFS{"w.gs": {Data: []byte(src)}})
+	obj := strings.Replace(visual("v", 0, 0), `"gfx:Sprite"`, `"script:Behavior":{"Script":"w.gs"},"gfx:Sprite"`, 1)
+	f.recv(documentMsg(obj))
+	f.recv(`{"type":"scriptParams","path":"w.gs"}`)
+	for range 3 {
+		f.recv(`{"type":"status"}`)
+	}
+	got := f.host.take("scriptParams")
+	if len(got) != 1 || got[0]["error"] != nil {
+		t.Fatalf("answer %v (errors %v)", got, f.host.take("error"))
+	}
+	refs := got[0]["refs"].(map[string]any)["properties"].(map[string]any)
+	if follow, _ := refs["Follow"].(map[string]any); follow["format"] != "entity" || len(refs) != 1 {
+		t.Fatalf("refs %v", refs)
+	}
+	if pic := got[0]["schema"].(map[string]any)["properties"].(map[string]any)["Pic"].(map[string]any); pic["x-asset"] != "sprite" {
+		t.Fatalf("Pic %v", pic)
+	}
+
+	f.recv(`{"type":"assetField","id":"v","field":["script:Behavior","Params","Pic"],"path":"box.png"}`)
+	if got := f.host.take("field"); len(got) != 1 || got[0]["value"] != "box.png" {
+		t.Fatalf("field = %v (errors %v)", got, f.host.take("error"))
+	}
+	for _, tc := range []struct{ param, want string }{
+		{"N", "not an asset field"},
+		{"Nope", "the script has no parameter Nope"},
+	} {
+		f.recv(`{"type":"assetField","id":"v","field":["script:Behavior","Params","` + tc.param + `"],"path":"box.png"}`)
+		if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), tc.want) {
+			t.Errorf("%s: errors %v, want %q", tc.param, errs, tc.want)
+		}
+	}
+}
