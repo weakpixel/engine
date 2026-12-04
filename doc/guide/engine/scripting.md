@@ -109,14 +109,18 @@ Exported (capitalized) top-level vars of a behavior are its parameters: each ent
 | `string` | `var Name = "bat"` | a string |
 | `Vec2` | `var Home Vec2`, `var Home = vec2(1, 2)` | `{"X": 1, "Y": 2}` |
 | `Color` | `var Tint Color`, `var Tint = rgba(255, 0, 0, 255)` | `"#rrggbbaa"` |
+| An asset type (`Sprite`, `Sound`, `Prefab`, ...) | `var Shot Sound` | an asset key, `"sfx/shot.wav"` |
+| `Entity` | `var Target Entity` | in `Behavior.Refs`, not `Params` (see below) |
 
-The type is the annotation, or the kind of the default. The marker `+script:param`, on the var's line or in its doc comment, gives the editor hints: `min=`, `max=`, `step=` (numbers), `label="..."`, and `enum=idle,chase,flee` (an int parameter whose values the names stand for; an override may use a name). `Runtime.ScriptParams(h)` returns the schema (`script.Param`: name, type, default, hints) once a runner has loaded the script.
+The type is the annotation, or the kind of the default. An asset or entity parameter needs the annotation, and its default is nil.
+The runtime loads an asset parameter's key into a scope of its own the first time an entity uses it, and keeps it loaded while the runtime lives; a key of a kind the game does not link (`Voice` without package `speech`) is an error.
+An entity parameter is set in `Behavior.Refs`, which maps the parameter's name to another object of the same document by id, like any entity field: `"Refs": {"Target": "boss"}`. It reads as that entity, or nil when it is left out; check `world.Alive(Target)` before using one that may have been despawned. The marker `+script:param`, on the var's line or in its doc comment, gives the editor hints: `min=`, `max=`, `step=` (numbers), `label="..."`, and `enum=idle,chase,flee` (an int parameter whose values the names stand for; an override may use a name). `Runtime.ScriptParams(h)` returns the schema (`script.Param`: name, type, default, hints) once a runner has loaded the script.
 
-Problems with parameters are asset errors: they go to `game.Config.OnAssetError` when the script loads (a parameter without a type or default, an unknown marker key) or when an entity's parameters are built (an override for a parameter the script does not declare, a value of the wrong type), and the default is used.
+Problems with parameters are asset errors: they go to `game.Config.OnAssetError` when the script loads (a parameter without a type or default, an unknown marker key) or when an entity's parameters are built (an override for a parameter the script does not declare, a value of the wrong type, a `Refs` entry for a parameter that is not an `Entity`), and the default is used.
 
 ### In the editor
 
-The level editor shows a `script:Behavior`'s parameters as fields of `Params`, with the script's defaults and the marker's hints: a slider for a number with `min` and `max`, a list for an enum, a picker for a color. A value set back to the default is removed from `Params`, and a prefab instance writes only the parameters it changes. The game computes the schema (`Runtime.ParamsOf`, `script.ParamSchema`), so the editor reads a script as the runtime does; editing the script updates the fields. The editor build installs scripts itself when the game has not ([editor protocol](../../design/editor-protocol.md)), so install them in the game's setup if it uses them.
+The level editor shows a `script:Behavior`'s parameters as fields of `Params`, with the script's defaults and the marker's hints: a slider for a number with `min` and `max`, a list for an enum, a picker for a color, a file field for an asset. Entity parameters show as entity fields of `Refs` (`script.RefSchema`), and renaming an object updates them. A value set back to the default is removed from `Params`, and a prefab instance writes only the parameters it changes. The game computes the schema (`Runtime.ParamsOf`, `script.ParamSchema`), so the editor reads a script as the runtime does; editing the script updates the fields. The editor build installs scripts itself when the game has not ([editor protocol](../../design/editor-protocol.md)), so install them in the game's setup if it uses them.
 
 ## Data bags
 
@@ -132,7 +136,8 @@ e.script.Bag = dict{"state": "patrol"} // replaces the dict
 
 - `e.script.Bag` on an entity without a bag creates an empty dict and queues adding the `script:Bag` component; until the stage ends, every `e.script.Bag` of that entity returns the same dict.
 - In GOD files a bag is a JSON object of plain data, the initial values: `"script:Bag": {"hits": 0, "path": [1, 2]}`. Whole numbers load as ints, other numbers as floats, arrays as lists, objects as dicts.
-- At run time a bag holds any script value. Saving it (`json.Marshal`, `god.Serialize`) fails on a value that is not plain data (a function, a struct, a `Vec2`), naming its path (`bag.brain.f`).
+- A bag may hold entities: in GOD files `{"$entity": "boss"}`, the id of another object of the same document, mapped like an entity field (renames and prefab ids included). Outside a document (`json.Marshal` of a `script.Bag`) an entity is `{"$entity": {"ID": 3, "Generation": 1}}`; the entities of a decoded bag become script values when a script first reads the bag.
+- At run time a bag holds any script value. Saving it (`json.Marshal`, `god.Serialize`) fails on a value that is not plain data or an entity (a function, a struct, a `Vec2`), naming its path (`bag.brain.f`); saving an entity that is no object of the document fails too.
 - A bag lookup is a dict lookup by string: fine for events and bookkeeping, slower than a component or a parameter in a loop over many entities.
 
 ## Values
@@ -143,9 +148,10 @@ e.script.Bag = dict{"state": "patrol"} // replaces the dict
 | `Vec2`, `vec2(x, y)`, `Vec2{X: x, Y: y}` | `xmath.Vec2` | `+` and `-` between vectors, `*` and `/` by a number, unary `-`, fields `X`, `Y`, methods `Len()`, `Norm()`, `Dot(v)`, `Angle()`. |
 | `Color`, `rgba(r, g, b, a)` | `gfx.Color` | Channels 0..255 as fields `R`, `G`, `B`, `A`; prints as `#rrggbbaa`. |
 | `Entity` | `ecs.Entity` | Compares with `==`; the zero entity reads as `nil`. |
+| `Sprite`, `Font`, `Clip`, `Shader`, `Sound`, `Music`, `Prefab`, `Effect`, `Voice`, `Dialogue`, `Script` | `gfx.SpriteHandle`, ... `gfx.ScriptHandle` | Asset handles: read from and assigned to component fields and parameters, compared with `==`; the zero handle reads as `nil`. A script cannot make one from a key yet. |
 | `list{...}`, `dict{...}`, script structs, closures | | The language's own values: [goscript.md](../../design/goscript.md#the-language). |
 
-`Vec2`, `Color` and `Entity` live inside the script value itself, so making them and computing with them never allocates.
+`Vec2`, `Color`, `Entity` and asset handles live inside the script value itself, so making them and computing with them never allocates.
 
 ## Components
 
@@ -163,7 +169,7 @@ world.Remove(e, game.Frozen)          // removes, queued
 - Assigning a value (`e.g.N = g.N{...}` or another entity's component) copies it now and queues `SetComp` on the stage's commands, like `ctx.Commands`: the change applies after the stage. Assigning `nil` is an error: use `world.Remove`.
 - Component groups (`gfx`, `game`, `physics`, ...) are reserved names: a script variable, parameter or struct field named like a group is a compile error, so `x.gfx.Transform` always means a component. A component name that does not exist is a compile error.
 - References are valid for the script call that read them. A reference kept in a top-level var and used in a later tick fails with `stale reference to <type>`, because the ECS may have moved the row; keep the entity instead.
-- Field types scripts reach: bool, ints, uints, floats, string, `Vec2`, `Color`, `Entity` and nested structs. Other fields (slices, maps, pointers, asset handles) fail with `field T.F (<type>) is not reachable from scripts`.
+- Field types scripts reach: bool, ints, uints, floats, string, `Vec2`, `Color`, `Entity`, asset handles and nested structs. Other fields (slices, maps, pointers) fail with `field T.F (<type>) is not reachable from scripts`.
 
 A component literal `g.N{A: 1}` names its fields; omitted fields are zero. It allocates (a literal makes a value).
 
@@ -253,4 +259,4 @@ A host function gets its arguments in place and returns results with `c.Return`,
 
 ## Not built yet
 
-The bag in the editor's inspector, entity and asset parameters, the engine API in scripts (input, sound, tween, camera, ...), asset handles, `prefab.Spawn`, scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).
+The bag in the editor's inspector, the engine API in scripts (input, sound, tween, camera, ...), asset keys and loading in scripts, `prefab.Spawn`, scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).
