@@ -132,6 +132,10 @@ The API is in the package doc and `goscript/example_test.go`; the decisions:
   `Env.Global` registers a read-only global (`world`), and `Env.FieldType` registers a type that is reachable by field access only, such as a struct nested in a component.
 - **Hooks get the VM.**
   Field, `Range` and `Next` hooks receive the running `*VM` and may return an error, which becomes a runtime error at the access; `VM.SetHost` and `VM.Host` carry the host's own state (the engine's runtime) to them.
+- **Parameters are exported top-level vars.**
+  `Program.Params` lists them with their annotation and comments, and `Module.SwapParams` exchanges their global slots with a host slice, so one Module serves many objects (a behavior's entities) with values per object.
+  A script reads a parameter as an ordinary global; a call costs two small copies, and the VM needs no instruction for it.
+  Markers in the comments are the host's (`+script:param` in the engine).
 - **Writes to inline values write back.**
   `b.Pos.X = 1` sets the field on a copy of the inline vector and stores the copy back into `b.Pos`; for a heap value the store is skipped at run time.
 - **The core stays engine-agnostic.**

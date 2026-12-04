@@ -12,7 +12,7 @@ script.Install(e, script.Config{})
 e.AddRunner(game.StageSimulate, script.System("systems/movement.gs"))
 ```
 
-`script.Install` builds the script environment from every Game Object component registered at that point and every resource type registered with `script.RegisterResource`, so call it after the game's packages are imported, like the other `Install` functions. It registers the script asset type and the library kind `script` (`*.gs`).
+`script.Install` builds the script environment from every Game Object component registered at that point and every resource type registered with `script.RegisterResource`, so call it after the game's packages are imported, like the other `Install` functions. It registers the script asset type, the asset kind `script` (component fields marked `+game:asset:kind=script` hold a `gfx.ScriptHandle`; `script.Load`, `script.StoreOf`) and the library kind `script` (`*.gs`).
 
 `script.System(key)` returns a `game.Runner` (and `game.Initializer`) for one file. A system script defines two optional functions:
 
@@ -39,6 +39,97 @@ The system follows the run controls like any game system: scene covering, `Hold`
 **Hot reload.** The file is an asset, compiled on an asset worker. When it changes (`Config.WatchInterval` or `Config.AssetChanges`), the next tick loads the new version: top-level vars start fresh and `Init()` runs again. A version that fails to compile is reported to `game.Config.OnAssetError` with `file:line:col` and the old version keeps running.
 
 **Errors.** A runtime error in `Init` or `Update` goes to `script.Config.OnError` (default: the `log` package) with the script position and call trace; the system runs again next tick. `script.Config.Budget` bounds the loop iterations and calls of one call (default `script.DefaultBudget`, about a million), so a runaway loop stops with an error instead of freezing the game.
+
+## Behaviors
+
+A behavior is a script that runs for one entity. The entity names it with a `script:Behavior` component, usually set on a prefab or a level object in the editor:
+
+```json
+"script:Behavior": {"Script": "enemies/bat.gs", "Params": {"Speed": 60}}
+```
+
+```go
+// enemies/bat.gs
+var Speed = 40.0 // +script:param min=0 max=200 step=5
+var Aggro = 80.0 // +script:param label="Aggro range"
+
+var live = 0 // lowercase: shared by every bat
+
+func Spawn(self) {
+	live++
+	self.script.Bag["home"] = self.gfx.Transform.Pos
+}
+
+func Update(self, dt) {
+	self.gfx.Transform.Pos.X += Speed * dt
+}
+
+func Enter(self, other) { // collision.Enter
+	if other.game.Sword != nil {
+		world.Despawn(self)
+	}
+}
+
+func Despawn(self) { live-- }
+```
+
+`script.Behaviors()` returns the runner that runs them. Add it to `StageSimulate` of the root, and of every scene whose entities have behaviors, where it fits against your other systems:
+
+```go
+e.AddRunner(game.StageSimulate, playerInput, script.Behaviors(), game.Wrap(phys))
+pause.AddRunner(game.StageSimulate, script.Behaviors())
+```
+
+A runner runs the behaviors of the entities its scene owns (`Engine.SceneOf`, see [scenes](engine.md#scenes)): the root's runner everything no pushed scene owns, a scene's runner what the scene spawned or loaded. So a pause scene's buttons run while the game below it is frozen. Every Run, in this order:
+
+| Function | Called |
+| --- | --- |
+| `Enter(self, other)`, `Stay(self, other)`, `Exit(self, other)` | For the tick's `collision.Enter`, `Stay` and `Exit` events whose `Self` is a behavior entity of the scene ([collision events](collision.md#events-and-contacts)). |
+| `Impact(self, other)` | For `physics.Impact` events, the same way ([physics events](physics.md#events)). |
+| `Spawn(self)` | The first time the runner runs the entity's script, before its first `Update`. |
+| `Update(self, dt)` | Every Run, with `ctx.Time.Dt` in seconds. |
+| `Despawn(self)` | Once, at the end of a Run, after the entity died or lost its Behavior. A dead `self` fails component access (`world.Alive(self)` tells), so use it for the script's own bookkeeping. |
+
+Every function is optional. Events are readable until the end of the next tick, so a runner before physics sees the previous tick's events and one after it sees this tick's.
+
+- **Shared and per entity.** Every entity running a file shares its module: lowercase top-level vars are one variable for all of them, in every scene. Per-entity state goes into parameters or the entity's bag.
+- **Hot reload.** When the file changes, the next Run loads it with fresh top-level vars and rebuilds each entity's parameters from defaults and overrides. `Spawn` does not run again, and bags keep their data.
+- **Errors.** A runtime error goes to `script.Config.OnError` with the script, the entity and the position; the entity runs again next tick. A script that is not compiled yet, or fails to, runs nothing until a version compiles.
+- **A copied component** (a prefab spawn, `ecs.SetComp` with another entity's `Behavior`) starts a fresh instance with its own `Spawn`.
+
+### Parameters
+
+Exported (capitalized) top-level vars of a behavior are its parameters: each entity has its own values, the script's defaults with the entity's overrides from `Behavior.Params`. A parameter reads and writes like a global, and a write stays with the entity, so parameters are also typed per-entity state.
+
+| Type | From | Override in `Params` |
+| --- | --- | --- |
+| `int` | `var N = 3`, `var N int` | a whole number, or an enum name |
+| `float` | `var Speed = 40.0`, `var Speed float` | a number |
+| `bool` | `var On = true`, `var On bool` | `true`, `false` |
+| `string` | `var Name = "bat"` | a string |
+| `Vec2` | `var Home Vec2`, `var Home = vec2(1, 2)` | `{"X": 1, "Y": 2}` |
+| `Color` | `var Tint Color`, `var Tint = rgba(255, 0, 0, 255)` | `"#rrggbbaa"` |
+
+The type is the annotation, or the kind of the default. The marker `+script:param`, on the var's line or in its doc comment, gives the editor hints: `min=`, `max=`, `step=` (numbers), `label="..."`, and `enum=idle,chase,flee` (an int parameter whose values the names stand for; an override may use a name). `Runtime.ScriptParams(h)` returns the schema (`script.Param`: name, type, default, hints) once a runner has loaded the script.
+
+Problems with parameters are asset errors: they go to `game.Config.OnAssetError` when the script loads (a parameter without a type or default, an unknown marker key) or when an entity's parameters are built (an override for a parameter the script does not declare, a value of the wrong type), and the default is used.
+
+## Data bags
+
+A bag is a dict of script values: `e.script.Bag` holds one entity's, `world.script.Bag` data that scripts share. Use them for data with no component: an AI blackboard that a behavior and a director system both read, a script struct tied to an entity.
+
+```go
+self.script.Bag["hits"] = 0 // adds the bag on first use
+bag := self.script.Bag
+bag["hits"]++
+world.script.Bag["quest"] = 2
+e.script.Bag = dict{"state": "patrol"} // replaces the dict
+```
+
+- `e.script.Bag` on an entity without a bag creates an empty dict and queues adding the `script:Bag` component; until the stage ends, every `e.script.Bag` of that entity returns the same dict.
+- In GOD files a bag is a JSON object of plain data, the initial values: `"script:Bag": {"hits": 0, "path": [1, 2]}`. Whole numbers load as ints, other numbers as floats, arrays as lists, objects as dicts.
+- At run time a bag holds any script value. Saving it (`json.Marshal`, `god.Serialize`) fails on a value that is not plain data (a function, a struct, a `Vec2`), naming its path (`bag.brain.f`).
+- A bag lookup is a dict lookup by string: fine for events and bookkeeping, slower than a component or a parameter in a loop over many entities.
 
 ## Values
 
@@ -100,6 +191,7 @@ A missing resource reads as `nil`. References to resources follow the same one-c
 | `world.Remove(e, types...)` | Queues removing components: `world.Remove(e, game.Frozen, gfx.Sprite)`. |
 | `world.Alive(e)` | Reports whether `e` is live; `nil` is not. |
 | `world.Query(types...)` | A query over the entities that have every listed component. |
+| `world.script.Bag` | The shared [data bag](#data-bags). |
 
 ## Queries
 
@@ -120,10 +212,11 @@ for e := range world.Query(gfx.Transform, game.Enemy).Without(game.Frozen) {
 | Never allocates | Allocates (by design) |
 | --- | --- |
 | Calling `Update`, query loops, component and resource field reads and writes | Component literals, `world.Spawn`, assigning a component, `world.Remove`, `world.Despawn` (queued commands) |
+| Running behaviors (`Update`, parameter reads and writes), bag reads | A behavior entity's first run (its parameter slice), a new bag, a bag gaining a key |
 | `Vec2`, `Color` and `Entity` values and math | String concatenation, lists, dicts, closures, script structs |
 | `world.Query(...)` after its first call | The first call of each distinct query |
 
-`script/alloc_test.go` checks the left column at 0 allocs/op. `BenchmarkMove1000` (a query over 1000 entities, two component reads, a vector multiply-add and a write each) runs at about 0.17 ms per tick against 0.007 ms for the same `ecs.View2` loop in Go.
+`script/alloc_test.go` checks the left column at 0 allocs/op. `BenchmarkMove1000` (a query over 1000 entities, two component reads, a vector multiply-add and a write each) runs at about 0.17 ms per tick against 0.007 ms for the same `ecs.View2` loop in Go; `BenchmarkBehaviors1000`, the same work as 1000 behaviors, at about 0.25 ms.
 
 ## Adding your own functions
 
@@ -149,11 +242,11 @@ A host function gets its arguments in place and returns results with `c.Return`,
 | Message | Cause |
 | --- | --- |
 | `script: Install called twice for this Engine` | A second `Install` on the same Engine. |
-| `script: Install was not called for this Engine` | A `script.System` added to an Engine without a runtime, when the system is set up. |
+| `script: Install was not called for this Engine` | A `script.System` or `script.Behaviors` added to an Engine without a runtime, when the runner is set up. |
 | `script: resource group and name must be identifiers` | `RegisterResource` with an empty or invalid group or name. |
 | `script: resource type must be a struct` | `RegisterResource` with a non-struct `T`. |
 | `script: resource <group:name> registered twice with different types` | Two `RegisterResource` calls for the same key with different types. |
 
 ## Not built yet
 
-Behaviors (one script per entity, attached in the level editor, with editor parameters and a data bag), the engine API in scripts (input, sound, tween, camera, ...), asset handles, `prefab.Spawn`, scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).
+Editor support for behaviors (parameter fields, the bag in the inspector), entity and asset parameters, the engine API in scripts (input, sound, tween, camera, ...), asset handles, `prefab.Spawn`, scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).
