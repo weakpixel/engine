@@ -32,6 +32,11 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 		return fmt.Sprintf("Entity(%d:%d)", e.ID, e.Generation)
 	}
 	for c := range god.Components() {
+		if c.RuntimeID == CID_Bag {
+			// A bag reads as its dict, not as a struct reference.
+			rt.entityType.Fields[c.Group+"."+c.Name] = rt.bagField()
+			continue
+		}
 		st := componentType(c)
 		if st == nil {
 			continue
@@ -52,6 +57,7 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 		nameType(st)
 		rt.worldType.Fields[r.group+"."+r.name] = resourceField(r, st)
 	}
+	rt.worldType.Fields["script.Bag"] = sharedBagField()
 	rt.worldType.Methods = rt.worldMethods()
 	env.Type(rt.worldType)
 	rt.worldValue = goscript.HostValue(rt.worldType, rt)

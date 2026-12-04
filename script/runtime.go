@@ -65,6 +65,9 @@ type Runtime struct {
 	// reused across calls so a query loop allocates nothing.
 	cursors []ecs.QueryCursor
 	ncursor int
+
+	// pending are the bags created this tick on entities without one.
+	pending pendingBags
 }
 
 // Install builds the script runtime of e and returns it. It registers the
@@ -107,6 +110,9 @@ func Install(e *game.Engine, cfg Config) *Runtime {
 		cfg.Env(rt.env)
 	}
 	registerAssets(rt)
+	if !ecs.HasResource[Bag](w) {
+		ecs.SetResource(w, &Bag{dict: goscript.NewDict()})
+	}
 	ecs.SetResource(w, rt)
 	return rt
 }

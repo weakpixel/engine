@@ -1,3 +1,5 @@
+// +game:group:name=script
+//
 // Package script runs goscript scripts inside a game.Engine.
 //
 // [Install] wires the runtime into an Engine: it builds the script
@@ -26,3 +28,5 @@
 // The guide is doc/guide/engine/scripting.md; the language is
 // doc/design/goscript.md.
 package script
+
+//go:generate go run github.com/weakpixel/engine/tools/wpix gen
