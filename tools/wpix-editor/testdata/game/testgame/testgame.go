@@ -24,6 +24,12 @@ const (
 	Level = "world-1/level-1.level.json"
 	// Prefab is the villager prefab the level places twice.
 	Prefab = "global/prefabs/villager.prefab.json"
+	// Script is a behavior script with one parameter of each type, which
+	// BehaviorPrefab runs; the level does not place it.
+	Script = "global/scripts/wander.gs"
+	// BehaviorPrefab is a prefab with a script:Behavior that overrides one
+	// parameter of Script.
+	BehaviorPrefab = "global/prefabs/wanderer.prefab.json"
 )
 
 // LevelIDs are the ids of the objects of Level, in file order.
@@ -37,6 +43,8 @@ func Files() fstest.MapFS {
 	delete(files, "global/input/hero.bindings.json")
 	files[Level] = &fstest.MapFile{Data: []byte(level)}
 	files[Prefab] = &fstest.MapFile{Data: []byte(prefab)}
+	files[Script] = &fstest.MapFile{Data: []byte(wanderScript)}
+	files[BehaviorPrefab] = &fstest.MapFile{Data: []byte(wandererPrefab)}
 	return files
 }
 
@@ -106,6 +114,36 @@ const prefab = `{
         "gfx:Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
         "gfx:Sprite": {"Layer": 4, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
         "gfx:Animator": {"Clip": "global/hero/hero.anim.json#idle", "Speed": 1}
+      }
+    }
+  ]
+}
+`
+
+const wanderScript = `// A wandering walk, for the editor's parameter fields.
+var Speed = 40.0 // +script:param min=0 max=200 step=5
+var Mood = 0     // +script:param enum=calm,restless label="Mood"
+var Home Vec2
+var Tint = rgba(255, 255, 255, 255)
+var Loop = true
+var Name = "wanderer"
+
+func Update(self, dt) {
+	self.gfx.Transform.Pos.X += Speed * dt
+}
+`
+
+const wandererPrefab = `{
+  "name": "wanderer",
+  "objects": [
+    {
+      "id": "wanderer",
+      "group": "gfx",
+      "class": "Visual",
+      "components": {
+        "gfx:Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+        "gfx:Sprite": {"ID": "temple/temple.png", "Layer": 4},
+        "script:Behavior": {"Script": "global/scripts/wander.gs", "Params": {"Speed": 60}}
       }
     }
   ]

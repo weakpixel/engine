@@ -9,6 +9,7 @@ import (
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/goscript"
 )
 
 const paramScript = `
@@ -138,3 +139,46 @@ func TestParamMarkerErrors(t *testing.T) {
 }
 
 func behaviorOf(te *testEngine, en ecs.Entity) *Behavior { return ecs.GetCompOrNil[Behavior](te.w, en) }
+
+func TestParamSchemaJSON(t *testing.T) {
+	te := newTestEngine(t, nil)
+	prog, err := goscript.Compile("p.gs", []byte(paramScript), te.rt.Env())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps, err := te.rt.ParamsOf(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(ParamSchema(ps))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"type":"object","nullable":true,"properties":{` +
+		`"Aggro":{"type":"number","default":80,"x-editor":{"name":"Aggro range","order":1}},` +
+		`"Home":{"type":"object","properties":{"X":{"type":"number"},"Y":{"type":"number"}},"default":{"X":0,"Y":0},"x-editor":{"order":5}},` +
+		`"Lives":{"type":"integer","default":3,"x-enum":[{"value":0,"name":"one"},{"value":1,"name":"two"},{"value":2,"name":"three"}],"x-editor":{"order":2}},` +
+		`"Name":{"type":"string","default":"bat","x-editor":{"order":3}},` +
+		`"On":{"type":"boolean","default":false,"x-editor":{"order":4}},` +
+		`"Speed":{"type":"number","default":40,"x-editor":{"min":0,"max":200,"step":5,"order":0}},` +
+		`"Tint":{"type":"string","format":"color","default":"#ff0000ff","x-editor":{"order":6}}}}`
+	if string(out) != want {
+		t.Fatalf("schema:\n%s\nwant\n%s", out, want)
+	}
+	// The schema validates the overrides it describes.
+	if err := ParamSchema(ps).Validate(json.RawMessage(`{"Speed":7,"Home":{"X":1,"Y":2},"Tint":"#00ff00ff","Lives":2}`)); err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+
+	// Initializers that touch the world fail instead of changing it.
+	bad, err := goscript.Compile("w.gs", []byte("var X = 1\nfunc init() { world.Spawn(test.Tag{}) }"), te.rt.Env())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := te.rt.ParamsOf(bad); err == nil || !strings.Contains(err.Error(), "outside a script call") {
+		t.Fatalf("world access at load: %v", err)
+	}
+	if _, err := te.rt.ParamsOf(nil); err == nil {
+		t.Fatal("ParamsOf(nil) did not fail")
+	}
+}

@@ -4,10 +4,10 @@
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
-// choose, camera, mapLayers, screenshot, entities, status, error. Host →
-// game: document, open, assetsChanged, select, drop, create, assetField,
-// play, stop, step, pause, frame, camera, settings, visible,
-// mapLayerHidden, screenshot, inspect, status, input.
+// choose, camera, mapLayers, screenshot, entities, status, scriptParams,
+// error. Host → game: document, open, assetsChanged, select, drop, create,
+// assetField, play, stop, step, pause, frame, camera, settings, visible,
+// mapLayerHidden, screenshot, inspect, status, input, scriptParams.
 package bridge
 
 import (
@@ -33,6 +33,7 @@ var AssetKinds = map[string]string{
 	".prefab.json":   "prefab",
 	".voice.json":    "voice",
 	".dialogue.json": "dialogue",
+	".gs":            "script",
 	".png":           "sprite",
 	".jpg":           "sprite",
 	".jpeg":          "sprite",
