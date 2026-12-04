@@ -111,6 +111,9 @@ func (e *Engine) pushScene(s *Scene, dt time.Duration, cover bool) {
 		e.initScene(s, dt)
 	}
 	e.stack = append(e.stack, s)
+	// Entities owned before the scene was on the stack (by its Init) are
+	// recorded now; Own records later ones itself.
+	e.own(s, s.owned...)
 	if s.enter != nil {
 		s.enter(e, s)
 	}

@@ -106,6 +106,12 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "xmath may depend on nothing but the standard library",
 		},
 		{
+			name:    "the goscript language core uses the standard library only",
+			pkgs:    []string{"goscript"},
+			allowed: func(dep string) bool { return false },
+			reason:  "goscript is the standalone-ready language core (parser, compiler, VM) and may depend on nothing but the standard library; the engine integration belongs in another package",
+		},
+		{
 			name: "headless engine packages and tools do not import Ebiten",
 			pkgs: []string{
 				"xmath", "asset/library", "assetkind", "input", "gfx", "anim/animfile", "sheetfile", "tiled",
@@ -161,6 +167,12 @@ func TestPackageDependencyRules(t *testing.T) {
 				return isECS(dep) || isAsset(dep) || dep == root+"god" || dep == root+"gfx" || dep == root+"xmath"
 			},
 			reason: "particles/fxfile may import only gfx and xmath (and what gfx itself needs: ecs, god, the asset module); the loader stays in particles",
+		},
+		{
+			name:    "scripts are opt-in",
+			pkgs:    []string{"game"},
+			allowed: func(dep string) bool { return dep != root+"script" && dep != root+"goscript" },
+			reason:  "game must not import script or goscript: games install scripting with script.Install",
 		},
 		{
 			name:    "rooms are opt-in",

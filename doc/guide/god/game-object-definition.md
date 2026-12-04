@@ -271,7 +271,7 @@ A subset of OpenAPI v3 / JSON Schema, same keywords and meaning, plus the `x-` e
 | `minItems`, `maxItems` | array | Length bounds (fixed-size Go arrays set both). |
 | `minimum`, `maximum` | integer, number | Value bounds (set for sized Go integer types). |
 | `description` | any | Documentation: the Go doc comment of a struct field on its property (doc comment, else trailing line comment). The component type's own doc is the component's `doc`. No effect on validation. |
-| `x-go-type` | any | Go type with a custom JSON encoding (e.g. `time.Time`). Shape is not described and **not validated**. |
+| `x-go-type` | any | Go type with a custom JSON encoding (e.g. `time.Time`). Shape is not described and **not validated**. A component type with its own `MarshalJSON` or `MarshalText` (a data bag) gets this schema as a whole. |
 | `x-preserve-unknown-fields` | any | Value of unknown shape (interfaces, recursive types, funcs). **Not validated**. |
 | `format: "asset"` | string | The string is an asset key, see [Asset fields](#asset-fields). |
 | `format: "entity"` | string | The string is the id of another object of the same document, see [Entity references](#entity-references). An empty string is a validation error. |

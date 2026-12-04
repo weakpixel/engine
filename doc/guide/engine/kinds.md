@@ -4,7 +4,7 @@ Everything in the engine that comes in "kinds", in one place.
 
 ## Asset kinds
 
-The kinds an asset field can name in `+game:asset:kind=...`, interpreted by `resolver`. The package that owns an asset type registers its kinds in `assetkind` and exports the name: `render.AssetKindSprite`, `render.AssetKindFont`, `render.AssetKindShader`, `anim.AssetKindClip`, `sound.AssetKindSound`, `sound.AssetKindMusic`, `particles.AssetKindEffect`, `prefab.AssetKind`, `speech.AssetKindVoice`, `speech.AssetKindDialogue`. A kind exists in a program that links its owner: an `Engine` links all of them except `speech`, which a game adds with `speech.Install`. Without the owner, a field of that kind fails with `unknown asset kind "effect"`. How to add a kind: [game-objects.md](game-objects.md#custom-kinds).See [game-objects.md](game-objects.md#asset-kinds).
+The kinds an asset field can name in `+game:asset:kind=...`, interpreted by `resolver`. The package that owns an asset type registers its kinds in `assetkind` and exports the name: `render.AssetKindSprite`, `render.AssetKindFont`, `render.AssetKindShader`, `anim.AssetKindClip`, `sound.AssetKindSound`, `sound.AssetKindMusic`, `particles.AssetKindEffect`, `prefab.AssetKind`, `speech.AssetKindVoice`, `speech.AssetKindDialogue`, `script.AssetKindScript`. A kind exists in a program that links its owner: an `Engine` links all of them except `speech` and `script`, which a game adds with `speech.Install` and `script.Install`. Without the owner, a field of that kind fails with `unknown asset kind "effect"`. How to add a kind: [game-objects.md](game-objects.md#custom-kinds).See [game-objects.md](game-objects.md#asset-kinds).
 
 | Kind | Loads | Go asset type | Component field | Handle | Key example |
 | --- | --- | --- | --- | --- | --- |
@@ -18,6 +18,7 @@ The kinds an asset field can name in `+game:asset:kind=...`, interpreted by `res
 | `prefab` | prefab file (`*.prefab.json`) | `prefab.Prefab` | none in `gfx` (use it in your own components, for example a spawner) | `gfx.PrefabHandle` (same type as `prefab.Handle`) | `"global/prefabs/goblin.prefab.json"` |
 | `voice` (package `speech`) | voice file or starter voice | `speech.Voice` | `speech:Speaker.Voice` | `gfx.VoiceHandle` | `"talk/bard.voice.json"`, `"chirpy"` |
 | `dialogue` (package `speech`) | dialogue file (`*.dialogue.json`) | `speech.Dialogue` | `speech:DialogueBox.Dialogue` | `gfx.DialogueHandle` | `"talk/village.dialogue.json"` |
+| `script` (package `script`) | compiled script (`*.gs`) | `script.Script` | `script:Behavior.Script` | `gfx.ScriptHandle` | `"enemies/bat.gs"` |
 
 A `prefab` field resolves without blocking, so check `prefab.StoreOf(srv).Ready(h)` before `Spawn`. The level scope holds the prefab. A prefab whose own fields name itself, directly or through other prefabs, is never released, because cycles are not detected.
 

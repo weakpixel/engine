@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
@@ -165,13 +166,22 @@ func (s *Scene) checkEngine(op string) error {
 func (s *Scene) own(l *Level, err error) (*Level, error) {
 	if err == nil {
 		s.levels = append(s.levels, l)
+		s.engine.ownLevel(s, l)
 	}
 	return l, err
 }
 
 // Own records entities spawned by the scene's systems; popping the scene
 // deletes those still alive. Entities of the scene's levels need no Own.
-func (s *Scene) Own(entities ...ecs.Entity) { s.owned = append(s.owned, entities...) }
+//
+// The entities are recorded for [Engine.SceneOf] while the scene is on the
+// stack (from its push on, for entities owned before it).
+func (s *Scene) Own(entities ...ecs.Entity) {
+	s.owned = append(s.owned, entities...)
+	if s.engine != nil && slices.Contains(s.engine.stack, s) {
+		s.engine.own(s, entities...)
+	}
+}
 
 // Scope returns the asset scope of the scene, named "scene/<name>" and
 // created on first use. Popping the scene releases it; a scene pushed again
@@ -204,5 +214,6 @@ func (s *Scene) cleanup() {
 	if s.scope != nil {
 		s.scope.Release()
 	}
+	e.forgetScene(s)
 	s.levels, s.owned, s.scope = nil, nil, nil
 }

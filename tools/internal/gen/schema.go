@@ -123,8 +123,13 @@ func (p *parser) componentIdentity(info *ComponentInfo) {
 
 // componentSchema is the JSON schema of a component type.
 // It also returns the problems found in +game:default markers.
+// A component with its own MarshalJSON or MarshalText (a data bag) gets the
+// schema of any custom-JSON type: its Go type, and no shape to check.
 func componentSchema(l *loaded, named *types.Named) (*god.TypeSchema, []diag) {
 	s := &schemaBuilder{l: l, stack: []*types.Named{named}}
+	if hasCustomJSON(named) {
+		return &god.TypeSchema{GoType: types.TypeString(named, func(p *types.Package) string { return p.Name() })}, nil
+	}
 	return s.schemaOf(named.Underlying()), s.diags
 }
 

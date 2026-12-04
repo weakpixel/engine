@@ -1,0 +1,496 @@
+package goscript
+
+import (
+	"fmt"
+	"strings"
+	"sync"
+	"unsafe"
+)
+
+// Type is a value type defined by the host, such as a vector, a color or a
+// handle to a Go object. Register it with [Env.Type] before compiling a
+// script that names it.
+//
+// An inline type keeps its whole value in 64 bits (two float32, a packed
+// color): making, copying and passing its values never allocates. A heap
+// type points at a Go value of the host ([HostValue], [HostPointer]).
+//
+// The hooks are optional. They run on the VM's goroutine and must not keep
+// the Values of a [Call] beyond it.
+type Type struct {
+	// Name is how scripts write the type in annotations and how errors
+	// name it. It must be a Go identifier.
+	Name string
+	// Inline selects the 64-bit inline representation ([Type.Make],
+	// [Type.Bits]); otherwise values are pointers ([HostValue]).
+	Inline bool
+	// Fields are read as v.Name and written as v.Name = x.
+	Fields map[string]Field
+	// Methods are called as v.Name(args); the receiver is argument 0.
+	Methods map[string]func(*Call) error
+	// Binary implements the arithmetic operators where one operand has
+	// this type (the other may be any value, as in v * 2). It returns an
+	// error for an operand it does not support.
+	Binary func(op Op, a, b Value) (Value, error)
+	// Equal replaces bitwise (inline) or pointer (heap) equality.
+	Equal func(a, b Value) bool
+	// String formats a value for print; nil prints the type's name.
+	String func(v Value) string
+	// New makes a value from a composite literal, T{A: 1, B: x}. The call's
+	// arguments are the literal's field names (as strings) and values,
+	// alternating, in source order; the compiler has checked that every
+	// name is a field of the type. Nil makes literals of the type a compile
+	// error. It may allocate: a literal makes a value.
+	New func(c *Call) error
+	// Range and Next make the values rangeable: for k, v := range x. Range,
+	// if set, returns the starting state of a loop over v (otherwise it is
+	// nil); Next is called with v and a pointer to the state before every
+	// step and returns the step's key and value, or ok false when the loop
+	// is done. The VM keeps the state in a register, so a loop whose hooks
+	// do not allocate allocates nothing. A loop left with break or return
+	// gets no further call. Nil Next makes ranging over the type an error.
+	// Like the Field hooks, they get the VM and must not call scripts.
+	Range func(vm *VM, v Value) (state Value, err error)
+	Next  func(vm *VM, v Value, state *Value) (key, value Value, ok bool, err error)
+
+	index       int              // in hostTypes, from 1; 0 until registered
+	methodFuncs map[string]*Func // Methods as function values, made once
+	newFunc     *Func            // New as a function value, made once
+}
+
+// Field is a field of a host [Type]. The hooks get the VM running the
+// script, so a host that keeps state per VM ([VM.SetHost]) can reach it;
+// they must not call script functions. An error stops the script with a
+// runtime error at the access.
+type Field struct {
+	// Get returns the field of v.
+	Get func(vm *VM, v Value) (Value, error)
+	// Set returns v with the field set to x: a new value for an inline
+	// type, the same pointer after storing for a heap type. Nil makes the
+	// field read-only.
+	Set func(vm *VM, v, x Value) (Value, error)
+}
+
+// Op is an arithmetic operator handed to [Type.Binary].
+type Op uint8
+
+// The operators a host type can implement.
+const (
+	OpAdd Op = iota
+	OpSub
+	OpMul
+	OpDiv
+	OpMod
+	OpNeg // unary minus: b is nil
+)
+
+var hostOpNames = [...]string{"+", "-", "*", "/", "%", "-"}
+
+// String returns the operator as scripts write it, such as "+".
+func (o Op) String() string {
+	if int(o) < len(hostOpNames) {
+		return hostOpNames[o]
+	}
+	return fmt.Sprintf("Op(%d)", o)
+}
+
+// maxHostTypes bounds the host types of a process. An engine makes one per
+// component type and per struct type inside one, so it is above the ECS's
+// 4096 components. The index takes 16 bits of a heap Value's u word, and
+// each type has a one-byte sentinel in hostTags.
+const maxHostTypes = 8191
+
+// The u word of a heap host value: heapTag, KindHost in the low byte, the
+// type index in the next 16 bits, and 32 bits the host chooses (see
+// [Type.Ref]).
+const (
+	hostIndexShift = 8
+	hostExtraShift = 24
+	hostIndexMask  = 0xFFFF << hostIndexShift
+	hostExtraMask  = 0xFFFFFFFF << hostExtraShift
+)
+
+// heapHostTag returns the u word of a heap value of the type with index i.
+func heapHostTag(i int, extra uint32) uint64 {
+	return heapTag | uint64(KindHost) | uint64(i)<<hostIndexShift | uint64(extra)<<hostExtraShift
+}
+
+var (
+	// hostTags are the sentinels of inline host values: &hostTags[i] marks
+	// type i. Like scalarTags they are never read or written.
+	hostTags     [maxHostTypes + 1]byte
+	hostTypes    [maxHostTypes + 1]*Type
+	hostTypesMu  sync.Mutex
+	numHostTypes int
+)
+
+func hostTagIndex(p unsafe.Pointer) (int, bool) {
+	off := uintptr(p) - uintptr(unsafe.Pointer(&hostTags[0]))
+	if off < uintptr(len(hostTags)) {
+		return int(off), true
+	}
+	return 0, false
+}
+
+// HostTypeOf returns the host type of v and true when v is a host value
+// (inline or heap).
+func HostTypeOf(v Value) (*Type, bool) {
+	if v.kind() != KindHost {
+		return nil, false
+	}
+	return hostTypeOf(v), true
+}
+
+// hostTypeOf returns the type of a KindHost value.
+func hostTypeOf(v Value) *Type {
+	if i, ok := hostTagIndex(v.p); ok {
+		return hostTypes[i]
+	}
+	return hostTypes[(v.u&hostIndexMask)>>hostIndexShift]
+}
+
+// register gives t its index once; types are process-wide because their
+// sentinels are.
+func (t *Type) register() {
+	hostTypesMu.Lock()
+	defer hostTypesMu.Unlock()
+	if t.index != 0 {
+		return
+	}
+	if numHostTypes == maxHostTypes {
+		panic(fmt.Sprintf("goscript: more than %d host types", maxHostTypes))
+	}
+	numHostTypes++
+	t.index = numHostTypes
+	t.methodFuncs = map[string]*Func{}
+	for name, m := range t.Methods {
+		t.methodFuncs[name] = &Func{native: m, name: t.Name + "." + name}
+	}
+	if t.New != nil {
+		t.newFunc = &Func{native: t.New, name: t.Name}
+	}
+	hostTypes[t.index] = t
+}
+
+// Make returns an inline value of t with the given bits. It panics when t
+// is not inline or not registered with an [Env].
+func (t *Type) Make(bits uint64) Value {
+	if !t.Inline || t.index == 0 {
+		panic("goscript: Make on a host type that is not inline or not registered: " + t.Name)
+	}
+	return Value{p: unsafe.Pointer(&hostTags[t.index]), u: bits}
+}
+
+// Bits returns the bits of v and true when v is an inline value of t.
+func (t *Type) Bits(v Value) (uint64, bool) {
+	if t.index == 0 || v.p != unsafe.Pointer(&hostTags[t.index]) {
+		return 0, false
+	}
+	return v.u, true
+}
+
+// HostValue returns p as a value of the heap type t. A nil p gives nil. It
+// panics when t is inline or not registered with an [Env].
+func HostValue[T any](t *Type, p *T) Value {
+	if t.Inline || t.index == 0 {
+		panic("goscript: HostValue on a host type that is inline or not registered: " + t.Name)
+	}
+	if p == nil {
+		return Value{}
+	}
+	return Value{p: unsafe.Pointer(p), u: heapHostTag(t.index, 0)}
+}
+
+// HostPointer returns the pointer of v and true when v is a value of the
+// heap type t. T must be the type the values of t were made from; the
+// pointer stays valid for as long as the host keeps it alive.
+func HostPointer[T any](t *Type, v Value) (*T, bool) {
+	if t.Inline || t.index == 0 || v.p == nil || v.u&^hostExtraMask != heapHostTag(t.index, 0) {
+		return nil, false
+	}
+	return (*T)(v.p), true
+}
+
+// Ref returns a value of the heap type t pointing at p, with 32 bits of host
+// data carried in the value itself, so a host can check it on every access
+// without a lookup (a generation, an epoch). p must point into memory the
+// garbage collector knows (a Go allocation, possibly into the middle of
+// it). A nil p gives nil. It panics like [HostValue].
+//
+// Use it instead of HostValue when the values point into memory the host
+// owns as raw bytes, such as a field of a struct held by reference.
+func (t *Type) Ref(p unsafe.Pointer, extra uint32) Value {
+	if t.Inline || t.index == 0 {
+		panic("goscript: Ref on a host type that is inline or not registered: " + t.Name)
+	}
+	if p == nil {
+		return Value{}
+	}
+	return Value{p: p, u: heapHostTag(t.index, extra)}
+}
+
+// Deref returns the pointer and the extra bits of v and true when v is a
+// value of the heap type t (made by Ref or HostValue).
+func (t *Type) Deref(v Value) (unsafe.Pointer, uint32, bool) {
+	if t.Inline || t.index == 0 || v.p == nil || v.u&^hostExtraMask != heapHostTag(t.index, 0) {
+		return nil, 0, false
+	}
+	return v.p, uint32((v.u & hostExtraMask) >> hostExtraShift), true
+}
+
+// Env is what the host offers scripts: functions, grouped in namespaces by
+// dotted names, and value types. [Compile] resolves every name of a script
+// against it, so a misspelled host name is a compile error. Build an Env
+// before compiling and do not change it while a Program compiled with it is
+// loaded.
+type Env struct {
+	funcs      map[string]*Func // by full name, "sound.Play" or "clamp"
+	namespaces map[string]bool  // first parts of dotted funcs and types
+	types      map[string]*Type // by full name, "gfx.Transform" or "Vec"
+	groups     map[string]bool  // first parts of dotted field names
+	globals    map[string]Value
+	unnamed    []*Type // FieldType: reachable by field access only
+}
+
+// NewEnv returns an empty Env.
+func NewEnv() *Env {
+	return &Env{
+		funcs:      map[string]*Func{},
+		namespaces: map[string]bool{},
+		types:      map[string]*Type{},
+		groups:     map[string]bool{},
+		globals:    map[string]Value{},
+	}
+}
+
+// cutName splits "ns.Name" or "Name"; ok is false for anything else.
+func cutName(name string) (ns, member string, dotted, ok bool) {
+	ns, member, dotted = strings.Cut(name, ".")
+	return ns, member, dotted, isIdent(ns) && (!dotted || isIdent(member))
+}
+
+// taken reports whether a plain name is already a host function, type,
+// global or namespace.
+func (e *Env) taken(name string) bool {
+	_, isType := e.types[name]
+	_, isGlobal := e.globals[name]
+	return e.funcs[name] != nil || isType || isGlobal || e.namespaces[name]
+}
+
+// Func registers fn under name: "clamp" is called as clamp(x), and
+// "sound.Play" as sound.Play(key), which makes sound a namespace. It panics
+// when name is not an identifier or two joined by a dot, when it is
+// already registered, or when it collides with a namespace.
+func (e *Env) Func(name string, fn func(*Call) error) {
+	ns, _, dotted, ok := cutName(name)
+	if !ok {
+		panic(fmt.Sprintf("goscript: host function name %q must be an identifier or ns.Name", name))
+	}
+	if _, dup := e.funcs[name]; dup {
+		panic("goscript: host function " + name + " registered twice")
+	}
+	e.claim(name, ns, dotted, "host function")
+	e.funcs[name] = &Func{native: fn, name: name}
+}
+
+// claim checks that a new dotted or plain name does not collide with a
+// namespace or a plain name, and records its namespace.
+func (e *Env) claim(name, ns string, dotted bool, what string) {
+	_, isType := e.types[name]
+	if isType {
+		panic("goscript: " + what + " " + name + " collides with a host type")
+	}
+	if dotted {
+		_, isType := e.types[ns]
+		_, isGlobal := e.globals[ns]
+		if e.funcs[ns] != nil || isType || isGlobal {
+			panic("goscript: " + what + " " + name + " collides with a namespace")
+		}
+		e.namespaces[ns] = true
+		return
+	}
+	if e.taken(name) {
+		panic("goscript: " + what + " " + name + " collides with a namespace")
+	}
+}
+
+// Type registers t, making its name usable in type annotations and, as a
+// value, in expressions ([TypeOf] reads it back). A dotted name such as
+// "gfx.Transform" puts the type in namespace gfx, like a dotted function. A
+// field whose name is dotted, such as "gfx.Transform", makes its first part
+// a reserved group: the compiler reads x.gfx.Transform as that one field,
+// and a script may not declare a variable, parameter or struct field named
+// gfx.
+//
+// It panics when t's name or a field name is not an identifier or ns.Name,
+// when the name is already registered here or collides with a namespace,
+// or when the process has more than 8191 host types.
+func (e *Env) Type(t *Type) {
+	ns, _, dotted, ok := cutName(t.Name)
+	if !ok {
+		panic("goscript: host type name " + fmt.Sprintf("%q", t.Name) + " is not an identifier or ns.Name")
+	}
+	for name := range t.Fields {
+		g, _, isGroup, ok := cutName(name)
+		if !ok {
+			panic(fmt.Sprintf("goscript: field name %q of host type %s is not an identifier or group.Name", name, t.Name))
+		}
+		if isGroup {
+			e.groups[g] = true
+		}
+	}
+	t.register()
+	if _, dup := e.types[t.Name]; dup {
+		panic("goscript: host type " + t.Name + " registered twice")
+	}
+	e.claim(t.Name, ns, dotted, "host type")
+	e.types[t.Name] = t
+}
+
+// FieldType registers t for field and method access only: values of t
+// that host functions or fields return work in scripts, but scripts cannot
+// name t (no annotation, literal or type value), so its name only appears
+// in messages and need not be unique. Use it for the struct types nested in
+// a host type's fields. Dotted field names make groups as for [Env.Type].
+func (e *Env) FieldType(t *Type) {
+	for name := range t.Fields {
+		if g, _, isGroup, ok := cutName(name); ok && isGroup {
+			e.groups[g] = true
+		}
+	}
+	t.register()
+	e.unnamed = append(e.unnamed, t)
+}
+
+// allTypes returns the named and the unnamed types.
+func (e *Env) allTypes() []*Type {
+	all := make([]*Type, 0, len(e.types)+len(e.unnamed))
+	for _, t := range e.types {
+		all = append(all, t)
+	}
+	return append(all, e.unnamed...)
+}
+
+// Global registers a read-only global: scripts read name as v, call its
+// methods and read its fields (world.Spawn(...), world.game.Settings). It
+// panics when name is not an identifier or is already a host function,
+// type, global or namespace.
+func (e *Env) Global(name string, v Value) {
+	if !isIdent(name) {
+		panic(fmt.Sprintf("goscript: host global name %q is not an identifier", name))
+	}
+	if e.taken(name) {
+		panic("goscript: host global " + name + " registered twice or collides with a host name")
+	}
+	e.globals[name] = v
+}
+
+// typeType is the type of the values that name a host type: gfx.Sprite in
+// world.Remove(e, gfx.Sprite). Its bits are the named type's index.
+var typeType = &Type{Name: "type", Inline: true}
+
+func init() {
+	typeType.String = func(v Value) string { t, _ := TypeOf(v); return t.Name }
+	typeType.register()
+}
+
+// typeValue returns the value that names t.
+func typeValue(t *Type) Value { return typeType.Make(uint64(t.index)) }
+
+// TypeOf returns the host type that v names and true when v is a type name
+// used as a value, such as gfx.Sprite in world.Remove(e, gfx.Sprite).
+func TypeOf(v Value) (*Type, bool) {
+	bits, ok := typeType.Bits(v)
+	if !ok {
+		return nil, false
+	}
+	return hostTypes[bits], true
+}
+func isIdent(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		if !(r == '_' || ('a' <= r && r <= 'z') || ('A' <= r && r <= 'Z') || (i > 0 && '0' <= r && r <= '9')) {
+			return false
+		}
+	}
+	return true
+}
+
+// maxHostResults is how many results a host function can return.
+const maxHostResults = 8
+
+// Call is one call of a host function. The VM reuses Calls: do not keep a
+// *Call, or the slice from Args, after the function returns.
+type Call struct {
+	vm   *VM
+	name string
+	args []Value
+	res  [maxHostResults]Value
+	nres int
+}
+
+// VM returns the VM running the call, for reentrant calls of script
+// functions ([Func.Call] works from inside a host function).
+func (c *Call) VM() *VM { return c.vm }
+
+// Args returns the arguments. The slice aliases the VM's registers.
+func (c *Call) Args() []Value { return c.args }
+
+// Arg returns argument i, or nil when there are fewer arguments.
+func (c *Call) Arg(i int) Value {
+	if i < len(c.args) {
+		return c.args[i]
+	}
+	return Value{}
+}
+
+// Return sets the results; it replaces earlier ones. It panics past
+// eight results.
+func (c *Call) Return(results ...Value) {
+	if len(results) > maxHostResults {
+		panic(fmt.Sprintf("goscript: a host function returns at most %d results", maxHostResults))
+	}
+	c.nres = copy(c.res[:], results)
+}
+
+// Int returns argument i as an int, or an error naming the function and
+// the argument when it is missing or not an int.
+func (c *Call) Int(i int) (int64, error) {
+	if n, ok := c.Arg(i).AsInt(); ok {
+		return n, nil
+	}
+	return 0, c.argError(i, "int")
+}
+
+// Float returns argument i as a float; an int converts.
+func (c *Call) Float(i int) (float64, error) {
+	if f, ok := c.Arg(i).Number(); ok {
+		return f, nil
+	}
+	return 0, c.argError(i, "float")
+}
+
+// String returns argument i as a string.
+func (c *Call) String(i int) (string, error) {
+	if s, ok := c.Arg(i).AsString(); ok {
+		return s, nil
+	}
+	return "", c.argError(i, "string")
+}
+
+// Bool returns argument i as a bool.
+func (c *Call) Bool(i int) (bool, error) {
+	if b, ok := c.Arg(i).AsBool(); ok {
+		return b, nil
+	}
+	return false, c.argError(i, "bool")
+}
+
+func (c *Call) argError(i int, want string) error {
+	if i >= len(c.args) {
+		return fmt.Errorf("%s: missing argument %d (%s)", c.name, i+1, want)
+	}
+	return fmt.Errorf("%s: argument %d: want %s, got %s", c.name, i+1, want, c.args[i].Kind())
+}

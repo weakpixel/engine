@@ -29,6 +29,7 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | [collision.md](collision.md) | `collision`: colliders, layers and masks (who reacts), `Enter`/`Exit` events, contacts, point/rect/ray queries, tile grids, replacing the broad or narrow phase |
 | [physics.md](physics.md) | `physics`: `Body`, `Velocity`, `Touching`, `Material`, the solver, tiles, one-way and moving platforms, `Follow` with tweens, `MoveAndSlide`, `NewMoveSystem`, hooks |
 | [hierarchy.md](hierarchy.md) | `hierarchy`: attaching an entity to a parent, local placement, layers and Y-sorting of children, deleting subtrees |
+| [scripting.md](scripting.md) | `script`: goscript systems, components as `e.group.Name`, resources, `world`, queries, hot reload, costs |
 | [rooms.md](rooms.md) | `room`: exits and spawn points placed in the editor, moving between levels, fade, iris and custom transitions |
 | [animation.md](animation.md) | `anim`: Aseprite clips, `*.anim.json` definitions, hit/hurt boxes, `wpix anim` |
 | [game-objects.md](game-objects.md) | Authoring levels and prefabs as GOD: `resolver`, asset fields, runtime fields |
@@ -62,6 +63,8 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | `input` | Actions, bindings files (`ParseBindings`, loader), `Router`, `Player`, `State`, profiles and rebinding, names and glyph keys, `Recorder`/`ReplaySource`. Standard library and `asset` only. `input/ebiteninput` is the Ebiten source; `input/inputsys` has `InputSystem` and `TouchControlsExtract`. |
 | `sound` | `Sound`/`Music` assets (WAV, Ogg, MP3), `Queue`, `Mixer` and buses, `Listener`, `AudioSystem`, the Ebiten and null backends. |
 | `speech` | Opt-in speech with the `github.com/weakpixel/voice` library: `Install`, `Speech` (`Say`, `Play`, `Next`, ...), the `speech:Speaker` and `speech:DialogueBox` components, voice, language and dialogue assets, `Event`. Imports `game`; `game` never imports it. No Ebiten calls. Guide: [speech.md](speech.md). |
+| `script` | Opt-in scripting with goscript: `Install`, `Runtime`, `System`, `RegisterResource`, the `Script` asset (`*.gs`), the `Vec2`, `Color` and `Entity` script types. Imports `game`; `game` never imports it. Guide: [scripting.md](scripting.md). |
+| `goscript` | The language core: compiler, VM, `Env` host bindings. Standard library only; knows nothing about the engine. Design: [goscript.md](../../design/goscript.md). |
 | `resolver` | The `types.AssetResolver` that turns asset keys in GOD files into handles and back. |
 | `assetkind` | The registry of asset kinds the resolver looks up; each asset package registers its own. |
 

@@ -26,6 +26,8 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [editor-extension.md](editor-extension.md) | How the VSCode extension hosts the editor and the tools | Built |
 | [tool-shell.md](tool-shell.md) | The `wpix-editor` shell: kind table, tool contract, panels, documents, the tool protocol | Built |
 | [editor-tools.md](editor-tools.md) | The `fx`, `anim` and `sheet` tools | Built |
+| [goscript.md](goscript.md) | The goscript language: compiler, VM, value layout, host bindings, allocation rules | Built; tooling not yet |
+| [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core and behaviors built; editor support and the engine API not yet |
 | [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, voices and dialogues | Built |
 
 ## Where else design lives

@@ -8,7 +8,7 @@ import (
 // Handles that components store instead of images, so they stay pointer-free.
 // Each asset kind that game code touches has exactly one concrete handle type,
 // defined here because components live here. The packages that own the asset
-// values (render, anim, sound, prefab, speech) take these same types in their stores and Load
+// values (render, anim, sound, prefab, speech, script) take these same types in their stores and Load
 // helpers, so no call site converts between handle types.
 //
 // A handle is 8 bytes, comparable and pointer-free. The zero handle means
@@ -42,6 +42,9 @@ type (
 	// DialogueHandle refers to a speech.Dialogue, a *.dialogue.json file.
 	// Load one with speech.LoadDialogue.
 	DialogueHandle struct{ asset.Ref }
+	// ScriptHandle refers to a script.Script, a compiled *.gs file. Load one
+	// with script.Load.
+	ScriptHandle struct{ asset.Ref }
 )
 
 // Vec2 is a 2D vector in world units or pixels, depending on context. It is

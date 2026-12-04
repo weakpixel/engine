@@ -1,0 +1,85 @@
+# Scripting in the engine
+
+How package `script` runs [goscript](goscript.md) inside a `game.Engine`, and why it is built this way.
+The API and behavior are in the guide: [scripting.md](../guide/engine/scripting.md).
+
+## Shape
+
+`script` is an opt-in root package: it imports `game`, `god`, `goscript`, the ECS and the asset module, and `game` imports none of them (`internal/deps` checks it).
+`script.Install` builds one `Runtime` per Engine and stores it as an ECS resource, so `script.System(key)` needs no runtime argument and finds it in `Init` through `ctx.World`.
+Every script of an Engine runs on the runtime's one VM, which shares one register file and frame stack.
+
+## Decisions
+
+- **Script systems are game runners.**
+  A `script.System` is a `game.Runner` and `game.Initializer` on `game.Context`, never wrapped with `game.Wrap`, so it obeys the scene stack, `Hold`, edit mode and the time scale like a Go system.
+  The runtime keeps the `*game.Context` only while a script call runs, as the context's contract requires; host functions read it from there.
+- **Engine names are host names with dots.**
+  A component type is the host type `group.Name`, and the Entity type has a field `group.Name` per component, so `e.gfx.Transform` compiles to one field access through goscript's reserved groups ([goscript.md](goscript.md#host-bindings)).
+  The compiler checks component names when the script loads, so a typo is a compile error.
+- **Components are references into the ECS.**
+  Reading `e.g.N` returns a heap host value whose pointer is the component's row in its column, found with `World.GetCompOrNil` (the pointer comes out of the returned `any` without allocating).
+  The fields of each Go struct type are built once with `reflect` (offset and kind) into goscript field hooks; an access is a type check, an epoch check and a load or store through `unsafe`.
+  Struct types are process-wide and cached by Go type, because goscript's host types are a process-wide table; the hooks reach the runtime through `VM.Host`.
+- **References live for one call.**
+  A reference carries the epoch of the outermost call that made it, in the 32 host bits of the value; the runtime numbers its calls, and a reference used in a later call fails with "stale reference".
+  Within a call a reference stays valid, because every structural change from a script is queued.
+  Literals carry epoch 0 and never go stale.
+- **Structural changes are queued.**
+  Adding, replacing and removing components, spawning and despawning go through the stage's commands, as for Go systems, so a query loop never sees half-applied changes.
+  The value is copied when the script makes the change, because a referenced row may change before the stage ends.
+- **Queries run on an ECS pull cursor.**
+  A range loop in the VM advances one step per instruction, so it cannot drive the ECS's push iterator (`Query.Each`) without `iter.Pull`, which allocates.
+  `ecs.QueryCursor` (`Query.Cursor`, `Next`, `Entity`) was added to the ECS for this, with `Query.Without`.
+  The runtime keeps the cursors of the running call's loops in a slice reused from call to call, so a steady-state loop allocates nothing.
+  Queries are cached per runtime by their sorted required and excluded component IDs in a fixed-size key, so `world.Query(...)` inline in `Update` is one map lookup.
+- **Scripts are assets.**
+  `*.gs` files load through the asset server (type `script.Script`, library kind `script`), compiled on an asset worker against the runtime's environment.
+  A system compares the asset's version every tick and loads a new version with fresh globals; a version that fails to compile is kept out by the asset system, which reports it to `OnAssetError`.
+
+## Behaviors
+
+A behavior is one script per entity, named by the `script:Behavior` component ([guide](../guide/engine/scripting.md#behaviors)).
+
+- **A runner the game places, per scene.**
+  `script.Behaviors()` is a `game.Runner` like `script.System`, added by the game where it fits against physics, on the root and on each scene that has behavior entities.
+  It runs the entities `ctx.Scene` owns, found with `Engine.SceneOf` ([scenes.md](scenes.md#scenes)), so a pause scene's buttons run while the game below is frozen, through the scene stack's own rules.
+  The design proposal had `Install` add one dispatcher per stage; the game knowing where its behaviors run against physics was worth more than one line of setup.
+- **One Module per script and runtime.**
+  Lowercase top-level vars are shared by every entity running the file, as in Go, so a script can count its bats.
+  The runtime caches the module by script handle and checks the asset version once per tick; a new version gets fresh globals and rebuilt parameters, and `Spawn` does not run again, so per-entity state in bags survives an edit.
+- **Parameters are swapped globals.**
+  Exported top-level vars are parameters ([goscript.md](goscript.md#host-bindings)): each entity holds a value slice (one allocation when it first runs), swapped into the module's global slots around each call.
+  A parameter read is a global load, and writes stay with the entity, so parameters double as typed per-entity state.
+  The schema (type, default, the `+script:param` hints) is built when the module loads; bad markers and overrides go to `OnAssetError`, once per load, and keep the default.
+- **The instance pointer lives in the component, checked against the entity.**
+  `Behavior` carries an unexported pointer to the runner's state for the entity, so a dispatch needs no map lookup.
+  A component copied to another entity (a prefab spawn, an editor copy) holds a pointer made for a different entity, which the runner ignores and replaces.
+- **Despawn without ECS hooks.**
+  The ECS has no removal hooks, so the runner keeps its instances in a list and, when the World's structural revision changed, calls `Despawn(self)` for those whose entity died or lost its Behavior.
+  The entity may already be dead then, so `Despawn` is for the script's shared bookkeeping.
+- **Events before updates.**
+  The runner reads `collision.Enter`, `Stay`, `Exit` and `physics.Impact` with its own readers and calls the handlers of `Self`'s script before the `Update`s, so a runner placed before physics sees the previous tick's events and one placed after sees this tick's.
+- **Data bags are dicts in a component.**
+  `script:Bag` holds a goscript dict; GOD files write it as a JSON object of plain data, and its schema is only its Go type, because its shape is the game's.
+  `e.script.Bag` on an entity without one creates the dict and queues adding the component; the runtime remembers it for the rest of the tick, so a second read before the stage ends finds the same dict.
+  `world.script.Bag` is a resource `Install` creates.
+
+## Measured costs
+
+`script/bench_test.go`, median of 3 to 5 runs, Intel Xeon 2.1 GHz, 2026-12-04:
+
+| Benchmark | Script | Go (`ecs.View2`) | Ratio |
+| --- | --- | --- | --- |
+| Move 1000 entities: query, two component reads, a vector multiply-add and a write each | 0.17 ms | 0.007 ms | 25x |
+| The same as 1000 behaviors: one `Update(self, dt)` call per entity with a parameter swapped in | 0.25 ms | 0.007 ms | 35x |
+
+Neither allocates.
+Each component access is one `GetCompOrNil`; the per-archetype column cache of the original design (a component the query names read straight from its column) is the next optimization, worth doing once a behavior-heavy benchmark shows it matters.
+
+## Not built yet
+
+- Editor support for behaviors: parameter fields from the script's schema, the bag in the inspector, script asset pickers.
+- Entity and asset parameters, and entities in bags saved as references.
+- The engine API in scripts (input, sound, tween, camera, particles, level, scene, room, speech, math), asset handles, `prefab.Spawn`, generated by `scriptgen`.
+- Scene scripts, `world.Spawn` returning the entity (needs reserved handles in the ECS commands), the per-archetype column cache.

@@ -17,6 +17,7 @@ A 2D game engine for Go: the Engine Runtime on Ebiten (module `github.com/weakpi
 | Packages, modules, dependency rules | everything | [architecture.md](doc/design/architecture.md), [packages.md](doc/design/packages.md) |
 | Game Objects, GOD, prefabs | `god`, `tools/wpix`, `tools/internal/{gen,goddoc}`, `testdata/gametypes`, `tools/internal/gen/testdata/extmod` | skill `game-object-gen` |
 | Engine Runtime | root packages: `game`, `gfx`, `render`, `extract`, `asset/library`, `assetkind`, `anim`, `tiled`, `tilemap`, `sound`, `input`, `camera`, `prefab`, `resolver`, `particles`, `tween`, `room`, `speech`, ... | [doc/guide/engine/](doc/guide/engine/README.md) |
+| goscript (scripting language) | `goscript`, `script` (engine integration) | [goscript.md](doc/design/goscript.md), [scripting.md](doc/design/scripting.md) |
 | Web builds | `web` | [web.md](doc/guide/engine/web.md) |
 | Level editor, tools | `editor/...`, `tools/wpix-editor` | [editor.md](doc/design/editor.md), [editor-protocol.md](doc/design/editor-protocol.md), [tool-shell.md](doc/design/tool-shell.md) |
 | Benchmarks | `bench/` | [architecture.md](doc/design/architecture.md#cross-cutting-conventions) |

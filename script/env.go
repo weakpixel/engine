@@ -1,0 +1,176 @@
+package script
+
+import (
+	"encoding/json"
+	"fmt"
+	"unsafe"
+
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/goscript"
+)
+
+// buildEnv makes the script environment of rt: the value types and their
+// constructors, a type per component and resource, the Entity type with a
+// field per component, the world global and the Query type.
+func (rt *Runtime) buildEnv() *goscript.Env {
+	env := goscript.NewEnv()
+	addValueFuncs(env)
+
+	rt.byScriptType = map[*goscript.Type]*structType{}
+	named := map[*structType]bool{}
+	nameType := func(st *structType) {
+		if !named[st] {
+			named[st] = true
+			env.Type(st.t)
+		}
+	}
+
+	rt.entityType = &goscript.Type{Name: "Entity", Inline: true, Fields: map[string]goscript.Field{}}
+	rt.entityType.String = func(v goscript.Value) string {
+		e, _ := entityOf(rt.entityType, v)
+		return fmt.Sprintf("Entity(%d:%d)", e.ID, e.Generation)
+	}
+	for c := range god.Components() {
+		if c.RuntimeID == CID_Bag {
+			// A bag reads as its dict, not as a struct reference.
+			rt.entityType.Fields[c.Group+"."+c.Name] = rt.bagField()
+			continue
+		}
+		st := componentType(c)
+		if st == nil {
+			continue
+		}
+		rt.byScriptType[st.t] = st
+		nameType(st)
+		rt.entityType.Fields[c.Group+"."+c.Name] = rt.componentField(st)
+	}
+	env.Type(rt.entityType)
+
+	rt.worldType = &goscript.Type{Name: "World", Fields: map[string]goscript.Field{}}
+	for _, r := range registeredResources() {
+		st := structTypeOf(r.rtype, r.group+"."+r.name)
+		if st.t.Name != r.group+"."+r.name {
+			continue // the Go type is a component under another name
+		}
+		rt.byScriptType[st.t] = st
+		nameType(st)
+		rt.worldType.Fields[r.group+"."+r.name] = resourceField(r, st)
+	}
+	rt.worldType.Fields["script.Bag"] = sharedBagField()
+	rt.worldType.Methods = rt.worldMethods()
+	env.Type(rt.worldType)
+	rt.worldValue = goscript.HostValue(rt.worldType, rt)
+	env.Global("world", rt.worldValue)
+
+	rt.queryType = &goscript.Type{Name: "Query"}
+	rt.queryType.Methods = rt.queryMethods()
+	rt.queryType.Range = queryRange
+	rt.queryType.Next = queryNext
+	env.Type(rt.queryType)
+
+	// The nested struct types are reachable by field access only.
+	structTypes.Lock()
+	for _, st := range structTypes.byType {
+		if !named[st] {
+			env.FieldType(st.t)
+		}
+	}
+	structTypes.Unlock()
+	return env
+}
+
+// componentType returns the script type of component c, or nil when its
+// Go type cannot be found (a data-only component).
+func componentType(c god.ComponentSchema) *structType {
+	v, err := c.Decode(json.RawMessage("null"))
+	if err != nil || v == nil {
+		return nil
+	}
+	st := structTypeOf(reflectTypeOf(v), c.Group+"."+c.Name)
+	if st.t.Name != c.Group+"."+c.Name {
+		return nil // the Go type was first seen nested under its Go name
+	}
+	st.comp, st.id = true, c.RuntimeID
+	return st
+}
+
+// anyPointer returns the pointer held by x, an any holding a *T. It reads
+// the interface's data word, which is how ecs.World.GetCompOrNil returns a
+// column row without allocating; going through reflect would allocate.
+func anyPointer(x any) unsafe.Pointer {
+	return (*[2]unsafe.Pointer)(unsafe.Pointer(&x))[1]
+}
+
+// entityArg returns argument i of a method call as an entity. Argument 0
+// is the receiver, so i is also the argument's number in the script.
+func (rt *Runtime) entityArg(c *goscript.Call, i int) (ecs.Entity, error) {
+	e, ok := entityOf(rt.entityType, c.Arg(i))
+	if !ok {
+		return ecs.Entity{}, fmt.Errorf("argument %d: want Entity, got %s", i, kindName(c.Arg(i)))
+	}
+	return e, nil
+}
+
+// componentField is the field e.group.Name of an entity.
+func (rt *Runtime) componentField(st *structType) goscript.Field {
+	return goscript.Field{
+		Get: func(vm *goscript.VM, v goscript.Value) (goscript.Value, error) {
+			e, _ := entityOf(rt.entityType, v)
+			if !rt.world.IsAlive(e) {
+				return goscript.Value{}, fmt.Errorf("stale entity %v: it was despawned", e)
+			}
+			c := rt.world.GetCompOrNil(e, st.id)
+			if c == nil {
+				return goscript.Value{}, nil
+			}
+			return st.ref(anyPointer(c), rt.epoch), nil
+		},
+		Set: func(vm *goscript.VM, v, x goscript.Value) (goscript.Value, error) {
+			e, _ := entityOf(rt.entityType, v)
+			if x.IsNil() {
+				return v, fmt.Errorf("cannot assign nil to %s: use world.Remove(e, %s)", st.t.Name, st.t.Name)
+			}
+			p, _, err := st.ptr(vm, x)
+			if err != nil {
+				return v, err
+			}
+			ctx, err := rt.context("adding a component")
+			if err != nil {
+				return v, err
+			}
+			if !rt.world.IsAlive(e) {
+				return v, fmt.Errorf("stale entity %v: it was despawned", e)
+			}
+			val := st.box(p) // a copy now: the source may change before the stage ends
+			ctx.Commands.Do(func(w *ecs.World) {
+				if w.IsAlive(e) {
+					w.SetComp(e, val)
+				}
+			})
+			return v, nil
+		},
+	}
+}
+
+// resourceField is the field world.group.Name.
+func resourceField(r *resourceType, st *structType) goscript.Field {
+	return goscript.Field{
+		Get: func(vm *goscript.VM, _ goscript.Value) (goscript.Value, error) {
+			rt := runtimeOf(vm)
+			p := r.get(rt.world)
+			if p == nil {
+				return goscript.Value{}, nil
+			}
+			return st.ref(p, rt.epoch), nil
+		},
+		Set: func(vm *goscript.VM, v, x goscript.Value) (goscript.Value, error) {
+			p, _, err := st.ptr(vm, x)
+			if err != nil {
+				return v, err
+			}
+			r.set(runtimeOf(vm).world, p)
+			return v, nil
+		},
+	}
+}

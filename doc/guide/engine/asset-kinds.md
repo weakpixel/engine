@@ -20,6 +20,7 @@ This page explains each kind of asset the engine loads, when you use it, how to 
 | [Effect](#effect) | A particle effect with its sprite and shader | Sparks, smoke, glows (`Particles.Effect`) | `fx/sparks.fx.json` | `particles.LoadEffect` | `gfx.EffectHandle` |
 | [Voice](#voices-and-dialogues) | How a character speaks, with its language and samples | `speech:Speaker.Voice` | `talk/bard.voice.json` or `chirpy` | `speech.LoadVoice` | `gfx.VoiceHandle` |
 | [Dialogue](#voices-and-dialogues) | A conversation with its speakers' voices | `speech:DialogueBox.Dialogue` | `talk/village.dialogue.json` | `speech.LoadDialogue` | `gfx.DialogueHandle` |
+| [Script](scripting.md) | A compiled goscript file | `script:Behavior.Script` | `enemies/bat.gs` | `script.Load` | `gfx.ScriptHandle` |
 
 Rule of thumb: **components hold sprites, clips and fonts**. You load atlases and clip sets to *find* sprites and clips by name. You never need textures or font sources unless you write a loader or your own renderer.
 
@@ -241,7 +242,7 @@ Any other `*.json` loaded as an atlas, hash or array form. Trim and pivot data a
 
 ## Which kinds can be authored in levels (GOD)
 
-Component fields marked `+game:asset` are written as keys in prefab and level JSON, and `resolver` turns them into handles. Eight kinds exist: `sprite` (`Sprite.ID`, `Sprite.Aux`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`Particles.Effect`), `music` and `prefab` (the last two have no `gfx` field; use them in your own components). Package `speech` adds `voice` and `dialogue` ([speech](speech.md)). See [game-objects.md](game-objects.md) and [kinds.md](kinds.md#asset-kinds).
+Component fields marked `+game:asset` are written as keys in prefab and level JSON, and `resolver` turns them into handles. Eight kinds exist: `sprite` (`Sprite.ID`, `Sprite.Aux`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`Particles.Effect`), `music` and `prefab` (the last two have no `gfx` field; use them in your own components). Package `speech` adds `voice` and `dialogue` ([speech](speech.md)), package `script` adds `script` ([scripting](scripting.md)). See [game-objects.md](game-objects.md) and [kinds.md](kinds.md#asset-kinds).
 
 ## Your own kinds
 

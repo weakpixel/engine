@@ -1,0 +1,42 @@
+{
+  "version": 0,
+  "generator": "wpix gen",
+  "package": "github.com/weakpixel/engine/script",
+  "components": [
+    {
+      "group": "script",
+      "name": "Bag",
+      "doc": "Bag is a data bag: string-keyed, dynamic script data. As a component it\nholds one entity's data (e.script.Bag in scripts); as a resource,\ndata scripts share (world.script.Bag). In GOD files it is a JSON object\nof plain data: numbers, strings, bools, lists and objects.",
+      "goType": "github.com/weakpixel/engine/script.Bag",
+      "schema": {
+        "x-go-type": "script.Bag"
+      }
+    },
+    {
+      "group": "script",
+      "name": "Behavior",
+      "doc": "Behavior gives an entity a script: the behavior runner ([Behaviors])\ncalls the script's Spawn(self), Update(self, dt), Despawn(self) and\nevent handlers for it. An entity has at most one behavior.",
+      "goType": "github.com/weakpixel/engine/script.Behavior",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Params": {
+            "type": "object",
+            "nullable": true,
+            "description": "Params overrides the script's parameters (its exported top-level\nvars) for this entity, by name: numbers, strings, bools, Vec2 as\n{\"X\": x, \"Y\": y} and Color as \"#rrggbbaa\". A parameter left out keeps\nthe script's default. A name the script does not declare, or a value\nof the wrong type, is reported to game.Config.OnAssetError and the\ndefault is used.",
+            "additionalProperties": {
+              "x-preserve-unknown-fields": true
+            }
+          },
+          "Script": {
+            "type": "string",
+            "format": "asset",
+            "description": "Script is the *.gs file. The zero handle, a missing or a failed\nscript does nothing until a version compiles.",
+            "x-asset": "script"
+          }
+        }
+      }
+    }
+  ],
+  "objects": []
+}

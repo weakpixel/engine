@@ -68,6 +68,10 @@ Decisions:
   A pure function of the stage, the Tool pause, the startup screen and `Hold` picks what the runner runs (all, the `EditRunner`s, the engine's input system, or nothing), so the rules have one home in the code; its test mirrors the guide's [what runs when](../guide/engine/engine.md#what-runs-when) table row for row.
   It is read when the stage runs, so a `Hold` taken in `StageInput` holds the same tick's `simulate`; a tick costs one switch per stage.
   Earlier the Tool pause, the startup screen and `Hold` were three nested wrappers, two of them installed only on demand; adding a stage or a control meant another wrapper.
+- **Which scene owns an entity is a map.**
+  `Engine.SceneOf` serves systems that run per scene, such as script behaviors.
+  The Engine maps the entities of pushed scenes to their scene, filled by `Scene.Own`, `ctx.Spawn` and the objects and map layers of the levels a scene loads, and emptied when a level unloads or the scene pops.
+  The root's entities are not in it, so a game that never pushes a scene with entities pays one length check per lookup; an owner component would have cost every scene entity an archetype move.
 - **Engine stages are not per scene.**
   Assets, snapshot, tweens, camera follow, animation, particles, extraction and audio run once, as under `Engine.Hold`.
   A pause scene stops them through the one game clock (`SceneOptions.PauseTime`), not per scene; see [time.md](time.md).

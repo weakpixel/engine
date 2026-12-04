@@ -242,6 +242,12 @@ func (e *Engine) updateLibrary() {
 	e.packagePending = keep
 }
 
+// ReportAssetError sends err to Config.OnAssetError, or logs it when that
+// is nil. Packages that check asset data after it loaded (a script's
+// parameters, an entity's overrides) report through it, so a game sees
+// every bad asset in one place.
+func (e *Engine) ReportAssetError(err error) { e.reportAssetError(err) }
+
 // reportAssetError sends err to Config.OnAssetError, or logs it.
 func (e *Engine) reportAssetError(err error) {
 	if e.cfg.OnAssetError != nil {

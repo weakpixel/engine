@@ -86,8 +86,11 @@ type Engine struct {
 	// Pop and Replace calls. active and editing are, per stage, what the
 	// stage runners run normally and while a Tool pauses; minLayer is the
 	// render layer floor (see scene-stack.go).
-	root     *Scene
-	stack    []*Scene
+	root  *Scene
+	stack []*Scene
+	// owners maps the entities of pushed scenes to their scene
+	// (scene-owner.go).
+	owners   sceneOwners
 	sceneOps []sceneOp
 	active   [numStages][]Runner
 	editing  [numStages][]Runner

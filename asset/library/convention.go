@@ -45,6 +45,8 @@ type Kind string
 // GOD document it names its sprite and shader by key from the asset root.
 // KindVoice, KindLanguage and KindDialogue are the speech files
 // (speech, which sets their loaders with speech.SetLibraryLoaders).
+// KindScript is a goscript file (script, which sets its loader in
+// script.Install).
 const (
 	KindUnknown  Kind = ""
 	KindTexture  Kind = "texture"  // *.png, *.jpg, *.jpeg
@@ -64,6 +66,7 @@ const (
 	KindVoice    Kind = "voice"    // *.voice.json
 	KindLanguage Kind = "language" // *.lang.json
 	KindDialogue Kind = "dialogue" // *.dialogue.json
+	KindScript   Kind = "script"   // *.gs
 )
 
 // suffixKinds is checked in order, so the double suffixes come before
@@ -93,6 +96,7 @@ var suffixKinds = []struct {
 	{".ttf", KindFont},
 	{".otf", KindFont},
 	{".kage", KindShader},
+	{".gs", KindScript},
 }
 
 var audioExts = []string{".wav", ".ogg", ".mp3"}
@@ -133,14 +137,14 @@ func inFolder(p, dir string) bool {
 // entryKind reports whether a file of kind k is loaded by its group when
 // nothing in the group references it. Fonts need a size, and levels are GOD
 // documents the engine spawns itself, so they are entries only when
-// library.json lists them. A prefab, an effect, a voice or a dialogue nothing
-// references is loaded, so code can spawn or play it; a language loads with
-// the voices that name it.
+// library.json lists them. A prefab, an effect, a voice, a dialogue or a
+// script nothing references is loaded, so code can spawn, play or run it; a
+// language loads with the voices that name it.
 func entryKind(k Kind) bool {
 	switch k {
 	case KindTexture, KindAtlas, KindClipSet, KindTileset, KindMap, KindWorld,
 		KindShader, KindSound, KindMusic, KindBindings, KindPrefab, KindEffect,
-		KindVoice, KindDialogue:
+		KindVoice, KindDialogue, KindScript:
 		return true
 	}
 	return false
