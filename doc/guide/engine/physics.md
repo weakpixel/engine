@@ -9,7 +9,7 @@ var (
 )
 
 phys := physics.NewSystem(e.World(), physics.Config{Gravity: gfx.Vec2{Y: 980}})
-e.AddRunner(game.StageSimulate, playerInput, phys, landingDust) // after Velocity writers, before readers
+e.AddRunner(game.StageSimulate, playerInput, game.Wrap(phys), landingDust) // after Velocity writers, before readers
 phys.Space().AddTiles(walls, collision.TileOptions{Layer: Wall})
 
 crate := e.World().NewEntity(gfx.Transform{Pos: p},
@@ -87,7 +87,7 @@ Physics uses the [collision rule](collision.md#layers-and-masks-who-reacts): a b
 
 ## The System
 
-`physics.NewSystem(w, cfg)` returns the `System` (a `system.Runner`). Add it to `StageSimulate` after the systems that set `Velocity` (input, AI) and before the ones that read `Touching`, contacts or events.
+`physics.NewSystem(w, cfg)` returns the `System` (a `system.Runner`; add it to an Engine stage with `game.Wrap`, see [game systems](engine.md#game-systems)). Add it to `StageSimulate` after the systems that set `Velocity` (input, AI) and before the ones that read `Touching`, contacts or events.
 
 | `Config` field | Default | |
 | --- | --- | --- |

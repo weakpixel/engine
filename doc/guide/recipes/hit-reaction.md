@@ -24,23 +24,21 @@ type Health struct{ HP int }
 // and the camera shakes. Add it after the collision (or physics) system, so
 // it reads this tick's events.
 type HitSystem struct {
-	e      *game.Engine
 	enters *system.EventReader[collision.Enter]
 	stop   int // ticks of hit-stop left
 }
 
-func (s *HitSystem) Init(ctx *system.Context) {
-	s.e = game.EngineOf(ctx)
+func (s *HitSystem) Init(ctx *game.Context) {
 	s.enters = system.NewEventReader[collision.Enter](ctx.World)
 }
 
-func (s *HitSystem) Run(ctx *system.Context) {
+func (s *HitSystem) Run(ctx *game.Context) {
 	// Game systems still run at time scale 0, with a zero delta, so the
 	// hit-stop counts ticks here.
 	if s.stop > 0 {
 		s.stop--
 		if s.stop == 0 {
-			s.e.SetTimeScale(1)
+			ctx.Engine.SetTimeScale(1)
 		}
 	}
 	w := ctx.World
@@ -55,17 +53,17 @@ func (s *HitSystem) Run(ctx *system.Context) {
 		hp.HP -= spikes.Damage
 		// Red and back three times: with Yoyo, an odd Repeat ends on the
 		// start color. Killing a running flash first keeps the start white.
-		tween.KillLens(s.e.Tweens(), ev.Self, tween.Tint)
-		tween.To(s.e.Tweens(), ev.Self, tween.Tint, gfx.RGBA(255, 60, 60, 255), 0.05).Repeat(5).Yoyo()
-		s.e.CameraRig().AddTrauma(0.4) // more for a bigger hit; trauma adds up to 1
-		s.e.SetTimeScale(0)
+		tween.KillLens(ctx.Engine.Tweens(), ev.Self, tween.Tint)
+		tween.To(ctx.Engine.Tweens(), ev.Self, tween.Tint, gfx.RGBA(255, 60, 60, 255), 0.05).Repeat(5).Yoyo()
+		ctx.Engine.CameraRig().AddTrauma(0.4) // more for a bigger hit; trauma adds up to 1
+		ctx.Engine.SetTimeScale(0)
 		s.stop = 3
 	}
 }
 ```
 
 ```go
-e.AddRunner(game.StageSimulate, collision.NewSystem(e.World(), collision.Config{}), &HitSystem{})
+e.AddRunner(game.StageSimulate, game.Wrap(collision.NewSystem(e.World(), collision.Config{})), &HitSystem{})
 ```
 
 How it works:

@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"log"
 
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/asset/library"
 	engine "github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/input"
@@ -93,15 +92,15 @@ func LoadFirstLevel(e *engine.Engine) {
 
 // levelLoader loads FirstLevel before the first tick: at once from loose or
 // embedded files, a few ticks later from a pack (the webassets build), once
-// the pack of its package is mounted. It is a system.Runner.
+// the pack of its package is mounted. It is an engine.Runner.
 type levelLoader struct{}
 
 // Init starts loading the level.
-func (levelLoader) Init(ctx *system.Context) {
-	if _, err := engine.EngineOf(ctx).LoadLevel(FirstLevel); err != nil {
+func (levelLoader) Init(ctx *engine.Context) {
+	if _, err := ctx.Engine.LoadLevel(FirstLevel); err != nil {
 		log.Fatal(err)
 	}
 }
 
 // Run does nothing: the engine spawns the level.
-func (levelLoader) Run(*system.Context) {}
+func (levelLoader) Run(*engine.Context) {}

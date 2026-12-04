@@ -28,7 +28,8 @@ type System struct {
 	clips anim.ClipStore
 }
 
-// NewSystem returns the system for w.
+// NewSystem returns the system for w. With game.Engine, add it to a stage
+// with game.Wrap.
 func NewSystem(w *ecs.World) *System {
 	return &System{view: ecs.NewView2[gfx.Animator, collision.Collider](w)}
 }

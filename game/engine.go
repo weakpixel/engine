@@ -89,9 +89,13 @@ type Engine struct {
 	root     *Scene
 	stack    []*Scene
 	sceneOps []sceneOp
-	active   [numStages][]system.Runner
-	editing  [numStages][]system.Runner
-	minLayer int16
+	active   [numStages][]Runner
+	editing  [numStages][]Runner
+	// activeScene and editingScene are parallel to active and editing:
+	// the scene each runner belongs to, which its Context names.
+	activeScene  [numStages][]*Scene
+	editingScene [numStages][]*Scene
+	minLayer     int16
 	// pauseAt is the stack index of the topmost scene with PauseTime, 0
 	// when there is none. realFrom and realEditFrom are, per stage, the
 	// index in active and editing from which the runners belong to that
@@ -449,14 +453,14 @@ func (e *Engine) StatsOverlay() bool { return e.stats }
 
 // AddSystem appends systems to a stage slot; they run in the order added.
 // Plain functions get no Init call: use [Engine.AddRunner] for systems
-// that implement system.Initializer.
+// that implement [Initializer].
 //
 // They are the systems of the root scene ([Engine.Root]).
 //
 // Panics with "game: AddSystem after the first Update" once the engine has
 // started, and with "game: invalid stage" for an unknown stage.
-func (e *Engine) AddSystem(st Stage, sys ...system.System) {
-	runners := make([]system.Runner, len(sys))
+func (e *Engine) AddSystem(st Stage, sys ...System) {
+	runners := make([]Runner, len(sys))
 	for i, s := range sys {
 		if s == nil {
 			panicf("nil system")
@@ -466,13 +470,15 @@ func (e *Engine) AddSystem(st Stage, sys ...system.System) {
 	e.AddRunner(st, runners...)
 }
 
-// AddRunner is like [Engine.AddSystem] for [system.Runner] values. A runner
-// that implements system.Initializer is initialized before its first Run,
-// which makes this the way to add Lua systems (see
-// github.com/weakpixel/contrib/lua) and other stateful systems.
+// AddRunner is like [Engine.AddSystem] for [Runner] values. A runner that
+// implements [Initializer] is initialized before its first Run. Add a
+// system.Runner (an engine package's system, a Lua system from
+// github.com/weakpixel/contrib/lua) with [Wrap]:
+//
+//	e.AddRunner(game.StageSimulate, game.Wrap(phys), &HeroSystem{})
 //
 // Panics like [Engine.AddSystem].
-func (e *Engine) AddRunner(st Stage, runners ...system.Runner) {
+func (e *Engine) AddRunner(st Stage, runners ...Runner) {
 	if e.built {
 		panicf("AddSystem after the first Update")
 	}
@@ -705,7 +711,9 @@ func (e *Engine) Close() {
 
 func panicf(msg string) { panic("game: " + msg) }
 
-// EngineOf returns the Engine that runs ctx's World.
+// EngineOf returns the Engine that runs ctx's World. Game systems have it
+// as ctx.Engine ([Context]); EngineOf is for the runners that get the ECS's
+// system.Context: extract and audio runners and those added through [Wrap].
 func EngineOf(ctx *system.Context) *Engine {
 	return ecs.GetResource[Engine](ctx.World)
 }

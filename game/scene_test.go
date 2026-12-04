@@ -7,7 +7,6 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tilemap"
 )
@@ -32,8 +31,8 @@ type logRunner struct {
 	name string
 }
 
-func (r *logRunner) Init(*system.Context) { r.log.add(r.name + ":init") }
-func (r *logRunner) Run(*system.Context)  { r.log.add(r.name + ":run") }
+func (r *logRunner) Init(*Context) { r.log.add(r.name + ":init") }
+func (r *logRunner) Run(*Context)  { r.log.add(r.name + ":run") }
 
 func sceneNames(e *Engine) (names []string) {
 	for _, s := range e.Scenes() {
@@ -81,7 +80,7 @@ func TestScenePanics(t *testing.T) {
 	mustPanic(t, "game: nil scene", func() { e.Replace(nil) })
 	mustPanic(t, "game: Scope before the scene was pushed", func() { s.Scope() })
 	mustPanic(t, "game: nil system", func() { s.AddSystem(StageInput, nil) })
-	mustPanic(t, "game: invalid stage", func() { s.AddSystem(Stage(9), func(*system.Context) {}) })
+	mustPanic(t, "game: invalid stage", func() { s.AddSystem(Stage(9), func(*Context) {}) })
 	if _, err := s.LoadLevel("x.json"); err == nil || !strings.Contains(err.Error(), "never pushed") {
 		t.Fatalf("LoadLevel before the push: %v", err)
 	}
@@ -98,9 +97,9 @@ func TestScenePanics(t *testing.T) {
 	e = newCameraEngine(t, Config{})
 	e.Push(s)
 	update(t, e, 1)
-	mustPanic(t, "game: AddSystem after the scene was pushed", func() { s.AddSystem(StageInput, func(*system.Context) {}) })
-	mustPanic(t, "game: AddSystem after the scene was pushed", func() { e.Root().AddSystem(StageInput, func(*system.Context) {}) })
-	mustPanic(t, "game: AddSystem after the first Update", func() { e.AddSystem(StageInput, func(*system.Context) {}) })
+	mustPanic(t, "game: AddSystem after the scene was pushed", func() { s.AddSystem(StageInput, func(*Context) {}) })
+	mustPanic(t, "game: AddSystem after the scene was pushed", func() { e.Root().AddSystem(StageInput, func(*Context) {}) })
+	mustPanic(t, "game: AddSystem after the first Update", func() { e.AddSystem(StageInput, func(*Context) {}) })
 }
 
 func TestSceneReplace(t *testing.T) {
@@ -149,8 +148,8 @@ func TestSceneUpdate(t *testing.T) {
 			root := countStages(e)
 			top := &stageCounts{}
 			s := NewScene("s", tt.opts)
-			s.AddSystem(StageSimulate, func(*system.Context) { top.simulate++ })
-			s.AddSystem(StageCamera, func(*system.Context) { top.camera++ })
+			s.AddSystem(StageSimulate, func(*Context) { top.simulate++ })
+			s.AddSystem(StageCamera, func(*Context) { top.camera++ })
 			e.Push(s)
 			update(t, e, 2)
 			if root.simulate != tt.rootSim || root.camera != tt.rootCam || top.simulate != tt.own || top.camera != tt.own {
@@ -170,10 +169,10 @@ func TestSceneUpdate(t *testing.T) {
 func TestSceneUpdateChain(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	var l sceneLog
-	e.AddSystem(StageSimulate, func(*system.Context) { l.add("root") })
+	e.AddSystem(StageSimulate, func(*Context) { l.add("root") })
 	add := func(name string, opts SceneOptions) {
 		s := NewScene(name, opts)
-		s.AddSystem(StageSimulate, func(*system.Context) { l.add(name) })
+		s.AddSystem(StageSimulate, func(*Context) { l.add(name) })
 		e.Push(s)
 	}
 	add("a", SceneOptions{UpdateBelow: true})
@@ -194,8 +193,8 @@ func TestSceneInput(t *testing.T) {
 	root := countStages(e)
 	var overlayIn, overlaySim int
 	s := NewScene("overlay", SceneOptions{UpdateBelow: true})
-	s.AddSystem(StageInput, func(*system.Context) { overlayIn++ })
-	s.AddSystem(StageSimulate, func(*system.Context) { overlaySim++ })
+	s.AddSystem(StageInput, func(*Context) { overlayIn++ })
+	s.AddSystem(StageSimulate, func(*Context) { overlaySim++ })
 	e.Push(s)
 	update(t, e, 1)
 	if root.input != 0 || root.simulate != 1 || overlayIn != 1 || overlaySim != 1 {
@@ -203,7 +202,7 @@ func TestSceneInput(t *testing.T) {
 	}
 
 	shared := NewScene("shared", SceneOptions{UpdateBelow: true, InputBelow: true})
-	shared.AddSystem(StageInput, func(*system.Context) { overlayIn++ })
+	shared.AddSystem(StageInput, func(*Context) { overlayIn++ })
 	e.Replace(shared)
 	update(t, e, 1)
 	if root.input != 1 {
@@ -216,8 +215,8 @@ func TestSceneHold(t *testing.T) {
 	c := countStages(e)
 	n := 0
 	s := NewScene("s", SceneOptions{UpdateBelow: true})
-	s.AddSystem(StageSimulate, func(*system.Context) { n++ })
-	s.AddSystem(StagePost, func(*system.Context) {})
+	s.AddSystem(StageSimulate, func(*Context) { n++ })
+	s.AddSystem(StagePost, func(*Context) {})
 	e.Push(s)
 	release := e.Hold()
 	update(t, e, 2)
@@ -234,7 +233,7 @@ func TestSceneHold(t *testing.T) {
 // sceneEditRunner is a scene runner that keeps running while a Tool pauses.
 type sceneEditRunner struct{ runs *int }
 
-func (r sceneEditRunner) Run(*system.Context) { *r.runs++ }
+func (r sceneEditRunner) Run(*Context)        { *r.runs++ }
 func (sceneEditRunner) RunsWhilePaused() bool { return true }
 
 func TestSceneToolPause(t *testing.T) {
@@ -243,7 +242,7 @@ func TestSceneToolPause(t *testing.T) {
 	var plain, edit, rootEdit int
 	e.AddRunner(StagePost, sceneEditRunner{&rootEdit})
 	s := NewScene("s", SceneOptions{UpdateBelow: true})
-	s.AddSystem(StageSimulate, func(*system.Context) { plain++ })
+	s.AddSystem(StageSimulate, func(*Context) { plain++ })
 	s.AddRunner(StagePost, sceneEditRunner{&edit})
 	e.Push(s)
 	update(t, e, 3)
@@ -256,7 +255,7 @@ func TestSceneStartup(t *testing.T) {
 	e, _, rootRuns := newStartupEngine(t, Config{})
 	n := 0
 	s := NewScene("s", SceneOptions{UpdateBelow: true})
-	s.AddSystem(StageSimulate, func(*system.Context) { n++ })
+	s.AddSystem(StageSimulate, func(*Context) { n++ })
 	e.Push(s)
 	for e.StartupActive() {
 		if n != 0 {
@@ -373,14 +372,14 @@ func TestSceneDrawBelow(t *testing.T) {
 
 func TestSceneTickAllocs(t *testing.T) {
 	e := newCameraEngine(t, Config{})
-	e.AddSystem(StageSimulate, func(*system.Context) {})
+	e.AddSystem(StageSimulate, func(*Context) {})
 	update(t, e, 3) // warm up: schedule built, buffers grown
 	base := testing.AllocsPerRun(50, func() { e.Update() })
 
 	for _, name := range []string{"a", "b", "c"} {
 		s := NewScene(name, SceneOptions{UpdateBelow: true, InputBelow: true, DrawBelow: true})
-		s.AddSystem(StageInput, func(*system.Context) {})
-		s.AddSystem(StageSimulate, func(*system.Context) {})
+		s.AddSystem(StageInput, func(*Context) {})
+		s.AddSystem(StageSimulate, func(*Context) {})
 		e.Push(s)
 	}
 	update(t, e, 3)

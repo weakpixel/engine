@@ -17,7 +17,8 @@ type MoveSystem struct {
 	view ecs.View2[gfx.Transform, Velocity] // without Body: skipped per archetype
 }
 
-// NewMoveSystem returns the MoveSystem of w.
+// NewMoveSystem returns the MoveSystem of w. With game.Engine, add it to a
+// stage with game.Wrap.
 func NewMoveSystem(w *ecs.World) *MoveSystem {
 	return &MoveSystem{view: ecs.NewView2[gfx.Transform, Velocity](w, ecs.Without[Body]())}
 }

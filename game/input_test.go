@@ -5,7 +5,6 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/input"
 )
 
@@ -29,7 +28,7 @@ func TestEngineInput(t *testing.T) {
 
 	// A game input system sees the state the engine computed this tick.
 	var pressedTicks int
-	e.AddSystem(StageInput, func(ctx *system.Context) {
+	e.AddSystem(StageInput, func(ctx *Context) {
 		if ecs.GetResource[input.Router](ctx.World).Player(0).State().JustPressed(jump) {
 			pressedTicks++
 		}

@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
@@ -32,19 +31,17 @@ type Bullet struct {
 	Life time.Duration
 }
 
-// GunSystem fires the guns. It is a system.Runner: views are made once, in Init.
+// GunSystem fires the guns. It is a game.Runner: views are made once, in Init.
 type GunSystem struct {
-	e    *game.Engine
 	guns ecs.View2[gfx.Transform, Gun]
 }
 
-func (s *GunSystem) Init(ctx *system.Context) {
-	s.e = game.EngineOf(ctx)
+func (s *GunSystem) Init(ctx *game.Context) {
 	s.guns = ecs.NewView2[gfx.Transform, Gun](ctx.World)
 }
 
-func (s *GunSystem) Run(ctx *system.Context) {
-	firing := s.e.Input().Player(0).State().Down(Fire)
+func (s *GunSystem) Run(ctx *game.Context) {
+	firing := ctx.Engine.Input().Player(0).State().Down(Fire)
 	for _, g := range s.guns.Each() {
 		gun := g.Comp2
 		gun.wait = max(gun.wait-ctx.Time.Delta, 0)
@@ -64,12 +61,12 @@ type BulletSystem struct {
 	bullets ecs.View2[gfx.Transform, Bullet]
 }
 
-func (s *BulletSystem) Init(ctx *system.Context) {
+func (s *BulletSystem) Init(ctx *game.Context) {
 	s.bullets = ecs.NewView2[gfx.Transform, Bullet](ctx.World)
 }
 
-func (s *BulletSystem) Run(ctx *system.Context) {
-	dt := float32(ctx.Time.Delta.Seconds())
+func (s *BulletSystem) Run(ctx *game.Context) {
+	dt := ctx.Time.Dt
 	for e, b := range s.bullets.Each() {
 		b.Comp1.Pos = b.Comp1.Pos.Add(b.Comp2.Vel.Mul(dt))
 		b.Comp2.Life -= ctx.Time.Delta

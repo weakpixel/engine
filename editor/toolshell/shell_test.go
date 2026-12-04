@@ -11,7 +11,6 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
@@ -329,7 +328,7 @@ type initTool struct {
 
 func (i *initTool) Init(s *Shell) {
 	i.inits++
-	s.Engine().AddSystem(game.StagePost, func(*system.Context) {})
+	s.Engine().AddSystem(game.StagePost, func(*game.Context) {})
 }
 
 func TestShellCallsInitializer(t *testing.T) {

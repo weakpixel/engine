@@ -38,19 +38,17 @@ type Platformer struct {
 // PlatformerSystem moves the platformers with physics.MoveAndSlide: the game
 // owns their movement, and the collision Space stops them at solids.
 type PlatformerSystem struct {
-	e      *game.Engine
 	heroes ecs.View3[Platformer, physics.Velocity, physics.Touching]
 }
 
-func (s *PlatformerSystem) Init(ctx *system.Context) {
-	s.e = game.EngineOf(ctx)
+func (s *PlatformerSystem) Init(ctx *game.Context) {
 	s.heroes = ecs.NewView3[Platformer, physics.Velocity, physics.Touching](ctx.World)
 }
 
-func (s *PlatformerSystem) Run(ctx *system.Context) {
-	p := s.e.Input().Player(0)
+func (s *PlatformerSystem) Run(ctx *game.Context) {
+	p := ctx.Engine.Input().Player(0)
 	x, _ := p.State().Vec2(Move)
-	dt := float32(ctx.Time.Delta.Seconds())
+	dt := ctx.Time.Dt
 	for hero, c := range s.heroes.Each() {
 		pl, v := c.Comp1, c.Comp2
 		v.Vel.X = x * pl.Speed
@@ -69,7 +67,7 @@ func (s *PlatformerSystem) Run(ctx *system.Context) {
 
 // SpawnPlatformer adds the systems, a floor and the hero standing above it.
 func SpawnPlatformer(e *game.Engine) ecs.Entity {
-	e.AddRunner(game.StageSimulate, &PlatformerSystem{}, collision.NewSystem(e.World(), collision.Config{}))
+	e.AddRunner(game.StageSimulate, &PlatformerSystem{}, game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
 	ecs.NewEntity2(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 0, Y: 100}},
 		collision.Collider{Size: gfx.Vec2{X: 320, Y: 16}, Layer: Solid, Static: true})
 	start := gfx.Vec2{X: 40, Y: 60}
