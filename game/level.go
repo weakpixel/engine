@@ -29,6 +29,9 @@ type Level struct {
 	name    string
 	scope   *asset.Scope
 	objects []god.Object
+	// owner is the scene that loaded the level, nil for the root's; its
+	// entities are recorded for Engine.SceneOf as they spawn.
+	owner *Scene
 
 	// Map levels: exactly one handle is set. Their layers are spawned when
 	// the map (or every map of the world) is Ready.
@@ -227,6 +230,7 @@ func (e *Engine) startDocument(l *Level, name string, data []byte) error {
 			return err
 		}
 		l.objects = append(l.objects, objs...)
+		e.ownObjects(l, objs)
 		return nil
 	}
 	d := &pendingDoc{name: name, data: data}
@@ -292,6 +296,7 @@ func (e *Engine) spawnPendingDocs() {
 					return true
 				}
 				l.objects = append(l.objects, objs...)
+				e.ownObjects(l, objs)
 				return true
 			case asset.Failed:
 				e.failDocument(l, d.name, fmt.Errorf("prefab %s failed to load", store.Key(failed)))
@@ -468,6 +473,9 @@ func (l *Level) spawn(e *Engine) asset.State {
 			panicf("LoadMap: " + err.Error())
 		}
 		l.maps = append(l.maps, LoadedMap{Map: wm.Map, Pos: opts.Pos, Layers: layers})
+		if l.owner != nil {
+			e.own(l.owner, layers...)
+		}
 		l.addBounds(maps.Get(wm.Map).Bounds(), opts.Pos)
 		// The map's own document follows its layers (a no-op for the map or
 		// world LoadMap started it for).
@@ -486,6 +494,7 @@ func (e *Engine) UnloadLevel(l *Level) {
 	if l == nil || l.scope == nil {
 		return
 	}
+	e.forgetLevel(l)
 	for _, o := range l.objects {
 		if e.world.IsAlive(o.Entity) {
 			e.world.DeleteEntity(o.Entity)
