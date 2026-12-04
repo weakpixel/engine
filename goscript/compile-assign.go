@@ -64,15 +64,16 @@ func (fs *funcState) resolveTarget(e ast.Expr) (target, bool) {
 			fs.c.d.errorf(x.Pos(), "cannot assign to %s", exprString(x))
 			return target{}, false
 		}
-		if !fs.checkMemberName(x.Sel) {
+		obj, name, ok := fs.member(x)
+		if !ok {
 			return target{}, false
 		}
-		t, ok := fs.container(x.X)
+		t, ok := fs.container(obj)
 		if !ok {
 			return target{}, false
 		}
 		t.kind = targetField
-		t.key = fs.nameRef(x.Sel.Name)
+		t.key = fs.nameRef(name)
 		return t, true
 	}
 	fs.c.d.errorf(e.Pos(), "cannot assign to %s", exprString(e))
@@ -203,12 +204,22 @@ func (fs *funcState) namespaceOf(sel *ast.SelectorExpr) string {
 	return id.Name
 }
 
-// checkMemberName reports an error for a field or method name that no
-// struct or host type declares: almost certainly a typo.
-func (fs *funcState) checkMemberName(id *ast.Ident) bool {
-	if fs.c.fieldNames[id.Name] || fs.c.methodNames[id.Name] {
-		return true
+// member splits a field selector into the object and the field name: x and
+// "f" for x.f, and x and "g.N" for x.g.N when g is a reserved group, so
+// e.gfx.Transform is one field access. It reports an error, and false, for
+// a name that no struct or host type declares (almost certainly a typo) and
+// for a group without its member.
+func (fs *funcState) member(sel *ast.SelectorExpr) (obj ast.Expr, name string, ok bool) {
+	obj, name, pos := sel.X, sel.Sel.Name, sel.Sel.Pos()
+	if inner, isSel := ast.Unparen(sel.X).(*ast.SelectorExpr); isSel && fs.c.isGroup(inner.Sel.Name) && fs.namespaceOf(inner) == "" {
+		obj, name = inner.X, inner.Sel.Name+"."+sel.Sel.Name
+	} else if fs.c.isGroup(name) {
+		fs.c.d.errorf(pos, "use of group %s without a member", name)
+		return nil, "", false
 	}
-	fs.c.d.errorf(id.Pos(), "unknown field or method %s", id.Name)
-	return false
+	if !fs.c.fieldNames[name] && !fs.c.methodNames[name] {
+		fs.c.d.errorf(pos, "unknown field or method %s", name)
+		return nil, "", false
+	}
+	return obj, name, true
 }

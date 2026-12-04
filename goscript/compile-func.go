@@ -229,6 +229,7 @@ func (fs *funcState) declareLocal(id *ast.Ident, reg int) {
 	if _, dup := fs.sc.names[id.Name]; dup {
 		fs.c.d.errorf(id.Pos(), "%s redeclared in this block", id.Name)
 	}
+	fs.c.checkNotGroup(id)
 	fs.sc.names[id.Name] = fs.newLocal(id, reg)
 }
 

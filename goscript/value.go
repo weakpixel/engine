@@ -57,8 +57,9 @@ func (k Kind) String() string {
 //   - inline host values: p points at the type's entry of hostTags, u holds
 //     the bits the host chose (a float32 vector, a packed color).
 //   - heap objects (functions, lists, dicts, structs, cells, host objects):
-//     p points at the object, u is heapTag | kind, plus the host type's
-//     index in bits 8 to 15 for host objects.
+//     p points at the object, u is heapTag | kind, plus for host objects
+//     the host type's index in bits 8 to 23 and 32 bits of host data in
+//     bits 24 to 55 (see Type.Ref).
 //
 // Kind tells them apart in this order: p == nil, p inside scalarTags, p
 // inside hostTags, u's top bit; what is left is a string.
@@ -269,8 +270,14 @@ func Equal(a, b Value) bool {
 	case KindString:
 		return a.u == b.u && (a.p == b.p || a.str() == b.str())
 	case KindHost:
-		if t := hostTypeOf(a); a.p == b.p && t.Equal != nil {
-			return t.Equal(a, b)
+		if t := hostTypeOf(a); t.Equal != nil {
+			return hostTypeOf(b) == t && t.Equal(a, b)
+		}
+		if a.u&heapTag != 0 {
+			// Heap host values are equal when they point at the same memory
+			// as the same type; the host's extra bits (an epoch) do not
+			// count.
+			return a.p == b.p && a.u&^hostExtraMask == b.u&^hostExtraMask
 		}
 	}
 	// Bools, ints, builtins and inline host values compare by bits; heap

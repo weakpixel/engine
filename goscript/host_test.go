@@ -123,6 +123,7 @@ func newTestEnv() *Env {
 	env := NewEnv()
 	env.Type(vecType)
 	env.Type(counterType)
+	addNameTestTypes(env)
 	env.Func("vec", func(c *Call) error {
 		x, err := c.Float(0)
 		if err != nil {
@@ -245,8 +246,8 @@ func TestHostCompileErrors(t *testing.T) {
 	tests := []struct{ src, want string }{
 		{"func f() { return host.Nope() }", "undefined: host.Nope"},
 		{"func f() { return host }", "use of namespace host without a member"},
-		{"var host = 1", "host redeclares a host function or namespace"},
-		{"func vec() {}", "vec redeclares a host function or namespace"},
+		{"var host = 1", "host redeclares a host function, type, global or namespace"},
+		{"func vec() {}", "vec redeclares a host function, type, global or namespace"},
 		{"func f(v Vex) {}", "unknown type Vex"},
 	}
 	for _, tt := range tests {

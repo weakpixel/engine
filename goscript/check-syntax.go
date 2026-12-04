@@ -120,9 +120,18 @@ func checkAnnotation(t ast.Expr, d *diags) {
 	switch t := t.(type) {
 	case *ast.Ident, *ast.FuncType:
 		return
-	case *ast.StarExpr:
+	case *ast.SelectorExpr:
 		if _, ok := t.X.(*ast.Ident); ok {
+			return // a host type in a namespace: gfx.Transform
+		}
+	case *ast.StarExpr:
+		switch x := t.X.(type) {
+		case *ast.Ident:
 			return
+		case *ast.SelectorExpr:
+			if _, ok := x.X.(*ast.Ident); ok {
+				return
+			}
 		}
 	case *ast.InterfaceType:
 		if len(t.Methods.List) == 0 {
@@ -172,7 +181,7 @@ func checkNode(n ast.Node, d *diags) bool {
 		ast.Inspect(n.Body, func(n ast.Node) bool { return checkNode(n, d) })
 		return false
 	case *ast.CompositeLit:
-		if _, ok := n.Type.(*ast.Ident); !ok {
+		if !isTypeName(n.Type) {
 			if n.Type == nil {
 				d.errorf(n.Pos(), "composite literal needs a type: list{...}, dict{...} or a struct type")
 			} else {
@@ -231,4 +240,16 @@ func checkNode(n ast.Node, d *diags) bool {
 		}
 	}
 	return true
+}
+
+// isTypeName reports whether t is T or ns.T.
+func isTypeName(t ast.Expr) bool {
+	switch t := t.(type) {
+	case *ast.Ident:
+		return true
+	case *ast.SelectorExpr:
+		_, ok := t.X.(*ast.Ident)
+		return ok
+	}
+	return false
 }

@@ -40,6 +40,19 @@ func rangeInit(regs []Value, a int) string {
 	case KindDict:
 		d := v.dict()
 		regs[a+2] = Int(int64(d.epoch)<<32 | int64(len(d.keys)))
+	case KindHost:
+		t := hostTypeOf(v)
+		if t.Next == nil {
+			return "cannot range over " + t.Name
+		}
+		regs[a+2] = Value{}
+		if t.Range != nil {
+			state, err := t.Range(v)
+			if err != nil {
+				return err.Error()
+			}
+			regs[a+2] = state
+		}
 	default:
 		return "cannot range over " + v.Kind().String()
 	}
@@ -82,6 +95,15 @@ func rangeNext(regs []Value, a int) (bool, string) {
 		}
 		regs[a+3], regs[a+4] = d.keys[pos], d.vals[pos]
 		regs[a+1] = Int(int64(pos + 1))
+	case KindHost:
+		key, val, ok, err := hostTypeOf(v).Next(v, &regs[a+2])
+		if err != nil {
+			return false, err.Error()
+		}
+		if !ok {
+			return false, ""
+		}
+		regs[a+3], regs[a+4] = key, val
 	}
 	return true, ""
 }

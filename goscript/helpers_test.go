@@ -3,6 +3,7 @@ package goscript
 import (
 	"strings"
 	"testing"
+	"unsafe"
 )
 
 func mustPanic(t *testing.T, want string, f func()) {
@@ -76,3 +77,5 @@ func compileErr(src string) string {
 func itoa(i int) string { return Int(int64(i)).String() }
 
 func contains(s, sub string) bool { return strings.Contains(s, sub) }
+
+func unsafePointer[T any](p *T) unsafe.Pointer { return unsafe.Pointer(p) }

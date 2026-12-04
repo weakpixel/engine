@@ -148,6 +148,23 @@ func dictGet() {
 
 func closure(x) { return adder(x) }
 
+func hostRange() {
+	n := 0
+	for i, s := range theBag {
+		n += i + len(s)
+	}
+	return n
+}
+
+var e7 = ent(7)
+
+func init() { e7.comp.Box = comp.Box{W: 1} }
+
+func groupField() {
+	e7.comp.Box.W += 1
+	return e7.comp.Box.W, comp.Box == comp.Box
+}
+
 func hostCalls() {
 	ctr.Inc()
 	w := v + v*2 - v
@@ -169,6 +186,8 @@ func TestAllocsZeroObjects(t *testing.T) {
 		{"dict get, set and range", "dictGet", nil},
 		{"closure call", "closure", []Value{Int(4)}},
 		{"host calls, fields and operators", "hostCalls", nil},
+		{"range over a host value", "hostRange", nil},
+		{"group field and type value", "groupField", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

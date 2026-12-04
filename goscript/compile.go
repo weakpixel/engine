@@ -127,6 +127,20 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 	return c.prog, nil
 }
 
+// isGroup reports whether name is a reserved component group of the env:
+// the first part of a dotted host field name.
+func (c *compiler) isGroup(name string) bool { return c.env != nil && c.env.groups[name] }
+
+// checkNotGroup reports a declaration named like a group, so that x.g.N
+// always means the host field g.N.
+func (c *compiler) checkNotGroup(id *ast.Ident) bool {
+	if c.isGroup(id.Name) {
+		c.d.errorf(id.Pos(), "%s is a reserved group name", id.Name)
+		return false
+	}
+	return true
+}
+
 // declareEnv records the field and method names of the env's host types.
 func (c *compiler) declareEnv() {
 	if c.env == nil {
@@ -184,8 +198,11 @@ func (c *compiler) collect(file *ast.File) (vars []*varSpec, funcs, inits []*ast
 			c.d.errorf(id.Pos(), "%s redeclared in this block", id.Name)
 			return
 		}
-		if c.env != nil && (c.env.funcs[id.Name] != nil || c.env.namespaces[id.Name]) {
-			c.d.errorf(id.Pos(), "%s redeclares a host function or namespace", id.Name)
+		if c.env != nil && c.env.taken(id.Name) {
+			c.d.errorf(id.Pos(), "%s redeclares a host function, type, global or namespace", id.Name)
+			return
+		}
+		if !c.checkNotGroup(id) {
 			return
 		}
 		c.module.names[id.Name] = sym
@@ -288,6 +305,7 @@ func (c *compiler) collectFields(ts *ast.TypeSpec) {
 				c.d.errorf(id.Pos(), "blank fields are not supported")
 				continue
 			}
+			c.checkNotGroup(id)
 			for _, old := range st.fields {
 				if old.name == id.Name {
 					c.d.errorf(id.Pos(), "%s redeclared in struct %s", id.Name, st.name)
@@ -360,6 +378,14 @@ func (c *compiler) annotation(t ast.Expr) *annotation {
 		return nil // interface{} is any
 	case *ast.FuncType:
 		return &annotation{name: "func", kind: KindFunc}
+	case *ast.SelectorExpr:
+		name := exprString(t)
+		if c.env != nil {
+			if ht := c.env.types[name]; ht != nil {
+				return &annotation{name: name, kind: KindHost, host: ht}
+			}
+		}
+		c.d.errorf(t.Pos(), "unknown type %s", name)
 	case *ast.Ident:
 		if k, ok := annotationKinds[t.Name]; ok {
 			if k == KindNil {

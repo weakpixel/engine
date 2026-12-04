@@ -92,6 +92,14 @@ func (fs *funcState) ident(id *ast.Ident, dst int) {
 				fs.emit(abx(opLoadK, dst, fs.constIndex(funcValue(f))))
 				return
 			}
+			if t := env.types[id.Name]; t != nil {
+				fs.emit(abx(opLoadK, dst, fs.constIndex(typeValue(t))))
+				return
+			}
+			if v, ok := env.globals[id.Name]; ok {
+				fs.loadConst(dst, v)
+				return
+			}
 			if env.namespaces[id.Name] {
 				fs.c.d.errorf(id.Pos(), "use of namespace %s without a member", id.Name)
 				return
@@ -114,23 +122,29 @@ func (fs *funcState) ident(id *ast.Ident, dst int) {
 	}
 }
 
-// selector compiles ns.Name (a host function) or x.f (a field).
+// selector compiles ns.Name (a host function or type) or x.f (a field).
 func (fs *funcState) selector(e *ast.SelectorExpr, dst int) {
 	if ns := fs.namespaceOf(e); ns != "" {
-		f := fs.c.env.funcs[ns+"."+e.Sel.Name]
+		full := ns + "." + e.Sel.Name
+		if t := fs.c.env.types[full]; t != nil {
+			fs.emit(abx(opLoadK, dst, fs.constIndex(typeValue(t))))
+			return
+		}
+		f := fs.c.env.funcs[full]
 		if f == nil {
-			fs.c.d.errorf(e.Sel.Pos(), "undefined: %s.%s", ns, e.Sel.Name)
+			fs.c.d.errorf(e.Sel.Pos(), "undefined: %s", full)
 			return
 		}
 		fs.emit(abx(opLoadK, dst, fs.constIndex(funcValue(f))))
 		return
 	}
-	if !fs.checkMemberName(e.Sel) {
+	obj, name, ok := fs.member(e)
+	if !ok {
 		return
 	}
-	obj := fs.reg(e.X)
+	r := fs.reg(obj)
 	fs.setPos(e.Sel.Pos())
-	fs.emit(abc(opGetField, dst, obj, fs.nameRef(e.Sel.Name)))
+	fs.emit(abc(opGetField, dst, r, fs.nameRef(name)))
 }
 
 // rk returns an RK operand for e: a constant index (from rkConst on) for a
@@ -340,9 +354,13 @@ func (fs *funcState) funcLit(e *ast.FuncLit, dst int) {
 
 // compositeLit compiles list{...}, dict{k: v} and T{...}.
 func (fs *funcState) compositeLit(e *ast.CompositeLit, dst int) {
+	if t := fs.hostTypeOf(e.Type); t != nil {
+		fs.hostLit(e, t, dst)
+		return
+	}
 	id, ok := e.Type.(*ast.Ident)
 	if !ok {
-		fs.c.d.errorf(e.Pos(), "composite literal needs a type: list{...}, dict{...} or a struct type")
+		fs.c.d.errorf(e.Type.Pos(), "%s is not a struct type", exprString(e.Type))
 		return
 	}
 	switch {
@@ -358,6 +376,64 @@ func (fs *funcState) compositeLit(e *ast.CompositeLit, dst int) {
 		}
 		fs.structLit(e, sym.st, dst)
 	}
+}
+
+// hostTypeOf returns the host type that t names (T or ns.T), or nil.
+func (fs *funcState) hostTypeOf(t ast.Expr) *Type {
+	env := fs.c.env
+	if env == nil {
+		return nil
+	}
+	switch t := t.(type) {
+	case *ast.Ident:
+		if fs.lookup(t.Name) == nil {
+			return env.types[t.Name]
+		}
+	case *ast.SelectorExpr:
+		if ns := fs.namespaceOf(t); ns != "" {
+			return env.types[ns+"."+t.Sel.Name]
+		}
+	}
+	return nil
+}
+
+// hostLit compiles T{A: x, B: y} for a host type: a call of the type's New
+// hook with the names and values, alternating.
+func (fs *funcState) hostLit(e *ast.CompositeLit, t *Type, dst int) {
+	if t.newFunc == nil {
+		fs.c.d.errorf(e.Type.Pos(), "cannot make a %s with a literal", t.Name)
+		return
+	}
+	mark := fs.freeReg
+	base := fs.alloc()
+	fs.emit(abx(opLoadK, base, fs.constIndex(funcValue(t.newFunc))))
+	for _, el := range e.Elts {
+		kv, ok := el.(*ast.KeyValueExpr)
+		if !ok {
+			fs.c.d.errorf(el.Pos(), "a %s literal needs field names", t.Name)
+			continue
+		}
+		key, ok := kv.Key.(*ast.Ident)
+		if !ok {
+			fs.c.d.errorf(kv.Key.Pos(), "field name must be an identifier")
+			continue
+		}
+		if _, ok := t.Fields[key.Name]; !ok {
+			fs.c.d.errorf(key.Pos(), "unknown field %s in %s", key.Name, t.Name)
+			continue
+		}
+		fs.loadConst(fs.alloc(), String(key.Name))
+		fs.expr(kv.Value, fs.alloc())
+	}
+	if fs.freeReg-base-1 >= argsVar {
+		fs.c.d.errorf(e.Pos(), "too many fields in a %s literal", t.Name)
+	}
+	fs.setPos(e.Lbrace)
+	fs.emit(abc(opCall, base, fs.freeReg-base-1, 1))
+	if base != dst {
+		fs.emit(abc(opMove, dst, base, 0))
+	}
+	fs.freeReg = mark
 }
 
 // listChunk is how many items one opListAppend takes from registers.

@@ -36,9 +36,25 @@ type Type struct {
 	Equal func(a, b Value) bool
 	// String formats a value for print; nil prints the type's name.
 	String func(v Value) string
+	// New makes a value from a composite literal, T{A: 1, B: x}. The call's
+	// arguments are the literal's field names (as strings) and values,
+	// alternating, in source order; the compiler has checked that every
+	// name is a field of the type. Nil makes literals of the type a compile
+	// error. It may allocate: a literal makes a value.
+	New func(c *Call) error
+	// Range and Next make the values rangeable: for k, v := range x. Range,
+	// if set, returns the starting state of a loop over v (otherwise it is
+	// nil); Next is called with v and a pointer to the state before every
+	// step and returns the step's key and value, or ok false when the loop
+	// is done. The VM keeps the state in a register, so a loop whose hooks
+	// do not allocate allocates nothing. A loop left with break or return
+	// gets no further call. Nil Next makes ranging over the type an error.
+	Range func(v Value) (state Value, err error)
+	Next  func(v Value, state *Value) (key, value Value, ok bool, err error)
 
 	index       int              // in hostTypes, from 1; 0 until registered
 	methodFuncs map[string]*Func // Methods as function values, made once
+	newFunc     *Func            // New as a function value, made once
 }
 
 // Field is a field of a host [Type].
@@ -74,9 +90,26 @@ func (o Op) String() string {
 	return fmt.Sprintf("Op(%d)", o)
 }
 
-// maxHostTypes bounds the host types of a process: their index must fit in
-// 8 bits of a heap Value's u word, and each needs a sentinel in hostTags.
-const maxHostTypes = 255
+// maxHostTypes bounds the host types of a process. An engine makes one per
+// component type and per struct type inside one, so it is above the ECS's
+// 4096 components. The index takes 16 bits of a heap Value's u word, and
+// each type has a one-byte sentinel in hostTags.
+const maxHostTypes = 8191
+
+// The u word of a heap host value: heapTag, KindHost in the low byte, the
+// type index in the next 16 bits, and 32 bits the host chooses (see
+// [Type.Ref]).
+const (
+	hostIndexShift = 8
+	hostExtraShift = 24
+	hostIndexMask  = 0xFFFF << hostIndexShift
+	hostExtraMask  = 0xFFFFFFFF << hostExtraShift
+)
+
+// heapHostTag returns the u word of a heap value of the type with index i.
+func heapHostTag(i int, extra uint32) uint64 {
+	return heapTag | uint64(KindHost) | uint64(i)<<hostIndexShift | uint64(extra)<<hostExtraShift
+}
 
 var (
 	// hostTags are the sentinels of inline host values: &hostTags[i] marks
@@ -100,7 +133,7 @@ func hostTypeOf(v Value) *Type {
 	if i, ok := hostTagIndex(v.p); ok {
 		return hostTypes[i]
 	}
-	return hostTypes[(v.u>>8)&0xFF]
+	return hostTypes[(v.u&hostIndexMask)>>hostIndexShift]
 }
 
 // register gives t its index once; types are process-wide because their
@@ -111,9 +144,6 @@ func (t *Type) register() {
 	if t.index != 0 {
 		return
 	}
-	if !isIdent(t.Name) {
-		panic("goscript: host type name " + fmt.Sprintf("%q", t.Name) + " is not an identifier")
-	}
 	if numHostTypes == maxHostTypes {
 		panic(fmt.Sprintf("goscript: more than %d host types", maxHostTypes))
 	}
@@ -122,6 +152,9 @@ func (t *Type) register() {
 	t.methodFuncs = map[string]*Func{}
 	for name, m := range t.Methods {
 		t.methodFuncs[name] = &Func{native: m, name: t.Name + "." + name}
+	}
+	if t.New != nil {
+		t.newFunc = &Func{native: t.New, name: t.Name}
 	}
 	hostTypes[t.index] = t
 }
@@ -152,17 +185,44 @@ func HostValue[T any](t *Type, p *T) Value {
 	if p == nil {
 		return Value{}
 	}
-	return Value{p: unsafe.Pointer(p), u: heapTag | uint64(KindHost) | uint64(t.index)<<8}
+	return Value{p: unsafe.Pointer(p), u: heapHostTag(t.index, 0)}
 }
 
 // HostPointer returns the pointer of v and true when v is a value of the
 // heap type t. T must be the type the values of t were made from; the
 // pointer stays valid for as long as the host keeps it alive.
 func HostPointer[T any](t *Type, v Value) (*T, bool) {
-	if t.Inline || t.index == 0 || v.p == nil || v.u != heapTag|uint64(KindHost)|uint64(t.index)<<8 {
+	if t.Inline || t.index == 0 || v.p == nil || v.u&^hostExtraMask != heapHostTag(t.index, 0) {
 		return nil, false
 	}
 	return (*T)(v.p), true
+}
+
+// Ref returns a value of the heap type t pointing at p, with 32 bits of host
+// data carried in the value itself, so a host can check it on every access
+// without a lookup (a generation, an epoch). p must point into memory the
+// garbage collector knows (a Go allocation, possibly into the middle of
+// it). A nil p gives nil. It panics like [HostValue].
+//
+// Use it instead of HostValue when the values point into memory the host
+// owns as raw bytes, such as a field of a struct held by reference.
+func (t *Type) Ref(p unsafe.Pointer, extra uint32) Value {
+	if t.Inline || t.index == 0 {
+		panic("goscript: Ref on a host type that is inline or not registered: " + t.Name)
+	}
+	if p == nil {
+		return Value{}
+	}
+	return Value{p: p, u: heapHostTag(t.index, extra)}
+}
+
+// Deref returns the pointer and the extra bits of v and true when v is a
+// value of the heap type t (made by Ref or HostValue).
+func (t *Type) Deref(v Value) (unsafe.Pointer, uint32, bool) {
+	if t.Inline || t.index == 0 || v.p == nil || v.u&^hostExtraMask != heapHostTag(t.index, 0) {
+		return nil, 0, false
+	}
+	return v.p, uint32((v.u & hostExtraMask) >> hostExtraShift), true
 }
 
 // Env is what the host offers scripts: functions, grouped in namespaces by
@@ -172,13 +232,35 @@ func HostPointer[T any](t *Type, v Value) (*T, bool) {
 // loaded.
 type Env struct {
 	funcs      map[string]*Func // by full name, "sound.Play" or "clamp"
-	namespaces map[string]bool
-	types      map[string]*Type
+	namespaces map[string]bool  // first parts of dotted funcs and types
+	types      map[string]*Type // by full name, "gfx.Transform" or "Vec"
+	groups     map[string]bool  // first parts of dotted field names
+	globals    map[string]Value
 }
 
 // NewEnv returns an empty Env.
 func NewEnv() *Env {
-	return &Env{funcs: map[string]*Func{}, namespaces: map[string]bool{}, types: map[string]*Type{}}
+	return &Env{
+		funcs:      map[string]*Func{},
+		namespaces: map[string]bool{},
+		types:      map[string]*Type{},
+		groups:     map[string]bool{},
+		globals:    map[string]Value{},
+	}
+}
+
+// cutName splits "ns.Name" or "Name"; ok is false for anything else.
+func cutName(name string) (ns, member string, dotted, ok bool) {
+	ns, member, dotted = strings.Cut(name, ".")
+	return ns, member, dotted, isIdent(ns) && (!dotted || isIdent(member))
+}
+
+// taken reports whether a plain name is already a host function, type,
+// global or namespace.
+func (e *Env) taken(name string) bool {
+	_, isType := e.types[name]
+	_, isGlobal := e.globals[name]
+	return e.funcs[name] != nil || isType || isGlobal || e.namespaces[name]
 }
 
 // Func registers fn under name: "clamp" is called as clamp(x), and
@@ -186,33 +268,106 @@ func NewEnv() *Env {
 // when name is not an identifier or two joined by a dot, when it is
 // already registered, or when it collides with a namespace.
 func (e *Env) Func(name string, fn func(*Call) error) {
-	ns, member, dotted := strings.Cut(name, ".")
-	if !isIdent(ns) || (dotted && !isIdent(member)) {
+	ns, _, dotted, ok := cutName(name)
+	if !ok {
 		panic(fmt.Sprintf("goscript: host function name %q must be an identifier or ns.Name", name))
 	}
 	if _, dup := e.funcs[name]; dup {
 		panic("goscript: host function " + name + " registered twice")
 	}
-	if (dotted && e.funcs[ns] != nil) || (!dotted && e.namespaces[ns]) {
-		panic("goscript: host function " + name + " collides with a namespace")
-	}
-	if dotted {
-		e.namespaces[ns] = true
-	}
+	e.claim(name, ns, dotted, "host function")
 	e.funcs[name] = &Func{native: fn, name: name}
 }
 
-// Type registers t, making its name usable in type annotations. It panics
-// when t's name is not an identifier or already registered here, or when
-// the process has more than 255 host types.
+// claim checks that a new dotted or plain name does not collide with a
+// namespace or a plain name, and records its namespace.
+func (e *Env) claim(name, ns string, dotted bool, what string) {
+	_, isType := e.types[name]
+	if isType {
+		panic("goscript: " + what + " " + name + " collides with a host type")
+	}
+	if dotted {
+		_, isType := e.types[ns]
+		_, isGlobal := e.globals[ns]
+		if e.funcs[ns] != nil || isType || isGlobal {
+			panic("goscript: " + what + " " + name + " collides with a namespace")
+		}
+		e.namespaces[ns] = true
+		return
+	}
+	if e.taken(name) {
+		panic("goscript: " + what + " " + name + " collides with a namespace")
+	}
+}
+
+// Type registers t, making its name usable in type annotations and, as a
+// value, in expressions ([TypeOf] reads it back). A dotted name such as
+// "gfx.Transform" puts the type in namespace gfx, like a dotted function. A
+// field whose name is dotted, such as "gfx.Transform", makes its first part
+// a reserved group: the compiler reads x.gfx.Transform as that one field,
+// and a script may not declare a variable, parameter or struct field named
+// gfx.
+//
+// It panics when t's name or a field name is not an identifier or ns.Name,
+// when the name is already registered here or collides with a namespace,
+// or when the process has more than 8191 host types.
 func (e *Env) Type(t *Type) {
+	ns, _, dotted, ok := cutName(t.Name)
+	if !ok {
+		panic("goscript: host type name " + fmt.Sprintf("%q", t.Name) + " is not an identifier or ns.Name")
+	}
+	for name := range t.Fields {
+		g, _, isGroup, ok := cutName(name)
+		if !ok {
+			panic(fmt.Sprintf("goscript: field name %q of host type %s is not an identifier or group.Name", name, t.Name))
+		}
+		if isGroup {
+			e.groups[g] = true
+		}
+	}
 	t.register()
 	if _, dup := e.types[t.Name]; dup {
 		panic("goscript: host type " + t.Name + " registered twice")
 	}
+	e.claim(t.Name, ns, dotted, "host type")
 	e.types[t.Name] = t
 }
 
+// Global registers a read-only global: scripts read name as v, call its
+// methods and read its fields (world.Spawn(...), world.game.Settings). It
+// panics when name is not an identifier or is already a host function,
+// type, global or namespace.
+func (e *Env) Global(name string, v Value) {
+	if !isIdent(name) {
+		panic(fmt.Sprintf("goscript: host global name %q is not an identifier", name))
+	}
+	if e.taken(name) {
+		panic("goscript: host global " + name + " registered twice or collides with a host name")
+	}
+	e.globals[name] = v
+}
+
+// typeType is the type of the values that name a host type: gfx.Sprite in
+// world.Remove(e, gfx.Sprite). Its bits are the named type's index.
+var typeType = &Type{Name: "type", Inline: true}
+
+func init() {
+	typeType.String = func(v Value) string { t, _ := TypeOf(v); return t.Name }
+	typeType.register()
+}
+
+// typeValue returns the value that names t.
+func typeValue(t *Type) Value { return typeType.Make(uint64(t.index)) }
+
+// TypeOf returns the host type that v names and true when v is a type name
+// used as a value, such as gfx.Sprite in world.Remove(e, gfx.Sprite).
+func TypeOf(v Value) (*Type, bool) {
+	bits, ok := typeType.Bits(v)
+	if !ok {
+		return nil, false
+	}
+	return hostTypes[bits], true
+}
 func isIdent(s string) bool {
 	if s == "" {
 		return false
