@@ -158,12 +158,7 @@ func TestHostNames(t *testing.T) {
 
 func TestHostNameErrors(t *testing.T) {
 	compile := []struct{ src, want string }{
-		{"func f() { comp := 1; return comp }", "comp is a reserved group name"},
 		{"var comp = 1", "comp redeclares a host function, type, global or namespace"},
-		{"func f(comp) {}", "comp is a reserved group name"},
-		{"func f() { for comp := range 3 { _ = comp } }", "comp is a reserved group name"},
-		{"func f() { g := func(comp) {}; _ = g }", "comp is a reserved group name"},
-		{"func f() { const comp = 1 }", "comp is a reserved group name"},
 		{"type T struct { comp int }", "comp is a reserved group name"},
 		{"func f() { return ent(1).comp }", "use of group comp without a member"},
 		{"func f() { e := ent(1); e.comp = 1 }", "use of group comp without a member"},
@@ -202,7 +197,7 @@ func TestEnvNamePanics(t *testing.T) {
 	env.Global("g", Int(1))
 	mustPanic(t, "host global g registered twice or collides", func() { env.Global("g", Int(2)) })
 	mustPanic(t, "host global ns registered twice or collides", func() { env.Global("ns", Int(2)) })
-	mustPanic(t, "is not an identifier or ns.Name", func() { env.Global("a.b.c", Int(2)) })
+	mustPanic(t, "is not an identifier or ns.Name", func() { env.Global("a..c", Int(2)) })
 	env.Global("ns.Pi", Float(3.14))
 	mustPanic(t, "host global ns.F registered twice or collides", func() { env.Global("ns.F", Int(2)) })
 	mustPanic(t, "host global ns.Pi registered twice or collides", func() { env.Global("ns.Pi", Int(2)) })
@@ -211,7 +206,7 @@ func TestEnvNamePanics(t *testing.T) {
 	mustPanic(t, `field name "a.b.c" of host type T2 is not an identifier or group.Name`, func() {
 		env.Type(&Type{Name: "T2", Fields: map[string]Field{"a.b.c": {}}})
 	})
-	mustPanic(t, "is not an identifier or ns.Name", func() { env.Type(&Type{Name: "a.b.c"}) })
+	mustPanic(t, "is not an identifier or ns.Name", func() { env.Type(&Type{Name: "a.b."}) })
 	mustPanic(t, "host type g.T collides with a namespace", func() { env.Type(&Type{Name: "g.T"}) })
 	mustPanic(t, "host function ns.T collides with a host type", func() {
 		env.Type(&Type{Name: "ns.T"})
@@ -266,4 +261,77 @@ func TestDottedGlobal(t *testing.T) {
 	if _, err := Compile("t.gs", []byte("func f() { consts.Pi = 1 }"), env); err == nil {
 		t.Fatal("assigning a dotted global compiled")
 	}
+}
+
+// TestGroupNamedLocals checks that script names other than struct fields
+// may equal a component group: x.g.N reads only the field name, so a local
+// named like a group changes nothing.
+func TestGroupNamedLocals(t *testing.T) {
+	m := load(t, `
+func f(comp) {
+	g := func(comp) { return comp }
+	for comp := range 2 { _ = comp }
+	const k = 1
+	comp += g(k)
+	return comp + ent(1).comp.Box.W - ent(1).comp.Box.W
+}`, nil)
+	res, err := call(t, m, "f", Int(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := formatValues(res); got != "3" {
+		t.Fatalf("got %s, want 3", got)
+	}
+}
+
+// TestNestedNamespaces checks host names with more than one dot: types,
+// functions and globals in comp.gfx resolve as one constant, a script name
+// shadows the outer namespace, and the namespaces themselves are no values.
+func TestNestedNamespaces(t *testing.T) {
+	env := NewEnv()
+	env.Type(&Type{Name: "root.grp.T"})
+	env.Global("root.grp.Pi", Float(3.5))
+	env.Func("root.grp.Name", func(c *Call) error {
+		typ, ok := TypeOf(c.Arg(0))
+		if !ok {
+			return errors.New("want a type")
+		}
+		c.Return(String(typ.Name))
+		return nil
+	})
+	env.Func("root.F", func(c *Call) error { c.Return(Int(7)); return nil })
+	prog, err := Compile("t.gs", []byte(`func f() { return root.grp.Name(root.grp.T), root.grp.Pi, root.F() }`), env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(Options{}).Load(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var res [3]Value
+	if _, err := m.Func("f").Call(nil, res[:]); err != nil {
+		t.Fatal(err)
+	}
+	if got := formatValues(res[:]); got != `"root.grp.T" 3.5 7` {
+		t.Fatalf("got %s", got)
+	}
+
+	errs := []struct{ src, want string }{
+		{"func f() { return root.grp }", "use of namespace root.grp without a member"},
+		{"func f() { return root }", "use of namespace root without a member"},
+		{"func f() { return root.grp.Nope }", "undefined: root.grp.Nope"},
+		{"func f() { root.grp.Pi = 1 }", "cannot assign to root.grp.Pi"},
+		{"func f() { root := dict{}; return root.grp.T }", "unknown field or method T"},
+		{"var root = 1", "root redeclares a host function, type, global or namespace"},
+	}
+	for _, tt := range errs {
+		_, err := Compile("t.gs", []byte(tt.src), env)
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: error %v, want %q", tt.src, err, tt.want)
+		}
+	}
+
+	mustPanic(t, "host function root.grp collides with a namespace", func() { env.Func("root.grp", nil) })
+	mustPanic(t, "host type root.grp.T.U collides with a namespace", func() { env.Type(&Type{Name: "root.grp.T.U"}) })
+	mustPanic(t, "host global root.F.X collides with a namespace", func() { env.Global("root.F.X", Int(1)) })
 }

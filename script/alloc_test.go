@@ -23,7 +23,7 @@ func fields(e, dt) {
 
 func loop(dt) {
 	n := 0
-	for e := range world.Query(gfx.Transform, test.Vel).Without(test.Tag) {
+	for e := range world.Query(comp.gfx.Transform, comp.test.Vel).Without(comp.test.Tag) {
 		e.gfx.Transform.Pos += e.test.Vel.V * dt
 		n++
 	}
@@ -90,7 +90,7 @@ func TestAllocsZero(t *testing.T) {
 func TestAllocsSystemRun(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"s.gs": `
 func Update(dt) {
-	for e := range world.Query(gfx.Transform, test.Vel) {
+	for e := range world.Query(comp.gfx.Transform, comp.test.Vel) {
 		e.gfx.Transform.Pos += e.test.Vel.V * dt
 	}
 }

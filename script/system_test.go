@@ -16,14 +16,14 @@ var ticks = 0
 
 func Init() {
 	print("init v1")
-	world.test.Settings = test.Settings{Speed: 1}
-	world.Spawn(gfx.Transform{}, test.Vel{V: vec2(10, 0)})
+	world.test.Settings = res.test.Settings{Speed: 1}
+	world.Spawn(comp.gfx.Transform{}, comp.test.Vel{V: vec2(10, 0)})
 }
 
 func Update(dt) {
 	ticks++
 	s := world.test.Settings
-	for e := range world.Query(gfx.Transform, test.Vel) {
+	for e := range world.Query(comp.gfx.Transform, comp.test.Vel) {
 		e.gfx.Transform.Pos += e.test.Vel.V * dt * s.Speed
 		if e.gfx.Transform.Pos.X > 1000 {
 			world.Despawn(e)

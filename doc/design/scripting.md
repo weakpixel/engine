@@ -15,8 +15,14 @@ Every script of an Engine runs on the runtime's one VM, which shares one registe
   A `script.System` is a `game.Runner` and `game.Initializer` on `game.Context`, never wrapped with `game.Wrap`, so it obeys the scene stack, `Hold`, edit mode and the time scale like a Go system.
   The runtime keeps the `*game.Context` only while a script call runs, as the context's contract requires; host functions read it from there.
 - **Engine names are host names with dots.**
-  A component type is the host type `group.Name`, and the Entity type has a field `group.Name` per component, so `e.gfx.Transform` compiles to one field access through goscript's reserved groups ([goscript.md](goscript.md#host-bindings)).
+  The Entity type has a field `group.Name` per component, so `e.gfx.Transform` compiles to one field access through goscript's reserved groups ([goscript.md](goscript.md#host-bindings)).
   The compiler checks component names when the script loads, so a typo is a compile error.
+- **Component and resource types live under a root.**
+  A component type is the host type `comp.group.Name` and a resource type `res.group.Name`, while entity access stays `e.group.Name` and resource access `world.group.Name`.
+  Any package can add a component group, so a bare `group.Name` could one day collide with an API namespace (`input`, `math`, a game's own `game.AddScore`) or a script's names; under a root it never can, at the cost of a longer name in literals and queries.
+  A resource is not a component, so its type has its own root.
+  Reserving group names instead was rejected: a new third-party group would break scripts that used the name.
+  A Go type registered as both a component and a resource keeps its `comp.` name, because goscript names a Go type once.
 - **Components are references into the ECS.**
   Reading `e.g.N` returns a heap host value whose pointer is the component's row in its column, found with `World.GetCompOrNil` (the pointer comes out of the returned `any` without allocating).
   The fields of each Go struct type are built once with `reflect` (offset and kind) into goscript field hooks; an access is a type check, an epoch check and a load or store through `unsafe`.

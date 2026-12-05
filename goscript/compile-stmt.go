@@ -196,7 +196,6 @@ func (fs *funcState) define(lhs, rhs []ast.Expr, pos token.Pos) {
 	fs.freeReg = locals
 	for _, s := range slots {
 		if s.new {
-			fs.c.checkNotGroup(s.id)
 			fs.sc.names[s.id.Name] = fs.newLocal(s.id, s.t.sym.reg)
 		}
 	}
@@ -238,7 +237,6 @@ func (fs *funcState) declStmt(g *ast.GenDecl) {
 			if _, dup := fs.sc.names[id.Name]; dup {
 				fs.c.d.errorf(id.Pos(), "%s redeclared in this block", id.Name)
 			}
-			fs.c.checkNotGroup(id)
 			// Evaluate now, in this scope: a local const may use the
 			// locals' consts declared before it, not after.
 			ce := constEval{d: fs.c.d, iota: sym.iota}

@@ -17,19 +17,19 @@ func TestWorld(t *testing.T) {
 	m := te.load(t, `
 func spawn(n) {
 	for i := range n {
-		world.Spawn(gfx.Transform{Pos: vec2(i, 0)}, test.Vel{V: vec2(1, 0)})
+		world.Spawn(comp.gfx.Transform{Pos: vec2(i, 0)}, comp.test.Vel{V: vec2(1, 0)})
 	}
 }
 
 func spawnCopy(e) { world.Spawn(e.test.Health) }
 func spawnTagged() {
-	e := world.Spawn(test.Health{HP: 5})
-	e.test.Tag = test.Tag{}
+	e := world.Spawn(comp.test.Health{HP: 5})
+	e.test.Tag = comp.test.Tag{}
 	return e
 }
 func readHP(e) { return e.test.Health.HP, e.test.Tag != nil }
-func spawnRead() { return world.Spawn(test.Health{}).test.Health }
-func remove(e) { world.Remove(e, test.Tag, test.Health) }
+func spawnRead() { return world.Spawn(comp.test.Health{}).test.Health }
+func remove(e) { world.Remove(e, comp.test.Tag, comp.test.Health) }
 func despawn(e) { world.Despawn(e); world.Despawn(e) }
 func alive(e) { return world.Alive(e), world.Alive(nil) }
 `)
@@ -86,7 +86,7 @@ func TestResources(t *testing.T) {
 	te := newTestEngine(t, nil)
 	m := te.load(t, `
 func missing() { return world.test.Settings == nil }
-func set() { world.test.Settings = test.Settings{Speed: 2, Level: 1} }
+func set() { world.test.Settings = res.test.Settings{Speed: 2, Level: 1} }
 func bump() { s := world.test.Settings; s.Level++; s.Speed *= 2; return s.Level, s.Speed }
 `)
 	res, err := te.call(t, m, "missing")
@@ -119,7 +119,7 @@ func TestQueries(t *testing.T) {
 	m := te.load(t, `
 func move(dt) {
 	n := 0
-	for e := range world.Query(gfx.Transform, test.Vel) {
+	for e := range world.Query(comp.gfx.Transform, comp.test.Vel) {
 		e.gfx.Transform.Pos += e.test.Vel.V * dt
 		n++
 	}
@@ -128,11 +128,11 @@ func move(dt) {
 
 func count() {
 	untagged := 0
-	for range world.Query(test.Vel).Without(test.Tag) {
+	for range world.Query(comp.test.Vel).Without(comp.test.Tag) {
 		untagged++
 	}
 	tagged := 0
-	for range world.Query(test.Vel).With(test.Tag) {
+	for range world.Query(comp.test.Vel).With(comp.test.Tag) {
 		tagged++
 	}
 	return untagged, tagged
@@ -140,7 +140,7 @@ func count() {
 
 func pairs() {
 	n := 0
-	q := world.Query(test.Tag)
+	q := world.Query(comp.test.Tag)
 	for a := range q {
 		for b := range q {
 			if a != b {
@@ -152,12 +152,12 @@ func pairs() {
 }
 
 func early() {
-	for e := range world.Query(test.Vel) {
+	for e := range world.Query(comp.test.Vel) {
 		return e != nil
 	}
 }
 
-func same() { return world.Query(gfx.Transform, test.Vel) == world.Query(test.Vel, gfx.Transform) }
+func same() { return world.Query(comp.gfx.Transform, comp.test.Vel) == world.Query(comp.test.Vel, comp.gfx.Transform) }
 `)
 	res, err := te.call(t, m, "move", goscript.Float(2))
 	if err != nil || format(res) != "5" {
@@ -189,9 +189,9 @@ func f(e, which) {
 	case 1: world.Remove(e, Vec2)
 	case 2: world.Remove(e, 3)
 	case 3: world.Despawn(3)
-	case 4: world.Query(test.Vel, test.Vel)
-	case 5: world.Query(test.Vel).Without(test.Vel)
-	case 6: world.Query(test.Settings)
+	case 4: world.Query(comp.test.Vel, comp.test.Vel)
+	case 5: world.Query(comp.test.Vel).Without(comp.test.Vel)
+	case 6: world.Query(res.test.Settings)
 	case 7: for range world { }
 	}
 }
@@ -199,11 +199,11 @@ func f(e, which) {
 	tests := []string{
 		"world.Spawn: argument 1: want a component, got Vec2",
 		"world.Remove: argument 2: Vec2 is not a component type",
-		"world.Remove: argument 2: want a component type such as gfx.Sprite, got int",
+		"world.Remove: argument 2: want a component type such as comp.gfx.Sprite, got int",
 		"world.Despawn: argument 1: want Entity, got int",
 		"world.Query: argument 2: component listed twice",
 		"Query.Without: argument 1: component both required and excluded",
-		"world.Query: argument 1: test.Settings is not a component type",
+		"world.Query: argument 1: res.test.Settings is not a component type",
 		"cannot range over World",
 	}
 	for i, want := range tests {
@@ -213,8 +213,44 @@ func f(e, which) {
 		}
 	}
 	// Outside a script call there is no context to queue on.
-	m2 := te.load(t, "func g() { world.Spawn(test.Tag{}) }")
+	m2 := te.load(t, "func g() { world.Spawn(comp.test.Tag{}) }")
 	if _, err := m2.Func("g").Call(nil, nil); err == nil || !strings.Contains(err.Error(), "world.Spawn outside a script call") {
 		t.Fatalf("outside a call: %v", err)
+	}
+}
+
+// TestTypeRoots checks that component types are named under comp and
+// resource types under res, that the old group.Name is a compile error with
+// a hint, and that script names may equal a group.
+func TestTypeRoots(t *testing.T) {
+	te := newTestEngine(t, nil)
+	e := te.w.NewEntity(gfx.Transform{Pos: xmath.V(2, 0)})
+	m := te.load(t, `
+func f(e) {
+	test := 1
+	gfx := e.gfx.Transform
+	return test + gfx.Pos.X, host(comp.gfx.Transform), host(res.test.Settings)
+}
+func host(t) { return string(t) }
+`)
+	res, err := te.call(t, m, "f", te.entity(e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := format(res); got != "3 comp.gfx.Transform res.test.Settings" {
+		t.Fatalf("got %s", got)
+	}
+	errs := []struct{ src, want string }{
+		{"func f() { return gfx.Transform }", "undefined: gfx (did you mean comp.gfx.Transform?)"},
+		{"func f() { return test.Settings{} }", "undefined: test (did you mean res.test.Settings?)"},
+		{"func f() { return comp.test.Settings{} }", "undefined: comp.test.Settings"},
+		{"func f() { return comp.gfx }", "use of namespace comp.gfx without a member"},
+		{"type T struct { gfx int }", "gfx is a reserved group name"},
+	}
+	for _, tt := range errs {
+		_, err := goscript.Compile("t.gs", []byte(tt.src), te.rt.Env())
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: error %v, want %q", tt.src, err, tt.want)
+		}
 	}
 }

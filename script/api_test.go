@@ -37,7 +37,7 @@ func Update(self, dt) {
 	if input.Player(0).JustPressed("jump") {
 		sound.Play("sfx/jump.wav")
 		camera.AddTrauma(0.2)
-		prefab.Spawn("global/prefabs/dust.prefab.json", gfx.Transform{Pos: self.gfx.Transform.Pos})
+		prefab.Spawn("global/prefabs/dust.prefab.json", comp.gfx.Transform{Pos: self.gfx.Transform.Pos})
 	}
 	self.gfx.Transform.Pos.X = math.Clamp(self.gfx.Transform.Pos.X, 0, 320)
 }

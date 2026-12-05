@@ -126,9 +126,11 @@ The API is in the package doc and `goscript/example_test.go`; the decisions:
   A type has optional fields (get and set), methods, arithmetic operators (`Binary`), equality and formatting, composite literals (`New`, called with the literal's field names and values) and range loops (`Range` and `Next`, with the loop state kept in a VM register).
   The type index takes 16 bits of a heap value's tag word (at most 8191 host types, above the ECS's 4096 components), and 32 more bits are the host's own (`Type.Ref`, `Type.Deref`), so a host can check a generation or an epoch on every access without a lookup.
 - **Engine-shaped names.**
-  A host type or function may be named `ns.Name`, which puts it in namespace `ns`.
-  A host field named `g.Name` makes `g` a reserved group: `x.g.Name` compiles to one field access, and a script name equal to a group is a compile error, so the selector cannot mean anything else.
-  A host type name used as a value (`gfx.Sprite` in `world.Remove(e, gfx.Sprite)`) is a constant that `TypeOf` reads back.
+  A host type, function or global may be named `ns.Name`, which puts it in namespace `ns`, and namespaces nest: `comp.gfx.Sprite` makes `comp` and `comp.gfx` namespaces and compiles to one constant.
+  A host field named `g.Name` makes `g` a reserved group: `x.g.Name` compiles to one field access, and a script struct field named like a group is a compile error, so the selector cannot mean anything else.
+  Other script names may equal a group, because `x.g.Name` reads only the field name; that way a host can add groups without breaking scripts.
+  Go syntax allows a nested name as a literal type, an argument or a map key, but not as a type annotation, so a type such as `comp.gfx.Sprite` has no annotation.
+  A host type name used as a value (`comp.gfx.Sprite` in `world.Remove(e, comp.gfx.Sprite)`) is a constant that `TypeOf` reads back.
   `Env.Global` registers a read-only global (`world`), and `Env.FieldType` registers a type that is reachable by field access only, such as a struct nested in a component.
 - **Hooks get the VM.**
   Field, `Range` and `Next` hooks receive the running `*VM` and may return an error, which becomes a runtime error at the access; `VM.SetHost` and `VM.Host` carry the host's own state (the engine's runtime) to them.

@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"slices"
+	"strings"
 )
 
 // Program is a compiled script. It is immutable and may be loaded into any
@@ -134,14 +135,31 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 // the first part of a dotted host field name.
 func (c *compiler) isGroup(name string) bool { return c.env != nil && c.env.groups[name] }
 
-// checkNotGroup reports a declaration named like a group, so that x.g.N
-// always means the host field g.N.
-func (c *compiler) checkNotGroup(id *ast.Ident) bool {
+// rootHint returns " (did you mean comp.g.N?)" when g.N is not a host type
+// but a host type's name ends in .g.N, as when an engine names its
+// component types under a root namespace; else "".
+func (c *compiler) rootHint(name string) string {
+	var found []string
+	for full := range c.env.types {
+		if strings.HasSuffix(full, "."+name) {
+			found = append(found, full)
+		}
+	}
+	if len(found) == 0 {
+		return ""
+	}
+	slices.Sort(found)
+	return " (did you mean " + strings.Join(found, " or ") + "?)"
+}
+
+// checkNotGroup reports a struct field named like a group, so that x.g.N
+// always means the host field g.N. Other script names may equal a group:
+// x.g.N reads only the field name g, and component types are under a
+// root namespace (comp.g.N), so a variable g changes nothing.
+func (c *compiler) checkNotGroup(id *ast.Ident) {
 	if c.isGroup(id.Name) {
 		c.d.errorf(id.Pos(), "%s is a reserved group name", id.Name)
-		return false
 	}
-	return true
 }
 
 // declareEnv records the field and method names of the env's host types.
@@ -203,9 +221,6 @@ func (c *compiler) collect(file *ast.File) (vars []*varSpec, funcs, inits []*ast
 		}
 		if c.env != nil && c.env.taken(id.Name) {
 			c.d.errorf(id.Pos(), "%s redeclares a host function, type, global or namespace", id.Name)
-			return
-		}
-		if !c.checkNotGroup(id) {
 			return
 		}
 		c.module.names[id.Name] = sym
