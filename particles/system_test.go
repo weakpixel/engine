@@ -48,17 +48,17 @@ func putEffect(w *ecs.World, em fxfile.Emitter) gfx.EffectHandle {
 
 // spawnEmitter creates an entity that plays a new effect of em. c, if given,
 // is the component to start from (Layer, Seed, Stop).
-func spawnEmitter(w *ecs.World, em fxfile.Emitter, c ...gfx.Particles) ecs.Entity {
-	var comp gfx.Particles
+func spawnEmitter(w *ecs.World, em fxfile.Emitter, c ...gfx.ParticleEmitter) ecs.Entity {
+	var comp gfx.ParticleEmitter
 	if len(c) > 0 {
 		comp = c[0]
 	}
 	comp.Effect = putEffect(w, em)
-	return ecs.NewView2[gfx.Transform, gfx.Particles](w).NewEntity(gfx.Transform{}, comp)
+	return ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w).NewEntity(gfx.Transform{}, comp)
 }
 
-func emitterOf(w *ecs.World, e ecs.Entity) *gfx.Particles {
-	return ecs.GetComp[gfx.Particles](w, e)
+func emitterOf(w *ecs.World, e ecs.Entity) *gfx.ParticleEmitter {
+	return ecs.GetComp[gfx.ParticleEmitter](w, e)
 }
 
 func TestSystemRunsEmitter(t *testing.T) {
@@ -91,7 +91,7 @@ func TestRemovedComponentFreesPool(t *testing.T) {
 	w, s, ctx := newTestSystem()
 	e := spawnEmitter(w, fxfile.Emitter{Rate: 60})
 	s.Run(ctx)
-	ecs.RemoveComp[gfx.Particles](w, e)
+	ecs.RemoveComp[gfx.ParticleEmitter](w, e)
 	s.Run(ctx)
 	if s.Pools() != 0 {
 		t.Fatalf("pools = %d after removing the component, want 0", s.Pools())
@@ -103,7 +103,7 @@ func TestClonedPoolIDGetsOwnPool(t *testing.T) {
 	a := spawnEmitter(w, fxfile.Emitter{Rate: 60, LifeMin: 10, LifeMax: 10})
 	s.Run(ctx)
 	copied := *emitterOf(w, a) // a clone carries the runtime fields too
-	b := ecs.NewView2[gfx.Transform, gfx.Particles](w).NewEntity(gfx.Transform{}, copied)
+	b := ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w).NewEntity(gfx.Transform{}, copied)
 	s.Run(ctx)
 	ea, eb := emitterOf(w, a), emitterOf(w, b)
 	if ea.Pool == eb.Pool || s.Pools() != 2 {

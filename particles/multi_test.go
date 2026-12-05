@@ -12,7 +12,7 @@ import (
 )
 
 // spawnMulti creates an entity that plays a new effect of ems.
-func spawnMulti(w *ecs.World, ems []fxfile.Emitter, c ...gfx.Particles) ecs.Entity {
+func spawnMulti(w *ecs.World, ems []fxfile.Emitter, c ...gfx.ParticleEmitter) ecs.Entity {
 	env := ecs.GetResource[fxEnv](w)
 	env.n++
 	key := fmt.Sprintf("fx/m%d.fx.json", env.n)
@@ -21,12 +21,12 @@ func spawnMulti(w *ecs.World, ems []fxfile.Emitter, c ...gfx.Particles) ecs.Enti
 	if err != nil {
 		panic(err)
 	}
-	var comp gfx.Particles
+	var comp gfx.ParticleEmitter
 	if len(c) > 0 {
 		comp = c[0]
 	}
 	comp.Effect = h
-	return ecs.NewView2[gfx.Transform, gfx.Particles](w).NewEntity(gfx.Transform{}, comp)
+	return ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w).NewEntity(gfx.Transform{}, comp)
 }
 
 func TestMultiEmitterFile(t *testing.T) {
@@ -93,7 +93,7 @@ func TestMultiEmitterDoneAndStop(t *testing.T) {
 func TestMultiEmitterSeedsDiffer(t *testing.T) {
 	w, s, ctx := newTestSystem()
 	em := fxfile.Emitter{Burst: 1, SpeedMin: 10, SpeedMax: 50, Spread: 6, LifeMin: 10, LifeMax: 10}
-	e := spawnMulti(w, []fxfile.Emitter{em, em}, gfx.Particles{Seed: 7})
+	e := spawnMulti(w, []fxfile.Emitter{em, em}, gfx.ParticleEmitter{Seed: 7})
 	s.Run(ctx)
 	p := s.poolOf(e, emitterOf(w, e).Pool)
 	if p.lanes[0].ps[0].Vel == p.lanes[1].ps[0].Vel {
@@ -154,7 +154,7 @@ func TestMultiEmitterExtractLayers(t *testing.T) {
 	spawnMulti(w, []fxfile.Emitter{
 		{Burst: 1, Layer: -1, LifeMin: 10, LifeMax: 10},
 		{Burst: 2, Layer: 3, LifeMin: 10, LifeMax: 10},
-	}, gfx.Particles{Layer: 5})
+	}, gfx.ParticleEmitter{Layer: 5})
 	s.Run(ctx)
 	x.Run(ctx)
 	if q.Len() != 3 {

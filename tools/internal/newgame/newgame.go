@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
-	"slices"
 	"strings"
 
 	"github.com/weakpixel/engine/tools/internal/cli"
@@ -38,15 +37,10 @@ const (
 	replaceVersion = "v0.0.0-00010101000000-000000000000"
 )
 
-// reservedGroups are the engine's own Game Object groups; a game's group
-// must differ, or its GOD file would clash with the engine's.
-var reservedGroups = []string{"gfx"}
-
 // Options are the arguments of `wpix new`.
 type Options struct {
 	Dir     string // target directory
 	Module  string // module path; empty means the base name of Dir
-	Name    string // Game Object group; empty means derived from the base name of Dir
 	Replace string // engine checkout for a replace directive, or ""
 	Force   bool   // write into a directory that is not empty
 	NoGit   bool   // skip git init
@@ -73,7 +67,7 @@ func Run(opts Options, stdout, stderr io.Writer) error {
 	if err := write(opts, files); err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "created %s (module %s, group %s)\n", opts.Dir, opts.Module, opts.Name)
+	fmt.Fprintf(stdout, "created %s (module %s)\n", opts.Dir, opts.Module)
 	if !opts.NoRun {
 		if err := postSteps(opts, stdout, stderr); err != nil {
 			return err
@@ -108,14 +102,6 @@ func (o *Options) complete() error {
 	if err := checkModulePath(o.Module); err != nil {
 		errs = append(errs, err)
 	}
-	if o.Name == "" {
-		o.Name = groupName(base)
-	}
-	if !groupRE.MatchString(o.Name) {
-		errs = append(errs, fmt.Errorf("group %q: want [a-z][a-z0-9_]* (set --name)", o.Name))
-	} else if slices.Contains(reservedGroups, o.Name) {
-		errs = append(errs, fmt.Errorf("group %q is the engine's own (set --name)", o.Name))
-	}
 	if o.Replace != "" {
 		abs, err := filepath.Abs(o.Replace)
 		if err != nil {
@@ -132,24 +118,6 @@ func (o *Options) complete() error {
 		errs = append(errs, errors.New("the engine version is unknown (the tool runs from a checkout): set --replace to the checkout, or run go run github.com/weakpixel/engine/tools/wpix@latest new"))
 	}
 	return errors.Join(errs...)
-}
-
-// groupRE is a valid group: an identifier in lower case, so it is also a
-// valid +game:group:name.
-var groupRE = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
-
-// groupName derives a group from a directory name: lower case, with every
-// other character turned into '_' ("My-Game" is "my_game").
-func groupName(base string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(base) {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' {
-			b.WriteRune(r)
-		} else {
-			b.WriteByte('_')
-		}
-	}
-	return b.String()
 }
 
 // modulePathRE is the character set of a module path element.

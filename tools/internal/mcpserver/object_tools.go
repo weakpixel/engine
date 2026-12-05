@@ -19,11 +19,11 @@ import (
 
 // transformKey is the component that holds an object's position
 // (editor.TransformKey).
-const transformKey = "gfx:Transform"
+const transformKey = "Transform"
 
 // layerKeys are the components that have a render Layer, as in the editor's
 // bridge.
-var layerKeys = []string{"gfx:Sprite", "gfx:NineSlice", "gfx:Label", "gfx:Particles"}
+var layerKeys = []string{"Sprite", "NineSlice", "Label", "ParticleEmitter"}
 
 // freshID returns "<base>-<n>" (base lower-cased) with the smallest n >= 1
 // that no id in used has, as the editor's bridge does for a new object.
@@ -89,7 +89,7 @@ func (t *tools) newClassObject(g *godData, s *god.Schema, id string, x, y float6
 	}
 	return marshalJSON(struct {
 		ID         string                     `json:"id"`
-		Group      string                     `json:"group"`
+		Group      string                     `json:"group,omitempty"`
 		Class      string                     `json:"class"`
 		Components map[string]json.RawMessage `json:"components"`
 	}{id, s.Group, s.Class, comps})
@@ -181,7 +181,7 @@ type placeArgs struct {
 
 func (t *tools) placeObject(_ context.Context, a placeArgs) (any, error) {
 	if (a.Class == "") == (a.Prefab == "") {
-		return nil, errors.New(`give "class" (an object type such as demo:Crate) or "prefab" (a *.prefab.json key), not both`)
+		return nil, errors.New(`give "class" (an object type such as demo.Crate) or "prefab" (a *.prefab.json key), not both`)
 	}
 	if a.X == nil || a.Y == nil {
 		return nil, errors.New(`"x" and "y" are required`)
@@ -287,13 +287,13 @@ func referencesTo(g *godData, doc *document, i int) []string {
 func (t *tools) objectEditTools() []*mcp.Tool {
 	return []*mcp.Tool{
 		tool("place_object", "Place an object",
-			"Adds an object at the end of the document's objects: an object type (class, group:Class) with every required component at "+
-				"its initial value and gfx:Transform at (x, y), or an instance of a prefab that overrides only the position. The id is "+
+			"Adds an object at the end of the document's objects: an object type (class, Class or group.Class) with every required component at "+
+				"its initial value and Transform at (x, y), or an instance of a prefab that overrides only the position. The id is "+
 				"<class or prefab name>-<n> unless given. layer, when given, is written into the drawn components (the editor's default "+
 				"layer from a Tiled backdrop is not applied here). Writes the document's file.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":   mcp.String("asset key of the document"),
-				"class":  mcp.String("object type key, e.g. demo:Crate (list_object_types)"),
+				"class":  mcp.String("object type key, e.g. demo.Crate (list_object_types)"),
 				"prefab": mcp.String("asset key of a prefab to instantiate (list_assets kind prefab)"),
 				"x":      mcp.Number("world x of the object"),
 				"y":      mcp.Number("world y of the object"),

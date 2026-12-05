@@ -25,7 +25,7 @@ for ev := range enters.Read() { // *system.EventReader[collision.Enter]
 
 ## Collider
 
-`collision:Collider` is a Game Object component, so levels and prefabs carry it and the inspector edits it. An entity collides when it has a `gfx.Transform` and a `Collider`.
+`Collider` is a Game Object component, so levels and prefabs carry it and the inspector edits it. An entity collides when it has a `gfx.Transform` and a `Collider`.
 
 | Field | Meaning |
 | --- | --- |

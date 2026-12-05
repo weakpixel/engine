@@ -9,7 +9,7 @@ import (
 
 // pendingBags are the bags scripts created this tick on entities without
 // one: the component is added after the stage, and until then a second
-// e.script.Bag must return the same dict. Cleared when the tick changes,
+// e.ScriptData must return the same dict. Cleared when the tick changes,
 // by which time the commands have applied.
 type pendingBags struct {
 	tick uint64
@@ -38,7 +38,7 @@ func (p *pendingBags) put(tick uint64, e ecs.Entity, d *goscript.Dict) {
 	p.m[e] = d
 }
 
-// bagField is the field e.script.Bag: the entity's dict, made and added on
+// bagField is the field e.ScriptData: the entity's dict, made and added on
 // first use.
 func (rt *Runtime) bagField() goscript.Field {
 	return goscript.Field{
@@ -54,7 +54,7 @@ func (rt *Runtime) bagField() goscript.Field {
 			e, _ := entityOf(rt.entityType, v)
 			d, ok := x.AsDict()
 			if !ok {
-				return v, fmt.Errorf("cannot assign %s to script.Bag: want a dict", kindName(x))
+				return v, fmt.Errorf("cannot assign %s to ScriptData: want a dict", kindName(x))
 			}
 			return v, rt.setBag(e, d)
 		},
@@ -66,7 +66,7 @@ func (rt *Runtime) bagOf(e ecs.Entity) (*goscript.Dict, error) {
 	if !rt.world.IsAlive(e) {
 		return nil, fmt.Errorf("stale entity %v: it was despawned", e)
 	}
-	if b := ecs.GetCompOrNil[Bag](rt.world, e); b != nil {
+	if b := ecs.GetCompOrNil[Data](rt.world, e); b != nil {
 		rt.readyBag(b)
 		return b.dict, nil
 	}
@@ -83,9 +83,9 @@ func (rt *Runtime) bagOf(e ecs.Entity) (*goscript.Dict, error) {
 	return d, nil
 }
 
-// readyBag gives a zero Bag (set from Go) a dict and turns the entities of
+// readyBag gives a zero Data (set from Go) a dict and turns the entities of
 // a decoded one into the runtime's values, once.
-func (rt *Runtime) readyBag(b *Bag) {
+func (rt *Runtime) readyBag(b *Data) {
 	if b.dict == nil {
 		b.dict = goscript.NewDict()
 	}
@@ -101,7 +101,7 @@ func (rt *Runtime) setBag(e ecs.Entity, d *goscript.Dict) error {
 	if !rt.world.IsAlive(e) {
 		return fmt.Errorf("stale entity %v: it was despawned", e)
 	}
-	if b := ecs.GetCompOrNil[Bag](rt.world, e); b != nil {
+	if b := ecs.GetCompOrNil[Data](rt.world, e); b != nil {
 		b.dict = d
 		return nil
 	}
@@ -119,30 +119,23 @@ type commander interface{ Do(func(*ecs.World)) }
 
 func queueBag(cmds commander, e ecs.Entity, d *goscript.Dict) {
 	cmds.Do(func(w *ecs.World) {
-		if w.IsAlive(e) && !ecs.HasComp[Bag](w, e) {
-			ecs.SetComp(w, e, Bag{dict: d})
+		if w.IsAlive(e) && !ecs.HasComp[Data](w, e) {
+			ecs.SetComp(w, e, Data{dict: d})
 		}
 	})
 }
 
-// sharedBagField is world.script.Bag: the Bag resource Install creates.
+// sharedBagField is res.ScriptData: the shared data bag Install creates.
+// It is read-only like every resource; scripts change the dict it holds.
 func sharedBagField() goscript.Field {
 	return goscript.Field{
 		Get: func(vm *goscript.VM, _ goscript.Value) (goscript.Value, error) {
-			b := ecs.GetResourceOrNil[Bag](runtimeOf(vm).world)
+			b := ecs.GetResourceOrNil[Data](runtimeOf(vm).world)
 			if b == nil {
 				return goscript.Value{}, nil
 			}
 			runtimeOf(vm).readyBag(b)
 			return b.dict.Value(), nil
-		},
-		Set: func(vm *goscript.VM, v, x goscript.Value) (goscript.Value, error) {
-			d, ok := x.AsDict()
-			if !ok {
-				return v, fmt.Errorf("cannot assign %s to script.Bag: want a dict", kindName(x))
-			}
-			ecs.SetResource(runtimeOf(vm).world, &Bag{dict: d})
-			return v, nil
 		},
 	}
 }

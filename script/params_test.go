@@ -3,9 +3,10 @@ package script
 import (
 	"encoding/json"
 
-	"github.com/weakpixel/ecs"
 	"strings"
 	"testing"
+
+	"github.com/weakpixel/ecs"
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
@@ -34,7 +35,7 @@ func TestParamSchema(t *testing.T) {
 	if len(te.errors) > 0 {
 		t.Fatal(te.errors)
 	}
-	h := behaviorOf(te, en).Script
+	h := behaviorOf(te, en).File
 	ps := te.rt.ScriptParams(h)
 	var got []string
 	for _, p := range ps {

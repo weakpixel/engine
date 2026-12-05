@@ -120,7 +120,7 @@ func (t *tools) createDocument(_ context.Context, a createDocumentArgs) (any, er
 	case kind == "prefab":
 		// A prefab holds exactly one object, so it starts with one.
 		if a.Class == "" {
-			return nil, errors.New(`a prefab holds exactly one object: give "class", the object type (e.g. demo:Crate)`)
+			return nil, errors.New(`a prefab holds exactly one object: give "class", the object type (e.g. demo.Crate)`)
 		}
 		g, err := t.god()
 		if err != nil {
@@ -301,7 +301,7 @@ func (t *tools) assetEditTools() []*mcp.Tool {
 			mcp.Object(map[string]*mcp.Schema{
 				"path":  mcp.String("asset key of the new file, ending in .level.json or .prefab.json"),
 				"name":  mcp.String("the document's name (levels: optional; prefabs: default the file name)"),
-				"class": mcp.String("prefabs only: the object type of the prefab's object, e.g. demo:Crate"),
+				"class": mcp.String("prefabs only: the object type of the prefab's object, e.g. demo.Crate"),
 			}, "path"),
 			editable, t.createDocument),
 		tool("write_asset_document", "Write an asset document",

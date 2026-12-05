@@ -94,7 +94,7 @@ func TestGameProcess(t *testing.T) {
 
 	// An edit goes through the game; a document the game refuses is rolled back.
 	before := readAsset(t, dir, levelA)
-	placed := mustCall(t, s, "place_object", `{"path":"`+levelA+`","class":"demo:Crate","x":5,"y":6}`)
+	placed := mustCall(t, s, "place_object", `{"path":"`+levelA+`","class":"demo.Crate","x":5,"y":6}`)
 	if placed["changed"] != true {
 		t.Fatalf("place_object = %v", placed)
 	}

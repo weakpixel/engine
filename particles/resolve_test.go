@@ -11,7 +11,7 @@ import (
 
 func TestResolveOverrides(t *testing.T) {
 	eff := &EffectEmitter{Emitter: fxfile.Emitter{Rate: 16, Color: 0xff0000ff, Shape: gfx.EmitCircle, Loop: true}}
-	got := Resolve(eff, &gfx.Particles{
+	got := Resolve(eff, &gfx.ParticleEmitter{
 		Rate: gfx.Override[float32](30), Loop: gfx.Override(false), Gravity: gfx.Override(gfx.Vec2{Y: 9}),
 	})
 	if got.Rate != 30 || got.Loop || got.Gravity.Y != 9 {
@@ -37,7 +37,7 @@ func reload(w *ecs.World, ent ecs.Entity, em fxfile.Emitter) {
 func TestOverrideFollowsFileForOtherValues(t *testing.T) {
 	w, s, ctx := newTestSystem()
 	em := fxfile.Emitter{Rate: 60, LifeMin: 100, LifeMax: 100, Max: 1000}
-	a := spawnEmitter(w, em, gfx.Particles{Rate: gfx.Override[float32](30)})
+	a := spawnEmitter(w, em, gfx.ParticleEmitter{Rate: gfx.Override[float32](30)})
 	for range 60 {
 		s.Run(ctx)
 	}
@@ -98,7 +98,7 @@ func TestSpriteAndShaderOverride(t *testing.T) {
 	other, _ := store.Lookup(putEffect(w, fxfile.Emitter{Sprite: "fx/other.png"}))
 	base := fxfile.Emitter{Burst: 1, LifeMin: 10, LifeMax: 10, Sprite: "fx/base.png"}
 	spawnEmitter(w, base)
-	spawnEmitter(w, base, gfx.Particles{Sprite: other.Emitters[0].SpriteRef})
+	spawnEmitter(w, base, gfx.ParticleEmitter{Sprite: other.Emitters[0].SpriteRef})
 	s.Run(ctx)
 	x.Run(ctx)
 	if q.Len() != 2 {
@@ -118,7 +118,7 @@ func TestOverrideNoAllocs(t *testing.T) {
 	ctx := ctxOf(w)
 	for range 10 {
 		spawnEmitter(w, fxfile.Emitter{Rate: 600, LifeMin: 0.2, LifeMax: 0.5, Max: 200, SpeedMax: 10},
-			gfx.Particles{Rate: gfx.Override[float32](300), Color: gfx.Override(gfx.Color(0xff0000ff))})
+			gfx.ParticleEmitter{Rate: gfx.Override[float32](300), Color: gfx.Override(gfx.Color(0xff0000ff))})
 	}
 	for range 60 {
 		s.Run(ctx)

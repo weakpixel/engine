@@ -36,8 +36,8 @@
       "doc": "Crate is a box that breaks.",
       "goType": "example.com/demo.Crate",
       "components": [
-        {"component": "gfx:Transform", "field": "Transform"},
-        {"component": "demo:Health", "field": "Health", "optional": true}
+        {"component": "Transform", "field": "Transform"},
+        {"component": "demo.Health", "field": "Health", "optional": true}
       ]
     }
   ]

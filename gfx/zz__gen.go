@@ -10,21 +10,21 @@ import (
 )
 
 var (
-	CID_Animator     = ecs.RegisterComp[Animator]()
-	CID_Label        = ecs.RegisterComp[Label]()
-	CID_NineSlice    = ecs.RegisterComp[NineSlice]()
-	CID_Particles    = ecs.RegisterComp[Particles]()
-	CID_PlayerSlot   = ecs.RegisterComp[PlayerSlot]()
-	CID_SoundEmitter = ecs.RegisterComp[SoundEmitter]()
-	CID_Sprite       = ecs.RegisterComp[Sprite]()
-	CID_Transform    = ecs.RegisterComp[Transform]()
-	CID_Unscaled     = ecs.RegisterComp[Unscaled]()
+	CID_Animator        = ecs.RegisterComp[Animator]()
+	CID_Label           = ecs.RegisterComp[Label]()
+	CID_NineSlice       = ecs.RegisterComp[NineSlice]()
+	CID_ParticleEmitter = ecs.RegisterComp[ParticleEmitter]()
+	CID_PlayerSlot      = ecs.RegisterComp[PlayerSlot]()
+	CID_SoundEmitter    = ecs.RegisterComp[SoundEmitter]()
+	CID_Sprite          = ecs.RegisterComp[Sprite]()
+	CID_Transform       = ecs.RegisterComp[Transform]()
+	CID_UnscaledTime    = ecs.RegisterComp[UnscaledTime]()
 )
 
 func init() {
 	s0 := god.MustParseSchema(`{"type":"object","properties":{"Clip":{"type":"string","format":"asset","x-asset":"clip"},"Done":{"type":"boolean","x-runtime":true},"Frame":{"type":"integer","format":"int32","minimum":-2147483648,"maximum":2147483647,"x-runtime":true},"Speed":{"type":"number","format":"float","default":1},"Time":{"type":"integer","format":"int64","x-runtime":true}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "Animator",
 		GoType:    "github.com/weakpixel/engine/gfx.Animator",
 		RuntimeID: CID_Animator,
@@ -33,7 +33,7 @@ func init() {
 	})
 	s1 := god.MustParseSchema(`{"type":"object","properties":{"Color":{"type":"string","format":"color"},"Font":{"type":"string","format":"asset","x-asset":"font"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Text":{"type":"string"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "Label",
 		GoType:    "github.com/weakpixel/engine/gfx.Label",
 		RuntimeID: CID_Label,
@@ -42,7 +42,7 @@ func init() {
 	})
 	s2 := god.MustParseSchema(`{"type":"object","properties":{"Blend":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"Hidden":{"type":"boolean"},"ID":{"type":"string","format":"asset","x-asset":"sprite"},"Insets":{"type":"object","properties":{"Bottom":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Left":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Right":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Top":{"type":"integer","format":"int32","minimum":0,"maximum":65535}}},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Origin":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Tile":{"type":"boolean"},"Tint":{"type":"string","format":"color"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "NineSlice",
 		GoType:    "github.com/weakpixel/engine/gfx.NineSlice",
 		RuntimeID: CID_NineSlice,
@@ -51,16 +51,16 @@ func init() {
 	})
 	s3 := god.MustParseSchema(`{"type":"object","properties":{"Angle":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"Blend":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"Burst":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":65535},"Color":{"type":"string","format":"color","nullable":true,"x-editor":{"color":true}},"Done":{"type":"boolean","x-runtime":true},"Drag":{"type":"number","format":"float","nullable":true},"Duration":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"s"}},"Effect":{"type":"string","format":"asset","x-asset":"effect"},"EndColor":{"type":"string","format":"color","nullable":true,"x-editor":{"color":true}},"EndScale":{"type":"number","format":"float","nullable":true},"FadeIn":{"type":"number","format":"float","nullable":true,"x-editor":{"min":0,"max":1,"step":0.05}},"FadeOut":{"type":"number","format":"float","nullable":true,"x-editor":{"min":0,"max":1,"step":0.05}},"Gravity":{"type":"object","nullable":true,"properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"LifeMax":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"s"}},"LifeMin":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"s"}},"Live":{"type":"integer","format":"int32","minimum":0,"maximum":65535,"x-runtime":true},"Local":{"type":"boolean","nullable":true},"Loop":{"type":"boolean","nullable":true},"Max":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":65535},"Params":{"type":"array","nullable":true,"items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Pool":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295,"x-runtime":true},"RandomRotation":{"type":"boolean","nullable":true},"Rate":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"/s"}},"Scale":{"type":"number","format":"float","nullable":true},"Seed":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Shape":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"EmitPoint"},{"value":1,"name":"EmitCircle"},{"value":2,"name":"EmitRect"}]},"ShapeSize":{"type":"object","nullable":true,"properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"SpeedMax":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"u/s"}},"SpeedMin":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"u/s"}},"SpinMax":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"SpinMin":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"Spread":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"Sprite":{"type":"string","format":"asset","x-asset":"sprite"},"Stop":{"type":"boolean"},"Time":{"type":"number","format":"float","x-runtime":true}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
-		Name:      "Particles",
-		GoType:    "github.com/weakpixel/engine/gfx.Particles",
-		RuntimeID: CID_Particles,
+		Group:     "",
+		Name:      "ParticleEmitter",
+		GoType:    "github.com/weakpixel/engine/gfx.ParticleEmitter",
+		RuntimeID: CID_ParticleEmitter,
 		Schema:    s3,
-		Decode:    god.DecodeFunc[Particles](),
+		Decode:    god.DecodeFunc[ParticleEmitter](),
 	})
 	s4 := god.MustParseSchema(`{"type":"object","properties":{"Player":{"type":"integer","format":"int32","minimum":0,"maximum":255}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "PlayerSlot",
 		GoType:    "github.com/weakpixel/engine/gfx.PlayerSlot",
 		RuntimeID: CID_PlayerSlot,
@@ -69,7 +69,7 @@ func init() {
 	})
 	s5 := god.MustParseSchema(`{"type":"object","properties":{"Bus":{"type":"integer","format":"int32","minimum":0,"maximum":255},"Done":{"type":"boolean","x-runtime":true},"Loop":{"type":"boolean"},"Sound":{"type":"string","format":"asset","x-asset":"sound"},"Voice":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295,"x-runtime":true},"Volume":{"type":"number","format":"float","default":1}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "SoundEmitter",
 		GoType:    "github.com/weakpixel/engine/gfx.SoundEmitter",
 		RuntimeID: CID_SoundEmitter,
@@ -78,7 +78,7 @@ func init() {
 	})
 	s6 := god.MustParseSchema(`{"type":"object","properties":{"Aux":{"type":"string","format":"asset","x-asset":"sprite"},"Blend":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"FlipX":{"type":"boolean"},"FlipY":{"type":"boolean"},"Hidden":{"type":"boolean"},"ID":{"type":"string","format":"asset","x-asset":"sprite"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Origin":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Tint":{"type":"string","format":"color"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "Sprite",
 		GoType:    "github.com/weakpixel/engine/gfx.Sprite",
 		RuntimeID: CID_Sprite,
@@ -87,7 +87,7 @@ func init() {
 	})
 	s7 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Set":{"type":"boolean"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "Transform",
 		GoType:    "github.com/weakpixel/engine/gfx.Transform",
 		RuntimeID: CID_Transform,
@@ -96,19 +96,19 @@ func init() {
 	})
 	s8 := god.MustParseSchema(`{"type":"object"}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
-		Name:      "Unscaled",
-		GoType:    "github.com/weakpixel/engine/gfx.Unscaled",
-		RuntimeID: CID_Unscaled,
+		Group:     "",
+		Name:      "UnscaledTime",
+		GoType:    "github.com/weakpixel/engine/gfx.UnscaledTime",
+		RuntimeID: CID_UnscaledTime,
 		Schema:    s8,
-		Decode:    god.DecodeFunc[Unscaled](),
+		Decode:    god.DecodeFunc[UnscaledTime](),
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "gfx", Class: "AnimatedVisual"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "AnimatedVisual"},
 		GoType:     "github.com/weakpixel/engine/gfx.AnimatedVisual",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
@@ -116,7 +116,7 @@ func init() {
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Sprite",
 				Field:     "Sprite",
 				RuntimeID: CID_Sprite,
@@ -124,7 +124,7 @@ func init() {
 				Decode:    god.DecodeFunc[Sprite](),
 			},
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Animator",
 				Field:     "Animator",
 				RuntimeID: CID_Animator,
@@ -134,11 +134,11 @@ func init() {
 		},
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "gfx", Class: "Panel"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "Panel"},
 		GoType:     "github.com/weakpixel/engine/gfx.Panel",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
@@ -146,7 +146,7 @@ func init() {
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "NineSlice",
 				Field:     "NineSlice",
 				RuntimeID: CID_NineSlice,
@@ -156,11 +156,11 @@ func init() {
 		},
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "gfx", Class: "ParticleSource"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "ParticleSource"},
 		GoType:     "github.com/weakpixel/engine/gfx.ParticleSource",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
@@ -168,21 +168,21 @@ func init() {
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
-				Group:     "gfx",
-				Name:      "Particles",
+				Group:     "",
+				Name:      "ParticleEmitter",
 				Field:     "Particles",
-				RuntimeID: CID_Particles,
+				RuntimeID: CID_ParticleEmitter,
 				Schema:    s3,
-				Decode:    god.DecodeFunc[Particles](),
+				Decode:    god.DecodeFunc[ParticleEmitter](),
 			},
 		},
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "gfx", Class: "SoundSource"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "SoundSource"},
 		GoType:     "github.com/weakpixel/engine/gfx.SoundSource",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
@@ -190,7 +190,7 @@ func init() {
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "SoundEmitter",
 				Field:     "SoundEmitter",
 				RuntimeID: CID_SoundEmitter,
@@ -200,11 +200,11 @@ func init() {
 		},
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "gfx", Class: "Text"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "Text"},
 		GoType:     "github.com/weakpixel/engine/gfx.Text",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
@@ -212,7 +212,7 @@ func init() {
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Label",
 				Field:     "Label",
 				RuntimeID: CID_Label,
@@ -222,11 +222,11 @@ func init() {
 		},
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "gfx", Class: "Visual"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "Visual"},
 		GoType:     "github.com/weakpixel/engine/gfx.Visual",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
@@ -234,7 +234,7 @@ func init() {
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Sprite",
 				Field:     "Sprite",
 				RuntimeID: CID_Sprite,
@@ -490,7 +490,7 @@ func (v PanelView) Each() iter.Seq2[ecs.Entity, Panel] {
 func NewParticleSourceView(world *ecs.World) ParticleSourceView {
 	return ParticleSourceView{
 		world: world,
-		view:  ecs.NewView2[Particles, Transform](world),
+		view:  ecs.NewView2[ParticleEmitter, Transform](world),
 	}
 }
 
@@ -498,7 +498,7 @@ func NewParticleSourceView(world *ecs.World) ParticleSourceView {
 // World. It holds no entity state of its own.
 type ParticleSourceView struct {
 	world *ecs.World
-	view  ecs.View2[Particles, Transform]
+	view  ecs.View2[ParticleEmitter, Transform]
 }
 
 // NewEntity creates an entity from obj. A nil required pointer component is
@@ -510,7 +510,7 @@ func (v ParticleSourceView) NewEntity(obj ParticleSource) ecs.Entity {
 	if v.world == nil {
 		panic("ecs: not bound to a world")
 	}
-	var v0 Particles
+	var v0 ParticleEmitter
 	if obj.Particles != nil {
 		v0 = *obj.Particles
 	}
@@ -556,7 +556,7 @@ func (v ParticleSourceView) Set(e ecs.Entity, obj ParticleSource) {
 	if v.world == nil {
 		panic("ecs: not bound to a world")
 	}
-	var v0 Particles
+	var v0 ParticleEmitter
 	if obj.Particles != nil {
 		v0 = *obj.Particles
 	}
@@ -575,7 +575,7 @@ func (v ParticleSourceView) Remove(e ecs.Entity) {
 	if v.world == nil {
 		panic("ecs: not bound to a world")
 	}
-	v.world.RemoveComp(e, CID_Particles, CID_Transform)
+	v.world.RemoveComp(e, CID_ParticleEmitter, CID_Transform)
 }
 
 // Each yields every entity that has all required components of ParticleSource,

@@ -19,7 +19,7 @@ import (
 // It fails on a value that is not plain data or an entity (a function, a
 // struct, another host value) or a key that is not a string, naming the
 // key.
-func (b Bag) MarshalJSON() ([]byte, error) {
+func (b Data) MarshalJSON() ([]byte, error) {
 	if b.dict == nil {
 		return []byte("{}"), nil
 	}
@@ -34,7 +34,7 @@ func (b Bag) MarshalJSON() ([]byte, error) {
 // become ints, other numbers floats, arrays lists, objects dicts, and
 // {"$entity": {"ID": id, "Generation": gen}} entities, which become script
 // values when a script first reads the bag.
-func (b *Bag) UnmarshalJSON(data []byte) error {
+func (b *Data) UnmarshalJSON(data []byte) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var raw any
@@ -42,7 +42,7 @@ func (b *Bag) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if raw == nil {
-		*b = NewBag(nil)
+		*b = NewData(nil)
 		return nil
 	}
 	m, ok := raw.(map[string]any)
@@ -55,7 +55,7 @@ func (b *Bag) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	d, _ := v.AsDict()
-	*b = NewBag(d)
+	*b = NewData(d)
 	b.refs = refs
 	return nil
 }
@@ -205,7 +205,7 @@ func bagEntityBits(v goscript.Value) (uint64, bool) {
 	return t.Bits(v)
 }
 
-// bagEntity reads the ref of {"$entity": ref} as Bag.MarshalJSON writes it.
+// bagEntity reads the ref of {"$entity": ref} as Data.MarshalJSON writes it.
 func bagEntity(ref any) (ecs.Entity, error) {
 	if ref == nil {
 		return ecs.Entity{}, nil

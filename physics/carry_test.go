@@ -14,21 +14,21 @@ func TestOnGroundFlags(t *testing.T) {
 	floor := tw.wall(v(-100, 100), 300, 20)
 	tw.wall(v(30, 0), 20, 100)   // wall right of the box
 	tw.wall(v(-100, 80), 130, 6) // ceiling over the box (y 80..86)
-	b := tw.box(v(18, 88), 12, 12, Touching{})
+	b := tw.box(v(18, 88), 12, 12, Contacts{})
 	plain := tw.box(v(-60, 88), 12, 12)
 	tw.step(2)
 	*tw.vel(b) = v(100, -300) // into the wall and the ceiling
 	tw.step(2)                // flags come from the contacts detected at the start of a substep
-	got := *ecs.GetComp[Touching](tw.w, b)
+	got := *ecs.GetComp[Contacts](tw.w, b)
 	if !got.OnCeiling || got.OnWall != 1 || got.OnGround {
 		t.Errorf("into the corner: %+v, want OnCeiling and OnWall=+1", got)
 	}
 	tw.step(30)
-	got = *ecs.GetComp[Touching](tw.w, b)
+	got = *ecs.GetComp[Contacts](tw.w, b)
 	if !got.OnGround || got.Ground != floor || got.GroundNormal != v(0, -1) {
 		t.Errorf("resting: %+v, want OnGround on %v with normal (0,-1)", got, floor)
 	}
-	if ecs.HasComp[Touching](tw.w, plain) {
+	if ecs.HasComp[Contacts](tw.w, plain) {
 		t.Error("physics added Touching to a body without one")
 	}
 }
@@ -40,7 +40,7 @@ func platformWorld(t *testing.T, touching bool) (tw *world, platform, rider ecs.
 	platform = tw.w.NewEntity(gfx.Transform{Pos: v(0, 100)},
 		collision.Collider{Size: v(64, 8), Layer: lWall}, Body{Kind: Kinematic}, Velocity{})
 	if touching {
-		rider = tw.box(v(20, 88), 12, 12, Touching{})
+		rider = tw.box(v(20, 88), 12, 12, Contacts{})
 	} else {
 		rider = tw.box(v(20, 88), 12, 12)
 	}
@@ -60,7 +60,7 @@ func TestRiderMovesWithPlatform(t *testing.T) {
 	if got := tw.pos(rider).Sub(tw.pos(platform)); !near(got.X, off.X, 0.1) || !near(got.Y, off.Y, 0.5) {
 		t.Errorf("rider offset %v, want %v", got, off)
 	}
-	if ts := ecs.GetComp[Touching](tw.w, rider); !ts.OnGround || ts.Ground != platform {
+	if ts := ecs.GetComp[Contacts](tw.w, rider); !ts.OnGround || ts.Ground != platform {
 		t.Errorf("rider Touching %+v, want on the platform", *ts)
 	}
 }
@@ -97,7 +97,7 @@ func TestMoverRidesPlatform(t *testing.T) {
 	platform := tw.w.NewEntity(gfx.Transform{Pos: v(0, 100)},
 		collision.Collider{Size: v(64, 8), Layer: lWall}, Body{Kind: Kinematic}, Velocity{})
 	tw.step(1)
-	hero := tw.w.NewEntity(gfx.Transform{Pos: v(30, 86)}, Velocity{}, Touching{},
+	hero := tw.w.NewEntity(gfx.Transform{Pos: v(30, 86)}, Velocity{}, Contacts{},
 		collision.Collider{Size: v(10, 14), Layer: lBody, Mask: lWall})
 	var worst float32
 	for _, pv := range []gfx.Vec2{v(0, -60), v(0, 80), v(70, -40), v(-90, 0)} {

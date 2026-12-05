@@ -26,7 +26,7 @@ func TestLoadDocument(t *testing.T) {
 			groups = append(groups, o.key())
 		}
 	}
-	if want := []string{"ext:Thing", "game:Boss", "game:Hero"}; !slices.Equal(groups, want) {
+	if want := []string{"Crate", "ext.Thing", "game.Boss", "game.Hero"}; !slices.Equal(groups, want) {
 		t.Errorf("objects = %v, want %v", groups, want)
 	}
 
@@ -34,9 +34,10 @@ func TestLoadDocument(t *testing.T) {
 	for _, c := range doc.Components {
 		comps = append(comps, c.Key)
 	}
-	// Transform exists in two groups: the keys tell them apart. game:Score
+	// Crate and Marker have no group and sort first. Transform exists in
+	// two groups: the keys tell them apart. game.Score
 	// is used by no object and still listed.
-	want := []string{"ext:Stamp", "ext:Transform", "game:Companion", "game:Health", "game:Score", "game:Transform", "game:Weapon"}
+	want := []string{"Marker", "ext.Stamp", "ext.Transform", "game.Companion", "game.Health", "game.Score", "game.Transform", "game.Weapon"}
 	if !slices.Equal(comps, want) {
 		t.Errorf("components = %v, want %v", comps, want)
 	}
@@ -46,7 +47,7 @@ func TestSharedComponentAndEmbedded(t *testing.T) {
 	doc := loadSample(t)
 	var shared *component
 	for _, c := range doc.Components {
-		if c.Key == "game:Transform" {
+		if c.Key == "game.Transform" {
 			shared = c
 		}
 	}
@@ -80,7 +81,7 @@ func TestFieldRows(t *testing.T) {
 	doc := loadSample(t)
 	var comp *component
 	for _, c := range doc.Components {
-		if c.Key == "game:Companion" {
+		if c.Key == "game.Companion" {
 			comp = c
 		}
 	}
@@ -121,9 +122,9 @@ func TestLoadDocumentErrors(t *testing.T) {
 	}
 	badJSON := write("bad.json", "{")
 	oldVersion := write("old.json", `{"version":3,"objects":[]}`)
-	first := write("a.json", `{"version":0,"components":[`+comp("object")+`],"objects":[{"group":"g","class":"o","components":[{"component":"g:C","field":"C"}]},{"group":"g","class":"t","goType":"x.T","components":[]}]}`)
-	second := write("b.json", `{"version":0,"components":[`+comp("string")+`],"objects":[{"group":"g","class":"o","components":[{"component":"g:C","field":"Other"}]},{"group":"g","class":"t","goType":"y.T","components":[]}]}`)
-	unknown := write("c.json", `{"version":0,"components":[],"objects":[{"group":"g","class":"u","components":[{"component":"g:Nope","field":"N"}]}]}`)
+	first := write("a.json", `{"version":0,"components":[`+comp("object")+`],"objects":[{"group":"g","class":"o","components":[{"component":"g.C","field":"C"}]},{"group":"g","class":"t","goType":"x.T","components":[]}]}`)
+	second := write("b.json", `{"version":0,"components":[`+comp("string")+`],"objects":[{"group":"g","class":"o","components":[{"component":"g.C","field":"Other"}]},{"group":"g","class":"t","goType":"y.T","components":[]}]}`)
+	unknown := write("c.json", `{"version":0,"components":[],"objects":[{"group":"g","class":"u","components":[{"component":"g.Nope","field":"N"}]}]}`)
 	missing := filepath.Join(dir, "missing.json")
 
 	_, err := loadDocument("t", []string{badJSON, oldVersion, first, second, unknown, missing})
@@ -132,10 +133,10 @@ func TestLoadDocumentErrors(t *testing.T) {
 	}
 	for _, want := range []string{
 		"bad.json", "unsupported version 3", "regenerate", "missing.json",
-		second + ": component g:C differs from the one in " + first,
-		second + ": object g:o differs from the one in " + first,
-		second + ": object g:t differs from the one in " + first, // goType only
-		unknown + ": object g:u uses component g:Nope, which no input defines",
+		second + ": component g.C differs from the one in " + first,
+		second + ": object g.o differs from the one in " + first,
+		second + ": object g.t differs from the one in " + first, // goType only
+		unknown + ": object g.u uses component g.Nope, which no input defines",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error lacks %q:\n%v", want, err)
@@ -160,7 +161,7 @@ func TestLoadDocumentDeterministic(t *testing.T) {
 func TestTypeString(t *testing.T) {
 	doc := loadSample(t)
 	for _, c := range doc.Components {
-		if c.Key == "ext:Stamp" && c.Type != "time.Time" {
+		if c.Key == "ext.Stamp" && c.Type != "time.Time" {
 			t.Errorf("Stamp type = %q", c.Type)
 		}
 	}
@@ -178,8 +179,8 @@ func TestLoadDocumentMerge(t *testing.T) {
 		return path
 	}
 	comp := `{"group":"g","name":"C","goType":"x.C","schema":{"type":"object"}}`
-	a := write("a.god.json", `{"version":0,"package":"x/a","components":[`+comp+`],"objects":[{"group":"g","class":"o","components":[{"component":"g:C","field":"C"}]}]}`)
-	b := write("b.god.json", `{"version":0,"package":"x/b","components":[{"group":"g","name":"C","doc":"Other docs.","goType":"x.C","schema":{"type":"object","description":"d"}}],"objects":[{"group":"g","class":"o","doc":"Docs.","components":[{"component":"g:C","field":"C","doc":"x"}]},{"group":"g","class":"p","components":[{"component":"g:C","field":"C"}]}]}`)
+	a := write("a.god.json", `{"version":0,"package":"x/a","components":[`+comp+`],"objects":[{"group":"g","class":"o","components":[{"component":"g.C","field":"C"}]}]}`)
+	b := write("b.god.json", `{"version":0,"package":"x/b","components":[{"group":"g","name":"C","doc":"Other docs.","goType":"x.C","schema":{"type":"object","description":"d"}}],"objects":[{"group":"g","class":"o","doc":"Docs.","components":[{"component":"g.C","field":"C","doc":"x"}]},{"group":"g","class":"p","components":[{"component":"g.C","field":"C"}]}]}`)
 	doc, err := loadDocument("t", []string{a, b})
 	if err != nil {
 		t.Fatal(err)
@@ -189,6 +190,6 @@ func TestLoadDocumentMerge(t *testing.T) {
 		t.Fatalf("merged = %+v", m)
 	}
 	if users := doc.Components[0].Users; len(users) != 2 {
-		t.Fatalf("g:C users = %d, want 2", len(users))
+		t.Fatalf("g.C users = %d, want 2", len(users))
 	}
 }

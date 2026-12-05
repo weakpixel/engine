@@ -9,7 +9,7 @@ import (
 	"github.com/weakpixel/engine/game/gametest"
 )
 
-// The acceptance test of behaviors: a prefab with a script:Behavior, a bag
+// The acceptance test of behaviors: a prefab with a Script, a bag
 // and a collider, placed by a level with a parameter override, moves,
 // counts a hit from a real collision, despawns itself and runs Despawn.
 
@@ -19,15 +19,15 @@ var live = 0
 
 func Spawn(self) {
 	live++
-	print("spawn", Speed, self.script.Bag["hits"])
+	print("spawn", Speed, self.ScriptData["hits"])
 }
 
 func Update(self, dt) {
-	self.gfx.Transform.Pos.Y += Speed
+	self.Transform.Pos.Y += Speed
 }
 
 func Enter(self, other) {
-	bag := self.script.Bag
+	bag := self.ScriptData
 	bag["hits"]++
 	print("hit", bag["hits"])
 	if bag["hits"] >= 1 {
@@ -41,19 +41,19 @@ func Despawn(self) {
 }
 `
 
-const batPrefab = `{"objects":[{"group":"gfx","class":"Visual","components":{
-	"gfx:Transform":{"Pos":{"X":0,"Y":0},"Scale":{"X":1,"Y":1}},
-	"gfx:Sprite":{"ID":""},
-	"script:Behavior":{"Script":"bat.gs","Params":{"Speed":1}},
-	"script:Bag":{"hits":0},
-	"collision:Collider":{"Size":{"X":4,"Y":4},"Layer":1,"Mask":1}}}]}`
+const batPrefab = `{"objects":[{"class":"Visual","components":{
+	"Transform":{"Pos":{"X":0,"Y":0},"Scale":{"X":1,"Y":1}},
+	"Sprite":{"ID":""},
+	"Script":{"File":"bat.gs","Params":{"Speed":1}},
+	"ScriptData":{"hits":0},
+	"Collider":{"Size":{"X":4,"Y":4},"Layer":1,"Mask":1}}}]}`
 
 const batLevel = `{"objects":[
-	{"id":"bat","prefab":"bat.prefab.json","components":{"script:Behavior":{"Params":{"Speed":5}}}},
-	{"id":"wall","group":"gfx","class":"Visual","components":{
-		"gfx:Transform":{"Pos":{"X":0,"Y":12},"Scale":{"X":1,"Y":1}},
-		"gfx:Sprite":{"ID":""},
-		"collision:Collider":{"Size":{"X":40,"Y":4},"Layer":1,"Static":true}}}]}`
+	{"id":"bat","prefab":"bat.prefab.json","components":{"Script":{"Params":{"Speed":5}}}},
+	{"id":"wall","class":"Visual","components":{
+		"Transform":{"Pos":{"X":0,"Y":12},"Scale":{"X":1,"Y":1}},
+		"Sprite":{"ID":""},
+		"Collider":{"Size":{"X":40,"Y":4},"Layer":1,"Static":true}}}]}`
 
 func TestBehaviorLevel(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"bat.gs": hitBat, "bat.prefab.json": batPrefab, "lvl.json": batLevel})

@@ -117,7 +117,7 @@ func registerDataOnlyClass(s Schema) error {
 }
 
 // DataOnlyComponent returns the schema of the data-only component type with
-// key "group:name" (see [RegisterDataOnly]). It reports false for a
+// key "Name" or "group.Name" (see [RegisterDataOnly]). It reports false for a
 // registered component type, which [LookupComponent] returns, and for an
 // unknown key. Decode and RuntimeID of the result are unset.
 func DataOnlyComponent(key string) (ComponentSchema, bool) {

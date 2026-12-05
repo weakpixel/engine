@@ -11,8 +11,9 @@ import (
 )
 
 // buildEnv makes the script environment of rt: the value types and their
-// constructors, a type per component and resource, the Entity type with a
-// field per component, the world global and the Query type.
+// constructors, a type per component, the Entity type with a field per
+// component, the world global (methods only), the res global with a
+// read-only field per resource, and the Query type.
 func (rt *Runtime) buildEnv() *goscript.Env {
 	env := goscript.NewEnv()
 	addValueFuncs(env)
@@ -32,9 +33,9 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 		return fmt.Sprintf("Entity(%d:%d)", e.ID, e.Generation)
 	}
 	for c := range god.Components() {
-		if c.RuntimeID == CID_Bag {
+		if c.RuntimeID == CID_Data {
 			// A bag reads as its dict, not as a struct reference.
-			rt.entityType.Fields[c.Group+"."+c.Name] = rt.bagField()
+			rt.entityType.Fields[c.Key()] = rt.bagField()
 			continue
 		}
 		st := componentType(c)
@@ -43,25 +44,31 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 		}
 		rt.byScriptType[st.t] = st
 		nameType(st)
-		rt.entityType.Fields[c.Group+"."+c.Name] = rt.componentField(st)
+		rt.entityType.Fields[c.Key()] = rt.componentField(st)
 	}
 	env.Type(rt.entityType)
 
-	rt.worldType = &goscript.Type{Name: "World", Fields: map[string]goscript.Field{}}
+	rt.worldType = &goscript.Type{Name: "World"}
+	resType := &goscript.Type{Name: "Resources", Fields: map[string]goscript.Field{}}
 	for _, r := range registeredResources() {
-		st := structTypeOf(r.rtype, ResourceTypeName(r.group, r.name))
-		switch {
-		case st.t.Name == ResourceTypeName(r.group, r.name):
+		st := structTypeOf(r.rtype, resourceTypeName(r.key()))
+		if st.t.Name == resourceTypeName(r.key()) {
+			// Scripts never name a resource's type: it is reachable by
+			// field access only. A Go type that is also a component keeps
+			// its comp. name; the resource is still res.Key.
 			rt.byScriptType[st.t] = st
-			nameType(st)
-		case !st.comp:
+			if !named[st] {
+				named[st] = true
+				env.FieldType(st.t)
+			}
+		} else if !st.comp {
 			continue // the Go type was first seen nested under its Go name
 		}
-		// A Go type that is also a component keeps its comp.g.N name; the
-		// resource is still world.g.N.
-		rt.worldType.Fields[r.group+"."+r.name] = resourceField(r, st)
+		resType.Fields[r.key()] = resourceField(r, st)
 	}
-	rt.worldType.Fields["script.Bag"] = sharedBagField()
+	resType.Fields["ScriptData"] = sharedBagField()
+	env.Type(resType)
+	env.Global("res", goscript.HostValue(resType, rt))
 	rt.worldType.Methods = rt.worldMethods()
 	env.Type(rt.worldType)
 	rt.worldValue = goscript.HostValue(rt.worldType, rt)
@@ -88,15 +95,15 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 	return env
 }
 
-// ComponentTypeName returns the script name of the type of component
-// group:name, "comp.group.name". Scripts name component types under the
-// root comp, so a third-party group cannot clash with an API namespace.
-func ComponentTypeName(group, name string) string { return "comp." + group + "." + name }
+// ComponentTypeName returns the script name of the type of a component:
+// "comp." followed by its key, comp.Transform or comp.mylib.Health. Scripts
+// name component types under the root comp, so a third-party group cannot
+// clash with an API namespace.
+func ComponentTypeName(group, name string) string { return "comp." + god.ComponentKey(group, name) }
 
-// ResourceTypeName returns the script name of the type of the resource
-// registered as group:name, "res.group.name". The resource itself is
-// world.group.name.
-func ResourceTypeName(group, name string) string { return "res." + group + "." + name }
+// resourceTypeName is the name of the script type of a resource struct, as
+// messages show it. Scripts never write it: the type is field-only.
+func resourceTypeName(key string) string { return "res." + key }
 
 // componentType returns the script type of component c, or nil when its
 // Go type cannot be found (a data-only component).
@@ -181,7 +188,9 @@ func deadEntity(w *ecs.World, e ecs.Entity) error {
 	return fmt.Errorf("stale entity %v: it was despawned", e)
 }
 
-// resourceField is the field world.group.Name.
+// resourceField is the read-only field res.Key: the World's resource, nil
+// when it is not set. It has no Set, so assigning res.Key is a compile
+// error; writes to its fields go to the resource through the reference.
 func resourceField(r *resourceType, st *structType) goscript.Field {
 	return goscript.Field{
 		Get: func(vm *goscript.VM, _ goscript.Value) (goscript.Value, error) {
@@ -191,14 +200,6 @@ func resourceField(r *resourceType, st *structType) goscript.Field {
 				return goscript.Value{}, nil
 			}
 			return st.ref(p, rt.epoch), nil
-		},
-		Set: func(vm *goscript.VM, v, x goscript.Value) (goscript.Value, error) {
-			p, _, err := st.ptr(vm, x)
-			if err != nil {
-				return v, err
-			}
-			r.set(runtimeOf(vm).world, p)
-			return v, nil
 		},
 	}
 }

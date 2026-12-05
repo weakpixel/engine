@@ -2,7 +2,7 @@ package diag
 
 import "github.com/weakpixel/engine/tools/internal/gen/testdata/diag/nogroup"
 
-// rule: a component used by an object needs an explicit group.
+// A component used by an object may have no group: its key is its name.
 // +game:object
 type UsesUngrouped struct {
 	// +game:component
@@ -16,7 +16,7 @@ type ClashA struct{ N int }
 // +game:component:name=Clash
 type ClashB struct{ N int }
 
-// rule: group and name are identifiers.
+// rule: a group is a lower-case word, a name starts upper case.
 // +game:component:group=a-b,name=1x
 type BadIdentity struct{ N int }
 
@@ -26,3 +26,7 @@ type FieldArgs struct {
 	// +game:component:name=X
 	V *V1
 }
+
+// rule: an object class starts upper case, an object group is a lower-case word.
+// +game:object:group=Bad_Group,class=lower
+type BadClass struct{}

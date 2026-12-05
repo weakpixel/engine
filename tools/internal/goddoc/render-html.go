@@ -63,7 +63,7 @@ func paragraphs(text string) []string {
 	return out
 }
 
-func objectID(o *object) string { return "obj-" + o.Group + "-" + o.Class }
+func objectID(o *object) string { return "obj-" + strings.ReplaceAll(o.key(), ".", "-") }
 
 // componentID is the anchor of a component: its key with every character
 // but letters, digits, '-' and '_' replaced by '-'.
@@ -80,7 +80,7 @@ func componentID(c *component) string {
 func renderHTML(w io.Writer, doc *document) error {
 	data := htmlPage{Title: doc.Title}
 	for _, g := range doc.Groups {
-		hg := htmlGroup{Name: g.Name}
+		hg := htmlGroup{Name: groupName(g.Name)}
 		for _, o := range g.Objects {
 			ho := htmlObject{ID: objectID(o), Class: o.Class, Key: o.key(), Doc: paragraphs(o.Doc)}
 			for _, c := range o.Components {

@@ -3,6 +3,7 @@ package god
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/weakpixel/ecs"
@@ -30,7 +31,7 @@ func TestRegisterComponent(t *testing.T) {
 	RegisterComponent(documented) // docs are not compared
 
 	got, ok := LookupComponent("creg", "Pos")
-	if !ok || got.Key() != "creg:Pos" || got.GoType != c.GoType {
+	if !ok || got.Key() != "creg.Pos" || got.GoType != c.GoType {
 		t.Fatalf("LookupComponent = %+v, %v", got, ok)
 	}
 	if _, ok := LookupComponent("creg", "Nope"); ok {
@@ -42,12 +43,12 @@ func TestRegisterComponent(t *testing.T) {
 	for c := range Components() {
 		keys = append(keys, c.Key())
 	}
-	if !slices.Contains(keys, "creg:Pos") || !slices.Contains(keys, "creg:Tag") || !slices.IsSorted(keys) {
+	if !slices.Contains(keys, "creg.Pos") || !slices.Contains(keys, "creg.Tag") || !slices.IsSorted(keys) {
 		t.Fatalf("Components() = %v", keys)
 	}
 
 	other := testComponentSchema[testTag]("creg", "Pos")
-	mustPanic(t, `god: component "creg:Pos" registered twice with different definitions`, func() { RegisterComponent(other) })
+	mustPanic(t, `god: component "creg.Pos" registered twice with different definitions`, func() { RegisterComponent(other) })
 }
 
 func TestRegisterComponentValidation(t *testing.T) {
@@ -56,11 +57,12 @@ func TestRegisterComponentValidation(t *testing.T) {
 		edit func(*ComponentSchema)
 		want string
 	}{
-		{"empty group", func(c *ComponentSchema) { c.Group = "" }, "god: component without a group or name"},
-		{"empty name", func(c *ComponentSchema) { c.Name = "" }, "god: component without a group or name"},
-		{"colon", func(c *ComponentSchema) { c.Name = "a:b" }, `god: component "cval:a:b": group and name must not contain ':'`},
-		{"no schema", func(c *ComponentSchema) { c.Schema = nil }, `god: component "cval:X" has no schema`},
-		{"no decoder", func(c *ComponentSchema) { c.Decode = nil }, `god: component "cval:X" has no decoder`},
+		{"bad group", func(c *ComponentSchema) { c.Group = "my_lib" }, `god: component "my_lib.X": group "my_lib" must be a lower-case word`},
+		{"empty name", func(c *ComponentSchema) { c.Name = "" }, `god: component "cval.": name "" must be an identifier that starts upper case`},
+		{"lower-case name", func(c *ComponentSchema) { c.Name = "x" }, `name "x" must be an identifier that starts upper case`},
+		{"colon", func(c *ComponentSchema) { c.Name = "a:b" }, `god: component "cval.a:b": name "a:b" must be an identifier that starts upper case`},
+		{"no schema", func(c *ComponentSchema) { c.Schema = nil }, `god: component "cval.X" has no schema`},
+		{"no decoder", func(c *ComponentSchema) { c.Decode = nil }, `god: component "cval.X" has no decoder`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,12 +74,12 @@ func TestRegisterComponentValidation(t *testing.T) {
 }
 
 func TestComponentJSON(t *testing.T) {
-	c := Component{Group: "gfx", Name: "Transform", Field: "Pos", Optional: true, EmbeddedVia: []string{"Common"}}
+	c := Component{Name: "Transform", Field: "Pos", Optional: true, EmbeddedVia: []string{"Common"}}
 	data, err := json.Marshal(c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"component":"gfx:Transform","field":"Pos","optional":true,"embeddedVia":["Common"]}`
+	want := `{"component":"Transform","field":"Pos","optional":true,"embeddedVia":["Common"]}`
 	if string(data) != want {
 		t.Fatalf("Marshal = %s, want %s", data, want)
 	}
@@ -85,10 +87,23 @@ func TestComponentJSON(t *testing.T) {
 	if err := json.Unmarshal(data, &back); err != nil {
 		t.Fatal(err)
 	}
-	if back.Key() != "gfx:Transform" || back.Field != "Pos" || !back.Optional || len(back.EmbeddedVia) != 1 {
+	if back.Key() != "Transform" || back.Field != "Pos" || !back.Optional || len(back.EmbeddedVia) != 1 {
 		t.Fatalf("Unmarshal = %+v", back)
 	}
-	if err := json.Unmarshal([]byte(`{"component":"Transform"}`), &back); err == nil {
-		t.Fatal("expected an error for a key without a group")
+	for key, want := range map[string]string{
+		"mylib.Health":  "",
+		"my_lib.Health": `group "my_lib" must be a lower-case word`,
+		"transform":     `name "transform" must be an identifier that starts upper case`,
+		"a:B":           `name "a:B" must be`,
+	} {
+		err := json.Unmarshal([]byte(`{"component":"`+key+`"}`), &back)
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("Unmarshal %s: %v", key, err)
+		case want == "" && (back.Group != "mylib" || back.Name != "Health"):
+			t.Errorf("Unmarshal %s = %+v", key, back)
+		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+			t.Errorf("Unmarshal %s: error %v, want %q", key, err, want)
+		}
 	}
 }

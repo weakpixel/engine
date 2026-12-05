@@ -21,8 +21,8 @@ func TestReadDocument(t *testing.T) {
 			t.Errorf("problems = %v", out["problems"])
 		}
 		got, _ := json.Marshal(out["objects"])
-		want := `[{"id":"left","index":0,"prefab":"global/prefabs/metal-crate.prefab.json","type":"demo:Crate"},` +
-			`{"id":"bare","index":1,"prefab":"global/prefabs/crate.prefab.json","type":"demo:Crate"},{"index":2,"type":"demo:Crate"}]`
+		want := `[{"id":"left","index":0,"prefab":"global/prefabs/metal-crate.prefab.json","type":"demo.Crate"},` +
+			`{"id":"bare","index":1,"prefab":"global/prefabs/crate.prefab.json","type":"demo.Crate"},{"index":2,"type":"demo.Crate"}]`
 		if string(got) != want {
 			t.Errorf("objects = %s", got)
 		}
@@ -41,12 +41,12 @@ func TestReadDocument(t *testing.T) {
 		}
 		text := strings.Join(all, "\n")
 		for _, want := range []string{
-			`object "x": demo:Crate: missing required component gfx:Transform`,
-			`object "x": component demo:Health: $.HP: -1 is less than the minimum 0`,
+			`object "x": demo.Crate: missing required component Transform`,
+			`object "x": component demo.Health: $.HP: -1 is less than the minimum 0`,
 			`$.Kind: 7 is not a value of the enum (0 Wood, 1 Metal)`,
-			`object "x": component demo:Nope is not in the GOD`,
+			`object "x": component demo.Nope is not in the GOD`,
 			`object "x": id used again (first by object #0)`,
-			`object "x": unknown object type demo:Barrel`,
+			`object "x": unknown object type demo.Barrel`,
 			`object "y": prefab "global/prefabs/missing.prefab.json" does not exist`,
 		} {
 			mustContain(t, text, want)
@@ -80,14 +80,14 @@ func TestReadDocumentChecks(t *testing.T) {
 	write("global/prefabs/loop-b.prefab.json", `{"objects":[{"prefab":"global/prefabs/loop-a.prefab.json"}]}`)
 	write("global/prefabs/two.prefab.json", `{"objects":[{"group":"demo","class":"Crate"},{"group":"demo","class":"Crate"}]}`)
 	write("a/c.level.json", `{"objects":[{"id":"l","prefab":"global/prefabs/loop-a.prefab.json"},`+
-		`{"id":"w","group":"gfx","class":"Visual","prefab":"global/prefabs/crate.prefab.json"},{"id":"n"}]}`)
+		`{"id":"w","class":"Visual","prefab":"global/prefabs/crate.prefab.json"},{"id":"n"}]}`)
 	write("a/d.level.json", `{"objects":[], "extra": 1}`)
 	write("a/e.level.json", `{"objects":[]} {}`)
 	s := newServer(t, dir)
 	tests := []struct{ path, want string }{
 		{"a/c.level.json", "prefab cycle: global/prefabs/loop-a.prefab.json -> global/prefabs/loop-b.prefab.json -> global/prefabs/loop-a.prefab.json"},
-		{"a/c.level.json", `object "w": object gfx:Visual does not match prefab "global/prefabs/crate.prefab.json", which is demo:Crate`},
-		{"a/c.level.json", `object "n": needs "group" and "class", or a "prefab"`},
+		{"a/c.level.json", `object "w": object Visual does not match prefab "global/prefabs/crate.prefab.json", which is demo.Crate`},
+		{"a/c.level.json", `object "n": needs a "class" (and its "group", if it has one) or a "prefab"`},
 		{"global/prefabs/two.prefab.json", "a prefab holds exactly one object, this one has 2"},
 		{"a/d.level.json", `unknown field "extra"`},
 		{"a/e.level.json", "data after the JSON document"},
@@ -106,36 +106,36 @@ func TestReadGetObject(t *testing.T) {
 	s := newServer(t, fixture)
 
 	out := mustCall(t, s, "get_object", `{"path":"a/a.level.json","id":"left"}`)
-	if got, _ := json.Marshal(out["components"]); string(got) != `{"gfx:Transform":{"Pos":{"X":10,"Y":20}}}` {
+	if got, _ := json.Marshal(out["components"]); string(got) != `{"Transform":{"Pos":{"X":10,"Y":20}}}` {
 		t.Errorf("components as written = %s", got)
 	}
 
 	out = mustCall(t, s, "get_object", `{"path":"a/a.level.json","id":"left","merged":true}`)
 	comps := out["components"].(map[string]any)
-	tr := comps["gfx:Transform"].(map[string]any)
+	tr := comps["Transform"].(map[string]any)
 	if pos, _ := json.Marshal(tr["Pos"]); string(pos) != `{"X":10,"Y":20}` || tr["Rot"] != 0.0 {
 		t.Errorf("merged transform = %v", tr)
 	}
-	if h, _ := json.Marshal(comps["demo:Health"]); string(h) != `{"HP":3,"Kind":1}` {
+	if h, _ := json.Marshal(comps["demo.Health"]); string(h) != `{"HP":3,"Kind":1}` {
 		t.Errorf("health through the variant = %s", h)
 	}
-	if got, _ := json.Marshal(out["overridden"]); string(got) != `["gfx:Transform.Pos.X","gfx:Transform.Pos.Y"]` {
+	if got, _ := json.Marshal(out["overridden"]); string(got) != `["Transform.Pos.X","Transform.Pos.Y"]` {
 		t.Errorf("overridden = %s", got)
 	}
-	if out["type"] != "demo:Crate" {
+	if out["type"] != "demo.Crate" {
 		t.Errorf("type = %v", out["type"])
 	}
 
 	out = mustCall(t, s, "get_object", `{"path":"a/a.level.json","id":"bare","merged":true}`)
-	if _, ok := out["components"].(map[string]any)["demo:Health"]; ok {
+	if _, ok := out["components"].(map[string]any)["demo.Health"]; ok {
 		t.Error("a null override did not remove the component")
 	}
-	if got, _ := json.Marshal(out["overridden"]); string(got) != `["demo:Health (removed)"]` {
+	if got, _ := json.Marshal(out["overridden"]); string(got) != `["demo.Health (removed)"]` {
 		t.Errorf("overridden = %s", got)
 	}
 
 	out = mustCall(t, s, "get_object", `{"path":"a/a.level.json","index":2}`)
-	if out["type"] != "demo:Crate" || out["id"] != "" {
+	if out["type"] != "demo.Crate" || out["id"] != "" {
 		t.Errorf("by index = %v", out)
 	}
 

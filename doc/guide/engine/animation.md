@@ -54,7 +54,7 @@ a.Clip, a.Time, a.Frame, a.Done = idle, 0, 0, false
 
 ## AnimationSystem
 
-For each entity with `gfx.Animator` + `gfx.Sprite`: `Time += dt * Speed`, where `dt` is the scaled tick of the game [clock](engine.md#time) (the unscaled tick for an entity with the `gfx.Unscaled` marker), find the frame, write its sprite to `Sprite.ID`, set `Animator.Frame`. If the frame has a pivot (`Frame.Origin` non-zero, from an `*.anim.json`), write `Sprite.Origin` too.
+For each entity with `gfx.Animator` + `gfx.Sprite`: `Time += dt * Speed`, where `dt` is the scaled tick of the game [clock](engine.md#time) (the unscaled tick for an entity with the `gfx.UnscaledTime` marker), find the frame, write its sprite to `Sprite.ID`, set `Animator.Frame`. If the frame has a pivot (`Frame.Origin` non-zero, from an `*.anim.json`), write `Sprite.Origin` too.
 
 - Zero clip handle or a clip that isn't loaded: the `Sprite` is left alone (placeholder or your sprite shows).
 - `Done` (non-looping clip finished): the entity is skipped.

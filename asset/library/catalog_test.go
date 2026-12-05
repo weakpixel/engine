@@ -196,10 +196,10 @@ func TestReadCatalogErrors(t *testing.T) {
 func TestScanPrefabs(t *testing.T) {
 	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
 	fsys := fstest.MapFS{
-		"global/prefabs/coin.prefab.json": f(`{"objects": [{"components": {"gfx:Sprite": {"ID": "global/coin.png"}}}]}`),
+		"global/prefabs/coin.prefab.json": f(`{"objects": [{"components": {"Sprite": {"ID": "global/coin.png"}}}]}`),
 		"global/coin.png":                 f("png"),
 		"forest/forest.level.json":        f(`{"objects": [{"prefab": "forest/prefabs/tree.prefab.json"}, {"prefab": "global/prefabs/coin.prefab.json"}]}`),
-		"forest/prefabs/tree.prefab.json": f(`{"objects": [{"components": {"gfx:Sprite": {"ID": "forest/tree.png"}}}]}`),
+		"forest/prefabs/tree.prefab.json": f(`{"objects": [{"components": {"Sprite": {"ID": "forest/tree.png"}}}]}`),
 		"forest/tree.png":                 f("png"),
 		"cave/cave.level.json":            f(`{"objects": [{"prefab": "forest/prefabs/tree.prefab.json"}]}`),
 	}
@@ -230,7 +230,7 @@ func TestScanEffects(t *testing.T) {
 		"global/fx/sparks.fx.json": f(`{"emitters": [{"sprite": "global/fx/spark.png", "shader": "global/fx/glow.kage"}]}`),
 		"global/fx/spark.png":      f("png"),
 		"global/fx/glow.kage":      f("kage"),
-		"cave/cave.level.json":     f(`{"objects": [{"components": {"gfx:Particles": {"Effect": "global/fx/sparks.fx.json"}}}]}`),
+		"cave/cave.level.json":     f(`{"objects": [{"components": {"ParticleEmitter": {"Effect": "global/fx/sparks.fx.json"}}}]}`),
 	}
 	cat, findings, err := Scan(fsys)
 	if err != nil {

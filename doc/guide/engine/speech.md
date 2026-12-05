@@ -28,7 +28,7 @@ sp := speech.Install(e, speech.Config{})
 
 ## Speaking entities
 
-An entity with a `speech:Speaker` component speaks with `Say`. If it has a `gfx.Label`, the system sets `Label.Text` to the part of the line said so far, every tick until the line ends (a substring of the line: no allocation).
+An entity with a `SpeechVoice` component speaks with `Say`. If it has a `gfx.Label`, the system sets `Label.Text` to the part of the line said so far, every tick until the line ends (a substring of the line: no allocation).
 
 ```go
 chirpy := speech.LoadVoice(e.Assets().Global(), "chirpy") // a starter voice, or "talk/bard.voice.json"
@@ -39,13 +39,13 @@ npc := ecs.NewEntity3(e.World(),
 sp.Say(npc, "Hello there, traveler!", speech.SayOptions{})
 ```
 
-| `speech:Speaker` field | Meaning |
+| `SpeechVoice` field | Meaning |
 | --- | --- |
 | `Voice` (`gfx.VoiceHandle`, asset kind `voice`) | A `*.voice.json` key or a starter name (`"chirpy"`). Zero, missing or failed: silent, at the default speed. A loading voice delays the line until it is ready. |
 | `Speed` | Scales how fast the voice speaks; 0 means 1. |
 | `Pan` | Added to the pan of every note, -1 (left) to 1 (right). |
 
-The object `speech:Talker` (`Transform`, `Label`, `Speaker`) places a speaking text in a level.
+The object `Talker` (`Transform`, `Label`, `Speaker`) places a speaking text in a level.
 
 | Method | Does |
 | --- | --- |
@@ -62,16 +62,16 @@ For showing a line (a piano roll, a karaoke bar), `LineNotes(e, dst)` appends th
 
 ## Dialogue boxes
 
-An entity with a `speech:DialogueBox` component plays a dialogue file: the current line types out into the entity's `gfx.Label` in its speaker's voice, and the speaker's display name goes into the `Label` of the `Name` entity. Both Labels are set to `""` when the dialogue finishes or stops.
+An entity with a `DialogueBox` component plays a dialogue file: the current line types out into the entity's `gfx.Label` in its speaker's voice, and the speaker's display name goes into the `Label` of the `Name` entity. Both Labels are set to `""` when the dialogue finishes or stops.
 
-| `speech:DialogueBox` field | Meaning |
+| `DialogueBox` field | Meaning |
 | --- | --- |
 | `Dialogue` (`gfx.DialogueHandle`, asset kind `dialogue`) | The `*.dialogue.json` file. Zero, missing or failed: `Play` plays nothing and sends `DialogueFinished`. |
 | `Name` (`ecs.Entity`; in a level the id of an object of the same document) | Optional entity with a `gfx.Label` for the speaker's name. |
 | `AutoStart` | Plays from the first line once the dialogue is ready, without a `Play` call (a box placed in a level speaks when the level runs). It starts once per box. |
 | `AutoAdvance` | Goes on after every line by itself after the line's hold time, whatever the file says. |
 
-The object `speech:Box` (`Transform`, `Label`, `DialogueBox`) places a box in a level; put a `gfx:Panel` behind it and point `Name` at a `gfx:Text`.
+The object `SpeechBox` (`Transform`, `Label`, `DialogueBox`) places a box in a level; put a `Panel` behind it and point `Name` at a `Text`.
 
 | Method | Does |
 | --- | --- |
@@ -137,7 +137,7 @@ Three things hold speech. Each releases the sounding notes, so no note hangs, an
 
 A voice's `language` field is a `*.lang.json` path relative to the voice file, or a name `<name>` that loads `<name>.lang.json` next to it; `""` is the library's default language. A voice's sample instruments load the WAV files they name, relative to the voice. A dialogue's speaker voices that are files load relative to the dialogue. A reloaded voice takes effect at the next line; a reloaded dialogue is used by the next `Play`. Placeholders: a missing or failed voice is a silent one that still reveals the text at the default speed; a failed dialogue plays nothing. See [asset-kinds.md](asset-kinds.md#voices-and-dialogues).
 
-In the level editor of a game that imports `speech`, a `*.voice.json` or `*.dialogue.json` dropped on the viewport creates a `speech:Talker` or `speech:Box` with the file in its field, and a dropped file fills a voice or dialogue field in the inspector. The level editor runs speech silently. `wpix mcp` checks voice and dialogue fields like other asset fields; a voice field without a folder and without `.json` is taken as a starter name, and an unknown one is reported when the level loads.
+In the level editor of a game that imports `speech`, a `*.voice.json` or `*.dialogue.json` dropped on the viewport creates a `Talker` or `SpeechBox` with the file in its field, and a dropped file fills a voice or dialogue field in the inspector. The level editor runs speech silently. `wpix mcp` checks voice and dialogue fields like other asset fields; a voice field without a folder and without `.json` is taken as a starter name, and an unknown one is reported when the level loads.
 
 ## No audio, browsers and costs
 

@@ -31,8 +31,8 @@ func (p *parser) packageGroup(pkg *packages.Package) string {
 		}
 		name := mv.Value.(groupArgs).Name
 		switch {
-		case !token.IsIdentifier(name):
-			p.errorf(mv.Pos, "%s: +%s name %q is not a valid identifier", pkg.Name, markGroup, name)
+		case !god.IsGroup(name):
+			p.errorf(mv.Pos, "%s: +%s name %q must be a lower-case word ([a-z][a-z0-9]*)", pkg.Name, markGroup, name)
 		case g.name != "" && g.name != name:
 			p.errorf(mv.Pos, "%s: conflicting +%s names %q and %q", pkg.Name, markGroup, g.name, name)
 		default:
@@ -42,25 +42,32 @@ func (p *parser) packageGroup(pkg *packages.Package) string {
 	return g.name
 }
 
-// resolveMeta applies the group/class defaults of a type declared in pkg.
-// args holds the explicit marker values; label and mark name the declaration
-// and marker in diagnostics.
+// resolveMeta applies the group/class defaults of a type declared in pkg:
+// the marker's group, else the package's +game:group:name, else none; the
+// marker's class, else the type name. args holds the explicit marker
+// values; label and mark name the declaration and marker in diagnostics.
 func (p *parser) resolveMeta(pkg *packages.Package, typeName string, args objectArgs, pos token.Pos, label, mark string) god.SchemaMeta {
 	meta := god.SchemaMeta{Group: args.Group, Class: args.Class}
-	for _, v := range []struct{ arg, value string }{{"group", args.Group}, {"class", args.Class}} {
-		if v.value != "" && !token.IsIdentifier(v.value) {
-			p.errorf(pos, "%s: +%s %s %q is not a valid identifier", label, mark, v.arg, v.value)
-		}
-	}
 	if meta.Group == "" {
-		if meta.Group = p.packageGroup(pkg); meta.Group == "" {
-			meta.Group = pkg.Name
-		}
+		meta.Group = p.packageGroup(pkg)
 	}
 	if meta.Class == "" {
 		meta.Class = typeName
 	}
+	p.checkKey(pos, label, mark, "class", meta.Group, meta.Class)
 	return meta
+}
+
+// checkKey reports a group or name (an object's class, nameArg "class",
+// or a component's name, nameArg "name") that breaks the naming rule.
+// A package group is checked by packageGroup and not reported again.
+func (p *parser) checkKey(pos token.Pos, label, mark, nameArg, group, name string) {
+	if group != "" && !god.IsGroup(group) {
+		p.errorf(pos, "%s: +%s group %q must be a lower-case word ([a-z][a-z0-9]*)", label, mark, group)
+	}
+	if !god.IsName(name) {
+		p.errorf(pos, "%s: +%s %s %q must be an identifier that starts upper case", label, mark, nameArg, name)
+	}
 }
 
 // componentInfo records (once) the schema of component type named.
@@ -86,38 +93,29 @@ func (p *parser) componentInfo(named *types.Named) *ComponentInfo {
 
 // componentIdentity sets the group and name of a component type. They
 // belong to the declaring package: +game:component:group=g,name=n on the
-// type, else the package's +game:group:name, else (group only) the import
-// path, and the Go type name.
+// type, else the package's +game:group:name, else no group, and the Go type
+// name.
 func (p *parser) componentIdentity(info *ComponentInfo) {
 	obj := info.Type.Origin().Obj()
 	info.Name = obj.Name()
 	decl := p.l.decls[obj.Pos()]
-	var args componentArgs
-	if decl != nil {
-		markers, _ := decl.typeMarkers() // problems were reported by componentInfo
-		if mv, ok := markers[markComponent]; ok {
-			args = mv.Value.(componentArgs)
-			label := decl.pkg.Name + "." + obj.Name()
-			for _, v := range []struct{ arg, value string }{{"group", args.Group}, {"name", args.Name}} {
-				if v.value != "" && !token.IsIdentifier(v.value) {
-					p.errorf(mv.Pos, "%s: +%s %s %q is not a valid identifier", label, markComponent, v.arg, v.value)
-				}
-			}
+	if decl == nil {
+		return
+	}
+	markers, _ := decl.typeMarkers() // problems were reported by componentInfo
+	if mv, ok := markers[markComponent]; ok {
+		args := mv.Value.(componentArgs)
+		if args.Name != "" {
+			info.Name = args.Name
 		}
+		info.Group = args.Group
+		// Only the marker's values are checked here: the package group is
+		// checked by packageGroup, and an unexported type without a name=
+		// gets its own diagnostic where it is used.
+		p.checkKey(mv.Pos, decl.pkg.Name+"."+obj.Name(), markComponent, "name", info.Group, info.Name)
 	}
-	if args.Name != "" {
-		info.Name = args.Name
-	}
-	switch {
-	case args.Group != "":
-		info.Group, info.ExplicitGroup = args.Group, true
-	case decl != nil:
-		if g := p.packageGroup(decl.pkg); g != "" {
-			info.Group, info.ExplicitGroup = g, true
-		}
-	}
-	if !info.ExplicitGroup {
-		info.Group = obj.Pkg().Path()
+	if info.Group == "" {
+		info.Group = p.packageGroup(decl.pkg)
 	}
 }
 

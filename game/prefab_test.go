@@ -14,19 +14,19 @@ import (
 	"github.com/weakpixel/engine/render"
 )
 
-const boxPrefab = `{"objects":[{"group":"gfx","class":"Visual","components":{` +
-	`"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-	`"gfx:Sprite":{"ID":"t.png","Layer":2,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
+const boxPrefab = `{"objects":[{"class":"Visual","components":{` +
+	`"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+	`"Sprite":{"ID":"t.png","Layer":2,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 
 func prefabFiles(t *testing.T) fstest.MapFS {
 	fsys := mapFiles(t)
 	fsys["prefabs/box.prefab.json"] = &fstest.MapFile{Data: []byte(boxPrefab)}
-	fsys["prefabs/bad.prefab.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"group":"gfx","class":"Nope"}]}`)}
+	fsys["prefabs/bad.prefab.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"class":"Nope"}]}`)}
 	fsys["lvl.json"] = &fstest.MapFile{Data: []byte(`{"objects":[` +
-		`{"id":"a","prefab":"prefabs/box.prefab.json","components":{"gfx:Transform":{"Pos":{"X":5}}}},` +
-		`{"id":"b","prefab":"prefabs/box.prefab.json","components":{"gfx:Sprite":{"Layer":4}}}]}`)}
+		`{"id":"a","prefab":"prefabs/box.prefab.json","components":{"Transform":{"Pos":{"X":5}}}},` +
+		`{"id":"b","prefab":"prefabs/box.prefab.json","components":{"Sprite":{"Layer":4}}}]}`)}
 	fsys["bad-prefab.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"prefab":"prefabs/bad.prefab.json"}]}`)}
-	fsys["bad-override.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"prefab":"prefabs/box.prefab.json","components":{"gfx:Sprite":{"Layer":"x"}}}]}`)}
+	fsys["bad-override.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"prefab":"prefabs/box.prefab.json","components":{"Sprite":{"Layer":"x"}}}]}`)}
 	return fsys
 }
 
@@ -94,7 +94,7 @@ func TestLevelWithPrefabsErrors(t *testing.T) {
 
 	for path, want := range map[string]string{
 		"bad-prefab.json":   `game: LoadLevel "bad-prefab.json": objects not spawned: prefab prefabs/bad.prefab.json failed to load`,
-		"bad-override.json": `game: LoadLevel "bad-override.json": objects not spawned: objects[0]: component gfx:Sprite: $.Layer: expected integer, got string`,
+		"bad-override.json": `game: LoadLevel "bad-override.json": objects not spawned: objects[0]: component Sprite: $.Layer: expected integer, got string`,
 	} {
 		l, err := e.LoadLevel(path)
 		if err != nil {
@@ -125,8 +125,8 @@ func TestLevelWithMultiObjectPrefab(t *testing.T) {
 	fsys := mapFiles(t)
 	fsys["prefabs/knight.prefab.json"] = &fstest.MapFile{Data: []byte(hierDoc(visual("knight", "0", ""), visual("sword", "0", "knight")))}
 	fsys["lvl.json"] = &fstest.MapFile{Data: []byte(`{"objects":[` +
-		`{"id":"k1","prefab":"prefabs/knight.prefab.json","components":{"gfx:Transform":{"Pos":{"X":100,"Y":0}}},` +
-		`"children":{"sword":{"hierarchy:Parent":{"Local":{"Pos":{"X":7}}}}}},` +
+		`{"id":"k1","prefab":"prefabs/knight.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":0}}},` +
+		`"children":{"sword":{"Parent":{"Local":{"Pos":{"X":7}}}}}},` +
 		visual("torch", "0", "k1/sword") + `]}`)}
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys, OnAssetError: func(error) {}})
 	defer e.Close()

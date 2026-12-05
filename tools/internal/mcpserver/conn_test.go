@@ -91,9 +91,9 @@ func newInproc(t *testing.T) *inproc {
 }
 
 func visualObject(id string, x, y float64) string {
-	return fmt.Sprintf(`{"id":%q,"group":"gfx","class":"Visual","components":{`+
-		`"gfx:Transform":{"Pos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
-		`"gfx:Sprite":{"ID":"box.png","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}`,
+	return fmt.Sprintf(`{"id":%q,"class":"Visual","components":{`+
+		`"Transform":{"Pos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
+		`"Sprite":{"ID":"box.png","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}`,
 		id, x, y)
 }
 

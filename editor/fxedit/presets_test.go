@@ -80,11 +80,11 @@ func playPeak(t *testing.T, ems []Emitter, ticks int) uint16 {
 	w := ecs.NewWorld()
 	ctx := &system.Context{World: w, Time: system.Time{Delta: time.Second / 60}}
 	sys := particles.NewSystem(w, particles.EffectStoreOf(srv))
-	e := ecs.NewView2[gfx.Transform, gfx.Particles](w).NewEntity(gfx.Transform{}, gfx.Particles{Effect: h})
+	e := ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w).NewEntity(gfx.Transform{}, gfx.ParticleEmitter{Effect: h})
 	peak := uint16(0)
 	for range ticks {
 		sys.Run(ctx)
-		peak = max(peak, ecs.GetComp[gfx.Particles](w, e).Live)
+		peak = max(peak, ecs.GetComp[gfx.ParticleEmitter](w, e).Live)
 	}
 	return peak
 }

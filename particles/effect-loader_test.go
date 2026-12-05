@@ -74,10 +74,10 @@ func TestNotReadyPlaysNothing(t *testing.T) {
 	env.files["fx/bad.fx.json"] = &fstest.MapFile{Data: []byte(`{}`)}
 	bad, _ := LoadEffectSync(env.srv.Global(), "fx/bad.fx.json")
 	loading := LoadEffect(env.srv.Global(), "fx/missing.fx.json") // not settled yet
-	view := ecs.NewView2[gfx.Transform, gfx.Particles](w)
+	view := ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w)
 	var ents []ecs.Entity
 	for _, h := range []gfx.EffectHandle{{}, bad, loading} {
-		ents = append(ents, view.NewEntity(gfx.Transform{}, gfx.Particles{Effect: h}))
+		ents = append(ents, view.NewEntity(gfx.Transform{}, gfx.ParticleEmitter{Effect: h}))
 	}
 	for range 5 {
 		s.Run(ctx)
@@ -99,7 +99,7 @@ func TestEffectReadyLater(t *testing.T) {
 	env := ecs.GetResource[fxEnv](w)
 	env.files["fx/late.fx.json"] = &fstest.MapFile{Data: fxfile.Encode(fxfile.Spec{Emitters: []fxfile.Emitter{{Rate: 60, LifeMin: 10, LifeMax: 10}}})}
 	h := LoadEffect(env.srv.Global(), "fx/late.fx.json")
-	e := ecs.NewView2[gfx.Transform, gfx.Particles](w).NewEntity(gfx.Transform{}, gfx.Particles{Effect: h})
+	e := ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w).NewEntity(gfx.Transform{}, gfx.ParticleEmitter{Effect: h})
 	s.Run(ctx)
 	if emitterOf(w, e).Pool != 0 {
 		t.Fatal("played before the effect was ready")

@@ -31,7 +31,7 @@ Decisions:
   The target group loads when `Out` ends, not during it: its map spawns at its world position and would show through a half-covered old room.
   The swap (detach travelers with `Level.SetObjects`, unload, `OnEnter`) happens as soon as the group is ready; placing waits for every level of the new room, so `OnEnter` can add levels (`SetCurrent`) that hold the spawn.
 - **A traveler leaves with what hangs on it.**
-  An object of the old room stays alive when its `hierarchy:Parent` chain reaches a traveler, so the parts of a hero's prefab come along.
+  An object of the old room stays alive when its `Parent` chain reaches a traveler, so the parts of a hero's prefab come along.
   Its assets come along too: before the unload, the director walks the components of those entities, loads every handle whose kind the component schema names (`x-asset`, through `assetkind`) into a fresh director scope, and releases the previous one.
   Loading a loaded key only adds an owner, so this costs nothing at run time and needs no list of handle types.
 - **Bounds before `OnEnter`.**

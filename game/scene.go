@@ -33,7 +33,7 @@ type SceneOptions struct {
 	// particles, tweens, the follow camera, the shader Time and the scenes
 	// below that keep updating (UpdateBelow) stand still. This scene and
 	// the scenes above it run on real time: their systems see the unscaled
-	// tick as ctx.Time.Delta. Entities with the gfx.Unscaled marker and
+	// tick as ctx.Time.Delta. Entities with the gfx.UnscaledTime marker and
 	// tweens started with tween.Builder.Unscaled keep moving. Popping the
 	// scene restores the game's own scale ([Engine.SetTimeScale]). Off by
 	// default, so a gameplay scene pushed over a title screen does not

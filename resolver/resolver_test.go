@@ -58,10 +58,10 @@ func newScene(t *testing.T) *scene {
 	return s
 }
 
-const prefab = `{"objects":[{"group":"gfx","class":"AnimatedVisual","components":{` +
-	`"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-	`"gfx:Sprite":{"ID":"chars/hero.aseprite.json#hero 0.aseprite","Layer":2,"Origin":{"X":0.5,"Y":0.5},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},` +
-	`"gfx:Animator":{"Clip":"chars/hero.aseprite.json#idle","Speed":2}}}]}`
+const prefab = `{"objects":[{"class":"AnimatedVisual","components":{` +
+	`"Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+	`"Sprite":{"ID":"chars/hero.aseprite.json#hero 0.aseprite","Layer":2,"Origin":{"X":0.5,"Y":0.5},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},` +
+	`"Animator":{"Clip":"chars/hero.aseprite.json#idle","Speed":2}}}]}`
 
 const flashKage = `//kage:unit pixels
 
@@ -74,16 +74,16 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 }
 `
 
-// TestShaderOnLabelAndPanel checks that gfx:Label and gfx:NineSlice take
-// Shader and Params from a document like gfx:Sprite.
+// TestShaderOnLabelAndPanel checks that Label and NineSlice take
+// Shader and Params from a document like Sprite.
 func TestShaderOnLabelAndPanel(t *testing.T) {
 	s := newScene(t)
-	transform := `"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},`
+	transform := `"Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},`
 	doc := `{"objects":[` +
-		`{"group":"gfx","class":"Text","components":{` + transform +
-		`"gfx:Label":{"Text":"hi","Layer":0,"Color":"#00000000","Shader":"fx/flash.kage","Params":[1,0,0,0]}}},` +
-		`{"group":"gfx","class":"Panel","components":{` + transform +
-		`"gfx:NineSlice":{"Insets":{"Left":0,"Top":0,"Right":0,"Bottom":0},"Size":{"X":0,"Y":0},"Layer":0,` +
+		`{"class":"Text","components":{` + transform +
+		`"Label":{"Text":"hi","Layer":0,"Color":"#00000000","Shader":"fx/flash.kage","Params":[1,0,0,0]}}},` +
+		`{"class":"Panel","components":{` + transform +
+		`"NineSlice":{"Insets":{"Left":0,"Top":0,"Right":0,"Bottom":0},"Size":{"X":0,"Y":0},"Layer":0,` +
 		`"Origin":{"X":0,"Y":0},"Tint":"#00000000","Blend":0,"Tile":false,"Hidden":false,"Shader":"fx/flash.kage","Params":[0,1,0,0]}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
 	if err != nil {
@@ -245,9 +245,9 @@ func TestSetScope(t *testing.T) {
 // TestTextFontKey checks that Label.Font round-trips as a "font" asset key.
 func TestTextFontKey(t *testing.T) {
 	s := newScene(t)
-	doc := `{"objects":[{"group":"gfx","class":"Text","components":{` +
-		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-		`"gfx:Label":{"Text":"hi","Font":"fonts/ui.json","Layer":1,"Color":"#00000000"}}}]}`
+	doc := `{"objects":[{"class":"Text","components":{` +
+		`"Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+		`"Label":{"Text":"hi","Font":"fonts/ui.json","Layer":1,"Color":"#00000000"}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -268,9 +268,9 @@ func TestTextFontKey(t *testing.T) {
 // asset key and that its runtime fields stay out of the data.
 func TestSoundSourceKeys(t *testing.T) {
 	s := newScene(t)
-	doc := `{"objects":[{"group":"gfx","class":"SoundSource","components":{` +
-		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-		`"gfx:SoundEmitter":{"Sound":"sfx/waterfall.ogg","Volume":0.5,"Bus":0,"Loop":true}}}]}`
+	doc := `{"objects":[{"class":"SoundSource","components":{` +
+		`"Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+		`"SoundEmitter":{"Sound":"sfx/waterfall.ogg","Volume":0.5,"Bus":0,"Loop":true}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -298,14 +298,14 @@ func TestSoundSourceKeys(t *testing.T) {
 // "effect" asset key and that its runtime fields stay out of the data.
 func TestParticlesEffectKey(t *testing.T) {
 	s := newScene(t)
-	doc := `{"objects":[{"group":"gfx","class":"ParticleSource","components":{` +
-		`"gfx:Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-		`"gfx:Particles":{"Effect":"fx/sparks.fx.json","Layer":3,"Stop":false,"Seed":9}}}]}`
+	doc := `{"objects":[{"class":"ParticleSource","components":{` +
+		`"Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+		`"ParticleEmitter":{"Effect":"fx/sparks.fx.json","Layer":3,"Stop":false,"Seed":9}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := ecs.GetComp[gfx.Particles](s.world, objs[0].Entity)
+	c := ecs.GetComp[gfx.ParticleEmitter](s.world, objs[0].Entity)
 	if c.Effect.IsZero() || c.Layer != 3 || c.Seed != 9 {
 		t.Fatalf("component = %+v", *c)
 	}
@@ -374,11 +374,11 @@ var registerSpawner = sync.OnceFunc(func() {
 
 const (
 	goblinKey    = "prefabs/goblin.prefab.json"
-	spawnerLevel = `{"objects":[{"group":"t","class":"Spawner","components":{"t:Spawner":` +
+	spawnerLevel = `{"objects":[{"group":"t","class":"Spawner","components":{"t.Spawner":` +
 		`{"Prefab":"` + goblinKey + `","Every":3}}}]}`
-	goblinPrefab = `{"objects":[{"group":"gfx","class":"Visual","components":{` +
-		`"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-		`"gfx:Sprite":{"ID":"chars/hero.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
+	goblinPrefab = `{"objects":[{"class":"Visual","components":{` +
+		`"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+		`"Sprite":{"ID":"chars/hero.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 )
 
 // prefabScene is a scene with the prefab loader registered and a level scope

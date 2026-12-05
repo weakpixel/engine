@@ -43,7 +43,7 @@ func objProps(extra map[string]*mcp.Schema) map[string]*mcp.Schema {
 }
 
 var (
-	componentArg = mcp.String("component key (group:Name, e.g. gfx:Transform)")
+	componentArg = mcp.String("component key (Name or group.Name, e.g. Transform)")
 	fieldArg     = &mcp.Schema{Type: "array", Items: mcp.Any("a member name (string) or an array index (integer)"),
 		Description: `path of the field inside the component, e.g. ["Pos","X"] or ["Frames",2,"Dur"]`}
 	valueArg = mcp.Any("the JSON value; it must match the component's schema (describe_component)")
@@ -76,7 +76,7 @@ func (t *tools) current(info docInfo, obj docObject, comp string) (json.RawMessa
 	return v, ok, nil
 }
 
-// objectType is the group:class key of obj, from its prefab for an instance.
+// objectType is the object key of obj, from its prefab for an instance.
 func (t *tools) objectType(info docInfo, obj docObject) (string, error) {
 	if obj.Prefab == "" {
 		return obj.classKey(), nil

@@ -25,8 +25,8 @@ var (
 	pfSpriteID = ecs.RegisterComp[testSprite]()
 )
 
-// registerPrefabSchema registers "pf:Unit" {Pos, Sprite, ?Health, ?Follow},
-// "pf:Other" {Pos} and the component types "x:Loot" and "x:Buff", which no
+// registerPrefabSchema registers "pf.Unit" {Pos, Sprite, ?Health, ?Follow},
+// "pf.Other" {Pos} and the component types "x.Loot" and "x.Buff", which no
 // class declares.
 func registerPrefabSchema() {
 	num := &TypeSchema{Type: "number"}
@@ -47,14 +47,14 @@ func registerPrefabSchema() {
 }
 
 const goblinPrefab = `{"objects":[{"id":"self","group":"pf","class":"Unit","components":{
-	"t:Pos": {"X": 0, "Y": 0},
-	"t:Sprite": {"ID": "goblin.png", "Layer": 2},
-	"t:Health": {"Cur": 5, "Max": 5}
+	"t.Pos": {"X": 0, "Y": 0},
+	"t.Sprite": {"ID": "goblin.png", "Layer": 2},
+	"t.Health": {"Cur": 5, "Max": 5}
 }}]}`
 
 const archerPrefab = `{"objects":[{"prefab":"goblin","components":{
-	"t:Sprite": {"ID": "archer.png"},
-	"t:Health": {"Max": 8}
+	"t.Sprite": {"ID": "archer.png"},
+	"t.Health": {"Max": 8}
 }}]}`
 
 // prefabWorld returns a world with a fake asset resolver and a PrefabMap
@@ -80,21 +80,21 @@ func TestParsePrefab(t *testing.T) {
 	_, m, _ := prefabWorld(t)
 
 	g := m["goblin"]
-	if g.Key() != "goblin" || g.ID() != "self" || g.Meta().Key() != "pf:Unit" || g.Base() != "" {
+	if g.Key() != "goblin" || g.ID() != "self" || g.Meta().Key() != "pf.Unit" || g.Base() != "" {
 		t.Fatalf("goblin: key %q id %q meta %v base %q", g.Key(), g.ID(), g.Meta(), g.Base())
 	}
-	if raw, _ := g.Component("t:Health"); string(raw) != `{"Cur":5,"Max":5}` {
+	if raw, _ := g.Component("t.Health"); string(raw) != `{"Cur":5,"Max":5}` {
 		t.Fatalf("goblin Health = %s", raw)
 	}
 
 	a := m["archer"]
-	if a.Base() != "goblin" || a.Meta().Key() != "pf:Unit" || a.ID() != "self" {
+	if a.Base() != "goblin" || a.Meta().Key() != "pf.Unit" || a.ID() != "self" {
 		t.Fatalf("archer: base %q meta %v id %q", a.Base(), a.Meta(), a.ID())
 	}
 	for name, want := range map[string]string{
-		"t:Pos":    `{"X":0,"Y":0}`,
-		"t:Sprite": `{"ID":"archer.png","Layer":2}`,
-		"t:Health": `{"Cur":5,"Max":8}`,
+		"t.Pos":    `{"X":0,"Y":0}`,
+		"t.Sprite": `{"ID":"archer.png","Layer":2}`,
+		"t.Health": `{"Cur":5,"Max":8}`,
 	} {
 		if raw, _ := a.Component(name); string(raw) != want {
 			t.Errorf("archer %s = %s, want %s", name, raw, want)
@@ -103,15 +103,15 @@ func TestParsePrefab(t *testing.T) {
 
 	for _, tc := range []struct{ name, doc, want string }{
 		{"no object", `{"objects":[]}`, `prefab "x": no object`},
-		{"two objects without ids", `{"objects":[{"group":"pf","class":"Other","components":{"t:Pos":{"X":0,"Y":0}}},{"group":"pf","class":"Other","components":{"t:Pos":{"X":0,"Y":0}}}]}`, `a prefab with several objects needs an "id" on each`},
+		{"two objects without ids", `{"objects":[{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0}}},{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0}}}]}`, `a prefab with several objects needs an "id" on each`},
 		{"bad json", `{"objects":`, `prefab "x": deserialize:`},
-		{"unknown class", `{"objects":[{"group":"pf","class":"Nope","components":{}}]}`, "unknown object pf:Nope"},
-		{"invalid component", `{"objects":[{"group":"pf","class":"Other","components":{"t:Pos":{"X":"a","Y":0}}}]}`, "component t:Pos: $.X: expected number, got string"},
-		{"missing required", `{"objects":[{"group":"pf","class":"Other","components":{}}]}`, "missing required component t:Pos"},
+		{"unknown class", `{"objects":[{"group":"pf","class":"Nope","components":{}}]}`, "unknown object pf.Nope"},
+		{"invalid component", `{"objects":[{"group":"pf","class":"Other","components":{"t.Pos":{"X":"a","Y":0}}}]}`, "component t.Pos: $.X: expected number, got string"},
+		{"missing required", `{"objects":[{"group":"pf","class":"Other","components":{}}]}`, "missing required component t.Pos"},
 		{"unknown base", `{"objects":[{"prefab":"nope"}]}`, `prefab "nope": unknown prefab`},
-		{"class mismatch", `{"objects":[{"prefab":"goblin","group":"pf","class":"Other"}]}`, `object pf:Other does not match prefab "goblin", which is pf:Unit`},
-		{"bad override", `{"objects":[{"prefab":"goblin","components":{"t:Health":{"Max":"x"}}}]}`, "component t:Health: $.Max: expected integer, got string"},
-		{"remove required", `{"objects":[{"prefab":"goblin","components":{"t:Pos":null}}]}`, "missing required component t:Pos"},
+		{"class mismatch", `{"objects":[{"prefab":"goblin","group":"pf","class":"Other"}]}`, `object pf.Other does not match prefab "goblin", which is pf.Unit`},
+		{"bad override", `{"objects":[{"prefab":"goblin","components":{"t.Health":{"Max":"x"}}}]}`, "component t.Health: $.Max: expected integer, got string"},
+		{"remove required", `{"objects":[{"prefab":"goblin","components":{"t.Pos":null}}]}`, "missing required component t.Pos"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := ParsePrefab("x", []byte(tc.doc), m)
@@ -132,23 +132,23 @@ func TestPrefabExpandOverrides(t *testing.T) {
 	_, m, _ := prefabWorld(t)
 	a := m["archer"]
 	got, err := a.Expand("", "", map[string]json.RawMessage{
-		"t:Pos":    json.RawMessage(`{"X":7}`),
-		"t:Health": json.RawMessage(`null`),
+		"t.Pos":    json.RawMessage(`{"X":7}`),
+		"t.Health": json.RawMessage(`null`),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got["t:Pos"]) != `{"X":7,"Y":0}` || string(got["t:Sprite"]) != `{"ID":"archer.png","Layer":2}` || got["t:Health"] != nil {
+	if string(got["t.Pos"]) != `{"X":7,"Y":0}` || string(got["t.Sprite"]) != `{"ID":"archer.png","Layer":2}` || got["t.Health"] != nil {
 		t.Fatalf("Expand = %s", got)
 	}
 	ov, err := a.Overrides(got)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ov) != 2 || string(ov["t:Pos"]) != `{"X":7}` || string(ov["t:Health"]) != `null` {
+	if len(ov) != 2 || string(ov["t.Pos"]) != `{"X":7}` || string(ov["t.Health"]) != `null` {
 		t.Fatalf("Overrides = %s", ov)
 	}
-	if _, err := a.Expand("pf", "Other", nil); err == nil || !strings.Contains(err.Error(), `object pf:Other does not match prefab "archer"`) {
+	if _, err := a.Expand("pf", "Other", nil); err == nil || !strings.Contains(err.Error(), `object pf.Other does not match prefab "archer"`) {
 		t.Fatalf("class mismatch: %v", err)
 	}
 	if k := PrefabTag("archer").Key(); k != "archer" {
@@ -187,10 +187,10 @@ func TestParsePrefabCycle(t *testing.T) {
 func TestDeserializePrefabInstances(t *testing.T) {
 	w, _, res := prefabWorld(t)
 	doc := `{"objects":[
-		{"id":"g1","prefab":"goblin","components":{"t:Pos":{"X":10,"Y":20}}},
-		{"id":"g2","prefab":"goblin","components":{"t:Pos":{"X":30,"Y":20},"t:Health":null,"t:Follow":{"Target":"g1","Speed":2}}},
+		{"id":"g1","prefab":"goblin","components":{"t.Pos":{"X":10,"Y":20}}},
+		{"id":"g2","prefab":"goblin","components":{"t.Pos":{"X":30,"Y":20},"t.Health":null,"t.Follow":{"Target":"g1","Speed":2}}},
 		{"id":"a1","prefab":"archer","group":"pf","class":"Unit"},
-		{"id":"plain","group":"pf","class":"Other","components":{"t:Pos":{"X":1,"Y":1}}}
+		{"id":"plain","group":"pf","class":"Other","components":{"t.Pos":{"X":1,"Y":1}}}
 	]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
@@ -231,9 +231,9 @@ func TestDeserializePrefabInstances(t *testing.T) {
 
 	for _, tc := range []struct{ name, doc, want string }{
 		{"unknown prefab", `{"objects":[{"prefab":"nope"}]}`, `objects[0]: prefab "nope": unknown prefab`},
-		{"class mismatch", `{"objects":[{"prefab":"goblin","group":"pf","class":"Other"}]}`, `objects[0]: object pf:Other does not match prefab "goblin"`},
-		{"bad override", `{"objects":[{"prefab":"goblin","components":{"t:Pos":{"X":true}}}]}`, "objects[0]: component t:Pos: $.X: expected number, got boolean"},
-		{"unknown component", `{"objects":[{"prefab":"goblin","components":{"Nope":{}}}]}`, "objects[0]: object pf:Unit: component Nope is not registered"},
+		{"class mismatch", `{"objects":[{"prefab":"goblin","group":"pf","class":"Other"}]}`, `objects[0]: object pf.Other does not match prefab "goblin"`},
+		{"bad override", `{"objects":[{"prefab":"goblin","components":{"t.Pos":{"X":true}}}]}`, "objects[0]: component t.Pos: $.X: expected number, got boolean"},
+		{"unknown component", `{"objects":[{"prefab":"goblin","components":{"Nope":{}}}]}`, "objects[0]: object pf.Unit: component Nope is not registered"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			n := countEntities(w)
@@ -256,11 +256,11 @@ func TestDeserializePrefabInstances(t *testing.T) {
 func TestSerializePrefabInstances(t *testing.T) {
 	w, _, _ := prefabWorld(t)
 	doc := `{"objects":[` +
-		`{"id":"g1","prefab":"goblin","components":{"t:Pos":{"X":10,"Y":20}}},` +
-		`{"id":"g2","prefab":"goblin","components":{"t:Follow":{"Speed":2,"Target":"g1"},"t:Health":null,"t:Pos":{"X":30}}},` +
+		`{"id":"g1","prefab":"goblin","components":{"t.Pos":{"X":10,"Y":20}}},` +
+		`{"id":"g2","prefab":"goblin","components":{"t.Follow":{"Speed":2,"Target":"g1"},"t.Health":null,"t.Pos":{"X":30}}},` +
 		`{"prefab":"archer"},` +
-		`{"prefab":"archer","components":{"t:Sprite":{"ID":"","Layer":3}}},` +
-		`{"group":"pf","class":"Other","components":{"t:Pos":{"X":1,"Y":1}}}]}`
+		`{"prefab":"archer","components":{"t.Sprite":{"ID":"","Layer":3}}},` +
+		`{"group":"pf","class":"Other","components":{"t.Pos":{"X":1,"Y":1}}}]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -289,7 +289,7 @@ func TestSerializePrefabInstances(t *testing.T) {
 	if err := Serialize(w, &out, objs[2]); err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"objects":[{"prefab":"archer","components":{"t:Health":{"Cur":1}}}]}`; out.String() != want {
+	if want := `{"objects":[{"prefab":"archer","components":{"t.Health":{"Cur":1}}}]}`; out.String() != want {
 		t.Fatalf("changed field:\n got %s\nwant %s", out.String(), want)
 	}
 
@@ -324,7 +324,7 @@ func TestBoundPrefabSpawn(t *testing.T) {
 	if key, _ := PrefabOf(w, e); key != "archer" {
 		t.Errorf("PrefabOf = %q", key)
 	}
-	if meta, _ := ClassOf(w, e); meta.Key() != "pf:Unit" {
+	if meta, _ := ClassOf(w, e); meta.Key() != "pf.Unit" {
 		t.Errorf("ClassOf = %v", meta)
 	}
 
@@ -351,14 +351,14 @@ func TestBoundPrefabSpawn(t *testing.T) {
 	if err := Serialize(w, &out, Object{Prefab: "archer", Entity: e}); err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"objects":[{"prefab":"archer","components":{"t:Pos":{"X":3,"Y":4}}}]}`; out.String() != want {
+	if want := `{"objects":[{"prefab":"archer","components":{"t.Pos":{"X":3,"Y":4}}}]}`; out.String() != want {
 		t.Errorf("serialized spawn = %s", out.String())
 	}
 }
 
 func TestBoundPrefabSelfReference(t *testing.T) {
 	w, m, _ := prefabWorld(t)
-	if err := m.Add("chaser", []byte(`{"objects":[{"id":"me","prefab":"goblin","components":{"t:Follow":{"Target":"me","Speed":1}}}]}`)); err != nil {
+	if err := m.Add("chaser", []byte(`{"objects":[{"id":"me","prefab":"goblin","components":{"t.Follow":{"Target":"me","Speed":1}}}]}`)); err != nil {
 		t.Fatal(err)
 	}
 	b, err := m["chaser"].Bind(w, nil)
@@ -381,7 +381,7 @@ func TestBoundPrefabSelfReference(t *testing.T) {
 func TestBoundPrefabBindErrors(t *testing.T) {
 	w, m, _ := prefabWorld(t)
 	bare := ecs.NewWorld()
-	if _, err := m["goblin"].Bind(bare, nil); err == nil || !strings.Contains(err.Error(), `prefab "goblin": component t:Sprite: $.ID: cannot resolve sprite asset "goblin.png": no AssetResolver set`) {
+	if _, err := m["goblin"].Bind(bare, nil); err == nil || !strings.Contains(err.Error(), `prefab "goblin": component t.Sprite: $.ID: cannot resolve sprite asset "goblin.png": no AssetResolver set`) {
 		t.Fatalf("no resolver: %v", err)
 	}
 	// An explicit resolver wins over the world's.
@@ -442,7 +442,7 @@ func TestPrefabKeys(t *testing.T) {
 
 func TestPrefabName(t *testing.T) {
 	_, m, _ := prefabWorld(t)
-	named := `{"name":"Goblin","objects":[{"group":"pf","class":"Other","components":{"t:Pos":{"X":0,"Y":0}}}]}`
+	named := `{"name":"Goblin","objects":[{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0}}}]}`
 	namedVariant := `{"objects":[{"prefab":"named"}]}`
 	if err := m.Add("named", []byte(named)); err != nil {
 		t.Fatal(err)
@@ -472,7 +472,7 @@ func TestPrefabName(t *testing.T) {
 
 func TestDeserializeIgnoresName(t *testing.T) {
 	w, _, _ := prefabWorld(t)
-	doc := `{"name":"level one","objects":[{"id":"p","group":"pf","class":"Other","components":{"t:Pos":{"X":1,"Y":1}}}]}`
+	doc := `{"name":"level one","objects":[{"id":"p","group":"pf","class":"Other","components":{"t.Pos":{"X":1,"Y":1}}}]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -509,23 +509,23 @@ func TestDocumentName(t *testing.T) {
 func TestPrefabFreeComponents(t *testing.T) {
 	w, m, _ := prefabWorld(t)
 	if err := m.Add("chest", []byte(`{"objects":[{"group":"pf","class":"Other","components":{
-		"t:Pos": {"X": 1, "Y": 2},
-		"x:Loot": {"Gold": 7}
+		"t.Pos": {"X": 1, "Y": 2},
+		"x.Loot": {"Gold": 7}
 	}}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	if raw, ok := m["chest"].Component("x:Loot"); !ok || string(raw) != `{"Gold":7}` {
-		t.Fatalf("Component(x:Loot) = %s, %v", raw, ok)
+	if raw, ok := m["chest"].Component("x.Loot"); !ok || string(raw) != `{"Gold":7}` {
+		t.Fatalf("Component(x.Loot) = %s, %v", raw, ok)
 	}
 
 	// Instances inherit the extra component, change it, remove it, or add
 	// another one; Serialize writes back exactly that.
 	doc := `{"objects":[` +
 		`{"prefab":"chest"},` +
-		`{"prefab":"chest","components":{"x:Loot":{"Gold":9}}},` +
-		`{"prefab":"chest","components":{"x:Loot":null}},` +
-		`{"prefab":"chest","components":{"x:Buff":{"N":1}}},` +
-		`{"group":"pf","class":"Other","components":{"t:Pos":{"X":0,"Y":0},"x:Buff":{"N":3}}}]}`
+		`{"prefab":"chest","components":{"x.Loot":{"Gold":9}}},` +
+		`{"prefab":"chest","components":{"x.Loot":null}},` +
+		`{"prefab":"chest","components":{"x.Buff":{"N":1}}},` +
+		`{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0},"x.Buff":{"N":3}}}]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -565,8 +565,8 @@ func TestPrefabFreeComponents(t *testing.T) {
 	}
 
 	// The extra component is validated against its registered schema.
-	if err := m.Add("bad", []byte(`{"objects":[{"group":"pf","class":"Other","components":{"t:Pos":{"X":0,"Y":0},"x:Loot":{"Gold":"lots"}}}]}`)); err == nil ||
-		!strings.Contains(err.Error(), `prefab "bad": component x:Loot: $.Gold: expected integer, got string`) {
+	if err := m.Add("bad", []byte(`{"objects":[{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0},"x.Loot":{"Gold":"lots"}}}]}`)); err == nil ||
+		!strings.Contains(err.Error(), `prefab "bad": component x.Loot: $.Gold: expected integer, got string`) {
 		t.Fatalf("bad extra component: %v", err)
 	}
 }

@@ -6,12 +6,12 @@
       "group": "demo",
       "class": "Crate",
       "components": {
-        "gfx:Transform": {
+        "Transform": {
           "Pos": {"X": 0, "Y": 0},
           "Rot": 0,
           "Scale": {"X": 1, "Y": 1}
         },
-        "demo:Health": {"HP": 3, "Kind": 0}
+        "demo.Health": {"HP": 3, "Kind": 0}
       }
     }
   ]

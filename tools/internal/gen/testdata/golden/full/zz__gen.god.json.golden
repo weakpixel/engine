@@ -186,7 +186,7 @@
     {
       "group": "named",
       "name": "Gamma",
-      "doc": "C has an explicit identity: it is \"named:Gamma\" in data files.",
+      "doc": "C has an explicit identity: it is \"named.Gamma\" in data files.",
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.C",
       "schema": {
         "type": "object",
@@ -206,7 +206,7 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.Base",
       "components": [
         {
-          "component": "fullgrp:A",
+          "component": "fullgrp.A",
           "field": "A"
         }
       ]
@@ -217,7 +217,7 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.CustomClassObj",
       "components": [
         {
-          "component": "fullgrp:A",
+          "component": "fullgrp.A",
           "field": "A"
         }
       ]
@@ -228,29 +228,29 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.Kit",
       "components": [
         {
-          "component": "fullgrp:Tags",
+          "component": "fullgrp.Tags",
           "field": "Tags"
         },
         {
-          "component": "fullgrp:Purse",
+          "component": "fullgrp.Purse",
           "field": "Purse",
           "optional": true
         },
         {
-          "component": "fullgrp:Node",
+          "component": "fullgrp.Node",
           "field": "Node"
         },
         {
-          "component": "fullgrp:Misc",
+          "component": "fullgrp.Misc",
           "field": "Misc",
           "readonly": true
         },
         {
-          "component": "extgrp:Alpha",
+          "component": "extgrp.Alpha",
           "field": "Alpha"
         },
         {
-          "component": "ext2:Beta",
+          "component": "ext2.Beta",
           "field": "Beta"
         }
       ]
@@ -261,14 +261,14 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.Mid",
       "components": [
         {
-          "component": "fullgrp:A",
+          "component": "fullgrp.A",
           "field": "A",
           "embeddedVia": [
             "Base"
           ]
         },
         {
-          "component": "fullgrp:B",
+          "component": "fullgrp.B",
           "field": "B"
         }
       ]
@@ -279,7 +279,7 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.Top",
       "components": [
         {
-          "component": "fullgrp:A",
+          "component": "fullgrp.A",
           "field": "A",
           "embeddedVia": [
             "Mid",
@@ -287,14 +287,14 @@
           ]
         },
         {
-          "component": "fullgrp:B",
+          "component": "fullgrp.B",
           "field": "B",
           "embeddedVia": [
             "Mid"
           ]
         },
         {
-          "component": "named:Gamma",
+          "component": "named.Gamma",
           "field": "C"
         }
       ]

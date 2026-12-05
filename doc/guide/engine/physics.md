@@ -1,6 +1,6 @@
 # Physics
 
-Package `physics` (`github.com/weakpixel/engine/physics`, GOD group `physics`) moves entities: gravity, velocity, damping, mass, bounce and friction for dynamic bodies, code-driven kinematic bodies (moving platforms, elevators), surface materials (ice, trampolines, conveyors), one-way platforms, riders carried by the platform they stand on, and ground/wall/ceiling flags for game code. `MoveAndSlide` moves characters whose movement the game owns. It runs on [collision](collision.md): the same `Collider`, layers, masks, events and queries. It is headless (`ecs`, `ecs/system`, `gfx`, `collision`, `tween` and the standard library) and opt-in: `game` never adds it.
+Package `physics` (`github.com/weakpixel/engine/physics`) moves entities: gravity, velocity, damping, mass, bounce and friction for dynamic bodies, code-driven kinematic bodies (moving platforms, elevators), surface materials (ice, trampolines, conveyors), one-way platforms, riders carried by the platform they stand on, and ground/wall/ceiling flags for game code. `MoveAndSlide` moves characters whose movement the game owns. It runs on [collision](collision.md): the same `Collider`, layers, masks, events and queries. It is headless (`ecs`, `ecs/system`, `gfx`, `collision`, `tween` and the standard library) and opt-in: `game` never adds it.
 
 ```go
 var (
@@ -14,10 +14,10 @@ phys.Space().AddTiles(walls, collision.TileOptions{Layer: Wall})
 
 crate := e.World().NewEntity(gfx.Transform{Pos: p},
 	collision.Collider{Size: gfx.Vec2{X: 16, Y: 16}, Layer: Body, Mask: collision.LayersOf(Body, Wall)},
-	physics.Body{GravityScale: 1}, physics.Velocity{}, physics.Touching{})
+	physics.Body{GravityScale: 1}, physics.Velocity{}, physics.Contacts{})
 
 // A jump, in a system before physics:
-if t := ecs.GetComp[physics.Touching](w, hero); t.OnGround {
+if t := ecs.GetComp[physics.Contacts](w, hero); t.OnGround {
 	ecs.GetComp[physics.Velocity](w, hero).Vel.Y = -300
 }
 ```
@@ -48,9 +48,9 @@ A zero `Body` is a dynamic body of mass 1 **without gravity**. Falling bodies se
 
 While a dynamic body stands on a kinematic body, its `Velocity` is relative to that body: the platform's motion is added on top. When it leaves the platform (a jump, walking off), the platform's velocity is added to it, so a jump from a rising elevator goes higher.
 
-### Touching
+### Contacts
 
-`Touching` is runtime state, never serialized. Physics writes it every tick for bodies that have it (it never adds one); `MoveAndSlide` writes it on every call.
+`Contacts` is runtime state, never serialized. Physics writes it every tick for bodies that have it (it never adds one); `MoveAndSlide` writes it on every call.
 
 | Field | Meaning |
 | --- | --- |
@@ -87,7 +87,7 @@ Physics uses the [collision rule](collision.md#layers-and-masks-who-reacts): a b
 
 ## The System
 
-`physics.NewSystem(w, cfg)` returns the `System` (a `system.Runner`; add it to an Engine stage with `game.Wrap`, see [game systems](engine.md#game-systems)). Add it to `StageSimulate` after the systems that set `Velocity` (input, AI) and before the ones that read `Touching`, contacts or events.
+`physics.NewSystem(w, cfg)` returns the `System` (a `system.Runner`; add it to an Engine stage with `game.Wrap`, see [game systems](engine.md#game-systems)). Add it to `StageSimulate` after the systems that set `Velocity` (input, AI) and before the ones that read `Contacts`, contacts or events.
 
 | `Config` field | Default | |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ Physics uses the [collision rule](collision.md#layers-and-masks-who-reacts): a b
 
 ### What a tick does
 
-The tick length is `ctx.Time.Delta`. First, every `Follow` body gets its velocity. Then, per substep:
+The tick length is `ctx.Time.Delta`. First, every `KinematicTarget` body gets its velocity. Then, per substep:
 
 1. Riders whose ground changed switch between world and platform-relative velocity.
 2. Collision detection (`collision.System.Detect`, no events).
@@ -113,7 +113,7 @@ The tick length is `ctx.Time.Delta`. First, every `Follow` body gets its velocit
 7. Overlaps are pushed apart by 80% of the depth beyond 0.01 units, split by inverse mass, so resting stacks neither jitter nor sink.
 8. Ground, wall and ceiling flags and `Impact` events.
 
-After the last substep, `collision.System.Publish` sends the tick's `Enter`/`Exit` (and `Stay`) events once, and `Touching` is written. Contacts, events and flags are those detected at the start of the last substep, before its move: they lag the positions by one substep.
+After the last substep, `collision.System.Publish` sends the tick's `Enter`/`Exit` (and `Stay`) events once, and `Contacts` is written. Contacts, events and flags are those detected at the start of the last substep, before its move: they lag the positions by one substep.
 
 ### Tiles
 
@@ -125,7 +125,7 @@ A collider or tile grid with `OneWay` set (`collision.OneWayUp` is a platform yo
 
 ### Moving platforms
 
-A dynamic body standing on a kinematic body is carried: it moves by the platform's velocity in every substep, horizontally and vertically, so it neither slides off nor sinks into a rising elevator. A stack of dynamic bodies on a kinematic body (up to 8 high) is carried as a whole, so the bodies in it do not bounce against each other when the platform changes speed. A `MoveAndSlide` mover whose `Touching` says it stands on a kinematic body, or on a dynamic body carried by one, is moved with that body too. Dynamic bodies standing on dynamic bodies that no platform carries are not carried; friction drags them.
+A dynamic body standing on a kinematic body is carried: it moves by the platform's velocity in every substep, horizontally and vertically, so it neither slides off nor sinks into a rising elevator. A stack of dynamic bodies on a kinematic body (up to 8 high) is carried as a whole, so the bodies in it do not bounce against each other when the platform changes speed. A `MoveAndSlide` mover whose `Contacts` says it stands on a kinematic body, or on a dynamic body carried by one, is moved with that body too. Dynamic bodies standing on dynamic bodies that no platform carries are not carried; friction drags them.
 
 ### Events
 
@@ -142,18 +142,18 @@ type Impact struct {
 
 Scale landing dust or hit sounds with `Speed`.
 
-## Follow: tweened platforms
+## KinematicTarget: tweened platforms
 
 Tweens run in `StageCamera`, after physics. A platform tweened with `tween.Pos` teleports after physics has run: physics sees no velocity, so riders are not carried, crates are pushed out without momentum and friction cannot drag. Tween its `Follow` target instead:
 
 ```go
 platform := w.NewEntity(gfx.Transform{Pos: start}, collision.Collider{Size: size, Layer: Wall},
-	physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.Follow{})
-tween.To(e.Tweens(), platform, physics.FollowTarget, gfx.Vec2{X: 300, Y: 80}, 2).
+	physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.KinematicTarget{})
+tween.To(e.Tweens(), platform, physics.KinematicTargetPos, gfx.Vec2{X: 300, Y: 80}, 2).
 	Ease(tween.InOutSine).Yoyo().Repeat(-1)
 ```
 
-At the start of each tick physics sets the body's `Velocity` to `(Target - Pos) / dt`, so it reaches the target at the end of the tick as an ordinary kinematic body. Platform and riders run one tick behind the tween clock, both by the same amount. A fresh `Follow` takes the body's position as its target on the first tick, so it never jumps to the origin. `Follow.Target` is runtime state. Removing `Follow` leaves the body with its last `Velocity`: zero it.
+At the start of each tick physics sets the body's `Velocity` to `(Target - Pos) / dt`, so it reaches the target at the end of the tick as an ordinary kinematic body. Platform and riders run one tick behind the tween clock, both by the same amount. A fresh `Follow` takes the body's position as its target on the first tick, so it never jumps to the origin. `KinematicTarget.Target` is runtime state. Removing `Follow` leaves the body with its last `Velocity`: zero it.
 
 ## MoveAndSlide
 
@@ -201,7 +201,7 @@ if dashing {
 res := physics.MoveAndSlide(w, hero, v.Vel.Mul(dt), opts)
 ```
 
-`OnGround` is true every tick a mover stands on the ground, so a jump check never misses a frame. Zero the fall speed when it is set, or gravity builds it up while standing. If `e` has a `Touching`, it is written from the result.
+`OnGround` is true every tick a mover stands on the ground, so a jump check never misses a frame. Zero the fall speed when it is set, or gravity builds it up while standing. If `e` has a `Contacts`, it is written from the result.
 
 The recommended mover has a `Velocity`, a `Collider` and no `Body`: physics never pushes it, it stops at dynamic bodies it walks into (or pushes them, with `Push`), and its contacts and events work as for any collider. (A kinematic body would also be moved by physics through its `Velocity`.) It needs only the `Space`, so it works with only `collision.System` running (a top-down game with walls and no physics).
 
@@ -222,7 +222,7 @@ pushing := res.Pushed != (ecs.Entity{}) // play the push animation
 - Bodies standing on a pushed body are not moved with it; friction in the next physics step drags them.
 - In pixel mode the pushed move is rounded toward zero to whole units and the fraction is carried in `Remainder.X`, so the average speed matches the share and the positions stay on the grid.
 
-Limits: it finds candidate colliders through the Space, so a collider that moved more than 16 units since the last detection can be missed. Blockers are tested by their bounds (a circle as its box), and a circle mover moves as its bounds. Custom shape kinds panic. A mover needs `Touching` to be carried by a [moving platform](#moving-platforms). It does not allocate.
+Limits: it finds candidate colliders through the Space, so a collider that moved more than 16 units since the last detection can be missed. Blockers are tested by their bounds (a circle as its box), and a circle mover moves as its bounds. Custom shape kinds panic. A mover needs `Contacts` to be carried by a [moving platform](#moving-platforms). It does not allocate.
 
 ## Simple movers
 
@@ -266,4 +266,4 @@ Each substep runs a full collision detection, so substeps multiply the detection
 
 ## Not built yet
 
-Rotation, angular velocity and rotated shapes; joints, springs and ropes; sleeping bodies; continuous collision (use `Substeps` and `MaxSpeed`); slopes and partial tile shapes; carrying riders on dynamic bodies that no platform carries; bodies pushing `MoveAndSlide` movers (crushing, being shoved), pushing bodies on the Y axis; per-level gravity; a level-editor path mover that writes `Follow.Target`; a Lua binding; editor gizmos for velocity.
+Rotation, angular velocity and rotated shapes; joints, springs and ropes; sleeping bodies; continuous collision (use `Substeps` and `MaxSpeed`); slopes and partial tile shapes; carrying riders on dynamic bodies that no platform carries; bodies pushing `MoveAndSlide` movers (crushing, being shoved), pushing bodies on the Y axis; per-level gravity; a level-editor path mover that writes `KinematicTarget.Target`; a Lua binding; editor gizmos for velocity.

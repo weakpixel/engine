@@ -1,5 +1,3 @@
-// +game:group:name=gfx
-//
 // Package gfx holds the plain-data side of rendering: value types (Vec2,
 // Rect, Color), asset handles and the components that describe how an
 // entity looks. It imports only the stdlib-only asset package, neither ecs nor Ebiten, so components stay serializable

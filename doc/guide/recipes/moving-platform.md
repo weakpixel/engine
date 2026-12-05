@@ -2,7 +2,7 @@
 
 A platform that glides back and forth and carries whatever stands on it.
 
-Uses: [physics](../engine/physics.md#follow-tweened-platforms) (`physics.Follow`), [tweens](../engine/tweens.md).
+Uses: [physics](../engine/physics.md#kinematictarget-tweened-platforms) (`physics.KinematicTarget`), [tweens](../engine/tweens.md).
 
 ```go
 // Collision layers of the recipe.
@@ -21,8 +21,8 @@ var (
 func SpawnMovingPlatform(e *game.Engine, start, end gfx.Vec2, seconds float32) ecs.Entity {
 	platform := ecs.NewEntity5(e.World(), gfx.Transform{Pos: start},
 		collision.Collider{Size: gfx.Vec2{X: 48, Y: 8}, Layer: Platforms},
-		physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.Follow{})
-	tween.To(e.Tweens(), platform, physics.FollowTarget, end, seconds).
+		physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.KinematicTarget{})
+	tween.To(e.Tweens(), platform, physics.KinematicTargetPos, end, seconds).
 		Ease(tween.InOutSine).Yoyo().Repeat(-1)
 	return platform
 }
@@ -35,8 +35,8 @@ platform := SpawnMovingPlatform(e, gfx.Vec2{X: 0, Y: 100}, gfx.Vec2{X: 200, Y: 1
 
 How it works:
 
-- Tweens run after physics. Tweening the platform's `Pos` would teleport it, so riders would not move with it. Tweening `Follow.Target` instead lets physics move the platform by a velocity, and dynamic bodies standing on it move by the same velocity.
-- A character moved with `MoveAndSlide` ([platformer-character.md](platformer-character.md)) is carried too, when its `Touching` says it stands on the platform.
+- Tweens run after physics. Tweening the platform's `Pos` would teleport it, so riders would not move with it. Tweening `KinematicTarget.Target` instead lets physics move the platform by a velocity, and dynamic bodies standing on it move by the same velocity.
+- A character moved with `MoveAndSlide` ([platformer-character.md](platformer-character.md)) is carried too, when its `Contacts` says it stands on the platform.
 - `Yoyo().Repeat(-1)` runs back and forth forever; `InOutSine` slows down at both ends. Stop it with `tw.KillEntity(platform)` and zero its `Velocity`.
 - Riders that should not get on from below need a one-way platform: `OneWay: collision.OneWayUp` on its collider.
 

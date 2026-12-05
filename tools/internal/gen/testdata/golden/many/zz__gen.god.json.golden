@@ -249,71 +249,71 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/many.Big",
       "components": [
         {
-          "component": "many:C1",
+          "component": "many.C1",
           "field": "C1"
         },
         {
-          "component": "many:C2",
+          "component": "many.C2",
           "field": "C2"
         },
         {
-          "component": "many:C3",
+          "component": "many.C3",
           "field": "C3"
         },
         {
-          "component": "many:C4",
+          "component": "many.C4",
           "field": "C4"
         },
         {
-          "component": "many:C5",
+          "component": "many.C5",
           "field": "C5"
         },
         {
-          "component": "many:C6",
+          "component": "many.C6",
           "field": "C6"
         },
         {
-          "component": "many:C7",
+          "component": "many.C7",
           "field": "C7"
         },
         {
-          "component": "many:C8",
+          "component": "many.C8",
           "field": "C8"
         },
         {
-          "component": "many:C9",
+          "component": "many.C9",
           "field": "C9"
         },
         {
-          "component": "many:C10",
+          "component": "many.C10",
           "field": "C10"
         },
         {
-          "component": "many:C11",
+          "component": "many.C11",
           "field": "C11"
         },
         {
-          "component": "many:C12",
+          "component": "many.C12",
           "field": "C12"
         },
         {
-          "component": "many:C13",
+          "component": "many.C13",
           "field": "C13"
         },
         {
-          "component": "many:C14",
+          "component": "many.C14",
           "field": "C14"
         },
         {
-          "component": "many:C15",
+          "component": "many.C15",
           "field": "C15"
         },
         {
-          "component": "many:C16",
+          "component": "many.C16",
           "field": "C16"
         },
         {
-          "component": "many:C17",
+          "component": "many.C17",
           "field": "C17"
         }
       ]

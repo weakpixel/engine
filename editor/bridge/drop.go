@@ -27,7 +27,7 @@ type candidate struct {
 	field     []string
 }
 
-// key is "group:class".
+// key is "Class" or "group.Class".
 func (c candidate) key() string { return c.schema.Key() }
 
 // candidates returns the registered object types with an asset field of
@@ -52,7 +52,7 @@ func candidates(kind string) []candidate {
 // assetField finds the first property (depth first, sorted names, but a
 // property named ID before the others) of s with format "asset" and x-asset
 // kind, and returns its path. ID first because it is the main asset of a
-// component (gfx:Sprite's image), and other fields of the same kind
+// component (Sprite's image), and other fields of the same kind
 // (Sprite.Aux, a shader's second image) sort before it.
 func assetField(s *god.TypeSchema, kind string) ([]string, bool) {
 	if s == nil {
@@ -218,14 +218,14 @@ func (b *Bridge) newObject(c candidate, key string, pos gfx.Vec2) (json.RawMessa
 	}
 	return json.Marshal(struct {
 		ID         string                     `json:"id"`
-		Group      string                     `json:"group"`
+		Group      string                     `json:"group,omitempty"`
 		Class      string                     `json:"class"`
 		Components map[string]json.RawMessage `json:"components"`
 	}{b.freshID(c.schema.Class), c.schema.Group, c.schema.Class, comps})
 }
 
 // layerKeys are the components that have a render Layer.
-var layerKeys = []string{"gfx:Sprite", "gfx:NineSlice", "gfx:Label", "gfx:Particles"}
+var layerKeys = []string{"Sprite", "NineSlice", "Label", "ParticleEmitter"}
 
 // setLayer sets "Layer" in the JSON object raw.
 func setLayer(raw json.RawMessage, layer int16) (json.RawMessage, error) {

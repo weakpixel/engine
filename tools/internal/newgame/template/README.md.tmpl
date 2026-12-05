@@ -13,7 +13,7 @@ make test     # the game's tests, without a window
 | --- | --- |
 | `make run` | The game in a window, with the assets embedded in the binary |
 | `make dev` | The game reading `assets/` from disk: files you save reload while it runs |
-| `make generate` | `go generate ./...`: Game Object code (`game/zz__gen.go`) and the GOD file (`build/god/{{.Name}}.god.json`) from the `+game` markers. Run it after changing a component |
+| `make generate` | `go generate ./...`: Game Object code (`game/zz__gen.go`) and the GOD file (`build/god/game.god.json`) from the `+game` markers. Run it after changing a component |
 | `make test` | `go test ./...`, then the editor build's test (`go test -tags editor .`) |
 | `make check` | Checks the asset library: file names, groups and broken references |
 | `make doc` | The merged GOD (`build/god/project.god.json`) and HTML docs of the Game Objects (`build/god-doc/`) |

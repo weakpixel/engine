@@ -51,7 +51,7 @@ func main() {
 		switch m["type"] {
 		case "document", "open":
 			if text, _ := m["text"].(string); strings.Contains(text, "REJECT") {
-				send(map[string]any{"type": "applied", "error": `object "x": component demo:Health: rejected by the test game`})
+				send(map[string]any{"type": "applied", "error": `object "x": component demo.Health: rejected by the test game`})
 				continue
 			}
 			send(map[string]any{"type": "objects", "objects": []any{map[string]any{"id": "a", "group": "demo", "class": "Crate"}}})

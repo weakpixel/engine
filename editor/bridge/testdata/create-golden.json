@@ -2,30 +2,28 @@
   {
     "class": "Visual",
     "components": {
-      "gfx:Sprite": {},
-      "gfx:Transform": {
+      "Sprite": {},
+      "Transform": {
         "Pos": {
           "X": 30,
           "Y": 40
         }
       }
     },
-    "group": "gfx",
     "id": "visual-2"
   },
   {
     "class": "AnimatedVisual",
     "components": {
-      "gfx:Animator": {},
-      "gfx:Sprite": {},
-      "gfx:Transform": {
+      "Animator": {},
+      "Sprite": {},
+      "Transform": {
         "Pos": {
           "X": 30,
           "Y": 40
         }
       }
     },
-    "group": "gfx",
     "id": "animatedvisual-1"
   }
 ]

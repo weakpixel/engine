@@ -14,17 +14,17 @@ import (
 	"github.com/weakpixel/engine/resolver"
 )
 
-// talkerLevel is a GOD level with one speech:Talker of voice "chirpy" and
+// talkerLevel is a GOD level with one Talker of voice "chirpy" and
 // one of the bard voice file.
 const talkerLevel = `{"objects":[
- {"group":"speech","class":"Talker","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-  "gfx:Label":{"Text":"","Layer":0,"Color":"#00000000"},
-  "speech:Speaker":{"Voice":"chirpy","Speed":1,"Pan":0}}},
- {"group":"speech","class":"Talker","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-  "gfx:Label":{"Text":"","Layer":0,"Color":"#00000000"},
-  "speech:Speaker":{"Voice":"talk/bard.voice.json","Speed":1,"Pan":0.5}}}]}`
+ {"class":"Talker","components":{
+  "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "Label":{"Text":"","Layer":0,"Color":"#00000000"},
+  "SpeechVoice":{"Voice":"chirpy","Speed":1,"Pan":0}}},
+ {"class":"Talker","components":{
+  "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "Label":{"Text":"","Layer":0,"Color":"#00000000"},
+  "SpeechVoice":{"Voice":"talk/bard.voice.json","Speed":1,"Pan":0.5}}}]}`
 
 func newEngine(t *testing.T, cfg Config) (*game.Engine, *Speech) {
 	t.Helper()
@@ -64,7 +64,7 @@ func talkers(t *testing.T, e *game.Engine) []ecs.Entity {
 	for _, en := range out {
 		h := ecs.GetComp[Speaker](e.World(), en).Voice
 		if h.IsZero() {
-			t.Fatal("speech:Speaker.Voice not resolved")
+			t.Fatal("SpeechVoice.Voice not resolved")
 		}
 		for i := 0; !voices.Ready(h); i++ {
 			if i == 60 {
@@ -187,16 +187,16 @@ func TestPauseSceneHoldsSpeech(t *testing.T) {
 	}
 }
 
-// boxLevel is a GOD level with a speech:Box that starts by itself and a
-// gfx:Text for the speaker's name.
+// boxLevel is a GOD level with a SpeechBox that starts by itself and a
+// Text for the speaker's name.
 const boxLevel = `{"objects":[
- {"id":"name","group":"gfx","class":"Text","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-  "gfx:Label":{"Text":"","Layer":0,"Color":"#00000000"}}},
- {"group":"speech","class":"Box","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-  "gfx:Label":{"Text":"","Layer":0,"Color":"#00000000"},
-  "speech:DialogueBox":{"Dialogue":"talk/town.dialogue.json","Name":"name","AutoStart":true,"AutoAdvance":false}}}]}`
+ {"id":"name","class":"Text","components":{
+  "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "Label":{"Text":"","Layer":0,"Color":"#00000000"}}},
+ {"class":"SpeechBox","components":{
+  "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "Label":{"Text":"","Layer":0,"Color":"#00000000"},
+  "DialogueBox":{"Dialogue":"talk/town.dialogue.json","Name":"name","AutoStart":true,"AutoAdvance":false}}}]}`
 
 // TestLevelBoxPauseScene checks that a level's box starts by itself, that
 // a pause scene freezes it mid-line with no note hanging, and that it

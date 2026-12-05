@@ -38,11 +38,11 @@ type Platformer struct {
 // PlatformerSystem moves the platformers with physics.MoveAndSlide: the game
 // owns their movement, and the collision Space stops them at solids.
 type PlatformerSystem struct {
-	heroes ecs.View3[Platformer, physics.Velocity, physics.Touching]
+	heroes ecs.View3[Platformer, physics.Velocity, physics.Contacts]
 }
 
 func (s *PlatformerSystem) Init(ctx *game.Context) {
-	s.heroes = ecs.NewView3[Platformer, physics.Velocity, physics.Touching](ctx.World)
+	s.heroes = ecs.NewView3[Platformer, physics.Velocity, physics.Contacts](ctx.World)
 }
 
 func (s *PlatformerSystem) Run(ctx *game.Context) {
@@ -76,14 +76,14 @@ func SpawnPlatformer(e *game.Engine) ecs.Entity {
 		collision.Collider{Size: gfx.Vec2{X: 8, Y: 16}, Offset: gfx.Vec2{X: -4, Y: -16},
 			Layer: Hero, Mask: collision.LayersOf(Solid)},
 		Platformer{Speed: 90, JumpSpeed: 260, Gravity: 900},
-		physics.Velocity{}, physics.Touching{})
+		physics.Velocity{}, physics.Contacts{})
 }
 ```
 
 How it works:
 
 - The game owns the movement: the system sets the velocity and `MoveAndSlide` moves the character along X, then Y, stopping flush at the first solid. Walking into a wall slides along it.
-- `MoveAndSlide` writes `Touching`, so `OnGround` is ready for the next tick's jump check. Zero the fall speed on a hit, or gravity builds it up while standing.
+- `MoveAndSlide` writes `Contacts`, so `OnGround` is ready for the next tick's jump check. Zero the fall speed on a hit, or gravity builds it up while standing.
 - `PressedWithin(Jump, 6)` accepts a press made up to 6 ticks before landing, and `ConsumePress` makes it fire once.
 - The floor is a static `Collider`. A [Tiled](../engine/tilemaps.md) collision grid works the same way. The `collision` system keeps the `Space` that `MoveAndSlide` reads up to date.
 - To make the jump feel better, add coyote time (jump a few ticks after leaving a ledge) and `MoveOptions.CornerCorrect`.

@@ -26,7 +26,7 @@ type Extract struct {
 	// exactly at the view edge.
 	Margin float32
 
-	view  ecs.View2[gfx.Transform, gfx.Particles]
+	view  ecs.View2[gfx.Transform, gfx.ParticleEmitter]
 	sys   *System
 	queue *render.Queue
 	cam   *render.Camera
@@ -36,7 +36,7 @@ type Extract struct {
 // NewExtract returns the extract for w that draws the particles sys
 // simulates.
 func NewExtract(w *ecs.World, sys *System) *Extract {
-	return &Extract{view: ecs.NewView2[gfx.Transform, gfx.Particles](w), sys: sys}
+	return &Extract{view: ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w), sys: sys}
 }
 
 // Init implements system.Initializer.

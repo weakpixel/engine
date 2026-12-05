@@ -68,6 +68,10 @@ func (fs *funcState) resolveTarget(e ast.Expr) (target, bool) {
 		if !ok {
 			return target{}, false
 		}
+		if fs.readOnlyGlobalField(obj, name) {
+			fs.c.d.errorf(x.Pos(), "cannot assign to %s (read-only)", exprString(x))
+			return target{}, false
+		}
 		t, ok := fs.container(obj)
 		if !ok {
 			return target{}, false
@@ -96,7 +100,9 @@ func (fs *funcState) container(x ast.Expr) (target, bool) {
 	case *ast.IndexExpr:
 		assignable = true
 	case *ast.SelectorExpr:
-		assignable = fs.namespaceOf(x) == ""
+		// A read-only field of a host global (res.Settings) is a reference:
+		// res.Settings.Lives = 3 writes through it, with no write-back.
+		assignable = fs.namespaceOf(x) == "" && !fs.readOnlySelector(x)
 	}
 	if !assignable {
 		return target{obj: fs.reg(x)}, true
@@ -193,7 +199,7 @@ func (fs *funcState) exprTo(t target, e ast.Expr) {
 
 // namespaceOf returns ns when sel is ns.Name for a host namespace whose
 // first part no script name shadows, else "". Namespaces nest, so for
-// comp.gfx.Transform it returns "comp.gfx".
+// comp.Transform it returns "comp.gfx".
 func (fs *funcState) namespaceOf(sel *ast.SelectorExpr) string {
 	if fs.c.env == nil {
 		return ""
@@ -215,7 +221,7 @@ func (fs *funcState) namespaceOf(sel *ast.SelectorExpr) string {
 
 // member splits a field selector into the object and the field name: x and
 // "f" for x.f, and x and "g.N" for x.g.N when g is a reserved group, so
-// e.gfx.Transform is one field access. It reports an error, and false, for
+// e.Transform is one field access. It reports an error, and false, for
 // a name that no struct or host type declares (almost certainly a typo) and
 // for a group without its member.
 func (fs *funcState) member(sel *ast.SelectorExpr) (obj ast.Expr, name string, ok bool) {
@@ -235,4 +241,34 @@ func (fs *funcState) member(sel *ast.SelectorExpr) (obj ast.Expr, name string, o
 		return nil, "", false
 	}
 	return obj, name, true
+}
+
+// readOnlyGlobalField reports whether obj.name is a read-only field (no Set)
+// of a host global, such as res.Settings: the global's type is known when
+// the script compiles, so the assignment is refused then rather than when
+// it runs.
+func (fs *funcState) readOnlyGlobalField(obj ast.Expr, name string) bool {
+	id, ok := ast.Unparen(obj).(*ast.Ident)
+	if !ok || fs.c.env == nil || fs.lookup(id.Name) != nil {
+		return false
+	}
+	v, ok := fs.c.env.globals[id.Name]
+	if !ok {
+		return false
+	}
+	t, ok := HostTypeOf(v)
+	if !ok {
+		return false
+	}
+	f, ok := t.Fields[name]
+	return ok && f.Set == nil
+}
+
+// readOnlySelector reports whether sel is a read-only field of a host
+// global, g.f or g.grp.N, without reporting errors.
+func (fs *funcState) readOnlySelector(sel *ast.SelectorExpr) bool {
+	if inner, ok := ast.Unparen(sel.X).(*ast.SelectorExpr); ok && fs.c.isGroup(inner.Sel.Name) {
+		return fs.readOnlyGlobalField(inner.X, inner.Sel.Name+"."+sel.Sel.Name)
+	}
+	return fs.readOnlyGlobalField(sel.X, sel.Sel.Name)
 }

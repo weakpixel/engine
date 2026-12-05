@@ -12,7 +12,7 @@ import "time"
 // physics, animations, particles and tweens slow down and stop with the
 // scale.
 // Unscaled is for what must keep real time: the pause menu's own systems,
-// entities with the [Unscaled] marker, room transition fades and audio.
+// entities with the [UnscaledTime] marker, room transition fades and audio.
 type Time struct {
 	// Delta is the scaled length of this tick: Unscaled times Scale.
 	Delta time.Duration

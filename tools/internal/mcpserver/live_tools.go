@@ -176,7 +176,7 @@ func (t *tools) liveTools() []*mcp.Tool {
 				"list, missing lists ids that name no live object. Works in edit and play mode. Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
 				"ids":        names("object ids to read (default: every object of the level)"),
-				"components": names(`component keys to include, "group:Name" (default: all)`),
+				"components": names(`component keys to include, "Name" or "group.Name" (default: all)`),
 				"all":        mcp.Boolean("also list the entities that are no object of the level"),
 				"limit":      mcp.Integer("most entities to return (default 100)", 1, 10000),
 			}),

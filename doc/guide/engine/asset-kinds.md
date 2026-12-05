@@ -17,10 +17,10 @@ This page explains each kind of asset the engine loads, when you use it, how to 
 | [Texture](#texture) | A whole image on the GPU | Rarely directly; sprites and atlases sit on top of it | `img.png` | `asset.Load[render.Texture]` | `render.TextureID` |
 | [Font source](#font-source) | A parsed font file, no size | Never directly; fonts share it | `font.ttf` | `asset.Load[render.FontSource]` | `render.FontSourceID` |
 | [Shader](#shader) | A compiled Kage shader | Sprite effects (`Sprite.Shader`), custom draw code | `fx.kage` | `render.LoadShader` | `gfx.ShaderHandle` |
-| [Effect](#effect) | A particle effect with its sprite and shader | Sparks, smoke, glows (`Particles.Effect`) | `fx/sparks.fx.json` | `particles.LoadEffect` | `gfx.EffectHandle` |
-| [Voice](#voices-and-dialogues) | How a character speaks, with its language and samples | `speech:Speaker.Voice` | `talk/bard.voice.json` or `chirpy` | `speech.LoadVoice` | `gfx.VoiceHandle` |
-| [Dialogue](#voices-and-dialogues) | A conversation with its speakers' voices | `speech:DialogueBox.Dialogue` | `talk/village.dialogue.json` | `speech.LoadDialogue` | `gfx.DialogueHandle` |
-| [Script](scripting.md) | A compiled goscript file | `script:Behavior.Script` | `enemies/bat.gs` | `script.Load` | `gfx.ScriptHandle` |
+| [Effect](#effect) | A particle effect with its sprite and shader | Sparks, smoke, glows (`ParticleEmitter.Effect`) | `fx/sparks.fx.json` | `particles.LoadEffect` | `gfx.EffectHandle` |
+| [Voice](#voices-and-dialogues) | How a character speaks, with its language and samples | `SpeechVoice.Voice` | `talk/bard.voice.json` or `chirpy` | `speech.LoadVoice` | `gfx.VoiceHandle` |
+| [Dialogue](#voices-and-dialogues) | A conversation with its speakers' voices | `DialogueBox.Dialogue` | `talk/village.dialogue.json` | `speech.LoadDialogue` | `gfx.DialogueHandle` |
+| [Script](scripting.md) | A compiled goscript file | `Script.Script` | `enemies/bat.gs` | `script.Load` | `gfx.ScriptHandle` |
 
 Rule of thumb: **components hold sprites, clips and fonts**. You load atlases and clip sets to *find* sprites and clips by name. You never need textures or font sources unless you write a loader or your own renderer.
 
@@ -181,7 +181,7 @@ sh := render.ShaderStoreOf(srv).Get(flash).Shader // *ebiten.Shader or nil
 
 **What it is.** A particle effect from a `*.fx.json` file: one emitter's settings plus its sprite and shader, which load as dependencies. Format and keys: [particles.md](particles.md#the-effect-file).
 
-**What it is used for.** Put the handle in `Particles.Effect` ([particles](particles.md)). A level or prefab names the file by its key; editing the file while the game runs updates playing effects ([hot reload](particles.md#hot-reload)). Register the loader with `particles.RegisterLoaders(srv)` after `render.RegisterLoaders`; the engine does it for you.
+**What it is used for.** Put the handle in `ParticleEmitter.Effect` ([particles](particles.md)). A level or prefab names the file by its key; editing the file while the game runs updates playing effects ([hot reload](particles.md#hot-reload)). Register the loader with `particles.RegisterLoaders(srv)` after `render.RegisterLoaders`; the engine does it for you.
 
 ```go
 fx := particles.LoadEffect(sc, "fx/sparks.fx.json")
@@ -191,7 +191,7 @@ fx := particles.LoadEffect(sc, "fx/sparks.fx.json")
 
 **What they are.** A `speech.Voice` is a `*.voice.json` file of the [voice library](https://github.com/weakpixel/voice/blob/main/doc/guide.md) with its language (`*.lang.json`, a `speech.Language`) and the WAV samples its instruments name, which load as dependencies; a key that is a starter name (`"chirpy"`) loads the library's starter voice without a file. A `speech.Dialogue` is a `*.dialogue.json` file with the voices of its speakers.
 
-**What they are used for.** Put the handles in `speech:Speaker.Voice` and `speech:DialogueBox.Dialogue` ([speech](speech.md)). `speech.Install` registers the loaders (or `speech.RegisterLoaders(srv)` without the rest of speech).
+**What they are used for.** Put the handles in `SpeechVoice.Voice` and `DialogueBox.Dialogue` ([speech](speech.md)). `speech.Install` registers the loaders (or `speech.RegisterLoaders(srv)` without the rest of speech).
 
 ```go
 v := speech.LoadVoice(sc, "talk/bard.voice.json")
@@ -242,7 +242,7 @@ Any other `*.json` loaded as an atlas, hash or array form. Trim and pivot data a
 
 ## Which kinds can be authored in levels (GOD)
 
-Component fields marked `+game:asset` are written as keys in prefab and level JSON, and `resolver` turns them into handles. Eight kinds exist: `sprite` (`Sprite.ID`, `Sprite.Aux`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`Particles.Effect`), `music` and `prefab` (the last two have no `gfx` field; use them in your own components). Package `speech` adds `voice` and `dialogue` ([speech](speech.md)), package `script` adds `script` ([scripting](scripting.md)). See [game-objects.md](game-objects.md) and [kinds.md](kinds.md#asset-kinds).
+Component fields marked `+game:asset` are written as keys in prefab and level JSON, and `resolver` turns them into handles. Eight kinds exist: `sprite` (`Sprite.ID`, `Sprite.Aux`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`ParticleEmitter.Effect`), `music` and `prefab` (the last two have no `gfx` field; use them in your own components). Package `speech` adds `voice` and `dialogue` ([speech](speech.md)), package `script` adds `script` ([scripting](scripting.md)). See [game-objects.md](game-objects.md) and [kinds.md](kinds.md#asset-kinds).
 
 ## Your own kinds
 

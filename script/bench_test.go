@@ -15,8 +15,8 @@ import (
 
 const benchMove = `
 func Update(dt) {
-	for e := range world.Query(comp.gfx.Transform, comp.test.Vel) {
-		e.gfx.Transform.Pos += e.test.Vel.V * dt
+	for e := range world.Query(comp.Transform, comp.test.Vel) {
+		e.Transform.Pos += e.test.Vel.V * dt
 	}
 }
 `
@@ -59,7 +59,7 @@ func BenchmarkBehaviors1000(b *testing.B) {
 	_, r, ctx := behaviorWorld(b, 1000, `
 var Speed = 1.0
 func Update(self, dt) {
-	self.gfx.Transform.Pos += self.test.Vel.V * dt * Speed
+	self.Transform.Pos += self.test.Vel.V * dt * Speed
 }
 `)
 	b.ReportAllocs()

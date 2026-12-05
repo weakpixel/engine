@@ -14,7 +14,7 @@ import (
 
 // createInstance sends "create" with a new instance of the prefab key at
 // pos: {"id", "prefab", "components"} where the components override only
-// the gfx:Transform position (none if the prefab has no Transform) and the
+// the Transform position (none if the prefab has no Transform) and the
 // Layer of its drawn components when the map's default layer differs. Its id is
 // "<prefab name>-<n>", unused in the level.
 func (b *Bridge) createInstance(key string, pos gfx.Vec2) {
@@ -90,7 +90,7 @@ func loadPrefab(b *Bridge, key string) (h prefab.Handle, err error) {
 	return prefab.LoadSync(b.Level().Scope(), key)
 }
 
-// hasTransform reports whether the object type group:class has the
+// hasTransform reports whether the object type key (Class or group.Class) has the
 // gfx.Transform component (key [editor.TransformKey]).
 func hasTransform(group, class string) bool {
 	s, ok := god.LookupSchema(group, class)

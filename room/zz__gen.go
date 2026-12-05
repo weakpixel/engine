@@ -20,8 +20,8 @@ var (
 func init() {
 	s0 := god.MustParseSchema(`{"type":"object","properties":{"Action":{"type":"string"},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Spawn":{"type":"string"},"Target":{"type":"string"},"Transition":{"type":"string"},"Trigger":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"OnEnter"},{"value":1,"name":"OnAction"}]}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "room",
-		Name:      "Exit",
+		Group:     "",
+		Name:      "RoomExit",
 		GoType:    "github.com/weakpixel/engine/room.Exit",
 		RuntimeID: CID_Exit,
 		Schema:    s0,
@@ -29,8 +29,8 @@ func init() {
 	})
 	s1 := god.MustParseSchema(`{"type":"object","properties":{"Name":{"type":"string"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "room",
-		Name:      "Spawn",
+		Group:     "",
+		Name:      "SpawnPoint",
 		GoType:    "github.com/weakpixel/engine/room.Spawn",
 		RuntimeID: CID_Spawn,
 		Schema:    s1,
@@ -38,8 +38,8 @@ func init() {
 	})
 	s2 := god.MustParseSchema(`{"type":"object"}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "room",
-		Name:      "Traveler",
+		Group:     "",
+		Name:      "RoomTraveler",
 		GoType:    "github.com/weakpixel/engine/room.Traveler",
 		RuntimeID: CID_Traveler,
 		Schema:    s2,
@@ -47,7 +47,7 @@ func init() {
 	})
 	s3 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Set":{"type":"boolean"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "Transform",
 		GoType:    "github.com/weakpixel/engine/gfx.Transform",
 		RuntimeID: CID_GfxTransform,
@@ -55,11 +55,11 @@ func init() {
 		Decode:    god.DecodeFunc[gfx.Transform](),
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "room", Class: "ExitArea"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "ExitArea"},
 		GoType:     "github.com/weakpixel/engine/room.ExitArea",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_GfxTransform,
@@ -67,8 +67,8 @@ func init() {
 				Decode:    god.DecodeFunc[gfx.Transform](),
 			},
 			{
-				Group:     "room",
-				Name:      "Exit",
+				Group:     "",
+				Name:      "RoomExit",
 				Field:     "Exit",
 				RuntimeID: CID_Exit,
 				Schema:    s0,
@@ -77,11 +77,11 @@ func init() {
 		},
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "room", Class: "SpawnPoint"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "SpawnPoint"},
 		GoType:     "github.com/weakpixel/engine/room.SpawnPoint",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_GfxTransform,
@@ -89,8 +89,8 @@ func init() {
 				Decode:    god.DecodeFunc[gfx.Transform](),
 			},
 			{
-				Group:     "room",
-				Name:      "Spawn",
+				Group:     "",
+				Name:      "SpawnPoint",
 				Field:     "Spawn",
 				RuntimeID: CID_Spawn,
 				Schema:    s1,

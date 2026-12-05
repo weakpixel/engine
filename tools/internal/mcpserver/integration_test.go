@@ -50,7 +50,7 @@ func TestIntegration(t *testing.T) {
 		t.Fatalf("game_start = %v", out)
 	}
 
-	placed := mustCall(t, s, "place_object", `{"path":"`+level+`","class":"mcpgame:Player","x":40,"y":50}`)
+	placed := mustCall(t, s, "place_object", `{"path":"`+level+`","class":"Player","x":40,"y":50}`)
 	id, _ := placed["id"].(string)
 	if id == "" || placed["changed"] != true {
 		t.Fatalf("place_object = %v", placed)
@@ -75,7 +75,7 @@ func TestIntegration(t *testing.T) {
 	mustCall(t, s, "pause", `{}`)
 	mustCall(t, s, "send_input", `{"keys":["D"],"ticks":5}`)
 	mustCall(t, s, "step", `{"count":5}`)
-	ents := mustCall(t, s, "inspect_entities", `{"all":true,"components":["gfx:Transform"]}`)
+	ents := mustCall(t, s, "inspect_entities", `{"all":true,"components":["Transform"]}`)
 	if !strings.Contains(mustJSONText(ents), `"id":"`+id+`"`) {
 		t.Errorf("inspect_entities all lacks the placed object %s: %v", id, ents)
 	}
@@ -85,7 +85,7 @@ func TestIntegration(t *testing.T) {
 	}
 
 	// A value the game rejects (a field of the wrong type passes no offline check).
-	mustFail(t, s, "set_field", `{"path":"`+level+`","id":"`+id+`","component":"gfx:Transform","field":["Pos","X"],"value":"left"}`)
+	mustFail(t, s, "set_field", `{"path":"`+level+`","id":"`+id+`","component":"Transform","field":["Pos","X"],"value":"left"}`)
 
 	logs := mustCall(t, s, "read_logs", `{}`)
 	if logs["lines"] == nil {

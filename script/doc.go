@@ -1,5 +1,3 @@
-// +game:group:name=script
-//
 // Package script runs goscript scripts inside a game.Engine.
 //
 // [Install] wires the runtime into an Engine: it builds the script
@@ -15,16 +13,17 @@
 // after every reload) and Update(dt) (run every tick with ctx.Time.Dt):
 //
 //	func Update(dt) {
-//		for e := range world.Query(comp.gfx.Transform, comp.game.Velocity) {
-//			e.gfx.Transform.Pos += e.game.Velocity.V * dt
+//		for e := range world.Query(comp.Transform, comp.game.Velocity) {
+//			e.Transform.Pos += e.game.Velocity.V * dt
 //		}
 //	}
 //
-// Scripts reach components as e.group.Name, resources as world.group.Name,
-// and name component types as comp.group.Name and resource types as
-// res.group.Name (one root each, so a component group cannot clash with an
-// API namespace). They change the world through world.Spawn, world.Despawn and world.Remove,
-// which queue like ctx.Commands. Reading and writing component fields,
+// Scripts reach components as e.Name (e.group.Name for a component with a
+// group), name component types as comp.Name (under one root, so a component
+// group cannot clash with an API namespace), and read resources as res.Name:
+// read-only, with writable fields. They change the world through
+// world.Spawn, world.Despawn and world.Remove, which queue like
+// ctx.Commands. Reading and writing component fields,
 // vector math and query loops allocate nothing.
 //
 // The guide is doc/guide/engine/scripting.md; the language is

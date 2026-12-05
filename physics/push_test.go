@@ -15,7 +15,7 @@ import (
 func pushWorld(t *testing.T, xs []float32, masses ...float32) (tw *world, hero ecs.Entity, crates []ecs.Entity) {
 	tw = newWorld(t, platformer)
 	tw.wall(v(-200, 100), 600, 20)
-	hero = tw.w.NewEntity(gfx.Transform{Pos: v(0, 90)}, Velocity{}, Touching{},
+	hero = tw.w.NewEntity(gfx.Transform{Pos: v(0, 90)}, Velocity{}, Contacts{},
 		collision.Collider{Size: v(10, 10), Layer: lBody, Mask: collision.LayersOf(lBody, lWall)})
 	for i, x := range xs {
 		c := tw.box(v(x, 90), 10, 10)

@@ -8,27 +8,27 @@ import (
 )
 
 var (
-	CID_Bag      = ecs.RegisterComp[Bag]()
 	CID_Behavior = ecs.RegisterComp[Behavior]()
+	CID_Data     = ecs.RegisterComp[Data]()
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"x-go-type":"script.Bag","x-entity-refs":true}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"File":{"type":"string","format":"asset","x-asset":"script"},"Params":{"type":"object","nullable":true,"additionalProperties":{"x-preserve-unknown-fields":true}},"Refs":{"type":"object","nullable":true,"additionalProperties":{"type":"string","format":"entity","nullable":true}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "script",
-		Name:      "Bag",
-		GoType:    "github.com/weakpixel/engine/script.Bag",
-		RuntimeID: CID_Bag,
-		Schema:    s0,
-		Decode:    god.DecodeFunc[Bag](),
-	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Params":{"type":"object","nullable":true,"additionalProperties":{"x-preserve-unknown-fields":true}},"Refs":{"type":"object","nullable":true,"additionalProperties":{"type":"string","format":"entity","nullable":true}},"Script":{"type":"string","format":"asset","x-asset":"script"}}}`)
-	god.RegisterComponent(god.ComponentSchema{
-		Group:     "script",
-		Name:      "Behavior",
+		Group:     "",
+		Name:      "Script",
 		GoType:    "github.com/weakpixel/engine/script.Behavior",
 		RuntimeID: CID_Behavior,
-		Schema:    s1,
+		Schema:    s0,
 		Decode:    god.DecodeFunc[Behavior](),
+	})
+	s1 := god.MustParseSchema(`{"x-go-type":"script.Data","x-entity-refs":true}`)
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "",
+		Name:      "ScriptData",
+		GoType:    "github.com/weakpixel/engine/script.Data",
+		RuntimeID: CID_Data,
+		Schema:    s1,
+		Decode:    god.DecodeFunc[Data](),
 	})
 }

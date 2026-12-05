@@ -25,8 +25,8 @@ var (
 func SpawnMovingPlatform(e *game.Engine, start, end gfx.Vec2, seconds float32) ecs.Entity {
 	platform := ecs.NewEntity5(e.World(), gfx.Transform{Pos: start},
 		collision.Collider{Size: gfx.Vec2{X: 48, Y: 8}, Layer: Platforms},
-		physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.Follow{})
-	tween.To(e.Tweens(), platform, physics.FollowTarget, end, seconds).
+		physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.KinematicTarget{})
+	tween.To(e.Tweens(), platform, physics.KinematicTargetPos, end, seconds).
 		Ease(tween.InOutSine).Yoyo().Repeat(-1)
 	return platform
 }
@@ -38,11 +38,11 @@ func TestMovingPlatform(t *testing.T) {
 	// A crate dropped onto the platform.
 	crate := ecs.NewEntity5(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 80}},
 		collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}, Layer: Crates, Mask: collision.LayersOf(Platforms)},
-		physics.Body{GravityScale: 1}, physics.Velocity{}, physics.Touching{})
+		physics.Body{GravityScale: 1}, physics.Velocity{}, physics.Contacts{})
 	pos := func(en ecs.Entity) gfx.Vec2 { return ecs.GetComp[gfx.Transform](e.World(), en).Pos }
 
 	update(t, e, 30)
-	if !ecs.GetComp[physics.Touching](e.World(), crate).OnGround {
+	if !ecs.GetComp[physics.Contacts](e.World(), crate).OnGround {
 		t.Fatalf("the crate at %v does not stand on the platform at %v", pos(crate), pos(platform))
 	}
 	offset := pos(crate).X - pos(platform).X

@@ -1,10 +1,8 @@
-// +game:group:name=physics
-//
 // Package physics moves entities with a gfx.Transform, a collision.Collider,
 // a [Body] and a [Velocity]: gravity, damping, mass, bounce and friction for
 // dynamic bodies, code-driven kinematic bodies (moving platforms, elevators),
 // surface [Material]s (ice, trampolines, conveyors), one-way platforms,
-// riders carried by the platform they stand on and the [Touching] flags game
+// riders carried by the platform they stand on and the [Contacts] flags game
 // code reads for jumps. [MoveAndSlide] moves characters whose movement the
 // game owns, and [NewMoveSystem] moves simple Velocity entities without
 // collision.

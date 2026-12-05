@@ -47,29 +47,29 @@ rooms.SetCurrent("world-1/world-1", worldLevel, objectsLevel)
 
 | Component | Fields | Meaning |
 | --- | --- | --- |
-| `room:Exit` | `Target`, `Spawn`, `Size`, `Trigger`, `Action`, `Transition` | An area that sends the travelers to the room `Target` (a base key; `""` is the current room), onto the spawn `Spawn` |
-| `room:Spawn` | `Name` | An arrival point at the entity's `Transform.Pos` |
-| `room:Traveler` | none | Triggers exits, is moved to the spawn and survives the swap, with everything attached below it (`hierarchy:Parent`, such as the parts of its prefab) and the assets its components use. The hero is one |
+| `RoomExit` | `Target`, `Spawn`, `Size`, `Trigger`, `Action`, `Transition` | An area that sends the travelers to the room `Target` (a base key; `""` is the current room), onto the spawn `Spawn` |
+| `SpawnPoint` | `Name` | An arrival point at the entity's `Transform.Pos` |
+| `RoomTraveler` | none | Triggers exits, is moved to the spawn and survives the swap, with everything attached below it (`Parent`, such as the parts of its prefab) and the assets its components use. The hero is one |
 
-The GOD objects are `room:ExitArea` (`gfx:Transform` + `room:Exit`) and `room:SpawnPoint` (`gfx:Transform` + `room:Spawn`). In a level document:
+The GOD objects are `ExitArea` (`Transform` + `RoomExit`) and `SpawnPoint` (`Transform` + `SpawnPoint`). In a level document:
 
 ```json
-{ "id": "cave-door", "group": "room", "class": "ExitArea", "components": {
-    "gfx:Transform": { "Pos": { "X": 560, "Y": 292 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
-    "room:Exit": { "Target": "cave-1/cave-1", "Spawn": "cave-entry", "Size": { "X": 16, "Y": 16 },
+{ "id": "cave-door", "class": "ExitArea", "components": {
+    "Transform": { "Pos": { "X": 560, "Y": 292 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
+    "RoomExit": { "Target": "cave-1/cave-1", "Spawn": "cave-entry", "Size": { "X": 16, "Y": 16 },
                    "Trigger": 0, "Action": "", "Transition": "iris" } } },
-{ "id": "from-cave", "group": "room", "class": "SpawnPoint", "components": {
-    "gfx:Transform": { "Pos": { "X": 568, "Y": 330 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
-    "room:Spawn": { "Name": "from-cave" } } }
+{ "id": "from-cave", "class": "SpawnPoint", "components": {
+    "Transform": { "Pos": { "X": 568, "Y": 330 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
+    "SpawnPoint": { "Name": "from-cave" } } }
 ```
 
-Like any object, an exit can carry more components: a `gfx:Sprite` for a visible door, a `gfx:Particles` for a glow.
+Like any object, an exit can carry more components: a `Sprite` for a visible door, a `ParticleEmitter` for a glow.
 
 - **The area** is the rectangle from `Transform.Pos` (its top-left corner) with `Size`. Rotation and scale are ignored.
 - **`Trigger` 0 (`room.OnEnter`)** fires when a traveler walks in: it is inside this tick and was outside before (`PrevPose().Pos`, the position at the start of the tick; a traveler created inside an exit has none, so it has not walked in). A traveler that arrives on a spawn inside an exit does not leave again at once; it has to walk out and back in.
 - **`Trigger` 1 (`room.OnAction`)** fires when a traveler inside the area presses the input action named `Action` (a door that needs a button). The press is read from the traveler's `gfx.PlayerSlot` player, or player 0. An action the game did not declare goes to `OnError` once.
 - **`Transition`** names a registered transition; `""` uses the default (`"fade"` unless `Config.Default` says otherwise). An unknown name uses the default and goes to `OnError` once.
-- **Spawn lookup:** first a `room:Spawn` with that name, then a Tiled object with that name in the room's maps, so a Tiled point such as `player` works too. A name that is found nowhere goes to `OnError` and leaves the travelers where they were.
+- **Spawn lookup:** first a `SpawnPoint` with that name, then a Tiled object with that name in the room's maps, so a Tiled point such as `player` works too. A name that is found nowhere goes to `OnError` and leaves the travelers where they were.
 - **Debug shapes:** the director gives every exit a `gfx.DebugShape` rectangle of its size and every spawn a small circle, so the debug overlay (`Engine.SetDebug`) shows them and the level editor can pick them. The shapes are runtime-only and never saved.
 
 Exits and spawns are Game Objects in the level, not Tiled objects, because the editor validates and places them like everything else ([where to place objects](tilemaps.md#where-to-place-objects)). Exits drawn in Tiled still work with a few lines of game code:

@@ -38,23 +38,32 @@ the resolver checks the concrete type at runtime). Violations are reported with
 
 ### Identity
 
-**Objects** are registered under the key `group:class`. The group defaults to the
-`+game:group:name` of the package, else the package name; the class to the Go type name.
-`Hero` in the group `game` has the key `game:Hero`.
-
-**Components** are global types with the key `group:name`, the same everywhere: in GOD
-files, levels, prefabs, Lua and the editor (`"gfx:Transform": {...}`).
+**Components** are global types with a key, the same everywhere: in GOD files, levels,
+prefabs, scripts, Lua and the editor. A type without a group has its bare name as key
+(`"Transform": {...}`); a type with a group has `group.Name` (`"mylib.Health": {...}`).
 
 - `name` defaults to the Go type name; `+game:component:name=n` on the type sets it.
 - `group` comes from `+game:component:group=g` on the type, else the `+game:group:name`
-  of the package that **declares** the type, else (only for a type no object uses) its
-  Go import path. A foreign component keeps the identity its own package gives it:
-  `gfx.Transform` is `gfx:Transform` in every package that uses it.
-- A component used by an object needs an explicit group (type or package marker), so no
-  import path ends up in a data file. A third-party type without markers cannot be used
-  directly; wrap it in a local type.
-- Both values are Go identifiers (so never contain `:`). Two component types in one
-  package's GOD (declared or used) may not share a key.
+  of the package that **declares** the type, else there is none. A foreign component keeps
+  the identity its own package gives it: `gfx.Transform` is `Transform` in every package
+  that uses it.
+- A group is a lower-case word like a Go package name, `[a-z][a-z0-9]*`. A name is a Go
+  identifier that starts upper case. So a key has at most one `.`, and the part before it
+  is the group.
+- Two component types in one package's GOD (declared or used) may not share a key.
+  Two packages that register different Go types under one key panic at init, naming both
+  types.
+
+**Objects** are registered the same way, under the key `Class` or `group.Class`. The group
+comes from `+game:object:group=g`, else the package's `+game:group:name`, else there is
+none; the class defaults to the Go type name. `Hero` in the group `game` has the key
+`game.Hero`; without a group it is `Hero`.
+
+Engine types have no group (`Transform`, `Sprite`, `Visual`). A game may leave its own
+types without one too. A library meant to be shared sets a group on its package
+(`+game:group:name=mylib`), so its names cannot clash with a game's or another library's.
+A clash is reported by `wpix gen` (two types with one key), by `wpix doc` (two definitions
+under one key) and at the latest when the program starts; the fix is a group on one side.
 
 The Go field name of a component in its object struct is Go sugar only: it names the
 field of the generated view and appears in the GOD as `field`, for docs. Instances are
@@ -65,9 +74,9 @@ Generator errors (all reported at once, with `file:line:col`):
 
 | Problem | Message |
 |---|---|
-| Component without a group used by an object | `<pkg>.<Object>.<Field>: component <Type> (<importpath>) is used by object <group:class> but has no group; add +game:component:group=... or +game:group:name to its package` |
-| Two types with the same key | `<pkg>.<Type>: component key <group:name> is already used by <importpath.Type>` |
-| Not an identifier | `<pkg>.<Type>: +game:component group "<value>" is not a valid identifier` (same for `name`) |
+| Two types with the same key | `<pkg>.<Type>: component key <key> is already used by <importpath.Type>; set a group on one of them (+game:group:name on its package or +game:component:group=...)` |
+| Bad group | `<pkg>.<Type>: +game:component group "<value>" must be a lower-case word ([a-z][a-z0-9]*)` (same for `+game:object` and `+game:group:name`) |
+| Bad name | `<pkg>.<Type>: +game:component name "<value>" must be an identifier that starts upper case` (`class` for `+game:object`) |
 | Arguments on a field marker | `<pkg>.<Object>.<Field>: +game:component takes group and name on the component type, not on a field` |
 
 ### Generation
@@ -88,8 +97,12 @@ the identity (`Group`, `Name`), the Go type, a `TypeSchema` describing the JSON 
 `Decode` function and the runtime component ID. A registered `Schema` holds, per
 component: its identity, Go `Field` name, `Optional`/`Readonly` flags, schema, decoder and
 runtime ID. Registering an identical definition again is a no-op (packages using the same
-foreign component all register it); a different one under the same key panics
-(`god: component "<key>" registered twice with different definitions`).
+foreign component all register it). Another Go type under the same key panics
+(`god: component "<key>" is used by two Go types, <a> and <b>; set a group on one of them ...`),
+and the same type with another schema panics
+(`god: component "<key>" registered twice with different definitions`). A group or name
+that breaks the naming rule panics too (`god: component "<key>": <reason>`, and
+`god: schema "<key>": <reason>` for an object).
 
 In the specs folder, a package's file is named by its **package group** (the
 `+game:group:name` marker, else the package name) and records the package's import path
@@ -103,10 +116,12 @@ merges the files into one project GOD (`god.out`, see [tools](../tools.md#doc)).
 
 | Function | Purpose |
 |---|---|
-| `RegisterComponent(ComponentSchema)` | Register a component type under `group:name` (generated code calls it). |
+| `RegisterComponent(ComponentSchema)` | Register a component type under its key (generated code calls it). |
 | `LookupComponent(group, name)` | Find a registered component type. |
 | `Components() iter.Seq[ComponentSchema]` | Every registered component type, sorted by key, used by an object or not. |
-| `ComponentKey(group, name)` | The key `group:name`; `Component.Key()` and `ComponentSchema.Key()` return it. |
+| `ComponentKey(group, name)` | The key: `name`, or `group.name` with a group; `Component.Key()`, `ComponentSchema.Key()` and `SchemaMeta.Key()` return it. |
+| `SplitKey(key)` | The group (`""` for none) and name of a key. |
+| `CheckKey(group, name)`, `IsGroup`, `IsName` | The naming rule: what is wrong with a group or name, `""` when nothing is. |
 | `LookupSchema(group, class)` | Find a registered object schema. |
 | `Schemas() iter.Seq[Schema]` | Every registered schema, sorted by key (iterates a snapshot; registering meanwhile is safe). |
 | `ClassTag(group, class) (ObjectClass, bool)` | The [class tag](#object-identity) value of a registered schema, to add to entities you spawn yourself. |
@@ -155,7 +170,7 @@ err = types.Serialize(world, out, objs...) // writes the same document shape
 
 `Deserialize` works in two phases, so references can point forward (after expanding [prefab instances](#prefabs) into plain objects, several for an instance of a [multi-object prefab](#multi-object-prefabs)):
 
-1. For every object: look up `group:class`, check required and [unregistered](#extra-components) components, validate each component's JSON against its `TypeSchema` (a runtime property in the input is an error), and collect the `"id"`s (duplicates are errors). Problems of all objects are reported together.
+1. For every object: look up the object key, check required and [unregistered](#extra-components) components, validate each component's JSON against its `TypeSchema` (a runtime property in the input is an error), and collect the `"id"`s (duplicates are errors). Problems of all objects are reported together.
 2. Create one entity per object (with its `ObjectClass` tag), then for every object decode its components with `DecodeComponent` (references resolved to the new entities, [asset properties](#asset-fields) resolved through the world's `AssetResolver`) and set them.
 
 `Deserialize` is **all-or-nothing**: if any object fails, entities created earlier in
@@ -207,7 +222,7 @@ which refer to components by key.
       "goType": "example.com/game/gametypes.Hero",
       "components": [
         {
-          "component": "game:Weapon",
+          "component": "game.Weapon",
           "field": "Weapon",
           "optional": true,
           "doc": "The weapon the hero carries, if any."
@@ -227,7 +242,7 @@ which refer to components by key.
 | `package` | Import path of the package the file is generated from. Not in a merged GOD. |
 | `components[]` | Every component type the package declares (`+game:component` on the type, used or not) or its objects use (foreign ones included, so the file is self-contained), sorted by key. Merging files dedupes them. |
 | `objects[]` | One entry per Game Object. |
-| `objects[].group`, `.class` | Identity (`group:class`). |
+| `objects[].group`, `.class` | Identity (key `class` or `group.class`); `group` is left out when there is none. |
 | `objects[].doc` | Go doc comment of the object type, without `+game:*` lines. Omitted when empty. |
 | `objects[].goType` | The object's Go struct, `importpath.Type` (the class name need not be the struct name). Documentation, used by editors to jump to the source; `RegisterSchema` does not compare it, `wpix doc` does. |
 | `objects[].components[]` | The object's components in declaration order (embedded objects are flattened in). |
@@ -236,7 +251,7 @@ which refer to components by key.
 
 | Field | Meaning |
 |---|---|
-| `group`, `name` | [Identity](#identity); the key `group:name` names the component in instances. |
+| `group`, `name` | [Identity](#identity); the key (`name` or `group.name`) names the component in instances. `group` is left out when there is none. |
 | `doc` | Go doc comment of the component type, without `+game:*` lines. Omitted when empty. |
 | `goType` | The Go type, `importpath.Type`. Documentation. |
 | `schema` | `TypeSchema` of the component's JSON form. |
@@ -245,7 +260,7 @@ which refer to components by key.
 
 | Field | Meaning |
 |---|---|
-| `component` | Key `group:name` of the component type; its schema is in `components[]`. |
+| `component` | Key of the component type; its schema is in `components[]`. |
 | `field` | Go field name in the object struct. Documentation; instances do not use it. |
 | `optional` | `true` if the component may be absent. Omitted when `false`. |
 | `readonly` | `true` for value (`T`) components. Always required. Omitted when `false`. |
@@ -290,7 +305,7 @@ Its value is `"#rrggbbaa"`, or `"#rrggbb"` for an opaque color, in any case; wri
 In memory it stays the packed `uint32`.
 
 ```json
-"gfx:Sprite": {"ID": "chars/hero.png", "Tint": "#ff8080ff"}
+"Sprite": {"ID": "chars/hero.png", "Tint": "#ff8080ff"}
 ```
 
 The zero color, `"#00000000"`, means no tint: it draws white, so a component that leaves its color out draws normally.
@@ -303,7 +318,7 @@ Editors show a color picker for every `format: "color"` field without a hint.
 A component field of type `ecs.Entity` (direct, pointer, slice or array element, map value, or nested in a struct) gets the schema `{"type": "string", "format": "entity", "nullable": true}`, with no marker. In a [serialized document](#3-serialized-god) its value is the `"id"` of another object of the same document, or `null` for the zero `Entity`:
 
 ```json
-{"id": "scout", "group": "game", "class": "Hero", "components": {"game:Follow": {"Target": "leader", "Distance": 2}, ...}},
+{"id": "scout", "group": "game", "class": "Hero", "components": {"game.Follow": {"Target": "leader", "Distance": 2}, ...}},
 {"id": "leader", "group": "game", "class": "Hero", "components": {...}}
 ```
 
@@ -343,7 +358,7 @@ Behavior:
   assignable to the field (`$.ID: resolver returned T for sprite asset "x", want U`).
 - **Serialize / SerializeComponents:** a zero handle omits the property. Otherwise `AssetKey`
   writes the key; a missing resolver or an `AssetKey` error is an error
-  (`component gfx:Sprite: $.ID: cannot write sprite asset: no AssetResolver set`).
+  (`component Sprite: $.ID: cannot write sprite asset: no AssetResolver set`).
   Components that have asset properties are re-marshalled, so their keys come out in sorted order.
 - The property is found by reflection from the schema: the Go field with the property's name
   (fields are `json:"-"`, so the name is the Go field name). Components without asset
@@ -362,7 +377,7 @@ A field marked `+game:runtime` (for example `Animator.Time`) keeps its normal sc
 `"x-runtime": true`. It is in the schema so that scripts and docs
 see it, but it is not authored data: `Serialize` omits it (the field is `json:"-"`), and a
 runtime property in the **input** of `Deserialize` is an error
-(`component gfx:Animator: $.Time: runtime field, not authored data`), so an editor that wrongly
+(`component Animator: $.Time: runtime field, not authored data`), so an editor that wrongly
 writes one is told. `wpix doc` marks such fields; a scripting binding can read and write them.
 `gfx.Transform.Prev` (the pose at the start of the tick) is one; a decoded `Transform` has
 the zero `Prev`, which means "no previous pose".
@@ -456,7 +471,7 @@ set, else for an object the initial value of each property, else the zero value 
 `minItems` long, numbers 0, `false`, `""`, entity references and values of unknown shape
 `null`; runtime properties are left out, and so are pointer properties without a
 `default`: nil means "not set", so a new object does not override what another source
-provides, such as the particle effect of a `gfx.Particles`). `default` is data, not
+provides, such as the particle effect of a `gfx.ParticleEmitter`). `default` is data, not
 documentation: it stays in the compiled schemas and `RegisterComponent` compares it.
 
 Reading and writing follow two rules, `TypeSchema.Fill` and `TypeSchema.Prune`:
@@ -472,8 +487,8 @@ Reading and writing follow two rules, `TypeSchema.Fill` and `TypeSchema.Prune`:
   back to its default can leave the file.
 
 ```json
-"gfx:Transform": {"Pos": {"X": 40, "Y": 96}},
-"gfx:Sprite":    {"ID": "chars/player.png", "Layer": 2}
+"Transform": {"Pos": {"X": 40, "Y": 96}},
+"Sprite":    {"ID": "chars/player.png", "Layer": 2}
 ```
 
 So a field added to a component later does not break existing files, and files stay short.
@@ -580,14 +595,14 @@ describes object *types*, the serialized GOD holds object *instances*.
       "group": "game",
       "class": "Hero",
       "components": {
-        "game:Transform":    { "X": 10, "Y": 20 },
-        "game:Acceleration": { "X": 0,  "Y": 0 },
-        "game:State":        { "Active": true, "Kind": "idle" },
-        "game:Health":       { "Current": 80, "Max": 100 },
-        "game:Vel":          { "X": 1, "Y": 0 },
-        "game:Hitbox":       { "Width": 2, "Height": 3, "OffsetX": 0, "OffsetY": 0 },
-        "game:Companion":    { "Name": "Rex", "Attachment": null },
-        "game:Weapon":       { "Damage": 5, "Ammo": 12 }
+        "game.Transform":    { "X": 10, "Y": 20 },
+        "game.Acceleration": { "X": 0,  "Y": 0 },
+        "game.State":        { "Active": true, "Kind": "idle" },
+        "game.Health":       { "Current": 80, "Max": 100 },
+        "game.Vel":          { "X": 1, "Y": 0 },
+        "game.Hitbox":       { "Width": 2, "Height": 3, "OffsetX": 0, "OffsetY": 0 },
+        "game.Companion":    { "Name": "Rex", "Attachment": null },
+        "game.Weapon":       { "Damage": 5, "Ammo": 12 }
       }
     }
   ]
@@ -601,13 +616,13 @@ describes object *types*, the serialized GOD holds object *instances*.
 | `id` | Optional string, unique within the document: the target of [entity references](#entity-references). Returned as `Object.ID`. |
 | `prefab` | Optional key of a [prefab](#prefabs): the object is an instance of it, `group` and `class` may be left out, and `components` holds overrides. Returned as `Object.Prefab`. |
 | `children` | Optional object, only with `prefab`: overrides of the other objects of a [multi-object prefab](#multi-object-prefabs), by part id (`null` removes one). |
-| `group`, `class` | Select the registered schema (`group:class`). |
-| `components` | Object mapping the component key (`group:name`) to its JSON value, shaped by the component's `TypeSchema`. |
+| `group`, `class` | Select the registered schema (key `class` or `group.class`); leave `group` out for an object without one. |
+| `components` | Object mapping the component key (`Name` or `group.Name`) to its JSON value, shaped by the component's `TypeSchema`. |
 
 Rules:
 
 - Only these six keys per object are allowed; unknown keys are errors. At the top level only `name` and `objects` are allowed.
-- Every required component must be present; optional ones (`game:Weapon` above) may be left out.
+- Every required component must be present; optional ones (`game.Weapon` above) may be left out.
 - Any other [registered component](#extra-components) may be present too; a key that names no registered component type is an error.
 - Ids must not contain `/`: it is reserved for the [parts of prefab instances](#multi-object-prefabs).
 - Nothing may follow the JSON document.
@@ -615,12 +630,12 @@ Rules:
 
 #### Extra components
 
-The object type sets the **minimum** of an object, not its limit. An object, in a level or a prefab, may hold any component type in the component registry (`RegisterComponent`, called by generated code for every component a package declares or uses), not only those of its class. Such an extra component is optional: it is validated against its registered `TypeSchema`, decoded, encoded and merged like a component of the class. `Serialize` writes every registered component the entity has: first the class's, then the others. The class still decides the `group:class` of the object, its required components and the components its typed view queries.
+The object type sets the **minimum** of an object, not its limit. An object, in a level or a prefab, may hold any component type in the component registry (`RegisterComponent`, called by generated code for every component a package declares or uses), not only those of its class. Such an extra component is optional: it is validated against its registered `TypeSchema`, decoded, encoded and merged like a component of the class. `Serialize` writes every registered component the entity has: first the class's, then the others. The class still decides the key of the object, its required components and the components its typed view queries.
 
 ```json
-{"id": "chest", "group": "gfx", "class": "Visual", "components": {
-  "gfx:Transform": {...}, "gfx:Sprite": {...},
-  "game:Armor": {"Value": 3}
+{"id": "chest", "class": "Visual", "components": {
+  "Transform": {...}, "Sprite": {...},
+  "game.Armor": {"Value": 3}
 }}
 ```
 
@@ -634,9 +649,9 @@ An entity without its optional component:
     {
       "group": "game", "class": "Common",
       "components": {
-        "game:Transform":    { "X": 0, "Y": 0 },
-        "game:Acceleration": { "X": 0, "Y": 0 },
-        "game:State":        { "Active": false, "Kind": "" }
+        "game.Transform":    { "X": 0, "Y": 0 },
+        "game.Acceleration": { "X": 0, "Y": 0 },
+        "game.State":        { "Active": false, "Kind": "" }
       }
     }
   ]
@@ -651,7 +666,7 @@ A prefab file is a serialized GOD document with **one or more objects**, each va
 
 ```json
 {"objects": [{"id": "self", "group": "game", "class": "Hero", "components": {
-  "game:Transform": {"X": 0, "Y": 0}, "game:Health": {"Current": 10, "Max": 10}, ...
+  "game.Transform": {"X": 0, "Y": 0}, "game.Health": {"Current": 10, "Max": 10}, ...
 }}]}
 ```
 
@@ -660,16 +675,16 @@ The optional top-level `"name"` labels the file for editors (`Prefab.Name()`); a
 **Instances.** A document entry with `"prefab"` is an instance. Its `components` are **overrides**, merged into the prefab's components:
 
 ```json
-{"id": "k1", "prefab": "prefabs/knight.prefab.json", "components": {"game:Transform": {"X": 5}}}
+{"id": "k1", "prefab": "prefabs/knight.prefab.json", "components": {"game.Transform": {"X": 5}}}
 ```
 
-- JSON objects merge key by key, recursively: `{"game:Transform": {"X": 5}}` changes `X` and keeps the prefab's `Y`, so a later change to the prefab reaches every instance that did not override that field.
+- JSON objects merge key by key, recursively: `{"game.Transform": {"X": 5}}` changes `X` and keeps the prefab's `Y`, so a later change to the prefab reaches every instance that did not override that field.
 - Arrays, strings, numbers and booleans replace the prefab's value. `null` inside a component sets the field to null (unlike RFC 7386, it never deletes).
-- A component the prefab lacks is added (any registered component type); `"game:Weapon": null` removes an optional component the prefab has. Removing a required component is the usual `missing required component` error.
+- A component the prefab lacks is added (any registered component type); `"game.Weapon": null` removes an optional component the prefab has. Removing a required component is the usual `missing required component` error.
 - `group` and `class` may be left out; if given, they must be the prefab's.
 - The merged object is validated like any other, with the usual error texts; errors carry the `objects[i]:` prefix.
 
-**Variants.** A prefab's object may itself be an instance of another prefab (its base), with overrides: `{"objects": [{"prefab": "prefabs/knight.prefab.json", "components": {"game:Weapon": {...}}}]}`. Chains are limited to 16 prefabs; a cycle is an error naming it (`prefab cycle: a -> b -> a`).
+**Variants.** A prefab's object may itself be an instance of another prefab (its base), with overrides: `{"objects": [{"prefab": "prefabs/knight.prefab.json", "components": {"game.Weapon": {...}}}]}`. Chains are limited to 16 prefabs; a cycle is an error naming it (`prefab cycle: a -> b -> a`).
 
 #### Multi-object prefabs
 
@@ -677,9 +692,9 @@ A prefab file may hold several objects: a root plus objects that belong to it, l
 
 ```json
 {"name": "Knight", "objects": [
-  {"id": "knight", "group": "gfx", "class": "Visual", "components": {...}},
-  {"id": "sword", "group": "gfx", "class": "Visual", "components": {..., "game:Follow": {"Target": "knight", "Speed": 1}}},
-  {"id": "shadow", "group": "gfx", "class": "Visual", "components": {..., "game:Follow": {"Target": "knight", "Speed": 2}}}
+  {"id": "knight", "class": "Visual", "components": {...}},
+  {"id": "sword", "class": "Visual", "components": {..., "game.Follow": {"Target": "knight", "Speed": 1}}},
+  {"id": "shadow", "class": "Visual", "components": {..., "game.Follow": {"Target": "knight", "Speed": 2}}}
 ]}
 ```
 
@@ -689,12 +704,12 @@ A prefab file may hold several objects: a root plus objects that belong to it, l
 
   ```json
   {"id": "k1", "prefab": "prefabs/knight.prefab.json",
-   "components": {"game:Transform": {"X": 440, "Y": 250}},
-   "children": {"sword": {"gfx:Sprite": {"ID": "items/axe.png"}}, "shadow": null}}
+   "components": {"game.Transform": {"X": 440, "Y": 250}},
+   "children": {"sword": {"Sprite": {"ID": "items/axe.png"}}, "shadow": null}}
   ```
 
   `"<part>": null` removes that part from this instance. A remaining object that still references a removed part is an error that names both (`children: removing "sword" leaves "glint" with a reference to it`), so removing a subtree means listing every part of it. A key that is no part is an error (`children: prefab "k" has no object "x"`); the root is overridden with `components`.
-- Override values are written in the **document's** ids, so a part may be pointed at a level object (`"children": {"sword": {"game:Follow": {"Target": "hero"}}}`), and other level objects may reference a part (`"Target": "k1/sword"`). To add an object to one instance, put a normal object in the level and attach it to `k1` or `k1/sword`.
+- Override values are written in the **document's** ids, so a part may be pointed at a level object (`"children": {"sword": {"game.Follow": {"Target": "hero"}}}`), and other level objects may reference a part (`"Target": "k1/sword"`). To add an object to one instance, put a normal object in the level and attach it to `k1` or `k1/sword`.
 - `Deserialize` returns the parts right after their root, in prefab order, with `Object.ID` `<id>/<part>`, `Object.Part` the part id and `Object.Prefab` the prefab key. `Serialize` folds objects with a `Part` back into their root's `children`, diffed like `components`; a part of the prefab that is not among the objects is written as `null`. A part whose root is not among the objects, or whose ID is not `<root ID>/<Part>`, is an error. So `Deserialize` followed by `Serialize` gives back the authored entry.
 - `PrefabPartOf(world, e)` returns the prefab key and part id of an entity; `PrefabOf` still returns the key.
 - The same expansion is a method: `(*Prefab).ExpandInstance(PrefabEntry)` returns the plain objects of an entry (`ID`, `Group`, `Class`, `Components`, `Part`), root first. The level editor uses it. `Prefab.Expand` and `Prefab.Overrides` stay what they were and see only the root.
@@ -729,7 +744,7 @@ A component with entity references is decoded once by `Bind`, with placeholder e
 
 `types.Serialize(world, w, objs...)` writes one document with one entry per `Object`,
 in argument order. Each object gets every component of its class the entity has, then every other registered component it has, each without the properties at their [defaults](#defaults). Optional components an entity lacks are left out; a missing required
-component or an unregistered `group:class` is an error. The whole document is built
+component or an unregistered object key is an error. The whole document is built
 before anything is written, so on error nothing is written to `w`. A stale entity is a
 programmer error and panics (see [ecs panics](https://github.com/weakpixel/ecs/blob/main/doc/api-low-level.md#panics)).
 
@@ -749,7 +764,7 @@ followed by `Serialize` gives back the authored instances. A map entry of the pr
 the entity no longer has cannot be expressed as an override and is an error.
 
 `types.SerializeComponents(world, "game", "Hero", e)` returns only the `components`
-object (`{"game:Transform": {...}, ...}`) of a single entity, with the same rules. Use it to
+object (`{"game.Transform": {...}, ...}`) of a single entity, with the same rules. Use it to
 embed object data in your own file format. It has no document, so a non-zero entity
 reference is an error; use `EncodeComponent` with your own `Refs` instead.
 
@@ -764,33 +779,33 @@ parts an instance expands to names the entry and the part: `objects[1] part "swo
 | Missing `objects` | `deserialize: missing "objects"` |
 | Unknown top-level key | `deserialize: json: unknown field "..."` |
 | Data after the document | `deserialize: unexpected data after the JSON document` |
-| Unregistered `group:class` | `unknown object game:Nope` |
-| Required component absent | `object game:Hero: missing required component game:Health` |
-| Component type not registered | `object game:Hero: component Nope is not registered` |
-| Wrong value shape | `component game:Health: $.Max: expected number, got string` |
-| `x-runtime` property in input | `component gfx:Animator: $.Time: runtime field, not authored data` |
-| Integer that is not an `x-enum` value | `component gfx:Sprite: $.Blend: 7 is not a value of the enum (0 BlendNormal, 1 BlendAdditive, 2 BlendMultiply, 3 BlendScreen, 4 BlendSubtract, 5 BlendLighten)` |
-| Asset key without resolver | `component gfx:Sprite: $.ID: cannot resolve sprite asset "a.png": no AssetResolver set` |
-| Resolver failure | `component gfx:Sprite: $.ID: resolve sprite asset "a.png": <resolver error>` |
+| Unregistered object key | `unknown object game.Nope` |
+| Required component absent | `object game.Hero: missing required component game.Health` |
+| Component type not registered | `object game.Hero: component Nope is not registered` |
+| Wrong value shape | `component game.Health: $.Max: expected number, got string` |
+| `x-runtime` property in input | `component Animator: $.Time: runtime field, not authored data` |
+| Integer that is not an `x-enum` value | `component Sprite: $.Blend: 7 is not a value of the enum (0 BlendNormal, 1 BlendAdditive, 2 BlendMultiply, 3 BlendScreen, 4 BlendSubtract, 5 BlendLighten)` |
+| Asset key without resolver | `component Sprite: $.ID: cannot resolve sprite asset "a.png": no AssetResolver set` |
+| Resolver failure | `component Sprite: $.ID: resolve sprite asset "a.png": <resolver error>` |
 | Duplicate `id` | `objects[1]: duplicate id "a" (first used by objects[0])` (also from `Serialize`) |
-| Reference to an unknown id | `component game:Follow: $.Target: unknown object id "zz"` |
-| Empty reference | `component game:Follow: $.Target: empty entity reference` |
-| Reference without `Refs` (`SerializeComponents`, `DecodeComponent` with nil) | `component game:Follow: $.Target: no Refs for entity reference` |
-| `Serialize`: reference outside `objs` | `component game:Follow: $.Target: reference to entity {7 1}, which is not one of the serialized objects` |
+| Reference to an unknown id | `component game.Follow: $.Target: unknown object id "zz"` |
+| Empty reference | `component game.Follow: $.Target: empty entity reference` |
+| Reference without `Refs` (`SerializeComponents`, `DecodeComponent` with nil) | `component game.Follow: $.Target: no Refs for entity reference` |
+| `Serialize`: reference outside `objs` | `component game.Follow: $.Target: reference to entity {7 1}, which is not one of the serialized objects` |
 | Unknown or unavailable prefab | `prefab "p.prefab.json": unknown prefab` (the source's error) |
 | Instance without a `PrefabSource` | `prefab "p.prefab.json": no PrefabSource set (see SetPrefabSource)` |
-| Instance `group:class` differs from the prefab's | `object game:Boss does not match prefab "p.prefab.json", which is game:Hero` |
+| Instance object key differs from the prefab's | `object game.Boss does not match prefab "p.prefab.json", which is game.Hero` |
 | Prefab file with no object | `prefab "p.prefab.json": no object` |
 | Prefab with several objects, one without `id` | `prefab "p.prefab.json": objects[1]: a prefab with several objects needs an "id" on each` |
 | Instance of a multi-object prefab without `id` | `objects[0]: instance of multi-object prefab "p.prefab.json" needs an "id"` |
 | `/` in an authored `id` | `objects[0]: id "a/b" contains "/", which is reserved for the parts of prefab instances` |
-| Prefab reference to an unknown object | `prefab "p.prefab.json": object "sword": component game:Follow: $.Target: unknown object id "nobody"` |
+| Prefab reference to an unknown object | `prefab "p.prefab.json": object "sword": component game.Follow: $.Target: unknown object id "nobody"` |
 | Variant adds an id the base has | `prefab "v.prefab.json": objects[1]: duplicate id "sword" (also in base "p.prefab.json")` |
 | `children` key that is no part | `objects[0]: children: prefab "p.prefab.json" has no object "x"` |
 | `children` key that is the root | `objects[0]: children: "knight" is the root of prefab "p.prefab.json"; override it with "components"` |
 | `children` value that is not an object or null | `objects[0]: children.sword: expected an object of components or null` |
 | Removed part still referenced | `objects[0]: children: removing "sword" leaves "glint" with a reference to it` |
-| Error in a part's components | `objects[0] part "sword": component gfx:Sprite: $.ID: ...` |
+| Error in a part's components | `objects[0] part "sword": component Sprite: $.ID: ...` |
 | `children` without `prefab` | `objects[0]: "children" needs a "prefab"` |
 | `Serialize`: part without its root | `objects[3]: part "sword" of prefab "p.prefab.json" has no root object "k1"` |
 | `Serialize`: part with the wrong ID | `objects[3]: part "sword" of prefab "p.prefab.json" needs the ID "<root ID>/sword", has "k1/axe"` |

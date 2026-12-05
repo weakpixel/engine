@@ -1,7 +1,7 @@
 package gfx
 
 // Transform and Sprite are authored as level data, so they are Game Object
-// components, and so are Animator, SoundEmitter and Particles (standalone components,
+// components, and so are Animator, SoundEmitter and ParticleEmitter (standalone components,
 // see components.go).
 // Label is a component of the Text object. DebugShape, ScreenSprite and ScreenNineSlice
 // are runtime-only.
@@ -69,7 +69,7 @@ type SoundSource struct {
 }
 
 // ParticleSource is a particle effect placed in the world: dust, embers,
-// sparks. Particles stays a standalone component too, so other objects
+// sparks. ParticleEmitter stays a standalone component too, so other objects
 // and prefabs can carry one.
 // +game:object
 type ParticleSource struct {
@@ -78,5 +78,5 @@ type ParticleSource struct {
 	Transform *Transform
 	// The effect to play.
 	// +game:component
-	Particles *Particles
+	Particles *ParticleEmitter
 }

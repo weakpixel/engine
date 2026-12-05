@@ -1,5 +1,3 @@
-// +game:group:name=room
-//
 // Package room moves the game between rooms: levels named by their base key
 // ("cave/cave": cave.level.json plus cave.tmj or cave.world, see
 // game.Engine.LoadLevelBase) entered through exits placed in the level

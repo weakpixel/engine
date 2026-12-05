@@ -92,7 +92,7 @@ type blocker struct {
 // Collider.Mask detects: colliders that are not sensors, tile grids, and
 // one-way colliders and grids from their blocking side. It moves along X
 // first, then Y, each axis stopping flush at the first blocker, so a
-// diagonal move into a wall slides along it. If e has a [Touching], it is
+// diagonal move into a wall slides along it. If e has a [Contacts], it is
 // written from the result.
 //
 // It finds the colliders through the World's collision Space and tests
@@ -101,7 +101,7 @@ type blocker struct {
 // moved more than 16 units since then can be missed. It works with only a
 // collision.System running. A mover that
 // ends on or less than one unit above a solid is OnGround even when the
-// move does not go down. A mover with a Touching that stands on a
+// move does not go down. A mover with a Contacts that stands on a
 // kinematic body is moved with it by the physics System. Blockers are
 // tested by their bounds; a circle mover moves as its bounds. Solids the
 // mover already overlaps by more than one unit do not block it; smaller
@@ -198,8 +198,8 @@ func MoveAndSlide(w *ecs.World, e ecs.Entity, delta gfx.Vec2, opts MoveOptions) 
 		}
 	}
 	t.Pos = t.Pos.Add(res.Moved)
-	if ts := ecs.GetCompOrNil[Touching](w, e); ts != nil {
-		*ts = Touching{OnGround: res.OnGround, OnCeiling: res.OnCeiling, OnWall: res.OnWall}
+	if ts := ecs.GetCompOrNil[Contacts](w, e); ts != nil {
+		*ts = Contacts{OnGround: res.OnGround, OnCeiling: res.OnCeiling, OnWall: res.OnWall}
 		if res.OnGround {
 			ts.Ground, ts.GroundNormal = ground, gfx.Vec2{Y: -1}
 		}

@@ -62,7 +62,7 @@ func (c objectComponent) Embedded() bool { return len(c.Via) > 0 }
 // component is a component type, shared by every object that uses it.
 type component struct {
 	Group, Name string
-	Key         string // "group:name", unique: used as title and anchor
+	Key         string // "Name" or "group.Name", unique: used as title and anchor
 	GoType      string
 	Doc         string // type doc
 	Type        string // one-line type, e.g. "object"
@@ -100,11 +100,11 @@ type godFile struct {
 	Objects    []god.Schema          `json:"objects"`
 }
 
-// key identifies the object, "group:class".
-func (o *object) key() string { return o.Group + ":" + o.Class }
+// key identifies the object: its class, or "group.class".
+func (o *object) key() string { return god.ComponentKey(o.Group, o.Class) }
 
 // loadDocument reads and merges the definition files. Components merge by
-// group:name and objects by group:class: identical definitions (docs
+// key and objects by key: identical definitions (docs
 // ignored) collapse into one, a different definition under the same key is
 // an error naming both files. All problems (unreadable file, bad JSON,
 // unsupported version, conflicts, unknown components) are reported together.

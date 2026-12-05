@@ -4,7 +4,6 @@
   "package": "github.com/weakpixel/engine/gfx",
   "components": [
     {
-      "group": "gfx",
       "name": "Animator",
       "doc": "Animator plays an animation clip on the entity's Sprite: the anim\npackage's AnimationSystem advances Time and writes Sprite.ID each tick.\n\nAnimator is a standalone Game Object component; objects opt in by marking\na field of this type as a component. Clip and Speed are authored data (Clip\nis an asset key such as \"chars/hero.aseprite.json#run\"); Time, Frame and\nDone are runtime state, in the schema but marked x-runtime, so they are\nnever serialized.\n\nRestart a clip by setting Clip to the new handle and zeroing Time, Frame\nand Done.",
       "goType": "github.com/weakpixel/engine/gfx.Animator",
@@ -46,7 +45,6 @@
       }
     },
     {
-      "group": "gfx",
       "name": "Label",
       "doc": "Label draws text at the entity's Transform in screen space.",
       "goType": "github.com/weakpixel/engine/gfx.Label",
@@ -95,7 +93,6 @@
       }
     },
     {
-      "group": "gfx",
       "name": "NineSlice",
       "doc": "NineSlice draws an image at any size without distorting its border: the\nfour corners keep their pixel size, the four edges stretch along one axis\nand the center stretches along both (or repeats, with Tile). The same\n24x24 panel image then serves a dialog, a button and a health-bar frame.\nResize a panel by writing Size; that never moves the entity between\narchetypes.\n\nZero values draw normally: a zero Size is the image's own size, a zero\nOrigin the top-left corner, a zero Tint white and zero Insets stretch the\nwhole image. Transform.Scale multiplies everything, corners included, and\nTransform.Rot rotates the panel around its origin. Insets that exceed the\nimage are clamped; when Size is smaller than the borders together, the\nborders shrink in proportion and the center is empty.\n\nInsets are measured on the frame as stored: use untrimmed art for\natlas frames.",
       "goType": "github.com/weakpixel/engine/gfx.NineSlice",
@@ -250,10 +247,9 @@
       }
     },
     {
-      "group": "gfx",
-      "name": "Particles",
-      "doc": "Particles plays a particle effect at the entity's Transform: the particles\npackage's System simulates it every tick and its Extract draws the\nparticles as batched sprites. The effect itself (image, colors, rate,\nlifetimes, speeds, shape, gravity) is an asset, an *.fx.json file; the\ncomponent holds its handle, as Animator holds a clip, plus the few things\nthat differ per placed instance. Particles are not entities; they live in\npools owned by the system, so thousands of them cost no archetype churn.\n\nThe Transform's Rot turns the emission direction, the spawn shape and the\nparticles' start rotation; its Scale stretches the spawn shape and the\nparticle size. Both apply when a particle spawns, not to live particles.\nAn effect that is still loading spawns nothing; editing its file restarts\nthe particles of every entity that plays it.\n\nAn effect may hold several emitters (up to fxfile.MaxEmitters, in package\nparticles/fxfile); they play together, and Layer, Stop, Seed and the\noverrides below apply to all of them.\n\nRandomness is deterministic: the same Seed (or entity) and inputs give\nthe same particles. Pool, Time, Live and Done are runtime state, never\nserialized. Restart a finished effect by zeroing Time and Done.",
-      "goType": "github.com/weakpixel/engine/gfx.Particles",
+      "name": "ParticleEmitter",
+      "doc": "ParticleEmitter plays a particle effect at the entity's Transform: the particles\npackage's System simulates it every tick and its Extract draws the\nparticles as batched sprites. The effect itself (image, colors, rate,\nlifetimes, speeds, shape, gravity) is an asset, an *.fx.json file; the\ncomponent holds its handle, as Animator holds a clip, plus the few things\nthat differ per placed instance. ParticleEmitter are not entities; they live in\npools owned by the system, so thousands of them cost no archetype churn.\n\nThe Transform's Rot turns the emission direction, the spawn shape and the\nparticles' start rotation; its Scale stretches the spawn shape and the\nparticle size. Both apply when a particle spawns, not to live particles.\nAn effect that is still loading spawns nothing; editing its file restarts\nthe particles of every entity that plays it.\n\nAn effect may hold several emitters (up to fxfile.MaxEmitters, in package\nparticles/fxfile); they play together, and Layer, Stop, Seed and the\noverrides below apply to all of them.\n\nRandomness is deterministic: the same Seed (or entity) and inputs give\nthe same particles. Pool, Time, Live and Done are runtime state, never\nserialized. Restart a finished effect by zeroing Time and Done.",
+      "goType": "github.com/weakpixel/engine/gfx.ParticleEmitter",
       "schema": {
         "type": "object",
         "properties": {
@@ -618,7 +614,6 @@
       }
     },
     {
-      "group": "gfx",
       "name": "PlayerSlot",
       "doc": "PlayerSlot says which input player controls the entity: the index of an\ninput.Player (Router.Player). Game systems read the player's State through\nit, so the same controller system drives every player's character.",
       "goType": "github.com/weakpixel/engine/gfx.PlayerSlot",
@@ -636,7 +631,6 @@
       }
     },
     {
-      "group": "gfx",
       "name": "SoundEmitter",
       "doc": "SoundEmitter plays a sound at the entity: the sound package's AudioSystem\nstarts it once the sound is loaded. A one-shot emitter starts once, sets\nDone, and plays to its end even if the entity is deleted; a looping one\nplays for as long as the entity has the component, and stops when the\nentity is deleted, the component removed or Done set.\nIf the entity has a Transform, the sound is panned (and, with a listener\nrange, attenuated) by its position relative to the sound.Listener.\n\nSound, Volume, Bus and Loop are authored data (Sound is an asset key such\nas \"sfx/waterfall.ogg\"); Voice and Done are runtime state, never\nserialized. Replay a one-shot emitter by zeroing Done.",
       "goType": "github.com/weakpixel/engine/gfx.SoundEmitter",
@@ -683,7 +677,6 @@
       }
     },
     {
-      "group": "gfx",
       "name": "Sprite",
       "doc": "Sprite draws an image at the entity's Transform.",
       "goType": "github.com/weakpixel/engine/gfx.Sprite",
@@ -804,7 +797,6 @@
       }
     },
     {
-      "group": "gfx",
       "name": "Transform",
       "doc": "Transform places an entity in the world.\n\nThe zero Scale means (1, 1), so a zero-valued Transform is valid, and so\nis a new one with only Pos set: it is drawn at Pos from its first frame.",
       "goType": "github.com/weakpixel/engine/gfx.Transform",
@@ -895,10 +887,9 @@
       }
     },
     {
-      "group": "gfx",
-      "name": "Unscaled",
-      "doc": "Unscaled marks an entity that keeps real time while the game clock is\nslowed down or stopped (Time.Scale): its sprite clip (Animator) and its\nparticles advance by Time.Unscaled instead of the scaled delta. Put it on\nthe entities of a pause menu that must keep moving while time stands. It\nhas no fields; the systems iterate marked entities in their own views, so\nit costs nothing per entity.",
-      "goType": "github.com/weakpixel/engine/gfx.Unscaled",
+      "name": "UnscaledTime",
+      "doc": "UnscaledTime marks an entity that keeps real time while the game clock is\nslowed down or stopped (Time.Scale): its sprite clip (Animator) and its\nparticles advance by Time.UnscaledTime instead of the scaled delta. Put it on\nthe entities of a pause menu that must keep moving while time stands. It\nhas no fields; the systems iterate marked entities in their own views, so\nit costs nothing per entity.",
+      "goType": "github.com/weakpixel/engine/gfx.UnscaledTime",
       "schema": {
         "type": "object"
       }
@@ -906,13 +897,12 @@
   ],
   "objects": [
     {
-      "group": "gfx",
       "class": "AnimatedVisual",
       "doc": "AnimatedVisual is a Visual that plays animation clips: the Game Object of\nan animated sprite. Animator stays a standalone component, so plain Visual\nobjects (and their serialized data) are unchanged.",
       "goType": "github.com/weakpixel/engine/gfx.AnimatedVisual",
       "components": [
         {
-          "component": "gfx:Transform",
+          "component": "Transform",
           "field": "Transform",
           "doc": "Where the entity is.",
           "embeddedVia": [
@@ -920,7 +910,7 @@
           ]
         },
         {
-          "component": "gfx:Sprite",
+          "component": "Sprite",
           "field": "Sprite",
           "doc": "How the entity looks.",
           "embeddedVia": [
@@ -928,97 +918,92 @@
           ]
         },
         {
-          "component": "gfx:Animator",
+          "component": "Animator",
           "field": "Animator",
           "doc": "Which clip plays and how fast."
         }
       ]
     },
     {
-      "group": "gfx",
       "class": "Panel",
       "doc": "Panel is a NineSlice placed by a Transform: the Game Object of a UI panel\nor frame that resizes without distorting its border.",
       "goType": "github.com/weakpixel/engine/gfx.Panel",
       "components": [
         {
-          "component": "gfx:Transform",
+          "component": "Transform",
           "field": "Transform",
           "doc": "Where the panel is."
         },
         {
-          "component": "gfx:NineSlice",
+          "component": "NineSlice",
           "field": "NineSlice",
           "doc": "The image, its insets and size."
         }
       ]
     },
     {
-      "group": "gfx",
       "class": "ParticleSource",
-      "doc": "ParticleSource is a particle effect placed in the world: dust, embers,\nsparks. Particles stays a standalone component too, so other objects\nand prefabs can carry one.",
+      "doc": "ParticleSource is a particle effect placed in the world: dust, embers,\nsparks. ParticleEmitter stays a standalone component too, so other objects\nand prefabs can carry one.",
       "goType": "github.com/weakpixel/engine/gfx.ParticleSource",
       "components": [
         {
-          "component": "gfx:Transform",
+          "component": "Transform",
           "field": "Transform",
           "doc": "Where the particles spawn."
         },
         {
-          "component": "gfx:Particles",
+          "component": "ParticleEmitter",
           "field": "Particles",
           "doc": "The effect to play."
         }
       ]
     },
     {
-      "group": "gfx",
       "class": "SoundSource",
       "doc": "SoundSource is a sound placed in the world: a waterfall loop, a one-shot\nstinger at a spot. SoundEmitter stays a standalone component too, so other\nobjects can carry one.",
       "goType": "github.com/weakpixel/engine/gfx.SoundSource",
       "components": [
         {
-          "component": "gfx:Transform",
+          "component": "Transform",
           "field": "Transform",
           "doc": "Where the sound is; it pans by this position."
         },
         {
-          "component": "gfx:SoundEmitter",
+          "component": "SoundEmitter",
           "field": "SoundEmitter",
           "doc": "What plays and how loud."
         }
       ]
     },
     {
-      "group": "gfx",
       "class": "Text",
       "doc": "Text is a Label placed by a Transform: the Game Object of a text entity.\nThe Label is drawn in screen space, so Transform.Pos is in logical pixels.",
       "goType": "github.com/weakpixel/engine/gfx.Text",
       "components": [
         {
-          "component": "gfx:Transform",
+          "component": "Transform",
           "field": "Transform",
           "doc": "Where the text is."
         },
         {
-          "component": "gfx:Label",
+          "component": "Label",
           "field": "Label",
           "doc": "The string and how it is drawn."
         }
       ]
     },
     {
-      "group": "gfx",
       "class": "Visual",
       "doc": "Visual is a positioned, drawn thing: the minimal Game Object of the\nrenderer. Game-specific objects embed it with +game:embed.",
       "goType": "github.com/weakpixel/engine/gfx.Visual",
       "components": [
         {
-          "component": "gfx:Transform",
+          "component": "Transform",
           "field": "Transform",
           "doc": "Where the entity is."
         },
         {
-          "component": "gfx:Sprite",
+          "component": "Sprite",
           "field": "Sprite",
           "doc": "How the entity looks."
         }

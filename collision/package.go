@@ -1,5 +1,3 @@
-// +game:group:name=collision
-//
 // Package collision finds overlapping colliders: an entity with a
 // gfx.Transform and a [Collider] (a shape, the layers it is on and the
 // layers it reacts to) is tested against the others every tick. The

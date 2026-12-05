@@ -18,9 +18,10 @@ import (
 // each component type once (its "components").
 type ComponentSchema struct {
 	// Group and Name identify the component type. Name defaults to the Go
-	// type name, Group to the declaring package's group (see the
-	// +game:component marker). Neither contains ':'.
-	Group string `json:"group"`
+	// type name; Group is the marker's group=, else the declaring package's
+	// +game:group:name, else empty (see the +game:component marker and
+	// [CheckKey] for the naming rule).
+	Group string `json:"group,omitempty"`
 	Name  string `json:"name"`
 
 	// Doc is the doc comment of the Go type. Documentation only.
@@ -40,10 +41,7 @@ type ComponentSchema struct {
 	Decode func(json.RawMessage) (any, error) `json:"-"`
 }
 
-// ComponentKey returns the key "group:name" of a component type.
-func ComponentKey(group, name string) string { return group + ":" + name }
-
-// Key returns the component's key "group:name".
+// Key returns the component's key: Name, or "Group.Name" (see [ComponentKey]).
 func (c ComponentSchema) Key() string { return ComponentKey(c.Group, c.Name) }
 
 var componentRegistry = struct {
@@ -57,19 +55,18 @@ var componentRegistry = struct {
 // registering an identical definition again is a no-op (Doc, schema
 // descriptions and Decode are not compared).
 //
-// Panics with "god: component without a group or name" if Group or Name
-// is empty, "god: component \"<key>\": group and name must not contain ':'",
-// "god: component \"<key>\" has no schema" or "... has no decoder" for a nil
-// Schema or Decode, and "god: component \"<key>\" registered twice with
-// different definitions" when the key is taken by a different type or
-// schema.
+// Panics with "god: component \"<key>\": <reason>" when the group or name
+// breaks the naming rule ([CheckKey]), "god: component \"<key>\" has no
+// schema" or "... has no decoder" for a nil Schema or Decode, "god: component
+// \"<key>\" is used by two Go types" (naming both and suggesting a group)
+// when the key is taken by a different Go type, and "god: component
+// \"<key>\" registered twice with different definitions" when it is taken
+// by the same type with a different schema.
 func RegisterComponent(c ComponentSchema) {
 	key := c.Key()
 	switch {
-	case c.Group == "" || c.Name == "":
-		panic(fmt.Sprintf("god: component without a group or name (%q)", key))
-	case strings.Contains(c.Group, ":") || strings.Contains(c.Name, ":"):
-		panic(fmt.Sprintf("god: component %q: group and name must not contain ':'", key))
+	case CheckKey(c.Group, c.Name) != "":
+		panic(fmt.Sprintf("god: component %q: %s", key, CheckKey(c.Group, c.Name)))
 	case c.Schema == nil:
 		panic(fmt.Sprintf("god: component %q has no schema", key))
 	case c.Decode == nil:
@@ -79,7 +76,10 @@ func RegisterComponent(c ComponentSchema) {
 	componentRegistry.Lock()
 	defer componentRegistry.Unlock()
 	if prev, exists := componentRegistry.byKey[key]; exists {
-		if prev.GoType != c.GoType || prev.RuntimeID != c.RuntimeID ||
+		if prev.GoType != c.GoType {
+			panic(fmt.Sprintf("god: component %q is used by two Go types, %s and %s; set a group on one of them (+game:group:name on its package or +game:component:group=...)", key, prev.GoType, c.GoType))
+		}
+		if prev.RuntimeID != c.RuntimeID ||
 			!reflect.DeepEqual(prev.Schema.WithoutDescriptions(), c.Schema.WithoutDescriptions()) {
 			panic(fmt.Sprintf("god: component %q registered twice with different definitions", key))
 		}
@@ -88,7 +88,8 @@ func RegisterComponent(c ComponentSchema) {
 	componentRegistry.byKey[key] = c
 }
 
-// LookupComponent returns the component type registered as group:name.
+// LookupComponent returns the component type registered as group and name
+// (group "" for an ungrouped type).
 func LookupComponent(group, name string) (ComponentSchema, bool) {
 	componentRegistry.RLock()
 	defer componentRegistry.RUnlock()

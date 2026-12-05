@@ -12,7 +12,7 @@ import (
 
 // scriptParamsMsg is the game's "scriptParams": the parameter schema of a
 // behavior script (script.ParamSchema), for the inspector's
-// script:Behavior.Params. Error is set when the script failed to load or
+// Script.Params. Error is set when the script failed to load or
 // compile, or some parameters could not be
 // described; Schema then holds those that could, or is nil.
 type scriptParamsMsg struct {
@@ -20,13 +20,13 @@ type scriptParamsMsg struct {
 	Path   string          `json:"path"`
 	Schema *god.TypeSchema `json:"schema,omitempty"`
 	// Refs describes the script's entity parameters
-	// (script:Behavior.Refs, script.RefSchema); nil with Schema.
+	// (Script.Refs, script.RefSchema); nil with Schema.
 	Refs  *god.TypeSchema `json:"refs,omitempty"`
 	Error string          `json:"error,omitempty"`
 }
 
 // behaviorKey is the component key of script.Behavior.
-const behaviorKey = "script:Behavior"
+const behaviorKey = "Script"
 
 // watchedScript is a script the host asked parameters for: the bridge
 // answers once it compiled, and again after every reload.
@@ -39,7 +39,7 @@ type watchedScript struct {
 
 // installScripts gives a game that did not install scripts by its first
 // tick (a prefab stage runs no game setup) a runtime, built from the
-// components the game registered: documents with a script:Behavior then
+// components the game registered: documents with a Script then
 // load (their script asset kind needs it) and the host can read the
 // scripts' parameters. A game that installs scripts must do it in its
 // setup, before the first tick.
@@ -93,14 +93,14 @@ func (b *Bridge) pollScripts() {
 }
 
 // paramSchema is the schema of parameter name of the script the behavior
-// of e runs, for a file dropped on script:Behavior.Params.<name>.
+// of e runs, for a file dropped on Script.Params.<name>.
 func (b *Bridge) paramSchema(e ecs.Entity, name string) (*god.TypeSchema, error) {
 	rt := script.Of(b.Engine().World())
 	beh := ecs.GetCompOrNil[script.Behavior](b.Engine().World(), e)
 	if rt == nil || beh == nil {
 		return nil, fmt.Errorf("the object has no behavior")
 	}
-	s, state := script.StoreOf(b.Engine().Assets()).Lookup(beh.Script)
+	s, state := script.StoreOf(b.Engine().Assets()).Lookup(beh.File)
 	if state != asset.Ready || s == nil {
 		return nil, fmt.Errorf("the behavior's script is not compiled")
 	}

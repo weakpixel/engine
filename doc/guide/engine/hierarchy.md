@@ -35,13 +35,13 @@ ecs.GetComp[hierarchy.Parent](w, sword).Local.Pos = gfx.Vec2{X: 8, Y: -4}
 
 ## Attach in a level
 
-`hierarchy:Parent` is a registered component, so any object of a GOD level or prefab can carry it ([extra components](../god/game-object-definition.md#extra-components)). `Entity` is an [entity reference](../god/game-object-definition.md): the `id` of an object of the same document. Children and parents may come in any order in the file.
+`Parent` is a registered component, so any object of a GOD level or prefab can carry it ([extra components](../god/game-object-definition.md#extra-components)). `Entity` is an [entity reference](../god/game-object-definition.md): the `id` of an object of the same document. Children and parents may come in any order in the file.
 
 ```json
-{"id":"sword","group":"gfx","class":"Visual","components":{
-  "gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-  "gfx:Sprite":{"ID":"items/sword.png","Layer":0,"...":"..."},
-  "hierarchy:Parent":{"Entity":"hero","Local":{"Pos":{"X":8,"Y":-4},"Rot":0,"Scale":{"X":0,"Y":0},
+{"id":"sword","class":"Visual","components":{
+  "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+  "Sprite":{"ID":"items/sword.png","Layer":0,"...":"..."},
+  "Parent":{"Entity":"hero","Local":{"Pos":{"X":8,"Y":-4},"Rot":0,"Scale":{"X":0,"Y":0},
     "PlaceMode":0,"LayerOffset":1,"LayerMode":0,"YSortSide":0}}}}
 ```
 
@@ -86,7 +86,7 @@ hierarchy.SetPlace(w, sword, hierarchy.PlaceRelative, false) // back to the hand
 
 ## Draw layer
 
-With the default `LayerRelative`, the layers of the child's `Sprite`, `NineSlice`, `Label` and `Particles` (whichever it has) are set to the parent's layer plus `LayerOffset`, so a sword with offset 1 draws just over the hero wherever the hero's layer is moved to. The base is the layer of the nearest ancestor with a drawn component (its `Sprite`, else `NineSlice`, `Label`, `Particles`), plus the offsets of the relative ancestors between them. An ancestor that draws nothing (an empty group) passes the base on, and a chain without any drawn ancestor has base 0. With `LayerAbsolute` the child's layers are left alone. The write is in place: no archetype move.
+With the default `LayerRelative`, the layers of the child's `Sprite`, `NineSlice`, `Label` and `ParticleEmitter` (whichever it has) are set to the parent's layer plus `LayerOffset`, so a sword with offset 1 draws just over the hero wherever the hero's layer is moved to. The base is the layer of the nearest ancestor with a drawn component (its `Sprite`, else `NineSlice`, `Label`, `ParticleEmitter`), plus the offsets of the relative ancestors between them. An ancestor that draws nothing (an empty group) passes the base on, and a chain without any drawn ancestor has base 0. With `LayerAbsolute` the child's layers are left alone. The write is in place: no archetype move.
 
 ## Y-sorted layers
 

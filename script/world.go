@@ -115,7 +115,7 @@ func (rt *Runtime) componentOf(v goscript.Value) (*structType, bool) {
 	return st, st != nil && st.comp
 }
 
-// componentIDs returns the component IDs of type values (comp.gfx.Sprite).
+// componentIDs returns the component IDs of type values (comp.Sprite).
 // first is the argument number of args[0], for messages.
 func (rt *Runtime) componentIDs(op string, args []goscript.Value, first int) ([]ecs.ComponentID, error) {
 	ids := make([]ecs.ComponentID, len(args))
@@ -133,7 +133,7 @@ func (rt *Runtime) componentIDs(op string, args []goscript.Value, first int) ([]
 func (rt *Runtime) componentID(v goscript.Value) (ecs.ComponentID, error) {
 	t, ok := goscript.TypeOf(v)
 	if !ok {
-		return 0, fmt.Errorf("want a component type such as comp.gfx.Sprite, got %s", kindName(v))
+		return 0, fmt.Errorf("want a component type such as comp.Sprite, got %s", kindName(v))
 	}
 	st := rt.byScriptType[t]
 	if st == nil || !st.comp {

@@ -20,7 +20,7 @@ type Unused struct {
 type A struct{ V int }
 type B struct{ V int }
 
-// C has an explicit identity: it is "named:Gamma" in data files.
+// C has an explicit identity: it is "named.Gamma" in data files.
 //
 // +game:component:group=named,name=Gamma
 type C struct{ V int }

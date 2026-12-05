@@ -32,7 +32,7 @@ func TestExtractItems(t *testing.T) {
 	spawnEmitter(w, fxfile.Emitter{
 		Burst: 3, Blend: gfx.BlendAdditive, Color: gfx.RGBA(255, 0, 0, 255),
 		Scale: 2, LifeMin: 10, LifeMax: 10,
-	}, gfx.Particles{Layer: 4})
+	}, gfx.ParticleEmitter{Layer: 4})
 	s.Run(ctx)
 	x.Run(ctx)
 	if q.Len() != 3 {

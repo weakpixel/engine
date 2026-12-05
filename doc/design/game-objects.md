@@ -51,15 +51,22 @@ Required component order in the template follows the field names, sorted; compon
 - **`+game:asset` and `+game:runtime` only on direct `json:"-"` fields of a component struct.**
   The schema is derived with `encoding/json` rules; marking a field that `encoding/json` would also serialize would give it two meanings.
   Handles are opaque at generation time: the generator can't import the engine, so it accepts any non-pointer struct and leaves the type check to the resolver.
-- **Components are global types named `group:name`.**
+- **Components are global types with one key.**
   Earlier, a component was named by its Go field name, local to its object; the same type then had as many names as fields, the GOD repeated its schema in every object, and docs, Lua and the editor had to guess which `Transform` was meant.
   Now the identity belongs to the type, declared once by the package that owns it (`+game:component:group,name` or the package group), so a foreign component has the same key in every package and file.
   The cost: data breaks when a type is renamed or regrouped (set `name=`/`group=` to keep the old key), no longer when a field is renamed.
   The field name stays as Go sugar and as `field` in the GOD, for docs.
-- **A used component needs an explicit group.**
-  The import-path fallback keeps unused types documentable, but an import path in a level file would tie data to the module layout, so the generator refuses it for any component an object uses.
-- **Identity is `group:class` for objects and `group:name` for components**, defaulting to package group and type name, overridable per type or per package, so moving a type between packages does not have to break saved data.
-  Groups and names are Go identifiers, so keys split on the one `:` and are valid Lua and file-name parts.
+- **No group by default.**
+  A key is the bare name (`Transform`, `Visual`) unless the type's marker or its package's `+game:group:name` sets a group, for the engine, games and libraries alike; it is then `group.Name`.
+  Level files and scripts read `Transform` and `e.Transform`, not a package prefix the reader has to know.
+  The cost is that two bare names can clash: the generator, `wpix doc` and `RegisterComponent` report it loudly, naming both Go types, and the fix is a group on one side.
+  So a library meant to be shared sets a package group, and a game may leave its own types bare.
+  Some engine types were renamed so their bare names say what they are (`PhysicsBody`, `Contacts`, `KinematicTarget`, `ParticleEmitter`, `UnscaledTime`, `SpawnPoint`, `RoomExit`, `SpeechVoice`, `ScriptData`, `Script`, the object `SpeechBox`); `name=` keeps a Go name short where the clear key would stutter (`physics.Body` is `PhysicsBody`).
+- **Keys use `.`, the same everywhere.**
+  GOD files, level files, the editor protocol, error paths and scripts all write `mylib.Health`, so a field path reads `mylib.Health.Pos.X` as in a script.
+  A group is a lower-case word like a Go package name (`[a-z][a-z0-9]*`) and a name starts upper case, so a key has at most one `.`, a group can never be confused with a component (`e.Transform` against `e.mylib.Health`), and upper-case bare keys sort before grouped ones.
+  Nothing is released, so keys changed from `group:Name` without compatibility code.
+- **Identity is `Class` or `group.Class` for objects and `Name` or `group.Name` for components**, defaulting to the package group (else none) and the type name, overridable per type or per package, so moving a type between packages does not have to break saved data.
 
 ## GOD versions
 
@@ -70,12 +77,12 @@ The version starts counting at the first release.
 ## One GOD per project
 
 `go generate` stays per package; `wpix doc` merges.
-Components merge by `group:name` and objects by `group:class`; identical definitions (docs ignored, as in `RegisterSchema`) collapse, so the self-contained package files (which repeat the foreign components they use) merge cleanly, and a different definition under one key is an error naming both files.
+Components and objects merge by key; identical definitions (docs ignored, as in `RegisterSchema`) collapse, so the self-contained package files (which repeat the foreign components they use) merge cleanly, and a different definition under one key is an error naming both files.
 `wpix doc --format god` writes the result (`god.out`), marked `"generator": "wpix doc"` so directory walks skip it instead of reading stale definitions back.
 
 ## `god` runtime
 
-- **Registries** of `ComponentSchema`s keyed by `group:name` and `Schema`s keyed by `group:class`.
+- **Registries** of `ComponentSchema`s and `Schema`s keyed by their keys.
   Registering the identical definition twice is a no-op; a different definition under the same key panics.
   Every instance-key path (`CheckComponents`, the codec errors, `Deserialize`/`Serialize`, prefab `Expand`/`Overrides`) uses `Component.Key()`.
 - **`TypeSchema.Validate` reports every violation** with a `$.path`, so an editor or a level loader can show all problems at once.

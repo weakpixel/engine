@@ -11,14 +11,14 @@ import (
 func TestHandleFields(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"a.gs": "var X = 1\n"})
 	h := Load(te.e.Assets().NewScope("t"), "a.gs")
-	a := te.w.NewEntity(Behavior{Script: h})
+	a := te.w.NewEntity(Behavior{File: h})
 	b := te.w.NewEntity(Behavior{})
 	m := te.load(t, `
-func read(e) { return e.script.Behavior.Script }
-func copy(a, b) { b.script.Behavior.Script = a.script.Behavior.Script }
-func same(a, b) { return a.script.Behavior.Script == b.script.Behavior.Script, b.script.Behavior.Script == nil }
-func clear(e) { e.script.Behavior.Script = nil }
-func wrong(e) { e.script.Behavior.Script = vec2(1, 2) }
+func read(e) { return e.Script.File }
+func copy(a, b) { b.Script.File = a.Script.File }
+func same(a, b) { return a.Script.File == b.Script.File, b.Script.File == nil }
+func clear(e) { e.Script.File = nil }
+func wrong(e) { e.Script.File = vec2(1, 2) }
 `)
 	ea, eb := te.entity(a), te.entity(b)
 	for _, tc := range []struct {
@@ -43,10 +43,10 @@ func wrong(e) { e.script.Behavior.Script = vec2(1, 2) }
 			}
 		})
 	}
-	if got := te.w.GetCompOrNil(b, CID_Behavior).(*Behavior).Script; !got.IsZero() {
+	if got := te.w.GetCompOrNil(b, CID_Behavior).(*Behavior).File; !got.IsZero() {
 		t.Errorf("cleared handle %v", got)
 	}
-	if _, err := te.call(t, m, "wrong", ea); err == nil || !strings.Contains(err.Error(), "cannot use Vec2 as Script in field comp.script.Behavior.Script") {
+	if _, err := te.call(t, m, "wrong", ea); err == nil || !strings.Contains(err.Error(), "cannot use Vec2 as Script in field comp.Script.File") {
 		t.Fatalf("wrong type: %v", err)
 	}
 }

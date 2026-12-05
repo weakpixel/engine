@@ -21,12 +21,12 @@ e.AddRunner(game.StageSimulate, script.System("systems/movement.gs"))
 var speed = 60.0
 
 func Init() {
-	world.Spawn(comp.gfx.Transform{Pos: vec2(10, 20)}, comp.game.Velocity{V: vec2(1, 0)})
+	world.Spawn(comp.Transform{Pos: vec2(10, 20)}, comp.game.Velocity{V: vec2(1, 0)})
 }
 
 func Update(dt) {
-	for e := range world.Query(comp.gfx.Transform, comp.game.Velocity) {
-		e.gfx.Transform.Pos += e.game.Velocity.V * dt * speed
+	for e := range world.Query(comp.Transform, comp.game.Velocity) {
+		e.Transform.Pos += e.game.Velocity.V * dt * speed
 	}
 }
 ```
@@ -42,10 +42,10 @@ The system follows the run controls like any game system: scene covering, `Hold`
 
 ## Behaviors
 
-A behavior is a script that runs for one entity. The entity names it with a `script:Behavior` component, usually set on a prefab or a level object in the editor:
+A behavior is a script that runs for one entity. The entity names it with a `Script` component, usually set on a prefab or a level object in the editor:
 
 ```json
-"script:Behavior": {"Script": "enemies/bat.gs", "Params": {"Speed": 60}}
+"Script": {"File": "enemies/bat.gs", "Params": {"Speed": 60}}
 ```
 
 ```go
@@ -57,11 +57,11 @@ var live = 0 // lowercase: shared by every bat
 
 func Spawn(self) {
 	live++
-	self.script.Bag["home"] = self.gfx.Transform.Pos
+	self.ScriptData["home"] = self.Transform.Pos
 }
 
 func Update(self, dt) {
-	self.gfx.Transform.Pos.X += Speed * dt
+	self.Transform.Pos.X += Speed * dt
 }
 
 func Enter(self, other) { // collision.Enter
@@ -120,23 +120,23 @@ Problems with parameters are asset errors: they go to `game.Config.OnAssetError`
 
 ### In the editor
 
-The level editor shows a `script:Behavior`'s parameters as fields of `Params`, with the script's defaults and the marker's hints: a slider for a number with `min` and `max`, a list for an enum, a picker for a color, a file field for an asset. Entity parameters show as entity fields of `Refs` (`script.RefSchema`), and renaming an object updates them. A value set back to the default is removed from `Params`, and a prefab instance writes only the parameters it changes. The game computes the schema (`Runtime.ParamsOf`, `script.ParamSchema`), so the editor reads a script as the runtime does; editing the script updates the fields. The editor build installs scripts itself when the game has not ([editor protocol](../../design/editor-protocol.md)), so install them in the game's setup if it uses them.
+The level editor shows a `Script`'s parameters as fields of `Params`, with the script's defaults and the marker's hints: a slider for a number with `min` and `max`, a list for an enum, a picker for a color, a file field for an asset. Entity parameters show as entity fields of `Refs` (`script.RefSchema`), and renaming an object updates them. A value set back to the default is removed from `Params`, and a prefab instance writes only the parameters it changes. The game computes the schema (`Runtime.ParamsOf`, `script.ParamSchema`), so the editor reads a script as the runtime does; editing the script updates the fields. The editor build installs scripts itself when the game has not ([editor protocol](../../design/editor-protocol.md)), so install them in the game's setup if it uses them.
 
 ## Data bags
 
-A bag is a dict of script values: `e.script.Bag` holds one entity's, `world.script.Bag` data that scripts share. Use them for data with no component: an AI blackboard that a behavior and a director system both read, a script struct tied to an entity.
+A bag is a dict of script values: `e.ScriptData` holds one entity's, `res.ScriptData` data that scripts share. Use them for data with no component: an AI blackboard that a behavior and a director system both read, a script struct tied to an entity.
 
 ```go
-self.script.Bag["hits"] = 0 // adds the bag on first use
-bag := self.script.Bag
+self.ScriptData["hits"] = 0 // adds the bag on first use
+bag := self.ScriptData
 bag["hits"]++
-world.script.Bag["quest"] = 2
-e.script.Bag = dict{"state": "patrol"} // replaces the dict
+res.ScriptData["quest"] = 2 // the shared bag: change its dict, never replace it
+e.ScriptData = dict{"state": "patrol"} // replaces the dict
 ```
 
-- `e.script.Bag` on an entity without a bag creates an empty dict and queues adding the `script:Bag` component; until the stage ends, every `e.script.Bag` of that entity returns the same dict.
-- In GOD files a bag is a JSON object of plain data, the initial values: `"script:Bag": {"hits": 0, "path": [1, 2]}`. Whole numbers load as ints, other numbers as floats, arrays as lists, objects as dicts.
-- A bag may hold entities: in GOD files `{"$entity": "boss"}`, the id of another object of the same document, mapped like an entity field (renames and prefab ids included). Outside a document (`json.Marshal` of a `script.Bag`) an entity is `{"$entity": {"ID": 3, "Generation": 1}}`; the entities of a decoded bag become script values when a script first reads the bag.
+- `e.ScriptData` on an entity without a bag creates an empty dict and queues adding the `ScriptData` component; until the stage ends, every `e.ScriptData` of that entity returns the same dict.
+- In GOD files a bag is a JSON object of plain data, the initial values: `"ScriptData": {"hits": 0, "path": [1, 2]}`. Whole numbers load as ints, other numbers as floats, arrays as lists, objects as dicts.
+- A bag may hold entities: in GOD files `{"$entity": "boss"}`, the id of another object of the same document, mapped like an entity field (renames and prefab ids included). Outside a document (`json.Marshal` of a `script.Data`) an entity is `{"$entity": {"ID": 3, "Generation": 1}}`; the entities of a decoded bag become script values when a script first reads the bag.
 - At run time a bag holds any script value. Saving it (`json.Marshal`, `god.Serialize`) fails on a value that is not plain data or an entity (a function, a struct, a `Vec2`), naming its path (`bag.brain.f`); saving an entity that is no object of the document fails too.
 - A bag lookup is a dict lookup by string: fine for events and bookkeeping, slower than a component or a parameter in a loop over many entities.
 
@@ -155,20 +155,20 @@ e.script.Bag = dict{"state": "patrol"} // replaces the dict
 
 ## Components
 
-An entity has no methods. Its components are `e.group.Name`, the component's GOD key `group:Name` written as a selector. Outside an entity, a component type is `comp.group.Name`: the root `comp` keeps component groups, which any package can add, apart from the API namespaces (`input`, `math`, `game.AddScore`) and the script's own names.
+An entity has no methods. Its components are `e.Name`, the component's GOD key written as a selector: `e.Transform` for a component without a group, `e.mylib.Health` for one whose package or type sets the group `mylib` ([identity](../god/game-object-definition.md#identity)). Outside an entity, a component type is `comp.Name` (`comp.mylib.Health`): the root `comp` keeps component names and groups, which any package can add, apart from the API namespaces (`input`, `math`, `game.AddScore`) and the script's own names.
 
 ```go
-t := e.gfx.Transform     // a reference into the World: nil when absent
+t := e.Transform     // a reference into the World: nil when absent
 t.Pos.X += 1             // writes the component in place
 if e.game.Key != nil { ... }
 e.game.Weapon = comp.game.Weapon{Ammo: 30} // adds or replaces, queued
 world.Remove(e, comp.game.Frozen)          // removes, queued
 ```
 
-- Reading `e.group.Name` returns a reference to the component in ECS memory. Reading and writing its fields is direct: no copy, no allocation. Nested structs are references too (`e.game.Hitbox.Box.Min.X = 2`).
+- Reading `e.Name` returns a reference to the component in ECS memory. Reading and writing its fields is direct: no copy, no allocation. Nested structs are references too (`e.game.Hitbox.Box.Min.X = 2`).
 - Assigning a value (`e.g.N = comp.g.N{...}` or another entity's component) copies it now and queues `SetComp` on the stage's commands, like `ctx.Commands`: the change applies after the stage. Assigning `nil` is an error: use `world.Remove`.
-- A script struct field named like a component group (`gfx`, `game`, `physics`, ...) is a compile error, so `x.gfx.Transform` always means a component. Variables, parameters and functions may use group names. A component name that does not exist is a compile error, and the bare `gfx.Transform` of a type fails with `undefined: gfx (did you mean comp.gfx.Transform?)`.
-- Go syntax has no three-part type, so a component type is not a type annotation (`var t comp.gfx.Transform` does not parse): leave such vars unannotated.
+- A script struct field named like a component group (`game`, `mylib`, ...) is a compile error, so `x.mylib.Health` always means a component. Variables, parameters and functions may use group names. A component name that does not exist is a compile error, and a type without its root fails with a hint: `undefined: Transform (did you mean comp.Transform?)`.
+- A component without a group can be a type annotation (`var t comp.Transform`). Go syntax has no three-part type, so a grouped one cannot (`var h comp.mylib.Health` does not parse): leave such vars unannotated.
 - References are valid for the script call that read them. A reference kept in a top-level var and used in a later tick fails with `stale reference to <type>`, because the ECS may have moved the row; keep the entity instead.
 - Field types scripts reach: bool, ints, uints, floats, string, `Vec2`, `Color`, `Entity`, asset handles and nested structs. Other fields (slices, maps, pointers) fail with `field T.F (<type>) is not reachable from scripts`.
 
@@ -176,22 +176,24 @@ A component literal `comp.g.N{A: 1}` names its fields; omitted fields are zero. 
 
 ## Resources
 
-`world.group.Name` is the ECS resource registered with `script.RegisterResource[T](group, name)` before `Install`. Registering makes the type known to scripts; it does not add the resource, which the game sets and removes as it likes. The resource's type is `res.group.Name`, under its own root because a resource is not a component:
+`res.Name` is the ECS resource registered with `script.RegisterResource[T](group, name)` before `Install` (`res.group.Name` when `group` is not empty). Registering makes the type known to scripts; it does not add the resource, which Go sets and removes as it likes.
 
 ```go
 // Go, before script.Install:
-script.RegisterResource[Settings]("game", "Settings")
+script.RegisterResource[Settings]("", "Settings")
 ```
 
 ```go
 // script:
-if s := world.game.Settings; s != nil {
-	s.Level++                 // writes the resource
+if s := res.Settings; s != nil {
+	s.Level++ // writes the resource
 }
-world.game.Settings = res.game.Settings{Level: 1} // replaces it now (ecs.SetResource)
+res.Settings.Lives = 3 // fails at run time when the resource is not set
 ```
 
-A missing resource reads as `nil`. A Go type registered as both a component and a resource keeps its `comp.` name. References to resources follow the same one-call rule as components.
+- A resource is read-only for scripts: they read and write its fields, but never create, replace or remove it. `res.Settings = x` is a compile error (`cannot assign to res.Settings (read-only)`), and a script never names a resource's type, so there are no resource literals. To reset one, write its fields or call an exported Go function.
+- A missing resource reads as `nil`. References to resources follow the same one-call rule as components.
+- `world` has no resources, only the methods below. `Get` and `Set` are reserved resource names.
 
 ## World
 
@@ -199,20 +201,19 @@ A missing resource reads as `nil`. A Go type registered as both a component and 
 | --- | --- |
 | `world.Spawn(values...)` | Queues a new entity with the given components (literals or references, copied now), makes the system's scene own it, like `ctx.Spawn`, and returns it. The entity exists after the stage: until then its components can be assigned (queued after the spawn) but reading one fails with `entity ... is spawned at the end of the stage`. |
 | `world.Despawn(e)` | Queues deleting `e`; a dead entity is ignored when the commands apply. |
-| `world.Remove(e, types...)` | Queues removing components: `world.Remove(e, comp.game.Frozen, comp.gfx.Sprite)`. |
+| `world.Remove(e, types...)` | Queues removing components: `world.Remove(e, comp.game.Frozen, comp.Sprite)`. |
 | `world.Alive(e)` | Reports whether `e` is live; `nil` is not. |
 | `world.Query(types...)` | A query over the entities that have every listed component. |
-| `world.script.Bag` | The shared [data bag](#data-bags). |
 
 ## Queries
 
 ```go
-for e := range world.Query(comp.gfx.Transform, comp.game.Enemy).Without(comp.game.Frozen) {
-	e.gfx.Transform.Pos.Y += 1
+for e := range world.Query(comp.Transform, comp.game.Enemy).Without(comp.game.Frozen) {
+	e.Transform.Pos.Y += 1
 }
 ```
 
-- The loop yields the entity; read its components with `e.group.Name`.
+- The loop yields the entity; read its components with `e.Name`.
 - `.With(types...)` adds required components, `.Without(types...)` excludes components. At most 8 of each.
 - A query is built once per runtime and cached by its component sets, so writing `world.Query(...)` inline in `Update` costs a map lookup and nothing else after the first tick. The order of the types does not matter.
 - Structural changes inside the loop (`Spawn`, `Despawn`, adding or removing components) are queued, so the loop never sees them.
@@ -239,9 +240,9 @@ func Update(self, dt) {
 	if input.Player(0).JustPressed("jump") {
 		sound.Play("sfx/jump.wav")
 		camera.AddTrauma(0.2)
-		prefab.Spawn("global/prefabs/dust.prefab.json", comp.gfx.Transform{Pos: self.gfx.Transform.Pos})
+		prefab.Spawn("global/prefabs/dust.prefab.json", comp.Transform{Pos: self.Transform.Pos})
 	}
-	self.gfx.Transform.Pos.X = math.Clamp(self.gfx.Transform.Pos.X, 0, 320)
+	self.Transform.Pos.X = math.Clamp(self.Transform.Pos.X, 0, 320)
 }
 ```
 
@@ -289,9 +290,10 @@ game.AddScore(10)
 | --- | --- |
 | `script: Install called twice for this Engine` | A second `Install` on the same Engine. |
 | `script: Install was not called for this Engine` | A `script.System` or `script.Behaviors` added to an Engine without a runtime, when the runner is set up. |
-| `script: resource group and name must be identifiers` | `RegisterResource` with an empty or invalid group or name. |
+| `script: resource <key>: <reason>` | `RegisterResource` with a group that is not a lower-case word or a name that does not start upper case. |
+| `script: resource name <name> is reserved` | `RegisterResource` with the name `Get` or `Set`. |
 | `script: resource type must be a struct` | `RegisterResource` with a non-struct `T`. |
-| `script: resource <group:name> registered twice with different types` | Two `RegisterResource` calls for the same key with different types. |
+| `script: resource <key> registered twice with different types` | Two `RegisterResource` calls for the same key with different types. |
 
 ## Not built yet
 

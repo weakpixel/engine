@@ -61,7 +61,7 @@ func fixture() fstest.MapFS {
 		"global/sfx/hit.wav":             f("wav"),
 		"forest/forest.tmj":              f(`{"tilesets": [{"firstgid": 1, "source": "../trees/trees.tsj"}], "layers": [{"image": "bg.png"}]}`),
 		"forest/bg.png":                  f("png"),
-		"forest/forest.level.json":       f(`{"objects": [{"components": {"gfx:Animator": {"Clip": "global/hero/hero.anim.json#idle"}}}]}`),
+		"forest/forest.level.json":       f(`{"objects": [{"components": {"Animator": {"Clip": "global/hero/hero.anim.json#idle"}}}]}`),
 		"forest/music/theme.ogg":         f("ogg"),
 		"cave/cave.tmj":                  f(`{"layers": [{"image": "../forest/bg.png"}, {"image": "Rock.png"}]}`),
 		"cave/rock.png":                  f("png"),

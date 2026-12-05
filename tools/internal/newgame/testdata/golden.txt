@@ -126,7 +126,7 @@ make test     # the game's tests, without a window
 | --- | --- |
 | `make run` | The game in a window, with the assets embedded in the binary |
 | `make dev` | The game reading `assets/` from disk: files you save reload while it runs |
-| `make generate` | `go generate ./...`: Game Object code (`game/zz__gen.go`) and the GOD file (`build/god/mygame.god.json`) from the `+game` markers. Run it after changing a component |
+| `make generate` | `go generate ./...`: Game Object code (`game/zz__gen.go`) and the GOD file (`build/god/game.god.json`) from the `+game` markers. Run it after changing a component |
 | `make test` | `go test ./...`, then the editor build's test (`go test -tags editor .`) |
 | `make check` | Checks the asset library: file names, groups and broken references |
 | `make doc` | The merged GOD (`build/god/project.god.json`) and HTML docs of the Game Objects (`build/god-doc/`) |
@@ -219,11 +219,10 @@ func gameAssets() (fs.FS, error) { return fs.Sub(assets, "assets") }
   "objects": [
     {
       "id": "player",
-      "group": "mygame",
       "class": "Player",
       "components": {
-        "gfx:Transform": {},
-        "gfx:Sprite": {
+        "Transform": {},
+        "Sprite": {
           "ID": "global/sprites/player.png",
           "Layer": 1,
           "Origin": {
@@ -231,7 +230,7 @@ func gameAssets() (fs.FS, error) { return fs.Sub(assets, "assets") }
             "Y": 0.5
           }
         },
-        "mygame:PlayerControl": {
+        "PlayerControl": {
           "Speed": 60,
           "RunSpeed": 120
         }
@@ -418,8 +417,6 @@ type Player struct {
 	Control *PlayerControl
 }
 -- game/game.go --
-// +game:group:name=mygame
-//
 // Package game is the game: its components and Game Objects, its systems and
 // its input actions. The main package only opens a window around it, and the
 // editor build (editor.go) runs the same systems inside the VSCode level
@@ -438,7 +435,7 @@ import (
 )
 
 // go generate writes zz__gen.go (the typed views of the Game Objects in
-// components.go) and the GOD file god/mygame.god.json, which the level
+// components.go) and the GOD file god/game.god.json, which the level
 // editor reads.
 //go:generate go tool wpix gen
 

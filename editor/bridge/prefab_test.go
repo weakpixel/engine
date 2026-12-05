@@ -12,9 +12,9 @@ import (
 	"github.com/weakpixel/engine/input"
 )
 
-const boxPrefab = `{"objects":[{"id":"box","group":"gfx","class":"Visual","components":{` +
-	`"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
-	`"gfx:Sprite":{"ID":"box.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
+const boxPrefab = `{"objects":[{"id":"box","class":"Visual","components":{` +
+	`"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+	`"Sprite":{"ID":"box.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 
 // until runs ticks until cond holds, at most 60. The fixture loads assets
 // inline, so a prefab is ready after a few ticks.
@@ -35,7 +35,7 @@ func (f *fixture) until(cond func() bool) {
 func TestPrefabInstances(t *testing.T) {
 	files := fstest.MapFS{"box.prefab.json": {Data: []byte(boxPrefab)}}
 	f := newFixtureFiles(t, files)
-	inst := `{"id":"p1","prefab":"box.prefab.json","components":{"gfx:Transform":{"Pos":{"X":5}}}}`
+	inst := `{"id":"p1","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":5}}}}`
 	f.recv(documentMsg(inst))
 	var applied []map[string]any
 	f.until(func() bool { applied = append(applied, f.host.take("applied")...); return len(applied) > 0 })
@@ -83,7 +83,7 @@ func TestPrefabInstances(t *testing.T) {
 		t.Fatalf("created %v", obj)
 	}
 	// Only the coordinates that differ from the prefab's (0) are written.
-	tr, _ := obj["components"].(map[string]any)["gfx:Transform"].(map[string]any)
+	tr, _ := obj["components"].(map[string]any)["Transform"].(map[string]any)
 	for _, field := range []string{"Pos"} {
 		v, _ := tr[field].(map[string]any)
 		x, _ := v["X"].(float64)
@@ -110,8 +110,8 @@ func TestPrefabInstances(t *testing.T) {
 	}
 
 	// A broken instance is reported once the prefab is known.
-	f.recv(documentMsg(`{"id":"p1","prefab":"box.prefab.json","components":{"gfx:Sprite":{"Layer":"x"}}}`))
-	if applied := f.host.take("applied"); len(applied) != 1 || !strings.Contains(applied[0]["error"].(string), "objects[0] (p1): gfx:Sprite: $.Layer: expected integer") {
+	f.recv(documentMsg(`{"id":"p1","prefab":"box.prefab.json","components":{"Sprite":{"Layer":"x"}}}`))
+	if applied := f.host.take("applied"); len(applied) != 1 || !strings.Contains(applied[0]["error"].(string), "objects[0] (p1): Sprite: $.Layer: expected integer") {
 		t.Fatalf("applied = %v", applied)
 	}
 	f.recv(documentMsg(`{"id":"p1","prefab":"missing.prefab.json"}`))

@@ -167,7 +167,8 @@ func writeScript(out output) error {
 	return writeFile(filepath.Join(out.Dir, scriptOutputName), out.Script)
 }
 
-// writeSpecs writes the GOD of out to <specs>/<group>.god.json. The file
+// writeSpecs writes the GOD of out to <specs>/<group>.god.json (the package
+// name for a package without a group). The file
 // must be free or already belong to out's package: two packages with the
 // same group would silently overwrite each other's GOD. Files the package
 // wrote under another name (its group changed) are removed.
@@ -175,7 +176,7 @@ func writeSpecs(specs string, out output) error {
 	name := out.Group + specSuffix
 	path := filepath.Join(specs, name)
 	if pkg, ok := specPackage(path); ok && pkg != out.PkgPath {
-		return fmt.Errorf("%s is generated from package %s; package %s has the same group %q; set +game:group:name",
+		return fmt.Errorf("%s is generated from package %s; package %s has the same group or package name %q; set +game:group:name on one of them",
 			path, pkg, out.PkgPath, out.Group)
 	}
 	if err := removeSpecs(specs, out.PkgPath, name); err != nil {

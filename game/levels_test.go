@@ -15,7 +15,7 @@ import (
 	"github.com/weakpixel/engine/tilemap"
 )
 
-const visualDoc = `{"objects":[{"group":"gfx","class":"Visual","components":{"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},"gfx:Sprite":{"ID":"","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
+const visualDoc = `{"objects":[{"class":"Visual","components":{"Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},"Sprite":{"ID":"","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 
 func TestLoadLevelData(t *testing.T) {
 	e := New(Config{NoAudio: true, InlineAssets: true}) // no FS: the document comes from memory
@@ -30,8 +30,8 @@ func TestLoadLevelData(t *testing.T) {
 		t.Fatalf("path=%q objects=%d entities=%d", l.Path(), len(l.Objects()), count(view))
 	}
 
-	if _, err := e.LoadLevelData("bad.json", []byte(`{"objects":[{"group":"gfx","class":"Nope","components":{}}]}`)); err == nil ||
-		!strings.Contains(err.Error(), `game: LoadLevel "bad.json": objects[0]: unknown object gfx:Nope`) {
+	if _, err := e.LoadLevelData("bad.json", []byte(`{"objects":[{"class":"Nope","components":{}}]}`)); err == nil ||
+		!strings.Contains(err.Error(), `game: LoadLevel "bad.json": objects[0]: unknown object Nope`) {
 		t.Fatalf("invalid document: %v", err)
 	}
 	if count(view) != 1 {

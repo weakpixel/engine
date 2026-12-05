@@ -9,12 +9,12 @@ The levels hold the door and the spawn points as Game Objects, so you place them
 ```json
 {
   "objects": [
-    { "id": "start", "group": "room", "class": "SpawnPoint", "components": {
-        "gfx:Transform": { "Pos": { "X": 60, "Y": 10 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
-        "room:Spawn": { "Name": "start" } } },
-    { "id": "cave-door", "group": "room", "class": "ExitArea", "components": {
-        "gfx:Transform": { "Pos": { "X": 100, "Y": 0 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
-        "room:Exit": { "Target": "cave/cave", "Spawn": "from-start", "Size": { "X": 16, "Y": 32 },
+    { "id": "start", "class": "SpawnPoint", "components": {
+        "Transform": { "Pos": { "X": 60, "Y": 10 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
+        "SpawnPoint": { "Name": "start" } } },
+    { "id": "cave-door", "class": "ExitArea", "components": {
+        "Transform": { "Pos": { "X": 100, "Y": 0 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
+        "RoomExit": { "Target": "cave/cave", "Spawn": "from-start", "Size": { "X": 16, "Y": 32 },
                        "Trigger": 0, "Action": "", "Transition": "fade" } } }
   ]
 }
@@ -25,9 +25,9 @@ In `cave/cave.level.json`:
 ```json
 {
   "objects": [
-    { "id": "from-start", "group": "room", "class": "SpawnPoint", "components": {
-        "gfx:Transform": { "Pos": { "X": 40, "Y": 200 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
-        "room:Spawn": { "Name": "from-start" } } }
+    { "id": "from-start", "class": "SpawnPoint", "components": {
+        "Transform": { "Pos": { "X": 40, "Y": 200 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
+        "SpawnPoint": { "Name": "from-start" } } }
   ]
 }
 ```

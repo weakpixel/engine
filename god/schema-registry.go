@@ -21,11 +21,11 @@ import (
 // how the object uses it.
 //
 // In JSON (the GOD and the editor protocol) the identity is one key,
-// "component": "group:name"; Schema is left out when nil, as in the object
+// "component": "Name" or "group.Name"; Schema is left out when nil, as in the object
 // entries of a GOD file, where each component schema appears once at the
 // top level.
 type Component struct {
-	// Group and Name identify the component type. Key() ("group:name") is
+	// Group and Name identify the component type. Key() (Name or "group.Name") is
 	// the key of the component in JSON instances.
 	Group string `json:"-"`
 	Name  string `json:"-"`
@@ -63,11 +63,11 @@ type Component struct {
 	Decode func(json.RawMessage) (any, error) `json:"-"`
 }
 
-// Key returns the component's key "group:name", which names it in JSON
+// Key returns the component's key "Name" or "group.Name", which names it in JSON
 // instances, prefab overrides and error messages.
 func (c Component) Key() string { return ComponentKey(c.Group, c.Name) }
 
-// MarshalJSON writes the component with its identity as "component": "group:name".
+// MarshalJSON writes the component with its identity as "component": "Name" or "group.Name".
 func (c Component) MarshalJSON() ([]byte, error) {
 	type plain Component // drops the methods, so this does not recurse
 	return json.Marshal(struct {
@@ -86,9 +86,9 @@ func (c *Component) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
 	}
-	group, name, ok := strings.Cut(v.Component, ":")
-	if !ok {
-		return fmt.Errorf("component key %q is not group:name", v.Component)
+	group, name := SplitKey(v.Component)
+	if msg := CheckKey(group, name); msg != "" {
+		return fmt.Errorf("component key %q: %s", v.Component, msg)
 	}
 	c.Group, c.Name = group, name
 	return nil
@@ -121,19 +121,23 @@ var registry = struct {
 	classIndex map[string]uint32
 }{schemas: map[string]Schema{}, classIndex: map[string]uint32{}}
 
-// RegisterSchema registers a game object schema under its key. It panics if a
-// component has an empty group or name, a duplicate key, a nil Schema or
+// RegisterSchema registers a game object schema under its key. It panics if
+// the schema's or a component's group or name breaks the naming rule
+// ([CheckKey]), a component has a duplicate key, a nil Schema or
 // Decode, or is both Readonly and Optional, and if the key is already
 // registered with a different definition (registering an identical one again
 // is a no-op; Decode is not compared).
 func RegisterSchema(s Schema) {
 	key := s.Key()
+	if msg := CheckKey(s.Group, s.Class); msg != "" {
+		panic(fmt.Sprintf("god: schema %q: %s", key, msg))
+	}
 	seen := make(map[string]bool, len(s.Components))
 	for _, c := range s.Components {
 		ck := c.Key()
 		switch {
-		case c.Group == "" || c.Name == "":
-			panic(fmt.Sprintf("god: schema %s has a component without a group or name", key))
+		case CheckKey(c.Group, c.Name) != "":
+			panic(fmt.Sprintf("god: schema %s component %q: %s", key, ck, CheckKey(c.Group, c.Name)))
 		case seen[ck]:
 			panic(fmt.Sprintf("god: schema %s has duplicate component %s", key, ck))
 		case c.Schema == nil:
@@ -194,7 +198,7 @@ func Schemas() iter.Seq[Schema] {
 	}
 }
 
-// Object pairs an object's identity (group:class) with the entity that holds
+// Object pairs an object's identity (its object key) with the entity that holds
 // its components. Deserialize returns these in document order; passing the
 // result straight to Serialize writes back the same document shape.
 type Object struct {
@@ -232,7 +236,7 @@ type instance struct {
 
 // Deserialize reads a JSON document of the form
 //
-//	{"objects": [{"id": "hero", "group": "g", "class": "c", "components": {"g:Comp": {...}}}, ...]}
+//	{"objects": [{"id": "hero", "group": "g", "class": "c", "components": {"g.Comp": {...}}}, ...]}
 //
 // and creates one entity per object in world, with the object's components
 // and its [ObjectClass] tag. "id" is optional and must be unique; component
@@ -434,7 +438,7 @@ func decodeInstance(world *ecs.World, s Schema, obj instance, refs Refs) ([]any,
 // argument order — the inverse of Deserialize. Each object gets the
 // components of its class the entity has, plus every other registered
 // component type it has; optional components it lacks are left out; a missing required component or an
-// unregistered group:class is an error, prefixed with the object's index
+// unregistered key (Class or group.Class) is an error, prefixed with the object's index
 // ("objects[i]: ..."). The whole document is built before anything is
 // written, so on error nothing reaches w.
 //
@@ -600,8 +604,8 @@ func (r *serializeRefs) RefEntity(string) (ecs.Entity, error) {
 }
 
 // SerializeComponents returns the JSON `components` object of e (a map of
-// component key "group:name" to its JSON value), as described by the schema registered
-// as group:class. Optional components e lacks are left out; a missing
+// component key "Name" or "group.Name" to its JSON value), as described by the schema registered
+// as key (Class or group.Class). Optional components e lacks are left out; a missing
 // required component is an error. Use it to embed object data in your own
 // file format. It has no document, so a non-zero entity reference is an
 // error ("no Refs for entity reference"); use [EncodeComponent] with Refs
@@ -699,7 +703,7 @@ func encodeComponents(world *ecs.World, group, class string, e ecs.Entity, refs 
 }
 
 // encodeComponentMap encodes every component e has of the object
-// group:class, keyed by component key: the class's components, then every
+// key (Class or group.Class), keyed by component key: the class's components, then every
 // other registered component type e has (see [ObjectComponents]). Walking
 // the registry costs one HasComp per registered type; Serialize is a tool
 // path, not a per-tick one.
@@ -752,7 +756,7 @@ func encodeComponentMap(world *ecs.World, group, class string, e ecs.Entity, ref
 }
 
 // CheckComponents verifies that raw holds every required component of the
-// object registered under group:class, and that every other key names a
+// object registered under key (Class or group.Class), and that every other key names a
 // registered component type (see [RegisterComponent]) or a data-only one
 // (see [RegisterDataOnly]; its value is checked against its GOD schema):
 // the class sets the minimum of an object, not its limit. All problems are
@@ -787,7 +791,7 @@ func CheckComponents(group, class string, raw map[string]json.RawMessage) error 
 }
 
 // ComponentOf returns how an object of class s holds the component with
-// key "group:name": the class's own entry, or, for any other component type
+// key "Name" or "group.Name": the class's own entry, or, for any other component type
 // in the component registry, an optional Component built from its
 // [ComponentSchema]. ok is false for a key that names neither.
 func ComponentOf(s Schema, key string) (Component, bool) {
@@ -824,10 +828,7 @@ func ObjectComponents(s Schema, keys iter.Seq[string]) []Component {
 // registeredComponent returns the component type registered as key, as an
 // optional Component.
 func registeredComponent(key string) (Component, bool) {
-	group, name, ok := strings.Cut(key, ":")
-	if !ok {
-		return Component{}, false
-	}
+	group, name := SplitKey(key)
 	rc, ok := LookupComponent(group, name)
 	if !ok {
 		return Component{}, false

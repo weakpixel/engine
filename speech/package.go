@@ -1,5 +1,3 @@
-// +game:group:name=speech
-//
 // Package speech lets entities speak with the voices of the
 // github.com/weakpixel/voice library: the text of a gfx.Label types out in
 // step with musical gibberish on the mixer's dialogue bus.

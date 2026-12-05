@@ -15,7 +15,7 @@ import (
 	"github.com/weakpixel/engine/input"
 )
 
-// prefabFixture is a fixture whose files have box.prefab.json (a gfx:Visual
+// prefabFixture is a fixture whose files have box.prefab.json (a Visual
 // at 0,0 on layer 1).
 func prefabFixture(t *testing.T) *fixture {
 	t.Helper()
@@ -43,7 +43,7 @@ func (f *fixture) waitApplied() error {
 
 func TestPrefabInstances(t *testing.T) {
 	f := prefabFixture(t)
-	f.open(doc(`{"id":"a","prefab":"box.prefab.json","components":{"gfx:Transform":{"Pos":{"X":20}}}}`, visual("plain", 0, 0, 0)))
+	f.open(doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":20}}}}`, visual("plain", 0, 0, 0)))
 	if !f.s.Pending() || len(f.s.IDs()) != 0 {
 		t.Fatalf("Open with a loading prefab: pending %v, ids %v", f.s.Pending(), f.s.IDs())
 	}
@@ -63,7 +63,7 @@ func TestPrefabInstances(t *testing.T) {
 	}
 
 	// The prefab is loaded now: Apply works at once, by merged component.
-	f.apply(doc(`{"id":"a","prefab":"box.prefab.json","components":{"gfx:Transform":{"Pos":{"X":20}},"gfx:Sprite":{"Layer":3}}}`, visual("plain", 0, 0, 0)))
+	f.apply(doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":20}},"Sprite":{"Layer":3}}}`, visual("plain", 0, 0, 0)))
 	if f.s.Pending() || f.entity("a") != a || ecs.GetComp[gfx.Sprite](w, a).Layer != 3 {
 		t.Fatalf("apply: pending %v, same entity %v", f.s.Pending(), f.entity("a") == a)
 	}
@@ -81,10 +81,10 @@ func TestPrefabInstances(t *testing.T) {
 
 	// Problems of instances are reported like others.
 	for text, want := range map[string]string{
-		doc(`{"id":"a","prefab":"box.prefab.json","group":"gfx","class":"AnimatedVisual"}`): `objects[0] (a): object gfx:AnimatedVisual does not match prefab "box.prefab.json", which is gfx:Visual`,
-		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Nope":{}}}`):               `objects[0] (a): object gfx:Visual: component Nope is not registered`,
-		doc(`{"id":"a","prefab":"box.prefab.json","components":{"gfx:Transform":null}}`):    `objects[0] (a): object gfx:Visual: missing required component gfx:Transform`,
-		doc(`{"id":"a","prefab":"bad key#"}`):                                               `objects[0] (a): prefab "bad key#": `,
+		doc(`{"id":"a","prefab":"box.prefab.json","class":"AnimatedVisual"}`):        `objects[0] (a): object AnimatedVisual does not match prefab "box.prefab.json", which is Visual`,
+		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Nope":{}}}`):        `objects[0] (a): object Visual: component Nope is not registered`,
+		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":null}}`): `objects[0] (a): object Visual: missing required component Transform`,
+		doc(`{"id":"a","prefab":"bad key#"}`):                                        `objects[0] (a): prefab "bad key#": `,
 	} {
 		if err := f.s.Apply([]byte(text)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", text, err, want)
@@ -95,7 +95,7 @@ func TestPrefabInstances(t *testing.T) {
 // TestPrefabPlayStop: Stop restores instances from the document.
 func TestPrefabPlayStop(t *testing.T) {
 	f := prefabFixture(t)
-	f.open(doc(`{"id":"a","prefab":"box.prefab.json","components":{"gfx:Transform":{"Pos":{"X":20}}}}`))
+	f.open(doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":20}}}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestPrefabPlayStop(t *testing.T) {
 // kid is a visual attached to parent at the local offset (x, 0).
 func kid(id string, x float32, parent string, layer int) string {
 	return strings.Replace(visual(id, 0, 0, layer), `"Hidden":false}}}`,
-		fmt.Sprintf(`"Hidden":false},"hierarchy:Parent":{"Entity":%q,"Local":{"Pos":{"X":%g,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":1,"YSortSide":0}}}}`, parent, x), 1)
+		fmt.Sprintf(`"Hidden":false},"Parent":{"Entity":%q,"Local":{"Pos":{"X":%g,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":1,"YSortSide":0}}}}`, parent, x), 1)
 }
 
 // knightFixture has knight.prefab.json: a root and a sword 50 units to its
@@ -127,7 +127,7 @@ func knightFixture(t *testing.T) *fixture {
 	return newFixtureFS(t, Config{}, files)
 }
 
-const knightLevel = `{"id":"k1","prefab":"knight.prefab.json","components":{"gfx:Transform":{"Pos":{"X":100}}},"children":{"sword":{"gfx:Sprite":{"Layer":4}}}}`
+const knightLevel = `{"id":"k1","prefab":"knight.prefab.json","components":{"Transform":{"Pos":{"X":100}}},"children":{"sword":{"Sprite":{"Layer":4}}}}`
 
 func TestMultiObjectInstance(t *testing.T) {
 	f := knightFixture(t)
@@ -167,8 +167,8 @@ func TestMultiObjectInstance(t *testing.T) {
 	// Problems are reported with the entry.
 	for text, want := range map[string]string{
 		doc(`{"id":"k1","prefab":"knight.prefab.json","children":{"axe":{}}}`): `objects[0] (k1): children: prefab "knight.prefab.json" has no object "axe"`,
-		doc(`{"id":"a/b","group":"gfx","class":"Visual"}`):                     `objects[0]: id "a/b" contains "/"`,
-		doc(`{"id":"k1","group":"gfx","class":"Visual","children":{}}`):        `objects[0]: "children" needs a "prefab"`,
+		doc(`{"id":"a/b","class":"Visual"}`):                                   `objects[0]: id "a/b" contains "/"`,
+		doc(`{"id":"k1","class":"Visual","children":{}}`):                      `objects[0]: "children" needs a "prefab"`,
 	} {
 		if err := f.s.Apply([]byte(text)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", text, err, want)

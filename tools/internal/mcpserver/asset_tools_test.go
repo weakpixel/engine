@@ -20,9 +20,9 @@ func TestAssets(t *testing.T) {
 	t.Run("set_asset_field checks the key against the field", func(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
-		mustCall(t, s, "add_component", `{`+doc+`,"id":"left","component":"refs:Follow","value":{"Target":null,"Others":[],"Icon":"","Sound":"","Path":[]}}`)
+		mustCall(t, s, "add_component", `{`+doc+`,"id":"left","component":"refs.Follow","value":{"Target":null,"Others":[],"Icon":"","Sound":"","Path":[]}}`)
 		set := func(field, asset string) string {
-			return `{` + doc + `,"id":"left","component":"refs:Follow","field":["` + field + `"],"asset":` + q(asset) + `}`
+			return `{` + doc + `,"id":"left","component":"refs.Follow","field":["` + field + `"],"asset":` + q(asset) + `}`
 		}
 		mustCall(t, s, "set_asset_field", set("Icon", "global/dot.png"))
 		mustContain(t, readAsset(t, dir, levelA), `"Icon": "global/dot.png"`)
@@ -55,12 +55,12 @@ func TestAssets(t *testing.T) {
 		mustCall(t, s, "create_document", `{"path":"levels/c.level.json"}`)
 		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/b/deep/b.level.json"}`), "already exists")
 		mustContain(t, mustFail(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json"}`), "exactly one object")
-		mustContain(t, mustFail(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","class":"demo:Nope"}`), "unknown object type")
-		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.level.json","class":"demo:Crate"}`), "place_object")
+		mustContain(t, mustFail(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","class":"demo.Nope"}`), "unknown object type")
+		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.level.json","class":"demo.Crate"}`), "place_object")
 		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.png"}`), "not a document")
 		mustContain(t, mustFail(t, s, "create_document", `{"path":"../x.level.json"}`), "outside")
 
-		mustCall(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","class":"demo:Crate"}`)
+		mustCall(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","class":"demo.Crate"}`)
 		doc := mustCall(t, s, "read_document", `{"path":"global/prefabs/p.prefab.json"}`)
 		if doc["valid"] != true || doc["name"] != "p" {
 			t.Errorf("prefab = %v", doc)
@@ -84,7 +84,7 @@ func TestAssets(t *testing.T) {
 		before := readAsset(t, dir, levelA)
 		msg := mustFail(t, s, "write_asset_document", write(levelA, `{"objects":[{"id":"x","group":"demo","class":"Crate"}]}`))
 		mustContain(t, msg, "nothing was written")
-		mustContain(t, msg, "missing required component gfx:Transform")
+		mustContain(t, msg, "missing required component Transform")
 		if readAsset(t, dir, levelA) != before {
 			t.Error("a refused write changed the file")
 		}

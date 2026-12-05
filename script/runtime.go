@@ -3,10 +3,11 @@ package script
 import (
 	"errors"
 	"fmt"
-	"github.com/weakpixel/asset"
 	"io"
 	"log"
 	"reflect"
+
+	"github.com/weakpixel/asset"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
@@ -130,8 +131,8 @@ func Install(e *game.Engine, cfg Config) *Runtime {
 		cfg.Env(rt.env)
 	}
 	registerAssets(rt)
-	if !ecs.HasResource[Bag](w) {
-		ecs.SetResource(w, &Bag{dict: goscript.NewDict()})
+	if !ecs.HasResource[Data](w) {
+		ecs.SetResource(w, &Data{dict: goscript.NewDict()})
 	}
 	ecs.SetResource(w, rt)
 	return rt

@@ -16,7 +16,7 @@ const dt = float32(1.0 / 60)
 // steps.
 type pe struct {
 	fxfile.Emitter
-	gfx.Particles
+	gfx.ParticleEmitter
 }
 
 func newPE(e fxfile.Emitter) *pe { return &pe{Emitter: e} }
@@ -31,7 +31,7 @@ func (e *pe) step(p *lane, t *gfx.Transform, dt float32) {
 
 func testPool(e *pe) *lane {
 	p := newLane(capacityOf(&e.Emitter))
-	p.reset(seedOf(&e.Particles, ecs.Entity{ID: 1, Generation: 1}))
+	p.reset(seedOf(&e.ParticleEmitter, ecs.Entity{ID: 1, Generation: 1}))
 	return p
 }
 

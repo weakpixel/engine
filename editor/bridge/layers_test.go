@@ -109,12 +109,12 @@ func layerOf(t *testing.T, obj map[string]any, key string) (float64, bool) {
 
 func TestDropDefaultLayer(t *testing.T) {
 	f := mapFixture(t, tilemap.SpawnOptions{BaseLayer: 5})
-	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"gfx:Visual"}`)
+	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Visual"}`)
 	created := f.host.take("create")
 	if len(created) != 1 {
 		t.Fatalf("create = %v (errors %v)", created, f.host.take("error"))
 	}
-	if layer, ok := layerOf(t, created[0]["object"].(map[string]any), "gfx:Sprite"); !ok || layer != 5 {
+	if layer, ok := layerOf(t, created[0]["object"].(map[string]any), "Sprite"); !ok || layer != 5 {
 		t.Fatalf("dropped sprite Layer = %v, %v, want the ground's 5", layer, ok)
 	}
 
@@ -122,9 +122,9 @@ func TestDropDefaultLayer(t *testing.T) {
 	f = mapFixture(t, tilemap.SpawnOptions{LayerFor: func(m *tilemap.Map, l *tilemap.Layer, i int) (int16, bool) {
 		return int16(40 - 10*i), true
 	}})
-	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"gfx:Visual"}`)
+	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Visual"}`)
 	created = f.host.take("create")
-	if layer, _ := layerOf(t, created[0]["object"].(map[string]any), "gfx:Sprite"); layer != 40 {
+	if layer, _ := layerOf(t, created[0]["object"].(map[string]any), "Sprite"); layer != 40 {
 		t.Fatalf("dropped sprite Layer = %v, want 40 (LayerFor's ground)", layer)
 	}
 }
@@ -132,9 +132,9 @@ func TestDropDefaultLayer(t *testing.T) {
 func TestDropWithoutMapKeepsLayer(t *testing.T) {
 	f := newFixture(t)
 	f.recv(documentMsg(visual("a", 0, 0)))
-	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"gfx:Visual"}`)
+	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Visual"}`)
 	created := f.host.take("create")
-	if layer, ok := layerOf(t, created[0]["object"].(map[string]any), "gfx:Sprite"); ok {
+	if layer, ok := layerOf(t, created[0]["object"].(map[string]any), "Sprite"); ok {
 		t.Fatalf("Layer = %v, want it left out (the default 0)", layer)
 	}
 }
@@ -153,11 +153,11 @@ func TestInstanceDefaultLayer(t *testing.T) {
 			t.Fatalf("base %d: create = %v (errors %v)", tt.base, created, f.host.take("error"))
 		}
 		comps := created[0]["object"].(map[string]any)["components"].(map[string]any)
-		sprite, has := comps["gfx:Sprite"].(map[string]any)
+		sprite, has := comps["Sprite"].(map[string]any)
 		if (tt.want == "") == has || (has && (len(sprite) != 1 || sprite["Layer"] != float64(tt.base))) {
 			t.Fatalf("base %d: components = %v, want sprite override %q", tt.base, comps, tt.want)
 		}
-		if _, ok := comps["gfx:Transform"]; !ok {
+		if _, ok := comps["Transform"]; !ok {
 			t.Fatalf("base %d: no Transform override in %v", tt.base, comps)
 		}
 	}

@@ -8,7 +8,7 @@ import (
 )
 
 // ObjectClass is a component that records which registered object type
-// (group:class) an entity is. [Deserialize] adds it to every entity it
+// (its object key) an entity is. [Deserialize] adds it to every entity it
 // creates; code that spawns objects itself can add the value returned by
 // [ClassTag]. It is in no object schema, so [Serialize] never writes it.
 //
@@ -23,7 +23,7 @@ type ObjectClass struct {
 // World.
 var objectClassID = ecs.RegisterComp[ObjectClass]()
 
-// ClassTag returns the ObjectClass of the schema registered as group:class,
+// ClassTag returns the ObjectClass of the schema registered as key (Class or group.Class),
 // and false if there is none.
 func ClassTag(group, class string) (ObjectClass, bool) {
 	registry.RLock()

@@ -20,7 +20,7 @@ var (
 func init() {
 	s0 := god.MustParseSchema(`{"type":"object","properties":{"AutoAdvance":{"type":"boolean"},"AutoStart":{"type":"boolean"},"Dialogue":{"type":"string","format":"asset","x-asset":"dialogue"},"Name":{"type":"string","format":"entity","nullable":true}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "speech",
+		Group:     "",
 		Name:      "DialogueBox",
 		GoType:    "github.com/weakpixel/engine/speech.DialogueBox",
 		RuntimeID: CID_DialogueBox,
@@ -29,8 +29,8 @@ func init() {
 	})
 	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pan":{"type":"number","format":"float"},"Speed":{"type":"number","format":"float","default":1},"Voice":{"type":"string","format":"asset","x-asset":"voice"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "speech",
-		Name:      "Speaker",
+		Group:     "",
+		Name:      "SpeechVoice",
 		GoType:    "github.com/weakpixel/engine/speech.Speaker",
 		RuntimeID: CID_Speaker,
 		Schema:    s1,
@@ -38,7 +38,7 @@ func init() {
 	})
 	s2 := god.MustParseSchema(`{"type":"object","properties":{"Color":{"type":"string","format":"color"},"Font":{"type":"string","format":"asset","x-asset":"font"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Text":{"type":"string"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "Label",
 		GoType:    "github.com/weakpixel/engine/gfx.Label",
 		RuntimeID: CID_GfxLabel,
@@ -47,7 +47,7 @@ func init() {
 	})
 	s3 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Set":{"type":"boolean"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "Transform",
 		GoType:    "github.com/weakpixel/engine/gfx.Transform",
 		RuntimeID: CID_GfxTransform,
@@ -55,11 +55,11 @@ func init() {
 		Decode:    god.DecodeFunc[gfx.Transform](),
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "speech", Class: "Box"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "SpeechBox"},
 		GoType:     "github.com/weakpixel/engine/speech.Box",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_GfxTransform,
@@ -67,7 +67,7 @@ func init() {
 				Decode:    god.DecodeFunc[gfx.Transform](),
 			},
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Label",
 				Field:     "Label",
 				RuntimeID: CID_GfxLabel,
@@ -75,7 +75,7 @@ func init() {
 				Decode:    god.DecodeFunc[gfx.Label](),
 			},
 			{
-				Group:     "speech",
+				Group:     "",
 				Name:      "DialogueBox",
 				Field:     "DialogueBox",
 				RuntimeID: CID_DialogueBox,
@@ -85,11 +85,11 @@ func init() {
 		},
 	})
 	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "speech", Class: "Talker"},
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "Talker"},
 		GoType:     "github.com/weakpixel/engine/speech.Talker",
 		Components: []god.Component{
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_GfxTransform,
@@ -97,7 +97,7 @@ func init() {
 				Decode:    god.DecodeFunc[gfx.Transform](),
 			},
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Label",
 				Field:     "Label",
 				RuntimeID: CID_GfxLabel,
@@ -105,8 +105,8 @@ func init() {
 				Decode:    god.DecodeFunc[gfx.Label](),
 			},
 			{
-				Group:     "speech",
-				Name:      "Speaker",
+				Group:     "",
+				Name:      "SpeechVoice",
 				Field:     "Speaker",
 				RuntimeID: CID_Speaker,
 				Schema:    s1,

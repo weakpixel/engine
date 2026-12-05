@@ -117,7 +117,7 @@ func TestWriteSpecs(t *testing.T) {
 
 	b := output{Dir: t.TempDir(), PkgPath: "example.com/b", Group: "new", Content: []byte("package b\n"), JSON: spec("example.com/b")}
 	err := write(b, specs)
-	want := `is generated from package example.com/a; package example.com/b has the same group "new"; set +game:group:name`
+	want := `is generated from package example.com/a; package example.com/b has the same group or package name "new"; set +game:group:name`
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("collision error = %v, want %q", err, want)
 	}

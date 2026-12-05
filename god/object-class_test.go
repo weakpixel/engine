@@ -51,7 +51,7 @@ func TestSchemas(t *testing.T) {
 	if !slices.IsSorted(keys) {
 		t.Fatalf("Schemas not sorted: %v", keys)
 	}
-	for _, want := range []string{"oc:Boss", "oc:Chest", "oc:Crate", "oc:Hero"} {
+	for _, want := range []string{"oc.Boss", "oc.Chest", "oc.Crate", "oc.Hero"} {
 		if !slices.Contains(keys, want) {
 			t.Fatalf("Schemas lacks %s: %v", want, keys)
 		}
@@ -110,10 +110,10 @@ func TestClassOf(t *testing.T) {
 		values []any
 		want   string // "" means not resolved
 	}{
-		{"tagged", []any{ocLoot{}, heroTag}, "oc:Hero"},
-		{"untagged exact", []any{ocPos{}, ocHealth{}}, "oc:Hero"},
-		{"untagged with optional", []any{ocPos{}, ocHealth{}, ocWeapon{}}, "oc:Hero"},
-		{"superset is the richer object", []any{ocPos{}, ocHealth{}, ocCrown{}}, "oc:Boss"},
+		{"tagged", []any{ocLoot{}, heroTag}, "oc.Hero"},
+		{"untagged exact", []any{ocPos{}, ocHealth{}}, "oc.Hero"},
+		{"untagged with optional", []any{ocPos{}, ocHealth{}, ocWeapon{}}, "oc.Hero"},
+		{"superset is the richer object", []any{ocPos{}, ocHealth{}, ocCrown{}}, "oc.Boss"},
 		{"tie", []any{ocLoot{}}, ""},
 		{"no candidate", []any{ocPos{}}, ""},
 		{"no components", nil, ""},
@@ -142,8 +142,8 @@ func TestObjects(t *testing.T) {
 	registerClassSchemas(t)
 	w := ecs.NewWorld()
 	doc := `{"objects":[` +
-		`{"group":"oc","class":"Hero","components":{"t:Pos":{"X":1,"Y":2},"t:Health":{"HP":3}}},` +
-		`{"group":"oc","class":"Boss","components":{"t:Pos":{"X":4,"Y":5},"t:Health":{"HP":6},"t:Crown":{"Gold":7}}}]}`
+		`{"group":"oc","class":"Hero","components":{"t.Pos":{"X":1,"Y":2},"t.Health":{"HP":3}}},` +
+		`{"group":"oc","class":"Boss","components":{"t.Pos":{"X":4,"Y":5},"t.Health":{"HP":6},"t.Crown":{"Gold":7}}}]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)

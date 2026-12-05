@@ -37,7 +37,7 @@ func NewPauseMenu(e *game.Engine, blink gfx.ClipHandle) *game.Scene {
 		// The cursor keeps blinking and bobbing on real time.
 		cursor := ecs.NewEntity4(e.World(),
 			gfx.Transform{Pos: gfx.Vec2{X: 128, Y: 80}},
-			gfx.Sprite{Layer: 1000}, gfx.Animator{Clip: blink}, gfx.Unscaled{})
+			gfx.Sprite{Layer: 1000}, gfx.Animator{Clip: blink}, gfx.UnscaledTime{})
 		s.Own(cursor)
 		tween.To(e.Tweens(), cursor, tween.Pos, gfx.Vec2{X: 128, Y: 76}, 0.4).Repeat(-1).Yoyo().Unscaled()
 	})
@@ -66,7 +66,7 @@ func TestPauseMenu(t *testing.T) {
 	drifter := ecs.NewEntity2(e.World(), gfx.Transform{}, gfx.Sprite{})
 	tween.To(e.Tweens(), drifter, tween.Pos, gfx.Vec2{X: 1000}, 10)
 	driftX := func() float32 { return ecs.GetComp[gfx.Transform](e.World(), drifter).Pos.X }
-	cursors := ecs.NewView2[gfx.Transform, gfx.Unscaled](e.World())
+	cursors := ecs.NewView2[gfx.Transform, gfx.UnscaledTime](e.World())
 	ticks := 0
 	e.AddSystem(game.StageSimulate, func(*game.Context) { ticks++ })
 	labels := ecs.NewView1[gfx.Label](e.World())

@@ -70,7 +70,7 @@ The shader handle stays on the sprite the whole time. With `Params.x` at 0 the s
 In a level or prefab file the same sprite is:
 
 ```json
-"gfx:Sprite": { "ID": "chars/player.png", "Shader": "fx/flash.kage", "Params": [0, 0, 0, 0] }
+"Sprite": { "ID": "chars/player.png", "Shader": "fx/flash.kage", "Params": [0, 0, 0, 0] }
 ```
 
 `Shader` is an asset key (kind `shader`) and `Params` is optional: absent means four zeros.
@@ -354,7 +354,7 @@ ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: 8, Y: 8}}, gfx.Label{
 })
 ```
 
-In a level or prefab both fields are written like on `gfx:Sprite`: `"Shader": "fx/outline.kage"`, `"Params": [0, 0, 0, 1]`.
+In a level or prefab both fields are written like on `Sprite`: `"Shader": "fx/outline.kage"`, `"Params": [0, 0, 0, 1]`.
 
 What the shader sees:
 

@@ -35,13 +35,13 @@ func pile(tb testing.TB, n, statics int) (tick func()) {
 			c.Shape, c.Size = collision.ShapeCircle, v(5, 0)
 		}
 		w.NewEntity(gfx.Transform{Pos: v(r.Float32()*width, r.Float32()*600)}, c,
-			Body{GravityScale: 1}, Velocity{}, Touching{})
+			Body{GravityScale: 1}, Velocity{}, Contacts{})
 	}
 	plat := w.NewEntity(gfx.Transform{Pos: v(100, 500)}, collision.Collider{Size: v(64, 8), Layer: lWall},
-		Body{Kind: Kinematic}, Velocity{}, Follow{})
+		Body{Kind: Kinematic}, Velocity{}, KinematicTarget{})
 	ticks := 0
 	return func() {
-		f := ecs.GetComp[Follow](w, plat)
+		f := ecs.GetComp[KinematicTarget](w, plat)
 		f.Target.X = 100 + float32(ticks%120)
 		sched.Run(w, time.Second/60)
 		ticks++

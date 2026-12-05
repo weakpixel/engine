@@ -60,7 +60,7 @@ func TestMCPModern(t *testing.T) {
 		t.Errorf("tools/list has %d tools, first %v", len(tools), tools[0])
 	}
 	call := answers["3"]["result"].(map[string]any)
-	if call["isError"] != false || !strings.Contains(string(mustJSON(call["structuredContent"])), `"key":"demo:Health"`) {
+	if call["isError"] != false || !strings.Contains(string(mustJSON(call["structuredContent"])), `"key":"demo.Health"`) {
 		t.Errorf("list_components = %v", call)
 	}
 }
@@ -78,7 +78,7 @@ func TestMCPLegacy(t *testing.T) {
 	if n := len(answers[`"list"`]["result"].(map[string]any)["tools"].([]any)); n != toolCount {
 		t.Errorf("tools/list has %d tools", n)
 	}
-	if !strings.Contains(string(mustJSON(answers[`"call"`]["result"])), "gfx:Transform") {
+	if !strings.Contains(string(mustJSON(answers[`"call"`]["result"])), "Transform") {
 		t.Errorf("list_components = %v", answers[`"call"`])
 	}
 }

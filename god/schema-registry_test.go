@@ -39,7 +39,7 @@ func testComponent[T any](name string, id ecs.ComponentID) Component {
 
 func TestRegisterSchemaDuplicates(t *testing.T) {
 	s := Schema{
-		Group: "sdup", Class: "o",
+		Group: "sdup", Class: "O",
 		Components: []Component{testComponent[testPos]("Pos", 1)},
 	}
 	RegisterSchema(s)
@@ -47,19 +47,19 @@ func TestRegisterSchemaDuplicates(t *testing.T) {
 
 	changed := s
 	changed.Components = []Component{testComponent[testPos]("Pos", 2)}
-	mustPanic(t, "sdup:o", func() { RegisterSchema(changed) })
+	mustPanic(t, "sdup.O", func() { RegisterSchema(changed) })
 
 	optional := testComponent[testPos]("Pos", 1)
 	optional.Optional = true
 	changed.Components = []Component{optional}
-	mustPanic(t, "sdup:o", func() { RegisterSchema(changed) })
+	mustPanic(t, "sdup.O", func() { RegisterSchema(changed) })
 }
 
 // TestRegisterSchemaIgnoresDocs checks that documentation is not part of a
 // schema's identity.
 func TestRegisterSchemaIgnoresDocs(t *testing.T) {
 	s := Schema{
-		Group: "sdoc", Class: "o",
+		Group: "sdoc", Class: "O",
 		Components: []Component{testComponent[testPos]("Pos", 1)},
 	}
 	RegisterSchema(s)
@@ -97,7 +97,7 @@ func TestWithoutDescriptions(t *testing.T) {
 }
 
 func TestRegisterSchemaValidation(t *testing.T) {
-	meta := SchemaMeta{Group: "val", Class: "o"}
+	meta := SchemaMeta{Group: "val", Class: "O"}
 	good := testComponent[testPos]("Pos", 1)
 
 	empty := good
@@ -114,8 +114,8 @@ func TestRegisterSchemaValidation(t *testing.T) {
 		want  string
 		comps []Component
 	}{
-		{"duplicate name", "duplicate component t:Pos", []Component{good, good}},
-		{"empty name", "without a group or name", []Component{empty}},
+		{"duplicate name", "duplicate component t.Pos", []Component{good, good}},
+		{"empty name", `component "t.": name "" must be`, []Component{empty}},
 		{"nil schema", "no schema", []Component{noSchema}},
 		{"nil decode", "no decoder", []Component{noDecode}},
 		{"readonly and optional", "both readonly and optional", []Component{both}},
@@ -131,7 +131,7 @@ func registerCheckSchema(t *testing.T) string {
 	tag := testComponent[testTag]("Tag", 2)
 	tag.Optional = true
 	s := Schema{
-		Group: "chk", Class: "o",
+		Group: "chk", Class: "O",
 		Components: []Component{testComponent[testPos]("Pos", 1), tag, testComponent[testTag]("Name", 3)},
 	}
 	RegisterSchema(s)
@@ -148,20 +148,20 @@ func TestCheckComponents(t *testing.T) {
 		return m
 	}
 
-	if err := CheckComponents("chk", "o", raw("t:Pos", "t:Name")); err != nil {
+	if err := CheckComponents("chk", "O", raw("t.Pos", "t.Name")); err != nil {
 		t.Fatalf("valid instance rejected: %v", err)
 	}
-	if err := CheckComponents("chk", "o", raw("t:Pos", "t:Name", "t:Tag")); err != nil {
+	if err := CheckComponents("chk", "O", raw("t.Pos", "t.Name", "t.Tag")); err != nil {
 		t.Fatalf("optional component rejected: %v", err)
 	}
 
-	err := CheckComponents("chk", "o", raw("Zed", "Alpha"))
+	err := CheckComponents("chk", "O", raw("Zed", "Alpha"))
 	if err == nil {
 		t.Fatal("expected errors")
 	}
 	want := []string{
-		"missing required component t:Pos",
-		"missing required component t:Name",
+		"missing required component t.Pos",
+		"missing required component t.Name",
 		"component Alpha is not registered",
 		"component Zed is not registered",
 	}
@@ -174,7 +174,7 @@ func TestCheckComponents(t *testing.T) {
 		last = i
 	}
 
-	if err := CheckComponents("chk", "none", nil); err == nil || !strings.Contains(err.Error(), "unknown object chk:none") {
+	if err := CheckComponents("chk", "none", nil); err == nil || !strings.Contains(err.Error(), "unknown object chk.none") {
 		t.Fatalf("unknown object error = %v", err)
 	}
 }
@@ -182,7 +182,7 @@ func TestCheckComponents(t *testing.T) {
 func TestSerializeDeserializeRoundTrip(t *testing.T) {
 	posID, tagID, nameID := ecs.RegisterComp[testPos](), ecs.RegisterComp[testTag](), ecs.RegisterComp[testTagName]()
 	s := Schema{
-		Group: "rt", Class: "o",
+		Group: "rt", Class: "O",
 		Components: []Component{
 			testComponent[testPos]("Pos", posID),
 			testComponent[testTag]("Tag", tagID),
@@ -193,23 +193,23 @@ func TestSerializeDeserializeRoundTrip(t *testing.T) {
 	RegisterSchema(s)
 
 	world := ecs.NewWorld()
-	doc := `{"objects":[{"group":"rt","class":"o","components":{"t:Pos":{"X":1,"Y":2},"t:Name":{"Name":"a"}}}]}`
+	doc := `{"objects":[{"group":"rt","class":"O","components":{"t.Pos":{"X":1,"Y":2},"t.Name":{"Name":"a"}}}]}`
 	objs, err := Deserialize(world, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(objs) != 1 || objs[0].Group != "rt" || objs[0].Class != "o" {
+	if len(objs) != 1 || objs[0].Group != "rt" || objs[0].Class != "O" {
 		t.Fatalf("Deserialize objects = %+v", objs)
 	}
 	if world.GetCompOrNil(objs[0].Entity, tagID) != nil {
 		t.Fatal("absent optional component was created")
 	}
 
-	out, err := SerializeComponents(world, "rt", "o", objs[0].Entity)
+	out, err := SerializeComponents(world, "rt", "O", objs[0].Entity)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := string(out), `{"t:Name":{"Name":"a"},"t:Pos":{"X":1,"Y":2}}`; got != want {
+	if got, want := string(out), `{"t.Name":{"Name":"a"},"t.Pos":{"X":1,"Y":2}}`; got != want {
 		t.Fatalf("SerializeComponents = %s, want %s", got, want)
 	}
 
@@ -217,7 +217,7 @@ func TestSerializeDeserializeRoundTrip(t *testing.T) {
 	if err := Serialize(world, &buf, objs...); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := buf.String(), `{"objects":[{"group":"rt","class":"o","components":{"t:Name":{"Name":"a"},"t:Pos":{"X":1,"Y":2}}}]}`; got != want {
+	if got, want := buf.String(), `{"objects":[{"group":"rt","class":"O","components":{"t.Name":{"Name":"a"},"t.Pos":{"X":1,"Y":2}}}]}`; got != want {
 		t.Fatalf("Serialize = %s, want %s", got, want)
 	}
 
@@ -231,19 +231,19 @@ func TestSerializeDeserializeRoundTrip(t *testing.T) {
 		t.Fatalf("round trip produced %d objects, want 1", len(again))
 	}
 
-	_, err = Deserialize(world, strings.NewReader(`{"objects":[{"group":"rt","class":"o","components":{"t:Pos":{}}}]}`))
-	if err == nil || !strings.Contains(err.Error(), "missing required component t:Name") {
+	_, err = Deserialize(world, strings.NewReader(`{"objects":[{"group":"rt","class":"O","components":{"t.Pos":{}}}]}`))
+	if err == nil || !strings.Contains(err.Error(), "missing required component t.Name") {
 		t.Fatalf("expected missing required error, got %v", err)
 	}
 
 	// Serialize is all-or-nothing on the buffer: an error on one object
 	// (here a stale entity further on isn't tested here, but an
-	// unregistered group:class is) writes nothing to w.
+	// unregistered class is) writes nothing to w.
 	var errBuf strings.Builder
-	badObjs := append(slices.Clone(objs), Object{SchemaMeta: SchemaMeta{Group: "rt", Class: "nope"}, Entity: objs[0].Entity})
+	badObjs := append(slices.Clone(objs), Object{SchemaMeta: SchemaMeta{Group: "rt", Class: "Nope"}, Entity: objs[0].Entity})
 	if err := Serialize(world, &errBuf, badObjs...); err == nil {
-		t.Fatal("expected error for unregistered group:class")
-	} else if !strings.Contains(err.Error(), "objects[1]: unknown object rt:nope") {
+		t.Fatal("expected error for unregistered class")
+	} else if !strings.Contains(err.Error(), "objects[1]: unknown object rt.Nope") {
 		t.Fatalf("Serialize error = %v", err)
 	}
 	if errBuf.Len() != 0 {
@@ -258,23 +258,23 @@ type testTagName struct{ Name string }
 func TestObjectComponents(t *testing.T) {
 	registerPrefabSchema()
 	s, _ := LookupSchema("pf", "Other")
-	if err := CheckComponents("pf", "Other", map[string]json.RawMessage{"t:Pos": nil, "x:Loot": nil}); err != nil {
+	if err := CheckComponents("pf", "Other", map[string]json.RawMessage{"t.Pos": nil, "x.Loot": nil}); err != nil {
 		t.Fatalf("registered extra component rejected: %v", err)
 	}
-	if c, ok := ComponentOf(s, "t:Pos"); !ok || c.Optional {
+	if c, ok := ComponentOf(s, "t.Pos"); !ok || c.Optional {
 		t.Fatalf("ComponentOf(class component) = %+v, %v", c, ok)
 	}
-	if c, ok := ComponentOf(s, "x:Loot"); !ok || !c.Optional || c.RuntimeID != ecs.RegisterComp[pfLoot]() || c.Decode == nil {
+	if c, ok := ComponentOf(s, "x.Loot"); !ok || !c.Optional || c.RuntimeID != ecs.RegisterComp[pfLoot]() || c.Decode == nil {
 		t.Fatalf("ComponentOf(registered) = %+v, %v", c, ok)
 	}
-	if _, ok := ComponentOf(s, "x:Nope"); ok {
+	if _, ok := ComponentOf(s, "x.Nope"); ok {
 		t.Fatal("ComponentOf found an unregistered component")
 	}
 	var keys []string
-	for _, c := range ObjectComponents(s, slices.Values([]string{"x:Loot", "x:Nope", "t:Pos", "x:Buff", "x:Loot"})) {
+	for _, c := range ObjectComponents(s, slices.Values([]string{"x.Loot", "x.Nope", "t.Pos", "x.Buff", "x.Loot"})) {
 		keys = append(keys, c.Key())
 	}
-	if want := []string{"t:Pos", "x:Buff", "x:Loot"}; !slices.Equal(keys, want) {
+	if want := []string{"t.Pos", "x.Buff", "x.Loot"}; !slices.Equal(keys, want) {
 		t.Fatalf("ObjectComponents = %v, want %v", keys, want)
 	}
 }

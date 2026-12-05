@@ -22,7 +22,7 @@ import (
 // An entity whose Animator.Done is set is skipped. Run does not allocate.
 //
 // The delta is the game clock's scaled tick (ctx.Time.Delta), so clips slow
-// down and stop with the time scale. Entities with the gfx.Unscaled marker
+// down and stop with the time scale. Entities with the gfx.UnscaledTime marker
 // advance by gfx.Time.Unscaled instead (the context's delta in a World
 // without the gfx.Time resource).
 type AnimationSystem struct {
@@ -30,15 +30,15 @@ type AnimationSystem struct {
 	// no per-entity lookup: the marked ones are a separate set of
 	// archetypes.
 	scaled   ecs.View2[gfx.Animator, gfx.Sprite]
-	unscaled ecs.View3[gfx.Animator, gfx.Sprite, gfx.Unscaled]
+	unscaled ecs.View3[gfx.Animator, gfx.Sprite, gfx.UnscaledTime]
 	clips    ClipStore
 }
 
 // NewAnimationSystem returns the system for w.
 func NewAnimationSystem(w *ecs.World) *AnimationSystem {
 	return &AnimationSystem{
-		scaled:   ecs.NewView2[gfx.Animator, gfx.Sprite](w, ecs.Without[gfx.Unscaled]()),
-		unscaled: ecs.NewView3[gfx.Animator, gfx.Sprite, gfx.Unscaled](w),
+		scaled:   ecs.NewView2[gfx.Animator, gfx.Sprite](w, ecs.Without[gfx.UnscaledTime]()),
+		unscaled: ecs.NewView3[gfx.Animator, gfx.Sprite, gfx.UnscaledTime](w),
 	}
 }
 

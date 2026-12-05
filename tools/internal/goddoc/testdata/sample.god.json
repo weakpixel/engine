@@ -4,6 +4,15 @@
   "package": "example.com/game",
   "components": [
     {
+      "name": "Marker",
+      "doc": "Marker is a component without a group.",
+      "goType": "example.com/sample/game.Marker",
+      "schema": {
+        "type": "string",
+        "x-go-type": "time.Time"
+      }
+    },
+    {
       "group": "ext",
       "name": "Stamp",
       "goType": "example.com/ext.Stamp",
@@ -109,8 +118,15 @@
             "description": "How points are counted.",
             "default": 1,
             "x-enum": [
-              {"value": 0, "name": "ScoreSum", "doc": "Every point counts."},
-              {"value": 1, "name": "ScoreBest"}
+              {
+                "value": 0,
+                "name": "ScoreSum",
+                "doc": "Every point counts."
+              },
+              {
+                "value": 1,
+                "name": "ScoreBest"
+              }
             ]
           },
           "Points": {
@@ -179,12 +195,22 @@
   ],
   "objects": [
     {
+      "class": "Crate",
+      "doc": "Crate is an object without a group.",
+      "components": [
+        {
+          "component": "Marker",
+          "field": "Marker"
+        }
+      ]
+    },
+    {
       "group": "game",
       "class": "Hero",
       "doc": "Hero is the player character.\n\nIt can carry a weapon.",
       "components": [
         {
-          "component": "game:Transform",
+          "component": "game.Transform",
           "field": "Transform",
           "doc": "Where the hero is.",
           "embeddedVia": [
@@ -193,17 +219,17 @@
           ]
         },
         {
-          "component": "game:Health",
+          "component": "game.Health",
           "field": "Health",
           "doc": "Stores the hero's health."
         },
         {
-          "component": "game:Companion",
+          "component": "game.Companion",
           "field": "Companion",
           "readonly": true
         },
         {
-          "component": "game:Weapon",
+          "component": "game.Weapon",
           "field": "Weapon",
           "optional": true,
           "doc": "The weapon the hero carries, if any."
@@ -215,7 +241,7 @@
       "class": "Boss",
       "components": [
         {
-          "component": "game:Transform",
+          "component": "game.Transform",
           "field": "Transform",
           "embeddedVia": [
             "Common"
@@ -229,11 +255,11 @@
       "doc": "Thing has its own Transform.",
       "components": [
         {
-          "component": "ext:Transform",
+          "component": "ext.Transform",
           "field": "Transform"
         },
         {
-          "component": "ext:Stamp",
+          "component": "ext.Stamp",
           "field": "Stamp"
         }
       ]

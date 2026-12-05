@@ -14,11 +14,11 @@ The kinds an asset field can name in `+game:asset:kind=...`, interpreted by `res
 | `shader` | compiled Kage shader | `render.Shader` | `Sprite.Shader`, `Label.Shader`, `NineSlice.Shader` | `gfx.ShaderHandle` | `"fx/flash.kage"` |
 | `sound` | effect, decoded to PCM | `sound.Sound` | `SoundEmitter.Sound` | `gfx.SoundHandle` | `"sfx/hit.wav"` |
 | `music` | track, streamed | `sound.Music` | none in `gfx` (use it in your own components) | `gfx.MusicHandle` | `"music/level1.ogg"` |
-| `effect` | particle effect (`*.fx.json`) | `particles.Effect` | `Particles.Effect` | `gfx.EffectHandle` | `"global/fx/sparks.fx.json"` |
+| `effect` | particle effect (`*.fx.json`) | `particles.Effect` | `ParticleEmitter.Effect` | `gfx.EffectHandle` | `"global/fx/sparks.fx.json"` |
 | `prefab` | prefab file (`*.prefab.json`) | `prefab.Prefab` | none in `gfx` (use it in your own components, for example a spawner) | `gfx.PrefabHandle` (same type as `prefab.Handle`) | `"global/prefabs/goblin.prefab.json"` |
-| `voice` (package `speech`) | voice file or starter voice | `speech.Voice` | `speech:Speaker.Voice` | `gfx.VoiceHandle` | `"talk/bard.voice.json"`, `"chirpy"` |
-| `dialogue` (package `speech`) | dialogue file (`*.dialogue.json`) | `speech.Dialogue` | `speech:DialogueBox.Dialogue` | `gfx.DialogueHandle` | `"talk/village.dialogue.json"` |
-| `script` (package `script`) | compiled script (`*.gs`) | `script.Script` | `script:Behavior.Script` | `gfx.ScriptHandle` | `"enemies/bat.gs"` |
+| `voice` (package `speech`) | voice file or starter voice | `speech.Voice` | `SpeechVoice.Voice` | `gfx.VoiceHandle` | `"talk/bard.voice.json"`, `"chirpy"` |
+| `dialogue` (package `speech`) | dialogue file (`*.dialogue.json`) | `speech.Dialogue` | `DialogueBox.Dialogue` | `gfx.DialogueHandle` | `"talk/village.dialogue.json"` |
+| `script` (package `script`) | compiled script (`*.gs`) | `script.Script` | `Script.Script` | `gfx.ScriptHandle` | `"enemies/bat.gs"` |
 
 A `prefab` field resolves without blocking, so check `prefab.StoreOf(srv).Ready(h)` before `Spawn`. The level scope holds the prefab. A prefab whose own fields name itself, directly or through other prefabs, is never released, because cycles are not detected.
 
@@ -182,7 +182,7 @@ File formats of atlases, clip sets and maps: [asset-kinds.md](asset-kinds.md#fil
 | Kind | From | When |
 | --- | --- | --- |
 | `Started`, `Completed`, `Skipped`, `Stopped` | `Speech.Say` | a line began, played to its end, was skipped, was stopped or replaced |
-| `LineStarted`, `LineDone`, `DialogueFinished` | a `speech:DialogueBox` | a line began to speak, a line is done, the dialogue gave way after its last line |
+| `LineStarted`, `LineDone`, `DialogueFinished` | a `DialogueBox` | a line began to speak, a line is done, the dialogue gave way after its last line |
 
 See [speech.md](speech.md#events).
 

@@ -4,26 +4,6 @@
   "package": "extmod",
   "components": [
     {
-      "group": "extmod",
-      "name": "Pos",
-      "doc": "Pos is a position local to the extension module.",
-      "goType": "extmod.Pos",
-      "schema": {
-        "type": "object",
-        "properties": {
-          "X": {
-            "type": "number",
-            "format": "double"
-          },
-          "Y": {
-            "type": "number",
-            "format": "double"
-          }
-        }
-      }
-    },
-    {
-      "group": "gfx",
       "name": "Transform",
       "doc": "Transform places an entity in the world.\n\nThe zero Scale means (1, 1), so a zero-valued Transform is valid, and so\nis a new one with only Pos set: it is drawn at Pos from its first frame.",
       "goType": "github.com/weakpixel/engine/gfx.Transform",
@@ -112,6 +92,25 @@
           }
         }
       }
+    },
+    {
+      "group": "extmod",
+      "name": "Pos",
+      "doc": "Pos is a position local to the extension module.",
+      "goType": "extmod.Pos",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "X": {
+            "type": "number",
+            "format": "double"
+          },
+          "Y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      }
     }
   ],
   "objects": [
@@ -122,11 +121,11 @@
       "goType": "extmod.Thing",
       "components": [
         {
-          "component": "extmod:Pos",
+          "component": "extmod.Pos",
           "field": "Pos"
         },
         {
-          "component": "gfx:Transform",
+          "component": "Transform",
           "field": "Transform",
           "doc": "Position as the engine sees it."
         }

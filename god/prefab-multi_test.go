@@ -20,7 +20,7 @@ type pfFixed struct {
 }
 
 // registerMultiSchema registers the schemas of prefabWorld and the
-// component types "x:Fixed" and "x:Links", which hold references.
+// component types "x.Fixed" and "x.Links", which hold references.
 func registerMultiSchema() {
 	registerPrefabSchema()
 	fixed := &TypeSchema{Type: "object", Properties: map[string]*TypeSchema{
@@ -86,7 +86,7 @@ func loadExpandFixtureAs(t *testing.T, complete bool) (expandFixture, PrefabMap)
 	return fx, m
 }
 
-// completeSprites adds "Layer": 0 to the t:Sprite of each object of a
+// completeSprites adds "Layer": 0 to the t.Sprite of each object of a
 // prefab document that lacks it.
 func completeSprites(t *testing.T, doc json.RawMessage) json.RawMessage {
 	t.Helper()
@@ -99,7 +99,7 @@ func completeSprites(t *testing.T, doc json.RawMessage) json.RawMessage {
 	}
 	for _, o := range d.Objects {
 		comps, _ := o["components"].(map[string]any)
-		if sprite, ok := comps["t:Sprite"].(map[string]any); ok {
+		if sprite, ok := comps["t.Sprite"].(map[string]any); ok {
 			if _, has := sprite["Layer"]; !has {
 				sprite["Layer"] = 0
 			}
@@ -184,7 +184,7 @@ func TestMultiObjectPrefabParts(t *testing.T) {
 		if got := p.Parts(); strings.Join(got, ",") != strings.Join(tc.parts, ",") {
 			t.Errorf("%s Parts = %v, want %v", tc.key, got, tc.parts)
 		}
-		if p.ID() != tc.root || p.Base() != tc.base || p.Meta().Key() != "pf:Unit" {
+		if p.ID() != tc.root || p.Base() != tc.base || p.Meta().Key() != "pf.Unit" {
 			t.Errorf("%s: id %q base %q meta %v", tc.key, p.ID(), p.Base(), p.Meta())
 		}
 		for i, id := range tc.parts {
@@ -196,11 +196,11 @@ func TestMultiObjectPrefabParts(t *testing.T) {
 			t.Errorf("%s PartIndex(nope) != -1", tc.key)
 		}
 	}
-	if raw, _ := m["knight"].Component("t:Sprite"); string(raw) != `{"ID":"knight.png"}` {
+	if raw, _ := m["knight"].Component("t.Sprite"); string(raw) != `{"ID":"knight.png"}` {
 		t.Errorf("Component is the root's: %s", raw)
 	}
 	// A prefab with one object and no id has the part "".
-	if p := (PrefabMap{}); p.Add("anon", []byte(`{"objects":[{"group":"pf","class":"Other","components":{"t:Pos":{"X":0,"Y":0}}}]}`)) != nil ||
+	if p := (PrefabMap{}); p.Add("anon", []byte(`{"objects":[{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0}}}]}`)) != nil ||
 		len(p["anon"].Parts()) != 1 || p["anon"].PartIndex("") != 0 {
 		t.Error("anonymous single-object prefab")
 	}
@@ -210,7 +210,7 @@ func TestMultiObjectPrefabCycle(t *testing.T) {
 	_, m := loadExpandFixture(t)
 	// horse nesting rider, which nests horse.
 	err := m.Add("horse", []byte(`{"objects":[
-		{"id":"horse","group":"pf","class":"Unit","components":{"t:Pos":{"X":0,"Y":0},"t:Sprite":{"ID":"h.png"}}},
+		{"id":"horse","group":"pf","class":"Unit","components":{"t.Pos":{"X":0,"Y":0},"t.Sprite":{"ID":"h.png"}}},
 		{"id":"r","prefab":"rider"}]}`))
 	if err == nil || !strings.Contains(err.Error(), "prefab cycle: horse -> rider -> horse") {
 		t.Fatalf("cycle: %v", err)
@@ -218,11 +218,11 @@ func TestMultiObjectPrefabCycle(t *testing.T) {
 }
 
 const multiLevel = `{"objects":[
-	{"id":"hero","group":"pf","class":"Other","components":{"t:Pos":{"X":1,"Y":1}}},
-	{"id":"k1","prefab":"knight","components":{"t:Pos":{"X":5,"Y":5}},"children":{"sword":{"t:Follow":{"Target":"hero"}},"shadow":null}},
-	{"id":"torch","group":"pf","class":"Unit","components":{"t:Pos":{"X":0,"Y":0},"t:Sprite":{"ID":"t.png"},"t:Follow":{"Target":"k1/sword","Speed":1}}},
+	{"id":"hero","group":"pf","class":"Other","components":{"t.Pos":{"X":1,"Y":1}}},
+	{"id":"k1","prefab":"knight","components":{"t.Pos":{"X":5,"Y":5}},"children":{"sword":{"t.Follow":{"Target":"hero"}},"shadow":null}},
+	{"id":"torch","group":"pf","class":"Unit","components":{"t.Pos":{"X":0,"Y":0},"t.Sprite":{"ID":"t.png"},"t.Follow":{"Target":"k1/sword","Speed":1}}},
 	{"id":"k2","prefab":"knight"},
-	{"id":"r1","prefab":"rider","children":{"horse/saddle":{"t:Pos":{"X":1}},"hat":null}}
+	{"id":"r1","prefab":"rider","children":{"horse/saddle":{"t.Pos":{"X":1}},"hat":null}}
 ]}`
 
 func TestDeserializeMultiObjectInstances(t *testing.T) {
@@ -291,11 +291,11 @@ func TestDeserializeMultiObjectErrors(t *testing.T) {
 		{"no id", `{"objects":[{"prefab":"knight"}]}`, `objects[0]: instance of multi-object prefab "knight" needs an "id"`},
 		{"removed part still referenced", `{"objects":[{"id":"a","prefab":"knight","children":{"sword":null}}]}`, `objects[0]: children: removing "sword" leaves "glint" with a reference to it`},
 		{"unknown part", `{"objects":[{"id":"a","prefab":"knight","children":{"axe":{}}}]}`, `objects[0]: children: prefab "knight" has no object "axe"`},
-		{"bad part override", `{"objects":[{"id":"a","prefab":"knight","children":{"sword":{"t:Sprite":{"ID":3}}}}]}`, `objects[0] part "sword": component t:Sprite: $.ID: expected string`},
-		{"slash in an authored id", `{"objects":[{"id":"a/b","group":"pf","class":"Other","components":{"t:Pos":{"X":0,"Y":0}}}]}`, `objects[0]: id "a/b" contains "/"`},
-		{"children without prefab", `{"objects":[{"id":"a","group":"pf","class":"Other","children":{},"components":{"t:Pos":{"X":0,"Y":0}}}]}`, `objects[0]: "children" needs a "prefab"`},
+		{"bad part override", `{"objects":[{"id":"a","prefab":"knight","children":{"sword":{"t.Sprite":{"ID":3}}}}]}`, `objects[0] part "sword": component t.Sprite: $.ID: expected string`},
+		{"slash in an authored id", `{"objects":[{"id":"a/b","group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0}}}]}`, `objects[0]: id "a/b" contains "/"`},
+		{"children without prefab", `{"objects":[{"id":"a","group":"pf","class":"Other","children":{},"components":{"t.Pos":{"X":0,"Y":0}}}]}`, `objects[0]: "children" needs a "prefab"`},
 		{"duplicate with a part", `{"objects":[{"id":"a","prefab":"knight"},{"id":"b","prefab":"knight"},{"id":"a","prefab":"horse"}]}`, `objects[2]: duplicate id "a"`},
-		{"unknown level id", `{"objects":[{"id":"a","prefab":"knight","children":{"sword":{"t:Follow":{"Target":"zz"}}}}]}`, `objects[0] part "sword": component t:Follow: $.Target: unknown object id "zz"`},
+		{"unknown level id", `{"objects":[{"id":"a","prefab":"knight","children":{"sword":{"t.Follow":{"Target":"zz"}}}}]}`, `objects[0] part "sword": component t.Follow: $.Target: unknown object id "zz"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, _ := multiWorld(t)
@@ -403,7 +403,7 @@ func TestBoundPrefabSpawnAll(t *testing.T) {
 			if !ok || key != "king" || part != wantPart {
 				t.Errorf("part %d is tagged %q %q %v", i, key, part, ok)
 			}
-			if meta, _ := ClassOf(w, e); meta.Key() != "pf:Unit" {
+			if meta, _ := ClassOf(w, e); meta.Key() != "pf.Unit" {
 				t.Errorf("part %d class %v", i, meta)
 			}
 		}
@@ -440,10 +440,10 @@ func TestBoundPrefabSpawnAll(t *testing.T) {
 func TestBoundPrefabEntityReferenceShapes(t *testing.T) {
 	w, m := multiWorld(t)
 	if err := m.Add("linked", []byte(`{"objects":[
-		{"id":"a","group":"pf","class":"Other","components":{"t:Pos":{"X":0,"Y":0},
-			"x:Fixed":{"Target":"b","Pair":["a","b"],"Nested":{"Parent":"a"}},
-			"x:Links":{"Target":"b","Owner":"a","Group":["a","b"],"Pair":["b","a"],"ByName":{"k":"b"},"Nested":{"Parent":"b"},"Weight":2}}},
-		{"id":"b","group":"pf","class":"Other","components":{"t:Pos":{"X":1,"Y":1},"x:Fixed":{"Target":"a"}}}
+		{"id":"a","group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0},
+			"x.Fixed":{"Target":"b","Pair":["a","b"],"Nested":{"Parent":"a"}},
+			"x.Links":{"Target":"b","Owner":"a","Group":["a","b"],"Pair":["b","a"],"ByName":{"k":"b"},"Nested":{"Parent":"b"},"Weight":2}}},
+		{"id":"b","group":"pf","class":"Other","components":{"t.Pos":{"X":1,"Y":1},"x.Fixed":{"Target":"a"}}}
 	]}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -455,8 +455,8 @@ func TestBoundPrefabEntityReferenceShapes(t *testing.T) {
 	for _, r := range b.parts[0].refs {
 		fixed[r.c.Key()] = r.fixed
 	}
-	if !fixed["x:Fixed"] || fixed["x:Links"] || len(fixed) != 2 {
-		t.Fatalf("fixed = %v, want x:Fixed only", fixed)
+	if !fixed["x.Fixed"] || fixed["x.Links"] || len(fixed) != 2 {
+		t.Fatalf("fixed = %v, want x.Fixed only", fixed)
 	}
 	for range 2 {
 		ents := b.SpawnAll(nil)
@@ -477,7 +477,7 @@ func TestBoundPrefabEntityReferenceShapes(t *testing.T) {
 func TestBoundPrefabMultiBindErrors(t *testing.T) {
 	_, m := loadExpandFixture(t)
 	w := ecs.NewWorld() // no AssetResolver
-	if _, err := m["knight"].Bind(w, nil); err == nil || !strings.Contains(err.Error(), `prefab "knight": object "knight": component t:Sprite`) {
+	if _, err := m["knight"].Bind(w, nil); err == nil || !strings.Contains(err.Error(), `prefab "knight": object "knight": component t.Sprite`) {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -505,9 +505,9 @@ func BenchmarkPrefabSpawnMulti(b *testing.B) {
 	registerMultiSchema()
 	m := PrefabMap{}
 	for _, doc := range []string{`{"objects":[
-		{"id":"knight","group":"pf","class":"Unit","components":{"t:Pos":{"X":0,"Y":0},"t:Sprite":{"ID":"knight.png"}}},
-		{"id":"sword","group":"pf","class":"Unit","components":{"t:Pos":{"X":8,"Y":-4},"t:Sprite":{"ID":"sword.png"},"t:Follow":{"Target":"knight","Speed":1}}},
-		{"id":"shadow","group":"pf","class":"Unit","components":{"t:Pos":{"X":0,"Y":2},"t:Sprite":{"ID":"shadow.png"},"t:Follow":{"Target":"knight","Speed":2}}}]}`} {
+		{"id":"knight","group":"pf","class":"Unit","components":{"t.Pos":{"X":0,"Y":0},"t.Sprite":{"ID":"knight.png"}}},
+		{"id":"sword","group":"pf","class":"Unit","components":{"t.Pos":{"X":8,"Y":-4},"t.Sprite":{"ID":"sword.png"},"t.Follow":{"Target":"knight","Speed":1}}},
+		{"id":"shadow","group":"pf","class":"Unit","components":{"t.Pos":{"X":0,"Y":2},"t.Sprite":{"ID":"shadow.png"},"t.Follow":{"Target":"knight","Speed":2}}}]}`} {
 		if err := m.Add("knight", []byte(doc)); err != nil {
 			b.Fatal(err)
 		}
@@ -532,18 +532,18 @@ func TestPrefabPartOverrides(t *testing.T) {
 	// The sword of instance k1, moved and pointed at a level object: only
 	// what differs from the prefab's sword expanded for k1 is returned.
 	got, err := k.PartOverrides("k1", "sword", map[string]json.RawMessage{
-		"t:Pos":    json.RawMessage(`{"X":9,"Y":-4}`),
-		"t:Follow": json.RawMessage(`{"Target":"k1","Speed":1}`), // equal to the expanded prefab
+		"t.Pos":    json.RawMessage(`{"X":9,"Y":-4}`),
+		"t.Follow": json.RawMessage(`{"Target":"k1","Speed":1}`), // equal to the expanded prefab
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// (Components the caller did not pass count as removed: callers read
 	// the keys they passed.)
-	if _, has := got["t:Follow"]; has || string(got["t:Pos"]) != `{"X":9}` {
+	if _, has := got["t.Follow"]; has || string(got["t.Pos"]) != `{"X":9}` {
 		t.Fatalf("overrides = %s", got)
 	}
-	if got, err = k.PartOverrides("k1", "", map[string]json.RawMessage{"t:Pos": json.RawMessage(`{"X":5,"Y":0}`)}); err != nil || string(got["t:Pos"]) != `{"X":5}` {
+	if got, err = k.PartOverrides("k1", "", map[string]json.RawMessage{"t.Pos": json.RawMessage(`{"X":5,"Y":0}`)}); err != nil || string(got["t.Pos"]) != `{"X":5}` {
 		t.Fatalf("root overrides = %s, %v", got, err)
 	}
 	if _, err := k.PartOverrides("k1", "axe", nil); err == nil || !strings.Contains(err.Error(), `prefab "knight" has no object "axe"`) {

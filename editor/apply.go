@@ -185,7 +185,7 @@ func rootID(d docObject) string {
 	return strings.TrimSuffix(d.ID, "/"+d.Part)
 }
 
-// encode returns the JSON of the component with key ("group:name") of the
+// encode returns the JSON of the component with key (Name or "group.Name") of the
 // object with id, as the document holds it.
 func (s *Session) encode(id, key string) (json.RawMessage, error) {
 	o := s.objs[id]

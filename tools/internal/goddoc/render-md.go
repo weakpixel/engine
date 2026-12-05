@@ -203,7 +203,30 @@ const (
 )
 
 // groupFileName is the file holding the objects of a group in split output.
-func groupFileName(group string) string { return "group-" + group + ".md" }
+// Objects without a group go to objects.md.
+func groupFileName(group string) string {
+	if group == "" {
+		return "objects.md"
+	}
+	return "group-" + group + ".md"
+}
+
+// groupName is a group as the contents list it, "no group" for "".
+func groupName(group string) string {
+	if group == "" {
+		return "no group"
+	}
+	return group
+}
+
+// groupLabel is the heading of a group's objects: "Group g", or "No group"
+// for the objects without one (listed first: "" sorts first).
+func groupLabel(group string) string {
+	if group == "" {
+		return "No group"
+	}
+	return "Group " + group
+}
 
 // renderMarkdownSplit renders doc as index.md, components.md and one file per
 // group, returned by file name.
@@ -222,7 +245,7 @@ func renderMarkdownSplit(doc *document) map[string]string {
 	}
 	for _, g := range doc.Groups {
 		files = append(files, mdFile{groupFileName(g.Name), func(w *mdWriter) {
-			w.heading(1, "Group "+g.Name, nil)
+			w.heading(1, groupLabel(g.Name), nil)
 			for _, o := range g.Objects {
 				mdObject(w, o, 2)
 			}
@@ -235,7 +258,7 @@ func renderMarkdownSplit(doc *document) map[string]string {
 func mdContents(w *mdWriter, doc *document) {
 	w.para("**Objects**")
 	for _, g := range doc.Groups {
-		w.line("- " + g.Name)
+		w.line("- " + groupName(g.Name))
 		for _, o := range g.Objects {
 			w.line("  - " + w.link(o.Class, o))
 		}

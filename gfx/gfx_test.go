@@ -78,9 +78,9 @@ func TestVisualGODRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	world := ecs.NewWorld()
-	doc := `{"objects":[{"group":"gfx","class":"Visual","components":{` +
-		`"gfx:Transform":{"Pos":{"X":1,"Y":2},"Rot":0.5,"Scale":{"X":2,"Y":2}},` +
-		`"gfx:Sprite":{"Layer":3,"Origin":{"X":0.5,"Y":0.5},"FlipX":true,"FlipY":false,"Tint":"#ff0000ff","Blend":0,"Hidden":false}}}]}`
+	doc := `{"objects":[{"class":"Visual","components":{` +
+		`"Transform":{"Pos":{"X":1,"Y":2},"Rot":0.5,"Scale":{"X":2,"Y":2}},` +
+		`"Sprite":{"Layer":3,"Origin":{"X":0.5,"Y":0.5},"FlipX":true,"FlipY":false,"Tint":"#ff0000ff","Blend":0,"Hidden":false}}}]}`
 
 	objs, err := god.Deserialize(world, strings.NewReader(doc))
 	if err != nil {
@@ -127,12 +127,12 @@ func TestParticlesSchema(t *testing.T) {
 	}
 	var props map[string]map[string]any
 	for _, c := range god.Components {
-		if c.Group == "gfx" && c.Name == "Particles" {
+		if c.Group == "" && c.Name == "ParticleEmitter" {
 			props = c.Schema.Properties
 		}
 	}
 	if props == nil {
-		t.Fatal("gfx:Particles is not in gfx.god.json")
+		t.Fatal("ParticleEmitter is not in gfx.god.json")
 	}
 	for _, f := range []string{"Pool", "Time", "Live", "Done"} {
 		if props[f]["x-runtime"] != true {
@@ -159,7 +159,7 @@ func TestParticlesSchema(t *testing.T) {
 		}
 	}
 	if len(props) != 37 {
-		t.Errorf("gfx:Particles has %d properties, want 8 fields, Sprite, Shader and 27 overrides", len(props))
+		t.Errorf("ParticleEmitter has %d properties, want 8 fields, Sprite, Shader and 27 overrides", len(props))
 	}
 }
 
@@ -167,9 +167,9 @@ func TestParticlesSchema(t *testing.T) {
 // and a decoded Transform has none, so a level object is drawn at Pos on its
 // first frame instead of being blended in from the origin.
 func TestTransformDecodeHasNoPreviousPose(t *testing.T) {
-	rc, ok := god.LookupComponent("gfx", "Transform")
+	rc, ok := god.LookupComponent("", "Transform")
 	if !ok {
-		t.Fatal("gfx:Transform is not registered")
+		t.Fatal("Transform is not registered")
 	}
 	c := god.Component{Group: rc.Group, Name: rc.Name, RuntimeID: rc.RuntimeID, Schema: rc.Schema, Decode: rc.Decode}
 	w := ecs.NewWorld()
