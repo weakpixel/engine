@@ -15,13 +15,15 @@
 // after every reload) and Update(dt) (run every tick with ctx.Time.Dt):
 //
 //	func Update(dt) {
-//		for e := range world.Query(gfx.Transform, game.Velocity) {
+//		for e := range world.Query(comp.gfx.Transform, comp.game.Velocity) {
 //			e.gfx.Transform.Pos += e.game.Velocity.V * dt
 //		}
 //	}
 //
 // Scripts reach components as e.group.Name, resources as world.group.Name,
-// and change the world through world.Spawn, world.Despawn and world.Remove,
+// and name component types as comp.group.Name and resource types as
+// res.group.Name (one root each, so a component group cannot clash with an
+// API namespace). They change the world through world.Spawn, world.Despawn and world.Remove,
 // which queue like ctx.Commands. Reading and writing component fields,
 // vector math and query loops allocate nothing.
 //

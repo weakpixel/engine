@@ -59,9 +59,9 @@ func move(e, dt) {
 	h.Target = nil
 }
 
-func tag(e) { e.test.Tag = test.Tag{} }
+func tag(e) { e.test.Tag = comp.test.Tag{} }
 
-func replace(e) { e.test.Vel = test.Vel{V: vec2(0, 1), Spin: 2} }
+func replace(e) { e.test.Vel = comp.test.Vel{V: vec2(0, 1), Spin: 2} }
 
 func copyFrom(dst, src) { dst.test.Vel = src.test.Vel }
 `)
@@ -119,11 +119,11 @@ func f(e, dead, which) {
 	case 0: return e.test.Health.Hidden
 	case 1: e.test.Health.HP = "x"
 	case 2: e.test.Health = nil
-	case 3: e.test.Health = test.Vel{}
+	case 3: e.test.Health = comp.test.Vel{}
 	case 4: return dead.test.Health
 	case 5: e.test.Health.Tint = 3
 	case 6: e.test.Health.Box = vec2(1, 1)
-	case 7: return test.Health{HP: "x"}
+	case 7: return comp.test.Health{HP: "x"}
 	case 8: e.test.Health.Target = 1
 	}
 }
@@ -132,15 +132,15 @@ func f(e, dead, which) {
 		t.Fatal(err)
 	}
 	tests := []string{
-		"field test.Health.Hidden ([]int) is not reachable from scripts",
-		"cannot use string as int in field test.Health.HP",
-		"cannot assign nil to test.Health: use world.Remove(e, test.Health)",
-		"cannot use test.Vel as test.Health",
+		"field comp.test.Health.Hidden ([]int) is not reachable from scripts",
+		"cannot use string as int in field comp.test.Health.HP",
+		"cannot assign nil to comp.test.Health: use world.Remove(e, comp.test.Health)",
+		"cannot use comp.test.Vel as comp.test.Health",
 		"stale entity",
-		"cannot use int as Color in field test.Health.Tint",
-		"cannot use Vec2 as script.tRect in field test.Health.Box",
-		"test.Health{HP: ...}: cannot use string as int in field test.Health.HP",
-		"cannot use int as Entity in field test.Health.Target",
+		"cannot use int as Color in field comp.test.Health.Tint",
+		"cannot use Vec2 as script.tRect in field comp.test.Health.Box",
+		"comp.test.Health{HP: ...}: cannot use string as int in field comp.test.Health.HP",
+		"cannot use int as Entity in field comp.test.Health.Target",
 	}
 	for i, want := range tests {
 		_, err := te.call(t, m, "f", te.entity(e), te.entity(dead), goscript.Int(int64(i)))
@@ -149,7 +149,7 @@ func f(e, dead, which) {
 		}
 	}
 	_, err := te.call(t, m, "useKept")
-	if err == nil || !strings.Contains(err.Error(), "stale reference to test.Health") {
+	if err == nil || !strings.Contains(err.Error(), "stale reference to comp.test.Health") {
 		t.Fatalf("kept reference: %v", err)
 	}
 }

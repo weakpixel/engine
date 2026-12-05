@@ -267,7 +267,7 @@ func TestEnvPanics(t *testing.T) {
 	env.Func("a.B", func(*Call) error { return nil })
 	mustPanic(t, "goscript: host function a.B registered twice", func() { env.Func("a.B", nil) })
 	mustPanic(t, "collides with a namespace", func() { env.Func("a", nil) })
-	mustPanic(t, "must be an identifier", func() { env.Func("a.b.c", nil) })
+	mustPanic(t, "must be an identifier", func() { env.Func("a.b.", nil) })
 	mustPanic(t, "is not an identifier", func() { env.Type(&Type{Name: "no name"}) })
 	mustPanic(t, "goscript: host type Vec registered twice", func() {
 		e := NewEnv()

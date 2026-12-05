@@ -49,12 +49,16 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 
 	rt.worldType = &goscript.Type{Name: "World", Fields: map[string]goscript.Field{}}
 	for _, r := range registeredResources() {
-		st := structTypeOf(r.rtype, r.group+"."+r.name)
-		if st.t.Name != r.group+"."+r.name {
-			continue // the Go type is a component under another name
+		st := structTypeOf(r.rtype, ResourceTypeName(r.group, r.name))
+		switch {
+		case st.t.Name == ResourceTypeName(r.group, r.name):
+			rt.byScriptType[st.t] = st
+			nameType(st)
+		case !st.comp:
+			continue // the Go type was first seen nested under its Go name
 		}
-		rt.byScriptType[st.t] = st
-		nameType(st)
+		// A Go type that is also a component keeps its comp.g.N name; the
+		// resource is still world.g.N.
 		rt.worldType.Fields[r.group+"."+r.name] = resourceField(r, st)
 	}
 	rt.worldType.Fields["script.Bag"] = sharedBagField()
@@ -84,6 +88,16 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 	return env
 }
 
+// ComponentTypeName returns the script name of the type of component
+// group:name, "comp.group.name". Scripts name component types under the
+// root comp, so a third-party group cannot clash with an API namespace.
+func ComponentTypeName(group, name string) string { return "comp." + group + "." + name }
+
+// ResourceTypeName returns the script name of the type of the resource
+// registered as group:name, "res.group.name". The resource itself is
+// world.group.name.
+func ResourceTypeName(group, name string) string { return "res." + group + "." + name }
+
 // componentType returns the script type of component c, or nil when its
 // Go type cannot be found (a data-only component).
 func componentType(c god.ComponentSchema) *structType {
@@ -91,8 +105,8 @@ func componentType(c god.ComponentSchema) *structType {
 	if err != nil || v == nil {
 		return nil
 	}
-	st := structTypeOf(reflectTypeOf(v), c.Group+"."+c.Name)
-	if st.t.Name != c.Group+"."+c.Name {
+	st := structTypeOf(reflectTypeOf(v), ComponentTypeName(c.Group, c.Name))
+	if st.t.Name != ComponentTypeName(c.Group, c.Name) {
 		return nil // the Go type was first seen nested under its Go name
 	}
 	st.comp, st.id = true, c.RuntimeID

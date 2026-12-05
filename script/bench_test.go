@@ -15,7 +15,7 @@ import (
 
 const benchMove = `
 func Update(dt) {
-	for e := range world.Query(gfx.Transform, test.Vel) {
+	for e := range world.Query(comp.gfx.Transform, comp.test.Vel) {
 		e.gfx.Transform.Pos += e.test.Vel.V * dt
 	}
 }

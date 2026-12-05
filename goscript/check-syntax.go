@@ -122,7 +122,7 @@ func checkAnnotation(t ast.Expr, d *diags) {
 		return
 	case *ast.SelectorExpr:
 		if _, ok := t.X.(*ast.Ident); ok {
-			return // a host type in a namespace: gfx.Transform
+			return // a host type in a namespace: ns.T
 		}
 	case *ast.StarExpr:
 		switch x := t.X.(type) {
@@ -242,14 +242,13 @@ func checkNode(n ast.Node, d *diags) bool {
 	return true
 }
 
-// isTypeName reports whether t is T or ns.T.
+// isTypeName reports whether t is T, ns.T or a nested a.b.T.
 func isTypeName(t ast.Expr) bool {
 	switch t := t.(type) {
 	case *ast.Ident:
 		return true
 	case *ast.SelectorExpr:
-		_, ok := t.X.(*ast.Ident)
-		return ok
+		return isTypeName(t.X) // ns.T or nested, comp.gfx.Transform
 	}
 	return false
 }

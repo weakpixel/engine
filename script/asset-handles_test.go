@@ -46,7 +46,7 @@ func wrong(e) { e.script.Behavior.Script = vec2(1, 2) }
 	if got := te.w.GetCompOrNil(b, CID_Behavior).(*Behavior).Script; !got.IsZero() {
 		t.Errorf("cleared handle %v", got)
 	}
-	if _, err := te.call(t, m, "wrong", ea); err == nil || !strings.Contains(err.Error(), "cannot use Vec2 as Script in field script.Behavior.Script") {
+	if _, err := te.call(t, m, "wrong", ea); err == nil || !strings.Contains(err.Error(), "cannot use Vec2 as Script in field comp.script.Behavior.Script") {
 		t.Fatalf("wrong type: %v", err)
 	}
 }

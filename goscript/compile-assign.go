@@ -191,17 +191,26 @@ func (fs *funcState) exprTo(t target, e ast.Expr) {
 	fs.freeReg = mark
 }
 
-// namespaceOf returns ns when sel is ns.Name for a host namespace that no
-// script name shadows, else "".
+// namespaceOf returns ns when sel is ns.Name for a host namespace whose
+// first part no script name shadows, else "". Namespaces nest, so for
+// comp.gfx.Transform it returns "comp.gfx".
 func (fs *funcState) namespaceOf(sel *ast.SelectorExpr) string {
-	id, ok := sel.X.(*ast.Ident)
-	if !ok || fs.c.env == nil || !fs.c.env.namespaces[id.Name] {
+	if fs.c.env == nil {
 		return ""
 	}
-	if fs.lookup(id.Name) != nil {
-		return ""
+	switch x := sel.X.(type) {
+	case *ast.Ident:
+		if fs.c.env.namespaces[x.Name] && fs.lookup(x.Name) == nil {
+			return x.Name
+		}
+	case *ast.SelectorExpr:
+		if outer := fs.namespaceOf(x); outer != "" {
+			if ns := outer + "." + x.Sel.Name; fs.c.env.namespaces[ns] {
+				return ns
+			}
+		}
 	}
-	return id.Name
+	return ""
 }
 
 // member splits a field selector into the object and the field name: x and
@@ -211,6 +220,10 @@ func (fs *funcState) namespaceOf(sel *ast.SelectorExpr) string {
 // for a group without its member.
 func (fs *funcState) member(sel *ast.SelectorExpr) (obj ast.Expr, name string, ok bool) {
 	obj, name, pos := sel.X, sel.Sel.Name, sel.Sel.Pos()
+	if id, isIdent := sel.X.(*ast.Ident); isIdent && fs.c.isGroup(id.Name) && fs.lookup(id.Name) == nil && fs.namespaceOf(sel) == "" {
+		fs.c.d.errorf(id.Pos(), "undefined: %s%s", id.Name, fs.c.rootHint(id.Name+"."+name))
+		return nil, "", false
+	}
 	if inner, isSel := ast.Unparen(sel.X).(*ast.SelectorExpr); isSel && fs.c.isGroup(inner.Sel.Name) && fs.namespaceOf(inner) == "" {
 		obj, name = inner.X, inner.Sel.Name+"."+sel.Sel.Name
 	} else if fs.c.isGroup(name) {

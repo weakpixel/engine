@@ -171,7 +171,7 @@ func TestParamSchemaJSON(t *testing.T) {
 	}
 
 	// Initializers that touch the world fail instead of changing it.
-	bad, err := goscript.Compile("w.gs", []byte("var X = 1\nfunc init() { world.Spawn(test.Tag{}) }"), te.rt.Env())
+	bad, err := goscript.Compile("w.gs", []byte("var X = 1\nfunc init() { world.Spawn(comp.test.Tag{}) }"), te.rt.Env())
 	if err != nil {
 		t.Fatal(err)
 	}

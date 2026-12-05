@@ -245,7 +245,7 @@ func (t *Type) Deref(v Value) (unsafe.Pointer, uint32, bool) {
 // loaded.
 type Env struct {
 	funcs      map[string]*Func // by full name, "sound.Play" or "clamp"
-	namespaces map[string]bool  // first parts of dotted funcs and types
+	namespaces map[string]bool  // proper prefixes of dotted names: "comp", "comp.gfx"
 	types      map[string]*Type // by full name, "gfx.Transform" or "Vec"
 	groups     map[string]bool  // first parts of dotted field names
 	globals    map[string]Value
@@ -263,10 +263,27 @@ func NewEnv() *Env {
 	}
 }
 
-// cutName splits "ns.Name" or "Name"; ok is false for anything else.
+// cutName splits a host name at its last dot: "comp.gfx.Transform" into
+// namespace "comp.gfx" and member "Transform", and "clamp" into "" and
+// "clamp". ok is false unless every dotted part is an identifier.
 func cutName(name string) (ns, member string, dotted, ok bool) {
-	ns, member, dotted = strings.Cut(name, ".")
-	return ns, member, dotted, isIdent(ns) && (!dotted || isIdent(member))
+	for part := range strings.SplitSeq(name, ".") {
+		if !isIdent(part) {
+			return "", "", false, false
+		}
+	}
+	i := strings.LastIndexByte(name, '.')
+	if i < 0 {
+		return "", name, false, true
+	}
+	return name[:i], name[i+1:], true, true
+}
+
+// cutField splits a host field name "group.Name" or "Name"; ok is false for
+// anything else. Field names have at most one dot: x.g.N is one field.
+func cutField(name string) (group, member string, dotted, ok bool) {
+	group, member, dotted = strings.Cut(name, ".")
+	return group, member, dotted, isIdent(group) && (!dotted || isIdent(member))
 }
 
 // taken reports whether a plain name is already a host function, type,
@@ -278,8 +295,9 @@ func (e *Env) taken(name string) bool {
 }
 
 // Func registers fn under name: "clamp" is called as clamp(x), and
-// "sound.Play" as sound.Play(key), which makes sound a namespace. It panics
-// when name is not an identifier or two joined by a dot, when it is
+// "sound.Play" as sound.Play(key), which makes sound a namespace. Names
+// nest: "a.b.F" makes namespaces a and a.b. It panics when name is not
+// identifiers joined by dots, when it is
 // already registered, or when it collides with a namespace.
 func (e *Env) Func(name string, fn func(*Call) error) {
 	ns, _, dotted, ok := cutName(name)
@@ -297,19 +315,29 @@ func (e *Env) Func(name string, fn func(*Call) error) {
 }
 
 // claim checks that a new dotted or plain name does not collide with a
-// namespace or a plain name, and records its namespace.
+// namespace or a plain name, and records its namespaces: every proper
+// prefix of a dotted name, so "comp.gfx.Transform" makes comp and comp.gfx
+// namespaces.
 func (e *Env) claim(name, ns string, dotted bool, what string) {
 	_, isType := e.types[name]
 	if isType {
 		panic("goscript: " + what + " " + name + " collides with a host type")
 	}
 	if dotted {
-		_, isType := e.types[ns]
-		_, isGlobal := e.globals[ns]
-		if e.funcs[ns] != nil || isType || isGlobal {
+		if e.namespaces[name] {
 			panic("goscript: " + what + " " + name + " collides with a namespace")
 		}
-		e.namespaces[ns] = true
+		prefixes := prefixes(ns)
+		for _, p := range prefixes {
+			_, isType := e.types[p]
+			_, isGlobal := e.globals[p]
+			if e.funcs[p] != nil || isType || isGlobal {
+				panic("goscript: " + what + " " + name + " collides with a namespace")
+			}
+		}
+		for _, p := range prefixes {
+			e.namespaces[p] = true
+		}
 		return
 	}
 	if e.taken(name) {
@@ -317,13 +345,25 @@ func (e *Env) claim(name, ns string, dotted bool, what string) {
 	}
 }
 
-// Type registers t, making its name usable in type annotations and, as a
-// value, in expressions ([TypeOf] reads it back). A dotted name such as
-// "gfx.Transform" puts the type in namespace gfx, like a dotted function. A
-// field whose name is dotted, such as "gfx.Transform", makes its first part
-// a reserved group: the compiler reads x.gfx.Transform as that one field,
-// and a script may not declare a variable, parameter or struct field named
-// gfx.
+// prefixes returns the namespace ns and its outer namespaces: "a.b" gives
+// "a" and "a.b".
+func prefixes(ns string) []string {
+	var all []string
+	for i := range len(ns) {
+		if ns[i] == '.' {
+			all = append(all, ns[:i])
+		}
+	}
+	return append(all, ns)
+}
+
+// Type registers t, making its name usable as a value in expressions
+// ([TypeOf] reads it back) and, for a plain or ns.Name name, in type
+// annotations (Go syntax has no a.b.T type). A dotted name such as
+// "comp.gfx.Transform" puts the type in namespace comp.gfx, like a dotted
+// function. A field whose name is dotted, such as "gfx.Transform", makes
+// its first part a reserved group: the compiler reads x.gfx.Transform as
+// that one field, and a script struct may not declare a field named gfx.
 //
 // It panics when t's name or a field name is not an identifier or ns.Name,
 // when the name is already registered here or collides with a namespace,
@@ -334,7 +374,7 @@ func (e *Env) Type(t *Type) {
 		panic("goscript: host type name " + fmt.Sprintf("%q", t.Name) + " is not an identifier or ns.Name")
 	}
 	for name := range t.Fields {
-		g, _, isGroup, ok := cutName(name)
+		g, _, isGroup, ok := cutField(name)
 		if !ok {
 			panic(fmt.Sprintf("goscript: field name %q of host type %s is not an identifier or group.Name", name, t.Name))
 		}
@@ -357,7 +397,7 @@ func (e *Env) Type(t *Type) {
 // a host type's fields. Dotted field names make groups as for [Env.Type].
 func (e *Env) FieldType(t *Type) {
 	for name := range t.Fields {
-		if g, _, isGroup, ok := cutName(name); ok && isGroup {
+		if g, _, isGroup, ok := cutField(name); ok && isGroup {
 			e.groups[g] = true
 		}
 	}
@@ -394,8 +434,8 @@ func (e *Env) Global(name string, v Value) {
 	e.globals[name] = v
 }
 
-// typeType is the type of the values that name a host type: gfx.Sprite in
-// world.Remove(e, gfx.Sprite). Its bits are the named type's index.
+// typeType is the type of the values that name a host type: comp.gfx.Sprite in
+// world.Remove(e, comp.gfx.Sprite). Its bits are the named type's index.
 var typeType = &Type{Name: "type", Inline: true}
 
 func init() {
@@ -407,7 +447,7 @@ func init() {
 func typeValue(t *Type) Value { return typeType.Make(uint64(t.index)) }
 
 // TypeOf returns the host type that v names and true when v is a type name
-// used as a value, such as gfx.Sprite in world.Remove(e, gfx.Sprite).
+// used as a value, such as comp.gfx.Sprite in world.Remove(e, comp.gfx.Sprite).
 func TypeOf(v Value) (*Type, bool) {
 	bits, ok := typeType.Bits(v)
 	if !ok {

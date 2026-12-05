@@ -122,7 +122,8 @@ func (fs *funcState) ident(id *ast.Ident, dst int) {
 	}
 }
 
-// selector compiles ns.Name (a host function or type) or x.f (a field).
+// selector compiles ns.Name (a host function, type or global; ns may be
+// nested, as in comp.gfx.Transform) or x.f (a field).
 func (fs *funcState) selector(e *ast.SelectorExpr, dst int) {
 	if ns := fs.namespaceOf(e); ns != "" {
 		full := ns + "." + e.Sel.Name
@@ -135,6 +136,10 @@ func (fs *funcState) selector(e *ast.SelectorExpr, dst int) {
 			return
 		}
 		f := fs.c.env.funcs[full]
+		if f == nil && fs.c.env.namespaces[full] {
+			fs.c.d.errorf(e.Sel.Pos(), "use of namespace %s without a member", full)
+			return
+		}
 		if f == nil {
 			fs.c.d.errorf(e.Sel.Pos(), "undefined: %s", full)
 			return
@@ -365,7 +370,7 @@ func (fs *funcState) compositeLit(e *ast.CompositeLit, dst int) {
 	}
 	id, ok := e.Type.(*ast.Ident)
 	if !ok {
-		fs.c.d.errorf(e.Type.Pos(), "%s is not a struct type", exprString(e.Type))
+		fs.badLitType(e.Type)
 		return
 	}
 	switch {
@@ -383,7 +388,25 @@ func (fs *funcState) compositeLit(e *ast.CompositeLit, dst int) {
 	}
 }
 
-// hostTypeOf returns the host type that t names (T or ns.T), or nil.
+// badLitType reports a selector literal type that names no host type:
+// undefined in a host namespace, the old g.N of a type now under a root,
+// or a field.
+func (fs *funcState) badLitType(t ast.Expr) {
+	sel, _ := t.(*ast.SelectorExpr)
+	if sel != nil && fs.c.env != nil {
+		if ns := fs.namespaceOf(sel); ns != "" {
+			fs.c.d.errorf(t.Pos(), "undefined: %s.%s", ns, sel.Sel.Name)
+			return
+		}
+		if id, isIdent := sel.X.(*ast.Ident); isIdent && fs.c.isGroup(id.Name) && fs.lookup(id.Name) == nil {
+			fs.c.d.errorf(t.Pos(), "undefined: %s%s", id.Name, fs.c.rootHint(id.Name+"."+sel.Sel.Name))
+			return
+		}
+	}
+	fs.c.d.errorf(t.Pos(), "%s is not a struct type", exprString(t))
+}
+
+// hostTypeOf returns the host type that t names (T, ns.T or a.b.T), or nil.
 func (fs *funcState) hostTypeOf(t ast.Expr) *Type {
 	env := fs.c.env
 	if env == nil {

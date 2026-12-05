@@ -21,11 +21,11 @@ e.AddRunner(game.StageSimulate, script.System("systems/movement.gs"))
 var speed = 60.0
 
 func Init() {
-	world.Spawn(gfx.Transform{Pos: vec2(10, 20)}, game.Velocity{V: vec2(1, 0)})
+	world.Spawn(comp.gfx.Transform{Pos: vec2(10, 20)}, comp.game.Velocity{V: vec2(1, 0)})
 }
 
 func Update(dt) {
-	for e := range world.Query(gfx.Transform, game.Velocity) {
+	for e := range world.Query(comp.gfx.Transform, comp.game.Velocity) {
 		e.gfx.Transform.Pos += e.game.Velocity.V * dt * speed
 	}
 }
@@ -155,27 +155,28 @@ e.script.Bag = dict{"state": "patrol"} // replaces the dict
 
 ## Components
 
-An entity has no methods. Its components are `e.group.Name`, the component's GOD key `group:Name` written as a selector:
+An entity has no methods. Its components are `e.group.Name`, the component's GOD key `group:Name` written as a selector. Outside an entity, a component type is `comp.group.Name`: the root `comp` keeps component groups, which any package can add, apart from the API namespaces (`input`, `math`, `game.AddScore`) and the script's own names.
 
 ```go
 t := e.gfx.Transform     // a reference into the World: nil when absent
 t.Pos.X += 1             // writes the component in place
 if e.game.Key != nil { ... }
-e.game.Weapon = game.Weapon{Ammo: 30} // adds or replaces, queued
-world.Remove(e, game.Frozen)          // removes, queued
+e.game.Weapon = comp.game.Weapon{Ammo: 30} // adds or replaces, queued
+world.Remove(e, comp.game.Frozen)          // removes, queued
 ```
 
 - Reading `e.group.Name` returns a reference to the component in ECS memory. Reading and writing its fields is direct: no copy, no allocation. Nested structs are references too (`e.game.Hitbox.Box.Min.X = 2`).
-- Assigning a value (`e.g.N = g.N{...}` or another entity's component) copies it now and queues `SetComp` on the stage's commands, like `ctx.Commands`: the change applies after the stage. Assigning `nil` is an error: use `world.Remove`.
-- Component groups (`gfx`, `game`, `physics`, ...) are reserved names: a script variable, parameter or struct field named like a group is a compile error, so `x.gfx.Transform` always means a component. A component name that does not exist is a compile error.
+- Assigning a value (`e.g.N = comp.g.N{...}` or another entity's component) copies it now and queues `SetComp` on the stage's commands, like `ctx.Commands`: the change applies after the stage. Assigning `nil` is an error: use `world.Remove`.
+- A script struct field named like a component group (`gfx`, `game`, `physics`, ...) is a compile error, so `x.gfx.Transform` always means a component. Variables, parameters and functions may use group names. A component name that does not exist is a compile error, and the bare `gfx.Transform` of a type fails with `undefined: gfx (did you mean comp.gfx.Transform?)`.
+- Go syntax has no three-part type, so a component type is not a type annotation (`var t comp.gfx.Transform` does not parse): leave such vars unannotated.
 - References are valid for the script call that read them. A reference kept in a top-level var and used in a later tick fails with `stale reference to <type>`, because the ECS may have moved the row; keep the entity instead.
 - Field types scripts reach: bool, ints, uints, floats, string, `Vec2`, `Color`, `Entity`, asset handles and nested structs. Other fields (slices, maps, pointers) fail with `field T.F (<type>) is not reachable from scripts`.
 
-A component literal `g.N{A: 1}` names its fields; omitted fields are zero. It allocates (a literal makes a value).
+A component literal `comp.g.N{A: 1}` names its fields; omitted fields are zero. It allocates (a literal makes a value).
 
 ## Resources
 
-`world.group.Name` is the ECS resource registered with `script.RegisterResource[T](group, name)` before `Install`:
+`world.group.Name` is the ECS resource registered with `script.RegisterResource[T](group, name)` before `Install`. Registering makes the type known to scripts; it does not add the resource, which the game sets and removes as it likes. The resource's type is `res.group.Name`, under its own root because a resource is not a component:
 
 ```go
 // Go, before script.Install:
@@ -187,10 +188,10 @@ script.RegisterResource[Settings]("game", "Settings")
 if s := world.game.Settings; s != nil {
 	s.Level++                 // writes the resource
 }
-world.game.Settings = game.Settings{Level: 1} // replaces it now (ecs.SetResource)
+world.game.Settings = res.game.Settings{Level: 1} // replaces it now (ecs.SetResource)
 ```
 
-A missing resource reads as `nil`. References to resources follow the same one-call rule as components.
+A missing resource reads as `nil`. A Go type registered as both a component and a resource keeps its `comp.` name. References to resources follow the same one-call rule as components.
 
 ## World
 
@@ -198,7 +199,7 @@ A missing resource reads as `nil`. References to resources follow the same one-c
 | --- | --- |
 | `world.Spawn(values...)` | Queues a new entity with the given components (literals or references, copied now), makes the system's scene own it, like `ctx.Spawn`, and returns it. The entity exists after the stage: until then its components can be assigned (queued after the spawn) but reading one fails with `entity ... is spawned at the end of the stage`. |
 | `world.Despawn(e)` | Queues deleting `e`; a dead entity is ignored when the commands apply. |
-| `world.Remove(e, types...)` | Queues removing components: `world.Remove(e, game.Frozen, gfx.Sprite)`. |
+| `world.Remove(e, types...)` | Queues removing components: `world.Remove(e, comp.game.Frozen, comp.gfx.Sprite)`. |
 | `world.Alive(e)` | Reports whether `e` is live; `nil` is not. |
 | `world.Query(types...)` | A query over the entities that have every listed component. |
 | `world.script.Bag` | The shared [data bag](#data-bags). |
@@ -206,7 +207,7 @@ A missing resource reads as `nil`. References to resources follow the same one-c
 ## Queries
 
 ```go
-for e := range world.Query(gfx.Transform, game.Enemy).Without(game.Frozen) {
+for e := range world.Query(comp.gfx.Transform, comp.game.Enemy).Without(comp.game.Frozen) {
 	e.gfx.Transform.Pos.Y += 1
 }
 ```
@@ -238,7 +239,7 @@ func Update(self, dt) {
 	if input.Player(0).JustPressed("jump") {
 		sound.Play("sfx/jump.wav")
 		camera.AddTrauma(0.2)
-		prefab.Spawn("global/prefabs/dust.prefab.json", gfx.Transform{Pos: self.gfx.Transform.Pos})
+		prefab.Spawn("global/prefabs/dust.prefab.json", comp.gfx.Transform{Pos: self.gfx.Transform.Pos})
 	}
 	self.gfx.Transform.Pos.X = math.Clamp(self.gfx.Transform.Pos.X, 0, 320)
 }
