@@ -12,16 +12,17 @@ import (
 )
 
 var (
-	CID_A        = ecs.RegisterComp[A]()
-	CID_B        = ecs.RegisterComp[B]()
-	CID_C        = ecs.RegisterComp[C]()
-	CID_Misc     = ecs.RegisterComp[Misc]()
-	CID_Node     = ecs.RegisterComp[Node]()
-	CID_Purse    = ecs.RegisterComp[Purse]()
-	CID_Tags     = ecs.RegisterComp[Tags]()
-	CID_Unused   = ecs.RegisterComp[Unused]()
-	CID_ExtAlpha = ecs.RegisterComp[ext.Alpha]()
-	CID_Ext2Beta = ecs.RegisterComp[ext2.Beta]()
+	CID_A          = ecs.RegisterComp[A]()
+	CID_B          = ecs.RegisterComp[B]()
+	CID_C          = ecs.RegisterComp[C]()
+	CID_Misc       = ecs.RegisterComp[Misc]()
+	CID_Node       = ecs.RegisterComp[Node]()
+	CID_Purse      = ecs.RegisterComp[Purse]()
+	CID_ScreenTags = ecs.RegisterComp[ScreenTags]()
+	CID_Tags       = ecs.RegisterComp[Tags]()
+	CID_Unused     = ecs.RegisterComp[Unused]()
+	CID_ExtAlpha   = ecs.RegisterComp[ext.Alpha]()
+	CID_Ext2Beta   = ecs.RegisterComp[ext2.Beta]()
 )
 
 func init() {
@@ -82,37 +83,46 @@ func init() {
 	s6 := god.MustParseSchema(`{"type":"object","properties":{"Elapsed":{"type":"number","format":"double","x-runtime":true},"Icon":{"type":"string","format":"asset","x-asset":"sprite"},"Plain":{"type":"string"},"as_string":{"x-preserve-unknown-fields":true},"maybe":{"type":"string"},"renamed_name":{"type":"string"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
+		Name:      "ScreenTags",
+		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.ScreenTags",
+		RuntimeID: CID_ScreenTags,
+		Schema:    s6,
+		Decode:    god.DecodeFunc[ScreenTags](),
+	})
+	s7 := god.MustParseSchema(`{"type":"object","properties":{"Elapsed":{"type":"number","format":"double","x-runtime":true},"Icon":{"type":"string","format":"asset","x-asset":"sprite"},"Plain":{"type":"string"},"as_string":{"x-preserve-unknown-fields":true},"maybe":{"type":"string"},"renamed_name":{"type":"string"}}}`)
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "fullgrp",
 		Name:      "Tags",
 		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.Tags",
 		RuntimeID: CID_Tags,
-		Schema:    s6,
+		Schema:    s7,
 		Decode:    god.DecodeFunc[Tags](),
 	})
-	s7 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s8 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "Unused",
 		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.Unused",
 		RuntimeID: CID_Unused,
-		Schema:    s7,
+		Schema:    s8,
 		Decode:    god.DecodeFunc[Unused](),
 	})
-	s8 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s9 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "extgrp",
 		Name:      "Alpha",
 		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full/ext.Alpha",
 		RuntimeID: CID_ExtAlpha,
-		Schema:    s8,
+		Schema:    s9,
 		Decode:    god.DecodeFunc[ext.Alpha](),
 	})
-	s9 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s10 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "ext2",
 		Name:      "Beta",
 		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full/ext2dir.Beta",
 		RuntimeID: CID_Ext2Beta,
-		Schema:    s9,
+		Schema:    s10,
 		Decode:    god.DecodeFunc[ext2.Beta](),
 	})
 	god.RegisterSchema(god.Schema{
@@ -152,7 +162,7 @@ func init() {
 				Name:      "Tags",
 				Field:     "Tags",
 				RuntimeID: CID_Tags,
-				Schema:    s6,
+				Schema:    s7,
 				Decode:    god.DecodeFunc[Tags](),
 			},
 			{
@@ -186,7 +196,7 @@ func init() {
 				Name:      "Alpha",
 				Field:     "Alpha",
 				RuntimeID: CID_ExtAlpha,
-				Schema:    s8,
+				Schema:    s9,
 				Decode:    god.DecodeFunc[ext.Alpha](),
 			},
 			{
@@ -194,7 +204,7 @@ func init() {
 				Name:      "Beta",
 				Field:     "Beta",
 				RuntimeID: CID_Ext2Beta,
-				Schema:    s9,
+				Schema:    s10,
 				Decode:    god.DecodeFunc[ext2.Beta](),
 			},
 		},

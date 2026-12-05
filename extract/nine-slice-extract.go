@@ -86,10 +86,11 @@ func (s *ScreenNineSliceExtract) Init(ctx *system.Context) { s.res.init(ctx.Worl
 func (s *ScreenNineSliceExtract) Run(ctx *system.Context) {
 	for _, c := range s.view.Each() {
 		t, sp := c.Unpack()
-		if sp.NineSlice.Hidden {
+		if sp.Hidden {
 			continue
 		}
-		pushNineSlice(s.res.queue, render.ScreenSpace, t, &sp.NineSlice, t.Pos.Y)
+		// ScreenNineSlice is defined from NineSlice: the pointer conversion is free.
+		pushNineSlice(s.res.queue, render.ScreenSpace, t, (*gfx.NineSlice)(sp), t.Pos.Y)
 	}
 }
 

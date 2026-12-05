@@ -23,7 +23,7 @@ type Enemy struct {
 }
 ```
 
-`ScreenSprite`, `ScreenNineSlice` and `DebugShape` are runtime-only (not Game Object components).
+`ScreenSprite`, `ScreenNineSlice` and `CameraTarget` (`camera.Target`) are Game Object components that no engine object includes: add them to any object in a level or prefab. `DebugShape` is runtime-only (not a Game Object component).
 
 ## Asset and runtime fields
 

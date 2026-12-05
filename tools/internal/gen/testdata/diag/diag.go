@@ -300,3 +300,13 @@ type NotAComponent struct {
 	// +game:runtime
 	T float64 `json:"-"`
 }
+
+// rule: only a component may be defined from a struct type of its package.
+//
+// +game:object
+type DefinedObject NotAComponent
+
+// rule: a component defined from another type needs a struct type.
+//
+// +game:component
+type DefinedNotStruct NotAStruct

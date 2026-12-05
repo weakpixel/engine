@@ -1,6 +1,7 @@
 package gen
 
 import (
+	"go/ast"
 	"go/types"
 	"maps"
 	"slices"
@@ -17,14 +18,42 @@ func (p *parser) checkTypeDecl(d *typeDecl, label string, isObject, isComponent 
 	switch {
 	case isObject && isComponent:
 		p.errorf(pos, "%s: a type cannot be both +game:object and +game:component", label)
-	case d.structType() == nil || d.spec.Assign.IsValid():
-		p.errorf(pos, "%s: +game:object and +game:component must be applied to a struct type", label)
+	case d.spec.Assign.IsValid() || d.structType() == nil && (isObject || p.baseStruct(d) == nil):
+		p.errorf(pos, "%s: +game:object must be applied to a struct type, +game:component to a struct type or a type defined from a struct type of the same package", label)
 	case d.spec.TypeParams != nil:
 		p.errorf(pos, "%s: generic types are not supported", label)
 	default:
 		return true
 	}
 	return false
+}
+
+// baseStruct returns the struct syntax behind a component defined from
+// another type of its package (type ScreenSprite Sprite), or nil when d is
+// not such a declaration. The defined type has the base's fields, so their
+// markers (+game:asset, +game:runtime, +game:default) are read from the base.
+func (p *parser) baseStruct(d *typeDecl) *ast.StructType {
+	id, ok := d.spec.Type.(*ast.Ident)
+	if !ok || d.pkg.TypesInfo == nil {
+		return nil
+	}
+	obj, ok := d.pkg.TypesInfo.Uses[id].(*types.TypeName)
+	if !ok {
+		return nil
+	}
+	if base := p.l.decls[obj.Pos()]; base != nil && base.pkg == d.pkg {
+		return base.structType()
+	}
+	return nil
+}
+
+// componentStruct returns the struct syntax of component declaration d:
+// its own struct, or the base struct of a defined type (see baseStruct).
+func (p *parser) componentStruct(d *typeDecl) *ast.StructType {
+	if st := d.structType(); st != nil {
+		return st
+	}
+	return p.baseStruct(d)
 }
 
 // checkNoNestedMarkers enforces rule 3: a component type must not itself

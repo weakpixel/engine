@@ -20,7 +20,7 @@ e.CameraRig().Snap()                  // the hero was just placed: jump, don't s
 
 ## Target
 
-`camera.Target{Offset, Priority}` is a runtime-only component. It is not part of any Game Object schema, so add it with `ecs.SetComp`. The entity also needs a `gfx.Transform`.
+`camera.Target{Offset, Priority}` is a Game Object component with the key `CameraTarget`: add it to the hero in a level or prefab, or with `ecs.SetComp`. The entity also needs a `gfx.Transform`.
 
 - The camera aims at `Transform.Pos + Offset`, for example a point above a character's feet.
 - If several entities have a `Target`, the highest `Priority` wins. Among equal priorities, the entity with the lowest `ecs.Entity` ID wins, so the choice doesn't change when entities move between archetypes.

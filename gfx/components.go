@@ -405,11 +405,12 @@ type ParticleEmitter struct {
 }
 
 // ScreenSprite is a Sprite drawn in screen space (HUD, UI): Transform.Pos is
-// in logical screen pixels and the camera is ignored.
-type ScreenSprite struct {
-	// Sprite is the image and its drawing options.
-	Sprite Sprite
-}
+// in logical screen pixels and the camera is ignored. It has the fields of
+// Sprite (a defined type, not a wrapper), so it is authored like a Sprite;
+// convert with gfx.ScreenSprite(sp) and gfx.Sprite(ss).
+//
+// +game:component
+type ScreenSprite Sprite
 
 // Insets are the widths of the four borders of a nine-slice image, in pixels
 // of the source image.
@@ -478,11 +479,12 @@ type NineSlice struct {
 }
 
 // ScreenNineSlice is a NineSlice drawn in screen space (HUD, UI):
-// Transform.Pos is in logical screen pixels and the camera is ignored.
-type ScreenNineSlice struct {
-	// NineSlice is the image and its drawing options.
-	NineSlice NineSlice
-}
+// Transform.Pos is in logical screen pixels and the camera is ignored. It
+// has the fields of NineSlice (a defined type, not a wrapper), so it is
+// authored like a NineSlice; convert with gfx.ScreenNineSlice(ns).
+//
+// +game:component
+type ScreenNineSlice NineSlice
 
 // Label draws text at the entity's Transform in screen space.
 type Label struct {

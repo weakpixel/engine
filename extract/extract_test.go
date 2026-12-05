@@ -249,7 +249,7 @@ func TestQueueOrderByLayerAndY(t *testing.T) {
 
 func TestOtherExtractors(t *testing.T) {
 	s := newScene(t)
-	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 8, Y: 9}}, gfx.ScreenSprite{Sprite: gfx.Sprite{ID: s.h(5), Layer: 3}})
+	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 8, Y: 9}}, gfx.ScreenSprite{ID: s.h(5), Layer: 3})
 	fx := render.LoadShader(s.srv.Global(), "fx/outline.kage")
 	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 1, Y: 2}}, gfx.Label{Text: "hi", Layer: 4, Shader: fx, Params: [4]float32{1, 2}})
 	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 0, Y: 0}}, gfx.DebugShape{Kind: gfx.ShapeCircle, Size: gfx.Vec2{X: 4}})
@@ -405,7 +405,7 @@ func TestNineSliceItemFields(t *testing.T) {
 			Layer: 2, Origin: gfx.Vec2{X: 0.5, Y: 0.5}, Tint: gfx.White, Blend: gfx.BlendLighten, Tile: true,
 			Shader: fx, Params: [4]float32{0.5}})
 	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 1, Y: 1}}, gfx.NineSlice{ID: s.h(1), Hidden: true})
-	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 7, Y: 8}}, gfx.ScreenNineSlice{NineSlice: gfx.NineSlice{ID: s.h(2), Size: gfx.Vec2{X: 9, Y: 9}}})
+	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 7, Y: 8}}, gfx.ScreenNineSlice{ID: s.h(2), Size: gfx.Vec2{X: 9, Y: 9}})
 	s.tick()
 	if s.queue.Len() != 2 {
 		t.Fatalf("queued %d items, want the panel and the screen panel", s.queue.Len())

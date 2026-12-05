@@ -20,6 +20,7 @@ import (
 	// engine components without a GOD file. Most are linked anyway; room is
 	// not, and the blank imports keep that from depending on chance.
 	// internal/deps checks the list.
+	_ "github.com/weakpixel/engine/camera"
 	_ "github.com/weakpixel/engine/collision"
 	_ "github.com/weakpixel/engine/gfx"
 	_ "github.com/weakpixel/engine/hierarchy"

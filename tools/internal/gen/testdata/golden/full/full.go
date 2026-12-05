@@ -68,6 +68,12 @@ type Tags struct {
 	Elapsed float64 `json:"-"`
 }
 
+// ScreenTags is a component defined from another struct of the package: it
+// has the fields of Tags, and their asset and runtime markers.
+//
+// +game:component
+type ScreenTags Tags
+
 // Handle stands in for an engine asset handle.
 type Handle struct{ Index, Gen uint32 }
 

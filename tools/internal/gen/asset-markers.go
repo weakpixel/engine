@@ -17,10 +17,10 @@ func (p *parser) validateAssetMarkers(out *Package) {
 	for _, info := range out.Components {
 		decl := p.l.decls[info.Type.Origin().Obj().Pos()]
 		st, isStruct := info.Type.Underlying().(*types.Struct)
-		if decl == nil || decl.structType() == nil || !isStruct {
+		if decl == nil || p.componentStruct(decl) == nil || !isStruct {
 			continue
 		}
-		components[decl.structType()] = true
+		components[p.componentStruct(decl)] = true
 		p.checkComponentFieldMarkers(decl, st)
 	}
 
@@ -75,7 +75,7 @@ func fieldLabel(f *ast.Field) string {
 // of component struct decl (st is its type-checked form).
 func (p *parser) checkComponentFieldMarkers(decl *typeDecl, st *types.Struct) {
 	index := 0
-	for _, field := range decl.structType().Fields.List {
+	for _, field := range p.componentStruct(decl).Fields.List {
 		markers, diags := registry.Collect(field.Doc, marker.DescribesField)
 		p.diags = append(p.diags, diags...)
 		_, isAsset := markers[markAsset]
