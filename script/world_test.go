@@ -22,6 +22,13 @@ func spawn(n) {
 }
 
 func spawnCopy(e) { world.Spawn(e.test.Health) }
+func spawnTagged() {
+	e := world.Spawn(test.Health{HP: 5})
+	e.test.Tag = test.Tag{}
+	return e
+}
+func readHP(e) { return e.test.Health.HP, e.test.Tag != nil }
+func spawnRead() { return world.Spawn(test.Health{}).test.Health }
 func remove(e) { world.Remove(e, test.Tag, test.Health) }
 func despawn(e) { world.Despawn(e); world.Despawn(e) }
 func alive(e) { return world.Alive(e), world.Alive(nil) }
@@ -47,13 +54,23 @@ func alive(e) { return world.Alive(e), world.Alive(nil) }
 	if n != 2 {
 		t.Fatalf("%d entities with Health, want 2", n)
 	}
+	res, err := te.call(t, m, "spawnTagged")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := te.call(t, m, "readHP", res[0]); err != nil || format(res) != "5 true" {
+		t.Fatalf("the returned entity: %s, %v; want 5 true", format(res), err)
+	}
+	if _, err := te.call(t, m, "spawnRead"); err == nil || !strings.Contains(err.Error(), "is spawned at the end of the stage") {
+		t.Fatalf("reading a spawn of the stage: %v", err)
+	}
 	if _, err := te.call(t, m, "remove", te.entity(e)); err != nil {
 		t.Fatal(err)
 	}
 	if te.w.HasComp(e, ecs.RegisterComp[tTag]()) || te.w.HasComp(e, ecs.RegisterComp[tHealth]()) {
 		t.Fatal("components not removed")
 	}
-	res, _ := te.call(t, m, "alive", te.entity(e))
+	res, _ = te.call(t, m, "alive", te.entity(e))
 	if format(res) != "true false" {
 		t.Fatalf("alive: %s", format(res))
 	}

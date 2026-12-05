@@ -86,7 +86,7 @@ e.AddRunner(game.StageSimulate, &HeroSystem{}, game.Wrap(physics.NewSystem(e.Wor
 | `Engine` | The Engine, with every getter of this page (`Input()`, `Tweens()`, `CameraRig()`, `Quit()`, `Push(s)`, ...). |
 | `Scene` | The scene the system belongs to: `Engine.Root()` for the systems added to the Engine, the scene itself for a scene's systems, also in `Init`. |
 
-- `ctx.Spawn(values...)` queues a spawn like `ctx.Commands.Spawn` and makes `ctx.Scene` own the entity, so popping the scene deletes it ([scenes](#scenes)).
+- `ctx.Spawn(values...)` queues a spawn like `ctx.Commands.Spawn`, makes `ctx.Scene` own the entity, so popping the scene deletes it ([scenes](#scenes)), and returns the entity. It is reserved now and exists after the stage, so a system can keep it or queue more changes for it; a `ctx.Commands.Despawn` of it in the same stage cancels the spawn.
 - The `*game.Context` is valid only during the call: keep `ctx.Engine`, `ctx.Scene` or `ctx.World`, not `ctx`, `ctx.Time` or `ctx.Commands`.
 - Systems of engine packages (`physics`, `collision`, `animbody`, `hierarchy`, ...) and Lua systems ([`github.com/weakpixel/contrib/lua`](https://github.com/weakpixel/contrib/tree/main/lua)) are `system.Runner`s of the ECS: add them with `game.Wrap(r)`, which runs them with the ECS's `system.Context` of the same call and keeps their `Init` and `EditRunner`. `game.Wrap(nil)` panics with `game: nil system`.
 - `AddExtract` and `AddAudioRunner` take `system.Runner`s too: they run outside the scenes. There, `game.EngineOf(ctx)` returns the Engine.

@@ -248,26 +248,37 @@ func (b *BoundPrefab) Prefab() *Prefab { return b.prefab }
 // override of a type that is neither in the prefab's class nor in the
 // component registry, and with the ecs panics of NewEntity.
 func (b *BoundPrefab) Spawn(overrides ...any) ecs.Entity {
-	b.spawn(overrides)
+	b.spawn(ecs.Entity{}, overrides)
 	return b.ents[0]
+}
+
+// SpawnReserved is [BoundPrefab.Spawn] with root, a handle from
+// ecs.World.ReserveEntity, as the root's entity. A system reserves the
+// root while it iterates and queues the spawn, so it knows the entity
+// before the prefab exists.
+//
+// Panics like Spawn, and with the ecs panic of World.SpawnReserved if root
+// is not a reserved handle.
+func (b *BoundPrefab) SpawnReserved(root ecs.Entity, overrides ...any) {
+	b.spawn(root, overrides)
 }
 
 // SpawnAll is [BoundPrefab.Spawn] that appends every spawned entity to dst
 // in [Prefab.Parts] order, the root first, and returns it. A caller that
 // reuses dst allocates nothing for the slice.
 func (b *BoundPrefab) SpawnAll(dst []ecs.Entity, overrides ...any) []ecs.Entity {
-	b.spawn(overrides)
+	b.spawn(ecs.Entity{}, overrides)
 	return append(dst, b.ents...)
 }
 
-// spawn creates the entities into b.ents. All entities are created with
-// their reference-free values first, then the components with references
-// are set, when every entity they can point at exists.
-func (b *BoundPrefab) spawn(overrides []any) {
-	root := &b.parts[0]
+// spawn creates the entities into b.ents, the root as the reserved root
+// unless that is the zero Entity. All entities are created with their
+// reference-free values first, then the components with references are
+// set, when every entity they can point at exists.
+func (b *BoundPrefab) spawn(root ecs.Entity, overrides []any) {
 	// scratch is reused across spawns so that a spawn without entity
 	// references allocates nothing here; NewEntity copies the values.
-	b.scratch = append(b.scratch[:0], root.values...)
+	b.scratch = append(b.scratch[:0], b.parts[0].values...)
 	clear(b.skip)
 	for _, o := range overrides {
 		t := reflect.TypeOf(o)
@@ -285,7 +296,12 @@ func (b *BoundPrefab) spawn(overrides []any) {
 		}
 		b.scratch = append(b.scratch, o)
 	}
-	b.ents = append(b.ents[:0], b.world.NewEntity(b.scratch...))
+	if root == (ecs.Entity{}) {
+		root = b.world.NewEntity(b.scratch...)
+	} else {
+		b.world.SpawnReserved(root, b.scratch...)
+	}
+	b.ents = append(b.ents[:0], root)
 	clear(b.scratch) // drop the overrides' boxes
 	for i := 1; i < len(b.parts); i++ {
 		b.ents = append(b.ents, b.world.NewEntity(b.parts[i].values...))

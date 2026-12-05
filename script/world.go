@@ -17,9 +17,9 @@ func reflectTypeOf(v any) reflect.Type { return reflect.TypeOf(v) }
 func (rt *Runtime) worldMethods() map[string]func(*goscript.Call) error {
 	return map[string]func(*goscript.Call) error{
 		// Spawn(values...) queues a new entity with the given components
-		// (literals or references, copied now) and makes the calling
-		// system's scene own it. It returns nothing: the entity exists
-		// after the stage.
+		// (literals or references, copied now), makes the calling
+		// system's scene own it and returns it. The entity exists after
+		// the stage; until then its fields read as stale.
 		"Spawn": func(c *goscript.Call) error {
 			ctx, err := rt.context("world.Spawn")
 			if err != nil {
@@ -38,7 +38,7 @@ func (rt *Runtime) worldMethods() map[string]func(*goscript.Call) error {
 				}
 				values[i] = st.box(p)
 			}
-			ctx.Spawn(values...)
+			c.Return(rt.EntityValue(ctx.Spawn(values...)))
 			return nil
 		},
 		// Despawn(e) queues deleting e; a dead e is ignored.

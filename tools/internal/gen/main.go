@@ -1,5 +1,6 @@
 // Package gen implements `wpix gen`. It generates GameObject schemas from
-// +game:* markers.
+// +game:* markers, and the script glue (zz__script.go) of the functions
+// marked +script:export.
 //
 // Usage: go run github.com/weakpixel/engine/tools/wpix gen [package patterns]
 //
@@ -30,6 +31,9 @@ type output struct {
 	Group   string // package group: +game:group:name, else the package name
 	Content []byte
 	JSON    []byte
+	// Script is zz__script.go, the glue of the +script:export functions;
+	// nil when the package exports none.
+	Script []byte
 }
 
 // Options are the arguments of `wpix gen`.
@@ -80,10 +84,14 @@ func generate(dir string, patterns []string) ([]output, error) {
 	var diags []diag
 	var models []*Package
 	groups := map[*Package]string{}
+	exports := map[*Package][]export{}
 	for _, target := range l.targets {
 		model, d := parsePackage(l, target)
 		diags = append(diags, d...)
 		models = append(models, model)
+		ex, d := scriptExports(target)
+		diags = append(diags, d...)
+		exports[model] = ex
 		p := &parser{l: l, target: target}
 		if groups[model] = p.packageGroup(target); groups[model] == "" {
 			groups[model] = target.Name
@@ -113,7 +121,11 @@ func generate(dir string, patterns []string) ([]output, error) {
 		if err != nil {
 			return nil, fmt.Errorf("generate %s: %w", model.Pkg.PkgPath, err)
 		}
-		outputs = append(outputs, output{Dir: pkgDir, PkgPath: model.Pkg.PkgPath, Group: groups[model], Content: src, JSON: data})
+		script, err := renderScript(model.Pkg.Types, exports[model])
+		if err != nil {
+			return nil, fmt.Errorf("generate %s: %w", model.Pkg.PkgPath, err)
+		}
+		outputs = append(outputs, output{Dir: pkgDir, PkgPath: model.Pkg.PkgPath, Group: groups[model], Content: src, JSON: data, Script: script})
 	}
 	return outputs, nil
 }
@@ -122,6 +134,9 @@ func generate(dir string, patterns []string) ([]output, error) {
 // of the project, or "" to keep the GOD next to the sources (tests only: run
 // always passes a folder).
 func write(out output, specs string) error {
+	if err := writeScript(out); err != nil {
+		return err
+	}
 	if out.Content == nil {
 		if err := removeStale(out.Dir, outputName, jsonOutputName); err != nil {
 			return err
@@ -142,6 +157,14 @@ func write(out output, specs string) error {
 		return err
 	}
 	return writeSpecs(specs, out)
+}
+
+// writeScript writes zz__script.go of out, or removes a stale one.
+func writeScript(out output) error {
+	if out.Script == nil {
+		return removeStale(out.Dir, scriptOutputName)
+	}
+	return writeFile(filepath.Join(out.Dir, scriptOutputName), out.Script)
 }
 
 // writeSpecs writes the GOD of out to <specs>/<group>.god.json. The file

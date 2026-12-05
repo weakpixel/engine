@@ -6,11 +6,13 @@ import (
 	"github.com/weakpixel/asset"
 	"io"
 	"log"
+	"reflect"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/script/bind"
 )
 
 // Config configures [Install].
@@ -73,10 +75,19 @@ type Runtime struct {
 
 	// behaviors are the scripts behavior runners run, by handle.
 	behaviors map[gfx.ScriptHandle]*behaviorScript
-	// paramScope holds the assets that asset parameters name, loaded once
-	// per kind and key into paramAssets.
-	paramScope  *asset.Scope
-	paramAssets map[string]asset.Ref
+	// keyScope holds the assets that asset parameters and keys passed to
+	// exported functions name, loaded once per type and key into
+	// keyAssets.
+	keyScope  *asset.Scope
+	keyAssets map[assetKey]asset.Ref
+
+	// goStructs are the script types of the structs exported functions
+	// pass by value, by Go type.
+	goStructs map[reflect.Type]*structType
+	// keyArgs are the asset handle arguments of exported functions, by
+	// script name: the constant keys scripts pass there are loaded with
+	// the script (see scriptDeps).
+	keyArgs map[string][]bind.Key
 }
 
 // Install builds the script runtime of e and returns it. It registers the

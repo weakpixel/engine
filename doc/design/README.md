@@ -27,7 +27,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [tool-shell.md](tool-shell.md) | The `wpix-editor` shell: kind table, tool contract, panels, documents, the tool protocol | Built |
 | [editor-tools.md](editor-tools.md) | The `fx`, `anim` and `sheet` tools | Built |
 | [goscript.md](goscript.md) | The goscript language: compiler, VM, value layout, host bindings, allocation rules | Built; tooling not yet |
-| [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields built; the engine API not yet |
+| [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields, the engine API part 1 (input, sound, camera, prefab, math, exported Go functions) built; the rest of the engine API not yet |
 | [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, voices and dialogues | Built |
 
 ## Where else design lives

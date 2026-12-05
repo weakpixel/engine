@@ -69,6 +69,10 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 	rt.queryType.Next = queryNext
 	env.Type(rt.queryType)
 
+	addInput(env)
+	rt.addBindings(env)
+	addHandwritten(env)
+
 	// The nested struct types are reachable by field access only.
 	structTypes.Lock()
 	for _, st := range structTypes.byType {
@@ -118,7 +122,7 @@ func (rt *Runtime) componentField(st *structType) goscript.Field {
 		Get: func(vm *goscript.VM, v goscript.Value) (goscript.Value, error) {
 			e, _ := entityOf(rt.entityType, v)
 			if !rt.world.IsAlive(e) {
-				return goscript.Value{}, fmt.Errorf("stale entity %v: it was despawned", e)
+				return goscript.Value{}, deadEntity(rt.world, e)
 			}
 			c := rt.world.GetCompOrNil(e, st.id)
 			if c == nil {
@@ -139,8 +143,10 @@ func (rt *Runtime) componentField(st *structType) goscript.Field {
 			if err != nil {
 				return v, err
 			}
-			if !rt.world.IsAlive(e) {
-				return v, fmt.Errorf("stale entity %v: it was despawned", e)
+			// A spawn of this stage (reserved) gets the component after it
+			// is created: the commands apply in order.
+			if !rt.world.IsAlive(e) && !rt.world.IsReserved(e) {
+				return v, deadEntity(rt.world, e)
 			}
 			val := st.box(p) // a copy now: the source may change before the stage ends
 			ctx.Commands.Do(func(w *ecs.World) {
@@ -151,6 +157,14 @@ func (rt *Runtime) componentField(st *structType) goscript.Field {
 			return v, nil
 		},
 	}
+}
+
+// deadEntity is the error of reading a component of e, which is not alive.
+func deadEntity(w *ecs.World, e ecs.Entity) error {
+	if w.IsReserved(e) {
+		return fmt.Errorf("entity %v is spawned at the end of the stage: its components can be set but not read before", e)
+	}
+	return fmt.Errorf("stale entity %v: it was despawned", e)
 }
 
 // resourceField is the field world.group.Name.

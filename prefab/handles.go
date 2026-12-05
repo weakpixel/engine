@@ -83,6 +83,17 @@ func (s Store) Spawn(h Handle, overrides ...any) ecs.Entity {
 	return p.Spawn(overrides...)
 }
 
+// SpawnReserved spawns the prefab h refers to into root, a handle from
+// ecs.World.ReserveEntity (see [Prefab.SpawnReserved]). It panics like
+// [Store.Spawn].
+func (s Store) SpawnReserved(h Handle, root ecs.Entity, overrides ...any) {
+	p, state := s.Lookup(h)
+	if state != asset.Ready {
+		panic("prefab: Spawn: " + s.Key(h).String() + " is not ready (" + state.String() + ")")
+	}
+	p.SpawnReserved(root, overrides...)
+}
+
 // SpawnAll spawns the prefab h refers to and appends every entity to dst,
 // root first (see [Prefab.SpawnAll]). It panics like [Store.Spawn].
 func (s Store) SpawnAll(h Handle, dst []ecs.Entity, overrides ...any) []ecs.Entity {

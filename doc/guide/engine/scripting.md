@@ -148,7 +148,7 @@ e.script.Bag = dict{"state": "patrol"} // replaces the dict
 | `Vec2`, `vec2(x, y)`, `Vec2{X: x, Y: y}` | `xmath.Vec2` | `+` and `-` between vectors, `*` and `/` by a number, unary `-`, fields `X`, `Y`, methods `Len()`, `Norm()`, `Dot(v)`, `Angle()`. |
 | `Color`, `rgba(r, g, b, a)` | `gfx.Color` | Channels 0..255 as fields `R`, `G`, `B`, `A`; prints as `#rrggbbaa`. |
 | `Entity` | `ecs.Entity` | Compares with `==`; the zero entity reads as `nil`. |
-| `Sprite`, `Font`, `Clip`, `Shader`, `Sound`, `Music`, `Prefab`, `Effect`, `Voice`, `Dialogue`, `Script` | `gfx.SpriteHandle`, ... `gfx.ScriptHandle` | Asset handles: read from and assigned to component fields and parameters, compared with `==`; the zero handle reads as `nil`. A script cannot make one from a key yet. |
+| `Sprite`, `Font`, `Clip`, `Shader`, `Sound`, `Music`, `Prefab`, `Effect`, `Voice`, `Dialogue`, `Script` | `gfx.SpriteHandle`, ... `gfx.ScriptHandle` | Asset handles: read from and assigned to component fields and parameters, compared with `==`; the zero handle reads as `nil`. A function that takes a handle also takes the asset's key ([engine namespaces](#engine-namespaces)). |
 | `list{...}`, `dict{...}`, script structs, closures | | The language's own values: [goscript.md](../../design/goscript.md#the-language). |
 
 `Vec2`, `Color`, `Entity` and asset handles live inside the script value itself, so making them and computing with them never allocates.
@@ -196,7 +196,7 @@ A missing resource reads as `nil`. References to resources follow the same one-c
 
 | Call | Effect |
 | --- | --- |
-| `world.Spawn(values...)` | Queues a new entity with the given components (literals or references, copied now) and makes the system's scene own it, like `ctx.Spawn`. Returns nothing. |
+| `world.Spawn(values...)` | Queues a new entity with the given components (literals or references, copied now), makes the system's scene own it, like `ctx.Spawn`, and returns it. The entity exists after the stage: until then its components can be assigned (queued after the spawn) but reading one fails with `entity ... is spawned at the end of the stage`. |
 | `world.Despawn(e)` | Queues deleting `e`; a dead entity is ignored when the commands apply. |
 | `world.Remove(e, types...)` | Queues removing components: `world.Remove(e, game.Frozen, gfx.Sprite)`. |
 | `world.Alive(e)` | Reports whether `e` is live; `nil` is not. |
@@ -221,31 +221,66 @@ for e := range world.Query(gfx.Transform, game.Enemy).Without(game.Frozen) {
 
 | Never allocates | Allocates (by design) |
 | --- | --- |
-| Calling `Update`, query loops, component and resource field reads and writes | Component literals, `world.Spawn`, assigning a component, `world.Remove`, `world.Despawn` (queued commands) |
+| Calling `Update`, query loops, component and resource field reads and writes | Component literals, `world.Spawn`, `prefab.Spawn`, assigning a component, `world.Remove`, `world.Despawn` (queued commands) |
+| Input reads, `sound.Play` with a key, `camera.AddTrauma`, `math` functions | The first call with each asset key built at run time (it loads the asset), a `Rect` a function returns, `log.Print` |
 | Running behaviors (`Update`, parameter reads and writes), bag reads | A behavior entity's first run (its parameter slice), a new bag, a bag gaining a key |
 | `Vec2`, `Color` and `Entity` values and math | String concatenation, lists, dicts, closures, script structs |
 | `world.Query(...)` after its first call | The first call of each distinct query |
 
-`script/alloc_test.go` checks the left column at 0 allocs/op. `BenchmarkMove1000` (a query over 1000 entities, two component reads, a vector multiply-add and a write each) runs at about 0.17 ms per tick against 0.007 ms for the same `ecs.View2` loop in Go; `BenchmarkBehaviors1000`, the same work as 1000 behaviors, at about 0.25 ms.
+`script/alloc_test.go` and `TestAllocsEngineAPI` check the left column at 0 allocs/op. `BenchmarkMove1000` (a query over 1000 entities, two component reads, a vector multiply-add and a write each) runs at about 0.17 ms per tick against 0.007 ms for the same `ecs.View2` loop in Go; `BenchmarkBehaviors1000`, the same work as 1000 behaviors, at about 0.25 ms.
 
-## Adding your own functions
+## Engine namespaces
 
-`script.Config.Env` receives the script environment (`*goscript.Env`) before any script compiles:
+Scripts call the engine the way Go systems do: each subsystem is a namespace named after its Go package.
 
 ```go
-script.Install(e, script.Config{Env: func(env *goscript.Env) {
-	env.Func("score.Add", func(c *goscript.Call) error {
-		n, err := c.Int(0)
-		if err != nil {
-			return err
-		}
-		addScore(n)
-		return nil
-	})
-}})
+func Update(self, dt) {
+	if input.Player(0).JustPressed("jump") {
+		sound.Play("sfx/jump.wav")
+		camera.AddTrauma(0.2)
+		prefab.Spawn("global/prefabs/dust.prefab.json", gfx.Transform{Pos: self.gfx.Transform.Pos})
+	}
+	self.gfx.Transform.Pos.X = math.Clamp(self.gfx.Transform.Pos.X, 0, 320)
+}
 ```
 
-A host function gets its arguments in place and returns results with `c.Return`, without allocating. The host API (functions, host types with fields, methods and operators) is documented in the package doc of `goscript`.
+| Namespace | Calls |
+| --- | --- |
+| `input` | `input.Player(n)` returns player slot `n` ([input](input.md)), `input.Any()` the combined state of every player. Their methods take the action's name: `Down`, `JustPressed`, `JustReleased`, `HeldTicks`, `Strength`, `PressedWithin(name, ticks)`, `Axis` (a float), `Vec2` (a `Vec2`), and `ConsumePress` (not on `input.Any()`). |
+| `sound` | `Play(sound)`, `PlayAt(sound, pos)`, `PlayMusic(music, fadeSeconds)`, `StopMusic(fadeSeconds)`, `SetVolume(bus, v)` and `Volume(bus)` with the bus named `"sfx"`, `"music"`, `"ui"`, `"voice"` or `"bus4"` to `"bus7"` ([audio](audio.md)). |
+| `camera` | `AddTrauma(t)`, `Snap()`, `SetBounds(rect)`, `Pos()`, `Zoom()`, `SetZoom(z)`, `Follow(e)`: at the end of the stage `e` gets a `camera.Target` and every other entity loses its one ([camera](camera.md)). |
+| `prefab` | `Spawn(prefab, overrides...)` queues spawning the prefab with component overrides and returns the root entity, owned by the system's scene like `world.Spawn`; it fails for a prefab that is not ready. `Load(key)` returns the handle of a key and starts loading it, `Ready(prefab)` reports whether it can spawn ([prefabs](game-objects.md#prefabs)). |
+| `math` | `Lerp`, `InvLerp`, `Clamp`, `Abs`, `Min`, `Max`, `Sqrt`, `Pow`, `Sin`, `Cos`, `Atan2`, `Floor`, `Ceil`, `Round`, `Sign`, `Deg`, `Rad` on floats; `LerpVec(a, b, t)` and `FromAngle(a)` on `Vec2`; the easings `EaseLinear`, `EaseInQuad` to `EaseOutBounce` of [math](math.md); the constant `math.Pi`; `Seed(n)`, `Rand()`, `RandRange(lo, hi)` and `RandInt(lo, hi)` (both ends included) from a random source per engine, seeded with 1 until `Seed`. |
+| `rect` | `XYWH(x, y, w, h)`, `Centered(c, size)`, `Contains(r, p)`, `Overlaps(a, b)`, `Center(r)`, `Size(r)` on `xmath.Rect` values (fields `Min` and `Max`). |
+| `log` | `Print(values...)` writes the values with the Go `log` package, prefixed `script: `. |
+
+- **Asset keys.** A parameter of an asset handle type takes a handle, `nil` or the asset's key. A key a script passes as a constant (a string literal or a `const`) is loaded with the script: a system or behavior starts a new version of the script only when those assets have loaded (or failed), so `sound.Play("sfx/jump.wav")` never meets a sound that is still loading. A constant key that cannot load (a malformed key, an asset kind the game does not link) fails the script with the key's position. A key built at run time loads on its first use and plays or spawns nothing until it is ready.
+- **Action names.** An unknown action, or one of another kind (`Axis` on a Button), is a script error naming it.
+- **Errors.** A call with the wrong number or type of arguments is a script error naming the function and the argument, such as `sound.Play: argument 1: want Sound or a key, got int`.
+
+## Exporting Go functions
+
+A game exports its own Go functions to its scripts with a marker, and `wpix gen` writes the binding:
+
+```go
+// Score adds n points to the player's score.
+//
+// +script:export:ns=game
+func AddScore(ctx *game.Context, n int) {
+	ecs.GetResource[Score](ctx.World).Points += n
+}
+```
+
+```go
+game.AddScore(10)
+```
+
+- The script name is `ns.Name`: `ns` defaults to the package name and `name` to the Go name (`+script:export:ns=game,name=Score`). The function need not be exported in Go.
+- `wpix gen` writes `zz__script.go` next to the package's sources; its `init` registers the functions, and `script.Install` adds every registered function, so import the package before `Install`.
+- Parameter and result types: bool, ints, floats, string (named types of those too), `xmath.Vec2`, `gfx.Color`, `ecs.Entity`, asset handle types (a parameter also takes a key, as above), struct values (copied in and out), a final `...any` of component values, and `*game.Context`, which the script does not pass: it is the context of the running script call. Up to 4 results, plus a last `error` that becomes a script error. Any other type fails `wpix gen` with the function's position.
+- A call allocates nothing unless the Go function does, or it passes a struct, a result struct or `...any`.
+
+`script.Config.Env` still receives the script environment (`*goscript.Env`) before any script compiles, for host functions written by hand: `env.Func("score.Add", func(c *goscript.Call) error { ... })`. The host API is documented in the package doc of `goscript`.
 
 ## Panics
 
@@ -259,4 +294,4 @@ A host function gets its arguments in place and returns results with `c.Return`,
 
 ## Not built yet
 
-The bag in the editor's inspector, the engine API in scripts (input, sound, tween, camera, ...), asset keys and loading in scripts, `prefab.Spawn`, scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).
+The bag in the editor's inspector, the rest of the engine API (tween, particles, animation, level, room, scene, speech, collision and physics queries, debug drawing), scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).

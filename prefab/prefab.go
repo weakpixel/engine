@@ -64,6 +64,16 @@ func (p *Prefab) Spawn(overrides ...any) ecs.Entity {
 	return p.bound.Spawn(overrides...)
 }
 
+// SpawnReserved is [Prefab.Spawn] into root, a handle from
+// ecs.World.ReserveEntity; see god.BoundPrefab.SpawnReserved. It panics
+// like Spawn.
+func (p *Prefab) SpawnReserved(root ecs.Entity, overrides ...any) {
+	if p.bound == nil {
+		panic("prefab: Spawn: not ready")
+	}
+	p.bound.SpawnReserved(root, overrides...)
+}
+
 // SpawnAll is [Prefab.Spawn] that appends every spawned entity to dst in
 // [god.Prefab.Parts] order, root first, and returns it; see
 // god.BoundPrefab.SpawnAll. It panics like Spawn.

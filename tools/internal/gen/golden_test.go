@@ -116,3 +116,20 @@ func writeModule(t *testing.T, dir, pkgName, src string) {
 		t.Fatal(err)
 	}
 }
+
+// TestGoldenScript renders testdata/golden/script, whose functions are
+// marked +script:export, and compares the glue with zz__script.go.golden.
+func TestGoldenScript(t *testing.T) {
+	dir := filepath.Join("testdata", "golden", "script")
+	outputs, err := generate(dir, []string{"."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outputs) != 1 {
+		t.Fatalf("generate() returned %d outputs, want 1", len(outputs))
+	}
+	if outputs[0].Content != nil {
+		t.Error("a package without +game markers got a zz__gen.go")
+	}
+	checkGolden(t, filepath.Join(dir, "zz__script.go.golden"), outputs[0].Script)
+}

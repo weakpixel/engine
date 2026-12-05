@@ -111,6 +111,16 @@ func TestDiagnostics(t *testing.T) {
 		"identity.go:20:1: diag.BadIdentity: +game:component group \"a-b\" is not a valid identifier",
 		"identity.go:20:1: diag.BadIdentity: +game:component name \"1x\" is not a valid identifier",
 		"identity.go:26:2: diag.FieldArgs.V: +game:component takes group and name on the component type, not on a field",
+		"script.go:6:15: BadParam: parameter ch: type chan int is not supported (want bool, an int or float, string, xmath.Vec2, gfx.Color, ecs.Entity, an asset handle, a struct, *game.Context or a final ...any of components)",
+		"script.go:9:18: BadVariadic: parameter xs: type ...int is not supported (want bool, an int or float, string, xmath.Vec2, gfx.Color, ecs.Entity, an asset handle, a struct, *game.Context or a final ...any of components)",
+		"script.go:12:6: BadResult: result 1: type map[string]int is not supported (want bool, an int or float, string, xmath.Vec2, gfx.Color, ecs.Entity, an asset handle, a struct, *game.Context or a final ...any of components)",
+		"script.go:15:6: TooMany: an exported function returns at most 4 values, plus an error",
+		"script.go:18:17: BadContext: parameter ctx: type game.Context is not supported (want bool, an int or float, string, xmath.Vec2, gfx.Color, ecs.Entity, an asset handle, a struct, *game.Context or a final ...any of components)",
+		"script.go:20:1: BadName: +script:export: the script name 1x.BadName is not ns.Name",
+		"script.go:25:1: Method: +script:export is only valid on a package-level function, not on a method",
+		"script.go:29:6: Generic: generic functions cannot be exported to scripts",
+		"script.go:35:6: DupB: script name diag.Dup is already exported",
+		"script.go:37:1: marker +script:export: unknown argument \"nope\"",
 	}
 
 	if len(got) != len(want) {

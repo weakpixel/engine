@@ -67,16 +67,23 @@ type editProbe struct{ seen **Scene }
 func (p editProbe) Run(ctx *Context)      { *p.seen = ctx.Scene }
 func (p editProbe) RunsWhilePaused() bool { return true }
 
-// TestContextSpawn: ctx.Spawn creates the entity at the end of the stage and
-// the scene owns it, so popping the scene deletes it.
+// TestContextSpawn: ctx.Spawn returns the entity it creates at the end of
+// the stage, and the scene owns it, so popping the scene deletes it. A
+// Despawn queued in the same stage cancels a spawn.
 func TestContextSpawn(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	s := NewScene("level", SceneOptions{})
 	var spawned bool
+	var returned, cancelled ecs.Entity
 	s.AddSystem(StageSimulate, func(ctx *Context) {
 		if !spawned {
 			spawned = true
-			ctx.Spawn(gfx.Transform{Pos: gfx.Vec2{X: 7}})
+			returned = ctx.Spawn(gfx.Transform{Pos: gfx.Vec2{X: 7}})
+			if ctx.World.IsAlive(returned) {
+				t.Error("the spawned entity is alive before the stage ends")
+			}
+			cancelled = ctx.Spawn(gfx.Transform{Pos: gfx.Vec2{X: 8}})
+			ctx.Commands.Despawn(cancelled)
 		}
 	})
 	e.Push(s)
@@ -92,6 +99,12 @@ func TestContextSpawn(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("%d spawned entities, want 1", n)
+	}
+	if en != returned {
+		t.Fatalf("ctx.Spawn returned %v, the entity is %v", returned, en)
+	}
+	if e.World().IsAlive(cancelled) || e.World().IsReserved(cancelled) {
+		t.Fatal("a spawn despawned in its stage exists")
 	}
 	e.Pop()
 	update(t, e, 1)

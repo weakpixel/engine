@@ -91,7 +91,7 @@ func load(dir string, patterns []string) (*loaded, error) {
 	overlay := map[string][]byte{}
 	for _, root := range roots {
 		for _, file := range root.GoFiles {
-			if filepath.Base(file) == outputName {
+			if base := filepath.Base(file); base == outputName || base == scriptOutputName {
 				overlay[file] = []byte("package " + root.Name + "\n")
 			}
 		}
@@ -256,7 +256,7 @@ func specPackage(path string) (string, bool) {
 // writtenByGenerator reports whether data is a file this tool generated: the
 // Go file by its header, the header-less JSON file by its "generator" field.
 func writtenByGenerator(name string, data []byte) bool {
-	if name == outputName {
+	if name == outputName || name == scriptOutputName {
 		return strings.HasPrefix(string(data), generatedHeader)
 	}
 	var f struct {

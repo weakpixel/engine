@@ -3,7 +3,7 @@ module extmod
 go 1.27
 
 require (
-	github.com/weakpixel/ecs v0.0.2-0.20261204190426-769717f7a55a
+	github.com/weakpixel/ecs v0.0.2-0.20261205094932-47b0c4aca6b3
 	github.com/weakpixel/engine v0.0.0-00010101000000-000000000000
 )
 

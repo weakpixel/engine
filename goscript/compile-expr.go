@@ -130,6 +130,10 @@ func (fs *funcState) selector(e *ast.SelectorExpr, dst int) {
 			fs.emit(abx(opLoadK, dst, fs.constIndex(typeValue(t))))
 			return
 		}
+		if v, ok := fs.c.env.globals[full]; ok {
+			fs.loadConst(dst, v)
+			return
+		}
 		f := fs.c.env.funcs[full]
 		if f == nil {
 			fs.c.d.errorf(e.Sel.Pos(), "undefined: %s", full)
@@ -288,6 +292,7 @@ func (fs *funcState) call(e *ast.CallExpr, want int) int {
 		nargs++
 	} else {
 		fs.expr(e.Fun, base)
+		fs.noteHostConsts(e)
 	}
 	var inner *ast.CallExpr
 	if len(e.Args) == 1 && !e.Ellipsis.IsValid() {

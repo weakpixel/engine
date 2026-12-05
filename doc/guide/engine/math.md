@@ -91,6 +91,8 @@ camPos = bounds.ClampCenter(camPos, view.HalfSize()) // centered if the view is 
 
 Also `RectXYWH`, `RectPoints`, `Intersect`, `Union`, `Extend`, `Translate`, `Grow`, `ContainsRect`, `ClosestPoint`, `Lerp` and `Corners`.
 
+In scripts the `math` and `rect` namespaces wrap the scalar functions, the easings and `Rect` ([scripting](scripting.md#engine-namespaces)).
+
 ## Mat3
 
 A `Mat3` is a 2D affine transform (rotation, scale and translation in one value). The zero value maps everything to the origin, so start from `Identity()`. `a.Mul(b)` applies `b` first and then `a`.

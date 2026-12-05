@@ -419,6 +419,22 @@ func TestBoundPrefabSpawnAll(t *testing.T) {
 	if _, part, ok := PrefabPartOf(w, root); !ok || part != "" {
 		t.Errorf("Spawn returned a part: %q", part)
 	}
+
+	// SpawnReserved spawns into a reserved root, and parts point at it.
+	reserved := w.ReserveEntity()
+	b.SpawnReserved(reserved, pfPos{X: 5})
+	if p := ecs.GetComp[pfPos](w, reserved); *p != (pfPos{5, 0}) {
+		t.Errorf("reserved root Pos = %+v", *p)
+	}
+	if _, part, ok := PrefabPartOf(w, reserved); !ok || part != "" {
+		t.Errorf("reserved root is tagged %q %v", part, ok)
+	}
+	idx := m["king"].PartIndex
+	ents := b.SpawnAll(nil)
+	if ecs.GetComp[testFollow](w, ents[idx("crown")]).Target != ents[0] {
+		t.Error("a later spawn's parts do not follow their own root")
+	}
+	mustPanic(t, "ecs: entity not reserved", func() { b.SpawnReserved(reserved) })
 }
 
 func TestBoundPrefabEntityReferenceShapes(t *testing.T) {
