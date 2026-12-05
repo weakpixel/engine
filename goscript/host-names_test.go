@@ -202,7 +202,11 @@ func TestEnvNamePanics(t *testing.T) {
 	env.Global("g", Int(1))
 	mustPanic(t, "host global g registered twice or collides", func() { env.Global("g", Int(2)) })
 	mustPanic(t, "host global ns registered twice or collides", func() { env.Global("ns", Int(2)) })
-	mustPanic(t, "is not an identifier", func() { env.Global("a.b", Int(2)) })
+	mustPanic(t, "is not an identifier or ns.Name", func() { env.Global("a.b.c", Int(2)) })
+	env.Global("ns.Pi", Float(3.14))
+	mustPanic(t, "host global ns.F registered twice or collides", func() { env.Global("ns.F", Int(2)) })
+	mustPanic(t, "host global ns.Pi registered twice or collides", func() { env.Global("ns.Pi", Int(2)) })
+	mustPanic(t, "host function ns.Pi collides with a host global", func() { env.Func("ns.Pi", nil) })
 	mustPanic(t, "host function g.F collides with a namespace", func() { env.Func("g.F", nil) })
 	mustPanic(t, `field name "a.b.c" of host type T2 is not an identifier or group.Name`, func() {
 		env.Type(&Type{Name: "T2", Fields: map[string]Field{"a.b.c": {}}})
@@ -233,5 +237,33 @@ func TestTypeRefExtra(t *testing.T) {
 	}
 	if hostTypeOf(v) != boxType || formatValues([]Value{v}) != "comp.Box" {
 		t.Fatalf("type %v, format %s", hostTypeOf(v).Name, formatValues([]Value{v}))
+	}
+}
+
+func TestDottedGlobal(t *testing.T) {
+	env := NewEnv()
+	env.Global("consts.Pi", Float(3.5))
+	env.Func("consts.Twice", func(c *Call) error {
+		f, err := c.Float(0)
+		c.Return(Float(2 * f))
+		return err
+	})
+	prog, err := Compile("t.gs", []byte("func f() { return consts.Twice(consts.Pi) }"), env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(Options{}).Load(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var res [1]Value
+	if _, err := m.Func("f").Call(nil, res[:]); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := res[0].Number(); f != 7 {
+		t.Fatalf("got %v, want 7", res[0])
+	}
+	if _, err := Compile("t.gs", []byte("func f() { consts.Pi = 1 }"), env); err == nil {
+		t.Fatal("assigning a dotted global compiled")
 	}
 }

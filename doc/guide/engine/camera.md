@@ -145,6 +145,10 @@ In `game.Engine`, `camera.System` is the first runner of `StageCamera`, so your 
 
 When a `game.Tool` pauses the game, the camera stage is skipped like every other game stage.
 
+## In scripts
+
+The `camera` namespace calls the rig: `camera.AddTrauma(0.2)`, `camera.Snap()`, `camera.SetBounds(rect.XYWH(0, 0, w, h))`, `camera.Pos()`, `camera.Zoom()`, `camera.SetZoom(2)` and `camera.Follow(e)`, which moves the `camera.Target` to `e` at the end of the stage. See [scripting](scripting.md#engine-namespaces).
+
 ## Without game.Engine
 
 The system only assigns `Camera.Pos` and, while a rotating shake runs, `Rotation`, and clears `Camera.Prev` when it snaps. Something earlier in the tick must call `Camera.Snapshot`, as the engine's snapshot stage does. The world needs the resources `*render.Camera` and `*extract.Screen`. `System.Init` creates a zero `*camera.Rig` resource if there isn't one. `Init` caches all three resources, so set them before the first `Run`.

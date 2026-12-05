@@ -9,8 +9,9 @@ const (
 	DescribesPackage TargetType = 1 << iota
 	DescribesType
 	DescribesField
+	DescribesFunc
 
-	allTargets = DescribesPackage | DescribesType | DescribesField
+	allTargets = DescribesPackage | DescribesType | DescribesField | DescribesFunc
 )
 
 // single reports whether t names exactly one target.
@@ -26,6 +27,8 @@ func (t TargetType) String() string {
 		return "type"
 	case DescribesField:
 		return "field"
+	case DescribesFunc:
+		return "function"
 	}
 	return fmt.Sprintf("target(%d)", int(t))
 }

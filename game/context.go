@@ -91,15 +91,25 @@ type Initializer interface {
 	Init(ctx *Context)
 }
 
-// Spawn queues ctx.World.NewEntity(values...) like ctx.Commands.Spawn, and
-// makes ctx.Scene own the new entity: popping the scene deletes it if it is
-// still alive. Owning has no effect for the root scene, which is never
-// popped. The values are not copied, so the caller must not change the
-// slice's contents before the stage ends. The call allocates (the variadic
-// slice and the queued command).
-func (c *Context) Spawn(values ...any) {
+// Spawn queues creating an entity with values, like ctx.Commands.Spawn,
+// makes ctx.Scene own it (popping the scene deletes it if it is still
+// alive; owning has no effect for the root scene, which is never popped)
+// and returns it. The entity is reserved now (ecs.World.ReserveEntity) and
+// exists after the stage, so the caller may keep it or queue more changes
+// for it, but not read it before; a Despawn queued before the stage ends
+// cancels the spawn. The values are not copied, so the caller must not
+// change the slice's contents before the stage ends. The call allocates
+// (the variadic slice and the queued command).
+func (c *Context) Spawn(values ...any) ecs.Entity {
 	s := c.Scene
-	c.Commands.Do(func(w *ecs.World) { s.Own(w.NewEntity(values...)) })
+	e := c.World.ReserveEntity()
+	c.Commands.Do(func(w *ecs.World) {
+		if w.IsReserved(e) {
+			w.SpawnReserved(e, values...)
+			s.Own(e)
+		}
+	})
+	return e
 }
 
 // Wrap makes a system.Runner from package ecs/system a [Runner], so it can be

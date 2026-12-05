@@ -1,6 +1,9 @@
 package script
 
 import (
+	"errors"
+	"fmt"
+
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/goscript"
@@ -21,25 +24,75 @@ type Script struct {
 	// Program is the compiled script. It is immutable and shared by every
 	// system that runs the file.
 	Program *goscript.Program
+
+	// deps holds the assets of the constant keys the script passes to
+	// exported functions; nil when it passes none.
+	deps *asset.Scope
 }
+
+// DepsDone reports whether the assets named by the constant keys the
+// script passes to exported functions, sound.Play("sfx/jump.wav"), have
+// finished loading (Ready or Failed). Systems and behaviors start a new
+// version of a script only then, so such a call finds its asset loaded.
+// It is true for a script that passes no constant key.
+func (s *Script) DepsDone() bool { return s.deps == nil || s.deps.Done() }
 
 // scriptLoader compiles a script against its runtime's environment.
-type scriptLoader struct{ env *goscript.Env }
+type scriptLoader struct{ rt *Runtime }
 
 func (l scriptLoader) Decode(ctx *asset.DecodeContext, data []byte) (*goscript.Program, error) {
-	return goscript.Compile(ctx.Key.Path, data, l.env)
+	return goscript.Compile(ctx.Key.Path, data, l.rt.env)
 }
 
-func (scriptLoader) Finish(_ *asset.FinishContext, p *goscript.Program) (Script, error) {
-	return Script{Program: p}, nil
+// Finish starts loading the assets of the script's constant keys. A key
+// that cannot be loaded (an unknown asset kind, a malformed key) fails the
+// script with the key's position.
+func (l scriptLoader) Finish(ctx *asset.FinishContext, p *goscript.Program) (Script, error) {
+	deps, err := l.rt.scriptDeps(ctx.Key.Path, p)
+	if err != nil {
+		return Script{}, err
+	}
+	return Script{Program: p, deps: deps}, nil
 }
 
-func (scriptLoader) Unload(*Script) {}
+func (scriptLoader) Unload(s *Script) {
+	if s.deps != nil {
+		s.deps.Release()
+	}
+}
+
+// scriptDeps loads the assets that the constant keys of p name, the string
+// arguments of exported functions' handle parameters, into a new scope.
+// It returns nil when there are none.
+func (rt *Runtime) scriptDeps(key string, p *goscript.Program) (*asset.Scope, error) {
+	var sc *asset.Scope
+	var errs []error
+	for _, c := range p.HostConsts() {
+		for _, k := range rt.keyArgs[c.Func] {
+			if k.Arg != c.Arg {
+				continue
+			}
+			if sc == nil {
+				sc = rt.engine.Assets().NewScope("script " + key)
+			}
+			if _, err := loadKey(sc, handleTypeOf(k.Handle), c.Value); err != nil {
+				errs = append(errs, fmt.Errorf("%s: %s: %w", c.Pos, c.Func, err))
+			}
+		}
+	}
+	if len(errs) > 0 {
+		if sc != nil {
+			sc.Release()
+		}
+		return nil, errors.Join(errs...)
+	}
+	return sc, nil
+}
 
 // registerAssets registers the Script type on the Engine's asset server
 // and its library kind.
 func registerAssets(rt *Runtime) {
-	asset.Register[Script, *goscript.Program](rt.engine.Assets(), scriptLoader{env: rt.env}, Script{})
+	asset.Register[Script, *goscript.Program](rt.engine.Assets(), scriptLoader{rt: rt}, Script{})
 	if lib := rt.engine.Library(); lib != nil {
 		lib.SetLoader(library.KindScript, func(sc *asset.Scope, key string) { asset.Load[Script](sc, key) })
 	}

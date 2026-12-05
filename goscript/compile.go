@@ -29,6 +29,8 @@ type Program struct {
 	// hostTables[i] holds host type i's fields and methods by name id,
 	// for the types of env; types from elsewhere are looked up by name.
 	hostTables map[int]*hostTable
+	// hostConsts are the constant string arguments of host calls.
+	hostConsts []HostConst
 }
 
 // hostTable is a host type's members indexed by a Program's name ids.

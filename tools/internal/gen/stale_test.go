@@ -23,9 +23,18 @@ func TestStaleFileRemoval(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, jsonOutputName), []byte(oldJSON), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		// A stale glue file names a function that is gone: loading must
+		// ignore it, and it is removed.
+		oldScript := generatedHeader + "\n\npackage stale\n\nfunc init() { Gone() }\n"
+		if err := os.WriteFile(filepath.Join(dir, scriptOutputName), []byte(oldScript), 0o644); err != nil {
+			t.Fatal(err)
+		}
 
 		if err := run(dir, []string{"."}); err != nil {
 			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, scriptOutputName)); !os.IsNotExist(err) {
+			t.Fatalf("zz__script.go was not removed (stat err = %v)", err)
 		}
 
 		if _, err := os.Stat(filepath.Join(dir, outputName)); !os.IsNotExist(err) {

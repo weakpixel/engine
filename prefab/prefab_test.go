@@ -135,6 +135,12 @@ func TestSpawn(t *testing.T) {
 	if p := f.store.Get(h).Types(); p.Key() != "prefabs/goblin.prefab.json" || p.Meta().Key() != "gfx:Visual" {
 		t.Errorf("Types() = %v %v", p.Key(), p.Meta())
 	}
+
+	root := f.world.ReserveEntity()
+	f.store.SpawnReserved(h, root, gfx.Transform{Pos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
+	if tr := ecs.GetComp[gfx.Transform](f.world, root); tr.Pos != at || f.spriteText(root) != "goblin" {
+		t.Errorf("SpawnReserved: Pos = %v, sprite %q", tr.Pos, f.spriteText(root))
+	}
 }
 
 func TestVariant(t *testing.T) {

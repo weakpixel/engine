@@ -260,9 +260,13 @@ func (rt *Runtime) behaviorScript(ctx *game.Context, h gfx.ScriptHandle) *behavi
 	if v == s.version {
 		return s
 	}
+	sc := store.Get(h)
+	if !sc.DepsDone() {
+		return s // the old version runs until the new one's assets are loaded
+	}
 	s.version = v
 	s.key = store.Key(h).Path
-	rt.loadBehavior(ctx, s, store.Get(h).Program)
+	rt.loadBehavior(ctx, s, sc.Program)
 	return s
 }
 

@@ -220,6 +220,10 @@ The profile JSON stores each override as `{mapping, action, class, slot}` plus e
 
 `Router.Record(&input.Recorder{MaxTicks: n})` records every polled frame and device change (idle ticks are folded into a repeat count). `Recorder.WriteTo` saves it (gob), `ReadRecording` loads it and `NewReplaySource` plays it into a new router: the same bindings produce the same action states tick by tick. After the end the replay source reports an unfocused, empty frame.
 
+## In scripts
+
+Scripts read actions by name: `input.Player(0).JustPressed("jump")`, `p.Axis("steer")`, `p.Vec2("move")`, and `input.Any().Down("jump")` for the combined state. A lookup by name costs a map lookup and allocates nothing. See [scripting](scripting.md#engine-namespaces).
+
 ## Without game.Engine
 
 ```go

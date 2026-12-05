@@ -12,7 +12,8 @@ import (
 //	e.AddRunner(game.StageSimulate, script.System("systems/movement.gs"))
 //
 // Its Init loads the file into the scene's asset scope and waits until it is
-// compiled, then loads the script (top-level vars and init functions) and
+// compiled and the assets of its constant keys are loaded
+// ([Script.DepsDone]), then loads the script (top-level vars and init functions) and
 // calls its Init(), if the script defines one. Every Run calls Update(dt)
 // with ctx.Time.Dt, if defined. When the file is reloaded, the next Run
 // loads the new version, with fresh top-level vars, and calls Init() again.
@@ -71,8 +72,12 @@ func (s *scriptSystem) refresh(ctx *game.Context) {
 	if v == s.version {
 		return
 	}
+	sc := s.store.Get(s.h)
+	if !sc.DepsDone() {
+		return // the old version runs until the new one's assets are loaded
+	}
 	s.version = v
-	prog := s.store.Get(s.h).Program
+	prog := sc.Program
 	if prog == nil {
 		return
 	}

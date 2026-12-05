@@ -1,0 +1,89 @@
+package bind
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/weakpixel/engine/goscript"
+)
+
+// Func is a Go function exported to scripts: its script name and the glue
+// that `wpix gen` wrote for it.
+type Func struct {
+	// Name is the script name, "ns.Name" ("sound.Play").
+	Name string
+	// Fn is the glue: it converts the arguments, calls the Go function
+	// and returns its results.
+	Fn func(c *goscript.Call) error
+	// Keys are the arguments of an asset handle type. A script may pass
+	// a key there; the runtime loads the constant keys a script passes
+	// before the script first runs.
+	Keys []Key
+	// Structs are the Go struct types of the arguments and results passed
+	// by value, which the runtime makes script types for.
+	Structs []reflect.Type
+}
+
+// Key is an argument of an asset handle type.
+type Key struct {
+	// Arg is the argument's index, from 0.
+	Arg int
+	// Handle is the handle type, such as gfx.SoundHandle.
+	Handle reflect.Type
+}
+
+// KeyOf returns the Key of argument arg of handle type H.
+func KeyOf[H any](arg int) Key { return Key{Arg: arg, Handle: reflect.TypeFor[H]()} }
+
+var registry = struct {
+	sync.Mutex
+	funcs map[string]Func
+}{funcs: map[string]Func{}}
+
+// Register adds exported functions to the process-wide registry. The glue
+// of a package calls it from init; script.Install reads the registry, so
+// functions registered after an Install are not in that runtime.
+//
+// Panics with "bind: <name> registered twice" for a name that is already
+// registered, and with "bind: function name <name> is not ns.Name" for a
+// name that is not two identifiers joined by a dot.
+func Register(funcs ...Func) {
+	registry.Lock()
+	defer registry.Unlock()
+	for _, f := range funcs {
+		if ns, member, ok := strings.Cut(f.Name, "."); !ok || !isIdent(ns) || !isIdent(member) {
+			panic(fmt.Sprintf("bind: function name %q is not ns.Name", f.Name))
+		}
+		if _, dup := registry.funcs[f.Name]; dup {
+			panic("bind: " + f.Name + " registered twice")
+		}
+		registry.funcs[f.Name] = f
+	}
+}
+
+// Funcs returns the registered functions sorted by name.
+func Funcs() []Func {
+	registry.Lock()
+	defer registry.Unlock()
+	out := make([]Func, 0, len(registry.funcs))
+	for _, f := range registry.funcs {
+		out = append(out, f)
+	}
+	slices.SortFunc(out, func(a, b Func) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+func isIdent(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		if !(r == '_' || ('a' <= r && r <= 'z') || ('A' <= r && r <= 'Z') || (i > 0 && '0' <= r && r <= '9')) {
+			return false
+		}
+	}
+	return true
+}

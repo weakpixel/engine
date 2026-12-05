@@ -289,6 +289,9 @@ func (e *Env) Func(name string, fn func(*Call) error) {
 	if _, dup := e.funcs[name]; dup {
 		panic("goscript: host function " + name + " registered twice")
 	}
+	if _, dup := e.globals[name]; dup {
+		panic("goscript: host function " + name + " collides with a host global")
+	}
 	e.claim(name, ns, dotted, "host function")
 	e.funcs[name] = &Func{native: fn, name: name}
 }
@@ -372,16 +375,22 @@ func (e *Env) allTypes() []*Type {
 }
 
 // Global registers a read-only global: scripts read name as v, call its
-// methods and read its fields (world.Spawn(...), world.game.Settings). It
-// panics when name is not an identifier or is already a host function,
-// type, global or namespace.
+// methods and read its fields (world.Spawn(...), world.game.Settings). A
+// dotted name, "math.Pi", puts the global in a namespace like a dotted
+// function. It panics when name is not an identifier or ns.Name, or is
+// already a host function, type, global or namespace.
 func (e *Env) Global(name string, v Value) {
-	if !isIdent(name) {
-		panic(fmt.Sprintf("goscript: host global name %q is not an identifier", name))
+	ns, _, dotted, ok := cutName(name)
+	if !ok {
+		panic(fmt.Sprintf("goscript: host global name %q is not an identifier or ns.Name", name))
 	}
-	if e.taken(name) {
+	if _, dup := e.globals[name]; dup || e.funcs[name] != nil {
 		panic("goscript: host global " + name + " registered twice or collides with a host name")
 	}
+	if !dotted && e.taken(name) {
+		panic("goscript: host global " + name + " registered twice or collides with a host name")
+	}
+	e.claim(name, ns, dotted, "host global")
 	e.globals[name] = v
 }
 

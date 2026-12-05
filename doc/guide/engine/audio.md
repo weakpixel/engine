@@ -120,6 +120,10 @@ The `AudioSystem` hands voices to a `sound.Backend`:
 
 `game.Config{NoAudio: true}` uses the null backend and never creates the audio context. Ebiten allows **one** audio context per process; `game.New` reuses an existing one (and its sample rate) instead of panicking. Ebiten opens the device only once the game loop runs, so tests that call `Engine.Update` directly never touch a sound card either way.
 
+## In scripts
+
+Scripts play sounds through the `sound` namespace: `sound.Play("sfx/jump.wav")`, `sound.PlayAt(key, pos)`, `sound.PlayMusic(key, fadeSeconds)`, `sound.StopMusic(fadeSeconds)` and `sound.SetVolume("music", 0.5)`. See [scripting](scripting.md#engine-namespaces).
+
 ## Without game.Engine
 
 ```go

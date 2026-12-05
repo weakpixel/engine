@@ -141,11 +141,14 @@ if prefabs.Ready(goblin) {
 | `prefab.StoreOf(srv)` | `Get`, `Lookup`, `Ready`, `Err`, `Key` of prefab handles. |
 | `Store.Spawn(h, overrides...)` | One entity from the prefab (the root, for a prefab with several objects), overrides replacing (or adding) components of the root by type. Panics with `prefab: Spawn: <key> is not ready (<state>)` before it is Ready. |
 | `Store.SpawnAll(h, dst, overrides...)` | Like `Spawn`, appending every spawned entity to `dst`, root first, in `Types().Parts()` order. Same panics. |
+| `Store.SpawnReserved(h, root, overrides...)` | Like `Spawn`, with `root`, a handle from `World.ReserveEntity`, as the root's entity. Same panics, and the ECS panic `ecs: entity not reserved` for another handle. |
 | `(*prefab.Prefab).Types()` | The parsed `types.Prefab` (key, object type, component JSON, base). |
 | `prefab.Source(srv, scope)` | The `types.PrefabSource` the engine installs: loads a key into `scope()` and returns it when Ready. |
 | `prefab.RegisterLoader(srv, opts)` | For an `asset.Server` without `game.Engine`: `Options.World`, and `Options.Assets` returning the `AssetResolver` for a prefab's own scope. |
 
 A prefab is parsed and validated on a decode worker, then bound to the World once: spawning reads no JSON (see `BenchmarkPrefabSpawn`). The base of a variant and every prefab a prefab nests are dependencies, so such a prefab is Ready after them, reloads when one of them changes, and a cycle fails the prefab that closes it. The art a prefab references loads into a scope the prefab owns: it draws placeholders until loaded and is released with the prefab, when the last scope holding the prefab is released. With `Config.WatchInterval` on, a changed prefab file reloads, its variants are rebuilt, and the next spawn uses the new values; entities already spawned keep theirs.
+
+A system that needs the root before the spawn applies reserves it: `root := ctx.World.ReserveEntity()`, then queue `prefabs.SpawnReserved(h, root, overrides...)` in a command. Scripts call `prefab.Spawn(key, overrides...)`, which does that and returns the root ([scripting](scripting.md#engine-namespaces)).
 
 ### Prefabs with several objects
 
