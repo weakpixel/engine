@@ -17,7 +17,7 @@ func TestWorld(t *testing.T) {
 	m := te.load(t, `
 func spawn(n) {
 	for i := range n {
-		world.Spawn(comp.gfx.Transform{Pos: vec2(i, 0)}, comp.test.Vel{V: vec2(1, 0)})
+		world.Spawn(comp.Transform{Pos: vec2(i, 0)}, comp.test.Vel{V: vec2(1, 0)})
 	}
 }
 
@@ -85,22 +85,51 @@ func alive(e) { return world.Alive(e), world.Alive(nil) }
 func TestResources(t *testing.T) {
 	te := newTestEngine(t, nil)
 	m := te.load(t, `
-func missing() { return world.test.Settings == nil }
-func set() { world.test.Settings = res.test.Settings{Speed: 2, Level: 1} }
-func bump() { s := world.test.Settings; s.Level++; s.Speed *= 2; return s.Level, s.Speed }
+func missing() { return res.Settings == nil }
+func bump() { s := res.Settings; s.Level++; s.Speed *= 2; return s.Level, s.Speed }
+func direct() { res.Settings.Level += 10; res.test.Limits.Max = 7 }
 `)
 	res, err := te.call(t, m, "missing")
 	if err != nil || format(res) != "true" {
 		t.Fatalf("missing: %v %v", res, err)
 	}
-	if _, err := te.call(t, m, "set"); err != nil {
-		t.Fatal(err)
-	}
+	ecs.SetResource(te.w, &tSettings{Speed: 2, Level: 1})
+	ecs.SetResource(te.w, &tLimits{})
 	if _, err := te.call(t, m, "bump"); err != nil {
 		t.Fatal(err)
 	}
-	if s := ecs.GetResource[tSettings](te.w); *s != (tSettings{Speed: 4, Level: 2}) {
+	if _, err := te.call(t, m, "direct"); err != nil {
+		t.Fatal(err)
+	}
+	if s := ecs.GetResource[tSettings](te.w); *s != (tSettings{Speed: 4, Level: 12}) {
 		t.Fatalf("settings %+v", s)
+	}
+	if l := ecs.GetResource[tLimits](te.w); l.Max != 7 {
+		t.Fatalf("limits %+v", l)
+	}
+	// Go owns when a resource exists: scripts cannot create, replace or
+	// name one.
+	for src, want := range map[string]string{
+		`func f() { res.Settings = res.Settings }`:       "cannot assign to res.Settings (read-only)",
+		`func f() { res.test.Limits = res.test.Limits }`: "cannot assign to res.test.Limits (read-only)",
+		`func f() { res.Settings += 1 }`:                 "cannot assign to res.Settings (read-only)",
+		`func f() { return res.Settings{} }`:             "res.Settings",
+	} {
+		_, err := goscript.Compile("t.gs", []byte(src), te.rt.Env())
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error %v, want %q", src, err, want)
+		}
+	}
+}
+
+func TestReservedResourceNames(t *testing.T) {
+	for _, tt := range []struct{ group, name, want string }{
+		{"", "Get", "script: resource name Get is reserved"},
+		{"", "Set", "script: resource name Set is reserved"},
+		{"", "settings", `script: resource settings: name "settings" must be an identifier that starts upper case`},
+		{"Bad_group", "Settings", `script: resource Bad_group.Settings: group "Bad_group" must be a lower-case word`},
+	} {
+		mustPanic(t, tt.want, func() { RegisterResource[tSettings](tt.group, tt.name) })
 	}
 }
 
@@ -119,8 +148,8 @@ func TestQueries(t *testing.T) {
 	m := te.load(t, `
 func move(dt) {
 	n := 0
-	for e := range world.Query(comp.gfx.Transform, comp.test.Vel) {
-		e.gfx.Transform.Pos += e.test.Vel.V * dt
+	for e := range world.Query(comp.Transform, comp.test.Vel) {
+		e.Transform.Pos += e.test.Vel.V * dt
 		n++
 	}
 	return n
@@ -157,7 +186,7 @@ func early() {
 	}
 }
 
-func same() { return world.Query(comp.gfx.Transform, comp.test.Vel) == world.Query(comp.test.Vel, comp.gfx.Transform) }
+func same() { return world.Query(comp.Transform, comp.test.Vel) == world.Query(comp.test.Vel, comp.Transform) }
 `)
 	res, err := te.call(t, m, "move", goscript.Float(2))
 	if err != nil || format(res) != "5" {
@@ -191,7 +220,7 @@ func f(e, which) {
 	case 3: world.Despawn(3)
 	case 4: world.Query(comp.test.Vel, comp.test.Vel)
 	case 5: world.Query(comp.test.Vel).Without(comp.test.Vel)
-	case 6: world.Query(res.test.Settings)
+	case 6: world.Query(res)
 	case 7: for range world { }
 	}
 }
@@ -199,11 +228,11 @@ func f(e, which) {
 	tests := []string{
 		"world.Spawn: argument 1: want a component, got Vec2",
 		"world.Remove: argument 2: Vec2 is not a component type",
-		"world.Remove: argument 2: want a component type such as comp.gfx.Sprite, got int",
+		"world.Remove: argument 2: want a component type such as comp.Sprite, got int",
 		"world.Despawn: argument 1: want Entity, got int",
 		"world.Query: argument 2: component listed twice",
 		"Query.Without: argument 1: component both required and excluded",
-		"world.Query: argument 1: res.test.Settings is not a component type",
+		"world.Query: argument 1",
 		"cannot range over World",
 	}
 	for i, want := range tests {
@@ -219,17 +248,21 @@ func f(e, which) {
 	}
 }
 
-// TestTypeRoots checks that component types are named under comp and
-// resource types under res, that the old group.Name is a compile error with
-// a hint, and that script names may equal a group.
+// TestTypeRoots checks that component types are named under comp, that a
+// bare type or group.Name is a compile error with a hint, and that script
+// names may equal a group.
 func TestTypeRoots(t *testing.T) {
 	te := newTestEngine(t, nil)
 	e := te.w.NewEntity(gfx.Transform{Pos: xmath.V(2, 0)})
 	m := te.load(t, `
 func f(e) {
 	test := 1
-	gfx := e.gfx.Transform
-	return test + gfx.Pos.X, host(comp.gfx.Transform), host(res.test.Settings)
+	gfx := e.Transform
+	return test + gfx.Pos.X, host(comp.Transform), host(comp.test.Vel)
+}
+func annotated() Vec2 {
+	var t comp.Transform = comp.Transform{Pos: vec2(1, 2)} // a bare type may be an annotation
+	return t.Pos
 }
 func host(t) { return string(t) }
 `)
@@ -237,15 +270,18 @@ func host(t) { return string(t) }
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := format(res); got != "3 comp.gfx.Transform res.test.Settings" {
+	if got := format(res); got != "3 comp.Transform comp.test.Vel" {
 		t.Fatalf("got %s", got)
 	}
+	if res, err := te.call(t, m, "annotated"); err != nil || format(res) != "Vec2(1, 2)" {
+		t.Fatalf("annotated = %s, %v", format(res), err)
+	}
 	errs := []struct{ src, want string }{
-		{"func f() { return gfx.Transform }", "undefined: gfx (did you mean comp.gfx.Transform?)"},
-		{"func f() { return test.Settings{} }", "undefined: test (did you mean res.test.Settings?)"},
+		{"func f() { return Transform }", "undefined: Transform (did you mean comp.Transform?)"},
+		{"func f() { return test.Vel{} }", "undefined: test (did you mean comp.test.Vel?)"},
 		{"func f() { return comp.test.Settings{} }", "undefined: comp.test.Settings"},
-		{"func f() { return comp.gfx }", "use of namespace comp.gfx without a member"},
-		{"type T struct { gfx int }", "gfx is a reserved group name"},
+		{"func f() { return comp.test }", "use of namespace comp.test without a member"},
+		{"type T struct { test int }", "test is a reserved group name"},
 	}
 	for _, tt := range errs {
 		_, err := goscript.Compile("t.gs", []byte(tt.src), te.rt.Env())

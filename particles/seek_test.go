@@ -10,7 +10,7 @@ import (
 
 var clockEmitter = fxfile.Emitter{Rate: 30, LifeMin: 2, LifeMax: 2, SpeedMin: 10, SpeedMax: 10, Spread: 3}
 
-var clockSeed = gfx.Particles{Seed: 7}
+var clockSeed = gfx.ParticleEmitter{Seed: 7}
 
 // TestZeroDeltaKeepsPools: at a zero delta (the game clock stands still)
 // an emitter gets its pool but spawns nothing and does not burst.

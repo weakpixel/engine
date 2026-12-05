@@ -87,89 +87,113 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 <div id="tab-objects">
 <h2>Objects</h2>
 <ul>
+<li>no group
+<ul>
+<li data-filter="Crate"><a href="#obj-Crate">Crate</a></li>
+</ul></li>
 <li>ext
 <ul>
-<li data-filter="ext:Thing"><a href="#obj-ext-Thing">Thing</a></li>
+<li data-filter="ext.Thing"><a href="#obj-ext-Thing">Thing</a></li>
 </ul></li>
 <li>game
 <ul>
-<li data-filter="game:Boss"><a href="#obj-game-Boss">Boss</a></li>
-<li data-filter="game:Hero"><a href="#obj-game-Hero">Hero</a></li>
+<li data-filter="game.Boss"><a href="#obj-game-Boss">Boss</a></li>
+<li data-filter="game.Hero"><a href="#obj-game-Hero">Hero</a></li>
 </ul></li>
 </ul>
 </div>
 <div id="tab-components">
 <h2>Components</h2>
 <ul>
-<li data-filter="ext:Stamp"><a href="#comp-ext-Stamp">ext:Stamp</a></li>
-<li data-filter="ext:Transform"><a href="#comp-ext-Transform">ext:Transform</a></li>
-<li data-filter="game:Companion"><a href="#comp-game-Companion">game:Companion</a></li>
-<li data-filter="game:Health"><a href="#comp-game-Health">game:Health</a></li>
-<li data-filter="game:Score"><a href="#comp-game-Score">game:Score</a></li>
-<li data-filter="game:Transform"><a href="#comp-game-Transform">game:Transform</a></li>
-<li data-filter="game:Weapon"><a href="#comp-game-Weapon">game:Weapon</a></li>
+<li data-filter="Marker"><a href="#comp-Marker">Marker</a></li>
+<li data-filter="ext.Stamp"><a href="#comp-ext-Stamp">ext.Stamp</a></li>
+<li data-filter="ext.Transform"><a href="#comp-ext-Transform">ext.Transform</a></li>
+<li data-filter="game.Companion"><a href="#comp-game-Companion">game.Companion</a></li>
+<li data-filter="game.Health"><a href="#comp-game-Health">game.Health</a></li>
+<li data-filter="game.Score"><a href="#comp-game-Score">game.Score</a></li>
+<li data-filter="game.Transform"><a href="#comp-game-Transform">game.Transform</a></li>
+<li data-filter="game.Weapon"><a href="#comp-game-Weapon">game.Weapon</a></li>
 </ul>
 </div>
 </nav>
 <main>
 <h2 class="part">Objects</h2>
-<section id="obj-ext-Thing" data-filter="ext:Thing">
-<h3>ext:Thing</h3>
-<p>Thing has its own Transform.</p>
+<section id="obj-Crate" data-filter="Crate">
+<h3>Crate</h3>
+<p>Crate is an object without a group.</p>
 <table>
 <thead><tr><th>Component</th><th>Field</th><th>Flags</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td><a href="#comp-ext-Transform">ext:Transform</a></td><td><code>Transform</code></td>
-<td></td>
-<td></td></tr>
-<tr><td><a href="#comp-ext-Stamp">ext:Stamp</a></td><td><code>Stamp</code></td>
+<tr><td><a href="#comp-Marker">Marker</a></td><td><code>Marker</code></td>
 <td></td>
 <td></td></tr>
 </tbody>
 </table>
 </section>
-<section id="obj-game-Boss" data-filter="game:Boss">
-<h3>game:Boss</h3>
+<section id="obj-ext-Thing" data-filter="ext.Thing">
+<h3>ext.Thing</h3>
+<p>Thing has its own Transform.</p>
 <table>
 <thead><tr><th>Component</th><th>Field</th><th>Flags</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td><a href="#comp-game-Transform">game:Transform</a></td><td><code>Transform</code></td>
+<tr><td><a href="#comp-ext-Transform">ext.Transform</a></td><td><code>Transform</code></td>
+<td></td>
+<td></td></tr>
+<tr><td><a href="#comp-ext-Stamp">ext.Stamp</a></td><td><code>Stamp</code></td>
+<td></td>
+<td></td></tr>
+</tbody>
+</table>
+</section>
+<section id="obj-game-Boss" data-filter="game.Boss">
+<h3>game.Boss</h3>
+<table>
+<thead><tr><th>Component</th><th>Field</th><th>Flags</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><a href="#comp-game-Transform">game.Transform</a></td><td><code>Transform</code></td>
 <td><span class="badge embedded">embedded (Common)</span></td>
 <td></td></tr>
 </tbody>
 </table>
 </section>
-<section id="obj-game-Hero" data-filter="game:Hero">
-<h3>game:Hero</h3>
+<section id="obj-game-Hero" data-filter="game.Hero">
+<h3>game.Hero</h3>
 <p>Hero is the player character.</p>
 <p>It can carry a weapon.</p>
 <table>
 <thead><tr><th>Component</th><th>Field</th><th>Flags</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td><a href="#comp-game-Transform">game:Transform</a></td><td><code>Transform</code></td>
+<tr><td><a href="#comp-game-Transform">game.Transform</a></td><td><code>Transform</code></td>
 <td><span class="badge embedded">embedded (Common.Base)</span></td>
 <td>Where the hero is.</td></tr>
-<tr><td><a href="#comp-game-Health">game:Health</a></td><td><code>Health</code></td>
+<tr><td><a href="#comp-game-Health">game.Health</a></td><td><code>Health</code></td>
 <td></td>
 <td>Stores the hero&#39;s health.</td></tr>
-<tr><td><a href="#comp-game-Companion">game:Companion</a></td><td><code>Companion</code></td>
+<tr><td><a href="#comp-game-Companion">game.Companion</a></td><td><code>Companion</code></td>
 <td><span class="badge">readonly</span></td>
 <td></td></tr>
-<tr><td><a href="#comp-game-Weapon">game:Weapon</a></td><td><code>Weapon</code></td>
+<tr><td><a href="#comp-game-Weapon">game.Weapon</a></td><td><code>Weapon</code></td>
 <td><span class="badge">optional</span></td>
 <td>The weapon the hero carries, if any.</td></tr>
 </tbody>
 </table>
 </section>
 <h2 class="part">Components</h2>
-<section id="comp-ext-Stamp" data-filter="ext:Stamp">
-<h3>ext:Stamp</h3>
+<section id="comp-Marker" data-filter="Marker">
+<h3>Marker</h3>
+<p>Marker is a component without a group.</p>
+<p>Go type: <code>example.com/sample/game.Marker</code></p>
+<p>Type: <code>time.Time</code></p>
+<p class="used">Used by: <a href="#obj-Crate">Crate</a></p>
+</section>
+<section id="comp-ext-Stamp" data-filter="ext.Stamp">
+<h3>ext.Stamp</h3>
 <p>Go type: <code>example.com/ext.Stamp</code></p>
 <p>Type: <code>time.Time</code></p>
-<p class="used">Used by: <a href="#obj-ext-Thing">ext:Thing</a></p>
+<p class="used">Used by: <a href="#obj-ext-Thing">ext.Thing</a></p>
 </section>
-<section id="comp-ext-Transform" data-filter="ext:Transform">
-<h3>ext:Transform</h3>
+<section id="comp-ext-Transform" data-filter="ext.Transform">
+<h3>ext.Transform</h3>
 <p>A transform with a name.</p>
 <p>Go type: <code>example.com/ext.Transform</code></p>
 <details open>
@@ -181,10 +205,10 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-ext-Thing">ext:Thing</a></p>
+<p class="used">Used by: <a href="#obj-ext-Thing">ext.Thing</a></p>
 </section>
-<section id="comp-game-Companion" data-filter="game:Companion">
-<h3>game:Companion</h3>
+<section id="comp-game-Companion" data-filter="game.Companion">
+<h3>game.Companion</h3>
 <p>Go type: <code>example.com/game.Companion</code></p>
 <details open>
 <summary>Fields</summary>
@@ -199,10 +223,10 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-game-Hero">game:Hero</a></p>
+<p class="used">Used by: <a href="#obj-game-Hero">game.Hero</a></p>
 </section>
-<section id="comp-game-Health" data-filter="game:Health">
-<h3>game:Health</h3>
+<section id="comp-game-Health" data-filter="game.Health">
+<h3>game.Health</h3>
 <p>Health is hit points.</p>
 <p>It never drops below zero.</p>
 <p>Go type: <code>example.com/game.Health</code></p>
@@ -216,10 +240,10 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-game-Hero">game:Hero</a></p>
+<p class="used">Used by: <a href="#obj-game-Hero">game.Hero</a></p>
 </section>
-<section id="comp-game-Score" data-filter="game:Score">
-<h3>game:Score</h3>
+<section id="comp-game-Score" data-filter="game.Score">
+<h3>game.Score</h3>
 <p>Score is not used by any object yet.</p>
 <p>Go type: <code>example.com/game.Score</code></p>
 <details open>
@@ -234,8 +258,8 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </details>
 <p class="used">Used by: <em>no object yet</em></p>
 </section>
-<section id="comp-game-Transform" data-filter="game:Transform">
-<h3>game:Transform</h3>
+<section id="comp-game-Transform" data-filter="game.Transform">
+<h3>game.Transform</h3>
 <p>Transform is a position.</p>
 <p>Go type: <code>example.com/game.Transform</code></p>
 <details open>
@@ -248,10 +272,10 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-game-Boss">game:Boss</a> <span class="badge embedded">embedded (Common)</span> <a href="#obj-game-Hero">game:Hero</a> <span class="badge embedded">embedded (Common.Base)</span></p>
+<p class="used">Used by: <a href="#obj-game-Boss">game.Boss</a> <span class="badge embedded">embedded (Common)</span> <a href="#obj-game-Hero">game.Hero</a> <span class="badge embedded">embedded (Common.Base)</span></p>
 </section>
-<section id="comp-game-Weapon" data-filter="game:Weapon">
-<h3>game:Weapon</h3>
+<section id="comp-game-Weapon" data-filter="game.Weapon">
+<h3>game.Weapon</h3>
 <p>Go type: <code>example.com/game.Weapon</code></p>
 <details open>
 <summary>Fields</summary>
@@ -264,7 +288,7 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-game-Hero">game:Hero</a></p>
+<p class="used">Used by: <a href="#obj-game-Hero">game.Hero</a></p>
 </section>
 </main>
 <script>

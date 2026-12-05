@@ -20,7 +20,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [physics.md](physics.md) | Collision detection and physics | Built |
 | [scenes.md](scenes.md) | The scene stack, room transitions, the startup screen | Built |
 | [game-systems.md](game-systems.md) | The `game.Context` game systems get, `game.Wrap`, how a stage hands each system its scene | Built; engine-aware commands, per-system lifecycle hooks, run conditions not yet |
-| [time.md](time.md) | The game clock: time scale, `PauseTime` scenes, the tool clock, `gfx.Unscaled` and unscaled tweens | Built; time groups, per-scene clocks, scaled audio pitch not yet |
+| [time.md](time.md) | The game clock: time scale, `PauseTime` scenes, the tool clock, `gfx.UnscaledTime` and unscaled tweens | Built; time groups, per-scene clocks, scaled audio pitch not yet |
 | [editor.md](editor.md) | The level editor core (`editor.Session`): host and stages, attached objects in the viewport, applying documents, modes | Built |
 | [editor-protocol.md](editor-protocol.md) | A message between the level editor and its host (`editor/bridge`, the extension's `controller.ts`) | Built, version 0 |
 | [editor-extension.md](editor-extension.md) | How the VSCode extension hosts the editor and the tools | Built |

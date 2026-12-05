@@ -37,15 +37,15 @@ func Update(self, dt) {
 	if input.Player(0).JustPressed("jump") {
 		sound.Play("sfx/jump.wav")
 		camera.AddTrauma(0.2)
-		prefab.Spawn("global/prefabs/dust.prefab.json", comp.gfx.Transform{Pos: self.gfx.Transform.Pos})
+		prefab.Spawn("global/prefabs/dust.prefab.json", comp.Transform{Pos: self.Transform.Pos})
 	}
-	self.gfx.Transform.Pos.X = math.Clamp(self.gfx.Transform.Pos.X, 0, 320)
+	self.Transform.Pos.X = math.Clamp(self.Transform.Pos.X, 0, 320)
 }
 `
 
 // apiDust is a prefab of one Visual.
-const apiDust = `{"objects": [{"id": "dust", "group": "gfx", "class": "Visual", "components": {
-	"gfx:Transform": {"Scale": {"X": 1, "Y": 1}}, "gfx:Sprite": {"Layer": 2}}}]}`
+const apiDust = `{"objects": [{"id": "dust", "class": "Visual", "components": {
+	"Transform": {"Scale": {"X": 1, "Y": 1}}, "Sprite": {"Layer": 2}}}]}`
 
 // silentWAV returns a 16-bit stereo WAV of frames silent frames.
 func silentWAV(frames int) []byte {
@@ -108,7 +108,7 @@ func (ae *apiEngine) press(t *testing.T, k input.Key) {
 func TestEngineAPIExample(t *testing.T) {
 	ae := newAPIEngine(t, map[string]string{"player.gs": apiPlayer})
 	ae.e.AddRunner(game.StageSimulate, Behaviors())
-	player := ae.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 400, Y: 5}}, Behavior{Script: Load(ae.e.Assets().Global(), "player.gs")})
+	player := ae.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 400, Y: 5}}, Behavior{File: Load(ae.e.Assets().Global(), "player.gs")})
 	gametest.StepUntil(t, ae.e, 30, "the script clamps the player", func() bool {
 		return ecs.GetComp[gfx.Transform](ae.w, player).Pos.X == 320
 	})

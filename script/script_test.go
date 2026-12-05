@@ -43,12 +43,12 @@ func TestComponents(t *testing.T) {
 	m := te.load(t, `
 func read(e) {
 	h := e.test.Health
-	return e.gfx.Transform.Pos, h.HP, h.Name, h.Dead, h.Target == nil, h.Box.Max, h.Small, e.test.Tag == nil
+	return e.Transform.Pos, h.HP, h.Name, h.Dead, h.Target == nil, h.Box.Max, h.Small, e.test.Tag == nil
 }
 
 func move(e, dt) {
-	e.gfx.Transform.Pos += e.test.Vel.V * dt
-	e.gfx.Transform.Pos.Y = 7
+	e.Transform.Pos += e.test.Vel.V * dt
+	e.Transform.Pos.Y = 7
 	h := e.test.Health
 	h.HP--
 	h.Name += "!"

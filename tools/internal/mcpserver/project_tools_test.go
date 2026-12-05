@@ -24,7 +24,7 @@ func TestProjectTools(t *testing.T) {
 	t.Run("list_components", func(t *testing.T) {
 		out := mustCall(t, s, "list_components", `{"group":"demo"}`)
 		got, _ := json.Marshal(out["components"])
-		if string(got) != `[{"doc":"Health is what a crate can take.","goType":"example.com/demo.Health","key":"demo:Health"}]` {
+		if string(got) != `[{"doc":"Health is what a crate can take.","goType":"example.com/demo.Health","key":"demo.Health"}]` {
 			t.Errorf("components = %s", got)
 		}
 		all := mustCall(t, s, "list_components", `{}`)["components"].([]any)
@@ -34,11 +34,11 @@ func TestProjectTools(t *testing.T) {
 	})
 
 	t.Run("describe_component", func(t *testing.T) {
-		out := mustCall(t, s, "describe_component", `{"key":"demo:Health"}`)
+		out := mustCall(t, s, "describe_component", `{"key":"demo.Health"}`)
 		if init, _ := json.Marshal(out["initialValue"]); string(init) != `{"HP":3,"Kind":0}` {
 			t.Errorf("initialValue = %s", init)
 		}
-		if used, _ := json.Marshal(out["usedBy"]); string(used) != `["demo:Crate"]` {
+		if used, _ := json.Marshal(out["usedBy"]); string(used) != `["demo.Crate"]` {
 			t.Errorf("usedBy = %s", used)
 		}
 		enum := out["schema"].(map[string]any)["properties"].(map[string]any)["Kind"].(map[string]any)["x-enum"]
@@ -46,23 +46,23 @@ func TestProjectTools(t *testing.T) {
 			t.Error("schema lacks the x-enum")
 		}
 		_, errText := callTool(t, s, "describe_component", `{"key":"health"}`)
-		mustContain(t, errText, "did you mean demo:Health")
-		_, errText = callTool(t, s, "describe_component", `{"key":"demo:Nope"}`)
-		mustContain(t, errText, `unknown component "demo:Nope"`)
+		mustContain(t, errText, "did you mean demo.Health")
+		_, errText = callTool(t, s, "describe_component", `{"key":"demo.Nope"}`)
+		mustContain(t, errText, `unknown component "demo.Nope"`)
 	})
 
 	t.Run("object types", func(t *testing.T) {
 		list := mustCall(t, s, "list_object_types", `{"group":"demo"}`)
-		if got, _ := json.Marshal(list["objectTypes"]); !strings.Contains(string(got), `"components":["gfx:Transform","demo:Health"]`) {
+		if got, _ := json.Marshal(list["objectTypes"]); !strings.Contains(string(got), `"components":["Transform","demo.Health"]`) {
 			t.Errorf("objectTypes = %s", got)
 		}
-		out := mustCall(t, s, "describe_object_type", `{"key":"demo:Crate"}`)
+		out := mustCall(t, s, "describe_object_type", `{"key":"demo.Crate"}`)
 		comps := out["components"].([]any)
 		if len(comps) != 2 || comps[1].(map[string]any)["optional"] != true || comps[0].(map[string]any)["field"] != "Transform" {
 			t.Errorf("components = %v", comps)
 		}
-		_, errText := callTool(t, s, "describe_object_type", `{"key":"demo:crate"}`)
-		mustContain(t, errText, "did you mean demo:Crate")
+		_, errText := callTool(t, s, "describe_object_type", `{"key":"demo.crate"}`)
+		mustContain(t, errText, "did you mean demo.Crate")
 	})
 
 	t.Run("list_assets", func(t *testing.T) {

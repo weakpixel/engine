@@ -11,7 +11,7 @@ import (
 )
 
 // System simulates the particles of every entity that has a gfx.Transform
-// and a gfx.Particles: it spawns, moves and removes particles, and writes the
+// and a gfx.ParticleEmitter: it spawns, moves and removes particles, and writes the
 // component's runtime fields (Pool, Time, Live, Done). Run it in the anim
 // stage, after the AnimationSystem, so it sees the tick's final position and
 // keeps playing while a Tool pauses the game. It follows the game clock: the
@@ -33,12 +33,12 @@ import (
 // the next emitter. Run does not allocate once the pools exist.
 type System struct {
 	// Two views, so an emitter's delta comes from the view it is in, with
-	// no per-entity lookup: entities with the gfx.Unscaled marker are a
+	// no per-entity lookup: entities with the gfx.UnscaledTime marker are a
 	// separate set of archetypes and advance by the unscaled tick.
-	scaled   ecs.View2[gfx.Transform, gfx.Particles]
-	unscaled ecs.View3[gfx.Transform, gfx.Particles, gfx.Unscaled]
+	scaled   ecs.View2[gfx.Transform, gfx.ParticleEmitter]
+	unscaled ecs.View3[gfx.Transform, gfx.ParticleEmitter, gfx.UnscaledTime]
 	effects  EffectStore
-	// pools is indexed by Particles.Pool - 1. A free pool has the zero
+	// pools is indexed by ParticleEmitter.Pool - 1. A free pool has the zero
 	// owner, which is never a live entity.
 	pools []*pool
 	free  []int
@@ -48,14 +48,14 @@ type System struct {
 // effect handles; take it from [EffectStoreOf].
 func NewSystem(w *ecs.World, effects EffectStore) *System {
 	return &System{
-		scaled:   ecs.NewView2[gfx.Transform, gfx.Particles](w, ecs.Without[gfx.Unscaled]()),
-		unscaled: ecs.NewView3[gfx.Transform, gfx.Particles, gfx.Unscaled](w),
+		scaled:   ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w, ecs.Without[gfx.UnscaledTime]()),
+		unscaled: ecs.NewView3[gfx.Transform, gfx.ParticleEmitter, gfx.UnscaledTime](w),
 		effects:  effects,
 	}
 }
 
 // Run implements system.Runner: it advances every emitter by the tick's
-// delta, and those with the gfx.Unscaled marker by gfx.Time.Unscaled. A zero delta (the game clock stands still) only keeps the pools:
+// delta, and those with the gfx.UnscaledTime marker by gfx.Time.Unscaled. A zero delta (the game clock stands still) only keeps the pools:
 // live particles stay where they are and no emitter spawns, because an
 // emitter's time would stay at 0 and burst every tick. A pending [Seek] in
 // the world replaces the tick with the seek.
@@ -94,7 +94,7 @@ func (s *System) advance(dt, realDt float32, force bool) {
 
 // play runs one tick of dt for the emitter of ent. With step false it only
 // keeps the pool alive.
-func (s *System) play(ent ecs.Entity, t *gfx.Transform, c *gfx.Particles, dt float32, step bool) {
+func (s *System) play(ent ecs.Entity, t *gfx.Transform, c *gfx.ParticleEmitter, dt float32, step bool) {
 	eff, state := s.effects.Lookup(c.Effect)
 	if state != asset.Ready || len(eff.Emitters) == 0 {
 		return // nothing to play; an unseen pool is released
@@ -156,7 +156,7 @@ func (s *System) seekTo(sec, dt float32) {
 }
 
 // rewind puts an emitter back at the start of its cycle, for a seek.
-func (s *System) rewind(ent ecs.Entity, c *gfx.Particles) {
+func (s *System) rewind(ent ecs.Entity, c *gfx.ParticleEmitter) {
 	c.Time, c.Done = 0, false
 	if p := s.poolOf(ent, c.Pool); p != nil {
 		seed := seedOf(c, ent)
@@ -182,7 +182,7 @@ func (s *System) poolOf(ent ecs.Entity, id uint32) *pool {
 // restart starts the effect over: p gets one lane per emitter of eff, the
 // cycles and the live particles go, and a lane grows if the emitter's Max
 // needs it.
-func (s *System) restart(p *pool, ent ecs.Entity, c *gfx.Particles, eff *Effect) {
+func (s *System) restart(p *pool, ent ecs.Entity, c *gfx.ParticleEmitter, eff *Effect) {
 	c.Time, c.Done = 0, false
 	p.setLanes(len(eff.Emitters))
 	seed := seedOf(c, ent)

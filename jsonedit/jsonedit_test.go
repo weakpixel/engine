@@ -13,8 +13,8 @@ const level = `{
     {
       "id": "a",
       "components": {
-        "gfx:Transform": {"Pos": {"X": 1, "Y": 2}, "Rot": 0},
-        "demo:Health": {
+        "Transform": {"Pos": {"X": 1, "Y": 2}, "Rot": 0},
+        "demo.Health": {
           "HP": 3
         }
       }
@@ -31,7 +31,7 @@ func TestFind(t *testing.T) {
 		want string
 	}{
 		{"scalar", []any{"name"}, `"L"`},
-		{"nested", []any{"objects", 0, "components", "gfx:Transform", "Pos", "X"}, `1`},
+		{"nested", []any{"objects", 0, "components", "Transform", "Pos", "X"}, `1`},
 		{"inline object", []any{"objects", 1}, `{"id": "b", "group": "demo"}`},
 		{"escaped key", []any{"k\"ey"}, `7`},
 	} {
@@ -66,13 +66,13 @@ func TestReplace(t *testing.T) {
 		path                   []any
 	}{
 		{"scalar keeps the rest", level, `9`, strings.Replace(level, `"X": 1`, `"X": 9`, 1),
-			[]any{"objects", 0, "components", "gfx:Transform", "Pos", "X"}},
+			[]any{"objects", 0, "components", "Transform", "Pos", "X"}},
 		{"one-line object stays on one line", level, `{"Pos":{"X":5,"Y":6},"Rot":1}`,
 			strings.Replace(level, `{"Pos": {"X": 1, "Y": 2}, "Rot": 0}`, `{"Pos": {"X": 5, "Y": 6}, "Rot": 1}`, 1),
-			[]any{"objects", 0, "components", "gfx:Transform"}},
+			[]any{"objects", 0, "components", "Transform"}},
 		{"multi-line object keeps its indentation", level, `{"HP":4,"Kind":1}`,
 			strings.Replace(level, "{\n          \"HP\": 3\n        }", "{\n          \"HP\": 4,\n          \"Kind\": 1\n        }", 1),
-			[]any{"objects", 0, "components", "demo:Health"}},
+			[]any{"objects", 0, "components", "demo.Health"}},
 		{"tabs", "{\n\t\"a\": {\n\t\t\"b\": 1\n\t}\n}\n", `{"c":[1,2]}`,
 			"{\n\t\"a\": {\n\t\t\"c\": [\n\t\t\t1,\n\t\t\t2\n\t\t]\n\t}\n}\n", []any{"a"}},
 		{"crlf", "{\r\n  \"a\": {\r\n    \"b\": 1\r\n  }\r\n}\r\n", `{"c":2}`,
@@ -129,11 +129,11 @@ func TestSet(t *testing.T) {
 }
 
 func TestSetMultiLine(t *testing.T) {
-	got, err := Set([]byte(level), []byte(`{"Kind":1}`), "objects", 0, "components", "demo:Extra")
+	got, err := Set([]byte(level), []byte(`{"Kind":1}`), "objects", 0, "components", "demo.Extra")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.Replace(level, "          \"HP\": 3\n        }\n", "          \"HP\": 3\n        },\n        \"demo:Extra\": {\n          \"Kind\": 1\n        }\n", 1)
+	want := strings.Replace(level, "          \"HP\": 3\n        }\n", "          \"HP\": 3\n        },\n        \"demo.Extra\": {\n          \"Kind\": 1\n        }\n", 1)
 	if string(got) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
@@ -214,8 +214,8 @@ func TestDelete(t *testing.T) {
 func TestResultsAreValid(t *testing.T) {
 	doc := []byte(level)
 	steps := []func([]byte) ([]byte, error){
-		func(d []byte) ([]byte, error) { return Set(d, []byte(`{"A":1}`), "objects", 1, "components", "x:Y") },
-		func(d []byte) ([]byte, error) { return Delete(d, "objects", 0, "components", "demo:Health") },
+		func(d []byte) ([]byte, error) { return Set(d, []byte(`{"A":1}`), "objects", 1, "components", "x.Y") },
+		func(d []byte) ([]byte, error) { return Delete(d, "objects", 0, "components", "demo.Health") },
 		func(d []byte) ([]byte, error) { return Insert(d, []byte(`{"id":"z"}`), 0, "objects") },
 		func(d []byte) ([]byte, error) { return Replace(d, []byte(`"M"`), "name") },
 		func(d []byte) ([]byte, error) { return Delete(d, "objects", 1) },

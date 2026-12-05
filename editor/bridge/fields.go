@@ -7,7 +7,7 @@ import (
 	"github.com/weakpixel/engine/god"
 )
 
-// create answers "create" with a new object of the "group:class" m.Class:
+// create answers "create" with a new object of the "Class" or "group.Class" m.Class:
 // its required components at their zero values and its Transform at the
 // center of the view; or, with m.Prefab, an instance of that prefab there.
 func (b *Bridge) create(m inbound) {
@@ -19,7 +19,7 @@ func (b *Bridge) create(m inbound) {
 		b.sendError(fmt.Errorf("create %s: no level is open", m.Class))
 		return
 	}
-	group, class, _ := strings.Cut(m.Class, ":")
+	group, class := god.SplitKey(m.Class)
 	s, ok := god.LookupSchema(group, class)
 	if !ok {
 		b.sendError(fmt.Errorf("create: unknown object type %q", m.Class))

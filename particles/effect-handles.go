@@ -6,7 +6,7 @@ import (
 )
 
 // This file is the game-facing API for the effect kind: Load helpers that
-// return gfx.EffectHandle (the handle gfx.Particles holds) and a store that
+// return gfx.EffectHandle (the handle gfx.ParticleEmitter holds) and a store that
 // takes it, like the clip helpers in package anim.
 
 // LoadEffect returns the handle for an effect key ("fx/embers.fx.json") and

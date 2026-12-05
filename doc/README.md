@@ -13,7 +13,7 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 | Page | Covers |
 | --- | --- |
 | [Game Objects](guide/god/api-game-object.md) | `+game:*` markers and the generated `<Object>View` |
-| [Game Object Definition (GOD)](guide/god/game-object-definition.md) | Component keys (`group:name`), the GOD files, loading and saving entities as JSON (`god`) |
+| [Game Object Definition (GOD)](guide/god/game-object-definition.md) | Component keys (`Name` or `group.Name`), the GOD files, loading and saving entities as JSON (`god`) |
 
 ### Lua (module `github.com/weakpixel/contrib/lua`)
 

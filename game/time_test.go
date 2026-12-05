@@ -129,13 +129,13 @@ func TestTimeScaleZero(t *testing.T) {
 
 	e.SetTimeScale(0)
 	update(t, e, 1)
-	at, live, tx, mx, cam := animTime(e, an), ecs.GetComp[gfx.Particles](e.World(), fx).Live, posX(e, tw), posX(e, mover), e.Camera().Pos
+	at, live, tx, mx, cam := animTime(e, an), ecs.GetComp[gfx.ParticleEmitter](e.World(), fx).Live, posX(e, tw), posX(e, mover), e.Camera().Pos
 	first := *e.queue.At(0)
 	update(t, e, 30)
 	if got := animTime(e, an); got != at {
 		t.Errorf("Animator.Time moved from %v to %v at scale 0", at, got)
 	}
-	if got := ecs.GetComp[gfx.Particles](e.World(), fx).Live; got != live {
+	if got := ecs.GetComp[gfx.ParticleEmitter](e.World(), fx).Live; got != live {
 		t.Errorf("Live = %d after 30 ticks at scale 0, want %d", got, live)
 	}
 	if got := *e.queue.At(0); got != first {
@@ -159,7 +159,7 @@ func TestTimeScaleZero(t *testing.T) {
 	if animTime(e, an) <= at || posX(e, tw) <= tx || posX(e, mover) <= mx {
 		t.Error("time did not resume at scale 1")
 	}
-	if got := ecs.GetComp[gfx.Particles](e.World(), fx).Live; got <= live {
+	if got := ecs.GetComp[gfx.ParticleEmitter](e.World(), fx).Live; got <= live {
 		t.Errorf("Live = %d after resuming, want more than %d", got, live)
 	}
 }
@@ -221,7 +221,7 @@ func TestTickNoAllocsScaled(t *testing.T) {
 func spawnUnscaled(t *testing.T, e *Engine) ecs.Entity {
 	t.Helper()
 	en := spawnAnimated(t, e)
-	ecs.SetComp(e.World(), en, gfx.Unscaled{})
+	ecs.SetComp(e.World(), en, gfx.UnscaledTime{})
 	return en
 }
 
@@ -292,10 +292,10 @@ func TestPauseTimeSceneBelow(t *testing.T) {
 func TestUnscaledParticles(t *testing.T) {
 	e := timeEngine(t, Config{})
 	fx := spawnEmitter(t, e)
-	ecs.SetComp(e.World(), fx, gfx.Unscaled{})
+	ecs.SetComp(e.World(), fx, gfx.UnscaledTime{})
 	e.SetTimeScale(0)
 	update(t, e, 10)
-	if p := ecs.GetComp[gfx.Particles](e.World(), fx); p.Live == 0 || p.Time < 0.16 {
+	if p := ecs.GetComp[gfx.ParticleEmitter](e.World(), fx); p.Live == 0 || p.Time < 0.16 {
 		t.Errorf("marked emitter: Live %d, Time %v after 10 ticks at scale 0; want it running", p.Live, p.Time)
 	}
 }
@@ -308,7 +308,7 @@ func TestPauseTimeTickNoAllocs(t *testing.T) {
 	spawnAnimated(t, e)
 	spawnUnscaled(t, e)
 	fx := spawnEmitter(t, e)
-	ecs.SetComp(e.World(), fx, gfx.Unscaled{})
+	ecs.SetComp(e.World(), fx, gfx.UnscaledTime{})
 	spawnEmitter(t, e)
 	for i := range 10 {
 		en := ecs.NewEntity1(e.World(), gfx.Transform{Pos: gfx.Vec2{X: float32(i)}})

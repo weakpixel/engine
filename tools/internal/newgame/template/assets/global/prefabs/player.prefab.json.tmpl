@@ -3,11 +3,10 @@
   "objects": [
     {
       "id": "player",
-      "group": "{{.Name}}",
       "class": "Player",
       "components": {
-        "gfx:Transform": {},
-        "gfx:Sprite": {
+        "Transform": {},
+        "Sprite": {
           "ID": "global/sprites/player.png",
           "Layer": 1,
           "Origin": {
@@ -15,7 +14,7 @@
             "Y": 0.5
           }
         },
-        "{{.Name}}:PlayerControl": {
+        "PlayerControl": {
           "Speed": 60,
           "RunSpeed": 120
         }

@@ -23,7 +23,7 @@ func spawnEmitter(t *testing.T, e *Engine) ecs.Entity {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ecs.NewView2[gfx.Transform, gfx.Particles](e.World()).NewEntity(gfx.Transform{}, gfx.Particles{Effect: h})
+	return ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](e.World()).NewEntity(gfx.Transform{}, gfx.ParticleEmitter{Effect: h})
 }
 
 // TestParticlesDrawn: the engine runs the particle system and extract, and
@@ -40,7 +40,7 @@ func TestParticlesDrawn(t *testing.T) {
 	if e.queue.Len() == 0 {
 		t.Fatal("no particle was queued")
 	}
-	live := ecs.GetComp[gfx.Particles](e.World(), ent).Live
+	live := ecs.GetComp[gfx.ParticleEmitter](e.World(), ent).Live
 
 	for range 30 {
 		tool.script = append(tool.script, TickPause)
@@ -53,7 +53,7 @@ func TestParticlesDrawn(t *testing.T) {
 	if !e.ToolPaused() {
 		t.Fatal("the engine did not pause")
 	}
-	if got := ecs.GetComp[gfx.Particles](e.World(), ent).Live; got <= live {
+	if got := ecs.GetComp[gfx.ParticleEmitter](e.World(), ent).Live; got <= live {
 		t.Fatalf("Live = %d after 30 paused ticks (was %d): particles stopped under TickPause", got, live)
 	}
 }

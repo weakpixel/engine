@@ -5,7 +5,7 @@ The renderer they feed is in [engine-renderer.md](engine-renderer.md).
 
 ## Particles
 
-`gfx.Particles` (a handle to a `*.fx.json` effect) is drawn through the batched quad path, so the renderer needed nothing new ([guide](../guide/engine/particles.md)).
+`gfx.ParticleEmitter` (a handle to a `*.fx.json` effect) is drawn through the batched quad path, so the renderer needed nothing new ([guide](../guide/engine/particles.md)).
 Decisions:
 
 - **Particles are not entities.**
@@ -36,11 +36,11 @@ Decisions:
 - **The file format is its own package.**
   `particles/fxfile` holds `Emitter`, `Spec`, `Decode` and `Encode` and imports only `gfx` and `xmath`, so the `fx` tool and `wpix mcp` check effects exactly as the loader does without linking Ebiten (as `anim/animfile` does for animations).
   It sits under `particles` because the format belongs to that runtime package.
-  It keeps the `gfx` blend, shape, color and vector types instead of its own, so the `gfx.Particles` overrides and the emitter share one type; a stdlib-only copy would make `gfx` import the format package.
+  It keeps the `gfx` blend, shape, color and vector types instead of its own, so the `gfx.ParticleEmitter` overrides and the emitter share one type; a stdlib-only copy would make `gfx` import the format package.
   Defaults stay where they are applied: the simulation reads a zero value as its default, `fxfile` only documents them.
 - **Rate is accumulated, not rounded**; spawns beyond `Max` are dropped, not queued.
 - **Per-instance overrides are flat optional fields.**
-  `gfx.Particles` has one pointer field (`omitzero`, `nullable` in the GOD) per `Emitter` value, nil meaning "from the effect", so a level lists only what it overrides.
+  `gfx.ParticleEmitter` has one pointer field (`omitzero`, `nullable` in the GOD) per `Emitter` value, nil meaning "from the effect", so a level lists only what it overrides.
   A nested `Overrides` struct would add a JSON level for nothing, and a bitmask beside value fields would list every value in every level.
   `Sprite` and `Shader` are handles (the asset marker needs a non-pointer), so the zero handle means "from the effect".
   `particles.System` resolves the emitter every tick instead of caching (about 30 nil checks and a copy, 0 allocs): a base or override change of a cycle key then restarts the pool through the existing `cycleKey` comparison, and every other value applies at once.
@@ -60,7 +60,7 @@ Decisions:
 
 - **Tweens are not components.**
   A `Tweens` resource owns every running tween, so there is no archetype churn per tween, no slot limit per entity and nothing in the GOD, levels or the inspector.
-  Tweens are runtime behavior started by code; authored ambient motion (a `tween:Loop` component on a level object) waits for a real need.
+  Tweens are runtime behavior started by code; authored ambient motion (a `tween.Loop` component on a level object) waits for a real need.
 - **Typed lenses, one pool per lens.**
   A `Lens[C, V]` holds a getter and a lerp; each lens gets a `pool[C, V]` of value rows with swap-remove, behind a small interface so `Tweens` runs all pools in one loop.
   Per row and tick: a component lookup through a `View1[C]` the pool holds (`GetOrNil`; the generic `ecs.GetCompOrNil[C]` would look the type up on every call), the ease, the lerp, a write through the getter.

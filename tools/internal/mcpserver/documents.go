@@ -45,7 +45,7 @@ func (o docObject) label(i int) string {
 	return fmt.Sprintf("#%d", i)
 }
 
-// classKey is the object's group:class, "" when it gives none.
+// classKey is the object's key (Class or group.Class), "" when it gives none.
 func (o docObject) classKey() string {
 	if o.Group == "" && o.Class == "" {
 		return ""
@@ -259,8 +259,8 @@ func (t *tools) checkDocument(key string, data []byte) (*document, []string) {
 			}
 			seen[obj.ID] = i
 		}
-		if obj.Prefab == "" && (obj.Group == "" || obj.Class == "") {
-			add(`%s: needs "group" and "class", or a "prefab"`, at)
+		if obj.Prefab == "" && obj.Class == "" {
+			add(`%s: needs a "class" (and its "group", if it has one) or a "prefab"`, at)
 			continue
 		}
 		var chain []string

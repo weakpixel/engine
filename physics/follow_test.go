@@ -16,7 +16,7 @@ func followWorld(t *testing.T) (tw *world, tws *tween.Tweens, platform ecs.Entit
 	tws = tween.New(tw.w)
 	tw.sched.AddRunner(tween.NewSystem(tws))
 	platform = tw.w.NewEntity(gfx.Transform{Pos: v(0, 100)},
-		collision.Collider{Size: v(64, 8), Layer: lWall}, Body{Kind: Kinematic}, Velocity{}, Follow{})
+		collision.Collider{Size: v(64, 8), Layer: lWall}, Body{Kind: Kinematic}, Velocity{}, KinematicTarget{})
 	return tw, tws, platform
 }
 
@@ -31,7 +31,7 @@ func TestFollowInitTarget(t *testing.T) {
 func TestFollowReachesTarget(t *testing.T) {
 	tw, _, platform := followWorld(t)
 	tw.step(1)
-	ecs.GetComp[Follow](tw.w, platform).Target = v(30, 70)
+	ecs.GetComp[KinematicTarget](tw.w, platform).Target = v(30, 70)
 	tw.step(1)
 	if p := tw.pos(platform); !near(p.X, 30, 1e-3) || !near(p.Y, 70, 1e-3) {
 		t.Errorf("after a tick at %v, want the target (30, 70)", p)
@@ -47,7 +47,7 @@ func TestFollowCarriesRider(t *testing.T) {
 	rider := tw.box(v(20, 88), 12, 12)
 	tw.step(10)
 	off := tw.pos(rider).Sub(tw.pos(platform))
-	tween.To(tws, platform, FollowTarget, v(200, 40), 1).Ease(tween.InOutSine).Yoyo().Repeat(-1)
+	tween.To(tws, platform, KinematicTargetPos, v(200, 40), 1).Ease(tween.InOutSine).Yoyo().Repeat(-1)
 	for range 60 * 2 { // a full yoyo cycle
 		tw.step(1)
 		if got := tw.pos(rider).Sub(tw.pos(platform)); !near(got.X, off.X, 0.1) || !near(got.Y, off.Y, 0.5) {
@@ -67,7 +67,7 @@ func TestFollowPushesCrateWithMomentum(t *testing.T) {
 	tw.wall(v(-100, 108), 600, 20, Material{})
 	crate := tw.box(v(70, 96), 12, 12, Material{})
 	tw.step(10)
-	tween.To(tws, pusher, FollowTarget, v(90, 100), 0.5)
+	tween.To(tws, pusher, KinematicTargetPos, v(90, 100), 0.5)
 	tw.step(32)
 	if vx := tw.vel(crate).X; vx < 100 {
 		t.Errorf("crate speed %v after the push, want about the pusher's 180", vx)

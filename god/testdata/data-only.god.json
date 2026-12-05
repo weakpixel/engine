@@ -36,9 +36,9 @@
       "class": "Mob",
       "goType": "example.test/sample.Mob",
       "components": [
-        {"component": "x:Loot", "field": "Loot"},
-        {"component": "sample:Health", "field": "Health"},
-        {"component": "sample:Tint", "field": "Tint", "optional": true}
+        {"component": "x.Loot", "field": "Loot"},
+        {"component": "sample.Health", "field": "Health"},
+        {"component": "sample.Tint", "field": "Tint", "optional": true}
       ]
     }
   ]

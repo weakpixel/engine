@@ -27,7 +27,6 @@ func newNewCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&opts.Module, "module", "", "module path (default: the base name of <dir>)")
-	cmd.Flags().StringVar(&opts.Name, "name", "", "Game Object group of the game, [a-z][a-z0-9_]* (default: from the base name of <dir>)")
 	cmd.Flags().StringVar(&opts.Replace, "replace", "", `add "replace github.com/weakpixel/engine => path" (an engine checkout)`)
 	_ = cmd.MarkFlagDirname("replace")
 	cmd.Flags().BoolVar(&opts.Force, "force", false, "write into a directory that is not empty (existing files are never overwritten)")

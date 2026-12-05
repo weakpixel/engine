@@ -123,7 +123,7 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/enum.Emitter",
       "components": [
         {
-          "component": "enum:Shape",
+          "component": "enum.Shape",
           "field": "Shape"
         }
       ]

@@ -100,7 +100,7 @@ func TestRefsRoundTrip(t *testing.T) {
 func TestRefsMarked(t *testing.T) {
 	a := ecs.Entity{ID: 3, Generation: 1}
 	refs := mapRefsTable{"a": a}
-	s := &TypeSchema{Type: "object", Properties: map[string]*TypeSchema{"Bag": {GoType: "script.Bag", XEntityRefs: true}}}
+	s := &TypeSchema{Type: "object", Properties: map[string]*TypeSchema{"Bag": {GoType: "script.Data", XEntityRefs: true}}}
 	if !hasEntityRef(s) {
 		t.Fatal("a marked value has references")
 	}

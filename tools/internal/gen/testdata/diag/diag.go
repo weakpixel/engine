@@ -238,7 +238,7 @@ type NameCollision struct {
 	HasFooB
 }
 
-// rule: object key (group:class) must be unique among a package's objects.
+// rule: object key (group.class) must be unique among a package's objects.
 //
 // +game:object:class=DupKey
 type DupKeyA struct {

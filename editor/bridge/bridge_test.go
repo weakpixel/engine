@@ -17,6 +17,7 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
 )
 
@@ -84,9 +85,9 @@ func (f *fixture) recv(msg string) {
 }
 
 func visual(id string, x, y float32) string {
-	return fmt.Sprintf(`{"id":%q,"group":"gfx","class":"Visual","components":{`+
-		`"gfx:Transform":{"Pos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
-		`"gfx:Sprite":{"ID":"box.png","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}`,
+	return fmt.Sprintf(`{"id":%q,"class":"Visual","components":{`+
+		`"Transform":{"Pos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
+		`"Sprite":{"ID":"box.png","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}`,
 		id, x, y)
 }
 
@@ -108,18 +109,20 @@ func TestReadyAndDocument(t *testing.T) {
 	var keys []string
 	for _, s := range ready[0]["schemas"].([]any) {
 		s := s.(map[string]any)
-		keys = append(keys, fmt.Sprint(s["group"], ":", s["class"]))
+		g, _ := s["group"].(string)
+		keys = append(keys, god.ComponentKey(g, s["class"].(string)))
 	}
-	if !slices.Contains(keys, "gfx:Visual") {
-		t.Errorf("schemas %v lack gfx:Visual", keys)
+	if !slices.Contains(keys, "Visual") {
+		t.Errorf("schemas %v lack Visual", keys)
 	}
 	var comps []string
 	for _, c := range ready[0]["components"].([]any) {
 		c := c.(map[string]any)
-		comps = append(comps, fmt.Sprint(c["group"], ":", c["name"]))
+		g, _ := c["group"].(string)
+		comps = append(comps, god.ComponentKey(g, c["name"].(string)))
 	}
-	if !slices.Contains(comps, "gfx:Transform") || !slices.IsSorted(comps) {
-		t.Errorf("components %v lack gfx:Transform or are not sorted", comps)
+	if !slices.Contains(comps, "Transform") || !slices.IsSorted(comps) {
+		t.Errorf("components %v lack Transform or are not sorted", comps)
 	}
 	if ready[0]["assetKinds"].(map[string]any)[".png"] != "sprite" {
 		t.Errorf("assetKinds %v", ready[0]["assetKinds"])
@@ -139,8 +142,8 @@ func TestReadyAndDocument(t *testing.T) {
 
 	// An invalid version is reported and changes nothing; the next valid
 	// one applies.
-	f.recv(documentMsg(`{"id":"a","group":"gfx","class":"Nope","components":{}}`))
-	if applied := f.host.take("applied"); len(applied) != 1 || !strings.Contains(applied[0]["error"].(string), "unknown object gfx:Nope") {
+	f.recv(documentMsg(`{"id":"a","class":"Nope","components":{}}`))
+	if applied := f.host.take("applied"); len(applied) != 1 || !strings.Contains(applied[0]["error"].(string), "unknown object Nope") {
 		t.Fatalf("applied = %v", applied)
 	}
 	f.recv(documentMsg(visual("a", 5, 6)))
@@ -245,7 +248,7 @@ func TestDragSendsEdit(t *testing.T) {
 	f.recv(`{"type":"frame"}`)
 
 	edits := f.host.take("edit")
-	if len(edits) != 1 || edits[0]["id"] != "a" || edits[0]["component"] != "gfx:Transform" {
+	if len(edits) != 1 || edits[0]["id"] != "a" || edits[0]["component"] != "Transform" {
 		t.Fatalf("edits %v", edits)
 	}
 	pos := edits[0]["json"].(map[string]any)["Pos"].(map[string]any)
@@ -269,25 +272,25 @@ func TestDrop(t *testing.T) {
 	for _, o := range choose[0]["options"].([]any) {
 		opts = append(opts, o.(string))
 	}
-	if !slices.Contains(opts, "gfx:Visual") || !slices.Contains(opts, "gfx:AnimatedVisual") {
+	if !slices.Contains(opts, "Visual") || !slices.Contains(opts, "AnimatedVisual") {
 		t.Fatalf("options %v", opts)
 	}
 
-	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"gfx:Visual"}`)
+	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Visual"}`)
 	created := f.host.take("create")
 	if len(created) != 1 {
 		t.Fatalf("create = %v (errors %v)", created, f.host.take("error"))
 	}
 	obj := created[0]["object"].(map[string]any)
 	comps := obj["components"].(map[string]any)
-	if obj["id"] != "visual-2" || obj["class"] != "Visual" || comps["gfx:Sprite"].(map[string]any)["ID"] != "box.png" {
+	if obj["id"] != "visual-2" || obj["class"] != "Visual" || comps["Sprite"].(map[string]any)["ID"] != "box.png" {
 		t.Fatalf("created %v", obj)
 	}
 	// The drop point (window = logical before the first draw) is the world
 	// point the camera shows there.
 	want := f.e.Camera().ScreenToWorld(gfx.Vec2{X: 160, Y: 90}, image.Pt(320, 180))
 	// Files leave out what equals the default (a 0 coordinate).
-	pos, _ := comps["gfx:Transform"].(map[string]any)["Pos"].(map[string]any)
+	pos, _ := comps["Transform"].(map[string]any)["Pos"].(map[string]any)
 	x, _ := pos["X"].(float64)
 	y, _ := pos["Y"].(float64)
 	if x != float64(want.X) || y != float64(want.Y) {
@@ -334,46 +337,46 @@ func TestCreateAndAssetField(t *testing.T) {
 	f.recv(documentMsg(visual("visual-1", 0, 0)))
 	f.e.Camera().Pos = gfx.Vec2{X: 30, Y: 40}
 
-	f.recv(`{"type":"create","class":"gfx:Visual"}`)
+	f.recv(`{"type":"create","class":"Visual"}`)
 	created := f.host.take("create")
 	if len(created) != 1 {
 		t.Fatalf("create = %v (errors %v)", created, f.host.take("error"))
 	}
 	obj := created[0]["object"].(map[string]any)
-	pos := obj["components"].(map[string]any)["gfx:Transform"].(map[string]any)["Pos"].(map[string]any)
+	pos := obj["components"].(map[string]any)["Transform"].(map[string]any)["Pos"].(map[string]any)
 	if obj["id"] != "visual-2" || pos["X"] != 30.0 || pos["Y"] != 40.0 {
 		t.Fatalf("created %v", obj)
 	}
 	// Required components start at their declared defaults (+game:default),
 	// which files leave out: the Scale (1, 1) and the Animator's Speed 1.
-	if tr := obj["components"].(map[string]any)["gfx:Transform"].(map[string]any); tr["Scale"] != nil {
+	if tr := obj["components"].(map[string]any)["Transform"].(map[string]any); tr["Scale"] != nil {
 		t.Errorf("created Transform %v, want the default Scale left out", tr)
 	}
-	f.recv(`{"type":"create","class":"gfx:AnimatedVisual"}`)
+	f.recv(`{"type":"create","class":"AnimatedVisual"}`)
 	created = f.host.take("create")
 	if len(created) != 1 {
 		t.Fatalf("create = %v (errors %v)", created, f.host.take("error"))
 	}
-	if anim := created[0]["object"].(map[string]any)["components"].(map[string]any)["gfx:Animator"].(map[string]any); anim["Speed"] != nil {
+	if anim := created[0]["object"].(map[string]any)["components"].(map[string]any)["Animator"].(map[string]any); anim["Speed"] != nil {
 		t.Errorf("created Animator %v, want the default Speed left out", anim)
 	}
-	f.recv(`{"type":"create","class":"gfx:Nope"}`)
-	if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), `unknown object type "gfx:Nope"`) {
+	f.recv(`{"type":"create","class":"Nope"}`)
+	if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), `unknown object type "Nope"`) {
 		t.Errorf("errors %v", errs)
 	}
 
-	f.recv(`{"type":"assetField","id":"visual-1","field":["gfx:Sprite","ID"],"path":"box.png"}`)
+	f.recv(`{"type":"assetField","id":"visual-1","field":["Sprite","ID"],"path":"box.png"}`)
 	if got := f.host.take("field"); len(got) != 1 || got[0]["value"] != "box.png" || got[0]["id"] != "visual-1" {
 		t.Fatalf("field = %v (errors %v)", got, f.host.take("error"))
 	}
 	for msg, want := range map[string]string{
-		`{"type":"assetField","id":"visual-1","field":["gfx:Sprite","Shader"],"path":"box.png"}`: "the field takes a shader, the file is a sprite",
-		`{"type":"assetField","id":"visual-1","field":["gfx:Sprite","Layer"],"path":"box.png"}`:  "not an asset field",
-		`{"type":"assetField","id":"visual-1","field":["gfx:Sprite","Nope"],"path":"box.png"}`:   "gfx:Sprite has no field Nope",
-		`{"type":"assetField","id":"nope","field":["gfx:Sprite","ID"],"path":"box.png"}`:         `no object with id "nope"`,
+		`{"type":"assetField","id":"visual-1","field":["Sprite","Shader"],"path":"box.png"}`: "the field takes a shader, the file is a sprite",
+		`{"type":"assetField","id":"visual-1","field":["Sprite","Layer"],"path":"box.png"}`:  "not an asset field",
+		`{"type":"assetField","id":"visual-1","field":["Sprite","Nope"],"path":"box.png"}`:   "Sprite has no field Nope",
+		`{"type":"assetField","id":"nope","field":["Sprite","ID"],"path":"box.png"}`:         `no object with id "nope"`,
 		// A component the class lacks is looked up in the registry.
-		`{"type":"assetField","id":"visual-1","field":["gfx:Animator","Clip"],"path":"box.png"}`: "the field takes a clip, the file is a sprite",
-		`{"type":"assetField","id":"visual-1","field":["x:Nope","ID"],"path":"box.png"}`:         "x:Nope is not a registered component",
+		`{"type":"assetField","id":"visual-1","field":["Animator","Clip"],"path":"box.png"}`: "the field takes a clip, the file is a sprite",
+		`{"type":"assetField","id":"visual-1","field":["x.Nope","ID"],"path":"box.png"}`:     "x.Nope is not a registered component",
 	} {
 		f.recv(msg)
 		if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), want) {
@@ -526,7 +529,7 @@ func TestCreateGolden(t *testing.T) {
 	f.recv(documentMsg(visual("visual-1", 0, 0)))
 	f.e.Camera().Pos = gfx.Vec2{X: 30, Y: 40}
 	var objs []any
-	for _, class := range []string{"gfx:Visual", "gfx:AnimatedVisual"} {
+	for _, class := range []string{"Visual", "AnimatedVisual"} {
 		f.recv(`{"type":"create","class":"` + class + `"}`)
 		created := f.host.take("create")
 		if len(created) != 1 {
@@ -558,7 +561,7 @@ func TestCreateGolden(t *testing.T) {
 // are listed with their part id, after their root.
 func TestObjectsMessageHasParts(t *testing.T) {
 	kid := strings.Replace(visual("sword", 0, 0), `"Hidden":false}}}`,
-		`"Hidden":false},"hierarchy:Parent":{"Entity":"knight","Local":{"Pos":{"X":5,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":0,"YSortSide":0}}}}`, 1)
+		`"Hidden":false},"Parent":{"Entity":"knight","Local":{"Pos":{"X":5,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":0,"YSortSide":0}}}}`, 1)
 	f := newFixtureFiles(t, fstest.MapFS{"knight.prefab.json": {Data: []byte(`{"objects":[` + visual("knight", 0, 0) + `,` + kid + `]}`)}})
 	f.recv(documentMsg(`{"id":"k1","prefab":"knight.prefab.json"}`))
 	for range 60 {

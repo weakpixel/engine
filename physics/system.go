@@ -42,10 +42,10 @@ type Config struct {
 }
 
 // System moves the bodies of its World every tick: integrate, detect,
-// resolve, write the [Touching] flags, once per substep, then send the
+// resolve, write the [Contacts] flags, once per substep, then send the
 // tick's collision events once. Add it to the simulate stage after the
 // systems that set Velocity (input, AI) and before the ones that read
-// Touching or contacts.
+// Contacts or collision events.
 type System struct {
 	w        *ecs.World
 	col      *collision.System
@@ -61,13 +61,13 @@ type System struct {
 
 	view    ecs.View3[gfx.Transform, Body, Velocity]
 	noVel   ecs.View2[gfx.Transform, Body] // bodies without a Velocity
-	follows ecs.View2[gfx.Transform, Follow]
-	movers  ecs.View3[gfx.Transform, collision.Collider, Touching] // MoveAndSlide movers: no Body
+	follows ecs.View2[gfx.Transform, KinematicTarget]
+	movers  ecs.View3[gfx.Transform, collision.Collider, Contacts] // MoveAndSlide movers: no Body
 	// Optional components looked up per body, contact and tick: views
 	// resolve the component ids once, where ecs.GetCompOrNil looks the
 	// type up per call.
 	colliders  ecs.View1[collision.Collider]
-	touchings  ecs.View1[Touching]
+	touchings  ecs.View1[Contacts]
 	materials  ecs.View1[Material]
 	velocities ecs.View1[Velocity]
 
@@ -97,7 +97,7 @@ type gridInfo struct {
 }
 
 // rider is a collider without a Body that stands on a kinematic body, or
-// on a dynamic body carried by one (Touching.Ground, as MoveAndSlide wrote
+// on a dynamic body carried by one (Contacts.Ground, as MoveAndSlide wrote
 // it): physics moves it with the body it stands on.
 type rider struct {
 	t       *gfx.Transform
@@ -137,10 +137,10 @@ func NewSystem(w *ecs.World, cfg Config) *System {
 		impacts:    system.EventsOf[Impact](w),
 		view:       ecs.NewView3[gfx.Transform, Body, Velocity](w),
 		noVel:      ecs.NewView2[gfx.Transform, Body](w, ecs.Without[Velocity]()),
-		follows:    ecs.NewView2[gfx.Transform, Follow](w),
-		movers:     ecs.NewView3[gfx.Transform, collision.Collider, Touching](w, ecs.Without[Body]()),
+		follows:    ecs.NewView2[gfx.Transform, KinematicTarget](w),
+		movers:     ecs.NewView3[gfx.Transform, collision.Collider, Contacts](w, ecs.Without[Body]()),
 		colliders:  ecs.NewView1[collision.Collider](w),
-		touchings:  ecs.NewView1[Touching](w),
+		touchings:  ecs.NewView1[Contacts](w),
 		materials:  ecs.NewView1[Material](w),
 		velocities: ecs.NewView1[Velocity](w),
 		index:      map[ecs.Entity]int32{},

@@ -66,7 +66,7 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/docs.Common",
       "components": [
         {
-          "component": "docs:Transform",
+          "component": "docs.Transform",
           "field": "Transform",
           "doc": "Where the object is."
         }
@@ -79,7 +79,7 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/docs.Hero",
       "components": [
         {
-          "component": "docs:Transform",
+          "component": "docs.Transform",
           "field": "Transform",
           "doc": "Where the object is.",
           "embeddedVia": [
@@ -87,12 +87,12 @@
           ]
         },
         {
-          "component": "docs:Health",
+          "component": "docs.Health",
           "field": "Health",
           "doc": "Stores the hero's health."
         },
         {
-          "component": "docs:Plain",
+          "component": "docs.Plain",
           "field": "Plain",
           "doc": "Trailing comment of the field."
         }

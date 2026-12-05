@@ -72,7 +72,7 @@ type inbound struct {
 	Hidden bool   `json:"hidden"`
 	// open: Path is the file's asset key (relative to the asset root).
 	// drop: the file (relative to the asset root), where it landed in
-	// window (device) pixels on the canvas, and the chosen "group:class"
+	// window (device) pixels on the canvas, and the chosen "Class" or "group.Class"
 	// after a "choose".
 	Path  string  `json:"path"`
 	X     float64 `json:"x"`
@@ -160,7 +160,7 @@ type appliedMsg struct {
 // the prefab key of an instance.
 type ObjectInfo struct {
 	ID     string `json:"id"`
-	Group  string `json:"group"`
+	Group  string `json:"group,omitempty"`
 	Class  string `json:"class"`
 	Prefab string `json:"prefab,omitempty"`
 	// Part is the id within the prefab of an object of a multi-object

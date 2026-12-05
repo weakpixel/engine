@@ -24,12 +24,12 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | [audio.md](audio.md) | `sound`: effects, music crossfades, buses, positional sound, `SoundEmitter` |
 | [speech.md](speech.md) | `speech`: speaking entities and dialogue boxes with the voices of the voice library, events, pausing |
 | [math.md](math.md) | `xmath`: vectors, rectangles, transform matrices, geometry, random numbers, noise, interpolation, angles, smoothing, springs, easing |
-| [particles.md](particles.md) | `particles`: `gfx.Particles`, the `*.fx.json` effect file and its keys, how the pools work, hot reload, authoring |
+| [particles.md](particles.md) | `particles`: `gfx.ParticleEmitter`, the `*.fx.json` effect file and its keys, how the pools work, hot reload, authoring |
 | [tweens.md](tweens.md) | `tween`: animating fields over time (move, scale, fade, shader params), easing, sequences, overwrite, your own fields |
 | [collision.md](collision.md) | `collision`: colliders, layers and masks (who reacts), `Enter`/`Exit` events, contacts, point/rect/ray queries, tile grids, replacing the broad or narrow phase |
-| [physics.md](physics.md) | `physics`: `Body`, `Velocity`, `Touching`, `Material`, the solver, tiles, one-way and moving platforms, `Follow` with tweens, `MoveAndSlide`, `NewMoveSystem`, hooks |
+| [physics.md](physics.md) | `physics`: `Body`, `Velocity`, `Contacts`, `Material`, the solver, tiles, one-way and moving platforms, `KinematicTarget` with tweens, `MoveAndSlide`, `NewMoveSystem`, hooks |
 | [hierarchy.md](hierarchy.md) | `hierarchy`: attaching an entity to a parent, local placement, layers and Y-sorting of children, deleting subtrees |
-| [scripting.md](scripting.md) | `script`: goscript systems, components as `e.group.Name`, resources, `world`, queries, hot reload, costs |
+| [scripting.md](scripting.md) | `script`: goscript systems, components as `e.Name`, resources under `res`, `world`, queries, hot reload, costs |
 | [rooms.md](rooms.md) | `room`: exits and spawn points placed in the editor, moving between levels, fade, iris and custom transitions |
 | [animation.md](animation.md) | `anim`: Aseprite clips, `*.anim.json` definitions, hit/hurt boxes, `wpix anim` |
 | [game-objects.md](game-objects.md) | Authoring levels and prefabs as GOD: `resolver`, asset fields, runtime fields |
@@ -43,7 +43,7 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | --- | --- |
 | `game` | `Engine`: implements `ebiten.Game` and wires everything below. Start here. |
 | `xmath` | Float32 math (root package, standard library only): `Vec2`, `Rect`, `Mat3`, ray and shape tests, seeded `Rand`, noise, interpolation, angles, frame-rate independent smoothing and springs, easing curves. `gfx.Vec2` and `gfx.Rect` are aliases of its types. Guide: [math.md](math.md). |
-| `gfx` | Components (`Transform`, `Sprite`, `ScreenSprite`, `Animator`, `Label`, `DebugShape`, `SoundEmitter`, `Particles`, `PlayerSlot`), value types (`Vec2` and `Rect` as aliases of `xmath`, packed `Color`, `Box`), and the handles components hold (`SpriteHandle`, `FontHandle`, `ClipHandle`, `ShaderHandle`, `SoundHandle`, `MusicHandle`). `Transform`, `Sprite`, `Animator`, `Label`, `SoundEmitter` and `Particles` are Game Object components. |
+| `gfx` | Components (`Transform`, `Sprite`, `ScreenSprite`, `Animator`, `Label`, `DebugShape`, `SoundEmitter`, `ParticleEmitter`, `PlayerSlot`), value types (`Vec2` and `Rect` as aliases of `xmath`, packed `Color`, `Box`), and the handles components hold (`SpriteHandle`, `FontHandle`, `ClipHandle`, `ShaderHandle`, `SoundHandle`, `MusicHandle`). `Transform`, `Sprite`, `Animator`, `Label`, `SoundEmitter` and `ParticleEmitter` are Game Object components. |
 | `github.com/weakpixel/asset` | Handle-based asset system (its own module): `Handle[T]`, `Store[T]`, `Server`, `Scope`, background loading, dependencies, placeholders; `httpfs` for browser builds. |
 | `asset/library` | The opt-in asset library: folder convention, groups, catalog, zip packs mounted per scope, overlays. Standard library and the asset module only. |
 | `render` | Asset types and loaders (`Texture`, `Sprite`, `Atlas` (grid sheet, Tiled `*.tsj`, TexturePacker), `FontSource`, `Font`, `Shader`), the game-facing sprite, font, shader and atlas API, `Queue`, `Camera`, `LayerConfig`, `Renderer`, `Layout`. |
@@ -53,16 +53,16 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | `anim/animfile` | Parsing and checks of the animation file formats, shared by `anim` and `wpix anim`. |
 | `tiled` | The Tiled JSON file model (`.tmj`, `.tsj`, `.world`) and its checks; standard library only. |
 | `tilemap` | `Tileset`/`Map`/`World` assets, the `TileLayer` component, `Spawn`/`SpawnWorld`, `TilemapExtract`, the map data API, `CollisionGrid`. |
-| `particles` | `System` (simulates `gfx.Particles` pools) and `Extract` (one sprite item per live particle). |
+| `particles` | `System` (simulates `gfx.ParticleEmitter` pools) and `Extract` (one sprite item per live particle). |
 | `particles/fxfile` | Parsing, checks and writing of the `*.fx.json` effect file, shared by `particles`, the `fx` tool and `wpix mcp`. No Ebiten. |
 | `tween` | `Tweens` (the resource that owns running tweens), `To`/`From`, `Lens` and the built-in lenses, `Ease`, `Sequence`, `System`. Standard library, `ecs`, `ecs/system`, `gfx` and `xmath` only. |
-| `collision` | Opt-in collision detection: the `collision:Collider` component, layer helpers, `Space` (contacts, queries, tile grids), `System`, `Enter`/`Exit` events, the `Grid` broad phase. Standard library, `ecs`, `ecs/system`, `gfx` and `xmath` only; `game` never adds it. |
-| `physics` | Opt-in physics on top of `collision`: the `Body`, `Velocity`, `Touching`, `Material` and `Follow` components, the `System` (integration, impulse solver, one-way and moving platforms), `MoveAndSlide`, `MoveSystem`, the `Impact` event. Standard library, `ecs`, `ecs/system`, `gfx`, `xmath`, `collision` and `tween` only; `game` never adds it. |
-| `hierarchy` | `hierarchy:Parent` and its `Local`, the `System` that writes children's world `Transform` and layers and deletes orphans, `Attach`, `Detach`, `Delete`, `Children`, `WorldOf`, `CheckCycles`. Imports `ecs`, `ecs/system`, `gfx`; `extract` and `game` import it. |
-| `room` | Opt-in rooms: `Install`, `Rooms` (`GoTo`, `Start`, `SetCurrent`), the `room:Exit`, `room:Spawn` and `room:Traveler` components, `Transition` (`Fade`, `Cut`, `Func`, `Shader`). Imports `game`; `game` never imports it. |
+| `collision` | Opt-in collision detection: the `Collider` component, layer helpers, `Space` (contacts, queries, tile grids), `System`, `Enter`/`Exit` events, the `Grid` broad phase. Standard library, `ecs`, `ecs/system`, `gfx` and `xmath` only; `game` never adds it. |
+| `physics` | Opt-in physics on top of `collision`: the `Body`, `Velocity`, `Contacts`, `Material` and `KinematicTarget` components, the `System` (integration, impulse solver, one-way and moving platforms), `MoveAndSlide`, `MoveSystem`, the `Impact` event. Standard library, `ecs`, `ecs/system`, `gfx`, `xmath`, `collision` and `tween` only; `game` never adds it. |
+| `hierarchy` | `Parent` and its `Local`, the `System` that writes children's world `Transform` and layers and deletes orphans, `Attach`, `Detach`, `Delete`, `Children`, `WorldOf`, `CheckCycles`. Imports `ecs`, `ecs/system`, `gfx`; `extract` and `game` import it. |
+| `room` | Opt-in rooms: `Install`, `Rooms` (`GoTo`, `Start`, `SetCurrent`), the `RoomExit`, `SpawnPoint` and `RoomTraveler` components, `Transition` (`Fade`, `Cut`, `Func`, `Shader`). Imports `game`; `game` never imports it. |
 | `input` | Actions, bindings files (`ParseBindings`, loader), `Router`, `Player`, `State`, profiles and rebinding, names and glyph keys, `Recorder`/`ReplaySource`. Standard library and `asset` only. `input/ebiteninput` is the Ebiten source; `input/inputsys` has `InputSystem` and `TouchControlsExtract`. |
 | `sound` | `Sound`/`Music` assets (WAV, Ogg, MP3), `Queue`, `Mixer` and buses, `Listener`, `AudioSystem`, the Ebiten and null backends. |
-| `speech` | Opt-in speech with the `github.com/weakpixel/voice` library: `Install`, `Speech` (`Say`, `Play`, `Next`, ...), the `speech:Speaker` and `speech:DialogueBox` components, voice, language and dialogue assets, `Event`. Imports `game`; `game` never imports it. No Ebiten calls. Guide: [speech.md](speech.md). |
+| `speech` | Opt-in speech with the `github.com/weakpixel/voice` library: `Install`, `Speech` (`Say`, `Play`, `Next`, ...), the `SpeechVoice` and `DialogueBox` components, voice, language and dialogue assets, `Event`. Imports `game`; `game` never imports it. No Ebiten calls. Guide: [speech.md](speech.md). |
 | `script` | Opt-in scripting with goscript: `Install`, `Runtime`, `System`, `RegisterResource`, the `Script` asset (`*.gs`), the `Vec2`, `Color` and `Entity` script types. Imports `game`; `game` never imports it. Guide: [scripting.md](scripting.md). |
 | `goscript` | The language core: compiler, VM, `Env` host bindings. Standard library only; knows nothing about the engine. Design: [goscript.md](../../design/goscript.md). |
 | `resolver` | The `types.AssetResolver` that turns asset keys in GOD files into handles and back. |

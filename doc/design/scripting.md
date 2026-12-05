@@ -15,14 +15,22 @@ Every script of an Engine runs on the runtime's one VM, which shares one registe
   A `script.System` is a `game.Runner` and `game.Initializer` on `game.Context`, never wrapped with `game.Wrap`, so it obeys the scene stack, `Hold`, edit mode and the time scale like a Go system.
   The runtime keeps the `*game.Context` only while a script call runs, as the context's contract requires; host functions read it from there.
 - **Engine names are host names with dots.**
-  The Entity type has a field `group.Name` per component, so `e.gfx.Transform` compiles to one field access through goscript's reserved groups ([goscript.md](goscript.md#host-bindings)).
+  The Entity type has a field per component, named by its key (`Transform`, or `mylib.Health` with a group), so `e.mylib.Health` compiles to one field access through goscript's reserved groups ([goscript.md](goscript.md#host-bindings)).
   The compiler checks component names when the script loads, so a typo is a compile error.
-- **Component and resource types live under a root.**
-  A component type is the host type `comp.group.Name` and a resource type `res.group.Name`, while entity access stays `e.group.Name` and resource access `world.group.Name`.
-  Any package can add a component group, so a bare `group.Name` could one day collide with an API namespace (`input`, `math`, a game's own `game.AddScore`) or a script's names; under a root it never can, at the cost of a longer name in literals and queries.
-  A resource is not a component, so its type has its own root.
+- **Components, resources and objects have no group unless their package or type sets one, and keys use `.`.**
+  A script reads `comp.Transform` and `e.Transform`, a level file `"Transform"`; a library that sets a group reads `comp.mylib.Health` and `"mylib.Health"` ([game-objects.md](game-objects.md#why-the-markers-are-shaped-this-way) has the reasons).
+- **Component types live under one root, `comp`.**
+  Any package can add a component group or a bare name, so `group.Name` or `Name` could one day collide with an API namespace (`input`, `math`, a game's own `game.AddScore`) or a script's names; under a root it never can, at the cost of a longer name in literals and queries.
   Reserving group names instead was rejected: a new third-party group would break scripts that used the name.
-  A Go type registered as both a component and a resource keeps its `comp.` name, because goscript names a Go type once.
+  A bare component type fits a Go type annotation (`var t comp.Transform`); a grouped one does not, because Go syntax allows only `T` and `pkg.T`.
+- **Resources are reached only under `res`, read-only.**
+  `res` is one host global whose fields are the registered resources (`res.Settings`, `res.mylib.Limits`); `world` has only methods.
+  A field reads the World's resource on every access, because Go may set or remove it at any time, and is nil when it is not set.
+  Scripts write the resource's fields through it but never create, replace or remove a resource: the field has no setter, and the compiler refuses `res.Settings = x` because it knows the global's type.
+  So scripts never name a resource type, and there are no resource literals.
+  Go owns when a resource exists, so there is no question whether a replace is immediate or queued, and no Go system holds a pointer that a script swapped.
+  The cost is the one-line reset: a script resets fields or calls an exported Go function, and keeps its own global state in the shared bag, its top-level vars or components.
+  `Get` and `Set` are reserved resource names, kept for functions under `res.`.
 - **Components are references into the ECS.**
   Reading `e.g.N` returns a heap host value whose pointer is the component's row in its column, found with `World.GetCompOrNil` (the pointer comes out of the returned `any` without allocating).
   The fields of each Go struct type are built once with `reflect` (offset and kind) into goscript field hooks; an access is a type check, an epoch check and a load or store through `unsafe`.
@@ -45,7 +53,7 @@ Every script of an Engine runs on the runtime's one VM, which shares one registe
 
 ## Behaviors
 
-A behavior is one script per entity, named by the `script:Behavior` component ([guide](../guide/engine/scripting.md#behaviors)).
+A behavior is one script per entity, named by the `Script` component ([guide](../guide/engine/scripting.md#behaviors)).
 
 - **A runner the game places, per scene.**
   `script.Behaviors()` is a `game.Runner` like `script.System`, added by the game where it fits against physics, on the root and on each scene that has behavior entities.
@@ -67,9 +75,9 @@ A behavior is one script per entity, named by the `script:Behavior` component ([
 - **Events before updates.**
   The runner reads `collision.Enter`, `Stay`, `Exit` and `physics.Impact` with its own readers and calls the handlers of `Self`'s script before the `Update`s, so a runner placed before physics sees the previous tick's events and one placed after sees this tick's.
 - **Data bags are dicts in a component.**
-  `script:Bag` holds a goscript dict; GOD files write it as a JSON object of plain data, and its schema is only its Go type, because its shape is the game's.
-  `e.script.Bag` on an entity without one creates the dict and queues adding the component; the runtime remembers it for the rest of the tick, so a second read before the stage ends finds the same dict.
-  `world.script.Bag` is a resource `Install` creates.
+  `ScriptData` holds a goscript dict; GOD files write it as a JSON object of plain data, and its schema is only its Go type, because its shape is the game's.
+  `e.ScriptData` on an entity without one creates the dict and queues adding the component; the runtime remembers it for the rest of the tick, so a second read before the stage ends finds the same dict.
+  The shared bag `res.ScriptData` is a resource `Install` creates.
 
 ## Entity and asset parameters
 

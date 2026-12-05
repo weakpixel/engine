@@ -38,6 +38,7 @@ type (
 		Speed float32
 		Level int
 	}
+	tLimits struct{ Max int } // a resource with a group
 )
 
 func registerTestComp[T any](name string) {
@@ -53,7 +54,8 @@ func init() {
 	registerTestComp[tVel]("Vel")
 	registerTestComp[tHealth]("Health")
 	registerTestComp[tTag]("Tag")
-	RegisterResource[tSettings]("test", "Settings")
+	RegisterResource[tSettings]("", "Settings")
+	RegisterResource[tLimits]("test", "Limits")
 }
 
 // testEngine is a headless engine with the script runtime and the given

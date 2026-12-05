@@ -175,10 +175,10 @@ func TestDocumentSchema(t *testing.T) {
 			}
 		}
 	}
-	if strings.Contains(marshal(t, defs["override.game:Weapon"]), `"required"`) {
+	if strings.Contains(marshal(t, defs["override.game.Weapon"]), `"required"`) {
 		t.Error("override definition keeps required")
 	}
-	if !strings.Contains(marshal(t, defs["component.game:Weapon"]), `"required"`) {
+	if !strings.Contains(marshal(t, defs["component.game.Weapon"]), `"required"`) {
 		t.Error("component definition lost required")
 	}
 
@@ -202,7 +202,7 @@ func TestDocumentSchema(t *testing.T) {
 	}
 	// The Hero class requires its non-optional components, not the optional Weapon.
 	rules := marshal(t, entry["allOf"])
-	if !strings.Contains(rules, `"game:Hero"`) && !strings.Contains(rules, `"Hero"`) {
+	if !strings.Contains(rules, `"game.Hero"`) && !strings.Contains(rules, `"Hero"`) {
 		t.Errorf("no rule for class Hero:\n%s", rules)
 	}
 }

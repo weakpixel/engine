@@ -36,9 +36,9 @@ func TestObjects(t *testing.T) {
 		key := "levels/new/new.level.json"
 		// The same sequence as bridge.TestCreateGolden: a Visual exists, then
 		// one more Visual and an AnimatedVisual are created at (30, 40).
-		mustCall(t, s, "place_object", `{"path":"`+key+`","class":"gfx:Visual","x":0,"y":0}`)
-		a := mustCall(t, s, "place_object", `{"path":"`+key+`","class":"gfx:Visual","x":30,"y":40}`)
-		b := mustCall(t, s, "place_object", `{"path":"`+key+`","class":"gfx:AnimatedVisual","x":30,"y":40}`)
+		mustCall(t, s, "place_object", `{"path":"`+key+`","class":"Visual","x":0,"y":0}`)
+		a := mustCall(t, s, "place_object", `{"path":"`+key+`","class":"Visual","x":30,"y":40}`)
+		b := mustCall(t, s, "place_object", `{"path":"`+key+`","class":"AnimatedVisual","x":30,"y":40}`)
 		data, err := os.ReadFile("../../../editor/bridge/testdata/create-golden.json")
 		if err != nil {
 			t.Fatal(err)
@@ -63,26 +63,26 @@ func TestObjects(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
 		before := readAsset(t, dir, levelA)
-		out := mustCall(t, s, "place_object", `{`+doc+`,"class":"demo:Crate","x":5,"y":6.5}`)
+		out := mustCall(t, s, "place_object", `{`+doc+`,"class":"demo.Crate","x":5,"y":6.5}`)
 		if out["id"] != "crate-1" {
 			t.Errorf("id = %v", out["id"])
 		}
 		if got := readAsset(t, dir, levelA); !strings.HasPrefix(got, strings.TrimSuffix(before, "\n    }\n  ]\n}\n")+"\n    },\n    {\n") {
 			t.Errorf("text before the new object changed:\n%s", got)
 		}
-		if mustCall(t, s, "place_object", `{`+doc+`,"class":"demo:Crate","x":0,"y":0}`)["id"] != "crate-2" {
+		if mustCall(t, s, "place_object", `{`+doc+`,"class":"demo.Crate","x":0,"y":0}`)["id"] != "crate-2" {
 			t.Error("second id is not crate-2")
 		}
-		mustCall(t, s, "place_object", `{`+doc+`,"class":"demo:Crate","x":0,"y":0,"id":"boss"}`)
-		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"class":"demo:Crate","x":0,"y":0,"id":"boss"}`), `id "boss" is already used`)
-		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"class":"demo:crate","x":0,"y":0}`), "did you mean demo:Crate")
+		mustCall(t, s, "place_object", `{`+doc+`,"class":"demo.Crate","x":0,"y":0,"id":"boss"}`)
+		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"class":"demo.Crate","x":0,"y":0,"id":"boss"}`), `id "boss" is already used`)
+		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"class":"demo.crate","x":0,"y":0}`), "did you mean demo.Crate")
 		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"x":0,"y":0}`), "class")
-		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"class":"demo:Crate","prefab":"global/prefabs/crate.prefab.json","x":0,"y":0}`), "not both")
-		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"class":"demo:Crate"}`), `missing required "x"`)
+		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"class":"demo.Crate","prefab":"global/prefabs/crate.prefab.json","x":0,"y":0}`), "not both")
+		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"class":"demo.Crate"}`), `missing required "x"`)
 
 		// An explicit layer goes into the drawn components.
-		mustCall(t, s, "place_object", `{`+doc+`,"class":"gfx:Visual","x":1,"y":2,"layer":7,"id":"v"}`)
-		sprite := objectOf(t, nil, dir, levelA, "v")["components"].(map[string]any)["gfx:Sprite"].(map[string]any)
+		mustCall(t, s, "place_object", `{`+doc+`,"class":"Visual","x":1,"y":2,"layer":7,"id":"v"}`)
+		sprite := objectOf(t, nil, dir, levelA, "v")["components"].(map[string]any)["Sprite"].(map[string]any)
 		if sprite["Layer"] != 7.0 {
 			t.Errorf("sprite = %v", sprite)
 		}
@@ -96,7 +96,7 @@ func TestObjects(t *testing.T) {
 			t.Errorf("id = %v", out["id"])
 		}
 		obj := objectOf(t, nil, dir, levelA, "crate-1")
-		want := `{"components":{"gfx:Transform":{"Pos":{"X":12}}},"id":"crate-1","prefab":"global/prefabs/crate.prefab.json"}`
+		want := `{"components":{"Transform":{"Pos":{"X":12}}},"id":"crate-1","prefab":"global/prefabs/crate.prefab.json"}`
 		if got, _ := json.Marshal(obj); string(got) != want {
 			t.Errorf("instance = %s\nwant %s", got, want)
 		}
@@ -108,16 +108,16 @@ func TestObjects(t *testing.T) {
 		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"prefab":"global/prefabs/none.prefab.json","x":0,"y":0}`), "does not exist")
 		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"prefab":"global/dot.png","x":0,"y":0}`), "not a *.prefab.json")
 		// A prefab holds one object.
-		mustContain(t, mustFail(t, s, "place_object", `{"path":"global/prefabs/crate.prefab.json","class":"demo:Crate","x":0,"y":0}`), "exactly one object")
+		mustContain(t, mustFail(t, s, "place_object", `{"path":"global/prefabs/crate.prefab.json","class":"demo.Crate","x":0,"y":0}`), "exactly one object")
 	})
 
 	t.Run("remove_object refuses a referenced id", func(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
 		before := readAsset(t, dir, levelA)
-		mustCall(t, s, "add_component", `{`+doc+`,"id":"bare","component":"refs:Follow","value":{"Target":"left","Others":[null,"left"],"Icon":"","Sound":"","Path":[]}}`)
+		mustCall(t, s, "add_component", `{`+doc+`,"id":"bare","component":"refs.Follow","value":{"Target":"left","Others":[null,"left"],"Icon":"","Sound":"","Path":[]}}`)
 		msg := mustFail(t, s, "remove_object", `{`+doc+`,"id":"left"}`)
-		mustContain(t, msg, `object "bare" component refs:Follow $.Target`)
+		mustContain(t, msg, `object "bare" component refs.Follow $.Target`)
 		mustContain(t, msg, `$.Others[1]`)
 		mustCall(t, s, "remove_object", `{`+doc+`,"id":"bare"}`)
 		mustCall(t, s, "remove_object", `{`+doc+`,"id":"left"}`)

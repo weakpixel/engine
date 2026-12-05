@@ -59,7 +59,7 @@ func TestRenderDeterministic(t *testing.T) {
 
 func TestSlug(t *testing.T) {
 	tests := []struct{ in, want string }{
-		{"game:Hero", "gamehero"},
+		{"game.Hero", "gamehero"},
 		{"Transform (2)", "transform-2"},
 		{"Objects", "objects"},
 		{"Group game_ext", "group-game_ext"},
@@ -121,15 +121,15 @@ func TestMarkdownContent(t *testing.T) {
 	md := renderMarkdown(loadSample(t))
 	for _, want := range []string{
 		"# Sample\n",
-		"| [game:Transform](#gametransform) | `Transform` | embedded (Common.Base) | Where the hero is. |",
-		"| [game:Weapon](#gameweapon) | `Weapon` | optional | The weapon the hero carries, if any. |",
-		"| [game:Companion](#gamecompanion) | `Companion` | readonly |  |",
-		"### game:Transform\n",
+		"| [game.Transform](#gametransform) | `Transform` | embedded (Common.Base) | Where the hero is. |",
+		"| [game.Weapon](#gameweapon) | `Weapon` | optional | The weapon the hero carries, if any. |",
+		"| [game.Companion](#gamecompanion) | `Companion` | readonly |  |",
+		"### game.Transform\n",
 		"Go type: `example.com/game.Transform`",
-		"_No object uses it yet._",                            // game:Score
+		"_No object uses it yet._",                            // game.Score
 		`Horizontal \| position.`,                             // pipe escaped in a cell
 		"Health is hit points.\n\nIt never drops below zero.", // multi-line doc stays a paragraph
-		"- [game:Boss](#gameboss) — embedded (Common)",
+		"- [game.Boss](#gameboss) — embedded (Common)",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("Markdown lacks %q", want)
@@ -156,16 +156,16 @@ func TestMarkdownSplit(t *testing.T) {
 		names = append(names, n)
 	}
 	slices.Sort(names)
-	if want := []string{"components.md", "group-ext.md", "group-game.md", "index.md"}; !slices.Equal(names, want) {
+	if want := []string{"components.md", "group-ext.md", "group-game.md", "index.md", "objects.md"}; !slices.Equal(names, want) {
 		t.Fatalf("files = %v, want %v", names, want)
 	}
 	if !strings.Contains(files["index.md"], "[Hero](group-game.md#gamehero)") {
 		t.Errorf("index lacks a cross-file object link:\n%s", files["index.md"])
 	}
-	if !strings.Contains(files["group-game.md"], "[game:Transform](components.md#gametransform)") {
+	if !strings.Contains(files["group-game.md"], "[game.Transform](components.md#gametransform)") {
 		t.Errorf("group file lacks a component link:\n%s", files["group-game.md"])
 	}
-	if strings.Contains(files["group-game.md"], "ext:Thing") {
+	if strings.Contains(files["group-game.md"], "ext.Thing") {
 		t.Error("group file contains another group's object")
 	}
 }

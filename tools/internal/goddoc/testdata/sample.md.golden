@@ -4,6 +4,8 @@
 
 **Objects**
 
+- no group
+  - [Crate](#crate)
 - ext
   - [Thing](#extthing)
 - game
@@ -12,32 +14,41 @@
 
 **Components**
 
-- [ext:Stamp](#extstamp)
-- [ext:Transform](#exttransform)
-- [game:Companion](#gamecompanion)
-- [game:Health](#gamehealth)
-- [game:Score](#gamescore)
-- [game:Transform](#gametransform)
-- [game:Weapon](#gameweapon)
+- [Marker](#marker)
+- [ext.Stamp](#extstamp)
+- [ext.Transform](#exttransform)
+- [game.Companion](#gamecompanion)
+- [game.Health](#gamehealth)
+- [game.Score](#gamescore)
+- [game.Transform](#gametransform)
+- [game.Weapon](#gameweapon)
 
 ## Objects
 
-### ext:Thing
+### Crate
+
+Crate is an object without a group.
+
+| Component | Field | Flags | Description |
+| --- | --- | --- | --- |
+| [Marker](#marker) | `Marker` |  |  |
+
+### ext.Thing
 
 Thing has its own Transform.
 
 | Component | Field | Flags | Description |
 | --- | --- | --- | --- |
-| [ext:Transform](#exttransform) | `Transform` |  |  |
-| [ext:Stamp](#extstamp) | `Stamp` |  |  |
+| [ext.Transform](#exttransform) | `Transform` |  |  |
+| [ext.Stamp](#extstamp) | `Stamp` |  |  |
 
-### game:Boss
+### game.Boss
 
 | Component | Field | Flags | Description |
 | --- | --- | --- | --- |
-| [game:Transform](#gametransform) | `Transform` | embedded (Common) |  |
+| [game.Transform](#gametransform) | `Transform` | embedded (Common) |  |
 
-### game:Hero
+### game.Hero
 
 Hero is the player character.
 
@@ -45,14 +56,26 @@ It can carry a weapon.
 
 | Component | Field | Flags | Description |
 | --- | --- | --- | --- |
-| [game:Transform](#gametransform) | `Transform` | embedded (Common.Base) | Where the hero is. |
-| [game:Health](#gamehealth) | `Health` |  | Stores the hero's health. |
-| [game:Companion](#gamecompanion) | `Companion` | readonly |  |
-| [game:Weapon](#gameweapon) | `Weapon` | optional | The weapon the hero carries, if any. |
+| [game.Transform](#gametransform) | `Transform` | embedded (Common.Base) | Where the hero is. |
+| [game.Health](#gamehealth) | `Health` |  | Stores the hero's health. |
+| [game.Companion](#gamecompanion) | `Companion` | readonly |  |
+| [game.Weapon](#gameweapon) | `Weapon` | optional | The weapon the hero carries, if any. |
 
 ## Components
 
-### ext:Stamp
+### Marker
+
+Marker is a component without a group.
+
+Go type: `example.com/sample/game.Marker`
+
+Type: `time.Time`
+
+**Used by**
+
+- [Crate](#crate)
+
+### ext.Stamp
 
 Go type: `example.com/ext.Stamp`
 
@@ -60,9 +83,9 @@ Type: `time.Time`
 
 **Used by**
 
-- [ext:Thing](#extthing)
+- [ext.Thing](#extthing)
 
-### ext:Transform
+### ext.Transform
 
 A transform with a name.
 
@@ -74,9 +97,9 @@ Go type: `example.com/ext.Transform`
 
 **Used by**
 
-- [ext:Thing](#extthing)
+- [ext.Thing](#extthing)
 
-### game:Companion
+### game.Companion
 
 Go type: `example.com/game.Companion`
 
@@ -90,9 +113,9 @@ Go type: `example.com/game.Companion`
 
 **Used by**
 
-- [game:Hero](#gamehero)
+- [game.Hero](#gamehero)
 
-### game:Health
+### game.Health
 
 Health is hit points.
 
@@ -107,9 +130,9 @@ Go type: `example.com/game.Health`
 
 **Used by**
 
-- [game:Hero](#gamehero)
+- [game.Hero](#gamehero)
 
-### game:Score
+### game.Score
 
 Score is not used by any object yet.
 
@@ -124,7 +147,7 @@ Go type: `example.com/game.Score`
 
 _No object uses it yet._
 
-### game:Transform
+### game.Transform
 
 Transform is a position.
 
@@ -137,10 +160,10 @@ Go type: `example.com/game.Transform`
 
 **Used by**
 
-- [game:Boss](#gameboss) — embedded (Common)
-- [game:Hero](#gamehero) — embedded (Common.Base)
+- [game.Boss](#gameboss) — embedded (Common)
+- [game.Hero](#gamehero) — embedded (Common.Base)
 
-### game:Weapon
+### game.Weapon
 
 Go type: `example.com/game.Weapon`
 
@@ -152,5 +175,5 @@ Go type: `example.com/game.Weapon`
 
 **Used by**
 
-- [game:Hero](#gamehero)
+- [game.Hero](#gamehero)
 

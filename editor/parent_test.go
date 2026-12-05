@@ -92,7 +92,7 @@ func TestPartRotateScaleGizmo(t *testing.T) {
 // Under a rotated and scaled parent the child still ends where the cursor
 // left it.
 func TestPartMoveUnderRotatedParent(t *testing.T) {
-	level := doc(`{"id":"k1","prefab":"knight.prefab.json","components":{"gfx:Transform":{"Pos":{"X":100},"Rot":1.5707964,"Scale":{"X":2,"Y":2}}}}`)
+	level := doc(`{"id":"k1","prefab":"knight.prefab.json","components":{"Transform":{"Pos":{"X":100},"Rot":1.5707964,"Scale":{"X":2,"Y":2}}}}`)
 	f, px := knightOpen(t, level)
 	f.s.Select("k1/sword")
 	start := f.pos("k1/sword")

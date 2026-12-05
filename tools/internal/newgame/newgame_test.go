@@ -34,17 +34,17 @@ func TestResolve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.Module != "My-Game" || o.Name != "my_game" || o.title != "My-Game" || o.Dir != filepath.Join("games", "My-Game") {
+	if o.Module != "My-Game" || o.title != "My-Game" || o.Dir != filepath.Join("games", "My-Game") {
 		t.Errorf("defaults: %+v", o)
 	}
 	if o.Replace != root || o.version != replaceVersion {
 		t.Errorf("replace %q, version %q", o.Replace, o.version)
 	}
-	o, err = resolve(Options{Dir: "x", Replace: root, Module: "example.com/me/shooter", Name: "shooter"})
+	o, err = resolve(Options{Dir: "x", Replace: root, Module: "example.com/me/shooter"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.Module != "example.com/me/shooter" || o.Name != "shooter" {
+	if o.Module != "example.com/me/shooter" {
 		t.Errorf("flags: %+v", o)
 	}
 
@@ -53,10 +53,8 @@ func TestResolve(t *testing.T) {
 		opts Options
 		want []string
 	}{
-		{"all at once", Options{Dir: "x", Replace: root, Module: "a b", Name: "Bad"},
-			[]string{`module path "a b": bad element "a b"`, `group "Bad": want [a-z][a-z0-9_]*`}},
-		{"derived group", Options{Dir: "1st", Replace: root}, []string{`group "1st"`}},
-		{"engine group", Options{Dir: "gfx", Replace: root}, []string{`group "gfx" is the engine's own`}},
+		{"all at once", Options{Dir: "x", Replace: t.TempDir(), Module: "a b"},
+			[]string{`module path "a b": bad element "a b"`, "no go.mod there"}},
 		{"module dots", Options{Dir: "x", Replace: root, Module: "a/../b"}, []string{`bad element ".."`}},
 		{"replace without go.mod", Options{Dir: "x", Replace: t.TempDir()}, []string{"no go.mod there"}},
 		// A test binary has no engine version.
@@ -79,7 +77,6 @@ func TestResolve(t *testing.T) {
 // goldenOptions is the project the golden file shows.
 var goldenOptions = Options{
 	Module:       "example.com/mygame",
-	Name:         "mygame",
 	title:        "mygame",
 	version:      "v0.1.2",
 	ecsVersion:   "v0.0.1",
@@ -254,7 +251,7 @@ func TestNewProject(t *testing.T) {
 	if err := Run(Options{Dir: dir, Replace: repoRoot(t), NoGit: true}, &stdout, &stderr); err != nil {
 		t.Fatalf("%v\n%s%s", err, stdout.String(), stderr.String())
 	}
-	for _, name := range []string{"go.sum", "game/zz__gen.go", "build/god/mygame.god.json"} {
+	for _, name := range []string{"go.sum", "game/zz__gen.go", "build/god/game.god.json"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Errorf("the post-steps did not write %s: %v", name, err)
 		}

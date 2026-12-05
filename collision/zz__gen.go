@@ -14,7 +14,7 @@ var (
 func init() {
 	s0 := god.MustParseSchema(`{"type":"object","properties":{"Layer":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295},"Mask":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295},"Offset":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"OneWay":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"OneWayNone"},{"value":1,"name":"OneWayUp"},{"value":2,"name":"OneWayDown"},{"value":3,"name":"OneWayLeft"},{"value":4,"name":"OneWayRight"}]},"Sensor":{"type":"boolean"},"Shape":{"type":"integer","format":"int32","minimum":0,"maximum":255},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Static":{"type":"boolean"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "collision",
+		Group:     "",
 		Name:      "Collider",
 		GoType:    "github.com/weakpixel/engine/collision.Collider",
 		RuntimeID: CID_Collider,

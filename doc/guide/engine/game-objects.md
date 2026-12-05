@@ -4,7 +4,7 @@
 
 ## Objects
 
-| Object (group `gfx`) | Components |
+| Object | Components |
 | --- | --- |
 | `Visual` | `Transform`, `Sprite` |
 | `AnimatedVisual` | embeds `Visual` + `Animator` |
@@ -54,7 +54,7 @@ Both fields need `json:"-"`, cannot be combined, and `asset` needs a `kind`. Not
 
 ## Asset kinds
 
-The engine has eight kinds: `sprite` (`Sprite.ID`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`Particles.Effect`) and `music` and `prefab` (no `gfx` field; for your own components). Package `speech` adds `voice` (`speech.Speaker.Voice`, a `gfx.VoiceHandle`; a `*.voice.json` key or a starter name such as `"chirpy"`) and `dialogue` (a `gfx.DialogueHandle`). Handles, Go types and key examples: [kinds.md](kinds.md#asset-kinds).
+The engine has eight kinds: `sprite` (`Sprite.ID`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`ParticleEmitter.Effect`) and `music` and `prefab` (no `gfx` field; for your own components). Package `speech` adds `voice` (`speech.Speaker.Voice`, a `gfx.VoiceHandle`; a `*.voice.json` key or a starter name such as `"chirpy"`) and `dialogue` (a `gfx.DialogueHandle`). Handles, Go types and key examples: [kinds.md](kinds.md#asset-kinds).
 
 The resolver itself knows no kind. The package that owns an asset type registers its kinds in `assetkind` from an `init` function, so a kind exists in every program that links its owner. Add your own the same way: [Custom kinds](#custom-kinds).
 
@@ -77,14 +77,14 @@ objs, err := types.Deserialize(world, f) // keys -> handles
 Level data:
 
 ```json
-{"objects": [{"group": "gfx", "class": "AnimatedVisual", "components": {
-  "gfx:Transform": {"Pos": {"X": 1, "Y": 2}, "Scale": {"X": 1, "Y": 1}},
-  "gfx:Sprite":    {"ID": "chars/player.aseprite.json#idle_0", "Layer": 2},
-  "gfx:Animator":  {"Clip": "chars/player.aseprite.json#idle", "Speed": 1}
+{"objects": [{"class": "AnimatedVisual", "components": {
+  "Transform": {"Pos": {"X": 1, "Y": 2}, "Scale": {"X": 1, "Y": 1}},
+  "Sprite":    {"ID": "chars/player.aseprite.json#idle_0", "Layer": 2},
+  "Animator":  {"Clip": "chars/player.aseprite.json#idle", "Speed": 1}
 }}]}
 ```
 
-Leaving out an asset key (or `""`) keeps the zero handle (placeholder). Do not include `Time`, `Frame` or `Done`: `Deserialize` rejects them with `component gfx:Animator: $.Time: runtime field, not authored data`.
+Leaving out an asset key (or `""`) keeps the zero handle (placeholder). Do not include `Time`, `Frame` or `Done`: `Deserialize` rejects them with `component Animator: $.Time: runtime field, not authored data`.
 
 `Deserialize` does not block: assets load in the background and draw the placeholder until ready. To wait: `for !level.Done() { srv.Update() }`, or show `level.Progress()`.
 
@@ -101,10 +101,10 @@ A stale handle (its asset was unloaded) is a serialize error, so a key that no l
 A prefab (`*.prefab.json`) is a pre-defined Game Object: one object (or a root with attached [parts](#prefabs-with-several-objects)) with its component values and asset keys filled in, placed in levels and spawned from code many times. The format, the override rules and variants are in [Game Object Definition](../god/game-object-definition.md#prefabs). Prefabs can live in any folder; with an [asset library](asset-library.md) the package decides how long they stay loaded (`global/prefabs/` for the whole game, `<package>/prefabs/` while something of that package is loaded).
 
 ```json
-{"objects": [{"group": "gfx", "class": "AnimatedVisual", "components": {
-  "gfx:Transform": {},
-  "gfx:Sprite":    {"Layer": 4},
-  "gfx:Animator":  {"Clip": "global/player/player.anim.json#Idle"}
+{"objects": [{"class": "AnimatedVisual", "components": {
+  "Transform": {},
+  "Sprite":    {"Layer": 4},
+  "Animator":  {"Clip": "global/player/player.anim.json#Idle"}
 }}]}
 ```
 
@@ -116,7 +116,7 @@ A prefab file may carry an optional top-level `"name"`, a label for editors (`Pr
 
 ```json
 {"id": "villager-left",  "prefab": "global/prefabs/villager.prefab.json",
- "components": {"gfx:Transform": {"Pos": {"X": 440, "Y": 250}}}}
+ "components": {"Transform": {"Pos": {"X": 440, "Y": 250}}}}
 ```
 
 `LoadLevel`, `LoadLevelData` and `LoadLevelBase` load the document's prefabs into the level's scope first and spawn the document in the tick in which they are all Ready (`Level.Spawned()`); a document without prefab instances still spawns at once. A prefab that fails, or an override that does not validate, goes to `Level.Err()` and `Config.OnAssetError`, and nothing spawns. The [level editor](editor.md#prefab-instances) edits documents with instances, and opens `*.prefab.json` files themselves.
@@ -152,7 +152,7 @@ A system that needs the root before the spawn applies reserves it: `root := ctx.
 
 ### Prefabs with several objects
 
-A prefab file may hold a root plus parts, like a knight with a sword and a shadow; the format (`children` overrides, qualified ids such as `k1/sword`, nesting, variants) is in [Game Object Definition](../god/game-object-definition.md#multi-object-prefabs). The engine adds one rule: **every part reaches the root through `hierarchy:Parent`**, directly or through other parts. A part that does not fails the prefab with `prefab "<key>": object "<id>" is not attached to the root (hierarchy:Parent)`. Parts name their parent by the prefab's ids (`"Entity": "knight"`); the instance's ids replace them on expansion. A part with `PlaceMode: PlaceAbsolute` starts at its `Local` relative to where the instance is placed and then stays in world space ([absolute children](hierarchy.md#absolute-children)).
+A prefab file may hold a root plus parts, like a knight with a sword and a shadow; the format (`children` overrides, qualified ids such as `k1/sword`, nesting, variants) is in [Game Object Definition](../god/game-object-definition.md#multi-object-prefabs). The engine adds one rule: **every part reaches the root through `Parent`**, directly or through other parts. A part that does not fails the prefab with `prefab "<key>": object "<id>" is not attached to the root (Parent)`. Parts name their parent by the prefab's ids (`"Entity": "knight"`); the instance's ids replace them on expansion. A part with `PlaceMode: PlaceAbsolute` starts at its `Local` relative to where the instance is placed and then stays in world space ([absolute children](hierarchy.md#absolute-children)).
 
 - **In a level**, one entry places the group. The parts are objects of the level (`Level.Objects()` lists them after their root, with `Object.Part` set), so another level object can attach to one with `"Entity": "k1/sword"`. The level's prefabs, nested ones included, load before the document spawns, and the hierarchy stage places the whole group in the spawn tick.
 - **From code**, `Spawn` creates every part and returns the root; `SpawnAll` returns all entities. Spawning reads no JSON for the `Parent` links.

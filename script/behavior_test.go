@@ -22,12 +22,12 @@ var spawned = 0
 
 func Spawn(self) {
 	spawned++
-	self.script.Bag["sum"] = 0.0
+	self.ScriptData["sum"] = 0.0
 	print("spawn v1", Speed, Mode, Home.X, spawned)
 }
 
 func Update(self, dt) {
-	self.script.Bag["sum"] += Speed
+	self.ScriptData["sum"] += Speed
 	Speed += 1 // stays with the entity
 }
 
@@ -39,12 +39,12 @@ func Despawn(self) {
 
 // behaviorEntity spawns an entity running key with the overrides.
 func (te *testEngine) behaviorEntity(key string, params map[string]any) ecs.Entity {
-	return te.w.NewEntity(tTag{}, Behavior{Script: Load(te.e.Assets().Global(), key), Params: params})
+	return te.w.NewEntity(tTag{}, Behavior{File: Load(te.e.Assets().Global(), key), Params: params})
 }
 
 // bagFloat reads a number from e's bag.
 func (te *testEngine) bagFloat(e ecs.Entity, key string) float64 {
-	b := ecs.GetCompOrNil[Bag](te.w, e)
+	b := ecs.GetCompOrNil[Data](te.w, e)
 	if b == nil {
 		return -1
 	}
@@ -181,7 +181,7 @@ func Impact(self, other) { print("impact") }
 	send := &sendRunner{self: self, other: other}
 	te.e.AddRunner(game.StageSimulate, send, Behaviors())
 	gametest.StepUntil(t, te.e, 20, "the script loads", func() bool {
-		return StoreOf(te.e.Assets()).Ready(ecs.GetCompOrNil[Behavior](te.w, self).Script)
+		return StoreOf(te.e.Assets()).Ready(ecs.GetCompOrNil[Behavior](te.w, self).File)
 	})
 	gametest.Step(t, te.e, 1)
 	send.fire = true
@@ -197,7 +197,7 @@ func Impact(self, other) { print("impact") }
 func TestBehaviorScenes(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"count.gs": `
 func Update(self, dt) {
-	bag := self.script.Bag
+	bag := self.ScriptData
 	if bag["n"] == nil {
 		bag["n"] = 0
 	}

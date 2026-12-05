@@ -99,7 +99,7 @@ func TestSerializePrunes(t *testing.T) {
 	if err := Serialize(w, &b, Object{SchemaMeta: SchemaMeta{Group: "dflt", Class: "Unit"}, Entity: e}); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"objects":[{"group":"dflt","class":"Unit","components":{"t:Mover":{"Hits":2,"Scale":{"Y":3}}}}]}`
+	want := `{"objects":[{"group":"dflt","class":"Unit","components":{"t.Mover":{"Hits":2,"Scale":{"Y":3}}}}]}`
 	if eq, _ := jsonEqual(json.RawMessage(b.String()), json.RawMessage(want)); !eq {
 		t.Errorf("Serialize =\n%s\nwant\n%s", b.String(), want)
 	}

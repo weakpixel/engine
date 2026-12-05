@@ -1,12 +1,12 @@
 # Particles
 
-`particles` simulates and draws particle effects: sparks, dust, embers, smoke. An effect is an asset, a `*.fx.json` file ([the format](#the-effect-file)), and an entity plays it with a `gfx.Particles` component that holds the effect's handle, as `gfx.Animator` holds a clip. An entity with a `Transform` and a `Particles` spawns, moves, fades and removes particles every tick, and they are drawn as ordinary batched sprites ([batching](rendering.md#batching)). `game.Engine` runs it; there is nothing to wire.
+`particles` simulates and draws particle effects: sparks, dust, embers, smoke. An effect is an asset, a `*.fx.json` file ([the format](#the-effect-file)), and an entity plays it with a `gfx.ParticleEmitter` component that holds the effect's handle, as `gfx.Animator` holds a clip. An entity with a `Transform` and a `ParticleEmitter` spawns, moves, fades and removes particles every tick, and they are drawn as ordinary batched sprites ([batching](rendering.md#batching)). `game.Engine` runs it; there is nothing to wire.
 
 ```go
 sparks := particles.LoadEffect(sc, "global/fx/sparks.fx.json")
-ecs.NewView2[gfx.Transform, gfx.Particles](w).NewEntity(
+ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w).NewEntity(
 	gfx.Transform{Pos: pos},
-	gfx.Particles{Effect: sparks, Layer: 5},
+	gfx.ParticleEmitter{Effect: sparks, Layer: 5},
 )
 ```
 
@@ -14,13 +14,13 @@ ecs.NewView2[gfx.Transform, gfx.Particles](w).NewEntity(
 
 ## What a particle is
 
-Particles are **not entities**. They live in pools owned by `particles.System`, one pool per `Particles` entity, so thousands of short-lived particles cost no archetype moves and no deferred deletes. The component stores only a runtime pool id (`Pool`) and counters. A pool is released in the tick after its entity is deleted or loses the component, and its memory is reused by the next effect. A cloned entity (copied `Pool` id) gets a pool of its own.
+Particles are **not entities**. They live in pools owned by `particles.System`, one pool per `ParticleEmitter` entity, so thousands of short-lived particles cost no archetype moves and no deferred deletes. The component stores only a runtime pool id (`Pool`) and counters. A pool is released in the tick after its entity is deleted or loses the component, and its memory is reused by the next effect. A cloned entity (copied `Pool` id) gets a pool of its own.
 
-Each tick, in the `anim` stage after the `AnimationSystem`, the system moves the live particles (explicit Euler on the tick delta), removes the dead ones, and spawns new ones. The delta is the scaled tick of the game [clock](engine.md#time), or the unscaled tick for an entity with the `gfx.Unscaled` marker; at a zero delta particles stay where they are and nothing spawns. The `anim` stage runs while a [Tool](editor.md) pauses the game, so effects play live in the editor. `particles.Extract` runs in `render-prepare` right after the `SpriteExtract` and queues one `KindSprite` item per live particle. Particles keep their previous position, so drawing is interpolated like sprites. Those outside the camera bounds are culled and counted in `Stats.Culled`.
+Each tick, in the `anim` stage after the `AnimationSystem`, the system moves the live particles (explicit Euler on the tick delta), removes the dead ones, and spawns new ones. The delta is the scaled tick of the game [clock](engine.md#time), or the unscaled tick for an entity with the `gfx.UnscaledTime` marker; at a zero delta particles stay where they are and nothing spawns. The `anim` stage runs while a [Tool](editor.md) pauses the game, so effects play live in the editor. `particles.Extract` runs in `render-prepare` right after the `SpriteExtract` and queues one `KindSprite` item per live particle. Particles keep their previous position, so drawing is interpolated like sprites. Those outside the camera bounds are culled and counted in `Stats.Culled`.
 
 ## The component
 
-`gfx:Particles` is a [Game Object component](game-objects.md); `gfx:ParticleSource` is the object class that holds a `Transform` and a `Particles`, so a level can place a bare effect. Dropping a `*.fx.json` file on a level creates one. The component holds what differs per placed instance, and nothing else:
+`ParticleEmitter` is a [Game Object component](game-objects.md); `ParticleSource` is the object class that holds a `Transform` and a `ParticleEmitter`, so a level can place a bare effect. Dropping a `*.fx.json` file on a level creates one. The component holds what differs per placed instance, and nothing else:
 
 | Field | Meaning | Zero means |
 | --- | --- | --- |
@@ -34,10 +34,10 @@ Two torches that differ in more than `Layer`, `Stop` and `Seed` use two effect f
 
 ### Overrides
 
-A placed effect can override single values of its file. With several emitters in the file an override applies to every one of them (per-emitter overrides are not built). `gfx:Particles` has an optional field for every emitter value, named like the `Emitter` field in Go (`Rate`, `Color`, `LifeMin`, `Angle`, `Shape`, ...), plus `Sprite` and `Shader` for the image and the shader. A level lists only what it overrides:
+A placed effect can override single values of its file. With several emitters in the file an override applies to every one of them (per-emitter overrides are not built). `ParticleEmitter` has an optional field for every emitter value, named like the `Emitter` field in Go (`Rate`, `Color`, `LifeMin`, `Angle`, `Shape`, ...), plus `Sprite` and `Shader` for the image and the shader. A level lists only what it overrides:
 
 ```json
-"gfx:Particles": { "Effect": "fx/torch.fx.json", "Layer": 5, "Rate": 30 }
+"ParticleEmitter": { "Effect": "fx/torch.fx.json", "Layer": 5, "Rate": 30 }
 ```
 
 This torch spawns 30 per second. Every value it does not override still follows the file, hot reloads included: recoloring the file recolors it, a new `rate` in the file does not change it. Removing the key returns to the file's value at once.
@@ -122,11 +122,11 @@ Both apply at spawn only. A live particle keeps its direction and size when the 
 
 ## Authoring
 
-`wpix-editor <file>.fx.json` makes and edits effect files (a file that does not exist yet starts from the default effect) with presets, pickers and a live preview ([the fx tool](editor.md#the-fx-tool)); in VSCode a `*.fx.json` opens it on a double click. A file is also easy to write by hand. Place an effect in a level by dropping the file on it or by adding a `gfx:ParticleSource` with a `gfx:Particles`; the example places `ambient-embers.fx.json` in `assets/world-1/level-1.level.json`. Effects of a game live in `global/fx/` (or the package of the level that uses them): an effect nothing references is an entry of its [asset library](asset-library.md) package, and its image and shader are loaded with it.
+`wpix-editor <file>.fx.json` makes and edits effect files (a file that does not exist yet starts from the default effect) with presets, pickers and a live preview ([the fx tool](editor.md#the-fx-tool)); in VSCode a `*.fx.json` opens it on a double click. A file is also easy to write by hand. Place an effect in a level by dropping the file on it or by adding a `ParticleSource` with a `ParticleEmitter`; the example places `ambient-embers.fx.json` in `assets/world-1/level-1.level.json`. Effects of a game live in `global/fx/` (or the package of the level that uses them): an effect nothing references is an entry of its [asset library](asset-library.md) package, and its image and shader are loaded with it.
 
 ## Performance
 
-- Put additive particles on a layer of their own (`Particles.Layer`): the renderer batches consecutive quads with the same texture and blend mode, and a normal sprite in between breaks the run.
+- Put additive particles on a layer of their own (`ParticleEmitter.Layer`): the renderer batches consecutive quads with the same texture and blend mode, and a normal sprite in between breaks the run.
 - A shaded emitter draws every particle with its own call (they do not batch): keep `max` small, see [shaders](shaders.md#particles).
 - Set `max` to what the effect needs. It sizes the pool and caps the work.
 - A simulation tick and the extract allocate nothing once the pools exist; the system looks the effect up once per entity per tick.

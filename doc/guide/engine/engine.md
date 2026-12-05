@@ -197,7 +197,7 @@ e.SetTimeScale(0)   // hit-stop: back to 1 a few ticks later
 
 | Opt-out | Effect |
 | --- | --- |
-| `gfx.Unscaled{}` on an entity | Its sprite clip (`gfx.Animator`) and particles advance by `Unscaled`. A level file can set it (`gfx:Unscaled`). |
+| `gfx.UnscaledTime{}` on an entity | Its sprite clip (`gfx.Animator`) and particles advance by `Unscaled`. A level file can set it (`UnscaledTime`). |
 | `tween.To(...).Unscaled()` | The tween advances by `Unscaled` ([tweens.md](tweens.md)). |
 
 Animated tiles, the follow camera and the shader `Time` have no opt-out. See the [pause menu recipe](../recipes/pause-menu.md) and the [design](../../design/time.md).

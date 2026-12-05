@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/engine/god"
 )
 
-// editorGOD names the component editor:Stats, which no package registers.
+// editorGOD names the component editor.Stats, which no package registers.
 const editorGOD = `{"version":0,"components":[{"group":"editor","name":"Stats","schema":{"type":"object",
 "properties":{"HP":{"type":"integer"}},"required":["HP"]}}],"objects":[]}`
 
@@ -20,16 +20,16 @@ func TestDataOnlyDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := testFiles(t)
-	files["stat.prefab.json"] = &fstest.MapFile{Data: []byte(doc(strings.Replace(visual("stat", 0, 0, 1), `"components":{`, `"components":{"editor:Stats":{"HP":5},`, 1)))}
+	files["stat.prefab.json"] = &fstest.MapFile{Data: []byte(doc(strings.Replace(visual("stat", 0, 0, 1), `"components":{`, `"components":{"editor.Stats":{"HP":5},`, 1)))}
 	f := newFixtureFS(t, Config{}, files)
-	f.open(doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor:Stats":{"HP":9}}}`))
+	f.open(doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor.Stats":{"HP":9}}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}
 	for text, want := range map[string]string{
-		doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor:Stats":{"HP":"x"}}}`):                    "component editor:Stats",
-		doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor:Stat":{"HP":1}}}`):                       "component editor:Stat is not registered",
-		strings.Replace(doc(visual("b", 0, 0, 0)), `"components":{`, `"components":{"editor:Stats":{"HP":1},`, 1): "",
+		doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor.Stats":{"HP":"x"}}}`):                    "component editor.Stats",
+		doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor.Stat":{"HP":1}}}`):                       "component editor.Stat is not registered",
+		strings.Replace(doc(visual("b", 0, 0, 0)), `"components":{`, `"components":{"editor.Stats":{"HP":1},`, 1): "",
 	} {
 		err := f.s.Apply([]byte(text))
 		if (want == "") != (err == nil) || (want != "" && !strings.Contains(err.Error(), want)) {

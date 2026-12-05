@@ -94,9 +94,9 @@ The MCP server sends one after each request (and twice, to know that a `step` ra
 
 ## Attached objects in the viewport
 
-A part's `Transform`, and that of any object with `hierarchy:Parent`, is derived by the hierarchy stage, so the handles edit its `Local` instead.
+A part's `Transform`, and that of any object with `Parent`, is derived by the hierarchy stage, so the handles edit its `Local` instead.
 A gesture sets the live `Transform` as for any object (so the art follows the cursor), then `syncLocal` converts the field it changes (`Pos` for a move, `Rot` for a rotate, `Scale` for a scale) with `hierarchy.LocalOf(parent's Transform, world)`; the other `Local` fields and `Entity` are untouched.
-The finished gesture is one `Edit` with component `hierarchy:Parent` and the whole component (the entity as an id), instead of `gfx:Transform`; for a prefab instance or one of its parts it is the override against the prefab (`Part` set for a part), so the file gets `children.<part>["hierarchy:Parent"]` with only the changed fields.
+The finished gesture is one `Edit` with component `Parent` and the whole component (the entity as an id), instead of `Transform`; for a prefab instance or one of its parts it is the override against the prefab (`Part` set for a part), so the file gets `children.<part>["Parent"]` with only the changed fields.
 A click selects the part under the cursor; Alt+click selects its instance root.
 When a selected object has a selected ancestor, a move skips it (it follows the ancestor).
 A selected attached object gets a dotted line to its parent.

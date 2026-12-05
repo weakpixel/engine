@@ -130,7 +130,7 @@
     {
       "group": "game",
       "name": "Hitbox",
-      "doc": "Hitbox is an axis-aligned box, relative to the entity's position, used for\ncollision. Its identity is declared on the type: it is \"game:Hitbox\" in\ndata files, in the same group as the gametypes components.",
+      "doc": "Hitbox is an axis-aligned box, relative to the entity's position, used for\ncollision. Its identity is declared on the type: it is \"game.Hitbox\" in\ndata files, in the same group as the gametypes components.",
       "goType": "example.com/game/ext.Hitbox",
       "schema": {
         "type": "object",
@@ -290,7 +290,7 @@
       "goType": "example.com/game.Boss",
       "components": [
         {
-          "component": "game:Transform",
+          "component": "game.Transform",
           "field": "Transform",
           "doc": "Where the entity is in the world.",
           "embeddedVia": [
@@ -298,7 +298,7 @@
           ]
         },
         {
-          "component": "game:Acceleration",
+          "component": "game.Acceleration",
           "field": "Acceleration",
           "doc": "How quickly the entity's velocity changes.",
           "embeddedVia": [
@@ -306,7 +306,7 @@
           ]
         },
         {
-          "component": "game:State",
+          "component": "game.State",
           "field": "State",
           "doc": "What the entity is currently doing.",
           "embeddedVia": [
@@ -314,34 +314,34 @@
           ]
         },
         {
-          "component": "game:Health",
+          "component": "game.Health",
           "field": "Health",
           "doc": "The boss's hit points."
         },
         {
-          "component": "game:Vel",
+          "component": "game.Vel",
           "field": "Vel",
           "doc": "How fast the boss moves."
         },
         {
-          "component": "game:Hitbox",
+          "component": "game.Hitbox",
           "field": "Hitbox",
           "doc": "The area used for collision checks."
         },
         {
-          "component": "game:Companion",
+          "component": "game.Companion",
           "field": "Companion",
           "readonly": true,
           "doc": "The boss's companion, copied out on Get."
         },
         {
-          "component": "game:Weapon",
+          "component": "game.Weapon",
           "field": "Weapon",
           "optional": true,
           "doc": "The weapon the boss currently carries, if any."
         },
         {
-          "component": "game:Armor",
+          "component": "game.Armor",
           "field": "Armor",
           "doc": "Damage reduction that sets a Boss apart from a Hero."
         }
@@ -354,17 +354,17 @@
       "goType": "example.com/game.Common",
       "components": [
         {
-          "component": "game:Transform",
+          "component": "game.Transform",
           "field": "Transform",
           "doc": "Where the entity is in the world."
         },
         {
-          "component": "game:Acceleration",
+          "component": "game.Acceleration",
           "field": "Acceleration",
           "doc": "How quickly the entity's velocity changes."
         },
         {
-          "component": "game:State",
+          "component": "game.State",
           "field": "State",
           "doc": "What the entity is currently doing."
         }
@@ -377,7 +377,7 @@
       "goType": "example.com/game.Hero",
       "components": [
         {
-          "component": "game:Transform",
+          "component": "game.Transform",
           "field": "Transform",
           "doc": "Where the entity is in the world.",
           "embeddedVia": [
@@ -385,7 +385,7 @@
           ]
         },
         {
-          "component": "game:Acceleration",
+          "component": "game.Acceleration",
           "field": "Acceleration",
           "doc": "How quickly the entity's velocity changes.",
           "embeddedVia": [
@@ -393,7 +393,7 @@
           ]
         },
         {
-          "component": "game:State",
+          "component": "game.State",
           "field": "State",
           "doc": "What the entity is currently doing.",
           "embeddedVia": [
@@ -401,34 +401,34 @@
           ]
         },
         {
-          "component": "game:Health",
+          "component": "game.Health",
           "field": "Health",
           "doc": "Stores the hero's health."
         },
         {
-          "component": "game:Vel",
+          "component": "game.Vel",
           "field": "Vel",
           "doc": "How fast the hero moves."
         },
         {
-          "component": "game:Hitbox",
+          "component": "game.Hitbox",
           "field": "Hitbox",
           "doc": "The area used for collision checks."
         },
         {
-          "component": "game:Companion",
+          "component": "game.Companion",
           "field": "Companion",
           "readonly": true,
           "doc": "The hero's companion, copied out on Get."
         },
         {
-          "component": "game:Weapon",
+          "component": "game.Weapon",
           "field": "Weapon",
           "optional": true,
           "doc": "The weapon the hero currently carries, if any."
         },
         {
-          "component": "game:Follow",
+          "component": "game.Follow",
           "field": "Follow",
           "optional": true,
           "doc": "The object the hero follows, if any."

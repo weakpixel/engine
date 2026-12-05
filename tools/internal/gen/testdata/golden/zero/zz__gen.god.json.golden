@@ -24,7 +24,7 @@
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/zero.Ghost",
       "components": [
         {
-          "component": "zero:Tag",
+          "component": "zero.Tag",
           "field": "Tag",
           "optional": true
         }

@@ -18,7 +18,7 @@ import (
 type docObject struct {
 	ID         string                     `json:"id"`
 	Prefab     string                     `json:"prefab"`
-	Group      string                     `json:"group"`
+	Group      string                     `json:"group,omitempty"`
 	Class      string                     `json:"class"`
 	Components map[string]json.RawMessage `json:"components"`
 	// Children are the overrides of the parts of an instance of a

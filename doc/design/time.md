@@ -34,7 +34,7 @@ Decisions:
 | Reader | Delta |
 | --- | --- |
 | Game systems of every stage, physics, the follow camera and shake, speech | Scaled (`ctx.Time.Delta`) |
-| Sprite clips, particles | Scaled; `Unscaled` for entities with the `gfx.Unscaled` marker |
+| Sprite clips, particles | Scaled; `Unscaled` for entities with the `gfx.UnscaledTime` marker |
 | Tweens | Scaled; `Unscaled` for tweens started with `Builder.Unscaled` |
 | Animated tiles, the shader `Time` | Scaled, no opt-out |
 | Systems of a `PauseTime` scene and the scenes above it | `Unscaled` |
@@ -56,8 +56,8 @@ Scenes below that keep updating (`UpdateBelow`) see the scaled delta, which is 0
 
 ## Opt-outs
 
-An entity opts out with `gfx.Unscaled`, an empty marker component that GOD registers, so a level can put it on menu entities.
-The animation and particle systems iterate two views: one `Without[gfx.Unscaled]`, one that requires it.
+An entity opts out with `gfx.UnscaledTime`, an empty marker component that GOD registers, so a level can put it on menu entities.
+The animation and particle systems iterate two views: one `Without[gfx.UnscaledTime]`, one that requires it.
 An entity's delta comes from the view it is in, so there is no per-entity lookup or branch, and an ECS view filter skips whole archetypes.
 
 A tween opts out with `Builder.Unscaled`, a flag on the tween, because tweens are not entities.
@@ -81,7 +81,7 @@ One World clock plus a marker covers pause menus, slow motion and hit-stop.
 The design leaves room for groups.
 Each system gets an entity's delta from one place, the view it iterates, so a later `gfx.TimeGroup` component with a per-group scale table in `gfx.Time` replaces the two views with one per group.
 `Builder.Unscaled` would become a group on the tween, and a clock per scene would become "a scene sets the group of what it spawns".
-The only break would be renaming `gfx.Unscaled` in level files.
+The only break would be renaming `gfx.UnscaledTime` in level files.
 
 ## Not built yet
 

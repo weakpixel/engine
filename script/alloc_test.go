@@ -12,7 +12,7 @@ import (
 
 const allocSrc = `
 func fields(e, dt) {
-	t := e.gfx.Transform
+	t := e.Transform
 	t.Pos += e.test.Vel.V * dt
 	t.Rot = t.Rot + 0.1
 	h := e.test.Health
@@ -23,15 +23,15 @@ func fields(e, dt) {
 
 func loop(dt) {
 	n := 0
-	for e := range world.Query(comp.gfx.Transform, comp.test.Vel).Without(comp.test.Tag) {
-		e.gfx.Transform.Pos += e.test.Vel.V * dt
+	for e := range world.Query(comp.Transform, comp.test.Vel).Without(comp.test.Tag) {
+		e.Transform.Pos += e.test.Vel.V * dt
 		n++
 	}
 	return n
 }
 
 func resource() {
-	s := world.test.Settings
+	s := res.Settings
 	s.Level++
 	return s.Speed * 2
 }
@@ -90,8 +90,8 @@ func TestAllocsZero(t *testing.T) {
 func TestAllocsSystemRun(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"s.gs": `
 func Update(dt) {
-	for e := range world.Query(comp.gfx.Transform, comp.test.Vel) {
-		e.gfx.Transform.Pos += e.test.Vel.V * dt
+	for e := range world.Query(comp.Transform, comp.test.Vel) {
+		e.Transform.Pos += e.test.Vel.V * dt
 	}
 }
 `})
@@ -112,11 +112,11 @@ func Update(dt) {
 
 const allocBehavior = `
 var Speed = 2.0
-func Spawn(self) { self.script.Bag["n"] = 0 }
+func Spawn(self) { self.ScriptData["n"] = 0 }
 func Update(self, dt) {
-	self.gfx.Transform.Pos += self.test.Vel.V * dt * Speed
+	self.Transform.Pos += self.test.Vel.V * dt * Speed
 	Speed += 1
-	return self.script.Bag["n"]
+	return self.ScriptData["n"]
 }
 func Enter(self, other) {}
 `
@@ -130,7 +130,7 @@ func behaviorWorld(t testing.TB, n int, src string) (*testEngine, game.Runner, *
 		t.Fatal(err)
 	}
 	for i := range n {
-		te.w.NewEntity(gfx.Transform{Pos: xmath.V(float32(i), 0)}, tVel{V: xmath.V(1, 2)}, Behavior{Script: h, Params: map[string]any{"Speed": 3.0}})
+		te.w.NewEntity(gfx.Transform{Pos: xmath.V(float32(i), 0)}, tVel{V: xmath.V(1, 2)}, Behavior{File: h, Params: map[string]any{"Speed": 3.0}})
 	}
 	r := Behaviors()
 	ctx := te.ctx()

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// liveX is the Pos.X of gfx:Transform of the first entity inspect_entities
+// liveX is the Pos.X of Transform of the first entity inspect_entities
 // returned.
 func liveX(t *testing.T, out map[string]any) float64 {
 	t.Helper()
@@ -14,7 +14,7 @@ func liveX(t *testing.T, out map[string]any) float64 {
 	if len(ents) == 0 {
 		t.Fatalf("no entities: %v", out)
 	}
-	tr := ents[0].(map[string]any)["components"].(map[string]any)["gfx:Transform"].(map[string]any)
+	tr := ents[0].(map[string]any)["components"].(map[string]any)["Transform"].(map[string]any)
 	return tr["Pos"].(map[string]any)["X"].(float64)
 }
 
@@ -41,7 +41,7 @@ func TestInspect(t *testing.T) {
 	if len(out["entities"].([]any)) != 2 || out["truncated"] != false || liveX(t, out) != 1 {
 		t.Errorf("inspect_entities = %v", out)
 	}
-	out = mustCall(t, s, "inspect_entities", `{"ids":["b","zz"],"components":["gfx:Sprite"]}`)
+	out = mustCall(t, s, "inspect_entities", `{"ids":["b","zz"],"components":["Sprite"]}`)
 	ent := out["entities"].([]any)[0].(map[string]any)
 	if ent["id"] != "b" || len(ent["components"].(map[string]any)) != 1 || len(out["missing"].([]any)) != 1 {
 		t.Errorf("filtered inspect_entities = %v", out)

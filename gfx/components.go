@@ -246,12 +246,12 @@ const (
 	BlendErase
 )
 
-// Particles plays a particle effect at the entity's Transform: the particles
+// ParticleEmitter plays a particle effect at the entity's Transform: the particles
 // package's System simulates it every tick and its Extract draws the
 // particles as batched sprites. The effect itself (image, colors, rate,
 // lifetimes, speeds, shape, gravity) is an asset, an *.fx.json file; the
 // component holds its handle, as Animator holds a clip, plus the few things
-// that differ per placed instance. Particles are not entities; they live in
+// that differ per placed instance. ParticleEmitter are not entities; they live in
 // pools owned by the system, so thousands of them cost no archetype churn.
 //
 // The Transform's Rot turns the emission direction, the spawn shape and the
@@ -269,7 +269,7 @@ const (
 // serialized. Restart a finished effect by zeroing Time and Done.
 //
 // +game:component
-type Particles struct {
+type ParticleEmitter struct {
 	// Effect is the particle effect to play. The zero handle plays nothing.
 	//
 	// +game:asset:kind=effect
@@ -550,16 +550,16 @@ type PlayerSlot struct {
 }
 
 // Override returns a pointer to v for an optional override field of
-// [Particles]: p.Rate = gfx.Override(float32(30)). The value is shared by
+// [ParticleEmitter]: p.Rate = gfx.Override(float32(30)). The value is shared by
 // clones and must not be written through.
 func Override[T any](v T) *T { return &v }
 
-// Unscaled marks an entity that keeps real time while the game clock is
+// UnscaledTime marks an entity that keeps real time while the game clock is
 // slowed down or stopped (Time.Scale): its sprite clip (Animator) and its
-// particles advance by Time.Unscaled instead of the scaled delta. Put it on
+// particles advance by Time.UnscaledTime instead of the scaled delta. Put it on
 // the entities of a pause menu that must keep moving while time stands. It
 // has no fields; the systems iterate marked entities in their own views, so
 // it costs nothing per entity.
 //
 // +game:component
-type Unscaled struct{}
+type UnscaledTime struct{}

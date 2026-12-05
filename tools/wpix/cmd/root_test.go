@@ -43,7 +43,7 @@ func TestExecute(t *testing.T) {
 		{"serve without dir", []string{"serve"}, 2, "", "accepts 1 arg"},
 		{"serve missing dir", []string{"serve", "/does/not/exist"}, 2, "", "is not a directory"},
 		{"new without dir", []string{"new"}, 2, "", "accepts 1 arg"},
-		{"new bad group", []string{"new", "--no-run", "--name", "Bad", "/tmp/never-created"}, 2, "", "group"},
+		{"new unknown flag", []string{"new", "--no-run", "--name", "x", "/tmp/never-created"}, 2, "", "unknown flag: --name"},
 		{"schema bad flag", []string{"schema", "--nope"}, 2, "", "unknown flag"},
 		{"schema missing value", []string{"schema", "-o"}, 2, "", "needs an argument"},
 		{"tileset without args", []string{"tileset"}, 2, "", "wpix tileset needs a command"},

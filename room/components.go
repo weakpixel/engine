@@ -24,12 +24,12 @@ const (
 // director gives every exit such a debug shape, so the debug overlay and the
 // editor show the area.
 //
-// +game:component
+// +game:component:name=RoomExit
 type Exit struct {
 	// Target is the room to go to: a level's base key ("cave/cave", see
 	// game.Engine.LoadLevelBase). Empty means the current room (a teleport).
 	Target string
-	// Spawn names the arrival point in the target room: a room:Spawn with
+	// Spawn names the arrival point in the target room: a SpawnPoint with
 	// that Name, else a Tiled object with that name.
 	Spawn string
 	// Size is the width and height of the area, in world units.
@@ -47,7 +47,7 @@ type Exit struct {
 
 // Spawn names an arrival point at the entity's Transform.Pos.
 //
-// +game:component
+// +game:component:name=SpawnPoint
 type Spawn struct {
 	// Name is what Exit.Spawn and Rooms.GoTo look for.
 	Name string
@@ -57,5 +57,5 @@ type Spawn struct {
 // point and survives the room swap (the director takes it out of the old
 // room's levels before unloading them). The hero is a traveler.
 //
-// +game:component
+// +game:component:name=RoomTraveler
 type Traveler struct{}

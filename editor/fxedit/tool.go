@@ -179,7 +179,7 @@ func (t *Tool) Open(s *toolshell.Shell, key string) error {
 	t.sprites = map[string]gfx.SpriteHandle{}
 	t.refreshAssets()
 	w := e.World()
-	t.effect = ecs.NewEntity2(w, gfx.Transform{Scale: gfx.Vec2{X: 1, Y: 1}}, gfx.Particles{Stop: true})
+	t.effect = ecs.NewEntity2(w, gfx.Transform{Scale: gfx.Vec2{X: 1, Y: 1}}, gfx.ParticleEmitter{Stop: true})
 	t.checker = ecs.NewEntity2(w, gfx.Transform{}, gfx.Sprite{Layer: math.MinInt16, Hidden: true})
 	t.backdrop = ecs.NewEntity2(w, gfx.Transform{}, gfx.Sprite{Layer: math.MinInt16 + 1, Hidden: true})
 	if h, _ := render.LoadSpriteSync(e.Assets().Global(), checkerKey); h != (gfx.SpriteHandle{}) {
@@ -334,7 +334,7 @@ func (t *Tool) Sync(s *toolshell.Shell) {
 		t.refreshMarkers()
 	}
 	w := s.Engine().World()
-	c := ecs.GetCompOrNil[gfx.Particles](w, t.effect)
+	c := ecs.GetCompOrNil[gfx.ParticleEmitter](w, t.effect)
 	if c == nil {
 		return
 	}
@@ -358,7 +358,7 @@ func (t *Tool) Sync(s *toolshell.Shell) {
 // the preview; after that the engine's hot reload swaps the effect, which
 // restarts the pool only for a change live particles cannot follow (see
 // particles.System), so a slider drag does not restart the effect.
-func (t *Tool) publish(c *gfx.Particles) {
+func (t *Tool) publish(c *gfx.ParticleEmitter) {
 	ov := t.shell.Overlay()
 	if ov == nil {
 		return
@@ -459,7 +459,7 @@ func (t *Tool) previewSection() toolshell.Section {
 		span = float64(longest)
 	}
 	var tm float32
-	if em := ecs.GetCompOrNil[gfx.Particles](t.shell.Engine().World(), t.effect); em != nil {
+	if em := ecs.GetCompOrNil[gfx.ParticleEmitter](t.shell.Engine().World(), t.effect); em != nil {
 		tm = em.Time
 	}
 	bg := toolshell.Asset(idBGImage, "Background image", toolshell.AssetImage, t.bgImage, withCurrent(slices.Clone(t.st.Images), t.bgImage))

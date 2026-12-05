@@ -45,10 +45,10 @@ func (r blobResolver) AssetKey(kind string, h any) (string, error) {
 }
 
 const (
-	goblin = `{"objects":[{"group":"gfx","class":"Visual","components":{
-		"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-		"gfx:Sprite":{"ID":"art/goblin.png","Layer":3,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#ffffffff","Blend":0,"Hidden":false}}}]}`
-	archer = `{"objects":[{"prefab":"prefabs/goblin.prefab.json","components":{"gfx:Sprite":{"ID":"art/archer.png"}}}]}`
+	goblin = `{"objects":[{"class":"Visual","components":{
+		"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+		"Sprite":{"ID":"art/goblin.png","Layer":3,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#ffffffff","Blend":0,"Hidden":false}}}]}`
+	archer = `{"objects":[{"prefab":"prefabs/goblin.prefab.json","components":{"Sprite":{"ID":"art/archer.png"}}}]}`
 )
 
 type fixture struct {
@@ -66,7 +66,7 @@ func newFixtureWatch(t *testing.T, watch time.Duration) *fixture {
 		files: fstest.MapFS{
 			"prefabs/goblin.prefab.json": {Data: []byte(goblin)},
 			"prefabs/archer.prefab.json": {Data: []byte(archer)},
-			"prefabs/bad.prefab.json":    {Data: []byte(`{"objects":[{"group":"gfx","class":"Visual","components":{}}]}`)},
+			"prefabs/bad.prefab.json":    {Data: []byte(`{"objects":[{"class": "Visual","components":{}}]}`)},
 			"prefabs/loop-a.prefab.json": {Data: []byte(`{"objects":[{"prefab":"prefabs/loop-b.prefab.json"}]}`)},
 			"prefabs/loop-b.prefab.json": {Data: []byte(`{"objects":[{"prefab":"prefabs/loop-a.prefab.json"}]}`)},
 			"deep/er/archer.prefab.json": {Data: []byte(archer)},
@@ -129,10 +129,10 @@ func TestSpawn(t *testing.T) {
 	if key, _ := god.PrefabOf(f.world, e); key != "prefabs/goblin.prefab.json" {
 		t.Errorf("PrefabOf = %q", key)
 	}
-	if meta, _ := god.ClassOf(f.world, e); meta.Key() != "gfx:Visual" {
+	if meta, _ := god.ClassOf(f.world, e); meta.Key() != "Visual" {
 		t.Errorf("ClassOf = %v", meta)
 	}
-	if p := f.store.Get(h).Types(); p.Key() != "prefabs/goblin.prefab.json" || p.Meta().Key() != "gfx:Visual" {
+	if p := f.store.Get(h).Types(); p.Key() != "prefabs/goblin.prefab.json" || p.Meta().Key() != "Visual" {
 		t.Errorf("Types() = %v %v", p.Key(), p.Meta())
 	}
 
@@ -236,7 +236,7 @@ func TestSource(t *testing.T) {
 	sc := f.srv.NewScope("level")
 	god.SetPrefabSource(f.world, prefab.Source(f.srv, func() *asset.Scope { return sc }))
 	god.SetAssetResolver(f.world, blobResolver{f.srv, sc})
-	doc := `{"objects":[{"id":"a","prefab":"prefabs/archer.prefab.json","components":{"gfx:Sprite":{"Layer":5}}}]}`
+	doc := `{"objects":[{"id":"a","prefab":"prefabs/archer.prefab.json","components":{"Sprite":{"Layer":5}}}]}`
 
 	_, err := god.Deserialize(f.world, strings.NewReader(doc))
 	if err == nil || !strings.Contains(err.Error(), `prefab "prefabs/archer.prefab.json": not loaded yet`) {
@@ -255,7 +255,7 @@ func TestSource(t *testing.T) {
 	if err := god.Serialize(f.world, &out, objs...); err != nil {
 		t.Fatal(err)
 	}
-	if out.String() != `{"objects":[{"id":"a","prefab":"prefabs/archer.prefab.json","components":{"gfx:Sprite":{"Layer":5}}}]}` {
+	if out.String() != `{"objects":[{"id":"a","prefab":"prefabs/archer.prefab.json","components":{"Sprite":{"Layer":5}}}]}` {
 		t.Fatalf("Serialize = %s", out.String())
 	}
 
@@ -265,20 +265,20 @@ func TestSource(t *testing.T) {
 	}
 }
 
-// visual is a gfx:Visual object with a parent, unless parent is "".
+// visual is a Visual object with a parent, unless parent is "".
 func visual(id, art, parent string, layer int) string {
 	parentComp := ""
 	if parent != "" {
-		parentComp = `,"hierarchy:Parent":{"Entity":"` + parent + `","Local":{"Pos":{"X":8,"Y":-4},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":1,"LayerMode":0,"YSortSide":0}}`
+		parentComp = `,"Parent":{"Entity":"` + parent + `","Local":{"Pos":{"X":8,"Y":-4},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":1,"LayerMode":0,"YSortSide":0}}`
 	}
-	return fmt.Sprintf(`{"id":%q,"group":"gfx","class":"Visual","components":{
-		"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-		"gfx:Sprite":{"ID":%q,"Layer":%d,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#ffffffff","Blend":0,"Hidden":false}%s}}`, id, art, layer, parentComp)
+	return fmt.Sprintf(`{"id":%q,"class":"Visual","components":{
+		"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+		"Sprite":{"ID":%q,"Layer":%d,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#ffffffff","Blend":0,"Hidden":false}%s}}`, id, art, layer, parentComp)
 }
 
 var (
 	knight = `{"objects":[` + visual("knight", "art/goblin.png", "", 3) + `,` + visual("sword", "art/archer.png", "knight", 3) + `,` + visual("glint", "art/goblin.png", "sword", 3) + `]}`
-	rider  = `{"objects":[` + visual("rider", "art/goblin.png", "", 3) + `,{"id":"horse","prefab":"prefabs/horse.prefab.json","components":{"hierarchy:Parent":{"Entity":"rider","Local":{"Pos":{"X":0,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":0,"YSortSide":0}}}}]}`
+	rider  = `{"objects":[` + visual("rider", "art/goblin.png", "", 3) + `,{"id":"horse","prefab":"prefabs/horse.prefab.json","components":{"Parent":{"Entity":"rider","Local":{"Pos":{"X":0,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":0,"YSortSide":0}}}}]}`
 	loose  = `{"objects":[` + visual("knight", "art/goblin.png", "", 3) + `,` + visual("sword", "art/archer.png", "knight", 3) + `,` + visual("torch", "art/goblin.png", "", 3) + `]}`
 )
 
@@ -288,7 +288,7 @@ func horse(layer int) string {
 	return `{"objects":[` + visual("horse", "art/goblin.png", "", layer) + `,` + visual("saddle", "art/archer.png", "horse", 3) + `]}`
 }
 
-var _ = hierarchy.Parent{} // registers hierarchy:Parent
+var _ = hierarchy.Parent{} // registers Parent
 
 func TestSpawnAll(t *testing.T) {
 	f := newFixture(t)
@@ -342,7 +342,7 @@ func TestNestedPrefab(t *testing.T) {
 func TestUnattachedPart(t *testing.T) {
 	f := newFixture(t)
 	_, err := prefab.LoadSync(f.srv.Global(), "prefabs/loose.prefab.json")
-	if err == nil || !strings.Contains(err.Error(), `prefab "prefabs/loose.prefab.json": object "torch" is not attached to the root (hierarchy:Parent)`) {
+	if err == nil || !strings.Contains(err.Error(), `prefab "prefabs/loose.prefab.json": object "torch" is not attached to the root (Parent)`) {
 		t.Fatalf("got %v", err)
 	}
 }

@@ -27,7 +27,7 @@ func init() {
 	})
 	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Set":{"type":"boolean"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "gfx",
+		Group:     "",
 		Name:      "Transform",
 		GoType:    "github.com/weakpixel/engine/gfx.Transform",
 		RuntimeID: CID_GfxTransform,
@@ -47,7 +47,7 @@ func init() {
 				Decode:    god.DecodeFunc[Pos](),
 			},
 			{
-				Group:     "gfx",
+				Group:     "",
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_GfxTransform,

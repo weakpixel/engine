@@ -36,19 +36,19 @@ func (t *tools) projectTools() []*mcp.Tool {
 				"the editor package and build tags, whether a game runs, and warnings about missing settings. Changes nothing.",
 			mcp.Object(nil), readOnly, t.projectInfo),
 		tool("list_components", "List components",
-			"Lists the component types of the GOD with key (group:Name), Go type and the first line of their doc. Changes nothing.",
+			"Lists the component types of the GOD with key (Name or group.Name), Go type and the first line of their doc. Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{"group": groupArg}), readOnly, t.listComponents),
 		tool("describe_component", "Describe a component",
 			"Returns one component type: its JSON schema (fields, types, enums, asset kinds, x-editor hints), the initial value an "+
 				"editor writes for a new component, its doc and the object types that use it. Changes nothing.",
-			mcp.Object(map[string]*mcp.Schema{"key": mcp.String("component key, group:Name (e.g. gfx:Transform)")}, "key"), readOnly, t.describeComponent),
+			mcp.Object(map[string]*mcp.Schema{"key": mcp.String("component key, Name or group.Name (e.g. Transform)")}, "key"), readOnly, t.describeComponent),
 		tool("list_object_types", "List object types",
-			"Lists the object types (Game Object classes) of the GOD with key (group:Class), Go type, doc and component keys. Changes nothing.",
+			"Lists the object types (Game Object classes) of the GOD with key (Class or group.Class), Go type, doc and component keys. Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{"group": groupArg}), readOnly, t.listObjectTypes),
 		tool("describe_object_type", "Describe an object type",
 			"Returns one object type: each component with its Go field, whether it is optional or readonly, and the embedded "+
 				"objects it comes through. Use describe_component for a component's fields. Changes nothing.",
-			mcp.Object(map[string]*mcp.Schema{"key": mcp.String("object type key, group:Class (e.g. gfx:Visual)")}, "key"), readOnly, t.describeObjectType),
+			mcp.Object(map[string]*mcp.Schema{"key": mcp.String("object type key, Class or group.Class (e.g. Visual)")}, "key"), readOnly, t.describeObjectType),
 		tool("list_assets", "List assets",
 			"Lists the files of the asset library as asset keys (paths relative to the asset root) with their kind, sorted. Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
@@ -114,7 +114,7 @@ func firstLine(doc string) string {
 }
 
 type groupArgs struct {
-	Group string `json:"group"`
+	Group string `json:"group,omitempty"`
 }
 
 func (t *tools) listComponents(_ context.Context, a groupArgs) (any, error) {
@@ -143,20 +143,17 @@ type keyArgs struct {
 // unknownKey is the error for a key the GOD lacks, naming keys with the
 // same name in other groups.
 func unknownKey(what, key string, keys []string) error {
-	_, name, _ := strings.Cut(key, ":")
-	if name == "" {
-		name = key
-	}
+	_, name := god.SplitKey(key)
 	var similar []string
 	for _, k := range keys {
-		if _, n, _ := strings.Cut(k, ":"); strings.EqualFold(n, name) {
+		if _, n := god.SplitKey(k); strings.EqualFold(n, name) {
 			similar = append(similar, k)
 		}
 	}
 	if len(similar) > 0 {
 		return fmt.Errorf("unknown %s %q; did you mean %s?", what, key, strings.Join(similar, ", "))
 	}
-	return fmt.Errorf("unknown %s %q (keys are group:Name; list them with list_%ss)", what, key, strings.ReplaceAll(what, " ", "_"))
+	return fmt.Errorf("unknown %s %q (keys are Name or group.Name; list them with list_%ss)", what, key, strings.ReplaceAll(what, " ", "_"))
 }
 
 func (t *tools) describeComponent(_ context.Context, a keyArgs) (any, error) {

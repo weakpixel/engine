@@ -28,7 +28,7 @@ const maxPrefabDepth = 16
 // are its parts, and entity references between the objects are remapped
 // to each copy. This package does not know what ties the parts together;
 // the engine requires every part to be attached to the root through
-// `hierarchy:Parent`.
+// `Parent`.
 //
 // A variant is a prefab whose first object is itself an instance of another
 // prefab (its "base"); its objects are the base's, merged with its own,
@@ -419,7 +419,7 @@ func (p *Prefab) PartComponent(id, key string) (json.RawMessage, bool) {
 }
 
 // Component returns the expanded JSON of the root's component with key
-// "group:name" and whether the root has it. The result must not be
+// "Name" or "group.Name" and whether the root has it. The result must not be
 // modified.
 func (p *Prefab) Component(key string) (json.RawMessage, bool) {
 	raw, ok := p.parts[0].components[key]

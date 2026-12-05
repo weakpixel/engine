@@ -3,47 +3,62 @@ package script
 import (
 	"fmt"
 	"reflect"
-	"strings"
+	"slices"
 	"sync"
 	"unsafe"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/god"
 )
 
-// resourceType is a Go type that scripts reach as world.group.Name.
+// resourceType is a Go type that scripts reach as res.Key.
 type resourceType struct {
 	group, name string
 	rtype       reflect.Type
 	// get returns the World's resource of the type, or nil.
 	get func(w *ecs.World) unsafe.Pointer
-	// set stores a copy of the struct at p as the World's resource.
-	set func(w *ecs.World, p unsafe.Pointer)
 }
+
+// key is the resource's key: its name, or "group.name".
+func (r *resourceType) key() string { return god.ComponentKey(r.group, r.name) }
 
 var resources = struct {
 	sync.Mutex
 	byKey map[string]*resourceType
 }{byKey: map[string]*resourceType{}}
 
+// reservedResourceNames are kept for functions under res.
+var reservedResourceNames = []string{"Get", "Set"}
+
 // RegisterResource makes the ECS resource of type T (a struct) reachable
-// from scripts as world.group.Name: reading it gives a reference to the
-// World's resource (nil when it is not set), writing its fields writes the
-// resource, and assigning a value of the type replaces it with a copy
-// (ecs.SetResource). Register resource types before [Install], like
-// component types; registering the same type under the same key again is
-// a no-op.
+// from scripts as res.Name (group "") or res.group.Name. The field is
+// read-only: reading it gives a reference to the World's resource, nil when
+// it is not set, and writing its fields writes the resource, but scripts
+// never create, replace or remove a resource and never name its type; Go
+// owns when it exists. Register resource types before [Install], like
+// component types; registering the same type under the same key again is a
+// no-op.
 //
-// Panics with "script: resource group and name must be identifiers" and
-// "script: resource group:name registered twice with different types".
+// group is "" or a lower-case word, name an identifier that starts upper
+// case, as for component keys ([god.CheckKey]). The names Get and Set are
+// reserved for functions under res.
+//
+// Panics with "script: resource <key>: <reason>" for a bad group or name,
+// "script: resource name <name> is reserved", "script: resource type must
+// be a struct" and "script: resource <key> registered twice with different
+// types".
 func RegisterResource[T any](group, name string) {
-	if !isIdent(group) || !isIdent(name) {
-		panic(fmt.Sprintf("script: resource group and name must be identifiers: %q, %q", group, name))
+	key := god.ComponentKey(group, name)
+	if msg := god.CheckKey(group, name); msg != "" {
+		panic(fmt.Sprintf("script: resource %s: %s", key, msg))
+	}
+	if slices.Contains(reservedResourceNames, name) {
+		panic("script: resource name " + name + " is reserved")
 	}
 	rt := reflect.TypeFor[T]()
 	if rt.Kind() != reflect.Struct {
 		panic("script: resource type must be a struct: " + rt.String())
 	}
-	key := group + ":" + name
 	resources.Lock()
 	defer resources.Unlock()
 	if old := resources.byKey[key]; old != nil {
@@ -55,11 +70,6 @@ func RegisterResource[T any](group, name string) {
 	resources.byKey[key] = &resourceType{
 		group: group, name: name, rtype: rt,
 		get: func(w *ecs.World) unsafe.Pointer { return unsafe.Pointer(ecs.GetResourceOrNil[T](w)) },
-		set: func(w *ecs.World, p unsafe.Pointer) {
-			v := new(T)
-			*v = *(*T)(p)
-			ecs.SetResource(w, v)
-		},
 	}
 }
 
@@ -72,16 +82,4 @@ func registeredResources() []*resourceType {
 		list = append(list, r)
 	}
 	return list
-}
-
-func isIdent(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i, r := range s {
-		if !(r == '_' || ('a' <= r && r <= 'z') || ('A' <= r && r <= 'Z') || (i > 0 && '0' <= r && r <= '9')) {
-			return false
-		}
-	}
-	return !strings.Contains(s, ":")
 }

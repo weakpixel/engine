@@ -27,7 +27,7 @@ type structType struct {
 	t     *goscript.Type
 	rtype reflect.Type
 	// named is set for component and resource types, which scripts name
-	// (comp.gfx.Transform); nested structs are reachable by field access only.
+	// (comp.Transform); nested structs are reachable by field access only.
 	named bool
 	// comp and id are set for component types.
 	comp bool
@@ -41,7 +41,7 @@ var structTypes = struct {
 
 // structTypeOf returns the script type of the Go struct type rt, building
 // it (and the types of its nested structs) on first use. name is the
-// script name for a named type ("comp.gfx.Transform"); "" for a nested struct,
+// script name for a named type ("comp.Transform"); "" for a nested struct,
 // which gets its Go name.
 func structTypeOf(rt reflect.Type, name string) *structType {
 	structTypes.Lock()
@@ -104,7 +104,7 @@ func (st *structType) copyTo(dst, src unsafe.Pointer) {
 	reflect.NewAt(st.rtype, dst).Elem().Set(reflect.NewAt(st.rtype, src).Elem())
 }
 
-// newValue makes the value of a literal, comp.gfx.Transform{Pos: p}: a new Go
+// newValue makes the value of a literal, comp.Transform{Pos: p}: a new Go
 // struct of the type with the given fields. It allocates the struct.
 func (st *structType) newValue(c *goscript.Call) error {
 	p := reflect.New(st.rtype).UnsafePointer()

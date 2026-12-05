@@ -15,7 +15,7 @@ import (
 // ParentKey is the component key of hierarchy.Parent. The handles of an
 // object that has one edit its Local (see [Session.syncLocal]) instead of
 // the Transform, which the hierarchy stage derives every tick.
-const ParentKey = "hierarchy:Parent"
+const ParentKey = "Parent"
 
 // parentOf returns the live Parent component of the object with id and the
 // world Transform of the entity it is attached to, as of the last tick. ok

@@ -75,12 +75,12 @@ func TestLayerAllDrawnComponents(t *testing.T) {
 	par := Parent{Entity: root, Local: Local{LayerOffset: 1}}
 	ns := tw.w.NewEntity(gfx.Transform{}, gfx.NineSlice{}, par)
 	lb := tw.w.NewEntity(gfx.Transform{}, gfx.Label{}, par)
-	pt := tw.w.NewEntity(gfx.Transform{}, gfx.Particles{}, par)
+	pt := tw.w.NewEntity(gfx.Transform{}, gfx.ParticleEmitter{}, par)
 	tw.run(1)
 	got := []int16{
 		ecs.GetComp[gfx.NineSlice](tw.w, ns).Layer,
 		ecs.GetComp[gfx.Label](tw.w, lb).Layer,
-		ecs.GetComp[gfx.Particles](tw.w, pt).Layer,
+		ecs.GetComp[gfx.ParticleEmitter](tw.w, pt).Layer,
 	}
 	for i, l := range got {
 		if l != 3 {

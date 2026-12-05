@@ -85,7 +85,7 @@ type Edit struct {
 	// Override JSON is the override of the part, to go to
 	// "children.<Part>" of the instance's entry.
 	Part string
-	// Component is the component key, "group:name" (e.g. [TransformKey]).
+	// Component is the component key, "Name" or "group.Name" (e.g. [TransformKey]).
 	Component string
 	JSON      []byte
 	Override  bool
@@ -93,7 +93,7 @@ type Edit struct {
 
 // TransformKey is the component key of gfx.Transform, the component the
 // viewport moves objects with and the drop places them by.
-const TransformKey = "gfx:Transform"
+const TransformKey = "Transform"
 
 // Applied reports the outcome of applying the level document later than
 // [Session.Open] or [Session.Apply] returned: once the prefabs it waited

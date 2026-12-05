@@ -145,18 +145,7 @@ func (l *loaded) formatDiags(diags []diag) []string {
 	return out
 }
 
-// checkComponentGroup enforces rule 12: a component used by an object has an
-// explicit group (on its type or its package), so no import path ends up as
-// a key in a data file.
-func (p *parser) checkComponentGroup(f fieldInfo, obj *Object, info *ComponentInfo) {
-	if info.ExplicitGroup {
-		return
-	}
-	p.errorf(f.v.Pos(), "%s: component %s (%s) is used by object %s but has no group; add +game:component:group=... or +game:group:name to its package",
-		f.label, info.Type.Obj().Name(), info.Type.Obj().Pkg().Path(), obj.Meta.Key())
-}
-
-// validateComponentKeys enforces rule 13: group:name keys are unique among
+// validateComponentKeys enforces rule 12: component keys are unique among
 // the component types of the package (declared or used, which covers the
 // types of each object).
 func (p *parser) validateComponentKeys(out *Package) {
@@ -165,14 +154,14 @@ func (p *parser) validateComponentKeys(out *Package) {
 	byKey := map[string]*ComponentInfo{}
 	for _, info := range infos {
 		if prev, exists := byKey[info.Key()]; exists {
-			p.errorf(info.Pos, "%s.%s: component key %s is already used by %s", info.Type.Obj().Pkg().Name(), info.Type.Obj().Name(), info.Key(), prev.GoType)
+			p.errorf(info.Pos, "%s.%s: component key %s is already used by %s; set a group on one of them (+game:group:name on its package or +game:component:group=...)", info.Type.Obj().Pkg().Name(), info.Type.Obj().Name(), info.Key(), prev.GoType)
 			continue
 		}
 		byKey[info.Key()] = info
 	}
 }
 
-// validateKeys enforces rule 11: group:class keys are unique among the
+// validateKeys enforces rule 11: object keys are unique among the
 // package's objects.
 func (p *parser) validateKeys(out *Package) {
 	objects := map[string]*Object{}

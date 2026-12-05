@@ -33,7 +33,7 @@ var (
 func hasArt(w *ecs.World, e ecs.Entity) bool {
 	return ecs.HasComp[gfx.Sprite](w, e) || ecs.HasComp[gfx.NineSlice](w, e) ||
 		ecs.HasComp[gfx.DebugShape](w, e) || ecs.HasComp[gfx.Label](w, e) ||
-		ecs.HasComp[gfx.Particles](w, e) || ecs.HasComp[gfx.ScreenSprite](w, e) ||
+		ecs.HasComp[gfx.ParticleEmitter](w, e) || ecs.HasComp[gfx.ScreenSprite](w, e) ||
 		ecs.HasComp[gfx.ScreenNineSlice](w, e)
 }
 

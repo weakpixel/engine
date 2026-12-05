@@ -4,7 +4,6 @@
   "package": "github.com/weakpixel/engine/collision",
   "components": [
     {
-      "group": "collision",
       "name": "Collider",
       "doc": "Collider gives an entity with a gfx.Transform a collision shape. The\nshape is axis-aligned: Transform.Scale scales Offset and Size (a negative\nscale mirrors), Transform.Rot is ignored.",
       "goType": "github.com/weakpixel/engine/collision.Collider",

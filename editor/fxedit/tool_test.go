@@ -68,8 +68,8 @@ func (r *toolRig) set(id string, v any) {
 	r.s.Receive([]byte(`{"type":"set","id":"` + id + `","value":` + string(raw) + `}`))
 }
 
-func (r *toolRig) emitter() *gfx.Particles {
-	return ecs.GetComp[gfx.Particles](r.e.World(), r.tool.effect)
+func (r *toolRig) emitter() *gfx.ParticleEmitter {
+	return ecs.GetComp[gfx.ParticleEmitter](r.e.World(), r.tool.effect)
 }
 
 // fx returns the effect the preview entity plays.
@@ -272,11 +272,11 @@ func TestOpenFileAndPickers(t *testing.T) {
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
 		}
-		if h := ecs.GetComp[gfx.Particles](e.World(), tool.effect).Effect; particles.EffectStoreOf(e.Assets()).Ready(h) {
+		if h := ecs.GetComp[gfx.ParticleEmitter](e.World(), tool.effect).Effect; particles.EffectStoreOf(e.Assets()).Ready(h) {
 			break
 		}
 	}
-	fx := particles.EffectStoreOf(e.Assets()).Get(ecs.GetComp[gfx.Particles](e.World(), tool.effect).Effect)
+	fx := particles.EffectStoreOf(e.Assets()).Get(ecs.GetComp[gfx.ParticleEmitter](e.World(), tool.effect).Effect)
 	if fx.Emitters[0].Rate != 10 || fx.Emitters[0].Max != 8 || fx.Emitters[0].SpriteRef == (gfx.SpriteHandle{}) {
 		t.Errorf("effect = %+v", *fx)
 	}

@@ -500,7 +500,7 @@ func (r *Rooms) roomBounds() gfx.Rect {
 	return bounds
 }
 
-// findSpawn looks for a room:Spawn named name, then for a Tiled object of
+// findSpawn looks for a SpawnPoint named name, then for a Tiled object of
 // that name in the current room's maps.
 func (r *Rooms) findSpawn(name string) (gfx.Vec2, bool) {
 	for _, c := range r.spawns.Each() {

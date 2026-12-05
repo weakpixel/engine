@@ -4,7 +4,6 @@
   "package": "github.com/weakpixel/engine/hierarchy",
   "components": [
     {
-      "group": "hierarchy",
       "name": "Parent",
       "doc": "Parent attaches its entity to Entity. The entity also needs a\ngfx.Transform: the [System] overwrites it each tick with the world\ntransform computed from the parent chain, so a serialized Transform of a\nchild is derived data. Use [Attach] from code.",
       "goType": "github.com/weakpixel/engine/hierarchy.Parent",

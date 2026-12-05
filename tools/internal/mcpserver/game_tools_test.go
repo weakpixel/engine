@@ -73,7 +73,7 @@ func TestDocWriteGame(t *testing.T) {
 	dir, s, _, f := fakeProject(t)
 	before := readAsset(t, dir, levelA)
 
-	mustCall(t, s, "place_object", `{"path":"`+levelA+`","class":"demo:Crate","x":1,"y":2,"id":"fine"}`)
+	mustCall(t, s, "place_object", `{"path":"`+levelA+`","class":"demo.Crate","x":1,"y":2,"id":"fine"}`)
 	after := readAsset(t, dir, levelA)
 	if docs := f.documents(); len(docs) != 1 || docs[0] != after {
 		t.Fatalf("the game got %d documents, the last equal to the file: %v", len(docs), len(docs) == 1 && docs[0] == after)
@@ -81,14 +81,14 @@ func TestDocWriteGame(t *testing.T) {
 
 	f.reply = func(m map[string]any) []any {
 		if m["type"] == "document" && strings.Contains(m["text"].(string), "bad-one") {
-			return []any{map[string]any{"type": "applied", "error": `object "bad-one": component demo:Health: HP must not be negative`}}
+			return []any{map[string]any{"type": "applied", "error": `object "bad-one": component demo.Health: HP must not be negative`}}
 		}
 		return nil
 	}
 	// The scripted game answers both: the stock "applied" first, then the error.
 	f.cl.mu.Lock()
 	f.cl.mu.Unlock()
-	msg := mustFail(t, s, "place_object", `{"path":"`+levelA+`","class":"demo:Crate","x":1,"y":2,"id":"bad-one"}`)
+	msg := mustFail(t, s, "place_object", `{"path":"`+levelA+`","class":"demo.Crate","x":1,"y":2,"id":"bad-one"}`)
 	mustContain(t, msg, `object "bad-one"`)
 	mustContain(t, msg, "HP must not be negative")
 	if got := readAsset(t, dir, levelA); got != after {
@@ -107,7 +107,7 @@ func TestDocWriteGame(t *testing.T) {
 // written; the watcher tells the game.
 func TestDocWriteOtherFile(t *testing.T) {
 	_, s, _, f := fakeProject(t)
-	mustCall(t, s, "set_field", `{"path":"global/prefabs/crate.prefab.json","id":"crate","component":"demo:Health","field":["HP"],"value":9}`)
+	mustCall(t, s, "set_field", `{"path":"global/prefabs/crate.prefab.json","id":"crate","component":"demo.Health","field":["HP"],"value":9}`)
 	if docs := f.documents(); len(docs) != 0 {
 		t.Errorf("the game got a document for another file: %v", docs)
 	}
@@ -129,14 +129,14 @@ func TestViewportEvents(t *testing.T) {
 		t.Fatalf("timed out waiting for %s; log: %+v", what, logs)
 	}
 	flat := func() string { return strings.Join(strings.Fields(readAsset(t, dir, levelA)), "") }
-	f.cl.handle([]byte(`{"type":"edit","id":"left","component":"gfx:Transform","json":{"Pos":{"X":99,"Y":20}},"override":true}`))
+	f.cl.handle([]byte(`{"type":"edit","id":"left","component":"Transform","json":{"Pos":{"X":99,"Y":20}},"override":true}`))
 	waitFor("the edit", func() bool { return strings.Contains(flat(), `"X":99`) })
 
-	f.cl.handle([]byte(`{"type":"create","object":{"id":"dropped","group":"demo","class":"Crate","components":{"gfx:Transform":{"Pos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}},"demo:Health":{"HP":1,"Kind":0}}}}`))
+	f.cl.handle([]byte(`{"type":"create","object":{"id":"dropped","group":"demo","class":"Crate","components":{"Transform":{"Pos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}},"demo.Health":{"HP":1,"Kind":0}}}}`))
 	waitFor("the object", func() bool { return strings.Contains(readAsset(t, dir, levelA), `"dropped"`) })
 
 	// An override reverted in the window ({}) is removed from the file.
-	f.cl.handle([]byte(`{"type":"edit","id":"left","component":"gfx:Transform","json":{},"override":true}`))
+	f.cl.handle([]byte(`{"type":"edit","id":"left","component":"Transform","json":{},"override":true}`))
 	waitFor("the revert", func() bool { return !strings.Contains(flat(), `"X":99`) })
 
 	final := readAsset(t, dir, levelA)

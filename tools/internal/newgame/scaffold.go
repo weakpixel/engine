@@ -31,7 +31,6 @@ var renames = map[string]string{"gitignore": ".gitignore"}
 // templateData is what the .tmpl files see.
 type templateData struct {
 	Module       string // module path
-	Name         string // Game Object group
 	Title        string // window title and README heading
 	Version      string // engine version in require
 	ECSVersion   string // ECS version in require, or "" (go mod tidy adds it)
@@ -45,7 +44,6 @@ type templateData struct {
 func render(o Options) (map[string][]byte, error) {
 	data := templateData{
 		Module:       o.Module,
-		Name:         o.Name,
 		Title:        o.title,
 		Version:      o.version,
 		ECSVersion:   o.ecsVersion,

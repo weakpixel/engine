@@ -11,9 +11,9 @@ Plain-data components. No Ebiten import, so they serialize and tools never compi
 | `Label` | screen | `LabelExtract` | yes (object `Text`) |
 | `DebugShape` | world | `DebugExtract` | no |
 | `SoundEmitter` | world (pans by `Transform`) | `sound.AudioSystem` (plays it) | yes (object `SoundSource`) |
-| `Particles` | world | `particles.System` (simulates), `particles.Extract` (draws) | yes (object `ParticleSource`) |
+| `ParticleEmitter` | world | `particles.System` (simulates), `particles.Extract` (draws) | yes (object `ParticleSource`) |
 | `PlayerSlot` | | game systems (read input) | standalone component |
-| `Unscaled` | | `anim.AnimationSystem`, `particles.System` (keep real time) | standalone component |
+| `UnscaledTime` | | `anim.AnimationSystem`, `particles.System` (keep real time) | standalone component |
 
 ```go
 e := ecs.NewEntity2(w,
@@ -34,7 +34,7 @@ e := ecs.NewEntity2(w,
 | `Sprite.Aux` | no second image: the shader's `imageSrc1` is transparent |
 | `SoundEmitter.Volume` | 1 (negative is silent) |
 | `SoundEmitter.Bus` | `sound.BusSFX` |
-| `Particles` fields | zero values: see [particles.md](particles.md#the-component); the effect itself has defaults per key, see [the effect file](particles.md#the-effect-file) |
+| `ParticleEmitter` fields | zero values: see [particles.md](particles.md#the-component); the effect itself has defaults per key, see [the effect file](particles.md#the-effect-file) |
 | `Animator.Speed` | 1 (negative also means 1) |
 | `Camera.Zoom` | 1 |
 
@@ -106,7 +106,7 @@ box := ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 260}}, gfx.Screen
 ecs.GetComp[gfx.ScreenNineSlice](w, box).NineSlice.Size.X = 200
 ```
 
-`ScreenNineSlice{NineSlice: ns}` is the same in screen space (HUD, UI): `Transform.Pos` is in logical screen pixels, the camera is ignored and there is no culling. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept; a panel with a zero `Size` has nothing to add, so grow `NineSliceExtract.Margin` for those. The `gfx:Panel` object (`Transform`, `NineSlice`) places one in a level; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
+`ScreenNineSlice{NineSlice: ns}` is the same in screen space (HUD, UI): `Transform.Pos` is in logical screen pixels, the camera is ignored and there is no culling. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept; a panel with a zero `Size` has nothing to add, so grow `NineSliceExtract.Margin` for those. The `Panel` object (`Transform`, `NineSlice`) places one in a level; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
 
 ## Label
 
@@ -133,10 +133,10 @@ an := gfx.Animator{Clip: anim.LoadClip(sc, "chars/player.aseprite.json#run"), Sp
 
 `Time`, `Frame`, `Done` are written by the system. Restart a clip: set `Clip`, zero `Time`, `Frame`, `Done`. See [animation.md](animation.md).
 
-## Unscaled
+## UnscaledTime
 
 ```go
-ecs.SetComp(w, cursor, gfx.Unscaled{})
+ecs.SetComp(w, cursor, gfx.UnscaledTime{})
 ```
 
 A marker without fields: the entity's sprite clip and particles keep real time while the game's [time scale](engine.md#time) slows down or stops, for the animations of a pause menu.
@@ -149,11 +149,11 @@ em := gfx.SoundEmitter{Sound: sound.LoadSound(sc, "sfx/waterfall.ogg"), Loop: tr
 
 One-shot (`Loop` off) plays once and sets `Done`, and keeps playing if the entity dies; a looping emitter plays while the entity has it. `Voice` and `Done` are written by the system. See [audio.md](audio.md#soundemitter).
 
-## Particles
+## ParticleEmitter
 
 ```go
 fx := particles.LoadEffect(sc, "global/fx/sparks.fx.json")
-p := gfx.Particles{Effect: fx, Layer: 5}
+p := gfx.ParticleEmitter{Effect: fx, Layer: 5}
 ```
 
 Plays a particle effect (a `*.fx.json` asset) at the entity: spawns, moves and fades particles; the particles are pool entries, not entities. See [particles.md](particles.md).
@@ -164,15 +164,15 @@ Plays a particle effect (a `*.fx.json` asset) at the entity: spawns, moves and f
 
 ## Collision components
 
-Package `collision` (GOD group `collision`) has `collision:Collider`: a rect, circle or anim-body shape with the layers it is on and the layers it reacts to. See [collision.md](collision.md#collider).
+Package `collision` (GOD group `collision`) has `Collider`: a rect, circle or anim-body shape with the layers it is on and the layers it reacts to. See [collision.md](collision.md#collider).
 
 ## Room components
 
-Package `room` (GOD group `room`) has its own components: `room:Exit`, `room:Spawn` and the tag `room:Traveler`. See [rooms.md](rooms.md#exits-spawns-and-travelers).
+Package `room` has its own components (`room.Exit`, `room.Spawn`, `room.Traveler` in Go): `RoomExit`, `SpawnPoint` and the tag `RoomTraveler`. See [rooms.md](rooms.md#exits-spawns-and-travelers).
 
 ## Speech components
 
-Package `speech` (GOD group `speech`) has `speech:Speaker` (an entity that speaks with `Say`) and `speech:DialogueBox` (an entity that plays a dialogue file), with the objects `speech:Talker` and `speech:Box`. See [speech.md](speech.md).
+Package `speech` has `SpeechVoice` (`speech.Speaker` in Go) (an entity that speaks with `Say`) and `DialogueBox` (an entity that plays a dialogue file), with the objects `Talker` and `SpeechBox`. See [speech.md](speech.md).
 
 ## Value types
 

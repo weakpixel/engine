@@ -11,7 +11,7 @@
 //	}
 //
 // A prefab file may hold several objects: a root plus parts attached to it
-// with hierarchy:Parent. [Prefab.Spawn] returns the root and
+// with Parent. [Prefab.Spawn] returns the root and
 // [Prefab.SpawnAll] every entity. The base of a variant prefab and the
 // prefabs a prefab nests are dependencies, so such a prefab is Ready only
 // after them, reloads with them, and a cycle fails the prefab that closes
@@ -175,11 +175,11 @@ func (l *loader) Finish(ctx *asset.FinishContext, s *spec) (Prefab, error) {
 }
 
 // parentComponent is the component that attaches a part to its parent.
-const parentComponent = "hierarchy:Parent"
+const parentComponent = "Parent"
 
 // checkAttached enforces the engine's rule for prefabs with several
 // objects: every object other than the root reaches the root through
-// hierarchy:Parent (directly or through other objects), so deleting the
+// Parent (directly or through other objects), so deleting the
 // root deletes the group. It reads the JSON of each object's Parent.
 func checkAttached(p *god.Prefab) error {
 	ids := p.Parts()

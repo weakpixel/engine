@@ -10,12 +10,12 @@ import (
 	"github.com/weakpixel/engine/gfx"
 )
 
-// transformX is the live Pos.X of gfx:Transform in an "entities" entry.
+// transformX is the live Pos.X of Transform in an "entities" entry.
 func transformX(t *testing.T, ent map[string]any) float64 {
 	t.Helper()
-	tr, ok := ent["components"].(map[string]any)["gfx:Transform"].(map[string]any)
+	tr, ok := ent["components"].(map[string]any)["Transform"].(map[string]any)
 	if !ok {
-		t.Fatalf("no gfx:Transform in %v", ent)
+		t.Fatalf("no Transform in %v", ent)
 	}
 	return tr["Pos"].(map[string]any)["X"].(float64)
 }
@@ -43,14 +43,14 @@ func TestInspect(t *testing.T) {
 		t.Fatalf("inspect = %v", got[0])
 	}
 	a := ents[0].(map[string]any)
-	if a["id"] != "a" || transformX(t, a) != 1 || a["components"].(map[string]any)["gfx:Sprite"] == nil {
+	if a["id"] != "a" || transformX(t, a) != 1 || a["components"].(map[string]any)["Sprite"] == nil {
 		t.Errorf("a = %v", a)
 	}
 	if !strings.Contains(a["entity"].(string), ".") {
 		t.Errorf("entity name %v", a["entity"])
 	}
 
-	f.recv(`{"type":"inspect","ids":["b","nope"],"components":["gfx:Transform"]}`)
+	f.recv(`{"type":"inspect","ids":["b","nope"],"components":["Transform"]}`)
 	got = f.host.take("entities")
 	ents = got[0]["entities"].([]any)
 	b := ents[0].(map[string]any)
@@ -61,7 +61,7 @@ func TestInspect(t *testing.T) {
 		t.Errorf("missing = %v", got[0]["missing"])
 	}
 
-	f.recv(`{"type":"inspect","all":true,"components":["gfx:Transform"]}`)
+	f.recv(`{"type":"inspect","all":true,"components":["Transform"]}`)
 	ents = f.host.take("entities")[0]["entities"].([]any)
 	found := false
 	for _, e := range ents {

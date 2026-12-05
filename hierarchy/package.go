@@ -1,5 +1,3 @@
-// +game:group:name=hierarchy
-//
 // Package hierarchy attaches entities to a parent. A child holds one
 // component, [Parent], with the parent entity and a [Local] offset; the
 // [System] writes the child's world gfx.Transform and, by default, its draw

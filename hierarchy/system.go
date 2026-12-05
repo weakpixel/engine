@@ -36,7 +36,7 @@ type System struct {
 	sprites    ecs.View1[gfx.Sprite]
 	nineSlices ecs.View1[gfx.NineSlice]
 	labels     ecs.View1[gfx.Label]
-	particles  ecs.View1[gfx.Particles]
+	particles  ecs.View1[gfx.ParticleEmitter]
 	dead       []ecs.Entity // reused; entities to delete after the loop
 	chain      [MaxDepth]*Parent
 }
@@ -51,7 +51,7 @@ func NewSystem(w *ecs.World) *System {
 		sprites:    ecs.NewView1[gfx.Sprite](w),
 		nineSlices: ecs.NewView1[gfx.NineSlice](w),
 		labels:     ecs.NewView1[gfx.Label](w),
-		particles:  ecs.NewView1[gfx.Particles](w),
+		particles:  ecs.NewView1[gfx.ParticleEmitter](w),
 	}
 }
 
@@ -151,7 +151,7 @@ func (s *System) writeLayers(e ecs.Entity, n int) {
 }
 
 // drawnLayer returns the layer of e's first drawn component: Sprite, then
-// NineSlice, Label, Particles.
+// NineSlice, Label, ParticleEmitter.
 func (s *System) drawnLayer(e ecs.Entity) (int16, bool) {
 	if sp := s.sprites.GetOrNil(e); sp != nil {
 		return sp.Layer, true

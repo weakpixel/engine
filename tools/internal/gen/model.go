@@ -66,15 +66,12 @@ type ComponentInfo struct {
 	Pos    token.Pos
 	Type   *types.Named
 
-	Group, Name string // identity, see componentIdentity
-	// ExplicitGroup is false when Group fell back to the import path; such a
-	// component may not be used by an object (checkComponentGroup).
-	ExplicitGroup bool
-	Doc           string // doc comment of the type
-	GoType        string // "importpath.Type"
+	Group, Name string // identity, see componentIdentity; Group is "" for none
+	Doc         string // doc comment of the type
+	GoType      string // "importpath.Type"
 }
 
-// Key returns the component key "group:name".
+// Key returns the component key: Name, or "Group.Name".
 func (c *ComponentInfo) Key() string { return god.ComponentKey(c.Group, c.Name) }
 
 func (c Component) PathString() string {

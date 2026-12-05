@@ -168,7 +168,7 @@ func (r *behaviorRunner) handle(ctx *game.Context, self, other ecs.Entity, pick 
 // Spawn called) the first time the entity runs a script, its parameters
 // rebuilt after a reload. It returns nil while the script is not compiled.
 func (r *behaviorRunner) instanceOf(ctx *game.Context, e ecs.Entity, b *Behavior) *instance {
-	s := r.rt.behaviorScript(ctx, b.Script)
+	s := r.rt.behaviorScript(ctx, b.File)
 	if s == nil || s.mod == nil {
 		return nil
 	}

@@ -105,7 +105,7 @@ func (fs *funcState) ident(id *ast.Ident, dst int) {
 				return
 			}
 		}
-		fs.c.d.errorf(id.Pos(), "undefined: %s", id.Name)
+		fs.c.d.errorf(id.Pos(), "undefined: %s%s", id.Name, fs.c.rootHint(id.Name))
 		return
 	}
 	switch sym.kind {
@@ -123,7 +123,7 @@ func (fs *funcState) ident(id *ast.Ident, dst int) {
 }
 
 // selector compiles ns.Name (a host function, type or global; ns may be
-// nested, as in comp.gfx.Transform) or x.f (a field).
+// nested, as in comp.Transform) or x.f (a field).
 func (fs *funcState) selector(e *ast.SelectorExpr, dst int) {
 	if ns := fs.namespaceOf(e); ns != "" {
 		full := ns + "." + e.Sel.Name

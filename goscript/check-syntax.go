@@ -248,7 +248,7 @@ func isTypeName(t ast.Expr) bool {
 	case *ast.Ident:
 		return true
 	case *ast.SelectorExpr:
-		return isTypeName(t.X) // ns.T or nested, comp.gfx.Transform
+		return isTypeName(t.X) // ns.T or nested, comp.Transform
 	}
 	return false
 }

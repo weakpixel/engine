@@ -33,7 +33,7 @@ const Version = 0
 type Emitter struct {
 	// Name labels the emitter in tools; the simulation ignores it.
 	Name string
-	// Layer is added to gfx.Particles.Layer when the emitter's particles
+	// Layer is added to gfx.ParticleEmitter.Layer when the emitter's particles
 	// are drawn, so one effect can put smoke behind sparks. Emitters with
 	// equal layers draw in file order, the first below.
 	Layer int16

@@ -12,7 +12,7 @@ import (
 //
 // The System resolves every tick instead of caching, so a value c does not
 // override follows the effect file at once, hot reloads included.
-func Resolve(eff *EffectEmitter, c *gfx.Particles) fxfile.Emitter {
+func Resolve(eff *EffectEmitter, c *gfx.ParticleEmitter) fxfile.Emitter {
 	e := eff.Emitter
 	set(&e.Params, c.Params)
 	set(&e.Blend, c.Blend)
@@ -53,7 +53,7 @@ func set[T any](dst, o *T) {
 
 // SpriteOf returns the particle image of c: its Sprite override when set,
 // else the effect's.
-func SpriteOf(eff *EffectEmitter, c *gfx.Particles) gfx.SpriteHandle {
+func SpriteOf(eff *EffectEmitter, c *gfx.ParticleEmitter) gfx.SpriteHandle {
 	if c.Sprite != (gfx.SpriteHandle{}) {
 		return c.Sprite
 	}
@@ -62,7 +62,7 @@ func SpriteOf(eff *EffectEmitter, c *gfx.Particles) gfx.SpriteHandle {
 
 // ShaderOf returns the shader of c: its Shader override when set, else the
 // effect's.
-func ShaderOf(eff *EffectEmitter, c *gfx.Particles) gfx.ShaderHandle {
+func ShaderOf(eff *EffectEmitter, c *gfx.ParticleEmitter) gfx.ShaderHandle {
 	if c.Shader != (gfx.ShaderHandle{}) {
 		return c.Shader
 	}

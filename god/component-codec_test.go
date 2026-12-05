@@ -30,7 +30,7 @@ func followComponent() Component {
 	}
 }
 
-// registerRefSchema registers "ref:Unit" {Name, ?Follow}.
+// registerRefSchema registers "ref.Unit" {Name, ?Follow}.
 func registerRefSchema(t *testing.T) {
 	t.Helper()
 	follow := followComponent()
@@ -121,9 +121,9 @@ func TestEncodeComponent(t *testing.T) {
 }
 
 const refDoc = `{"objects":[` +
-	`{"id":"a","group":"ref","class":"Unit","components":{"t:Name":{"Name":"a"},"t:Follow":{"Target":"b","Speed":1}}},` +
-	`{"id":"b","group":"ref","class":"Unit","components":{"t:Name":{"Name":"b"},"t:Follow":{"Target":"b","Speed":2}}},` +
-	`{"group":"ref","class":"Unit","components":{"t:Name":{"Name":"c"},"t:Follow":{"Target":null,"Speed":3}}}]}`
+	`{"id":"a","group":"ref","class":"Unit","components":{"t.Name":{"Name":"a"},"t.Follow":{"Target":"b","Speed":1}}},` +
+	`{"id":"b","group":"ref","class":"Unit","components":{"t.Name":{"Name":"b"},"t.Follow":{"Target":"b","Speed":2}}},` +
+	`{"group":"ref","class":"Unit","components":{"t.Name":{"Name":"c"},"t.Follow":{"Target":null,"Speed":3}}}]}`
 
 func TestDeserializeRefs(t *testing.T) {
 	registerRefSchema(t)
@@ -163,12 +163,12 @@ func TestDeserializeRefErrors(t *testing.T) {
 		if id != "" {
 			idPart = `"id":"` + id + `",`
 		}
-		return `{` + idPart + `"group":"ref","class":"Unit","components":{"t:Name":{"Name":"x"},"t:Follow":{"Target":` + target + `,"Speed":1}}}`
+		return `{` + idPart + `"group":"ref","class":"Unit","components":{"t.Name":{"Name":"x"},"t.Follow":{"Target":` + target + `,"Speed":1}}}`
 	}
 	for _, tc := range []struct{ name, doc, want string }{
-		{"unknown id", `{"objects":[` + unit("a", `"zz"`) + `]}`, `objects[0]: component t:Follow: $.Target: unknown object id "zz"`},
+		{"unknown id", `{"objects":[` + unit("a", `"zz"`) + `]}`, `objects[0]: component t.Follow: $.Target: unknown object id "zz"`},
 		{"duplicate id", `{"objects":[` + unit("a", "null") + `,` + unit("a", "null") + `]}`, `objects[1]: duplicate id "a" (first used by objects[0])`},
-		{"later object fails", `{"objects":[` + unit("a", `"a"`) + `,` + unit("b", `"nope"`) + `]}`, `objects[1]: component t:Follow`},
+		{"later object fails", `{"objects":[` + unit("a", `"a"`) + `,` + unit("b", `"nope"`) + `]}`, `objects[1]: component t.Follow`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := ecs.NewWorld()
@@ -203,9 +203,9 @@ func TestSerializeRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `{"objects":[` +
-		`{"id":"a","group":"ref","class":"Unit","components":{"t:Follow":{"Speed":1,"Target":"b"},"t:Name":{"Name":"a"}}},` +
-		`{"id":"b","group":"ref","class":"Unit","components":{"t:Follow":{"Speed":2,"Target":"b"},"t:Name":{"Name":"b"}}},` +
-		`{"group":"ref","class":"Unit","components":{"t:Follow":{"Speed":3},"t:Name":{"Name":"c"}}}]}`
+		`{"id":"a","group":"ref","class":"Unit","components":{"t.Follow":{"Speed":1,"Target":"b"},"t.Name":{"Name":"a"}}},` +
+		`{"id":"b","group":"ref","class":"Unit","components":{"t.Follow":{"Speed":2,"Target":"b"},"t.Name":{"Name":"b"}}},` +
+		`{"group":"ref","class":"Unit","components":{"t.Follow":{"Speed":3},"t.Name":{"Name":"c"}}}]}`
 	if buf.String() != want {
 		t.Fatalf("Serialize =\n%s\nwant\n%s", buf.String(), want)
 	}

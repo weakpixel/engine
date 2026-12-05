@@ -28,7 +28,7 @@ const (
 	// entity and a sprite among them, which BehaviorPrefab runs; the level
 	// does not place it.
 	Script = "global/scripts/wander.gs"
-	// BehaviorPrefab is a prefab with a script:Behavior that overrides one
+	// BehaviorPrefab is a prefab with a Script that overrides one
 	// parameter of Script.
 	BehaviorPrefab = "global/prefabs/wanderer.prefab.json"
 )
@@ -73,31 +73,29 @@ const level = `{
   "objects": [
     {
       "id": "guard",
-      "group": "gfx",
       "class": "AnimatedVisual",
       "components": {
-        "gfx:Transform": {"Pos": {"X": 24, "Y": 40}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-        "gfx:Sprite": {"Layer": 2, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
-        "gfx:Animator": {"Clip": "global/hero/hero.anim.json#idle", "Speed": 1}
+        "Transform": {"Pos": {"X": 24, "Y": 40}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+        "Sprite": {"Layer": 2, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
+        "Animator": {"Clip": "global/hero/hero.anim.json#idle", "Speed": 1}
       }
     },
     {
       "id": "villager-left",
       "prefab": "global/prefabs/villager.prefab.json",
-      "components": {"gfx:Transform": {"Pos": {"X": 48, "Y": 40}}}
+      "components": {"Transform": {"Pos": {"X": 48, "Y": 40}}}
     },
     {
       "id": "villager-right",
       "prefab": "global/prefabs/villager.prefab.json",
-      "components": {"gfx:Transform": {"Pos": {"X": 72, "Y": 40}}, "gfx:Sprite": {"FlipX": true}}
+      "components": {"Transform": {"Pos": {"X": 72, "Y": 40}}, "Sprite": {"FlipX": true}}
     },
     {
       "id": "crate",
-      "group": "gfx",
       "class": "Visual",
       "components": {
-        "gfx:Transform": {"Pos": {"X": 8, "Y": 56}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-        "gfx:Sprite": {"ID": "temple/temple.png", "Layer": 1, "Origin": {"X": 0, "Y": 0}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false}
+        "Transform": {"Pos": {"X": 8, "Y": 56}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+        "Sprite": {"ID": "temple/temple.png", "Layer": 1, "Origin": {"X": 0, "Y": 0}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false}
       }
     }
   ]
@@ -109,12 +107,11 @@ const prefab = `{
   "objects": [
     {
       "id": "villager",
-      "group": "gfx",
       "class": "AnimatedVisual",
       "components": {
-        "gfx:Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-        "gfx:Sprite": {"Layer": 4, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
-        "gfx:Animator": {"Clip": "global/hero/hero.anim.json#idle", "Speed": 1}
+        "Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+        "Sprite": {"Layer": 4, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
+        "Animator": {"Clip": "global/hero/hero.anim.json#idle", "Speed": 1}
       }
     }
   ]
@@ -132,7 +129,7 @@ var Leader Entity // +script:param label="Follow"
 var Badge Sprite
 
 func Update(self, dt) {
-	self.gfx.Transform.Pos.X += Speed * dt
+	self.Transform.Pos.X += Speed * dt
 }
 `
 
@@ -141,12 +138,11 @@ const wandererPrefab = `{
   "objects": [
     {
       "id": "wanderer",
-      "group": "gfx",
       "class": "Visual",
       "components": {
-        "gfx:Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-        "gfx:Sprite": {"ID": "temple/temple.png", "Layer": 4},
-        "script:Behavior": {"Script": "global/scripts/wander.gs", "Params": {"Speed": 60}}
+        "Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+        "Sprite": {"ID": "temple/temple.png", "Layer": 4},
+        "Script": {"File": "global/scripts/wander.gs", "Params": {"Speed": 60}}
       }
     }
   ]

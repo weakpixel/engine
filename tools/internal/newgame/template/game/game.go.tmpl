@@ -1,5 +1,3 @@
-// +game:group:name={{.Name}}
-//
 // Package game is the game: its components and Game Objects, its systems and
 // its input actions. The main package only opens a window around it, and the
 // editor build (editor.go) runs the same systems inside the VSCode level
@@ -18,7 +16,7 @@ import (
 )
 
 // go generate writes zz__gen.go (the typed views of the Game Objects in
-// components.go) and the GOD file god/{{.Name}}.god.json, which the level
+// components.go) and the GOD file god/game.god.json, which the level
 // editor reads.
 //go:generate go tool wpix gen
 

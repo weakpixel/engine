@@ -15,7 +15,7 @@ const (
 	// Dynamic bodies are moved by gravity, their Velocity and contacts.
 	Dynamic BodyKind = iota
 	// Kinematic bodies move only by their Velocity (set by code, or by
-	// [Follow]): they push dynamic bodies, carry the ones that stand on them
+	// [KinematicTarget]): they push dynamic bodies, carry the ones that stand on them
 	// and are never pushed. They pass through statics and each other.
 	Kinematic
 )
@@ -27,7 +27,7 @@ const (
 // A zero Body is a dynamic body of mass 1 without gravity: falling bodies
 // set GravityScale to 1. The editor writes GravityScale 1 for a new Body.
 //
-// +game:component
+// +game:component:name=PhysicsBody
 type Body struct {
 	// Kind is Dynamic (0) or Kinematic.
 	Kind BodyKind
@@ -72,12 +72,12 @@ type Velocity struct {
 	Vel gfx.Vec2
 }
 
-// Touching reports what a body or a [MoveAndSlide] mover touches: physics
+// Contacts reports what a body or a [MoveAndSlide] mover touches: physics
 // writes it every tick for bodies that have it, MoveAndSlide on every call.
 // It is runtime state, never serialized.
 //
 // +game:component
-type Touching struct {
+type Contacts struct {
 	// OnGround is set while the entity stands on something.
 	//
 	// +game:runtime
@@ -110,7 +110,7 @@ type Touching struct {
 // sqrt(a * b), the surface velocity is this side's SurfaceVel minus the
 // other's.
 //
-// +game:component
+// +game:component:name=PhysicsMaterial
 type Material struct {
 	// Bounce is the restitution: 0 does not bounce, 1 keeps the speed, more
 	// than 1 adds to it (a trampoline).

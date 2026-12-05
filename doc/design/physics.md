@@ -54,11 +54,11 @@ Decisions:
   Game code that writes `Velocity` every tick then walks on a moving platform as on solid ground, and leaving it keeps the platform's momentum.
   A stack on a kinematic body shares its frame: `carrierOf` follows the grounds down the stack (at most 8 bodies, which also ends a cycle) to the kinematic body, so the bodies in it keep their relative velocities when the platform changes speed.
   Riders on dynamic bodies no platform carries use friction instead: zeroing a dynamic carrier's velocity in the contact would break momentum exchange in stacks.
-  `MoveAndSlide` movers are carried from their `Touching.Ground`, as the last move wrote it, by the step of the body they stand on.
+  `MoveAndSlide` movers are carried from their `Contacts.Ground`, as the last move wrote it, by the step of the body they stand on.
 - **No per-body resolver**: a contact has two sides, and mixed resolvers in one pile do not converge.
   `Material`, `MoveAndSlide` and `PreSolve` cover per-object behavior; `Config.Resolver` replaces the solver for the whole World.
-- **`Follow` instead of tweening positions**: tweens run after physics, so a tweened position is a teleport.
-  `Follow` turns the tween's target into a velocity at the start of the tick.
+- **`KinematicTarget` instead of tweening positions**: tweens run after physics, so a tweened position is a teleport.
+  `KinematicTarget` turns the tween's target into a velocity at the start of the tick.
 - **`MoveAndSlide` is axis-separated and reads the Space only.**
   It is what character controllers in pixel-art games use (X then Y, stop flush), it works with detection alone, and it never touches the Space's proxies.
   It reads the candidates from the Space with a 16 unit margin and tests the current bounds of non-static colliders, because bodies move after detection.

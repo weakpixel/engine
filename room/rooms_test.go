@@ -22,20 +22,20 @@ import (
 	"github.com/weakpixel/engine/input"
 )
 
-// transform is a gfx:Transform document at (x, y).
+// transform is a Transform document at (x, y).
 func transform(x, y float32) string {
-	return fmt.Sprintf(`"gfx:Transform":{"Pos":{"X":%v,"Y":%v},"Rot":0,"Scale":{"X":1,"Y":1}}`, x, y)
+	return fmt.Sprintf(`"Transform":{"Pos":{"X":%v,"Y":%v},"Rot":0,"Scale":{"X":1,"Y":1}}`, x, y)
 }
 
-// exitDoc is a room:ExitArea at (x, y), 10 by 10, to target/spawn.
+// exitDoc is a ExitArea at (x, y), 10 by 10, to target/spawn.
 func exitDoc(x, y float32, target, spawn string, trigger ExitTrigger, action string) string {
-	return fmt.Sprintf(`{"group":"room","class":"ExitArea","components":{%s,"room:Exit":{"Target":%q,"Spawn":%q,"Size":{"X":10,"Y":10},"Trigger":%d,"Action":%q,"Transition":""}}}`,
+	return fmt.Sprintf(`{"class":"ExitArea","components":{%s,"RoomExit":{"Target":%q,"Spawn":%q,"Size":{"X":10,"Y":10},"Trigger":%d,"Action":%q,"Transition":""}}}`,
 		transform(x, y), target, spawn, trigger, action)
 }
 
-// spawnDoc is a room:SpawnPoint named name at (x, y).
+// spawnDoc is a SpawnPoint named name at (x, y).
 func spawnDoc(x, y float32, name string) string {
-	return fmt.Sprintf(`{"group":"room","class":"SpawnPoint","components":{%s,"room:Spawn":{"Name":%q}}}`, transform(x, y), name)
+	return fmt.Sprintf(`{"class":"SpawnPoint","components":{%s,"SpawnPoint":{"Name":%q}}}`, transform(x, y), name)
 }
 
 func level(objects ...string) *fstest.MapFile {
@@ -76,7 +76,7 @@ func roomFiles(t *testing.T) fstest.MapFS {
 		"b/t.tsj":                  {Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":1,"tilecount":1}`)},
 		"b/t.png":                  tileset(t),
 		"global/fx/t.kage":         {Data: []byte("//kage:unit pixels\n\npackage main\n\nvar Params vec4\n\nfunc Fragment(dst vec4, src vec2, color vec4) vec4 {\n\treturn imageSrc0At(src) * Params.x\n}\n")},
-		"broken/broken.level.json": {Data: []byte(`{"objects":[{"group":"room","class":"Nope","components":{}}]}`)},
+		"broken/broken.level.json": {Data: []byte(`{"objects":[{"class":"Nope","components":{}}]}`)},
 	}
 }
 
@@ -485,8 +485,8 @@ func TestTransitionOnRealTime(t *testing.T) {
 // level holds them.
 func heroRoom(t *testing.T) fstest.MapFS {
 	prefab := `{"objects":[` +
-		`{"id":"hero","group":"gfx","class":"Visual","components":{"gfx:Transform":{},"gfx:Sprite":{"ID":"h/hero.png"},"room:Traveler":{}}},` +
-		`{"id":"sword","group":"gfx","class":"Visual","components":{"gfx:Transform":{},"gfx:Sprite":{"ID":"h/hero.png"},"hierarchy:Parent":{"Entity":"hero","Local":{"Pos":{"X":5}}}}}]}`
+		`{"id":"hero","class":"Visual","components":{"Transform":{},"Sprite":{"ID":"h/hero.png"},"RoomTraveler":{}}},` +
+		`{"id":"sword","class":"Visual","components":{"Transform":{},"Sprite":{"ID":"h/hero.png"},"Parent":{"Entity":"hero","Local":{"Pos":{"X":5}}}}}]}`
 	return fstest.MapFS{
 		"h/hero.png":         tileset(t),
 		"h/hero.prefab.json": {Data: []byte(prefab)},

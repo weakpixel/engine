@@ -31,10 +31,10 @@ func TestToolPausedParticles(t *testing.T) {
 	update(5)
 	e.ToolTime().Paused = true
 	update(1)
-	live := ecs.GetComp[gfx.Particles](e.World(), ent).Live
+	live := ecs.GetComp[gfx.ParticleEmitter](e.World(), ent).Live
 	first := *e.queue.At(0)
 	update(30)
-	if got := ecs.GetComp[gfx.Particles](e.World(), ent).Live; got != live {
+	if got := ecs.GetComp[gfx.ParticleEmitter](e.World(), ent).Live; got != live {
 		t.Errorf("Live = %d after 30 paused ticks, want %d", got, live)
 	}
 	if got := *e.queue.At(0); got != first {
@@ -42,7 +42,7 @@ func TestToolPausedParticles(t *testing.T) {
 	}
 	e.ToolTime().Paused = false
 	update(5)
-	if got := ecs.GetComp[gfx.Particles](e.World(), ent).Live; got <= live {
+	if got := ecs.GetComp[gfx.ParticleEmitter](e.World(), ent).Live; got <= live {
 		t.Errorf("Live = %d after unfreezing, want more than %d", got, live)
 	}
 }

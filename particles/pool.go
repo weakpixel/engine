@@ -23,7 +23,7 @@ type particle struct {
 // pool is the particle state of one entity: one lane per emitter of its
 // effect.
 type pool struct {
-	// owner is the entity the pool belongs to. A copied gfx.Particles.Pool
+	// owner is the entity the pool belongs to. A copied gfx.ParticleEmitter.Pool
 	// id (a cloned entity) fails the owner check and gets a pool of its own.
 	owner ecs.Entity
 	// seen is set by the System each tick the owner has a ready effect; pools
@@ -89,7 +89,7 @@ func laneSeed(seed uint64, i int) uint64 {
 
 // seedOf returns the random seed of a particle component: Seed, or a value
 // derived from the entity.
-func seedOf(c *gfx.Particles, owner ecs.Entity) uint64 {
+func seedOf(c *gfx.ParticleEmitter, owner ecs.Entity) uint64 {
 	if c.Seed != 0 {
 		return uint64(c.Seed)
 	}

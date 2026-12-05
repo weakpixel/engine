@@ -2,15 +2,12 @@ package god
 
 // SchemaMeta identifies a game object for external systems.
 type SchemaMeta struct {
-	// Group is the group to which the object belongs.
-	Group string `json:"group"`
+	// Group is the group to which the object belongs, "" for none.
+	Group string `json:"group,omitempty"`
 
 	// Class is the class within the group.
 	Class string `json:"class"`
 }
 
-// Key returns the registry key "group:class". Groups may contain ':' (import
-// paths do not, but explicit values are free-form), so splitting uses the last ':'.
-func (m SchemaMeta) Key() string {
-	return m.Group + ":" + m.Class
-}
+// Key returns the registry key: Class, or "Group.Class" (see [ComponentKey]).
+func (m SchemaMeta) Key() string { return ComponentKey(m.Group, m.Class) }

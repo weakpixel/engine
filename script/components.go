@@ -10,13 +10,13 @@ import (
 // calls the script's Spawn(self), Update(self, dt), Despawn(self) and
 // event handlers for it. An entity has at most one behavior.
 //
-// +game:component
+// +game:component:name=Script
 type Behavior struct {
-	// Script is the *.gs file. The zero handle, a missing or a failed
+	// File is the *.gs file. The zero handle, a missing or a failed
 	// script does nothing until a version compiles.
 	//
 	// +game:asset:kind=script
-	Script gfx.ScriptHandle `json:"-"`
+	File gfx.ScriptHandle `json:"-"`
 	// Params overrides the script's parameters (its exported top-level
 	// vars) for this entity, by name: numbers, strings, bools, Vec2 as
 	// {"X": x, "Y": y}, Color as "#rrggbbaa" and asset parameters (Sprite,
@@ -38,15 +38,15 @@ type Behavior struct {
 	inst *instance
 }
 
-// Bag is a data bag: string-keyed, dynamic script data. As a component it
-// holds one entity's data (e.script.Bag in scripts); as a resource,
-// data scripts share (world.script.Bag). In GOD files it is a JSON object
+// Data is a data bag: string-keyed, dynamic script data. As a component it
+// holds one entity's data (e.ScriptData in scripts); as a resource,
+// data scripts share (res.ScriptData). In GOD files it is a JSON object
 // of plain data: numbers, strings, bools, lists and objects, and entities
 // as {"$entity": "<object id>"}, mapped like entity fields.
 //
-// +game:component
+// +game:component:name=ScriptData
 // +game:entityrefs
-type Bag struct {
+type Data struct {
 	dict *goscript.Dict
 	// refs is set when the bag was decoded with entities, which the dict
 	// holds as placeholders until a script reads the bag (the runtime's
@@ -54,14 +54,14 @@ type Bag struct {
 	refs bool
 }
 
-// NewBag returns a bag holding d, or an empty one when d is nil.
-func NewBag(d *goscript.Dict) Bag {
+// NewData returns a bag holding d, or an empty one when d is nil.
+func NewData(d *goscript.Dict) Data {
 	if d == nil {
 		d = goscript.NewDict()
 	}
-	return Bag{dict: d}
+	return Data{dict: d}
 }
 
-// Dict returns the bag's dict, which scripts index. The zero Bag has none
+// Dict returns the bag's dict, which scripts index. The zero Data has none
 // and returns nil.
-func (b Bag) Dict() *goscript.Dict { return b.dict }
+func (b Data) Dict() *goscript.Dict { return b.dict }

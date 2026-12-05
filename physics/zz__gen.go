@@ -8,53 +8,53 @@ import (
 )
 
 var (
-	CID_Body     = ecs.RegisterComp[Body]()
-	CID_Follow   = ecs.RegisterComp[Follow]()
-	CID_Material = ecs.RegisterComp[Material]()
-	CID_Touching = ecs.RegisterComp[Touching]()
-	CID_Velocity = ecs.RegisterComp[Velocity]()
+	CID_Body            = ecs.RegisterComp[Body]()
+	CID_Contacts        = ecs.RegisterComp[Contacts]()
+	CID_KinematicTarget = ecs.RegisterComp[KinematicTarget]()
+	CID_Material        = ecs.RegisterComp[Material]()
+	CID_Velocity        = ecs.RegisterComp[Velocity]()
 )
 
 func init() {
 	s0 := god.MustParseSchema(`{"type":"object","properties":{"Damping":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"DropThrough":{"type":"boolean"},"GravityScale":{"type":"number","format":"float","default":1},"Kind":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"Dynamic"},{"value":1,"name":"Kinematic"}]},"LockX":{"type":"boolean"},"LockY":{"type":"boolean"},"Mass":{"type":"number","format":"float","default":1},"MaxSpeed":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "physics",
-		Name:      "Body",
+		Group:     "",
+		Name:      "PhysicsBody",
 		GoType:    "github.com/weakpixel/engine/physics.Body",
 		RuntimeID: CID_Body,
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Body](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Target":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Ground":{"type":"string","format":"entity","nullable":true,"x-runtime":true},"GroundNormal":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true},"OnCeiling":{"type":"boolean","x-runtime":true},"OnGround":{"type":"boolean","x-runtime":true},"OnWall":{"type":"integer","format":"int32","minimum":-128,"maximum":127,"x-runtime":true}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "physics",
-		Name:      "Follow",
-		GoType:    "github.com/weakpixel/engine/physics.Follow",
-		RuntimeID: CID_Follow,
+		Group:     "",
+		Name:      "Contacts",
+		GoType:    "github.com/weakpixel/engine/physics.Contacts",
+		RuntimeID: CID_Contacts,
 		Schema:    s1,
-		Decode:    god.DecodeFunc[Follow](),
+		Decode:    god.DecodeFunc[Contacts](),
 	})
-	s2 := god.MustParseSchema(`{"type":"object","properties":{"Bounce":{"type":"number","format":"float"},"Friction":{"type":"number","format":"float"},"SurfaceVel":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}}}`)
+	s2 := god.MustParseSchema(`{"type":"object","properties":{"Target":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "physics",
-		Name:      "Material",
+		Group:     "",
+		Name:      "KinematicTarget",
+		GoType:    "github.com/weakpixel/engine/physics.KinematicTarget",
+		RuntimeID: CID_KinematicTarget,
+		Schema:    s2,
+		Decode:    god.DecodeFunc[KinematicTarget](),
+	})
+	s3 := god.MustParseSchema(`{"type":"object","properties":{"Bounce":{"type":"number","format":"float"},"Friction":{"type":"number","format":"float"},"SurfaceVel":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}}}`)
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "",
+		Name:      "PhysicsMaterial",
 		GoType:    "github.com/weakpixel/engine/physics.Material",
 		RuntimeID: CID_Material,
-		Schema:    s2,
-		Decode:    god.DecodeFunc[Material](),
-	})
-	s3 := god.MustParseSchema(`{"type":"object","properties":{"Ground":{"type":"string","format":"entity","nullable":true,"x-runtime":true},"GroundNormal":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true},"OnCeiling":{"type":"boolean","x-runtime":true},"OnGround":{"type":"boolean","x-runtime":true},"OnWall":{"type":"integer","format":"int32","minimum":-128,"maximum":127,"x-runtime":true}}}`)
-	god.RegisterComponent(god.ComponentSchema{
-		Group:     "physics",
-		Name:      "Touching",
-		GoType:    "github.com/weakpixel/engine/physics.Touching",
-		RuntimeID: CID_Touching,
 		Schema:    s3,
-		Decode:    god.DecodeFunc[Touching](),
+		Decode:    god.DecodeFunc[Material](),
 	})
 	s4 := god.MustParseSchema(`{"type":"object","properties":{"Vel":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}}}`)
 	god.RegisterComponent(god.ComponentSchema{
-		Group:     "physics",
+		Group:     "",
 		Name:      "Velocity",
 		GoType:    "github.com/weakpixel/engine/physics.Velocity",
 		RuntimeID: CID_Velocity,

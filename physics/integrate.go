@@ -17,7 +17,7 @@ type body struct {
 	vel      *gfx.Vec2
 	b        *Body
 	col      *collision.Collider // nil without a collider
-	touching *Touching           // nil without one
+	touching *Contacts           // nil without one
 	mat      Material
 	inv      gfx.Vec2 // per-axis inverse mass: zero for kinematic bodies and locked axes
 	carrier  int32    // index of the kinematic body it stands on (directly or through a stack), or -1
@@ -60,7 +60,7 @@ func (s *System) addMissingVelocities(cmds *system.Commands) {
 	}
 }
 
-// applyFollow sets the Velocity of every Follow body so that it reaches its
+// applyFollow sets the Velocity of every KinematicTarget body so that it reaches its
 // target at the end of the tick.
 func (s *System) applyFollow(dt float32) {
 	for e, c := range s.follows.Each() {
@@ -222,7 +222,7 @@ func (b *body) step(s *System, h float32) gfx.Vec2 {
 	return d
 }
 
-// finishTick writes Touching and keeps each body's ground for the next
+// finishTick writes Contacts and keeps each body's ground for the next
 // tick.
 func (s *System) finishTick() {
 	clear(s.rides)
@@ -235,7 +235,7 @@ func (s *System) finishTick() {
 			s.rides[b.e] = r
 		}
 		if t := b.touching; t != nil {
-			*t = Touching{
+			*t = Contacts{
 				OnGround: b.fl.onGround, OnCeiling: b.fl.onCeiling, OnWall: b.fl.onWall,
 				Ground: b.fl.ground, GroundNormal: b.fl.groundNormal,
 			}

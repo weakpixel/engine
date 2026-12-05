@@ -14,7 +14,7 @@ Markers are whole `//` comment lines.
 | --- | --- | --- |
 | `+game:object` | struct type | Generate a view for this struct. Accepts `:group=g,class=c` to override its [identity](game-object-definition.md#identity). |
 | `+game:component` | field | The field is a component. `*T` is read/write; `T` is a read-only value component. No arguments: the identity belongs to the type. |
-| `+game:component` | struct type | Register the type as a component (`CID_<Type>`, in the GOD and in `types.Components()`) even if no object uses it. Accepts `:group=g,name=n` to set its [identity](game-object-definition.md#identity) `group:name` (defaults: the package's group and the Go type name). |
+| `+game:component` | struct type | Register the type as a component (`CID_<Type>`, in the GOD and in `types.Components()`) even if no object uses it. Accepts `:group=g,name=n` to set its [identity](game-object-definition.md#identity), the key `name` or `group.name` (defaults: the package's group, else none, and the Go type name). |
 | `+game:optional` | pointer field | The component may be absent. |
 | `+game:embed` | field | Flatten another `+game:object` into this one. |
 | `+game:asset:kind=k` | `json:"-"` field of a component struct | The field is an asset handle; in the schema and serialized GOD it is a key string (`format: "asset"`, `x-asset: k`). |
@@ -23,7 +23,7 @@ Markers are whole `//` comment lines.
 | `+game:enum` | named integer type | The type's exported constants are its only values: the schema lists them as `x-enum` (value, name, doc), `Validate` rejects other values and the editor shows a dropdown. The JSON value stays the integer. See [Enums](game-object-definition.md#enums). |
 | `+game:default=v`, `+game:default:path=v,...` | field of a component struct (or of a struct nested in one) | The value of the field when a level or prefab leaves it out (else the Go zero value); files and editors leave out values equal to it. `v` is a Go constant expression of the field's type: `+game:default=1.5`, `+game:default=BlendAdditive`, `+game:default=gfx.White`, a slice as a list `+game:default={1, 2, 3}`. Struct leaves and map keys are set by dotted path: `+game:default:X=1,Y=1`, `+game:default:walk=2,run=4`; the marker may repeat. Applies to JSON only: `w.Add` of a zero Go value is unchanged. See [Defaults](game-object-definition.md#defaults). |
 | `+game:editor:name="..",min=..,max=..,step=..,unit=..,order=..,color=true,hidden=true,showIf=..` | field of a component struct (or of a struct nested in one) | Hints for how an editor shows the field; every argument is optional. They land in the schema as `x-editor` and change nothing about decoding or validation. See [Editor hints](game-object-definition.md#editor-hints). |
-| `+game:group:name=g` | package doc comment | Default group of the package's objects and component types, and the name of the package's GOD file in the specs folder (`<g>.god.json`). |
+| `+game:group:name=g` | package doc comment | Default group of the package's objects and component types (without it they have none), and the name of the package's GOD file in the specs folder (`<g>.god.json`, else `<package name>.god.json`). `g` is a lower-case word, `[a-z][a-z0-9]*`. |
 
 ```go
 // +game:object
@@ -52,7 +52,7 @@ type Hero struct {
 
 `+game:asset` and `+game:runtime` apply to direct, exported, `json:"-"` fields of a component struct only (a field cannot have both, and `+game:asset` needs a `kind` and a non-pointer struct type); they change the schema, not the generated Go. Rules and behavior are in [game-object-definition.md](game-object-definition.md#asset-fields).
 
-Each component type may appear only once per object (after flattening). A component type used by an object needs a group (on the type or its package), so data files never hold an import path. The generator reports every violation at once, with `file:line:col`. Identities only matter for serialization, Lua and the editor; see [game-object-definition.md](game-object-definition.md#identity).
+Each component type may appear only once per object (after flattening). A component type without a group is keyed by its name alone. The generator reports every violation at once, with `file:line:col`. Identities only matter for serialization, Lua and the editor; see [game-object-definition.md](game-object-definition.md#identity).
 
 This table is the one list of markers; [game-object-definition.md](game-object-definition.md) covers what they mean for the JSON forms.
 
@@ -62,7 +62,7 @@ This table is the one list of markers; [game-object-definition.md](game-object-d
 //go:generate go run github.com/weakpixel/engine/tools/wpix gen
 ```
 
-`go generate` writes `zz__gen.go` into the package, and the package's GOD file into the project's specs folder (`god.specs` of [`.weakpixel.json`](../project-file.md), as `<group>.god.json`) or, without one, `zz__gen.god.json` next to the sources. Do not edit them by hand. Everything it uses from `ecs` is exported API, so it works from any module (run `go mod tidy` after adding the directive; the generator needs `golang.org/x/tools`).
+`go generate` writes `zz__gen.go` into the package, and the package's GOD file into the project's specs folder (`god.specs` of [`.weakpixel.json`](../project-file.md), as `<group>.god.json`, or `<package name>.god.json` without a group) or, without one, `zz__gen.god.json` next to the sources. Do not edit them by hand. Everything it uses from `ecs` is exported API, so it works from any module (run `go mod tidy` after adding the directive; the generator needs `golang.org/x/tools`).
 
 It generates:
 

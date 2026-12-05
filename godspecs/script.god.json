@@ -4,23 +4,18 @@
   "package": "github.com/weakpixel/engine/script",
   "components": [
     {
-      "group": "script",
-      "name": "Bag",
-      "doc": "Bag is a data bag: string-keyed, dynamic script data. As a component it\nholds one entity's data (e.script.Bag in scripts); as a resource,\ndata scripts share (world.script.Bag). In GOD files it is a JSON object\nof plain data: numbers, strings, bools, lists and objects, and entities\nas {\"$entity\": \"\u003cobject id\u003e\"}, mapped like entity fields.",
-      "goType": "github.com/weakpixel/engine/script.Bag",
-      "schema": {
-        "x-go-type": "script.Bag",
-        "x-entity-refs": true
-      }
-    },
-    {
-      "group": "script",
-      "name": "Behavior",
+      "name": "Script",
       "doc": "Behavior gives an entity a script: the behavior runner ([Behaviors])\ncalls the script's Spawn(self), Update(self, dt), Despawn(self) and\nevent handlers for it. An entity has at most one behavior.",
       "goType": "github.com/weakpixel/engine/script.Behavior",
       "schema": {
         "type": "object",
         "properties": {
+          "File": {
+            "type": "string",
+            "format": "asset",
+            "description": "File is the *.gs file. The zero handle, a missing or a failed\nscript does nothing until a version compiles.",
+            "x-asset": "script"
+          },
           "Params": {
             "type": "object",
             "nullable": true,
@@ -38,14 +33,17 @@
               "format": "entity",
               "nullable": true
             }
-          },
-          "Script": {
-            "type": "string",
-            "format": "asset",
-            "description": "Script is the *.gs file. The zero handle, a missing or a failed\nscript does nothing until a version compiles.",
-            "x-asset": "script"
           }
         }
+      }
+    },
+    {
+      "name": "ScriptData",
+      "doc": "Data is a data bag: string-keyed, dynamic script data. As a component it\nholds one entity's data (e.ScriptData in scripts); as a resource,\ndata scripts share (res.ScriptData). In GOD files it is a JSON object\nof plain data: numbers, strings, bools, lists and objects, and entities\nas {\"$entity\": \"\u003cobject id\u003e\"}, mapped like entity fields.",
+      "goType": "github.com/weakpixel/engine/script.Data",
+      "schema": {
+        "x-go-type": "script.Data",
+        "x-entity-refs": true
       }
     }
   ],

@@ -432,17 +432,17 @@ func readLine(r *bufio.Reader) ([]byte, error) {
 	return bytes.TrimRight(line, "\r\n"), err
 }
 
-// hostGOD names the component host:Armor and the class host:Knight (a
+// hostGOD names the component host.Armor and the class host.Knight (a
 // transform and a sprite plus the armor), which no package registers.
 const hostGOD = `{"version":0,"components":[{"group":"host","name":"Armor","schema":{"type":"object",
 "properties":{"Value":{"type":"integer"}},"required":["Value"]}}],
 "objects":[{"group":"host","class":"Knight","components":[
-{"component":"gfx:Transform"},{"component":"gfx:Sprite"},{"component":"host:Armor"}]}]}`
+{"component":"Transform"},{"component":"Sprite"},{"component":"host.Armor"}]}]}`
 
 const knightDoc = `{"objects":[{"id":"k","group":"host","class":"Knight","components":{
-"gfx:Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
-"gfx:Sprite":{"Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},
-"host:Armor":{"Value":3}}}]}`
+"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+"Sprite":{"Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},
+"host.Armor":{"Value":3}}}]}`
 
 // TestPrefabGameDataOnly: the built-in game opens a prefab that holds a
 // component only a GOD file of the page names, served over HTTP like the

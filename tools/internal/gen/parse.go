@@ -165,7 +165,7 @@ func (p *parser) walkComponent(obj *Object, f fieldInfo, path []string, ptr []Em
 	}
 	p.checkForeignField(f)
 	p.checkForeignType(f, named, "component type")
-	p.checkComponentGroup(f, obj, p.componentInfo(named))
+	p.componentInfo(named)
 	if decl := p.l.decls[named.Origin().Obj().Pos()]; decl != nil {
 		p.checkNoNestedMarkers(decl)
 	}

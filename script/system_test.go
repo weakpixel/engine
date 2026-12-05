@@ -16,16 +16,15 @@ var ticks = 0
 
 func Init() {
 	print("init v1")
-	world.test.Settings = res.test.Settings{Speed: 1}
-	world.Spawn(comp.gfx.Transform{}, comp.test.Vel{V: vec2(10, 0)})
+	world.Spawn(comp.Transform{}, comp.test.Vel{V: vec2(10, 0)})
 }
 
 func Update(dt) {
 	ticks++
-	s := world.test.Settings
-	for e := range world.Query(comp.gfx.Transform, comp.test.Vel) {
-		e.gfx.Transform.Pos += e.test.Vel.V * dt * s.Speed
-		if e.gfx.Transform.Pos.X > 1000 {
+	s := res.Settings
+	for e := range world.Query(comp.Transform, comp.test.Vel) {
+		e.Transform.Pos += e.test.Vel.V * dt * s.Speed
+		if e.Transform.Pos.X > 1000 {
 			world.Despawn(e)
 		}
 	}
@@ -35,6 +34,7 @@ func Update(dt) {
 
 func TestSystem(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"mover.gs": moverV1})
+	ecs.SetResource(te.w, &tSettings{Speed: 1}) // Go owns the resource; scripts write its fields
 	te.e.AddRunner(game.StageSimulate, System("mover.gs"))
 	gametest.Step(t, te.e, 3)
 	if len(te.errors) > 0 {

@@ -38,11 +38,11 @@ type Platformer struct {
 // PlatformerSystem moves the platformers with physics.MoveAndSlide: the game
 // owns their movement, and the collision Space stops them at solids.
 type PlatformerSystem struct {
-	heroes ecs.View3[Platformer, physics.Velocity, physics.Touching]
+	heroes ecs.View3[Platformer, physics.Velocity, physics.Contacts]
 }
 
 func (s *PlatformerSystem) Init(ctx *game.Context) {
-	s.heroes = ecs.NewView3[Platformer, physics.Velocity, physics.Touching](ctx.World)
+	s.heroes = ecs.NewView3[Platformer, physics.Velocity, physics.Contacts](ctx.World)
 }
 
 func (s *PlatformerSystem) Run(ctx *game.Context) {
@@ -76,14 +76,14 @@ func SpawnPlatformer(e *game.Engine) ecs.Entity {
 		collision.Collider{Size: gfx.Vec2{X: 8, Y: 16}, Offset: gfx.Vec2{X: -4, Y: -16},
 			Layer: Hero, Mask: collision.LayersOf(Solid)},
 		Platformer{Speed: 90, JumpSpeed: 260, Gravity: 900},
-		physics.Velocity{}, physics.Touching{})
+		physics.Velocity{}, physics.Contacts{})
 }
 
 func TestPlatformerCharacter(t *testing.T) {
 	e, src := newEngine(t, game.Config{TPS: 60}, platformerActions, platformerBindings)
 	hero := SpawnPlatformer(e)
 	pos := func() gfx.Vec2 { return ecs.GetComp[gfx.Transform](e.World(), hero).Pos }
-	grounded := func() bool { return ecs.GetComp[physics.Touching](e.World(), hero).OnGround }
+	grounded := func() bool { return ecs.GetComp[physics.Contacts](e.World(), hero).OnGround }
 
 	update(t, e, 60)
 	if !grounded() || pos().Y != 100 {

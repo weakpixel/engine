@@ -21,7 +21,7 @@ type moveWorld struct {
 func newMoveWorld(walls ...gfx.Rect) *moveWorld {
 	mw := &moveWorld{w: ecs.NewWorld()}
 	mw.sched.AddRunner(collision.NewSystem(mw.w, collision.Config{}))
-	mw.hero = mw.w.NewEntity(gfx.Transform{}, Velocity{}, Touching{},
+	mw.hero = mw.w.NewEntity(gfx.Transform{}, Velocity{}, Contacts{},
 		collision.Collider{Size: v(10, 10), Layer: lBody, Mask: lWall})
 	for _, r := range walls {
 		mw.w.NewEntity(gfx.Transform{Pos: r.Min}, collision.Collider{Size: r.Max.Sub(r.Min), Layer: lWall, Static: true})
@@ -139,12 +139,12 @@ func TestMoveAndSlideWithCollisionOnly(t *testing.T) {
 func TestMoveAndSlideWritesTouching(t *testing.T) {
 	mw := newMoveWorld(rect(-50, 20, 100, 10), rect(15, -50, 10, 70))
 	mw.move(v(20, 20), MoveOptions{})
-	ts := ecs.GetComp[Touching](mw.w, mw.hero)
+	ts := ecs.GetComp[Contacts](mw.w, mw.hero)
 	if !ts.OnGround || ts.OnWall != 1 || ts.Ground == (ecs.Entity{}) || ts.GroundNormal != v(0, -1) {
 		t.Errorf("Touching %+v, want ground and wall +1", *ts)
 	}
 	mw.move(v(-5, -5), MoveOptions{})
-	if *ts != (Touching{}) {
+	if *ts != (Contacts{}) {
 		t.Errorf("Touching after a free move %+v, want zero", *ts)
 	}
 }
@@ -207,7 +207,7 @@ func TestMoveAndSlideOnGroundWithoutFalling(t *testing.T) {
 		if res.HitY || res.OnGround {
 			vy = 0
 		}
-		ts := ecs.GetComp[Touching](mw.w, mw.hero)
+		ts := ecs.GetComp[Contacts](mw.w, mw.hero)
 		if !res.OnGround || !ts.OnGround || ts.Ground == (ecs.Entity{}) {
 			t.Fatalf("tick %d: OnGround %v, Touching %+v; want on the ground", i, res.OnGround, *ts)
 		}
@@ -265,7 +265,7 @@ func ceiling(x0, x1 float32) gfx.Rect { return rect(x0, -20, x1-x0, 10) }
 func TestCornerCorrectRight(t *testing.T) {
 	mw := newMoveWorld(ceiling(-20, 2))
 	res := mw.move(v(0, -15), MoveOptions{CornerCorrect: 4})
-	ts := ecs.GetComp[Touching](mw.w, mw.hero)
+	ts := ecs.GetComp[Contacts](mw.w, mw.hero)
 	if p := mw.pos(); p != v(2, -15) || res.CornerShift != 2 || res.HitY || res.OnCeiling || res.Moved != v(2, -15) || ts.OnCeiling {
 		t.Errorf("at %v, %+v, Touching %+v; want shifted to (2, -15)", p, res, *ts)
 	}
@@ -349,7 +349,7 @@ func wallAt(y0, y1 float32) gfx.Rect { return rect(15, y0, 20, y1-y0) }
 func TestLedgeCorrectUp(t *testing.T) {
 	mw := newMoveWorld(wallAt(7, 27))
 	res := mw.move(v(10, 0), MoveOptions{LedgeCorrect: 4})
-	ts := ecs.GetComp[Touching](mw.w, mw.hero)
+	ts := ecs.GetComp[Contacts](mw.w, mw.hero)
 	if p := mw.pos(); p != v(10, -3) || res.LedgeShift != -3 || res.HitX || res.OnWall != 0 || res.Moved != v(10, -3) || ts.OnWall != 0 || !ts.OnGround {
 		t.Errorf("at %v, %+v, Touching %+v; want stepped onto the ledge at (10, -3)", p, res, *ts)
 	}

@@ -10,7 +10,7 @@ import (
 // line said so far while it speaks. The state of the running line lives in
 // the [Speech], not here, so the component is plain authored data.
 //
-// +game:component
+// +game:component:name=SpeechVoice
 type Speaker struct {
 	// Voice is a *.voice.json file or a starter voice by name ("chirpy").
 	// The zero handle, a missing or a failed voice speaks silently, at the
@@ -73,10 +73,10 @@ type DialogueBox struct {
 
 // Box is a dialogue box: a Label placed by a Transform that plays a
 // dialogue file. The Label is drawn in screen space, so Transform.Pos is in
-// logical pixels. Put a gfx:Panel behind it for a frame, and point
-// DialogueBox.Name at a gfx:Text for the speaker's name.
+// logical pixels. Put a Panel behind it for a frame, and point
+// DialogueBox.Name at a Text for the speaker's name.
 //
-// +game:object
+// +game:object:class=SpeechBox
 type Box struct {
 	// Where the text is.
 	// +game:component
