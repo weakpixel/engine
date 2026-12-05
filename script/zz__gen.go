@@ -13,7 +13,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"x-go-type":"script.Bag"}`)
+	s0 := god.MustParseSchema(`{"x-go-type":"script.Bag","x-entity-refs":true}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "script",
 		Name:      "Bag",
@@ -22,7 +22,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Bag](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Params":{"type":"object","nullable":true,"additionalProperties":{"x-preserve-unknown-fields":true}},"Script":{"type":"string","format":"asset","x-asset":"script"}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Params":{"type":"object","nullable":true,"additionalProperties":{"x-preserve-unknown-fields":true}},"Refs":{"type":"object","nullable":true,"additionalProperties":{"type":"string","format":"entity","nullable":true}},"Script":{"type":"string","format":"asset","x-asset":"script"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "script",
 		Name:      "Behavior",

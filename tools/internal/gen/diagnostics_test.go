@@ -104,6 +104,7 @@ func TestDiagnostics(t *testing.T) {
 		"enum.go:29:2: diag.EnumAlias: +game:enum constants EnumAliasA and EnumAliasB have the same value 0",
 		"enum.go:34:1: diag.EnumJSON: +game:enum on a type with MarshalJSON or MarshalText; its wire value is not the integer",
 		"enum.go:45:2: marker +game:enum is not valid on a field",
+		"enum.go:51:1: diag.RefsPlain: +game:entityrefs needs a type with MarshalJSON or MarshalText",
 		"foreign/foreign.go:9:2: foreign.Base.hp: field hp is unexported and cannot be accessed from package diag",
 		"identity.go:9:2: diag.UsesUngrouped.V: component Plain (github.com/weakpixel/engine/tools/internal/gen/testdata/diag/nogroup) is used by object diag:UsesUngrouped but has no group; add +game:component:group=... or +game:group:name to its package",
 		"identity.go:17:6: diag.ClashB: component key diag:Clash is already used by github.com/weakpixel/engine/tools/internal/gen/testdata/diag.ClashA",

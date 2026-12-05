@@ -128,7 +128,8 @@
         "type": "object",
         "properties": {
           "Amount": {
-            "x-go-type": "full.Money"
+            "x-go-type": "full.Money",
+            "x-entity-refs": true
           }
         }
       }

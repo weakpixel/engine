@@ -95,6 +95,36 @@ func TestRefsRoundTrip(t *testing.T) {
 	}
 }
 
+// A value marked x-entity-refs holds its references as {"$entity": ref}
+// objects anywhere inside it, like a script bag.
+func TestRefsMarked(t *testing.T) {
+	a := ecs.Entity{ID: 3, Generation: 1}
+	refs := mapRefsTable{"a": a}
+	s := &TypeSchema{Type: "object", Properties: map[string]*TypeSchema{"Bag": {GoType: "script.Bag", XEntityRefs: true}}}
+	if !hasEntityRef(s) {
+		t.Fatal("a marked value has references")
+	}
+	doc := `{"Bag":{"boss":{"$entity":"a"},"list":[1,{"$entity":null}],"other":{"$entity":"a","x":1}}}`
+	raw, err := refsToEntities(s, []byte(doc), refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"Bag":{"boss":{"$entity":{"Generation":1,"ID":3}},"list":[1,{"$entity":null}],"other":{"$entity":"a","x":1}}}`
+	if string(raw) != want {
+		t.Fatalf("decoded\n%s\nwant\n%s", raw, want)
+	}
+	out, err := entitiesToRefs(s, raw, refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out) != `{"Bag":{"boss":{"$entity":"a"},"list":[1,{"$entity":null}],"other":{"$entity":"a","x":1}}}` {
+		t.Fatalf("encoded %s", out)
+	}
+	if _, err := refsToEntities(s, []byte(`{"Bag":{"k":[{"$entity":"zz"}]}}`), refs); err == nil || !strings.Contains(err.Error(), "$.Bag.k[0]") {
+		t.Fatalf("unknown id: %v", err)
+	}
+}
+
 func TestRefsErrors(t *testing.T) {
 	refs := mapRefsTable{"a": {ID: 1, Generation: 1}}
 	_, err := refsToEntities(linksSchema(), []byte(`{"Target":"zz","Group":["a","yy"],"Nested":{"Parent":"a"},"Pair":[null,null]}`), refs)

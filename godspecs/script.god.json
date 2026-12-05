@@ -6,10 +6,11 @@
     {
       "group": "script",
       "name": "Bag",
-      "doc": "Bag is a data bag: string-keyed, dynamic script data. As a component it\nholds one entity's data (e.script.Bag in scripts); as a resource,\ndata scripts share (world.script.Bag). In GOD files it is a JSON object\nof plain data: numbers, strings, bools, lists and objects.",
+      "doc": "Bag is a data bag: string-keyed, dynamic script data. As a component it\nholds one entity's data (e.script.Bag in scripts); as a resource,\ndata scripts share (world.script.Bag). In GOD files it is a JSON object\nof plain data: numbers, strings, bools, lists and objects, and entities\nas {\"$entity\": \"\u003cobject id\u003e\"}, mapped like entity fields.",
       "goType": "github.com/weakpixel/engine/script.Bag",
       "schema": {
-        "x-go-type": "script.Bag"
+        "x-go-type": "script.Bag",
+        "x-entity-refs": true
       }
     },
     {
@@ -23,9 +24,19 @@
           "Params": {
             "type": "object",
             "nullable": true,
-            "description": "Params overrides the script's parameters (its exported top-level\nvars) for this entity, by name: numbers, strings, bools, Vec2 as\n{\"X\": x, \"Y\": y} and Color as \"#rrggbbaa\". A parameter left out keeps\nthe script's default. A name the script does not declare, or a value\nof the wrong type, is reported to game.Config.OnAssetError and the\ndefault is used.",
+            "description": "Params overrides the script's parameters (its exported top-level\nvars) for this entity, by name: numbers, strings, bools, Vec2 as\n{\"X\": x, \"Y\": y}, Color as \"#rrggbbaa\" and asset parameters (Sprite,\nSound, Prefab, ...) as asset keys. A parameter left out keeps\nthe script's default. A name the script does not declare, or a value\nof the wrong type, is reported to game.Config.OnAssetError and the\ndefault is used.",
             "additionalProperties": {
               "x-preserve-unknown-fields": true
+            }
+          },
+          "Refs": {
+            "type": "object",
+            "nullable": true,
+            "description": "Refs sets the script's entity parameters (vars of type Entity) for\nthis entity, by name: in a GOD file the id of another object of the\nsame document, or null. A parameter left out reads as nil. Like\nParams, a name the script does not declare is reported to\ngame.Config.OnAssetError.",
+            "additionalProperties": {
+              "type": "string",
+              "format": "entity",
+              "nullable": true
             }
           },
           "Script": {

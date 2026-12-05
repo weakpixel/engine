@@ -67,9 +67,7 @@ func (rt *Runtime) bagOf(e ecs.Entity) (*goscript.Dict, error) {
 		return nil, fmt.Errorf("stale entity %v: it was despawned", e)
 	}
 	if b := ecs.GetCompOrNil[Bag](rt.world, e); b != nil {
-		if b.dict == nil {
-			b.dict = goscript.NewDict() // a zero Bag set from Go
-		}
+		rt.readyBag(b)
 		return b.dict, nil
 	}
 	ctx, err := rt.context("creating a bag")
@@ -83,6 +81,18 @@ func (rt *Runtime) bagOf(e ecs.Entity) (*goscript.Dict, error) {
 	rt.pending.put(ctx.Time.Tick, e, d)
 	queueBag(ctx.Commands, e, d)
 	return d, nil
+}
+
+// readyBag gives a zero Bag (set from Go) a dict and turns the entities of
+// a decoded one into the runtime's values, once.
+func (rt *Runtime) readyBag(b *Bag) {
+	if b.dict == nil {
+		b.dict = goscript.NewDict()
+	}
+	if b.refs {
+		b.refs = false
+		rt.resolveBagRefs(b.dict.Value())
+	}
 }
 
 // setBag replaces the bag of e with d: in place when e has one, else
@@ -123,9 +133,7 @@ func sharedBagField() goscript.Field {
 			if b == nil {
 				return goscript.Value{}, nil
 			}
-			if b.dict == nil {
-				b.dict = goscript.NewDict()
-			}
+			runtimeOf(vm).readyBag(b)
 			return b.dict.Value(), nil
 		},
 		Set: func(vm *goscript.VM, v, x goscript.Value) (goscript.Value, error) {

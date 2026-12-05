@@ -24,8 +24,9 @@ const (
 	Level = "world-1/level-1.level.json"
 	// Prefab is the villager prefab the level places twice.
 	Prefab = "global/prefabs/villager.prefab.json"
-	// Script is a behavior script with one parameter of each type, which
-	// BehaviorPrefab runs; the level does not place it.
+	// Script is a behavior script with one parameter of each kind, an
+	// entity and a sprite among them, which BehaviorPrefab runs; the level
+	// does not place it.
 	Script = "global/scripts/wander.gs"
 	// BehaviorPrefab is a prefab with a script:Behavior that overrides one
 	// parameter of Script.
@@ -127,6 +128,8 @@ var Home Vec2
 var Tint = rgba(255, 255, 255, 255)
 var Loop = true
 var Name = "wanderer"
+var Leader Entity // +script:param label="Follow"
+var Badge Sprite
 
 func Update(self, dt) {
 	self.gfx.Transform.Pos.X += Speed * dt

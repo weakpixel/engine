@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/asset"
+	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/script"
@@ -18,8 +19,14 @@ type scriptParamsMsg struct {
 	Type   string          `json:"type"`
 	Path   string          `json:"path"`
 	Schema *god.TypeSchema `json:"schema,omitempty"`
-	Error  string          `json:"error,omitempty"`
+	// Refs describes the script's entity parameters
+	// (script:Behavior.Refs, script.RefSchema); nil with Schema.
+	Refs  *god.TypeSchema `json:"refs,omitempty"`
+	Error string          `json:"error,omitempty"`
 }
+
+// behaviorKey is the component key of script.Behavior.
+const behaviorKey = "script:Behavior"
 
 // watchedScript is a script the host asked parameters for: the bridge
 // answers once it compiled, and again after every reload.
@@ -85,11 +92,30 @@ func (b *Bridge) pollScripts() {
 	}
 }
 
+// paramSchema is the schema of parameter name of the script the behavior
+// of e runs, for a file dropped on script:Behavior.Params.<name>.
+func (b *Bridge) paramSchema(e ecs.Entity, name string) (*god.TypeSchema, error) {
+	rt := script.Of(b.Engine().World())
+	beh := ecs.GetCompOrNil[script.Behavior](b.Engine().World(), e)
+	if rt == nil || beh == nil {
+		return nil, fmt.Errorf("the object has no behavior")
+	}
+	s, state := script.StoreOf(b.Engine().Assets()).Lookup(beh.Script)
+	if state != asset.Ready || s == nil {
+		return nil, fmt.Errorf("the behavior's script is not compiled")
+	}
+	params, _ := rt.ParamsOf(s.Program)
+	if ts := script.ParamSchema(params).Properties[name]; ts != nil {
+		return ts, nil
+	}
+	return nil, fmt.Errorf("the script has no parameter %s", name)
+}
+
 func (b *Bridge) sendScriptParams(rt *script.Runtime, path string, s *script.Script) {
 	msg := scriptParamsMsg{Type: "scriptParams", Path: path}
 	params, err := rt.ParamsOf(s.Program)
 	if params != nil {
-		msg.Schema = script.ParamSchema(params)
+		msg.Schema, msg.Refs = script.ParamSchema(params), script.RefSchema(params)
 	}
 	if err != nil {
 		msg.Error = err.Error()

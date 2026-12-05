@@ -58,6 +58,11 @@ func (p *parser) parseType(out *Package, d *typeDecl, markers marker.Set) {
 	if mv, ok := markers[markEnum]; ok {
 		p.checkEnum(d, mv.Pos)
 	}
+	if mv, ok := markers[markRefs]; ok {
+		if n := namedType(d); n == nil || !hasCustomJSON(n) {
+			p.errorf(mv.Pos, "%s.%s: +%s needs a type with MarshalJSON or MarshalText", p.target.Name, d.spec.Name.Name, markRefs)
+		}
+	}
 	_, isObject := markers[markObject]
 	_, isComponent := markers[markComponent]
 	if !isObject && !isComponent {
