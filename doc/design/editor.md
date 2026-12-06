@@ -62,7 +62,8 @@ Native `wpix-editor x.prefab.json` refuses, because a native window has no inspe
 Levels keep the game's `-tags editor` build, which runs its systems.
 
 **Components the build does not know are data only.**
-The wasm does not link the game's packages, so a prefab may hold components only a GOD file names.
+The wasm links every engine package that has Game Object components or objects (blank imports in `tools/wpix-editor/main_js.go`, checked against `godspecs/` by `internal/deps`), so engine components are always known.
+It does not link the game's packages, so a prefab may hold components only a GOD file names.
 The page lists every GOD file of the project in `weakpixelHost.god` (an array of file texts) and `host.Build` passes them to `god.RegisterDataOnly` ([game-objects.md](game-objects.md)).
 Such a component passes validation against its GOD schema, stays in the text untouched, shows and edits in the inspector from its schema and is not put into the world; `assetField` is answered from the same schema.
 A key that no registered package and no GOD file names is still "not registered", so typos stay errors.

@@ -14,6 +14,19 @@ import (
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/tools/wpix-editor/internal/editorapp"
+
+	// Every engine package with Game Object components or objects (the
+	// packages behind godspecs/*.god.json), so the prefab stage knows all
+	// engine components without a GOD file. Most are linked anyway; room is
+	// not, and the blank imports keep that from depending on chance.
+	// internal/deps checks the list.
+	_ "github.com/weakpixel/engine/collision"
+	_ "github.com/weakpixel/engine/gfx"
+	_ "github.com/weakpixel/engine/hierarchy"
+	_ "github.com/weakpixel/engine/physics"
+	_ "github.com/weakpixel/engine/room"
+	_ "github.com/weakpixel/engine/script"
+	_ "github.com/weakpixel/engine/speech"
 )
 
 // main runs the tool of the kind of the file weakpixelHost.path (with
@@ -84,8 +97,9 @@ func main() {
 
 // runStage opens a file of a stage kind (a prefab) in the level editor's
 // stage with the built-in game: no game code runs, so the page needs no
-// build of the game. The components of the game that the engine does not
-// know come from the page's GOD files (weakpixelHost.god) as data only.
+// build of the game. Every engine component is linked (the blank imports
+// above); the game's own components come from the page's GOD files
+// (weakpixelHost.god) as data only.
 func runStage() {
 	p := host.PageFromHost()
 	p.Stage = host.StagePrefab
