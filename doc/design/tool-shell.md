@@ -50,7 +50,8 @@ It is built from the user's module, like the level editor's game, and runs nativ
   A dropdown with `Field.List` rows (`Field.AsList`) is a list: `debugpanel` draws a label, then a scrollable panel of that many rows (fewer when there are fewer options) with one button per option, the selected one marked `> `, and a click sets the option index like the dropdown does.
   Lists put a `(none)` option first when the selection can be cleared.
   `Check` rejects `List` on any other widget.
-  The JSON gains only `side` and `list`, which the extension ignores (one column, a list stays a dropdown).
+  A list may carry `Field.Rows`, one `ListRow` per option (thumbnail image and tint, hidden, solo), for a host that draws richer rows; `Check` rejects rows on anything but a list or in another number than the options, and `debugpanel` ignores them.
+  The JSON gains only `side`, `list` and `rows`, which the extension ignores (one column, a list stays a dropdown).
 - **Three document backends.**
   A `DocumentTool` edits a text file through `Shell.Edit(text)` with the bytes of its format's encoder; the shell never diffs.
   `FileDocument` (native) keeps its own undo stack, saves with Ctrl/Cmd+S, marks the title dirty, reloads a file changed on disk when it has no unsaved edits and reports the conflict in the status line when it has.

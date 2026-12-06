@@ -169,8 +169,8 @@ func TestApplyMultiPreset(t *testing.T) {
 	if err := r.set(t, IDApply, nil); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(r.Ems, p.Emitters) || r.Sel != 0 || len(r.Muted) != 0 || len(r.edits) != 1 || !r.Restart {
-		t.Fatalf("apply %s: %d emitters sel=%d muted=%v edits=%d restart=%v", p.Name, len(r.Ems), r.Sel, r.Muted, len(r.edits), r.Restart)
+	if !slices.Equal(r.Ems, p.Emitters) || r.Sel != 0 || len(r.Play) != 0 || len(r.edits) != 1 || !r.Restart {
+		t.Fatalf("apply %s: %d emitters sel=%d muted=%v edits=%d restart=%v", p.Name, len(r.Ems), r.Sel, r.Play, len(r.edits), r.Restart)
 	}
 	if r.SavePath != "global/fx/"+presetFile(multi) {
 		t.Errorf("SavePath = %q", r.SavePath)
@@ -324,6 +324,39 @@ func TestSaveAs(t *testing.T) {
 	}
 	if err := r.set(t, SaveGoID, nil); err == nil {
 		t.Error("empty path accepted")
+	}
+}
+
+// A host that picked the path in its own dialog saves in one step, even
+// over a file that exists.
+func TestSaveTo(t *testing.T) {
+	r := untitled(t)
+	r.existing["fx/puff.fx.json"] = true
+	if err := r.set(t, SaveToID, "fx/puff"); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.created) != 1 || r.created[0] != "fx/puff.fx.json" || r.Key != "fx/puff.fx.json" || r.Confirm {
+		t.Fatalf("created = %v key = %q confirm = %v", r.created, r.Key, r.Confirm)
+	}
+	if err := r.set(t, SaveToID, ""); err == nil {
+		t.Error("empty path accepted")
+	}
+}
+
+// Empty is a single plain emitter.
+func TestEmptyPreset(t *testing.T) {
+	i := slices.Index(PresetNames(), EmptyPreset)
+	if i < 0 {
+		t.Fatalf("no %s preset in %v", EmptyPreset, PresetNames())
+	}
+	r := untitled(t)
+	r.set(t, IDKeep, false)
+	r.set(t, IDPreset, i)
+	if err := r.set(t, IDApply, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Ems) != 1 || r.Em.Sprite != Dot || r.Em.Gravity != (gfx.Vec2{}) || ChangesOverLife(r.Em) {
+		t.Errorf("empty = %+v", r.Ems)
 	}
 }
 

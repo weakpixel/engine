@@ -40,8 +40,13 @@ func named(name string, e Emitter) Emitter {
 	return e
 }
 
-// Presets returns the presets: smoke first, then the single emitters, then
-// the effects of several emitters.
+// EmptyPreset is the name of the plainest preset: one white dot emitter
+// with no shape, gravity or change over life, the start of an effect built
+// from scratch (an effect always has at least one emitter).
+const EmptyPreset = "Empty"
+
+// Presets returns the presets: smoke first, then the single emitters with
+// Empty last, then the effects of several emitters.
 func Presets() []Preset {
 	return []Preset{
 		one("Smoke", Emitter{Sprite: SoftCircle,
@@ -132,6 +137,10 @@ func Presets() []Preset {
 			Color: 0x6af0ffff, EndColor: 0xb44dff00, Scale: 0.07, EndScale: 0.05,
 			Burst: 40, Duration: 1, Loop: true, Max: 64,
 			LifeMin: 0.6, LifeMax: 1, Spread: round, SpeedMin: 30, SpeedMax: 110, Drag: 2.5,
+		}),
+		one(EmptyPreset, Emitter{Sprite: Dot,
+			Color: 0xffffffff, Scale: 0.1, Rate: 10,
+			LifeMin: 1, LifeMax: 1, Spread: round, SpeedMin: 20, SpeedMax: 40,
 		}),
 		{"Campfire", campfire()},
 		{"Fireworks", fireworks()},

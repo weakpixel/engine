@@ -15,13 +15,17 @@ Everything but `tool.go` is plain Go without Ebiten.
 - **Several emitters.**
   `State` holds the emitter list (`Ems`), the selected index (`Sel`) and a copy of the selected emitter (`Em`), which every panel field edits.
   The Emitters section (a list on the left) selects, adds, duplicates, deletes and reorders (one document edit each); the Emitter section on the right edits the name and the draw layer (one document edit each).
-  Mute and solo are preview-only: `Muted` never reaches the document, and the preview text leaves out muted emitters (all muted plays one that spawns nothing).
+  Mute and solo are preview-only: `Play` (one `Playback` per emitter) never reaches the document, and follows its emitter when the list changes.
+  Solo is exclusive and wins over the mutes: while one emitter is soloed the preview plays only it, otherwise it leaves out the muted emitters (all muted plays one that spawns nothing).
+  The list field carries a `toolshell.ListRow` per emitter (image, tint, hidden, solo), so a host can draw a thumbnail and toggles in every row.
+  The ids that end in a row act on the emitter the value names, not the selected one: `emitter.show` and `emitter.solo.row` take `{"row", "on"}`, `emitter.dup.row` and `emitter.del.row` take `{"row"}`, and `emitter.move` takes `[from, to]` (one document edit, selection and playback follow their emitter).
+  `save.to` saves at once at the path it carries, for a host that asked for the path in its own save dialog.
   The Live readout and the Max cap are sums over the emitters; Save as exports every built-in sprite (`ExportAll`: `name.png`, then `name-2.png`, ...).
 - **The preview is the real asset.**
   The tool writes the encoded text into `toolshell.OverlayFS` as `fx-builtin/preview.fx.json`; the first publish loads it with `particles.LoadEffect`, later ones call `Changed` so the engine's hot reload applies them.
   A drag does not restart the effect; only a cycle key does (see the renderer notes).
 - **Presets and built-in sprites are code.**
-  The presets are Go values tested to be valid and to play, each emitter on its own: single emitters (smoke, sparks, fire, rain, snow, ...) and whole effects of up to eight named emitters (campfire, fireworks, thunderstorm, confetti, magic portal, dragon breath, and supernova, which uses all eight).
+  The presets are Go values tested to be valid and to play, each emitter on its own: single emitters (smoke, sparks, fire, rain, snow, ..., and Empty, one plain white dot to build from) and whole effects of up to eight named emitters (campfire, fireworks, thunderstorm, confetti, magic portal, dragon breath, and supernova, which uses all eight).
   Burning scraps shows the built-in Burn shader, which reads the tint's alpha as the part not burned yet (a particle shader's only per-particle input is its tint).
   Applying a preset replaces the whole effect in one edit and clears the mutes and the selection; a single-emitter preset applies Keep to the selected emitter, a multi-emitter one ignores it.
   Reset (Emitters section) is one edit back to the default preset's emitter.

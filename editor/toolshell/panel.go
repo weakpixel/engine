@@ -121,6 +121,26 @@ type Field struct {
 	// [Field.AsList]). The value and Set stay the dropdown's: the option
 	// index. A renderer that has no list shows a dropdown.
 	List int `json:"list,omitempty"`
+	// Rows, on a list, describe its options one by one, in the order of
+	// Options (see [Field.WithRows]). A renderer that does not know them
+	// shows the plain list.
+	Rows []ListRow `json:"rows,omitempty"`
+}
+
+// ListRow is what a renderer may show next to one option of a list beyond
+// its label: a thumbnail and the preview state of a layer-like entry. The
+// row's own actions are tool ids a renderer sets with the row's index (the
+// tool documents them).
+type ListRow struct {
+	// Image is the asset key of the row's thumbnail; [Field.Thumbs] holds a
+	// data URI for keys the renderer cannot read (built-in sprites).
+	Image string `json:"image,omitempty"`
+	// Tint multiplies the thumbnail, "#rrggbbaa"; empty is white.
+	Tint string `json:"tint,omitempty"`
+	// Hidden says the entry is left out of the preview.
+	Hidden bool `json:"hidden,omitempty"`
+	// Solo says the entry is the only one the preview shows.
+	Solo bool `json:"solo,omitempty"`
 }
 
 // mustJSON marshals v, a number, bool or string, for a Field value.
@@ -183,6 +203,14 @@ func (f Field) AsList(rows int) Field {
 		panic("toolshell: AsList rows must be at least 1")
 	}
 	f.List = rows
+	return f
+}
+
+// WithRows returns the list f with one [ListRow] per option. [Panel.Check]
+// rejects rows on a field that is not a list or whose count differs from
+// the options.
+func (f Field) WithRows(rows ...ListRow) Field {
+	f.Rows = rows
 	return f
 }
 
@@ -285,6 +313,11 @@ func (f Field) check() []error {
 	}
 	if f.List > 0 && f.Widget != WidgetDropdown {
 		bad("list is only for a dropdown, not %s", f.Widget)
+	}
+	if len(f.Rows) > 0 && f.List == 0 {
+		bad("rows are only for a list")
+	} else if len(f.Rows) > 0 && len(f.Rows) != len(f.Options) {
+		bad("%d rows for %d options", len(f.Rows), len(f.Options))
 	}
 	switch f.Widget {
 	case WidgetNumber:

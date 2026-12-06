@@ -104,13 +104,18 @@ func withCurrent(options []string, key string) []string {
 
 func (s *State) imageField() toolshell.Field {
 	opts := withCurrent(append(BuiltinKeys(), s.Images...), s.Em.Sprite)
+	return toolshell.Asset(IDImage, "Image", toolshell.AssetImage, s.Em.Sprite, opts).WithThumbs(builtinThumbs())
+}
+
+// builtinThumbs maps every built-in sprite to its PNG as a data URI.
+func builtinThumbs() map[string]string {
 	thumbs := map[string]string{}
 	for _, k := range BuiltinKeys() {
 		if data, ok := BuiltinPNG(k); ok {
 			thumbs[k] = "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
 		}
 	}
-	return toolshell.Asset(IDImage, "Image", toolshell.AssetImage, s.Em.Sprite, opts).WithThumbs(thumbs)
+	return thumbs
 }
 
 func (s *State) shaderField() toolshell.Field {
