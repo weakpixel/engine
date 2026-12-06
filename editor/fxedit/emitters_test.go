@@ -1,6 +1,8 @@
 package fxedit
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -204,8 +206,8 @@ func TestPlaybackFollowsTheEmitter(t *testing.T) {
 	if len(f.Rows) != 2 || f.Rows[0].Solo || !f.Rows[1].Solo || !f.Rows[1].Hidden || f.Rows[0].Image == "" || f.Rows[0].Tint == "" {
 		t.Fatalf("rows = %+v", f.Rows)
 	}
-	if f.Thumbs[f.Rows[0].Image] == "" {
-		t.Errorf("no thumbnail for the built-in %s", f.Rows[0].Image)
+	if f.Thumbs[f.Rows[0].Image] == "" || len(f.Thumbs) != 1 {
+		t.Errorf("thumbnails for %v, want only the built-in %s", slices.Collect(maps.Keys(f.Thumbs)), f.Rows[0].Image)
 	}
 }
 
