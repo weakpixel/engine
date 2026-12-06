@@ -126,6 +126,9 @@ func (b *Bridge) drop(m inbound) {
 	}
 	at := b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))
 	obj, err := b.newObject(cands[0], key, at)
+	if err == nil {
+		obj, err = b.attachToRoot(obj, at)
+	}
 	if err != nil {
 		b.sendError(fmt.Errorf("drop %s: %w", m.Path, err))
 		return

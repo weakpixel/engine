@@ -59,13 +59,18 @@ func newFixture(t *testing.T) *fixture { return newFixtureFiles(t, fstest.MapFS{
 // newFixtureFiles is newFixture with files added to the game's FS (which
 // has box.png).
 func newFixtureFiles(t *testing.T, files fstest.MapFS) *fixture {
+	return newFixtureConfig(t, editor.Config{Path: "test.level.json"}, files)
+}
+
+// newFixtureConfig is newFixtureFiles with the session's configuration.
+func newFixtureConfig(t *testing.T, cfg editor.Config, files fstest.MapFS) *fixture {
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 16, 8))); err != nil {
 		t.Fatal(err)
 	}
 	files["box.png"] = &fstest.MapFile{Data: buf.Bytes()}
 	f := &fixture{t: t, host: &fakeHost{}, src: &input.ManualSource{}}
-	f.b = New(editor.Config{Path: "test.level.json"}, f.host)
+	f.b = New(cfg, f.host)
 	f.e = game.New(game.Config{
 		NoAudio: true, InlineAssets: true, Width: 320, Height: 180, Tool: f.b,
 		FS:    files,
