@@ -9,6 +9,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/anim"
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/input/inputsys"
 	"github.com/weakpixel/engine/particles"
 	"github.com/weakpixel/engine/prefab"
@@ -30,7 +31,7 @@ func (e *Engine) mountLibrary() {
 		return
 	}
 	lib.Attach(e.assets)
-	setLoaders(lib)
+	setLoaders(lib, e.cfg.Input.Actions)
 	first := library.GlobalDir
 	if _, ok := lib.Package(library.BootDir); ok {
 		first = library.BootDir
@@ -60,8 +61,11 @@ func (e *Engine) bootLibrary() {
 
 // setLoaders maps every kind the convention knows to the engine's load
 // function for it. Prefabs are assets; levels are GOD documents, which the
-// engine spawns itself.
-func setLoaders(lib *library.Library) {
+// engine spawns itself. Bindings files are skipped without actions (acts
+// nil or empty): every binding names an action, so each would fail to
+// load. A program without a game's actions, such as the prefab editor,
+// then reports nothing about the game's bindings.
+func setLoaders(lib *library.Library, acts *input.Actions) {
 	lib.SetLoader(library.KindTexture, func(sc *asset.Scope, key string) { asset.Load[render.Texture](sc, key) })
 	lib.SetLoader(library.KindAtlas, func(sc *asset.Scope, key string) { render.LoadAtlas(sc, key) })
 	lib.SetLoader(library.KindShader, func(sc *asset.Scope, key string) { render.LoadShader(sc, key) })
@@ -72,7 +76,9 @@ func setLoaders(lib *library.Library) {
 	lib.SetLoader(library.KindWorld, func(sc *asset.Scope, key string) { tilemap.LoadWorld(sc, key) })
 	lib.SetLoader(library.KindSound, func(sc *asset.Scope, key string) { sound.LoadSound(sc, key) })
 	lib.SetLoader(library.KindMusic, func(sc *asset.Scope, key string) { sound.LoadMusic(sc, key) })
-	lib.SetLoader(library.KindBindings, func(sc *asset.Scope, key string) { inputsys.LoadBindings(sc, key) })
+	if acts != nil && acts.Len() > 0 {
+		lib.SetLoader(library.KindBindings, func(sc *asset.Scope, key string) { inputsys.LoadBindings(sc, key) })
+	}
 	lib.SetLoader(library.KindPrefab, func(sc *asset.Scope, key string) { prefab.Load(sc, key) })
 	lib.SetLoader(library.KindEffect, func(sc *asset.Scope, key string) { particles.LoadEffect(sc, key) })
 }
