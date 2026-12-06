@@ -32,9 +32,9 @@ type State struct {
 	Ems []Emitter
 	Sel int
 	Em  Emitter
-	// Muted[i] silences emitter i in the preview only; it is not saved and
-	// may be shorter than Ems.
-	Muted []bool
+	// Play[i] is how emitter i plays in the preview (muted, soloed); it is
+	// not saved and may be shorter than Ems.
+	Play []Playback
 	// Preset is the index of the preset dropdown; Keep keeps the picked
 	// image and shader when a preset is applied.
 	Preset int
@@ -112,7 +112,7 @@ func (s *State) Load(doc []byte) error {
 		s.Ems = spec.Emitters
 		s.Sel = xmath.Clamp(s.Sel, 0, len(s.Ems)-1)
 		s.Em = s.Ems[s.Sel]
-		s.Muted = s.Muted[:min(len(s.Muted), len(s.Ems))]
+		s.Play = s.Play[:min(len(s.Play), len(s.Ems))]
 		s.Rev++
 	}
 	s.Loaded = true
@@ -158,6 +158,13 @@ func (s *State) Set(id string, v []byte) error {
 	switch id {
 	case SaveGoID:
 		return s.save()
+	case SaveToID:
+		var p string
+		if err := unmarshal(v, &p); err != nil {
+			return err
+		}
+		s.SavePath, s.SaveEdited, s.Confirm = p, true, true
+		return s.save()
 	case IDApply:
 		p := Presets()[s.Preset]
 		// A preset replaces the whole effect, as one edit: its emitters
@@ -195,6 +202,11 @@ func (s *State) commitRestart(next Emitter) error {
 const (
 	SavePathID = "save.path"
 	SaveGoID   = "save.go"
+	// SaveToID saves at once at the path it carries, without the panel's
+	// overwrite question: for a host that picked the path in its own save
+	// dialog, which asked already. The host still asks before files are
+	// overwritten when it writes them (create).
+	SaveToID = "save.to"
 )
 
 // normalizeSavePath makes the Save as field a relative key with the effect
@@ -234,7 +246,7 @@ func (s *State) save() error {
 	if s.Key == "" && !slices.Equal(ems, s.Ems) {
 		// The untitled document continues as the saved file: it takes the
 		// text that names the copied sprites, as one undoable edit.
-		if err := s.setList(ems, s.Sel, s.Muted); err != nil {
+		if err := s.setList(ems, s.Sel, s.Play); err != nil {
 			return err
 		}
 	}

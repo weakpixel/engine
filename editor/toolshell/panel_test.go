@@ -167,3 +167,35 @@ func TestAsList(t *testing.T) {
 	}()
 	Dropdown("a", "A", 0, "x").AsList(0)
 }
+
+func TestListRows(t *testing.T) {
+	rows := []ListRow{{Image: "a.png", Tint: "#ff0000ff"}, {Hidden: true, Solo: true}}
+	f := Dropdown("a", "A", 0, "x", "y").AsList(6).WithRows(rows...)
+	p := Panel{Sections: []Section{{ID: "s", Label: "S", Fields: []Field{f}}}}
+	if err := p.Check(); err != nil {
+		t.Fatalf("Check = %v", err)
+	}
+	b, err := json.Marshal(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"rows":[{"image":"a.png","tint":"#ff0000ff"},{"hidden":true,"solo":true}]`; !strings.Contains(string(b), want) {
+		t.Errorf("JSON = %s, want %s", b, want)
+	}
+	tests := []struct {
+		name string
+		f    Field
+		want string
+	}{
+		{"rows on a dropdown", Dropdown("a", "A", 0, "x").WithRows(ListRow{}), "rows are only for a list"},
+		{"row count", Dropdown("a", "A", 0, "x", "y").AsList(2).WithRows(ListRow{}), "1 rows for 2 options"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := Panel{Sections: []Section{{ID: "s", Label: "S", Fields: []Field{tt.f}}}}
+			if err := p.Check(); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("Check = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
