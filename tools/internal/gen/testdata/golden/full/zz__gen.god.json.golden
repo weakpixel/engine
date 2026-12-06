@@ -136,6 +136,41 @@
     },
     {
       "group": "fullgrp",
+      "name": "ScreenTags",
+      "doc": "ScreenTags is a component defined from another struct of the package: it\nhas the fields of Tags, and their asset and runtime markers.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.ScreenTags",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Elapsed": {
+            "type": "number",
+            "format": "double",
+            "description": "Elapsed is playback state, not authored data.",
+            "x-runtime": true
+          },
+          "Icon": {
+            "type": "string",
+            "format": "asset",
+            "description": "Icon is an asset handle: a string key in JSON, runtime-only in Go.",
+            "x-asset": "sprite"
+          },
+          "Plain": {
+            "type": "string"
+          },
+          "as_string": {
+            "x-preserve-unknown-fields": true
+          },
+          "maybe": {
+            "type": "string"
+          },
+          "renamed_name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "group": "fullgrp",
       "name": "Tags",
       "doc": "Tags exercises encoding/json tag variants.",
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full.Tags",

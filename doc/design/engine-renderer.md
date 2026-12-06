@@ -171,7 +171,7 @@ Decisions:
   Tiling crops the last repeat (a fractional last repeat squeezes the next whole source pixel into the remaining space).
 - **Conservative culling.**
   The extract adds the panel's scaled diagonal to the culling margin, so no origin or rotation can cull a visible panel; it does not know the frame, so a zero `Size` culls by pivot.
-- **`ScreenNineSlice` is runtime-only,** like `ScreenSprite`; `Panel` places a world panel in levels.
+- **`ScreenSprite` and `ScreenNineSlice` are defined from `Sprite` and `NineSlice`** (not wrappers), so they are Game Object components with the same schema and asset fields; the generator reads the base struct's markers. `Panel` places a world panel in levels.
   Trim offsets, flips and shaders are not supported.
 
 ## Not built yet

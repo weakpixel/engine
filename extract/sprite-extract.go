@@ -86,10 +86,11 @@ func (s *ScreenSpriteExtract) Init(ctx *system.Context) { s.res.init(ctx.World) 
 func (s *ScreenSpriteExtract) Run(ctx *system.Context) {
 	for _, c := range s.view.Each() {
 		t, sp := c.Unpack()
-		if sp.Sprite.Hidden {
+		if sp.Hidden {
 			continue
 		}
-		pushSprite(s.res.queue, render.ScreenSpace, t, &sp.Sprite, t.Pos.Y)
+		// ScreenSprite is defined from Sprite: the pointer conversion is free.
+		pushSprite(s.res.queue, render.ScreenSpace, t, (*gfx.Sprite)(sp), t.Pos.Y)
 	}
 }
 

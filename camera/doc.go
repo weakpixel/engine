@@ -15,5 +15,8 @@
 // System to a schedule after a step that calls Camera.Snapshot;
 // see doc/guide/engine/camera.md.
 //
-// The package imports ecs, ecs/system, gfx, render and extract, never game.
+// The package imports ecs, ecs/system, god (its generated Game Object code),
+// gfx, render and extract, never game.
 package camera
+
+//go:generate go run github.com/weakpixel/engine/tools/wpix gen

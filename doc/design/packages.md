@@ -30,7 +30,7 @@ asset (stdlib) ◄── asset/library (stdlib, asset)    anim/animfile (stdlib)
          ▲
   input/inputsys (ecs, ecs/system, gfx, render) ◄── game
 
-  camera (ecs, ecs/system, gfx, render, extract) ◄── game
+  camera (ecs, ecs/system, god, gfx, render, extract) ◄── game
 
   hierarchy (ecs, ecs/system, god via generated code, gfx) ◄── extract, game
 
@@ -60,7 +60,7 @@ asset (stdlib) ◄── asset/library (stdlib, asset)    anim/animfile (stdlib)
 | `tilemap` | `ecs`, `ecs/system`, `asset`, `collision`, `gfx`, `render`, `extract`, `tiled` | Tiled `Tileset`, `Map` and `World` assets, the `TileLayer` component, `Spawn` and the `TilemapExtract` (which reads `extract.Screen`). No Ebiten calls of its own |
 | `particles` | `ecs`, `ecs/system`, `gfx`, `render`, `extract`, `asset`, `assetkind`, `particles/fxfile` | The effect asset (`*.fx.json` loader over `particles/fxfile`) and the `System` that simulates `gfx.ParticleEmitter` pools and the `Extract` that queues one sprite item per live particle. Particles are pool entries, not entities. No Ebiten calls of its own (`internal/deps` checks it) |
 | `sound` | Ebiten `audio` (and its decoders), `ecs`, `ecs/system`, `asset`, `assetkind`, `gfx` | `Sound` and `Music` assets, `Queue`, `Mixer`, `Listener`, the `AudioSystem` and its `Backend`s. Independent of `render`: audio needs no GPU, and a headless server can run it on the `NullBackend` |
-| `camera` | `ecs`, `ecs/system`, `gfx`, `render`, `extract` | The follow camera (`Target`, `Rig`, `System`) and its trauma shake (`Rig.Shake`, `Rig.AddTrauma`). Its own package because `render` never imports `ecs` and `game` stays thin; the follow math is plain functions on `gfx.Vec2`, tested without a window. Never imports `game` |
+| `camera` | `ecs`, `ecs/system`, `god` (generated Game Object code), `gfx`, `render`, `extract` | The follow camera (`Target`, `Rig`, `System`) and its trauma shake (`Rig.Shake`, `Rig.AddTrauma`). Its own package because `render` never imports `ecs` and `game` stays thin; the follow math is plain functions on `gfx.Vec2`, tested without a window. Never imports `game` |
 | `tween` | `ecs`, `ecs/system`, `gfx`, `xmath` | `Tweens`, the resource that owns every running tween in typed pools, its typed `Lens`es and the `System` that advances them. Tweens are pool entries, not components. Headless: no `render`, no Ebiten (`internal/deps` checks it). Design: [engine-renderer.md](simulation.md#tweens) |
 | `collision` | `ecs`, `ecs/system`, `gfx`, `xmath` | Collision detection: the `Collider` component, the `Space` resource (broad phase, narrow phase, contacts, queries, tile grids) and the `System` that sends `Enter`/`Exit` events. Headless. `tilemap` (the `TileGrid` assertion) may import it; `game`, `anim` and `extract` do not, so it stays opt-in (`internal/deps` checks them). `extract` draws collider outlines through the `gfx.DebugOutlines` resource that `collision.SpaceOf` sets, and the anim-body sync is `anim/animbody`. Guide: [collision.md](../guide/engine/collision.md) |
 | `physics` | `ecs`, `ecs/system`, `gfx`, `xmath`, `collision`, `tween` | Bodies, velocity, materials, the impulse solver, `MoveAndSlide`. Drives the World's `collision.System` (detect per substep, publish per tick). Imports `tween` only for the `FollowTarget` lens. Headless and opt-in like `collision` (`internal/deps` checks it). Guide: [physics.md](../guide/engine/physics.md) |

@@ -76,7 +76,7 @@ sp := gfx.Sprite{ID: render.LoadSprite(sc, "ui/cursor.png")}
 sp.Tint = gfx.RGBA(255, 120, 120, 255)
 ```
 
-`ScreenSprite{Sprite: sp}` is the same, but `Transform.Pos` is in logical screen pixels, the camera is ignored and there is no culling.
+`gfx.ScreenSprite(sp)` is the same, but `Transform.Pos` is in logical screen pixels, the camera is ignored and there is no culling. `ScreenSprite` is a type defined from `Sprite`, so it has the same fields, and levels and prefabs write it like a `Sprite` under the key `ScreenSprite`.
 
 ## NineSlice
 
@@ -99,14 +99,14 @@ A panel is one batch: its nine pieces come from one texture. Resize it by writin
 
 ```go
 panel := render.LoadSprite(sc, "ui/panel.png")
-box := ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 260}}, gfx.ScreenNineSlice{NineSlice: gfx.NineSlice{
+box := ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 260}}, gfx.ScreenNineSlice{
 	ID: panel, Insets: gfx.Insets{Left: 6, Top: 6, Right: 6, Bottom: 6}, Size: gfx.Vec2{X: 120, Y: 32}, Layer: 100,
-}})
+})
 // Later, e.g. a typewriter effect: just change the size.
-ecs.GetComp[gfx.ScreenNineSlice](w, box).NineSlice.Size.X = 200
+ecs.GetComp[gfx.ScreenNineSlice](w, box).Size.X = 200
 ```
 
-`ScreenNineSlice{NineSlice: ns}` is the same in screen space (HUD, UI): `Transform.Pos` is in logical screen pixels, the camera is ignored and there is no culling. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept; a panel with a zero `Size` has nothing to add, so grow `NineSliceExtract.Margin` for those. The `Panel` object (`Transform`, `NineSlice`) places one in a level; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
+`ScreenNineSlice` (defined from `NineSlice`, convert with `gfx.ScreenNineSlice(ns)`) is the same in screen space (HUD, UI), authored under the key `ScreenNineSlice`: `Transform.Pos` is in logical screen pixels, the camera is ignored and there is no culling. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept; a panel with a zero `Size` has nothing to add, so grow `NineSliceExtract.Margin` for those. The `Panel` object (`Transform`, `NineSlice`) places one in a level; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
 
 ## Label
 
