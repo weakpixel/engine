@@ -13,6 +13,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/tilemap"
 )
@@ -257,5 +258,41 @@ func TestLibraryLevelBaseDocumentOptOut(t *testing.T) {
 			t.Errorf("%s: objects %d maps %d err %v", name, len(l.Objects()), len(l.Maps()), l.Err())
 		}
 		e.UnloadLevel(l)
+	}
+}
+
+// TestLibraryBindingsNeedActions checks that global/'s bindings files are
+// preloaded with the game's actions, and skipped without any (as in the
+// prefab editor, which runs no game code), where each would fail.
+func TestLibraryBindingsNeedActions(t *testing.T) {
+	files := libraryFiles(t)
+	files["global/hero.bindings.json"] = &fstest.MapFile{Data: []byte(testBindings)}
+	// boot loads global/ with the actions and returns how many assets it
+	// loaded; a load error fails the test.
+	boot := func(t *testing.T, actions ...string) int {
+		t.Helper()
+		acts := &input.Actions{}
+		for _, a := range actions {
+			acts.Button(a, "")
+		}
+		lib, err := library.Open(files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var errs []error
+		e := New(Config{NoAudio: true, InlineAssets: true, Library: lib, Input: InputConfig{Actions: acts},
+			OnAssetError: func(err error) { errs = append(errs, err) }})
+		t.Cleanup(e.Close)
+		ld := e.Boot()
+		tickUntil(t, e, ld.Done, func() {})
+		if err := errors.Join(append(errs, ld.Err())...); err != nil {
+			t.Fatal(err)
+		}
+		_, total := e.Assets().Global().Progress()
+		return total
+	}
+	without, with := boot(t), boot(t, "jump")
+	if with != without+1 {
+		t.Errorf("global assets: %d with actions, %d without; want the bindings file only with actions", with, without)
 	}
 }

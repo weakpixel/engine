@@ -48,7 +48,7 @@ A package loads without a list of files because the file name says the kind. Loa
 | `*.ttf`, `*.otf` | font | only as `file.ttf#size`, listed in `library.json` |
 | `*.kage` | shader | |
 | `*.wav`, `*.ogg`, `*.mp3` | music inside a `music/` folder, sound elsewhere | |
-| `*.bindings.json` | bindings | input bindings |
+| `*.bindings.json` | bindings | input bindings; skipped when `Config.Input.Actions` declares no action, since each binding names one (so the prefab editor, which runs no game code, does not load them) |
 | `*.level.json` | level | GOD document; the engine spawns levels itself |
 | `*.fx.json` | effect | [particle effect](particles.md#the-effect-file) (`particles`) |
 | `*.prefab.json` | prefab | [prefab](game-objects.md#prefabs) asset (`prefab`) |
