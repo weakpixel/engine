@@ -324,7 +324,7 @@ func (s *State) emittersSection() toolshell.Section {
 	}
 	fields := []toolshell.Field{
 		toolshell.Dropdown(IDEmitterSel, "Emitter", s.Sel, labels...).AsList(emitterRows).
-			WithRows(s.listRows()...).WithThumbs(builtinThumbs()),
+			WithRows(s.listRows()...).WithThumbs(s.rowThumbs()),
 		toolshell.Button(IDEmitterAdd, "Add").WithHint("Add an emitter to the effect"),
 		toolshell.Button(IDEmitterDup, "Duplicate"),
 		toolshell.Button(IDEmitterDel, "Delete"),
@@ -346,6 +346,19 @@ func (s *State) listRows() []toolshell.ListRow {
 		rows[i] = toolshell.ListRow{Image: em.Sprite, Tint: ColorHex(em.Color), Hidden: s.muted(i), Solo: soloed && i == solo}
 	}
 	return rows
+}
+
+// rowThumbs are the thumbnails of the built-in images the emitters use,
+// only those: the panel is sent after every change.
+func (s *State) rowThumbs() map[string]string {
+	all := builtinThumbs()
+	used := map[string]string{}
+	for _, em := range s.Ems {
+		if uri, ok := all[em.Sprite]; ok {
+			used[em.Sprite] = uri
+		}
+	}
+	return used
 }
 
 // emitterSection is the right section with the properties of the selected
