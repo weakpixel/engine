@@ -102,6 +102,7 @@ A click selects the part under the cursor; Alt+click selects its instance root.
 When a selected object has a selected ancestor, a move skips it (it follows the ancestor).
 A selected attached object gets a dotted line to its parent.
 A multi-object `*.prefab.json` opens in the prefab stage like any prefab: its document has several objects, the hierarchy stage runs, and the same handles edit the `Local` in the prefab document.
+An object created in a prefab stage (a class, a dropped file or a dropped prefab) gets a `Parent` on the stage's root, with its `Local` at its offset from the root, because every part of a prefab must reach the root (`object "<id>" is not attached to the root`).
 Esc does not cancel a drag.
 
 ## Applying a document

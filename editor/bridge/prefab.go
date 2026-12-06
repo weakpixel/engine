@@ -19,6 +19,9 @@ import (
 // "<prefab name>-<n>", unused in the level.
 func (b *Bridge) createInstance(key string, pos gfx.Vec2) {
 	obj, err := b.newInstance(key, pos)
+	if err == nil {
+		obj, err = b.attachToRoot(obj, pos)
+	}
 	if err != nil {
 		b.sendError(fmt.Errorf("create an instance of %s: %w", key, err))
 		return

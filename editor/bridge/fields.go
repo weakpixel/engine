@@ -25,7 +25,11 @@ func (b *Bridge) create(m inbound) {
 		b.sendError(fmt.Errorf("create: unknown object type %q", m.Class))
 		return
 	}
-	obj, err := b.newObject(candidate{schema: s}, "", b.Engine().Camera().Pos)
+	at := b.Engine().Camera().Pos
+	obj, err := b.newObject(candidate{schema: s}, "", at)
+	if err == nil {
+		obj, err = b.attachToRoot(obj, at)
+	}
 	if err != nil {
 		b.sendError(fmt.Errorf("create %s: %w", m.Class, err))
 		return
