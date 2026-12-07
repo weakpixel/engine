@@ -67,7 +67,8 @@ func (s *HitSystem) Run(ctx *game.Context) {
 
 func TestHitReaction(t *testing.T) {
 	e, _ := newEngine(t, game.Config{TPS: 60}, nil, "")
-	e.AddRunner(game.StageSimulate, game.Wrap(collision.NewSystem(e.World(), collision.Config{})), &HitSystem{})
+	e.AddRunner(game.StageSimulate, "collision", game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
+	e.AddRunner(game.StageSimulate, "hit", &HitSystem{})
 	w := e.World()
 	ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 50}},
 		collision.Collider{Size: gfx.Vec2{X: 16, Y: 8}, Layer: Hazards, Static: true}, Spikes{Damage: 1})

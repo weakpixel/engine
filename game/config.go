@@ -4,7 +4,7 @@
 // extract schedule, audio, GOD resolver, level loading).
 //
 //	e := game.New(game.Config{Width: 320, Height: 180, FS: assets})
-//	e.AddSystem(game.StageSimulate, move)
+//	e.AddSystem(game.StageSimulate, "move", move)
 //	e.Start(func(e *game.Engine) { /* spawn entities, load a level */ })
 //	ebiten.SetWindowSize(640, 360)
 //	ebiten.SetWindowTitle("demo")
@@ -116,10 +116,10 @@ type Config struct {
 	// Debug enables the debug-shape extract at startup;
 	// see [Engine.SetDebug].
 	Debug bool
-	// StatsOverlay draws the renderer statistics, FPS and TPS in the
-	// top-left corner at startup (render.StatsOverlay);
-	// see [Engine.SetStatsOverlay].
-	StatsOverlay bool
+	// StatsOverlay is the stats overlay's page at startup: [StatsOff]
+	// (none), [StatsRender] (renderer statistics, FPS and TPS) or
+	// [StatsTiming] (stage and system times); see [Engine.SetStatsOverlay].
+	StatsOverlay StatsPage
 	// FrameLog is the path of a CSV file that receives one row per Draw
 	// (tick count, gaps, alpha, camera positions, GC count) to analyse
 	// stutter. Empty means off, unless the WPIX_FRAMELOG environment

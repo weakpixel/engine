@@ -49,7 +49,7 @@ type Scene struct {
 	name string
 	opts SceneOptions
 
-	runners [numStages][]Runner
+	runners [numStages][]*sceneRunner
 	// pushed is set when the scene is first pushed (the root: at the first
 	// Update); its systems are fixed from then on.
 	pushed bool
@@ -74,42 +74,42 @@ func (s *Scene) Name() string { return s.name }
 // Options returns the scene's options.
 func (s *Scene) Options() SceneOptions { return s.opts }
 
-// AddSystem appends systems to a stage slot of the scene; within a slot they
-// run in the order added, after the systems of the scenes below. Like
-// [Engine.AddSystem], plain functions get no Init call.
+// AddSystem appends the system sys, named name, to a stage slot of the
+// scene; within a slot systems run in the order added, after the systems of
+// the scenes below. The name is what the stats overlay's timing page shows
+// ([StatsTiming]); it need not be unique. Like [Engine.AddSystem], plain
+// functions get no Init call.
 //
 // Panics with "game: AddSystem after the scene was pushed" once the scene
-// has been pushed, with "game: invalid stage" for an unknown stage and with
-// "game: nil system".
-func (s *Scene) AddSystem(st Stage, sys ...System) {
-	runners := make([]Runner, len(sys))
-	for i, fn := range sys {
-		if fn == nil {
-			panicf("nil system")
-		}
-		runners[i] = fn
+// has been pushed, with "game: invalid stage" for an unknown stage, with
+// "game: AddSystem with an empty name" and with "game: nil system".
+func (s *Scene) AddSystem(st Stage, name string, sys System) {
+	if sys == nil {
+		panicf("nil system")
 	}
-	s.AddRunner(st, runners...)
+	s.AddRunner(st, name, sys)
 }
 
-// AddRunner is like [Scene.AddSystem] for [Runner] values. A runner that
+// AddRunner is like [Scene.AddSystem] for a [Runner]. A runner that
 // implements [Initializer] is initialized when the scene is first pushed,
-// once per Scene value. Add a system.Runner (an engine package's system) with [Wrap].
+// once per Scene value. Add a system.Runner (an engine package's system)
+// with [Wrap].
 //
 // Panics like [Scene.AddSystem].
-func (s *Scene) AddRunner(st Stage, runners ...Runner) {
+func (s *Scene) AddRunner(st Stage, name string, r Runner) {
 	if s.pushed {
 		panicf("AddSystem after the scene was pushed")
 	}
 	if st < 0 || st >= numStages {
 		panicf("invalid stage")
 	}
-	for _, r := range runners {
-		if r == nil {
-			panicf("nil system")
-		}
+	if name == "" {
+		panicf("AddSystem with an empty name")
 	}
-	s.runners[st] = append(s.runners[st], runners...)
+	if r == nil {
+		panicf("nil system")
+	}
+	s.runners[st] = append(s.runners[st], &sceneRunner{run: r, name: name, scene: s})
 }
 
 // OnEnter registers fn to run each time the scene is pushed, after its Init

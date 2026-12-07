@@ -1,6 +1,6 @@
 # Development tools
 
-`game.Engine` has a few features for developing a game rather than playing it: an opt-in startup screen, a per-frame log, screenshots, and the `Tool` hook that the level editor is built on. A game turns each on in its [`Config`](engine.md#config).
+`game.Engine` has a few features for developing a game rather than playing it: an opt-in startup screen, a per-frame log, a timing page, screenshots, and the `Tool` hook that the level editor is built on. A game turns each on in its [`Config`](engine.md#config).
 
 ## Startup screen
 
@@ -76,8 +76,32 @@ To find stutter, set `Config.FrameLog` to a path, or run any engine game with `W
 | `fps`, `tps` | `ebiten.ActualFPS` and `ebiten.ActualTPS` |
 | `origin_x`, `origin_y` | Where the frame drew the world origin, in logical pixels, through the view as drawn (`Camera.PixelSnap` included) |
 | `scroll_x`, `scroll_y` | Change of `origin_x`/`origin_y` since the previous row: how far the frame scrolled the world (0 in the first row) |
+| `assets_ms` ... `audio_ms`, `other_ms` | Time of each stage of the last `Update`, in [tick order](engine.md#tick-order) (`render_prepare_ms` for `render-prepare`), and of the rest of `Update` outside the stages; a row without a tick repeats the last tick's values, as `update_ms` does |
 
 Reading it: while the camera follows a steady walk, `scroll_x`/`scroll_y` should be the same from row to row (with `PixelSnap` and a whole zoom, the same whole number of pixels). A step that is 0 or twice the others is what the eye sees as a stutter or a jump; look for a `ticks` of 0 or 2+, a `draw_gap_ms` spike or a `gc` change in the same or the previous row. [`framelog`](../tools.md#framelog) lists these rows for you: `wpix framelog frames.csv`.
+
+## Timing
+
+`SetStatsOverlay(game.StatsTiming)` (or `Config.StatsOverlay`) turns the stats overlay into a timing page: how long each part of a tick took, so a slow frame points at a stage and a system.
+
+```text
+ms per tick, last 1s        avg    max
+update                     2.31   4.10
+draw (per frame)           1.02   3.40
+  assets                   0.05   0.30
+  ...                      one line per stage, in tick order
+  other                    0.02   0.05
+slowest systems
+simulate pause/enemies     0.80   1.20
+input player input         0.10   0.20
+```
+
+- `avg` is the average per tick over the last finished second (`TPS` ticks; per frame for `draw`), `max` the worst tick in it. The page changes once a second, so it can be read.
+- A stage line includes the `Commands` the stage applies at its end. `other` is `Update` outside the stages: the `Tool`, scene changes, the startup screen, screenshots.
+- `slowest systems` are the six game systems (and the engine's input system, tweens and follow camera) with the highest average, as `stage scene/name`: the name given to [`AddSystem` or `AddRunner`](engine.md#tick-order), and the scene unless it is the root. Systems of the engine's own stages and the runners added with `AddExtract` and `AddAudioRunner` count in their stage only. A system that runs several scripts, such as `script.Behaviors()`, is one line.
+- The engine records while the page is shown or the [frame log](#frame-log) is open. Otherwise it costs one branch per stage and per system; recording reads the clock once per system and stage and allocates nothing. Drawing the page allocates a few strings per frame, like the render page.
+- `draw` is the engine's `Draw` up to the overlay, not the overlay itself. The GPU work Ebiten submits later is not measured.
+- In a browser, `time.Now` comes from `performance.now`, which browsers coarsen (often to 0.1 ms or more), so one tick of a short system reads as 0 or one step. The averages over a second are still meaningful.
 
 ## Screenshots
 

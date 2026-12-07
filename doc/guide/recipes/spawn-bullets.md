@@ -71,7 +71,8 @@ func (s *BulletSystem) Run(ctx *game.Context) {
 ```
 
 ```go
-e.AddRunner(game.StageSimulate, &GunSystem{}, &BulletSystem{})
+e.AddRunner(game.StageSimulate, "gun", &GunSystem{})
+e.AddRunner(game.StageSimulate, "bullet", &BulletSystem{})
 ecs.NewEntity2(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 10, Y: 20}}, Gun{Cooldown: 250 * time.Millisecond})
 ```
 

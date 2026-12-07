@@ -498,13 +498,13 @@ func Config(cfg engine.Config, fsys fs.FS) (engine.Config, error) {
 // AddSystems adds the game's systems to e. The editor build calls it too:
 // there the systems run when you press Play.
 func AddSystems(e *engine.Engine) {
-	e.AddRunner(engine.StageSimulate, &PlayerSystem{})
+	e.AddRunner(engine.StageSimulate, "player", &PlayerSystem{})
 }
 
 // LoadFirstLevel loads FirstLevel. The editor build does not call it: the
 // editor opens the level itself.
 func LoadFirstLevel(e *engine.Engine) {
-	e.AddRunner(engine.StageSimulate, levelLoader{})
+	e.AddRunner(engine.StageSimulate, "level loader", levelLoader{})
 }
 
 // levelLoader loads FirstLevel before the first tick: at once from loose or

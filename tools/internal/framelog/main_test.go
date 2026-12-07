@@ -67,6 +67,33 @@ func TestOldLog(t *testing.T) {
 	}
 }
 
+// TestStageColumns: with the stage columns, a hitch line names Update's
+// time and its slowest stage.
+func TestStageColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "stages.csv")
+	head := "frame,t_ms,draw_gap_ms,ticks,since_update_ms,alpha,update_ms,draw_ms,gc"
+	for _, name := range stageColumns {
+		head += "," + name + "_ms"
+	}
+	stages := func(sim string) string {
+		return ",0.1,0.1,0.2," + sim + ",0.1,0.1,0.1,0.3,0.4,0.1,0.05"
+	}
+	data := head + "\n" +
+		"0,0,0,1,0,0,2.00,1,1" + stages("1.0") + "\n" +
+		"1,16.7,16.7,1,0,0,2.00,1,1" + stages("1.0") + "\n" +
+		"2,33.4,16.7,2,0,0,9.50,1,1" + stages("8.5") + "\n"
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := Run(Options{File: path, Skip: 1}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if want := "hitch frame 2 at 33 ms: gap 16.7 (prev 16.7, next -) ticks 2 alpha 0.000 update 9.50 (simulate 8.50): 2 ticks\n"; !strings.Contains(out.String(), want) {
+		t.Errorf("output lacks %q:\n%s", want, out.String())
+	}
+}
+
 func TestErrors(t *testing.T) {
 	dir := t.TempDir()
 	bad := filepath.Join(dir, "bad.csv")

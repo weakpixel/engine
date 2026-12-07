@@ -29,7 +29,7 @@ func Update(self, dt) {}
 
 func TestParamSchema(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"p.gs": paramScript})
-	te.e.AddRunner(game.StageSimulate, Behaviors())
+	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	en := te.behaviorEntity("p.gs", nil)
 	gametest.Step(t, te.e, 3)
 	if len(te.errors) > 0 {

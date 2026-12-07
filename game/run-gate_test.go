@@ -61,10 +61,10 @@ func (r stageCounterRunner) Run(ctx *Context) {
 
 func (r stageCounterRunner) RunsWhilePaused() bool { return r.c.edit }
 
-func addCounter(add func(Stage, ...Runner), edit bool) *stageCounter {
+func addCounter(add func(Stage, string, Runner), edit bool) *stageCounter {
 	c := &stageCounter{edit: edit}
 	for st := range numStages {
-		add(st, stageCounterRunner{c: c, st: st})
+		add(st, "counter", stageCounterRunner{c: c, st: st})
 	}
 	return c
 }
@@ -144,14 +144,14 @@ func TestWhatRunsWhen(t *testing.T) {
 func TestHoldTakenInInputAppliesSameTick(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	held := false
-	e.AddSystem(StageInput, func(*Context) {
+	e.AddSystem(StageInput, "probe", func(*Context) {
 		if !held {
 			held = true
 			e.Hold()
 		}
 	})
 	sim := 0
-	e.AddSystem(StageSimulate, func(*Context) { sim++ })
+	e.AddSystem(StageSimulate, "probe", func(*Context) { sim++ })
 	update(t, e, 2)
 	if sim != 0 {
 		t.Fatalf("simulate ran %d times after a Hold in the input stage, want 0", sim)

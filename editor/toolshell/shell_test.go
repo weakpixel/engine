@@ -328,7 +328,7 @@ type initTool struct {
 
 func (i *initTool) Init(s *Shell) {
 	i.inits++
-	s.Engine().AddSystem(game.StagePost, func(*game.Context) {})
+	s.Engine().AddSystem(game.StagePost, "probe", func(*game.Context) {})
 }
 
 func TestShellCallsInitializer(t *testing.T) {

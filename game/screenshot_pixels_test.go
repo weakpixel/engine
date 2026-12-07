@@ -85,7 +85,7 @@ func eachPixel(t *testing.T, img image.Image, want color.RGBA) {
 // scale 1 and 3, without the stats overlay that the screen shows.
 func TestShotGamePixels(t *testing.T) {
 	dir := t.TempDir()
-	e := New(Config{Width: 64, Height: 32, NoAudio: true, StatsOverlay: true,
+	e := New(Config{Width: 64, Height: 32, NoAudio: true, StatsOverlay: StatsRender,
 		Background: color.RGBA{R: 255, A: 255}, Screenshots: ScreenshotConfig{Dir: dir}})
 	defer e.Close()
 	e.Update()

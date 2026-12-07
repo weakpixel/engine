@@ -98,7 +98,7 @@ func Install(e *game.Engine, cfg Config) *Speech {
 		}
 	}
 	ecs.SetResource(w, s)
-	e.AddRunner(game.StagePost, game.Wrap(s))
+	e.AddRunner(game.StagePost, "s", game.Wrap(s))
 	e.AddAudioRunner(audioCheck{s})
 	return s
 }

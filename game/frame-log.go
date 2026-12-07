@@ -25,7 +25,8 @@ const frameLogFlushEvery = 120
 // frameLogHeader is the first line of the CSV. Times are milliseconds since
 // the first Draw unless the column says otherwise.
 const frameLogHeader = "frame,t_ms,draw_gap_ms,ticks,since_update_ms,alpha,update_ms,draw_ms," +
-	"cam_x,cam_y,cam_prev_x,cam_prev_y,view_x,view_y,gc,fps,tps,origin_x,origin_y,scroll_x,scroll_y\n"
+	"cam_x,cam_y,cam_prev_x,cam_prev_y,view_x,view_y,gc,fps,tps,origin_x,origin_y,scroll_x,scroll_y," +
+	"assets_ms,snapshot_ms,input_ms,simulate_ms,camera_ms,post_ms,hierarchy_ms,anim_ms,render_prepare_ms,audio_ms,other_ms\n"
 
 // frameLog records one CSV row per Draw to find stutter: uneven draw gaps,
 // frames with zero or several ticks, late updates, a jumping alpha, GC
@@ -41,6 +42,9 @@ type frameLog struct {
 	// ticks and updateDur are filled by Update and consumed by the next Draw.
 	ticks     int
 	updateDur time.Duration
+	// stages and other are the stage times of that Update (stage-timing.go).
+	stages [numSchedStages]time.Duration
+	other  time.Duration
 	// origin is where the last row drew the world origin on screen, for
 	// the scroll columns; hasOrigin is false before the first row.
 	origin    gfx.Vec2
@@ -62,13 +66,15 @@ func newFrameLog(path string) (*frameLog, error) {
 	return l, nil
 }
 
-// tick records one finished Update that took d.
-func (l *frameLog) tick(d time.Duration) {
+// tick records one finished Update that took d, with the stage times t
+// recorded (the frame log turns timing on).
+func (l *frameLog) tick(d time.Duration, t *timingClock) {
 	if l == nil {
 		return
 	}
 	l.ticks++
 	l.updateDur = d
+	l.stages, l.other = t.stages, t.other
 }
 
 // draw writes the row of one Draw. now is the time Draw started, lastUpdate
@@ -93,12 +99,20 @@ func (l *frameLog) draw(now, lastUpdate time.Time, alpha float64, cam *render.Ca
 	l.origin, l.hasOrigin = origin, true
 	var gc debug.GCStats
 	debug.ReadGCStats(&gc)
-	_, l.err = fmt.Fprintf(l.w, "%d,%.3f,%.3f,%d,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.1f,%.1f,%.3f,%.3f,%.3f,%.3f\n",
+	_, l.err = fmt.Fprintf(l.w, "%d,%.3f,%.3f,%d,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.1f,%.1f,%.3f,%.3f,%.3f,%.3f",
 		l.frame, ms(now.Sub(l.start)), ms(now.Sub(l.lastDraw)), l.ticks,
 		ms(now.Sub(lastUpdate)), alpha, ms(l.updateDur), ms(drawDur),
 		cam.Pos.X, cam.Pos.Y, cam.PrevPose().Pos.X, cam.PrevPose().Pos.Y, view.Pos.X, view.Pos.Y,
 		gc.NumGC, ebiten.ActualFPS(), ebiten.ActualTPS(),
 		origin.X, origin.Y, scroll.X, scroll.Y)
+	for _, d := range l.stages {
+		if l.err == nil {
+			_, l.err = fmt.Fprintf(l.w, ",%.3f", ms(d))
+		}
+	}
+	if l.err == nil {
+		_, l.err = fmt.Fprintf(l.w, ",%.3f\n", ms(l.other))
+	}
 	l.frame++
 	l.lastDraw, l.ticks = now, 0
 	if l.frame%frameLogFlushEvery == 0 && l.err == nil {

@@ -91,7 +91,7 @@ func TestCameraUserSystemRunsAfter(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	ecs.NewEntity2(e.World(), camera.Target{}, gfx.Transform{Pos: gfx.Vec2{X: 40, Y: 30}})
 	var seen gfx.Vec2
-	e.AddSystem(StageCamera, func(*Context) {
+	e.AddSystem(StageCamera, "probe", func(*Context) {
 		seen = e.Camera().Pos
 		e.Camera().Pos = e.Camera().Pos.Add(gfx.Vec2{X: 1}) // shake
 	})

@@ -107,7 +107,7 @@ func (ae *apiEngine) press(t *testing.T, k input.Key) {
 
 func TestEngineAPIExample(t *testing.T) {
 	ae := newAPIEngine(t, map[string]string{"player.gs": apiPlayer})
-	ae.e.AddRunner(game.StageSimulate, Behaviors())
+	ae.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	player := ae.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 400, Y: 5}}, Behavior{File: Load(ae.e.Assets().Global(), "player.gs")})
 	gametest.StepUntil(t, ae.e, 30, "the script clamps the player", func() bool {
 		return ecs.GetComp[gfx.Transform](ae.w, player).Pos.X == 320

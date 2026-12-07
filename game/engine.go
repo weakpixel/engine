@@ -92,13 +92,9 @@ type Engine struct {
 	// (scene-owner.go).
 	owners   sceneOwners
 	sceneOps []sceneOp
-	active   [numStages][]Runner
-	editing  [numStages][]Runner
-	// activeScene and editingScene are parallel to active and editing:
-	// the scene each runner belongs to, which its Context names.
-	activeScene  [numStages][]*Scene
-	editingScene [numStages][]*Scene
-	minLayer     int16
+	active   [numStages][]*sceneRunner
+	editing  [numStages][]*sceneRunner
+	minLayer int16
 	// pauseAt is the stack index of the topmost scene with PauseTime, 0
 	// when there is none. realFrom and realEditFrom are, per stage, the
 	// index in active and editing from which the runners belong to that
@@ -127,11 +123,17 @@ type Engine struct {
 	built      bool
 	starts     []func(*Engine)
 	debug      bool
-	stats      bool
+	statsPage  StatsPage
 	overlay    render.StatsOverlay
-	quit       bool
-	closed     bool
-	lastUpdate time.Time
+	timingText timingPanel
+	// timing is the stage and system timing (stage-timing.go).
+	timing timingClock
+	// stageRunners are the runners of the four game stages, for the
+	// timing page.
+	stageRunners [numStages]*stageRunner
+	quit         bool
+	closed       bool
+	lastUpdate   time.Time
 	// clock is the game clock, published as the gfx.Time resource; Update
 	// advances it before the schedule runs (see time.go). Draw derives the
 	// shader Time uniform from its Elapsed.
@@ -185,7 +187,10 @@ func New(cfg Config) *Engine {
 		}
 		cfg.FS = cfg.Library.FS()
 	}
-	e := &Engine{cfg: cfg, debug: cfg.Debug, stats: cfg.StatsOverlay, timeScale: 1}
+	if cfg.StatsOverlay > StatsTiming {
+		panicf("invalid stats page")
+	}
+	e := &Engine{cfg: cfg, debug: cfg.Debug, statsPage: cfg.StatsOverlay, timeScale: 1}
 	e.shots.env = shotsEnv
 	e.root = &Scene{name: "root", engine: e}
 	e.stack = []*Scene{e.root}
@@ -253,6 +258,7 @@ func New(cfg Config) *Engine {
 		log.Printf("game: frame log: %v", err)
 	}
 	e.frameLog = fl
+	e.updateTiming()
 
 	if cfg.TPS > 0 {
 		ebiten.SetTPS(cfg.TPS)
@@ -446,45 +452,65 @@ func (e *Engine) SetDebug(on bool) { e.debug = on }
 // Debug reports whether debug shapes are drawn.
 func (e *Engine) Debug() bool { return e.debug }
 
-// SetStatsOverlay turns the stats overlay on or off: at the end of every
-// Draw, a render.StatsOverlay shows Renderer.Stats, FPS and TPS in the
-// top-left corner.
-func (e *Engine) SetStatsOverlay(on bool) { e.stats = on }
+// StatsPage selects what the stats overlay shows in the top-left corner at
+// the end of every Draw. The zero value draws no overlay.
+type StatsPage uint8
 
-// StatsOverlay reports whether the stats overlay is drawn.
-func (e *Engine) StatsOverlay() bool { return e.stats }
+const (
+	// StatsOff draws no overlay.
+	StatsOff StatsPage = iota
+	// StatsRender shows Renderer.Stats, FPS and TPS (render.StatsOverlay).
+	StatsRender
+	// StatsTiming shows how long each stage of a tick took, Update and
+	// Draw, and the slowest game systems, averaged over the last second
+	// with the worst tick. The Engine records the timing while this page
+	// is shown (or the frame log is open).
+	StatsTiming
+)
 
-// AddSystem appends systems to a stage slot; they run in the order added.
-// Plain functions get no Init call: use [Engine.AddRunner] for systems
-// that implement [Initializer].
+// SetStatsOverlay selects the stats overlay's page; [StatsOff] hides it.
+// Panics with "game: invalid stats page" for an unknown page.
+func (e *Engine) SetStatsOverlay(p StatsPage) {
+	if p > StatsTiming {
+		panicf("invalid stats page")
+	}
+	e.statsPage = p
+	e.updateTiming()
+}
+
+// StatsOverlay returns the stats overlay's page.
+func (e *Engine) StatsOverlay() StatsPage { return e.statsPage }
+
+// AddSystem appends the system sys, named name, to a stage slot; systems
+// run in the order added. The name is what the stats overlay's timing page
+// shows ([StatsTiming]); it need not be unique. Plain functions get no Init
+// call: use [Engine.AddRunner] for systems that implement [Initializer].
 //
 // They are the systems of the root scene ([Engine.Root]).
 //
 // Panics with "game: AddSystem after the first Update" once the engine has
-// started, and with "game: invalid stage" for an unknown stage.
-func (e *Engine) AddSystem(st Stage, sys ...System) {
-	runners := make([]Runner, len(sys))
-	for i, s := range sys {
-		if s == nil {
-			panicf("nil system")
-		}
-		runners[i] = s
+// started, with "game: invalid stage" for an unknown stage, with
+// "game: AddSystem with an empty name" and with "game: nil system".
+func (e *Engine) AddSystem(st Stage, name string, sys System) {
+	if sys == nil {
+		panicf("nil system")
 	}
-	e.AddRunner(st, runners...)
+	e.AddRunner(st, name, sys)
 }
 
-// AddRunner is like [Engine.AddSystem] for [Runner] values. A runner that
+// AddRunner is like [Engine.AddSystem] for a [Runner]. A runner that
 // implements [Initializer] is initialized before its first Run. Add a
 // system.Runner (an engine package's system) with [Wrap]:
 //
-//	e.AddRunner(game.StageSimulate, game.Wrap(phys), &HeroSystem{})
+//	e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
+//	e.AddRunner(game.StageSimulate, "hero", &HeroSystem{})
 //
 // Panics like [Engine.AddSystem].
-func (e *Engine) AddRunner(st Stage, runners ...Runner) {
+func (e *Engine) AddRunner(st Stage, name string, r Runner) {
 	if e.built {
 		panicf("AddSystem after the first Update")
 	}
-	e.root.AddRunner(st, runners...)
+	e.root.AddRunner(st, name, r)
 }
 
 // AddAudioRunner adds runners to the audio stage, before the audio system.
@@ -570,19 +596,27 @@ func (e *Engine) Update() error {
 		e.toolPaused = e.cfg.Tool.Tick(e) == TickPause
 	}
 	began := time.Now()
+	e.timing.rec = e.timing.on
+	if e.timing.rec {
+		e.beginTimedTick()
+	}
 	tick := time.Second / time.Duration(e.tps())
 	e.applySceneOps(tick)
 	e.queue.SetMinLayer(e.minLayer)
 	e.starting = e.updateStartup(tick)
 	dt := e.clock.Advance(tick, e.effectiveScale())
 	e.sched.Run(e.world, dt)
+	schedEnd := time.Now()
 	e.updateShots()
 	e.ticks++
 	if e.gate != nil {
 		e.noteAssetEvents()
 	}
 	e.lastUpdate = time.Now()
-	e.frameLog.tick(e.lastUpdate.Sub(began))
+	if e.timing.rec {
+		e.endTimedTick(began, schedEnd, e.lastUpdate)
+	}
+	e.frameLog.tick(e.lastUpdate.Sub(began), &e.timing)
 	if e.quit {
 		return ebiten.Termination
 	}
@@ -647,10 +681,17 @@ func (e *Engine) Draw(screen *ebiten.Image) {
 		// Before the stats overlay, which a capture never contains.
 		e.captureFrame(screen)
 	}
-	if e.stats {
-		e.overlay.Draw(screen, r.Stats())
+	drawDur := time.Since(now)
+	if e.timing.on {
+		e.timing.drawTiming.add(drawDur, e.timing.window)
 	}
-	e.frameLog.draw(now, e.lastUpdate, alpha, e.camera, e.screen.Size, time.Since(now))
+	switch e.statsPage {
+	case StatsRender:
+		e.overlay.Draw(screen, r.Stats())
+	case StatsTiming:
+		e.drawTimingPage(screen)
+	}
+	e.frameLog.draw(now, e.lastUpdate, alpha, e.camera, e.screen.Size, drawDur)
 }
 
 // shaderTime is the value of the shader Time uniform for a Draw with the

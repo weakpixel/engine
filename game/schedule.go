@@ -91,7 +91,14 @@ func (e *Engine) buildSchedule() {
 	cam := e.camera
 	s := &e.sched
 
-	s.AddStage("assets")
+	// Every stage starts with a mark, for the timing page (stage-timing.go).
+	stage := 0
+	addStage := func(sys ...system.System) {
+		s.AddStage(schedStages[stage], append([]system.System{e.markStage(stage)}, sys...)...)
+		stage++
+	}
+
+	addStage()
 	// Pushed changes go in before the asset system's Update, so a reload
 	// starts in the tick the change arrived in.
 	s.Add(func(*system.Context) { e.drainAssetChanges() })
@@ -110,38 +117,39 @@ func (e *Engine) buildSchedule() {
 	})
 	// The snapshot comes before any user system touches Transform or the
 	// camera, so Prev always holds last tick's pose.
-	s.AddStage("snapshot", extract.NewSnapshotTransforms(w).Run,
+	addStage(extract.NewSnapshotTransforms(w).Run,
 		func(*system.Context) { cam.Snapshot() })
 
 	for st := range numStages {
-		s.AddStage(stageNames[st])
+		addStage()
 		// One stageRunner per slot runs the engine's runners of the stage
 		// and the game's systems (the root's, then the active scenes'), as
 		// the Tool pause, the startup screen and Hold allow (run-gate.go).
-		var engine []system.Runner
+		var engine []*engineRunner
 		switch st {
 		case StageInput:
 			// The engine's input system runs before every game input system.
-			engine = []system.Runner{e.inputSys}
+			engine = []*engineRunner{{run: e.inputSys, name: "engine input"}}
 		case StageCamera:
 			// Tweens started by game systems run in the same tick, before
 			// the follow camera reads its target. The follow camera runs
 			// before the game's camera systems, so they can add to its
 			// result (shake) or override it.
-			engine = []system.Runner{e.tweensSys, e.cameraSys}
+			engine = []*engineRunner{{run: e.tweensSys, name: "tweens"}, {run: e.cameraSys, name: "follow camera"}}
 		}
-		s.AddRunner(&stageRunner{e: e, st: st, engine: engine})
+		e.stageRunners[st] = &stageRunner{e: e, st: st, engine: engine}
+		s.AddRunner(e.stageRunners[st])
 	}
 
 	// The hierarchy stage is not gated by a Tool pause or Hold, so the
 	// editor's edit mode moves children with their parent, like the anim
 	// stage that follows.
-	s.AddStage("hierarchy")
+	addStage()
 	s.AddRunner(e.hierarchySys)
-	s.AddStage("anim")
+	addStage()
 	particleSys := particles.NewSystem(w, particles.EffectStoreOf(e.assets))
 	s.AddRunner(anim.NewAnimationSystem(w), particleSys)
-	s.AddStage("render-prepare", extract.ResetQueue)
+	addStage(extract.ResetQueue)
 	s.AddRunner(
 		tilemap.NewTilemapExtract(w), // animated tiles
 		extract.NewSpriteExtract(w),
@@ -160,9 +168,12 @@ func (e *Engine) buildSchedule() {
 		extract.NewSortQueue(w),
 	)
 
-	s.AddStage("audio", e.updateListener)
+	addStage(e.updateListener)
 	s.AddRunner(e.audioRunners...)
 	s.AddRunner(e.audio)
+	if stage != numSchedStages {
+		panic("game: schedStages does not match buildSchedule")
+	}
 }
 
 // updateListener puts the audio listener at the camera: a sound at the edge

@@ -78,7 +78,8 @@ func (s *BulletSystem) Run(ctx *game.Context) {
 
 func TestSpawnBullets(t *testing.T) {
 	e, src := newEngine(t, game.Config{TPS: 60}, gunActions, gunBindings)
-	e.AddRunner(game.StageSimulate, &GunSystem{}, &BulletSystem{})
+	e.AddRunner(game.StageSimulate, "gun", &GunSystem{})
+	e.AddRunner(game.StageSimulate, "bullet", &BulletSystem{})
 	ecs.NewEntity2(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 10, Y: 20}}, Gun{Cooldown: 250 * time.Millisecond})
 	bullets := ecs.NewView2[gfx.Transform, Bullet](e.World())
 

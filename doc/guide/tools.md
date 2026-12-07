@@ -119,7 +119,7 @@ Reads a [frame log](engine/dev-tools.md#frame-log) and prints the frame count, h
 | `gc` | a GC cycle finished during the frame |
 | `scroll S, around E` | while the world scrolls, the frame's scroll step differs from the median of the 5 frames on each side by more than max(1 px, E/4) |
 
-`--skip` drops the first rows (default 60, about one second), where window creation and asset loading make every frame late. A cut-off last line (the game was killed while writing) is ignored with a note. Logs from before the scroll columns are read without the scroll check. Exit codes: 0 ok, 1 unreadable or unparsable log, 2 usage error.
+`--skip` drops the first rows (default 60, about one second), where window creation and asset loading make every frame late. A cut-off last line (the game was killed while writing) is ignored with a note. Logs from before the scroll columns are read without the scroll check. A log with the [stage columns](engine/dev-tools.md#frame-log) adds to each hitch line the `Update` time and the slowest stage of that tick, such as `update 9.50 (simulate 8.50)`; older logs leave it out. Exit codes: 0 ok, 1 unreadable or unparsable log, 2 usage error.
 
 ## serve
 

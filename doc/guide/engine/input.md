@@ -11,7 +11,7 @@ e := game.New(game.Config{FS: assets, Input: game.InputConfig{
 	Actions: acts, Bindings: "input/bindings.json",
 }})
 e.Start(func(e *game.Engine) { e.Input().Player(0).Push("gameplay") })
-e.AddSystem(game.StageInput, func(ctx *game.Context) {
+e.AddSystem(game.StageInput, "player input", func(ctx *game.Context) {
 	st := ctx.Engine.Input().Player(0).State()
 	if st.JustPressed(Jump) { /* ... */ }
 	x, y := st.Vec2(Move)

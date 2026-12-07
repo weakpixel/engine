@@ -22,7 +22,7 @@ func TestTweenBeforeFollowCamera(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	en := ecs.NewEntity2(e.World(), camera.Target{}, gfx.Transform{})
 	started := false
-	e.AddSystem(StageSimulate, func(ctx *Context) {
+	e.AddSystem(StageSimulate, "probe", func(ctx *Context) {
 		if !started {
 			tween.To(ecs.GetResource[tween.Tweens](ctx.World), en, tween.Pos, gfx.Vec2{X: 60, Y: 20}, 0)
 			started = true

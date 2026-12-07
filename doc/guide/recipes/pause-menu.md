@@ -44,7 +44,7 @@ func NewPauseMenu(e *game.Engine, blink gfx.ClipHandle) *game.Scene {
 		s.Own(cursor)
 		tween.To(e.Tweens(), cursor, tween.Pos, gfx.Vec2{X: 128, Y: 76}, 0.4).Repeat(-1).Yoyo().Unscaled()
 	})
-	menu.AddSystem(game.StageInput, func(*game.Context) {
+	menu.AddSystem(game.StageInput, "close menu", func(*game.Context) {
 		if e.Input().Player(0).State().JustPressed(Pause) {
 			e.Pop()
 		}
@@ -56,7 +56,7 @@ func NewPauseMenu(e *game.Engine, blink gfx.ClipHandle) *game.Scene {
 ```go
 // AddPauseKey pushes menu when Pause is pressed during the game.
 func AddPauseKey(e *game.Engine, menu *game.Scene) {
-	e.AddSystem(game.StageInput, func(*game.Context) {
+	e.AddSystem(game.StageInput, "open menu", func(*game.Context) {
 		if e.Input().Player(0).State().JustPressed(Pause) {
 			e.Push(menu)
 		}

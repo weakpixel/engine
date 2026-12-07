@@ -62,7 +62,7 @@ func newInproc(t *testing.T) *inproc {
 		NoAudio: true, Width: 320, Height: 180, Tool: p.b, FS: files,
 		Input: game.InputConfig{Source: &input.ManualSource{}},
 	})
-	p.e.AddSystem(game.StageSimulate, func(*game.Context) {
+	p.e.AddSystem(game.StageSimulate, "probe", func(*game.Context) {
 		p.runs.Add(1)
 		if en, ok := p.b.Entity("a"); ok && p.move.Load() && p.e.World().IsAlive(en) {
 			ecs.GetComp[gfx.Transform](p.e.World(), en).Pos.X++

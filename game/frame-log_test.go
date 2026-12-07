@@ -4,6 +4,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,8 +25,11 @@ func TestFrameLogRows(t *testing.T) {
 	screen := image.Pt(640, 360)
 	cam := &render.Camera{Zoom: 3, PixelSnap: true}
 	now := time.Now()
-	l.tick(2 * time.Millisecond)
-	l.tick(3 * time.Millisecond)
+	var tc timingClock
+	tc.stages[3] = 4 * time.Millisecond // simulate
+	tc.other = time.Millisecond / 2
+	l.tick(2*time.Millisecond, &tc)
+	l.tick(3*time.Millisecond, &tc)
 	l.draw(now, now.Add(-time.Millisecond), 0.5, cam, screen, time.Millisecond)
 	cam.Snapshot()
 	cam.Pos = gfx.Vec2{X: 2.4}
@@ -55,10 +59,29 @@ func TestFrameLogRows(t *testing.T) {
 	if f := strings.Split(lines[2], ","); f[3] != "0" {
 		t.Errorf("second row ticks = %s, want 0", f[3])
 	}
-	// origin_x, origin_y, scroll_x, scroll_y are the last four columns.
+	header := strings.Split(lines[0], ",")
+	field := func(line, name string) string {
+		i := slices.Index(header, name)
+		if i < 0 {
+			t.Fatalf("no column %s", name)
+		}
+		return strings.Split(line, ",")[i]
+	}
 	tail := func(line string) string {
-		f := strings.Split(line, ",")
-		return strings.Join(f[len(f)-4:], ",")
+		return strings.Join([]string{field(line, "origin_x"), field(line, "origin_y"), field(line, "scroll_x"), field(line, "scroll_y")}, ",")
+	}
+	// Both rows show the stage times of the last tick; a row without a
+	// tick repeats them, as update_ms does.
+	for i, line := range lines[1:] {
+		if got := field(line, "simulate_ms"); got != "4.000" {
+			t.Errorf("row %d simulate_ms = %s, want 4.000", i, got)
+		}
+		if got := field(line, "other_ms"); got != "0.500" {
+			t.Errorf("row %d other_ms = %s, want 0.500", i, got)
+		}
+		if got := field(line, "assets_ms"); got != "0.000" {
+			t.Errorf("row %d assets_ms = %s, want 0.000", i, got)
+		}
 	}
 	if got, want := tail(lines[1]), "320.000,180.000,0.000,0.000"; got != want {
 		t.Errorf("first row origin/scroll = %s, want %s", got, want)
@@ -70,7 +93,7 @@ func TestFrameLogRows(t *testing.T) {
 
 func TestFrameLogOffIsNoOp(t *testing.T) {
 	var l *frameLog
-	l.tick(time.Millisecond)
+	l.tick(time.Millisecond, &timingClock{})
 	l.draw(time.Now(), time.Now(), 1, &render.Camera{}, image.Point{}, 0)
 	if err := l.close(); err != nil {
 		t.Fatal(err)
