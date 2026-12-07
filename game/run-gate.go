@@ -1,6 +1,10 @@
 package game
 
-import "github.com/weakpixel/ecs/system"
+import (
+	"time"
+
+	"github.com/weakpixel/ecs/system"
+)
 
 // runMode is what one game stage runs in one tick. The rules are the table
 // in doc/guide/engine/engine.md#what-runs-when; TestRunModes holds the same
@@ -47,11 +51,12 @@ func modeOf(st Stage, toolPaused, starting, held bool) runMode {
 // Hold taken in an earlier stage applies to StageSimulate of the same tick.
 //
 // The engine runners get the schedule's system.Context; the game's runners
-// get a game Context with their scene.
+// get a game Context with their scene. While the Engine records timing
+// (stage-timing.go), each runner's time goes to its runnerTiming.
 type stageRunner struct {
 	e      *Engine
 	st     Stage
-	engine []system.Runner
+	engine []*engineRunner
 	// ctx is the game Context of the stage, with the scaled delta. real and
 	// realSys are the game and ECS contexts with the unscaled delta, for
 	// the runners of a PauseTime scene and above. They live here, not on
@@ -67,14 +72,14 @@ type stageRunner struct {
 // when pushed.
 func (r *stageRunner) Init(sys *system.Context) {
 	for _, er := range r.engine {
-		if in, ok := er.(system.Initializer); ok {
+		if in, ok := er.run.(system.Initializer); ok {
 			in.Init(sys)
 		}
 	}
 	r.e.fillContext(&r.ctx, sys)
 	r.ctx.Scene = r.e.root
 	for _, sr := range r.e.root.runners[r.st] {
-		if in, ok := sr.(Initializer); ok {
+		if in, ok := sr.run.(Initializer); ok {
 			in.Init(&r.ctx)
 		}
 	}
@@ -85,25 +90,43 @@ func (r *stageRunner) Run(sys *system.Context) {
 	switch modeOf(r.st, e.toolPaused, e.starting, e.holds > 0) {
 	case runNone:
 	case runEngine:
-		for _, er := range r.engine {
-			er.Run(sys)
-		}
+		r.runEngine(sys)
 	case runEdit:
-		r.runScenes(sys, e.editing[r.st], e.editingScene[r.st], e.realEditFrom[r.st])
+		r.runScenes(sys, e.editing[r.st], e.realEditFrom[r.st])
 	default:
-		for _, er := range r.engine {
-			er.Run(sys)
-		}
-		r.runScenes(sys, e.active[r.st], e.activeScene[r.st], e.realFrom[r.st])
+		r.runEngine(sys)
+		r.runScenes(sys, e.active[r.st], e.realFrom[r.st])
 	}
 }
 
-// runScenes runs rs, each with its scene from scenes; from the index from
-// on, the runners see the unscaled tick (a PauseTime scene and those above
-// it).
-func (r *stageRunner) runScenes(sys *system.Context, rs []Runner, scenes []*Scene, from int) {
+// runEngine runs the stage's engine runners.
+func (r *stageRunner) runEngine(sys *system.Context) {
+	timed, w := r.e.timing.rec, r.e.timing.window
+	var t0 time.Time
+	if timed {
+		t0 = time.Now()
+	}
+	for _, er := range r.engine {
+		er.run.Run(sys)
+		if timed {
+			// One clock read per runner: its end is the next one's start.
+			t1 := time.Now()
+			er.timing.add(t1.Sub(t0), w)
+			t0 = t1
+		}
+	}
+}
+
+// runScenes runs rs, each with its scene; from the index from on, the
+// runners see the unscaled tick (a PauseTime scene and those above it).
+func (r *stageRunner) runScenes(sys *system.Context, rs []*sceneRunner, from int) {
 	ctx := &r.ctx
 	r.e.fillContext(ctx, sys)
+	timed, w := r.e.timing.rec, r.e.timing.window
+	var t0 time.Time
+	if timed {
+		t0 = time.Now()
+	}
 	for i, sr := range rs {
 		if i == from {
 			// Copies: the stage's own contexts keep the scaled delta.
@@ -112,7 +135,12 @@ func (r *stageRunner) runScenes(sys *system.Context, rs []Runner, scenes []*Scen
 			r.e.fillContext(&r.real, &r.realSys)
 			ctx = &r.real
 		}
-		ctx.Scene = scenes[i]
-		sr.Run(ctx)
+		ctx.Scene = sr.scene
+		sr.run.Run(ctx)
+		if timed {
+			t1 := time.Now()
+			sr.timing.add(t1.Sub(t0), w)
+			t0 = t1
+		}
 	}
 }

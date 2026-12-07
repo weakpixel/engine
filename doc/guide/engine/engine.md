@@ -5,7 +5,7 @@
 ```go
 e := game.New(game.Config{Width: 320, Height: 180, FS: os.DirFS("assets")})
 e.Layers().Set(1, render.LayerOptions{YSort: true})
-e.AddSystem(game.StageSimulate, move)
+e.AddSystem(game.StageSimulate, "move", move)
 e.Start(func(e *game.Engine) { e.LoadLevel("one/one.level.json") })
 
 // The Engine is an ebiten.Game; the window is yours to configure.
@@ -23,7 +23,7 @@ There is no `Engine.Run`: the engine does not pick the window size, title or res
 
 ## Config
 
-Plain struct, every zero value is a default: `Width`/`Height` (640x360), `IntegerScale`, `TPS` (Ebiten's), `FS`, `Library` (none; see below), `Workers` (GOMAXPROCS-1), `CommitBudget` (2ms), `InlineAssets` (off: decode and finish every asset inside `Update`, no workers and no budget, for [tests](getting-started.md#test) and tools), `KeepAlive` (0: released assets unload at once; [keep-alive](assets.md#keep-alive)), `WatchInterval` (off; [asset hot reload](assets.md#hot-reload) for development builds), `OnAssetError` (log), `TransparentPlaceholders`, `Background` (black), `Camera` (Zoom 1), `CameraRig` (the follow camera; zero is a hard follow of the `camera.Target` entity, see [camera.md](camera.md)), `World` (new), `Debug`, `StatsOverlay`, `SampleRate` (48000, or the rate of an existing Ebiten audio context), `NoAudio` (play through `sound.NullBackend`, never open the device), `FrameLog` (off), `Screenshots` (captures go to `./screenshots`; see [Screenshots](dev-tools.md#screenshots)), `Startup` (none; see [Startup screen](dev-tools.md#startup-screen)), `Input` (see below), `Tool` (none; see [the Tool hook](dev-tools.md#the-tool-hook)).
+Plain struct, every zero value is a default: `Width`/`Height` (640x360), `IntegerScale`, `TPS` (Ebiten's), `FS`, `Library` (none; see below), `Workers` (GOMAXPROCS-1), `CommitBudget` (2ms), `InlineAssets` (off: decode and finish every asset inside `Update`, no workers and no budget, for [tests](getting-started.md#test) and tools), `KeepAlive` (0: released assets unload at once; [keep-alive](assets.md#keep-alive)), `WatchInterval` (off; [asset hot reload](assets.md#hot-reload) for development builds), `OnAssetError` (log), `TransparentPlaceholders`, `Background` (black), `Camera` (Zoom 1), `CameraRig` (the follow camera; zero is a hard follow of the `camera.Target` entity, see [camera.md](camera.md)), `World` (new), `Debug`, `StatsOverlay` (`StatsOff`), `SampleRate` (48000, or the rate of an existing Ebiten audio context), `NoAudio` (play through `sound.NullBackend`, never open the device), `FrameLog` (off), `Screenshots` (captures go to `./screenshots`; see [Screenshots](dev-tools.md#screenshots)), `Startup` (none; see [Startup screen](dev-tools.md#startup-screen)), `Input` (see below), `Tool` (none; see [the Tool hook](dev-tools.md#the-tool-hook)).
 
 
 `Config.Library` uses an [asset library](asset-library.md) instead of `FS`: the engine reads `Library.FS()`, loads `global/` at boot (`e.Boot()`), `e.LoadLevelBase(base, opts)` loads a level by its base key (`"forest/cave"`: its GOD document and map) into one `Level` and mounts the packages it needs, and `e.LoadPackage(sc, name)` preloads a package.
@@ -41,7 +41,7 @@ assets, snapshot | input, simulate, camera, post | hierarchy, anim, render-prepa
 - The `hierarchy` stage writes the world `Transform` and the draw layers of entities with a `hierarchy.Parent` and deletes the children of dead parents; the `assets` stage runs it once more right after a document spawned objects. Like `anim` it runs every tick ([what runs when](#what-runs-when)). See [hierarchy.md](hierarchy.md).
 - The `assets` stage also spawns the layers of maps from `LoadMap` that became Ready this tick, before the snapshot. The extract stage queues tiles (`tilemap.TilemapExtract`) before sprites, and the particles (`particles.Extract`) right after them. The `anim` stage runs the `AnimationSystem` and then the `particles.System`; like animations, particles keep playing while a Tool pauses the game.
 - The `input` stage starts with the engine's `inputsys.InputSystem`: it applies a newly loaded bindings file and runs `Router.Update`, so your input systems read this tick's actions. The extract stage draws the touch regions (`inputsys.TouchControlsExtract`) after labels. See [input.md](input.md).
-- `AddSystem(stage, fns...)` and `AddRunner(stage, runners...)` fill the four slots (`StageInput`, `StageSimulate`, `StageCamera`, `StagePost`) with [game systems](#game-systems). Runners get `Init`; plain functions do not. They are the systems of the root [scene](#scenes).
+- `AddSystem(stage, name, fn)` and `AddRunner(stage, name, runner)` add one [game system](#game-systems) to one of the four slots (`StageInput`, `StageSimulate`, `StageCamera`, `StagePost`). Runners get `Init`; plain functions do not. They are the systems of the root [scene](#scenes). The name is what the [timing page](dev-tools.md#timing) shows; it need not be unique, and an empty one panics (`game: AddSystem with an empty name`).
 - Adding after the first `Update` panics (`game: AddSystem after the first Update`).
 - The engine records `Transform.Prev` and `Camera.Prev` before your systems run. Camera systems just assign `Camera.Pos`, `Zoom` and `Rotation`.
 - The `camera` stage starts with the engine's `tween.System`, which advances the tweens of `Engine.Tweens()` (the `*tween.Tweens` resource): tweens your systems start run in the same tick, and stop while a Tool pauses the game. See [tweens.md](tweens.md).
@@ -51,7 +51,7 @@ assets, snapshot | input, simulate, camera, post | hierarchy, anim, render-prepa
 - `Start(fn)` hooks run once at the first `Update`, after the schedule is built and before tick 0.
 - `Quit()` ends the game: `Update` returns `ebiten.Termination`.
 - `SetDebug(true)` draws `gfx.DebugShape`.
-- `SetStatsOverlay(true)` (or `Config.StatsOverlay`) draws the renderer stats, FPS and TPS in the top-left corner after each frame ([rendering.md](rendering.md#stats-and-the-overlay)).
+- `SetStatsOverlay(page)` (or `Config.StatsOverlay`) draws a debug page in the top-left corner after each frame: `StatsRender` shows the renderer stats, FPS and TPS ([rendering.md](rendering.md#stats-and-the-overlay)), `StatsTiming` the time of each stage and the slowest systems ([dev-tools.md](dev-tools.md#timing)); `StatsOff` hides it. An unknown page panics (`game: invalid stats page`).
 - The `audio` stage moves the `sound.Listener` to the camera and runs the `sound.AudioSystem`, so every sound requested during the tick starts in it. See [audio.md](audio.md).
 - `AddAudioRunner(runners...)` adds runners to the `audio` stage, before the `AudioSystem`. They run every tick, whatever the [run controls](#what-runs-when) do, so an audio source can tell that the game froze and silence what it holds (package `speech` releases its notes when its own `StagePost` system did not run). Use it for that, never for game logic. It panics like `AddRunner`.
 - `AddExtract(runners...)` adds runners to the extract stage, after the engine's own extract systems (touch controls included) and before the debug shapes and the sort. They push their own `render.Item`s onto the `render.Queue` resource (shapes or text through a shader, custom sprites), and the engine sorts them with the rest. Like the other extract systems they run every tick, whatever the [run controls](#what-runs-when) do, so their items also show in the editor. Use it for drawing only, never for game logic. It panics like `AddRunner`. See [rendering.md](rendering.md#writing-your-own).
@@ -75,7 +75,8 @@ func (s *HeroSystem) Run(ctx *game.Context) {
 	}
 }
 
-e.AddRunner(game.StageSimulate, &HeroSystem{}, game.Wrap(physics.NewSystem(e.World(), physics.Config{})))
+e.AddRunner(game.StageSimulate, "hero", &HeroSystem{})
+e.AddRunner(game.StageSimulate, "physics", game.Wrap(physics.NewSystem(e.World(), physics.Config{})))
 ```
 
 | Field | What |
@@ -152,7 +153,7 @@ A game with screens (title, gameplay, pause, inventory) keeps them on a stack of
 
 ```go
 pause := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: 1000})
-pause.AddSystem(game.StageInput, func(ctx *game.Context) { /* Esc: ctx.Engine.Pop() */ })
+pause.AddSystem(game.StageInput, "close menu", func(ctx *game.Context) { /* Esc: ctx.Engine.Pop() */ })
 pause.OnEnter(func(e *game.Engine, s *game.Scene) { s.Own(spawnPanel(e, s.Scope())) })
 
 e.Push(pause) // from a system: the root freezes next tick

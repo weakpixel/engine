@@ -50,7 +50,7 @@ func newFlashSystem(w *ecs.World) game.System {
 }
 
 e := game.New(game.Config{FS: assets})
-e.AddSystem(game.StageSimulate, newFlashSystem(e.World()))
+e.AddSystem(game.StageSimulate, "flash", newFlashSystem(e.World()))
 e.Start(func(e *game.Engine) {
 	sc := e.Assets().Global()
 	flash := render.LoadShader(sc, "fx/flash.kage")

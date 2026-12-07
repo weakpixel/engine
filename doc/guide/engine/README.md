@@ -9,7 +9,7 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | Page | Read it to learn |
 | --- | --- |
 | [engine.md](engine.md) | `game.Engine`: config, tick order, levels, escape hatches |
-| [dev-tools.md](dev-tools.md) | Development features of `game.Engine`: the startup screen, the frame log, screenshots, the `Tool` hook the editor uses |
+| [dev-tools.md](dev-tools.md) | Development features of `game.Engine`: the startup screen, the frame log, the timing page, screenshots, the `Tool` hook the editor uses |
 | [getting-started.md](getting-started.md) | A tour of the project `wpix new` creates: its files, adding a component and a system, the editor, tests; then the [recipes](../recipes/README.md) |
 | [components.md](components.md) | `gfx`: `Transform`, `Sprite`, `Animator`, `Label`, ... and the zero-value rules |
 | [asset-kinds.md](asset-kinds.md) | What each asset kind is (sprite, atlas, clip, font, ...), what it is for, how to load it, file formats |

@@ -9,7 +9,7 @@ Scripting is opt-in: `game` never imports `script`.
 ```go
 e := game.New(cfg)
 script.Install(e, script.Config{})
-e.AddRunner(game.StageSimulate, script.System("systems/movement.gs"))
+e.AddRunner(game.StageSimulate, "movement", script.System("systems/movement.gs"))
 ```
 
 `script.Install` builds the script environment from every Game Object component registered at that point and every resource type registered with `script.RegisterResource`, so call it after the game's packages are imported, like the other `Install` functions. It registers the script asset type, the asset kind `script` (component fields marked `+game:asset:kind=script` hold a `gfx.ScriptHandle`; `script.Load`, `script.StoreOf`) and the library kind `script` (`*.gs`).
@@ -76,8 +76,10 @@ func Despawn(self) { live-- }
 `script.Behaviors()` returns the runner that runs them. Add it to `StageSimulate` of the root, and of every scene whose entities have behaviors, where it fits against your other systems:
 
 ```go
-e.AddRunner(game.StageSimulate, playerInput, script.Behaviors(), game.Wrap(phys))
-pause.AddRunner(game.StageSimulate, script.Behaviors())
+e.AddRunner(game.StageSimulate, "player input", playerInput)
+e.AddRunner(game.StageSimulate, "behaviors", script.Behaviors())
+e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
+pause.AddRunner(game.StageSimulate, "behaviors", script.Behaviors())
 ```
 
 A runner runs the behaviors of the entities its scene owns (`Engine.SceneOf`, see [scenes](engine.md#scenes)): the root's runner everything no pushed scene owns, a scene's runner what the scene spawned or loaded. So a pause scene's buttons run while the game below it is frozen. Every Run, in this order:

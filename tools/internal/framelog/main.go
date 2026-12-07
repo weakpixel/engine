@@ -51,7 +51,7 @@ func Run(opts Options, stdout io.Writer) error {
 		return err
 	}
 	defer f.Close()
-	rows, hasScroll, truncated, err := readLog(f)
+	rows, cols, truncated, err := readLog(f)
 	if err != nil {
 		return fmt.Errorf("%s: %w", opts.File, err)
 	}
@@ -61,7 +61,7 @@ func Run(opts Options, stdout io.Writer) error {
 	if truncated {
 		fmt.Fprintln(stdout, "note: the last line is incomplete (the game was killed while writing?) and was ignored")
 	}
-	report(stdout, rows[opts.Skip:], hasScroll)
+	report(stdout, rows[opts.Skip:], cols)
 	return nil
 }
 
@@ -73,24 +73,42 @@ type row struct {
 	alpha  float64
 	gc     int
 	scroll float64 // |(scroll_x, scroll_y)| in logical pixels
+	// update is update_ms; slowStage and slowMs are the stage that took
+	// longest in that Update and its time, from the stage columns.
+	update    float64
+	slowStage string
+	slowMs    float64
 }
 
-// readLog parses the CSV. hasScroll reports whether the log has the scroll
-// columns, truncated whether an incomplete last line was dropped (a game
-// killed while writing). Every unparsable cell is reported, not only the
-// first.
-func readLog(r io.Reader) (rows []row, hasScroll, truncated bool, err error) {
+// logColumns says which optional columns a log has: logs written by older
+// engines lack them.
+type logColumns struct {
+	scroll bool // scroll_x, scroll_y
+	stages bool // update_ms and one column per stage (stageColumns)
+}
+
+// stageColumns are the per-stage columns of the frame log, in schedule
+// order, as game.Engine writes them (doc/guide/engine/dev-tools.md).
+var stageColumns = []string{
+	"assets", "snapshot", "input", "simulate", "camera", "post",
+	"hierarchy", "anim", "render_prepare", "audio", "other",
+}
+
+// readLog parses the CSV. cols reports which optional columns the log has,
+// truncated whether an incomplete last line was dropped (a game killed
+// while writing). Every unparsable cell is reported, not only the first.
+func readLog(r io.Reader) (rows []row, cols logColumns, truncated bool, err error) {
 	cr := csv.NewReader(r)
 	cr.FieldsPerRecord = -1 // checked below, so a cut-off last line can be dropped
 	recs, err := cr.ReadAll()
 	if err != nil {
-		return nil, false, false, err
+		return nil, cols, false, err
 	}
 	if n := len(recs); n > 1 && len(recs[n-1]) != len(recs[0]) {
 		recs, truncated = recs[:n-1], true
 	}
 	if len(recs) < 2 {
-		return nil, false, truncated, errors.New("no rows")
+		return nil, cols, truncated, errors.New("no rows")
 	}
 	col := map[string]int{}
 	for i, name := range recs[0] {
@@ -103,11 +121,17 @@ func readLog(r io.Reader) (rows []row, hasScroll, truncated bool, err error) {
 		}
 	}
 	if len(errs) > 0 {
-		return nil, false, truncated, errors.Join(errs...)
+		return nil, cols, truncated, errors.Join(errs...)
 	}
 	_, hasX := col["scroll_x"]
 	_, hasY := col["scroll_y"]
-	hasScroll = hasX && hasY
+	cols.scroll = hasX && hasY
+	_, cols.stages = col["update_ms"]
+	for _, name := range stageColumns {
+		if _, ok := col[name+"_ms"]; !ok {
+			cols.stages = false
+		}
+	}
 	for i, rec := range recs[1:] {
 		if len(rec) != len(recs[0]) {
 			errs = append(errs, fmt.Errorf("line %d: %d fields, want %d", i+2, len(rec), len(recs[0])))
@@ -124,12 +148,20 @@ func readLog(r io.Reader) (rows []row, hasScroll, truncated bool, err error) {
 			frame: int(num("frame")), t: num("t_ms"), gap: num("draw_gap_ms"),
 			ticks: int(num("ticks")), alpha: num("alpha"), gc: int(num("gc")),
 		}
-		if hasScroll {
+		if cols.scroll {
 			r.scroll = math.Hypot(num("scroll_x"), num("scroll_y"))
+		}
+		if cols.stages {
+			r.update = num("update_ms")
+			for _, name := range stageColumns {
+				if v := num(name + "_ms"); r.slowStage == "" || v > r.slowMs {
+					r.slowStage, r.slowMs = name, v
+				}
+			}
 		}
 		rows = append(rows, r)
 	}
-	return rows, hasScroll, truncated, errors.Join(errs...)
+	return rows, cols, truncated, errors.Join(errs...)
 }
 
 // scrollWindow is how many rows on each side give the expected scroll step
@@ -137,7 +169,8 @@ func readLog(r io.Reader) (rows []row, hasScroll, truncated bool, err error) {
 const scrollWindow = 5
 
 // report writes the summary and the hitch lines.
-func report(w io.Writer, rows []row, hasScroll bool) {
+func report(w io.Writer, rows []row, cols logColumns) {
+	hasScroll := cols.scroll
 	gaps := make([]float64, len(rows))
 	for i, r := range rows {
 		gaps[i] = r.gap
@@ -169,8 +202,12 @@ func report(w io.Writer, rows []row, hasScroll bool) {
 		if hasScroll {
 			scroll = fmt.Sprintf(" scroll %.2f", r.scroll)
 		}
-		fmt.Fprintf(w, "hitch frame %d at %.0f ms: gap %.1f (prev %s, next %s) ticks %d alpha %.3f%s: %s\n",
-			r.frame, r.t, r.gap, prev, next, r.ticks, r.alpha, scroll, strings.Join(reasons, ", "))
+		stage := ""
+		if cols.stages {
+			stage = fmt.Sprintf(" update %.2f (%s %.2f)", r.update, r.slowStage, r.slowMs)
+		}
+		fmt.Fprintf(w, "hitch frame %d at %.0f ms: gap %.1f (prev %s, next %s) ticks %d alpha %.3f%s%s: %s\n",
+			r.frame, r.t, r.gap, prev, next, r.ticks, r.alpha, scroll, stage, strings.Join(reasons, ", "))
 	}
 	perMin := 0.0
 	if span > 0 {

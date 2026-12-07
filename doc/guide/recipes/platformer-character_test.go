@@ -67,7 +67,8 @@ func (s *PlatformerSystem) Run(ctx *game.Context) {
 
 // SpawnPlatformer adds the systems, a floor and the hero standing above it.
 func SpawnPlatformer(e *game.Engine) ecs.Entity {
-	e.AddRunner(game.StageSimulate, &PlatformerSystem{}, game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
+	e.AddRunner(game.StageSimulate, "platformer", &PlatformerSystem{})
+	e.AddRunner(game.StageSimulate, "collision", game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
 	ecs.NewEntity2(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 0, Y: 100}},
 		collision.Collider{Size: gfx.Vec2{X: 320, Y: 16}, Layer: Solid, Static: true})
 	start := gfx.Vec2{X: 40, Y: 60}

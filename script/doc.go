@@ -7,7 +7,7 @@
 // game.Runner:
 //
 //	rt := script.Install(e, script.Config{})
-//	e.AddRunner(game.StageSimulate, script.System("systems/movement.gs"))
+//	e.AddRunner(game.StageSimulate, "movement", script.System("systems/movement.gs"))
 //
 // A system script defines Init() (run once, when the system is set up and
 // after every reload) and Update(dt) (run every tick with ctx.Time.Dt):

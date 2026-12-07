@@ -146,7 +146,7 @@ func (e *Engine) initScene(s *Scene, dt time.Duration) {
 	ctx.Scene = s
 	for st := range numStages {
 		for _, r := range s.runners[st] {
-			if in, ok := r.(Initializer); ok {
+			if in, ok := r.run.(Initializer); ok {
 				in.Init(&ctx)
 			}
 		}
@@ -163,8 +163,6 @@ func (e *Engine) rebuildActive() {
 	for st := range numStages {
 		e.active[st] = e.active[st][:0]
 		e.editing[st] = e.editing[st][:0]
-		e.activeScene[st] = e.activeScene[st][:0]
-		e.editingScene[st] = e.editingScene[st][:0]
 	}
 	n := len(e.stack)
 	first, input := n-1, n-1 // lowest active scene, lowest scene reading input
@@ -196,10 +194,8 @@ func (e *Engine) rebuildActive() {
 			sc := e.stack[i]
 			for _, r := range sc.runners[st] {
 				e.active[st] = append(e.active[st], r)
-				e.activeScene[st] = append(e.activeScene[st], sc)
-				if er, ok := r.(EditRunner); ok && er.RunsWhilePaused() {
+				if er, ok := r.run.(EditRunner); ok && er.RunsWhilePaused() {
 					e.editing[st] = append(e.editing[st], r)
-					e.editingScene[st] = append(e.editingScene[st], sc)
 				}
 			}
 		}

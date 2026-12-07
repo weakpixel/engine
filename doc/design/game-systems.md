@@ -31,7 +31,7 @@ Decisions:
 ## Running a stage
 
 Each game stage has one `stageRunner` (see [scenes.md](scenes.md)).
-`rebuildActive` builds, per stage, the flat list of the active scenes' runners and a parallel list of their scenes, when the stack changes.
+`rebuildActive` builds, per stage, the flat list of the active scenes' systems when the stack changes; each entry holds the runner, its name, its scene and its timing ([profiling.md](profiling.md)).
 
 In a tick, the stage runner fills one `game.Context` from the schedule's `system.Context` and the clock, then sets `ctx.Scene` before each runner.
 From the first runner of a `PauseTime` scene on, it switches to a second `game.Context` (and a second `system.Context` for wrapped runners) with the unscaled delta ([time.md](time.md)).

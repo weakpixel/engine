@@ -181,7 +181,7 @@ var overlay render.StatsOverlay // zero value: top-left corner; set Pos to move 
 overlay.Draw(screen, r.Stats())
 ```
 
-`game.Engine` draws one when `Config.StatsOverlay` is set or after `SetStatsOverlay(true)`. The overlay is a debug aid: it allocates one string per frame. `Renderer.Draw` itself stays allocation-free. [Screenshots](dev-tools.md#screenshots) never contain the overlay.
+`game.Engine` draws one when `Config.StatsOverlay` is `game.StatsRender` or after `SetStatsOverlay(game.StatsRender)`; its other page, `StatsTiming`, shows [where a tick spends its time](dev-tools.md#timing). The overlay is a debug aid: it allocates one string per frame. `Renderer.Draw` itself stays allocation-free. [Screenshots](dev-tools.md#screenshots) never contain the overlay.
 
 ## Shaders
 

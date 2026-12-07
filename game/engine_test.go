@@ -81,10 +81,11 @@ func TestStageOrder(t *testing.T) {
 		return func(*Context) { got = append(got, name) }
 	}
 	// Added out of order: slots, not call order, decide.
-	e.AddSystem(StagePost, rec("post"))
-	e.AddSystem(StageInput, rec("input"))
-	e.AddSystem(StageCamera, rec("camera"))
-	e.AddSystem(StageSimulate, rec("sim1"), rec("sim2"))
+	e.AddSystem(StagePost, "post", rec("post"))
+	e.AddSystem(StageInput, "input", rec("input"))
+	e.AddSystem(StageCamera, "camera", rec("camera"))
+	e.AddSystem(StageSimulate, "sim1", rec("sim1"))
+	e.AddSystem(StageSimulate, "sim2", rec("sim2"))
 	e.Start(func(*Engine) { got = append(got, "start") })
 
 	if err := e.Update(); err != nil {
@@ -99,7 +100,7 @@ func TestStageOrder(t *testing.T) {
 func TestCameraSnapshotBeforeCameraStage(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
-	e.AddSystem(StageCamera, func(*Context) { e.Camera().Pos.X += 5 })
+	e.AddSystem(StageCamera, "move camera", func(*Context) { e.Camera().Pos.X += 5 })
 	for range 2 {
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
@@ -119,7 +120,7 @@ func TestAddRunnerGetsInit(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
 	r := &initRunner{}
-	e.AddRunner(StageSimulate, r)
+	e.AddRunner(StageSimulate, "init counter", r)
 	e.Update()
 	e.Update()
 	if r.inited != 1 || r.ran != 2 {
@@ -131,14 +132,14 @@ func TestAddAfterUpdatePanics(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
 	e.Update()
-	mustPanic(t, "game: AddSystem after the first Update", func() { e.AddSystem(StageInput, func(*Context) {}) })
+	mustPanic(t, "game: AddSystem after the first Update", func() { e.AddSystem(StageInput, "noop", func(*Context) {}) })
 }
 
 func TestAddInvalid(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
-	mustPanic(t, "game: invalid stage", func() { e.AddSystem(Stage(99), func(*Context) {}) })
-	mustPanic(t, "game: nil system", func() { e.AddSystem(StageInput, nil) })
+	mustPanic(t, "game: invalid stage", func() { e.AddSystem(Stage(99), "noop", func(*Context) {}) })
+	mustPanic(t, "game: nil system", func() { e.AddSystem(StageInput, "noop", nil) })
 }
 
 func TestQuit(t *testing.T) {
@@ -210,18 +211,23 @@ func TestLevel(t *testing.T) {
 }
 
 func TestStatsOverlayToggle(t *testing.T) {
-	e := New(Config{NoAudio: true, StatsOverlay: true})
+	e := New(Config{NoAudio: true, StatsOverlay: StatsRender})
 	defer e.Close()
-	if !e.StatsOverlay() {
+	if e.StatsOverlay() != StatsRender {
 		t.Fatal("Config.StatsOverlay not applied")
 	}
 	screen := ebiten.NewImage(64, 64)
 	e.Draw(screen) // draws the overlay after the queue
-	e.SetStatsOverlay(false)
-	if e.StatsOverlay() {
-		t.Fatal("SetStatsOverlay(false) ignored")
+	e.SetStatsOverlay(StatsTiming)
+	e.Update()
+	e.Draw(screen)
+	e.SetStatsOverlay(StatsOff)
+	if e.StatsOverlay() != StatsOff {
+		t.Fatal("SetStatsOverlay(StatsOff) ignored")
 	}
 	e.Draw(screen)
+	mustPanic(t, "game: invalid stats page", func() { e.SetStatsOverlay(StatsTiming + 1) })
+	mustPanic(t, "game: invalid stats page", func() { New(Config{NoAudio: true, StatsOverlay: 9}) })
 }
 
 func TestShaderTime(t *testing.T) {

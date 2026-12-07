@@ -37,9 +37,9 @@ func TestStatsOverlayDraw(t *testing.T) {
 	dst := newTarget(320, 180)
 	var o StatsOverlay
 	o.Draw(dst, Stats{Items: 1})
-	bg, buf := o.bg, &o.buf[:1][0]
+	bg, buf := o.panel.bg, &o.buf[:1][0]
 	o.Draw(dst, Stats{Items: 2})
-	if o.bg != bg || &o.buf[:1][0] != buf {
+	if o.panel.bg != bg || &o.buf[:1][0] != buf {
 		t.Fatal("overlay reallocated its panel image or text buffer")
 	}
 }

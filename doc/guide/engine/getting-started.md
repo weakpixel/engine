@@ -66,8 +66,8 @@ A system is an `engine.Runner`: `Init` runs once before the first tick, `Run` ev
 
 ```go
 func AddSystems(e *engine.Engine) {
-	e.AddRunner(engine.StageSimulate, &PlayerSystem{})
-	e.AddRunner(engine.StageSimulate, &HealthSystem{})
+	e.AddRunner(engine.StageSimulate, "player", &PlayerSystem{})
+	e.AddRunner(engine.StageSimulate, "health", &HealthSystem{})
 }
 ```
 

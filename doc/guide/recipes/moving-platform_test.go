@@ -33,7 +33,7 @@ func SpawnMovingPlatform(e *game.Engine, start, end gfx.Vec2, seconds float32) e
 
 func TestMovingPlatform(t *testing.T) {
 	e, _ := newEngine(t, game.Config{TPS: 60}, nil, "")
-	e.AddRunner(game.StageSimulate, game.Wrap(physics.NewSystem(e.World(), physics.Config{Gravity: gfx.Vec2{Y: 900}})))
+	e.AddRunner(game.StageSimulate, "physics", game.Wrap(physics.NewSystem(e.World(), physics.Config{Gravity: gfx.Vec2{Y: 900}})))
 	platform := SpawnMovingPlatform(e, gfx.Vec2{X: 0, Y: 100}, gfx.Vec2{X: 200, Y: 100}, 2)
 	// A crate dropped onto the platform.
 	crate := ecs.NewEntity5(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 80}},

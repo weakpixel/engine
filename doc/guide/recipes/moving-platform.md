@@ -29,7 +29,7 @@ func SpawnMovingPlatform(e *game.Engine, start, end gfx.Vec2, seconds float32) e
 ```
 
 ```go
-e.AddRunner(game.StageSimulate, game.Wrap(physics.NewSystem(e.World(), physics.Config{Gravity: gfx.Vec2{Y: 900}})))
+e.AddRunner(game.StageSimulate, "physics", game.Wrap(physics.NewSystem(e.World(), physics.Config{Gravity: gfx.Vec2{Y: 900}})))
 platform := SpawnMovingPlatform(e, gfx.Vec2{X: 0, Y: 100}, gfx.Vec2{X: 200, Y: 100}, 2)
 ```
 

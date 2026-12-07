@@ -17,7 +17,9 @@ import (
 // Add it to StageSimulate of the root, and of every scene whose entities
 // have behaviors, where it fits against the other systems:
 //
-//	e.AddRunner(game.StageSimulate, input, script.Behaviors(), game.Wrap(phys))
+//	e.AddRunner(game.StageSimulate, "input", input)
+//	e.AddRunner(game.StageSimulate, "behaviors", script.Behaviors())
+//	e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
 //
 // Every Run, for each behavior entity of the scene, it calls the script's
 //

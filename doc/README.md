@@ -23,7 +23,7 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 | [Getting started](guide/engine/getting-started.md) | A tour of the project `wpix new` creates |
 | [Recipes](guide/recipes/README.md) | Short, tested pages for common tasks: a pause menu, bullets, doors, a platformer character |
 | [game.Engine](guide/engine/engine.md) | The high-level entry point that wires everything |
-| [Development tools](guide/engine/dev-tools.md) | Startup screen, frame log, screenshots, the `Tool` hook |
+| [Development tools](guide/engine/dev-tools.md) | Startup screen, frame log, timing page, screenshots, the `Tool` hook |
 | [Components](guide/engine/components.md) | `gfx`: `Transform`, `Sprite`, `Animator`, `Label`, zero values |
 | [Asset kinds](guide/engine/asset-kinds.md) | Sprites, atlases, clips, fonts, ...: what they are for, how to load them, file formats |
 | [Assets in the engine](guide/engine/assets.md) | The engine's asset server, game-facing handles, hot reload and HTTP; the asset system itself is [`github.com/weakpixel/asset`](https://github.com/weakpixel/asset/blob/main/doc/guide.md) |

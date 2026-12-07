@@ -29,7 +29,7 @@ func injectFixture(t *testing.T) (f *fixture, jumps *int) {
 	r.SetBindings(b)
 	r.Player(0).SetMappings("play")
 	jumps = new(int)
-	f.e.AddSystem(game.StageSimulate, func(*game.Context) {
+	f.e.AddSystem(game.StageSimulate, "count jumps", func(*game.Context) {
 		if r.Player(0).State().Down(jump) {
 			*jumps++
 		}
@@ -111,7 +111,7 @@ func TestPause(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.open(doc(visual("a", 0, 0, 0)))
 	runs := 0
-	f.e.AddSystem(game.StageSimulate, func(*game.Context) { runs++ })
+	f.e.AddSystem(game.StageSimulate, "count runs", func(*game.Context) { runs++ })
 
 	// Pause does nothing in edit mode.
 	f.s.Pause(true)

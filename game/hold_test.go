@@ -13,10 +13,10 @@ type stageCounts struct{ input, simulate, camera, post int }
 
 func countStages(e *Engine) *stageCounts {
 	c := &stageCounts{}
-	e.AddSystem(StageInput, func(*Context) { c.input++ })
-	e.AddSystem(StageSimulate, func(*Context) { c.simulate++ })
-	e.AddSystem(StageCamera, func(*Context) { c.camera++ })
-	e.AddSystem(StagePost, func(*Context) { c.post++ })
+	e.AddSystem(StageInput, "count input", func(*Context) { c.input++ })
+	e.AddSystem(StageSimulate, "count simulate", func(*Context) { c.simulate++ })
+	e.AddSystem(StageCamera, "count camera", func(*Context) { c.camera++ })
+	e.AddSystem(StagePost, "count post", func(*Context) { c.post++ })
 	return c
 }
 

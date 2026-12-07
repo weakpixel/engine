@@ -63,7 +63,8 @@ func (s *HitSystem) Run(ctx *game.Context) {
 ```
 
 ```go
-e.AddRunner(game.StageSimulate, game.Wrap(collision.NewSystem(e.World(), collision.Config{})), &HitSystem{})
+e.AddRunner(game.StageSimulate, "collision", game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
+e.AddRunner(game.StageSimulate, "hit", &HitSystem{})
 ```
 
 How it works:

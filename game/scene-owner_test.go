@@ -26,7 +26,7 @@ func TestSceneOf(t *testing.T) {
 	loose := ecs.NewEntity1(e.World(), gfx.Transform{})
 
 	s := NewScene("s", SceneOptions{})
-	s.AddRunner(StageSimulate, spawnRunner{})
+	s.AddRunner(StageSimulate, "spawn", spawnRunner{})
 	var lvl, mapLvl *Level
 	var owned ecs.Entity
 	s.OnEnter(func(*Engine, *Scene) {

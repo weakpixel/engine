@@ -55,7 +55,7 @@ func (te *testEngine) bagFloat(e ecs.Entity, key string) float64 {
 
 func TestBehaviors(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"bat.gs": batV1})
-	te.e.AddRunner(game.StageSimulate, Behaviors())
+	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	a := te.behaviorEntity("bat.gs", map[string]any{"Speed": 10.0, "Mode": "chase", "Home": map[string]any{"X": 3.0, "Y": 4.0}})
 	b := te.behaviorEntity("bat.gs", nil)
 	gametest.StepUntil(t, te.e, 20, "the bats spawn", func() bool { return strings.Count(te.out.String(), "spawn v1") == 2 })
@@ -118,7 +118,7 @@ func TestBehaviorErrors(t *testing.T) {
 		"boom.gs":   "func Update(self, dt) { panic(\"boom\") }",
 		"params.gs": "var Who = nil\nvar Odd = 1 // +script:param size=3\nfunc Update(self, dt) {}",
 	})
-	te.e.AddRunner(game.StageSimulate, Behaviors())
+	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	te.behaviorEntity("bat.gs", map[string]any{"Nope": 1.0, "Speed": "fast", "Mode": "flee"})
 	boom := te.behaviorEntity("boom.gs", nil)
 	te.behaviorEntity("params.gs", nil)
@@ -179,7 +179,8 @@ func Impact(self, other) { print("impact") }
 	self := te.behaviorEntity("hit.gs", nil)
 	other := te.w.NewEntity(tTag{})
 	send := &sendRunner{self: self, other: other}
-	te.e.AddRunner(game.StageSimulate, send, Behaviors())
+	te.e.AddRunner(game.StageSimulate, "send", send)
+	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	gametest.StepUntil(t, te.e, 20, "the script loads", func() bool {
 		return StoreOf(te.e.Assets()).Ready(ecs.GetCompOrNil[Behavior](te.w, self).File)
 	})
@@ -204,10 +205,10 @@ func Update(self, dt) {
 	bag["n"]++
 }
 `})
-	te.e.AddRunner(game.StageSimulate, Behaviors())
+	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	root := te.behaviorEntity("count.gs", nil)
 	pause := game.NewScene("pause", game.SceneOptions{})
-	pause.AddRunner(game.StageSimulate, Behaviors())
+	pause.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	var button ecs.Entity
 	pause.OnEnter(func(*game.Engine, *game.Scene) {
 		button = te.behaviorEntity("count.gs", nil)

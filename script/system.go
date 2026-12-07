@@ -9,7 +9,7 @@ import (
 // System returns a game system that runs the script file key. Add it to a
 // stage like any runner:
 //
-//	e.AddRunner(game.StageSimulate, script.System("systems/movement.gs"))
+//	e.AddRunner(game.StageSimulate, "movement", script.System("systems/movement.gs"))
 //
 // Its Init loads the file into the scene's asset scope and waits until it is
 // compiled and the assets of its constant keys are loaded

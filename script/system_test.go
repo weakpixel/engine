@@ -35,7 +35,7 @@ func Update(dt) {
 func TestSystem(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"mover.gs": moverV1})
 	ecs.SetResource(te.w, &tSettings{Speed: 1}) // Go owns the resource; scripts write its fields
-	te.e.AddRunner(game.StageSimulate, System("mover.gs"))
+	te.e.AddRunner(game.StageSimulate, "mover.gs", System("mover.gs"))
 	gametest.Step(t, te.e, 3)
 	if len(te.errors) > 0 {
 		t.Fatal(te.errors)
@@ -87,7 +87,9 @@ func TestSystemErrors(t *testing.T) {
 		"fail.gs": "func Update(dt) { panic(\"boom\") }",
 		"bad.gs":  "func Update(dt) { x := }",
 	})
-	te.e.AddRunner(game.StageSimulate, System("fail.gs"), System("bad.gs"), System("missing.gs"))
+	te.e.AddRunner(game.StageSimulate, "fail.gs", System("fail.gs"))
+	te.e.AddRunner(game.StageSimulate, "bad.gs", System("bad.gs"))
+	te.e.AddRunner(game.StageSimulate, "missing.gs", System("missing.gs"))
 	gametest.Step(t, te.e, 2)
 	var msgs []string
 	for _, err := range te.errors {
@@ -112,6 +114,6 @@ func TestInstallPanics(t *testing.T) {
 	mustPanic(t, "script: Install called twice for this Engine", func() { Install(te.e, Config{}) })
 	e := game.New(game.Config{NoAudio: true, InlineAssets: true})
 	t.Cleanup(e.Close)
-	e.AddRunner(game.StageSimulate, System("x.gs"))
+	e.AddRunner(game.StageSimulate, "x.gs", System("x.gs"))
 	mustPanic(t, "script: Install was not called for this Engine", func() { _ = e.Update() })
 }

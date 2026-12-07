@@ -153,9 +153,9 @@ func Install(e *game.Engine, cfg Config) *Rooms {
 	r.Register("fade", Fade(gfx.Black))
 	r.Register("cut", Cut())
 	if cfg.Scene != nil {
-		cfg.Scene.AddRunner(game.StagePost, game.Wrap(r))
+		cfg.Scene.AddRunner(game.StagePost, "rooms", game.Wrap(r))
 	} else {
-		e.AddRunner(game.StagePost, game.Wrap(r))
+		e.AddRunner(game.StagePost, "rooms", game.Wrap(r))
 	}
 	return r
 }

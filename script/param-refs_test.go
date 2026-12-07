@@ -24,7 +24,7 @@ func Spawn(self) {
 
 func TestEntityAndAssetParams(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"r.gs": refScript})
-	te.e.AddRunner(game.StageSimulate, Behaviors())
+	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	target := te.w.NewEntity(tHealth{HP: 7})
 	te.w.NewEntity(Behavior{
 		File:   Load(te.e.Assets().Global(), "r.gs"),
@@ -56,7 +56,7 @@ func TestEntityAndAssetParamErrors(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			te := newTestEngine(t, map[string]string{"r.gs": refScript})
-			te.e.AddRunner(game.StageSimulate, Behaviors())
+			te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 			te.w.NewEntity(Behavior{File: Load(te.e.Assets().Global(), "r.gs"), Params: tc.params, Refs: tc.refs})
 			gametest.Step(t, te.e, 3)
 			if len(te.errors) != 1 || !strings.Contains(te.errors[0].Error(), tc.want) {
