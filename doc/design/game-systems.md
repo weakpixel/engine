@@ -18,13 +18,13 @@ Decisions:
   Only the systems added to the game stages (`Engine.AddSystem`, `Engine.AddRunner`, the same on a `Scene`) take the `game` types.
   The engine's own runners, the extract and audio runners (`AddExtract`, `AddAudioRunner`) and the packages below `game` keep the ECS types, so nothing below `game` changes and there is no cycle.
 - **`ecs/system` stays in the Weakpixel ECS.**
-  The engine's needs are met in `game`, so the schedule, `Commands` and events stay generic building blocks that headless code and Lua use without the engine.
+  The engine's needs are met in `game`, so the schedule, `Commands` and events stay generic building blocks that headless code uses without the engine.
 - **`ctx.Engine`, not accessors on the context.**
   One way to reach a feature (`ctx.Engine.Input()`), the same getters setup code uses, and no second API to keep in sync with the Engine.
 - **The context holds only what the Engine refreshes for every call.**
   Game state lives in World resources, as with `system.Context`.
 - **`game.Wrap` instead of a second add method.**
-  A `system.Runner` from a package below `game`, or a Lua system, joins a game stage through `Wrap`.
+  A `system.Runner` from a package below `game` joins a game stage through `Wrap`.
   One `AddRunner` keeps one ordering rule, and the call site shows which runners get the ECS context.
   The wrapper forwards `system.Initializer` and `EditRunner`, so a wrapped runner behaves as if it were added directly.
 

@@ -248,7 +248,6 @@ Because the colors are premultiplied, `g` already carries the pixel's alpha. No 
 `Params` is plain data on the `Sprite` component, so anything that can change a component can drive an effect:
 
 - **A Go system**, as in the [quick start](#quick-start): keep the effect's state (time left, target color) in your own component and write `Params` from it every tick.
-- **Lua**: `Params` is part of the `Sprite` schema. Arrays reach Lua as a copied table, so assign the whole table (`Params = {1, 0, 0, 0}`); changing one element of the copy changes nothing.
 - **Level and prefab files** set initial values (`"Params": [1, 0, 0, 1]` for a red outline that is on from the start).
 
 Patterns:

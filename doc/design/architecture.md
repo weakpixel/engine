@@ -26,7 +26,7 @@ Each layer depends only on the layers below it, so the ECS packages need the sta
 | engine | `github.com/weakpixel/engine` (this repository) | `github.com/weakpixel/ecs`, `github.com/weakpixel/asset`, `github.com/weakpixel/voice` (`speech` only), Ebiten (Engine Runtime only), `golang.org/x/image`, `golang.org/x/tools` (`tools/internal/gen` only) | `god`, the tools and the Engine Runtime version together |
 | extmod | `tools/internal/gen/testdata/extmod` | engine (`replace`) | A test fixture: proves generated Game Object code that uses engine components compiles from another module |
 
-Other modules build on the engine and are not part of this repository: the Lua bindings ([`github.com/weakpixel/contrib/lua`](https://github.com/weakpixel/contrib/tree/main/lua)) and the demo games (examples, kept with their art in a private repository).
+Other modules build on the engine and are not part of this repository: the demo games (examples, kept with their art in a private repository).
 Nothing here imports them, and the guides do not name the demos: they use neutral sample names (`TestDocsDoNotNameExamples` in `internal/deps`) and tests use generated test data (`testdata/assets`, a small asset library drawn in code, and `testdata/gametypes`).
 
 The module boundary does not keep Ebiten out of the headless packages, so the package rules below are enforced by `internal/deps` (`go test ./internal/deps/`):

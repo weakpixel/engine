@@ -84,4 +84,4 @@ The `input` package itself never imports `god`.
 - Hot reload of anything but the bindings file (`InputSystem.Watch` follows the bindings store's `Store.Version`, which [asset hot reload](asset-system.md#hot-reload) bumps).
 - Recording on by default in development builds.
 - A prompt-drawing extract and glyph atlas (names and glyph keys exist).
-- Lua access to the router; text entry.
+- Text entry.

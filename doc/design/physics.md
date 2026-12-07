@@ -27,7 +27,7 @@ Decisions:
 - **Rays walk the broad phase in cell-long pieces** and stop at the first piece that ends behind the best hit, instead of querying the ray's bounding box (a long diagonal ray would test every collider in the square it spans).
 - **The anim body is copied by `anim/animbody`, not read by `collision` and not written by `anim`,** so `collision` stays free of `anim` and `render` and `anim` stays free of `collision`; the fixed `body` is used, never per-frame boxes, so a solid box does not change shape mid-animation.
 
-Not built: rotated shapes and polygons, slopes and partial tiles, tile grids at a map offset, per-frame hit and hurt boxes as proxies (several per entity, not entities), continuous detection, Lua bindings, named layers in the editor.
+Not built: rotated shapes and polygons, slopes and partial tiles, tile grids at a map offset, per-frame hit and hurt boxes as proxies (several per entity, not entities), continuous detection, named layers in the editor.
 
 ## Physics
 
@@ -69,5 +69,5 @@ Decisions:
   Leaving the velocity alone gives the usual platformer crate that stops when the player stops; friction and gravity still act on it in the solver.
   Mass enters as a speed share (`Push / (Push + M)`) instead of a threshold, so heavy crates feel heavy without a cutoff.
 
-Not built: rotation, joints, sleeping, continuous collision, slopes, carrying riders on dynamic bodies no platform carries, bodies pushing `MoveAndSlide` movers, per-level gravity, a level-editor path mover, Lua bindings.
+Not built: rotation, joints, sleeping, continuous collision, slopes, carrying riders on dynamic bodies no platform carries, bodies pushing `MoveAndSlide` movers, per-level gravity, a level-editor path mover.
 The pile benchmark spends about a fifth of its time in map lookups (warm-start and impact maps); a slice-based contact cache is the next step if it matters.

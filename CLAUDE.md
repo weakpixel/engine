@@ -26,7 +26,7 @@ Other repositories:
 
 - **weakpixel/ecs, weakpixel/asset, weakpixel/voice** are their own modules and never name the engine. A change merges there first; then an engine PR bumps the version (`go.mod`, and `extmod` for ECS; `go mod tidy`). Work across them with an untracked `go.work` (`go work init . ../ecs`), never a committed `replace`, and never edit the module cache.
 - **weakpixel-engine-vscode** hosts the editor: `bridge.Version` here equals `PROTOCOL_VERSION` in its `src/controller.ts`, and a protocol change merges here first.
-- **The demos and weakpixel/contrib** (Lua in `lua/`) build on this module; nothing here imports them, and the docs don't name the demos.
+- **The demos and weakpixel/contrib** (optional add-on modules) build on this module; nothing here imports them, and the docs don't name the demos.
 - `god`, [generator.go.tpl](tools/internal/gen/generator.go.tpl) and generated Game Object code use the ECS API: an ECS change that breaks them updates them in the same change.
 
 ## Workflow

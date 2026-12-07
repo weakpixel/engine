@@ -119,4 +119,4 @@ The `hierarchy` stage sits between `post` and `anim` and runs every tick ([what 
 - **Tween `Local`, not `Transform`.** A tween on a relative child's `Transform` is overwritten every tick; animate `Parent.Local`. An absolute child is the other way round: tween its `Transform`, since its `Local` is only read at placement.
 - **Non-uniform scale with rotation is approximate**: there is no shear, as in most 2D engines. The offset is scaled and then rotated, and the child's own scale and rotation stay independent.
 - **Prefabs:** a prefab file may hold a root with parts attached through `Parent` ([game objects](game-objects.md#prefabs-with-several-objects)).
-- **Editor:** the level editor's gizmos edit the `Local` of an attached object ([editor](editor.md)). **Not built:** a nested object list and drag to re-parent in the editor, Lua bindings, inheriting `Hidden`, ordered children.
+- **Editor:** the level editor's gizmos edit the `Local` of an attached object ([editor](editor.md)). **Not built:** a nested object list and drag to re-parent in the editor, inheriting `Hidden`, ordered children.

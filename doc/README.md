@@ -15,10 +15,6 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 | [Game Objects](guide/god/api-game-object.md) | `+game:*` markers and the generated `<Object>View` |
 | [Game Object Definition (GOD)](guide/god/game-object-definition.md) | Component keys (`Name` or `group.Name`), the GOD files, loading and saving entities as JSON (`god`) |
 
-### Lua (module `github.com/weakpixel/contrib/lua`)
-
-Lua scripting is an add-on module in the [weakpixel/contrib](https://github.com/weakpixel/contrib/tree/main/lua) repository, not part of this one. It runs Lua systems on the Game Object schemas (`god`), added to an Engine stage with [`game.Wrap`](guide/engine/engine.md#game-systems). Its guide is in the [lua folder](https://github.com/weakpixel/contrib/blob/main/lua/README.md).
-
 ### Engine Runtime (Ebiten)
 
 | Page | Covers |

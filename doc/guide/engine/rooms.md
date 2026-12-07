@@ -205,4 +205,3 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 - Loading the next room's assets while the screen covers.
 - Saving room state (picked-up items) between visits: rooms load fresh. `OnLeave` is the place to save it yourself.
 - An editor gizmo for exit areas beyond the debug shape, and pickers for `Target` and `Spawn`.
-- Lua bindings.

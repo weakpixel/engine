@@ -39,7 +39,7 @@ the resolver checks the concrete type at runtime). Violations are reported with
 ### Identity
 
 **Components** are global types with a key, the same everywhere: in GOD files, levels,
-prefabs, scripts, Lua and the editor. A type without a group has its bare name as key
+prefabs, scripts and the editor. A type without a group has its bare name as key
 (`"Transform": {...}`); a type with a group has `group.Name` (`"mylib.Health": {...}`).
 
 - `name` defaults to the Go type name; `+game:component:name=n` on the type sets it.
@@ -133,7 +133,7 @@ merges the files into one project GOD (`god.out`, see [tools](../tools.md#doc)).
 | `CheckComponents(group, class, raw)` | Check a raw components map (keyed by component key): every required component present, every other key a registered component type. |
 | `ComponentOf(s, key) (Component, bool)` | How an object of class `s` holds the component `key`: the class's entry, or an optional `Component` built from the registered type. |
 | `ObjectComponents(s, keys) []Component` | The components of an object of class `s` with the given keys: the class's in declaration order, then the other registered keys, sorted. |
-| `DecodeComponent(world, c, raw, refs) (any, error)` | One component's JSON to a value for `SetComp`: validate, resolve [entity references](#entity-references) through `refs`, decode, resolve asset keys. `Deserialize` and Lua use it. |
+| `DecodeComponent(world, c, raw, refs) (any, error)` | One component's JSON to a value for `SetComp`: validate, resolve [entity references](#entity-references) through `refs`, decode, resolve asset keys. `Deserialize` uses it. |
 | `EncodeComponent(world, c, v, refs) (json.RawMessage, error)` | The inverse: marshal, asset handles to keys, entities to ids through `refs`. |
 | `Refs` / `ObjectRefs(objs)` | Maps entities to document ids (`RefID`) and back (`RefEntity`). `ObjectRefs` uses `Object.ID`. A nil `Refs` makes every non-null reference an error (`no Refs for entity reference`). |
 | `SetAssetResolver(world, r)` | Install the [`AssetResolver`](#asset-fields) used for asset properties (a world resource of type `types.AssetResolver`). |
@@ -178,7 +178,7 @@ the same call are deleted again.
 
 ### Object identity
 
-`types.ObjectClass` is a component that says which object type an entity is. It is 4 bytes (an index into the process's registered schemas, never persisted) and belongs to no schema, so `Serialize`, Lua field access and `wpix doc` never see it. `Deserialize` and Lua's `world.spawn` add it; the generated `New<Object>View(...).NewEntity` does not, to keep that path allocation-free and unchanged.
+`types.ObjectClass` is a component that says which object type an entity is. It is 4 bytes (an index into the process's registered schemas, never persisted) and belongs to no schema, so `Serialize` and `wpix doc` never see it. `Deserialize` adds it; the generated `New<Object>View(...).NewEntity` does not, to keep that path allocation-free and unchanged.
 
 `ClassOf` uses the tag when there is one. For an untagged entity it infers the type: the candidates are the schemas whose required components the entity all has, and the one with the most of its components (required and optional) present wins. So an entity with every component of `Boss` is a `Boss`, even though it also has everything a `Hero` needs. A tie (two schemas with the same component set) or no candidate returns `false`; a schema without components never matches. Inference costs a component lookup per schema component, so it is for tools, not per-tick code.
 
@@ -407,7 +407,7 @@ const (
 The members are the exported package-level constants of exactly that type in the declaring
 package, sorted by value; `name` is the Go constant name and `doc` its doc comment (else its
 trailing line comment). Untyped constants, constants of other types and unexported ones are
-not members. The JSON value stays the integer, so levels, prefabs, Lua and the Go types are
+not members. The JSON value stays the integer, so levels, prefabs and the Go types are
 unchanged; `name` is runtime data (the editor shows it), `doc` is documentation (see
 [Documentation fields](#documentation-fields)). A `[]T` of a `uint8` enum is a byte string
 in `encoding/json` and carries no `x-enum`.

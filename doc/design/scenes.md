@@ -46,7 +46,7 @@ Decisions:
 - **Shader transitions borrow a post pass** that the director appends at `Begin` and removes at `End`, and find again by shader handle if game code changed the chain.
 - **The timing is a separate state machine** (`seq`, one event per tick), tested without an engine.
 
-Not built: slide transitions with both rooms visible, preloading during `Out`, saved room state (games save it in `OnLeave`), an editor gizmo beyond the debug shape, Lua bindings.
+Not built: slide transitions with both rooms visible, preloading during `Out`, saved room state (games save it in `OnLeave`), an editor gizmo beyond the debug shape.
 
 ## Scenes
 
@@ -81,4 +81,4 @@ Decisions:
 - **Rooms** take an optional scene (`room.Config.Scene`): the director is added to it and rooms load through it, so replacing the gameplay scene unloads the room.
   Editor and Tool need nothing: the editor opens levels in the Engine (root-owned) and scenes keep their stack while a Tool pauses.
 
-Not built: one World per scene and scene-local resources, scene transitions (use `PostChain.Fade` or rooms), a clock per scene ([time.md](time.md)), saving a popped scene's state, scenes in GOD files and Lua bindings.
+Not built: one World per scene and scene-local resources, scene transitions (use `PostChain.Fade` or rooms), a clock per scene ([time.md](time.md)), saving a popped scene's state, scenes in GOD files.
