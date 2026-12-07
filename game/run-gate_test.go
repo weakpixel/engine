@@ -144,14 +144,14 @@ func TestWhatRunsWhen(t *testing.T) {
 func TestHoldTakenInInputAppliesSameTick(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	held := false
-	e.AddSystem(StageInput, "probe", func(*Context) {
+	e.AddSystem(StageInput, "hold once", func(*Context) {
 		if !held {
 			held = true
 			e.Hold()
 		}
 	})
 	sim := 0
-	e.AddSystem(StageSimulate, "probe", func(*Context) { sim++ })
+	e.AddSystem(StageSimulate, "count sim", func(*Context) { sim++ })
 	update(t, e, 2)
 	if sim != 0 {
 		t.Fatalf("simulate ran %d times after a Hold in the input stage, want 0", sim)

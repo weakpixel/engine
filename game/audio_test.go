@@ -54,7 +54,7 @@ func TestAudioWiring(t *testing.T) {
 		e.Camera().Pos = gfx.Vec2{X: 10, Y: 20}
 		e.Camera().Zoom = 2
 		e.Layout(320, 180)
-		e.AddSystem(StageSimulate, "probe", func(*Context) {
+		e.AddSystem(StageSimulate, "play hit", func(*Context) {
 			e.Sound().Play(sound.PlaySound{Sound: hit})
 		})
 		e.Start(func(e *Engine) {

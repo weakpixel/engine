@@ -147,7 +147,7 @@ func TestTimingFindsSlowSystem(t *testing.T) {
 // no window starts.
 func TestTimingOffRecordsNothing(t *testing.T) {
 	e := newCameraEngine(t, Config{StatsOverlay: StatsRender})
-	e.AddSystem(StageSimulate, "probe", func(*Context) {})
+	e.AddSystem(StageSimulate, "noop", func(*Context) {})
 	update(t, e, 3)
 	if e.timing.on || e.timing.ticks != 0 || e.root.runners[StageSimulate][0].timing.n != 0 {
 		t.Fatalf("timing recorded while off: on %v, ticks %d", e.timing.on, e.timing.ticks)
@@ -172,11 +172,11 @@ func TestAddSystemNames(t *testing.T) {
 // allocates nothing.
 func TestTimingTickNoAllocs(t *testing.T) {
 	e := newCameraEngine(t, Config{StatsOverlay: StatsTiming})
-	e.AddSystem(StageSimulate, "probe", func(*Context) {})
+	e.AddSystem(StageSimulate, "noop", func(*Context) {})
 	for _, name := range []string{"a", "b"} {
 		s := NewScene(name, SceneOptions{UpdateBelow: true, InputBelow: true, DrawBelow: true})
-		s.AddSystem(StageInput, "probe", func(*Context) {})
-		s.AddSystem(StageSimulate, "probe", func(*Context) {})
+		s.AddSystem(StageInput, "noop", func(*Context) {})
+		s.AddSystem(StageSimulate, "noop", func(*Context) {})
 		e.Push(s)
 	}
 	update(t, e, 3)

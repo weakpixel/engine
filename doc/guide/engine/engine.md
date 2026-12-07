@@ -153,7 +153,7 @@ A game with screens (title, gameplay, pause, inventory) keeps them on a stack of
 
 ```go
 pause := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: 1000})
-pause.AddSystem(game.StageInput, "close pause", func(ctx *game.Context) { /* Esc: ctx.Engine.Pop() */ })
+pause.AddSystem(game.StageInput, "close menu", func(ctx *game.Context) { /* Esc: ctx.Engine.Pop() */ })
 pause.OnEnter(func(e *game.Engine, s *game.Scene) { s.Own(spawnPanel(e, s.Scope())) })
 
 e.Push(pause) // from a system: the root freezes next tick

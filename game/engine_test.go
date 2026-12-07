@@ -100,7 +100,7 @@ func TestStageOrder(t *testing.T) {
 func TestCameraSnapshotBeforeCameraStage(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
-	e.AddSystem(StageCamera, "probe", func(*Context) { e.Camera().Pos.X += 5 })
+	e.AddSystem(StageCamera, "move camera", func(*Context) { e.Camera().Pos.X += 5 })
 	for range 2 {
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
@@ -120,7 +120,7 @@ func TestAddRunnerGetsInit(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
 	r := &initRunner{}
-	e.AddRunner(StageSimulate, "r", r)
+	e.AddRunner(StageSimulate, "init counter", r)
 	e.Update()
 	e.Update()
 	if r.inited != 1 || r.ran != 2 {
@@ -132,14 +132,14 @@ func TestAddAfterUpdatePanics(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
 	e.Update()
-	mustPanic(t, "game: AddSystem after the first Update", func() { e.AddSystem(StageInput, "probe", func(*Context) {}) })
+	mustPanic(t, "game: AddSystem after the first Update", func() { e.AddSystem(StageInput, "noop", func(*Context) {}) })
 }
 
 func TestAddInvalid(t *testing.T) {
 	e := New(Config{})
 	defer e.Close()
-	mustPanic(t, "game: invalid stage", func() { e.AddSystem(Stage(99), "probe", func(*Context) {}) })
-	mustPanic(t, "game: nil system", func() { e.AddSystem(StageInput, "probe", nil) })
+	mustPanic(t, "game: invalid stage", func() { e.AddSystem(Stage(99), "noop", func(*Context) {}) })
+	mustPanic(t, "game: nil system", func() { e.AddSystem(StageInput, "noop", nil) })
 }
 
 func TestQuit(t *testing.T) {

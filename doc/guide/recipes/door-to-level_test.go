@@ -55,7 +55,7 @@ func TestDoorToLevel(t *testing.T) {
 	e, _ := newEngine(t, game.Config{Library: lib}, nil, "")
 	rooms, hero := SetUpRooms(e)
 	walking := false
-	e.AddSystem(game.StageSimulate, "probe", func(*game.Context) {
+	e.AddSystem(game.StageSimulate, "walk hero", func(*game.Context) {
 		if walking {
 			ecs.GetComp[gfx.Transform](e.World(), hero).Pos.X += 4
 		}

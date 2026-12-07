@@ -25,7 +25,7 @@ func transformX(t *testing.T, ent map[string]any) float64 {
 func TestInspect(t *testing.T) {
 	f := newFixture(t)
 	w := f.e.World()
-	f.e.AddSystem(game.StageSimulate, "probe", func(*game.Context) {
+	f.e.AddSystem(game.StageSimulate, "move a", func(*game.Context) {
 		if en, ok := f.b.Entity("a"); ok {
 			ecs.GetComp[gfx.Transform](w, en).Pos.X += 10
 		}

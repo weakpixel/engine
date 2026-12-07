@@ -27,10 +27,10 @@ func (p *sceneProbe) Run(ctx *Context) {
 func TestContextScene(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	root := &sceneProbe{}
-	e.AddRunner(StageSimulate, "root", root)
+	e.AddRunner(StageSimulate, "root probe", root)
 	over := NewScene("over", SceneOptions{UpdateBelow: true})
 	top := &sceneProbe{}
-	over.AddRunner(StageSimulate, "top", top)
+	over.AddRunner(StageSimulate, "top probe", top)
 	update(t, e, 1)
 	if root.initScene != e.Root() || root.runScene != e.Root() || root.runEngine != e {
 		t.Fatalf("root runner: Init scene %v, Run scene %v, engine %p", root.initScene, root.runScene, root.runEngine)
@@ -53,7 +53,7 @@ func TestContextEditScene(t *testing.T) {
 	e := newCameraEngine(t, Config{Tool: tool})
 	s := NewScene("edited", SceneOptions{})
 	var seen *Scene
-	s.AddRunner(StageSimulate, "editProbe", editProbe{&seen})
+	s.AddRunner(StageSimulate, "edit probe", editProbe{&seen})
 	e.Push(s)
 	tool.script = []TickMode{TickPause, TickPause}
 	update(t, e, 2)
@@ -75,7 +75,7 @@ func TestContextSpawn(t *testing.T) {
 	s := NewScene("level", SceneOptions{})
 	var spawned bool
 	var returned, cancelled ecs.Entity
-	s.AddSystem(StageSimulate, "probe", func(ctx *Context) {
+	s.AddSystem(StageSimulate, "spawn once", func(ctx *Context) {
 		if !spawned {
 			spawned = true
 			returned = ctx.Spawn(gfx.Transform{Pos: gfx.Vec2{X: 7}})
@@ -118,9 +118,9 @@ func TestContextSpawn(t *testing.T) {
 func TestContextTime(t *testing.T) {
 	e := timeEngine(t, Config{})
 	var root, pause Time
-	e.AddSystem(StageSimulate, "probe", func(ctx *Context) { root = ctx.Time })
+	e.AddSystem(StageSimulate, "read time", func(ctx *Context) { root = ctx.Time })
 	p := NewScene("pause", SceneOptions{UpdateBelow: true, PauseTime: true})
-	p.AddSystem(StageSimulate, "probe", func(ctx *Context) { pause = ctx.Time })
+	p.AddSystem(StageSimulate, "read time", func(ctx *Context) { pause = ctx.Time })
 	e.SetTimeScale(0.5)
 	update(t, e, 2)
 	if root.Delta != testTick/2 || root.Dt != float32((testTick/2).Seconds()) || root.Unscaled != testTick || root.Tick != 1 {
@@ -153,8 +153,8 @@ func TestWorldRunner(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	p := &worldProbe{edit: true}
 	var delta Time
-	e.AddRunner(StageSimulate, "p", Wrap(p))
-	e.AddRunner(StageSimulate, "probe", System(func(ctx *Context) { delta = ctx.Time }))
+	e.AddRunner(StageSimulate, "pause probe", Wrap(p))
+	e.AddRunner(StageSimulate, "read time", System(func(ctx *Context) { delta = ctx.Time }))
 	update(t, e, 3)
 	if p.inits != 1 || p.runs != 3 {
 		t.Fatalf("Init %d, Run %d times; want 1 and 3", p.inits, p.runs)
@@ -179,11 +179,11 @@ func TestWorldRunner(t *testing.T) {
 func TestContextTickNoAllocs(t *testing.T) {
 	e := newCameraEngine(t, Config{})
 	sum := float32(0)
-	e.AddSystem(StageSimulate, "probe", func(ctx *Context) { sum += ctx.Time.Dt })
-	e.AddRunner(StageSimulate, "worldProbe", Wrap(&worldProbe{}))
+	e.AddSystem(StageSimulate, "sum dt", func(ctx *Context) { sum += ctx.Time.Dt })
+	e.AddRunner(StageSimulate, "world probe", Wrap(&worldProbe{}))
 	p := NewScene("pause", SceneOptions{UpdateBelow: true, PauseTime: true})
-	p.AddSystem(StageSimulate, "probe", func(ctx *Context) { sum += ctx.Time.Dt })
-	p.AddRunner(StagePost, "worldProbe", Wrap(&worldProbe{}))
+	p.AddSystem(StageSimulate, "sum dt", func(ctx *Context) { sum += ctx.Time.Dt })
+	p.AddRunner(StagePost, "world probe", Wrap(&worldProbe{}))
 	e.Push(p)
 	update(t, e, 3)
 	if n := testing.AllocsPerRun(50, func() { e.Update() }); n != 0 {

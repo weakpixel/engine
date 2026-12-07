@@ -162,7 +162,7 @@ func newStartupEngine(t *testing.T, cfg Config) (e *Engine, src *input.ManualSou
 	e = New(cfg)
 	t.Cleanup(e.Close)
 	runs = new(int)
-	e.AddSystem(StageSimulate, "probe", func(*Context) { *runs++ })
+	e.AddSystem(StageSimulate, "count runs", func(*Context) { *runs++ })
 	return e, src, runs
 }
 
@@ -203,7 +203,7 @@ func TestStartupNilOrTool(t *testing.T) {
 			e := New(cfg)
 			defer e.Close()
 			runs := 0
-			e.AddSystem(StageSimulate, "probe", func(*Context) { runs++ })
+			e.AddSystem(StageSimulate, "count runs", func(*Context) { runs++ })
 			if e.StartupActive() {
 				t.Fatal("startup screen active")
 			}

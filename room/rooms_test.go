@@ -121,7 +121,7 @@ func newEnvFiles(t *testing.T, cfg Config, extra fstest.MapFS) *env {
 	}
 	en.rooms = Install(en.e, cfg)
 	en.hero = ecs.NewEntity2(en.e.World(), gfx.Transform{}, Traveler{})
-	en.e.AddSystem(game.StageSimulate, "probe", func(*game.Context) {
+	en.e.AddSystem(game.StageSimulate, "walk hero", func(*game.Context) {
 		if en.walkTo != nil {
 			ecs.GetComp[gfx.Transform](en.e.World(), en.hero).Pos = *en.walkTo
 			en.walkTo = nil
@@ -570,7 +570,7 @@ func TestOnLeaveAndEnteredEvent(t *testing.T) {
 	}})
 	events := system.NewEventReader[Entered](en.e.World())
 	var got []Entered
-	en.e.AddSystem(game.StagePost, "probe", func(*game.Context) {
+	en.e.AddSystem(game.StagePost, "read room events", func(*game.Context) {
 		for ev := range events.Read() {
 			got = append(got, ev)
 		}

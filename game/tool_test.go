@@ -70,7 +70,7 @@ func TestToolPauseAndStep(t *testing.T) {
 
 	counts := map[Stage]int{}
 	for _, st := range []Stage{StageInput, StageSimulate, StageCamera, StagePost} {
-		e.AddSystem(st, "probe", func(*Context) { counts[st]++ })
+		e.AddSystem(st, "count stage", func(*Context) { counts[st]++ })
 	}
 	stateful := &toolRunner{}
 	e.AddRunner(StageSimulate, "stateful", stateful)
@@ -119,7 +119,7 @@ func TestToolPausedEngineStagesRun(t *testing.T) {
 	})
 	defer e.Close()
 	sim := 0
-	e.AddSystem(StageSimulate, "probe", func(*Context) { sim++ })
+	e.AddSystem(StageSimulate, "count sim", func(*Context) { sim++ })
 	// The bindings file loads in the assets stage, which runs while paused.
 	if _, total := e.Assets().Global().Progress(); total == 0 {
 		t.Fatal("bindings not requested")
@@ -134,7 +134,7 @@ func TestNoToolUnchanged(t *testing.T) {
 	e := New(Config{NoAudio: true, InlineAssets: true, Input: InputConfig{Source: &input.ManualSource{}}})
 	defer e.Close()
 	ran := 0
-	e.AddSystem(StageSimulate, "probe", func(*Context) { ran++ })
+	e.AddSystem(StageSimulate, "count ran", func(*Context) { ran++ })
 	e.Update()
 	e.Update()
 	if ran != 2 || e.ToolPaused() {
@@ -201,11 +201,11 @@ func TestToolEditRunnerRunsWhilePaused(t *testing.T) {
 	defer e.Close()
 
 	var order []string
-	e.AddSystem(StageSimulate, "probe", func(*Context) { order = append(order, "plain") })
+	e.AddSystem(StageSimulate, "plain", func(*Context) { order = append(order, "plain") })
 	optIn := &editRunner{edit: true}
 	optOut := &editRunner{edit: false}
-	e.AddRunner(StageSimulate, "optIn", optIn)
-	e.AddRunner(StageSimulate, "optOut", optOut)
+	e.AddRunner(StageSimulate, "opt in", optIn)
+	e.AddRunner(StageSimulate, "opt out", optOut)
 
 	for range 3 {
 		if err := e.Update(); err != nil {

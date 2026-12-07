@@ -59,7 +59,7 @@ func TestBehaviorLevel(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"bat.gs": hitBat, "bat.prefab.json": batPrefab, "lvl.json": batLevel})
 	col := collision.NewSystem(te.w, collision.Config{})
 	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
-	te.e.AddRunner(game.StageSimulate, "col", game.Wrap(col))
+	te.e.AddRunner(game.StageSimulate, "collision", game.Wrap(col))
 	l, err := te.e.LoadLevel("lvl.json")
 	if err != nil {
 		t.Fatal(err)
