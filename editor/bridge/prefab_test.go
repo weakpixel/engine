@@ -55,14 +55,15 @@ func TestPrefabInstances(t *testing.T) {
 
 	// A drag reports the Transform override, not the whole component.
 	f.until(func() bool { _, ok := f.b.Bounds("p1"); return ok })
+	f.e.Camera().Zoom = 1 // opening zoomed to fit; a mouse pixel is one world unit at 1
 	p := f.e.Camera().WorldToScreen(gfx.Vec2{X: 6, Y: 1}, image.Pt(320, 180))
 	f.src.Frame.Mouse = input.MouseFrame{X: p.X, Y: p.Y}
 	f.src.Frame.Mouse.SetDown(input.MouseLeft, true)
-	f.recv(`{"type":"frame"}`)
+	f.recv(`{"type":"status"}`) // a tick; "frame" would fit the zoom again
 	f.src.Frame.Mouse.X += 10
-	f.recv(`{"type":"frame"}`)
+	f.recv(`{"type":"status"}`) // a tick; "frame" would fit the zoom again
 	f.src.Frame.Mouse.SetDown(input.MouseLeft, false)
-	f.recv(`{"type":"frame"}`)
+	f.recv(`{"type":"status"}`) // a tick; "frame" would fit the zoom again
 	edits := f.host.take("edit")
 	if len(edits) != 1 || edits[0]["override"] != true {
 		t.Fatalf("edits = %v", edits)

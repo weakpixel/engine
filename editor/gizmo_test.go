@@ -19,6 +19,7 @@ func gizmoFixture(t *testing.T, objs ...string) (*fixture, func(x, y float32) gf
 	f := newFixture(t, Config{})
 	f.open(doc(objs...))
 	f.settle()
+	f.unzoom()
 	f.update()
 	return f, func(x, y float32) gfx.Vec2 {
 		return f.e.Camera().WorldToScreen(gfx.Vec2{X: x, Y: y}, image.Pt(screenW, screenH))
