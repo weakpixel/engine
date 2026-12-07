@@ -36,7 +36,7 @@ Draw (display rate): Renderer.Draw(screen, queue, camera, alpha)
 - `SnapshotTransforms` records each Transform's pose (position, rotation, scale) in `Transform.Prev` before anything moves, and the engine records the camera's view (position, zoom, rotation) in `Camera.Prev`; `Draw` blends the position of every item and the whole camera view by `alpha`, so a 60 TPS simulation looks smooth on a 144 Hz display without running more ticks.
 - **The zero previous state means "none".**
   A `Transform` or `Camera` whose `Prev` is not `Set`, and a `render.Item` without `HasPrev`, is drawn at its current pose.
-  So any way of creating an entity (raw `ecs`, `Commands.Spawn`, a prefab override, a whole-value `SetComp`, Lua) draws it where it is in its first frame, and `Teleport`, `Camera.Jump`, a first hierarchy placement and a camera snap only clear `Prev`.
+  So any way of creating an entity (raw `ecs`, `Commands.Spawn`, a prefab override, a whole-value `SetComp`) draws it where it is in its first frame, and `Teleport`, `Camera.Jump`, a first hierarchy placement and a camera snap only clear `Prev`.
   The flag is an exported field, not hidden state, so systems, scripts, the inspector and tests see it; components stay plain data.
   Tiles of a still map and other static items leave `HasPrev` unset, so they cost the renderer no blending.
 - **The camera blends zoom and rotation; items blend only their position.**

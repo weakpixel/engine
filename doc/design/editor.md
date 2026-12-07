@@ -15,7 +15,7 @@ VSCode extension (weakpixel-engine-vscode)    webview (Chromium)
 
 - **The game is the viewport.**
   The user's own game, built for js/wasm with `-tags editor`, runs in the editor tab through [`editor/host`](#the-host-and-the-stages).
-  Only that binary knows the game's components, systems and Lua bindings, so the extension builds it rather than shipping a generic player.
+  Only that binary knows the game's components, systems and scripts, so the extension builds it rather than shipping a generic player.
   An incremental wasm build takes about two seconds.
 - **One core, any shell.**
   `editor.Session` is a `game.Tool` with no UI: selection, picking, dragging, the editor camera, applying documents and Play/Stop.
@@ -41,7 +41,7 @@ Running the game's own `main` in the editor was brittle: it ran whatever `main` 
 `editor/host` is the entry of an editor build instead.
 The game describes itself (`host.Game`: config, systems) and the host connects the bridge, builds the FS, creates the engine and opens the file.
 A second `main` behind the `editor` build tag keeps the game's own `main` out of the wasm; both share the game's config and setup functions, so no package split is needed.
-Rejected: generating a main with `go build -overlay` (hides what runs), and a generic player shipped by the engine (it would not know the game's components, systems or Lua bindings).
+Rejected: generating a main with `go build -overlay` (hides what runs), and a generic player shipped by the engine (it would not know the game's components, systems or scripts).
 
 **Two stages, one wasm.**
 A level is edited among the game: its systems run in edit mode if they opt in ([`game.EditRunner`](../guide/engine/dev-tools.md#the-tool-hook)) and its map is its backdrop.

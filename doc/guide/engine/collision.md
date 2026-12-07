@@ -109,7 +109,7 @@ Queries and `Contacts` read the state of the last run: a collider spawned or mov
 
 `Static` colliders live in their own broad phase, rebuilt only when one of them is added, removed or changed. The System does not read the statics every tick: it reads them again only when the World's structure changed since the last read (an entity created or deleted, a component added or removed, see `ecs.World.Revision`) or after `Space.StaticsChanged()`, and then compares them with the last read, so an unrelated spawn rebuilds nothing.
 
-A static collider that is moved or changed in place (its `Transform` or `Collider` written through `GetComp`, `SetComp` of a component it already has, a tween, Lua) needs a call to `Space.StaticsChanged()`; without it the old shape stays in the static grid until the next structural change. One call after a batch of writes is enough, and the level editor makes it after every edit. A collider that moves every tick, such as a sliding door, a hierarchy child of a moving parent or a tweened platform, belongs on a dynamic or kinematic collider instead (leave `Static` false). Static pairs (static vs static) are never tested, and statics are not tested against tile grids.
+A static collider that is moved or changed in place (its `Transform` or `Collider` written through `GetComp`, `SetComp` of a component it already has, a tween) needs a call to `Space.StaticsChanged()`; without it the old shape stays in the static grid until the next structural change. One call after a batch of writes is enough, and the level editor makes it after every edit. A collider that moves every tick, such as a sliding door, a hierarchy child of a moving parent or a tweened platform, belongs on a dynamic or kinematic collider instead (leave `Static` false). Static pairs (static vs static) are never tested, and statics are not tested against tile grids.
 
 ```go
 door := ecs.GetComp[gfx.Transform](w, doorEntity)
@@ -204,4 +204,4 @@ A 5,600-unit diagonal `Raycast` through the 1,000 + 10,000 scene takes about 11 
 
 ## Not built yet
 
-Rotated shapes, polygons and capsules (possible as custom kinds), slopes and partial tile shapes, tile grids at a map offset, per-frame hit and hurt boxes as colliders, continuous detection (fast objects can tunnel through thin colliders between ticks), collision events in Lua, named layers in the editor, editor gizmos for collider bounds. Moving and resolving bodies is the job of [physics](physics.md).
+Rotated shapes, polygons and capsules (possible as custom kinds), slopes and partial tile shapes, tile grids at a map offset, per-frame hit and hurt boxes as colliders, continuous detection (fast objects can tunnel through thin colliders between ticks), named layers in the editor, editor gizmos for collider bounds. Moving and resolving bodies is the job of [physics](physics.md).

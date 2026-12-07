@@ -64,7 +64,7 @@ func (r objectRefs) RefEntity(id string) (ecs.Entity, error) {
 // asset keys through the world's AssetResolver. A nil refs is fine for
 // components without references; a non-null reference is then an error
 // ("no Refs for entity reference"). Errors carry $-paths and are all
-// reported. Deserialize and Lua use it; so can tools that edit one
+// reported. Deserialize uses it; so can tools that edit one
 // component at a time.
 func DecodeComponent(world *ecs.World, c Component, raw json.RawMessage, refs Refs) (any, error) {
 	return decodeComponent(worldAssetResolver(world), c, raw, refs)

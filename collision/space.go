@@ -260,7 +260,7 @@ type staticInput struct {
 
 // StaticsChanged tells the Space that a static collider was moved or
 // changed in place (its Transform or Collider written through a pointer,
-// SetComp of a present component, a tween, Lua): the next run re-reads every
+// SetComp of a present component, a tween): the next run re-reads every
 // static. Adding or removing a static collider, or deleting its entity, is
 // noticed without it. Cheap; call it once after a batch of writes. The
 // level editor calls it after every edit.

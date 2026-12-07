@@ -94,8 +94,7 @@ func (s *Scene) AddSystem(st Stage, sys ...System) {
 
 // AddRunner is like [Scene.AddSystem] for [Runner] values. A runner that
 // implements [Initializer] is initialized when the scene is first pushed,
-// once per Scene value. Add a system.Runner (an engine package's system, a
-// Lua system) with [Wrap].
+// once per Scene value. Add a system.Runner (an engine package's system) with [Wrap].
 //
 // Panics like [Scene.AddSystem].
 func (s *Scene) AddRunner(st Stage, runners ...Runner) {

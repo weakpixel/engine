@@ -266,4 +266,4 @@ Each substep runs a full collision detection, so substeps multiply the detection
 
 ## Not built yet
 
-Rotation, angular velocity and rotated shapes; joints, springs and ropes; sleeping bodies; continuous collision (use `Substeps` and `MaxSpeed`); slopes and partial tile shapes; carrying riders on dynamic bodies that no platform carries; bodies pushing `MoveAndSlide` movers (crushing, being shoved), pushing bodies on the Y axis; per-level gravity; a level-editor path mover that writes `KinematicTarget.Target`; a Lua binding; editor gizmos for velocity.
+Rotation, angular velocity and rotated shapes; joints, springs and ropes; sleeping bodies; continuous collision (use `Substeps` and `MaxSpeed`); slopes and partial tile shapes; carrying riders on dynamic bodies that no platform carries; bodies pushing `MoveAndSlide` movers (crushing, being shoved), pushing bodies on the Y axis; per-level gravity; a level-editor path mover that writes `KinematicTarget.Target`; editor gizmos for velocity.

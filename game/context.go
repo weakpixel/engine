@@ -115,8 +115,7 @@ func (c *Context) Spawn(values ...any) ecs.Entity {
 // Wrap makes a system.Runner from package ecs/system a [Runner], so it can be
 // added to a stage with [Engine.AddRunner] or [Scene.AddRunner]. Use it for
 // the systems of engine packages below game (physics, collision, animbody,
-// hierarchy, particles, ...) and for Lua systems
-// (github.com/weakpixel/contrib/lua). The wrapped runner gets the ECS's
+// hierarchy, particles, ...). The wrapped runner gets the ECS's
 // system.Context of the same call, with the same Time.Delta, and keeps its
 // system.Initializer and [EditRunner].
 //

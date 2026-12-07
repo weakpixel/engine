@@ -9,7 +9,7 @@ The user-facing behavior is in the guide: [Game Object API](../guide/god/api-gam
   A Game Object is an ordinary entity holding ordinary components.
   The generated view is sugar over `ViewN` and the low-level `World`, so objects mix freely with hand-written systems.
 - **One declaration, three consumers.**
-  The same Go struct drives the typed Go API, JSON loading and saving (levels, prefabs, saves), and tools that never compile the game (`wpix doc`, Lua, editors).
+  The same Go struct drives the typed Go API, JSON loading and saving (levels, prefabs, saves), and tools that never compile the game (`wpix doc`, editors).
 - **Generated code works from any module.**
   It uses exported `ecs` and `god` API only.
 
@@ -52,7 +52,7 @@ Required component order in the template follows the field names, sorted; compon
   The schema is derived with `encoding/json` rules; marking a field that `encoding/json` would also serialize would give it two meanings.
   Handles are opaque at generation time: the generator can't import the engine, so it accepts any non-pointer struct and leaves the type check to the resolver.
 - **Components are global types with one key.**
-  Earlier, a component was named by its Go field name, local to its object; the same type then had as many names as fields, the GOD repeated its schema in every object, and docs, Lua and the editor had to guess which `Transform` was meant.
+  Earlier, a component was named by its Go field name, local to its object; the same type then had as many names as fields, the GOD repeated its schema in every object, and docs and the editor had to guess which `Transform` was meant.
   Now the identity belongs to the type, declared once by the package that owns it (`+game:component:group,name` or the package group), so a foreign component has the same key in every package and file.
   The cost: data breaks when a type is renamed or regrouped (set `name=`/`group=` to keep the old key), no longer when a field is renamed.
   The field name stays as Go sugar and as `field` in the GOD, for docs.
@@ -90,13 +90,13 @@ Components and objects merge by key; identical definitions (docs ignored, as in 
   It returns `[]Object` in document order so the result goes straight back into `Serialize`.
 - **`Serialize` builds the whole document before writing**, so a failure (for example a stale asset handle) never leaves half a file.
 - **Object identity is a 4-byte tag component**, `ObjectClass`: an index into an append-only list of registered keys, so the column holds no strings and no GC pointers.
-  `Deserialize` and Lua `world.spawn` add it; generated views do not (their `NewEntity` is a 0-alloc hot path and the template stays unchanged), so `ClassOf` falls back to inference by component set.
+  `Deserialize` adds it; generated views do not (their `NewEntity` is a 0-alloc hot path and the template stays unchanged), so `ClassOf` falls back to inference by component set.
   Tools (catalog, outline, save) use `Schemas`, `ClassOf` and `Objects`; none of it touches `ecs`.
 - **Entity references are rewritten on the JSON, driven by the schema.**
   `encoding/json` reads `{"ID":n,"Generation":g}` into an `ecs.Entity`, so `DecodeComponent` swaps document ids for that form before `Decode`, and `EncodeComponent` swaps it back after `Marshal`; no reflection over component types.
   A cached per-schema flag skips the walk for components without references, so their output is byte-identical to before.
   `Deserialize` is two-phase (check and collect ids, then create every entity before decoding any component) because references can point forward.
-  One codec (`DecodeComponent`/`EncodeComponent`) serves `Deserialize`, `Serialize`, Lua and editors.
+  One codec (`DecodeComponent`/`EncodeComponent`) serves `Deserialize`, `Serialize` and editors.
 - **Data-only components** let an editor open a document without the game's code.
   `RegisterDataOnly` reads a GOD file and records the components and classes no package registered, with no ECS type, so storage, views and hot paths never see them.
   `CheckComponents` accepts such a key and checks its value against the GOD schema; `ObjectComponents`, `Bind`, decoding and `Serialize` skip it as they skip any unregistered key.

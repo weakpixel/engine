@@ -84,7 +84,7 @@ Decisions:
   The editor's Stop clears them.
   Tweens advance by the game clock's delta, unscaled ones by the real tick ([time.md](time.md)).
 
-Not built: authoring components and edit-mode preview, saving running tweens, Lua bindings, lenses over resources (the camera), keyframe tracks and path following.
+Not built: authoring components and edit-mode preview, saving running tweens, lenses over resources (the camera), keyframe tracks and path following.
 
 ## Hierarchy
 
@@ -115,4 +115,4 @@ Decisions:
   Mirroring `Local` from the `Transform` each tick was declined: `Local` would have two meanings, and `SetPlace(..., keepWorld)` gives the no-jump switch back to relative on demand.
 - **Orphans are deleted by the system**, from the chain walk, after the loop, so a whole subtree goes in one pass without child lists.
 
-Not built: running the propagation inside physics substeps, a physics warning for bodies on children, inheriting `FlipX`, ordered children, named paths, relationship pairs, re-parenting in the editor, Lua bindings.
+Not built: running the propagation inside physics substeps, a physics warning for bodies on children, inheriting `FlipX`, ordered children, named paths, relationship pairs, re-parenting in the editor.

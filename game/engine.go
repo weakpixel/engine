@@ -475,8 +475,7 @@ func (e *Engine) AddSystem(st Stage, sys ...System) {
 
 // AddRunner is like [Engine.AddSystem] for [Runner] values. A runner that
 // implements [Initializer] is initialized before its first Run. Add a
-// system.Runner (an engine package's system, a Lua system from
-// github.com/weakpixel/contrib/lua) with [Wrap]:
+// system.Runner (an engine package's system) with [Wrap]:
 //
 //	e.AddRunner(game.StageSimulate, game.Wrap(phys), &HeroSystem{})
 //

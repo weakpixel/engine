@@ -14,7 +14,7 @@ import "fmt"
 //	lookahead  on          -          smooth
 //
 // The zero value "" means FollowDefault. Values are plain strings so they
-// read well in config files, Lua and logs.
+// read well in config files and logs.
 type FollowMode string
 
 // The follow modes.

@@ -28,7 +28,6 @@ The registry is its own package because `render` owns three kinds and must not i
 The `prefab` handle is `gfx.PrefabHandle` (`prefab.Handle` is an alias, so `gfx` never imports `prefab`).
 A prefab named by a field is held by the scope of the level or prefab that names it, not declared as a dependency, and reference cycles between prefabs through such fields are not detected: a prefab that names itself (or `A`→`B`→`A`) is never released by scope release.
 A stale handle on save is an error, so a key that no longer means anything is never written.
-Lua sees the same keys.
 
 Prefabs are also assets (`prefab`): parsed and validated once on a decode worker, bound to the World in `Finish` and spawned many times without JSON ([guide](../guide/engine/game-objects.md#prefabs)).
 A variant's base and every prefab nested in a [multi-object prefab](../guide/engine/game-objects.md#prefabs-with-several-objects) are `asset.Dep`s, so readiness, reloads and cycles come from the dependency graph.

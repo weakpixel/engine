@@ -11,7 +11,7 @@ Decisions:
 
 - **Fields on `Sprite`, not a separate component.**
   Views have no exclusion filter, so a `Material` component would need a per-entity lookup in `SpriteExtract` or a second extract that queues shaded sprites twice.
-  As fields, an effect toggles without an archetype move, and GOD files and Lua get them through the schema.
+  As fields, an effect toggles without an archetype move, and GOD files get them through the schema.
   `Params` is `omitzero`, so existing GOD files stay valid.
 - **One `vec4` of parameters.**
   A fixed block keeps items pointer-free and the queue 0 allocs.

@@ -172,5 +172,5 @@ Costs (the library's [design notes](https://github.com/weakpixel/voice/blob/main
 
 - Choices and branches in dialogues, portraits, several dialogues in one box, overlapping lines.
 - Positional speech (panned by the `Listener`), ducking music under dialogue, rhythm voices synced to the playing music.
-- Inline voice markup in `Say` (dialogues only), Lua bindings.
+- Inline voice markup in `Say` (dialogues only).
 

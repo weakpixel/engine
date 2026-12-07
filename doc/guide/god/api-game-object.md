@@ -52,7 +52,7 @@ type Hero struct {
 
 `+game:asset` and `+game:runtime` apply to direct, exported, `json:"-"` fields of a component struct only (a field cannot have both, and `+game:asset` needs a `kind` and a non-pointer struct type); they change the schema, not the generated Go. Rules and behavior are in [game-object-definition.md](game-object-definition.md#asset-fields).
 
-Each component type may appear only once per object (after flattening). A component type without a group is keyed by its name alone. The generator reports every violation at once, with `file:line:col`. Identities only matter for serialization, Lua and the editor; see [game-object-definition.md](game-object-definition.md#identity).
+Each component type may appear only once per object (after flattening). A component type without a group is keyed by its name alone. The generator reports every violation at once, with `file:line:col`. Identities only matter for serialization and the editor; see [game-object-definition.md](game-object-definition.md#identity).
 
 This table is the one list of markers; [game-object-definition.md](game-object-definition.md) covers what they mean for the JSON forms.
 

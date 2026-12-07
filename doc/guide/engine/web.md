@@ -48,7 +48,6 @@ web/build.sh -packed ./mygame build/web/mygame-packed
 | Audio | Silent until the first click or key (the shell's start overlay). Music started at boot begins then. |
 | Keys | The browser keeps some keys (F5, F11, F12, Ctrl+W, sometimes F1) before the game sees them. Bind important actions elsewhere too. The [screenshot hotkey](dev-tools.md#hotkey-and-environment-variables) is F9 in a browser build for this reason (`game.DevScreenshotKey`). |
 | Gamepads | Appear only after a button press on them (Gamepad API rule). |
-| Lua `TickBudget` | Works: the deadline is polled by the VM, no timer goroutine is needed. |
 | Files | No `os` file access: `SetWindowSize`/`SetWindowTitle` do nothing, the frame log reports an error and stays off. Store settings and saves (for example `input.Profile.Marshal` output) in `localStorage` through `syscall/js`. |
 | Screenshots | [`Engine.Screenshot`](dev-tools.md#screenshots) offers the PNG as a browser download instead of writing a file; the encode runs on the one thread. |
 | Exit | `ebiten.Termination` or a `log.Fatal` stops the game and leaves the last frame on the canvas; the shell shows "The game has ended." or the error. |
