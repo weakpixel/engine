@@ -24,6 +24,9 @@ type hit struct {
 	layer  int16
 	y      float32
 	index  int // document order
+	// marker is set for an object without art, drawn as a marker icon:
+	// it is picked within markerPx instead of minPickPx.
+	marker bool
 }
 
 // bounds returns the world-space rectangle of the object with entity e, and
@@ -119,7 +122,7 @@ func (s *Session) hits() []hit {
 			continue
 		}
 		y := ecs.GetComp[gfx.Transform](w, o.entity).Pos.Y
-		hs = append(hs, hit{id: id, bounds: r, layer: layer, y: y, index: i})
+		hs = append(hs, hit{id: id, bounds: r, layer: layer, y: y, index: i, marker: !hasArt(w, o.entity)})
 	}
 	slices.SortStableFunc(hs, func(a, b hit) int {
 		return cmp.Or(cmp.Compare(b.layer, a.layer), cmp.Compare(b.y, a.y), cmp.Compare(b.index, a.index))
@@ -131,6 +134,11 @@ func (s *Session) hits() []hit {
 // area that picks an object. A tiny sprite or a zoomed-out view would
 // otherwise leave a target of a pixel or two.
 const minPickPx = 12
+
+// markerPx is the side, in device-independent window pixels, of the marker
+// icon of an object without art (see markerIcons), and the area that picks
+// it: a glyph of up to 10 pixels with a border.
+const markerPx = 16
 
 // deviceScale is the display's scale factor (devicePixelRatio in a browser):
 // window pixels are device pixels. It is a variable so tests can set it.
@@ -158,9 +166,14 @@ func (s *Session) Pick(p gfx.Vec2) (string, bool) {
 		return "", false
 	}
 	least := minPickPx * float32(deviceScale()) / pxPerUnit // in world units
+	marker := markerPx * float32(deviceScale()) / pxPerUnit
 	best, bestD := "", float32(math.Inf(1))
 	for _, h := range hs {
-		if atLeast(h.bounds, least).Contains(p) {
+		area := least
+		if h.marker {
+			area = marker
+		}
+		if atLeast(h.bounds, area).Contains(p) {
 			c := gfx.Vec2{X: (h.bounds.Min.X + h.bounds.Max.X) / 2, Y: (h.bounds.Min.Y + h.bounds.Max.Y) / 2}
 			if d := p.Sub(c).Len(); d < bestD {
 				best, bestD = h.id, d

@@ -8,15 +8,18 @@ import "time"
 // is a new one with only Pos set: it is drawn at Pos from its first frame.
 type Transform struct {
 	// Pos is the position in world units at the current tick.
+	//
+	// +game:editor:order=0
 	Pos Vec2
 	// Rot is the rotation in radians, clockwise on screen.
 	//
-	// +game:editor:unit=deg,step=5
+	// +game:editor:unit=deg,step=5,order=2
 	Rot float32
 	// Scale multiplies the sprite size. Zero means (1, 1); the editor starts a
 	// new Transform at (1, 1).
 	//
 	// +game:default:X=1,Y=1
+	// +game:editor:order=1
 	Scale Vec2
 	// Prev is the pose at the start of the tick. The
 	// extract.SnapshotTransforms system writes it (see Snapshot), and the

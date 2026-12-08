@@ -823,6 +823,9 @@
                 "type": "number",
                 "format": "float"
               }
+            },
+            "x-editor": {
+              "order": 0
             }
           },
           "Prev": {
@@ -872,7 +875,8 @@
             "description": "Rot is the rotation in radians, clockwise on screen.",
             "x-editor": {
               "step": 5,
-              "unit": "deg"
+              "unit": "deg",
+              "order": 2
             }
           },
           "Scale": {
@@ -889,6 +893,9 @@
                 "format": "float",
                 "default": 1
               }
+            },
+            "x-editor": {
+              "order": 1
             }
           }
         }
