@@ -89,6 +89,14 @@ type TypeSchema struct {
 	// authored data: Serialize omits it and Validate rejects it in input.
 	XRuntime bool `json:"x-runtime,omitempty"`
 
+	// XOrder lists the names of Properties in the declaration order of the
+	// Go struct (embedded structs inlined where they are embedded), so
+	// editors can show fields as declared: a JSON object, and Properties,
+	// have no order. The generator always sets it for a struct; a
+	// hand-written schema may leave it out, and editors then fall back to
+	// sorted names. Editor data only, like XEditor.
+	XOrder []string `json:"x-order,omitempty"`
+
 	// XEditor holds hints for tools that edit the value, declared with
 	// +game:editor. They are like Default: editor data with no effect on
 	// validation or decoding, kept in the compiled schema so that an editor

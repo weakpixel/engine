@@ -298,6 +298,7 @@ A subset of OpenAPI v3 / JSON Schema, same keywords and meaning, plus the `x-` e
 | `format: "color"` | string | A color, see [Colors](#colors). Any other string is a validation error. |
 | `x-asset` | string with `format: "asset"` | The asset kind (`sprite`, `clip`, `font`, ...). A free string; only the resolver interprets it. On a non-string schema it is a validation error. |
 | `default` | any | The value of the property when a file leaves it out, declared with `+game:default`, see [Defaults](#defaults). Decoding fills it in; `Validate` ignores it. |
+| `x-order` | object | The property names in the declaration order of the Go struct (embedded structs inlined where they are embedded), because a JSON object has no order. The generator sets it on every struct; editors show properties in this order after those with an `x-editor` `order`, and in sorted order when it is missing. `Validate` ignores it. |
 | `x-editor` | any property | Hints for editors, declared with `+game:editor`, see [Editor hints](#editor-hints). Never used when decoding; `Validate` ignores them. |
 | `x-runtime` | any property | Runtime state, see [Runtime fields](#runtime-fields). `Validate` rejects the property in input. |
 | `x-enum` | integer | The named values of a `+game:enum` type, `[{"value": 0, "name": "EmitPoint", "doc": "..."}, ...]` sorted by value, see [Enums](#enums). `Validate` accepts only these values. |
@@ -536,7 +537,7 @@ type Light struct {
 | `name` | Label shown instead of the Go field name. |
 | `min`, `max`, `step` | Bounds and step of a number, or of every element of an array or object of numbers (`Vec2`). With both `min` and `max` the editor shows a slider. They guide the widget; they do not validate. With `unit=deg` they are in degrees. |
 | `unit` | A label such as `s` or `u/s`. `unit=deg` is special: the field is stored in radians and the editor shows degrees. |
-| `order` | Position among the siblings, lowest first. Fields without `order` follow, in declaration order. |
+| `order` | Position among the siblings, lowest first. Fields without `order` follow, in declaration order (the struct's `x-order`). |
 | `color` | `true` asks for a color picker. The field is an integer packed as `0xRRGGBBAA`, an object with `R`, `G`, `B` (and `A`), or an array of 3 or 4 numbers. A `gfx.Color` field gets the picker without the hint ([Colors](#colors)). |
 | `hidden` | `true` keeps the field out of the editor's property list. It stays in the file. |
 | `showIf` | The field is shown only while a condition on a sibling of the same struct holds, named by its JSON name: `Flag` (truthy), `!Flag`, `Shape=EmitRect` (an enum constant name, an integer, `true`/`false`, or a number or string) or `Shape!=EmitPoint`. |

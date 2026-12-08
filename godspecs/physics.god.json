@@ -30,7 +30,11 @@
                 "format": "float"
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "OnCeiling": {
             "type": "boolean",
@@ -50,7 +54,14 @@
             "maximum": 127,
             "x-runtime": true
           }
-        }
+        },
+        "x-order": [
+          "OnGround",
+          "OnCeiling",
+          "OnWall",
+          "Ground",
+          "GroundNormal"
+        ]
       },
       "internal": true
     },
@@ -74,9 +85,16 @@
                 "format": "float"
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "X",
+              "Y"
+            ]
           }
-        }
+        },
+        "x-order": [
+          "Target"
+        ]
       },
       "internal": true
     },
@@ -99,7 +117,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "DropThrough": {
             "type": "boolean",
@@ -156,9 +178,23 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           }
-        }
+        },
+        "x-order": [
+          "Kind",
+          "Mass",
+          "Damping",
+          "GravityScale",
+          "MaxSpeed",
+          "LockX",
+          "LockY",
+          "DropThrough"
+        ]
       }
     },
     {
@@ -190,9 +226,18 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           }
-        }
+        },
+        "x-order": [
+          "Bounce",
+          "Friction",
+          "SurfaceVel"
+        ]
       }
     },
     {
@@ -214,9 +259,16 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           }
-        }
+        },
+        "x-order": [
+          "Vel"
+        ]
       }
     }
   ],

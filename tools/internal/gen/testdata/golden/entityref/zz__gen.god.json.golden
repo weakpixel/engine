@@ -41,7 +41,10 @@
                 "format": "entity",
                 "nullable": true
               }
-            }
+            },
+            "x-order": [
+              "Parent"
+            ]
           },
           "Owner": {
             "type": "string",
@@ -63,7 +66,16 @@
             "format": "entity",
             "nullable": true
           }
-        }
+        },
+        "x-order": [
+          "Target",
+          "Owner",
+          "Group",
+          "Pair",
+          "ByName",
+          "Nested",
+          "Distance"
+        ]
       }
     }
   ],

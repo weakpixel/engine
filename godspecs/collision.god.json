@@ -36,7 +36,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "OneWay": {
             "type": "integer",
@@ -95,13 +99,27 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Static": {
             "type": "boolean",
             "description": "Static marks a collider that does not move on its own. Static pairs\nare never tested; a static collider that is moved anyway is picked up\non the next tick."
           }
-        }
+        },
+        "x-order": [
+          "Shape",
+          "Offset",
+          "Size",
+          "Layer",
+          "Mask",
+          "Static",
+          "Sensor",
+          "OneWay"
+        ]
       }
     }
   ],

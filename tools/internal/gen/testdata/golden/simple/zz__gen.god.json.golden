@@ -18,7 +18,11 @@
             "type": "number",
             "format": "double"
           }
-        }
+        },
+        "x-order": [
+          "X",
+          "Y"
+        ]
       }
     },
     {
@@ -36,7 +40,11 @@
             "type": "number",
             "format": "double"
           }
-        }
+        },
+        "x-order": [
+          "X",
+          "Y"
+        ]
       }
     }
   ],

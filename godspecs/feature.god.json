@@ -41,7 +41,14 @@
             "description": "Time is how long the clip has played, scaled by Speed.",
             "x-runtime": true
           }
-        }
+        },
+        "x-order": [
+          "Clip",
+          "Time",
+          "Frame",
+          "Speed",
+          "Done"
+        ]
       }
     },
     {
@@ -63,7 +70,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Priority": {
             "type": "integer",
@@ -72,7 +83,11 @@
             "minimum": -32768,
             "maximum": 32767
           }
-        }
+        },
+        "x-order": [
+          "Offset",
+          "Priority"
+        ]
       }
     },
     {
@@ -108,7 +123,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "OneWay": {
             "type": "integer",
@@ -167,13 +186,27 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Static": {
             "type": "boolean",
             "description": "Static marks a collider that does not move on its own. Static pairs\nare never tested; a static collider that is moved anyway is picked up\non the next tick."
           }
-        }
+        },
+        "x-order": [
+          "Shape",
+          "Offset",
+          "Size",
+          "Layer",
+          "Mask",
+          "Static",
+          "Sensor",
+          "OneWay"
+        ]
       }
     },
     {
@@ -203,7 +236,11 @@
                 "format": "float"
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "OnCeiling": {
             "type": "boolean",
@@ -223,7 +260,14 @@
             "maximum": 127,
             "x-runtime": true
           }
-        }
+        },
+        "x-order": [
+          "OnGround",
+          "OnCeiling",
+          "OnWall",
+          "Ground",
+          "GroundNormal"
+        ]
       },
       "internal": true
     },
@@ -254,7 +298,13 @@
             "nullable": true,
             "description": "Name, when set, is an entity with a gfx.Label that shows the name of\nthe current line's speaker. In a GOD level it is the id of an object\nof the same document."
           }
-        }
+        },
+        "x-order": [
+          "Dialogue",
+          "Name",
+          "AutoStart",
+          "AutoAdvance"
+        ]
       }
     },
     {
@@ -277,9 +327,16 @@
                 "format": "float"
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "X",
+              "Y"
+            ]
           }
-        }
+        },
+        "x-order": [
+          "Target"
+        ]
       },
       "internal": true
     },
@@ -328,7 +385,15 @@
             "type": "string",
             "description": "Text is the string to draw."
           }
-        }
+        },
+        "x-order": [
+          "Text",
+          "Font",
+          "Layer",
+          "Color",
+          "Shader",
+          "Params"
+        ]
       }
     },
     {
@@ -420,7 +485,13 @@
                 "minimum": 0,
                 "maximum": 65535
               }
-            }
+            },
+            "x-order": [
+              "Left",
+              "Top",
+              "Right",
+              "Bottom"
+            ]
           },
           "Layer": {
             "type": "integer",
@@ -441,7 +512,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Params": {
             "type": "array",
@@ -471,7 +546,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Tile": {
             "type": "boolean",
@@ -482,7 +561,20 @@
             "format": "color",
             "description": "Tint multiplies the image color. Zero means no tint."
           }
-        }
+        },
+        "x-order": [
+          "ID",
+          "Insets",
+          "Size",
+          "Layer",
+          "Origin",
+          "Tint",
+          "Blend",
+          "Tile",
+          "Shader",
+          "Params",
+          "Hidden"
+        ]
       }
     },
     {
@@ -640,7 +732,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Layer": {
             "type": "integer",
@@ -783,7 +879,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "SpeedMax": {
             "type": "number",
@@ -849,7 +949,46 @@
             "description": "Time is how long the current cycle of the effect's first emitter has\nrun, in seconds. Zeroing it restarts the cycle of every emitter.",
             "x-runtime": true
           }
-        }
+        },
+        "x-order": [
+          "Effect",
+          "Layer",
+          "Stop",
+          "Seed",
+          "Sprite",
+          "Shader",
+          "Params",
+          "Blend",
+          "Color",
+          "EndColor",
+          "Scale",
+          "EndScale",
+          "FadeIn",
+          "FadeOut",
+          "Rate",
+          "Burst",
+          "Duration",
+          "Loop",
+          "Max",
+          "Shape",
+          "ShapeSize",
+          "LifeMin",
+          "LifeMax",
+          "Angle",
+          "Spread",
+          "SpeedMin",
+          "SpeedMax",
+          "Gravity",
+          "Drag",
+          "SpinMin",
+          "SpinMax",
+          "RandomRotation",
+          "Local",
+          "Pool",
+          "Time",
+          "Live",
+          "Done"
+        ]
       }
     },
     {
@@ -871,7 +1010,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "DropThrough": {
             "type": "boolean",
@@ -928,9 +1071,23 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           }
-        }
+        },
+        "x-order": [
+          "Kind",
+          "Mass",
+          "Damping",
+          "GravityScale",
+          "MaxSpeed",
+          "LockX",
+          "LockY",
+          "DropThrough"
+        ]
       }
     },
     {
@@ -962,9 +1119,18 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           }
-        }
+        },
+        "x-order": [
+          "Bounce",
+          "Friction",
+          "SurfaceVel"
+        ]
       }
     },
     {
@@ -981,7 +1147,10 @@
             "minimum": 0,
             "maximum": 255
           }
-        }
+        },
+        "x-order": [
+          "Player"
+        ]
       }
     },
     {
@@ -1007,7 +1176,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Spawn": {
             "type": "string",
@@ -1040,7 +1213,15 @@
               }
             ]
           }
-        }
+        },
+        "x-order": [
+          "Target",
+          "Spawn",
+          "Size",
+          "Trigger",
+          "Action",
+          "Transition"
+        ]
       }
     },
     {
@@ -1090,7 +1271,12 @@
               "nullable": true
             }
           }
-        }
+        },
+        "x-order": [
+          "File",
+          "Params",
+          "Refs"
+        ]
       }
     },
     {
@@ -1136,7 +1322,15 @@
             "description": "Volume scales the sound. Zero means 1 (full volume), like\nAnimator.Speed; a negative value is silent. The editor starts a new\nemitter at 1.",
             "default": 1
           }
-        }
+        },
+        "x-order": [
+          "Sound",
+          "Volume",
+          "Bus",
+          "Loop",
+          "Voice",
+          "Done"
+        ]
       }
     },
     {
@@ -1150,7 +1344,10 @@
             "type": "string",
             "description": "Name is what Exit.Spawn and Rooms.GoTo look for."
           }
-        }
+        },
+        "x-order": [
+          "Name"
+        ]
       }
     },
     {
@@ -1177,7 +1374,12 @@
             "description": "Voice is a *.voice.json file or a starter voice by name (\"chirpy\").\nThe zero handle, a missing or a failed voice speaks silently, at the\ndefault speed. A voice that is still loading delays the line until it\nis ready.",
             "x-asset": "voice"
           }
-        }
+        },
+        "x-order": [
+          "Voice",
+          "Speed",
+          "Pan"
+        ]
       }
     },
     {
@@ -1274,7 +1476,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Params": {
             "type": "array",
@@ -1297,7 +1503,20 @@
             "format": "color",
             "description": "Tint multiplies the sprite's color. Zero means no tint."
           }
-        }
+        },
+        "x-order": [
+          "ID",
+          "Layer",
+          "Origin",
+          "FlipX",
+          "FlipY",
+          "Tint",
+          "Blend",
+          "Shader",
+          "Params",
+          "Aux",
+          "Hidden"
+        ]
       }
     },
     {
@@ -1327,9 +1546,16 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           }
-        }
+        },
+        "x-order": [
+          "Vel"
+        ]
       }
     }
   ],

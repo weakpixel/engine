@@ -168,6 +168,15 @@ func (s *schemaBuilder) structSchema(st *types.Struct) *god.TypeSchema {
 	return out
 }
 
+// setProperty adds prop to out under name and records name in out.XOrder,
+// the declaration order editors show, once.
+func setProperty(out *god.TypeSchema, name string, prop *god.TypeSchema) {
+	if _, dup := out.Properties[name]; !dup {
+		out.XOrder = append(out.XOrder, name)
+	}
+	out.Properties[name] = prop
+}
+
 func (s *schemaBuilder) addProperties(out *god.TypeSchema, st *types.Struct) {
 	for i := range st.NumFields() {
 		v := st.Field(i)
@@ -180,7 +189,7 @@ func (s *schemaBuilder) addProperties(out *god.TypeSchema, st *types.Struct) {
 			// +game:runtime put it into the schema anyway (validate.go
 			// guarantees the tag and the exported name).
 			if prop := s.markedProperty(v); prop != nil {
-				out.Properties[v.Name()] = prop // never required: absent means "unset"
+				setProperty(out, v.Name(), prop) // never required: absent means "unset"
 				s.rejectDefault(v, defaults, notDescribed(prop))
 				if hasEditor {
 					s.applyEditor(v, prop, editor)
@@ -221,7 +230,7 @@ func (s *schemaBuilder) addProperties(out *god.TypeSchema, st *types.Struct) {
 		}
 		// No property is required: a file may leave out any field, which
 		// then decodes to its default (god.TypeSchema.Fill).
-		out.Properties[name] = prop
+		setProperty(out, name, prop)
 	}
 }
 

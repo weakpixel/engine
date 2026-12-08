@@ -16,7 +16,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"double"},"Y":{"type":"number","format":"double"}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"double"},"Y":{"type":"number","format":"double"}},"x-order":["X","Y"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "extmod",
 		Name:      "Pos",
@@ -25,7 +25,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Pos](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-editor":{"order":0}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Set":{"type":"boolean"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg","order":2}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}},"x-editor":{"order":1}}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"],"x-editor":{"order":0}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Set":{"type":"boolean"}},"x-runtime":true,"x-order":["Pos","Rot","Scale","Set"]},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg","order":2}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}},"x-order":["X","Y"],"x-editor":{"order":1}}},"x-order":["Pos","Rot","Scale","Prev"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Transform",

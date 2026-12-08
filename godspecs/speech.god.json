@@ -30,7 +30,13 @@
             "nullable": true,
             "description": "Name, when set, is an entity with a gfx.Label that shows the name of\nthe current line's speaker. In a GOD level it is the id of an object\nof the same document."
           }
-        }
+        },
+        "x-order": [
+          "Dialogue",
+          "Name",
+          "AutoStart",
+          "AutoAdvance"
+        ]
       }
     },
     {
@@ -78,7 +84,15 @@
             "type": "string",
             "description": "Text is the string to draw."
           }
-        }
+        },
+        "x-order": [
+          "Text",
+          "Font",
+          "Layer",
+          "Color",
+          "Shader",
+          "Params"
+        ]
       }
     },
     {
@@ -105,7 +119,12 @@
             "description": "Voice is a *.voice.json file or a starter voice by name (\"chirpy\").\nThe zero handle, a missing or a failed voice speaks silently, at the\ndefault speed. A voice that is still loading delays the line until it\nis ready.",
             "x-asset": "voice"
           }
-        }
+        },
+        "x-order": [
+          "Voice",
+          "Speed",
+          "Pan"
+        ]
       }
     },
     {
@@ -128,6 +147,10 @@
                 "format": "float"
               }
             },
+            "x-order": [
+              "X",
+              "Y"
+            ],
             "x-editor": {
               "order": 0
             }
@@ -147,7 +170,11 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Rot": {
                 "type": "number",
@@ -164,14 +191,24 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Set": {
                 "type": "boolean",
                 "description": "Set reports whether the pose was recorded. Readers treat an unset pose\nas the current one."
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "Pos",
+              "Rot",
+              "Scale",
+              "Set"
+            ]
           },
           "Rot": {
             "type": "number",
@@ -198,11 +235,21 @@
                 "default": 1
               }
             },
+            "x-order": [
+              "X",
+              "Y"
+            ],
             "x-editor": {
               "order": 1
             }
           }
-        }
+        },
+        "x-order": [
+          "Pos",
+          "Rot",
+          "Scale",
+          "Prev"
+        ]
       }
     }
   ],

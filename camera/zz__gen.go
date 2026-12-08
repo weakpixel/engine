@@ -12,7 +12,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"Offset":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Priority":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"Offset":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Priority":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767}},"x-order":["Offset","Priority"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "CameraTarget",

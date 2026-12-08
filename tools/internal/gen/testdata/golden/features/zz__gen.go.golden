@@ -18,7 +18,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"Drag":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Kind":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"Dynamic"},{"value":1,"name":"Kinematic"}]},"Mass":{"type":"number","format":"float","default":1}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"Drag":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Kind":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"Dynamic"},{"value":1,"name":"Kinematic"}]},"Mass":{"type":"number","format":"float","default":1}},"x-order":["Kind","Mass","Drag"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Body",
@@ -27,7 +27,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Body](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Pos",
@@ -36,7 +36,7 @@ func init() {
 		Schema:    s1,
 		Decode:    god.DecodeFunc[Pos](),
 	})
-	s2 := god.MustParseSchema(`{"type":"object","properties":{"Image":{"type":"string"}}}`)
+	s2 := god.MustParseSchema(`{"type":"object","properties":{"Image":{"type":"string"}},"x-order":["Image"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Sprite",
@@ -45,7 +45,7 @@ func init() {
 		Schema:    s2,
 		Decode:    god.DecodeFunc[Sprite](),
 	})
-	s3 := god.MustParseSchema(`{"type":"object","properties":{"Ground":{"type":"boolean"}}}`)
+	s3 := god.MustParseSchema(`{"type":"object","properties":{"Ground":{"type":"boolean"}},"x-order":["Ground"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Touch",
@@ -55,7 +55,7 @@ func init() {
 		Schema:    s3,
 		Decode:    god.DecodeFunc[Touch](),
 	})
-	s4 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}`)
+	s4 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Velocity",

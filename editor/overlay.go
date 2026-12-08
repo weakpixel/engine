@@ -24,12 +24,26 @@ var (
 	boxFillColor        = color.RGBA{R: 30, G: 24, B: 5, A: 30}
 )
 
-// hasArt reports whether the game draws something for the entity at its
-// Transform: a sprite, a panel, a label, a particle effect, a debug shape.
+// hasArt reports whether the game draws something visible for the entity
+// at its Transform: a sprite or panel that is not hidden (an image, else the
+// placeholder checkerboard), a label with text, a particle emitter with an
+// effect, a debug shape. Everything else gets a marker icon, so an object
+// whose art is all empty (a label without text, a hidden sprite) can still
+// be found and picked.
 func hasArt(w *ecs.World, e ecs.Entity) bool {
-	return ecs.HasComp[gfx.Sprite](w, e) || ecs.HasComp[gfx.NineSlice](w, e) ||
-		ecs.HasComp[gfx.DebugShape](w, e) || ecs.HasComp[gfx.Label](w, e) ||
-		ecs.HasComp[gfx.ParticleEmitter](w, e)
+	if sp := ecs.GetCompOrNil[gfx.Sprite](w, e); sp != nil && !sp.Hidden {
+		return true
+	}
+	if ns := ecs.GetCompOrNil[gfx.NineSlice](w, e); ns != nil && !ns.Hidden {
+		return true
+	}
+	if l := ecs.GetCompOrNil[gfx.Label](w, e); l != nil && l.Text != "" {
+		return true
+	}
+	if pe := ecs.GetCompOrNil[gfx.ParticleEmitter](w, e); pe != nil && !pe.Effect.IsZero() {
+		return true
+	}
+	return ecs.HasComp[gfx.DebugShape](w, e)
 }
 
 // drawMarkers draws an icon at every object that has a Transform and no

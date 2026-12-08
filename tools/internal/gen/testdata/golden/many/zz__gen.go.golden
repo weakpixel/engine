@@ -30,7 +30,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C1",
@@ -39,7 +39,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[C1](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C10",
@@ -48,7 +48,7 @@ func init() {
 		Schema:    s1,
 		Decode:    god.DecodeFunc[C10](),
 	})
-	s2 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s2 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C11",
@@ -57,7 +57,7 @@ func init() {
 		Schema:    s2,
 		Decode:    god.DecodeFunc[C11](),
 	})
-	s3 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s3 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C12",
@@ -66,7 +66,7 @@ func init() {
 		Schema:    s3,
 		Decode:    god.DecodeFunc[C12](),
 	})
-	s4 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s4 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C13",
@@ -75,7 +75,7 @@ func init() {
 		Schema:    s4,
 		Decode:    god.DecodeFunc[C13](),
 	})
-	s5 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s5 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C14",
@@ -84,7 +84,7 @@ func init() {
 		Schema:    s5,
 		Decode:    god.DecodeFunc[C14](),
 	})
-	s6 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s6 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C15",
@@ -93,7 +93,7 @@ func init() {
 		Schema:    s6,
 		Decode:    god.DecodeFunc[C15](),
 	})
-	s7 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s7 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C16",
@@ -102,7 +102,7 @@ func init() {
 		Schema:    s7,
 		Decode:    god.DecodeFunc[C16](),
 	})
-	s8 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s8 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C17",
@@ -111,7 +111,7 @@ func init() {
 		Schema:    s8,
 		Decode:    god.DecodeFunc[C17](),
 	})
-	s9 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s9 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C2",
@@ -120,7 +120,7 @@ func init() {
 		Schema:    s9,
 		Decode:    god.DecodeFunc[C2](),
 	})
-	s10 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s10 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C3",
@@ -129,7 +129,7 @@ func init() {
 		Schema:    s10,
 		Decode:    god.DecodeFunc[C3](),
 	})
-	s11 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s11 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C4",
@@ -138,7 +138,7 @@ func init() {
 		Schema:    s11,
 		Decode:    god.DecodeFunc[C4](),
 	})
-	s12 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s12 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C5",
@@ -147,7 +147,7 @@ func init() {
 		Schema:    s12,
 		Decode:    god.DecodeFunc[C5](),
 	})
-	s13 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s13 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C6",
@@ -156,7 +156,7 @@ func init() {
 		Schema:    s13,
 		Decode:    god.DecodeFunc[C6](),
 	})
-	s14 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s14 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C7",
@@ -165,7 +165,7 @@ func init() {
 		Schema:    s14,
 		Decode:    god.DecodeFunc[C7](),
 	})
-	s15 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s15 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C8",
@@ -174,7 +174,7 @@ func init() {
 		Schema:    s15,
 		Decode:    god.DecodeFunc[C8](),
 	})
-	s16 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s16 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "many",
 		Name:      "C9",

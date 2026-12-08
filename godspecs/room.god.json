@@ -26,7 +26,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Spawn": {
             "type": "string",
@@ -59,7 +63,15 @@
               }
             ]
           }
-        }
+        },
+        "x-order": [
+          "Target",
+          "Spawn",
+          "Size",
+          "Trigger",
+          "Action",
+          "Transition"
+        ]
       }
     },
     {
@@ -81,7 +93,10 @@
             "type": "string",
             "description": "Name is what Exit.Spawn and Rooms.GoTo look for."
           }
-        }
+        },
+        "x-order": [
+          "Name"
+        ]
       }
     },
     {
@@ -104,6 +119,10 @@
                 "format": "float"
               }
             },
+            "x-order": [
+              "X",
+              "Y"
+            ],
             "x-editor": {
               "order": 0
             }
@@ -123,7 +142,11 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Rot": {
                 "type": "number",
@@ -140,14 +163,24 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Set": {
                 "type": "boolean",
                 "description": "Set reports whether the pose was recorded. Readers treat an unset pose\nas the current one."
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "Pos",
+              "Rot",
+              "Scale",
+              "Set"
+            ]
           },
           "Rot": {
             "type": "number",
@@ -174,11 +207,21 @@
                 "default": 1
               }
             },
+            "x-order": [
+              "X",
+              "Y"
+            ],
             "x-editor": {
               "order": 1
             }
           }
-        }
+        },
+        "x-order": [
+          "Pos",
+          "Rot",
+          "Scale",
+          "Prev"
+        ]
       }
     }
   ],

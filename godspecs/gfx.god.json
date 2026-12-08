@@ -41,7 +41,14 @@
             "description": "Time is how long the clip has played, scaled by Speed.",
             "x-runtime": true
           }
-        }
+        },
+        "x-order": [
+          "Clip",
+          "Time",
+          "Frame",
+          "Speed",
+          "Done"
+        ]
       }
     },
     {
@@ -89,7 +96,15 @@
             "type": "string",
             "description": "Text is the string to draw."
           }
-        }
+        },
+        "x-order": [
+          "Text",
+          "Font",
+          "Layer",
+          "Color",
+          "Shader",
+          "Params"
+        ]
       }
     },
     {
@@ -181,7 +196,13 @@
                 "minimum": 0,
                 "maximum": 65535
               }
-            }
+            },
+            "x-order": [
+              "Left",
+              "Top",
+              "Right",
+              "Bottom"
+            ]
           },
           "Layer": {
             "type": "integer",
@@ -202,7 +223,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Params": {
             "type": "array",
@@ -232,7 +257,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Tile": {
             "type": "boolean",
@@ -243,7 +272,20 @@
             "format": "color",
             "description": "Tint multiplies the image color. Zero means no tint."
           }
-        }
+        },
+        "x-order": [
+          "ID",
+          "Insets",
+          "Size",
+          "Layer",
+          "Origin",
+          "Tint",
+          "Blend",
+          "Tile",
+          "Shader",
+          "Params",
+          "Hidden"
+        ]
       }
     },
     {
@@ -401,7 +443,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Layer": {
             "type": "integer",
@@ -544,7 +590,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "SpeedMax": {
             "type": "number",
@@ -610,7 +660,46 @@
             "description": "Time is how long the current cycle of the effect's first emitter has\nrun, in seconds. Zeroing it restarts the cycle of every emitter.",
             "x-runtime": true
           }
-        }
+        },
+        "x-order": [
+          "Effect",
+          "Layer",
+          "Stop",
+          "Seed",
+          "Sprite",
+          "Shader",
+          "Params",
+          "Blend",
+          "Color",
+          "EndColor",
+          "Scale",
+          "EndScale",
+          "FadeIn",
+          "FadeOut",
+          "Rate",
+          "Burst",
+          "Duration",
+          "Loop",
+          "Max",
+          "Shape",
+          "ShapeSize",
+          "LifeMin",
+          "LifeMax",
+          "Angle",
+          "Spread",
+          "SpeedMin",
+          "SpeedMax",
+          "Gravity",
+          "Drag",
+          "SpinMin",
+          "SpinMax",
+          "RandomRotation",
+          "Local",
+          "Pool",
+          "Time",
+          "Live",
+          "Done"
+        ]
       }
     },
     {
@@ -627,7 +716,10 @@
             "minimum": 0,
             "maximum": 255
           }
-        }
+        },
+        "x-order": [
+          "Player"
+        ]
       }
     },
     {
@@ -681,7 +773,15 @@
             "description": "Volume scales the sound. Zero means 1 (full volume), like\nAnimator.Speed; a negative value is silent. The editor starts a new\nemitter at 1.",
             "default": 1
           }
-        }
+        },
+        "x-order": [
+          "Sound",
+          "Volume",
+          "Bus",
+          "Loop",
+          "Voice",
+          "Done"
+        ]
       }
     },
     {
@@ -778,7 +878,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Params": {
             "type": "array",
@@ -801,7 +905,20 @@
             "format": "color",
             "description": "Tint multiplies the sprite's color. Zero means no tint."
           }
-        }
+        },
+        "x-order": [
+          "ID",
+          "Layer",
+          "Origin",
+          "FlipX",
+          "FlipY",
+          "Tint",
+          "Blend",
+          "Shader",
+          "Params",
+          "Aux",
+          "Hidden"
+        ]
       }
     },
     {
@@ -824,6 +941,10 @@
                 "format": "float"
               }
             },
+            "x-order": [
+              "X",
+              "Y"
+            ],
             "x-editor": {
               "order": 0
             }
@@ -843,7 +964,11 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Rot": {
                 "type": "number",
@@ -860,14 +985,24 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Set": {
                 "type": "boolean",
                 "description": "Set reports whether the pose was recorded. Readers treat an unset pose\nas the current one."
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "Pos",
+              "Rot",
+              "Scale",
+              "Set"
+            ]
           },
           "Rot": {
             "type": "number",
@@ -894,11 +1029,21 @@
                 "default": 1
               }
             },
+            "x-order": [
+              "X",
+              "Y"
+            ],
             "x-editor": {
               "order": 1
             }
           }
-        }
+        },
+        "x-order": [
+          "Pos",
+          "Rot",
+          "Scale",
+          "Prev"
+        ]
       }
     },
     {

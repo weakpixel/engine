@@ -21,7 +21,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Kind": {
             "type": "integer",
@@ -44,7 +48,12 @@
             "format": "float",
             "default": 1
           }
-        }
+        },
+        "x-order": [
+          "Kind",
+          "Mass",
+          "Drag"
+        ]
       }
     },
     {
@@ -62,7 +71,11 @@
             "type": "number",
             "format": "float"
           }
-        }
+        },
+        "x-order": [
+          "X",
+          "Y"
+        ]
       }
     },
     {
@@ -75,7 +88,10 @@
           "Image": {
             "type": "string"
           }
-        }
+        },
+        "x-order": [
+          "Image"
+        ]
       }
     },
     {
@@ -88,7 +104,10 @@
           "Ground": {
             "type": "boolean"
           }
-        }
+        },
+        "x-order": [
+          "Ground"
+        ]
       },
       "internal": true
     },
@@ -107,7 +126,11 @@
             "type": "number",
             "format": "float"
           }
-        }
+        },
+        "x-order": [
+          "X",
+          "Y"
+        ]
       }
     }
   ],

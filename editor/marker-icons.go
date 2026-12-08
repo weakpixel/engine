@@ -88,16 +88,17 @@ var markerIcons = []markerIcon{
 	}},
 }
 
-// plainMarkerIcon is the icon of an object no entry of markerIcons
-// matches: a map pin.
-var plainMarkerIcon = markerIcon{color: plainMarkerColor, glyph: []string{
+// unknownMarkerIcon is the icon of an object no entry of markerIcons
+// matches: a question mark, for an empty Object as for one whose art draws
+// nothing (a label without text, a hidden sprite).
+var unknownMarkerIcon = markerIcon{color: plainMarkerColor, glyph: []string{
 	"..####..",
-	".######.",
-	"###..###",
-	"###..###",
-	".######.",
-	"..####..",
+	".##..##.",
+	".....##.",
+	"....##..",
 	"...##...",
+	"...##...",
+	"........",
 	"...##...",
 }}
 
@@ -109,7 +110,7 @@ func markerIconFor(w *ecs.World, e ecs.Entity) markerIcon {
 			return ic
 		}
 	}
-	return plainMarkerIcon
+	return unknownMarkerIcon
 }
 
 // width is the width of the glyph, in glyph pixels.

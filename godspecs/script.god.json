@@ -34,7 +34,12 @@
               "nullable": true
             }
           }
-        }
+        },
+        "x-order": [
+          "File",
+          "Params",
+          "Refs"
+        ]
       }
     },
     {

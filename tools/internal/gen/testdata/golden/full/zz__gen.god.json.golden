@@ -15,7 +15,10 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "x-order": [
+          "V"
+        ]
       }
     },
     {
@@ -30,7 +33,10 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "x-order": [
+          "V"
+        ]
       }
     },
     {
@@ -44,7 +50,10 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "x-order": [
+          "V"
+        ]
       }
     },
     {
@@ -58,7 +67,10 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "x-order": [
+          "V"
+        ]
       }
     },
     {
@@ -93,7 +105,13 @@
             "minItems": 3,
             "maxItems": 3
           }
-        }
+        },
+        "x-order": [
+          "Blob",
+          "Fixed",
+          "ByInt",
+          "ByOther"
+        ]
       }
     },
     {
@@ -116,7 +134,11 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "x-order": [
+          "Value",
+          "Children"
+        ]
       }
     },
     {
@@ -131,7 +153,10 @@
             "x-go-type": "full.Money",
             "x-entity-refs": true
           }
-        }
+        },
+        "x-order": [
+          "Amount"
+        ]
       }
     },
     {
@@ -166,7 +191,15 @@
           "renamed_name": {
             "type": "string"
           }
-        }
+        },
+        "x-order": [
+          "maybe",
+          "as_string",
+          "renamed_name",
+          "Plain",
+          "Icon",
+          "Elapsed"
+        ]
       }
     },
     {
@@ -201,7 +234,15 @@
           "renamed_name": {
             "type": "string"
           }
-        }
+        },
+        "x-order": [
+          "maybe",
+          "as_string",
+          "renamed_name",
+          "Plain",
+          "Icon",
+          "Elapsed"
+        ]
       }
     },
     {
@@ -215,7 +256,10 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "x-order": [
+          "V"
+        ]
       }
     },
     {
@@ -230,7 +274,10 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "x-order": [
+          "V"
+        ]
       }
     }
   ],
