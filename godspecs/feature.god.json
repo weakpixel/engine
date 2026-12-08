@@ -1,0 +1,2099 @@
+{
+  "version": 0,
+  "generator": "wpix gen",
+  "package": "github.com/weakpixel/engine/editor/feature",
+  "components": [
+    {
+      "name": "Animator",
+      "doc": "Animator plays an animation clip on the entity's Sprite: the anim\npackage's AnimationSystem advances Time and writes Sprite.ID each tick.\n\nAnimator is a standalone Game Object component; objects opt in by marking\na field of this type as a component. Clip and Speed are authored data (Clip\nis an asset key such as \"chars/hero.aseprite.json#run\"); Time, Frame and\nDone are runtime state, in the schema but marked x-runtime, so they are\nnever serialized.\n\nRestart a clip by setting Clip to the new handle and zeroing Time, Frame\nand Done.",
+      "goType": "github.com/weakpixel/engine/gfx.Animator",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Clip": {
+            "type": "string",
+            "format": "asset",
+            "description": "Clip selects the clip. The zero handle, and a clip that is not loaded\nyet, leave the Sprite untouched.",
+            "x-asset": "clip"
+          },
+          "Done": {
+            "type": "boolean",
+            "description": "Done is set when a non-looping clip has reached its last frame. The\nsystem then stops advancing the entity.",
+            "x-runtime": true
+          },
+          "Frame": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Frame is the index of the current frame in the clip, written by the\nsystem so that gameplay can react to it.",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "x-runtime": true
+          },
+          "Speed": {
+            "type": "number",
+            "format": "float",
+            "description": "Speed scales the playback rate. Zero means 1; negative values are\ntreated as 1 too, because the clip's direction comes from the clip. The\neditor starts a new Animator at 1.",
+            "default": 1
+          },
+          "Time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Time is how long the clip has played, scaled by Speed.",
+            "x-runtime": true
+          }
+        }
+      }
+    },
+    {
+      "name": "CameraTarget",
+      "doc": "Target marks the entity the camera follows; the entity also needs a\ngfx.Transform. It is a Game Object component with the key CameraTarget,\nso a level or prefab can mark the entity; code adds it with ecs.SetComp.\n\nWith several targets the highest Priority wins, and among equal\npriorities the entity with the lowest ecs.Entity ID (stable, unlike view\norder, which changes when entities move between archetypes). With none the\nSystem leaves the camera alone.",
+      "goType": "github.com/weakpixel/engine/camera.Target",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Offset": {
+            "type": "object",
+            "description": "Offset is added to the target's position: the camera aims at\nTransform.Pos + Offset, for example to frame a character's head.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Priority": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Priority picks among several targets; higher wins.",
+            "minimum": -32768,
+            "maximum": 32767
+          }
+        }
+      }
+    },
+    {
+      "name": "Collider",
+      "doc": "Collider gives an entity with a gfx.Transform a collision shape. The\nshape is axis-aligned: Transform.Scale scales Offset and Size (a negative\nscale mirrors), Transform.Rot is ignored.",
+      "goType": "github.com/weakpixel/engine/collision.Collider",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Layer": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Layer is the bitmask of layers this collider is on. Zero means\nDefaultLayer (layer 0).",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "Mask": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Mask is the bitmask of layers this collider reacts to: it detects the\ncolliders on them. Zero reacts to nothing (a coin, a wall).",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "Offset": {
+            "type": "object",
+            "description": "Offset is added to Transform.Pos: the top-left corner of a rect, the\ncenter of a circle.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "OneWay": {
+            "type": "integer",
+            "format": "int32",
+            "description": "OneWay blocks only from one side (for physics): 0 every side, 1 up,\n2 down, 3 left, 4 right.",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "OneWayNone",
+                "doc": "OneWayNone blocks from every side."
+              },
+              {
+                "value": 1,
+                "name": "OneWayUp",
+                "doc": "OneWayUp blocks only bodies coming from above, moving down onto it: a\nplatform you can jump through from below."
+              },
+              {
+                "value": 2,
+                "name": "OneWayDown",
+                "doc": "OneWayDown blocks only bodies coming from below."
+              },
+              {
+                "value": 3,
+                "name": "OneWayLeft",
+                "doc": "OneWayLeft blocks only bodies coming from the left."
+              },
+              {
+                "value": 4,
+                "name": "OneWayRight",
+                "doc": "OneWayRight blocks only bodies coming from the right."
+              }
+            ]
+          },
+          "Sensor": {
+            "type": "boolean",
+            "description": "Sensor reports contacts but never pushes (for physics; detection\ntreats every collider the same)."
+          },
+          "Shape": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Shape is ShapeRect, ShapeCircle, ShapeAnimBody or a custom kind.",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "Size": {
+            "type": "object",
+            "description": "Size is the width and height of a rect, the radius (in X) of a\ncircle.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Static": {
+            "type": "boolean",
+            "description": "Static marks a collider that does not move on its own. Static pairs\nare never tested; a static collider that is moved anyway is picked up\non the next tick."
+          }
+        }
+      }
+    },
+    {
+      "name": "Contacts",
+      "doc": "Contacts reports what a body or a [MoveAndSlide] mover touches: physics\nwrites it every tick for bodies that have it, MoveAndSlide on every call.\nIt is runtime state, never serialized; only its presence is authored, so\neditors hide it and add it through a feature (a mover, a body).",
+      "goType": "github.com/weakpixel/engine/physics.Contacts",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Ground": {
+            "type": "string",
+            "format": "entity",
+            "nullable": true,
+            "description": "Ground is the entity it stands on; zero for a tile grid or nothing.",
+            "x-runtime": true
+          },
+          "GroundNormal": {
+            "type": "object",
+            "description": "GroundNormal is the unit normal of the ground, pointing up out of it.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "x-runtime": true
+          },
+          "OnCeiling": {
+            "type": "boolean",
+            "description": "OnCeiling is set while something blocks it from above.",
+            "x-runtime": true
+          },
+          "OnGround": {
+            "type": "boolean",
+            "description": "OnGround is set while the entity stands on something.",
+            "x-runtime": true
+          },
+          "OnWall": {
+            "type": "integer",
+            "format": "int32",
+            "description": "OnWall is -1 while a wall blocks it on the left, +1 on the right,\nelse 0.",
+            "minimum": -128,
+            "maximum": 127,
+            "x-runtime": true
+          }
+        }
+      },
+      "internal": true
+    },
+    {
+      "name": "DialogueBox",
+      "doc": "DialogueBox plays a *.dialogue.json file on its entity: the current\nline types out into the entity's gfx.Label in its speaker's voice, and\nthe speaker's display name goes into the Label of Name. [Speech.Play]\nstarts it, [Speech.Next] is the game's \"advance\" input. The state of the\nrunning dialogue lives in the [Speech], not here.",
+      "goType": "github.com/weakpixel/engine/speech.DialogueBox",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "AutoAdvance": {
+            "type": "boolean",
+            "description": "AutoAdvance goes on after every line by itself after the line's hold\ntime, whatever the dialogue file says (hands-free play)."
+          },
+          "AutoStart": {
+            "type": "boolean",
+            "description": "AutoStart plays the dialogue from its first line once the asset is\nready, without a call of Play: a box placed in a level speaks when\nthe level runs."
+          },
+          "Dialogue": {
+            "type": "string",
+            "format": "asset",
+            "description": "Dialogue is the *.dialogue.json file to play. The zero, a missing or\na failed dialogue plays nothing (Play sends DialogueFinished at once).",
+            "x-asset": "dialogue"
+          },
+          "Name": {
+            "type": "string",
+            "format": "entity",
+            "nullable": true,
+            "description": "Name, when set, is an entity with a gfx.Label that shows the name of\nthe current line's speaker. In a GOD level it is the id of an object\nof the same document."
+          }
+        }
+      }
+    },
+    {
+      "name": "KinematicTarget",
+      "doc": "KinematicTarget moves a kinematic body to Target every tick by setting its\nVelocity to (Target - Pos) / dt, so a platform driven by a tween (see\n[KinematicTargetPos]) is an ordinary kinematic body: it carries riders, drags\ncrates by friction and pushes with momentum. Tweening Transform.Pos\ninstead teleports the platform after physics has run.\n\nA fresh KinematicTarget takes the body's position as its target on the first tick\nphysics sees it, so it never jumps to the origin. Removing KinematicTarget leaves\nthe body with its last Velocity: zero it.\n\nTarget is set by code and tweens, so editors hide the component and add\nit through a feature.",
+      "goType": "github.com/weakpixel/engine/physics.KinematicTarget",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Target": {
+            "type": "object",
+            "description": "Target is the position the body reaches at the end of the tick.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "x-runtime": true
+          }
+        }
+      },
+      "internal": true
+    },
+    {
+      "name": "Label",
+      "doc": "Label draws text at the entity's Transform in screen space.",
+      "goType": "github.com/weakpixel/engine/gfx.Label",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Color": {
+            "type": "string",
+            "format": "color",
+            "description": "Color is the text color. Zero means white."
+          },
+          "Font": {
+            "type": "string",
+            "format": "asset",
+            "description": "Font selects the font face. In the Game Object schema it is an asset key\n(\"fonts/ui.json\"); the handle is runtime-only (json:\"-\").",
+            "x-asset": "font"
+          },
+          "Layer": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Layer is the draw order, as for Sprite.",
+            "minimum": -32768,
+            "maximum": 32767
+          },
+          "Params": {
+            "type": "array",
+            "description": "Params are passed to Shader as its \"Params\" vec4 uniform; their meaning\nis up to the shader.",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "Shader": {
+            "type": "string",
+            "format": "asset",
+            "description": "Shader draws the text through a Kage shader. The shader gets the whole\ntext as one image, with a transparent margin of 4 pixels around it for\noutlines and glows, and Color as its color argument. The zero handle,\nand a shader that is still loading or failed, draw the text normally.\nA shaded text is a draw call of its own. In the Game Object schema it\nis an asset key (\"fx/outline.kage\"); the handle is runtime-only\n(json:\"-\").",
+            "x-asset": "shader"
+          },
+          "Text": {
+            "type": "string",
+            "description": "Text is the string to draw."
+          }
+        }
+      }
+    },
+    {
+      "name": "NineSlice",
+      "doc": "NineSlice draws an image at any size without distorting its border: the\nfour corners keep their pixel size, the four edges stretch along one axis\nand the center stretches along both (or repeats, with Tile). The same\n24x24 panel image then serves a dialog, a button and a health-bar frame.\nResize a panel by writing Size; that never moves the entity between\narchetypes.\n\nZero values draw normally: a zero Size is the image's own size, a zero\nOrigin the top-left corner, a zero Tint white and zero Insets stretch the\nwhole image. Transform.Scale multiplies everything, corners included, and\nTransform.Rot rotates the panel around its origin. Insets that exceed the\nimage are clamped; when Size is smaller than the borders together, the\nborders shrink in proportion and the center is empty.\n\nInsets are measured on the frame as stored: use untrimmed art for\natlas frames.",
+      "goType": "github.com/weakpixel/engine/gfx.NineSlice",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Blend": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Blend is how the panel is composited onto what is below it. Zero is\nBlendNormal.",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "BlendNormal",
+                "doc": "BlendNormal draws the source over what is below (alpha blending)."
+              },
+              {
+                "value": 1,
+                "name": "BlendAdditive",
+                "doc": "BlendAdditive adds the source color to what is below: glows, fire,\nsparks."
+              },
+              {
+                "value": 2,
+                "name": "BlendMultiply",
+                "doc": "BlendMultiply multiplies what is below by the source color: white\nkeeps it, black darkens it to black."
+              },
+              {
+                "value": 3,
+                "name": "BlendScreen",
+                "doc": "BlendScreen brightens like BlendAdditive but never exceeds white:\nsoft glows, light shafts, flashes."
+              },
+              {
+                "value": 4,
+                "name": "BlendSubtract",
+                "doc": "BlendSubtract subtracts the source color from what is below:\ndarkening tints, negative light."
+              },
+              {
+                "value": 5,
+                "name": "BlendLighten",
+                "doc": "BlendLighten keeps the brighter of source and destination per\nchannel: overlapping glows that do not add up."
+              },
+              {
+                "value": 6,
+                "name": "BlendErase",
+                "doc": "BlendErase removes what is below by the source's alpha. Use it inside\na layer group to cut holes (fog of war, flashlight masks)."
+              }
+            ]
+          },
+          "Hidden": {
+            "type": "boolean",
+            "description": "Hidden skips the panel. It is a field and not a tag so that toggling it\ndoes not move the entity between archetypes."
+          },
+          "ID": {
+            "type": "string",
+            "format": "asset",
+            "description": "ID selects the image. In the Game Object schema it is an asset key\n(\"ui/panel.png\"); the handle is runtime-only (json:\"-\").",
+            "x-asset": "sprite"
+          },
+          "Insets": {
+            "type": "object",
+            "description": "Insets are the border widths in source pixels.",
+            "properties": {
+              "Bottom": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "Left": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "Right": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "Top": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            }
+          },
+          "Layer": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Layer is the draw order, as for Sprite.",
+            "minimum": -32768,
+            "maximum": 32767
+          },
+          "Origin": {
+            "type": "object",
+            "description": "Origin is the pivot as a fraction of Size. The zero Origin is the\ntop-left corner.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Params": {
+            "type": "array",
+            "description": "Params are passed to Shader as its \"Params\" vec4 uniform; their meaning\nis up to the shader.",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "Shader": {
+            "type": "string",
+            "format": "asset",
+            "description": "Shader draws the panel through a Kage shader. The shader gets the\nwhole panel at its Size as one image, with a transparent margin of 4\npixels around it for outlines and glows, and Tint as its color\nargument. The zero handle, and a shader that is still loading or\nfailed, draw the panel normally. A shaded panel is a draw call of its\nown. In the Game Object schema it is an asset key (\"fx/outline.kage\");\nthe handle is runtime-only (json:\"-\").",
+            "x-asset": "shader"
+          },
+          "Size": {
+            "type": "object",
+            "description": "Size is the drawn size in pixels before Transform.Scale. Zero means the\nimage's own size.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Tile": {
+            "type": "boolean",
+            "description": "Tile repeats the edges and the center at the image's pixel size instead\nof stretching them. The last repeat in a row or column is cropped."
+          },
+          "Tint": {
+            "type": "string",
+            "format": "color",
+            "description": "Tint multiplies the image color. Zero means no tint."
+          }
+        }
+      }
+    },
+    {
+      "name": "ParticleEmitter",
+      "doc": "ParticleEmitter plays a particle effect at the entity's Transform: the particles\npackage's System simulates it every tick and its Extract draws the\nparticles as batched sprites. The effect itself (image, colors, rate,\nlifetimes, speeds, shape, gravity) is an asset, an *.fx.json file; the\ncomponent holds its handle, as Animator holds a clip, plus the few things\nthat differ per placed instance. ParticleEmitter are not entities; they live in\npools owned by the system, so thousands of them cost no archetype churn.\n\nThe Transform's Rot turns the emission direction, the spawn shape and the\nparticles' start rotation; its Scale stretches the spawn shape and the\nparticle size. Both apply when a particle spawns, not to live particles.\nAn effect that is still loading spawns nothing; editing its file restarts\nthe particles of every entity that plays it.\n\nAn effect may hold several emitters (up to fxfile.MaxEmitters, in package\nparticles/fxfile); they play together, and Layer, Stop, Seed and the\noverrides below apply to all of them.\n\nRandomness is deterministic: the same Seed (or entity) and inputs give\nthe same particles. Pool, Time, Live and Done are runtime state, never\nserialized. Restart a finished effect by zeroing Time and Done.",
+      "goType": "github.com/weakpixel/engine/gfx.ParticleEmitter",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Angle": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "Angle overrides the emission direction.",
+            "x-editor": {
+              "step": 5,
+              "unit": "deg"
+            }
+          },
+          "Blend": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true,
+            "description": "Blend overrides the blend mode.",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "BlendNormal",
+                "doc": "BlendNormal draws the source over what is below (alpha blending)."
+              },
+              {
+                "value": 1,
+                "name": "BlendAdditive",
+                "doc": "BlendAdditive adds the source color to what is below: glows, fire,\nsparks."
+              },
+              {
+                "value": 2,
+                "name": "BlendMultiply",
+                "doc": "BlendMultiply multiplies what is below by the source color: white\nkeeps it, black darkens it to black."
+              },
+              {
+                "value": 3,
+                "name": "BlendScreen",
+                "doc": "BlendScreen brightens like BlendAdditive but never exceeds white:\nsoft glows, light shafts, flashes."
+              },
+              {
+                "value": 4,
+                "name": "BlendSubtract",
+                "doc": "BlendSubtract subtracts the source color from what is below:\ndarkening tints, negative light."
+              },
+              {
+                "value": 5,
+                "name": "BlendLighten",
+                "doc": "BlendLighten keeps the brighter of source and destination per\nchannel: overlapping glows that do not add up."
+              },
+              {
+                "value": 6,
+                "name": "BlendErase",
+                "doc": "BlendErase removes what is below by the source's alpha. Use it inside\na layer group to cut holes (fog of war, flashlight masks)."
+              }
+            ]
+          },
+          "Burst": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true,
+            "description": "Burst overrides the particles spawned at the start of each cycle.",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "Color": {
+            "type": "string",
+            "format": "color",
+            "nullable": true,
+            "description": "Color overrides the tint at birth.",
+            "x-editor": {
+              "color": true
+            }
+          },
+          "Done": {
+            "type": "boolean",
+            "description": "Done is set when every emitter of a non-looping effect has finished\nand its last particle died.",
+            "x-runtime": true
+          },
+          "Drag": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "Drag overrides the slowdown factor per second."
+          },
+          "Duration": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "Duration overrides the cycle length in seconds; zero is forever.",
+            "x-editor": {
+              "unit": "s"
+            }
+          },
+          "Effect": {
+            "type": "string",
+            "format": "asset",
+            "description": "Effect is the particle effect to play. The zero handle plays nothing.",
+            "x-asset": "effect"
+          },
+          "EndColor": {
+            "type": "string",
+            "format": "color",
+            "nullable": true,
+            "description": "EndColor overrides the tint at death.",
+            "x-editor": {
+              "color": true
+            }
+          },
+          "EndScale": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "EndScale overrides the size at death."
+          },
+          "FadeIn": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "FadeIn overrides the fraction of the life over which alpha ramps up.",
+            "x-editor": {
+              "min": 0,
+              "max": 1,
+              "step": 0.05
+            }
+          },
+          "FadeOut": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "FadeOut overrides the fraction of the life over which alpha ramps down.",
+            "x-editor": {
+              "min": 0,
+              "max": 1,
+              "step": 0.05
+            }
+          },
+          "Gravity": {
+            "type": "object",
+            "nullable": true,
+            "description": "Gravity overrides the constant acceleration in units/s².",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Layer": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Layer is the draw order, as for Sprite. Give additive particles their\nown layer so they batch.",
+            "minimum": -32768,
+            "maximum": 32767
+          },
+          "LifeMax": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "LifeMax overrides the longest lifetime in seconds.",
+            "x-editor": {
+              "unit": "s"
+            }
+          },
+          "LifeMin": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "LifeMin overrides the shortest lifetime in seconds.",
+            "x-editor": {
+              "unit": "s"
+            }
+          },
+          "Live": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Live is the number of live particles of all emitters, written by the\nsystem for gameplay and the inspector.",
+            "minimum": 0,
+            "maximum": 65535,
+            "x-runtime": true
+          },
+          "Local": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Local overrides whether particles move with the emitter."
+          },
+          "Loop": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Loop overrides whether the cycle restarts after Duration."
+          },
+          "Max": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true,
+            "description": "Max overrides the pool capacity; zero means 256.",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "Params": {
+            "type": "array",
+            "nullable": true,
+            "description": "Params override the shader's Params vec4.",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "Pool": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pool identifies the particle pool in the system; zero means none.",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "x-runtime": true
+          },
+          "RandomRotation": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "RandomRotation overrides whether particles start rotated at random."
+          },
+          "Rate": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "Rate overrides the particles spawned per second.",
+            "x-editor": {
+              "unit": "/s"
+            }
+          },
+          "Scale": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "Scale overrides the particle size at birth."
+          },
+          "Seed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seed seeds the random numbers. Zero derives it from the entity.",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "Shader": {
+            "type": "string",
+            "format": "asset",
+            "description": "Shader overrides the effect's shader. The zero handle uses the\neffect's own; an instance cannot override to no shader.",
+            "x-asset": "shader"
+          },
+          "Shape": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true,
+            "description": "Shape overrides the spawn area.",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "EmitPoint",
+                "doc": "EmitPoint spawns every particle at the emitter's position."
+              },
+              {
+                "value": 1,
+                "name": "EmitCircle",
+                "doc": "EmitCircle spawns inside a disc of radius ShapeSize.X."
+              },
+              {
+                "value": 2,
+                "name": "EmitRect",
+                "doc": "EmitRect spawns inside a rectangle of ShapeSize.X by ShapeSize.Y\ncentered on the emitter."
+              }
+            ]
+          },
+          "ShapeSize": {
+            "type": "object",
+            "nullable": true,
+            "description": "ShapeSize overrides the spawn area's size.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "SpeedMax": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "SpeedMax overrides the fastest initial speed in units/s.",
+            "x-editor": {
+              "unit": "u/s"
+            }
+          },
+          "SpeedMin": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "SpeedMin overrides the slowest initial speed in units/s.",
+            "x-editor": {
+              "unit": "u/s"
+            }
+          },
+          "SpinMax": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "SpinMax overrides the fastest rotation speed.",
+            "x-editor": {
+              "step": 5,
+              "unit": "deg"
+            }
+          },
+          "SpinMin": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "SpinMin overrides the slowest rotation speed.",
+            "x-editor": {
+              "step": 5,
+              "unit": "deg"
+            }
+          },
+          "Spread": {
+            "type": "number",
+            "format": "float",
+            "nullable": true,
+            "description": "Spread overrides the full cone width around Angle.",
+            "x-editor": {
+              "step": 5,
+              "unit": "deg"
+            }
+          },
+          "Sprite": {
+            "type": "string",
+            "format": "asset",
+            "description": "Sprite overrides the effect's particle image. The zero handle uses the\neffect's own; an instance cannot override back to the placeholder.",
+            "x-asset": "sprite"
+          },
+          "Stop": {
+            "type": "boolean",
+            "description": "Stop stops spawning; live particles finish their life."
+          },
+          "Time": {
+            "type": "number",
+            "format": "float",
+            "description": "Time is how long the current cycle of the effect's first emitter has\nrun, in seconds. Zeroing it restarts the cycle of every emitter.",
+            "x-runtime": true
+          }
+        }
+      }
+    },
+    {
+      "name": "PhysicsBody",
+      "doc": "Body makes an entity with a gfx.Transform and a [Velocity] a physics\nbody; add a collision.Collider for it to collide. It holds the tuning the\nintegrator reads every tick.\n\nA zero Body is a dynamic body of mass 1 without gravity: falling bodies\nset GravityScale to 1. The editor writes GravityScale 1 for a new Body.",
+      "goType": "github.com/weakpixel/engine/physics.Body",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Damping": {
+            "type": "object",
+            "description": "Damping is the fraction of the velocity lost per second, per axis: 0\nkeeps it, 0.5 halves it every second, 1 (or more) stops the body at\nonce.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "DropThrough": {
+            "type": "boolean",
+            "description": "DropThrough makes the body ignore one-way colliders and tile grids.\nThe game sets it (drop down through a platform); physics clears it\nonce the body touches no one-way collider."
+          },
+          "GravityScale": {
+            "type": "number",
+            "format": "float",
+            "description": "GravityScale multiplies Config.Gravity for this body: 0 no gravity, 1\nfull, 0.5 floaty, negative falls up. The editor starts a new Body at 1,\nso it falls; a Body added in code keeps 0.",
+            "default": 1
+          },
+          "Kind": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Kind is Dynamic (0) or Kinematic.",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "Dynamic",
+                "doc": "Dynamic bodies are moved by gravity, their Velocity and contacts."
+              },
+              {
+                "value": 1,
+                "name": "Kinematic",
+                "doc": "Kinematic bodies move only by their Velocity (set by code, or by\n[KinematicTarget]): they push dynamic bodies, carry the ones that stand on them\nand are never pushed. They pass through statics and each other."
+              }
+            ]
+          },
+          "LockX": {
+            "type": "boolean",
+            "description": "LockX and LockY keep the body from moving along that axis (an\nelevator locks X)."
+          },
+          "LockY": {
+            "type": "boolean",
+            "description": "LockX and LockY keep the body from moving along that axis (an\nelevator locks X)."
+          },
+          "Mass": {
+            "type": "number",
+            "format": "float",
+            "description": "Mass is the mass of a dynamic body; zero means 1. Kinematic bodies\nhave infinite mass. The editor starts a new Body at 1.",
+            "default": 1
+          },
+          "MaxSpeed": {
+            "type": "object",
+            "description": "MaxSpeed bounds the speed per axis, in world units per second; zero\nmeans unlimited.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "PhysicsMaterial",
+      "doc": "Material sets the surface behavior of a collider: a dynamic crate, a\nstatic wall or a kinematic platform. Without one, the collider uses\nConfig.DefaultMaterial; a Material is taken literally, so Friction 0 is\nice.\n\nThe two sides of a contact combine: bounce is the larger one, friction\nsqrt(a * b), the surface velocity is this side's SurfaceVel minus the\nother's.",
+      "goType": "github.com/weakpixel/engine/physics.Material",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Bounce": {
+            "type": "number",
+            "format": "float",
+            "description": "Bounce is the restitution: 0 does not bounce, 1 keeps the speed, more\nthan 1 adds to it (a trampoline)."
+          },
+          "Friction": {
+            "type": "number",
+            "format": "float",
+            "description": "Friction is the Coulomb friction coefficient; zero is ice."
+          },
+          "SurfaceVel": {
+            "type": "object",
+            "description": "SurfaceVel is the speed the surface drags touching bodies toward, in\nworld units per second, along the contact (a conveyor belt).",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "PlayerSlot",
+      "doc": "PlayerSlot says which input player controls the entity: the index of an\ninput.Player (Router.Player). Game systems read the player's State through\nit, so the same controller system drives every player's character.",
+      "goType": "github.com/weakpixel/engine/gfx.PlayerSlot",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Player": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Player is the player index, 0..input.MaxPlayers-1.",
+            "minimum": 0,
+            "maximum": 255
+          }
+        }
+      }
+    },
+    {
+      "name": "RoomExit",
+      "doc": "Exit is an area that sends the travelers to another room. The area is the\nrectangle from the entity's Transform.Pos (its top-left corner) with Size,\nas a gfx.DebugShape rect draws it; rotation and scale are ignored. The\ndirector gives every exit such a debug shape, so the debug overlay and the\neditor show the area.",
+      "goType": "github.com/weakpixel/engine/room.Exit",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Action": {
+            "type": "string",
+            "description": "Action is the input action an OnAction exit waits for (\"interact\"),\npressed by the traveler's PlayerSlot player (player 0 without one)."
+          },
+          "Size": {
+            "type": "object",
+            "description": "Size is the width and height of the area, in world units.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Spawn": {
+            "type": "string",
+            "description": "Spawn names the arrival point in the target room: a SpawnPoint with\nthat Name, else a Tiled object with that name."
+          },
+          "Target": {
+            "type": "string",
+            "description": "Target is the room to go to: a level's base key (\"cave/cave\", see\ngame.Engine.LoadLevelBase). Empty means the current room (a teleport)."
+          },
+          "Transition": {
+            "type": "string",
+            "description": "Transition is the name of a registered transition; empty uses the\ndefault (\"fade\" unless Config.Default says otherwise)."
+          },
+          "Trigger": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Trigger says what fires the exit: 0 walking in (OnEnter), 1 an input\naction (OnAction).",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "OnEnter",
+                "doc": "OnEnter fires when a Traveler walks into the area: it is inside this\ntick and was outside the tick before, so a traveler that arrives on a\nspawn inside an exit does not leave at once."
+              },
+              {
+                "value": 1,
+                "name": "OnAction",
+                "doc": "OnAction fires when a Traveler inside the area presses the input\naction named Exit.Action (a door that needs a button)."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "RoomTraveler",
+      "doc": "Traveler marks an entity that triggers exits, is moved to the spawn\npoint and survives the room swap (the director takes it out of the old\nroom's levels before unloading them). The hero is a traveler.",
+      "goType": "github.com/weakpixel/engine/room.Traveler",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "ScreenNineSlice",
+      "doc": "ScreenNineSlice is a NineSlice drawn in screen space (HUD, UI):\nTransform.Pos is in logical screen pixels and the camera is ignored. It\nhas the fields of NineSlice (a defined type, not a wrapper), so it is\nauthored like a NineSlice; convert with gfx.ScreenNineSlice(ns).",
+      "goType": "github.com/weakpixel/engine/gfx.ScreenNineSlice",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Blend": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Blend is how the panel is composited onto what is below it. Zero is\nBlendNormal.",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "BlendNormal",
+                "doc": "BlendNormal draws the source over what is below (alpha blending)."
+              },
+              {
+                "value": 1,
+                "name": "BlendAdditive",
+                "doc": "BlendAdditive adds the source color to what is below: glows, fire,\nsparks."
+              },
+              {
+                "value": 2,
+                "name": "BlendMultiply",
+                "doc": "BlendMultiply multiplies what is below by the source color: white\nkeeps it, black darkens it to black."
+              },
+              {
+                "value": 3,
+                "name": "BlendScreen",
+                "doc": "BlendScreen brightens like BlendAdditive but never exceeds white:\nsoft glows, light shafts, flashes."
+              },
+              {
+                "value": 4,
+                "name": "BlendSubtract",
+                "doc": "BlendSubtract subtracts the source color from what is below:\ndarkening tints, negative light."
+              },
+              {
+                "value": 5,
+                "name": "BlendLighten",
+                "doc": "BlendLighten keeps the brighter of source and destination per\nchannel: overlapping glows that do not add up."
+              },
+              {
+                "value": 6,
+                "name": "BlendErase",
+                "doc": "BlendErase removes what is below by the source's alpha. Use it inside\na layer group to cut holes (fog of war, flashlight masks)."
+              }
+            ]
+          },
+          "Hidden": {
+            "type": "boolean",
+            "description": "Hidden skips the panel. It is a field and not a tag so that toggling it\ndoes not move the entity between archetypes."
+          },
+          "ID": {
+            "type": "string",
+            "format": "asset",
+            "description": "ID selects the image. In the Game Object schema it is an asset key\n(\"ui/panel.png\"); the handle is runtime-only (json:\"-\").",
+            "x-asset": "sprite"
+          },
+          "Insets": {
+            "type": "object",
+            "description": "Insets are the border widths in source pixels.",
+            "properties": {
+              "Bottom": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "Left": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "Right": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "Top": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            }
+          },
+          "Layer": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Layer is the draw order, as for Sprite.",
+            "minimum": -32768,
+            "maximum": 32767
+          },
+          "Origin": {
+            "type": "object",
+            "description": "Origin is the pivot as a fraction of Size. The zero Origin is the\ntop-left corner.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Params": {
+            "type": "array",
+            "description": "Params are passed to Shader as its \"Params\" vec4 uniform; their meaning\nis up to the shader.",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "Shader": {
+            "type": "string",
+            "format": "asset",
+            "description": "Shader draws the panel through a Kage shader. The shader gets the\nwhole panel at its Size as one image, with a transparent margin of 4\npixels around it for outlines and glows, and Tint as its color\nargument. The zero handle, and a shader that is still loading or\nfailed, draw the panel normally. A shaded panel is a draw call of its\nown. In the Game Object schema it is an asset key (\"fx/outline.kage\");\nthe handle is runtime-only (json:\"-\").",
+            "x-asset": "shader"
+          },
+          "Size": {
+            "type": "object",
+            "description": "Size is the drawn size in pixels before Transform.Scale. Zero means the\nimage's own size.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Tile": {
+            "type": "boolean",
+            "description": "Tile repeats the edges and the center at the image's pixel size instead\nof stretching them. The last repeat in a row or column is cropped."
+          },
+          "Tint": {
+            "type": "string",
+            "format": "color",
+            "description": "Tint multiplies the image color. Zero means no tint."
+          }
+        }
+      }
+    },
+    {
+      "name": "ScreenSprite",
+      "doc": "ScreenSprite is a Sprite drawn in screen space (HUD, UI): Transform.Pos is\nin logical screen pixels and the camera is ignored. It has the fields of\nSprite (a defined type, not a wrapper), so it is authored like a Sprite;\nconvert with gfx.ScreenSprite(sp) and gfx.Sprite(ss).",
+      "goType": "github.com/weakpixel/engine/gfx.ScreenSprite",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Aux": {
+            "type": "string",
+            "format": "asset",
+            "description": "Aux is a second image for Shader (a noise texture for a dissolve, a\nmask, a palette), which the shader reads as imageSrc1; without Shader\nit is ignored. The zero handle, and a sprite that is loading or\nfailed, give the shader no image (transparent pixels). In the Game\nObject schema it is an asset key (\"fx/noise.png\"); the handle is\nruntime-only (json:\"-\").",
+            "x-asset": "sprite"
+          },
+          "Blend": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Blend is how the sprite is composited onto what is below it. The zero\nvalue is BlendNormal. Give blended sprites a layer of their own so they\nbatch.",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "BlendNormal",
+                "doc": "BlendNormal draws the source over what is below (alpha blending)."
+              },
+              {
+                "value": 1,
+                "name": "BlendAdditive",
+                "doc": "BlendAdditive adds the source color to what is below: glows, fire,\nsparks."
+              },
+              {
+                "value": 2,
+                "name": "BlendMultiply",
+                "doc": "BlendMultiply multiplies what is below by the source color: white\nkeeps it, black darkens it to black."
+              },
+              {
+                "value": 3,
+                "name": "BlendScreen",
+                "doc": "BlendScreen brightens like BlendAdditive but never exceeds white:\nsoft glows, light shafts, flashes."
+              },
+              {
+                "value": 4,
+                "name": "BlendSubtract",
+                "doc": "BlendSubtract subtracts the source color from what is below:\ndarkening tints, negative light."
+              },
+              {
+                "value": 5,
+                "name": "BlendLighten",
+                "doc": "BlendLighten keeps the brighter of source and destination per\nchannel: overlapping glows that do not add up."
+              },
+              {
+                "value": 6,
+                "name": "BlendErase",
+                "doc": "BlendErase removes what is below by the source's alpha. Use it inside\na layer group to cut holes (fog of war, flashlight masks)."
+              }
+            ]
+          },
+          "FlipX": {
+            "type": "boolean",
+            "description": "FlipX mirrors the sprite horizontally."
+          },
+          "FlipY": {
+            "type": "boolean",
+            "description": "FlipY mirrors the sprite vertically."
+          },
+          "Hidden": {
+            "type": "boolean",
+            "description": "Hidden skips the sprite. It is a field and not a tag so that toggling\nit does not move the entity between archetypes."
+          },
+          "ID": {
+            "type": "string",
+            "format": "asset",
+            "description": "ID selects the image. Animation systems change it per frame. The zero\nhandle draws the placeholder. In the Game Object schema it is an asset\nkey (\"chars/hero.aseprite.json#idle_0\"); the handle itself is\nruntime-only (json:\"-\"), and the resolver package converts the two.",
+            "x-asset": "sprite"
+          },
+          "Layer": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Layer is the draw order: higher layers draw on top.",
+            "minimum": -32768,
+            "maximum": 32767
+          },
+          "Origin": {
+            "type": "object",
+            "description": "Origin is the pivot as a fraction of the sprite size: (0.5,0.5) is the\ncenter. The zero Origin means the sprite's own default pivot, so\ntop-left needs a tiny non-zero value such as (0.0001, 0.0001).",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Params": {
+            "type": "array",
+            "description": "Params are passed to Shader as its \"Params\" vec4 uniform; their meaning\nis up to the shader. Animate them instead of swapping shaders: changing\na field does not move the entity between archetypes.",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "Shader": {
+            "type": "string",
+            "format": "asset",
+            "description": "Shader draws the sprite through a Kage shader (hit flash, outline,\npalette swap). The zero handle, and a shader that is still loading or\nfailed, draw the sprite normally. In the Game Object schema it is an\nasset key (\"fx/flash.kage\"); the handle is runtime-only (json:\"-\").",
+            "x-asset": "shader"
+          },
+          "Tint": {
+            "type": "string",
+            "format": "color",
+            "description": "Tint multiplies the sprite's color. Zero means no tint."
+          }
+        }
+      }
+    },
+    {
+      "name": "Script",
+      "doc": "Behavior gives an entity a script: the behavior runner ([Behaviors])\ncalls the script's Spawn(self), Update(self, dt), Despawn(self) and\nevent handlers for it. An entity has at most one behavior.",
+      "goType": "github.com/weakpixel/engine/script.Behavior",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "File": {
+            "type": "string",
+            "format": "asset",
+            "description": "File is the *.gs file. The zero handle, a missing or a failed\nscript does nothing until a version compiles.",
+            "x-asset": "script"
+          },
+          "Params": {
+            "type": "object",
+            "nullable": true,
+            "description": "Params overrides the script's parameters (its exported top-level\nvars) for this entity, by name: numbers, strings, bools, Vec2 as\n{\"X\": x, \"Y\": y}, Color as \"#rrggbbaa\" and asset parameters (Sprite,\nSound, Prefab, ...) as asset keys. A parameter left out keeps\nthe script's default. A name the script does not declare, or a value\nof the wrong type, is reported to game.Config.OnAssetError and the\ndefault is used.",
+            "additionalProperties": {
+              "x-preserve-unknown-fields": true
+            }
+          },
+          "Refs": {
+            "type": "object",
+            "nullable": true,
+            "description": "Refs sets the script's entity parameters (vars of type Entity) for\nthis entity, by name: in a GOD file the id of another object of the\nsame document, or null. A parameter left out reads as nil. Like\nParams, a name the script does not declare is reported to\ngame.Config.OnAssetError.",
+            "additionalProperties": {
+              "type": "string",
+              "format": "entity",
+              "nullable": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "SoundEmitter",
+      "doc": "SoundEmitter plays a sound at the entity: the sound package's AudioSystem\nstarts it once the sound is loaded. A one-shot emitter starts once, sets\nDone, and plays to its end even if the entity is deleted; a looping one\nplays for as long as the entity has the component, and stops when the\nentity is deleted, the component removed or Done set.\nIf the entity has a Transform, the sound is panned (and, with a listener\nrange, attenuated) by its position relative to the sound.Listener.\n\nSound, Volume, Bus and Loop are authored data (Sound is an asset key such\nas \"sfx/waterfall.ogg\"); Voice and Done are runtime state, never\nserialized. Replay a one-shot emitter by zeroing Done.",
+      "goType": "github.com/weakpixel/engine/gfx.SoundEmitter",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Bus": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Bus is the mixer bus (a sound.Bus) whose volume applies. Zero is\nsound.BusSFX.",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "Done": {
+            "type": "boolean",
+            "description": "Done is set when a one-shot sound has started (or the sound failed to\nload). The system then ignores the emitter.",
+            "x-runtime": true
+          },
+          "Loop": {
+            "type": "boolean",
+            "description": "Loop repeats the sound while the emitter exists."
+          },
+          "Sound": {
+            "type": "string",
+            "format": "asset",
+            "description": "Sound selects the effect. The zero handle plays nothing; a sound that\nis still loading starts when it is ready, a failed one sets Done.",
+            "x-asset": "sound"
+          },
+          "Voice": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Voice identifies the playing voice in the AudioSystem; zero means none.",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "x-runtime": true
+          },
+          "Volume": {
+            "type": "number",
+            "format": "float",
+            "description": "Volume scales the sound. Zero means 1 (full volume), like\nAnimator.Speed; a negative value is silent. The editor starts a new\nemitter at 1.",
+            "default": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "SpawnPoint",
+      "doc": "Spawn names an arrival point at the entity's Transform.Pos.",
+      "goType": "github.com/weakpixel/engine/room.Spawn",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Name": {
+            "type": "string",
+            "description": "Name is what Exit.Spawn and Rooms.GoTo look for."
+          }
+        }
+      }
+    },
+    {
+      "name": "SpeechVoice",
+      "doc": "Speaker gives an entity a voice. [Speech.Say] speaks a line with it; if\nthe entity has a gfx.Label, the system sets Label.Text to the part of the\nline said so far while it speaks. The state of the running line lives in\nthe [Speech], not here, so the component is plain authored data.",
+      "goType": "github.com/weakpixel/engine/speech.Speaker",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Pan": {
+            "type": "number",
+            "format": "float",
+            "description": "Pan moves the voice in the stereo field, -1 (left) to 1 (right). It is\nadded to the pan of every note."
+          },
+          "Speed": {
+            "type": "number",
+            "format": "float",
+            "description": "Speed scales how fast the voice speaks: 2 is twice as fast. Zero\nmeans 1; the editor starts a new speaker at 1.",
+            "default": 1
+          },
+          "Voice": {
+            "type": "string",
+            "format": "asset",
+            "description": "Voice is a *.voice.json file or a starter voice by name (\"chirpy\").\nThe zero handle, a missing or a failed voice speaks silently, at the\ndefault speed. A voice that is still loading delays the line until it\nis ready.",
+            "x-asset": "voice"
+          }
+        }
+      }
+    },
+    {
+      "name": "Sprite",
+      "doc": "Sprite draws an image at the entity's Transform.",
+      "goType": "github.com/weakpixel/engine/gfx.Sprite",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Aux": {
+            "type": "string",
+            "format": "asset",
+            "description": "Aux is a second image for Shader (a noise texture for a dissolve, a\nmask, a palette), which the shader reads as imageSrc1; without Shader\nit is ignored. The zero handle, and a sprite that is loading or\nfailed, give the shader no image (transparent pixels). In the Game\nObject schema it is an asset key (\"fx/noise.png\"); the handle is\nruntime-only (json:\"-\").",
+            "x-asset": "sprite"
+          },
+          "Blend": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Blend is how the sprite is composited onto what is below it. The zero\nvalue is BlendNormal. Give blended sprites a layer of their own so they\nbatch.",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "BlendNormal",
+                "doc": "BlendNormal draws the source over what is below (alpha blending)."
+              },
+              {
+                "value": 1,
+                "name": "BlendAdditive",
+                "doc": "BlendAdditive adds the source color to what is below: glows, fire,\nsparks."
+              },
+              {
+                "value": 2,
+                "name": "BlendMultiply",
+                "doc": "BlendMultiply multiplies what is below by the source color: white\nkeeps it, black darkens it to black."
+              },
+              {
+                "value": 3,
+                "name": "BlendScreen",
+                "doc": "BlendScreen brightens like BlendAdditive but never exceeds white:\nsoft glows, light shafts, flashes."
+              },
+              {
+                "value": 4,
+                "name": "BlendSubtract",
+                "doc": "BlendSubtract subtracts the source color from what is below:\ndarkening tints, negative light."
+              },
+              {
+                "value": 5,
+                "name": "BlendLighten",
+                "doc": "BlendLighten keeps the brighter of source and destination per\nchannel: overlapping glows that do not add up."
+              },
+              {
+                "value": 6,
+                "name": "BlendErase",
+                "doc": "BlendErase removes what is below by the source's alpha. Use it inside\na layer group to cut holes (fog of war, flashlight masks)."
+              }
+            ]
+          },
+          "FlipX": {
+            "type": "boolean",
+            "description": "FlipX mirrors the sprite horizontally."
+          },
+          "FlipY": {
+            "type": "boolean",
+            "description": "FlipY mirrors the sprite vertically."
+          },
+          "Hidden": {
+            "type": "boolean",
+            "description": "Hidden skips the sprite. It is a field and not a tag so that toggling\nit does not move the entity between archetypes."
+          },
+          "ID": {
+            "type": "string",
+            "format": "asset",
+            "description": "ID selects the image. Animation systems change it per frame. The zero\nhandle draws the placeholder. In the Game Object schema it is an asset\nkey (\"chars/hero.aseprite.json#idle_0\"); the handle itself is\nruntime-only (json:\"-\"), and the resolver package converts the two.",
+            "x-asset": "sprite"
+          },
+          "Layer": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Layer is the draw order: higher layers draw on top.",
+            "minimum": -32768,
+            "maximum": 32767
+          },
+          "Origin": {
+            "type": "object",
+            "description": "Origin is the pivot as a fraction of the sprite size: (0.5,0.5) is the\ncenter. The zero Origin means the sprite's own default pivot, so\ntop-left needs a tiny non-zero value such as (0.0001, 0.0001).",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Params": {
+            "type": "array",
+            "description": "Params are passed to Shader as its \"Params\" vec4 uniform; their meaning\nis up to the shader. Animate them instead of swapping shaders: changing\na field does not move the entity between archetypes.",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "Shader": {
+            "type": "string",
+            "format": "asset",
+            "description": "Shader draws the sprite through a Kage shader (hit flash, outline,\npalette swap). The zero handle, and a shader that is still loading or\nfailed, draw the sprite normally. In the Game Object schema it is an\nasset key (\"fx/flash.kage\"); the handle is runtime-only (json:\"-\").",
+            "x-asset": "shader"
+          },
+          "Tint": {
+            "type": "string",
+            "format": "color",
+            "description": "Tint multiplies the sprite's color. Zero means no tint."
+          }
+        }
+      }
+    },
+    {
+      "name": "UnscaledTime",
+      "doc": "UnscaledTime marks an entity that keeps real time while the game clock is\nslowed down or stopped (Time.Scale): its sprite clip (Animator) and its\nparticles advance by Time.UnscaledTime instead of the scaled delta. Put it on\nthe entities of a pause menu that must keep moving while time stands. It\nhas no fields; the systems iterate marked entities in their own views, so\nit costs nothing per entity.",
+      "goType": "github.com/weakpixel/engine/gfx.UnscaledTime",
+      "schema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "Velocity",
+      "doc": "Velocity is the speed of an entity in world units per second. Physics\nmoves bodies by it, [NewMoveSystem] moves other entities by it, and game\ncode sets it (a jump: v.Vel.Y = -300) or reads it (walk or idle).\n\nWhile a dynamic body stands on a kinematic body, its Velocity is relative\nto that body (the platform's motion is added on top); when it leaves, the\nplatform's velocity is added to it.",
+      "goType": "github.com/weakpixel/engine/physics.Velocity",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Vel": {
+            "type": "object",
+            "description": "Vel is the velocity in world units per second.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "objects": [],
+  "features": [
+    {
+      "name": "Animation",
+      "label": "Animation",
+      "category": "Look",
+      "doc": "Animation plays clips on the sprite.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Animation",
+      "requires": [
+        "Sprite"
+      ],
+      "components": [
+        {
+          "component": "Animator"
+        }
+      ]
+    },
+    {
+      "name": "CameraTarget",
+      "label": "Camera target",
+      "category": "Scene",
+      "doc": "CameraTarget makes the camera follow the object.",
+      "goType": "github.com/weakpixel/engine/editor/feature.CameraTarget",
+      "components": [
+        {
+          "component": "CameraTarget"
+        }
+      ]
+    },
+    {
+      "name": "Collision",
+      "label": "Collision",
+      "category": "Physics",
+      "doc": "Collision gives the object a shape that collides and triggers events.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Collision",
+      "components": [
+        {
+          "component": "Collider"
+        }
+      ]
+    },
+    {
+      "name": "Dialogue",
+      "label": "Dialogue",
+      "category": "Speech",
+      "doc": "Dialogue plays a dialogue file into the object's text.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Dialogue",
+      "requires": [
+        "Text"
+      ],
+      "components": [
+        {
+          "component": "DialogueBox"
+        }
+      ]
+    },
+    {
+      "name": "DrivenByTweens",
+      "label": "Driven by tweens",
+      "category": "Movement",
+      "doc": "DrivenByTweens moves a kinematic body to a target that code or a tween\nsets every tick, so a tweened platform still carries riders.",
+      "goType": "github.com/weakpixel/engine/editor/feature.DrivenByTweens",
+      "requires": [
+        "KinematicBody"
+      ],
+      "components": [
+        {
+          "component": "KinematicTarget"
+        }
+      ]
+    },
+    {
+      "name": "DynamicBody",
+      "label": "Dynamic body",
+      "category": "Movement",
+      "doc": "DynamicBody is moved by physics: gravity, collisions and other bodies.",
+      "goType": "github.com/weakpixel/engine/editor/feature.DynamicBody",
+      "oneOf": "Movement",
+      "requires": [
+        "Collision"
+      ],
+      "components": [
+        {
+          "component": "PhysicsBody",
+          "init": {
+            "Kind": 0
+          }
+        },
+        {
+          "component": "Velocity"
+        },
+        {
+          "component": "Contacts"
+        }
+      ]
+    },
+    {
+      "name": "IgnoresTimeScale",
+      "label": "Ignores time scale",
+      "category": "Scene",
+      "doc": "IgnoresTimeScale keeps the object animating while game time is slowed\nor paused: a pause menu.",
+      "goType": "github.com/weakpixel/engine/editor/feature.IgnoresTimeScale",
+      "components": [
+        {
+          "component": "UnscaledTime"
+        }
+      ]
+    },
+    {
+      "name": "KinematicBody",
+      "label": "Kinematic body",
+      "category": "Movement",
+      "doc": "KinematicBody moves only by its Velocity, set by code or tweens: it\ncarries riders, pushes dynamic bodies and is never pushed.",
+      "goType": "github.com/weakpixel/engine/editor/feature.KinematicBody",
+      "oneOf": "Movement",
+      "requires": [
+        "Collision"
+      ],
+      "components": [
+        {
+          "component": "PhysicsBody",
+          "init": {
+            "Kind": 1
+          }
+        },
+        {
+          "component": "Velocity"
+        },
+        {
+          "component": "Contacts"
+        }
+      ]
+    },
+    {
+      "name": "Mover",
+      "label": "Mover",
+      "category": "Movement",
+      "doc": "Mover moves by its Velocity, stops at walls and pushes or stands on\nbodies, but physics never pushes it: the character controller of the\nphysics guide (MoveAndSlide or a script sets the Velocity).",
+      "goType": "github.com/weakpixel/engine/editor/feature.Mover",
+      "oneOf": "Movement",
+      "requires": [
+        "Collision"
+      ],
+      "components": [
+        {
+          "component": "Velocity"
+        },
+        {
+          "component": "Contacts"
+        }
+      ]
+    },
+    {
+      "name": "Panel",
+      "label": "Panel",
+      "category": "Look",
+      "doc": "Panel draws a nine-slice image that resizes without distorting its\nborder: a UI frame or panel.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Panel",
+      "components": [
+        {
+          "component": "NineSlice"
+        }
+      ]
+    },
+    {
+      "name": "Particles",
+      "label": "Particles",
+      "category": "Effects",
+      "doc": "Particles plays a particle effect at the object's position.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Particles",
+      "components": [
+        {
+          "component": "ParticleEmitter"
+        }
+      ]
+    },
+    {
+      "name": "PlayerControlled",
+      "label": "Player controlled",
+      "category": "Scene",
+      "doc": "PlayerControlled says which input player controls the object.",
+      "goType": "github.com/weakpixel/engine/editor/feature.PlayerControlled",
+      "components": [
+        {
+          "component": "PlayerSlot"
+        }
+      ]
+    },
+    {
+      "name": "RoomExit",
+      "label": "Room exit",
+      "category": "Rooms",
+      "doc": "RoomExit sends travelers that enter the area to another room.",
+      "goType": "github.com/weakpixel/engine/editor/feature.RoomExit",
+      "components": [
+        {
+          "component": "RoomExit"
+        }
+      ]
+    },
+    {
+      "name": "ScreenPanel",
+      "label": "Screen panel",
+      "category": "Look",
+      "doc": "ScreenPanel draws a nine-slice image in screen space.",
+      "goType": "github.com/weakpixel/engine/editor/feature.ScreenPanel",
+      "components": [
+        {
+          "component": "ScreenNineSlice"
+        }
+      ]
+    },
+    {
+      "name": "ScreenSprite",
+      "label": "Screen sprite",
+      "category": "Look",
+      "doc": "ScreenSprite draws an image in screen space (HUD, UI): the camera is\nignored.",
+      "goType": "github.com/weakpixel/engine/editor/feature.ScreenSprite",
+      "components": [
+        {
+          "component": "ScreenSprite"
+        }
+      ]
+    },
+    {
+      "name": "Script",
+      "label": "Script",
+      "category": "Behavior",
+      "doc": "Script runs a goscript behavior on the object.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Script",
+      "components": [
+        {
+          "component": "Script"
+        }
+      ]
+    },
+    {
+      "name": "Sound",
+      "label": "Sound",
+      "category": "Sound",
+      "doc": "Sound plays a sound at the object's position.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Sound",
+      "components": [
+        {
+          "component": "SoundEmitter"
+        }
+      ]
+    },
+    {
+      "name": "SpawnPoint",
+      "label": "Spawn point",
+      "category": "Rooms",
+      "doc": "SpawnPoint is a named arrival point of a room.",
+      "goType": "github.com/weakpixel/engine/editor/feature.SpawnPoint",
+      "components": [
+        {
+          "component": "SpawnPoint"
+        }
+      ]
+    },
+    {
+      "name": "Sprite",
+      "label": "Sprite",
+      "category": "Look",
+      "doc": "Sprite draws an image at the object's position.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Sprite",
+      "components": [
+        {
+          "component": "Sprite"
+        }
+      ]
+    },
+    {
+      "name": "Surface",
+      "label": "Surface",
+      "category": "Physics",
+      "doc": "Surface sets how the collider's surface behaves: friction, bounce, a\nconveyor's surface velocity.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Surface",
+      "requires": [
+        "Collision"
+      ],
+      "components": [
+        {
+          "component": "PhysicsMaterial"
+        }
+      ]
+    },
+    {
+      "name": "Text",
+      "label": "Text",
+      "category": "Look",
+      "doc": "Text draws a string.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Text",
+      "components": [
+        {
+          "component": "Label"
+        }
+      ]
+    },
+    {
+      "name": "Traveler",
+      "label": "Travels between rooms",
+      "category": "Rooms",
+      "doc": "Traveler triggers room exits and moves between rooms: the hero.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Traveler",
+      "components": [
+        {
+          "component": "RoomTraveler"
+        }
+      ]
+    },
+    {
+      "name": "Voice",
+      "label": "Voice",
+      "category": "Speech",
+      "doc": "Voice speaks the object's text in a voice while it types out.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Voice",
+      "requires": [
+        "Text"
+      ],
+      "components": [
+        {
+          "component": "SpeechVoice"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "AnimatedSprite",
+      "label": "Animated sprite",
+      "doc": "AnimatedSpritePreset is a sprite that plays clips.",
+      "goType": "github.com/weakpixel/engine/editor/feature.AnimatedSpritePreset",
+      "base": "Object",
+      "features": [
+        "Animation",
+        "Sprite"
+      ]
+    },
+    {
+      "name": "Character",
+      "label": "Character",
+      "category": "Physics",
+      "doc": "Character is an animated mover: the start of a hero or an enemy.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Character",
+      "base": "Object",
+      "features": [
+        "Animation",
+        "Sprite",
+        "Mover",
+        "Collision"
+      ]
+    },
+    {
+      "name": "Crate",
+      "label": "Physics crate",
+      "category": "Physics",
+      "doc": "Crate is a box that falls and can be pushed around.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Crate",
+      "base": "Object",
+      "features": [
+        "Sprite",
+        "DynamicBody",
+        "Collision"
+      ]
+    },
+    {
+      "name": "DialogueBox",
+      "label": "Dialogue box",
+      "category": "Speech",
+      "doc": "DialogueBoxPreset is a text that plays a dialogue file.",
+      "goType": "github.com/weakpixel/engine/editor/feature.DialogueBoxPreset",
+      "base": "Object",
+      "features": [
+        "Dialogue",
+        "Text"
+      ]
+    },
+    {
+      "name": "MovingPlatform",
+      "label": "Moving platform",
+      "category": "Physics",
+      "doc": "MovingPlatform is a platform a tween moves, carrying what stands on it.",
+      "goType": "github.com/weakpixel/engine/editor/feature.MovingPlatform",
+      "base": "Object",
+      "features": [
+        "Sprite",
+        "DrivenByTweens",
+        "KinematicBody",
+        "Collision"
+      ]
+    },
+    {
+      "name": "Panel",
+      "label": "Panel",
+      "doc": "PanelPreset is a nine-slice frame.",
+      "goType": "github.com/weakpixel/engine/editor/feature.PanelPreset",
+      "base": "Object",
+      "features": [
+        "Panel"
+      ]
+    },
+    {
+      "name": "Particles",
+      "label": "Particles",
+      "doc": "ParticlesPreset is a particle effect at a position.",
+      "goType": "github.com/weakpixel/engine/editor/feature.ParticlesPreset",
+      "base": "Object",
+      "features": [
+        "Particles"
+      ]
+    },
+    {
+      "name": "Platform",
+      "label": "Platform",
+      "category": "Physics",
+      "doc": "Platform is a static sprite that others stand on.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Platform",
+      "base": "Object",
+      "features": [
+        "Sprite",
+        "Collision"
+      ],
+      "components": [
+        {
+          "component": "Collider",
+          "init": {
+            "Static": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "RoomExit",
+      "label": "Room exit",
+      "category": "Rooms",
+      "doc": "RoomExitPreset is an exit area.",
+      "goType": "github.com/weakpixel/engine/editor/feature.RoomExitPreset",
+      "base": "Object",
+      "features": [
+        "RoomExit"
+      ]
+    },
+    {
+      "name": "Sound",
+      "label": "Sound",
+      "doc": "SoundPreset is a sound at a position.",
+      "goType": "github.com/weakpixel/engine/editor/feature.SoundPreset",
+      "base": "Object",
+      "features": [
+        "Sound"
+      ]
+    },
+    {
+      "name": "SpawnPoint",
+      "label": "Spawn point",
+      "category": "Rooms",
+      "doc": "SpawnPointPreset is an arrival point.",
+      "goType": "github.com/weakpixel/engine/editor/feature.SpawnPointPreset",
+      "base": "Object",
+      "features": [
+        "SpawnPoint"
+      ]
+    },
+    {
+      "name": "Sprite",
+      "label": "Sprite",
+      "doc": "SpritePreset is an image at a position.",
+      "goType": "github.com/weakpixel/engine/editor/feature.SpritePreset",
+      "base": "Object",
+      "features": [
+        "Sprite"
+      ]
+    },
+    {
+      "name": "Talker",
+      "label": "Talker",
+      "category": "Speech",
+      "doc": "Talker is a text that speaks in a voice.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Talker",
+      "base": "Object",
+      "features": [
+        "Voice",
+        "Text"
+      ]
+    },
+    {
+      "name": "Text",
+      "label": "Text",
+      "doc": "TextPreset is a string at a position.",
+      "goType": "github.com/weakpixel/engine/editor/feature.TextPreset",
+      "base": "Object",
+      "features": [
+        "Text"
+      ]
+    }
+  ]
+}

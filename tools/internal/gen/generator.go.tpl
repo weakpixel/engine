@@ -12,11 +12,13 @@ import (
 {{- end }}
 )
 
+{{- if .Components }}
 var (
 	{{- range .Components }}
 	{{ .CID }} = ecs.RegisterComp[{{ .Type }}]()
 {{- end }}
 )
+{{- end }}
 
 func init() {
 {{- range .Components }}

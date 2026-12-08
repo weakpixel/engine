@@ -22,6 +22,7 @@ import (
 	// internal/deps checks the list.
 	_ "github.com/weakpixel/engine/camera"
 	_ "github.com/weakpixel/engine/collision"
+	_ "github.com/weakpixel/engine/editor/feature"
 	_ "github.com/weakpixel/engine/gfx"
 	_ "github.com/weakpixel/engine/hierarchy"
 	_ "github.com/weakpixel/engine/physics"
