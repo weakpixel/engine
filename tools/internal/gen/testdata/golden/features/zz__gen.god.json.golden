@@ -1,0 +1,89 @@
+{
+  "version": 0,
+  "generator": "wpix gen",
+  "package": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features",
+  "components": [
+    {
+      "name": "Pos",
+      "doc": "Pos is where an entity is.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Pos",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "X": {
+            "type": "number",
+            "format": "float"
+          },
+          "Y": {
+            "type": "number",
+            "format": "float"
+          }
+        }
+      }
+    },
+    {
+      "name": "Sprite",
+      "doc": "Sprite draws an image.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Sprite",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Image": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "Touch",
+      "doc": "Touch is runtime state physics fills: editors hide it.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Touch",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Ground": {
+            "type": "boolean"
+          }
+        }
+      },
+      "internal": true
+    }
+  ],
+  "objects": [
+    {
+      "class": "Thing",
+      "doc": "Thing is the plain object editors start from.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Thing",
+      "base": true,
+      "components": [
+        {
+          "component": "Pos",
+          "field": "Pos"
+        }
+      ]
+    },
+    {
+      "class": "Visual",
+      "doc": "Visual is not a base.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Visual",
+      "components": [
+        {
+          "component": "Pos",
+          "field": "Pos",
+          "embeddedVia": [
+            "Thing"
+          ]
+        },
+        {
+          "component": "Sprite",
+          "field": "Sprite"
+        },
+        {
+          "component": "Touch",
+          "field": "Touch",
+          "optional": true
+        }
+      ]
+    }
+  ]
+}

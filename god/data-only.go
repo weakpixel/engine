@@ -126,7 +126,7 @@ func registerDataOnlyClass(s Schema) error {
 		return nil // registered wins
 	}
 	dataOnly.classes[key] = data
-	RegisterSchema(Schema{SchemaMeta: s.SchemaMeta, Doc: s.Doc, GoType: s.GoType, Components: registered})
+	RegisterSchema(Schema{SchemaMeta: s.SchemaMeta, Doc: s.Doc, GoType: s.GoType, Base: s.Base, Components: registered})
 	return nil
 }
 

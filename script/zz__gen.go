@@ -27,6 +27,7 @@ func init() {
 		Group:     "",
 		Name:      "ScriptData",
 		GoType:    "github.com/weakpixel/engine/script.Data",
+		Internal:  true,
 		RuntimeID: CID_Data,
 		Schema:    s1,
 		Decode:    god.DecodeFunc[Data](),

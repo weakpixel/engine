@@ -178,12 +178,12 @@ func loadDocument(title string, files []string) (*document, error) {
 // sameComponent compares two definitions of a component type, ignoring
 // documentation.
 func sameComponent(a, b god.ComponentSchema) bool {
-	return a.GoType == b.GoType && reflect.DeepEqual(a.Schema.WithoutDescriptions(), b.Schema.WithoutDescriptions())
+	return a.GoType == b.GoType && a.Internal == b.Internal && reflect.DeepEqual(a.Schema.WithoutDescriptions(), b.Schema.WithoutDescriptions())
 }
 
 // sameObject compares two definitions of an object, ignoring documentation.
 func sameObject(a, b god.Schema) bool {
-	return a.GoType == b.GoType && slices.EqualFunc(a.Components, b.Components, func(x, y god.Component) bool {
+	return a.GoType == b.GoType && a.Base == b.Base && slices.EqualFunc(a.Components, b.Components, func(x, y god.Component) bool {
 		return x.Key() == y.Key() && x.Field == y.Field && x.Optional == y.Optional && x.Readonly == y.Readonly
 	})
 }

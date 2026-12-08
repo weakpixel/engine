@@ -154,6 +154,21 @@ func init() {
 		},
 	})
 	god.RegisterSchema(god.Schema{
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "Object"},
+		GoType:     "github.com/weakpixel/engine/gfx.Object",
+		Base:       true,
+		Components: []god.Component{
+			{
+				Group:     "",
+				Name:      "Transform",
+				Field:     "Transform",
+				RuntimeID: CID_Transform,
+				Schema:    s9,
+				Decode:    god.DecodeFunc[Transform](),
+			},
+		},
+	})
+	god.RegisterSchema(god.Schema{
 		SchemaMeta: god.SchemaMeta{Group: "", Class: "Panel"},
 		GoType:     "github.com/weakpixel/engine/gfx.Panel",
 		Components: []god.Component{
@@ -383,6 +398,111 @@ func (v AnimatedVisualView) Each() iter.Seq2[ecs.Entity, AnimatedVisual] {
 			obj.Animator = comp.Comp1
 			obj.Visual.Sprite = comp.Comp2
 			obj.Visual.Transform = comp.Comp3
+			if !yield(e, obj) {
+				return
+			}
+		}
+	}
+}
+
+// NewObjectView returns a ObjectView bound to world. Create it once
+// and keep it; copies share the same underlying state.
+func NewObjectView(world *ecs.World) ObjectView {
+	return ObjectView{
+		world: world,
+		view:  ecs.NewView1[Transform](world),
+	}
+}
+
+// ObjectView is a thin handle over Object entities, bound to one
+// World. It holds no entity state of its own.
+type ObjectView struct {
+	world *ecs.World
+	view  ecs.View1[Transform]
+}
+
+// NewEntity creates an entity from obj. A nil required pointer component is
+// stored as the zero value. An optional component is added only when
+// non-nil.
+//
+// Panics with "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) NewEntity(obj Object) ecs.Entity {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	var v0 Transform
+	if obj.Transform != nil {
+		v0 = *obj.Transform
+	}
+	return v.view.NewEntity(v0)
+}
+
+// Get returns a Object whose component fields point to e's live
+// components. Optional fields are resolved (nil when absent). Panics if e
+// lacks a required component, and with "ecs: not bound to a world" if
+// ObjectView is the zero value.
+func (v ObjectView) Get(e ecs.Entity) Object {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	var obj Object
+	comp := v.view.Get(e)
+	obj.Transform = comp
+	return obj
+}
+
+// Has reports whether e has every required component of Object, i.e.
+// whether Get would not panic. Panics if e is stale, and with
+// "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) Has(e ecs.Entity) bool {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	return v.view.Has(e)
+}
+
+// Set writes obj to e: required components are added or replaced (a nil
+// required pointer overwrites the component with its zero value); optional
+// components are added or replaced when non-nil and removed when nil.
+// Components of e that are not part of Object are left untouched.
+//
+// Panics with "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) Set(e ecs.Entity, obj Object) {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	var v0 Transform
+	if obj.Transform != nil {
+		v0 = *obj.Transform
+	}
+	v.view.Set(e, v0)
+}
+
+// Remove removes all of Object's components (required and optional)
+// that e has, in one archetype move. Other components stay.
+//
+// Panics with "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) Remove(e ecs.Entity) {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	v.world.RemoveComp(e, CID_Transform)
+}
+
+// Each yields every entity that has all required components of Object,
+// regardless of how it was created. Optional fields are always resolved, so
+// Each yields the same Object that Get would return for the same
+// entity.
+//
+// Panics with "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) Each() iter.Seq2[ecs.Entity, Object] {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	return func(yield func(ecs.Entity, Object) bool) {
+		for e, comp := range v.view.Each() {
+			var obj Object
+			obj.Transform = comp
 			if !yield(e, obj) {
 				return
 			}

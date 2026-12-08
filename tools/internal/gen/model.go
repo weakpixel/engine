@@ -42,6 +42,7 @@ type Object struct {
 	Pkg        *packages.Package
 	Pos        token.Pos
 	Doc        string
+	Base       bool // +game:object:base: a starting point for editors
 	Components []Component
 }
 
@@ -67,6 +68,7 @@ type ComponentInfo struct {
 	Type   *types.Named
 
 	Group, Name string // identity, see componentIdentity; Group is "" for none
+	Internal    bool   // +game:component:internal: editors hide it
 	Doc         string // doc comment of the type
 	GoType      string // "importpath.Type"
 }

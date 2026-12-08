@@ -105,6 +105,11 @@ type Schema struct {
 	// only: RegisterSchema does not compare it.
 	GoType string `json:"goType,omitempty"`
 
+	// Base marks a class that editors offer as a starting point for new
+	// objects and prefabs (+game:object:base). Other classes stay valid in
+	// files; editors list them only on request.
+	Base bool `json:"base,omitempty"`
+
 	// Components are the object's components in declaration order. A component
 	// is required unless Optional is set.
 	Components []Component `json:"components"`
@@ -153,7 +158,7 @@ func RegisterSchema(s Schema) {
 	registry.Lock()
 	defer registry.Unlock()
 	if prev, exists := registry.schemas[key]; exists {
-		if !sameComponents(prev.Components, s.Components) {
+		if prev.Base != s.Base || !sameComponents(prev.Components, s.Components) {
 			panic(fmt.Sprintf("god: schema %s is already registered with a different definition", key))
 		}
 		return

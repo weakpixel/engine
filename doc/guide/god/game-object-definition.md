@@ -77,7 +77,7 @@ Generator errors (all reported at once, with `file:line:col`):
 | Two types with the same key | `<pkg>.<Type>: component key <key> is already used by <importpath.Type>; set a group on one of them (+game:group:name on its package or +game:component:group=...)` |
 | Bad group | `<pkg>.<Type>: +game:component group "<value>" must be a lower-case word ([a-z][a-z0-9]*)` (same for `+game:object` and `+game:group:name`) |
 | Bad name | `<pkg>.<Type>: +game:component name "<value>" must be an identifier that starts upper case` (`class` for `+game:object`) |
-| Arguments on a field marker | `<pkg>.<Object>.<Field>: +game:component takes group and name on the component type, not on a field` |
+| Arguments on a field marker | `<pkg>.<Object>.<Field>: +game:component takes group, name and internal on the component type, not on a field` |
 
 ### Generation
 

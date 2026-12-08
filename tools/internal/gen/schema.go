@@ -109,6 +109,7 @@ func (p *parser) componentIdentity(info *ComponentInfo) {
 			info.Name = args.Name
 		}
 		info.Group = args.Group
+		info.Internal = args.Internal
 		// Only the marker's values are checked here: the package group is
 		// checked by packageGroup, and an unexported type without a name=
 		// gets its own diagnostic where it is used.

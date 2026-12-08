@@ -39,12 +39,13 @@
     },
     {
       "name": "ScriptData",
-      "doc": "Data is a data bag: string-keyed, dynamic script data. As a component it\nholds one entity's data (e.ScriptData in scripts); as a resource,\ndata scripts share (res.ScriptData). In GOD files it is a JSON object\nof plain data: numbers, strings, bools, lists and objects, and entities\nas {\"$entity\": \"\u003cobject id\u003e\"}, mapped like entity fields.",
+      "doc": "Data is a data bag: string-keyed, dynamic script data. As a component it\nholds one entity's data (e.ScriptData in scripts); as a resource,\ndata scripts share (res.ScriptData). In GOD files it is a JSON object\nof plain data: numbers, strings, bools, lists and objects, and entities\nas {\"$entity\": \"\u003cobject id\u003e\"}, mapped like entity fields.\n\nScripts write it, so editors hide it; it stays in files and saves.",
       "goType": "github.com/weakpixel/engine/script.Data",
       "schema": {
         "x-go-type": "script.Data",
         "x-entity-refs": true
-      }
+      },
+      "internal": true
     }
   ],
   "objects": []

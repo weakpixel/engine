@@ -88,7 +88,9 @@ func (p *parser) parseType(out *Package, d *typeDecl, markers marker.Set) {
 	}
 
 	obj := &Object{Name: ts.Name.Name, Pkg: p.target, Pos: ts.Name.Pos(), Doc: d.docText()}
-	obj.Meta = p.resolveMeta(p.target, obj.Name, markers[markObject].Value.(objectArgs), obj.Pos, label, markObject)
+	args := markers[markObject].Value.(objectArgs)
+	obj.Meta = p.resolveMeta(p.target, obj.Name, args, obj.Pos, label, markObject)
+	obj.Base = args.Base
 	p.walk(obj, d, named.Underlying().(*types.Struct), nil, nil, []*types.TypeName{named.Obj()})
 	p.validateObject(obj)
 	out.Objects = append(out.Objects, obj)
@@ -118,7 +120,7 @@ func (p *parser) walk(obj *Object, d *typeDecl, st *types.Struct, path []string,
 			var mv marker.Marker
 			mv, f.component = markers[markComponent]
 			if f.component && mv.Value.(componentArgs) != (componentArgs{}) {
-				p.errorf(mv.Pos, "%s: +game:component takes group and name on the component type, not on a field", f.label)
+				p.errorf(mv.Pos, "%s: +game:component takes group, name and internal on the component type, not on a field", f.label)
 			}
 			_, f.embed = markers[markEmbed]
 			if mv, ok := markers[markDefault]; ok {

@@ -51,6 +51,7 @@ type tplComp struct {
 	Group     string // component identity
 	CompName  string
 	GoType    string
+	Internal  bool // component types only: +game:component:internal
 }
 
 type tplEmbed struct {
@@ -75,6 +76,7 @@ type tplObject struct {
 	Group      string
 	Class      string
 	Key        string
+	Base       bool
 	Declared   []tplComp // components in declaration order, for RegisterSchema
 }
 
@@ -173,7 +175,7 @@ func render(pkg *Package) ([]byte, error) {
 		info := pkg.Components[key]
 		file.Components = append(file.Components, tplComp{
 			Type: name, CID: cid, Component: true,
-			Group: info.Group, CompName: info.Name, GoType: info.GoType,
+			Group: info.Group, CompName: info.Name, GoType: info.GoType, Internal: info.Internal,
 			SchemaLit: schemaLiteral(info.Schema),
 		})
 	}
@@ -206,7 +208,7 @@ func render(pkg *Package) ([]byte, error) {
 func renderObject(obj *Object, pkg *Package, typeString func(types.Type) string, schemaVars map[string]string) tplObject {
 	out := tplObject{
 		Name: obj.Name, GoType: obj.GoType(),
-		Group: obj.Meta.Group, Class: obj.Meta.Class, Key: obj.Meta.Key(),
+		Group: obj.Meta.Group, Class: obj.Meta.Class, Key: obj.Meta.Key(), Base: obj.Base,
 	}
 	for _, c := range obj.Components {
 		info := pkg.Components[types.TypeString(c.Type, nil)]
@@ -334,11 +336,12 @@ func renderJSON(pkg *Package) ([]byte, error) {
 	for _, info := range pkg.Components {
 		file.Components = append(file.Components, god.ComponentSchema{
 			Group: info.Group, Name: info.Name, Doc: info.Doc, GoType: info.GoType, Schema: info.Schema,
+			Internal: info.Internal,
 		})
 	}
 	slices.SortFunc(file.Components, func(a, b god.ComponentSchema) int { return strings.Compare(a.Key(), b.Key()) })
 	for _, obj := range pkg.Objects {
-		schema := god.Schema{SchemaMeta: obj.Meta, Doc: obj.Doc, GoType: obj.GoType(), Components: []god.Component{}}
+		schema := god.Schema{SchemaMeta: obj.Meta, Doc: obj.Doc, GoType: obj.GoType(), Base: obj.Base, Components: []god.Component{}}
 		for _, c := range obj.Components {
 			info := pkg.Components[types.TypeString(c.Type, nil)]
 			schema.Components = append(schema.Components, god.Component{

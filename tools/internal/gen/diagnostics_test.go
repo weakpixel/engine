@@ -111,7 +111,7 @@ func TestDiagnostics(t *testing.T) {
 		"identity.go:17:6: diag.ClashB: component key diag.Clash is already used by github.com/weakpixel/engine/tools/internal/gen/testdata/diag.ClashA; set a group on one of them (+game:group:name on its package or +game:component:group=...)",
 		"identity.go:20:1: diag.BadIdentity: +game:component group \"a-b\" must be a lower-case word ([a-z][a-z0-9]*)",
 		"identity.go:20:1: diag.BadIdentity: +game:component name \"1x\" must be an identifier that starts upper case",
-		"identity.go:26:2: diag.FieldArgs.V: +game:component takes group and name on the component type, not on a field",
+		"identity.go:26:2: diag.FieldArgs.V: +game:component takes group, name and internal on the component type, not on a field",
 		"identity.go:32:6: diag.BadClass: +game:object class \"lower\" must be an identifier that starts upper case",
 		"identity.go:32:6: diag.BadClass: +game:object group \"Bad_Group\" must be a lower-case word ([a-z][a-z0-9]*)",
 		"script.go:6:15: BadParam: parameter ch: type chan int is not supported (want bool, an int or float, string, xmath.Vec2, gfx.Color, ecs.Entity, an asset handle, a struct, *game.Context or a final ...any of components)",

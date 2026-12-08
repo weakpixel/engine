@@ -1199,6 +1199,19 @@
       ]
     },
     {
+      "class": "Object",
+      "doc": "Object is the plain Game Object: a position and nothing else. It is the\nbase editors start new objects and prefabs from; features (a sprite,\ncollision, a body) add the other components. Code queries components,\nnot classes, so a game's typed views find an Object that holds their\ncomponents.",
+      "goType": "github.com/weakpixel/engine/gfx.Object",
+      "base": true,
+      "components": [
+        {
+          "component": "Transform",
+          "field": "Transform",
+          "doc": "Where the entity is."
+        }
+      ]
+    },
+    {
       "class": "Panel",
       "doc": "Panel is a NineSlice placed by a Transform: the Game Object of a UI panel\nor frame that resizes without distorting its border.",
       "goType": "github.com/weakpixel/engine/gfx.Panel",

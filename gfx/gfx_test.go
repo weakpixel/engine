@@ -109,6 +109,31 @@ func TestVisualGODRoundTrip(t *testing.T) {
 	}
 }
 
+// TestObjectGODRoundTrip: an Object, the base editors start from, holds
+// any other component, is found by a typed view of those components, and
+// keeps its class through Serialize.
+func TestObjectGODRoundTrip(t *testing.T) {
+	world := ecs.NewWorld()
+	doc := `{"objects":[{"class":"Object","components":{"Transform":{"Pos":{"X":3,"Y":4}},"Sprite":{"Layer":2}}}]}`
+	objs, err := god.Deserialize(world, strings.NewReader(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, ok := god.LookupSchema("", "Object"); !ok || !s.Base {
+		t.Fatalf("Object schema = %+v, %v; want a base", s, ok)
+	}
+	if got := gfx.NewVisualView(world).Get(objs[0].Entity); got.Sprite == nil || got.Sprite.Layer != 2 {
+		t.Fatalf("the Visual view does not see the Object's sprite: %+v", got)
+	}
+	var buf strings.Builder
+	if err := god.Serialize(world, &buf, objs...); err != nil {
+		t.Fatal(err)
+	}
+	if out := buf.String(); !strings.Contains(out, `"class":"Object"`) || !strings.Contains(out, `"Sprite"`) {
+		t.Fatalf("Serialize = %s", out)
+	}
+}
+
 func TestParticlesSchema(t *testing.T) {
 	godJSON, err := os.ReadFile("../godspecs/gfx.god.json")
 	if err != nil {

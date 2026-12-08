@@ -5,7 +5,7 @@
   "components": [
     {
       "name": "Contacts",
-      "doc": "Contacts reports what a body or a [MoveAndSlide] mover touches: physics\nwrites it every tick for bodies that have it, MoveAndSlide on every call.\nIt is runtime state, never serialized.",
+      "doc": "Contacts reports what a body or a [MoveAndSlide] mover touches: physics\nwrites it every tick for bodies that have it, MoveAndSlide on every call.\nIt is runtime state, never serialized; only its presence is authored, so\neditors hide it and add it through a feature (a mover, a body).",
       "goType": "github.com/weakpixel/engine/physics.Contacts",
       "schema": {
         "type": "object",
@@ -51,11 +51,12 @@
             "x-runtime": true
           }
         }
-      }
+      },
+      "internal": true
     },
     {
       "name": "KinematicTarget",
-      "doc": "KinematicTarget moves a kinematic body to Target every tick by setting its\nVelocity to (Target - Pos) / dt, so a platform driven by a tween (see\n[KinematicTargetPos]) is an ordinary kinematic body: it carries riders, drags\ncrates by friction and pushes with momentum. Tweening Transform.Pos\ninstead teleports the platform after physics has run.\n\nA fresh KinematicTarget takes the body's position as its target on the first tick\nphysics sees it, so it never jumps to the origin. Removing KinematicTarget leaves\nthe body with its last Velocity: zero it.",
+      "doc": "KinematicTarget moves a kinematic body to Target every tick by setting its\nVelocity to (Target - Pos) / dt, so a platform driven by a tween (see\n[KinematicTargetPos]) is an ordinary kinematic body: it carries riders, drags\ncrates by friction and pushes with momentum. Tweening Transform.Pos\ninstead teleports the platform after physics has run.\n\nA fresh KinematicTarget takes the body's position as its target on the first tick\nphysics sees it, so it never jumps to the origin. Removing KinematicTarget leaves\nthe body with its last Velocity: zero it.\n\nTarget is set by code and tweens, so editors hide the component and add\nit through a feature.",
       "goType": "github.com/weakpixel/engine/physics.KinematicTarget",
       "schema": {
         "type": "object",
@@ -76,7 +77,8 @@
             "x-runtime": true
           }
         }
-      }
+      },
+      "internal": true
     },
     {
       "name": "PhysicsBody",

@@ -25,13 +25,20 @@ const (
 type objectArgs struct {
 	Group string `marker:"group,optional"`
 	Class string `marker:"class,optional"`
+	// Base marks the class as a starting point editors offer for new
+	// objects and prefabs.
+	Base bool `marker:"base,optional"`
 }
 
 // componentArgs are the optional arguments of +game:component on a type:
-// the component's identity. On a field the marker takes no arguments.
+// the component's identity, and whether editors hide it. On a field the
+// marker takes no arguments.
 type componentArgs struct {
 	Group string `marker:"group,optional"`
 	Name  string `marker:"name,optional"`
+	// Internal marks runtime state that editors do not show: only features
+	// add or remove it.
+	Internal bool `marker:"internal,optional"`
 }
 
 // groupArgs are the arguments of the package marker +game:group.

@@ -74,9 +74,10 @@ type Velocity struct {
 
 // Contacts reports what a body or a [MoveAndSlide] mover touches: physics
 // writes it every tick for bodies that have it, MoveAndSlide on every call.
-// It is runtime state, never serialized.
+// It is runtime state, never serialized; only its presence is authored, so
+// editors hide it and add it through a feature (a mover, a body).
 //
-// +game:component
+// +game:component:internal=true
 type Contacts struct {
 	// OnGround is set while the entity stands on something.
 	//

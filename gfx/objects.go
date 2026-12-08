@@ -6,6 +6,18 @@ package gfx
 // Label is a component of the Text object. ScreenSprite and ScreenNineSlice
 // are standalone components too; DebugShape is runtime-only.
 
+// Object is the plain Game Object: a position and nothing else. It is the
+// base editors start new objects and prefabs from; features (a sprite,
+// collision, a body) add the other components. Code queries components,
+// not classes, so a game's typed views find an Object that holds their
+// components.
+// +game:object:base=true
+type Object struct {
+	// Where the entity is.
+	// +game:component
+	Transform *Transform
+}
+
 // Visual is a positioned, drawn thing: the minimal Game Object of the
 // renderer. Game-specific objects embed it with +game:embed.
 // +game:object
