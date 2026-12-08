@@ -24,7 +24,7 @@ A game made with `wpix new` does this: its `editor.go` is the reference.
 | `Select(ids...)`, `Selected()` | Set or read the selection (ids). |
 | `SetColliders(show)`, `Colliders()` | Turn the collider outlines of edit mode on (default) or off; read the state. The extension sends it with the `settings` message. |
 | `Pick(worldPos)`, `Bounds(id)` | Front-most object at a world point; an object's world bounds. |
-| `Frame()` | Centers the camera on the selection, or on the whole level. |
+| `Frame()` | Centers the camera on the selection, or on the whole level, and zooms so their bounds fill 90% of the view, at most 8x (bounds without width or height keep the zoom). Opening a level frames it. |
 | `Reveal()` | Pans the camera to the selection only when it is not inside the view shrunk by 10% per side; zoom stays. Nothing in Play or without a selection. |
 | `MapLayers()`, `SetMapLayerHidden(map, path, hidden)` | The tile and image layers of the Tiled maps spawned in the world, in draw order (a `LayersChanged` event reports changes); hide one in edit mode without touching the map file. |
 | `DefaultLayer(pos)` | The render layer a new object at `pos` starts on: below the map's topmost object layer. `false` without such a map. The bridge applies it to drops and created objects. |

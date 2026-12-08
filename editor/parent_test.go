@@ -21,6 +21,7 @@ func knightOpen(t *testing.T, level string) (*fixture, func(x, y float32) gfx.Ve
 		t.Fatal(err)
 	}
 	f.settle()
+	f.unzoom()
 	f.update()
 	f.events = nil
 	return f, func(x, y float32) gfx.Vec2 {

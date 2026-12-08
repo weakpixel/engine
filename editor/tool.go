@@ -6,6 +6,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/editor/camzoom"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
@@ -200,15 +201,40 @@ func (s *Session) Stop() {
 }
 
 // Frame centers the camera on the level's objects (on the selection when
-// there is one). It does nothing when there is nothing to frame.
+// there is one) and zooms so that their bounds fill 90% of the view, at
+// most [frameMaxZoom] (bounds without width or height keep the zoom). It
+// does nothing when there is nothing to frame. Opening a level frames it.
 func (s *Session) Frame() {
 	ids := s.selection
 	if len(ids) == 0 {
 		ids = s.order
 	}
 	if all, ok := s.unionBounds(ids); ok {
+		s.fitCamera(all)
 		s.centerCamera(all)
 	}
+}
+
+const (
+	// frameFill is the share of the view the framed bounds fill.
+	frameFill = 0.9
+	// frameMaxZoom caps the zoom of [Session.Frame], so a lone small sprite
+	// (a prefab of one 16-pixel tile) is shown large, not filling the view
+	// at the wheel's maximum of 64.
+	frameMaxZoom = 8
+)
+
+// fitCamera zooms the camera so that r fills frameFill of its viewport,
+// within camzoom.Min and frameMaxZoom. It keeps the zoom when r has no
+// width or height, or the screen has no size yet.
+func (s *Session) fitCamera(r gfx.Rect) {
+	view := s.e.Camera().ViewportRect(s.screenSize())
+	w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
+	if w <= 0 || h <= 0 || view.Dx() <= 0 || view.Dy() <= 0 {
+		return
+	}
+	z := min(float32(view.Dx())/w, float32(view.Dy())/h) * frameFill
+	s.e.Camera().Zoom = min(max(z, camzoom.Min), frameMaxZoom)
 }
 
 // revealMargin is the part of each side of the view that does not count as

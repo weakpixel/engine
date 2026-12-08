@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -71,6 +72,10 @@ func (f *fixture) open(doc string) {
 		f.t.Fatal(err)
 	}
 }
+
+// unzoom sets the editor camera's zoom back to 1 after the opened level was
+// framed, so a window pixel the test moves the mouse is one world unit.
+func (f *fixture) unzoom() { f.e.Camera().Zoom = 1 }
 
 func (f *fixture) apply(doc string) {
 	f.t.Helper()
@@ -327,6 +332,36 @@ func TestPick(t *testing.T) {
 	}
 }
 
+// TestOpenFitsZoom: opening a level zooms so its objects fill 90% of the
+// view: a wide level zooms out, a lone small sprite zooms in, at most 8x.
+func TestOpenFitsZoom(t *testing.T) {
+	tests := []struct {
+		name string
+		doc  string
+	}{
+		{"wide level zooms out", doc(visual("a", 0, 0, 0), visual("b", 1000, 0, 0))},
+		{"one small sprite zooms in", doc(visual("a", 0, 0, 0))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t, Config{})
+			f.open(tt.doc)
+			f.settle()
+			all, ok := f.s.unionBounds(f.s.order)
+			if !ok {
+				t.Fatal("no bounds")
+			}
+			w, h := all.Max.X-all.Min.X, all.Max.Y-all.Min.Y
+			want := min(min(screenW/w, screenH/h)*frameFill, frameMaxZoom)
+			// The open frames before the sprite's pixels are read, on its whole
+			// frame, which can be a little larger than the art measured now.
+			if got := f.e.Camera().Zoom; math.Abs(float64(got/want-1)) > 0.05 {
+				t.Errorf("zoom %v, want %v for bounds %v", got, want, all)
+			}
+		})
+	}
+}
+
 func TestDragEmitsOneEdit(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.open(doc(visual("a", 0, 0, 0), visual("b", 50, 0, 0)))
@@ -335,6 +370,7 @@ func TestDragEmitsOneEdit(t *testing.T) {
 	if c := f.e.Camera().Pos; c != (gfx.Vec2{X: 25, Y: 0}) {
 		t.Fatalf("camera at %v, want the center of the level (25, 0)", c)
 	}
+	f.unzoom()
 	origin := f.e.Camera().WorldToScreen(gfx.Vec2{}, image.Pt(screenW, screenH))
 	cx, cy := origin.X, origin.Y
 
@@ -573,6 +609,7 @@ func dragFixture(t *testing.T, snap float32) (*fixture, func(dx, dy float32, key
 	f.s.SetSnap(snap)
 	f.open(doc(visual("a", 0, 0, 0)))
 	f.settle()
+	f.unzoom()
 	f.update()
 	grab := f.e.Camera().WorldToScreen(gfx.Vec2{}, image.Pt(screenW, screenH)) // the box center
 	return f, func(dx, dy float32, keys ...input.Key) {
@@ -630,6 +667,7 @@ func TestMoveHandle(t *testing.T) {
 			f := newFixture(t, Config{})
 			f.open(doc(visual("a", 0, 0, 0)))
 			f.settle()
+			f.unzoom()
 			f.update()
 			o := f.e.Camera().WorldToScreen(gfx.Vec2{}, image.Pt(screenW, screenH))
 			f.mouse(o.X, o.Y, input.MouseLeft) // select
