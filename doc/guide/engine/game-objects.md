@@ -6,6 +6,7 @@
 
 | Object | Components |
 | --- | --- |
+| `Object` | `Transform`; the [base class](../god/features.md#base-classes-and-object) editors create new objects and prefabs from |
 | `Visual` | `Transform`, `Sprite` |
 | `AnimatedVisual` | embeds `Visual` + `Animator` |
 | `Text` | `Transform`, `Label` |
@@ -24,6 +25,9 @@ type Enemy struct {
 ```
 
 `ScreenSprite`, `ScreenNineSlice` and `CameraTarget` (`camera.Target`) are Game Object components that no engine object includes: add them to any object in a level or prefab. `DebugShape` is runtime-only (not a Game Object component).
+
+Editors build objects from `Object` and [features](../god/features.md) such as Sprite, Animation, Collision or Dynamic body, which the engine declares in `editor/feature`; the typed objects above are views for Go code.
+`Contacts`, `KinematicTarget` and `ScriptData` are [internal components](../god/features.md#internal-components): the engine fills them while the game runs, and editors hide them.
 
 ## Asset and runtime fields
 

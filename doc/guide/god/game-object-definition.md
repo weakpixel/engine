@@ -27,6 +27,7 @@ Objects and components are declared with `+game:*` comment markers on Go structs
 - `+game:optional` components may be absent from a serialized object (`"optional": true`). They are suggestions for editors, not a limit: an object may also hold any other [registered component](#extra-components).
 - `+game:object:group=g,class=c`, `+game:component:group=g,name=n` (on a component type) and the package's `+game:group:name=g` set the [identity](#identity) of objects and components.
 - `+game:asset:kind=k` and `+game:runtime` describe [asset fields](#asset-fields) and [runtime fields](#runtime-fields).
+- `+game:object:base=true` marks a base class editors offer for new objects, `+game:component:internal=true` a component type users never author, and `+game:feature` and `+game:preset` declare editor building blocks: see [Features, presets and base classes](features.md).
 
 `+game:asset` and `+game:runtime` go on **direct fields of a component struct** (not on objects,
 and not on nested, inlined or embedded structs). Both fields must be exported and tagged
@@ -242,8 +243,10 @@ which refer to components by key.
 | `package` | Import path of the package the file is generated from. Not in a merged GOD. |
 | `components[]` | Every component type the package declares (`+game:component` on the type, used or not) or its objects use (foreign ones included, so the file is self-contained), sorted by key. Merging files dedupes them. |
 | `objects[]` | One entry per Game Object. |
+| `features[]`, `presets[]` | The package's [features and presets](features.md#god-file-fields), sorted by key. Left out when empty. |
 | `objects[].group`, `.class` | Identity (key `class` or `group.class`); `group` is left out when there is none. |
 | `objects[].doc` | Go doc comment of the object type, without `+game:*` lines. Omitted when empty. |
+| `objects[].base` | `true` for a [base class](features.md#base-classes-and-object). Omitted when `false`. |
 | `objects[].goType` | The object's Go struct, `importpath.Type` (the class name need not be the struct name). Documentation, used by editors to jump to the source; `RegisterSchema` does not compare it, `wpix doc` does. |
 | `objects[].components[]` | The object's components in declaration order (embedded objects are flattened in). |
 
@@ -254,6 +257,7 @@ which refer to components by key.
 | `group`, `name` | [Identity](#identity); the key (`name` or `group.name`) names the component in instances. `group` is left out when there is none. |
 | `doc` | Go doc comment of the component type, without `+game:*` lines. Omitted when empty. |
 | `goType` | The Go type, `importpath.Type`. Documentation. |
+| `internal` | `true` for an [internal component](features.md#internal-components): run-time state editors hide. Omitted when `false`. |
 | `schema` | `TypeSchema` of the component's JSON form. |
 
 ### Object component fields (`objects[].components[]`)

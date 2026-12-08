@@ -124,5 +124,19 @@ Components and objects merge by key; identical definitions (docs ignored, as in 
   Runtime spawning takes another path: `Bind` decodes the expanded components once, and `BoundPrefab.Spawn` copies the boxed values into `NewEntity` through a reused scratch slice (0 allocs), matching overrides by `reflect.Type` (an override of a registered type outside the prefab is looked up once and cached).
   `PrefabInstance` is an interned 4-byte tag like `ObjectClass`.
   Prefabs are found through a `PrefabSource` world resource; the engine's (`prefab`) serves prefab assets, whose base (for variants) is an asset dependency and whose art is held by a scope the prefab owns.
+- **Features and presets are editor data.**
+  A feature is a named bundle of components an editor toggles as one; a preset is a starting point for a new object ([features.md](../guide/god/features.md)).
+  Neither is stored in a level or prefab: an object has a feature when it holds the feature's components, so files, saves, entities spawned in code and prefab overrides need nothing new, and a component added by hand turns a feature on.
+  Selector fields (`PhysicsBody.Kind`) are inferred from start values that differ inside a `oneOf` group instead of declared, so a feature author writes only components and values.
+  Requirements are embedded feature types rather than a marker argument, so the compiler checks them across packages.
+  The rules (`FeatureStates`, `ToggleFeature`) live in `god` and work on JSON, so every host applies the same rules, pinned by the shared fixture `god/testdata/features.json`.
+  The engine's features live in one package, `editor/feature`, which only editor builds link, so they are easy to find and cost a shipped game nothing.
+- **`Object` is the one engine base class.**
+  New objects and prefabs start as `Object` (a `Transform`) with features on, instead of one class per combination (`Visual`, `AnimatedVisual`, ...), which could not cover every combination and let a prefab name a class the editor does not know.
+  It lives in `gfx` next to `Transform`, so a game can use it from Go without linking the editor.
+  Typed classes stay as code views for Go; `base=true` tells editors which classes to offer.
+- **Internal components stay in files.**
+  `Contacts`, `KinematicTarget` and `ScriptData` are run-time state; `internal` only tells editors to hide them.
+  They are still saved and loaded, so a snapshot of a running level round-trips and old files keep working.
 - **Assets** are resolved through a `types.AssetResolver` world resource.
   `god` defines only the interface; the engine's `resolver` package implements it ([asset-system.md](asset-system.md#authored-data)).
