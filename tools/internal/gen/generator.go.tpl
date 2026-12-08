@@ -60,6 +60,12 @@ func init() {
 		},
 	})
 {{- end }}
+{{- range .Features }}
+	god.RegisterFeature({{ . }})
+{{- end }}
+{{- range .Presets }}
+	god.RegisterPreset({{ . }})
+{{- end }}
 }
 {{- range .Objects }}
 {{- $obj := . }}

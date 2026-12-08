@@ -56,6 +56,23 @@ func init() {
 			},
 		},
 	})
+	god.RegisterFeature(god.Feature{
+		Group:    "extmod",
+		Name:     "Placed",
+		Label:    "Placed",
+		Category: "Scene",
+		Components: []god.FeatureComponent{
+			{Component: "extmod.Pos", Init: []byte("{\"X\":1}")},
+			{Component: "Transform", Init: []byte("{\"Scale\":{\"X\":2}}")},
+		},
+	})
+	god.RegisterPreset(god.Preset{
+		Group:    "extmod",
+		Name:     "Marker",
+		Label:    "Marker",
+		Base:     "Object",
+		Features: []string{"extmod.Placed"},
+	})
 }
 
 // NewThingView returns a ThingView bound to world. Create it once

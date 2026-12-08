@@ -1,6 +1,8 @@
 package goddoc
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -193,6 +195,7 @@ func renderMarkdown(doc *document) string {
 		for _, c := range doc.Components {
 			mdComponent(w, c, 3)
 		}
+		mdFeatures(w, doc, 2)
 	}}})[""]
 }
 
@@ -200,6 +203,7 @@ func renderMarkdown(doc *document) string {
 const (
 	splitIndex      = "index.md"
 	splitComponents = "components.md"
+	splitFeatures   = "features.md"
 )
 
 // groupFileName is the file holding the objects of a group in split output.
@@ -242,6 +246,9 @@ func renderMarkdownSplit(doc *document) map[string]string {
 				mdComponent(w, c, 2)
 			}
 		}},
+	}
+	if len(doc.Features) > 0 || len(doc.Presets) > 0 {
+		files = append(files, mdFile{splitFeatures, func(w *mdWriter) { mdFeatures(w, doc, 1) }})
 	}
 	for _, g := range doc.Groups {
 		files = append(files, mdFile{groupFileName(g.Name), func(w *mdWriter) {
@@ -321,4 +328,57 @@ func runtimeNote(r fieldRow) string {
 		return " *(runtime)*"
 	}
 	return ""
+}
+
+// mdFeatures writes the editor features and presets, if there are any:
+// what an editor turns on as one, and what it starts new objects from.
+func mdFeatures(w *mdWriter, doc *document, level int) {
+	if len(doc.Features) > 0 {
+		w.heading(level, "Features", nil)
+		w.para("What an editor turns on and off as one. Editor data only: files and code name components, never features.")
+		for _, f := range doc.Features {
+			w.heading(level+1, f.Key(), nil)
+			w.para(f.Doc)
+			var facts []string
+			facts = append(facts, "Label: "+f.Label)
+			if f.Category != "" {
+				facts = append(facts, "category: "+f.Category)
+			}
+			if f.OneOf != "" {
+				facts = append(facts, "one of: "+f.OneOf)
+			}
+			if len(f.Requires) > 0 {
+				facts = append(facts, "requires: "+strings.Join(f.Requires, ", "))
+			}
+			w.para(strings.Join(facts, "; ") + ".")
+			w.table([]string{"Component", "Starts with"}, featureRows(f.Components))
+		}
+	}
+	if len(doc.Presets) > 0 {
+		w.heading(level, "Presets", nil)
+		w.para("Starting points an editor offers for new objects and prefabs.")
+		for _, p := range doc.Presets {
+			w.heading(level+1, p.Key(), nil)
+			w.para(p.Doc)
+			w.para("Label: " + p.Label + "; base: " + p.Base + "; features: " + strings.Join(p.Features, ", ") + ".")
+			if len(p.Components) > 0 {
+				w.table([]string{"Component", "Starts with"}, featureRows(p.Components))
+			}
+		}
+	}
+}
+
+func featureRows(comps []god.FeatureComponent) [][]string {
+	var rows [][]string
+	for _, c := range comps {
+		init := ""
+		if len(c.Init) > 0 {
+			var b bytes.Buffer
+			if json.Compact(&b, c.Init) == nil {
+				init = "`" + b.String() + "`"
+			}
+		}
+		rows = append(rows, []string{"`" + c.Component + "`", init})
+	}
+	return rows
 }

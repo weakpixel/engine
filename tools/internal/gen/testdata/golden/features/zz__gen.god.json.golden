@@ -4,6 +4,50 @@
   "package": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features",
   "components": [
     {
+      "name": "Body",
+      "doc": "Body is moved by physics.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Body",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Drag": {
+            "type": "object",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            }
+          },
+          "Kind": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "Dynamic"
+              },
+              {
+                "value": 1,
+                "name": "Kinematic"
+              }
+            ]
+          },
+          "Mass": {
+            "type": "number",
+            "format": "float",
+            "default": 1
+          }
+        }
+      }
+    },
+    {
       "name": "Pos",
       "doc": "Pos is where an entity is.",
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Pos",
@@ -47,6 +91,24 @@
         }
       },
       "internal": true
+    },
+    {
+      "name": "Velocity",
+      "doc": "Velocity is a speed.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Velocity",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "X": {
+            "type": "number",
+            "format": "float"
+          },
+          "Y": {
+            "type": "number",
+            "format": "float"
+          }
+        }
+      }
     }
   ],
   "objects": [
@@ -82,6 +144,91 @@
           "component": "Touch",
           "field": "Touch",
           "optional": true
+        }
+      ]
+    }
+  ],
+  "features": [
+    {
+      "name": "Drawn",
+      "label": "Sprite",
+      "category": "Look",
+      "doc": "Drawn shows a sprite.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Drawn",
+      "components": [
+        {
+          "component": "Sprite"
+        }
+      ]
+    },
+    {
+      "name": "DynamicBody",
+      "label": "Dynamic body",
+      "category": "Physics",
+      "doc": "DynamicBody is pushed around by physics.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.DynamicFeature",
+      "oneOf": "Movement",
+      "requires": [
+        "Drawn"
+      ],
+      "components": [
+        {
+          "component": "Body",
+          "init": {
+            "Kind": 0
+          }
+        },
+        {
+          "component": "Velocity"
+        },
+        {
+          "component": "Touch"
+        }
+      ]
+    },
+    {
+      "name": "KinematicBody",
+      "label": "Kinematic body",
+      "category": "Physics",
+      "doc": "KinematicBody moves by its velocity only.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.KinematicBody",
+      "oneOf": "Movement",
+      "requires": [
+        "Drawn"
+      ],
+      "components": [
+        {
+          "component": "Body",
+          "init": {
+            "Drag": {
+              "X": 0.5
+            },
+            "Kind": 1
+          }
+        },
+        {
+          "component": "Velocity"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Crate",
+      "label": "Crate",
+      "doc": "Crate is a heavy box.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Crate",
+      "base": "Thing",
+      "features": [
+        "DynamicBody",
+        "Drawn"
+      ],
+      "components": [
+        {
+          "component": "Body",
+          "init": {
+            "Mass": 4
+          }
         }
       ]
     }

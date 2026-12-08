@@ -15,3 +15,21 @@ type Thing struct {
 	// +game:component
 	Transform *gfx.Transform
 }
+
+// Placed is an editor feature over a local and an engine component: its
+// generated registration must compile from another module too.
+// +game:feature:label="Placed",category=Scene
+type Placed struct {
+	// +game:component
+	// +game:init:X=1
+	Pos *Pos
+	// +game:component
+	// +game:init:Scale.X=2
+	Transform *gfx.Transform
+}
+
+// Marker is a preset that turns Placed on.
+// +game:preset:label="Marker",base=Object
+type Marker struct {
+	Placed
+}

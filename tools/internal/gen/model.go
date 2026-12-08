@@ -54,6 +54,8 @@ type Package struct {
 	Pkg        *packages.Package
 	Objects    []*Object
 	Registered []*types.Named // +game:component types declared in this package
+	Features   []*Feature     // +game:feature types, sorted by name
+	Presets    []*Feature     // +game:preset types, sorted by name
 
 	// Components holds the schema of every component type used by the package
 	// (registered or used by an object, including foreign ones), keyed by

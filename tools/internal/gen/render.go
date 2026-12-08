@@ -86,6 +86,8 @@ type tplFile struct {
 	Imports           []tplImport
 	Components        []tplComp
 	Objects           []tplObject
+	Features          []string // god.Feature literals, for RegisterFeature
+	Presets           []string // god.Preset literals, for RegisterPreset
 }
 
 // aliases allocates one import alias per package for a generated file.
@@ -123,7 +125,7 @@ func (a *aliases) qualify(pkg *types.Package) string {
 
 // render produces the generated file for pkg, or nil if there is nothing to generate.
 func render(pkg *Package) ([]byte, error) {
-	if len(pkg.Objects) == 0 && len(pkg.Registered) == 0 {
+	if pkg.empty() {
 		return nil, nil
 	}
 	al := newAliases(pkg.Pkg.PkgPath)
@@ -188,6 +190,12 @@ func render(pkg *Package) ([]byte, error) {
 
 	for _, obj := range pkg.Objects {
 		file.Objects = append(file.Objects, renderObject(obj, pkg, typeString, schemaVars))
+	}
+	for _, f := range pkg.Features {
+		file.Features = append(file.Features, featureLiteral(godFeature(f, false)))
+	}
+	for _, f := range pkg.Presets {
+		file.Presets = append(file.Presets, presetLiteral(godPreset(f, false)))
 	}
 	file.Imports = slices.Clone(al.order)
 	sort.Slice(file.Imports, func(i, j int) bool { return file.Imports[i].Path < file.Imports[j].Path })
@@ -321,12 +329,14 @@ type godFile struct {
 	Package    string                `json:"package"`
 	Components []god.ComponentSchema `json:"components"`
 	Objects    []god.Schema          `json:"objects"`
+	Features   []god.Feature         `json:"features,omitempty"`
+	Presets    []god.Preset          `json:"presets,omitempty"`
 }
 
 // renderJSON produces the Game Object Definition of pkg, or nil if there is
 // nothing to generate.
 func renderJSON(pkg *Package) ([]byte, error) {
-	if len(pkg.Objects) == 0 && len(pkg.Registered) == 0 {
+	if pkg.empty() {
 		return nil, nil
 	}
 	file := godFile{
@@ -357,6 +367,12 @@ func renderJSON(pkg *Package) ([]byte, error) {
 		}
 		file.Objects = append(file.Objects, schema)
 	}
+	for _, f := range pkg.Features {
+		file.Features = append(file.Features, godFeature(f, true))
+	}
+	for _, f := range pkg.Presets {
+		file.Presets = append(file.Presets, godPreset(f, true))
+	}
 	data, err := json.MarshalIndent(file, "", "  ")
 	if err != nil {
 		return nil, err
@@ -376,4 +392,63 @@ func schemaLiteral(schema *god.TypeSchema) string {
 		return strconv.Quote(string(data))
 	}
 	return "`" + string(data) + "`"
+}
+
+// empty reports whether pkg declares nothing to generate.
+func (pkg *Package) empty() bool {
+	return len(pkg.Objects) == 0 && len(pkg.Registered) == 0 && len(pkg.Features) == 0 && len(pkg.Presets) == 0
+}
+
+// featureLiteral renders f as a Go composite literal of god.Feature.
+func featureLiteral(f god.Feature) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "god.Feature{\n\t\tGroup: %q,\n\t\tName: %q,\n\t\tLabel: %q,\n", f.Group, f.Name, f.Label)
+	if f.Category != "" {
+		fmt.Fprintf(&b, "\t\tCategory: %q,\n", f.Category)
+	}
+	if f.OneOf != "" {
+		fmt.Fprintf(&b, "\t\tOneOf: %q,\n", f.OneOf)
+	}
+	if len(f.Requires) > 0 {
+		fmt.Fprintf(&b, "\t\tRequires: %s,\n", stringsLiteral(f.Requires))
+	}
+	fmt.Fprintf(&b, "\t\tComponents: %s,\n\t}", featureCompsLiteral(f.Components))
+	return b.String()
+}
+
+// presetLiteral renders p as a Go composite literal of god.Preset.
+func presetLiteral(p god.Preset) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "god.Preset{\n\t\tGroup: %q,\n\t\tName: %q,\n\t\tLabel: %q,\n", p.Group, p.Name, p.Label)
+	if p.Category != "" {
+		fmt.Fprintf(&b, "\t\tCategory: %q,\n", p.Category)
+	}
+	fmt.Fprintf(&b, "\t\tBase: %q,\n\t\tFeatures: %s,\n", p.Base, stringsLiteral(p.Features))
+	if len(p.Components) > 0 {
+		fmt.Fprintf(&b, "\t\tComponents: %s,\n", featureCompsLiteral(p.Components))
+	}
+	b.WriteString("\t}")
+	return b.String()
+}
+
+func stringsLiteral(list []string) string {
+	q := make([]string, len(list))
+	for i, s := range list {
+		q[i] = strconv.Quote(s)
+	}
+	return "[]string{" + strings.Join(q, ", ") + "}"
+}
+
+func featureCompsLiteral(comps []god.FeatureComponent) string {
+	var b strings.Builder
+	b.WriteString("[]god.FeatureComponent{\n")
+	for _, c := range comps {
+		fmt.Fprintf(&b, "\t\t\t{Component: %q", c.Component)
+		if len(c.Init) > 0 {
+			fmt.Fprintf(&b, ", Init: []byte(%s)", strconv.Quote(string(c.Init)))
+		}
+		b.WriteString("},\n")
+	}
+	b.WriteString("\t\t}")
+	return b.String()
 }

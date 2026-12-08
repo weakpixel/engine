@@ -10,39 +10,59 @@ import (
 )
 
 var (
-	CID_Pos    = ecs.RegisterComp[Pos]()
-	CID_Sprite = ecs.RegisterComp[Sprite]()
-	CID_Touch  = ecs.RegisterComp[Touch]()
+	CID_Body     = ecs.RegisterComp[Body]()
+	CID_Pos      = ecs.RegisterComp[Pos]()
+	CID_Sprite   = ecs.RegisterComp[Sprite]()
+	CID_Touch    = ecs.RegisterComp[Touch]()
+	CID_Velocity = ecs.RegisterComp[Velocity]()
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"Drag":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Kind":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"Dynamic"},{"value":1,"name":"Kinematic"}]},"Mass":{"type":"number","format":"float","default":1}}}`)
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "",
+		Name:      "Body",
+		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Body",
+		RuntimeID: CID_Body,
+		Schema:    s0,
+		Decode:    god.DecodeFunc[Body](),
+	})
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Pos",
 		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Pos",
 		RuntimeID: CID_Pos,
-		Schema:    s0,
+		Schema:    s1,
 		Decode:    god.DecodeFunc[Pos](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Image":{"type":"string"}}}`)
+	s2 := god.MustParseSchema(`{"type":"object","properties":{"Image":{"type":"string"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Sprite",
 		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Sprite",
 		RuntimeID: CID_Sprite,
-		Schema:    s1,
+		Schema:    s2,
 		Decode:    god.DecodeFunc[Sprite](),
 	})
-	s2 := god.MustParseSchema(`{"type":"object","properties":{"Ground":{"type":"boolean"}}}`)
+	s3 := god.MustParseSchema(`{"type":"object","properties":{"Ground":{"type":"boolean"}}}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Touch",
 		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Touch",
 		Internal:  true,
 		RuntimeID: CID_Touch,
-		Schema:    s2,
+		Schema:    s3,
 		Decode:    god.DecodeFunc[Touch](),
+	})
+	s4 := god.MustParseSchema(`{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}`)
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "",
+		Name:      "Velocity",
+		GoType:    "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Velocity",
+		RuntimeID: CID_Velocity,
+		Schema:    s4,
+		Decode:    god.DecodeFunc[Velocity](),
 	})
 	god.RegisterSchema(god.Schema{
 		SchemaMeta: god.SchemaMeta{Group: "", Class: "Thing"},
@@ -54,7 +74,7 @@ func init() {
 				Name:      "Pos",
 				Field:     "Pos",
 				RuntimeID: CID_Pos,
-				Schema:    s0,
+				Schema:    s1,
 				Decode:    god.DecodeFunc[Pos](),
 			},
 		},
@@ -68,7 +88,7 @@ func init() {
 				Name:      "Pos",
 				Field:     "Pos",
 				RuntimeID: CID_Pos,
-				Schema:    s0,
+				Schema:    s1,
 				Decode:    god.DecodeFunc[Pos](),
 			},
 			{
@@ -76,7 +96,7 @@ func init() {
 				Name:      "Sprite",
 				Field:     "Sprite",
 				RuntimeID: CID_Sprite,
-				Schema:    s1,
+				Schema:    s2,
 				Decode:    god.DecodeFunc[Sprite](),
 			},
 			{
@@ -85,9 +105,53 @@ func init() {
 				Field:     "Touch",
 				Optional:  true,
 				RuntimeID: CID_Touch,
-				Schema:    s2,
+				Schema:    s3,
 				Decode:    god.DecodeFunc[Touch](),
 			},
+		},
+	})
+	god.RegisterFeature(god.Feature{
+		Group:    "",
+		Name:     "Drawn",
+		Label:    "Sprite",
+		Category: "Look",
+		Components: []god.FeatureComponent{
+			{Component: "Sprite"},
+		},
+	})
+	god.RegisterFeature(god.Feature{
+		Group:    "",
+		Name:     "DynamicBody",
+		Label:    "Dynamic body",
+		Category: "Physics",
+		OneOf:    "Movement",
+		Requires: []string{"Drawn"},
+		Components: []god.FeatureComponent{
+			{Component: "Body", Init: []byte("{\"Kind\":0}")},
+			{Component: "Velocity"},
+			{Component: "Touch"},
+		},
+	})
+	god.RegisterFeature(god.Feature{
+		Group:    "",
+		Name:     "KinematicBody",
+		Label:    "Kinematic body",
+		Category: "Physics",
+		OneOf:    "Movement",
+		Requires: []string{"Drawn"},
+		Components: []god.FeatureComponent{
+			{Component: "Body", Init: []byte("{\"Drag\":{\"X\":0.5},\"Kind\":1}")},
+			{Component: "Velocity"},
+		},
+	})
+	god.RegisterPreset(god.Preset{
+		Group:    "",
+		Name:     "Crate",
+		Label:    "Crate",
+		Base:     "Thing",
+		Features: []string{"DynamicBody", "Drawn"},
+		Components: []god.FeatureComponent{
+			{Component: "Body", Init: []byte("{\"Mass\":4}")},
 		},
 	})
 }

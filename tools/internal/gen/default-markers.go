@@ -22,6 +22,17 @@ type defaultSetting struct {
 	pos   token.Pos
 	path  string
 	value string
+	// mark is the marker named in diagnostics: +game:default, or
+	// +game:init for the start values of a feature (feature-markers.go).
+	mark string
+}
+
+// marker returns the marker named in d's diagnostics.
+func (d defaultSetting) marker() string {
+	if d.mark == "" {
+		return markDefault
+	}
+	return d.mark
 }
 
 // defaultSettings collects the values of a field's +game:default lines, in
@@ -39,7 +50,7 @@ func (s *schemaBuilder) defaultSettings(label string, lines []marker.Marker) []d
 	}
 	out := make([]defaultSetting, len(settings))
 	for i, d := range settings {
-		out[i] = defaultSetting{d.Pos, d.Path, d.Value}
+		out[i] = defaultSetting{pos: d.Pos, path: d.Path, value: d.Value}
 	}
 	return out
 }
@@ -207,7 +218,7 @@ func findJSONField(st *types.Struct, name string) (f *types.Var, jsonName string
 // slice or array of scalars written as a list.
 func (s *schemaBuilder) defaultValue(d defaultSetting, label string, t types.Type, sch *god.TypeSchema, text string) (json.RawMessage, bool) {
 	fail := func(format string, args ...any) (json.RawMessage, bool) {
-		s.errorf(d.pos, "%s: +%s%s: %s", label, markDefault, pathSuffix(d.path), fmt.Sprintf(format, args...))
+		s.errorf(d.pos, "%s: +%s%s: %s", label, d.marker(), pathSuffix(d.path), fmt.Sprintf(format, args...))
 		return nil, false
 	}
 	var raw json.RawMessage
@@ -239,7 +250,7 @@ func (s *schemaBuilder) defaultValue(d defaultSetting, label string, t types.Typ
 		}
 		raw = json.RawMessage("[" + strings.Join(outs, ",") + "]")
 	default:
-		return fail("%s needs its fields set by path (+%s:name=value)", kindName(t), markDefault)
+		return fail("%s needs its fields set by path (+%s:name=value)", kindName(t), d.marker())
 	}
 	if err := sch.Validate(raw); err != nil {
 		return fail("%s", trimPath(err))

@@ -131,5 +131,44 @@
         }
       ]
     }
+  ],
+  "features": [
+    {
+      "group": "extmod",
+      "name": "Placed",
+      "label": "Placed",
+      "category": "Scene",
+      "doc": "Placed is an editor feature over a local and an engine component: its\ngenerated registration must compile from another module too.",
+      "goType": "extmod.Placed",
+      "components": [
+        {
+          "component": "extmod.Pos",
+          "init": {
+            "X": 1
+          }
+        },
+        {
+          "component": "Transform",
+          "init": {
+            "Scale": {
+              "X": 2
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "group": "extmod",
+      "name": "Marker",
+      "label": "Marker",
+      "doc": "Marker is a preset that turns Placed on.",
+      "goType": "extmod.Marker",
+      "base": "Object",
+      "features": [
+        "extmod.Placed"
+      ]
+    }
   ]
 }

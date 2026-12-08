@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
 	"slices"
@@ -28,6 +29,8 @@ type document struct {
 	Title      string
 	Groups     []*group     // sorted by name
 	Components []*component // sorted by key
+	Features   []god.Feature
+	Presets    []god.Preset // both sorted by key
 }
 
 // group is the set of objects sharing a group name.
@@ -98,6 +101,8 @@ type godFile struct {
 	Package    string                `json:"package,omitempty"`
 	Components []god.ComponentSchema `json:"components"`
 	Objects    []god.Schema          `json:"objects"`
+	Features   []god.Feature         `json:"features,omitempty"`
+	Presets    []god.Preset          `json:"presets,omitempty"`
 }
 
 // key identifies the object: its class, or "group.class".
@@ -169,10 +174,58 @@ func loadDocument(title string, files []string) (*document, error) {
 			objects[o.key()] = o
 		}
 	}
+	features := map[string]god.Feature{}
+	presets := map[string]god.Preset{}
+	featureSrc, presetSrc := map[string]string{}, map[string]string{}
+	for i, f := range loaded {
+		for _, ft := range f.Features {
+			key := ft.Key()
+			if prev, ok := features[key]; ok {
+				if !sameDefinition(prev, ft) {
+					errs = append(errs, fmt.Errorf("%s: feature %s differs from the one in %s", sources[i], key, featureSrc[key]))
+				}
+				continue
+			}
+			features[key], featureSrc[key] = ft, sources[i]
+		}
+		for _, pr := range f.Presets {
+			key := pr.Key()
+			if prev, ok := presets[key]; ok {
+				if !sameDefinition(prev, pr) {
+					errs = append(errs, fmt.Errorf("%s: preset %s differs from the one in %s", sources[i], key, presetSrc[key]))
+				}
+				continue
+			}
+			presets[key], presetSrc[key] = pr, sources[i]
+		}
+	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
-	return buildDocument(title, objects, comps), nil
+	doc := buildDocument(title, objects, comps)
+	for _, k := range slices.Sorted(maps.Keys(features)) {
+		doc.Features = append(doc.Features, features[k])
+	}
+	for _, k := range slices.Sorted(maps.Keys(presets)) {
+		doc.Presets = append(doc.Presets, presets[k])
+	}
+	return doc, nil
+}
+
+// sameDefinition compares two features or two presets, ignoring their
+// documentation (doc, goType) and the formatting of their init JSON.
+func sameDefinition(a, b any) bool {
+	return reflect.DeepEqual(definitionShape(a), definitionShape(b))
+}
+
+// definitionShape is v as generic JSON without "doc" and "goType".
+func definitionShape(v any) any {
+	data, _ := json.Marshal(v)
+	var m map[string]any
+	_ = json.Unmarshal(data, &m)
+	delete(m, "doc")
+	delete(m, "goType")
+	return m
 }
 
 // sameComponent compares two definitions of a component type, ignoring
@@ -232,7 +285,7 @@ func buildDocument(title string, objects map[string]*object, comps map[string]*c
 // merged returns the merged GOD of doc (--format god): every component and
 // object once, sorted by key, with documentation.
 func (doc *document) merged() godFile {
-	f := godFile{Version: supportedVersion, Generator: generatorName, Components: []god.ComponentSchema{}, Objects: []god.Schema{}}
+	f := godFile{Version: supportedVersion, Generator: generatorName, Components: []god.ComponentSchema{}, Objects: []god.Schema{}, Features: doc.Features, Presets: doc.Presets}
 	for _, c := range doc.Components {
 		f.Components = append(f.Components, c.def)
 	}
