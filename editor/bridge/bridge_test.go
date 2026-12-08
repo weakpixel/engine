@@ -582,3 +582,29 @@ func TestObjectsMessageHasParts(t *testing.T) {
 		t.Fatalf("objects %v", last)
 	}
 }
+
+func TestReadyCarriesFeaturesAndPresets(t *testing.T) {
+	god.RegisterFeature(god.Feature{Name: "BridgeTestPlaced", Label: "Placed", Components: []god.FeatureComponent{{Component: "Transform"}}})
+	god.RegisterPreset(god.Preset{Name: "BridgeTestMarker", Label: "Marker", Base: "Visual", Features: []string{"BridgeTestPlaced"}})
+	f := newFixture(t)
+	f.recv(documentMsg())
+
+	ready := f.host.take("ready")
+	if len(ready) != 1 {
+		t.Fatalf("ready = %v", ready)
+	}
+	has := func(field, name string) bool {
+		for _, v := range ready[0][field].([]any) {
+			if v.(map[string]any)["name"] == name {
+				return true
+			}
+		}
+		return false
+	}
+	if !has("features", "BridgeTestPlaced") {
+		t.Errorf("features %v lack BridgeTestPlaced", ready[0]["features"])
+	}
+	if !has("presets", "BridgeTestMarker") {
+		t.Errorf("presets %v lack BridgeTestMarker", ready[0]["presets"])
+	}
+}

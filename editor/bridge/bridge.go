@@ -91,7 +91,15 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 		// The host owns the files: every capture goes to it.
 		shotproto.Sink(e, func(a shotproto.Answer) { b.send(a) })
 		b.installScripts()
-		b.send(readyMsg{Type: "ready", Version: Version, Schemas: slices.Collect(god.Schemas()), Components: slices.Collect(god.Components()), AssetKinds: AssetKinds})
+		b.send(readyMsg{
+			Type:       "ready",
+			Version:    Version,
+			Schemas:    slices.Collect(god.Schemas()),
+			Components: slices.Collect(god.Components()),
+			AssetKinds: AssetKinds,
+			Features:   nonNil(slices.Collect(god.Features())),
+			Presets:    nonNil(slices.Collect(god.Presets())),
+		})
 		for _, err := range b.early {
 			b.sendError(err)
 		}
@@ -387,4 +395,13 @@ func (b *Bridge) send(v any) {
 		panic("bridge: " + err.Error()) // every message type marshals
 	}
 	b.t.Send(data)
+}
+
+// nonNil returns s, or an empty slice for nil, so "ready" always carries
+// a JSON array.
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
 }

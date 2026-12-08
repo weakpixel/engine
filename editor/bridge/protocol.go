@@ -146,6 +146,10 @@ type readyMsg struct {
 	// any of them, not only its class's.
 	Components []god.ComponentSchema `json:"components"`
 	AssetKinds map[string]string     `json:"assetKinds"`
+	// Features and Presets are the registered editor features and presets
+	// (see god.Feature), sorted by key; empty when the build declares none.
+	Features []god.Feature `json:"features"`
+	Presets  []god.Preset  `json:"presets"`
 }
 
 // appliedMsg answers every "document" and "open": Error is "" when it was applied. A
