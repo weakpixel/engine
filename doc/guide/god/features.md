@@ -128,6 +128,7 @@ A package's GOD file lists its features and presets next to `components[]` and `
 | `LookupFeature(key)` | One feature by key. |
 | `FeatureStates(class, components)` | Each feature's `On` and `Locked` state for an object, from its components as files hold them. |
 | `ToggleFeature(class, components, key, on)` | What turning a feature on or off does, as a `FeatureChange` a host applies as one edit. |
+| `FeatureCatalog{Features, Required, Schema}` with `States` and `Toggle` | The same rules over a catalog a host holds itself, such as an editor that reads the game's `ready` message in another process; `RegisteredFeatures()` is the catalog of the registries. |
 
 A feature is **on** when the object holds all its components and its selector fields match.
 Of a `oneOf` group at most one is on: the one with the most components, then the first by key.

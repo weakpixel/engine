@@ -119,3 +119,81 @@ func mapString(m map[string]json.RawMessage) string {
 	out, _ := json.Marshal(m)
 	return string(out)
 }
+
+// TestFeatureCatalogFixture runs the fixture's cases through a catalog
+// built from the file itself, not from the registries, as an editor builds
+// one from a game's ready message.
+func TestFeatureCatalogFixture(t *testing.T) {
+	data, err := os.ReadFile("testdata/features.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Components []ComponentSchema `json:"components"`
+		Objects    []Schema          `json:"objects"`
+		Features   []Feature         `json:"features"`
+		Cases      []featureCase     `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	cat := FeatureCatalog{
+		Features: f.Features,
+		Required: func(class string) []string {
+			var out []string
+			for _, o := range f.Objects {
+				if ComponentKey(o.Group, o.Class) != class {
+					continue
+				}
+				for _, c := range o.Components {
+					if !c.Optional {
+						out = append(out, c.Key())
+					}
+				}
+			}
+			return out
+		},
+		Schema: func(key string) *TypeSchema {
+			for _, c := range f.Components {
+				if c.Key() == key {
+					return c.Schema
+				}
+			}
+			return nil
+		},
+	}
+	for _, tc := range f.Cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			if tc.Toggle == nil {
+				var on, locked []string
+				for _, st := range cat.States(tc.Class, tc.Components) {
+					if st.On {
+						on = append(on, st.Key)
+					}
+					if st.Locked {
+						locked = append(locked, st.Key)
+					}
+				}
+				checkKeys(t, "on", on, tc.On)
+				checkKeys(t, "locked", locked, tc.Locked)
+				return
+			}
+			ch, err := cat.Toggle(tc.Class, tc.Components, tc.Toggle.Feature, tc.Toggle.On)
+			if tc.Error != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.Error) {
+					t.Fatalf("error = %v, want %q", err, tc.Error)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkJSONMap(t, "add", ch.Add, tc.Add)
+			checkJSONMap(t, "set", ch.Set, tc.Set)
+			checkKeys(t, "remove", ch.Remove, tc.Remove)
+			checkKeys(t, "edited", ch.Edited, tc.Edited)
+			checkKeys(t, "turnedOn", ch.On, tc.TurnedOn)
+			checkKeys(t, "turnedOff", ch.Off, tc.TurnedOff)
+		})
+	}
+}

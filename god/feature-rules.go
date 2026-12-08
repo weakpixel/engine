@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 )
 
 // FeatureState is how a registered [Feature] stands on one object.
@@ -49,6 +50,7 @@ var errFeature = errors.New("god: feature")
 // [Features]) for an object of class (its key, Name or "group.Name") that
 // holds components (keyed by component key; a JSON null counts as absent,
 // as in a prefab override that removes a component), in key order.
+// It is [FeatureCatalog.States] over the registries ([RegisteredFeatures]).
 //
 // A feature is on when the object holds all its components and every
 // selector field has the feature's value. A selector is a top-level field
@@ -60,21 +62,12 @@ var errFeature = errors.New("god: feature")
 //
 // Not for per-tick paths: it parses component values.
 func FeatureStates(class string, components map[string]json.RawMessage) []FeatureState {
-	idx := newFeatureIndex()
-	present := presentComponents(components)
-	on := idx.onSet(present, components)
-	required := classRequired(class)
-	out := make([]FeatureState, 0, len(idx.list))
-	for _, f := range idx.list {
-		st := FeatureState{Key: f.Key(), On: on[f.Key()]}
-		st.Locked = st.On && len(f.Components) > 0 && allIn(f.Components, required)
-		out = append(out, st)
-	}
-	return out
+	return RegisteredFeatures().States(class, components)
 }
 
 // ToggleFeature returns what turning the feature key on (on true) or off
 // does to an object of class holding components (as for [FeatureStates]).
+// It is [FeatureCatalog.Toggle] over the registries ([RegisteredFeatures]).
 //
 // Turning a feature on adds its missing components with their start
 // values, sets its selector fields on components the object keeps, turns
@@ -88,14 +81,66 @@ func FeatureStates(class string, components map[string]json.RawMessage) []Featur
 // It returns an error for an unknown feature and for turning off a locked
 // one (see [FeatureState]). Not for per-tick paths.
 func ToggleFeature(class string, components map[string]json.RawMessage, key string, on bool) (FeatureChange, error) {
-	idx := newFeatureIndex()
+	return RegisteredFeatures().Toggle(class, components, key, on)
+}
+
+// FeatureCatalog is what the feature rules read: the features, the
+// required components of a class and the schema of a component type. A
+// host that holds a game's catalog outside this process's registries (an
+// editor that reads it from the game's ready message) builds one of its
+// own; [RegisteredFeatures] is the one of the registries.
+type FeatureCatalog struct {
+	// Features are the features, in any order.
+	Features []Feature
+	// Required returns the keys of the components class requires, nil for
+	// an unknown class. A nil func requires none.
+	Required func(class string) []string
+	// Schema returns the schema of the component type key, nil when
+	// unknown (its values are then compared as they are). A nil func knows
+	// none.
+	Schema func(key string) *TypeSchema
+}
+
+// RegisteredFeatures returns the catalog of the registries: the registered
+// features, the classes and component types registered or read as data
+// only ([RegisterDataOnly]). It reads the registries when its funcs run.
+func RegisteredFeatures() FeatureCatalog {
+	return FeatureCatalog{
+		Features: slices.Collect(Features()),
+		Required: func(class string) []string { return slices.Sorted(maps.Keys(classRequired(class))) },
+		Schema:   componentTypeSchema,
+	}
+}
+
+// States returns the state of every feature of the catalog for an object
+// of class holding components, in key order, by the rules of
+// [FeatureStates].
+func (fc FeatureCatalog) States(class string, components map[string]json.RawMessage) []FeatureState {
+	idx := fc.index()
+	present := presentComponents(components)
+	on := idx.onSet(present, components)
+	required := idx.required(class)
+	out := make([]FeatureState, 0, len(idx.list))
+	for _, f := range idx.list {
+		st := FeatureState{Key: f.Key(), On: on[f.Key()]}
+		st.Locked = st.On && len(f.Components) > 0 && allIn(f.Components, required)
+		out = append(out, st)
+	}
+	return out
+}
+
+// Toggle returns what turning the feature key on or off does to an object
+// of class holding components, by the rules and with the errors of
+// [ToggleFeature].
+func (fc FeatureCatalog) Toggle(class string, components map[string]json.RawMessage, key string, on bool) (FeatureChange, error) {
+	idx := fc.index()
 	f, ok := idx.byKey[key]
 	if !ok {
 		return FeatureChange{}, fmt.Errorf("%w %q is not registered", errFeature, key)
 	}
 	present := presentComponents(components)
 	before := idx.onSet(present, components)
-	required := classRequired(class)
+	required := idx.required(class)
 	if before[key] == on {
 		return FeatureChange{}, nil
 	}
@@ -134,19 +179,40 @@ func ToggleFeature(class string, components map[string]json.RawMessage, key stri
 	return idx.change(before, after, present, components, required), nil
 }
 
-// featureIndex is a snapshot of the registered features for one call.
+// featureIndex is a catalog's features, sorted by key, for one call.
 type featureIndex struct {
-	list  []Feature
-	byKey map[string]Feature
+	list    []Feature
+	byKey   map[string]Feature
+	catalog FeatureCatalog
 }
 
-func newFeatureIndex() *featureIndex {
-	idx := &featureIndex{byKey: map[string]Feature{}}
-	for f := range Features() {
-		idx.list = append(idx.list, f)
+func (fc FeatureCatalog) index() *featureIndex {
+	idx := &featureIndex{byKey: map[string]Feature{}, catalog: fc}
+	idx.list = slices.Clone(fc.Features)
+	slices.SortFunc(idx.list, func(a, b Feature) int { return strings.Compare(a.Key(), b.Key()) })
+	for _, f := range idx.list {
 		idx.byKey[f.Key()] = f
 	}
 	return idx
+}
+
+// required returns the keys of the components class requires.
+func (idx *featureIndex) required(class string) map[string]bool {
+	out := map[string]bool{}
+	if idx.catalog.Required != nil {
+		for _, k := range idx.catalog.Required(class) {
+			out[k] = true
+		}
+	}
+	return out
+}
+
+// schema returns the schema of the component type key, or nil.
+func (idx *featureIndex) schema(key string) *TypeSchema {
+	if idx.catalog.Schema == nil {
+		return nil
+	}
+	return idx.catalog.Schema(key)
 }
 
 // group returns the features of f's OneOf group (f alone without one).
@@ -192,14 +258,14 @@ func (idx *featureIndex) selectors(f Feature, comp string) map[string]json.RawMe
 	var inits []map[string]json.RawMessage
 	for _, g := range idx.group(f) {
 		if fc, ok := findFeatureComponent(g, comp); ok {
-			inits = append(inits, filledInit(comp, fc.Init))
+			inits = append(inits, idx.filledInit(comp, fc.Init))
 		}
 	}
 	if len(inits) < 2 {
 		return nil
 	}
 	mine, _ := findFeatureComponent(f, comp)
-	own := filledInit(comp, mine.Init)
+	own := idx.filledInit(comp, mine.Init)
 	out := map[string]json.RawMessage{}
 	for _, init := range inits {
 		for k := range init {
@@ -259,7 +325,7 @@ func (idx *featureIndex) matches(f Feature, present map[string]bool, components 
 		if len(sel) == 0 {
 			continue
 		}
-		have := filledInit(fc.Component, components[fc.Component])
+		have := idx.filledInit(fc.Component, components[fc.Component])
 		for k, want := range sel {
 			if !sameJSON(have[k], want) {
 				return false
@@ -296,7 +362,7 @@ func (idx *featureIndex) change(before, after map[string]bool, present map[strin
 					continue
 				}
 				ch.Remove = append(ch.Remove, c)
-				if edited(c, components[c]) {
+				if idx.edited(c, components[c]) {
 					ch.Edited = append(ch.Edited, c)
 				}
 			}
@@ -327,7 +393,7 @@ func (idx *featureIndex) addOrSelect(ch *FeatureChange, f Feature, fc FeatureCom
 		// selector of the one that has it wins over the other's defaults.
 		value = mergeRaw(prev, value)
 	}
-	ch.Add[c] = prunedValue(c, value)
+	ch.Add[c] = idx.prunedValue(c, value)
 }
 
 // presentComponents returns the keys of components that are not null.
@@ -394,11 +460,11 @@ func componentTypeSchema(key string) *TypeSchema {
 
 // filledInit returns the top-level fields of value (an object, or empty)
 // with the component's defaults filled in.
-func filledInit(comp string, value json.RawMessage) map[string]json.RawMessage {
+func (idx *featureIndex) filledInit(comp string, value json.RawMessage) map[string]json.RawMessage {
 	if len(value) == 0 || bytesIsNull(value) {
 		value = json.RawMessage(`{}`)
 	}
-	if s := componentTypeSchema(comp); s != nil {
+	if s := idx.schema(comp); s != nil {
 		if filled, err := s.Fill(value); err == nil {
 			value = filled
 		}
@@ -410,8 +476,8 @@ func filledInit(comp string, value json.RawMessage) map[string]json.RawMessage {
 
 // prunedValue is value without the fields equal to the component's
 // defaults.
-func prunedValue(comp string, value json.RawMessage) json.RawMessage {
-	if s := componentTypeSchema(comp); s != nil {
+func (idx *featureIndex) prunedValue(comp string, value json.RawMessage) json.RawMessage {
+	if s := idx.schema(comp); s != nil {
 		if pruned, err := s.Prune(value); err == nil {
 			return pruned
 		}
@@ -420,8 +486,8 @@ func prunedValue(comp string, value json.RawMessage) json.RawMessage {
 }
 
 // edited reports whether value differs from the component's defaults.
-func edited(comp string, value json.RawMessage) bool {
-	p := prunedValue(comp, value)
+func (idx *featureIndex) edited(comp string, value json.RawMessage) bool {
+	p := idx.prunedValue(comp, value)
 	var m map[string]json.RawMessage
 	if json.Unmarshal(p, &m) == nil {
 		return len(m) > 0
