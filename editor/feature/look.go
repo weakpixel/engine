@@ -32,17 +32,10 @@ type Text struct {
 	Label *gfx.Label
 }
 
-// ScreenSprite draws an image in screen space (HUD, UI): the camera is
-// ignored.
-// +game:feature:label="Screen sprite",category=Look
-type ScreenSprite struct {
+// FixedToScreen draws the object's sprite, panel and text in screen space
+// (HUD, UI): the position is in screen pixels and the camera is ignored.
+// +game:feature:label="Fixed to screen",category=Look
+type FixedToScreen struct {
 	// +game:component
-	ScreenSprite *gfx.ScreenSprite
-}
-
-// ScreenPanel draws a nine-slice image in screen space.
-// +game:feature:label="Screen panel",category=Look
-type ScreenPanel struct {
-	// +game:component
-	ScreenNineSlice *gfx.ScreenNineSlice
+	ScreenSpace *gfx.ScreenSpace
 }

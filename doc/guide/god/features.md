@@ -90,7 +90,7 @@ A game or library declares its own in any package of its own.
 
 | Category | Features |
 |---|---|
-| Look | Sprite, Animation (requires Sprite), Panel, Text, Screen sprite, Screen panel |
+| Look | Sprite, Animation (requires Sprite), Panel, Text, Fixed to screen |
 | Physics | Collision, Surface |
 | Movement | Mover, Kinematic body, Dynamic body (one of Movement, each requires Collision), Driven by tweens (requires Kinematic body) |
 | Sound, Effects | Sound, Particles |

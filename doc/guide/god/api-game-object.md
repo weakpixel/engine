@@ -14,7 +14,7 @@ Markers are whole `//` comment lines.
 | --- | --- | --- |
 | `+game:object` | struct type | Generate a view for this struct. Accepts `:group=g,class=c` to override its [identity](game-object-definition.md#identity). |
 | `+game:component` | field | The field is a component. `*T` is read/write; `T` is a read-only value component. No arguments: the identity belongs to the type. |
-| `+game:component` | struct type | Register the type as a component (`CID_<Type>`, in the GOD and in `types.Components()`) even if no object uses it. A type defined from a struct of its own package (`type ScreenSprite Sprite`) is allowed too: it has the base's fields and their `+game:asset`, `+game:runtime` and `+game:default` markers. Accepts `:group=g,name=n` to set its [identity](game-object-definition.md#identity), the key `name` or `group.name` (defaults: the package's group, else none, and the Go type name). |
+| `+game:component` | struct type | Register the type as a component (`CID_<Type>`, in the GOD and in `types.Components()`) even if no object uses it. A type defined from a struct of its own package (`type HUDSprite Sprite`) is allowed too: it has the base's fields and their `+game:asset`, `+game:runtime` and `+game:default` markers. Accepts `:group=g,name=n` to set its [identity](game-object-definition.md#identity), the key `name` or `group.name` (defaults: the package's group, else none, and the Go type name). |
 | `+game:optional` | pointer field | The component may be absent. |
 | `+game:embed` | field | Flatten another `+game:object` into this one. |
 | `+game:asset:kind=k` | `json:"-"` field of a component struct | The field is an asset handle; in the schema and serialized GOD it is a key string (`format: "asset"`, `x-asset: k`). |

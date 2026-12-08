@@ -70,6 +70,15 @@ func init() {
 	})
 	god.RegisterFeature(god.Feature{
 		Group:    "",
+		Name:     "FixedToScreen",
+		Label:    "Fixed to screen",
+		Category: "Look",
+		Components: []god.FeatureComponent{
+			{Component: "ScreenSpace"},
+		},
+	})
+	god.RegisterFeature(god.Feature{
+		Group:    "",
 		Name:     "IgnoresTimeScale",
 		Label:    "Ignores time scale",
 		Category: "Scene",
@@ -136,24 +145,6 @@ func init() {
 		Category: "Rooms",
 		Components: []god.FeatureComponent{
 			{Component: "RoomExit"},
-		},
-	})
-	god.RegisterFeature(god.Feature{
-		Group:    "",
-		Name:     "ScreenPanel",
-		Label:    "Screen panel",
-		Category: "Look",
-		Components: []god.FeatureComponent{
-			{Component: "ScreenNineSlice"},
-		},
-	})
-	god.RegisterFeature(god.Feature{
-		Group:    "",
-		Name:     "ScreenSprite",
-		Label:    "Screen sprite",
-		Category: "Look",
-		Components: []god.FeatureComponent{
-			{Component: "ScreenSprite"},
 		},
 	})
 	god.RegisterFeature(god.Feature{
@@ -259,7 +250,7 @@ func init() {
 		Label:    "Dialogue box",
 		Category: "Speech",
 		Base:     "Object",
-		Features: []string{"Dialogue", "Text"},
+		Features: []string{"Dialogue", "Text", "FixedToScreen"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",
@@ -330,7 +321,7 @@ func init() {
 		Label:    "Talker",
 		Category: "Speech",
 		Base:     "Object",
-		Features: []string{"Voice", "Text"},
+		Features: []string{"Voice", "Text", "FixedToScreen"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",

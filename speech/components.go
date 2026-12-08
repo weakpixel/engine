@@ -30,7 +30,7 @@ type Speaker struct {
 }
 
 // Talker is a speaking text: a Label placed by a Transform, with a voice.
-// The Label is drawn in screen space, so Transform.Pos is in logical pixels.
+// The Label is drawn in the world; add a gfx.ScreenSpace for a HUD text.
 //
 // +game:object
 type Talker struct {
@@ -72,7 +72,8 @@ type DialogueBox struct {
 }
 
 // Box is a dialogue box: a Label placed by a Transform that plays a
-// dialogue file. The Label is drawn in screen space, so Transform.Pos is in
+// dialogue file. The Label is drawn in the world unless the entity has a
+// gfx.ScreenSpace (a HUD box), in which case Transform.Pos is in
 // logical pixels. Put a Panel behind it for a frame, and point
 // DialogueBox.Name at a Text for the speaker's name.
 //

@@ -3,8 +3,8 @@ package gfx
 // Transform and Sprite are authored as level data, so they are Game Object
 // components, and so are Animator, SoundEmitter and ParticleEmitter (standalone components,
 // see components.go).
-// Label is a component of the Text object. ScreenSprite and ScreenNineSlice
-// are standalone components too; DebugShape is runtime-only.
+// Label is a component of the Text object. ScreenSpace is a standalone
+// component too; DebugShape is runtime-only.
 
 // Object is the plain Game Object: a position and nothing else. It is the
 // base editors start new objects and prefabs from; features (a sprite,

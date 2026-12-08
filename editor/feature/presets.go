@@ -69,16 +69,18 @@ type Character struct {
 	Mover
 }
 
-// Talker is a text that speaks in a voice.
+// Talker is a text that speaks in a voice, fixed to the screen.
 // +game:preset:label="Talker",category=Speech,base=Object
 type Talker struct {
 	Voice
+	FixedToScreen
 }
 
-// DialogueBoxPreset is a text that plays a dialogue file.
+// DialogueBoxPreset is a text fixed to the screen that plays a dialogue file.
 // +game:preset:name=DialogueBox,label="Dialogue box",category=Speech,base=Object
 type DialogueBoxPreset struct {
 	Dialogue
+	FixedToScreen
 }
 
 // RoomExitPreset is an exit area.

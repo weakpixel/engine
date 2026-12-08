@@ -35,7 +35,7 @@
     },
     {
       "name": "Label",
-      "doc": "Label draws text at the entity's Transform in screen space.",
+      "doc": "Label draws text at the entity's Transform: in the world, or in screen\nspace when the entity has a ScreenSpace.",
       "goType": "github.com/weakpixel/engine/gfx.Label",
       "schema": {
         "type": "object",
@@ -202,7 +202,7 @@
   "objects": [
     {
       "class": "SpeechBox",
-      "doc": "Box is a dialogue box: a Label placed by a Transform that plays a\ndialogue file. The Label is drawn in screen space, so Transform.Pos is in\nlogical pixels. Put a Panel behind it for a frame, and point\nDialogueBox.Name at a Text for the speaker's name.",
+      "doc": "Box is a dialogue box: a Label placed by a Transform that plays a\ndialogue file. The Label is drawn in the world unless the entity has a\ngfx.ScreenSpace (a HUD box), in which case Transform.Pos is in\nlogical pixels. Put a Panel behind it for a frame, and point\nDialogueBox.Name at a Text for the speaker's name.",
       "goType": "github.com/weakpixel/engine/speech.Box",
       "components": [
         {
@@ -224,7 +224,7 @@
     },
     {
       "class": "Talker",
-      "doc": "Talker is a speaking text: a Label placed by a Transform, with a voice.\nThe Label is drawn in screen space, so Transform.Pos is in logical pixels.",
+      "doc": "Talker is a speaking text: a Label placed by a Transform, with a voice.\nThe Label is drawn in the world; add a gfx.ScreenSpace for a HUD text.",
       "goType": "github.com/weakpixel/engine/speech.Talker",
       "components": [
         {

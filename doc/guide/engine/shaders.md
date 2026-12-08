@@ -343,7 +343,7 @@ A shaded particle is one draw call, so a shaded emitter costs CPU in proportion 
 
 ## Text, panels and shapes
 
-`gfx.Label` and `gfx.NineSlice` (and so `ScreenNineSlice`) have `Shader` and `Params` like a sprite. An outlined title, a glowing button frame or a dissolving dialog box use the same shaders as sprites:
+`gfx.Label` and `gfx.NineSlice` have `Shader` and `Params` like a sprite. An outlined title, a glowing button frame or a dissolving dialog box use the same shaders as sprites:
 
 ```go
 outline := render.LoadShader(sc, "fx/outline.kage")

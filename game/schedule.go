@@ -155,8 +155,6 @@ func (e *Engine) buildSchedule() {
 		extract.NewSpriteExtract(w),
 		extract.NewNineSliceExtract(w),
 		particles.NewExtract(w, particleSys),
-		extract.NewScreenSpriteExtract(w),
-		extract.NewScreenNineSliceExtract(w),
 		extract.NewLabelExtract(w),
 	)
 	if !e.cfg.Input.HideTouchControls {

@@ -6,19 +6,29 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/render"
 )
 
-// LabelExtract queues a screen-space text item for every entity with a
-// Transform and a Label. Transform.Pos is in logical screen pixels.
+// LabelExtract queues a text item for every entity with a Transform and a
+// Label: in world space, sorted like a sprite (a child by its root's Y), or
+// in screen space with Transform.Pos in logical screen pixels when the
+// entity has [gfx.ScreenSpace]. Labels are not culled: a label has no size
+// before it is laid out, and texts are few.
 type LabelExtract struct {
-	view ecs.View2[gfx.Transform, gfx.Label]
-	res  resources
+	view     ecs.View2[gfx.Transform, gfx.Label]                   // without Parent, ScreenSpace
+	children ecs.View3[gfx.Transform, gfx.Label, hierarchy.Parent] // without ScreenSpace
+	screen   ecs.View3[gfx.Transform, gfx.Label, gfx.ScreenSpace]
+	res      resources
 }
 
 // NewLabelExtract returns the system for w.
 func NewLabelExtract(w *ecs.World) *LabelExtract {
-	return &LabelExtract{view: ecs.NewView2[gfx.Transform, gfx.Label](w)}
+	return &LabelExtract{
+		view:     ecs.NewView2[gfx.Transform, gfx.Label](w, ecs.Without[hierarchy.Parent](), ecs.Without[gfx.ScreenSpace]()),
+		children: ecs.NewView3[gfx.Transform, gfx.Label, hierarchy.Parent](w, ecs.Without[gfx.ScreenSpace]()),
+		screen:   ecs.NewView3[gfx.Transform, gfx.Label, gfx.ScreenSpace](w),
+	}
 }
 
 // Init implements system.Initializer.
@@ -28,13 +38,25 @@ func (s *LabelExtract) Init(ctx *system.Context) { s.res.init(ctx.World) }
 func (s *LabelExtract) Run(ctx *system.Context) {
 	for _, c := range s.view.Each() {
 		t, l := c.Unpack()
-		s.res.queue.Push(render.Item{
-			Kind: render.KindText, Space: render.ScreenSpace, Layer: l.Layer,
-			Pos: t.Pos, PrevPos: t.Prev.Pos, HasPrev: t.Prev.Set, Rot: t.Rot, Scale: scaleOrOne(t.Scale),
-			Color: l.Color, Text: l.Text, Font: l.Font,
-			Shader: l.Shader, Params: l.Params,
-		})
+		pushLabel(s.res.queue, render.WorldSpace, t, l, t.Pos.Y)
 	}
+	for _, c := range s.children.Each() {
+		t, l, p := c.Unpack()
+		pushLabel(s.res.queue, render.WorldSpace, t, l, childSortY(p))
+	}
+	for _, c := range s.screen.Each() {
+		t, l, _ := c.Unpack()
+		pushLabel(s.res.queue, render.ScreenSpace, t, l, t.Pos.Y)
+	}
+}
+
+func pushLabel(q *render.Queue, space render.Space, t *gfx.Transform, l *gfx.Label, sortY float32) {
+	q.Push(render.Item{
+		Kind: render.KindText, Space: space, Layer: l.Layer, SortY: sortY,
+		Pos: t.Pos, PrevPos: t.Prev.Pos, HasPrev: t.Prev.Set, Rot: t.Rot, Scale: scaleOrOne(t.Scale),
+		Color: l.Color, Text: l.Text, Font: l.Font,
+		Shader: l.Shader, Params: l.Params,
+	})
 }
 
 // DebugExtract queues a world-space shape item for every entity with a

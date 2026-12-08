@@ -38,7 +38,7 @@ sc := srv.Global()        // or a level scope: srv.NewScope("level1")
 
 **What it is.** A rectangle of a texture that can be drawn: either a whole image file (`"ui/cursor.png"`) or one named frame of an atlas (`"chars/player.sheet.json#idle_0"`). It knows its size, its default pivot (`Origin`) and how much transparent border the packer trimmed.
 
-**What it is used for.** Everything you see. A `gfx.Sprite` or `gfx.ScreenSprite` component holds a `gfx.SpriteHandle`; the renderer draws it at the entity's `Transform`.
+**What it is used for.** Everything you see. A `gfx.Sprite` component holds a `gfx.SpriteHandle`; the renderer draws it at the entity's `Transform`.
 
 ```go
 cursor := render.LoadSprite(sc, "ui/cursor.png")

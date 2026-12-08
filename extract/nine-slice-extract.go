@@ -17,21 +17,24 @@ import (
 // whose body is visible is kept, whatever its Origin and rotation. A panel
 // with a zero Size has no size to add, so grow Margin for those. Culled
 // panels count in render.Queue.Culled. A panel with a [hierarchy.Parent]
-// sorts by its root's Y, as for [SpriteExtract].
+// sorts by its root's Y, and a panel with [gfx.ScreenSpace] is queued in
+// screen space, as for [SpriteExtract].
 type NineSliceExtract struct {
 	// Margin grows the culling rectangle on every side, in world units.
 	Margin float32
 
-	view     ecs.View2[gfx.Transform, gfx.NineSlice] // without Parent
-	children ecs.View3[gfx.Transform, gfx.NineSlice, hierarchy.Parent]
+	view     ecs.View2[gfx.Transform, gfx.NineSlice]                   // without Parent, ScreenSpace
+	children ecs.View3[gfx.Transform, gfx.NineSlice, hierarchy.Parent] // without ScreenSpace
+	screen   ecs.View3[gfx.Transform, gfx.NineSlice, gfx.ScreenSpace]
 	res      resources
 }
 
 // NewNineSliceExtract returns the system for w.
 func NewNineSliceExtract(w *ecs.World) *NineSliceExtract {
 	return &NineSliceExtract{
-		view:     ecs.NewView2[gfx.Transform, gfx.NineSlice](w, ecs.Without[hierarchy.Parent]()),
-		children: ecs.NewView3[gfx.Transform, gfx.NineSlice, hierarchy.Parent](w),
+		view:     ecs.NewView2[gfx.Transform, gfx.NineSlice](w, ecs.Without[hierarchy.Parent](), ecs.Without[gfx.ScreenSpace]()),
+		children: ecs.NewView3[gfx.Transform, gfx.NineSlice, hierarchy.Parent](w, ecs.Without[gfx.ScreenSpace]()),
+		screen:   ecs.NewView3[gfx.Transform, gfx.NineSlice, gfx.ScreenSpace](w),
 	}
 }
 
@@ -65,32 +68,12 @@ func (s *NineSliceExtract) Run(ctx *system.Context) {
 		pushNineSlice(s.res.queue, render.WorldSpace, t, ns, childSortY(p))
 	}
 	s.res.queue.AddCulled(culled)
-}
-
-// ScreenNineSliceExtract queues a screen-space item for every entity with a
-// Transform and a ScreenNineSlice. There is no culling: HUD elements are few.
-type ScreenNineSliceExtract struct {
-	view ecs.View2[gfx.Transform, gfx.ScreenNineSlice]
-	res  resources
-}
-
-// NewScreenNineSliceExtract returns the system for w.
-func NewScreenNineSliceExtract(w *ecs.World) *ScreenNineSliceExtract {
-	return &ScreenNineSliceExtract{view: ecs.NewView2[gfx.Transform, gfx.ScreenNineSlice](w)}
-}
-
-// Init implements system.Initializer.
-func (s *ScreenNineSliceExtract) Init(ctx *system.Context) { s.res.init(ctx.World) }
-
-// Run implements system.Runner.
-func (s *ScreenNineSliceExtract) Run(ctx *system.Context) {
-	for _, c := range s.view.Each() {
-		t, sp := c.Unpack()
-		if sp.Hidden {
+	for _, c := range s.screen.Each() {
+		t, ns, _ := c.Unpack()
+		if ns.Hidden {
 			continue
 		}
-		// ScreenNineSlice is defined from NineSlice: the pointer conversion is free.
-		pushNineSlice(s.res.queue, render.ScreenSpace, t, (*gfx.NineSlice)(sp), t.Pos.Y)
+		pushNineSlice(s.res.queue, render.ScreenSpace, t, ns, t.Pos.Y)
 	}
 }
 
