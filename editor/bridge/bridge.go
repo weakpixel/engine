@@ -36,6 +36,9 @@ type Bridge struct {
 	inbox [][]byte
 
 	ready bool
+	// early holds the errors reported before "ready", sent right after it,
+	// since a host may ignore messages that come before it.
+	early []error
 	// ticks counts the ticks since the bridge started, for "status".
 	ticks uint64
 
@@ -89,6 +92,10 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 		shotproto.Sink(e, func(a shotproto.Answer) { b.send(a) })
 		b.installScripts()
 		b.send(readyMsg{Type: "ready", Version: Version, Schemas: slices.Collect(god.Schemas()), Components: slices.Collect(god.Components()), AssetKinds: AssetKinds})
+		for _, err := range b.early {
+			b.sendError(err)
+		}
+		b.early = nil
 	}
 	b.mu.Lock()
 	msgs := b.inbox
@@ -360,9 +367,17 @@ func (b *Bridge) event(ev editor.Event) {
 
 // ReportError sends err to the extension as an "error" message, which it
 // shows to the developer. The host uses it for asset load and reload
-// failures (a .kage that no longer compiles), which would otherwise only
-// reach the webview console. Call it on the game goroutine.
-func (b *Bridge) ReportError(err error) { b.sendError(err) }
+// failures (a .kage that no longer compiles) and for GOD files the prefab
+// stage cannot read, which would otherwise only reach the webview console.
+// An error reported before the first tick is held and sent right after
+// "ready". Call it on the game goroutine, or before the game runs.
+func (b *Bridge) ReportError(err error) {
+	if !b.ready {
+		b.early = append(b.early, err)
+		return
+	}
+	b.sendError(err)
+}
 
 func (b *Bridge) sendError(err error) { b.send(errorMsg{Type: "error", Message: err.Error()}) }
 

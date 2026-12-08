@@ -101,6 +101,7 @@ Components and objects merge by key; identical definitions (docs ignored, as in 
   `RegisterDataOnly` reads a GOD file and records the components and classes no package registered, with no ECS type, so storage, views and hot paths never see them.
   `CheckComponents` accepts such a key and checks its value against the GOD schema; `ObjectComponents`, `Bind`, decoding and `Serialize` skip it as they skip any unregistered key.
   A registered type always wins over a GOD entry, and a key neither registered nor in a GOD file stays an error.
+  A bad entry is skipped and reported, not the whole file, because one stale or broken entry should not hide every other component of the game from the editor.
   A game never calls it; the engine-only prefab stage does ([editor.md](editor.md)).
 - **Prefabs are documents too.**
   A prefab file is a one-object GOD document, so everything that reads documents reads prefabs.

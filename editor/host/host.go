@@ -87,8 +87,9 @@ type Page struct {
 	// GOD holds the texts of the project's GOD files. Build registers the
 	// components and object classes they name that the program has not
 	// registered as data only (god.RegisterDataOnly), so a prefab that
-	// uses a component of the game opens without the game's code. A file
-	// that does not parse is logged and skipped.
+	// uses a component of the game opens without the game's code. The
+	// problems of a file (one that does not parse, or a bad entry, which
+	// is skipped) are logged and sent to the host as "error" messages.
 	GOD []string
 	// Files are the asset keys of the files under AssetBase. The host page
 	// lists them because HTTP cannot list directories.
@@ -182,11 +183,7 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	if stage != StageLevel && stage != StagePrefab {
 		return nil, nil, fmt.Errorf("host: unknown stage %q", stage)
 	}
-	for i, text := range p.GOD {
-		if err := god.RegisterDataOnly(strings.NewReader(text)); err != nil {
-			log.Printf("host: GOD file %d: %v", i, err)
-		}
-	}
+	godErrs := registerGOD(p.GOD)
 	fsys, err := assetFS(g, p)
 	if err != nil {
 		return nil, nil, err
@@ -218,6 +215,9 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		if br, ok := p.Connect(ecfg); ok {
 			cfg.Tool, sess = br, br.Session
 			cfg.OnAssetError = reportTo(br, cfg.OnAssetError)
+			for _, err := range godErrs {
+				br.ReportError(err)
+			}
 		}
 	}
 	plain := sess == nil
@@ -252,6 +252,21 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		}
 	}
 	return e, sess, nil
+}
+
+// registerGOD registers the page's GOD files as data only and returns
+// their problems, each prefixed with the file's index, after logging them.
+// A file with a bad entry still registers the rest (god.RegisterDataOnly).
+func registerGOD(files []string) []error {
+	var errs []error
+	for i, text := range files {
+		if err := god.RegisterDataOnly(strings.NewReader(text)); err != nil {
+			err = fmt.Errorf("host: GOD file %d: %w", i, err)
+			log.Print(err)
+			errs = append(errs, err)
+		}
+	}
+	return errs
 }
 
 // reportTo returns an OnAssetError that sends every asset error to the

@@ -504,3 +504,80 @@ func TestPrefabStageFillsWindow(t *testing.T) {
 		}
 	}
 }
+
+// coinGOD is a GOD file as wpix gen writes it for a game package without a
+// group: the engine components it uses repeated, ungrouped, beside the
+// game's own ungrouped component and class.
+const coinGOD = `{"version":0,"components":[
+{"name":"Transform","schema":{"type":"object"}},
+{"name":"Sprite","schema":{"type":"object"}},
+{"name":"HostPickup","schema":{"type":"object","properties":{"Value":{"type":"integer"}}}}],
+"objects":[{"class":"HostCoin","components":[
+{"component":"Transform"},{"component":"Sprite"},{"component":"HostPickup"}]}]}`
+
+const coinDoc = `{"objects":[{"id":"c","class":"HostCoin","components":{
+"Transform":{},"Sprite":{},"HostPickup":{"Value":3}}}]}`
+
+// TestPrefabGameUngroupedGOD: the prefab stage knows a game's ungrouped
+// components and classes from its GOD file, and a GOD file it cannot read
+// reaches the host as an "error" message after "ready".
+func TestPrefabGameUngroupedGOD(t *testing.T) {
+	files := fstest.MapFS{
+		"assets.catalog.json":  {Data: []byte(`{"version":0}`)},
+		"global/c.prefab.json": {Data: []byte(coinDoc)},
+	}
+	srv := httptest.NewServer(http.StripPrefix("/assets", http.FileServer(http.FS(files))))
+	defer srv.Close()
+	rec := &recordHost{}
+	var br *bridge.Bridge
+	connect := func(cfg editor.Config) (*bridge.Bridge, bool) { br = bridge.New(cfg, rec); return br, true }
+	page := Page{
+		Stage: StagePrefab, Path: "global/c.prefab.json", AssetBase: srv.URL + "/assets/",
+		Files: []string{"assets.catalog.json", "global/c.prefab.json"}, GOD: []string{coinGOD, `{"version":7}`},
+		Connect: connect,
+	}
+	e, _, err := Build(PrefabGame(), page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	msg, _ := json.Marshal(map[string]string{"type": "document", "text": coinDoc})
+	br.Receive(msg)
+	for range 400 {
+		if err := e.Update(); err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range rec.msgs {
+			if m["type"] == "applied" {
+				if m["error"] != "" {
+					t.Fatalf("applied with error %v", m["error"])
+				}
+				checkGODError(t, rec.msgs)
+				return
+			}
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("no applied message: %v", rec.msgs)
+}
+
+// checkGODError checks that the one GOD file error came after "ready".
+func checkGODError(t *testing.T, msgs []map[string]any) {
+	t.Helper()
+	ready := -1
+	var errs []string
+	for i, m := range msgs {
+		switch m["type"] {
+		case "ready":
+			ready = i
+		case "error":
+			if ready < 0 {
+				t.Fatalf("error before ready: %v", m["message"])
+			}
+			errs = append(errs, m["message"].(string))
+		}
+	}
+	if len(errs) != 1 || !strings.Contains(errs[0], "GOD file 1") || !strings.Contains(errs[0], "unsupported version 7") {
+		t.Fatalf("error messages = %v, want the one of GOD file 1", errs)
+	}
+}
