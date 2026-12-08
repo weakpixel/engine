@@ -12,11 +12,13 @@ import (
 {{- end }}
 )
 
+{{- if .Components }}
 var (
 	{{- range .Components }}
 	{{ .CID }} = ecs.RegisterComp[{{ .Type }}]()
 {{- end }}
 )
+{{- end }}
 
 func init() {
 {{- range .Components }}
@@ -25,6 +27,9 @@ func init() {
 		Group:     {{ printf "%q" .Group }},
 		Name:      {{ printf "%q" .CompName }},
 		GoType:    {{ printf "%q" .GoType }},
+{{- if .Internal }}
+		Internal:  true,
+{{- end }}
 		RuntimeID: {{ .CID }},
 		Schema:    {{ .SchemaVar }},
 		Decode:    god.DecodeFunc[{{ .Type }}](),
@@ -34,6 +39,9 @@ func init() {
 	god.RegisterSchema(god.Schema{
 		SchemaMeta: god.SchemaMeta{Group: {{ printf "%q" .Group }}, Class: {{ printf "%q" .Class }}},
 		GoType:     {{ printf "%q" .GoType }},
+{{- if .Base }}
+		Base:       true,
+{{- end }}
 		Components: []god.Component{
 {{- range .Declared }}
 			{
@@ -53,6 +61,12 @@ func init() {
 {{- end }}
 		},
 	})
+{{- end }}
+{{- range .Features }}
+	god.RegisterFeature({{ . }})
+{{- end }}
+{{- range .Presets }}
+	god.RegisterPreset({{ . }})
 {{- end }}
 }
 {{- range .Objects }}

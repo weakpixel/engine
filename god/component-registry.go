@@ -33,6 +33,13 @@ type ComponentSchema struct {
 	// Schema describes the JSON form of the component.
 	Schema *TypeSchema `json:"schema"`
 
+	// Internal marks runtime state that editors do not show and do not
+	// offer to add (+game:component:internal): its presence switches
+	// behavior on or its values are only written by code, so a person
+	// never edits it directly. It is still a component of files and saves.
+	// Editors add it only through a feature.
+	Internal bool `json:"internal,omitempty"`
+
 	// RuntimeID is the runtime ID of the component type. It is only valid
 	// for the current running instance of the program and is not persisted.
 	RuntimeID ecs.ComponentID `json:"-"`
@@ -79,7 +86,7 @@ func RegisterComponent(c ComponentSchema) {
 		if prev.GoType != c.GoType {
 			panic(fmt.Sprintf("god: component %q is used by two Go types, %s and %s; set a group on one of them (+game:group:name on its package or +game:component:group=...)", key, prev.GoType, c.GoType))
 		}
-		if prev.RuntimeID != c.RuntimeID ||
+		if prev.RuntimeID != c.RuntimeID || prev.Internal != c.Internal ||
 			!reflect.DeepEqual(prev.Schema.WithoutDescriptions(), c.Schema.WithoutDescriptions()) {
 			panic(fmt.Sprintf("god: component %q registered twice with different definitions", key))
 		}

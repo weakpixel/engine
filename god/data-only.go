@@ -28,6 +28,8 @@ type godFile struct {
 	Version    int               `json:"version"`
 	Components []ComponentSchema `json:"components"`
 	Objects    []Schema          `json:"objects"`
+	Features   []Feature         `json:"features"`
+	Presets    []Preset          `json:"presets"`
 }
 
 // RegisterDataOnly reads one GOD file (version 0) and records every
@@ -81,6 +83,7 @@ func RegisterDataOnly(r io.Reader) error {
 			errs = append(errs, err)
 		}
 	}
+	errs = append(errs, registerFileFeatures(f.Features, f.Presets)...)
 	return errors.Join(errs...)
 }
 
@@ -126,7 +129,7 @@ func registerDataOnlyClass(s Schema) error {
 		return nil // registered wins
 	}
 	dataOnly.classes[key] = data
-	RegisterSchema(Schema{SchemaMeta: s.SchemaMeta, Doc: s.Doc, GoType: s.GoType, Components: registered})
+	RegisterSchema(Schema{SchemaMeta: s.SchemaMeta, Doc: s.Doc, GoType: s.GoType, Base: s.Base, Components: registered})
 	return nil
 }
 

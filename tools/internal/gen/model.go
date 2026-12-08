@@ -42,6 +42,7 @@ type Object struct {
 	Pkg        *packages.Package
 	Pos        token.Pos
 	Doc        string
+	Base       bool // +game:object:base: a starting point for editors
 	Components []Component
 }
 
@@ -53,6 +54,8 @@ type Package struct {
 	Pkg        *packages.Package
 	Objects    []*Object
 	Registered []*types.Named // +game:component types declared in this package
+	Features   []*Feature     // +game:feature types, sorted by name
+	Presets    []*Feature     // +game:preset types, sorted by name
 
 	// Components holds the schema of every component type used by the package
 	// (registered or used by an object, including foreign ones), keyed by
@@ -67,6 +70,7 @@ type ComponentInfo struct {
 	Type   *types.Named
 
 	Group, Name string // identity, see componentIdentity; Group is "" for none
+	Internal    bool   // +game:component:internal: editors hide it
 	Doc         string // doc comment of the type
 	GoType      string // "importpath.Type"
 }

@@ -267,8 +267,8 @@ func TestDrop(t *testing.T) {
 	f := newFixture(t)
 	f.recv(documentMsg(visual("visual-1", 0, 0)))
 
-	// A .png fits every object type with a required sprite field: the host
-	// is asked to choose.
+	// A .png fits every feature with a sprite field: the host is asked to
+	// choose.
 	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90}`)
 	choose := f.host.take("choose")
 	if len(choose) != 1 {
@@ -278,19 +278,27 @@ func TestDrop(t *testing.T) {
 	for _, o := range choose[0]["options"].([]any) {
 		opts = append(opts, o.(string))
 	}
-	if !slices.Contains(opts, "Visual") || !slices.Contains(opts, "AnimatedVisual") {
+	// Animation takes a clip, not an image: required features don't count.
+	if !slices.Contains(opts, "Sprite") || !slices.Contains(opts, "Panel") || slices.Contains(opts, "Animation") || slices.Contains(opts, "Visual") {
 		t.Fatalf("options %v", opts)
 	}
 
-	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Visual"}`)
+	// The chosen feature over the base Object.
+	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Sprite"}`)
 	created := f.host.take("create")
 	if len(created) != 1 {
 		t.Fatalf("create = %v (errors %v)", created, f.host.take("error"))
 	}
 	obj := created[0]["object"].(map[string]any)
 	comps := obj["components"].(map[string]any)
-	if obj["id"] != "visual-2" || obj["class"] != "Visual" || comps["Sprite"].(map[string]any)["ID"] != "box.png" {
+	if obj["id"] != "sprite-1" || obj["class"] != "Object" || len(comps) != 2 || comps["Sprite"].(map[string]any)["ID"] != "box.png" {
 		t.Fatalf("created %v", obj)
+	}
+
+	// A host may still name an object type.
+	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Visual"}`)
+	if c := f.host.take("create"); len(c) != 1 || c[0]["object"].(map[string]any)["class"] != "Visual" {
+		t.Fatalf("create Visual = %v (errors %v)", c, f.host.take("error"))
 	}
 	// The drop point (window = logical before the first draw) is the world
 	// point the camera shows there.
@@ -309,7 +317,7 @@ func TestDrop(t *testing.T) {
 	if applied := f.host.take("applied"); applied[len(applied)-1]["error"] != "" {
 		t.Fatalf("applying the created object: %v", applied)
 	}
-	if _, ok := f.b.Entity("visual-2"); !ok {
+	if _, ok := f.b.Entity("sprite-1"); !ok {
 		t.Fatal("the created object does not exist")
 	}
 
@@ -581,5 +589,31 @@ func TestObjectsMessageHasParts(t *testing.T) {
 	last := objs[len(objs)-1]["objects"].([]any)
 	if len(last) != 2 || last[0].(map[string]any)["part"] != nil || last[1].(map[string]any)["id"] != "k1/sword" || last[1].(map[string]any)["part"] != "sword" {
 		t.Fatalf("objects %v", last)
+	}
+}
+
+func TestReadyCarriesFeaturesAndPresets(t *testing.T) {
+	god.RegisterFeature(god.Feature{Name: "BridgeTestPlaced", Label: "Placed", Components: []god.FeatureComponent{{Component: "Transform"}}})
+	god.RegisterPreset(god.Preset{Name: "BridgeTestMarker", Label: "Marker", Base: "Visual", Features: []string{"BridgeTestPlaced"}})
+	f := newFixture(t)
+	f.recv(documentMsg())
+
+	ready := f.host.take("ready")
+	if len(ready) != 1 {
+		t.Fatalf("ready = %v", ready)
+	}
+	has := func(field, name string) bool {
+		for _, v := range ready[0][field].([]any) {
+			if v.(map[string]any)["name"] == name {
+				return true
+			}
+		}
+		return false
+	}
+	if !has("features", "BridgeTestPlaced") {
+		t.Errorf("features %v lack BridgeTestPlaced", ready[0]["features"])
+	}
+	if !has("presets", "BridgeTestMarker") {
+		t.Errorf("presets %v lack BridgeTestMarker", ready[0]["presets"])
 	}
 }

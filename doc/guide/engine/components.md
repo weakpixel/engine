@@ -7,8 +7,8 @@ Plain-data components. No Ebiten import, so they serialize and tools never compi
 | `Transform` | | all | yes |
 | `Sprite` | world | `SpriteExtract` | yes |
 | `Animator` | | `anim.AnimationSystem` | yes |
-| `ScreenSprite` | screen | `ScreenSpriteExtract` | no |
-| `Label` | screen | `LabelExtract` | yes (object `Text`) |
+| `ScreenSpace` | | marks the object's `Sprite`, `NineSlice` and `Label` as fixed to the screen | standalone component |
+| `Label` | world, or screen with `ScreenSpace` | `LabelExtract` | yes (object `Text`) |
 | `DebugShape` | world | `DebugExtract` | no |
 | `SoundEmitter` | world (pans by `Transform`) | `sound.AudioSystem` (plays it) | yes (object `SoundSource`) |
 | `ParticleEmitter` | world | `particles.System` (simulates), `particles.Extract` (draws) | yes (object `ParticleSource`) |
@@ -76,7 +76,15 @@ sp := gfx.Sprite{ID: render.LoadSprite(sc, "ui/cursor.png")}
 sp.Tint = gfx.RGBA(255, 120, 120, 255)
 ```
 
-`gfx.ScreenSprite(sp)` is the same, but `Transform.Pos` is in logical screen pixels, the camera is ignored and there is no culling. `ScreenSprite` is a type defined from `Sprite`, so it has the same fields, and levels and prefabs write it like a `Sprite` under the key `ScreenSprite`.
+## ScreenSpace
+
+A field-less tag that fixes an object to the screen (HUD, UI): its `Sprite`, `NineSlice` and `Label` are drawn in screen space, `Transform.Pos` is in logical screen pixels, the camera is ignored and nothing is culled. Levels and prefabs write it as `"ScreenSpace": {}`; editors show it as the feature "Fixed to screen".
+
+```go
+hud := ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 4, Y: 4}}, gfx.Sprite{ID: heart}, gfx.ScreenSpace{})
+```
+
+The extract systems select tagged entities with views of their own, so the tag costs nothing per entity. Adding or removing it moves the entity between archetypes: set it once, not every tick.
 
 ## NineSlice
 
@@ -99,23 +107,23 @@ A panel is one batch: its nine pieces come from one texture. Resize it by writin
 
 ```go
 panel := render.LoadSprite(sc, "ui/panel.png")
-box := ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 260}}, gfx.ScreenNineSlice{
+box := ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 260}}, gfx.NineSlice{
 	ID: panel, Insets: gfx.Insets{Left: 6, Top: 6, Right: 6, Bottom: 6}, Size: gfx.Vec2{X: 120, Y: 32}, Layer: 100,
-})
+}, gfx.ScreenSpace{})
 // Later, e.g. a typewriter effect: just change the size.
-ecs.GetComp[gfx.ScreenNineSlice](w, box).Size.X = 200
+ecs.GetComp[gfx.NineSlice](w, box).Size.X = 200
 ```
 
-`ScreenNineSlice` (defined from `NineSlice`, convert with `gfx.ScreenNineSlice(ns)`) is the same in screen space (HUD, UI), authored under the key `ScreenNineSlice`: `Transform.Pos` is in logical screen pixels, the camera is ignored and there is no culling. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept; a panel with a zero `Size` has nothing to add, so grow `NineSliceExtract.Margin` for those. The `Panel` object (`Transform`, `NineSlice`) places one in a level; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
+With [`ScreenSpace`](#screenspace) the panel is drawn in screen space and not culled. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept; a panel with a zero `Size` has nothing to add, so grow `NineSliceExtract.Margin` for those. The `Panel` object (`Transform`, `NineSlice`) places one in a level; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
 
 ## Label
 
 ```go
 font := render.LoadFont(sc, "fonts/ui.ttf#16")
-ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: 8, Y: 8}}, gfx.Label{Text: "Score: 0", Font: font, Layer: 10})
+ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 8, Y: 8}}, gfx.Label{Text: "Score: 0", Font: font, Layer: 10}, gfx.ScreenSpace{})
 ```
 
-Drawn in screen space, not culled. Text may allocate (Ebiten's layout). `Shader` and `Params` draw the text through a shader, for outlines and glows ([shaders guide](shaders.md#text-panels-and-shapes)).
+Drawn in the world, sorted by Y like a sprite, or in screen space with [`ScreenSpace`](#screenspace) (a HUD text like the score above). Labels are never culled. Text may allocate (Ebiten's layout). `Shader` and `Params` draw the text through a shader, for outlines and glows ([shaders guide](shaders.md#text-panels-and-shapes)).
 
 ## DebugShape
 

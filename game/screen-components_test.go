@@ -9,15 +9,13 @@ import (
 	"github.com/weakpixel/engine/gfx"
 )
 
-// TestScreenAndCameraComponentsInLevels loads ScreenSprite, ScreenNineSlice
-// and CameraTarget from a level: their asset keys resolve to handles like a
-// Sprite's, although the types are defined from Sprite and NineSlice.
+// TestScreenAndCameraComponentsInLevels loads ScreenSpace and CameraTarget
+// from a level, next to the Sprite and NineSlice they apply to.
 func TestScreenAndCameraComponentsInLevels(t *testing.T) {
 	fsys := mapFiles(t)
 	fsys["hud.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"id":"hud","class":"Visual","components":{` +
-		`"Transform":{"Pos":{"X":4,"Y":6}},"Sprite":{},` +
-		`"ScreenSprite":{"ID":"t.png","Layer":3},` +
-		`"ScreenNineSlice":{"ID":"t.png","Size":{"X":40,"Y":20}},` +
+		`"Transform":{"Pos":{"X":4,"Y":6}},"Sprite":{"ID":"t.png","Layer":3},` +
+		`"NineSlice":{"ID":"t.png","Size":{"X":40,"Y":20}},"ScreenSpace":{},` +
 		`"CameraTarget":{"Priority":2}}}]}`)}
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys, OnAssetError: func(err error) { t.Error(err) }})
 	defer e.Close()
@@ -28,11 +26,11 @@ func TestScreenAndCameraComponentsInLevels(t *testing.T) {
 	}
 	tickUntil(t, e, l.Spawned, func() {})
 	w, hud := e.World(), l.Objects()[0].Entity
-	if s := ecs.GetComp[gfx.ScreenSprite](w, hud); s == nil || s.ID.IsZero() || s.Layer != 3 {
-		t.Errorf("ScreenSprite = %+v", s)
+	if !ecs.HasComp[gfx.ScreenSpace](w, hud) {
+		t.Error("ScreenSpace missing")
 	}
-	if n := ecs.GetComp[gfx.ScreenNineSlice](w, hud); n == nil || n.ID.IsZero() || n.Size != (gfx.Vec2{X: 40, Y: 20}) {
-		t.Errorf("ScreenNineSlice = %+v", n)
+	if n := ecs.GetComp[gfx.NineSlice](w, hud); n == nil || n.ID.IsZero() || n.Size != (gfx.Vec2{X: 40, Y: 20}) {
+		t.Errorf("NineSlice = %+v", n)
 	}
 	if c := ecs.GetComp[camera.Target](w, hud); c == nil || c.Priority != 2 {
 		t.Errorf("CameraTarget = %+v", c)

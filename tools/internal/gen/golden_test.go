@@ -14,7 +14,7 @@ var update = flag.Bool("update", false, "update golden files")
 // -update to rewrite them after a deliberate change; review the diff like
 // code.
 func TestGolden(t *testing.T) {
-	cases := []string{"simple", "zero", "many", "full", "docs", "entityref", "enum", "defaults", "editor"}
+	cases := []string{"simple", "zero", "many", "full", "docs", "entityref", "enum", "defaults", "editor", "features"}
 	for _, name := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := filepath.Join("testdata", "golden", name)

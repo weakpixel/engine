@@ -18,7 +18,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"Action":{"type":"string"},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Spawn":{"type":"string"},"Target":{"type":"string"},"Transition":{"type":"string"},"Trigger":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"OnEnter"},{"value":1,"name":"OnAction"}]}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"Action":{"type":"string"},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Spawn":{"type":"string"},"Target":{"type":"string"},"Transition":{"type":"string"},"Trigger":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"OnEnter"},{"value":1,"name":"OnAction"}]}},"x-order":["Target","Spawn","Size","Trigger","Action","Transition"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "RoomExit",
@@ -27,7 +27,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Exit](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Name":{"type":"string"}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Name":{"type":"string"}},"x-order":["Name"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "SpawnPoint",
@@ -45,7 +45,7 @@ func init() {
 		Schema:    s2,
 		Decode:    god.DecodeFunc[Traveler](),
 	})
-	s3 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Set":{"type":"boolean"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
+	s3 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"],"x-editor":{"order":0}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Set":{"type":"boolean"}},"x-runtime":true,"x-order":["Pos","Rot","Scale","Set"]},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg","order":2}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}},"x-order":["X","Y"],"x-editor":{"order":1}}},"x-order":["Pos","Rot","Scale","Prev"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Transform",

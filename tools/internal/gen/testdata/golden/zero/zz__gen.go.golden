@@ -14,7 +14,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"Name":{"type":"string"}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"Name":{"type":"string"}},"x-order":["Name"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "zero",
 		Name:      "Tag",

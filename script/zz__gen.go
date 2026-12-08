@@ -13,7 +13,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"File":{"type":"string","format":"asset","x-asset":"script"},"Params":{"type":"object","nullable":true,"additionalProperties":{"x-preserve-unknown-fields":true}},"Refs":{"type":"object","nullable":true,"additionalProperties":{"type":"string","format":"entity","nullable":true}}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"File":{"type":"string","format":"asset","x-asset":"script"},"Params":{"type":"object","nullable":true,"additionalProperties":{"x-preserve-unknown-fields":true}},"Refs":{"type":"object","nullable":true,"additionalProperties":{"type":"string","format":"entity","nullable":true}}},"x-order":["File","Params","Refs"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Script",
@@ -27,6 +27,7 @@ func init() {
 		Group:     "",
 		Name:      "ScriptData",
 		GoType:    "github.com/weakpixel/engine/script.Data",
+		Internal:  true,
 		RuntimeID: CID_Data,
 		Schema:    s1,
 		Decode:    god.DecodeFunc[Data](),

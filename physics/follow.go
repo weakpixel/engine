@@ -15,7 +15,10 @@ import (
 // physics sees it, so it never jumps to the origin. Removing KinematicTarget leaves
 // the body with its last Velocity: zero it.
 //
-// +game:component
+// Target is set by code and tweens, so editors hide the component and add
+// it through a feature.
+//
+// +game:component:internal=true
 type KinematicTarget struct {
 	// Target is the position the body reaches at the end of the tick.
 	//

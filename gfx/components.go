@@ -8,15 +8,18 @@ import "time"
 // is a new one with only Pos set: it is drawn at Pos from its first frame.
 type Transform struct {
 	// Pos is the position in world units at the current tick.
+	//
+	// +game:editor:order=0
 	Pos Vec2
 	// Rot is the rotation in radians, clockwise on screen.
 	//
-	// +game:editor:unit=deg,step=5
+	// +game:editor:unit=deg,step=5,order=2
 	Rot float32
 	// Scale multiplies the sprite size. Zero means (1, 1); the editor starts a
 	// new Transform at (1, 1).
 	//
 	// +game:default:X=1,Y=1
+	// +game:editor:order=1
 	Scale Vec2
 	// Prev is the pose at the start of the tick. The
 	// extract.SnapshotTransforms system writes it (see Snapshot), and the
@@ -404,13 +407,15 @@ type ParticleEmitter struct {
 	Done bool `json:"-"`
 }
 
-// ScreenSprite is a Sprite drawn in screen space (HUD, UI): Transform.Pos is
-// in logical screen pixels and the camera is ignored. It has the fields of
-// Sprite (a defined type, not a wrapper), so it is authored like a Sprite;
-// convert with gfx.ScreenSprite(sp) and gfx.Sprite(ss).
+// ScreenSpace marks an object as fixed to the screen (HUD, UI): its Sprite,
+// NineSlice and Label are drawn in screen space, with Transform.Pos in logical
+// screen pixels, the camera ignored and no culling. It has no fields; the
+// extract systems select marked entities with views of their own, so it
+// costs nothing per entity. Adding or removing it moves the entity between
+// archetypes: set it when authoring, not every tick.
 //
 // +game:component
-type ScreenSprite Sprite
+type ScreenSpace struct{}
 
 // Insets are the widths of the four borders of a nine-slice image, in pixels
 // of the source image.
@@ -478,15 +483,8 @@ type NineSlice struct {
 	Hidden bool
 }
 
-// ScreenNineSlice is a NineSlice drawn in screen space (HUD, UI):
-// Transform.Pos is in logical screen pixels and the camera is ignored. It
-// has the fields of NineSlice (a defined type, not a wrapper), so it is
-// authored like a NineSlice; convert with gfx.ScreenNineSlice(ns).
-//
-// +game:component
-type ScreenNineSlice NineSlice
-
-// Label draws text at the entity's Transform in screen space.
+// Label draws text at the entity's Transform: in the world, or in screen
+// space when the entity has a ScreenSpace.
 type Label struct {
 	// Text is the string to draw.
 	Text string

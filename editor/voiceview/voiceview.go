@@ -148,7 +148,7 @@ func (t *Tool) Open(s *toolshell.Shell, key string) error {
 	case kindVoice:
 		h, err := speech.LoadVoiceSync(t.scope, key)
 		t.voice = h
-		t.talker = w.NewEntity(speech.Speaker{Voice: h, Speed: 1}, gfx.Label{})
+		t.talker = w.NewEntity(speech.Speaker{Voice: h, Speed: 1}, gfx.Label{}, gfx.ScreenSpace{})
 		if err != nil {
 			return fmt.Errorf("voice: %w", err)
 		}
@@ -156,8 +156,8 @@ func (t *Tool) Open(s *toolshell.Shell, key string) error {
 	case kindDialogue:
 		h, err := speech.LoadDialogueSync(t.scope, key)
 		t.dialogue = h
-		t.name = w.NewEntity(gfx.Label{})
-		t.box = w.NewEntity(gfx.Label{}, speech.DialogueBox{Dialogue: h, Name: t.name})
+		t.name = w.NewEntity(gfx.Label{}, gfx.ScreenSpace{})
+		t.box = w.NewEntity(gfx.Label{}, gfx.ScreenSpace{}, speech.DialogueBox{Dialogue: h, Name: t.name})
 		t.dialogueV = t.dialogueVersion()
 		if err != nil {
 			return fmt.Errorf("voice: %w", err)

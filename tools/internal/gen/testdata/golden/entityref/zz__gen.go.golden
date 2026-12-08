@@ -14,7 +14,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"ByName":{"type":"object","nullable":true,"additionalProperties":{"type":"string","format":"entity","nullable":true}},"Distance":{"type":"number","format":"double"},"Group":{"type":"array","nullable":true,"items":{"type":"string","format":"entity","nullable":true}},"Nested":{"type":"object","properties":{"Parent":{"type":"string","format":"entity","nullable":true}}},"Owner":{"type":"string","format":"entity","nullable":true},"Pair":{"type":"array","items":{"type":"string","format":"entity","nullable":true},"minItems":2,"maxItems":2},"Target":{"type":"string","format":"entity","nullable":true}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"ByName":{"type":"object","nullable":true,"additionalProperties":{"type":"string","format":"entity","nullable":true}},"Distance":{"type":"number","format":"double"},"Group":{"type":"array","nullable":true,"items":{"type":"string","format":"entity","nullable":true}},"Nested":{"type":"object","properties":{"Parent":{"type":"string","format":"entity","nullable":true}},"x-order":["Parent"]},"Owner":{"type":"string","format":"entity","nullable":true},"Pair":{"type":"array","items":{"type":"string","format":"entity","nullable":true},"minItems":2,"maxItems":2},"Target":{"type":"string","format":"entity","nullable":true}},"x-order":["Target","Owner","Group","Pair","ByName","Nested","Distance"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "entityref",
 		Name:      "Links",

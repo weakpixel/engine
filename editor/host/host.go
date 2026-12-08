@@ -14,6 +14,9 @@ import (
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
+	// The engine's editor features and presets, sent in "ready". Only
+	// editor builds link them (internal/deps).
+	_ "github.com/weakpixel/engine/editor/feature"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/god"

@@ -30,12 +30,18 @@
             "nullable": true,
             "description": "Name, when set, is an entity with a gfx.Label that shows the name of\nthe current line's speaker. In a GOD level it is the id of an object\nof the same document."
           }
-        }
+        },
+        "x-order": [
+          "Dialogue",
+          "Name",
+          "AutoStart",
+          "AutoAdvance"
+        ]
       }
     },
     {
       "name": "Label",
-      "doc": "Label draws text at the entity's Transform in screen space.",
+      "doc": "Label draws text at the entity's Transform: in the world, or in screen\nspace when the entity has a ScreenSpace.",
       "goType": "github.com/weakpixel/engine/gfx.Label",
       "schema": {
         "type": "object",
@@ -78,7 +84,15 @@
             "type": "string",
             "description": "Text is the string to draw."
           }
-        }
+        },
+        "x-order": [
+          "Text",
+          "Font",
+          "Layer",
+          "Color",
+          "Shader",
+          "Params"
+        ]
       }
     },
     {
@@ -105,7 +119,12 @@
             "description": "Voice is a *.voice.json file or a starter voice by name (\"chirpy\").\nThe zero handle, a missing or a failed voice speaks silently, at the\ndefault speed. A voice that is still loading delays the line until it\nis ready.",
             "x-asset": "voice"
           }
-        }
+        },
+        "x-order": [
+          "Voice",
+          "Speed",
+          "Pan"
+        ]
       }
     },
     {
@@ -127,6 +146,13 @@
                 "type": "number",
                 "format": "float"
               }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ],
+            "x-editor": {
+              "order": 0
             }
           },
           "Prev": {
@@ -144,7 +170,11 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Rot": {
                 "type": "number",
@@ -161,14 +191,24 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Set": {
                 "type": "boolean",
                 "description": "Set reports whether the pose was recorded. Readers treat an unset pose\nas the current one."
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "Pos",
+              "Rot",
+              "Scale",
+              "Set"
+            ]
           },
           "Rot": {
             "type": "number",
@@ -176,7 +216,8 @@
             "description": "Rot is the rotation in radians, clockwise on screen.",
             "x-editor": {
               "step": 5,
-              "unit": "deg"
+              "unit": "deg",
+              "order": 2
             }
           },
           "Scale": {
@@ -193,16 +234,29 @@
                 "format": "float",
                 "default": 1
               }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ],
+            "x-editor": {
+              "order": 1
             }
           }
-        }
+        },
+        "x-order": [
+          "Pos",
+          "Rot",
+          "Scale",
+          "Prev"
+        ]
       }
     }
   ],
   "objects": [
     {
       "class": "SpeechBox",
-      "doc": "Box is a dialogue box: a Label placed by a Transform that plays a\ndialogue file. The Label is drawn in screen space, so Transform.Pos is in\nlogical pixels. Put a Panel behind it for a frame, and point\nDialogueBox.Name at a Text for the speaker's name.",
+      "doc": "Box is a dialogue box: a Label placed by a Transform that plays a\ndialogue file. The Label is drawn in the world unless the entity has a\ngfx.ScreenSpace (a HUD box), in which case Transform.Pos is in\nlogical pixels. Put a Panel behind it for a frame, and point\nDialogueBox.Name at a Text for the speaker's name.",
       "goType": "github.com/weakpixel/engine/speech.Box",
       "components": [
         {
@@ -224,7 +278,7 @@
     },
     {
       "class": "Talker",
-      "doc": "Talker is a speaking text: a Label placed by a Transform, with a voice.\nThe Label is drawn in screen space, so Transform.Pos is in logical pixels.",
+      "doc": "Talker is a speaking text: a Label placed by a Transform, with a voice.\nThe Label is drawn in the world; add a gfx.ScreenSpace for a HUD text.",
       "goType": "github.com/weakpixel/engine/speech.Talker",
       "components": [
         {

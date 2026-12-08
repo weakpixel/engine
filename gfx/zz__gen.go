@@ -15,8 +15,7 @@ var (
 	CID_NineSlice       = ecs.RegisterComp[NineSlice]()
 	CID_ParticleEmitter = ecs.RegisterComp[ParticleEmitter]()
 	CID_PlayerSlot      = ecs.RegisterComp[PlayerSlot]()
-	CID_ScreenNineSlice = ecs.RegisterComp[ScreenNineSlice]()
-	CID_ScreenSprite    = ecs.RegisterComp[ScreenSprite]()
+	CID_ScreenSpace     = ecs.RegisterComp[ScreenSpace]()
 	CID_SoundEmitter    = ecs.RegisterComp[SoundEmitter]()
 	CID_Sprite          = ecs.RegisterComp[Sprite]()
 	CID_Transform       = ecs.RegisterComp[Transform]()
@@ -24,7 +23,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"Clip":{"type":"string","format":"asset","x-asset":"clip"},"Done":{"type":"boolean","x-runtime":true},"Frame":{"type":"integer","format":"int32","minimum":-2147483648,"maximum":2147483647,"x-runtime":true},"Speed":{"type":"number","format":"float","default":1},"Time":{"type":"integer","format":"int64","x-runtime":true}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"Clip":{"type":"string","format":"asset","x-asset":"clip"},"Done":{"type":"boolean","x-runtime":true},"Frame":{"type":"integer","format":"int32","minimum":-2147483648,"maximum":2147483647,"x-runtime":true},"Speed":{"type":"number","format":"float","default":1},"Time":{"type":"integer","format":"int64","x-runtime":true}},"x-order":["Clip","Time","Frame","Speed","Done"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Animator",
@@ -33,7 +32,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Animator](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Color":{"type":"string","format":"color"},"Font":{"type":"string","format":"asset","x-asset":"font"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Text":{"type":"string"}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Color":{"type":"string","format":"color"},"Font":{"type":"string","format":"asset","x-asset":"font"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Text":{"type":"string"}},"x-order":["Text","Font","Layer","Color","Shader","Params"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Label",
@@ -42,7 +41,7 @@ func init() {
 		Schema:    s1,
 		Decode:    god.DecodeFunc[Label](),
 	})
-	s2 := god.MustParseSchema(`{"type":"object","properties":{"Blend":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"Hidden":{"type":"boolean"},"ID":{"type":"string","format":"asset","x-asset":"sprite"},"Insets":{"type":"object","properties":{"Bottom":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Left":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Right":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Top":{"type":"integer","format":"int32","minimum":0,"maximum":65535}}},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Origin":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Tile":{"type":"boolean"},"Tint":{"type":"string","format":"color"}}}`)
+	s2 := god.MustParseSchema(`{"type":"object","properties":{"Blend":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"Hidden":{"type":"boolean"},"ID":{"type":"string","format":"asset","x-asset":"sprite"},"Insets":{"type":"object","properties":{"Bottom":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Left":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Right":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Top":{"type":"integer","format":"int32","minimum":0,"maximum":65535}},"x-order":["Left","Top","Right","Bottom"]},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Origin":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Tile":{"type":"boolean"},"Tint":{"type":"string","format":"color"}},"x-order":["ID","Insets","Size","Layer","Origin","Tint","Blend","Tile","Shader","Params","Hidden"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "NineSlice",
@@ -51,7 +50,7 @@ func init() {
 		Schema:    s2,
 		Decode:    god.DecodeFunc[NineSlice](),
 	})
-	s3 := god.MustParseSchema(`{"type":"object","properties":{"Angle":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"Blend":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"Burst":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":65535},"Color":{"type":"string","format":"color","nullable":true,"x-editor":{"color":true}},"Done":{"type":"boolean","x-runtime":true},"Drag":{"type":"number","format":"float","nullable":true},"Duration":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"s"}},"Effect":{"type":"string","format":"asset","x-asset":"effect"},"EndColor":{"type":"string","format":"color","nullable":true,"x-editor":{"color":true}},"EndScale":{"type":"number","format":"float","nullable":true},"FadeIn":{"type":"number","format":"float","nullable":true,"x-editor":{"min":0,"max":1,"step":0.05}},"FadeOut":{"type":"number","format":"float","nullable":true,"x-editor":{"min":0,"max":1,"step":0.05}},"Gravity":{"type":"object","nullable":true,"properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"LifeMax":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"s"}},"LifeMin":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"s"}},"Live":{"type":"integer","format":"int32","minimum":0,"maximum":65535,"x-runtime":true},"Local":{"type":"boolean","nullable":true},"Loop":{"type":"boolean","nullable":true},"Max":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":65535},"Params":{"type":"array","nullable":true,"items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Pool":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295,"x-runtime":true},"RandomRotation":{"type":"boolean","nullable":true},"Rate":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"/s"}},"Scale":{"type":"number","format":"float","nullable":true},"Seed":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Shape":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"EmitPoint"},{"value":1,"name":"EmitCircle"},{"value":2,"name":"EmitRect"}]},"ShapeSize":{"type":"object","nullable":true,"properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"SpeedMax":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"u/s"}},"SpeedMin":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"u/s"}},"SpinMax":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"SpinMin":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"Spread":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"Sprite":{"type":"string","format":"asset","x-asset":"sprite"},"Stop":{"type":"boolean"},"Time":{"type":"number","format":"float","x-runtime":true}}}`)
+	s3 := god.MustParseSchema(`{"type":"object","properties":{"Angle":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"Blend":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"Burst":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":65535},"Color":{"type":"string","format":"color","nullable":true,"x-editor":{"color":true}},"Done":{"type":"boolean","x-runtime":true},"Drag":{"type":"number","format":"float","nullable":true},"Duration":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"s"}},"Effect":{"type":"string","format":"asset","x-asset":"effect"},"EndColor":{"type":"string","format":"color","nullable":true,"x-editor":{"color":true}},"EndScale":{"type":"number","format":"float","nullable":true},"FadeIn":{"type":"number","format":"float","nullable":true,"x-editor":{"min":0,"max":1,"step":0.05}},"FadeOut":{"type":"number","format":"float","nullable":true,"x-editor":{"min":0,"max":1,"step":0.05}},"Gravity":{"type":"object","nullable":true,"properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"LifeMax":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"s"}},"LifeMin":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"s"}},"Live":{"type":"integer","format":"int32","minimum":0,"maximum":65535,"x-runtime":true},"Local":{"type":"boolean","nullable":true},"Loop":{"type":"boolean","nullable":true},"Max":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":65535},"Params":{"type":"array","nullable":true,"items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Pool":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295,"x-runtime":true},"RandomRotation":{"type":"boolean","nullable":true},"Rate":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"/s"}},"Scale":{"type":"number","format":"float","nullable":true},"Seed":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Shape":{"type":"integer","format":"int32","nullable":true,"minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"EmitPoint"},{"value":1,"name":"EmitCircle"},{"value":2,"name":"EmitRect"}]},"ShapeSize":{"type":"object","nullable":true,"properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"SpeedMax":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"u/s"}},"SpeedMin":{"type":"number","format":"float","nullable":true,"x-editor":{"unit":"u/s"}},"SpinMax":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"SpinMin":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"Spread":{"type":"number","format":"float","nullable":true,"x-editor":{"step":5,"unit":"deg"}},"Sprite":{"type":"string","format":"asset","x-asset":"sprite"},"Stop":{"type":"boolean"},"Time":{"type":"number","format":"float","x-runtime":true}},"x-order":["Effect","Layer","Stop","Seed","Sprite","Shader","Params","Blend","Color","EndColor","Scale","EndScale","FadeIn","FadeOut","Rate","Burst","Duration","Loop","Max","Shape","ShapeSize","LifeMin","LifeMax","Angle","Spread","SpeedMin","SpeedMax","Gravity","Drag","SpinMin","SpinMax","RandomRotation","Local","Pool","Time","Live","Done"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "ParticleEmitter",
@@ -60,7 +59,7 @@ func init() {
 		Schema:    s3,
 		Decode:    god.DecodeFunc[ParticleEmitter](),
 	})
-	s4 := god.MustParseSchema(`{"type":"object","properties":{"Player":{"type":"integer","format":"int32","minimum":0,"maximum":255}}}`)
+	s4 := god.MustParseSchema(`{"type":"object","properties":{"Player":{"type":"integer","format":"int32","minimum":0,"maximum":255}},"x-order":["Player"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "PlayerSlot",
@@ -69,58 +68,49 @@ func init() {
 		Schema:    s4,
 		Decode:    god.DecodeFunc[PlayerSlot](),
 	})
-	s5 := god.MustParseSchema(`{"type":"object","properties":{"Blend":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"Hidden":{"type":"boolean"},"ID":{"type":"string","format":"asset","x-asset":"sprite"},"Insets":{"type":"object","properties":{"Bottom":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Left":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Right":{"type":"integer","format":"int32","minimum":0,"maximum":65535},"Top":{"type":"integer","format":"int32","minimum":0,"maximum":65535}}},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Origin":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Tile":{"type":"boolean"},"Tint":{"type":"string","format":"color"}}}`)
+	s5 := god.MustParseSchema(`{"type":"object"}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
-		Name:      "ScreenNineSlice",
-		GoType:    "github.com/weakpixel/engine/gfx.ScreenNineSlice",
-		RuntimeID: CID_ScreenNineSlice,
+		Name:      "ScreenSpace",
+		GoType:    "github.com/weakpixel/engine/gfx.ScreenSpace",
+		RuntimeID: CID_ScreenSpace,
 		Schema:    s5,
-		Decode:    god.DecodeFunc[ScreenNineSlice](),
+		Decode:    god.DecodeFunc[ScreenSpace](),
 	})
-	s6 := god.MustParseSchema(`{"type":"object","properties":{"Aux":{"type":"string","format":"asset","x-asset":"sprite"},"Blend":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"FlipX":{"type":"boolean"},"FlipY":{"type":"boolean"},"Hidden":{"type":"boolean"},"ID":{"type":"string","format":"asset","x-asset":"sprite"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Origin":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Tint":{"type":"string","format":"color"}}}`)
-	god.RegisterComponent(god.ComponentSchema{
-		Group:     "",
-		Name:      "ScreenSprite",
-		GoType:    "github.com/weakpixel/engine/gfx.ScreenSprite",
-		RuntimeID: CID_ScreenSprite,
-		Schema:    s6,
-		Decode:    god.DecodeFunc[ScreenSprite](),
-	})
-	s7 := god.MustParseSchema(`{"type":"object","properties":{"Bus":{"type":"integer","format":"int32","minimum":0,"maximum":255},"Done":{"type":"boolean","x-runtime":true},"Loop":{"type":"boolean"},"Sound":{"type":"string","format":"asset","x-asset":"sound"},"Voice":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295,"x-runtime":true},"Volume":{"type":"number","format":"float","default":1}}}`)
+	s6 := god.MustParseSchema(`{"type":"object","properties":{"Bus":{"type":"integer","format":"int32","minimum":0,"maximum":255},"Done":{"type":"boolean","x-runtime":true},"Loop":{"type":"boolean"},"Sound":{"type":"string","format":"asset","x-asset":"sound"},"Voice":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295,"x-runtime":true},"Volume":{"type":"number","format":"float","default":1}},"x-order":["Sound","Volume","Bus","Loop","Voice","Done"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "SoundEmitter",
 		GoType:    "github.com/weakpixel/engine/gfx.SoundEmitter",
 		RuntimeID: CID_SoundEmitter,
-		Schema:    s7,
+		Schema:    s6,
 		Decode:    god.DecodeFunc[SoundEmitter](),
 	})
-	s8 := god.MustParseSchema(`{"type":"object","properties":{"Aux":{"type":"string","format":"asset","x-asset":"sprite"},"Blend":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"FlipX":{"type":"boolean"},"FlipY":{"type":"boolean"},"Hidden":{"type":"boolean"},"ID":{"type":"string","format":"asset","x-asset":"sprite"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Origin":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Tint":{"type":"string","format":"color"}}}`)
+	s7 := god.MustParseSchema(`{"type":"object","properties":{"Aux":{"type":"string","format":"asset","x-asset":"sprite"},"Blend":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"BlendNormal"},{"value":1,"name":"BlendAdditive"},{"value":2,"name":"BlendMultiply"},{"value":3,"name":"BlendScreen"},{"value":4,"name":"BlendSubtract"},{"value":5,"name":"BlendLighten"},{"value":6,"name":"BlendErase"}]},"FlipX":{"type":"boolean"},"FlipY":{"type":"boolean"},"Hidden":{"type":"boolean"},"ID":{"type":"string","format":"asset","x-asset":"sprite"},"Layer":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Origin":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Params":{"type":"array","items":{"type":"number","format":"float"},"minItems":4,"maxItems":4},"Shader":{"type":"string","format":"asset","x-asset":"shader"},"Tint":{"type":"string","format":"color"}},"x-order":["ID","Layer","Origin","FlipX","FlipY","Tint","Blend","Shader","Params","Aux","Hidden"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Sprite",
 		GoType:    "github.com/weakpixel/engine/gfx.Sprite",
 		RuntimeID: CID_Sprite,
-		Schema:    s8,
+		Schema:    s7,
 		Decode:    god.DecodeFunc[Sprite](),
 	})
-	s9 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"Set":{"type":"boolean"}},"x-runtime":true},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg"}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}}}}}`)
+	s8 := god.MustParseSchema(`{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"],"x-editor":{"order":0}},"Prev":{"type":"object","properties":{"Pos":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Rot":{"type":"number","format":"float"},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Set":{"type":"boolean"}},"x-runtime":true,"x-order":["Pos","Rot","Scale","Set"]},"Rot":{"type":"number","format":"float","x-editor":{"step":5,"unit":"deg","order":2}},"Scale":{"type":"object","properties":{"X":{"type":"number","format":"float","default":1},"Y":{"type":"number","format":"float","default":1}},"x-order":["X","Y"],"x-editor":{"order":1}}},"x-order":["Pos","Rot","Scale","Prev"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Transform",
 		GoType:    "github.com/weakpixel/engine/gfx.Transform",
 		RuntimeID: CID_Transform,
-		Schema:    s9,
+		Schema:    s8,
 		Decode:    god.DecodeFunc[Transform](),
 	})
-	s10 := god.MustParseSchema(`{"type":"object"}`)
+	s9 := god.MustParseSchema(`{"type":"object"}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "UnscaledTime",
 		GoType:    "github.com/weakpixel/engine/gfx.UnscaledTime",
 		RuntimeID: CID_UnscaledTime,
-		Schema:    s10,
+		Schema:    s9,
 		Decode:    god.DecodeFunc[UnscaledTime](),
 	})
 	god.RegisterSchema(god.Schema{
@@ -132,7 +122,7 @@ func init() {
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
-				Schema:    s9,
+				Schema:    s8,
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
@@ -140,7 +130,7 @@ func init() {
 				Name:      "Sprite",
 				Field:     "Sprite",
 				RuntimeID: CID_Sprite,
-				Schema:    s8,
+				Schema:    s7,
 				Decode:    god.DecodeFunc[Sprite](),
 			},
 			{
@@ -154,6 +144,21 @@ func init() {
 		},
 	})
 	god.RegisterSchema(god.Schema{
+		SchemaMeta: god.SchemaMeta{Group: "", Class: "Object"},
+		GoType:     "github.com/weakpixel/engine/gfx.Object",
+		Base:       true,
+		Components: []god.Component{
+			{
+				Group:     "",
+				Name:      "Transform",
+				Field:     "Transform",
+				RuntimeID: CID_Transform,
+				Schema:    s8,
+				Decode:    god.DecodeFunc[Transform](),
+			},
+		},
+	})
+	god.RegisterSchema(god.Schema{
 		SchemaMeta: god.SchemaMeta{Group: "", Class: "Panel"},
 		GoType:     "github.com/weakpixel/engine/gfx.Panel",
 		Components: []god.Component{
@@ -162,7 +167,7 @@ func init() {
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
-				Schema:    s9,
+				Schema:    s8,
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
@@ -184,7 +189,7 @@ func init() {
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
-				Schema:    s9,
+				Schema:    s8,
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
@@ -206,7 +211,7 @@ func init() {
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
-				Schema:    s9,
+				Schema:    s8,
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
@@ -214,7 +219,7 @@ func init() {
 				Name:      "SoundEmitter",
 				Field:     "SoundEmitter",
 				RuntimeID: CID_SoundEmitter,
-				Schema:    s7,
+				Schema:    s6,
 				Decode:    god.DecodeFunc[SoundEmitter](),
 			},
 		},
@@ -228,7 +233,7 @@ func init() {
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
-				Schema:    s9,
+				Schema:    s8,
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
@@ -250,7 +255,7 @@ func init() {
 				Name:      "Transform",
 				Field:     "Transform",
 				RuntimeID: CID_Transform,
-				Schema:    s9,
+				Schema:    s8,
 				Decode:    god.DecodeFunc[Transform](),
 			},
 			{
@@ -258,7 +263,7 @@ func init() {
 				Name:      "Sprite",
 				Field:     "Sprite",
 				RuntimeID: CID_Sprite,
-				Schema:    s8,
+				Schema:    s7,
 				Decode:    god.DecodeFunc[Sprite](),
 			},
 		},
@@ -383,6 +388,111 @@ func (v AnimatedVisualView) Each() iter.Seq2[ecs.Entity, AnimatedVisual] {
 			obj.Animator = comp.Comp1
 			obj.Visual.Sprite = comp.Comp2
 			obj.Visual.Transform = comp.Comp3
+			if !yield(e, obj) {
+				return
+			}
+		}
+	}
+}
+
+// NewObjectView returns a ObjectView bound to world. Create it once
+// and keep it; copies share the same underlying state.
+func NewObjectView(world *ecs.World) ObjectView {
+	return ObjectView{
+		world: world,
+		view:  ecs.NewView1[Transform](world),
+	}
+}
+
+// ObjectView is a thin handle over Object entities, bound to one
+// World. It holds no entity state of its own.
+type ObjectView struct {
+	world *ecs.World
+	view  ecs.View1[Transform]
+}
+
+// NewEntity creates an entity from obj. A nil required pointer component is
+// stored as the zero value. An optional component is added only when
+// non-nil.
+//
+// Panics with "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) NewEntity(obj Object) ecs.Entity {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	var v0 Transform
+	if obj.Transform != nil {
+		v0 = *obj.Transform
+	}
+	return v.view.NewEntity(v0)
+}
+
+// Get returns a Object whose component fields point to e's live
+// components. Optional fields are resolved (nil when absent). Panics if e
+// lacks a required component, and with "ecs: not bound to a world" if
+// ObjectView is the zero value.
+func (v ObjectView) Get(e ecs.Entity) Object {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	var obj Object
+	comp := v.view.Get(e)
+	obj.Transform = comp
+	return obj
+}
+
+// Has reports whether e has every required component of Object, i.e.
+// whether Get would not panic. Panics if e is stale, and with
+// "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) Has(e ecs.Entity) bool {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	return v.view.Has(e)
+}
+
+// Set writes obj to e: required components are added or replaced (a nil
+// required pointer overwrites the component with its zero value); optional
+// components are added or replaced when non-nil and removed when nil.
+// Components of e that are not part of Object are left untouched.
+//
+// Panics with "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) Set(e ecs.Entity, obj Object) {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	var v0 Transform
+	if obj.Transform != nil {
+		v0 = *obj.Transform
+	}
+	v.view.Set(e, v0)
+}
+
+// Remove removes all of Object's components (required and optional)
+// that e has, in one archetype move. Other components stay.
+//
+// Panics with "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) Remove(e ecs.Entity) {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	v.world.RemoveComp(e, CID_Transform)
+}
+
+// Each yields every entity that has all required components of Object,
+// regardless of how it was created. Optional fields are always resolved, so
+// Each yields the same Object that Get would return for the same
+// entity.
+//
+// Panics with "ecs: not bound to a world" if ObjectView is the zero value.
+func (v ObjectView) Each() iter.Seq2[ecs.Entity, Object] {
+	if v.world == nil {
+		panic("ecs: not bound to a world")
+	}
+	return func(yield func(ecs.Entity, Object) bool) {
+		for e, comp := range v.view.Each() {
+			var obj Object
+			obj.Transform = comp
 			if !yield(e, obj) {
 				return
 			}

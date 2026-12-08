@@ -41,12 +41,19 @@
             "description": "Time is how long the clip has played, scaled by Speed.",
             "x-runtime": true
           }
-        }
+        },
+        "x-order": [
+          "Clip",
+          "Time",
+          "Frame",
+          "Speed",
+          "Done"
+        ]
       }
     },
     {
       "name": "Label",
-      "doc": "Label draws text at the entity's Transform in screen space.",
+      "doc": "Label draws text at the entity's Transform: in the world, or in screen\nspace when the entity has a ScreenSpace.",
       "goType": "github.com/weakpixel/engine/gfx.Label",
       "schema": {
         "type": "object",
@@ -89,7 +96,15 @@
             "type": "string",
             "description": "Text is the string to draw."
           }
-        }
+        },
+        "x-order": [
+          "Text",
+          "Font",
+          "Layer",
+          "Color",
+          "Shader",
+          "Params"
+        ]
       }
     },
     {
@@ -181,7 +196,13 @@
                 "minimum": 0,
                 "maximum": 65535
               }
-            }
+            },
+            "x-order": [
+              "Left",
+              "Top",
+              "Right",
+              "Bottom"
+            ]
           },
           "Layer": {
             "type": "integer",
@@ -202,7 +223,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Params": {
             "type": "array",
@@ -232,7 +257,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Tile": {
             "type": "boolean",
@@ -243,7 +272,20 @@
             "format": "color",
             "description": "Tint multiplies the image color. Zero means no tint."
           }
-        }
+        },
+        "x-order": [
+          "ID",
+          "Insets",
+          "Size",
+          "Layer",
+          "Origin",
+          "Tint",
+          "Blend",
+          "Tile",
+          "Shader",
+          "Params",
+          "Hidden"
+        ]
       }
     },
     {
@@ -401,7 +443,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Layer": {
             "type": "integer",
@@ -544,7 +590,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "SpeedMax": {
             "type": "number",
@@ -610,7 +660,46 @@
             "description": "Time is how long the current cycle of the effect's first emitter has\nrun, in seconds. Zeroing it restarts the cycle of every emitter.",
             "x-runtime": true
           }
-        }
+        },
+        "x-order": [
+          "Effect",
+          "Layer",
+          "Stop",
+          "Seed",
+          "Sprite",
+          "Shader",
+          "Params",
+          "Blend",
+          "Color",
+          "EndColor",
+          "Scale",
+          "EndScale",
+          "FadeIn",
+          "FadeOut",
+          "Rate",
+          "Burst",
+          "Duration",
+          "Loop",
+          "Max",
+          "Shape",
+          "ShapeSize",
+          "LifeMin",
+          "LifeMax",
+          "Angle",
+          "Spread",
+          "SpeedMin",
+          "SpeedMax",
+          "Gravity",
+          "Drag",
+          "SpinMin",
+          "SpinMax",
+          "RandomRotation",
+          "Local",
+          "Pool",
+          "Time",
+          "Live",
+          "Done"
+        ]
       }
     },
     {
@@ -627,281 +716,18 @@
             "minimum": 0,
             "maximum": 255
           }
-        }
+        },
+        "x-order": [
+          "Player"
+        ]
       }
     },
     {
-      "name": "ScreenNineSlice",
-      "doc": "ScreenNineSlice is a NineSlice drawn in screen space (HUD, UI):\nTransform.Pos is in logical screen pixels and the camera is ignored. It\nhas the fields of NineSlice (a defined type, not a wrapper), so it is\nauthored like a NineSlice; convert with gfx.ScreenNineSlice(ns).",
-      "goType": "github.com/weakpixel/engine/gfx.ScreenNineSlice",
+      "name": "ScreenSpace",
+      "doc": "ScreenSpace marks an object as fixed to the screen (HUD, UI): its Sprite,\nNineSlice and Label are drawn in screen space, with Transform.Pos in logical\nscreen pixels, the camera ignored and no culling. It has no fields; the\nextract systems select marked entities with views of their own, so it\ncosts nothing per entity. Adding or removing it moves the entity between\narchetypes: set it when authoring, not every tick.",
+      "goType": "github.com/weakpixel/engine/gfx.ScreenSpace",
       "schema": {
-        "type": "object",
-        "properties": {
-          "Blend": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Blend is how the panel is composited onto what is below it. Zero is\nBlendNormal.",
-            "minimum": 0,
-            "maximum": 255,
-            "x-enum": [
-              {
-                "value": 0,
-                "name": "BlendNormal",
-                "doc": "BlendNormal draws the source over what is below (alpha blending)."
-              },
-              {
-                "value": 1,
-                "name": "BlendAdditive",
-                "doc": "BlendAdditive adds the source color to what is below: glows, fire,\nsparks."
-              },
-              {
-                "value": 2,
-                "name": "BlendMultiply",
-                "doc": "BlendMultiply multiplies what is below by the source color: white\nkeeps it, black darkens it to black."
-              },
-              {
-                "value": 3,
-                "name": "BlendScreen",
-                "doc": "BlendScreen brightens like BlendAdditive but never exceeds white:\nsoft glows, light shafts, flashes."
-              },
-              {
-                "value": 4,
-                "name": "BlendSubtract",
-                "doc": "BlendSubtract subtracts the source color from what is below:\ndarkening tints, negative light."
-              },
-              {
-                "value": 5,
-                "name": "BlendLighten",
-                "doc": "BlendLighten keeps the brighter of source and destination per\nchannel: overlapping glows that do not add up."
-              },
-              {
-                "value": 6,
-                "name": "BlendErase",
-                "doc": "BlendErase removes what is below by the source's alpha. Use it inside\na layer group to cut holes (fog of war, flashlight masks)."
-              }
-            ]
-          },
-          "Hidden": {
-            "type": "boolean",
-            "description": "Hidden skips the panel. It is a field and not a tag so that toggling it\ndoes not move the entity between archetypes."
-          },
-          "ID": {
-            "type": "string",
-            "format": "asset",
-            "description": "ID selects the image. In the Game Object schema it is an asset key\n(\"ui/panel.png\"); the handle is runtime-only (json:\"-\").",
-            "x-asset": "sprite"
-          },
-          "Insets": {
-            "type": "object",
-            "description": "Insets are the border widths in source pixels.",
-            "properties": {
-              "Bottom": {
-                "type": "integer",
-                "format": "int32",
-                "minimum": 0,
-                "maximum": 65535
-              },
-              "Left": {
-                "type": "integer",
-                "format": "int32",
-                "minimum": 0,
-                "maximum": 65535
-              },
-              "Right": {
-                "type": "integer",
-                "format": "int32",
-                "minimum": 0,
-                "maximum": 65535
-              },
-              "Top": {
-                "type": "integer",
-                "format": "int32",
-                "minimum": 0,
-                "maximum": 65535
-              }
-            }
-          },
-          "Layer": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Layer is the draw order, as for Sprite.",
-            "minimum": -32768,
-            "maximum": 32767
-          },
-          "Origin": {
-            "type": "object",
-            "description": "Origin is the pivot as a fraction of Size. The zero Origin is the\ntop-left corner.",
-            "properties": {
-              "X": {
-                "type": "number",
-                "format": "float"
-              },
-              "Y": {
-                "type": "number",
-                "format": "float"
-              }
-            }
-          },
-          "Params": {
-            "type": "array",
-            "description": "Params are passed to Shader as its \"Params\" vec4 uniform; their meaning\nis up to the shader.",
-            "items": {
-              "type": "number",
-              "format": "float"
-            },
-            "minItems": 4,
-            "maxItems": 4
-          },
-          "Shader": {
-            "type": "string",
-            "format": "asset",
-            "description": "Shader draws the panel through a Kage shader. The shader gets the\nwhole panel at its Size as one image, with a transparent margin of 4\npixels around it for outlines and glows, and Tint as its color\nargument. The zero handle, and a shader that is still loading or\nfailed, draw the panel normally. A shaded panel is a draw call of its\nown. In the Game Object schema it is an asset key (\"fx/outline.kage\");\nthe handle is runtime-only (json:\"-\").",
-            "x-asset": "shader"
-          },
-          "Size": {
-            "type": "object",
-            "description": "Size is the drawn size in pixels before Transform.Scale. Zero means the\nimage's own size.",
-            "properties": {
-              "X": {
-                "type": "number",
-                "format": "float"
-              },
-              "Y": {
-                "type": "number",
-                "format": "float"
-              }
-            }
-          },
-          "Tile": {
-            "type": "boolean",
-            "description": "Tile repeats the edges and the center at the image's pixel size instead\nof stretching them. The last repeat in a row or column is cropped."
-          },
-          "Tint": {
-            "type": "string",
-            "format": "color",
-            "description": "Tint multiplies the image color. Zero means no tint."
-          }
-        }
-      }
-    },
-    {
-      "name": "ScreenSprite",
-      "doc": "ScreenSprite is a Sprite drawn in screen space (HUD, UI): Transform.Pos is\nin logical screen pixels and the camera is ignored. It has the fields of\nSprite (a defined type, not a wrapper), so it is authored like a Sprite;\nconvert with gfx.ScreenSprite(sp) and gfx.Sprite(ss).",
-      "goType": "github.com/weakpixel/engine/gfx.ScreenSprite",
-      "schema": {
-        "type": "object",
-        "properties": {
-          "Aux": {
-            "type": "string",
-            "format": "asset",
-            "description": "Aux is a second image for Shader (a noise texture for a dissolve, a\nmask, a palette), which the shader reads as imageSrc1; without Shader\nit is ignored. The zero handle, and a sprite that is loading or\nfailed, give the shader no image (transparent pixels). In the Game\nObject schema it is an asset key (\"fx/noise.png\"); the handle is\nruntime-only (json:\"-\").",
-            "x-asset": "sprite"
-          },
-          "Blend": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Blend is how the sprite is composited onto what is below it. The zero\nvalue is BlendNormal. Give blended sprites a layer of their own so they\nbatch.",
-            "minimum": 0,
-            "maximum": 255,
-            "x-enum": [
-              {
-                "value": 0,
-                "name": "BlendNormal",
-                "doc": "BlendNormal draws the source over what is below (alpha blending)."
-              },
-              {
-                "value": 1,
-                "name": "BlendAdditive",
-                "doc": "BlendAdditive adds the source color to what is below: glows, fire,\nsparks."
-              },
-              {
-                "value": 2,
-                "name": "BlendMultiply",
-                "doc": "BlendMultiply multiplies what is below by the source color: white\nkeeps it, black darkens it to black."
-              },
-              {
-                "value": 3,
-                "name": "BlendScreen",
-                "doc": "BlendScreen brightens like BlendAdditive but never exceeds white:\nsoft glows, light shafts, flashes."
-              },
-              {
-                "value": 4,
-                "name": "BlendSubtract",
-                "doc": "BlendSubtract subtracts the source color from what is below:\ndarkening tints, negative light."
-              },
-              {
-                "value": 5,
-                "name": "BlendLighten",
-                "doc": "BlendLighten keeps the brighter of source and destination per\nchannel: overlapping glows that do not add up."
-              },
-              {
-                "value": 6,
-                "name": "BlendErase",
-                "doc": "BlendErase removes what is below by the source's alpha. Use it inside\na layer group to cut holes (fog of war, flashlight masks)."
-              }
-            ]
-          },
-          "FlipX": {
-            "type": "boolean",
-            "description": "FlipX mirrors the sprite horizontally."
-          },
-          "FlipY": {
-            "type": "boolean",
-            "description": "FlipY mirrors the sprite vertically."
-          },
-          "Hidden": {
-            "type": "boolean",
-            "description": "Hidden skips the sprite. It is a field and not a tag so that toggling\nit does not move the entity between archetypes."
-          },
-          "ID": {
-            "type": "string",
-            "format": "asset",
-            "description": "ID selects the image. Animation systems change it per frame. The zero\nhandle draws the placeholder. In the Game Object schema it is an asset\nkey (\"chars/hero.aseprite.json#idle_0\"); the handle itself is\nruntime-only (json:\"-\"), and the resolver package converts the two.",
-            "x-asset": "sprite"
-          },
-          "Layer": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Layer is the draw order: higher layers draw on top.",
-            "minimum": -32768,
-            "maximum": 32767
-          },
-          "Origin": {
-            "type": "object",
-            "description": "Origin is the pivot as a fraction of the sprite size: (0.5,0.5) is the\ncenter. The zero Origin means the sprite's own default pivot, so\ntop-left needs a tiny non-zero value such as (0.0001, 0.0001).",
-            "properties": {
-              "X": {
-                "type": "number",
-                "format": "float"
-              },
-              "Y": {
-                "type": "number",
-                "format": "float"
-              }
-            }
-          },
-          "Params": {
-            "type": "array",
-            "description": "Params are passed to Shader as its \"Params\" vec4 uniform; their meaning\nis up to the shader. Animate them instead of swapping shaders: changing\na field does not move the entity between archetypes.",
-            "items": {
-              "type": "number",
-              "format": "float"
-            },
-            "minItems": 4,
-            "maxItems": 4
-          },
-          "Shader": {
-            "type": "string",
-            "format": "asset",
-            "description": "Shader draws the sprite through a Kage shader (hit flash, outline,\npalette swap). The zero handle, and a shader that is still loading or\nfailed, draw the sprite normally. In the Game Object schema it is an\nasset key (\"fx/flash.kage\"); the handle is runtime-only (json:\"-\").",
-            "x-asset": "shader"
-          },
-          "Tint": {
-            "type": "string",
-            "format": "color",
-            "description": "Tint multiplies the sprite's color. Zero means no tint."
-          }
-        }
+        "type": "object"
       }
     },
     {
@@ -947,7 +773,15 @@
             "description": "Volume scales the sound. Zero means 1 (full volume), like\nAnimator.Speed; a negative value is silent. The editor starts a new\nemitter at 1.",
             "default": 1
           }
-        }
+        },
+        "x-order": [
+          "Sound",
+          "Volume",
+          "Bus",
+          "Loop",
+          "Voice",
+          "Done"
+        ]
       }
     },
     {
@@ -1044,7 +878,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Params": {
             "type": "array",
@@ -1067,7 +905,20 @@
             "format": "color",
             "description": "Tint multiplies the sprite's color. Zero means no tint."
           }
-        }
+        },
+        "x-order": [
+          "ID",
+          "Layer",
+          "Origin",
+          "FlipX",
+          "FlipY",
+          "Tint",
+          "Blend",
+          "Shader",
+          "Params",
+          "Aux",
+          "Hidden"
+        ]
       }
     },
     {
@@ -1089,6 +940,13 @@
                 "type": "number",
                 "format": "float"
               }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ],
+            "x-editor": {
+              "order": 0
             }
           },
           "Prev": {
@@ -1106,7 +964,11 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Rot": {
                 "type": "number",
@@ -1123,14 +985,24 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Set": {
                 "type": "boolean",
                 "description": "Set reports whether the pose was recorded. Readers treat an unset pose\nas the current one."
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "Pos",
+              "Rot",
+              "Scale",
+              "Set"
+            ]
           },
           "Rot": {
             "type": "number",
@@ -1138,7 +1010,8 @@
             "description": "Rot is the rotation in radians, clockwise on screen.",
             "x-editor": {
               "step": 5,
-              "unit": "deg"
+              "unit": "deg",
+              "order": 2
             }
           },
           "Scale": {
@@ -1155,9 +1028,22 @@
                 "format": "float",
                 "default": 1
               }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ],
+            "x-editor": {
+              "order": 1
             }
           }
-        }
+        },
+        "x-order": [
+          "Pos",
+          "Rot",
+          "Scale",
+          "Prev"
+        ]
       }
     },
     {
@@ -1195,6 +1081,19 @@
           "component": "Animator",
           "field": "Animator",
           "doc": "Which clip plays and how fast."
+        }
+      ]
+    },
+    {
+      "class": "Object",
+      "doc": "Object is the plain Game Object: a position and nothing else. It is the\nbase editors start new objects and prefabs from; features (a sprite,\ncollision, a body) add the other components. Code queries components,\nnot classes, so a game's typed views find an Object that holds their\ncomponents.",
+      "goType": "github.com/weakpixel/engine/gfx.Object",
+      "base": true,
+      "components": [
+        {
+          "component": "Transform",
+          "field": "Transform",
+          "doc": "Where the entity is."
         }
       ]
     },

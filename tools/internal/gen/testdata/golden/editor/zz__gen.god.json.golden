@@ -122,6 +122,10 @@
                 "format": "float"
               }
             },
+            "x-order": [
+              "W",
+              "H"
+            ],
             "x-editor": {
               "min": 1,
               "showIf": {
@@ -155,7 +159,21 @@
               "color": true
             }
           }
-        }
+        },
+        "x-order": [
+          "Tint",
+          "Packed",
+          "Power",
+          "Angle",
+          "Fade",
+          "Shape",
+          "Size",
+          "Radius",
+          "Flicker",
+          "Rate",
+          "Steady",
+          "Cache"
+        ]
       }
     }
   ],

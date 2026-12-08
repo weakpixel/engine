@@ -171,7 +171,11 @@ Decisions:
   Tiling crops the last repeat (a fractional last repeat squeezes the next whole source pixel into the remaining space).
 - **Conservative culling.**
   The extract adds the panel's scaled diagonal to the culling margin, so no origin or rotation can cull a visible panel; it does not know the frame, so a zero `Size` culls by pivot.
-- **`ScreenSprite` and `ScreenNineSlice` are defined from `Sprite` and `NineSlice`** (not wrappers), so they are Game Object components with the same schema and asset fields; the generator reads the base struct's markers. `Panel` places a world panel in levels.
+- **Screen space is a tag, `ScreenSpace`, not a component type per drawable.**
+  One property ("fixed to the screen") then applies to sprites, panels and text alike, and editors show it as one feature.
+  The extract systems split by archetype: world views exclude the tag, a screen view requires it, and view filters are checked once per archetype, so there is no per-entity cost.
+  It replaced `ScreenSprite` and `ScreenNineSlice`, which made moving to the screen a change of type.
+  Labels follow it too: world text by default, HUD text tagged.
   Trim offsets, flips and shaders are not supported.
 
 ## Not built yet

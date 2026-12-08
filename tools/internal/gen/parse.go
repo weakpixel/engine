@@ -48,6 +48,11 @@ func parsePackage(l *loaded, target *packages.Package) (*Package, []diag) {
 	}
 
 	slices.SortFunc(out.Objects, func(a, b *Object) int { return strings.Compare(a.Name, b.Name) })
+	byName := func(a, b *Feature) int { return strings.Compare(a.Name, b.Name) }
+	slices.SortFunc(out.Features, byName)
+	slices.SortFunc(out.Presets, byName)
+	p.validateFeatureKeys(out.Features, "feature")
+	p.validateFeatureKeys(out.Presets, "preset")
 	p.validateKeys(out)
 	p.validateComponentKeys(out)
 	p.validateAssetMarkers(out)
@@ -62,6 +67,10 @@ func (p *parser) parseType(out *Package, d *typeDecl, markers marker.Set) {
 		if n := namedType(d); n == nil || !hasCustomJSON(n) {
 			p.errorf(mv.Pos, "%s.%s: +%s needs a type with MarshalJSON or MarshalText", p.target.Name, d.spec.Name.Name, markRefs)
 		}
+	}
+	if hasMarker(markers, markFeature) || hasMarker(markers, markPreset) {
+		p.parseFeature(d, markers)
+		return
 	}
 	_, isObject := markers[markObject]
 	_, isComponent := markers[markComponent]
@@ -88,7 +97,9 @@ func (p *parser) parseType(out *Package, d *typeDecl, markers marker.Set) {
 	}
 
 	obj := &Object{Name: ts.Name.Name, Pkg: p.target, Pos: ts.Name.Pos(), Doc: d.docText()}
-	obj.Meta = p.resolveMeta(p.target, obj.Name, markers[markObject].Value.(objectArgs), obj.Pos, label, markObject)
+	args := markers[markObject].Value.(objectArgs)
+	obj.Meta = p.resolveMeta(p.target, obj.Name, args, obj.Pos, label, markObject)
+	obj.Base = args.Base
 	p.walk(obj, d, named.Underlying().(*types.Struct), nil, nil, []*types.TypeName{named.Obj()})
 	p.validateObject(obj)
 	out.Objects = append(out.Objects, obj)
@@ -118,11 +129,14 @@ func (p *parser) walk(obj *Object, d *typeDecl, st *types.Struct, path []string,
 			var mv marker.Marker
 			mv, f.component = markers[markComponent]
 			if f.component && mv.Value.(componentArgs) != (componentArgs{}) {
-				p.errorf(mv.Pos, "%s: +game:component takes group and name on the component type, not on a field", f.label)
+				p.errorf(mv.Pos, "%s: +game:component takes group, name and internal on the component type, not on a field", f.label)
 			}
 			_, f.embed = markers[markEmbed]
 			if mv, ok := markers[markDefault]; ok {
 				p.errorf(mv.Pos, "%s: +%s is only valid on a field of a component struct (or a struct nested in one), not on an object field", f.label, markDefault)
+			}
+			if lines := markers.Lines(markInit); len(lines) > 0 {
+				p.errorf(lines[0].Pos, "%s: +%s is only valid on a component field of a +%s or +%s", f.label, markInit, markFeature, markPreset)
 			}
 			_, f.optional = markers[markOptional]
 

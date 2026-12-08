@@ -43,7 +43,11 @@
                     "format": "double",
                     "default": -1
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Rest": {
                 "type": "object",
@@ -56,11 +60,21 @@
                         "format": "int64",
                         "default": 7
                       }
-                    }
+                    },
+                    "x-order": [
+                      "N"
+                    ]
                   }
-                }
+                },
+                "x-order": [
+                  "Inner"
+                ]
               }
-            }
+            },
+            "x-order": [
+              "Offset",
+              "Rest"
+            ]
           },
           "Maybe": {
             "type": "integer",
@@ -109,7 +123,11 @@
                 "format": "double",
                 "default": 2
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Pair": {
             "type": "array",
@@ -138,7 +156,11 @@
                 "format": "double",
                 "default": 2
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Size": {
             "type": "number",
@@ -205,9 +227,32 @@
                 "format": "double",
                 "default": 0
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           }
-        }
+        },
+        "x-order": [
+          "Caption",
+          "Size",
+          "Visible",
+          "Mode",
+          "Color",
+          "Step",
+          "Alpha",
+          "Maybe",
+          "Steps",
+          "Tags",
+          "Pair",
+          "Speeds",
+          "Names",
+          "Pos",
+          "Override",
+          "Zeroed",
+          "Deep"
+        ]
       }
     }
   ],

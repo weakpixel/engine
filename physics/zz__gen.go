@@ -16,7 +16,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"Damping":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}},"DropThrough":{"type":"boolean"},"GravityScale":{"type":"number","format":"float","default":1},"Kind":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"Dynamic"},{"value":1,"name":"Kinematic"}]},"LockX":{"type":"boolean"},"LockY":{"type":"boolean"},"Mass":{"type":"number","format":"float","default":1},"MaxSpeed":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"Damping":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"DropThrough":{"type":"boolean"},"GravityScale":{"type":"number","format":"float","default":1},"Kind":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"Dynamic"},{"value":1,"name":"Kinematic"}]},"LockX":{"type":"boolean"},"LockY":{"type":"boolean"},"Mass":{"type":"number","format":"float","default":1},"MaxSpeed":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]}},"x-order":["Kind","Mass","Damping","GravityScale","MaxSpeed","LockX","LockY","DropThrough"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "PhysicsBody",
@@ -25,25 +25,27 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Body](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Ground":{"type":"string","format":"entity","nullable":true,"x-runtime":true},"GroundNormal":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true},"OnCeiling":{"type":"boolean","x-runtime":true},"OnGround":{"type":"boolean","x-runtime":true},"OnWall":{"type":"integer","format":"int32","minimum":-128,"maximum":127,"x-runtime":true}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Ground":{"type":"string","format":"entity","nullable":true,"x-runtime":true},"GroundNormal":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true,"x-order":["X","Y"]},"OnCeiling":{"type":"boolean","x-runtime":true},"OnGround":{"type":"boolean","x-runtime":true},"OnWall":{"type":"integer","format":"int32","minimum":-128,"maximum":127,"x-runtime":true}},"x-order":["OnGround","OnCeiling","OnWall","Ground","GroundNormal"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Contacts",
 		GoType:    "github.com/weakpixel/engine/physics.Contacts",
+		Internal:  true,
 		RuntimeID: CID_Contacts,
 		Schema:    s1,
 		Decode:    god.DecodeFunc[Contacts](),
 	})
-	s2 := god.MustParseSchema(`{"type":"object","properties":{"Target":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true}}}`)
+	s2 := god.MustParseSchema(`{"type":"object","properties":{"Target":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true,"x-order":["X","Y"]}},"x-order":["Target"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "KinematicTarget",
 		GoType:    "github.com/weakpixel/engine/physics.KinematicTarget",
+		Internal:  true,
 		RuntimeID: CID_KinematicTarget,
 		Schema:    s2,
 		Decode:    god.DecodeFunc[KinematicTarget](),
 	})
-	s3 := god.MustParseSchema(`{"type":"object","properties":{"Bounce":{"type":"number","format":"float"},"Friction":{"type":"number","format":"float"},"SurfaceVel":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}}}`)
+	s3 := god.MustParseSchema(`{"type":"object","properties":{"Bounce":{"type":"number","format":"float"},"Friction":{"type":"number","format":"float"},"SurfaceVel":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]}},"x-order":["Bounce","Friction","SurfaceVel"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "PhysicsMaterial",
@@ -52,7 +54,7 @@ func init() {
 		Schema:    s3,
 		Decode:    god.DecodeFunc[Material](),
 	})
-	s4 := god.MustParseSchema(`{"type":"object","properties":{"Vel":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}}}}}`)
+	s4 := god.MustParseSchema(`{"type":"object","properties":{"Vel":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]}},"x-order":["Vel"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Velocity",

@@ -19,7 +19,11 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "x-order": [
+          "Current",
+          "Max"
+        ]
       }
     },
     {
@@ -33,7 +37,10 @@
             "type": "integer",
             "format": "int64"
           }
-        }
+        },
+        "x-order": [
+          "V"
+        ]
       }
     },
     {
@@ -54,7 +61,11 @@
             "format": "double",
             "description": "Vertical position."
           }
-        }
+        },
+        "x-order": [
+          "X",
+          "Y"
+        ]
       }
     }
   ],

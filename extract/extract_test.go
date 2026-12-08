@@ -86,7 +86,7 @@ func newScene(t testing.TB) *scene {
 	})
 	s.sched.AddStage("hierarchy", hierarchy.NewSystem(s.w).Run)
 	s.sched.AddStage("render-prepare", extract.ResetQueue)
-	s.sched.AddRunner(s.sprs, extract.NewNineSliceExtract(s.w), extract.NewScreenSpriteExtract(s.w), extract.NewScreenNineSliceExtract(s.w), extract.NewLabelExtract(s.w), extract.NewDebugExtract(s.w))
+	s.sched.AddRunner(s.sprs, extract.NewNineSliceExtract(s.w), extract.NewLabelExtract(s.w), extract.NewDebugExtract(s.w))
 	s.sched.AddRunner(extract.NewSortQueue(s.w))
 	return s
 }
@@ -249,9 +249,9 @@ func TestQueueOrderByLayerAndY(t *testing.T) {
 
 func TestOtherExtractors(t *testing.T) {
 	s := newScene(t)
-	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 8, Y: 9}}, gfx.ScreenSprite{ID: s.h(5), Layer: 3})
+	ecs.NewEntity3(s.w, gfx.Transform{Pos: gfx.Vec2{X: 8, Y: 9}}, gfx.Sprite{ID: s.h(5), Layer: 3}, gfx.ScreenSpace{})
 	fx := render.LoadShader(s.srv.Global(), "fx/outline.kage")
-	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 1, Y: 2}}, gfx.Label{Text: "hi", Layer: 4, Shader: fx, Params: [4]float32{1, 2}})
+	ecs.NewEntity3(s.w, gfx.Transform{Pos: gfx.Vec2{X: 1, Y: 2}}, gfx.Label{Text: "hi", Layer: 4, Shader: fx, Params: [4]float32{1, 2}}, gfx.ScreenSpace{})
 	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 0, Y: 0}}, gfx.DebugShape{Kind: gfx.ShapeCircle, Size: gfx.Vec2{X: 4}})
 	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 900, Y: 0}}, gfx.DebugShape{}) // culled
 	s.tick()
@@ -405,7 +405,7 @@ func TestNineSliceItemFields(t *testing.T) {
 			Layer: 2, Origin: gfx.Vec2{X: 0.5, Y: 0.5}, Tint: gfx.White, Blend: gfx.BlendLighten, Tile: true,
 			Shader: fx, Params: [4]float32{0.5}})
 	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 1, Y: 1}}, gfx.NineSlice{ID: s.h(1), Hidden: true})
-	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 7, Y: 8}}, gfx.ScreenNineSlice{ID: s.h(2), Size: gfx.Vec2{X: 9, Y: 9}})
+	ecs.NewEntity3(s.w, gfx.Transform{Pos: gfx.Vec2{X: 7, Y: 8}}, gfx.NineSlice{ID: s.h(2), Size: gfx.Vec2{X: 9, Y: 9}}, gfx.ScreenSpace{})
 	s.tick()
 	if s.queue.Len() != 2 {
 		t.Fatalf("queued %d items, want the panel and the screen panel", s.queue.Len())
@@ -517,4 +517,38 @@ func TestNineSliceChildUsesRootY(t *testing.T) {
 		}
 	}
 	t.Fatal("no nine-slice queued")
+}
+
+// TestScreenSpaceIsNeverCulled: a ScreenSpace sprite or panel outside the
+// camera bounds (in world terms) is still queued, once, in screen space,
+// also when it has a parent.
+func TestScreenSpaceIsNeverCulled(t *testing.T) {
+	s := newScene(t)
+	ecs.NewEntity3(s.w, gfx.Transform{Pos: gfx.Vec2{X: 900, Y: 900}}, gfx.Sprite{ID: s.h(1)}, gfx.ScreenSpace{})
+	ecs.NewEntity3(s.w, gfx.Transform{Pos: gfx.Vec2{X: 900, Y: 900}}, gfx.NineSlice{ID: s.h(2)}, gfx.ScreenSpace{})
+	root := ecs.NewEntity1(s.w, gfx.Transform{})
+	ecs.NewEntity4(s.w, gfx.Transform{Pos: gfx.Vec2{X: 3, Y: 4}}, gfx.Sprite{ID: s.h(3)}, gfx.ScreenSpace{}, hierarchy.Parent{Entity: root})
+	s.tick()
+	if s.queue.Len() != 3 || s.queue.Culled() != 0 {
+		t.Fatalf("queued %d, culled %d; want 3 screen items and none culled", s.queue.Len(), s.queue.Culled())
+	}
+	for i := range s.queue.Len() {
+		if it := s.queue.At(i); it.Space != render.ScreenSpace || it.SortY != it.Pos.Y {
+			t.Errorf("item %d = %+v, want screen space sorted by its own Y", i, it)
+		}
+	}
+}
+
+// TestLabelInWorld: a Label without ScreenSpace is a world item that sorts
+// by its Y.
+func TestLabelInWorld(t *testing.T) {
+	s := newScene(t)
+	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 3, Y: 7}}, gfx.Label{Text: "sign"})
+	s.tick()
+	if s.queue.Len() != 1 {
+		t.Fatalf("queued %d items, want the label", s.queue.Len())
+	}
+	if it := s.queue.At(0); it.Kind != render.KindText || it.Space != render.WorldSpace || it.SortY != 7 || it.Text != "sign" {
+		t.Fatalf("label item = %+v", it)
+	}
 }

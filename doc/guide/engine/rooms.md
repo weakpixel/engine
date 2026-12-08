@@ -173,7 +173,7 @@ Use it when a transition needs setup and teardown, such as overlay entities:
 ```go
 type curtains struct{ left, right ecs.Entity }
 
-func (c *curtains) Begin(f *room.Frame)  { /* spawn two ScreenSprites */ }
+func (c *curtains) Begin(f *room.Frame)  { /* spawn two sprites with ScreenSpace */ }
 func (c *curtains) Update(f *room.Frame) { /* move each across f.Progress of the screen */ }
 func (c *curtains) End(f *room.Frame)    { /* delete them */ }
 

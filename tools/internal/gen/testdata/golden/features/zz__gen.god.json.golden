@@ -1,0 +1,259 @@
+{
+  "version": 0,
+  "generator": "wpix gen",
+  "package": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features",
+  "components": [
+    {
+      "name": "Body",
+      "doc": "Body is moved by physics.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Body",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Drag": {
+            "type": "object",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
+          },
+          "Kind": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "Dynamic"
+              },
+              {
+                "value": 1,
+                "name": "Kinematic"
+              }
+            ]
+          },
+          "Mass": {
+            "type": "number",
+            "format": "float",
+            "default": 1
+          }
+        },
+        "x-order": [
+          "Kind",
+          "Mass",
+          "Drag"
+        ]
+      }
+    },
+    {
+      "name": "Pos",
+      "doc": "Pos is where an entity is.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Pos",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "X": {
+            "type": "number",
+            "format": "float"
+          },
+          "Y": {
+            "type": "number",
+            "format": "float"
+          }
+        },
+        "x-order": [
+          "X",
+          "Y"
+        ]
+      }
+    },
+    {
+      "name": "Sprite",
+      "doc": "Sprite draws an image.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Sprite",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Image": {
+            "type": "string"
+          }
+        },
+        "x-order": [
+          "Image"
+        ]
+      }
+    },
+    {
+      "name": "Touch",
+      "doc": "Touch is runtime state physics fills: editors hide it.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Touch",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Ground": {
+            "type": "boolean"
+          }
+        },
+        "x-order": [
+          "Ground"
+        ]
+      },
+      "internal": true
+    },
+    {
+      "name": "Velocity",
+      "doc": "Velocity is a speed.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Velocity",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "X": {
+            "type": "number",
+            "format": "float"
+          },
+          "Y": {
+            "type": "number",
+            "format": "float"
+          }
+        },
+        "x-order": [
+          "X",
+          "Y"
+        ]
+      }
+    }
+  ],
+  "objects": [
+    {
+      "class": "Thing",
+      "doc": "Thing is the plain object editors start from.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Thing",
+      "base": true,
+      "components": [
+        {
+          "component": "Pos",
+          "field": "Pos"
+        }
+      ]
+    },
+    {
+      "class": "Visual",
+      "doc": "Visual is not a base.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Visual",
+      "components": [
+        {
+          "component": "Pos",
+          "field": "Pos",
+          "embeddedVia": [
+            "Thing"
+          ]
+        },
+        {
+          "component": "Sprite",
+          "field": "Sprite"
+        },
+        {
+          "component": "Touch",
+          "field": "Touch",
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "features": [
+    {
+      "name": "Drawn",
+      "label": "Sprite",
+      "category": "Look",
+      "doc": "Drawn shows a sprite.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Drawn",
+      "components": [
+        {
+          "component": "Sprite"
+        }
+      ]
+    },
+    {
+      "name": "DynamicBody",
+      "label": "Dynamic body",
+      "category": "Physics",
+      "doc": "DynamicBody is pushed around by physics.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.DynamicFeature",
+      "oneOf": "Movement",
+      "requires": [
+        "Drawn"
+      ],
+      "components": [
+        {
+          "component": "Body",
+          "init": {
+            "Kind": 0
+          }
+        },
+        {
+          "component": "Velocity"
+        },
+        {
+          "component": "Touch"
+        }
+      ]
+    },
+    {
+      "name": "KinematicBody",
+      "label": "Kinematic body",
+      "category": "Physics",
+      "doc": "KinematicBody moves by its velocity only.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.KinematicBody",
+      "oneOf": "Movement",
+      "requires": [
+        "Drawn"
+      ],
+      "components": [
+        {
+          "component": "Body",
+          "init": {
+            "Drag": {
+              "X": 0.5
+            },
+            "Kind": 1
+          }
+        },
+        {
+          "component": "Velocity"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Crate",
+      "label": "Crate",
+      "doc": "Crate is a heavy box.",
+      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Crate",
+      "base": "Thing",
+      "features": [
+        "DynamicBody",
+        "Drawn"
+      ],
+      "components": [
+        {
+          "component": "Body",
+          "init": {
+            "Mass": 4
+          }
+        }
+      ]
+    }
+  ]
+}

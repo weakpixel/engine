@@ -16,6 +16,9 @@ const (
 	markDefault   = "game:default"
 	markEditor    = "game:editor"
 	markRefs      = "game:entityrefs"
+	markFeature   = "game:feature"
+	markPreset    = "game:preset"
+	markInit      = "game:init"
 
 	markerNamespace = "game:"
 	markerPrefix    = "+" + markerNamespace
@@ -25,13 +28,20 @@ const (
 type objectArgs struct {
 	Group string `marker:"group,optional"`
 	Class string `marker:"class,optional"`
+	// Base marks the class as a starting point editors offer for new
+	// objects and prefabs.
+	Base bool `marker:"base,optional"`
 }
 
 // componentArgs are the optional arguments of +game:component on a type:
-// the component's identity. On a field the marker takes no arguments.
+// the component's identity, and whether editors hide it. On a field the
+// marker takes no arguments.
 type componentArgs struct {
 	Group string `marker:"group,optional"`
 	Name  string `marker:"name,optional"`
+	// Internal marks runtime state that editors do not show: only features
+	// add or remove it.
+	Internal bool `marker:"internal,optional"`
 }
 
 // groupArgs are the arguments of the package marker +game:group.
@@ -65,12 +75,17 @@ func newRegistry() *marker.Registry {
 		{markEnum, marker.DescribesType, struct{}{}},
 		{markRefs, marker.DescribesType, struct{}{}},
 		{markEditor, marker.DescribesField, editorArgs{}},
+		{markFeature, marker.DescribesType, featureArgs{}},
+		{markPreset, marker.DescribesType, presetArgs{}},
 	} {
 		if err := r.Define(d.name, d.target, d.args); err != nil {
 			panic(err)
 		}
 	}
 	if err := r.DefinePaths(markDefault, marker.DescribesField); err != nil {
+		panic(err)
+	}
+	if err := r.DefinePaths(markInit, marker.DescribesField); err != nil {
 		panic(err)
 	}
 	return r

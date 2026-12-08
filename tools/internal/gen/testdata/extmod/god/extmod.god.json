@@ -22,6 +22,13 @@
                 "type": "number",
                 "format": "float"
               }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ],
+            "x-editor": {
+              "order": 0
             }
           },
           "Prev": {
@@ -39,7 +46,11 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Rot": {
                 "type": "number",
@@ -56,14 +67,24 @@
                     "type": "number",
                     "format": "float"
                   }
-                }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
               },
               "Set": {
                 "type": "boolean",
                 "description": "Set reports whether the pose was recorded. Readers treat an unset pose\nas the current one."
               }
             },
-            "x-runtime": true
+            "x-runtime": true,
+            "x-order": [
+              "Pos",
+              "Rot",
+              "Scale",
+              "Set"
+            ]
           },
           "Rot": {
             "type": "number",
@@ -71,7 +92,8 @@
             "description": "Rot is the rotation in radians, clockwise on screen.",
             "x-editor": {
               "step": 5,
-              "unit": "deg"
+              "unit": "deg",
+              "order": 2
             }
           },
           "Scale": {
@@ -88,9 +110,22 @@
                 "format": "float",
                 "default": 1
               }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ],
+            "x-editor": {
+              "order": 1
             }
           }
-        }
+        },
+        "x-order": [
+          "Pos",
+          "Rot",
+          "Scale",
+          "Prev"
+        ]
       }
     },
     {
@@ -109,7 +144,11 @@
             "type": "number",
             "format": "double"
           }
-        }
+        },
+        "x-order": [
+          "X",
+          "Y"
+        ]
       }
     }
   ],
@@ -129,6 +168,45 @@
           "field": "Transform",
           "doc": "Position as the engine sees it."
         }
+      ]
+    }
+  ],
+  "features": [
+    {
+      "group": "extmod",
+      "name": "Placed",
+      "label": "Placed",
+      "category": "Scene",
+      "doc": "Placed is an editor feature over a local and an engine component: its\ngenerated registration must compile from another module too.",
+      "goType": "extmod.Placed",
+      "components": [
+        {
+          "component": "extmod.Pos",
+          "init": {
+            "X": 1
+          }
+        },
+        {
+          "component": "Transform",
+          "init": {
+            "Scale": {
+              "X": 2
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "group": "extmod",
+      "name": "Marker",
+      "label": "Marker",
+      "doc": "Marker is a preset that turns Placed on.",
+      "goType": "extmod.Marker",
+      "base": "Object",
+      "features": [
+        "extmod.Placed"
       ]
     }
   ]

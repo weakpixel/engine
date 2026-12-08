@@ -22,7 +22,11 @@
                 "type": "number",
                 "format": "float"
               }
-            }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
           },
           "Priority": {
             "type": "integer",
@@ -31,7 +35,11 @@
             "minimum": -32768,
             "maximum": 32767
           }
-        }
+        },
+        "x-order": [
+          "Offset",
+          "Priority"
+        ]
       }
     }
   ],

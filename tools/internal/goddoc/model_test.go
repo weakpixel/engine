@@ -193,3 +193,42 @@ func TestLoadDocumentMerge(t *testing.T) {
 		t.Fatalf("g.C users = %d, want 2", len(users))
 	}
 }
+
+// TestLoadDocumentFeatures: features and presets merge by key like
+// objects (docs ignored), a different definition is an error, and the
+// Markdown lists them.
+func TestLoadDocumentFeatures(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	feat := func(doc, label string) string {
+		return `{"name":"Glow","label":"` + label + `","doc":"` + doc + `","components":[{"component":"C","init":{"A": 1}}]}`
+	}
+	comp := `{"name":"C","goType":"x.C","schema":{"type":"object"}}`
+	a := write("a.god.json", `{"version":0,"components":[`+comp+`],"objects":[],"features":[`+feat("One.", "Glow")+`],"presets":[{"name":"Lamp","label":"Lamp","base":"Object","features":["Glow"]}]}`)
+	b := write("b.god.json", `{"version":0,"components":[`+comp+`],"objects":[],"features":[`+feat("Two.", "Glow")+`]}`)
+	c := write("c.god.json", `{"version":0,"components":[`+comp+`],"objects":[],"features":[`+feat("", "Shine")+`]}`)
+
+	doc, err := loadDocument("t", []string{a, b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := doc.merged()
+	if len(m.Features) != 1 || len(m.Presets) != 1 {
+		t.Fatalf("merged features %v, presets %v", m.Features, m.Presets)
+	}
+	md := renderMarkdown(doc)
+	for _, want := range []string{"## Features", "### Glow", "`{\"A\":1}`", "## Presets", "base: Object"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("markdown lacks %q:\n%s", want, md)
+		}
+	}
+	if _, err := loadDocument("t", []string{a, c}); err == nil || !strings.Contains(err.Error(), "feature Glow differs") {
+		t.Fatalf("error = %v, want a feature conflict", err)
+	}
+}

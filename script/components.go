@@ -44,7 +44,9 @@ type Behavior struct {
 // of plain data: numbers, strings, bools, lists and objects, and entities
 // as {"$entity": "<object id>"}, mapped like entity fields.
 //
-// +game:component:name=ScriptData
+// Scripts write it, so editors hide it; it stays in files and saves.
+//
+// +game:component:name=ScriptData,internal=true
 // +game:entityrefs
 type Data struct {
 	dict *goscript.Dict

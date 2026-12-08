@@ -27,6 +27,7 @@ Objects and components are declared with `+game:*` comment markers on Go structs
 - `+game:optional` components may be absent from a serialized object (`"optional": true`). They are suggestions for editors, not a limit: an object may also hold any other [registered component](#extra-components).
 - `+game:object:group=g,class=c`, `+game:component:group=g,name=n` (on a component type) and the package's `+game:group:name=g` set the [identity](#identity) of objects and components.
 - `+game:asset:kind=k` and `+game:runtime` describe [asset fields](#asset-fields) and [runtime fields](#runtime-fields).
+- `+game:object:base=true` marks a base class editors offer for new objects, `+game:component:internal=true` a component type users never author, and `+game:feature` and `+game:preset` declare editor building blocks: see [Features, presets and base classes](features.md).
 
 `+game:asset` and `+game:runtime` go on **direct fields of a component struct** (not on objects,
 and not on nested, inlined or embedded structs). Both fields must be exported and tagged
@@ -77,7 +78,7 @@ Generator errors (all reported at once, with `file:line:col`):
 | Two types with the same key | `<pkg>.<Type>: component key <key> is already used by <importpath.Type>; set a group on one of them (+game:group:name on its package or +game:component:group=...)` |
 | Bad group | `<pkg>.<Type>: +game:component group "<value>" must be a lower-case word ([a-z][a-z0-9]*)` (same for `+game:object` and `+game:group:name`) |
 | Bad name | `<pkg>.<Type>: +game:component name "<value>" must be an identifier that starts upper case` (`class` for `+game:object`) |
-| Arguments on a field marker | `<pkg>.<Object>.<Field>: +game:component takes group and name on the component type, not on a field` |
+| Arguments on a field marker | `<pkg>.<Object>.<Field>: +game:component takes group, name and internal on the component type, not on a field` |
 
 ### Generation
 
@@ -242,8 +243,10 @@ which refer to components by key.
 | `package` | Import path of the package the file is generated from. Not in a merged GOD. |
 | `components[]` | Every component type the package declares (`+game:component` on the type, used or not) or its objects use (foreign ones included, so the file is self-contained), sorted by key. Merging files dedupes them. |
 | `objects[]` | One entry per Game Object. |
+| `features[]`, `presets[]` | The package's [features and presets](features.md#god-file-fields), sorted by key. Left out when empty. |
 | `objects[].group`, `.class` | Identity (key `class` or `group.class`); `group` is left out when there is none. |
 | `objects[].doc` | Go doc comment of the object type, without `+game:*` lines. Omitted when empty. |
+| `objects[].base` | `true` for a [base class](features.md#base-classes-and-object). Omitted when `false`. |
 | `objects[].goType` | The object's Go struct, `importpath.Type` (the class name need not be the struct name). Documentation, used by editors to jump to the source; `RegisterSchema` does not compare it, `wpix doc` does. |
 | `objects[].components[]` | The object's components in declaration order (embedded objects are flattened in). |
 
@@ -254,6 +257,7 @@ which refer to components by key.
 | `group`, `name` | [Identity](#identity); the key (`name` or `group.name`) names the component in instances. `group` is left out when there is none. |
 | `doc` | Go doc comment of the component type, without `+game:*` lines. Omitted when empty. |
 | `goType` | The Go type, `importpath.Type`. Documentation. |
+| `internal` | `true` for an [internal component](features.md#internal-components): run-time state editors hide. Omitted when `false`. |
 | `schema` | `TypeSchema` of the component's JSON form. |
 
 ### Object component fields (`objects[].components[]`)
@@ -294,6 +298,7 @@ A subset of OpenAPI v3 / JSON Schema, same keywords and meaning, plus the `x-` e
 | `format: "color"` | string | A color, see [Colors](#colors). Any other string is a validation error. |
 | `x-asset` | string with `format: "asset"` | The asset kind (`sprite`, `clip`, `font`, ...). A free string; only the resolver interprets it. On a non-string schema it is a validation error. |
 | `default` | any | The value of the property when a file leaves it out, declared with `+game:default`, see [Defaults](#defaults). Decoding fills it in; `Validate` ignores it. |
+| `x-order` | object | The property names in the declaration order of the Go struct (embedded structs inlined where they are embedded), because a JSON object has no order. The generator sets it on every struct; editors show properties in this order after those with an `x-editor` `order`, and in sorted order when it is missing. `Validate` ignores it. |
 | `x-editor` | any property | Hints for editors, declared with `+game:editor`, see [Editor hints](#editor-hints). Never used when decoding; `Validate` ignores them. |
 | `x-runtime` | any property | Runtime state, see [Runtime fields](#runtime-fields). `Validate` rejects the property in input. |
 | `x-enum` | integer | The named values of a `+game:enum` type, `[{"value": 0, "name": "EmitPoint", "doc": "..."}, ...]` sorted by value, see [Enums](#enums). `Validate` accepts only these values. |
@@ -532,7 +537,7 @@ type Light struct {
 | `name` | Label shown instead of the Go field name. |
 | `min`, `max`, `step` | Bounds and step of a number, or of every element of an array or object of numbers (`Vec2`). With both `min` and `max` the editor shows a slider. They guide the widget; they do not validate. With `unit=deg` they are in degrees. |
 | `unit` | A label such as `s` or `u/s`. `unit=deg` is special: the field is stored in radians and the editor shows degrees. |
-| `order` | Position among the siblings, lowest first. Fields without `order` follow, in declaration order. |
+| `order` | Position among the siblings, lowest first. Fields without `order` follow, in declaration order (the struct's `x-order`). |
 | `color` | `true` asks for a color picker. The field is an integer packed as `0xRRGGBBAA`, an object with `R`, `G`, `B` (and `A`), or an array of 3 or 4 numbers. A `gfx.Color` field gets the picker without the hint ([Colors](#colors)). |
 | `hidden` | `true` keeps the field out of the editor's property list. It stays in the file. |
 | `showIf` | The field is shown only while a condition on a sibling of the same struct holds, named by its JSON name: `Flag` (truthy), `!Flag`, `Shape=EmitRect` (an enum constant name, an integer, `true`/`false`, or a number or string) or `Shape!=EmitPoint`. |

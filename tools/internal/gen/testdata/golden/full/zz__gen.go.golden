@@ -26,7 +26,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "A",
@@ -35,7 +35,7 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[A](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "B",
@@ -44,7 +44,7 @@ func init() {
 		Schema:    s1,
 		Decode:    god.DecodeFunc[B](),
 	})
-	s2 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s2 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "named",
 		Name:      "Gamma",
@@ -53,7 +53,7 @@ func init() {
 		Schema:    s2,
 		Decode:    god.DecodeFunc[C](),
 	})
-	s3 := god.MustParseSchema(`{"type":"object","properties":{"Blob":{"type":"string","format":"byte","nullable":true},"ByInt":{"type":"object","nullable":true,"additionalProperties":{"type":"string"}},"ByOther":{"x-preserve-unknown-fields":true},"Fixed":{"type":"array","items":{"type":"integer","format":"int64"},"minItems":3,"maxItems":3}}}`)
+	s3 := god.MustParseSchema(`{"type":"object","properties":{"Blob":{"type":"string","format":"byte","nullable":true},"ByInt":{"type":"object","nullable":true,"additionalProperties":{"type":"string"}},"ByOther":{"x-preserve-unknown-fields":true},"Fixed":{"type":"array","items":{"type":"integer","format":"int64"},"minItems":3,"maxItems":3}},"x-order":["Blob","Fixed","ByInt","ByOther"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "Misc",
@@ -62,7 +62,7 @@ func init() {
 		Schema:    s3,
 		Decode:    god.DecodeFunc[Misc](),
 	})
-	s4 := god.MustParseSchema(`{"type":"object","properties":{"Children":{"type":"array","nullable":true,"items":{"nullable":true,"x-preserve-unknown-fields":true}},"Value":{"type":"integer","format":"int64"}}}`)
+	s4 := god.MustParseSchema(`{"type":"object","properties":{"Children":{"type":"array","nullable":true,"items":{"nullable":true,"x-preserve-unknown-fields":true}},"Value":{"type":"integer","format":"int64"}},"x-order":["Value","Children"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "Node",
@@ -71,7 +71,7 @@ func init() {
 		Schema:    s4,
 		Decode:    god.DecodeFunc[Node](),
 	})
-	s5 := god.MustParseSchema(`{"type":"object","properties":{"Amount":{"x-go-type":"full.Money","x-entity-refs":true}}}`)
+	s5 := god.MustParseSchema(`{"type":"object","properties":{"Amount":{"x-go-type":"full.Money","x-entity-refs":true}},"x-order":["Amount"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "Purse",
@@ -80,7 +80,7 @@ func init() {
 		Schema:    s5,
 		Decode:    god.DecodeFunc[Purse](),
 	})
-	s6 := god.MustParseSchema(`{"type":"object","properties":{"Elapsed":{"type":"number","format":"double","x-runtime":true},"Icon":{"type":"string","format":"asset","x-asset":"sprite"},"Plain":{"type":"string"},"as_string":{"x-preserve-unknown-fields":true},"maybe":{"type":"string"},"renamed_name":{"type":"string"}}}`)
+	s6 := god.MustParseSchema(`{"type":"object","properties":{"Elapsed":{"type":"number","format":"double","x-runtime":true},"Icon":{"type":"string","format":"asset","x-asset":"sprite"},"Plain":{"type":"string"},"as_string":{"x-preserve-unknown-fields":true},"maybe":{"type":"string"},"renamed_name":{"type":"string"}},"x-order":["maybe","as_string","renamed_name","Plain","Icon","Elapsed"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "ScreenTags",
@@ -89,7 +89,7 @@ func init() {
 		Schema:    s6,
 		Decode:    god.DecodeFunc[ScreenTags](),
 	})
-	s7 := god.MustParseSchema(`{"type":"object","properties":{"Elapsed":{"type":"number","format":"double","x-runtime":true},"Icon":{"type":"string","format":"asset","x-asset":"sprite"},"Plain":{"type":"string"},"as_string":{"x-preserve-unknown-fields":true},"maybe":{"type":"string"},"renamed_name":{"type":"string"}}}`)
+	s7 := god.MustParseSchema(`{"type":"object","properties":{"Elapsed":{"type":"number","format":"double","x-runtime":true},"Icon":{"type":"string","format":"asset","x-asset":"sprite"},"Plain":{"type":"string"},"as_string":{"x-preserve-unknown-fields":true},"maybe":{"type":"string"},"renamed_name":{"type":"string"}},"x-order":["maybe","as_string","renamed_name","Plain","Icon","Elapsed"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "Tags",
@@ -98,7 +98,7 @@ func init() {
 		Schema:    s7,
 		Decode:    god.DecodeFunc[Tags](),
 	})
-	s8 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s8 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "fullgrp",
 		Name:      "Unused",
@@ -107,7 +107,7 @@ func init() {
 		Schema:    s8,
 		Decode:    god.DecodeFunc[Unused](),
 	})
-	s9 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s9 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "extgrp",
 		Name:      "Alpha",
@@ -116,7 +116,7 @@ func init() {
 		Schema:    s9,
 		Decode:    god.DecodeFunc[ext.Alpha](),
 	})
-	s10 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}}}`)
+	s10 := god.MustParseSchema(`{"type":"object","properties":{"V":{"type":"integer","format":"int64"}},"x-order":["V"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "ext2",
 		Name:      "Beta",
