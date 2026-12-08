@@ -47,9 +47,14 @@ type godFile struct {
 // record. Registering the same file again is a no-op; a data-only component
 // of an earlier file is replaced by the same key of a later one.
 //
-// It returns an error, and records nothing, for input that is not a GOD
-// file, has another version, or has a component without a group, name or
-// schema; all problems are reported together. It is safe for concurrent use.
+// Keys follow [CheckKey]: a component or class without a group is as valid
+// here as in [RegisterComponent], since the generator writes ungrouped keys
+// by default. A bad entry (a key that breaks the rule, a component without a
+// schema, a class naming a component no file or package knows, a class
+// whose components repeat a key or are both optional and readonly) is
+// skipped and the rest of the file is still recorded; the returned error
+// joins every problem. Input that is not a GOD file or has another version
+// records nothing. It is safe for concurrent use.
 func RegisterDataOnly(r io.Reader) error {
 	var f godFile
 	if err := json.NewDecoder(r).Decode(&f); err != nil {
@@ -59,36 +64,45 @@ func RegisterDataOnly(r io.Reader) error {
 		return fmt.Errorf("god: data-only file: unsupported version %d", f.Version)
 	}
 	var errs []error
-	for i, c := range f.Components {
-		switch {
-		case c.Group == "" || c.Name == "":
-			errs = append(errs, fmt.Errorf("god: data-only file: components[%d] has no group or name", i))
-		case c.Schema == nil:
-			errs = append(errs, fmt.Errorf("god: data-only file: component %s has no schema", c.Key()))
-		}
-	}
-	if err := errors.Join(errs...); err != nil {
-		return err
-	}
-
 	dataOnly.Lock()
 	defer dataOnly.Unlock()
-	for _, c := range f.Components {
+	for i, c := range f.Components {
+		if err := checkDataOnlyComponent(i, c); err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		if _, ok := LookupComponent(c.Group, c.Name); ok {
 			continue // registered wins
 		}
 		dataOnly.components[c.Key()] = c
 	}
 	for _, s := range f.Objects {
-		errs = append(errs, registerDataOnlyClass(s))
+		if err := registerDataOnlyClass(s); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	return errors.Join(errs...)
+}
+
+// checkDataOnlyComponent reports why the component entry i of a GOD file
+// cannot be recorded, or nil.
+func checkDataOnlyComponent(i int, c ComponentSchema) error {
+	if msg := CheckKey(c.Group, c.Name); msg != "" {
+		return fmt.Errorf("god: data-only file: components[%d] %q: %s", i, c.Key(), msg)
+	}
+	if c.Schema == nil {
+		return fmt.Errorf("god: data-only file: component %s has no schema", c.Key())
+	}
+	return nil
 }
 
 // registerDataOnlyClass records an object class of a GOD file whose key is
 // not registered by the program. The caller holds dataOnly's lock.
 func registerDataOnlyClass(s Schema) error {
 	key := s.Key()
+	if err := checkDataOnlyClass(s); err != nil {
+		return err
+	}
 	var registered, data []Component
 	for _, c := range s.Components {
 		rc, ok := registeredComponent(c.Key())
@@ -113,6 +127,30 @@ func registerDataOnlyClass(s Schema) error {
 	}
 	dataOnly.classes[key] = data
 	RegisterSchema(Schema{SchemaMeta: s.SchemaMeta, Doc: s.Doc, GoType: s.GoType, Components: registered})
+	return nil
+}
+
+// checkDataOnlyClass reports what of class s [RegisterSchema] would panic
+// on: a key that breaks the naming rule, a repeated component, a component
+// both optional and readonly. A GOD file is input, so these are errors here.
+func checkDataOnlyClass(s Schema) error {
+	key := s.Key()
+	if msg := CheckKey(s.Group, s.Class); msg != "" {
+		return fmt.Errorf("god: data-only class %q: %s", key, msg)
+	}
+	seen := make(map[string]bool, len(s.Components))
+	for _, c := range s.Components {
+		ck := c.Key()
+		switch {
+		case CheckKey(c.Group, c.Name) != "":
+			return fmt.Errorf("god: data-only class %s: component %q: %s", key, ck, CheckKey(c.Group, c.Name))
+		case seen[ck]:
+			return fmt.Errorf("god: data-only class %s: component %s is listed twice", key, ck)
+		case c.Optional && c.Readonly:
+			return fmt.Errorf("god: data-only class %s: component %s is both optional and readonly", key, ck)
+		}
+		seen[ck] = true
+	}
 	return nil
 }
 

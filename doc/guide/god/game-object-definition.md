@@ -639,7 +639,7 @@ The object type sets the **minimum** of an object, not its limit. An object, in 
 }}
 ```
 
-A tool that runs without the game's code (the editor's prefab stage) does not register the game's component types. `god.RegisterDataOnly(r)` reads a GOD file and records the components and object classes no package registered as **data only**: `CheckComponents` accepts such a key and checks its value against the schema of the GOD file, `DataOnlyComponent(key)` returns the schema, and nothing is decoded or put into a world. A registered type always wins over a GOD entry. A game never calls it.
+A tool that runs without the game's code (the editor's prefab stage) does not register the game's component types. `god.RegisterDataOnly(r)` reads a GOD file and records the components and object classes no package registered as **data only**: `CheckComponents` accepts such a key and checks its value against the schema of the GOD file, `DataOnlyComponent(key)` returns the schema, and nothing is decoded or put into a world. A registered type always wins over a GOD entry. Keys follow the usual naming rule, so ungrouped components and classes (the generator's default) are read like grouped ones. A bad entry (a key that breaks the rule, a component without a schema, a class naming a component no GOD file or package knows) is skipped, the rest of the file is still recorded, and the returned error joins every problem; a file that is not GOD JSON or has another version records nothing. A game never calls it.
 
 An entity without its optional component:
 

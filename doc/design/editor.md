@@ -67,6 +67,7 @@ It does not link the game's packages, so a prefab may hold components only a GOD
 The page lists every GOD file of the project in `weakpixelHost.god` (an array of file texts) and `host.Build` passes them to `god.RegisterDataOnly` ([game-objects.md](game-objects.md)).
 Such a component passes validation against its GOD schema, stays in the text untouched, shows and edits in the inspector from its schema and is not put into the world; `assetField` is answered from the same schema.
 A key that no registered package and no GOD file names is still "not registered", so typos stay errors.
+The problems of a GOD file (a bad entry is skipped, the rest still registers) reach the host as `error` messages, held by the bridge until it has sent `ready`, since a host may drop messages that come before it.
 There is no fallback to the game's build: a game gets editor features through its own engine pin.
 
 **Listing.**
