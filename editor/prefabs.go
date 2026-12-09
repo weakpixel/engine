@@ -48,14 +48,15 @@ func (s *Session) expand(docs []docObject) ([]docObject, error) {
 			continue
 		}
 		objs, err := p.ExpandInstance(god.PrefabEntry{ID: d.ID, Components: d.Components, Children: d.Children})
-		for _, o := range objs {
-			if err == nil {
-				err = god.CheckComponents(o.Components)
-			}
-			out = append(out, docObject{ID: o.ID, Prefab: d.Prefab, Components: o.Components, Part: o.Part})
-		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("objects[%d] (%s): %w", i, d.ID, err))
+			continue
+		}
+		for _, o := range objs {
+			if err := god.CheckComponents(o.Components); err != nil {
+				errs = append(errs, objectErrors(fmt.Sprintf("objects[%d] (%s)", i, o.ID), i, o.ID, err)...)
+			}
+			out = append(out, docObject{ID: o.ID, Prefab: d.Prefab, Components: o.Components, Part: o.Part})
 		}
 	}
 	if err := errors.Join(errs...); err != nil {

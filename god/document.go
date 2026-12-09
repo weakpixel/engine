@@ -536,17 +536,30 @@ func encodeComponentMap(world *ecs.World, e ecs.Entity, refs Refs) (map[string]j
 	return out, nil
 }
 
+// ComponentError is a value of one component that does not conform to its
+// schema, as [CheckComponents] reports it. Its text is
+// "component <Key>: <Err>".
+type ComponentError struct {
+	Key string // component key, "Name" or "group.Name"
+	Err error  // what is wrong, starting with the JSON path ("$.X: ...")
+}
+
+func (e *ComponentError) Error() string { return "component " + e.Key + ": " + e.Err.Error() }
+
+// Unwrap returns Err.
+func (e *ComponentError) Unwrap() error { return e.Err }
+
 // CheckComponents verifies the components of one object: every key names a
 // registered component type (see [RegisterComponent]) whose value conforms
 // to its schema, or a data-only one (see [RegisterDataOnly]; its value is
 // checked against its GOD schema). An object may hold any set of them. All
-// problems are reported, in key order.
+// problems are reported, in key order; a value error is a [*ComponentError].
 func CheckComponents(raw map[string]json.RawMessage) error {
 	var errs []error
 	for _, k := range sortedKeys(raw) {
 		if c, ok := registeredComponent(k); ok {
 			if err := c.Schema.Validate(raw[k]); err != nil {
-				errs = append(errs, fmt.Errorf("component %s: %w", k, err))
+				errs = append(errs, &ComponentError{Key: k, Err: err})
 			}
 			continue
 		}

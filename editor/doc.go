@@ -79,10 +79,31 @@ func parseDocument(text []byte) ([]docObject, string, error) {
 			errs = append(errs, fmt.Errorf(`objects[%d]: "children" needs a "prefab"`, i))
 		}
 		if err := god.CheckComponents(o.Components); err != nil {
-			errs = append(errs, fmt.Errorf("objects[%d]: %w", i, err))
+			errs = append(errs, objectErrors(fmt.Sprintf("objects[%d]", i), i, o.ID, err)...)
 		}
 	}
 	return objs, doc.Name, errors.Join(errs...)
+}
+
+// objectErrors splits the joined errors of god.CheckComponents for the
+// object at index i with the given id. A value error of a component gets
+// the protocol's field error form "objects[i] (<id>): <Key>: $.<path>:
+// <message>" (doc/design/editor-protocol.md), which the hosts parse to mark
+// the field; any other error is prefixed with prefix.
+func objectErrors(prefix string, i int, id string, err error) []error {
+	all := []error{err}
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		all = j.Unwrap()
+	}
+	out := make([]error, 0, len(all))
+	for _, e := range all {
+		if ce, ok := e.(*god.ComponentError); ok {
+			out = append(out, fmt.Errorf("objects[%d] (%s): %s: %w", i, id, ce.Key, ce.Err))
+			continue
+		}
+		out = append(out, fmt.Errorf("%s: %w", prefix, e))
+	}
+	return out
 }
 
 // compactJSON is raw without insignificant whitespace, so that a reformatted

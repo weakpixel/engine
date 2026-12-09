@@ -81,9 +81,10 @@ func TestPrefabInstances(t *testing.T) {
 
 	// Problems of instances are reported like others.
 	for text, want := range map[string]string{
-		doc(`{"id":"a","prefab":"box.prefab.json","class":"AnimatedVisual"}`): `objects[0]: object classes were removed`,
-		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Nope":{}}}`): `objects[0] (a): component Nope is not registered`,
-		doc(`{"id":"a","prefab":"bad key#"}`):                                 `objects[0] (a): prefab "bad key#": `,
+		doc(`{"id":"a","prefab":"box.prefab.json","class":"AnimatedVisual"}`):                     `objects[0]: object classes were removed`,
+		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Nope":{}}}`):                     `objects[0] (a): component Nope is not registered`,
+		doc(`{"id":"a","prefab":"bad key#"}`):                                                     `objects[0] (a): prefab "bad key#": `,
+		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":"x"}}}}`): `objects[0] (a): Transform: $.Pos.X: `,
 	} {
 		if err := f.s.Apply([]byte(text)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", text, err, want)

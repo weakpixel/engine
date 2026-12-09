@@ -215,7 +215,7 @@ func TestApplyInvalidChangesNothing(t *testing.T) {
 	n := countEntities(f.e.World())
 	bad := strings.Replace(visual("a", 7, 7, 0), `"Rot":0`, `"Rot":"x"`, 1)
 	err := f.s.Apply([]byte(doc(bad, visual("new", 0, 0, 0))))
-	if err == nil || !strings.Contains(err.Error(), "objects[0]: component Transform:") {
+	if err == nil || !strings.Contains(err.Error(), "objects[0] (a): Transform: $.Rot: ") {
 		t.Fatalf("Apply = %v", err)
 	}
 	if countEntities(f.e.World()) != n || f.pos("a") != (gfx.Vec2{X: 1, Y: 2}) {

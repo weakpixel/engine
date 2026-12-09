@@ -112,7 +112,7 @@ func TestPrefabInstances(t *testing.T) {
 
 	// A broken instance is reported once the prefab is known.
 	f.recv(documentMsg(`{"id":"p1","prefab":"box.prefab.json","components":{"Sprite":{"Layer":"x"}}}`))
-	if applied := f.host.take("applied"); len(applied) != 1 || !strings.Contains(applied[0]["error"].(string), "objects[0] (p1): component Sprite: $.Layer: expected integer") {
+	if applied := f.host.take("applied"); len(applied) != 1 || !strings.Contains(applied[0]["error"].(string), "objects[0] (p1): Sprite: $.Layer: expected integer") {
 		t.Fatalf("applied = %v", applied)
 	}
 	f.recv(documentMsg(`{"id":"p1","prefab":"missing.prefab.json"}`))

@@ -122,7 +122,7 @@ func checkDataOnly(k string, raw json.RawMessage) (err error, ok bool) {
 		return nil, ok
 	}
 	if err := c.Schema.Validate(raw); err != nil {
-		return fmt.Errorf("component %s: %w", k, err), true
+		return &ComponentError{Key: k, Err: err}, true
 	}
 	return nil, true
 }
