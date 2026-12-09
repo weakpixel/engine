@@ -47,22 +47,5 @@
         ]
       }
     }
-  ],
-  "objects": [
-    {
-      "group": "simple",
-      "class": "Thing",
-      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/simple.Thing",
-      "components": [
-        {
-          "component": "simple.Pos",
-          "field": "Pos"
-        },
-        {
-          "component": "simple.Vel",
-          "field": "Vel"
-        }
-      ]
-    }
   ]
 }

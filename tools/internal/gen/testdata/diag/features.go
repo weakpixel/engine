@@ -63,21 +63,21 @@ type FeatCycleB struct {
 
 // FeatBoth is both.
 // +game:feature:label="X"
-// +game:preset:label="X",base=Thing
+// +game:preset:label="X"
 type FeatBoth struct{}
 
-// PresetBadBase names an invalid base.
+// PresetBadBase names a base, which presets no longer take.
 // +game:preset:label="P",base=lower
 type PresetBadBase struct {
 	FeatNoLabel
 }
 
 // PresetEmpty turns nothing on.
-// +game:preset:label="Empty",base=Thing
+// +game:preset:label="Empty"
 type PresetEmpty struct{}
 
 // FeatInitOnObject puts +game:init on an object.
-// +game:object
+// +game:view
 type FeatInitOnObject struct {
 	// +game:component
 	// +game:init:X=1

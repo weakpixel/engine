@@ -1,9 +1,9 @@
 // Package foreign supplies cross-package constructs for the diagnostics
-// test: a +game:object with an unexported +game:component field, and an
+// test: a +game:view with an unexported +game:component field, and an
 // exported alias to an unexported type.
 package foreign
 
-// +game:object
+// +game:view
 type Base struct {
 	// +game:component
 	hp *HP // unexported field name: diag package can't access it

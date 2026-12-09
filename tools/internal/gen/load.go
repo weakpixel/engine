@@ -51,6 +51,11 @@ func (d *typeDecl) typeMarkers() (marker.Set, []diag) {
 	if !d.parsed {
 		d.parsed = true
 		d.markers, d.diags = registry.Collect(d.doc, marker.DescribesType)
+		for i, dg := range d.diags {
+			if strings.HasPrefix(dg.Msg, "unknown marker +"+markOldObject) {
+				d.diags[i].Msg = oldObjectMsg
+			}
+		}
 	}
 	return d.markers, d.diags
 }

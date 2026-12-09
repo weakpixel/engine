@@ -4,29 +4,30 @@
 
 ## Objects
 
-| Object | Components |
-| --- | --- |
-| `Object` | `Transform`; the [base class](../god/features.md#base-classes-and-object) editors create new objects and prefabs from |
-| `Visual` | `Transform`, `Sprite` |
-| `AnimatedVisual` | embeds `Visual` + `Animator` |
-| `Text` | `Transform`, `Label` |
-| `Panel` | `Transform`, `NineSlice` |
+An object of a level or prefab is an entity and the set of components it holds; it has no class.
+Editors give every new object a `Transform` and build the rest from [features and presets](../god/features.md) such as Sprite, Animation, Collision or Dynamic body, which the engine declares in `editor/feature`.
 
-Embed `Visual` in your own object to get a positioned, drawn thing:
+For Go code, `gfx` declares two typed views (`+game:view`, see [Game Object API](../god/api-game-object.md)); files never name them:
+
+| View | Components |
+| --- | --- |
+| `Visual` | `Transform`, `Sprite` |
+| `Text` | `Transform`, `Label` |
+
+Embed `Visual` in a view of your own to query a positioned, drawn thing:
 
 ```go
-// +game:object
+// +game:view
 type Enemy struct {
 	// +game:embed
-	gfx.AnimatedVisual
+	gfx.Visual
 	// +game:component
 	Health *Health
 }
 ```
 
-`ScreenSpace` and `CameraTarget` (`camera.Target`) are Game Object components that no engine object includes: add them to any object in a level or prefab. `DebugShape` is runtime-only (not a Game Object component).
+`ScreenSpace` and `CameraTarget` (`camera.Target`) are Game Object components like the others: add them to any object in a level or prefab. `DebugShape` is runtime-only (not a Game Object component).
 
-Editors build objects from `Object` and [features](../god/features.md) such as Sprite, Animation, Collision or Dynamic body, which the engine declares in `editor/feature`; the typed objects above are views for Go code.
 `Contacts`, `KinematicTarget` and `ScriptData` are [internal components](../god/features.md#internal-components): the engine fills them while the game runs, and editors hide them.
 
 ## Asset and runtime fields
@@ -81,7 +82,7 @@ objs, err := types.Deserialize(world, f) // keys -> handles
 Level data:
 
 ```json
-{"objects": [{"class": "AnimatedVisual", "components": {
+{"objects": [{"components": {
   "Transform": {"Pos": {"X": 1, "Y": 2}, "Scale": {"X": 1, "Y": 1}},
   "Sprite":    {"ID": "chars/player.aseprite.json#idle_0", "Layer": 2},
   "Animator":  {"Clip": "chars/player.aseprite.json#idle", "Speed": 1}
@@ -105,7 +106,7 @@ A stale handle (its asset was unloaded) is a serialize error, so a key that no l
 A prefab (`*.prefab.json`) is a pre-defined Game Object: one object (or a root with attached [parts](#prefabs-with-several-objects)) with its component values and asset keys filled in, placed in levels and spawned from code many times. The format, the override rules and variants are in [Game Object Definition](../god/game-object-definition.md#prefabs). Prefabs can live in any folder; with an [asset library](asset-library.md) the package decides how long they stay loaded (`global/prefabs/` for the whole game, `<package>/prefabs/` while something of that package is loaded).
 
 ```json
-{"objects": [{"class": "AnimatedVisual", "components": {
+{"objects": [{"components": {
   "Transform": {},
   "Sprite":    {"Layer": 4},
   "Animator":  {"Clip": "global/player/player.anim.json#Idle"}
@@ -146,7 +147,7 @@ if prefabs.Ready(goblin) {
 | `Store.Spawn(h, overrides...)` | One entity from the prefab (the root, for a prefab with several objects), overrides replacing (or adding) components of the root by type. Panics with `prefab: Spawn: <key> is not ready (<state>)` before it is Ready. |
 | `Store.SpawnAll(h, dst, overrides...)` | Like `Spawn`, appending every spawned entity to `dst`, root first, in `Types().Parts()` order. Same panics. |
 | `Store.SpawnReserved(h, root, overrides...)` | Like `Spawn`, with `root`, a handle from `World.ReserveEntity`, as the root's entity. Same panics, and the ECS panic `ecs: entity not reserved` for another handle. |
-| `(*prefab.Prefab).Types()` | The parsed `types.Prefab` (key, object type, component JSON, base). |
+| `(*prefab.Prefab).Types()` | The parsed `types.Prefab` (key, component JSON, base). |
 | `prefab.Source(srv, scope)` | The `types.PrefabSource` the engine installs: loads a key into `scope()` and returns it when Ready. |
 | `prefab.RegisterLoader(srv, opts)` | For an `asset.Server` without `game.Engine`: `Options.World`, and `Options.Assets` returning the `AssetResolver` for a prefab's own scope. |
 

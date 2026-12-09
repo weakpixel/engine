@@ -45,41 +45,45 @@ func (r *fakeResolver) AssetKey(kind string, h any) (string, error) {
 	return r.paths[fh.index-1], nil
 }
 
-func spriteComponent(id ecs.ComponentID, kind string) Component {
-	return Component{
-		Group:     "t",
-		Name:      "Sprite",
-		RuntimeID: id,
-		Decode:    DecodeFunc[testSprite](),
-		Schema: &TypeSchema{
-			Type: "object",
-			Properties: map[string]*TypeSchema{
-				"ID":    {Type: "string", Format: "asset", XAsset: kind},
-				"Layer": {Type: "integer"},
-				"Time":  {Type: "number", XRuntime: true},
-			},
+// testWrongSprite is testSprite under another key, with an asset kind the
+// fake resolver answers with the wrong Go type.
+type testWrongSprite testSprite
+
+// spriteSchema is the schema of a sprite component whose ID is an asset of
+// kind.
+func spriteSchema(kind string) *TypeSchema {
+	return &TypeSchema{
+		Type: "object",
+		Properties: map[string]*TypeSchema{
+			"ID":    {Type: "string", Format: "asset", XAsset: kind},
+			"Layer": {Type: "integer"},
+			"Time":  {Type: "number", XRuntime: true},
 		},
 	}
 }
 
-func registerSpriteSchema(class, kind string) {
-	RegisterSchema(Schema{
-		SchemaMeta: SchemaMeta{Group: "asset", Class: class},
-		Components: []Component{spriteComponent(ecs.RegisterComp[testSprite](), kind)},
-	})
+// registerSprite registers testSprite as "t.Sprite" (kind sprite) and
+// testWrongSprite as "t.WrongSprite" (kind wrong), and returns t.Sprite.
+func registerSprite() ComponentSchema {
+	c := ComponentSchema{Group: "t", Name: "Sprite", GoType: "god.testSprite", RuntimeID: ecs.RegisterComp[testSprite](),
+		Decode: DecodeFunc[testSprite](), Schema: spriteSchema("sprite")}
+	RegisterComponent(c)
+	RegisterComponent(ComponentSchema{Group: "t", Name: "WrongSprite", GoType: "god.testWrongSprite", RuntimeID: ecs.RegisterComp[testWrongSprite](),
+		Decode: DecodeFunc[testWrongSprite](), Schema: spriteSchema("wrong")})
+	return c
 }
 
-func deserializeSprite(w *ecs.World, class, components string) ([]Object, error) {
-	return Deserialize(w, strings.NewReader(fmt.Sprintf(`{"objects":[{"group":"asset","class":%q,"components":{"t.Sprite":%s}}]}`, class, components)))
+func deserializeSprite(w *ecs.World, key, components string) ([]Object, error) {
+	return Deserialize(w, strings.NewReader(fmt.Sprintf(`{"objects":[{"components":{%q:%s}}]}`, key, components)))
 }
 
 func TestAssetRoundTrip(t *testing.T) {
-	registerSpriteSchema("Sprite", "sprite")
+	registerSprite()
 	w := ecs.NewWorld()
 	res := &fakeResolver{}
 	SetAssetResolver(w, res)
 
-	objs, err := deserializeSprite(w, "Sprite", `{"ID":"chars/hero.json#idle","Layer":2}`)
+	objs, err := deserializeSprite(w, "t.Sprite", `{"ID":"chars/hero.json#idle","Layer":2}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +92,7 @@ func TestAssetRoundTrip(t *testing.T) {
 		t.Fatalf("component = %+v", got)
 	}
 
-	out, err := SerializeComponents(w, "asset", "Sprite", objs[0].Entity)
+	out, err := SerializeComponents(w, objs[0].Entity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,17 +102,17 @@ func TestAssetRoundTrip(t *testing.T) {
 }
 
 func TestAssetAbsentAndEmptyKeepZeroHandle(t *testing.T) {
-	registerSpriteSchema("Sprite", "sprite")
+	registerSprite()
 	for _, comps := range []string{`{"Layer":1}`, `{"ID":"","Layer":1}`} {
 		w := ecs.NewWorld() // no resolver needed when no key is given
-		objs, err := deserializeSprite(w, "Sprite", comps)
+		objs, err := deserializeSprite(w, "t.Sprite", comps)
 		if err != nil {
 			t.Fatalf("%s: %v", comps, err)
 		}
 		if got := ecs.GetComp[testSprite](w, objs[0].Entity); got.ID != (fakeHandle{}) {
 			t.Fatalf("%s: handle = %+v, want zero", comps, got.ID)
 		}
-		out, err := SerializeComponents(w, "asset", "Sprite", objs[0].Entity)
+		out, err := SerializeComponents(w, objs[0].Entity)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,24 +123,23 @@ func TestAssetAbsentAndEmptyKeepZeroHandle(t *testing.T) {
 }
 
 func TestAssetErrors(t *testing.T) {
-	registerSpriteSchema("Sprite", "sprite")
-	registerSpriteSchema("Wrong", "wrong")
+	registerSprite()
 	for _, tc := range []struct {
-		name, class, json, want string
-		resolver                bool
+		name, key, json, want string
+		resolver              bool
 	}{
-		{"no resolver", "Sprite", `{"ID":"a.png"}`, "no AssetResolver", false},
-		{"unknown path", "Sprite", `{"ID":"boom"}`, `resolve sprite asset "boom": no such file`, true},
-		{"wrong type", "Wrong", `{"ID":"a.png"}`, "resolver returned int", true},
-		{"not a string", "Sprite", `{"ID":3}`, "$.ID: expected string, got number", true},
-		{"runtime field", "Sprite", `{"Time":1.5}`, "$.Time: runtime field", true},
+		{"no resolver", "t.Sprite", `{"ID":"a.png"}`, "no AssetResolver", false},
+		{"unknown path", "t.Sprite", `{"ID":"boom"}`, `resolve sprite asset "boom": no such file`, true},
+		{"wrong type", "t.WrongSprite", `{"ID":"a.png"}`, "resolver returned int", true},
+		{"not a string", "t.Sprite", `{"ID":3}`, "$.ID: expected string, got number", true},
+		{"runtime field", "t.Sprite", `{"Time":1.5}`, "$.Time: runtime field", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := ecs.NewWorld()
 			if tc.resolver {
 				SetAssetResolver(w, &fakeResolver{})
 			}
-			_, err := deserializeSprite(w, tc.class, tc.json)
+			_, err := deserializeSprite(w, tc.key, tc.json)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want error containing %q", err, tc.want)
 			}
@@ -152,25 +155,25 @@ func TestAssetErrors(t *testing.T) {
 }
 
 func TestAssetSerializeErrors(t *testing.T) {
-	registerSpriteSchema("Sprite", "sprite")
+	registerSprite()
 	w := ecs.NewWorld()
 	e := w.NewEntity(testSprite{ID: fakeHandle{9, 1}})
 
-	if _, err := SerializeComponents(w, "asset", "Sprite", e); err == nil || !strings.Contains(err.Error(), "no AssetResolver") {
+	if _, err := SerializeComponents(w, e); err == nil || !strings.Contains(err.Error(), "no AssetResolver") {
 		t.Fatalf("missing resolver: %v", err)
 	}
 	SetAssetResolver(w, &fakeResolver{})
-	if _, err := SerializeComponents(w, "asset", "Sprite", e); err == nil || !strings.Contains(err.Error(), "stale handle") {
+	if _, err := SerializeComponents(w, e); err == nil || !strings.Contains(err.Error(), "stale handle") {
 		t.Fatalf("AssetKey error: %v", err)
 	}
 }
 
 // TestAssetRuntimeFieldOmitted checks that runtime state never reaches the output.
 func TestAssetRuntimeFieldOmitted(t *testing.T) {
-	registerSpriteSchema("Sprite", "sprite")
+	registerSprite()
 	w := ecs.NewWorld()
 	e := w.NewEntity(testSprite{Layer: 3, Time: 12.5})
-	out, err := SerializeComponents(w, "asset", "Sprite", e)
+	out, err := SerializeComponents(w, e)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -42,24 +42,8 @@ func (p *parser) packageGroup(pkg *packages.Package) string {
 	return g.name
 }
 
-// resolveMeta applies the group/class defaults of a type declared in pkg:
-// the marker's group, else the package's +game:group:name, else none; the
-// marker's class, else the type name. args holds the explicit marker
-// values; label and mark name the declaration and marker in diagnostics.
-func (p *parser) resolveMeta(pkg *packages.Package, typeName string, args objectArgs, pos token.Pos, label, mark string) god.SchemaMeta {
-	meta := god.SchemaMeta{Group: args.Group, Class: args.Class}
-	if meta.Group == "" {
-		meta.Group = p.packageGroup(pkg)
-	}
-	if meta.Class == "" {
-		meta.Class = typeName
-	}
-	p.checkKey(pos, label, mark, "class", meta.Group, meta.Class)
-	return meta
-}
-
-// checkKey reports a group or name (an object's class, nameArg "class",
-// or a component's name, nameArg "name") that breaks the naming rule.
+// checkKey reports a group or name (a component's, feature's or preset's
+// name, nameArg "name") that breaks the naming rule.
 // A package group is checked by packageGroup and not reported again.
 func (p *parser) checkKey(pos token.Pos, label, mark, nameArg, group, name string) {
 	if group != "" && !god.IsGroup(group) {

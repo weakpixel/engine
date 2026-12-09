@@ -81,10 +81,10 @@ func TestPrefabInstances(t *testing.T) {
 
 	// Problems of instances are reported like others.
 	for text, want := range map[string]string{
-		doc(`{"id":"a","prefab":"box.prefab.json","class":"AnimatedVisual"}`):        `objects[0] (a): object AnimatedVisual does not match prefab "box.prefab.json", which is Visual`,
-		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Nope":{}}}`):        `objects[0] (a): object Visual: component Nope is not registered`,
-		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":null}}`): `objects[0] (a): object Visual: missing required component Transform`,
-		doc(`{"id":"a","prefab":"bad key#"}`):                                        `objects[0] (a): prefab "bad key#": `,
+		doc(`{"id":"a","prefab":"box.prefab.json","class":"AnimatedVisual"}`):                     `objects[0]: object classes were removed`,
+		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Nope":{}}}`):                     `objects[0] (a): component Nope is not registered`,
+		doc(`{"id":"a","prefab":"bad key#"}`):                                                     `objects[0] (a): prefab "bad key#": `,
+		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":"x"}}}}`): `objects[0] (a): Transform: $.Pos.X: `,
 	} {
 		if err := f.s.Apply([]byte(text)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", text, err, want)
@@ -168,7 +168,7 @@ func TestMultiObjectInstance(t *testing.T) {
 	for text, want := range map[string]string{
 		doc(`{"id":"k1","prefab":"knight.prefab.json","children":{"axe":{}}}`): `objects[0] (k1): children: prefab "knight.prefab.json" has no object "axe"`,
 		doc(`{"id":"a/b","class":"Visual"}`):                                   `objects[0]: id "a/b" contains "/"`,
-		doc(`{"id":"k1","class":"Visual","children":{}}`):                      `objects[0]: "children" needs a "prefab"`,
+		doc(`{"id":"k1","children":{}}`):                                       `objects[0]: "children" needs a "prefab"`,
 	} {
 		if err := f.s.Apply([]byte(text)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", text, err, want)

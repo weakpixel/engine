@@ -23,20 +23,6 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Links](),
 	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "entityref", Class: "Follower"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/entityref.Follower",
-		Components: []god.Component{
-			{
-				Group:     "entityref",
-				Name:      "Links",
-				Field:     "Links",
-				RuntimeID: CID_Links,
-				Schema:    s0,
-				Decode:    god.DecodeFunc[Links](),
-			},
-		},
-	})
 }
 
 // NewFollowerView returns a FollowerView bound to world. Create it once

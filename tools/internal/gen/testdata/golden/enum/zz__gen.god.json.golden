@@ -122,18 +122,5 @@
         ]
       }
     }
-  ],
-  "objects": [
-    {
-      "group": "enum",
-      "class": "Emitter",
-      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/enum.Emitter",
-      "components": [
-        {
-          "component": "enum.Shape",
-          "field": "Shape"
-        }
-      ]
-    }
   ]
 }

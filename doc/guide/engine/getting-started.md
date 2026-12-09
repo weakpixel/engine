@@ -18,7 +18,7 @@ To wire those pieces yourself instead, see [rendering.md](rendering.md#without-g
 | --- | --- |
 | `main.go` | Opens the window and runs the game. `go run . -assets assets` reads loose files and reloads the ones you save |
 | `game/game.go` | The game: settings (`Config`), input actions (`Actions`), `AddSystems` and `LoadFirstLevel` |
-| `game/components.go` | The `PlayerControl` component and the `Player` Game Object, declared with `+game` markers |
+| `game/components.go` | The `PlayerControl` component and the `Player` view, declared with `+game` markers |
 | `game/player-system.go` | `PlayerSystem`: moves every `Player` by the move action |
 | `assets/start/start.level.json` | The first level. It places one instance of the player prefab |
 | `assets/global/prefabs/player.prefab.json` | The player prefab: a sprite, its position and its `PlayerControl` values |
@@ -55,9 +55,9 @@ type Health struct {
 }
 ```
 
-Put it in `game/components.go`, add it to a class if every object of that class needs it (a `+game:component` field of `Player`), and run `make generate`.
+Put it in `game/components.go`, add it to the `Player` view if code should query it with the player (a `+game:component` field of `Player`), and run `make generate`.
 Then give an object the component in the editor (the inspector's **Add component** list), or in a level or prefab file under the key `<group>:Health`.
-The markers, classes and generated views are explained in [Game Objects](../god/api-game-object.md).
+The markers and generated views are explained in [Game Objects](../god/api-game-object.md).
 
 ## Add a system
 

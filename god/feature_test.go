@@ -44,17 +44,17 @@ func TestRegisterFeature(t *testing.T) {
 }
 
 func TestRegisterPreset(t *testing.T) {
-	p := Preset{Group: "ft", Name: "Lamp", Label: "Lamp", Base: "Object", Features: []string{"ft.Glow"}}
+	p := Preset{Group: "ft", Name: "Lamp", Label: "Lamp", Features: []string{"ft.Glow"}}
 	RegisterPreset(p)
 	RegisterPreset(p)
 	if !slices.ContainsFunc(slices.Collect(Presets()), func(x Preset) bool { return x.Key() == "ft.Lamp" }) {
 		t.Fatal("Presets does not list ft.Lamp")
 	}
-	mustPanic(t, `god: preset "ft.Bad": base "lower"`, func() {
-		RegisterPreset(Preset{Group: "ft", Name: "Bad", Label: "x", Base: "lower"})
+	mustPanic(t, `god: preset "ft.Bad": no label`, func() {
+		RegisterPreset(Preset{Group: "ft", Name: "Bad"})
 	})
 	changed := p
-	changed.Base = "Visual"
+	changed.Label = "Lantern"
 	mustPanic(t, `god: preset "ft.Lamp" is already registered with a different definition`, func() { RegisterPreset(changed) })
 }
 

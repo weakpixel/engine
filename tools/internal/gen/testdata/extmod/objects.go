@@ -6,7 +6,7 @@ import "github.com/weakpixel/engine/gfx"
 type Pos struct{ X, Y float64 }
 
 // Thing mixes a local component with one of the engine.
-// +game:object
+// +game:view
 type Thing struct {
 	// +game:component
 	Pos *Pos
@@ -29,7 +29,7 @@ type Placed struct {
 }
 
 // Marker is a preset that turns Placed on.
-// +game:preset:label="Marker",base=Object
+// +game:preset:label="Marker"
 type Marker struct {
 	Placed
 }

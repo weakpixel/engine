@@ -1,14 +1,15 @@
 # GOD - Game Object Definition
 
-A **GOD** describes a *Game Object*: a named set of components that together form one
-kind of entity (a `Hero`, a `Boss`, ...). Game Objects are declared as plain Go structs,
-and the generator `wpix gen` turns them into
+A **GOD** describes the *Game Objects* of a game: the component types an object may hold,
+and the editor building blocks ([features and presets](features.md)) made of them. An object
+is an entity and the set of components it holds; it has no class. Components are declared as
+plain Go structs, and the generator `wpix gen` turns them into
 
-- typed Go helpers (`NewHeroView` with `NewEntity`, `Get`, `Has`, `Set`, `Remove`, `Each`) in `zz__gen.go`,
+- typed Go helpers in `zz__gen.go`: component IDs, and for every `+game:view` struct a typed view (`NewHeroView` with `NewEntity`, `Get`, `Has`, `Set`, `Remove`, `Each`) that is code only,
 - a machine-readable definition per package, the package's **GOD file** (the **GOD JSON schema**):
   `<specs>/<group>.god.json`, where `<specs>` is `god.specs` of the project's [`.weakpixel.json`](../project-file.md)
   or, by default, `build/god` below the module root (build output, not committed),
-- a registration of each component type and object schema at program start, which enables
+- a registration of each component type, feature and preset at program start, which enables
   loading and saving entities as JSON (the **serialized GOD**).
 
 This document covers:
@@ -19,17 +20,16 @@ This document covers:
 
 ## 1. How it works
 
-### Declaring objects
+### Declaring components
 
-Objects and components are declared with `+game:*` comment markers on Go structs. The list of markers and the generated Go API are in [Game Object API](api-game-object.md#declaring-objects). This page covers what they mean for the JSON forms:
+Components and views are declared with `+game:*` comment markers on Go structs. The list of markers and the generated Go API are in [Game Object API](api-game-object.md#declaring-objects). This page covers what they mean for the JSON forms:
 
-- `*T` components are read/write; `T` (value) components are **readonly**: copied out on read, always required, `"readonly": true` in the schema.
-- `+game:optional` components may be absent from a serialized object (`"optional": true`). They are suggestions for editors, not a limit: an object may also hold any other [registered component](#extra-components).
-- `+game:object:group=g,class=c`, `+game:component:group=g,name=n` (on a component type) and the package's `+game:group:name=g` set the [identity](#identity) of objects and components.
+- Any registered component type may be on any object of a level or prefab; none is required. A view (`+game:view`) and its `+game:optional` marker only shape the generated Go code; files, the GOD and editors never name a view.
+- `+game:component:group=g,name=n` (on a component type) and the package's `+game:group:name=g` set the [identity](#identity) of components.
 - `+game:asset:kind=k` and `+game:runtime` describe [asset fields](#asset-fields) and [runtime fields](#runtime-fields).
-- `+game:object:base=true` marks a base class editors offer for new objects, `+game:component:internal=true` a component type users never author, and `+game:feature` and `+game:preset` declare editor building blocks: see [Features, presets and base classes](features.md).
+- `+game:component:internal=true` marks a component type users never author, and `+game:feature` and `+game:preset` declare editor building blocks: see [Features and presets](features.md).
 
-`+game:asset` and `+game:runtime` go on **direct fields of a component struct** (not on objects,
+`+game:asset` and `+game:runtime` go on **direct fields of a component struct** (not on views,
 and not on nested, inlined or embedded structs). Both fields must be exported and tagged
 `json:"-"`, and a field cannot carry both markers. `+game:asset` also needs a non-empty
 `kind` (a free string, interpreted by the resolver only) and a field of non-pointer struct type
@@ -55,29 +55,24 @@ prefabs, scripts and the editor. A type without a group has its bare name as key
   Two packages that register different Go types under one key panic at init, naming both
   types.
 
-**Objects** are registered the same way, under the key `Class` or `group.Class`. The group
-comes from `+game:object:group=g`, else the package's `+game:group:name`, else there is
-none; the class defaults to the Go type name. `Hero` in the group `game` has the key
-`game.Hero`; without a group it is `Hero`.
-
-Engine types have no group (`Transform`, `Sprite`, `Visual`). A game may leave its own
+Engine types have no group (`Transform`, `Sprite`). A game may leave its own
 types without one too. A library meant to be shared sets a group on its package
 (`+game:group:name=mylib`), so its names cannot clash with a game's or another library's.
 A clash is reported by `wpix gen` (two types with one key), by `wpix doc` (two definitions
 under one key) and at the latest when the program starts; the fix is a group on one side.
 
-The Go field name of a component in its object struct is Go sugar only: it names the
-field of the generated view and appears in the GOD as `field`, for docs. Instances are
-keyed by the component key, so renaming a field changes no data; renaming or regrouping
-the type does.
+The Go field name of a component in a view struct is Go sugar only: it names the
+field of the generated view. Instances are keyed by the component key, so renaming a field
+changes no data; renaming or regrouping the type does.
 
 Generator errors (all reported at once, with `file:line:col`):
 
 | Problem | Message |
 |---|---|
 | Two types with the same key | `<pkg>.<Type>: component key <key> is already used by <importpath.Type>; set a group on one of them (+game:group:name on its package or +game:component:group=...)` |
-| Bad group | `<pkg>.<Type>: +game:component group "<value>" must be a lower-case word ([a-z][a-z0-9]*)` (same for `+game:object` and `+game:group:name`) |
-| Bad name | `<pkg>.<Type>: +game:component name "<value>" must be an identifier that starts upper case` (`class` for `+game:object`) |
+| Bad group | `<pkg>.<Type>: +game:component group "<value>" must be a lower-case word ([a-z][a-z0-9]*)` (same for `+game:group:name`) |
+| Bad name | `<pkg>.<Type>: +game:component name "<value>" must be an identifier that starts upper case` |
+| The former view marker | `+game:object was renamed +game:view: object classes left the GOD, a view is code only and takes no arguments` |
 | Arguments on a field marker | `<pkg>.<Object>.<Field>: +game:component takes group, name and internal on the component type, not on a field` |
 
 ### Generation
@@ -93,17 +88,14 @@ Generator errors (all reported at once, with `file:line:col`):
 ```
 
 `zz__gen.go` calls `types.RegisterComponent` for every component type the package declares
-or uses, then `types.RegisterSchema` for each object. A registered `ComponentSchema` holds
+or uses, then `RegisterFeature` and `RegisterPreset` for its [features and presets](features.md). A registered `ComponentSchema` holds
 the identity (`Group`, `Name`), the Go type, a `TypeSchema` describing the JSON form, a
-`Decode` function and the runtime component ID. A registered `Schema` holds, per
-component: its identity, Go `Field` name, `Optional`/`Readonly` flags, schema, decoder and
-runtime ID. Registering an identical definition again is a no-op (packages using the same
+`Decode` function and the runtime component ID. Registering an identical definition again is a no-op (packages using the same
 foreign component all register it). Another Go type under the same key panics
 (`god: component "<key>" is used by two Go types, <a> and <b>; set a group on one of them ...`),
 and the same type with another schema panics
 (`god: component "<key>" registered twice with different definitions`). A group or name
-that breaks the naming rule panics too (`god: component "<key>": <reason>`, and
-`god: schema "<key>": <reason>` for an object).
+that breaks the naming rule panics too (`god: component "<key>": <reason>`).
 
 In the specs folder, a package's file is named by its **package group** (the
 `+game:group:name` marker, else the package name) and records the package's import path
@@ -119,21 +111,17 @@ merges the files into one project GOD (`god.out`, see [tools](../tools.md#doc)).
 |---|---|
 | `RegisterComponent(ComponentSchema)` | Register a component type under its key (generated code calls it). |
 | `LookupComponent(group, name)` | Find a registered component type. |
-| `Components() iter.Seq[ComponentSchema]` | Every registered component type, sorted by key, used by an object or not. |
-| `ComponentKey(group, name)` | The key: `name`, or `group.name` with a group; `Component.Key()`, `ComponentSchema.Key()` and `SchemaMeta.Key()` return it. |
+| `Components() iter.Seq[ComponentSchema]` | Every registered component type, sorted by key, used by a view or not. |
+| `ComponentKey(group, name)` | The key: `name`, or `group.name` with a group; `ComponentSchema.Key()` returns it. |
 | `SplitKey(key)` | The group (`""` for none) and name of a key. |
 | `CheckKey(group, name)`, `IsGroup`, `IsName` | The naming rule: what is wrong with a group or name, `""` when nothing is. |
-| `LookupSchema(group, class)` | Find a registered object schema. |
-| `Schemas() iter.Seq[Schema]` | Every registered schema, sorted by key (iterates a snapshot; registering meanwhile is safe). |
-| `ClassTag(group, class) (ObjectClass, bool)` | The [class tag](#object-identity) value of a registered schema, to add to entities you spawn yourself. |
-| `ClassOf(world, e) (SchemaMeta, bool)` | Which object type `e` is: its tag, else [inferred](#object-identity). Panics on a stale entity like `SerializeComponents`. |
-| `Objects(world) iter.Seq[Object]` | Every entity `ClassOf` resolves, in query order. |
+| `Objects(world) iter.Seq[Object]` | Every [object](#objects) of the world, in query order. |
 | `Deserialize(world, r) ([]Object, error)` | Read a [serialized GOD](#3-serialized-god) document and create one entity per object. |
 | `Serialize(world, w, objs ...Object) error` | The inverse: write a serialized GOD document for the given objects. |
-| `SerializeComponents(world, group, class, e)` | Return the JSON `components` object of one entity. |
-| `CheckComponents(group, class, raw)` | Check a raw components map (keyed by component key): every required component present, every other key a registered component type. |
-| `ComponentOf(s, key) (Component, bool)` | How an object of class `s` holds the component `key`: the class's entry, or an optional `Component` built from the registered type. |
-| `ObjectComponents(s, keys) []Component` | The components of an object of class `s` with the given keys: the class's in declaration order, then the other registered keys, sorted. |
+| `SerializeComponents(world, e)` | Return the JSON `components` object of one entity. |
+| `CheckComponents(raw)` | Check a raw components map (keyed by component key): every key a registered (or [data-only](#extra-components)) component type, every value valid against its schema. |
+| `ObjectComponents(keys) []ComponentSchema` | The registered component types among the keys, sorted and without duplicates. |
+| `ErrClass` | The error for an object that still has `"class"` or `"group"`; tools that read documents themselves report it too. |
 | `DecodeComponent(world, c, raw, refs) (any, error)` | One component's JSON to a value for `SetComp`: validate, resolve [entity references](#entity-references) through `refs`, decode, resolve asset keys. `Deserialize` uses it. |
 | `EncodeComponent(world, c, v, refs) (json.RawMessage, error)` | The inverse: marshal, asset handles to keys, entities to ids through `refs`. |
 | `Refs` / `ObjectRefs(objs)` | Maps entities to document ids (`RefID`) and back (`RefEntity`). `ObjectRefs` uses `Object.ID`. A nil `Refs` makes every non-null reference an error (`no Refs for entity reference`). |
@@ -143,17 +131,16 @@ merges the files into one project GOD (`god.out`, see [tools](../tools.md#doc)).
 | `(*BoundPrefab).SpawnAll(dst, overrides ...any) []ecs.Entity` / `(*Prefab).Parts()` / `(*Prefab).PartIndex(id)` | Spawn a multi-object prefab and get every entity, root first, in `Parts()` order. |
 | `PrefabSource` / `PrefabMap` / `SetPrefabSource(world, src)` | Where `Deserialize` and `Serialize` find prefabs by key (a world resource of type `types.PrefabSource`). |
 | `PrefabOf(world, e) (string, bool)` / `PrefabPartOf(world, e) (key, part string, ok bool)` | The key of the prefab `e` was made from (its `PrefabInstance` tag), and which of the prefab's objects it is (`part` is `""` for the root). |
-| `(*Prefab).Expand(group, class, overrides)` / `(*Prefab).Overrides(components)` | The merged components of an instance with these overrides, and back: the minimal overrides for complete components. For tools such as the level editor; `Deserialize` and `Serialize` use the same functions. |
+| `(*Prefab).Expand(overrides)` / `(*Prefab).Overrides(components)` | The merged components of an instance with these overrides, and back: the minimal overrides for complete components. For tools such as the level editor; `Deserialize` and `Serialize` use the same functions. |
 | `(*Prefab).ExpandInstance(PrefabEntry) ([]ExpandedObject, error)` | The plain objects an instance entry (`id`, `components`, `children`) stands for, root first, with qualified ids. For tools such as the level editor; `Deserialize` and `Serialize` use it. |
 | `PrefabTag(key) PrefabInstance` / `PrefabPartTag(key, part)` | The `PrefabInstance` tag of a prefab key (and of one of its parts), for code that creates instances itself (the level editor). |
 | `DocumentName(data) string` | The document's top-level `name`, or `""` (none, not a string, invalid JSON); shape-only like `PrefabKeys`. |
 | `PrefabKeys(data) ([]string, error)` | The prefab keys a document names, to load them before `Deserialize`. |
 
-All functions identify an object by `group, class`. An `Object` pairs that identity with the entity:
+An `Object` pairs an entity with what a document says about it:
 
 ```go
 type Object struct {
-    SchemaMeta            // Group, Class
     ID         string     // document id, "" when the object has none
     Prefab     string     // key of the prefab it is an instance of, or ""
     Part       string     // id within the prefab of a part of a multi-object instance, or ""
@@ -171,29 +158,30 @@ err = types.Serialize(world, out, objs...) // writes the same document shape
 
 `Deserialize` works in two phases, so references can point forward (after expanding [prefab instances](#prefabs) into plain objects, several for an instance of a [multi-object prefab](#multi-object-prefabs)):
 
-1. For every object: look up the object key, check required and [unregistered](#extra-components) components, validate each component's JSON against its `TypeSchema` (a runtime property in the input is an error), and collect the `"id"`s (duplicates are errors). Problems of all objects are reported together.
-2. Create one entity per object (with its `ObjectClass` tag), then for every object decode its components with `DecodeComponent` (references resolved to the new entities, [asset properties](#asset-fields) resolved through the world's `AssetResolver`) and set them.
+1. For every object: reject a `class` or `group` (`ErrClass`), check for [unregistered](#extra-components) components, validate each component's JSON against its `TypeSchema` (a runtime property in the input is an error), and collect the `"id"`s (duplicates are errors). Problems of all objects are reported together.
+2. Create one entity per object (an instance with its `PrefabInstance` tag), then for every object decode its components with `DecodeComponent` (references resolved to the new entities, [asset properties](#asset-fields) resolved through the world's `AssetResolver`) and set them.
 
 `Deserialize` is **all-or-nothing**: if any object fails, entities created earlier in
 the same call are deleted again.
 
-### Object identity
+### Objects
 
-`types.ObjectClass` is a component that says which object type an entity is. It is 4 bytes (an index into the process's registered schemas, never persisted) and belongs to no schema, so `Serialize` and `wpix doc` never see it. `Deserialize` adds it; the generated `New<Object>View(...).NewEntity` does not, to keep that path allocation-free and unchanged.
-
-`ClassOf` uses the tag when there is one. For an untagged entity it infers the type: the candidates are the schemas whose required components the entity all has, and the one with the most of its components (required and optional) present wins. So an entity with every component of `Boss` is a `Boss`, even though it also has everything a `Hero` needs. A tie (two schemas with the same component set) or no candidate returns `false`; a schema without components never matches. Inference costs a component lookup per schema component, so it is for tools, not per-tick code.
-
+An object is an entity and the set of components it holds; it has no class or type of its own.
+`Objects(world)` yields every entity with at least one registered component type that is not [internal](features.md#internal-components), so entities that hold only run-time helpers stay out.
+`Serialize` writes every registered component such an entity has, internal ones included.
 `Objects` gives "save everything" in one line:
 
 ```go
 err := types.Serialize(world, out, slices.Collect(types.Objects(world))...)
 ```
 
+It looks up every registered component type per entity, so it is for tools, not per-tick code.
+
 ## 2. GOD JSON schema
 
 One file per generated package (`<specs>/<group>.god.json`). It
-lists the package's component types, each with its JSON shape once, and its objects,
-which refer to components by key.
+lists the package's component types, each with its JSON shape once, and its features and
+presets, which refer to components by key. It has no objects: views are code only.
 
 ```json
 {
@@ -214,22 +202,6 @@ which refer to components by key.
         }
       }
     }
-  ],
-  "objects": [
-    {
-      "group": "game",
-      "class": "Hero",
-      "doc": "Hero is the player character.",
-      "goType": "example.com/game/gametypes.Hero",
-      "components": [
-        {
-          "component": "game.Weapon",
-          "field": "Weapon",
-          "optional": true,
-          "doc": "The weapon the hero carries, if any."
-        }
-      ]
-    }
   ]
 }
 ```
@@ -241,14 +213,8 @@ which refer to components by key.
 | `version` | Format version, `0` until the first release; readers accept exactly this version. |
 | `generator` | `"wpix gen"` for a package's file (the generator uses it to recognize its own stale files), `"wpix doc"` for a merged project GOD. |
 | `package` | Import path of the package the file is generated from. Not in a merged GOD. |
-| `components[]` | Every component type the package declares (`+game:component` on the type, used or not) or its objects use (foreign ones included, so the file is self-contained), sorted by key. Merging files dedupes them. |
-| `objects[]` | One entry per Game Object. |
+| `components[]` | Every component type the package declares (`+game:component` on the type, used or not) or its views, features and presets use (foreign ones included, so the file is self-contained), sorted by key. Merging files dedupes them. |
 | `features[]`, `presets[]` | The package's [features and presets](features.md#god-file-fields), sorted by key. Left out when empty. |
-| `objects[].group`, `.class` | Identity (key `class` or `group.class`); `group` is left out when there is none. |
-| `objects[].doc` | Go doc comment of the object type, without `+game:*` lines. Omitted when empty. |
-| `objects[].base` | `true` for a [base class](features.md#base-classes-and-object). Omitted when `false`. |
-| `objects[].goType` | The object's Go struct, `importpath.Type` (the class name need not be the struct name). Documentation, used by editors to jump to the source; `RegisterSchema` does not compare it, `wpix doc` does. |
-| `objects[].components[]` | The object's components in declaration order (embedded objects are flattened in). |
 
 ### Component type fields (`components[]`)
 
@@ -259,20 +225,6 @@ which refer to components by key.
 | `goType` | The Go type, `importpath.Type`. Documentation. |
 | `internal` | `true` for an [internal component](features.md#internal-components): run-time state editors hide. Omitted when `false`. |
 | `schema` | `TypeSchema` of the component's JSON form. |
-
-### Object component fields (`objects[].components[]`)
-
-| Field | Meaning |
-|---|---|
-| `component` | Key of the component type; its schema is in `components[]`. |
-| `field` | Go field name in the object struct. Documentation; instances do not use it. |
-| `optional` | `true` if the component may be absent. Omitted when `false`. |
-| `readonly` | `true` for value (`T`) components. Always required. Omitted when `false`. |
-| `doc` | Doc comment of the object field that declares the component (or its trailing line comment when there is no doc comment), without `+game:*` lines. Omitted when empty. |
-| `embeddedVia` | Names of the embedded objects the component is promoted through, outermost first (`["Common"]`, `["Common","Base"]`). Omitted when the object declares the component directly. |
-
-`optional` and `readonly` never occur together. The same shape (with `schema` filled in)
-is what the editor protocol's `ready` message carries per object component.
 
 ### TypeSchema
 
@@ -323,8 +275,8 @@ Editors show a color picker for every `format: "color"` field without a hint.
 A component field of type `ecs.Entity` (direct, pointer, slice or array element, map value, or nested in a struct) gets the schema `{"type": "string", "format": "entity", "nullable": true}`, with no marker. In a [serialized document](#3-serialized-god) its value is the `"id"` of another object of the same document, or `null` for the zero `Entity`:
 
 ```json
-{"id": "scout", "group": "game", "class": "Hero", "components": {"game.Follow": {"Target": "leader", "Distance": 2}, ...}},
-{"id": "leader", "group": "game", "class": "Hero", "components": {...}}
+{"id": "scout", "components": {"game.Follow": {"Target": "leader", "Distance": 2}, ...}},
+{"id": "leader", "components": {...}}
 ```
 
 Ids are local to the document, so the same document (a prefab) can be loaded many times and each copy links to its own objects. References to objects in other documents, and to entities that are not objects, are not supported.
@@ -548,11 +500,11 @@ Wrong hints fail `wpix gen` with the field's file and line: a bound or step that
 
 ### Documentation fields
 
-`doc` (of components, objects and `x-enum` members), `goType`, `field`, `embeddedVia` and `description` exist for `wpix doc` (see
+`doc` (of components, features, presets and `x-enum` members), `goType` and `description` exist for `wpix doc` (see
 [api-game-object.md](api-game-object.md#documentation)). They are **not part of the
 runtime**: the generated `zz__gen.go` does not contain them (the schemas compiled into it have
-every `description` and `x-enum` `doc` removed), and `RegisterComponent` and `RegisterSchema` ignore them
-when they compare two definitions. Exceptions: `goType` and `field` are in the generated code (the editor protocol sends them); `RegisterComponent` compares a component's `goType` and `RegisterSchema` compares `field`, while an object's `goType` is not compared. The text is `ast.CommentGroup.Text()` with the `+game:*` marker lines removed
+every `description` and `x-enum` `doc` removed), and `RegisterComponent` ignores them
+when it compares two definitions. Exception: a component's `goType` is in the generated code (the editor protocol sends it), and `RegisterComponent` compares it. The text is `ast.CommentGroup.Text()` with the `+game:*` marker lines removed
 and the result trimmed; a leading `Name ` is kept as written.
 
 Go-to-schema mapping follows the `encoding/json` rules, including `json:"name"` tags,
@@ -589,7 +541,7 @@ $.Shape: 7 is not a value of the enum (0 EmitPoint, 1 EmitCircle, 2 EmitRect)
 
 The serialized GOD is the instance data: the entities of a world as JSON. It is what
 `types.Deserialize` reads. It is *not* the same as the GOD JSON schema above - the schema
-describes object *types*, the serialized GOD holds object *instances*.
+describes component *types*, the serialized GOD holds objects and their component values.
 
 ### Document
 
@@ -597,8 +549,6 @@ describes object *types*, the serialized GOD holds object *instances*.
 {
   "objects": [
     {
-      "group": "game",
-      "class": "Hero",
       "components": {
         "game.Transform":    { "X": 10, "Y": 20 },
         "game.Acceleration": { "X": 0,  "Y": 0 },
@@ -619,58 +569,39 @@ describes object *types*, the serialized GOD holds object *instances*.
 | `name` | Optional string, top level only: a human-readable label for editors (the VS Code extension lists prefabs by it). A level or a prefab may carry it. `DocumentName(data)` reads it from either, `(*Level).Name()` returns a loaded level's and `(*Prefab).Name()` a prefab's (`""` if none). It is not unique and never used for lookups; `Deserialize` ignores it and `Serialize` never writes it (editors edit the file text, so the name survives). |
 | `objects` | Required array. Each entry creates one entity; the returned entities keep this order. |
 | `id` | Optional string, unique within the document: the target of [entity references](#entity-references). Returned as `Object.ID`. |
-| `prefab` | Optional key of a [prefab](#prefabs): the object is an instance of it, `group` and `class` may be left out, and `components` holds overrides. Returned as `Object.Prefab`. |
+| `prefab` | Optional key of a [prefab](#prefabs): the object is an instance of it, and `components` holds overrides. Returned as `Object.Prefab`. |
 | `children` | Optional object, only with `prefab`: overrides of the other objects of a [multi-object prefab](#multi-object-prefabs), by part id (`null` removes one). |
-| `group`, `class` | Select the registered schema (key `class` or `group.class`); leave `group` out for an object without one. |
 | `components` | Object mapping the component key (`Name` or `group.Name`) to its JSON value, shaped by the component's `TypeSchema`. |
 
 Rules:
 
-- Only these six keys per object are allowed; unknown keys are errors. At the top level only `name` and `objects` are allowed.
-- Every required component must be present; optional ones (`game.Weapon` above) may be left out.
-- Any other [registered component](#extra-components) may be present too; a key that names no registered component type is an error.
+- Only these four keys per object are allowed; unknown keys are errors. `class` and `group` are refused with `ErrClass` (`object classes were removed: delete "class" and "group" from the object`), since object classes left the GOD. At the top level only `name` and `objects` are allowed.
+- No component is required; any [registered component](#extra-components) may be present, and a key that names no registered component type is an error.
 - Ids must not contain `/`: it is reserved for the [parts of prefab instances](#multi-object-prefabs).
 - Nothing may follow the JSON document.
-- Optional components that are absent are simply missing - they are not written as `null`.
+- Components that are absent are simply missing - they are not written as `null`.
 
 #### Extra components
 
-The object type sets the **minimum** of an object, not its limit. An object, in a level or a prefab, may hold any component type in the component registry (`RegisterComponent`, called by generated code for every component a package declares or uses), not only those of its class. Such an extra component is optional: it is validated against its registered `TypeSchema`, decoded, encoded and merged like a component of the class. `Serialize` writes every registered component the entity has: first the class's, then the others. The class still decides the key of the object, its required components and the components its typed view queries.
+An object, in a level or a prefab, may hold any component type in the component registry (`RegisterComponent`, called by generated code for every component a package declares or uses). Each is validated against its registered `TypeSchema`, decoded, encoded and merged the same way. `Serialize` writes every registered component the entity has, sorted by key.
 
 ```json
-{"id": "chest", "class": "Visual", "components": {
+{"id": "chest", "components": {
   "Transform": {...}, "Sprite": {...},
   "game.Armor": {"Value": 3}
 }}
 ```
 
-A tool that runs without the game's code (the editor's prefab stage) does not register the game's component types. `god.RegisterDataOnly(r)` reads a GOD file and records the components and object classes no package registered as **data only**: `CheckComponents` accepts such a key and checks its value against the schema of the GOD file, `DataOnlyComponent(key)` returns the schema, and nothing is decoded or put into a world. A registered type always wins over a GOD entry. Keys follow the usual naming rule, so ungrouped components and classes (the generator's default) are read like grouped ones. A bad entry (a key that breaks the rule, a component without a schema, a class naming a component no GOD file or package knows) is skipped, the rest of the file is still recorded, and the returned error joins every problem; a file that is not GOD JSON or has another version records nothing. A game never calls it.
-
-An entity without its optional component:
-
-```json
-{
-  "objects": [
-    {
-      "group": "game", "class": "Common",
-      "components": {
-        "game.Transform":    { "X": 0, "Y": 0 },
-        "game.Acceleration": { "X": 0, "Y": 0 },
-        "game.State":        { "Active": false, "Kind": "" }
-      }
-    }
-  ]
-}
-```
+A tool that runs without the game's code (the editor's prefab stage) does not register the game's component types. `god.RegisterDataOnly(r)` reads a GOD file and records the components no package registered as **data only**: `CheckComponents` accepts such a key and checks its value against the schema of the GOD file, `DataOnlyComponent(key)` returns the schema, and nothing is decoded or put into a world. A registered type always wins over a GOD entry. Keys follow the usual naming rule, so ungrouped components (the generator's default) are read like grouped ones. A bad entry (a key that breaks the rule, a component without a schema) is skipped, the rest of the file is still recorded, and the returned error joins every problem; a file that is not GOD JSON or has another version records nothing. A game never calls it.
 
 ### Prefabs
 
-A **prefab** is a pre-defined Game Object: a file (`*.prefab.json`) that fixes the component *values* of one object, so levels and code can place or spawn it many times. The object type (`+game:object`) says which components an object has at least; the prefab says what they start with, and may add any other [registered component](#extra-components); an **instance** says where it is and what differs.
+A **prefab** is a pre-defined Game Object: a file (`*.prefab.json`) that fixes the component *values* of one object, so levels and code can place or spawn it many times. The prefab says which [registered components](#extra-components) the object holds and what they start with; an **instance** says where it is and what differs.
 
-A prefab file is a serialized GOD document with **one or more objects**, each valid like any other (every required component present; missing properties take their [defaults](#defaults)). The first object is the **root**; see [multi-object prefabs](#multi-object-prefabs) for the others:
+A prefab file is a serialized GOD document with **one or more objects**, each valid like any other (missing properties take their [defaults](#defaults)). The first object is the **root**; see [multi-object prefabs](#multi-object-prefabs) for the others:
 
 ```json
-{"objects": [{"id": "self", "group": "game", "class": "Hero", "components": {
+{"objects": [{"id": "self", "components": {
   "game.Transform": {"X": 0, "Y": 0}, "game.Health": {"Current": 10, "Max": 10}, ...
 }}]}
 ```
@@ -685,8 +616,8 @@ The optional top-level `"name"` labels the file for editors (`Prefab.Name()`); a
 
 - JSON objects merge key by key, recursively: `{"game.Transform": {"X": 5}}` changes `X` and keeps the prefab's `Y`, so a later change to the prefab reaches every instance that did not override that field.
 - Arrays, strings, numbers and booleans replace the prefab's value. `null` inside a component sets the field to null (unlike RFC 7386, it never deletes).
-- A component the prefab lacks is added (any registered component type); `"game.Weapon": null` removes an optional component the prefab has. Removing a required component is the usual `missing required component` error.
-- `group` and `class` may be left out; if given, they must be the prefab's.
+- A component the prefab lacks is added (any registered component type); `"game.Weapon": null` removes a component the prefab has.
+- `group` and `class` are refused like on any object (`ErrClass`).
 - The merged object is validated like any other, with the usual error texts; errors carry the `objects[i]:` prefix.
 
 **Variants.** A prefab's object may itself be an instance of another prefab (its base), with overrides: `{"objects": [{"prefab": "prefabs/knight.prefab.json", "components": {"game.Weapon": {...}}}]}`. Chains are limited to 16 prefabs; a cycle is an error naming it (`prefab cycle: a -> b -> a`).
@@ -697,9 +628,9 @@ A prefab file may hold several objects: a root plus objects that belong to it, l
 
 ```json
 {"name": "Knight", "objects": [
-  {"id": "knight", "class": "Visual", "components": {...}},
-  {"id": "sword", "class": "Visual", "components": {..., "game.Follow": {"Target": "knight", "Speed": 1}}},
-  {"id": "shadow", "class": "Visual", "components": {..., "game.Follow": {"Target": "knight", "Speed": 2}}}
+  {"id": "knight", "components": {...}},
+  {"id": "sword", "components": {..., "game.Follow": {"Target": "knight", "Speed": 1}}},
+  {"id": "shadow", "components": {..., "game.Follow": {"Target": "knight", "Speed": 2}}}
 ]}
 ```
 
@@ -717,7 +648,7 @@ A prefab file may hold several objects: a root plus objects that belong to it, l
 - Override values are written in the **document's** ids, so a part may be pointed at a level object (`"children": {"sword": {"game.Follow": {"Target": "hero"}}}`), and other level objects may reference a part (`"Target": "k1/sword"`). To add an object to one instance, put a normal object in the level and attach it to `k1` or `k1/sword`.
 - `Deserialize` returns the parts right after their root, in prefab order, with `Object.ID` `<id>/<part>`, `Object.Part` the part id and `Object.Prefab` the prefab key. `Serialize` folds objects with a `Part` back into their root's `children`, diffed like `components`; a part of the prefab that is not among the objects is written as `null`. A part whose root is not among the objects, or whose ID is not `<root ID>/<Part>`, is an error. So `Deserialize` followed by `Serialize` gives back the authored entry.
 - `PrefabPartOf(world, e)` returns the prefab key and part id of an entity; `PrefabOf` still returns the key.
-- The same expansion is a method: `(*Prefab).ExpandInstance(PrefabEntry)` returns the plain objects of an entry (`ID`, `Group`, `Class`, `Components`, `Part`), root first. The level editor uses it. `Prefab.Expand` and `Prefab.Overrides` stay what they were and see only the root.
+- The same expansion is a method: `(*Prefab).ExpandInstance(PrefabEntry)` returns the plain objects of an entry (`ID`, `Components`, `Part`), root first. The level editor uses it. `Prefab.Expand` and `Prefab.Overrides` stay what they were and see only the root.
 
 **Nesting.** An object of a prefab file after the first may itself be an instance of another prefab (`{"id": "horse", "prefab": "prefabs/horse.prefab.json", "children": {...}}`). Parsing flattens it the same way: the knight's parts are `knight`, `sword`, `horse`, `horse/saddle`, and an instance overrides `"children": {"horse/saddle": {...}}`. The nested instance needs an `id`, like every object of a multi-object prefab.
 
@@ -741,15 +672,14 @@ ents := knight.SpawnAll(buf[:0], gametypes.Transform{X: 3, Y: 4})
 sword := ents[prefab.PartIndex("sword")]
 ```
 
-A component with entity references is decoded once by `Bind`, with placeholder entities, and `Spawn` copies the value and patches the entity fields, so it reads no JSON and costs one allocation per such component (`TestBoundPrefabMultiSpawnAllocs`, `BenchmarkPrefabSpawnMulti`). This works when every reference sits at a fixed position of the Go value (struct fields and arrays); a reference under a slice, a map or a pointer makes `Spawn` decode that component from JSON per spawn. Per-part overrides from code are not an API: set components on the returned entities. An override of a type that is neither a component of the class nor a registered component panics: `god: Spawn: <T> is not a registered component`. The first override of a registered type outside the prefab's components looks the type up once; later spawns with it allocate nothing.
+A component with entity references is decoded once by `Bind`, with placeholder entities, and `Spawn` copies the value and patches the entity fields, so it reads no JSON and costs one allocation per such component (`TestBoundPrefabMultiSpawnAllocs`, `BenchmarkPrefabSpawnMulti`). This works when every reference sits at a fixed position of the Go value (struct fields and arrays); a reference under a slice, a map or a pointer makes `Spawn` decode that component from JSON per spawn. Per-part overrides from code are not an API: set components on the returned entities. An override of a type that is not a registered component panics: `god: Spawn: <T> is not a registered component`. The first override of a registered type outside the prefab's components looks the type up once; later spawns with it allocate nothing.
 
-**Identity.** Instances from `Deserialize` and `Spawn` carry a `PrefabInstance` tag (like `ObjectClass`: 8 bytes, process-local, in no schema); `PrefabOf` reads it and `Objects` fills `Object.Prefab` and `Object.Part`. Instances are copies: a prefab changed later affects new spawns and documents loaded again, not live entities.
+**Identity.** Instances from `Deserialize` and `Spawn` carry a `PrefabInstance` tag (8 bytes, process-local, in no schema); `PrefabOf` reads it and `Objects` fills `Object.Prefab` and `Object.Part`. Instances are copies: a prefab changed later affects new spawns and documents loaded again, not live entities.
 
 ### Serializing
 
 `types.Serialize(world, w, objs...)` writes one document with one entry per `Object`,
-in argument order. Each object gets every component of its class the entity has, then every other registered component it has, each without the properties at their [defaults](#defaults). Optional components an entity lacks are left out; a missing required
-component or an unregistered object key is an error. The whole document is built
+in argument order. Each object gets every registered component the entity has, sorted by key, each without the properties at their [defaults](#defaults). The whole document is built
 before anything is written, so on error nothing is written to `w`. A stale entity is a
 programmer error and panics (see [ecs panics](https://github.com/weakpixel/ecs/blob/main/doc/api-low-level.md#panics)).
 
@@ -760,15 +690,14 @@ before. A reference to an entity that is not among `objs` (stale or simply not p
 and two objects with the same final id are errors. Editors that want stable diffs give
 every object an `ID` before saving.
 
-An `Object` with `Prefab` set is written as an instance: `"prefab"` instead of `group` and
-`class`, and as `components` only what differs from the prefab (sub-objects reduced to
-their changed keys, a removed optional component as `null`, a field the entity has at its
+An `Object` with `Prefab` set is written as an instance: `"prefab"`, and as `components` only what differs from the prefab (sub-objects reduced to
+their changed keys, a removed component as `null`, a field the entity has at its
 default while the prefab changes it written as that default; both sides are compared
 [filled](#defaults)); `components` is omitted when nothing differs. The objects of an instance of a [multi-object prefab](#multi-object-prefabs) (`Object.Part` set) are folded into the root's `children`. So `Deserialize`
 followed by `Serialize` gives back the authored instances. A map entry of the prefab that
 the entity no longer has cannot be expressed as an override and is an error.
 
-`types.SerializeComponents(world, "game", "Hero", e)` returns only the `components`
+`types.SerializeComponents(world, e)` returns only the `components`
 object (`{"game.Transform": {...}, ...}`) of a single entity, with the same rules. Use it to
 embed object data in your own file format. It has no document, so a non-zero entity
 reference is an error; use `EncodeComponent` with your own `Refs` instead.
@@ -784,9 +713,8 @@ parts an instance expands to names the entry and the part: `objects[1] part "swo
 | Missing `objects` | `deserialize: missing "objects"` |
 | Unknown top-level key | `deserialize: json: unknown field "..."` |
 | Data after the document | `deserialize: unexpected data after the JSON document` |
-| Unregistered object key | `unknown object game.Nope` |
-| Required component absent | `object game.Hero: missing required component game.Health` |
-| Component type not registered | `object game.Hero: component Nope is not registered` |
+| `class` or `group` on an object | `object classes were removed: delete "class" and "group" from the object` |
+| Component type not registered | `component Nope is not registered` |
 | Wrong value shape | `component game.Health: $.Max: expected number, got string` |
 | `x-runtime` property in input | `component Animator: $.Time: runtime field, not authored data` |
 | Integer that is not an `x-enum` value | `component Sprite: $.Blend: 7 is not a value of the enum (0 BlendNormal, 1 BlendAdditive, 2 BlendMultiply, 3 BlendScreen, 4 BlendSubtract, 5 BlendLighten)` |

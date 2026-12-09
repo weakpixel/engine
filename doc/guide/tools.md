@@ -13,7 +13,7 @@ The engine's command-line tools are subcommands of one command, `wpix`. It runs 
 | [`wpix framelog`](#framelog) | Summarizes a frame log and lists the frames that stutter |
 | [`wpix serve`](#serve) | Serves a browser build for development and pushes asset changes to the open page |
 | [`wpix new`](#new) | Creates a game project that runs, tests, builds for the browser and opens in the level editor |
-| [`wpix mcp`](#mcp) | Serves the project to an AI agent over the Model Context Protocol: components, object types, assets, levels and prefabs |
+| [`wpix mcp`](#mcp) | Serves the project to an AI agent over the Model Context Protocol: components, presets and features, assets, levels and prefabs |
 | `wpix help [command]`, `wpix version` | Lists the commands or shows one command's usage; prints the module version |
 | [VSCode extension](#vscode-extension) | Edits `*.level.json` levels and `*.prefab.json` prefabs in a live view of the game ([own repository](https://github.com/weakpixel/weakpixel-engine-vscode)) |
 
@@ -52,11 +52,11 @@ go run github.com/weakpixel/engine/tools/wpix doc --split -o docs ./... # Markdo
 
 - Defaults come from the project's [`.weakpixel.json`](project-file.md) (found by walking up from the working directory); flags and inputs override them.
 - Inputs are GOD files (`*.god.json`), directories (searched recursively) or patterns ending in `...` (default: `god.specs`, else `build/god` when it exists, else `./...`). A walk skips merged GOD files that `--format god` wrote (`"generator": "wpix doc"`); named explicitly, they are read. The filesystem is walked directly, so no module loading happens and nested modules are included. Below the root of a search, `vendor`, `testdata`, `node_modules` and directories starting with `.` or `_` are skipped; a root named explicitly is always searched. An input that matches no file is an error.
-- All inputs are merged: components and objects by key. Identical definitions (docs ignored) collapse into one; a different definition under the same key is an error naming both files (`b.god.json: component g.C differs from the one in a.god.json`), and so is an object using a component no input defines. All problems are reported at once.
-- The document has an index of all objects (grouped by `group`) and an index of all component types by key, each with its Go type and the objects that use it (possibly none). Components reached through an embedded object are labelled `embedded (Common)`. A field of a [`+game:enum`](god/game-object-definition.md#enums) type has the type `enum (A, B, ...)` and lists each value with its name and doc. A field with a [`+game:default`](god/game-object-definition.md#defaults) shows `Default: <value>` in its description (an enum by constant name). Output is deterministic.
-- `--format html|md|god` (default: from the `-o` extension, `.md`/`.markdown` is Markdown, `.god.json` is god, else HTML), `-o file` or `--output file` (`-` is stdout; default `index.html`/`god.md` in `godDoc.out`, else `god-doc.html`/`god-doc.md`; for `god`, `god.out`, which it then requires), `--title text`. `--split` (Markdown only) makes `-o` a directory (default `godDoc.out`, else `god-doc/`) holding `index.md`, `components.md` and one `group-<name>.md` per group.
+- All inputs are merged: components, features and presets by key. Identical definitions (docs ignored) collapse into one; a different definition under the same key is an error naming both files (`b.god.json: component g.C differs from the one in a.god.json`). An `objects` array of a GOD file from before object classes left the GOD is ignored. All problems are reported at once.
+- The document has an index of all component types by key, each with its Go type, whether it is [internal](god/features.md#internal-components) and the features that add it, and the features and presets.  A field of a [`+game:enum`](god/game-object-definition.md#enums) type has the type `enum (A, B, ...)` and lists each value with its name and doc. A field with a [`+game:default`](god/game-object-definition.md#defaults) shows `Default: <value>` in its description (an enum by constant name). Output is deterministic.
+- `--format html|md|god` (default: from the `-o` extension, `.md`/`.markdown` is Markdown, `.god.json` is god, else HTML), `-o file` or `--output file` (`-` is stdout; default `index.html`/`god.md` in `godDoc.out`, else `god-doc.html`/`god-doc.md`; for `god`, `god.out`, which it then requires), `--title text`. `--split` (Markdown only) makes `-o` a directory (default `godDoc.out`, else `god-doc/`) holding `index.md`, `components.md` and `features.md`.
 - `god` writes the merged GOD: the [GOD layout](god/game-object-definition.md#2-god-json-schema) without `package`, with `"generator": "wpix doc"`.
-- HTML is one self-contained file (inline CSS and JS, no network); the filter box, the Objects/Components tabs and the light/dark toggle are optional enhancements. The page follows the browser's color scheme until the user toggles it; the choice is kept in `localStorage`. Markdown is GitHub-flavoured with tables.
+- HTML is one self-contained file (inline CSS and JS, no network); the filter box, the Components tab and the light/dark toggle are optional enhancements. The page follows the browser's color scheme until the user toggles it; the choice is kept in `localStorage`. Markdown is GitHub-flavoured with tables.
 - Only `version` 0 files are read; regenerate others with `wpix gen`.
 
 ## anim
@@ -101,7 +101,7 @@ go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [
 go run ./tools/wpix schema [-o dir] [god inputs...]   # -o is also --out
 ```
 
-Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `sheet` (grid sheets), `atlas` (TexturePacker), `bindings`, `library`, `weakpixel` (`.weakpixel.json`), and `level` and `prefab`. The first six have a fixed shape; `level` and `prefab` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, an object of a known class requires its non-optional components, and an object with `prefab` takes overrides, where nothing is required. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `level` and `prefab` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
+Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `sheet` (grid sheets), `atlas` (TexturePacker), `bindings`, `library`, `weakpixel` (`.weakpixel.json`), and `level` and `prefab`. The first six have a fixed shape; `level` and `prefab` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `level` and `prefab` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
 
 ## framelog
 
@@ -210,15 +210,15 @@ Tools. The project and document tools only read; the edit tools further down cha
 | Tool | Returns |
 | --- | --- |
 | `project_info` | Project root, asset root, GOD inputs and any load error, editor package, tags and snap, whether a game runs, warnings about missing settings |
-| `list_components`, `describe_component` | Component types by key (`Name` or `group.Name`, optional `group` filter); one type's JSON schema with its `x-editor` hints, the initial value an editor writes, its doc and the object types that use it |
-| `list_object_types`, `describe_object_type` | Object types by key (`Class` or `group.Class`); one type's components with field, optional, readonly and embedded-via |
+| `list_components`, `describe_component` | Component types by key (`Name` or `group.Name`, optional `group` filter); one type's JSON schema with its `x-editor` hints, the initial value an editor writes, its doc and the features that add it |
+| `list_presets` | Presets (key, label, category, doc, features, the component keys an object made from it gets) and features (key, label, category, `oneOf`, requirements, components), optional `group` filter |
 | `list_assets` | Asset keys with their kind, filtered by `kind` and `prefix`, at most `limit` (default 200, up to 5000), with the total |
 | `check_assets` | The findings of [`wpix assets check`](#assets) |
 | `list_documents` | Levels and prefabs with name and object count |
 | `read_document` | A level or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below |
 | `get_object` | One object by `id` or `index`; with `merged`, a prefab instance merged over its prefab, and the fields it overrides (`Transform.Pos.X`) |
 
-The offline checks are what the game would reject: the document parses (only `name` and `objects`, known keys in each object), ids are unique, a prefab holds one object, prefab instances expand (missing prefabs, variant cycles, a `group`/`class` that differs from the prefab's), every object type and component key is in the GOD, required components are present, every value matches its schema, every entity reference (`format: entity`) names an object of the document, and every asset key (`format: asset`) names a file in the asset root of the kind the field takes. Each problem names the object.
+The offline checks are what the game would reject: the document parses (only `name` and `objects`, known keys in each object), ids are unique, a prefab holds one object, no object has a `class` or `group`, prefab instances expand (missing prefabs, variant cycles), every component key is in the GOD, every value matches its schema, every entity reference (`format: entity`) names an object of the document, and every asset key (`format: asset`) names a file in the asset root of the kind the field takes. Each problem names the object.
 
 ### Editing
 
@@ -234,10 +234,10 @@ An object is selected by `id`, or by `index` for one without an id. A field is a
 | `add_component` | Add a component the object lacks, with the given value or its initial value. Refuses one it has |
 | `remove_component` | Remove a component. Required components are refused. On an instance a component of the prefab is removed by writing `null`; one only the instance added is deleted |
 | `set_override`, `revert_override` | Write an override on a prefab instance; remove one (and the objects above it that held only it) so the prefab's value shows again |
-| `place_object` | Append an object: an object type (`class`) with every required component at its initial value and `Transform` at `x`, `y`, or an instance of a `prefab` that overrides only the position. The id is `<class or prefab name>-<n>` unless given. `layer`, when given, is written into the drawn components; the editor's default layer from a Tiled backdrop is not computed here |
+| `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components; the editor's default layer from a Tiled backdrop is not computed here |
 | `remove_object` | Delete an object. Refused, with the referrers named, while another object refers to its id |
 | `set_asset_field` | Set an asset field; the key must exist and be a file of the kind the field takes |
-| `create_document` | Create an empty `*.level.json`, or a `*.prefab.json` with one object of `class`. Never overwrites |
+| `create_document` | Create an empty `*.level.json`, or a `*.prefab.json` with one object: a `Transform`, plus the components of `preset` when given. Never overwrites |
 | `write_asset_document` | Replace the whole text of a `*.level.json`, `*.prefab.json`, `*.sheet.json`, `*.anim.json` or `*.fx.json` after the engine's own decoder accepts it (an animation definition also needs its sheet to resolve; every `sprite` and `shader` key of a particle effect must name an image or shader in the asset root). Takes `expect` |
 
 ### The game
@@ -246,7 +246,7 @@ The game tools run the project's editor build as a child process and drive it ov
 
 By default the game opens a window, so the developer sees what the agent does. `headless: true` (or `WPIX_HEADLESS=1` in the game's environment) runs the same build without a window or sound, ticking at the game's rate, for CI and machines without a display. A headless game draws nothing: `step`, `play` and the edit tools work, `screenshot` is refused.
 
-Both sides share the document: an edit tool writes the file and sends the text to the game, which answers whether it applied it. If the game refuses (an unknown class, a value that does not decode), the file is put back as it was and the error, which names the object and component, is the tool's error. The other way, a drag in the game window ends up in the file with the same minimal edits, and a change of the open file by anything else (the developer's editor) is sent to the game within half a second. Other asset files (textures, shaders, sounds, sheets, effects, prefabs) are polled every 500 ms and reported to the game as changed, which reloads them. Code changes need `game_rebuild`: it builds first, and only when that works replaces the running game, with the same document open and the same camera; a compile error is returned (at most 200 lines) and the old game keeps running.
+Both sides share the document: an edit tool writes the file and sends the text to the game, which answers whether it applied it. If the game refuses (an unknown component, a value that does not decode), the file is put back as it was and the error, which names the object and component, is the tool's error. The other way, a drag in the game window ends up in the file with the same minimal edits, and a change of the open file by anything else (the developer's editor) is sent to the game within half a second. Other asset files (textures, shaders, sounds, sheets, effects, prefabs) are polled every 500 ms and reported to the game as changed, which reloads them. Code changes need `game_rebuild`: it builds first, and only when that works replaces the running game, with the same document open and the same camera; a compile error is returned (at most 200 lines) and the old game keeps running.
 
 | Tool | Does |
 | --- | --- |
@@ -284,7 +284,7 @@ Run from the repository root.
 | `make wasm-build` | Explicit js/wasm cross-build of the module, and of the editor test game with `-tags editor` |
 | `make wasm-test` | Runs the tests that need no browser under js/wasm (`go_js_wasm_exec`, needs Node; skipped without it). Not part of `all` |
 | `make engine-bench name=<label>` | Engine package benchmarks into `bench/engine-<label>.txt` |
-| `make god-doc` | The merged GOD `build/god/project.god.json` and `build/god-doc/index.html` and `god.md` for the Game Objects in the `godspecs/` folder |
+| `make god-doc` | The merged GOD `build/god/project.god.json` and `build/god-doc/index.html` and `god.md` for the engine's GOD files in the `godspecs/` folder |
 | `make bench name=<label>` | Benchmarks of `god` and its subpackages (`./god/...`) into `bench/<label>.txt` |
 | `make benchcmp new=<label>` | `benchstat bench/baseline.txt bench/<label>.txt`; fails with a hint while there is no baseline |
 | `make race`, `make vet` | Race tests and vet |

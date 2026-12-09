@@ -6,7 +6,7 @@ package defaults
 
 import "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/defaults/paint"
 
-// +game:object
+// +game:view
 type Label struct {
 	// +game:component
 	Text *Text

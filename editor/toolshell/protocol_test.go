@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/weakpixel/engine/editor/hostlink"
 )
 
 func TestProtocolReady(t *testing.T) {
@@ -14,7 +16,7 @@ func TestProtocolReady(t *testing.T) {
 		t.Fatalf("messages = %v, want only ready", tr.msgs)
 	}
 	m := tr.msgs[0]
-	if m["type"] != "ready" || m["version"] != 0.0 || m["tool"] != "counter" || m["path"] != "doc.json" || m["document"] != true {
+	if m["type"] != "ready" || m["version"] != float64(hostlink.Version) || m["tool"] != "counter" || m["path"] != "doc.json" || m["document"] != true {
 		t.Errorf("ready = %v", m)
 	}
 	if p, _ := m["panel"].(map[string]any); p["title"] != "Counter" {

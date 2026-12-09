@@ -7,13 +7,13 @@ Plain-data components. No Ebiten import, so they serialize and tools never compi
 | `Transform` | | all | yes |
 | `Sprite` | world | `SpriteExtract` | yes |
 | `Animator` | | `anim.AnimationSystem` | yes |
-| `ScreenSpace` | | marks the object's `Sprite`, `NineSlice` and `Label` as fixed to the screen | standalone component |
-| `Label` | world, or screen with `ScreenSpace` | `LabelExtract` | yes (object `Text`) |
+| `ScreenSpace` | | marks the object's `Sprite`, `NineSlice` and `Label` as fixed to the screen | yes |
+| `Label` | world, or screen with `ScreenSpace` | `LabelExtract` | yes (preset Text) |
 | `DebugShape` | world | `DebugExtract` | no |
-| `SoundEmitter` | world (pans by `Transform`) | `sound.AudioSystem` (plays it) | yes (object `SoundSource`) |
-| `ParticleEmitter` | world | `particles.System` (simulates), `particles.Extract` (draws) | yes (object `ParticleSource`) |
-| `PlayerSlot` | | game systems (read input) | standalone component |
-| `UnscaledTime` | | `anim.AnimationSystem`, `particles.System` (keep real time) | standalone component |
+| `SoundEmitter` | world (pans by `Transform`) | `sound.AudioSystem` (plays it) | yes (preset Sound) |
+| `ParticleEmitter` | world | `particles.System` (simulates), `particles.Extract` (draws) | yes (preset Particles) |
+| `PlayerSlot` | | game systems (read input) | yes |
+| `UnscaledTime` | | `anim.AnimationSystem`, `particles.System` (keep real time) | yes |
 
 ```go
 e := ecs.NewEntity2(w,
@@ -180,7 +180,7 @@ Package `room` has its own components (`room.Exit`, `room.Spawn`, `room.Traveler
 
 ## Speech components
 
-Package `speech` has `SpeechVoice` (`speech.Speaker` in Go) (an entity that speaks with `Say`) and `DialogueBox` (an entity that plays a dialogue file), with the objects `Talker` and `SpeechBox`. See [speech.md](speech.md).
+Package `speech` has `SpeechVoice` (`speech.Speaker` in Go) (an entity that speaks with `Say`) and `DialogueBox` (an entity that plays a dialogue file); the Talker and Dialogue box presets place them. See [speech.md](speech.md).
 
 ## Value types
 

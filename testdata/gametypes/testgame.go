@@ -1,4 +1,5 @@
-// Package gametypes provides Game Object schemas shared by tests.
+// Package gametypes provides component types and hand-written typed views
+// shared by tests.
 package gametypes
 
 import (
@@ -98,32 +99,31 @@ var (
 )
 
 func init() {
-	transform := registerComponent[Transform]("Transform", transformID, objectSchema(
+	registerComponent[Transform]("Transform", transformID, objectSchema(
 		[]string{"X", "Y"},
 		map[string]*god.TypeSchema{"X": numberSchema(), "Y": numberSchema()},
 	))
-	acceleration := registerComponent[Acceleration]("Acceleration", accelerationID, objectSchema(
+	registerComponent[Acceleration]("Acceleration", accelerationID, objectSchema(
 		[]string{"X", "Y"},
 		map[string]*god.TypeSchema{"X": numberSchema(), "Y": numberSchema()},
 	))
-	state := registerComponent[State]("State", stateID, objectSchema(
+	registerComponent[State]("State", stateID, objectSchema(
 		[]string{"Active", "Kind"},
 		map[string]*god.TypeSchema{"Active": {Type: "boolean"}, "Kind": {Type: "string"}},
 	))
-	health := registerComponent[Health]("Health", healthID, objectSchema(
+	registerComponent[Health]("Health", healthID, objectSchema(
 		[]string{"Current", "Max"},
 		map[string]*god.TypeSchema{"Current": integerSchema(), "Max": integerSchema()},
 	))
-	vel := registerComponent[Vel]("Vel", velID, objectSchema(
+	registerComponent[Vel]("Vel", velID, objectSchema(
 		[]string{"X", "Y"},
 		map[string]*god.TypeSchema{"X": numberSchema(), "Y": numberSchema()},
 	))
-	weapon := registerComponent[Weapon]("Weapon", weaponID, objectSchema(
+	registerComponent[Weapon]("Weapon", weaponID, objectSchema(
 		[]string{"Damage", "Ammo"},
 		map[string]*god.TypeSchema{"Damage": numberSchema(), "Ammo": integerSchema()},
 	))
-	weapon.Optional = true
-	companion := registerComponent[Companion]("Companion", companionID, objectSchema(
+	registerComponent[Companion]("Companion", companionID, objectSchema(
 		[]string{"Name"},
 		map[string]*god.TypeSchema{
 			"Name": {Type: "string"},
@@ -134,20 +134,18 @@ func init() {
 			},
 		},
 	))
-	companion.Readonly = true
-	armor := registerComponent[Armor]("Armor", armorID, objectSchema(
+	registerComponent[Armor]("Armor", armorID, objectSchema(
 		[]string{"Value"},
 		map[string]*god.TypeSchema{"Value": integerSchema()},
 	))
-	follow := registerComponent[Follow]("Follow", followID, objectSchema(
+	registerComponent[Follow]("Follow", followID, objectSchema(
 		[]string{"Distance"},
 		map[string]*god.TypeSchema{
 			"Target":   {Type: "string", Format: "entity", Nullable: true},
 			"Distance": numberSchema(),
 		},
 	))
-	follow.Optional = true
-	hitbox := registerComponent[Hitbox]("Hitbox", hitboxID, objectSchema(
+	registerComponent[Hitbox]("Hitbox", hitboxID, objectSchema(
 		[]string{"Width", "Height", "OffsetX", "OffsetY"},
 		map[string]*god.TypeSchema{
 			"Width": numberSchema(), "Height": numberSchema(),
@@ -155,29 +153,13 @@ func init() {
 		},
 	))
 
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "game", Class: "Hero"},
-		Components: []god.Component{
-			transform, acceleration, state, health, vel, hitbox, companion, weapon, follow,
-		},
-	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "game", Class: "Boss"},
-		Components: []god.Component{
-			transform, acceleration, state, health, vel, hitbox, companion, weapon, armor,
-		},
-	})
 }
 
-// registerComponent adds a component to the runtime and returns its object-schema entry.
-func registerComponent[T any](name string, id ecs.ComponentID, schema *god.TypeSchema) god.Component {
+// registerComponent registers a component type with god.
+func registerComponent[T any](name string, id ecs.ComponentID, schema *god.TypeSchema) {
 	god.RegisterComponent(god.ComponentSchema{
 		Group: "game", Name: name, RuntimeID: id, Schema: schema, Decode: god.DecodeFunc[T](),
 	})
-	return god.Component{
-		Group: "game", Name: name, Field: name, RuntimeID: id, Schema: schema,
-		Decode: god.DecodeFunc[T](),
-	}
 }
 
 func objectSchema(required []string, properties map[string]*god.TypeSchema) *god.TypeSchema {

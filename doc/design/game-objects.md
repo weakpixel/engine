@@ -18,9 +18,9 @@ The user-facing behavior is in the guide: [Game Object API](../guide/god/api-gam
 ```
 load.go      packages.Load; an existing zz__gen.go is blanked through an overlay so stale output can't break loading
 markers.go   marker definitions on a marker.Registry (internal/marker collects and parses them, see its package doc)
-parse.go     walk the package, flatten embeds into each object's component list
+parse.go     walk the package, flatten embeds into each view's component list
 validate.go  numbered rules; every problem becomes a diagnostic; all are collected and sorted
-schema.go    group/class and component group/name resolution; Go type → TypeSchema following encoding/json rules
+schema.go    component group/name resolution; Go type → TypeSchema following encoding/json rules
 doc.go       doc comments → descriptions (without +game:* lines)
 render.go    template data; generator.go.tpl → zz__gen.go; JSON → the package's GOD file
 main.go      settings (.weakpixel.json via project); writes <specs>/<group>.god.json (specs: god.specs, default build/god)
@@ -35,19 +35,19 @@ One folder of `<group>.god.json` instead of a file per package directory gives t
 
 - `CID_<Type>` for every component type the package uses, registered at package init.
   Foreign types get their import alias as prefix (`CID_ExtHitbox`).
-- `<Object>View`/`New<Object>View` per object, a value type with the same method set as `ViewN`.
-- **Objects with 1..16 required components** use one `ecs.ViewN` over the required components for `Each`, `Get`, `Has`, and for `NewEntity`/`Set` when there are no optionals.
+- `<Object>View`/`New<Object>View` per `+game:view`, a value type with the same method set as `ViewN`.
+- **Views with 1..16 required components** use one `ecs.ViewN` over the required components for `Each`, `Get`, `Has`, and for `NewEntity`/`Set` when there are no optionals.
   With 0 or more than 16 required components the view falls back to `world.Query(...)` with `[]any` assertions.
 - **Optional components** always go through the low-level `World` methods (`GetCompOrNil`, `SetComp(e, values ...any)`, `RemoveComp`).
   `Set` writes all present values with one `SetComp` and removes absent optionals with one `RemoveComp`; that is why no-op structural calls must not bump the world revision ([ECS design](https://github.com/weakpixel/ecs/blob/main/doc/design.md#structural-changes)).
-- `init()` calls `types.RegisterComponent` for every component type the package declares or uses (each schema parsed once into a local), then `types.RegisterSchema` for each object, whose components reuse those schemas (descriptions stripped, `TypeSchema.WithoutDescriptions`, so docs never bloat the binary).
+- `init()` calls `types.RegisterComponent` for every component type the package declares or uses (each schema parsed once into a local, descriptions stripped, `TypeSchema.WithoutDescriptions`, so docs never bloat the binary), then `RegisterFeature` and `RegisterPreset`.
   Several packages register the same foreign component; identical registrations are no-ops.
 
-Required component order in the template follows the field names, sorted; components in the GOD JSON keep declaration order.
+Required component order in the template follows the field names, sorted.
 
 ## Why the markers are shaped this way
 
-- **Markers are comments**, so object and component structs stay plain Go structs with no tags or base types.
+- **Markers are comments**, so view and component structs stay plain Go structs with no tags or base types.
 - **`+game:asset` and `+game:runtime` only on direct `json:"-"` fields of a component struct.**
   The schema is derived with `encoding/json` rules; marking a field that `encoding/json` would also serialize would give it two meanings.
   Handles are opaque at generation time: the generator can't import the engine, so it accepts any non-pointer struct and leaves the type check to the resolver.
@@ -55,18 +55,18 @@ Required component order in the template follows the field names, sorted; compon
   Earlier, a component was named by its Go field name, local to its object; the same type then had as many names as fields, the GOD repeated its schema in every object, and docs and the editor had to guess which `Transform` was meant.
   Now the identity belongs to the type, declared once by the package that owns it (`+game:component:group,name` or the package group), so a foreign component has the same key in every package and file.
   The cost: data breaks when a type is renamed or regrouped (set `name=`/`group=` to keep the old key), no longer when a field is renamed.
-  The field name stays as Go sugar and as `field` in the GOD, for docs.
+  The field name stays as Go sugar of the view.
 - **No group by default.**
-  A key is the bare name (`Transform`, `Visual`) unless the type's marker or its package's `+game:group:name` sets a group, for the engine, games and libraries alike; it is then `group.Name`.
+  A key is the bare name (`Transform`) unless the type's marker or its package's `+game:group:name` sets a group, for the engine, games and libraries alike; it is then `group.Name`.
   Level files and scripts read `Transform` and `e.Transform`, not a package prefix the reader has to know.
   The cost is that two bare names can clash: the generator, `wpix doc` and `RegisterComponent` report it loudly, naming both Go types, and the fix is a group on one side.
   So a library meant to be shared sets a package group, and a game may leave its own types bare.
-  Some engine types were renamed so their bare names say what they are (`PhysicsBody`, `Contacts`, `KinematicTarget`, `ParticleEmitter`, `UnscaledTime`, `SpawnPoint`, `RoomExit`, `SpeechVoice`, `ScriptData`, `Script`, the object `SpeechBox`); `name=` keeps a Go name short where the clear key would stutter (`physics.Body` is `PhysicsBody`).
+  Some engine types were renamed so their bare names say what they are (`PhysicsBody`, `Contacts`, `KinematicTarget`, `ParticleEmitter`, `UnscaledTime`, `SpawnPoint`, `RoomExit`, `SpeechVoice`, `ScriptData`, `Script`); `name=` keeps a Go name short where the clear key would stutter (`physics.Body` is `PhysicsBody`).
 - **Keys use `.`, the same everywhere.**
   GOD files, level files, the editor protocol, error paths and scripts all write `mylib.Health`, so a field path reads `mylib.Health.Pos.X` as in a script.
   A group is a lower-case word like a Go package name (`[a-z][a-z0-9]*`) and a name starts upper case, so a key has at most one `.`, a group can never be confused with a component (`e.Transform` against `e.mylib.Health`), and upper-case bare keys sort before grouped ones.
   Nothing is released, so keys changed from `group:Name` without compatibility code.
-- **Identity is `Class` or `group.Class` for objects and `Name` or `group.Name` for components**, defaulting to the package group (else none) and the type name, overridable per type or per package, so moving a type between packages does not have to break saved data.
+- **Identity is `Name` or `group.Name` for components** (and for features and presets, in registries of their own), defaulting to the package group (else none) and the type name, overridable per type or per package, so moving a type between packages does not have to break saved data.
 
 ## GOD versions
 
@@ -77,28 +77,30 @@ The version starts counting at the first release.
 ## One GOD per project
 
 `go generate` stays per package; `wpix doc` merges.
-Components and objects merge by key; identical definitions (docs ignored, as in `RegisterSchema`) collapse, so the self-contained package files (which repeat the foreign components they use) merge cleanly, and a different definition under one key is an error naming both files.
+Components, features and presets merge by key; identical definitions (docs ignored, as in `RegisterComponent`) collapse, so the self-contained package files (which repeat the foreign components they use) merge cleanly, and a different definition under one key is an error naming both files.
 `wpix doc --format god` writes the result (`god.out`), marked `"generator": "wpix doc"` so directory walks skip it instead of reading stale definitions back.
 
 ## `god` runtime
 
-- **Registries** of `ComponentSchema`s and `Schema`s keyed by their keys.
+- **Registries** of `ComponentSchema`s, features and presets keyed by their keys.
   Registering the identical definition twice is a no-op; a different definition under the same key panics.
-  Every instance-key path (`CheckComponents`, the codec errors, `Deserialize`/`Serialize`, prefab `Expand`/`Overrides`) uses `Component.Key()`.
+  Every instance-key path (`CheckComponents`, the codec errors, `Deserialize`/`Serialize`, prefab `Expand`/`Overrides`) uses `ComponentSchema.Key()`.
 - **`TypeSchema.Validate` reports every violation** with a `$.path`, so an editor or a level loader can show all problems at once.
 - **`Deserialize` is all-or-nothing**: it validates, decodes and resolves assets per object, and deletes the entities it already created if a later object fails.
   It returns `[]Object` in document order so the result goes straight back into `Serialize`.
 - **`Serialize` builds the whole document before writing**, so a failure (for example a stale asset handle) never leaves half a file.
-- **Object identity is a 4-byte tag component**, `ObjectClass`: an index into an append-only list of registered keys, so the column holds no strings and no GC pointers.
-  `Deserialize` adds it; generated views do not (their `NewEntity` is a 0-alloc hot path and the template stays unchanged), so `ClassOf` falls back to inference by component set.
-  Tools (catalog, outline, save) use `Schemas`, `ClassOf` and `Objects`; none of it touches `ecs`.
+- **Objects have no class.**
+  An object is an entity and the set of components it holds; files, the GOD, editors and the protocol never name a type for it.
+  Classes used to be in the GOD as a minimum set of components, with an `ObjectClass` tag and inference by component set; they could not cover every combination, let a prefab name a class the editor did not know, and duplicated what features express better.
+  Typed views (`+game:view`) stay for Go code, where they are worth having, and cost files nothing.
+  `Objects` yields every entity with a registered component that is not internal, so tools can save a world without a tag.
 - **Entity references are rewritten on the JSON, driven by the schema.**
   `encoding/json` reads `{"ID":n,"Generation":g}` into an `ecs.Entity`, so `DecodeComponent` swaps document ids for that form before `Decode`, and `EncodeComponent` swaps it back after `Marshal`; no reflection over component types.
   A cached per-schema flag skips the walk for components without references, so their output is byte-identical to before.
   `Deserialize` is two-phase (check and collect ids, then create every entity before decoding any component) because references can point forward.
   One codec (`DecodeComponent`/`EncodeComponent`) serves `Deserialize`, `Serialize` and editors.
 - **Data-only components** let an editor open a document without the game's code.
-  `RegisterDataOnly` reads a GOD file and records the components and classes no package registered, with no ECS type, so storage, views and hot paths never see them.
+  `RegisterDataOnly` reads a GOD file and records the components no package registered, with no ECS type, so storage, views and hot paths never see them.
   `CheckComponents` accepts such a key and checks its value against the GOD schema; `ObjectComponents`, `Bind`, decoding and `Serialize` skip it as they skip any unregistered key.
   A registered type always wins over a GOD entry, and a key neither registered nor in a GOD file stays an error.
   A bad entry is skipped and reported, not the whole file, because one stale or broken entry should not hide every other component of the game from the editor.
@@ -106,10 +108,8 @@ Components and objects merge by key; identical definitions (docs ignored, as in 
 - **Prefabs are documents too.**
   A prefab file is a one-object GOD document, so everything that reads documents reads prefabs.
   An instance is expanded into a plain object *before* `Deserialize`'s two phases (a JSON merge patch per component, objects merged key by key, `null` setting null rather than deleting), so ids, references, validation, rollback and error texts need no prefab-specific code.
-  A class is the minimum of an object, not its limit: any registered component type may be added (`ObjectComponents` builds the list, the class's first).
-  The rule applies to every object, not only prefabs, because a prefab-only rule would need a second validator and would break the round trip of instances that add components.
+  Any registered component type may be added to an instance, and none is required.
   Encoding walks the component registry with one `HasComp` per registered type; `Serialize` is a tool path, not a per-tick one.
-  Objects without any class are not supported.
   `Serialize` runs the inverse (`diffPatch` of the filled prefab and entity values) so instances round-trip as overrides.
 - **Missing fields take their defaults.**
   A file may leave out any field: `DecodeComponent` fills it from the schema (`TypeSchema.Fill`: the `+game:default`, else zero), and writing leaves out what equals it (`TypeSchema.Prune`).
@@ -122,7 +122,7 @@ Components and objects merge by key; identical definitions (docs ignored, as in 
   There is no `+game:required` marker, because no engine field needs one; `TypeSchema.Required` stays for hand-written schemas.
   Runtime state has a zero value that is correct for a freshly decoded object (`gfx.Transform.Prev` zero means "no previous pose"), so it never needs to be in a file.
   Runtime spawning takes another path: `Bind` decodes the expanded components once, and `BoundPrefab.Spawn` copies the boxed values into `NewEntity` through a reused scratch slice (0 allocs), matching overrides by `reflect.Type` (an override of a registered type outside the prefab is looked up once and cached).
-  `PrefabInstance` is an interned 4-byte tag like `ObjectClass`.
+  `PrefabInstance` is an interned 4-byte tag, so the column holds no strings and no GC pointers.
   Prefabs are found through a `PrefabSource` world resource; the engine's (`prefab`) serves prefab assets, whose base (for variants) is an asset dependency and whose art is held by a scope the prefab owns.
 - **Features and presets are editor data.**
   A feature is a named bundle of components an editor toggles as one; a preset is a starting point for a new object ([features.md](../guide/god/features.md)).
@@ -131,10 +131,8 @@ Components and objects merge by key; identical definitions (docs ignored, as in 
   Requirements are embedded feature types rather than a marker argument, so the compiler checks them across packages.
   The rules (`FeatureStates`, `ToggleFeature`) live in `god` and work on JSON, so every host applies the same rules, pinned by the shared fixture `god/testdata/features.json`.
   The engine's features live in one package, `editor/feature`, which only editor builds link, so they are easy to find and cost a shipped game nothing.
-- **`Object` is the one engine base class.**
-  New objects and prefabs start as `Object` (a `Transform`) with features on, instead of one class per combination (`Visual`, `AnimatedVisual`, ...), which could not cover every combination and let a prefab name a class the editor does not know.
-  It lives in `gfx` next to `Transform`, so a game can use it from Go without linking the editor.
-  Typed classes stay as code views for Go; `base=true` tells editors which classes to offer.
+- **New objects start with a `Transform`.**
+  Editors and the MCP server create an object as a `Transform` plus a preset's features and start values (`FeatureCatalog.Apply`), so every host builds the same object, pinned by the bridge's `create-golden.json`.
 - **Internal components stay in files.**
   `Contacts`, `KinematicTarget` and `ScriptData` are run-time state; `internal` only tells editors to hide them.
   They are still saved and loaded, so a snapshot of a running level round-trips and old files keep working.

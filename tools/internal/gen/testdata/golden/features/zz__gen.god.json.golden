@@ -134,43 +134,6 @@
       }
     }
   ],
-  "objects": [
-    {
-      "class": "Thing",
-      "doc": "Thing is the plain object editors start from.",
-      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Thing",
-      "base": true,
-      "components": [
-        {
-          "component": "Pos",
-          "field": "Pos"
-        }
-      ]
-    },
-    {
-      "class": "Visual",
-      "doc": "Visual is not a base.",
-      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Visual",
-      "components": [
-        {
-          "component": "Pos",
-          "field": "Pos",
-          "embeddedVia": [
-            "Thing"
-          ]
-        },
-        {
-          "component": "Sprite",
-          "field": "Sprite"
-        },
-        {
-          "component": "Touch",
-          "field": "Touch",
-          "optional": true
-        }
-      ]
-    }
-  ],
   "features": [
     {
       "name": "Drawn",
@@ -241,7 +204,6 @@
       "label": "Crate",
       "doc": "Crate is a heavy box.",
       "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Crate",
-      "base": "Thing",
       "features": [
         "DynamicBody",
         "Drawn"

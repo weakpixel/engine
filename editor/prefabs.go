@@ -47,15 +47,16 @@ func (s *Session) expand(docs []docObject) ([]docObject, error) {
 			errs = append(errs, fmt.Errorf("objects[%d] (%s): prefab %q: %w", i, d.ID, d.Prefab, err))
 			continue
 		}
-		objs, err := p.ExpandInstance(god.PrefabEntry{ID: d.ID, Group: d.Group, Class: d.Class, Components: d.Components, Children: d.Children})
-		for _, o := range objs {
-			if err == nil {
-				err = god.CheckComponents(o.Group, o.Class, o.Components)
-			}
-			out = append(out, docObject{ID: o.ID, Prefab: d.Prefab, Group: o.Group, Class: o.Class, Components: o.Components, Part: o.Part})
-		}
+		objs, err := p.ExpandInstance(god.PrefabEntry{ID: d.ID, Components: d.Components, Children: d.Children})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("objects[%d] (%s): %w", i, d.ID, err))
+			continue
+		}
+		for _, o := range objs {
+			if err := god.CheckComponents(o.Components); err != nil {
+				errs = append(errs, objectErrors(fmt.Sprintf("objects[%d] (%s)", i, o.ID), i, o.ID, err)...)
+			}
+			out = append(out, docObject{ID: o.ID, Prefab: d.Prefab, Components: o.Components, Part: o.Part})
 		}
 	}
 	if err := errors.Join(errs...); err != nil {

@@ -50,7 +50,7 @@ func TestIntegration(t *testing.T) {
 		t.Fatalf("game_start = %v", out)
 	}
 
-	placed := mustCall(t, s, "place_object", `{"path":"`+level+`","class":"Player","x":40,"y":50}`)
+	placed := mustCall(t, s, "place_object", `{"path":"`+level+`","prefab":"global/prefabs/player.prefab.json","x":40,"y":50}`)
 	id, _ := placed["id"].(string)
 	if id == "" || placed["changed"] != true {
 		t.Fatalf("place_object = %v", placed)

@@ -72,13 +72,15 @@ type inbound struct {
 	Hidden bool   `json:"hidden"`
 	// open: Path is the file's asset key (relative to the asset root).
 	// drop: the file (relative to the asset root), where it landed in
-	// window (device) pixels on the canvas, and the chosen "Class" or "group.Class"
-	// after a "choose".
-	Path  string  `json:"path"`
-	X     float64 `json:"x"`
-	Y     float64 `json:"y"`
-	Class string  `json:"class"`
-	// create: Class, or Prefab (a prefab key) for an instance of it.
+	// window (device) pixels on the canvas, and the chosen Option (a
+	// feature or component key) after a "choose".
+	Path   string  `json:"path"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Option string  `json:"option"`
+	// create: Preset (a preset key), or Prefab (a prefab key) for an
+	// instance of it; neither for an object with only a Transform.
+	Preset string `json:"preset"`
 	// assetField: the object, the field (component key
 	// first, then property names) and Path, the dropped file.
 	Prefab string   `json:"prefab"`
@@ -139,11 +141,10 @@ type stageSetting struct {
 // Outbound messages. Each has its own type so empty lists are sent as [].
 
 type readyMsg struct {
-	Type    string       `json:"type"` // "ready"
-	Version int          `json:"version"`
-	Schemas []god.Schema `json:"schemas"`
+	Type    string `json:"type"` // "ready"
+	Version int    `json:"version"`
 	// Components is every registered component type: an object may hold
-	// any of them, not only its class's.
+	// any of them.
 	Components []god.ComponentSchema `json:"components"`
 	AssetKinds map[string]string     `json:"assetKinds"`
 	// Features and Presets are the registered editor features and presets
@@ -164,8 +165,6 @@ type appliedMsg struct {
 // the prefab key of an instance.
 type ObjectInfo struct {
 	ID     string `json:"id"`
-	Group  string `json:"group,omitempty"`
-	Class  string `json:"class"`
 	Prefab string `json:"prefab,omitempty"`
 	// Part is the id within the prefab of an object of a multi-object
 	// instance that is not its root ("sword"); its ID is "<root id>/<part>".
@@ -208,8 +207,9 @@ type createMsg struct {
 	Object json.RawMessage `json:"object"`
 }
 
-// chooseMsg asks the host which object type a drop creates; the host sends
-// the drop again with Class set to one of Options.
+// chooseMsg asks the host which feature (or component) a drop creates an
+// object with; the host sends the drop again with Option set to one of
+// Options.
 type chooseMsg struct {
 	Type    string   `json:"type"` // "choose"
 	Path    string   `json:"path"`

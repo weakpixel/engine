@@ -42,7 +42,7 @@ func mustJSON(v any) []byte {
 }
 
 // toolCount is how many tools milestones 1 to 4 register.
-const toolCount = 43
+const toolCount = 42
 
 func TestMCPModern(t *testing.T) {
 	const meta = `"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}`

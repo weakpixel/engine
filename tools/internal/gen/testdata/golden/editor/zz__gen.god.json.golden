@@ -176,18 +176,5 @@
         ]
       }
     }
-  ],
-  "objects": [
-    {
-      "group": "editor",
-      "class": "Lamp",
-      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/editor.Lamp",
-      "components": [
-        {
-          "component": "editor.Light",
-          "field": "Light"
-        }
-      ]
-    }
   ]
 }

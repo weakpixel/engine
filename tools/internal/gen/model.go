@@ -34,15 +34,14 @@ type Component struct {
 	Pos       token.Pos
 }
 
-// Object is a +game:object struct with its flattened components in
-// declaration order (embeds expanded in place).
+// Object is a +game:view struct with its flattened components in
+// declaration order (embeds expanded in place): the generator writes a
+// typed view for it, for code only.
 type Object struct {
 	Name       string
-	Meta       god.SchemaMeta
 	Pkg        *packages.Package
 	Pos        token.Pos
 	Doc        string
-	Base       bool // +game:object:base: a starting point for editors
 	Components []Component
 }
 

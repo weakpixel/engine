@@ -14,9 +14,6 @@ func TestKeys(t *testing.T) {
 			if got := ComponentKey(tc.group, tc.name); got != tc.key {
 				t.Errorf("ComponentKey = %q", got)
 			}
-			if got := (SchemaMeta{Group: tc.group, Class: tc.name}).Key(); got != tc.key {
-				t.Errorf("SchemaMeta.Key = %q", got)
-			}
 			if g, n := SplitKey(tc.key); g != tc.group || n != tc.name {
 				t.Errorf("SplitKey = %q, %q", g, n)
 			}

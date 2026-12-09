@@ -3,7 +3,7 @@ package diag
 import "github.com/weakpixel/engine/tools/internal/gen/testdata/diag/nogroup"
 
 // A component used by an object may have no group: its key is its name.
-// +game:object
+// +game:view
 type UsesUngrouped struct {
 	// +game:component
 	V *nogroup.Plain
@@ -21,12 +21,12 @@ type ClashB struct{ N int }
 type BadIdentity struct{ N int }
 
 // rule: group and name belong on the type, not on a field.
-// +game:object
+// +game:view
 type FieldArgs struct {
 	// +game:component:name=X
 	V *V1
 }
 
-// rule: an object class starts upper case, an object group is a lower-case word.
+// rule: the old marker +game:object names its replacement.
 // +game:object:group=Bad_Group,class=lower
 type BadClass struct{}

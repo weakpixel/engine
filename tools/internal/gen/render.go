@@ -73,11 +73,6 @@ type tplObject struct {
 	QueryArgs  string // required CIDs passed to world.Query, untyped case only
 	ValueArgs  string // v0, v1, ... in required-component order
 	AllCIDArgs string // every component's CID (required+optional), for Remove
-	Group      string
-	Class      string
-	Key        string
-	Base       bool
-	Declared   []tplComp // components in declaration order, for RegisterSchema
 }
 
 type tplFile struct {
@@ -189,7 +184,7 @@ func render(pkg *Package) ([]byte, error) {
 	}
 
 	for _, obj := range pkg.Objects {
-		file.Objects = append(file.Objects, renderObject(obj, pkg, typeString, schemaVars))
+		file.Objects = append(file.Objects, renderObject(obj, typeString))
 	}
 	for _, f := range pkg.Features {
 		file.Features = append(file.Features, featureLiteral(godFeature(f, false)))
@@ -213,25 +208,8 @@ func render(pkg *Package) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func renderObject(obj *Object, pkg *Package, typeString func(types.Type) string, schemaVars map[string]string) tplObject {
-	out := tplObject{
-		Name: obj.Name, GoType: obj.GoType(),
-		Group: obj.Meta.Group, Class: obj.Meta.Class, Key: obj.Meta.Key(), Base: obj.Base,
-	}
-	for _, c := range obj.Components {
-		info := pkg.Components[types.TypeString(c.Type, nil)]
-		cid := componentIDPrefix + sanitizeIdentifier(typeString(c.Type))
-		out.Declared = append(out.Declared, tplComp{
-			Name:      c.Name,
-			Type:      typeString(c.Type),
-			CID:       cid,
-			Optional:  c.Optional,
-			ByValue:   c.ByValue,
-			SchemaVar: schemaVars[cid],
-			Group:     info.Group,
-			CompName:  info.Name,
-		})
-	}
+func renderObject(obj *Object, typeString func(types.Type) string) tplObject {
+	out := tplObject{Name: obj.Name, GoType: obj.GoType()}
 
 	comps := slices.Clone(obj.Components)
 	sort.Slice(comps, func(i, j int) bool { return comps[i].Name < comps[j].Name })
@@ -328,7 +306,6 @@ type godFile struct {
 	// packages' (see writeSpecs).
 	Package    string                `json:"package"`
 	Components []god.ComponentSchema `json:"components"`
-	Objects    []god.Schema          `json:"objects"`
 	Features   []god.Feature         `json:"features,omitempty"`
 	Presets    []god.Preset          `json:"presets,omitempty"`
 }
@@ -341,7 +318,7 @@ func renderJSON(pkg *Package) ([]byte, error) {
 	}
 	file := godFile{
 		Version: godVersion, Generator: godGenerator, Package: pkg.Pkg.PkgPath,
-		Components: []god.ComponentSchema{}, Objects: []god.Schema{},
+		Components: []god.ComponentSchema{},
 	}
 	for _, info := range pkg.Components {
 		file.Components = append(file.Components, god.ComponentSchema{
@@ -350,23 +327,6 @@ func renderJSON(pkg *Package) ([]byte, error) {
 		})
 	}
 	slices.SortFunc(file.Components, func(a, b god.ComponentSchema) int { return strings.Compare(a.Key(), b.Key()) })
-	for _, obj := range pkg.Objects {
-		schema := god.Schema{SchemaMeta: obj.Meta, Doc: obj.Doc, GoType: obj.GoType(), Base: obj.Base, Components: []god.Component{}}
-		for _, c := range obj.Components {
-			info := pkg.Components[types.TypeString(c.Type, nil)]
-			schema.Components = append(schema.Components, god.Component{
-				Group:    info.Group,
-				Name:     info.Name,
-				Field:    c.Name,
-				Optional: c.Optional,
-				Readonly: c.ByValue,
-
-				Doc:         c.Doc,
-				EmbeddedVia: c.Via,
-			})
-		}
-		file.Objects = append(file.Objects, schema)
-	}
 	for _, f := range pkg.Features {
 		file.Features = append(file.Features, godFeature(f, true))
 	}
@@ -423,7 +383,7 @@ func presetLiteral(p god.Preset) string {
 	if p.Category != "" {
 		fmt.Fprintf(&b, "\t\tCategory: %q,\n", p.Category)
 	}
-	fmt.Fprintf(&b, "\t\tBase: %q,\n\t\tFeatures: %s,\n", p.Base, stringsLiteral(p.Features))
+	fmt.Fprintf(&b, "\t\tFeatures: %s,\n", stringsLiteral(p.Features))
 	if len(p.Components) > 0 {
 		fmt.Fprintf(&b, "\t\tComponents: %s,\n", featureCompsLiteral(p.Components))
 	}

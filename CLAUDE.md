@@ -1,6 +1,6 @@
 # Weakpixel Engine
 
-A 2D game engine for Go: the Engine Runtime on Ebiten (module `github.com/weakpixel/engine`, Go 1.27, MIT) on top of the Weakpixel ECS (`github.com/weakpixel/ecs`), plus a generator that turns `// +game:*` annotated structs into typed Game Object schemas and a JSON definition (GOD).
+A 2D game engine for Go: the Engine Runtime on Ebiten (module `github.com/weakpixel/engine`, Go 1.27, MIT) on top of the Weakpixel ECS (`github.com/weakpixel/ecs`), plus a generator that turns `// +game:*` annotated structs into typed Game Object views and a JSON definition (GOD) of their components.
 
 ## The docs are the spec
 
@@ -68,7 +68,7 @@ While iterating, run only the tests of the packages you changed, with long outpu
 - Model the domain: each concept gets its own type, and its own file or package where it fits; no god object. New unexported packages go under the area's `internal/`.
 - Every exported identifier has a doc comment with its contract (preconditions, ownership, pointer validity, cost) and its panics. Comments explain why. Explain performance tricks inline so nobody "simplifies" them away.
 - Collect all validation errors (`errors.Join`, generator diags with `file:line:col`).
-- File names are kebab-case (`schema-registry_test.go`). Tests use the standard `testing` package, table-driven with `t.Run`, and `mustPanic(t, want, f)` (see [god/schema-registry_test.go](god/schema-registry_test.go)).
+- File names are kebab-case (`component-registry_test.go`). Tests use the standard `testing` package, table-driven with `t.Run`, and `mustPanic(t, want, f)` (see [god/component-registry_test.go](god/component-registry_test.go)).
 - Modern Go: `iter.Seq2`, range-over-func, `for i := range n`, `reflect.TypeFor[T]()`, `slices`, `maps`. Generated code stays thin and calls tested hand-written helpers.
 
 ## Skills

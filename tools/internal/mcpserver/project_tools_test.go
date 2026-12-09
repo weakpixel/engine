@@ -13,7 +13,7 @@ func TestProjectTools(t *testing.T) {
 
 	t.Run("project_info", func(t *testing.T) {
 		out := mustCall(t, s, "project_info", `{}`)
-		if out["gameRunning"] != false || out["godError"] != nil || out["objectTypes"].(float64) < 2 {
+		if out["gameRunning"] != false || out["godError"] != nil || out["presets"].(float64) < 2 {
 			t.Errorf("project_info = %v", out)
 		}
 		if out["editor"].(map[string]any)["snap"] != 8.0 {
@@ -38,8 +38,8 @@ func TestProjectTools(t *testing.T) {
 		if init, _ := json.Marshal(out["initialValue"]); string(init) != `{"HP":3,"Kind":0}` {
 			t.Errorf("initialValue = %s", init)
 		}
-		if used, _ := json.Marshal(out["usedBy"]); string(used) != `["demo.Crate"]` {
-			t.Errorf("usedBy = %s", used)
+		if used, _ := json.Marshal(out["features"]); string(used) != `["demo.Breakable"]` {
+			t.Errorf("features = %s", used)
 		}
 		enum := out["schema"].(map[string]any)["properties"].(map[string]any)["Kind"].(map[string]any)["x-enum"]
 		if enum == nil {
@@ -51,18 +51,14 @@ func TestProjectTools(t *testing.T) {
 		mustContain(t, errText, `unknown component "demo.Nope"`)
 	})
 
-	t.Run("object types", func(t *testing.T) {
-		list := mustCall(t, s, "list_object_types", `{"group":"demo"}`)
-		if got, _ := json.Marshal(list["objectTypes"]); !strings.Contains(string(got), `"components":["Transform","demo.Health"]`) {
-			t.Errorf("objectTypes = %s", got)
+	t.Run("presets", func(t *testing.T) {
+		list := mustCall(t, s, "list_presets", `{"group":"demo"}`)
+		if got, _ := json.Marshal(list["presets"]); !strings.Contains(string(got), `"key":"demo.Crate"`) || !strings.Contains(string(got), `"components":["Sprite","Transform","demo.Health"]`) {
+			t.Errorf("presets = %s", got)
 		}
-		out := mustCall(t, s, "describe_object_type", `{"key":"demo.Crate"}`)
-		comps := out["components"].([]any)
-		if len(comps) != 2 || comps[1].(map[string]any)["optional"] != true || comps[0].(map[string]any)["field"] != "Transform" {
-			t.Errorf("components = %v", comps)
+		if got, _ := json.Marshal(list["features"]); !strings.Contains(string(got), `{"components":["demo.Health"],"doc":"Breakable takes damage.","key":"demo.Breakable","label":"Breakable"}`) {
+			t.Errorf("features = %s", got)
 		}
-		_, errText := callTool(t, s, "describe_object_type", `{"key":"demo.crate"}`)
-		mustContain(t, errText, "did you mean demo.Crate")
 	})
 
 	t.Run("list_assets", func(t *testing.T) {

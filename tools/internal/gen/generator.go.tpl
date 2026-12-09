@@ -6,7 +6,9 @@ import (
 	"iter"
 
 	"github.com/weakpixel/ecs"
+{{- if or .Components .Features .Presets }}
 	"github.com/weakpixel/engine/god"
+{{- end }}
 {{- range .Imports }}
 	{{ .Name }} "{{ .Path }}"
 {{- end }}
@@ -19,6 +21,8 @@ var (
 {{- end }}
 )
 {{- end }}
+
+{{- if or .Components .Features .Presets }}
 
 func init() {
 {{- range .Components }}
@@ -35,33 +39,6 @@ func init() {
 		Decode:    god.DecodeFunc[{{ .Type }}](),
 	})
 {{- end }}
-{{- range .Objects }}
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: {{ printf "%q" .Group }}, Class: {{ printf "%q" .Class }}},
-		GoType:     {{ printf "%q" .GoType }},
-{{- if .Base }}
-		Base:       true,
-{{- end }}
-		Components: []god.Component{
-{{- range .Declared }}
-			{
-				Group:     {{ printf "%q" .Group }},
-				Name:      {{ printf "%q" .CompName }},
-				Field:     {{ printf "%q" .Name }},
-{{- if .Optional }}
-				Optional:  true,
-{{- end }}
-{{- if .ByValue }}
-				Readonly:  true,
-{{- end }}
-				RuntimeID: {{ .CID }},
-				Schema:    {{ .SchemaVar }},
-				Decode:    god.DecodeFunc[{{ .Type }}](),
-			},
-{{- end }}
-		},
-	})
-{{- end }}
 {{- range .Features }}
 	god.RegisterFeature({{ . }})
 {{- end }}
@@ -69,6 +46,7 @@ func init() {
 	god.RegisterPreset({{ . }})
 {{- end }}
 }
+{{- end }}
 {{- range .Objects }}
 {{- $obj := . }}
 

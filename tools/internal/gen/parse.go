@@ -53,7 +53,6 @@ func parsePackage(l *loaded, target *packages.Package) (*Package, []diag) {
 	slices.SortFunc(out.Presets, byName)
 	p.validateFeatureKeys(out.Features, "feature")
 	p.validateFeatureKeys(out.Presets, "preset")
-	p.validateKeys(out)
 	p.validateComponentKeys(out)
 	p.validateAssetMarkers(out)
 	return out, p.diags
@@ -72,7 +71,7 @@ func (p *parser) parseType(out *Package, d *typeDecl, markers marker.Set) {
 		p.parseFeature(d, markers)
 		return
 	}
-	_, isObject := markers[markObject]
+	_, isObject := markers[markView]
 	_, isComponent := markers[markComponent]
 	if !isObject && !isComponent {
 		return
@@ -97,9 +96,6 @@ func (p *parser) parseType(out *Package, d *typeDecl, markers marker.Set) {
 	}
 
 	obj := &Object{Name: ts.Name.Name, Pkg: p.target, Pos: ts.Name.Pos(), Doc: d.docText()}
-	args := markers[markObject].Value.(objectArgs)
-	obj.Meta = p.resolveMeta(p.target, obj.Name, args, obj.Pos, label, markObject)
-	obj.Base = args.Base
 	p.walk(obj, d, named.Underlying().(*types.Struct), nil, nil, []*types.TypeName{named.Obj()})
 	p.validateObject(obj)
 	out.Objects = append(out.Objects, obj)
@@ -210,7 +206,7 @@ func (p *parser) walkEmbed(obj *Object, f fieldInfo, path []string, ptr []Embed,
 	}
 	named, byPointer, ok := embedTarget(f.v.Type())
 	if !ok {
-		p.errorf(f.v.Pos(), "%s: +game:embed field must be a +game:object struct (or a pointer to one)", f.label)
+		p.errorf(f.v.Pos(), "%s: +game:embed field must be a +game:view struct (or a pointer to one)", f.label)
 		return
 	}
 	if named.TypeArgs().Len() > 0 {
@@ -219,13 +215,13 @@ func (p *parser) walkEmbed(obj *Object, f fieldInfo, path []string, ptr []Embed,
 	}
 	decl := p.l.decls[named.Obj().Pos()]
 	if decl == nil || decl.structType() == nil {
-		p.errorf(f.v.Pos(), "%s: embedded type %s must be a struct declared with +game:object", f.label, named.Obj().Name())
+		p.errorf(f.v.Pos(), "%s: embedded type %s must be a struct declared with +game:view", f.label, named.Obj().Name())
 		return
 	}
 	markers, diags := decl.typeMarkers()
 	p.diags = append(p.diags, diags...)
-	if _, isObject := markers[markObject]; !isObject {
-		p.errorf(f.v.Pos(), "%s: embedded type %s is not marked +game:object", f.label, named.Obj().Name())
+	if _, isObject := markers[markView]; !isObject {
+		p.errorf(f.v.Pos(), "%s: embedded type %s is not marked +game:view", f.label, named.Obj().Name())
 		return
 	}
 	if slices.Contains(stack, named.Obj()) {

@@ -18,15 +18,15 @@ type Touch struct {
 	Ground bool
 }
 
-// Thing is the plain object editors start from.
-// +game:object:base=true
+// Thing is a plain view.
+// +game:view
 type Thing struct {
 	// +game:component
 	Pos *Pos
 }
 
-// Visual is not a base.
-// +game:object
+// Visual embeds Thing.
+// +game:view
 type Visual struct {
 	// +game:embed
 	Thing
@@ -93,7 +93,7 @@ type KinematicBody struct {
 }
 
 // Crate is a heavy box.
-// +game:preset:label="Crate",base=Thing
+// +game:preset:label="Crate"
 type Crate struct {
 	DynamicFeature
 	// +game:component

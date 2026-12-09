@@ -91,7 +91,7 @@ func newInproc(t *testing.T) *inproc {
 }
 
 func visualObject(id string, x, y float64) string {
-	return fmt.Sprintf(`{"id":%q,"class":"Visual","components":{`+
+	return fmt.Sprintf(`{"id":%q,"components":{`+
 		`"Transform":{"Pos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
 		`"Sprite":{"ID":"box.png","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}`,
 		id, x, y)
@@ -121,9 +121,9 @@ func TestConn(t *testing.T) {
 			t.Errorf("objects %+v", st.Objects)
 		}
 		// A document the game refuses: the error comes back and the old text stays.
-		err := cl.apply(ctx, "document", "", []byte(`{"objects":[{"id":"x","group":"nope","class":"Nope","components":{}}]}`))
+		err := cl.apply(ctx, "document", "", []byte(`{"objects":[{"id":"x","components":{"x.Nope":{}}}]}`))
 		if err == nil {
-			t.Fatal("a document with an unknown class was applied")
+			t.Fatal("a document with an unknown component was applied")
 		}
 		if len(cl.state().Objects) != 2 {
 			t.Errorf("the refused document changed the objects: %+v", cl.state().Objects)

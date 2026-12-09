@@ -64,52 +64,6 @@ func init() {
 		Schema:    s4,
 		Decode:    god.DecodeFunc[Velocity](),
 	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "", Class: "Thing"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Thing",
-		Base:       true,
-		Components: []god.Component{
-			{
-				Group:     "",
-				Name:      "Pos",
-				Field:     "Pos",
-				RuntimeID: CID_Pos,
-				Schema:    s1,
-				Decode:    god.DecodeFunc[Pos](),
-			},
-		},
-	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "", Class: "Visual"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/features.Visual",
-		Components: []god.Component{
-			{
-				Group:     "",
-				Name:      "Pos",
-				Field:     "Pos",
-				RuntimeID: CID_Pos,
-				Schema:    s1,
-				Decode:    god.DecodeFunc[Pos](),
-			},
-			{
-				Group:     "",
-				Name:      "Sprite",
-				Field:     "Sprite",
-				RuntimeID: CID_Sprite,
-				Schema:    s2,
-				Decode:    god.DecodeFunc[Sprite](),
-			},
-			{
-				Group:     "",
-				Name:      "Touch",
-				Field:     "Touch",
-				Optional:  true,
-				RuntimeID: CID_Touch,
-				Schema:    s3,
-				Decode:    god.DecodeFunc[Touch](),
-			},
-		},
-	})
 	god.RegisterFeature(god.Feature{
 		Group:    "",
 		Name:     "Drawn",
@@ -148,7 +102,6 @@ func init() {
 		Group:    "",
 		Name:     "Crate",
 		Label:    "Crate",
-		Base:     "Thing",
 		Features: []string{"DynamicBody", "Drawn"},
 		Components: []god.FeatureComponent{
 			{Component: "Body", Init: []byte("{\"Mass\":4}")},

@@ -33,28 +33,6 @@ func init() {
 		Schema:    s1,
 		Decode:    god.DecodeFunc[Vel](),
 	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "simple", Class: "Thing"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/simple.Thing",
-		Components: []god.Component{
-			{
-				Group:     "simple",
-				Name:      "Pos",
-				Field:     "Pos",
-				RuntimeID: CID_Pos,
-				Schema:    s0,
-				Decode:    god.DecodeFunc[Pos](),
-			},
-			{
-				Group:     "simple",
-				Name:      "Vel",
-				Field:     "Vel",
-				RuntimeID: CID_Vel,
-				Schema:    s1,
-				Decode:    god.DecodeFunc[Vel](),
-			},
-		},
-	})
 }
 
 // NewThingView returns a ThingView bound to world. Create it once

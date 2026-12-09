@@ -17,11 +17,11 @@ import (
 // talkerLevel is a GOD level with one Talker of voice "chirpy" and
 // one of the bard voice file.
 const talkerLevel = `{"objects":[
- {"class":"Talker","components":{
+ {"components":{
   "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "Label":{"Text":"","Layer":0,"Color":"#00000000"},
   "SpeechVoice":{"Voice":"chirpy","Speed":1,"Pan":0}}},
- {"class":"Talker","components":{
+ {"components":{
   "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "Label":{"Text":"","Layer":0,"Color":"#00000000"},
   "SpeechVoice":{"Voice":"talk/bard.voice.json","Speed":1,"Pan":0.5}}}]}`
@@ -190,10 +190,10 @@ func TestPauseSceneHoldsSpeech(t *testing.T) {
 // boxLevel is a GOD level with a SpeechBox that starts by itself and a
 // Text for the speaker's name.
 const boxLevel = `{"objects":[
- {"id":"name","class":"Text","components":{
+ {"id":"name","components":{
   "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "Label":{"Text":"","Layer":0,"Color":"#00000000"}}},
- {"class":"SpeechBox","components":{
+ {"components":{
   "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "Label":{"Text":"","Layer":0,"Color":"#00000000"},
   "DialogueBox":{"Dialogue":"talk/town.dialogue.json","Name":"name","AutoStart":true,"AutoAdvance":false}}}]}`

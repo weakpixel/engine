@@ -12,7 +12,7 @@ import (
 	"github.com/weakpixel/engine/input"
 )
 
-const boxPrefab = `{"objects":[{"id":"box","class":"Visual","components":{` +
+const boxPrefab = `{"objects":[{"id":"box","components":{` +
 	`"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 	`"Sprite":{"ID":"box.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 
@@ -44,7 +44,7 @@ func TestPrefabInstances(t *testing.T) {
 	}
 	objs := f.host.take("objects")
 	last := objs[len(objs)-1]["objects"].([]any)
-	if o := last[0].(map[string]any); len(last) != 1 || o["prefab"] != "box.prefab.json" || o["class"] != "Visual" {
+	if o := last[0].(map[string]any); len(last) != 1 || o["prefab"] != "box.prefab.json" || o["class"] != nil {
 		t.Fatalf("objects = %v", last)
 	}
 	e, _ := f.b.Entity("p1")

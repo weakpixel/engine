@@ -17,10 +17,10 @@ import (
 // without the game's code.
 const bridgeGOD = `{"version":0,"components":[{"group":"bridge","name":"Tint","schema":{"type":"object",
 "properties":{"Icon":{"type":"string","format":"asset","x-asset":"sprite"},"Amount":{"type":"integer"}}}}],
-"objects":[{"group":"bridge","class":"Mob","components":[
+"objects":[{"components":[
 {"component":"Transform"},{"component":"Sprite"},{"component":"bridge.Tint","optional":true}]}]}`
 
-const mobPrefab = `{"objects":[{"id":"mob","group":"bridge","class":"Mob","components":{` +
+const mobPrefab = `{"objects":[{"id":"mob","components":{` +
 	`"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 	`"Sprite":{"ID":"box.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},` +
 	`"bridge.Tint":{"Icon":"box.png","Amount":3}}}]}`

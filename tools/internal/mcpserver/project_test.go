@@ -30,7 +30,7 @@ func TestProject(t *testing.T) {
 	if g.err != nil {
 		t.Fatal(g.err)
 	}
-	if g.objByKey["demo.Crate"] == nil || g.compByKey["Transform"] == nil || g.compByKey["Collider"] == nil {
+	if g.presetKey["demo.Crate"] == nil || g.compByKey["Transform"] == nil || g.compByKey["Collider"] == nil {
 		t.Error("the merged GOD lacks the fixture's or the engine's entries")
 	}
 	if p.GOD() != g {
@@ -44,7 +44,7 @@ func TestProjectReloadsGOD(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.GOD().objByKey["demo.Crate"] == nil {
+	if p.GOD().presetKey["demo.Crate"] == nil {
 		t.Fatal("no demo.Crate")
 	}
 	file := filepath.Join(dir, "god", "demo.god.json")
@@ -52,7 +52,7 @@ func TestProjectReloadsGOD(t *testing.T) {
 	if err := os.WriteFile(file, []byte(strings.ReplaceAll(string(data), `"Crate"`, `"Box"`)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if g := p.GOD(); g.objByKey["demo.Box"] == nil {
+	if g := p.GOD(); g.presetKey["demo.Box"] == nil {
 		t.Errorf("GOD not reloaded after a change: %v", g.err)
 	}
 }

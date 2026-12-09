@@ -4,7 +4,7 @@
 // a field. They are schema data only; decoding and validation ignore them.
 package editor
 
-// +game:object
+// +game:view
 type Lamp struct {
 	// +game:component
 	Light *Light

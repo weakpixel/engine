@@ -34,28 +34,6 @@ func init() {
 		Schema:    s1,
 		Decode:    god.DecodeFunc[gfx.Transform](),
 	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "extmod", Class: "Thing"},
-		GoType:     "extmod.Thing",
-		Components: []god.Component{
-			{
-				Group:     "extmod",
-				Name:      "Pos",
-				Field:     "Pos",
-				RuntimeID: CID_Pos,
-				Schema:    s0,
-				Decode:    god.DecodeFunc[Pos](),
-			},
-			{
-				Group:     "",
-				Name:      "Transform",
-				Field:     "Transform",
-				RuntimeID: CID_GfxTransform,
-				Schema:    s1,
-				Decode:    god.DecodeFunc[gfx.Transform](),
-			},
-		},
-	})
 	god.RegisterFeature(god.Feature{
 		Group:    "extmod",
 		Name:     "Placed",
@@ -70,7 +48,6 @@ func init() {
 		Group:    "extmod",
 		Name:     "Marker",
 		Label:    "Marker",
-		Base:     "Object",
 		Features: []string{"extmod.Placed"},
 	})
 }

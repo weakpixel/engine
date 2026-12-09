@@ -162,7 +162,7 @@ type EnumValue struct {
 // WithoutDescriptions returns a deep copy of s with every Description (and
 // every EnumValue.Doc) removed.
 // Documentation is not part of a schema's identity, so the generator strips it
-// from the schemas it compiles into Go and RegisterSchema compares schemas
+// from the schemas it compiles into Go and RegisterComponent compares schemas
 // without it.
 func (s *TypeSchema) WithoutDescriptions() *TypeSchema {
 	if s == nil {

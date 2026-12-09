@@ -32,9 +32,12 @@ type document struct {
 type docObject struct {
 	ID         string                     `json:"id,omitempty"`
 	Prefab     string                     `json:"prefab,omitempty"`
-	Group      string                     `json:"group,omitempty"`
-	Class      string                     `json:"class,omitempty"`
 	Components map[string]json.RawMessage `json:"components,omitempty"`
+
+	// Group and Class are only read to reject files from before object
+	// classes left the GOD, as god does.
+	Group json.RawMessage `json:"group,omitempty"`
+	Class json.RawMessage `json:"class,omitempty"`
 }
 
 // label names an object in messages: its id, else its index.
@@ -45,12 +48,9 @@ func (o docObject) label(i int) string {
 	return fmt.Sprintf("#%d", i)
 }
 
-// classKey is the object's key (Class or group.Class), "" when it gives none.
-func (o docObject) classKey() string {
-	if o.Group == "" && o.Class == "" {
-		return ""
-	}
-	return god.SchemaMeta{Group: o.Group, Class: o.Class}.Key()
+// componentKeys lists the keys of components, sorted.
+func componentKeys(components map[string]json.RawMessage) []string {
+	return slices.Sorted(maps.Keys(components))
 }
 
 // parseDocument decodes data with the rules of god: only "name" and
@@ -95,8 +95,7 @@ func sha(data []byte) string {
 
 // expanded is an object after its prefab chain is merged in.
 type expanded struct {
-	group, class string
-	components   map[string]json.RawMessage
+	components map[string]json.RawMessage
 }
 
 // expandPrefab returns the expanded object of the prefab file key. chain
@@ -135,21 +134,17 @@ func (t *tools) expandPrefab(key string, chain []string) (*expanded, error) {
 // without a prefab is returned as it is.
 func (t *tools) expandObject(obj docObject, chain []string) (*expanded, error) {
 	if obj.Prefab == "" {
-		return &expanded{obj.Group, obj.Class, obj.Components}, nil
+		return &expanded{obj.Components}, nil
 	}
 	base, err := t.expandPrefab(obj.Prefab, chain)
 	if err != nil {
 		return nil, err
 	}
-	baseKey := god.SchemaMeta{Group: base.group, Class: base.class}.Key()
-	if k := obj.classKey(); k != "" && k != baseKey {
-		return nil, fmt.Errorf("object %s does not match prefab %q, which is %s", k, obj.Prefab, baseKey)
-	}
 	comps, err := expandComponents(base.components, obj.Components)
 	if err != nil {
 		return nil, err
 	}
-	return &expanded{base.group, base.class, comps}, nil
+	return &expanded{comps}, nil
 }
 
 // expandComponents merges overrides over base, as god does: null
@@ -225,8 +220,8 @@ func mergePatch(base, patch any) any {
 }
 
 // checkDocument runs the offline checks on a document: it parses, ids are
-// unique, prefab instances expand, every object type and component key is
-// in the GOD, required components are there and every value passes its
+// unique, prefab instances expand, no object has a class, every component key is
+// in the GOD, every value passes its
 // schema, entity references name objects of the document and asset keys name
 // files of the right kind. A prefab holds exactly one object. It returns every problem,
 // each naming the object, and the parsed document (nil if it does not parse).
@@ -259,8 +254,8 @@ func (t *tools) checkDocument(key string, data []byte) (*document, []string) {
 			}
 			seen[obj.ID] = i
 		}
-		if obj.Prefab == "" && obj.Class == "" {
-			add(`%s: needs a "class" (and its "group", if it has one) or a "prefab"`, at)
+		if obj.Group != nil || obj.Class != nil {
+			add("%s: %v", at, god.ErrClass)
 			continue
 		}
 		var chain []string
@@ -287,17 +282,7 @@ func (t *tools) checkDocument(key string, data []byte) (*document, []string) {
 
 // checkObject checks an expanded object against the GOD.
 func checkObject(g *godData, exp *expanded) []string {
-	key := god.SchemaMeta{Group: exp.group, Class: exp.class}.Key()
-	s := g.objByKey[key]
-	if s == nil {
-		return []string{fmt.Sprintf("unknown object type %s", key)}
-	}
 	var problems []string
-	for _, c := range s.Components {
-		if _, ok := exp.components[c.Key()]; !ok && !c.Optional {
-			problems = append(problems, fmt.Sprintf("%s: missing required component %s", key, c.Key()))
-		}
-	}
 	for _, k := range slices.Sorted(maps.Keys(exp.components)) {
 		c := g.compByKey[k]
 		if c == nil {
@@ -321,8 +306,8 @@ func (t *tools) documentTools() []*mcp.Tool {
 	return []*mcp.Tool{
 		tool("read_document", "Read a document",
 			"Reads a level (*.level.json) or prefab (*.prefab.json): its text, a sha of the text (edit tools take it to refuse "+
-				"stale edits), its objects (id, object type, prefab) and every problem the offline checks find (unknown "+
-				"components, missing required ones, values that do not match their schema, prefabs that do not expand). Changes nothing.",
+				"stale edits), its objects (id, prefab, component keys) and every problem the offline checks find (unknown "+
+				"components, values that do not match their schema, prefabs that do not expand). Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":         pathArg,
 				"include_text": mcp.Boolean("return the text too (default true)"),
@@ -370,18 +355,20 @@ func (t *tools) readDocument(_ context.Context, a readDocumentArgs) (any, error)
 	type entry struct {
 		Index  int    `json:"index"`
 		ID     string `json:"id,omitempty"`
-		Type   string `json:"type,omitempty"`
 		Prefab string `json:"prefab,omitempty"`
+		// Components are the keys of the object's components, its
+		// prefab's merged in.
+		Components []string `json:"components"`
 	}
 	objects := []entry{}
 	out := map[string]any{"path": key, "kind": kind, "sha": sha(data), "valid": len(problems) == 0, "problems": nonNil(problems)}
 	if doc != nil {
 		out["name"] = doc.Name
 		for i, o := range doc.Objects {
-			e := entry{Index: i, ID: o.ID, Type: o.classKey(), Prefab: o.Prefab}
-			if e.Type == "" && o.Prefab != "" {
+			e := entry{Index: i, ID: o.ID, Prefab: o.Prefab, Components: componentKeys(o.Components)}
+			if o.Prefab != "" {
 				if exp, err := t.expandObject(o, nil); err == nil {
-					e.Type = god.SchemaMeta{Group: exp.group, Class: exp.class}.Key()
+					e.Components = componentKeys(exp.components)
 				}
 			}
 			objects = append(objects, e)
@@ -415,7 +402,7 @@ func (t *tools) getObject(_ context.Context, a getObjectArgs) (any, error) {
 		return nil, fmt.Errorf("%s: %v", key, err)
 	}
 	obj := doc.Objects[i]
-	out := map[string]any{"path": key, "index": i, "id": obj.ID, "type": obj.classKey(), "prefab": obj.Prefab}
+	out := map[string]any{"path": key, "index": i, "id": obj.ID, "prefab": obj.Prefab}
 	comps := obj.Components
 	if comps == nil {
 		comps = map[string]json.RawMessage{}
@@ -425,7 +412,6 @@ func (t *tools) getObject(_ context.Context, a getObjectArgs) (any, error) {
 		if err != nil {
 			return nil, fmt.Errorf("object %s: %v", obj.label(i), err)
 		}
-		out["type"] = god.SchemaMeta{Group: exp.group, Class: exp.class}.Key()
 		out["overridden"] = overriddenPaths(obj.Components)
 		comps = exp.components
 	}

@@ -17,9 +17,9 @@ func (p *parser) checkTypeDecl(d *typeDecl, label string, isObject, isComponent 
 	pos := d.spec.Name.Pos()
 	switch {
 	case isObject && isComponent:
-		p.errorf(pos, "%s: a type cannot be both +game:object and +game:component", label)
+		p.errorf(pos, "%s: a type cannot be both +game:view and +game:component", label)
 	case d.spec.Assign.IsValid() || d.structType() == nil && (isObject || p.baseStruct(d) == nil):
-		p.errorf(pos, "%s: +game:object must be applied to a struct type, +game:component to a struct type or a type defined from a struct type of the same package", label)
+		p.errorf(pos, "%s: +game:view must be applied to a struct type, +game:component to a struct type or a type defined from a struct type of the same package", label)
 	case d.spec.TypeParams != nil:
 		p.errorf(pos, "%s: generic types are not supported", label)
 	default:
@@ -187,19 +187,5 @@ func (p *parser) validateComponentKeys(out *Package) {
 			continue
 		}
 		byKey[info.Key()] = info
-	}
-}
-
-// validateKeys enforces rule 11: object keys are unique among the
-// package's objects.
-func (p *parser) validateKeys(out *Package) {
-	objects := map[string]*Object{}
-	for _, obj := range out.Objects {
-		key := obj.Meta.Key()
-		if prev, exists := objects[key]; exists {
-			p.errorf(obj.Pos, "%s.%s: object key %s is already used by %s", obj.Pkg.Name, obj.Name, key, prev.Name)
-			continue
-		}
-		objects[key] = obj
 	}
 }

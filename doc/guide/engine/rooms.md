@@ -51,14 +51,14 @@ rooms.SetCurrent("world-1/world-1", worldLevel, objectsLevel)
 | `SpawnPoint` | `Name` | An arrival point at the entity's `Transform.Pos` |
 | `RoomTraveler` | none | Triggers exits, is moved to the spawn and survives the swap, with everything attached below it (`Parent`, such as the parts of its prefab) and the assets its components use. The hero is one |
 
-The GOD objects are `ExitArea` (`Transform` + `RoomExit`) and `SpawnPoint` (`Transform` + `SpawnPoint`). In a level document:
+An exit is an object with a `Transform` and a `RoomExit`, a spawn point one with a `Transform` and a `SpawnPoint` (the Room exit and Spawn point presets). In a level document:
 
 ```json
-{ "id": "cave-door", "class": "ExitArea", "components": {
+{ "id": "cave-door", "components": {
     "Transform": { "Pos": { "X": 560, "Y": 292 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
     "RoomExit": { "Target": "cave-1/cave-1", "Spawn": "cave-entry", "Size": { "X": 16, "Y": 16 },
                    "Trigger": 0, "Action": "", "Transition": "iris" } } },
-{ "id": "from-cave", "class": "SpawnPoint", "components": {
+{ "id": "from-cave", "components": {
     "Transform": { "Pos": { "X": 568, "Y": 330 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
     "SpawnPoint": { "Name": "from-cave" } } }
 ```

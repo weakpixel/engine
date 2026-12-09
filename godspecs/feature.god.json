@@ -1559,7 +1559,6 @@
       }
     }
   ],
-  "objects": [],
   "features": [
     {
       "name": "Animation",
@@ -1880,7 +1879,6 @@
       "label": "Animated sprite",
       "doc": "AnimatedSpritePreset is a sprite that plays clips.",
       "goType": "github.com/weakpixel/engine/editor/feature.AnimatedSpritePreset",
-      "base": "Object",
       "features": [
         "Animation",
         "Sprite"
@@ -1892,7 +1890,6 @@
       "category": "Physics",
       "doc": "Character is an animated mover: the start of a hero or an enemy.",
       "goType": "github.com/weakpixel/engine/editor/feature.Character",
-      "base": "Object",
       "features": [
         "Animation",
         "Sprite",
@@ -1906,7 +1903,6 @@
       "category": "Physics",
       "doc": "Crate is a box that falls and can be pushed around.",
       "goType": "github.com/weakpixel/engine/editor/feature.Crate",
-      "base": "Object",
       "features": [
         "Sprite",
         "DynamicBody",
@@ -1919,7 +1915,6 @@
       "category": "Speech",
       "doc": "DialogueBoxPreset is a text fixed to the screen that plays a dialogue file.",
       "goType": "github.com/weakpixel/engine/editor/feature.DialogueBoxPreset",
-      "base": "Object",
       "features": [
         "Dialogue",
         "Text",
@@ -1932,7 +1927,6 @@
       "category": "Physics",
       "doc": "MovingPlatform is a platform a tween moves, carrying what stands on it.",
       "goType": "github.com/weakpixel/engine/editor/feature.MovingPlatform",
-      "base": "Object",
       "features": [
         "Sprite",
         "DrivenByTweens",
@@ -1945,7 +1939,6 @@
       "label": "Panel",
       "doc": "PanelPreset is a nine-slice frame.",
       "goType": "github.com/weakpixel/engine/editor/feature.PanelPreset",
-      "base": "Object",
       "features": [
         "Panel"
       ]
@@ -1955,7 +1948,6 @@
       "label": "Particles",
       "doc": "ParticlesPreset is a particle effect at a position.",
       "goType": "github.com/weakpixel/engine/editor/feature.ParticlesPreset",
-      "base": "Object",
       "features": [
         "Particles"
       ]
@@ -1966,7 +1958,6 @@
       "category": "Physics",
       "doc": "Platform is a static sprite that others stand on.",
       "goType": "github.com/weakpixel/engine/editor/feature.Platform",
-      "base": "Object",
       "features": [
         "Sprite",
         "Collision"
@@ -1986,7 +1977,6 @@
       "category": "Rooms",
       "doc": "RoomExitPreset is an exit area.",
       "goType": "github.com/weakpixel/engine/editor/feature.RoomExitPreset",
-      "base": "Object",
       "features": [
         "RoomExit"
       ]
@@ -1996,7 +1986,6 @@
       "label": "Sound",
       "doc": "SoundPreset is a sound at a position.",
       "goType": "github.com/weakpixel/engine/editor/feature.SoundPreset",
-      "base": "Object",
       "features": [
         "Sound"
       ]
@@ -2007,7 +1996,6 @@
       "category": "Rooms",
       "doc": "SpawnPointPreset is an arrival point.",
       "goType": "github.com/weakpixel/engine/editor/feature.SpawnPointPreset",
-      "base": "Object",
       "features": [
         "SpawnPoint"
       ]
@@ -2017,7 +2005,6 @@
       "label": "Sprite",
       "doc": "SpritePreset is an image at a position.",
       "goType": "github.com/weakpixel/engine/editor/feature.SpritePreset",
-      "base": "Object",
       "features": [
         "Sprite"
       ]
@@ -2028,7 +2015,6 @@
       "category": "Speech",
       "doc": "Talker is a text that speaks in a voice, fixed to the screen.",
       "goType": "github.com/weakpixel/engine/editor/feature.Talker",
-      "base": "Object",
       "features": [
         "Voice",
         "Text",
@@ -2040,7 +2026,6 @@
       "label": "Text",
       "doc": "TextPreset is a string at a position.",
       "goType": "github.com/weakpixel/engine/editor/feature.TextPreset",
-      "base": "Object",
       "features": [
         "Text"
       ]

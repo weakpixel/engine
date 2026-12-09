@@ -45,7 +45,7 @@ sp.Say(npc, "Hello there, traveler!", speech.SayOptions{})
 | `Speed` | Scales how fast the voice speaks; 0 means 1. |
 | `Pan` | Added to the pan of every note, -1 (left) to 1 (right). |
 
-The object `Talker` (`Transform`, `Label`, `Speaker`) places a speaking text in a level.
+An object with a `Transform`, a `Label` and a `Speaker` places a speaking text in a level (the Talker preset).
 
 | Method | Does |
 | --- | --- |
@@ -71,7 +71,7 @@ An entity with a `DialogueBox` component plays a dialogue file: the current line
 | `AutoStart` | Plays from the first line once the dialogue is ready, without a `Play` call (a box placed in a level speaks when the level runs). It starts once per box. |
 | `AutoAdvance` | Goes on after every line by itself after the line's hold time, whatever the file says. |
 
-The object `SpeechBox` (`Transform`, `Label`, `DialogueBox`) places a box in a level; put a `Panel` behind it and point `Name` at a `Text`.
+An object with a `Transform`, a `Label` and a `DialogueBox` places a box in a level (the Dialogue box preset); put a `Panel` behind it and point `Name` at a `Text`.
 
 | Method | Does |
 | --- | --- |
@@ -137,7 +137,7 @@ Three things hold speech. Each releases the sounding notes, so no note hangs, an
 
 A voice's `language` field is a `*.lang.json` path relative to the voice file, or a name `<name>` that loads `<name>.lang.json` next to it; `""` is the library's default language. A voice's sample instruments load the WAV files they name, relative to the voice. A dialogue's speaker voices that are files load relative to the dialogue. A reloaded voice takes effect at the next line; a reloaded dialogue is used by the next `Play`. Placeholders: a missing or failed voice is a silent one that still reveals the text at the default speed; a failed dialogue plays nothing. See [asset-kinds.md](asset-kinds.md#voices-and-dialogues).
 
-In the level editor of a game that imports `speech`, a `*.voice.json` or `*.dialogue.json` dropped on the viewport creates a `Talker` or `SpeechBox` with the file in its field, and a dropped file fills a voice or dialogue field in the inspector. The level editor runs speech silently. `wpix mcp` checks voice and dialogue fields like other asset fields; a voice field without a folder and without `.json` is taken as a starter name, and an unknown one is reported when the level loads.
+In the level editor of a game that imports `speech`, a `*.voice.json` or `*.dialogue.json` dropped on the viewport creates an object with the Voice or Dialogue feature and the file in its field, and a dropped file fills a voice or dialogue field in the inspector. The level editor runs speech silently. `wpix mcp` checks voice and dialogue fields like other asset fields; a voice field without a folder and without `.json` is taken as a starter name, and an unknown one is reported when the level loads.
 
 ## No audio, browsers and costs
 

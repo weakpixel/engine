@@ -23,20 +23,6 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Light](),
 	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "editor", Class: "Lamp"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/editor.Lamp",
-		Components: []god.Component{
-			{
-				Group:     "editor",
-				Name:      "Light",
-				Field:     "Light",
-				RuntimeID: CID_Light,
-				Schema:    s0,
-				Decode:    god.DecodeFunc[Light](),
-			},
-		},
-	})
 }
 
 // NewLampView returns a LampView bound to world. Create it once

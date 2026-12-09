@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/anim"
+	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 )
@@ -19,48 +20,39 @@ import (
 // formatAsset is the TypeSchema format of asset key fields.
 const formatAsset = "asset"
 
-// baseClass is the class a dropped file creates when a feature takes it:
-// the engine's generic base, which holds only a Transform.
-const baseClass = "Object"
-
-// candidate is what a dropped asset can create: an object of schema with
-// the feature turned on (feature "" for an object type whose own
-// components take the file), and the component and JSON path of the
-// asset field the file goes into.
+// candidate is what a dropped asset can create: a new object with a
+// Transform and the feature turned on, or (feature "") with component
+// added, and the component and JSON path of the asset field the file goes
+// into.
 type candidate struct {
-	schema    god.Schema
 	feature   string
 	component string
 	field     []string
 }
 
-// key is the feature key, else the object type's "Class" or
-// "group.Class": the option the host chooses from.
+// key is the feature key, else the component key: the option the host
+// chooses from.
 func (c candidate) key() string {
 	if c.feature != "" {
 		return c.feature
 	}
-	return c.schema.Key()
+	return c.component
 }
 
 // candidates returns what a file of kind can create: the features whose
-// own components have an asset field of kind, over the base Object, in
-// Features order (sorted by key). A feature's required features don't
-// count: a clip fits Animation, not Sprite. Only when no feature fits (a
-// game's own component with an asset field, or a build without features)
-// are the object types with such a required component the candidates.
+// own components have an asset field of kind, in Features order (sorted
+// by key). A feature's required features don't count: a clip fits
+// Animation, not Sprite. Only when no feature fits (a game's own component
+// with an asset field, or a build without features) are the registered
+// components with such a field the candidates.
 func candidates(kind string) []candidate {
 	if out := featureCandidates(kind); len(out) > 0 {
 		return out
 	}
-	return classCandidates(kind)
+	return componentCandidates(kind)
 }
 
 func featureCandidates(kind string) []candidate {
-	base, ok := god.LookupSchema("", baseClass)
-	if !ok {
-		return nil
-	}
 	var out []candidate
 	for f := range god.Features() {
 		for _, fc := range f.Components {
@@ -69,7 +61,7 @@ func featureCandidates(kind string) []candidate {
 				continue
 			}
 			if field, ok := assetField(c.Schema, kind); ok {
-				out = append(out, candidate{schema: base, feature: f.Key(), component: fc.Component, field: field})
+				out = append(out, candidate{feature: f.Key(), component: fc.Component, field: field})
 				break
 			}
 		}
@@ -77,20 +69,17 @@ func featureCandidates(kind string) []candidate {
 	return out
 }
 
-// classCandidates returns the registered object types with an asset field
-// of kind, in Schemas order (sorted by key). Only required components
-// count: the created object gets exactly those.
-func classCandidates(kind string) []candidate {
+// componentCandidates returns the registered components that are not
+// internal and have an asset field of kind, in Components order (sorted by
+// key).
+func componentCandidates(kind string) []candidate {
 	var out []candidate
-	for s := range god.Schemas() {
-		for _, c := range s.Components {
-			if c.Optional {
-				continue
-			}
-			if field, ok := assetField(c.Schema, kind); ok {
-				out = append(out, candidate{schema: s, component: c.Key(), field: field})
-				break
-			}
+	for c := range god.Components() {
+		if c.Internal {
+			continue
+		}
+		if field, ok := assetField(c.Schema, kind); ok {
+			out = append(out, candidate{component: c.Key(), field: field})
 		}
 	}
 	return out
@@ -132,7 +121,7 @@ func assetField(s *god.TypeSchema, kind string) ([]string, bool) {
 }
 
 // drop creates an object for a file dropped on the canvas: it finds the
-// object types that can hold the file, asks the host to choose when there
+// features (else components) that can hold the file, asks the host to choose when there
 // are several, and sends "create" with the new object. A dropped prefab
 // becomes an instance of it.
 func (b *Bridge) drop(m inbound) {
@@ -146,20 +135,20 @@ func (b *Bridge) drop(m inbound) {
 		return
 	}
 	if kind == "" {
-		b.sendError(fmt.Errorf("drop %s: no object type takes this kind of file", m.Path))
+		b.sendError(fmt.Errorf("drop %s: no feature or component takes this kind of file", m.Path))
 		return
 	}
 	cands := candidates(kind)
-	if m.Class != "" {
-		// The host's choice, or an object type it names itself.
-		cands = filterKey(append(cands, classCandidates(kind)...), m.Class)
+	if m.Option != "" {
+		// The host's choice, or a component it names itself.
+		cands = filterKey(append(cands, componentCandidates(kind)...), m.Option)
 		if len(cands) > 1 {
 			cands = cands[:1]
 		}
 	}
 	switch len(cands) {
 	case 0:
-		b.sendError(fmt.Errorf("drop %s: no object type has a %s field", m.Path, kind))
+		b.sendError(fmt.Errorf("drop %s: no feature or component has a %s field", m.Path, kind))
 		return
 	case 1:
 	default:
@@ -176,7 +165,7 @@ func (b *Bridge) drop(m inbound) {
 		return
 	}
 	at := b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))
-	obj, err := b.newObject(cands[0], key, at)
+	obj, err := b.dropObject(cands[0], key, at)
 	if err == nil {
 		obj, err = b.attachToRoot(obj, at)
 	}
@@ -219,113 +208,88 @@ func (b *Bridge) assetKey(kind, p string) (string, error) {
 	return p + "#" + name, nil
 }
 
-// newObject builds the document JSON of a new object of c: every required
-// component of its class at its initial value (its declared defaults, else
-// zero), the components c's feature adds (with its requirements, as
-// god.ToggleFeature gives them), all written as files hold them, without
-// what equals the defaults, a gfx.Transform at pos, key in the asset field
-// and the map's default layer (see editor.Session.DefaultLayer) in each
-// drawn component. Its id is "<feature or class>-<n>", unused in the level.
-func (b *Bridge) newObject(c candidate, key string, pos gfx.Vec2) (json.RawMessage, error) {
-	w := b.Engine().World()
-	transformID := ecs.RegisterComp[gfx.Transform]()
-	comps := map[string]json.RawMessage{}
-	for _, comp := range c.schema.Components {
-		if comp.Optional {
-			continue
-		}
-		v, err := comp.Decode(comp.Schema.InitialValue())
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", comp.Key(), err)
-		}
-		if comp.RuntimeID == transformID {
-			t := v.(gfx.Transform)
-			t.Pos = pos
-			v = t
-		}
-		raw, err := god.EncodeComponent(w, comp, v, nil)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", comp.Key(), err)
-		}
-		comps[comp.Key()] = raw
-	}
+// dropObject builds the document JSON of the object a drop of key creates
+// from c: a Transform, the components that turning c's feature on adds
+// (with its requirements, as god.ToggleFeature gives them) or else c's
+// component, and key in the asset field; see [Bridge.newObject] for the
+// rest. Its id is "<feature or component name>-<n>".
+func (b *Bridge) dropObject(c candidate, key string, pos gfx.Vec2) (json.RawMessage, error) {
+	comps := map[string]json.RawMessage{editor.TransformKey: json.RawMessage(`{}`)}
 	if c.feature != "" {
-		if err := addFeature(comps, c); err != nil {
+		ch, err := god.ToggleFeature(comps, c.feature, true)
+		if err != nil {
 			return nil, err
 		}
+		maps.Copy(comps, ch.Add)
+	} else {
+		comps[c.component] = json.RawMessage(`{}`)
 	}
-	types := map[string]*god.TypeSchema{}
-	for k := range comps {
-		types[k] = componentSchema(c.schema, k)
+	// Filled, so the path of the asset field exists.
+	raw, err := fill(c.component, comps[c.component])
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", c.component, err)
 	}
-	if c.component != "" {
-		raw, ok := comps[c.component]
-		if !ok {
-			return nil, fmt.Errorf("%s: no component %s", c.key(), c.component)
-		}
-		var err error
-		if comps[c.component], err = setPath(raw, c.field, key); err != nil {
-			return nil, fmt.Errorf("%s: %w", c.component, err)
-		}
+	if comps[c.component], err = setPath(raw, c.field, key); err != nil {
+		return nil, fmt.Errorf("%s: %w", c.component, err)
+	}
+	name := c.key()
+	_, name = god.SplitKey(name)
+	return b.newObject(name, comps, pos)
+}
+
+// newObject builds the document JSON of a new object that holds comps
+// (keyed by component key; it must hold a Transform): the Transform at pos,
+// the map's default layer (see editor.Session.DefaultLayer) in each drawn
+// component, and every value written as files hold it, without what
+// equals the defaults. Its id is "<name>-<n>" (name lower-cased), unused in
+// the level.
+func (b *Bridge) newObject(name string, comps map[string]json.RawMessage, pos gfx.Vec2) (json.RawMessage, error) {
+	at, err := json.Marshal(pos)
+	if err != nil {
+		return nil, err
+	}
+	if comps[editor.TransformKey], err = setField(comps[editor.TransformKey], "Pos", at); err != nil {
+		return nil, fmt.Errorf("%s: %w", editor.TransformKey, err)
 	}
 	if layer, ok := b.DefaultLayer(pos); ok {
 		for _, key := range layerKeys {
 			if raw, has := comps[key]; has {
-				var err error
-				if comps[key], err = setLayer(raw, layer); err != nil {
+				if comps[key], err = setField(raw, "Layer", json.RawMessage(strconv.Itoa(int(layer)))); err != nil {
 					return nil, fmt.Errorf("%s: %w", key, err)
 				}
 			}
 		}
 	}
 	for key, raw := range comps {
-		s := types[key]
+		s := componentSchema(key)
 		if s == nil {
 			continue
 		}
-		var err error
 		if comps[key], err = s.Prune(raw); err != nil {
 			return nil, fmt.Errorf("%s: %w", key, err)
 		}
 	}
-	name := c.schema.Class
-	if c.feature != "" {
-		_, name = god.SplitKey(c.feature)
-	}
 	return json.Marshal(struct {
 		ID         string                     `json:"id"`
-		Group      string                     `json:"group,omitempty"`
-		Class      string                     `json:"class"`
 		Components map[string]json.RawMessage `json:"components"`
-	}{b.freshID(name), c.schema.Group, c.schema.Class, comps})
+	}{b.freshID(name), comps})
 }
 
-// addFeature adds to comps the components that turning c's feature on
-// adds, each filled with its defaults, so the asset field and the layer
-// can be set before everything is pruned.
-func addFeature(comps map[string]json.RawMessage, c candidate) error {
-	ch, err := god.ToggleFeature(c.schema.Key(), comps, c.feature, true)
-	if err != nil {
-		return err
+// fill is raw with the defaults of the component key filled in.
+func fill(key string, raw json.RawMessage) (json.RawMessage, error) {
+	if s := componentSchema(key); s != nil {
+		return s.Fill(raw)
 	}
-	for key, raw := range ch.Add {
-		if s := componentSchema(c.schema, key); s != nil {
-			if raw, err = s.Fill(raw); err != nil {
-				return fmt.Errorf("%s: %w", key, err)
-			}
-		}
-		comps[key] = raw
-	}
-	return nil
+	return raw, nil
 }
 
-// componentSchema is the type schema of the component key: the class's,
-// else the registered component type's, else nil.
-func componentSchema(s god.Schema, key string) *god.TypeSchema {
-	if comp, ok := god.ComponentOf(s, key); ok {
-		return comp.Schema
-	}
+// componentSchema is the type schema of the component key, registered or
+// data only, else nil.
+func componentSchema(key string) *god.TypeSchema {
 	if c, ok := god.LookupComponent(god.SplitKey(key)); ok {
+		return c.Schema
+	}
+	if c, ok := god.DataOnlyComponent(key); ok {
 		return c.Schema
 	}
 	return nil
@@ -334,24 +298,29 @@ func componentSchema(s god.Schema, key string) *god.TypeSchema {
 // layerKeys are the components that have a render Layer.
 var layerKeys = []string{"Sprite", "NineSlice", "Label", "ParticleEmitter"}
 
-// setLayer sets "Layer" in the JSON object raw.
-func setLayer(raw json.RawMessage, layer int16) (json.RawMessage, error) {
-	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &obj); err != nil {
-		return nil, err
+// setField sets the top-level field name of the JSON object raw (empty
+// for {}) to value.
+func setField(raw json.RawMessage, name string, value json.RawMessage) (json.RawMessage, error) {
+	obj := map[string]json.RawMessage{}
+	if len(raw) > 0 {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.UseNumber() // keep numbers exactly as encoded
+		if err := dec.Decode(&obj); err != nil {
+			return nil, err
+		}
 	}
-	obj["Layer"] = json.RawMessage(strconv.Itoa(int(layer)))
+	obj[name] = value
 	return json.Marshal(obj)
 }
 
-// freshID returns "<class>-<n>" (class lower-cased) with the smallest n >= 1
+// freshID returns "<name>-<n>" (name lower-cased) with the smallest n >= 1
 // that no object of the level uses.
-func (b *Bridge) freshID(class string) string {
+func (b *Bridge) freshID(name string) string {
 	used := map[string]bool{}
 	for _, id := range b.IDs() {
 		used[id] = true
 	}
-	base := strings.ToLower(class)
+	base := strings.ToLower(name)
 	for n := 1; ; n++ {
 		if id := fmt.Sprintf("%s-%d", base, n); !used[id] {
 			return id

@@ -17,8 +17,6 @@ type PrefabEntry struct {
 	// objects of the instance get `<ID>/<part>`. A prefab with several
 	// objects needs one.
 	ID string
-	// Group and Class may be left out, or must be the prefab's object type.
-	Group, Class string
 	// Components are overrides of the root's components, merged over the
 	// prefab's (see [Prefab.Expand]).
 	Components map[string]json.RawMessage
@@ -33,8 +31,6 @@ type ExpandedObject struct {
 	// ID is the object's id in the document: the entry's ID for the root,
 	// `<entry ID>/<Part>` for a part.
 	ID string
-	// Group and Class are the object's type.
-	Group, Class string
 	// Components are the complete components: the prefab's merged with the
 	// overrides. They are not validated against the schema (see
 	// [CheckComponents]); values the prefab holds are shared and must not
@@ -47,7 +43,7 @@ type ExpandedObject struct {
 
 // entry is in as a PrefabEntry.
 func (in instance) entry() PrefabEntry {
-	return PrefabEntry{ID: in.ID, Group: in.Group, Class: in.Class, Components: in.Components, Children: in.Children}
+	return PrefabEntry{ID: in.ID, Components: in.Components, Children: in.Children}
 }
 
 // ExpandInstance turns an entry that names p as its prefab into plain
@@ -74,9 +70,6 @@ func (p *Prefab) ExpandInstance(e PrefabEntry) ([]ExpandedObject, error) {
 // empty prefix to keep its base's part ids.
 func (p *Prefab) expandEntry(e PrefabEntry, rootID, prefix string) ([]ExpandedObject, error) {
 	root := p.parts[0]
-	if meta := p.Meta(); (e.Group != "" || e.Class != "") && (e.Group != meta.Group || e.Class != meta.Class) {
-		return nil, fmt.Errorf("object %s does not match prefab %q, which is %s", SchemaMeta{Group: e.Group, Class: e.Class}.Key(), p.key, meta.Key())
-	}
 	patches, removed, err := p.childPatches(e.Children)
 	if err != nil {
 		return nil, err
@@ -140,7 +133,7 @@ func (p *Prefab) expandEntry(e PrefabEntry, rootID, prefix string) ([]ExpandedOb
 		if err != nil {
 			errs = append(errs, err)
 		}
-		o := ExpandedObject{ID: idFor(i), Group: part.schema.Group, Class: part.schema.Class, Components: comps}
+		o := ExpandedObject{ID: idFor(i), Components: comps}
 		if i > 0 {
 			o.Part = part.id
 		}
@@ -204,12 +197,8 @@ func (p *Prefab) checkRemoved(objs []ExpandedObject, removed []bool, idFor func(
 	}
 	var errs []error
 	for _, o := range objs {
-		s, ok := LookupSchema(o.Group, o.Class)
-		if !ok {
-			continue
-		}
 		for _, k := range sortedKeys(o.Components) {
-			c, ok := ComponentOf(s, k)
+			c, ok := registeredComponent(k)
 			if !ok || !hasEntityRef(c.Schema) {
 				continue
 			}
@@ -231,18 +220,14 @@ func (p *Prefab) checkRemoved(objs []ExpandedObject, removed []bool, idFor func(
 // Expand returns the components of an instance of p's root: overrides,
 // the "components" of a document entry that names p as its "prefab",
 // merged over the root's components (objects merge key by key, other
-// values replace, an override of null removes an optional component).
-// group and class are the entry's: empty, or p's object type. The result
+// values replace, an override of null removes a component). The result
 // is not validated against the schema (see [CheckComponents]); the
 // prefab's own values are shared and must not be modified. Errors name the
 // component and the JSON path.
 //
 // Expand knows only the root and does not rewrite entity references; for a
 // prefab with several objects use [Prefab.ExpandInstance].
-func (p *Prefab) Expand(group, class string, overrides map[string]json.RawMessage) (map[string]json.RawMessage, error) {
-	if meta := p.Meta(); (group != "" || class != "") && (group != meta.Group || class != meta.Class) {
-		return nil, fmt.Errorf("object %s does not match prefab %q, which is %s", SchemaMeta{Group: group, Class: class}.Key(), p.key, meta.Key())
-	}
+func (p *Prefab) Expand(overrides map[string]json.RawMessage) (map[string]json.RawMessage, error) {
 	return mergeComponents(p.parts[0].components, overrides)
 }
 
@@ -252,8 +237,7 @@ func (p *Prefab) Expand(group, class string, overrides map[string]json.RawMessag
 // root that comps lacks is null. Only fields can be overridden: an error is
 // returned for a value that would need to delete a map entry of p.
 func (p *Prefab) Overrides(comps map[string]json.RawMessage) (map[string]json.RawMessage, error) {
-	root := p.parts[0]
-	return diffComponents(root.schema, root.components, comps)
+	return diffComponents(p.parts[0].components, comps)
 }
 
 // PartOverrides is [Prefab.Overrides] for one object of an instance whose
@@ -276,7 +260,7 @@ func (p *Prefab) PartOverrides(rootID, part string, comps map[string]json.RawMes
 	}
 	for _, b := range base {
 		if b.Part == part {
-			return diffComponents(p.parts[i].schema, b.Components, comps)
+			return diffComponents(b.Components, comps)
 		}
 	}
 	return nil, fmt.Errorf("prefab %q has no object %q", p.key, part)
@@ -310,15 +294,14 @@ func mergeComponents(base, patch map[string]json.RawMessage) (map[string]json.Ra
 	return merged, errors.Join(errs...)
 }
 
-// diffComponents is the inverse of mergeComponents for an object of class
-// s: the overrides that turn base into comps. Components equal to base's
+// diffComponents is the inverse of mergeComponents: the overrides that turn base into comps. Components equal to base's
 // are left out, a component base has and comps lacks is null.
-func diffComponents(s Schema, base, comps map[string]json.RawMessage) (map[string]json.RawMessage, error) {
+func diffComponents(base, comps map[string]json.RawMessage) (map[string]json.RawMessage, error) {
 	out := make(map[string]json.RawMessage)
 	var errs []error
 	keys := maps.Clone(base)
 	maps.Copy(keys, comps)
-	for _, c := range ObjectComponents(s, maps.Keys(keys)) {
+	for _, c := range ObjectComponents(maps.Keys(keys)) {
 		raw, has := comps[c.Key()]
 		b, inBase := base[c.Key()]
 		switch {

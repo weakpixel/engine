@@ -11,13 +11,13 @@ import (
 // class, a dropped file or a dropped prefab is attached to the prefab's
 // root (Parent), at its offset from the root; in a level it is not.
 func TestStagePartsAttachToRoot(t *testing.T) {
-	files := fstest.MapFS{"lamp.prefab.json": {Data: []byte(`{"objects":[{"id":"lamp","class":"Visual","components":{"Transform":{},"Sprite":{"ID":"box.png"}}}]}`)}}
+	files := fstest.MapFS{"lamp.prefab.json": {Data: []byte(`{"objects":[{"id":"lamp","components":{"Transform":{},"Sprite":{"ID":"box.png"}}}]}`)}}
 	stage := newFixtureConfig(t, editor.Config{Path: "crate.prefab.json", Stage: &editor.Stage{}}, files)
 	stage.recv(documentMsg(visual("crate", 10, 0)))
 	stage.e.Camera().Pos.X, stage.e.Camera().Pos.Y = 30, 40
 
 	for _, msg := range []string{
-		`{"type":"create","class":"Visual"}`,
+		`{"type":"create","preset":"Sprite"}`,
 		`{"type":"create","prefab":"lamp.prefab.json"}`,
 	} {
 		stage.recv(msg)
@@ -37,7 +37,7 @@ func TestStagePartsAttachToRoot(t *testing.T) {
 	}
 
 	// A dropped file too, wherever it lands.
-	stage.recv(`{"type":"drop","path":"box.png","x":5,"y":5,"class":"Visual"}`)
+	stage.recv(`{"type":"drop","path":"box.png","x":5,"y":5,"option":"Sprite"}`)
 	created := stage.host.take("create")
 	if len(created) != 1 {
 		t.Fatalf("drop: create = %v (errors %v)", created, stage.host.take("error"))
@@ -48,7 +48,7 @@ func TestStagePartsAttachToRoot(t *testing.T) {
 
 	level := newFixtureFiles(t, files)
 	level.recv(documentMsg(visual("crate", 10, 0)))
-	level.recv(`{"type":"create","class":"Visual"}`)
+	level.recv(`{"type":"create","preset":"Sprite"}`)
 	created = level.host.take("create")
 	if len(created) != 1 {
 		t.Fatalf("level create = %v", created)

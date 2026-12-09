@@ -29,17 +29,5 @@
         "properties": {"Icon": {"type": "string", "format": "asset", "x-asset": "image"}}
       }
     }
-  ],
-  "objects": [
-    {
-      "group": "sample",
-      "class": "Mob",
-      "goType": "example.test/sample.Mob",
-      "components": [
-        {"component": "x.Loot", "field": "Loot"},
-        {"component": "sample.Health", "field": "Health"},
-        {"component": "sample.Tint", "field": "Tint", "optional": true}
-      ]
-    }
   ]
 }

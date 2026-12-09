@@ -139,7 +139,8 @@
           "Mode",
           "Points"
         ]
-      }
+      },
+      "internal": true
     },
     {
       "group": "game",
@@ -193,75 +194,29 @@
       }
     }
   ],
-  "objects": [
-    {
-      "class": "Crate",
-      "doc": "Crate is an object without a group.",
-      "components": [
-        {
-          "component": "Marker",
-          "field": "Marker"
-        }
-      ]
-    },
+  "features": [
     {
       "group": "game",
-      "class": "Hero",
-      "doc": "Hero is the player character.\n\nIt can carry a weapon.",
+      "name": "Armed",
+      "label": "Armed",
+      "doc": "Armed carries a weapon.",
       "components": [
-        {
-          "component": "game.Transform",
-          "field": "Transform",
-          "doc": "Where the hero is.",
-          "embeddedVia": [
-            "Common",
-            "Base"
-          ]
-        },
-        {
-          "component": "game.Health",
-          "field": "Health",
-          "doc": "Stores the hero's health."
-        },
-        {
-          "component": "game.Companion",
-          "field": "Companion",
-          "readonly": true
-        },
         {
           "component": "game.Weapon",
-          "field": "Weapon",
-          "optional": true,
-          "doc": "The weapon the hero carries, if any."
+          "init": {
+            "Damage": 2
+          }
         }
       ]
-    },
+    }
+  ],
+  "presets": [
     {
       "group": "game",
-      "class": "Boss",
-      "components": [
-        {
-          "component": "game.Transform",
-          "field": "Transform",
-          "embeddedVia": [
-            "Common"
-          ]
-        }
-      ]
-    },
-    {
-      "group": "ext",
-      "class": "Thing",
-      "doc": "Thing has its own Transform.",
-      "components": [
-        {
-          "component": "ext.Transform",
-          "field": "Transform"
-        },
-        {
-          "component": "ext.Stamp",
-          "field": "Stamp"
-        }
+      "name": "Soldier",
+      "label": "Soldier",
+      "features": [
+        "game.Armed"
       ]
     }
   ]

@@ -94,7 +94,6 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 		b.send(readyMsg{
 			Type:       "ready",
 			Version:    Version,
-			Schemas:    slices.Collect(god.Schemas()),
 			Components: slices.Collect(god.Components()),
 			AssetKinds: AssetKinds,
 			Features:   nonNil(slices.Collect(god.Features())),
@@ -341,7 +340,7 @@ func (b *Bridge) Open(text []byte) error {
 func (b *Bridge) sendObjects() {
 	objs := make([]ObjectInfo, 0, len(b.IDs()))
 	for _, o := range b.Level().Objects() {
-		objs = append(objs, ObjectInfo{ID: o.ID, Group: o.Group, Class: o.Class, Prefab: o.Prefab, Part: o.Part})
+		objs = append(objs, ObjectInfo{ID: o.ID, Prefab: o.Prefab, Part: o.Part})
 	}
 	b.send(objectsMsg{Type: "objects", Objects: objs})
 }

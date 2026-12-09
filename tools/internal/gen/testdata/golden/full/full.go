@@ -25,13 +25,13 @@ type B struct{ V int }
 // +game:component:group=named,name=Gamma
 type C struct{ V int }
 
-// +game:object
+// +game:view
 type Base struct {
 	// +game:component
 	A *A
 }
 
-// +game:object
+// +game:view
 type Mid struct {
 	// +game:embed
 	Base
@@ -40,7 +40,7 @@ type Mid struct {
 	B *B
 }
 
-// +game:object
+// +game:view
 type Top struct {
 	// +game:embed
 	*Mid
@@ -109,7 +109,7 @@ type Misc struct {
 	ByOther map[structKey]string
 }
 
-// +game:object
+// +game:view
 type Kit struct {
 	// +game:component
 	Tags *Tags
@@ -131,7 +131,7 @@ type Kit struct {
 	Beta *extB.Beta
 }
 
-// +game:object:group=customgrp,class=Widget
+// +game:view
 type CustomClassObj struct {
 	// +game:component
 	A *A

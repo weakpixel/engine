@@ -13,7 +13,7 @@ import (
 // from a level, next to the Sprite and NineSlice they apply to.
 func TestScreenAndCameraComponentsInLevels(t *testing.T) {
 	fsys := mapFiles(t)
-	fsys["hud.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"id":"hud","class":"Visual","components":{` +
+	fsys["hud.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"id":"hud","components":{` +
 		`"Transform":{"Pos":{"X":4,"Y":6}},"Sprite":{"ID":"t.png","Layer":3},` +
 		`"NineSlice":{"ID":"t.png","Size":{"X":40,"Y":20}},"ScreenSpace":{},` +
 		`"CameraTarget":{"Priority":2}}}]}`)}

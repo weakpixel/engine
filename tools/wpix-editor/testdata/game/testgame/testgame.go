@@ -73,7 +73,6 @@ const level = `{
   "objects": [
     {
       "id": "guard",
-      "class": "AnimatedVisual",
       "components": {
         "Transform": {"Pos": {"X": 24, "Y": 40}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
         "Sprite": {"Layer": 2, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
@@ -92,7 +91,6 @@ const level = `{
     },
     {
       "id": "crate",
-      "class": "Visual",
       "components": {
         "Transform": {"Pos": {"X": 8, "Y": 56}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
         "Sprite": {"ID": "temple/temple.png", "Layer": 1, "Origin": {"X": 0, "Y": 0}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false}
@@ -107,7 +105,6 @@ const prefab = `{
   "objects": [
     {
       "id": "villager",
-      "class": "AnimatedVisual",
       "components": {
         "Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
         "Sprite": {"Layer": 4, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
@@ -138,7 +135,6 @@ const wandererPrefab = `{
   "objects": [
     {
       "id": "wanderer",
-      "class": "Visual",
       "components": {
         "Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
         "Sprite": {"ID": "temple/temple.png", "Layer": 4},

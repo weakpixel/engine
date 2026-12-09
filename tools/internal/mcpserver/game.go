@@ -31,7 +31,7 @@ const (
 
 // protocolVersion is the editor protocol this server speaks: bridge.Version.
 // A test checks that they are equal.
-const protocolVersion = 0
+const protocolVersion = 1
 
 // Time limits of the game process.
 const (

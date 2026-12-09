@@ -68,9 +68,32 @@ type Project struct {
 type godData struct {
 	err        error
 	components []god.ComponentSchema
-	objects    []god.Schema
+	features   []god.Feature
+	presets    []god.Preset
 	compByKey  map[string]*god.ComponentSchema
-	objByKey   map[string]*god.Schema
+	presetKey  map[string]*god.Preset
+}
+
+// catalog is the feature catalog of the GOD files, for presets.
+func (g *godData) catalog() god.FeatureCatalog {
+	return god.FeatureCatalog{Features: g.features, Schema: func(key string) *god.TypeSchema {
+		if c := g.compByKey[key]; c != nil {
+			return c.Schema
+		}
+		return nil
+	}}
+}
+
+// preset returns the preset key, or an error that lists the known ones.
+func (g *godData) preset(key string) (*god.Preset, error) {
+	if p := g.presetKey[key]; p != nil {
+		return p, nil
+	}
+	var keys []string
+	for _, p := range g.presets {
+		keys = append(keys, p.Key())
+	}
+	return nil, unknownKey("preset", key, keys)
 }
 
 // ProjectOptions select the project.
@@ -233,13 +256,14 @@ func (p *Project) GOD() *godData {
 	if p.god != nil && stamp == p.stamp {
 		return p.god
 	}
-	g := &godData{compByKey: map[string]*god.ComponentSchema{}, objByKey: map[string]*god.Schema{}}
-	g.components, g.objects, g.err = goddoc.Load(p.GODInputs)
+	g := &godData{compByKey: map[string]*god.ComponentSchema{}, presetKey: map[string]*god.Preset{}}
+	defs, err := goddoc.Load(p.GODInputs)
+	g.components, g.features, g.presets, g.err = defs.Components, defs.Features, defs.Presets, err
 	for i := range g.components {
 		g.compByKey[g.components[i].Key()] = &g.components[i]
 	}
-	for i := range g.objects {
-		g.objByKey[g.objects[i].Key()] = &g.objects[i]
+	for i := range g.presets {
+		g.presetKey[g.presets[i].Key()] = &g.presets[i]
 	}
 	p.god, p.stamp = g, stamp
 	return g

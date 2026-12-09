@@ -29,22 +29,6 @@ type Speaker struct {
 	Pan float32
 }
 
-// Talker is a speaking text: a Label placed by a Transform, with a voice.
-// The Label is drawn in the world; add a gfx.ScreenSpace for a HUD text.
-//
-// +game:object
-type Talker struct {
-	// Where the text is.
-	// +game:component
-	Transform *gfx.Transform
-	// The text the line types into, and how it is drawn.
-	// +game:component
-	Label *gfx.Label
-	// The voice.
-	// +game:component
-	Speaker *Speaker
-}
-
 // DialogueBox plays a *.dialogue.json file on its entity: the current
 // line types out into the entity's gfx.Label in its speaker's voice, and
 // the speaker's display name goes into the Label of Name. [Speech.Play]
@@ -69,23 +53,4 @@ type DialogueBox struct {
 	// AutoAdvance goes on after every line by itself after the line's hold
 	// time, whatever the dialogue file says (hands-free play).
 	AutoAdvance bool
-}
-
-// Box is a dialogue box: a Label placed by a Transform that plays a
-// dialogue file. The Label is drawn in the world unless the entity has a
-// gfx.ScreenSpace (a HUD box), in which case Transform.Pos is in
-// logical pixels. Put a Panel behind it for a frame, and point
-// DialogueBox.Name at a Text for the speaker's name.
-//
-// +game:object:class=SpeechBox
-type Box struct {
-	// Where the text is.
-	// +game:component
-	Transform *gfx.Transform
-	// The line types into it.
-	// +game:component
-	Label *gfx.Label
-	// The dialogue.
-	// +game:component
-	DialogueBox *DialogueBox
 }

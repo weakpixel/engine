@@ -71,7 +71,7 @@ func TestRun(t *testing.T) {
 		if code, _, stderr := runDoc(t, Options{Split: true, Output: out, Inputs: []string{sample}}); code != 0 {
 			t.Fatalf("code %d: %s", code, stderr)
 		}
-		for _, name := range []string{"index.md", "components.md", "group-game.md", "group-ext.md"} {
+		for _, name := range []string{"index.md", "components.md", "features.md"} {
 			if _, err := os.Stat(filepath.Join(out, name)); err != nil {
 				t.Error(err)
 			}

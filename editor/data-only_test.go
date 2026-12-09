@@ -27,7 +27,7 @@ func TestDataOnlyDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	for text, want := range map[string]string{
-		doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor.Stats":{"HP":"x"}}}`):                    "component editor.Stats",
+		doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor.Stats":{"HP":"x"}}}`):                    "objects[0] (a): editor.Stats: $.HP: ",
 		doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor.Stat":{"HP":1}}}`):                       "component editor.Stat is not registered",
 		strings.Replace(doc(visual("b", 0, 0, 0)), `"components":{`, `"components":{"editor.Stats":{"HP":1},`, 1): "",
 	} {

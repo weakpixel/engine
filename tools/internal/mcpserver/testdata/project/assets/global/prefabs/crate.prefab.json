@@ -3,8 +3,6 @@
   "objects": [
     {
       "id": "crate",
-      "group": "demo",
-      "class": "Crate",
       "components": {
         "Transform": {
           "Pos": {"X": 0, "Y": 0},

@@ -2,16 +2,6 @@
 
 ## Contents
 
-**Objects**
-
-- no group
-  - [Crate](#crate)
-- ext
-  - [Thing](#extthing)
-- game
-  - [Boss](#gameboss)
-  - [Hero](#gamehero)
-
 **Components**
 
 - [Marker](#marker)
@@ -23,44 +13,6 @@
 - [game.Transform](#gametransform)
 - [game.Weapon](#gameweapon)
 
-## Objects
-
-### Crate
-
-Crate is an object without a group.
-
-| Component | Field | Flags | Description |
-| --- | --- | --- | --- |
-| [Marker](#marker) | `Marker` |  |  |
-
-### ext.Thing
-
-Thing has its own Transform.
-
-| Component | Field | Flags | Description |
-| --- | --- | --- | --- |
-| [ext.Transform](#exttransform) | `Transform` |  |  |
-| [ext.Stamp](#extstamp) | `Stamp` |  |  |
-
-### game.Boss
-
-| Component | Field | Flags | Description |
-| --- | --- | --- | --- |
-| [game.Transform](#gametransform) | `Transform` | embedded (Common) |  |
-
-### game.Hero
-
-Hero is the player character.
-
-It can carry a weapon.
-
-| Component | Field | Flags | Description |
-| --- | --- | --- | --- |
-| [game.Transform](#gametransform) | `Transform` | embedded (Common.Base) | Where the hero is. |
-| [game.Health](#gamehealth) | `Health` |  | Stores the hero's health. |
-| [game.Companion](#gamecompanion) | `Companion` | readonly |  |
-| [game.Weapon](#gameweapon) | `Weapon` | optional | The weapon the hero carries, if any. |
-
 ## Components
 
 ### Marker
@@ -71,19 +23,11 @@ Go type: `example.com/sample/game.Marker`
 
 Type: `time.Time`
 
-**Used by**
-
-- [Crate](#crate)
-
 ### ext.Stamp
 
 Go type: `example.com/ext.Stamp`
 
 Type: `time.Time`
-
-**Used by**
-
-- [ext.Thing](#extthing)
 
 ### ext.Transform
 
@@ -94,10 +38,6 @@ Go type: `example.com/ext.Transform`
 | Field | Type | Required | Nullable | Description |
 | --- | --- | --- | --- | --- |
 | `Label` | `string` | yes |  |  |
-
-**Used by**
-
-- [ext.Thing](#extthing)
 
 ### game.Companion
 
@@ -110,10 +50,6 @@ Go type: `example.com/game.Companion`
 | `Name` | `string` | yes |  |  |
 | `Owner` | `reference to another object` |  | yes | The object that owns the companion. |
 | `Tags` | `array of string` |  | yes |  |
-
-**Used by**
-
-- [game.Hero](#gamehero)
 
 ### game.Health
 
@@ -128,24 +64,18 @@ Go type: `example.com/game.Health`
 | `Current` | `integer (int64)` | yes |  |  |
 | `Max` | `integer (int64)` | yes |  |  |
 
-**Used by**
-
-- [game.Hero](#gamehero)
-
 ### game.Score
 
 Score is not used by any object yet.
 
 Go type: `example.com/game.Score`
 
+_Internal: run-time state editors hide; only features add it._
+
 | Field | Type | Required | Nullable | Description |
 | --- | --- | --- | --- | --- |
 | `Mode` | `enum (ScoreSum, ScoreBest)` | yes |  | How points are counted. Values: `0 ScoreSum`: Every point counts; `1 ScoreBest`. Default: `ScoreBest`. |
 | `Points` | `integer (int64)` | yes |  | Default: `10`. |
-
-**Used by**
-
-_No object uses it yet._
 
 ### game.Transform
 
@@ -158,11 +88,6 @@ Go type: `example.com/game.Transform`
 | `X` | `number (double)` | yes |  | Horizontal \| position. |
 | `Y` | `number (double)` | yes |  |  |
 
-**Used by**
-
-- [game.Boss](#gameboss) — embedded (Common)
-- [game.Hero](#gamehero) — embedded (Common.Base)
-
 ### game.Weapon
 
 Go type: `example.com/game.Weapon`
@@ -173,7 +98,27 @@ Go type: `example.com/game.Weapon`
 | `Damage` | `number (double)` | yes |  |  |
 | `Icon` | `asset (sprite)` |  |  |  |
 
-**Used by**
+**Features:** game.Armed
 
-- [game.Hero](#gamehero)
+## Features
+
+What an editor turns on and off as one. Editor data only: files and code name components, never features.
+
+### game.Armed
+
+Armed carries a weapon.
+
+Label: Armed.
+
+| Component | Starts with |
+| --- | --- |
+| `game.Weapon` | `{"Damage":2}` |
+
+## Presets
+
+Starting points an editor offers for new objects and prefabs.
+
+### game.Soldier
+
+Label: Soldier; features: game.Armed.
 

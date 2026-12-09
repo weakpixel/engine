@@ -11,7 +11,7 @@ import (
 const (
 	visualAt  = `"Transform":{"Pos":{"X":%s,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},"Sprite":{"ID":"","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}`
 	parentOf  = `,"Parent":{"Entity":"%s","Local":{"Pos":{"X":5,"Y":0},"Rot":0,"Scale":{"X":0,"Y":0},"PlaceMode":0,"LayerOffset":0,"LayerMode":0,"YSortSide":0}}`
-	visualObj = `{"id":"%s","class":"Visual","components":{%s%s}}`
+	visualObj = `{"id":"%s","components":{%s%s}}`
 )
 
 func hierDoc(objs ...string) string { return `{"objects":[` + strings.Join(objs, ",") + `]}` }

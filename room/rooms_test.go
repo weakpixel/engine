@@ -29,13 +29,13 @@ func transform(x, y float32) string {
 
 // exitDoc is a ExitArea at (x, y), 10 by 10, to target/spawn.
 func exitDoc(x, y float32, target, spawn string, trigger ExitTrigger, action string) string {
-	return fmt.Sprintf(`{"class":"ExitArea","components":{%s,"RoomExit":{"Target":%q,"Spawn":%q,"Size":{"X":10,"Y":10},"Trigger":%d,"Action":%q,"Transition":""}}}`,
+	return fmt.Sprintf(`{"components":{%s,"RoomExit":{"Target":%q,"Spawn":%q,"Size":{"X":10,"Y":10},"Trigger":%d,"Action":%q,"Transition":""}}}`,
 		transform(x, y), target, spawn, trigger, action)
 }
 
 // spawnDoc is a SpawnPoint named name at (x, y).
 func spawnDoc(x, y float32, name string) string {
-	return fmt.Sprintf(`{"class":"SpawnPoint","components":{%s,"SpawnPoint":{"Name":%q}}}`, transform(x, y), name)
+	return fmt.Sprintf(`{"components":{%s,"SpawnPoint":{"Name":%q}}}`, transform(x, y), name)
 }
 
 func level(objects ...string) *fstest.MapFile {
@@ -76,7 +76,7 @@ func roomFiles(t *testing.T) fstest.MapFS {
 		"b/t.tsj":                  {Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":1,"tilecount":1}`)},
 		"b/t.png":                  tileset(t),
 		"global/fx/t.kage":         {Data: []byte("//kage:unit pixels\n\npackage main\n\nvar Params vec4\n\nfunc Fragment(dst vec4, src vec2, color vec4) vec4 {\n\treturn imageSrc0At(src) * Params.x\n}\n")},
-		"broken/broken.level.json": {Data: []byte(`{"objects":[{"class":"Nope","components":{}}]}`)},
+		"broken/broken.level.json": {Data: []byte(`{"objects":[{"components":{"Nope":{}}}]}`)},
 	}
 }
 
@@ -485,8 +485,8 @@ func TestTransitionOnRealTime(t *testing.T) {
 // level holds them.
 func heroRoom(t *testing.T) fstest.MapFS {
 	prefab := `{"objects":[` +
-		`{"id":"hero","class":"Visual","components":{"Transform":{},"Sprite":{"ID":"h/hero.png"},"RoomTraveler":{}}},` +
-		`{"id":"sword","class":"Visual","components":{"Transform":{},"Sprite":{"ID":"h/hero.png"},"Parent":{"Entity":"hero","Local":{"Pos":{"X":5}}}}}]}`
+		`{"id":"hero","components":{"Transform":{},"Sprite":{"ID":"h/hero.png"},"RoomTraveler":{}}},` +
+		`{"id":"sword","components":{"Transform":{},"Sprite":{"ID":"h/hero.png"},"Parent":{"Entity":"hero","Local":{"Pos":{"X":5}}}}}]}`
 	return fstest.MapFS{
 		"h/hero.png":         tileset(t),
 		"h/hero.prefab.json": {Data: []byte(prefab)},

@@ -9,9 +9,9 @@ import (
 	"github.com/weakpixel/ecs"
 )
 
-// loadDataOnlyFixture registers the pf test schemas and the fixture GOD file,
-// which names sample.Health and sample.Tint (no package registers them) and
-// the class sample.Mob.
+// loadDataOnlyFixture registers the pf test components and the fixture GOD
+// file, which names sample.Health and sample.Tint (no package registers
+// them).
 func loadDataOnlyFixture(t *testing.T) {
 	t.Helper()
 	registerPrefabSchema()
@@ -29,27 +29,21 @@ func TestCheckComponentsDataOnly(t *testing.T) {
 	loadDataOnlyFixture(t)
 	tests := []struct {
 		name  string
-		class string
 		comps string
 		want  string // empty: no error
 	}{
-		{"data-only passes", "Mob", `{"x.Loot":{"Gold":1},"sample.Health":{"Cur":1,"Max":2}}`, ""},
-		{"optional data-only", "Mob", `{"x.Loot":{"Gold":1},"sample.Health":{"Cur":1,"Max":2},"sample.Tint":{"Icon":"a.png"}}`, ""},
-		{"missing required", "Mob", `{"x.Loot":{"Gold":1}}`, "missing required component sample.Health"},
-		{"wrong type", "Mob", `{"x.Loot":{"Gold":1},"sample.Health":{"Cur":"a","Max":2}}`, "sample.Health"},
-		{"enum", "Mob", `{"x.Loot":{"Gold":1},"sample.Health":{"Cur":1,"Max":2,"Kind":7}}`, "sample.Health"},
-		{"required property", "Mob", `{"x.Loot":{"Gold":1},"sample.Health":{"Cur":1}}`, "sample.Health"},
-		{"unknown key", "Mob", `{"x.Loot":{"Gold":1},"sample.Health":{"Cur":1,"Max":2},"sample.Typo":{}}`, "component sample.Typo is not registered"},
-		{"data-only on a registered class", "Unit", `{"x.Loot":{"Gold":1},"t.Sprite":{"ID":"a"},"t.Pos":{"X":1,"Y":2},"sample.Health":{"Cur":1,"Max":2}}`, ""},
+		{"data-only passes", `{"x.Loot":{"Gold":1},"sample.Health":{"Cur":1,"Max":2}}`, ""},
+		{"two data-only", `{"sample.Health":{"Cur":1,"Max":2},"sample.Tint":{"Icon":"a.png"}}`, ""},
+		{"wrong type", `{"sample.Health":{"Cur":"a","Max":2}}`, "sample.Health"},
+		{"enum", `{"sample.Health":{"Cur":1,"Max":2,"Kind":7}}`, "sample.Health"},
+		{"required property", `{"sample.Health":{"Cur":1}}`, "sample.Health"},
+		{"null", `{"sample.Health":null}`, ""},
+		{"unknown key", `{"sample.Health":{"Cur":1,"Max":2},"sample.Typo":{}}`, "component sample.Typo is not registered"},
+		{"with registered ones", `{"x.Loot":{"Gold":1},"t.Sprite":{"ID":"a"},"t.Pos":{"X":1,"Y":2},"sample.Health":{"Cur":1,"Max":2}}`, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			group := "sample"
-			if tt.class == "Unit" {
-				group = "pf"
-			}
-			raw := parseRawMap(t, tt.comps)
-			err := CheckComponents(group, tt.class, raw)
+			err := CheckComponents(parseRawMap(t, tt.comps))
 			switch {
 			case tt.want == "" && err != nil:
 				t.Fatalf("unexpected error: %v", err)
@@ -72,12 +66,8 @@ func TestDataOnlyRegisteredWins(t *testing.T) {
 	if _, ok := DataOnlyComponent("sample.Nope"); ok {
 		t.Fatal("unknown key reported")
 	}
-	if err := CheckComponents("sample", "Mob", parseRawMap(t, `{"x.Loot":{"Gold":1},"sample.Health":{"Cur":1,"Max":2}}`)); err != nil {
+	if err := CheckComponents(parseRawMap(t, `{"x.Loot":{"Gold":1},"sample.Health":{"Cur":1,"Max":2}}`)); err != nil {
 		t.Fatal(err)
-	}
-	s, ok := LookupSchema("sample", "Mob")
-	if !ok || len(s.Components) != 1 || s.Components[0].Key() != "x.Loot" {
-		t.Fatalf("class schema = %+v, %v; want the registered component only", s, ok)
 	}
 }
 
@@ -89,10 +79,6 @@ func TestRegisterDataOnlyErrors(t *testing.T) {
 		{"no schema", `{"version":0,"components":[{"group":"g","name":"N"}]}`, "has no schema"},
 		{"no name", `{"version":0,"components":[{"group":"g","schema":{"type":"object"}}]}`, `name "" must be an identifier`},
 		{"bad group", `{"version":0,"components":[{"group":"G","name":"N","schema":{"type":"object"}}]}`, `group "G" must be a lower-case word`},
-		{"class without component", `{"version":0,"objects":[{"group":"g","class":"C","components":[{"component":"g.Missing"}]}]}`, "g.Missing is in no GOD file"},
-		{"bad class name", `{"version":0,"objects":[{"class":"c","components":[{"component":"x.Loot"}]}]}`, `data-only class "c": name "c" must be an identifier`},
-		{"class repeats a component", `{"version":0,"objects":[{"class":"Twice","components":[{"component":"x.Loot"},{"component":"x.Loot"}]}]}`, "x.Loot is listed twice"},
-		{"optional and readonly", `{"version":0,"objects":[{"class":"Both","components":[{"component":"x.Loot","optional":true,"readonly":true}]}]}`, "both optional and readonly"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -107,7 +93,7 @@ func TestRegisterDataOnlyErrors(t *testing.T) {
 	loadDataOnlyFixture(t)
 }
 
-const mobPrefab = `{"objects":[{"id":"self","group":"sample","class":"Mob","components":{
+const mobPrefab = `{"objects":[{"id":"self","components":{
 	"x.Loot": {"Gold": 0},
 	"sample.Health": {"Cur": 5, "Max": 5}
 }}]}`
@@ -166,12 +152,11 @@ func parseRawMap(t *testing.T, s string) map[string]json.RawMessage {
 }
 
 // ungroupedGOD is a GOD file as wpix gen writes it for a package without a
-// group: an ungrouped component, the foreign component x.Loot repeated from
-// its package, and an ungrouped class.
+// group: an ungrouped component and the foreign component x.Loot repeated
+// from its package.
 const ungroupedGOD = `{"version":0,"components":[
 {"group":"x","name":"Loot","schema":{"type":"object"}},
-{"name":"Pickup","schema":{"type":"object","properties":{"Value":{"type":"integer"}}}}],
-"objects":[{"class":"Coin","components":[{"component":"x.Loot"},{"component":"Pickup"}]}]}`
+{"name":"Pickup","schema":{"type":"object","properties":{"Value":{"type":"integer"}}}}]}`
 
 func TestRegisterDataOnlyUngrouped(t *testing.T) {
 	registerPrefabSchema()
@@ -181,14 +166,8 @@ func TestRegisterDataOnlyUngrouped(t *testing.T) {
 	if _, ok := DataOnlyComponent("Pickup"); !ok {
 		t.Fatal("Pickup is not data-only")
 	}
-	if s, ok := LookupSchema("", "Coin"); !ok || len(s.Components) != 1 || s.Components[0].Key() != "x.Loot" {
-		t.Fatalf("class Coin = %+v, %v; want the registered component only", s, ok)
-	}
-	if err := CheckComponents("", "Coin", parseRawMap(t, `{"x.Loot":{"Gold":1},"Pickup":{"Value":2}}`)); err != nil {
+	if err := CheckComponents(parseRawMap(t, `{"x.Loot":{"Gold":1},"Pickup":{"Value":2}}`)); err != nil {
 		t.Fatal(err)
-	}
-	if err := CheckComponents("", "Coin", parseRawMap(t, `{"x.Loot":{"Gold":1}}`)); err == nil || !strings.Contains(err.Error(), "missing required component Pickup") {
-		t.Fatalf("error = %v, want the missing data-only component", err)
 	}
 }
 
@@ -198,23 +177,12 @@ func TestRegisterDataOnlySkipsBadEntries(t *testing.T) {
 	registerPrefabSchema()
 	in := `{"version":0,"components":[
 {"name":"Broken"},
-{"name":"Fine","schema":{"type":"object"}}],
-"objects":[
-{"class":"Bad","components":[{"component":"Broken"}]},
-{"class":"Good","components":[{"component":"x.Loot"},{"component":"Fine"}]}]}`
+{"name":"Fine","schema":{"type":"object"}}]}`
 	err := RegisterDataOnly(strings.NewReader(in))
-	for _, want := range []string{"component Broken has no schema", "data-only class Bad: component Broken is in no GOD file"} {
-		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Fatalf("error = %v, want %q", err, want)
-		}
+	if err == nil || !strings.Contains(err.Error(), "component Broken has no schema") {
+		t.Fatalf("error = %v", err)
 	}
 	if _, ok := DataOnlyComponent("Fine"); !ok {
 		t.Fatal("Fine was not recorded")
-	}
-	if _, ok := LookupSchema("", "Good"); !ok {
-		t.Fatal("class Good was not recorded")
-	}
-	if _, ok := LookupSchema("", "Bad"); ok {
-		t.Fatal("class Bad was recorded")
 	}
 }

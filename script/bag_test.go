@@ -145,8 +145,7 @@ func TestBagEntities(t *testing.T) {
 	te := newTestEngine(t, nil)
 	boss := te.w.NewEntity(tHealth{HP: 9})
 	refs := god.ObjectRefs([]god.Object{{ID: "boss", Entity: boss}})
-	rc, _ := god.LookupComponent("", "ScriptData")
-	c := god.Component{Group: rc.Group, Name: rc.Name, RuntimeID: rc.RuntimeID, Schema: rc.Schema, Decode: rc.Decode}
+	c, _ := god.LookupComponent("", "ScriptData")
 	if !c.Schema.XEntityRefs {
 		t.Fatal("ScriptData has no x-entity-refs")
 	}

@@ -53,7 +53,7 @@ func checkGolden(t *testing.T, path string, got []byte) {
 // bytes, and that write() doesn't rewrite a file whose content is unchanged.
 func TestIdempotent(t *testing.T) {
 	dir := t.TempDir()
-	src := `// +game:object
+	src := `// +game:view
 type Thing struct {
 	// +game:component
 	Pos *Pos

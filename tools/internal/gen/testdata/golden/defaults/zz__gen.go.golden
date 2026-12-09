@@ -23,20 +23,6 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Text](),
 	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "defaults", Class: "Label"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/defaults.Label",
-		Components: []god.Component{
-			{
-				Group:     "defaults",
-				Name:      "Text",
-				Field:     "Text",
-				RuntimeID: CID_Text,
-				Schema:    s0,
-				Decode:    god.DecodeFunc[Text](),
-			},
-		},
-	})
 }
 
 // NewLabelView returns a LabelView bound to world. Create it once

@@ -220,7 +220,7 @@ There are no spawn hooks and no physics; the [collision grid](#collision-grid) i
 
 Place **Game Objects** (anything that becomes an entity: characters, pickups, props) in a GOD level (`*.level.json`) laid over the map, not in a Tiled object layer. The level editor shows the map under the level, validates every component against its schema and handles prefabs and overrides; Tiled objects are untyped and the engine never turns them into entities. The demo does this: its villagers are in `world-1/level-1.level.json`, on top of the Tiled world. `LoadMap` and `LoadLevelBase` spawn `<map>.level.json` with its map by default (see [engine.md](engine.md#tiled-maps)); `SpawnOptions.NoDocuments` loads the map alone.
 
-Room exits and spawn points are Game Objects too (`ExitArea`, `SpawnPoint`, see [rooms.md](rooms.md)); a spawn name also matches a named Tiled object.
+Room exits and spawn points are Game Objects too (objects with a `RoomExit` or a `SpawnPoint`, see [rooms.md](rooms.md)); a spawn name also matches a named Tiled object.
 
 Use Tiled objects for **map data** that is not an entity: regions, trigger areas, paths and named points. Read them in a system once the level has spawned (`Level.Spawned()`), with the [query API](#query-api); the hero starts at the `player` object this way.
 

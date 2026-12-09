@@ -27,7 +27,6 @@ type presetArgs struct {
 	Name     string `marker:"name,optional"`
 	Label    string `marker:"label"`
 	Category string `marker:"category,optional"`
-	Base     string `marker:"base"`
 }
 
 // Feature is a +game:feature or +game:preset struct: what an editor turns
@@ -44,7 +43,6 @@ type Feature struct {
 
 	Label, Category string
 	OneOf           string // features only
-	Base            string // presets only
 
 	// Requires are the keys of the embedded features: what a feature needs,
 	// or what a preset turns on. A preset's list is flattened: it holds
@@ -74,8 +72,8 @@ func (p *parser) parseFeature(d *typeDecl, markers marker.Set) {
 	case isFeature && isPreset:
 		p.errorf(ts.Name.Pos(), "%s: a type cannot be both +%s and +%s", label, markFeature, markPreset)
 		return
-	case hasMarker(markers, markObject) || hasMarker(markers, markComponent):
-		p.errorf(ts.Name.Pos(), "%s: +%s and +%s cannot be combined with +%s or +%s", label, markFeature, markPreset, markObject, markComponent)
+	case hasMarker(markers, markView) || hasMarker(markers, markComponent):
+		p.errorf(ts.Name.Pos(), "%s: +%s and +%s cannot be combined with +%s or +%s", label, markFeature, markPreset, markView, markComponent)
 		return
 	case d.structType() == nil || ts.Assign.IsValid() || ts.TypeParams != nil:
 		p.errorf(ts.Name.Pos(), "%s: +%s and +%s must be applied to a non-generic struct type", label, markFeature, markPreset)
@@ -89,11 +87,8 @@ func (p *parser) parseFeature(d *typeDecl, markers marker.Set) {
 		p.checkKey(mvFeature.Pos, label, markFeature, "name", group, orName(name, f.Name))
 	} else {
 		args := mvPreset.Value.(presetArgs)
-		group, name, f.Label, f.Category, f.Base = args.Group, args.Name, args.Label, args.Category, args.Base
+		group, name, f.Label, f.Category = args.Group, args.Name, args.Label, args.Category
 		p.checkKey(mvPreset.Pos, label, markPreset, "name", group, orName(name, f.Name))
-		if g, n := god.SplitKey(f.Base); god.CheckKey(g, n) != "" {
-			p.errorf(mvPreset.Pos, "%s: +%s base %q: %s", label, markPreset, f.Base, god.CheckKey(g, n))
-		}
 	}
 	if group == "" {
 		group = p.packageGroup(p.target)
@@ -412,7 +407,7 @@ func godFeature(f *Feature, withDoc bool) god.Feature {
 
 // godPreset is f, a preset, as god registers it; see godFeature.
 func godPreset(f *Feature, withDoc bool) god.Preset {
-	out := god.Preset{Group: f.Group, Name: f.KeyName, Label: f.Label, Category: f.Category, Base: f.Base, Features: f.Requires, Components: godFeatureComps(f)}
+	out := god.Preset{Group: f.Group, Name: f.KeyName, Label: f.Label, Category: f.Category, Features: f.Requires, Components: godFeatureComps(f)}
 	if out.Features == nil {
 		out.Features = []string{}
 	}

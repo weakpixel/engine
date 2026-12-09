@@ -1,9 +1,7 @@
 package god
 
 import (
-	"encoding/json"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/weakpixel/ecs"
@@ -70,40 +68,5 @@ func TestRegisterComponentValidation(t *testing.T) {
 			tc.edit(&c)
 			mustPanic(t, tc.want, func() { RegisterComponent(c) })
 		})
-	}
-}
-
-func TestComponentJSON(t *testing.T) {
-	c := Component{Name: "Transform", Field: "Pos", Optional: true, EmbeddedVia: []string{"Common"}}
-	data, err := json.Marshal(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"component":"Transform","field":"Pos","optional":true,"embeddedVia":["Common"]}`
-	if string(data) != want {
-		t.Fatalf("Marshal = %s, want %s", data, want)
-	}
-	var back Component
-	if err := json.Unmarshal(data, &back); err != nil {
-		t.Fatal(err)
-	}
-	if back.Key() != "Transform" || back.Field != "Pos" || !back.Optional || len(back.EmbeddedVia) != 1 {
-		t.Fatalf("Unmarshal = %+v", back)
-	}
-	for key, want := range map[string]string{
-		"mylib.Health":  "",
-		"my_lib.Health": `group "my_lib" must be a lower-case word`,
-		"transform":     `name "transform" must be an identifier that starts upper case`,
-		"a:B":           `name "a:B" must be`,
-	} {
-		err := json.Unmarshal([]byte(`{"component":"`+key+`"}`), &back)
-		switch {
-		case want == "" && err != nil:
-			t.Errorf("Unmarshal %s: %v", key, err)
-		case want == "" && (back.Group != "mylib" || back.Name != "Health"):
-			t.Errorf("Unmarshal %s = %+v", key, back)
-		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
-			t.Errorf("Unmarshal %s: error %v, want %q", key, err, want)
-		}
 	}
 }

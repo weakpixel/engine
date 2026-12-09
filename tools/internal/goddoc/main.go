@@ -1,6 +1,5 @@
-// Package goddoc implements `wpix doc`. It merges the GOD files of a project into one document with
-// an index of all Game Objects and an index of all Components, or into one
-// merged GOD.
+// Package goddoc implements `wpix doc`. It merges the GOD files of a project into one document
+// of all component types, features and presets, or into one merged GOD.
 //
 // Usage:
 //
@@ -21,7 +20,7 @@
 //	-o, --output path  output file; "-" is stdout (default: index.html or god.md in
 //	                 godDoc.out of .weakpixel.json, else god-doc.html or god-doc.md)
 //	--split          Markdown only: -o is a directory (default godDoc.out, else god-doc/) that
-//	                 gets index.md, components.md and one group-<name>.md per group
+//	                 gets index.md, components.md and features.md
 //	--title text     document title (default "Game Objects")
 //
 // Flags override .weakpixel.json (doc/guide/project-file.md).

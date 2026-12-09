@@ -124,7 +124,7 @@ func (f *fixture) mouse(x, y float32, buttons ...input.MouseButton) {
 
 // visual is a Visual object with the box sprite.
 func visual(id string, x, y float32, layer int) string {
-	return fmt.Sprintf(`{"id":%q,"class":"Visual","components":{`+
+	return fmt.Sprintf(`{"id":%q,"components":{`+
 		`"Transform":{"Pos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
 		`"Sprite":{"ID":"box.png","Layer":%d,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}`,
 		id, x, y, layer)
@@ -138,7 +138,8 @@ func TestOpenNeedsIDs(t *testing.T) {
 	tests := []struct{ name, doc, want string }{
 		{"missing id", doc(noID), `objects[0]: no "id"`},
 		{"duplicate id", doc(visual("a", 0, 0, 0), visual("a", 1, 1, 0)), `objects[1]: duplicate id "a" (first used by objects[0])`},
-		{"unknown object", doc(`{"id":"x","class":"Nope","components":{}}`), "objects[0]: unknown object Nope"},
+		{"unknown component", doc(`{"id":"x","components":{"Nope":{}}}`), "objects[0]: component Nope is not registered"},
+		{"class", doc(`{"id":"x","class":"Visual","components":{}}`), "objects[0]: object classes were removed"},
 		{"no objects", `{}`, `editor: missing "objects"`},
 		{"trailing data", `{"objects":[]} x`, "editor: unexpected data after the JSON document"},
 	}
@@ -214,7 +215,7 @@ func TestApplyInvalidChangesNothing(t *testing.T) {
 	n := countEntities(f.e.World())
 	bad := strings.Replace(visual("a", 7, 7, 0), `"Rot":0`, `"Rot":"x"`, 1)
 	err := f.s.Apply([]byte(doc(bad, visual("new", 0, 0, 0))))
-	if err == nil || !strings.Contains(err.Error(), "objects[0] (a): Transform:") {
+	if err == nil || !strings.Contains(err.Error(), "objects[0] (a): Transform: $.Rot: ") {
 		t.Fatalf("Apply = %v", err)
 	}
 	if countEntities(f.e.World()) != n || f.pos("a") != (gfx.Vec2{X: 1, Y: 2}) {
@@ -233,15 +234,16 @@ func countEntities(w *ecs.World) int {
 	return n
 }
 
-func TestApplyClassChangeRecreates(t *testing.T) {
+// TestApplyAddComponentKeepsEntity: an object is the set of components it
+// holds, so adding one keeps its entity.
+func TestApplyAddComponentKeepsEntity(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.open(doc(visual("a", 1, 2, 0)))
 	old := f.entity("a")
-	animated := strings.Replace(strings.Replace(visual("a", 1, 2, 0), `"class":"Visual"`, `"class":"AnimatedVisual"`, 1),
-		`}}}`, `},"Animator":{"Speed":1}}}`, 1)
+	animated := strings.Replace(visual("a", 1, 2, 0), `}}}`, `},"Animator":{"Speed":1}}}`, 1)
 	f.apply(doc(animated))
-	if f.e.World().IsAlive(old) {
-		t.Error("the old entity survived a class change")
+	if f.entity("a") != old {
+		t.Error("adding a component recreated the entity")
 	}
 	if !ecs.HasComp[gfx.Animator](f.e.World(), f.entity("a")) {
 		t.Error("the new entity has no Animator")
@@ -254,7 +256,7 @@ func hero(id, follow string) string {
 	if follow != "" {
 		f = fmt.Sprintf(`,"game.Follow":{"Target":%q,"Distance":2}`, follow)
 	}
-	return fmt.Sprintf(`{"id":%q,"group":"game","class":"Hero","components":{"game.Transform":{"X":0,"Y":0},`+
+	return fmt.Sprintf(`{"id":%q,"components":{"game.Transform":{"X":0,"Y":0},`+
 		`"game.Acceleration":{"X":0,"Y":0},"game.State":{"Active":true,"Kind":"idle"},"game.Health":{"Current":1,"Max":1},`+
 		`"game.Vel":{"X":0,"Y":0},"game.Hitbox":{"Width":1,"Height":1,"OffsetX":0,"OffsetY":0},"game.Companion":{"Name":"x"}%s}}`, id, f)
 }
@@ -719,7 +721,7 @@ func TestSessionName(t *testing.T) {
 		t.Fatalf("Name() = %q, want Box", f.s.Name())
 	}
 	// A rejected document (no id) leaves the name alone.
-	if err := f.s.Open([]byte(`{"name":"Bad","objects":[{"class":"Visual","components":{}}]}`)); err == nil {
+	if err := f.s.Open([]byte(`{"name":"Bad","objects":[{"components":{}}]}`)); err == nil {
 		t.Fatal("document without id accepted")
 	}
 	if f.s.Name() != "Box" {
