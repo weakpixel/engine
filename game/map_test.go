@@ -272,7 +272,7 @@ func TestLoadWorldPairedDocuments(t *testing.T) {
 func TestLoadMapPairedDocumentErrors(t *testing.T) {
 	var reported []error
 	e := pairEngine(t, map[string]string{
-		"m.level.json":  `{"objects":[{"class":"Nope","components":{}}]}`,
+		"m.level.json":  `{"objects":[{"components":{"Nope":{}}}]}`,
 		"m2.level.json": `{"objects":[{"prefab":"prefabs/box.prefab.json"}]}`,
 	}, &reported)
 	// An invalid pair is reported; the map still spawns.

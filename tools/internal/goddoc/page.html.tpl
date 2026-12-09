@@ -39,11 +39,6 @@ nav input { width: 100%; padding: 6px 8px; margin-bottom: 12px; color: inherit; 
 .theme { display: none; float: right; padding: 2px 8px; cursor: pointer; color: inherit; background: var(--bg);
   border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
 .js .theme { display: block; }
-.tabs { display: none; gap: 4px; margin-bottom: 8px; }
-.js .tabs { display: flex; }
-.tabs button { flex: 1; padding: 4px; cursor: pointer; color: inherit; background: var(--bg);
-  border: 1px solid var(--border); border-radius: 6px; }
-.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 nav h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: 16px 0 4px; }
 nav ul { list-style: none; margin: 0; padding: 0; }
 nav li { padding: 1px 0; }
@@ -80,24 +75,7 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 <nav>
 <button type="button" class="theme" id="theme" aria-label="Switch between light and dark mode"></button>
 <h1>{{.Title}}</h1>
-<input type="search" id="filter" placeholder="Filter objects and components" aria-label="Filter">
-<div class="tabs" role="tablist">
-<button type="button" role="tab" data-tab="objects" aria-selected="true">Objects</button>
-<button type="button" role="tab" data-tab="components" aria-selected="false">Components</button>
-</div>
-<div id="tab-objects">
-<h2>Objects</h2>
-<ul>
-{{- range .Groups}}
-<li>{{.Name}}
-<ul>
-{{- range .Objects}}
-<li data-filter="{{.Key}}"><a href="#{{.ID}}">{{.Class}}</a></li>
-{{- end}}
-</ul></li>
-{{- end}}
-</ul>
-</div>
+<input type="search" id="filter" placeholder="Filter components" aria-label="Filter">
 <div id="tab-components">
 <h2>Components</h2>
 <ul>
@@ -108,29 +86,6 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </div>
 </nav>
 <main>
-<h2 class="part">Objects</h2>
-{{- range .Groups}}{{range .Objects}}
-<section id="{{.ID}}" data-filter="{{.Key}}">
-<h3>{{.Key}}</h3>
-{{- range .Doc}}
-<p>{{.}}</p>
-{{- end}}
-{{- if .Components}}
-<table>
-<thead><tr><th>Component</th><th>Field</th><th>Flags</th><th>Description</th></tr></thead>
-<tbody>
-{{- range .Components}}
-<tr><td><a href="#{{.CompID}}">{{.Key}}</a></td><td><code>{{.Field}}</code></td>
-<td>{{if .Optional}}<span class="badge">optional</span>{{end}}{{if .Readonly}}<span class="badge">readonly</span>{{end}}{{if .Embedded}}<span class="badge embedded">{{.Embedded}}</span>{{end}}</td>
-<td>{{.Doc}}</td></tr>
-{{- end}}
-</tbody>
-</table>
-{{- else}}
-<p><em>No components.</em></p>
-{{- end}}
-</section>
-{{- end}}{{end}}
 <h2 class="part">Components</h2>
 {{- range .Components}}
 <section id="{{.ID}}" data-filter="{{.Key}}">
@@ -140,6 +95,9 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 {{- end}}
 {{- if .GoType}}
 <p>Go type: <code>{{.GoType}}</code></p>
+{{- end}}
+{{- if .Internal}}
+<p><em>Internal: run-time state editors hide; only features add it.</em></p>
 {{- end}}
 {{- if .Rows}}
 <details open>
@@ -156,8 +114,9 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 {{- else}}
 <p>Type: <code>{{.Type}}</code></p>
 {{- end}}
-<p class="used">Used by:
-{{- range .Users}} <a href="#{{.ID}}">{{.Key}}</a>{{if .Embedded}} <span class="badge embedded">{{.Embedded}}</span>{{end}}{{else}} <em>no object yet</em>{{end}}</p>
+{{- if .Features}}
+<p class="used">Features:{{range .Features}} {{.}}{{end}}</p>
+{{- end}}
 </section>
 {{- end}}
 </main>
@@ -176,14 +135,6 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
   });
   query.addEventListener("change", label);
   label();
-  var tabs = document.querySelectorAll("[data-tab]");
-  function show(name) {
-    tabs.forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.tab === name)); });
-    document.getElementById("tab-objects").hidden = name !== "objects";
-    document.getElementById("tab-components").hidden = name !== "components";
-  }
-  tabs.forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.tab); }); });
-  show("objects");
   document.getElementById("filter").addEventListener("input", function (e) {
     var q = e.target.value.toLowerCase();
     document.querySelectorAll("[data-filter]").forEach(function (el) {

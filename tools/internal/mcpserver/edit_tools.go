@@ -76,18 +76,6 @@ func (t *tools) current(info docInfo, obj docObject, comp string) (json.RawMessa
 	return v, ok, nil
 }
 
-// objectType is the object key of obj, from its prefab for an instance.
-func (t *tools) objectType(info docInfo, obj docObject) (string, error) {
-	if obj.Prefab == "" {
-		return obj.classKey(), nil
-	}
-	exp, err := t.expandObject(obj, info.chain())
-	if err != nil {
-		return "", err
-	}
-	return god.SchemaMeta{Group: exp.group, Class: exp.class}.Key(), nil
-}
-
 // needRaw is the value of a "value" argument, or an error when missing.
 func needRaw(v json.RawMessage) (json.RawMessage, error) {
 	if len(bytes.TrimSpace(v)) == 0 {
@@ -283,25 +271,10 @@ type removeComponentArgs struct {
 }
 
 func (t *tools) removeComponent(_ context.Context, a removeComponentArgs) (any, error) {
-	g, err := t.god()
-	if err != nil {
-		return nil, err
-	}
 	return t.editDocument(a.Path, a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		i, obj, err := locate(doc, a.objArgs)
 		if err != nil {
 			return nil, err
-		}
-		typ, err := t.objectType(info, obj)
-		if err != nil {
-			return nil, err
-		}
-		if s := g.objByKey[typ]; s != nil {
-			for _, c := range s.Components {
-				if c.Key() == a.Component && !c.Optional {
-					return nil, fmt.Errorf("%s is a required component of %s and cannot be removed", a.Component, typ)
-				}
-			}
 		}
 		if _, has, err := t.current(info, obj, a.Component); err != nil {
 			return nil, err

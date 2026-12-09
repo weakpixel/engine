@@ -8,7 +8,6 @@ import (
 
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/prefab"
 )
 
@@ -39,7 +38,7 @@ func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) 
 	}
 	p := b.Engine().Stores().Prefabs().Get(h).Types()
 	patches := map[string]json.RawMessage{}
-	if _, ok := p.Component(editor.TransformKey); ok && hasTransform(p.Meta().Group, p.Meta().Class) {
+	if _, ok := p.Component(editor.TransformKey); ok {
 		at, err := json.Marshal(gfx.Vec2{X: pos.X, Y: pos.Y})
 		if err != nil {
 			return nil, err
@@ -57,7 +56,7 @@ func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) 
 	// and a Layer that is not the prefab's own.
 	comps := map[string]json.RawMessage{}
 	if len(patches) > 0 {
-		merged, err := p.Expand("", "", patches)
+		merged, err := p.Expand(patches)
 		if err != nil {
 			return nil, err
 		}
@@ -91,21 +90,6 @@ func loadPrefab(b *Bridge, key string) (h prefab.Handle, err error) {
 		}
 	}()
 	return prefab.LoadSync(b.Level().Scope(), key)
-}
-
-// hasTransform reports whether the object type key (Class or group.Class) has the
-// gfx.Transform component (key [editor.TransformKey]).
-func hasTransform(group, class string) bool {
-	s, ok := god.LookupSchema(group, class)
-	if !ok {
-		return false
-	}
-	for _, c := range s.Components {
-		if c.Key() == editor.TransformKey {
-			return true
-		}
-	}
-	return false
 }
 
 // prefabName is the file name of a prefab key without its suffix, as ids

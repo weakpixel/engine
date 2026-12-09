@@ -45,7 +45,7 @@ func (r blobResolver) AssetKey(kind string, h any) (string, error) {
 }
 
 const (
-	goblin = `{"objects":[{"class":"Visual","components":{
+	goblin = `{"objects":[{"components":{
 		"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
 		"Sprite":{"ID":"art/goblin.png","Layer":3,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#ffffffff","Blend":0,"Hidden":false}}}]}`
 	archer = `{"objects":[{"prefab":"prefabs/goblin.prefab.json","components":{"Sprite":{"ID":"art/archer.png"}}}]}`
@@ -66,7 +66,7 @@ func newFixtureWatch(t *testing.T, watch time.Duration) *fixture {
 		files: fstest.MapFS{
 			"prefabs/goblin.prefab.json": {Data: []byte(goblin)},
 			"prefabs/archer.prefab.json": {Data: []byte(archer)},
-			"prefabs/bad.prefab.json":    {Data: []byte(`{"objects":[{"class": "Visual","components":{}}]}`)},
+			"prefabs/bad.prefab.json":    {Data: []byte(`{"objects":[{"components":{"Nope":{}}}]}`)},
 			"prefabs/loop-a.prefab.json": {Data: []byte(`{"objects":[{"prefab":"prefabs/loop-b.prefab.json"}]}`)},
 			"prefabs/loop-b.prefab.json": {Data: []byte(`{"objects":[{"prefab":"prefabs/loop-a.prefab.json"}]}`)},
 			"deep/er/archer.prefab.json": {Data: []byte(archer)},
@@ -129,11 +129,8 @@ func TestSpawn(t *testing.T) {
 	if key, _ := god.PrefabOf(f.world, e); key != "prefabs/goblin.prefab.json" {
 		t.Errorf("PrefabOf = %q", key)
 	}
-	if meta, _ := god.ClassOf(f.world, e); meta.Key() != "Visual" {
-		t.Errorf("ClassOf = %v", meta)
-	}
-	if p := f.store.Get(h).Types(); p.Key() != "prefabs/goblin.prefab.json" || p.Meta().Key() != "Visual" {
-		t.Errorf("Types() = %v %v", p.Key(), p.Meta())
+	if p := f.store.Get(h).Types(); p.Key() != "prefabs/goblin.prefab.json" {
+		t.Errorf("Types() = %v", p.Key())
 	}
 
 	root := f.world.ReserveEntity()
@@ -161,7 +158,7 @@ func TestVariant(t *testing.T) {
 func TestLoadErrors(t *testing.T) {
 	f := newFixture(t)
 	for key, want := range map[string]string{
-		"prefabs/bad.prefab.json":    "missing required component",
+		"prefabs/bad.prefab.json":    "component Nope is not registered",
 		"prefabs/loop-a.prefab.json": "cycle",
 		"prefabs/nope.prefab.json":   "file does not exist",
 	} {
@@ -271,7 +268,7 @@ func visual(id, art, parent string, layer int) string {
 	if parent != "" {
 		parentComp = `,"Parent":{"Entity":"` + parent + `","Local":{"Pos":{"X":8,"Y":-4},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":1,"LayerMode":0,"YSortSide":0}}`
 	}
-	return fmt.Sprintf(`{"id":%q,"class":"Visual","components":{
+	return fmt.Sprintf(`{"id":%q,"components":{
 		"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
 		"Sprite":{"ID":%q,"Layer":%d,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#ffffffff","Blend":0,"Hidden":false}%s}}`, id, art, layer, parentComp)
 }

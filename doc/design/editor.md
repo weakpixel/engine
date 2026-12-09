@@ -31,7 +31,7 @@ VSCode extension (weakpixel-engine-vscode)    webview (Chromium)
   The file stays the single source of truth, so a game or an editor that has it open takes the change as any other edit of the text.
 - **Ids are identity.**
   Every object in an editor document has an `"id"`.
-  Entities change across Play/Stop and class changes; ids do not.
+  Entities change across Play/Stop and prefab changes; ids do not.
   The extension can rename an id and then rewrites the fields of the level that refer to it, as a best effort (see its [README](https://github.com/weakpixel/weakpixel-engine-vscode#readme)); the engine only sees the changed document.
 
 ## The host and the stages
@@ -62,7 +62,7 @@ Native `wpix-editor x.prefab.json` refuses, because a native window has no inspe
 Levels keep the game's `-tags editor` build, which runs its systems.
 
 **Components the build does not know are data only.**
-The wasm links every engine package that has Game Object components or objects (blank imports in `tools/wpix-editor/main_js.go`, checked against `godspecs/` by `internal/deps`), so engine components are always known.
+The wasm links every engine package that has Game Object components (blank imports in `tools/wpix-editor/main_js.go`, checked against `godspecs/` by `internal/deps`), so engine components are always known.
 It does not link the game's packages, so a prefab may hold components only a GOD file names.
 The page lists every GOD file of the project in `weakpixelHost.god` (an array of file texts) and `host.Build` passes them to `god.RegisterDataOnly` ([game-objects.md](game-objects.md)).
 Such a component passes validation against its GOD schema, stays in the text untouched, shows and edits in the inspector from its schema and is not put into the world; `assetField` is answered from the same schema.
@@ -103,12 +103,12 @@ A click selects the part under the cursor; Alt+click selects its instance root.
 When a selected object has a selected ancestor, a move skips it (it follows the ancestor).
 A selected attached object gets a dotted line to its parent.
 A multi-object `*.prefab.json` opens in the prefab stage like any prefab: its document has several objects, the hierarchy stage runs, and the same handles edit the `Local` in the prefab document.
-An object created in a prefab stage (a class, a dropped file or a dropped prefab) gets a `Parent` on the stage's root, with its `Local` at its offset from the root, because every part of a prefab must reach the root (`object "<id>" is not attached to the root`).
+An object created in a prefab stage (from a preset, a dropped file or a dropped prefab) gets a `Parent` on the stage's root, with its `Local` at its offset from the root, because every part of a prefab must reach the root (`object "<id>" is not attached to the root`).
 Esc does not cancel a drag.
 
 ## Applying a document
 
-`Session.Apply` decides per object whether its entity is kept (same id, class, prefab and part), created (new id, class or prefab) or deleted (id gone), and per component whether to set it (compact JSON changed), remove it (optional or extra component gone) or leave it alone.
+`Session.Apply` decides per object whether its entity is kept (same id, prefab and part), created (new id, prefab or part) or deleted (id gone), and per component whether to set it (compact JSON changed), remove it (component gone) or leave it alone.
 Leaving unchanged components alone keeps runtime state (animation frames, values a paused game system wrote) and avoids archetype moves.
 Entities for new objects are created before any component is decoded, so references to them resolve; if any component fails, those entities are deleted and the World is as before.
 When objects were created or deleted, components with entity references are decoded again even if their text is unchanged, because the entity behind an id may be new.

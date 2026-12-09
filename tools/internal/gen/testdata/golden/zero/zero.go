@@ -4,7 +4,7 @@
 // optional one): the untyped world.Query() path with no IDs.
 package zero
 
-// +game:object
+// +game:view
 type Ghost struct {
 	// +game:component
 	// +game:optional

@@ -12,10 +12,8 @@ import (
 // featureCase is one case of testdata/features.json.
 type featureCase struct {
 	Name       string                     `json:"name"`
-	Class      string                     `json:"class"`
 	Components map[string]json.RawMessage `json:"components"`
 	On         []string                   `json:"on"`
-	Locked     []string                   `json:"locked"`
 	Toggle     *struct {
 		Feature string `json:"feature"`
 		On      bool   `json:"on"`
@@ -56,7 +54,7 @@ func TestFeatureRules(t *testing.T) {
 				checkStates(t, tc)
 				return
 			}
-			ch, err := ToggleFeature(tc.Class, tc.Components, tc.Toggle.Feature, tc.Toggle.On)
+			ch, err := ToggleFeature(tc.Components, tc.Toggle.Feature, tc.Toggle.On)
 			if tc.Error != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.Error) {
 					t.Fatalf("error = %v, want %q", err, tc.Error)
@@ -78,20 +76,16 @@ func TestFeatureRules(t *testing.T) {
 
 func checkStates(t *testing.T, tc featureCase) {
 	t.Helper()
-	var on, locked []string
-	for _, st := range FeatureStates(tc.Class, tc.Components) {
+	var on []string
+	for _, st := range FeatureStates(tc.Components) {
 		if !strings.HasPrefix(st.Key, "fx.") {
 			continue // features other tests registered
 		}
 		if st.On {
 			on = append(on, st.Key)
 		}
-		if st.Locked {
-			locked = append(locked, st.Key)
-		}
 	}
 	checkKeys(t, "on", on, tc.On)
-	checkKeys(t, "locked", locked, tc.Locked)
 }
 
 func checkKeys(t *testing.T, what string, got, want []string) {
@@ -130,7 +124,6 @@ func TestFeatureCatalogFixture(t *testing.T) {
 	}
 	var f struct {
 		Components []ComponentSchema `json:"components"`
-		Objects    []Schema          `json:"objects"`
 		Features   []Feature         `json:"features"`
 		Cases      []featureCase     `json:"cases"`
 	}
@@ -139,20 +132,6 @@ func TestFeatureCatalogFixture(t *testing.T) {
 	}
 	cat := FeatureCatalog{
 		Features: f.Features,
-		Required: func(class string) []string {
-			var out []string
-			for _, o := range f.Objects {
-				if ComponentKey(o.Group, o.Class) != class {
-					continue
-				}
-				for _, c := range o.Components {
-					if !c.Optional {
-						out = append(out, c.Key())
-					}
-				}
-			}
-			return out
-		},
 		Schema: func(key string) *TypeSchema {
 			for _, c := range f.Components {
 				if c.Key() == key {
@@ -165,20 +144,16 @@ func TestFeatureCatalogFixture(t *testing.T) {
 	for _, tc := range f.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			if tc.Toggle == nil {
-				var on, locked []string
-				for _, st := range cat.States(tc.Class, tc.Components) {
+				var on []string
+				for _, st := range cat.States(tc.Components) {
 					if st.On {
 						on = append(on, st.Key)
 					}
-					if st.Locked {
-						locked = append(locked, st.Key)
-					}
 				}
 				checkKeys(t, "on", on, tc.On)
-				checkKeys(t, "locked", locked, tc.Locked)
 				return
 			}
-			ch, err := cat.Toggle(tc.Class, tc.Components, tc.Toggle.Feature, tc.Toggle.On)
+			ch, err := cat.Toggle(tc.Components, tc.Toggle.Feature, tc.Toggle.On)
 			if tc.Error != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.Error) {
 					t.Fatalf("error = %v, want %q", err, tc.Error)
@@ -194,6 +169,48 @@ func TestFeatureCatalogFixture(t *testing.T) {
 			checkKeys(t, "edited", ch.Edited, tc.Edited)
 			checkKeys(t, "turnedOn", ch.On, tc.TurnedOn)
 			checkKeys(t, "turnedOff", ch.Off, tc.TurnedOff)
+		})
+	}
+}
+
+func TestFeatureCatalogApply(t *testing.T) {
+	loadFeatureFixture(t)
+	cat := RegisteredFeatures()
+	tests := []struct {
+		name   string
+		preset Preset
+		want   map[string]json.RawMessage
+		err    string
+	}{
+		{"features in order", Preset{Name: "Crate", Features: []string{"fx.Animation", "fx.Kinematic"}},
+			map[string]json.RawMessage{"fx.Pos": json.RawMessage(`{"X":1}`), "fx.Sprite": json.RawMessage(`{}`), "fx.Anim": json.RawMessage(`{}`),
+				"fx.Collider": json.RawMessage(`{}`), "fx.Body": json.RawMessage(`{"Kind":1}`), "fx.Vel": json.RawMessage(`{}`), "fx.Contacts": json.RawMessage(`{}`)}, ""},
+		{"a later feature of a group wins", Preset{Name: "Ball", Features: []string{"fx.Kinematic", "fx.Dynamic"}},
+			map[string]json.RawMessage{"fx.Pos": json.RawMessage(`{"X":1}`), "fx.Collider": json.RawMessage(`{}`), "fx.Body": json.RawMessage(`{}`),
+				"fx.Vel": json.RawMessage(`{}`), "fx.Contacts": json.RawMessage(`{}`)}, ""},
+		{"components merge over the features", Preset{Name: "Heavy", Features: []string{"fx.Dynamic"}, Components: []FeatureComponent{
+			{Component: "fx.Body", Init: json.RawMessage(`{"Mass":5}`)}, {Component: "fx.Pos", Init: json.RawMessage(`{"Y":2}`)}, {Component: "fx.Sprite"}}},
+			map[string]json.RawMessage{"fx.Pos": json.RawMessage(`{"X":1,"Y":2}`), "fx.Collider": json.RawMessage(`{}`), "fx.Body": json.RawMessage(`{"Mass":5}`),
+				"fx.Vel": json.RawMessage(`{}`), "fx.Contacts": json.RawMessage(`{}`), "fx.Sprite": json.RawMessage(`{}`)}, ""},
+		{"unknown feature", Preset{Name: "Bad", Features: []string{"fx.Nope"}}, nil, `preset "Bad"`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			base := map[string]json.RawMessage{"fx.Pos": json.RawMessage(`{"X":1}`)}
+			got, err := cat.Apply(base, tc.preset)
+			if tc.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.err) {
+					t.Fatalf("error = %v, want %q", err, tc.err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkJSONMap(t, "components", got, tc.want)
+			if string(base["fx.Pos"]) != `{"X":1}` || len(base) != 1 {
+				t.Errorf("base changed: %v", base)
+			}
 		})
 	}
 }

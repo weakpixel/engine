@@ -32,7 +32,7 @@ func (t *tools) projectTools() []*mcp.Tool {
 	groupArg := mcp.String("only entries of this group (the part before ':', e.g. gfx)")
 	return []*mcp.Tool{
 		tool("project_info", "Project info",
-			"Describes the project: its root, the asset root, where the GOD (component and object type definitions) is read from, "+
+			"Describes the project: its root, the asset root, where the GOD (component, feature and preset definitions) is read from, "+
 				"the editor package and build tags, whether a game runs, and warnings about missing settings. Changes nothing.",
 			mcp.Object(nil), readOnly, t.projectInfo),
 		tool("list_components", "List components",
@@ -40,15 +40,14 @@ func (t *tools) projectTools() []*mcp.Tool {
 			mcp.Object(map[string]*mcp.Schema{"group": groupArg}), readOnly, t.listComponents),
 		tool("describe_component", "Describe a component",
 			"Returns one component type: its JSON schema (fields, types, enums, asset kinds, x-editor hints), the initial value an "+
-				"editor writes for a new component, its doc and the object types that use it. Changes nothing.",
+				"editor writes for a new component, its doc and the features that add it. Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{"key": mcp.String("component key, Name or group.Name (e.g. Transform)")}, "key"), readOnly, t.describeComponent),
-		tool("list_object_types", "List object types",
-			"Lists the object types (Game Object classes) of the GOD with key (Class or group.Class), Go type, doc and component keys. Changes nothing.",
-			mcp.Object(map[string]*mcp.Schema{"group": groupArg}), readOnly, t.listObjectTypes),
-		tool("describe_object_type", "Describe an object type",
-			"Returns one object type: each component with its Go field, whether it is optional or readonly, and the embedded "+
-				"objects it comes through. Use describe_component for a component's fields. Changes nothing.",
-			mcp.Object(map[string]*mcp.Schema{"key": mcp.String("object type key, Class or group.Class (e.g. Visual)")}, "key"), readOnly, t.describeObjectType),
+		tool("list_presets", "List presets and features",
+			"Lists the presets of the GOD (starting points for a new object: place_object and create_document take one) with key, "+
+				"label, category, doc, features and the component keys an object made from it gets, and the features (named sets of "+
+				"components an editor turns on and off) with key, label, category, the components they add and what they require. "+
+				"An object is the set of components it holds; no component is required. Changes nothing.",
+			mcp.Object(map[string]*mcp.Schema{"group": groupArg}), readOnly, t.listPresets),
 		tool("list_assets", "List assets",
 			"Lists the files of the asset library as asset keys (paths relative to the asset root) with their kind, sorted. Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
@@ -77,7 +76,7 @@ func (t *tools) projectInfo(context.Context, noArgs) (any, error) {
 		"assetRoot":    p.AssetRoot,
 		"godInputs":    p.GODInputs,
 		"components":   len(g.components),
-		"objectTypes":  len(g.objects),
+		"presets":      len(g.presets),
 		"editor":       map[string]any{"game": p.Game, "tags": p.Tags},
 		"gameRunning":  t.game.current() != nil,
 		"warnings":     nonNil(p.Warnings),
@@ -169,75 +168,71 @@ func (t *tools) describeComponent(_ context.Context, a keyArgs) (any, error) {
 		}
 		return nil, unknownKey("component", a.Key, keys)
 	}
-	usedBy := []string{}
-	for _, o := range g.objects {
-		if slices.ContainsFunc(o.Components, func(oc god.Component) bool { return oc.Key() == a.Key }) {
-			usedBy = append(usedBy, o.Key())
+	features := []string{}
+	for _, f := range g.features {
+		if slices.ContainsFunc(f.Components, func(fc god.FeatureComponent) bool { return fc.Component == a.Key }) {
+			features = append(features, f.Key())
 		}
 	}
-	out := map[string]any{"key": c.Key(), "goType": c.GoType, "doc": c.Doc, "schema": c.Schema, "usedBy": usedBy}
+	out := map[string]any{"key": c.Key(), "goType": c.GoType, "doc": c.Doc, "schema": c.Schema, "features": features}
 	if c.Schema != nil {
 		out["initialValue"] = c.Schema.InitialValue()
 	}
 	return out, nil
 }
 
-// objectEntry is an object type in list_object_types.
-type objectEntry struct {
+// presetEntry is a preset in list_presets.
+type presetEntry struct {
 	Key        string   `json:"key"`
-	GoType     string   `json:"goType,omitempty"`
+	Label      string   `json:"label"`
+	Category   string   `json:"category,omitempty"`
 	Doc        string   `json:"doc,omitempty"`
+	Features   []string `json:"features"`
+	Components []string `json:"components"`
+	Error      string   `json:"error,omitempty"`
+}
+
+// featureEntry is a feature in list_presets.
+type featureEntry struct {
+	Key        string   `json:"key"`
+	Label      string   `json:"label"`
+	Category   string   `json:"category,omitempty"`
+	Doc        string   `json:"doc,omitempty"`
+	OneOf      string   `json:"oneOf,omitempty"`
+	Requires   []string `json:"requires,omitempty"`
 	Components []string `json:"components"`
 }
 
-func (t *tools) listObjectTypes(_ context.Context, a groupArgs) (any, error) {
+func (t *tools) listPresets(_ context.Context, a groupArgs) (any, error) {
 	g, err := t.god()
 	if err != nil {
 		return nil, err
 	}
-	out := []objectEntry{}
-	for _, o := range g.objects {
-		if a.Group != "" && o.Group != a.Group {
+	presets := []presetEntry{}
+	for _, p := range g.presets {
+		if a.Group != "" && p.Group != a.Group {
 			continue
 		}
-		e := objectEntry{Key: o.Key(), GoType: o.GoType, Doc: firstLine(o.Doc), Components: []string{}}
-		for _, c := range o.Components {
-			e.Components = append(e.Components, c.Key())
+		e := presetEntry{Key: p.Key(), Label: p.Label, Category: p.Category, Doc: firstLine(p.Doc), Features: nonNil(p.Features), Components: []string{}}
+		comps, err := presetComponents(g, &p)
+		if err != nil {
+			e.Error = err.Error()
 		}
-		out = append(out, e)
+		e.Components = componentKeys(comps)
+		presets = append(presets, e)
 	}
-	return map[string]any{"objectTypes": out}, nil
-}
-
-func (t *tools) describeObjectType(_ context.Context, a keyArgs) (any, error) {
-	g, err := t.god()
-	if err != nil {
-		return nil, err
-	}
-	o := g.objByKey[a.Key]
-	if o == nil {
-		var keys []string
-		for _, o := range g.objects {
-			keys = append(keys, o.Key())
+	features := []featureEntry{}
+	for _, f := range g.features {
+		if a.Group != "" && f.Group != a.Group {
+			continue
 		}
-		return nil, unknownKey("object type", a.Key, keys)
+		e := featureEntry{Key: f.Key(), Label: f.Label, Category: f.Category, Doc: firstLine(f.Doc), OneOf: f.OneOf, Requires: f.Requires, Components: []string{}}
+		for _, c := range f.Components {
+			e.Components = append(e.Components, c.Component)
+		}
+		features = append(features, e)
 	}
-	type comp struct {
-		Component   string   `json:"component"`
-		Field       string   `json:"field,omitempty"`
-		Optional    bool     `json:"optional"`
-		Readonly    bool     `json:"readonly"`
-		EmbeddedVia []string `json:"embeddedVia,omitempty"`
-		Doc         string   `json:"doc,omitempty"`
-	}
-	comps := []comp{}
-	for _, c := range o.Components {
-		comps = append(comps, comp{c.Key(), c.Field, c.Optional, c.Readonly, c.EmbeddedVia, c.Doc})
-	}
-	return map[string]any{
-		"key": o.Key(), "goType": o.GoType, "doc": o.Doc, "components": comps,
-		"note": "Objects may also hold any other component of the GOD; required components must be present.",
-	}, nil
+	return map[string]any{"presets": presets, "features": features}, nil
 }
 
 // assetFile is one file of the asset library.

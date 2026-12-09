@@ -44,7 +44,7 @@ func Update(self, dt) {
 `
 
 // apiDust is a prefab of one Visual.
-const apiDust = `{"objects": [{"id": "dust", "class": "Visual", "components": {
+const apiDust = `{"objects": [{"id": "dust", "components": {
 	"Transform": {"Scale": {"X": 1, "Y": 1}}, "Sprite": {"Layer": 2}}}]}`
 
 // silentWAV returns a 16-bit stereo WAV of frames silent frames.

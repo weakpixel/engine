@@ -5,7 +5,7 @@ package docs
 
 // Common is shared by the objects of the package.
 //
-// +game:object
+// +game:view
 type Common struct {
 	// Where the object is.
 	// +game:component
@@ -13,7 +13,7 @@ type Common struct {
 }
 
 // Hero is the player character.
-// +game:object
+// +game:view
 type Hero struct {
 	// +game:embed
 	Common

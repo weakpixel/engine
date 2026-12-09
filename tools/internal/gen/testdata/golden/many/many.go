@@ -4,7 +4,7 @@
 // the untyped world.Query() path with IDs.
 package many
 
-// +game:object
+// +game:view
 type Big struct {
 	// +game:component
 	C1 *C1

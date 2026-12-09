@@ -17,9 +17,9 @@ type testMover struct {
 
 var testMoverID = ecs.RegisterComp[testMover]()
 
-func moverComponent() Component {
-	return Component{
-		Group: "t", Name: "Mover", RuntimeID: testMoverID, Decode: DecodeFunc[testMover](),
+func moverComponent() ComponentSchema {
+	return ComponentSchema{
+		Group: "t", Name: "Mover", GoType: "god.testMover", RuntimeID: testMoverID, Decode: DecodeFunc[testMover](),
 		Schema: MustParseSchema(`{"type":"object","properties":{
 			"Speed":{"type":"number","default":1.5},
 			"Scale":{"type":"object","properties":{"X":{"type":"number","default":1},"Y":{"type":"number","default":1}}},
@@ -90,16 +90,16 @@ func TestDiffFilledKeepsOverrideToDefault(t *testing.T) {
 
 // TestSerializePrunes: Serialize writes only what differs from the defaults.
 func TestSerializePrunes(t *testing.T) {
-	RegisterSchema(Schema{SchemaMeta: SchemaMeta{Group: "dflt", Class: "Unit"}, Components: []Component{moverComponent()}})
+	RegisterComponent(moverComponent())
 	w := ecs.NewWorld()
 	m := testMover{Speed: 1.5, Hits: 2}
 	m.Scale.X, m.Scale.Y = 1, 3
-	e := w.NewEntity(mustClassTag(SchemaMeta{Group: "dflt", Class: "Unit"}), m)
+	e := w.NewEntity(m)
 	var b strings.Builder
-	if err := Serialize(w, &b, Object{SchemaMeta: SchemaMeta{Group: "dflt", Class: "Unit"}, Entity: e}); err != nil {
+	if err := Serialize(w, &b, Object{Entity: e}); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"objects":[{"group":"dflt","class":"Unit","components":{"t.Mover":{"Hits":2,"Scale":{"Y":3}}}}]}`
+	want := `{"objects":[{"components":{"t.Mover":{"Hits":2,"Scale":{"Y":3}}}}]}`
 	if eq, _ := jsonEqual(json.RawMessage(b.String()), json.RawMessage(want)); !eq {
 		t.Errorf("Serialize =\n%s\nwant\n%s", b.String(), want)
 	}

@@ -152,25 +152,6 @@
       }
     }
   ],
-  "objects": [
-    {
-      "group": "extmod",
-      "class": "Thing",
-      "doc": "Thing mixes a local component with one of the engine.",
-      "goType": "extmod.Thing",
-      "components": [
-        {
-          "component": "extmod.Pos",
-          "field": "Pos"
-        },
-        {
-          "component": "Transform",
-          "field": "Transform",
-          "doc": "Position as the engine sees it."
-        }
-      ]
-    }
-  ],
   "features": [
     {
       "group": "extmod",
@@ -204,7 +185,6 @@
       "label": "Marker",
       "doc": "Marker is a preset that turns Placed on.",
       "goType": "extmod.Marker",
-      "base": "Object",
       "features": [
         "extmod.Placed"
       ]

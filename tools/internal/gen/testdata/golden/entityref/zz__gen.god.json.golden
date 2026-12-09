@@ -78,18 +78,5 @@
         ]
       }
     }
-  ],
-  "objects": [
-    {
-      "group": "entityref",
-      "class": "Follower",
-      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/entityref.Follower",
-      "components": [
-        {
-          "component": "entityref.Links",
-          "field": "Links"
-        }
-      ]
-    }
   ]
 }

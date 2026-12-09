@@ -421,7 +421,7 @@ func (t *tools) gameTools() []*mcp.Tool {
 			}),
 			readOnly, t.readLogs),
 		tool("list_live_objects", "List the objects of the open level in the game",
-			"Lists the objects the running game has from the open document (id, group, class, prefab) and the selection. Changes nothing.",
+			"Lists the objects the running game has from the open document (id, prefab) and the selection. Changes nothing.",
 			none, readOnly, t.listLiveObjects),
 		tool("select_objects", "Select objects in the game",
 			"Selects objects by id in the game (ids that name no object are ignored). reveal pans the camera to them when they are off screen. Edit mode only.",

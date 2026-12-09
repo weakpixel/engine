@@ -109,7 +109,7 @@ func layerOf(t *testing.T, obj map[string]any, key string) (float64, bool) {
 
 func TestDropDefaultLayer(t *testing.T) {
 	f := mapFixture(t, tilemap.SpawnOptions{BaseLayer: 5})
-	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Visual"}`)
+	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"option":"Sprite"}`)
 	created := f.host.take("create")
 	if len(created) != 1 {
 		t.Fatalf("create = %v (errors %v)", created, f.host.take("error"))
@@ -122,7 +122,7 @@ func TestDropDefaultLayer(t *testing.T) {
 	f = mapFixture(t, tilemap.SpawnOptions{LayerFor: func(m *tilemap.Map, l *tilemap.Layer, i int) (int16, bool) {
 		return int16(40 - 10*i), true
 	}})
-	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Visual"}`)
+	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"option":"Sprite"}`)
 	created = f.host.take("create")
 	if layer, _ := layerOf(t, created[0]["object"].(map[string]any), "Sprite"); layer != 40 {
 		t.Fatalf("dropped sprite Layer = %v, want 40 (LayerFor's ground)", layer)
@@ -132,7 +132,7 @@ func TestDropDefaultLayer(t *testing.T) {
 func TestDropWithoutMapKeepsLayer(t *testing.T) {
 	f := newFixture(t)
 	f.recv(documentMsg(visual("a", 0, 0)))
-	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"class":"Visual"}`)
+	f.recv(`{"type":"drop","path":"box.png","x":160,"y":90,"option":"Sprite"}`)
 	created := f.host.take("create")
 	if layer, ok := layerOf(t, created[0]["object"].(map[string]any), "Sprite"); ok {
 		t.Fatalf("Layer = %v, want it left out (the default 0)", layer)

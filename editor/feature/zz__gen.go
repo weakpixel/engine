@@ -225,7 +225,6 @@ func init() {
 		Group:    "",
 		Name:     "AnimatedSprite",
 		Label:    "Animated sprite",
-		Base:     "Object",
 		Features: []string{"Animation", "Sprite"},
 	})
 	god.RegisterPreset(god.Preset{
@@ -233,7 +232,6 @@ func init() {
 		Name:     "Character",
 		Label:    "Character",
 		Category: "Physics",
-		Base:     "Object",
 		Features: []string{"Animation", "Sprite", "Mover", "Collision"},
 	})
 	god.RegisterPreset(god.Preset{
@@ -241,7 +239,6 @@ func init() {
 		Name:     "Crate",
 		Label:    "Physics crate",
 		Category: "Physics",
-		Base:     "Object",
 		Features: []string{"Sprite", "DynamicBody", "Collision"},
 	})
 	god.RegisterPreset(god.Preset{
@@ -249,7 +246,6 @@ func init() {
 		Name:     "DialogueBox",
 		Label:    "Dialogue box",
 		Category: "Speech",
-		Base:     "Object",
 		Features: []string{"Dialogue", "Text", "FixedToScreen"},
 	})
 	god.RegisterPreset(god.Preset{
@@ -257,21 +253,18 @@ func init() {
 		Name:     "MovingPlatform",
 		Label:    "Moving platform",
 		Category: "Physics",
-		Base:     "Object",
 		Features: []string{"Sprite", "DrivenByTweens", "KinematicBody", "Collision"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",
 		Name:     "Panel",
 		Label:    "Panel",
-		Base:     "Object",
 		Features: []string{"Panel"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",
 		Name:     "Particles",
 		Label:    "Particles",
-		Base:     "Object",
 		Features: []string{"Particles"},
 	})
 	god.RegisterPreset(god.Preset{
@@ -279,7 +272,6 @@ func init() {
 		Name:     "Platform",
 		Label:    "Platform",
 		Category: "Physics",
-		Base:     "Object",
 		Features: []string{"Sprite", "Collision"},
 		Components: []god.FeatureComponent{
 			{Component: "Collider", Init: []byte("{\"Static\":true}")},
@@ -290,14 +282,12 @@ func init() {
 		Name:     "RoomExit",
 		Label:    "Room exit",
 		Category: "Rooms",
-		Base:     "Object",
 		Features: []string{"RoomExit"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",
 		Name:     "Sound",
 		Label:    "Sound",
-		Base:     "Object",
 		Features: []string{"Sound"},
 	})
 	god.RegisterPreset(god.Preset{
@@ -305,14 +295,12 @@ func init() {
 		Name:     "SpawnPoint",
 		Label:    "Spawn point",
 		Category: "Rooms",
-		Base:     "Object",
 		Features: []string{"SpawnPoint"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",
 		Name:     "Sprite",
 		Label:    "Sprite",
-		Base:     "Object",
 		Features: []string{"Sprite"},
 	})
 	god.RegisterPreset(god.Preset{
@@ -320,14 +308,12 @@ func init() {
 		Name:     "Talker",
 		Label:    "Talker",
 		Category: "Speech",
-		Base:     "Object",
 		Features: []string{"Voice", "Text", "FixedToScreen"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",
 		Name:     "Text",
 		Label:    "Text",
-		Base:     "Object",
 		Features: []string{"Text"},
 	})
 }

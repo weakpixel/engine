@@ -13,8 +13,8 @@ func TestDocText(t *testing.T) {
 // Hero is a hero.
 //
 // It has health.
-// +game:object
-// +game:object:group=x
+// +game:view
+// +game:component:group=x
 type Hero struct {
 	// Stores the hero's health.
 	// +game:component

@@ -38,7 +38,7 @@ ecs.GetComp[hierarchy.Parent](w, sword).Local.Pos = gfx.Vec2{X: 8, Y: -4}
 `Parent` is a registered component, so any object of a GOD level or prefab can carry it ([extra components](../god/game-object-definition.md#extra-components)). `Entity` is an [entity reference](../god/game-object-definition.md): the `id` of an object of the same document. Children and parents may come in any order in the file.
 
 ```json
-{"id":"sword","class":"Visual","components":{
+{"id":"sword","components":{
   "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "Sprite":{"ID":"items/sword.png","Layer":0,"...":"..."},
   "Parent":{"Entity":"hero","Local":{"Pos":{"X":8,"Y":-4},"Rot":0,"Scale":{"X":0,"Y":0},

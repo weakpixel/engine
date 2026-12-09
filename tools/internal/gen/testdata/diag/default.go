@@ -23,7 +23,7 @@ type DefVec struct{ X, Y float64 }
 
 type DefHandle struct{ id int }
 
-// +game:object
+// +game:view
 type DefObject struct {
 	// +game:component
 	// +game:default=1

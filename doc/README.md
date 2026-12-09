@@ -14,7 +14,7 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 | --- | --- |
 | [Game Objects](guide/god/api-game-object.md) | `+game:*` markers and the generated `<Object>View` |
 | [Game Object Definition (GOD)](guide/god/game-object-definition.md) | Component keys (`Name` or `group.Name`), the GOD files, loading and saving entities as JSON (`god`) |
-| [Features, presets and base classes](guide/god/features.md) | Editor building blocks: features, presets, `Object`, internal components |
+| [Features and presets](guide/god/features.md) | Editor building blocks: features, presets, internal components |
 
 ### Engine Runtime (Ebiten)
 

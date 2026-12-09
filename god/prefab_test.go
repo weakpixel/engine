@@ -14,7 +14,7 @@ type pfPos struct{ X, Y float64 }
 
 type pfHealth struct{ Cur, Max int }
 
-// pfLoot and pfBuff are registered component types that no class declares.
+// pfLoot and pfBuff are registered component types the prefabs add.
 type pfLoot struct{ Gold int }
 
 type pfBuff struct{ N int }
@@ -22,31 +22,25 @@ type pfBuff struct{ N int }
 var (
 	pfPosID    = ecs.RegisterComp[pfPos]()
 	pfHealthID = ecs.RegisterComp[pfHealth]()
-	pfSpriteID = ecs.RegisterComp[testSprite]()
 )
 
-// registerPrefabSchema registers "pf.Unit" {Pos, Sprite, ?Health, ?Follow},
-// "pf.Other" {Pos} and the component types "x.Loot" and "x.Buff", which no
-// class declares.
+// registerPrefabSchema registers the component types the prefab tests use:
+// "t.Pos", "t.Sprite", "t.Health", "t.Follow", "x.Loot" and "x.Buff".
 func registerPrefabSchema() {
 	num := &TypeSchema{Type: "number"}
-	health := Component{Group: "t", Name: "Health", Optional: true, RuntimeID: pfHealthID, Decode: DecodeFunc[pfHealth](),
-		Schema: &TypeSchema{Type: "object", Required: []string{"Cur", "Max"}, Properties: map[string]*TypeSchema{"Cur": {Type: "integer"}, "Max": {Type: "integer"}}}}
-	pos := Component{Group: "t", Name: "Pos", RuntimeID: pfPosID, Decode: DecodeFunc[pfPos](),
-		Schema: &TypeSchema{Type: "object", Required: []string{"X", "Y"}, Properties: map[string]*TypeSchema{"X": num, "Y": num}}}
-	follow := followComponent()
-	follow.Optional = true
-	RegisterSchema(Schema{SchemaMeta: SchemaMeta{Group: "pf", Class: "Unit"}, Components: []Component{
-		pos, spriteComponent(pfSpriteID, "sprite"), health, follow,
-	}})
-	RegisterSchema(Schema{SchemaMeta: SchemaMeta{Group: "pf", Class: "Other"}, Components: []Component{pos}})
+	RegisterComponent(ComponentSchema{Group: "t", Name: "Health", GoType: "god.pfHealth", RuntimeID: pfHealthID, Decode: DecodeFunc[pfHealth](),
+		Schema: &TypeSchema{Type: "object", Required: []string{"Cur", "Max"}, Properties: map[string]*TypeSchema{"Cur": {Type: "integer"}, "Max": {Type: "integer"}}}})
+	RegisterComponent(ComponentSchema{Group: "t", Name: "Pos", GoType: "god.pfPos", RuntimeID: pfPosID, Decode: DecodeFunc[pfPos](),
+		Schema: &TypeSchema{Type: "object", Required: []string{"X", "Y"}, Properties: map[string]*TypeSchema{"X": num, "Y": num}}})
+	registerSprite()
+	followComponent()
 	gold := &TypeSchema{Type: "object", Properties: map[string]*TypeSchema{"Gold": {Type: "integer"}}}
-	RegisterComponent(ComponentSchema{Group: "x", Name: "Loot", RuntimeID: ecs.RegisterComp[pfLoot](), Schema: gold, Decode: DecodeFunc[pfLoot]()})
+	RegisterComponent(ComponentSchema{Group: "x", Name: "Loot", GoType: "god.pfLoot", RuntimeID: ecs.RegisterComp[pfLoot](), Schema: gold, Decode: DecodeFunc[pfLoot]()})
 	n := &TypeSchema{Type: "object", Properties: map[string]*TypeSchema{"N": {Type: "integer"}}}
-	RegisterComponent(ComponentSchema{Group: "x", Name: "Buff", RuntimeID: ecs.RegisterComp[pfBuff](), Schema: n, Decode: DecodeFunc[pfBuff]()})
+	RegisterComponent(ComponentSchema{Group: "x", Name: "Buff", GoType: "god.pfBuff", RuntimeID: ecs.RegisterComp[pfBuff](), Schema: n, Decode: DecodeFunc[pfBuff]()})
 }
 
-const goblinPrefab = `{"objects":[{"id":"self","group":"pf","class":"Unit","components":{
+const goblinPrefab = `{"objects":[{"id":"self","components":{
 	"t.Pos": {"X": 0, "Y": 0},
 	"t.Sprite": {"ID": "goblin.png", "Layer": 2},
 	"t.Health": {"Cur": 5, "Max": 5}
@@ -80,16 +74,16 @@ func TestParsePrefab(t *testing.T) {
 	_, m, _ := prefabWorld(t)
 
 	g := m["goblin"]
-	if g.Key() != "goblin" || g.ID() != "self" || g.Meta().Key() != "pf.Unit" || g.Base() != "" {
-		t.Fatalf("goblin: key %q id %q meta %v base %q", g.Key(), g.ID(), g.Meta(), g.Base())
+	if g.Key() != "goblin" || g.ID() != "self" || g.Base() != "" {
+		t.Fatalf("goblin: key %q id %q base %q", g.Key(), g.ID(), g.Base())
 	}
 	if raw, _ := g.Component("t.Health"); string(raw) != `{"Cur":5,"Max":5}` {
 		t.Fatalf("goblin Health = %s", raw)
 	}
 
 	a := m["archer"]
-	if a.Base() != "goblin" || a.Meta().Key() != "pf.Unit" || a.ID() != "self" {
-		t.Fatalf("archer: base %q meta %v id %q", a.Base(), a.Meta(), a.ID())
+	if a.Base() != "goblin" || a.ID() != "self" {
+		t.Fatalf("archer: base %q id %q", a.Base(), a.ID())
 	}
 	for name, want := range map[string]string{
 		"t.Pos":    `{"X":0,"Y":0}`,
@@ -103,15 +97,12 @@ func TestParsePrefab(t *testing.T) {
 
 	for _, tc := range []struct{ name, doc, want string }{
 		{"no object", `{"objects":[]}`, `prefab "x": no object`},
-		{"two objects without ids", `{"objects":[{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0}}},{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0}}}]}`, `a prefab with several objects needs an "id" on each`},
+		{"two objects without ids", `{"objects":[{"components":{"t.Pos":{"X":0,"Y":0}}},{"components":{"t.Pos":{"X":0,"Y":0}}}]}`, `a prefab with several objects needs an "id" on each`},
 		{"bad json", `{"objects":`, `prefab "x": deserialize:`},
-		{"unknown class", `{"objects":[{"group":"pf","class":"Nope","components":{}}]}`, "unknown object pf.Nope"},
-		{"invalid component", `{"objects":[{"group":"pf","class":"Other","components":{"t.Pos":{"X":"a","Y":0}}}]}`, "component t.Pos: $.X: expected number, got string"},
-		{"missing required", `{"objects":[{"group":"pf","class":"Other","components":{}}]}`, "missing required component t.Pos"},
+		{"invalid component", `{"objects":[{"components":{"t.Pos":{"X":"a","Y":0}}}]}`, "component t.Pos: $.X: expected number, got string"},
 		{"unknown base", `{"objects":[{"prefab":"nope"}]}`, `prefab "nope": unknown prefab`},
-		{"class mismatch", `{"objects":[{"prefab":"goblin","group":"pf","class":"Other"}]}`, `object pf.Other does not match prefab "goblin", which is pf.Unit`},
+		{"class", `{"objects":[{"prefab":"goblin","class":"Other"}]}`, errClass},
 		{"bad override", `{"objects":[{"prefab":"goblin","components":{"t.Health":{"Max":"x"}}}]}`, "component t.Health: $.Max: expected integer, got string"},
-		{"remove required", `{"objects":[{"prefab":"goblin","components":{"t.Pos":null}}]}`, "missing required component t.Pos"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := ParsePrefab("x", []byte(tc.doc), m)
@@ -131,7 +122,7 @@ func TestParsePrefab(t *testing.T) {
 func TestPrefabExpandOverrides(t *testing.T) {
 	_, m, _ := prefabWorld(t)
 	a := m["archer"]
-	got, err := a.Expand("", "", map[string]json.RawMessage{
+	got, err := a.Expand(map[string]json.RawMessage{
 		"t.Pos":    json.RawMessage(`{"X":7}`),
 		"t.Health": json.RawMessage(`null`),
 	})
@@ -147,9 +138,6 @@ func TestPrefabExpandOverrides(t *testing.T) {
 	}
 	if len(ov) != 2 || string(ov["t.Pos"]) != `{"X":7}` || string(ov["t.Health"]) != `null` {
 		t.Fatalf("Overrides = %s", ov)
-	}
-	if _, err := a.Expand("pf", "Other", nil); err == nil || !strings.Contains(err.Error(), `object pf.Other does not match prefab "archer"`) {
-		t.Fatalf("class mismatch: %v", err)
 	}
 	if k := PrefabTag("archer").Key(); k != "archer" {
 		t.Fatalf("PrefabTag(archer).Key() = %q", k)
@@ -189,8 +177,8 @@ func TestDeserializePrefabInstances(t *testing.T) {
 	doc := `{"objects":[
 		{"id":"g1","prefab":"goblin","components":{"t.Pos":{"X":10,"Y":20}}},
 		{"id":"g2","prefab":"goblin","components":{"t.Pos":{"X":30,"Y":20},"t.Health":null,"t.Follow":{"Target":"g1","Speed":2}}},
-		{"id":"a1","prefab":"archer","group":"pf","class":"Unit"},
-		{"id":"plain","group":"pf","class":"Other","components":{"t.Pos":{"X":1,"Y":1}}}
+		{"id":"a1","prefab":"archer"},
+		{"id":"plain","components":{"t.Pos":{"X":1,"Y":1}}}
 	]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
@@ -204,9 +192,6 @@ func TestDeserializePrefabInstances(t *testing.T) {
 		key, ok := PrefabOf(w, o.Entity)
 		if key != wantPrefab[i] || ok != (wantPrefab[i] != "") {
 			t.Errorf("PrefabOf(objs[%d]) = %q, %v", i, key, ok)
-		}
-		if meta, _ := ClassOf(w, o.Entity); meta != o.SchemaMeta {
-			t.Errorf("ClassOf(objs[%d]) = %v, want %v", i, meta, o.SchemaMeta)
 		}
 	}
 	g1, g2, a1 := objs[0].Entity, objs[1].Entity, objs[2].Entity
@@ -231,9 +216,9 @@ func TestDeserializePrefabInstances(t *testing.T) {
 
 	for _, tc := range []struct{ name, doc, want string }{
 		{"unknown prefab", `{"objects":[{"prefab":"nope"}]}`, `objects[0]: prefab "nope": unknown prefab`},
-		{"class mismatch", `{"objects":[{"prefab":"goblin","group":"pf","class":"Other"}]}`, `objects[0]: object pf.Other does not match prefab "goblin"`},
+		{"class", `{"objects":[{"prefab":"goblin","group":"pf","class":"Unit"}]}`, `objects[0]: ` + errClass},
 		{"bad override", `{"objects":[{"prefab":"goblin","components":{"t.Pos":{"X":true}}}]}`, "objects[0]: component t.Pos: $.X: expected number, got boolean"},
-		{"unknown component", `{"objects":[{"prefab":"goblin","components":{"Nope":{}}}]}`, "objects[0]: object pf.Unit: component Nope is not registered"},
+		{"unknown component", `{"objects":[{"prefab":"goblin","components":{"Nope":{}}}]}`, "objects[0]: component Nope is not registered"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			n := countEntities(w)
@@ -260,7 +245,7 @@ func TestSerializePrefabInstances(t *testing.T) {
 		`{"id":"g2","prefab":"goblin","components":{"t.Follow":{"Speed":2,"Target":"g1"},"t.Health":null,"t.Pos":{"X":30}}},` +
 		`{"prefab":"archer"},` +
 		`{"prefab":"archer","components":{"t.Sprite":{"ID":"","Layer":3}}},` +
-		`{"group":"pf","class":"Other","components":{"t.Pos":{"X":1,"Y":1}}}]}`
+		`{"components":{"t.Pos":{"X":1,"Y":1}}}]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -324,9 +309,6 @@ func TestBoundPrefabSpawn(t *testing.T) {
 	if key, _ := PrefabOf(w, e); key != "archer" {
 		t.Errorf("PrefabOf = %q", key)
 	}
-	if meta, _ := ClassOf(w, e); meta.Key() != "pf.Unit" {
-		t.Errorf("ClassOf = %v", meta)
-	}
 
 	// The next spawn gets the prefab's values again, not the override.
 	e2 := b.Spawn()
@@ -344,7 +326,8 @@ func TestBoundPrefabSpawn(t *testing.T) {
 	if g := ecs.GetComp[pfBuff](w, e4); g.N != 2 {
 		t.Errorf("Buff = %+v", *g)
 	}
-	mustPanic(t, "god: Spawn: god.testRefName is not a registered component", func() { b.Spawn(testRefName{}) })
+	ecs.RegisterComp[testECSOnly]()
+	mustPanic(t, "god: Spawn: god.testECSOnly is not a registered component", func() { b.Spawn(testECSOnly{}) })
 
 	// Serialize writes a spawned entity as an instance.
 	var out bytes.Buffer
@@ -442,7 +425,7 @@ func TestPrefabKeys(t *testing.T) {
 
 func TestPrefabName(t *testing.T) {
 	_, m, _ := prefabWorld(t)
-	named := `{"name":"Goblin","objects":[{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0}}}]}`
+	named := `{"name":"Goblin","objects":[{"components":{"t.Pos":{"X":0,"Y":0}}}]}`
 	namedVariant := `{"objects":[{"prefab":"named"}]}`
 	if err := m.Add("named", []byte(named)); err != nil {
 		t.Fatal(err)
@@ -472,7 +455,7 @@ func TestPrefabName(t *testing.T) {
 
 func TestDeserializeIgnoresName(t *testing.T) {
 	w, _, _ := prefabWorld(t)
-	doc := `{"name":"level one","objects":[{"id":"p","group":"pf","class":"Other","components":{"t.Pos":{"X":1,"Y":1}}}]}`
+	doc := `{"name":"level one","objects":[{"id":"p","components":{"t.Pos":{"X":1,"Y":1}}}]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -489,7 +472,7 @@ func TestDeserializeIgnoresName(t *testing.T) {
 func TestDocumentName(t *testing.T) {
 	for _, tc := range []struct{ name, doc, want string }{
 		{"level", `{"name":"Forest","objects":[]}`, "Forest"},
-		{"prefab", `{"name":"Goblin","objects":[{"group":"pf","class":"Other"}]}`, "Goblin"},
+		{"prefab", `{"name":"Goblin","objects":[{"components":{}}]}`, "Goblin"},
 		{"missing", `{"objects":[]}`, ""},
 		{"empty", `{"name":"","objects":[]}`, ""},
 		{"not a string", `{"name":5,"objects":[]}`, ""},
@@ -504,11 +487,10 @@ func TestDocumentName(t *testing.T) {
 	}
 }
 
-// A prefab may hold any registered component, not only its class's: the
-// class is the minimum of an object, not its limit.
+// A prefab may hold any set of registered components.
 func TestPrefabFreeComponents(t *testing.T) {
 	w, m, _ := prefabWorld(t)
-	if err := m.Add("chest", []byte(`{"objects":[{"group":"pf","class":"Other","components":{
+	if err := m.Add("chest", []byte(`{"objects":[{"components":{
 		"t.Pos": {"X": 1, "Y": 2},
 		"x.Loot": {"Gold": 7}
 	}}]}`)); err != nil {
@@ -525,7 +507,7 @@ func TestPrefabFreeComponents(t *testing.T) {
 		`{"prefab":"chest","components":{"x.Loot":{"Gold":9}}},` +
 		`{"prefab":"chest","components":{"x.Loot":null}},` +
 		`{"prefab":"chest","components":{"x.Buff":{"N":1}}},` +
-		`{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0},"x.Buff":{"N":3}}}]}`
+		`{"components":{"t.Pos":{"X":0,"Y":0},"x.Buff":{"N":3}}}]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -565,7 +547,7 @@ func TestPrefabFreeComponents(t *testing.T) {
 	}
 
 	// The extra component is validated against its registered schema.
-	if err := m.Add("bad", []byte(`{"objects":[{"group":"pf","class":"Other","components":{"t.Pos":{"X":0,"Y":0},"x.Loot":{"Gold":"lots"}}}]}`)); err == nil ||
+	if err := m.Add("bad", []byte(`{"objects":[{"components":{"t.Pos":{"X":0,"Y":0},"x.Loot":{"Gold":"lots"}}}]}`)); err == nil ||
 		!strings.Contains(err.Error(), `prefab "bad": component x.Loot: $.Gold: expected integer, got string`) {
 		t.Fatalf("bad extra component: %v", err)
 	}

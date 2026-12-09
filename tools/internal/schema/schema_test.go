@@ -15,8 +15,8 @@ import (
 	"github.com/weakpixel/engine/tools/internal/goddoc"
 )
 
-// fixtureGOD holds two hand-kept GOD files (a game package with objects and
-// a level package): the GOD of a project is build output, not in git.
+// fixtureGOD holds two hand-kept GOD files (a game package and a level
+// package): the GOD of a project is build output, not in git.
 const fixtureGOD = "testdata/god"
 
 func asMap(t *testing.T, v any) map[string]any {
@@ -160,12 +160,13 @@ func TestProjectShapeCoversKeys(t *testing.T) {
 }
 
 func TestDocumentSchema(t *testing.T) {
-	comps, objects, err := goddoc.Load([]string{fixtureGOD})
+	loaded, err := goddoc.Load([]string{fixtureGOD})
+	comps := loaded.Components
 	if err != nil {
 		t.Fatal(err)
 	}
-	level := asMap(t, documentSchema(false, comps, objects))
-	prefab := asMap(t, documentSchema(true, comps, objects))
+	level := asMap(t, documentSchema(false, comps))
+	prefab := asMap(t, documentSchema(true, comps))
 
 	defs := level["definitions"].(map[string]any)
 	for _, c := range comps {
@@ -193,17 +194,18 @@ func TestDocumentSchema(t *testing.T) {
 	}
 	entry := objectsOf(level)["items"].(map[string]any)
 	props := entry["properties"].(map[string]any)
-	if got := props["group"].(map[string]any)["enum"].([]any); !slices.Contains(got, any("game")) {
-		t.Errorf("group enum %v", got)
+	for _, gone := range []string{"group", "class"} {
+		if _, ok := props[gone]; ok {
+			t.Errorf("objects still have %q", gone)
+		}
 	}
 	comp := props["components"].(map[string]any)
 	if comp["additionalProperties"] != false || len(comp["properties"].(map[string]any)) != len(comps) {
 		t.Errorf("components: %v keys, additionalProperties %v", len(comp["properties"].(map[string]any)), comp["additionalProperties"])
 	}
-	// The Hero class requires its non-optional components, not the optional Weapon.
-	rules := marshal(t, entry["allOf"])
-	if !strings.Contains(rules, `"game.Hero"`) && !strings.Contains(rules, `"Hero"`) {
-		t.Errorf("no rule for class Hero:\n%s", rules)
+	// No component is required: an object is the set of components it has.
+	if strings.Contains(marshal(t, entry["allOf"]), `"game.Hero"`) {
+		t.Error("a class rule is left")
 	}
 }
 

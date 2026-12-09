@@ -24,7 +24,6 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/render"
@@ -138,7 +137,6 @@ type object struct {
 	prefab string
 	part   string
 	root   string
-	schema god.Schema
 	entity ecs.Entity
 	// comps holds the compact JSON of each present component as last
 	// applied, to find what a new document version changed.

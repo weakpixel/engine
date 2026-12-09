@@ -54,16 +54,25 @@ func TestAssets(t *testing.T) {
 		}
 		mustCall(t, s, "create_document", `{"path":"levels/c.level.json"}`)
 		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/b/deep/b.level.json"}`), "already exists")
-		mustContain(t, mustFail(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json"}`), "exactly one object")
-		mustContain(t, mustFail(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","class":"demo.Nope"}`), "unknown object type")
-		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.level.json","class":"demo.Crate"}`), "place_object")
+		mustContain(t, mustFail(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","preset":"demo.Nope"}`), `unknown preset "demo.Nope"`)
+		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.level.json","preset":"demo.Crate"}`), "place_object")
 		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.png"}`), "not a document")
 		mustContain(t, mustFail(t, s, "create_document", `{"path":"../x.level.json"}`), "outside")
 
-		mustCall(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","class":"demo.Crate"}`)
+		mustCall(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","preset":"demo.Crate"}`)
 		doc := mustCall(t, s, "read_document", `{"path":"global/prefabs/p.prefab.json"}`)
 		if doc["valid"] != true || doc["name"] != "p" {
 			t.Errorf("prefab = %v", doc)
+		}
+		// The preset's features and start values: Breakable with HP 5, Sprite.
+		obj := doc["objects"].([]any)[0].(map[string]any)
+		if got, _ := json.Marshal(obj["components"]); string(got) != `["Sprite","Transform","demo.Health"]` || !strings.Contains(doc["text"].(string), `"HP": 5`) {
+			t.Errorf("prefab object = %v\n%s", obj, doc["text"])
+		}
+		// Without a preset a prefab's object holds only a Transform.
+		mustCall(t, s, "create_document", `{"path":"global/prefabs/empty.prefab.json"}`)
+		if !strings.Contains(readAsset(t, dir, "global/prefabs/empty.prefab.json"), `"id": "object"`) {
+			t.Errorf("empty prefab = %s", readAsset(t, dir, "global/prefabs/empty.prefab.json"))
 		}
 		// The new prefab can be instantiated.
 		mustCall(t, s, "place_object", `{`+doc2(levelA)+`,"prefab":"global/prefabs/p.prefab.json","x":1,"y":1}`)
@@ -84,7 +93,7 @@ func TestAssets(t *testing.T) {
 		before := readAsset(t, dir, levelA)
 		msg := mustFail(t, s, "write_asset_document", write(levelA, `{"objects":[{"id":"x","group":"demo","class":"Crate"}]}`))
 		mustContain(t, msg, "nothing was written")
-		mustContain(t, msg, "missing required component Transform")
+		mustContain(t, msg, "object classes were removed")
 		if readAsset(t, dir, levelA) != before {
 			t.Error("a refused write changed the file")
 		}

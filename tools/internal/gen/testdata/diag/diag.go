@@ -9,23 +9,23 @@ import (
 
 type V1 struct{ N int }
 
-// rule: a type cannot be both +game:object and +game:component.
+// rule: a type cannot be both +game:view and +game:component.
 //
-// +game:object
+// +game:view
 // +game:component
 type BothMarkers struct {
 	// +game:component
 	V *V1
 }
 
-// rule: +game:object and +game:component must be applied to a struct type.
+// rule: +game:view and +game:component must be applied to a struct type.
 //
-// +game:object
+// +game:view
 type NotAStruct int
 
 // rule: generic types are not supported.
 //
-// +game:object
+// +game:view
 type Generic[T any] struct {
 	V T
 }
@@ -41,7 +41,7 @@ type NestedMarkerComponent struct {
 
 // rule: component type does not resolve.
 //
-// +game:object
+// +game:view
 type UnresolvedComponent struct {
 	// +game:component
 	Bad *DoesNotExist
@@ -49,7 +49,7 @@ type UnresolvedComponent struct {
 
 // rule: component type must be T or *T, not a nested pointer.
 //
-// +game:object
+// +game:view
 type NestedPointer struct {
 	// +game:component
 	V **V1
@@ -57,7 +57,7 @@ type NestedPointer struct {
 
 // rule: component type must be a named type.
 //
-// +game:object
+// +game:view
 type UnnamedComponent struct {
 	// +game:component
 	V *[]int
@@ -65,7 +65,7 @@ type UnnamedComponent struct {
 
 // rule: component type must not be an interface.
 //
-// +game:object
+// +game:view
 type InterfaceComponent struct {
 	// +game:component
 	V *Iface
@@ -76,7 +76,7 @@ type Iface interface{ M() }
 // rule: a foreign +game:component field that is unexported cannot be
 // accessed from this package.
 //
-// +game:object
+// +game:view
 type UsesForeignField struct {
 	// +game:embed
 	foreign.Base
@@ -85,7 +85,7 @@ type UsesForeignField struct {
 // rule: a foreign type that is unexported (even behind an exported alias)
 // cannot be named from this package.
 //
-// +game:object
+// +game:view
 type UsesForeignType struct {
 	// +game:component
 	V *foreign.VisibleAlias
@@ -93,7 +93,7 @@ type UsesForeignType struct {
 
 // rule: +game:component and +game:embed are mutually exclusive.
 //
-// +game:object
+// +game:view
 type ComponentAndEmbed struct {
 	// +game:component
 	// +game:embed
@@ -102,7 +102,7 @@ type ComponentAndEmbed struct {
 
 // rule: +game:optional requires +game:component on the same field (bare).
 //
-// +game:object
+// +game:view
 type BareOptional struct {
 	// +game:optional
 	V *V1
@@ -115,7 +115,7 @@ type Embeddable struct {
 // rule: +game:optional requires +game:component on the same field
 // (combined with +game:embed).
 //
-// +game:object
+// +game:view
 type OptionalEmbed struct {
 	// +game:embed
 	// +game:optional
@@ -125,7 +125,7 @@ type OptionalEmbed struct {
 // rule: +game:component requires a named field; embedded fields should
 // instead use +game:embed.
 //
-// +game:object
+// +game:view
 type AnonymousComponent struct {
 	// +game:component
 	V1
@@ -133,30 +133,30 @@ type AnonymousComponent struct {
 
 // rule: +game:optional is not allowed on a value component.
 //
-// +game:object
+// +game:view
 type OptionalValue struct {
 	// +game:component
 	// +game:optional
 	V V1
 }
 
-// rule: +game:embed field must be a +game:object struct (or a pointer to
+// rule: +game:embed field must be a +game:view struct (or a pointer to
 // one).
 //
-// +game:object
+// +game:view
 type EmbedNonStruct struct {
 	// +game:embed
 	Name string
 }
 
-// Box is a generic type, never marked +game:object.
+// Box is a generic type, never marked +game:view.
 type Box[T any] struct {
 	V T
 }
 
 // rule: embedding a generic object is not supported.
 //
-// +game:object
+// +game:view
 type EmbedGenericInstance struct {
 	// +game:embed
 	Box[int]
@@ -165,23 +165,23 @@ type EmbedGenericInstance struct {
 // NotStructNamed is a named type over a non-struct.
 type NotStructNamed int
 
-// rule: embedded type must be a struct declared with +game:object (here:
+// rule: embedded type must be a struct declared with +game:view (here:
 // not a struct at all).
 //
-// +game:object
+// +game:view
 type EmbedNotStruct struct {
 	// +game:embed
 	NotStructNamed
 }
 
-// PlainStruct is a real struct, but never marked +game:object.
+// PlainStruct is a real struct, but never marked +game:view.
 type PlainStruct struct {
 	V *V1
 }
 
-// rule: embedded type is not marked +game:object.
+// rule: embedded type is not marked +game:view.
 //
-// +game:object
+// +game:view
 type EmbedUnmarked struct {
 	// +game:embed
 	PlainStruct
@@ -190,13 +190,13 @@ type EmbedUnmarked struct {
 // rule: embed cycle. (Pointer embeds: a value-embed cycle here would be an
 // illegal recursive Go type before the generator even runs.)
 //
-// +game:object
+// +game:view
 type CycleA struct {
 	// +game:embed
 	*CycleB
 }
 
-// +game:object
+// +game:view
 type CycleB struct {
 	// +game:embed
 	*CycleA
@@ -205,7 +205,7 @@ type CycleB struct {
 // rule: a component type may be used only once per object (after
 // flattening), by type.
 //
-// +game:object
+// +game:view
 type DuplicateComponentType struct {
 	// +game:component
 	A *V1
@@ -215,13 +215,13 @@ type DuplicateComponentType struct {
 
 type V2 struct{ N int }
 
-// +game:object
+// +game:view
 type HasFooA struct {
 	// +game:component
 	Foo *V1
 }
 
-// +game:object
+// +game:view
 type HasFooB struct {
 	// +game:component
 	Foo *V2
@@ -230,7 +230,7 @@ type HasFooB struct {
 // rule: a component type may be used only once per object (after
 // flattening), by field name.
 //
-// +game:object
+// +game:view
 type NameCollision struct {
 	// +game:embed
 	HasFooA
@@ -238,15 +238,15 @@ type NameCollision struct {
 	HasFooB
 }
 
-// rule: object key (group.class) must be unique among a package's objects.
+// Two views may hold the same components.
 //
-// +game:object:class=DupKey
+// +game:view
 type DupKeyA struct {
 	// +game:component
 	V *V1
 }
 
-// +game:object:class=DupKey
+// +game:view
 type DupKeyB struct {
 	// +game:component
 	V *V1
@@ -289,7 +289,7 @@ type NestedAsset struct {
 	}
 }
 
-// +game:object
+// +game:view
 type ObjectWithAsset struct {
 	// +game:asset:kind=sprite
 	H Handle `json:"-"`
@@ -303,7 +303,7 @@ type NotAComponent struct {
 
 // rule: only a component may be defined from a struct type of its package.
 //
-// +game:object
+// +game:view
 type DefinedObject NotAComponent
 
 // rule: a component defined from another type needs a struct type.

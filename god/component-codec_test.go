@@ -15,29 +15,30 @@ type testFollow struct {
 
 var (
 	testFollowID = ecs.RegisterComp[testFollow]()
-	testNameID   = ecs.RegisterComp[testRefName]()
+	_            = ecs.RegisterComp[testRefName]()
 )
 
 type testRefName struct{ Name string }
 
-func followComponent() Component {
-	return Component{
-		Group: "t", Name: "Follow", RuntimeID: testFollowID, Decode: DecodeFunc[testFollow](),
+// followComponent registers "t.Follow" (an entity reference and a speed)
+// and returns it.
+func followComponent() ComponentSchema {
+	c := ComponentSchema{
+		Group: "t", Name: "Follow", GoType: "god.testFollow", RuntimeID: testFollowID, Decode: DecodeFunc[testFollow](),
 		Schema: &TypeSchema{Type: "object", Required: []string{"Speed"}, Properties: map[string]*TypeSchema{
 			"Target": refSchema(),
 			"Speed":  {Type: "number"},
 		}},
 	}
+	RegisterComponent(c)
+	return c
 }
 
-// registerRefSchema registers "ref.Unit" {Name, ?Follow}.
+// registerRefSchema registers "t.Name" and "t.Follow".
 func registerRefSchema(t *testing.T) {
 	t.Helper()
-	follow := followComponent()
-	follow.Optional = true
-	RegisterSchema(Schema{SchemaMeta: SchemaMeta{Group: "ref", Class: "Unit"}, Components: []Component{
-		testComponent[testRefName]("Name", testNameID), follow,
-	}})
+	testComponent[testRefName]("t", "Name")
+	followComponent()
 }
 
 func TestDecodeComponent(t *testing.T) {
@@ -81,7 +82,7 @@ func TestDecodeComponent(t *testing.T) {
 	// Asset fields still resolve (fake resolver).
 	r := &fakeResolver{}
 	SetAssetResolver(w, r)
-	sprite := spriteComponent(ecs.RegisterComp[testSprite](), "sprite")
+	sprite := registerSprite()
 	sv, err := DecodeComponent(w, sprite, []byte(`{"ID":"a.png","Layer":1}`), nil)
 	if err != nil || sv.(testSprite).ID == (fakeHandle{}) {
 		t.Fatalf("asset decode: %+v %v", sv, err)
@@ -121,9 +122,9 @@ func TestEncodeComponent(t *testing.T) {
 }
 
 const refDoc = `{"objects":[` +
-	`{"id":"a","group":"ref","class":"Unit","components":{"t.Name":{"Name":"a"},"t.Follow":{"Target":"b","Speed":1}}},` +
-	`{"id":"b","group":"ref","class":"Unit","components":{"t.Name":{"Name":"b"},"t.Follow":{"Target":"b","Speed":2}}},` +
-	`{"group":"ref","class":"Unit","components":{"t.Name":{"Name":"c"},"t.Follow":{"Target":null,"Speed":3}}}]}`
+	`{"id":"a","components":{"t.Name":{"Name":"a"},"t.Follow":{"Target":"b","Speed":1}}},` +
+	`{"id":"b","components":{"t.Name":{"Name":"b"},"t.Follow":{"Target":"b","Speed":2}}},` +
+	`{"components":{"t.Name":{"Name":"c"},"t.Follow":{"Target":null,"Speed":3}}}]}`
 
 func TestDeserializeRefs(t *testing.T) {
 	registerRefSchema(t)
@@ -163,7 +164,7 @@ func TestDeserializeRefErrors(t *testing.T) {
 		if id != "" {
 			idPart = `"id":"` + id + `",`
 		}
-		return `{` + idPart + `"group":"ref","class":"Unit","components":{"t.Name":{"Name":"x"},"t.Follow":{"Target":` + target + `,"Speed":1}}}`
+		return `{` + idPart + `"components":{"t.Name":{"Name":"x"},"t.Follow":{"Target":` + target + `,"Speed":1}}}`
 	}
 	for _, tc := range []struct{ name, doc, want string }{
 		{"unknown id", `{"objects":[` + unit("a", `"zz"`) + `]}`, `objects[0]: component t.Follow: $.Target: unknown object id "zz"`},
@@ -203,9 +204,9 @@ func TestSerializeRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `{"objects":[` +
-		`{"id":"a","group":"ref","class":"Unit","components":{"t.Follow":{"Speed":1,"Target":"b"},"t.Name":{"Name":"a"}}},` +
-		`{"id":"b","group":"ref","class":"Unit","components":{"t.Follow":{"Speed":2,"Target":"b"},"t.Name":{"Name":"b"}}},` +
-		`{"group":"ref","class":"Unit","components":{"t.Follow":{"Speed":3},"t.Name":{"Name":"c"}}}]}`
+		`{"id":"a","components":{"t.Follow":{"Speed":1,"Target":"b"},"t.Name":{"Name":"a"}}},` +
+		`{"id":"b","components":{"t.Follow":{"Speed":2,"Target":"b"},"t.Name":{"Name":"b"}}},` +
+		`{"components":{"t.Follow":{"Speed":3},"t.Name":{"Name":"c"}}}]}`
 	if buf.String() != want {
 		t.Fatalf("Serialize =\n%s\nwant\n%s", buf.String(), want)
 	}
@@ -219,7 +220,7 @@ func TestSerializeRefs(t *testing.T) {
 	if err := Serialize(w, &buf, anon...); err != nil {
 		t.Fatal(err)
 	}
-	if s := buf.String(); !strings.Contains(s, `{"id":"_1","group"`) || !strings.Contains(s, `"Target":"_1"`) || strings.Contains(s, `"id":"_0"`) {
+	if s := buf.String(); !strings.Contains(s, `{"id":"_1","components"`) || !strings.Contains(s, `"Target":"_1"`) || strings.Contains(s, `"id":"_0"`) {
 		t.Fatalf("auto ids: %s", s)
 	}
 	// The output loads back with the same links.
@@ -247,10 +248,10 @@ func TestSerializeRefs(t *testing.T) {
 	}
 
 	// SerializeComponents has no document: a non-zero reference is an error.
-	if _, err := SerializeComponents(w, "ref", "Unit", objs[0].Entity); err == nil || !strings.Contains(err.Error(), "no Refs") {
+	if _, err := SerializeComponents(w, objs[0].Entity); err == nil || !strings.Contains(err.Error(), "no Refs") {
 		t.Fatalf("SerializeComponents: %v", err)
 	}
-	if _, err := SerializeComponents(w, "ref", "Unit", objs[2].Entity); err != nil {
+	if _, err := SerializeComponents(w, objs[2].Entity); err != nil {
 		t.Fatalf("SerializeComponents with a null ref: %v", err)
 	}
 }

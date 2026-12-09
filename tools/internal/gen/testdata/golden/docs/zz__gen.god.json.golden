@@ -68,46 +68,5 @@
         ]
       }
     }
-  ],
-  "objects": [
-    {
-      "group": "docs",
-      "class": "Common",
-      "doc": "Common is shared by the objects of the package.",
-      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/docs.Common",
-      "components": [
-        {
-          "component": "docs.Transform",
-          "field": "Transform",
-          "doc": "Where the object is."
-        }
-      ]
-    },
-    {
-      "group": "docs",
-      "class": "Hero",
-      "doc": "Hero is the player character.",
-      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/docs.Hero",
-      "components": [
-        {
-          "component": "docs.Transform",
-          "field": "Transform",
-          "doc": "Where the object is.",
-          "embeddedVia": [
-            "Common"
-          ]
-        },
-        {
-          "component": "docs.Health",
-          "field": "Health",
-          "doc": "Stores the hero's health."
-        },
-        {
-          "component": "docs.Plain",
-          "field": "Plain",
-          "doc": "Trailing comment of the field."
-        }
-      ]
-    }
   ]
 }

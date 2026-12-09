@@ -15,12 +15,12 @@ It exposes `globalThis.weakpixelHost` for transport and page configuration.
 The page has its own messages: `{from: "page"}` `started`, `drop` (an Explorer URI and device pixels), `setField`, `revertField`, `openPrefab` and `dropField` from the inspector; `{to: "page"}` `inspect`.
 
 **The inspector reads the document, not the game.**
-The extension sends the selected object's JSON from the document with its schema (from `ready`), the level's ids and the field errors parsed from the last `applied` (`objects[i] (<id>): <Component>: $.<path>: <message>`).
+The extension sends the selected object's JSON from the document with the schemas of its components (from `ready`), the level's ids and the field errors parsed from the last `applied` (`objects[i] (<id>): <Component>: $.<path>: <message>`).
 A committed field becomes one `setField` edit; the changed document comes back to the game like any other.
 So the inspector shows exactly what will be saved, needs no wasm exports, and works while the game is still loading.
 Widgets come from the `TypeSchema`: numbers (integer checks, minimum, maximum), checkboxes, text, asset keys (with drop), entity ids (a select), `x-enum` integers (a dropdown of the constant names), vector-like objects as one row, short fixed arrays as one row, and JSON text for maps and long arrays.
 `x-editor` hints (`+game:editor`) refine them: a slider from `min`/`max`/`step`, a color picker, degrees for radians (`unit=deg`), a label, an order, hidden fields and fields shown only while a sibling has a value (`showIf`).
-They need no protocol change: the schemas in `ready` carry them.
+They need no protocol change: the component schemas in `ready` carry them.
 Keys typed in it stop at the inspector so neither the game nor VSCode keybindings (Delete) see them.
 
 **Level names.**

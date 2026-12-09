@@ -149,34 +149,11 @@ func withDefault(desc, def string) string {
 	return strings.TrimSpace(desc + " Default: `" + def + "`.")
 }
 
-// embeddedLabel is "embedded (Common.Base)", or "" for a direct component.
-func embeddedLabel(via []string) string {
-	if len(via) == 0 {
-		return ""
-	}
-	return "embedded (" + strings.Join(via, ".") + ")"
-}
-
 func yes(b bool) string {
 	if b {
 		return "yes"
 	}
 	return ""
-}
-
-// flags lists the words describing how an object uses a component.
-func (c objectComponent) flags() string {
-	var f []string
-	if c.Optional {
-		f = append(f, "optional")
-	}
-	if c.Readonly {
-		f = append(f, "readonly")
-	}
-	if e := embeddedLabel(c.Via); e != "" {
-		f = append(f, e)
-	}
-	return strings.Join(f, ", ")
 }
 
 // renderMarkdown renders doc as one file, returned under the name "".
@@ -185,12 +162,6 @@ func renderMarkdown(doc *document) string {
 		w.heading(1, doc.Title, nil)
 		w.heading(2, "Contents", nil)
 		mdContents(w, doc)
-		w.heading(2, "Objects", nil)
-		for _, g := range doc.Groups {
-			for _, o := range g.Objects {
-				mdObject(w, o, 3)
-			}
-		}
 		w.heading(2, "Components", nil)
 		for _, c := range doc.Components {
 			mdComponent(w, c, 3)
@@ -206,34 +177,8 @@ const (
 	splitFeatures   = "features.md"
 )
 
-// groupFileName is the file holding the objects of a group in split output.
-// Objects without a group go to objects.md.
-func groupFileName(group string) string {
-	if group == "" {
-		return "objects.md"
-	}
-	return "group-" + group + ".md"
-}
-
-// groupName is a group as the contents list it, "no group" for "".
-func groupName(group string) string {
-	if group == "" {
-		return "no group"
-	}
-	return group
-}
-
-// groupLabel is the heading of a group's objects: "Group g", or "No group"
-// for the objects without one (listed first: "" sorts first).
-func groupLabel(group string) string {
-	if group == "" {
-		return "No group"
-	}
-	return "Group " + group
-}
-
-// renderMarkdownSplit renders doc as index.md, components.md and one file per
-// group, returned by file name.
+// renderMarkdownSplit renders doc as index.md, components.md and, when
+// there are any, features.md, returned by file name.
 func renderMarkdownSplit(doc *document) map[string]string {
 	files := []mdFile{
 		{splitIndex, func(w *mdWriter) {
@@ -250,27 +195,11 @@ func renderMarkdownSplit(doc *document) map[string]string {
 	if len(doc.Features) > 0 || len(doc.Presets) > 0 {
 		files = append(files, mdFile{splitFeatures, func(w *mdWriter) { mdFeatures(w, doc, 1) }})
 	}
-	for _, g := range doc.Groups {
-		files = append(files, mdFile{groupFileName(g.Name), func(w *mdWriter) {
-			w.heading(1, groupLabel(g.Name), nil)
-			for _, o := range g.Objects {
-				mdObject(w, o, 2)
-			}
-		}})
-	}
 	return renderFiles(files)
 }
 
-// mdContents writes the two indexes: objects grouped by group, then components.
+// mdContents writes the index of the components.
 func mdContents(w *mdWriter, doc *document) {
-	w.para("**Objects**")
-	for _, g := range doc.Groups {
-		w.line("- " + groupName(g.Name))
-		for _, o := range g.Objects {
-			w.line("  - " + w.link(o.Class, o))
-		}
-	}
-	w.line("")
 	w.para("**Components**")
 	for _, c := range doc.Components {
 		w.line("- " + w.link(c.Key, c))
@@ -278,25 +207,14 @@ func mdContents(w *mdWriter, doc *document) {
 	w.line("")
 }
 
-func mdObject(w *mdWriter, o *object, level int) {
-	w.heading(level, o.key(), o)
-	w.para(o.Doc)
-	if len(o.Components) == 0 {
-		w.para("_No components._")
-		return
-	}
-	var rows [][]string
-	for _, c := range o.Components {
-		rows = append(rows, []string{w.link(c.Comp.Key, c.Comp), "`" + c.Field + "`", c.flags(), c.Doc})
-	}
-	w.table([]string{"Component", "Field", "Flags", "Description"}, rows)
-}
-
 func mdComponent(w *mdWriter, c *component, level int) {
 	w.heading(level, c.Key, c)
 	w.para(c.Doc)
 	if c.GoType != "" {
 		w.para("Go type: `" + c.GoType + "`")
+	}
+	if c.Internal {
+		w.para("_Internal: run-time state editors hide; only features add it._")
 	}
 	if len(c.Rows) == 0 {
 		w.para("Type: `" + c.Type + "`")
@@ -307,19 +225,9 @@ func mdComponent(w *mdWriter, c *component, level int) {
 		}
 		w.table([]string{"Field", "Type", "Required", "Nullable", "Description"}, rows)
 	}
-	w.para("**Used by**")
-	if len(c.Users) == 0 {
-		w.para("_No object uses it yet._")
-		return
+	if len(c.Features) > 0 {
+		w.para("**Features:** " + strings.Join(c.Features, ", "))
 	}
-	for _, u := range c.Users {
-		item := "- " + w.link(u.Object.key(), u.Object)
-		if e := embeddedLabel(u.Via); e != "" {
-			item += " — " + e
-		}
-		w.line(item)
-	}
-	w.line("")
 }
 
 // runtimeNote marks the type cell of a runtime (x-runtime) field.
@@ -360,7 +268,7 @@ func mdFeatures(w *mdWriter, doc *document, level int) {
 		for _, p := range doc.Presets {
 			w.heading(level+1, p.Key(), nil)
 			w.para(p.Doc)
-			w.para("Label: " + p.Label + "; base: " + p.Base + "; features: " + strings.Join(p.Features, ", ") + ".")
+			w.para("Label: " + p.Label + "; features: " + strings.Join(p.Features, ", ") + ".")
 			if len(p.Components) > 0 {
 				w.table([]string{"Component", "Starts with"}, featureRows(p.Components))
 			}

@@ -65,7 +65,7 @@ type FeatureComponent struct {
 }
 
 // Preset is a starting point an editor offers for a new object or prefab:
-// a base class with some features on, and optional start values. It is
+// some features on, and optional start values. It is
 // copied into the new object, never linked to it. The +game:preset marker
 // declares one.
 type Preset struct {
@@ -83,9 +83,6 @@ type Preset struct {
 	// GoType is the preset's Go struct. Documentation only.
 	GoType string `json:"goType,omitempty"`
 
-	// Base is the key of the class the new object gets (a class with
-	// [Schema.Base] set, such as "Object").
-	Base string `json:"base"`
 	// Features are the keys of the features that are on, with what they
 	// require, in declaration order.
 	Features []string `json:"features"`
@@ -129,18 +126,11 @@ func RegisterFeature(f Feature) {
 }
 
 // RegisterPreset registers p under its key, with the rules of
-// [RegisterFeature] ("god: preset <key>: ..."). It also panics when Base is
-// not a valid key. The features and the base class need not be registered
-// yet: packages register in any order, and editors check them.
+// [RegisterFeature] ("god: preset <key>: ..."). The features need not be
+// registered yet: packages register in any order, and editors check them.
 func RegisterPreset(p Preset) {
 	key := p.Key()
-	msg := checkFeature(p.Group, p.Name, p.Label, p.Features, p.Components)
-	if msg == "" {
-		if g, n := SplitKey(p.Base); CheckKey(g, n) != "" {
-			msg = "base " + quote(p.Base) + ": " + CheckKey(g, n)
-		}
-	}
-	if msg != "" {
+	if msg := checkFeature(p.Group, p.Name, p.Label, p.Features, p.Components); msg != "" {
 		panic(fmt.Sprintf("god: preset %q: %s", key, msg))
 	}
 	featureRegistry.Lock()
@@ -191,7 +181,7 @@ func sameFeature(a, b Feature) bool {
 
 func samePreset(a, b Preset) bool {
 	a.Doc, a.GoType, b.Doc, b.GoType = "", "", "", ""
-	return a.Base == b.Base && a.Label == b.Label && a.Category == b.Category &&
+	return a.Label == b.Label && a.Category == b.Category &&
 		slices.Equal(a.Features, b.Features) && sameFeatureComponents(a.Components, b.Components)
 }
 

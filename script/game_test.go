@@ -41,7 +41,7 @@ func Despawn(self) {
 }
 `
 
-const batPrefab = `{"objects":[{"class":"Visual","components":{
+const batPrefab = `{"objects":[{"components":{
 	"Transform":{"Pos":{"X":0,"Y":0},"Scale":{"X":1,"Y":1}},
 	"Sprite":{"ID":""},
 	"Script":{"File":"bat.gs","Params":{"Speed":1}},
@@ -50,7 +50,7 @@ const batPrefab = `{"objects":[{"class":"Visual","components":{
 
 const batLevel = `{"objects":[
 	{"id":"bat","prefab":"bat.prefab.json","components":{"Script":{"Params":{"Speed":5}}}},
-	{"id":"wall","class":"Visual","components":{
+	{"id":"wall","components":{
 		"Transform":{"Pos":{"X":0,"Y":12},"Scale":{"X":1,"Y":1}},
 		"Sprite":{"ID":""},
 		"Collider":{"Size":{"X":40,"Y":4},"Layer":1,"Static":true}}}]}`

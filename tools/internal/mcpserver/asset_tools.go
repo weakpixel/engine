@@ -93,9 +93,9 @@ func (t *tools) setAssetField(_ context.Context, a setAssetFieldArgs) (any, erro
 }
 
 type createDocumentArgs struct {
-	Path  string `json:"path"`
-	Name  string `json:"name"`
-	Class string `json:"class"`
+	Path   string `json:"path"`
+	Name   string `json:"name"`
+	Preset string `json:"preset"`
 }
 
 func (t *tools) createDocument(_ context.Context, a createDocumentArgs) (any, error) {
@@ -119,22 +119,17 @@ func (t *tools) createDocument(_ context.Context, a createDocumentArgs) (any, er
 	switch {
 	case kind == "prefab":
 		// A prefab holds exactly one object, so it starts with one.
-		if a.Class == "" {
-			return nil, errors.New(`a prefab holds exactly one object: give "class", the object type (e.g. demo.Crate)`)
-		}
 		g, err := t.god()
 		if err != nil {
 			return nil, err
 		}
-		s := g.objByKey[a.Class]
-		if s == nil {
-			var keys []string
-			for _, o := range g.objects {
-				keys = append(keys, o.Key())
+		var p *god.Preset
+		if a.Preset != "" {
+			if p, err = g.preset(a.Preset); err != nil {
+				return nil, err
 			}
-			return nil, unknownKey("object type", a.Class, keys)
 		}
-		obj, err := t.newClassObject(g, s, strings.ToLower(s.Class), 0, 0, nil)
+		obj, err := t.newObject(g, p, strings.ToLower(newObjectID(p)), 0, 0, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -142,8 +137,8 @@ func (t *tools) createDocument(_ context.Context, a createDocumentArgs) (any, er
 		if doc.Name == "" {
 			doc.Name = strings.TrimSuffix(path.Base(key), ".prefab.json")
 		}
-	case a.Class != "":
-		return nil, errors.New(`"class" is for prefabs; place_object adds objects to a level`)
+	case a.Preset != "":
+		return nil, errors.New(`"preset" is for prefabs; place_object adds objects to a level`)
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
@@ -296,12 +291,12 @@ func (t *tools) assetEditTools() []*mcp.Tool {
 			}), "path", "component", "field", "asset"),
 			editable, t.setAssetField),
 		tool("create_document", "Create a level or prefab",
-			"Creates a new, valid *.level.json (no objects) or *.prefab.json (one object of the given class) under the asset root. "+
+			"Creates a new, valid *.level.json (no objects) or *.prefab.json (one object: a Transform, plus the components of the given preset) under the asset root. "+
 				"Refuses an existing file; missing folders are created.",
 			mcp.Object(map[string]*mcp.Schema{
-				"path":  mcp.String("asset key of the new file, ending in .level.json or .prefab.json"),
-				"name":  mcp.String("the document's name (levels: optional; prefabs: default the file name)"),
-				"class": mcp.String("prefabs only: the object type of the prefab's object, e.g. demo.Crate"),
+				"path":   mcp.String("asset key of the new file, ending in .level.json or .prefab.json"),
+				"name":   mcp.String("the document's name (levels: optional; prefabs: default the file name)"),
+				"preset": mcp.String("prefabs only: the preset the prefab's object starts from, e.g. demo.Crate (list_presets)"),
 			}, "path"),
 			editable, t.createDocument),
 		tool("write_asset_document", "Write an asset document",

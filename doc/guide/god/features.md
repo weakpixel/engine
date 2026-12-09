@@ -1,20 +1,12 @@
-# Features, presets and base classes
+# Features and presets
 
 Editors offer friendlier building blocks than raw components: a **feature** is a named bundle of components that an editor turns on and off as one ("Dynamic body"), and a **preset** is a starting point for a new object or prefab ("Physics crate").
 Both are editor data only.
 No run-time code reads them, and no level or prefab file names one: an object has a feature when it holds the feature's components, so files, saves and entities spawned in code need nothing new.
 Any component can still be added to any object (see [Extra components](game-object-definition.md#extra-components)).
 
-This page also covers the two markers that tell editors what to offer: `base` on objects and `internal` on component types.
-
-## Base classes and `Object`
-
-`+game:object:base=true` marks an object as a **base class**: a class an editor offers for new objects and prefabs.
-The GOD and the `ready` message carry it as `"base": true`.
-
-The engine's base is `Object` in `gfx`: it holds only a `Transform`.
-Editors create new objects as `Object` with features turned on, and keep the typed classes (`Visual`, `Panel`, a game's `Hero`) as code views for Go.
-An entity without a prefab tag that holds a `Transform` and none of a more specific class's required components resolves to `Object` (`god.ClassOf`).
+An object has no class: it is the set of components it holds, and editors give every new object a `Transform`.
+This page also covers `internal` on component types, which tells editors what to hide.
 
 ## Internal components
 
@@ -68,7 +60,7 @@ A preset is a struct type with `+game:preset` that embeds the features it turns 
 
 ```go
 // Platform is a static sprite that others stand on.
-// +game:preset:label="Platform",category=Physics,base=Object
+// +game:preset:label="Platform",category=Physics
 type Platform struct {
 	Sprite
 	Collision
@@ -79,7 +71,7 @@ type Platform struct {
 ```
 
 `label`, `category`, `name` and `group` work as for features.
-`base` is the key of the class the new object gets, normally `Object`.
+The new object gets a `Transform`, then the preset's features in order, then its components merged over what the features gave (`FeatureCatalog.Apply`).
 A component field of a preset adds that component, or replaces the start values a feature gives it.
 A preset is copied into the new object, never linked to it: changing a preset later changes no existing object.
 
@@ -103,7 +95,7 @@ The package's Go doc and `godspecs/feature.god.json` list each one's components.
 
 ## GOD file fields
 
-A package's GOD file lists its features and presets next to `components[]` and `objects[]`; both are left out when empty.
+A package's GOD file lists its features and presets next to `components[]`; both are left out when empty.
 `wpix doc` merges them like component types: identical definitions collapse, different ones under one key are an error that names both files.
 
 | Field | Meaning |
@@ -112,12 +104,11 @@ A package's GOD file lists its features and presets next to `components[]` and `
 | `features[].label`, `.category`, `.oneOf` | As the marker arguments; empty ones are left out. |
 | `features[].requires` | Keys of the required features, in declaration order. |
 | `features[].components[]` | `{"component": key, "init": {...}}` per component, in declaration order; `init` holds the start values as nested objects and is left out when empty. |
-| `presets[].base` | Key of the class the new object gets. |
 | `presets[].features` | Keys of the features that are on, requirements included. |
 | `presets[].components[]` | Extra components and start values, as for features. |
-| `doc`, `goType` | Documentation, as for objects; not compared when registering or merging. |
+| `doc`, `goType` | Documentation, as for component types; not compared when registering or merging. |
 
-`objects[].base` and `components[].internal` are `true` for base classes and internal components, and left out otherwise.
+`components[].internal` is `true` for internal components, and left out otherwise.
 
 ## Runtime API (`god`)
 
@@ -126,16 +117,15 @@ A package's GOD file lists its features and presets next to `components[]` and `
 | `RegisterFeature(f)`, `RegisterPreset(p)` | Called by the generated `init`. Registering an identical definition again is a no-op. |
 | `Features()`, `Presets()` | Iterate the registered ones, sorted by key. |
 | `LookupFeature(key)` | One feature by key. |
-| `FeatureStates(class, components)` | Each feature's `On` and `Locked` state for an object, from its components as files hold them. |
-| `ToggleFeature(class, components, key, on)` | What turning a feature on or off does, as a `FeatureChange` a host applies as one edit. |
-| `FeatureCatalog{Features, Required, Schema}` with `States` and `Toggle` | The same rules over a catalog a host holds itself, such as an editor that reads the game's `ready` message in another process; `RegisteredFeatures()` is the catalog of the registries. |
+| `FeatureStates(components)` | Each feature's `On` state for an object, from its components as files hold them. |
+| `ToggleFeature(components, key, on)` | What turning a feature on or off does, as a `FeatureChange` a host applies as one edit. |
+| `FeatureCatalog{Features, Schema}` with `States`, `Toggle` and `Apply` | The same rules over a catalog a host holds itself, such as an editor that reads the game's `ready` message in another process; `RegisteredFeatures()` is the catalog of the registries. `Apply(base, preset)` returns the components of a new object made from a preset over `base` (normally a `Transform`). |
 
 A feature is **on** when the object holds all its components and its selector fields match.
 Of a `oneOf` group at most one is on: the one with the most components, then the first by key.
-A feature is **locked** when the object's class requires all its components: it is on and cannot be turned off.
 
 `ToggleFeature` turns on the requirements and turns off the other members of each `oneOf` group.
-Turning a feature off turns off the features that require it, then removes the components of every feature turned off, except those the class requires and those a feature that stays on lists.
+Turning a feature off turns off the features that require it, then removes the components of every feature turned off, except those a feature that stays on lists.
 `FeatureChange` holds `Add` (components with their start values, pruned against defaults), `Set` (merge patches for selector fields of kept components), `Remove`, `Edited` (the removed components whose values differ from their defaults, so an editor can ask first), and the features turned `On` and `Off`.
 Mover to Dynamic body adds only the `PhysicsBody` and keeps `Velocity` and `Contacts`.
 
@@ -156,7 +146,6 @@ Generator errors (all reported at once, with `file:line:col`):
 | A component twice | `<pkg>.<Type>.<Field>: component <key> is listed twice` |
 | Cycle | `<pkg>.<A>.<B>: feature cycle A -> B -> A` |
 | Both markers | `<pkg>.<Type>: a type cannot be both +game:feature and +game:preset` |
-| Bad base | `<pkg>.<Type>: +game:preset base "<value>": ...` |
 | Two features with one key | `<pkg>.<Type>: feature key <key> is already used by <Type>` |
 | `+game:optional` | `+game:optional is not valid in a feature or preset` |
 
@@ -168,4 +157,4 @@ Runtime panics and errors:
 | Different definition under one key | `god: feature "<key>" is already registered with a different definition` (same for `preset`) |
 | Bad entry in a data-only GOD file | `god: data-only feature "<key>": <problem>` (skipped, joined into the returned error) |
 | Unknown feature in `ToggleFeature` | `god: feature "<key>" is not registered` |
-| Turning off a locked feature | `god: feature "<key>" is required by class <class> and cannot be turned off` |
+| Unknown feature in `Apply` | `preset "<key>": god: feature "<feature>" is not registered` |

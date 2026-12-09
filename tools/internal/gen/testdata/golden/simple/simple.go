@@ -4,7 +4,7 @@
 // components, nothing else.
 package simple
 
-// +game:object
+// +game:view
 type Thing struct {
 	// +game:component
 	Pos *Pos

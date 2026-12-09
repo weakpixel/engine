@@ -18,8 +18,6 @@ import (
 type docObject struct {
 	ID         string                     `json:"id"`
 	Prefab     string                     `json:"prefab"`
-	Group      string                     `json:"group,omitempty"`
-	Class      string                     `json:"class"`
 	Components map[string]json.RawMessage `json:"components"`
 	// Children are the overrides of the parts of an instance of a
 	// multi-object prefab (see god.PrefabEntry).
@@ -27,11 +25,16 @@ type docObject struct {
 	// Part is the part id of an object an instance expanded to ("" for
 	// document entries and instance roots). Set by Session.expand.
 	Part string `json:"-"`
+
+	// Group and Class are only read to reject documents from before
+	// object classes left the GOD (god.ErrClass).
+	Group json.RawMessage `json:"group,omitempty"`
+	Class json.RawMessage `json:"class,omitempty"`
 }
 
 // parseDocument reads an editor document and checks what can be checked
-// without a World: the JSON shape, ids (present and unique), known schemas
-// and component sets. The components of a prefab instance are checked once
+// without a World: the JSON shape, ids (present and unique), no classes and
+// the components. The components of a prefab instance are checked once
 // it is expanded (Session.expand). Every problem is reported, joined, as
 // "objects[<i>]: <problem>". It also returns the document's "name" ("" if none).
 func parseDocument(text []byte) ([]docObject, string, error) {
@@ -65,13 +68,17 @@ func parseDocument(text []byte) ([]docObject, string, error) {
 		if strings.Contains(o.ID, "/") {
 			errs = append(errs, fmt.Errorf(`objects[%d]: id %q contains "/", which is reserved for the parts of prefab instances`, i, o.ID))
 		}
+		if o.Group != nil || o.Class != nil {
+			errs = append(errs, fmt.Errorf("objects[%d]: %w", i, god.ErrClass))
+			continue
+		}
 		if o.Prefab != "" {
 			continue
 		}
 		if o.Children != nil {
 			errs = append(errs, fmt.Errorf(`objects[%d]: "children" needs a "prefab"`, i))
 		}
-		if err := god.CheckComponents(o.Group, o.Class, o.Components); err != nil {
+		if err := god.CheckComponents(o.Components); err != nil {
 			errs = append(errs, fmt.Errorf("objects[%d]: %w", i, err))
 		}
 	}

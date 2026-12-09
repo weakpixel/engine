@@ -23,20 +23,6 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Shape](),
 	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "enum", Class: "Emitter"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/enum.Emitter",
-		Components: []god.Component{
-			{
-				Group:     "enum",
-				Name:      "Shape",
-				Field:     "Shape",
-				RuntimeID: CID_Shape,
-				Schema:    s0,
-				Decode:    god.DecodeFunc[Shape](),
-			},
-		},
-	})
 }
 
 // NewEmitterView returns a EmitterView bound to world. Create it once

@@ -29,16 +29,23 @@
       }
     }
   ],
-  "objects": [
+  "features": [
     {
       "group": "demo",
-      "class": "Crate",
+      "name": "Breakable",
+      "label": "Breakable",
+      "doc": "Breakable takes damage.",
+      "components": [{"component": "demo.Health"}]
+    }
+  ],
+  "presets": [
+    {
+      "group": "demo",
+      "name": "Crate",
+      "label": "Crate",
       "doc": "Crate is a box that breaks.",
-      "goType": "example.com/demo.Crate",
-      "components": [
-        {"component": "Transform", "field": "Transform"},
-        {"component": "demo.Health", "field": "Health", "optional": true}
-      ]
+      "features": ["demo.Breakable", "Sprite"],
+      "components": [{"component": "demo.Health", "init": {"HP": 5}}]
     }
   ]
 }

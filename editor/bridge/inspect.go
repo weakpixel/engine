@@ -128,8 +128,7 @@ func encodeEntity(w *ecs.World, en ecs.Entity, refs inspectRefs, comps []god.Com
 		if !w.HasComp(en, cs.RuntimeID) {
 			continue
 		}
-		c := god.Component{Group: cs.Group, Name: cs.Name, RuntimeID: cs.RuntimeID, Schema: cs.Schema}
-		data, err := god.EncodeComponent(w, c, w.GetComp(en, cs.RuntimeID), refs)
+		data, err := god.EncodeComponent(w, cs, w.GetComp(en, cs.RuntimeID), refs)
 		if err != nil {
 			if info.Errors == nil {
 				info.Errors = map[string]string{}

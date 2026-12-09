@@ -30,7 +30,7 @@ func libraryFiles(t *testing.T) fstest.MapFS {
 		"one/t.tsj":              m["t.tsj"],
 		"one/t.png":              m["t.png"],
 		"one/extra.level.json":   {Data: []byte(visualDoc)},
-		"two/two.level.json":     {Data: []byte(`{"objects":[{"class":"Nope","components":{}}]}`)},
+		"two/two.level.json":     {Data: []byte(`{"objects":[{"components":{"Nope":{}}}]}`)},
 		"title/title.level.json": {Data: []byte(visualDoc)},
 	}
 }
@@ -149,7 +149,7 @@ func TestLibraryPackedLevelBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	tickUntil(t, e, bad.Done, func() {})
-	if err := bad.Err(); err == nil || !strings.Contains(err.Error(), `game: LoadLevelBase "two/two": two/two.level.json: objects[0]: unknown object Nope`) {
+	if err := bad.Err(); err == nil || !strings.Contains(err.Error(), `game: LoadLevelBase "two/two": two/two.level.json: objects[0]: component Nope is not registered`) {
 		t.Fatalf("err %v", err)
 	}
 	if len(reported) != 1 {
@@ -211,7 +211,7 @@ func TestLibraryLevelBaseErrors(t *testing.T) {
 	if _, err := e.LoadLevelBase("one/missing", tilemap.SpawnOptions{}); err == nil || !strings.Contains(err.Error(), `game: LoadLevelBase "one/missing": no one/missing.level.json, one/missing.tmj or one/missing.world`) {
 		t.Fatalf("err %v", err)
 	}
-	if _, err := e.LoadLevelBase("two/two", tilemap.SpawnOptions{}); err == nil || !strings.Contains(err.Error(), "unknown object Nope") {
+	if _, err := e.LoadLevelBase("two/two", tilemap.SpawnOptions{}); err == nil || !strings.Contains(err.Error(), "component Nope is not registered") {
 		t.Fatalf("err %v", err)
 	}
 	if len(e.Levels()) != 0 {

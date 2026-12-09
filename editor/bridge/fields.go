@@ -1,40 +1,68 @@
 package bridge
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
+	"github.com/weakpixel/engine/editor"
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 )
 
-// create answers "create" with a new object of the "Class" or "group.Class" m.Class:
-// its required components at their zero values and its Transform at the
-// center of the view; or, with m.Prefab, an instance of that prefab there.
+// create answers "create" with a new object at the center of the view: one
+// made from the preset m.Preset (or with only a Transform), or, with
+// m.Prefab, an instance of that prefab.
 func (b *Bridge) create(m inbound) {
 	if m.Prefab != "" {
 		b.createInstance(m.Prefab, b.Engine().Camera().Pos)
 		return
 	}
 	if b.Level() == nil {
-		b.sendError(fmt.Errorf("create %s: no level is open", m.Class))
-		return
-	}
-	group, class := god.SplitKey(m.Class)
-	s, ok := god.LookupSchema(group, class)
-	if !ok {
-		b.sendError(fmt.Errorf("create: unknown object type %q", m.Class))
+		b.sendError(fmt.Errorf("create %s: no level is open", m.Preset))
 		return
 	}
 	at := b.Engine().Camera().Pos
-	obj, err := b.newObject(candidate{schema: s}, "", at)
+	obj, err := b.presetObject(m.Preset, at)
 	if err == nil {
 		obj, err = b.attachToRoot(obj, at)
 	}
 	if err != nil {
-		b.sendError(fmt.Errorf("create %s: %w", m.Class, err))
+		b.sendError(fmt.Errorf("create %s: %w", m.Preset, err))
 		return
 	}
 	b.send(createMsg{Type: "create", Object: obj})
+}
+
+// presetObject builds the document JSON of a new object at pos made from
+// the preset key ("" for none): a Transform, then the preset's features
+// and start values (god.FeatureCatalog.Apply). Its id is
+// "<preset name>-<n>", else "object-<n>".
+func (b *Bridge) presetObject(key string, pos gfx.Vec2) (json.RawMessage, error) {
+	comps := map[string]json.RawMessage{editor.TransformKey: json.RawMessage(`{}`)}
+	name := "object"
+	if key != "" {
+		p, ok := lookupPreset(key)
+		if !ok {
+			return nil, fmt.Errorf("unknown preset %q", key)
+		}
+		var err error
+		if comps, err = god.RegisteredFeatures().Apply(comps, p); err != nil {
+			return nil, err
+		}
+		name = p.Name
+	}
+	return b.newObject(name, comps, pos)
+}
+
+// lookupPreset returns the registered preset key.
+func lookupPreset(key string) (god.Preset, bool) {
+	for p := range god.Presets() {
+		if p.Key() == key {
+			return p, true
+		}
+	}
+	return god.Preset{}, false
 }
 
 // assetField answers "assetField" (a file dropped on an inspector field)
@@ -80,17 +108,10 @@ func (b *Bridge) fieldSchema(id string, path []string) (*god.TypeSchema, error) 
 		if o.ID != id {
 			continue
 		}
-		s, ok := god.LookupSchema(o.Group, o.Class)
-		if !ok {
-			return nil, fmt.Errorf("unknown object type %s:%s", o.Group, o.Class)
-		}
-		key, ts := path[0], (*god.TypeSchema)(nil)
-		if c, ok := god.ComponentOf(s, key); ok {
-			ts = c.Schema
-		} else if c, ok := god.DataOnlyComponent(key); ok {
-			// A component only a GOD file names (see god.RegisterDataOnly).
-			ts = c.Schema
-		} else {
+		// A data-only component is one only a GOD file names (see
+		// god.RegisterDataOnly).
+		key, ts := path[0], componentSchema(path[0])
+		if ts == nil {
 			return nil, fmt.Errorf("%s is not a registered component", key)
 		}
 		if key == behaviorKey && len(path) == 3 && path[1] == "Params" {

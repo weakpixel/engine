@@ -60,17 +60,16 @@ type prefabPart struct {
 	// id is the object's id in the prefab ("" for the root of a prefab
 	// with one object that has none). Entity references in the prefab's
 	// components use these ids.
-	id     string
-	schema Schema
-	// comps are the components the object has (class and extra ones, see
-	// ObjectComponents), plus the class's optional ones it lacks.
-	comps []Component
+	id string
+	// comps are the registered component types the object has (see
+	// ObjectComponents).
+	comps []ComponentSchema
 	// components holds the expanded, validated JSON of each component the
 	// object has, compact.
 	components map[string]json.RawMessage
 	// refComps are the components the object has whose schema contains
 	// entity references.
-	refComps []Component
+	refComps []ComponentSchema
 }
 
 // PrefabSource finds prefabs by key for [Deserialize], [Serialize] and
@@ -126,7 +125,8 @@ func worldPrefabSource(world *ecs.World) PrefabSource {
 // "id" on each of them, and ids must not contain "/". The first object may
 // name a base prefab ("prefab"), and any other may be an instance of a prefab
 // to nest, which src must return; a missing src is then an error. Every
-// component is validated against its object's schema after merging, and
+// component is validated against its schema after merging (see
+// [CheckComponents]), and
 // every entity reference must name an object of the prefab, so a Prefab
 // always holds complete, valid objects. Errors start with `prefab "<key>": `
 // and are all reported.
@@ -166,6 +166,10 @@ func parsePrefab(key string, data []byte, src PrefabSource) (*Prefab, error) {
 		if err := checkAuthoredID(in.ID); err != nil {
 			errs = append(errs, fmt.Errorf("%s%w", label(i), err))
 		}
+		if err := checkNoClass(in); err != nil {
+			errs = append(errs, fmt.Errorf("%s%w", label(i), err))
+			continue
+		}
 		if in.Prefab == "" {
 			// (The ids of instances are checked after expansion: a
 			// variant's root may take its base's.)
@@ -175,7 +179,7 @@ func parsePrefab(key string, data []byte, src PrefabSource) (*Prefab, error) {
 			if in.Children != nil {
 				errs = append(errs, fmt.Errorf(`%s"children" needs a "prefab"`, label(i)))
 			}
-			flat = append(flat, ExpandedObject{ID: in.ID, Group: in.Group, Class: in.Class, Components: in.Components})
+			flat = append(flat, ExpandedObject{ID: in.ID, Components: in.Components})
 			origin, inherited = append(origin, i), append(inherited, "")
 			continue
 		}
@@ -255,17 +259,17 @@ func parsePrefab(key string, data []byte, src PrefabSource) (*Prefab, error) {
 // newPrefabPart validates o and builds its part. ids are the ids of all
 // objects of the prefab.
 func newPrefabPart(o ExpandedObject, ids map[string]int) (prefabPart, error) {
-	s, err := checkInstance(instance{ID: o.ID, Group: o.Group, Class: o.Class, Components: o.Components})
-	if err != nil {
+	if err := CheckComponents(o.Components); err != nil {
 		return prefabPart{}, err
 	}
 	comps := make(map[string]json.RawMessage, len(o.Components))
 	for name, raw := range o.Components {
+		var err error
 		if comps[name], err = compactJSON(raw); err != nil {
 			return prefabPart{}, err
 		}
 	}
-	part := prefabPart{id: o.ID, schema: s, comps: ObjectComponents(s, maps.Keys(comps)), components: comps}
+	part := prefabPart{id: o.ID, comps: ObjectComponents(maps.Keys(comps)), components: comps}
 	var errs []error
 	for _, c := range part.comps {
 		raw, ok := comps[c.Key()]
@@ -375,9 +379,6 @@ func (p *Prefab) Name() string { return p.name }
 // inside the prefab point at the root by it. A variant that names no id of
 // its own has its base's.
 func (p *Prefab) ID() string { return p.parts[0].id }
-
-// Meta returns the object type of the prefab's root.
-func (p *Prefab) Meta() SchemaMeta { return p.parts[0].schema.SchemaMeta }
 
 // Base returns the key of the prefab this one is a variant of, or "".
 func (p *Prefab) Base() string { return p.base }

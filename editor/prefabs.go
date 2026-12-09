@@ -47,12 +47,12 @@ func (s *Session) expand(docs []docObject) ([]docObject, error) {
 			errs = append(errs, fmt.Errorf("objects[%d] (%s): prefab %q: %w", i, d.ID, d.Prefab, err))
 			continue
 		}
-		objs, err := p.ExpandInstance(god.PrefabEntry{ID: d.ID, Group: d.Group, Class: d.Class, Components: d.Components, Children: d.Children})
+		objs, err := p.ExpandInstance(god.PrefabEntry{ID: d.ID, Components: d.Components, Children: d.Children})
 		for _, o := range objs {
 			if err == nil {
-				err = god.CheckComponents(o.Group, o.Class, o.Components)
+				err = god.CheckComponents(o.Components)
 			}
-			out = append(out, docObject{ID: o.ID, Prefab: d.Prefab, Group: o.Group, Class: o.Class, Components: o.Components, Part: o.Part})
+			out = append(out, docObject{ID: o.ID, Prefab: d.Prefab, Components: o.Components, Part: o.Part})
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("objects[%d] (%s): %w", i, d.ID, err))

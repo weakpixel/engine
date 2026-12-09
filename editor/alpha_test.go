@@ -57,7 +57,7 @@ func TestPickFallsBackToFrame(t *testing.T) {
 
 // panel is a Panel object whose NineSlice has the given size and origin.
 func panel(id string, x, y, w, h, ox, oy float32) string {
-	return fmt.Sprintf(`{"id":%q,"class":"Panel","components":{`+
+	return fmt.Sprintf(`{"id":%q,"components":{`+
 		`"Transform":{"Pos":{"X":%g,"Y":%g},"Rot":0,"Scale":{"X":1,"Y":1}},`+
 		`"NineSlice":{"ID":"box.png","Insets":{"Left":2,"Top":2,"Right":2,"Bottom":2},"Size":{"X":%g,"Y":%g},"Layer":0,"Origin":{"X":%g,"Y":%g},"Tint":"#00000000","Blend":0,"Tile":false,"Hidden":false}}}`,
 		id, x, y, w, h, ox, oy)

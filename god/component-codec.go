@@ -66,13 +66,13 @@ func (r objectRefs) RefEntity(id string) (ecs.Entity, error) {
 // ("no Refs for entity reference"). Errors carry $-paths and are all
 // reported. Deserialize uses it; so can tools that edit one
 // component at a time.
-func DecodeComponent(world *ecs.World, c Component, raw json.RawMessage, refs Refs) (any, error) {
+func DecodeComponent(world *ecs.World, c ComponentSchema, raw json.RawMessage, refs Refs) (any, error) {
 	return decodeComponent(worldAssetResolver(world), c, raw, refs)
 }
 
 // decodeComponent is DecodeComponent with an explicit AssetResolver (nil
 // fails on any non-empty asset key).
-func decodeComponent(assets AssetResolver, c Component, raw json.RawMessage, refs Refs) (any, error) {
+func decodeComponent(assets AssetResolver, c ComponentSchema, raw json.RawMessage, refs Refs) (any, error) {
 	if err := c.Schema.Validate(raw); err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func decodeComponent(assets AssetResolver, c Component, raw json.RawMessage, ref
 // value v (a T or *T of c's type), with asset handles written as keys and
 // entity references as ids from refs. A nil refs fails on any non-zero
 // reference. Runtime fields are left out like in [Serialize].
-func EncodeComponent(world *ecs.World, c Component, v any, refs Refs) (json.RawMessage, error) {
+func EncodeComponent(world *ecs.World, c ComponentSchema, v any, refs Refs) (json.RawMessage, error) {
 	data, err := json.Marshal(v)
 	if err != nil {
 		return nil, err

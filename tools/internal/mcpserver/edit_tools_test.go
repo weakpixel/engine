@@ -55,7 +55,6 @@ func TestEditComponents(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
 		before := readAsset(t, dir, levelA)
-		mustContain(t, mustFail(t, s, "remove_component", `{`+doc+`,"index":2,"component":"Transform"}`), "required component of demo.Crate")
 		mustContain(t, mustFail(t, s, "remove_component", `{`+doc+`,"index":2,"component":"demo.Health"}`), "has no component")
 		// A plain object loses the component's entry.
 		mustCall(t, s, "add_component", `{`+doc+`,"index":2,"component":"demo.Health"}`)

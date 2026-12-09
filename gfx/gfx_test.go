@@ -78,7 +78,7 @@ func TestVisualGODRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	world := ecs.NewWorld()
-	doc := `{"objects":[{"class":"Visual","components":{` +
+	doc := `{"objects":[{"components":{` +
 		`"Transform":{"Pos":{"X":1,"Y":2},"Rot":0.5,"Scale":{"X":2,"Y":2}},` +
 		`"Sprite":{"Layer":3,"Origin":{"X":0.5,"Y":0.5},"FlipX":true,"FlipY":false,"Tint":"#ff0000ff","Blend":0,"Hidden":false}}}]}`
 
@@ -109,27 +109,24 @@ func TestVisualGODRoundTrip(t *testing.T) {
 	}
 }
 
-// TestObjectGODRoundTrip: an Object, the base editors start from, holds
-// any other component, is found by a typed view of those components, and
-// keeps its class through Serialize.
+// TestObjectGODRoundTrip: an object of a document is the set of components
+// it holds; a typed view of those components finds it, and Serialize
+// writes them back without a class.
 func TestObjectGODRoundTrip(t *testing.T) {
 	world := ecs.NewWorld()
-	doc := `{"objects":[{"class":"Object","components":{"Transform":{"Pos":{"X":3,"Y":4}},"Sprite":{"Layer":2}}}]}`
+	doc := `{"objects":[{"components":{"Transform":{"Pos":{"X":3,"Y":4}},"Sprite":{"Layer":2}}}]}`
 	objs, err := god.Deserialize(world, strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s, ok := god.LookupSchema("", "Object"); !ok || !s.Base {
-		t.Fatalf("Object schema = %+v, %v; want a base", s, ok)
-	}
 	if got := gfx.NewVisualView(world).Get(objs[0].Entity); got.Sprite == nil || got.Sprite.Layer != 2 {
-		t.Fatalf("the Visual view does not see the Object's sprite: %+v", got)
+		t.Fatalf("the Visual view does not see the object's sprite: %+v", got)
 	}
 	var buf strings.Builder
 	if err := god.Serialize(world, &buf, objs...); err != nil {
 		t.Fatal(err)
 	}
-	if out := buf.String(); !strings.Contains(out, `"class":"Object"`) || !strings.Contains(out, `"Sprite"`) {
+	if out := buf.String(); strings.Contains(out, `"class"`) || !strings.Contains(out, `"Sprite"`) {
 		t.Fatalf("Serialize = %s", out)
 	}
 }
@@ -192,11 +189,10 @@ func TestParticlesSchema(t *testing.T) {
 // and a decoded Transform has none, so a level object is drawn at Pos on its
 // first frame instead of being blended in from the origin.
 func TestTransformDecodeHasNoPreviousPose(t *testing.T) {
-	rc, ok := god.LookupComponent("", "Transform")
+	c, ok := god.LookupComponent("", "Transform")
 	if !ok {
 		t.Fatal("Transform is not registered")
 	}
-	c := god.Component{Group: rc.Group, Name: rc.Name, RuntimeID: rc.RuntimeID, Schema: rc.Schema, Decode: rc.Decode}
 	w := ecs.NewWorld()
 	v, err := god.DecodeComponent(w, c, json.RawMessage(`{"Pos":{"X":4,"Y":5}}`), nil)
 	if err != nil {

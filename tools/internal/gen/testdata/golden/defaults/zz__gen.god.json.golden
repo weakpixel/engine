@@ -255,18 +255,5 @@
         ]
       }
     }
-  ],
-  "objects": [
-    {
-      "group": "defaults",
-      "class": "Label",
-      "goType": "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/defaults.Label",
-      "components": [
-        {
-          "component": "defaults.Text",
-          "field": "Text"
-        }
-      ]
-    }
   ]
 }

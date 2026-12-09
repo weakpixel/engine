@@ -86,13 +86,14 @@ func generate(dir string, godInputs []string, stdout io.Writer) error {
 		}
 		files[k.name] = document(k.title, k.desc, s)
 	}
-	comps, objects, err := goddoc.Load(godInputs)
+	defs, err := goddoc.Load(godInputs)
+	comps := defs.Components
 	switch {
 	case err != nil:
 		fmt.Fprintf(stdout, "level, prefab: skipped (no usable GOD files: %v)\n", err)
 	default:
-		files["level"] = documentSchema(false, comps, objects)
-		files["prefab"] = documentSchema(true, comps, objects)
+		files["level"] = documentSchema(false, comps)
+		files["prefab"] = documentSchema(true, comps)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err

@@ -3,7 +3,7 @@ package hostlink
 // Version is the protocol version, sent in "ready" by the level editor's
 // bridge and by the tool shell. A host refuses a game with a version it does
 // not know. The extension's PROTOCOL_VERSION must equal it.
-const Version = 0
+const Version = 1
 
 // Transport sends one message to the host. It is called on the game
 // goroutine.

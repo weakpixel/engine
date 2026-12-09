@@ -7,7 +7,7 @@ package entityref
 
 import "github.com/weakpixel/ecs"
 
-// +game:object
+// +game:view
 type Follower struct {
 	// +game:component
 	Links *Links

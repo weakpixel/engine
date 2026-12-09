@@ -23,21 +23,6 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Tag](),
 	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "zero", Class: "Ghost"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/zero.Ghost",
-		Components: []god.Component{
-			{
-				Group:     "zero",
-				Name:      "Tag",
-				Field:     "Tag",
-				Optional:  true,
-				RuntimeID: CID_Tag,
-				Schema:    s0,
-				Decode:    god.DecodeFunc[Tag](),
-			},
-		},
-	})
 }
 
 // NewGhostView returns a GhostView bound to world. Create it once

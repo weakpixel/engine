@@ -35,7 +35,7 @@ func main() {
 		data, _ := json.Marshal(v)
 		fmt.Fprintf(conn, "%s\n", data)
 	}
-	send(map[string]any{"type": "ready", "version": 0})
+	send(map[string]any{"type": "ready", "version": 1})
 	r := bufio.NewReaderSize(conn, 1<<20)
 	play := false
 	for {
@@ -54,7 +54,7 @@ func main() {
 				send(map[string]any{"type": "applied", "error": `object "x": component demo.Health: rejected by the test game`})
 				continue
 			}
-			send(map[string]any{"type": "objects", "objects": []any{map[string]any{"id": "a", "group": "demo", "class": "Crate"}}})
+			send(map[string]any{"type": "objects", "objects": []any{map[string]any{"id": "a"}}})
 			send(map[string]any{"type": "applied", "error": ""})
 		case "play":
 			play = true

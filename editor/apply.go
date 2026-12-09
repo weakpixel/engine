@@ -36,9 +36,8 @@ func (r idRefs) RefID(e ecs.Entity) (string, error) {
 // planned is the new state of one object of the document being applied.
 type planned struct {
 	doc    docObject
-	schema god.Schema
 	entity ecs.Entity
-	create bool // a new entity (new id, or the class changed)
+	create bool // a new entity (new id, or another prefab or part)
 	set    []any
 	remove []ecs.ComponentID
 	comps  map[string]string
@@ -58,8 +57,8 @@ func (s *Session) apply(text []byte, force bool) error {
 	}
 	w := s.e.World()
 
-	// Which objects need a new entity (a new id, or another class or
-	// prefab), and which old ones go away. Created
+	// Which objects need a new entity (a new id, or another prefab or
+	// part), and which old ones go away. Created
 	// entities exist before decoding, so references to them resolve; they
 	// are deleted again if the document turns out to be invalid.
 	plan := make([]*planned, len(docs))
@@ -67,15 +66,13 @@ func (s *Session) apply(text []byte, force bool) error {
 	byID := make(map[string]*planned, len(docs))
 	changedSet := false
 	for i, d := range docs {
-		schema, _ := god.LookupSchema(d.Group, d.Class) // parseDocument checked it
-		p := &planned{doc: d, schema: schema, comps: map[string]string{}}
+		p := &planned{doc: d, comps: map[string]string{}}
 		old := s.objs[d.ID]
-		if old == nil || old.schema.SchemaMeta != schema.SchemaMeta || old.prefab != d.Prefab || old.part != d.Part {
-			tag, _ := god.ClassTag(d.Group, d.Class)
+		if old == nil || old.prefab != d.Prefab || old.part != d.Part {
 			if d.Prefab != "" {
-				p.entity = w.NewEntity(tag, god.PrefabPartTag(d.Prefab, d.Part))
+				p.entity = w.NewEntity(god.PrefabPartTag(d.Prefab, d.Part))
 			} else {
-				p.entity = w.NewEntity(tag)
+				p.entity = w.NewEntity()
 			}
 			p.create = true
 			changedSet = true
@@ -101,14 +98,13 @@ func (s *Session) apply(text []byte, force bool) error {
 	var errs []error
 	for i, p := range plan {
 		old := s.objs[p.doc.ID]
-		// The class's components and any other registered ones the
-		// document or the old state has, so a removed extra component is
-		// removed from the entity too.
+		// The registered components the document or the old state has, so
+		// a removed component is removed from the entity too.
 		keys := slices.Collect(maps.Keys(p.doc.Components))
 		if !p.create {
 			keys = slices.AppendSeq(keys, maps.Keys(old.comps))
 		}
-		for _, c := range god.ObjectComponents(p.schema, slices.Values(keys)) {
+		for _, c := range god.ObjectComponents(slices.Values(keys)) {
 			raw, present := p.doc.Components[c.Key()]
 			if !present {
 				if !p.create && w.HasComp(p.entity, c.RuntimeID) {
@@ -160,9 +156,9 @@ func (s *Session) apply(text []byte, force bool) error {
 		if len(p.set) > 0 {
 			w.SetComp(p.entity, p.set...)
 		}
-		objs[p.doc.ID] = &object{id: p.doc.ID, prefab: p.doc.Prefab, part: p.doc.Part, root: rootID(p.doc), schema: p.schema, entity: p.entity, comps: p.comps}
+		objs[p.doc.ID] = &object{id: p.doc.ID, prefab: p.doc.Prefab, part: p.doc.Part, root: rootID(p.doc), entity: p.entity, comps: p.comps}
 		order[i] = p.doc.ID
-		levelObjs[i] = god.Object{SchemaMeta: p.schema.SchemaMeta, ID: p.doc.ID, Prefab: p.doc.Prefab, Part: p.doc.Part, Entity: p.entity}
+		levelObjs[i] = god.Object{ID: p.doc.ID, Prefab: p.doc.Prefab, Part: p.doc.Part, Entity: p.entity}
 	}
 	s.objs, s.order, s.doc = objs, order, slices.Clone(text)
 	s.level.SetObjects(levelObjs)
@@ -194,7 +190,7 @@ func (s *Session) encode(id, key string) (json.RawMessage, error) {
 		refs[oid] = ob.entity
 	}
 	w := s.e.World()
-	if c, ok := god.ComponentOf(o.schema, key); ok && w.HasComp(o.entity, c.RuntimeID) {
+	if c, ok := god.LookupComponent(god.SplitKey(key)); ok && w.HasComp(o.entity, c.RuntimeID) {
 		return god.EncodeComponent(w, c, w.GetComp(o.entity, c.RuntimeID), refs)
 	}
 	return nil, fmt.Errorf("editor: object %s has no component %s", id, key)

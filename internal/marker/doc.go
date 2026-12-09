@@ -5,8 +5,8 @@
 //
 // # Grammar
 //
-//	// +game:object                       a flag
-//	// +game:object:group=ui,class=Label  arguments: name=value, comma separated
+//	// +game:view                         a flag
+//	// +game:component:group=ui,name=Label  arguments: name=value, comma separated
 //	// +game:editor:min=0,max=1.5,unit=s  numbers; absent pointer fields stay nil
 //	// +game:asset:kind="sprite, big"     quoted (Go or raw) strings keep , and ;
 //	// +t:args:l=a;b;c   or   l={a, b, c} lists of scalars

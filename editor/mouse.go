@@ -389,10 +389,7 @@ func (s *Session) emitComponent(id, key string) {
 	}
 	if o.prefab == "" {
 		// A plain object's file leaves out what equals the defaults.
-		for _, c := range god.ObjectComponents(o.schema, slices.Values([]string{key})) {
-			if c.Key() != key {
-				continue
-			}
+		if c, ok := god.LookupComponent(god.SplitKey(key)); ok {
 			if pruned, err := c.Schema.Prune(raw); err == nil {
 				raw = pruned
 			}

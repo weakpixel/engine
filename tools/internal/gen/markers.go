@@ -5,7 +5,7 @@ import (
 )
 
 const (
-	markObject    = "game:object"
+	markView      = "game:view"
 	markComponent = "game:component"
 	markOptional  = "game:optional"
 	markEmbed     = "game:embed"
@@ -23,15 +23,6 @@ const (
 	markerNamespace = "game:"
 	markerPrefix    = "+" + markerNamespace
 )
-
-// objectArgs are the optional arguments of +game:object.
-type objectArgs struct {
-	Group string `marker:"group,optional"`
-	Class string `marker:"class,optional"`
-	// Base marks the class as a starting point editors offer for new
-	// objects and prefabs.
-	Base bool `marker:"base,optional"`
-}
 
 // componentArgs are the optional arguments of +game:component on a type:
 // the component's identity, and whether editors hide it. On a field the
@@ -55,6 +46,13 @@ type assetArgs struct {
 	Kind string `marker:"kind"`
 }
 
+// markOldObject is the marker views had while they were also object
+// classes of the GOD; oldObjectMsg replaces its "unknown marker" diagnostic.
+const (
+	markOldObject = "game:object"
+	oldObjectMsg  = "+game:object was renamed +game:view: object classes left the GOD, a view is code only and takes no arguments"
+)
+
 // registry holds the generator's markers.
 var registry = newRegistry()
 
@@ -65,7 +63,7 @@ func newRegistry() *marker.Registry {
 		target marker.TargetType
 		args   any
 	}{
-		{markObject, marker.DescribesType, objectArgs{}},
+		{markView, marker.DescribesType, struct{}{}},
 		{markComponent, marker.DescribesType | marker.DescribesField, componentArgs{}},
 		{markOptional, marker.DescribesField, struct{}{}},
 		{markEmbed, marker.DescribesField, struct{}{}},

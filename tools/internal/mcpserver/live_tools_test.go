@@ -28,7 +28,7 @@ func TestInspect(t *testing.T) {
 	}
 	p := newInproc(t)
 	ctx := context.Background()
-	if err := p.cl.waitReady(ctx, 5*time.Second, 0); err != nil {
+	if err := p.cl.waitReady(ctx, 5*time.Second, protocolVersion); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.cl.apply(ctx, "document", "", levelText(visualObject("a", 1, 2), visualObject("b", 30, 40))); err != nil {

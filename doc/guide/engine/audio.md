@@ -68,10 +68,10 @@ Pan is linear and keeps the center at full volume on both sides; panning only lo
 
 ## SoundEmitter
 
-`gfx.SoundEmitter` attaches a sound to an entity, and it is a Game Object component, so levels can place sounds (`gfx.SoundSource` is a `Transform` plus an emitter):
+`gfx.SoundEmitter` attaches a sound to an entity, and it is a Game Object component, so levels can place sounds (a `Transform` plus an emitter, the Sound preset):
 
 ```json
-{"class": "SoundSource", "components": {
+{"components": {
   "Transform": {"Pos": {"X": 200, "Y": 40}},
   "SoundEmitter": {"Sound": "sfx/waterfall.ogg", "Volume": 0.6, "Loop": true}}}
 ```

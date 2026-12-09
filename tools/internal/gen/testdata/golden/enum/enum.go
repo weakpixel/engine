@@ -4,7 +4,7 @@
 // the x-enum of its schema wherever encoding/json reaches it.
 package enum
 
-// +game:object
+// +game:view
 type Emitter struct {
 	// +game:component
 	Shape *Shape

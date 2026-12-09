@@ -1,6 +1,5 @@
 [
   {
-    "class": "Visual",
     "components": {
       "Sprite": {},
       "Transform": {
@@ -10,10 +9,9 @@
         }
       }
     },
-    "id": "visual-2"
+    "id": "sprite-1"
   },
   {
-    "class": "AnimatedVisual",
     "components": {
       "Animator": {},
       "Sprite": {},
@@ -24,6 +22,6 @@
         }
       }
     },
-    "id": "animatedvisual-1"
+    "id": "animatedsprite-1"
   }
 ]

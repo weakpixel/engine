@@ -58,7 +58,7 @@ func newScene(t *testing.T) *scene {
 	return s
 }
 
-const prefab = `{"objects":[{"class":"AnimatedVisual","components":{` +
+const prefab = `{"objects":[{"components":{` +
 	`"Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 	`"Sprite":{"ID":"chars/hero.aseprite.json#hero 0.aseprite","Layer":2,"Origin":{"X":0.5,"Y":0.5},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},` +
 	`"Animator":{"Clip":"chars/hero.aseprite.json#idle","Speed":2}}}]}`
@@ -80,9 +80,9 @@ func TestShaderOnLabelAndPanel(t *testing.T) {
 	s := newScene(t)
 	transform := `"Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},`
 	doc := `{"objects":[` +
-		`{"class":"Text","components":{` + transform +
+		`{"components":{` + transform +
 		`"Label":{"Text":"hi","Layer":0,"Color":"#00000000","Shader":"fx/flash.kage","Params":[1,0,0,0]}}},` +
-		`{"class":"Panel","components":{` + transform +
+		`{"components":{` + transform +
 		`"NineSlice":{"Insets":{"Left":0,"Top":0,"Right":0,"Bottom":0},"Size":{"X":0,"Y":0},"Layer":0,` +
 		`"Origin":{"X":0,"Y":0},"Tint":"#00000000","Blend":0,"Tile":false,"Hidden":false,"Shader":"fx/flash.kage","Params":[0,1,0,0]}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
@@ -245,7 +245,7 @@ func TestSetScope(t *testing.T) {
 // TestTextFontKey checks that Label.Font round-trips as a "font" asset key.
 func TestTextFontKey(t *testing.T) {
 	s := newScene(t)
-	doc := `{"objects":[{"class":"Text","components":{` +
+	doc := `{"objects":[{"components":{` +
 		`"Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 		`"Label":{"Text":"hi","Font":"fonts/ui.json","Layer":1,"Color":"#00000000"}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
@@ -268,7 +268,7 @@ func TestTextFontKey(t *testing.T) {
 // asset key and that its runtime fields stay out of the data.
 func TestSoundSourceKeys(t *testing.T) {
 	s := newScene(t)
-	doc := `{"objects":[{"class":"SoundSource","components":{` +
+	doc := `{"objects":[{"components":{` +
 		`"Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 		`"SoundEmitter":{"Sound":"sfx/waterfall.ogg","Volume":0.5,"Bus":0,"Loop":true}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
@@ -298,7 +298,7 @@ func TestSoundSourceKeys(t *testing.T) {
 // "effect" asset key and that its runtime fields stay out of the data.
 func TestParticlesEffectKey(t *testing.T) {
 	s := newScene(t)
-	doc := `{"objects":[{"class":"ParticleSource","components":{` +
+	doc := `{"objects":[{"components":{` +
 		`"Transform":{"Pos":{"X":4,"Y":5},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 		`"ParticleEmitter":{"Effect":"fx/sparks.fx.json","Layer":3,"Stop":false,"Seed":9}}}]}`
 	objs, err := god.Deserialize(s.world, strings.NewReader(doc))
@@ -354,29 +354,26 @@ type spawner struct {
 }
 
 var registerSpawner = sync.OnceFunc(func() {
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "t", Class: "Spawner"},
-		Components: []god.Component{{
-			Group:     "t",
-			Name:      "Spawner",
-			RuntimeID: ecs.RegisterComp[spawner](),
-			Decode:    god.DecodeFunc[spawner](),
-			Schema: &god.TypeSchema{
-				Type: "object",
-				Properties: map[string]*god.TypeSchema{
-					"Prefab": {Type: "string", Format: "asset", XAsset: prefabs.AssetKind},
-					"Every":  {Type: "integer"},
-				},
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "t",
+		Name:      "Spawner",
+		RuntimeID: ecs.RegisterComp[spawner](),
+		Decode:    god.DecodeFunc[spawner](),
+		Schema: &god.TypeSchema{
+			Type: "object",
+			Properties: map[string]*god.TypeSchema{
+				"Prefab": {Type: "string", Format: "asset", XAsset: prefabs.AssetKind},
+				"Every":  {Type: "integer"},
 			},
-		}},
+		},
 	})
 })
 
 const (
 	goblinKey    = "prefabs/goblin.prefab.json"
-	spawnerLevel = `{"objects":[{"group":"t","class":"Spawner","components":{"t.Spawner":` +
+	spawnerLevel = `{"objects":[{"components":{"t.Spawner":` +
 		`{"Prefab":"` + goblinKey + `","Every":3}}}]}`
-	goblinPrefab = `{"objects":[{"class":"Visual","components":{` +
+	goblinPrefab = `{"objects":[{"components":{` +
 		`"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 		`"Sprite":{"ID":"chars/hero.png","Layer":1,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 )
@@ -438,7 +435,7 @@ func TestPrefabKind(t *testing.T) {
 	}
 
 	// Round trip: the key is written back.
-	out, err := god.SerializeComponents(s.world, "t", "Spawner", objs[0].Entity)
+	out, err := god.SerializeComponents(s.world, objs[0].Entity)
 	if err != nil || !strings.Contains(string(out), `"Prefab":"`+goblinKey+`"`) {
 		t.Fatalf("SerializeComponents = %s, %v", out, err)
 	}
@@ -449,7 +446,7 @@ func TestPrefabKind(t *testing.T) {
 	if n := store.Generic().Len(); n != 0 {
 		t.Fatalf("%d prefabs left after releasing the level scope", n)
 	}
-	if _, err := god.SerializeComponents(s.world, "t", "Spawner", objs[0].Entity); err == nil ||
+	if _, err := god.SerializeComponents(s.world, objs[0].Entity); err == nil ||
 		!strings.Contains(err.Error(), "stale prefab handle") {
 		t.Fatalf("stale handle: %v", err)
 	}

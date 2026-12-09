@@ -37,12 +37,12 @@ Use a session on the game goroutine only. Open it once the engine exists, for ex
 
 `Apply` compares the new document with the last applied one, object by object:
 
-- an id that is new, or whose object key changed, gets a new entity;
+- an id that is new, or whose prefab or part changed, gets a new entity;
 - an id that is gone is deleted;
-- a component is set only if its JSON changed (whitespace does not count), and removed if an optional component disappeared;
+- a component is set only if its JSON changed (whitespace does not count), and removed if it disappeared;
 - when objects were created or deleted, components with entity references are decoded again, so references follow the current entities.
 
-The whole document is checked first (JSON shape, ids, schemas, every changed component through `types.DecodeComponent`). On any problem nothing changes and the errors come back joined, each naming the object, for example `objects[0] (a): Transform: ...`. Asset keys resolve in the level's asset scope.
+The whole document is checked first (JSON shape, ids, no `class` or `group`, every component against its schema, every changed component through `types.DecodeComponent`). On any problem nothing changes and the errors come back joined, each naming the object, for example `objects[0]: component Transform: ...`. Asset keys resolve in the level's asset scope.
 
 ### Prefab instances
 

@@ -12,7 +12,7 @@ The specs are [the Game Object API](../../../doc/guide/god/api-game-object.md) a
 ```
 main.go             run -> generate (no filesystem writes) -> write outputs
 load.go             load target/dependency packages; hide old generated Go through an overlay
-markers.go, parse.go define markers and flatten embedded objects
+markers.go, parse.go define markers and flatten embedded views
 validate.go         collect and sort source-positioned diagnostics
 schema.go, render.go build GOD schemas and typed template data
 generator.go.tpl    emit zz__gen.go; render GOD JSON to <specs>/<group>.god.json
@@ -20,13 +20,13 @@ generator.go.tpl    emit zz__gen.go; render GOD JSON to <specs>/<group>.god.json
 wpix doc       merge GOD files; Markdown, HTML and --format god output
 ```
 
-`generate(dir, patterns)` is the testable, side-effect-free boundary. Preserve declaration order in GOD component lists and deterministic sorted field order in template data. Objects with 1..16 required components use `ecs.ViewN`; zero or more than 16 use `World.Query(ids...)` and `[]any`. Optional fields use low-level `World` methods. Generated IDs include foreign package aliases (for example, `CID_ExtHitbox`).
+`generate(dir, patterns)` is the testable, side-effect-free boundary. Views (`+game:view`) are code only: the GOD has components, features and presets, never views or classes. Keep deterministic sorted field order in template data. Views with 1..16 required components use `ecs.ViewN`; zero or more than 16 use `World.Query(ids...)` and `[]any`. Optional fields use low-level `World` methods. Generated IDs include foreign package aliases (for example, `CID_ExtHitbox`).
 
 ## Contract with ecs
 
 The template may use only exported API of the `github.com/weakpixel/ecs` module ([guide](https://github.com/weakpixel/ecs/blob/main/doc/README.md)), so generated code compiles from other modules (`extmod`). `ViewN` values share state when copied; in-place writes and no-op removals must not bump the revision. Untyped iteration uses `World.Query(ids...)`; `World.Query()` with no IDs matches every entity. There is no `Selector` type.
 
-Keep the generated view accessor (`<Object>View` / `New<Object>View`) distinct from `god.Schema`, which describes a JSON object schema. The API guide owns the generated method and behavior contract. When a template change affects output, regenerate it and test the generator and consumers; if an ECS API used by the template changes, that change merges in `weakpixel/ecs` first and the engine PR that bumps the module version updates the template.
+The generated view accessor (`<Object>View` / `New<Object>View`) exists only in Go; documents name components, not views. The API guide owns the generated method and behavior contract. When a template change affects output, regenerate it and test the generator and consumers; if an ECS API used by the template changes, that change merges in `weakpixel/ecs` first and the engine PR that bumps the module version updates the template.
 
 ## Changing a marker or rule
 

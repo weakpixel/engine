@@ -436,10 +436,10 @@ func readLine(r *bufio.Reader) ([]byte, error) {
 // transform and a sprite plus the armor), which no package registers.
 const hostGOD = `{"version":0,"components":[{"group":"host","name":"Armor","schema":{"type":"object",
 "properties":{"Value":{"type":"integer"}},"required":["Value"]}}],
-"objects":[{"group":"host","class":"Knight","components":[
+"objects":[{"components":[
 {"component":"Transform"},{"component":"Sprite"},{"component":"host.Armor"}]}]}`
 
-const knightDoc = `{"objects":[{"id":"k","group":"host","class":"Knight","components":{
+const knightDoc = `{"objects":[{"id":"k","components":{
 "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
 "Sprite":{"Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},
 "host.Armor":{"Value":3}}}]}`
@@ -512,10 +512,10 @@ const coinGOD = `{"version":0,"components":[
 {"name":"Transform","schema":{"type":"object"}},
 {"name":"Sprite","schema":{"type":"object"}},
 {"name":"HostPickup","schema":{"type":"object","properties":{"Value":{"type":"integer"}}}}],
-"objects":[{"class":"HostCoin","components":[
+"objects":[{"components":[
 {"component":"Transform"},{"component":"Sprite"},{"component":"HostPickup"}]}]}`
 
-const coinDoc = `{"objects":[{"id":"c","class":"HostCoin","components":{
+const coinDoc = `{"objects":[{"id":"c","components":{
 "Transform":{},"Sprite":{},"HostPickup":{"Value":3}}}]}`
 
 // TestPrefabGameUngroupedGOD: the prefab stage knows a game's ungrouped

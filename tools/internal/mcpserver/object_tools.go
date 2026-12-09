@@ -53,46 +53,65 @@ func number(f float64) json.Number { return json.Number(strconv.FormatFloat(f, '
 // point is a position as the document writes it.
 func point(x, y float64) map[string]any { return map[string]any{"X": number(x), "Y": number(y)} }
 
-// newClassObject builds the document JSON of a new object of the GOD type s:
-// every required component at its initial value, the Transform at (x, y)
-// and, when layer is set, that Layer in each drawn component. It matches
-// what the editor's bridge writes for a created object.
-func (t *tools) newClassObject(g *godData, s *god.Schema, id string, x, y float64, layer *int) (json.RawMessage, error) {
-	comps := map[string]json.RawMessage{}
-	for _, c := range s.Components {
-		if c.Optional {
+// presetComponents returns the components of a new object made from preset
+// p (nil for none): a Transform, then the preset's features and components
+// ([god.FeatureCatalog.Apply]).
+func presetComponents(g *godData, p *god.Preset) (map[string]json.RawMessage, error) {
+	comps := map[string]json.RawMessage{transformKey: json.RawMessage(`{}`)}
+	if p == nil {
+		return comps, nil
+	}
+	return g.catalog().Apply(comps, *p)
+}
+
+// newObject builds the document JSON of a new object made from preset p
+// (nil for none): the preset's components ([presetComponents]) with the
+// Transform at (x, y) and, when layer is set, that Layer in each drawn
+// component. It matches what the editor's bridge writes for a created
+// object.
+func (t *tools) newObject(g *godData, p *god.Preset, id string, x, y float64, layer *int) (json.RawMessage, error) {
+	comps, err := presetComponents(g, p)
+	if err != nil {
+		return nil, err
+	}
+	for k, raw := range comps {
+		comp := g.compByKey[k]
+		if comp == nil {
+			return nil, fmt.Errorf("component %s is not in the GOD", k)
+		}
+		if k != transformKey && (layer == nil || !slices.Contains(layerKeys, k)) {
 			continue
 		}
-		comp := g.compByKey[c.Key()]
-		if comp == nil {
-			return nil, fmt.Errorf("component %s of %s is not in the GOD", c.Key(), s.Key())
+		v, err := decodeJSON(raw)
+		if err != nil {
+			return nil, err
 		}
-		raw := comp.Schema.InitialValue()
-		if c.Key() == transformKey || (layer != nil && slices.Contains(layerKeys, c.Key())) {
-			v, err := decodeJSON(raw)
-			if err != nil {
-				return nil, err
-			}
-			if c.Key() == transformKey {
-				v, err = setIn(v, []any{"Pos"}, point(x, y))
-			} else {
-				v, err = setIn(v, []any{"Layer"}, json.Number(strconv.Itoa(*layer)))
-			}
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", c.Key(), err)
-			}
-			if raw, err = marshalJSON(v); err != nil {
-				return nil, err
-			}
+		if k == transformKey {
+			v, err = setIn(v, []any{"Pos"}, point(x, y))
+		} else {
+			v, err = setIn(v, []any{"Layer"}, json.Number(strconv.Itoa(*layer)))
 		}
-		comps[c.Key()] = prune(comp.Schema, raw)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", k, err)
+		}
+		if raw, err = marshalJSON(v); err != nil {
+			return nil, err
+		}
+		comps[k] = prune(comp.Schema, raw)
 	}
 	return marshalJSON(struct {
 		ID         string                     `json:"id"`
-		Group      string                     `json:"group,omitempty"`
-		Class      string                     `json:"class"`
 		Components map[string]json.RawMessage `json:"components"`
-	}{id, s.Group, s.Class, comps})
+	}{id, comps})
+}
+
+// newObjectID is the id base of an object made from preset p: its name,
+// else "object".
+func newObjectID(p *god.Preset) string {
+	if p == nil {
+		return "object"
+	}
+	return p.Name
 }
 
 // newInstance builds the document JSON of an instance of the prefab key at
@@ -170,7 +189,7 @@ func sameJSON(a, b any) bool {
 
 type placeArgs struct {
 	Path   string   `json:"path"`
-	Class  string   `json:"class"`
+	Preset string   `json:"preset"`
 	Prefab string   `json:"prefab"`
 	X      *float64 `json:"x"`
 	Y      *float64 `json:"y"`
@@ -180,8 +199,8 @@ type placeArgs struct {
 }
 
 func (t *tools) placeObject(_ context.Context, a placeArgs) (any, error) {
-	if (a.Class == "") == (a.Prefab == "") {
-		return nil, errors.New(`give "class" (an object type such as demo.Crate) or "prefab" (a *.prefab.json key), not both`)
+	if a.Preset != "" && a.Prefab != "" {
+		return nil, errors.New(`give "preset" (such as demo.Crate) or "prefab" (a *.prefab.json key), not both`)
 	}
 	if a.X == nil || a.Y == nil {
 		return nil, errors.New(`"x" and "y" are required`)
@@ -190,14 +209,10 @@ func (t *tools) placeObject(_ context.Context, a placeArgs) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var s *god.Schema
-	if a.Class != "" {
-		if s = g.objByKey[a.Class]; s == nil {
-			var keys []string
-			for _, o := range g.objects {
-				keys = append(keys, o.Key())
-			}
-			return nil, unknownKey("object type", a.Class, keys)
+	var p *god.Preset
+	if a.Preset != "" {
+		if p, err = g.preset(a.Preset); err != nil {
+			return nil, err
 		}
 	}
 	var newID string
@@ -207,16 +222,16 @@ func (t *tools) placeObject(_ context.Context, a placeArgs) (any, error) {
 		switch {
 		case id != "" && used[id]:
 			return nil, fmt.Errorf("id %q is already used in the document", id)
-		case id == "" && s != nil:
-			id = freshID(s.Class, used)
-		case id == "":
+		case id == "" && a.Prefab != "":
 			id = freshID(strings.TrimSuffix(path.Base(a.Prefab), ".prefab.json"), used)
+		case id == "":
+			id = freshID(newObjectID(p), used)
 		}
 		newID = id
 		var obj json.RawMessage
 		var err error
-		if s != nil {
-			obj, err = t.newClassObject(g, s, id, *a.X, *a.Y, a.Layer)
+		if a.Prefab == "" {
+			obj, err = t.newObject(g, p, id, *a.X, *a.Y, a.Layer)
 		} else {
 			if library.KindOf(a.Prefab) != library.KindPrefab {
 				return nil, fmt.Errorf("prefab %q is not a *.prefab.json key", a.Prefab)
@@ -287,13 +302,13 @@ func referencesTo(g *godData, doc *document, i int) []string {
 func (t *tools) objectEditTools() []*mcp.Tool {
 	return []*mcp.Tool{
 		tool("place_object", "Place an object",
-			"Adds an object at the end of the document's objects: an object type (class, Class or group.Class) with every required component at "+
-				"its initial value and Transform at (x, y), or an instance of a prefab that overrides only the position. The id is "+
-				"<class or prefab name>-<n> unless given. layer, when given, is written into the drawn components (the editor's default "+
+			"Adds an object at the end of the document's objects: a Transform at (x, y) with the components of a preset when one is "+
+				"given (its features turned on, then its start values), or an instance of a prefab that overrides only the position. "+
+				"The id is <preset or prefab name, else object>-<n> unless given. layer, when given, is written into the drawn components (the editor's default "+
 				"layer from a Tiled backdrop is not applied here). Writes the document's file.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":   mcp.String("asset key of the document"),
-				"class":  mcp.String("object type key, e.g. demo.Crate (list_object_types)"),
+				"preset": mcp.String("preset key, e.g. demo.Crate (list_presets); none for an object with only a Transform"),
 				"prefab": mcp.String("asset key of a prefab to instantiate (list_assets kind prefab)"),
 				"x":      mcp.Number("world x of the object"),
 				"y":      mcp.Number("world y of the object"),

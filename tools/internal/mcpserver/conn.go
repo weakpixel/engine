@@ -39,8 +39,6 @@ var errGameGone = errors.New("the game has exited or the connection to it closed
 // objectInfo is one object of the level (bridge.ObjectInfo).
 type objectInfo struct {
 	ID     string `json:"id"`
-	Group  string `json:"group,omitempty"`
-	Class  string `json:"class"`
 	Prefab string `json:"prefab,omitempty"`
 }
 

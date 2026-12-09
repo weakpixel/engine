@@ -35,7 +35,7 @@ The engine's command-line tools run as `go tool wpix <command>` at the engine ve
 | `editor.go` | The editor build (`-tags editor`) that the VSCode extension runs |
 | `main_test.go`, `editor_test.go` | Run the game, and the editor build, without a window: the player walks, the editor opens the level |
 | `game/game.go` | Settings, input actions, `AddSystems` and the first level |
-| `game/components.go` | The `PlayerControl` component and the `Player` Game Object |
+| `game/components.go` | The `PlayerControl` component and the `Player` view |
 | `game/player-system.go` | Moves the player by the move action |
 | `assets/` | The [asset library](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#the-layout): `global/` loads at start, every other folder is a package (`start/` holds the first level) |
 | `assets/.assetignore` | Files in `assets/` the game does not ship ([`.gitignore` syntax](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#ignoring-files)) |

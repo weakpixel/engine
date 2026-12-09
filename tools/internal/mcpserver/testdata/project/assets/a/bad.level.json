@@ -2,8 +2,6 @@
   "objects": [
     {
       "id": "x",
-      "group": "demo",
-      "class": "Crate",
       "components": {
         "demo.Health": {"HP": -1, "Kind": 7},
         "demo.Nope": {}

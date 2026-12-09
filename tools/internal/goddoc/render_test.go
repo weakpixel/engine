@@ -121,15 +121,14 @@ func TestMarkdownContent(t *testing.T) {
 	md := renderMarkdown(loadSample(t))
 	for _, want := range []string{
 		"# Sample\n",
-		"| [game.Transform](#gametransform) | `Transform` | embedded (Common.Base) | Where the hero is. |",
-		"| [game.Weapon](#gameweapon) | `Weapon` | optional | The weapon the hero carries, if any. |",
-		"| [game.Companion](#gamecompanion) | `Companion` | readonly |  |",
+		"- [game.Transform](#gametransform)",
 		"### game.Transform\n",
 		"Go type: `example.com/game.Transform`",
-		"_No object uses it yet._",                            // game.Score
-		`Horizontal \| position.`,                             // pipe escaped in a cell
-		"Health is hit points.\n\nIt never drops below zero.", // multi-line doc stays a paragraph
-		"- [game.Boss](#gameboss) — embedded (Common)",
+		"_Internal: run-time state editors hide; only features add it._", // game.Score
+		"**Features:** game.Armed",                                       // game.Weapon
+		`Horizontal \| position.`,                                        // pipe escaped in a cell
+		"Health is hit points.\n\nIt never drops below zero.",            // multi-line doc stays a paragraph
+		"## Features", "### game.Armed", "## Presets", "### game.Soldier",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("Markdown lacks %q", want)
@@ -156,17 +155,11 @@ func TestMarkdownSplit(t *testing.T) {
 		names = append(names, n)
 	}
 	slices.Sort(names)
-	if want := []string{"components.md", "group-ext.md", "group-game.md", "index.md", "objects.md"}; !slices.Equal(names, want) {
+	if want := []string{"components.md", "features.md", "index.md"}; !slices.Equal(names, want) {
 		t.Fatalf("files = %v, want %v", names, want)
 	}
-	if !strings.Contains(files["index.md"], "[Hero](group-game.md#gamehero)") {
-		t.Errorf("index lacks a cross-file object link:\n%s", files["index.md"])
-	}
-	if !strings.Contains(files["group-game.md"], "[game.Transform](components.md#gametransform)") {
-		t.Errorf("group file lacks a component link:\n%s", files["group-game.md"])
-	}
-	if strings.Contains(files["group-game.md"], "ext.Thing") {
-		t.Error("group file contains another group's object")
+	if !strings.Contains(files["index.md"], "[game.Transform](components.md#gametransform)") {
+		t.Errorf("index lacks a cross-file component link:\n%s", files["index.md"])
 	}
 }
 
@@ -177,17 +170,15 @@ func TestHTMLContent(t *testing.T) {
 	}
 	html := b.String()
 	for _, want := range []string{
-		`<span class="badge embedded">embedded (Common.Base)</span>`,
-		`id="obj-game-Hero"`,
 		`id="comp-game-Transform"`,
 		`href="#comp-game-Health"`,
-		`<em>no object yet</em>`,
+		`Features: game.Armed`,
+		`<em>Internal: run-time state editors hide; only features add it.</em>`,
 		`id="tab-components"`,
 		`id="theme"`,
 		`:root[data-theme="dark"]`,
 		`:root:not([data-theme="light"])`,
 		`localStorage.getItem("god-doc-theme")`,
-		"Stores the hero&#39;s health.",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("HTML lacks %q", want)

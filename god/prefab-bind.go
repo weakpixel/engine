@@ -24,8 +24,7 @@ type BoundPrefab struct {
 	// (not its tags); refTypes[i] the type of parts[0].refs[i].
 	types    []reflect.Type
 	refTypes []reflect.Type
-	// allowed are the Go types of every component of the root and its
-	// class, for overrides the prefab lacks. Spawn adds other registered
+	// allowed are the Go types of every component of the root. Spawn adds other registered
 	// types the first time it sees them, so an override of such a type
 	// allocates only once.
 	allowed map[reflect.Type]bool
@@ -38,7 +37,7 @@ type BoundPrefab struct {
 // boundPart is one decoded object of a prefab.
 type boundPart struct {
 	// values holds the decoded components without entity references, then
-	// the ObjectClass and PrefabInstance tags.
+	// the PrefabInstance tag.
 	values []any
 	// refs are the components with entity references; they can only be
 	// set once all entities of the spawn exist.
@@ -48,7 +47,7 @@ type boundPart struct {
 // boundRef is a component of a part that references other objects of the
 // prefab.
 type boundRef struct {
-	c   Component
+	c   ComponentSchema
 	t   reflect.Type
 	raw json.RawMessage
 	// fixed is set when every reference sits at a fixed position of the Go
@@ -95,7 +94,7 @@ func (p *Prefab) Bind(world *ecs.World, assets AssetResolver) (*BoundPrefab, err
 		return nil, fmt.Errorf("prefab %q: %w", p.key, err)
 	}
 	for i := range p.parts {
-		b.parts[i].values = append(b.parts[i].values, mustClassTag(p.parts[i].schema.SchemaMeta), prefabPartTag(p.key, partName(p, i)))
+		b.parts[i].values = append(b.parts[i].values, prefabPartTag(p.key, partName(p, i)))
 	}
 	b.skip = make([]bool, len(b.parts[0].refs))
 	return b, nil
@@ -154,7 +153,7 @@ func (b *BoundPrefab) bindPart(i int, part prefabPart) error {
 
 // bindRef decodes a component with entity references once, with
 // placeholder entities, and finds out where they sit.
-func (b *BoundPrefab) bindRef(c Component, t reflect.Type, raw json.RawMessage) (boundRef, error) {
+func (b *BoundPrefab) bindRef(c ComponentSchema, t reflect.Type, raw json.RawMessage) (boundRef, error) {
 	r := boundRef{c: c, t: t, raw: raw}
 	v, err := decodeComponent(b.assets, c, raw, placeholderRefs{b.prefab.index})
 	if err != nil {

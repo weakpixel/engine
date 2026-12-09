@@ -20,7 +20,7 @@ Each tick, in the `anim` stage after the `AnimationSystem`, the system moves the
 
 ## The component
 
-`ParticleEmitter` is a [Game Object component](game-objects.md); `ParticleSource` is the object class that holds a `Transform` and a `ParticleEmitter`, so a level can place a bare effect. Dropping a `*.fx.json` file on a level creates one. The component holds what differs per placed instance, and nothing else:
+`ParticleEmitter` is a [Game Object component](game-objects.md); a `Transform` and a `ParticleEmitter` are all a level needs to place a bare effect (the Particles preset). Dropping a `*.fx.json` file on a level creates one. The component holds what differs per placed instance, and nothing else:
 
 | Field | Meaning | Zero means |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ Both apply at spawn only. A live particle keeps its direction and size when the 
 
 ## Authoring
 
-`wpix-editor <file>.fx.json` makes and edits effect files (a file that does not exist yet starts from the default effect) with presets, pickers and a live preview ([the fx tool](editor.md#the-fx-tool)); in VSCode a `*.fx.json` opens it on a double click. A file is also easy to write by hand. Place an effect in a level by dropping the file on it or by adding a `ParticleSource` with a `ParticleEmitter`; the example places `ambient-embers.fx.json` in `assets/world-1/level-1.level.json`. Effects of a game live in `global/fx/` (or the package of the level that uses them): an effect nothing references is an entry of its [asset library](asset-library.md) package, and its image and shader are loaded with it.
+`wpix-editor <file>.fx.json` makes and edits effect files (a file that does not exist yet starts from the default effect) with presets, pickers and a live preview ([the fx tool](editor.md#the-fx-tool)); in VSCode a `*.fx.json` opens it on a double click. A file is also easy to write by hand. Place an effect in a level by dropping the file on it or by giving an object a `Transform` and a `ParticleEmitter` (the Particles preset). Effects of a game live in `global/fx/` (or the package of the level that uses them): an effect nothing references is an entry of its [asset library](asset-library.md) package, and its image and shader are loaded with it.
 
 ## Performance
 

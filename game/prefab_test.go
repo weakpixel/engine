@@ -14,7 +14,7 @@ import (
 	"github.com/weakpixel/engine/render"
 )
 
-const boxPrefab = `{"objects":[{"class":"Visual","components":{` +
+const boxPrefab = `{"objects":[{"components":{` +
 	`"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 	`"Sprite":{"ID":"t.png","Layer":2,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 

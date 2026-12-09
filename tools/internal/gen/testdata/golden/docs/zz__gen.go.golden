@@ -43,50 +43,6 @@ func init() {
 		Schema:    s2,
 		Decode:    god.DecodeFunc[Transform](),
 	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "docs", Class: "Common"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/docs.Common",
-		Components: []god.Component{
-			{
-				Group:     "docs",
-				Name:      "Transform",
-				Field:     "Transform",
-				RuntimeID: CID_Transform,
-				Schema:    s2,
-				Decode:    god.DecodeFunc[Transform](),
-			},
-		},
-	})
-	god.RegisterSchema(god.Schema{
-		SchemaMeta: god.SchemaMeta{Group: "docs", Class: "Hero"},
-		GoType:     "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/docs.Hero",
-		Components: []god.Component{
-			{
-				Group:     "docs",
-				Name:      "Transform",
-				Field:     "Transform",
-				RuntimeID: CID_Transform,
-				Schema:    s2,
-				Decode:    god.DecodeFunc[Transform](),
-			},
-			{
-				Group:     "docs",
-				Name:      "Health",
-				Field:     "Health",
-				RuntimeID: CID_Health,
-				Schema:    s0,
-				Decode:    god.DecodeFunc[Health](),
-			},
-			{
-				Group:     "docs",
-				Name:      "Plain",
-				Field:     "Plain",
-				RuntimeID: CID_Plain,
-				Schema:    s1,
-				Decode:    god.DecodeFunc[Plain](),
-			},
-		},
-	})
 }
 
 // NewCommonView returns a CommonView bound to world. Create it once

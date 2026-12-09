@@ -27,8 +27,8 @@ type Options struct {
 
 // instructions tell the model how the tools fit together.
 const instructions = "Tools for a weakpixel game project. Start with project_info. " +
-	"list_components and list_object_types show the game's Game Object Definition (GOD); describe_component " +
-	"and describe_object_type give one entry's schema. list_documents lists levels (*.level.json) and prefabs " +
+	"list_components and list_presets show the game's Game Object Definition (GOD); describe_component " +
+	"gives one component's schema. An object is the set of components it holds. list_documents lists levels (*.level.json) and prefabs " +
 	"(*.prefab.json); read_document returns a document with its problems and a sha, get_object one object. " +
 	"Paths are asset keys, relative to the asset root (forest/forest.level.json). " +
 	"A component's JSON leaves out every field that equals its default (the schema's default, else zero); " +

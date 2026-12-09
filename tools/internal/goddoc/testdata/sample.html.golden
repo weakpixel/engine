@@ -38,11 +38,6 @@ nav input { width: 100%; padding: 6px 8px; margin-bottom: 12px; color: inherit; 
 .theme { display: none; float: right; padding: 2px 8px; cursor: pointer; color: inherit; background: var(--bg);
   border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
 .js .theme { display: block; }
-.tabs { display: none; gap: 4px; margin-bottom: 8px; }
-.js .tabs { display: flex; }
-.tabs button { flex: 1; padding: 4px; cursor: pointer; color: inherit; background: var(--bg);
-  border: 1px solid var(--border); border-radius: 6px; }
-.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 nav h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: 16px 0 4px; }
 nav ul { list-style: none; margin: 0; padding: 0; }
 nav li { padding: 1px 0; }
@@ -79,29 +74,7 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 <nav>
 <button type="button" class="theme" id="theme" aria-label="Switch between light and dark mode"></button>
 <h1>Sample</h1>
-<input type="search" id="filter" placeholder="Filter objects and components" aria-label="Filter">
-<div class="tabs" role="tablist">
-<button type="button" role="tab" data-tab="objects" aria-selected="true">Objects</button>
-<button type="button" role="tab" data-tab="components" aria-selected="false">Components</button>
-</div>
-<div id="tab-objects">
-<h2>Objects</h2>
-<ul>
-<li>no group
-<ul>
-<li data-filter="Crate"><a href="#obj-Crate">Crate</a></li>
-</ul></li>
-<li>ext
-<ul>
-<li data-filter="ext.Thing"><a href="#obj-ext-Thing">Thing</a></li>
-</ul></li>
-<li>game
-<ul>
-<li data-filter="game.Boss"><a href="#obj-game-Boss">Boss</a></li>
-<li data-filter="game.Hero"><a href="#obj-game-Hero">Hero</a></li>
-</ul></li>
-</ul>
-</div>
+<input type="search" id="filter" placeholder="Filter components" aria-label="Filter">
 <div id="tab-components">
 <h2>Components</h2>
 <ul>
@@ -117,80 +90,17 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </div>
 </nav>
 <main>
-<h2 class="part">Objects</h2>
-<section id="obj-Crate" data-filter="Crate">
-<h3>Crate</h3>
-<p>Crate is an object without a group.</p>
-<table>
-<thead><tr><th>Component</th><th>Field</th><th>Flags</th><th>Description</th></tr></thead>
-<tbody>
-<tr><td><a href="#comp-Marker">Marker</a></td><td><code>Marker</code></td>
-<td></td>
-<td></td></tr>
-</tbody>
-</table>
-</section>
-<section id="obj-ext-Thing" data-filter="ext.Thing">
-<h3>ext.Thing</h3>
-<p>Thing has its own Transform.</p>
-<table>
-<thead><tr><th>Component</th><th>Field</th><th>Flags</th><th>Description</th></tr></thead>
-<tbody>
-<tr><td><a href="#comp-ext-Transform">ext.Transform</a></td><td><code>Transform</code></td>
-<td></td>
-<td></td></tr>
-<tr><td><a href="#comp-ext-Stamp">ext.Stamp</a></td><td><code>Stamp</code></td>
-<td></td>
-<td></td></tr>
-</tbody>
-</table>
-</section>
-<section id="obj-game-Boss" data-filter="game.Boss">
-<h3>game.Boss</h3>
-<table>
-<thead><tr><th>Component</th><th>Field</th><th>Flags</th><th>Description</th></tr></thead>
-<tbody>
-<tr><td><a href="#comp-game-Transform">game.Transform</a></td><td><code>Transform</code></td>
-<td><span class="badge embedded">embedded (Common)</span></td>
-<td></td></tr>
-</tbody>
-</table>
-</section>
-<section id="obj-game-Hero" data-filter="game.Hero">
-<h3>game.Hero</h3>
-<p>Hero is the player character.</p>
-<p>It can carry a weapon.</p>
-<table>
-<thead><tr><th>Component</th><th>Field</th><th>Flags</th><th>Description</th></tr></thead>
-<tbody>
-<tr><td><a href="#comp-game-Transform">game.Transform</a></td><td><code>Transform</code></td>
-<td><span class="badge embedded">embedded (Common.Base)</span></td>
-<td>Where the hero is.</td></tr>
-<tr><td><a href="#comp-game-Health">game.Health</a></td><td><code>Health</code></td>
-<td></td>
-<td>Stores the hero&#39;s health.</td></tr>
-<tr><td><a href="#comp-game-Companion">game.Companion</a></td><td><code>Companion</code></td>
-<td><span class="badge">readonly</span></td>
-<td></td></tr>
-<tr><td><a href="#comp-game-Weapon">game.Weapon</a></td><td><code>Weapon</code></td>
-<td><span class="badge">optional</span></td>
-<td>The weapon the hero carries, if any.</td></tr>
-</tbody>
-</table>
-</section>
 <h2 class="part">Components</h2>
 <section id="comp-Marker" data-filter="Marker">
 <h3>Marker</h3>
 <p>Marker is a component without a group.</p>
 <p>Go type: <code>example.com/sample/game.Marker</code></p>
 <p>Type: <code>time.Time</code></p>
-<p class="used">Used by: <a href="#obj-Crate">Crate</a></p>
 </section>
 <section id="comp-ext-Stamp" data-filter="ext.Stamp">
 <h3>ext.Stamp</h3>
 <p>Go type: <code>example.com/ext.Stamp</code></p>
 <p>Type: <code>time.Time</code></p>
-<p class="used">Used by: <a href="#obj-ext-Thing">ext.Thing</a></p>
 </section>
 <section id="comp-ext-Transform" data-filter="ext.Transform">
 <h3>ext.Transform</h3>
@@ -205,7 +115,6 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-ext-Thing">ext.Thing</a></p>
 </section>
 <section id="comp-game-Companion" data-filter="game.Companion">
 <h3>game.Companion</h3>
@@ -223,7 +132,6 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-game-Hero">game.Hero</a></p>
 </section>
 <section id="comp-game-Health" data-filter="game.Health">
 <h3>game.Health</h3>
@@ -240,12 +148,12 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-game-Hero">game.Hero</a></p>
 </section>
 <section id="comp-game-Score" data-filter="game.Score">
 <h3>game.Score</h3>
 <p>Score is not used by any object yet.</p>
 <p>Go type: <code>example.com/game.Score</code></p>
+<p><em>Internal: run-time state editors hide; only features add it.</em></p>
 <details open>
 <summary>Fields</summary>
 <table>
@@ -256,7 +164,6 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <em>no object yet</em></p>
 </section>
 <section id="comp-game-Transform" data-filter="game.Transform">
 <h3>game.Transform</h3>
@@ -272,7 +179,6 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-game-Boss">game.Boss</a> <span class="badge embedded">embedded (Common)</span> <a href="#obj-game-Hero">game.Hero</a> <span class="badge embedded">embedded (Common.Base)</span></p>
 </section>
 <section id="comp-game-Weapon" data-filter="game.Weapon">
 <h3>game.Weapon</h3>
@@ -288,7 +194,7 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 </tbody>
 </table>
 </details>
-<p class="used">Used by: <a href="#obj-game-Hero">game.Hero</a></p>
+<p class="used">Features: game.Armed</p>
 </section>
 </main>
 <script>
@@ -306,14 +212,6 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
   });
   query.addEventListener("change", label);
   label();
-  var tabs = document.querySelectorAll("[data-tab]");
-  function show(name) {
-    tabs.forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.tab === name)); });
-    document.getElementById("tab-objects").hidden = name !== "objects";
-    document.getElementById("tab-components").hidden = name !== "components";
-  }
-  tabs.forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.tab); }); });
-  show("objects");
   document.getElementById("filter").addEventListener("input", function (e) {
     var q = e.target.value.toLowerCase();
     document.querySelectorAll("[data-filter]").forEach(function (el) {

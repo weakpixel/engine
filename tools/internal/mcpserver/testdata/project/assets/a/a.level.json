@@ -18,8 +18,6 @@
       }
     },
     {
-      "group": "demo",
-      "class": "Crate",
       "components": {
         "Transform": {
           "Pos": {"X": 1, "Y": 2},
