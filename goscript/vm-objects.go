@@ -246,6 +246,13 @@ func getField(vm *VM, prog *Program, obj Value, id int) (Value, string) {
 			}
 			return v, ""
 		}
+		if t.Select != nil {
+			v, err := t.Select(vm, obj, prog.names[id])
+			if err != nil {
+				return Value{}, err.Error()
+			}
+			return v, ""
+		}
 		return Value{}, t.Name + " has no field " + prog.names[id]
 	case KindNil:
 		return Value{}, "field " + prog.names[id] + " of nil"

@@ -147,6 +147,9 @@ func (fs *funcState) selector(e *ast.SelectorExpr, dst int) {
 		fs.emit(abx(opLoadK, dst, fs.constIndex(funcValue(f))))
 		return
 	}
+	if t := fs.hostTypeNamed(e.X); t != nil && !fs.typeSelectable(t, e.Sel) {
+		return
+	}
 	obj, name, ok := fs.member(e)
 	if !ok {
 		return
@@ -154,6 +157,36 @@ func (fs *funcState) selector(e *ast.SelectorExpr, dst int) {
 	r := fs.reg(obj)
 	fs.setPos(e.Sel.Pos())
 	fs.emit(abc(opGetField, dst, r, fs.nameRef(name)))
+}
+
+// hostTypeNamed returns the host type x names (comp.Transform), or nil
+// when x is not a type name.
+func (fs *funcState) hostTypeNamed(x ast.Expr) *Type {
+	sel, ok := ast.Unparen(x).(*ast.SelectorExpr)
+	if !ok {
+		if id, isIdent := ast.Unparen(x).(*ast.Ident); isIdent && fs.c.env != nil && fs.lookup(id.Name) == nil {
+			return fs.c.env.types[id.Name]
+		}
+		return nil
+	}
+	if ns := fs.namespaceOf(sel); ns != "" {
+		return fs.c.env.types[ns+"."+sel.Sel.Name]
+	}
+	return nil
+}
+
+// typeSelectable reports whether T.name is allowed on the type t (see
+// Type.TypeSelect), reporting a compile error when it is not.
+func (fs *funcState) typeSelectable(t *Type, name *ast.Ident) bool {
+	if t.TypeSelect == nil {
+		fs.c.d.errorf(name.Pos(), "type %s has no field %s", t.Name, name.Name)
+		return false
+	}
+	if _, ok := t.Fields[name.Name]; !ok {
+		fs.c.d.errorf(name.Pos(), "type %s has no field %s", t.Name, name.Name)
+		return false
+	}
+	return true
 }
 
 // rk returns an RK operand for e: a constant index (from rkConst on) for a
