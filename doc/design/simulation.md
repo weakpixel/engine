@@ -64,7 +64,23 @@ Decisions:
 - **Typed lenses, one pool per lens.**
   A `Lens[C, V]` holds a getter and a lerp; each lens gets a `pool[C, V]` of value rows with swap-remove, behind a small interface so `Tweens` runs all pools in one loop.
   Per row and tick: a component lookup through a `View1[C]` the pool holds (`GetOrNil`; the generic `ecs.GetCompOrNil[C]` would look the type up on every call), the ease, the lerp, a write through the getter.
-  No strings, reflection or `unsafe`, and the value type is checked at compile time.
+  Typed lenses use no strings, reflection or `unsafe`, and the value type is checked at compile time.
+  The pool is generic over the value type only and asks its lens for the field of an entity, so typed lenses and field lenses share it; a typed lens pays one indirect call per row for it, within the benchmark noise.
+- **Field lenses for data.**
+  Scripts, and later authored tweens and keyframe tracks, name a field by data (a component and a path), which a typed lens cannot express because Go cannot instantiate a generic type at run time.
+  A `FieldLens` lives in package `tween` next to the typed lenses (decided 2026-12-10, plan 069): `internal/fieldpath` resolves the path once with reflect to a byte offset, and each access is `GetCompOrNil` by component ID plus a pointer add.
+  The row's dynamic type is compared with the resolved type on every access, so a wrong component ID panics instead of writing into another type's memory.
+  `script` uses the same resolver for its field access.
+- **Cost of a field lens** (`BenchmarkLensKinds`, best of 18 runs on a shared 4-core Xeon 2.3 GHz, 2026-12-10, runs varied by up to 50 %):
+
+  | Work | Typed lens | Field lens |
+  | --- | --- | --- |
+  | One tick of 10,000 `Vec2` tweens | 225 µs | 241 µs |
+  | One tick of 10,000 `float32` tweens | 128 µs | 154 µs |
+  | Start, options, `Complete` of one tween | 102 ns | 104 ns |
+
+  Both allocate nothing per tick and per start (`TestLensKindsNoAllocs`).
+  The difference per row is the component lookup by ID and the type check, a few nanoseconds; it shows more on cheap `float32` rows than on `Vec2` rows.
   Lens ids are process-wide, so a `Tweens` finds a pool by slice index; `Param(i)` returns prebuilt lenses.
 - **Generational IDs.**
   An `ID` indexes a slot table that points to (pool, row); swap-remove updates the slot of the row it moves.
@@ -85,6 +101,7 @@ Decisions:
   Tweens advance by the game clock's delta, unscaled ones by the real tick ([time.md](time.md)).
 
 Not built: authoring components and edit-mode preview, saving running tweens, lenses over resources (the camera), keyframe tracks and path following.
+Field lenses are the base for the first two and for keyframe tracks.
 
 ## Hierarchy
 

@@ -257,10 +257,34 @@ func Update(self, dt) {
 | `math` | `Lerp`, `InvLerp`, `Clamp`, `Abs`, `Min`, `Max`, `Sqrt`, `Pow`, `Sin`, `Cos`, `Atan2`, `Floor`, `Ceil`, `Round`, `Sign`, `Deg`, `Rad` on floats; `LerpVec(a, b, t)` and `FromAngle(a)` on `Vec2`; the easings `EaseLinear`, `EaseInQuad` to `EaseOutBounce` of [math](math.md); the constant `math.Pi`; `Seed(n)`, `Rand()`, `RandRange(lo, hi)` and `RandInt(lo, hi)` (both ends included) from a random source per engine, seeded with 1 until `Seed`. |
 | `rect` | `XYWH(x, y, w, h)`, `Centered(c, size)`, `Contains(r, p)`, `Overlaps(a, b)`, `Center(r)`, `Size(r)` on `xmath.Rect` values (fields `Min` and `Max`). |
 | `log` | `Print(values...)` writes the values with the Go `log` package, prefixed `script: `. |
+| `tween` | `To(e, field, value, seconds)`, `From(...)`, `Kill(t)`, `Complete(t)`, `Pause(t)`, `Resume(t)`, `KillEntity(e)`, `Sequence(t...)`, the eases `tween.Linear` to `tween.Step`: [Tweens](#tweens). |
 
 - **Asset keys.** A parameter of an asset handle type takes a handle, `nil` or the asset's key. A key a script passes as a constant (a string literal or a `const`) is loaded with the script: a system or behavior starts a new version of the script only when those assets have loaded (or failed), so `sound.Play("sfx/jump.wav")` never meets a sound that is still loading. A constant key that cannot load (a malformed key, an asset kind the game does not link) fails the script with the key's position. A key built at run time loads on its first use and plays or spawns nothing until it is ready.
 - **Action names.** An unknown action, or one of another kind (`Axis` on a Button), is a script error naming it.
 - **Errors.** A call with the wrong number or type of arguments is a script error naming the function and the argument, such as `sound.Play: argument 1: want Sound or a key, got int`.
+
+## Tweens
+
+Scripts animate component fields with the engine's [tweens](tweens.md). A field is a selector on a component type, as in a Go method expression: `comp.Transform.Pos`, `comp.Parent.Local.Pos`, `comp.Transform.Pos.X`.
+
+```go
+func Hit(self) {
+	tween.To(self, comp.Transform.Scale, vec2(1.3, 1.3), 0.1).Ease(tween.OutBack).Yoyo().Repeat(1)
+	tween.To(self, comp.Sprite.Tint, rgba(255, 80, 80, 255), 0.08).Yoyo().Repeat(1)
+}
+
+func Open(door) {
+	t := tween.To(door, comp.Parent.Local.Pos, vec2(0, -32), 0.5).Relative().Ease(tween.InOutQuad)
+	t.OnDone(func() { log.Print("open") })
+}
+```
+
+- **Fields.** A tween writes a float, `Vec2` or `Color` field of a component, at any depth inside it. A field the compiler knows to be missing (`comp.Transform.Nope`) is a compile error; any other bad field (`comp.Transform.Pos.Z`, an int field) fails the call with the field's name.
+- **`To` and `From`** take the entity, the field, the value and the seconds, and return a `Tween`. Its methods are the options of [tweens](tweens.md#options) and return the tween, so they chain: `Ease(e)`, `Delay(s)`, `Speed(f)`, `Repeat(n)`, `Yoyo()`, `Unscaled()`, `Relative()`, `Additive()`, `DespawnOnDone()`, `OnDone(f)`, `Then(t)`; `Running()` reports whether it still runs. `EaseFunc` is not offered.
+- **Control.** `tween.Kill(t)`, `tween.Complete(t)`, `tween.Pause(t)`, `tween.Resume(t)` and `tween.KillEntity(e)` work like their Go [counterparts](tweens.md#control); `tween.Sequence(a, b, c)` returns `a`. A tween value is a handle: on a finished or killed tween every call is a no-op.
+- **`OnDone(f)`** runs the script function `f` when the tween finishes, after the tween system's pools, as a script call with the context of the scene that started the tween. An error goes to `Config.OnError`. Inside a script call (`tween.Complete`) it runs at once, as a nested call.
+- **Overwrite.** `Transform.Pos`, `Transform.Scale`, `Transform.Rot`, `Sprite.Tint` and `KinematicTarget.Target` use the engine's own lenses (`tween.Pos`, ..., `physics.KinematicTargetPos`), so a script tween and a Go tween on them overwrite each other, and `Scale` counts a zero scale as (1, 1). Every other field gets one [field lens](tweens.md#fields-by-path) shared by all scripts; a game's own Go lens of that field is a separate lens.
+- **Cost.** Selecting a field allocates nothing after its first use; starting a tween, its options and the control functions allocate nothing; `OnDone` allocates once.
 
 ## Exporting Go functions
 
@@ -299,4 +323,4 @@ game.AddScore(10)
 
 ## Not built yet
 
-The bag in the editor's inspector, the rest of the engine API (tween, particles, animation, level, room, scene, speech, collision and physics queries, debug drawing), scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).
+The bag in the editor's inspector, the rest of the engine API (particles, animation, level, room, scene, speech, collision and physics queries, debug drawing), scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).

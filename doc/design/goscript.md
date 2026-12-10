@@ -124,6 +124,7 @@ The API is in the package doc and `goscript/example_test.go`; the decisions:
   An inline type keeps its value in 64 bits (`Type.Make`, `Type.Bits`), so a two-float32 vector costs what an int costs.
   A heap type wraps a Go pointer (`HostValue`, `HostPointer`), with generics instead of reflection.
   A type has optional fields (get and set), methods, arithmetic operators (`Binary`), equality and formatting, composite literals (`New`, called with the literal's field names and values) and range loops (`Range` and `Next`, with the loop state kept in a VM register).
+  `Select` reads fields known only at run time, and `TypeSelect` reads a field of the type value itself (`comp.Transform.Pos`, a field path the engine's tweens take); the compiler accepts `T.f` only when `f` is in the type's `Fields` and the type has `TypeSelect`.
   The type index takes 16 bits of a heap value's tag word (at most 8191 host types, above the ECS's 4096 components), and 32 more bits are the host's own (`Type.Ref`, `Type.Deref`), so a host can check a generation or an epoch on every access without a lookup.
 - **Engine-shaped names.**
   A host type, function or global may be named `ns.Name`, which puts it in namespace `ns`, and namespaces nest: `comp.mylib.Health` makes `comp` and `comp.mylib` namespaces and compiles to one constant.

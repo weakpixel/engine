@@ -116,6 +116,15 @@ The engine namespaces and exported game functions of the [guide](../guide/engine
 - **Spawns return their entity.**
   The Weakpixel ECS can reserve an entity (`World.ReserveEntity`) without touching an archetype, so a running query is unaffected; `ctx.Spawn`, `world.Spawn` and `prefab.Spawn` reserve the handle now and create the entity in the queued command (`World.SpawnReserved`, `prefab.Store.SpawnReserved`).
   Reading a reserved entity fails with its own message; assigning its components queues after the spawn.
+- **Tweens name the field with a selector on the component type** (`comp.Parent.Local.Pos`, decided 2026-12-10, plan 069), never with a string, like components themselves.
+  The selector is a `goscript.Type.TypeSelect` hook on the component type; deeper steps go through the field value's `Select` hook, because their names are known only at run time.
+  The compiler rejects a name that is not a field of the component, so most typos fail when the script compiles.
+  Each field value is resolved once and cached per component and path, so selecting it allocates nothing; its lens is built on the first tween and shared by every script.
+  Fields that have an engine lens (`Transform.Pos`, `Scale`, `Rot`, `Sprite.Tint`, `KinematicTarget.Target`) use it, so a script tween and a Go tween on them overwrite each other; other fields get a `tween.FieldLens` ([simulation.md](simulation.md#tweens)).
+  A tween value is an inline `tween.ID`, and its methods set the options through `Tweens.Builder(id)`, so a chain of options allocates nothing.
+  `OnDone` runs the script function as an outermost call with a context the runtime keeps for callbacks (the starting scene, the engine's clock and `Engine.Tick()`), because the tween system runs outside any game system.
+  `EaseFunc` is not offered: it would call the VM once per row and tick.
+  Starting and completing one tween costs about 100 ns from Go and 340 ns from a script, with an engine lens or a field lens alike (`BenchmarkTweenStart`, best of 8 runs, 2026-12-10); the script call and its argument checks make the difference.
 
 ## Measured costs
 
@@ -132,5 +141,5 @@ Each component access is one `GetCompOrNil`; the per-archetype column cache of t
 ## Not built yet
 
 - The bag in the editor's inspector; parameter fields in the VSCode extension (Weakpixel Studio has them).
-- The rest of the engine API (plan 049): tween, particles, animation, level, room, scene, speech, collision and physics queries, debug drawing.
+- The rest of the engine API (plan 049): particles, animation, level, room, scene, speech, collision and physics queries, debug drawing.
 - Scene scripts, the per-archetype column cache.
