@@ -32,6 +32,31 @@ func TestSettingsRate(t *testing.T) {
 	}
 }
 
+// TestSettingsGizmoScale: gizmoScale sets the gizmo scale, a message
+// without it keeps it, and one outside 1 to 3 answers an error and changes
+// nothing.
+func TestSettingsGizmoScale(t *testing.T) {
+	f := newFixture(t)
+	if got := f.b.GizmoScale(); got != 1 {
+		t.Fatalf("gizmo scale %v before settings, want 1", got)
+	}
+	f.recv(`{"type":"settings","gizmoScale":2}`)
+	f.recv(`{"type":"settings","snap":8}`)
+	if got := f.b.GizmoScale(); got != 2 {
+		t.Errorf("gizmo scale %v after gizmoScale 2, want 2", got)
+	}
+	for _, bad := range []string{"0", "4"} {
+		f.recv(`{"type":"settings","gizmoScale":` + bad + `}`)
+		errs := f.host.take("error")
+		if len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), "bridge: settings: gizmoScale "+bad+" is not 1 to 3") {
+			t.Errorf("gizmoScale %s answered %v", bad, errs)
+		}
+		if got := f.b.GizmoScale(); got != 2 {
+			t.Errorf("gizmoScale %s changed the scale to %v", bad, got)
+		}
+	}
+}
+
 // TestVisibleMessage: visible hides and shows the view; hidden, no frame is
 // drawn; status reports the rate and the drawn frames.
 func TestVisibleMessage(t *testing.T) {

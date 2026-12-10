@@ -84,7 +84,7 @@ func TestPartRotateScaleGizmo(t *testing.T) {
 	if e.Part != "sword" || e.Component != ParentKey || !strings.Contains(string(e.JSON), `"Rot":1.57`) {
 		t.Errorf("rotate edit %+v (%s)", e, e.JSON)
 	}
-	f.gesture(scaleBox(o), gfx.Vec2{X: o.X + 2*scaleOffset, Y: o.Y + 2*scaleOffset})
+	f.gesture(scaleBox(o, 1), gfx.Vec2{X: o.X + 2*scaleOffset, Y: o.Y + 2*scaleOffset})
 	if got := f.parent("k1/sword").Local.Scale; got != (gfx.Vec2{X: 2, Y: 2}) {
 		t.Errorf("Local.Scale = %v, want (2, 2)", got)
 	}

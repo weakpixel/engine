@@ -186,3 +186,21 @@ func TestMotionHandleOverride(t *testing.T) {
 		t.Errorf("edit %+v %s, want an override with Value (40, 40)", ed.Override, ed.JSON)
 	}
 }
+
+// TestMotionKnobScales: the motion's knob is picked within its scaled reach.
+func TestMotionKnobScales(t *testing.T) {
+	f, _ := gizmoFixture(t, motionObject("a", 0, 0))
+	f.s.Select("a")
+	k, ok := f.s.motionKnob()
+	if !ok {
+		t.Fatal("no motion knob")
+	}
+	at := k.Add(gfx.Vec2{Y: 2 * knobRadius})
+	if g, ok := f.s.pickGizmo(at); ok && g == gizmoMotion {
+		t.Error("picked the knob beyond its reach at 1x")
+	}
+	f.s.SetGizmoScale(3)
+	if g, ok := f.s.pickGizmo(at); !ok || g != gizmoMotion {
+		t.Errorf("pick at 3x = %v, %v; want the motion knob", g, ok)
+	}
+}

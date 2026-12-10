@@ -20,9 +20,12 @@ const MotionKey = "TweenMotion"
 // motionColor is the dashed line and knob of a motion's end point.
 var motionColor = color.RGBA{R: 255, G: 150, B: 40, A: 255}
 
-// motionDashGap is the distance, in window pixels, between the dashes of a
-// motion's line.
-const motionDashGap = 8
+// motionDashGap is the distance, in gizmo pixels, between the dashes of a
+// motion's line, motionDash the side of a dash.
+const (
+	motionDashGap = 8
+	motionDash    = 3
+)
 
 // motionEnd describes the TweenMotion of the single selected object when it
 // moves the object's position: the object's world position and the world
@@ -122,17 +125,20 @@ func (s *Session) dragMotionTo(cur gfx.Vec2) {
 func thousandths(v float32) float32 { return float32(math.Round(float64(v)*1000) / 1000) }
 
 // drawMotion draws the dashed line from the selected object to the end point
-// of its motion and the knob that drags it, in window pixels.
+// of its motion and the knob that drags it, sized in gizmo pixels
+// ([Session.gizmoPx]).
 func (s *Session) drawMotion(screen ebiten.FinalScreen) {
 	_, start, end, ok := s.motionEnd()
 	if !ok {
 		return
 	}
 	a, b := s.worldToWindow(start), s.worldToWindow(end)
-	n := max(int(b.Sub(a).Len()/motionDashGap), 1)
+	px := s.gizmoPx()
+	dash, knob := motionDash*px, knobRadius*px
+	n := max(int(b.Sub(a).Len()/(motionDashGap*px)), 1)
 	for i := 0; i < n; i += 2 {
 		p := a.Add(b.Sub(a).Mul(float32(i) / float32(n)))
-		s.fillRect(screen, p.X-1, p.Y-1, 3, 3, motionColor)
+		s.fillRect(screen, p.X-dash/2, p.Y-dash/2, dash, dash, motionColor)
 	}
-	s.fillRect(screen, b.X-knobRadius/2, b.Y-knobRadius/2, knobRadius, knobRadius, motionColor)
+	s.fillRect(screen, b.X-knob/2, b.Y-knob/2, knob, knob, motionColor)
 }
