@@ -157,6 +157,8 @@ tween.To(e.Tweens(), platform, physics.KinematicTargetPos, gfx.Vec2{X: 300, Y: 8
 
 At the start of each tick physics sets the body's `Velocity` to `(Target - Pos) / dt`, so it reaches the target at the end of the tick as an ordinary kinematic body. Platform and riders run one tick behind the tween clock, both by the same amount. A fresh `Follow` takes the body's position as its target on the first tick, so it never jumps to the origin. `KinematicTarget.Target` is runtime state. Removing `Follow` leaves the body with its last `Velocity`: zero it.
 
+A level or prefab file can start the tween without code: the editor's Driven by tweens feature adds the `KinematicTarget`, and a `TweenMotion` with an empty `Field` tweens it ([tween motion](tweens.md#tween-motion)).
+
 ## MoveAndSlide
 
 For a player or enemy whose movement the game owns (a tight platformer, a top-down hero), move it with `MoveAndSlide` instead of making it a dynamic body:

@@ -183,6 +183,34 @@ tween.ToField(tw, door, doorPos, gfx.Vec2{Y: -32}, 0.5).Relative()
 
 Prefer a typed lens in Go code: it is checked at compile time and costs a little less per tick ([Performance](#performance)).
 
+## Tween motion
+
+A `motion.Tween` component (GOD key `TweenMotion`) plays a tween that a level or prefab file describes, so a platform, a pulsing sprite or a door moves without code. The level editor's "Tween motion" feature writes it ([features](../god/features.md)), and `game.Engine` runs `motion.System` in the camera stage, right before the tween system.
+
+| Field | Meaning |
+|---|---|
+| `Field` | The field to animate: a component key and a dotted path (`Sprite.Tint`, `Transform.Scale`, `Parent.Local.Pos`, `mylib.Health.Shown`). A float, `Vec2` or `Color` field. Empty means the position (below). |
+| `Value` | The end value in the field's JSON form: a number, `{"X": 96, "Y": 0}` or `"#rrggbbaa"`. Empty means `motion.DefaultMove` (96 to the right, relative) for a position and is an error for any other field. |
+| `Relative` | Add `Value` to the value the field has when the tween starts (default true), so every instance of a prefab moves from where it is placed. Colors are always absolute. |
+| `Seconds`, `Ease`, `Delay` | Duration of one run (default 2), the ease (default `InOutSine`) and the wait before it starts. |
+| `Loop` | `PingPong` (to the end value and back, forever; the default), `Once` (stay at the end value) or `Restart` (jump back and run again, forever). |
+
+The position of an object depends on what it has, which `motion.FieldFor` returns: `KinematicTarget.Target` for a body driven by tweens (riders are carried, [physics](physics.md#kinematictarget-tweened-platforms)), `Parent.Local.Pos` for a child the hierarchy places from its parent (it moves relative to the parent, [hierarchy](hierarchy.md)), else `Transform.Pos`.
+
+```json
+{"id": "lift", "components": {
+  "Transform": {"Pos": {"X": 40, "Y": 120}},
+  "TweenMotion": {"Value": {"X": 0, "Y": -64}, "Seconds": 3}
+}}
+```
+
+Behavior:
+
+- The system starts the tween once, when it first sees the component. A field edited during Play does not restart it; assigning a new `motion.Tween` does, and so do Stop and Play in the editor. Nothing moves in edit mode.
+- It uses the engine's own lenses for `Transform.Pos`, `Transform.Scale`, `Transform.Rot`, `Sprite.Tint` and `KinematicTarget.Target`, and one shared field lens for every other field, as scripts do ([Fields by path](#fields-by-path)). A tween of the same field started by Go code or a script overwrites it, and the other way round.
+- A tween that cannot start is reported once through `game.Config.OnAssetError` (default: the log) and is not retried: a field that names no component or field, a field that is not a float, `Vec2` or `Color`, an object without that component, a `Value` of the wrong shape, and two position cases of kinematic bodies. A kinematic body needs `KinematicTarget` ("Driven by tweens"), or the tween would teleport it. A kinematic body on a child the hierarchy places is refused, because physics moves it and the hierarchy places it again ([hierarchy](hierarchy.md#limits)).
+- `motion.Check(field)` tells a tool whether a `Field` can be tweened. A tick allocates nothing once the tweens have started.
+
 ## Callbacks and their cost
 
 `OnDone(f)` runs when the tween finishes by itself or through `Complete`, never for killed tweens or dead targets. Callbacks run after every tween has advanced for the tick, so a callback may start and kill tweens, including on the same entity:
@@ -228,3 +256,5 @@ A [field lens](#fields-by-path) allocates nothing either. `BenchmarkLensKinds` i
 | `tween: negative speed: <f>` | `Speed` with a negative factor |
 | `tween: nil world` | `New(nil)` |
 | `tween: nil Tweens` | `NewSystem(nil)` |
+| `motion: nil Tweens` | `motion.NewSystem` with a nil `Tweens` |
+| `motion: field <name> is a <kind>, not a <kind>` | `Target.StartFloat32`, `StartFloat64`, `StartVec2` or `StartColor` on a target of another kind (`motion.TargetOf` reports the kind) |
