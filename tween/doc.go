@@ -7,7 +7,10 @@
 // names the field a tween writes (Pos of gfx.Transform, Tint of gfx.Sprite,
 // or a field of the game's own component) with typed functions, so there are
 // no strings, no reflection and no unsafe, and the value type is checked at
-// compile time. Any number of tweens can run on one entity.
+// compile time. A [FieldLens] names the field by data instead (a component
+// and a path such as "Local.Pos", for scripts and other data-driven
+// callers): it resolves the path once with reflect and reaches the field by
+// its offset with unsafe. Any number of tweens can run on one entity.
 //
 //	tw := ecs.GetResource[tween.Tweens](ctx.World)
 //	tween.To(tw, e, tween.Scale, gfx.Vec2{X: 1.3, Y: 1.3}, 0.1).Yoyo().Repeat(1)

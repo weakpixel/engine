@@ -100,6 +100,12 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "jsonedit and project may depend on nothing but the standard library (they are shared by the tools and by editor hosts in other modules)",
 		},
 		{
+			name:    "the field path resolver uses the standard library only",
+			pkgs:    []string{"internal/fieldpath"},
+			allowed: func(dep string) bool { return false },
+			reason:  "internal/fieldpath may depend on nothing but the standard library: tween and script both build on it",
+		},
+		{
 			name:    "xmath uses the standard library only",
 			pkgs:    []string{"xmath"},
 			allowed: func(dep string) bool { return false },
@@ -204,9 +210,9 @@ func TestPackageDependencyRules(t *testing.T) {
 			allowed: func(dep string) bool {
 				return !strings.HasPrefix(dep, root) || strings.HasPrefix(dep, root+"god") ||
 					strings.HasPrefix(dep, root+"gfx") ||
-					dep == root+"collision" || dep == root+"tween" || dep == root+"xmath"
+					dep == root+"collision" || dep == root+"tween" || dep == root+"internal/fieldpath" || dep == root+"xmath"
 			},
-			reason: "physics may import only ecs, ecs/system, god, gfx, xmath, collision and tween (and their stdlib-only dependencies)",
+			reason: "physics may import only ecs, ecs/system, god, gfx, xmath, collision and tween (and their dependencies, such as internal/fieldpath)",
 		},
 	}
 	for _, tc := range tests {

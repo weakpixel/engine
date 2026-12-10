@@ -77,3 +77,11 @@ func (t *slots) clear() {
 
 // live returns the number of live IDs.
 func (t *slots) live() int { return len(t.s) - len(t.free) }
+
+// Uint64 packs id into a number, for hosts that keep tween handles as plain
+// values (scripts). [IDFromUint64] unpacks it; the zero ID packs to 0.
+func (id ID) Uint64() uint64 { return uint64(id.index) | uint64(id.gen)<<32 }
+
+// IDFromUint64 returns the ID [ID.Uint64] packed into u. A number that no
+// ID packed to gives a stale ID, on which every call is a no-op.
+func IDFromUint64(u uint64) ID { return ID{index: uint32(u), gen: uint32(u >> 32)} }

@@ -77,24 +77,26 @@ type runner interface {
 // pool holds the tweens of one lens. Rows are removed by swap-remove, which
 // keeps the slice dense and the tick a plain loop; the slot table is updated
 // for the row that moves.
-type pool[C, V any] struct {
-	lens *Lens[C, V]
-	// view finds a row's component: it resolved C's component id once,
-	// where ecs.GetCompOrNil[C] would look the type up on every row and tick.
-	view ecs.View1[C]
-	rows []track[V]
+//
+// The pool does not know the lens kind: field finds the tweened field on an
+// entity (nil when the entity lacks the component), built once by the lens
+// for this pool's World.
+type pool[V any] struct {
+	lens  *lens[V]
+	field func(ecs.Entity) *V
+	rows  []track[V]
 }
 
-func (p *pool[C, V]) at(row int32) *common { return &p.rows[row].common }
+func (p *pool[V]) at(row int32) *common { return &p.rows[row].common }
 
-func (p *pool[C, V]) len() int { return len(p.rows) }
+func (p *pool[V]) len() int { return len(p.rows) }
 
-func (p *pool[C, V]) clear() {
+func (p *pool[V]) clear() {
 	clear(p.rows) // drop OnDone closures and ease functions
 	p.rows = p.rows[:0]
 }
 
-func (p *pool[C, V]) each(f func(*common)) {
+func (p *pool[V]) each(f func(*common)) {
 	for i := range p.rows {
 		if !p.rows[i].dead {
 			f(&p.rows[i].common)
@@ -102,7 +104,7 @@ func (p *pool[C, V]) each(f func(*common)) {
 	}
 }
 
-func (p *pool[C, V]) add(tw *Tweens, e ecs.Entity, arg V, seconds float32, from bool) ID {
+func (p *pool[V]) add(tw *Tweens, e ecs.Entity, arg V, seconds float32, from bool) ID {
 	row := int32(len(p.rows))
 	id := tw.slots.alloc(p.lens.id, row)
 	p.rows = append(p.rows, track[V]{
@@ -115,7 +117,7 @@ func (p *pool[C, V]) add(tw *Tweens, e ecs.Entity, arg V, seconds float32, from 
 // remove swap-removes row i. The row is dead, so its slot is already free;
 // the row moved into its place gets its slot updated unless it is dead too
 // (its slot may then belong to another tween already).
-func (p *pool[C, V]) remove(tw *Tweens, i int) {
+func (p *pool[V]) remove(tw *Tweens, i int) {
 	last := len(p.rows) - 1
 	if i != last {
 		p.rows[i] = p.rows[last]
@@ -127,7 +129,7 @@ func (p *pool[C, V]) remove(tw *Tweens, i int) {
 	p.rows = p.rows[:last]
 }
 
-func (p *pool[C, V]) run(tw *Tweens, dt, unscaled float32) {
+func (p *pool[V]) run(tw *Tweens, dt, unscaled float32) {
 	w := tw.world
 	// Index loop: remove swaps the last row into i, which is then looked
 	// at again.
@@ -154,13 +156,12 @@ func (p *pool[C, V]) run(tw *Tweens, dt, unscaled float32) {
 			i++
 			continue
 		}
-		c := p.view.GetOrNil(r.entity)
-		if c == nil {
+		field := p.field(r.entity)
+		if field == nil {
 			tw.drop(r.id)
 			p.remove(tw, i)
 			continue
 		}
-		field := p.lens.get(c)
 		if !r.started {
 			r.time -= r.delay
 			p.start(tw, r, field)
@@ -183,7 +184,7 @@ func (p *pool[C, V]) run(tw *Tweens, dt, unscaled float32) {
 }
 
 // start reads the start value and claims the field (see Tweens.claim).
-func (p *pool[C, V]) start(tw *Tweens, r *track[V], field *V) {
+func (p *pool[V]) start(tw *Tweens, r *track[V], field *V) {
 	v := *field
 	if p.lens.norm != nil {
 		v = p.lens.norm(v)
@@ -207,7 +208,7 @@ func (p *pool[C, V]) start(tw *Tweens, r *track[V], field *V) {
 
 // advance moves r into the cycle r.time falls in and reports whether the
 // last cycle is over. A zero duration is over at once.
-func (p *pool[C, V]) advance(r *track[V]) bool {
+func (p *pool[V]) advance(r *track[V]) bool {
 	if r.duration <= 0 {
 		return true
 	}
@@ -226,7 +227,7 @@ func (p *pool[C, V]) advance(r *track[V]) bool {
 	return false
 }
 
-func (p *pool[C, V]) end(r *track[V]) V {
+func (p *pool[V]) end(r *track[V]) V {
 	if r.endsAtFrom() {
 		return r.from
 	}
@@ -236,7 +237,7 @@ func (p *pool[C, V]) end(r *track[V]) V {
 // write stores v in the field: as is, or for an additive tween as the change
 // since its last write, so additive tweens stack with each other and with
 // game code that moves the field.
-func (p *pool[C, V]) write(r *track[V], field *V, v V) {
+func (p *pool[V]) write(r *track[V], field *V, v V) {
 	if r.additive {
 		*field = p.lens.add(*field, v, r.prev)
 		r.prev = v
@@ -245,17 +246,16 @@ func (p *pool[C, V]) write(r *track[V], field *V, v V) {
 	*field = v
 }
 
-func (p *pool[C, V]) complete(tw *Tweens, row int32) {
+func (p *pool[V]) complete(tw *Tweens, row int32) {
 	r := &p.rows[row]
-	var c *C
+	var field *V
 	if tw.world.IsAlive(r.entity) {
-		c = p.view.GetOrNil(r.entity)
+		field = p.field(r.entity)
 	}
-	if c == nil {
+	if field == nil {
 		tw.drop(r.id)
 		return
 	}
-	field := p.lens.get(c)
 	if !r.started {
 		p.start(tw, r, field)
 		if r.dead {

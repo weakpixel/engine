@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sync/atomic"
 
+	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
 )
 
@@ -16,8 +17,14 @@ import (
 //
 //	var HPBar = tween.NewLens(func(h *Health) *float32 { return &h.Shown }, tween.LerpFloat)
 type Lens[C, V any] struct {
+	lens[V]
+	get func(*C) *V
+}
+
+// lens is the part of a lens that does not depend on how the field is
+// found: what the pools of every lens kind ([Lens], [FieldLens]) share.
+type lens[V any] struct {
 	id   uint32
-	get  func(*C) *V
 	lerp func(a, b V, t float32) V
 	// norm, when set, maps a value read from the field to the value it
 	// means (a zero gfx.Transform.Scale means (1, 1)).
@@ -40,7 +47,23 @@ func NewLens[C, V any](get func(*C) *V, lerp func(a, b V, t float32) V) *Lens[C,
 	if get == nil || lerp == nil {
 		panic("tween: nil lens function")
 	}
-	return &Lens[C, V]{id: lensIDs.Add(1), get: get, lerp: lerp}
+	return &Lens[C, V]{lens: lens[V]{id: lensIDs.Add(1), lerp: lerp}, get: get}
+}
+
+// fieldOf returns the function a pool calls to find the field on an
+// entity: a lookup through a View1 bound to w (resolved once, where
+// ecs.GetCompOrNil[C] would look the type up on every call), then the
+// getter. It returns nil when the entity has no C.
+func (l *Lens[C, V]) fieldOf(w *ecs.World) func(ecs.Entity) *V {
+	view := ecs.NewView1[C](w)
+	get := l.get
+	return func(e ecs.Entity) *V {
+		c := view.GetOrNil(e)
+		if c == nil {
+			return nil
+		}
+		return get(c)
+	}
 }
 
 // add returns a + b - c. Lenses carry only a lerp, but for the vector-like
@@ -49,7 +72,7 @@ func NewLens[C, V any](get func(*C) *V, lerp func(a, b V, t float32) V) *Lens[C,
 // targets (start + offset - zero) and additive steps (field + now - prev)
 // both use it. It is exact up to float rounding for float32, gfx.Vec2 and
 // [4]float32; for gfx.Color it rounds each channel to a byte.
-func (l *Lens[C, V]) add(a, b, c V) V {
+func (l *lens[V]) add(a, b, c V) V {
 	return l.lerp(c, l.lerp(a, b, 0.5), 2)
 }
 
