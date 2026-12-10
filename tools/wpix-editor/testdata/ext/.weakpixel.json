@@ -1,0 +1,4 @@
+{
+  "god": { "specs": "build/god" },
+  "editor": { "tools": "." }
+}

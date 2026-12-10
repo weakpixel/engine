@@ -9,11 +9,14 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/weakpixel/ecs"
+
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/tools/wpix-editor/testdata/ext/spin"
 	"github.com/weakpixel/engine/tools/wpix-editor/testdata/game/testgame"
 )
 
@@ -70,6 +73,64 @@ func TestEditorTestGameBuilds(t *testing.T) {
 	for _, key := range []string{testgame.Level, testgame.Prefab, testgame.Script, testgame.BehaviorPrefab, "global/hero/hero.anim.json"} {
 		if _, err := os.Stat(filepath.Join(assets, filepath.FromSlash(key))); err != nil {
 			t.Error(err)
+		}
+	}
+}
+
+// TestExtensionBuilds cross-builds the test extension, a game's own
+// wpix-editor (testdata/ext), to WebAssembly.
+func TestExtensionBuilds(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a wasm binary")
+	}
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go tool not found")
+	}
+	build := exec.Command("go", "build", "-o", filepath.Join(t.TempDir(), "ext.wasm"), "./testdata/ext")
+	build.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("wasm build of the extension: %v\n%s", err, out)
+	}
+}
+
+// spinPrefab is a prefab with the test extension's own component.
+const spinPrefab = `{"name": "top", "objects": [{"id": "top", "components": {
+  "Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+  "Spin": {"Speed": 3}
+}}]}`
+
+// TestExtensionPrefabStage opens a prefab with the extension's component
+// in the prefab stage with the extension's Prefab hook: the component is
+// the game's Go type, and its edit mode system runs.
+func TestExtensionPrefabStage(t *testing.T) {
+	g := testgame.Game(nil)
+	g.Config = headless(g.Config)
+	g.Prefab = spin.Install
+	var br *bridge.Bridge
+	e, s, err := host.Build(g, host.Page{Stage: host.StagePrefab, Path: "global/prefabs/top.prefab.json", Connect: func(cfg editor.Config) (*bridge.Bridge, bool) {
+		br = bridge.New(cfg, &recorder{})
+		return br, true
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	doc, _ := json.Marshal(map[string]string{"type": "document", "text": spinPrefab})
+	br.Receive(doc)
+	gametest.StepUntil(t, e, 60, "the prefab is applied", func() bool { return s.Level() != nil && !s.Pending() })
+	if err := s.Level().Err(); err != nil {
+		t.Fatalf("prefab: %v", err)
+	}
+	spins := ecs.NewView1[spin.Spin](e.World())
+	gametest.StepUntil(t, e, 60, "the spin system runs", func() bool {
+		for _, sp := range spins.Each() {
+			return sp.Turns() > 1
+		}
+		return false
+	})
+	for _, sp := range spins.Each() {
+		if sp.Speed != 3 {
+			t.Errorf("Speed = %v, want 3", sp.Speed)
 		}
 	}
 }

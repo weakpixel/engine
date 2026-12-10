@@ -14,7 +14,7 @@ import (
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/toolshell/debugpanel"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/tools/wpix-editor/internal/editorapp"
+	"github.com/weakpixel/engine/internal/editorapp"
 )
 
 // watchInterval is how often the asset folder is polled, so a PNG edited on

@@ -347,7 +347,7 @@ func TestToolShellDependencies(t *testing.T) {
 	}
 	// A tool links neither the level editor nor its bridge: what they share
 	// is in editor/hostlink. Only the js/wasm build of the command links
-	// them, for the prefab stage (main_js.go); the native command refuses a
+	// them, for the prefab stage (editor/app); the native command refuses a
 	// prefab.
 	isLevelEditor := func(dep string) bool {
 		return dep == root+"editor" || dep == root+"editor/bridge" || dep == root+"editor/host"

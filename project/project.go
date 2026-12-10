@@ -55,6 +55,12 @@ type Settings struct {
 	// EditorTags are the build tags of the editor's wasm build
 	// ("editor.tags"); nil when the file leaves them out.
 	EditorTags []string
+	// EditorTools is the directory of the game's own wpix-editor main
+	// package, which calls editor/app's Main with the game's extension
+	// ("editor.tools"). Hosts build it instead of the engine's
+	// tools/wpix-editor for the tools and the prefab stage; "" for the
+	// engine's. The engine itself does not read it.
+	EditorTools string
 	// EditorSnap is the drag grid in world units ("editor.snap"), 0 for off.
 	EditorSnap float64
 	// EditorScreenshots is the folder a host saves screenshots to
@@ -103,6 +109,7 @@ type file struct {
 	Editor *struct {
 		Game   string   `json:"game"`
 		Tags   []string `json:"tags"`
+		Tools  string   `json:"tools"`
 		Snap   float64  `json:"snap"`
 		Shots  string   `json:"screenshots"`
 		Prefab *struct {
@@ -216,6 +223,7 @@ func parse(data []byte, dir string) (*Settings, error) {
 	if e := f.Editor; e != nil {
 		s.EditorGame = abs(e.Game)
 		s.EditorTags = e.Tags
+		s.EditorTools = abs(e.Tools)
 		s.EditorSnap = e.Snap
 		s.EditorScreenshots = abs(e.Shots)
 		if e.Snap < 0 {
@@ -260,7 +268,7 @@ var known = map[string][]string{
 	"godDoc":        {"out"},
 	"schema":        {"out"},
 	"assets":        {"root", "prefabs"},
-	"editor":        {"game", "tags", "snap", "screenshots", "prefab", "rate"},
+	"editor":        {"game", "tags", "tools", "snap", "screenshots", "prefab", "rate"},
 	"editor.prefab": {"background", "grid"},
 	"editor.rate":   {"idle", "active", "hidden"},
 }

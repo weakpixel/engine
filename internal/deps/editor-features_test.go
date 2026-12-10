@@ -7,7 +7,7 @@ import (
 )
 
 // TestEditorFeaturesOnlyInEditorBuilds checks that only the editor host
-// and the wpix-editor command import editor/feature, the engine's editor
+// and the body of wpix-editor (editor/app) import editor/feature, the engine's editor
 // features and presets: they are editor data, so a game's own build (which
 // links game, not editor/host) carries none of them.
 func TestEditorFeaturesOnlyInEditorBuilds(t *testing.T) {
@@ -15,7 +15,7 @@ func TestEditorFeaturesOnlyInEditorBuilds(t *testing.T) {
 		t.Skip("go tool not found")
 	}
 	const feature = root + "editor/feature"
-	allowed := map[string]bool{root + "editor/host": true, root + "tools/wpix-editor": true}
+	allowed := map[string]bool{root + "editor/host": true, root + "editor/app": true}
 	for _, env := range [][]string{nil, {"GOOS=js", "GOARCH=wasm"}} {
 		cmd := exec.Command("go", "list", "-f", "{{.ImportPath}} {{join .Imports \" \"}}", "../../...")
 		cmd.Env = append(cmd.Environ(), env...)
@@ -30,7 +30,7 @@ func TestEditorFeaturesOnlyInEditorBuilds(t *testing.T) {
 			}
 			for _, imp := range fields[1:] {
 				if imp == feature {
-					t.Errorf("%s imports %s: only editor/host and tools/wpix-editor may", fields[0], feature)
+					t.Errorf("%s imports %s: only editor/host and editor/app may", fields[0], feature)
 				}
 			}
 		}

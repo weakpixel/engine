@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weakpixel/engine/internal/editorapp"
 	"github.com/weakpixel/engine/tools/internal/cli"
-	"github.com/weakpixel/engine/tools/wpix-editor/internal/editorapp"
 	"github.com/weakpixel/engine/tools/wpix-editor/internal/native"
 )
 

@@ -6,6 +6,7 @@ The tools themselves are in [editor-tools.md](editor-tools.md) and [previewers.m
 ## Tools
 
 `wpix-editor` (`tools/wpix-editor`) is a second binary that opens one file in the tool of its kind on a shared shell, `editor/toolshell`: `wpix-editor <file>`, with no tool names and no modes.
+Its js/wasm body is `editor/app`, which a game may call from its own main to add to the prefab stage ([editor.md](editor.md)).
 It is built from the user's module, like the level editor's game, and runs natively in a window or, built for js/wasm, in the extension's webview.
 
 - **One kind table.**
@@ -18,7 +19,7 @@ It is built from the user's module, like the level editor's game, and runs nativ
   `editorapp.Table` prints the table in the form the extension's file lists are compared with.
 - **The tool contract is tested, not only documented.**
   The shell finds a tool's optional interfaces (`Syncer`, `Initializer`, `Closer`, `Checker`, `DocumentTool`) with type assertions, so a method with a wrong signature would silently drop the behavior; every tool asserts the interfaces it implements at compile time (`var _ toolshell.Syncer = (*Tool)(nil)`), and the viewer does the same for its previewers.
-  `TestToolContract` (`tools/wpix-editor/internal/editorapp`) opens a sample file of every kind of `editorapp.Kinds` in its tool the way the page build does (host transport, host document for an edited kind) and sends every editable panel field back with its own value, a button with `null`; any `error` fails, so a field without its case in `Set`, or one `Set` always refuses, fails in tests instead of on the first click.
+  `TestToolContract` (`internal/editorapp`) opens a sample file of every kind of `editorapp.Kinds` in its tool the way the page build does (host transport, host document for an edited kind) and sends every editable panel field back with its own value, a button with `null`; any `error` fails, so a field without its case in `Set`, or one `Set` always refuses, fails in tests instead of on the first click.
   `TestToolCapabilities` checks that an edited kind's tool is a `DocumentTool` and that only the `view` tool can switch files (a `Closer` without a document), which the extension relies on when it sends `open`.
   A new kind needs a sample in `contract_test.go`, or the test fails.
 - **Missing files start from a starter.**
