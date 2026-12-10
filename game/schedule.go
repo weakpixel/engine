@@ -16,8 +16,9 @@ import (
 //
 // The input stage starts with the engine's inputsys.InputSystem, which
 // updates the input router (see [Engine.Input]) before any game system. The
-// camera stage starts with the engine's tween.System, which advances the
-// tweens (see [Engine.Tweens]), then the engine's camera.System, which
+// camera stage starts with the engine's motion.System, which starts the
+// tweens of TweenMotion components, then the tween.System, which advances
+// the tweens (see [Engine.Tweens]), then the engine's camera.System, which
 // follows the camera.Target entity (see [Engine.CameraRig]), so the camera
 // sees the tweened position.
 //
@@ -132,10 +133,13 @@ func (e *Engine) buildSchedule() {
 			engine = []*engineRunner{{run: e.inputSys, name: "engine input"}}
 		case StageCamera:
 			// Tweens started by game systems run in the same tick, before
-			// the follow camera reads its target. The follow camera runs
-			// before the game's camera systems, so they can add to its
-			// result (shake) or override it.
-			engine = []*engineRunner{{run: e.tweensSys, name: "tweens"}, {run: e.cameraSys, name: "follow camera"}}
+			// the follow camera reads its target. The motion system starts
+			// the authored tweens (TweenMotion components) right before the
+			// tween system advances them, after physics (simulate) ran once,
+			// so a KinematicTarget already holds its body's position. The
+			// follow camera runs before the game's camera systems, so they
+			// can add to its result (shake) or override it.
+			engine = []*engineRunner{{run: e.motionSys, name: "motion"}, {run: e.tweensSys, name: "tweens"}, {run: e.cameraSys, name: "follow camera"}}
 		}
 		e.stageRunners[st] = &stageRunner{e: e, st: st, engine: engine}
 		s.AddRunner(e.stageRunners[st])

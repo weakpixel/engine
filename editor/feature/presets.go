@@ -55,11 +55,13 @@ type Platform struct {
 	Collider *collision.Collider
 }
 
-// MovingPlatform is a platform a tween moves, carrying what stands on it.
+// MovingPlatform is a platform that glides back and forth, carrying what
+// stands on it.
 // +game:preset:label="Moving platform",category=Physics
 type MovingPlatform struct {
 	Sprite
 	DrivenByTweens
+	TweenMotion
 }
 
 // Character is an animated mover: the start of a hero or an enemy.

@@ -1,0 +1,169 @@
+{
+  "version": 0,
+  "generator": "wpix gen",
+  "package": "github.com/weakpixel/engine/motion",
+  "components": [
+    {
+      "name": "TweenMotion",
+      "doc": "Tween animates one field of its object from the value it has when Play\nstarts: a platform that glides back and forth, a sprite that pulses, a\ndoor that opens. The engine ([System]) starts the tween once, so a change\nof a field of the component during Play does not restart it; assigning\na new Tween does, and so do Stop and Play.\n\nA Tween on an object that has a kinematic body must target the body's\nposition (leave Field empty): see [System] for what is refused and why.",
+      "goType": "github.com/weakpixel/engine/motion.Tween",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Delay": {
+            "type": "number",
+            "format": "float",
+            "description": "Delay is the wait in seconds before the tween starts."
+          },
+          "Ease": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ease shapes the motion.",
+            "minimum": 0,
+            "maximum": 255,
+            "default": 9,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "Linear"
+              },
+              {
+                "value": 1,
+                "name": "InQuad"
+              },
+              {
+                "value": 2,
+                "name": "OutQuad"
+              },
+              {
+                "value": 3,
+                "name": "InOutQuad"
+              },
+              {
+                "value": 4,
+                "name": "InCubic"
+              },
+              {
+                "value": 5,
+                "name": "OutCubic"
+              },
+              {
+                "value": 6,
+                "name": "InOutCubic"
+              },
+              {
+                "value": 7,
+                "name": "InSine"
+              },
+              {
+                "value": 8,
+                "name": "OutSine"
+              },
+              {
+                "value": 9,
+                "name": "InOutSine"
+              },
+              {
+                "value": 10,
+                "name": "InExpo"
+              },
+              {
+                "value": 11,
+                "name": "OutExpo"
+              },
+              {
+                "value": 12,
+                "name": "InOutExpo"
+              },
+              {
+                "value": 13,
+                "name": "InBack"
+              },
+              {
+                "value": 14,
+                "name": "OutBack"
+              },
+              {
+                "value": 15,
+                "name": "InOutBack"
+              },
+              {
+                "value": 16,
+                "name": "InElastic"
+              },
+              {
+                "value": 17,
+                "name": "OutElastic"
+              },
+              {
+                "value": 18,
+                "name": "InBounce"
+              },
+              {
+                "value": 19,
+                "name": "OutBounce"
+              },
+              {
+                "value": 20,
+                "name": "Step",
+                "doc": "Step stays at 0 until the end of the cycle, then jumps to 1."
+              }
+            ]
+          },
+          "Field": {
+            "type": "string",
+            "description": "Field is the field to animate: a component key and a dotted path,\n\"Sprite.Tint\", \"Parent.Local.Pos\", \"Transform.Scale\" or a field of a\ngame component such as \"game.Health.Shown\". Float, Vec2 and Color\nfields can be tweened. Empty means the object's position: the engine\npicks KinematicTarget.Target for a body driven by tweens,\nParent.Local.Pos for a child that follows its parent and\nTransform.Pos for any other object."
+          },
+          "Loop": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Loop is what happens at the end value.",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "PingPong",
+                "doc": "PingPong runs to the end value and back, forever."
+              },
+              {
+                "value": 1,
+                "name": "Once",
+                "doc": "Once runs to the end value and stops there."
+              },
+              {
+                "value": 2,
+                "name": "Restart",
+                "doc": "Restart jumps back to the start value and runs again, forever."
+              }
+            ]
+          },
+          "Relative": {
+            "type": "boolean",
+            "description": "Relative adds Value to the start value instead of replacing it, so\nevery instance of a prefab moves from where it is placed.",
+            "default": true
+          },
+          "Seconds": {
+            "type": "number",
+            "format": "float",
+            "description": "Seconds is the duration of one run to the end value.",
+            "default": 2
+          },
+          "Value": {
+            "description": "Value is the end value, in the field's JSON form: a number, a Vec2\nas {\"X\": 96, \"Y\": 0} or a Color as \"#rrggbbaa\". With Relative it is\nadded to the value the field has when the tween starts. Empty means\n[DefaultMove] for a position (relative) and is an error for any other\nfield.",
+            "x-preserve-unknown-fields": true
+          }
+        },
+        "x-order": [
+          "Field",
+          "Value",
+          "Relative",
+          "Seconds",
+          "Ease",
+          "Delay",
+          "Loop"
+        ]
+      }
+    }
+  ]
+}

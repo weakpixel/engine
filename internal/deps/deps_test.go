@@ -214,6 +214,17 @@ func TestPackageDependencyRules(t *testing.T) {
 			},
 			reason: "physics may import only ecs, ecs/system, god, gfx, xmath, collision and tween (and their dependencies, such as internal/fieldpath)",
 		},
+		{
+			name: "motion is headless",
+			pkgs: []string{"motion"},
+			allowed: func(dep string) bool {
+				return !strings.HasPrefix(dep, root) || strings.HasPrefix(dep, root+"god") ||
+					strings.HasPrefix(dep, root+"gfx") ||
+					dep == root+"hierarchy" || dep == root+"physics" || dep == root+"collision" ||
+					dep == root+"tween" || dep == root+"internal/fieldpath" || dep == root+"xmath"
+			},
+			reason: "motion may import only ecs, ecs/system, god, gfx, xmath, hierarchy, physics and tween (and their dependencies, such as collision and internal/fieldpath)",
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -9,6 +9,8 @@ import "github.com/weakpixel/engine/xmath"
 // Every Ease returns exactly 0 at 0 and exactly 1 at 1. The Back and Elastic
 // curves overshoot in between (values below 0 or above 1), so lerp functions
 // must extrapolate.
+//
+// +game:enum
 type Ease uint8
 
 // The easing curves. In eases start slowly, Out eases end slowly, InOut

@@ -8,10 +8,9 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/internal/fieldpath"
-	"github.com/weakpixel/engine/physics"
+	"github.com/weakpixel/engine/motion"
 	"github.com/weakpixel/engine/tween"
 	"github.com/weakpixel/engine/xmath"
 )
@@ -102,9 +101,9 @@ func (f *tweenField) child(name string) (*tweenField, error) {
 }
 
 // starter returns the function that starts tweens of f, building its lens
-// on first use: a built-in lens of the engine where the field has one (so
-// script and Go tweens of the field overwrite each other), otherwise a
-// tween.FieldLens.
+// on first use through motion.TargetOf: a built-in lens of the engine where
+// the field has one (so script, Go and authored tweens of the field
+// overwrite each other), otherwise a tween.FieldLens shared by all callers.
 func (f *tweenField) starter() (tweenStart, error) {
 	tweenFields.Lock()
 	defer tweenFields.Unlock()
@@ -115,72 +114,41 @@ func (f *tweenField) starter() (tweenStart, error) {
 		f.err = fmt.Errorf("cannot tween %s: select a field, such as %s.Pos", f.name, f.name)
 		return nil, f.err
 	}
-	if s := builtinTweens[builtinKey{f.comp.rtype, f.path}]; s != nil {
-		f.start = s
-		return s, nil
-	}
 	f.start, f.err = fieldStarter(f)
 	return f.start, f.err
 }
 
-// builtinKey names a field that has a lens in the engine.
-type builtinKey struct {
-	comp reflect.Type
-	path string
-}
-
-// builtinTweens are the engine's own lenses, by component and path.
-var builtinTweens = map[builtinKey]tweenStart{
-	{reflect.TypeFor[gfx.Transform](), "Pos"}:              typedStarter(tween.Pos, asVec2, "Vec2"),
-	{reflect.TypeFor[gfx.Transform](), "Scale"}:            typedStarter(tween.Scale, asVec2, "Vec2"),
-	{reflect.TypeFor[gfx.Transform](), "Rot"}:              typedStarter(tween.Rot, asFloat32, "float"),
-	{reflect.TypeFor[gfx.Sprite](), "Tint"}:                typedStarter(tween.Tint, AsColor, "Color"),
-	{reflect.TypeFor[physics.KinematicTarget](), "Target"}: typedStarter(physics.KinematicTargetPos, asVec2, "Vec2"),
-}
-
-// fieldStarter builds a tween.FieldLens for f by the field's Go type.
+// fieldStarter builds the starter of f by the field's Go type.
 func fieldStarter(f *tweenField) (tweenStart, error) {
 	switch f.typ {
-	case reflect.TypeFor[float32]():
-		return newFieldStarter(f, tween.LerpFloat, asFloat32, "float")
-	case reflect.TypeFor[float64]():
-		return newFieldStarter(f, lerpFloat64, asFloat64, "float")
-	case vec2RType:
-		return newFieldStarter(f, tween.LerpVec2, asVec2, "Vec2")
-	case colorRType:
-		return newFieldStarter(f, tween.LerpColor, AsColor, "Color")
+	case reflect.TypeFor[float32](), reflect.TypeFor[float64](), vec2RType, colorRType:
+	default:
+		return nil, fmt.Errorf("cannot tween %s: it is a %s; tweens animate float, Vec2 and Color fields", f.name, f.typ)
 	}
-	return nil, fmt.Errorf("cannot tween %s: it is a %s; tweens animate float, Vec2 and Color fields", f.name, f.typ)
-}
-
-func newFieldStarter[V any](f *tweenField, lerp func(a, b V, t float32) V, conv func(goscript.Value) (V, bool), want string) (tweenStart, error) {
-	lens, err := tween.NewFieldLens(f.comp.id, f.comp.rtype, f.path, lerp)
+	t, err := motion.TargetOf(f.comp.rtype, f.comp.id, f.path)
 	if err != nil {
 		return nil, err
 	}
+	switch t.Kind() {
+	case motion.Float32:
+		return newFieldStarter(f, asFloat32, "float", t.StartFloat32), nil
+	case motion.Float64:
+		return newFieldStarter(f, asFloat64, "float", t.StartFloat64), nil
+	case motion.Vec2:
+		return newFieldStarter(f, asVec2, "Vec2", t.StartVec2), nil
+	}
+	return newFieldStarter(f, AsColor, "Color", t.StartColor), nil
+}
+
+// newFieldStarter converts the script value to the field's type and starts
+// the tween with start, a Target method.
+func newFieldStarter[V any](f *tweenField, conv func(goscript.Value) (V, bool), want string, start func(*tween.Tweens, ecs.Entity, V, float32, bool) tween.Builder) tweenStart {
 	return func(tw *tween.Tweens, e ecs.Entity, v goscript.Value, seconds float32, from bool) (tween.Builder, error) {
 		x, ok := conv(v)
 		if !ok {
 			return tween.Builder{}, tweenValueError(f.name, v, want)
 		}
-		if from {
-			return tween.FromField(tw, e, lens, x, seconds), nil
-		}
-		return tween.ToField(tw, e, lens, x, seconds), nil
-	}, nil
-}
-
-func typedStarter[C, V any](lens *tween.Lens[C, V], conv func(goscript.Value) (V, bool), want string) tweenStart {
-	name := ComponentTypeName("", reflect.TypeFor[C]().Name())
-	return func(tw *tween.Tweens, e ecs.Entity, v goscript.Value, seconds float32, from bool) (tween.Builder, error) {
-		x, ok := conv(v)
-		if !ok {
-			return tween.Builder{}, tweenValueError(name, v, want)
-		}
-		if from {
-			return tween.From(tw, e, lens, x, seconds), nil
-		}
-		return tween.To(tw, e, lens, x, seconds), nil
+		return start(tw, e, x, seconds, from), nil
 	}
 }
 
@@ -196,8 +164,6 @@ func asFloat32(v goscript.Value) (float32, bool) {
 }
 
 func asFloat64(v goscript.Value) (float64, bool) { return v.Number() }
-
-func lerpFloat64(a, b float64, t float32) float64 { return a + (b-a)*float64(t) }
 
 // tweenType is a running tween in scripts: an inline value holding its
 // tween.ID, with the Builder options as methods that return the tween, so
