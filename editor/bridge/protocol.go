@@ -105,6 +105,9 @@ type inbound struct {
 	// Rate is the tick rates of pacing (editor.Rates); missing parts keep
 	// their value.
 	Rate *rateSetting `json:"rate"`
+	// GizmoScale is the size of the selection's gizmos, 1 to 3
+	// (Session.SetGizmoScale).
+	GizmoScale *float32 `json:"gizmoScale"`
 	// visible: whether the host shows the view.
 	Visible *bool `json:"visible"`
 	// pause: Paused.

@@ -88,7 +88,7 @@ func TestRotateGizmo(t *testing.T) {
 
 	// Shift snaps to 15 degrees.
 	f.keys(input.KeyShiftLeft)
-	k := rotateKnob(o, f.transform("a").Rot)
+	k := rotateKnob(o, f.transform("a").Rot, 1)
 	f.gesture(k, gfx.Vec2{X: o.X + 40, Y: o.Y + 41})
 	if got := f.transform("a").Rot; math.Abs(float64(got)-math.Pi/4) > 1e-4 {
 		t.Errorf("snapped Rot = %v, want pi/4", got)
@@ -99,7 +99,7 @@ func TestScaleGizmo(t *testing.T) {
 	f, px := gizmoFixture(t, visual("a", 0, 0, 0))
 	f.s.Select("a")
 	o := px(0, 0)
-	box := scaleBox(o)
+	box := scaleBox(o, 1)
 	// Twice as far from the object: twice the scale, on both axes.
 	f.gesture(box, gfx.Vec2{X: o.X + 2*scaleOffset, Y: o.Y + 2*scaleOffset})
 	if got := f.transform("a").Scale; got != (gfx.Vec2{X: 2, Y: 2}) {
@@ -109,16 +109,68 @@ func TestScaleGizmo(t *testing.T) {
 		t.Errorf("%d edits, want 1", f.edits())
 	}
 	f.keys(input.KeyShiftLeft)
-	f.gesture(scaleBox(o), gfx.Vec2{X: o.X + 1.3*scaleOffset, Y: o.Y + 1.3*scaleOffset})
+	f.gesture(scaleBox(o, 1), gfx.Vec2{X: o.X + 1.3*scaleOffset, Y: o.Y + 1.3*scaleOffset})
 	if got := f.transform("a").Scale; got != (gfx.Vec2{X: 2.5, Y: 2.5}) {
 		t.Errorf("snapped Scale = %v, want (2.5, 2.5)", got)
+	}
+}
+
+// TestGizmoScale: the gizmos grow with the gizmo scale and with the
+// display's scale, and are picked where they are drawn.
+func TestGizmoScale(t *testing.T) {
+	old := deviceScale
+	t.Cleanup(func() { deviceScale = old })
+	for _, tc := range []struct {
+		name          string
+		device, gizmo float32
+	}{
+		{"default", 1, 1},
+		{"gizmo 3", 1, 3},
+		{"device 2", 2, 1},
+		{"device 2 gizmo 2", 2, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			deviceScale = func() float64 { return float64(tc.device) }
+			f, px := gizmoFixture(t, visual("a", 0, 0, 0))
+			f.s.SetGizmoScale(tc.gizmo)
+			f.s.Select("a")
+			o, s := px(0, 0), tc.device*tc.gizmo
+			for _, c := range []struct {
+				at   gfx.Vec2
+				want gizmo
+			}{
+				{gfx.Vec2{X: o.X + rotateRadius*s, Y: o.Y}, gizmoRotate},
+				{gfx.Vec2{X: o.X + (scaleOffset+scaleHalf)*s, Y: o.Y + scaleOffset*s}, gizmoScale},
+				{gfx.Vec2{X: o.X + (handleLen-1)*s, Y: o.Y + (handleTolerance-1)*s}, gizmoMoveX},
+				{gfx.Vec2{X: o.X + (handleTolerance-1)*s, Y: o.Y + (handleLen-1)*s}, gizmoMoveY},
+			} {
+				if g, ok := f.s.pickGizmo(c.at); !ok || g != c.want {
+					t.Errorf("pick at %v = %v, %v; want %v", c.at.Sub(o), g, ok, c.want)
+				}
+			}
+			if s > 1 {
+				if _, ok := f.s.pickGizmo(scaleBox(o, 1)); ok {
+					t.Error("picked a gizmo where the 1x scale box stands")
+				}
+			}
+		})
+	}
+}
+
+func TestSetGizmoScaleClamps(t *testing.T) {
+	f, _ := gizmoFixture(t)
+	for _, c := range []struct{ set, want float32 }{{0, 1}, {2, 2}, {9, 3}} {
+		f.s.SetGizmoScale(c.set)
+		if got := f.s.GizmoScale(); got != c.want {
+			t.Errorf("SetGizmoScale(%v): GizmoScale %v, want %v", c.set, got, c.want)
+		}
 	}
 }
 
 func TestGizmosHiddenForSeveral(t *testing.T) {
 	f, px := gizmoFixture(t, visual("a", 0, 0, 0), visual("b", 50, 0, 0))
 	f.s.Select("a", "b")
-	if _, ok := f.s.pickGizmo(scaleBox(px(0, 0))); ok {
+	if _, ok := f.s.pickGizmo(scaleBox(px(0, 0), 1)); ok {
 		t.Error("gizmo for two objects")
 	}
 }

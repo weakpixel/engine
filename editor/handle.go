@@ -10,15 +10,18 @@ import (
 	"github.com/weakpixel/engine/xmath"
 )
 
+// The gizmo sizes are in gizmo pixels: device-independent pixels times the
+// host's gizmo scale ([Session.gizmoPx]), so the gizmos look the same on any
+// display and grow with the setting.
 const (
-	// handleLen is the length of a move handle's arrows, in window pixels.
+	// handleLen is the length of a move handle's arrows.
 	handleLen = 40
 	// handleTolerance is how far from an arrow's line a press still grabs it.
 	handleTolerance = 6
 	// handleThickness is the drawn width of an arrow line.
 	handleThickness = 2
 	// rotateRadius is the radius of the rotate ring, knobRadius the reach
-	// (and size) of its knob, in window pixels.
+	// (and size) of its knob.
 	rotateRadius = 56
 	knobRadius   = 8
 	ringDots     = 32
@@ -26,7 +29,30 @@ const (
 	// scaleHalf its half side.
 	scaleOffset = 26
 	scaleHalf   = 5
+	// arrowHead is the side of the square at the end of a move arrow.
+	arrowHead = 6
 )
+
+// Gizmo scales a host may set ([Session.SetGizmoScale]).
+const (
+	MinGizmoScale = 1
+	MaxGizmoScale = 3
+)
+
+// SetGizmoScale sets how large the gizmos of the selected object are drawn
+// and picked: 1 (the default) to 3 times their size. A value outside that
+// range is clamped to it.
+func (s *Session) SetGizmoScale(scale float32) {
+	s.gizmoScale = min(max(scale, MinGizmoScale), MaxGizmoScale)
+}
+
+// GizmoScale returns the gizmo scale, 1 unless [Session.SetGizmoScale]
+// changed it.
+func (s *Session) GizmoScale() float32 { return max(s.gizmoScale, MinGizmoScale) }
+
+// gizmoPx is the number of window pixels a gizmo pixel takes: the display's
+// scale (window pixels are device pixels) times the gizmo scale.
+func (s *Session) gizmoPx() float32 { return float32(deviceScale()) * s.GizmoScale() }
 
 var (
 	handleXColor = color.RGBA{R: 235, G: 70, B: 70, A: 255}
@@ -63,13 +89,17 @@ const (
 )
 
 // rotateKnob returns where the rotate knob stands for an object at window
-// position o with rotation rot: on the ring, at the angle of its Rot.
-func rotateKnob(o gfx.Vec2, rot float32) gfx.Vec2 {
-	return o.Add(xmath.FromAngle(rot).Mul(rotateRadius))
+// position o with rotation rot, px window pixels per gizmo pixel: on the
+// ring, at the angle of its Rot.
+func rotateKnob(o gfx.Vec2, rot, px float32) gfx.Vec2 {
+	return o.Add(xmath.FromAngle(rot).Mul(rotateRadius * px))
 }
 
-// scaleBox returns the center of the scale box for an object at o.
-func scaleBox(o gfx.Vec2) gfx.Vec2 { return o.Add(gfx.Vec2{X: scaleOffset, Y: scaleOffset}) }
+// scaleBox returns the center of the scale box for an object at o, px
+// window pixels per gizmo pixel.
+func scaleBox(o gfx.Vec2, px float32) gfx.Vec2 {
+	return o.Add(gfx.Vec2{X: scaleOffset * px, Y: scaleOffset * px})
+}
 
 // pickGizmo returns the gizmo of the single selected object under the
 // window pixel p, and false when p is on none. The rotate knob wins over the
@@ -80,25 +110,27 @@ func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 	if !ok {
 		return 0, false
 	}
-	if p.Sub(rotateKnob(o, s.transformOf(s.selection[0]).Rot)).Len() <= knobRadius {
+	px := s.gizmoPx()
+	if p.Sub(rotateKnob(o, s.transformOf(s.selection[0]).Rot, px)).Len() <= knobRadius*px {
 		return gizmoRotate, true
 	}
-	if b := p.Sub(scaleBox(o)); xmath.Abs(b.X) <= scaleHalf+handleTolerance/2 && xmath.Abs(b.Y) <= scaleHalf+handleTolerance/2 {
+	reach := (scaleHalf + handleTolerance/2) * px
+	if b := p.Sub(scaleBox(o, px)); xmath.Abs(b.X) <= reach && xmath.Abs(b.Y) <= reach {
 		return gizmoScale, true
 	}
-	dx := xmath.SegmentDist(p, o, o.Add(gfx.Vec2{X: handleLen}))
-	dy := xmath.SegmentDist(p, o, o.Add(gfx.Vec2{Y: handleLen}))
+	dx := xmath.SegmentDist(p, o, o.Add(gfx.Vec2{X: handleLen * px}))
+	dy := xmath.SegmentDist(p, o, o.Add(gfx.Vec2{Y: handleLen * px}))
 	switch {
-	case dx <= handleTolerance && dx <= dy:
+	case dx <= handleTolerance*px && dx <= dy:
 		return gizmoMoveX, true
-	case dy <= handleTolerance:
+	case dy <= handleTolerance*px:
 		return gizmoMoveY, true
 	}
 	return 0, false
 }
 
-// drawHandle draws the gizmos of the selected object, fixed in window
-// pixels: the move arrows (a red one to the right for X, a green one down for
+// drawHandle draws the gizmos of the selected object at a fixed size on
+// screen (gizmo pixels, see [Session.gizmoPx]): the move arrows (a red one to the right for X, a green one down for
 // Y), a ring with the rotate knob at the object's rotation, and the scale
 // box on the diagonal.
 func (s *Session) drawHandle(screen ebiten.FinalScreen) {
@@ -106,16 +138,19 @@ func (s *Session) drawHandle(screen ebiten.FinalScreen) {
 	if !ok {
 		return
 	}
-	s.fillRect(screen, o.X, o.Y-handleThickness/2, handleLen, handleThickness, handleXColor)
-	s.fillRect(screen, o.X+handleLen-3, o.Y-3, 6, 6, handleXColor)
-	s.fillRect(screen, o.X-handleThickness/2, o.Y, handleThickness, handleLen, handleYColor)
-	s.fillRect(screen, o.X-3, o.Y+handleLen-3, 6, 6, handleYColor)
+	px := s.gizmoPx()
+	length, thick, head := handleLen*px, handleThickness*px, arrowHead*px
+	s.fillRect(screen, o.X, o.Y-thick/2, length, thick, handleXColor)
+	s.fillRect(screen, o.X+length-head/2, o.Y-head/2, head, head, handleXColor)
+	s.fillRect(screen, o.X-thick/2, o.Y, thick, length, handleYColor)
+	s.fillRect(screen, o.X-head/2, o.Y+length-head/2, head, head, handleYColor)
+	radius, dot := rotateRadius*px, 2*px
 	for i := range ringDots {
 		a := float64(i) * 2 * math.Pi / ringDots
-		s.fillRect(screen, o.X+float32(math.Cos(a))*rotateRadius-1, o.Y+float32(math.Sin(a))*rotateRadius-1, 2, 2, ringColor)
+		s.fillRect(screen, o.X+float32(math.Cos(a))*radius-dot/2, o.Y+float32(math.Sin(a))*radius-dot/2, dot, dot, ringColor)
 	}
-	k := rotateKnob(o, s.transformOf(s.selection[0]).Rot)
-	s.fillRect(screen, k.X-knobRadius/2, k.Y-knobRadius/2, knobRadius, knobRadius, rotateColor)
-	b := scaleBox(o)
-	s.fillRect(screen, b.X-scaleHalf, b.Y-scaleHalf, 2*scaleHalf, 2*scaleHalf, scaleColor)
+	k, knob := rotateKnob(o, s.transformOf(s.selection[0]).Rot, px), knobRadius*px
+	s.fillRect(screen, k.X-knob/2, k.Y-knob/2, knob, knob, rotateColor)
+	b, half := scaleBox(o, px), scaleHalf*px
+	s.fillRect(screen, b.X-half, b.Y-half, 2*half, 2*half, scaleColor)
 }

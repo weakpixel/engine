@@ -210,6 +210,9 @@ func (b *Bridge) settings(m inbound) {
 	if m.Rate != nil {
 		b.setRate(*m.Rate)
 	}
+	if m.GizmoScale != nil {
+		b.setGizmoScale(*m.GizmoScale)
+	}
 	p := m.Stage
 	if p == nil || !b.InStage() {
 		return
@@ -242,6 +245,16 @@ func (b *Bridge) setRate(p rateSetting) {
 	if err := b.SetRates(r); err != nil {
 		b.sendError(fmt.Errorf("bridge: settings: %w", err))
 	}
+}
+
+// setGizmoScale sets the gizmo scale; one outside 1 to 3 answers an error
+// and changes nothing.
+func (b *Bridge) setGizmoScale(scale float32) {
+	if scale < editor.MinGizmoScale || scale > editor.MaxGizmoScale {
+		b.sendError(fmt.Errorf("bridge: settings: gizmoScale %v is not %d to %d", scale, editor.MinGizmoScale, editor.MaxGizmoScale))
+		return
+	}
+	b.SetGizmoScale(scale)
 }
 
 // setEditBackground sets the level's background in edit mode: "#rrggbb",
