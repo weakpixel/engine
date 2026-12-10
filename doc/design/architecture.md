@@ -79,7 +79,7 @@ Output goes to `cmd.OutOrStdout()` and `cmd.ErrOrStderr()` so tests capture it.
 `tools/internal/cli` maps errors to the exit codes 0 ok, 1 failure, 2 usage (a wrong command line, flag or argument count).
 
 **Panics for programmer errors, errors for bad data.**
-Every package panics with its own prefix: `ecs: `, `system: `, `god: `, `asset: `, `library: `, `render: `, `game: `, `input: `, `tween: `, `collision: `, `physics: `.
+Every package panics with its own prefix: `ecs: `, `system: `, `god: `, `asset: `, `library: `, `render: `, `game: `, `input: `, `tween: `, `motion: `, `collision: `, `physics: `.
 The panic texts listed in the guide's panic tables are API, and tests assert them with `strings.Contains`.
 Bad input data (a malformed GOD document, a broken image, a typo in an `*.anim.json`) is an error, never a panic, and validation collects all problems before reporting them (`errors.Join`, generator diagnostics with `file:line:col`).
 

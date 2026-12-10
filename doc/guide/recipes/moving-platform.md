@@ -40,4 +40,6 @@ How it works:
 - `Yoyo().Repeat(-1)` runs back and forth forever; `InOutSine` slows down at both ends. Stop it with `tw.KillEntity(platform)` and zero its `Velocity`.
 - Riders that should not get on from below need a one-way platform: `OneWay: collision.OneWayUp` on its collider.
 
+Without code, the editor's Moving platform preset (or the Driven by tweens and Tween motion features) writes the same platform into a level or prefab file: a `TweenMotion` with an empty `Field` tweens the `KinematicTarget` ([tween motion](../engine/tweens.md#tween-motion)).
+
 Tested in [moving-platform_test.go](moving-platform_test.go).

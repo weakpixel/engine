@@ -213,6 +213,15 @@ func init() {
 	})
 	god.RegisterFeature(god.Feature{
 		Group:    "",
+		Name:     "TweenMotion",
+		Label:    "Tween motion",
+		Category: "Movement",
+		Components: []god.FeatureComponent{
+			{Component: "TweenMotion"},
+		},
+	})
+	god.RegisterFeature(god.Feature{
+		Group:    "",
 		Name:     "Voice",
 		Label:    "Voice",
 		Category: "Speech",
@@ -253,7 +262,7 @@ func init() {
 		Name:     "MovingPlatform",
 		Label:    "Moving platform",
 		Category: "Physics",
-		Features: []string{"Sprite", "DrivenByTweens", "KinematicBody", "Collision"},
+		Features: []string{"Sprite", "DrivenByTweens", "KinematicBody", "Collision", "TweenMotion"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",

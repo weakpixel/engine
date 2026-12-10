@@ -84,13 +84,15 @@ A game or library declares its own in any package of its own.
 |---|---|
 | Look | Sprite, Animation (requires Sprite), Panel, Text, Fixed to screen |
 | Physics | Collision, Surface |
-| Movement | Mover, Kinematic body, Dynamic body (one of Movement, each requires Collision), Driven by tweens (requires Kinematic body) |
+| Movement | Mover, Kinematic body, Dynamic body (one of Movement, each requires Collision), Driven by tweens (requires Kinematic body), Tween motion |
 | Sound, Effects | Sound, Particles |
 | Speech | Voice, Dialogue |
 | Behavior | Script, Camera target, Player controlled, Ignores time scale |
 | Rooms | Room exit, Spawn point, Traveler |
 
 Presets: Sprite, Animated sprite, Text, Panel, Particles, Sound, Physics crate, Platform, Moving platform, Character, Talker, Dialogue box, Room exit, Spawn point.
+The Moving platform preset is a sprite with Driven by tweens and Tween motion: it glides 96 units to the right and back as soon as the game plays.
+Tween motion adds the `TweenMotion` component, which has no start values: its field defaults and `motion.DefaultMove` ([tweens](../engine/tweens.md#tween-motion)) make a new motion move at once.
 The package's Go doc and `godspecs/feature.god.json` list each one's components.
 
 ## GOD file fields

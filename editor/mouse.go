@@ -21,6 +21,7 @@ const (
 	dragMove            // the objects of items follow the cursor
 	dragRotate          // the one object of items turns around its position
 	dragScale           // the one object of items scales around its position
+	dragMotion          // the end point of the TweenMotion of the one object of items
 	dragBox             // a rubber band over empty space selects what it touches
 )
 
@@ -180,6 +181,9 @@ func (s *Session) beginGizmo(g gizmo, cur, world gfx.Vec2) {
 		s.beginMove(world, gfx.Vec2{X: 1}, id, []string{id})
 	case gizmoMoveY:
 		s.beginMove(world, gfx.Vec2{Y: 1}, id, []string{id})
+	case gizmoMotion:
+		ms.mode, ms.moved = dragMotion, false
+		ms.items = append(ms.items[:0], dragItem{id, s.transformOf(id).Pos})
 	case gizmoRotate, gizmoScale:
 		t := s.transformOf(id)
 		o, _ := s.handleOrigin()
@@ -221,6 +225,8 @@ func (s *Session) dragTo(cur, world gfx.Vec2) {
 	switch ms.mode {
 	case dragMove:
 		s.moveTo(world)
+	case dragMotion:
+		s.dragMotionTo(world)
 	case dragRotate:
 		o, _ := s.handleOrigin()
 		d := s.e.LogicalToWindow(cur).Sub(o)
@@ -328,6 +334,8 @@ func (s *Session) endDrag() {
 		if narrow != "" {
 			s.setSelection(narrow)
 		}
+	case mode == dragMotion:
+		s.emitComponent(items[0].id, MotionKey)
 	default:
 		for _, it := range items {
 			s.emitPlacement(it.id)

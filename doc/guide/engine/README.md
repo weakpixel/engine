@@ -55,6 +55,7 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | `tilemap` | `Tileset`/`Map`/`World` assets, the `TileLayer` component, `Spawn`/`SpawnWorld`, `TilemapExtract`, the map data API, `CollisionGrid`. |
 | `particles` | `System` (simulates `gfx.ParticleEmitter` pools) and `Extract` (one sprite item per live particle). |
 | `particles/fxfile` | Parsing, checks and writing of the `*.fx.json` effect file, shared by `particles`, the `fx` tool and `wpix mcp`. No Ebiten. |
+| `motion` | The `TweenMotion` component and `motion.System`, which start authored tweens (a field by name, a value, an ease and a loop) from level and prefab files. `ecs`, `gfx`, `god`, `hierarchy`, `physics` and `tween` only. |
 | `tween` | `Tweens` (the resource that owns running tweens), `To`/`From`, `Lens` and the built-in lenses, `Ease`, `Sequence`, `System`. Standard library, `ecs`, `ecs/system`, `gfx` and `xmath` only. |
 | `collision` | Opt-in collision detection: the `Collider` component, layer helpers, `Space` (contacts, queries, tile grids), `System`, `Enter`/`Exit` events, the `Grid` broad phase. Standard library, `ecs`, `ecs/system`, `gfx` and `xmath` only; `game` never adds it. |
 | `physics` | Opt-in physics on top of `collision`: the `Body`, `Velocity`, `Contacts`, `Material` and `KinematicTarget` components, the `System` (integration, impulse solver, one-way and moving platforms), `MoveAndSlide`, `MoveSystem`, the `Impact` event. Standard library, `ecs`, `ecs/system`, `gfx`, `xmath`, `collision` and `tween` only; `game` never adds it. |

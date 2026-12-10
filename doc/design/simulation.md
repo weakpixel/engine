@@ -60,7 +60,14 @@ Decisions:
 
 - **Tweens are not components.**
   A `Tweens` resource owns every running tween, so there is no archetype churn per tween, no slot limit per entity and nothing in the GOD, levels or the inspector.
-  Tweens are runtime behavior started by code; authored ambient motion (a `tween.Loop` component on a level object) waits for a real need.
+  Tweens are runtime behavior started by code or by the `TweenMotion` component, which is data that describes one tween and is started once.
+- **Authored motion is data plus one system.**
+  `motion.Tween` names a field by component key and path, an end value in JSON, an ease and a loop, so the Inspector shows plain fields and the file stays readable.
+  `motion.System` resolves the field once through `motion.TargetOf`, which hands out the engine's own lens for the fields that have one and one shared field lens for the rest, so scripts, Go code and files overwrite each other.
+  It runs in the camera stage right before `tween.System`: physics has run once, so a `KinematicTarget` already holds its body's position.
+  An empty `Field` means the position, chosen from what the object has, and an empty `Value` of a position is a 96 unit move, so a new motion is visible and its editor handle has a length.
+  A tween that cannot start is reported once and never retried.
+  A kinematic body on a child the hierarchy places is refused, because physics and the hierarchy both place it; carrying riders on such a body would need physics to compute its target from the parent's world transform and write `Local` back.
 - **Typed lenses, one pool per lens.**
   A `Lens[C, V]` holds a getter and a lerp; each lens gets a `pool[C, V]` of value rows with swap-remove, behind a small interface so `Tweens` runs all pools in one loop.
   Per row and tick: a component lookup through a `View1[C]` the pool holds (`GetOrNil`; the generic `ecs.GetCompOrNil[C]` would look the type up on every call), the ease, the lerp, a write through the getter.
@@ -100,8 +107,8 @@ Decisions:
   The editor's Stop clears them.
   Tweens advance by the game clock's delta, unscaled ones by the real tick ([time.md](time.md)).
 
-Not built: authoring components and edit-mode preview, saving running tweens, lenses over resources (the camera), keyframe tracks and path following.
-Field lenses are the base for the first two and for keyframe tracks.
+Not built: edit-mode preview of a motion, several motions or steps per object, saving running tweens, lenses over resources (the camera), keyframe tracks and path following.
+Field lenses are the base for the others.
 
 ## Hierarchy
 

@@ -24,6 +24,7 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/input/ebiteninput"
 	"github.com/weakpixel/engine/input/inputsys"
+	"github.com/weakpixel/engine/motion"
 	"github.com/weakpixel/engine/particles"
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/render"
@@ -75,6 +76,9 @@ type Engine struct {
 
 	tweens    *tween.Tweens
 	tweensSys *tween.System
+	// motionSys starts the tweens of the Tween Motion components, right
+	// before tweensSys advances them.
+	motionSys *motion.System
 
 	input       *input.Router
 	inputSys    *inputsys.InputSystem
@@ -245,6 +249,7 @@ func New(cfg Config) *Engine {
 	e.hierarchySys = hierarchy.NewSystem(e.world)
 	e.tweens = tween.New(e.world)
 	e.tweensSys = tween.NewSystem(e.tweens)
+	e.motionSys = motion.NewSystem(e.world, e.tweens, onErr)
 	e.queue = &render.Queue{}
 	e.layers = &render.LayerConfig{}
 	e.groups = &render.GroupConfig{}

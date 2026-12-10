@@ -86,6 +86,7 @@ const (
 	gizmoMoveY
 	gizmoRotate
 	gizmoScale
+	gizmoMotion // the end point of a TweenMotion
 )
 
 // rotateKnob returns where the rotate knob stands for an object at window
@@ -103,7 +104,7 @@ func scaleBox(o gfx.Vec2, px float32) gfx.Vec2 {
 
 // pickGizmo returns the gizmo of the single selected object under the
 // window pixel p, and false when p is on none. The rotate knob wins over the
-// scale box, which wins over the move arrows; the X arrow wins over the Y
+// scale box, which wins over the move arrows (a motion's knob wins over all); the X arrow wins over the Y
 // arrow where both are in reach (at the origin).
 func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 	o, ok := s.handleOrigin()
@@ -111,6 +112,11 @@ func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 		return 0, false
 	}
 	px := s.gizmoPx()
+	// A motion's end point is tested first: it may stand on top of the
+	// other gizmos, and it is the one the author is placing.
+	if k, ok := s.motionKnob(); ok && p.Sub(k).Len() <= knobRadius*px {
+		return gizmoMotion, true
+	}
 	if p.Sub(rotateKnob(o, s.transformOf(s.selection[0]).Rot, px)).Len() <= knobRadius*px {
 		return gizmoRotate, true
 	}
