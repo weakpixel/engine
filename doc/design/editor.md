@@ -66,13 +66,14 @@ The wasm's main is `editor/app`; a game that needs its code there builds a main 
 `Extension.Prefab` is `host.Game.Prefab`, so a game's level build and its `wpix-editor` share one function.
 It is opt-in; the tools ignore the extension and the protocol is unchanged.
 
-**Components the build does not know are data only.**
-The wasm links every engine package that has Game Object components (blank imports in `editor/app`, checked against `godspecs/` by `internal/deps`), so engine components are always known.
+**Components the build does not know are built from their schemas.**
+The wasm links every engine package with Game Object components (blank imports in `editor/app`, checked by `internal/deps`), so engine components are always known.
 It does not link the game's packages, so a prefab may hold components only a GOD file names.
-The page lists every GOD file of the project in `weakpixelHost.god` (an array of file texts) and `host.Build` passes them to `god.RegisterDataOnly` ([game-objects.md](game-objects.md)).
-Such a component passes validation against its GOD schema, stays in the text untouched, shows and edits in the inspector from its schema and is not put into the world; `assetField` is answered from the same schema.
-A key that no registered package and no GOD file names is still "not registered", so typos stay errors.
-The problems of a GOD file (a bad entry is skipped, the rest still registers) reach the host as `error` messages, held by the bridge until it has sent `ready`, since a host may drop messages that come before it.
+The page lists the project's GOD files in `weakpixelHost.god` and `host.Build` passes them to `god.RegisterSchemaComponents`, or to `god.RegisterDataOnly` with `Game.DataOnly` ([game-objects.md](game-objects.md)).
+A schema component is in the world, so `motion`, scripts and `Has` checks see it, but no game code runs on it; a data-only one is not.
+Either way the text stays the host's: the inspector edits it from its schema, which also answers `assetField`.
+A key no package and no GOD file names is still "not registered", so typos stay errors.
+The problems of a GOD file (a bad entry is skipped; a schema with no Go form stays data only) reach the host as `error` messages, held by the bridge until it has sent `ready`, since a host may drop earlier ones.
 There is no fallback to the game's build: a game gets editor features through its own engine pin.
 
 **Listing.**

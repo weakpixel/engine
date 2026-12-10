@@ -105,7 +105,8 @@ func Main(x Extension) {
 // prefab stage. Without a game build no game code runs, so the page needs
 // none: every engine component is linked (the blank imports above), the
 // game's own components come from the page's GOD files (weakpixelHost.god)
-// as data only, and x adds what a game's own wpix-editor links.
+// as types built from their schemas (host.Game.DataOnly), and x adds what a
+// game's own wpix-editor links.
 func runStage(x Extension) {
 	p := host.PageFromHost()
 	p.Stage = host.StagePrefab

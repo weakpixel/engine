@@ -84,7 +84,7 @@ func hasAssetField(s *TypeSchema) bool {
 
 // assetFieldsOf finds the Go fields behind the asset properties of s. Asset
 // fields are tagged `json:"-"` (encoding/json ignores them), so the property
-// name is the Go field name.
+// name is the Go field name. A string field keeps the key itself.
 func assetFieldsOf(s *TypeSchema, t reflect.Type) ([]assetField, error) {
 	key := assetFieldsKey{s, t}
 	if e, ok := assetFieldsCache.Load(key); ok {
@@ -112,9 +112,16 @@ func findAssetFields(s *TypeSchema, t reflect.Type) ([]assetField, error) {
 	var errs []error
 	for _, name := range names {
 		sf, ok := t.FieldByName(name)
+		if goName, valid := fieldName(name); !ok && valid {
+			sf, ok = t.FieldByName(goName) // a SchemaType field of a lower-case property
+		}
 		switch {
 		case !ok || len(sf.Index) != 1 || !sf.IsExported():
 			errs = append(errs, fmt.Errorf("$.%s: %s has no exported field %s for the asset property", name, t, name))
+		case sf.Type.Kind() == reflect.String:
+			// A string field holds the key itself, as encoding/json reads
+			// and writes it: the fields of a component built from its
+			// schema (SchemaComponentType) have no handle type.
 		case sf.Type.Kind() != reflect.Struct:
 			errs = append(errs, fmt.Errorf("$.%s: asset field must be a struct handle, got %s", name, sf.Type))
 		default:

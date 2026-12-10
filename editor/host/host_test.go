@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
 )
@@ -432,42 +434,89 @@ func readLine(r *bufio.Reader) ([]byte, error) {
 	return bytes.TrimRight(line, "\r\n"), err
 }
 
-// hostGOD names the component host.Armor and the class host.Knight (a
-// transform and a sprite plus the armor), which no package registers.
-const hostGOD = `{"version":0,"components":[{"group":"host","name":"Armor","schema":{"type":"object",
-"properties":{"Value":{"type":"integer"}},"required":["Value"]}}],
-"objects":[{"components":[
-{"component":"Transform"},{"component":"Sprite"},{"component":"host.Armor"}]}]}`
+// armorGOD names the component host.<name>, which no package registers.
+func armorGOD(name string) string {
+	return `{"version":0,"components":[{"group":"host","name":"` + name + `","schema":{"type":"object",
+"properties":{"Value":{"type":"integer","format":"int32","minimum":-2147483648,"maximum":2147483647}},"required":["Value"]}}]}`
+}
 
-const knightDoc = `{"objects":[{"id":"k","components":{
+// armorDoc is a prefab with a transform, a sprite and host.<name>.
+func armorDoc(name string) string {
+	return `{"objects":[{"id":"k","components":{
 "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
 "Sprite":{"Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false},
-"host.Armor":{"Value":3}}}]}`
+"host.` + name + `":{"Value":3}}}]}`
+}
 
-// TestPrefabGameDataOnly: the built-in game opens a prefab that holds a
-// component only a GOD file of the page names, served over HTTP like the
-// workspace of a host page, without any game code.
-func TestPrefabGameDataOnly(t *testing.T) {
+// TestPrefabGameGODComponents: the built-in game opens a prefab that holds
+// a component only a GOD file of the page names, served over HTTP like the
+// workspace of a host page, without any game code. By default the
+// component is a schema component in the world; with Game.DataOnly it is
+// data only and the world does not have it. Each case uses its own key, as
+// the registries are process-wide.
+func TestPrefabGameGODComponents(t *testing.T) {
+	tests := []struct {
+		name, key string
+		dataOnly  bool
+	}{
+		{"schema component", "Armor", false},
+		{"data only", "Plate", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := PrefabGame()
+			g.DataOnly = tt.dataOnly
+			e, sess := openPrefab(t, g, armorGOD(tt.key), armorDoc(tt.key))
+			ent, ok := sess.Entity("k")
+			if !ok {
+				t.Fatal("no entity k")
+			}
+			c, registered := god.LookupComponent("host", tt.key)
+			if registered == tt.dataOnly {
+				t.Fatalf("host.%s registered = %v with DataOnly %v", tt.key, registered, tt.dataOnly)
+			}
+			if tt.dataOnly {
+				if _, ok := god.DataOnlyComponent("host." + tt.key); !ok {
+					t.Fatalf("host.%s is not data only", tt.key)
+				}
+				return
+			}
+			v := e.World().GetCompOrNil(ent, c.RuntimeID)
+			if v == nil {
+				t.Fatalf("entity k has no host.%s", tt.key)
+			}
+			if got := reflect.ValueOf(v).Elem().FieldByName("Value").Interface(); got != int32(3) {
+				t.Fatalf("host.%s.Value = %v, want 3", tt.key, got)
+			}
+		})
+	}
+}
+
+// openPrefab builds g's prefab stage on a page with the GOD file godText
+// and the prefab doc, sends the document as the extension does, and ticks
+// until it is applied.
+func openPrefab(t *testing.T, g Game, godText, doc string) (*game.Engine, *editor.Session) {
+	t.Helper()
 	files := fstest.MapFS{
 		"assets.catalog.json":  {Data: []byte(`{"version":0}`)},
-		"global/k.prefab.json": {Data: []byte(knightDoc)},
+		"global/k.prefab.json": {Data: []byte(doc)},
 	}
 	srv := httptest.NewServer(http.StripPrefix("/assets", http.FileServer(http.FS(files))))
-	defer srv.Close()
+	t.Cleanup(srv.Close)
 	rec := &recordHost{}
 	var br *bridge.Bridge
 	connect := func(cfg editor.Config) (*bridge.Bridge, bool) { br = bridge.New(cfg, rec); return br, true }
 	page := Page{
 		Stage: StagePrefab, Path: "global/k.prefab.json", AssetBase: srv.URL + "/assets/",
-		Files: []string{"assets.catalog.json", "global/k.prefab.json"}, GOD: []string{hostGOD},
+		Files: []string{"assets.catalog.json", "global/k.prefab.json"}, GOD: []string{godText},
 		Connect: connect,
 	}
-	e, _, err := Build(PrefabGame(), page)
+	e, sess, err := Build(g, page)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer e.Close()
-	msg, _ := json.Marshal(map[string]string{"type": "document", "text": knightDoc})
+	t.Cleanup(func() { e.Close() })
+	msg, _ := json.Marshal(map[string]string{"type": "document", "text": doc})
 	br.Receive(msg)
 	for range 400 {
 		if err := e.Update(); err != nil {
@@ -478,12 +527,26 @@ func TestPrefabGameDataOnly(t *testing.T) {
 				if m["error"] != "" {
 					t.Fatalf("applied with error %v", m["error"])
 				}
-				return
+				if m := firstOfType(rec.msgs, "error"); m != nil {
+					t.Fatalf("error message: %v", m["message"])
+				}
+				return e, sess
 			}
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("no applied message: %v", rec.msgs)
+	return nil, nil
+}
+
+// firstOfType returns the first message of type typ, or nil.
+func firstOfType(msgs []map[string]any, typ string) map[string]any {
+	for _, m := range msgs {
+		if m["type"] == typ {
+			return m
+		}
+	}
+	return nil
 }
 
 // TestPrefabStageFillsWindow: the prefab stage's logical screen is the

@@ -104,7 +104,13 @@ Components, features and presets merge by key; identical definitions (docs ignor
   `CheckComponents` accepts such a key and checks its value against the GOD schema; `ObjectComponents`, `Bind`, decoding and `Serialize` skip it as they skip any unregistered key.
   A registered type always wins over a GOD entry, and a key neither registered nor in a GOD file stays an error.
   A bad entry is skipped and reported, not the whole file, because one stale or broken entry should not hide every other component of the game from the editor.
-  A game never calls it; the engine-only prefab stage does ([editor.md](editor.md)).
+  A game never calls it; an editor with `host.Game.DataOnly` does ([editor.md](editor.md)).
+- **Schema components** are the editor's default instead: `RegisterSchemaComponents` builds a Go type from each GOD schema with `reflect.StructOf`, registers it with `ecs.RegisterCompType` and `RegisterComponent`, and the codec handles it like a generated type.
+  The mapping is the generator's in reverse, so `encoding/json` round-trips the schema's values (a test builds every `godspecs` schema and compares with the engine's types).
+  Engine value types (`gfx.Vec2`, `Rect`, `Color`) are registered with their schemas (`RegisterValueType`), so a matching property gets the engine type and tweens and scripts accept it.
+  Each type starts with an embedded zero-size `SchemaComponent` whose tag holds the key, because `StructOf` returns one type for equal field lists and two components must not share an ECS id.
+  Asset properties stay strings holding the key, as no handle type is known; entity properties are `ecs.Entity`, mapped by the codec.
+  A schema with no Go form (a top-level `x-go-type`, a property name that is not an identifier) falls back to data only, with the reason in the error.
 - **Prefabs are documents too.**
   A prefab file is a one-object GOD document, so everything that reads documents reads prefabs.
   An instance is expanded into a plain object *before* `Deserialize`'s two phases (a JSON merge patch per component, objects merged key by key, `null` setting null rather than deleting), so ids, references, validation, rollback and error texts need no prefab-specific code.

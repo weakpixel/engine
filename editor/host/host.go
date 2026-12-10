@@ -84,6 +84,14 @@ type Game struct {
 	// Level is the level key opened when there is no host page
 	// (go run -tags editor). It is also the session's default Path.
 	Level string
+	// DataOnly keeps the components of the page's GOD files that the
+	// program does not link as data only (god.RegisterDataOnly): the
+	// documents check and show them, but they are not in the world. The
+	// zero value builds a real component type from each one's schema
+	// instead (god.RegisterSchemaComponents), so tweens, scripts and Has
+	// checks see them, while no code of their game runs. [PrefabGame]
+	// leaves it unset.
+	DataOnly bool
 }
 
 // Page is what the host page tells the game: which stage and file to open,
@@ -94,11 +102,13 @@ type Page struct {
 	// Path is the asset key of the first file; "" means Game.Level.
 	Path string
 	// GOD holds the texts of the project's GOD files. Build registers the
-	// components and object classes they name that the program has not
-	// registered as data only (god.RegisterDataOnly), so a prefab that
-	// uses a component of the game opens without the game's code. The
-	// problems of a file (one that does not parse, or a bad entry, which
-	// is skipped) are logged and sent to the host as "error" messages.
+	// components they name that the program has not registered, so a
+	// prefab that uses a component of the game opens without the game's
+	// code: as types built from their schemas, or as data only with
+	// [Game.DataOnly]. The problems of a file (one that does not parse, a
+	// bad entry, which is skipped, or a schema no type can be built for,
+	// whose component stays data only) are logged and sent to the host as
+	// "error" messages.
 	GOD []string
 	// Files are the asset keys of the files under AssetBase. The host page
 	// lists them because HTTP cannot list directories.
@@ -192,7 +202,7 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	if stage != StageLevel && stage != StagePrefab {
 		return nil, nil, fmt.Errorf("host: unknown stage %q", stage)
 	}
-	godErrs := registerGOD(p.GOD)
+	godErrs := registerGOD(p.GOD, g.DataOnly)
 	fsys, err := assetFS(g, p)
 	if err != nil {
 		return nil, nil, err
@@ -266,13 +276,18 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	return e, sess, nil
 }
 
-// registerGOD registers the page's GOD files as data only and returns
-// their problems, each prefixed with the file's index, after logging them.
-// A file with a bad entry still registers the rest (god.RegisterDataOnly).
-func registerGOD(files []string) []error {
+// registerGOD registers the components of the page's GOD files, as data
+// only or as schema components (see [Game.DataOnly]), and returns their
+// problems, each prefixed with the file's index, after logging them. A
+// file with a bad entry still registers the rest.
+func registerGOD(files []string, dataOnly bool) []error {
+	register := god.RegisterSchemaComponents
+	if dataOnly {
+		register = god.RegisterDataOnly
+	}
 	var errs []error
 	for i, text := range files {
-		if err := god.RegisterDataOnly(strings.NewReader(text)); err != nil {
+		if err := register(strings.NewReader(text)); err != nil {
 			err = fmt.Errorf("host: GOD file %d: %w", i, err)
 			log.Print(err)
 			errs = append(errs, err)

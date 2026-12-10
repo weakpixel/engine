@@ -9,8 +9,11 @@ import (
 // TestExtensionPrefabGame: the prefab stage's game carries the extension's
 // Prefab hook, and the zero Extension adds none.
 func TestExtensionPrefabGame(t *testing.T) {
-	if (Extension{}).prefabGame().Prefab != nil {
-		t.Error("the engine's editor has a Prefab hook")
+	if g := (Extension{}).prefabGame(); g.Prefab != nil || g.DataOnly {
+		t.Error("the engine's editor has a Prefab hook or keeps GOD components data only")
+	}
+	if !(Extension{DataOnly: true}).prefabGame().DataOnly {
+		t.Error("the prefab game lost DataOnly")
 	}
 	called := false
 	g := Extension{Prefab: func(*game.Engine) { called = true }}.prefabGame()

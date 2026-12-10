@@ -131,7 +131,7 @@ Turning a feature off turns off the features that require it, then removes the c
 `FeatureChange` holds `Add` (components with their start values, pruned against defaults), `Set` (merge patches for selector fields of kept components), `Remove`, `Edited` (the removed components whose values differ from their defaults, so an editor can ask first), and the features turned `On` and `Off`.
 Mover to Dynamic body adds only the `PhysicsBody` and keeps `Velocity` and `Contacts`.
 
-`RegisterDataOnly` reads features and presets from GOD files too, so the prefab stage offers a game's own ones; a registered definition wins over a data-only one.
+`RegisterDataOnly` and `RegisterSchemaComponents` read features and presets from GOD files too, so the prefab stage offers a game's own ones; a registered definition wins over a data-only one.
 `god/testdata/features.json` holds the rules as shared test cases.
 
 ## Errors

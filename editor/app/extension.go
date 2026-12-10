@@ -13,11 +13,16 @@ type Extension struct {
 	// stage has no Play, so only game.EditRunner systems run (in edit
 	// mode). Nil adds nothing. Tools ignore the extension.
 	Prefab func(e *game.Engine)
+	// DataOnly keeps the components of the project's GOD files that the
+	// build does not link as data only instead of building them from
+	// their schemas (see host.Game.DataOnly).
+	DataOnly bool
 }
 
 // prefabGame is the host game of the prefab stage with x's hooks.
 func (x Extension) prefabGame() host.Game {
 	g := host.PrefabGame()
 	g.Prefab = x.Prefab
+	g.DataOnly = x.DataOnly
 	return g
 }

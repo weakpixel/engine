@@ -594,6 +594,24 @@ An object, in a level or a prefab, may hold any component type in the component 
 
 A tool that runs without the game's code (the editor's prefab stage) does not register the game's component types. `god.RegisterDataOnly(r)` reads a GOD file and records the components no package registered as **data only**: `CheckComponents` accepts such a key and checks its value against the schema of the GOD file, `DataOnlyComponent(key)` returns the schema, and nothing is decoded or put into a world. A registered type always wins over a GOD entry. Keys follow the usual naming rule, so ungrouped components (the generator's default) are read like grouped ones. A bad entry (a key that breaks the rule, a component without a schema) is skipped, the rest of the file is still recorded, and the returned error joins every problem; a file that is not GOD JSON or has another version records nothing. A game never calls it.
 
+`god.RegisterSchemaComponents(r)` reads a GOD file by the same rules but makes each such component real: it builds a Go struct type from the schema (`god.SchemaComponentType`), registers it with the ECS and the registry, and `Deserialize`, `Serialize`, `Bind` and `Has` checks then treat it like a generated type. No code of the game runs on it. The editor uses it by default (see [the editor guide](../engine/editor.md#prefabs-without-the-games-build)). The type follows the schema:
+
+| Schema | Go field |
+| --- | --- |
+| `number` `float` / `double` | `float32` / `float64` |
+| `integer` `int32` / `int64` | `int32` / `int64`, or the 8, 16 and 32-bit type whose bounds `minimum` and `maximum` give (`uint8`, `int16`, ...) |
+| `boolean`, `string` | `bool`, `string` |
+| `format: asset` | `string`: the key as written (no handle) |
+| `format: entity` | `ecs.Entity`, mapped from object ids like any entity field |
+| object with `properties` | struct, fields in `x-order`; a lower-case property name gets an upper-case field name |
+| object with `additionalProperties` | `map[string]T` |
+| `array` | `[]T`, or `[N]T` when `minItems` equals `maxItems` |
+| a registered value type's schema | that type: `gfx.Vec2`, `gfx.Rect`, `gfx.Color` (`god.RegisterValueType`) |
+| `x-preserve-unknown-fields`, `x-go-type`, `x-entity-refs`, no type | `json.RawMessage` |
+| `nullable` | a pointer, except for slices, maps, `ecs.Entity` and `json.RawMessage` |
+
+A component whose schema has no such form (a property name that is not a Go identifier, a top-level `x-go-type`) is recorded as data only, and the reason is part of the returned error.
+
 ### Prefabs
 
 A **prefab** is a pre-defined Game Object: a file (`*.prefab.json`) that fixes the component *values* of one object, so levels and code can place or spawn it many times. The prefab says which [registered components](#extra-components) the object holds and what they start with; an **instance** says where it is and what differs.
