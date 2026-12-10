@@ -380,6 +380,11 @@ func (e *Engine) Camera() *render.Camera { return e.camera }
 // nothing. See doc/guide/engine/camera.md.
 func (e *Engine) CameraRig() *camera.Rig { return e.rig }
 
+// Tick returns the index of the current tick, ctx.Time.Tick of the
+// systems that run in it: 0 during the first Update, then 1, 2, and so on.
+// Code that runs outside a system, such as a tween's OnDone, reads it.
+func (e *Engine) Tick() uint64 { return e.ticks }
+
 // Tweens returns the running tweens. It is also the World resource
 // *tween.Tweens, which systems use to start them:
 //

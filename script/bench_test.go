@@ -6,6 +6,8 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/tween"
 	"github.com/weakpixel/engine/xmath"
 )
 
@@ -65,5 +67,46 @@ func Update(self, dt) {
 	b.ReportAllocs()
 	for b.Loop() {
 		r.Run(ctx)
+	}
+}
+
+// BenchmarkTweenStart starts and completes one tween per iteration: from
+// Go with the typed engine lens, from a script on a field with an engine
+// lens (comp.Transform.Pos shares tween.Pos), and from a script on a field
+// without one (comp.test.Vel.V, a tween.FieldLens). The difference between
+// go and script-engine-lens is the script call and the argument checks;
+// between the two script cases, the lens kind.
+func BenchmarkTweenStart(b *testing.B) {
+	te := newTestEngine(&testing.T{}, nil)
+	b.Cleanup(func() { te.e.Close() })
+	e := te.w.NewEntity(gfx.Transform{}, tVel{})
+	tw := te.e.Tweens()
+	b.Run("go", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			tw.Complete(tween.To(tw, e, tween.Pos, xmath.V(1, 1), 0.5).Ease(tween.OutBack).ID())
+			tw.Update(0, 0)
+		}
+	})
+	for _, c := range []struct{ name, field string }{
+		{"script-engine-lens", "comp.Transform.Pos"},
+		{"script-field-lens", "comp.test.Vel.V"},
+	} {
+		b.Run(c.name, func(b *testing.B) {
+			m := te.load(&testing.T{}, "func f(e) { tween.Complete(tween.To(e, "+c.field+", vec2(1, 1), 0.5).Ease(tween.OutBack)) }")
+			f := m.Func("f")
+			ctx := te.ctx()
+			args := []goscript.Value{te.entity(e)}
+			res := make([]goscript.Value, 1)
+			b.ReportAllocs()
+			for b.Loop() {
+				te.rt.begin(ctx)
+				if _, err := f.Call(args, res); err != nil {
+					b.Fatal(err)
+				}
+				te.rt.end()
+				tw.Update(0, 0)
+			}
+		})
 	}
 }

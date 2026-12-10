@@ -3,11 +3,11 @@ package script
 import (
 	"encoding/json"
 	"fmt"
-	"unsafe"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/internal/fieldpath"
 )
 
 // buildEnv makes the script environment of rt: the value types and their
@@ -81,6 +81,7 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 	env.Type(rt.queryType)
 
 	addInput(env)
+	rt.addTween(env)
 	rt.addBindings(env)
 	addHandwritten(env)
 
@@ -117,14 +118,8 @@ func componentType(c god.ComponentSchema) *structType {
 		return nil // the Go type was first seen nested under its Go name
 	}
 	st.comp, st.id = true, c.RuntimeID
+	st.t.TypeSelect = st.selectField
 	return st
-}
-
-// anyPointer returns the pointer held by x, an any holding a *T. It reads
-// the interface's data word, which is how ecs.World.GetCompOrNil returns a
-// column row without allocating; going through reflect would allocate.
-func anyPointer(x any) unsafe.Pointer {
-	return (*[2]unsafe.Pointer)(unsafe.Pointer(&x))[1]
 }
 
 // entityArg returns argument i of a method call as an entity. Argument 0
@@ -149,7 +144,7 @@ func (rt *Runtime) componentField(st *structType) goscript.Field {
 			if c == nil {
 				return goscript.Value{}, nil
 			}
-			return st.ref(anyPointer(c), rt.epoch), nil
+			return st.ref(fieldpath.Pointer(c), rt.epoch), nil
 		},
 		Set: func(vm *goscript.VM, v, x goscript.Value) (goscript.Value, error) {
 			e, _ := entityOf(rt.entityType, v)
