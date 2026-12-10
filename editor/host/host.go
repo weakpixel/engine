@@ -32,8 +32,8 @@ const (
 	// StageLevel edits a level among the game's systems: Game.Setup runs
 	// and the level's backdrop is loaded.
 	StageLevel Stage = "level"
-	// StagePrefab edits a prefab alone on a grid: no game systems, no
-	// Game.Setup, no levels, no game camera rig, and no Play.
+	// StagePrefab edits a prefab alone on a grid: no Game.Setup (only
+	// Game.Prefab), no levels, no game camera rig, and no Play.
 	StagePrefab Stage = "prefab"
 )
 
@@ -58,6 +58,12 @@ type Game struct {
 	// Setup adds the game's systems and state to e. It runs in the level
 	// stage only, after e exists.
 	Setup func(e *game.Engine)
+	// Prefab adds systems and state to e in the prefab stage only, after e
+	// exists. The prefab stage has no Play, so only game.EditRunner systems
+	// run. A game's level build and its own wpix-editor (package
+	// editor/app) can share one function here. Nil adds nothing;
+	// [PrefabGame] leaves it nil.
+	Prefab func(e *game.Engine)
 	// Backdrop loads what surrounds the level at key (its Tiled map or
 	// world) and returns a function that unloads it, or nil. The host calls
 	// it for the first file in a package (<package>/...) and whenever the
@@ -235,6 +241,9 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		}
 	}
 	e := game.New(cfg)
+	if stage == StagePrefab && g.Prefab != nil {
+		g.Prefab(e)
+	}
 	if stage != StagePrefab {
 		if g.Setup != nil {
 			g.Setup(e)

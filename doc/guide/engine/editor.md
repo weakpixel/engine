@@ -145,11 +145,44 @@ The extension tells the page which stage to run (`globalThis.weakpixelHost.stage
 | Stage | Files | Runs |
 | --- | --- | --- |
 | `level` | `*.level.json` | `Game.Setup` and the level's backdrop. The game starts paused; Play runs the game's systems. |
-| `prefab` | `*.prefab.json` | The engine's own stages only: no `Setup`, no levels, no camera rig, no input to the game. The prefab sits on a dark background with a grid of 16 world units and red and green axes at the origin. Play and Step do nothing. Animations and particles preview. A host opens it in the engine-only `wpix-editor` build, not in the game's: a component only a GOD file of the project names (see [data-only components](#prefabs-without-the-games-build)) shows and edits from its schema. |
+| `prefab` | `*.prefab.json` | The engine's own stages only: no `Setup`, no levels, no camera rig, no input to the game. The prefab sits on a dark background with a grid of 16 world units and red and green axes at the origin. Play and Step do nothing. Animations and particles preview. A host opens it in the engine-only `wpix-editor` build, not in the game's: a component only a GOD file of the project names (see [data-only components](#prefabs-without-the-games-build)) shows and edits from its schema. A game can supply [its own `wpix-editor`](#a-games-own-wpix-editor) that adds systems here (only `game.EditRunner` systems run, since there is no Play). |
 
 #### Prefabs without the game's build
 
 A prefab's stage runs none of the game's code, so a host builds it from the engine's `tools/wpix-editor` (wasm) instead of the game, and a change in the game's Go code does not rebuild it. The host passes the project's GOD files to the page (`weakpixelHost.god`). A component that only a GOD file names, such as a game's own `game.Armor`, is **data only** there: it is checked against its GOD schema, kept in the file as written, shown and edited in the inspector, and not put into the world, so the prefab preview does not draw or run it. A component key in no GOD file is still an error. Levels keep the game's own build, which runs its systems.
+
+#### A game's own wpix-editor
+
+When data only is not enough, because a prefab should hold the game's components as real Go types or run the game's edit mode systems or drawing, the game builds its own `wpix-editor`: a `main` package that imports the game's packages and calls `app.Main` (package `github.com/weakpixel/engine/editor/app`) with an `app.Extension`.
+It is the engine's `wpix-editor` (every tool and the prefab stage) plus what the extension adds:
+
+```go
+//go:build js && wasm
+
+// Command tools is the project's own wpix-editor.
+package main
+
+import (
+	"github.com/weakpixel/engine/editor/app"
+
+	"example.com/mygame/spin"
+)
+
+func main() { app.Main(app.Extension{Prefab: spin.Install}) }
+```
+
+Name its folder in [`.weakpixel.json`](../project-file.md) as `editor.tools` (for example `"tools": "./editor/tools"`), and the hosts build it to WebAssembly instead of the engine's `wpix-editor` for the tools and the prefab stage.
+`app.Main` exists only in the js/wasm build; `app.Extension` builds everywhere.
+
+| `Extension` field | Does |
+| --- | --- |
+| `Prefab func(e *game.Engine)` | Adds systems and state to the prefab stage's engine after it exists, like `Game.Setup` in the level stage. The stage has no Play, so only systems that are a `game.EditRunner` run. Nil adds nothing. |
+
+`host.Game` has the same `Prefab` hook, so the game's editor build and its own `wpix-editor` can share one function; `host.Build` calls it in the prefab stage only.
+The game's packages are linked, so their components are real types there, not data only; the GOD files of the page still register any component the build does not link.
+The tools ignore the extension.
+The build depends on the game's code, so a host rebuilds it when the game's Go files change, where the engine's `wpix-editor` depends on the engine version only.
+Leave `editor.tools` out unless the prefab stage needs the game's code: the engine's build opens every prefab.
 
 **Backdrop.** A level is edited among its map or world. The host picks the backdrop per file, never spawning the edited document (the session does): for `<name>.level.json` the sibling `<name>.tmj` (loaded alone), else the sibling `<name>.world` (its children's documents still spawn), else, with a library, the package's own level `<pkg>/<pkg>` (loaded with `LoadLevelBase` when `<pkg>/<pkg>.tmj` or `.world` exists, with the other documents). It reloads when the target changes, so a level never shows the previous level's world. A custom `Game.Backdrop` is called for the first file and when the editor opens a file of another package, and it should skip the edited document with `SpawnOptions.SkipDocuments`. A game whose systems load their own world sets `NoBackdrop` (for example a level system that loads and places its own world). A file at the root of the library, or in a package without a map of its own and no sibling map, has no backdrop.
 

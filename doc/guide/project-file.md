@@ -36,6 +36,7 @@
 | `assets.prefabs` | VSCode extension | Folder under `assets.root` where Create Prefab from Selection starts. Must stay inside the root. | `<package of the open level>/prefabs`, else `global/prefabs` |
 | `editor.game` | VSCode extension | Directory of the package the editor builds to WebAssembly (the one with the [editor `main`](engine/editor.md#making-a-game-editable-in-vscode)) | The nearest directory with a `package main` at or above the opened file |
 | `editor.tags` | VSCode extension | Build tags of that build, an array | `["editor"]` |
+| `editor.tools` | Editor hosts | Directory of the game's [own `wpix-editor`](engine/editor.md#a-games-own-wpix-editor), a `main` package that calls `app.Main` with the game's extension; hosts build it instead of the engine's `wpix-editor` for the tools and the prefab stage | The engine's `wpix-editor` |
 | `editor.snap` | VSCode extension | Grid in world units that dragged objects snap to; 0 is off. Alt ignores it while dragging. | 0 |
 | `editor.screenshots` | VSCode extension | Folder the extension saves [screenshots](engine/dev-tools.md#screenshots) of the level editor and the tool panels into, relative to this file; the editor build never writes files itself (see the [protocol](../design/editor-protocol.md#protocol)) | `screenshots` |
 | `editor.prefab.background` | VSCode extension | Background of the [prefab stage](engine/editor.md#stages) as `#rrggbb` | `#24242a` |

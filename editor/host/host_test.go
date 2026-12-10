@@ -581,3 +581,57 @@ func checkGODError(t *testing.T, msgs []map[string]any) {
 		t.Fatalf("error messages = %v, want the one of GOD file 1", errs)
 	}
 }
+
+// stageProbe is a runner that counts its runs; edit says whether it is a
+// game.EditRunner that runs while the editor pauses the game.
+type stageProbe struct {
+	runs int
+	edit bool
+}
+
+func (p *stageProbe) Run(*game.Context)     { p.runs++ }
+func (p *stageProbe) RunsWhilePaused() bool { return p.edit }
+
+// TestGamePrefab: Game.Prefab runs in the prefab stage only, after the
+// engine exists. Its EditRunner systems run in edit mode; plain systems do
+// not, since the prefab stage has no Play. The level stage never calls it.
+func TestGamePrefab(t *testing.T) {
+	for _, stage := range []Stage{StagePrefab, StageLevel} {
+		t.Run(string(stage), func(t *testing.T) {
+			g := newTestGame()
+			edit, plain := &stageProbe{edit: true}, &stageProbe{}
+			calls := 0
+			g.Prefab = func(e *game.Engine) {
+				calls++
+				e.AddRunner(game.StageSimulate, "edit probe", edit)
+				e.AddRunner(game.StageSimulate, "plain probe", plain)
+			}
+			e, s, err := Build(g.Game, Page{Stage: stage, Path: "a/one.level.json"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer e.Close()
+			if stage == StageLevel {
+				if calls != 0 {
+					t.Fatalf("Prefab called %d times in the level stage", calls)
+				}
+				return
+			}
+			if calls != 1 {
+				t.Fatalf("Prefab called %d times, want 1", calls)
+			}
+			s.Play()
+			for range 3 {
+				if err := e.Update(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if edit.runs == 0 {
+				t.Error("the EditRunner did not run in the prefab stage")
+			}
+			if plain.runs != 0 {
+				t.Errorf("a plain system ran %d times in the prefab stage", plain.runs)
+			}
+		})
+	}
+}

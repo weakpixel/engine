@@ -61,8 +61,13 @@ The binary depends on the engine version only, so a host caches it and a change 
 Native `wpix-editor x.prefab.json` refuses, because a native window has no inspector.
 Levels keep the game's `-tags editor` build, which runs its systems.
 
+**A game may supply its own build of the prefab stage.**
+The wasm's main is `editor/app`; a game that needs its code there builds a main that links it and passes an `Extension` ([guide](../guide/engine/editor.md#a-games-own-wpix-editor)), named in `.weakpixel.json` as `editor.tools`.
+`Extension.Prefab` is `host.Game.Prefab`, so a game's level build and its `wpix-editor` share one function.
+It is opt-in; the tools ignore the extension and the protocol is unchanged.
+
 **Components the build does not know are data only.**
-The wasm links every engine package that has Game Object components (blank imports in `tools/wpix-editor/main_js.go`, checked against `godspecs/` by `internal/deps`), so engine components are always known.
+The wasm links every engine package that has Game Object components (blank imports in `editor/app`, checked against `godspecs/` by `internal/deps`), so engine components are always known.
 It does not link the game's packages, so a prefab may hold components only a GOD file names.
 The page lists every GOD file of the project in `weakpixelHost.god` (an array of file texts) and `host.Build` passes them to `god.RegisterDataOnly` ([game-objects.md](game-objects.md)).
 Such a component passes validation against its GOD schema, stays in the text untouched, shows and edits in the inspector from its schema and is not put into the world; `assetField` is answered from the same schema.

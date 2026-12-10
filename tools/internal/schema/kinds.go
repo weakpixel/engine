@@ -178,6 +178,7 @@ func projectShape() (*god.TypeSchema, error) {
 		"editor": section("The VSCode level editor.", map[string]*god.TypeSchema{
 			"game":        str("Directory of the package the editor builds to WebAssembly."),
 			"tags":        list(str("Build tag.")),
+			"tools":       str("Directory of the game's own wpix-editor main, built instead of the engine's for the tools and the prefab stage."),
 			"snap":        {Type: "number", Description: "Drag grid in world units; 0 is off.", Minimum: min0},
 			"screenshots": str("Folder screenshots are saved to, relative to this file."),
 			"prefab": section("The prefab stage.", map[string]*god.TypeSchema{
