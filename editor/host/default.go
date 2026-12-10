@@ -13,7 +13,8 @@ import (
 // no systems, no extra assets and no sound, over the asset library of the
 // workspace (the page's files, see [Page.Files]). The prefab stage runs no
 // game code, so every project can use it. The prefab's components that the
-// engine does not know are data only (see [Page.GOD]).
+// engine does not know are built from their GOD schemas (see [Page.GOD]
+// and [Game.DataOnly]).
 func PrefabGame() Game {
 	return Game{
 		Config: func(assets fs.FS) (game.Config, error) {

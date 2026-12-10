@@ -86,7 +86,7 @@ func stringList(key string) []string {
 // GOD returns the texts of the GOD files of the project
 // (globalThis.weakpixelHost.god), "" entries dropped. A page that opens a
 // prefab without the game's code names its components this way (see
-// god.RegisterDataOnly).
+// host.Page.GOD).
 func GOD() []string { return stringList("god") }
 
 // Headless returns false: a page always has a window.

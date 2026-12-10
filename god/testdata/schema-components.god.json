@@ -1,0 +1,33 @@
+{
+  "version": 0,
+  "generator": "wpix gen",
+  "package": "example.test/schema",
+  "components": [
+    {"group": "x", "name": "Loot", "schema": {"type": "string"}},
+    {
+      "group": "sc",
+      "name": "Armor",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Value": {"type": "integer", "format": "int32", "minimum": -2147483648, "maximum": 2147483647},
+          "Dir": {"type": "object", "properties": {"U": {"type": "number", "format": "float"}, "V": {"type": "number", "format": "float"}}},
+          "Owner": {"type": "string", "format": "entity", "nullable": true},
+          "Icon": {"type": "string", "format": "asset", "x-asset": "sprite"},
+          "Bonus": {"type": "number", "format": "float", "nullable": true},
+          "Extra": {"x-preserve-unknown-fields": true}
+        },
+        "x-order": ["Value", "Dir", "Owner", "Icon", "Bonus", "Extra"]
+      }
+    },
+    {
+      "group": "sc",
+      "name": "Shield",
+      "schema": {"type": "object", "properties": {"Value": {"type": "integer", "format": "int32", "minimum": -2147483648, "maximum": 2147483647}}}
+    },
+    {"group": "sc", "name": "Enemy", "schema": {"type": "object"}},
+    {"group": "sc", "name": "Friend", "schema": {"type": "object"}},
+    {"group": "sc", "name": "Odd", "schema": {"type": "object", "properties": {"my-field": {"type": "string"}}}},
+    {"group": "sc", "name": "lower", "schema": {"type": "object"}}
+  ]
+}

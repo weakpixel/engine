@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -16,6 +17,8 @@ import (
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/tools/wpix-editor/testdata/ext/spin"
 	"github.com/weakpixel/engine/tools/wpix-editor/testdata/game/testgame"
 )
@@ -191,5 +194,61 @@ func TestEditorTestGameBehaviorPrefab(t *testing.T) {
 	}
 	if refs := m["refs"].(map[string]any)["properties"].(map[string]any); refs["Leader"] == nil || len(refs) != 1 {
 		t.Fatalf("entity parameters %v", refs)
+	}
+}
+
+// boltGOD is the GOD file of a game whose code this build does not link:
+// its component Bolt is known only by its schema.
+const boltGOD = `{"version":0,"components":[{"name":"Bolt","schema":{"type":"object","properties":{
+"Charge":{"type":"number","format":"float"},
+"Aim":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]}},
+"x-order":["Charge","Aim"]}}]}`
+
+// boltPrefab is a prefab with that component.
+const boltPrefab = `{"name": "bolt", "objects": [{"id": "bolt", "components": {
+  "Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+  "Bolt": {"Charge": 2.5, "Aim": {"X": 1, "Y": 0}}
+}}]}`
+
+// TestPrefabStageSchemaComponent opens a prefab with a component that only
+// a GOD file of the page names: by default the stage builds it from its
+// schema and puts it into the world.
+func TestPrefabStageSchemaComponent(t *testing.T) {
+	g := testgame.Game(nil)
+	g.Config = headless(g.Config)
+	var br *bridge.Bridge
+	page := host.Page{Stage: host.StagePrefab, Path: "global/prefabs/bolt.prefab.json", GOD: []string{boltGOD}, Connect: func(cfg editor.Config) (*bridge.Bridge, bool) {
+		br = bridge.New(cfg, &recorder{})
+		return br, true
+	}}
+	e, s, err := host.Build(g, page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	doc, _ := json.Marshal(map[string]string{"type": "document", "text": boltPrefab})
+	br.Receive(doc)
+	gametest.StepUntil(t, e, 60, "the prefab is applied", func() bool { return s.Level() != nil && !s.Pending() })
+	if err := s.Level().Err(); err != nil {
+		t.Fatalf("prefab: %v", err)
+	}
+	c, ok := god.LookupComponent("", "Bolt")
+	if !ok {
+		t.Fatal("Bolt is not registered")
+	}
+	ent, ok := s.Entity("bolt")
+	if !ok {
+		t.Fatal("no entity bolt")
+	}
+	v := e.World().GetCompOrNil(ent, c.RuntimeID)
+	if v == nil {
+		t.Fatal("bolt has no Bolt in the world")
+	}
+	bolt := reflect.ValueOf(v).Elem()
+	if got := bolt.FieldByName("Charge").Interface(); got != float32(2.5) {
+		t.Errorf("Charge = %v, want 2.5", got)
+	}
+	if got := bolt.FieldByName("Aim").Interface(); got != (gfx.Vec2{X: 1}) {
+		t.Errorf("Aim = %v, want a gfx.Vec2 (1, 0)", got)
 	}
 }
