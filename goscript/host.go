@@ -52,6 +52,17 @@ type Type struct {
 	// Like the Field hooks, they get the VM and must not call scripts.
 	Range func(vm *VM, v Value) (state Value, err error)
 	Next  func(vm *VM, v Value, state *Value) (key, value Value, ok bool, err error)
+	// Select reads v.name for a name that is not in Fields, for values
+	// whose fields are only known at run time (a path into another type,
+	// as in comp.Parent.Local.Pos). Nil makes reading such a name an error.
+	// The compiler still requires name to be a field of some type. Like the
+	// Field hooks, it gets the VM and must not call scripts.
+	Select func(vm *VM, v Value, name string) (Value, error)
+	// TypeSelect reads T.name on the value that names this type, such as
+	// comp.Transform.Pos. The compiler accepts it only for a name in
+	// Fields. Nil makes selecting on the type value a compile error. Like
+	// the Field hooks, it must not call scripts.
+	TypeSelect func(vm *VM, name string) (Value, error)
 
 	index       int              // in hostTypes, from 1; 0 until registered
 	methodFuncs map[string]*Func // Methods as function values, made once
@@ -440,6 +451,13 @@ var typeType = &Type{Name: "type", Inline: true}
 
 func init() {
 	typeType.String = func(v Value) string { t, _ := TypeOf(v); return t.Name }
+	typeType.Select = func(vm *VM, v Value, name string) (Value, error) {
+		t, _ := TypeOf(v)
+		if t.TypeSelect == nil {
+			return Value{}, fmt.Errorf("type %s has no field %s", t.Name, name)
+		}
+		return t.TypeSelect(vm, name)
+	}
 	typeType.register()
 }
 

@@ -72,30 +72,46 @@ func New(w *ecs.World) *Tweens {
 //
 // Panics with "tween: nil lens" if lens is nil.
 func To[C, V any](tw *Tweens, e ecs.Entity, lens *Lens[C, V], to V, seconds float32) Builder {
-	return Builder{tw: tw, id: poolFor(tw, lens).add(tw, e, to, seconds, false)}
+	return Builder{tw: tw, id: typedPool(tw, lens).add(tw, e, to, seconds, false)}
 }
 
 // From is [To] in reverse: it tweens from from to the field's current value,
 // read when the tween starts.
 func From[C, V any](tw *Tweens, e ecs.Entity, lens *Lens[C, V], from V, seconds float32) Builder {
-	return Builder{tw: tw, id: poolFor(tw, lens).add(tw, e, from, seconds, true)}
+	return Builder{tw: tw, id: typedPool(tw, lens).add(tw, e, from, seconds, true)}
 }
 
-// poolFor returns lens's pool, creating it on first use.
-func poolFor[C, V any](tw *Tweens, lens *Lens[C, V]) *pool[C, V] {
+// typedPool returns the pool of a typed lens, creating it on first use.
+func typedPool[C, V any](tw *Tweens, lens *Lens[C, V]) *pool[V] {
 	if lens == nil {
 		panic("tween: nil lens")
 	}
-	if int(lens.id) < len(tw.pools) {
-		if r := tw.pools[lens.id]; r != nil {
-			// Asserting to the concrete pointer type does not allocate.
-			return r.(*pool[C, V])
-		}
-	} else {
-		tw.pools = append(tw.pools, make([]runner, int(lens.id)+1-len(tw.pools))...)
+	if p := poolAt[V](tw, lens.id); p != nil {
+		return p
 	}
-	p := &pool[C, V]{lens: lens, view: ecs.NewView1[C](tw.world)}
-	tw.pools[lens.id] = p
+	return addPool(tw, &pool[V]{lens: &lens.lens, field: lens.fieldOf(tw.world)})
+}
+
+// poolAt returns the pool of lens id, or nil before its first tween. The
+// lens kinds look it up here and create it themselves, so the common path
+// takes no closure that would allocate.
+func poolAt[V any](tw *Tweens, id uint32) *pool[V] {
+	if int(id) < len(tw.pools) {
+		if r := tw.pools[id]; r != nil {
+			// Asserting to the concrete pointer type does not allocate.
+			return r.(*pool[V])
+		}
+	}
+	return nil
+}
+
+// addPool stores p as the pool of its lens and returns it.
+func addPool[V any](tw *Tweens, p *pool[V]) *pool[V] {
+	id := int(p.lens.id)
+	if id >= len(tw.pools) {
+		tw.pools = append(tw.pools, make([]runner, id+1-len(tw.pools))...)
+	}
+	tw.pools[id] = p
 	tw.order = append(tw.order, p)
 	return p
 }
@@ -158,6 +174,11 @@ func (tw *Tweens) Pause(id ID, on bool) {
 	}
 }
 
+// Builder returns the Builder of the tween id, to set its options after
+// the call that started it (a script sets them one method call at a time).
+// On a stale id every option is a no-op.
+func (tw *Tweens) Builder(id ID) Builder { return Builder{tw: tw, id: id} }
+
 // Running reports whether id is a tween that has not finished or been
 // killed. A tween in its delay, paused or waiting in a sequence is running.
 func (tw *Tweens) Running(id ID) bool { return tw.lookup(id) != nil }
@@ -176,7 +197,7 @@ func (tw *Tweens) KillEntity(e ecs.Entity) {
 // KillLens kills every tween of lens on e (and the rest of their
 // sequences), additive ones included.
 func KillLens[C, V any](tw *Tweens, e ecs.Entity, lens *Lens[C, V]) {
-	poolFor(tw, lens).each(func(c *common) {
+	typedPool(tw, lens).each(func(c *common) {
 		if c.entity == e {
 			tw.Kill(c.id)
 		}

@@ -32,6 +32,10 @@ type structType struct {
 	// comp and id are set for component types.
 	comp bool
 	id   ecs.ComponentID
+	// fields is the root of the field values of a component type
+	// (comp.Transform.Pos, see tweenField); nil until a script selects one.
+	// Guarded by tweenFields.
+	fields *tweenField
 }
 
 var structTypes = struct {

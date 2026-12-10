@@ -58,6 +58,10 @@ type Runtime struct {
 
 	// ctx is the context of the running script call; nil between calls.
 	ctx *game.Context
+	// cbCtx is the context of script callbacks that Go code runs outside a
+	// script call (a tween's OnDone); reused so a callback allocates
+	// nothing for it.
+	cbCtx game.Context
 	// epoch numbers the outermost script calls. Component references carry
 	// the epoch of the call that made them, so one kept until a later call
 	// is detected instead of read through a pointer that a structural

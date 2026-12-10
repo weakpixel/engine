@@ -11,6 +11,7 @@ Tweens are not components. A `tween.Tweens` resource owns every running tween, i
 - [Control](#control)
 - [Overwrite and Additive](#overwrite-and-additive)
 - [Your own fields](#your-own-fields)
+- [Fields by path](#fields-by-path)
 - [Callbacks and their cost](#callbacks-and-their-cost)
 - [Dead targets](#dead-targets)
 - [Pause and the editor](#pause-and-the-editor)
@@ -125,6 +126,8 @@ Every call on a finished or killed `ID` is a no-op, so gameplay code never has t
 | `tw.Running(id)` | Whether the tween has neither finished nor been killed (delayed, paused and held tweens are running) |
 | `tw.KillEntity(e)` | Kill every tween on `e` |
 | `tween.KillLens(tw, e, lens)` | Kill every tween of `lens` on `e`, additive ones included |
+| `tween.KillField(tw, e, lens)` | The same for a [field lens](#fields-by-path) |
+| `tw.Builder(id)` | The `Builder` of a running tween, to set options after the call that started it |
 | `tw.Clear()` | Drop every tween, without values or callbacks |
 | `tw.Len()` | The number of running tweens |
 
@@ -158,6 +161,28 @@ tween.To(tw, player, hpBar, 40, 0.3).Ease(tween.OutCubic) // ease the bar down t
 
 `get` returns a pointer into the component it is given. `lerp(a, b, t)` returns the value `t` of the way from `a` to `b`: exactly `a` at 0 and `b` at 1, and it must extrapolate for `t` outside [0, 1], because the Back and Elastic eases overshoot and `Relative` and `Additive` compute through it. The package's `LerpFloat`, `LerpVec2`, `LerpFloat4` and `LerpColor` (per channel in 0..1 RGBA, clamped) do. Each lens is its own field for the overwrite rule, so create a lens once and reuse it.
 
+## Fields by path
+
+Code that learns the field at run time, such as a script or data loaded from a file, cannot write a typed lens. A `FieldLens` names the field by data instead: the component's ID and Go type, and a dotted path to a field inside it.
+
+```go
+type Door struct {
+	Local struct{ Pos gfx.Vec2 }
+}
+
+doorPos, err := tween.NewFieldLens(ecs.RegisterComp[Door](), reflect.TypeFor[Door](), "Local.Pos", tween.LerpVec2)
+if err != nil {
+	return err
+}
+tween.ToField(tw, door, doorPos, gfx.Vec2{Y: -32}, 0.5).Relative()
+```
+
+`ToField` and `FromField` work like `To` and `From`, and every option and control function applies. Each step of the path names an exported, non-embedded field, and every step but the last is a struct (not a pointer), so the field lives inside the component. `NewFieldLens` returns an error for a path that does not resolve and for a field whose type is not the lens's value type.
+
+`NewFieldLens` uses reflection once, to find the field's byte offset. Each tick then reads the component by ID (`ecs.World.GetCompOrNil`) and reaches the field at that offset with a pointer add, checking that the component has the type the path was resolved in. Like a typed lens, each `FieldLens` is its own field for the overwrite rule: create it once and reuse it. A typed lens and a field lens of the same field do not overwrite each other. Scripts share the engine's typed lenses for the fields that have one ([scripting](scripting.md#tweens)).
+
+Prefer a typed lens in Go code: it is checked at compile time and costs a little less per tick ([Performance](#performance)).
+
 ## Callbacks and their cost
 
 `OnDone(f)` runs when the tween finishes by itself or through `Complete`, never for killed tweens or dead targets. Callbacks run after every tween has advanced for the tick, so a callback may start and kill tweens, including on the same entity:
@@ -190,12 +215,15 @@ Tweens use no randomness and no wall clock: the same ticks give the same values.
 
 A running tween is a row in its lens's pool: per tick it costs one component lookup (through a view the pool holds), one ease and one lerp. `Update` allocates nothing once the pools have grown, and `To` plus its options allocate nothing once the pools, the ID table and the overwrite map have room. Benchmarks are in [README.md](README.md#performance).
 
+A [field lens](#fields-by-path) allocates nothing either. `BenchmarkLensKinds` in `tween/bench_test.go` compares it with a typed lens of the same field; the numbers are in [simulation.md](../../design/simulation.md#tweens).
+
 ## Panics
 
 | Panic | Cause |
 | --- | --- |
-| `tween: nil lens` | `To`, `From` or `KillLens` with a nil lens |
-| `tween: nil lens function` | `NewLens` with a nil `get` or `lerp` |
+| `tween: nil lens` | `To`, `From`, `ToField`, `FromField`, `KillLens` or `KillField` with a nil lens |
+| `tween: nil lens function` | `NewLens` with a nil `get` or `lerp`, `NewFieldLens` with a nil `lerp` |
+| `tween: field lens <name> used on a component of type <type>` | A `FieldLens` whose component ID is not the ID of the type its path was resolved in, on its first tick |
 | `tween: Param index out of range: <i>` | `Param(i)` with `i` outside 0..3 |
 | `tween: negative speed: <f>` | `Speed` with a negative factor |
 | `tween: nil world` | `New(nil)` |
