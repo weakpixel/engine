@@ -31,6 +31,14 @@ const (
 	// BehaviorPrefab is a prefab with a Script that overrides one
 	// parameter of Script.
 	BehaviorPrefab = "global/prefabs/wanderer.prefab.json"
+	// Library is a script library that declares the component Stamina,
+	// with an asset field.
+	Library = "global/lib/stats/stats.gs"
+	// LibraryPrefab is a prefab with a Stamina.
+	LibraryPrefab = "global/prefabs/runner.prefab.json"
+	// LibraryLevel places LibraryPrefab with an override of its Stamina;
+	// the editor does not open it by default.
+	LibraryLevel = "world-1/track.level.json"
 )
 
 // LevelIDs are the ids of the objects of Level, in file order.
@@ -46,6 +54,9 @@ func Files() fstest.MapFS {
 	files[Prefab] = &fstest.MapFile{Data: []byte(prefab)}
 	files[Script] = &fstest.MapFile{Data: []byte(wanderScript)}
 	files[BehaviorPrefab] = &fstest.MapFile{Data: []byte(wandererPrefab)}
+	files[Library] = &fstest.MapFile{Data: []byte(statsLibrary)}
+	files[LibraryPrefab] = &fstest.MapFile{Data: []byte(runnerPrefab)}
+	files[LibraryLevel] = &fstest.MapFile{Data: []byte(trackLevel)}
 	return files
 }
 
@@ -142,6 +153,50 @@ const wandererPrefab = `{
         "Sprite": {"ID": "temple/temple.png", "Layer": 4},
         "Script": {"File": "global/scripts/wander.gs", "Params": {"Speed": 60}}
       }
+    }
+  ]
+}
+`
+
+const statsLibrary = `// Stats of creatures.
+package stats
+
+// Stamina is how long a creature can run.
+// +game:component
+type Stamina struct {
+	// +game:default=10
+	// +game:editor:min=0
+	Value float32
+	// Badge shows when the creature is tired.
+	Badge Sprite
+}
+
+// Tired reports whether e has no stamina left.
+func Tired(e any) bool { return e.Stamina != nil && e.Stamina.Value <= 0 }
+`
+
+const runnerPrefab = `{
+  "name": "runner",
+  "objects": [
+    {
+      "id": "runner",
+      "components": {
+        "Transform": {"Pos": {"X": 0, "Y": 0}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+        "Sprite": {"ID": "temple/temple.png", "Layer": 4},
+        "Stamina": {"Value": 3, "Badge": "temple/temple.png"}
+      }
+    }
+  ]
+}
+`
+
+const trackLevel = `{
+  "name": "Track",
+  "objects": [
+    {
+      "id": "runner",
+      "prefab": "global/prefabs/runner.prefab.json",
+      "components": {"Transform": {"Pos": {"X": 40, "Y": 40}}, "Stamina": {"Value": 7}}
     }
   ]
 }

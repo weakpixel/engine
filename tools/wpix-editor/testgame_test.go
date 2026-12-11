@@ -19,6 +19,9 @@ import (
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/script/decl"
 	"github.com/weakpixel/engine/tools/wpix-editor/testdata/ext/spin"
 	"github.com/weakpixel/engine/tools/wpix-editor/testdata/game/testgame"
 )
@@ -251,4 +254,114 @@ func TestPrefabStageSchemaComponent(t *testing.T) {
 	if got := bolt.FieldByName("Aim").Interface(); got != (gfx.Vec2{X: 1}) {
 		t.Errorf("Aim = %v, want a gfx.Vec2 (1, 0)", got)
 	}
+}
+
+// statsGOD is the GOD file wpix gen --scripts writes for the test game's
+// library.
+func statsGOD(t *testing.T) string {
+	t.Helper()
+	f, err := decl.Parse(testgame.Library, testgame.Files()[testgame.Library].Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var comps []god.ComponentSchema
+	for _, c := range f.Components {
+		comps = append(comps, c.Schema)
+	}
+	data, err := json.Marshal(map[string]any{"version": 0, "package": "scripts", "components": comps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// stamina returns the Stamina of entity id of the open document, as its
+// fields by name.
+func stamina(t *testing.T, e *game.Engine, s *editor.Session, id string) reflect.Value {
+	t.Helper()
+	c, ok := god.LookupComponent("", "Stamina")
+	if !ok {
+		t.Fatal("Stamina is not registered")
+	}
+	ent, ok := s.Entity(id)
+	if !ok {
+		t.Fatalf("no entity %s", id)
+	}
+	v := e.World().GetCompOrNil(ent, c.RuntimeID)
+	if v == nil {
+		t.Fatalf("%s has no Stamina in the world", id)
+	}
+	return reflect.ValueOf(v).Elem()
+}
+
+// TestEditorTestGameLibrary opens the test game's library component in
+// both stages. In the level stage the GOD file and the library both
+// register Stamina and get one type: the level places it and scripts
+// import the library. The prefab stage builds it from the GOD file alone,
+// with its asset field a handle.
+func TestEditorTestGameLibrary(t *testing.T) {
+	gods := []string{statsGOD(t)}
+	open := func(t *testing.T, page host.Page) (*game.Engine, *editor.Session, *recorder) {
+		g := testgame.Game(nil)
+		g.Config = headless(g.Config)
+		rec := &recorder{typ: "error"}
+		var br *bridge.Bridge
+		page.GOD = gods
+		page.Connect = func(cfg editor.Config) (*bridge.Bridge, bool) {
+			br = bridge.New(cfg, rec)
+			return br, true
+		}
+		e, s, err := host.Build(g, page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { e.Close() })
+		text, err := fs.ReadFile(testgame.Files(), page.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, _ := json.Marshal(map[string]string{"type": "document", "text": string(text)})
+		br.Receive(doc)
+		gametest.StepUntil(t, e, 60, "the document is applied", func() bool { return s.Level() != nil && !s.Pending() })
+		if err := s.Level().Err(); err != nil {
+			t.Fatal(err)
+		}
+		return e, s, rec
+	}
+
+	t.Run("level", func(t *testing.T) {
+		e, s, rec := open(t, host.Page{Path: testgame.LibraryLevel})
+		if got := stamina(t, e, s, "runner").FieldByName("Value").Interface(); got != float32(7) {
+			t.Errorf("Stamina.Value = %v, want 7 (the level's override)", got)
+		}
+		rt := script.Of(e.World())
+		if rt == nil {
+			t.Fatal("no script runtime")
+		}
+		prog, err := goscript.Compile("probe.gs", []byte("package system\nimport \"global/lib/stats\"\nfunc F(e) any { return stats.Tired(e) }\n"), rt.Env())
+		if err != nil {
+			t.Fatalf("a script cannot import the library: %v", err)
+		}
+		if _, err := rt.VM().Load(prog); err != nil {
+			t.Fatal(err)
+		}
+		if len(rec.msgs) > 0 {
+			t.Fatalf("errors: %v", rec.msgs)
+		}
+	})
+
+	t.Run("prefab", func(t *testing.T) {
+		e, s, rec := open(t, host.Page{Stage: host.StagePrefab, Path: testgame.LibraryPrefab})
+		st := stamina(t, e, s, "runner")
+		if got := st.FieldByName("Value").Interface(); got != float32(3) {
+			t.Errorf("Stamina.Value = %v, want 3", got)
+		}
+		badge := st.FieldByName("Badge")
+		if badge.Kind() == reflect.String || badge.IsZero() {
+			t.Errorf("Stamina.Badge = %v (%s), want a loaded sprite handle", badge, badge.Type())
+		}
+		if len(rec.msgs) > 0 {
+			t.Fatalf("errors: %v", rec.msgs)
+		}
+	})
 }
