@@ -1,0 +1,51 @@
+package library
+
+import (
+	"io/fs"
+	"slices"
+	"testing"
+
+	"github.com/weakpixel/asset"
+)
+
+// TestMountHook checks that the hooks run for the used packages and then
+// the package, once its files are readable and before its entries start,
+// for loose and for packed packages.
+func TestMountHook(t *testing.T) {
+	tests := []struct {
+		name string
+		open func(t *testing.T) (*Library, *asset.Server)
+	}{
+		{"loose", func(t *testing.T) (*Library, *asset.Server) { return open(t, fixture()) }},
+		{"packed", func(t *testing.T) (*Library, *asset.Server) {
+			lib, srv, _ := packed(t)
+			return lib, srv
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lib, srv := tt.open(t)
+			var log []string
+			lib.OnMount(func(sc *asset.Scope, pkg *Package) {
+				// The package's files are readable in the hook.
+				for _, f := range pkg.Files {
+					if _, err := fs.ReadFile(lib.FS(), f); err != nil {
+						t.Errorf("hook of %s: %v", pkg.Name, err)
+					}
+				}
+				log = append(log, "mount "+pkg.Name)
+			})
+			lib.SetLoader(KindSound, func(sc *asset.Scope, key string) { log = append(log, "entry "+key) })
+			lib.SetLoader(KindMusic, func(sc *asset.Scope, key string) { log = append(log, "entry "+key) })
+			ld := lib.LoadPackage(srv.NewScope("forest"), "forest")
+			settle(t, lib, srv, ld)
+			if err := ld.Err(); err != nil {
+				t.Fatal(err)
+			}
+			want := []string{"mount global", "mount trees", "mount forest", "entry forest/music/theme.ogg"}
+			if !slices.Equal(log, want) {
+				t.Fatalf("log = %q, want %q", log, want)
+			}
+		})
+	}
+}

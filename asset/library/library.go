@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/weakpixel/asset"
@@ -23,7 +24,25 @@ type Library struct {
 	packs   *asset.Store[Pack]
 	packOf  map[string]string // pack key -> package name
 	pending []*Load
+	hooks   []MountHook
 }
+
+// MountHook is called when the files of package pkg have become readable
+// through [Library.FS] for a load into sc: its pack is mounted, or at once
+// for a package of loose files. It runs on the goroutine that calls
+// LoadPackage, HoldPackage or Update, before the package's entries start
+// loading, so it may read the package's files synchronously (package script
+// loads the package's script libraries this way).
+//
+// A load runs the hooks for the packages it uses first, in the order of
+// Package.Uses, and then for the package itself. Each load runs them again,
+// so a package that two loads share is reported twice: a hook must be
+// idempotent.
+type MountHook func(sc *asset.Scope, pkg *Package)
+
+// OnMount adds a hook that runs whenever a package's files become readable
+// (see [MountHook]). Add hooks before the first load.
+func (l *Library) OnMount(h MountHook) { l.hooks = append(l.hooks, h) }
 
 // Open opens the library at the root of base. If base has an
 // assets.catalog.json it is read; otherwise base is listed with [Scan]
@@ -289,6 +308,17 @@ func (ld *Load) advance() bool {
 	if len(errs) > 0 {
 		ld.err = fmt.Errorf("library: package %s: %w", ld.pkg.Name, errors.Join(errs...))
 		return true
+	}
+	if len(ld.lib.hooks) > 0 {
+		for _, name := range append(slices.Clone(ld.pkg.Uses), ld.pkg.Name) {
+			pkg, ok := ld.lib.cat.Package(name)
+			if !ok {
+				continue
+			}
+			for _, h := range ld.lib.hooks {
+				h(ld.sc, pkg)
+			}
+		}
 	}
 	if ld.entries {
 		for _, key := range ld.pkg.Entries {
