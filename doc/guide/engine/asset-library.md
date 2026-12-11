@@ -11,6 +11,7 @@ assets/                          the library root (assets.root in .weakpixel.jso
   global/                        required: loaded at boot into Global(), never released
     fonts/  ui/  sfx/  music/  shaders/  input/  prefabs/  fx/
   forest/                        a package: any name of [a-z0-9._-]
+    lib/ai/*.gs                  script library forest/lib/ai: loads when forest mounts
     cave.level.json  cave.tmj    the level forest/cave
     clearing.level.json  clearing.tmj
     prefabs/  music/  ...
@@ -26,7 +27,7 @@ assets/                          the library root (assets.root in .weakpixel.jso
 | `.assetignore` in any folder | nothing: [keeps files out](#ignoring-files) | |
 | files at the root | plain keys | |
 
-A package's inner folders are yours. The ones above are a recommendation and only `music/` changes how a file loads (music instead of sound). There is no nesting: a package is always the first folder below the root, and deeper folders are ordinary folders inside it.
+A package's inner folders are yours. The ones above are a recommendation; `music/` changes how a file loads (music instead of sound) and `lib/` holds [script libraries](scripting.md#script-libraries), one folder each, which load when the package's files become readable, before its entries. There is no nesting: a package is always the first folder below the root, and deeper folders are ordinary folders inside it.
 
 **Packages use each other.** A file of `forest/` that references `temple/tiles.tsj` makes `temple` a package `forest` uses. Loading anything in `forest` mounts `temple`'s pack too, into the same scope, so switching between two levels that both use `temple` the documented way (load the next level, wait for `Done`, unload the previous one) never reloads it.
 
@@ -99,7 +100,7 @@ The generated file declares `var assets embed.FS` (`--var`, `--pkg` default `mai
 
 ## What a package loads
 
-A package's **entries** are its files of a loadable kind that no other file of the package references, plus the entries `library.json` adds. A map is an entry, its tilesets and images are not: they load as its dependencies. A clip set's `*.anim.json` is an entry; the Aseprite export and image behind it are not. A prefab nothing in its package references is an entry, so code can spawn it once the package is loaded. Prefab keys in GOD documents count as references, so a level that places another package's prefab uses that package.
+A package's **entries** are its files of a loadable kind that no other file of the package references, plus the entries `library.json` adds. A map is an entry, its tilesets and images are not: they load as its dependencies. A clip set's `*.anim.json` is an entry; the Aseprite export and image behind it are not. A prefab nothing in its package references is an entry, so code can spawn it once the package is loaded. Prefab keys in GOD documents count as references, so a level that places another package's prefab uses that package, and so does a script that imports another package's library (`import "temple/lib/runes"`).
 
 Entries load only when you ask for them with `LoadPackage` (and for `boot/` and `global/` at boot). Loading a level loads its parts and what they reference, never the rest of its package.
 
@@ -176,6 +177,8 @@ lib.Update() // starts the entries once the packs are mounted
 | `lib.HoldPackage(sc, name)` | The same without the entries: makes the package's files readable for loads that name them (the engine calls it before a level spawns). Panics like `LoadPackage`. |
 | `lib.Update()` | Call after each `Server.Update`. |
 | `lib.MountPackage(sc, name)` | Loads the packs of a package (and of the packages it uses) into `sc` and blocks until they are mounted; returns their joined errors. Nothing to do for loose files. For boot code only, like `LoadSync`. |
+| `lib.OnMount(hook)` | Calls `hook(sc, pkg)` whenever a package's files become readable for a load into `sc`: its pack is mounted, or at once for loose files. It runs on the goroutine that calls `LoadPackage`, `HoldPackage` or `Update`, for the used packages first and then the package, before the entries start, so it may read the package's files synchronously. Each load runs it again: a hook must be idempotent. A hook added later is called at once for every package already readable. Package `script` loads script libraries this way. |
+| `lib.OnUnmount(hook)` | Calls `hook(name)` when the last pack of a package is unmounted (its scope was released). A package of loose files never unmounts. |
 | `lib.Mounted()` | The names of the packages whose packs are mounted now, sorted. Always empty for loose files. |
 | `lib.Mount(prefix, fs)`, `lib.Unmount(prefix, fs)` | Overlays: keys under `prefix` (`""` for everything) are read from `fs` first. The newest overlay wins, missing files fall through, and overlays always stay above packs, even packs mounted later, so a patch is a mount. |
 | `lib.Catalog()`, `lib.Package(name)` | Every package with its files, entries, the packages it uses and its pack (file and size in a packed build), natively and in a browser, before anything is downloaded. |

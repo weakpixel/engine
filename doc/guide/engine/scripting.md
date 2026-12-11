@@ -1,6 +1,6 @@
 # Scripting
 
-Package `script` runs [goscript](../../design/goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is a valid Go file without imports, whose package clause says what it is (`package behavior`, `package system`), and types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
+Package `script` runs [goscript](../../design/goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is a valid Go file whose package clause says what it is (`package behavior`, `package system`, or a library's name), whose imports name [script libraries](#script-libraries), and whose types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
 
 Scripting is opt-in: `game` never imports `script`.
 
@@ -131,6 +131,120 @@ Problems with parameters are asset errors: they go to `game.Config.OnAssetError`
 The level editor shows a `Script`'s parameters as fields of `Params`, with the script's defaults and the marker's hints: a slider for a number with `min` and `max`, a list for an enum, a picker for a color, a file field for an asset. Entity parameters show as entity fields of `Refs` (`script.RefSchema`), and renaming an object updates them. A value set back to the default is removed from `Params`, and a prefab instance writes only the parameters it changes. The game computes the schema (`Runtime.ParamsOf`, `script.ParamSchema`), so the editor reads a script as the runtime does; editing the script updates the fields. The editor build installs scripts itself when the game has not ([editor protocol](../../design/editor-protocol.md)), so install them in the game's setup if it uses them.
 
 Behaviors run in the editor's Play, in a level and in the prefab stage, which installs scripts and the behaviors runner itself ([stages](editor.md#stages)). `Runtime.SetEnabled(false)` turns script execution off: every `script.Behaviors()` runner, the game's own too, skips its runs (no `Spawn`, `Update`, `Despawn` or collision handler; the collision events of those ticks are dropped), and `SetEnabled(true)` resumes where it stopped, so an entity that appeared meanwhile gets its `Spawn` and one that went its `Despawn`. Other script calls, such as a tween's `OnDone`, are not affected. `Enabled()` reports the switch. The editor's script switch ([modes](editor.md#modes)) sets it, so a level or a prefab can be played without its scripts.
+
+## Script libraries
+
+A script library is a folder of `.gs` files that share code, state and components between scripts, like a Go package.
+It lives in a `lib/` folder of an [asset package](asset-library.md): `<package>/lib/<name>/*.gs`, every file starting with `package <name>`.
+A `.gs` file directly in `lib/`, or in a deeper folder, is an error, and `behavior` and `system` are not library names.
+
+```
+assets/
+  global/
+    lib/
+      combat/
+        components.gs    package combat: Health, Armor
+        damage.gs        package combat: Damage, Kills, MaxArmor
+      loot/
+        loot.gs          package loot: Loot, Drop
+  forest/
+    creatures/golem.gs   package behavior: imports combat and loot
+    golem.prefab.json    Transform, Script (golem.gs), Health, Armor, Loot
+```
+
+```go
+// global/lib/combat/components.gs
+package combat
+
+// Health is what an entity can lose before it dies.
+// +game:component
+type Health struct {
+	// +game:default=100
+	// +game:editor:min=0
+	Value float32
+}
+
+// Armor absorbs damage before Health.
+// +game:component
+type Armor struct {
+	Value float32
+}
+```
+
+```go
+// global/lib/combat/damage.gs
+package combat
+
+const MaxArmor = 100
+
+// Kills counts the entities Damage killed, for every importer.
+var Kills int
+
+// Damage applies d to e, armor first, and reports whether e died.
+func Damage(e any, d float) bool {
+	if a := e.Armor; a != nil {
+		d -= a.Value
+	}
+	if d <= 0 || e.Health == nil {
+		return false
+	}
+	e.Health.Value -= d
+	if e.Health.Value > 0 {
+		return false
+	}
+	Kills++
+	return true
+}
+```
+
+```go
+// forest/creatures/golem.gs
+package behavior
+
+import (
+	"global/lib/combat"
+	"global/lib/loot"
+)
+
+var Hit = 12.0 // +script:param min=0 max=50
+
+func Update(self, dt) {
+	if combat.Damage(self, Hit) {
+		loot.Drop(self)
+		world.Despawn(self)
+	}
+}
+```
+
+**Imports.** Any script, a library too, imports a library by its folder path from the asset root and uses its exported names: `combat.Damage(self, 3)`, `combat.Kills++`, `combat.MaxArmor`.
+The default name is the path's last element; `import c "global/lib/combat"` renames it, and an import named like an engine namespace (`math`, `prefab`, `input`, ...), `comp`, `res` or `world` needs one.
+An unknown path or name and an unused import are compile errors (`could not import "<path>": no such script library is loaded (is its package mounted?)`).
+Imports reach script libraries only: the engine API needs none.
+An import of another package's library makes the importing package use that package, so it mounts first, and `library.json` fences apply ([asset-library.md](asset-library.md#what-a-package-loads)).
+Libraries may import each other; a package's libraries load in import order, and a cycle is reported (`import cycle between script libraries: a -> b -> a`) and none of its libraries load.
+
+**Components.** A struct marked `+game:component` is a component like a Go one: the same markers (`name=`, `group=`, `internal=true`, `+game:default=`, `+game:editor:...`), doc comments as descriptions, levels and prefabs place it, and the editor shows it from `scripts.god.json`, which `wpix gen --scripts` writes ([tools.md](../tools.md)).
+Scripts name it `comp.Armor` and read it as `e.Armor`, with no import; the loader removes the declaration before compiling, and a bare `Armor{}` fails with `undefined: Armor (did you mean comp.Armor?)`.
+Field types are `bool`, `string`, `int` (int64), `int8` to `int64`, `uint8` to `uint64`, `float` (float64), `float32`, `float64`, `Vec2`, `Rect`, `Color`, `Entity` and the asset handle types (`Sprite`, `Font`, `Clip`, `Shader`, `Sound`, `Music`, `Prefab`, `Effect`, `Voice`, `Dialogue`, `Script`); an asset field holds a real handle that loads with the entity's document.
+Keys are game-wide: a key that Go code or another library declares with another shape is reported (`<file>: component <key>: component "<key>" is already registered with another type (skipped)`) and the library loads without it.
+A component declared in a behavior or system fails to load: `<file>: components are declared in script libraries: move <Name> to a library in <package>/lib/<name>/`.
+
+**State.** A library has one set of top-level vars, shared by every importer; `init()` runs once per load.
+Exported vars are not per-entity parameters: a library has no entity.
+State that must outlive a reload belongs in components or `res.ScriptData`.
+
+**Loading.** With an asset library, a package's libraries load when its files become readable, before its entries and levels: `global/` and `boot/` at boot, other packages when they are mounted.
+Without one, `Install` lists the asset root (`lib/<name>/` and `<package>/lib/<name>/`); a file system that cannot list folders needs the asset library, which serves a catalog.
+A library's initializers run outside a script call: they compute values but cannot change the world.
+When a package's pack unmounts, its libraries unbind: a call into one fails with `library "<path>" is not loaded`, its components stay registered, and the next mount loads it again with fresh vars.
+A behavior or system that names a library file fails with `<file> is a script library, not a behavior or system: scripts import it`.
+
+**Hot reload.** A changed library file loads a new version at the start of the next tick that runs a script runner: its functions swap live for every importer, its vars start fresh and `init()` runs again.
+A changed exported constant recompiles the scripts and libraries that import it, which folded the old value; other changes recompile nothing.
+A version that fails is reported and the last good one keeps running.
+A change to a library's components is reported (`<library>: components changed: restart the game to apply`) and the registered types stay.
+
+**When to use what.** A behavior is logic of one entity with per-entity parameters, a system is logic over many entities each tick, and a library is what several of them share: components, helpers, constants and game-wide counters.
 
 ## Data bags
 
