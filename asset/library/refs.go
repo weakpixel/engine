@@ -2,9 +2,12 @@ package library
 
 import (
 	"encoding/json"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -15,6 +18,9 @@ type ref struct {
 	Path string
 	// Raw is the text as the file wrote it.
 	Raw string
+	// Library marks an import of a script library: Path is the library's
+	// folder ("global/lib/combat"), which holds its .gs files.
+	Library bool
 }
 
 // relRefKeys are the JSON object keys whose string values name files
@@ -45,6 +51,9 @@ func jsonFile(p string) bool {
 // under relRefKeys.
 // A file that is not valid JSON has no references; its loader reports it.
 func scanRefs(p string, data []byte) []ref {
+	if KindOf(p) == KindScript {
+		return scriptRefs(data)
+	}
 	if !jsonFile(p) {
 		return nil
 	}
@@ -137,3 +146,38 @@ func speechRef(k Kind, field, s string) (string, bool) {
 	}
 	return "", false
 }
+
+// scriptRefs returns the script libraries a goscript file imports: each
+// import path is a library folder relative to the root
+// (import "global/lib/combat"). Only the imports are parsed; a file that
+// does not parse has none, and its loader reports it.
+func scriptRefs(data []byte) []ref {
+	f, err := parser.ParseFile(token.NewFileSet(), "", data, parser.ImportsOnly|parser.SkipObjectResolution)
+	if err != nil {
+		return nil
+	}
+	var out []ref
+	for _, spec := range f.Imports {
+		raw, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			continue
+		}
+		r := ref{Raw: raw, Library: true}
+		if clean := path.Clean(raw); fs.ValidPath(clean) && clean == raw {
+			r.Path = clean
+		}
+		out = append(out, r)
+	}
+	return sortRefs(out)
+}
+
+// IsLibraryDir reports whether dir is a script library folder of a package,
+// <package>/lib/<name>.
+func IsLibraryDir(dir string) bool {
+	parts := strings.Split(dir, "/")
+	return len(parts) == 3 && parts[0] != "" && parts[1] == LibDir && parts[2] != ""
+}
+
+// LibDir is the folder of a package (or of the root) that holds script
+// libraries, one folder per library.
+const LibDir = "lib"
