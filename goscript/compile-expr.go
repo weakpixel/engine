@@ -422,6 +422,10 @@ func (fs *funcState) compositeLit(e *ast.CompositeLit, dst int) {
 		fs.dictLit(e, dst)
 	default:
 		sym := fs.lookup(id.Name)
+		if sym == nil && fs.c.rootHint(id.Name) != "" {
+			fs.c.d.errorf(id.Pos(), "undefined: %s%s", id.Name, fs.c.rootHint(id.Name))
+			return
+		}
 		if sym == nil || sym.kind != symType {
 			fs.c.d.errorf(id.Pos(), "%s is not a struct type (use list{...} or dict{...})", id.Name)
 			return

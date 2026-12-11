@@ -57,3 +57,31 @@ func TestEnvConcurrentCompiles(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestEnvAddField(t *testing.T) {
+	env := NewEnv()
+	typ := &Type{Name: "Box", Fields: map[string]Field{}}
+	env.Type(typ)
+	env.Func("box", func(c *Call) error { c.Return(HostValue(typ, &struct{}{})); return nil })
+	if _, err := Compile("a.gs", []byte("package system\nfunc F() { _ = box().Size }"), env); err == nil {
+		t.Fatal("Size compiled before it was added")
+	}
+	env.AddField(typ, "Size", Field{Get: func(*VM, Value) (Value, error) { return Int(7), nil }})
+	env.AddField(typ, "g.Extra", Field{Get: func(*VM, Value) (Value, error) { return Int(8), nil }})
+	prog, err := Compile("b.gs", []byte("package system\nfunc F() any { return box().Size + box().g.Extra }"), env)
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	m, err := New(Options{}).Load(prog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var res [1]Value
+	if _, err := m.Func("F").Call(nil, res[:]); err != nil || res[0] != Int(15) {
+		t.Fatalf("F() = %v, %v; want 15", res[0], err)
+	}
+	if _, err := Compile("c.gs", []byte("package system\ntype S struct{ g any }"), env); err == nil || !strings.Contains(err.Error(), "reserved group") {
+		t.Errorf("a struct field named like the new group: %v", err)
+	}
+	mustPanic(t, "already has a field Size", func() { env.AddField(typ, "Size", Field{}) })
+}

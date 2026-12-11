@@ -430,6 +430,35 @@ func (e *Env) FieldType(t *Type) {
 	e.unnamed = append(e.unnamed, t)
 }
 
+// AddField adds field name to the host type t, which must be registered
+// with e ([Env.Type] or [Env.FieldType]). Scripts compiled from then on can
+// use it; Programs compiled earlier are unaffected. It is how a host grows
+// a type while scripts compile on other goroutines, say the Entity type
+// when a library declares a component: write t.Fields only before t is
+// registered, and through AddField after. A dotted name makes a group as
+// for [Env.Type].
+//
+// It panics when name is not an identifier or group.Name, or t already has
+// a field of that name.
+func (e *Env) AddField(t *Type, name string, f Field) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	g, _, isGroup, ok := cutField(name)
+	if !ok {
+		panic(fmt.Sprintf("goscript: field name %q of host type %s is not an identifier or group.Name", name, t.Name))
+	}
+	if _, dup := t.Fields[name]; dup {
+		panic(fmt.Sprintf("goscript: host type %s already has a field %s", t.Name, name))
+	}
+	if isGroup {
+		e.groups[g] = true
+	}
+	if t.Fields == nil {
+		t.Fields = map[string]Field{}
+	}
+	t.Fields[name] = f
+}
+
 // allTypes returns the named and the unnamed types.
 func (e *Env) allTypes() []*Type {
 	all := make([]*Type, 0, len(e.types)+len(e.unnamed))
