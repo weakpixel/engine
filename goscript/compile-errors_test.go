@@ -18,7 +18,9 @@ func TestCompileErrors(t *testing.T) {
 		{"package clause", "package main", "t.gs:1:1: goscript: expected declaration"},
 
 		// The syntax check: one case per unsupported construct.
-		{"import", `import "fmt"`, "t.gs:1:1: goscript: import is not supported"},
+		{"import without libraries", `import "fmt"`, `t.gs:1:8: goscript: could not import "fmt": the host provides no script libraries`},
+		{"blank import", `import _ "a/lib/x"`, "blank imports are not supported"},
+		{"dot import", `import . "a/lib/x"`, "dot imports are not supported"},
 		{"type decl", "type T int", "only struct types can be declared"},
 		{"type alias", "type T = int", "type aliases are not supported"},
 		{"generic type", "type T[P any] struct{}", "generics are not supported"},

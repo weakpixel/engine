@@ -60,6 +60,16 @@ func (fs *funcState) resolveTarget(e ast.Expr) (target, bool) {
 		t.key = fs.rk(x.Index)
 		return t, true
 	case *ast.SelectorExpr:
+		if sym, ok := fs.importSel(x); ok {
+			if sym == nil {
+				return target{}, false
+			}
+			if sym.kind != symImport || sym.isFunc {
+				fs.c.d.errorf(x.Pos(), "cannot assign to %s (neither a variable nor _)", exprString(x))
+				return target{}, false
+			}
+			return target{kind: targetSym, sym: sym}, true
+		}
 		if fs.namespaceOf(x) != "" {
 			fs.c.d.errorf(x.Pos(), "cannot assign to %s", exprString(x))
 			return target{}, false
@@ -102,6 +112,11 @@ func (fs *funcState) container(x ast.Expr) (target, bool) {
 	case *ast.SelectorExpr:
 		// A read-only field of a host global (res.Settings) is a reference:
 		// res.Settings.Lives = 3 writes through it, with no write-back.
+		if imp := fs.importOf(x.X); imp != nil {
+			sym := fs.c.importMember(imp, x.Sel)
+			assignable = sym != nil && sym.kind == symImport && !sym.isFunc
+			break
+		}
 		assignable = fs.namespaceOf(x) == "" && !fs.readOnlySelector(x)
 	}
 	if !assignable {
@@ -143,6 +158,8 @@ func (fs *funcState) loadSym(sym *symbol, dst int) {
 	case symGlobal:
 		fs.refs[sym.global] = true
 		fs.emit(abx(opGetGlobal, dst, sym.global))
+	case symImport:
+		fs.emit(abx(opGetImport, dst, sym.global))
 	}
 }
 
@@ -163,6 +180,8 @@ func (fs *funcState) store(t target, src int) {
 			fs.emit(abc(opSetUpval, src, t.sym.upval, 0))
 		case symGlobal:
 			fs.emit(abx(opSetGlobal, src, t.sym.global))
+		case symImport:
+			fs.emit(abx(opSetImport, src, t.sym.global))
 		}
 	case targetIndex:
 		fs.emit(abc(opSetIndex, t.obj, t.key, src))

@@ -2,6 +2,7 @@ package goscript
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"slices"
 	"strings"
@@ -34,6 +35,10 @@ type Program struct {
 	hostTables map[int]*hostTable
 	// hostConsts are the constant string arguments of host calls.
 	hostConsts []HostConst
+
+	importPaths []string                  // Imports
+	importRefs  []importRef               // by opGetImport's and opSetImport's Bx
+	consts      map[string]constant.Value // exported constants, for importers
 }
 
 // hostTable is a host type's members indexed by a Program's name ids.
@@ -64,6 +69,8 @@ type compiler struct {
 	// fieldNames and methodNames are every field and method name some
 	// struct or host type declares, to reject a misspelled x.name.
 	fieldNames, methodNames map[string]bool
+	// imports are the script's import declarations.
+	imports []*pkgImport
 }
 
 // nameID interns a field or method name.
@@ -116,6 +123,7 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 		protoRefs: map[*proto]map[int]bool{},
 	}
 	c.declareEnv()
+	c.collectImports(file)
 	vars, funcs, inits := c.collect(file)
 	if err := d.err(); err != nil {
 		return nil, err
@@ -131,6 +139,8 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 		c.prog.inits = append(c.prog.inits, c.compileFunc(fd))
 	}
 	c.prog.init = c.compileInit(vars)
+	c.collectExports()
+	c.checkImportsUsed()
 	c.buildHostTables()
 	if err := d.err(); err != nil {
 		return nil, err
@@ -406,6 +416,12 @@ func (c *compiler) annotation(t ast.Expr) *annotation {
 		return &annotation{name: "func", kind: KindFunc}
 	case *ast.SelectorExpr:
 		name := exprString(t)
+		if id, ok := t.X.(*ast.Ident); ok {
+			if sym := c.module.names[id.Name]; sym != nil && sym.kind == symPackage {
+				c.importType(sym.pkg, t.Sel)
+				return nil
+			}
+		}
 		if c.env != nil {
 			if ht := c.env.types[name]; ht != nil {
 				return &annotation{name: name, kind: KindHost, host: ht}

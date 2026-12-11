@@ -11,28 +11,39 @@ import (
 // initializer, the functions in declaration order, then the init
 // functions. Golden tests compare it, so keep the format stable.
 func (p *Program) disasm(w io.Writer) {
-	p.init.disasm(w, p.globals)
+	names := disasmNames{globals: p.globals}
+	for _, r := range p.importRefs {
+		names.imports = append(names.imports, r.qual)
+	}
+	p.init.disasm(w, names)
 	for _, f := range p.funcs {
 		if f != nil {
-			f.disasm(w, p.globals)
+			f.disasm(w, names)
 		}
 	}
 	for _, f := range p.inits {
-		f.disasm(w, p.globals)
+		f.disasm(w, names)
 	}
 }
 
 // disasm writes one function: a header, then one instruction per line with
 // its index, operands and source line:column.
-func (p *proto) disasm(w io.Writer, globals []string) {
+func (p *proto) disasm(w io.Writer, names disasmNames) {
 	fmt.Fprintf(w, "func %s params=%d registers=%d\n", p.name, p.params, p.registers)
 	for pc, i := range p.code {
 		line, col := unpackPos(p.pos[pc])
-		fmt.Fprintf(w, "%4d %-9s %-20s ; %d:%d\n", pc, i.op(), p.operands(pc, i, globals), line, col)
+		fmt.Fprintf(w, "%4d %-9s %-20s ; %d:%d\n", pc, i.op(), p.operands(pc, i, names), line, col)
 	}
 }
 
-func (p *proto) operands(pc int, i instr, globals []string) string {
+// disasmNames are the names a listing shows for global and import operands.
+type disasmNames struct {
+	globals []string
+	imports []string // qualified, "combat.Damage"
+}
+
+func (p *proto) operands(pc int, i instr, names disasmNames) string {
+	globals := names.globals
 	reg := func(x int) string { return "R" + strconv.Itoa(x) }
 	rk := func(x int) string {
 		if x >= rkConst {
@@ -69,6 +80,12 @@ func (p *proto) operands(pc int, i instr, globals []string) string {
 		return a + " " + strconv.FormatBool(i.b() != 0)
 	case opGetGlobal, opSetGlobal:
 		return a + " " + global()
+	case opGetImport, opSetImport:
+		name := "?"
+		if i.bx() < len(names.imports) {
+			name = names.imports[i.bx()]
+		}
+		return a + " I" + strconv.Itoa(i.bx()) + "(" + name + ")"
 	case opJmp:
 		return jump()
 	case opJmpIf, opJmpIfNot, opRangeLoop:

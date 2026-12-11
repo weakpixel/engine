@@ -2,9 +2,10 @@
 // Weakpixel engine: a small, dynamically typed language with Go syntax,
 // compiled to bytecode and run on a register VM.
 //
-// A script file is a valid Go file without imports. Its package clause
-// names the file for the host ([Program.Package]); goscript gives the name
-// no meaning. It holds top-level var, const, struct type and func
+// A script file is a valid Go file. Its package clause names the file for
+// the host ([Program.Package]); goscript gives the name no meaning. Imports
+// reach script libraries only, which the host provides ([Env.SetImporter],
+// [Library]). It holds top-level var, const, struct type and func
 // declarations; parameters and variables need no types, and a type, where
 // written, is checked at run time. Lists and dicts are written list{1, 2}
 // and dict{"k": v}:

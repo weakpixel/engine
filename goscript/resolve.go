@@ -18,6 +18,8 @@ const (
 	symNil                    // the predeclared nil
 	symUpval                  // a captured local of an enclosing function
 	symType                   // a script struct type
+	symPackage                // an import name
+	symImport                 // an imported function or var: global is its import ref
 )
 
 // symbol is what a name resolves to.
@@ -27,8 +29,9 @@ type symbol struct {
 	boxed   bool           // symLocal: a closure captures it, R[reg] holds its cell
 	upval   int            // symUpval
 	st      *structType    // symType
-	global  int            // symGlobal
-	isFunc  bool           // symGlobal: a func declaration, not assignable
+	global  int            // symGlobal; symImport: the import ref
+	isFunc  bool           // symGlobal, symImport: a func declaration, not assignable
+	pkg     *pkgImport     // symPackage
 	value   constant.Value // symConst; nil while a top-level const is unresolved
 	builtin builtinID      // symBuiltin
 
@@ -112,6 +115,8 @@ func (ce *constEval) value(e ast.Expr, sc *scope) (constant.Value, bool) {
 		return sym.value, sym.value != nil
 	case *ast.ParenExpr:
 		return ce.value(e.X, sc)
+	case *ast.SelectorExpr:
+		return importConst(e, sc)
 	case *ast.UnaryExpr:
 		x, ok := ce.value(e.X, sc)
 		if !ok {

@@ -117,6 +117,9 @@ func (fs *funcState) ident(id *ast.Ident, dst int) {
 		fs.emit(abx(opLoadK, dst, fs.constIndex(builtinValue(sym.builtin))))
 	case symType:
 		fs.c.d.errorf(id.Pos(), "%s is a type, not a value", id.Name)
+	case symPackage:
+		sym.pkg.used = true
+		fs.c.d.errorf(id.Pos(), "use of package %s without selector", id.Name)
 	case symConst:
 		// A const whose value failed to resolve; the error is reported.
 	}
@@ -125,6 +128,12 @@ func (fs *funcState) ident(id *ast.Ident, dst int) {
 // selector compiles ns.Name (a host function, type or global; ns may be
 // nested, as in comp.Transform) or x.f (a field).
 func (fs *funcState) selector(e *ast.SelectorExpr, dst int) {
+	if sym, ok := fs.importSel(e); ok {
+		if sym != nil && sym.kind == symImport {
+			fs.loadSym(sym, dst)
+		}
+		return
+	}
 	if ns := fs.namespaceOf(e); ns != "" {
 		full := ns + "." + e.Sel.Name
 		if t := fs.c.env.types[full]; t != nil {
@@ -367,7 +376,7 @@ func (fs *funcState) call(e *ast.CallExpr, want int) int {
 // of some struct or host type, not a namespace member or a field holding a
 // function.
 func (fs *funcState) isMethodCall(sel *ast.SelectorExpr) bool {
-	if fs.namespaceOf(sel) != "" {
+	if fs.namespaceOf(sel) != "" || fs.importOf(sel.X) != nil {
 		return false
 	}
 	return fs.c.methodNames[sel.Sel.Name]
@@ -426,6 +435,10 @@ func (fs *funcState) compositeLit(e *ast.CompositeLit, dst int) {
 // or a field.
 func (fs *funcState) badLitType(t ast.Expr) {
 	sel, _ := t.(*ast.SelectorExpr)
+	if sel != nil && fs.importOf(sel.X) != nil {
+		fs.c.importType(fs.importOf(sel.X), sel.Sel)
+		return
+	}
 	if sel != nil && fs.c.env != nil {
 		if ns := fs.namespaceOf(sel); ns != "" {
 			fs.c.d.errorf(t.Pos(), "undefined: %s.%s", ns, sel.Sel.Name)

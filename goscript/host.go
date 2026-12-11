@@ -260,7 +260,8 @@ type Env struct {
 	types      map[string]*Type // by full name, "gfx.Transform" or "Vec"
 	groups     map[string]bool  // first parts of dotted field names
 	globals    map[string]Value
-	unnamed    []*Type // FieldType: reachable by field access only
+	unnamed    []*Type  // FieldType: reachable by field access only
+	importer   Importer // SetImporter
 }
 
 // NewEnv returns an empty Env.
