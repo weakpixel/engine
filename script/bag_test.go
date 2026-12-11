@@ -57,7 +57,7 @@ func badSet(e) { e.ScriptData = 3 }
 		t.Fatalf("shared bag: quest = %v", v)
 	}
 	// The shared bag is a resource: scripts change its dict, never replace it.
-	if _, err := goscript.Compile("t.gs", []byte(`func f() { res.ScriptData = dict{} }`), te.rt.Env()); err == nil || !strings.Contains(err.Error(), "cannot assign to res.ScriptData (read-only)") {
+	if _, err := goscript.Compile("t.gs", testScript("t.gs", `func f() { res.ScriptData = dict{} }`), te.rt.Env()); err == nil || !strings.Contains(err.Error(), "cannot assign to res.ScriptData (read-only)") {
 		t.Fatalf("replacing the shared bag: %v", err)
 	}
 	if _, err := te.call(t, m, "badSet", te.entity(e)); err == nil || !strings.Contains(err.Error(), "cannot assign int to ScriptData: want a dict") {

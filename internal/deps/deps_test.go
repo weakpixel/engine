@@ -118,10 +118,18 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "goscript is the standalone-ready language core (parser, compiler, VM) and may depend on nothing but the standard library; the engine integration belongs in another package",
 		},
 		{
+			name: "script/decl and internal/gamemark use only god, internal/marker and the standard library",
+			pkgs: []string{"script/decl", "internal/gamemark"},
+			allowed: func(dep string) bool {
+				return isECS(dep) || dep == root+"god" || dep == root+"internal/marker" || dep == root+"internal/gamemark"
+			},
+			reason: "wpix gen -scripts and the script runtime share them, so they must not pull in the engine",
+		},
+		{
 			name: "headless engine packages and tools do not import Ebiten",
 			pkgs: []string{
 				"xmath", "asset/library", "assetkind", "input", "gfx", "anim/animfile", "sheetfile", "tiled",
-				"particles/fxfile", "tween", "collision", "physics",
+				"particles/fxfile", "tween", "collision", "physics", "script/decl", "internal/gamemark",
 				// The command-line tools run without a display. Their tests may
 				// still use render; listDeps ignores test imports.
 				"tools/internal/anim", "tools/internal/assets", "tools/internal/framelog", "tools/internal/newgame", "tools/internal/goddoc", "tools/internal/gen", "tools/internal/mcpserver", "tools/wpix", "tools/wpix/cmd",

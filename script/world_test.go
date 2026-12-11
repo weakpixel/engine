@@ -115,7 +115,7 @@ func direct() { res.Settings.Level += 10; res.test.Limits.Max = 7 }
 		`func f() { res.Settings += 1 }`:                 "cannot assign to res.Settings (read-only)",
 		`func f() { return res.Settings{} }`:             "res.Settings",
 	} {
-		_, err := goscript.Compile("t.gs", []byte(src), te.rt.Env())
+		_, err := goscript.Compile("t.gs", testScript("t.gs", src), te.rt.Env())
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: error %v, want %q", src, err, want)
 		}
@@ -279,12 +279,13 @@ func host(t) { return string(t) }
 	errs := []struct{ src, want string }{
 		{"func f() { return Transform }", "undefined: Transform (did you mean comp.Transform?)"},
 		{"func f() { return test.Vel{} }", "undefined: test (did you mean comp.test.Vel?)"},
+		{"func f() { return Transform{} }", "undefined: Transform (did you mean comp.Transform?)"},
 		{"func f() { return comp.test.Settings{} }", "undefined: comp.test.Settings"},
 		{"func f() { return comp.test }", "use of namespace comp.test without a member"},
 		{"type T struct { test int }", "test is a reserved group name"},
 	}
 	for _, tt := range errs {
-		_, err := goscript.Compile("t.gs", []byte(tt.src), te.rt.Env())
+		_, err := goscript.Compile("t.gs", testScript("t.gs", tt.src), te.rt.Env())
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: error %v, want %q", tt.src, err, tt.want)
 		}

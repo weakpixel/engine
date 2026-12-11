@@ -8,11 +8,11 @@ The host API is in the package doc of [`goscript`](../../goscript/doc.go); there
 Scripts run inside a game tick, so the hot path must not allocate.
 Calling a script function, its arithmetic, its loops and its recursion allocate nothing once the VM has warmed up (`goscript/alloc_test.go` checks it with `testing.AllocsPerRun`).
 Scripts are single-threaded: there are no goroutines, channels or `select`.
-Scripts import nothing; the host decides what a script can reach by registering functions and types in an `Env` (see [Host bindings](#host-bindings)).
+The host decides what a script can reach by registering functions and types in an `Env` (see [Host bindings](#host-bindings)); a script imports only script libraries that the host provides (see [script-libraries.md](script-libraries.md)).
 
 ## The language
 
-A script file is valid Go syntax without a package clause and without imports.
+A script file is a valid Go file; its package clause names the file for the host ([Program.Package](../../goscript/compile.go), the engine's kinds are in [scripting.md](scripting.md)).
 It holds top-level `var`, `const`, `type T struct` and `func` declarations (methods included), and any number of `func init()`.
 Parameters and variables need no types; a type, where given, is an annotation that is checked at run time (see below).
 
@@ -20,9 +20,9 @@ Decisions:
 
 - **The front end is Go's own.**
   `go/parser` parses the file, so a script must be valid Go, editors and `gofmt` work on it, and positions come for free.
-  The loader prepends `package script` and a `//line name:1:1` directive, so every position, in compile and runtime errors, points into the file as the author wrote it.
+  The file is parsed as written, package clause included, so every position, in compile and runtime errors, points into the file as the author wrote it; a file without the clause gets its own error instead of the parser's.
 - **A syntax check runs before compiling.**
-  `checkSyntax` walks the AST and rejects every construct goscript does not support (imports, types other than top-level structs, interfaces, embedding, generics, `go`, `defer`, channels, type switches, `goto`, `fallthrough`, arrays, maps, 3-index slices, `&` on anything but a composite literal), with a message for each.
+  `checkSyntax` walks the AST and rejects every construct goscript does not support (blank and dot imports, types other than top-level structs, interfaces, embedding, generics, `go`, `defer`, channels, type switches, `goto`, `fallthrough`, arrays, maps, 3-index slices, `&` on anything but a composite literal), with a message for each.
   When it reports anything, compiling is skipped, so each problem is reported once.
 - **Every compile error is collected.**
   `Compile` returns all problems as one `errors.Join` of `*goscript.Error` values (`file:line:col: goscript: message`); the same message at the same position is reported once.
@@ -115,6 +115,7 @@ Decisions:
 ## Host bindings
 
 The host registers what scripts may use in an `Env` before compiling, so the compiler resolves every host name and an unknown one is a compile error.
+An `Env` only grows and is safe for concurrent use: a compile holds a read lock and sees the names of the moment it started, so a host can add a library's components while asset workers compile.
 The API is in the package doc and `goscript/example_test.go`; the decisions:
 
 - **A host function is `func(*goscript.Call) error`.**
@@ -145,6 +146,10 @@ The API is in the package doc and `goscript/example_test.go`; the decisions:
 - **The core stays engine-agnostic.**
   Vectors, colors, entities and components are bindings of the engine's `script` package ([scripting.md](scripting.md)), not built into goscript; the tests prove the mechanism with test types.
 
+## Libraries
+
+Imports of script libraries (how a library is bound, import slots, constants, reloads) are in [script-libraries.md](script-libraries.md).
+
 ## Allocation rules
 
 Making something allocates: a list, a dict, a struct, a closure (plus a cell per captured local), a string concatenation, a variadic argument list, a heap host value.
@@ -163,7 +168,6 @@ Using it does not: calling a script function or a closure, reading and writing s
 | 1000 structs with two host vectors, one update | 0.17 ms | 0.002 ms | 85x |
 
 None of them allocates.
-Milestone 1 measured `fib(25)` at 10.7 ms; on the same machine in the same session milestone 2 is about 10 to 15% slower, which is within the noise of that shared machine, and removing the budget checks made no measurable difference.
 The struct update pays for a field lookup and a host operator call per access; a script is meant to drive game logic, not inner loops over thousands of objects.
 
 ## Not built yet

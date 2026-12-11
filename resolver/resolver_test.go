@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/png"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -523,5 +524,27 @@ func TestOwnersRegisterTheirKinds(t *testing.T) {
 		if !slices.Contains(names, kind) {
 			t.Errorf("kind %q is not registered", kind)
 		}
+	}
+}
+
+// TestKindsHaveHandleTypes checks that every linked kind gives components
+// built from a schema a handle field: a struct, so god resolves it.
+func TestKindsHaveHandleTypes(t *testing.T) {
+	for _, kind := range assetkind.Names() {
+		t.Run(kind, func(t *testing.T) {
+			k, _ := assetkind.Lookup(kind)
+			if k.Handle == nil || k.Handle.Kind() != reflect.Struct {
+				t.Fatalf("Handle = %v, want a struct handle type", k.Handle)
+			}
+			typ, err := god.SchemaComponentType("rt.Holder", &god.TypeSchema{Type: "object", Properties: map[string]*god.TypeSchema{
+				"Asset": {Type: "string", Format: "asset", XAsset: kind},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f, _ := typ.FieldByName("Asset"); f.Type != k.Handle {
+				t.Fatalf("schema field = %v, want %v", f.Type, k.Handle)
+			}
+		})
 	}
 }

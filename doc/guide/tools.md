@@ -38,6 +38,12 @@ The `//go:generate` lines below also work as `//go:generate go tool wpix gen` on
 
 Put the directive in a package that declares `+game:*` markers, run `go mod tidy` once (the generator needs `golang.org/x/tools`) and `go generate`. It writes `zz__gen.go` next to the sources and the package's GOD file into the project's specs folder as `<group>.god.json` (`god.specs` of [`.weakpixel.json`](project-file.md), found by walking up from the package directory), or, without that key, into `build/god` below the module root (build output: it stays out of git, and a fresh clone needs `go generate` once before the extension shows GOD data). `zz__gen.god.json` files from earlier versions next to the sources are removed. A package with functions marked `+script:export` also gets `zz__script.go`, their binding for scripts ([scripting](engine/scripting.md#exporting-go-functions)). It removes stale files it wrote earlier, and refuses to overwrite another package's file in the specs folder (two packages with the same group). Problems are reported all at once as `file:line:col: message`. Markers and the generated API: [Game Object API](god/api-game-object.md). The JSON file: [GOD](god/game-object-definition.md#2-god-json-schema).
 
+```go
+//go:generate go run github.com/weakpixel/engine/tools/wpix gen --scripts
+```
+
+`wpix gen --scripts` writes the GOD file of the components that script libraries declare: it reads every library file under the asset root (`assets.root` of `.weakpixel.json`), `<package>/lib/<name>/*.gs` and `lib/<name>/*.gs`, and writes their `+game:component` structs as `scripts.god.json` (`"package": "scripts"`) in the specs folder, or removes that file when no library declares a component. A component's schema is the one the generator writes for the equivalent Go struct. Every problem is reported, `file:line:col: message`: a field type a component cannot have, a library file whose package clause is not its folder's name, a key two libraries declare. `wpix new` puts the line next to `wpix gen`.
+
 ## doc
 
 `wpix doc` merges the GOD files of a project into one GOD or one document.

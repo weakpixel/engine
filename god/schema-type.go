@@ -41,8 +41,8 @@ var (
 //   - number is float32 (format float) or float64; integer is int32 or
 //     int64 by format, narrowed by minimum and maximum to the Go integer
 //     type the generator writes them for (uint8, int16, uint32, ...);
-//   - boolean, string (format asset: the key as written) and format byte
-//     ([]byte);
+//   - boolean, string (format asset: the key as written, except for the
+//     handles of SchemaComponentType) and format byte ([]byte);
 //   - format entity is ecs.Entity, which the codec maps between object ids
 //     and entities like a field of a game type;
 //   - a schema of a registered value type ([RegisterValueType]) is that
@@ -66,6 +66,8 @@ func SchemaType(s *TypeSchema) (reflect.Type, error) {
 // SchemaComponentType is [SchemaType] for the schema of component key: the
 // schema must be an object with Properties (or none, for a tag component),
 // and the struct starts with an embedded [SchemaComponent] tagged with key.
+// Its asset properties of a known kind are handle fields
+// ([SetAssetHandleTypes]).
 func SchemaComponentType(key string, s *TypeSchema) (reflect.Type, error) {
 	if s == nil || s.Type != "object" || s.AdditionalProperties != nil || s.Nullable {
 		return nil, fmt.Errorf("$: a component schema must be an object with properties")
@@ -77,7 +79,7 @@ func SchemaComponentType(key string, s *TypeSchema) (reflect.Type, error) {
 		Anonymous: true,
 		Tag:       reflect.StructTag(fmt.Sprintf(`json:"-" god:%q`, key)),
 	}
-	t := structType(s, "$", []reflect.StructField{tag}, &errs)
+	t := structType(s, "$", []reflect.StructField{tag}, true, &errs)
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
@@ -139,7 +141,7 @@ func baseType(s *TypeSchema, path string, errs *[]error) reflect.Type {
 		if s.AdditionalProperties != nil {
 			return reflect.MapOf(reflect.TypeFor[string](), schemaType(s.AdditionalProperties, path+"{}", errs))
 		}
-		return structType(s, path, nil, errs)
+		return structType(s, path, nil, false, errs)
 	case "":
 		return rawMessageType
 	}
@@ -183,8 +185,9 @@ func intBounds(t reflect.Type) (lo, hi float64) {
 }
 
 // structType builds the struct of an object schema's Properties after the
-// fields in head.
-func structType(s *TypeSchema, path string, head []reflect.StructField, errs *[]error) reflect.Type {
+// fields in head. assets makes asset properties of known kinds handles
+// (SetAssetHandleTypes); only a component's own properties are resolved.
+func structType(s *TypeSchema, path string, head []reflect.StructField, assets bool, errs *[]error) reflect.Type {
 	fields := head
 	byGoName := map[string]string{}
 	for _, f := range head {
@@ -201,6 +204,10 @@ func structType(s *TypeSchema, path string, head []reflect.StructField, errs *[]
 			continue
 		}
 		byGoName[goName] = name
+		if h := assetHandleType(s.Properties[name]); assets && h != nil {
+			fields = append(fields, reflect.StructField{Name: goName, Type: h, Tag: `json:"-"`})
+			continue
+		}
 		fields = append(fields, reflect.StructField{
 			Name: goName,
 			Type: schemaType(s.Properties[name], path+"."+name, errs),

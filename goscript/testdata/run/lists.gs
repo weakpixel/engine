@@ -1,3 +1,5 @@
+package t
+
 // Lists are references: literals, index, append, slices (copies), range.
 func fill(l, n) {
 	for i := range n {

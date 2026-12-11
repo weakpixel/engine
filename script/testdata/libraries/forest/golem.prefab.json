@@ -1,0 +1,6 @@
+{"objects":[{"components":{
+	"Transform":{"Pos":{"X":0,"Y":0},"Scale":{"X":1,"Y":1}},
+	"Script":{"File":"forest/creatures/golem.gs"},
+	"Health":{"Value":30},
+	"Armor":{"Value":5},
+	"Loot":{"Drop":"global/prefabs/gem.prefab.json","Chance":1}}}]}

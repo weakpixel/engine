@@ -11,7 +11,7 @@ import (
 	"github.com/weakpixel/engine/xmath"
 )
 
-const moverV1 = `
+const moverV1 = `package system
 var ticks = 0
 
 func Init() {
@@ -55,9 +55,9 @@ func TestSystem(t *testing.T) {
 	}
 
 	// A broken edit keeps the running version and reports the error.
-	te.edit("mover.gs", "func Update(dt) { x := }", 10)
+	te.edit("mover.gs", "package system\nfunc Update(dt) { x := }", 10)
 	gametest.Step(t, te.e, 2)
-	if s.Level != 5 || len(te.errors) == 0 || !strings.Contains(te.errors[0].Error(), "mover.gs:1:") {
+	if s.Level != 5 || len(te.errors) == 0 || !strings.Contains(te.errors[0].Error(), "mover.gs:2:") {
 		t.Fatalf("after a broken edit: Level %d, errors %v", s.Level, te.errors)
 	}
 	te.errors = nil
@@ -84,8 +84,8 @@ func TestSystem(t *testing.T) {
 
 func TestSystemErrors(t *testing.T) {
 	te := newTestEngine(t, map[string]string{
-		"fail.gs": "func Update(dt) { panic(\"boom\") }",
-		"bad.gs":  "func Update(dt) { x := }",
+		"fail.gs": "package system\nfunc Update(dt) { panic(\"boom\") }",
+		"bad.gs":  "package system\nfunc Update(dt) { x := }",
 	})
 	te.e.AddRunner(game.StageSimulate, "fail.gs", System("fail.gs"))
 	te.e.AddRunner(game.StageSimulate, "bad.gs", System("bad.gs"))
@@ -96,12 +96,12 @@ func TestSystemErrors(t *testing.T) {
 		msgs = append(msgs, err.Error())
 	}
 	all := strings.Join(msgs, "\n")
-	for _, want := range []string{"fail.gs:1:24: goscript: panic: boom", "bad.gs:1:", "missing.gs"} {
+	for _, want := range []string{"fail.gs:2:24: goscript: panic: boom", "bad.gs:2:", "missing.gs"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("errors do not mention %q:\n%s", want, all)
 		}
 	}
-	if strings.Count(all, "bad.gs:1:") != 1 {
+	if strings.Count(all, "bad.gs:2:") != 1 {
 		t.Errorf("a load error should be reported once:\n%s", all)
 	}
 	if strings.Count(all, "panic: boom") != 2 {

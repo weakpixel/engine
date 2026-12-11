@@ -1,0 +1,197 @@
+[
+  {
+    "name": "Health",
+    "doc": "Health is how much damage an entity can take.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "Current": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Current is the health left.",
+          "default": 10,
+          "x-editor": {
+            "min": 0,
+            "max": 100
+          }
+        },
+        "Max": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Max is the health at full strength."
+        }
+      },
+      "x-order": [
+        "Current",
+        "Max"
+      ]
+    }
+  },
+  {
+    "group": "gear",
+    "name": "Plate",
+    "doc": "Armor absorbs damage.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "Big": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "Bounds": {
+          "type": "object",
+          "properties": {
+            "Max": {
+              "type": "object",
+              "properties": {
+                "X": {
+                  "type": "number",
+                  "format": "float"
+                },
+                "Y": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "x-order": [
+                "X",
+                "Y"
+              ]
+            },
+            "Min": {
+              "type": "object",
+              "properties": {
+                "X": {
+                  "type": "number",
+                  "format": "float"
+                },
+                "Y": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "x-order": [
+                "X",
+                "Y"
+              ]
+            }
+          },
+          "x-order": [
+            "Min",
+            "Max"
+          ]
+        },
+        "Glow": {
+          "type": "number",
+          "format": "float",
+          "x-editor": {
+            "showIf": {
+              "field": "Shiny"
+            }
+          }
+        },
+        "Hit": {
+          "type": "string",
+          "format": "asset",
+          "x-asset": "sound"
+        },
+        "Icon": {
+          "type": "string",
+          "format": "asset",
+          "x-asset": "sprite"
+        },
+        "Label": {
+          "type": "string"
+        },
+        "Offset": {
+          "type": "object",
+          "properties": {
+            "X": {
+              "type": "number",
+              "format": "float",
+              "default": 1
+            },
+            "Y": {
+              "type": "number",
+              "format": "float",
+              "default": 2
+            }
+          },
+          "x-order": [
+            "X",
+            "Y"
+          ]
+        },
+        "Owner": {
+          "type": "string",
+          "format": "entity",
+          "nullable": true
+        },
+        "Pos": {
+          "type": "object",
+          "description": "where the armor sits",
+          "properties": {
+            "X": {
+              "type": "number",
+              "format": "float"
+            },
+            "Y": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "x-order": [
+            "X",
+            "Y"
+          ]
+        },
+        "Rate": {
+          "type": "number",
+          "format": "double"
+        },
+        "Shiny": {
+          "type": "boolean"
+        },
+        "Small": {
+          "type": "integer",
+          "format": "int32",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "Tint": {
+          "type": "string",
+          "format": "color",
+          "default": "#ff0000ff"
+        },
+        "Value": {
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "x-order": [
+        "Value",
+        "Small",
+        "Big",
+        "Rate",
+        "Pos",
+        "Offset",
+        "Bounds",
+        "Tint",
+        "Owner",
+        "Icon",
+        "Hit",
+        "Shiny",
+        "Glow",
+        "Label"
+      ]
+    }
+  },
+  {
+    "name": "Stunned",
+    "schema": {
+      "type": "object"
+    },
+    "internal": true
+  }
+]

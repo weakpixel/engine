@@ -1,3 +1,5 @@
+package t
+
 // Calls: fixed and spread arguments, multiple results, globals and init.
 var total = sum(4)
 var counter int

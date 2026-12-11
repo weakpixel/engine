@@ -1,3 +1,5 @@
+package t
+
 // Statements: assignment forms, loops, labels, switch.
 func assign(a, b) {
 	a, b = b, a

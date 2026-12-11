@@ -1,3 +1,5 @@
+package t
+
 // Top-level vars initialize after the vars they use, directly or through
 // functions, else in declaration order; then init funcs run in order.
 var a = b + c

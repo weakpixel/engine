@@ -1,12 +1,14 @@
 package script
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/script/decl"
 )
 
 // Suffix is the file suffix of script assets.
@@ -41,7 +43,21 @@ func (s *Script) DepsDone() bool { return s.deps == nil || s.deps.Done() }
 type scriptLoader struct{ rt *Runtime }
 
 func (l scriptLoader) Decode(ctx *asset.DecodeContext, data []byte) (*goscript.Program, error) {
-	return goscript.Compile(ctx.Key.Path, data, l.rt.env)
+	if name, _ := LibraryOf(ctx.Key.Path); name != "" {
+		return nil, fmt.Errorf("%s is a script library, not a behavior or system: scripts import it", ctx.Key.Path)
+	}
+	if err := checkNoComponents(ctx.Key.Path, data); err != nil {
+		return nil, err
+	}
+	p, err := goscript.Compile(ctx.Key.Path, data, l.rt.env)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkFileKind(ctx.Key.Path, p.Package()); err != nil {
+		return nil, err
+	}
+	l.rt.noteImports(ctx.Key.Path, p)
+	return p, nil
 }
 
 // Finish starts loading the assets of the script's constant keys. A key
@@ -93,7 +109,27 @@ func (rt *Runtime) scriptDeps(key string, p *goscript.Program) (*asset.Scope, er
 // and its library kind.
 func registerAssets(rt *Runtime) {
 	asset.Register[Script, *goscript.Program](rt.engine.Assets(), scriptLoader{rt: rt}, Script{})
+	asset.Register[librarySource, []byte](rt.engine.Assets(), librarySourceLoader{}, librarySource{})
 	if lib := rt.engine.Library(); lib != nil {
-		lib.SetLoader(library.KindScript, func(sc *asset.Scope, key string) { asset.Load[Script](sc, key) })
+		lib.SetLoader(library.KindScript, func(sc *asset.Scope, key string) {
+			if _, inLib := LibraryOf(key); !inLib { // libraries load when their package mounts
+				asset.Load[Script](sc, key)
+			}
+		})
 	}
+}
+
+// checkNoComponents reports a component declared in a behavior or system:
+// components are declared in script libraries. The file is parsed only
+// when it holds the marker.
+func checkNoComponents(path string, src []byte) error {
+	if !bytes.Contains(src, []byte("+game:component")) {
+		return nil
+	}
+	f, err := decl.Parse(path, src)
+	if err != nil || len(f.Components) == 0 {
+		return nil // syntax errors are the compiler's to report
+	}
+	c := f.Components[0]
+	return fmt.Errorf("%s: components are declared in script libraries: move %s to a library in <package>/%s/<name>/", path, c.TypeName, LibraryDir)
 }

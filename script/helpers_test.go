@@ -90,9 +90,21 @@ func (te *testEngine) ctx() *game.Context {
 }
 
 // load compiles src against the runtime's env and loads it.
+// testScript returns src, a script body without a package clause, as a
+// script system file named name (src with a clause of its own is used as
+// it is): the clause and a //line directive go in
+// front, so positions in errors are those of src as written. Compile
+// does not check the kind; files loaded as assets carry their own clause.
+func testScript(name, src string) []byte {
+	if strings.HasPrefix(src, "package ") {
+		return []byte(src)
+	}
+	return []byte("package system\n//line " + name + ":1:1\n" + src)
+}
+
 func (te *testEngine) load(t *testing.T, src string) *goscript.Module {
 	t.Helper()
-	prog, err := goscript.Compile("t.gs", []byte(src), te.rt.Env())
+	prog, err := goscript.Compile("t.gs", testScript("t.gs", src), te.rt.Env())
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}

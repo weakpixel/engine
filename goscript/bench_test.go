@@ -75,7 +75,7 @@ func nativeCollatz(limit int64) int64 {
 var benchSink int64
 
 func benchScript(b *testing.B, fn string, arg int64, want int64) {
-	prog, err := Compile("bench.gs", []byte(benchSrc), testEnv)
+	prog, err := Compile("bench.gs", script("bench.gs", benchSrc), testEnv)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func callClosure(n) {
 `
 
 func loadObjectBench(b *testing.B) *Module {
-	prog, err := Compile("bench.gs", []byte(objectBenchSrc), testEnv)
+	prog, err := Compile("bench.gs", script("bench.gs", objectBenchSrc), testEnv)
 	if err != nil {
 		b.Fatal(err)
 	}

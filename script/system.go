@@ -56,6 +56,7 @@ func (s *scriptSystem) Run(ctx *game.Context) {
 	if s.rt == nil {
 		return
 	}
+	s.rt.pollLibraries()
 	s.refresh(ctx)
 	if s.update == nil {
 		return
@@ -78,7 +79,12 @@ func (s *scriptSystem) refresh(ctx *game.Context) {
 	}
 	s.version = v
 	prog := sc.Program
+	s.update = nil
 	if prog == nil {
+		return
+	}
+	if err := checkUse(s.key, prog.Package(), PackageSystem); err != nil {
+		s.rt.report(err)
 		return
 	}
 	if s.rt.begin(ctx) {

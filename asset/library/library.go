@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/weakpixel/asset"
@@ -23,6 +24,65 @@ type Library struct {
 	packs   *asset.Store[Pack]
 	packOf  map[string]string // pack key -> package name
 	pending []*Load
+	hooks   []MountHook
+	unhooks []UnmountHook
+	// readable are the packages whose hooks ran, in that order, so a hook
+	// added later catches up (OnMount).
+	readable []readablePackage
+}
+
+// UnmountHook is called with the name of a package whose last pack was
+// unmounted, its files no longer readable: the scope that held the pack
+// was released and the pack unloaded. It runs on the goroutine that
+// updates the asset server. A package of loose files is never unmounted.
+type UnmountHook func(pkg string)
+
+// OnUnmount adds a hook that runs when a package's pack is unmounted (see
+// [UnmountHook]).
+func (l *Library) OnUnmount(h UnmountHook) { l.unhooks = append(l.unhooks, h) }
+
+// unmounted forgets that pkg is readable and runs the unmount hooks, once
+// no pack of pkg is mounted any more (a hot reload mounts the new pack
+// before it unmounts the old one).
+func (l *Library) unmounted(pkg string) {
+	if slices.Contains(l.fs.packages(), pkg) {
+		return
+	}
+	l.readable = slices.DeleteFunc(l.readable, func(r readablePackage) bool { return r.pkg.Name == pkg })
+	for _, h := range l.unhooks {
+		h(pkg)
+	}
+}
+
+// readablePackage is a package whose files became readable for a load
+// into sc.
+type readablePackage struct {
+	sc  *asset.Scope
+	pkg *Package
+}
+
+// MountHook is called when the files of package pkg have become readable
+// through [Library.FS] for a load into sc: its pack is mounted, or at once
+// for a package of loose files. It runs on the goroutine that calls
+// LoadPackage, HoldPackage or Update, before the package's entries start
+// loading, so it may read the package's files synchronously (package script
+// loads the package's script libraries this way).
+//
+// A load runs the hooks for the packages it uses first, in the order of
+// Package.Uses, and then for the package itself. Each load runs them again,
+// so a package that two loads share is reported twice: a hook must be
+// idempotent.
+type MountHook func(sc *asset.Scope, pkg *Package)
+
+// OnMount adds a hook that runs whenever a package's files become readable
+// (see [MountHook]). A hook added after packages became readable (a system
+// installed after the engine started loading boot/ and global/) is called
+// at once for each of them, in the order they became readable.
+func (l *Library) OnMount(h MountHook) {
+	l.hooks = append(l.hooks, h)
+	for _, r := range l.readable {
+		h(r.sc, r.pkg)
+	}
 }
 
 // Open opens the library at the root of base. If base has an
@@ -290,6 +350,16 @@ func (ld *Load) advance() bool {
 		ld.err = fmt.Errorf("library: package %s: %w", ld.pkg.Name, errors.Join(errs...))
 		return true
 	}
+	for _, name := range append(slices.Clone(ld.pkg.Uses), ld.pkg.Name) {
+		pkg, ok := ld.lib.cat.Package(name)
+		if !ok {
+			continue
+		}
+		ld.lib.markReadable(ld.sc, pkg)
+		for _, h := range ld.lib.hooks {
+			h(ld.sc, pkg)
+		}
+	}
 	if ld.entries {
 		for _, key := range ld.pkg.Entries {
 			p, _, _ := strings.Cut(key, "#")
@@ -300,4 +370,15 @@ func (ld *Load) advance() bool {
 	}
 	ld.started = true
 	return true
+}
+
+// markReadable records that pkg's files are readable for a load into sc,
+// once per package.
+func (l *Library) markReadable(sc *asset.Scope, pkg *Package) {
+	for _, r := range l.readable {
+		if r.pkg.Name == pkg.Name {
+			return
+		}
+	}
+	l.readable = append(l.readable, readablePackage{sc: sc, pkg: pkg})
 }

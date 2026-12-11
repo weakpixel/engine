@@ -23,6 +23,8 @@ const (
 	opLoadBool                // R[A] = B != 0
 	opGetGlobal               // R[A] = G[Bx]
 	opSetGlobal               // G[Bx] = R[A]
+	opGetImport               // R[A] = the imported global of import ref Bx
+	opSetImport               // the imported global of import ref Bx = R[A]
 
 	// Arithmetic: R[A] = RK[B] op RK[C].
 	opAdd
@@ -126,7 +128,7 @@ func (i instr) bx() int    { return int(uint16(i >> 16)) }
 func (i instr) sbx() int   { return int(int16(uint16(i >> 16))) }
 
 var opNames = [numOpcodes]string{
-	"MOVE", "LOADK", "LOADNIL", "LOADBOOL", "GETGLOBAL", "SETGLOBAL",
+	"MOVE", "LOADK", "LOADNIL", "LOADBOOL", "GETGLOBAL", "SETGLOBAL", "GETIMPORT", "SETIMPORT",
 	"ADD", "SUB", "MUL", "DIV", "MOD", "BAND", "BOR", "BXOR", "ANDNOT", "SHL", "SHR",
 	"NEG", "NOT", "BNOT", "CHECKBOOL",
 	"EQ", "NE", "LT", "LE",

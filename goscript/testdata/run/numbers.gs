@@ -1,3 +1,5 @@
+package t
+
 // Integer and float rules: int is int64, float is float64, / on two ints
 // truncates, mixing promotes to float, overflow wraps.
 func main() {

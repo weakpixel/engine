@@ -1,3 +1,5 @@
+package t
+
 // Dicts: literals, get and set, comma-ok, delete, insertion order, keys.
 func main() {
 	d := dict{"b": 2, "a": 1}

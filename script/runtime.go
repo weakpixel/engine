@@ -96,6 +96,15 @@ type Runtime struct {
 
 	// disabled stops the behavior runners (SetEnabled).
 	disabled bool
+
+	// libs are the script libraries loaded so far.
+	libs libraries
+	// importers are the importers of each library, for hot reload.
+	importers importGraph
+	// polled is the tick pollLibraries last ran in; pollDone is set once
+	// it ran.
+	polled   uint64
+	pollDone bool
 }
 
 // Install builds the script runtime of e and returns it. It registers the
@@ -142,6 +151,7 @@ func Install(e *game.Engine, cfg Config) *Runtime {
 		ecs.SetResource(w, &Data{dict: goscript.NewDict()})
 	}
 	ecs.SetResource(w, rt)
+	rt.installLibraries()
 	return rt
 }
 

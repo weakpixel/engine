@@ -54,7 +54,7 @@ func RegisterSchemaComponents(r io.Reader) error {
 		if _, ok := LookupComponent(c.Group, c.Name); ok {
 			continue // registered wins
 		}
-		if err := registerSchemaComponent(c); err != nil {
+		if err := RegisterSchemaComponent(c); err != nil {
 			errs = append(errs, fmt.Errorf("god: component %s is data only: %w", c.Key(), err))
 			dataOnly.Lock()
 			dataOnly.components[c.Key()] = c
@@ -65,12 +65,29 @@ func RegisterSchemaComponents(r io.Reader) error {
 	return errors.Join(errs...)
 }
 
-// registerSchemaComponent builds c's type and registers it with the ECS and
-// the component registry.
-func registerSchemaComponent(c ComponentSchema) error {
+// RegisterSchemaComponent builds the type of component c from its schema
+// ([SchemaComponentType]) and registers it with the ECS and with
+// [RegisterComponent], with a Decode into the built type; c's GoType,
+// RuntimeID and Decode are replaced. Built twice from equal schemas, a
+// component gets the same Go type, so a key already registered with that
+// type is a no-op: a script library and an editor reading the GOD file of
+// that library build one type between them.
+//
+// It returns an error for a schema it cannot build, a bad key, and a key
+// registered with another Go type. It is safe for concurrent use.
+func RegisterSchemaComponent(c ComponentSchema) error {
+	if msg := CheckKey(c.Group, c.Name); msg != "" {
+		return fmt.Errorf("component %q: %s", c.Key(), msg)
+	}
 	t, err := SchemaComponentType(c.Key(), c.Schema)
 	if err != nil {
 		return err
+	}
+	if prev, ok := LookupComponent(c.Group, c.Name); ok {
+		if zero, err := prev.Decode(json.RawMessage("null")); err == nil && reflect.TypeOf(zero) == t {
+			return nil
+		}
+		return fmt.Errorf("component %q is already registered with another type", c.Key())
 	}
 	c.GoType = ""
 	c.RuntimeID = ecs.RegisterCompType(t)

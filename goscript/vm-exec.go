@@ -48,6 +48,18 @@ func (vm *VM) run(stop int) error {
 			regs[i.a()] = globals[i.bx()]
 		case opSetGlobal:
 			globals[i.bx()] = regs[i.a()]
+		case opGetImport:
+			lib, g, msg := fr.fn.mod.importGlobal(i.bx())
+			if msg != "" {
+				return vm.fail(stop, pc, msg)
+			}
+			regs[i.a()] = lib.globals[g]
+		case opSetImport:
+			lib, g, msg := fr.fn.mod.importGlobal(i.bx())
+			if msg != "" {
+				return vm.fail(stop, pc, msg)
+			}
+			lib.globals[g] = regs[i.a()]
 
 		case opAdd:
 			b, c := rkv(regs, k, i.b()), rkv(regs, k, i.c())

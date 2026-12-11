@@ -67,10 +67,19 @@ type branchTarget struct {
 	continues []int // jumps to patch to the continue point
 }
 
+// fileAt returns the name of the file holding pos: one of the program's
+// files ([CompileFiles]), or the first when pos is not valid.
+func (c *compiler) fileAt(pos token.Pos) string {
+	if pos.IsValid() {
+		return c.fset.Position(pos).Filename
+	}
+	return c.file
+}
+
 func newFuncState(c *compiler, name string, parent *scope) *funcState {
 	fs := &funcState{
 		c:        c,
-		p:        &proto{name: name, file: c.file},
+		p:        &proto{name: name, file: c.fileAt(c.funcPos)},
 		consts:   map[constKey]int{},
 		refs:     map[int]bool{},
 		captured: map[*ast.Ident]bool{},

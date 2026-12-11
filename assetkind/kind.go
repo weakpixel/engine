@@ -1,6 +1,7 @@
 package assetkind
 
 import (
+	"reflect"
 	"slices"
 	"sync"
 
@@ -15,15 +16,20 @@ type Kind struct {
 	// Key returns the key h was loaded from on srv, and false when h is not
 	// a handle of the kind. A stale handle returns the zero Key.
 	Key func(srv *asset.Server, h any) (asset.Key, bool)
+	// Handle is the handle type components hold (gfx.SpriteHandle), or nil
+	// when unknown. Components built from a schema get fields of this type
+	// for properties of the kind (see god.SetAssetHandleTypes).
+	Handle reflect.Type
 }
 
 // Of builds a [Kind] from the two typed functions an owner already has: its
 // Load helper and the Key method of its store. H is the handle type
-// components hold (gfx.SpriteHandle); the Kind's Key reports false for any
-// other type.
+// components hold (gfx.SpriteHandle), recorded as the Kind's Handle; the
+// Kind's Key reports false for any other type.
 func Of[H any](load func(sc *asset.Scope, key string) H, key func(srv *asset.Server, h H) asset.Key) Kind {
 	return Kind{
-		Load: func(sc *asset.Scope, k string) any { return load(sc, k) },
+		Handle: reflect.TypeFor[H](),
+		Load:   func(sc *asset.Scope, k string) any { return load(sc, k) },
 		Key: func(srv *asset.Server, h any) (asset.Key, bool) {
 			th, ok := h.(H)
 			if !ok {

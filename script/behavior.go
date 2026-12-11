@@ -111,6 +111,7 @@ func (r *behaviorRunner) Run(ctx *game.Context) {
 	if r.rt == nil {
 		return
 	}
+	r.rt.pollLibraries()
 	if r.rt.disabled {
 		r.dropEvents()
 		return
@@ -297,6 +298,10 @@ func (rt *Runtime) behaviorScript(ctx *game.Context, h gfx.ScriptHandle) *behavi
 func (rt *Runtime) loadBehavior(ctx *game.Context, s *behaviorScript, prog *goscript.Program) {
 	s.mod = nil
 	if prog == nil {
+		return
+	}
+	if err := checkUse(s.key, prog.Package(), PackageBehavior); err != nil {
+		rt.onErr(err)
 		return
 	}
 	outer := rt.begin(ctx)

@@ -8,7 +8,7 @@ import (
 )
 
 func TestScriptHandles(t *testing.T) {
-	te := newTestEngine(t, map[string]string{"a.gs": "var X = 1", "bad.gs": "var = 1"})
+	te := newTestEngine(t, map[string]string{"a.gs": "package system\nvar X = 1", "bad.gs": "package system\nvar = 1"})
 	sc := te.e.Assets().NewScope("test")
 	h, err := LoadSync(sc, "a.gs")
 	if err != nil {

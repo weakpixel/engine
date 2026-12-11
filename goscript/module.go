@@ -12,6 +12,8 @@ type Module struct {
 	vm      *VM
 	prog    *Program
 	globals []Value
+	// imports caches where each import ref of prog was found.
+	imports []importSlot
 }
 
 // Func is a function value: a script function of a [Module], a closure, or
@@ -30,7 +32,7 @@ type Func struct {
 // (in source order). An error is the first initializer's [*RuntimeError];
 // the Module is not returned then.
 func (vm *VM) Load(prog *Program) (*Module, error) {
-	m := &Module{vm: vm, prog: prog, globals: make([]Value, len(prog.globals))}
+	m := &Module{vm: vm, prog: prog, globals: make([]Value, len(prog.globals)), imports: make([]importSlot, len(prog.importRefs))}
 	for g, p := range prog.funcs {
 		if p != nil {
 			m.globals[g] = funcValue(&Func{proto: p, mod: m})

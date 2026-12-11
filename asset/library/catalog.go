@@ -132,7 +132,7 @@ func scan(fsys fs.FS) (*Catalog, []Finding, *Ignore, error) {
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	s := &scanner{fsys: fsys, cfg: cfg, ignore: ig, files: map[string]bool{}, lower: map[string]string{}, referenced: map[string]bool{}}
+	s := &scanner{fsys: fsys, cfg: cfg, ignore: ig, files: map[string]bool{}, lower: map[string]string{}, referenced: map[string]bool{}, libs: map[string]bool{}}
 	for _, e := range bad {
 		var ie *IgnoreError
 		if errors.As(e, &ie) {
@@ -143,6 +143,9 @@ func scan(fsys fs.FS) (*Catalog, []Finding, *Ignore, error) {
 	for _, f := range files {
 		s.files[f] = true
 		s.lower[strings.ToLower(f)] = f
+		if dir := path.Dir(f); KindOf(f) == KindScript && IsLibraryDir(dir) {
+			s.libs[dir] = true
+		}
 	}
 	pkgs := map[string]*Package{}
 	for _, f := range files {
@@ -167,7 +170,7 @@ func scan(fsys fs.FS) (*Catalog, []Finding, *Ignore, error) {
 	refs := map[string][]ref{} // file -> what it references
 	for _, f := range files {
 		s.checkName(f)
-		if jsonFile(f) {
+		if jsonFile(f) || KindOf(f) == KindScript {
 			data, err := fs.ReadFile(fsys, f)
 			if err != nil {
 				return nil, nil, nil, err
@@ -219,7 +222,7 @@ func scan(fsys fs.FS) (*Catalog, []Finding, *Ignore, error) {
 		local := map[string]bool{} // referenced from inside the package
 		for _, f := range g.Files {
 			for _, r := range refs[f] {
-				if r.Path == "" || !s.files[r.Path] {
+				if r.Path == "" || !s.files[r.Path] && !(r.Library && s.libs[r.Path]) {
 					continue
 				}
 				if other := PackageOf(r.Path); other != "" && other != name {
@@ -255,7 +258,9 @@ type scanner struct {
 	files      map[string]bool
 	lower      map[string]string // lower-case path -> path, for case mismatches
 	referenced map[string]bool
-	findings   []Finding
+	// libs are the script library folders, which imports name.
+	libs     map[string]bool
+	findings []Finding
 }
 
 func (s *scanner) add(sev Severity, p, msg string) {
@@ -270,7 +275,11 @@ func (s *scanner) checkRef(f string, r ref) {
 		s.add(Error, f, fmt.Sprintf("reference %q leaves the library root", r.Raw))
 		return
 	}
-	if !s.files[r.Path] {
+	if r.Library && !s.libs[r.Path] {
+		s.add(Error, f, fmt.Sprintf("import %q: no script library %s (a library is a folder <package>/lib/<name>/ of .gs files)", r.Raw, r.Path))
+		return
+	}
+	if !r.Library && !s.files[r.Path] {
 		if ok, by := s.ignore.Match(r.Path, false); ok {
 			s.add(Error, f, fmt.Sprintf("reference %q: %s is ignored by %s", r.Raw, r.Path, by))
 			return

@@ -252,15 +252,23 @@ func (t *Type) Deref(v Value) (unsafe.Pointer, uint32, bool) {
 // Env is what the host offers scripts: functions, grouped in namespaces by
 // dotted names, and value types. [Compile] resolves every name of a script
 // against it, so a misspelled host name is a compile error. Build an Env
-// before compiling and do not change it while a Program compiled with it is
-// loaded.
+// before compiling.
+//
+// An Env only grows: a name, once added, stays. It is safe for concurrent
+// use, so a host may add names (say, the components of a library that just
+// loaded) while other goroutines compile; each [Compile] sees the Env as it
+// was when the compile started, and Programs compiled earlier keep working.
 type Env struct {
+	// mu guards the maps: writers add names, Compile holds a read lock for
+	// the whole compile so it sees one consistent Env.
+	mu         sync.RWMutex
 	funcs      map[string]*Func // by full name, "sound.Play" or "clamp"
 	namespaces map[string]bool  // proper prefixes of dotted names: "comp", "comp.gfx"
 	types      map[string]*Type // by full name, "gfx.Transform" or "Vec"
 	groups     map[string]bool  // first parts of dotted field names
 	globals    map[string]Value
-	unnamed    []*Type // FieldType: reachable by field access only
+	unnamed    []*Type  // FieldType: reachable by field access only
+	importer   Importer // SetImporter
 }
 
 // NewEnv returns an empty Env.
@@ -311,6 +319,8 @@ func (e *Env) taken(name string) bool {
 // identifiers joined by dots, when it is
 // already registered, or when it collides with a namespace.
 func (e *Env) Func(name string, fn func(*Call) error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	ns, _, dotted, ok := cutName(name)
 	if !ok {
 		panic(fmt.Sprintf("goscript: host function name %q must be an identifier or ns.Name", name))
@@ -380,6 +390,8 @@ func prefixes(ns string) []string {
 // when the name is already registered here or collides with a namespace,
 // or when the process has more than 8191 host types.
 func (e *Env) Type(t *Type) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	ns, _, dotted, ok := cutName(t.Name)
 	if !ok {
 		panic("goscript: host type name " + fmt.Sprintf("%q", t.Name) + " is not an identifier or ns.Name")
@@ -407,6 +419,8 @@ func (e *Env) Type(t *Type) {
 // in messages and need not be unique. Use it for the struct types nested in
 // a host type's fields. Dotted field names make groups as for [Env.Type].
 func (e *Env) FieldType(t *Type) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	for name := range t.Fields {
 		if g, _, isGroup, ok := cutField(name); ok && isGroup {
 			e.groups[g] = true
@@ -414,6 +428,35 @@ func (e *Env) FieldType(t *Type) {
 	}
 	t.register()
 	e.unnamed = append(e.unnamed, t)
+}
+
+// AddField adds field name to the host type t, which must be registered
+// with e ([Env.Type] or [Env.FieldType]). Scripts compiled from then on can
+// use it; Programs compiled earlier are unaffected. It is how a host grows
+// a type while scripts compile on other goroutines, say the Entity type
+// when a library declares a component: write t.Fields only before t is
+// registered, and through AddField after. A dotted name makes a group as
+// for [Env.Type].
+//
+// It panics when name is not an identifier or group.Name, or t already has
+// a field of that name.
+func (e *Env) AddField(t *Type, name string, f Field) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	g, _, isGroup, ok := cutField(name)
+	if !ok {
+		panic(fmt.Sprintf("goscript: field name %q of host type %s is not an identifier or group.Name", name, t.Name))
+	}
+	if _, dup := t.Fields[name]; dup {
+		panic(fmt.Sprintf("goscript: host type %s already has a field %s", t.Name, name))
+	}
+	if isGroup {
+		e.groups[g] = true
+	}
+	if t.Fields == nil {
+		t.Fields = map[string]Field{}
+	}
+	t.Fields[name] = f
 }
 
 // allTypes returns the named and the unnamed types.
@@ -431,6 +474,8 @@ func (e *Env) allTypes() []*Type {
 // function. It panics when name is not an identifier or ns.Name, or is
 // already a host function, type, global or namespace.
 func (e *Env) Global(name string, v Value) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	ns, _, dotted, ok := cutName(name)
 	if !ok {
 		panic(fmt.Sprintf("goscript: host global name %q is not an identifier or ns.Name", name))

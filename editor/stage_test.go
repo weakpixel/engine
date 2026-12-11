@@ -124,7 +124,8 @@ func TestStagePlayNavigates(t *testing.T) {
 // turning scripts on during Play resumes them.
 func TestSetScriptsLevel(t *testing.T) {
 	files := testFiles(t)
-	files["walker.gs"] = &fstest.MapFile{Data: []byte(`func Update(self, dt) { self.Transform.Pos.X += 1 }`)}
+	files["walker.gs"] = &fstest.MapFile{Data: []byte(`package behavior
+func Update(self, dt) { self.Transform.Pos.X += 1 }`)}
 	f := newFixtureFS(t, Config{}, files)
 	f.s.SetScripts(false)
 	script.Install(f.e, script.Config{OnError: func(err error) { t.Error(err) }})

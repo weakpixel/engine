@@ -1,52 +1,52 @@
 func init params=0 registers=0
    0 RETURN    R0 n=0               ; 0:0
 func arith params=2 registers=7
-   0 MUL       R3 R1 K(2)           ; 5:14
-   1 ADD       R2 R0 R3             ; 5:11
-   2 DIV       R3 R0 K(2.5)         ; 5:20
-   3 NEG       R4 R0                ; 5:29
-   4 BNOT      R5 R1                ; 5:33
-   5 ANDNOT    R6 R0 K(3)           ; 5:39
-   6 RETURN    R2 n=5               ; 5:2
-   7 RETURN    R0 n=0               ; 6:1
+   0 MUL       R3 R1 K(2)           ; 7:14
+   1 ADD       R2 R0 R3             ; 7:11
+   2 DIV       R3 R0 K(2.5)         ; 7:20
+   3 NEG       R4 R0                ; 7:29
+   4 BNOT      R5 R1                ; 7:33
+   5 ANDNOT    R6 R0 K(3)           ; 7:39
+   6 RETURN    R2 n=5               ; 7:2
+   7 RETURN    R0 n=0               ; 8:1
 func folded params=0 registers=4
-   0 LOADK     R0 K(1024)           ; 9:9
-   1 LOADK     R1 K(10)             ; 9:18
-   2 LOADK     R2 K("xy")           ; 9:29
-   3 LOADBOOL  R3 false             ; 9:40
-   4 RETURN    R0 n=4               ; 9:2
-   5 RETURN    R0 n=0               ; 10:1
+   0 LOADK     R0 K(1024)           ; 11:9
+   1 LOADK     R1 K(10)             ; 11:18
+   2 LOADK     R2 K("xy")           ; 11:29
+   3 LOADBOOL  R3 false             ; 11:40
+   4 RETURN    R0 n=4               ; 11:2
+   5 RETURN    R0 n=0               ; 12:1
 func compare params=2 registers=7
-   0 LT        R2 R0 R1             ; 13:11
-   1 LT        R3 R1 R0             ; 13:18
-   2 LE        R4 K(1) R0           ; 13:25
-   3 LOADNIL   R6                   ; 13:36
-   4 EQ        R5 R0 R6             ; 13:33
-   5 NE        R6 R0 K("s")         ; 13:43
-   6 RETURN    R2 n=5               ; 13:2
-   7 RETURN    R0 n=0               ; 14:1
+   0 LT        R2 R0 R1             ; 15:11
+   1 LT        R3 R1 R0             ; 15:18
+   2 LE        R4 K(1) R0           ; 15:25
+   3 LOADNIL   R6                   ; 15:36
+   4 EQ        R5 R0 R6             ; 15:33
+   5 NE        R6 R0 K("s")         ; 15:43
+   6 RETURN    R2 n=5               ; 15:2
+   7 RETURN    R0 n=0               ; 16:1
 func logic params=2 registers=5
-   0 MOVE      R4 R0                ; 17:9
-   1 JMPIFNOT  R4 -> 4              ; 17:11
-   2 MOVE      R4 R1                ; 17:14
-   3 CHECKBOOL R4                   ; 17:14
-   4 MOVE      R3 R4                ; 17:14
-   5 JMPIF     R3 -> 8              ; 17:16
-   6 NOT       R3 R0                ; 17:19
-   7 CHECKBOOL R3                   ; 17:19
-   8 MOVE      R2 R3                ; 17:19
-   9 RETURN    R2 n=1               ; 17:2
-  10 RETURN    R0 n=0               ; 18:1
+   0 MOVE      R4 R0                ; 19:9
+   1 JMPIFNOT  R4 -> 4              ; 19:11
+   2 MOVE      R4 R1                ; 19:14
+   3 CHECKBOOL R4                   ; 19:14
+   4 MOVE      R3 R4                ; 19:14
+   5 JMPIF     R3 -> 8              ; 19:16
+   6 NOT       R3 R0                ; 19:19
+   7 CHECKBOOL R3                   ; 19:19
+   8 MOVE      R2 R3                ; 19:19
+   9 RETURN    R2 n=1               ; 19:2
+  10 RETURN    R0 n=0               ; 20:1
 func callNested params=1 registers=6
-   0 LOADK     R1 K(func max)       ; 21:9
-   1 MOVE      R2 R0                ; 21:13
-   2 LOADK     R3 K(func min)       ; 21:16
-   3 MOVE      R4 R0                ; 21:20
-   4 LOADK     R5 K(3)              ; 21:23
-   5 CALL      R3 args=2 want=1     ; 21:19
-   6 LOADK     R4 K(func abs)       ; 21:27
-   7 MOVE      R5 R0                ; 21:31
-   8 CALL      R4 args=1 want=1     ; 21:30
-   9 CALL      R1 args=3 want=var   ; 21:12
-  10 RETURN    R1 n=var             ; 21:2
-  11 RETURN    R0 n=0               ; 22:1
+   0 LOADK     R1 K(func max)       ; 23:9
+   1 MOVE      R2 R0                ; 23:13
+   2 LOADK     R3 K(func min)       ; 23:16
+   3 MOVE      R4 R0                ; 23:20
+   4 LOADK     R5 K(3)              ; 23:23
+   5 CALL      R3 args=2 want=1     ; 23:19
+   6 LOADK     R4 K(func abs)       ; 23:27
+   7 MOVE      R5 R0                ; 23:31
+   8 CALL      R4 args=1 want=1     ; 23:30
+   9 CALL      R1 args=3 want=var   ; 23:12
+  10 RETURN    R1 n=var             ; 23:2
+  11 RETURN    R0 n=0               ; 24:1

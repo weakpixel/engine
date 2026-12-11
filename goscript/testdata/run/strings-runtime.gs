@@ -1,3 +1,5 @@
+package t
+
 // Strings at run time: concatenation, indexing, slicing, range over
 // runes, string(x).
 func main() {

@@ -2,6 +2,7 @@ package goscript
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"slices"
 	"strings"
@@ -10,7 +11,9 @@ import (
 // Program is a compiled script. It is immutable and may be loaded into any
 // number of VMs ([VM.Load]); each load gets its own globals.
 type Program struct {
-	name    string
+	name string
+	// pkg is the name of the file's package clause.
+	pkg     string
 	globals []string // name of each global slot ("_" for blank vars)
 	// funcs[i] is the proto of global i when it is a func declaration,
 	// nil for vars.
@@ -32,6 +35,10 @@ type Program struct {
 	hostTables map[int]*hostTable
 	// hostConsts are the constant string arguments of host calls.
 	hostConsts []HostConst
+
+	importPaths []string                  // Imports
+	importRefs  []importRef               // by opGetImport's and opSetImport's Bx
+	consts      map[string]constant.Value // exported constants, for importers
 }
 
 // hostTable is a host type's members indexed by a Program's name ids.
@@ -42,6 +49,11 @@ type hostTable struct {
 
 // Name returns the script name given to [Compile].
 func (p *Program) Name() string { return p.name }
+
+// Package returns the name in the script's package clause. goscript gives
+// it no meaning; a host uses it to tell what a file is (the engine: a
+// library's name, "behavior" or "system").
+func (p *Program) Package() string { return p.pkg }
 
 // compiler holds what the functions of one script share.
 type compiler struct {
@@ -57,6 +69,8 @@ type compiler struct {
 	// fieldNames and methodNames are every field and method name some
 	// struct or host type declares, to reject a misspelled x.name.
 	fieldNames, methodNames map[string]bool
+	// imports are the script's import declarations.
+	imports []*pkgImport
 }
 
 // nameID interns a field or method name.
@@ -86,9 +100,35 @@ type varSpec struct {
 // and errors. All problems the compiler finds are returned together as one
 // error (errors.Join of [*Error] values).
 func Compile(name string, src []byte, env *Env) (*Program, error) {
-	fset, file, err := parse(name, src)
+	return CompileFiles(name, []SourceFile{{Name: name, Src: src}}, env)
+}
+
+// SourceFile is one file of a program compiled with [CompileFiles].
+type SourceFile struct {
+	Name string // used in positions, "name:line:col"
+	Src  []byte
+}
+
+// CompileFiles compiles several files into one Program, like the files of a
+// Go package: their top-level declarations share one scope, so a function
+// of one file calls a function or reads a var of another, and their
+// imports are shared too. Every file needs the same package clause.
+// Positions name each file; name is the Program's name. It is [Compile]
+// for a program of one file, and reports errors the same way.
+func CompileFiles(name string, files []SourceFile, env *Env) (*Program, error) {
+	if len(files) == 0 {
+		return nil, &Error{Pos: token.Position{Filename: name}, Msg: "no source files"}
+	}
+	fset := token.NewFileSet()
+	file, err := parseFiles(fset, files)
 	if err != nil {
 		return nil, err
+	}
+	if env != nil {
+		// One consistent view of the env for the whole compile; hosts
+		// may add names meanwhile (Env).
+		env.mu.RLock()
+		defer env.mu.RUnlock()
 	}
 	d := &diags{fset: fset}
 	checkSyntax(file, d)
@@ -98,9 +138,9 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 	c := &compiler{
 		d:      d,
 		fset:   fset,
-		file:   name,
+		file:   files[0].Name,
 		module: newScope(nil),
-		prog:   &Program{name: name, byName: map[string]int{}, env: env, nameIDs: map[string]int{}},
+		prog:   &Program{name: name, pkg: file.Name.Name, byName: map[string]int{}, env: env, nameIDs: map[string]int{}},
 		env:    env,
 
 		fieldNames:  map[string]bool{},
@@ -109,6 +149,7 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 		protoRefs: map[*proto]map[int]bool{},
 	}
 	c.declareEnv()
+	c.collectImports(file)
 	vars, funcs, inits := c.collect(file)
 	if err := d.err(); err != nil {
 		return nil, err
@@ -124,6 +165,8 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 		c.prog.inits = append(c.prog.inits, c.compileFunc(fd))
 	}
 	c.prog.init = c.compileInit(vars)
+	c.collectExports()
+	c.checkImportsUsed()
 	c.buildHostTables()
 	if err := d.err(); err != nil {
 		return nil, err
@@ -399,6 +442,12 @@ func (c *compiler) annotation(t ast.Expr) *annotation {
 		return &annotation{name: "func", kind: KindFunc}
 	case *ast.SelectorExpr:
 		name := exprString(t)
+		if id, ok := t.X.(*ast.Ident); ok {
+			if sym := c.module.names[id.Name]; sym != nil && sym.kind == symPackage {
+				c.importType(sym.pkg, t.Sel)
+				return nil
+			}
+		}
 		if c.env != nil {
 			if ht := c.env.types[name]; ht != nil {
 				return &annotation{name: name, kind: KindHost, host: ht}
@@ -618,6 +667,7 @@ func (fs *funcState) annotIndex(ann *annotation) int {
 // uses, directly or through the functions it calls; otherwise in
 // declaration order.
 func (c *compiler) compileInit(vars []*varSpec) *proto {
+	c.funcPos = token.NoPos
 	fs := newFuncState(c, "init", c.module)
 	for _, v := range vars {
 		c.funcPos = v.spec.Pos()
@@ -631,7 +681,15 @@ func (c *compiler) compileInit(vars []*varSpec) *proto {
 	}
 	for _, v := range c.initOrder(vars) {
 		// Each spec's code only jumps within itself, so specs can be
-		// concatenated in any order.
+		// concatenated in any order. The specs may come from several
+		// files: the proto records where the file changes.
+		if file := c.fileAt(v.spec.Pos()); len(v.code) > 0 && file != fs.p.fileAt(len(fs.p.code)) {
+			if len(fs.p.code) == 0 {
+				fs.p.file = file
+			} else {
+				fs.p.spans = append(fs.p.spans, fileSpan{pc: len(fs.p.code), file: file})
+			}
+		}
 		fs.p.code = append(fs.p.code, v.code...)
 		fs.p.pos = append(fs.p.pos, v.pos...)
 	}

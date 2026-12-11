@@ -10,7 +10,7 @@ import (
 	"github.com/weakpixel/engine/game/gametest"
 )
 
-const refScript = `
+const refScript = `package behavior
 var Target Entity // +script:param label="Follow"
 var Next Script
 var Speed = 2.0

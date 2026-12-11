@@ -3,8 +3,11 @@ package goscript
 // proto is a compiled function: immutable, shared by every Module loaded
 // from the same Program.
 type proto struct {
-	name      string
+	name string
+	// file is the source file of the code; spans, when set, say where it
+	// changes (the var initializers of a program of several files).
 	file      string
+	spans     []fileSpan
 	params    int  // parameter count, the variadic one included
 	variadic  bool // the last parameter collects the extra arguments
 	registers int  // frame size: parameters, locals and temporaries
@@ -37,3 +40,21 @@ func packPos(line, col int) uint32 {
 }
 
 func unpackPos(p uint32) (line, col int) { return int(p >> 12), int(p & (1<<12 - 1)) }
+
+// fileSpan says that the instructions from pc on are in file.
+type fileSpan struct {
+	pc   int
+	file string
+}
+
+// fileAt returns the source file of instruction pc.
+func (p *proto) fileAt(pc int) string {
+	file := p.file
+	for _, s := range p.spans {
+		if s.pc > pc {
+			break
+		}
+		file = s.file
+	}
+	return file
+}

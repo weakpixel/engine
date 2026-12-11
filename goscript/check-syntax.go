@@ -18,7 +18,9 @@ func checkSyntax(f *ast.File, d *diags) {
 		case *ast.GenDecl:
 			switch decl.Tok {
 			case token.IMPORT:
-				d.errorf(decl.Pos(), "import is not supported: scripts reach the host through its bindings")
+				for _, spec := range decl.Specs {
+					checkImportSpec(spec.(*ast.ImportSpec), d)
+				}
 				continue
 			case token.TYPE:
 				for _, spec := range decl.Specs {
@@ -251,4 +253,18 @@ func isTypeName(t ast.Expr) bool {
 		return isTypeName(t.X) // ns.T or nested, comp.Transform
 	}
 	return false
+}
+
+// checkImportSpec accepts `import "p"` and `import name "p"`: a script
+// names what it uses from a library, so blank and dot imports are refused.
+func checkImportSpec(spec *ast.ImportSpec, d *diags) {
+	if spec.Name == nil {
+		return
+	}
+	switch spec.Name.Name {
+	case "_":
+		d.errorf(spec.Name.Pos(), "blank imports are not supported: import a library to use its names")
+	case ".":
+		d.errorf(spec.Name.Pos(), "dot imports are not supported: name the library at each use")
+	}
 }

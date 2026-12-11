@@ -1,16 +1,19 @@
 package script
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/xmath"
 )
 
-const allocSrc = `
+const allocSrc = `package system
 func fields(e, dt) {
 	t := e.Transform
 	t.Pos += e.test.Vel.V * dt
@@ -88,7 +91,7 @@ func TestAllocsZero(t *testing.T) {
 }
 
 func TestAllocsSystemRun(t *testing.T) {
-	te := newTestEngine(t, map[string]string{"s.gs": `
+	te := newTestEngine(t, map[string]string{"s.gs": `package system
 func Update(dt) {
 	for e := range world.Query(comp.Transform, comp.test.Vel) {
 		e.Transform.Pos += e.test.Vel.V * dt
@@ -110,7 +113,7 @@ func Update(dt) {
 	}
 }
 
-const allocBehavior = `
+const allocBehavior = `package behavior
 var Speed = 2.0
 func Spawn(self) { self.ScriptData["n"] = 0 }
 func Update(self, dt) {
@@ -152,5 +155,59 @@ func TestAllocsBehaviors(t *testing.T) {
 	}
 	if len(te.errors) > 0 {
 		t.Fatal(te.errors)
+	}
+}
+
+// TestAllocsLibrary checks that library components cost what Go
+// components cost: a query and field access on them, a call and a var
+// write through an import, and the per-tick poll for changed libraries
+// allocate nothing.
+func TestAllocsLibrary(t *testing.T) {
+	te := newLibraryEngine(t, libraryFS(t, nil), fromRoot)
+	health, _ := god.LookupComponent("", "Health")
+	armor, _ := god.LookupComponent("", "Armor")
+	for range 100 {
+		h, _ := health.Decode(json.RawMessage(`{"Value":10}`))
+		a, _ := armor.Decode(json.RawMessage(`{"Value":1}`))
+		te.w.NewEntity(gfx.Transform{}, h, a)
+	}
+	m := te.load(t, `package system
+import "global/lib/combat"
+func loop(dt) {
+	n := 0
+	for e := range world.Query(comp.Health, comp.Armor) {
+		e.Armor.Value += 0
+		if !combat.Damage(e, 0) {
+			n++
+		}
+	}
+	combat.Kills += 0
+	return n
+}
+`)
+	ctx := te.ctx()
+	res := make([]goscript.Value, 1)
+	f := m.Func("loop")
+	args := []goscript.Value{goscript.Float(0.5)}
+	run := func() {
+		te.rt.begin(ctx)
+		_, err := f.Call(args, res)
+		te.rt.end()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	run()
+	if res[0] != goscript.Int(100) {
+		t.Fatalf("loop() = %v, want 100", res[0])
+	}
+	if n := testing.AllocsPerRun(50, run); n != 0 {
+		t.Fatalf("%v allocs per call, want 0", n)
+	}
+	te.rt.reloadLibraries() // the sources load; the first poll records them
+	gametest.Step(t, te.e, 2)
+	te.rt.reloadLibraries()
+	if n := testing.AllocsPerRun(50, te.rt.reloadLibraries); n != 0 {
+		t.Fatalf("%v allocs per library poll, want 0", n)
 	}
 }

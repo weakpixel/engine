@@ -1,3 +1,5 @@
+package t
+
 // Closures capture variables by reference; loop variables are per
 // iteration (Go 1.22); closures nest.
 func counter() {

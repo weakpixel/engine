@@ -1,0 +1,83 @@
+package script
+
+import (
+	"fmt"
+	"strings"
+)
+
+// The package clauses of the script kinds. Any other package name makes the
+// file a script library, which must live in a library folder of that name
+// (see [LibraryOf]).
+const (
+	// PackageBehavior is the package clause of a behavior: a script a
+	// Script component names.
+	PackageBehavior = "behavior"
+	// PackageSystem is the package clause of a script system: a script
+	// [System] runs.
+	PackageSystem = "system"
+)
+
+// LibraryDir is the name of the folder that holds script libraries: each
+// folder directly in it is one library, <package>/lib/<name>/*.gs, or
+// lib/<name>/*.gs at the asset root.
+const LibraryDir = "lib"
+
+// LibraryOf reports whether the script file at path is in a library folder
+// and returns the library's name, the folder it is in. "global/lib/combat/
+// combat.gs" is in library "combat"; "global/lib/combat.gs" and
+// "global/lib/combat/ai/x.gs" are in a library folder but not in a library
+// (name "", ok true): libraries hold files directly, one folder each.
+func LibraryOf(path string) (name string, inLib bool) {
+	parts := strings.Split(path, "/")
+	for i, p := range parts {
+		if p != LibraryDir || i > 1 {
+			continue
+		}
+		// lib/ is the first folder (asset root) or the second (in a package).
+		rest := parts[i+1:]
+		if len(rest) == 2 {
+			return rest[0], true
+		}
+		return "", true
+	}
+	return "", false
+}
+
+// checkFileKind checks the package clause of the script at path against
+// where the file is: behaviors and systems outside library folders, a
+// library in the folder of its name. It does not know how the file is used;
+// [checkUse] does.
+func checkFileKind(path, pkg string) error {
+	lib, inLib := LibraryOf(path)
+	switch {
+	case inLib && lib == "":
+		return fmt.Errorf("%s: a library folder holds one folder per library: put the file in %s/<name>/", path, LibraryDir)
+	case inLib && (pkg == PackageBehavior || pkg == PackageSystem):
+		return fmt.Errorf("%s: package %s: behaviors and systems do not belong in a library folder", path, pkg)
+	case inLib && pkg != lib:
+		return fmt.Errorf("%s: package %s: a file of library %s starts with package %s", path, pkg, lib, lib)
+	case !inLib && pkg != PackageBehavior && pkg != PackageSystem:
+		return fmt.Errorf("%s: package %s: a script starts with package behavior or package system; a library goes in <package>/%s/%s/", path, pkg, LibraryDir, pkg)
+	}
+	return nil
+}
+
+// checkUse checks that a script used as a behavior or a system (want) has
+// that package clause.
+func checkUse(path, pkg, want string) error {
+	if pkg == want {
+		return nil
+	}
+	if _, inLib := LibraryOf(path); inLib {
+		return fmt.Errorf("%s is a script library, not a %s", path, scriptKind(want))
+	}
+	return fmt.Errorf("%s: package %s: a %s starts with package %s", path, pkg, scriptKind(want), want)
+}
+
+// scriptKind names a script kind in messages.
+func scriptKind(pkg string) string {
+	if pkg == PackageSystem {
+		return "script system"
+	}
+	return pkg
+}

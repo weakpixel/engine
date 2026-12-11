@@ -30,6 +30,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [editor-tools.md](editor-tools.md) | The `fx`, `anim` and `sheet` tools | Built |
 | [goscript.md](goscript.md) | The goscript language: compiler, VM, value layout, host bindings, allocation rules | Built; tooling not yet |
 | [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields, the engine API part 1 (input, sound, camera, prefab, math, tween, exported Go functions) built; the rest of the engine API not yet |
+| [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components, loading, unmounting and hot reload | Built; methods on library components not yet |
 | [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, voices and dialogues | Built |
 
 ## Where else design lives

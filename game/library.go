@@ -262,3 +262,7 @@ func (e *Engine) reportAssetError(err error) {
 	}
 	log.Print(err)
 }
+
+// FS returns the asset root: Config.FS, or Library.FS when the engine has
+// an asset library. It is nil for an engine without assets.
+func (e *Engine) FS() fs.FS { return e.cfg.FS }
