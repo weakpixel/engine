@@ -99,6 +99,12 @@ type Runtime struct {
 
 	// libs are the script libraries loaded so far.
 	libs libraries
+	// importers are the importers of each library, for hot reload.
+	importers importGraph
+	// polled is the tick pollLibraries last ran in; pollDone is set once
+	// it ran.
+	polled   uint64
+	pollDone bool
 }
 
 // Install builds the script runtime of e and returns it. It registers the

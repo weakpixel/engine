@@ -56,6 +56,7 @@ func (s *scriptSystem) Run(ctx *game.Context) {
 	if s.rt == nil {
 		return
 	}
+	s.rt.pollLibraries()
 	s.refresh(ctx)
 	if s.update == nil {
 		return

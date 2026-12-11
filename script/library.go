@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -23,6 +25,8 @@ import (
 type libraries struct {
 	mu     sync.Mutex
 	byPath map[string]*scriptLibrary
+	// scratch is the list reloadLibraries reuses.
+	scratch []*scriptLibrary
 }
 
 // scriptLibrary is one library folder. It stays when it fails or its
@@ -35,6 +39,11 @@ type scriptLibrary struct {
 	handle *goscript.Library
 	state  libraryState
 	prog   *goscript.Program // nil unless loaded
+	// shapes are the components the first version declared, by key, with
+	// the types they got; nil before the first version was read.
+	shapes map[string]reflect.Type
+	// watch follows the files for hot reload; shared by the versions.
+	watch *libraryWatch
 }
 
 // libraryState is where a library is.
@@ -208,84 +217,124 @@ func importOrder(dirs map[string][]string, imports map[string][]string, report f
 	return order
 }
 
-// loadLibrary loads the library in folder dir from its files: it registers
-// the components the files declare, compiles the rest, runs its top-level
-// initializers and init functions, and binds it for importers.
+// loadLibrary loads the library in folder dir from its files, on the
+// first mount of its package or a mount after an unmount: it registers the
+// components the files declare (once per runtime), compiles the rest, runs
+// its top-level initializers and init functions, and binds it for
+// importers. It starts watching the files for hot reload.
 func (rt *Runtime) loadLibrary(dir string, files []goscript.SourceFile) {
-	l := rt.libs.get(dir)
-	if l == nil {
-		l = &scriptLibrary{path: dir, handle: goscript.NewLibrary(dir)}
+	l := &scriptLibrary{path: dir, state: libraryFailed} // failed until bound
+	if prev := rt.libs.get(dir); prev != nil {
+		l.handle, l.shapes = prev.handle, prev.shapes
+	} else {
+		l.handle = goscript.NewLibrary(dir)
 	}
-	l = &scriptLibrary{path: dir, handle: l.handle, state: libraryFailed} // failed until bound
 	for _, f := range files {
 		l.files = append(l.files, f.Name)
 	}
+	l.watch = rt.watchLibrary(dir, l.files)
 	rt.libs.put(l)
 	if len(files) == 0 {
 		return
 	}
-	stripped, err := rt.libraryComponents(files)
+	next, err := rt.buildLibrary(l, files)
 	if err != nil {
 		rt.report(err)
 		return
 	}
-	prog, err := goscript.CompileFiles(dir, stripped, rt.env)
+	rt.libs.put(next)
+}
+
+// buildLibrary compiles and loads a version of library l from files and
+// binds it. The first version of a library in this runtime registers its
+// components; later ones keep the registered types and report a change of
+// their shapes (D2). It returns the loaded library, or an error with l
+// left as it is (still bound to its last good version, if any).
+func (rt *Runtime) buildLibrary(l *scriptLibrary, files []goscript.SourceFile) (*scriptLibrary, error) {
+	comps, err := parseComponents(files)
 	if err != nil {
-		rt.report(err)
-		return
+		return nil, err
+	}
+	shapes := componentShapes(comps)
+	if l.shapes == nil {
+		for _, c := range comps {
+			if err := rt.addComponent(c.Schema); err != nil {
+				rt.report(fmt.Errorf("%s: component %s: %w (skipped)", c.file, c.Schema.Key(), err))
+			}
+		}
+		l.shapes = shapes // even when the code fails: the types are registered now
+	} else if !maps.Equal(shapes, l.shapes) {
+		rt.report(fmt.Errorf("%s: components changed: restart the game to apply", l.path))
+	}
+	stripped := make([]goscript.SourceFile, len(files))
+	for i, f := range files {
+		stripped[i] = goscript.SourceFile{Name: f.Name, Src: decl.Strip(f.Src, comps.of(f.Name))}
+	}
+	prog, err := goscript.CompileFiles(l.path, stripped, rt.env)
+	if err != nil {
+		return nil, err
 	}
 	if err := checkFileKind(files[0].Name, prog.Package()); err != nil {
-		rt.report(err)
-		return
+		return nil, err
 	}
 	mod, err := rt.loadModule(prog)
 	if err != nil {
-		rt.report(err)
-		return
+		return nil, err
 	}
 	l.handle.Bind(mod)
-	rt.libs.put(&scriptLibrary{path: dir, files: l.files, handle: l.handle, state: libraryLoaded, prog: prog})
+	rt.noteImports(l.path, prog)
+	return &scriptLibrary{path: l.path, files: l.files, handle: l.handle, state: libraryLoaded, prog: prog, shapes: l.shapes, watch: l.watch}, nil
 }
 
-// unmountLibraries unbinds the libraries of package pkg, whose files are
-// no longer readable: a script that reaches one fails at the call with
-// "library "<path>" is not loaded". The components stay registered, so
-// entities that hold them keep working. The libraries load again, with
-// fresh vars, when the package mounts again.
-func (rt *Runtime) unmountLibraries(pkg string) {
-	prefix := pkg + "/" + LibraryDir + "/"
-	rt.libs.mu.Lock()
-	defer rt.libs.mu.Unlock()
-	for p, l := range rt.libs.byPath {
-		if strings.HasPrefix(p, prefix) {
-			l.handle.Bind(nil)
-			rt.libs.byPath[p] = &scriptLibrary{path: p, files: l.files, handle: l.handle, state: libraryUnmounted}
+// fileComponent is a component declaration and the file it is in.
+type fileComponent struct {
+	decl.Component
+	file string
+}
+
+// fileComponents are the component declarations of a library.
+type fileComponents []fileComponent
+
+// of returns the declarations in file.
+func (cs fileComponents) of(file string) []decl.Component {
+	var out []decl.Component
+	for _, c := range cs {
+		if c.file == file {
+			out = append(out, c.Component)
 		}
 	}
+	return out
 }
 
-// libraryComponents reads the components of a library's files, registers
-// them, and returns the files without their declarations. A file that
-// cannot be read fails the library; a component that cannot be registered
-// (a key another library or Go code declares differently) is reported
-// and skipped, and the library loads without it.
-func (rt *Runtime) libraryComponents(files []goscript.SourceFile) ([]goscript.SourceFile, error) {
-	out := make([]goscript.SourceFile, len(files))
+// parseComponents reads the component declarations of a library's files.
+func parseComponents(files []goscript.SourceFile) (fileComponents, error) {
+	var out fileComponents
 	var errs []error
-	for i, f := range files {
+	for _, f := range files {
 		df, err := decl.Parse(f.Name, f.Src)
 		if err != nil {
 			errs = append(errs, err)
 			continue
 		}
 		for _, c := range df.Components {
-			if err := rt.addComponent(c.Schema); err != nil {
-				rt.report(fmt.Errorf("%s: component %s: %w (skipped)", f.Name, c.Schema.Key(), err))
-			}
+			out = append(out, fileComponent{Component: c, file: f.Name})
 		}
-		out[i] = goscript.SourceFile{Name: f.Name, Src: decl.Strip(f.Src, df.Components)}
 	}
 	return out, errors.Join(errs...)
+}
+
+// componentShapes returns the Go type each component would get, by key:
+// two versions of a library declare the same components when these are
+// equal (doc comments and editor hints may differ). A component whose type
+// cannot be built is left out; registering it reports why.
+func componentShapes(comps fileComponents) map[string]reflect.Type {
+	shapes := map[string]reflect.Type{}
+	for _, c := range comps {
+		if t, err := god.SchemaComponentType(c.Schema.Key(), c.Schema.Schema); err == nil {
+			shapes[c.Schema.Key()] = t
+		}
+	}
+	return shapes
 }
 
 // addComponent registers the component of a library with god and the ECS,
@@ -339,4 +388,22 @@ func (rt *Runtime) importLibrary(p string) (*goscript.Library, error) {
 		return nil, errors.New("its package is not mounted")
 	}
 	return l.handle, nil
+}
+
+// unmountLibraries unbinds the libraries of package pkg, whose files are
+// no longer readable: a script that reaches one fails at the call with
+// "library "<path>" is not loaded". The components stay registered, so
+// entities that hold them keep working. The libraries load again, with
+// fresh vars, when the package mounts again.
+func (rt *Runtime) unmountLibraries(pkg string) {
+	prefix := pkg + "/" + LibraryDir + "/"
+	rt.libs.mu.Lock()
+	defer rt.libs.mu.Unlock()
+	for p, l := range rt.libs.byPath {
+		if strings.HasPrefix(p, prefix) {
+			l.handle.Bind(nil)
+			l.watch.release()
+			rt.libs.byPath[p] = &scriptLibrary{path: p, files: l.files, handle: l.handle, state: libraryUnmounted, shapes: l.shapes}
+		}
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/game"
@@ -239,5 +240,79 @@ func TestLibraryPackages(t *testing.T) {
 	te.errors = slices.DeleteFunc(te.errors, func(err error) bool { return strings.Contains(err.Error(), "is not loaded") })
 	if len(te.errors) > 0 {
 		t.Fatal(te.errors)
+	}
+}
+
+// TestLibraryReload checks hot reload of a library: its functions swap
+// live with fresh vars and init run again, without recompiling importers;
+// a changed constant recompiles them; a component change is reported and
+// the registered types stay; a broken version keeps the last good one.
+func TestLibraryReload(t *testing.T) {
+	const v1 = "package counter\nconst Step = 1\nvar n int\nfunc init() { print(\"init v1\") }\nfunc Next() any { n += Step; return n }\n"
+	te := newLibraryEngine(t, fstest.MapFS{
+		"global/lib/counter/counter.gs": {Data: []byte(v1)},
+		"global/lib/twice/twice.gs":     {Data: []byte("package twice\nimport \"global/lib/counter\"\nfunc Step() any { return counter.Step * 2 }\n")},
+		"s.gs":                          {Data: []byte("package system\nimport \"global/lib/counter\"\nfunc Update(dt) { print(\"next\", counter.Next(), counter.Step) }\n")},
+	}, fromRoot)
+	te.e.AddRunner(game.StageSimulate, "s", System("s.gs"))
+	gametest.StepUntil(t, te.e, 30, "the system runs", func() bool { return strings.Contains(te.out.String(), "next 2 1\n") })
+	h := handleOf(Load(te.e.Assets().Global(), "s.gs"))
+	scripts := asset.StoreOf[Script](te.e.Assets())
+	version := scripts.Version(h)
+	waitFor := func(what, want string) {
+		t.Helper()
+		gametest.StepUntil(t, te.e, 60, what, func() bool { return strings.Contains(te.out.String(), want) })
+	}
+
+	// A new function body: live, fresh vars, init again, s.gs untouched.
+	te.edit("global/lib/counter/counter.gs", strings.ReplaceAll(strings.ReplaceAll(v1, "return n }", "return n * 10 }"), "v1", "v2"), 10)
+	waitFor("v2 runs", "init v2\nnext 10 1\n")
+	if got := scripts.Version(h); got != version {
+		t.Fatalf("s.gs was recompiled for a function change (version %d -> %d)", version, got)
+	}
+
+	// A new constant: s.gs is recompiled and sees it (it compiles on a
+	// worker, so the old s.gs may run with v3 for a tick).
+	v3 := strings.ReplaceAll(strings.ReplaceAll(v1, "Step = 1", "Step = 5"), "v1", "v3")
+	te.edit("global/lib/counter/counter.gs", v3, 20)
+	defer func() {
+		if t.Failed() {
+			t.Log(te.out.String(), te.errors)
+		}
+	}()
+	waitFor("s.gs sees the new constant", " 5\n")
+	if got := scripts.Version(h); got == version {
+		t.Fatal("s.gs was not recompiled for a constant change")
+	}
+	m := te.load(t, "package system\nimport \"global/lib/twice\"\nfunc F() any { return twice.Step() }\n")
+	if res, err := te.call(t, m, "F"); err != nil || res[0] != goscript.Int(10) {
+		t.Fatalf("twice.Step() = %v, %v; want 10 (the importing library reloaded)", res, err)
+	}
+
+	// A new component: reported, not registered; the functions still swap.
+	te.edit("global/lib/counter/counter.gs", strings.ReplaceAll(v3, "v3", "v4")+"// +game:component\ntype Extra struct{ N int }\n", 30)
+	waitFor("v4 runs", "init v4\n")
+	if _, ok := god.LookupComponent("", "Extra"); ok {
+		t.Error("a component added by a reload was registered")
+	}
+	var found bool
+	for _, err := range te.errors {
+		found = found || strings.Contains(err.Error(), "global/lib/counter: components changed: restart the game to apply")
+	}
+	if !found {
+		t.Errorf("errors lack the component change: %v", te.errors)
+	}
+	te.errors = nil
+
+	// A broken version: reported, the last good one keeps running.
+	te.edit("global/lib/counter/counter.gs", "package counter\nfunc Next( {\n", 40)
+	gametest.StepUntil(t, te.e, 60, "the error", func() bool { return len(te.errors) > 0 })
+	n := strings.Count(te.out.String(), "next")
+	gametest.Step(t, te.e, 2)
+	if strings.Count(te.out.String(), "next") != n+2 {
+		t.Fatalf("the system stopped after a broken library version:\n%s", te.out.String())
+	}
+	if !strings.Contains(te.errors[0].Error(), "global/lib/counter/counter.gs:2:") {
+		t.Fatalf("error = %v, want one in counter.gs", te.errors[0])
 	}
 }

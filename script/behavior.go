@@ -111,6 +111,7 @@ func (r *behaviorRunner) Run(ctx *game.Context) {
 	if r.rt == nil {
 		return
 	}
+	r.rt.pollLibraries()
 	if r.rt.disabled {
 		r.dropEvents()
 		return

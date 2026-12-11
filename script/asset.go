@@ -56,6 +56,7 @@ func (l scriptLoader) Decode(ctx *asset.DecodeContext, data []byte) (*goscript.P
 	if err := checkFileKind(ctx.Key.Path, p.Package()); err != nil {
 		return nil, err
 	}
+	l.rt.noteImports(ctx.Key.Path, p)
 	return p, nil
 }
 
@@ -108,6 +109,7 @@ func (rt *Runtime) scriptDeps(key string, p *goscript.Program) (*asset.Scope, er
 // and its library kind.
 func registerAssets(rt *Runtime) {
 	asset.Register[Script, *goscript.Program](rt.engine.Assets(), scriptLoader{rt: rt}, Script{})
+	asset.Register[librarySource, []byte](rt.engine.Assets(), librarySourceLoader{}, librarySource{})
 	if lib := rt.engine.Library(); lib != nil {
 		lib.SetLoader(library.KindScript, func(sc *asset.Scope, key string) {
 			if _, inLib := LibraryOf(key); !inLib { // libraries load when their package mounts
