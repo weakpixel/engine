@@ -74,6 +74,9 @@ A behavior is one script per entity, named by the `Script` component ([guide](..
   The entity may already be dead then, so `Despawn` is for the script's shared bookkeeping.
 - **Events before updates.**
   The runner reads `collision.Enter`, `Stay`, `Exit` and `physics.Impact` with its own readers and calls the handlers of `Self`'s script before the `Update`s, so a runner placed before physics sees the previous tick's events and one placed after sees this tick's.
+- **A switch on the runtime, not on the runner.**
+  `Runtime.SetEnabled(false)` makes every `Behaviors` runner skip its runs and drop the tick's events, so an editor's script switch also stops a game's own runner, wherever it was added.
+  The instance list is kept, so turning it on again spawns and despawns what changed meanwhile.
 - **Data bags are dicts in a component.**
   `ScriptData` holds a goscript dict; GOD files write it as a JSON object of plain data, and its schema is only its Go type, because its shape is the game's.
   `e.ScriptData` on an entity without one creates the dict and queues adding the component; the runtime remembers it for the rest of the tick, so a second read before the stage ends finds the same dict.

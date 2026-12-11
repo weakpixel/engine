@@ -29,6 +29,7 @@ A game made with `wpix new` does this: its `editor.go` is the reference.
 | `MapLayers()`, `SetMapLayerHidden(map, path, hidden)` | The tile and image layers of the Tiled maps spawned in the world, in draw order (a `LayersChanged` event reports changes); hide one in edit mode without touching the map file. |
 | `DefaultLayer(pos)` | The render layer a new object at `pos` starts on: below the map's topmost object layer. `false` without such a map. The bridge applies it to drops and created objects. |
 | `Play()`, `Stop()`, `Step()`, `Playing()`, `Pause(on)`, `Paused()` | See [modes](#modes). |
+| `SetScripts(on)`, `Scripts()` | Turn script execution on (default) or off in Play; see [modes](#modes). |
 | `Inject(Injection)` | Hold keys, a mouse and a virtual gamepad (`InjectedPad`) for `Ticks` game ticks in Play, on top of the devices; see [modes](#modes). |
 
 Use a session on the game goroutine only. Open it once the engine exists, for example from the `Init` of the system that loads the level, or a Start hook.
@@ -84,6 +85,10 @@ Picking measures sprites by the visible art of their loaded frame (the bounds of
 **Camera.** The editor camera is reported as a `Camera{X, Y, Zoom}` event once it has stayed put for 15 ticks after a pan, zoom or frame. `SetCamera(pos, zoom)` restores it, for a shell that rebuilt the game; a level opened afterwards is not framed over it.
 
 `Step()` runs the game for one tick, in edit mode or in a paused Play. **`Pause(true)`** holds Play still without resetting anything (the game keeps drawing, its systems and input stage do not run, and animations, particles and tweens stop with the [tool clock](dev-tools.md#the-tool-hook)) and `Pause(false)` resumes it; both emit `Mode{Play, Paused}`, and edit mode ignores them. **`Inject`** adds input for agents and tests: the keys, mouse and pad of an `Injection` are merged into what the game polls for its next `Ticks` ticks (a paused Play polls nothing, so they wait for steps); a new injection replaces the rest of the last, edit mode ignores it and `Stop` drops it. The pad is announced to the router as connected the first time and stays connected. **`Play()`** restores the game's camera and runs the game with input. **`Stop()`** deletes the entities created during Play, restores the level's objects from the document (every component, and objects the game deleted), keeps the selection, clears every tween (`Engine.Tweens().Clear()`), calls `Config.OnReset` and returns to the editor camera. Entities the game owned before Play (for example a hero spawned by a system) keep their Play state unless `OnReset` resets them.
+
+In a [prefab stage](#stages) the modes work the same, except that a stage has no game camera: `Play()` keeps the editor camera and `Stop()` leaves it where it is. The middle button, Space with the left button and the wheel still pan and zoom the view in Play (running or paused); selection, gizmos and drags stay off, and the grid and axes still draw.
+
+**Scripts.** `SetScripts(false)` turns script execution off and `SetScripts(true)` (the default) on again, in a level and in a stage, also during Play. The session passes it to the world's script runtime ([`Runtime.SetEnabled`](scripting.md#in-the-editor)), also to one installed later; without a runtime it does nothing. With scripts off, Play runs the game's systems and tweens but no behavior. `Scripts()` reports the switch; the bridge sets it from `settings.scripts`.
 
 ## Pacing
 
@@ -145,7 +150,7 @@ The extension tells the page which stage to run (`globalThis.weakpixelHost.stage
 | Stage | Files | Runs |
 | --- | --- | --- |
 | `level` | `*.level.json` | `Game.Setup` and the level's backdrop. The game starts paused; Play runs the game's systems. |
-| `prefab` | `*.prefab.json` | The engine's own stages only: no `Setup`, no levels, no camera rig, no input to the game. The prefab sits on a dark background with a grid of 16 world units and red and green axes at the origin. Play and Step do nothing. Animations and particles preview. A host opens it in the engine-only `wpix-editor` build, not in the game's: a component only a GOD file of the project names is built from its schema (see [prefabs without the game's build](#prefabs-without-the-games-build)). A game can supply [its own `wpix-editor`](#a-games-own-wpix-editor) that adds systems here (only `game.EditRunner` systems run, since there is no Play). |
+| `prefab` | `*.prefab.json` | The engine's own stages only: no `Setup`, no levels, no camera rig. The prefab sits on a dark background with a grid of 16 world units and red and green axes at the origin. Animations and particles preview. Play, Pause, Step and Stop work as in a level ([modes](#modes)): Play runs the engine's systems (input, `TweenMotion` and tweens, the follow camera), those of `Game.Prefab` and the prefab's script behaviors on the prefab alone, and Stop puts it back as written. There is no physics unless `Game.Prefab` adds it, so nothing falls. The host installs scripts with the default `script.Config` and adds `script.Behaviors` to `StageSimulate` after `Game.Prefab`, unless `Game.Prefab` installed scripts itself. A host opens it in the engine-only `wpix-editor` build, not in the game's: a component only a GOD file of the project names is built from its schema (see [prefabs without the game's build](#prefabs-without-the-games-build)). A game can supply [its own `wpix-editor`](#a-games-own-wpix-editor) that adds systems here. |
 
 #### Prefabs without the game's build
 
@@ -178,7 +183,7 @@ Name its folder in [`.weakpixel.json`](../project-file.md) as `editor.tools` (fo
 
 | `Extension` field | Does |
 | --- | --- |
-| `Prefab func(e *game.Engine)` | Adds systems and state to the prefab stage's engine after it exists, like `Game.Setup` in the level stage. The stage has no Play, so only systems that are a `game.EditRunner` run. Nil adds nothing. |
+| `Prefab func(e *game.Engine)` | Adds systems and state to the prefab stage's engine after it exists, like `Game.Setup` in the level stage. Its systems run in the stage's Play and Step; those that are a `game.EditRunner` run in edit mode too. A game with its own script bindings calls `script.Install` here and adds its behaviors runner; the host then installs none. Nil adds nothing. |
 | `DataOnly bool` | Keeps the components of GOD files that the build does not link data only instead of building them from their schemas (`host.Game.DataOnly`). |
 
 `host.Game` has the same `Prefab` hook, so the game's editor build and its own `wpix-editor` can share one function; `host.Build` calls it in the prefab stage only.

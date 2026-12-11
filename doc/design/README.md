@@ -23,6 +23,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [profiling.md](profiling.md) | Stage and system timing: the marks between stages, the timed stage runner, windows, the timing page | Built; per-system lines in engine stages, per-script lines, a read API, trace export not yet |
 | [time.md](time.md) | The game clock: time scale, `PauseTime` scenes, the tool clock, `gfx.UnscaledTime` and unscaled tweens | Built; time groups, per-scene clocks, scaled audio pitch not yet |
 | [editor.md](editor.md) | The level editor core (`editor.Session`): host and stages, attached objects in the viewport, applying documents, modes | Built |
+| [editor-pacing.md](editor-pacing.md) | How an editor build picks its tick rate and skips unchanged frames | Built |
 | [editor-protocol.md](editor-protocol.md) | A message between the level editor and its host (`editor/bridge`, the extension's `controller.ts`) | Built, version 0 |
 | [editor-extension.md](editor-extension.md) | How the VSCode extension hosts the editor and the tools | Built |
 | [tool-shell.md](tool-shell.md) | The `wpix-editor` shell: kind table, tool contract, panels, documents, the tool protocol | Built |
