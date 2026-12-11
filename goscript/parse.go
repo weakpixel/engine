@@ -1,6 +1,7 @@
 package goscript
 
 import (
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/scanner"
@@ -12,16 +13,42 @@ import (
 // (see [Program.Package]), so positions in the AST, and so in every error,
 // are those of the file as the author wrote it. A file without one gets
 // its own error instead of go/parser's "expected 'package'".
-func parse(name string, src []byte) (*token.FileSet, *ast.File, error) {
-	fset := token.NewFileSet()
+func parse(fset *token.FileSet, name string, src []byte) (*ast.File, error) {
 	if pos, ok := missingPackage(fset, name, src); ok {
-		return nil, nil, &Error{Pos: pos, Msg: "a script starts with a package clause (package <name>)"}
+		return nil, &Error{Pos: pos, Msg: "a script starts with a package clause (package <name>)"}
 	}
 	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution|parser.ParseComments)
 	if err != nil {
-		return nil, nil, fromScanner(err)
+		return nil, fromScanner(err)
 	}
-	return fset, f, nil
+	return f, nil
+}
+
+// parseFiles parses the files of one program into fset and merges them
+// into one AST file: the declarations and imports of all, in file order.
+// Every file must have the first file's package name.
+func parseFiles(fset *token.FileSet, files []SourceFile) (*ast.File, error) {
+	var merged *ast.File
+	var errs []error
+	for _, sf := range files {
+		f, err := parse(fset, sf.Name, sf.Src)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if merged == nil {
+			merged = &ast.File{Package: f.Package, Name: f.Name}
+		} else if f.Name.Name != merged.Name.Name {
+			errs = append(errs, &Error{Pos: fset.Position(f.Name.Pos()), Msg: "package " + f.Name.Name + "; expected package " + merged.Name.Name + " (the files of one library share its package clause)"})
+			continue
+		}
+		merged.Decls = append(merged.Decls, f.Decls...)
+		merged.Imports = append(merged.Imports, f.Imports...)
+	}
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
+	return merged, nil
 }
 
 // missingPackage reports whether src's first token is not the keyword

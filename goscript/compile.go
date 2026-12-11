@@ -100,7 +100,27 @@ type varSpec struct {
 // and errors. All problems the compiler finds are returned together as one
 // error (errors.Join of [*Error] values).
 func Compile(name string, src []byte, env *Env) (*Program, error) {
-	fset, file, err := parse(name, src)
+	return CompileFiles(name, []SourceFile{{Name: name, Src: src}}, env)
+}
+
+// SourceFile is one file of a program compiled with [CompileFiles].
+type SourceFile struct {
+	Name string // used in positions, "name:line:col"
+	Src  []byte
+}
+
+// CompileFiles compiles several files into one Program, like the files of a
+// Go package: their top-level declarations share one scope, so a function
+// of one file calls a function or reads a var of another, and their
+// imports are shared too. Every file needs the same package clause.
+// Positions name each file; name is the Program's name. It is [Compile]
+// for a program of one file, and reports errors the same way.
+func CompileFiles(name string, files []SourceFile, env *Env) (*Program, error) {
+	if len(files) == 0 {
+		return nil, &Error{Pos: token.Position{Filename: name}, Msg: "no source files"}
+	}
+	fset := token.NewFileSet()
+	file, err := parseFiles(fset, files)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +138,7 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 	c := &compiler{
 		d:      d,
 		fset:   fset,
-		file:   name,
+		file:   files[0].Name,
 		module: newScope(nil),
 		prog:   &Program{name: name, pkg: file.Name.Name, byName: map[string]int{}, env: env, nameIDs: map[string]int{}},
 		env:    env,
@@ -647,6 +667,7 @@ func (fs *funcState) annotIndex(ann *annotation) int {
 // uses, directly or through the functions it calls; otherwise in
 // declaration order.
 func (c *compiler) compileInit(vars []*varSpec) *proto {
+	c.funcPos = token.NoPos
 	fs := newFuncState(c, "init", c.module)
 	for _, v := range vars {
 		c.funcPos = v.spec.Pos()
@@ -660,7 +681,15 @@ func (c *compiler) compileInit(vars []*varSpec) *proto {
 	}
 	for _, v := range c.initOrder(vars) {
 		// Each spec's code only jumps within itself, so specs can be
-		// concatenated in any order.
+		// concatenated in any order. The specs may come from several
+		// files: the proto records where the file changes.
+		if file := c.fileAt(v.spec.Pos()); len(v.code) > 0 && file != fs.p.fileAt(len(fs.p.code)) {
+			if len(fs.p.code) == 0 {
+				fs.p.file = file
+			} else {
+				fs.p.spans = append(fs.p.spans, fileSpan{pc: len(fs.p.code), file: file})
+			}
+		}
 		fs.p.code = append(fs.p.code, v.code...)
 		fs.p.pos = append(fs.p.pos, v.pos...)
 	}

@@ -43,7 +43,7 @@ func (vm *VM) fail(stop, pc int, msg string) error {
 
 // position returns the source position of instruction pc.
 func (p *proto) position(pc int) token.Position {
-	pos := token.Position{Filename: p.file}
+	pos := token.Position{Filename: p.fileAt(pc)}
 	if pc >= 0 && pc < len(p.pos) {
 		pos.Line, pos.Column = unpackPos(p.pos[pc])
 	}
