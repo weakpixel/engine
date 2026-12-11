@@ -25,15 +25,26 @@ type libraries struct {
 	byPath map[string]*scriptLibrary
 }
 
-// scriptLibrary is one library folder. A library that failed to load is
-// kept with a nil handle, so a second mount of its package does not report
-// it again.
+// scriptLibrary is one library folder. It stays when it fails or its
+// package unmounts, so a second mount of the package does not report a
+// failure again, and a remount binds the handle that importers compiled
+// against.
 type scriptLibrary struct {
 	path   string
 	files  []string
-	handle *goscript.Library // nil when the library failed to load
-	prog   *goscript.Program
+	handle *goscript.Library
+	state  libraryState
+	prog   *goscript.Program // nil unless loaded
 }
+
+// libraryState is where a library is.
+type libraryState uint8
+
+const (
+	libraryLoaded    libraryState = iota // bound: importers can use it
+	libraryFailed                        // reported; loaded again only after its package unmounts
+	libraryUnmounted                     // its package is not mounted: loaded again on the next mount
+)
 
 // get returns the library at import path p, or nil.
 func (ls *libraries) get(p string) *scriptLibrary {
@@ -61,6 +72,7 @@ func (rt *Runtime) installLibraries() {
 		lib.OnMount(func(_ *asset.Scope, pkg *library.Package) {
 			rt.loadLibraries(fsys, pkg.Files)
 		})
+		lib.OnUnmount(rt.unmountLibraries)
 		return
 	}
 	if fsys := rt.engine.FS(); fsys != nil {
@@ -112,7 +124,7 @@ func (rt *Runtime) loadLibraries(fsys fs.FS, files []string) {
 			continue
 		}
 		dir := path.Dir(f)
-		if rt.libs.get(dir) == nil {
+		if l := rt.libs.get(dir); l == nil || l.state == libraryUnmounted {
 			dirs[dir] = append(dirs[dir], f)
 		}
 	}
@@ -200,11 +212,15 @@ func importOrder(dirs map[string][]string, imports map[string][]string, report f
 // the components the files declare, compiles the rest, runs its top-level
 // initializers and init functions, and binds it for importers.
 func (rt *Runtime) loadLibrary(dir string, files []goscript.SourceFile) {
-	l := &scriptLibrary{path: dir}
+	l := rt.libs.get(dir)
+	if l == nil {
+		l = &scriptLibrary{path: dir, handle: goscript.NewLibrary(dir)}
+	}
+	l = &scriptLibrary{path: dir, handle: l.handle, state: libraryFailed} // failed until bound
 	for _, f := range files {
 		l.files = append(l.files, f.Name)
 	}
-	rt.libs.put(l) // failed until bound: a second mount does not retry
+	rt.libs.put(l)
 	if len(files) == 0 {
 		return
 	}
@@ -227,9 +243,25 @@ func (rt *Runtime) loadLibrary(dir string, files []goscript.SourceFile) {
 		rt.report(err)
 		return
 	}
-	h := goscript.NewLibrary(dir)
-	h.Bind(mod)
-	rt.libs.put(&scriptLibrary{path: dir, files: l.files, handle: h, prog: prog})
+	l.handle.Bind(mod)
+	rt.libs.put(&scriptLibrary{path: dir, files: l.files, handle: l.handle, state: libraryLoaded, prog: prog})
+}
+
+// unmountLibraries unbinds the libraries of package pkg, whose files are
+// no longer readable: a script that reaches one fails at the call with
+// "library "<path>" is not loaded". The components stay registered, so
+// entities that hold them keep working. The libraries load again, with
+// fresh vars, when the package mounts again.
+func (rt *Runtime) unmountLibraries(pkg string) {
+	prefix := pkg + "/" + LibraryDir + "/"
+	rt.libs.mu.Lock()
+	defer rt.libs.mu.Unlock()
+	for p, l := range rt.libs.byPath {
+		if strings.HasPrefix(p, prefix) {
+			l.handle.Bind(nil)
+			rt.libs.byPath[p] = &scriptLibrary{path: p, files: l.files, handle: l.handle, state: libraryUnmounted}
+		}
+	}
 }
 
 // libraryComponents reads the components of a library's files, registers
@@ -301,8 +333,10 @@ func (rt *Runtime) importLibrary(p string) (*goscript.Library, error) {
 	switch {
 	case l == nil:
 		return nil, errors.New("no such script library is loaded (is its package mounted?)")
-	case l.handle == nil:
+	case l.state == libraryFailed:
 		return nil, errors.New("the library failed to load")
+	case l.state == libraryUnmounted:
+		return nil, errors.New("its package is not mounted")
 	}
 	return l.handle, nil
 }

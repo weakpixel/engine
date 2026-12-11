@@ -3,6 +3,7 @@ package script
 import (
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -39,20 +40,35 @@ func libraryFS(t *testing.T, extra map[string]string) fstest.MapFS {
 	return m
 }
 
-// newLibraryEngine is a test engine over files, read through an asset
-// library when withLibrary is set and directly otherwise.
-func newLibraryEngine(t *testing.T, files fstest.MapFS, withLibrary bool) *testEngine {
+// How a test engine reads its files.
+const (
+	fromRoot    = iota // Config.FS
+	fromLibrary        // an asset library of loose files
+	fromPacks          // an asset library of packs
+)
+
+// newLibraryEngine is a test engine over files, read as from says.
+func newLibraryEngine(t *testing.T, files fstest.MapFS, from int) *testEngine {
 	t.Helper()
 	te := &testEngine{fs: files, changes: make(chan []string, 4)}
 	gcfg := game.Config{AssetChanges: te.changes, OnAssetError: func(err error) { te.errors = append(te.errors, err) }}
-	if withLibrary {
-		lib, err := library.Open(files)
+	switch from {
+	case fromRoot:
+		gcfg.FS = files
+	case fromLibrary, fromPacks:
+		var base fs.FS = files
+		if from == fromPacks {
+			out := t.TempDir()
+			if _, _, err := library.WritePacks(files, out); err != nil {
+				t.Fatal(err)
+			}
+			base = os.DirFS(out)
+		}
+		lib, err := library.Open(base)
 		if err != nil {
 			t.Fatal(err)
 		}
 		gcfg.Library = lib
-	} else {
-		gcfg.FS = files
 	}
 	cfg, _ := gametest.Config(gcfg)
 	te.e = game.New(cfg)
@@ -67,23 +83,28 @@ func newLibraryEngine(t *testing.T, files fstest.MapFS, withLibrary bool) *testE
 // imports the other; their components come from a prefab and a level,
 // with an asset and an entity reference.
 func TestLibrariesExample(t *testing.T) {
-	for _, withLibrary := range []bool{false, true} {
-		name := "asset root"
-		if withLibrary {
-			name = "asset library"
-		}
-		t.Run(name, func(t *testing.T) {
-			te := newLibraryEngine(t, libraryFS(t, nil), withLibrary)
-			if withLibrary {
-				ld := te.e.LoadPackage(te.e.Assets().NewScope("forest"), "forest")
-				gametest.StepUntil(t, te.e, 60, "forest loads", ld.Done)
+	for _, from := range []int{fromRoot, fromLibrary, fromPacks} {
+		t.Run([]string{"asset root", "asset library", "packs"}[from], func(t *testing.T) {
+			te := newLibraryEngine(t, libraryFS(t, nil), from)
+			if from != fromRoot {
+				// Mounted before the first tick, which starts the system.
+				sc := te.e.Assets().NewScope("forest")
+				if err := te.e.Library().MountPackage(sc, "forest"); err != nil {
+					t.Fatal(err)
+				}
+				if !te.e.LoadPackage(sc, "forest").Mounted() {
+					t.Fatal("forest is not mounted after MountPackage")
+				}
 			}
 			te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
-			te.e.AddRunner(game.StageSimulate, "smash", System("systems/smash.gs"))
+			te.e.AddRunner(game.StageSimulate, "smash", System("forest/systems/smash.gs"))
 			if _, err := te.e.LoadLevel("forest/clearing.level.json"); err != nil {
 				t.Fatal(err)
 			}
 			gametest.StepUntil(t, te.e, 60, "the golem and the tank die", func() bool {
+				if len(te.errors) > 0 {
+					t.Fatal(te.errors)
+				}
 				out := te.out.String()
 				return strings.Contains(out, "golem died") && strings.Contains(out, "smashed")
 			})
@@ -158,7 +179,7 @@ func TestLibraryErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			te := newLibraryEngine(t, libraryFS(t, tt.files), false)
+			te := newLibraryEngine(t, libraryFS(t, tt.files), fromRoot)
 			if tt.run != "" {
 				te.e.AddRunner(game.StageSimulate, "s", System(tt.run))
 			}
@@ -174,5 +195,49 @@ func TestLibraryErrors(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestLibraryPackages checks imports across packages: a forest script that
+// imports a temple library makes forest use temple, which mounts first;
+// when the packs unmount, a call into the library fails, and a new mount
+// loads it again with fresh vars.
+func TestLibraryPackages(t *testing.T) {
+	files := libraryFS(t, map[string]string{
+		"temple/lib/runes/runes.gs":  "package runes\nvar calls int\nfunc Word() any { calls++; return calls }\n",
+		"forest/creatures/shaman.gs": "package behavior\nimport \"temple/lib/runes\"\nfunc Spawn(self) { print(\"shaman says\", runes.Word()) }\n",
+	})
+	te := newLibraryEngine(t, files, fromPacks)
+	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
+	sc := te.e.Assets().NewScope("forest")
+	ld := te.e.LoadPackage(sc, "forest")
+	if !slices.Contains(ld.Package().Uses, "temple") {
+		t.Fatalf("forest uses %v, want temple among them", ld.Package().Uses)
+	}
+	gametest.StepUntil(t, te.e, 60, "forest loads", ld.Done)
+	m := te.load(t, "package system\nimport \"temple/lib/runes\"\nfunc F() any { return runes.Word() }\n")
+	te.w.NewEntity(gfx.Transform{}, Behavior{File: Load(sc, "forest/creatures/shaman.gs")})
+	gametest.StepUntil(t, te.e, 30, "the shaman speaks", func() bool { return strings.Contains(te.out.String(), "shaman says 1") })
+	if res, err := te.call(t, m, "F"); err != nil || res[0] != goscript.Int(2) {
+		t.Fatalf("runes.Word() = %v, %v; want 2", res, err)
+	}
+
+	sc.Release()
+	gametest.Step(t, te.e, 2)
+	if _, err := te.call(t, m, "F"); err == nil || !strings.Contains(err.Error(), `library "temple/lib/runes" is not loaded`) {
+		t.Fatalf("a call after the unmount: %v", err)
+	}
+	if _, err := goscript.Compile("p.gs", []byte("package system\nimport \"temple/lib/runes\"\nfunc F() any { return runes.Word() }\n"), te.rt.Env()); err == nil || !strings.Contains(err.Error(), "its package is not mounted") {
+		t.Fatalf("a compile after the unmount: %v", err)
+	}
+
+	ld = te.e.LoadPackage(te.e.Assets().NewScope("forest 2"), "forest")
+	gametest.StepUntil(t, te.e, 60, "forest loads again", ld.Done)
+	if res, err := te.call(t, m, "F"); err != nil || res[0] != goscript.Int(1) {
+		t.Fatalf("after the remount runes.Word() = %v, %v; want 1 (fresh vars, the same import)", res, err)
+	}
+	te.errors = slices.DeleteFunc(te.errors, func(err error) bool { return strings.Contains(err.Error(), "is not loaded") })
+	if len(te.errors) > 0 {
+		t.Fatal(te.errors)
 	}
 }
