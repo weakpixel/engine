@@ -11,7 +11,7 @@ import (
 
 // A game that installed scripts itself keeps its runtime.
 func TestScriptParamsKeepsGameRuntime(t *testing.T) {
-	f := newFixtureFiles(t, fstest.MapFS{"a.gs": {Data: []byte("var A = 1")}})
+	f := newFixtureFiles(t, fstest.MapFS{"a.gs": {Data: []byte("package behavior\nvar A = 1")}})
 	rt := script.Install(f.e, script.Config{}) // in the game's setup, before the first tick
 	f.recv(`{"type":"scriptParams","path":"a.gs"}`)
 	f.recv(`{"type":"status"}`)
@@ -22,9 +22,9 @@ func TestScriptParamsKeepsGameRuntime(t *testing.T) {
 
 func TestScriptParams(t *testing.T) {
 	files := fstest.MapFS{
-		"bat.gs": {Data: []byte("var Speed = 40.0 // +script:param min=0 max=200\nvar shared = 1\n")},
-		"bad.gs": {Data: []byte("var = 1")},
-		"odd.gs": {Data: []byte("var Who = nil\nvar Ok = true\n")},
+		"bat.gs": {Data: []byte("package behavior\nvar Speed = 40.0 // +script:param min=0 max=200\nvar shared = 1\n")},
+		"bad.gs": {Data: []byte("package behavior\nvar = 1")},
+		"odd.gs": {Data: []byte("package behavior\nvar Who = nil\nvar Ok = true\n")},
 	}
 	f := newFixtureFiles(t, files)
 	// The game installed no scripts: the bridge did on its first tick.
@@ -50,7 +50,7 @@ func TestScriptParams(t *testing.T) {
 	}
 
 	// A reload answers by itself.
-	files["bat.gs"] = &fstest.MapFile{Data: []byte("var Speed = 50.0\nvar Name = \"x\"\n"), ModTime: time.Unix(10, 0)}
+	files["bat.gs"] = &fstest.MapFile{Data: []byte("package behavior\nvar Speed = 50.0\nvar Name = \"x\"\n"), ModTime: time.Unix(10, 0)}
 	f.recv(`{"type":"assetsChanged","paths":["bat.gs"]}`)
 	for range 3 {
 		f.recv(`{"type":"status"}`)
@@ -74,7 +74,7 @@ func TestScriptParams(t *testing.T) {
 	f.recv(`{"type":"scriptParams","path":"bad.gs"}`)
 	f.recv(`{"type":"status"}`)
 	got = f.host.take("scriptParams")
-	if len(got) != 1 || !strings.Contains(got[0]["error"].(string), "bad.gs:1:") || got[0]["schema"] != nil {
+	if len(got) != 1 || !strings.Contains(got[0]["error"].(string), "bad.gs:2:") || got[0]["schema"] != nil {
 		t.Fatalf("bad script: %v", got)
 	}
 
@@ -99,7 +99,7 @@ func TestScriptParams(t *testing.T) {
 // Entity parameters come in refs; a file dropped on an asset parameter is
 // checked against the script's parameter kind.
 func TestScriptParamRefsAndAssetField(t *testing.T) {
-	src := "var Pic Sprite\nvar Follow Entity // +script:param label=\"Leader\"\nvar N = 1\n"
+	src := "package behavior\nvar Pic Sprite\nvar Follow Entity // +script:param label=\"Leader\"\nvar N = 1\n"
 	f := newFixtureFiles(t, fstest.MapFS{"w.gs": {Data: []byte(src)}})
 	obj := strings.Replace(visual("v", 0, 0), `"Sprite"`, `"Script":{"File":"w.gs"},"Sprite"`, 1)
 	f.recv(documentMsg(obj))

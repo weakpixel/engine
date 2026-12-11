@@ -13,7 +13,7 @@ import (
 	"github.com/weakpixel/engine/goscript"
 )
 
-const paramScript = `
+const paramScript = `package behavior
 var Speed = 40.0 // +script:param min=0 max=200 step=5
 // Aggro is the range.
 // +script:param label="Aggro range"
@@ -143,7 +143,7 @@ func behaviorOf(te *testEngine, en ecs.Entity) *Behavior { return ecs.GetCompOrN
 
 func TestParamSchemaJSON(t *testing.T) {
 	te := newTestEngine(t, nil)
-	prog, err := goscript.Compile("p.gs", []byte(paramScript), te.rt.Env())
+	prog, err := goscript.Compile("p.gs", testScript("p.gs", paramScript), te.rt.Env())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestParamSchemaJSON(t *testing.T) {
 	}
 
 	// Initializers that touch the world fail instead of changing it.
-	bad, err := goscript.Compile("w.gs", []byte("var X = 1\nfunc init() { world.Spawn(comp.test.Tag{}) }"), te.rt.Env())
+	bad, err := goscript.Compile("w.gs", testScript("w.gs", "var X = 1\nfunc init() { world.Spawn(comp.test.Tag{}) }"), te.rt.Env())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,6 @@
 # Scripting
 
-Package `script` runs [goscript](../../design/goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is valid Go without a package clause and without imports, and types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
+Package `script` runs [goscript](../../design/goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is a valid Go file without imports, whose package clause says what it is (`package behavior`, `package system`), and types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
 
 Scripting is opt-in: `game` never imports `script`.
 
@@ -14,10 +14,14 @@ e.AddRunner(game.StageSimulate, "movement", script.System("systems/movement.gs")
 
 `script.Install` builds the script environment from every Game Object component registered at that point and every resource type registered with `script.RegisterResource`, so call it after the game's packages are imported, like the other `Install` functions. It registers the script asset type, the asset kind `script` (component fields marked `+game:asset:kind=script` hold a `gfx.ScriptHandle`; `script.Load`, `script.StoreOf`) and the library kind `script` (`*.gs`).
 
+**The package clause says what a file is.** `package system` is a script system, `package behavior` a behavior, and any other name a script library, which lives in a library folder of that name. Loading a file checks the clause against where it is, and using it checks it against how: `script.System` on a behavior, or a `Script` component naming a system, reports `<file>: package <name>: a script system starts with package system` (or `a behavior starts with package behavior`). A file without a clause fails to compile with `a script starts with a package clause`.
+
 `script.System(key)` returns a `game.Runner` (and `game.Initializer`) for one file. A system script defines two optional functions:
 
 ```go
 // systems/movement.gs
+package system
+
 var speed = 60.0
 
 func Init() {
@@ -50,6 +54,8 @@ A behavior is a script that runs for one entity. The entity names it with a `Scr
 
 ```go
 // enemies/bat.gs
+package behavior
+
 var Speed = 40.0 // +script:param min=0 max=200 step=5
 var Aggro = 80.0 // +script:param label="Aggro range"
 
@@ -240,6 +246,8 @@ for e := range world.Query(comp.Transform, comp.game.Enemy).Without(comp.game.Fr
 Scripts call the engine the way Go systems do: each subsystem is a namespace named after its Go package.
 
 ```go
+package behavior
+
 func Update(self, dt) {
 	if input.Player(0).JustPressed("jump") {
 		sound.Play("sfx/jump.wav")
@@ -270,6 +278,8 @@ func Update(self, dt) {
 Scripts animate component fields with the engine's [tweens](tweens.md). A field is a selector on a component type, as in a Go method expression: `comp.Transform.Pos`, `comp.Parent.Local.Pos`, `comp.Transform.Pos.X`.
 
 ```go
+package behavior
+
 func Hit(self) {
 	tween.To(self, comp.Transform.Scale, vec2(1.3, 1.3), 0.1).Ease(tween.OutBack).Yoyo().Repeat(1)
 	tween.To(self, comp.Sprite.Tint, rgba(255, 80, 80, 255), 0.08).Yoyo().Repeat(1)

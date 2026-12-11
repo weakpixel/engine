@@ -15,7 +15,7 @@ import (
 // of a script query loop with two component reads, a vector multiply-add
 // and a component write per entity.
 
-const benchMove = `
+const benchMove = `package system
 func Update(dt) {
 	for e := range world.Query(comp.Transform, comp.test.Vel) {
 		e.Transform.Pos += e.test.Vel.V * dt

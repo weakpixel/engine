@@ -93,7 +93,8 @@ const walkerDoc = `{"objects":[{"id":"w","components":{
 "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
 "Script":{"File":"global/walker.gs"}}}]}`
 
-const walkerScript = `func Update(self, dt) { self.Transform.Pos.X += 1 }`
+const walkerScript = `package behavior
+func Update(self, dt) { self.Transform.Pos.X += 1 }`
 
 // TestPrefabStageScripts: a prefab's behavior runs in the stage's Play, not
 // in edit mode and not with scripts off; turning them on during Play

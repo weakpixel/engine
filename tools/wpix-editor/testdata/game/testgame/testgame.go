@@ -116,6 +116,8 @@ const prefab = `{
 `
 
 const wanderScript = `// A wandering walk, for the editor's parameter fields.
+package behavior
+
 var Speed = 40.0 // +script:param min=0 max=200 step=5
 var Mood = 0     // +script:param enum=calm,restless label="Mood"
 var Home Vec2

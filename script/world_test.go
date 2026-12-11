@@ -115,7 +115,7 @@ func direct() { res.Settings.Level += 10; res.test.Limits.Max = 7 }
 		`func f() { res.Settings += 1 }`:                 "cannot assign to res.Settings (read-only)",
 		`func f() { return res.Settings{} }`:             "res.Settings",
 	} {
-		_, err := goscript.Compile("t.gs", []byte(src), te.rt.Env())
+		_, err := goscript.Compile("t.gs", testScript("t.gs", src), te.rt.Env())
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: error %v, want %q", src, err, want)
 		}
@@ -284,7 +284,7 @@ func host(t) { return string(t) }
 		{"type T struct { test int }", "test is a reserved group name"},
 	}
 	for _, tt := range errs {
-		_, err := goscript.Compile("t.gs", []byte(tt.src), te.rt.Env())
+		_, err := goscript.Compile("t.gs", testScript("t.gs", tt.src), te.rt.Env())
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: error %v, want %q", tt.src, err, tt.want)
 		}

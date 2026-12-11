@@ -299,6 +299,10 @@ func (rt *Runtime) loadBehavior(ctx *game.Context, s *behaviorScript, prog *gosc
 	if prog == nil {
 		return
 	}
+	if err := checkUse(s.key, prog.Package(), PackageBehavior); err != nil {
+		rt.onErr(err)
+		return
+	}
 	outer := rt.begin(ctx)
 	mod, err := rt.vm.Load(prog)
 	if outer {

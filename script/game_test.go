@@ -13,7 +13,7 @@ import (
 // and a collider, placed by a level with a parameter override, moves,
 // counts a hit from a real collision, despawns itself and runs Despawn.
 
-const hitBat = `
+const hitBat = `package behavior
 var Speed = 1.0 // +script:param min=0
 var live = 0
 

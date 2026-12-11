@@ -50,7 +50,7 @@ func TestBeginWithoutRuntime(t *testing.T) {
 		_, got = Begin(c, "bindtest.F", 0, false)
 		return nil
 	})
-	prog, err := goscript.Compile("t.gs", []byte("func f() { bindtest.F() }"), env)
+	prog, err := goscript.Compile("t.gs", []byte("package system\nfunc f() { bindtest.F() }"), env)
 	if err != nil {
 		t.Fatal(err)
 	}

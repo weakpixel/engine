@@ -41,7 +41,14 @@ func (s *Script) DepsDone() bool { return s.deps == nil || s.deps.Done() }
 type scriptLoader struct{ rt *Runtime }
 
 func (l scriptLoader) Decode(ctx *asset.DecodeContext, data []byte) (*goscript.Program, error) {
-	return goscript.Compile(ctx.Key.Path, data, l.rt.env)
+	p, err := goscript.Compile(ctx.Key.Path, data, l.rt.env)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkFileKind(ctx.Key.Path, p.Package()); err != nil {
+		return nil, err
+	}
+	return p, nil
 }
 
 // Finish starts loading the assets of the script's constant keys. A key

@@ -32,7 +32,7 @@ const apiBindings = `{
 }`
 
 // apiPlayer is the example of the scripting guide's engine namespaces.
-const apiPlayer = `
+const apiPlayer = `package behavior
 func Update(self, dt) {
 	if input.Player(0).JustPressed("jump") {
 		sound.Play("sfx/jump.wav")

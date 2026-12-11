@@ -14,7 +14,7 @@ import (
 	"github.com/weakpixel/engine/physics"
 )
 
-const batV1 = `
+const batV1 = `package behavior
 var Speed = 40.0 // +script:param min=0 max=200
 var Mode = 0     // +script:param enum=idle,chase
 var Home Vec2
@@ -115,8 +115,8 @@ func TestBehaviors(t *testing.T) {
 func TestBehaviorErrors(t *testing.T) {
 	te := newTestEngine(t, map[string]string{
 		"bat.gs":    batV1,
-		"boom.gs":   "func Update(self, dt) { panic(\"boom\") }",
-		"params.gs": "var Who = nil\nvar Odd = 1 // +script:param size=3\nfunc Update(self, dt) {}",
+		"boom.gs":   "package behavior\nfunc Update(self, dt) { panic(\"boom\") }",
+		"params.gs": "package behavior\nvar Who = nil\nvar Odd = 1 // +script:param size=3\nfunc Update(self, dt) {}",
 	})
 	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	te.behaviorEntity("bat.gs", map[string]any{"Nope": 1.0, "Speed": "fast", "Mode": "flee"})
@@ -133,9 +133,9 @@ func TestBehaviorErrors(t *testing.T) {
 		"bat.gs, entity", "override Nope: the script has no parameter Nope",
 		`override Speed: want a number, got "fast"`,
 		`override Mode: "flee" is not one of idle, chase`,
-		"params.gs:1:5: parameter Who: needs a type or a default value",
-		`params.gs:2:5: parameter Odd: unknown marker key "size"`,
-		"behavior boom.gs, entity " + itoaEntity(boom) + ": boom.gs:1:30: goscript: panic: boom",
+		"params.gs:2:5: parameter Who: needs a type or a default value",
+		`params.gs:3:5: parameter Odd: unknown marker key "size"`,
+		"behavior boom.gs, entity " + itoaEntity(boom) + ": boom.gs:2:30: goscript: panic: boom",
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("errors lack %q:\n%s", want, all)
@@ -170,7 +170,7 @@ func (r *sendRunner) Run(ctx *game.Context) {
 }
 
 func TestBehaviorEvents(t *testing.T) {
-	te := newTestEngine(t, map[string]string{"hit.gs": `
+	te := newTestEngine(t, map[string]string{"hit.gs": `package behavior
 func Enter(self, other) { print("enter", other.test.Tag != nil) }
 func Stay(self, other) { print("stay") }
 func Exit(self, other) { print("exit") }
@@ -196,7 +196,7 @@ func Impact(self, other) { print("impact") }
 }
 
 func TestBehaviorScenes(t *testing.T) {
-	te := newTestEngine(t, map[string]string{"count.gs": `
+	te := newTestEngine(t, map[string]string{"count.gs": `package behavior
 func Update(self, dt) {
 	bag := self.ScriptData
 	if bag["n"] == nil {

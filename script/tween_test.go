@@ -189,7 +189,7 @@ func TestTweenErrors(t *testing.T) {
 			}
 		})
 	}
-	prog, err := goscript.Compile("t.gs", []byte("func f() { return comp.Transform.Nope }"), te.rt.Env())
+	prog, err := goscript.Compile("t.gs", testScript("t.gs", "func f() { return comp.Transform.Nope }"), te.rt.Env())
 	if err == nil || !strings.Contains(err.Error(), "type comp.Transform has no field Nope") {
 		t.Errorf("compile error = %v", err)
 	}

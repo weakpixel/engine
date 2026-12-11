@@ -10,7 +10,7 @@ import (
 	"github.com/weakpixel/engine/xmath"
 )
 
-const allocSrc = `
+const allocSrc = `package system
 func fields(e, dt) {
 	t := e.Transform
 	t.Pos += e.test.Vel.V * dt
@@ -88,7 +88,7 @@ func TestAllocsZero(t *testing.T) {
 }
 
 func TestAllocsSystemRun(t *testing.T) {
-	te := newTestEngine(t, map[string]string{"s.gs": `
+	te := newTestEngine(t, map[string]string{"s.gs": `package system
 func Update(dt) {
 	for e := range world.Query(comp.Transform, comp.test.Vel) {
 		e.Transform.Pos += e.test.Vel.V * dt
@@ -110,7 +110,7 @@ func Update(dt) {
 	}
 }
 
-const allocBehavior = `
+const allocBehavior = `package behavior
 var Speed = 2.0
 func Spawn(self) { self.ScriptData["n"] = 0 }
 func Update(self, dt) {
