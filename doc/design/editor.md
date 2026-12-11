@@ -47,7 +47,7 @@ Rejected: generating a main with `go build -overlay` (hides what runs), and a ge
 A level is edited among the game: its systems run in edit mode if they opt in ([`game.EditRunner`](../guide/engine/dev-tools.md#the-tool-hook)) and its map is its backdrop.
 A prefab used to open the same way, so it sat at (0, 0) in the middle of a world, with the hero, the camera rig's bounds and a Play that ran the whole game around it.
 The prefab stage starts none of the game's systems and no levels, resets the camera rig, paints a neutral background and draws a grid and the origin over the picture (`editor.Stage`, drawn in `DrawFinal` in window pixels).
-Play and Step are no-ops.
+It plays as a level does (prefab Play under [modes](#modes)).
 
 **The page names the stage.**
 The extension sets `weakpixelHost.stage` (`level` or `prefab`, by file suffix) and `weakpixelHost.path` (the first file's asset key) beside `assetBase`.
@@ -134,14 +134,16 @@ Play is `TickRun`, and `TickPause` while a `pause` holds it (no reset; `step` re
 Stop deletes the entities that did not exist when Play started (everything the game spawned), re-applies the document with every component forced and clears every tween, so no tween started during Play keeps animating the restored objects.
 Game state outside the level is the game's business (`Config.OnReset`).
 
-**Pacing.**
-Ebitengine in a browser runs one frame per `requestAnimationFrame` and calls `Draw` every frame whatever the TPS, and `Engine.Draw` renders the whole queue each time, so a lower TPS alone saves little.
-The session therefore picks the tick rate (idle, active, the game's own in Play, hidden) and is a `game.DrawGate` that draws only the first frame after a tick in edit mode, and only when that tick changed the picture (`Engine.FrameChanged` compares the extracted queue with the last drawn one, which is cheaper than drawing it); `editor/host.Run` sets `SetScreenClearedEveryFrame(false)` so a skipped frame keeps its image, and Ebitengine stops presenting after a few unchanged frames.
-`FPSModeVsyncOffMinimum` with `ScheduleFrame` is not used: it is deprecated and forces TPS to follow the frame rate.
-The rate changes from other goroutines go through `ebiten.SetTPS`, which is safe there; the pacer compares with the actual rate each tick instead of its own last value.
-Pacing is on in every editor build; the rates and the states are in the [guide](../guide/engine/editor.md#pacing).
-The cost that remains follows the drawn frames, not the ticks: Ebitengine presents for a few frames after each modified one, and under software rendering each present is most of the work.
-Measured in the studio under Xvfb (llvmpipe), the test game's animated level in edit mode went from about 250% of one core to about 130%; the same level at 1 idle tick a second used under 30%.
+**Pacing** picks the tick rate and skips unchanged frames; it has its own page, [editor-pacing.md](editor-pacing.md).
+
+**Prefab Play.**
+Play, Pause, Step and Stop work in the prefab stage as in a level, so a `TweenMotion`, a behavior or a system of `Game.Prefab` can be tried on the prefab alone.
+What runs: the engine's gated stages (input, `motion.System`, tweens, the follow camera over an empty rig), the systems of `Game.Prefab`, and script behaviors.
+No physics runs unless `Game.Prefab` adds it, so nothing falls without a ground.
+The host installs the script runtime with the default `script.Config` and the behaviors runner after `Game.Prefab`, and only when `Game.Prefab` installed none, because `script.Install` panics on a second call and a game with its own bindings installs its own.
+A stage has no game camera, so Play does not swap cameras: the editor view stays and its pan and zoom keep working, read from the frame the game polls (and polled by the session while Play is paused).
+Script execution has a switch for levels and stages alike: `Session.SetScripts` sets `script.Runtime.SetEnabled`, which every `script.Behaviors` runner checks, so a game's own runner obeys it too.
+Hosts learn that a build plays its stage from `ready.stagePlay` ([protocol](editor-protocol.md)).
 
 **Switching files.**
 One game shows one file at a time.

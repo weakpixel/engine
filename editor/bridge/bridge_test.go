@@ -19,6 +19,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/script"
 )
 
 // fakeHost is the Transport of the tests: it records what the game sent.
@@ -113,6 +114,9 @@ func TestReadyAndDocument(t *testing.T) {
 	}
 	if _, ok := ready[0]["schemas"]; ok {
 		t.Error("ready still sends object classes")
+	}
+	if ready[0]["stagePlay"] != true {
+		t.Errorf("ready stagePlay = %v, want true", ready[0]["stagePlay"])
 	}
 	var comps []string
 	for _, c := range ready[0]["components"].([]any) {
@@ -472,6 +476,22 @@ func TestSettingsAnimate(t *testing.T) {
 	f.recv(`{"type":"settings","snap":8}`)
 	if !f.b.Animate() || f.e.ToolTime().Paused {
 		t.Error("animations frozen after settings animate:true")
+	}
+}
+
+// TestSettingsScripts: the scripts part turns the script runtime off and on;
+// a message without it keeps the choice.
+func TestSettingsScripts(t *testing.T) {
+	f := newFixture(t)
+	f.recv(`{"type":"settings","scripts":false}`)
+	f.recv(`{"type":"settings","snap":8}`)
+	rt := script.Of(f.e.World())
+	if f.b.Scripts() || rt == nil || rt.Enabled() {
+		t.Fatal("scripts run after settings scripts:false")
+	}
+	f.recv(`{"type":"settings","scripts":true}`)
+	if !f.b.Scripts() || !rt.Enabled() {
+		t.Error("scripts off after settings scripts:true")
 	}
 }
 

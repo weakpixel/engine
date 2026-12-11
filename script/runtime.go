@@ -93,6 +93,9 @@ type Runtime struct {
 	// script name: the constant keys scripts pass there are loaded with
 	// the script (see scriptDeps).
 	keyArgs map[string][]bind.Key
+
+	// disabled stops the behavior runners (SetEnabled).
+	disabled bool
 }
 
 // Install builds the script runtime of e and returns it. It registers the
@@ -151,6 +154,19 @@ func (rt *Runtime) Env() *goscript.Env { return rt.env }
 
 // VM returns the VM every script of the runtime runs on.
 func (rt *Runtime) VM() *goscript.VM { return rt.vm }
+
+// SetEnabled turns script execution on (the default) or off. While off,
+// every runner of [Behaviors] skips its Run: no Spawn, Update, Despawn or
+// collision handler is called, and the collision and physics events of
+// those ticks are dropped. Turned on again, the runners go on where they
+// stopped (entities that appeared meanwhile get their Spawn, those that
+// went get their Despawn). Other script calls (a tween's OnDone, a game's
+// own calls) are not affected. An editor uses it to play a level or a
+// prefab without its scripts.
+func (rt *Runtime) SetEnabled(on bool) { rt.disabled = !on }
+
+// Enabled reports what [Runtime.SetEnabled] set last.
+func (rt *Runtime) Enabled() bool { return !rt.disabled }
 
 // runtimeOf returns the runtime of the VM a host hook runs on.
 func runtimeOf(vm *goscript.VM) *Runtime {

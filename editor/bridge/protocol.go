@@ -97,7 +97,10 @@ type inbound struct {
 	Colliders *bool    `json:"colliders"`
 	// Animate lets the level animate in edit mode (default) or freezes it
 	// (Session.SetAnimate).
-	Animate *bool         `json:"animate"`
+	Animate *bool `json:"animate"`
+	// Scripts turns script execution on (default) or off, in a level and
+	// in the prefab stage (Session.SetScripts).
+	Scripts *bool         `json:"scripts"`
 	Stage   *stageSetting `json:"stage"`
 	// Background is the level stage's background in edit mode ("#rrggbb",
 	// "" for the game's own).
@@ -154,6 +157,10 @@ type readyMsg struct {
 	// (see god.Feature), sorted by key; empty when the build declares none.
 	Features []god.Feature `json:"features"`
 	Presets  []god.Preset  `json:"presets"`
+	// StagePlay says that the build plays its prefab stage (Play, Pause,
+	// Step and Stop work there), so a host enables the mode buttons in a
+	// prefab stage. An older game omits it.
+	StagePlay bool `json:"stagePlay"`
 }
 
 // appliedMsg answers every "document" and "open": Error is "" when it was applied. A

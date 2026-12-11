@@ -24,6 +24,7 @@ import (
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/script"
 )
 
 // emptyLevel is a level document with no objects.
@@ -91,16 +92,24 @@ func TestPrefabStage(t *testing.T) {
 	if g.setup != 0 {
 		t.Errorf("setup %d calls, want 0", g.setup)
 	}
-	s.Play()
-	s.Step()
-	if s.Playing() {
-		t.Error("the prefab stage can play")
-	}
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
 	}
 	if !e.ToolPaused() {
-		t.Error("the prefab stage is not paused")
+		t.Error("the prefab stage is not paused in edit mode")
+	}
+	s.Play()
+	if !s.Playing() {
+		t.Fatal("the prefab stage cannot play")
+	}
+	if err := e.Update(); err != nil {
+		t.Fatal(err)
+	}
+	if e.ToolPaused() {
+		t.Error("the prefab stage is paused in Play")
+	}
+	if script.Of(e.World()) == nil {
+		t.Error("the prefab stage has no script runtime")
 	}
 }
 
@@ -497,19 +506,36 @@ func TestPrefabGameGODComponents(t *testing.T) {
 // until it is applied.
 func openPrefab(t *testing.T, g Game, godText, doc string) (*game.Engine, *editor.Session) {
 	t.Helper()
+	e, sess, _ := openPrefabFiles(t, g, godText, doc, nil)
+	return e, sess
+}
+
+// openPrefabFiles is openPrefab with more workspace files (asset key to
+// text) and no GOD file for an empty godText; it also returns what the
+// bridge sent.
+func openPrefabFiles(t *testing.T, g Game, godText, doc string, more map[string]string) (*game.Engine, *editor.Session, *recordHost) {
+	t.Helper()
 	files := fstest.MapFS{
 		"assets.catalog.json":  {Data: []byte(`{"version":0}`)},
 		"global/k.prefab.json": {Data: []byte(doc)},
+	}
+	keys := []string{"assets.catalog.json", "global/k.prefab.json"}
+	for k, text := range more {
+		files[k] = &fstest.MapFile{Data: []byte(text)}
+		keys = append(keys, k)
 	}
 	srv := httptest.NewServer(http.StripPrefix("/assets", http.FileServer(http.FS(files))))
 	t.Cleanup(srv.Close)
 	rec := &recordHost{}
 	var br *bridge.Bridge
 	connect := func(cfg editor.Config) (*bridge.Bridge, bool) { br = bridge.New(cfg, rec); return br, true }
+	var gods []string
+	if godText != "" {
+		gods = []string{godText}
+	}
 	page := Page{
 		Stage: StagePrefab, Path: "global/k.prefab.json", AssetBase: srv.URL + "/assets/",
-		Files: []string{"assets.catalog.json", "global/k.prefab.json"}, GOD: []string{godText},
-		Connect: connect,
+		Files: keys, GOD: gods, Connect: connect,
 	}
 	e, sess, err := Build(g, page)
 	if err != nil {
@@ -530,13 +556,13 @@ func openPrefab(t *testing.T, g Game, godText, doc string) (*game.Engine, *edito
 				if m := firstOfType(rec.msgs, "error"); m != nil {
 					t.Fatalf("error message: %v", m["message"])
 				}
-				return e, sess
+				return e, sess, rec
 			}
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("no applied message: %v", rec.msgs)
-	return nil, nil
+	return nil, nil, nil
 }
 
 // firstOfType returns the first message of type typ, or nil.
@@ -656,8 +682,8 @@ func (p *stageProbe) Run(*game.Context)     { p.runs++ }
 func (p *stageProbe) RunsWhilePaused() bool { return p.edit }
 
 // TestGamePrefab: Game.Prefab runs in the prefab stage only, after the
-// engine exists. Its EditRunner systems run in edit mode; plain systems do
-// not, since the prefab stage has no Play. The level stage never calls it.
+// engine exists. Its EditRunner systems run in edit mode, its plain systems
+// in Play only. The level stage never calls it.
 func TestGamePrefab(t *testing.T) {
 	for _, stage := range []Stage{StagePrefab, StageLevel} {
 		t.Run(string(stage), func(t *testing.T) {
@@ -683,7 +709,6 @@ func TestGamePrefab(t *testing.T) {
 			if calls != 1 {
 				t.Fatalf("Prefab called %d times, want 1", calls)
 			}
-			s.Play()
 			for range 3 {
 				if err := e.Update(); err != nil {
 					t.Fatal(err)
@@ -693,7 +718,16 @@ func TestGamePrefab(t *testing.T) {
 				t.Error("the EditRunner did not run in the prefab stage")
 			}
 			if plain.runs != 0 {
-				t.Errorf("a plain system ran %d times in the prefab stage", plain.runs)
+				t.Errorf("a plain system ran %d times in the prefab stage's edit mode", plain.runs)
+			}
+			s.Play()
+			for range 3 {
+				if err := e.Update(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if plain.runs != 3 {
+				t.Errorf("a plain system ran %d times in 3 ticks of the prefab stage's Play", plain.runs)
 			}
 		})
 	}
