@@ -49,3 +49,18 @@ func TestMountHook(t *testing.T) {
 		})
 	}
 }
+
+// TestMountHookLate checks that a hook added after packages became readable
+// is called for each of them at once, once per package.
+func TestMountHookLate(t *testing.T) {
+	lib, srv := open(t, fixture())
+	ld := lib.LoadPackage(srv.NewScope("forest"), "forest")
+	settle(t, lib, srv, ld)
+	ld2 := lib.LoadPackage(srv.NewScope("forest 2"), "forest")
+	settle(t, lib, srv, ld2)
+	var log []string
+	lib.OnMount(func(sc *asset.Scope, pkg *Package) { log = append(log, pkg.Name) })
+	if want := []string{"global", "trees", "forest"}; !slices.Equal(log, want) {
+		t.Fatalf("late hook saw %q, want %q", log, want)
+	}
+}

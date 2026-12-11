@@ -25,6 +25,16 @@ type Library struct {
 	packOf  map[string]string // pack key -> package name
 	pending []*Load
 	hooks   []MountHook
+	// readable are the packages whose hooks ran, in that order, so a hook
+	// added later catches up (OnMount).
+	readable []readablePackage
+}
+
+// readablePackage is a package whose files became readable for a load
+// into sc.
+type readablePackage struct {
+	sc  *asset.Scope
+	pkg *Package
 }
 
 // MountHook is called when the files of package pkg have become readable
@@ -41,8 +51,15 @@ type Library struct {
 type MountHook func(sc *asset.Scope, pkg *Package)
 
 // OnMount adds a hook that runs whenever a package's files become readable
-// (see [MountHook]). Add hooks before the first load.
-func (l *Library) OnMount(h MountHook) { l.hooks = append(l.hooks, h) }
+// (see [MountHook]). A hook added after packages became readable (a system
+// installed after the engine started loading boot/ and global/) is called
+// at once for each of them, in the order they became readable.
+func (l *Library) OnMount(h MountHook) {
+	l.hooks = append(l.hooks, h)
+	for _, r := range l.readable {
+		h(r.sc, r.pkg)
+	}
+}
 
 // Open opens the library at the root of base. If base has an
 // assets.catalog.json it is read; otherwise base is listed with [Scan]
@@ -309,15 +326,14 @@ func (ld *Load) advance() bool {
 		ld.err = fmt.Errorf("library: package %s: %w", ld.pkg.Name, errors.Join(errs...))
 		return true
 	}
-	if len(ld.lib.hooks) > 0 {
-		for _, name := range append(slices.Clone(ld.pkg.Uses), ld.pkg.Name) {
-			pkg, ok := ld.lib.cat.Package(name)
-			if !ok {
-				continue
-			}
-			for _, h := range ld.lib.hooks {
-				h(ld.sc, pkg)
-			}
+	for _, name := range append(slices.Clone(ld.pkg.Uses), ld.pkg.Name) {
+		pkg, ok := ld.lib.cat.Package(name)
+		if !ok {
+			continue
+		}
+		ld.lib.markReadable(ld.sc, pkg)
+		for _, h := range ld.lib.hooks {
+			h(ld.sc, pkg)
 		}
 	}
 	if ld.entries {
@@ -330,4 +346,15 @@ func (ld *Load) advance() bool {
 	}
 	ld.started = true
 	return true
+}
+
+// markReadable records that pkg's files are readable for a load into sc,
+// once per package.
+func (l *Library) markReadable(sc *asset.Scope, pkg *Package) {
+	for _, r := range l.readable {
+		if r.pkg.Name == pkg.Name {
+			return
+		}
+	}
+	l.readable = append(l.readable, readablePackage{sc: sc, pkg: pkg})
 }
