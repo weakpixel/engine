@@ -11,6 +11,7 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/internal/gamemark"
 	"github.com/weakpixel/engine/internal/marker"
 )
 
@@ -88,7 +89,7 @@ func (p *parser) componentIdentity(info *ComponentInfo) {
 	}
 	markers, _ := decl.typeMarkers() // problems were reported by componentInfo
 	if mv, ok := markers[markComponent]; ok {
-		args := mv.Value.(componentArgs)
+		args := mv.Value.(gamemark.ComponentArgs)
 		if args.Name != "" {
 			info.Name = args.Name
 		}

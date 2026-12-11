@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
+	"github.com/weakpixel/engine/internal/gamemark"
 	"github.com/weakpixel/engine/internal/marker"
 )
 
@@ -124,7 +125,7 @@ func (p *parser) walk(obj *Object, d *typeDecl, st *types.Struct, path []string,
 			}
 			var mv marker.Marker
 			mv, f.component = markers[markComponent]
-			if f.component && mv.Value.(componentArgs) != (componentArgs{}) {
+			if f.component && mv.Value.(gamemark.ComponentArgs) != (gamemark.ComponentArgs{}) {
 				p.errorf(mv.Pos, "%s: +game:component takes group, name and internal on the component type, not on a field", f.label)
 			}
 			_, f.embed = markers[markEmbed]

@@ -1,6 +1,7 @@
 package gen
 
 import (
+	"github.com/weakpixel/engine/internal/gamemark"
 	"github.com/weakpixel/engine/internal/marker"
 )
 
@@ -23,17 +24,6 @@ const (
 	markerNamespace = "game:"
 	markerPrefix    = "+" + markerNamespace
 )
-
-// componentArgs are the optional arguments of +game:component on a type:
-// the component's identity, and whether editors hide it. On a field the
-// marker takes no arguments.
-type componentArgs struct {
-	Group string `marker:"group,optional"`
-	Name  string `marker:"name,optional"`
-	// Internal marks runtime state that editors do not show: only features
-	// add or remove it.
-	Internal bool `marker:"internal,optional"`
-}
 
 // groupArgs are the arguments of the package marker +game:group.
 type groupArgs struct {
@@ -64,7 +54,7 @@ func newRegistry() *marker.Registry {
 		args   any
 	}{
 		{markView, marker.DescribesType, struct{}{}},
-		{markComponent, marker.DescribesType | marker.DescribesField, componentArgs{}},
+		{markComponent, marker.DescribesType | marker.DescribesField, gamemark.ComponentArgs{}},
 		{markOptional, marker.DescribesField, struct{}{}},
 		{markEmbed, marker.DescribesField, struct{}{}},
 		{markGroup, marker.DescribesPackage, groupArgs{}},
@@ -72,7 +62,7 @@ func newRegistry() *marker.Registry {
 		{markRuntime, marker.DescribesField, struct{}{}},
 		{markEnum, marker.DescribesType, struct{}{}},
 		{markRefs, marker.DescribesType, struct{}{}},
-		{markEditor, marker.DescribesField, editorArgs{}},
+		{markEditor, marker.DescribesField, gamemark.EditorArgs{}},
 		{markFeature, marker.DescribesType, featureArgs{}},
 		{markPreset, marker.DescribesType, presetArgs{}},
 	} {
