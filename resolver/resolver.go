@@ -20,12 +20,25 @@ package resolver
 
 import (
 	"fmt"
+	"reflect"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/assetkind"
 	"github.com/weakpixel/engine/god"
 )
+
+// init gives components built from a schema handle fields for the
+// registered kinds, the same types generated components have.
+func init() {
+	god.SetAssetHandleTypes(func(kind string) reflect.Type {
+		k, ok := assetkind.Lookup(kind)
+		if !ok {
+			return nil
+		}
+		return k.Handle
+	})
+}
 
 // Resolver implements [god.AssetResolver] for an asset.Server. Like the
 // server it is single-goroutine.

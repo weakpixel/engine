@@ -601,7 +601,7 @@ A tool that runs without the game's code (the editor's prefab stage) does not re
 | `number` `float` / `double` | `float32` / `float64` |
 | `integer` `int32` / `int64` | `int32` / `int64`, or the 8, 16 and 32-bit type whose bounds `minimum` and `maximum` give (`uint8`, `int16`, ...) |
 | `boolean`, `string` | `bool`, `string` |
-| `format: asset` | `string`: the key as written (no handle) |
+| `format: asset` | the kind's handle type (`gfx.SpriteHandle`, ...) for a top-level property of a kind the program links (`god.SetAssetHandleTypes`, installed by package `resolver`), resolved like a generated field; else `string`, the key as written |
 | `format: entity` | `ecs.Entity`, mapped from object ids like any entity field |
 | object with `properties` | struct, fields in `x-order`; a lower-case property name gets an upper-case field name |
 | object with `additionalProperties` | `map[string]T` |
@@ -610,6 +610,7 @@ A tool that runs without the game's code (the editor's prefab stage) does not re
 | `x-preserve-unknown-fields`, `x-go-type`, `x-entity-refs`, no type | `json.RawMessage` |
 | `nullable` | a pointer, except for slices, maps, `ecs.Entity` and `json.RawMessage` |
 
+`god.RegisterSchemaComponent(c)` does the same for one component and returns an error for a key already registered with another type; equal schemas build the same type, so registering one again is a no-op.
 A component whose schema has no such form (a property name that is not a Go identifier, a top-level `x-go-type`) is recorded as data only, and the reason is part of the returned error.
 
 ### Prefabs

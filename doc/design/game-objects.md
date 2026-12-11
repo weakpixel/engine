@@ -109,7 +109,8 @@ Components, features and presets merge by key; identical definitions (docs ignor
   The mapping is the generator's in reverse, so `encoding/json` round-trips the schema's values (a test builds every `godspecs` schema and compares with the engine's types).
   Engine value types (`gfx.Vec2`, `Rect`, `Color`) are registered with their schemas (`RegisterValueType`), so a matching property gets the engine type and tweens and scripts accept it.
   Each type starts with an embedded zero-size `SchemaComponent` whose tag holds the key, because `StructOf` returns one type for equal field lists and two components must not share an ECS id.
-  Asset properties stay strings holding the key, as no handle type is known; entity properties are `ecs.Entity`, mapped by the codec.
+  A top-level asset property of a linked kind is the kind's handle (`god.SetAssetHandleTypes`, from `resolver`), resolved like a generated field; other asset properties stay key strings, entity properties are `ecs.Entity`.
+  Equal schemas build one type, so a script library and an editor reading its GOD file share it.
   A schema with no Go form (a top-level `x-go-type`, a property name that is not an identifier) falls back to data only, with the reason in the error.
 - **Prefabs are documents too.**
   A prefab file is a one-object GOD document, so everything that reads documents reads prefabs.
