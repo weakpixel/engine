@@ -1,0 +1,10 @@
+{"objects":[
+	{"id":"hero","components":{"Transform":{"Pos":{"X":0,"Y":0},"Scale":{"X":1,"Y":1}},"Health":{"Value":77}}},
+	{"id":"golem","prefab":"forest/golem.prefab.json","components":{
+		"Transform":{"Pos":{"X":7,"Y":9},"Scale":{"X":1,"Y":1}},
+		"Aggro":{"Target":"hero"}}},
+	{"id":"tank","components":{
+		"Transform":{"Pos":{"X":-3,"Y":4},"Scale":{"X":1,"Y":1}},
+		"Health":{"Value":50},
+		"Armor":{"Value":100},
+		"Loot":{"Drop":"global/prefabs/gem.prefab.json","Chance":1}}}]}

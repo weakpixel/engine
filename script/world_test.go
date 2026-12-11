@@ -279,6 +279,7 @@ func host(t) { return string(t) }
 	errs := []struct{ src, want string }{
 		{"func f() { return Transform }", "undefined: Transform (did you mean comp.Transform?)"},
 		{"func f() { return test.Vel{} }", "undefined: test (did you mean comp.test.Vel?)"},
+		{"func f() { return Transform{} }", "undefined: Transform (did you mean comp.Transform?)"},
 		{"func f() { return comp.test.Settings{} }", "undefined: comp.test.Settings"},
 		{"func f() { return comp.test }", "use of namespace comp.test without a member"},
 		{"type T struct { test int }", "test is a reserved group name"},

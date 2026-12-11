@@ -1,0 +1,308 @@
+package script
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/weakpixel/asset"
+	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/script/decl"
+)
+
+// libraries are the script libraries a runtime has loaded, by import path:
+// the library's folder, "global/lib/combat". The importer reads them from
+// the asset workers that compile scripts; everything else runs on the
+// game's goroutine.
+type libraries struct {
+	mu     sync.Mutex
+	byPath map[string]*scriptLibrary
+}
+
+// scriptLibrary is one library folder. A library that failed to load is
+// kept with a nil handle, so a second mount of its package does not report
+// it again.
+type scriptLibrary struct {
+	path   string
+	files  []string
+	handle *goscript.Library // nil when the library failed to load
+	prog   *goscript.Program
+}
+
+// get returns the library at import path p, or nil.
+func (ls *libraries) get(p string) *scriptLibrary {
+	ls.mu.Lock()
+	defer ls.mu.Unlock()
+	return ls.byPath[p]
+}
+
+// put records l.
+func (ls *libraries) put(l *scriptLibrary) {
+	ls.mu.Lock()
+	defer ls.mu.Unlock()
+	ls.byPath[l.path] = l
+}
+
+// installLibraries makes the runtime load script libraries: through the
+// asset library's mount hook when the engine has one (packages already
+// readable, boot/ and global/, are loaded at once), else by listing the
+// asset root now.
+func (rt *Runtime) installLibraries() {
+	rt.libs.byPath = map[string]*scriptLibrary{}
+	rt.env.SetImporter(rt.importLibrary)
+	if lib := rt.engine.Library(); lib != nil {
+		fsys := lib.FS()
+		lib.OnMount(func(_ *asset.Scope, pkg *library.Package) {
+			rt.loadLibraries(fsys, pkg.Files)
+		})
+		return
+	}
+	if fsys := rt.engine.FS(); fsys != nil {
+		files, err := libraryFiles(fsys)
+		if err != nil {
+			rt.report(err)
+			return
+		}
+		rt.loadLibraries(fsys, files)
+	}
+}
+
+// libraryFiles lists the script files in the library folders of fsys, the
+// asset root of a game without an asset library: lib/<name>/*.gs and
+// <package>/lib/<name>/*.gs, plus files directly in a lib/ folder, which
+// loadLibraries reports.
+func libraryFiles(fsys fs.FS) ([]string, error) {
+	if _, err := fs.ReadDir(fsys, "."); err != nil {
+		return nil, fmt.Errorf("script: listing the asset root for script libraries: %w (a file system that cannot list folders needs the asset library, which serves a catalog)", err)
+	}
+	var files []string
+	for _, pattern := range []string{"lib/*.gs", "lib/*/*.gs", "*/lib/*.gs", "*/lib/*/*.gs"} {
+		m, err := fs.Glob(fsys, pattern)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, m...)
+	}
+	slices.Sort(files)
+	return files, nil
+}
+
+// loadLibraries loads the libraries among files (root-relative keys, as a
+// package lists them) that are not loaded yet. Libraries that import each
+// other load in import order; a library whose imports form a cycle, or
+// import a library that failed, fails. Problems go to OnError.
+func (rt *Runtime) loadLibraries(fsys fs.FS, files []string) {
+	dirs := map[string][]string{}
+	for _, f := range files {
+		if !strings.HasSuffix(f, Suffix) {
+			continue
+		}
+		name, inLib := LibraryOf(f)
+		if !inLib {
+			continue
+		}
+		if name == "" {
+			rt.report(checkFileKind(f, ""))
+			continue
+		}
+		dir := path.Dir(f)
+		if rt.libs.get(dir) == nil {
+			dirs[dir] = append(dirs[dir], f)
+		}
+	}
+	if len(dirs) == 0 {
+		return
+	}
+	srcs := map[string][]goscript.SourceFile{}
+	imports := map[string][]string{}
+	for dir, names := range dirs {
+		for _, f := range names {
+			data, err := readFile(fsys, f)
+			if err != nil {
+				rt.report(err)
+				continue
+			}
+			srcs[dir] = append(srcs[dir], goscript.SourceFile{Name: f, Src: data})
+			paths, _ := goscript.ImportPaths(f, data) // a syntax error is reported by the compile
+			imports[dir] = append(imports[dir], paths...)
+		}
+	}
+	for _, dir := range importOrder(dirs, imports, rt.report) {
+		rt.loadLibrary(dir, srcs[dir])
+	}
+}
+
+// readFile reads f from fsys, naming it in the error.
+func readFile(fsys fs.FS, f string) ([]byte, error) {
+	data, err := fs.ReadFile(fsys, f)
+	if err != nil {
+		return nil, fmt.Errorf("script: library file %s: %w", f, err)
+	}
+	return data, nil
+}
+
+// importOrder returns the library folders of dirs so that each comes after
+// the folders of dirs it imports. A cycle is reported once and its
+// libraries are left out.
+func importOrder(dirs map[string][]string, imports map[string][]string, report func(error)) []string {
+	keys := slices.Sorted(func(yield func(string) bool) {
+		for d := range dirs {
+			if !yield(d) {
+				return
+			}
+		}
+	})
+	const (
+		visiting = 1
+		done     = 2
+	)
+	state := map[string]int{}
+	var order, stack []string
+	var visit func(d string) bool
+	visit = func(d string) bool {
+		switch state[d] {
+		case done:
+			return true
+		case visiting:
+			i := slices.Index(stack, d)
+			cycle := append(slices.Clone(stack[i:]), d)
+			report(fmt.Errorf("script: import cycle between script libraries: %s", strings.Join(cycle, " -> ")))
+			return false
+		}
+		state[d] = visiting
+		stack = append(stack, d)
+		ok := true
+		for _, p := range imports[d] {
+			if _, local := dirs[p]; local && !visit(p) {
+				ok = false
+			}
+		}
+		stack = stack[:len(stack)-1]
+		state[d] = done
+		if ok {
+			order = append(order, d)
+		}
+		return ok
+	}
+	for _, d := range keys {
+		visit(d)
+	}
+	return order
+}
+
+// loadLibrary loads the library in folder dir from its files: it registers
+// the components the files declare, compiles the rest, runs its top-level
+// initializers and init functions, and binds it for importers.
+func (rt *Runtime) loadLibrary(dir string, files []goscript.SourceFile) {
+	l := &scriptLibrary{path: dir}
+	for _, f := range files {
+		l.files = append(l.files, f.Name)
+	}
+	rt.libs.put(l) // failed until bound: a second mount does not retry
+	if len(files) == 0 {
+		return
+	}
+	stripped, err := rt.libraryComponents(files)
+	if err != nil {
+		rt.report(err)
+		return
+	}
+	prog, err := goscript.CompileFiles(dir, stripped, rt.env)
+	if err != nil {
+		rt.report(err)
+		return
+	}
+	if err := checkFileKind(files[0].Name, prog.Package()); err != nil {
+		rt.report(err)
+		return
+	}
+	mod, err := rt.loadModule(prog)
+	if err != nil {
+		rt.report(err)
+		return
+	}
+	h := goscript.NewLibrary(dir)
+	h.Bind(mod)
+	rt.libs.put(&scriptLibrary{path: dir, files: l.files, handle: h, prog: prog})
+}
+
+// libraryComponents reads the components of a library's files, registers
+// them, and returns the files without their declarations. A file that
+// cannot be read fails the library; a component that cannot be registered
+// (a key another library or Go code declares differently) is reported
+// and skipped, and the library loads without it.
+func (rt *Runtime) libraryComponents(files []goscript.SourceFile) ([]goscript.SourceFile, error) {
+	out := make([]goscript.SourceFile, len(files))
+	var errs []error
+	for i, f := range files {
+		df, err := decl.Parse(f.Name, f.Src)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		for _, c := range df.Components {
+			if err := rt.addComponent(c.Schema); err != nil {
+				rt.report(fmt.Errorf("%s: component %s: %w (skipped)", f.Name, c.Schema.Key(), err))
+			}
+		}
+		out[i] = goscript.SourceFile{Name: f.Name, Src: decl.Strip(f.Src, df.Components)}
+	}
+	return out, errors.Join(errs...)
+}
+
+// addComponent registers the component of a library with god and the ECS,
+// and adds it to the script environment: the type comp.<key> and the
+// Entity field <key>. A component already in the environment (declared the
+// same way by another library or an earlier load, or by the GOD file an
+// editor read) is only checked.
+func (rt *Runtime) addComponent(s god.ComponentSchema) error {
+	if err := god.RegisterSchemaComponent(s); err != nil {
+		return err
+	}
+	c, _ := god.LookupComponent(s.Group, s.Name)
+	key := c.Key()
+	if _, ok := rt.entityType.Fields[key]; ok {
+		return nil // only this goroutine adds fields, so reading here is safe
+	}
+	st := componentType(c)
+	if st == nil {
+		return fmt.Errorf("its type has no script form")
+	}
+	rt.byScriptType[st.t] = st
+	rt.env.Type(st.t)
+	rt.env.AddField(rt.entityType, key, rt.componentField(st))
+	return nil
+}
+
+// loadModule instantiates a library's program on the runtime's VM. Its
+// initializers run outside a script call: they can compute values but not
+// change the world.
+func (rt *Runtime) loadModule(prog *goscript.Program) (*goscript.Module, error) {
+	if rt.begin(nil) {
+		defer rt.end()
+	}
+	return rt.vm.Load(prog)
+}
+
+// importLibrary is the runtime's goscript importer: it resolves an import
+// path to a loaded library. Imports name a library folder from the asset
+// root, "global/lib/combat".
+func (rt *Runtime) importLibrary(p string) (*goscript.Library, error) {
+	if name, inLib := LibraryOf(p + "/x" + Suffix); !inLib || name == "" {
+		return nil, fmt.Errorf("not a script library: an import names a library folder, <package>/%s/<name>", LibraryDir)
+	}
+	l := rt.libs.get(p)
+	switch {
+	case l == nil:
+		return nil, errors.New("no such script library is loaded (is its package mounted?)")
+	case l.handle == nil:
+		return nil, errors.New("the library failed to load")
+	}
+	return l.handle, nil
+}
