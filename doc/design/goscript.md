@@ -8,7 +8,7 @@ The host API is in the package doc of [`goscript`](../../goscript/doc.go); there
 Scripts run inside a game tick, so the hot path must not allocate.
 Calling a script function, its arithmetic, its loops and its recursion allocate nothing once the VM has warmed up (`goscript/alloc_test.go` checks it with `testing.AllocsPerRun`).
 Scripts are single-threaded: there are no goroutines, channels or `select`.
-The host decides what a script can reach by registering functions and types in an `Env` (see [Host bindings](#host-bindings)); a script imports only script libraries that the host provides (see [Libraries](#libraries)).
+The host decides what a script can reach by registering functions and types in an `Env` (see [Host bindings](#host-bindings)); a script imports only script libraries that the host provides (see [script-libraries.md](script-libraries.md)).
 
 ## The language
 
@@ -148,15 +148,7 @@ The API is in the package doc and `goscript/example_test.go`; the decisions:
 
 ## Libraries
 
-A library is a script whose exported functions, vars and constants others use through an import, as in Go: `import "global/lib/combat"`, then `combat.Damage(hp, 3)`.
-The host's `Importer` (`Env.SetImporter`) returns a `Library`, a stable handle per path that the host binds to the library's loaded `Module` (the engine's side is in [scripting.md](scripting.md)).
-
-- **Names resolve at compile time** against the bound program's exports: an unknown path or name, an unused import and an import named like a host name (it needs an alias) are compile errors; library types stay private for now.
-- **Functions and vars go through slots, constants are folded.**
-  `GETIMPORT` and `SETIMPORT` use a per-module slot that caches the library module and global index, checked with one atomic load, so a call through an import allocates nothing; a library has one set of globals for all importers.
-- **A reload rebinds without recompiling:** a slot finds its name again on first use after a new bind, and a missing name or an unbound library is a runtime error at the use.
-  Folded constants cannot follow, so the host recompiles importers when `Program.SameConsts` reports a change.
-- **The host orders loading:** `ImportPaths` reads a file's imports without compiling it, and an import of a library that is not bound yet fails (`library is not loaded`), which also catches cycles.
+Imports of script libraries (how a library is bound, import slots, constants, reloads) are in [script-libraries.md](script-libraries.md).
 
 ## Allocation rules
 
