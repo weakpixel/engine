@@ -115,6 +115,7 @@ Decisions:
 ## Host bindings
 
 The host registers what scripts may use in an `Env` before compiling, so the compiler resolves every host name and an unknown one is a compile error.
+An `Env` only grows and is safe for concurrent use: a compile holds a read lock and sees the names of the moment it started, so a host can add a library's components while asset workers compile.
 The API is in the package doc and `goscript/example_test.go`; the decisions:
 
 - **A host function is `func(*goscript.Call) error`.**

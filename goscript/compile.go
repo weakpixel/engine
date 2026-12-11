@@ -104,6 +104,12 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 	if err != nil {
 		return nil, err
 	}
+	if env != nil {
+		// One consistent view of the env for the whole compile; hosts
+		// may add names meanwhile (Env).
+		env.mu.RLock()
+		defer env.mu.RUnlock()
+	}
 	d := &diags{fset: fset}
 	checkSyntax(file, d)
 	if err := d.err(); err != nil {

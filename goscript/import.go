@@ -50,8 +50,16 @@ func (l *Library) Module() *Module { return l.bound.Load() }
 type Importer func(path string) (*Library, error)
 
 // SetImporter makes imp resolve the import declarations of scripts compiled
-// against e. Without an importer a script cannot import anything.
-func (e *Env) SetImporter(imp Importer) { e.importer = imp }
+// against e. Without an importer a script cannot import anything. The
+// compiler calls imp while it holds e's read lock, so imp must not add
+// names to e or compile against it: load a script's libraries first
+// ([ImportPaths]) and let imp only look them up. imp may be called from
+// several compiles at once.
+func (e *Env) SetImporter(imp Importer) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.importer = imp
+}
 
 // ImportPaths returns the import paths of a script in source order, reading
 // only its package clause and imports, so a host can load a script's
