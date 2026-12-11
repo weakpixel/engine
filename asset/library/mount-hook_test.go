@@ -64,3 +64,28 @@ func TestMountHookLate(t *testing.T) {
 		t.Fatalf("late hook saw %q, want %q", log, want)
 	}
 }
+
+// TestUnmountHook checks that releasing the scope of a packed package runs
+// the unmount hooks for it and the packages it used, and that a later load
+// runs the mount hooks again.
+func TestUnmountHook(t *testing.T) {
+	lib, srv, _ := packed(t)
+	var log []string
+	lib.OnMount(func(sc *asset.Scope, pkg *Package) { log = append(log, "mount "+pkg.Name) })
+	lib.OnUnmount(func(pkg string) { log = append(log, "unmount "+pkg) })
+	sc := srv.NewScope("forest")
+	settle(t, lib, srv, lib.LoadPackage(sc, "forest"))
+	sc.Release()
+	srv.Update()
+	slices.Sort(log[3:])
+	want := []string{"mount global", "mount trees", "mount forest", "unmount forest", "unmount global", "unmount trees"}
+	if !slices.Equal(log, want) {
+		t.Fatalf("log = %q, want %q", log, want)
+	}
+	log = nil
+	lib.OnMount(func(*asset.Scope, *Package) {}) // nothing readable to catch up on
+	settle(t, lib, srv, lib.LoadPackage(srv.NewScope("forest 2"), "forest"))
+	if want := []string{"mount global", "mount trees", "mount forest"}; !slices.Equal(log, want) {
+		t.Fatalf("second load: log = %q, want %q", log, want)
+	}
+}

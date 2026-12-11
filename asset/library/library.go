@@ -25,9 +25,33 @@ type Library struct {
 	packOf  map[string]string // pack key -> package name
 	pending []*Load
 	hooks   []MountHook
+	unhooks []UnmountHook
 	// readable are the packages whose hooks ran, in that order, so a hook
 	// added later catches up (OnMount).
 	readable []readablePackage
+}
+
+// UnmountHook is called with the name of a package whose last pack was
+// unmounted, its files no longer readable: the scope that held the pack
+// was released and the pack unloaded. It runs on the goroutine that
+// updates the asset server. A package of loose files is never unmounted.
+type UnmountHook func(pkg string)
+
+// OnUnmount adds a hook that runs when a package's pack is unmounted (see
+// [UnmountHook]).
+func (l *Library) OnUnmount(h UnmountHook) { l.unhooks = append(l.unhooks, h) }
+
+// unmounted forgets that pkg is readable and runs the unmount hooks, once
+// no pack of pkg is mounted any more (a hot reload mounts the new pack
+// before it unmounts the old one).
+func (l *Library) unmounted(pkg string) {
+	if slices.Contains(l.fs.packages(), pkg) {
+		return
+	}
+	l.readable = slices.DeleteFunc(l.readable, func(r readablePackage) bool { return r.pkg.Name == pkg })
+	for _, h := range l.unhooks {
+		h(pkg)
+	}
 }
 
 // readablePackage is a package whose files became readable for a load

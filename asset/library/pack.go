@@ -60,6 +60,7 @@ func (pl packLoader) Finish(_ *asset.FinishContext, d packData) (Pack, error) {
 func (pl packLoader) Unload(p *Pack) {
 	if p.fsys != nil {
 		pl.lib.fs.remove(layerPack, p.Package, p.fsys)
+		pl.lib.unmounted(p.Package)
 	}
 }
 
