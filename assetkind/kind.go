@@ -29,7 +29,7 @@ type Kind struct {
 func Of[H any](load func(sc *asset.Scope, key string) H, key func(srv *asset.Server, h H) asset.Key) Kind {
 	return Kind{
 		Handle: reflect.TypeFor[H](),
-		Load: func(sc *asset.Scope, k string) any { return load(sc, k) },
+		Load:   func(sc *asset.Scope, k string) any { return load(sc, k) },
 		Key: func(srv *asset.Server, h any) (asset.Key, bool) {
 			th, ok := h.(H)
 			if !ok {
