@@ -231,3 +231,37 @@ func Update(self, dt) {
 		t.Errorf("after the pop the root's behavior ran %v times, want 2", got-frozen)
 	}
 }
+
+// TestBehaviorsDisabled: with the runtime disabled no behavior runs, a new
+// entity is not spawned, and turning it on again resumes where it stopped.
+func TestBehaviorsDisabled(t *testing.T) {
+	te := newTestEngine(t, map[string]string{"bat.gs": batV1})
+	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
+	a := te.behaviorEntity("bat.gs", map[string]any{"Speed": 10.0})
+	gametest.StepUntil(t, te.e, 20, "the bat spawns", func() bool { return strings.Contains(te.out.String(), "spawn v1") })
+
+	te.rt.SetEnabled(false)
+	if te.rt.Enabled() {
+		t.Fatal("Enabled after SetEnabled(false)")
+	}
+	b := te.behaviorEntity("bat.gs", nil)
+	te.w.DeleteEntity(a)
+	gametest.Step(t, te.e, 3)
+	if got := te.bagFloat(b, "sum"); got != -1 {
+		t.Errorf("b ran with scripts off: sum %v", got)
+	}
+	if out := te.out.String(); strings.Count(out, "spawn v1") != 1 || strings.Contains(out, "despawn") {
+		t.Fatalf("scripts ran while off:\n%s", out)
+	}
+	te.rt.SetEnabled(true)
+	gametest.Step(t, te.e, 1)
+	if got := te.bagFloat(b, "sum"); got != 40 {
+		t.Errorf("b's sum = %v after scripts came back on, want 40", got)
+	}
+	if out := te.out.String(); strings.Count(out, "spawn v1") != 2 || !strings.Contains(out, "despawn") {
+		t.Errorf("turning scripts on did not spawn b and despawn a:\n%s", out)
+	}
+	if len(te.errors) > 0 {
+		t.Fatal(te.errors)
+	}
+}

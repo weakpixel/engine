@@ -98,6 +98,7 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 			AssetKinds: AssetKinds,
 			Features:   nonNil(slices.Collect(god.Features())),
 			Presets:    nonNil(slices.Collect(god.Presets())),
+			StagePlay:  true,
 		})
 		for _, err := range b.early {
 			b.sendError(err)
@@ -203,6 +204,9 @@ func (b *Bridge) settings(m inbound) {
 	}
 	if m.Animate != nil {
 		b.SetAnimate(*m.Animate)
+	}
+	if m.Scripts != nil {
+		b.SetScripts(*m.Scripts)
 	}
 	if m.Background != nil && !b.InStage() {
 		b.setEditBackground(*m.Background)

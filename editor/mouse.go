@@ -93,14 +93,36 @@ func (s *Session) handleMouse(m *input.MouseFrame) {
 		s.endDrag()
 	}
 
+	s.navigate(m, spacePan)
+}
+
+// navigate pans and zooms the editor camera with one tick of mouse input:
+// the middle button, or the left button with spacePan, drags the view, and
+// the wheel zooms around the cursor. It remembers the buttons and the
+// cursor for the next tick.
+func (s *Session) navigate(m *input.MouseFrame, spacePan bool) {
+	ms := &s.mouse
+	cam := s.e.Camera()
+	size := s.screenSize()
+	cur := gfx.Vec2{X: m.X, Y: m.Y}
 	if (m.Down(input.MouseMiddle) && ms.buttons&(1<<input.MouseMiddle) != 0) ||
 		(spacePan && ms.buttons&(1<<input.MouseLeft) != 0) {
 		// The world point under the previous cursor moves to the current one.
-		cam.Pos = cam.Pos.Add(cam.ScreenToWorld(ms.pos, size).Sub(world))
+		cam.Pos = cam.Pos.Add(cam.ScreenToWorld(ms.pos, size).Sub(cam.ScreenToWorld(cur, size)))
 	}
 	ms.zoom.Wheel(cam, m.WheelY)
 	ms.zoom.Update(cam, cur, size)
 	ms.buttons, ms.pos = m.Buttons, cur
+}
+
+// navigatePlay is the view navigation of a [Stage]'s Play: f is the
+// tick's device frame, which the game reads too. Only the view moves;
+// nothing is picked or dragged.
+func (s *Session) navigatePlay(f *input.Frame) {
+	keys := &f.Keys
+	s.space = keys.Has(input.KeySpace)
+	s.navigate(&f.Mouse, s.space && f.Mouse.Down(input.MouseLeft))
+	s.e.Camera().Jump() // the editor camera jumps; no blending between ticks
 }
 
 // transformOf returns the Transform of the object with id, or nil. For an

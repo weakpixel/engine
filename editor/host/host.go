@@ -21,6 +21,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/script"
 	"github.com/weakpixel/engine/tiled"
 	"github.com/weakpixel/engine/tilemap"
 )
@@ -33,7 +34,9 @@ const (
 	// and the level's backdrop is loaded.
 	StageLevel Stage = "level"
 	// StagePrefab edits a prefab alone on a grid: no Game.Setup (only
-	// Game.Prefab), no levels, no game camera rig, and no Play.
+	// Game.Prefab), no levels and no game camera rig. Play runs the
+	// engine's systems, those of Game.Prefab and the prefab's script
+	// behaviors on the prefab alone.
 	StagePrefab Stage = "prefab"
 )
 
@@ -59,10 +62,16 @@ type Game struct {
 	// stage only, after e exists.
 	Setup func(e *game.Engine)
 	// Prefab adds systems and state to e in the prefab stage only, after e
-	// exists. The prefab stage has no Play, so only game.EditRunner systems
-	// run. A game's level build and its own wpix-editor (package
-	// editor/app) can share one function here. Nil adds nothing;
-	// [PrefabGame] leaves it nil.
+	// exists. Its systems run in the stage's Play and Step, and
+	// game.EditRunner systems in edit mode too. A game's level build and
+	// its own wpix-editor (package editor/app) can share one function
+	// here. Nil adds nothing; [PrefabGame] leaves it nil.
+	//
+	// After it the host installs the script runtime (script.Install with
+	// the default script.Config) and adds script.Behaviors to
+	// StageSimulate, unless Prefab installed a runtime itself: a game with
+	// its own script bindings installs them here and adds its behaviors
+	// runner where it fits.
 	Prefab func(e *game.Engine)
 	// Backdrop loads what surrounds the level at key (its Tiled map or
 	// world) and returns a function that unloads it, or nil. The host calls
@@ -229,9 +238,13 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	} else if !g.NoBackdrop {
 		ecfg.OnOpen = b.open
 	}
-	var sess *editor.Session
+	var (
+		sess *editor.Session
+		br   *bridge.Bridge
+	)
 	if p.Connect != nil {
-		if br, ok := p.Connect(ecfg); ok {
+		if b, ok := p.Connect(ecfg); ok {
+			br = b
 			cfg.Tool, sess = br, br.Session
 			cfg.OnAssetError = reportTo(br, cfg.OnAssetError)
 			for _, err := range godErrs {
@@ -251,8 +264,11 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		}
 	}
 	e := game.New(cfg)
-	if stage == StagePrefab && g.Prefab != nil {
-		g.Prefab(e)
+	if stage == StagePrefab {
+		if g.Prefab != nil {
+			g.Prefab(e)
+		}
+		installStageScripts(e, br)
 	}
 	if stage != StagePrefab {
 		if g.Setup != nil {
@@ -274,6 +290,23 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		}
 	}
 	return e, sess, nil
+}
+
+// installStageScripts gives the prefab stage the script runtime and the
+// behaviors runner in StageSimulate, so a prefab's behaviors run in Play,
+// unless Game.Prefab installed a runtime itself (then the game runs its
+// behaviors where it wants them). The runtime uses the default
+// script.Config; with a bridge, script errors go to the host.
+func installStageScripts(e *game.Engine, br *bridge.Bridge) {
+	if script.Of(e.World()) != nil {
+		return
+	}
+	var cfg script.Config
+	if br != nil {
+		cfg.OnError = br.ReportError
+	}
+	script.Install(e, cfg)
+	e.AddRunner(game.StageSimulate, "behaviors", script.Behaviors())
 }
 
 // registerGOD registers the components of the page's GOD files, as data

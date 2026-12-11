@@ -27,6 +27,7 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/script"
 	"github.com/weakpixel/engine/tilemap"
 )
 
@@ -57,9 +58,10 @@ type Config struct {
 }
 
 // Stage configures a session as a prefab stage: an empty scene to edit one
-// document in. The viewport draws a grid and the origin, and the game
-// cannot be played or stepped (the host starts no game systems in it
-// either). Pick the stage's background with game.Config.Background.
+// document in. The viewport draws a grid and the origin. Play, Pause, Step
+// and Stop work as in a level, except that the editor camera stays (a
+// stage has no game camera) and its view can still be panned and zoomed in
+// Play. Pick the stage's background with game.Config.Background.
 type Stage struct {
 	// Grid is the grid step in world units; 0 draws no grid.
 	Grid float32
@@ -219,6 +221,10 @@ type Session struct {
 	hideColliders bool
 	// still freezes the game's animations outside Play (SetAnimate).
 	still bool
+	// noScripts turns script execution off (SetScripts); scripts is the
+	// runtime it was last applied to.
+	noScripts bool
+	scripts   *script.Runtime
 	// gizmoScale is the size of the gizmos (SetGizmoScale); 0 is 1.
 	gizmoScale float32
 	// alpha caches the visible bounds of sprite frames for picking.

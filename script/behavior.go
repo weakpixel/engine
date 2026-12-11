@@ -41,6 +41,8 @@ import (
 // Run loads it again with fresh top-level vars and rebuilds each entity's
 // parameters; Spawn does not run again, and bags keep their data.
 //
+// [Runtime.SetEnabled] turns every such runner off and on.
+//
 // Runtime errors go to Config.OnError with the script position and the
 // entity; the entity runs again next tick. Bad parameters and overrides go
 // to game.Config.OnAssetError. Init panics with "script: Install was not
@@ -103,9 +105,14 @@ func (r *behaviorRunner) Init(ctx *game.Context) {
 	r.impact = system.NewEventReader[physics.Impact](ctx.World)
 }
 
-// Run dispatches the events, then calls Update, then Despawn.
+// Run dispatches the events, then calls Update, then Despawn. With the
+// runtime disabled (Runtime.SetEnabled) it only drops the tick's events.
 func (r *behaviorRunner) Run(ctx *game.Context) {
 	if r.rt == nil {
+		return
+	}
+	if r.rt.disabled {
+		r.dropEvents()
 		return
 	}
 	r.events(ctx)
@@ -140,6 +147,19 @@ func (r *behaviorRunner) events(ctx *game.Context) {
 	}
 	for ev := range r.impact.Read() {
 		r.handle(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.impact })
+	}
+}
+
+// dropEvents reads the tick's events without handling them, so that
+// turning scripts on again does not deliver stale ones.
+func (r *behaviorRunner) dropEvents() {
+	for range r.enter.Read() {
+	}
+	for range r.stay.Read() {
+	}
+	for range r.exit.Read() {
+	}
+	for range r.impact.Read() {
 	}
 }
 

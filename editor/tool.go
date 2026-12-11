@@ -11,6 +11,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/script"
 )
 
 // Init implements [game.Tool]: it attaches the session to e.
@@ -38,6 +39,11 @@ func (p *sharedSource) Poll(f *input.Frame, ch *input.DeviceChanges) {
 	ch.Connected = append(ch.Connected, held.Connected...)
 	ch.Disconnected = append(ch.Disconnected, held.Disconnected...)
 	held.Connected, held.Disconnected = held.Connected[:0], held.Disconnected[:0]
+	if p.s.play && p.s.cfg.Stage != nil {
+		// A stage's Play keeps the editor's view navigation; the game sees
+		// the device as it is.
+		p.s.navigatePlay(f)
+	}
 	p.s.mergeInjected(f, ch)
 }
 
@@ -48,11 +54,18 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 	if s.pace != nil {
 		s.pace.begin()
 	}
+	s.syncScripts()
 	// The tool clock stops what moves on its own: in edit mode with
 	// Animate off, and while Play is paused.
 	e.ToolTime().Paused = s.still && !s.play || s.play && s.paused
 	if s.play {
 		s.paceTick(false)
+		if s.cfg.Stage != nil && s.paused && s.src != nil {
+			// A paused Play skips the engine's input stage: poll the device
+			// here, as in edit mode, so the view still pans and zooms.
+			s.src.Poll(&s.frame, &s.devs)
+			s.navigatePlay(&s.frame)
+		}
 		if !s.paused {
 			return game.TickRun
 		}
@@ -109,10 +122,10 @@ func (s *Session) Playing() bool { return s.play }
 func (s *Session) Paused() bool { return s.paused }
 
 // Step makes the next tick run the game once while it is paused: in edit
-// mode, or in Play paused by [Session.Pause]. In Play that runs, and in a
-// [Stage], it does nothing.
+// mode, or in Play paused by [Session.Pause]. In Play that runs it does
+// nothing.
 func (s *Session) Step() {
-	if (!s.play || s.paused) && s.cfg.Stage == nil {
+	if !s.play || s.paused {
 		s.stepping = true
 	}
 }
@@ -132,10 +145,13 @@ func (s *Session) Pause(on bool) {
 
 // Play runs the game from the edited state: the game camera comes back and
 // the game gets the input. [Session.Stop] returns to the state before Play.
-// It emits [Mode]. Playing twice is a no-op, and so is playing in a
-// [Stage].
+// It emits [Mode]. Playing twice is a no-op.
+//
+// A [Stage] has no game camera: Play keeps the editor camera, and the
+// middle button, Space with the left button and the wheel still pan and
+// zoom it (selection, gizmos and drags stay off, as in a level's Play).
 func (s *Session) Play() {
-	if s.play || s.e == nil || s.cfg.Stage != nil {
+	if s.play || s.e == nil {
 		return
 	}
 	s.endDrag()
@@ -144,10 +160,14 @@ func (s *Session) Play() {
 	for en := range w.Query().Each() {
 		s.playEntities[en] = true
 	}
-	s.editCamera = *s.e.Camera()
-	if s.editCamSet {
-		*s.e.Camera() = s.gameCamera
+	if s.cfg.Stage == nil {
+		s.editCamera = *s.e.Camera()
+		if s.editCamSet {
+			*s.e.Camera() = s.gameCamera
+		}
 	}
+	// The view navigation of a stage's Play starts from the buttons up.
+	s.mouse.buttons = 0
 	s.play, s.paused, s.stepping = true, false, false
 	s.emit(Mode{Play: true})
 }
@@ -155,8 +175,8 @@ func (s *Session) Play() {
 // Stop ends Play (paused or not): entities created during Play are deleted, the level's
 // objects are restored from the document (every component, and objects the
 // game deleted come back), the selection is kept by id, every tween is
-// cleared, Config.OnReset is called and the editor camera returns. It emits [Mode]. Stopping in edit
-// mode is a no-op.
+// cleared, Config.OnReset is called and the editor camera returns (a
+// [Stage] kept it). It emits [Mode]. Stopping in edit mode is a no-op.
 func (s *Session) Stop() {
 	if !s.play {
 		return
@@ -193,8 +213,11 @@ func (s *Session) Stop() {
 	if s.cfg.OnReset != nil {
 		s.cfg.OnReset(s.e)
 	}
-	s.gameCamera = *s.e.Camera()
-	*s.e.Camera() = s.editCamera
+	if s.cfg.Stage == nil {
+		s.gameCamera = *s.e.Camera()
+		*s.e.Camera() = s.editCamera
+	}
+	s.mouse.buttons = 0
 	s.play, s.paused, s.stepping = false, false, false
 	s.injected = injection{}
 	s.emit(Mode{Play: false})
@@ -323,7 +346,8 @@ func (s *Session) camState() camState {
 // SetCamera puts the editor camera at pos with zoom, for a shell restoring
 // the view it saved from a [Camera] event after a rebuild. The level is not
 // framed when it opens afterwards, and nothing is reported back for it. A
-// zoom of 0 or less means 1. In Play it takes effect when Play stops.
+// zoom of 0 or less means 1. In a level's Play it takes effect when Play
+// stops; a [Stage] keeps its camera in Play, so it takes effect at once.
 func (s *Session) SetCamera(pos gfx.Vec2, zoom float32) {
 	if s.e == nil {
 		return
@@ -332,7 +356,7 @@ func (s *Session) SetCamera(pos gfx.Vec2, zoom float32) {
 		zoom = 1
 	}
 	s.camPinned, s.frameLevel = true, false
-	if s.play {
+	if s.play && s.cfg.Stage == nil {
 		s.editCamera.Pos, s.editCamera.Zoom = pos, zoom
 		s.editCamera.Jump()
 		return
@@ -356,7 +380,7 @@ func (s *Session) SetSnap(grid float32) { s.snap = max(grid, 0) }
 func (s *Session) Snap() float32 { return s.snap }
 
 // Camera returns the camera the viewport shows: the editor camera in edit
-// mode, the game's in Play.
+// mode and in a [Stage], the game's in a level's Play.
 func (s *Session) Camera() *render.Camera { return s.e.Camera() }
 
 // SetColliders turns the collider outlines drawn in edit mode on (the
@@ -377,6 +401,32 @@ func (s *Session) SetAnimate(on bool) { s.still = !on }
 
 // Animate reports what [Session.SetAnimate] set last.
 func (s *Session) Animate() bool { return !s.still }
+
+// SetScripts turns script execution on (the default) or off, in Play and
+// Step, in a level and in a [Stage]: the session passes it to the world's
+// script runtime ([script.Runtime.SetEnabled]) now and to a runtime
+// installed later, at its next tick. Without a runtime it does nothing. It
+// may change during Play: scripts stop or resume at the next tick.
+func (s *Session) SetScripts(on bool) {
+	s.noScripts = !on
+	if s.scripts != nil {
+		s.scripts.SetEnabled(on)
+	}
+}
+
+// Scripts reports what [Session.SetScripts] set last.
+func (s *Session) Scripts() bool { return !s.noScripts }
+
+// syncScripts applies the script switch to a runtime installed since the
+// last tick.
+func (s *Session) syncScripts() {
+	if rt := script.Of(s.e.World()); rt != s.scripts {
+		s.scripts = rt
+		if rt != nil {
+			rt.SetEnabled(!s.noScripts)
+		}
+	}
+}
 
 // DrawFinal implements [game.Tool]: it draws the [Stage] grid and, in edit
 // mode, the collider outlines, the markers of objects without art, the
