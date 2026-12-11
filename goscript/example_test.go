@@ -68,7 +68,8 @@ func Example() {
 		return nil
 	})
 
-	src := `
+	src := `package body
+
 type Body struct { Pos, Vel Point }
 
 func step(b *Body) { b.Pos = b.Pos + b.Vel }

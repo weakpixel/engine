@@ -1,3 +1,5 @@
+package t
+
 // Type annotations: checked at function entry, on typed vars and struct
 // fields; an int converts to a float slot.
 type Enemy struct {

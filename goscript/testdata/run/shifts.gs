@@ -1,3 +1,5 @@
+package t
+
 // Shifts and bit operations behave like Go's on int64.
 func main() {
 	one, n := 1, -8

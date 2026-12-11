@@ -23,7 +23,7 @@ func f(x) {
 	}
 }
 `
-	prog, err := Compile("t.gs", []byte(src), testEnv)
+	prog, err := Compile("t.gs", script("t.gs", src), testEnv)
 	if err != nil {
 		t.Fatal(err)
 	}

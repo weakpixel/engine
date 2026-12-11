@@ -1,3 +1,5 @@
+package t
+
 // Labeled break and continue across nested loops and switches.
 func main() {
 	count := 0

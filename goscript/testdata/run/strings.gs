@@ -1,3 +1,5 @@
+package t
+
 // Constant strings: concatenation folds, comparison, len.
 const greeting = "hello, " + "world"
 

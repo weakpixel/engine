@@ -1,3 +1,5 @@
+package t
+
 // Script structs: literals, fields with zero values, methods with pointer
 // and value receivers, references, nesting.
 type Point struct {

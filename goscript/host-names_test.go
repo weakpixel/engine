@@ -243,7 +243,7 @@ func TestDottedGlobal(t *testing.T) {
 		c.Return(Float(2 * f))
 		return err
 	})
-	prog, err := Compile("t.gs", []byte("func f() { return consts.Twice(consts.Pi) }"), env)
+	prog, err := Compile("t.gs", script("t.gs", "func f() { return consts.Twice(consts.Pi) }"), env)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestDottedGlobal(t *testing.T) {
 	if f, _ := res[0].Number(); f != 7 {
 		t.Fatalf("got %v, want 7", res[0])
 	}
-	if _, err := Compile("t.gs", []byte("func f() { consts.Pi = 1 }"), env); err == nil {
+	if _, err := Compile("t.gs", script("t.gs", "func f() { consts.Pi = 1 }"), env); err == nil {
 		t.Fatal("assigning a dotted global compiled")
 	}
 }
@@ -300,7 +300,7 @@ func TestNestedNamespaces(t *testing.T) {
 		return nil
 	})
 	env.Func("root.F", func(c *Call) error { c.Return(Int(7)); return nil })
-	prog, err := Compile("t.gs", []byte(`func f() { return root.grp.Name(root.grp.T), root.grp.Pi, root.F() }`), env)
+	prog, err := Compile("t.gs", script("t.gs", `func f() { return root.grp.Name(root.grp.T), root.grp.Pi, root.F() }`), env)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestNestedNamespaces(t *testing.T) {
 		{"var root = 1", "root redeclares a host function, type, global or namespace"},
 	}
 	for _, tt := range errs {
-		_, err := Compile("t.gs", []byte(tt.src), env)
+		_, err := Compile("t.gs", script("t.gs", tt.src), env)
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: error %v, want %q", tt.src, err, tt.want)
 		}

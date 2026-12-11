@@ -123,7 +123,7 @@ func TestCompileErrorsCollected(t *testing.T) {
 		"func f() { go f(); defer f() }":             {"go statements", "defer"},
 		"func g() { return x + y }\nconst c = 1 / 0": {"undefined: x", "undefined: y", "division by zero"},
 	} {
-		_, err := Compile("t.gs", []byte(src), testEnv)
+		_, err := Compile("t.gs", script("t.gs", src), testEnv)
 		if err == nil {
 			t.Fatalf("%s: no error", src)
 		}
@@ -133,7 +133,7 @@ func TestCompileErrorsCollected(t *testing.T) {
 			}
 		}
 	}
-	_, err := Compile("t.gs", []byte("func f() { go f() }"), testEnv)
+	_, err := Compile("t.gs", script("t.gs", "func f() { go f() }"), testEnv)
 	var e *Error
 	if !errors.As(err, &e) || e.Pos.Filename != "t.gs" {
 		t.Errorf("errors.As(*Error) = %v, %+v", e, e)
@@ -150,10 +150,9 @@ func TestCompileErrorDeduplicated(t *testing.T) {
 }
 
 func TestCompileNameWithColon(t *testing.T) {
-	// A colon in the name would break the //line directive; it is
-	// replaced so positions still work.
-	_, err := Compile("c:/x.gs", []byte("func f() { return y }"), testEnv)
-	if err == nil || !strings.Contains(err.Error(), "c_/x.gs:1:19") {
+	// The name is used as given: no //line directive rewrites it.
+	_, err := Compile("c:/x.gs", []byte("package t\nfunc f() { return y }"), testEnv)
+	if err == nil || !strings.Contains(err.Error(), "c:/x.gs:2:19") {
 		t.Fatalf("error = %v", err)
 	}
 }

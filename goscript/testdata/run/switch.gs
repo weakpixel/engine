@@ -1,3 +1,5 @@
+package t
+
 // switch: tags, lists, a default anywhere, tagless conditions, break.
 func kind(n) {
 	switch {

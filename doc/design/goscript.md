@@ -12,7 +12,7 @@ Scripts import nothing; the host decides what a script can reach by registering 
 
 ## The language
 
-A script file is valid Go syntax without a package clause and without imports.
+A script file is a valid Go file without imports; its package clause names the file for the host ([Program.Package](../../goscript/compile.go), the engine's kinds are in [scripting.md](scripting.md)).
 It holds top-level `var`, `const`, `type T struct` and `func` declarations (methods included), and any number of `func init()`.
 Parameters and variables need no types; a type, where given, is an annotation that is checked at run time (see below).
 
@@ -20,7 +20,7 @@ Decisions:
 
 - **The front end is Go's own.**
   `go/parser` parses the file, so a script must be valid Go, editors and `gofmt` work on it, and positions come for free.
-  The loader prepends `package script` and a `//line name:1:1` directive, so every position, in compile and runtime errors, points into the file as the author wrote it.
+  The file is parsed as written, package clause included, so every position, in compile and runtime errors, points into the file as the author wrote it; a file without the clause gets its own error instead of the parser's.
 - **A syntax check runs before compiling.**
   `checkSyntax` walks the AST and rejects every construct goscript does not support (imports, types other than top-level structs, interfaces, embedding, generics, `go`, `defer`, channels, type switches, `goto`, `fallthrough`, arrays, maps, 3-index slices, `&` on anything but a composite literal), with a message for each.
   When it reports anything, compiling is skipped, so each problem is reported once.

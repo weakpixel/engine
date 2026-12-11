@@ -1,3 +1,5 @@
+package t
+
 // Constant folding, RK operands, fast paths and short circuits.
 const scale = 2.5
 

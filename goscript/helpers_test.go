@@ -20,11 +20,18 @@ func mustPanic(t *testing.T, want string, f func()) {
 	f()
 }
 
+// script returns src as a complete script file named name: a package
+// clause and a //line directive in front, so positions in errors are those
+// of src as written, as before scripts needed the clause.
+func script(name, src string) []byte {
+	return []byte("package t\n//line " + name + ":1:1\n" + src)
+}
+
 // load compiles src as t.gs and loads it into a new VM writing print
 // output to out (nil: discard).
 func load(t *testing.T, src string, out *strings.Builder) *Module {
 	t.Helper()
-	prog, err := Compile("t.gs", []byte(src), testEnv)
+	prog, err := Compile("t.gs", script("t.gs", src), testEnv)
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
@@ -67,7 +74,7 @@ func formatValues(vs []Value) string {
 
 // compileErr compiles src and returns its error text ("" on success).
 func compileErr(src string) string {
-	_, err := Compile("t.gs", []byte(src), testEnv)
+	_, err := Compile("t.gs", script("t.gs", src), testEnv)
 	if err == nil {
 		return ""
 	}

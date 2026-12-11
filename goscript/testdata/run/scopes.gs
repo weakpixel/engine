@@ -1,3 +1,5 @@
+package t
+
 // Block scopes, shadowing, := with existing names, consts and iota.
 const (
 	red = iota

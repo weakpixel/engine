@@ -1,60 +1,60 @@
 func init params=0 registers=0
    0 RETURN    R0 n=0               ; 0:0
 func assign params=2 registers=6
-   0 MOVE      R2 R1                ; 3:9
-   1 MOVE      R3 R0                ; 3:12
-   2 MOVE      R0 R2                ; 3:12
-   3 MOVE      R1 R3                ; 3:12
-   4 ADD       R0 R0 R1             ; 4:4
-   5 ADD       R1 R1 K(1)           ; 5:3
-   6 MUL       R2 R0 R1             ; 6:9
-   7 LOADK     R3 K(1)              ; 7:13
-   8 LOADK     R4 K(2)              ; 7:16
-   9 MOVE      R5 R3                ; 8:6
-  10 ADD       R5 R2 R4             ; 9:11
-  11 RETURN    R5 n=1               ; 9:2
-  12 RETURN    R0 n=0               ; 10:1
+   0 MOVE      R2 R1                ; 5:9
+   1 MOVE      R3 R0                ; 5:12
+   2 MOVE      R0 R2                ; 5:12
+   3 MOVE      R1 R3                ; 5:12
+   4 ADD       R0 R0 R1             ; 6:4
+   5 ADD       R1 R1 K(1)           ; 7:3
+   6 MUL       R2 R0 R1             ; 8:9
+   7 LOADK     R3 K(1)              ; 9:13
+   8 LOADK     R4 K(2)              ; 9:16
+   9 MOVE      R5 R3                ; 10:6
+  10 ADD       R5 R2 R4             ; 11:11
+  11 RETURN    R5 n=1               ; 11:2
+  12 RETURN    R0 n=0               ; 12:1
 func loops params=1 registers=7
-   0 LOADK     R1 K(0)              ; 13:7
-   1 LOADK     R2 K(0)              ; 14:11
-   2 LT        R3 R2 R0             ; 14:16
-   3 JMPIFNOT  R3 -> 11             ; 14:14
-   4 MOD       R4 R2 K(2)           ; 15:7
-   5 EQ        R3 R4 K(0)           ; 15:10
-   6 JMPIFNOT  R3 -> 8              ; 15:6
-   7 JMP       -> 9                 ; 16:4
-   8 ADD       R1 R1 R2             ; 18:5
-   9 ADD       R2 R2 K(1)           ; 14:22
-  10 JMP       -> 2                 ; 14:22
-  11 MOVE      R2 R0                ; 20:17
-  12 RANGEINIT R2                   ; 20:2
-  13 JMP       -> 15                ; 20:2
-  14 SUB       R1 R1 R5             ; 21:5
-  15 RANGELOOP R2 -> 14             ; 20:2
-  16 LOADK     R2 K(3)              ; 25:13
-  17 RANGEINIT R2                   ; 25:3
-  18 JMP       -> 20                ; 25:3
-  19 JMP       -> 22                ; 26:4
-  20 RANGELOOP R2 -> 19             ; 25:3
-  21 JMP       -> 16                ; 25:3
-  22 RETURN    R1 n=1               ; 29:2
-  23 RETURN    R0 n=0               ; 30:1
+   0 LOADK     R1 K(0)              ; 15:7
+   1 LOADK     R2 K(0)              ; 16:11
+   2 LT        R3 R2 R0             ; 16:16
+   3 JMPIFNOT  R3 -> 11             ; 16:14
+   4 MOD       R4 R2 K(2)           ; 17:7
+   5 EQ        R3 R4 K(0)           ; 17:10
+   6 JMPIFNOT  R3 -> 8              ; 17:6
+   7 JMP       -> 9                 ; 18:4
+   8 ADD       R1 R1 R2             ; 20:5
+   9 ADD       R2 R2 K(1)           ; 16:22
+  10 JMP       -> 2                 ; 16:22
+  11 MOVE      R2 R0                ; 22:17
+  12 RANGEINIT R2                   ; 22:2
+  13 JMP       -> 15                ; 22:2
+  14 SUB       R1 R1 R5             ; 23:5
+  15 RANGELOOP R2 -> 14             ; 22:2
+  16 LOADK     R2 K(3)              ; 27:13
+  17 RANGEINIT R2                   ; 27:3
+  18 JMP       -> 20                ; 27:3
+  19 JMP       -> 22                ; 28:4
+  20 RANGELOOP R2 -> 19             ; 27:3
+  21 JMP       -> 16                ; 27:3
+  22 RETURN    R1 n=1               ; 31:2
+  23 RETURN    R0 n=0               ; 32:1
 func choose params=1 registers=3
-   0 MOVE      R1 R0                ; 33:9
-   1 EQ        R2 R1 K(1)           ; 34:7
-   2 JMPIF     R2 -> 8              ; 34:7
-   3 EQ        R2 R1 K(2)           ; 34:10
-   4 JMPIF     R2 -> 8              ; 34:10
-   5 EQ        R2 R1 K(3)           ; 36:7
-   6 JMPIF     R2 -> 11             ; 36:7
-   7 JMP       -> 14                ; 36:7
-   8 LOADK     R2 K("low")          ; 35:10
-   9 RETURN    R2 n=1               ; 35:3
-  10 JMP       -> 17                ; 35:3
-  11 LOADK     R2 K("three")        ; 37:10
-  12 RETURN    R2 n=1               ; 37:3
-  13 JMP       -> 17                ; 37:3
-  14 LOADK     R2 K("other")        ; 39:10
-  15 RETURN    R2 n=1               ; 39:3
-  16 JMP       -> 17                ; 39:3
-  17 RETURN    R0 n=0               ; 41:1
+   0 MOVE      R1 R0                ; 35:9
+   1 EQ        R2 R1 K(1)           ; 36:7
+   2 JMPIF     R2 -> 8              ; 36:7
+   3 EQ        R2 R1 K(2)           ; 36:10
+   4 JMPIF     R2 -> 8              ; 36:10
+   5 EQ        R2 R1 K(3)           ; 38:7
+   6 JMPIF     R2 -> 11             ; 38:7
+   7 JMP       -> 14                ; 38:7
+   8 LOADK     R2 K("low")          ; 37:10
+   9 RETURN    R2 n=1               ; 37:3
+  10 JMP       -> 17                ; 37:3
+  11 LOADK     R2 K("three")        ; 39:10
+  12 RETURN    R2 n=1               ; 39:3
+  13 JMP       -> 17                ; 39:3
+  14 LOADK     R2 K("other")        ; 41:10
+  15 RETURN    R2 n=1               ; 41:3
+  16 JMP       -> 17                ; 41:3
+  17 RETURN    R0 n=0               ; 43:1

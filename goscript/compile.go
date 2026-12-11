@@ -10,7 +10,9 @@ import (
 // Program is a compiled script. It is immutable and may be loaded into any
 // number of VMs ([VM.Load]); each load gets its own globals.
 type Program struct {
-	name    string
+	name string
+	// pkg is the name of the file's package clause.
+	pkg     string
 	globals []string // name of each global slot ("_" for blank vars)
 	// funcs[i] is the proto of global i when it is a func declaration,
 	// nil for vars.
@@ -42,6 +44,11 @@ type hostTable struct {
 
 // Name returns the script name given to [Compile].
 func (p *Program) Name() string { return p.name }
+
+// Package returns the name in the script's package clause. goscript gives
+// it no meaning; a host uses it to tell what a file is (the engine: a
+// library's name, "behavior" or "system").
+func (p *Program) Package() string { return p.pkg }
 
 // compiler holds what the functions of one script share.
 type compiler struct {
@@ -100,7 +107,7 @@ func Compile(name string, src []byte, env *Env) (*Program, error) {
 		fset:   fset,
 		file:   name,
 		module: newScope(nil),
-		prog:   &Program{name: name, byName: map[string]int{}, env: env, nameIDs: map[string]int{}},
+		prog:   &Program{name: name, pkg: file.Name.Name, byName: map[string]int{}, env: env, nameIDs: map[string]int{}},
 		env:    env,
 
 		fieldNames:  map[string]bool{},

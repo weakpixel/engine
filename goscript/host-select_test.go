@@ -58,7 +58,7 @@ func TestTypeSelectAndSelect(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			prog, err := Compile("t.gs", []byte("func f() {\n"+tt.body+"\n}"), env)
+			prog, err := Compile("t.gs", script("t.gs", "func f() {\n"+tt.body+"\n}"), env)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -89,7 +89,7 @@ func TestTypeSelectCompileErrors(t *testing.T) {
 		{"func f() { return geo.Plain.A }", "type geo.Plain has no field A"},
 	}
 	for _, tt := range tests {
-		_, err := Compile("t.gs", []byte(tt.src), env)
+		_, err := Compile("t.gs", script("t.gs", tt.src), env)
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: error %v, want %q", tt.src, err, tt.want)
 		}

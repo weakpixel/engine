@@ -135,7 +135,7 @@ func area(p P) { return p.X * p.Y }
 }
 
 func TestBudget(t *testing.T) {
-	prog, err := Compile("t.gs", []byte(`
+	prog, err := Compile("t.gs", script("t.gs", `
 func spin() { for {} }
 func calls(n) { if n == 0 { return 0 }; return calls(n-1) }
 func loop(n) { s := 0; for i := range n { s += i }; return s }

@@ -1,3 +1,5 @@
+package t
+
 // Variadic functions collect extra arguments in a list; f(l...) spreads.
 func sum(xs ...int) {
 	s := 0

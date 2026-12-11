@@ -1,3 +1,5 @@
+package t
+
 // Recursion, mutual recursion and multiple results.
 func fib(n) {
 	if n < 2 {
