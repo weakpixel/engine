@@ -42,6 +42,9 @@ type System struct {
 	// owner, which is never a live entity.
 	pools []*pool
 	free  []int
+	// finished collects the emitters with DespawnOnDone that finished this
+	// tick; reused, so Run stays free of allocations.
+	finished []ecs.Entity
 }
 
 // NewSystem returns the system for w. effects resolves the components'
@@ -60,6 +63,7 @@ func NewSystem(w *ecs.World, effects EffectStore) *System {
 // emitter's time would stay at 0 and burst every tick. A pending [Seek] in
 // the world replaces the tick with the seek.
 func (s *System) Run(ctx *system.Context) {
+	s.finished = s.finished[:0] // a seek finds finished emitters too; they wait for a normal tick
 	if sk := ecs.GetResourceOrNil[Seek](ctx.World); sk != nil && sk.pending {
 		sk.pending = false
 		s.seekTo(sk.Sec, float32(unscaledDelta(ctx).Seconds()))
@@ -67,6 +71,11 @@ func (s *System) Run(ctx *system.Context) {
 	}
 	dt, realDt := float32(ctx.Time.Delta.Seconds()), float32(unscaledDelta(ctx).Seconds())
 	s.advance(dt, realDt, false)
+	for _, e := range s.finished {
+		if ctx.Commands != nil {
+			ctx.Commands.Despawn(e)
+		}
+	}
 }
 
 // unscaledDelta is the real tick: gfx.Time.Unscaled, or the context's delta
@@ -132,6 +141,9 @@ func (s *System) play(ent ecs.Entity, t *gfx.Transform, c *gfx.ParticleEmitter, 
 	c.Time = p.lanes[0].time
 	c.Live = uint16(min(live, math.MaxUint16))
 	c.Done = done
+	if done && c.DespawnOnDone {
+		s.finished = append(s.finished, ent)
+	}
 }
 
 // seekTo restarts every emitter and simulates sec seconds in steps of the

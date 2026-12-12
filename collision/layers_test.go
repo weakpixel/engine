@@ -65,6 +65,32 @@ func TestNameLayers(t *testing.T) {
 	})
 }
 
+func TestLayerNamed(t *testing.T) {
+	t.Cleanup(func() { layerNames.Store(nil) })
+	if _, ok := LayerNamed("wall"); ok {
+		t.Fatal("LayerNamed found a name before NameLayers")
+	}
+	NameLayers(map[Layers]string{Layer(1): "player", Layer(4): "wall"})
+	tests := []struct {
+		name string
+		want Layers
+		ok   bool
+	}{
+		{"wall", Layer(4), true},
+		{"player", Layer(1), true},
+		{"enemy", NoLayers, false},
+		{"", NoLayers, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := LayerNamed(tt.name)
+			if got != tt.want || ok != tt.ok {
+				t.Errorf("LayerNamed(%q) = %v, %v; want %v, %v", tt.name, got, ok, tt.want, tt.ok)
+			}
+		})
+	}
+}
+
 func TestColliderDetects(t *testing.T) {
 	player, pickup := Layer(1), Layer(3)
 	hero := Collider{Layer: player, Mask: LayersOf(pickup)}

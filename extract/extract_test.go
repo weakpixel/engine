@@ -302,6 +302,44 @@ func TestDebugExtractColliders(t *testing.T) {
 	}
 }
 
+// TestDebugExtractDrawn: shapes queued on gfx.DebugDraw draw once, on the
+// debug layer, and are cleared; nothing is queued while the resource is off.
+func TestDebugExtractDrawn(t *testing.T) {
+	s := newScene(t)
+	d := &gfx.DebugDraw{}
+	ecs.SetResource(s.w, d)
+	d.Line(gfx.Vec2{X: 1, Y: 2}, gfx.Vec2{X: 4, Y: 6}, gfx.White) // off: dropped
+	if len(d.Shapes) != 0 {
+		t.Fatalf("an off DebugDraw kept %d shapes", len(d.Shapes))
+	}
+	d.On = true
+	d.Line(gfx.Vec2{X: 1, Y: 2}, gfx.Vec2{X: 4, Y: 6}, gfx.White)
+	d.Rect(gfx.Rect{Min: gfx.Vec2{X: 10, Y: 10}, Max: gfx.Vec2{X: 14, Y: 12}}, gfx.White)
+	d.Circle(gfx.Vec2{X: -5}, 3, gfx.White)
+	s.tick()
+
+	byKind := map[render.Kind]render.Item{}
+	for i := range s.queue.Len() {
+		byKind[s.queue.At(i).Kind] = *s.queue.At(i)
+	}
+	if len(byKind) != 3 || len(d.Shapes) != 0 {
+		t.Fatalf("queued %v, left %d shapes; want a line, a rect and a circle, none left", byKind, len(d.Shapes))
+	}
+	if l := byKind[render.KindLine]; l.Pos != (gfx.Vec2{X: 1, Y: 2}) || l.Size != (gfx.Vec2{X: 3, Y: 4}) || l.Layer != extract.DebugLayer {
+		t.Errorf("line item = %+v", l)
+	}
+	if r := byKind[render.KindRect]; r.Pos != (gfx.Vec2{X: 10, Y: 10}) || r.Size != (gfx.Vec2{X: 4, Y: 2}) {
+		t.Errorf("rect item = %+v", r)
+	}
+	if c := byKind[render.KindCircle]; c.Pos != (gfx.Vec2{X: -5}) || c.Size.X != 3 {
+		t.Errorf("circle item = %+v", c)
+	}
+	s.tick()
+	if s.queue.Len() != 0 {
+		t.Fatalf("shapes drawn again in the next tick: %d items", s.queue.Len())
+	}
+}
+
 func TestTickNoAllocs(t *testing.T) {
 	if testing.CoverMode() != "" || raceEnabled {
 		t.Skip("instrumentation allocates")

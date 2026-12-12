@@ -69,6 +69,9 @@ func pushLabel(q *render.Queue, space render.Space, t *gfx.Transform, l *gfx.Lab
 // run placed them (nothing without a collision system), colored by the
 // collider's lowest layer (collision.ColliderColor). Custom shapes draw as
 // their bounds.
+//
+// Last it draws the shapes queued on the World's gfx.DebugDraw resource in
+// this tick, not culled, and clears them.
 type DebugExtract struct {
 	// Margin grows the culling rectangle, in world units.
 	Margin float32
@@ -107,7 +110,24 @@ func (s *DebugExtract) Run(ctx *system.Context) {
 	if o := ecs.GetResourceOrNil[gfx.DebugOutlines](ctx.World); o != nil && o.Outlines != nil {
 		culled += s.outlines(o.Outlines, bounds)
 	}
+	if d := ecs.GetResourceOrNil[gfx.DebugDraw](ctx.World); d != nil {
+		s.drawn(d)
+	}
 	s.res.queue.AddCulled(culled)
+}
+
+// drawn queues the shapes of d and clears it. They are few and short-lived,
+// so they are not culled.
+func (s *DebugExtract) drawn(d *gfx.DebugDraw) {
+	one := gfx.Vec2{X: 1, Y: 1}
+	for _, sh := range d.Shapes {
+		it := render.Item{Kind: shapeKind(sh.Kind), Layer: DebugLayer, Scale: one, Color: sh.Color, Pos: sh.A, Size: sh.B}
+		if sh.Kind == gfx.ShapeLine {
+			it.Size = sh.B.Sub(sh.A) // a line item runs from Pos to Pos+Size
+		}
+		s.res.queue.Push(it)
+	}
+	d.Clear()
 }
 
 // outlines queues the outlines a shape package published as

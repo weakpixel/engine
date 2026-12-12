@@ -282,6 +282,10 @@ type ParticleEmitter struct {
 	Layer int16
 	// Stop stops spawning; live particles finish their life.
 	Stop bool
+	// DespawnOnDone deletes the entity once Done is set, for one-shot
+	// effects (a hit spark, a dust puff) spawned as entities of their own.
+	// The particles System queues the deletion on its context's Commands.
+	DespawnOnDone bool
 	// Seed seeds the random numbers. Zero derives it from the entity.
 	Seed uint32
 

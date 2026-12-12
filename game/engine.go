@@ -96,6 +96,9 @@ type Engine struct {
 	// (scene-owner.go).
 	owners   sceneOwners
 	sceneOps []sceneOp
+	// named holds the scenes added with AddScene, by name
+	// (scene-registry.go).
+	named    map[string]*Scene
 	active   [numStages][]*sceneRunner
 	editing  [numStages][]*sceneRunner
 	minLayer int16
@@ -204,6 +207,7 @@ func New(cfg Config) *Engine {
 	if e.world == nil {
 		e.world = ecs.NewWorld()
 	}
+	ecs.SetResource(e.world, &gfx.DebugDraw{On: cfg.Debug})
 
 	onErr := cfg.OnAssetError
 	if onErr == nil {
@@ -456,8 +460,14 @@ func (e *Engine) SetBackground(c color.Color) {
 // or what SetBackground set last).
 func (e *Engine) Background() color.Color { return e.cfg.Background }
 
-// SetDebug turns the debug-shape extract (gfx.DebugShape) on or off.
-func (e *Engine) SetDebug(on bool) { e.debug = on }
+// SetDebug turns the debug-shape extract (gfx.DebugShape, gfx.DebugDraw)
+// on or off. The World's gfx.DebugDraw collects shapes only while it is on.
+func (e *Engine) SetDebug(on bool) {
+	e.debug = on
+	d := ecs.GetResource[gfx.DebugDraw](e.world)
+	d.On = on
+	d.Clear()
+}
 
 // Debug reports whether debug shapes are drawn.
 func (e *Engine) Debug() bool { return e.debug }

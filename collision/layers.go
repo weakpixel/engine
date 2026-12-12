@@ -85,6 +85,22 @@ func NameLayers(names map[Layers]string) {
 	layerNames.Store(&next)
 }
 
+// LayerNamed returns the single layer that [NameLayers] named name, and
+// false when no layer has that name. It scans the 32 names, so look a name
+// up once and keep the mask rather than calling it per collider and tick.
+func LayerNamed(name string) (Layers, bool) {
+	cur := layerNames.Load()
+	if cur == nil || name == "" {
+		return NoLayers, false
+	}
+	for i, n := range cur {
+		if n == name {
+			return Layer(i), true
+		}
+	}
+	return NoLayers, false
+}
+
 // bitIndex returns the index of the lowest set bit of a non-zero l.
 func bitIndex(l Layers) int {
 	i := 0
