@@ -44,6 +44,32 @@ type scriptLibrary struct {
 	shapes map[string]reflect.Type
 	// watch follows the files for hot reload; shared by the versions.
 	watch *libraryWatch
+	// deps holds the assets of the constant keys the library passes to
+	// exported functions, like Script.deps; nil when it passes none.
+	deps *asset.Scope
+}
+
+// ready reports whether the assets of the constant keys of the library and
+// of the libraries it imports, transitively, have finished loading, so a
+// system that starts on it finds them loaded (see Script.DepsDone). A
+// library that is not loaded counts as ready: its use fails on its own.
+func (rt *Runtime) libraryReady(path string, depth int) bool {
+	l := rt.libs.get(path)
+	if l == nil || l.state != libraryLoaded {
+		return true
+	}
+	if l.deps != nil && !l.deps.Done() {
+		return false
+	}
+	if depth > 16 { // cycles are errors at load; this only bounds the walk
+		return true
+	}
+	for _, imp := range l.prog.Imports() {
+		if !rt.libraryReady(imp, depth+1) {
+			return false
+		}
+	}
+	return true
 }
 
 // libraryState is where a library is.
@@ -277,13 +303,23 @@ func (rt *Runtime) buildLibrary(l *scriptLibrary, files []goscript.SourceFile) (
 	if err := checkFileKind(files[0].Name, prog.Package()); err != nil {
 		return nil, err
 	}
+	deps, err := rt.scriptDeps(l.path, prog)
+	if err != nil {
+		return nil, err
+	}
 	mod, err := rt.loadModule(prog)
 	if err != nil {
+		if deps != nil {
+			deps.Release()
+		}
 		return nil, err
 	}
 	l.handle.Bind(mod)
 	rt.noteImports(l.path, prog)
-	return &scriptLibrary{path: l.path, files: l.files, handle: l.handle, state: libraryLoaded, prog: prog, shapes: l.shapes, watch: l.watch}, nil
+	if l.deps != nil {
+		l.deps.Release() // the new version holds its own scope, so shared keys stay loaded
+	}
+	return &scriptLibrary{path: l.path, files: l.files, handle: l.handle, state: libraryLoaded, prog: prog, shapes: l.shapes, watch: l.watch, deps: deps}, nil
 }
 
 // fileComponent is a component declaration and the file it is in.
@@ -403,6 +439,9 @@ func (rt *Runtime) unmountLibraries(pkg string) {
 		if strings.HasPrefix(p, prefix) {
 			l.handle.Bind(nil)
 			l.watch.release()
+			if l.deps != nil {
+				l.deps.Release()
+			}
 			rt.libs.byPath[p] = &scriptLibrary{path: p, files: l.files, handle: l.handle, state: libraryUnmounted, shapes: l.shapes}
 		}
 	}

@@ -338,7 +338,7 @@ func TestEditorTestGameLibrary(t *testing.T) {
 		if rt == nil {
 			t.Fatal("no script runtime")
 		}
-		prog, err := goscript.Compile("probe.gs", []byte("package system\nimport \"global/lib/stats\"\nfunc F(e) any { return stats.Tired(e) }\n"), rt.Env())
+		prog, err := goscript.Compile("probe.gs", []byte("package probe\nimport \"global/lib/stats\"\nfunc F(e) any { return stats.Tired(e) }\n"), rt.Env())
 		if err != nil {
 			t.Fatalf("a script cannot import the library: %v", err)
 		}

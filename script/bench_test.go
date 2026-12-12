@@ -19,8 +19,11 @@ import (
 // of a script query loop with two component reads, a vector multiply-add
 // and a component write per entity.
 
-const benchMove = `package system
-func Update(dt) {
+const benchMove = `package move
+
+type Move struct{}
+
+func (m *Move) Update(dt) {
 	for e := range world.Query(comp.Transform, comp.test.Vel) {
 		e.Transform.Pos += e.test.Vel.V * dt
 	}
@@ -28,7 +31,7 @@ func Update(dt) {
 `
 
 func benchWorld(b *testing.B) *testEngine {
-	te := newTestEngine(&testing.T{}, map[string]string{"move.gs": benchMove})
+	te := newTestEngine(&testing.T{}, map[string]string{"global/lib/move/move.gs": benchMove})
 	b.Cleanup(func() { te.e.Close() })
 	for i := range 1000 {
 		te.w.NewEntity(gfx.Transform{Pos: xmath.V(float32(i), 0)}, tVel{V: xmath.V(1, 2)})
@@ -38,7 +41,7 @@ func benchWorld(b *testing.B) *testEngine {
 
 func BenchmarkMove1000(b *testing.B) {
 	te := benchWorld(b)
-	sys := System("move.gs")
+	sys := System("global/lib/move", "Move")
 	ctx := te.ctx()
 	sys.(game.Initializer).Init(ctx)
 	b.ReportAllocs()
@@ -121,8 +124,11 @@ func BenchmarkTweenStart(b *testing.B) {
 func BenchmarkLibraryMove1000(b *testing.B) {
 	files := fstest.MapFS{
 		"global/lib/motion/motion.gs": {Data: []byte("package motion\n// +game:component\ntype Drift struct{ V Vec2 }\n")},
-		"move.gs": {Data: []byte(`package system
-func Update(dt) {
+		"global/lib/move/move.gs": {Data: []byte(`package move
+
+type Move struct{}
+
+func (m *Move) Update(dt) {
 	for e := range world.Query(comp.Transform, comp.Drift) {
 		e.Transform.Pos += e.Drift.V * dt
 	}
@@ -139,7 +145,7 @@ func Update(dt) {
 		d, _ := drift.Decode(json.RawMessage(`{"V":{"X":1,"Y":2}}`))
 		te.w.NewEntity(gfx.Transform{Pos: xmath.V(float32(i), 0)}, d)
 	}
-	sys := System("move.gs")
+	sys := System("global/lib/move", "Move")
 	ctx := te.ctx()
 	sys.(game.Initializer).Init(ctx)
 	b.ReportAllocs()

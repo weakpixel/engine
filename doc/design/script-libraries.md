@@ -40,6 +40,23 @@ The host's `Importer` (`Env.SetImporter`) returns a `Library`, a stable handle p
 - **Shapes do not hot-reload.**
   A component's type is registered with the ECS for the process; a reload that changes the shapes is reported and the old types stay, while the functions still swap.
 
+## Systems in libraries
+
+A script system is a struct type of a library, named by the library's path and the type (`script.System("global/lib/moves", "Movement")`), decided 2026-12-12 to replace `package system` files.
+A library is where a system's helpers, vars and components already live, so a system needs no file kind of its own and a library can hold several of them.
+
+- **The runtime names the type, importers do not.**
+  `Module.NewStruct` and `Module.Method` of goscript find a struct type and its methods by name, so the type need not be exported and exported types across imports stay out of scope.
+- **The runner follows the library handle's module.**
+  A library keeps its `Library` handle across reloads and unmounts, so the runner compares `Library.Module()` with the module its value came from: a different module (a reload, a remount) makes a fresh value and calls `Init` again, and nil (unmounted) stops `Update`.
+  Field values are not kept across a reload.
+- **The runner waits for the library, not the other way round.**
+  A library loads when its package mounts, so a system added before that polls on each `Run`.
+  After 120 ticks without any library of that path it reports once that the library is not loaded; a library that is known but failed, or unmounted, is not reported again.
+- **Libraries load the assets of their constant keys.**
+  Like a behavior, a library passes constant keys to exported functions (`prefab.Spawn("...")`); `buildLibrary` loads them into a scope the library version holds (`scriptDeps`, released on the next version and on unmount), and the system starts only when the library's scope and those of the libraries it imports, transitively, are done.
+- **`package system` stays a reserved clause**, so an old file reports `package system: script systems are struct types in a library` instead of a generic clause error.
+
 ## Hot reload
 
 The runtime loads each library file a second time as a plain asset (`librarySource`) only to learn from the asset server when it changes; the first script runner of a tick polls the versions, which allocates nothing.

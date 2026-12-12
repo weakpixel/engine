@@ -158,3 +158,38 @@ func TestCompileNameWithColon(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+// TestTypeNameClash checks that a struct type named like a host name or
+// another declaration reports the clash instead of panicking, and that a
+// duplicate's fields do not go into the first type.
+func TestTypeNameClash(t *testing.T) {
+	tests := []struct {
+		name, src, want string
+	}{
+		{"host type", "type Counter struct{ n int }", "Counter redeclares a host function, type, global or namespace"},
+		{"host type with a method", "type Counter struct{ n int }\nfunc (c *Counter) Inc() { c.n++ }", "Counter redeclares a host function, type, global or namespace"},
+		{"host function", "type vec struct{ x int }", "vec redeclares a host function, type, global or namespace"},
+		{"host namespace", "type host struct{ x int }", "host redeclares a host function, type, global or namespace"},
+		{"two script types", "type T struct{ a int }\ntype T struct{ a int }", "T redeclared in this block"},
+		{"type and func", "type T struct{ a int }\nfunc T() {}", "T redeclared in this block"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got string
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						t.Fatalf("Compile panicked: %v", r)
+					}
+				}()
+				got = compileErr(tt.src)
+			}()
+			if !strings.Contains(got, tt.want) {
+				t.Fatalf("error = %q, want %q", got, tt.want)
+			}
+			if strings.Contains(got, "redeclared in struct") {
+				t.Errorf("a duplicate type's fields went into the first one: %q", got)
+			}
+		})
+	}
+}

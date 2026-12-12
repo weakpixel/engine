@@ -8,7 +8,6 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/game"
@@ -98,7 +97,7 @@ func TestLibrariesExample(t *testing.T) {
 				}
 			}
 			te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
-			te.e.AddRunner(game.StageSimulate, "smash", System("forest/systems/smash.gs"))
+			te.e.AddRunner(game.StageSimulate, "smash", System("forest/lib/smash", "Smash"))
 			if _, err := te.e.LoadLevel("forest/clearing.level.json"); err != nil {
 				t.Fatal(err)
 			}
@@ -146,13 +145,13 @@ func TestLibraryErrors(t *testing.T) {
 	tests := []struct {
 		name  string
 		files map[string]string
-		// run is the script system to run, "" for none.
+		// run is the behavior to run, "" for none.
 		run  string
 		want []string
 	}{
 		{"key clash", map[string]string{
 			"global/lib/other/other.gs": "package other\n// +game:component\ntype Armor struct{ Value int }\nfunc Ok() any { return 1 }\n",
-			"s.gs":                      "package system\nimport \"global/lib/other\"\nfunc Update(dt) { print(\"ok\", other.Ok()) }\n",
+			"s.gs":                      "package behavior\nimport \"global/lib/other\"\nfunc Update(self, dt) { print(\"ok\", other.Ok()) }\n",
 		}, "s.gs", []string{`global/lib/other/other.gs: component Armor: component "Armor" is already registered with another type (skipped)`}},
 		{"bare component name", map[string]string{
 			"global/lib/bad/bad.gs": "package bad\n// +game:component\ntype Spikes struct{ N int }\nfunc F() any { return Spikes{} }\n",
@@ -168,21 +167,22 @@ func TestLibraryErrors(t *testing.T) {
 			"global/lib/b/b.gs": "package b\nimport \"global/lib/a\"\nfunc F() any { return a.F() }\n",
 		}, "", []string{"import cycle between script libraries: global/lib/a -> global/lib/b -> global/lib/a"}},
 		{"unknown library", map[string]string{
-			"s.gs": "package system\nimport \"global/lib/nope\"\nfunc Update(dt) { nope.F() }\n",
+			"s.gs": "package behavior\nimport \"global/lib/nope\"\nfunc Update(self, dt) { nope.F() }\n",
 		}, "s.gs", []string{`could not import "global/lib/nope"`, "no such script library is loaded"}},
 		{"not a library path", map[string]string{
-			"s.gs": "package system\nimport \"global/combat\"\nfunc Update(dt) { combat.F() }\n",
+			"s.gs": "package behavior\nimport \"global/combat\"\nfunc Update(self, dt) { combat.F() }\n",
 		}, "s.gs", []string{`could not import "global/combat"`, "an import names a library folder"}},
 		{"component outside a library", map[string]string{
-			"s.gs": "package system\n// +game:component\ntype Spikes struct{ N int }\nfunc Update(dt) {}\n",
+			"s.gs": "package behavior\n// +game:component\ntype Spikes struct{ N int }\nfunc Update(self, dt) {}\n",
 		}, "s.gs", []string{"s.gs: components are declared in script libraries: move Spikes to a library in <package>/lib/<name>/"}},
-		{"library as a system", nil, "global/lib/loot/loot.gs", []string{"global/lib/loot/loot.gs is a script library, not a behavior or system"}},
+		{"library as a behavior", nil, "global/lib/loot/loot.gs", []string{"global/lib/loot/loot.gs is a script library, not a behavior"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			te := newLibraryEngine(t, libraryFS(t, tt.files), fromRoot)
 			if tt.run != "" {
-				te.e.AddRunner(game.StageSimulate, "s", System(tt.run))
+				te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
+				te.behaviorEntity(tt.run, nil)
 			}
 			gametest.StepUntil(t, te.e, 30, "an error", func() bool { return len(te.errors) > 0 })
 			var all []string
@@ -252,13 +252,14 @@ func TestLibraryReload(t *testing.T) {
 	te := newLibraryEngine(t, fstest.MapFS{
 		"global/lib/counter/counter.gs": {Data: []byte(v1)},
 		"global/lib/twice/twice.gs":     {Data: []byte("package twice\nimport \"global/lib/counter\"\nfunc Step() any { return counter.Step * 2 }\n")},
-		"s.gs":                          {Data: []byte("package system\nimport \"global/lib/counter\"\nfunc Update(dt) { print(\"next\", counter.Next(), counter.Step) }\n")},
+		"global/lib/probe/probe.gs":     {Data: []byte("package probe\nimport \"global/lib/counter\"\ntype Probe struct{}\nfunc (p *Probe) Update(dt) { print(\"next\", counter.Next(), counter.Step) }\n")},
 	}, fromRoot)
-	te.e.AddRunner(game.StageSimulate, "s", System("s.gs"))
+	te.e.AddRunner(game.StageSimulate, "s", System("global/lib/probe", "Probe"))
 	gametest.StepUntil(t, te.e, 30, "the system runs", func() bool { return strings.Contains(te.out.String(), "next 2 1\n") })
-	h := handleOf(Load(te.e.Assets().Global(), "s.gs"))
-	scripts := asset.StoreOf[Script](te.e.Assets())
-	version := scripts.Version(h)
+	// The importing library is recompiled only for a changed constant: its
+	// module is the same one after a function change.
+	probe := func() *goscript.Module { return te.rt.libs.get("global/lib/probe").handle.Module() }
+	first := probe()
 	waitFor := func(what, want string) {
 		t.Helper()
 		gametest.StepUntil(t, te.e, 60, what, func() bool { return strings.Contains(te.out.String(), want) })
@@ -267,8 +268,8 @@ func TestLibraryReload(t *testing.T) {
 	// A new function body: live, fresh vars, init again, s.gs untouched.
 	te.edit("global/lib/counter/counter.gs", strings.ReplaceAll(strings.ReplaceAll(v1, "return n }", "return n * 10 }"), "v1", "v2"), 10)
 	waitFor("v2 runs", "init v2\nnext 10 1\n")
-	if got := scripts.Version(h); got != version {
-		t.Fatalf("s.gs was recompiled for a function change (version %d -> %d)", version, got)
+	if probe() != first {
+		t.Fatal("the probe library was reloaded for a function change")
 	}
 
 	// A new constant: s.gs is recompiled and sees it (it compiles on a
@@ -280,9 +281,9 @@ func TestLibraryReload(t *testing.T) {
 			t.Log(te.out.String(), te.errors)
 		}
 	}()
-	waitFor("s.gs sees the new constant", " 5\n")
-	if got := scripts.Version(h); got == version {
-		t.Fatal("s.gs was not recompiled for a constant change")
+	waitFor("the probe sees the new constant", " 5\n")
+	if probe() == first {
+		t.Fatal("the probe library was not recompiled for a constant change")
 	}
 	m := te.load(t, "package system\nimport \"global/lib/twice\"\nfunc F() any { return twice.Step() }\n")
 	if res, err := te.call(t, m, "F"); err != nil || res[0] != goscript.Int(10) {
