@@ -74,6 +74,13 @@ type Runtime struct {
 	// reused across calls so a query loop allocates nothing.
 	cursors []ecs.QueryCursor
 	ncursor int
+	// hits are the result lists of the running call's collision queries,
+	// reused the same way (collision.go).
+	hits  [][]hit
+	nhits int
+	// levels is the table behind the Level handles that level.Load
+	// returns (level.go).
+	levels []levelSlot
 
 	// pending are the bags created this tick on entities without one.
 	pending pendingBags
@@ -195,7 +202,7 @@ func (rt *Runtime) begin(ctx *game.Context) bool {
 	if rt.epoch == 0 {
 		rt.epoch = 1
 	}
-	rt.ncursor = 0
+	rt.ncursor, rt.nhits = 0, 0
 	return true
 }
 

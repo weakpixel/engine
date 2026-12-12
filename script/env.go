@@ -82,6 +82,9 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 
 	addInput(env)
 	rt.addTween(env)
+	rt.addCollision(env)
+	rt.addLevels(env)
+	addSpeech(env)
 	rt.addBindings(env)
 	addHandwritten(env)
 

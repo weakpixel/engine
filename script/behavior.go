@@ -10,6 +10,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/physics"
+	"github.com/weakpixel/engine/speech"
 )
 
 // Behaviors returns the game system that runs behaviors: the scripts of the
@@ -32,7 +33,10 @@ import (
 //
 // and before those, for the tick's collision events whose Self is such an
 // entity, Enter(self, other), Stay(self, other) and Exit(self, other)
-// (collision.Enter, Stay, Exit) and Impact(self, other) (physics.Impact).
+// (collision.Enter, Stay, Exit) and Impact(self, other) (physics.Impact),
+// and for the speech events of such an entity (a line it says, a dialogue
+// box it is) Speech(self, kind, line) with the speech.EventKind and the
+// line number of speech.Event.
 // Every function is optional. Each call runs with the entity's parameters
 // ([Behavior.Params] over the script's defaults) swapped in.
 //
@@ -63,8 +67,9 @@ type behaviorRunner struct {
 	stay   *system.EventReader[collision.Stay]
 	exit   *system.EventReader[collision.Exit]
 	impact *system.EventReader[physics.Impact]
+	speech *system.EventReader[speech.Event]
 
-	args [2]goscript.Value
+	args [3]goscript.Value
 }
 
 // instance is the runner's state for one entity.
@@ -90,6 +95,7 @@ type behaviorScript struct {
 
 	spawn, update, despawn    *goscript.Func
 	enter, stay, exit, impact *goscript.Func
+	speech                    *goscript.Func
 }
 
 // Init finds the runtime and builds the query and event readers.
@@ -103,6 +109,7 @@ func (r *behaviorRunner) Init(ctx *game.Context) {
 	r.stay = system.NewEventReader[collision.Stay](ctx.World)
 	r.exit = system.NewEventReader[collision.Exit](ctx.World)
 	r.impact = system.NewEventReader[physics.Impact](ctx.World)
+	r.speech = system.NewEventReader[speech.Event](ctx.World)
 }
 
 // Run dispatches the events, then calls Update, then Despawn. With the
@@ -135,19 +142,25 @@ func (r *behaviorRunner) Run(ctx *game.Context) {
 	r.sweep(ctx)
 }
 
-// events calls the handlers of the tick's collision and physics events.
+// events calls the handlers of the tick's collision, physics and speech
+// events.
 func (r *behaviorRunner) events(ctx *game.Context) {
 	for ev := range r.enter.Read() {
-		r.handle(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.enter })
+		r.handlePair(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.enter })
 	}
 	for ev := range r.stay.Read() {
-		r.handle(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.stay })
+		r.handlePair(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.stay })
 	}
 	for ev := range r.exit.Read() {
-		r.handle(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.exit })
+		r.handlePair(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.exit })
 	}
 	for ev := range r.impact.Read() {
-		r.handle(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.impact })
+		r.handlePair(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.impact })
+	}
+	for ev := range r.speech.Read() {
+		r.args[1] = goscript.Int(int64(ev.Kind))
+		r.args[2] = goscript.Int(int64(ev.Line))
+		r.handle(ctx, ev.Entity, func(s *behaviorScript) *goscript.Func { return s.speech }, 3)
 	}
 }
 
@@ -162,11 +175,21 @@ func (r *behaviorRunner) dropEvents() {
 	}
 	for range r.impact.Read() {
 	}
+	for range r.speech.Read() {
+	}
+}
+
+// handlePair calls a handler of two entities, Enter(self, other) and the
+// like.
+func (r *behaviorRunner) handlePair(ctx *game.Context, self, other ecs.Entity, pick func(*behaviorScript) *goscript.Func) {
+	r.args[1] = entityValue(r.rt.entityType, other)
+	r.handle(ctx, self, pick, 2)
 }
 
 // handle calls the handler pick selects on self's script, if self is a
-// behavior entity of the runner's scene.
-func (r *behaviorRunner) handle(ctx *game.Context, self, other ecs.Entity, pick func(*behaviorScript) *goscript.Func) {
+// behavior entity of the runner's scene, with self and the n-1 arguments
+// the caller put in r.args[1:n].
+func (r *behaviorRunner) handle(ctx *game.Context, self ecs.Entity, pick func(*behaviorScript) *goscript.Func, n int) {
 	if !r.rt.world.IsAlive(self) || ctx.Engine.SceneOf(self) != ctx.Scene {
 		return
 	}
@@ -183,8 +206,7 @@ func (r *behaviorRunner) handle(ctx *game.Context, self, other ecs.Entity, pick 
 		return
 	}
 	r.args[0] = entityValue(r.rt.entityType, self)
-	r.args[1] = entityValue(r.rt.entityType, other)
-	r.call(ctx, inst, f, r.args[:2])
+	r.call(ctx, inst, f, r.args[:n])
 }
 
 // instanceOf returns the entity's instance, ready to call: made (with
@@ -320,6 +342,7 @@ func (rt *Runtime) loadBehavior(ctx *game.Context, s *behaviorScript, prog *gosc
 	s.mod, s.params = mod, params
 	s.spawn, s.update, s.despawn = mod.Func("Spawn"), mod.Func("Update"), mod.Func("Despawn")
 	s.enter, s.stay, s.exit, s.impact = mod.Func("Enter"), mod.Func("Stay"), mod.Func("Exit"), mod.Func("Impact")
+	s.speech = mod.Func("Speech")
 }
 
 // buildParams sets the instance's parameters: the script's defaults with

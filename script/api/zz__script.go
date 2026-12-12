@@ -5,6 +5,7 @@ package api
 import (
 	"reflect"
 
+	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/script/bind"
@@ -13,6 +14,10 @@ import (
 
 func init() {
 	bind.Register(
+		bind.Func{Name: "anim.Done", Fn: script_anim_Done},
+		bind.Func{Name: "anim.Frame", Fn: script_anim_Frame},
+		bind.Func{Name: "anim.Play", Fn: script_anim_Play, Keys: []bind.Key{bind.KeyOf[gfx.ClipHandle](1)}},
+		bind.Func{Name: "anim.Restart", Fn: script_anim_Restart},
 		bind.Func{Name: "camera.AddTrauma", Fn: script_camera_AddTrauma},
 		bind.Func{Name: "camera.Follow", Fn: script_camera_Follow},
 		bind.Func{Name: "camera.Pos", Fn: script_camera_Pos},
@@ -20,6 +25,12 @@ func init() {
 		bind.Func{Name: "camera.SetZoom", Fn: script_camera_SetZoom},
 		bind.Func{Name: "camera.Snap", Fn: script_camera_Snap},
 		bind.Func{Name: "camera.Zoom", Fn: script_camera_Zoom},
+		bind.Func{Name: "collision.Layer", Fn: script_collision_Layer},
+		bind.Func{Name: "collision.Raycast", Fn: script_collision_Raycast},
+		bind.Func{Name: "debug.Circle", Fn: script_debug_Circle},
+		bind.Func{Name: "debug.Enabled", Fn: script_debug_Enabled},
+		bind.Func{Name: "debug.Line", Fn: script_debug_Line},
+		bind.Func{Name: "debug.Rect", Fn: script_debug_Rect, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}},
 		bind.Func{Name: "math.Abs", Fn: script_math_Abs},
 		bind.Func{Name: "math.Atan2", Fn: script_math_Atan2},
 		bind.Func{Name: "math.Ceil", Fn: script_math_Ceil},
@@ -63,6 +74,10 @@ func init() {
 		bind.Func{Name: "math.Sign", Fn: script_math_Sign},
 		bind.Func{Name: "math.Sin", Fn: script_math_Sin},
 		bind.Func{Name: "math.Sqrt", Fn: script_math_Sqrt},
+		bind.Func{Name: "particles.Play", Fn: script_particles_Play, Keys: []bind.Key{bind.KeyOf[gfx.EffectHandle](0)}},
+		bind.Func{Name: "particles.Restart", Fn: script_particles_Restart},
+		bind.Func{Name: "particles.Stop", Fn: script_particles_Stop},
+		bind.Func{Name: "physics.MoveAndSlide", Fn: script_physics_MoveAndSlide},
 		bind.Func{Name: "prefab.Load", Fn: script_prefab_Load, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}},
 		bind.Func{Name: "prefab.Ready", Fn: script_prefab_Ready, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}},
 		bind.Func{Name: "prefab.Spawn", Fn: script_prefab_Spawn, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}},
@@ -72,13 +87,126 @@ func init() {
 		bind.Func{Name: "rect.Overlaps", Fn: script_rect_Overlaps, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}},
 		bind.Func{Name: "rect.Size", Fn: script_rect_Size, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}},
 		bind.Func{Name: "rect.XYWH", Fn: script_rect_XYWH, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}},
+		bind.Func{Name: "room.Busy", Fn: script_room_Busy},
+		bind.Func{Name: "room.GoTo", Fn: script_room_GoTo},
+		bind.Func{Name: "room.GoToWith", Fn: script_room_GoToWith},
+		bind.Func{Name: "room.JustEntered", Fn: script_room_JustEntered},
+		bind.Func{Name: "room.Room", Fn: script_room_Room},
+		bind.Func{Name: "scene.Name", Fn: script_scene_Name},
+		bind.Func{Name: "scene.Pop", Fn: script_scene_Pop},
+		bind.Func{Name: "scene.Push", Fn: script_scene_Push},
+		bind.Func{Name: "scene.Replace", Fn: script_scene_Replace},
+		bind.Func{Name: "scene.Top", Fn: script_scene_Top},
 		bind.Func{Name: "sound.Play", Fn: script_sound_Play, Keys: []bind.Key{bind.KeyOf[gfx.SoundHandle](0)}},
 		bind.Func{Name: "sound.PlayAt", Fn: script_sound_PlayAt, Keys: []bind.Key{bind.KeyOf[gfx.SoundHandle](0)}},
 		bind.Func{Name: "sound.PlayMusic", Fn: script_sound_PlayMusic, Keys: []bind.Key{bind.KeyOf[gfx.MusicHandle](0)}},
 		bind.Func{Name: "sound.SetVolume", Fn: script_sound_SetVolume},
 		bind.Func{Name: "sound.StopMusic", Fn: script_sound_StopMusic},
 		bind.Func{Name: "sound.Volume", Fn: script_sound_Volume},
+		bind.Func{Name: "speech.Next", Fn: script_speech_Next},
+		bind.Func{Name: "speech.Pause", Fn: script_speech_Pause},
+		bind.Func{Name: "speech.PauseDialogue", Fn: script_speech_PauseDialogue},
+		bind.Func{Name: "speech.Play", Fn: script_speech_Play},
+		bind.Func{Name: "speech.Playing", Fn: script_speech_Playing},
+		bind.Func{Name: "speech.Resume", Fn: script_speech_Resume},
+		bind.Func{Name: "speech.ResumeDialogue", Fn: script_speech_ResumeDialogue},
+		bind.Func{Name: "speech.Revealed", Fn: script_speech_Revealed},
+		bind.Func{Name: "speech.Say", Fn: script_speech_Say},
+		bind.Func{Name: "speech.SayAs", Fn: script_speech_SayAs, Keys: []bind.Key{bind.KeyOf[gfx.VoiceHandle](2)}},
+		bind.Func{Name: "speech.SayWith", Fn: script_speech_SayWith},
+		bind.Func{Name: "speech.Skip", Fn: script_speech_Skip},
+		bind.Func{Name: "speech.Speaking", Fn: script_speech_Speaking},
+		bind.Func{Name: "speech.Stop", Fn: script_speech_Stop},
+		bind.Func{Name: "speech.StopDialogue", Fn: script_speech_StopDialogue},
 	)
+}
+
+// script_anim_Done is the script glue of animDone, anim.Done in scripts.
+func script_anim_Done(c *goscript.Call) error {
+	a, err := bind.Begin(c, "anim.Done", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	r0, err := animDone(p0, p1)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_anim_Frame is the script glue of animFrame, anim.Frame in scripts.
+func script_anim_Frame(c *goscript.Call) error {
+	a, err := bind.Begin(c, "anim.Frame", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	r0, err := animFrame(p0, p1)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(bind.IntValue(r0))
+	return nil
+}
+
+// script_anim_Play is the script glue of animPlay, anim.Play in scripts.
+func script_anim_Play(c *goscript.Call) error {
+	a, err := bind.Begin(c, "anim.Play", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	p2, err := bind.Handle[gfx.ClipHandle](&a, 1)
+	if err != nil {
+		return err
+	}
+	if err := animPlay(p0, p1, p2); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_anim_Restart is the script glue of animRestart, anim.Restart in scripts.
+func script_anim_Restart(c *goscript.Call) error {
+	a, err := bind.Begin(c, "anim.Restart", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := animRestart(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
 }
 
 // script_camera_AddTrauma is the script glue of cameraAddTrauma, camera.AddTrauma in scripts.
@@ -194,6 +322,140 @@ func script_camera_Zoom(c *goscript.Call) error {
 	}
 	r0 := cameraZoom(p0)
 	a.Return(bind.FloatValue(r0))
+	return nil
+}
+
+// script_collision_Layer is the script glue of collisionLayer, collision.Layer in scripts.
+func script_collision_Layer(c *goscript.Call) error {
+	a, err := bind.Begin(c, "collision.Layer", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	r0, err := collisionLayer(p0)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(bind.IntValue(r0))
+	return nil
+}
+
+// script_collision_Raycast is the script glue of collisionRaycast, collision.Raycast in scripts.
+func script_collision_Raycast(c *goscript.Call) error {
+	a, err := bind.Begin(c, "collision.Raycast", 3, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Vec2(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Vec2(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.Int(2)
+	if err != nil {
+		return err
+	}
+	r0, r1, r2, r3 := collisionRaycast(p0, p1, p2, collision.Layers(p3))
+	a.Return(a.EntityValue(r0), a.Vec2Value(r1), a.Vec2Value(r2), goscript.Bool(bool(r3)))
+	return nil
+}
+
+// script_debug_Circle is the script glue of debugCircle, debug.Circle in scripts.
+func script_debug_Circle(c *goscript.Call) error {
+	a, err := bind.Begin(c, "debug.Circle", 3, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Vec2(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Float(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.Color(2)
+	if err != nil {
+		return err
+	}
+	debugCircle(p0, p1, float32(p2), p3)
+	return nil
+}
+
+// script_debug_Enabled is the script glue of debugEnabled, debug.Enabled in scripts.
+func script_debug_Enabled(c *goscript.Call) error {
+	a, err := bind.Begin(c, "debug.Enabled", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0 := debugEnabled(p0)
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_debug_Line is the script glue of debugLine, debug.Line in scripts.
+func script_debug_Line(c *goscript.Call) error {
+	a, err := bind.Begin(c, "debug.Line", 3, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Vec2(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Vec2(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.Color(2)
+	if err != nil {
+		return err
+	}
+	debugLine(p0, p1, p2, p3)
+	return nil
+}
+
+// script_debug_Rect is the script glue of debugRect, debug.Rect in scripts.
+func script_debug_Rect(c *goscript.Call) error {
+	a, err := bind.Begin(c, "debug.Rect", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := bind.Struct[xmath.Rect](&a, 0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Color(1)
+	if err != nil {
+		return err
+	}
+	debugRect(p0, p1, p2)
 	return nil
 }
 
@@ -909,6 +1171,95 @@ func script_math_Sqrt(c *goscript.Call) error {
 	return nil
 }
 
+// script_particles_Play is the script glue of particlesPlay, particles.Play in scripts.
+func script_particles_Play(c *goscript.Call) error {
+	a, err := bind.Begin(c, "particles.Play", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := bind.Handle[gfx.EffectHandle](&a, 0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Vec2(1)
+	if err != nil {
+		return err
+	}
+	r0 := particlesPlay(p0, p1, p2)
+	a.Return(a.EntityValue(r0))
+	return nil
+}
+
+// script_particles_Restart is the script glue of particlesRestart, particles.Restart in scripts.
+func script_particles_Restart(c *goscript.Call) error {
+	a, err := bind.Begin(c, "particles.Restart", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := particlesRestart(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_particles_Stop is the script glue of particlesStop, particles.Stop in scripts.
+func script_particles_Stop(c *goscript.Call) error {
+	a, err := bind.Begin(c, "particles.Stop", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := particlesStop(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_physics_MoveAndSlide is the script glue of physicsMoveAndSlide, physics.MoveAndSlide in scripts.
+func script_physics_MoveAndSlide(c *goscript.Call) error {
+	a, err := bind.Begin(c, "physics.MoveAndSlide", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Vec2(1)
+	if err != nil {
+		return err
+	}
+	r0, err := physicsMoveAndSlide(p0, p1, p2)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(a.Vec2Value(r0))
+	return nil
+}
+
 // script_prefab_Load is the script glue of prefabLoad, prefab.Load in scripts.
 func script_prefab_Load(c *goscript.Call) error {
 	a, err := bind.Begin(c, "prefab.Load", 1, false)
@@ -1083,6 +1434,210 @@ func script_rect_XYWH(c *goscript.Call) error {
 	return nil
 }
 
+// script_room_Busy is the script glue of roomBusy, room.Busy in scripts.
+func script_room_Busy(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.Busy", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0, err := roomBusy(p0)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_room_GoTo is the script glue of roomGoTo, room.GoTo in scripts.
+func script_room_GoTo(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.GoTo", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.String(1)
+	if err != nil {
+		return err
+	}
+	r0, err := roomGoTo(p0, p1, p2)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_room_GoToWith is the script glue of roomGoToWith, room.GoToWith in scripts.
+func script_room_GoToWith(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.GoToWith", 5, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.String(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.String(2)
+	if err != nil {
+		return err
+	}
+	p4, err := a.Float(3)
+	if err != nil {
+		return err
+	}
+	p5, err := a.Float(4)
+	if err != nil {
+		return err
+	}
+	r0, err := roomGoToWith(p0, p1, p2, p3, float32(p4), float32(p5))
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_room_JustEntered is the script glue of roomJustEntered, room.JustEntered in scripts.
+func script_room_JustEntered(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.JustEntered", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0, err := roomJustEntered(p0)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_room_Room is the script glue of roomRoom, room.Room in scripts.
+func script_room_Room(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.Room", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0, err := roomRoom(p0)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.String(string(r0)))
+	return nil
+}
+
+// script_scene_Name is the script glue of sceneName, scene.Name in scripts.
+func script_scene_Name(c *goscript.Call) error {
+	a, err := bind.Begin(c, "scene.Name", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0 := sceneName(p0)
+	a.Return(goscript.String(string(r0)))
+	return nil
+}
+
+// script_scene_Pop is the script glue of scenePop, scene.Pop in scripts.
+func script_scene_Pop(c *goscript.Call) error {
+	a, err := bind.Begin(c, "scene.Pop", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	if err := scenePop(p0); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_scene_Push is the script glue of scenePush, scene.Push in scripts.
+func script_scene_Push(c *goscript.Call) error {
+	a, err := bind.Begin(c, "scene.Push", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	if err := scenePush(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_scene_Replace is the script glue of sceneReplace, scene.Replace in scripts.
+func script_scene_Replace(c *goscript.Call) error {
+	a, err := bind.Begin(c, "scene.Replace", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	if err := sceneReplace(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_scene_Top is the script glue of sceneTop, scene.Top in scripts.
+func script_scene_Top(c *goscript.Call) error {
+	a, err := bind.Begin(c, "scene.Top", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0 := sceneTop(p0)
+	a.Return(goscript.String(string(r0)))
+	return nil
+}
+
 // script_sound_Play is the script glue of soundPlay, sound.Play in scripts.
 func script_sound_Play(c *goscript.Call) error {
 	a, err := bind.Begin(c, "sound.Play", 1, false)
@@ -1206,5 +1761,339 @@ func script_sound_Volume(c *goscript.Call) error {
 		return a.Err(err)
 	}
 	a.Return(bind.FloatValue(r0))
+	return nil
+}
+
+// script_speech_Next is the script glue of speechNext, speech.Next in scripts.
+func script_speech_Next(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Next", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := speechNext(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_Pause is the script glue of speechPause, speech.Pause in scripts.
+func script_speech_Pause(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Pause", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := speechPause(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_PauseDialogue is the script glue of speechPauseDialogue, speech.PauseDialogue in scripts.
+func script_speech_PauseDialogue(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.PauseDialogue", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := speechPauseDialogue(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_Play is the script glue of speechPlay, speech.Play in scripts.
+func script_speech_Play(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Play", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Int(1)
+	if err != nil {
+		return err
+	}
+	if err := speechPlay(p0, p1, int(p2)); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_Playing is the script glue of speechPlaying, speech.Playing in scripts.
+func script_speech_Playing(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Playing", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	r0, err := speechPlaying(p0, p1)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_speech_Resume is the script glue of speechResume, speech.Resume in scripts.
+func script_speech_Resume(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Resume", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := speechResume(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_ResumeDialogue is the script glue of speechResumeDialogue, speech.ResumeDialogue in scripts.
+func script_speech_ResumeDialogue(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.ResumeDialogue", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := speechResumeDialogue(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_Revealed is the script glue of speechRevealed, speech.Revealed in scripts.
+func script_speech_Revealed(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Revealed", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	r0, err := speechRevealed(p0, p1)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(bind.IntValue(r0))
+	return nil
+}
+
+// script_speech_Say is the script glue of speechSay, speech.Say in scripts.
+func script_speech_Say(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Say", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.String(1)
+	if err != nil {
+		return err
+	}
+	if err := speechSay(p0, p1, p2); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_SayAs is the script glue of speechSayAs, speech.SayAs in scripts.
+func script_speech_SayAs(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.SayAs", 3, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.String(1)
+	if err != nil {
+		return err
+	}
+	p3, err := bind.Handle[gfx.VoiceHandle](&a, 2)
+	if err != nil {
+		return err
+	}
+	if err := speechSayAs(p0, p1, p2, p3); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_SayWith is the script glue of speechSayWith, speech.SayWith in scripts.
+func script_speech_SayWith(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.SayWith", 4, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.String(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.Float(2)
+	if err != nil {
+		return err
+	}
+	p4, err := a.Bool(3)
+	if err != nil {
+		return err
+	}
+	if err := speechSayWith(p0, p1, p2, float32(p3), p4); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_Skip is the script glue of speechSkip, speech.Skip in scripts.
+func script_speech_Skip(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Skip", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := speechSkip(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_Speaking is the script glue of speechSpeaking, speech.Speaking in scripts.
+func script_speech_Speaking(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Speaking", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	r0, err := speechSpeaking(p0, p1)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_speech_Stop is the script glue of speechStop, speech.Stop in scripts.
+func script_speech_Stop(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.Stop", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := speechStop(p0, p1); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_speech_StopDialogue is the script glue of speechStopDialogue, speech.StopDialogue in scripts.
+func script_speech_StopDialogue(c *goscript.Call) error {
+	a, err := bind.Begin(c, "speech.StopDialogue", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Entity(0)
+	if err != nil {
+		return err
+	}
+	if err := speechStopDialogue(p0, p1); err != nil {
+		return a.Err(err)
+	}
 	return nil
 }

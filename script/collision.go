@@ -1,0 +1,138 @@
+package script
+
+import (
+	"fmt"
+	"reflect"
+
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/xmath"
+)
+
+// hit is one result of a collision query: the entity, and for a contact
+// its normal.
+type hit struct {
+	e      ecs.Entity
+	normal xmath.Vec2
+}
+
+// hitsType is the value collision.QueryPoint, QueryRect and Contacts
+// return: an inline slot index into the runtime's result lists, ranged as
+// `for e := range ...` or, for contacts, `for other, normal := range ...`.
+//
+// The queries are Go iterators (iter.Seq). Pulling one item at a time from
+// the VM would need iter.Pull, which allocates, so a call runs the Go
+// iterator to its end into a list of the running call instead. The lists
+// are reused from call to call (one per open loop, like query cursors), so
+// a steady-state loop allocates nothing. A result is a snapshot: what the
+// loop body changes does not affect it, as the Space only changes when the
+// collision system runs.
+var hitsType = &goscript.Type{Name: "Hits", Inline: true}
+
+func init() {
+	hitsType.Range = func(*goscript.VM, goscript.Value) (goscript.Value, error) {
+		return goscript.Int(0), nil
+	}
+	hitsType.Next = hitsNext
+	hitsType.Methods = map[string]func(*goscript.Call) error{
+		"Len": func(c *goscript.Call) error {
+			rt := runtimeOf(c.VM())
+			slot, _ := hitsType.Bits(c.Arg(0))
+			c.Return(goscript.Int(int64(len(rt.hits[slot]))))
+			return nil
+		},
+	}
+}
+
+// newHits takes a result list of the running call and returns it empty
+// with its value.
+func (rt *Runtime) newHits() (*[]hit, goscript.Value) {
+	if rt.nhits == len(rt.hits) {
+		rt.hits = append(rt.hits, nil)
+	}
+	slot := rt.nhits
+	rt.nhits++
+	rt.hits[slot] = rt.hits[slot][:0]
+	return &rt.hits[slot], hitsType.Make(uint64(slot))
+}
+
+// hitsNext yields the next result. The state is the index of the next
+// item. A loop that ends gives the list back when it is the last one taken.
+func hitsNext(vm *goscript.VM, v goscript.Value, state *goscript.Value) (goscript.Value, goscript.Value, bool, error) {
+	rt := runtimeOf(vm)
+	bits, _ := hitsType.Bits(v)
+	slot := int(bits)
+	i, _ := state.AsInt()
+	if slot >= len(rt.hits) || int(i) >= len(rt.hits[slot]) {
+		if slot == rt.nhits-1 {
+			rt.nhits--
+		}
+		return goscript.Value{}, goscript.Value{}, false, nil
+	}
+	*state = goscript.Int(i + 1)
+	h := rt.hits[slot][i]
+	return rt.EntityValue(h.e), Vec2Value(h.normal), true, nil
+}
+
+var rectRType = reflect.TypeFor[xmath.Rect]()
+
+// addCollision registers the Hits type and collision.QueryPoint,
+// QueryRect and Contacts.
+func (rt *Runtime) addCollision(env *goscript.Env) {
+	env.Type(hitsType)
+	mask := func(c *goscript.Call, fn string, i int) (collision.Layers, error) {
+		n, err := c.Int(i)
+		if err != nil {
+			return 0, fmt.Errorf("%s: argument %d: want a layer mask (int), got %s", fn, i+1, kindName(c.Arg(i)))
+		}
+		return collision.Layers(n), nil
+	}
+	env.Func("collision.QueryPoint", func(c *goscript.Call) error {
+		const fn = "collision.QueryPoint"
+		p, ok := AsVec2(c.Arg(0))
+		if !ok {
+			return fmt.Errorf("%s: argument 1: want Vec2, got %s", fn, kindName(c.Arg(0)))
+		}
+		m, err := mask(c, fn, 1)
+		if err != nil {
+			return err
+		}
+		list, v := rt.newHits()
+		for e := range collision.SpaceOf(rt.world).QueryPoint(p, m) {
+			*list = append(*list, hit{e: e})
+		}
+		c.Return(v)
+		return nil
+	})
+	env.Func("collision.QueryRect", func(c *goscript.Call) error {
+		const fn = "collision.QueryRect"
+		rp, err := rt.Struct(rectRType, c.Arg(0))
+		if err != nil {
+			return fmt.Errorf("%s: argument 1: want Rect, got %s", fn, kindName(c.Arg(0)))
+		}
+		r := *(*xmath.Rect)(rp)
+		m, err := mask(c, fn, 1)
+		if err != nil {
+			return err
+		}
+		list, v := rt.newHits()
+		for e := range collision.SpaceOf(rt.world).QueryRect(r, m) {
+			*list = append(*list, hit{e: e})
+		}
+		c.Return(v)
+		return nil
+	})
+	env.Func("collision.Contacts", func(c *goscript.Call) error {
+		e, ok := entityOf(rt.entityType, c.Arg(0))
+		if !ok {
+			return fmt.Errorf("collision.Contacts: argument 1: want Entity, got %s", kindName(c.Arg(0)))
+		}
+		list, v := rt.newHits()
+		for _, ct := range collision.SpaceOf(rt.world).Contacts(e) {
+			*list = append(*list, hit{e: ct.Other, normal: ct.Normal})
+		}
+		c.Return(v)
+		return nil
+	})
+}
