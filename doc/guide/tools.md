@@ -16,6 +16,7 @@ The engine's command-line tools are subcommands of one command, `wpix`. It runs 
 | [`wpix new`](#new) | Creates a game project that runs, tests, builds for the browser and opens in the level editor |
 | [`wpix mcp`](#mcp) | Serves the project to an AI agent over the Model Context Protocol: components, presets and features, assets, levels and prefabs |
 | `wpix help [command]`, `wpix version` | Lists the commands or shows one command's usage; prints the module version |
+| [`wpix-runtime`](engine/script-games.md) | Runs a script-only game: a folder with `game.gs` and `assets/` (its own command, `tools/wpix-runtime`) |
 | [VSCode extension](#vscode-extension) | Edits `*.level.json` levels and `*.prefab.json` prefabs in a live view of the game ([own repository](https://github.com/weakpixel/weakpixel-engine-vscode)) |
 
 Every subcommand exits 0 on success, 1 on errors in the input and 2 on a usage error. The commands are built on [Cobra](https://github.com/spf13/cobra): flags are GNU style (`--long`, and `-o` where a command has an output file), may stand before or after the arguments, and a single-dash long flag such as `-format` is a usage error. `wpix help <command>` (or `<command> --help`) lists a command's flags. Shell completion scripts are not provided.

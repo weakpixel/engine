@@ -16,6 +16,11 @@ const PackageBehavior = "behavior"
 // unknown".
 const packageSystem = "system"
 
+// packageMain is the package clause of game.gs, the file of a script-only
+// game ([github.com/weakpixel/engine/scriptgame]): no library, behavior or
+// other script may use it.
+const packageMain = "main"
+
 // errSystemFile is the message for a file with the old system clause.
 func errSystemFile(path string) error {
 	return fmt.Errorf("%s: package system: script systems are struct types in a library, see script.System", path)
@@ -58,6 +63,8 @@ func checkFileKind(path, pkg string) error {
 		return fmt.Errorf("%s: a library folder holds one folder per library: put the file in %s/<name>/", path, LibraryDir)
 	case pkg == packageSystem:
 		return errSystemFile(path)
+	case pkg == packageMain:
+		return fmt.Errorf("%s: package main is reserved for the game's game.gs", path)
 	case inLib && pkg == PackageBehavior:
 		return fmt.Errorf("%s: package %s: behaviors do not belong in a library folder", path, pkg)
 	case inLib && pkg != lib:

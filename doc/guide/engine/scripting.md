@@ -2,7 +2,7 @@
 
 Package `script` runs [goscript](../../design/goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is a valid Go file whose package clause says what it is (`package behavior` or a library's name), whose imports name [script libraries](#script-libraries), and whose types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
 
-Scripting is opt-in: `game` never imports `script`.
+Scripting is opt-in: `game` never imports `script`. A game can also be written in goscript only, see [script-games.md](script-games.md).
 
 ## Running a script system
 

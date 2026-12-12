@@ -275,7 +275,7 @@ func TestNoDirectEbitenImports(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go tool not found")
 	}
-	for _, pkg := range []string{"particles", "speech"} {
+	for _, pkg := range []string{"particles", "speech", "scriptgame"} {
 		out, err := exec.Command("go", "list", "-f", "{{join .Imports \"\\n\"}}", root+pkg).Output()
 		if err != nil {
 			t.Fatalf("go list %s: %v", pkg, err)
