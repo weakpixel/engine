@@ -39,6 +39,8 @@ func TestCheckFileKind(t *testing.T) {
 		{"forest/golem.gs", PackageBehavior, ""},
 		{"forest/spawner.gs", "system", "package system: script systems are struct types in a library"},
 		{"global/lib/combat/combat.gs", "system", "package system: script systems are struct types in a library"},
+		{"forest/golem.gs", "main", "package main is reserved for the game's game.gs"},
+		{"global/lib/combat/combat.gs", "main", "package main is reserved for the game's game.gs"},
 		{"global/lib/combat/combat.gs", "combat", ""},
 		{"forest/golem.gs", "combat", "a script starts with package behavior; a library goes in <package>/lib/combat/"},
 		{"global/lib/combat/combat.gs", "loot", "a file of library combat starts with package combat"},

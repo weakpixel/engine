@@ -13,7 +13,7 @@ What needs the runtime's own state is hand-written in package `script`: level ha
 - **Scenes by name.**
   Scripts cannot build a `game.Scene` (its systems are Go), so they name one.
   `Engine.AddScene` keeps a registry by name, and `scene.Push`, `Replace` and `Pop` queue the same changes as the Go calls.
-  Scenes are still built in Go; describing them from a script belongs to the script-only games work.
+  Go games build scenes in Go; a script-only game describes them in `game.gs` ([script-games.md](script-games.md)).
 - **Levels are handles, not references.**
   A `Level` value is an inline slot and generation into a table of the runtime.
   A level can go away without the script (the pop of its scene), so every use checks `Level.Unloaded` and a stale handle reads as not loaded instead of reaching an unloaded level.
@@ -47,6 +47,5 @@ What needs the runtime's own state is hand-written in package `script`: level ha
 
 ## Not built yet
 
-- Scenes and their systems described from a script.
 - A general event API for scripts (room changes beyond `JustEntered`, a game's own events).
 - Debug text, physics impulses, tile queries by cell, time scale from scripts.

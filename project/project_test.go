@@ -170,6 +170,25 @@ func TestLoadStopsAtModuleRoot(t *testing.T) {
 	}
 }
 
+// TestLoadStopsAtScriptGame checks that a script game's folder (game.gs, no
+// go.mod) ends the walk like a module root does.
+func TestLoadStopsAtScriptGame(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, FileName), `{"god": {"specs": "god"}}`)
+	writeFile(t, filepath.Join(root, "game", ScriptGameFile), "package main\n")
+	if err := os.MkdirAll(filepath.Join(root, "game", "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s, path, err := Load(filepath.Join(root, "game", "assets"))
+	if err != nil || s != nil || path != "" {
+		t.Errorf("Load = %v, %q, %v; want nil settings, no path, no error", s, path, err)
+	}
+	want := filepath.Join(root, "game", "build", "god")
+	if got := DefaultSpecs(filepath.Join(root, "game", "assets")); got != want {
+		t.Errorf("DefaultSpecs = %s, want %s", got, want)
+	}
+}
+
 // TestLoadNearest checks that the walk stops at the nearest file.
 func TestLoadNearest(t *testing.T) {
 	root := t.TempDir()

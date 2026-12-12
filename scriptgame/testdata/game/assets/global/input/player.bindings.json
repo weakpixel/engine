@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "mappings": {
+    "gameplay": {
+      "bindings": {
+        "move": [{ "composite": "dpad", "up": "key:W", "down": "key:S", "left": "key:A", "right": "key:D" }],
+        "pause": [{ "control": "key:Escape" }]
+      }
+    }
+  }
+}

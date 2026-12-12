@@ -1,0 +1,52 @@
+package scriptgame
+
+import (
+	"log"
+
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/script"
+)
+
+// Setup installs the script runtime on e with cfg, then adds what the
+// description names, in the order of the calls: the engine systems
+// (physics, collision, rooms, speech), the script systems and behaviors of
+// the root, and the scenes with their systems. A scene is pushed by a
+// script (scene.Push) or by Go code. It returns the runtime.
+//
+// Call it once, before e's first Update, after the game's own packages are
+// imported (Install reads the registered components). A Go game adds its
+// own systems after it.
+func (g *Game) Setup(e *game.Engine, cfg script.Config) *script.Runtime {
+	rt := script.Install(e, cfg)
+	for _, step := range g.steps {
+		step(e)
+	}
+	for _, sd := range g.scenes {
+		s := game.NewScene(sd.name, sd.opts)
+		for _, step := range sd.steps {
+			step(s)
+		}
+		e.AddScene(s)
+	}
+	return rt
+}
+
+// Start adds the runner that loads the first level the description named.
+// The level editor does not call it: the editor opens the level itself.
+// A level that cannot be loaded is logged, and the game runs without it.
+func (g *Game) Start(e *game.Engine) {
+	e.AddRunner(game.StageSimulate, "level loader", levelLoader{key: g.start})
+}
+
+// levelLoader loads the first level when the engine starts.
+type levelLoader struct{ key string }
+
+// Init starts loading the level.
+func (l levelLoader) Init(ctx *game.Context) {
+	if _, err := ctx.Engine.LoadLevel(l.key); err != nil {
+		log.Printf("scriptgame: first level %s: %v", l.key, err)
+	}
+}
+
+// Run does nothing: the engine spawns the level.
+func (levelLoader) Run(*game.Context) {}
