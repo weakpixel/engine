@@ -25,7 +25,7 @@ func TestIntegration(t *testing.T) {
 	}
 	dir := filepath.Join(t.TempDir(), "mcpgame")
 	var log bytes.Buffer
-	if err := newgame.Run(newgame.Options{Dir: dir, Replace: root, NoGit: true}, &log, &log); err != nil {
+	if err := newgame.Run(newgame.Options{Go: true, Dir: dir, Replace: root, NoGit: true}, &log, &log); err != nil {
 		t.Fatalf("wpix new: %v\n%s", err, log.String())
 	}
 	s, p, tl, err := build(Options{ProjectOptions: ProjectOptions{Dir: dir, Game: ".", Tags: []string{"editor"}}})

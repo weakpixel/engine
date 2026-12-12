@@ -24,3 +24,10 @@ func (e *UsageError) Error() string { return e.Msg }
 func Usagef(format string, args ...any) error {
 	return &UsageError{Msg: fmt.Sprintf(format, args...)}
 }
+
+// ExitError is an error that makes the command exit with Code and print
+// nothing: the command already reported, or ran a program whose own exit
+// code it passes on (wpix run).
+type ExitError struct{ Code int }
+
+func (e *ExitError) Error() string { return fmt.Sprintf("exit status %d", e.Code) }

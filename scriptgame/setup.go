@@ -18,6 +18,14 @@ import (
 // own systems after it.
 func (g *Game) Setup(e *game.Engine, cfg script.Config) *script.Runtime {
 	rt := script.Install(e, cfg)
+	if len(g.mappings) > 0 {
+		router := e.Input()
+		for i := range max(g.players, 1) {
+			for _, name := range g.mappings {
+				router.Player(i).Push(name)
+			}
+		}
+	}
 	for _, step := range g.steps {
 		step(e)
 	}

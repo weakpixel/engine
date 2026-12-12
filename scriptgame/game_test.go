@@ -110,3 +110,33 @@ func TestScriptGame(t *testing.T) {
 		t.Errorf("the hero walked to %v, want at least 3", x)
 	}
 }
+
+// TestMapping checks that engine.Mapping puts the mapping on every player's
+// stack when the engine is set up.
+func TestMapping(t *testing.T) {
+	g, err := Load("game.gs", []byte(`package main
+
+func main() {
+	engine.Players(2)
+	engine.Mapping("gameplay")
+	engine.Mapping("ui")
+	engine.Start("start/start.level.json")
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := g.Config(game.Config{}, os.DirFS("testdata/game/assets"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ = gametest.Config(cfg)
+	e := game.New(cfg)
+	defer e.Close()
+	g.Setup(e, script.Config{})
+	for i := range 2 {
+		if m := e.Input().Player(i).Mappings(); len(m) != 2 || m[0] != "gameplay" || m[1] != "ui" {
+			t.Errorf("player %d mappings = %v", i, m)
+		}
+	}
+}

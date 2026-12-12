@@ -28,6 +28,7 @@
 
 | Key | Used by | Meaning | Without it |
 | --- | --- | --- | --- |
+| `engine` | `wpix run`, `wpix export` | The Weakpixel engine release a script project (one with a `game.gs` and no `go.mod`) runs on, `v` plus a version such as `v0.3.0`. `wpix new` writes the version of the `wpix` that made the project. A project with a `go.mod` ignores it: the engine version comes from `go.mod`. | The project cannot download a runtime; set `WPIX_RUNTIME` |
 | `god.specs` | `wpix gen`, `wpix doc` | Folder of the per-package GOD files. `go generate` writes each package's file there as `<group>.god.json`; `wpix doc` reads that folder when no inputs are given. The GOD files are build output: leave the key out and they go to `build/god` below the module root (ignored by git). Set it to a folder you commit if people without Go work in the project with the VSCode extension, which reads the files for the inspector, code lenses and the assets view. | `build/god` below the module root; `wpix doc` reads that folder when it exists, else `./...` |
 | `god.out` | `wpix doc --format god` | The merged GOD of the whole project (all components and objects in one file). | `--format god` needs `-o` |
 | `godDoc.out` | `wpix doc` | Folder for the rendered docs: `index.html`, `god.md`, or the `--split` Markdown files. | `god-doc.<format>` (`god-doc/` with `--split`) in the current directory |
@@ -51,7 +52,7 @@ With `assets.root` set, `wpix assets` runs without its `<root>` argument (`wpix 
 - **Paths** are relative to the directory holding the file.
 - **Unknown keys are errors.** All of them are reported at once (`unknown key "god.spec"`), as is a section that is not an object (`god: want an object`). A typo is never silently ignored.
 - **Flags win.** A command-line input, root or `-o` overrides the file.
-- **Values are checked.** `editor.snap` and `editor.prefab.grid` must not be negative, `editor.prefab.background` is `#rrggbb`, `editor.rate.idle` and `editor.rate.hidden` are 0 or more and `editor.rate.active` 1 or more, and `assets.prefabs` stays inside the root. Every problem is reported at once.
+- **Values are checked.** `editor.snap` and `editor.prefab.grid` must not be negative, `editor.prefab.background` is `#rrggbb`, `editor.rate.idle` and `editor.rate.hidden` are 0 or more and `editor.rate.active` 1 or more, `engine` is `v` plus a semantic version, and `assets.prefabs` stays inside the root. Every problem is reported at once.
 
 Go programs read the file with package `github.com/weakpixel/engine/project` (`project.Load`), which applies these rules; an editor host in another module uses it too, and `github.com/weakpixel/engine/jsonedit` for minimal edits of level and prefab text.
 

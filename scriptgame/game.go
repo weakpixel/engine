@@ -44,6 +44,7 @@ type Game struct {
 	actions       []action
 	bindings      string
 	players       int
+	mappings      []string // input mappings every player starts with
 	// steps are the root systems, in the order of the calls.
 	steps  []func(*game.Engine)
 	scenes []*sceneDesc

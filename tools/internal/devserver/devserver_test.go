@@ -199,3 +199,53 @@ func TestIgnoredFilesAreNotServedOrReported(t *testing.T) {
 		t.Fatalf("scan = %v, want only global/a.kage", got)
 	}
 }
+
+// TestGameFileIsServedAndWatched: a game.gs is served at /game.gs and its
+// change arrives as the key "game.gs".
+func TestGameFileIsServedAndWatched(t *testing.T) {
+	build, game := t.TempDir(), filepath.Join(t.TempDir(), "game.gs")
+	write(t, game, "package main\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := New(ctx, build, "", 10*time.Millisecond)
+	s.WatchGame(ctx, game, 10*time.Millisecond)
+	srv := httptest.NewServer(s.Handler())
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/game.gs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	b.ReadFrom(resp.Body)
+	resp.Body.Close()
+	if b.String() != "package main\n" || resp.Header.Get("Cache-Control") != "no-cache" {
+		t.Errorf("game.gs = %q, Cache-Control %q", b.String(), resp.Header.Get("Cache-Control"))
+	}
+
+	stream, err := http.Get(srv.URL + ChangesPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Body.Close()
+	lines := make(chan string, 8)
+	go func() {
+		sc := bufio.NewScanner(stream.Body)
+		for sc.Scan() {
+			lines <- sc.Text()
+		}
+	}()
+	<-lines // the connect comment
+	write(t, game, "package main\n\nfunc main() {}\n")
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case l := <-lines:
+			if l == `data: {"paths":["game.gs"]}` {
+				return
+			}
+		case <-deadline:
+			t.Fatal("no event for game.gs")
+		}
+	}
+}

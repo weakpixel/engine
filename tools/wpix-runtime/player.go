@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
-	"os"
+	"io/fs"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -17,11 +17,33 @@ import (
 // changes.
 const watchInterval = 500 * time.Millisecond
 
+// source is where a game's files come from: a folder on disk, a packed
+// folder next to the executable or a web server.
+type source interface {
+	// name is the name of game.gs in error positions.
+	name() string
+	// readGame returns the text of game.gs and a stamp that differs for
+	// every version of it.
+	readGame() (src []byte, stamp string, err error)
+	// gameStamp returns the current stamp of game.gs without reading it.
+	gameStamp() (string, error)
+	// assetFS is the asset library root.
+	assetFS() fs.FS
+	// watching reports whether game.gs and the assets change while the game
+	// runs (a development folder), so the player checks for changes and the
+	// engine reloads assets.
+	watching() bool
+	// assetChanges feeds changed asset keys into the engine (a web page
+	// that listens to the dev server); nil when the engine watches by
+	// itself or nothing changes.
+	assetChanges() <-chan []string
+}
+
 // player is the ebiten.Game of the window. It holds the current engine and
 // swaps it when game.gs changes, so the window stays open across restarts.
 type player struct {
-	layout layout
-	out    io.Writer
+	src source
+	out io.Writer
 	// tune lets a test change the engine config (headless, manual input).
 	tune func(game.Config) game.Config
 	// interval is how long to wait between checks of game.gs; 0 checks on
@@ -30,15 +52,15 @@ type player struct {
 
 	engine    *game.Engine
 	game      *scriptgame.Game
-	loaded    time.Time // modification time of the loaded game.gs
-	failed    time.Time // modification time of the last game.gs that failed
+	loaded    string // stamp of the loaded game.gs
+	failed    string // stamp of the last game.gs that failed
 	lastCheck time.Time
 }
 
 // newPlayer loads game.gs and builds the first engine. The error is the
 // reason the game cannot start (every problem of game.gs, with positions).
-func newPlayer(l layout, out io.Writer, tune func(game.Config) game.Config, interval time.Duration) (*player, error) {
-	p := &player{layout: l, out: out, tune: tune, interval: interval}
+func newPlayer(src source, out io.Writer, tune func(game.Config) game.Config, interval time.Duration) (*player, error) {
+	p := &player{src: src, out: out, tune: tune, interval: interval}
 	if err := p.load(); err != nil {
 		return nil, err
 	}
@@ -48,20 +70,19 @@ func newPlayer(l layout, out io.Writer, tune func(game.Config) game.Config, inte
 // load builds a new engine from game.gs and swaps it in, closing the old
 // one. On any error nothing changes.
 func (p *player) load() error {
-	info, err := os.Stat(p.layout.GameFile)
+	text, stamp, err := p.src.readGame()
 	if err != nil {
 		return err
 	}
-	src, err := os.ReadFile(p.layout.GameFile)
+	g, err := scriptgame.Load(p.src.name(), text)
 	if err != nil {
+		p.failed = stamp
 		return err
 	}
-	g, err := scriptgame.Load(p.layout.GameFile, src)
-	if err != nil {
-		p.failed = info.ModTime()
-		return err
+	cfg := game.Config{AssetChanges: p.src.assetChanges()}
+	if p.src.watching() {
+		cfg.WatchInterval = watchInterval
 	}
-	cfg := game.Config{WatchInterval: watchInterval}
 	// The startup screen shows at the first start only: a restart after an
 	// edit should not make the author wait for it.
 	if g.UseStartup() && p.engine == nil {
@@ -70,9 +91,9 @@ func (p *player) load() error {
 	if p.tune != nil {
 		cfg = p.tune(cfg)
 	}
-	cfg, err = g.Config(cfg, os.DirFS(p.layout.Assets))
+	cfg, err = g.Config(cfg, p.src.assetFS())
 	if err != nil {
-		p.failed = info.ModTime()
+		p.failed = stamp
 		return err
 	}
 	e := game.New(cfg)
@@ -81,7 +102,7 @@ func (p *player) load() error {
 	if p.engine != nil {
 		p.engine.Close()
 	}
-	p.engine, p.game, p.loaded = e, g, info.ModTime()
+	p.engine, p.game, p.loaded = e, g, stamp
 	return nil
 }
 
@@ -89,12 +110,12 @@ func (p *player) load() error {
 // or failed attempt. A version that fails is printed once and the running
 // game stays.
 func (p *player) reloadIfChanged() {
-	if p.interval > 0 && time.Since(p.lastCheck) < p.interval {
+	if !p.src.watching() || p.interval > 0 && time.Since(p.lastCheck) < p.interval {
 		return
 	}
 	p.lastCheck = time.Now()
-	info, err := os.Stat(p.layout.GameFile)
-	if err != nil || info.ModTime().Equal(p.loaded) || info.ModTime().Equal(p.failed) {
+	stamp, err := p.src.gameStamp()
+	if err != nil || stamp == p.loaded || stamp == p.failed {
 		return
 	}
 	if err := p.load(); err != nil {

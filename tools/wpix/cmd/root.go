@@ -11,6 +11,9 @@
 //	wpix framelog [--skip n] <frames.csv>   summarize a frame log
 //	wpix serve [flags] <dir>                serve a browser build and push asset changes
 //	wpix new [flags] <dir>                  create a game project
+//	wpix run [flags] [dir]                  run the game project
+//	wpix export --target t [flags] [dir]   write the folder that ships a script game
+//	wpix eject [flags] [dir]                turn a script project into a Go module
 //	wpix mcp [flags]                        serve the project to an AI agent (MCP over stdio)
 //	wpix help [command]                     list the commands, or show one command's usage
 //	wpix version                            print the module version
@@ -53,6 +56,9 @@ func newRootCmd() *cobra.Command {
 		newFramelogCmd(),
 		newServeCmd(),
 		newNewCmd(),
+		newRunCmd(),
+		newExportCmd(),
+		newEjectCmd(),
 		newMCPCmd(),
 	)
 	return root
