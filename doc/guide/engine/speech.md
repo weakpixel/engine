@@ -157,6 +157,10 @@ Costs (the library's [design notes](https://github.com/weakpixel/voice/blob/main
 | `Sink` | the built-in synthesizer | Receives the notes instead (a recording sink in tests); no stream is started. |
 | `OnError` | logs | Receives what goes wrong while speaking (a voice the synthesizer rejects, a stream that cannot start, a `Play` start outside the lines). Asset errors go to the asset server's `OnError`. |
 
+## From scripts
+
+The `speech` namespace has the line and dialogue calls of `Speech`, and a behavior's `Speech(self, kind, line)` receives the events of its entity: [scripting](scripting.md#engine-namespaces).
+
 ## Panics
 
 | Message | Cause |

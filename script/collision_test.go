@@ -182,7 +182,7 @@ func tick(self) {
 		n++
 	}
 	physics.MoveAndSlide(self, vec2(0, 0))
-	anim.Play(self, "chars/hero.aseprite.json#run")
+	anim.Play(self, "chars/player.aseprite.json#run")
 	debug.Line(vec2(0, 0), p, rgba(255, 0, 0, 255))
 	debug.Circle(p, 2, rgba(255, 0, 0, 255))
 	if ok {
@@ -225,9 +225,9 @@ var Speed = 600.0
 func Update(self, dt) {
 	moved := physics.MoveAndSlide(self, vec2(Speed*dt, 0))
 	if self.Contacts.OnWall != 0 {
-		anim.Play(self, "chars/hero.aseprite.json#idle")
+		anim.Play(self, "chars/player.aseprite.json#idle")
 	} else if moved.X != 0 {
-		anim.Play(self, "chars/hero.aseprite.json#run")
+		anim.Play(self, "chars/player.aseprite.json#run")
 	}
 	_, point, _, ok := collision.Raycast(self.Transform.Pos, self.Transform.Pos+vec2(64, 0), collision.Layer("solid"))
 	if ok {
@@ -256,7 +256,7 @@ func TestGameplayExample(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	idle, err := cw.rt.keyAsset(handleTypeOf(reflect.TypeFor[gfx.ClipHandle]()), "chars/hero.aseprite.json#idle")
+	idle, err := cw.rt.keyAsset(handleTypeOf(reflect.TypeFor[gfx.ClipHandle]()), "chars/player.aseprite.json#idle")
 	if err != nil {
 		t.Fatal(err)
 	}

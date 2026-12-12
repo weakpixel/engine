@@ -94,7 +94,7 @@ rooms.GoTo("boss", "arena", room.With("iris"), room.Seconds(0.6, 0.4)) // cover 
 rooms.GoTo("", "checkpoint-2")                                        // same room: a teleport behind a fade
 ```
 
-`GoTo` returns false and does nothing while a transition runs (`rooms.Busy()`). `rooms.Room()` is the current room's id, `rooms.Current()` its levels and `rooms.Phase()` the running phase. Problems found later (an unknown room, a room that fails to load, an unknown spawn) go to `Config.OnError` and leave the old room in place.
+`GoTo` returns false and does nothing while a transition runs (`rooms.Busy()`). `rooms.Room()` is the current room's id, `rooms.Current()` its levels and `rooms.Phase()` the running phase. `rooms.EnteredTick()` is the tick (`Engine.Tick()`) of the last swap, for code that polls instead of reading the `Entered` event. `Install` also sets the director as a World resource, so code that has only the World finds it with `ecs.GetResource[room.Rooms]` (scripts do). Problems found later (an unknown room, a room that fails to load, an unknown spawn) go to `Config.OnError` and leave the old room in place.
 
 ## What happens in a transition
 
@@ -198,6 +198,10 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | `Scene` | nil | A `game.Scene`, not pushed yet, that gets the director instead of the root and loads the rooms ([scenes](engine.md#scenes)): popping or replacing it unloads the current room. Its rooms load once it is pushed |
 | `NoExits` | false | Exits never fire (they keep their debug shapes); `GoTo` still works. Editor builds set it, so playing a level in the editor never unloads it |
 
+
+## From scripts
+
+Scripts call the director through the `room` namespace: `room.GoTo`, `room.GoToWith`, `room.Room`, `room.Busy` and `room.JustEntered` ([scripting](scripting.md#engine-namespaces)).
 
 ## Not covered
 

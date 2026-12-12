@@ -67,6 +67,7 @@ Layers are a `uint32` bitmask (32 layers) with helpers, so game code never spell
 | `l.Has(o)`, `l.Any(o)` | every layer of `o` is in `l`; at least one is |
 | `l.With(o)`, `l.Without(o)`, `l.IsEmpty()` | add, remove, empty |
 | `l.String()` | `"1\|3\|4"`, or names: `NameLayers(map[Layers]string{Player: "player"})` gives `"player\|3"` (startup only, changes no behavior) |
+| `LayerNamed(name)` | the layer `NameLayers` gave that name, and false for an unknown name; it scans the 32 names, so look a name up once |
 | `c.Detects(&o)`, `c.DetectedBy(&o)`, `c.LayerOrDefault()` | the rule above, and the zero-Layer default |
 
 For rules a mask cannot express (a bullet ignores its shooter), set `Config.Filter func(self, other ecs.Entity) bool`. It is called per detecting side after the mask test; false drops that side. It is not called for tile grids.
@@ -171,6 +172,10 @@ space.RegisterPair(Diamond, collision.ShapeRect, func(self, other *collision.Sha
 ## Debug overlay
 
 While the engine's debug overlay is on, `extract.DebugExtract` outlines the colliders of the last run, colored by the collider's lowest layer (`collision.ColliderColor`; eight colors that repeat). Custom shapes draw as their bounds. `extract` does not import `collision`: `collision.SpaceOf` sets a `gfx.DebugOutlines` resource and `DebugExtract` draws what it yields.
+
+## From scripts
+
+The `collision` namespace has `Layer(name)` (through `LayerNamed`), `Raycast`, `QueryPoint`, `QueryRect` and `Contacts`: [scripting](scripting.md#engine-namespaces).
 
 ## Panics
 

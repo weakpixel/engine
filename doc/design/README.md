@@ -29,7 +29,8 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [tool-shell.md](tool-shell.md) | The `wpix-editor` shell: kind table, tool contract, panels, documents, the tool protocol | Built |
 | [editor-tools.md](editor-tools.md) | The `fx`, `anim` and `sheet` tools | Built |
 | [goscript.md](goscript.md) | The goscript language: compiler, VM, value layout, host bindings, allocation rules | Built; tooling not yet |
-| [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields, the engine API part 1 (input, sound, camera, prefab, math, tween, exported Go functions) built; the rest of the engine API not yet |
+| [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields, the engine API (input, sound, camera, prefab, math, tween, exported Go functions) built |
+| [script-engine-api.md](script-engine-api.md) | The engine API in scripts beyond the first namespaces: scenes, levels, rooms, particles, animation, speech, collision and physics, debug drawing | Built; scenes from scripts, a general event API not yet |
 | [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components, loading, unmounting and hot reload | Built; methods on library components not yet |
 | [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, voices and dialogues | Built |
 
