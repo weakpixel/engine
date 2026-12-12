@@ -1,5 +1,7 @@
 // Package api holds the Go functions that scripts call as the engine's
-// namespaces: sound, camera, prefab, math and rect (input and log are in
+// namespaces: sound, camera, prefab, math, rect, scene, room, particles,
+// anim, speech, collision, physics and debug (input, log, level, the
+// collision queries that are ranged and the speech constants are in
 // package script, which needs the runtime for them). Each function is
 // marked // +script:export with its namespace and script name, takes the
 // script call's *game.Context where it needs the Engine, and calls the

@@ -102,6 +102,51 @@ type Contacts struct {
 	GroundNormal gfx.Vec2 `json:"-"`
 }
 
+// Mover holds the [MoveOptions] of an entity that moves with
+// [MoveAndSlideMover], and the pixel remainder that Pixel needs between
+// calls, so the options are authored with the entity (the editor's Mover
+// feature) and scripts move it without building options each tick.
+//
+// +game:component
+type Mover struct {
+	// Pixel moves in whole world units and carries the fraction over in
+	// Remainder, so positions stay on the pixel grid.
+	Pixel bool
+	// DropThrough ignores one-way colliders and tile grids. It stays set
+	// until the game clears it, so set it for the moves that drop and clear
+	// it once the mover is below the platform.
+	DropThrough bool
+	// CornerCorrect is MoveOptions.CornerCorrect: the largest sideways
+	// shift, in world units, that lets an upward move clear a ceiling corner.
+	//
+	// +game:editor:min=0,step=1
+	CornerCorrect float32
+	// LedgeCorrect is MoveOptions.LedgeCorrect: the largest up or down
+	// shift that lets a sideways move clear a ledge.
+	//
+	// +game:editor:min=0,step=1
+	LedgeCorrect float32
+	// Push is MoveOptions.Push, the pushing mass; zero does not push.
+	//
+	// +game:editor:min=0
+	Push float32
+	// Remainder is the fraction of the moves that Pixel has not applied
+	// yet.
+	//
+	// +game:runtime
+	Remainder gfx.Vec2 `json:"-"`
+}
+
+// Options returns the MoveOptions of m. The Remainder option points into m,
+// so m must stay where it is (a component row) while they are used: take
+// them right before the move.
+func (m *Mover) Options() MoveOptions {
+	return MoveOptions{
+		Pixel: m.Pixel, Remainder: &m.Remainder, DropThrough: m.DropThrough,
+		CornerCorrect: m.CornerCorrect, LedgeCorrect: m.LedgeCorrect, Push: m.Push,
+	}
+}
+
 // Material sets the surface behavior of a collider: a dynamic crate, a
 // static wall or a kinematic platform. Without one, the collider uses
 // Config.DefaultMaterial; a Material is taken literally, so Friction 0 is

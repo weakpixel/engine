@@ -94,6 +94,7 @@ A runner runs the behaviors of the entities its scene owns (`Engine.SceneOf`, se
 | --- | --- |
 | `Enter(self, other)`, `Stay(self, other)`, `Exit(self, other)` | For the tick's `collision.Enter`, `Stay` and `Exit` events whose `Self` is a behavior entity of the scene ([collision events](collision.md#events-and-contacts)). |
 | `Impact(self, other)` | For `physics.Impact` events, the same way ([physics events](physics.md#events)). |
+| `Speech(self, kind, line)` | For the `speech.Event`s of the behavior entity (a line it says, a dialogue box it is), with the kind compared to `speech.Started`, `speech.Completed`, `speech.Skipped`, `speech.Stopped`, `speech.LineStarted`, `speech.LineDone` or `speech.DialogueFinished`, and the event's line number ([speech events](speech.md#events)). |
 | `Spawn(self)` | The first time the runner runs the entity's script, before its first `Update`. |
 | `Update(self, dt)` | Every Run, with `ctx.Time.Dt` in seconds. |
 | `Despawn(self)` | Once, at the end of a Run, after the entity died or lost its Behavior. A dead `self` fails component access (`world.Alive(self)` tells), so use it for the script's own bookkeeping. |
@@ -294,7 +295,8 @@ world.Remove(e, comp.game.Frozen)          // removes, queued
 - A script struct field named like a component group (`game`, `mylib`, ...) is a compile error, so `x.mylib.Health` always means a component. Variables, parameters and functions may use group names. A component name that does not exist is a compile error, and a type without its root fails with a hint: `undefined: Transform (did you mean comp.Transform?)`.
 - A component without a group can be a type annotation (`var t comp.Transform`). Go syntax has no three-part type, so a grouped one cannot (`var h comp.mylib.Health` does not parse): leave such vars unannotated.
 - References are valid for the script call that read them. A reference kept in a top-level var and used in a later tick fails with `stale reference to <type>`, because the ECS may have moved the row; keep the entity instead.
-- Field types scripts reach: bool, ints, uints, floats, string, `Vec2`, `Color`, `Entity`, asset handles and nested structs. Other fields (slices, maps, pointers) fail with `field T.F (<type>) is not reachable from scripts`.
+- Field types scripts reach: bool, ints, uints, floats, string, `Vec2`, `Color`, `Entity`, asset handles and nested structs. Other fields (slices, maps, pointers to structs) fail with `field T.F (<type>) is not reachable from scripts`.
+- Optional fields, pointers to a bool, number, string, `Vec2` or `Color` (the overrides of `ParticleEmitter`), read as `nil` when unset and as the value otherwise. Assigning a value sets it, assigning `nil` clears it: `e.ParticleEmitter.Rate = 40`. Assigning points the field at a new value, so copies of the component (prefab spawns share their pointers) keep theirs; it allocates.
 
 A component literal `comp.g.N{A: 1}` names its fields; omitted fields are zero. It allocates (a literal makes a value).
 
@@ -348,7 +350,7 @@ for e := range world.Query(comp.Transform, comp.game.Enemy).Without(comp.game.Fr
 | Never allocates | Allocates (by design) |
 | --- | --- |
 | Calling `Update`, query loops, component and resource field reads and writes | Component literals, `world.Spawn`, `prefab.Spawn`, assigning a component, `world.Remove`, `world.Despawn` (queued commands) |
-| Input reads, `sound.Play` with a key, `camera.AddTrauma`, `math` functions | The first call with each asset key built at run time (it loads the asset), a `Rect` a function returns, `log.Print` |
+| Input reads, `sound.Play` with a key, `camera.AddTrauma`, `math` functions, `collision.Raycast`, collision query loops, `physics.MoveAndSlide`, `anim.Play` of the playing clip, `debug` drawing | The first call with each asset key built at run time (it loads the asset), a `Rect` a function returns (`Level.Bounds` too), `log.Print`, `speech.Say` (it composes the line), `particles.Play`, assigning an optional field |
 | Running behaviors (`Update`, parameter reads and writes), bag reads | A behavior entity's first run (its parameter slice), a new bag, a bag gaining a key |
 | `Vec2`, `Color` and `Entity` values and math | String concatenation, lists, dicts, closures, script structs |
 | `world.Query(...)` after its first call | The first call of each distinct query |
@@ -372,6 +374,30 @@ func Update(self, dt) {
 }
 ```
 
+A mover that animates, looks ahead and reacts to enemies in range uses the collision, physics, animation, particles and debug namespaces the same way (the layers are named with `collision.NameLayers`, and the entity has a `Collider`, `Contacts` and an `Animator`):
+
+```go
+package behavior
+
+var Speed = 60.0
+
+func Update(self, dt) {
+	moved := physics.MoveAndSlide(self, vec2(Speed*dt, 0))
+	if self.Contacts.OnWall != 0 {
+		anim.Play(self, "chars/player.aseprite.json#idle")
+	} else if moved.X != 0 {
+		anim.Play(self, "chars/player.aseprite.json#run")
+	}
+	_, point, _, ok := collision.Raycast(self.Transform.Pos, self.Transform.Pos+vec2(64, 0), collision.Layer("solid"))
+	if ok {
+		debug.Line(self.Transform.Pos, point, rgba(255, 0, 0, 255))
+	}
+	for other := range collision.QueryRect(rect.Centered(self.Transform.Pos, vec2(48, 48)), collision.Layer("enemy")) {
+		particles.Play("fx/spark.fx.json", other.Transform.Pos)
+	}
+}
+```
+
 | Namespace | Calls |
 | --- | --- |
 | `input` | `input.Player(n)` returns player slot `n` ([input](input.md)), `input.Any()` the combined state of every player. Their methods take the action's name: `Down`, `JustPressed`, `JustReleased`, `HeldTicks`, `Strength`, `PressedWithin(name, ticks)`, `Axis` (a float), `Vec2` (a `Vec2`), and `ConsumePress` (not on `input.Any()`). |
@@ -381,9 +407,20 @@ func Update(self, dt) {
 | `math` | `Lerp`, `InvLerp`, `Clamp`, `Abs`, `Min`, `Max`, `Sqrt`, `Pow`, `Sin`, `Cos`, `Atan2`, `Floor`, `Ceil`, `Round`, `Sign`, `Deg`, `Rad` on floats; `LerpVec(a, b, t)` and `FromAngle(a)` on `Vec2`; the easings `EaseLinear`, `EaseInQuad` to `EaseOutBounce` of [math](math.md); the constant `math.Pi`; `Seed(n)`, `Rand()`, `RandRange(lo, hi)` and `RandInt(lo, hi)` (both ends included) from a random source per engine, seeded with 1 until `Seed`. |
 | `rect` | `XYWH(x, y, w, h)`, `Centered(c, size)`, `Contains(r, p)`, `Overlaps(a, b)`, `Center(r)`, `Size(r)` on `xmath.Rect` values (fields `Min` and `Max`). |
 | `log` | `Print(values...)` writes the values with the Go `log` package, prefixed `script: `. |
+| `scene` | `Push(name)`, `Replace(name)` and `Pop()` queue a change of the scene stack like the Engine's calls, for scenes the game added with `Engine.AddScene` ([scenes](engine.md#scenes)); `Top()` is the name of the top scene, `Name()` the name of the scene running the script. An unknown name, and `Pop` or `Replace` with only the root on the stack, are script errors. |
+| `level` | `Load(path)` loads a level into the running script's scene ([levels](engine.md#scenes)) and returns a `Level`; `Unload(l)` unloads it. A `Level` has `Done()`, `Spawned()`, `Bounds()`, `Name()`, `Path()`, `Err()` (a string, empty when fine) and `Loaded()`. A level that was unloaded, also by the pop of its scene, reads as not loaded and its methods return `nil`. `Load` reads the file during the call; a missing or invalid file is a script error. |
+| `room` | `GoTo(id, spawn)`, `GoToWith(id, spawn, transition, out, in)` (`""` for the default transition; both seconds negative keep the default durations), `Room()`, `Busy()`, and `JustEntered()`, true in the tick of a swap and the next one ([rooms](rooms.md)). Without `room.Install` every call fails with `rooms are not installed`. |
+| `particles` | `Play(effect, pos)` spawns a one-shot emitter at `pos` that deletes itself when done (`DespawnOnDone`), owned by the script's scene like `world.Spawn`, and returns it; `Restart(e)` and `Stop(e)` act on an entity's `ParticleEmitter` ([particles](particles.md)). |
+| `anim` | `Play(e, clip)` plays a clip on the entity's `Animator` and restarts only when the clip changes, so calling it every tick is cheap; `Restart(e)`, `Done(e)`, `Frame(e)` ([animation](animation.md)). |
+| `speech` | `Say(e, text)`, `SayWith(e, text, speed, instant)`, `SayAs(e, text, voice)`, `Skip`, `Stop`, `Pause`, `Resume`, `Speaking`, `Revealed` for lines; `Play(box, start)`, `Next`, `StopDialogue`, `PauseDialogue`, `ResumeDialogue`, `Playing` for dialogue boxes; the event kinds `speech.Started` to `speech.DialogueFinished` ([speech](speech.md)). Without `speech.Install` every call fails with `speech is not installed`. |
+| `collision` | `Layer(name)` is the mask of a layer named with `collision.NameLayers` (an unnamed layer is `1 << n`; combine masks with `\|`). `Raycast(from, to, mask)` returns the entity hit (`nil` for a tile), the point, the normal and true, or `nil`, two zero vectors and false. `QueryPoint(p, mask)` and `QueryRect(r, mask)` are ranged as `for e := range ...`, `Contacts(e)` as `for other, normal := range ...`; their `Len()` is the number of results ([collision](collision.md#queries)). |
+| `physics` | `MoveAndSlide(e, delta)` moves the entity with the options of its `Mover` component, writes its `Contacts` and returns how far it moved ([physics](physics.md#the-mover-component)). |
+| `debug` | `Line(a, b, color)`, `Rect(r, color)`, `Circle(center, radius, color)` draw outlines in this tick's frame while the debug overlay is on (`gfx.DebugDraw`, [engine](engine.md)); `Enabled()` reports whether it is. |
 | `tween` | `To(e, field, value, seconds)`, `From(...)`, `Kill(t)`, `Complete(t)`, `Pause(t)`, `Resume(t)`, `KillEntity(e)`, `Sequence(t...)`, the eases `tween.Linear` to `tween.Step`: [Tweens](#tweens). |
 
 - **Asset keys.** A parameter of an asset handle type takes a handle, `nil` or the asset's key. A key a script passes as a constant (a string literal or a `const`) is loaded with the script: a system or behavior starts a new version of the script only when those assets have loaded (or failed), so `sound.Play("sfx/jump.wav")` never meets a sound that is still loading. A constant key that cannot load (a malformed key, an asset kind the game does not link) fails the script with the key's position. A key built at run time loads on its first use and plays or spawns nothing until it is ready.
+- **Collision results.** A query runs to its end when it is called and keeps its results in a list of the running call, so the loop sees what the last collision run found and is not affected by what its body changes. Use the value in the loop it is made for: the list is reused once the loop ends.
+- **Entities.** A call on an entity that is not alive (nil, deleted, or spawned in this stage), or that lacks the component the call needs, is a script error naming it, such as `anim.Play: entity 3:1 has no Animator`.
 - **Action names.** An unknown action, or one of another kind (`Axis` on a Button), is a script error naming it.
 - **Errors.** A call with the wrong number or type of arguments is a script error naming the function and the argument, such as `sound.Play: argument 1: want Sound or a key, got int`.
 
@@ -449,4 +486,4 @@ game.AddScore(10)
 
 ## Not built yet
 
-The bag in the editor's inspector, the rest of the engine API (particles, animation, level, room, scene, speech, collision and physics queries, debug drawing), scene scripts and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).
+The bag in the editor's inspector, scene scripts, defining scenes from scripts, debug text and the tooling (`wpix script check`, editor support) come in later milestones: [goscript.md](../../design/goscript.md#not-built-yet).

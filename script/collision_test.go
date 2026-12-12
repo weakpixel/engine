@@ -1,0 +1,273 @@
+package script
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/physics"
+)
+
+// collisionWorld is a test engine with layers named solid and enemy, a hero
+// of 10 x 10 at (0, 0) that detects both, a wall on solid from x = 30 and a
+// sensor enemy overlapping the hero, after one collision run.
+type collisionWorld struct {
+	*testEngine
+	hero, wall, enemy ecs.Entity
+	sys               *collision.System
+}
+
+func newCollisionWorld(t *testing.T) *collisionWorld {
+	t.Helper()
+	collision.NameLayers(map[collision.Layers]string{collision.Layer(1): "solid", collision.Layer(2): "enemy"})
+	t.Cleanup(func() {
+		collision.NameLayers(map[collision.Layers]string{collision.Layer(1): "", collision.Layer(2): ""})
+	})
+	cw := &collisionWorld{testEngine: newTestEngine(t, nil)}
+	solid, enemy := collision.Layer(1), collision.Layer(2)
+	cw.hero = cw.w.NewEntity(gfx.Transform{}, collision.Collider{Size: gfx.Vec2{X: 10, Y: 10}, Mask: solid | enemy}, physics.Contacts{})
+	cw.wall = cw.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 30, Y: -20}}, collision.Collider{Size: gfx.Vec2{X: 10, Y: 50}, Layer: solid, Static: true})
+	cw.enemy = cw.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 5}}, collision.Collider{Size: gfx.Vec2{X: 4, Y: 4}, Layer: enemy, Sensor: true})
+	cw.sys = collision.NewSystem(cw.w, collision.Config{})
+	cw.sys.Run(nil)
+	return cw
+}
+
+func TestCollisionNamespace(t *testing.T) {
+	cw := newCollisionWorld(t)
+	m := cw.load(t, `
+func ray() { return collision.Raycast(vec2(0, 5), vec2(100, 5), collision.Layer("solid")) }
+func miss() { return collision.Raycast(vec2(0, 5), vec2(10, 5), collision.Layer("solid")) }
+func query() {
+	n := 0
+	found := nil
+	for e := range collision.QueryRect(rect.XYWH(0, 0, 20, 20), collision.Layer("enemy")) {
+		n++
+		found = e
+	}
+	return n, found
+}
+func point() {
+	n := 0
+	for range collision.QueryPoint(vec2(35, 0), collision.Layer("solid")|collision.Layer("enemy")) {
+		n++
+	}
+	return n
+}
+func contacts(self) {
+	out := list{}
+	for other, normal := range collision.Contacts(self) {
+		out = append(out, other, normal)
+	}
+	return len(out), collision.Contacts(self).Len()
+}
+func nested(self) {
+	n := 0
+	for range collision.Contacts(self) {
+		for range collision.QueryRect(rect.XYWH(-100, -100, 300, 300), collision.Layer("solid")) {
+			n++
+		}
+	}
+	return n
+}
+func unknown() { collision.Layer("water") }
+`)
+	res, err := cw.call(t, m, "ray")
+	if err != nil {
+		t.Fatal(err)
+	}
+	point, _ := AsVec2(res[1])
+	normal, _ := AsVec2(res[2])
+	if e, _ := entityOf(cw.rt.entityType, res[0]); e != cw.wall || point.X < 29.99 || point.X > 30.01 || point.Y != 5 || normal != (gfx.Vec2{X: -1}) || format(res[3:]) != "true" {
+		t.Fatalf("ray = %s, want the wall at (30, 5) with normal (-1, 0)", format(res))
+	}
+	if res, err := cw.call(t, m, "miss"); err != nil || format(res) != "nil Vec2(0, 0) Vec2(0, 0) false" {
+		t.Fatalf("miss = %s, %v", format(res), err)
+	}
+	if res, err := cw.call(t, m, "query"); err != nil || format(res) != "1 "+cw.entity(cw.enemy).String() {
+		t.Fatalf("query = %s, %v", format(res), err)
+	}
+	if res, err := cw.call(t, m, "point"); err != nil || format(res) != "1" {
+		t.Fatalf("point = %s, %v", format(res), err)
+	}
+	if res, err := cw.call(t, m, "contacts", cw.entity(cw.hero)); err != nil || format(res) != "2 1" {
+		t.Fatalf("contacts = %s, %v; want one contact (other and normal) and Len 1", format(res), err)
+	}
+	if res, err := cw.call(t, m, "nested", cw.entity(cw.hero)); err != nil || format(res) != "1" {
+		t.Fatalf("nested = %s, %v", format(res), err)
+	}
+	if _, err := cw.call(t, m, "unknown"); err == nil || !strings.Contains(err.Error(), `collision.Layer: no layer named "water"`) {
+		t.Fatalf("unknown layer: %v", err)
+	}
+}
+
+func TestPhysicsNamespace(t *testing.T) {
+	cw := newCollisionWorld(t)
+	m := cw.load(t, `
+func move(e, d) { return physics.MoveAndSlide(e, d) }
+`)
+	res, err := cw.call(t, m, "move", cw.entity(cw.hero), Vec2Value(gfx.Vec2{X: 50}))
+	if err != nil || format(res) != "Vec2(20, 0)" {
+		t.Fatalf("move = %s, %v; want stopped at the wall after 20", format(res), err)
+	}
+	if c := ecs.GetComp[physics.Contacts](cw.w, cw.hero); c.OnWall != 1 {
+		t.Fatalf("Contacts.OnWall = %d, want 1", c.OnWall)
+	}
+	ecs.SetComp(cw.w, cw.hero, physics.Mover{Pixel: true})
+	for range 4 {
+		if _, err := cw.call(t, m, "move", cw.entity(cw.hero), Vec2Value(gfx.Vec2{X: -0.25})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if p := ecs.GetComp[gfx.Transform](cw.w, cw.hero).Pos; p.X != 19 {
+		t.Fatalf("x = %v after four pixel moves of -0.25, want 19", p.X)
+	}
+	if _, err := cw.call(t, m, "move", cw.entity(cw.wall), Vec2Value(gfx.Vec2{X: 1})); err != nil {
+		t.Fatalf("a static wall moves too: %v", err)
+	}
+	bare := cw.w.NewEntity(gfx.Transform{})
+	if _, err := cw.call(t, m, "move", cw.entity(bare), Vec2Value(gfx.Vec2{X: 1})); err == nil || !strings.Contains(err.Error(), "has no Collider") {
+		t.Fatalf("move without a collider: %v", err)
+	}
+}
+
+func TestDebugNamespace(t *testing.T) {
+	te := newTestEngine(t, nil)
+	m := te.load(t, `
+func draw() {
+	debug.Line(vec2(0, 0), vec2(10, 0), rgba(255, 0, 0, 255))
+	debug.Rect(rect.XYWH(0, 0, 4, 4), rgba(0, 255, 0, 255))
+	debug.Circle(vec2(3, 3), 2, rgba(0, 0, 255, 255))
+	return debug.Enabled()
+}
+`)
+	d := ecs.GetResource[gfx.DebugDraw](te.w)
+	if res, err := te.call(t, m, "draw"); err != nil || format(res) != "false" || len(d.Shapes) != 0 {
+		t.Fatalf("debug off: %s, %v, %d shapes", format(res), err, len(d.Shapes))
+	}
+	te.e.SetDebug(true)
+	if res, err := te.call(t, m, "draw"); err != nil || format(res) != "true" || len(d.Shapes) != 3 {
+		t.Fatalf("debug on: %s, %v, %d shapes", format(res), err, len(d.Shapes))
+	}
+	if s := d.Shapes[0]; s.Kind != gfx.ShapeLine || s.B != (gfx.Vec2{X: 10}) || s.Color != gfx.RGBA(255, 0, 0, 255) {
+		t.Fatalf("line = %+v", s)
+	}
+}
+
+// TestAllocsCollisionAPI: a raycast, a query loop, a contacts loop, a move,
+// anim.Play of the playing clip and debug drawing allocate nothing per call
+// once warm.
+func TestAllocsCollisionAPI(t *testing.T) {
+	cw := newCollisionWorld(t)
+	cw.e.SetDebug(true)
+	ecs.SetComp(cw.w, cw.hero, gfx.Animator{Speed: 1})
+	m := cw.load(t, `
+var area = rect.XYWH(0, 0, 20, 20)
+func tick(self) {
+	n := 0
+	_, p, _, ok := collision.Raycast(vec2(0, 5), vec2(100, 5), collision.Layer("solid"))
+	for e := range collision.QueryRect(area, collision.Layer("enemy")) {
+		if world.Alive(e) {
+			n++
+		}
+	}
+	for range collision.Contacts(self) {
+		n++
+	}
+	physics.MoveAndSlide(self, vec2(0, 0))
+	anim.Play(self, "chars/player.aseprite.json#run")
+	debug.Line(vec2(0, 0), p, rgba(255, 0, 0, 255))
+	debug.Circle(p, 2, rgba(255, 0, 0, 255))
+	if ok {
+		return n
+	}
+	return 0
+}
+`)
+	f := m.Func("tick")
+	ctx := cw.ctx()
+	args := []goscript.Value{cw.entity(cw.hero)}
+	res := make([]goscript.Value, 1)
+	d := ecs.GetResource[gfx.DebugDraw](cw.w)
+	run := func() {
+		cw.rt.begin(ctx)
+		_, err := f.Call(args, res)
+		cw.rt.end()
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.Clear()
+	}
+	for range 20 {
+		run()
+	}
+	if n, _ := res[0].AsInt(); n != 2 {
+		t.Fatalf("tick = %s, want 2", res[0])
+	}
+	if n := testing.AllocsPerRun(50, run); n != 0 {
+		t.Fatalf("%v allocs per call, want 0", n)
+	}
+}
+
+// gameplayExample is the behavior of the scripting guide's example for the
+// collision, physics, animation, particles and debug namespaces.
+const gameplayExample = `package behavior
+
+var Speed = 600.0
+
+func Update(self, dt) {
+	moved := physics.MoveAndSlide(self, vec2(Speed*dt, 0))
+	if self.Contacts.OnWall != 0 {
+		anim.Play(self, "chars/player.aseprite.json#idle")
+	} else if moved.X != 0 {
+		anim.Play(self, "chars/player.aseprite.json#run")
+	}
+	_, point, _, ok := collision.Raycast(self.Transform.Pos, self.Transform.Pos+vec2(64, 0), collision.Layer("solid"))
+	if ok {
+		debug.Line(self.Transform.Pos, point, rgba(255, 0, 0, 255))
+	}
+	for other := range collision.QueryRect(rect.Centered(self.Transform.Pos, vec2(48, 48)), collision.Layer("enemy")) {
+		particles.Play("fx/spark.fx.json", other.Transform.Pos)
+	}
+}
+`
+
+func TestGameplayExample(t *testing.T) {
+	cw := newCollisionWorld(t)
+	cw.fs["hero.gs"] = &fstest.MapFile{Data: []byte(gameplayExample)}
+	cw.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
+	cw.e.AddRunner(game.StagePost, "collision", game.Wrap(cw.sys))
+	cw.e.SetDebug(true)
+	ecs.SetComp(cw.w, cw.hero, gfx.Animator{Speed: 1})
+	ecs.SetComp(cw.w, cw.hero, Behavior{File: Load(cw.e.Assets().Global(), "hero.gs")})
+	gametest.StepUntil(t, cw.e, 60, "the hero reaches the wall", func() bool {
+		return ecs.GetComp[gfx.Transform](cw.w, cw.hero).Pos.X == 20
+	})
+	gametest.Step(t, cw.e, 2)
+	for _, err := range cw.errors {
+		if !strings.HasPrefix(err.Error(), "asset: ") { // the clips and the effect have no files
+			t.Fatal(err)
+		}
+	}
+	idle, err := cw.rt.keyAsset(handleTypeOf(reflect.TypeFor[gfx.ClipHandle]()), "chars/player.aseprite.json#idle")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ecs.GetComp[gfx.Animator](cw.w, cw.hero).Clip; got.Ref != idle {
+		t.Fatal("the hero at the wall does not play idle")
+	}
+	n := 0
+	for range ecs.NewView1[gfx.ParticleEmitter](cw.w).Each() {
+		n++
+	}
+	if n == 0 {
+		t.Fatal("no sparks for the enemy in range")
+	}
+}

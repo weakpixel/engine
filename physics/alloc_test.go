@@ -32,3 +32,12 @@ func TestMoveSystemAllocs(t *testing.T) {
 		t.Errorf("MoveSystem allocs = %v, want 0", a)
 	}
 }
+
+func TestMoveAndSlideMoverAllocs(t *testing.T) {
+	mw := newMoveWorld(rect(30, -20, 10, 50))
+	ecs.SetComp(mw.w, mw.hero, Mover{Pixel: true, CornerCorrect: 2})
+	MoveAndSlideMover(mw.w, mw.hero, v(0.1, 0))
+	if a := testing.AllocsPerRun(50, func() { MoveAndSlideMover(mw.w, mw.hero, v(0.1, 0)) }); a != 0 {
+		t.Errorf("MoveAndSlideMover allocs = %v, want 0", a)
+	}
+}

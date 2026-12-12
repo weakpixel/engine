@@ -590,3 +590,20 @@ func TestOnLeaveAndEnteredEvent(t *testing.T) {
 		t.Fatalf("events %+v, want Start, a -> b and the teleport", got)
 	}
 }
+
+// TestRoomsResourceAndEnteredTick: Install sets the director as a World
+// resource, and EnteredTick reports the tick of the last swap.
+func TestRoomsResourceAndEnteredTick(t *testing.T) {
+	en := newEnv(t, Config{})
+	if got := ecs.GetResourceOrNil[Rooms](en.e.World()); got != en.rooms {
+		t.Fatalf("Rooms resource = %p, want the installed director %p", got, en.rooms)
+	}
+	if _, ok := en.rooms.EnteredTick(); ok {
+		t.Fatal("EnteredTick ok before the first room")
+	}
+	en.start(t)
+	tick, ok := en.rooms.EnteredTick()
+	if !ok || tick > en.e.Tick() {
+		t.Fatalf("EnteredTick = %d, %v; current tick %d", tick, ok, en.e.Tick())
+	}
+}

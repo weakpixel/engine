@@ -197,8 +197,14 @@ func TestLevel(t *testing.T) {
 	if len(l.Objects()) != 1 || count(view) != 1 {
 		t.Fatalf("objects=%d entities=%d", len(l.Objects()), count(view))
 	}
+	if l.Unloaded() {
+		t.Fatal("Unloaded before UnloadLevel")
+	}
 	e.UnloadLevel(l)
 	e.UnloadLevel(l)
+	if !l.Unloaded() || l.Path() != "lvl.json" {
+		t.Fatalf("after UnloadLevel: Unloaded %v, Path %q", l.Unloaded(), l.Path())
+	}
 	if count(view) != 0 {
 		t.Fatalf("entities after unload = %d", count(view))
 	}

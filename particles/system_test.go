@@ -151,3 +151,23 @@ func TestSystemNoAllocs(t *testing.T) {
 func ctxOf(w *ecs.World) *system.Context {
 	return &system.Context{World: w, Time: system.Time{Delta: time.Second / 60}}
 }
+
+// TestDespawnOnDone: a finished emitter with DespawnOnDone is deleted through
+// the context's Commands; one without it stays.
+func TestDespawnOnDone(t *testing.T) {
+	w, s, ctx := newTestSystem()
+	ctx.Commands = &system.Commands{}
+	burst := fxfile.Emitter{Burst: 4, Duration: 0.05, LifeMin: 0.05, LifeMax: 0.05}
+	once := spawnEmitter(w, burst, gfx.ParticleEmitter{DespawnOnDone: true})
+	kept := spawnEmitter(w, burst)
+	for range 30 {
+		s.Run(ctx)
+		ctx.Commands.Apply(w)
+	}
+	if w.IsAlive(once) {
+		t.Fatal("the DespawnOnDone emitter is still alive after it finished")
+	}
+	if !w.IsAlive(kept) || !emitterOf(w, kept).Done {
+		t.Fatal("the plain emitter should stay alive and Done")
+	}
+}

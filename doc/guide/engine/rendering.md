@@ -17,7 +17,7 @@ Each system caches resources in `Init` and pushes `render.Item`s in `Run` (0 all
 | `NewSpriteExtract(w)` | world sprites, screen sprites | world ones culled against the camera (counted in `Queue.Culled`); `gfx.ScreenSpace` ones in screen space, not culled; skips `Hidden`; field `Margin` |
 | `NewNineSliceExtract(w)` | world and screen nine-slice panels | world ones culled by pivot with the panel's size added; screen ones as for sprites; skips `Hidden`; field `Margin` ([components.md](components.md#nineslice)) |
 | `NewLabelExtract(w)` | world text, screen text | no culling; screen space with `gfx.ScreenSpace` |
-| `NewDebugExtract(w)` | world shapes | from `gfx.DebugShape`; culled and counted like sprites |
+| `NewDebugExtract(w)` | world shapes | from `gfx.DebugShape` (culled and counted like sprites), the collider outlines of `gfx.DebugOutlines` and the shapes queued on `gfx.DebugDraw` this tick |
 | `NewSortQueue(w)` | | sorts; **last** |
 
 ```go

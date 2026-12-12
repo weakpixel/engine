@@ -88,6 +88,18 @@ type blocker struct {
 	cell   image.Point
 }
 
+// MoveAndSlideMover is [MoveAndSlide] with the options of e's [Mover], or
+// the zero options when e has none. It does not allocate.
+//
+// Panics as MoveAndSlide.
+func MoveAndSlideMover(w *ecs.World, e ecs.Entity, delta gfx.Vec2) MoveResult {
+	var opts MoveOptions
+	if m := ecs.GetCompOrNil[Mover](w, e); m != nil {
+		opts = m.Options()
+	}
+	return MoveAndSlide(w, e, delta, opts)
+}
+
 // MoveAndSlide moves e's Transform.Pos by delta against the solids its
 // Collider.Mask detects: colliders that are not sensors, tile grids, and
 // one-way colliders and grids from their blocking side. It moves along X

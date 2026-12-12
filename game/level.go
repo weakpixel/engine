@@ -77,6 +77,11 @@ type LoadedMap struct {
 	Layers []ecs.Entity
 }
 
+// Unloaded reports whether the level was unloaded ([Engine.UnloadLevel],
+// directly or by the pop of its scene). Path is then the only other method
+// that may be called.
+func (l *Level) Unloaded() bool { return l.scope == nil }
+
 // Path returns the file the level was loaded from, or the base key
 // ("forest/cave") for a level loaded with LoadLevelBase.
 func (l *Level) Path() string { return l.path }

@@ -12,6 +12,7 @@ var (
 	CID_Contacts        = ecs.RegisterComp[Contacts]()
 	CID_KinematicTarget = ecs.RegisterComp[KinematicTarget]()
 	CID_Material        = ecs.RegisterComp[Material]()
+	CID_Mover           = ecs.RegisterComp[Mover]()
 	CID_Velocity        = ecs.RegisterComp[Velocity]()
 )
 
@@ -54,13 +55,22 @@ func init() {
 		Schema:    s3,
 		Decode:    god.DecodeFunc[Material](),
 	})
-	s4 := god.MustParseSchema(`{"type":"object","properties":{"Vel":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]}},"x-order":["Vel"]}`)
+	s4 := god.MustParseSchema(`{"type":"object","properties":{"CornerCorrect":{"type":"number","format":"float","x-editor":{"min":0,"step":1}},"DropThrough":{"type":"boolean"},"LedgeCorrect":{"type":"number","format":"float","x-editor":{"min":0,"step":1}},"Pixel":{"type":"boolean"},"Push":{"type":"number","format":"float","x-editor":{"min":0}},"Remainder":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-runtime":true,"x-order":["X","Y"]}},"x-order":["Pixel","DropThrough","CornerCorrect","LedgeCorrect","Push","Remainder"]}`)
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "",
+		Name:      "Mover",
+		GoType:    "github.com/weakpixel/engine/physics.Mover",
+		RuntimeID: CID_Mover,
+		Schema:    s4,
+		Decode:    god.DecodeFunc[Mover](),
+	})
+	s5 := god.MustParseSchema(`{"type":"object","properties":{"Vel":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]}},"x-order":["Vel"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "Velocity",
 		GoType:    "github.com/weakpixel/engine/physics.Velocity",
 		RuntimeID: CID_Velocity,
-		Schema:    s4,
+		Schema:    s5,
 		Decode:    god.DecodeFunc[Velocity](),
 	})
 }

@@ -367,6 +367,10 @@
               "color": true
             }
           },
+          "DespawnOnDone": {
+            "type": "boolean",
+            "description": "DespawnOnDone deletes the entity once Done is set, for one-shot\neffects (a hit spark, a dust puff) spawned as entities of their own.\nThe particles System queues the deletion on its context's Commands."
+          },
           "Done": {
             "type": "boolean",
             "description": "Done is set when every emitter of a non-looping effect has finished\nand its last particle died.",
@@ -665,6 +669,7 @@
           "Effect",
           "Layer",
           "Stop",
+          "DespawnOnDone",
           "Seed",
           "Sprite",
           "Shader",

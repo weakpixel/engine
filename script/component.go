@@ -249,11 +249,17 @@ func fieldAccess(st *structType, f reflect.StructField) goscript.Field {
 		}
 	}
 	get, set := scalarAccess(typ)
+	if typ.Kind() == reflect.Pointer {
+		get, set = optionalAccess(typ.Elem())
+	}
 	if get == nil {
 		unsupported := fmt.Errorf("field %s.%s (%s) is not reachable from scripts", st.t.Name, f.Name, typ)
 		return goscript.Field{Get: func(*goscript.VM, goscript.Value) (goscript.Value, error) { return goscript.Value{}, unsupported }}
 	}
 	want := typ.Kind().String()
+	if typ.Kind() == reflect.Pointer {
+		want = typ.Elem().Kind().String() + " or nil"
+	}
 	return goscript.Field{
 		Get: func(vm *goscript.VM, v goscript.Value) (goscript.Value, error) {
 			p, _, err := at(vm, v)
@@ -273,6 +279,66 @@ func fieldAccess(st *structType, f reflect.StructField) goscript.Field {
 			return v, nil
 		},
 	}
+}
+
+// optionalAccess returns the load and store of an optional field, a
+// pointer to a bool, number, string, Vec2 or Color (the overrides of
+// gfx.ParticleEmitter), or nils for other element types. A nil pointer
+// reads as nil and storing nil clears it. Storing a value points the field
+// at a new element, never into the old one: copies of a component (prefab
+// spawns) share their pointers, and writing through one would change every
+// copy. So a store allocates.
+func optionalAccess(et reflect.Type) (get func(unsafe.Pointer) goscript.Value, set func(unsafe.Pointer, goscript.Value) bool) {
+	elemGet, elemSet := elementAccess(et)
+	if elemGet == nil {
+		return nil, nil
+	}
+	get = func(p unsafe.Pointer) goscript.Value {
+		elem := *(*unsafe.Pointer)(p)
+		if elem == nil {
+			return goscript.Value{}
+		}
+		return elemGet(elem)
+	}
+	set = func(p unsafe.Pointer, x goscript.Value) bool {
+		if x.IsNil() {
+			*(*unsafe.Pointer)(p) = nil
+			return true
+		}
+		elem := reflect.New(et).UnsafePointer()
+		if !elemSet(elem, x) {
+			return false
+		}
+		*(*unsafe.Pointer)(p) = elem
+		return true
+	}
+	return get, set
+}
+
+// elementAccess is scalarAccess plus Vec2 and Color, for the elements of
+// optional fields.
+func elementAccess(t reflect.Type) (get func(unsafe.Pointer) goscript.Value, set func(unsafe.Pointer, goscript.Value) bool) {
+	switch t {
+	case vec2RType:
+		return func(p unsafe.Pointer) goscript.Value { return Vec2Value(*(*xmath.Vec2)(p)) },
+			func(p unsafe.Pointer, x goscript.Value) bool {
+				v, ok := AsVec2(x)
+				if ok {
+					*(*xmath.Vec2)(p) = v
+				}
+				return ok
+			}
+	case colorRType:
+		return func(p unsafe.Pointer) goscript.Value { return ColorValue(*(*gfx.Color)(p)) },
+			func(p unsafe.Pointer, x goscript.Value) bool {
+				c, ok := AsColor(x)
+				if ok {
+					*(*gfx.Color)(p) = c
+				}
+				return ok
+			}
+	}
+	return scalarAccess(t)
 }
 
 // scalarAccess returns the load and store of a bool, number or string

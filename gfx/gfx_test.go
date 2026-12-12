@@ -173,15 +173,15 @@ func TestParticlesSchema(t *testing.T) {
 	// by handle, the rest as nullable (nil: from the effect).
 	for name, p := range props {
 		switch name {
-		case "Effect", "Layer", "Stop", "Seed", "Pool", "Time", "Live", "Done", "Sprite", "Shader":
+		case "Effect", "Layer", "Stop", "DespawnOnDone", "Seed", "Pool", "Time", "Live", "Done", "Sprite", "Shader":
 		default:
 			if p["nullable"] != true {
 				t.Errorf("override %s is not nullable: %v", name, p)
 			}
 		}
 	}
-	if len(props) != 37 {
-		t.Errorf("ParticleEmitter has %d properties, want 8 fields, Sprite, Shader and 27 overrides", len(props))
+	if len(props) != 38 {
+		t.Errorf("ParticleEmitter has %d properties, want 9 fields, Sprite, Shader and 27 overrides", len(props))
 	}
 }
 

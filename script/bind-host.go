@@ -24,8 +24,15 @@ func (rt *Runtime) Context(fn string) (*game.Context, error) { return rt.context
 // Entity returns the entity v holds and true when v is an Entity.
 func (rt *Runtime) Entity(v goscript.Value) (ecs.Entity, bool) { return entityOf(rt.entityType, v) }
 
-// EntityValue returns e as a script value.
-func (rt *Runtime) EntityValue(e ecs.Entity) goscript.Value { return entityValue(rt.entityType, e) }
+// EntityValue returns e as a script value; the zero Entity (no entity, as a
+// ray that hits a tile reports it) is nil, as nil is the zero Entity for
+// arguments.
+func (rt *Runtime) EntityValue(e ecs.Entity) goscript.Value {
+	if e == (ecs.Entity{}) {
+		return goscript.Value{}
+	}
+	return entityValue(rt.entityType, e)
+}
 
 // Vec2 returns the vector v holds and true when v is a Vec2.
 func (rt *Runtime) Vec2(v goscript.Value) (xmath.Vec2, bool) { return AsVec2(v) }

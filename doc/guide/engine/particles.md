@@ -27,10 +27,11 @@ Each tick, in the `anim` stage after the `AnimationSystem`, the system moves the
 | `Effect` | The effect (asset key in GOD, kind `effect`) | nothing plays |
 | `Layer` | Draw order, as `Sprite.Layer`; give additive effects a layer of their own | layer 0 |
 | `Stop` | Stop spawning; live particles finish | keep spawning |
+| `DespawnOnDone` | Delete the entity once `Done` is set, for one-shot effects spawned as entities of their own (a hit spark); the System queues the deletion on its context's `Commands` | the entity stays |
 | `Seed` | Random seed | derived from the entity |
 | `Pool`, `Time`, `Live`, `Done` | Runtime state, never serialized: pool id, seconds into the cycle, live particle count, finished | |
 
-Two torches that differ in more than `Layer`, `Stop` and `Seed` use two effect files. `Layer` is not part of the effect because the same effect sits on different layers in different levels.
+Two torches that differ in more than `Layer`, `Stop`, `DespawnOnDone` and `Seed` use two effect files. `Layer` is not part of the effect because the same effect sits on different layers in different levels.
 
 ### Overrides
 
@@ -123,6 +124,10 @@ Both apply at spawn only. A live particle keeps its direction and size when the 
 ## Authoring
 
 `wpix-editor <file>.fx.json` makes and edits effect files (a file that does not exist yet starts from the default effect) with presets, pickers and a live preview ([the fx tool](editor.md#the-fx-tool)); in VSCode a `*.fx.json` opens it on a double click. A file is also easy to write by hand. Place an effect in a level by dropping the file on it or by giving an object a `Transform` and a `ParticleEmitter` (the Particles preset). Effects of a game live in `global/fx/` (or the package of the level that uses them): an effect nothing references is an entry of its [asset library](asset-library.md) package, and its image and shader are loaded with it.
+
+## From scripts
+
+`particles.Play(effect, pos)` spawns a one-shot emitter with `DespawnOnDone`, `particles.Restart(e)` and `particles.Stop(e)` control an entity's emitter, and the overrides are optional fields a script reads and assigns (`e.ParticleEmitter.Rate = 40`): [scripting](scripting.md#engine-namespaces).
 
 ## Performance
 

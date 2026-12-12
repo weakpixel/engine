@@ -232,3 +232,7 @@ A valid file ends with `<file>: ok (N tags, M listed, K omitted)`. Not checked: 
 | `--force` | replace an existing output file (otherwise it is an error) |
 
 Exit codes (both commands): `0` ok (warnings and info allowed), `1` errors, `2` usage error. 
+
+## From scripts
+
+`anim.Play(e, clip)` sets an entity's clip and restarts it only when the clip changes; `anim.Restart`, `anim.Done` and `anim.Frame` read and reset it: [scripting](scripting.md#engine-namespaces).

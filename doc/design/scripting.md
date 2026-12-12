@@ -98,6 +98,7 @@ A behavior is one script per entity, named by the `Script` component ([guide](..
 ## Engine API
 
 The engine namespaces and exported game functions of the [guide](../guide/engine/scripting.md#engine-namespaces).
+Scenes, levels, rooms, effects, speech, collision, physics and debug drawing: [script-engine-api.md](script-engine-api.md).
 
 - **Generated glue, not reflection.**
   `wpix gen` has a second pass that reads `+script:export` on package-level functions and writes `zz__script.go`: one typed glue function per export that checks and unpacks the arguments with a `bind.Args`, calls the function and packs the results, and an `init` that registers them with `bind.Register`.
@@ -144,5 +145,4 @@ Each component access is one `GetCompOrNil`; the per-archetype column cache of t
 ## Not built yet
 
 - The bag in the editor's inspector; parameter fields in the VSCode extension (Weakpixel Studio has them).
-- The rest of the engine API (plan 049): particles, animation, level, room, scene, speech, collision and physics queries, debug drawing.
 - Scene scripts, the per-archetype column cache.

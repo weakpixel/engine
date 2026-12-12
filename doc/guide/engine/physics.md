@@ -228,6 +228,15 @@ pushing := res.Pushed != (ecs.Entity{}) // play the push animation
 
 Limits: it finds candidate colliders through the Space, so a collider that moved more than 16 units since the last detection can be missed. Blockers are tested by their bounds (a circle as its box), and a circle mover moves as its bounds. Custom shape kinds panic. A mover needs `Contacts` to be carried by a [moving platform](#moving-platforms). It does not allocate.
 
+### The Mover component
+
+`physics.Mover` keeps a mover's options on the entity: `Pixel`, `DropThrough`, `CornerCorrect`, `LedgeCorrect` and `Push` (as in `MoveOptions`), and the runtime `Remainder` that `Pixel` carries between moves. `physics.MoveAndSlideMover(w, e, delta)` is `MoveAndSlide` with the options of `e`'s `Mover`, or the zero options without one, and allocates nothing. The editor's Mover feature adds the component, so the options are authored with the entity; [scripts](scripting.md#engine-namespaces) move entities this way. `DropThrough` stays set until the game clears it.
+
+```go
+ecs.SetComp(w, hero, physics.Mover{Pixel: true, CornerCorrect: 4})
+res := physics.MoveAndSlideMover(w, hero, v.Vel.Mul(dt))
+```
+
 ## Simple movers
 
 `physics.NewMoveSystem(w)` returns a runner that moves every entity with a `Transform` and a `Velocity` but no `Body` by `Velocity x dt`: no gravity, no collision. Use it for bullets, drifting clouds and props, also without the physics system (with a `collision.System` that reports bullet hits).

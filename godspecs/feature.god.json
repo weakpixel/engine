@@ -397,6 +397,77 @@
       }
     },
     {
+      "name": "Mover",
+      "doc": "Mover holds the [MoveOptions] of an entity that moves with\n[MoveAndSlideMover], and the pixel remainder that Pixel needs between\ncalls, so the options are authored with the entity (the editor's Mover\nfeature) and scripts move it without building options each tick.",
+      "goType": "github.com/weakpixel/engine/physics.Mover",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "CornerCorrect": {
+            "type": "number",
+            "format": "float",
+            "description": "CornerCorrect is MoveOptions.CornerCorrect: the largest sideways\nshift, in world units, that lets an upward move clear a ceiling corner.",
+            "x-editor": {
+              "min": 0,
+              "step": 1
+            }
+          },
+          "DropThrough": {
+            "type": "boolean",
+            "description": "DropThrough ignores one-way colliders and tile grids. It stays set\nuntil the game clears it, so set it for the moves that drop and clear\nit once the mover is below the platform."
+          },
+          "LedgeCorrect": {
+            "type": "number",
+            "format": "float",
+            "description": "LedgeCorrect is MoveOptions.LedgeCorrect: the largest up or down\nshift that lets a sideways move clear a ledge.",
+            "x-editor": {
+              "min": 0,
+              "step": 1
+            }
+          },
+          "Pixel": {
+            "type": "boolean",
+            "description": "Pixel moves in whole world units and carries the fraction over in\nRemainder, so positions stay on the pixel grid."
+          },
+          "Push": {
+            "type": "number",
+            "format": "float",
+            "description": "Push is MoveOptions.Push, the pushing mass; zero does not push.",
+            "x-editor": {
+              "min": 0
+            }
+          },
+          "Remainder": {
+            "type": "object",
+            "description": "Remainder is the fraction of the moves that Pixel has not applied\nyet.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "x-runtime": true,
+            "x-order": [
+              "X",
+              "Y"
+            ]
+          }
+        },
+        "x-order": [
+          "Pixel",
+          "DropThrough",
+          "CornerCorrect",
+          "LedgeCorrect",
+          "Push",
+          "Remainder"
+        ]
+      }
+    },
+    {
       "name": "NineSlice",
       "doc": "NineSlice draws an image at any size without distorting its border: the\nfour corners keep their pixel size, the four edges stretch along one axis\nand the center stretches along both (or repeats, with Tile). The same\n24x24 panel image then serves a dialog, a button and a health-bar frame.\nResize a panel by writing Size; that never moves the entity between\narchetypes.\n\nZero values draw normally: a zero Size is the image's own size, a zero\nOrigin the top-left corner, a zero Tint white and zero Insets stretch the\nwhole image. Transform.Scale multiplies everything, corners included, and\nTransform.Rot rotates the panel around its origin. Insets that exceed the\nimage are clamped; when Size is smaller than the borders together, the\nborders shrink in proportion and the center is empty.\n\nInsets are measured on the frame as stored: use untrimmed art for\natlas frames.",
       "goType": "github.com/weakpixel/engine/gfx.NineSlice",
@@ -655,6 +726,10 @@
             "x-editor": {
               "color": true
             }
+          },
+          "DespawnOnDone": {
+            "type": "boolean",
+            "description": "DespawnOnDone deletes the entity once Done is set, for one-shot\neffects (a hit spark, a dust puff) spawned as entities of their own.\nThe particles System queues the deletion on its context's Commands."
           },
           "Done": {
             "type": "boolean",
@@ -954,6 +1029,7 @@
           "Effect",
           "Layer",
           "Stop",
+          "DespawnOnDone",
           "Seed",
           "Sprite",
           "Shader",
@@ -1869,7 +1945,7 @@
       "name": "Mover",
       "label": "Mover",
       "category": "Movement",
-      "doc": "Mover moves by its Velocity, stops at walls and pushes or stands on\nbodies, but physics never pushes it: the character controller of the\nphysics guide (MoveAndSlide or a script sets the Velocity).",
+      "doc": "Mover moves by its Velocity, stops at walls and pushes or stands on\nbodies, but physics never pushes it: the character controller of the\nphysics guide (MoveAndSlide or a script sets the Velocity). Its Mover\ncomponent holds the move options of MoveAndSlideMover.",
       "goType": "github.com/weakpixel/engine/editor/feature.Mover",
       "oneOf": "Movement",
       "requires": [
@@ -1881,6 +1957,9 @@
         },
         {
           "component": "Contacts"
+        },
+        {
+          "component": "Mover"
         }
       ]
     },

@@ -121,6 +121,10 @@ type Rooms struct {
 	// auto is the camera bounds the last swap set; place recomputes them
 	// only while the rig still has them, so bounds that OnEnter set stay.
 	auto gfx.Rect
+	// enteredAt is the tick of the last swap, valid when entered is set
+	// (see EnteredTick).
+	enteredAt uint64
+	entered   bool
 }
 
 // run is the transition in progress.
@@ -135,7 +139,9 @@ type run struct {
 }
 
 // Install adds the director to e, in StagePost, and returns it (to
-// Config.Scene instead of the root when set). Call it once, before the first
+// Config.Scene instead of the root when set). It also sets the director as a
+// World resource, so code that only has the World finds it with
+// ecs.GetResource[Rooms]. Call it once, before the first
 // Update (like Engine.AddRunner), or before Config.Scene is pushed. The director runs
 // while a Tool pauses the game only to give exits and spawns their debug
 // shapes; exits do not fire then.
@@ -152,6 +158,7 @@ func Install(e *game.Engine, cfg Config) *Rooms {
 	}
 	r.Register("fade", Fade(gfx.Black))
 	r.Register("cut", Cut())
+	ecs.SetResource(w, r)
 	if cfg.Scene != nil {
 		cfg.Scene.AddRunner(game.StagePost, "rooms", game.Wrap(r))
 	} else {
@@ -397,7 +404,13 @@ func (r *Rooms) swap() {
 	// what OnEnter added with SetCurrent, which the callback sees and the
 	// event does not.
 	system.EventsOf[Entered](r.w).Send(ev)
+	r.enteredAt, r.entered = r.e.Tick(), true
 }
+
+// EnteredTick returns the tick ([game.Engine.Tick]) of the last swap (also
+// Start and a teleport), and false before the first one. Code that polls
+// instead of reading the [Entered] event compares it with the current tick.
+func (r *Rooms) EnteredTick() (tick uint64, ok bool) { return r.enteredAt, r.entered }
 
 // arrive ends Wait: it places the travelers, or reports why the transition
 // failed (the old room stays as it was).

@@ -22,7 +22,7 @@ type Host interface {
 	Context(fn string) (*game.Context, error)
 	// Entity returns the entity v holds and true when v is an Entity.
 	Entity(v goscript.Value) (ecs.Entity, bool)
-	// EntityValue returns e as a script value.
+	// EntityValue returns e as a script value; the zero Entity is nil.
 	EntityValue(e ecs.Entity) goscript.Value
 	// Vec2 returns the vector v holds and true when v is a Vec2.
 	Vec2(v goscript.Value) (xmath.Vec2, bool)
@@ -211,7 +211,7 @@ func (a *Args) Vec2Value(v xmath.Vec2) goscript.Value { return a.h.Vec2Value(v) 
 // ColorValue returns c as a script value.
 func (a *Args) ColorValue(c gfx.Color) goscript.Value { return a.h.ColorValue(c) }
 
-// EntityValue returns e as a script value.
+// EntityValue returns e as a script value; the zero Entity is nil.
 func (a *Args) EntityValue(e ecs.Entity) goscript.Value { return a.h.EntityValue(e) }
 
 // HandleValue returns h as a script value; the zero handle is nil.
