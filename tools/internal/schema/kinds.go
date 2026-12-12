@@ -165,6 +165,7 @@ func projectShape() (*god.TypeSchema, error) {
 	}
 	min0 := god.Ptr(0.0)
 	return obj("", nil, map[string]*god.TypeSchema{
+		"engine": {Type: "string", Description: "The engine release a script game runs on, such as v0.1.0 (ignored with a go.mod)."},
 		"god": section("Game Object definition files.", map[string]*god.TypeSchema{
 			"specs": str("Folder of the per-package GOD files."),
 			"out":   str("The merged project GOD."),

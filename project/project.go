@@ -29,6 +29,11 @@ type Settings struct {
 	// Dir is the directory holding the settings file (the project root).
 	Dir string
 
+	// Engine is the Weakpixel engine release a script project pins
+	// ("engine"), such as "v0.3.0"; "" when the file leaves it out. A
+	// project with a go.mod takes its engine version from there instead.
+	Engine string
+
 	// GODSpecs is the folder go generate writes every package's GOD into
 	// ("god.specs"), and the default input of god-doc. "" when the file
 	// leaves it out: [DefaultSpecs] is the default then.
@@ -92,7 +97,8 @@ type EditorRate struct {
 
 // file is the JSON layout of the settings file.
 type file struct {
-	GOD *struct {
+	Engine *string `json:"engine"`
+	GOD    *struct {
 		Specs string `json:"specs"`
 		Out   string `json:"out"`
 	} `json:"god"`
@@ -221,6 +227,12 @@ func parse(data []byte, dir string) (*Settings, error) {
 		s.SchemaOut = abs(f.Schema.Out)
 	}
 	var errs []error
+	if f.Engine != nil {
+		s.Engine = *f.Engine
+		if !engineVersion.MatchString(s.Engine) {
+			errs = append(errs, fmt.Errorf("engine: %q is not a release version such as v0.3.0", s.Engine))
+		}
+	}
 	if a := f.Assets; a != nil {
 		s.AssetsRoot = abs(a.Root)
 		s.AssetsPrefabs = path.Clean(filepath.ToSlash(a.Prefabs))
@@ -267,13 +279,17 @@ func parse(data []byte, dir string) (*Settings, error) {
 	return s, nil
 }
 
+// engineVersion is the form of "engine": v, a semantic version and an
+// optional pre-release suffix.
+var engineVersion = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$`)
+
 // hexColor is the colour form of editor.prefab.background.
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // known lists the allowed keys per object path ("" is the top level). A
 // key whose own path is a key of known holds an object.
 var known = map[string][]string{
-	"":              {"god", "godDoc", "schema", "assets", "editor"},
+	"":              {"engine", "god", "godDoc", "schema", "assets", "editor"},
 	"god":           {"specs", "out"},
 	"godDoc":        {"out"},
 	"schema":        {"out"},

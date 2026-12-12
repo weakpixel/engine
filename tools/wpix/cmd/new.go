@@ -12,10 +12,12 @@ func newNewCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "new [flags] <dir>",
-		Short: "Create a game project that runs, tests and opens in the editor",
-		Long: "new creates a game module in <dir>: a window, one level with a player that walks, a test, the\n" +
-			"editor and browser builds, a Makefile and a README. Then it runs git init, go mod tidy,\n" +
-			"go generate ./... and go build ./... in it.",
+		Short: "Create a script game, or with --go a Go module, that runs and opens in the editor",
+		Long: "new creates a script project in <dir>: game.gs, an assets folder with a player that walks, a\n" +
+			"start level and input bindings, and a .weakpixel.json that pins this engine version. It needs\n" +
+			"no Go: wpix run opens it. With --go it creates a Go module instead: a window, one level with a\n" +
+			"player that walks, a test, the editor and browser builds, a Makefile and a README, then runs\n" +
+			"git init, go mod tidy, go generate ./... and go build ./... in it.",
 		Args: cli.Args(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts.Dir = args[0]
@@ -26,12 +28,13 @@ func newNewCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&opts.Module, "module", "", "module path (default: the base name of <dir>)")
-	cmd.Flags().StringVar(&opts.Replace, "replace", "", `add "replace github.com/weakpixel/engine => path" (an engine checkout)`)
+	cmd.Flags().BoolVar(&opts.Go, "go", false, "create a Go module instead of a script project")
+	cmd.Flags().StringVar(&opts.Module, "module", "", "module path, with --go (default: the base name of <dir>)")
+	cmd.Flags().StringVar(&opts.Replace, "replace", "", `with --go: add "replace github.com/weakpixel/engine => path" (an engine checkout)`)
 	_ = cmd.MarkFlagDirname("replace")
 	cmd.Flags().BoolVar(&opts.Force, "force", false, "write into a directory that is not empty (existing files are never overwritten)")
 	cmd.Flags().BoolVar(&opts.NoGit, "no-git", false, "do not run git init")
-	cmd.Flags().BoolVar(&opts.NoRun, "no-run", false, "only write the files: no git init, go mod tidy, go generate or go build")
+	cmd.Flags().BoolVar(&opts.NoRun, "no-run", false, "with --go: only write the files: no git init, go mod tidy, go generate or go build")
 
 	return cmd
 }

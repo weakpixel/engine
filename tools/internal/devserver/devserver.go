@@ -54,6 +54,11 @@ type Options struct {
 	Dir    string // the build directory, served at /
 	Addr   string // address to listen on
 	Assets string // asset directory, served under /assets/ and watched; may be empty
+	// Game is a game.gs served at /game.gs and watched: a change is
+	// published as the key "game.gs". May be empty.
+	Game string
+	// Query is appended to the address in the printed URL ("?dev").
+	Query string
 }
 
 // Run serves opts.Dir until ctx is done and prints the address to stdout. A
@@ -75,12 +80,15 @@ func Run(ctx context.Context, opts Options, stdout io.Writer) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	s := New(ctx, opts.Dir, opts.Assets, pollInterval)
+	if opts.Game != "" {
+		s.WatchGame(ctx, opts.Game, pollInterval)
+	}
 	srv := &http.Server{Handler: s.Handler()}
 	go func() {
 		<-ctx.Done()
 		srv.Close()
 	}()
-	fmt.Fprintf(stdout, "serving %s on http://%s/\n", opts.Dir, ln.Addr())
+	fmt.Fprintf(stdout, "serving %s on http://%s/%s\n", opts.Dir, ln.Addr(), opts.Query)
 	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
@@ -91,6 +99,8 @@ func Run(ctx context.Context, opts Options, stdout io.Writer) error {
 // asset directory's changes to event-stream clients.
 type Server struct {
 	dir, assets string
+	// game is the file served at /game.gs, "" for none.
+	game string
 	// ignore holds the asset folder's .assetignore rules, read once by
 	// New: ignored files are neither served nor reported, as in a packed
 	// build. A changed ignore file takes effect at the next start.
@@ -129,11 +139,48 @@ func New(ctx context.Context, dir, assets string, interval time.Duration) *Serve
 	return s
 }
 
+// GameKey is the key that a change of the game file is published under, and
+// the URL path (below the root) the file is served at.
+const GameKey = "game.gs"
+
+// WatchGame serves file at /game.gs and, every interval until ctx ends,
+// publishes [GameKey] when its modification time or size changes. Call it
+// before Handler.
+func (s *Server) WatchGame(ctx context.Context, file string, interval time.Duration) {
+	s.game = file
+	stampOf := func() stamp {
+		info, err := os.Stat(file)
+		if err != nil {
+			return stamp{}
+		}
+		return stamp{info.ModTime(), info.Size()}
+	}
+	prev := stampOf()
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if cur := stampOf(); cur != prev {
+					prev = cur
+					s.publish([]string{GameKey})
+				}
+			}
+		}
+	}()
+}
+
 // Handler returns the HTTP handler: the build at /, the assets under
 // /assets/ and the event stream at [ChangesPath].
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServer(http.Dir(s.dir)))
+	if s.game != "" {
+		mux.HandleFunc("/"+GameKey, func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, s.game) })
+	}
 	if s.assets != "" {
 		mux.HandleFunc("/assets/"+library.CatalogFile, s.catalog)
 		mux.Handle("/assets/", http.StripPrefix("/assets/", s.skipIgnored(http.FileServer(http.Dir(s.assets)))))

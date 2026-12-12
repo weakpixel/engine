@@ -59,6 +59,18 @@ func TestLoad(t *testing.T) {
 			},
 		},
 		{
+			name:  "engine version",
+			file:  `{"engine": "v0.3.0"}`,
+			start: ".",
+			want:  Settings{Engine: "v0.3.0"},
+		},
+		{
+			name:    "bad engine versions",
+			file:    `{"engine": "0.3"}`,
+			start:   ".",
+			wantErr: []string{`engine: "0.3" is not a release version`},
+		},
+		{
 			name:  "editor rates",
 			file:  `{"editor": {"rate": {"idle": 5, "hidden": 0}}}`,
 			start: ".",

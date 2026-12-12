@@ -1,0 +1,75 @@
+name: release
+
+# A tag v* builds the programs of a release and uploads them to a draft release
+# of that tag, which a maintainer reviews and publishes. The programs are not
+# signed. tools/release/build.sh builds each part, so a release can be built and
+# checked on a developer machine too (doc/design/script-games.md, "Releases").
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # the draft release, and the uploads to it
+
+jobs:
+  draft-release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --draft --verify-tag --title "Weakpixel engine $GITHUB_REF_NAME" --generate-notes
+          fi
+
+  build:
+    needs: draft-release
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # wpix for every platform, the browser runtime, and the runtimes that cross-compile.
+          - name: amd64 and cross builds
+            os: ubuntu-24.04
+            parts: "wpix web runtime_linux_amd64 runtime_darwin_amd64 runtime_darwin_arm64 runtime_windows_amd64 runtime_windows_arm64"
+          # The linux runtime needs cgo for Ebiten: build it on its own architecture.
+          - name: linux arm64
+            os: ubuntu-24.04-arm
+            parts: "runtime_linux_arm64"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Ebiten system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev
+      - name: Build
+        run: tools/release/build.sh "$GITHUB_REF_NAME" build/release ${{ matrix.parts }}
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber build/release/*
+
+  checksums:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checksums of every asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/release
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir build/release --pattern '*' --clobber
+          rm -f build/release/checksums.txt
+          # Not through build.sh's builds: the assets are downloaded, only its checksums part runs.
+          tools/release/build.sh "$GITHUB_REF_NAME" build/release checksums
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber build/release/checksums.txt

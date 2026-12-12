@@ -131,6 +131,16 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 		"AxisAction":   func(c *goscript.Call) error { return d.action(c, input.Axis) },
 		"Vec2Action":   func(c *goscript.Call) error { return d.action(c, input.Vec2) },
 		"Bindings":     func(c *goscript.Call) (err error) { g.bindings, err = c.String(0); return },
+		"Mapping": func(c *goscript.Call) error {
+			name, err := c.String(0)
+			if err != nil {
+				return err
+			}
+			// The mapping goes on every player's stack when the engine is
+			// set up (Setup), the way a Go game pushes it in its start hook.
+			g.mappings = append(g.mappings, name)
+			return nil
+		},
 		"Players": func(c *goscript.Call) error {
 			n, err := c.Int(0)
 			g.players = int(n)

@@ -1,0 +1,51 @@
+//go:build editor
+
+package main
+
+import (
+	"io/fs"
+	"log"
+	"os"
+
+	"github.com/weakpixel/engine/editor/host"
+	engine "github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/scriptgame"
+)
+
+// main is the editor build's entry: the editor tools build this package with
+// -tags editor and show the game in the level editor (go run -tags editor .
+// opens it in a window). The host connects the editor and opens the level;
+// the game only adds its systems, so the first level of game.gs does not
+// start. See doc/guide/engine/editor.md.
+func main() {
+	src, err := os.ReadFile("game.gs")
+	if err != nil {
+		log.Fatal(err)
+	}
+	g, err := scriptgame.Load("game.gs", src)
+	if err != nil {
+		log.Fatal(err)
+	}
+	err = host.Run(host.Game{
+		FS:    diskAssets,
+		Level: g.FirstLevel(),
+		Config: func(fsys fs.FS) (engine.Config, error) {
+			return g.Config(engine.Config{}, fsys)
+		},
+		Setup: func(e *engine.Engine) { g.Setup(e, script.Config{}) },
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+// diskAssets is the assets folder on disk: the editor build embeds nothing.
+// In the browser the workspace's files are read over HTTP instead and there
+// is no folder.
+func diskAssets() (fs.FS, error) {
+	if st, err := os.Stat("{{.Assets}}"); err == nil && st.IsDir() {
+		return os.DirFS("{{.Assets}}"), nil
+	}
+	return nil, nil
+}

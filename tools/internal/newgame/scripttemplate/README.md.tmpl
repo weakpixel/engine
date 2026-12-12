@@ -1,0 +1,23 @@
+# {{.Title}}
+
+A game on the [Weakpixel engine](https://github.com/weakpixel/engine), written in goscript and created with `wpix new`. It has no Go code.
+
+```sh
+wpix run                              # play: WASD or the arrow keys walk, Shift runs; saved changes reload
+wpix run --web                        # the same game in the browser
+wpix export --target windows_amd64    # a folder to ship, in build/export/windows_amd64/
+wpix export --target web              # a static site, in build/export/web/
+wpix eject                            # turn the folder into a Go module that runs the same game.gs
+```
+
+## Files
+
+| Path | What |
+| --- | --- |
+| `game.gs` | Describes the game: window, screen, input, systems and the first level |
+| `assets/` | The asset library: `global/` loads at start, every other folder is a package (`start/` holds the first level) |
+| `assets/global/lib/walker/walker.gs` | The script system that walks the player |
+| `assets/global/input/player.bindings.json` | Which keys and pads trigger the actions |
+| `.weakpixel.json` | The project file: the engine version `wpix run` downloads, and the asset root |
+
+The documentation is on [GitHub](https://github.com/weakpixel/engine/tree/main/doc/guide): start with `engine/script-games.md` and `engine/scripting.md`.
