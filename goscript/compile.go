@@ -254,35 +254,47 @@ func (c *compiler) funcGlobal(fd *ast.FuncDecl) int {
 // collect declares every top-level name in the module scope before any body
 // is compiled, so declaration order does not matter (as in Go).
 func (c *compiler) collect(file *ast.File) (vars []*varSpec, funcs, inits []*ast.FuncDecl) {
-	declare := func(id *ast.Ident, sym *symbol) {
+	// declare reports whether it declared the name; a refused name is
+	// reported here.
+	declare := func(id *ast.Ident, sym *symbol) bool {
 		if id.Name == "_" {
-			return
+			return false
 		}
 		if _, dup := c.module.names[id.Name]; dup {
 			c.d.errorf(id.Pos(), "%s redeclared in this block", id.Name)
-			return
+			return false
 		}
 		if c.env != nil && c.env.taken(id.Name) {
 			c.d.errorf(id.Pos(), "%s redeclares a host function, type, global or namespace", id.Name)
-			return
+			return false
 		}
 		c.module.names[id.Name] = sym
+		return true
 	}
 	// Types first: struct fields, methods and annotations refer to them.
-	var typeSpecs []*ast.TypeSpec
+	// Each declaration keeps the type it made: a name the host or another
+	// declaration already took is reported by declare, and its fields are
+	// not read into the other type (or looked up under a name that was
+	// never declared).
+	type typeDecl struct {
+		spec *ast.TypeSpec
+		st   *structType
+	}
+	var types []typeDecl
 	for _, decl := range file.Decls {
 		if g, ok := decl.(*ast.GenDecl); ok && g.Tok == token.TYPE {
 			for _, spec := range g.Specs {
 				ts := spec.(*ast.TypeSpec)
 				st := &structType{name: ts.Name.Name, prog: c.prog}
 				c.prog.structs = append(c.prog.structs, st)
-				declare(ts.Name, &symbol{kind: symType, st: st})
-				typeSpecs = append(typeSpecs, ts)
+				if declare(ts.Name, &symbol{kind: symType, st: st}) {
+					types = append(types, typeDecl{ts, st})
+				}
 			}
 		}
 	}
-	for _, ts := range typeSpecs {
-		c.collectFields(ts)
+	for _, td := range types {
+		c.collectFields(td.spec, td.st)
 	}
 	for _, decl := range file.Decls {
 		switch decl := decl.(type) {
@@ -350,12 +362,8 @@ func (c *compiler) newGlobal(name string, exported bool) int {
 	return g
 }
 
-// collectFields declares the fields of a struct type.
-func (c *compiler) collectFields(ts *ast.TypeSpec) {
-	st := c.module.names[ts.Name.Name].st
-	if st == nil {
-		return
-	}
+// collectFields declares the fields of struct type st, declared by ts.
+func (c *compiler) collectFields(ts *ast.TypeSpec, st *structType) {
 	stt, ok := ts.Type.(*ast.StructType)
 	if !ok {
 		return // reported by checkSyntax
