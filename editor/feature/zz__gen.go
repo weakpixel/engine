@@ -109,6 +109,7 @@ func init() {
 		Components: []god.FeatureComponent{
 			{Component: "Velocity"},
 			{Component: "Contacts"},
+			{Component: "Mover"},
 		},
 	})
 	god.RegisterFeature(god.Feature{

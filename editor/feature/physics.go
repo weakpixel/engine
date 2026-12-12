@@ -14,7 +14,8 @@ type Collision struct {
 
 // Mover moves by its Velocity, stops at walls and pushes or stands on
 // bodies, but physics never pushes it: the character controller of the
-// physics guide (MoveAndSlide or a script sets the Velocity).
+// physics guide (MoveAndSlide or a script sets the Velocity). Its Mover
+// component holds the move options of MoveAndSlideMover.
 // +game:feature:label="Mover",category=Movement,oneOf=Movement
 type Mover struct {
 	Collision
@@ -22,6 +23,8 @@ type Mover struct {
 	Velocity *physics.Velocity
 	// +game:component
 	Contacts *physics.Contacts
+	// +game:component
+	Mover *physics.Mover
 }
 
 // KinematicBody moves only by its Velocity, set by code or tweens: it

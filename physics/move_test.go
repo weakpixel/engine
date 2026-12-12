@@ -414,3 +414,23 @@ func TestLedgeThenCorner(t *testing.T) {
 		t.Errorf("at %v, %+v; want (12, -18) after both corrections", p, res)
 	}
 }
+
+// TestMoveAndSlideMover: the options come from the entity's Mover, and its
+// Remainder carries the pixel fraction between calls; without a Mover the
+// move uses the zero options.
+func TestMoveAndSlideMover(t *testing.T) {
+	mw := newMoveWorld(rect(30, -20, 10, 50))
+	MoveAndSlideMover(mw.w, mw.hero, v(0.4, 0))
+	if p := mw.pos(); p != v(0.4, 0) {
+		t.Fatalf("without a Mover at %v, want (0.4, 0)", p)
+	}
+	ecs.GetComp[gfx.Transform](mw.w, mw.hero).Pos = gfx.Vec2{}
+	ecs.SetComp(mw.w, mw.hero, Mover{Pixel: true})
+	for range 10 {
+		MoveAndSlideMover(mw.w, mw.hero, v(0.4, 0.75))
+	}
+	m := ecs.GetComp[Mover](mw.w, mw.hero)
+	if p := mw.pos(); p != v(4, 8) || !near(m.Remainder.Y, -0.5, 1e-5) {
+		t.Errorf("at %v with remainder %v, want (4, 8) and (0, -0.5)", p, m.Remainder)
+	}
+}

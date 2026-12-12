@@ -99,6 +99,77 @@
       "internal": true
     },
     {
+      "name": "Mover",
+      "doc": "Mover holds the [MoveOptions] of an entity that moves with\n[MoveAndSlideMover], and the pixel remainder that Pixel needs between\ncalls, so the options are authored with the entity (the editor's Mover\nfeature) and scripts move it without building options each tick.",
+      "goType": "github.com/weakpixel/engine/physics.Mover",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "CornerCorrect": {
+            "type": "number",
+            "format": "float",
+            "description": "CornerCorrect is MoveOptions.CornerCorrect: the largest sideways\nshift, in world units, that lets an upward move clear a ceiling corner.",
+            "x-editor": {
+              "min": 0,
+              "step": 1
+            }
+          },
+          "DropThrough": {
+            "type": "boolean",
+            "description": "DropThrough ignores one-way colliders and tile grids. It stays set\nuntil the game clears it, so set it for the moves that drop and clear\nit once the mover is below the platform."
+          },
+          "LedgeCorrect": {
+            "type": "number",
+            "format": "float",
+            "description": "LedgeCorrect is MoveOptions.LedgeCorrect: the largest up or down\nshift that lets a sideways move clear a ledge.",
+            "x-editor": {
+              "min": 0,
+              "step": 1
+            }
+          },
+          "Pixel": {
+            "type": "boolean",
+            "description": "Pixel moves in whole world units and carries the fraction over in\nRemainder, so positions stay on the pixel grid."
+          },
+          "Push": {
+            "type": "number",
+            "format": "float",
+            "description": "Push is MoveOptions.Push, the pushing mass; zero does not push.",
+            "x-editor": {
+              "min": 0
+            }
+          },
+          "Remainder": {
+            "type": "object",
+            "description": "Remainder is the fraction of the moves that Pixel has not applied\nyet.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "x-runtime": true,
+            "x-order": [
+              "X",
+              "Y"
+            ]
+          }
+        },
+        "x-order": [
+          "Pixel",
+          "DropThrough",
+          "CornerCorrect",
+          "LedgeCorrect",
+          "Push",
+          "Remainder"
+        ]
+      }
+    },
+    {
       "name": "PhysicsBody",
       "doc": "Body makes an entity with a gfx.Transform and a [Velocity] a physics\nbody; add a collision.Collider for it to collide. It holds the tuning the\nintegrator reads every tick.\n\nA zero Body is a dynamic body of mass 1 without gravity: falling bodies\nset GravityScale to 1. The editor writes GravityScale 1 for a new Body.",
       "goType": "github.com/weakpixel/engine/physics.Body",
