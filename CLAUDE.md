@@ -40,6 +40,7 @@ make all                 # generate, fmt, build, test, vet, then the display tes
 make wasm-build          # js/wasm cross-build, plus the editor test game with -tags editor
 make wasm-test           # non-Ebiten js/wasm tests under Node
 go test ./god/... ./tools/internal/gen/... ./internal/deps/
+go run ./tools/wpix script fmt path/to/script.gs
 make bench name=<label>  # god benchmarks -> bench/<label>.txt; make benchcmp new=<label>
 ```
 
@@ -49,6 +50,7 @@ While iterating, run only the tests of the packages you changed, with long outpu
 
 - **No build outputs in git** (binaries, `*.test`, `.wasm`, generated files over 1 MB). Build with `-o build/<name>` or `go build ./...`; never `go build` bare inside a main package. Before every commit run `git status --short` and `git diff --cached --stat`, and stage files by name.
 - **Never hand-edit generated files** (`zz__gen.go`, `godspecs/*.god.json`, `zz__gen.god.json`): change the generator or template and regenerate.
+- **Format goscript source**: after writing or editing any `.gs` file, run `go run ./tools/wpix script fmt <changed .gs files>` before testing or finishing. The command formats files in place; it also accepts directories.
 - **No demo assets in tests or docs.** Tests use `testdata/assets` (drawn in code, size-guarded) and `testdata/gametypes`; docs use neutral sample names (`TestDocsDoNotNameExamples`).
 - **One module.** `./...` covers everything. `godspecs/` holds the engine's own GOD files; other GOD output goes to `build/god`.
 - **Import rules, enforced by `go test ./internal/deps/`:**

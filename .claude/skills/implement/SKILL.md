@@ -37,6 +37,7 @@ Set `Status: in-progress`. Then for each unchecked step, in order:
 
 Rules:
 - **Stay within scope.** Don't do items under **Out of scope**. Note unrelated problems you find under **Implementation log → Follow-ups** instead of fixing them.
+- **Format goscript files.** Whenever a step writes or edits any `.gs` file, run `go run ./tools/wpix script fmt <changed .gs files>` before verifying that step. This applies to source files and test fixtures.
 - **When the plan turns out to be wrong** (a step is impossible, the spec conflicts, a better approach appears): make small, obvious adjustments and log them as a deviation. For anything that changes scope, the public API or a recorded decision, stop and ask the user, then update the plan before continuing.
 - **When blocked** (missing dependency, needs network, failing test you can't fix): set `Status: blocked`, log the reason and what you tried, and report to the user.
 - Update the plan file as you go, not only at the end, so an interrupted session can resume.

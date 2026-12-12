@@ -22,14 +22,14 @@ type Armor struct {
 	Offset Vec2
 	Bounds Rect
 	// +game:default="#ff0000ff"
-	Tint   Color
-	Owner  Entity
-	Icon   Sprite
-	Hit    Sound
-	Shiny  bool
+	Tint  Color
+	Owner Entity
+	Icon  Sprite
+	Hit   Sound
+	Shiny bool
 	// +game:editor:showIf=Shiny
-	Glow   float32
-	Label  string
+	Glow  float32
+	Label string
 }
 
 // +game:component:internal=true

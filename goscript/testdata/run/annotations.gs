@@ -18,7 +18,7 @@ func main() {
 	print(speed / 4)
 	e := Enemy{HP: 10, Speed: 3}
 	e.Speed = 1
-	print(e.Speed / 2, describe(e, "bat"))
+	print(e.Speed/2, describe(e, "bat"))
 	var tags list
 	print(tags == nil)
 	var cb func() = func() { return "called" }

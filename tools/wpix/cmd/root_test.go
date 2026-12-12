@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -22,11 +24,13 @@ func TestExecute(t *testing.T) {
 		{"unknown", []string{"nope"}, 2, "", `unknown command "nope"`},
 		{"version", []string{"version"}, 0, "(devel)", ""},
 		{"--version", []string{"--version"}, 0, "(devel)", ""},
+		{"script help", []string{"script", "--help"}, 0, "fmt", ""},
 		{"doc bad format", []string{"doc", "--format", "pdf"}, 2, "", `unknown format "pdf"`},
 		{"doc single-dash long flag", []string{"doc", "-format", "md"}, 2, "", "unknown shorthand flag"},
 		{"gen bad flag", []string{"gen", "--x"}, 2, "", "unknown flag"},
 		{"anim unknown", []string{"anim", "nope"}, 2, "", `wpix anim: unknown command "nope"`},
 		{"anim without command", []string{"anim"}, 2, "", "wpix anim needs a command"},
+		{"script without command", []string{"script"}, 2, "", "wpix script needs a command"},
 		{"anim validate without files", []string{"anim", "validate"}, 2, "", "requires at least 1 arg"},
 		{"anim create without --file", []string{"anim", "create"}, 2, "", "required flag(s)"},
 		{"anim create with extra args", []string{"anim", "create", "--file", "a.json", "b.json"}, 2, "", "unknown command"},
@@ -75,9 +79,41 @@ func TestExecute(t *testing.T) {
 func TestEveryCommandListed(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	Execute([]string{"help"}, &stdout, &stderr)
-	for _, name := range []string{"gen", "doc", "anim", "assets", "tileset", "schema", "framelog", "serve", "new", "version"} {
+	for _, name := range []string{"gen", "doc", "script", "anim", "assets", "tileset", "schema", "framelog", "serve", "new", "version"} {
 		if !strings.Contains(stdout.String(), "\n  "+name+" ") {
 			t.Errorf("help does not list %q:\n%s", name, &stdout)
 		}
+	}
+}
+
+func TestScriptFormatCommandDefaultsToCurrentDirectory(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "main.gs")
+	if err := os.WriteFile(path, []byte("package main\nfunc Run( ){ }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	var stdout, stderr bytes.Buffer
+	if code := Execute([]string{"script", "fmt"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr %q)", code, stderr.String())
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "package main\n\nfunc Run() {}\n"; string(got) != want {
+		t.Fatalf("formatted source = %q, want %q", got, want)
+	}
+}
+
+func TestScriptFormatCommandReportsPath(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing.gs")
+	var stdout, stderr bytes.Buffer
+	if code := Execute([]string{"script", "fmt", path}, &stdout, &stderr); code != 1 {
+		t.Fatalf("exit code = %d, want 1 (stderr %q)", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), path) {
+		t.Fatalf("stderr = %q, want it to name %q", stderr.String(), path)
 	}
 }

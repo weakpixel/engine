@@ -41,4 +41,6 @@ Documentation extracted from Go comments belongs in the package's GOD file (`<sp
 
 `wpix gen` has golden, diagnostic, stale-file, documentation, and external-module (`extmod`) tests. Extend the narrowest relevant test; preserve coverage for aggregated, deterministic diagnostics, output stability, stale-file ownership, and generation from an external module. Run `go test ./tools/internal/gen/...`; for generated consumer changes, also run `go generate ./...` and build/test affected packages.
 
+When writing or editing `.gs` generator fixtures or script library sources, run `go run ./tools/wpix script fmt <changed .gs files>` before tests.
+
 Before describing a runtime behavior as missing, check the guide and the current `testdata/gametypes` and `god` implementation. The docs own the complete runtime behavior checklist; don't keep completed migration tasks here.

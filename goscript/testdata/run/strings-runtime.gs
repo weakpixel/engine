@@ -11,7 +11,7 @@ func main() {
 		print(i, r)
 	}
 	n := 42
-	print("n=" + string(n), string(2.5), string(true), string(list{1, "a"}))
+	print("n="+string(n), string(2.5), string(true), string(list{1, "a"}))
 	words := ""
 	for i := range 3 {
 		words += string(i)

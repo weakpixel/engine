@@ -42,6 +42,7 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 | [Rooms](guide/engine/rooms.md) | `room`: exits, spawn points, moving between levels, transitions |
 | [Levels as Game Objects](guide/engine/game-objects.md) | Authoring levels and prefabs as GOD, `resolver` |
 | [Kinds reference](guide/engine/kinds.md) | Every enum-like "kind" in one place |
+| [Scripting](guide/engine/scripting.md) | Engine scripting API (`script`) and [core `goscript` API reference](https://pkg.go.dev/github.com/weakpixel/engine/goscript) |
 
 ### Tools
 

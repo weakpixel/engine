@@ -6,6 +6,7 @@ The engine's command-line tools are subcommands of one command, `wpix`. It runs 
 | --- | --- |
 | [`wpix gen`](#gen) | Generates Game Object code and the package's GOD file from `+game:*` markers |
 | [`wpix doc`](#doc) | Merges the GOD files of a project into one GOD, or documents them as HTML or Markdown |
+| [`wpix script`](#script) | Goscript tools, currently formatting `.gs` files with `wpix script fmt` |
 | [`wpix anim`](#anim) | Validates and creates `*.anim.json` animation definitions |
 | [`wpix assets`](#assets) | Checks, lists, catalogs and packs an asset library |
 | [`wpix tileset`](#tileset) | Packs a texture atlas of differently sized sprites into a uniform-tile sheet and a Tiled tileset |
@@ -64,6 +65,20 @@ go run github.com/weakpixel/engine/tools/wpix doc --split -o docs ./... # Markdo
 - `god` writes the merged GOD: the [GOD layout](god/game-object-definition.md#2-god-json-schema) without `package`, with `"generator": "wpix doc"`.
 - HTML is one self-contained file (inline CSS and JS, no network); the filter box, the Components tab and the light/dark toggle are optional enhancements. The page follows the browser's color scheme until the user toggles it; the choice is kept in `localStorage`. Markdown is GitHub-flavoured with tables.
 - Only `version` 0 files are read; regenerate others with `wpix gen`.
+
+## script
+
+`wpix script` groups tools for goscript. The core language's Go API is documented from its source comments and examples in the [goscript package reference](https://pkg.go.dev/github.com/weakpixel/engine/goscript).
+
+### fmt
+
+```sh
+go run github.com/weakpixel/engine/tools/wpix script fmt
+go run github.com/weakpixel/engine/tools/wpix script fmt systems/movement.gs
+go run github.com/weakpixel/engine/tools/wpix script fmt systems/
+```
+
+`fmt` formats `.gs` files in place with Go's formatter. With no paths, it searches the current directory recursively. Explicit directories are also searched recursively, and non-`.gs` files found during a search are skipped. Explicit file paths must end in `.gs`. Formatting checks Go syntax, not the goscript language subset. Errors name the affected path.
 
 ## anim
 
