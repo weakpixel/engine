@@ -1,48 +1,59 @@
 # Scripting
 
-Package `script` runs [goscript](../../design/goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is a valid Go file whose package clause says what it is (`package behavior`, `package system`, or a library's name), whose imports name [script libraries](#script-libraries), and whose types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
+Package `script` runs [goscript](../../design/goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is a valid Go file whose package clause says what it is (`package behavior` or a library's name), whose imports name [script libraries](#script-libraries), and whose types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
 
 Scripting is opt-in: `game` never imports `script`.
 
 ## Running a script system
 
+A script system is a struct type of a [script library](#script-libraries), with an `Init` and an `Update` method, like a Go `game.Runner` type:
+
 ```go
 e := game.New(cfg)
 script.Install(e, script.Config{})
-e.AddRunner(game.StageSimulate, "movement", script.System("systems/movement.gs"))
+e.AddRunner(game.StageSimulate, "movement", script.System("global/lib/moves", "Movement"))
 ```
 
 `script.Install` builds the script environment from every Game Object component registered at that point and every resource type registered with `script.RegisterResource`, so call it after the game's packages are imported, like the other `Install` functions. It registers the script asset type, the asset kind `script` (component fields marked `+game:asset:kind=script` hold a `gfx.ScriptHandle`; `script.Load`, `script.StoreOf`) and the library kind `script` (`*.gs`).
 
-**The package clause says what a file is.** `package system` is a script system, `package behavior` a behavior, and any other name a script library, which lives in a library folder of that name. Loading a file checks the clause against where it is, and using it checks it against how: `script.System` on a behavior, or a `Script` component naming a system, reports `<file>: package <name>: a script system starts with package system` (or `a behavior starts with package behavior`). A file without a clause fails to compile with `a script starts with a package clause`.
+**The package clause says what a file is.** `package behavior` is a behavior, and any other name a script library, which lives in a library folder of that name. Loading a file checks the clause against where it is, and using it checks it against how: a `Script` component naming a library file reports `<file> is a script library, not a behavior`. A file without a clause fails to compile with `a script starts with a package clause`. `package system` is not a script kind any more: such a file reports `<file>: package system: script systems are struct types in a library, see script.System`.
 
-`script.System(key)` returns a `game.Runner` (and `game.Initializer`) for one file. A system script defines two optional functions:
+`script.System(lib, typeName)` returns a `game.Runner` (and `game.Initializer`) for the struct type `typeName` of the library at import path `lib` (the library's folder, as in an `import`):
 
 ```go
-// systems/movement.gs
-package system
+// global/lib/moves/movement.gs
+package moves
 
 var speed = 60.0
 
-func Init() {
+type Movement struct {
+	moved int
+}
+
+func (m *Movement) Init() {
 	world.Spawn(comp.Transform{Pos: vec2(10, 20)}, comp.game.Velocity{V: vec2(1, 0)})
 }
 
-func Update(dt) {
+func (m *Movement) Update(dt) {
 	for e := range world.Query(comp.Transform, comp.game.Velocity) {
 		e.Transform.Pos += e.game.Velocity.V * dt * speed
+		m.moved++
 	}
 }
 ```
 
-- `Init()` runs once when the system is set up (for the root before the first tick, for a scene when it is first pushed), after the file's top-level vars and `init` functions.
+- The system makes one value of the type, with its fields at their zero values, and keeps it for as long as the library stays loaded. Two systems of one type, say in two scenes, have a value each and share the library's functions and top-level vars. The type need not be exported, and a library can hold several systems.
+- `Init()` runs once when the system starts (for the root before the first tick, for a scene when it is first pushed), after the library's top-level vars and `init` functions.
 - `Update(dt)` runs every tick of the system's stage with `ctx.Time.Dt` in seconds.
+- Both are optional but the type needs one of them. Receivers may be pointers or values; a value receiver works on a copy, as in Go.
 
 The system follows the run controls like any game system: scene covering, `Hold`, the editor's edit mode, time scale.
 
-**Hot reload.** The file is an asset, compiled on an asset worker. When it changes (`Config.WatchInterval` or `Config.AssetChanges`), the next tick loads the new version: top-level vars start fresh and `Init()` runs again. A version that fails to compile is reported to `game.Config.OnAssetError` with `file:line:col` and the old version keeps running.
+**Hot reload.** A changed library file loads a new version of the library ([Script libraries](#script-libraries)); the next tick makes a fresh value of the type from it and calls `Init()` again, so field values are not kept. A version that fails to compile is reported and the old one keeps running.
 
-**Errors.** A runtime error in `Init` or `Update` goes to `script.Config.OnError` (default: the `log` package) with the script position and call trace; the system runs again next tick. `script.Config.Budget` bounds the loop iterations and calls of one call (default `script.DefaultBudget`, about a million), so a runaway loop stops with an error instead of freezing the game.
+**Loading.** A library loads when its package mounts, so a system added to the root for a library of another package waits until then. If no library of that path was loaded after 120 ticks, the system reports `script: <lib>.<Type>: library <lib> is not loaded` once and goes on waiting. While a library is unloaded (its package unmounted) the system does nothing, and when the library loads again it starts over. The assets that the constant keys in the library's code, and in the libraries it imports, name (`prefab.Spawn("global/prefabs/gem.prefab.json")`) are loaded with the library, and the system starts when they are done.
+
+**Errors.** A missing type (`script: <lib>.<Type>: library <lib> has no struct type <Type>`) or a type with neither method (`script: <lib>.<Type>: has no Init or Update method`) is reported once. A runtime error in `Init` or `Update` goes to `script.Config.OnError` (default: the `log` package) with the script position and call trace; the system runs again next tick. `script.Config.Budget` bounds the loop iterations and calls of one call (default `script.DefaultBudget`, about a million), so a runaway loop stops with an error instead of freezing the game.
 
 ## Behaviors
 
@@ -137,7 +148,7 @@ Behaviors run in the editor's Play, in a level and in the prefab stage, which in
 
 A script library is a folder of `.gs` files that share code, state and components between scripts, like a Go package.
 It lives in a `lib/` folder of an [asset package](asset-library.md): `<package>/lib/<name>/*.gs`, every file starting with `package <name>`.
-A `.gs` file directly in `lib/`, or in a deeper folder, is an error, and `behavior` and `system` are not library names.
+A `.gs` file directly in `lib/`, or in a deeper folder, is an error, and `behavior` and `system` are not library names (`system` is reserved so that an old system file gets a message that says what to do).
 
 ```
 assets/
@@ -228,7 +239,7 @@ Libraries may import each other; a package's libraries load in import order, and
 Scripts name it `comp.Armor` and read it as `e.Armor`, with no import; the loader removes the declaration before compiling, and a bare `Armor{}` fails with `undefined: Armor (did you mean comp.Armor?)`.
 Field types are `bool`, `string`, `int` (int64), `int8` to `int64`, `uint8` to `uint64`, `float` (float64), `float32`, `float64`, `Vec2`, `Rect`, `Color`, `Entity` and the asset handle types (`Sprite`, `Font`, `Clip`, `Shader`, `Sound`, `Music`, `Prefab`, `Effect`, `Voice`, `Dialogue`, `Script`); an asset field holds a real handle that loads with the entity's document.
 Keys are game-wide: a key that Go code or another library declares with another shape is reported (`<file>: component <key>: component "<key>" is already registered with another type (skipped)`) and the library loads without it.
-A component declared in a behavior or system fails to load: `<file>: components are declared in script libraries: move <Name> to a library in <package>/lib/<name>/`.
+A component declared in a behavior fails to load: `<file>: components are declared in script libraries: move <Name> to a library in <package>/lib/<name>/`.
 
 **State.** A library has one set of top-level vars, shared by every importer; `init()` runs once per load.
 Exported vars are not per-entity parameters: a library has no entity.
@@ -238,14 +249,14 @@ State that must outlive a reload belongs in components or `res.ScriptData`.
 Without one, `Install` lists the asset root (`lib/<name>/` and `<package>/lib/<name>/`); a file system that cannot list folders needs the asset library, which serves a catalog.
 A library's initializers run outside a script call: they compute values but cannot change the world.
 When a package's pack unmounts, its libraries unbind: a call into one fails with `library "<path>" is not loaded`, its components stay registered, and the next mount loads it again with fresh vars.
-A behavior or system that names a library file fails with `<file> is a script library, not a behavior or system: scripts import it`.
+A behavior that names a library file fails with `<file> is a script library, not a behavior or system: scripts import it`.
 
 **Hot reload.** A changed library file loads a new version at the start of the next tick that runs a script runner: its functions swap live for every importer, its vars start fresh and `init()` runs again.
 A changed exported constant recompiles the scripts and libraries that import it, which folded the old value; other changes recompile nothing.
 A version that fails is reported and the last good one keeps running.
 A change to a library's components is reported (`<library>: components changed: restart the game to apply`) and the registered types stay.
 
-**When to use what.** A behavior is logic of one entity with per-entity parameters, a system is logic over many entities each tick, and a library is what several of them share: components, helpers, constants and game-wide counters.
+**When to use what.** A behavior is logic of one entity with per-entity parameters, a system (a struct type in a library) is logic over many entities each tick, and the rest of a library is what several of them share: components, helpers, constants and game-wide counters.
 
 ## Data bags
 

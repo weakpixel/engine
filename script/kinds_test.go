@@ -37,11 +37,12 @@ func TestCheckFileKind(t *testing.T) {
 		path, pkg, want string
 	}{
 		{"forest/golem.gs", PackageBehavior, ""},
-		{"forest/spawner.gs", PackageSystem, ""},
+		{"forest/spawner.gs", "system", "package system: script systems are struct types in a library"},
+		{"global/lib/combat/combat.gs", "system", "package system: script systems are struct types in a library"},
 		{"global/lib/combat/combat.gs", "combat", ""},
-		{"forest/golem.gs", "combat", "a script starts with package behavior or package system; a library goes in <package>/lib/combat/"},
+		{"forest/golem.gs", "combat", "a script starts with package behavior; a library goes in <package>/lib/combat/"},
 		{"global/lib/combat/combat.gs", "loot", "a file of library combat starts with package combat"},
-		{"global/lib/combat/combat.gs", PackageBehavior, "behaviors and systems do not belong in a library folder"},
+		{"global/lib/combat/combat.gs", PackageBehavior, "behaviors do not belong in a library folder"},
 		{"global/lib/combat.gs", "combat", "a library folder holds one folder per library"},
 	}
 	for _, tt := range tests {
@@ -59,23 +60,20 @@ func TestCheckFileKind(t *testing.T) {
 
 func TestScriptKindsInUse(t *testing.T) {
 	te := newTestEngine(t, map[string]string{
-		"b.gs":   "package behavior\nfunc Update(self, dt) {}",
 		"s.gs":   "package system\nfunc Update(dt) {}",
 		"lib.gs": "package combat\nfunc Damage() {}",
 	})
 	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
-	te.e.AddRunner(game.StageSimulate, "b.gs", System("b.gs"))
-	te.e.AddRunner(game.StageSimulate, "lib.gs", System("lib.gs"))
 	te.behaviorEntity("s.gs", nil)
-	gametest.StepUntil(t, te.e, 20, "three errors", func() bool { return len(te.errors) >= 3 })
+	te.behaviorEntity("lib.gs", nil)
+	gametest.StepUntil(t, te.e, 20, "two errors", func() bool { return len(te.errors) >= 2 })
 	var all strings.Builder
 	for _, err := range te.errors {
 		all.WriteString(err.Error() + "\n")
 	}
 	for _, want := range []string{
-		"b.gs: package behavior: a script system starts with package system",
-		"s.gs: package system: a behavior starts with package behavior",
-		"lib.gs: package combat: a script starts with package behavior or package system",
+		"s.gs: package system: script systems are struct types in a library, see script.System",
+		"lib.gs: package combat: a script starts with package behavior",
 	} {
 		if !strings.Contains(all.String(), want) {
 			t.Errorf("errors lack %q:\n%s", want, all.String())

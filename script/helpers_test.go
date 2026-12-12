@@ -99,7 +99,7 @@ func testScript(name, src string) []byte {
 	if strings.HasPrefix(src, "package ") {
 		return []byte(src)
 	}
-	return []byte("package system\n//line " + name + ":1:1\n" + src)
+	return []byte("package t\n//line " + name + ":1:1\n" + src)
 }
 
 func (te *testEngine) load(t *testing.T, src string) *goscript.Module {

@@ -62,6 +62,44 @@ func (m *Module) Func(name string) *Func {
 	return m.globals[g].fn()
 }
 
+// NewStruct returns a new value of the script struct type typeName, with
+// every field at its zero value, and false when the script declares no such
+// struct type. The value is a reference, as in a script: it belongs to m,
+// and its methods run in m. Types need not be exported.
+func (m *Module) NewStruct(typeName string) (Value, bool) {
+	st := m.structType(typeName)
+	if st == nil {
+		return Value{}, false
+	}
+	return newStruct(st, m), true
+}
+
+// Method returns the method name of the struct type typeName, or nil when
+// the script declares no such type or method. Call it with the receiver
+// (a value from [Module.NewStruct]) as the first argument. A value receiver
+// works on a copy of the struct, as in a script.
+func (m *Module) Method(typeName, name string) *Func {
+	st := m.structType(typeName)
+	if st == nil {
+		return nil
+	}
+	id, ok := m.prog.nameIDs[name]
+	if !ok || id >= len(st.methods) || st.methods[id] < 0 {
+		return nil
+	}
+	return m.globals[st.methods[id]].fn()
+}
+
+// structType returns the struct type declared as typeName, or nil.
+func (m *Module) structType(typeName string) *structType {
+	for _, st := range m.prog.structs {
+		if st.name == typeName {
+			return st
+		}
+	}
+	return nil
+}
+
 // Global returns the current value of the top-level var or func name, and
 // false when the script declares no such global.
 func (m *Module) Global(name string) (Value, bool) {

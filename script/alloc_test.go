@@ -13,7 +13,7 @@ import (
 	"github.com/weakpixel/engine/xmath"
 )
 
-const allocSrc = `package system
+const allocSrc = `package alloc
 func fields(e, dt) {
 	t := e.Transform
 	t.Pos += e.test.Vel.V * dt
@@ -91,8 +91,11 @@ func TestAllocsZero(t *testing.T) {
 }
 
 func TestAllocsSystemRun(t *testing.T) {
-	te := newTestEngine(t, map[string]string{"s.gs": `package system
-func Update(dt) {
+	te := newTestEngine(t, map[string]string{"global/lib/s/s.gs": `package s
+
+type Move struct{}
+
+func (m *Move) Update(dt) {
 	for e := range world.Query(comp.Transform, comp.test.Vel) {
 		e.Transform.Pos += e.test.Vel.V * dt
 	}
@@ -101,7 +104,7 @@ func Update(dt) {
 	for range 100 {
 		te.w.NewEntity(gfx.Transform{}, tVel{V: xmath.V(1, 0)})
 	}
-	sys := System("s.gs")
+	sys := System("global/lib/s", "Move")
 	ctx := te.ctx()
 	sys.(game.Initializer).Init(ctx)
 	sys.Run(ctx)
@@ -171,7 +174,7 @@ func TestAllocsLibrary(t *testing.T) {
 		a, _ := armor.Decode(json.RawMessage(`{"Value":1}`))
 		te.w.NewEntity(gfx.Transform{}, h, a)
 	}
-	m := te.load(t, `package system
+	m := te.load(t, `package probe
 import "global/lib/combat"
 func loop(dt) {
 	n := 0

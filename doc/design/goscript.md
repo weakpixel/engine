@@ -141,6 +141,8 @@ The API is in the package doc and `goscript/example_test.go`; the decisions:
   `Program.Params` lists them with their annotation and comments, and `Module.SwapParams` exchanges their global slots with a host slice, so one Module serves many objects (a behavior's entities) with values per object.
   A script reads a parameter as an ordinary global; a call costs two small copies, and the VM needs no instruction for it.
   Markers in the comments are the host's (`+script:param` in the engine).
+- **A host can make script structs and call their methods.**
+  `Module.NewStruct(name)` makes a value of a script struct type and `Module.Method(type, name)` returns a method, which the host calls with the value as the first argument; the engine's script systems are such types.
 - **Writes to inline values write back.**
   `b.Pos.X = 1` sets the field on a copy of the inline vector and stores the copy back into `b.Pos`; for a heap value the store is skipped at run time.
 - **The core stays engine-agnostic.**

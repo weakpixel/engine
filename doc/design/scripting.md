@@ -6,7 +6,7 @@ The API and behavior are in the guide: [scripting.md](../guide/engine/scripting.
 ## Shape
 
 `script` is an opt-in root package: it imports `game`, `god`, `goscript`, the ECS and the asset module, and `game` imports none of them (`internal/deps` checks it).
-`script.Install` builds one `Runtime` per Engine and stores it as an ECS resource, so `script.System(key)` needs no runtime argument and finds it in `Init` through `ctx.World`.
+`script.Install` builds one `Runtime` per Engine and stores it as an ECS resource, so `script.System(lib, typeName)` needs no runtime argument and finds it in `Init` through `ctx.World`.
 Every script of an Engine runs on the runtime's one VM, which shares one register file and frame stack.
 
 ## Decisions
@@ -48,8 +48,8 @@ Every script of an Engine runs on the runtime's one VM, which shares one registe
   The runtime keeps the cursors of the running call's loops in a slice reused from call to call, so a steady-state loop allocates nothing.
   Queries are cached per runtime by their sorted required and excluded component IDs in a fixed-size key, so `world.Query(...)` inline in `Update` is one map lookup.
 - **Scripts are assets.**
-  `*.gs` files load through the asset server (type `script.Script`, library kind `script`), compiled on an asset worker against the runtime's environment.
-  A system compares the asset's version every tick and loads a new version with fresh globals; a version that fails to compile is kept out by the asset system, which reports it to `OnAssetError`.
+  Behaviors are `*.gs` files that load through the asset server (type `script.Script`, library kind `script`), compiled on an asset worker against the runtime's environment; a version that fails to compile is kept out by the asset system, which reports it to `OnAssetError`.
+  Script systems are not files of their own: they are struct types of libraries ([script-libraries.md](script-libraries.md#systems-in-libraries)).
 
 ## Behaviors
 
