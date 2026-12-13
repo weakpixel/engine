@@ -7,8 +7,7 @@ import (
 	"github.com/weakpixel/engine/xmath"
 )
 
-// cameraAddTrauma adds t to the camera shake (0..1); see
-// camera.Rig.AddTrauma.
+// cameraAddTrauma adds t to the camera shake (0..1).
 //
 // +script:export:ns=camera,name=AddTrauma
 func cameraAddTrauma(ctx *game.Context, t float32) { ctx.Engine.CameraRig().AddTrauma(t) }

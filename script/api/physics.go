@@ -11,8 +11,8 @@ import (
 )
 
 // physicsMoveAndSlide moves e by delta against the solids its collider
-// detects, with the options of its physics.Mover (physics.MoveAndSlideMover),
-// writes its Contacts if it has one, and returns how far it moved.
+// detects, uses its Mover settings, writes Contacts if it has one, and
+// returns how far it moved.
 //
 // +script:export:ns=physics,name=MoveAndSlide
 func physicsMoveAndSlide(ctx *game.Context, e ecs.Entity, delta gfx.Vec2) (gfx.Vec2, error) {

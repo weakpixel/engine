@@ -1,7 +1,7 @@
 # goscript
 
 Design of goscript, the scripting language of the Weakpixel engine: a dynamically typed language with Go syntax, compiled to bytecode and run on a register VM.
-The [core Go API reference](https://pkg.go.dev/github.com/weakpixel/engine/goscript) is generated from package comments and examples in source.
+The [`.gs` API reference](../guide/engine/goscript-api.md) lists the language built-ins and engine namespace calls available to scripts.
 The engine integration lives in [`script`](../../script/doc.go) and its user guide is [Scripting](../guide/engine/scripting.md).
 
 ## Goals

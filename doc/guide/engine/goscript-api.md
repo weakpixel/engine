@@ -1,0 +1,925 @@
+# Goscript API reference
+
+> Generated from goscript built-ins and script API source. Do not edit this page directly. Update the source and run `go generate ./goscript` to regenerate it.
+
+This page lists built-in functions, the `list` and `dict` collection forms, and engine namespace calls available to `.gs` scripts.
+
+The `number` label means either `int` or `float`; it is not a script type. Other runtime APIs, including `world`, `res`, `comp`, `input`, `log`, `level`, `tween`, `vec2`, `rgba`, and collision queries, are documented in the [scripting guide](scripting.md). The language syntax and value rules are described in the [goscript design reference](../../design/goscript.md#the-language).
+
+## Built-in functions
+
+### `len`
+
+Returns the byte length of a string or the number of items in a list or dict. A nil list or dict has length zero.
+
+```text
+len(value) int
+```
+
+### `int`
+
+Converts an int or float to int. Float conversion truncates toward zero and errors when the value is outside the int64 range.
+
+```text
+int(value) int
+```
+
+### `float`
+
+Converts an int or float to float.
+
+```text
+float(value) float
+```
+
+### `min`
+
+Returns the smallest of one or more int or float values. The result is an int when every argument is an int, and a float otherwise.
+
+```text
+min(value, values...) number
+```
+
+### `max`
+
+Returns the largest of one or more int or float values. The result is an int when every argument is an int, and a float otherwise.
+
+```text
+max(value, values...) number
+```
+
+### `abs`
+
+Returns the absolute value of an int or float. The result keeps the input kind.
+
+```text
+abs(value) number
+```
+
+### `print`
+
+Writes the values separated by spaces and a newline to the script output.
+
+```text
+print(values...)
+```
+
+### `append`
+
+Appends values to a list and returns that list. Appending to nil creates a list.
+
+```text
+append(list, values...) list
+```
+
+### `delete`
+
+Removes key from a dict. Deleting a missing key or from a nil dict does nothing.
+
+```text
+delete(dict, key)
+```
+
+### `string`
+
+Returns a string unchanged or formats another value using its script representation.
+
+```text
+string(value) string
+```
+
+### `panic`
+
+Stops the current script call with a runtime error containing the formatted value.
+
+```text
+panic(value)
+```
+
+## The `list` type
+
+Write a list literal as `list{...}`. Lists can hold values of different kinds. Use an integer index to read or replace an item, `append` to add items, and `len` to get the item count. A `range` loop gives each item's index and value. A slice such as `items[1:3]` creates a list containing the selected items.
+
+```goscript
+items := list{"one", 2}
+items[1] = 3
+items = append(items, "four")
+for i, item := range items {
+	print(i, item)
+}
+```
+
+## The `dict` type
+
+Write a dictionary literal as `dict{key: value, ...}`. Read or set an item with `values[key]`; a missing key returns `nil`. Use `value, ok := values[key]` when you need to tell whether a key is present, and `delete(values, key)` to remove one. A `range` loop gives each key and value. Nil and NaN cannot be dictionary keys.
+
+```goscript
+scores := dict{"red": 2, "blue": 1}
+scores["red"]++
+score, ok := scores["green"]
+if !ok {
+	score = 0
+}
+delete(scores, "blue")
+for key, value := range scores {
+	print(key, value)
+}
+print(score)
+```
+
+## `anim` namespace
+
+### `anim.Done`
+
+anim.Done reports whether e's non-looping clip reached its last frame.
+
+```text
+anim.Done(e Entity) bool
+```
+
+### `anim.Frame`
+
+anim.Frame returns the index of e's current frame in its clip.
+
+```text
+anim.Frame(e Entity) int
+```
+
+### `anim.Play`
+
+anim.Play plays clip on e's Animator. It restarts only when the clip changes, so calling it every tick with the same clip keeps it playing.
+
+```text
+anim.Play(e Entity, clip Clip)
+```
+
+### `anim.Restart`
+
+anim.Restart plays e's clip from its start.
+
+```text
+anim.Restart(e Entity)
+```
+
+## `camera` namespace
+
+### `camera.AddTrauma`
+
+camera.AddTrauma adds t to the camera shake (0..1).
+
+```text
+camera.AddTrauma(t float)
+```
+
+### `camera.Follow`
+
+camera.Follow makes the camera follow e: at the end of the stage, e gets a camera.Target and every other entity loses its one. A dead e only removes the others'.
+
+```text
+camera.Follow(e Entity)
+```
+
+### `camera.Pos`
+
+camera.Pos returns the world position at the center of the view.
+
+```text
+camera.Pos() Vec2
+```
+
+### `camera.SetBounds`
+
+camera.SetBounds keeps the view inside b; the zero rectangle is unbounded.
+
+```text
+camera.SetBounds(b Rect)
+```
+
+### `camera.SetZoom`
+
+camera.SetZoom sets the zoom; 0 means 1.
+
+```text
+camera.SetZoom(z float)
+```
+
+### `camera.Snap`
+
+camera.Snap makes the camera jump to its goal on the next tick instead of moving there.
+
+```text
+camera.Snap()
+```
+
+### `camera.Zoom`
+
+camera.Zoom returns the zoom, world units to pixels.
+
+```text
+camera.Zoom() float
+```
+
+## `collision` namespace
+
+### `collision.Layer`
+
+collision.Layer returns the mask of the named layer; combine masks with |. An unnamed layer n is 1 \<\< n.
+
+```text
+collision.Layer(name string) int
+```
+
+### `collision.Raycast`
+
+collision.Raycast casts a ray from from to to against the colliders and solid tiles on the layers of mask, as the last collision run placed them, and returns the first hit: the entity (nil for a tile), the point, the normal and true; or nil, two zero vectors and false.
+
+```text
+collision.Raycast(from Vec2, to Vec2, mask int) (Entity, Vec2, Vec2, bool)
+```
+
+## `debug` namespace
+
+### `debug.Circle`
+
+debug.Circle draws the outline of the circle of radius r around center, like Line.
+
+```text
+debug.Circle(center Vec2, r float, c Color)
+```
+
+### `debug.Enabled`
+
+debug.Enabled reports whether the debug overlay is on, so a script can skip work that only feeds debug drawing.
+
+```text
+debug.Enabled() bool
+```
+
+### `debug.Line`
+
+debug.Line draws a line from a to b in this tick's frame while the debug overlay is on; it does nothing while it is off.
+
+```text
+debug.Line(a Vec2, b Vec2, c Color)
+```
+
+### `debug.Rect`
+
+debug.Rect draws the outline of r, like Line.
+
+```text
+debug.Rect(r Rect, c Color)
+```
+
+## `math` namespace
+
+### `math.Abs`
+
+```text
+math.Abs(x float) float
+```
+
+### `math.Atan2`
+
+```text
+math.Atan2(y float, x float) float
+```
+
+### `math.Ceil`
+
+```text
+math.Ceil(x float) float
+```
+
+### `math.Clamp`
+
+math.Clamp returns x limited to lo..hi.
+
+```text
+math.Clamp(x float, lo float, hi float) float
+```
+
+### `math.Cos`
+
+```text
+math.Cos(x float) float
+```
+
+### `math.Deg`
+
+math.Deg converts radians to degrees.
+
+```text
+math.Deg(rad float) float
+```
+
+### `math.EaseInBack`
+
+```text
+math.EaseInBack(t float) float
+```
+
+### `math.EaseInBounce`
+
+```text
+math.EaseInBounce(t float) float
+```
+
+### `math.EaseInCubic`
+
+```text
+math.EaseInCubic(t float) float
+```
+
+### `math.EaseInElastic`
+
+```text
+math.EaseInElastic(t float) float
+```
+
+### `math.EaseInExpo`
+
+```text
+math.EaseInExpo(t float) float
+```
+
+### `math.EaseInOutBack`
+
+```text
+math.EaseInOutBack(t float) float
+```
+
+### `math.EaseInOutCubic`
+
+```text
+math.EaseInOutCubic(t float) float
+```
+
+### `math.EaseInOutExpo`
+
+```text
+math.EaseInOutExpo(t float) float
+```
+
+### `math.EaseInOutQuad`
+
+```text
+math.EaseInOutQuad(t float) float
+```
+
+### `math.EaseInOutSine`
+
+```text
+math.EaseInOutSine(t float) float
+```
+
+### `math.EaseInQuad`
+
+```text
+math.EaseInQuad(t float) float
+```
+
+### `math.EaseInSine`
+
+```text
+math.EaseInSine(t float) float
+```
+
+### `math.EaseLinear`
+
+```text
+math.EaseLinear(t float) float
+```
+
+### `math.EaseOutBack`
+
+```text
+math.EaseOutBack(t float) float
+```
+
+### `math.EaseOutBounce`
+
+```text
+math.EaseOutBounce(t float) float
+```
+
+### `math.EaseOutCubic`
+
+```text
+math.EaseOutCubic(t float) float
+```
+
+### `math.EaseOutElastic`
+
+```text
+math.EaseOutElastic(t float) float
+```
+
+### `math.EaseOutExpo`
+
+```text
+math.EaseOutExpo(t float) float
+```
+
+### `math.EaseOutQuad`
+
+```text
+math.EaseOutQuad(t float) float
+```
+
+### `math.EaseOutSine`
+
+```text
+math.EaseOutSine(t float) float
+```
+
+### `math.Floor`
+
+```text
+math.Floor(x float) float
+```
+
+### `math.FromAngle`
+
+math.FromAngle returns the unit vector at angle a (radians).
+
+```text
+math.FromAngle(a float) Vec2
+```
+
+### `math.InvLerp`
+
+math.InvLerp returns where v lies between a and b, 0 at a and 1 at b (0 when a == b).
+
+```text
+math.InvLerp(a float, b float, v float) float
+```
+
+### `math.Lerp`
+
+math.Lerp returns a + (b-a)\*t.
+
+```text
+math.Lerp(a float, b float, t float) float
+```
+
+### `math.LerpVec`
+
+math.LerpVec returns a + (b-a)\*t for vectors.
+
+```text
+math.LerpVec(a Vec2, b Vec2, t float) Vec2
+```
+
+### `math.Max`
+
+```text
+math.Max(a float, b float) float
+```
+
+### `math.Min`
+
+```text
+math.Min(a float, b float) float
+```
+
+### `math.Pow`
+
+```text
+math.Pow(x float, y float) float
+```
+
+### `math.Rad`
+
+math.Rad converts degrees to radians.
+
+```text
+math.Rad(deg float) float
+```
+
+### `math.Rand`
+
+math.Rand returns a random float in 0..1 (1 excluded).
+
+```text
+math.Rand() float
+```
+
+### `math.RandInt`
+
+math.RandInt returns a random int in lo..hi, both included; lo when hi is below lo.
+
+```text
+math.RandInt(lo int, hi int) int
+```
+
+### `math.RandRange`
+
+math.RandRange returns a random float in lo..hi (hi excluded).
+
+```text
+math.RandRange(lo float, hi float) float
+```
+
+### `math.Round`
+
+```text
+math.Round(x float) float
+```
+
+### `math.Seed`
+
+math.Seed restarts the random numbers with seed, so a run can repeat.
+
+```text
+math.Seed(seed int)
+```
+
+### `math.Sign`
+
+math.Sign returns -1, 0 or 1.
+
+```text
+math.Sign(x float) float
+```
+
+### `math.Sin`
+
+```text
+math.Sin(x float) float
+```
+
+### `math.Sqrt`
+
+```text
+math.Sqrt(x float) float
+```
+
+## `particles` namespace
+
+### `particles.Play`
+
+particles.Play spawns a one-shot emitter of effect at pos and returns it: an entity with a Transform and a ParticleEmitter with DespawnOnDone, owned by the calling system's scene like world.Spawn. It exists at the end of the stage and deletes itself once its particles are done.
+
+```text
+particles.Play(effect Effect, pos Vec2) Entity
+```
+
+### `particles.Restart`
+
+particles.Restart starts e's effect over: Time and Done are zeroed and Stop cleared.
+
+```text
+particles.Restart(e Entity)
+```
+
+### `particles.Stop`
+
+particles.Stop stops e's emitter from spawning; live particles finish their life.
+
+```text
+particles.Stop(e Entity)
+```
+
+## `physics` namespace
+
+### `physics.MoveAndSlide`
+
+physics.MoveAndSlide moves e by delta against the solids its collider detects, uses its Mover settings, writes Contacts if it has one, and returns how far it moved.
+
+```text
+physics.MoveAndSlide(e Entity, delta Vec2) Vec2
+```
+
+## `prefab` namespace
+
+### `prefab.Load`
+
+prefab.Load returns the prefab p, which a key loads: prefab.Load(key) starts loading a prefab whose key is built at run time.
+
+```text
+prefab.Load(p Prefab) Prefab
+```
+
+### `prefab.Ready`
+
+prefab.Ready reports whether the prefab p is loaded and can spawn.
+
+```text
+prefab.Ready(p Prefab) bool
+```
+
+### `prefab.Spawn`
+
+prefab.Spawn queues spawning the prefab p with overrides (component values that replace or add the root's) and returns the root entity, which exists at the end of the stage and belongs to the calling system's scene, like world.Spawn. It fails for a prefab that is not ready: a constant key is loaded before the script starts, a key built at run time loads on first use (check prefab.Ready).
+
+```text
+prefab.Spawn(p Prefab, overrides ...any) Entity
+```
+
+## `rect` namespace
+
+### `rect.Center`
+
+rect.Center returns the middle point of r.
+
+```text
+rect.Center(r Rect) Vec2
+```
+
+### `rect.Centered`
+
+rect.Centered returns the rectangle of size around c.
+
+```text
+rect.Centered(c Vec2, size Vec2) Rect
+```
+
+### `rect.Contains`
+
+rect.Contains reports whether p lies inside r (Min in, Max out).
+
+```text
+rect.Contains(r Rect, p Vec2) bool
+```
+
+### `rect.Overlaps`
+
+rect.Overlaps reports whether a and b share an area.
+
+```text
+rect.Overlaps(a Rect, b Rect) bool
+```
+
+### `rect.Size`
+
+rect.Size returns Max - Min.
+
+```text
+rect.Size(r Rect) Vec2
+```
+
+### `rect.XYWH`
+
+rect.XYWH returns the rectangle with corner (x, y) and size (w, h).
+
+```text
+rect.XYWH(x float, y float, w float, h float) Rect
+```
+
+## `room` namespace
+
+### `room.Busy`
+
+room.Busy reports whether a transition runs.
+
+```text
+room.Busy() bool
+```
+
+### `room.GoTo`
+
+room.GoTo starts the default transition to room id, placing travelers on the spawn point named spawn. It returns false when a transition is already running.
+
+```text
+room.GoTo(id string, spawn string) bool
+```
+
+### `room.GoToWith`
+
+room.GoToWith is GoTo with the transition named transition ("" for the default) and the seconds of covering and uncovering (zero is instant; both negative keep the default durations, one negative is zero).
+
+```text
+room.GoToWith(id string, spawn string, transition string, out float, in float) bool
+```
+
+### `room.JustEntered`
+
+room.JustEntered reports whether a room was entered in this tick or the previous one. A script in StageSimulate sees it once, in the tick after the swap.
+
+```text
+room.JustEntered() bool
+```
+
+### `room.Room`
+
+room.Room returns the id of the current room, "" before the first.
+
+```text
+room.Room() string
+```
+
+## `scene` namespace
+
+### `scene.Name`
+
+scene.Name returns the name of the scene whose system runs the script.
+
+```text
+scene.Name() string
+```
+
+### `scene.Pop`
+
+scene.Pop queues popping the top scene. It fails when only the root is on the stack (a push queued in the same tick does not count).
+
+```text
+scene.Pop()
+```
+
+### `scene.Push`
+
+scene.Push queues pushing the scene added under name. The change applies at the start of the next Update.
+
+```text
+scene.Push(name string)
+```
+
+### `scene.Replace`
+
+scene.Replace queues replacing the top scene with the scene added under name.
+
+```text
+scene.Replace(name string)
+```
+
+### `scene.Top`
+
+scene.Top returns the name of the top scene of the stack ("root" when nothing was pushed).
+
+```text
+scene.Top() string
+```
+
+## `sound` namespace
+
+### `sound.Play`
+
+sound.Play plays s once on the effects bus: sound.Play("sfx/jump.wav"). A sound that is not loaded (yet) plays nothing, like every request of the sound queue.
+
+```text
+sound.Play(s Sound)
+```
+
+### `sound.PlayAt`
+
+sound.PlayAt plays s once at the world position at, panned and attenuated by the listener.
+
+```text
+sound.PlayAt(s Sound, at Vec2)
+```
+
+### `sound.PlayMusic`
+
+sound.PlayMusic switches the music to track, crossfading over fade seconds.
+
+```text
+sound.PlayMusic(track Music, fade float)
+```
+
+### `sound.SetVolume`
+
+sound.SetVolume sets the volume of the bus named bus: "sfx", "music", "ui", "voice", or "bus4" to "bus7" for the game's own buses.
+
+```text
+sound.SetVolume(bus string, v float)
+```
+
+### `sound.StopMusic`
+
+sound.StopMusic fades the music out over fade seconds.
+
+```text
+sound.StopMusic(fade float)
+```
+
+### `sound.Volume`
+
+sound.Volume returns the volume of the bus named bus.
+
+```text
+sound.Volume(bus string) float
+```
+
+## `speech` namespace
+
+### `speech.Next`
+
+speech.Next advances box's dialogue: it completes the running line or goes on to the next one (the game's "advance" input).
+
+```text
+speech.Next(box Entity)
+```
+
+### `speech.Pause`
+
+speech.Pause pauses e's line.
+
+```text
+speech.Pause(e Entity)
+```
+
+### `speech.PauseDialogue`
+
+speech.PauseDialogue pauses box's dialogue.
+
+```text
+speech.PauseDialogue(box Entity)
+```
+
+### `speech.Play`
+
+speech.Play plays the dialogue of the DialogueBox box from line start.
+
+```text
+speech.Play(box Entity, start int)
+```
+
+### `speech.Playing`
+
+speech.Playing reports whether box plays a dialogue.
+
+```text
+speech.Playing(box Entity) bool
+```
+
+### `speech.Resume`
+
+speech.Resume resumes e's paused line.
+
+```text
+speech.Resume(e Entity)
+```
+
+### `speech.ResumeDialogue`
+
+speech.ResumeDialogue resumes box's paused dialogue.
+
+```text
+speech.ResumeDialogue(box Entity)
+```
+
+### `speech.Revealed`
+
+speech.Revealed returns how many bytes of e's line are shown.
+
+```text
+speech.Revealed(e Entity) int
+```
+
+### `speech.Say`
+
+speech.Say speaks text with e's voice, replacing a line e is saying.
+
+```text
+speech.Say(e Entity, text string)
+```
+
+### `speech.SayAs`
+
+speech.SayAs uses voice instead of e's own, so e does not need a voice of its own.
+
+```text
+speech.SayAs(e Entity, text string, voice Voice)
+```
+
+### `speech.SayWith`
+
+speech.SayWith is Say with a speed factor (0 means 1) and instant, which shows the whole text at once.
+
+```text
+speech.SayWith(e Entity, text string, speed float, instant bool)
+```
+
+### `speech.Skip`
+
+speech.Skip ends e's line at once, all text shown.
+
+```text
+speech.Skip(e Entity)
+```
+
+### `speech.Speaking`
+
+speech.Speaking reports whether e is saying a line.
+
+```text
+speech.Speaking(e Entity) bool
+```
+
+### `speech.Stop`
+
+speech.Stop ends e's line where it is.
+
+```text
+speech.Stop(e Entity)
+```
+
+### `speech.StopDialogue`
+
+speech.StopDialogue stops box's dialogue.
+
+```text
+speech.StopDialogue(box Entity)
+```
+

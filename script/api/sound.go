@@ -28,7 +28,7 @@ func soundPlayAt(ctx *game.Context, s gfx.SoundHandle, at xmath.Vec2) {
 }
 
 // soundPlayMusic switches the music to track, crossfading over fade
-// seconds; see sound.Queue.PlayMusic.
+// seconds.
 //
 // +script:export:ns=sound,name=PlayMusic
 func soundPlayMusic(ctx *game.Context, track gfx.MusicHandle, fade float64) {

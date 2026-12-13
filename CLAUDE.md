@@ -49,7 +49,7 @@ While iterating, run only the tests of the packages you changed, with long outpu
 ## Hard rules
 
 - **No build outputs in git** (binaries, `*.test`, `.wasm`, generated files over 1 MB). Build with `-o build/<name>` or `go build ./...`; never `go build` bare inside a main package. Before every commit run `git status --short` and `git diff --cached --stat`, and stage files by name.
-- **Never hand-edit generated files** (`zz__gen.go`, `godspecs/*.god.json`, `zz__gen.god.json`): change the generator or template and regenerate.
+- **Never hand-edit generated files** (`zz__gen.go`, `godspecs/*.god.json`, `zz__gen.god.json`, or `doc/guide/engine/goscript-api.md`): change the source or generator and regenerate. For the goscript API page, run `go generate ./goscript`.
 - **Format goscript source**: after writing or editing any `.gs` file, run `go run ./tools/wpix script fmt <changed .gs files>` before testing or finishing. The command formats files in place; it also accepts directories.
 - **No demo assets in tests or docs.** Tests use `testdata/assets` (drawn in code, size-guarded) and `testdata/gametypes`; docs use neutral sample names (`TestDocsDoNotNameExamples`).
 - **One module.** `./...` covers everything. `godspecs/` holds the engine's own GOD files; other GOD output goes to `build/god`.

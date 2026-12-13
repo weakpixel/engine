@@ -8,7 +8,7 @@ import (
 )
 
 // debugLine draws a line from a to b in this tick's frame while the debug
-// overlay is on (gfx.DebugDraw); it does nothing while it is off.
+// overlay is on; it does nothing while it is off.
 //
 // +script:export:ns=debug,name=Line
 func debugLine(ctx *game.Context, a, b gfx.Vec2, c gfx.Color) {

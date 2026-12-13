@@ -43,5 +43,10 @@
 // elsewhere. A VM, and every Module and Func loaded into it, is meant for one
 // goroutine, like the engine's World.
 //
+// The language built-ins are documented in the generated script API
+// reference with the engine functions available to .gs files.
+//
 // Design and status: doc/design/goscript.md.
+//
+//go:generate go run github.com/weakpixel/engine/tools/internal/scriptdoc -o ../doc/guide/engine/goscript-api.md
 package goscript
