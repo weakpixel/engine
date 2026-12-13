@@ -13,12 +13,32 @@ The engine's command-line tools are subcommands of one command, `wpix`. It runs 
 | [`wpix schema`](#schema) | Writes JSON Schemas for the game's JSON files, so editors complete and check them |
 | [`wpix framelog`](#framelog) | Summarizes a frame log and lists the frames that stutter |
 | [`wpix serve`](#serve) | Serves a browser build for development and pushes asset changes to the open page |
-| [`wpix new`](#new) | Creates a game project that runs, tests, builds for the browser and opens in the level editor |
+| [`wpix new`](#new) | Creates a script game, or with `--go` a Go module that runs, tests, builds for the browser and opens in the level editor |
+| [`wpix run`](#run) | Runs the game project in a folder: a script game on the downloaded `wpix-runtime`, a Go game with `go run .`; `--web` serves it to a browser |
+| [`wpix export`](#export) | Writes the folder that ships a script game: for a platform, or a static web site |
+| [`wpix eject`](#eject) | Turns a script game into a Go module that runs the same `game.gs` |
 | [`wpix mcp`](#mcp) | Serves the project to an AI agent over the Model Context Protocol: components, presets and features, assets, levels and prefabs |
 | `wpix help [command]`, `wpix version` | Lists the commands or shows one command's usage; prints the module version |
+| [`wpix-runtime`](engine/script-games.md) | Runs a script-only game: a folder with `game.gs` and `assets/` (its own command, `tools/wpix-runtime`; `wpix run` downloads and starts it) |
 | [VSCode extension](#vscode-extension) | Edits `*.level.json` levels and `*.prefab.json` prefabs in a live view of the game ([own repository](https://github.com/weakpixel/weakpixel-engine-vscode)) |
 
 Every subcommand exits 0 on success, 1 on errors in the input and 2 on a usage error. The commands are built on [Cobra](https://github.com/spf13/cobra): flags are GNU style (`--long`, and `-o` where a command has an output file), may stand before or after the arguments, and a single-dash long flag such as `-format` is a usage error. `wpix help <command>` (or `<command> --help`) lists a command's flags. Shell completion scripts are not provided.
+
+## Installing wpix without Go
+
+A [release](https://github.com/weakpixel/engine/releases) has one `wpix` binary per platform (`wpix_linux_amd64`, `wpix_darwin_arm64`, `wpix_windows_amd64.exe`, ...). Download it, make it executable and put it on your `PATH`; nothing else is needed to make, run and ship a [script game](engine/script-games.md). Releases are not signed: macOS asks to confirm a downloaded binary once (System Settings, Privacy and Security, Open Anyway, or `xattr -d com.apple.quarantine wpix`), and Windows SmartScreen shows "More info", "Run anyway". The programs `wpix` downloads itself carry no such mark.
+
+Every command except `wpix new --go`, `wpix eject` and the Go tools needs no Go.
+
+### Environment variables
+
+| Variable | Does |
+| --- | --- |
+| `WPIX_RUNTIME` | Path of a local `wpix-runtime` binary. `wpix run` and `wpix export` use it instead of downloading the pinned release (engine development, CI) |
+| `WPIX_CACHE` | The folder downloaded releases are kept in, `<version>/` below it; default `weakpixel/engine` in the user cache folder (`os.UserCacheDir`) |
+| `WPIX_RELEASE_URL` | Base URL of the releases, `<base>/<version>/<asset>`; default `https://github.com/weakpixel/engine/releases/download`. For a mirror, or tests |
+
+A downloaded file is checked against the release's `checksums.txt` before it is kept, and a cached file is used without the network. A `wpix` built from a checkout has no version and cannot download: set `WPIX_RUNTIME`, or run `go run ./tools/wpix-runtime`.
 
 ## Using it in a game
 
@@ -153,16 +173,38 @@ Serves `<dir>` (the page and `game.wasm`) at `/` and the `--assets` directory at
 ## new
 
 ```sh
-go run github.com/weakpixel/engine/tools/wpix@latest new [flags] <dir>
+wpix new [flags] <dir>
 ```
 
-Creates a game module in `<dir>` and makes it ready to open: it writes the files, then runs `git init`, `go mod tidy`, `go generate ./...` and `go build ./...` in it. The new module requires the engine at the version the tool runs as (a pseudo-version of `main` under `@latest`) and registers the tool, so every other command runs there as `go tool wpix <command>` at that version.
+Creates a **script game** in `<dir>`: no Go, nothing to install but `wpix`. It writes the files and runs `git init` (skipped with `--no-git`, or when `git` is not installed). With `--go` it creates a [Go module](#new---go) instead.
+
+| Path | What |
+| --- | --- |
+| `game.gs` | The [game's description](engine/script-games.md#gamegs): title, window, screen, input actions, the `walker` system and the first level |
+| `.weakpixel.json` | [Project settings](project-file.md): `engine`, the release of the engine this `wpix` belongs to (`wpix run` downloads that version), and `assets.root` `assets` |
+| `assets/` | The [library layout](engine/asset-library.md#the-layout): `global/lib/walker/walker.gs` (a [script system](engine/scripting.md) that walks the player by the `move` action, faster with `run`), `global/input/player.bindings.json`, `global/sprites/player.png` (a placeholder the tool draws) and the first level `start/start.level.json` |
+| `README.md`, `.gitignore` | The commands and files; ignores `build/` |
+
+A `wpix` built from a checkout has no release version: the project file then has no `engine` key, `wpix new` says so, and `wpix run` needs `WPIX_RUNTIME`. Exit codes: 0 ok, 1 an existing file or a failed `git init`, 2 a usage error. `--module`, `--replace` and `--no-run` belong to `--go` and are usage errors without it. Existing files are never overwritten: if any file the tool would write exists, it names every one and writes nothing.
+
+| Flag | Default | Does |
+| --- | --- | --- |
+| `--go` | off | Creates a Go module instead |
+| `--force` | off | Writes into a directory that is not empty |
+| `--no-git` | off | Skips `git init` |
+
+### new --go
+
+```sh
+go run github.com/weakpixel/engine/tools/wpix@latest new --go [flags] <dir>
+```
+
+Creates a game module in `<dir>` and makes it ready to open: it writes the files, then runs `git init`, `go mod tidy`, `go generate ./...` and `go build ./...` in it. The new module requires the engine at the version the tool runs as (a pseudo-version of `main` under `@latest`, a release tag under `@v0.1.0`) and registers the tool, so every other command runs there as `go tool wpix <command>` at that version.
 
 | Flag | Default | Does |
 | --- | --- | --- |
 | `--module path` | the base name of `<dir>` | The module path |
-| `--name group` | the base name of `<dir>` in lower case, other characters as `_` | The game's Game Object group (`+game:group:name`), `[a-z][a-z0-9_]*`, not an engine group such as `gfx` |
-| `--replace path` | none | Adds `replace github.com/weakpixel/engine => <path>` (absolute) for a local engine checkout. Required when the tool runs from a checkout (`go run ./tools/wpix new`), where its version is unknown |
+| `--replace path` | none | Adds `replace github.com/weakpixel/engine => <path>` (absolute) for a local engine checkout. Required when the tool runs from a checkout (`go run ./tools/wpix new --go`), where its version is unknown |
 | `--force` | off | Writes into a directory that is not empty. Existing files are never overwritten: if any file the tool would write exists, it names every one and writes nothing, with or without `--force` |
 | `--no-git` | off | Skips `git init` (it is also skipped, with a note, when `git` is not installed) |
 | `--no-run` | off | Only writes the files: no `git init`, `go mod tidy`, `go generate` or `go build` |
@@ -188,6 +230,45 @@ What it creates:
 | `.vscode/extensions.json`, `.gitignore` | Recommends the [VSCode extension](#vscode-extension) and the Go extension; ignores `build/` and `*.wasm` |
 
 The first level is `start/start.level.json` in the package `start`. `game.LoadFirstLevel` loads it with `LoadLevel`, which mounts the package first (at once from embedded files, after its pack is mounted in the `webassets` build); the editor build does not call it, because the editor opens the level itself.
+
+## run
+
+```sh
+wpix run [--web] [--addr :8080] [dir]
+```
+
+Runs the game project in `dir` (default: the working folder).
+
+- **A script game** (a `game.gs`, no `go.mod`) runs on the `wpix-runtime` of the engine version that `engine` in [`.weakpixel.json`](project-file.md) pins. The first run downloads it into the cache and checks its checksum; later runs work offline. The window opens with hot reload of `game.gs` and the assets (see [script games](engine/script-games.md)). Standard input, output and error go through, and the runtime's exit code is the command's.
+- **A Go game** (a `go.mod`) runs with `go run .` in `dir`; its exit code is passed on as 1 when it fails (`go run` reports any failing program that way).
+- **`--web`** (script games) downloads the web build of that release, unpacks it into the cache and serves it with [`wpix serve`](#serve)'s server, with the project's `game.gs` and assets at the page's base. It prints the address with `?dev` added; open that. Saved changes of `game.gs` restart the game in the open page, and changed assets reload in place. The same page without `?dev` (a static server, as in an [export](#export)) never asks the server for changes.
+
+Exit codes: 0 ok, 1 failure (a download that fails or does not match its checksum, a `game.gs` that fails to start), 2 a usage error (not a game folder, `--web` on a Go game).
+
+## export
+
+```sh
+wpix export --target <target> [-o <dir>] [dir]
+```
+
+Writes the folder that ships the script game in `dir`. Targets are `linux_amd64`, `linux_arm64`, `darwin_amd64`, `darwin_arm64`, `windows_amd64`, `windows_arm64` and `web`. The programs come from the release that `engine` pins, so an export needs no compiler for any target.
+
+| Target | The folder holds |
+| --- | --- |
+| a platform | the `wpix-runtime` of that platform, named after the project folder (`.exe` on Windows), `game.gs`, and `assets/`, the [packed library](engine/asset-library.md#packs) (a catalog and one pack per group) |
+| `web` | `index.html`, `wasm_exec.js`, `wpix-runtime.wasm`, `game.gs` and the packed `assets/`: a static site for any file server ([web](engine/web.md)) |
+
+The exported program runs from any working folder: with no folder argument and no `game.gs` in the working folder, `wpix-runtime` uses the folder of its own executable. It does not reload `game.gs` or assets. The packs sit next to the program, not inside it, so it stays a plain file for code signing and app bundles. The output is `build/export/<target>/` below the project, replaced on every run; with `-o` the folder must not exist or be empty, and nothing is overwritten. `WPIX_RUNTIME` ships a local `wpix-runtime` binary for a platform target.
+
+`wpix assets check` problems stop the export before anything is written. Exit codes: 0 ok, 1 failure, 2 a usage error (an unknown target, a Go project).
+
+## eject
+
+```sh
+wpix eject [--replace <engine checkout>] [--no-tidy] [dir]
+```
+
+Turns the script game in `dir` into a Go module that runs the same `game.gs`: it adds `go.mod` (requiring the engine version `engine` pins, and registering the tools), `main.go` (loads `game.gs` with [`scriptgame`](engine/script-games.md#go-mode) and opens the window) and `editor.go` (the [editor build](engine/editor.md)), then runs `go mod tidy`. `game.gs` and `assets/` stay; add the game's Go systems in `main.go` after `Setup`. The module is named after the folder. It refuses a folder that already has a `go.mod`, and never overwrites a file. The project file keeps its `engine` key, which a project with a `go.mod` ignores. Exit codes: 0 ok, 1 failure, 2 a usage error.
 
 ## mcp
 

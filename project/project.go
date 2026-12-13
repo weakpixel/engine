@@ -29,6 +29,11 @@ type Settings struct {
 	// Dir is the directory holding the settings file (the project root).
 	Dir string
 
+	// Engine is the Weakpixel engine release a script project pins
+	// ("engine"), such as "v0.3.0"; "" when the file leaves it out. A
+	// project with a go.mod takes its engine version from there instead.
+	Engine string
+
 	// GODSpecs is the folder go generate writes every package's GOD into
 	// ("god.specs"), and the default input of god-doc. "" when the file
 	// leaves it out: [DefaultSpecs] is the default then.
@@ -92,7 +97,8 @@ type EditorRate struct {
 
 // file is the JSON layout of the settings file.
 type file struct {
-	GOD *struct {
+	Engine *string `json:"engine"`
+	GOD    *struct {
 		Specs string `json:"specs"`
 		Out   string `json:"out"`
 	} `json:"god"`
@@ -122,9 +128,10 @@ type file struct {
 
 // Load finds the settings file by walking up from dir to the first
 // directory that has one, and reads it. The walk stops at the root of the Go
-// module holding dir (the first directory with a go.mod), so a nested module
-// never picks up the settings of an enclosing one and, for example, writes
-// its GOD files into another module's specs folder. Without a file it returns
+// module holding dir (the first directory with a go.mod), or at a script game's
+// folder (one with a game.gs), so a nested module never picks up the settings
+// of an enclosing one and, for example, writes its GOD files into another
+// module's specs folder. Without a file it returns
 // nil settings, an empty path and no error. Unknown keys and other problems
 // with the file are all reported in one error that names the file.
 func Load(dir string) (*Settings, string, error) {
@@ -178,10 +185,19 @@ func DefaultSpecs(dir string) string {
 	}
 }
 
-// isModuleRoot reports whether dir holds a go.mod.
+// ScriptGameFile is the main script of a script-only game. Its folder is a
+// project root like a Go module's.
+const ScriptGameFile = "game.gs"
+
+// isModuleRoot reports whether dir holds a go.mod, or a game.gs, the root of a
+// game without Go code.
 func isModuleRoot(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, "go.mod"))
-	return err == nil
+	for _, name := range []string{"go.mod", ScriptGameFile} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // parse decodes a settings file found in dir.
@@ -211,6 +227,12 @@ func parse(data []byte, dir string) (*Settings, error) {
 		s.SchemaOut = abs(f.Schema.Out)
 	}
 	var errs []error
+	if f.Engine != nil {
+		s.Engine = *f.Engine
+		if !engineVersion.MatchString(s.Engine) {
+			errs = append(errs, fmt.Errorf("engine: %q is not a release version such as v0.3.0", s.Engine))
+		}
+	}
 	if a := f.Assets; a != nil {
 		s.AssetsRoot = abs(a.Root)
 		s.AssetsPrefabs = path.Clean(filepath.ToSlash(a.Prefabs))
@@ -257,13 +279,17 @@ func parse(data []byte, dir string) (*Settings, error) {
 	return s, nil
 }
 
+// engineVersion is the form of "engine": v, a semantic version and an
+// optional pre-release suffix.
+var engineVersion = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$`)
+
 // hexColor is the colour form of editor.prefab.background.
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // known lists the allowed keys per object path ("" is the top level). A
 // key whose own path is a key of known holds an object.
 var known = map[string][]string{
-	"":              {"god", "godDoc", "schema", "assets", "editor"},
+	"":              {"engine", "god", "godDoc", "schema", "assets", "editor"},
 	"god":           {"specs", "out"},
 	"godDoc":        {"out"},
 	"schema":        {"out"},

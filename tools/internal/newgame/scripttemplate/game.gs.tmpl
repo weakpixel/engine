@@ -1,0 +1,21 @@
+package main
+
+// game.gs describes the game: the window, the screen, the input and the
+// systems. It runs once at the start (and again when you save it).
+func main() {
+	engine.Title("{{.Title}}")
+	engine.Window(960, 540)
+	engine.Resolution(320, 180)
+	engine.Background(rgb(20, 18, 26))
+
+	// Actions are what the game asks; the bindings file maps keys and
+	// pads to them.
+	engine.Vec2Action("move", "Walk.")
+	engine.ButtonAction("run", "Hold to run.")
+	engine.Bindings("global/input/player.bindings.json")
+	engine.Mapping("gameplay")
+
+	engine.System(engine.Simulate, "walker", "global/lib/walker", "Walker")
+
+	engine.Start("start/start.level.json")
+}

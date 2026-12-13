@@ -59,6 +59,18 @@ func TestLoad(t *testing.T) {
 			},
 		},
 		{
+			name:  "engine version",
+			file:  `{"engine": "v0.3.0"}`,
+			start: ".",
+			want:  Settings{Engine: "v0.3.0"},
+		},
+		{
+			name:    "bad engine versions",
+			file:    `{"engine": "0.3"}`,
+			start:   ".",
+			wantErr: []string{`engine: "0.3" is not a release version`},
+		},
+		{
 			name:  "editor rates",
 			file:  `{"editor": {"rate": {"idle": 5, "hidden": 0}}}`,
 			start: ".",
@@ -167,6 +179,25 @@ func TestLoadStopsAtModuleRoot(t *testing.T) {
 	}
 	if want := filepath.Join(root, "nested", "own"); s.GODSpecs != want {
 		t.Errorf("GODSpecs = %q, want %q", s.GODSpecs, want)
+	}
+}
+
+// TestLoadStopsAtScriptGame checks that a script game's folder (game.gs, no
+// go.mod) ends the walk like a module root does.
+func TestLoadStopsAtScriptGame(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, FileName), `{"god": {"specs": "god"}}`)
+	writeFile(t, filepath.Join(root, "game", ScriptGameFile), "package main\n")
+	if err := os.MkdirAll(filepath.Join(root, "game", "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s, path, err := Load(filepath.Join(root, "game", "assets"))
+	if err != nil || s != nil || path != "" {
+		t.Errorf("Load = %v, %q, %v; want nil settings, no path, no error", s, path, err)
+	}
+	want := filepath.Join(root, "game", "build", "god")
+	if got := DefaultSpecs(filepath.Join(root, "game", "assets")); got != want {
+		t.Errorf("DefaultSpecs = %s, want %s", got, want)
 	}
 }
 

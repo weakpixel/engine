@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
+<meta name="wasm" content="game.wasm">
 <!--
   Web shell for an game build (doc/guide/engine/web.md). build.sh puts
-  this file next to game.wasm and Go's wasm_exec.js. Ebiten adds its own
-  canvas to <body> and scales it to the window.
+  this file next to game.wasm and Go's wasm_exec.js. The meta tag "wasm"
+  names the module; the release build points it at wpix-runtime.wasm.
+  Ebiten adds its own canvas to <body> and scales it to the window.
 -->
 <style>
   html, body { margin: 0; height: 100%; background: #141218; color: #ddd; font: 14px system-ui, sans-serif; }
@@ -81,7 +83,7 @@ async function fetchWithProgress(url) {
 (async () => {
   try {
     const go = new Go();
-    const bytes = await fetchWithProgress("game.wasm");
+    const bytes = await fetchWithProgress(document.querySelector("meta[name=wasm]").content);
     const { instance } = await WebAssembly.instantiate(bytes, go.importObject);
     statusText.textContent = "Click to start";
     await clicked;

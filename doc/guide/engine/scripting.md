@@ -4,7 +4,7 @@ Package `script` runs [goscript](../../design/goscript.md) files inside a `game.
 
 The [generated `.gs` API reference](goscript-api.md) lists the language built-ins and engine namespace calls as scripts use them. This is not the Go embedder API.
 
-Scripting is opt-in: `game` never imports `script`.
+Scripting is opt-in: `game` never imports `script`. A game can also be written in goscript only, see [script-games.md](script-games.md).
 
 ## Running a script system
 

@@ -30,7 +30,7 @@ func repoRoot(t *testing.T) string {
 // options is reported at once.
 func TestResolve(t *testing.T) {
 	root := repoRoot(t)
-	o, err := resolve(Options{Dir: "games/My-Game", Replace: root})
+	o, err := resolve(Options{Go: true, Dir: "games/My-Game", Replace: root})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestResolve(t *testing.T) {
 	if o.Replace != root || o.version != replaceVersion {
 		t.Errorf("replace %q, version %q", o.Replace, o.version)
 	}
-	o, err = resolve(Options{Dir: "x", Replace: root, Module: "example.com/me/shooter"})
+	o, err = resolve(Options{Go: true, Dir: "x", Replace: root, Module: "example.com/me/shooter"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,12 +53,12 @@ func TestResolve(t *testing.T) {
 		opts Options
 		want []string
 	}{
-		{"all at once", Options{Dir: "x", Replace: t.TempDir(), Module: "a b"},
+		{"all at once", Options{Go: true, Dir: "x", Replace: t.TempDir(), Module: "a b"},
 			[]string{`module path "a b": bad element "a b"`, "no go.mod there"}},
-		{"module dots", Options{Dir: "x", Replace: root, Module: "a/../b"}, []string{`bad element ".."`}},
-		{"replace without go.mod", Options{Dir: "x", Replace: t.TempDir()}, []string{"no go.mod there"}},
+		{"module dots", Options{Go: true, Dir: "x", Replace: root, Module: "a/../b"}, []string{`bad element ".."`}},
+		{"replace without go.mod", Options{Go: true, Dir: "x", Replace: t.TempDir()}, []string{"no go.mod there"}},
 		// A test binary has no engine version.
-		{"no version", Options{Dir: "x"}, []string{"the engine version is unknown"}},
+		{"no version", Options{Go: true, Dir: "x"}, []string{"the engine version is unknown"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := resolve(tc.opts)
@@ -76,6 +76,7 @@ func TestResolve(t *testing.T) {
 
 // goldenOptions is the project the golden file shows.
 var goldenOptions = Options{
+	Go:           true,
 	Module:       "example.com/mygame",
 	title:        "mygame",
 	version:      "v0.1.2",
@@ -172,7 +173,7 @@ func TestNeverOverwrites(t *testing.T) {
 	root := repoRoot(t)
 	dir := filepath.Join(t.TempDir(), "mygame")
 	run := func(dir string, force bool) error {
-		return Run(Options{Dir: dir, Replace: root, NoRun: true, Force: force}, &bytes.Buffer{}, &bytes.Buffer{})
+		return Run(Options{Go: true, Dir: dir, Replace: root, NoRun: true, Force: force}, &bytes.Buffer{}, &bytes.Buffer{})
 	}
 	if err := run(dir, false); err != nil {
 		t.Fatalf("first run: %v", err)
@@ -248,7 +249,7 @@ func TestNewProject(t *testing.T) {
 	}
 	dir := filepath.Join(t.TempDir(), "mygame")
 	var stdout, stderr bytes.Buffer
-	if err := Run(Options{Dir: dir, Replace: repoRoot(t), NoGit: true}, &stdout, &stderr); err != nil {
+	if err := Run(Options{Go: true, Dir: dir, Replace: repoRoot(t), NoGit: true}, &stdout, &stderr); err != nil {
 		t.Fatalf("%v\n%s%s", err, stdout.String(), stderr.String())
 	}
 	for _, name := range []string{"go.sum", "game/zz__gen.go", "build/god/game.god.json"} {

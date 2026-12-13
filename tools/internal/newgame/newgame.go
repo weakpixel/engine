@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/tools/internal/cli"
+	"github.com/weakpixel/engine/tools/internal/release"
 )
 
 const (
@@ -39,12 +40,13 @@ const (
 
 // Options are the arguments of `wpix new`.
 type Options struct {
+	Go      bool   // make a Go module (--go) instead of a script project
 	Dir     string // target directory
-	Module  string // module path; empty means the base name of Dir
-	Replace string // engine checkout for a replace directive, or ""
+	Module  string // module path (Go module only); empty means the base name of Dir
+	Replace string // engine checkout for a replace directive (Go module only), or ""
 	Force   bool   // write into a directory that is not empty
 	NoGit   bool   // skip git init
-	NoRun   bool   // only write the files
+	NoRun   bool   // only write the files (Go module only)
 
 	title        string // window title and README heading: the base name of Dir
 	version      string // engine version to require
@@ -67,6 +69,9 @@ func Run(opts Options, stdout, stderr io.Writer) error {
 	if err := write(opts, files); err != nil {
 		return err
 	}
+	if !opts.Go {
+		return finishScript(opts, stdout, stderr)
+	}
 	fmt.Fprintf(stdout, "created %s (module %s)\n", opts.Dir, opts.Module)
 	if !opts.NoRun {
 		if err := postSteps(opts, stdout, stderr); err != nil {
@@ -84,10 +89,31 @@ func Run(opts Options, stdout, stderr io.Writer) error {
 // defaults. It reports every problem at once.
 func resolve(o Options) (Options, error) {
 	o.Dir = filepath.Clean(o.Dir)
+	if !o.Go {
+		o.title = filepath.Base(o.Dir)
+		if o.version == "" {
+			o.version = release.ThisVersion()
+		}
+		return o, o.checkScript()
+	}
 	o.version = moduleVersion(enginePath)
 	o.ecsVersion = moduleVersion(ecsPath)
 	o.assetVersion = moduleVersion(assetPath)
 	return o, o.complete()
+}
+
+// checkScript rejects the flags that only make sense for a Go module.
+func (o *Options) checkScript() error {
+	var errs []error
+	for _, f := range []struct{ name, value string }{{"--module", o.Module}, {"--replace", o.Replace}} {
+		if f.value != "" {
+			errs = append(errs, fmt.Errorf("%s needs --go: a script project has no go.mod", f.name))
+		}
+	}
+	if o.NoRun {
+		errs = append(errs, errors.New("--no-run needs --go: a script project runs nothing but git init (--no-git skips it)"))
+	}
+	return errors.Join(errs...)
 }
 
 // complete fills in the defaults derived from the directory and checks the

@@ -1,0 +1,132 @@
+package scriptgame
+
+import (
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/input"
+)
+
+// DefaultBudget bounds the loop iterations and calls of main (see
+// goscript.Options.Budget): a description has no reason to loop long.
+const DefaultBudget = 100_000
+
+// PackageMain is the package clause of game.gs.
+const PackageMain = "main"
+
+// Default settings of a game whose main leaves them out.
+const (
+	DefaultTitle        = "Weakpixel game"
+	DefaultWindowWidth  = 1280
+	DefaultWindowHeight = 720
+	DefaultWidth        = 320
+	DefaultHeight       = 180
+)
+
+// Game is what a game.gs main described: window, resolution, input
+// actions, the systems to add and their order, scenes and the first level.
+// Load makes it; it is read-only afterwards and can configure any number
+// of engines (the command makes a new one when game.gs changes).
+type Game struct {
+	title         string
+	winW, winH    int
+	width, height int
+	integerScale  bool
+	tps           int
+	zoom          float32
+	background    gfx.Color
+	hasBackground bool
+	startup       bool
+	actions       []action
+	bindings      string
+	players       int
+	mappings      []string // input mappings every player starts with
+	// steps are the root systems, in the order of the calls.
+	steps  []func(*game.Engine)
+	scenes []*sceneDesc
+	start  string
+}
+
+// action is one input action main declared.
+type action struct {
+	name, doc string
+	kind      input.Kind
+}
+
+// sceneDesc is a scene main described: its name, options and systems.
+type sceneDesc struct {
+	name  string
+	opts  game.SceneOptions
+	steps []func(*game.Scene)
+}
+
+// Title is the window title (DefaultTitle when main set none).
+func (g *Game) Title() string { return g.title }
+
+// WindowSize is the size of the window in device-independent pixels.
+func (g *Game) WindowSize() (width, height int) { return g.winW, g.winH }
+
+// FirstLevel is the key of the level engine.Start named.
+func (g *Game) FirstLevel() string { return g.start }
+
+// Load compiles src, the text of game.gs named name in messages, and runs
+// its main to get the description. The file must start with package main
+// and define func main(); it sees only the engine namespace and the value
+// constructors vec2, rgb and rgba, so it cannot read the world or import
+// libraries. Errors carry name:line:col; those of the compiler come
+// together. A host call main makes with a bad argument stops main there
+// with its position, and the problems only the whole description shows
+// (no Start, say) are reported together after it.
+func Load(name string, src []byte) (*Game, error) {
+	d := newDescriber()
+	env := d.env()
+	prog, err := goscript.Compile(name, src, env)
+	if err != nil {
+		return nil, err
+	}
+	if prog.Package() != PackageMain {
+		return nil, fmt.Errorf("%s: package %s: game.gs starts with package %s", name, prog.Package(), PackageMain)
+	}
+	vm := goscript.New(goscript.Options{Output: io.Discard, Budget: DefaultBudget})
+	mod, err := vm.Load(prog)
+	if err != nil {
+		return nil, err
+	}
+	main := mod.Func("main")
+	if main == nil {
+		return nil, fmt.Errorf("%s: game.gs needs a func main(): it describes the game", name)
+	}
+	if _, err := main.Call(nil, nil); err != nil {
+		return nil, err
+	}
+	if err := d.finish(name); err != nil {
+		return nil, err
+	}
+	return d.g, nil
+}
+
+// finish checks the description as a whole and fills in the defaults.
+func (d *describer) finish(name string) error {
+	var errs []error
+	if d.g.start == "" {
+		errs = append(errs, fmt.Errorf("%s: main never called engine.Start(level): the game needs a first level", name))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	g := d.g
+	if g.title == "" {
+		g.title = DefaultTitle
+	}
+	if g.winW == 0 {
+		g.winW, g.winH = DefaultWindowWidth, DefaultWindowHeight
+	}
+	if g.width == 0 {
+		g.width, g.height = DefaultWidth, DefaultHeight
+	}
+	return nil
+}

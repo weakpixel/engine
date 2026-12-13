@@ -1,0 +1,33 @@
+//go:build editor && !js
+
+// Built with -tags editor, wpix-runtime runs the level editor host on the
+// game in the current folder instead of the game: the same game.gs main
+// describes the engine, the script systems run in Play, and the first level
+// is not started (the editor opens its own file). The browser build of the
+// editor reads game.gs through the host page, which comes with the Studio.
+package main
+
+import (
+	"log"
+	"os"
+
+	"github.com/weakpixel/engine/editor/host"
+)
+
+func main() {
+	dir := "."
+	if len(os.Args) > 1 {
+		dir = os.Args[1]
+	}
+	l, err := findLayout(dir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	g, err := hostGame(l, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := host.Run(g); err != nil {
+		log.Fatal(err)
+	}
+}

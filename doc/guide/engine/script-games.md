@@ -1,0 +1,101 @@
+# Script-only games
+
+A script-only game has no Go code: a folder with a `game.gs` and an `assets/` folder.
+`game.gs` describes the game, and the `wpix-runtime` command builds the engine from that description and opens the window.
+Go games stay as they are; the two modes share the engine, the assets and the [scripts](scripting.md).
+
+```
+mygame/
+  game.gs
+  assets/
+    global/lib/mover/mover.gs
+    global/input/player.bindings.json
+    start/start.level.json
+```
+
+## Make, run and ship a game
+
+You need the `wpix` binary of a [release](https://github.com/weakpixel/engine/releases) and nothing else, no Go ([install](../tools.md#installing-wpix-without-go)).
+
+```sh
+wpix new mygame                       # game.gs, assets/, .weakpixel.json pinned to this wpix's version
+cd mygame
+wpix run                              # downloads wpix-runtime of that version once, opens the window
+wpix run --web                        # the same game in the browser, with hot reload
+wpix export --target windows_amd64    # build/export/windows_amd64/: mygame.exe, game.gs, packed assets
+wpix export --target web              # build/export/web/: a static site
+wpix eject                            # turns the folder into a Go module that runs the same game.gs
+```
+
+- [`wpix new`](../tools.md#new) writes a player that walks, a start level and input bindings, and pins the engine version in [`.weakpixel.json`](../project-file.md) (`"engine": "v0.1.0"`). The version pins the runtime: updating the engine is changing that line.
+- [`wpix run`](../tools.md#run) downloads the `wpix-runtime` of that version into a cache folder, checks its checksum, and runs it on the folder. Later runs work offline.
+- [`wpix export`](../tools.md#export) writes the folder to ship: the runtime of the target platform named after the project, `game.gs`, and the assets as a packed library next to it. Copy the folder anywhere, it runs from any working folder, without hot reload. The `web` target is a static site for any file server.
+- [`wpix eject`](../tools.md#eject) is the way to Go: it adds a `go.mod` and a `main.go` that loads `game.gs` through [`scriptgame`](#go-mode), so Go systems and components can join the game.
+- Without a release (engine development), `wpix-runtime` also runs from source: `go run github.com/weakpixel/engine/tools/wpix-runtime [dir]`, and `WPIX_RUNTIME` makes `wpix run` use a local binary.
+
+`wpix-runtime` looks for `game.gs` in the folder and for the assets at `assets.root` of the [project file](../project-file.md), else `assets/`.
+Loose files are watched: changed assets reload in place.
+A changed `game.gs` restarts the game in the same window (the startup screen shows at the first start only).
+A version of `game.gs` that fails prints its errors and the old game keeps running; at start, a failing `game.gs` prints them and the command exits with 1.
+In the browser the game reads `game.gs` and the packed assets over HTTP next to the page; with `wpix run --web` (page address with `?dev`) the server pushes changes of both.
+
+## game.gs
+
+`game.gs` is `package main` with a `func main()`.
+`main` runs once, before the engine exists, and only describes the game by calling the `engine` namespace.
+It has no world, no entities and no imports; calling anything outside `engine`, `vec2`, `rgb` and `rgba` is an error.
+When `main` returns, the command builds the engine, adds what `main` described and loads the first level.
+`package main` is reserved for `game.gs`: a behavior or library file with it reports an error.
+
+```go
+package main
+
+func main() {
+	engine.Title("Mygame")
+	engine.Window(960, 540)
+	engine.Resolution(160, 90)
+	engine.Background(rgb(20, 18, 26))
+
+	engine.Vec2Action("move", "Walk.")
+	engine.ButtonAction("pause", "Pause the game.")
+	engine.Bindings("global/input/player.bindings.json")
+	engine.Mapping("gameplay")
+
+	engine.Physics(engine.PhysicsConfig{Gravity: vec2(0, 400)})
+	engine.System(engine.Simulate, "mover", "global/lib/mover", "Mover")
+
+	pause := engine.Scene("pause", engine.SceneOptions{DrawBelow: true, PauseTime: true})
+	pause.System(engine.Input, "menu", "global/lib/menu", "Pause")
+
+	engine.Start("start/start.level.json")
+}
+```
+
+Every call a game does not make keeps the engine's default.
+The first problem in `main` stops it, with the position in `game.gs`; a game that never calls `engine.Start` is an error too.
+
+| Call | Sets |
+| --- | --- |
+| `engine.Title(s)`, `engine.Window(w, h)` | Window title and size (default 1280x720) |
+| `engine.Resolution(w, h)`, `engine.IntegerScale(on)`, `engine.Zoom(z)` | Logical screen (default 320x180), scaling, camera zoom |
+| `engine.TPS(n)`, `engine.Background(color)`, `engine.Startup(on)` | Tick rate, clear color, the startup screen |
+| `engine.ButtonAction`, `AxisAction`, `Vec2Action(name, doc)` | An input action; `engine.Bindings(key)` and `engine.Players(n)` set its bindings file and players, and `engine.Mapping(name)` puts a mapping of that file on every player's stack at the start (call it again for more; scripts and Go code push and pop later) |
+| `engine.Physics(engine.PhysicsConfig{...})` | The physics system: `Gravity`, `Substeps`, `Iterations`, `DefaultMaterial` (`engine.Material{Bounce, Friction, SurfaceVel}`), `Collision` |
+| `engine.Collision(engine.CollisionConfig{...})` | Collision without physics: `CellSize`, `Stay`; not together with `Physics` |
+| `engine.Rooms()`, `engine.Speech()` | The room and speech systems with their defaults |
+| `engine.System(stage, name, lib, type)` | A [script system](scripting.md#running-a-script-system) in a stage (`engine.Input`, `Simulate`, `Camera`, `Post`) |
+| `engine.Behaviors(stage)` | The runner of `Script` components |
+| `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
+| `engine.Start(key)` | The level the game opens with; exactly once |
+
+Systems are added in the order of the calls, and scripts name libraries by their asset path as everywhere else.
+The Go callbacks of physics and collision (`Resolver`, `PreSolve`, `PostSolve`, `Filter`) are not offered: use Go mode when a game needs them.
+
+## Editing
+
+Built with `-tags editor`, `wpix-runtime` runs the [level editor](editor.md) host on the game: the same `main` runs, the script systems run in Play, and the first level is not started because the editor opens its own file.
+The editor in the browser, and Studio support for script projects, are not built yet.
+
+## Go mode
+
+A Go game can load a `game.gs` too: `scriptgame.Load`, then `Config`, `Setup` and `Start` on the `game.Engine` it builds, and it adds its own Go systems after `Setup`.

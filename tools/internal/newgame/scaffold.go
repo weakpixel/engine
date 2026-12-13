@@ -24,9 +24,15 @@ import (
 //go:embed all:template
 var templates embed.FS
 
+// scriptTemplates is the template of a script project (wpix new without
+// --go): game.gs, the assets and the project file, no Go code.
+//
+//go:embed all:scripttemplate
+var scriptTemplates embed.FS
+
 // renames are template files whose name cannot be their output name: a
 // .gitignore in template/ would apply to the engine repository itself.
-var renames = map[string]string{"gitignore": ".gitignore"}
+var renames = map[string]string{"gitignore": ".gitignore", "weakpixel.json": ".weakpixel.json"}
 
 // templateData is what the .tmpl files see.
 type templateData struct {
@@ -42,6 +48,14 @@ type templateData struct {
 // render returns every file of the new project by its slash-separated path
 // below the project directory.
 func render(o Options) (map[string][]byte, error) {
+	if !o.Go {
+		return renderTemplate(scriptTemplates, "scripttemplate", o)
+	}
+	return renderTemplate(templates, "template", o)
+}
+
+// renderTemplate renders the template tree at root of tfs.
+func renderTemplate(tfs fs.FS, root string, o Options) (map[string][]byte, error) {
 	data := templateData{
 		Module:       o.Module,
 		Title:        o.title,
@@ -52,20 +66,21 @@ func render(o Options) (map[string][]byte, error) {
 		GoVersion:    goVersion,
 	}
 	files := map[string][]byte{}
-	err := fs.WalkDir(templates, "template", func(name string, de fs.DirEntry, err error) error {
+	err := fs.WalkDir(tfs, root, func(name string, de fs.DirEntry, err error) error {
 		if err != nil || de.IsDir() {
 			return err
 		}
-		src, err := templates.ReadFile(name)
+		src, err := fs.ReadFile(tfs, name)
 		if err != nil {
 			return err
 		}
-		out := strings.TrimPrefix(name, "template/")
+		out := strings.TrimPrefix(name, root+"/")
+		isTemplate := strings.HasSuffix(out, ".tmpl")
+		out = strings.TrimSuffix(out, ".tmpl")
 		if base, ok := renames[path.Base(out)]; ok {
 			out = path.Join(path.Dir(out), base)
 		}
-		if strings.HasSuffix(out, ".tmpl") {
-			out = strings.TrimSuffix(out, ".tmpl")
+		if isTemplate {
 			t, err := template.New(name).Option("missingkey=error").Parse(string(src))
 			if err != nil {
 				return err

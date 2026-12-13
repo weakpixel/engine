@@ -1,0 +1,56 @@
+//go:build !editor
+
+// Command {{.Title}} runs the game that game.gs describes, in a window:
+//
+//	go run .
+//
+// game.gs stays the description of the game (window, screen, input, systems,
+// first level); this file builds the engine from it. Add the game's Go
+// systems, components and assets after Setup. Saved changes of the assets
+// reload while the game runs; game.gs is read once at the start.
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	engine "github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/scriptgame"
+)
+
+func main() {
+	src, err := os.ReadFile("game.gs")
+	if err != nil {
+		log.Fatal(err)
+	}
+	g, err := scriptgame.Load("game.gs", src)
+	if err != nil {
+		log.Fatal(err)
+	}
+	cfg := engine.Config{WatchInterval: time.Second / 2}
+	if g.UseStartup() {
+		cfg.Startup = &engine.StartupConfig{}
+	}
+	cfg, err = g.Config(cfg, os.DirFS("{{.Assets}}"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	e := engine.New(cfg)
+	g.Setup(e, script.Config{Output: os.Stdout, OnError: func(err error) { fmt.Fprintln(os.Stderr, err) }})
+	// Add the game's own Go systems here, after Setup.
+	g.Start(e)
+
+	w, h := g.WindowSize()
+	ebiten.SetWindowSize(w, h)
+	ebiten.SetWindowTitle(g.Title())
+	runErr := ebiten.RunGame(e)
+	e.Close()
+	if runErr != nil {
+		log.Fatal(runErr)
+	}
+}

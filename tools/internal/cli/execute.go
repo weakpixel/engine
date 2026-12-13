@@ -57,6 +57,10 @@ func Execute(root *cobra.Command, stderr io.Writer) int {
 	if cmd == nil {
 		cmd = root
 	}
+	var exit *ExitError
+	if errors.As(err, &exit) {
+		return exit.Code
+	}
 	fmt.Fprintf(stderr, "%s: %s\n", cmd.CommandPath(), err)
 	if isUsage(err) {
 		return ExitUsage

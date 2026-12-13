@@ -1,0 +1,14 @@
+module {{.Module}}
+
+go {{.GoVersion}}
+
+require github.com/weakpixel/engine {{.Version}}
+
+tool (
+	github.com/weakpixel/engine/tools/wpix-editor
+	github.com/weakpixel/engine/tools/wpix
+)
+{{- if .Replace}}
+
+replace github.com/weakpixel/engine => {{.Replace}}
+{{- end}}
