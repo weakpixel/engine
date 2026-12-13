@@ -6,7 +6,7 @@ The engine's command-line tools are subcommands of one command, `wpix`. It runs 
 | --- | --- |
 | [`wpix gen`](#gen) | Generates Game Object code and the package's GOD file from `+game:*` markers |
 | [`wpix doc`](#doc) | Merges the GOD files of a project into one GOD, or documents them as HTML or Markdown |
-| [`wpix script`](#script) | Goscript tools, currently formatting `.gs` files with `wpix script fmt` |
+| [`wpix script`](#script) | Formats and checks `.gs` files |
 | [`wpix anim`](#anim) | Validates and creates `*.anim.json` animation definitions |
 | [`wpix assets`](#assets) | Checks, lists, catalogs and packs an asset library |
 | [`wpix tileset`](#tileset) | Packs a texture atlas of differently sized sprites into a uniform-tile sheet and a Tiled tileset |
@@ -99,6 +99,19 @@ go run github.com/weakpixel/engine/tools/wpix script fmt systems/
 ```
 
 `fmt` formats `.gs` files in place with Go's formatter. With no paths, it searches the current directory recursively. Explicit directories are also searched recursively, and non-`.gs` files found during a search are skipped. Explicit file paths must end in `.gs`. Formatting checks Go syntax, not the goscript language subset. Errors name the affected path.
+
+### check
+
+```sh
+go run github.com/weakpixel/engine/tools/wpix script check
+go run github.com/weakpixel/engine/tools/wpix script check systems/movement.gs
+go run github.com/weakpixel/engine/tools/wpix script check systems/
+```
+
+`check` compiles scripts without writing output. With no paths, it searches the current directory recursively; directories are searched recursively, and non-`.gs` files are skipped. Files in one directory with the same library package are compiled together; each `package behavior` file is checked separately.
+It checks goscript syntax, language rules, built-ins and engine API names discoverable from source. It never runs project Go package initialization.
+The engine compiles host function arguments at run time, so `check` cannot verify their runtime argument types. Component and entity fields are dynamic; their names and fields produce warnings when the checker cannot verify them. Imported libraries are represented by the names used in the checked scripts and produce a warning because the checker does not load their source. A warning means that part of the API was not verified.
+Errors name the affected file and fail the command; warnings do not.
 
 ## anim
 

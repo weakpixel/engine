@@ -3,7 +3,7 @@
 //
 //	wpix gen [package patterns]             generate Game Object code and the GOD file
 //	wpix doc [flags] [inputs...]            merge GOD files; HTML, Markdown or merged GOD
-//	wpix script fmt [paths...]              format goscript files
+//	wpix script fmt|check [paths...]         format or check goscript files
 //	wpix anim validate|create ...           check and create *.anim.json definitions
 //	wpix assets check|ls|catalog|pack|keys  check, list, catalog and pack an asset library
 //	wpix tileset from-atlas [flags] <xml>   pack a texture atlas into a uniform-tile Tiled tileset

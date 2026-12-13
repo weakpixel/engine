@@ -25,6 +25,7 @@ func TestExecute(t *testing.T) {
 		{"version", []string{"version"}, 0, "(devel)", ""},
 		{"--version", []string{"--version"}, 0, "(devel)", ""},
 		{"script help", []string{"script", "--help"}, 0, "fmt", ""},
+		{"script check help", []string{"script", "check", "--help"}, 0, "check compiles .gs files", ""},
 		{"doc bad format", []string{"doc", "--format", "pdf"}, 2, "", `unknown format "pdf"`},
 		{"doc single-dash long flag", []string{"doc", "-format", "md"}, 2, "", "unknown shorthand flag"},
 		{"gen bad flag", []string{"gen", "--x"}, 2, "", "unknown flag"},
@@ -112,6 +113,43 @@ func TestScriptFormatCommandReportsPath(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Execute([]string{"script", "fmt", path}, &stdout, &stderr); code != 1 {
 		t.Fatalf("exit code = %d, want 1 (stderr %q)", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), path) {
+		t.Fatalf("stderr = %q, want it to name %q", stderr.String(), path)
+	}
+}
+
+func TestScriptCheckCommand(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "main.gs")
+	if err := os.WriteFile(path, []byte("package behavior\nfunc Update(self) { print(1) }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	var stdout, stderr bytes.Buffer
+	if code := Execute([]string{"script", "check", path}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr %q)", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("unexpected stderr: %s", stderr.String())
+	}
+}
+
+func TestScriptCheckCommandReportsUnknownAPI(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "bad.gs")
+	if err := os.WriteFile(path, []byte("package behavior\nfunc Update(self) { math.Nope() }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	var stdout, stderr bytes.Buffer
+	if code := Execute([]string{"script", "check", path}, &stdout, &stderr); code != 1 {
+		t.Fatalf("exit code = %d, want 1 (stderr %q)", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "undefined: math.Nope") {
+		t.Fatalf("stderr = %q, want unknown API error", stderr.String())
 	}
 	if !strings.Contains(stderr.String(), path) {
 		t.Fatalf("stderr = %q, want it to name %q", stderr.String(), path)
