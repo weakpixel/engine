@@ -2,6 +2,8 @@
 
 Package `script` runs [goscript](../../design/goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is a valid Go file whose package clause says what it is (`package behavior` or a library's name), whose imports name [script libraries](#script-libraries), and whose types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
 
+The [generated `.gs` API reference](goscript-api.md) lists the language built-ins and engine namespace calls as scripts use them. This is not the Go embedder API.
+
 Scripting is opt-in: `game` never imports `script`. A game can also be written in goscript only, see [script-games.md](script-games.md).
 
 ## Running a script system
@@ -285,9 +287,50 @@ e.ScriptData = dict{"state": "patrol"} // replaces the dict
 | `Color`, `rgba(r, g, b, a)` | `gfx.Color` | Channels 0..255 as fields `R`, `G`, `B`, `A`; prints as `#rrggbbaa`. |
 | `Entity` | `ecs.Entity` | Compares with `==`; the zero entity reads as `nil`. |
 | `Sprite`, `Font`, `Clip`, `Shader`, `Sound`, `Music`, `Prefab`, `Effect`, `Voice`, `Dialogue`, `Script` | `gfx.SpriteHandle`, ... `gfx.ScriptHandle` | Asset handles: read from and assigned to component fields and parameters, compared with `==`; the zero handle reads as `nil`. A function that takes a handle also takes the asset's key ([engine namespaces](#engine-namespaces)). |
-| `list{...}`, `dict{...}`, script structs, closures | | The language's own values: [goscript.md](../../design/goscript.md#the-language). |
+| `list{...}`, `dict{...}`, script structs, closures | | The language's own values: [lists and dictionaries](#lists-and-dictionaries), structs and closures are described in [goscript.md](../../design/goscript.md#the-language). |
 
 `Vec2`, `Color`, `Entity` and asset handles live inside the script value itself, so making them and computing with them never allocates.
+
+## Lists and dictionaries
+
+Lists and dictionaries hold script values. Their literals are `list{...}` and `dict{...}`; they are not Go slices or maps.
+Both are reference values: assigning one variable to another aliases the same collection.
+The [generated `.gs` API reference](goscript-api.md#the-list-type) includes collection examples alongside the built-in functions.
+
+Lists keep their element order and support integer indexing, assignment and `len`.
+`append` adds elements and returns the same list, so it also creates a list when given `nil`.
+A slice such as `items[1:3]` is a shallow copy; changing the slice does not change the original list.
+Ranging over a list yields its index and value, and ranging over a nil list yields no values.
+
+```go
+items := list{"key", 2, nil}
+items[1] = 3
+items = append(items, true)
+copy := items[1:3]
+for i, value := range items {
+	_, _ = i, value
+}
+```
+
+Dictionaries map keys to values and iterate in insertion order.
+Updating a key keeps its position; deleting and adding it again moves it to the end.
+Indexing a missing key returns `nil`; use `value, ok := values[key]` to distinguish a missing key from a key whose value is `nil`.
+`delete(values, key)` removes a key, and deleting a missing key or deleting from a nil dictionary does nothing.
+Nil and NaN are invalid keys. Booleans, numbers, strings, host values and heap objects are valid keys; heap objects compare by identity, and an integral float key is equal to the corresponding int key.
+When ranging over a dictionary, keys added during the loop are not visited and deleted entries are skipped.
+
+```go
+scores := dict{"red": 2, "blue": 1}
+scores["red"]++
+value, ok := scores["green"]
+delete(scores, "blue")
+for key, score := range scores {
+	_, _, _ = key, score, value
+}
+_ = ok
+```
+
+Indexing or assigning through a nil list fails. Reading a nil dictionary has length zero, but assigning through one fails; initialize it with `dict{}` before adding entries.
 
 ## Components
 

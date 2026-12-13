@@ -9,9 +9,8 @@ import (
 	"github.com/weakpixel/engine/gfx"
 )
 
-// collisionLayer returns the mask of the layer named name with
-// collision.NameLayers; combine masks with |. A layer without a name is
-// 1 << n.
+// collisionLayer returns the mask of the named layer; combine masks with
+// |. An unnamed layer n is 1 << n.
 //
 // +script:export:ns=collision,name=Layer
 func collisionLayer(name string) (collision.Layers, error) {

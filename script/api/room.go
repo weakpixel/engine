@@ -17,10 +17,9 @@ func rooms(ctx *game.Context) (*room.Rooms, error) {
 	return r, nil
 }
 
-// roomGoTo starts the transition to the room id, placing the travelers on
-// the spawn point named spawn, with the default transition; it returns
-// false when a transition runs already (room.Rooms.GoTo). Errors of the
-// transition go to room.Config.OnError.
+// roomGoTo starts the default transition to room id, placing travelers on
+// the spawn point named spawn. It returns false when a transition is
+// already running.
 //
 // +script:export:ns=room,name=GoTo
 func roomGoTo(ctx *game.Context, id, spawn string) (bool, error) {
@@ -74,8 +73,8 @@ func roomBusy(ctx *game.Context) (bool, error) {
 }
 
 // roomJustEntered reports whether a room was entered in this tick or the
-// previous one, as long as the room.Entered event is readable: a script in
-// StageSimulate sees it once, in the tick after the swap.
+// previous one. A script in StageSimulate sees it once, in the tick after
+// the swap.
 //
 // +script:export:ns=room,name=JustEntered
 func roomJustEntered(ctx *game.Context) (bool, error) {

@@ -29,8 +29,7 @@ func checkSay(ctx *game.Context, e ecs.Entity, voice gfx.VoiceHandle) error {
 	return nil
 }
 
-// speechSay speaks text with e's voice (its SpeechVoice), replacing a
-// line e is saying; see speech.Speech.Say.
+// speechSay speaks text with e's voice, replacing a line e is saying.
 //
 // +script:export:ns=speech,name=Say
 func speechSay(ctx *game.Context, e ecs.Entity, text string) error {
@@ -61,8 +60,8 @@ func speechSayWith(ctx *game.Context, e ecs.Entity, text string, speed float32, 
 	return nil
 }
 
-// speechSayAs is Say with voice instead of e's own, so an entity without a
-// SpeechVoice can speak.
+// speechSayAs uses voice instead of e's own, so e does not need a voice of
+// its own.
 //
 // +script:export:ns=speech,name=SayAs
 func speechSayAs(ctx *game.Context, e ecs.Entity, text string, voice gfx.VoiceHandle) error {

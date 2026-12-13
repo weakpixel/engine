@@ -7,7 +7,7 @@ import (
 	"github.com/weakpixel/engine/game"
 )
 
-// sceneByName returns the scene added under name with game.Engine.AddScene.
+// sceneByName returns the scene added under name.
 func sceneByName(ctx *game.Context, name string) (*game.Scene, error) {
 	s := ctx.Engine.Scene(name)
 	if s == nil {
@@ -16,8 +16,8 @@ func sceneByName(ctx *game.Context, name string) (*game.Scene, error) {
 	return s, nil
 }
 
-// scenePush queues pushing the scene added under name, as
-// game.Engine.Push: the change applies at the start of the next Update.
+// scenePush queues pushing the scene added under name. The change applies
+// at the start of the next Update.
 //
 // +script:export:ns=scene,name=Push
 func scenePush(ctx *game.Context, name string) error {
@@ -30,7 +30,7 @@ func scenePush(ctx *game.Context, name string) error {
 }
 
 // sceneReplace queues replacing the top scene with the scene added under
-// name, as game.Engine.Replace.
+// name.
 //
 // +script:export:ns=scene,name=Replace
 func sceneReplace(ctx *game.Context, name string) error {
@@ -45,9 +45,8 @@ func sceneReplace(ctx *game.Context, name string) error {
 	return nil
 }
 
-// scenePop queues popping the top scene, as game.Engine.Pop. It fails
-// when only the root is on the stack (a push queued in the same tick does
-// not count).
+// scenePop queues popping the top scene. It fails when only the root is on
+// the stack (a push queued in the same tick does not count).
 //
 // +script:export:ns=scene,name=Pop
 func scenePop(ctx *game.Context) error {

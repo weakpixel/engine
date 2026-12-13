@@ -24,11 +24,60 @@ const (
 	numBuiltins
 )
 
-var builtinNames = [numBuiltins]string{"len", "int", "float", "min", "max", "abs", "print", "append", "delete", "string", "panic"}
+type builtinSpec struct {
+	name      string
+	signature string
+	doc       string
+}
+
+type collectionSpec struct {
+	name string
+	doc  string
+	gs   string
+}
+
+// collectionSpecs supplies the generated .gs collection reference. The
+// generator looks up this declaration by name, so keep its name and entries.
+var collectionSpecs = [...]collectionSpec{
+	{
+		"The `list` type",
+		"Write a list literal as `list{...}`. Lists can hold values of different kinds. Use an integer index to read or replace an item, `append` to add items, and `len` to get the item count. A `range` loop gives each item's index and value. A slice such as `items[1:3]` creates a list containing the selected items.",
+		"items := list{\"one\", 2}\nitems[1] = 3\nitems = append(items, \"four\")\nfor i, item := range items {\n\tprint(i, item)\n}",
+	},
+	{
+		"The `dict` type",
+		"Write a dictionary literal as `dict{key: value, ...}`. Read or set an item with `values[key]`; a missing key returns `nil`. Use `value, ok := values[key]` when you need to tell whether a key is present, and `delete(values, key)` to remove one. A `range` loop gives each key and value. Nil and NaN cannot be dictionary keys.",
+		`scores := dict{"red": 2, "blue": 1}
+scores["red"]++
+score, ok := scores["green"]
+if !ok {
+	score = 0
+}
+delete(scores, "blue")
+for key, value := range scores {
+	print(key, value)
+}
+print(score)`,
+	},
+}
+
+var builtinSpecs = [numBuiltins]builtinSpec{
+	{"len", "len(value) int", "Returns the byte length of a string or the number of items in a list or dict. A nil list or dict has length zero."},
+	{"int", "int(value) int", "Converts an int or float to int. Float conversion truncates toward zero and errors when the value is outside the int64 range."},
+	{"float", "float(value) float", "Converts an int or float to float."},
+	{"min", "min(value, values...) number", "Returns the smallest of one or more int or float values. The result is an int when every argument is an int, and a float otherwise."},
+	{"max", "max(value, values...) number", "Returns the largest of one or more int or float values. The result is an int when every argument is an int, and a float otherwise."},
+	{"abs", "abs(value) number", "Returns the absolute value of an int or float. The result keeps the input kind."},
+	{"print", "print(values...)", "Writes the values separated by spaces and a newline to the script output."},
+	{"append", "append(list, values...) list", "Appends values to a list and returns that list. Appending to nil creates a list."},
+	{"delete", "delete(dict, key)", "Removes key from a dict. Deleting a missing key or from a nil dict does nothing."},
+	{"string", "string(value) string", "Returns a string unchanged or formats another value using its script representation."},
+	{"panic", "panic(value)", "Stops the current script call with a runtime error containing the formatted value."},
+}
 
 func (b builtinID) String() string {
 	if b < numBuiltins {
-		return builtinNames[b]
+		return builtinSpecs[b].name
 	}
 	return "builtin?"
 }
