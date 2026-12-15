@@ -32,6 +32,7 @@ wpix eject                            # turns the folder into a Go module that r
 - [`wpix export`](../tools.md#export) writes the folder to ship: the runtime of the target platform named after the project, `game.gs`, and the assets as a packed library next to it. Copy the folder anywhere, it runs from any working folder, without hot reload. The `web` target is a static site for any file server.
 - [`wpix eject`](../tools.md#eject) is the way to Go: it adds a `go.mod` and a `main.go` that loads `game.gs` through [`scriptgame`](#go-mode), so Go systems and components can join the game.
 - Without a release (engine development), `wpix-runtime` also runs from source: `go run github.com/weakpixel/engine/tools/wpix-runtime [dir]`, and `WPIX_RUNTIME` makes `wpix run` use a local binary.
+- A release also holds the browser editor of script games, `wpix-editor_level.zip` and `wpix-editor_tools.zip` (`game.wasm` and `wasm_exec.js` each). An editor host downloads them with `release.EnsureEditor` instead of building them with Go; `WPIX_ENGINE_DIR` builds them from a checkout (see [tools](../tools.md#environment-variables)).
 
 `wpix-runtime` looks for `game.gs` in the folder and for the assets at `assets.root` of the [project file](../project-file.md), else `assets/`.
 Loose files are watched: changed assets reload in place.

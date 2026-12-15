@@ -32,7 +32,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [goscript.md](goscript.md) | The goscript language: compiler, VM, value layout, host bindings, allocation rules | Built; tooling not yet |
 | [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields, the engine API (input, sound, camera, prefab, math, tween, exported Go functions) built |
 | [script-engine-api.md](script-engine-api.md) | The engine API in scripts beyond the first namespaces: scenes, levels, rooms, particles, animation, speech, collision and physics, debug drawing | Built; scenes from scripts, a general event API not yet |
-| [script-games.md](script-games.md) | Games made of goscript only: `scriptgame`, `game.gs`'s `main` and the `engine` setup namespace, the `wpix-runtime` command | Built, with releases; Studio support and the browser editor not yet |
+| [script-games.md](script-games.md) | Games made of goscript only: `scriptgame`, `game.gs`'s `main` and the `engine` setup namespace, the `wpix-runtime` command | Built, with releases and the browser editor files; Studio support not yet |
 | [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components, systems as struct types, loading, unmounting and hot reload | Built; methods on library components not yet |
 | [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, voices and dialogues | Built |
 
