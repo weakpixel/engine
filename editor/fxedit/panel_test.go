@@ -47,27 +47,53 @@ func untitled(t *testing.T) *rig {
 	return newRig(t, "", text(Presets()[0].Emitters[0]))
 }
 
+// set sets a value, or invokes an action or item command, as the shell
+// would route it.
 func (r *rig) set(t *testing.T, id string, v any) error {
 	t.Helper()
 	raw, _ := json.Marshal(v)
+	if c, ok := r.Panel("fx", view(t)).Find(id); ok && c.Kind == toolshell.KindAction || strings.HasPrefix(id, IDEmitterList+".") {
+		return r.Invoke(id, raw)
+	}
 	return r.Set(id, raw)
 }
 
-func fieldIDs(p toolshell.Panel) []string {
+// ids returns the item IDs of the emitter list.
+func (r *rig) ids() []string { return r.itemIDs() }
+
+// pick selects emitter i in the list.
+func (r *rig) pick(t *testing.T, i int) error {
+	t.Helper()
+	return r.set(t, IDEmitterList, r.ids()[i])
+}
+
+// item sets an item field of emitter i.
+func (r *rig) item(t *testing.T, i int, field string, on bool) error {
+	t.Helper()
+	return r.set(t, IDEmitterList, toolshell.ItemValue{Item: r.ids()[i], Field: field, Value: json.RawMessage(fmt.Sprint(on))})
+}
+
+// command invokes an item command on emitter i.
+func (r *rig) command(t *testing.T, name string, i, to int) error {
+	t.Helper()
+	return r.set(t, IDEmitterList+"."+name, toolshell.ItemArgs{Item: r.ids()[i], To: to})
+}
+
+func fieldIDs(p toolshell.State) []string {
 	var ids []string
-	for _, s := range p.Sections {
-		for _, f := range s.Fields {
+	for _, s := range p.Groups {
+		for _, f := range s.Controls {
 			ids = append(ids, f.ID)
 		}
 	}
 	return ids
 }
 
-func view(t *testing.T) toolshell.Section {
-	return toolshell.Section{ID: "view", Label: "View", Fields: []toolshell.Field{toolshell.Button("view.fit", "Fit")}}
+func view(t *testing.T) toolshell.Group {
+	return toolshell.Group{ID: "view", Label: "View", Controls: []toolshell.Control{toolshell.Action("view.fit", "Fit")}}
 }
 
-func panel(t *testing.T, r *rig) toolshell.Panel {
+func panel(t *testing.T, r *rig) toolshell.State {
 	t.Helper()
 	p := r.Panel("fx", view(t))
 	if err := p.Check(); err != nil {
@@ -83,7 +109,7 @@ func TestPanelOfANewSmokeEffect(t *testing.T) {
 	r := untitled(t)
 	p := panel(t, r)
 	var secs []string
-	for _, s := range p.Sections {
+	for _, s := range p.Groups {
 		secs = append(secs, s.ID)
 	}
 	if got := strings.Join(secs, ","); got != "emitters,effect,emitter,look,emission,shape,motion,advanced,save,view" {
@@ -116,7 +142,7 @@ func TestPanelOfANewSmokeEffect(t *testing.T) {
 	if f, _ := p.Find("fx.live"); !strings.HasPrefix(string(f.Value), `"0 / 128`) {
 		t.Errorf("live = %s", f.Value)
 	}
-	if sec := p.Sections[8]; sec.Label != "Save as" || sec.Collapsed {
+	if sec := p.Groups[8]; sec.Label != "Save as" {
 		t.Errorf("save section = %+v", sec)
 	}
 	if r.SavePath != "global/fx/smoke.fx.json" {
@@ -162,7 +188,7 @@ func TestApplyMultiPreset(t *testing.T) {
 	r := untitled(t)
 	multi := slices.IndexFunc(Presets(), Preset.Multi)
 	p := Presets()[multi]
-	_ = r.set(t, IDEmitterMute, true)
+	_ = r.item(t, 0, FieldMuted, true)
 	if err := r.set(t, IDPreset, multi); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +202,7 @@ func TestApplyMultiPreset(t *testing.T) {
 		t.Errorf("SavePath = %q", r.SavePath)
 	}
 	// A preset of one emitter also removes the other emitters.
-	_ = r.set(t, IDEmitterSel, 1)
+	_ = r.pick(t, 1)
 	_ = r.set(t, IDPreset, 1)
 	if err := r.set(t, IDApply, nil); err != nil {
 		t.Fatal(err)
@@ -262,7 +288,7 @@ func TestShaderMarkersInPanel(t *testing.T) {
 	if !ok || f.Label != "Amount" || f.Min == nil || *f.Max != 1 {
 		t.Errorf("marker field = %+v", f)
 	}
-	if f, _ := p.Find(IDParamPrefix + "1"); f.Widget != toolshell.WidgetCheckbox {
+	if f, _ := p.Find(IDParamPrefix + "1"); f.Kind != toolshell.KindBoolean {
 		t.Errorf("toggle = %+v", f)
 	}
 	if _, ok := p.Find(IDRawPrefix + "0"); ok {
@@ -316,7 +342,7 @@ func TestSaveAs(t *testing.T) {
 		t.Errorf("after saving: key=%q sprite=%q", r.Key, r.Em.Sprite)
 	}
 	// The next panel is a saved effect: "Save a copy".
-	if sec := panel(t, r).Sections[8]; sec.Label != "Save a copy" || !sec.Collapsed {
+	if sec := panel(t, r).Groups[8]; sec.Label != "Save a copy" {
 		t.Errorf("section after saving = %+v", sec)
 	}
 	if err := r.set(t, SavePathID, "  "); err != nil {
@@ -332,7 +358,7 @@ func TestSaveAs(t *testing.T) {
 func TestSaveTo(t *testing.T) {
 	r := untitled(t)
 	r.existing["fx/puff.fx.json"] = true
-	if err := r.set(t, SaveToID, "fx/puff"); err != nil {
+	if err := r.set(t, SaveToID, SaveArgs{Path: "fx/puff"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.created) != 1 || r.created[0] != "fx/puff.fx.json" || r.Key != "fx/puff.fx.json" || r.Confirm {
@@ -430,8 +456,8 @@ func TestFindingsForMissingAssets(t *testing.T) {
 	if f, _ := p.Find(IDImage); string(f.Value) != `"art/gone.png"` {
 		t.Errorf("image = %s", f.Value)
 	}
-	if _, ok := p.Find("problem.0"); !ok {
-		t.Error("no problems section")
+	if len(p.Problems) != 2 || p.Problems[0].Level != toolshell.LevelWarning {
+		t.Errorf("problems = %+v, want the two missing files", p.Problems)
 	}
 }
 

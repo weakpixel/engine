@@ -11,7 +11,7 @@ import (
 	"github.com/weakpixel/engine/sheetfile"
 )
 
-// Ids of the panel's widgets.
+// IDs of the tool's controls.
 const (
 	IDFrameW  = "sheet.frameW"
 	IDFrameH  = "sheet.frameH"
@@ -114,8 +114,8 @@ func (s *State) SetHover(p image.Point, ok bool) {
 	}
 }
 
-// Findings are the problems of the sheet against its image, for the
-// Problems section.
+// Findings are the problems of the sheet against its image; the state
+// reports them as errors.
 func (s *State) Findings() []string {
 	var out []string
 	if s.ImageErr != "" {
@@ -126,7 +126,7 @@ func (s *State) Findings() []string {
 	return out
 }
 
-// Set applies a changed widget. It returns an error for a value the format
+// Set applies a changed control. It returns an error for a value the format
 // refuses; the file is not written then.
 func (s *State) Set(id string, v json.RawMessage) error {
 	if s.File == nil {
@@ -154,7 +154,7 @@ func (s *State) Set(id string, v json.RawMessage) error {
 	case IDSpacing:
 		field = &s.File.Spacing
 	default:
-		return fmt.Errorf("sheet: no widget %q", id)
+		return fmt.Errorf("sheet: no control %q", id)
 	}
 	if err := s.Editable(); err != nil {
 		return err
@@ -174,36 +174,31 @@ func (s *State) Set(id string, v json.RawMessage) error {
 	return err
 }
 
-// Panel is the panel of the tool as it is now, without the view section the
-// shell adds: the tool puts it in at the place it wants (before the
-// problems).
-func (s *State) Panel(title string, view toolshell.Section) toolshell.Panel {
-	p := toolshell.Panel{Title: title}
+// Panel is the state of the tool as it is now, with the view group the
+// shell builds put in after the tool's own groups.
+func (s *State) Panel(title string, view toolshell.Group) toolshell.State {
+	p := toolshell.State{Title: title}
 	if s.Stale != "" {
 		p.Status = "document has errors: " + s.Stale
 	}
 	if s.File != nil {
-		p.Sections = append(p.Sections, s.framesSection(), s.sheetSection(), s.infoSection())
+		p.Groups = append(p.Groups, s.framesSection(), s.sheetSection(), s.infoSection())
 	}
-	p.Sections = append(p.Sections, view)
+	p.Groups = append(p.Groups, view)
 	if s.File != nil {
-		if found := s.Findings(); len(found) > 0 {
-			sec := toolshell.Section{ID: "problems", Label: "Problems"}
-			for i, msg := range found {
-				sec.Fields = append(sec.Fields, toolshell.Label(fmt.Sprintf("problem.%d", i), "ERROR", msg))
-			}
-			p.Sections = append(p.Sections, sec)
+		for _, msg := range s.Findings() {
+			p.Problems = append(p.Problems, toolshell.Problem{Level: toolshell.LevelError, Message: msg})
 		}
 	}
 	return p
 }
 
-// framesSection is the left Frames section: label mode and frame list, and
-// a note instead of the list when the grid has too many frames for one.
-func (s *State) framesSection() toolshell.Section {
+// framesSection is the Frames group: label mode and frame collection, and a
+// note when the grid has too many frames to list.
+func (s *State) framesSection() toolshell.Group {
 	sec := s.Frames.Section()
 	if n := s.Grid().Count(); n > MaxListed {
-		sec.Fields = append(sec.Fields, toolshell.Label("sheet.unlisted", "Note", fmt.Sprintf("%d frames are too many to list (at most %d)", n, MaxListed)))
+		sec.Controls = append(sec.Controls, toolshell.Readout("sheet.unlisted", "Note", fmt.Sprintf("%d frames are too many to list (at most %d)", n, MaxListed)))
 	}
 	return sec
 }
@@ -220,13 +215,13 @@ func (s *State) shown() (int, string) {
 	return -1, ""
 }
 
-func (s *State) sheetSection() toolshell.Section {
+func (s *State) sheetSection() toolshell.Group {
 	f := s.File
-	px := func(id, label string, v int, least float64) toolshell.Field {
+	px := func(id, label string, v int, least float64) toolshell.Control {
 		return toolshell.Number(id, label, float64(v)).WithDigits(0).AtLeast(least)
 	}
-	return toolshell.Section{ID: "sheet", Label: "Sheet", Fields: []toolshell.Field{
-		toolshell.Label("sheet.image", "Image", f.Image),
+	return toolshell.Group{ID: "sheet", Label: "Sheet", Controls: []toolshell.Control{
+		toolshell.Readout("sheet.image", "Image", f.Image),
 		px(IDFrameW, "Frame width", f.FrameW, 1),
 		px(IDFrameH, "Frame height", f.FrameH, 1),
 		px(IDMargin, "Margin", f.Margin, 0).WithHint("Border around the grid in pixels"),
@@ -234,7 +229,7 @@ func (s *State) sheetSection() toolshell.Section {
 	}}
 }
 
-func (s *State) infoSection() toolshell.Section {
+func (s *State) infoSection() toolshell.Group {
 	g := s.Grid()
 	size, grid, frames, left, hover := "unknown", "–", "–", "–", "–"
 	if s.Size.X > 0 {
@@ -252,11 +247,11 @@ func (s *State) infoSection() toolshell.Section {
 	} else if s.Size.X > 0 {
 		hover = "click a frame to select it"
 	}
-	return toolshell.Section{ID: "info", Label: "Grid", Side: toolshell.SideLeft, Fields: []toolshell.Field{
-		toolshell.Label("info.size", "Image", size),
-		toolshell.Label("info.grid", "Columns × rows", grid),
-		toolshell.Label("info.count", "Frames", frames),
-		toolshell.Label("info.left", "Unused", left),
-		toolshell.Label("info.hover", "Frame", hover),
+	return toolshell.Group{ID: "info", Label: "Grid", Controls: []toolshell.Control{
+		toolshell.Readout("info.size", "Image", size),
+		toolshell.Readout("info.grid", "Columns × rows", grid),
+		toolshell.Readout("info.count", "Frames", frames),
+		toolshell.Readout("info.left", "Unused", left),
+		toolshell.Readout("info.hover", "Frame", hover),
 	}}
 }

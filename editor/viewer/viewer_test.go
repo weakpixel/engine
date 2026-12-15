@@ -131,7 +131,7 @@ func TestViewerCheck(t *testing.T) {
 
 func label(t *testing.T, v toolshell.Tool, id string) string {
 	t.Helper()
-	f, ok := v.Panel().Find(id)
+	f, ok := v.State().Find(id)
 	if !ok {
 		t.Fatalf("no field %q", id)
 	}

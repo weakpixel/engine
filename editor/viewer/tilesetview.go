@@ -244,9 +244,9 @@ func (v *tilesetView) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 	}
 }
 
-// Panel implements [toolshell.Tool].
-func (v *tilesetView) Panel() toolshell.Panel {
-	p := toolshell.Panel{Title: path.Base(v.key)}
+// State implements [toolshell.Tool].
+func (v *tilesetView) State() toolshell.State {
+	p := toolshell.State{Title: path.Base(v.key)}
 	if !v.ready {
 		return p
 	}
@@ -255,49 +255,49 @@ func (v *tilesetView) Panel() toolshell.Panel {
 	if !ts.File.IsCollection() {
 		kind, columns = "single image", strconv.Itoa(ts.File.Columns)
 	}
-	info := []toolshell.Field{
-		toolshell.Label("tileset.name", "Name", ts.Name),
-		toolshell.Label("tileset.class", "Class", orDash(ts.Class)),
-		toolshell.Label("tileset.tile", "Tile size", fmt.Sprintf("%g × %g px", ts.TileSize.X, ts.TileSize.Y)),
-		toolshell.Label("tileset.count", "Tiles", strconv.Itoa(ts.File.TileCount)),
-		toolshell.Label("tileset.columns", "Columns", columns),
-		toolshell.Label("tileset.kind", "Kind", kind),
-		toolshell.Label("tileset.grid", "Grid scale", fmt.Sprint(ts.GridScale)),
+	info := []toolshell.Control{
+		toolshell.Readout("tileset.name", "Name", ts.Name),
+		toolshell.Readout("tileset.class", "Class", orDash(ts.Class)),
+		toolshell.Readout("tileset.tile", "Tile size", fmt.Sprintf("%g × %g px", ts.TileSize.X, ts.TileSize.Y)),
+		toolshell.Readout("tileset.count", "Tiles", strconv.Itoa(ts.File.TileCount)),
+		toolshell.Readout("tileset.columns", "Columns", columns),
+		toolshell.Readout("tileset.kind", "Kind", kind),
+		toolshell.Readout("tileset.grid", "Grid scale", fmt.Sprint(ts.GridScale)),
 	}
 	info = append(info, propFields("tileset.prop.", ts.Props)...)
-	show := []toolshell.Field{
-		toolshell.Checkbox("show.ids", "Ids", v.ids),
-		toolshell.Checkbox("show.collision", "Collision", v.collision),
-		toolshell.Checkbox("show.animate", "Animate", v.animate),
+	show := []toolshell.Control{
+		toolshell.Boolean("show.ids", "Ids", v.ids),
+		toolshell.Boolean("show.collision", "Collision", v.collision),
+		toolshell.Boolean("show.animate", "Animate", v.animate),
 	}
-	p.Sections = []toolshell.Section{
-		{ID: "tileset", Label: "Tileset", Fields: info},
-		{ID: "show", Label: "Show", Side: toolshell.SideLeft, Fields: show},
-		{ID: "tile", Label: "Tile", Fields: v.tileFields()},
-		v.shell.ViewSection(),
+	p.Groups = []toolshell.Group{
+		{ID: "tileset", Label: "Tileset", Controls: info},
+		{ID: "show", Label: "Show", Controls: show},
+		{ID: "tile", Label: "Tile", Controls: v.tileFields()},
+		v.shell.ViewGroup(),
 	}
 	return p
 }
 
 // tileFields describes the selected tile, else the one under the mouse.
-func (v *tilesetView) tileFields() []toolshell.Field {
+func (v *tilesetView) tileFields() []toolshell.Control {
 	id, which := v.sel, "selected"
 	if id < 0 {
 		id, which = v.hover, "hover"
 	}
 	ts := v.tileset()
 	if id < 0 || id >= len(ts.Tiles) {
-		return []toolshell.Field{toolshell.Label("tile.which", "Tile", "click a tile to select it")}
+		return []toolshell.Control{toolshell.Readout("tile.which", "Tile", "click a tile to select it")}
 	}
 	t := &ts.Tiles[id]
-	fields := []toolshell.Field{
-		toolshell.Label("tile.which", "Tile", fmt.Sprintf("%d (%s)", id, which)),
-		toolshell.Label("tile.class", "Class", orDash(t.Class)),
-		toolshell.Label("tile.size", "Image size", fmt.Sprintf("%g × %g px", t.Size.X, t.Size.Y)),
-		toolshell.Label("tile.shapes", "Collision shapes", strconv.Itoa(len(t.Shapes))),
+	fields := []toolshell.Control{
+		toolshell.Readout("tile.which", "Tile", fmt.Sprintf("%d (%s)", id, which)),
+		toolshell.Readout("tile.class", "Class", orDash(t.Class)),
+		toolshell.Readout("tile.size", "Image size", fmt.Sprintf("%g × %g px", t.Size.X, t.Size.Y)),
+		toolshell.Readout("tile.shapes", "Collision shapes", strconv.Itoa(len(t.Shapes))),
 	}
 	if t.AnimTotal > 0 {
-		fields = append(fields, toolshell.Label("tile.anim", "Animation",
+		fields = append(fields, toolshell.Readout("tile.anim", "Animation",
 			fmt.Sprintf("%d frames, %s: %s", len(t.Anim), durationText(t.AnimTotal), frameIDs(ts.File, id))))
 	}
 	return append(fields, propFields("tile.prop.", t.Props)...)
@@ -327,7 +327,12 @@ func (v *tilesetView) Set(id string, val json.RawMessage) error {
 	case "show.animate":
 		target = &v.animate
 	default:
-		return fmt.Errorf("view: unknown widget %q", id)
+		return fmt.Errorf("view: unknown control %q", id)
 	}
 	return json.Unmarshal(val, target)
+}
+
+// Invoke implements [toolshell.Tool]: the tileset view has no actions.
+func (v *tilesetView) Invoke(string, json.RawMessage) (json.RawMessage, error) {
+	return nil, fmt.Errorf("view: %w", toolshell.ErrUnknownCommand)
 }

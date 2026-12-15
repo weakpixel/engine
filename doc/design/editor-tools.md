@@ -14,12 +14,12 @@ Everything but `tool.go` is plain Go without Ebiten.
   The tool's `Emitter` is `fxfile.Emitter` itself: authored units (degrees are the file's, radians the simulation's) and sprite and shader as asset keys.
 - **Several emitters.**
   `State` holds the emitter list (`Ems`), the selected index (`Sel`) and a copy of the selected emitter (`Em`), which every panel field edits.
-  The Emitters section (a list on the left) selects, adds, duplicates, deletes and reorders (one document edit each); the Emitter section on the right edits the name and the draw layer (one document edit each).
+  The `emitter.list` collection selects, and its item commands duplicate, delete and move (one document edit each); `emitter.add` adds, and the Emitter group edits the name and the draw layer (one document edit each).
   Mute and solo are preview-only: `Play` (one `Playback` per emitter) never reaches the document, and follows its emitter when the list changes.
   Solo is exclusive and wins over the mutes: while one emitter is soloed the preview plays only it, otherwise it leaves out the muted emitters (all muted plays one that spawns nothing).
-  The list field carries a `toolshell.ListRow` per emitter (image, tint, hidden, solo), so a host can draw a thumbnail and toggles in every row.
-  The ids that end in a row act on the emitter the value names, not the selected one: `emitter.show` and `emitter.solo.row` take `{"row", "on"}`, `emitter.dup.row` and `emitter.del.row` take `{"row"}`, and `emitter.move` takes `[from, to]` (one document edit, selection and playback follow their emitter).
-  `save.to` saves at once at the path it carries, for a host that asked for the path in its own save dialog.
+  Each item carries the emitter's image (a data URI for a built-in sprite), color and its `muted` and `solo` item fields, so a host can draw a thumbnail and toggles in every row ([tool-protocol.md](tool-protocol.md#capabilities), `fx.emitters`).
+  Item IDs (`e1`, `e2`, ...) are runtime IDs, stable for the session and never saved, so a command acts on the emitter it names even after a reorder; selection and playback follow their emitter.
+  The hidden `save.to` action saves at once at the path in its `{"path"}` arguments, for a host that asked for the path in its own save dialog.
   The Live readout and the Max cap are sums over the emitters; Save as exports every built-in sprite (`ExportAll`: `name.png`, then `name-2.png`, ...).
 - **The preview is the real asset.**
   The tool writes the encoded text into `toolshell.OverlayFS` as `fx-builtin/preview.fx.json`; the first publish loads it with `particles.LoadEffect`, later ones call `Changed` so the engine's hot reload applies them.
@@ -50,7 +50,7 @@ Everything but `tool.go` is plain Go without Ebiten.
 - **The model is the file.**
   The tool holds the decoded `animfile.File`.
   Every change is a function on it, then `animfile.Encode`, then one `Shell.Edit`; an undo, a change on disk or the host's `document` comes back through `Load`.
-  The file it writes is one the loader and `wpix anim validate` accept, and `animfile.Diagnose` is the single source of the findings both print (the editor shows them in a Problems section).
+  The file it writes is one the loader and `wpix anim validate` accept, and `animfile.Diagnose` is the single source of the findings both print (the editor reports them as the state's problems).
 - **The sheet is read for tags and pixels; the definition is not loaded through the asset server.**
   The sheet's JSON goes through `animfile.DecodeSheet` (tags, trim offsets) and the sheet is loaded as a clip set for the frame sprites, so the PNG and the sheet hot-reload.
   The loader would reject an invalid definition, and a half-edited file must still draw.

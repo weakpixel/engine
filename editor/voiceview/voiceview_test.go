@@ -2,6 +2,7 @@ package voiceview
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -46,7 +47,7 @@ func update(t *testing.T, e *game.Engine, n int) {
 
 func status(t *testing.T, tool *Tool) string {
 	t.Helper()
-	f, ok := tool.Panel().Find(IDStatus)
+	f, ok := tool.State().Find(IDStatus)
 	if !ok {
 		t.Fatal("no status")
 	}
@@ -59,6 +60,13 @@ func set(t *testing.T, tool *Tool, id string, v any) {
 	t.Helper()
 	b, _ := json.Marshal(v)
 	if err := tool.Set(id, b); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func invoke(t *testing.T, tool *Tool, command string) {
+	t.Helper()
+	if _, err := tool.Invoke(command, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -95,15 +103,18 @@ func TestVoiceSpeaksWhilePaused(t *testing.T) {
 	if !tool.sp.Speaking(tool.talker) || tool.text != "Ae tha." {
 		t.Error("a new text did not start a line")
 	}
-	set(t, tool, IDSkip, nil)
+	invoke(t, tool, IDSkip)
 	if tool.sp.Speaking(tool.talker) || tool.sp.Revealed(tool.talker) != len("Ae tha.") {
 		t.Error("Skip did not end the line")
 	}
-	if err := tool.Set(IDNext, nil); err == nil {
-		t.Error("a dialogue button on a voice was accepted")
+	if _, err := tool.Invoke(IDNext, nil); err == nil {
+		t.Error("a dialogue action on a voice was accepted")
+	}
+	if _, err := tool.Invoke("nope", nil); !errors.Is(err, toolshell.ErrUnknownCommand) {
+		t.Errorf("an unknown command: %v", err)
 	}
 	if err := tool.Set("nope", nil); err == nil {
-		t.Error("an unknown widget was accepted")
+		t.Error("an unknown control was accepted")
 	}
 }
 
@@ -113,18 +124,18 @@ func TestDialoguePlaysAndAdvances(t *testing.T) {
 	if got := status(t, tool); got != "line 1 of 2, Wren" {
 		t.Fatalf("status %q", got)
 	}
-	set(t, tool, IDNext, nil) // shows the whole line
-	set(t, tool, IDNext, nil) // goes on
+	invoke(t, tool, IDNext) // shows the whole line
+	invoke(t, tool, IDNext) // goes on
 	update(t, e, 2)
 	if got := status(t, tool); got != "line 2 of 2, kip" {
 		t.Errorf("status after Next %q", got)
 	}
-	set(t, tool, IDEnd, nil)
+	invoke(t, tool, IDEnd)
 	update(t, e, 1)
 	if got := status(t, tool); got != "finished" {
 		t.Errorf("status after Stop %q", got)
 	}
-	set(t, tool, IDNext, nil) // starts again
+	invoke(t, tool, IDNext) // starts again
 	update(t, e, 2)
 	if got := status(t, tool); got != "line 1 of 2, Wren" {
 		t.Errorf("status after a restart %q", got)
@@ -152,18 +163,16 @@ func TestCloseAndReopen(t *testing.T) {
 	}
 }
 
-// The View section is the only one on the left and comes first.
-func TestPanelSides(t *testing.T) {
+// Every file's state is valid and starts with the View group.
+func TestStateGroups(t *testing.T) {
 	for _, key := range []string{"talk/kip.voice.json", "talk/town.dialogue.json"} {
 		tool, _ := open(t, key)
-		p := tool.Panel()
+		p := tool.State()
 		if err := p.Check(); err != nil {
 			t.Fatalf("%s: %v", key, err)
 		}
-		for i, s := range p.Sections {
-			if left := s.Side == toolshell.SideLeft; left != (s.ID == "view") || (left && i != 0) {
-				t.Errorf("%s: section %q (index %d) side %q", key, s.ID, i, s.Side)
-			}
+		if len(p.Groups) == 0 || p.Groups[0].ID != "view" {
+			t.Errorf("%s: groups %+v", key, p.Groups)
 		}
 	}
 }

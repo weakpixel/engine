@@ -38,19 +38,19 @@ func TestScreenshotBadTarget(t *testing.T) {
 	}
 }
 
-// TestViewSectionHasScreenshotButton: every tool's view section offers the
-// button, and SetView takes it.
-func TestViewSectionHasScreenshotButton(t *testing.T) {
+// TestViewGroupHasScreenshotAction: every tool's view group offers the
+// action, and InvokeView takes it.
+func TestViewGroupHasScreenshotAction(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.tick(time.Millisecond)
 	found := false
-	for _, fld := range f.s.ViewSection().Fields {
-		found = found || fld.ID == "view.shot"
+	for _, c := range f.s.ViewGroup().Controls {
+		found = found || c.ID == IDViewScreenshot && c.Kind == KindAction
 	}
 	if !found {
-		t.Fatal("no view.shot button")
+		t.Fatal("no view.screenshot action")
 	}
-	if ok, err := f.s.SetView("view.shot", nil); !ok || err != nil {
-		t.Fatalf("SetView = %v, %v", ok, err)
+	if !f.s.InvokeView(IDViewScreenshot) {
+		t.Fatal("InvokeView did not take view.screenshot")
 	}
 }

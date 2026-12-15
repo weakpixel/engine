@@ -101,20 +101,20 @@ func TestToolOpensAndDrawsABoxWithOneEdit(t *testing.T) {
 	if len(ready) != 1 || ready[0]["tool"] != "anim" || ready[0]["document"] != true {
 		t.Fatalf("ready = %v", ready)
 	}
-	panel := r.tool.Panel()
+	panel := r.tool.State()
 	if err := panel.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if f, _ := panel.Find("clip.sel"); len(f.Options) != 2 {
-		t.Fatalf("clip options = %v", f.Options)
+	if f, _ := panel.Find(IDClip); len(f.Items) != 2 {
+		t.Fatalf("clips = %v", f.Items)
 	}
 	if got := len(r.of("edit")); got != 0 {
 		t.Fatalf("opening sent %d edits", got)
 	}
 
-	r.set("clip.sel", 1)
-	r.set("frame", 2)
-	r.set("tool", int(ToolHurt))
+	r.set(IDClip, "run")
+	r.set(IDFrame, 2)
+	r.set(IDTool, "hurt")
 	r.mouse(-3, -6, true)
 	r.mouse(-2, -5, true)
 	if got := len(r.of("edit")); got != 0 {
@@ -148,13 +148,13 @@ func TestToolOpensAndDrawsABoxWithOneEdit(t *testing.T) {
 func TestToolInvalidDocumentIsKeptAndNeverWritten(t *testing.T) {
 	r := newRig(t, heroDef)
 	r.document(`{"version": 1, "sheet": `)
-	if p := r.tool.Panel(); !strings.Contains(p.Status, "document has errors") {
+	if p := r.tool.State(); !strings.Contains(p.Status, "document has errors") {
 		t.Errorf("status = %q", p.Status)
 	}
-	if f, ok := r.tool.Panel().Find("clip.sel"); !ok || len(f.Options) != 2 {
+	if f, ok := r.tool.State().Find(IDClip); !ok || len(f.Items) != 2 {
 		t.Error("the last good version is not shown")
 	}
-	r.set("tool", int(ToolHit))
+	r.set(IDTool, "hit")
 	r.mouse(-3, -6, true)
 	r.mouse(-1, -4, false)
 	r.set("clip.fps", 30)
@@ -162,7 +162,7 @@ func TestToolInvalidDocumentIsKeptAndNeverWritten(t *testing.T) {
 		t.Errorf("a broken document received %d edits", got)
 	}
 	r.document(heroDef)
-	if p := r.tool.Panel(); strings.Contains(p.Status, "document has errors") {
+	if p := r.tool.State(); strings.Contains(p.Status, "document has errors") {
 		t.Errorf("a valid document left the mark: %q", p.Status)
 	}
 	r.set("clip.fps", 30)
@@ -173,14 +173,14 @@ func TestToolInvalidDocumentIsKeptAndNeverWritten(t *testing.T) {
 
 func TestToolNoSheet(t *testing.T) {
 	r := newRig(t, strings.Replace(heroDef, `"hero.aseprite.json"`, `"missing.json"`, 1))
-	p := r.tool.Panel()
+	p := r.tool.State()
 	if err := p.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := p.Find("problem.0"); !ok {
-		t.Error("no problem shown for the missing sheet")
+	if len(p.Problems) == 0 || p.Problems[0].Level != toolshell.LevelError {
+		t.Errorf("problems = %v, want the missing sheet", p.Problems)
 	}
-	if _, ok := p.Find("clip.sel"); ok {
+	if _, ok := p.Find(IDClip); ok {
 		t.Error("clip controls shown without a sheet")
 	}
 }

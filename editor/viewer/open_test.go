@@ -111,7 +111,7 @@ func TestViewerOpenSwitchesFile(t *testing.T) {
 	if len(errs) != 0 || label(t, v, "image.size") != "64 × 32 px" {
 		t.Errorf("reopen box.png: errors %v, size %q", errs, label(t, v, "image.size"))
 	}
-	if p, _ := ready["panel"].(map[string]any); p["title"] != "box.png" || p["status"] != nil {
-		t.Errorf("ready panel = %v", ready["panel"])
+	if p, _ := ready["state"].(map[string]any); p["title"] != "box.png" || p["status"] != nil {
+		t.Errorf("ready state = %v", ready["state"])
 	}
 }

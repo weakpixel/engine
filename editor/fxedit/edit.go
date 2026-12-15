@@ -76,9 +76,9 @@ type Context struct {
 
 // Apply applies the change of one panel field to e. It returns an error for
 // a value that is nonsense for the field (a negative rate, a crossed range, a
-// blend mode that does not exist); e is then unchanged. Buttons and the
-// preset widgets are not fields of the emitter and are handled by the
-// panel.
+// blend mode that does not exist); e is then unchanged. Actions and the
+// preset controls are not fields of the emitter and are handled by the
+// tool.
 func Apply(e *Emitter, ctx Context, id string, v json.RawMessage) (err error) {
 	next := *e
 	switch {

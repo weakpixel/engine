@@ -66,7 +66,7 @@ func sampleImage() []byte {
 	return samplePNG
 }
 
-// Ids of the shader previewer's widgets.
+// IDs of the shader previewer's controls.
 const (
 	idShaderStatus  = "shader.status"
 	idShaderMarkers = "shader.markers"
@@ -194,45 +194,45 @@ func (v *shaderView) Sync(s *toolshell.Shell) {
 	}
 }
 
-// Panel implements [toolshell.Tool].
-func (v *shaderView) Panel() toolshell.Panel {
+// State implements [toolshell.Tool].
+func (v *shaderView) State() toolshell.State {
 	status := "compiled"
 	if v.shaderErr != "" {
 		status = v.shaderErr
 	}
 	thumbs := map[string]string{sampleKey: "data:image/png;base64," + base64.StdEncoding.EncodeToString(sampleImage())}
-	shader := toolshell.Section{ID: "shader", Label: "Shader", Fields: []toolshell.Field{
-		toolshell.Label(idShaderStatus, "Status", status),
-		toolshell.Checkbox(idShaderOn, "Enabled", v.on).WithHint("Off draws the plain texture"),
-		toolshell.Asset(idShaderTex, "Texture", toolshell.AssetImage, v.texKey, v.textures).WithThumbs(thumbs),
+	shader := toolshell.Group{ID: "shader", Label: "Shader", Controls: []toolshell.Control{
+		toolshell.Readout(idShaderStatus, "Status", status),
+		toolshell.Boolean(idShaderOn, "Enabled", v.on).WithHint("Off draws the plain texture"),
+		toolshell.Asset(idShaderTex, "Texture", toolshell.AssetImage, v.texKey, v.textures).WithPreviews(thumbs),
 	}}
 	if v.paramsErr != nil {
-		shader.Fields = append(shader.Fields, toolshell.Label(idShaderMarkers, "Markers", v.paramsErr.Error()))
+		shader.Controls = append(shader.Controls, toolshell.Readout(idShaderMarkers, "Markers", v.paramsErr.Error()))
 	}
 	fields := v.paramFields()
-	fields = append(fields, toolshell.Button(idShaderReset, "Reset").WithHint("Back to the defaults of the markers"))
-	return toolshell.Panel{Title: path.Base(v.shaderKey), Sections: []toolshell.Section{
+	fields = append(fields, toolshell.Action(idShaderReset, "Reset").WithHint("Back to the defaults of the markers"))
+	return toolshell.State{Title: path.Base(v.shaderKey), Groups: []toolshell.Group{
 		shader,
-		{ID: "params", Label: "Params", Fields: fields},
+		{ID: "params", Label: "Params", Controls: fields},
 		v.imageSection(),
-		v.shell.ViewSection(),
+		v.shell.ViewGroup(),
 	}}
 }
 
 // paramFields is one field per marker, or four plain numbers for a shader
 // without markers.
-func (v *shaderView) paramFields() []toolshell.Field {
-	num := func(id, label string, f float64) toolshell.Field {
+func (v *shaderView) paramFields() []toolshell.Control {
+	num := func(id, label string, f float64) toolshell.Control {
 		return toolshell.Number(id, label, f).WithStep(0.05).WithDigits(3)
 	}
 	if len(v.params) == 0 {
-		fields := make([]toolshell.Field, 4)
+		fields := make([]toolshell.Control, 4)
 		for i := range fields {
 			fields[i] = num(idShaderRaw+strconv.Itoa(i), "Params "+strconv.Itoa(i), float64(v.vals[i]))
 		}
 		return fields
 	}
-	var fields []toolshell.Field
+	var fields []toolshell.Control
 	for i, p := range v.params {
 		id := idShaderParam + strconv.Itoa(i)
 		switch p.Widget {
@@ -243,7 +243,7 @@ func (v *shaderView) paramFields() []toolshell.Field {
 			}
 			fields = append(fields, toolshell.Color(id, p.Label, fmt.Sprintf("#%02x%02x%02x%02x", ch(c[0]), ch(c[1]), ch(c[2]), ch(c[3]))))
 		case "toggle":
-			fields = append(fields, toolshell.Checkbox(id, p.Label, v.vals[p.Slots[0]] != 0))
+			fields = append(fields, toolshell.Boolean(id, p.Label, v.vals[p.Slots[0]] != 0))
 		case "angle":
 			fields = append(fields, toolshell.Number(id, p.Label, fxedit.Degrees(v.vals[p.Slots[0]])).WithDigits(1))
 		default:
@@ -264,14 +264,6 @@ func (v *shaderView) Set(id string, val json.RawMessage) error {
 	switch {
 	case id == idShaderOn:
 		return json.Unmarshal(val, &v.on)
-	case id == idShaderReset:
-		v.vals = [4]float32{}
-		for _, p := range v.params {
-			for j, slot := range p.Slots {
-				v.vals[slot] = float32(p.Default[j])
-			}
-		}
-		return nil
 	case id == idShaderTex:
 		var key string
 		if err := json.Unmarshal(val, &key); err != nil {
@@ -284,7 +276,7 @@ func (v *shaderView) Set(id string, val json.RawMessage) error {
 	case strings.HasPrefix(id, idShaderRaw):
 		i, err := strconv.Atoi(strings.TrimPrefix(id, idShaderRaw))
 		if err != nil || i < 0 || i > 3 {
-			return fmt.Errorf("view: unknown widget %q", id)
+			return fmt.Errorf("view: unknown control %q", id)
 		}
 		var f float64
 		if err := json.Unmarshal(val, &f); err != nil {
@@ -295,11 +287,26 @@ func (v *shaderView) Set(id string, val json.RawMessage) error {
 	case strings.HasPrefix(id, idShaderParam):
 		i, err := strconv.Atoi(strings.TrimPrefix(id, idShaderParam))
 		if err != nil || i < 0 || i >= len(v.params) {
-			return fmt.Errorf("view: unknown widget %q", id)
+			return fmt.Errorf("view: unknown control %q", id)
 		}
 		return v.setParam(v.params[i], val)
 	}
-	return fmt.Errorf("view: unknown widget %q", id)
+	return fmt.Errorf("view: unknown control %q", id)
+}
+
+// Invoke implements [toolshell.Tool]: Reset puts the params back to the
+// defaults of the markers.
+func (v *shaderView) Invoke(command string, _ json.RawMessage) (json.RawMessage, error) {
+	if command != idShaderReset {
+		return nil, fmt.Errorf("view: %w", toolshell.ErrUnknownCommand)
+	}
+	v.vals = [4]float32{}
+	for _, p := range v.params {
+		for j, slot := range p.Slots {
+			v.vals[slot] = float32(p.Default[j])
+		}
+	}
+	return nil, nil
 }
 
 // setParam writes the value of a marker's control into its slots.

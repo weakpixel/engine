@@ -82,14 +82,14 @@ func (v *atlasView) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 	v.frames.Draw(s, screen)
 }
 
-// Panel implements [toolshell.Tool].
-func (v *atlasView) Panel() toolshell.Panel {
+// State implements [toolshell.Tool].
+func (v *atlasView) State() toolshell.State {
 	which := "none"
-	fields := []toolshell.Field{
-		toolshell.Label("atlas.count", "Frames", fmt.Sprint(len(v.frames.List))),
+	fields := []toolshell.Control{
+		toolshell.Readout("atlas.count", "Frames", fmt.Sprint(len(v.frames.List))),
 	}
 	f, ok := v.frames.Shown()
-	detail := func(id, label, text string) toolshell.Field { return toolshell.Label("frame."+id, label, text) }
+	detail := func(id, label, text string) toolshell.Control { return toolshell.Readout("frame."+id, label, text) }
 	if ok {
 		which = "hover"
 		if v.frames.Sel >= 0 {
@@ -110,11 +110,11 @@ func (v *atlasView) Panel() toolshell.Panel {
 	} else {
 		fields = append(fields, detail("which", "Frame", "click a frame to select it"))
 	}
-	return toolshell.Panel{Title: path.Base(v.key), Sections: []toolshell.Section{
+	return toolshell.State{Title: path.Base(v.key), Groups: []toolshell.Group{
 		v.frames.Section(),
-		{ID: "atlas", Label: "Atlas", Fields: fields},
+		{ID: "atlas", Label: "Atlas", Controls: fields},
 		v.imageSection(),
-		v.shell.ViewSection(),
+		v.shell.ViewGroup(),
 	}}
 }
 
@@ -123,7 +123,7 @@ func (v *atlasView) Set(id string, val json.RawMessage) error {
 	if ok, err := v.frames.Set(id, val); ok {
 		return err
 	}
-	return fmt.Errorf("view: unknown widget %q", id)
+	return fmt.Errorf("view: unknown control %q", id)
 }
 
 // atlasSuffixes are the suffixes of an atlas file.

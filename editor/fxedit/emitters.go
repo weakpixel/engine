@@ -1,40 +1,35 @@
 package fxedit
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/particles/fxfile"
 	"github.com/weakpixel/engine/xmath"
 )
 
-// Ids of the emitter list section. Select, mute, show and solo change what
-// the panel and the preview show, never the document.
-//
-// The ids that end in a row act on the emitter their value names, not on the
-// selected one, so a host can draw buttons in every row of the list:
-// IDEmitterShow and IDEmitterSoloRow take {"row": i, "on": bool},
-// IDEmitterDupRow and IDEmitterDelRow take {"row": i}, and IDEmitterMove
-// takes [from, to].
+// IDs of the emitters group, the well-known controls of the fx.emitters
+// capability (doc/design/tool-protocol.md). The list's selection and its
+// items' muted and solo fields change what the controls and the preview
+// show, never the document.
 const (
-	IDEmitterSel   = "emitter.sel"
+	IDEmitterList  = "emitter.list"
 	IDEmitterAdd   = "emitter.add"
-	IDEmitterDup   = "emitter.dup"
-	IDEmitterDel   = "emitter.del"
-	IDEmitterUp    = "emitter.up"
-	IDEmitterDown  = "emitter.down"
 	IDEmitterName  = "emitter.name"
 	IDEmitterLayer = "emitter.layer"
-	IDEmitterMute  = "emitter.mute"
-	IDEmitterSolo  = "emitter.solo"
 	IDEmitterReset = "emitter.reset"
+)
 
-	IDEmitterShow    = "emitter.show"
-	IDEmitterSoloRow = "emitter.solo.row"
-	IDEmitterDupRow  = "emitter.dup.row"
-	IDEmitterDelRow  = "emitter.del.row"
-	IDEmitterMove    = "emitter.move"
+// The item fields and commands of [IDEmitterList].
+const (
+	FieldMuted       = "muted"
+	FieldSolo        = "solo"
+	CommandDuplicate = "duplicate"
+	CommandDelete    = "delete"
 )
 
 // Playback is how one emitter plays in the preview. It is never saved.
@@ -44,12 +39,6 @@ type Playback struct {
 	// Solo plays the emitter alone, whether it is muted or not. At most one
 	// emitter is soloed.
 	Solo bool
-}
-
-// rowValue is the value of the row ids.
-type rowValue struct {
-	Row int  `json:"row"`
-	On  bool `json:"on"`
 }
 
 // textOf returns the document text of a list of emitters.
@@ -107,10 +96,10 @@ func (s *State) emitterLabel(i int) string {
 	return fmt.Sprintf("%d Emitter", i+1)
 }
 
-// setList replaces the emitters, selection and visibility in one document
-// edit.
-func (s *State) setList(ems []Emitter, sel int, vis []Playback) error {
-	s.Ems, s.Sel, s.Play = ems, xmath.Clamp(sel, 0, len(ems)-1), vis
+// setList replaces the emitters, their item IDs, selection and visibility in
+// one document edit.
+func (s *State) setList(ems []Emitter, ids []string, sel int, vis []Playback) error {
+	s.Ems, s.IDs, s.Sel, s.Play = ems, ids, xmath.Clamp(sel, 0, len(ems)-1), vis
 	s.Em, s.Loaded = s.Ems[s.Sel], true
 	s.Rev++
 	if s.edit != nil {
@@ -127,65 +116,117 @@ func (s *State) setEmitter(next Emitter) error {
 	} else {
 		ems[s.Sel] = next
 	}
-	return s.setList(ems, s.Sel, s.Play)
+	return s.setList(ems, s.itemIDs(), s.Sel, s.Play)
 }
 
-// emitterAction handles the ids of the emitter list; ok is false for any
-// other id.
-func (s *State) emitterAction(id string, v []byte) (ok bool, err error) {
-	switch id {
-	case IDEmitterSel:
-		var i int
-		if err := unmarshal(v, &i); err != nil {
-			return true, err
+// itemIDs returns a copy of the item IDs, one per emitter: the IDs the
+// list had, or new ones when the emitters were replaced by a document of
+// another length.
+func (s *State) itemIDs() []string {
+	if len(s.IDs) != len(s.Ems) {
+		s.IDs = s.newIDs(len(s.Ems))
+	}
+	return slices.Clone(s.IDs)
+}
+
+// newIDs returns n item IDs never used in this session. An item ID is a
+// runtime handle, never saved: a command names its emitter even after a
+// reorder.
+func (s *State) newIDs(n int) []string {
+	ids := make([]string, n)
+	for i := range ids {
+		s.lastID++
+		ids[i] = "e" + strconv.Itoa(s.lastID)
+	}
+	return ids
+}
+
+// emitterIndex returns the index of the emitter with item ID id.
+func (s *State) emitterIndex(id string) (int, error) {
+	if i := slices.Index(s.itemIDs(), id); i >= 0 {
+		return i, nil
+	}
+	return 0, fmt.Errorf("fx: no emitter %q", id)
+}
+
+// setEmitterList applies a set of [IDEmitterList]: a selection, or the
+// muted or solo field of one item. Selecting none keeps the selection: an
+// effect always has a selected emitter.
+func (s *State) setEmitterList(v []byte) error {
+	sel, iv, isItem, err := toolshell.ParseCollectionSet(v)
+	if err != nil {
+		return err
+	}
+	if !isItem {
+		if sel == "" {
+			return nil
 		}
-		if i < 0 || i >= len(s.Ems) {
-			return true, fmt.Errorf("fx: no emitter %d", i)
+		i, err := s.emitterIndex(sel)
+		if err != nil {
+			return err
 		}
 		s.Sel, s.Em = i, s.Ems[i]
-		return true, nil
-	case IDEmitterMute:
-		var m bool
-		if err := unmarshal(v, &m); err != nil {
-			return true, err
-		}
-		s.setMute(s.Sel, m)
-		return true, nil
-	case IDEmitterSolo:
-		// Solo the selected emitter, or end the solo when it is soloed.
-		solo, ok := s.Soloed()
-		s.setSolo(s.Sel, !ok || solo != s.Sel)
-		return true, nil
-	case IDEmitterShow, IDEmitterSoloRow:
-		var r rowValue
-		if err := s.row(v, &r); err != nil {
-			return true, err
-		}
-		if id == IDEmitterShow {
-			s.setMute(r.Row, !r.On)
-		} else {
-			s.setSolo(r.Row, r.On)
-		}
-		return true, nil
-	case IDEmitterDupRow, IDEmitterDelRow:
-		var r rowValue
-		if err := s.row(v, &r); err != nil {
-			return true, err
-		}
-		if id == IDEmitterDupRow {
-			return true, s.duplicate(r.Row)
-		}
-		return true, s.remove(r.Row)
-	case IDEmitterMove:
-		var ft [2]int
-		if err := unmarshal(v, &ft); err != nil {
-			return true, err
-		}
-		return true, s.move(ft[0], ft[1])
+		return nil
+	}
+	i, err := s.emitterIndex(iv.Item)
+	if err != nil {
+		return err
+	}
+	var on bool
+	if err := unmarshal(iv.Value, &on); err != nil {
+		return err
+	}
+	switch iv.Field {
+	case FieldMuted:
+		s.setMute(i, on)
+	case FieldSolo:
+		s.setSolo(i, on)
+	default:
+		return fmt.Errorf("fx: emitters have no field %q", iv.Field)
+	}
+	return nil
+}
+
+// emitterCommand runs a command of the emitters group or an item command of
+// the list; ok is false for any other command.
+func (s *State) emitterCommand(command string, args []byte) (ok bool, err error) {
+	switch command {
+	case IDEmitterAdd:
+		return true, s.insert(len(s.Ems), Presets()[DefaultPreset].Emitters[0])
 	case IDEmitterReset:
 		// Back to the effect a new document starts with: one emitter, no
 		// mutes.
-		return true, s.setList([]Emitter{Presets()[DefaultPreset].Emitters[0]}, 0, nil)
+		return true, s.setList([]Emitter{Presets()[DefaultPreset].Emitters[0]}, s.newIDs(1), 0, nil)
+	}
+	name, isItem := strings.CutPrefix(command, IDEmitterList+".")
+	if !isItem {
+		return false, nil
+	}
+	var a toolshell.ItemArgs
+	if err := unmarshal(args, &a); err != nil {
+		return true, err
+	}
+	i, err := s.emitterIndex(a.Item)
+	if err != nil {
+		return true, err
+	}
+	switch name {
+	case CommandDuplicate:
+		return true, s.duplicate(i)
+	case CommandDelete:
+		return true, s.remove(i)
+	case toolshell.MoveCommand:
+		return true, s.move(i, a.To)
+	}
+	return false, nil
+}
+
+// setEmitterField applies a value of the selected emitter's group; ok is
+// false for any other id.
+func (s *State) setEmitterField(id string, v []byte) (ok bool, err error) {
+	switch id {
+	case IDEmitterList:
+		return true, s.setEmitterList(v)
 	case IDEmitterName:
 		var name string
 		if err := unmarshal(v, &name); err != nil {
@@ -202,34 +243,8 @@ func (s *State) emitterAction(id string, v []byte) (ok bool, err error) {
 		next := s.Em
 		next.Layer = int16(xmath.Clamp(int(l), -128, 127))
 		return true, s.setEmitter(next)
-	case IDEmitterAdd:
-		return true, s.insert(len(s.Ems), Presets()[DefaultPreset].Emitters[0])
-	case IDEmitterDup:
-		return true, s.duplicate(s.Sel)
-	case IDEmitterDel:
-		return true, s.remove(s.Sel)
-	case IDEmitterUp, IDEmitterDown:
-		to := s.Sel - 1
-		if id == IDEmitterDown {
-			to = s.Sel + 1
-		}
-		if to < 0 || to >= len(s.Ems) {
-			return true, nil
-		}
-		return true, s.move(s.Sel, to)
 	}
 	return false, nil
-}
-
-// row reads the value of a row id and checks that the row exists.
-func (s *State) row(v []byte, r *rowValue) error {
-	if err := unmarshal(v, r); err != nil {
-		return err
-	}
-	if r.Row < 0 || r.Row >= len(s.Ems) {
-		return fmt.Errorf("fx: no emitter %d", r.Row)
-	}
-	return nil
 }
 
 // insert adds em at index at and selects it.
@@ -238,7 +253,8 @@ func (s *State) insert(at int, em Emitter) error {
 		return fmt.Errorf("fx: an effect holds at most %d emitters", fxfile.MaxEmitters)
 	}
 	ems := slices.Insert(slices.Clone(s.Ems), at, em)
-	return s.setList(ems, at, slices.Insert(s.paddedPlay(), at, Playback{}))
+	ids := slices.Insert(s.itemIDs(), at, s.newIDs(1)...)
+	return s.setList(ems, ids, at, slices.Insert(s.paddedPlay(), at, Playback{}))
 }
 
 // duplicate inserts a copy of emitter i after it and selects the copy. The
@@ -258,7 +274,8 @@ func (s *State) remove(i int) error {
 		sel--
 	}
 	ems := slices.Delete(slices.Clone(s.Ems), i, i+1)
-	return s.setList(ems, min(sel, len(ems)-1), slices.Delete(s.paddedPlay(), i, i+1))
+	ids := slices.Delete(s.itemIDs(), i, i+1)
+	return s.setList(ems, ids, min(sel, len(ems)-1), slices.Delete(s.paddedPlay(), i, i+1))
 }
 
 // move puts emitter from at index to, shifting the ones between, in one
@@ -276,15 +293,15 @@ func (s *State) move(from, to int) error {
 		order[i] = i
 	}
 	order = slices.Insert(slices.Delete(order, from, from+1), to, from)
-	vis := s.paddedPlay()
-	ems, nplay, sel := make([]Emitter, len(order)), make([]Playback, len(order)), 0
+	vis, oldIDs := s.paddedPlay(), s.itemIDs()
+	ems, ids, nplay, sel := make([]Emitter, len(order)), make([]string, len(order)), make([]Playback, len(order)), 0
 	for n, o := range order {
-		ems[n], nplay[n] = s.Ems[o], vis[o]
+		ems[n], ids[n], nplay[n] = s.Ems[o], oldIDs[o], vis[o]
 		if o == s.Sel {
 			sel = n
 		}
 	}
-	return s.setList(ems, sel, nplay)
+	return s.setList(ems, ids, sel, nplay)
 }
 
 // paddedPlay returns a copy of the visibility with one entry per emitter.
@@ -317,58 +334,58 @@ func (s *State) setSolo(i int, on bool) {
 	s.Rev++
 }
 
-func (s *State) emittersSection() toolshell.Section {
-	labels := make([]string, len(s.Ems))
-	for i := range labels {
-		labels[i] = s.emitterLabel(i)
-	}
-	fields := []toolshell.Field{
-		toolshell.Dropdown(IDEmitterSel, "Emitter", s.Sel, labels...).AsList(emitterRows).
-			WithRows(s.listRows()...).WithThumbs(s.rowThumbs()),
-		toolshell.Button(IDEmitterAdd, "Add").WithHint("Add an emitter to the effect"),
-		toolshell.Button(IDEmitterDup, "Duplicate"),
-		toolshell.Button(IDEmitterDel, "Delete"),
-		toolshell.Button(IDEmitterUp, "Move up").WithHint("Earlier emitters draw below later ones"),
-		toolshell.Button(IDEmitterDown, "Move down"),
-		toolshell.Checkbox(IDEmitterMute, "Mute", s.muted(s.Sel)).WithHint("Preview only, not saved"),
-		toolshell.Button(IDEmitterReset, "Reset").WithHint("Remove all emitters and start over with one default emitter"),
-		toolshell.Button(IDEmitterSolo, "Solo").WithHint("Play only the selected emitter; click again to end the solo"),
-	}
-	return toolshell.Section{ID: "emitters", Label: "Emitters", Side: toolshell.SideLeft, Fields: fields}
+func (s *State) emittersSection() toolshell.Group {
+	return toolshell.Group{ID: "emitters", Label: "Emitters", Controls: []toolshell.Control{
+		s.emitterList(),
+		toolshell.Action(IDEmitterAdd, "Add").WithHint("Add an emitter to the effect"),
+		toolshell.Action(IDEmitterReset, "Reset").WithHint("Remove all emitters and start over with one default emitter"),
+	}}
 }
 
-// listRows are the rows of the emitter list: each emitter's image, color
-// and preview state.
-func (s *State) listRows() []toolshell.ListRow {
-	rows := make([]toolshell.ListRow, len(s.Ems))
+// emitterList is the collection of the emitters in draw order: each one's
+// label, image (a data URI for a built-in one), color and preview state.
+func (s *State) emitterList() toolshell.Control {
+	ids, thumbs := s.itemIDs(), builtinThumbs()
 	solo, soloed := s.Soloed()
+	items := make([]toolshell.Item, len(s.Ems))
 	for i, em := range s.Ems {
-		rows[i] = toolshell.ListRow{Image: em.Sprite, Tint: ColorHex(em.Color), Hidden: s.muted(i), Solo: soloed && i == solo}
-	}
-	return rows
-}
-
-// rowThumbs are the thumbnails of the built-in images the emitters use,
-// only those: the panel is sent after every change.
-func (s *State) rowThumbs() map[string]string {
-	all := builtinThumbs()
-	used := map[string]string{}
-	for _, em := range s.Ems {
-		if uri, ok := all[em.Sprite]; ok {
-			used[em.Sprite] = uri
+		it := toolshell.Item{ID: ids[i], Label: s.emitterLabel(i), Preview: em.Sprite, Color: ColorHex(em.Color)}
+		if uri, ok := thumbs[em.Sprite]; ok {
+			it.Preview = uri
 		}
+		if s.muted(i) || soloed && i == solo {
+			it.Values = map[string]json.RawMessage{}
+			if s.muted(i) {
+				it.Values[FieldMuted] = json.RawMessage("true")
+			}
+			if soloed && i == solo {
+				it.Values[FieldSolo] = json.RawMessage("true")
+			}
+		}
+		items[i] = it
 	}
-	return used
+	sel := ""
+	if len(ids) > 0 {
+		sel = ids[s.Sel]
+	}
+	return toolshell.Collection(IDEmitterList, "Emitter", sel, items).
+		WithHint("Earlier emitters draw below later ones").
+		WithItemFields(
+			toolshell.Boolean(FieldMuted, "Mute", false).WithHint("Leave the emitter out of the preview; not saved"),
+			toolshell.Boolean(FieldSolo, "Solo", false).WithHint("Play only this emitter; not saved"),
+		).
+		WithItemCommands(
+			toolshell.Option{ID: CommandDuplicate, Label: "Duplicate"},
+			toolshell.Option{ID: CommandDelete, Label: "Delete"},
+			toolshell.Option{ID: toolshell.MoveCommand, Label: "Move"},
+		)
 }
 
 // emitterSection is the right section with the properties of the selected
 // emitter that no other section holds: its name and draw layer.
-func (s *State) emitterSection() toolshell.Section {
-	return toolshell.Section{ID: "emitter", Label: "Emitter", Fields: []toolshell.Field{
+func (s *State) emitterSection() toolshell.Group {
+	return toolshell.Group{ID: "emitter", Label: "Emitter", Controls: []toolshell.Control{
 		toolshell.Text(IDEmitterName, "Name", s.Em.Name),
 		num(IDEmitterLayer, "Layer", float64(s.Em.Layer), 0).WithHint("Added to the component's Layer"),
 	}}
 }
-
-// emitterRows is the rows the emitter list shows before it scrolls.
-const emitterRows = 8

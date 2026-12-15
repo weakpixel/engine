@@ -68,6 +68,10 @@ func (r *toolRig) set(id string, v any) {
 	r.s.Receive([]byte(`{"type":"set","id":"` + id + `","value":` + string(raw) + `}`))
 }
 
+func (r *toolRig) invoke(command string) {
+	r.s.Receive([]byte(`{"type":"invoke","id":"r","command":"` + command + `"}`))
+}
+
 func (r *toolRig) emitter() *gfx.ParticleEmitter {
 	return ecs.GetComp[gfx.ParticleEmitter](r.e.World(), r.tool.effect)
 }
@@ -103,26 +107,19 @@ func TestUntitledEffectPlaysAtStart(t *testing.T) {
 	if !r.s.Dirty() || r.s.Key() != "" {
 		t.Errorf("untitled: dirty=%v key=%q", r.s.Dirty(), r.s.Key())
 	}
-	p := r.tool.Panel()
+	p := r.tool.State()
 	if err := p.Check(); err != nil {
 		t.Fatal(err)
 	}
-	var left, right []string
-	for _, sec := range p.Sections {
-		if sec.Side == toolshell.SideLeft {
-			left = append(left, sec.ID)
-		} else {
-			right = append(right, sec.ID)
-		}
+	var groups []string
+	for _, g := range p.Groups {
+		groups = append(groups, g.ID)
 	}
-	if got, want := strings.Join(left, ","), "emitters,preview,view"; got != want {
-		t.Errorf("left sections = %s, want %s", got, want)
+	if got, want := strings.Join(groups, ","), "emitters,effect,emitter,look,emission,shape,motion,advanced,save,preview,view"; got != want {
+		t.Errorf("groups = %s, want %s", got, want)
 	}
-	if got, want := strings.Join(right, ","), "effect,emitter,look,emission,shape,motion,advanced,save"; got != want {
-		t.Errorf("right sections = %s, want %s", got, want)
-	}
-	if f, _ := p.Find(IDEmitterSel); f.List != emitterRows {
-		t.Errorf("emitter list rows = %d", f.List)
+	if f, _ := p.Find(IDEmitterList); f.Kind != toolshell.KindCollection || len(f.Items) != 1 {
+		t.Errorf("emitter list = %+v", f)
 	}
 	if _, ok := p.Find(idPlay); !ok || p.Title != "Untitled effect" {
 		t.Errorf("panel title %q, play button %v", p.Title, ok)
@@ -170,20 +167,20 @@ func TestBurstClickResetsTime(t *testing.T) {
 func TestClockControls(t *testing.T) {
 	r := newToolRig(t, fstest.MapFS{})
 	r.tick(10)
-	r.set(idPlay, nil)
+	r.invoke(idPlay)
 	r.tick(1)
 	tm := r.emitter().Time
 	r.tick(10)
 	if r.emitter().Time != tm || !r.tool.clock.Paused {
 		t.Errorf("paused effect advanced: %v -> %v", tm, r.emitter().Time)
 	}
-	r.set(idStep, nil)
+	r.invoke(idStep)
 	r.tick(3)
 	if got := r.emitter().Time; got <= tm || got > tm+0.03 {
 		t.Errorf("one step moved Time %v -> %v", tm, got)
 	}
-	r.set(idSpeed, 2) // 0.5x
-	r.set(idPlay, nil)
+	r.set(idSpeed, "0.5")
+	r.invoke(idPlay)
 	r.tick(1)
 	start := r.emitter().Time
 	r.tick(60)
@@ -195,12 +192,12 @@ func TestClockControls(t *testing.T) {
 	if got := r.emitter().Time; got < 1.9 || got > 2.1 {
 		t.Errorf("scrub to 2 s: Time = %v", got)
 	}
-	r.set(idSpeed, 9)
+	r.set(idSpeed, "9")
 	r.tick(1)
 	if r.tool.speed != 2 {
 		t.Error("a bad speed changed the dropdown")
 	}
-	p := r.tool.Panel()
+	p := r.tool.State()
 	if f, _ := p.Find(idScrub); f.Max == nil || *f.Max != scrubSeconds {
 		t.Errorf("scrub range = %+v", f)
 	}
@@ -211,7 +208,7 @@ func TestSaveAsNative(t *testing.T) {
 	r.tick(5)
 	r.set(IDRate, 12)
 	r.set(SavePathID, "global/fx/puff")
-	r.set(SaveGoID, nil)
+	r.invoke(SaveGoID)
 	r.tick(1)
 	file := filepath.Join(r.root, "global", "fx", "puff.fx.json")
 	data, err := os.ReadFile(file)
@@ -230,7 +227,7 @@ func TestSaveAsNative(t *testing.T) {
 	if r.s.Key() != "global/fx/puff.fx.json" || r.s.Dirty() {
 		t.Errorf("after Save as: key=%q dirty=%v", r.s.Key(), r.s.Dirty())
 	}
-	if p := r.tool.Panel(); p.Title != "puff.fx.json" || p.Sections[len(p.Sections)-2].Label == "" {
+	if p := r.tool.State(); p.Title != "puff.fx.json" || p.Groups[len(p.Groups)-2].Label == "" {
 		t.Errorf("title = %q", p.Title)
 	}
 }
@@ -245,7 +242,7 @@ func TestStaleDocumentKeepsTheEffect(t *testing.T) {
 	if r.emitter().Live == 0 || r.tool.st.Stale == "" {
 		t.Errorf("Live=%d stale=%q: the last good effect should keep playing", r.emitter().Live, r.tool.st.Stale)
 	}
-	if p := r.tool.Panel(); !strings.Contains(p.Status, "document has errors") {
+	if p := r.tool.State(); !strings.Contains(p.Status, "document has errors") {
 		t.Errorf("status = %q", p.Status)
 	}
 }
@@ -280,13 +277,13 @@ func TestOpenFileAndPickers(t *testing.T) {
 	if fx.Emitters[0].Rate != 10 || fx.Emitters[0].Max != 8 || fx.Emitters[0].SpriteRef == (gfx.SpriteHandle{}) {
 		t.Errorf("effect = %+v", *fx)
 	}
-	p := tool.Panel()
+	p := tool.State()
 	img, _ := p.Find(IDImage)
-	if !strings.Contains(strings.Join(img.Options, ","), "art/p.png") || !strings.Contains(strings.Join(img.Options, ","), SoftCircle) {
+	if !strings.Contains(strings.Join(img.OptionIDs(), ","), "art/p.png") || !strings.Contains(strings.Join(img.OptionIDs(), ","), SoftCircle) {
 		t.Errorf("image options = %v", img.Options)
 	}
 	sh, _ := p.Find(IDShader)
-	if !slices.Equal(sh.Options, []string{Burn, "fx/glow.kage"}) {
+	if !slices.Equal(sh.OptionIDs(), []string{Burn, "fx/glow.kage"}) {
 		t.Errorf("shader options = %v", sh.Options)
 	}
 	if err := tool.Set(IDShader, json.RawMessage(`"fx/glow.kage"`)); err != nil {
@@ -295,7 +292,7 @@ func TestOpenFileAndPickers(t *testing.T) {
 	for range 3 {
 		_ = e.Update()
 	}
-	if f, ok := tool.Panel().Find(IDParamPrefix + "0"); !ok || f.Label != "Amount" {
+	if f, ok := tool.State().Find(IDParamPrefix + "0"); !ok || f.Label != "Amount" {
 		t.Errorf("marker field = %+v %v", f, ok)
 	}
 	if err := (*Tool).Check(nil, "a.json"); err == nil {

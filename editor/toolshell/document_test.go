@@ -117,8 +117,8 @@ func TestDocumentShellKeysAndReload(t *testing.T) {
 	f.tick(time.Millisecond)
 	os.WriteFile(path, []byte(`{"n":10}`), 0o644)
 	f.tick(diskPoll)
-	if f.tool.n != 4 || f.s.fullPanel().Status == "" {
-		t.Errorf("n = %v status = %q; want the edit kept and a status", f.tool.n, f.s.fullPanel().Status)
+	if f.tool.n != 4 || f.s.fullState().Status == "" {
+		t.Errorf("n = %v status = %q; want the edit kept and a status", f.tool.n, f.s.fullState().Status)
 	}
 }
 

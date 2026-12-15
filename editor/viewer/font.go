@@ -180,25 +180,25 @@ func (v *fontView) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 	}
 }
 
-// Panel implements [toolshell.Tool].
-func (v *fontView) Panel() toolshell.Panel {
-	sizes := []toolshell.Field{}
+// State implements [toolshell.Tool].
+func (v *fontView) State() toolshell.State {
+	sizes := []toolshell.Control{}
 	for _, r := range v.rows {
-		sizes = append(sizes, toolshell.Label(fmt.Sprintf("font.size.%g", r.size), fmt.Sprintf("%g px", r.size),
+		sizes = append(sizes, toolshell.Readout(fmt.Sprintf("font.size.%g", r.size), fmt.Sprintf("%g px", r.size),
 			fmt.Sprintf("line height %.1f, sample %d px wide", r.lh, int(math.Ceil(r.w)))))
 	}
 	source := "sizes used in levels and prefabs"
 	if len(v.used) == 0 {
 		source = "default sizes, the font is used nowhere in the project"
 	}
-	return toolshell.Panel{Title: path.Base(v.key), Sections: []toolshell.Section{
-		{ID: "font", Label: "Font", Fields: []toolshell.Field{
+	return toolshell.State{Title: path.Base(v.key), Groups: []toolshell.Group{
+		{ID: "font", Label: "Font", Controls: []toolshell.Control{
 			toolshell.Text("font.sample", "Sample", v.sample),
 			toolshell.Number("font.extra", "Extra size (px)", v.extra).Range(0, 256).WithDigits(0).WithHint("Add a size to compare; 0 adds none"),
-			toolshell.Label("font.source", "Shown", source),
+			toolshell.Readout("font.source", "Shown", source),
 		}},
-		{ID: "sizes", Label: "Sizes", Fields: sizes},
-		v.shell.ViewSection(),
+		{ID: "sizes", Label: "Sizes", Controls: sizes},
+		v.shell.ViewGroup(),
 	}}
 }
 
@@ -221,11 +221,16 @@ func (v *fontView) Set(id string, val json.RawMessage) error {
 		}
 		v.extra = math.Round(f)
 	default:
-		return fmt.Errorf("view: unknown widget %q", id)
+		return fmt.Errorf("view: unknown control %q", id)
 	}
 	err := v.rebuild()
 	v.shell.SetContent(v.content())
 	return err
+}
+
+// Invoke implements [toolshell.Tool]: the font view has no actions.
+func (v *fontView) Invoke(string, json.RawMessage) (json.RawMessage, error) {
+	return nil, fmt.Errorf("view: %w", toolshell.ErrUnknownCommand)
 }
 
 // assetFont is the generic handle of a font handle, for the store's version.

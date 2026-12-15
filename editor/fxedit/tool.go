@@ -50,7 +50,7 @@ const (
 	scrubSeconds = 5 // the scrub range of an endless effect
 )
 
-// speeds are the entries of the time scale dropdown.
+// speeds are the options of the playback speed enum.
 var (
 	speedNames  = []string{"0.1×", "0.25×", "0.5×", "1×", "2×"}
 	speedValues = []float32{0.1, 0.25, 0.5, 1, 2}
@@ -58,17 +58,23 @@ var (
 
 const defaultSpeed = 3
 
-// Preview ids.
+// Preview IDs: the well-known controls of the preview.* and fx.preview
+// capabilities (doc/design/tool-protocol.md).
 const (
-	idPlay     = "preview.play"
-	idStep     = "preview.step"
-	idSpeed    = "preview.speed"
-	idScrub    = "preview.scrub"
-	idTime     = "preview.time"
+	idPlay     = "playback.play"
+	idStep     = "playback.step"
+	idSpeed    = "playback.speed"
+	idScrub    = "playback.scrub"
+	idTime     = "playback.time"
 	idOverlays = "preview.overlays"
 	idChecker  = "preview.checker"
-	idBGImage  = "preview.bg"
+	idBGImage  = "preview.background"
 )
+
+// capabilities are what the fx tool advertises besides the shell's.
+var capabilities = []string{
+	"preview.playback", "preview.stepping", "preview.speed", "preview.scrubbing", "fx.preview", "fx.emitters",
+}
 
 // NewUntitled returns the text of the untitled effect the tool starts from:
 // the smoke preset with a built-in sprite.
@@ -123,7 +129,11 @@ var (
 	_ toolshell.DocumentTool = (*Tool)(nil)
 	_ toolshell.Syncer       = (*Tool)(nil)
 	_ toolshell.Checker      = (*Tool)(nil)
+	_ toolshell.Capable      = (*Tool)(nil)
 )
+
+// Capabilities implements [toolshell.Capable].
+func (*Tool) Capabilities() []string { return capabilities }
 
 // New returns the fx tool.
 func New() toolshell.Tool {
@@ -423,8 +433,8 @@ func (t *Tool) syncBackground(s *toolshell.Shell) {
 	}
 }
 
-// Panel implements [toolshell.Tool].
-func (t *Tool) Panel() toolshell.Panel {
+// State implements [toolshell.Tool].
+func (t *Tool) State() toolshell.State {
 	title := "Untitled effect"
 	if t.key != "" {
 		title = path.Base(t.key)
@@ -432,20 +442,20 @@ func (t *Tool) Panel() toolshell.Panel {
 	if t.shell.Key() != "" {
 		title = path.Base(t.shell.Key())
 	}
-	p := t.st.Panel(title, t.shell.ViewSection())
-	i := len(p.Sections) - 1 // before the view section, which is last or before Problems
-	for j, sec := range p.Sections {
+	p := t.st.Panel(title, t.shell.ViewGroup())
+	i := len(p.Groups) - 1 // before the view group, which is last
+	for j, sec := range p.Groups {
 		if sec.ID == "view" {
 			i = j
 		}
 	}
 	if t.st.Loaded {
-		p.Sections = slices.Insert(p.Sections, i, t.previewSection())
+		p.Groups = slices.Insert(p.Groups, i, t.previewSection())
 	}
 	return p
 }
 
-func (t *Tool) previewSection() toolshell.Section {
+func (t *Tool) previewSection() toolshell.Group {
 	play := "Pause"
 	if t.clock.Paused {
 		play = "Play"
@@ -463,25 +473,38 @@ func (t *Tool) previewSection() toolshell.Section {
 		tm = em.Time
 	}
 	bg := toolshell.Asset(idBGImage, "Background image", toolshell.AssetImage, t.bgImage, withCurrent(slices.Clone(t.st.Images), t.bgImage))
-	return toolshell.Section{ID: "preview", Label: "Preview", Side: toolshell.SideLeft, Fields: []toolshell.Field{
-		toolshell.Button(idPlay, play).WithHint("Enter"),
-		toolshell.Button(idStep, "Step").WithHint("One tick (.)"),
-		toolshell.Dropdown(idSpeed, "Speed", t.speed, speedNames...),
-		toolshell.Number(idScrub, "Scrub", min(t.scrub, span)).Range(0, span).WithStep(0.05).WithDigits(2).WithHint("Jump to a time in the cycle"),
-		toolshell.Label(idTime, "Time", fmt.Sprintf("%.2f s", tm)),
-		toolshell.Checkbox(idOverlays, "Overlays", !t.noOverlays).WithHint("Spawn shape and direction cone"),
-		toolshell.Checkbox(idChecker, "Checker", t.showChecker),
+	return toolshell.Group{ID: "preview", Label: "Preview", Controls: []toolshell.Control{
+		toolshell.Action(idPlay, play).WithHint("Enter"),
+		toolshell.Action(idStep, "Step").WithHint("One tick (.)"),
+		toolshell.Enum(idSpeed, "Speed", t.speed, speedNames...),
+		toolshell.Number(idScrub, "Scrub", min(t.scrub, span)).Range(0, span).WithStep(0.05).WithDigits(2).WithUnit("s").WithHint("Jump to a time in the cycle"),
+		toolshell.Readout(idTime, "Time", fmt.Sprintf("%.2f", tm)).WithUnit("s"),
+		toolshell.Boolean(idOverlays, "Overlays", !t.noOverlays).WithHint("Spawn shape and direction cone"),
+		toolshell.Boolean(idChecker, "Checker", t.showChecker),
 		bg,
 	}}
+}
+
+// Invoke implements [toolshell.Tool].
+func (t *Tool) Invoke(command string, args json.RawMessage) (json.RawMessage, error) {
+	switch command {
+	case idPlay:
+		t.togglePlay()
+		return nil, nil
+	case idStep:
+		t.step()
+		return nil, nil
+	}
+	err := t.st.Invoke(command, args)
+	if command == IDApply {
+		t.paramsKey = "\x00"
+	}
+	return nil, err
 }
 
 // Set implements [toolshell.Tool].
 func (t *Tool) Set(id string, v json.RawMessage) error {
 	switch id {
-	case idPlay:
-		t.togglePlay()
-	case idStep:
-		t.step()
 	case idSpeed:
 		var i int
 		if err := json.Unmarshal(v, &i); err != nil || i < 0 || i >= len(speedValues) {
@@ -515,7 +538,7 @@ func (t *Tool) Set(id string, v json.RawMessage) error {
 		t.bgImage = key
 	default:
 		err := t.st.Set(id, v)
-		if id == IDShader || id == IDApply {
+		if id == IDShader {
 			t.paramsKey = "\x00"
 		}
 		return err

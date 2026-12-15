@@ -62,6 +62,7 @@ var (
 	_ toolshell.Closer      = (*Viewer)(nil)
 	_ toolshell.Syncer      = (*Viewer)(nil)
 	_ toolshell.Checker     = (*Viewer)(nil)
+	_ toolshell.Capable     = (*Viewer)(nil)
 
 	_ closer           = (*textureView)(nil)
 	_ toolshell.Syncer = (*textureView)(nil)
@@ -94,8 +95,13 @@ type idle struct{}
 func (idle) Open(*toolshell.Shell, string) error       { return nil }
 func (idle) Update(*toolshell.Shell)                   {}
 func (idle) Draw(*toolshell.Shell, ebiten.FinalScreen) {}
-func (idle) Panel() toolshell.Panel                    { return toolshell.Panel{Title: "view"} }
-func (idle) Set(id string, _ json.RawMessage) error    { return fmt.Errorf("view: unknown widget %q", id) }
+func (idle) State() toolshell.State                    { return toolshell.State{Title: "view"} }
+func (idle) Set(id string, _ json.RawMessage) error {
+	return fmt.Errorf("view: unknown control %q", id)
+}
+func (idle) Invoke(string, json.RawMessage) (json.RawMessage, error) {
+	return nil, fmt.Errorf("view: %w", toolshell.ErrUnknownCommand)
+}
 
 // Check reports whether the viewer can show the file at asset key. The
 // command calls it before opening a window.
@@ -174,8 +180,22 @@ func (v *Viewer) Sync(s *toolshell.Shell) {
 // Draw implements [toolshell.Tool].
 func (v *Viewer) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) { v.inner.Draw(s, screen) }
 
-// Panel implements [toolshell.Tool].
-func (v *Viewer) Panel() toolshell.Panel { return v.inner.Panel() }
+// State implements [toolshell.Tool].
+func (v *Viewer) State() toolshell.State { return v.inner.State() }
 
 // Set implements [toolshell.Tool].
 func (v *Viewer) Set(id string, val json.RawMessage) error { return v.inner.Set(id, val) }
+
+// Invoke implements [toolshell.Tool].
+func (v *Viewer) Invoke(command string, args json.RawMessage) (json.RawMessage, error) {
+	return v.inner.Invoke(command, args)
+}
+
+// Capabilities implements [toolshell.Capable]: those of the previewer of
+// the open file, if it has any.
+func (v *Viewer) Capabilities() []string {
+	if c, ok := v.inner.(toolshell.Capable); ok {
+		return c.Capabilities()
+	}
+	return nil
+}

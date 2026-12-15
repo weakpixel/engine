@@ -74,7 +74,7 @@ const (
 	LabelNone
 )
 
-// LabelModeNames are the entries of the Labels dropdown.
+// LabelModeNames are the options of the Labels enum.
 var LabelModeNames = []string{"Index and name", "Index", "Name", "None"}
 
 // Text is the label of f: its index, its name, or both (the name only once

@@ -45,12 +45,16 @@ func (c *counterTool) Load(text []byte) error {
 	return nil
 }
 
-func (c *counterTool) Panel() Panel {
-	return Panel{Title: "Counter", Sections: []Section{
-		{ID: "main", Label: "Main", Fields: []Field{
-			Number("n", "N", c.n), Label("pos", "Position", c.readout), Button("go", "Go"),
+func (c *counterTool) State() State {
+	return State{Title: "Counter", Groups: []Group{
+		{ID: "main", Label: "Main", Controls: []Control{
+			Number("n", "N", c.n), Readout("pos", "Position", c.readout), Action("go", "Go"),
+			Action("bad", "Bad"), Action("off", "Off").AsDisabled(),
+			Collection("items", "Items", "", []Item{{ID: "x", Label: "X"}, {ID: "y", Label: "Y"}}).
+				WithItemFields(Boolean("on", "On", false)).
+				WithItemCommands(Option{ID: "delete", Label: "Delete"}, Option{ID: MoveCommand, Label: "Move"}),
 		}},
-		c.shell.ViewSection(),
+		c.shell.ViewGroup(),
 	}}
 }
 
@@ -62,26 +66,36 @@ func (c *counterTool) Set(id string, v json.RawMessage) error {
 		}
 		c.shell.Edit([]byte(fmt.Sprintf(`{"n":%v}`, c.n)))
 	}
-	if id == "bad" {
-		return fmt.Errorf("counter: bad")
-	}
 	return nil
+}
+
+func (c *counterTool) Invoke(command string, args json.RawMessage) (json.RawMessage, error) {
+	c.sets = append(c.sets, command+"()")
+	if command == "bad" {
+		return nil, fmt.Errorf("counter: bad")
+	}
+	return nil, nil
 }
 
 // fakeRenderer returns captured and records the panels it was given.
 type fakeRenderer struct {
 	captured    bool
 	left, right int
-	panels      []Panel
+	panels      []State
 	draws       int
 	setID       string
+	invokeID    string
 }
 
-func (r *fakeRenderer) Update(p Panel, set func(string, json.RawMessage)) bool {
+func (r *fakeRenderer) Update(p State, set func(string, json.RawMessage), invoke func(string, json.RawMessage)) bool {
 	r.panels = append(r.panels, p)
 	if r.setID != "" {
 		set(r.setID, json.RawMessage(`7`))
 		r.setID = ""
+	}
+	if r.invokeID != "" {
+		invoke(r.invokeID, nil)
+		r.invokeID = ""
 	}
 	return r.captured
 }
@@ -251,24 +265,38 @@ func TestShellRendererSet(t *testing.T) {
 	}
 }
 
-func TestShellViewSection(t *testing.T) {
+func TestShellRendererInvoke(t *testing.T) {
+	r := &fakeRenderer{invokeID: "go"}
+	f := newFixture(t, Config{Renderer: r})
+	f.tick(time.Millisecond)
+	if got := strings.Join(f.tool.sets, ","); got != "go()" {
+		t.Errorf("tool calls = %q, want go()", got)
+	}
+	r.invokeID = "bad"
+	f.tick(time.Millisecond)
+	if !strings.Contains(f.s.errMsg, "counter: bad") {
+		t.Errorf("status = %q, want the failure", f.s.errMsg)
+	}
+}
+
+func TestShellViewGroup(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.tick(time.Millisecond)
-	if side := f.s.ViewSection().Side; side != SideLeft {
-		t.Errorf("view section side = %q, want left", side)
-	}
 	f.send(`{"type":"set","id":"view.cell","value":32}`)
 	f.send(`{"type":"set","id":"view.grid","value":false}`)
-	f.send(`{"type":"set","id":"view.bg","value":2}`)
+	f.send(`{"type":"set","id":"view.background","value":"gray"}`)
 	f.tick(time.Millisecond)
 	if g := f.s.Grid(); g.On || g.Cell != 32 {
 		t.Errorf("grid = %+v, want off with cell 32", g)
 	}
+	if f.s.bg != 2 {
+		t.Errorf("background = %d, want 2 (gray)", f.s.bg)
+	}
 	if len(f.tool.sets) != 0 {
-		t.Errorf("view widgets reached the tool: %v", f.tool.sets)
+		t.Errorf("view controls reached the tool: %v", f.tool.sets)
 	}
 	f.e.Camera().Zoom = 3
-	f.send(`{"type":"set","id":"view.one","value":null}`)
+	f.send(`{"type":"invoke","id":"r1","command":"view.zoom-one"}`)
 	f.tick(time.Millisecond)
 	if z := f.e.Camera().Zoom; z != 1 {
 		t.Errorf("zoom after 1:1 = %v, want 1", z)
@@ -279,8 +307,8 @@ func TestShellBadPanelPanics(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.tool.shell = f.s
 	defer func() {
-		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), "toolshell: bad panel") {
-			t.Errorf("recover = %v, want a toolshell: bad panel panic", r)
+		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), "toolshell: bad state") {
+			t.Errorf("recover = %v, want a toolshell: bad state panic", r)
 		}
 	}()
 	f.tool.n = 0
@@ -290,8 +318,8 @@ func TestShellBadPanelPanics(t *testing.T) {
 
 type badPanelTool struct{ *counterTool }
 
-func (badPanelTool) Panel() Panel {
-	return Panel{Sections: []Section{{ID: "a", Label: "A", Fields: []Field{Button("x", "X"), Button("x", "Y")}}}}
+func (badPanelTool) State() State {
+	return State{Groups: []Group{{ID: "a", Label: "A", Controls: []Control{Action("x", "X"), Action("x", "Y")}}}}
 }
 
 func TestShellKeys(t *testing.T) {

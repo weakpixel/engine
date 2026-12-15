@@ -31,7 +31,7 @@ func shotsFor(t *testing.T, f *fixture, tr *fakeTransport, n int) []map[string]a
 }
 
 // TestScreenshotAnswers: a request is answered with its id and the content
-// frame; the Screenshot button sends an unasked answer (id "") and no file
+// frame; the Screenshot action sends an unasked answer (id "") and no file
 // is written while a host is connected.
 func TestScreenshotAnswers(t *testing.T) {
 	t.Chdir(t.TempDir())
@@ -49,8 +49,8 @@ func TestScreenshotAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := f.s.SetView("view.shot", nil); err != nil {
-		t.Fatal(err)
+	if !f.s.InvokeView(IDViewScreenshot) {
+		t.Fatal("the view group did not take the screenshot action")
 	}
 	got = shotsFor(t, f, tr, 1)
 	if got[0]["id"] != "" || got[0]["error"] != nil {

@@ -66,7 +66,7 @@ func setField(t *testing.T, e *game.Engine, v *Viewer, id, val string) {
 
 func TestShaderViewAppliesShaderAndMarkerParams(t *testing.T) {
 	e, v, _, _ := openShader(t, flashKage)
-	if err := v.Panel().Check(); err != nil {
+	if err := v.State().Check(); err != nil {
 		t.Fatalf("panel: %v", err)
 	}
 	if got := label(t, v, idShaderStatus); got != "compiled" {
@@ -94,7 +94,12 @@ func TestShaderViewAppliesShaderAndMarkerParams(t *testing.T) {
 		t.Error("Enabled off still draws the shader")
 	}
 	setField(t, e, v, idShaderOn, "true")
-	setField(t, e, v, idShaderReset, "null")
+	if _, err := v.Invoke(idShaderReset, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Update(); err != nil {
+		t.Fatal(err)
+	}
 	if p := spriteOf(t, e).Params; p != [4]float32{0.5, 0, 0, 0} {
 		t.Errorf("Params = %v after Reset", p)
 	}
@@ -107,7 +112,7 @@ func TestShaderViewWithoutMarkersHasFourNumbers(t *testing.T) {
 	plain := strings.NewReplacer("// +shader:param:slot=x,label=Amount,min=0,max=1,default=0.5\n", "", "// +shader:param:slot=y,label=Pulse,widget=toggle\n", "", "// +shader:param:slot=z,label=Tilt,widget=angle\n", "").Replace(flashKage)
 	e, v, _, _ := openShader(t, plain)
 	for i := range 4 {
-		if _, ok := v.Panel().Find(idShaderRaw + string(rune('0'+i))); !ok {
+		if _, ok := v.State().Find(idShaderRaw + string(rune('0'+i))); !ok {
 			t.Errorf("no plain field %d", i)
 		}
 	}
@@ -148,7 +153,7 @@ func TestShaderViewReportsCompileAndMarkerErrors(t *testing.T) {
 	if got := label(t, v, idShaderStatus); got == "compiled" || got == "" {
 		t.Errorf("status = %q, want the compile error", got)
 	}
-	if _, ok := v.Panel().Find(idShaderMarkers); !ok {
+	if _, ok := v.State().Find(idShaderMarkers); !ok {
 		t.Error("no markers label for a broken marker")
 	}
 	var errs []string

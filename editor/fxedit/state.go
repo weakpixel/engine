@@ -35,6 +35,10 @@ type State struct {
 	// Play[i] is how emitter i plays in the preview (muted, soloed); it is
 	// not saved and may be shorter than Ems.
 	Play []Playback
+	// IDs[i] is the item ID of emitter i in the emitter list, stable while
+	// the emitters are edited here (see itemIDs); lastID numbers new ones.
+	IDs    []string
+	lastID int
 	// Preset is the index of the preset dropdown; Keep keeps the picked
 	// image and shader when a preset is applied.
 	Preset int
@@ -122,7 +126,7 @@ func (s *State) Load(doc []byte) error {
 // commit writes next as the selected emitter: one document edit.
 func (s *State) commit(next Emitter) error { return s.setEmitter(next) }
 
-// Set applies a change of one panel field.
+// Set applies a validated value of one control (see [toolshell.Tool.Set]).
 func (s *State) Set(id string, v []byte) error {
 	switch id {
 	case IDPreset:
@@ -147,7 +151,33 @@ func (s *State) Set(id string, v []byte) error {
 		}
 		s.SavePath, s.SaveEdited, s.Confirm = p, true, false
 		return nil
-	case IDRestart:
+	case IDEmitterList:
+		// Selecting, muting and soloing are preview state: allowed on a
+		// read-only or stale document too.
+		return s.setEmitterList(v)
+	}
+	if err := s.Editable(); err != nil {
+		return err
+	}
+	if ok, err := s.setEmitterField(id, v); ok {
+		return err
+	}
+	next := s.Em
+	if err := Apply(&next, Context{Params: s.Params}, id, v); err != nil {
+		return err
+	}
+	return s.commit(next)
+}
+
+// SaveArgs are the arguments of [SaveToID].
+type SaveArgs struct {
+	Path string `json:"path"`
+}
+
+// Invoke runs one command (see [toolshell.Tool.Invoke]). A command it does
+// not know wraps [toolshell.ErrUnknownCommand].
+func (s *State) Invoke(command string, args []byte) error {
+	if command == IDRestart {
 		s.Burst = false
 		s.Restart = true
 		return nil
@@ -155,15 +185,15 @@ func (s *State) Set(id string, v []byte) error {
 	if err := s.Editable(); err != nil {
 		return err
 	}
-	switch id {
+	switch command {
 	case SaveGoID:
 		return s.save()
 	case SaveToID:
-		var p string
-		if err := unmarshal(v, &p); err != nil {
+		var a SaveArgs
+		if err := unmarshal(args, &a); err != nil {
 			return err
 		}
-		s.SavePath, s.SaveEdited, s.Confirm = p, true, true
+		s.SavePath, s.SaveEdited, s.Confirm = a.Path, true, true
 		return s.save()
 	case IDApply:
 		p := Presets()[s.Preset]
@@ -174,20 +204,16 @@ func (s *State) Set(id string, v []byte) error {
 		if !p.Multi() {
 			ems = []Emitter{ApplyPreset(s.Em, p, s.Keep)}
 		}
-		if err := s.setList(ems, 0, nil); err != nil {
+		if err := s.setList(ems, s.newIDs(len(ems)), 0, nil); err != nil {
 			return err
 		}
 		s.Restart = true
 		return nil
 	}
-	if ok, err := s.emitterAction(id, v); ok {
+	if ok, err := s.emitterCommand(command, args); ok {
 		return err
 	}
-	next := s.Em
-	if err := Apply(&next, Context{Params: s.Params}, id, v); err != nil {
-		return err
-	}
-	return s.commit(next)
+	return fmt.Errorf("fx: %w %s", toolshell.ErrUnknownCommand, command)
 }
 
 func (s *State) commitRestart(next Emitter) error {
@@ -202,10 +228,10 @@ func (s *State) commitRestart(next Emitter) error {
 const (
 	SavePathID = "save.path"
 	SaveGoID   = "save.go"
-	// SaveToID saves at once at the path it carries, without the panel's
-	// overwrite question: for a host that picked the path in its own save
-	// dialog, which asked already. The host still asks before files are
-	// overwritten when it writes them (create).
+	// SaveToID is a hidden action that saves at once at the path of its
+	// [SaveArgs], without the overwrite question: for a host that picked
+	// the path in its own save dialog, which asked already. The host still
+	// asks before files are overwritten when it writes them (create).
 	SaveToID = "save.to"
 )
 
@@ -246,7 +272,7 @@ func (s *State) save() error {
 	if s.Key == "" && !slices.Equal(ems, s.Ems) {
 		// The untitled document continues as the saved file: it takes the
 		// text that names the copied sprites, as one undoable edit.
-		if err := s.setList(ems, s.Sel, s.Play); err != nil {
+		if err := s.setList(ems, s.itemIDs(), s.Sel, s.Play); err != nil {
 			return err
 		}
 	}

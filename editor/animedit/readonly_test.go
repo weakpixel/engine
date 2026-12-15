@@ -22,19 +22,19 @@ func testExportOpensReadOnly(t *testing.T, key string) {
 	if !r.tool.st.ReadOnly || !r.tool.st.Ready() {
 		t.Fatalf("ReadOnly = %v, Ready = %v", r.tool.st.ReadOnly, r.tool.st.Ready())
 	}
-	p := r.tool.Panel()
+	p := r.tool.State()
 	if err := p.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if left, right := sides(p); !slices.Equal(left, []string{"playback", "view"}) || !slices.Equal(right, []string{"export"}) {
-		t.Errorf("sides: left %v right %v", left, right)
+	if got := groupIDs(p); !slices.Equal(got, []string{"playback", "export", "view"}) {
+		t.Errorf("groups = %v", got)
 	}
-	for _, id := range []string{"clip.sel", "play", "frame", "flip", "export.mode", "export.clips"} {
+	for _, id := range []string{IDClip, IDPlay, IDFrame, IDFlip, "export.mode", "export.clips"} {
 		if _, ok := p.Find(id); !ok {
 			t.Errorf("no field %q", id)
 		}
 	}
-	for _, id := range []string{"tool", "file.default", "clip.loop", "box.sel"} {
+	for _, id := range []string{IDTool, "file.default", "clip.loop", IDBox} {
 		if _, ok := p.Find(id); ok {
 			t.Errorf("read-only panel has the editing field %q", id)
 		}
@@ -44,11 +44,11 @@ func testExportOpensReadOnly(t *testing.T, key string) {
 	}
 
 	// Playing works: the second tag is selected and steps.
-	r.set("clip.sel", 1)
+	r.set(IDClip, "run")
 	if got := r.tool.st.ClipName(); got != "run" {
 		t.Errorf("clip = %q", got)
 	}
-	r.set("frame", 2)
+	r.set(IDFrame, 2)
 	if r.tool.st.Play.Frame != 2 {
 		t.Errorf("frame = %d", r.tool.st.Play.Frame)
 	}
@@ -63,8 +63,8 @@ func TestReadOnlyRefusesEdits(t *testing.T) {
 	for name, err := range map[string]error{
 		"pivot": st.Set("file.haspivot", []byte("true")),
 		"loop":  st.Set("clip.loop", []byte("1")),
-		"body":  st.Set("file.clearbody", nil),
-		"clip":  st.Set("clip.add", nil),
+		"body":  st.Invoke("file.clearbody"),
+		"clip":  st.Invoke("clip.add"),
 	} {
 		if !errors.Is(err, ErrReadOnly) {
 			t.Errorf("%s: err = %v, want ErrReadOnly", name, err)

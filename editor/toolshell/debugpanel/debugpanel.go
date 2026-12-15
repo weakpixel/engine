@@ -1,8 +1,8 @@
-// Package debugpanel draws a [toolshell.Panel] with debugui, in the native
+// Package debugpanel draws a [toolshell.State] with debugui, in the native
 // window of wpix-editor. It is the only package that imports debugui
 // (besides tools/wpix-editor/internal/native, which wires it): the js/wasm build must not link
-// it, so the user's module needs no go.sum entries for it. The VSCode
-// extension draws the same panel as HTML.
+// it, so the user's module needs no go.sum entries for it. A host such as
+// Studio draws the same state with its own widgets.
 package debugpanel
 
 import (
@@ -10,7 +10,6 @@ import (
 	"image"
 	"math"
 	"slices"
-	"strconv"
 
 	"github.com/ebitengine/debugui"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -33,11 +32,17 @@ const (
 // panel's own title; debugui tells windows apart by their titles.
 const rightTitle = "Properties"
 
-// listRowHeight is the height of one row of a list field in UI pixels: the
+// listRowHeight is the height of one row of a collection in UI pixels: the
 // height of a debugui button (18) plus the spacing between two rows (4).
 // debugui makes a Panel as high as the row height of the current grid layout,
-// so a list sets that height to its rows times this.
-const listRowHeight = 22
+// so a list sets that height to its rows times this. listRows is how many
+// rows it shows before it scrolls, and checkWidth the width of an item
+// field's checkbox column.
+const (
+	listRowHeight = 22
+	listRows      = 8
+	checkWidth    = 24
+)
 
 // context is the part of *debugui.Context the panel uses; the test
 // implements it to check the mapping without a window.
@@ -114,30 +119,49 @@ func insets(windowW int, hasLeft, hasRight bool) (left, right int) {
 	return left, right
 }
 
-// split returns the sections of pn on the left and the others, in their
-// order, as two panels with the title of pn. The status goes to the right
-// one, or to the left one when the right one has no sections.
-func split(pn toolshell.Panel) (left, right toolshell.Panel) {
-	left = toolshell.Panel{Title: pn.Title}
-	right = toolshell.Panel{Title: pn.Title}
-	for _, sec := range pn.Sections {
-		if sec.Side == toolshell.SideLeft {
-			left.Sections = append(left.Sections, sec)
+// leftGroups are the groups the left panel holds besides those with a
+// collection: the view settings, the playback and what content is picked
+// from. This is the debug panel's own layout policy, keyed on group IDs like
+// a host's promotions; an unknown group goes to the right.
+var leftGroups = map[string]bool{
+	"view": true, "playback": true, "preview": true, "frames": true, "info": true, "show": true,
+	"layers": true, "objects": true, "levels": true,
+}
+
+// collapsedGroups start collapsed; a header keeps what the user chose.
+var collapsedGroups = map[string]bool{"advanced": true, "save": true, "about": true}
+
+// onLeft reports whether g goes in the left panel.
+func onLeft(g toolshell.Group) bool {
+	return leftGroups[g.ID] || slices.ContainsFunc(g.Controls, func(c toolshell.Control) bool {
+		return c.Kind == toolshell.KindCollection
+	})
+}
+
+// split returns the groups of st on the left and the others, in their
+// order, as two states with the title of st. The status and the problems go
+// to the right one, or to the left one when the right one has no groups.
+func split(st toolshell.State) (left, right toolshell.State) {
+	left = toolshell.State{Title: st.Title}
+	right = toolshell.State{Title: st.Title}
+	for _, g := range st.Groups {
+		if onLeft(g) {
+			left.Groups = append(left.Groups, g)
 		} else {
-			right.Sections = append(right.Sections, sec)
+			right.Groups = append(right.Groups, g)
 		}
 	}
-	if len(right.Sections) == 0 && len(left.Sections) > 0 {
-		left.Status = pn.Status
+	if len(right.Groups) == 0 && len(left.Groups) > 0 {
+		left.Status, left.Problems = st.Status, st.Problems
 	} else {
-		right.Status = pn.Status
+		right.Status, right.Problems = st.Status, st.Problems
 	}
 	return left, right
 }
 
 // Update implements [toolshell.Renderer]. Both windows are built in one
 // debugui update, so the captured flag covers both.
-func (p *Panel) Update(pn toolshell.Panel, set func(id string, v json.RawMessage)) bool {
+func (p *Panel) Update(st toolshell.State, set func(id string, v json.RawMessage), invoke func(command string, args json.RawMessage)) bool {
 	scale, size := metrics()
 	if size != p.size {
 		// debugui windows cannot be resized, so a new size starts a new UI.
@@ -145,10 +169,10 @@ func (p *Panel) Update(pn toolshell.Panel, set func(id string, v json.RawMessage
 		p.ui = debugui.DebugUI{}
 	}
 	p.scale = scale
-	left, right := split(pn)
-	p.left, p.right = insets(p.size.X, len(left.Sections) > 0, len(right.Sections) > 0)
+	left, right := split(st)
+	p.left, p.right = insets(p.size.X, len(left.Groups) > 0, len(right.Groups) > 0 || len(right.Problems) > 0)
 	if p.left == 0 {
-		right = pn // too narrow for two panels: one, with every section
+		right = st // too narrow for two panels: one, with every group
 	} else if p.right > 0 {
 		right.Title = rightTitle
 	}
@@ -156,12 +180,12 @@ func (p *Panel) Update(pn toolshell.Panel, set func(id string, v json.RawMessage
 		ctx.SetScale(scale)
 		if p.left > 0 {
 			ctx.Window(left.Title, image.Rect(0, 0, p.left, p.size.Y), func(debugui.ContainerLayout) {
-				p.Build(ctx, left, set)
+				p.Build(ctx, left, set, invoke)
 			})
 		}
 		if p.right > 0 {
 			ctx.Window(right.Title, image.Rect(p.size.X-p.right, 0, p.size.X, p.size.Y), func(debugui.ContainerLayout) {
-				p.Build(ctx, right, set)
+				p.Build(ctx, right, set, invoke)
 			})
 		}
 		return nil
@@ -226,120 +250,213 @@ func (p *Panel) Draw(screen ebiten.FinalScreen) {
 	}
 }
 
-// Build calls ctx for every section and field of pn; set receives a changed
-// widget. It is the mapping: number to NumberFieldF (SliderF with both
-// bounds), range to two of those on one row, color to a swatch with an Edit
-// button that opens a color picker (see colorField), asset to a Dropdown of the keys (the first entry is
-// none), checkbox to Checkbox, dropdown to Dropdown, text to TextField,
-// button to Button, label to Text.
-func (p *Panel) Build(ctx context, pn toolshell.Panel, set func(id string, v json.RawMessage)) {
-	for _, sec := range pn.Sections {
-		ctx.IDScope(sec.ID, func() {
-			ctx.Header(sec.Label, !sec.Collapsed, func() {
-				for _, f := range sec.Fields {
-					ctx.IDScope(f.ID, func() { p.field(ctx, f, set) })
+// Build calls ctx for every group and control of st; set receives a changed
+// value and invoke a command. It is the mapping: number to NumberFieldF
+// (SliderF with both bounds), range to two of those on one row, color to a
+// swatch with an Edit button that opens a color picker (see colorField),
+// asset to a Dropdown of the keys (the first entry is none), boolean to
+// Checkbox, enum to Dropdown, text to TextField, action to Button, readout
+// (and a read-only or disabled value) to Text, collection to a list (see
+// collectionField). Hidden controls are left out, and a control of a kind
+// it does not know shows its raw value, read-only. The problems are a
+// Problems header, then the status line.
+func (p *Panel) Build(ctx context, st toolshell.State, set func(id string, v json.RawMessage), invoke func(command string, args json.RawMessage)) {
+	for _, g := range st.Groups {
+		ctx.IDScope(g.ID, func() {
+			ctx.Header(g.Label, !collapsedGroups[g.ID], func() {
+				for _, c := range g.Controls {
+					if !c.Hidden {
+						ctx.IDScope(c.ID, func() { p.control(ctx, c, set, invoke) })
+					}
 				}
 			})
 		})
 	}
-	if pn.Status != "" {
+	if len(st.Problems) > 0 {
+		ctx.IDScope("problems", func() {
+			ctx.Header("Problems", true, func() {
+				ctx.SetGridLayout([]int{-1}, nil)
+				for _, pr := range st.Problems {
+					ctx.Text(pr.Level + ": " + pr.Message)
+				}
+			})
+		})
+	}
+	if st.Status != "" {
 		ctx.SetGridLayout([]int{-1}, nil)
-		ctx.Text(pn.Status)
+		ctx.Text(st.Status)
 	}
 }
 
-// field draws one field and calls set when the user changed it.
-func (p *Panel) field(ctx context, f toolshell.Field, set func(string, json.RawMessage)) {
-	st := p.stateOf(f)
-	if f.Widget == toolshell.WidgetDropdown && f.List > 0 {
-		p.listField(ctx, f, st, set)
+// control draws one control and calls set or invoke when the user used it.
+func (p *Panel) control(ctx context, c toolshell.Control, set func(string, json.RawMessage), invoke func(string, json.RawMessage)) {
+	st := p.stateOf(c)
+	if c.Kind == toolshell.KindCollection {
+		p.collectionField(ctx, c, st, set, invoke)
 		return
 	}
 	ctx.SetGridLayout([]int{0, -1}, nil)
-	switch f.Widget {
-	case toolshell.WidgetLabel:
-		ctx.Text(f.Label)
-		var s string
-		_ = json.Unmarshal(f.Value, &s)
-		ctx.Text(s)
-		return
-	case toolshell.WidgetButton:
+	switch {
+	case c.Kind == toolshell.KindAction:
 		ctx.Text("")
-		ctx.Button(f.Label).On(func() { set(f.ID, json.RawMessage("null")) })
+		if c.Disabled {
+			ctx.Text(c.Label)
+			return
+		}
+		ctx.Button(c.Label).On(func() { invoke(c.ID, nil) })
+		return
+	case c.Kind == toolshell.KindReadout, c.Readonly, c.Disabled:
+		ctx.Text(c.Label)
+		ctx.Text(valueText(c))
 		return
 	}
-	switch f.Widget {
-	case toolshell.WidgetRange:
+	switch c.Kind {
+	case toolshell.KindRange:
 		ctx.SetGridLayout([]int{0, -1, -1}, nil)
-	case toolshell.WidgetColor:
+	case toolshell.KindColor:
 		ctx.SetGridLayout([]int{0, -1, editWidth}, nil)
 	}
-	ctx.Text(f.Label)
-	switch f.Widget {
-	case toolshell.WidgetRange:
-		p.rangeField(ctx, f, st, set)
-	case toolshell.WidgetColor:
-		p.colorField(ctx, f, st, set)
-	case toolshell.WidgetAsset:
-		opts := append([]string{"(none)"}, f.Options...)
+	ctx.Text(c.Label)
+	switch c.Kind {
+	case toolshell.KindRange:
+		p.rangeField(ctx, c, st, set)
+	case toolshell.KindColor:
+		p.colorField(ctx, c, st, set)
+	case toolshell.KindAsset:
+		opts := append([]string{"(none)"}, optionLabels(c.Options)...)
 		ctx.Dropdown(&st.idx, opts).On(func() {
 			key := ""
-			if st.idx > 0 && st.idx < len(opts) {
-				key = opts[st.idx]
+			if st.idx > 0 && st.idx <= len(c.Options) {
+				key = c.Options[st.idx-1].ID
 			}
-			set(f.ID, mustMarshal(key))
+			set(c.ID, mustMarshal(key))
 		})
-	case toolshell.WidgetNumber:
+	case toolshell.KindNumber:
 		step := 1.0
-		if f.Step != nil {
-			step = *f.Step
+		if c.Step != nil {
+			step = *c.Step
 		}
-		h := slider(ctx, f, &st.num, step)
+		h := slider(ctx, c, &st.num, step)
 		h.On(func() {
-			st.num = bound(f, st.num)
-			set(f.ID, numberJSON(st.num, f.Digits))
+			st.num = bound(c, st.num)
+			set(c.ID, numberJSON(st.num, c.Digits))
 		})
-	case toolshell.WidgetCheckbox:
-		ctx.Checkbox(&st.on, "").On(func() { set(f.ID, mustMarshal(st.on)) })
-	case toolshell.WidgetDropdown:
-		ctx.Dropdown(&st.idx, f.Options).On(func() { set(f.ID, mustMarshal(st.idx)) })
-	case toolshell.WidgetText:
-		ctx.TextField(&st.text).On(func() { set(f.ID, mustMarshal(st.text)) })
+	case toolshell.KindBoolean:
+		ctx.Checkbox(&st.on, "").On(func() { set(c.ID, mustMarshal(st.on)) })
+	case toolshell.KindEnum:
+		ctx.Dropdown(&st.idx, optionLabels(c.Options)).On(func() {
+			if st.idx >= 0 && st.idx < len(c.Options) {
+				set(c.ID, mustMarshal(c.Options[st.idx].ID))
+			}
+		})
+	case toolshell.KindText:
+		ctx.TextField(&st.text).On(func() { set(c.ID, mustMarshal(st.text)) })
+	default:
+		ctx.Text(string(c.Value)) // an unknown kind: its raw value, read-only
 	}
 }
 
-// listField draws a dropdown with List rows as a full-width row: the label on
-// its own line, then a scrollable panel of f.List rows (fewer when there are
-// fewer options) with one button per option. The selected option is marked
-// with "> ". A click on another option selects it; a click on the selected
-// one changes nothing.
-func (p *Panel) listField(ctx context, f toolshell.Field, st *state, set func(string, json.RawMessage)) {
+// valueText is a control's value as text: a string as is, an enum as its
+// option's label, anything else as JSON.
+func valueText(c toolshell.Control) string {
+	if c.Kind == toolshell.KindEnum {
+		if i := c.Index(); i >= 0 {
+			return optionLabels(c.Options)[i]
+		}
+	}
+	var s string
+	if json.Unmarshal(c.Value, &s) == nil {
+		return s
+	}
+	return string(c.Value)
+}
+
+// optionLabels are the labels of options, the ID where one has none.
+func optionLabels(opts []toolshell.Option) []string {
+	out := make([]string, len(opts))
+	for i, o := range opts {
+		out[i] = o.Label
+		if o.Label == "" {
+			out[i] = o.ID
+		}
+	}
+	return out
+}
+
+// collectionField draws a collection as a full-width list: the label on its
+// own line, then a scrollable panel of up to listRows rows, one button per
+// item with a checkbox per boolean item field after it. The selected item is
+// marked with "> ". A click on another item selects it; a click on the
+// selected one clears the selection (a tool that always has one keeps it).
+// Under the list are the item commands of the selected item, [MoveCommand]
+// as Up and Down.
+func (p *Panel) collectionField(ctx context, c toolshell.Control, st *state, set func(string, json.RawMessage), invoke func(string, json.RawMessage)) {
+	var bools []toolshell.Control
+	for _, f := range c.ItemFields {
+		if f.Kind == toolshell.KindBoolean && !f.Hidden {
+			bools = append(bools, f)
+		}
+	}
+	widths := []int{-1}
+	for range bools {
+		widths = append(widths, checkWidth)
+	}
 	ctx.SetGridLayout([]int{-1}, nil)
-	ctx.Text(f.Label)
-	ctx.SetGridLayout([]int{-1}, []int{min(f.List, len(f.Options)) * listRowHeight})
+	ctx.Text(c.Label)
+	ctx.SetGridLayout([]int{-1}, []int{max(1, min(listRows, len(c.Items))) * listRowHeight})
 	ctx.Panel(func(debugui.ContainerLayout) {
-		ctx.SetGridLayout([]int{-1}, nil)
-		for i, opt := range f.Options {
+		ctx.SetGridLayout(widths, nil)
+		for _, it := range c.Items {
 			mark := "  "
-			if i == st.idx {
+			if it.ID == st.text {
 				mark = "> "
 			}
-			ctx.IDScope(strconv.Itoa(i), func() {
-				ctx.Button(mark + opt).On(func() {
-					if i == st.idx {
-						return
+			ctx.IDScope(it.ID, func() {
+				ctx.Button(mark + it.Label).On(func() {
+					sel := it.ID
+					if it.ID == st.text {
+						sel = ""
 					}
-					st.idx = i
-					set(f.ID, mustMarshal(i))
+					st.text = sel
+					set(c.ID, mustMarshal(sel))
 				})
+				for _, f := range bools {
+					on := false
+					_ = json.Unmarshal(it.Values[f.ID], &on)
+					ctx.IDScope(f.ID, func() {
+						ctx.Checkbox(&on, "").On(func() {
+							set(c.ID, mustMarshal(toolshell.ItemValue{Item: it.ID, Field: f.ID, Value: mustMarshal(on)}))
+						})
+					})
+				}
 			})
 		}
 	})
+	if st.text == "" || len(c.ItemCommands) == 0 {
+		return
+	}
+	pos := slices.IndexFunc(c.Items, func(it toolshell.Item) bool { return it.ID == st.text })
+	ctx.SetGridLayout([]int{-1, -1}, nil)
+	for _, cmd := range c.ItemCommands {
+		command := c.ID + "." + cmd.ID
+		if cmd.ID != toolshell.MoveCommand {
+			ctx.Button(cmd.Label).On(func() { invoke(command, mustMarshal(toolshell.ItemArgs{Item: st.text})) })
+			continue
+		}
+		for _, mv := range []struct {
+			label string
+			to    int
+		}{{"Up", pos - 1}, {"Down", pos + 1}} {
+			if mv.to >= 0 && mv.to < len(c.Items) {
+				ctx.Button(mv.label).On(func() { invoke(command, mustMarshal(toolshell.ItemArgs{Item: st.text, To: mv.to})) })
+			}
+		}
+	}
 }
 
 // rangeField draws the low and high of a range on one row. Dragging one end
 // past the other pushes the other end along, so the pair never crosses.
-func (p *Panel) rangeField(ctx context, f toolshell.Field, st *state, set func(string, json.RawMessage)) {
+func (p *Panel) rangeField(ctx context, f toolshell.Control, st *state, set func(string, json.RawMessage)) {
 	step := 1.0
 	if f.Step != nil {
 		step = *f.Step
@@ -369,7 +486,7 @@ func (p *Panel) rangeField(ctx context, f toolshell.Field, st *state, set func(s
 
 // slider returns the handler of a number field: a slider when both bounds
 // are set, a number field otherwise.
-func slider(ctx context, f toolshell.Field, v *float64, step float64) debugui.EventHandler {
+func slider(ctx context, f toolshell.Control, v *float64, step float64) debugui.EventHandler {
 	if f.Min != nil && f.Max != nil {
 		return ctx.SliderF(v, *f.Min, *f.Max, step, f.Digits)
 	}
@@ -378,7 +495,7 @@ func slider(ctx context, f toolshell.Field, v *float64, step float64) debugui.Ev
 
 // bound keeps v inside the bounds of f that are set: a number field with
 // only Min (dragged or typed) must not go below it.
-func bound(f toolshell.Field, v float64) float64 {
+func bound(f toolshell.Control, v float64) float64 {
 	if f.Min != nil {
 		v = max(v, *f.Min)
 	}
@@ -388,42 +505,39 @@ func bound(f toolshell.Field, v float64) float64 {
 	return v
 }
 
-// stateOf returns the editing state of f, refreshed from the panel when the
+// stateOf returns the editing state of c, refreshed from the state when the
 // tool's value changed since the last tick (so typing is not overwritten).
-func (p *Panel) stateOf(f toolshell.Field) *state {
-	st := p.fields[f.ID]
+func (p *Panel) stateOf(c toolshell.Control) *state {
+	st := p.fields[c.ID]
 	if st == nil {
 		st = &state{}
-		p.fields[f.ID] = st
+		p.fields[c.ID] = st
 	}
-	if string(st.seen) != string(f.Value) {
-		st.seen = f.Value
-		switch f.Widget {
-		case toolshell.WidgetNumber:
-			_ = json.Unmarshal(f.Value, &st.num)
-		case toolshell.WidgetCheckbox:
-			_ = json.Unmarshal(f.Value, &st.on)
-		case toolshell.WidgetDropdown:
-			_ = json.Unmarshal(f.Value, &st.idx)
-		case toolshell.WidgetText:
-			_ = json.Unmarshal(f.Value, &st.text)
-		case toolshell.WidgetRange:
+	if string(st.seen) != string(c.Value) {
+		st.seen = c.Value
+		switch c.Kind {
+		case toolshell.KindNumber:
+			_ = json.Unmarshal(c.Value, &st.num)
+		case toolshell.KindBoolean:
+			_ = json.Unmarshal(c.Value, &st.on)
+		case toolshell.KindEnum:
+			st.idx = max(c.Index(), 0)
+		case toolshell.KindText, toolshell.KindCollection:
+			_ = json.Unmarshal(c.Value, &st.text)
+		case toolshell.KindRange:
 			var v []float64
-			if json.Unmarshal(f.Value, &v) == nil && len(v) == 2 {
+			if json.Unmarshal(c.Value, &v) == nil && len(v) == 2 {
 				st.rng = [2]float64{v[0], v[1]}
 			}
-		case toolshell.WidgetColor:
+		case toolshell.KindColor:
 			var v string
-			_ = json.Unmarshal(f.Value, &v)
-			c, _ := parseHex(v) // a bad value is transparent black
-			st.pick.load(c)
-		case toolshell.WidgetAsset:
+			_ = json.Unmarshal(c.Value, &v)
+			col, _ := parseHex(v) // a bad value is transparent black
+			st.pick.load(col)
+		case toolshell.KindAsset:
 			var v string
-			_ = json.Unmarshal(f.Value, &v)
-			st.idx = 0
-			if i := slices.Index(f.Options, v); i >= 0 {
-				st.idx = i + 1
-			}
+			_ = json.Unmarshal(c.Value, &v)
+			st.idx = slices.IndexFunc(c.Options, func(o toolshell.Option) bool { return o.ID == v }) + 1
 		}
 	}
 	return st

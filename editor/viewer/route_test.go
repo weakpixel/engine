@@ -1,6 +1,7 @@
 package viewer
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -91,7 +92,7 @@ func TestRoutePreviews(t *testing.T) {
 	if n := s.sprites(); n != 1 {
 		t.Errorf("sprites with the export = %d, want its one", n)
 	}
-	if f, ok := s.v.Panel().Find("clip.sel"); !ok || !strings.Contains(strings.Join(f.Options, ","), "idle") {
+	if f, ok := s.v.State().Find("anim.clip"); !ok || !slices.ContainsFunc(f.Items, func(it toolshell.Item) bool { return it.ID == "idle" }) {
 		t.Errorf("the export's panel has no idle clip: %+v", f)
 	}
 

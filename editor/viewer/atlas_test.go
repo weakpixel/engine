@@ -45,7 +45,7 @@ func open(t *testing.T, files fstest.MapFS, key string) (*game.Engine, *Viewer, 
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Panel().Check(); err != nil {
+	if err := v.State().Check(); err != nil {
 		t.Fatalf("panel: %v", err)
 	}
 	return e, v, src
@@ -120,7 +120,7 @@ func TestAtlasWithoutImageFails(t *testing.T) {
 		t.Fatal(err) // the error is shown in the panel, it does not stop the tool
 	}
 	v.Update(sh) // and the tool keeps working without an atlas
-	if err := v.Panel().Check(); err != nil {
+	if err := v.State().Check(); err != nil {
 		t.Errorf("panel after a failed open: %v", err)
 	}
 }

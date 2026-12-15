@@ -1,7 +1,9 @@
 package toolshell
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,8 +21,13 @@ func TestProtocolReady(t *testing.T) {
 	if m["type"] != "ready" || m["version"] != float64(hostlink.Version) || m["tool"] != "counter" || m["path"] != "doc.json" || m["document"] != true {
 		t.Errorf("ready = %v", m)
 	}
-	if p, _ := m["panel"].(map[string]any); p["title"] != "Counter" {
-		t.Errorf("ready panel = %v", m["panel"])
+	if p, _ := m["state"].(map[string]any); p["title"] != "Counter" {
+		t.Errorf("ready state = %v", m["state"])
+	}
+	caps, _ := m["capabilities"].([]any)
+	want := []any{"screenshot.capture", "view.background", "view.fit", "view.grid", "view.zoom-one"}
+	if !slices.Equal(caps, want) {
+		t.Errorf("capabilities = %v, want %v", caps, want)
 	}
 }
 
@@ -32,21 +39,21 @@ func TestProtocolSetAnswersAtOnce(t *testing.T) {
 	f.send(`{"type":"set","id":"n","value":5}`)
 	f.tick(time.Millisecond) // well inside the throttle window
 	got := tr.types()
-	if !slices.Equal(got, []string{"edit", "panel"}) {
-		t.Fatalf("messages = %v, want edit then panel", got)
+	if !slices.Equal(got, []string{"edit", "state"}) {
+		t.Fatalf("messages = %v, want edit then state", got)
 	}
 	// A set that changes nothing is still answered, so an input shows the
 	// value the tool accepted.
 	f.send(`{"type":"set","id":"n","value":5}`)
 	f.tick(time.Millisecond)
-	if got := tr.types(); !slices.Contains(got, "panel") {
-		t.Errorf("messages after an unchanged set = %v, want a panel", got)
+	if got := tr.types(); !slices.Contains(got, "state") {
+		t.Errorf("messages after an unchanged set = %v, want a state", got)
 	}
-	// A set the tool rejects reports an error.
-	f.send(`{"type":"set","id":"bad","value":1}`)
+	// A set the shell rejects reports an error and the unchanged state.
+	f.send(`{"type":"set","id":"go","value":1}`)
 	f.tick(time.Millisecond)
-	if got := tr.types(); !slices.Equal(got, []string{"error", "panel"}) {
-		t.Errorf("messages after a failed set = %v, want error then panel", got)
+	if got := tr.types(); !slices.Equal(got, []string{"error", "state"}) {
+		t.Errorf("messages after a failed set = %v, want error then state", got)
 	}
 }
 
@@ -62,18 +69,18 @@ func TestProtocolReadoutIsThrottled(t *testing.T) {
 	}
 	f.tool.readout = "2, 2"
 	f.tick(100 * time.Millisecond)
-	if got := tr.types(); !slices.Equal(got, []string{"panel"}) {
-		t.Errorf("a readout change after the throttle sent %v, want one panel", got)
+	if got := tr.types(); !slices.Equal(got, []string{"state"}) {
+		t.Errorf("a readout change after the throttle sent %v, want one state", got)
 	}
 	// A structural change (a value) is not throttled.
 	f.tool.n = 9
 	f.tick(time.Millisecond)
-	if got := tr.types(); !slices.Equal(got, []string{"panel"}) {
-		t.Errorf("a value change sent %v, want one panel at once", got)
+	if got := tr.types(); !slices.Equal(got, []string{"state"}) {
+		t.Errorf("a value change sent %v, want one state at once", got)
 	}
 	f.tick(time.Millisecond)
 	if got := tr.types(); len(got) != 0 {
-		t.Errorf("an unchanged panel sent %v", got)
+		t.Errorf("an unchanged state sent %v", got)
 	}
 }
 
@@ -115,11 +122,27 @@ func TestProtocolErrors(t *testing.T) {
 	f := newFixture(t, Config{Transport: tr})
 	f.tick(time.Millisecond)
 	tr.types()
-	f.send(`{"type":"nope"}`)
 	f.send(`not json`)
 	f.tick(time.Millisecond)
-	if got := tr.types(); !slices.Equal(got, []string{"error", "error", "panel"}) {
-		t.Errorf("messages = %v, want two errors and the panel with the status", got)
+	if got := tr.types(); !slices.Equal(got, []string{"error", "state"}) {
+		t.Errorf("messages = %v, want the error and the state with the status", got)
+	}
+}
+
+// A newer host's message type and fields are ignored.
+func TestProtocolIgnoresUnknown(t *testing.T) {
+	tr := &fakeTransport{}
+	f := newFixture(t, Config{Transport: tr})
+	f.tick(time.Millisecond)
+	tr.types()
+	f.send(`{"type":"nope","x":1}`)
+	f.send(`{"type":"set","id":"n","value":2,"since":"later"}`)
+	f.tick(time.Millisecond)
+	if got := tr.types(); slices.Contains(got, "error") {
+		t.Errorf("messages = %v, want no error", got)
+	}
+	if f.tool.n != 2 {
+		t.Errorf("n = %v, want the set with an unknown field applied", f.tool.n)
 	}
 }
 
@@ -137,5 +160,150 @@ func TestProtocolOpenRejectedForDocumentTool(t *testing.T) {
 	}
 	if f.s.Key() != "doc.json" {
 		t.Errorf("key = %q, want doc.json kept", f.s.Key())
+	}
+}
+
+// results returns the result messages sent since the last call and forgets
+// every message.
+func (t *fakeTransport) results() []map[string]any {
+	var out []map[string]any
+	for _, m := range t.msgs {
+		if m["type"] == "result" {
+			out = append(out, m)
+		}
+	}
+	t.msgs = nil
+	return out
+}
+
+func TestProtocolInvoke(t *testing.T) {
+	tests := []struct {
+		name   string
+		msg    string
+		status string
+		code   string
+		errSub string
+		calls  string
+	}{
+		{"action", `{"type":"invoke","id":"r1","command":"go","arguments":null}`, "succeeded", "", "", "go()"},
+		{"tool failure", `{"type":"invoke","id":"r1","command":"bad"}`, "failed", "", "counter: bad", "bad()"},
+		{"unknown command", `{"type":"invoke","id":"r1","command":"playback.loop"}`, "failed", "unknown-command", "toolshell: unknown command playback.loop", ""},
+		{"disabled action", `{"type":"invoke","id":"r1","command":"off"}`, "failed", "", "toolshell: off is disabled", ""},
+		{"not an action", `{"type":"invoke","id":"r1","command":"n"}`, "failed", "", "toolshell: n is a number, not an action", ""},
+		{"view action", `{"type":"invoke","id":"r1","command":"view.fit"}`, "succeeded", "", "", ""},
+		{"item command", `{"type":"invoke","id":"r1","command":"items.delete","arguments":{"item":"y"}}`, "succeeded", "", "", "items.delete()"},
+		{"item command of no item", `{"type":"invoke","id":"r1","command":"items.delete","arguments":{"item":"z"}}`, "failed", "", `no item "z"`, ""},
+		{"move outside the items", `{"type":"invoke","id":"r1","command":"items.move","arguments":{"item":"x","to":2}}`, "failed", "", "position 2 is outside the 2 items", ""},
+		{"item command not offered", `{"type":"invoke","id":"r1","command":"items.rename","arguments":{"item":"x"}}`, "failed", "unknown-command", "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tr := &fakeTransport{}
+			f := newFixture(t, Config{Transport: tr})
+			f.tick(time.Millisecond)
+			tr.types()
+			f.send(tt.msg)
+			f.tick(time.Millisecond)
+			got := tr.results()
+			if len(got) != 1 {
+				t.Fatalf("results = %v, want one", got)
+			}
+			r := got[0]
+			if r["id"] != "r1" || r["status"] != tt.status {
+				t.Errorf("result = %v, want status %s", r, tt.status)
+			}
+			if code, _ := r["code"].(string); code != tt.code {
+				t.Errorf("code = %q, want %q", code, tt.code)
+			}
+			if e, _ := r["error"].(string); !strings.Contains(e, tt.errSub) || (tt.errSub == "" && tt.status == "succeeded" && e != "") {
+				t.Errorf("error = %q, want %q", e, tt.errSub)
+			}
+			if got := strings.Join(f.tool.sets, ","); got != tt.calls {
+				t.Errorf("tool calls = %q, want %q", got, tt.calls)
+			}
+		})
+	}
+}
+
+func TestProtocolSetValidates(t *testing.T) {
+	tests := []struct {
+		name  string
+		msg   string
+		err   string
+		calls string
+	}{
+		{"unknown control", `{"type":"set","id":"nope","value":1}`, "toolshell: nope: unknown control", ""},
+		{"readout", `{"type":"set","id":"pos","value":"x"}`, "toolshell: pos: read-only", ""},
+		{"below the minimum", `{"type":"set","id":"view.cell","value":-3}`, "toolshell: view.cell: -3 is below the minimum 1", ""},
+		{"select an item", `{"type":"set","id":"items","value":"y"}`, "", `items="y"`},
+		{"select no item", `{"type":"set","id":"items","value":""}`, "", `items=""`},
+		{"select a missing item", `{"type":"set","id":"items","value":"z"}`, `toolshell: items: no item "z"`, ""},
+		{"item value", `{"type":"set","id":"items","value":{"item":"x","field":"on","value":true}}`, "", `items={"item":"x","field":"on","value":true}`},
+		{"item value of no field", `{"type":"set","id":"items","value":{"item":"x","field":"off","value":true}}`, `no item field "off"`, ""},
+		{"item value of the wrong kind", `{"type":"set","id":"items","value":{"item":"x","field":"on","value":3}}`, "is not a boolean", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tr := &fakeTransport{}
+			f := newFixture(t, Config{Transport: tr})
+			f.tick(time.Millisecond)
+			tr.types()
+			f.send(tt.msg)
+			f.tick(time.Millisecond)
+			var errs []string
+			for _, m := range tr.msgs {
+				if m["type"] == "error" {
+					errs = append(errs, m["message"].(string))
+				}
+			}
+			if tt.err == "" && len(errs) > 0 || tt.err != "" && (len(errs) != 1 || !strings.Contains(errs[0], tt.err)) {
+				t.Errorf("errors = %q, want %q", errs, tt.err)
+			}
+			if got := strings.Join(f.tool.sets, ","); got != tt.calls {
+				t.Errorf("tool calls = %q, want %q", got, tt.calls)
+			}
+		})
+	}
+}
+
+// Initial values are applied before ready, in key order through set
+// validation; a bad one is reported and skipped.
+func TestProtocolInitialValues(t *testing.T) {
+	tr := &fakeTransport{}
+	f := newFixture(t, Config{Transport: tr, Initial: map[string]json.RawMessage{
+		"view.grid":       json.RawMessage(`false`),
+		"view.cell":       json.RawMessage(`32`),
+		"view.background": json.RawMessage(`"light"`),
+		"view.wireframe":  json.RawMessage(`true`),
+		"view.fit":        json.RawMessage(`null`),
+		"n":               json.RawMessage(`5`),
+	}})
+	f.tick(time.Millisecond)
+	var errs []string
+	var ready map[string]any
+	for _, m := range tr.msgs {
+		switch m["type"] {
+		case "error":
+			errs = append(errs, m["message"].(string))
+		case "ready":
+			ready = m
+		}
+	}
+	want := []string{
+		"toolshell: initial value view.fit: an action is invoked, not set",
+		"toolshell: initial value view.wireframe: unknown control",
+	}
+	if !slices.Equal(errs, want) {
+		t.Errorf("errors = %q, want %q", errs, want)
+	}
+	if ready == nil {
+		t.Fatal("no ready")
+	}
+	if g := f.s.Grid(); g.On || g.Cell != 32 || f.s.bg != 3 || f.tool.n != 5 {
+		t.Errorf("grid %+v, background %d, n %v; want the initial values", g, f.s.bg, f.tool.n)
+	}
+	data, _ := json.Marshal(ready["state"])
+	if !strings.Contains(string(data), `"unit":"px","value":32`) || strings.Contains(string(data), "initial value") {
+		t.Errorf("ready state does not carry the initial cell, or shows a skipped value in its status: %s", data)
 	}
 }

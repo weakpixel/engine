@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/color"
+	"strconv"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -17,15 +18,12 @@ var (
 	colSelected = color.RGBA{R: 255, G: 230, B: 60, A: 255}
 )
 
-// FrameRows is the rows the frame list shows before it scrolls.
-const FrameRows = 8
-
 // Frames is the frames over a texture as a tool shows them: every frame
 // outlined and labelled, the one under the mouse and the selected one
-// highlighted, and a left section with the label mode and a list to pick a
-// frame from. Its widget ids are Prefix + ".labels" and Prefix + ".frame".
+// highlighted, and a group with the label mode and a collection to pick a
+// frame from. Its control ids are Prefix + ".labels" and Prefix + ".frame".
 type Frames struct {
-	// Prefix starts the ids of the widgets ("atlas", "sheet").
+	// Prefix starts the ids of the controls ("atlas", "sheet").
 	Prefix string
 	// List is the frames in file order.
 	List []Frame
@@ -42,7 +40,7 @@ type Frames struct {
 	labels   Labels
 }
 
-// NewFrames returns frames with the widget id prefix and nothing hovered or
+// NewFrames returns frames with the control id prefix and nothing hovered or
 // selected.
 func NewFrames(prefix string) Frames { return Frames{Prefix: prefix, Hover: -1, Sel: -1} }
 
@@ -119,42 +117,64 @@ func (f *Frames) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 	}
 }
 
-// Section is the left section to pick frames from: the label mode and the
-// list of frames, "(none)" first (index 0 clears the selection).
-func (f *Frames) Section() toolshell.Section {
-	options := make([]string, 0, len(f.List)+1)
-	options = append(options, "(none)")
-	for _, fr := range f.List {
-		if fr.Name == "" {
-			options = append(options, fmt.Sprint(fr.Index))
-		} else {
-			options = append(options, fmt.Sprintf("%d %s", fr.Index, fr.Name))
+// Section is the group to pick frames from: the label mode and the frames
+// as a selection-only collection. An item's ID is the frame's position in
+// List; "" selects none.
+func (f *Frames) Section() toolshell.Group {
+	items := make([]toolshell.Item, len(f.List))
+	for i, fr := range f.List {
+		label := strconv.Itoa(fr.Index)
+		if fr.Name != "" {
+			label += " " + fr.Name
 		}
+		items[i] = toolshell.Item{ID: strconv.Itoa(i), Label: label}
 	}
-	return toolshell.Section{ID: "frames", Label: "Frames", Side: toolshell.SideLeft, Fields: []toolshell.Field{
-		toolshell.Dropdown(f.Prefix+".labels", "Labels", int(f.Mode), LabelModeNames...),
-		toolshell.Dropdown(f.Prefix+".frame", "Frame", f.Sel+1, options...).AsList(FrameRows),
+	sel := ""
+	if f.Sel >= 0 && f.Sel < len(f.List) {
+		sel = strconv.Itoa(f.Sel)
+	}
+	return toolshell.Group{ID: "frames", Label: "Frames", Controls: []toolshell.Control{
+		toolshell.Enum(f.Prefix+".labels", "Labels", int(f.Mode), LabelModeNames...),
+		toolshell.Collection(f.Prefix+".frame", "Frame", sel, items),
 	}}
 }
 
-// Set applies a widget of the section; ok is false for any other id.
+// Set applies a control of the section; ok is false for any other id. The
+// label mode arrives as its option index, the frame as an item ID.
 func (f *Frames) Set(id string, val json.RawMessage) (ok bool, err error) {
-	var i int
 	switch id {
 	case f.Prefix + ".labels":
+		var i int
 		if err := json.Unmarshal(val, &i); err != nil || i < 0 || i >= len(LabelModeNames) {
 			return true, fmt.Errorf("%s: bad label mode %s", f.Prefix, val)
 		}
 		f.Mode = LabelMode(i)
 	case f.Prefix + ".frame":
-		// The same selection as a click on the frame; 0 is "(none)". Unlike a
-		// click, choosing the selected frame again does not clear it.
-		if err := json.Unmarshal(val, &i); err != nil || i < 0 || i > len(f.List) {
-			return true, fmt.Errorf("%s: bad frame %s", f.Prefix, val)
+		// The same selection as a click on the frame. Unlike a click,
+		// choosing the selected frame again does not clear it.
+		sel, err := f.frameID(val)
+		if err != nil {
+			return true, err
 		}
-		f.Sel = i - 1
+		f.Sel = sel
 	default:
 		return false, nil
 	}
 	return true, nil
+}
+
+// frameID parses a frame item ID into a position in List, -1 for "".
+func (f *Frames) frameID(val json.RawMessage) (int, error) {
+	var id string
+	if err := json.Unmarshal(val, &id); err != nil {
+		return 0, fmt.Errorf("%s: bad frame %s", f.Prefix, val)
+	}
+	if id == "" {
+		return -1, nil
+	}
+	i, err := strconv.Atoi(id)
+	if err != nil || i < 0 || i >= len(f.List) || strconv.Itoa(i) != id {
+		return 0, fmt.Errorf("%s: no frame %q", f.Prefix, id)
+	}
+	return i, nil
 }

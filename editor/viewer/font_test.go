@@ -38,7 +38,7 @@ func TestFontViewShowsUsedSizesAndAnExtra(t *testing.T) {
 	files := fontFiles()
 	e, v, _ := open(t, files, "fonts/ui.ttf")
 	for _, id := range []string{"font.size.9.5", "font.size.16", "font.size.24"} {
-		if _, ok := v.Panel().Find(id); !ok {
+		if _, ok := v.State().Find(id); !ok {
 			t.Errorf("no row %s", id)
 		}
 	}
@@ -49,7 +49,7 @@ func TestFontViewShowsUsedSizesAndAnExtra(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Update()
-	if _, ok := v.Panel().Find("font.size.40"); !ok {
+	if _, ok := v.State().Find("font.size.40"); !ok {
 		t.Error("the extra size 40 has no row")
 	}
 	if err := v.Set("font.sample", []byte(`"Hello"`)); err != nil {
@@ -68,7 +68,7 @@ func TestFontViewShowsUsedSizesAndAnExtra(t *testing.T) {
 func TestFontViewDefaultSizes(t *testing.T) {
 	_, v, _ := open(t, fstest.MapFS{"ui.ttf": {Data: goregular.TTF}}, "ui.ttf")
 	for _, id := range []string{"font.size.12", "font.size.16", "font.size.24", "font.size.32"} {
-		if _, ok := v.Panel().Find(id); !ok {
+		if _, ok := v.State().Find(id); !ok {
 			t.Errorf("no default row %s", id)
 		}
 	}
