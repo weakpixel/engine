@@ -3,9 +3,15 @@
 package main
 
 import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/editor"
+	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
@@ -19,7 +25,11 @@ func TestHostDoesNotStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := hostGame(l, headless)
+	src, err := os.ReadFile(l.GameFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := hostGame(l.GameFile, src, func() (fs.FS, error) { return os.DirFS(l.Assets), nil }, headless)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,5 +57,79 @@ func TestHostDoesNotStart(t *testing.T) {
 	// level loader would spawn the first level a second time).
 	if n != 1 || x < 3 {
 		t.Errorf("%d entities, hero at x=%v; want one hero that walked", n, x)
+	}
+}
+
+// recorder is a bridge transport that keeps the messages the game sends.
+type recorder struct{ msgs []string }
+
+func (r *recorder) Send(b []byte) { r.msgs = append(r.msgs, string(b)) }
+
+// TestLoadHostGame checks the browser path: the game comes from text, and a
+// text that does not load names the file and position of every problem.
+func TestLoadHostGame(t *testing.T) {
+	good, err := os.ReadFile(filepath.Join("..", "..", "scriptgame", "testdata", "game", "game.gs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		text string
+		want string // substring of the error; "" for none
+	}{
+		{"good", string(good), ""},
+		{"empty", "", "passed no game.gs"},
+		{"syntax", "package main\n\nfunc main() {\n\tx := \n}\n", "game.gs:"},
+		{"no main", "package main\n", "needs a func main"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := loadHostGame(tt.text)
+			switch {
+			case tt.want == "" && err != nil:
+				t.Fatalf("error: %v", err)
+			case tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)):
+				t.Fatalf("error = %v, want one with %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestFailedPageReportsErrors checks that a game.gs that fails to load shows
+// no game and sends each of its errors to the host after "ready".
+func TestFailedPageReportsErrors(t *testing.T) {
+	_, err := loadHostGame("package main\n\nfunc main() {\n\tx := \n\ty := +\n}\n")
+	if err == nil {
+		t.Fatal("a broken game.gs loaded")
+	}
+	rec := &recorder{}
+	var b *bridge.Bridge
+	g, page := failedPage(host.Page{Headless: true, Connect: func(cfg editor.Config) (*bridge.Bridge, bool) {
+		b = bridge.New(cfg, rec)
+		return b, true
+	}}, err)
+	e, s, buildErr := host.Build(g, page)
+	if buildErr != nil {
+		t.Fatal(buildErr)
+	}
+	defer e.Close()
+	if s.Level() != nil {
+		t.Error("a failed game.gs opened a level")
+	}
+	gametest.Step(t, e, 3)
+	ready, errs := -1, 0
+	for i, m := range rec.msgs {
+		switch {
+		case strings.Contains(m, `"type":"ready"`):
+			ready = i
+		case strings.Contains(m, `"type":"error"`) && strings.Contains(m, "game.gs:"):
+			errs++
+			if ready < 0 {
+				t.Errorf("error %q before ready", m)
+			}
+		}
+	}
+	if ready < 0 || errs == 0 {
+		t.Errorf("ready at %d, %d errors in %q", ready, errs, rec.msgs)
 	}
 }

@@ -3,30 +3,31 @@
 package main
 
 import (
+	"errors"
 	"io/fs"
-	"os"
 
+	"github.com/weakpixel/engine/editor"
+	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/script"
 	"github.com/weakpixel/engine/scriptgame"
 )
 
-// hostGame loads game.gs and describes the game to the level editor host:
-// the engine config from the description, and Setup (the script systems,
-// behaviors and scenes) without Start, because the editor opens the level
-// itself. tune, when not nil, changes the engine config (tests).
-func hostGame(l layout, tune func(game.Config) game.Config) (host.Game, error) {
-	src, err := os.ReadFile(l.GameFile)
-	if err != nil {
-		return host.Game{}, err
-	}
-	g, err := scriptgame.Load(l.GameFile, src)
+// hostGame loads the script text of the game named name (its positions use
+// the name) and describes the game to the level editor host: the engine
+// config from the description, and Setup (the script systems, behaviors and
+// scenes) without Start, because the editor opens the level itself. assets
+// returns the game's own asset files (nil for none: a browser page serves
+// them). tune, when not nil, changes the engine config (tests). Native and
+// browser mains share it.
+func hostGame(name string, src []byte, assets func() (fs.FS, error), tune func(game.Config) game.Config) (host.Game, error) {
+	g, err := scriptgame.Load(name, src)
 	if err != nil {
 		return host.Game{}, err
 	}
 	return host.Game{
-		FS:    func() (fs.FS, error) { return os.DirFS(l.Assets), nil },
+		FS:    assets,
 		Level: g.FirstLevel(),
 		Config: func(fsys fs.FS) (game.Config, error) {
 			var cfg game.Config
@@ -37,4 +38,47 @@ func hostGame(l layout, tune func(game.Config) game.Config) (host.Game, error) {
 		},
 		Setup: func(e *game.Engine) { g.Setup(e, script.Config{}) },
 	}, nil
+}
+
+// loadHostGame is hostGame for the text a host page passes: no text is an
+// error, since there is no game to edit.
+func loadHostGame(text string) (host.Game, error) {
+	if text == "" {
+		return host.Game{}, errors.New("game.gs: the host page passed no game.gs text")
+	}
+	return hostGame("game.gs", []byte(text), nil, nil)
+}
+
+// failedPage returns the page that shows no game for a game.gs whose load
+// failed with err: p connects to the host as usual and reports every error
+// of err (one message each, with its position) right after "ready". The game
+// it runs is an empty one, so the host stays connected and the Problems of
+// the host stay current until the next page.
+func failedPage(p host.Page, err error) (host.Game, host.Page) {
+	connect := p.Connect
+	p.Connect = func(cfg editor.Config) (*bridge.Bridge, bool) {
+		if connect == nil {
+			return nil, false
+		}
+		b, ok := connect(cfg)
+		if ok {
+			for _, e := range splitErrors(err) {
+				b.ReportError(e)
+			}
+		}
+		return b, ok
+	}
+	p.Path = ""
+	return host.Game{
+		NoBackdrop: true,
+		Config:     func(fs.FS) (game.Config, error) { return game.Config{}, nil },
+	}, p
+}
+
+// splitErrors returns the errors that err joins, or err alone.
+func splitErrors(err error) []error {
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		return j.Unwrap()
+	}
+	return []error{err}
 }

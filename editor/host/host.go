@@ -119,6 +119,12 @@ type Page struct {
 	// whose component stays data only) are logged and sent to the host as
 	// "error" messages.
 	GOD []string
+	// GameScript is the text of the project's game.gs, "" for none. A
+	// script game's editor build (tools/wpix-runtime, tags editor) builds
+	// its [Game] from it; the host itself does not read it. Like Files and
+	// GOD it is a page field, not a message, so the protocol version does
+	// not change.
+	GameScript string
 	// Files are the asset keys of the files under AssetBase. The host page
 	// lists them because HTTP cannot list directories.
 	Files []string
@@ -141,13 +147,14 @@ type Page struct {
 func PageFromHost() Page {
 	base, _ := hostlink.AssetBase()
 	return Page{
-		Stage:     Stage(hostlink.Stage()),
-		Path:      hostlink.Path(),
-		Files:     hostlink.Files(),
-		GOD:       hostlink.GOD(),
-		AssetBase: base,
-		Headless:  hostlink.Headless(),
-		Connect:   bridge.ConnectHost,
+		Stage:      Stage(hostlink.Stage()),
+		Path:       hostlink.Path(),
+		Files:      hostlink.Files(),
+		GOD:        hostlink.GOD(),
+		GameScript: hostlink.GameScript(),
+		AssetBase:  base,
+		Headless:   hostlink.Headless(),
+		Connect:    bridge.ConnectHost,
 	}
 }
 

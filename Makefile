@@ -80,6 +80,7 @@ wasm: wasm-build wasm-test
 wasm-build:
 	GOOS=js GOARCH=wasm go build ./...
 	GOOS=js GOARCH=wasm go build -tags editor -o build/editor-testgame.wasm ./tools/wpix-editor/testdata/game
+	GOOS=js GOARCH=wasm go build -tags editor -o build/editor-level.wasm ./tools/wpix-runtime
 
 # Runs the tests that work without a browser under js/wasm (needs Node; slow,
 # so not part of all).
@@ -87,4 +88,4 @@ wasm-build:
 wasm-test:
 	@command -v node >/dev/null || { echo "wasm-test: node not found, skipped"; exit 0; }
 	$(WASM_ENV) go test ./god/...
-	$(WASM_ENV) go test ./asset/library/... ./anim/animfile ./tiled ./input ./gfx ./sound ./tween
+	$(WASM_ENV) go test ./asset/library/... ./anim/animfile ./tiled ./input ./gfx ./sound ./tween ./editor/hostlink
