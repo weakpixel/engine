@@ -14,14 +14,17 @@
 #                        build it on a machine of that os and arch; darwin and windows
 #                        cross-compile.
 #   web                  wpix-runtime_web.zip: wpix-runtime.wasm, wasm_exec.js, index.html.
+#   editor               wpix-editor_level.zip (the level editor of script games) and
+#                        wpix-editor_tools.zip (the tool editors): each game.wasm and
+#                        wasm_exec.js, built for js/wasm by release.BuildEditorFiles.
 #   checksums            checksums.txt, the SHA-256 of every file in <outdir>, in the
 #                        format of sha256sum. Run it last.
 #
-# Without parts it builds wpix, web and the runtime of this machine, then checksums.
+# Without parts it builds wpix, web, editor and the runtime of this machine, then checksums.
 set -eu
 
 if [ $# -lt 2 ]; then
-	echo "usage: build.sh <version> <outdir> [wpix|runtime_<os>_<arch>|web|checksums ...]" >&2
+	echo "usage: build.sh <version> <outdir> [wpix|runtime_<os>_<arch>|web|editor|checksums ...]" >&2
 	exit 2
 fi
 version=$1
@@ -40,7 +43,7 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 cd "$root"
 
-ldflags="-s -w -X github.com/weakpixel/engine/tools/internal/release.Version=$version"
+ldflags="-s -w -X github.com/weakpixel/engine/release.Version=$version"
 targets="linux_amd64 linux_arm64 darwin_amd64 darwin_arm64 windows_amd64 windows_arm64"
 
 # exe_suffix prints ".exe" for a windows target.
@@ -117,6 +120,15 @@ build_web() {
 	make_zip "$out/wpix-runtime_web.zip" "$tmp"
 }
 
+build_editor() {
+	echo "build wpix-editor_level.zip and wpix-editor_tools.zip"
+	tmp=$(mktemp -d)
+	trap 'rm -rf "$tmp"' EXIT
+	go run ./tools/release/editor-files "$tmp/level" "$tmp/tools"
+	make_zip "$out/wpix-editor_level.zip" "$tmp/level"
+	make_zip "$out/wpix-editor_tools.zip" "$tmp/tools"
+}
+
 build_checksums() {
 	echo "write checksums.txt"
 	(
@@ -132,12 +144,13 @@ build_checksums() {
 }
 
 if [ $# -eq 0 ]; then
-	set -- wpix web "runtime_$(go env GOOS)_$(go env GOARCH)" checksums
+	set -- wpix web editor "runtime_$(go env GOOS)_$(go env GOARCH)" checksums
 fi
 for part in "$@"; do
 	case $part in
 	wpix) build_wpix ;;
 	web) build_web ;;
+	editor) build_editor ;;
 	checksums) build_checksums ;;
 	runtime_*) build_runtime "${part#runtime_}" ;;
 	*)

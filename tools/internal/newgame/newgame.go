@@ -19,7 +19,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/tools/internal/cli"
-	"github.com/weakpixel/engine/tools/internal/release"
+	"github.com/weakpixel/engine/release"
 )
 
 const (

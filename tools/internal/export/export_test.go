@@ -17,7 +17,7 @@ import (
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/tools/internal/cli"
 	"github.com/weakpixel/engine/tools/internal/newgame"
-	"github.com/weakpixel/engine/tools/internal/release"
+	"github.com/weakpixel/engine/release"
 )
 
 // fakeRelease serves release v1.2.3 with the given assets and their

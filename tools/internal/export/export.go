@@ -20,7 +20,7 @@ import (
 
 	"github.com/weakpixel/engine/tools/internal/assets"
 	"github.com/weakpixel/engine/tools/internal/cli"
-	"github.com/weakpixel/engine/tools/internal/release"
+	"github.com/weakpixel/engine/release"
 	"github.com/weakpixel/engine/tools/internal/runproject"
 )
 

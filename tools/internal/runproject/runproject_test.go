@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/tools/internal/cli"
-	"github.com/weakpixel/engine/tools/internal/release"
+	"github.com/weakpixel/engine/release"
 )
 
 func write(t *testing.T, path, content string) {

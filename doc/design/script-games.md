@@ -44,7 +44,7 @@ Someone without Go makes, runs and ships a script game with the downloads of one
 - **A script project pins its engine in `.weakpixel.json`** (`engine`, `v` plus a semantic version).
   `wpix new` writes the version the `wpix` was built as (`-ldflags -X`, or the module version under `go run ...@version`; a checkout has none).
   A project with a `go.mod` ignores the key.
-- **`tools/internal/release` downloads and caches.**
+- **`release` downloads and caches.**
   `Ensure(version, asset)` fetches the asset and the release's `checksums.txt`, compares the SHA-256 sum, writes to a temporary file and renames it, so a cached file is whole and is used offline without a network call.
   `EnsureWeb` unpacks the web zip the same way.
   `WPIX_RELEASE_URL`, `WPIX_CACHE` and `WPIX_RUNTIME` override the source, the cache folder and the runtime.

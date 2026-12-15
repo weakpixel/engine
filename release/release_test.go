@@ -211,3 +211,62 @@ func TestEnsureWeb(t *testing.T) {
 		})
 	}
 }
+
+func TestEnsureEditor(t *testing.T) {
+	zips := map[string]string{
+		LevelAsset: webZip(t, EditorFiles...),
+		ToolsAsset: webZip(t, EditorFiles...),
+	}
+	t.Run("downloads once and works offline", func(t *testing.T) {
+		srv, n := server(t, zips, zips)
+		cache := env(t, srv.URL)
+		level, tools, err := EnsureEditor("v1.0.0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if level != filepath.Join(cache, "v1.0.0", "editor-level") || tools != filepath.Join(cache, "v1.0.0", "editor-tools") {
+			t.Errorf("dirs = %s, %s", level, tools)
+		}
+		for _, dir := range []string{level, tools} {
+			if data, _ := os.ReadFile(filepath.Join(dir, "game.wasm")); string(data) != "content of game.wasm" {
+				t.Errorf("%s/game.wasm = %q", dir, data)
+			}
+		}
+		requests := n.Load()
+		srv.Close()
+		if l2, t2, err := EnsureEditor("v1.0.0"); err != nil || l2 != level || t2 != tools || n.Load() != requests {
+			t.Errorf("offline: %s, %s, %v", l2, t2, err)
+		}
+	})
+	t.Run("bad checksum", func(t *testing.T) {
+		srv, _ := server(t, zips, map[string]string{LevelAsset: "other", ToolsAsset: zips[ToolsAsset]})
+		cache := env(t, srv.URL)
+		if _, _, err := EnsureEditor("v1.0.0"); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+			t.Fatalf("error = %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(cache, "v1.0.0", "editor-level")); err == nil {
+			t.Error("a bad download left a folder")
+		}
+	})
+	t.Run("missing asset", func(t *testing.T) {
+		only := map[string]string{LevelAsset: zips[LevelAsset]}
+		srv, _ := server(t, only, only)
+		env(t, srv.URL)
+		if _, _, err := EnsureEditor("v1.0.0"); err == nil || !strings.Contains(err.Error(), ToolsAsset) {
+			t.Fatalf("error = %v, want one naming %s", err, ToolsAsset)
+		}
+	})
+	t.Run("archive without game.wasm", func(t *testing.T) {
+		bad := map[string]string{LevelAsset: webZip(t, "wasm_exec.js"), ToolsAsset: zips[ToolsAsset]}
+		srv, _ := server(t, bad, bad)
+		env(t, srv.URL)
+		if _, _, err := EnsureEditor("v1.0.0"); err == nil || !strings.Contains(err.Error(), "game.wasm") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+	t.Run("no version", func(t *testing.T) {
+		if _, _, err := EnsureEditor(""); err == nil {
+			t.Fatal("no error")
+		}
+	})
+}
