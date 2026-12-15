@@ -2,7 +2,10 @@
 
 package hostlink
 
-import "syscall/js"
+import (
+	"encoding/json"
+	"syscall/js"
+)
 
 // ConnectPage connects to the page's host script and returns the [Transport]
 // to it, or false when the page has none. It sets globalThis.weakpixelHost.toGame,
@@ -88,6 +91,27 @@ func stringList(key string) []string {
 // prefab without the game's code names its components this way (see
 // host.Page.GOD).
 func GOD() []string { return stringList("god") }
+
+// Initial returns the initial control values of the page
+// (globalThis.weakpixelHost.initial, an object of control ID to value), nil
+// when it has none or it is not an object. The tool shell applies them
+// before ready (see doc/design/tool-protocol.md).
+func Initial() map[string]json.RawMessage {
+	host := js.Global().Get("weakpixelHost")
+	if host.Type() != js.TypeObject {
+		return nil
+	}
+	v := host.Get("initial")
+	if v.Type() != js.TypeObject {
+		return nil
+	}
+	text := js.Global().Get("JSON").Call("stringify", v).String()
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(text), &out); err != nil {
+		return nil // an array, or a value JSON cannot hold
+	}
+	return out
+}
 
 // Headless returns false: a page always has a window.
 func Headless() bool { return false }

@@ -56,7 +56,7 @@ func TestOpenFileNativeSetsStatus(t *testing.T) {
 	if err := f.s.OpenFile("a.level.json"); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.s.fullPanel().Status; got != "Open a.level.json in your editor" {
+	if got := f.s.fullState().Status; got != "Open a.level.json in your editor" {
 		t.Errorf("status = %q", got)
 	}
 }

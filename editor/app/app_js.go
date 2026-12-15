@@ -75,7 +75,7 @@ func Main(x Extension) {
 	overlay := toolshell.NewOverlayFS(fsys)
 	cfg := toolshell.Config{
 		Name: t.Tool, Tool: tool, Key: key, FS: overlay, Overlay: overlay,
-		Files: hostlink.Files(), Transport: tr, Inbox: inbox,
+		Files: hostlink.Files(), Transport: tr, Inbox: inbox, Initial: hostlink.Initial(),
 	}
 	if _, ok := tool.(toolshell.DocumentTool); ok {
 		if untitled {

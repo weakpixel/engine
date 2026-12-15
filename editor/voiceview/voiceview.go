@@ -24,7 +24,7 @@ import (
 	"github.com/weakpixel/engine/speech"
 )
 
-// The widget ids of the panel.
+// The control IDs of the tool.
 const (
 	IDText    = "voice.text"
 	IDSpeed   = "voice.speed"
@@ -241,33 +241,33 @@ func tick() time.Duration {
 	return time.Second / 60
 }
 
-// Panel implements [toolshell.Tool].
-func (t *Tool) Panel() toolshell.Panel {
-	p := toolshell.Panel{Title: "voice " + path.Base(t.key)}
+// State implements [toolshell.Tool].
+func (t *Tool) State() toolshell.State {
+	p := toolshell.State{Title: "voice " + path.Base(t.key)}
 	if t.shell != nil {
-		p.Sections = append(p.Sections, t.shell.ViewSection())
+		p.Groups = append(p.Groups, t.shell.ViewGroup())
 	}
 	switch t.kind {
 	case kindVoice:
-		p.Sections = append(p.Sections, toolshell.Section{ID: "voice", Label: "Voice", Fields: []toolshell.Field{
+		p.Groups = append(p.Groups, toolshell.Group{ID: "voice", Label: "Voice", Controls: []toolshell.Control{
 			toolshell.Text(IDText, "Line", t.text).WithHint("Press Enter to say it"),
 			toolshell.Number(IDSpeed, "Speed", t.speed).Range(0.25, 4).WithStep(0.25).WithDigits(2),
-			toolshell.Button(IDSay, "Say"),
-			toolshell.Button(IDSkip, "Skip"),
-			toolshell.Button(IDStop, "Stop"),
-			toolshell.Label(IDStatus, "Status", t.voiceStatus()),
+			toolshell.Action(IDSay, "Say"),
+			toolshell.Action(IDSkip, "Skip"),
+			toolshell.Action(IDStop, "Stop"),
+			toolshell.Readout(IDStatus, "Status", t.voiceStatus()),
 		}})
 	case kindDialogue:
-		p.Sections = append(p.Sections, toolshell.Section{ID: "dialogue", Label: "Dialogue", Fields: []toolshell.Field{
-			toolshell.Button(IDNext, "Next"),
-			toolshell.Button(IDRestart, "Restart"),
-			toolshell.Button(IDEnd, "Stop"),
-			toolshell.Label(IDStatus, "Status", t.dialogueStatus()),
+		p.Groups = append(p.Groups, toolshell.Group{ID: "dialogue", Label: "Dialogue", Controls: []toolshell.Control{
+			toolshell.Action(IDNext, "Next"),
+			toolshell.Action(IDRestart, "Restart"),
+			toolshell.Action(IDEnd, "Stop"),
+			toolshell.Readout(IDStatus, "Status", t.dialogueStatus()),
 		}})
 	}
-	p.Sections = append(p.Sections, toolshell.Section{ID: "about", Label: "About", Collapsed: true, Fields: []toolshell.Field{
-		toolshell.Label("about.sound", "Sound", soundHint),
-		toolshell.Label("about.edit", "Edit", editorHint),
+	p.Groups = append(p.Groups, toolshell.Group{ID: "about", Label: "About", Controls: []toolshell.Control{
+		toolshell.Readout("about.sound", "Sound", soundHint),
+		toolshell.Readout("about.edit", "Edit", editorHint),
 	}})
 	return p
 }
@@ -306,10 +306,10 @@ func (t *Tool) dialogueStatus() string {
 	return fmt.Sprintf("line %d of %d, %s", t.line+1, len(d.Script.Lines), name)
 }
 
-// Set implements [toolshell.Tool].
+// Set implements [toolshell.Tool]: the line and the speed.
 func (t *Tool) Set(id string, v json.RawMessage) error {
-	if strings.HasPrefix(id, "voice.") && t.talker == (ecs.Entity{}) || strings.HasPrefix(id, "dialogue.") && t.box == (ecs.Entity{}) {
-		return fmt.Errorf("voice: %q does not apply to this file", id)
+	if err := t.applies(id); err != nil {
+		return err
 	}
 	switch id {
 	case IDText:
@@ -323,6 +323,19 @@ func (t *Tool) Set(id string, v json.RawMessage) error {
 			return fmt.Errorf("voice: %s: %w", id, err)
 		}
 		t.speed = min(max(f, 0.25), 4)
+	default:
+		return fmt.Errorf("voice: unknown control %q", id)
+	}
+	return nil
+}
+
+// Invoke implements [toolshell.Tool]: the actions of the voice and the
+// dialogue groups. Any other command is [toolshell.ErrUnknownCommand].
+func (t *Tool) Invoke(command string, _ json.RawMessage) (json.RawMessage, error) {
+	if err := t.applies(command); err != nil {
+		return nil, err
+	}
+	switch command {
 	case IDSay:
 		t.say()
 	case IDSkip:
@@ -340,7 +353,16 @@ func (t *Tool) Set(id string, v json.RawMessage) error {
 	case IDEnd:
 		t.sp.StopDialogue(t.box)
 	default:
-		return fmt.Errorf("voice: unknown widget %q", id)
+		return nil, fmt.Errorf("voice: %w", toolshell.ErrUnknownCommand)
+	}
+	return nil, nil
+}
+
+// applies reports an error when id belongs to the other kind of file: the
+// voice controls need a voice, the dialogue controls a dialogue.
+func (t *Tool) applies(id string) error {
+	if strings.HasPrefix(id, "voice.") && t.talker == (ecs.Entity{}) || strings.HasPrefix(id, "dialogue.") && t.box == (ecs.Entity{}) {
+		return fmt.Errorf("voice: %q does not apply to this file", id)
 	}
 	return nil
 }

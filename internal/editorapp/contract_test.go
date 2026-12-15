@@ -132,7 +132,7 @@ func errorsIn(msgs []map[string]any) []string {
 // run opens the sample in the kind's tool, as the page build does, and
 // returns the shell, the engine, the host and the last panel the tool sent
 // once it is ready.
-func run(t *testing.T, k Kind, s sample) (*toolshell.Shell, *game.Engine, *host, toolshell.Panel) {
+func run(t *testing.T, k Kind, s sample) (*toolshell.Shell, *game.Engine, *host, toolshell.State) {
 	t.Helper()
 	h := &host{t: t}
 	tool := k.New()
@@ -165,7 +165,7 @@ func run(t *testing.T, k Kind, s sample) (*toolshell.Shell, *game.Engine, *host,
 	if errs := errorsIn(msgs); len(errs) != 0 {
 		t.Fatalf("opening %s: errors %q", s.key, errs)
 	}
-	return sh, e, h, panelOf(t, msgs, toolshell.Panel{})
+	return sh, e, h, panelOf(t, msgs, toolshell.State{})
 }
 
 func update(t *testing.T, e *game.Engine) {
@@ -175,15 +175,15 @@ func update(t *testing.T, e *game.Engine) {
 	}
 }
 
-// panelOf returns the last panel the tool sent, from ready or panel.
-func panelOf(t *testing.T, msgs []map[string]any, last toolshell.Panel) toolshell.Panel {
+// panelOf returns the last state the tool sent, from ready or state.
+func panelOf(t *testing.T, msgs []map[string]any, last toolshell.State) toolshell.State {
 	t.Helper()
 	for _, m := range msgs {
-		if m["type"] != "ready" && m["type"] != "panel" {
+		if m["type"] != "ready" && m["type"] != "state" {
 			continue
 		}
-		raw, _ := json.Marshal(m["panel"])
-		var p toolshell.Panel
+		raw, _ := json.Marshal(m["state"])
+		var p toolshell.State
 		if err := json.Unmarshal(raw, &p); err != nil {
 			t.Fatal(err)
 		}
@@ -193,11 +193,12 @@ func panelOf(t *testing.T, msgs []map[string]any, last toolshell.Panel) toolshel
 }
 
 // TestToolContract opens a sample of every kind in its tool and sends every
-// field of the panel back to the tool with its own value, as a renderer does
-// when the user confirms an input without changing it. Every field the
-// panel shows must be one Set takes: a field id without its case in Set
-// fails here, not when the user first clicks it. Buttons get null; a field
-// a button removed from the panel is skipped.
+// control of the state back to the tool with its own value, as a renderer
+// does when the user confirms an input without changing it, and invokes
+// every visible, enabled action. Every control the state shows must be one
+// Set or Invoke takes: an id without its case fails here, not when the user
+// first clicks it. A control an earlier action removed is skipped; item
+// commands and hidden actions, which need arguments, are left out.
 func TestToolContract(t *testing.T) {
 	all := samples(t)
 	for _, k := range Kinds {
@@ -211,22 +212,32 @@ func TestToolContract(t *testing.T) {
 				t.Fatalf("panel: %v", err)
 			}
 			for _, f := range fields(panel) {
-				if f.Readonly || f.Widget == toolshell.WidgetLabel {
+				if f.Readonly || f.Kind == toolshell.KindReadout {
 					continue
 				}
 				if _, ok := panel.Find(f.ID); !ok {
 					continue
 				}
-				v := f.Value
-				if f.Widget == toolshell.WidgetButton {
-					v = json.RawMessage("null")
+				if f.Kind == toolshell.KindAction {
+					if f.Hidden || f.Disabled {
+						continue
+					}
+					raw, _ := json.Marshal(map[string]any{"type": "invoke", "id": "c-" + f.ID, "command": f.ID})
+					sh.Receive(raw)
+					update(t, e)
+					msgs := h.take()
+					if r := resultOf(msgs, "c-"+f.ID); r == nil || r["status"] != "succeeded" {
+						t.Errorf("invoke %s: result %v, errors %q", f.ID, r, errorsIn(msgs))
+					}
+					panel = panelOf(t, msgs, panel)
+					continue
 				}
-				raw, _ := json.Marshal(map[string]any{"type": "set", "id": f.ID, "value": v})
+				raw, _ := json.Marshal(map[string]any{"type": "set", "id": f.ID, "value": f.Value})
 				sh.Receive(raw)
 				update(t, e)
 				msgs := h.take()
 				if errs := errorsIn(msgs); len(errs) != 0 {
-					t.Errorf("set %s (%s) to %s: errors %q", f.ID, f.Widget, v, errs)
+					t.Errorf("set %s (%s) to %s: errors %q", f.ID, f.Kind, f.Value, errs)
 				}
 				panel = panelOf(t, msgs, panel)
 			}
@@ -234,10 +245,20 @@ func TestToolContract(t *testing.T) {
 	}
 }
 
-func fields(p toolshell.Panel) []toolshell.Field {
-	var out []toolshell.Field
-	for _, s := range p.Sections {
-		out = append(out, s.Fields...)
+// resultOf is the result message of the invoke with the id, or nil.
+func resultOf(msgs []map[string]any, id string) map[string]any {
+	for _, m := range msgs {
+		if m["type"] == "result" && m["id"] == id {
+			return m
+		}
+	}
+	return nil
+}
+
+func fields(p toolshell.State) []toolshell.Control {
+	var out []toolshell.Control
+	for _, s := range p.Groups {
+		out = append(out, s.Controls...)
 	}
 	return out
 }

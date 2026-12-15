@@ -23,8 +23,11 @@ const (
 	ToolBody
 )
 
-// toolNames are the dropdown entries of the tools.
-var toolNames = []string{"Select (S)", "Pivot (P)", "Hit box (H)", "Hurt box (U)", "Body (B)"}
+// toolOptions are the choices of the tool enum, in [ToolKind] order.
+var toolOptions = []toolshell.Option{
+	{ID: "select", Label: "Select (S)"}, {ID: "pivot", Label: "Pivot (P)"}, {ID: "hit", Label: "Hit box (H)"},
+	{ID: "hurt", Label: "Hurt box (U)"}, {ID: "body", Label: "Body (B)"},
+}
 
 // ErrReadOnly is returned by every edit of a read-only view, an Aseprite
 // export opened in the anim tool: it is somebody else's file, shown to play

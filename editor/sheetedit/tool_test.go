@@ -106,9 +106,9 @@ func (r *rig) hover(x, y float32) {
 	r.update()
 }
 
-func (r *rig) field(id string) toolshell.Field {
+func (r *rig) field(id string) toolshell.Control {
 	r.t.Helper()
-	f, ok := r.tool.Panel().Find(id)
+	f, ok := r.tool.State().Find(id)
 	if !ok {
 		r.t.Fatalf("no field %q", id)
 	}
@@ -128,19 +128,15 @@ func TestToolShowsTheGridAndWritesOneEditPerChange(t *testing.T) {
 	if len(ready) != 1 || ready[0]["tool"] != "sheet" || ready[0]["document"] != true {
 		t.Fatalf("ready = %v", ready)
 	}
-	if err := r.tool.Panel().Check(); err != nil {
+	if err := r.tool.State().Check(); err != nil {
 		t.Fatal(err)
 	}
-	var left, right []string
-	for _, sec := range r.tool.Panel().Sections {
-		if sec.Side == toolshell.SideLeft {
-			left = append(left, sec.ID)
-		} else {
-			right = append(right, sec.ID)
-		}
+	var groups []string
+	for _, g := range r.tool.State().Groups {
+		groups = append(groups, g.ID)
 	}
-	if !slices.Equal(left, []string{"frames", "info", "view"}) || !slices.Equal(right, []string{"sheet"}) {
-		t.Errorf("sections: left %v right %v, want left [frames info view] right [sheet]", left, right)
+	if want := []string{"frames", "sheet", "info", "view"}; !slices.Equal(groups, want) {
+		t.Errorf("groups %v, want %v", groups, want)
 	}
 	if got := r.field("info.count").Value; string(got) != `"8"` {
 		t.Fatalf("frames = %s", got)
@@ -182,13 +178,13 @@ func TestToolHoverShowsTheFrameIndex(t *testing.T) {
 
 // TestToolFrameListAndSelection: the Frames section lists the grid's frames
 // by index; a click selects like the list does, a click on nothing clears
-// it, the list's 0 clears it, and an edit that drops the frame drops the
+// it, the collection's "" clears it, and an edit that drops the frame drops the
 // selection. None of it edits the document.
 func TestToolFrameListAndSelection(t *testing.T) {
 	r := newRig(t, sheetText, heroFS(t))
 	list := r.field(IDFrame)
-	if len(list.Options) != 9 || list.Options[0] != "(none)" || list.Options[6] != "5" {
-		t.Fatalf("frame list = %v, want (none) and 8 frames", list.Options)
+	if len(list.Items) != 8 || list.Items[5].ID != "5" || list.Items[5].Label != "5" {
+		t.Fatalf("frame items = %+v, want 8 frames", list.Items)
 	}
 	r.hover(20, 20)
 	r.src.Frame.Mouse.Buttons = 1
@@ -198,8 +194,8 @@ func TestToolFrameListAndSelection(t *testing.T) {
 	if got := r.field("info.hover").Value; !strings.HasPrefix(string(got), `"5 (selected)`) {
 		t.Errorf("after the click = %s", got)
 	}
-	if got := r.field(IDFrame).Value; string(got) != "6" {
-		t.Errorf("list value = %s, want 6 (frame 5 after (none))", got)
+	if got := r.field(IDFrame).Value; string(got) != `"5"` {
+		t.Errorf("collection value = %s, want \"5\"", got)
 	}
 	r.src.Frame.Mouse.Buttons = 1
 	r.update()
@@ -208,11 +204,11 @@ func TestToolFrameListAndSelection(t *testing.T) {
 	if r.st().Frames.Sel != -1 {
 		t.Errorf("a click on nothing kept frame %d", r.st().Frames.Sel)
 	}
-	r.set(IDFrame, 8)
+	r.set(IDFrame, "7")
 	if r.st().Frames.Sel != 7 {
-		t.Errorf("list 8 selected %d, want 7", r.st().Frames.Sel)
+		t.Errorf("item 7 selected %d", r.st().Frames.Sel)
 	}
-	r.set(IDLabels, 3)
+	r.set(IDLabels, "none")
 	if r.st().Frames.Mode != viewkit.LabelNone {
 		t.Errorf("label mode = %d", r.st().Frames.Mode)
 	}
@@ -223,11 +219,12 @@ func TestToolFrameListAndSelection(t *testing.T) {
 	if r.st().Frames.Sel != -1 || len(r.st().Frames.List) != 4 {
 		t.Errorf("after the edit: sel %d, %d frames", r.st().Frames.Sel, len(r.st().Frames.List))
 	}
-	r.set(IDFrame, 0)
+	r.set(IDFrame, "1")
+	r.set(IDFrame, "")
 	if r.st().Frames.Sel != -1 {
-		t.Error("0 did not clear the selection")
+		t.Error(`"" did not clear the selection`)
 	}
-	r.set(IDFrame, 9)
+	r.set(IDFrame, "4")
 	if len(r.of("error")) == 0 {
 		t.Error("a frame out of range was accepted")
 	}
@@ -246,7 +243,7 @@ func TestToolTooManyFramesToList(t *testing.T) {
 	if n := len(r2.st().Frames.List); n != 0 {
 		t.Errorf("%d frames listed above MaxListed", n)
 	}
-	if _, ok := r2.tool.Panel().Find("sheet.unlisted"); !ok {
+	if _, ok := r2.tool.State().Find("sheet.unlisted"); !ok {
 		t.Error("no note for an unlisted grid")
 	}
 	r2.hover(3, 2)
@@ -275,8 +272,8 @@ func (r *rig) st() *State { return r.tool.st }
 func TestToolMissingImageIsAFinding(t *testing.T) {
 	files := fstest.MapFS{"gfx/hero.sheet.json": {Data: []byte(sheetText)}}
 	r := newRig(t, sheetText, files)
-	if _, ok := r.tool.Panel().Find("problem.0"); !ok {
-		t.Errorf("no finding for a missing image: %v", r.st().ImageErr)
+	if p := r.tool.State().Problems; len(p) != 1 || p[0].Level != toolshell.LevelError {
+		t.Errorf("problems %+v for a missing image: %v", p, r.st().ImageErr)
 	}
 }
 

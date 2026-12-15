@@ -26,8 +26,8 @@ func newHero(t *testing.T) (*State, *[]string) {
 
 func raw(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 
-func (s *State) panel() toolshell.Panel {
-	return s.Panel("hero.anim.json", toolshell.Section{ID: "view", Label: "View", Side: toolshell.SideLeft, Fields: []toolshell.Field{toolshell.Label("view.zoom", "Zoom", "1")}})
+func (s *State) panel() toolshell.State {
+	return s.Panel("hero.anim.json", toolshell.Group{ID: "view", Label: "View", Controls: []toolshell.Control{toolshell.Readout("view.zoom", "Zoom", "1")}})
 }
 
 func TestPanelEveryState(t *testing.T) {
@@ -82,26 +82,21 @@ func TestPanelEveryState(t *testing.T) {
 func TestPanelContent(t *testing.T) {
 	s, _ := newHero(t)
 	p := s.panel()
-	for _, id := range []string{"clip.sel", "play", "frame", "flip", "tool", "file.default", "file.px", "clip.listed", "clip.add", "box.sel", "view.zoom"} {
+	for _, id := range []string{IDClip, IDPlay, IDFrame, IDFlip, IDTool, "file.default", "file.px", "clip.listed", "clip.add", IDBox, "view.zoom"} {
 		if _, ok := p.Find(id); !ok {
 			t.Errorf("no field %q", id)
 		}
 	}
-	if f, _ := p.Find("clip.sel"); len(f.Options) != 2 || f.Options[1] != "run" {
-		t.Errorf("clip options = %v", f.Options)
+	if f, _ := p.Find(IDClip); len(f.Items) != 2 || f.Items[1].ID != "run" || string(f.Value) != `"idle"` {
+		t.Errorf("clips = %+v", f)
 	}
 	// Only idle is unlisted: an info finding, which needs no change and is
 	// not a problem.
 	if s.Findings[0].Level != animfile.LevelInfo || !strings.Contains(s.Findings[0].Msg, `tag "idle" is not listed`) {
 		t.Errorf("findings = %v", s.Findings)
 	}
-	if _, ok := p.Find("problem.0"); ok {
-		t.Error("an info finding is shown as a problem")
-	}
-	for _, sec := range p.Sections {
-		if sec.ID == "problems" {
-			t.Error("a Problems section with only info findings")
-		}
+	if len(p.Problems) != 0 {
+		t.Errorf("an info finding is shown as a problem: %v", p.Problems)
 	}
 	if _, ok := p.Find("box.x"); ok {
 		t.Error("box fields shown with no box selected")
@@ -109,8 +104,8 @@ func TestPanelContent(t *testing.T) {
 	s.SelectClip(1)
 	s.Sel = &BoxRef{Index: 0}
 	p = s.panel()
-	if f, _ := p.Find("box.sel"); len(f.Options) != 4 || f.Options[2] != "hit slash 1..2" {
-		t.Errorf("box options = %v", f.Options)
+	if f, _ := p.Find(IDBox); len(f.Items) != 3 || f.Items[1].Label != "hit slash 1..2" || string(f.Value) != `"shape/0"` {
+		t.Errorf("boxes = %+v", f)
 	}
 	for _, id := range []string{"box.kind", "box.id", "box.x", "box.copy", "box.extend", "box.delete"} {
 		if _, ok := p.Find(id); !ok {
@@ -131,7 +126,7 @@ func TestSetWritesOneEditEach(t *testing.T) {
 		{"clip.loop", LoopOff, `"loop": false`},
 		{"file.default", 2, `"defaultClip": "run"`},
 		{"clip.dur", 250, `"durations"`},
-		{"box.sel", 2, ``},
+		{IDBox, "shape/0", ``},
 		{"box.x", 9, `"x": 9`},
 		{"box.id", "cut", `"id": "cut"`},
 		{"box.kind", 1, `"kind": "hurt"`},
@@ -144,11 +139,15 @@ func TestSetWritesOneEditEach(t *testing.T) {
 	}
 	for _, st := range steps {
 		before := len(*sent)
-		if err := s.Set(st.id, raw(st.v)); err != nil {
+		err := s.Set(st.id, raw(st.v))
+		if actions[st.id] {
+			err = s.Invoke(st.id)
+		}
+		if err != nil {
 			t.Fatalf("Set %s: %v", st.id, err)
 		}
 		wrote := len(*sent) - before
-		isUI := st.id == "box.sel"
+		isUI := st.id == IDBox
 		if (isUI && wrote != 0) || (!isUI && wrote != 1) {
 			t.Fatalf("Set %s wrote %d edits", st.id, wrote)
 		}
@@ -327,15 +326,15 @@ func TestPivotAndNoPivot(t *testing.T) {
 
 func TestPlayButton(t *testing.T) {
 	s, _ := newHero(t)
-	s.Set("play", nil)
+	s.Invoke(IDPlay)
 	if !s.Play.Playing {
 		t.Fatal("play did not start")
 	}
-	s.Set("play", nil)
+	s.Invoke(IDPlay)
 	if s.Play.Playing {
 		t.Error("second press did not pause")
 	}
-	s.Set("frame", raw(1))
+	s.Set(IDFrame, raw(1))
 	if s.Play.Frame != 1 || s.Play.Playing {
 		t.Errorf("frame = %+v", s.Play)
 	}
@@ -375,38 +374,53 @@ func TestNewDefinition(t *testing.T) {
 	}
 }
 
-// sides returns the ids of the left and right sections of p, in order.
-func sides(p toolshell.Panel) (left, right []string) {
-	for _, sec := range p.Sections {
-		if sec.Side == toolshell.SideLeft {
-			left = append(left, sec.ID)
-		} else {
-			right = append(right, sec.ID)
-		}
+// groupIDs returns the ids of the groups of p, in order.
+func groupIDs(p toolshell.State) []string {
+	var ids []string
+	for _, g := range p.Groups {
+		ids = append(ids, g.ID)
 	}
-	return left, right
+	return ids
 }
 
-func TestPanelSides(t *testing.T) {
+func TestPanelGroups(t *testing.T) {
 	s, _ := newHero(t)
-	left, right := sides(s.panel())
-	if want := []string{"playback", "boxlist", "view"}; !slices.Equal(left, want) {
-		t.Errorf("left = %v, want %v", left, want)
-	}
-	if want := []string{"file", "clip"}; !slices.Equal(right, want) {
-		t.Errorf("right without a selection = %v, want %v (no box section, no problems: only an info finding)", right, want)
+	if got, want := groupIDs(s.panel()), []string{"playback", "file", "clip", "boxlist", "view"}; !slices.Equal(got, want) {
+		t.Errorf("groups = %v, want %v (no box group, no problems: only an info finding)", got, want)
 	}
 	s.Sel = &BoxRef{Body: true}
 	p := s.panel()
 	if err := p.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if _, right = sides(p); !slices.Equal(right, []string{"file", "clip", "box"}) {
-		t.Errorf("right with a box = %v", right)
+	if got, want := groupIDs(p), []string{"playback", "file", "clip", "boxlist", "box", "view"}; !slices.Equal(got, want) {
+		t.Errorf("groups with a box = %v, want %v", got, want)
 	}
-	for _, id := range []string{"clip.sel", "box.sel"} {
-		if f, _ := p.Find(id); f.List == 0 {
-			t.Errorf("%s is not a list", id)
+	for _, id := range []string{IDClip, IDBox} {
+		if f, _ := p.Find(id); f.Kind != toolshell.KindCollection {
+			t.Errorf("%s is a %s, not a collection", id, f.Kind)
 		}
+	}
+	if f, _ := p.Find(IDBox); string(f.Value) != `"body/0"` {
+		t.Errorf("selected box = %s, want body/0", f.Value)
+	}
+}
+
+// Selecting no box clears the selection; a clip of no item changes nothing.
+func TestSelectNone(t *testing.T) {
+	s, _ := newHero(t)
+	s.Sel = &BoxRef{Body: true}
+	if err := s.Set(IDBox, raw("")); err != nil || s.Sel != nil {
+		t.Errorf("Set box none = %v, sel %v", err, s.Sel)
+	}
+	s.SelectClip(1)
+	if err := s.Set(IDClip, raw("")); err != nil || s.Clip != 1 {
+		t.Errorf("Set clip none = %v, clip %d; want run kept", err, s.Clip)
+	}
+	if err := s.Set(IDPlay, nil); err == nil {
+		t.Error("an action was set as a value")
+	}
+	if err := s.Invoke("box.x"); err == nil || !errors.Is(err, toolshell.ErrUnknownCommand) {
+		t.Errorf("Invoke box.x = %v, want an unknown command", err)
 	}
 }

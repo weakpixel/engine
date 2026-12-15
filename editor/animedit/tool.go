@@ -54,7 +54,11 @@ var (
 	_ toolshell.DocumentTool = (*Tool)(nil)
 	_ toolshell.Syncer       = (*Tool)(nil)
 	_ toolshell.Checker      = (*Tool)(nil)
+	_ toolshell.Capable      = (*Tool)(nil)
 )
+
+// Capabilities implements [toolshell.Capable].
+func (*Tool) Capabilities() []string { return []string{"preview.playback", "anim.timeline"} }
 
 // New returns the anim tool.
 func New() toolshell.Tool { return &Tool{} }
@@ -225,7 +229,7 @@ func (t *Tool) keys(s *toolshell.Shell) {
 	alt = alt && !st.ReadOnly // Alt+arrows nudge a box: only a definition has one
 	switch {
 	case s.Pressed(input.KeyEnter):
-		err = st.Set("play", nil)
+		err = st.Invoke(IDPlay)
 	case s.Pressed(input.KeyComma):
 		st.Play.Step(st.timeline(), -1)
 	case s.Pressed(input.KeyPeriod):
@@ -384,17 +388,22 @@ func (t *Tool) contentRect() gfx.Rect {
 	return r
 }
 
-// Panel implements [toolshell.Tool].
-func (t *Tool) Panel() toolshell.Panel {
-	return t.st.Panel(path.Base(t.key), t.shell.ViewSection())
+// State implements [toolshell.Tool].
+func (t *Tool) State() toolshell.State {
+	return t.st.Panel(path.Base(t.key), t.shell.ViewGroup())
 }
 
 // Set implements [toolshell.Tool].
 func (t *Tool) Set(id string, v json.RawMessage) error {
-	if id == "clip.sel" {
+	if id == IDClip {
 		defer func() { t.shell.SetContent(t.contentRect()) }()
 	}
 	return t.st.Set(id, v)
+}
+
+// Invoke implements [toolshell.Tool].
+func (t *Tool) Invoke(command string, _ json.RawMessage) (json.RawMessage, error) {
+	return nil, t.st.Invoke(command)
 }
 
 // Draw implements [toolshell.Tool]: the overlay in window pixels.

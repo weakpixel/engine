@@ -67,7 +67,7 @@ func TestStaleDocumentIsNotOverwritten(t *testing.T) {
 	if err := s.Set(IDFrameW, num(8)); err != toolshell.ErrStale || len(*sent) != 0 {
 		t.Errorf("err %v, %d edits", err, len(*sent))
 	}
-	if p := s.Panel("a", toolshell.Section{ID: "view", Label: "View"}); !strings.Contains(p.Status, "document has errors") {
+	if p := s.Panel("a", toolshell.Group{ID: "view", Label: "View"}); !strings.Contains(p.Status, "document has errors") {
 		t.Errorf("status %q", p.Status)
 	}
 	s.SetFile(s.File)
@@ -91,7 +91,7 @@ func TestHoverAndInfo(t *testing.T) {
 	if s.Hover != -1 {
 		t.Errorf("hover %d off the image", s.Hover)
 	}
-	p := s.Panel("a.sheet.json", toolshell.Section{ID: "view", Label: "View"})
+	p := s.Panel("a.sheet.json", toolshell.Group{ID: "view", Label: "View"})
 	if err := p.Check(); err != nil {
 		t.Fatal(err)
 	}
@@ -112,9 +112,9 @@ func TestFindings(t *testing.T) {
 	if got := s.Findings(); len(got) != 1 || !strings.Contains(got[0], "missing") {
 		t.Errorf("findings %v", got)
 	}
-	p := s.Panel("a", toolshell.Section{ID: "view", Label: "View"})
-	if _, ok := p.Find("problem.0"); !ok {
-		t.Error("no problem shown")
+	p := s.Panel("a", toolshell.Group{ID: "view", Label: "View"})
+	if len(p.Problems) != 1 || p.Problems[0].Level != toolshell.LevelError || !strings.Contains(p.Problems[0].Message, "missing") {
+		t.Errorf("problems %+v", p.Problems)
 	}
 	if err := p.Check(); err != nil {
 		t.Fatal(err)

@@ -126,7 +126,7 @@ type colorPicker struct {
 
 // colorField draws the swatch and Edit button of f on the label's row and,
 // while f is open, the picker below. The label's row has three columns.
-func (p *Panel) colorField(ctx context, f toolshell.Field, st *state, set func(string, json.RawMessage)) {
+func (p *Panel) colorField(ctx context, f toolshell.Control, st *state, set func(string, json.RawMessage)) {
 	pk := &st.pick
 	shown := pk.packed
 	p.cell(ctx, dragNone, nil, func(screen *ebiten.Image, r image.Rectangle, scale int) {

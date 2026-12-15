@@ -208,63 +208,83 @@ func (v *worldView) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 	}
 }
 
-// Panel implements [toolshell.Tool].
-func (v *worldView) Panel() toolshell.Panel {
-	p := toolshell.Panel{Title: path.Base(v.key)}
+// State implements [toolshell.Tool].
+func (v *worldView) State() toolshell.State {
+	p := toolshell.State{Title: path.Base(v.key)}
 	if !v.ready {
 		return p
 	}
 	b := v.bounds()
-	world := []toolshell.Field{
-		toolshell.Label("world.maps", "Maps", strconv.Itoa(len(v.maps))),
-		toolshell.Label("world.bounds", "Bounds", viewkit.RectText(b)),
+	world := []toolshell.Control{
+		toolshell.Readout("world.maps", "Maps", strconv.Itoa(len(v.maps))),
+		toolshell.Readout("world.bounds", "Bounds", viewkit.RectText(b)),
 	}
-	p.Sections = []toolshell.Section{v.mapsSection(), {ID: "world", Label: "World", Fields: world}, v.mapSection(), v.shell.ViewSection()}
+	p.Groups = []toolshell.Group{v.mapsSection(), {ID: "world", Label: "World", Controls: world}, v.mapSection(), v.shell.ViewGroup()}
 	return p
 }
 
-// maxMapRows is the rows the map list shows before it scrolls.
-const maxMapRows = 8
-
-// mapsSection is the left section with the list of maps, "(none)" first
-// (index 0 clears the selection), each entry the base name of the map file.
-func (v *worldView) mapsSection() toolshell.Section {
-	options := make([]string, 0, len(v.maps)+1)
-	options = append(options, "(none)")
-	for _, m := range v.maps {
-		options = append(options, path.Base(m.key))
+// mapsSection is the group with the maps as a selection-only collection:
+// an item's ID is from mapIDs, its label the file's base name, and "" selects
+// none.
+func (v *worldView) mapsSection() toolshell.Group {
+	ids := v.mapIDs()
+	items := make([]toolshell.Item, len(v.maps))
+	for i, m := range v.maps {
+		items[i] = toolshell.Item{ID: ids[i], Label: path.Base(m.key)}
 	}
-	return toolshell.Section{ID: "maps", Label: "Maps", Side: toolshell.SideLeft, Fields: []toolshell.Field{
-		toolshell.Dropdown("world.map", "Map", v.sel+1, options...).AsList(maxMapRows),
+	sel := ""
+	if v.sel >= 0 && v.sel < len(v.maps) {
+		sel = ids[v.sel]
+	}
+	return toolshell.Group{ID: "maps", Label: "Maps", Controls: []toolshell.Control{
+		toolshell.Collection(idWorldMap, "Map", sel, items),
 	}}
 }
 
+// mapIDs are the item IDs of the maps: the map's asset key, or "#<index>"
+// for a map an earlier entry of the world already places.
+func (v *worldView) mapIDs() []string {
+	ids := make([]string, len(v.maps))
+	seen := map[string]bool{}
+	for i, m := range v.maps {
+		ids[i] = m.key
+		if seen[m.key] {
+			ids[i] = "#" + strconv.Itoa(i)
+		}
+		seen[m.key] = true
+	}
+	return ids
+}
+
+// idWorldMap is the collection of the world's maps.
+const idWorldMap = "world.map"
+
 // mapSection describes the selected map, else the one under the mouse.
-func (v *worldView) mapSection() toolshell.Section {
+func (v *worldView) mapSection() toolshell.Group {
 	i, which := v.sel, "selected"
 	if i < 0 {
 		i, which = v.hover, "hover"
 	}
 	if i < 0 || i >= len(v.maps) {
-		return toolshell.Section{ID: "map", Label: "Map", Fields: []toolshell.Field{
-			toolshell.Label("map.which", "Map", "click a map to select it, double click to open its level"),
+		return toolshell.Group{ID: "map", Label: "Map", Controls: []toolshell.Control{
+			toolshell.Readout("map.which", "Map", "click a map to select it, double click to open its level"),
 		}}
 	}
 	m := &v.maps[i]
-	fields := []toolshell.Field{
-		toolshell.Label("map.which", "Map", fmt.Sprintf("%d (%s)", i, which)),
-		toolshell.Label("map.file", "File", m.key),
-		toolshell.Label("map.pos", "Position", viewkit.PointText(m.rect.Min)),
-		toolshell.Label("map.size", "Size", fmt.Sprintf("%g × %g px", m.rect.Max.X-m.rect.Min.X, m.rect.Max.Y-m.rect.Min.Y)),
+	fields := []toolshell.Control{
+		toolshell.Readout("map.which", "Map", fmt.Sprintf("%d (%s)", i, which)),
+		toolshell.Readout("map.file", "File", m.key),
+		toolshell.Readout("map.pos", "Position", viewkit.PointText(m.rect.Min)),
+		toolshell.Readout("map.size", "Size", fmt.Sprintf("%g × %g px", m.rect.Max.X-m.rect.Min.X, m.rect.Max.Y-m.rect.Min.Y)),
 	}
 	if len(m.levels) == 0 {
-		fields = append(fields, toolshell.Label("levels.none", "Levels", "none"))
+		fields = append(fields, toolshell.Readout("levels.none", "Levels", "none"))
 	}
 	for j, l := range m.levels {
-		fields = append(fields, toolshell.Button("level."+strconv.Itoa(j), "Open "+path.Base(l)).WithHint(l))
+		fields = append(fields, toolshell.Action("level."+strconv.Itoa(j), "Open "+path.Base(l)).WithHint(l))
 	}
-	fields = append(fields, toolshell.Button("map.preview", "Preview map").WithHint(m.key))
-	return toolshell.Section{ID: "map", Label: "Map", Fields: fields}
+	fields = append(fields, toolshell.Action("map.preview", "Preview map").WithHint(m.key))
+	return toolshell.Group{ID: "map", Label: "Map", Controls: fields}
 }
 
 // shownMap is the map the panel describes, or nil.
@@ -277,28 +297,41 @@ func (v *worldView) shownMap() *worldMap {
 	return nil
 }
 
-// Set implements [toolshell.Tool].
+// Set implements [toolshell.Tool]: the map collection. It selects like a
+// click on the map, but choosing the selected map again does not clear it,
+// and it does not open a level.
 func (v *worldView) Set(id string, val json.RawMessage) error {
-	if id == "world.map" {
-		// The same selection as a click on the map; 0 is "(none)". Unlike a
-		// click, choosing the selected map again does not clear it, and it
-		// does not open a level.
-		var i int
-		if err := json.Unmarshal(val, &i); err != nil || i < 0 || i > len(v.maps) {
-			return fmt.Errorf("view: bad map %s", val)
-		}
-		v.sel = i - 1
+	if id != idWorldMap {
+		return fmt.Errorf("view: unknown control %q", id)
+	}
+	var item string
+	if err := json.Unmarshal(val, &item); err != nil {
+		return fmt.Errorf("view: bad map %s", val)
+	}
+	if item == "" {
+		v.sel = -1
 		return nil
 	}
-	m := v.shownMap()
-	switch {
-	case id == "map.preview" && m != nil:
-		return v.shell.OpenFile(m.key)
-	case strings.HasPrefix(id, "level.") && m != nil:
-		j, err := strconv.Atoi(strings.TrimPrefix(id, "level."))
-		if err == nil && j >= 0 && j < len(m.levels) {
-			return v.shell.OpenFile(m.levels[j])
-		}
+	i := slices.Index(v.mapIDs(), item)
+	if i < 0 {
+		return fmt.Errorf("view: no map %q in the world", item)
 	}
-	return fmt.Errorf("view: unknown widget %q", id)
+	v.sel = i
+	return nil
+}
+
+// Invoke implements [toolshell.Tool]: the actions of the shown map,
+// "map.preview" and "level.<i>".
+func (v *worldView) Invoke(command string, _ json.RawMessage) (json.RawMessage, error) {
+	m := v.shownMap()
+	if m == nil {
+		return nil, fmt.Errorf("view: %w", toolshell.ErrUnknownCommand)
+	}
+	if command == "map.preview" {
+		return nil, v.shell.OpenFile(m.key)
+	}
+	if j, ok := levelIndex(command, len(m.levels)); ok {
+		return nil, v.shell.OpenFile(m.levels[j])
+	}
+	return nil, fmt.Errorf("view: %w", toolshell.ErrUnknownCommand)
 }

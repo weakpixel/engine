@@ -2,6 +2,7 @@ package viewer
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ func openFiles(t *testing.T, files fstest.MapFS, key string) (*game.Engine, *Vie
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Panel().Check(); err != nil {
+	if err := v.State().Check(); err != nil {
 		t.Fatalf("panel: %v", err)
 	}
 	return e, v, src, rec
@@ -48,7 +49,7 @@ func opens(r *recorder) []string {
 
 func press(t *testing.T, v *Viewer, id string) {
 	t.Helper()
-	if err := v.Set(id, json.RawMessage("null")); err != nil {
+	if _, err := v.Invoke(id, nil); err != nil {
 		t.Fatalf("press %s: %v", id, err)
 	}
 }
@@ -275,7 +276,7 @@ func TestMapPreview(t *testing.T) {
 	}
 
 	// No package level around the map? It has one: level-1.level.json.
-	if _, ok := v.Panel().Find("level.0"); !ok {
+	if _, ok := v.State().Find("level.0"); !ok {
 		t.Error("no Open button for level-1.level.json")
 	}
 }
@@ -317,7 +318,7 @@ func TestMapOpenButton(t *testing.T) {
 	if got := opens(rec); !slices.Equal(got, []string{"world-1/level-1.level.json"}) {
 		t.Errorf("open messages = %v", got)
 	}
-	if err := v.Set("level.9", nil); err == nil {
+	if _, err := v.Invoke("level.9", nil); !errors.Is(err, toolshell.ErrUnknownCommand) {
 		t.Error("an unknown level button was accepted")
 	}
 }
@@ -342,7 +343,7 @@ func TestMapFailsToLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Update()
-	if err := v.Panel().Check(); err != nil {
+	if err := v.State().Check(); err != nil {
 		t.Errorf("panel after a failed open: %v", err)
 	}
 }

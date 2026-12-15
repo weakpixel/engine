@@ -28,8 +28,8 @@ import (
 )
 
 // Tool is one tool of wpix-editor: it loads what its file needs, reacts
-// to the viewport, describes its panel and takes the panel's changes. A tool
-// never draws widgets and never reads the device for the panel.
+// to the viewport, describes its controls and takes their changes and
+// commands. A tool never draws widgets and never reads the device for them.
 //
 // The shell handles some input before [Tool.Update] and a tool must not bind
 // it: F (fit), 1 (zoom 1), Tab (hide the panels), Ctrl/Cmd with Z, Shift+Z,
@@ -47,13 +47,32 @@ type Tool interface {
 	// Draw draws overlays in window pixels, over the grid and under the
 	// panel.
 	Draw(s *Shell, screen ebiten.FinalScreen)
-	// Panel returns the panel as it is now. It is called every tick and must
-	// be cheap; include [Shell.ViewSection] to get the shared view controls.
-	Panel() Panel
-	// Set applies a changed widget, from either renderer. The value is the
-	// widget's JSON value, null for a button. [Shell.SetView] has already
-	// taken the view section's widgets.
+	// State returns the tool's controls as they are now. It is called every
+	// tick and must be cheap; include [Shell.ViewGroup] to get the shared
+	// view controls.
+	State() State
+	// Set applies a changed value, from the host, an initial value or the
+	// debug panel. The shell has validated v against the control (see
+	// doc/design/tool-protocol.md): a number is inside its bounds and an
+	// integer with Digits 0, an enum is the option's index, a collection is
+	// an item ID or an [ItemValue]. [Shell.SetView] has already taken the
+	// view group's values.
 	Set(id string, v json.RawMessage) error
+	// Invoke runs an action, or an item command of a collection
+	// ("<control ID>.<command ID>" with [ItemArgs]), that the current state
+	// offers and does not disable; the shell checks that first, and that the
+	// item exists. It returns the command's result value, nil for none. A
+	// command the tool does not know returns an error wrapping
+	// [ErrUnknownCommand]. [Shell.InvokeView] has already taken the view
+	// group's actions.
+	Invoke(command string, args json.RawMessage) (json.RawMessage, error)
+}
+
+// Capable is an optional interface of a [Tool]: the capabilities it
+// advertises in ready besides the shell's own (see
+// doc/design/tool-protocol.md#capabilities).
+type Capable interface {
+	Capabilities() []string
 }
 
 // Syncer is an optional interface of a [Tool]: Sync is called every tick,
@@ -103,15 +122,16 @@ type DocumentTool interface {
 	Load(text []byte) error
 }
 
-// Renderer draws a panel in a window, as overlays over the viewport: the
-// sections of [SideLeft] on the left, the others on the right. The debugui
-// renderer of package debugpanel is the only implementation; the VSCode
-// build has none, since the extension draws the panel.
+// Renderer draws a tool's state in a window, as overlays over the viewport,
+// with its own layout policy. The debugui renderer of package debugpanel is
+// the only implementation; the page build has none, since the host draws the
+// state.
 type Renderer interface {
-	// Update shows p and reports changed widgets through set. It reports
-	// whether the panel has the mouse or keyboard (a hovered widget, a
-	// focused text field), which keeps the viewport from reacting.
-	Update(p Panel, set func(id string, v json.RawMessage)) (captured bool)
+	// Update shows st and reports changed values through set and commands
+	// through invoke. It reports whether the panels have the mouse or
+	// keyboard (a hovered widget, a focused text field), which keeps the
+	// viewport from reacting.
+	Update(st State, set func(id string, v json.RawMessage), invoke func(command string, args json.RawMessage)) (captured bool)
 	// Draw draws the panel over the final screen.
 	Draw(screen ebiten.FinalScreen)
 	// Insets are the widths in window pixels the left and right panels of
@@ -152,14 +172,17 @@ type Config struct {
 	// Inbox holds the host's messages; nil makes the shell create one. The
 	// page hookup pushes into it before the shell exists.
 	Inbox *Inbox
-	// Renderer draws the panel; nil in the VSCode build.
+	// Renderer draws the state; nil in the page build.
 	Renderer Renderer
+	// Initial are values the host wants before the first frame, by control
+	// ID (see [Shell] start-up in doc/design/tool-protocol.md). Optional.
+	Initial map[string]json.RawMessage
 	// Now returns the time, for throttling panel updates and polling the
 	// file; nil means time.Now. Tests set it.
 	Now func() time.Time
 }
 
-// Backgrounds are the entries of the view section's background dropdown.
+// backgrounds are the options of the view group's background enum.
 var backgrounds = []struct {
 	name string
 	c    color.RGBA
@@ -171,8 +194,8 @@ var backgrounds = []struct {
 }
 
 const (
-	// panelThrottle is how often a panel that changed only in its labels
-	// (a mouse readout) is sent.
+	// panelThrottle is how often a state that changed only in its readouts
+	// (a mouse position) is sent.
 	panelThrottle = 100 * time.Millisecond
 	// diskPoll is how often the file of a [FileDocument] is compared with
 	// the document.
@@ -284,7 +307,7 @@ func (s *Shell) Tick(e *game.Engine) game.TickMode {
 	s.refit()
 	captured := false
 	if r := s.renderer(); r != nil {
-		captured = r.Update(s.fullPanel(), s.set)
+		captured = r.Update(s.fullState(), s.set, s.invokeLocal)
 	}
 	if captured {
 		s.camIn.remember(&s.frame.Mouse)
@@ -301,7 +324,7 @@ func (s *Shell) Tick(e *game.Engine) game.TickMode {
 	if sy, ok := s.cfg.Tool.(Syncer); ok {
 		sy.Sync(s)
 	}
-	s.sendPanel()
+	s.sendState()
 	return game.TickPause
 }
 
@@ -321,16 +344,17 @@ func (s *Shell) open() {
 			s.load(dt, s.cfg.Document.Text())
 		}
 	}
+	s.applyInitial()
 	s.sendReady()
 }
 
 // sendShot sends a screenshot answer to the host.
 func (s *Shell) sendShot(a shotproto.Answer) { send(s.cfg.Transport, a) }
 
-// sendReady sends ready with the current file and panel, and remembers the
-// panel as sent.
+// sendReady sends ready with the current file, capabilities and state, and
+// remembers the state as sent.
 func (s *Shell) sendReady() {
-	p := s.fullPanel()
+	p := s.fullState()
 	data, _ := json.Marshal(p)
 	s.panel, s.panelSig, s.sentAt = data, structure(p), s.cfg.Now()
 	_, isDoc := s.cfg.Tool.(DocumentTool)
@@ -338,7 +362,8 @@ func (s *Shell) sendReady() {
 	_, untitled := s.cfg.Document.(*MemoryDocument)
 	send(s.cfg.Transport, readyMsg{
 		Type: "ready", Version: hostlink.Version, Tool: s.cfg.Name, Path: s.cfg.Key,
-		Document: isDoc && s.cfg.Document != nil && !untitled, Panel: p,
+		Document:     isDoc && s.cfg.Document != nil && !untitled,
+		Capabilities: s.Capabilities(), State: p,
 	})
 }
 
@@ -362,6 +387,8 @@ func (s *Shell) handle(raw []byte) {
 		}
 	case "set":
 		s.set(m.ID, m.Value)
+	case "invoke":
+		s.invokeHost(m.ID, m.Command, m.Arguments)
 	case "assetsChanged":
 		s.e.Assets().Changed(m.Paths...)
 	case shotproto.Type:
@@ -374,7 +401,8 @@ func (s *Shell) handle(raw []byte) {
 	case "open":
 		s.reopen(m.Path)
 	default:
-		s.ReportError(fmt.Errorf("toolshell: unknown message type %q", m.Type))
+		// A newer host's message: ignored, so hosts and engines evolve by
+		// addition (doc/design/tool-protocol.md#protocol-evolution).
 	}
 }
 
@@ -409,12 +437,10 @@ func (s *Shell) load(dt DocumentTool, text []byte) {
 	s.errMsg = ""
 }
 
-// set applies a changed widget from either renderer.
+// set validates and applies a changed value from the host or the debug
+// panel.
 func (s *Shell) set(id string, v json.RawMessage) {
-	handled, err := s.SetView(id, v)
-	if !handled {
-		err = s.cfg.Tool.Set(id, v)
-	}
+	err := s.apply(id, v)
 	if err != nil {
 		s.ReportError(err)
 	} else {
@@ -423,7 +449,7 @@ func (s *Shell) set(id string, v json.RawMessage) {
 	s.afterSet = true
 }
 
-// ReportError shows err in the panel's status line, logs it and sends it to
+// ReportError shows err in the status line, logs it and sends it to
 // the host. Tools call it for failures that are not the user's input being
 // rejected by Set (which returns the error).
 func (s *Shell) ReportError(err error) {
@@ -775,30 +801,53 @@ func (s *Shell) drawGrid(screen ebiten.FinalScreen) {
 // for a tool that draws text and must stay readable on it.
 func (s *Shell) Background() color.RGBA { return backgrounds[s.bg].c }
 
-// ViewSection returns the view controls every tool shows: grid on and off,
-// cell size and offset, background, the zoom and the Fit and 1:1 buttons.
-// A tool puts it in its panel; [Shell.SetView] handles its widgets. It is
-// on the left side.
-func (s *Shell) ViewSection() Section {
+// ViewGroup returns the view controls every tool shows: grid on and off,
+// cell size and offset, background, the zoom and the Fit, 1:1 and
+// Screenshot actions. A tool puts it in its state; [Shell.SetView] and
+// [Shell.InvokeView] handle its controls. The IDs are the well-known IDs of
+// the shell's capabilities (doc/design/tool-protocol.md#capabilities).
+func (s *Shell) ViewGroup() Group {
 	names := make([]string, len(backgrounds))
 	for i, b := range backgrounds {
 		names[i] = b.name
 	}
-	return Section{ID: "view", Label: "View", Side: SideLeft, Fields: []Field{
-		Checkbox("view.grid", "Grid", s.grid.On),
-		Number("view.cell", "Cell", float64(s.grid.Cell)).Range(1, 256),
-		Number("view.offx", "Offset X", float64(s.grid.OffsetX)),
-		Number("view.offy", "Offset Y", float64(s.grid.OffsetY)),
-		Dropdown("view.bg", "Background", s.bg, names...),
-		Label("view.zoom", "Zoom", fmt.Sprintf("%d%%", int(zoomOf(s.e.Camera())*100+0.5))),
-		Button("view.fit", "Fit").WithHint("Frame the content (F)"),
-		Button("view.one", "1:1").WithHint("Zoom 1 (1)"),
-		Button("view.shot", "Screenshot").WithHint("Save the content as a PNG, without grid and panels"),
+	return Group{ID: "view", Label: "View", Controls: []Control{
+		Boolean(IDViewGrid, "Grid", s.grid.On),
+		Number(IDViewCell, "Cell", float64(s.grid.Cell)).Range(1, 256).WithUnit("px"),
+		Number(IDViewOffsetX, "Offset X", float64(s.grid.OffsetX)).WithUnit("px"),
+		Number(IDViewOffsetY, "Offset Y", float64(s.grid.OffsetY)).WithUnit("px"),
+		Enum(IDViewBackground, "Background", s.bg, names...),
+		Readout(IDViewZoom, "Zoom", fmt.Sprintf("%d%%", int(zoomOf(s.e.Camera())*100+0.5))),
+		Action(IDViewFit, "Fit").WithHint("Frame the content (F)"),
+		Action(IDViewZoomOne, "1:1").WithHint("Zoom 1 (1)"),
+		Action(IDViewScreenshot, "Screenshot").WithHint("Save the content as a PNG, without grid and panels"),
 	}}
 }
 
-// SetView applies a change of a widget of [Shell.ViewSection]. It reports
-// whether id belongs to the view section.
+// The IDs of [Shell.ViewGroup].
+const (
+	IDViewGrid       = "view.grid"
+	IDViewCell       = "view.cell"
+	IDViewOffsetX    = "view.offset-x"
+	IDViewOffsetY    = "view.offset-y"
+	IDViewBackground = "view.background"
+	IDViewZoom       = "view.zoom"
+	IDViewFit        = "view.fit"
+	IDViewZoomOne    = "view.zoom-one"
+	IDViewScreenshot = "view.screenshot"
+)
+
+// The capabilities of the shell itself, which every tool advertises.
+const (
+	CapViewGrid       = "view.grid"
+	CapViewBackground = "view.background"
+	CapViewFit        = "view.fit"
+	CapViewZoomOne    = "view.zoom-one"
+	CapScreenshot     = "screenshot.capture"
+)
+
+// SetView applies a validated value of a control of [Shell.ViewGroup]. It
+// reports whether id is one of its values.
 func (s *Shell) SetView(id string, v json.RawMessage) (bool, error) {
 	var err error
 	num := func(dst *float32) {
@@ -808,30 +857,23 @@ func (s *Shell) SetView(id string, v json.RawMessage) (bool, error) {
 		}
 	}
 	switch id {
-	case "view.grid":
+	case IDViewGrid:
 		err = json.Unmarshal(v, &s.grid.On)
-	case "view.cell":
+	case IDViewCell:
 		var c float32
 		if num(&c); err == nil {
 			s.grid.Cell = max(c, 1)
 		}
-	case "view.offx":
+	case IDViewOffsetX:
 		num(&s.grid.OffsetX)
-	case "view.offy":
+	case IDViewOffsetY:
 		num(&s.grid.OffsetY)
-	case "view.bg":
+	case IDViewBackground:
 		var i int
 		if err = json.Unmarshal(v, &i); err == nil && i >= 0 && i < len(backgrounds) {
 			s.bg = i
 			s.e.SetBackground(backgrounds[i].c)
 		}
-	case "view.fit":
-		s.fit()
-	case "view.one":
-		s.e.Camera().Zoom = 1
-	case "view.shot":
-		s.e.Screenshot(game.ShotRequest{})
-	case "view.zoom":
 	default:
 		return false, nil
 	}
@@ -841,13 +883,30 @@ func (s *Shell) SetView(id string, v json.RawMessage) (bool, error) {
 	return true, err
 }
 
-// fullPanel is the tool's panel plus the shell's title mark and status line.
-// It panics with a "toolshell: " message when the tool's panel is invalid,
-// since that is a programmer error.
-func (s *Shell) fullPanel() Panel {
-	p := s.cfg.Tool.Panel()
+// InvokeView runs an action of [Shell.ViewGroup]. It reports whether
+// command is one of them. Screenshot only asks for the capture: the picture
+// arrives in a screenshot message on the next drawn frame.
+func (s *Shell) InvokeView(command string) bool {
+	switch command {
+	case IDViewFit:
+		s.fit()
+	case IDViewZoomOne:
+		s.e.Camera().Zoom = 1
+	case IDViewScreenshot:
+		s.e.Screenshot(game.ShotRequest{})
+	default:
+		return false
+	}
+	return true
+}
+
+// fullState is the tool's state plus the shell's title mark and status
+// line. It panics with a "toolshell: " message when the tool's state is
+// invalid, since that is a programmer error.
+func (s *Shell) fullState() State {
+	p := s.cfg.Tool.State()
 	if err := p.Check(); err != nil {
-		panic("toolshell: bad panel of " + s.cfg.Name + ": " + err.Error())
+		panic("toolshell: bad state of " + s.cfg.Name + ": " + err.Error())
 	}
 	if s.Dirty() {
 		p.Title += " *"
@@ -861,16 +920,16 @@ func (s *Shell) fullPanel() Panel {
 	return p
 }
 
-// sendPanel sends the panel to the host when it changed. A change of labels
-// only (a mouse readout) is sent at most every 100 ms; any other change, and
-// the answer to a set (even when nothing changed, so an input shows the value
-// the tool accepted), at once.
-func (s *Shell) sendPanel() {
+// sendState sends the state to the host when it changed. A change of
+// readouts only (a mouse position) is sent at most every 100 ms; any other
+// change, and the answer to a set or invoke (even when nothing changed, so an
+// input shows the value the tool accepted), at once.
+func (s *Shell) sendState() {
 	if s.cfg.Transport == nil {
 		s.afterSet = false
 		return
 	}
-	p := s.fullPanel()
+	p := s.fullState()
 	data, err := json.Marshal(p)
 	if err != nil {
 		panic("toolshell: " + err.Error())
@@ -884,22 +943,22 @@ func (s *Shell) sendPanel() {
 		return
 	}
 	s.panel, s.panelSig, s.sentAt, s.afterSet = data, sig, now, false
-	send(s.cfg.Transport, panelMsg{Type: "panel", Panel: p})
+	send(s.cfg.Transport, stateMsg{Type: "state", State: p})
 }
 
-// structure returns p as JSON with the values of labels blanked: two panels
-// with the same structure differ only in readouts.
-func structure(p Panel) []byte {
+// structure returns p as JSON with the values of readouts blanked: two
+// states with the same structure differ only in readouts.
+func structure(p State) []byte {
 	q := p
-	q.Sections = make([]Section, len(p.Sections))
-	for i, sec := range p.Sections {
-		sec.Fields = append([]Field(nil), sec.Fields...)
-		for j, f := range sec.Fields {
-			if f.Widget == WidgetLabel {
-				sec.Fields[j].Value = nil
+	q.Groups = make([]Group, len(p.Groups))
+	for i, g := range p.Groups {
+		g.Controls = append([]Control(nil), g.Controls...)
+		for j, c := range g.Controls {
+			if c.Kind == KindReadout {
+				g.Controls[j].Value = nil
 			}
 		}
-		q.Sections[i] = sec
+		q.Groups[i] = g
 	}
 	data, _ := json.Marshal(q)
 	return data

@@ -8,7 +8,7 @@ import (
 
 // The tool protocol is JSON objects with a "type", over the same page
 // transport as the level editor (hostlink.Version is sent in ready). See
-// doc/design/tool-shell.md#tools for the table.
+// doc/design/tool-protocol.md for the messages.
 
 // Transport sends one message to the host. It is called on the game
 // goroutine. It is the same shape as hostlink.Transport,
@@ -46,17 +46,27 @@ type (
 	// readyMsg is sent on the first tick. Document says the tool wants the
 	// file's text (the host answers with a document message).
 	readyMsg struct {
-		Type     string `json:"type"`
-		Version  int    `json:"version"`
-		Tool     string `json:"tool"`
-		Path     string `json:"path"`
-		Document bool   `json:"document"`
-		Panel    Panel  `json:"panel"`
+		Type         string   `json:"type"`
+		Version      int      `json:"version"`
+		Tool         string   `json:"tool"`
+		Path         string   `json:"path"`
+		Document     bool     `json:"document"`
+		Capabilities []string `json:"capabilities"`
+		State        State    `json:"state"`
 	}
-	// panelMsg is sent when the panel changed.
-	panelMsg struct {
+	// stateMsg is sent when the state changed.
+	stateMsg struct {
 		Type  string `json:"type"`
-		Panel Panel  `json:"panel"`
+		State State  `json:"state"`
+	}
+	// resultMsg answers one invoke. Status is "succeeded" or "failed".
+	resultMsg struct {
+		Type   string          `json:"type"`
+		ID     string          `json:"id"`
+		Status string          `json:"status"`
+		Value  json.RawMessage `json:"value,omitempty"`
+		Error  string          `json:"error,omitempty"`
+		Code   string          `json:"code,omitempty"`
 	}
 	// editMsg replaces the document with Text.
 	editMsg struct {
@@ -90,13 +100,17 @@ type (
 )
 
 // inbound is any host-to-tool message; the type says which fields are set.
+// ID is the control of a set and the request of an invoke. Fields the shell
+// does not know are ignored.
 type inbound struct {
-	Type  string          `json:"type"`
-	Text  string          `json:"text"`
-	ID    string          `json:"id"`
-	Value json.RawMessage `json:"value"`
-	Paths []string        `json:"paths"`
-	Path  string          `json:"path"`
+	Type      string          `json:"type"`
+	Text      string          `json:"text"`
+	ID        string          `json:"id"`
+	Value     json.RawMessage `json:"value"`
+	Command   string          `json:"command"`
+	Arguments json.RawMessage `json:"arguments"`
+	Paths     []string        `json:"paths"`
+	Path      string          `json:"path"`
 }
 
 // send marshals msg and sends it. A nil transport drops it.

@@ -86,17 +86,17 @@ func (v *textureView) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 
 // imageSection is the section with the texture's size and the pixel and
 // grid cell under the mouse.
-func (v *textureView) imageSection() toolshell.Section {
-	return toolshell.Section{ID: "image", Label: "Image", Fields: []toolshell.Field{
-		toolshell.Label("image.size", "Size", fmt.Sprintf("%d × %d px", int(v.size.X), int(v.size.Y))),
-		toolshell.Label("image.pixel", "Pixel", v.pixelText()),
-		toolshell.Label("image.cell", "Cell", v.cellText()),
+func (v *textureView) imageSection() toolshell.Group {
+	return toolshell.Group{ID: "image", Label: "Image", Controls: []toolshell.Control{
+		toolshell.Readout("image.size", "Size", fmt.Sprintf("%d × %d px", int(v.size.X), int(v.size.Y))),
+		toolshell.Readout("image.pixel", "Pixel", v.pixelText()),
+		toolshell.Readout("image.cell", "Cell", v.cellText()),
 	}}
 }
 
-// Panel implements [toolshell.Tool].
-func (v *textureView) Panel() toolshell.Panel {
-	return toolshell.Panel{Title: path.Base(v.key), Sections: []toolshell.Section{v.imageSection(), v.shell.ViewSection()}}
+// State implements [toolshell.Tool].
+func (v *textureView) State() toolshell.State {
+	return toolshell.State{Title: path.Base(v.key), Groups: []toolshell.Group{v.imageSection(), v.shell.ViewGroup()}}
 }
 
 // pixelText is the texture pixel under the mouse, "x, y", or "outside".
@@ -121,7 +121,12 @@ func (v *textureView) cellText() string {
 	return fmt.Sprintf("%d, %d", col, row)
 }
 
-// Set implements [toolshell.Tool]: the viewer has no widgets of its own.
+// Set implements [toolshell.Tool]: the viewer has no controls of its own.
 func (v *textureView) Set(id string, _ json.RawMessage) error {
-	return fmt.Errorf("view: unknown widget %q", id)
+	return fmt.Errorf("view: unknown control %q", id)
+}
+
+// Invoke implements [toolshell.Tool]: the viewer has no actions of its own.
+func (v *textureView) Invoke(string, json.RawMessage) (json.RawMessage, error) {
+	return nil, fmt.Errorf("view: %w", toolshell.ErrUnknownCommand)
 }

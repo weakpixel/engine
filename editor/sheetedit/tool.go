@@ -128,13 +128,19 @@ func (t *Tool) Update(s *toolshell.Shell) {
 	t.st.Frames.Update(s)
 }
 
-// Panel implements [toolshell.Tool].
-func (t *Tool) Panel() toolshell.Panel {
-	return t.st.Panel(path.Base(t.key), t.shell.ViewSection())
+// State implements [toolshell.Tool].
+func (t *Tool) State() toolshell.State {
+	return t.st.Panel(path.Base(t.key), t.shell.ViewGroup())
 }
 
 // Set implements [toolshell.Tool].
 func (t *Tool) Set(id string, v json.RawMessage) error { return t.st.Set(id, v) }
+
+// Invoke implements [toolshell.Tool]. The sheet tool has no actions: every
+// command is [toolshell.ErrUnknownCommand].
+func (t *Tool) Invoke(command string, _ json.RawMessage) (json.RawMessage, error) {
+	return nil, fmt.Errorf("sheet: %w", toolshell.ErrUnknownCommand)
+}
 
 // Draw implements [toolshell.Tool]: the unused rest of the image dimmed,
 // the border of the grid, then the frames (see [viewkit.Frames.Draw]), in

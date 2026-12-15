@@ -94,18 +94,22 @@ func (c *fakeContext) GridCell(f func(bounds image.Rectangle)) {
 }
 func (c *fakeContext) DrawOnlyWidget(func(*ebiten.Image)) {}
 
-func testPanel() toolshell.Panel {
-	return toolshell.Panel{Title: "T", Status: "oops", Sections: []toolshell.Section{{
-		ID: "s", Label: "S", Collapsed: true, Fields: []toolshell.Field{
-			toolshell.Number("n", "N", 3).Range(0, 10),
-			toolshell.Number("f", "F", 1.5).WithDigits(1),
-			toolshell.Checkbox("c", "C", false),
-			toolshell.Dropdown("d", "D", 1, "a", "b"),
-			toolshell.Text("t", "T", "hi"),
-			toolshell.Button("b", "Go"),
-			toolshell.Label("l", "L", "readout"),
-		},
-	}}}
+func testPanel() toolshell.State {
+	return toolshell.State{Title: "T", Status: "oops", Problems: []toolshell.Problem{{Level: toolshell.LevelError, Message: "broken"}},
+		Groups: []toolshell.Group{{
+			ID: "advanced", Label: "S", Controls: []toolshell.Control{
+				toolshell.Number("n", "N", 3).Range(0, 10),
+				toolshell.Number("f", "F", 1.5).WithDigits(1),
+				toolshell.Boolean("c", "C", false),
+				toolshell.Enum("d", "D", 1, "a", "b"),
+				toolshell.Text("t", "T", "hi"),
+				toolshell.Action("b", "Go"),
+				toolshell.Readout("l", "L", "readout"),
+				toolshell.Action("x", "Off").AsDisabled(),
+				toolshell.Boolean("h", "Hidden", true).AsHidden(),
+				toolshell.Enum("ro", "RO", 0, "first").AsReadonly(),
+			},
+		}}}
 }
 
 // scopedContext adds IDScope, which must run its body for the fields to be drawn.
@@ -113,9 +117,13 @@ type scopedContext struct{ fakeContext }
 
 func (c *scopedContext) IDScope(_ string, f func()) { f() }
 
+func noInvoke(t *testing.T) func(string, json.RawMessage) {
+	return func(cmd string, _ json.RawMessage) { t.Errorf("invoke %s without a click", cmd) }
+}
+
 func TestBuildMapping(t *testing.T) {
 	c := &scopedContext{}
-	New().Build(c, testPanel(), func(string, json.RawMessage) { t.Error("set called without a change") })
+	New().Build(c, testPanel(), func(string, json.RawMessage) { t.Error("set called without a change") }, noInvoke(t))
 	want := []string{
 		"header S open=false",
 		`text "N"`, "slider 0..10",
@@ -125,6 +133,9 @@ func TestBuildMapping(t *testing.T) {
 		`text "T"`, "textfield",
 		`text ""`, "button Go",
 		`text "L"`, `text "readout"`,
+		`text ""`, `text "Off"`,
+		`text "RO"`, `text "first"`,
+		"header Problems open=true", `text "error: broken"`,
 		`text "oops"`,
 	}
 	if got := strings.Join(c.calls, "\n"); got != strings.Join(want, "\n") {
@@ -148,14 +159,15 @@ func TestBuildSet(t *testing.T) {
 		return true
 	}
 	got := map[string]string{}
-	New().Build(c, testPanel(), func(id string, v json.RawMessage) { got[id] = string(v) })
+	New().Build(c, testPanel(), func(id string, v json.RawMessage) { got[id] = string(v) },
+		func(cmd string, v json.RawMessage) { got[cmd] = "invoked" })
 	want := map[string]string{
-		"n": "5",    // Digits 0: an integer
-		"f": "4.6",  // Digits 1: as is
-		"c": "true", // checkbox
-		"d": "0",    // dropdown index
-		"t": `"yo"`, // text
-		"b": "null", // button
+		"n": "5",       // Digits 0: an integer
+		"f": "4.6",     // Digits 1: as is
+		"c": "true",    // boolean
+		"d": `"a"`,     // enum option id
+		"t": `"yo"`,    // text
+		"b": "invoked", // action
 	}
 	for id, w := range want {
 		if got[id] != w {
@@ -163,13 +175,13 @@ func TestBuildSet(t *testing.T) {
 		}
 	}
 	if len(got) != len(want) {
-		t.Errorf("set ids = %v, want %v (a label never sets)", got, want)
+		t.Errorf("set ids = %v, want %v (a readout, a disabled action and a hidden or read-only control never set)", got, want)
 	}
 }
 
-func newWidgetPanel() toolshell.Panel {
-	return toolshell.Panel{Title: "T", Sections: []toolshell.Section{{
-		ID: "s", Label: "S", Fields: []toolshell.Field{
+func newWidgetPanel() toolshell.State {
+	return toolshell.State{Title: "T", Groups: []toolshell.Group{{
+		ID: "s", Label: "S", Controls: []toolshell.Control{
 			toolshell.NumberRange("r", "R", 1, 2).Range(0, 50).WithDigits(1),
 			toolshell.Color("c", "C", "#ff800040"),
 			toolshell.Asset("a", "A", toolshell.AssetImage, "y.png", []string{"x.png", "y.png"}),
@@ -179,7 +191,7 @@ func newWidgetPanel() toolshell.Panel {
 
 func TestBuildNewWidgets(t *testing.T) {
 	c := &scopedContext{}
-	New().Build(c, newWidgetPanel(), func(string, json.RawMessage) { t.Error("set called without a change") })
+	New().Build(c, newWidgetPanel(), func(string, json.RawMessage) { t.Error("set called without a change") }, noInvoke(t))
 	want := []string{
 		"header S open=true",
 		`text "R"`, "slider 0..50", "slider 0..50",
@@ -205,7 +217,7 @@ func TestBuildNewWidgetsSet(t *testing.T) {
 		return true
 	}
 	got := map[string]string{}
-	New().Build(c, newWidgetPanel(), func(id string, v json.RawMessage) { got[id] = string(v) })
+	New().Build(c, newWidgetPanel(), func(id string, v json.RawMessage) { got[id] = string(v) }, noInvoke(t))
 	if got["r"] != "[10,20]" && got["r"] != "[20,20]" {
 		t.Errorf("range set = %s", got["r"])
 	}
@@ -225,9 +237,9 @@ func TestInsets(t *testing.T) {
 		{1280, true, true, 220, 280},
 		{4000, true, true, 220, 280},
 		{799, true, true, 0, 199},   // too narrow: the right panel shows everything
-		{799, true, false, 0, 199},  // left sections only, still shown on the right
-		{1280, false, true, 0, 280}, // no left sections
-		{1280, true, false, 220, 0}, // no right sections
+		{799, true, false, 0, 199},  // left groups only, still shown on the right
+		{1280, false, true, 0, 280}, // no left groups
+		{1280, true, false, 220, 0}, // no right groups
 	} {
 		l, r := insets(tt.window, tt.hasLeft, tt.hasRight)
 		if l != tt.left || r != tt.right {
@@ -242,28 +254,29 @@ func TestInsets(t *testing.T) {
 }
 
 func TestSplit(t *testing.T) {
-	sec := func(id string, side toolshell.Side) toolshell.Section {
-		return toolshell.Section{ID: id, Label: id, Side: side}
+	grp := func(id string, cs ...toolshell.Control) toolshell.Group {
+		return toolshell.Group{ID: id, Label: id, Controls: cs}
 	}
-	ids := func(p toolshell.Panel) string {
+	ids := func(p toolshell.State) string {
 		var out []string
-		for _, s := range p.Sections {
-			out = append(out, s.ID)
+		for _, g := range p.Groups {
+			out = append(out, g.ID)
 		}
 		return strings.Join(out, ",")
 	}
-	pn := toolshell.Panel{Title: "T", Status: "oops", Sections: []toolshell.Section{
-		sec("a", toolshell.SideRight), sec("view", toolshell.SideLeft), sec("b", ""), sec("list", toolshell.SideLeft),
+	list := toolshell.Collection("l", "L", "", nil)
+	st := toolshell.State{Title: "T", Status: "oops", Groups: []toolshell.Group{
+		grp("a"), grp("view"), grp("b"), grp("things", list),
 	}}
-	l, r := split(pn)
-	if ids(l) != "view,list" || ids(r) != "a,b" {
-		t.Errorf("split = %q | %q, want view,list | a,b", ids(l), ids(r))
+	l, r := split(st)
+	if ids(l) != "view,things" || ids(r) != "a,b" {
+		t.Errorf("split = %q | %q, want view,things | a,b", ids(l), ids(r))
 	}
 	if l.Status != "" || r.Status != "oops" {
 		t.Errorf("status left %q, right %q; want it on the right", l.Status, r.Status)
 	}
-	pn.Sections = []toolshell.Section{sec("view", toolshell.SideLeft)}
-	if l, r = split(pn); l.Status != "oops" || r.Status != "" {
+	st.Groups = []toolshell.Group{grp("view")}
+	if l, r = split(st); l.Status != "oops" || r.Status != "" {
 		t.Errorf("left only: status left %q, right %q; want it on the left", l.Status, r.Status)
 	}
 }
@@ -274,12 +287,12 @@ func TestBuildSetKeepsBounds(t *testing.T) {
 		*ptr.(*float64) = -3
 		return true
 	}
-	pn := toolshell.Panel{Title: "T", Sections: []toolshell.Section{{ID: "s", Label: "S", Fields: []toolshell.Field{
+	st := toolshell.State{Title: "T", Groups: []toolshell.Group{{ID: "s", Label: "S", Controls: []toolshell.Control{
 		toolshell.Number("drag", "Drag", 1).WithDigits(2).AtLeast(0),
 		toolshell.NumberRange("r", "R", 1, 2).Range(-1, 5).WithDigits(1),
 	}}}}
 	got := map[string]string{}
-	New().Build(c, pn, func(id string, v json.RawMessage) { got[id] = string(v) })
+	New().Build(c, st, func(id string, v json.RawMessage) { got[id] = string(v) }, noInvoke(t))
 	if got["drag"] != "0" {
 		t.Errorf("drag set = %s, want 0 (its lower bound)", got["drag"])
 	}
@@ -288,37 +301,64 @@ func TestBuildSetKeepsBounds(t *testing.T) {
 	}
 }
 
-func listPanel(sel int) toolshell.Panel {
-	return toolshell.Panel{Sections: []toolshell.Section{{ID: "s", Label: "S", Fields: []toolshell.Field{
-		toolshell.Dropdown("l", "Frames", sel, "(none)", "a", "b").AsList(8),
+func listPanel(sel string) toolshell.State {
+	return toolshell.State{Groups: []toolshell.Group{{ID: "s", Label: "S", Controls: []toolshell.Control{
+		toolshell.Collection("l", "Emitters", sel, []toolshell.Item{
+			{ID: "a", Label: "A", Values: map[string]json.RawMessage{"muted": json.RawMessage(`true`)}},
+			{ID: "b", Label: "B"},
+		}).WithItemFields(toolshell.Boolean("muted", "Mute", false)).
+			WithItemCommands(toolshell.Option{ID: "delete", Label: "Delete"}, toolshell.Option{ID: toolshell.MoveCommand, Label: "Move"}),
 	}}}}
 }
 
-func TestBuildList(t *testing.T) {
+func TestBuildCollection(t *testing.T) {
 	c := &scopedContext{}
-	New().Build(c, listPanel(1), func(string, json.RawMessage) { t.Error("set called without a click") })
-	want := []string{"header S open=true", `text "Frames"`, "panel", "button   (none)", "button > a", "button   b"}
+	New().Build(c, listPanel("a"), func(string, json.RawMessage) { t.Error("set called without a click") }, noInvoke(t))
+	want := []string{"header S open=true", `text "Emitters"`, "panel",
+		"button > A", "checkbox", "button   B", "checkbox",
+		"button Delete", "button Down"}
 	if got := strings.Join(c.calls, "\n"); got != strings.Join(want, "\n") {
 		t.Errorf("calls =\n%s\nwant\n%s", got, strings.Join(want, "\n"))
 	}
 }
 
-func TestBuildListClick(t *testing.T) {
+func TestBuildCollectionClick(t *testing.T) {
 	tests := []struct {
 		name, click, want string
 	}{
-		{"other row", "  b", "l=2"},
-		{"selected row", "> a", ""},
+		{"other item", "  B", `set l="b"`},
+		{"selected item clears", "> A", `set l=""`},
+		{"item command", "Delete", `invoke l.delete {"item":"a","to":0}`},
+		{"move", "Down", `invoke l.move {"item":"a","to":1}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := &scopedContext{}
 			c.click = tt.click
 			var got []string
-			New().Build(c, listPanel(1), func(id string, v json.RawMessage) { got = append(got, id+"="+string(v)) })
+			New().Build(c, listPanel("a"),
+				func(id string, v json.RawMessage) { got = append(got, "set "+id+"="+string(v)) },
+				func(cmd string, v json.RawMessage) { got = append(got, "invoke "+cmd+" "+string(v)) })
 			if g := strings.Join(got, ","); g != tt.want {
-				t.Errorf("set calls = %q, want %q", g, tt.want)
+				t.Errorf("calls = %q, want %q", g, tt.want)
 			}
 		})
+	}
+}
+
+func TestBuildCollectionItemField(t *testing.T) {
+	c := &scopedContext{}
+	c.edit = func(kind string, ptr any) bool {
+		if b, ok := ptr.(*bool); ok {
+			*b = !*b
+			return true
+		}
+		return false
+	}
+	var got []string
+	New().Build(c, listPanel("a"), func(id string, v json.RawMessage) { got = append(got, string(v)) }, noInvoke(t))
+	want := `{"item":"a","field":"muted","value":false},{"item":"b","field":"muted","value":true}`
+	if g := strings.Join(got, ","); g != want {
+		t.Errorf("sets = %s, want %s", g, want)
 	}
 }

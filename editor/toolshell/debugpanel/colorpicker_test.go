@@ -69,8 +69,8 @@ func newPickerTest(t *testing.T, value string) *pickerTest {
 func (pt *pickerTest) tick(edit func(kind string, ptr any) bool) []string {
 	c := &scopedContext{}
 	c.edit = edit
-	pn := toolshell.Panel{Title: "T", Sections: []toolshell.Section{{ID: "s", Label: "S",
-		Fields: []toolshell.Field{toolshell.Color("c", "C", pt.value)}}}}
+	pn := toolshell.State{Title: "T", Groups: []toolshell.Group{{ID: "s", Label: "S",
+		Controls: []toolshell.Control{toolshell.Color("c", "C", pt.value)}}}}
 	pt.p.Build(c, pn, func(id string, v json.RawMessage) {
 		var s string
 		if err := json.Unmarshal(v, &s); err != nil || id != "c" {
@@ -78,7 +78,7 @@ func (pt *pickerTest) tick(edit func(kind string, ptr any) bool) []string {
 		}
 		pt.sent = append(pt.sent, s)
 		pt.value = s
-	})
+	}, func(string, json.RawMessage) {})
 	return c.calls
 }
 

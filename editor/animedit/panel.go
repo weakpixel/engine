@@ -3,6 +3,7 @@ package animedit
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/weakpixel/engine/anim"
@@ -13,26 +14,43 @@ import (
 // Panel is the panel of the tool as it is now, without the view section the
 // shell adds: the tool puts it in at the place it wants (before the
 // problems).
-func (s *State) Panel(title string, view toolshell.Section) toolshell.Panel {
-	p := toolshell.Panel{Title: title}
+func (s *State) Panel(title string, view toolshell.Group) toolshell.State {
+	p := toolshell.State{Title: title}
 	if s.Stale != "" {
 		p.Status = "document has errors: " + s.Stale
 	}
 	if s.File != nil && s.Sheet != nil && len(s.Sheet.Tags) > 0 {
 		if s.ReadOnly {
-			p.Sections = append(p.Sections, s.playbackSection(), s.exportSection())
+			p.Groups = append(p.Groups, s.playbackSection(), s.exportSection())
 		} else {
-			p.Sections = append(p.Sections, s.playbackSection(), s.fileSection(), s.clipSection(), s.boxListSection())
+			p.Groups = append(p.Groups, s.playbackSection(), s.fileSection(), s.clipSection(), s.boxListSection())
 			if sec, ok := s.boxSection(); ok {
-				p.Sections = append(p.Sections, sec)
+				p.Groups = append(p.Groups, sec)
 			}
 		}
 	}
-	p.Sections = append(p.Sections, view)
-	if sec, ok := s.problemsSection(); ok {
-		p.Sections = append(p.Sections, sec)
-	}
+	p.Groups = append(p.Groups, view)
+	p.Problems = s.problems()
 	return p
+}
+
+// The IDs of the playback group: the well-known controls of the
+// preview.playback and anim.timeline capabilities
+// (doc/design/tool-protocol.md), and the box list.
+const (
+	IDPlay  = "playback.play"
+	IDTime  = "playback.time"
+	IDClip  = "anim.clip"
+	IDFrame = "anim.frame"
+	IDFlip  = "anim.flip"
+	IDTool  = "anim.tool"
+	IDBox   = "anim.box"
+)
+
+// actions are the IDs of the tool's actions, which [State.Invoke] runs.
+var actions = map[string]bool{
+	IDPlay: true, "file.clearbody": true, "clip.add": true, "clip.cleardur": true,
+	"box.delete": true, "box.copy": true, "box.extend": true,
 }
 
 func (s *State) tagNames() []string {
@@ -43,44 +61,59 @@ func (s *State) tagNames() []string {
 	return names
 }
 
-// The rows the clip list and the box list show before they scroll.
-const (
-	clipRows = 6
-	boxRows  = 8
-)
+// clipItems are the clips of the sheet as collection items. The ID is the
+// tag name, or "#<index>" for a name that an earlier tag already has.
+func (s *State) clipItems() []toolshell.Item {
+	items := make([]toolshell.Item, len(s.Sheet.Tags))
+	seen := map[string]bool{}
+	for i, t := range s.Sheet.Tags {
+		id := t.Name
+		if seen[id] || id == "" {
+			id = "#" + strconv.Itoa(i)
+		}
+		seen[t.Name] = true
+		items[i] = toolshell.Item{ID: id, Label: t.Name}
+	}
+	return items
+}
 
-func fnum(f toolshell.Field) toolshell.Field { return f.WithDigits(0) }
+func fnum(f toolshell.Control) toolshell.Control { return f.WithDigits(0) }
 
-func (s *State) playbackSection() toolshell.Section {
+func (s *State) playbackSection() toolshell.Group {
 	n := s.NFrames()
 	play := "Play"
 	if s.Play.Playing {
 		play = "Pause"
 	}
-	frame := fnum(toolshell.Number("frame", "Frame", float64(s.Play.Frame))).Range(0, float64(max(n-1, 0)))
-	fields := []toolshell.Field{
-		toolshell.Dropdown("clip.sel", "Clip", s.Clip, s.tagNames()...).AsList(clipRows),
-		toolshell.Button("play", play),
+	frame := fnum(toolshell.Number(IDFrame, "Frame", float64(s.Play.Frame))).Range(0, float64(max(n-1, 0)))
+	clips := s.clipItems()
+	sel := ""
+	if s.Clip >= 0 && s.Clip < len(clips) {
+		sel = clips[s.Clip].ID
+	}
+	fields := []toolshell.Control{
+		toolshell.Collection(IDClip, "Clip", sel, clips),
+		toolshell.Action(IDPlay, play).WithHint("Enter"),
 		frame,
-		toolshell.Label("time", "Time", fmt.Sprintf("%d ms of %d ms", s.Play.Time.Milliseconds(), s.timeline().Total.Milliseconds())),
-		toolshell.Checkbox("flip", "Flip H", s.Flip),
+		toolshell.Readout(IDTime, "Time", fmt.Sprintf("%d ms of %d ms", s.Play.Time.Milliseconds(), s.timeline().Total.Milliseconds())),
+		toolshell.Boolean(IDFlip, "Flip H", s.Flip),
 	}
 	if !s.ReadOnly {
-		fields = append(fields, toolshell.Dropdown("tool", "Tool", int(s.Tool), toolNames...))
+		fields = append(fields, toolshell.EnumOf(IDTool, "Tool", int(s.Tool), toolOptions...))
 	}
-	return toolshell.Section{ID: "playback", Label: "Playback", Side: toolshell.SideLeft, Fields: fields}
+	return toolshell.Group{ID: "playback", Label: "Playback", Controls: fields}
 }
 
 // exportSection describes the Aseprite export of a read-only view.
-func (s *State) exportSection() toolshell.Section {
-	return toolshell.Section{ID: "export", Label: "Aseprite export", Fields: []toolshell.Field{
-		toolshell.Label("export.mode", "Mode", "read-only"),
-		toolshell.Label("export.frames", "Frames", fmt.Sprint(len(s.Sheet.Frames))),
-		toolshell.Label("export.clips", "Clips", fmt.Sprint(len(s.Sheet.Tags))),
+func (s *State) exportSection() toolshell.Group {
+	return toolshell.Group{ID: "export", Label: "Aseprite export", Controls: []toolshell.Control{
+		toolshell.Readout("export.mode", "Mode", "read-only"),
+		toolshell.Readout("export.frames", "Frames", fmt.Sprint(len(s.Sheet.Frames))),
+		toolshell.Readout("export.clips", "Clips", fmt.Sprint(len(s.Sheet.Tags))),
 	}}
 }
 
-func (s *State) fileSection() toolshell.Section {
+func (s *State) fileSection() toolshell.Group {
 	def := 0
 	opts := append([]string{"(none)"}, s.tagNames()...)
 	for i, t := range s.Sheet.Tags {
@@ -92,17 +125,17 @@ func (s *State) fileSection() toolshell.Section {
 	if p := s.File.Pivot; p != nil {
 		px, py = float64(p.X), float64(p.Y)
 	}
-	return toolshell.Section{ID: "file", Label: "File", Fields: []toolshell.Field{
-		toolshell.Dropdown("file.default", "Default clip", def, opts...),
-		toolshell.Checkbox("file.haspivot", "Has pivot", s.File.Pivot != nil),
+	return toolshell.Group{ID: "file", Label: "File", Controls: []toolshell.Control{
+		toolshell.Enum("file.default", "Default clip", def, opts...),
+		toolshell.Boolean("file.haspivot", "Has pivot", s.File.Pivot != nil),
 		fnum(toolshell.Number("file.px", "Pivot X", px)),
 		fnum(toolshell.Number("file.py", "Pivot Y", py)),
-		toolshell.Label("file.body", "Body", fmt.Sprintf("%d rects", len(s.File.Body))),
-		toolshell.Button("file.clearbody", "Clear body"),
+		toolshell.Readout("file.body", "Body", fmt.Sprintf("%d rects", len(s.File.Body))),
+		toolshell.Action("file.clearbody", "Clear body"),
 	}}
 }
 
-func (s *State) clipSection() toolshell.Section {
+func (s *State) clipSection() toolshell.Group {
 	c := clipEntry(s.File, s.ClipName())
 	var clip animfile.Clip
 	if c != nil {
@@ -134,9 +167,9 @@ func (s *State) clipSection() toolshell.Section {
 	if c == nil {
 		listed = "no (keeps the sheet's loop and timing)"
 	}
-	fields := []toolshell.Field{toolshell.Label("clip.listed", "Listed in file", listed)}
+	fields := []toolshell.Control{toolshell.Readout("clip.listed", "Listed in file", listed)}
 	if c == nil {
-		fields = append(fields, toolshell.Button("clip.add", "Add to file"))
+		fields = append(fields, toolshell.Action("clip.add", "Add to file"))
 	}
 	// Without a pivot of its own the clip shows the definition's pivot, which
 	// Set refuses to change here: the fields are read-only until Own pivot.
@@ -145,15 +178,15 @@ func (s *State) clipSection() toolshell.Section {
 		pivotX, pivotY = pivotX.AsReadonly(), pivotY.AsReadonly()
 	}
 	fields = append(fields,
-		toolshell.Dropdown("clip.loop", "Loop", loop, "Sheet", "Loop", "Once"),
+		toolshell.Enum("clip.loop", "Loop", loop, "Sheet", "Loop", "Once"),
 		fnum(toolshell.Number("clip.fps", "FPS (0 = unset)", fps)),
 		toolshell.Number("clip.speed", "Speed (0 = unset)", speed).WithDigits(2).WithStep(0.1),
-		toolshell.Checkbox("clip.ownpivot", "Own pivot", clip.Pivot != nil),
+		toolshell.Boolean("clip.ownpivot", "Own pivot", clip.Pivot != nil),
 		pivotX, pivotY,
 		fnum(toolshell.Number("clip.dur", "This frame (ms)", dur)),
-		toolshell.Button("clip.cleardur", "Clear durations"),
+		toolshell.Action("clip.cleardur", "Clear durations"),
 	)
-	return toolshell.Section{ID: "clip", Label: "Clip " + s.ClipName(), Fields: fields}
+	return toolshell.Group{ID: "clip", Label: "Clip " + s.ClipName(), Controls: fields}
 }
 
 // boxLabel is the dropdown entry of a box.
@@ -190,47 +223,54 @@ func (s *State) boxRefs() []BoxRef {
 	return refs
 }
 
-// boxListSection is the left section with the list of boxes of the shown
-// clip, "(none)" first.
-func (s *State) boxListSection() toolshell.Section {
+// boxItemID is the collection item ID of a box: "body/<i>" or "shape/<i>".
+func boxItemID(r BoxRef) string {
+	if r.Body {
+		return "body/" + strconv.Itoa(r.Index)
+	}
+	return "shape/" + strconv.Itoa(r.Index)
+}
+
+// boxListSection is the group with the list of boxes of the shown clip.
+func (s *State) boxListSection() toolshell.Group {
 	refs := s.boxRefs()
-	opts := []string{"(none)"}
-	sel := 0
+	items := make([]toolshell.Item, len(refs))
+	sel := ""
 	c := clipEntry(s.File, s.ClipName())
 	for i, r := range refs {
 		var sh *animfile.Shape
 		if !r.Body {
 			sh = &c.Shapes[r.Index]
 		}
-		opts = append(opts, boxLabel(r, sh))
+		items[i] = toolshell.Item{ID: boxItemID(r), Label: boxLabel(r, sh)}
 		if s.Sel != nil && *s.Sel == r {
-			sel = i + 1
+			sel = items[i].ID
 		}
 	}
-	return toolshell.Section{ID: "boxlist", Label: "Boxes", Side: toolshell.SideLeft, Fields: []toolshell.Field{
-		toolshell.Dropdown("box.sel", "Box", sel, opts...).AsList(boxRows),
+	return toolshell.Group{ID: "boxlist", Label: "Boxes", Controls: []toolshell.Control{
+		toolshell.Collection(IDBox, "Box", sel, items),
 	}}
 }
 
 // boxSection is the right section with the fields of the selected box; ok is
 // false without a selection.
-func (s *State) boxSection() (toolshell.Section, bool) {
+func (s *State) boxSection() (toolshell.Group, bool) {
 	if s.Sel == nil {
-		return toolshell.Section{}, false
+		return toolshell.Group{}, false
 	}
 	fields := s.boxFields(clipEntry(s.File, s.ClipName()))
 	if len(fields) == 0 {
-		return toolshell.Section{}, false
+		return toolshell.Group{}, false
 	}
-	return toolshell.Section{ID: "box", Label: "Box", Fields: fields}, true
+	return toolshell.Group{ID: "box", Label: "Box", Controls: fields}, true
 }
 
-func (s *State) boxFields(c *animfile.Clip) []toolshell.Field {
+func (s *State) boxFields(c *animfile.Clip) []toolshell.Control {
 	r, err := rectOf(s.File, s.ClipName(), *s.Sel)
 	if err != nil {
 		return nil
 	}
-	var fields []toolshell.Field
+	var fields []toolshell.Control
 	if !s.Sel.Body {
 		sh := c.Shapes[s.Sel.Index]
 		kind := 0
@@ -246,11 +286,11 @@ func (s *State) boxFields(c *animfile.Clip) []toolshell.Field {
 			}
 		}
 		fields = append(fields,
-			toolshell.Dropdown("box.kind", "Kind", kind, KindHit, KindHurt),
+			toolshell.Enum("box.kind", "Kind", kind, KindHit, KindHurt),
 			toolshell.Text("box.id", "ID", sh.ID),
-			toolshell.Checkbox("box.all", "All frames", all),
+			toolshell.Boolean("box.all", "All frames", all),
 			fnum(toolshell.Number("box.from", "From", float64(from))),
-			toolshell.Checkbox("box.range", "Range (to)", ranged),
+			toolshell.Boolean("box.range", "Range (to)", ranged),
 			fnum(toolshell.Number("box.to", "To", float64(to))),
 		)
 	}
@@ -262,30 +302,48 @@ func (s *State) boxFields(c *animfile.Clip) []toolshell.Field {
 	)
 	if !s.Sel.Body {
 		fields = append(fields,
-			toolshell.Button("box.copy", "Copy to this frame"),
-			toolshell.Button("box.extend", "Extend to this frame"),
+			toolshell.Action("box.copy", "Copy to this frame"),
+			toolshell.Action("box.extend", "Extend to this frame"),
 		)
 	}
-	return append(fields, toolshell.Button("box.delete", "Delete box"))
+	return append(fields, toolshell.Action("box.delete", "Delete box"))
 }
 
-// problemsSection lists the errors and warnings of the findings. Info
-// findings need no change, so they are not problems and stay out of it.
-func (s *State) problemsSection() (toolshell.Section, bool) {
-	sec := toolshell.Section{ID: "problems", Label: "Problems"}
+// problems lists the errors and warnings of the findings. Info findings
+// need no change, so they are not problems and stay out of it.
+func (s *State) problems() []toolshell.Problem {
+	var out []toolshell.Problem
 	for _, f := range s.Findings {
-		if f.Level == animfile.LevelInfo {
-			continue
+		switch f.Level {
+		case animfile.LevelError:
+			out = append(out, toolshell.Problem{Level: toolshell.LevelError, Message: f.Msg})
+		case animfile.LevelWarn:
+			out = append(out, toolshell.Problem{Level: toolshell.LevelWarning, Message: f.Msg})
 		}
-		id := fmt.Sprintf("problem.%d", len(sec.Fields))
-		sec.Fields = append(sec.Fields, toolshell.Label(id, strings.ToUpper(string(f.Level)), f.Msg))
 	}
-	return sec, len(sec.Fields) > 0
+	return out
 }
 
-// Set applies a changed widget. It returns an error for a value the format
-// refuses; the file is not written then.
+// Invoke runs one of the tool's actions (see [toolshell.Tool.Invoke]).
+func (s *State) Invoke(command string) error {
+	if !actions[command] {
+		return fmt.Errorf("anim: %w %s", toolshell.ErrUnknownCommand, command)
+	}
+	return s.apply(command, nil)
+}
+
+// Set applies a validated value (see [toolshell.Tool.Set]). It returns an
+// error for a value the format refuses; the file is not written then.
 func (s *State) Set(id string, v json.RawMessage) error {
+	if actions[id] {
+		return fmt.Errorf("anim: %s is an action", id)
+	}
+	return s.apply(id, v)
+}
+
+// apply applies a value or runs an action: one switch for both, since
+// many change the same file.
+func (s *State) apply(id string, v json.RawMessage) error {
 	if !s.Ready() {
 		return fmt.Errorf("nothing to edit: %s", s.noDocMessage())
 	}
@@ -308,14 +366,18 @@ func (s *State) Set(id string, v json.RawMessage) error {
 	}
 	clip := s.ClipName()
 	switch id {
-	case "clip.sel":
-		i, err := num()
-		if err != nil {
-			return err
+	case IDClip:
+		var sel string
+		if err := json.Unmarshal(v, &sel); err != nil {
+			return fmt.Errorf("%s: %w", id, err)
 		}
-		s.SelectClip(i)
+		for i, it := range s.clipItems() {
+			if it.ID == sel {
+				s.SelectClip(i)
+			}
+		}
 		return nil
-	case "play":
+	case IDPlay:
 		if s.Play.Playing {
 			s.Play.Playing = false
 		} else {
@@ -325,7 +387,7 @@ func (s *State) Set(id string, v json.RawMessage) error {
 			}
 		}
 		return nil
-	case "frame":
+	case IDFrame:
 		n, err := num()
 		if err != nil {
 			return err
@@ -333,34 +395,33 @@ func (s *State) Set(id string, v json.RawMessage) error {
 		s.Play.Playing = false
 		s.Play.Seek(s.timeline(), n)
 		return nil
-	case "flip":
+	case IDFlip:
 		b, err := on()
 		s.Flip = b
 		return err
-	case "tool":
+	case IDTool:
 		n, err := num()
 		if err != nil {
 			return err
 		}
-		s.Tool = ToolKind(max(0, min(n, len(toolNames)-1)))
+		s.Tool = ToolKind(max(0, min(n, len(toolOptions)-1)))
 		return nil
-	case "box.sel":
-		n, err := num()
-		if err != nil {
-			return err
+	case IDBox:
+		var sel string
+		if err := json.Unmarshal(v, &sel); err != nil {
+			return fmt.Errorf("%s: %w", id, err)
 		}
-		refs := s.boxRefs()
-		if n <= 0 || n > len(refs) {
-			s.Sel = nil
-		} else {
-			r := refs[n-1]
-			s.Sel = &r
+		s.Sel = nil
+		for _, r := range s.boxRefs() {
+			if boxItemID(r) == sel {
+				s.Sel = &r
+			}
 		}
 		return nil
 	}
 
 	// Everything below writes the file.
-	if strings.HasPrefix(id, "box.") && id != "box.sel" && s.Sel == nil {
+	if strings.HasPrefix(id, "box.") && s.Sel == nil {
 		return nil
 	}
 	switch id {
@@ -478,10 +539,10 @@ func (s *State) noDocMessage() string {
 	return "the sheet has no tags"
 }
 
-// setBox handles the widgets of the selected box.
+// setBox handles the controls of the selected box.
 func (s *State) setBox(id string, num func() (int, error), on func() (bool, error), v json.RawMessage) error {
 	if !strings.HasPrefix(id, "box.") {
-		return fmt.Errorf("unknown widget %q", id)
+		return fmt.Errorf("unknown control %q", id)
 	}
 	ref, clip, frame := *s.Sel, s.ClipName(), s.Play.Frame
 	rect := func(set func(r *animfile.Rect, n int32)) error {
@@ -590,5 +651,5 @@ func (s *State) setBox(id string, num func() (int, error), on func() (bool, erro
 	case "box.extend":
 		return s.do(func(f *animfile.File) error { return ExtendToFrame(f, clip, ref, frame) })
 	}
-	return fmt.Errorf("unknown widget %q", id)
+	return fmt.Errorf("unknown control %q", id)
 }

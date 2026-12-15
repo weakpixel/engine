@@ -89,10 +89,10 @@ func valueText(v any) string {
 
 // propFields lists custom properties as "key = value" labels with ids
 // prefix+index.
-func propFields(prefix string, props tiled.Properties) []toolshell.Field {
-	out := make([]toolshell.Field, len(props))
+func propFields(prefix string, props tiled.Properties) []toolshell.Control {
+	out := make([]toolshell.Control, len(props))
 	for i, p := range props {
-		out[i] = toolshell.Label(fmt.Sprintf("%s%d", prefix, i), orDash(p.Name), valueText(p.Value))
+		out[i] = toolshell.Readout(fmt.Sprintf("%s%d", prefix, i), orDash(p.Name), valueText(p.Value))
 	}
 	return out
 }
