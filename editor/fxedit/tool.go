@@ -71,9 +71,22 @@ const (
 	idBGImage  = "preview.background"
 )
 
+// The fx tool's own capabilities; doc/design/tool-protocol.md#capabilities
+// documents their controls.
+const (
+	// CapPresets: [IDPreset], [IDApply] and [IDKeep].
+	CapPresets = "fx.presets"
+	// CapRestart: [IDRestart] and [IDLive].
+	CapRestart = "fx.restart"
+	// CapSaveAs: [SaveToID] and the tool's own form, [SavePathID] and
+	// [SaveGoID].
+	CapSaveAs = "fx.save-as"
+)
+
 // capabilities are what the fx tool advertises besides the shell's.
 var capabilities = []string{
 	"preview.playback", "preview.stepping", "preview.speed", "preview.scrubbing", "fx.preview", "fx.emitters",
+	CapPresets, CapRestart, CapSaveAs,
 }
 
 // NewUntitled returns the text of the untitled effect the tool starts from:

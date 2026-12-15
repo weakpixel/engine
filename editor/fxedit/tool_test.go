@@ -333,3 +333,28 @@ func TestPlayKey(t *testing.T) {
 		}
 	}
 }
+
+// Each capability the fx tool advertises has the controls that
+// doc/design/tool-protocol.md documents for it in the tool's state.
+func TestCapabilityControls(t *testing.T) {
+	r := newToolRig(t, fstest.MapFS{})
+	r.tick(1)
+	want := map[string][]string{
+		CapPresets:    {IDPreset, IDApply, IDKeep},
+		CapRestart:    {IDRestart, IDLive},
+		CapSaveAs:     {SaveToID, SavePathID, SaveGoID},
+		"fx.emitters": {IDEmitterList, IDEmitterAdd, IDEmitterReset, IDEmitterName, IDEmitterLayer},
+	}
+	caps := r.tool.Capabilities()
+	p := r.tool.State()
+	for capability, ids := range want {
+		if !slices.Contains(caps, capability) {
+			t.Errorf("%s not advertised: %v", capability, caps)
+		}
+		for _, id := range ids {
+			if _, ok := p.Find(id); !ok {
+				t.Errorf("%s: no control %s", capability, id)
+			}
+		}
+	}
+}

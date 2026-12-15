@@ -47,6 +47,17 @@ type mapView struct {
 	levels     []string
 }
 
+// CapMapLayers is the map preview's capability: its controls
+// [idObjectNames] and "layer.<n>" are documented in
+// doc/design/tool-protocol.md#capabilities.
+const CapMapLayers = "map.layers"
+
+// idObjectNames shows the names of the map's objects.
+const idObjectNames = "objects.names"
+
+// Capabilities implements [toolshell.Capable].
+func (*mapView) Capabilities() []string { return []string{CapMapLayers} }
+
 // Open implements [toolshell.Tool].
 func (v *mapView) Open(s *toolshell.Shell, key string) error {
 	v.shell, v.key = s, key
@@ -402,7 +413,7 @@ func (v *mapView) State() toolshell.State {
 	p.Groups = []toolshell.Group{
 		{ID: "map", Label: "Map", Controls: info},
 		{ID: "layers", Label: "Layers", Controls: layers},
-		{ID: "objects", Label: "Objects", Controls: []toolshell.Control{toolshell.Boolean("objects.names", "Names", v.names)}},
+		{ID: "objects", Label: "Objects", Controls: []toolshell.Control{toolshell.Boolean(idObjectNames, "Names", v.names)}},
 		{ID: "object", Label: "Object", Controls: v.objectFields()},
 		{ID: "levels", Label: "Levels", Controls: levels},
 		v.shell.ViewGroup(),
@@ -441,7 +452,7 @@ func (v *mapView) objectFields() []toolshell.Control {
 // Set implements [toolshell.Tool].
 func (v *mapView) Set(id string, val json.RawMessage) error {
 	switch {
-	case id == "objects.names":
+	case id == idObjectNames:
 		return json.Unmarshal(val, &v.names)
 	case strings.HasPrefix(id, "layer."):
 		i, err := strconv.Atoi(strings.TrimPrefix(id, "layer."))

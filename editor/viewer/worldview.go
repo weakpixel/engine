@@ -259,6 +259,13 @@ func (v *worldView) mapIDs() []string {
 // idWorldMap is the collection of the world's maps.
 const idWorldMap = "world.map"
 
+// CapWorldMaps is the world preview's capability: its control
+// [idWorldMap] is documented in doc/design/tool-protocol.md#capabilities.
+const CapWorldMaps = "world.maps"
+
+// Capabilities implements [toolshell.Capable].
+func (*worldView) Capabilities() []string { return []string{CapWorldMaps} }
+
 // mapSection describes the selected map, else the one under the mouse.
 func (v *worldView) mapSection() toolshell.Group {
 	i, which := v.sel, "selected"

@@ -146,6 +146,32 @@ func TestProtocolIgnoresUnknown(t *testing.T) {
 	}
 }
 
+// closingTool can switch files: a [Closer].
+type closingTool struct{ counterTool }
+
+func (*closingTool) Close(*Shell) {}
+
+// document.open is advertised only for a tool that can switch files and
+// has no document.
+func TestCapabilityDocumentOpen(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  Config
+		want bool
+	}{
+		{"closer", Config{Tool: &closingTool{}}, true},
+		{"closer with a document", Config{Tool: &closingTool{}, Document: NewHostDocument(&fakeTransport{})}, false},
+		{"no closer", Config{Tool: &counterTool{}}, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := slices.Contains(New(tc.cfg).Capabilities(), CapDocumentOpen); got != tc.want {
+				t.Errorf("document.open advertised %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // A document tool cannot switch files; the open message is an error and
 // nothing is sent again.
 func TestProtocolOpenRejectedForDocumentTool(t *testing.T) {

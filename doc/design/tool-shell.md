@@ -20,7 +20,7 @@ It is built from the user's module, like the level editor's game, and runs nativ
 - **The tool contract is tested, not only documented.**
   The shell finds a tool's optional interfaces (`Syncer`, `Initializer`, `Closer`, `Checker`, `DocumentTool`) with type assertions, so a method with a wrong signature would silently drop the behavior; every tool asserts the interfaces it implements at compile time (`var _ toolshell.Syncer = (*Tool)(nil)`), and the viewer does the same for its previewers.
   `TestToolContract` (`internal/editorapp`) opens a sample file of every kind of `editorapp.Kinds` in its tool the way the page build does (host transport, host document for an edited kind), sends every editable control back with its own value and invokes every visible, enabled action; any `error` or failed `result` fails, so a control without its case in `Set` or `Invoke`, or one they always refuse, fails in tests instead of on the first click.
-  `TestToolCapabilities` checks that an edited kind's tool is a `DocumentTool` and that only the `view` tool can switch files (a `Closer` without a document), which the extension relies on when it sends `open`.
+  `TestToolCapabilities` checks that an edited kind's tool is a `DocumentTool` and that only the `view` tool can switch files (a `Closer` without a document, so the shell advertises `document.open`), which a host checks before it sends `open`.
   A new kind needs a sample in `contract_test.go`, or the test fails.
 - **Missing files start from a starter.**
   A file of an edited kind that does not exist opens as an unsaved document from its kind's starter (`--image` for a sheet, `--sheet` for a definition, the default effect for an effect); without the flag a missing sheet or definition is an error naming the flag.
