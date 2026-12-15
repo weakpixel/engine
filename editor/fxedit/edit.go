@@ -20,6 +20,7 @@ const (
 	IDApply   = "fx.apply"
 	IDKeep    = "fx.keep"
 	IDRestart = "fx.restart"
+	IDLive    = "fx.live"
 
 	IDImage       = "look.image"
 	IDShader      = "look.shader"

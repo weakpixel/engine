@@ -42,7 +42,7 @@ func (s *State) effectSection() toolshell.Group {
 		toolshell.Boolean(IDKeep, "Keep image and shader", s.Keep).WithHint("A preset keeps the image and shader you picked"),
 	}
 	fields = append(fields, toolshell.Action(IDRestart, "Restart").WithHint("Play the effect from the start (R)"),
-		toolshell.Readout("fx.live", "Live", s.liveText()))
+		toolshell.Readout(IDLive, "Live", s.liveText()))
 	return toolshell.Group{ID: "effect", Label: "Effect", Controls: fields}
 }
 

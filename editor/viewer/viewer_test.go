@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/png"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -14,6 +15,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
+	testassets "github.com/weakpixel/engine/testdata/assets"
 )
 
 func TestViewerOpensFramesAndReadsPixel(t *testing.T) {
@@ -167,5 +169,29 @@ func TestViewerStaysVisibleWhenPartlyOffscreen(t *testing.T) {
 	// Whatever the pivot, the texture's corner stays at the origin.
 	if x, y := tr.Pos.X-sp.Origin.X*64, tr.Pos.Y-sp.Origin.Y*32; x < -0.01 || x > 0.01 || y < -0.01 || y > 0.01 {
 		t.Errorf("texture corner at (%v, %v), want (0, 0)", x, y)
+	}
+}
+
+// The viewer advertises the capabilities of the previewer of the open
+// file: the map and world previews their own, others none.
+func TestPreviewCapabilities(t *testing.T) {
+	tests := []struct {
+		key  string
+		want []string
+	}{
+		{"world-1/level-1.tmj", []string{CapMapLayers}},
+		{"world-1/world-1.world", []string{CapWorldMaps}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.key, func(t *testing.T) {
+			_, v, _, _ := openFiles(t, testassets.Lib(), tc.key)
+			if got := v.Capabilities(); !slices.Equal(got, tc.want) {
+				t.Errorf("capabilities = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	_, v, _ := open(t, fstest.MapFS{"hero.atlas.json": {Data: []byte(hash)}, "hero.png": {Data: pngBytes(t, 32, 16)}}, "hero.atlas.json")
+	if got := v.Capabilities(); len(got) != 0 {
+		t.Errorf("atlas capabilities = %v, want none", got)
 	}
 }

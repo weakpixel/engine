@@ -844,6 +844,10 @@ const (
 	CapViewFit        = "view.fit"
 	CapViewZoomOne    = "view.zoom-one"
 	CapScreenshot     = "screenshot.capture"
+	// CapDocumentOpen: the tool takes the host's open message and switches
+	// files in place. The shell advertises it for a [Closer] without a
+	// document.
+	CapDocumentOpen = "document.open"
 )
 
 // SetView applies a validated value of a control of [Shell.ViewGroup]. It

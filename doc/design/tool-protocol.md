@@ -79,7 +79,7 @@ The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the sa
 | host → tool | `document` | `text` | The document's current text, after `ready` and after every change. |
 | host → tool | `assetsChanged` | `paths` | As for the level editor. |
 | host → tool | `screenshot` | `id`, `target?`, `scale?`, `keepAlpha?` | As for the level editor; answered by `screenshot`. |
-| host → tool | `open` | `path` | Show another file in the same game; answered by `ready`. Only `view` switches files; other tools answer `error`. |
+| host → tool | `open` | `path` | Show another file in the same game; answered by `ready`. Only a tool that advertises `document.open` switches files; others answer `error`. |
 
 `hostlink.Version` (1) is sent in `ready` and shared with the level bridge.
 It is not raised for this protocol: before a public release every host is rebuilt with the engine, and features are found through capabilities instead.
@@ -136,10 +136,18 @@ A capability with controls documents their well-known IDs, which a host may prom
 | `preview.scrubbing` | fx | `playback.scrub` (number, s) |
 | `fx.preview` | fx | `preview.overlays`, `preview.checker` (boolean), `preview.background` (asset image) |
 | `fx.emitters` | fx | `emitter.list` (collection; item fields `muted` and `solo`, item commands `duplicate`, `delete`, `move`), `emitter.add`, `emitter.reset` (action), `emitter.name` (text), `emitter.layer` (number) |
+| `fx.presets` | fx | `fx.preset` (enum of presets), `fx.apply` (action, applies the selected preset), `fx.keep` (boolean, keep the image and shader on apply) |
+| `fx.restart` | fx | `fx.restart` (action, play from the start), `fx.live` (readout, live particles and pool size) |
+| `fx.save-as` | fx | `save.to` (hidden action, arguments `{path}`: saves at once and sends `create`), `save.path` (text) and `save.go` (action), the tool's own Save as form |
 | `anim.timeline` | anim | `anim.clip` (collection; item ID the tag name, `#<index>` for a repeated name), `anim.frame` (number), `anim.flip` (boolean), `anim.tool` (enum `select`, `pivot`, `hit`, `hurt`, `body`; left out for a read-only file) |
 
-A tool advertises its own with the optional `Capable` interface; the shell adds its `view.*` and `screenshot.capture` and sends the union.
-The viewer forwards those of the previewer that shows the open file, so an Aseprite export advertises `preview.playback` and `anim.timeline`.
+| `map.layers` | view (map) | `objects.names` (boolean), `layer.<n>` (boolean per layer in draw order; label indented two spaces per group depth, hint the layer kind) |
+| `world.maps` | view (world) | `world.map` (collection; item ID the map's asset key, `""` for none) |
+| `document.open` | shell | none: the tool takes the host's `open` and switches files in place |
+
+A tool advertises its own with the optional `Capable` interface; the shell adds its `view.*` and `screenshot.capture`, and `document.open` for a tool that can switch files (a `Closer` without a document), and sends the union.
+The viewer forwards those of the previewer that shows the open file, so an Aseprite export advertises `preview.playback` and `anim.timeline`, a Tiled map `map.layers` and a Tiled world `world.maps`.
+A host recognizes a tool by its capabilities, never by its `tool` name, a file suffix or an undocumented control ID; the map preview's `level.<n>` actions, for example, are tool-specific and shown generically.
 
 ## Start-up and initial values
 
