@@ -72,7 +72,7 @@ WASM_ENV = env -i HOME="$(HOME)" PATH="$(shell go env GOROOT)/lib/wasm:$(PATH)" 
 	GOFLAGS=-mod=mod GOOS=js GOARCH=wasm
 
 .PHONY: wasm
-wasm: wasm-build wasm-test
+wasm: wasm-build wasm-test editor-smoke
 
 # Cross-compiles the module for the browser (doc/guide/engine/web.md), and the
 # editor test game with the editor tag.
@@ -89,3 +89,12 @@ wasm-test:
 	@command -v node >/dev/null || { echo "wasm-test: node not found, skipped"; exit 0; }
 	$(WASM_ENV) go test ./god/...
 	$(WASM_ENV) go test ./asset/library/... ./anim/animfile ./tiled ./input ./gfx ./sound ./tween ./editor/hostlink
+
+# Builds the editor files from this checkout (release.EditorFromSource, the
+# files of a release) and loads them in headless Chromium behind a fake host
+# page. Skipped without Node and Playwright.
+.PHONY: editor-smoke
+editor-smoke:
+	@command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null || { echo "editor-smoke: node or playwright not found, skipped"; exit 0; }
+	go run ./tools/release/editor-files build/editor-smoke/level build/editor-smoke/tools
+	node tools/release/editor-smoke.cjs build/editor-smoke/level build/editor-smoke/tools scriptgame/testdata/game
