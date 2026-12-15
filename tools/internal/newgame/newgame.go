@@ -18,8 +18,8 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/weakpixel/engine/tools/internal/cli"
 	"github.com/weakpixel/engine/release"
+	"github.com/weakpixel/engine/tools/internal/cli"
 )
 
 const (
