@@ -47,7 +47,7 @@ func TestCompileErrors(t *testing.T) {
 		{"slice composite", "var x = []int{1}", "composite literal type must be list, dict or a struct type"},
 		{"unknown composite", "var x = T{1}", "T is not a struct type"},
 		{"3-index slice", "func f(x) { return x[1:2:3] }", "3-index slices are not supported"},
-		{"unknown member", "func f(x) { return x.y }", "unknown field or method y"},
+		{"unknown member", "func f() { x := 1; return x.y }", "int has no field y"},
 		{"array annotation", "func f(x []int) {}", "write list or dict"},
 		{"unknown annotation", "var x Foo", "unknown type Foo"},
 		{"type as value", "type T struct{}\nvar x = T", "T is a type, not a value"},

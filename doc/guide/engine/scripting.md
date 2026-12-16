@@ -265,11 +265,13 @@ A change to a library's components is reported (`<library>: components changed: 
 A bag is a dict of script values: `e.ScriptData` holds one entity's, `res.ScriptData` data that scripts share. Use them for data with no component: an AI blackboard that a behavior and a director system both read, a script struct tied to an entity.
 
 ```go
-self.ScriptData["hits"] = 0 // adds the bag on first use
+self.ScriptData.hits = 0 // adds the bag on first use
 bag := self.ScriptData
-bag["hits"]++
-res.ScriptData["quest"] = 2 // the shared bag: change its dict, never replace it
+bag.hits++
+self.ScriptData.quest.stage = 2 // creates the quest dict when it is missing
+res.ScriptData.quest = 2 // the shared bag: change its dict, never replace it
 e.ScriptData = dict{"state": "patrol"} // replaces the dict
+stage := maybe(other.ScriptData.quest.stage) // nil when other has no quest
 ```
 
 - `e.ScriptData` on an entity without a bag creates an empty dict and queues adding the `ScriptData` component; until the stage ends, every `e.ScriptData` of that entity returns the same dict.
@@ -331,6 +333,21 @@ _ = ok
 ```
 
 Indexing or assigning through a nil list fails. Reading a nil dictionary has length zero, but assigning through one fails; initialize it with `dict{}` before adding entries.
+
+A key that is an identifier can be written like a field: `d.name` is `d["name"]`, so nested data reads like a struct. Other keys (`"max-speed"`, numbers) keep the brackets.
+Assigning through a dot path creates the dictionaries that are missing on the way; brackets do not.
+Reading a field of a missing entry fails, unless the read is wrapped in `maybe(...)`, which gives `nil` as soon as a step before the last is `nil`:
+
+```go
+cfg := dict{"hello": dict{"world": 1}}
+x := cfg.hello.world                // 1
+cfg.hello.world = 2                 // same as cfg["hello"]["world"] = 2
+cfg.a.b.c = 3                       // creates cfg.a and cfg.a.b
+y := maybe(cfg.hello.missing.world) // nil
+hp := maybe(self.Health.HP)         // nil when the entity has no Health
+```
+
+`maybe` only turns a `nil` step into `nil`: a step that holds the wrong kind of value, an index out of range or a despawned entity still fails.
 
 ## Types
 

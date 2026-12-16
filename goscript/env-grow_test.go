@@ -10,8 +10,8 @@ import (
 func TestEnvGrows(t *testing.T) {
 	env := NewEnv()
 	src := script("t.gs", "func f() { return late.Answer() }")
-	if _, err := Compile("t.gs", src, env); err == nil || !strings.Contains(err.Error(), "Answer") {
-		t.Fatalf("before: error = %v, want one about Answer", err)
+	if _, err := Compile("t.gs", src, env); err == nil || !strings.Contains(err.Error(), "undefined: late") {
+		t.Fatalf("before: error = %v, want one about late", err)
 	}
 	env.Func("late.Answer", func(c *Call) error { c.Return(Int(42)); return nil })
 	prog, err := Compile("t.gs", src, env)
@@ -62,7 +62,7 @@ func TestEnvAddField(t *testing.T) {
 	env := NewEnv()
 	typ := &Type{Name: "Box", Fields: map[string]Field{}}
 	env.Type(typ)
-	env.Func("box", func(c *Call) error { c.Return(HostValue(typ, &struct{}{})); return nil })
+	env.TypedFunc("box", Signature{Results: []ValueType{HostValueType(typ)}}, func(c *Call) error { c.Return(HostValue(typ, &struct{}{})); return nil })
 	if _, err := Compile("a.gs", []byte("package system\nfunc F() { _ = box().Size }"), env); err == nil {
 		t.Fatal("Size compiled before it was added")
 	}

@@ -47,9 +47,9 @@ Decisions:
   `list{1, 2}` and `dict{"k": v}` are the literals, because a dynamically typed script has no element types to write in `[]T{}` or `map[K]V{}`.
   `append(l, x)` appends in place and returns `l`, so Go's `l = append(l, x)` works; `l[a:b]` returns a copy.
   A dict iterates in insertion order, so replays and tests are deterministic.
-  A missing key reads as nil, `v, ok := d[k]` and `delete(d, k)` work as in Go.
-  A float key with an integral value is the same key as the int, consistent with `1 == 1.0`; a nil or NaN key is a runtime error.
-  Deleted entries leave tombstones that are compacted when they outnumber the live ones; a compaction while a `range` runs over the dict is a runtime error ("dict changed during range") instead of skipped or repeated keys.
+  A missing key reads as nil, `v, ok := d[k]` and `delete(d, k)` work as in Go; `d.k` is `d["k"]` ([goscript-types.md](goscript-types.md#dict-keys-as-fields)).
+  An integral float key is the same key as the int (`1 == 1.0`); a nil or NaN key is a runtime error.
+  Deleted entries leave tombstones, compacted when they outnumber the live ones; a compaction during a `range` over the dict is a runtime error ("dict changed during range"), not skipped or repeated keys.
   `==` on lists and dicts compares identity.
 - **Closures box only what they capture.**
   A capture pass before code generation finds the locals a function literal uses; only those live in a cell, every other local stays in a register.

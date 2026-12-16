@@ -154,6 +154,10 @@ func (vm *VM) run(stop int) error {
 			if _, inline := hostTagIndex(regs[i.a()].p); !inline {
 				pc += i.sbx()
 			}
+		case opJmpIfNil:
+			if regs[i.a()].IsNil() {
+				pc += i.sbx()
+			}
 		case opRangeInit:
 			if msg := rangeInit(vm, regs, i.a()); msg != "" {
 				return vm.fail(stop, pc, msg)
@@ -249,6 +253,12 @@ func (vm *VM) run(stop int) error {
 			regs[i.a()] = newStruct(fr.fn.mod.prog.structs[i.bx()], fr.fn.mod)
 		case opGetField:
 			v, msg := getField(vm, fr.fn.mod.prog, regs[i.b()], int(fr.fn.proto.names[i.c()]))
+			if msg != "" {
+				return vm.fail(stop, pc, msg)
+			}
+			regs[i.a()] = v
+		case opGetFieldInit:
+			v, msg := getFieldInit(vm, fr.fn.mod.prog, regs[i.b()], int(fr.fn.proto.names[i.c()]))
 			if msg != "" {
 				return vm.fail(stop, pc, msg)
 			}

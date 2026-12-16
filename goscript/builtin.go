@@ -20,6 +20,7 @@ const (
 	builtinDelete
 	builtinString
 	builtinPanic
+	builtinMaybe
 
 	numBuiltins
 )
@@ -46,7 +47,7 @@ var collectionSpecs = [...]collectionSpec{
 	},
 	{
 		"The `dict` type",
-		"Write a dictionary literal as `dict{key: value, ...}`. Read or set an item with `values[key]`; a missing key returns `nil`. Use `value, ok := values[key]` when you need to tell whether a key is present, and `delete(values, key)` to remove one. A `range` loop gives each key and value. Nil and NaN cannot be dictionary keys.",
+		"Write a dictionary literal as `dict{key: value, ...}`. Read or set an item with `values[key]`; a missing key returns `nil`. Use `value, ok := values[key]` when you need to tell whether a key is present, and `delete(values, key)` to remove one. A key that is an identifier also reads and writes like a field, `values.red`; assigning through such a path creates the dictionaries missing on the way, and `maybe(values.a.b)` gives nil instead of failing when a step is missing. A `range` loop gives each key and value. Nil and NaN cannot be dictionary keys.",
 		`scores := dict{"red": 2, "blue": 1}
 scores["red"]++
 score, ok := scores["green"]
@@ -73,6 +74,7 @@ var builtinSpecs = [numBuiltins]builtinSpec{
 	{"delete", "delete(dict, key)", "Removes key from a dict. Deleting a missing key or from a nil dict does nothing."},
 	{"string", "string(value) string", "Returns a string unchanged or formats another value using its script representation."},
 	{"panic", "panic(value)", "Stops the current script call with a runtime error containing the formatted value."},
+	{"maybe", "maybe(x.a.b[k].c) any", "Reads a chain of fields and indexes and returns nil when any step before the last is nil, instead of failing: a missing dict entry, an absent component, a nil field. Wrong types, indexes out of range and stale entities still fail."},
 }
 
 func (b builtinID) String() string {
@@ -190,6 +192,13 @@ func callBuiltin(id builtinID, args []Value, out io.Writer) (int, Value, string)
 			return 0, Value{}, "panic needs 1 argument"
 		}
 		return 0, Value{}, "panic: " + args[0].String()
+	case builtinMaybe:
+		// A call the compiler could not see (f := maybe; f(x)): the
+		// argument is already evaluated, so it is the result.
+		if len(args) != 1 {
+			return 0, Value{}, "maybe needs 1 argument"
+		}
+		return 1, args[0], ""
 	}
 	return 0, Value{}, "unknown builtin"
 }

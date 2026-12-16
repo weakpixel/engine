@@ -55,6 +55,7 @@ const (
 	opJmpIf     // if R[A] { pc += sBx }; error unless bool
 	opJmpIfNot  // if !R[A] { pc += sBx }; error unless bool
 	opJmpIfRef  // unless R[A] is an inline host value { pc += sBx } (skips write-backs)
+	opJmpIfNil  // if R[A] is nil { pc += sBx } (maybe chains)
 	opRangeInit // prepare ranging over R[A] (int, string, list, dict): R[A+1], R[A+2] = iterator state
 	// opRangeLoop advances the range over R[A]: when there is a next
 	// element it sets the key R[A+3] and value R[A+4] and jumps by sBx.
@@ -79,9 +80,12 @@ const (
 	opUnpack     // spread the list R[A] into R[A], R[A+1], ...; top = end
 
 	// Structs and host values.
-	opNewStruct  // R[A] = a new struct of type Bx
-	opGetField   // R[A] = R[B].name C
-	opSetField   // R[A].name C = RK[B]
+	opNewStruct // R[A] = a new struct of type Bx
+	opGetField  // R[A] = R[B].name C
+	opSetField  // R[A].name C = RK[B]
+	// opGetFieldInit is opGetField for an intermediate step of an
+	// assignment target: on a dict a missing entry becomes a new dict.
+	opGetFieldInit
 	opMethod     // R[A+1] = R[B]; R[A] = method name C of R[B]
 	opCopyStruct // R[A] = a copy of the struct R[A] (value receivers)
 	opCheckType  // check R[A] against annotation Bx, converting int to float
@@ -134,10 +138,10 @@ var opNames = [numOpcodes]string{
 	"ADD", "SUB", "MUL", "DIV", "MOD", "BAND", "BOR", "BXOR", "ANDNOT", "SHL", "SHR",
 	"NEG", "NOT", "BNOT", "CHECKBOOL",
 	"EQ", "NE", "LT", "LE",
-	"JMP", "JMPIF", "JMPIFNOT", "JMPIFREF", "RANGEINIT", "RANGELOOP",
+	"JMP", "JMPIF", "JMPIFNOT", "JMPIFREF", "JMPIFNIL", "RANGEINIT", "RANGELOOP",
 	"NEWCELL", "GETCELL", "SETCELL", "GETUPVAL", "SETUPVAL", "CLOSURE",
 	"NEWLIST", "LISTAPPEND", "NEWDICT", "GETINDEX", "GETINDEXOK", "SETINDEX", "SLICE", "UNPACK",
-	"NEWSTRUCT", "GETFIELD", "SETFIELD", "METHOD", "COPYSTRUCT", "CHECKTYPE", "ASSERT", "ASSERTOK",
+	"NEWSTRUCT", "GETFIELD", "SETFIELD", "GETFIELDINIT", "METHOD", "COPYSTRUCT", "CHECKTYPE", "ASSERT", "ASSERTOK",
 	"CALL", "RETURN",
 }
 

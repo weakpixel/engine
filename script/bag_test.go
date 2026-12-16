@@ -186,3 +186,59 @@ func swap(e, other) { e.ScriptData["boss"] = other }
 		t.Fatalf("an id outside a document: %v", err)
 	}
 }
+
+// TestBagDot covers dot access on both bags: reads, writes, dicts created
+// on write, a bag created on first use, nested data from JSON, and maybe.
+func TestBagDot(t *testing.T) {
+	te := newTestEngine(t, nil)
+	e := te.w.NewEntity(tTag{})
+	var loaded Data
+	if err := json.Unmarshal([]byte(`{"quest":{"stage":1,"name":"intro"}}`), &loaded); err != nil {
+		t.Fatal(err)
+	}
+	withData := te.w.NewEntity(tTag{}, loaded)
+	m := te.load(t, `package behavior
+
+func Spawn(self) {
+	self.ScriptData.hits = 1
+	self.ScriptData.hits++ // the same dict before the component is added
+	self.ScriptData.quest.stage = 2
+}
+
+func Update(self, dt) {
+	self.ScriptData.quest.stage++
+}
+
+func shared() {
+	res.ScriptData.quest = 2
+	res.ScriptData.world.boss.alive = true
+	return res.ScriptData.quest, res.ScriptData["world"]["boss"]["alive"]
+}
+
+func Enter(self, other) {
+	return maybe(other.test.Health.HP), maybe(other.ScriptData.quest.missing.x), maybe(other.ScriptData.quest.name)
+}
+`)
+	if _, err := te.call(t, m, "Spawn", te.entity(e)); err != nil {
+		t.Fatal(err)
+	}
+	b := ecs.GetCompOrNil[Data](te.w, e)
+	if b == nil {
+		t.Fatal("no bag after the stage")
+	}
+	if got := b.Dict().Value().String(); got != "map[hits:2 quest:map[stage:2]]" {
+		t.Fatalf("bag = %s", got)
+	}
+	if _, err := te.call(t, m, "Update", te.entity(withData), goscript.Float(0.1)); err != nil {
+		t.Fatal(err)
+	}
+	if got := ecs.GetCompOrNil[Data](te.w, withData).Dict().Value().String(); got != "map[quest:map[name:intro stage:2]]" {
+		t.Fatalf("loaded bag = %s", got)
+	}
+	if res, err := te.call(t, m, "shared"); err != nil || format(res) != "2 true" {
+		t.Fatalf("shared = %s, %v", format(res), err)
+	}
+	if res, err := te.call(t, m, "Enter", te.entity(e), te.entity(withData)); err != nil || format(res) != "nil nil intro" {
+		t.Fatalf("Enter = %s, %v", format(res), err)
+	}
+}
