@@ -92,13 +92,13 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 		shotproto.Sink(e, func(a shotproto.Answer) { b.send(a) })
 		b.installScripts()
 		b.send(readyMsg{
-			Type:       "ready",
-			Version:    Version,
-			Components: slices.Collect(god.Components()),
-			AssetKinds: AssetKinds,
-			Features:   nonNil(slices.Collect(god.Features())),
-			Presets:    nonNil(slices.Collect(god.Presets())),
-			StagePlay:  true,
+			Type:         "ready",
+			Version:      Version,
+			Components:   slices.Collect(god.Components()),
+			AssetKinds:   AssetKinds,
+			Features:     nonNil(slices.Collect(god.Features())),
+			Presets:      nonNil(slices.Collect(god.Presets())),
+			Capabilities: slices.Clone(Capabilities),
 		})
 		for _, err := range b.early {
 			b.sendError(err)

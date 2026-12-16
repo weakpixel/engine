@@ -143,7 +143,7 @@ No physics runs unless `Game.Prefab` adds it, so nothing falls without a ground.
 The host installs the script runtime with the default `script.Config` and the behaviors runner after `Game.Prefab`, and only when `Game.Prefab` installed none, because `script.Install` panics on a second call and a game with its own bindings installs its own.
 A stage has no game camera, so Play does not swap cameras: the editor view stays and its pan and zoom keep working, read from the frame the game polls (and polled by the session while Play is paused).
 Script execution has a switch for levels and stages alike: `Session.SetScripts` sets `script.Runtime.SetEnabled`, which every `script.Behaviors` runner checks, so a game's own runner obeys it too.
-Hosts learn that a build plays its stage from `ready.stagePlay` ([protocol](editor-protocol.md)).
+Hosts learn that a build plays its stage from the `stage.play` capability of `ready` ([protocol](editor-protocol.md#capabilities)).
 
 **Switching files.**
 One game shows one file at a time.

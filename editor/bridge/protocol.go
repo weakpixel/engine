@@ -24,6 +24,29 @@ import (
 // shell sends too.
 const Version = hostlink.Version
 
+// The capabilities a bridge advertises in "ready" (see
+// doc/design/editor-protocol.md#capabilities): a host enables what needs
+// a feature only when the game lists it, and ignores names it does not
+// know.
+const (
+	// CapStagePlay: the build plays its prefab stage (Play, Pause, Step
+	// and Stop work there).
+	CapStagePlay = "stage.play"
+	// CapScreenshot: the host may send "screenshot". The name and meaning
+	// are the tool protocol's.
+	CapScreenshot = "screenshot.capture"
+	// CapMapLayers: the game sends "mapLayers" and takes "mapLayerHidden".
+	CapMapLayers = "level.map-layers"
+	// CapScriptsToggle: "settings" takes "scripts" to turn script
+	// behaviors off and on.
+	CapScriptsToggle = "scripts.toggle"
+	// CapScriptParams: the host may send "scriptParams".
+	CapScriptParams = "scripts.params"
+)
+
+// Capabilities are what every bridge advertises, sorted.
+var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay}
+
 // AssetKinds maps file suffixes to the asset kind (x-asset) a dropped file
 // of that type fills; longer suffixes are checked first. It is sent in
 // "ready" so the host's inspector uses the same mapping.
@@ -157,10 +180,9 @@ type readyMsg struct {
 	// (see god.Feature), sorted by key; empty when the build declares none.
 	Features []god.Feature `json:"features"`
 	Presets  []god.Preset  `json:"presets"`
-	// StagePlay says that the build plays its prefab stage (Play, Pause,
-	// Step and Stop work there), so a host enables the mode buttons in a
-	// prefab stage. An older game omits it.
-	StagePlay bool `json:"stagePlay"`
+	// Capabilities are the features the game supports, sorted
+	// ([Capabilities]).
+	Capabilities []string `json:"capabilities"`
 }
 
 // appliedMsg answers every "document" and "open": Error is "" when it was applied. A

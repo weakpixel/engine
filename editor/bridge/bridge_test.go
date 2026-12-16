@@ -115,8 +115,15 @@ func TestReadyAndDocument(t *testing.T) {
 	if _, ok := ready[0]["schemas"]; ok {
 		t.Error("ready still sends object classes")
 	}
-	if ready[0]["stagePlay"] != true {
-		t.Errorf("ready stagePlay = %v, want true", ready[0]["stagePlay"])
+	var caps []string
+	for _, c := range ready[0]["capabilities"].([]any) {
+		caps = append(caps, c.(string))
+	}
+	if want := []string{"level.map-layers", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.play"}; !slices.Equal(caps, want) {
+		t.Errorf("ready capabilities = %v, want %v", caps, want)
+	}
+	if !slices.IsSorted(Capabilities) {
+		t.Errorf("Capabilities %v are not sorted", Capabilities)
 	}
 	var comps []string
 	for _, c := range ready[0]["components"].([]any) {
