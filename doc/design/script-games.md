@@ -30,17 +30,8 @@ The guide is [script-games.md](../guide/engine/script-games.md).
 
 Someone without Go makes, runs and ships a script game with the downloads of one GitHub release.
 
-- **A release is an approved `v0.N.M` tag.**
-  `.github/workflows/release.yml` runs on `v*` tags, makes a draft release and uploads the assets; a maintainer publishes it.
-  Tags need the maintainer's word, and a Go game can pin the same tag instead of a pseudo-version.
-- **The assets are plain files.**
-  `wpix_<os>_<arch>[.exe]` and `wpix-runtime_<os>_<arch>[.exe]` for linux, darwin and windows on amd64 and arm64, `wpix-runtime_web.zip` (`wpix-runtime.wasm`, `wasm_exec.js`, `index.html`) and `checksums.txt` in the format of `sha256sum`.
-  `wpix` is pure Go and cross-compiles.
-  The linux runtime needs cgo for Ebiten, so it is built on a native amd64 and a native arm64 runner; darwin and windows cross-compile without cgo.
-- **`tools/release/build.sh <version> <outdir> [part...]` builds the assets.**
-  CI calls it per runner with the parts of that runner, and a final job writes `checksums.txt` from the uploaded assets.
-  The same script builds a release on a developer machine, which is how a release is checked.
-  The web shell is `web/index.html` with its `wasm` meta tag pointed at `wpix-runtime.wasm`.
+How a release is made, its assets and `tools/release/build.sh` are in [releases.md](releases.md).
+
 - **A script project pins its engine in `.weakpixel.json`** (`engine`, `v` plus a semantic version).
   `wpix new` writes the version the `wpix` was built as (`-ldflags -X`, or the module version under `go run ...@version`; a checkout has none).
   A project with a `go.mod` ignores the key.
@@ -86,16 +77,7 @@ A release also carries what a host needs to edit a script project without a Go t
   Releases before this protocol are not supported.
 - **`tools/release/editor-smoke.cjs` checks the files** in headless Chromium behind a fake host page (`make editor-smoke`): `ready` with `game.script`, the level opens, Play runs a script system, a broken `game.gs` reports its positions, and the tool editor's `ready` carries its capabilities.
 
-### Releasing
-
-1. Merge the changes on `main` and check that CI is green.
-2. `tools/release/build.sh v0.N.M build/release` builds the assets of this machine, for a local check (`checksums.txt` lists every file).
-3. Create and push the tag `v0.N.M` (needs the maintainer's word).
-4. The workflow makes the draft release and uploads the assets; check them, then publish.
-5. Update the demos and games that pin a pseudo-version, if they should move to the tag.
-
 ## Not built yet
 
-- Signing and notarization, installers, package managers and self-update of `wpix`.
 - Studio support for script projects (it downloads the editor files with `release.EnsureEditor`).
 - Imports in `game.gs`, setting system fields from `game.gs`, scene enter and exit hooks from scripts.

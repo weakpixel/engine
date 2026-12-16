@@ -1,0 +1,40 @@
+name: release-please
+
+# Keeps the release PR of the next version up to date on every push to main,
+# and after the merge of that PR tags the version and creates its draft release
+# (doc/design/releases.md). Merging the release PR is the maintainer's approval
+# of the release; release.yml then builds the assets and publishes it.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write # the tag and the draft release
+  pull-requests: write # the release PR
+  issues: write # the labels release-please puts on the release PR
+
+concurrency:
+  group: release-please
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  release:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    permissions:
+      contents: write

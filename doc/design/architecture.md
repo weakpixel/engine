@@ -78,6 +78,10 @@ Flags are GNU style (`--long`, `-o` for an output file); a single-dash long flag
 Output goes to `cmd.OutOrStdout()` and `cmd.ErrOrStderr()` so tests capture it.
 `tools/internal/cli` maps errors to the exit codes 0 ok, 1 failure, 2 usage (a wrong command line, flag or argument count).
 
+**PR titles are Conventional Commits.**
+PRs are squash-merged, and the title becomes the commit that release-please reads: `<type>(<scope>)!: <summary>`, such as `feat(editor): capabilities in ready` ([releases.md](releases.md)).
+The `pr-title` job of CI checks it.
+
 **Panics for programmer errors, errors for bad data.**
 Every package panics with its own prefix: `ecs: `, `system: `, `god: `, `asset: `, `library: `, `render: `, `game: `, `input: `, `tween: `, `motion: `, `collision: `, `physics: `.
 The panic texts listed in the guide's panic tables are API, and tests assert them with `strings.Contains`.
