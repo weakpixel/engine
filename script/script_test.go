@@ -114,6 +114,7 @@ var kept any
 
 func keep(e) { kept = e.test.Health }
 func useKept() { return kept.HP }
+func id(v) { return v }
 func f(e, dead, which) {
 	switch which {
 	case 0: return e.test.Health.Hidden
@@ -123,7 +124,7 @@ func f(e, dead, which) {
 	case 4: return dead.test.Health
 	case 5: e.test.Health.Tint = 3
 	case 6: e.test.Health.Box = vec2(1, 1)
-	case 7: return comp.test.Health{HP: "x"}
+	case 7: return comp.test.Health{HP: id("x")}
 	case 8: e.test.Health.Target = 1
 	}
 }

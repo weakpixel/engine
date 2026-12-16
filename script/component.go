@@ -69,7 +69,9 @@ func structTypeLocked(rt reflect.Type, name string) *structType {
 		if !f.IsExported() || f.Anonymous {
 			continue
 		}
-		st.t.Fields[f.Name] = fieldAccess(st, f)
+		fa := fieldAccess(st, f)
+		fa.Type = fieldValueType(f.Type)
+		st.t.Fields[f.Name] = fa
 	}
 	st.t.New = st.newValue
 	st.t.String = func(v goscript.Value) string { return tname }
@@ -133,6 +135,35 @@ var (
 	colorRType  = reflect.TypeFor[gfx.Color]()
 	entityRType = reflect.TypeFor[ecs.Entity]()
 )
+
+// fieldValueType is the type the compiler checks uses of a field of Go
+// type t against. Entities (whose script type belongs to each runtime),
+// asset handles (set from keys too) and optional fields (nil or a value)
+// stay any.
+func fieldValueType(t reflect.Type) goscript.ValueType {
+	switch {
+	case t == vec2RType:
+		return goscript.HostValueType(Vec2Type)
+	case t == colorRType:
+		return goscript.HostValueType(ColorType)
+	case t == entityRType, handleTypeOf(t) != nil:
+		return goscript.ValueType{}
+	case t.Kind() == reflect.Struct:
+		return goscript.HostValueType(structTypeLocked(t, "").t)
+	}
+	switch t.Kind() {
+	case reflect.Bool:
+		return goscript.ValueType{Kind: goscript.KindBool}
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return goscript.ValueType{Kind: goscript.KindInt}
+	case reflect.Float32, reflect.Float64:
+		return goscript.ValueType{Kind: goscript.KindFloat}
+	case reflect.String:
+		return goscript.ValueType{Kind: goscript.KindString}
+	}
+	return goscript.ValueType{}
+}
 
 // fieldAccess builds the Get and Set hooks of field f of st. The hooks are
 // chosen per field kind here, once, so an access does no type switch on

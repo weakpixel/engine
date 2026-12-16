@@ -93,21 +93,21 @@ func TestObjectErrors(t *testing.T) {
 		{"append int", "return append(x, 1)", "first argument to append must be a list, got int"},
 		{"delete list", "delete(list{}, 1)", "first argument to delete must be a dict, got list"},
 		{"spread int", "return host.Sum(x...)", "cannot use int with ...: want a list"},
-		{"range float", "for range 1.5 {}", "cannot range over float"},
-		{"range func", "for range f {}", "cannot range over func"},
+		{"range float", "for range id(1.5) {}", "cannot range over float"},
+		{"range func", "for range id(f) {}", "cannot range over func"},
 		{"dict compacted in range", "d := dict{}\nfor i := range 20 { d[i] = i }\nfor k := range d { delete(d, k); d[k + 100] = 1 }", "dict changed during range"},
 		{"field of nil", "var p *P\nreturn p.X", "field X of nil"},
 		{"field of int", "return x.X", "int has no field X"},
-		{"no such field", "return Q{}.X", "Q has no field X"},
-		{"set field kind", `p := P{}` + "\n" + `p.X = "s"`, "cannot use string as int in field P.X"},
+		{"no such field", "return id(Q{}).X", "Q has no field X"},
+		{"set field kind", `p := id(P{})` + "\n" + `p.X = "s"`, "cannot use string as int in field P.X"},
 		{"method of nil", "var p *P\np.Shift()", "method Shift called on nil"},
 		{"method of int", "x.Shift()", "int has no method Shift"},
 		{"method value", "p := P{}\nreturn p.Shift", "method P.Shift must be called"},
-		{"field called as method", "o := Q{Shift: 1}\no.Shift()", "Shift is a field of Q, not a method"},
-		{"variadic count", "return need2(1)", "need2 takes at least 2 arguments, got 1"},
-		{"annotation param", `return half("a")`, "t.gs:8:11: goscript: cannot use string as float"},
+		{"field called as method", "o := id(Q{Shift: 1})\no.Shift()", "Shift is a field of Q, not a method"},
+		{"variadic count", "return id(need2)(1)", "need2 takes at least 2 arguments, got 1"},
+		{"annotation param", `return id(half)("a")`, "t.gs:8:11: goscript: cannot use string as float"},
 		{"annotation var", `var s string = x` + "\nreturn s", "cannot use int as string"},
-		{"annotation struct", "return area(Q{})", "cannot use struct as P"},
+		{"annotation struct", "return id(area)(Q{})", "cannot use struct as P"},
 		{"panic", `panic("bad " + string(x))`, "t.gs:2:6: goscript: panic: bad 0"},
 		{"concat kinds", `return "a" + x`, "operator + not defined on string and int"},
 	}
@@ -118,6 +118,7 @@ func (p *P) Shift() { p.X++ }
 func need2(a, b any, rest ...any) {}
 func half(x float) { return x / 2 }
 func area(p P) { return p.X * p.Y }
+func id(v) { return v }
 `
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

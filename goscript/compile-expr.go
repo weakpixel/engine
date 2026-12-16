@@ -72,6 +72,10 @@ func (fs *funcState) expr(e ast.Expr, dst int) {
 		fs.sliceExpr(e, dst)
 	case *ast.SelectorExpr:
 		fs.selector(e, dst)
+	case *ast.TypeAssertExpr:
+		fs.expr(e.X, dst)
+		fs.setPos(e.Lparen)
+		fs.emit(abx(opAssert, dst, fs.assertIndex(e.Type)))
 	case *ast.BasicLit:
 		// constOf handles every valid literal; this one had an error,
 		// already reported.
@@ -614,6 +618,15 @@ func (fs *funcState) sliceExpr(e *ast.SliceExpr, dst int) {
 	}
 	fs.setPos(e.Lbrack)
 	fs.emit(abc(opSlice, dst, obj, bounds))
+}
+
+// assertIndex returns the annotation index of the type of x.(T).
+func (fs *funcState) assertIndex(t ast.Expr) int {
+	ann := fs.c.annotation(t)
+	if ann == nil {
+		ann = anyAnnotation
+	}
+	return fs.annotIndex(ann)
 }
 
 func itoaInt(i int) string { return Int(int64(i)).String() }

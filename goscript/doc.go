@@ -6,8 +6,10 @@
 // the host ([Program.Package]); goscript gives the name no meaning. Imports
 // reach script libraries only, which the host provides ([Env.SetImporter],
 // [Library]). It holds top-level var, const, struct type and func
-// declarations; parameters and variables need no types, and a type, where
-// written, is checked at run time. Lists and dicts are written list{1, 2}
+// declarations; parameters and variables need no types. The compiler
+// checks every type it knows (annotations, literals, the types a variable
+// starts with, typed host members, see [ValueType]) and the VM checks the
+// rest at run time. Lists and dicts are written list{1, 2}
 // and dict{"k": v}:
 //
 //	package demo

@@ -277,6 +277,18 @@ func (vm *VM) run(stop int) error {
 				return vm.fail(stop, pc, "cannot use "+regs[i.a()].Kind().String()+" as "+ann.name)
 			}
 			regs[i.a()] = v
+		case opAssert:
+			ann := fr.fn.mod.prog.annots[i.bx()]
+			if v := regs[i.a()]; !ann.asserts(v) {
+				return vm.fail(stop, pc, "cannot use "+typeName(v)+" as "+ann.name+" in type assertion")
+			}
+		case opAssertOK:
+			ann := fr.fn.mod.prog.annots[i.bx()]
+			ok := ann.asserts(regs[i.a()])
+			if !ok {
+				regs[i.a()] = zeroOf(ann)
+			}
+			regs[i.a()+1] = Bool(ok)
 
 		case opCall:
 			a := i.a()

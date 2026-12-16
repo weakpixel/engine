@@ -125,6 +125,42 @@ func (rt *Runtime) addBindings(env *goscript.Env) {
 		if len(f.Keys) > 0 {
 			rt.keyArgs[f.Name] = f.Keys
 		}
-		env.Func(f.Name, f.Fn)
+		env.TypedFunc(f.Name, rt.bindSignature(f), f.Fn)
 	}
+}
+
+// bindSignature converts the script types of an exported function.
+func (rt *Runtime) bindSignature(f bind.Func) goscript.Signature {
+	sig := goscript.Signature{Variadic: f.Variadic}
+	for _, p := range f.Params {
+		sig.Params = append(sig.Params, rt.bindType(p))
+	}
+	for _, r := range f.Results {
+		sig.Results = append(sig.Results, rt.bindType(r))
+	}
+	return sig
+}
+
+func (rt *Runtime) bindType(t bind.Type) goscript.ValueType {
+	switch t.Kind {
+	case bind.BoolKind:
+		return goscript.ValueType{Kind: goscript.KindBool}
+	case bind.IntKind:
+		return goscript.ValueType{Kind: goscript.KindInt}
+	case bind.FloatKind:
+		return goscript.ValueType{Kind: goscript.KindFloat}
+	case bind.StringKind:
+		return goscript.ValueType{Kind: goscript.KindString}
+	case bind.Vec2Kind:
+		return goscript.HostValueType(Vec2Type)
+	case bind.ColorKind:
+		return goscript.HostValueType(ColorType)
+	case bind.EntityKind:
+		return goscript.HostValueType(rt.entityType)
+	case bind.StructKind:
+		if st := rt.goStructs[t.Struct]; st != nil {
+			return goscript.HostValueType(st.t)
+		}
+	}
+	return goscript.ValueType{}
 }

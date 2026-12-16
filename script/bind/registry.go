@@ -25,7 +25,54 @@ type Func struct {
 	// Structs are the Go struct types of the arguments and results passed
 	// by value, which the runtime makes script types for.
 	Structs []reflect.Type
+	// Params and Results are the script types of the arguments (without
+	// an injected *game.Context) and results, for the compiler's checks.
+	// With Variadic, the last of Params is the type of every extra
+	// argument.
+	Params, Results []Type
+	Variadic        bool
 }
+
+// Type is the script type of an exported function's argument or result.
+// The zero Type is any.
+type Type struct {
+	Kind TypeKind
+	// Struct is the Go type of a struct passed by value (Kind StructKind).
+	Struct reflect.Type
+}
+
+// TypeKind says which script type a [Type] is.
+type TypeKind uint8
+
+// The kinds of Type.
+const (
+	AnyKind TypeKind = iota
+	BoolKind
+	IntKind
+	FloatKind
+	StringKind
+	Vec2Kind
+	ColorKind
+	EntityKind
+	StructKind
+)
+
+// The Types of the exported functions' arguments and results: an asset
+// handle argument, which also takes a key, and the components of a final
+// ...any are Any.
+var (
+	Any    = Type{}
+	Bool   = Type{Kind: BoolKind}
+	Int    = Type{Kind: IntKind}
+	Float  = Type{Kind: FloatKind}
+	String = Type{Kind: StringKind}
+	Vec2   = Type{Kind: Vec2Kind}
+	Color  = Type{Kind: ColorKind}
+	Entity = Type{Kind: EntityKind}
+)
+
+// StructOf returns the Type of struct T passed by value.
+func StructOf[T any]() Type { return Type{Kind: StructKind, Struct: reflect.TypeFor[T]()} }
 
 // Key is an argument of an asset handle type.
 type Key struct {

@@ -63,6 +63,12 @@ type Type struct {
 	// Fields. Nil makes selecting on the type value a compile error. Like
 	// the Field hooks, it must not call scripts.
 	TypeSelect func(vm *VM, name string) (Value, error)
+	// MethodTypes are the signatures of Methods, by name, for the
+	// compiler's checks; a method without one is not checked.
+	MethodTypes map[string]Signature
+	// RangeKey and RangeValue are the types a range loop over the values
+	// yields, for the compiler's checks; zero means any.
+	RangeKey, RangeValue ValueType
 
 	index       int              // in hostTypes, from 1; 0 until registered
 	methodFuncs map[string]*Func // Methods as function values, made once
@@ -80,6 +86,10 @@ type Field struct {
 	// type, the same pointer after storing for a heap type. Nil makes the
 	// field read-only.
 	Set func(vm *VM, v, x Value) (Value, error)
+	// Type is the type of the field's values, for the compiler's checks:
+	// a script that reads the field knows its type, and one that assigns a
+	// value of another type does not compile. Zero means any.
+	Type ValueType
 }
 
 // Op is an arithmetic operator handed to [Type.Binary].
@@ -267,8 +277,10 @@ type Env struct {
 	types      map[string]*Type // by full name, "gfx.Transform" or "Vec"
 	groups     map[string]bool  // first parts of dotted field names
 	globals    map[string]Value
-	unnamed    []*Type  // FieldType: reachable by field access only
-	importer   Importer // SetImporter
+	unnamed    []*Type                           // FieldType: reachable by field access only
+	importer   Importer                          // SetImporter
+	sigs       map[string]Signature              // TypedFunc, by function name
+	hooks      map[string]map[string][]ValueType // Hook: package, function, parameter types
 }
 
 // NewEnv returns an empty Env.
@@ -279,6 +291,8 @@ func NewEnv() *Env {
 		types:      map[string]*Type{},
 		groups:     map[string]bool{},
 		globals:    map[string]Value{},
+		sigs:       map[string]Signature{},
+		hooks:      map[string]map[string][]ValueType{},
 	}
 }
 
@@ -333,6 +347,31 @@ func (e *Env) Func(name string, fn func(*Call) error) {
 	}
 	e.claim(name, ns, dotted, "host function")
 	e.funcs[name] = &Func{native: fn, name: name}
+}
+
+// TypedFunc registers fn under name like [Env.Func], with the signature
+// the compiler checks calls against: argument count and types, and the
+// types of the results that scripts use.
+func (e *Env) TypedFunc(name string, sig Signature, fn func(*Call) error) {
+	e.Func(name, fn)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.sigs[name] = sig
+}
+
+// Hook declares the parameter types of the functions named name in the
+// scripts whose package clause is pkg: the functions the host calls, such
+// as a behavior's Update(self, dt). A parameter written without a type
+// gets the declared one, so the compiler checks its uses; a parameter
+// written with another type is a compile error. Extra parameters and a
+// function of that name in another package are unaffected.
+func (e *Env) Hook(pkg, name string, params ...ValueType) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.hooks[pkg] == nil {
+		e.hooks[pkg] = map[string][]ValueType{}
+	}
+	e.hooks[pkg][name] = params
 }
 
 // claim checks that a new dotted or plain name does not collide with a

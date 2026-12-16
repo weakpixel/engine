@@ -217,7 +217,7 @@ func f(e, which) {
 	case 0: world.Spawn(vec2(1, 1))
 	case 1: world.Remove(e, Vec2)
 	case 2: world.Remove(e, 3)
-	case 3: world.Despawn(3)
+	case 3: world.Despawn(which)
 	case 4: world.Query(comp.test.Vel, comp.test.Vel)
 	case 5: world.Query(comp.test.Vel).Without(comp.test.Vel)
 	case 6: world.Query(res)

@@ -82,6 +82,13 @@ func (rt *Runtime) queryOf(v goscript.Value) *query {
 }
 
 // queryMethods are With and Without, which return the narrowed query.
+// queryMethodTypes are the signatures of a query's methods, for the
+// compiler's checks.
+func (rt *Runtime) queryMethodTypes() map[string]goscript.Signature {
+	narrow := goscript.Signature{Params: []goscript.ValueType{{}}, Variadic: true, Results: []goscript.ValueType{goscript.HostValueType(rt.queryType)}}
+	return map[string]goscript.Signature{"With": narrow, "Without": narrow}
+}
+
 func (rt *Runtime) queryMethods() map[string]func(*goscript.Call) error {
 	narrow := func(op string, without bool) func(*goscript.Call) error {
 		return func(c *goscript.Call) error {
