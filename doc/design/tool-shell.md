@@ -70,7 +70,7 @@ It is built from the user's module, like the level editor's game, and runs nativ
 **Page adapter (js/wasm only).**
 The tool protocol ([tool-protocol.md](tool-protocol.md)) runs over the same page transport as the level editor (`weakpixelHost.fromGame` and `toGame`).
 The page connection, the host's settings and the protocol version are in the leaf package `editor/hostlink` (`hostlink.ConnectPage`, `hostlink.Version`), which the bridge uses too, so a tool links neither the bridge nor the level editor.
-The page fields are `path` (the file's asset key), `untitled` (bool), `assetBase`, `files` and `initial` (initial control values, `hostlink.Initial`); there is no tool field: the wasm build picks the tool from the file name in `path` through the kind table (`hostlink.Path`).
+The page fields are `path` (the file's asset key), `untitled` (bool), `assetBase`, `files` and `initial` (initial control values, `hostlink.Initial`); there is no tool field: the wasm build picks the tool from the file name in `path` through the kind table (`hostlink.Path`). The level editor's page has one more field next to them, `gameScript`, the text of a script game's `game.gs` (`hostlink.GameScript`), which no tool reads.
 With `untitled` true the file has no name on disk yet and opens as an untitled document from its kind's untitled text; only a particle effect can be untitled (`path` `untitled.fx.json`), and its `ready` has `path` `""`.
 These are page fields, not messages, so they need no new protocol version.
 A level editor page and a tool page never share a game, so message types may repeat.

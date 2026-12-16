@@ -39,3 +39,6 @@ func Headless() bool { return os.Getenv(EnvHeadless) == "1" }
 // Initial returns nil: a native game has no host page to start it with
 // initial control values.
 func Initial() map[string]json.RawMessage { return nil }
+
+// GameScript returns "": a native editor reads game.gs from disk.
+func GameScript() string { return "" }

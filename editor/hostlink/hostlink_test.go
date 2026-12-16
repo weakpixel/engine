@@ -1,3 +1,5 @@
+//go:build !(js && wasm)
+
 package hostlink_test
 
 import (
@@ -32,7 +34,7 @@ func TestNativeSettings(t *testing.T) {
 	if base, ok := hostlink.AssetBase(); ok || base != "" {
 		t.Errorf("AssetBase = %q, %v", base, ok)
 	}
-	if hostlink.Untitled() || hostlink.Files() != nil {
+	if hostlink.Untitled() || hostlink.Files() != nil || hostlink.GameScript() != "" {
 		t.Error("Untitled or Files set outside a browser")
 	}
 }

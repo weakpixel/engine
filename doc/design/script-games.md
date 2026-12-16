@@ -44,7 +44,7 @@ Someone without Go makes, runs and ships a script game with the downloads of one
 - **A script project pins its engine in `.weakpixel.json`** (`engine`, `v` plus a semantic version).
   `wpix new` writes the version the `wpix` was built as (`-ldflags -X`, or the module version under `go run ...@version`; a checkout has none).
   A project with a `go.mod` ignores the key.
-- **`tools/internal/release` downloads and caches.**
+- **`release` downloads and caches.**
   `Ensure(version, asset)` fetches the asset and the release's `checksums.txt`, compares the SHA-256 sum, writes to a temporary file and renames it, so a cached file is whole and is used offline without a network call.
   `EnsureWeb` unpacks the web zip the same way.
   `WPIX_RELEASE_URL`, `WPIX_CACHE` and `WPIX_RUNTIME` override the source, the cache folder and the runtime.
@@ -62,6 +62,30 @@ Someone without Go makes, runs and ships a script game with the downloads of one
 - **`engine.Mapping(name)` is in the setup namespace.**
   A script game cannot push an input mapping any other way, so without it no binding would be active.
 
+### The editor files
+
+A release also carries what a host needs to edit a script project without a Go toolchain: the level editor of the script game and the tool editors, as browser modules.
+
+- **`game.gs` reaches the browser editor through the host page.**
+  `hostlink.GameScript` reads the page field `gameScript`, and `host.Page.GameScript` carries it.
+  Like `files`, `god` and `initial` it is a page field and not a message, so `hostlink.Version` stays 1 and an engine that predates it opens no script game.
+  The host sends the current text and reloads the page when `game.gs` changes; the editor build watches nothing.
+- **`wpix-runtime` has a js editor main** (`main_editor_js.go`, tags `editor` and js).
+  It builds the same `host.Game` as the native editor main, through one `hostGame` over the script text, and takes the assets from the host page.
+  A `game.gs` that fails to load shows no game: the page connects with an empty game and sends every error, with its position, as an `error` message right after `ready`.
+- **Two more release assets, `wpix-editor_level.zip` and `wpix-editor_tools.zip`**, each with `game.wasm` and the `wasm_exec.js` of the toolchain that built it.
+  The level zip is `wpix-runtime` built with `-tags editor` for js/wasm.
+  The tools zip is `tools/wpix-editor` for js/wasm: the prefab stage, sheets, animations and effects.
+  `build.sh editor` builds both through `go run ./tools/release/editor-files`, and the ubuntu job runs it.
+- **`release.EnsureEditor(version)` returns the unpacked folders** (`editor-level` and `editor-tools` in the cache), downloaded and checked like `EnsureWeb`.
+  `release.EditorFromSource(engineDir)` builds the same files with the same code (`release.BuildEditorFiles`) into `<engineDir>/build/editor-source/`; a host selects it with `WPIX_ENGINE_DIR`.
+  `release` imports only the standard library, so programs in other modules can use it.
+- **A release needs no compatibility table.**
+  Both editors send `version` and `capabilities` in `ready`; the level editor of a script game adds `game.script`, which a host reads before it puts `game.gs` on the page.
+  A host refuses a version it does not know and gates each feature on a capability.
+  Releases before this protocol are not supported.
+- **`tools/release/editor-smoke.cjs` checks the files** in headless Chromium behind a fake host page (`make editor-smoke`): `ready` with `game.script`, the level opens, Play runs a script system, a broken `game.gs` reports its positions, and the tool editor's `ready` carries its capabilities.
+
 ### Releasing
 
 1. Merge the changes on `main` and check that CI is green.
@@ -73,5 +97,5 @@ Someone without Go makes, runs and ships a script game with the downloads of one
 ## Not built yet
 
 - Signing and notarization, installers, package managers and self-update of `wpix`.
-- Studio support for script projects and the browser editor build.
+- Studio support for script projects (it downloads the editor files with `release.EnsureEditor`).
 - Imports in `game.gs`, setting system fields from `game.gs`, scene enter and exit hooks from scripts.

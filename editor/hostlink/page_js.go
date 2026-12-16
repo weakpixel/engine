@@ -92,6 +92,11 @@ func stringList(key string) []string {
 // host.Page.GOD).
 func GOD() []string { return stringList("god") }
 
+// GameScript returns the text of the project's game.gs
+// (globalThis.weakpixelHost.gameScript), "" when the page has none. A script
+// game's level editor builds its game from it (see host.Page.GameScript).
+func GameScript() string { return hostString("gameScript") }
+
 // Initial returns the initial control values of the page
 // (globalThis.weakpixelHost.initial, an object of control ID to value), nil
 // when it has none or it is not an object. The tool shell applies them

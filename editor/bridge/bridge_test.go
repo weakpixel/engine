@@ -643,3 +643,18 @@ func TestReadyCarriesFeaturesAndPresets(t *testing.T) {
 		t.Errorf("presets %v lack BridgeTestMarker", ready[0]["presets"])
 	}
 }
+
+// TestAddCapability checks that a build's own capability joins the sorted
+// list in "ready" once, without changing the shared default list.
+func TestAddCapability(t *testing.T) {
+	b := New(editor.Config{}, &fakeHost{})
+	b.AddCapability(CapGameScript)
+	b.AddCapability(CapGameScript)
+	got := b.capabilities()
+	if !slices.IsSorted(got) || len(got) != len(Capabilities)+1 || !slices.Contains(got, CapGameScript) {
+		t.Errorf("capabilities = %v", got)
+	}
+	if slices.Contains(Capabilities, CapGameScript) {
+		t.Error("the default list holds game.script")
+	}
+}

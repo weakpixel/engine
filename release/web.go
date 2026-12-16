@@ -21,15 +21,23 @@ var WebFiles = []string{"index.html", "wasm_exec.js", "wpix-runtime.wasm"}
 // existing folder is complete. Callers copy from it or serve it and never
 // change it.
 func EnsureWeb(version string) (string, error) {
-	zipPath, err := Ensure(version, WebAsset)
+	return ensureUnpacked(version, WebAsset, "web", WebFiles)
+}
+
+// ensureUnpacked downloads asset (a zip that holds files), unpacks it into
+// <cache>/<version>/<name> and returns that folder. The folder is written
+// under a temporary name and renamed, and an archive without one of files is
+// an error that leaves no folder.
+func ensureUnpacked(version, asset, name string, files []string) (string, error) {
+	zipPath, err := Ensure(version, asset)
 	if err != nil {
 		return "", err
 	}
-	dest := filepath.Join(filepath.Dir(zipPath), "web")
+	dest := filepath.Join(filepath.Dir(zipPath), name)
 	if _, err := os.Stat(dest); err == nil {
 		return dest, nil
 	}
-	tmp, err := os.MkdirTemp(filepath.Dir(zipPath), "web.part")
+	tmp, err := os.MkdirTemp(filepath.Dir(zipPath), name+".part")
 	if err != nil {
 		return "", err
 	}
@@ -41,9 +49,9 @@ func EnsureWeb(version string) (string, error) {
 	if err := unzip(data, tmp); err != nil {
 		return "", fmt.Errorf("%s: %w", zipPath, err)
 	}
-	for _, name := range WebFiles {
-		if _, err := os.Stat(filepath.Join(tmp, name)); err != nil {
-			return "", fmt.Errorf("%s: no %s in the archive", zipPath, name)
+	for _, f := range files {
+		if _, err := os.Stat(filepath.Join(tmp, f)); err != nil {
+			return "", fmt.Errorf("%s: no %s in the archive", zipPath, f)
 		}
 	}
 	if err := os.Rename(tmp, dest); err != nil {

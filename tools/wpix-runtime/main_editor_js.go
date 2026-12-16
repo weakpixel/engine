@@ -1,0 +1,28 @@
+//go:build editor && js && wasm
+
+// Built with -tags editor for the browser, wpix-runtime is the level editor
+// of a script game: the host page (the Studio's) passes the text of game.gs
+// in globalThis.weakpixelHost.gameScript and the assets over HTTP, and the
+// game is described exactly as in the native editor (see main_editor.go).
+// There is no file watcher: the page reloads when game.gs changes. A game.gs
+// that does not load shows no game; its errors, with positions, go to the
+// host as "error" messages.
+package main
+
+import (
+	"log"
+
+	"github.com/weakpixel/engine/editor/host"
+	"github.com/weakpixel/engine/editor/hostlink"
+)
+
+func main() {
+	page := scriptPage(host.PageFromHost())
+	g, err := loadHostGame(hostlink.GameScript())
+	if err != nil {
+		g, page = failedPage(page, err)
+	}
+	if err := host.RunPage(g, page); err != nil {
+		log.Fatal(err)
+	}
+}

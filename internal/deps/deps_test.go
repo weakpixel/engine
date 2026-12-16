@@ -112,6 +112,12 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "xmath may depend on nothing but the standard library",
 		},
 		{
+			name:    "release uses the standard library only",
+			pkgs:    []string{"release"},
+			allowed: func(dep string) bool { return false },
+			reason:  "release downloads and builds the editor files for programs in other modules (the Studio) and may depend on nothing but the standard library",
+		},
+		{
 			name:    "the goscript language core uses the standard library only",
 			pkgs:    []string{"goscript"},
 			allowed: func(dep string) bool { return false },

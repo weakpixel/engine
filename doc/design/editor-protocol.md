@@ -5,7 +5,7 @@ The design of the editor around it is in [editor.md](editor.md); the tool shell'
 
 ## Protocol
 
-The page the game runs in also carries fields that are not messages (`weakpixelHost.stage`, `path`, `assetBase`, `files`, `untitled`, and `god`, the texts of the project's GOD files that name the components of a prefab stage without the game's build, see [editor.md](editor.md)); they stay outside the version.
+The page the game runs in also carries fields that are not messages: `weakpixelHost.stage`, `path`, `assetBase`, `files`, `untitled`, `god` (the project's GOD file texts, which name a prefab stage's components without the game's build; see [editor.md](editor.md)) and `gameScript` ([script-games.md](script-games.md#the-editor-files)); they stay outside the version.
 
 JSON objects with a `"type"`, version 1 (`bridge.Version`, sent in `ready`; it changes with no compatibility code until the first release: 1 removed object classes).
 Components are named by their key, `Name` or `group.Name` ([identity](../guide/god/game-object-definition.md#identity)), everywhere: in documents, `edit.component`, the first element of a `field` path and error texts.
@@ -69,5 +69,6 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `level.map-layers` | The game sends `mapLayers` and takes `mapLayerHidden`. |
 | `scripts.toggle` | `settings` takes `scripts` to turn script behaviors off and on. |
 | `scripts.params` | The host may send `scriptParams`. |
+| `game.script` | The build is the level editor of a script game (`wpix-runtime`, tags `editor`): it builds its game from the page's `gameScript`. A host puts `game.gs` on the page only when it is there; a release without it cannot open script games. |
 
-Every bridge advertises all of them (`bridge.Capabilities`); a list that differs between builds would come with a capability a build can lack.
+Every bridge advertises all of them except `game.script` (`bridge.Capabilities`); the script runtime adds that one (`Bridge.AddCapability`).

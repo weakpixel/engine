@@ -42,9 +42,14 @@ const (
 	CapScriptsToggle = "scripts.toggle"
 	// CapScriptParams: the host may send "scriptParams".
 	CapScriptParams = "scripts.params"
+	// CapGameScript: the build is the level editor of a script game and
+	// builds its game from the page's game.gs text. Not in [Capabilities]:
+	// the script runtime adds it with [Bridge.AddCapability].
+	CapGameScript = "game.script"
 )
 
-// Capabilities are what every bridge advertises, sorted.
+// Capabilities are what every bridge advertises, sorted. A build adds its own
+// with [Bridge.AddCapability].
 var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) a dropped file

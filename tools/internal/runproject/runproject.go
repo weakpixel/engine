@@ -15,9 +15,9 @@ import (
 	"path/filepath"
 
 	"github.com/weakpixel/engine/project"
+	"github.com/weakpixel/engine/release"
 	"github.com/weakpixel/engine/tools/internal/cli"
 	"github.com/weakpixel/engine/tools/internal/devserver"
-	"github.com/weakpixel/engine/tools/internal/release"
 )
 
 // Options are the arguments of `wpix run`.

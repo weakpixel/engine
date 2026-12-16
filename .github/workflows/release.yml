@@ -34,10 +34,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # wpix for every platform, the browser runtime, and the runtimes that cross-compile.
+          # wpix for every platform, the browser runtime, the editor files, and the runtimes that cross-compile.
           - name: amd64 and cross builds
             os: ubuntu-24.04
-            parts: "wpix web runtime_linux_amd64 runtime_darwin_amd64 runtime_darwin_arm64 runtime_windows_amd64 runtime_windows_arm64"
+            parts: "wpix web editor runtime_linux_amd64 runtime_darwin_amd64 runtime_darwin_arm64 runtime_windows_amd64 runtime_windows_arm64"
           # The linux runtime needs cgo for Ebiten: build it on its own architecture.
           - name: linux arm64
             os: ubuntu-24.04-arm

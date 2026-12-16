@@ -37,6 +37,7 @@ Every command except `wpix new --go`, `wpix eject` and the Go tools needs no Go.
 | `WPIX_RUNTIME` | Path of a local `wpix-runtime` binary. `wpix run` and `wpix export` use it instead of downloading the pinned release (engine development, CI) |
 | `WPIX_CACHE` | The folder downloaded releases are kept in, `<version>/` below it; default `weakpixel/engine` in the user cache folder (`os.UserCacheDir`) |
 | `WPIX_RELEASE_URL` | Base URL of the releases, `<base>/<version>/<asset>`; default `https://github.com/weakpixel/engine/releases/download`. For a mirror, or tests |
+| `WPIX_ENGINE_DIR` | An engine checkout. A host that edits script projects (the Studio) builds the editor files from it, into `build/editor-source/` below the checkout, instead of downloading them. It needs Go |
 
 A downloaded file is checked against the release's `checksums.txt` before it is kept, and a cached file is used without the network. A `wpix` built from a checkout has no version and cannot download: set `WPIX_RUNTIME`, or run `go run ./tools/wpix-runtime`.
 

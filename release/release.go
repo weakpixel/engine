@@ -42,7 +42,7 @@ const DefaultURL = "https://github.com/weakpixel/engine/releases/download"
 const ChecksumsFile = "checksums.txt"
 
 // Version is the engine release this program belongs to, set by the release
-// build with -ldflags "-X github.com/weakpixel/engine/tools/internal/release.Version=v0.3.0".
+// build with -ldflags "-X github.com/weakpixel/engine/release.Version=v0.3.0".
 // "" for a program built from a checkout.
 var Version string
 
@@ -83,6 +83,17 @@ func RuntimeAssetFor(target string) string {
 
 // WebAsset is the asset name of the zip of the web build of wpix-runtime.
 const WebAsset = "wpix-runtime_web.zip"
+
+// The assets of the editor files (see [EnsureEditor]): zips that each hold
+// the module and the loader the editor's web page needs, see [EditorFiles].
+const (
+	// LevelAsset is the zip of the level editor of script games: the
+	// wpix-runtime built with -tags editor for js/wasm.
+	LevelAsset = "wpix-editor_level.zip"
+	// ToolsAsset is the zip of the tool editors (prefab stage, sheets,
+	// animations, effects): tools/wpix-editor built for js/wasm.
+	ToolsAsset = "wpix-editor_tools.zip"
+)
 
 // Cache returns the cache folder of a version:
 // <user cache dir>/weakpixel/engine/<version>, or <WPIX_CACHE>/<version>.
