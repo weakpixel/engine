@@ -597,7 +597,7 @@ func (fs *funcState) returnStmt(s *ast.ReturnStmt) {
 	case n == 0:
 		fs.emit(abc(opReturn, 0, 0, 0))
 	case n == 1:
-		if call, ok := ast.Unparen(s.Results[0]).(*ast.CallExpr); ok {
+		if call, ok := ast.Unparen(s.Results[0]).(*ast.CallExpr); ok && !fs.isBuiltin(call.Fun, builtinMaybe) {
 			// return f(): all of f's results, however many.
 			base := fs.call(call, resultsVar)
 			fs.setPos(s.Pos())

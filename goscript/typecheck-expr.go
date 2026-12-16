@@ -267,8 +267,11 @@ func (tc *checker) selector(e *ast.SelectorExpr) sType {
 	if inner, ok := ast.Unparen(e.X).(*ast.SelectorExpr); ok && c.isGroup(inner.Sel.Name) && tc.namespaceOf(inner) == "" {
 		obj, name = inner.X, inner.Sel.Name+"."+e.Sel.Name // x.g.N is one field
 	} else if c.isGroup(name) {
-		tc.expr(e.X)
-		return anyType // x.g alone; reported by the compiler
+		// x.g alone: an entry of a dict, else a group without its member.
+		if x := tc.expr(e.X); x.known() && x.kind != KindDict {
+			tc.c.d.errorf(e.Sel.Pos(), "use of group %s without a member", name)
+		}
+		return anyType
 	}
 	if tc.typeName(obj) {
 		return anyType // comp.Transform.Pos: a field path of a type
@@ -277,13 +280,12 @@ func (tc *checker) selector(e *ast.SelectorExpr) sType {
 }
 
 // field returns the type of field name of a value of type x, reporting a
-// name x does not have. The selector is recorded when x is known, so the
-// compiler skips its own check for unknown names.
+// name x does not have. On a dict, a field is an entry (any); on a value
+// of unknown type it is looked up at run time.
 func (tc *checker) field(e *ast.SelectorExpr, x sType, name string) sType {
-	if !x.known() {
+	if !x.known() || x.kind == KindDict {
 		return anyType
 	}
-	tc.c.typedSel[e] = true
 	switch x.kind {
 	case KindStruct:
 		if i := slotOf(x.st, name); i >= 0 {
@@ -493,6 +495,17 @@ func (tc *checker) builtinCall(id builtinID, e *ast.CallExpr) ([]sType, bool) {
 		return one(result)
 	case builtinPrint, builtinDelete, builtinPanic:
 		return []sType{}, true
+	case builtinMaybe:
+		// nil when the chain breaks: a reference type keeps its type,
+		// a scalar would be a lie.
+		switch arg.kind {
+		case KindList, KindDict, KindFunc, KindStruct:
+			return one(arg.typed())
+		case KindHost:
+			if !arg.host.Inline {
+				return one(arg)
+			}
+		}
 	}
 	return one(anyType)
 }

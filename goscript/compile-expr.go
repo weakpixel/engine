@@ -332,6 +332,9 @@ func (fs *funcState) logical(e *ast.BinaryExpr, dst int) {
 // A method call x.M(args) loads the method and the receiver x into base
 // and base+1, so the receiver is argument 0.
 func (fs *funcState) call(e *ast.CallExpr, want int) int {
+	if fs.isBuiltin(e.Fun, builtinMaybe) {
+		return fs.maybe(e, want)
+	}
 	base := fs.alloc()
 	nargs := len(e.Args)
 	if sel, ok := ast.Unparen(e.Fun).(*ast.SelectorExpr); ok && fs.isMethodCall(sel) {
@@ -348,6 +351,9 @@ func (fs *funcState) call(e *ast.CallExpr, want int) int {
 	var inner *ast.CallExpr
 	if len(e.Args) == 1 && !e.Ellipsis.IsValid() {
 		inner, _ = ast.Unparen(e.Args[0]).(*ast.CallExpr)
+		if inner != nil && fs.isBuiltin(inner.Fun, builtinMaybe) {
+			inner = nil // one value, not a variable count
+		}
 	}
 	switch {
 	case inner != nil:

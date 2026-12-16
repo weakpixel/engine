@@ -2,6 +2,7 @@ package goscript
 
 import (
 	"strconv"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -228,6 +229,8 @@ func hostField(prog *Program, t *Type, id int) (*Field, bool) {
 
 func getField(vm *VM, prog *Program, obj Value, id int) (Value, string) {
 	switch obj.kind() {
+	case KindDict:
+		return dictField(obj.dict(), prog.names[id], false)
 	case KindStruct:
 		s := obj.strct()
 		if slot := s.typ.fieldSlot(prog, id); slot >= 0 {
@@ -260,10 +263,67 @@ func getField(vm *VM, prog *Program, obj Value, id int) (Value, string) {
 	return Value{}, obj.Kind().String() + " has no field " + prog.names[id]
 }
 
+// dictField reads d.name, the entry with the string key name (nil when
+// missing). A joined group name g.N reads d.g, then its entry N. With
+// create, a missing or nil entry becomes a new empty dict, stored in d:
+// the intermediate steps of an assignment, d.a.b = 1. The key wraps the
+// name's bytes, so a lookup allocates nothing.
+func dictField(d *Dict, name string, create bool) (Value, string) {
+	if group, member, dotted := strings.Cut(name, "."); dotted {
+		inner, msg := dictField(d, group, create)
+		if msg != "" {
+			return Value{}, msg
+		}
+		id, ok := inner.AsDict()
+		if !ok {
+			if inner.IsNil() {
+				return Value{}, "field " + member + " of nil"
+			}
+			return Value{}, kindName(inner) + " has no field " + member
+		}
+		return dictField(id, member, create)
+	}
+	v, _ := d.Get(String(name))
+	if create && v.IsNil() {
+		nd := NewDict()
+		if msg := d.set(String(name), nd.Value()); msg != "" {
+			return Value{}, msg
+		}
+		return nd.Value(), ""
+	}
+	return v, ""
+}
+
+// getFieldInit reads field id of obj for an intermediate step of an
+// assignment target: on a dict, a missing or nil entry becomes a new
+// empty dict, so d.a.b.c = 1 creates d.a and d.a.b.
+func getFieldInit(vm *VM, prog *Program, obj Value, id int) (Value, string) {
+	if obj.kind() == KindDict {
+		return dictField(obj.dict(), prog.names[id], true)
+	}
+	return getField(vm, prog, obj, id)
+}
+
 // setField stores v in field id of obj and returns obj as it is now: the
 // same reference, or a new inline host value.
 func setField(vm *VM, prog *Program, obj Value, id int, v Value) (Value, string) {
 	switch obj.kind() {
+	case KindDict:
+		d, name := obj.dict(), prog.names[id]
+		if group, member, dotted := strings.Cut(name, "."); dotted {
+			// d.g.N with g a component group is one joined name: one dict
+			// step per part, the first created when missing.
+			inner, msg := dictField(d, group, true)
+			if msg != "" {
+				return obj, msg
+			}
+			id, ok := inner.AsDict()
+			if !ok {
+				return obj, "assignment to field " + member + " of " + kindName(inner)
+			}
+			d, name = id, member
+		}
+		return obj, d.set(String(name), v)
 	case KindStruct:
 		s := obj.strct()
 		slot := s.typ.fieldSlot(prog, id)

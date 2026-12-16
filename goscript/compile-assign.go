@@ -127,7 +127,12 @@ func (fs *funcState) container(x ast.Expr) (target, bool) {
 		return target{}, false
 	}
 	obj := fs.alloc()
-	fs.load(parent, obj)
+	if parent.kind == targetField {
+		// An intermediate dot step creates a missing dict: d.a.b = 1.
+		fs.emit(abc(opGetFieldInit, obj, parent.obj, parent.key))
+	} else {
+		fs.load(parent, obj)
+	}
 	return target{obj: obj, parent: &parent}, true
 }
 
@@ -240,24 +245,18 @@ func (fs *funcState) namespaceOf(sel *ast.SelectorExpr) string {
 
 // member splits a field selector into the object and the field name: x and
 // "f" for x.f, and x and "g.N" for x.g.N when g is a reserved group, so
-// e.Transform is one field access. It reports an error, and false, for
-// a name that no struct or host type declares (almost certainly a typo) and
-// for a group without its member.
+// e.mylib.Health is one field access. It reports an error, and false, for
+// a group used as a value. Whether the name exists is the type checker's
+// business where the receiver's type is known, and the VM's otherwise:
+// on a dict, any name is an entry.
 func (fs *funcState) member(sel *ast.SelectorExpr) (obj ast.Expr, name string, ok bool) {
-	obj, name, pos := sel.X, sel.Sel.Name, sel.Sel.Pos()
+	obj, name = sel.X, sel.Sel.Name
 	if id, isIdent := sel.X.(*ast.Ident); isIdent && fs.c.isGroup(id.Name) && fs.lookup(id.Name) == nil && fs.namespaceOf(sel) == "" {
 		fs.c.d.errorf(id.Pos(), "undefined: %s%s", id.Name, fs.c.rootHint(id.Name+"."+name))
 		return nil, "", false
 	}
 	if inner, isSel := ast.Unparen(sel.X).(*ast.SelectorExpr); isSel && fs.c.isGroup(inner.Sel.Name) && fs.namespaceOf(inner) == "" {
 		obj, name = inner.X, inner.Sel.Name+"."+sel.Sel.Name
-	} else if fs.c.isGroup(name) {
-		fs.c.d.errorf(pos, "use of group %s without a member", name)
-		return nil, "", false
-	}
-	if !fs.c.typedSel[sel] && !fs.c.fieldNames[name] && !fs.c.methodNames[name] {
-		fs.c.d.errorf(pos, "unknown field or method %s", name)
-		return nil, "", false
 	}
 	return obj, name, true
 }

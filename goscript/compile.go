@@ -66,14 +66,11 @@ type compiler struct {
 	funcPos token.Pos // the function being compiled, for size errors
 	// protoRefs are the globals each compiled function refers to.
 	protoRefs map[*proto]map[int]bool
-	// fieldNames and methodNames are every field and method name some
-	// struct or host type declares, to reject a misspelled x.name.
-	fieldNames, methodNames map[string]bool
+	// methodNames are every method name some struct or host type
+	// declares: x.name(...) with such a name is a method call.
+	methodNames map[string]bool
 	// imports are the script's import declarations.
 	imports []*pkgImport
-	// typedSel are the selectors whose receiver type the type checker
-	// knows; it has checked their names, so member does not.
-	typedSel map[*ast.SelectorExpr]bool
 }
 
 // nameID interns a field or method name.
@@ -146,11 +143,9 @@ func CompileFiles(name string, files []SourceFile, env *Env) (*Program, error) {
 		prog:   &Program{name: name, pkg: file.Name.Name, byName: map[string]int{}, env: env, nameIDs: map[string]int{}},
 		env:    env,
 
-		fieldNames:  map[string]bool{},
 		methodNames: map[string]bool{},
 
 		protoRefs: map[*proto]map[int]bool{},
-		typedSel:  map[*ast.SelectorExpr]bool{},
 	}
 	c.declareEnv()
 	c.collectImports(file)
@@ -210,15 +205,12 @@ func (c *compiler) checkNotGroup(id *ast.Ident) {
 	}
 }
 
-// declareEnv records the field and method names of the env's host types.
+// declareEnv records the method names of the env's host types.
 func (c *compiler) declareEnv() {
 	if c.env == nil {
 		return
 	}
 	for _, t := range c.env.allTypes() {
-		for name := range t.Fields {
-			c.fieldNames[name] = true
-		}
 		for name := range t.Methods {
 			c.methodNames[name] = true
 		}
@@ -393,7 +385,6 @@ func (c *compiler) collectFields(ts *ast.TypeSpec, st *structType) {
 			st.slots[nid] = int16(len(st.fields))
 			st.fields = append(st.fields, structField{name: id.Name, typ: ann})
 			st.zero = append(st.zero, zeroOf(ann))
-			c.fieldNames[id.Name] = true
 		}
 	}
 }

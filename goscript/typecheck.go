@@ -177,8 +177,7 @@ type tscope struct {
 }
 
 // typecheck checks the program's function bodies and top-level var
-// initializers. It records the selectors whose receiver type it knows in
-// c.typedSel, so the compiler does not report them again.
+// initializers.
 func (c *compiler) typecheck(file *ast.File) {
 	tc := &checker{
 		c:        c,

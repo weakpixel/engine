@@ -96,6 +96,14 @@ Stops the current script call with a runtime error containing the formatted valu
 panic(value)
 ```
 
+### `maybe`
+
+Reads a chain of fields and indexes and returns nil when any step before the last is nil, instead of failing: a missing dict entry, an absent component, a nil field. Wrong types, indexes out of range and stale entities still fail.
+
+```text
+maybe(x.a.b[k].c) any
+```
+
 ## The `list` type
 
 Write a list literal as `list{...}`. Lists can hold values of different kinds. Use an integer index to read or replace an item, `append` to add items, and `len` to get the item count. A `range` loop gives each item's index and value. A slice such as `items[1:3]` creates a list containing the selected items.
@@ -111,7 +119,7 @@ for i, item := range items {
 
 ## The `dict` type
 
-Write a dictionary literal as `dict{key: value, ...}`. Read or set an item with `values[key]`; a missing key returns `nil`. Use `value, ok := values[key]` when you need to tell whether a key is present, and `delete(values, key)` to remove one. A `range` loop gives each key and value. Nil and NaN cannot be dictionary keys.
+Write a dictionary literal as `dict{key: value, ...}`. Read or set an item with `values[key]`; a missing key returns `nil`. Use `value, ok := values[key]` when you need to tell whether a key is present, and `delete(values, key)` to remove one. A key that is an identifier also reads and writes like a field, `values.red`; assigning through such a path creates the dictionaries missing on the way, and `maybe(values.a.b)` gives nil instead of failing when a step is missing. A `range` loop gives each key and value. Nil and NaN cannot be dictionary keys.
 
 ```goscript
 scores := dict{"red": 2, "blue": 1}

@@ -31,7 +31,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [tool-protocol.md](tool-protocol.md) | The tool protocol: semantic controls, collections, capabilities, set and invoke, initial values, evolution rules, the debug panel's layout | Built |
 | [editor-tools.md](editor-tools.md) | The `fx`, `anim` and `sheet` tools | Built |
 | [goscript.md](goscript.md) | The goscript language: compiler, VM, value layout, host bindings, allocation rules | Built; tooling not yet |
-| [goscript-types.md](goscript-types.md) | The goscript type checker: static types, typed host members and hooks, type assertions | Built; type switches, typed imports not yet |
+| [goscript-types.md](goscript-types.md) | The goscript type checker: static types, typed host members and hooks, type assertions; dict keys as fields and `maybe` | Built; type switches, typed imports not yet |
 | [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields, the engine API (input, sound, camera, prefab, math, tween, exported Go functions) built |
 | [script-engine-api.md](script-engine-api.md) | The engine API in scripts beyond the first namespaces: scenes, levels, rooms, particles, animation, speech, collision and physics, debug drawing | Built; scenes from scripts, a general event API not yet |
 | [script-games.md](script-games.md) | Games made of goscript only: `scriptgame`, `game.gs`'s `main` and the `engine` setup namespace, the `wpix-runtime` command | Built, with the browser editor files; Studio support not yet |

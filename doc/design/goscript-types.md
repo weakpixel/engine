@@ -1,7 +1,7 @@
 # goscript static types
 
 goscript is dynamically typed, with a gradual type checker on top: the compiler checks what it knows about types and leaves the rest to the VM.
-This page covers the checker and the type assertions it relies on; the language itself is in [goscript.md](goscript.md), and what scripts see is in the [scripting guide](../guide/engine/scripting.md#types).
+This page covers the checker, the type assertions it relies on and dict keys read as fields; the language itself is in [goscript.md](goscript.md), and what scripts see is in the [scripting guide](../guide/engine/scripting.md#types).
 
 ```go
 type Enemy struct{ HP int }
@@ -52,6 +52,35 @@ func Update(self, dt) {
   `v, ok := v.(T)` gives the zero of `T` and false instead.
   Two opcodes, `ASSERT` and `ASSERTOK`, do it without allocating.
   Type switches are not supported yet.
+
+## Dict keys as fields
+
+```go
+cfg := dict{"hello": dict{"world": 1}}
+x := cfg.hello.world                // 1, same as cfg["hello"]["world"]
+cfg.a.b.c = 3                       // creates the missing dicts a and a.b
+y := maybe(cfg.hello.missing.world) // nil instead of "field world of nil"
+z := cfg["max-speed"]               // keys that are not identifiers keep the brackets
+```
+
+- **`d.name` on a dict is `d["name"]`.**
+  It is decided at run time, so it works on a value of unknown type that holds a dict, and the checker accepts any name on a receiver typed `dict` or any.
+  On a known struct, entity or host type a missing name is still a compile error.
+  The name wraps the program's interned string, so a dot read allocates nothing and costs the same as the bracket read (`BenchmarkDictRead`).
+- **Dicts never get methods.**
+  Dict operations stay builtins (`len`, `delete`), so a dot on a dict always means an entry and never changes meaning when a method is added.
+- **Writes create missing dicts.**
+  In an assignment, each intermediate dot step (`GETFIELDINIT`) on a dict whose entry is missing or nil stores a new empty dict: `d.a.b.c = 1` creates `d.a` and `d.a.b`.
+  A step that holds something else (an int, a struct) still fails, bracket steps keep Go's behavior (`d["a"]["b"] = 1` fails on a missing parent), and reads never create anything.
+  The point is nested script data without setup code, such as `self.ScriptData.quest.stage = 2`; the price is that a misspelled key on a write makes a new branch instead of failing.
+- **`maybe(chain)` reads a chain that may break.**
+  A trailing `?` (`a.b.c?`) is not Go syntax: `go/parser`, `wpix script fmt`, Studio's syntax check and Go editors would all reject it, so the optional chain is a builtin that the compiler expands.
+  The chain is selectors and index expressions on any root; after each step but the last, `JMPIFNIL` jumps to the end with the nil as the result, so it costs one test per step and no call.
+  It catches nil only: a missing entry, an absent component (`maybe(self.Health.HP)`), a nil field or struct; a wrong type, an index out of range or a stale entity still fails.
+  Its static type is the chain's for reference types and any for scalars, which the nil would contradict.
+  Without `maybe`, a field of nil fails as before.
+- **Component groups inside a dict path.**
+  `d.g.N` with `g` a component group compiles to one joined field `g.N`; on a dict the VM splits it again into two steps, so `d.combat.hits` works even when a library declares a group `combat`.
 
 ## Not built yet
 

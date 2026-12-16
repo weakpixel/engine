@@ -48,7 +48,7 @@ func TestLoadErrors(t *testing.T) {
 		{"scene twice", "package main\nfunc main() {\n\tengine.Scene(\"p\", engine.SceneOptions{})\n\tengine.Scene(\"p\", engine.SceneOptions{})\n}", []string{`scene "p" is declared twice`}},
 		{"bad size", "package main\nfunc main() { engine.Resolution(0, 90) }", []string{"the size 0x90 is not positive"}},
 		{"bad channel", "package main\nfunc main() { engine.Background(rgb(1, 2, 300)) }", []string{"channel 300 is not in 0..255"}},
-		{"world is not there", "package main\nfunc main() { world.Spawn() }", []string{"game.gs:2:", "Spawn"}},
+		{"world is not there", "package main\nfunc main() { world.Spawn() }", []string{"game.gs:2:", "undefined: world"}},
 		{"import", "package main\nimport \"global/lib/a\"\nfunc main() { a.F() }", []string{"could not import"}},
 		{"syntax", "package main\nfunc main() { x := }", []string{"game.gs:2:"}},
 	}

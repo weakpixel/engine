@@ -106,7 +106,7 @@ func addNameTestTypes(env *Env) {
 	env.Type(entType)
 	env.Type(bagType)
 	env.Global("theBag", HostValue(bagType, &bag{names: []string{"a", "b", "c"}}))
-	env.Func("ent", func(c *Call) error {
+	env.TypedFunc("ent", Signature{Params: []ValueType{{Kind: KindInt}}, Results: []ValueType{HostValueType(entType)}}, func(c *Call) error {
 		id, err := c.Int(0)
 		if err != nil {
 			return err
@@ -162,7 +162,7 @@ func TestHostNameErrors(t *testing.T) {
 		{"type T struct { comp int }", "comp is a reserved group name"},
 		{"func f() { return ent(1).comp }", "use of group comp without a member"},
 		{"func f() { e := ent(1); e.comp = 1 }", "use of group comp without a member"},
-		{"func f() { return ent(1).comp.Nope }", "unknown field or method comp.Nope"},
+		{"func f() { return ent(1).comp.Nope }", "Ent has no field comp.Nope"},
 		{"func f() { return comp.Box{1} }", "a comp.Box literal needs field names"},
 		{"func f() { return comp.Box{D: 1} }", "unknown field D in comp.Box"},
 		{"func f() { return Vec{X: 1} }", "cannot make a Vec with a literal"},
@@ -321,7 +321,7 @@ func TestNestedNamespaces(t *testing.T) {
 		{"func f() { return root }", "use of namespace root without a member"},
 		{"func f() { return root.grp.Nope }", "undefined: root.grp.Nope"},
 		{"func f() { root.grp.Pi = 1 }", "cannot assign to root.grp.Pi"},
-		{"func f() { root := dict{}; return root.grp.T }", "unknown field or method T"},
+		{"func f() { root := 1; return root.grp.T }", "int has no field grp"},
 		{"var root = 1", "root redeclares a host function, type, global or namespace"},
 	}
 	for _, tt := range errs {
