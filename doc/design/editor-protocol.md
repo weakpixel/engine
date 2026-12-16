@@ -13,7 +13,7 @@ The bridge queues incoming messages and handles them at the start of the next ti
 
 | Direction | Type | Fields | Meaning |
 | --- | --- | --- | --- |
-| game → host | `ready` | `version`, `components`, `assetKinds`, `features`, `presets`, `stagePlay` | First tick. `components` is every registered component type, `{group?, name, doc?, goType?, internal?, schema}` sorted by key (`group` is left out when there is none, here and in every message): an object holds any of them and none is required ([extra components](../guide/god/game-object-definition.md#extra-components)), so the inspector offers them. `internal: true` marks run-time state the inspector hides. `assetKinds` maps file suffixes to asset kinds. `features` and `presets` are the registered [features and presets](../guide/god/features.md), sorted by key, as the GOD lists them (`[]` when the build has none). `stagePlay: true` says the build plays its prefab stage, so a host enables the mode buttons there; an older game omits it. |
+| game → host | `ready` | `version`, `components`, `assetKinds`, `features`, `presets`, `capabilities` | First tick. `components` is every registered component type, `{group?, name, doc?, goType?, internal?, schema}` sorted by key (`group` is left out when there is none, here and in every message): an object holds any of them and none is required ([extra components](../guide/god/game-object-definition.md#extra-components)), so the inspector offers them. `internal: true` marks run-time state the inspector hides. `assetKinds` maps file suffixes to asset kinds. `features` and `presets` are the registered [features and presets](../guide/god/features.md), sorted by key, as the GOD lists them (`[]` when the build has none). `capabilities` lists what the game supports, sorted ([capabilities](#capabilities)). |
 | game → host | `applied` | `error` | Answer to each `document` and `open`; `error` is `""` when it was applied. A document waiting for prefabs is answered once they loaded; a saved prefab that re-applied the document sends one unasked. |
 | game → host | `objects` | `objects: [{id, prefab?, part?}]` | The level's objects after an open or apply; `prefab` is an instance's prefab key, `part` the id within the prefab of an object of a multi-object instance that is not its root (its `id` is `<root id>/<part>`; parts follow their root). |
 | game → host | `selection` | `ids` | The selection changed in the viewport (or objects disappeared). |
@@ -55,18 +55,19 @@ The schema comes from the game because the game compiles the script against its 
 Loading for the schema runs the script's top-level initializers outside a script call, so one that touches the world fails with an error instead of changing the level.
 `assetField` on `Script.Params.<name>` checks the file against that parameter of the object's script, because `Params` itself has no fields.
 
-**Drops.**
-The file's suffix gives its asset kind (`AssetKinds`).
-Candidates are the features with a component of their own that has an asset field of that kind (a clip fits Animation, not the Sprite it requires).
-Only when no feature fits are they the registered components that are not internal and have such a field, so a game's own asset components still drop.
-A `drop` whose `option` names such a component uses it, so a host may offer components itself.
-Exactly one candidate creates an object; several ask the host to choose; none is an error.
-A feature creates an object (id `<feature name>-<n>`) with a `Transform` and the components `god.ToggleFeature` adds, requirements included; a component creates an object with a `Transform` and that component (id `<component name>-<n>`).
-The new object is written without the fields at their defaults as files hold it, with the `Transform` at the drop point and the file's key in the asset field (the component's `ID` if it is of that kind, else the first by name; an `*.anim.json` gives its default clip).
-A `*.prefab.json` (asset kind `prefab`) is not a field value: it becomes `{"id": "<prefab name>-<n>", "prefab", "components": {"Transform": <position override>}}`.
-Go code names the key `editor.TransformKey`.
-**Default layer.**
-When the level has a Tiled backdrop whose map has an object layer, a new object lands between the map's tile layers as it would in Tiled: every drawn component it has (`Sprite`, `NineSlice`, `Label`, `ParticleEmitter`) gets `Layer` set to the render layer of the nearest tile or image layer below the map's topmost object layer (so `BaseLayer` and the game's `LayerFor` are respected), or the map's lowest render layer when none is below.
-With several maps (a world) the map containing the drop point is used, else the first.
-A prefab instance gets it too, as an override written only when it differs from the prefab's own `Layer`.
-Without a backdrop map or an object layer nothing changes (`Session.DefaultLayer` reports which).
+How a drop becomes an object, and which layer it lands on, is in [editor-drops.md](editor-drops.md).
+
+## Capabilities
+
+`ready` lists the features a host may only use, or show UI for, when the game has them, the same way as the tool protocol's [capabilities](tool-protocol.md#capabilities).
+A host ignores names it does not know, and the [evolution rules](tool-protocol.md#evolution) of the tool protocol hold here too: a new feature a host must know about is a new capability, and `version` stays.
+
+| Capability | Meaning |
+| --- | --- |
+| `stage.play` | The build plays its prefab stage: Play, Pause, Step and Stop work there. |
+| `screenshot.capture` | The host may send `screenshot` (the same name and meaning as in the tool protocol). |
+| `level.map-layers` | The game sends `mapLayers` and takes `mapLayerHidden`. |
+| `scripts.toggle` | `settings` takes `scripts` to turn script behaviors off and on. |
+| `scripts.params` | The host may send `scriptParams`. |
+
+Every bridge advertises all of them (`bridge.Capabilities`); a list that differs between builds would come with a capability a build can lack.

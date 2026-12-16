@@ -24,7 +24,8 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [time.md](time.md) | The game clock: time scale, `PauseTime` scenes, the tool clock, `gfx.UnscaledTime` and unscaled tweens | Built; time groups, per-scene clocks, scaled audio pitch not yet |
 | [editor.md](editor.md) | The level editor core (`editor.Session`): host and stages, attached objects in the viewport, applying documents, modes | Built |
 | [editor-pacing.md](editor-pacing.md) | How an editor build picks its tick rate and skips unchanged frames | Built |
-| [editor-protocol.md](editor-protocol.md) | A message between the level editor and its host (`editor/bridge`, the extension's `controller.ts`) | Built, version 0 |
+| [editor-protocol.md](editor-protocol.md) | A message between the level editor and its host (`editor/bridge`), and the capabilities its `ready` lists | Built, version 0 |
+| [editor-drops.md](editor-drops.md) | How a dropped file becomes an object, and the default layer of a new object | Built |
 | [editor-extension.md](editor-extension.md) | How the VSCode extension hosts the editor and the tools | Built |
 | [tool-shell.md](tool-shell.md) | The `wpix-editor` shell: kind table, tool contract, panels, documents, the page adapter | Built |
 | [tool-protocol.md](tool-protocol.md) | The tool protocol: semantic controls, collections, capabilities, set and invoke, initial values, evolution rules, the debug panel's layout | Built |
