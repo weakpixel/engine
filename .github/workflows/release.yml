@@ -1,29 +1,56 @@
 name: release
 
-# A tag v* builds the programs of a release and uploads them to a draft release
-# of that tag, which a maintainer reviews and publishes. The programs are not
-# signed. tools/release/build.sh builds each part, so a release can be built and
-# checked on a developer machine too (doc/design/script-games.md, "Releases").
+# Builds the assets of a release into its draft, checks checksums.txt and
+# publishes the release (doc/design/releases.md). release-please.yml calls it
+# after the merge of a release PR has tagged the version; a maintainer can run
+# it by hand to finish the draft of an existing tag after a failed build.
+# tools/release/build.sh builds each part, so a release can be built and
+# checked on a developer machine too. The programs are not signed.
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag, such as v0.0.2
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of an existing draft release, such as v0.0.2
+        required: true
+        type: string
 
 permissions:
-  contents: write # the draft release, and the uploads to it
+  contents: write # the uploads to the draft release, and its publication
+
+concurrency:
+  group: release-${{ inputs.tag }}
+
+env:
+  TAG: ${{ inputs.tag }}
 
 jobs:
   draft-release:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Create the draft release
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: The tag is a release at major version 0
+        run: go run ./tools/release/check version "$TAG"
+      - name: The draft release of the tag exists
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --draft --verify-tag --title "Weakpixel engine $GITHUB_REF_NAME" --generate-notes
+          # release-please creates it; a draft is created here only when the
+          # workflow runs for a tag that has none.
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --draft --verify-tag --title "$TAG" --notes "Weakpixel engine $TAG"
           fi
 
   build:
@@ -44,6 +71,8 @@ jobs:
             parts: "runtime_linux_arm64"
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -52,24 +81,42 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev
       - name: Build
-        run: tools/release/build.sh "$GITHUB_REF_NAME" build/release ${{ matrix.parts }}
+        run: tools/release/build.sh "$TAG" build/release ${{ matrix.parts }}
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber build/release/*
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber build/release/*
 
-  checksums:
+  publish:
     needs: build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - name: Checksums of every asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p build/release
-          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir build/release --pattern '*' --clobber
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir build/release --pattern '*' --clobber
           rm -f build/release/checksums.txt
           # Not through build.sh's builds: the assets are downloaded, only its checksums part runs.
-          tools/release/build.sh "$GITHUB_REF_NAME" build/release checksums
-          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber build/release/checksums.txt
+          tools/release/build.sh "$TAG" build/release checksums
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber build/release/checksums.txt
+      - name: Verify the uploaded release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Download everything again, as a user of the release gets it, and
+          # check every asset against the uploaded checksums.txt.
+          mkdir -p build/verify
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir build/verify --pattern '*'
+          cd build/verify
+          sha256sum -c checksums.txt
+          # Every asset is listed: the files besides checksums.txt and the lines match.
+          test "$(ls | grep -vc '^checksums.txt$')" -eq "$(wc -l < checksums.txt)"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

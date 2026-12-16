@@ -2,11 +2,30 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
 
 jobs:
+  # release-please reads the squash commit, which is the PR title, so the title
+  # has the Conventional Commits form (doc/design/releases.md).
+  pr-title:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: go run ./tools/release/check title "$TITLE"
+
   test:
+    # A title or description edit needs no new test run.
+    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

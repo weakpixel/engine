@@ -33,6 +33,8 @@ Other repositories:
 
 Non-trivial work goes through `/plan <request>` (one plan file in the plan folder the project names, else `plan/`; no code) and `/implement [plan-slug]` (step by step, ticking steps as their checks pass, logging deviations, status `draft` → `ready` → `in-progress` → `done` or `blocked`). The plan file is the record: keep it current. During `/implement` the plan's scope wins; changes to scope, public API or a recorded decision need the user's OK first. Small, obvious requests need no plan.
 
+PR titles are Conventional Commits (`feat(editor): ...`, `fix: ...`), because the squash commit feeds release-please; CI checks them ([releases.md](doc/design/releases.md)). Releases happen only when the maintainer merges the release PR.
+
 ## Commands
 
 ```bash
