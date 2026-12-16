@@ -32,7 +32,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := host.Run(g); err != nil {
+	if err := host.RunPage(g, scriptPage(host.PageFromHost())); err != nil {
 		log.Fatal(err)
 	}
 }

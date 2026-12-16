@@ -56,6 +56,20 @@ type Bridge struct {
 	// gone is set when the host closed the connection (see DialHost): the
 	// next tick quits the engine, since nobody is left to edit.
 	gone atomic.Bool
+	// extraCaps are the capabilities a build adds, see [Bridge.AddCapability].
+	extraCaps []string
+}
+
+// AddCapability makes "ready" list name besides [Capabilities], for a feature
+// of one build (such as [CapGameScript]). Call it before the first tick; the
+// list stays sorted and without duplicates.
+func (b *Bridge) AddCapability(name string) { b.extraCaps = append(b.extraCaps, name) }
+
+// capabilities returns the sorted list "ready" carries.
+func (b *Bridge) capabilities() []string {
+	caps := append(slices.Clone(Capabilities), b.extraCaps...)
+	slices.Sort(caps)
+	return slices.Compact(caps)
 }
 
 // New returns a bridge around a new session. cfg.Events is replaced: the
@@ -92,13 +106,13 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 		shotproto.Sink(e, func(a shotproto.Answer) { b.send(a) })
 		b.installScripts()
 		b.send(readyMsg{
-			Type:       "ready",
-			Version:    Version,
-			Components: slices.Collect(god.Components()),
-			AssetKinds: AssetKinds,
-			Features:   nonNil(slices.Collect(god.Features())),
-			Presets:    nonNil(slices.Collect(god.Presets())),
-			StagePlay:  true,
+			Type:         "ready",
+			Version:      Version,
+			Components:   slices.Collect(god.Components()),
+			AssetKinds:   AssetKinds,
+			Features:     nonNil(slices.Collect(god.Features())),
+			Presets:      nonNil(slices.Collect(god.Presets())),
+			Capabilities: b.capabilities(),
 		})
 		for _, err := range b.early {
 			b.sendError(err)

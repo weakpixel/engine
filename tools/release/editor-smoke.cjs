@@ -8,7 +8,7 @@
 // game-dir is a script game (a game.gs and an assets folder, such as
 // scriptgame/testdata/game) the level editor opens. The checks:
 //
-//   level:   "ready" carries the protocol version; the level opens ("applied"
+//   level:   "ready" carries the protocol version and the game.script capability; the level opens ("applied"
 //            without an error); Play runs a script system (the game's pause
 //            scene appears in "status"); a game.gs that does not compile shows
 //            no game and sends its errors with positions.
@@ -110,6 +110,7 @@ async function checkLevel(browser, levelDir, gameDir, problems) {
   let s = await session(browser, levelDir, assets, host, problems);
   const ready = await s.wait("ready", (m) => m.type === "ready");
   if (ready && ready.version !== 1) problems.push(`level ready: version ${ready.version}, want 1`);
+  if (ready && !(ready.capabilities || []).includes("game.script")) problems.push("level ready lacks the game.script capability");
   await s.send({ type: "open", path: levelKey, text: fs.readFileSync(path.join(assets, levelKey), "utf8") });
   const applied = await s.wait("applied", (m) => m.type === "applied");
   if (applied && applied.error) problems.push(`level did not open: ${applied.error}`);
@@ -130,6 +131,8 @@ async function checkLevel(browser, levelDir, gameDir, problems) {
   // A game.gs that does not compile: no game, errors with positions.
   s = await session(browser, levelDir, assets, { ...host, gameScript: "package main\n\nfunc main() {\n\tx := \n}\n" }, problems);
   if (await s.wait("ready of the failed game", (m) => m.type === "ready")) {
+    const r = (await s.all()).find((m) => m.type === "ready");
+    if (!(r.capabilities || []).includes("game.script")) problems.push("a failed game's ready lacks game.script");
     const e = await s.wait("error with a position", (m) => m.type === "error" && /game\.gs:\d+:\d+/.test(m.message));
     if (!e) problems.push("a broken game.gs sent no error with a position");
   }

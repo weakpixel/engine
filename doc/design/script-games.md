@@ -81,10 +81,10 @@ A release also carries what a host needs to edit a script project without a Go t
   `release.EditorFromSource(engineDir)` builds the same files with the same code (`release.BuildEditorFiles`) into `<engineDir>/build/editor-source/`; a host selects it with `WPIX_ENGINE_DIR`.
   `release` imports only the standard library, so programs in other modules can use it.
 - **A release needs no compatibility table.**
-  The editors send `version` in `ready`, and the tool editors their `capabilities` too.
+  Both editors send `version` and `capabilities` in `ready`; the level editor of a script game adds `game.script`, which a host reads before it puts `game.gs` on the page.
   A host refuses a version it does not know and gates each feature on a capability.
   Releases before this protocol are not supported.
-- **`tools/release/editor-smoke.cjs` checks the files** in headless Chromium behind a fake host page (`make editor-smoke`): `ready`, the level opens, Play runs a script system, a broken `game.gs` reports its positions, and the tool editor's `ready` carries its capabilities.
+- **`tools/release/editor-smoke.cjs` checks the files** in headless Chromium behind a fake host page (`make editor-smoke`): `ready` with `game.script`, the level opens, Play runs a script system, a broken `game.gs` reports its positions, and the tool editor's `ready` carries its capabilities.
 
 ### Releasing
 

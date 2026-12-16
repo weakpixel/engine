@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	page := host.PageFromHost()
+	page := scriptPage(host.PageFromHost())
 	g, err := loadHostGame(hostlink.GameScript())
 	if err != nil {
 		g, page = failedPage(page, err)

@@ -49,6 +49,23 @@ func loadHostGame(text string) (host.Game, error) {
 	return hostGame("game.gs", []byte(text), nil, nil)
 }
 
+// scriptPage returns p with a Connect that advertises the game.script
+// capability, so a host knows this build opens script games.
+func scriptPage(p host.Page) host.Page {
+	connect := p.Connect
+	p.Connect = func(cfg editor.Config) (*bridge.Bridge, bool) {
+		if connect == nil {
+			return nil, false
+		}
+		b, ok := connect(cfg)
+		if ok {
+			b.AddCapability(bridge.CapGameScript)
+		}
+		return b, ok
+	}
+	return p
+}
+
 // failedPage returns the page that shows no game for a game.gs whose load
 // failed with err: p connects to the host as usual and reports every error
 // of err (one message each, with its position) right after "ready". The game

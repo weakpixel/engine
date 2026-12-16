@@ -104,10 +104,10 @@ func TestFailedPageReportsErrors(t *testing.T) {
 	}
 	rec := &recorder{}
 	var b *bridge.Bridge
-	g, page := failedPage(host.Page{Headless: true, Connect: func(cfg editor.Config) (*bridge.Bridge, bool) {
+	g, page := failedPage(scriptPage(host.Page{Headless: true, Connect: func(cfg editor.Config) (*bridge.Bridge, bool) {
 		b = bridge.New(cfg, rec)
 		return b, true
-	}}, err)
+	}}), err)
 	e, s, buildErr := host.Build(g, page)
 	if buildErr != nil {
 		t.Fatal(buildErr)
@@ -128,6 +128,9 @@ func TestFailedPageReportsErrors(t *testing.T) {
 				t.Errorf("error %q before ready", m)
 			}
 		}
+	}
+	if !strings.Contains(strings.Join(rec.msgs, "\n"), `"game.script"`) {
+		t.Error("ready lacks the game.script capability")
 	}
 	if ready < 0 || errs == 0 {
 		t.Errorf("ready at %d, %d errors in %q", ready, errs, rec.msgs)
