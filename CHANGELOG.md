@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.3](https://github.com/weakpixel/engine/compare/v0.0.2...v0.0.3) (2026-12-16)
+
+
+### Features
+
+* **goscript:** dot access for dicts and maybe chains ([#83](https://github.com/weakpixel/engine/issues/83)) ([2004a7d](https://github.com/weakpixel/engine/commit/2004a7d1f465b89d59f49aa1d4d4fadaa34d5608))
+* **goscript:** gradual static typing ([#82](https://github.com/weakpixel/engine/issues/82)) ([015c3b6](https://github.com/weakpixel/engine/commit/015c3b6849510e0899fa5088c242bb7eb4e3da94))
+
 ## [0.0.2](https://github.com/weakpixel/engine/compare/v0.0.1...v0.0.2) (2026-12-16)
 
 
