@@ -214,7 +214,9 @@ func checkNode(n ast.Node, d *diags) bool {
 		d.errorf(n.Pos(), "pointers are not supported")
 		return false
 	case *ast.TypeAssertExpr:
-		d.errorf(n.Pos(), "type assertions are not supported")
+		// x.(type) only appears in a type switch, refused above.
+		checkAnnotation(n.Type, d)
+		ast.Inspect(n.X, func(n ast.Node) bool { return checkNode(n, d) })
 		return false
 	case *ast.KeyValueExpr:
 		d.errorf(n.Pos(), "key: value is only allowed in composite literals")

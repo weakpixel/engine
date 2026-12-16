@@ -332,6 +332,34 @@ _ = ok
 
 Indexing or assigning through a nil list fails. Reading a nil dictionary has length zero, but assigning through one fails; initialize it with `dict{}` before adding entries.
 
+## Types
+
+Scripts need no types, but the compiler checks every type it knows and reports a mistake before the script runs.
+It knows the types of literals, of annotated parameters, results, variables and struct fields, of a variable from the value it starts with, of component and resource fields, of a behavior's `self` (an `Entity`) and `dt` (a `float`), of query loop variables, and of the engine functions' arguments and results.
+
+```go
+type Enemy struct {
+	HP     int
+	Target Entity
+}
+
+func hit(en Enemy) { en.Hp -= 1 } // compile error: Enemy has no field Hp
+
+func Update(self, dt) {
+	self.Transfrom.Pos.X += 1 // compile error: Entity has no field Transfrom
+	boss := Enemy{HP: 10}     // boss is an Enemy
+	boss.HP = "lots"          // compile error: cannot use string as int in assignment
+	hit(3)                    // compile error: cannot use int as Enemy in argument to hit
+	n := 0
+	n = 1.5 // compile error: a variable keeps the type it starts with; write n := 0.0 for a float
+}
+```
+
+A list item, a dict entry, an unannotated parameter and a variable declared `any` have no known type: their uses are checked when the script runs.
+A type assertion gives such a value a type: `e := v.(Enemy)` stops the script with `cannot use int as Enemy in type assertion` when `v` is not an `Enemy`, and `e, ok := v.(Enemy)` gives the zero value and false instead.
+A dict parameter (`func apply(cfg dict)`) checks that callers pass a dict, not which keys it has; use a struct when the compiler should check the fields.
+How the checker works: [goscript-types.md](../../design/goscript-types.md).
+
 ## Components
 
 An entity has no methods. Its components are `e.Name`, the component's GOD key written as a selector: `e.Transform` for a component without a group, `e.mylib.Health` for one whose package or type sets the group `mylib` ([identity](../god/game-object-definition.md#identity)). Outside an entity, a component type is `comp.Name` (`comp.mylib.Health`): the root `comp` keeps component names and groups, which any package can add, apart from the API namespaces (`input`, `math`, `game.AddScore`) and the script's own names.

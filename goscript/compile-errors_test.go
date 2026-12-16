@@ -60,7 +60,7 @@ func TestCompileErrors(t *testing.T) {
 		{"list with key", "var x = list{1: 2}", "list literal elements have no keys"},
 		{"pointer to var", "func f(x) { return &x }", "& is only allowed on a struct literal"},
 		{"star", "func f(x) { return *x }", "pointers are not supported"},
-		{"type assertion", "func f(x) { return x.(int) }", "type assertions are not supported"},
+		{"type assertion type", "func f(x) { return x.([]int) }", "unsupported type annotation: write list or dict"},
 		{"imaginary", "var x = 1i", "complex numbers are not supported"},
 		{"type expression", "func f() { return []int(nil) }", "type expressions are not supported here"},
 

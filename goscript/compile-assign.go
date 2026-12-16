@@ -255,7 +255,7 @@ func (fs *funcState) member(sel *ast.SelectorExpr) (obj ast.Expr, name string, o
 		fs.c.d.errorf(pos, "use of group %s without a member", name)
 		return nil, "", false
 	}
-	if !fs.c.fieldNames[name] && !fs.c.methodNames[name] {
+	if !fs.c.typedSel[sel] && !fs.c.fieldNames[name] && !fs.c.methodNames[name] {
 		fs.c.d.errorf(pos, "unknown field or method %s", name)
 		return nil, "", false
 	}

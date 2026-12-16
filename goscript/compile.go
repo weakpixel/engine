@@ -71,6 +71,9 @@ type compiler struct {
 	fieldNames, methodNames map[string]bool
 	// imports are the script's import declarations.
 	imports []*pkgImport
+	// typedSel are the selectors whose receiver type the type checker
+	// knows; it has checked their names, so member does not.
+	typedSel map[*ast.SelectorExpr]bool
 }
 
 // nameID interns a field or method name.
@@ -147,6 +150,7 @@ func CompileFiles(name string, files []SourceFile, env *Env) (*Program, error) {
 		methodNames: map[string]bool{},
 
 		protoRefs: map[*proto]map[int]bool{},
+		typedSel:  map[*ast.SelectorExpr]bool{},
 	}
 	c.declareEnv()
 	c.collectImports(file)
@@ -155,6 +159,7 @@ func CompileFiles(name string, files []SourceFile, env *Env) (*Program, error) {
 		return nil, err
 	}
 	c.resolveConsts(file)
+	c.typecheck(file)
 	for _, fd := range funcs {
 		g := c.funcGlobal(fd)
 		if g >= 0 {

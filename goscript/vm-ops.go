@@ -24,6 +24,15 @@ func operandsMsg(op opcode, b, c Value) string {
 	return "operator " + opSymbols[op] + " not defined on " + kindName(b) + " and " + kindName(c)
 }
 
+// typeName names v's type for messages: script structs and host values by
+// their type name.
+func typeName(v Value) string {
+	if v.kind() == KindStruct {
+		return v.strct().typ.name
+	}
+	return kindName(v)
+}
+
 // kindName names v's type for messages: host values by their type name.
 func kindName(v Value) string {
 	if v.kind() == KindHost {

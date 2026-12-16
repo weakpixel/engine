@@ -41,6 +41,13 @@ func chain(n) {
 func pair(a) { return a, a + 1 }
 
 func spread(a) { return max(pair(a)) }
+
+func assert(a) {
+	n := a.(int)
+	s, ok := a.(string)
+	_ = s
+	return n, ok
+}
 `
 
 func TestAllocsZero(t *testing.T) {
@@ -56,6 +63,7 @@ func TestAllocsZero(t *testing.T) {
 		{"fib(15)", "fib", []Value{Int(15)}},
 		{"chain 50 deep", "chain", []Value{Int(50)}},
 		{"spread results", "spread", []Value{Int(3)}},
+		{"type assertions", "assert", []Value{Int(3)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

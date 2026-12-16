@@ -179,7 +179,7 @@ func badPlayer() { return input.Player(3) }
 func ready() { return prefab.Ready(prefab.Load("global/prefabs/dust.prefab.json")) }
 func notReady() { return prefab.Spawn("global/prefabs/missing.prefab.json") }
 func wrongArg() { sound.Play(3) }
-func wrongCount() { camera.AddTrauma() }
+func wrongCount() { f := list{camera.AddTrauma}[0]; f() }
 `)
 	check := func(fn, want string, args ...goscript.Value) {
 		t.Helper()

@@ -78,6 +78,9 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 	rt.queryType.Methods = rt.queryMethods()
 	rt.queryType.Range = queryRange
 	rt.queryType.Next = queryNext
+	rt.queryType.MethodTypes = rt.queryMethodTypes()
+	rt.queryType.RangeKey = goscript.HostValueType(rt.entityType)
+	rt.worldType.MethodTypes = rt.worldMethodTypes() // names the Query type
 	env.Type(rt.queryType)
 
 	addInput(env)
@@ -87,6 +90,7 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 	addSpeech(env)
 	rt.addBindings(env)
 	addHandwritten(env)
+	rt.addHooks(env)
 
 	// The nested struct types are reachable by field access only.
 	structTypes.Lock()
@@ -175,6 +179,7 @@ func (rt *Runtime) componentField(st *structType) goscript.Field {
 			})
 			return v, nil
 		},
+		Type: goscript.HostValueType(st.t),
 	}
 }
 
@@ -199,5 +204,6 @@ func resourceField(r *resourceType, st *structType) goscript.Field {
 			}
 			return st.ref(p, rt.epoch), nil
 		},
+		Type: goscript.HostValueType(st.t),
 	}
 }

@@ -15,7 +15,7 @@ The host decides what a script can reach by registering functions and types in a
 
 A script file is a valid Go file; its package clause names the file for the host ([Program.Package](../../goscript/compile.go), the engine's kinds are in [scripting.md](scripting.md)).
 It holds top-level `var`, `const`, `type T struct` and `func` declarations (methods included), and any number of `func init()`.
-Parameters and variables need no types; a type, where given, is an annotation that is checked at run time (see below).
+Parameters and variables need no types; the compiler checks the types it knows ([goscript-types.md](goscript-types.md)) and the VM the rest.
 
 Decisions:
 
@@ -61,10 +61,10 @@ Decisions:
   `var p T` starts as a new zero struct, so `p.A = 1` works as in Go; `var p *T` starts nil.
   Methods take pointer or value receivers; a value receiver that writes a field gets a copy at entry, so the caller's struct does not change, as in Go.
   Field and method names are interned to program-wide ids, and each struct type has an id-to-slot table, so `x.f` is two array loads without inline caches.
-  A name that no struct or host type declares is a compile error.
+  A name the receiver's known type lacks, or that no struct or host type declares, is a compile error.
   A struct remembers the Module that made it, so another Program reading it looks fields up by name and calls methods in their own Module.
-- **Type annotations are checked where written.**
-  Parameters are checked at function entry, `var x T = v` at the assignment and struct fields at every write; no annotation, no check and no cost.
+- **Type annotations are also checked at run time.**
+  Parameters at function entry, `var x T = v` at the assignment, struct fields at every write; no annotation, no check and no cost.
   The names are `int` (and sized ints), `float` (`float32`, `float64`), `bool`, `string`, `list`, `dict`, `func(...)`, `any`, script structs and host types.
   An int stored in a float slot converts; nil is accepted for every reference type.
 - **`panic(v)` stops the call with a runtime error** ("panic: v"); there is no `defer` and no `recover`.

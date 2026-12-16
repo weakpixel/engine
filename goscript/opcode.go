@@ -85,6 +85,8 @@ const (
 	opMethod     // R[A+1] = R[B]; R[A] = method name C of R[B]
 	opCopyStruct // R[A] = a copy of the struct R[A] (value receivers)
 	opCheckType  // check R[A] against annotation Bx, converting int to float
+	opAssert     // R[A].(T): fail unless R[A] has annotation Bx's type exactly
+	opAssertOK   // R[A], R[A+1] = R[A].(T), ok: the zero of T and false on a miss
 
 	// opCall calls R[A] with B arguments R[A+1..A+B] (B == argsVar: up to
 	// the top set by the previous call). C says what to do with the
@@ -135,7 +137,7 @@ var opNames = [numOpcodes]string{
 	"JMP", "JMPIF", "JMPIFNOT", "JMPIFREF", "RANGEINIT", "RANGELOOP",
 	"NEWCELL", "GETCELL", "SETCELL", "GETUPVAL", "SETUPVAL", "CLOSURE",
 	"NEWLIST", "LISTAPPEND", "NEWDICT", "GETINDEX", "GETINDEXOK", "SETINDEX", "SLICE", "UNPACK",
-	"NEWSTRUCT", "GETFIELD", "SETFIELD", "METHOD", "COPYSTRUCT", "CHECKTYPE",
+	"NEWSTRUCT", "GETFIELD", "SETFIELD", "METHOD", "COPYSTRUCT", "CHECKTYPE", "ASSERT", "ASSERTOK",
 	"CALL", "RETURN",
 }
 

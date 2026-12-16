@@ -61,6 +61,7 @@ func init() {
 
 func vecField(get func(xmath.Vec2) float32, set func(*xmath.Vec2, float32)) goscript.Field {
 	return goscript.Field{
+		Type: goscript.ValueType{Kind: goscript.KindFloat},
 		Get: func(_ *goscript.VM, v goscript.Value) (goscript.Value, error) {
 			vec, _ := AsVec2(v)
 			return goscript.Float(float64(get(vec))), nil
@@ -174,6 +175,7 @@ func kindName(v goscript.Value) string {
 
 func colorField(shift uint) goscript.Field {
 	return goscript.Field{
+		Type: goscript.ValueType{Kind: goscript.KindInt},
 		Get: func(_ *goscript.VM, v goscript.Value) (goscript.Value, error) {
 			c, _ := AsColor(v)
 			return goscript.Int(int64(c >> shift & 0xff)), nil
@@ -217,7 +219,9 @@ func addValueFuncs(env *goscript.Env) {
 	env.Type(Vec2Type)
 	env.Type(ColorType)
 	addHandleTypes(env)
-	env.Func("vec2", func(c *goscript.Call) error {
+	vec2 := goscript.HostValueType(Vec2Type)
+	number := goscript.ValueType{Kind: goscript.KindFloat}
+	env.TypedFunc("vec2", goscript.Signature{Params: []goscript.ValueType{number, number}, Results: []goscript.ValueType{vec2}}, func(c *goscript.Call) error {
 		x, err := c.Float(0)
 		if err != nil {
 			return err
@@ -229,7 +233,9 @@ func addValueFuncs(env *goscript.Env) {
 		c.Return(Vec2Value(xmath.V(float32(x), float32(y))))
 		return nil
 	})
-	env.Func("rgba", func(c *goscript.Call) error {
+	color := goscript.HostValueType(ColorType)
+	byteParam := goscript.ValueType{Kind: goscript.KindInt}
+	env.TypedFunc("rgba", goscript.Signature{Params: []goscript.ValueType{byteParam, byteParam, byteParam, byteParam}, Results: []goscript.ValueType{color}}, func(c *goscript.Call) error {
 		var ch [4]uint8
 		for i := range ch {
 			n, err := channel(c, i)

@@ -14,6 +14,20 @@ func reflectTypeOf(v any) reflect.Type { return reflect.TypeOf(v) }
 // worldMethods are the methods of the world global. Structural changes
 // queue on the stage's commands, like ctx.Spawn and ctx.Commands in Go, so
 // a query loop never sees them half applied.
+// worldMethodTypes are the signatures of the world's methods, for the
+// compiler's checks.
+func (rt *Runtime) worldMethodTypes() map[string]goscript.Signature {
+	entity := goscript.HostValueType(rt.entityType)
+	values := []goscript.ValueType{{}}
+	return map[string]goscript.Signature{
+		"Spawn":   {Params: values, Variadic: true, Results: []goscript.ValueType{entity}},
+		"Despawn": {Params: []goscript.ValueType{entity}},
+		"Remove":  {Params: []goscript.ValueType{entity, {}}, Variadic: true},
+		"Alive":   {Params: []goscript.ValueType{{}}, Results: []goscript.ValueType{{Kind: goscript.KindBool}}},
+		"Query":   {Params: values, Variadic: true, Results: []goscript.ValueType{goscript.HostValueType(rt.queryType)}},
+	}
+}
+
 func (rt *Runtime) worldMethods() map[string]func(*goscript.Call) error {
 	return map[string]func(*goscript.Call) error{
 		// Spawn(values...) queues a new entity with the given components

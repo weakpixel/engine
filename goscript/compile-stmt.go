@@ -91,6 +91,16 @@ func (fs *funcState) values(rhs []ast.Expr, n int, pos token.Pos) (int, bool) {
 		return base, true
 	}
 	if len(rhs) == 1 && n == 2 {
+		if ta, ok := ast.Unparen(rhs[0]).(*ast.TypeAssertExpr); ok {
+			// v, ok := x.(T)
+			base := fs.alloc()
+			fs.alloc()
+			fs.expr(ta.X, base)
+			fs.setPos(ta.Lparen)
+			fs.emit(abx(opAssertOK, base, fs.assertIndex(ta.Type)))
+			fs.freeReg = base + 2
+			return base, true
+		}
 		if ix, ok := ast.Unparen(rhs[0]).(*ast.IndexExpr); ok {
 			// v, ok := d[k]
 			base := fs.alloc()

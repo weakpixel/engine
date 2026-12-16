@@ -58,6 +58,7 @@ func (rt *Runtime) bagField() goscript.Field {
 			}
 			return v, rt.setBag(e, d)
 		},
+		Type: goscript.ValueType{Kind: goscript.KindDict},
 	}
 }
 
@@ -137,5 +138,6 @@ func sharedBagField() goscript.Field {
 			runtimeOf(vm).readyBag(b)
 			return b.dict.Value(), nil
 		},
+		Type: goscript.ValueType{Kind: goscript.KindDict},
 	}
 }

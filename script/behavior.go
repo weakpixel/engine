@@ -53,6 +53,20 @@ import (
 // called for this Engine" when the Engine has no runtime.
 func Behaviors() game.Runner { return &behaviorRunner{} }
 
+// addHooks declares the parameter types of the functions behaviors and
+// the runtime call, so a behavior's self is an Entity and dt a float
+// without annotations.
+func (rt *Runtime) addHooks(env *goscript.Env) {
+	entity := goscript.HostValueType(rt.entityType)
+	env.Hook("behavior", "Spawn", entity)
+	env.Hook("behavior", "Update", entity, goscript.ValueType{Kind: goscript.KindFloat})
+	env.Hook("behavior", "Despawn", entity)
+	for _, event := range []string{"Enter", "Stay", "Exit", "Impact"} {
+		env.Hook("behavior", event, entity, entity)
+	}
+	env.Hook("behavior", "Speech", entity, goscript.ValueType{}, goscript.ValueType{Kind: goscript.KindInt})
+}
+
 // behaviorRunner is the game.Runner of one scene's behaviors.
 type behaviorRunner struct {
 	rt    *Runtime

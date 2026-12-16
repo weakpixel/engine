@@ -223,10 +223,10 @@ func TestHostErrors(t *testing.T) {
 		{"read-only field", "c := host.NewCounter()\nc.N = 3", "field Counter.N is read-only"},
 		{"no method", "v := vec(1, 2)\nv.Inc()", "Vec has no method Inc"},
 		{"bad operand", `return vec(1, 2) + 1`, "operator + not defined on Vec and int"},
-		{"annotation", `return lenOf(3)`, "cannot use int as Vec"},
+		{"annotation", `return id(lenOf)(3)`, "cannot use int as Vec"},
 		{"error in callback", "return host.Apply(func() { return 1 / zero })", "integer division by zero"},
 	}
-	extra := "\nvar zero = 0\nfunc lenOf(v Vec) { return v.Len() }\n"
+	extra := "\nvar zero = 0\nfunc lenOf(v Vec) { return v.Len() }\nfunc id(v) { return v }\n"
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := load(t, "func f() {\n"+tt.body+"\n}"+extra, nil)

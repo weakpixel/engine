@@ -91,6 +91,27 @@ type annotation struct {
 	host *Type       // KindHost
 }
 
+// anyAnnotation is the type of x.(any): any value but nil.
+var anyAnnotation = &annotation{name: "any"}
+
+// asserts reports whether v has exactly the type of the annotation, for a
+// type assertion: no int to float conversion, and nil never fits, as in
+// Go.
+func (a *annotation) asserts(v Value) bool {
+	k := v.Kind()
+	switch {
+	case k == KindNil:
+		return false
+	case a.kind == KindNil:
+		return true
+	case a.kind == KindStruct:
+		return k == KindStruct && v.strct().typ == a.st
+	case a.kind == KindHost:
+		return k == KindHost && hostTypeOf(v) == a.host
+	}
+	return k == a.kind
+}
+
 // check returns v converted for the annotation (an int stored as a float
 // becomes a float) and true, or false when v does not fit. nil fits every
 // reference type, as a nil pointer, map or slice does in Go.

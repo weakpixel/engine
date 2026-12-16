@@ -112,7 +112,52 @@ func renderRegistration(b *strings.Builder, ex export, glue string, typeString f
 	if len(structs) > 0 {
 		fmt.Fprintf(b, ", Structs: []reflect.Type{%s}", strings.Join(structs, ", "))
 	}
+	var params, results []string
+	variadic := false
+	for _, p := range ex.params {
+		if p.kind == argContext {
+			continue
+		}
+		variadic = variadic || p.kind == argComponents
+		params = append(params, bindType(p, typeString))
+	}
+	for _, r := range ex.results {
+		results = append(results, bindType(r, typeString))
+	}
+	if len(params) > 0 {
+		fmt.Fprintf(b, ", Params: []bind.Type{%s}", strings.Join(params, ", "))
+	}
+	if len(results) > 0 {
+		fmt.Fprintf(b, ", Results: []bind.Type{%s}", strings.Join(results, ", "))
+	}
+	if variadic {
+		b.WriteString(", Variadic: true")
+	}
 	b.WriteString("},\n")
+}
+
+// bindType is the bind.Type expression of a parameter or result, for the
+// compiler's checks of script calls.
+func bindType(p exportParam, typeString func(types.Type) string) string {
+	switch p.kind {
+	case argBool:
+		return "bind.Bool"
+	case argInt:
+		return "bind.Int"
+	case argFloat:
+		return "bind.Float"
+	case argString:
+		return "bind.String"
+	case argVec2:
+		return "bind.Vec2"
+	case argColor:
+		return "bind.Color"
+	case argEntity:
+		return "bind.Entity"
+	case argStruct:
+		return "bind.StructOf[" + typeString(p.typ) + "]()"
+	}
+	return "bind.Any" // a handle (or a key), components
 }
 
 // renderGlue writes the glue function of ex.
