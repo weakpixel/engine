@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.4](https://github.com/weakpixel/engine/compare/v0.0.3...v0.0.4) (2026-12-18)
+
+
+### Features
+
+* **script:** Ebiten window, cursor and raw input calls for scripts ([#87](https://github.com/weakpixel/engine/issues/87)) ([2b0bf27](https://github.com/weakpixel/engine/commit/2b0bf27b4bb8f6903ba3cb049d15504f26dc5b21))
+* **scriptgame:** engine setup calls in game.gs ([#85](https://github.com/weakpixel/engine/issues/85)) ([877c095](https://github.com/weakpixel/engine/commit/877c0951821f3b7632a98c8faec7b41d14aac687))
+
 ## [0.0.3](https://github.com/weakpixel/engine/compare/v0.0.2...v0.0.3) (2026-12-16)
 
 
