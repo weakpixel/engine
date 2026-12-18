@@ -450,6 +450,9 @@ func (c *compiler) annotation(t ast.Expr) *annotation {
 			if sym := c.module.names[id.Name]; sym != nil && sym.kind == symPackage {
 				c.importType(sym.pkg, t.Sel)
 				return nil
+			} else if sym != nil && sym.kind == symNamespace {
+				sym.pkg.used = true
+				name = sym.ns + "." + t.Sel.Name
 			}
 		}
 		if c.env != nil {

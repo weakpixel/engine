@@ -68,6 +68,7 @@ type Router struct {
 	mouseDX     float32
 	mouseDY     float32
 	touch       touchTracker
+	held        rawHeld // raw control durations, see raw.go
 	rec         *Recorder
 }
 
@@ -212,6 +213,7 @@ func (r *Router) Update() {
 	if r.frame.Unfocused {
 		blur(&r.frame)
 	}
+	r.held.update(&r.frame)
 	if r.started {
 		r.mouseDX = r.frame.Mouse.X - r.prev.Mouse.X
 		r.mouseDY = r.frame.Mouse.Y - r.prev.Mouse.Y

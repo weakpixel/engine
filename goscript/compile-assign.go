@@ -230,7 +230,14 @@ func (fs *funcState) namespaceOf(sel *ast.SelectorExpr) string {
 	}
 	switch x := sel.X.(type) {
 	case *ast.Ident:
-		if fs.c.env.namespaces[x.Name] && fs.lookup(x.Name) == nil {
+		if sym := fs.lookup(x.Name); sym != nil {
+			if sym.kind == symNamespace {
+				sym.pkg.used = true
+				return sym.ns
+			}
+			return ""
+		}
+		if fs.c.env.namespaces[x.Name] {
 			return x.Name
 		}
 	case *ast.SelectorExpr:

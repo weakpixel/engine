@@ -233,7 +233,10 @@ func Update(self, dt) {
 **Imports.** Any script, a library too, imports a library by its folder path from the asset root and uses its exported names: `combat.Damage(self, 3)`, `combat.Kills++`, `combat.MaxArmor`.
 The default name is the path's last element; `import c "global/lib/combat"` renames it, and an import named like an engine namespace (`math`, `prefab`, `input`, ...), `comp`, `res` or `world` needs one.
 An unknown path or name and an unused import are compile errors (`could not import "<path>": no such script library is loaded (is its package mounted?)`).
-Imports reach script libraries only: the engine API needs none.
+Imports reach script libraries, and engine namespaces under a name of your choice: `import eb "ebiten"` lets a script write `eb.IsKeyPressed(eb.KeySpace)`.
+A path without a slash names an engine namespace, a library path always has one, and the two never mix up.
+The namespaces stay predeclared, so the engine API needs no import, but an import that is written must be used (`"ebiten" imported and not used`), and its name must not be a host name, a blank or dot import, or declared twice.
+An unknown path is `could not import "<path>"`.
 An import of another package's library makes the importing package use that package, so it mounts first, and `library.json` fences apply ([asset-library.md](asset-library.md#what-a-package-loads)).
 Libraries may import each other; a package's libraries load in import order, and a cycle is reported (`import cycle between script libraries: a -> b -> a`) and none of its libraries load.
 
@@ -516,6 +519,7 @@ func Update(self, dt) {
 | `physics` | `MoveAndSlide(e, delta)` moves the entity with the options of its `Mover` component, writes its `Contacts` and returns how far it moved ([physics](physics.md#the-mover-component)). |
 | `debug` | `Line(a, b, color)`, `Rect(r, color)`, `Circle(center, radius, color)` draw outlines in this tick's frame while the debug overlay is on (`gfx.DebugDraw`, [engine](engine.md)); `Enabled()` reports whether it is. |
 | `tween` | `To(e, field, value, seconds)`, `From(...)`, `Kill(t)`, `Complete(t)`, `Pause(t)`, `Resume(t)`, `KillEntity(e)`, `Sequence(t...)`, the eases `tween.Linear` to `tween.Step`: [Tweens](#tweens). |
+| `ebiten` | The window, the cursor, raw keys, mouse, gamepads and touches, and timing, with Ebiten's own names: [Ebiten in scripts](ebiten.md). |
 
 - **Asset keys.** A parameter of an asset handle type takes a handle, `nil` or the asset's key. A key a script passes as a constant (a string literal or a `const`) is loaded with the script: a system or behavior starts a new version of the script only when those assets have loaded (or failed), so `sound.Play("sfx/jump.wav")` never meets a sound that is still loading. A constant key that cannot load (a malformed key, an asset kind the game does not link) fails the script with the key's position. A key built at run time loads on its first use and plays or spawns nothing until it is ready.
 - **Collision results.** A query runs to its end when it is called and keeps its results in a list of the running call, so the loop sees what the last collision run found and is not affected by what its body changes. Use the value in the loop it is made for: the list is reused once the loop ends.

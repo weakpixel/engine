@@ -124,6 +124,9 @@ func (fs *funcState) ident(id *ast.Ident, dst int) {
 	case symPackage:
 		sym.pkg.used = true
 		fs.c.d.errorf(id.Pos(), "use of package %s without selector", id.Name)
+	case symNamespace:
+		sym.pkg.used = true
+		fs.c.d.errorf(id.Pos(), "use of namespace %s without a member", id.Name)
 	case symConst:
 		// A const whose value failed to resolve; the error is reported.
 	}

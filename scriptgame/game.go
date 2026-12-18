@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/script"
 )
 
 // DefaultBudget bounds the loop iterations and calls of main (see
@@ -44,7 +46,8 @@ type Game struct {
 	actions       []action
 	bindings      string
 	players       int
-	mappings      []string // input mappings every player starts with
+	window        []script.WindowOp // the window setters of ebiten.* main called, one per kind, last call wins
+	mappings      []string          // input mappings every player starts with
 	// steps are the root systems, in the order of the calls.
 	steps  []func(*game.Engine)
 	scenes []*sceneDesc
@@ -69,6 +72,22 @@ func (g *Game) Title() string { return g.title }
 
 // WindowSize is the size of the window in device-independent pixels.
 func (g *Game) WindowSize() (width, height int) { return g.winW, g.winH }
+
+// ApplyWindow performs the window setters game.gs's main called
+// (ebiten.SetWindowPosition, SetFullscreen, SetCursorMode ...) on w. prev
+// is the description that was running before a restart, or nil at the
+// start: a setter whose call is the same in prev is skipped, so a restart
+// leaves a window the player moved or resized alone. The title and the size
+// are not included: WindowSize and Title carry them. The level editor does
+// not call it.
+func (g *Game) ApplyWindow(w game.Window, prev *Game) {
+	for _, op := range g.window {
+		if prev != nil && slices.Contains(prev.window, op) {
+			continue
+		}
+		op.Apply(w)
+	}
+}
 
 // FirstLevel is the key of the level engine.Start named.
 func (g *Game) FirstLevel() string { return g.start }

@@ -29,7 +29,8 @@ import (
 )
 
 // Config returns cfg made headless and deterministic: NoAudio,
-// InlineAssets and Input.HideTouchControls are set, and Input.Source
+// InlineAssets and Input.HideTouchControls are set, Window becomes a
+// game.MemoryWindow unless cfg has one, and Input.Source
 // becomes a new input.ManualSource unless cfg already has a source. The
 // returned source is the one the engine reads (nil when cfg's own source is
 // not a ManualSource): set keys on its Frame before a tick. A new source's
@@ -39,6 +40,9 @@ func Config(cfg game.Config) (game.Config, *input.ManualSource) {
 	cfg.NoAudio = true
 	cfg.InlineAssets = true
 	cfg.Input.HideTouchControls = true
+	if cfg.Window == nil {
+		cfg.Window = game.NewMemoryWindow(cfg.Width, cfg.Height)
+	}
 	if cfg.Input.Source == nil {
 		src := &input.ManualSource{}
 		src.Frame.Width, src.Frame.Height = 640, 360

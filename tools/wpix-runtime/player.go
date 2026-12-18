@@ -97,6 +97,7 @@ func (p *player) load() error {
 		return err
 	}
 	e := game.New(cfg)
+	g.ApplyWindow(e.Window(), p.game)
 	g.Setup(e, script.Config{Output: p.out, OnError: func(err error) { fmt.Fprintln(p.out, err) }})
 	g.Start(e)
 	if p.engine != nil {

@@ -147,6 +147,8 @@ type Engine struct {
 	clock gfx.Time
 	// timeScale is the game's own scale (SetTimeScale).
 	timeScale float32
+	// window is cfg.Window, or the default for the engine (Window).
+	window Window
 	// toolTime is the tool's input to the clock (ToolTime).
 	toolTime ToolTime
 	frameLog *frameLog // nil unless Config.FrameLog is set
@@ -261,6 +263,14 @@ func New(cfg Config) *Engine {
 	e.screen = &extract.Screen{Size: image.Pt(cfg.Width, cfg.Height)}
 	e.layout = render.Layout{Width: cfg.Width, Height: cfg.Height, Integer: cfg.IntegerScale}
 	e.registerResources()
+	e.window = cfg.Window
+	if e.window == nil {
+		if cfg.Tool != nil {
+			e.window = NewMemoryWindow(cfg.Width, cfg.Height)
+		} else {
+			e.window = ebitenWindow{}
+		}
+	}
 
 	fl, err := openFrameLog(cfg)
 	if err != nil {

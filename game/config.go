@@ -142,6 +142,12 @@ type Config struct {
 	// pause and step the game, filter input and draw at window resolution.
 	// nil, the default, attaches nothing. See [Tool].
 	Tool Tool
+
+	// Window is the game window that scripts and the runtime change (see
+	// [Window]). nil means Ebiten's window, or a [MemoryWindow] of the
+	// logical size when Tool is set, so an editor keeps its own window.
+	// Tests set a MemoryWindow (gametest.Config does).
+	Window Window
 }
 
 // InputConfig configures the input system: the [input.Router] the engine

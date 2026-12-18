@@ -45,6 +45,57 @@ What needs the runtime's own state is hand-written in package `script`: level ha
   The exports check those cases first and return script errors naming the call, and a subsystem that is not installed (rooms, speech) fails every call with a message saying so.
   Collision is always there: `collision.SpaceOf` makes the Space on first use, so queries without a collision system find nothing.
 
+## Ebiten in scripts
+
+The `ebiten` namespace gives scripts the window, the cursor, raw input and timing.
+The calls are listed in the guide: [Ebiten in scripts](../guide/engine/ebiten.md).
+
+- **One namespace with Ebiten's names.**
+  A script author finds the call in Ebiten's documentation and writes it unchanged (`ebiten.SetWindowPosition`, `ebiten.IsKeyPressed(ebiten.KeySpace)`).
+  The edge helpers of `inpututil` (`IsKeyJustPressed`, `KeyPressDuration`) are in the same namespace, because scripts have no second import to reach them.
+- **No deprecated Ebiten API.**
+  A name that Ebiten marks `Deprecated` is not offered, and the replacement it names is.
+  A test reads Ebiten's sources from the module cache and fails when a script name is missing from Ebiten or is deprecated there, so an Ebiten upgrade cannot leave one behind.
+  `Quit` is the one name that Ebiten does not have.
+- **Written by hand, not exported.**
+  The arguments are enum types that `bind` has no kind for, so the calls live in `script/ebiten*.go` instead of `script/api`.
+- **Each Ebiten enum is a script type.**
+  `ebiten.Key`, `MouseButton`, `StandardGamepadButton`, `StandardGamepadAxis`, `CursorModeType`, `CursorShapeType` and `WindowResizingModeType` are inline host types, so the compiler rejects a mouse button where a key goes and `print` shows the name.
+  Their bits are the engine's own values (`input.Key`, `input.PadButton`, `game.CursorMode`), which keeps Ebiten out of `script`; tests pin every table to Ebiten's constants.
+  `KeyShift`, `KeyControl`, `KeyAlt` and `KeyMeta` stand for the left or the right key.
+- **Raw reads come from the router's frame.**
+  They see what actions see: an editor's input filter, a blurred window and a replay apply, and every system of a tick reads the same state.
+  The router counts consecutive ticks per key, mouse button, pad button and touch, so durations are exact in replays, and it keeps the previous frame for the edges.
+  The counters of a pad follow its device id, not its slot, because a disconnect shifts the slots.
+- **The window is an interface.**
+  `game.Window` is what scripts and the runtime change; the default is Ebiten's window, and an engine with a `Tool` gets a `game.MemoryWindow` that only remembers.
+  An editor keeps its own window, `ebiten.Quit` does not end it, and a game that goes fullscreen still runs in it.
+  `script`, `script/api` and `scriptgame` import no Ebiten.
+- **`game.gs` records the setters.**
+  A setter in `main` becomes a `script.WindowOp`, a comparable value, one per kind with the last call winning.
+  `wpix-runtime` applies the ops before the window opens, and after a restart only the ones whose call changed, so a window the player moved stays.
+  `ebiten.SetWindowTitle` and `ebiten.SetWindowSize` write the fields of `engine.Title` and `engine.Window`.
+  Calls that need a running game are registered in `main` too and fail with a message that says so, which beats `undefined`.
+- **Gamepads use the engine's device ids**, numbers from 16, and only the standard layout.
+  `VibrateGamepad` takes flat arguments, because Ebiten's options struct would allocate.
+- **Lists are appended to, not reused.**
+  The `Append...` calls append to the list a script passes, like Ebiten's.
+  A goscript list cannot be emptied without a new one, so a call every tick costs the list and nothing more.
+- **Left out.**
+  Drawing, because the renderer owns the frame.
+  `RunGame`, `SetMonitor`, `SetScreenTransparent`, window icons and mouse passthrough, because they are startup or host concerns.
+  `SetTPS`, `SetMaxTPS` and `SetFPSMode`, because the fixed step, the router's tick counts and recordings assume one rate (`engine.TPS` sets it).
+  Text input and dropped files.
+  Raw gamepad buttons and axes, which a bindings file's `padraw:` controls cover.
+
+## Namespace imports
+
+`import eb "ebiten"` names an engine namespace under a name of the script's choice.
+A path without a slash is a namespace and a library path always has a slash, so the two never mix up, and the loader that reads a script's imports skips the namespaces.
+The compiler resolves `eb.X` to the namespace's function, constant or type, so the alias costs nothing at run time.
+The namespaces stay predeclared, because libraries and old scripts use them bare; an import that is written must be used, like a library import.
+The rule covers every engine namespace and the `engine` namespace of `game.gs`.
+
 ## Not built yet
 
 - A general event API for scripts (room changes beyond `JustEntered`, a game's own events).
