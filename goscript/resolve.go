@@ -11,15 +11,16 @@ import (
 type symKind uint8
 
 const (
-	symLocal   symKind = iota // a register of the current function
-	symGlobal                 // a module global: a top-level var or func
-	symConst                  // a constant, folded at compile time
-	symBuiltin                // a builtin function
-	symNil                    // the predeclared nil
-	symUpval                  // a captured local of an enclosing function
-	symType                   // a script struct type
-	symPackage                // an import name
-	symImport                 // an imported function or var: global is its import ref
+	symLocal     symKind = iota // a register of the current function
+	symGlobal                   // a module global: a top-level var or func
+	symConst                    // a constant, folded at compile time
+	symBuiltin                  // a builtin function
+	symNil                      // the predeclared nil
+	symUpval                    // a captured local of an enclosing function
+	symType                     // a script struct type
+	symPackage                  // an import name
+	symImport                   // an imported function or var: global is its import ref
+	symNamespace                // an import name of a host namespace: ns is the namespace
 )
 
 // symbol is what a name resolves to.
@@ -31,7 +32,8 @@ type symbol struct {
 	st      *structType    // symType
 	global  int            // symGlobal; symImport: the import ref
 	isFunc  bool           // symGlobal, symImport: a func declaration, not assignable
-	pkg     *pkgImport     // symPackage
+	pkg     *pkgImport     // symPackage, symNamespace
+	ns      string         // symNamespace: the host namespace the name stands for
 	value   constant.Value // symConst; nil while a top-level const is unresolved
 	builtin builtinID      // symBuiltin
 

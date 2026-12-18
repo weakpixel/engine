@@ -78,7 +78,38 @@ func (d *describer) env() *goscript.Env {
 	for name, fn := range d.functions() {
 		env.Func("engine."+name, named("engine."+name, fn))
 	}
+	// The ebiten namespace: the constants and the window setters, which main
+	// records; the calls that need a running game fail with a message that
+	// says so.
+	script.AddEbitenSetup(env, d.windowOp)
+	for _, name := range script.EbitenRuntimeFuncs() {
+		env.Func("ebiten."+name, func(*goscript.Call) error {
+			return fmt.Errorf("ebiten.%s: not available in main: the game is not running yet; call it from a script", name)
+		})
+	}
 	return env
+}
+
+// windowOp records a window setter main called. The title and the size are
+// the settings engine.Title and engine.Window write, so the later call of
+// either wins; every other setter keeps its last call, per kind.
+func (d *describer) windowOp(_ *goscript.Call, op script.WindowOp) error {
+	g := d.g
+	switch op.Kind {
+	case script.WindowTitle:
+		g.title = op.S
+	case script.WindowSize:
+		g.winW, g.winH = op.N[0], op.N[1]
+	default:
+		for i := range g.window {
+			if g.window[i].Kind == op.Kind {
+				g.window[i] = op
+				return nil
+			}
+		}
+		g.window = append(g.window, op)
+	}
+	return nil
 }
 
 // named makes errors of fn start with the function's name: a host error

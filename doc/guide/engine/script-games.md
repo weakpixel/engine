@@ -88,8 +88,12 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.Behaviors(stage)` | The runner of `Script` components |
 | `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
 | `engine.Start(key)` | The level the game opens with; exactly once |
+| `ebiten.Set...` | The window and cursor setters of the [ebiten namespace](scripting.md#the-ebiten-namespace): `SetWindowPosition`, `SetWindowSizeLimits`, `SetWindowResizingMode`, `SetWindowDecorated`, `SetWindowFloating`, `SetFullscreen`, `SetWindowClosingHandled`, `SetCursorMode`, `SetCursorShape`, `SetVsyncEnabled`, `SetRunnableOnUnfocused`; `SetWindowTitle` and `SetWindowSize` are `engine.Title` and `engine.Window` (the later call wins) |
 
 Systems are added in the order of the calls, and scripts name libraries by their asset path as everywhere else.
+`main` can name a namespace under a shorter name, `import e "engine"` and `import eb "ebiten"`, like a script does ([imports](scripting.md#script-libraries)).
+The `ebiten` setters run when the window opens and again after a restart only when their call changed, so a window the player moved stays where it is; the level editor ignores them.
+Other `ebiten` calls (input, getters, `Quit`) need a running game and fail in `main` with `not available in main`.
 The Go callbacks of physics and collision (`Resolver`, `PreSolve`, `PostSolve`, `Filter`) are not offered: use Go mode when a game needs them.
 
 ### Rooms and speech

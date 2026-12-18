@@ -79,6 +79,13 @@ A pad lost while assigned keeps its slot and is matched back by GUID and name.
 `input/schema/*.schema.json` are `god.TypeSchema` documents generated from the Go file model by a test (`go test ./input -run TestSchemas -update`), which also validates the test data against them.
 The `input` package itself never imports `god`.
 
+## Raw reads
+
+Scripts and tools also read keys, mouse buttons, pad buttons and touches without an action ([the ebiten namespace](../guide/engine/scripting.md#the-ebiten-namespace)).
+`Router` answers them from the frame it already holds: `KeyDown`, `KeyJustPressed`, `KeyJustReleased`, `KeyTicks`, the same for mouse and pads (by device id) and touches (by touch id), and `Prev` for the previous frame.
+Edges compare the two frames, and the tick counters are fixed arrays that `Update` advances, so every read is 0 allocs and a replay gives the same durations.
+They are not a way around actions for gameplay: they have no rebinding, players or prompts.
+
 ## Not built yet
 
 - Hot reload of anything but the bindings file (`InputSystem.Watch` follows the bindings store's `Store.Version`, which [asset hot reload](asset-system.md#hot-reload) bumps).

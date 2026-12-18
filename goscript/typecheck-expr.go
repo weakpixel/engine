@@ -321,6 +321,11 @@ func (tc *checker) namespaceOf(sel *ast.SelectorExpr) string {
 	}
 	switch x := sel.X.(type) {
 	case *ast.Ident:
+		if _, isLocal := tc.local(x.Name); !isLocal {
+			if sym := tc.c.module.names[x.Name]; sym != nil && sym.kind == symNamespace {
+				return sym.ns
+			}
+		}
 		if env.namespaces[x.Name] && !tc.shadowed(x.Name) {
 			return x.Name
 		}

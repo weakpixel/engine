@@ -200,7 +200,9 @@ func (fs *funcState) alloc() int {
 // constIndex returns v's index in the constant pool.
 func (fs *funcState) constIndex(v Value) int {
 	key := constKey{kind: v.kind(), u: v.u}
-	if v.u&heapTag != 0 {
+	// An inline host value (an enum constant) is told apart from another
+	// type's value with the same bits only by its type sentinel in p.
+	if v.u&heapTag != 0 || key.kind == KindHost {
 		key.p = v.p
 	}
 	if key.kind == KindString {

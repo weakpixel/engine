@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"path"
 	"strconv"
+	"strings"
 	"sync/atomic"
 )
 
@@ -61,9 +62,16 @@ func (e *Env) SetImporter(imp Importer) {
 	e.importer = imp
 }
 
-// ImportPaths returns the import paths of a script in source order, reading
-// only its package clause and imports, so a host can load a script's
-// libraries before compiling it. name is used in error positions.
+// isLibraryPath reports whether an import path names a script library: a
+// library lives in a folder of an asset package, so its path has a slash
+// ("global/lib/combat"). A path without one names a host namespace
+// (import eb "ebiten").
+func isLibraryPath(p string) bool { return strings.Contains(p, "/") }
+
+// ImportPaths returns the library import paths of a script in source order,
+// reading only its package clause and imports, so a host can load a
+// script's libraries before compiling it; imports of host namespaces are
+// not libraries and are left out. name is used in error positions.
 func ImportPaths(name string, src []byte) ([]string, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, name, src, parser.ImportsOnly|parser.SkipObjectResolution)
@@ -73,7 +81,7 @@ func ImportPaths(name string, src []byte) ([]string, error) {
 	paths := make([]string, 0, len(f.Imports))
 	for _, spec := range f.Imports {
 		p, err := strconv.Unquote(spec.Path.Value)
-		if err == nil {
+		if err == nil && isLibraryPath(p) {
 			paths = append(paths, p)
 		}
 	}
@@ -164,7 +172,6 @@ func (c *compiler) collectImports(file *ast.File) {
 			c.d.errorf(spec.Path.Pos(), "invalid import path %s", spec.Path.Value)
 			continue
 		}
-		c.prog.importPaths = append(c.prog.importPaths, p)
 		pos, name := spec.Path.Pos(), path.Base(p)
 		if spec.Name != nil {
 			pos, name = spec.Name.Pos(), spec.Name.Name
@@ -173,6 +180,11 @@ func (c *compiler) collectImports(file *ast.File) {
 			c.d.errorf(pos, "import %q has no valid name: give it one (import name %q)", p, p)
 			continue
 		}
+		if !isLibraryPath(p) && c.env != nil && c.env.namespaces[p] {
+			c.collectNamespaceImport(spec, p, name, pos)
+			continue
+		}
+		c.prog.importPaths = append(c.prog.importPaths, p)
 		if c.env != nil && c.env.taken(name) {
 			c.d.errorf(pos, "import name %s is a host name: give the import another name (import my%s %q)", name, upperFirst(name), p)
 			continue
@@ -198,6 +210,24 @@ func (c *compiler) collectImports(file *ast.File) {
 		c.imports = append(c.imports, imp)
 		c.module.names[name] = &symbol{kind: symPackage, pkg: imp}
 	}
+}
+
+// collectNamespaceImport declares name for the host namespace p: import eb
+// "ebiten" lets the script write eb.Name for ebiten.Name. The namespaces
+// stay predeclared, so the import is optional, but once written it must be
+// used, as for a library. The name may be the namespace's own.
+func (c *compiler) collectNamespaceImport(spec *ast.ImportSpec, p, name string, pos token.Pos) {
+	if name != p && c.env.taken(name) {
+		c.d.errorf(pos, "import name %s is a host name: give the import another name (import my%s %q)", name, upperFirst(name), p)
+		return
+	}
+	if _, dup := c.module.names[name]; dup {
+		c.d.errorf(pos, "%s redeclared in this block", name)
+		return
+	}
+	imp := &pkgImport{name: name, path: p, pos: spec.Path.Pos()}
+	c.imports = append(c.imports, imp)
+	c.module.names[name] = &symbol{kind: symNamespace, pkg: imp, ns: p}
 }
 
 // checkImportsUsed reports imports the script never uses, as Go does.
