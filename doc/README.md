@@ -43,6 +43,7 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 | [Levels as Game Objects](guide/engine/game-objects.md) | Authoring levels and prefabs as GOD, `resolver` |
 | [Kinds reference](guide/engine/kinds.md) | Every enum-like "kind" in one place |
 | [Scripting](guide/engine/scripting.md) | Engine scripting guide (`script`) and the [`.gs` API reference](guide/engine/goscript-api.md) |
+| [Ebiten in scripts](guide/engine/ebiten.md) | The `ebiten` namespace: window, cursor, raw keys, mouse, gamepads, touches and timing for scripts and `game.gs` |
 
 ### Tools
 

@@ -81,7 +81,7 @@ The `input` package itself never imports `god`.
 
 ## Raw reads
 
-Scripts and tools also read keys, mouse buttons, pad buttons and touches without an action ([the ebiten namespace](../guide/engine/scripting.md#the-ebiten-namespace)).
+Scripts and tools also read keys, mouse buttons, pad buttons and touches without an action ([the ebiten namespace](../guide/engine/ebiten.md)).
 `Router` answers them from the frame it already holds: `KeyDown`, `KeyJustPressed`, `KeyJustReleased`, `KeyTicks`, the same for mouse and pads (by device id) and touches (by touch id), and `Prev` for the previous frame.
 Edges compare the two frames, and the tick counters are fixed arrays that `Update` advances, so every read is 0 allocs and a replay gives the same durations.
 They are not a way around actions for gameplay: they have no rebinding, players or prompts.

@@ -48,7 +48,7 @@ What needs the runtime's own state is hand-written in package `script`: level ha
 ## Ebiten in scripts
 
 The `ebiten` namespace gives scripts the window, the cursor, raw input and timing.
-The calls are listed in the guide: [the ebiten namespace](../guide/engine/scripting.md#the-ebiten-namespace).
+The calls are listed in the guide: [Ebiten in scripts](../guide/engine/ebiten.md).
 
 - **One namespace with Ebiten's names.**
   A script author finds the call in Ebiten's documentation and writes it unchanged (`ebiten.SetWindowPosition`, `ebiten.IsKeyPressed(ebiten.KeySpace)`).
