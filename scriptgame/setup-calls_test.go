@@ -1,0 +1,160 @@
+package scriptgame
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/sound"
+	"github.com/weakpixel/engine/speech"
+	"github.com/weakpixel/engine/xmath"
+
+	"github.com/weakpixel/ecs"
+)
+
+// newTestEngine builds an engine for g on the test game's assets and sets
+// it up, with script output and errors collected.
+func newTestEngine(t *testing.T, g *Game) (*game.Engine, *strings.Builder, *[]error) {
+	t.Helper()
+	cfg, err := g.Config(game.Config{}, os.DirFS("testdata/game/assets"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ = gametest.Config(cfg)
+	e := game.New(cfg)
+	t.Cleanup(e.Close)
+	out := &strings.Builder{}
+	errs := &[]error{}
+	g.Setup(e, script.Config{Output: out, OnError: func(err error) { *errs = append(*errs, err) }})
+	return e, out, errs
+}
+
+// TestSetupCalls checks that every setup call of the test game reaches the
+// engine: rooms, speech, layers, groups, the post chain, the camera rig,
+// the mixer and the time scale.
+func TestSetupCalls(t *testing.T) {
+	e, _, _ := newTestEngine(t, loadTestGame(t))
+	if ecs.GetResourceOrNil[room.Rooms](e.World()) == nil {
+		t.Error("no room director")
+	}
+	if ecs.GetResourceOrNil[speech.Speech](e.World()) == nil {
+		t.Error("no speech")
+	}
+	if !e.Layers().Options(10).YSort || e.Layers().Options(11).YSort {
+		t.Error("layer 10 alone should sort by Y")
+	}
+	if n := e.Groups().Len(); n != 1 {
+		t.Fatalf("%d groups, want 1", n)
+	}
+	g := e.Groups().Options(0)
+	if g.From != 20 || g.To != 21 || g.Blend != render.BlendMultiply || g.Clear.B != 70 || g.Clear.A != 255 {
+		t.Errorf("group = %+v", g)
+	}
+	post := e.Post()
+	// Two passes of the script, then the five of the bloom.
+	if len(post.Passes) != 7 || len(post.Targets) != 4 {
+		t.Fatalf("%d passes and %d targets, want 7 and 4", len(post.Passes), len(post.Targets))
+	}
+	first, second := post.Passes[0], post.Passes[1]
+	if first.Shader.IsZero() || first.Params != [4]float32{1, 0.5, 0.5, 0} || first.Out != 1 || first.Extra[0] != render.TargetGroup(0) {
+		t.Errorf("first pass = %+v", first)
+	}
+	if second.Src != 1 || second.Out != render.TargetChain || post.Targets[0].Scale != 2 {
+		t.Errorf("second pass = %+v, target %+v", second, post.Targets[0])
+	}
+	if post.Final == nil || post.Final.Shader.IsZero() {
+		t.Error("no final pass")
+	}
+	rig := e.CameraRig()
+	if rig.Mode != camera.FollowSmooth || rig.Smooth.Time != 150*time.Millisecond || rig.Bounds != xmath.RectXYWH(0, 0, 1600, 900) || rig.Shake.MaxAngle != 0.1 {
+		t.Errorf("rig = mode %s, smooth %v, bounds %v, shake %+v", rig.Mode, rig.Smooth.Time, rig.Bounds, rig.Shake)
+	}
+	if m := e.Mixer(); m.Volume(sound.BusMusic) != 0.7 || m.Master() != 0.9 || m.Volume(sound.BusSFX) != 1 {
+		t.Errorf("mixer: music %v, master %v, sfx %v", m.Volume(sound.BusMusic), m.Master(), m.Volume(sound.BusSFX))
+	}
+	if e.TimeScale() != 1 {
+		t.Errorf("TimeScale = %v", e.TimeScale())
+	}
+}
+
+// TestRoomHooks runs a game whose system goes to a room and back: the
+// script functions engine.Func names run as OnEnter and OnLeave.
+func TestRoomHooks(t *testing.T) {
+	g, err := Load("game.gs", []byte(`package main
+
+func main() {
+	engine.Rooms(engine.RoomConfig{
+		Out:     -1,
+		In:      -1,
+		OnEnter: engine.Func("global/lib/rooms", "Enter"),
+		OnLeave: engine.Func("global/lib/rooms", "Leave"),
+	})
+	engine.System(engine.Simulate, "tour", "global/lib/rooms", "Tour")
+	engine.Start("start/start.level.json")
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, out, errs := newTestEngine(t, g)
+	g.Start(e)
+	gametest.StepUntil(t, e, 120, "the tour is back", func() bool { return strings.Contains(out.String(), "enter cave/cave -> start/start") })
+	if len(*errs) > 0 {
+		t.Fatal(*errs)
+	}
+	want := []string{"enter  -> cave/cave entry", "leave cave/cave -> start/start", "enter cave/cave -> start/start"}
+	for _, w := range want {
+		if !strings.Contains(out.String(), w) {
+			t.Errorf("output lacks %q:\n%s", w, out.String())
+		}
+	}
+}
+
+// TestRoomHookErrors checks that a hook naming a missing function or
+// taking the wrong arguments is reported with the position of engine.Func,
+// and the game goes on.
+func TestRoomHookErrors(t *testing.T) {
+	g, err := Load("game.gs", []byte(`package main
+
+func main() {
+	engine.Rooms(engine.RoomConfig{
+		Out:     -1,
+		In:      -1,
+		OnEnter: engine.Func("global/lib/rooms", "Missing"),
+		OnLeave: engine.Func("global/lib/rooms", "Enter"),
+	})
+	engine.System(engine.Simulate, "tour", "global/lib/rooms", "Tour")
+	engine.Start("start/start.level.json")
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _, errs := newTestEngine(t, g)
+	g.Start(e)
+	gametest.StepUntil(t, e, 120, "both hooks failed", func() bool { return len(*errs) >= 3 })
+	wants := [][]string{
+		{"game.gs:7:23: engine.Rooms: field OnEnter: global/lib/rooms has no function Missing"},
+		{"game.gs:8:23: engine.Rooms: field OnLeave:", "Enter takes 3 arguments, got 2"},
+	}
+	for _, want := range wants {
+		found := false
+		for _, err := range *errs {
+			ok := true
+			for _, w := range want {
+				ok = ok && strings.Contains(err.Error(), w)
+			}
+			found = found || ok
+		}
+		if !found {
+			t.Errorf("no error with %q in %v", want, *errs)
+		}
+	}
+}

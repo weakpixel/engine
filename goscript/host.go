@@ -2,6 +2,7 @@ package goscript
 
 import (
 	"fmt"
+	"go/token"
 	"strings"
 	"sync"
 	"unsafe"
@@ -585,6 +586,19 @@ type Call struct {
 // VM returns the VM running the call, for reentrant calls of script
 // functions ([Func.Call] works from inside a host function).
 func (c *Call) VM() *VM { return c.vm }
+
+// Pos returns the position in the script of the call that runs the host
+// function, for a host that keeps a value and reports a problem with it
+// later (a function reference checked when it is first called). It is the
+// zero Position when no script frame made the call (a host function called
+// by the host).
+func (c *Call) Pos() token.Position {
+	if c.vm == nil || len(c.vm.frames) == 0 {
+		return token.Position{}
+	}
+	fr := c.vm.frames[len(c.vm.frames)-1]
+	return fr.fn.proto.position(fr.pc - 1)
+}
 
 // Args returns the arguments. The slice aliases the VM's registers.
 func (c *Call) Args() []Value { return c.args }

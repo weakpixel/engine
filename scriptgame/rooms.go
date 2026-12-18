@@ -1,0 +1,134 @@
+package scriptgame
+
+import (
+	"errors"
+	"fmt"
+	"go/token"
+
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/script"
+)
+
+// funcRef is what engine.Func(lib, name) returns: a function of a script
+// library, named in game.gs and looked up when the engine calls it, since
+// main runs before any library is loaded. pos is the engine.Func call, for
+// the error when the library or the function is not there.
+type funcRef struct {
+	lib, name string
+	pos       token.Position
+}
+
+// call calls the function with args through the runtime and reports a
+// failure with the position of engine.Func and what it was set for
+// ("engine.Rooms: field OnEnter").
+func (f *funcRef) call(rt *script.Runtime, what string, args ...goscript.Value) {
+	if err := rt.CallFunc(f.lib, f.name, args...); err != nil {
+		rt.Report(fmt.Errorf("%s: %s: %w", f.pos, what, err))
+	}
+}
+
+// roomConfig is the Go side of engine.RoomConfig: the data fields of
+// room.Config and the hooks as script functions.
+type roomConfig struct {
+	cfg              room.Config
+	onEnter, onLeave *funcRef
+}
+
+var (
+	funcRefType    *goscript.Type
+	roomConfigType *goscript.Type
+)
+
+func init() {
+	funcRefType = &goscript.Type{Name: "engine.FuncRef"}
+	funcRefType.String = func(v goscript.Value) string {
+		if f, ok := goscript.HostPointer[funcRef](funcRefType, v); ok {
+			return "engine.Func(" + f.lib + ", " + f.name + ")"
+		}
+		return "engine.Func"
+	}
+	roomConfigType = newConfigType("engine.RoomConfig", map[string]field[roomConfig]{
+		"Default":        stringField(func(c *roomConfig) *string { return &c.cfg.Default }),
+		"Out":            float32Field(func(c *roomConfig) *float32 { return &c.cfg.Out }),
+		"In":             float32Field(func(c *roomConfig) *float32 { return &c.cfg.In }),
+		"KeepSimulating": boolField(func(c *roomConfig) *bool { return &c.cfg.KeepSimulating }),
+		"OnEnter":        funcRefField(func(c *roomConfig) **funcRef { return &c.onEnter }),
+		"OnLeave":        funcRefField(func(c *roomConfig) **funcRef { return &c.onLeave }),
+	})
+}
+
+// funcRefField is a config field that takes engine.Func(lib, name).
+func funcRefField[T any](ptr func(*T) **funcRef) field[T] {
+	return field[T]{
+		get: func(p *T) goscript.Value { return goscript.HostValue(funcRefType, *ptr(p)) },
+		set: func(p *T, v goscript.Value) error {
+			if v.IsNil() {
+				*ptr(p) = nil
+				return nil
+			}
+			f, ok := goscript.HostPointer[funcRef](funcRefType, v)
+			if !ok {
+				return fmt.Errorf("want engine.Func(library, name), got %s", v.Kind())
+			}
+			*ptr(p) = f
+			return nil
+		},
+	}
+}
+
+// funcCall is engine.Func(lib, name).
+func funcCall(c *goscript.Call) error {
+	lib, err := c.String(0)
+	if err != nil {
+		return err
+	}
+	name, err := c.String(1)
+	if err != nil {
+		return err
+	}
+	if lib == "" || name == "" {
+		return errors.New("the library and the function name must not be empty")
+	}
+	if n, inLib := script.LibraryOf(lib + "/x" + script.Suffix); !inLib || n == "" {
+		return fmt.Errorf("argument 1: %q is not a script library: a library is a folder <package>/%s/<name>", lib, script.LibraryDir)
+	}
+	c.Return(goscript.HostValue(funcRefType, &funcRef{lib: lib, name: name, pos: c.Pos()}))
+	return nil
+}
+
+// roomsCall is engine.Rooms() and engine.Rooms(engine.RoomConfig{...}).
+func (d *describer) roomsCall(c *goscript.Call) error {
+	if d.rooms {
+		return errors.New("called twice")
+	}
+	rc, err := configArg[roomConfig](c, roomConfigType, 0)
+	if err != nil {
+		return err
+	}
+	d.rooms = true
+	conf := *rc
+	d.g.steps = append(d.g.steps, func(e *game.Engine) { room.Install(e, conf.install(e)) })
+	return nil
+}
+
+// install returns the room.Config of the engine e, with the hooks calling
+// their script functions on e's script runtime. Hooks run at a transition
+// (OnLeave before the old room unloads, OnEnter after the swap) as script
+// calls that may use every host call, room.* included.
+func (rc roomConfig) install(e *game.Engine) room.Config {
+	cfg := rc.cfg
+	rt := script.Of(e.World())
+	if f := rc.onEnter; f != nil {
+		cfg.OnEnter = func(ev room.Entered) {
+			f.call(rt, "engine.Rooms: field OnEnter", goscript.String(ev.From), goscript.String(ev.To), goscript.String(ev.Spawn))
+		}
+	}
+	if f := rc.onLeave; f != nil {
+		cfg.OnLeave = func(ev room.Left) {
+			f.call(rt, "engine.Rooms: field OnLeave", goscript.String(ev.From), goscript.String(ev.To))
+		}
+	}
+	return cfg
+}

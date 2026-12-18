@@ -300,25 +300,32 @@ func tweenOnDone(c *goscript.Call, b tween.Builder) error {
 // OnDone), with a context of scene at the engine's current tick. Inside a
 // script call (tween.Complete from a script) it is a nested call.
 func (rt *Runtime) callback(scene *game.Scene, f *goscript.Func) {
-	ctx := rt.ctx
-	if ctx == nil {
-		e := rt.engine
-		clock := e.Time()
-		rt.cbCtx = game.Context{
-			World:    rt.world,
-			Commands: system.CommandsOf(rt.world),
-			Engine:   e,
-			Scene:    scene,
-			Time: game.Time{
-				Delta:    clock.Delta,
-				Dt:       float32(clock.Delta.Seconds()),
-				Unscaled: clock.Unscaled,
-				Tick:     e.Tick(),
-			},
-		}
-		ctx = &rt.cbCtx
+	_ = rt.call(rt.callbackContext(scene), f)
+}
+
+// callbackContext returns the context of a script call that Go code makes
+// outside a system: the running call's context inside a script call, else
+// a context of scene at the engine's current tick. The context is reused
+// by the next callback, so the call allocates nothing.
+func (rt *Runtime) callbackContext(scene *game.Scene) *game.Context {
+	if rt.ctx != nil {
+		return rt.ctx
 	}
-	_ = rt.call(ctx, f)
+	e := rt.engine
+	clock := e.Time()
+	rt.cbCtx = game.Context{
+		World:    rt.world,
+		Commands: system.CommandsOf(rt.world),
+		Engine:   e,
+		Scene:    scene,
+		Time: game.Time{
+			Delta:    clock.Delta,
+			Dt:       float32(clock.Delta.Seconds()),
+			Unscaled: clock.Unscaled,
+			Tick:     e.Tick(),
+		},
+	}
+	return &rt.cbCtx
 }
 
 // tweensOf returns the Tweens of the call's runtime.

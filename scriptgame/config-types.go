@@ -3,7 +3,10 @@ package scriptgame
 import (
 	"errors"
 	"fmt"
+	"math"
+	"time"
 
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/script"
 	"github.com/weakpixel/engine/xmath"
@@ -124,6 +127,124 @@ func vec2Field[T any](ptr func(*T) *xmath.Vec2) field[T] {
 				return fmt.Errorf("want a Vec2, got %s", v.Kind())
 			}
 			*ptr(p) = vec
+			return nil
+		},
+	}
+}
+
+func stringField[T any](ptr func(*T) *string) field[T] {
+	return field[T]{
+		get: func(p *T) goscript.Value { return goscript.String(*ptr(p)) },
+		set: func(p *T, v goscript.Value) error {
+			s, ok := v.AsString()
+			if !ok {
+				return fmt.Errorf("want a string, got %s", v.Kind())
+			}
+			*ptr(p) = s
+			return nil
+		},
+	}
+}
+
+// secondsField is a time.Duration field that scripts give in seconds, as
+// everywhere else in goscript.
+func secondsField[T any](ptr func(*T) *time.Duration) field[T] {
+	return field[T]{
+		get: func(p *T) goscript.Value { return goscript.Float(ptr(p).Seconds()) },
+		set: func(p *T, v goscript.Value) error {
+			f, ok := v.Number()
+			if !ok {
+				return fmt.Errorf("want seconds (a number), got %s", v.Kind())
+			}
+			*ptr(p) = time.Duration(f * float64(time.Second))
+			return nil
+		},
+	}
+}
+
+// layerField is an int16 render layer.
+func layerField[T any](ptr func(*T) *int16) field[T] {
+	return field[T]{
+		get: func(p *T) goscript.Value { return goscript.Int(int64(*ptr(p))) },
+		set: func(p *T, v goscript.Value) error {
+			n, err := layerValue(v)
+			*ptr(p) = n
+			return err
+		},
+	}
+}
+
+// layerValue reads a render layer, an int16.
+func layerValue(v goscript.Value) (int16, error) {
+	n, ok := v.AsInt()
+	if !ok || n < math.MinInt16 || n > math.MaxInt16 {
+		return 0, fmt.Errorf("want a layer, an int from %d to %d, got %s", math.MinInt16, math.MaxInt16, v)
+	}
+	return int16(n), nil
+}
+
+func colorField[T any](ptr func(*T) *gfx.Color) field[T] {
+	return field[T]{
+		get: func(p *T) goscript.Value { return script.ColorValue(*ptr(p)) },
+		set: func(p *T, v goscript.Value) error {
+			c, ok := script.AsColor(v)
+			if !ok {
+				return fmt.Errorf("want a Color (rgb or rgba), got %s", v.Kind())
+			}
+			*ptr(p) = c
+			return nil
+		},
+	}
+}
+
+// paramsField is the "Params" vec4 uniform of a shader, a list of up to
+// four numbers (missing ones are 0): list{0.6} or list{1, 0.5, 0, 0}.
+func paramsField[T any](ptr func(*T) *[4]float32) field[T] {
+	return field[T]{
+		get: func(p *T) goscript.Value {
+			ps := ptr(p)
+			l := goscript.NewList()
+			for _, f := range ps {
+				l.Append(goscript.Float(float64(f)))
+			}
+			return l.Value()
+		},
+		set: func(p *T, v goscript.Value) error {
+			l, ok := v.AsList()
+			if !ok {
+				return fmt.Errorf("want a list of up to 4 numbers, got %s", v.Kind())
+			}
+			if l.Len() > 4 {
+				return fmt.Errorf("has %d numbers, the most is 4", l.Len())
+			}
+			var ps [4]float32
+			for i, x := range l.All() {
+				f, ok := x.Number()
+				if !ok {
+					return fmt.Errorf("entry %d: want a number, got %s", i, x.Kind())
+				}
+				ps[i] = float32(f)
+			}
+			*ptr(p) = ps
+			return nil
+		},
+	}
+}
+
+// nestedField is a field that holds another config literal type t, copied
+// in and out by value like the Go struct field.
+func nestedField[T, N any](t *goscript.Type, ptr func(*T) *N) field[T] {
+	return field[T]{
+		get: func(p *T) goscript.Value {
+			cp := *ptr(p)
+			return goscript.HostValue(t, &cp)
+		},
+		set: func(p *T, v goscript.Value) error {
+			n, ok := goscript.HostPointer[N](t, v)
+			if !ok {
+				return fmt.Errorf("want %s, got %s", t.Name, v.Kind())
+			}
+			*ptr(p) = *n
 			return nil
 		},
 	}

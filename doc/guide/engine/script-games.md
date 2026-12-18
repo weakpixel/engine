@@ -44,7 +44,7 @@ In the browser the game reads `game.gs` and the packed assets over HTTP next to 
 
 `game.gs` is `package main` with a `func main()`.
 `main` runs once, before the engine exists, and only describes the game by calling the `engine` namespace.
-It has no world, no entities and no imports; calling anything outside `engine`, `vec2`, `rgb` and `rgba` is an error.
+It has no world, no entities and no imports; calling anything outside `engine`, `vec2`, `rgb`, `rgba` and `rect` is an error.
 When `main` returns, the command builds the engine, adds what `main` described and loads the first level.
 `package main` is reserved for `game.gs`: a behavior or library file with it reports an error.
 
@@ -83,7 +83,7 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.ButtonAction`, `AxisAction`, `Vec2Action(name, doc)` | An input action; `engine.Bindings(key)` and `engine.Players(n)` set its bindings file and players, and `engine.Mapping(name)` puts a mapping of that file on every player's stack at the start (call it again for more; scripts and Go code push and pop later) |
 | `engine.Physics(engine.PhysicsConfig{...})` | The physics system: `Gravity`, `Substeps`, `Iterations`, `DefaultMaterial` (`engine.Material{Bounce, Friction, SurfaceVel}`), `Collision` |
 | `engine.Collision(engine.CollisionConfig{...})` | Collision without physics: `CellSize`, `Stay`; not together with `Physics` |
-| `engine.Rooms()`, `engine.Speech()` | The room and speech systems with their defaults |
+| `engine.Rooms(...)`, `engine.Speech(...)` | The room and speech systems; see [rooms and speech](#rooms-and-speech) |
 | `engine.System(stage, name, lib, type)` | A [script system](scripting.md#running-a-script-system) in a stage (`engine.Input`, `Simulate`, `Camera`, `Post`) |
 | `engine.Behaviors(stage)` | The runner of `Script` components |
 | `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
@@ -91,6 +91,82 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 
 Systems are added in the order of the calls, and scripts name libraries by their asset path as everywhere else.
 The Go callbacks of physics and collision (`Resolver`, `PreSolve`, `PostSolve`, `Filter`) are not offered: use Go mode when a game needs them.
+
+### Rooms and speech
+
+`engine.Rooms()` installs the [room director](rooms.md) with its defaults; `engine.Rooms(engine.RoomConfig{...})` sets its fields.
+The hooks name a function of a script library with `engine.Func(library, name)`:
+
+```go
+engine.Rooms(engine.RoomConfig{
+	Default: "fade",
+	Out:     0.3, // seconds covering; negative is none
+	In:      0.3, // seconds uncovering
+	OnEnter: engine.Func("global/lib/rooms", "Enter"),
+	OnLeave: engine.Func("global/lib/rooms", "Leave"),
+})
+```
+
+```go
+// global/lib/rooms/rooms.gs
+package rooms
+
+func Enter(from, to, spawn string) {
+	if to == "cave/cave" {
+		sound.PlayMusic("global/music/cave.ogg")
+	}
+}
+
+func Leave(from, to string) {
+	print("leaving", from, "for", to)
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `Default` | string | The transition of exits and `room.GoTo` calls that name none (default `"fade"`) |
+| `Out`, `In` | seconds | Default durations of covering and uncovering; zero keeps the engine default, negative is none |
+| `KeepSimulating` | bool | Leaves `Simulate` running during transitions |
+| `OnEnter` | `engine.Func` | Called as `f(from, to, spawn)` after each swap, before the travelers are placed |
+| `OnLeave` | `engine.Func` | Called as `f(from, to)` before the old room unloads |
+
+A hook runs once per transition as a script call, with every host call of a system (`room.*`, `sound.*`, `camera.*`).
+`main` runs before any library is loaded, so `engine.Func` only checks that its first argument is a library path; the function is looked up when the hook runs.
+A library that is not loaded, a missing function or a wrong number of parameters is reported then, with the position of `engine.Func` in `game.gs`, and the transition goes on.
+`Spawn` and `OnError` of `room.Config` stay in Go.
+
+`engine.Speech(engine.SpeechConfig{...})` installs [speech](speech.md) with `Bus` (default `engine.BusVoice`; the zero bus means it too), `Volume`, `Voices` and `Buffer` (seconds).
+`Reverb`, `Sink` and `OnError` stay in Go.
+
+### Rendering, camera and sound
+
+```go
+engine.YSort(10, true)
+light := engine.Group(engine.GroupConfig{From: 20, To: 21, Blend: engine.BlendMultiply, Clear: rgba(40, 40, 70, 255)})
+engine.PostPass(engine.Pass{Shader: "global/shaders/light.kage", Params: list{0.6}, Extra: list{light}})
+engine.Bloom(engine.BloomConfig{Threshold: 0.6})
+engine.CameraRig(engine.CameraConfig{Mode: engine.FollowSmooth, SmoothTime: 0.15, Bounds: rect(0, 0, 1600, 900)})
+engine.Volume(engine.BusMusic, 0.7)
+```
+
+| Call | Sets |
+| --- | --- |
+| `engine.YSort(layer, on)` | Whether the render layer sorts by Y ([rendering](rendering.md)) |
+| `engine.Group(engine.GroupConfig{...})` | A [layer group](post-processing.md): `From`, `To` (layers), `Shader` (asset key), `Params`, `Blend` (`engine.BlendNormal`, `BlendAdditive`, `BlendMultiply`, `BlendScreen`, `BlendSubtract`, `BlendLighten`, `BlendErase`), `Clear` (a color), `SampleBelow`, `NoComposite`. Returns the group's post target |
+| `engine.PostTarget(scale)` | An offscreen image for passes (1 is the screen size, 2 half). Returns its target |
+| `engine.PostPass(engine.Pass{...})` | A pass of the post chain: `Shader` (asset key, required), `Params`, `Off`, `Src`, `Extra` (up to 3 targets), `Out` (`engine.TargetChain` or a `PostTarget`) |
+| `engine.Bloom(engine.BloomConfig{...})` | The engine's bloom: `Threshold`, `Strength`, `Radius`, `Src` |
+| `engine.FinalPass(engine.Pass{...})` | The pass at window resolution; only `Shader`, `Params` and `Off` apply; once |
+| `engine.PostFade(color)` | The fade color the chain starts with; zero alpha is no fade |
+| `engine.CameraRig(engine.CameraConfig{...})` | The [follow camera](camera.md): `Mode` (`engine.FollowDefault`, `FollowSmooth`, `FollowDeadZone`, `FollowSpring`, `FollowLookAhead`), `SmoothTime`, `DeadZone` (half size), `DeadZoneOn`, `SpringFrequency`, `SpringDamping`, `LookAheadOn`, `LookAheadDistance`, `LookAheadTime`, `LookAheadMinSpeed`, `Bounds` (`rect(x, y, w, h)`), `TeleportDistance`, `Shake` (`engine.ShakeConfig{MaxOffset, MaxAngle, Frequency, Decay, Exponent, InBounds, Off}`); once |
+| `engine.Volume(bus, v)`, `engine.Master(v)` | Mixer volumes ([audio](audio.md)); `bus` is `engine.BusSFX`, `BusMusic`, `BusUI`, `BusVoice` or another bus up to 7 |
+| `engine.TimeScale(v)` | The game's time scale at the start |
+
+Times are in seconds, and `Params` is a list of up to four numbers (the shader's `Params` vec4; missing ones are 0).
+Targets are ints: `engine.TargetChain`, `TargetFrame`, `TargetPrevious`, the value of `engine.Group` or of `engine.PostTarget`.
+A pass may only name groups and targets made by calls before it, and the chain runs passes in the order of the calls.
+Shaders load into the global scope when the engine is set up; a shader that is missing or fails draws the pass unchanged, as in Go.
+These calls set the start; scripts change the camera and sound later with `camera.*` and `sound.*`.
 
 ## Editing
 

@@ -13,7 +13,18 @@ The guide is [script-games.md](../guide/engine/script-games.md).
   Config literals (`engine.PhysicsConfig{...}`, `engine.SceneOptions{...}`) are goscript host types that wrap the real Go structs field by field; a field left out keeps the default.
   Go callbacks are not offered, because a script call per contact is slow.
 - **The first bad call stops `main`.**
-  goscript's `Call` carries no position, so a host error is wrapped with the function name and the position of the call; only whole-description problems (no `Start`) are collected.
+  The VM adds the position of the call to a host error, and the engine namespace adds the function name; only whole-description problems (no `Start`) are collected.
+- **Every setup a Go `main` does is a call, if it is data or a named script function.**
+  Rooms, speech, layers, layer groups, the post chain, the follow camera, the mixer and the time scale each map one call to one Go call, applied in call order by `Setup`.
+  Shaders are asset keys loaded into the global scope at `Setup`.
+  Group and target values are the `render.TargetID` ints they become, because `Setup` runs the calls on a new engine in the same order: the describer counts groups and targets (three per `Bloom`) and checks a pass against what exists before it.
+  The config type of `PostPass` is `engine.Pass`, since a goscript name cannot be a function and a type at once.
+  `engine.CameraConfig` flattens the parts of `camera.Rig` (`SmoothTime` is `Rig.Smooth.Time`) so a literal needs no nested types; `Shake` stays nested because it has many fields.
+- **Room hooks are named script functions.**
+  `engine.Func(lib, name)` keeps the library, the name and the position of the call (`goscript.Call.Pos`), because the libraries load only after `main` ran.
+  The hook calls `script.Runtime.CallFunc` at the transition and reports a missing library or function, or a wrong arity, with that position through `Runtime.Report`.
+  The hooks get the room ids and spawn only, not the levels: a script uses `room.*` calls.
+- **Callbacks per frame or per contact stay in Go**: physics and collision callbacks, `room.Config.Spawn`, speech `Sink` and `Reverb`, and every `OnError`.
 - **`scriptgame` imports no Ebiten itself and no editor code.**
   `Load` gives the description, `Config` maps it onto `game.Config` (a fresh frozen action table per call, so one description configures any number of engines), `Setup` installs the script runtime and adds systems and scenes in call order, and `Start` adds the runner that loads the first level.
   A Go game can use the same calls and add Go systems after `Setup`.
@@ -81,3 +92,4 @@ A release also carries what a host needs to edit a script project without a Go t
 
 - Studio support for script projects (it downloads the editor files with `release.EnsureEditor`).
 - Imports in `game.gs`, setting system fields from `game.gs`, scene enter and exit hooks from scripts.
+- Script calls that change the post chain, groups, layers, the fade or the time scale at run time; `game.gs` sets only their start.

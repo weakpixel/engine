@@ -48,6 +48,41 @@ func TestLoadErrors(t *testing.T) {
 		{"scene twice", "package main\nfunc main() {\n\tengine.Scene(\"p\", engine.SceneOptions{})\n\tengine.Scene(\"p\", engine.SceneOptions{})\n}", []string{`scene "p" is declared twice`}},
 		{"bad size", "package main\nfunc main() { engine.Resolution(0, 90) }", []string{"the size 0x90 is not positive"}},
 		{"bad channel", "package main\nfunc main() { engine.Background(rgb(1, 2, 300)) }", []string{"channel 300 is not in 0..255"}},
+		{"rooms twice", "package main\nfunc main() {\n\tengine.Rooms()\n\tengine.Rooms(engine.RoomConfig{})\n}", []string{"game.gs:4:", "engine.Rooms: called twice"}},
+		{"rooms argument", "package main\nfunc main() { engine.Rooms(1) }", []string{"engine.Rooms: argument 1: want engine.RoomConfig"}},
+		{"room hook type", "package main\nfunc main() { engine.Rooms(engine.RoomConfig{OnEnter: \"Enter\"}) }", []string{"engine.RoomConfig.OnEnter", "want engine.Func(library, name)"}},
+		{"func library", "package main\nfunc main() { engine.Func(\"global/rooms\", \"Enter\") }", []string{"engine.Func: argument 1:", "not a script library"}},
+		{"func empty", "package main\nfunc main() { engine.Func(\"global/lib/rooms\", \"\") }", []string{"engine.Func: the library and the function name must not be empty"}},
+		{"speech twice", "package main\nfunc main() {\n\tengine.Speech()\n\tengine.Speech()\n}", []string{"game.gs:4:", "engine.Speech: called twice"}},
+		{"speech bus", "package main\nfunc main() { engine.Speech(engine.SpeechConfig{Bus: 9}) }", []string{"engine.SpeechConfig.Bus", "bus 9 is not in 0..7"}},
+		{"speech negative", "package main\nfunc main() { engine.Speech(engine.SpeechConfig{Voices: -1}) }", []string{"engine.Speech: Volume, Voices and Buffer must not be negative"}},
+		{"ysort layer", "package main\nfunc main() { engine.YSort(40000, true) }", []string{"engine.YSort: argument 1: want a layer"}},
+		{"ysort on", "package main\nfunc main() { engine.YSort(1, 1) }", []string{"engine.YSort: argument 2: want bool"}},
+		{"group range", "package main\nfunc main() { engine.Group(engine.GroupConfig{From: 30, To: 20}) }", []string{"engine.Group: From 30 is above To 20"}},
+		{"group overlap", "package main\nfunc main() {\n\tengine.Group(engine.GroupConfig{From: 1, To: 5})\n\tengine.Group(engine.GroupConfig{From: 5, To: 6})\n}", []string{"game.gs:4:", "layers 5..6 overlap group 0 (layers 1..5)"}},
+		{"group blend", "package main\nfunc main() { engine.Group(engine.GroupConfig{Blend: 99}) }", []string{"engine.GroupConfig.Blend", "want a blend mode"}},
+		{"group no config", "package main\nfunc main() { engine.Group() }", []string{"engine.Group: missing argument 1"}},
+		{"pass no shader", "package main\nfunc main() { engine.PostPass(engine.Pass{}) }", []string{"engine.PostPass: the pass has no Shader"}},
+		{"pass extra", "package main\nfunc main() { engine.PostPass(engine.Pass{Shader: \"a.kage\", Extra: list{0, 0, 0, 0, 0}}) }", []string{"engine.Pass.Extra", "has 5 targets, the most is 3"}},
+		{"pass params", "package main\nfunc main() { engine.PostPass(engine.Pass{Shader: \"a.kage\", Params: list{1, 2, 3, 4, 5}}) }", []string{"engine.Pass.Params", "has 5 numbers, the most is 4"}},
+		{"pass unknown target", "package main\nfunc main() { engine.PostPass(engine.Pass{Shader: \"a.kage\", Src: 3}) }", []string{"engine.PostPass: Src: target 3 is not"}},
+		{"pass unknown group", "package main\nfunc main() { engine.PostPass(engine.Pass{Shader: \"a.kage\", Extra: list{-3}}) }", []string{"engine.PostPass: Extra entry 0: target -3 is not"}},
+		{"pass out", "package main\nfunc main() { engine.PostPass(engine.Pass{Shader: \"a.kage\", Out: engine.TargetFrame}) }", []string{"engine.PostPass: Out -1 is not"}},
+		{"pass reads out", "package main\nfunc main() {\n\tt := engine.PostTarget(1)\n\tengine.PostPass(engine.Pass{Shader: \"a.kage\", Src: t, Out: t})\n}", []string{"engine.PostPass: the pass reads its own Out 1"}},
+		{"final twice", "package main\nfunc main() {\n\tengine.FinalPass(engine.Pass{Shader: \"a.kage\"})\n\tengine.FinalPass(engine.Pass{Shader: \"a.kage\"})\n}", []string{"game.gs:4:", "engine.FinalPass: called twice"}},
+		{"final src", "package main\nfunc main() { engine.FinalPass(engine.Pass{Shader: \"a.kage\", Src: engine.TargetFrame}) }", []string{"engine.FinalPass: the final pass reads the frame"}},
+		{"target scale", "package main\nfunc main() { engine.PostTarget(0) }", []string{"engine.PostTarget: argument 1: scale 0 is not in 1..16"}},
+		{"bloom src", "package main\nfunc main() { engine.Bloom(engine.BloomConfig{Src: 2}) }", []string{"engine.Bloom: Src: target 2 is not"}},
+		{"fade", "package main\nfunc main() { engine.PostFade(1) }", []string{"engine.PostFade: argument 1: want a Color"}},
+		{"camera twice", "package main\nfunc main() {\n\tengine.CameraRig(engine.CameraConfig{})\n\tengine.CameraRig(engine.CameraConfig{})\n}", []string{"game.gs:4:", "engine.CameraRig: called twice"}},
+		{"camera mode", "package main\nfunc main() { engine.CameraRig(engine.CameraConfig{Mode: \"wobbly\"}) }", []string{"engine.CameraConfig.Mode", "want a follow mode"}},
+		{"camera bounds", "package main\nfunc main() { engine.CameraRig(engine.CameraConfig{Bounds: vec2(1, 2)}) }", []string{"engine.CameraConfig.Bounds", "want Rect"}},
+		{"camera none", "package main\nfunc main() { engine.CameraRig() }", []string{"engine.CameraRig: missing argument 1"}},
+		{"volume bus", "package main\nfunc main() { engine.Volume(9, 1) }", []string{"engine.Volume: argument 1: bus 9 is not in 0..7"}},
+		{"volume negative", "package main\nfunc main() { engine.Volume(engine.BusSFX, -1) }", []string{"engine.Volume: argument 2: -1 is negative"}},
+		{"master negative", "package main\nfunc main() { engine.Master(-0.5) }", []string{"engine.Master: argument 1: -0.5 is negative"}},
+		{"time scale negative", "package main\nfunc main() { engine.TimeScale(-1) }", []string{"engine.TimeScale: argument 1: -1 is negative"}},
+		{"rect", "package main\nfunc main() { rect(1, 2, 3) }", []string{"missing argument 4"}},
 		{"world is not there", "package main\nfunc main() { world.Spawn() }", []string{"game.gs:2:", "undefined: world"}},
 		{"import", "package main\nimport \"global/lib/a\"\nfunc main() { a.F() }", []string{"could not import"}},
 		{"syntax", "package main\nfunc main() { x := }", []string{"game.gs:2:"}},
@@ -105,5 +140,32 @@ func TestLoadTwice(t *testing.T) {
 		if _, err := Load("game.gs", []byte("package main\nfunc main() { s := engine.Scene(\"a\", engine.SceneOptions{}); s.Behaviors(engine.Input); engine.Start(\"x\") }")); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// TestSetupLiterals checks that the config literals of the setup calls
+// read back what they were given, seconds as seconds.
+func TestSetupLiterals(t *testing.T) {
+	_, err := Load("game.gs", []byte(`package main
+
+func main() {
+	c := engine.CameraConfig{SmoothTime: 0.25, Bounds: rect(1, 2, 3, 4)}
+	c.Shake = engine.ShakeConfig{Decay: 2}
+	r := engine.RoomConfig{Out: 0.5, OnEnter: engine.Func("global/lib/rooms", "Enter")}
+	p := engine.Pass{Params: list{1, 2}, Extra: list{engine.TargetFrame}}
+	s := engine.SpeechConfig{Buffer: 0.1}
+	ok := c.SmoothTime == 0.25 && c.Bounds.Max.X == 4 && c.Shake.Decay == 2 &&
+		r.Out == 0.5 && r.OnEnter != nil && r.OnLeave == nil &&
+		len(p.Params) == 4 && p.Params[1] == 2 && len(p.Extra) == 1 && p.Extra[0] == -1 &&
+		s.Buffer > 0.099 && s.Buffer < 0.101
+	if !ok {
+		print(c.SmoothTime, c.Bounds.Max.X, c.Shake.Decay, r.Out, p.Params, p.Extra, s.Buffer)
+		return
+	}
+	engine.Start("ok")
+}
+`))
+	if err != nil {
+		t.Fatal(err)
 	}
 }

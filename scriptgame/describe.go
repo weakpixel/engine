@@ -10,9 +10,8 @@ import (
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/physics"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/speech"
 	"github.com/weakpixel/engine/xmath"
 )
 
@@ -23,8 +22,15 @@ type describer struct {
 	// physics, collision, rooms and speech are set once the call was made,
 	// for the "twice" and "both" errors.
 	physics, collision, rooms, speech bool
-	actionNames                       map[string]bool
-	sceneNames                        map[string]bool
+	// camera and final are set once CameraRig and FinalPass were called.
+	camera, final bool
+	// groups are the layer groups described so far, in the order of their
+	// ids; targets counts the post targets (PostTarget, three per Bloom),
+	// so a pass can be checked against what exists before it.
+	groups      []render.GroupOptions
+	targets     int
+	actionNames map[string]bool
+	sceneNames  map[string]bool
 }
 
 func newDescriber() *describer {
@@ -51,10 +57,21 @@ func (d *describer) env() *goscript.Env {
 	})
 	env.Func("rgba", func(c *goscript.Call) error { return colorCall(c, 4) })
 	env.Func("rgb", func(c *goscript.Call) error { return colorCall(c, 3) })
-	for _, t := range []*goscript.Type{sceneOptionsType, collisionConfigType, materialType, physicsConfigType} {
+	env.Func("rect", rectCall)
+	for _, t := range []*goscript.Type{
+		sceneOptionsType, collisionConfigType, materialType, physicsConfigType,
+		roomConfigType, speechConfigType, groupConfigType, passType, bloomConfigType,
+		cameraConfigType, shakeConfigType, rectType,
+	} {
 		env.Type(t)
 	}
 	env.FieldType(sceneType)
+	env.FieldType(funcRefType)
+	for _, globals := range []map[string]goscript.Value{renderGlobals(), audioCameraGlobals()} {
+		for name, v := range globals {
+			env.Global("engine."+name, v)
+		}
+	}
 	for name, stage := range map[string]game.Stage{"Input": game.StageInput, "Simulate": game.StageSimulate, "Camera": game.StageCamera, "Post": game.StagePost} {
 		env.Global("engine."+name, goscript.Int(int64(stage)))
 	}
@@ -146,24 +163,22 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 			g.players = int(n)
 			return err
 		},
-		"Physics":   d.physicsCall,
-		"Collision": d.collisionCall,
-		"Rooms": func(*goscript.Call) error {
-			if d.rooms {
-				return errors.New("called twice")
-			}
-			d.rooms = true
-			g.steps = append(g.steps, func(e *game.Engine) { room.Install(e, room.Config{}) })
-			return nil
-		},
-		"Speech": func(*goscript.Call) error {
-			if d.speech {
-				return errors.New("called twice")
-			}
-			d.speech = true
-			g.steps = append(g.steps, func(e *game.Engine) { speech.Install(e, speech.Config{}) })
-			return nil
-		},
+		"Physics":    d.physicsCall,
+		"Collision":  d.collisionCall,
+		"Rooms":      d.roomsCall,
+		"Func":       funcCall,
+		"Speech":     d.speechCall,
+		"YSort":      d.ySortCall,
+		"Group":      d.groupCall,
+		"PostPass":   d.postPassCall,
+		"FinalPass":  d.finalPassCall,
+		"PostTarget": d.postTargetCall,
+		"Bloom":      d.bloomCall,
+		"PostFade":   d.postFadeCall,
+		"CameraRig":  d.cameraRigCall,
+		"Volume":     d.volumeCall,
+		"Master":     d.masterCall,
+		"TimeScale":  d.timeScaleCall,
 		"System": func(c *goscript.Call) error {
 			stage, name, lib, typ, err := systemArgs(c, 0)
 			if err != nil {
