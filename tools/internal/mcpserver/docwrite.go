@@ -37,9 +37,17 @@ func (i docInfo) chain() []string {
 // writes it atomically. It answers with the new sha, the changed lines and
 // the problems that remain. With a game running on the document, the new text
 // also goes to the game, which can refuse it (see [tools.writeDocument]).
+//
+// key may name a room of a native world, "<world>.world.json#<room>": edit
+// then sees that room as the document (doc holds its objects, text is the
+// room's own JSON, whose "objects" the usual paths reach) and its new text
+// goes back into the world file in place of the old room.
 func (t *tools) editDocument(key, expect string, edit editFunc) (map[string]any, error) {
 	t.docMu.Lock()
 	defer t.docMu.Unlock()
+	if world, room, ok := strings.Cut(key, "#"); ok || isWorldKey(key) {
+		return t.editRoom(world, room, expect, edit)
+	}
 	clean, kind, data, err := t.readDoc(key)
 	if err != nil {
 		return nil, err
@@ -69,7 +77,7 @@ func checkExpect(key, expect string, data []byte) error {
 // commit checks next, the new text of the document key whose current text
 // is data (with the problems `before` found in it), and writes it.
 func (t *tools) commit(key string, data, next []byte, before []string) (map[string]any, error) {
-	_, after := t.checkDocument(key, next)
+	after := t.problemsOf(key, next)
 	if added := newProblems(before, after); len(added) > 0 {
 		return nil, fmt.Errorf("the edit would leave %s with problems, so nothing was written:\n- %s", key, strings.Join(added, "\n- "))
 	}
@@ -267,4 +275,14 @@ func marshalJSON(v any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimRight(b.Bytes(), "\n"), nil
+}
+
+// problemsOf runs the offline checks of the document key on data: a world's
+// (checkWorld) or a level's or prefab's (checkDocument).
+func (t *tools) problemsOf(key string, data []byte) []string {
+	if isWorldKey(key) {
+		return t.checkWorld(key, data)
+	}
+	_, problems := t.checkDocument(key, data)
+	return problems
 }

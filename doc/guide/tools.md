@@ -318,7 +318,7 @@ Tools. The project and document tools only read; the edit tools further down cha
 | `list_assets` | Asset keys with their kind, filtered by `kind` and `prefix`, at most `limit` (default 200, up to 5000), with the total |
 | `check_assets` | The findings of [`wpix assets check`](#assets) |
 | `list_documents` | Levels, prefabs and [native worlds](engine/worlds.md) with name and object count (a world: the objects of all its rooms, and `rooms`) |
-| `read_document` | A level or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below. A world gives `layers`, `defaultRoom` and `rooms`, each with its objects (index, id, layer, prefab, components); its problems are those `write_asset_document` checks. The edit tools stay levels and prefabs only |
+| `read_document` | A level or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below. A world gives `layers`, `defaultRoom` and `rooms`, each with its objects (index, id, layer, prefab, components); its problems are those `write_asset_document` checks. `get_object` stays levels and prefabs only; the edit tools below take a `room` |
 | `get_object` | One object by `id` or `index`; with `merged`, a prefab instance merged over its prefab, and the fields it overrides (`Transform.Pos.X`) |
 
 The offline checks are what the game would reject: the document parses (only `name` and `objects`, known keys in each object), ids are unique, a prefab holds one object, no object has a `class` or `group`, prefab instances expand (missing prefabs, variant cycles), every component key is in the GOD, every value matches its schema, every entity reference (`format: entity`) names an object of the document, and every asset key (`format: asset`) names a file in the asset root of the kind the field takes. Each problem names the object.
@@ -331,13 +331,16 @@ An edit is refused, and the file left alone, when its result has a problem the d
 
 An object is selected by `id`, or by `index` for one without an id. A field is a path such as `["Pos","X"]`; an integer step indexes an array.
 
+In a [native world](engine/worlds.md) (`*.world.json`) every object edit tool also needs `room`, the id of the room the object is in. The edit then changes only that room's bytes, and the whole world is checked as `write_asset_document` checks it. Positions are local to the room, and a drawn component's `Layer` is the sublayer offset in the object's band.
+
 | Tool | Does |
 | --- | --- |
 | `set_component`, `set_field` | Replace a component the object has, or one field of it. On a prefab instance the value is an override; a field inside an array writes the whole array, since overrides replace arrays |
 | `add_component` | Add a component the object lacks, with the given value or its initial value. Refuses one it has |
 | `remove_component` | Remove a component. Required components are refused. On an instance a component of the prefab is removed by writing `null`; one only the instance added is deleted |
 | `set_override`, `revert_override` | Write an override on a prefab instance; remove one (and the objects above it that held only it) so the prefab's value shows again |
-| `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components; the editor's default layer from a Tiled backdrop is not computed here |
+| `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components; the editor's default layer from a Tiled backdrop is not computed here. In a world the record's `layer` is `band`, else the world's `editor.defaultLayer` |
+| `set_object_layer` | Move an object of a world room to another of the world's layers (`path`, `room`, `id` or `index`, `layer`): writes the record's `layer` only |
 | `remove_object` | Delete an object. Refused, with the referrers named, while another object refers to its id |
 | `set_asset_field` | Set an asset field; the key must exist and be a file of the kind the field takes |
 | `create_document` | Create an empty `*.level.json`, or a `*.prefab.json` with one object: a `Transform`, plus the components of `preset` when given. Never overwrites |

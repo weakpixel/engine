@@ -15,7 +15,7 @@ A game made with `wpix new` does this: its `editor.go` is the reference.
 
 | API | Does |
 | --- | --- |
-| `editor.New(Config)` | A session in edit mode. `Config.Path` names the level (asset scope, `Level.Path`); `Config.Events` receives [events](#events); `Config.OnReset` runs after Stop; `Config.OnOpen` runs when `OpenAt` switches files; `Config.Stage` makes it a [prefab stage](#stages). |
+| `editor.New(Config)` | A session in edit mode. `Config.Path` names the level (asset scope, `Level.Path`); `Config.Events` receives [events](#events); `Config.OnReset` runs after Stop; `Config.OnOpen` runs when `OpenAt` switches files; `Config.Stage` makes it a [prefab stage](#stages). A `Config.Path` of a native world (`*.world.json`, optionally `#<room>`) makes it a [world session](#worlds). |
 | `Open(text)` | Loads the level document (`LoadLevelData`). Every object needs a unique `"id"`. Errors are joined; nothing spawns then. A document whose [prefabs](#prefab-instances) are still loading opens empty and is applied once they are ready (`Pending()`, then an `Applied` event). |
 | `Apply(text)` | Applies a new version of the document [by id](#applying-a-document). All or nothing; waits for loading prefabs like `Open`. |
 | `Name()` | The top-level `"name"` of the last document `Open` accepted (`""` if none); a rejected document leaves it. The extension reads the file itself, so the protocol is unchanged. |
@@ -65,6 +65,37 @@ An object can be an [instance of a prefab](game-objects.md#prefabs): `{"id", "pr
 - **Cycles.** In a prefab stage, an instance of the prefab being edited (`Config.Path`), or of a prefab built from it, directly or through others (`types.Prefab.DependsOn`), is refused: saved, the file would fail with `prefab cycle`. `Session.CheckNesting(p)` returns the error; `Open` and `Apply` report it as `objects[1] (i): prefab "a.prefab.json" is the prefab being edited: it cannot hold an instance of itself`, or `... prefab "b.prefab.json" is built from "a.prefab.json", the prefab being edited: an instance of it would make a prefab cycle`. The bridge checks a `create` or a dropped prefab first and sends an `error` instead of the object. A level has no such limit.
 - **Drags** of an instance report its override, not the whole component: `Edit.Override` is set and `Edit.JSON` holds only the fields that differ from the prefab (`{}` when none do, and the shell drops the entry).
 
+## Worlds
+
+A session whose path is a native [world](worlds.md) (`forest.world.json`) edits that world; the session's path, or the path given to `OpenAt`, decides what it shows:
+
+| Path | Shows |
+| --- | --- |
+| `forest.world.json` | The **overview**: every room's map at its `position`, no objects, each room's outline and name drawn over it. Dragging a room moves its map and, on release, emits `RoomMove` with its new position, snapped to `editor.worldGrid` in `grid` mode. Nothing else is selectable. |
+| `forest.world.json#start` | The **room view**: the room `start`, its map and its objects, edited like a level's. |
+
+`editor.WorldPath(path)` splits such a path into the world key and the room id. The text given to `Open`, `OpenAt` and `Apply` is always the whole world document. The session spawns room maps from that text with [`LoadRoomData`](worlds.md#loading-a-room) and `NoDocuments`, so the view shows what the host holds, not the saved file, and spawns the open room's objects itself:
+
+- **Only the open room applies.** `Apply` decodes the world's header and the open room, and diffs that room's objects by id as in a level. A change to another room reloads only its map in the overview and changes nothing in a room view. A change to the open room's map layers reloads its map; its objects stay.
+- **Coordinates.** Objects live at their world position: the room's `position` plus a root's `Transform`. Edits (`Edit`, drops, created objects through `DocumentPos(p)`) are written room-local, so moving a room never rewrites its objects.
+- **Layers.** Each record's `"layer"` names its band and the drawn components' `Layer` is the sublayer, as `LoadRoom` resolves them. `SetObjectLayer(id, layer)` moves a record to another band by emitting `ObjectLayer`. A level document with `"layer"` is an error: `objects[N]: "layer" is a field of the objects of world rooms, not of level documents`.
+- **Band.** `SetBand(id)` picks the current band (`""` clears it). New objects go into `DefaultBand()`: the current band, else `editor.defaultLayer`, else none.
+- **Lists.** `InWorld()`, `OpenRoom()`, `Rooms()` (id, name, position, size), `WorldLayerList()` (id, name, Y-sort, effect) and `WorldLayers()` (the layer table) describe the open world.
+- **Warnings.** `Warnings()` returns what does not stop a document, each starting with `world: `: an ignored part of the `editor` block, a drawn object without a `"layer"` or with a sublayer outside its band, a `LayerOffset` chain that leaves its band, and a tile layer in a Y-sorted band (it draws tile by tile, not in chunks).
+- **Grids.** In a world, `ActiveGrid()` is the overview's `editor.worldGrid`, or in a room view the `editor.layerGrids` entry of the current band (else of the grabbed object's band) at the room's position, else the world's tile size from the room's corner. [Snapping](#snapping-and-the-grid) and the drawn grid use it; `SetGrid` applies outside worlds.
+
+### Tile painting
+
+`SetBrush(Brush{Tool, Layer, Tile, Flip})` turns the left button of a room view into a tile brush on the room's tile layer `Layer`:
+
+| `PaintTool` | Name | Left button |
+| --- | --- | --- |
+| `PaintOff` (the default) | `off` | Selects and drags objects |
+| `PaintTiles` | `paint` | Paints `Tile` (a tile id in the layer's tileset) with `Flip`; Shift adds a horizontal flip and Alt a vertical one, per cell |
+| `PaintErase` | `erase` | Empties cells |
+
+A stroke shows at once as a preview over the map; the document changes only when the button goes up, as one `Tiles` event (each changed cell's index into the layer's `tiles` array and its new value), or one `TileLayerResize` when the stroke reached past the layer's rectangle (the new `cellOrigin`, `width`, `height` and the whole `tiles` array). The preview stays until the map reloads from the host's new text, so the text stays the result and undo in the host restores the cells. Erasing outside the layer changes nothing. `SetBrush` returns an error for a paint or erase brush outside a room view, an unknown tile layer or a negative tile; `PaintOff` always works. `ParsePaintTool` reads the names.
+
 ## Modes
 
 In **edit mode** (after `Open`) the engine runs paused (`TickPause`): assets load and reload, animations play and the frame draws, but game systems and the input stage do not run, except systems that opt in with [`game.EditRunner`](dev-tools.md#the-tool-hook) (setup work the edited scene needs, such as placing the hero; [what runs when](engine.md#what-runs-when)). The editor reads the mouse itself:
@@ -109,7 +140,7 @@ In a [prefab stage](#stages) the modes work the same, except that a stage has no
 | `SnapMode` | Name | Rounds to |
 | --- | --- | --- |
 | `SnapPixel` (the zero value, the default) | `pixel` | Whole world units. A pixel game's art sits at whole positions; fractions only blur sprites and add noise to the files. One unit, whatever the zoom |
-| `SnapGrid` | `grid` | Multiples of the grid step, shown or not |
+| `SnapGrid` | `grid` | The corners of the [active grid](#worlds), shown or not |
 | `SnapFree` | `free` | Nothing |
 
 Keys held during the drag change the mode, and they are read on every tick, so pressing one after the button went down takes effect from then on:
@@ -121,11 +152,11 @@ Keys held during the drag change the mode, and they are read on every tick, so p
 
 Ctrl or Meta held when the button goes down still toggles the object in the selection, and the drag that follows snaps to the grid. Shift does not change the mode; it rounds the rotate and scale gizmos (see Rotate and scale above).
 
-The grid is one step per session, `SetGrid(step)` in world units (`DefaultGrid`, 16, until set; `Grid()` returns it) that `grid` mode rounds to and the lines are drawn at. `SetGridShown(shown)` shows or hides the lines without changing what `grid` mode does. Until it is called a [prefab stage](#stages) shows its grid, also in Play, and a level shows none; once shown, a level draws it in edit mode only, under the collider outlines, markers and gizmos. Every `gridMajorEvery`-th line (the 8th) is brighter, and lines closer than 4 window pixels are left out. A stage also draws the origin axes. `SetGrid` panics when the step is not greater than 0 and `SetSnap` on a mode that does not exist; a host checks its input first (the bridge answers an `error`, see the [protocol](../../design/editor-protocol.md)).
+The grid is one `Grid{CellSize, Origin}` per session in world units, set with `SetGrid(g)` (`DefaultGrid`, `SquareGrid(16)`, until set; `Grid()` returns it), that `grid` mode rounds to and the lines are drawn at. Cells can be wider than high; `Origin` shifts the corners. `Grid.Snap(p, axes)` rounds the axes of `p` whose `axes` component is not 0. A [world](#worlds) uses its document's grids instead; `ActiveGrid()` returns the grid in use. `SetGridShown(shown)` shows or hides the lines without changing what `grid` mode does. Until it is called a [prefab stage](#stages) shows its grid, also in Play, and a level shows none; once shown, a level draws it in edit mode only, under the collider outlines, markers and gizmos. Every `gridMajorEvery`-th line (the 8th) is brighter, and lines closer than 4 window pixels are left out. A stage also draws the origin axes. `SetGrid` panics when a side of the cell is not greater than 0 and `SetSnap` on a mode that does not exist; a host checks its input first (the bridge answers an `error`, see the [protocol](../../design/editor-protocol.md)).
 
 | Panic | When |
 | --- | --- |
-| `editor: grid step must be positive` | `SetGrid` with a step of 0 or less (or NaN) |
+| `editor: grid cell size must be positive` | `SetGrid` with a cell side of 0 or less (or NaN) |
 | `editor: unknown snap mode N` | `SetSnap` with a value that is not one of the three modes |
 
 ## Pacing
@@ -188,6 +219,7 @@ The extension tells the page which stage to run (`globalThis.weakpixelHost.stage
 | Stage | Files | Runs |
 | --- | --- | --- |
 | `level` | `*.level.json` | `Game.Setup` and the level's backdrop. The game starts paused; Play runs the game's systems. |
+| `world` | `*.world.json` | `Game.Setup`, no backdrop: the session spawns the [world](#worlds) itself. The game starts paused; Play runs the game's systems. |
 | `prefab` | `*.prefab.json` | The engine's own stages only: no `Setup`, no levels, no camera rig. The prefab sits on a dark background with a [grid](#snapping-and-the-grid) of 16 world units (until the host sets another) and red and green axes at the origin. Animations and particles preview. Play, Pause, Step and Stop work as in a level ([modes](#modes)): Play runs the engine's systems (input, `TweenMotion` and tweens, the follow camera), those of `Game.Prefab` and the prefab's script behaviors on the prefab alone, and Stop puts it back as written. There is no physics unless `Game.Prefab` adds it, so nothing falls. The host installs scripts with the default `script.Config` and adds `script.Behaviors` to `StageSimulate` after `Game.Prefab`, unless `Game.Prefab` installed scripts itself. A host opens it in the engine-only `wpix-editor` build, not in the game's: a component only a GOD file of the project names is built from its schema (see [prefabs without the game's build](#prefabs-without-the-games-build)). A game can supply [its own `wpix-editor`](#a-games-own-wpix-editor) that adds systems here. |
 
 #### The root of a prefab
@@ -352,3 +384,7 @@ The left panel has Playback (the clip list, play, frame, flip, tool), the Boxes 
 | `Selection{IDs}` | The selection changed by mouse or by `Apply` (deleted objects drop out). Not sent for `Select`. |
 | `Mode{Play, Paused}` | Play or Stop, or Play paused or resumed. |
 | `Camera{X, Y, Zoom}` | The editor camera settled after moving (see Modes). |
+| `RoomMove{Room, X, Y}` | A room of a world's overview was dragged: the room's new `position`. Counted as applied. |
+| `ObjectLayer{Room, ID, Layer}` | `SetObjectLayer` moved a record of the open room to the world layer `Layer`. |
+| `Tiles{Room, Layer, Cells}` | A paint stroke ended inside the layer's rectangle; each `TileCell` is an index into `tiles` and its value. |
+| `TileLayerResize{Room, Layer, CellOrigin, Width, Height, Tiles}` | A paint stroke ended past the layer's rectangle: the layer's new extent and whole `tiles` array. |

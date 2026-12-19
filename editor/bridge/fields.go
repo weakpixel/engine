@@ -23,7 +23,7 @@ func (b *Bridge) create(m inbound) {
 		return
 	}
 	at := b.Engine().Camera().Pos
-	obj, err := b.presetObject(m.Preset, at)
+	obj, err := b.presetObject(m.Preset, b.DocumentPos(at))
 	if err == nil {
 		obj, err = b.attachToRoot(obj, at)
 	}
@@ -31,7 +31,7 @@ func (b *Bridge) create(m inbound) {
 		b.sendError(fmt.Errorf("create %s: %w", m.Preset, err))
 		return
 	}
-	b.send(createMsg{Type: "create", Object: obj})
+	b.sendCreate("create "+m.Preset, obj)
 }
 
 // presetObject builds the document JSON of a new object at pos made from
@@ -75,7 +75,7 @@ func (b *Bridge) assetField(m inbound) {
 		b.sendError(fmt.Errorf("drop %s on %s: %w", m.Path, strings.Join(m.Field, "."), err))
 		return
 	}
-	b.send(fieldMsg{Type: "field", ID: m.ID, Field: m.Field, Value: key})
+	b.send(fieldMsg{Type: "field", Room: b.OpenRoom(), ID: m.ID, Field: m.Field, Value: key})
 }
 
 func (b *Bridge) fieldKey(m inbound) (string, error) {

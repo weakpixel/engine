@@ -22,16 +22,32 @@ var destructive = mcp.Annotations{Destructive: true}
 
 // objArgs select a document and the object in it.
 type objArgs struct {
-	Path   string `json:"path"`
+	Path string `json:"path"`
+	// Room is the room of a world document (*.world.json); levels and
+	// prefabs have none.
+	Room   string `json:"room"`
 	ID     string `json:"id"`
 	Index  *int   `json:"index"`
 	Expect string `json:"expect"`
 }
 
+// key is the document key editDocument takes: the path, or
+// "<world>#<room>" for a room of a world.
+func (a objArgs) key() string { return roomKey(a.Path, a.Room) }
+
+// roomKey is path, or "<path>#<room>" when room is set.
+func roomKey(path, room string) string {
+	if room == "" {
+		return path
+	}
+	return path + "#" + room
+}
+
 // objProps are the properties of objArgs, plus extra.
 func objProps(extra map[string]*mcp.Schema) map[string]*mcp.Schema {
 	props := map[string]*mcp.Schema{
-		"path":   mcp.String("asset key of the document (e.g. forest/forest.level.json)"),
+		"path":   mcp.String("asset key of the document (e.g. forest/forest.level.json, or a forest.world.json)"),
+		"room":   mcp.String("for a world (*.world.json): the id of the room whose object this is"),
 		"id":     mcp.String("the object's id"),
 		"index":  mcp.Integer("the object's position in objects, for objects without an id", 0, 1<<30),
 		"expect": mcp.String("sha from read_document; the edit is refused if the file changed since"),
@@ -199,7 +215,7 @@ func (t *tools) setValue(a setValueArgs, needField, instanceOnly bool) (any, err
 	if needField && len(field) == 0 {
 		return nil, errors.New(`"field" is required (set_component writes a whole component)`)
 	}
-	return t.editDocument(a.Path, a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
+	return t.editDocument(a.key(), a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		i, obj, err := locate(doc, a.objArgs)
 		if err != nil {
 			return nil, err
@@ -251,7 +267,7 @@ func (t *tools) addComponent(_ context.Context, a addComponentArgs) (any, error)
 		value = c.Schema.InitialValue()
 	}
 	value = prune(c.Schema, value)
-	return t.editDocument(a.Path, a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
+	return t.editDocument(a.key(), a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		i, obj, err := locate(doc, a.objArgs)
 		if err != nil {
 			return nil, err
@@ -271,7 +287,7 @@ type removeComponentArgs struct {
 }
 
 func (t *tools) removeComponent(_ context.Context, a removeComponentArgs) (any, error) {
-	return t.editDocument(a.Path, a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
+	return t.editDocument(a.key(), a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		i, obj, err := locate(doc, a.objArgs)
 		if err != nil {
 			return nil, err
@@ -309,7 +325,7 @@ func (t *tools) revertOverride(_ context.Context, a revertOverrideArgs) (any, er
 	if err != nil {
 		return nil, err
 	}
-	return t.editDocument(a.Path, a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
+	return t.editDocument(a.key(), a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		i, obj, err := locate(doc, a.objArgs)
 		if err != nil {
 			return nil, err

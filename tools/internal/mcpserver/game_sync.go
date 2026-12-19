@@ -26,7 +26,7 @@ import (
 // watcher.
 func (t *tools) writeDocument(abs, key string, old, next []byte) error {
 	s := t.game.current()
-	if s == nil || s.cl.openPath() != key {
+	if s == nil || openDoc(s.cl.openPath()) != key {
 		return writeFileAtomic(abs, next)
 	}
 	if err := writeFileAtomic(abs, next); err != nil {
@@ -249,4 +249,11 @@ func (t *tools) syncOpenDocument(ctx context.Context, s *gameSession) {
 	if err := s.cl.apply(ctx, "document", "", data); err != nil && ctx.Err() == nil {
 		t.game.logs.add("server", fmt.Sprintf("the game did not take the changed %s: %v", key, err))
 	}
+}
+
+// openDoc is the document key of the game's open path: a world room
+// ("w.world.json#start") is in the world's file.
+func openDoc(path string) string {
+	doc, _, _ := strings.Cut(path, "#")
+	return doc
 }

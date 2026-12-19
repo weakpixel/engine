@@ -25,6 +25,8 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [editor.md](editor.md) | The level editor core (`editor.Session`): host and stages, attached objects in the viewport, applying documents, modes | Built |
 | [editor-pacing.md](editor-pacing.md) | How an editor build picks its tick rate and skips unchanged frames | Built |
 | [editor-protocol.md](editor-protocol.md) | A message between the level editor and its host (`editor/bridge`), and the capabilities its `ready` lists | Built, version 0 |
+| [editor-world.md](editor-world.md) | How the level editor edits a native world: the `world` stage, overview and room view, spawning from the host's text, room-scoped apply, grids, tile painting | Built |
+| [editor-world-protocol.md](editor-world-protocol.md) | The editor protocol's world messages (`world.rooms`): paths with a room, room-local coordinates, `rooms`, `layers`, `roomMove`, `objectLayer`, grids, tile painting | Built |
 | [editor-drops.md](editor-drops.md) | How a dropped file becomes an object, and the default layer of a new object | Built |
 | [editor-extension.md](editor-extension.md) | How the VSCode extension hosts the editor and the tools | Built |
 | [tool-shell.md](tool-shell.md) | The `wpix-editor` shell: kind table, tool contract, panels, documents, the page adapter | Built |
@@ -38,7 +40,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [releases.md](releases.md) | The release PR, tags, the release assets and `build.sh`, publishing, PR title rules | Built; signing, automatic bumps in hosts not yet |
 | [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components, systems as struct types, loading, unmounting and hot reload | Built; methods on library components not yet |
 | [tilemaps.md](tilemaps.md) | The tile model (`Cell`, `Shape`, drawable layers) and the Tiled adapter (`Map.Tiled`) | Built |
-| [worlds.md](worlds.md) | The native world format (`*.world.json`): bands, rooms, layer resolution, the world scope | Built; Tiled conversion and editing in the level editor not yet |
+| [worlds.md](worlds.md) | The native world format (`*.world.json`): bands, rooms, layer resolution, the world scope | Built, with editing in the level editor; Tiled conversion not yet |
 | [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, voices and dialogues | Built |
 
 ## Where else design lives

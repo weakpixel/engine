@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 	"image/color"
+	"io/fs"
 	"log"
 	"math"
 	"os"
@@ -125,7 +126,10 @@ type Engine struct {
 	// worlds are the world scopes of the loaded rooms, by world key, and
 	// installed the world whose layers are in Layers and Groups (see
 	// room-level.go).
-	worlds    map[string]*worldRef
+	worlds map[string]*worldRef
+	// data is the asset server's file system with the world texts of
+	// SetWorldData; nil without Config.FS.
+	data      *dataFS
 	installed *installedWorld
 	// boot is the load of the library's global package, or nil.
 	boot *library.Load
@@ -221,8 +225,15 @@ func New(cfg Config) *Engine {
 	if onErr == nil {
 		onErr = func(err error) { log.Print(err) }
 	}
+	// The asset server reads through dataFS, so SetWorldData can put a
+	// world's text in front of its file.
+	var assetFS fs.FS
+	if cfg.FS != nil {
+		e.data = &dataFS{base: cfg.FS}
+		assetFS = e.data
+	}
 	e.assets = asset.NewServer(asset.Options{
-		FS:            cfg.FS,
+		FS:            assetFS,
 		Workers:       cfg.Workers,
 		CommitBudget:  cfg.CommitBudget,
 		KeepAlive:     cfg.KeepAlive,

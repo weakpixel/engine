@@ -219,7 +219,8 @@ func TestReadWorld(t *testing.T) {
 	if got, _ := json.Marshal(list["documents"]); string(got) != `[{"kind":"world","name":"W","objects":3,"path":"w/w.world.json","rooms":2}]` {
 		t.Errorf("list_documents = %s", got)
 	}
-	// Edit tools stay levels and prefabs only.
+	// The read tools of one object stay levels and prefabs only; the edit
+	// tools take a room (worlds_test.go).
 	_, errText := callTool(t, s, "get_object", `{"path":"w/w.world.json","id":"c"}`)
 	mustContain(t, errText, "not a document")
 }

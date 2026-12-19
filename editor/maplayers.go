@@ -161,9 +161,10 @@ func (s *Session) SetMapLayerHidden(mapKey, path string, hidden bool) error {
 // there is none below. With several maps (a world) it uses the map whose
 // bounds contain pos, else the first. It reports false when there is no
 // backdrop map or the map has no object layer, and the caller keeps its
-// own default.
+// own default. In a world it reports false: a room's object draws at a
+// sublayer offset in its record's band (see [Session.DefaultBand]).
 func (s *Session) DefaultLayer(pos gfx.Vec2) (int16, bool) {
-	if s.e == nil {
+	if s.e == nil || s.world != nil {
 		return 0, false
 	}
 	refs := s.mapLayerRefs()

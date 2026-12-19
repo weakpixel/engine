@@ -18,6 +18,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // Transport sends one message to the host. It is called on the game
@@ -58,6 +59,8 @@ type Bridge struct {
 	gone atomic.Bool
 	// extraCaps are the capabilities a build adds, see [Bridge.AddCapability].
 	extraCaps []string
+	// warned are the world warnings the last applied document sent.
+	warned []string
 }
 
 // AddCapability makes "ready" list name besides [Capabilities], for a feature
@@ -214,7 +217,15 @@ func (b *Bridge) settings(m inbound) {
 		b.setSnap(*m.Snap)
 	}
 	if m.Grid != nil {
-		b.setGrid(*m.Grid)
+		b.setGrid(m.Grid)
+	}
+	if m.Brush != nil {
+		b.setBrush(*m.Brush)
+	}
+	if m.Band != nil {
+		if err := b.SetBand(*m.Band); err != nil {
+			b.sendError(fmt.Errorf("bridge: settings: %w", err))
+		}
 	}
 	if m.ShowGrid != nil {
 		b.SetGridShown(*m.ShowGrid)
@@ -251,6 +262,33 @@ func (b *Bridge) settings(m inbound) {
 	}
 }
 
+// setBrush sets the tile brush; a bad tool, flip, layer or tile answers an
+// error and keeps the brush.
+func (b *Bridge) setBrush(p brushSetting) {
+	tool, err := editor.ParsePaintTool(p.Tool)
+	if err != nil {
+		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
+		return
+	}
+	var flip worldfile.Flip
+	for _, name := range p.Flip {
+		switch name {
+		case "horizontal":
+			flip |= worldfile.FlipHorizontal
+		case "vertical":
+			flip |= worldfile.FlipVertical
+		case "diagonal":
+			flip |= worldfile.FlipDiagonal
+		default:
+			b.sendError(fmt.Errorf("bridge: settings: brush: unknown flip %q (want horizontal, vertical or diagonal)", name))
+			return
+		}
+	}
+	if err := b.SetBrush(editor.Brush{Tool: tool, Layer: p.Layer, Tile: p.Tile, Flip: flip}); err != nil {
+		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
+	}
+}
+
 // setRate applies the parts of a settings "rate" over the session's
 // rates; bad rates answer an error and change nothing.
 func (b *Bridge) setRate(p rateSetting) {
@@ -279,14 +317,30 @@ func (b *Bridge) setSnap(name string) {
 	b.SetSnap(mode)
 }
 
-// setGrid sets the grid step; one that is not greater than 0 answers an
-// error and keeps the step.
-func (b *Bridge) setGrid(step float32) {
-	if !(step > 0) {
-		b.sendError(fmt.Errorf("bridge: settings: grid %v is not greater than 0", step))
+// setGrid sets the grid from a number (square cells at the origin) or a
+// {"cellSize", "origin"} object; a cell side that is not greater than 0 or
+// another value answers an error and keeps the grid.
+func (b *Bridge) setGrid(raw json.RawMessage) {
+	var g editor.Grid
+	var step float32
+	if err := json.Unmarshal(raw, &step); err == nil {
+		g = editor.SquareGrid(step)
+	} else {
+		var o struct {
+			CellSize *struct{ X, Y float32 } `json:"cellSize"`
+			Origin   struct{ X, Y float32 }  `json:"origin"`
+		}
+		if err := json.Unmarshal(raw, &o); err != nil || o.CellSize == nil {
+			b.sendError(fmt.Errorf("bridge: settings: grid %s is not a number or {cellSize, origin}", raw))
+			return
+		}
+		g = editor.Grid{CellSize: gfx.Vec2{X: o.CellSize.X, Y: o.CellSize.Y}, Origin: gfx.Vec2{X: o.Origin.X, Y: o.Origin.Y}}
+	}
+	if !g.Valid() {
+		b.sendError(fmt.Errorf("bridge: settings: grid %s is not greater than 0", raw))
 		return
 	}
-	b.SetGrid(step)
+	b.SetGrid(g)
 }
 
 // setGizmoScale sets the gizmo scale; one outside 1 to 3 answers an error
@@ -380,6 +434,61 @@ func (b *Bridge) applied(err error) {
 	}
 	b.send(appliedMsg{Type: "applied"})
 	b.sendObjects()
+	b.sendWorld()
+	b.sendWarnings()
+}
+
+// sendWarnings sends the world's warnings (editor.Session.Warnings) as
+// "error" messages, each once while it lasts: a warning the last applied
+// document also had is not sent again.
+func (b *Bridge) sendWarnings() {
+	var now []string
+	for _, w := range b.Warnings() {
+		now = append(now, w.Error())
+	}
+	for _, msg := range now {
+		if !slices.Contains(b.warned, msg) {
+			b.send(errorMsg{Type: "error", Message: msg})
+		}
+	}
+	b.warned = now
+}
+
+// sendWorld sends "rooms" and "layers" when a world is open.
+func (b *Bridge) sendWorld() {
+	if !b.InWorld() {
+		return
+	}
+	rooms := b.Rooms()
+	ri := make([]roomInfo, len(rooms))
+	for i, r := range rooms {
+		ri[i] = roomInfo{ID: r.ID, Name: r.Name, Position: vec{r.Position.X, r.Position.Y}, Size: vec{r.Size.X, r.Size.Y}}
+	}
+	b.send(roomsMsg{Type: "rooms", Room: b.OpenRoom(), Rooms: ri})
+	layers := b.WorldLayerList()
+	li := make([]layerInfo, len(layers))
+	for i, l := range layers {
+		li[i] = layerInfo{ID: l.ID, Name: l.Name, YSort: l.YSort, Effect: l.Effect}
+	}
+	b.send(layersMsg{Type: "layers", Layers: li})
+}
+
+// sendCreate asks the host to append obj to the document, in a world to
+// the open room's objects. Without an open room (a world's overview) it
+// answers an error instead.
+func (b *Bridge) sendCreate(what string, obj json.RawMessage) {
+	if b.InWorld() && b.OpenRoom() == "" {
+		b.sendError(fmt.Errorf("%s: the world overview has no objects: open a room", what))
+		return
+	}
+	if band := b.DefaultBand(); band != "" {
+		var err error
+		if obj, err = setField(obj, "layer", json.RawMessage(strconv.Quote(band))); err != nil {
+			b.sendError(fmt.Errorf("%s: %w", what, err))
+			return
+		}
+	}
+	b.send(createMsg{Type: "create", Room: b.OpenRoom(), Object: obj})
 }
 
 // Open opens the level like editor.Session.Open and tells the host the
@@ -389,6 +498,7 @@ func (b *Bridge) Open(text []byte) error {
 		return err
 	}
 	b.sendObjects()
+	b.sendWorld()
 	return nil
 }
 
@@ -404,7 +514,7 @@ func (b *Bridge) sendObjects() {
 func (b *Bridge) event(ev editor.Event) {
 	switch ev := ev.(type) {
 	case editor.Edit:
-		b.send(editMsg{Type: "edit", ID: ev.ID, Part: ev.Part, Component: ev.Component, JSON: ev.JSON, Override: ev.Override})
+		b.send(editMsg{Type: "edit", Room: b.OpenRoom(), ID: ev.ID, Part: ev.Part, Component: ev.Component, JSON: ev.JSON, Override: ev.Override})
 	case editor.Applied:
 		b.applied(ev.Err)
 	case editor.Selection:
@@ -419,6 +529,19 @@ func (b *Bridge) event(ev editor.Event) {
 			layers[i] = mapLayerInfo{Map: l.Map, Name: l.Name, Path: l.Path, Kind: l.Kind, Layer: l.Layer, Hidden: l.Hidden}
 		}
 		b.send(mapLayersMsg{Type: "mapLayers", Layers: layers})
+	case editor.RoomMove:
+		b.send(roomMoveMsg{Type: "roomMove", Room: ev.Room, X: ev.X, Y: ev.Y})
+	case editor.Tiles:
+		cells := make([][2]any, len(ev.Cells))
+		for i, c := range ev.Cells {
+			cells[i] = [2]any{c.Index, c.Tile}
+		}
+		b.send(tilesMsg{Type: "tiles", Room: ev.Room, Layer: ev.Layer, Cells: cells})
+	case editor.TileLayerResize:
+		b.send(tileLayerResizeMsg{Type: "tileLayerResize", Room: ev.Room, Layer: ev.Layer,
+			CellOrigin: vecInt{ev.CellOrigin.X, ev.CellOrigin.Y}, Width: ev.Width, Height: ev.Height, Tiles: ev.Tiles})
+	case editor.ObjectLayer:
+		b.send(objectLayerMsg{Type: "objectLayer", Room: ev.Room, ID: ev.ID, Layer: ev.Layer})
 	case editor.Camera:
 		b.send(cameraMsg{Type: "camera", X: ev.X, Y: ev.Y, Zoom: ev.Zoom})
 	case editor.Mode:

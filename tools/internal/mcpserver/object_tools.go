@@ -15,6 +15,7 @@ import (
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/jsonedit"
 	"github.com/weakpixel/engine/tools/internal/mcp"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // transformKey is the component that holds an object's position
@@ -189,6 +190,8 @@ func sameJSON(a, b any) bool {
 
 type placeArgs struct {
 	Path   string   `json:"path"`
+	Room   string   `json:"room"`
+	Band   string   `json:"band"`
 	Preset string   `json:"preset"`
 	Prefab string   `json:"prefab"`
 	X      *float64 `json:"x"`
@@ -215,8 +218,12 @@ func (t *tools) placeObject(_ context.Context, a placeArgs) (any, error) {
 			return nil, err
 		}
 	}
+	band, err := t.placeBand(a)
+	if err != nil {
+		return nil, err
+	}
 	var newID string
-	out, err := t.editDocument(a.Path, a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
+	out, err := t.editDocument(roomKey(a.Path, a.Room), a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		used := docIDs(doc)
 		id := a.ID
 		switch {
@@ -241,6 +248,11 @@ func (t *tools) placeObject(_ context.Context, a placeArgs) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if band != "" {
+			if obj, err = jsonedit.Set(obj, []byte(strconv.Quote(band)), "layer"); err != nil {
+				return nil, err
+			}
+		}
 		return jsonedit.Insert(text, obj, -1, "objects")
 	})
 	if err != nil {
@@ -250,6 +262,39 @@ func (t *tools) placeObject(_ context.Context, a placeArgs) (any, error) {
 	return out, nil
 }
 
+// placeBand is the world layer a placed object goes into: a.Band, else the
+// world's editor.defaultLayer, else none; "" outside a world. A band the
+// world does not have is an error, as is a band for a level.
+func (t *tools) placeBand(a placeArgs) (string, error) {
+	if !isWorldKey(a.Path) {
+		if a.Band != "" {
+			return "", fmt.Errorf(`"band" is for the rooms of a world, and %s is not one`, a.Path)
+		}
+		return "", nil
+	}
+	_, data, err := t.readWorldFile(a.Path)
+	if err != nil {
+		return "", err
+	}
+	f, err := worldfile.Decode(data)
+	if err != nil {
+		return "", fmt.Errorf("%s does not decode, so no edit is made: %w", a.Path, err)
+	}
+	band := a.Band
+	if band == "" && len(f.Editor) > 0 {
+		var ed struct {
+			DefaultLayer string `json:"defaultLayer"`
+		}
+		if json.Unmarshal(f.Editor, &ed) == nil {
+			band = ed.DefaultLayer
+		}
+	}
+	if _, ok := f.LayerIndex(band); band != "" && !ok {
+		return "", fmt.Errorf("%s has no layer %q", a.Path, band)
+	}
+	return band, nil
+}
+
 type removeObjectArgs struct{ objArgs }
 
 func (t *tools) removeObject(_ context.Context, a removeObjectArgs) (any, error) {
@@ -257,7 +302,7 @@ func (t *tools) removeObject(_ context.Context, a removeObjectArgs) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	return t.editDocument(a.Path, a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
+	return t.editDocument(a.key(), a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		i, obj, err := locate(doc, a.objArgs)
 		if err != nil {
 			return nil, err
@@ -305,9 +350,12 @@ func (t *tools) objectEditTools() []*mcp.Tool {
 			"Adds an object at the end of the document's objects: a Transform at (x, y) with the components of a preset when one is "+
 				"given (its features turned on, then its start values), or an instance of a prefab that overrides only the position. "+
 				"The id is <preset or prefab name, else object>-<n> unless given. layer, when given, is written into the drawn components (the editor's default "+
-				"layer from a Tiled backdrop is not applied here). Writes the document's file.",
+				"layer from a Tiled backdrop is not applied here). In a world (*.world.json) give room; x and y are then local to the room, "+
+				"layer is the sublayer offset in the band (0 to 99), and the record's layer is band, else the world's editor.defaultLayer. Writes the document's file.",
 			mcp.Object(map[string]*mcp.Schema{
-				"path":   mcp.String("asset key of the document"),
+				"path":   mcp.String("asset key of the document (a level, prefab or world)"),
+				"room":   mcp.String("for a world: the id of the room to place the object in"),
+				"band":   mcp.String("for a world: the layer id the object draws in; default editor.defaultLayer"),
 				"preset": mcp.String("preset key, e.g. demo.Crate (list_presets); none for an object with only a Transform"),
 				"prefab": mcp.String("asset key of a prefab to instantiate (list_assets kind prefab)"),
 				"x":      mcp.Number("world x of the object"),
@@ -321,6 +369,13 @@ func (t *tools) objectEditTools() []*mcp.Tool {
 			"Deletes an object from the document's file. Refused, naming the referrers, while another object refers to its id.",
 			mcp.Object(objProps(nil), "path"),
 			destructive, t.removeObject),
+		tool("set_object_layer", "Set the layer of a world object",
+			"Moves an object of a world room (*.world.json) to another of the world's draw layers by writing its record's layer. "+
+				"Its drawn components keep their Layer, which is the sublayer offset in the band. Writes the document's file.",
+			mcp.Object(objProps(map[string]*mcp.Schema{
+				"layer": mcp.String("layer id of the world (read_document lists them)"),
+			}), "path", "room", "layer"),
+			editable, t.setObjectLayer),
 	}
 }
 

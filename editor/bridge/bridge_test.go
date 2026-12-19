@@ -119,7 +119,7 @@ func TestReadyAndDocument(t *testing.T) {
 	for _, c := range ready[0]["capabilities"].([]any) {
 		caps = append(caps, c.(string))
 	}
-	if want := []string{"level.map-layers", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.play"}; !slices.Equal(caps, want) {
+	if want := []string{"level.map-layers", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.play", "world.rooms"}; !slices.Equal(caps, want) {
 		t.Errorf("ready capabilities = %v, want %v", caps, want)
 	}
 	if !slices.IsSorted(Capabilities) {
@@ -473,11 +473,11 @@ func TestSettingsGrid(t *testing.T) {
 		t.Fatalf("a level starts with grid %v shown %v", f.b.Grid(), f.b.GridShown())
 	}
 	f.recv(`{"type":"settings","grid":4}`)
-	if f.b.Grid() != 4 || f.b.GridShown() {
+	if f.b.Grid() != editor.SquareGrid(4) || f.b.GridShown() {
 		t.Errorf("after grid 4: step %v shown %v", f.b.Grid(), f.b.GridShown())
 	}
 	f.recv(`{"type":"settings","showGrid":true}`)
-	if f.b.Grid() != 4 || !f.b.GridShown() {
+	if f.b.Grid() != editor.SquareGrid(4) || !f.b.GridShown() {
 		t.Errorf("after showGrid: step %v shown %v", f.b.Grid(), f.b.GridShown())
 	}
 	for _, bad := range []string{"0", "-8"} {
@@ -486,7 +486,7 @@ func TestSettingsGrid(t *testing.T) {
 		if len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), "bridge: settings: grid "+bad+" is not greater than 0") {
 			t.Errorf("grid %s answered %v", bad, errs)
 		}
-		if f.b.Grid() != 4 {
+		if f.b.Grid() != editor.SquareGrid(4) {
 			t.Errorf("grid %s changed the step to %v", bad, f.b.Grid())
 		}
 	}
@@ -545,7 +545,7 @@ func TestSettingsKeepsParts(t *testing.T) {
 	f := newFixture(t)
 	f.recv(`{"type":"settings","snap":"grid","grid":4}`)
 	f.recv(`{"type":"settings","stage":{"background":"#102030"}}`)
-	if got := f.b.Snap(); got != editor.SnapGrid || f.b.Grid() != 4 {
+	if got := f.b.Snap(); got != editor.SnapGrid || f.b.Grid() != editor.SquareGrid(4) {
 		t.Errorf("snap %v grid %v after a settings message without them, want grid, 4", got, f.b.Grid())
 	}
 	if got := f.host.take("error"); len(got) != 0 {

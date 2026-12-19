@@ -80,7 +80,7 @@ func (t *tools) setAssetField(_ context.Context, a setAssetFieldArgs) (any, erro
 		}
 	}
 	value, _ := json.Marshal(a.Asset)
-	return t.editDocument(a.Path, a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
+	return t.editDocument(a.key(), a.Expect, func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		i, obj, err := locate(doc, a.objArgs)
 		if err != nil {
 			return nil, err

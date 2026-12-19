@@ -116,7 +116,7 @@ func TestMotionHandleDragsEndPoint(t *testing.T) {
 func TestMotionHandleSnapAndAbsolute(t *testing.T) {
 	f, px := gizmoFixture(t, motionAbsolute("a", 10, 10, 50, 50))
 	f.s.SetSnap(SnapGrid)
-	f.s.SetGrid(16)
+	f.s.SetGrid(SquareGrid(16))
 	f.s.Select("a")
 	f.gesture(px(50, 50), px(97, 18))
 	if got, _, _ := f.motion("a").Move(); got != (gfx.Vec2{X: 96, Y: 16}) {

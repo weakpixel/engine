@@ -66,7 +66,7 @@ var Kinds = []Kind{
 	preview(filekind.Shader, "preview a shader drawn on a texture, with a control per +shader:param marker"),
 	preview(filekind.Map, "preview a Tiled map: layers and objects"),
 	preview(filekind.Tileset, "preview a Tiled tileset: tile ids, collision and animations"),
-	preview(filekind.World, "preview a Tiled world: its maps and the levels that use them"),
+	preview(filekind.TiledWorld, "preview a Tiled world: its maps and the levels that use them"),
 	preview(filekind.Aseprite, "play the clips of an Aseprite export, read-only"),
 	preview(filekind.Voice, "preview a voice with sound: says a line from the panel, with the piano roll of its notes; edit it in the Voice Editor"),
 	preview(filekind.Dialogue, "preview a dialogue with sound: plays it in a box, Next goes on; edit it in the Voice Editor"),

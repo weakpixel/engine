@@ -43,14 +43,14 @@ The game describes itself (`host.Game`: config, systems) and the host connects t
 A second `main` behind the `editor` build tag keeps the game's own `main` out of the wasm; both share the game's config and setup functions, so no package split is needed.
 Rejected: generating a main with `go build -overlay` (hides what runs), and a generic player shipped by the engine (it would not know the game's components, systems or scripts).
 
-**Two stages, one wasm.**
+**Stages, one wasm.**
 A level is edited among the game: its systems run in edit mode if they opt in ([`game.EditRunner`](../guide/engine/dev-tools.md#the-tool-hook)) and its map is its backdrop.
 A prefab used to open the same way, so it sat at (0, 0) in the middle of a world, with the hero, the camera rig's bounds and a Play that ran the whole game around it.
-The prefab stage starts none of the game's systems and no levels, resets the camera rig, paints a neutral background and draws a grid and the origin over the picture (`editor.Stage`, drawn in `DrawFinal` in window pixels).
+The prefab stage starts none of the game's systems and no levels, resets the camera rig, paints a neutral background and draws a grid and the origin over the picture (`editor.Stage`, drawn in `DrawFinal`).
 It plays as a level does (prefab Play under [modes](#modes)).
 
 **The page names the stage.**
-The extension sets `weakpixelHost.stage` (`level` or `prefab`, by file suffix) and `weakpixelHost.path` (the first file's asset key) beside `assetBase`.
+The extension sets `weakpixelHost.stage` (`level`, `prefab` or [`world`](editor-world.md), by file suffix) and `weakpixelHost.path` (the first file's asset key) beside `assetBase`.
 Ebiten runs one game per process, so a change of stage reloads the page; switching between two files of the same stage uses `open`.
 These page fields are not protocol messages.
 

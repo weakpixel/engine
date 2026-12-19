@@ -52,6 +52,10 @@ type roomLevel struct {
 	prefabs []prefab.Handle
 	// collision is the room's collision grids in the Space (nil for none).
 	collision *worldmap.RoomCollision
+	// data is set for a room of LoadRoomData: it is decoded from the
+	// world text of SetWorldData, not from the World asset, and spawns
+	// only once its map was built from that text.
+	data bool
 }
 
 // installedWorld is the world whose layers are in Engine.Layers and
@@ -179,15 +183,18 @@ func (l *Level) spawnRoom(e *Engine) asset.State {
 		default:
 			return st
 		}
-		room, err := w.File.Room(r.id)
+		room, table, err := e.decodeRoom(r, w)
 		if err != nil {
 			return e.failRoom(l, err)
 		}
-		r.id, r.room, r.doc, r.table = room.ID, room, room.Document(), w.Layers
+		r.id, r.room, r.doc, r.table = room.ID, room, room.Document(), table
 		l.path = r.world.key + "#" + room.ID
 		l.mapH = tilemap.LoadMap(l.scope, l.path)
+		if l.opts.NoDocuments {
+			r.doc = nil
+		}
 		keys, err := god.PrefabKeys(r.doc)
-		if err != nil {
+		if err != nil && r.doc != nil {
 			return e.failRoom(l, err)
 		}
 		for _, k := range keys {
@@ -200,12 +207,29 @@ func (l *Level) spawnRoom(e *Engine) asset.State {
 	}
 
 	maps := e.Stores().Maps()
-	switch _, st := maps.Lookup(l.mapH); st {
+	m, st := maps.Lookup(l.mapH)
+	switch st {
 	case asset.Failed:
 		return e.failRoom(l, maps.Err(l.mapH))
 	case asset.Ready:
 	default:
 		return st
+	}
+	if r.data {
+		// The text may have changed since the room was decoded, and the map
+		// may still be the one of an older text: decode again and wait until
+		// the map has the room's layers.
+		room, table, err := e.decodeRoom(r, e.Stores().Worlds().Get(r.world.world))
+		if err != nil {
+			return e.failRoom(l, err)
+		}
+		if !sameLayers(m, room) {
+			return asset.Waiting
+		}
+		r.room, r.table = room, table
+		if !l.opts.NoDocuments {
+			r.doc = room.Document()
+		}
 	}
 	prefabs := e.Stores().Prefabs()
 	for _, h := range r.prefabs {
@@ -254,7 +278,10 @@ func (e *Engine) spawnRoomNow(l *Level) error {
 		return err // the map is Ready, so this does not happen
 	}
 
-	objs, err := e.spawnObjects(l.scope, r.doc)
+	var objs []god.Object
+	if r.doc != nil {
+		objs, err = e.spawnObjects(l.scope, r.doc)
+	}
 	if err == nil {
 		err = e.placeRoomObjects(r, table, objs, pos)
 	}
@@ -281,6 +308,44 @@ func (e *Engine) spawnRoomNow(l *Level) error {
 	e.ownObjects(l, objs)
 	l.spawned = true
 	return nil
+}
+
+// decodeRoom decodes room r.id from the world text of SetWorldData for a
+// LoadRoomData room, else from the World asset w.
+func (e *Engine) decodeRoom(r *roomLevel, w *worldmap.World) (*worldfile.Room, worldmap.LayerTable, error) {
+	if !r.data {
+		room, err := w.File.Room(r.id)
+		return room, w.Layers, err
+	}
+	text := e.worldText(r.world.key)
+	if text == nil {
+		// SetWorldData(key, nil) went back to the file.
+		room, err := w.File.Room(r.id)
+		return room, w.Layers, err
+	}
+	f, room, err := worldfile.DecodeRoom(text, r.id)
+	if err != nil {
+		return nil, worldmap.LayerTable{}, err
+	}
+	ids := make([]string, len(f.Layers))
+	for i, ly := range f.Layers {
+		ids[i] = ly.ID
+	}
+	return room, worldmap.NewLayerTable(ids...), nil
+}
+
+// sameLayers reports whether map m was built from room: the same map
+// layers, by id, in the same order.
+func sameLayers(m *tilemap.Map, room *worldfile.Room) bool {
+	if len(m.Layers) != len(room.MapLayers) {
+		return false
+	}
+	for i := range m.Layers {
+		if m.Layers[i].Name != room.MapLayers[i].ID {
+			return false
+		}
+	}
+	return true
 }
 
 // placeRoomObjects resolves the draw layers of the room's objects and moves

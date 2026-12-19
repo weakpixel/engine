@@ -147,8 +147,10 @@ type object struct {
 // [New], set it as game.Config.Tool, and call [Session.Open] once the
 // engine exists (for example in a Start hook).
 type Session struct {
-	cfg   Config
-	e     *game.Engine
+	cfg Config
+	e   *game.Engine
+	// world is set in the world stage (world.go).
+	world *worldView
 	src   input.Source
 	level *game.Level
 	// name is the "name" of the last document Open accepted.
@@ -205,13 +207,17 @@ type Session struct {
 	hiddenAt     map[ecs.Entity]uint32
 
 	mouse mouseState
+	// paint is the tile brush and stroke of a world's room view.
+	paint paintState
 	// snap is the mode drags start in; alt and ctrl (Ctrl or Meta) are
 	// whether those keys are held this tick, which change it ([snapMode]).
 	snap      SnapMode
 	alt, ctrl bool
-	// grid is the grid step (0: DefaultGrid); gridShown is whether its lines
-	// are drawn once gridShownSet says the host chose.
-	grid                    float32
+	// grid is the host's grid (zero: DefaultGrid); gridShown is whether its
+	// lines are drawn once gridShownSet says the host chose. band is the
+	// current world layer (SetBand).
+	grid                    Grid
+	band                    string
 	gridShown, gridShownSet bool
 	// space is whether Space is held this tick, which turns the left button
 	// into a pan.
@@ -268,14 +274,29 @@ func (s *Session) Open(text []byte) error {
 	if s.e == nil {
 		return fmt.Errorf("editor: Open before the session is attached to an engine")
 	}
+	if key, room, ok := WorldPath(s.cfg.Path); ok {
+		return s.openWorld(key, room, text)
+	}
 	_, name, err := parseDocument(text)
 	if err != nil {
 		return err
 	}
+	s.closeLevel()
+	return s.openDocument(text, name)
+}
+
+// closeLevel unloads the open level and, in a world, its room maps.
+func (s *Session) closeLevel() {
 	if s.level != nil {
 		s.e.UnloadLevel(s.level)
 		s.level, s.objs, s.order, s.doc = nil, map[string]*object{}, nil, nil
 	}
+	s.closeWorld()
+}
+
+// openDocument opens text, a parsed GOD document named name, as the level
+// at Config.Path (see Open).
+func (s *Session) openDocument(text []byte, name string) error {
 	s.prefabs, s.prefabSeen = map[string]prefab.Handle{}, map[string]prefabStamp{}
 	s.pending, s.pendingOpen = nil, false
 	l, err := s.e.LoadLevelData(s.cfg.Path, []byte(`{"objects":[]}`))
@@ -312,7 +333,11 @@ func (s *Session) OpenAt(path string, text []byte) error {
 	if s.e == nil {
 		return fmt.Errorf("editor: OpenAt before the session is attached to an engine")
 	}
-	if _, _, err := parseDocument(text); err != nil {
+	if _, room, ok := WorldPath(path); ok {
+		if _, _, err := decodeWorld(text, room); err != nil {
+			return err
+		}
+	} else if _, _, err := parseDocument(text); err != nil {
 		return err
 	}
 	s.Stop()
@@ -341,6 +366,9 @@ func (s *Session) OpenAt(path string, text []byte) error {
 func (s *Session) Apply(text []byte) error {
 	if s.level == nil {
 		return fmt.Errorf("editor: Apply before Open")
+	}
+	if s.world != nil {
+		return s.applyWorld(text)
 	}
 	err := s.apply(text, false)
 	if errors.Is(err, errPending) {

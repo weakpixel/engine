@@ -17,20 +17,21 @@ type Kind string
 
 // The file kinds.
 const (
-	Sheet    Kind = "sheet"    // a grid sprite sheet, edited
-	Anim     Kind = "anim"     // an animation definition, edited
-	Fx       Kind = "fx"       // a particle effect, edited
-	Prefab   Kind = "prefab"   // a prefab, edited in the level editor's prefab stage
-	Texture  Kind = "texture"  // an image
-	Atlas    Kind = "atlas"    // a texture atlas with named frames
-	Font     Kind = "font"     // a TrueType or OpenType font
-	Shader   Kind = "shader"   // a Kage shader
-	Map      Kind = "map"      // a Tiled map
-	Tileset  Kind = "tileset"  // a Tiled tileset
-	World    Kind = "world"    // a Tiled world
-	Aseprite Kind = "aseprite" // an Aseprite export, previewed read-only (the format belongs to Aseprite)
-	Voice    Kind = "voice"    // a voice of package speech, with sound
-	Dialogue Kind = "dialogue" // a dialogue of package speech, with sound
+	Sheet      Kind = "sheet"      // a grid sprite sheet, edited
+	Anim       Kind = "anim"       // an animation definition, edited
+	Fx         Kind = "fx"         // a particle effect, edited
+	Prefab     Kind = "prefab"     // a prefab, edited in the level editor's prefab stage
+	Texture    Kind = "texture"    // an image
+	Atlas      Kind = "atlas"      // a texture atlas with named frames
+	Font       Kind = "font"       // a TrueType or OpenType font
+	Shader     Kind = "shader"     // a Kage shader
+	Map        Kind = "map"        // a Tiled map
+	Tileset    Kind = "tileset"    // a Tiled tileset
+	TiledWorld Kind = "tiledworld" // a Tiled world
+	World      Kind = "world"      // a native world with its rooms, edited in the level editor's world stage
+	Aseprite   Kind = "aseprite"   // an Aseprite export, previewed read-only (the format belongs to Aseprite)
+	Voice      Kind = "voice"      // a voice of package speech, with sound
+	Dialogue   Kind = "dialogue"   // a dialogue of package speech, with sound
 )
 
 // Info is one file kind.
@@ -59,13 +60,14 @@ var All = []Info{
 	{Kind: Anim, Suffixes: []string{".anim.json"}, CaseSensitive: true, Edits: true},
 	{Kind: Fx, Suffixes: []string{".fx.json"}, CaseSensitive: true, Edits: true},
 	{Kind: Prefab, Suffixes: []string{".prefab.json"}, CaseSensitive: true, Edits: true, Stage: true},
+	{Kind: World, Suffixes: []string{".world.json"}, CaseSensitive: true, Edits: true, Stage: true},
 	{Kind: Texture, Suffixes: []string{".png", ".jpg", ".jpeg"}},
 	{Kind: Atlas, Suffixes: []string{".atlas.json"}},
 	{Kind: Font, Suffixes: []string{".ttf", ".otf"}},
 	{Kind: Shader, Suffixes: []string{".kage"}},
 	{Kind: Map, Suffixes: []string{".tmj"}},
 	{Kind: Tileset, Suffixes: []string{".tsj"}},
-	{Kind: World, Suffixes: []string{".world"}},
+	{Kind: TiledWorld, Suffixes: []string{".world"}},
 	{Kind: Aseprite, Suffixes: []string{".aseprite.json", ".ase.json"}, CaseSensitive: true},
 	{Kind: Voice, Suffixes: []string{".voice.json"}, Sound: true},
 	{Kind: Dialogue, Suffixes: []string{".dialogue.json"}, Sound: true},

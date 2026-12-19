@@ -16,8 +16,11 @@ import (
 // instance of a prefab (Prefab set, Components its overrides) until the
 // session expands it.
 type docObject struct {
-	ID         string                     `json:"id"`
-	Prefab     string                     `json:"prefab"`
+	ID     string `json:"id"`
+	Prefab string `json:"prefab"`
+	// Layer is the world layer of a record of a world room (world.go); a
+	// level document has none.
+	Layer      string                     `json:"layer"`
 	Components map[string]json.RawMessage `json:"components"`
 	// Children are the overrides of the parts of an instance of a
 	// multi-object prefab (see god.PrefabEntry).

@@ -36,8 +36,9 @@ Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the
 - **Scripts get `room.GoToWorld(world, room, spawn)`;** `room.GoTo` keeps its signature.
 - **Document `version` is 0** and changes freely until the first release, like GOD and the editor protocol.
 
+The level editor's world stage is in [editor-world.md](editor-world.md).
+
 ## Not built yet
 
 - Converting Tiled maps and worlds to native worlds; a native tileset format.
 - Preloading neighbor rooms, scroll transitions with two rooms visible, saving room state.
-- Editing worlds in the level editor (session, protocol, tools).

@@ -14,7 +14,7 @@ func ConnectPage(func(msg []byte)) (Transport, bool) { return nil, false }
 // own FS, not from a host page.
 func AssetBase() (string, bool) { return "", false }
 
-// Stage returns the WPIX_STAGE environment variable ("level" or
+// Stage returns the WPIX_STAGE environment variable ("level", "prefab" or "world"; or
 // "prefab"), "" when it is not set.
 func Stage() string { return os.Getenv(EnvStage) }
 

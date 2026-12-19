@@ -28,7 +28,8 @@ type SpawnOptions struct {
 	Chunked bool
 	// NoDocuments loads a map alone: game.Engine's loaders then skip the
 	// <map>.level.json documents they would spawn with it, and a group's own
-	// document. Read by game.Engine's loaders; [Spawn] and [SpawnTiledWorld] ignore it.
+	// document, and LoadRoom the room's objects and prefabs. Read by
+	// game.Engine's loaders; [Spawn] and [SpawnTiledWorld] ignore it.
 	NoDocuments bool
 	// SkipDocuments lists the asset keys of GOD documents the loaders must not
 	// spawn, for a tool that spawns that file itself. Read by game.Engine's

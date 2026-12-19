@@ -26,7 +26,7 @@ const (
 	minGridPixels = 4
 )
 
-// drawGrid draws the grid's lines, the multiples of [Session.Grid], in
+// drawGrid draws the lines of the active grid ([Session.ActiveGrid]) in
 // window pixels over the game's picture. Every gridMajorEvery-th line is
 // brighter.
 func (s *Session) drawGrid(screen ebiten.FinalScreen) {
@@ -34,8 +34,8 @@ func (s *Session) drawGrid(screen ebiten.FinalScreen) {
 	w, h := float32(b.Dx()), float32(b.Dy())
 	// The window position of the world origin and the grid step in pixels
 	// come from mapping one grid cell.
-	step := s.Grid()
-	cell := s.windowRect(gfx.Rect{Max: gfx.Vec2{X: step, Y: step}})
+	g := s.ActiveGrid()
+	cell := s.windowRect(gfx.Rect{Min: g.Origin, Max: g.Origin.Add(g.CellSize)})
 	ox, oy := cell.Min.X, cell.Min.Y
 	px, py := cell.Max.X-cell.Min.X, cell.Max.Y-cell.Min.Y
 	if px >= minGridPixels && py >= minGridPixels {
