@@ -1,0 +1,45 @@
+# Native worlds and rooms
+
+The engine's own level format: one `*.world.json` per world, holding its draw layers, tilesets and rooms.
+Format, API and errors are in the [worlds guide](../guide/engine/worlds.md).
+
+## Why a format of our own
+
+Tiled is a good tile painter but a poor home for Game Objects, draw order and rooms.
+Objects already live in GOD documents next to the map, draw order is a per-game numbering, and a Tiled `.world` is a list of files, not rooms.
+A world document puts layers, rooms and objects in one place that the level editor owns and validates.
+
+Native rooms are a second input to the [tile model](tilemaps.md), next to the Tiled adapter.
+A room key `<file>.world.json#<room>` builds a `tilemap.Map` through the same unexported builder (`buildMap`) that Tiled maps use, with `Map.Tiled` nil.
+Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the map queries therefore need no new code.
+
+## Decisions
+
+- **Native alongside Tiled now, Tiled as an add-on later.** Every Tiled path keeps working and there is no converter yet. Converting Tiled files and moving the Tiled adapter to weakpixel/contrib come later.
+- **`.tsj` stays the tileset format.** It carries images, tile metadata, animation and collision shapes that `tilemap.Tileset` already loads. A native tileset format is a later decision.
+- **One file per world; a room is never a file.** Rooms of a world share layers, tilesets and the editor's world view, and moving a room is one field edit. The cost is that one room's change rewrites the world file.
+- **Room loads reuse the decoded document.** A room's map asset (`<world>.world.json#<room>`) is read and decoded by `tilemap`, which cannot reach the `World` asset (`worldmap` imports `tilemap`). Its map loader keeps the last two decoded documents and uses one only when the file's bytes are the same, so a room load decodes only its own room, a changed file decodes again, and no world has to be tracked. The asset server still reads the file for each room; that read is cheap next to the decode, and the two cached documents are bounded memory.
+- **No nested map-layer groups.** Bands already organize content. Groups would add a third hierarchy next to bands and `Parent` that affects tiles but not objects, and `tilemap` flattens them to per-layer values anyway. Per-layer `offset`, `opacity`, `tint`, `parallax` and `visible` stay; groups can come back as a new `kind`.
+- **One flat `objects` list per room, with `layer` on the record.** Objects that draw nothing need no band, moving an object between bands is one field edit, and the room stays one GOD document and one reference scope. `layer` sits on the world record, not in GOD, so `god` is unchanged.
+- **Image layers are part of the format.** Backgrounds need repeat and parallax, which sprites don't have and `tilemap` already draws.
+- **One tile cell size per world.** `tilemap.Map` has one cell size; per-band cell sizes would touch the extract, chunks, culling and the collision grid. Per-layer object snap grids are editor data under `editor.layerGrids`.
+- **Editor-only data lives under `editor`.** The runtime ignores the block, so editor settings never change game behavior.
+- **Bands of 100 sublayers, at most 100 layers, world content in `[0, 9999]`.** A stride of 10 is too tight for prefab parts and hierarchy offsets. The Y-sort bitset and group ranges cost the same at any stride, and a fixed range leaves the rest of `int16` to the game.
+- **An authored `Layer` on a root is a sublayer offset; relative children keep the hierarchy's rule.** Writing the band number onto every drawable would be overwritten by `hierarchy` every tick and would flatten a prefab's internal order. The resolution runs once at spawn, so there is no per-tick cost.
+- **Collision layers by name (`collision.LayerNamed`).** The engine already names collision layers; a registry in the document would be a second mapping step. An unknown name is a load error.
+- **No standalone collision maps.** A data-only tile layer with `collisionLayer` is invisible collision terrain painted with the same tools as visible tiles: one grid concept instead of two.
+- **Errors, not panics, for documents; panics for `LayerTable` misuse.** Documents are input, so every problem is collected with `errors.Join` and named by JSON path. An unknown layer id or out-of-range offset in game code is a programmer error and panics with `worldmap: `.
+- **The engine owns the installed world.** One world's layers are installed in `Engine.Layers` and `Engine.Groups` at a time. Installing clears the previous world's Y-sort and removes its effect groups (`render.GroupConfig.Remove`). An effect that overlaps a game group fails the room before anything is added (`GroupConfig.Free`).
+- **A world scope plus a room scope.** The world document, its tilesets and its mounted packs are shared by the loaded rooms of that world; each room's own assets go into its level's scope. Moving between rooms of one world reloads no tileset and mounts no pack.
+- **Packages.** `worldmap/worldfile` decodes and validates with the standard library only, like `anim/animfile` and `tiled`. `worldmap` holds the `World` asset kind, `LayerTable` and `Install`. The name avoids `ecs.World` and `Engine.World()`. `tilemap` imports `worldmap/worldfile` to build room maps, as it imports `tiled`; `worldmap` imports `tilemap`; `game` imports `worldmap`.
+- **Room exits name rooms, not files.** `RoomExit.Target` is a room id inside a world and a base key otherwise; `RoomExit.World` names another world.
+- **Scripts get `room.GoToWorld(world, room, spawn)`;** `room.GoTo` keeps its signature.
+- **Deleting a layer deletes its content.** `worldedit.DeleteLayer` removes the objects and map layers drawn in it, and every object attached to one of them through `Parent`, so that no object keeps a missing parent. The alternatives, moving the content to another layer or leaving it without a layer, would change what the world shows or keep data nobody can see. A rename rewrites every reference instead; the references are the `layer` of objects and map layers, `editor.defaultLayer` and the keys of `editor.layerGrids`.
+- **Document `version` is 0** and changes freely until the first release, like GOD and the editor protocol.
+
+The level editor's world stage is in [editor-world.md](editor-world.md).
+
+## Not built yet
+
+- Converting Tiled maps and worlds to native worlds; a native tileset format.
+- Preloading neighbor rooms, scroll transitions with two rooms visible, saving room state.

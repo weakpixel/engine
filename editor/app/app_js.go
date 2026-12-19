@@ -8,6 +8,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset/httpfs"
+	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/filekind"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/editor/hostlink"
@@ -41,8 +42,8 @@ import (
 // It returns when the window closes and ends the program with log.Fatal
 // when the page is not a host page or names a file no tool opens.
 func Main(x Extension) {
-	if info, err := filekind.Of(hostlink.Path()); err == nil && info.Stage {
-		runStage(x)
+	if info, err := filekind.Of(worldKey(hostlink.Path())); err == nil && info.Stage {
+		runStage(x, info.Kind)
 		return
 	}
 	t, err := editorapp.KindOf(hostlink.Path())
@@ -101,15 +102,25 @@ func Main(x Extension) {
 	}
 }
 
-// runStage opens a file of a stage kind (a prefab) in the level editor's
-// prefab stage. Without a game build no game code runs, so the page needs
+// worldKey is path without a room fragment ("forest.world.json#start"
+// names a room of forest.world.json).
+func worldKey(path string) string {
+	key, _, _ := editor.WorldPath(path)
+	return key
+}
+
+// runStage opens a file of a stage kind in the level editor: a prefab in
+// its prefab stage, a world in its world stage. Without a game build no game code runs, so the page needs
 // none: every engine component is linked (the blank imports above), the
 // game's own components come from the page's GOD files (weakpixelHost.god)
 // as types built from their schemas (host.Game.DataOnly), and x adds what a
 // game's own wpix-editor links.
-func runStage(x Extension) {
+func runStage(x Extension, kind filekind.Kind) {
 	p := host.PageFromHost()
 	p.Stage = host.StagePrefab
+	if kind == filekind.World {
+		p.Stage = host.StageWorld
+	}
 	if err := host.RunPage(x.prefabGame(), p); err != nil {
 		log.Fatalf("wpix-editor: %v", err)
 	}

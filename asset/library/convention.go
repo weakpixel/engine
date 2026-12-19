@@ -48,25 +48,26 @@ type Kind string
 // KindScript is a goscript file (script, which sets its loader in
 // script.Install).
 const (
-	KindUnknown  Kind = ""
-	KindTexture  Kind = "texture"  // *.png, *.jpg, *.jpeg
-	KindAtlas    Kind = "atlas"    // *.sheet.json (grid), *.atlas.json (TexturePacker)
-	KindClipSet  Kind = "clipset"  // *.anim.json, *.aseprite.json, *.ase.json
-	KindTileset  Kind = "tileset"  // *.tsj
-	KindMap      Kind = "map"      // *.tmj
-	KindWorld    Kind = "world"    // *.world
-	KindFont     Kind = "font"     // *.ttf, *.otf (load as "file.ttf#size")
-	KindShader   Kind = "shader"   // *.kage
-	KindSound    Kind = "sound"    // *.wav, *.ogg, *.mp3 outside a music/ folder
-	KindMusic    Kind = "music"    // *.wav, *.ogg, *.mp3 inside a music/ folder
-	KindBindings Kind = "bindings" // *.bindings.json
-	KindLevel    Kind = "level"    // *.level.json
-	KindPrefab   Kind = "prefab"   // *.prefab.json
-	KindEffect   Kind = "effect"   // *.fx.json
-	KindVoice    Kind = "voice"    // *.voice.json
-	KindLanguage Kind = "language" // *.lang.json
-	KindDialogue Kind = "dialogue" // *.dialogue.json
-	KindScript   Kind = "script"   // *.gs
+	KindUnknown    Kind = ""
+	KindTexture    Kind = "texture"     // *.png, *.jpg, *.jpeg
+	KindAtlas      Kind = "atlas"       // *.sheet.json (grid), *.atlas.json (TexturePacker)
+	KindClipSet    Kind = "clipset"     // *.anim.json, *.aseprite.json, *.ase.json
+	KindTileset    Kind = "tileset"     // *.tsj
+	KindMap        Kind = "map"         // *.tmj
+	KindTiledWorld Kind = "tiled-world" // *.world (Tiled)
+	KindWorld      Kind = "world"       // *.world.json (native world, see worldmap)
+	KindFont       Kind = "font"        // *.ttf, *.otf (load as "file.ttf#size")
+	KindShader     Kind = "shader"      // *.kage
+	KindSound      Kind = "sound"       // *.wav, *.ogg, *.mp3 outside a music/ folder
+	KindMusic      Kind = "music"       // *.wav, *.ogg, *.mp3 inside a music/ folder
+	KindBindings   Kind = "bindings"    // *.bindings.json
+	KindLevel      Kind = "level"       // *.level.json
+	KindPrefab     Kind = "prefab"      // *.prefab.json
+	KindEffect     Kind = "effect"      // *.fx.json
+	KindVoice      Kind = "voice"       // *.voice.json
+	KindLanguage   Kind = "language"    // *.lang.json
+	KindDialogue   Kind = "dialogue"    // *.dialogue.json
+	KindScript     Kind = "script"      // *.gs
 )
 
 // suffixKinds is checked in order, so the double suffixes come before
@@ -76,6 +77,7 @@ var suffixKinds = []struct {
 	kind   Kind
 }{
 	{".level.json", KindLevel},
+	{".world.json", KindWorld},
 	{".prefab.json", KindPrefab},
 	{".fx.json", KindEffect},
 	{".voice.json", KindVoice},
@@ -89,7 +91,7 @@ var suffixKinds = []struct {
 	{".sheet.json", KindAtlas},
 	{".tsj", KindTileset},
 	{".tmj", KindMap},
-	{".world", KindWorld},
+	{".world", KindTiledWorld},
 	{".png", KindTexture},
 	{".jpg", KindTexture},
 	{".jpeg", KindTexture},
@@ -142,7 +144,7 @@ func inFolder(p, dir string) bool {
 // language loads with the voices that name it.
 func entryKind(k Kind) bool {
 	switch k {
-	case KindTexture, KindAtlas, KindClipSet, KindTileset, KindMap, KindWorld,
+	case KindTexture, KindAtlas, KindClipSet, KindTileset, KindMap, KindTiledWorld, KindWorld,
 		KindShader, KindSound, KindMusic, KindBindings, KindPrefab, KindEffect,
 		KindVoice, KindDialogue, KindScript:
 		return true

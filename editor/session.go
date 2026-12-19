@@ -29,6 +29,7 @@ import (
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/script"
 	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap/worldedit"
 )
 
 // Config configures a [Session].
@@ -77,18 +78,11 @@ type Event interface{ event() }
 // override instead: only the fields that differ from the prefab, ready to
 // replace the instance's "components" entry, or {} when nothing differs
 // (the shell then drops the entry).
-type Edit struct {
-	ID string
-	// Part is set for an object of a multi-object prefab instance that is
-	// not its root: ID is then the id of the instance root, and with
-	// Override JSON is the override of the part, to go to
-	// "children.<Part>" of the instance's entry.
-	Part string
-	// Component is the component key, "Name" or "group.Name" (e.g. [TransformKey]).
-	Component string
-	JSON      []byte
-	Override  bool
-}
+//
+// Edit has the fields of [worldedit.ObjectEdit] (convert with
+// worldedit.ObjectEdit(e)): the text change it asks for is
+// [worldedit.SetObjectComponent], so a host writes it with one call.
+type Edit worldedit.ObjectEdit
 
 // TransformKey is the component key of gfx.Transform, the component the
 // viewport moves objects with and the drop places them by.
@@ -147,8 +141,10 @@ type object struct {
 // [New], set it as game.Config.Tool, and call [Session.Open] once the
 // engine exists (for example in a Start hook).
 type Session struct {
-	cfg   Config
-	e     *game.Engine
+	cfg Config
+	e   *game.Engine
+	// world is set in the world stage (world.go).
+	world *worldView
 	src   input.Source
 	level *game.Level
 	// name is the "name" of the last document Open accepted.
@@ -205,14 +201,21 @@ type Session struct {
 	hiddenAt     map[ecs.Entity]uint32
 
 	mouse mouseState
+	// paint is the tile brush and stroke of a world's room view.
+	paint paintState
 	// snap is the mode drags start in; alt and ctrl (Ctrl or Meta) are
 	// whether those keys are held this tick, which change it ([snapMode]).
 	snap      SnapMode
 	alt, ctrl bool
-	// grid is the grid step (0: DefaultGrid); gridShown is whether its lines
-	// are drawn once gridShownSet says the host chose.
-	grid                    float32
+	// grid is the host's grid (zero: DefaultGrid); gridShown is whether its
+	// lines are drawn once gridShownSet says the host chose. band is the
+	// current world layer (SetBand).
+	grid                    Grid
+	band                    string
 	gridShown, gridShownSet bool
+	// cursorShape is the cursor shape the session last set (room-edit.go),
+	// the default until it sets one.
+	cursorShape ebiten.CursorShapeType
 	// space is whether Space is held this tick, which turns the left button
 	// into a pan.
 	space bool
@@ -268,14 +271,29 @@ func (s *Session) Open(text []byte) error {
 	if s.e == nil {
 		return fmt.Errorf("editor: Open before the session is attached to an engine")
 	}
+	if key, room, ok := WorldPath(s.cfg.Path); ok {
+		return s.openWorld(key, room, text)
+	}
 	_, name, err := parseDocument(text)
 	if err != nil {
 		return err
 	}
+	s.closeLevel()
+	return s.openDocument(text, name)
+}
+
+// closeLevel unloads the open level and, in a world, its room maps.
+func (s *Session) closeLevel() {
 	if s.level != nil {
 		s.e.UnloadLevel(s.level)
 		s.level, s.objs, s.order, s.doc = nil, map[string]*object{}, nil, nil
 	}
+	s.closeWorld()
+}
+
+// openDocument opens text, a parsed GOD document named name, as the level
+// at Config.Path (see Open).
+func (s *Session) openDocument(text []byte, name string) error {
 	s.prefabs, s.prefabSeen = map[string]prefab.Handle{}, map[string]prefabStamp{}
 	s.pending, s.pendingOpen = nil, false
 	l, err := s.e.LoadLevelData(s.cfg.Path, []byte(`{"objects":[]}`))
@@ -312,7 +330,11 @@ func (s *Session) OpenAt(path string, text []byte) error {
 	if s.e == nil {
 		return fmt.Errorf("editor: OpenAt before the session is attached to an engine")
 	}
-	if _, _, err := parseDocument(text); err != nil {
+	if _, room, ok := WorldPath(path); ok {
+		if _, _, err := decodeWorld(text, room); err != nil {
+			return err
+		}
+	} else if _, _, err := parseDocument(text); err != nil {
 		return err
 	}
 	s.Stop()
@@ -341,6 +363,9 @@ func (s *Session) OpenAt(path string, text []byte) error {
 func (s *Session) Apply(text []byte) error {
 	if s.level == nil {
 		return fmt.Errorf("editor: Apply before Open")
+	}
+	if s.world != nil {
+		return s.applyWorld(text)
 	}
 	err := s.apply(text, false)
 	if errors.Is(err, errPending) {

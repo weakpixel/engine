@@ -19,7 +19,9 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | [camera.md](camera.md) | `camera`: the follow camera, its modes (`default`, `smooth`, `deadzone`, `spring`, `lookahead`) and how to combine them, bounds, snapping |
 | [shaders.md](shaders.md) | Kage shaders on sprites: how to write one, tested examples, driving `Params`, costs |
 | [post-processing.md](post-processing.md) | Layer groups (a shader over whole layers, light maps, fog of war) and post-processing passes (bloom, targets, the final pass) |
-| [tilemaps.md](tilemaps.md) | `tiled` + `tilemap`: Tiled maps, tilesets and worlds, what is supported, the map data API, the collision grid, spawning, parallax, flips |
+| [tilemaps.md](tilemaps.md) | `tilemap`: the tile model, the map data API, the collision grid, spawning, parallax, flips, chunks |
+| [worlds.md](worlds.md) | The native world format: layers as bands of render layers, rooms with tile, image and object layers, `LoadRoom`, `worldmap.LayerTable` |
+| [tiled.md](tiled.md) | Loading Tiled maps, tilesets and worlds: what is supported, `Map.Tiled`, objects and properties |
 | [input.md](input.md) | `input`: actions, bindings files, mapping contexts, players and devices, rebinding and profiles, touch, replay |
 | [audio.md](audio.md) | `sound`: effects, music crossfades, buses, positional sound, `SoundEmitter` |
 | [speech.md](speech.md) | `speech`: speaking entities and dialogue boxes with the voices of the voice library, events, pausing |
@@ -54,7 +56,7 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | `anim` | `Clip`/`ClipSet` assets from Aseprite exports and `*.anim.json` definitions, `AnimationSystem`, `ShapesOf`. |
 | `anim/animfile` | Parsing and checks of the animation file formats, shared by `anim` and `wpix anim`. |
 | `tiled` | The Tiled JSON file model (`.tmj`, `.tsj`, `.world`) and its checks; standard library only. |
-| `tilemap` | `Tileset`/`Map`/`World` assets, the `TileLayer` component, `Spawn`/`SpawnWorld`, `TilemapExtract`, the map data API, `CollisionGrid`. |
+| `tilemap` | The tile model (`Map`, `Layer`, `Cell`, `Shape`), `Tileset`/`Map`/`TiledWorld` assets and the Tiled adapter (`Map.Tiled`), the `TileLayer` component, `Spawn`/`SpawnTiledWorld`, `TilemapExtract`, `CollisionGrid`. |
 | `particles` | `System` (simulates `gfx.ParticleEmitter` pools) and `Extract` (one sprite item per live particle). |
 | `particles/fxfile` | Parsing, checks and writing of the `*.fx.json` effect file, shared by `particles`, the `fx` tool and `wpix mcp`. No Ebiten. |
 | `motion` | The `TweenMotion` component and `motion.System`, which start authored tweens (a field by name, a value, an ease and a loop) from level and prefab files. `ecs`, `gfx`, `god`, `hierarchy`, `physics` and `tween` only. |

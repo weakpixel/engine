@@ -144,7 +144,7 @@ func (v *Viewer) Open(s *toolshell.Shell, key string) error {
 		v.inner = &mapView{tiledBase: tiledBase{scope: v.scope}}
 	case filekind.Tileset:
 		v.inner = &tilesetView{tiledBase: tiledBase{scope: v.scope}}
-	case filekind.World:
+	case filekind.TiledWorld:
 		v.inner = &worldView{tiledBase: tiledBase{scope: v.scope}}
 	case filekind.Shader:
 		v.inner = &shaderView{textureView: textureView{scope: v.scope}}

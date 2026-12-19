@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 	"image/color"
+	"io/fs"
 	"log"
 	"math"
 	"os"
@@ -32,6 +33,7 @@ import (
 	"github.com/weakpixel/engine/sound"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/tween"
+	"github.com/weakpixel/engine/worldmap"
 )
 
 // Engine implements ebiten.Game and owns the engine plumbing. Create it
@@ -121,6 +123,14 @@ type Engine struct {
 	// packagePending are levels waiting for the packs of their package to
 	// be mounted before their parts load (see inPackage).
 	packagePending []*Level
+	// worlds are the world scopes of the loaded rooms, by world key, and
+	// installed the world whose layers are in Layers and Groups (see
+	// room-level.go).
+	worlds map[string]*worldRef
+	// data is the asset server's file system with the world texts of
+	// SetWorldData; nil without Config.FS.
+	data      *dataFS
+	installed *installedWorld
 	// boot is the load of the library's global package, or nil.
 	boot *library.Load
 	// levels are the loaded levels, in load order (see Levels).
@@ -215,8 +225,15 @@ func New(cfg Config) *Engine {
 	if onErr == nil {
 		onErr = func(err error) { log.Print(err) }
 	}
+	// The asset server reads through dataFS, so SetWorldData can put a
+	// world's text in front of its file.
+	var assetFS fs.FS
+	if cfg.FS != nil {
+		e.data = &dataFS{base: cfg.FS}
+		assetFS = e.data
+	}
 	e.assets = asset.NewServer(asset.Options{
-		FS:            cfg.FS,
+		FS:            assetFS,
 		Workers:       cfg.Workers,
 		CommitBudget:  cfg.CommitBudget,
 		KeepAlive:     cfg.KeepAlive,
@@ -227,6 +244,7 @@ func New(cfg Config) *Engine {
 	anim.RegisterLoaders(e.assets)
 	particles.RegisterLoaders(e.assets)
 	tilemap.RegisterLoaders(e.assets)
+	worldmap.RegisterLoaders(e.assets)
 	prefab.RegisterLoader(e.assets, prefab.Options{World: e.world, Assets: func(sc *asset.Scope) god.AssetResolver {
 		// Each prefab resolves its art into its own scope, released with it.
 		r := resolver.New(e.assets)

@@ -39,7 +39,7 @@ type Tileset struct {
 	File *tiled.Tileset
 }
 
-// Tile is one tile, of a [Tileset] or of a [Map]'s GID table. Its slices are
+// Tile is one tile, of a [Tileset] or of a [Map]'s tile table. Its slices are
 // shared between the tileset and every map that uses it: read-only.
 type Tile struct {
 	// Sprite is the tile's image; zero for an ID the tileset does not have.
@@ -49,12 +49,12 @@ type Tile struct {
 	// Offset is the tileset's tileoffset, added when the tile is drawn.
 	Offset gfx.Vec2
 	// Scale is (1, 1), or the factor that fits the tile to the map's cell for
-	// tilesets with tilerendersize "grid" (in a Map's GID table only).
+	// tilesets with tilerendersize "grid" (in a Map's tile table only).
 	Scale gfx.Vec2
 	Class string
 	Props tiled.Properties
 	// Shapes are the tile's collision shapes, in tile pixels.
-	Shapes []tiled.Object
+	Shapes []Shape
 	// Anim lists the frames of an animated tile, nil for a static one, and
 	// AnimTotal is the sum of their durations.
 	Anim      []AnimFrame
@@ -179,7 +179,7 @@ func buildTileset(file *tiled.Tileset, atlas render.AtlasHandle, sprites []gfx.S
 	}
 	for _, ft := range file.Tiles {
 		t := &ts.Tiles[ft.ID]
-		t.Class, t.Props, t.Shapes = ft.Class, ft.Props, ft.Collision
+		t.Class, t.Props, t.Shapes = ft.Class, ft.Props, shapesOf(ft.Collision)
 		if len(ft.Animation) == 0 {
 			continue
 		}

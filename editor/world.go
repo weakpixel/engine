@@ -1,0 +1,847 @@
+package editor
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image/color"
+	"slices"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/weakpixel/asset"
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/hierarchy"
+	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/worldmap/worldfile"
+)
+
+// This file is the world stage: a session whose path is a native world
+// document (*.world.json, doc/guide/engine/worlds.md). The path alone opens
+// the overview, every room's map at its position and no objects; with a
+// room fragment ("forest.world.json#start") the room view edits that room's
+// objects like a level's. Room maps are spawned by the engine from the
+// session's text (game.Engine.LoadRoomData), so the view always shows the
+// text the host holds, not the saved file.
+//
+// Objects live in world coordinates (the room's position added to every
+// root's Transform, as LoadRoom places them) and their drawn layers are
+// resolved into their record's band; edits convert back to the document's
+// room-local, band-relative form.
+
+// WorldPath splits path into a world key and a room id when it names a
+// native world: "forest.world.json" (room "") or "forest.world.json#start".
+// ok is false for any other path.
+func WorldPath(path string) (key, room string, ok bool) {
+	key, room, _ = strings.Cut(path, "#")
+	return key, room, strings.HasSuffix(key, worldfile.Suffix)
+}
+
+// Room is one room of the open world, as [Session.Rooms] lists it.
+type Room struct {
+	ID, Name string
+	// Position is the room's top-left corner and Size its extent, in world
+	// pixels.
+	Position, Size gfx.Vec2
+}
+
+// Rect returns the room's rectangle in world pixels.
+func (r Room) Rect() gfx.Rect { return gfx.Rect{Min: r.Position, Max: r.Position.Add(r.Size)} }
+
+// worldView is the state of the world stage.
+type worldView struct {
+	key string
+	// room is the id of the open room, "" for the overview.
+	room string
+	// roomTool is what the left button does in the overview (room-edit.go).
+	roomTool RoomTool
+	// file is the last applied world text, decoded: a resize reads the
+	// room it shifts from it (room-shift.go).
+	file *worldfile.File
+	// resizing are the resizes that wait for a prefab to load.
+	resizing []pendingResize
+	// created are the rooms the session reported with RoomToolCreate that the
+	// host's text does not have yet: they are drawn until the next text is
+	// applied (room-edit.go).
+	created []Room
+	// rooms are the rooms of the last applied text, in document order.
+	rooms []Room
+	// table is the layer table of the last applied text, and layers its
+	// layers.
+	table      worldmap.LayerTable
+	layerInfos []WorldLayer
+	// pos is the open room's position.
+	pos gfx.Vec2
+	// layers maps the id of each record of the open room to its "layer";
+	// prevLayers is the map of the text before (nil after an open), so that
+	// apply places an object again whose record changed layer.
+	layers, prevLayers map[string]string
+	// maps are the spawned room maps by room id: every room in the
+	// overview, the open room in the room view.
+	maps map[string]*roomMap
+	// layerSig is the layer list of the text the maps were last synced with
+	// (ids, order, ySort, effects): a change spawns every map again, since
+	// a map keeps the bands and effects it was spawned with.
+	layerSig string
+	// mapLayers are the open room's map layers and tilesets the world's
+	// tileset ids, for tile painting (tile-paint.go).
+	mapLayers []worldfile.MapLayer
+	tilesets  []string
+	// tileSize is the world's cell size, and the editor block's grids and
+	// default layer (zero when absent).
+	tileSize     gfx.Vec2
+	worldGrid    Grid
+	layerGrids   map[string]Grid
+	defaultLayer string
+	// warnings are the problems of the last applied text that did not stop
+	// it (the editor block); placed are those the last apply found in
+	// placing the open room's objects (a drawn object without a layer, an
+	// offset out of its band), which are applied anyway.
+	warnings, placed []error
+}
+
+// roomMap is one spawned room map: the room level LoadRoomData returned and
+// what it was spawned from. raw is the room's JSON it last saw and shape
+// what a change of needs a new spawn (everything but the tiles, which
+// reload in place).
+type roomMap struct {
+	level *game.Level
+	raw   []byte
+	shape string
+	// pos is where the map's layers are now: the room position, or where a
+	// drag of the overview put them.
+	pos gfx.Vec2
+}
+
+// RoomMove reports that a room of a world's overview was dragged to a new
+// position (a finished drag): X and Y are the room's new "position". The
+// session takes it as applied, so the document coming back with the new
+// position moves nothing.
+type RoomMove struct {
+	Room string
+	X, Y float32
+}
+
+func (RoomMove) event() {}
+
+// InWorld reports whether the session edits a native world (its path is a
+// *.world.json, with or without a room).
+func (s *Session) InWorld() bool { return s.world != nil }
+
+// OpenRoom returns the id of the open room of a world, "" for the overview
+// or when no world is open.
+func (s *Session) OpenRoom() string {
+	if s.world == nil {
+		return ""
+	}
+	return s.world.room
+}
+
+// Rooms returns the rooms of the open world, in document order, or nil
+// when no world is open.
+func (s *Session) Rooms() []Room {
+	if s.world == nil {
+		return nil
+	}
+	return append([]Room(nil), s.world.rooms...)
+}
+
+// WorldLayer is one draw layer of the open world, as
+// [Session.WorldLayerList] lists it.
+type WorldLayer struct {
+	ID, Name string
+	// YSort and Effect say whether the layer's band is Y-sorted and has a
+	// group effect.
+	YSort, Effect bool
+}
+
+// WorldLayerList returns the draw layers of the open world, back to front,
+// or nil when no world is open.
+func (s *Session) WorldLayerList() []WorldLayer {
+	if s.world == nil {
+		return nil
+	}
+	return append([]WorldLayer(nil), s.world.layerInfos...)
+}
+
+// DocumentPos converts the world position p into the position a new
+// object's Transform holds in the document: room-local in a world's room
+// view, p itself elsewhere.
+func (s *Session) DocumentPos(p gfx.Vec2) gfx.Vec2 {
+	if s.world == nil || s.world.room == "" {
+		return p
+	}
+	return p.Sub(s.world.pos)
+}
+
+// WorldLayers returns the layer table of the open world (the zero table when
+// none is open).
+func (s *Session) WorldLayers() worldmap.LayerTable {
+	if s.world == nil {
+		return worldmap.LayerTable{}
+	}
+	return s.world.table
+}
+
+// decodeWorld decodes the world text and, for a room view, the room.
+func decodeWorld(text []byte, room string) (*worldfile.File, *worldfile.Room, error) {
+	f, err := worldfile.Decode(text)
+	if err != nil {
+		return nil, nil, fmt.Errorf("editor: %w", err)
+	}
+	if room == "" {
+		return f, nil, nil
+	}
+	r, err := f.Room(room)
+	if err != nil {
+		return nil, nil, fmt.Errorf("editor: %w", err)
+	}
+	return f, r, nil
+}
+
+// openWorld opens text, a world document, as the world key: the overview
+// for room "", else the room view of room.
+func (s *Session) openWorld(key, room string, text []byte) error {
+	f, r, err := decodeWorld(text, room)
+	if err != nil {
+		return err
+	}
+	s.closeLevel()
+	s.paint = paintState{brush: s.paint.brush} // no stroke or preview of the old room
+	s.world = &worldView{key: key, room: room, maps: map[string]*roomMap{}}
+	s.e.SetWorldData(key, text)
+	s.world.update(f, r)
+	if err := s.world.syncMaps(s, f, text); err != nil {
+		s.closeLevel()
+		return err
+	}
+	if r == nil {
+		// The overview has no objects: an empty document keeps Apply, the
+		// selection and Play working as for a level.
+		if err := s.openDocument([]byte(`{"objects":[]}`), f.Name); err != nil {
+			s.closeLevel()
+			return err
+		}
+		return nil
+	}
+	if err := s.openDocument(r.Document(), f.Name); err != nil {
+		s.closeLevel()
+		return err
+	}
+	return nil
+}
+
+// slices0 copies b.
+func slices0(b []byte) []byte { return append([]byte(nil), b...) }
+
+// applyWorld applies a new version of the world text: the room maps
+// follow (a changed room's tiles reload in place, a room whose layers or
+// position changed is spawned again), and in the room view the open room's
+// objects are applied by id like a level document. Other rooms' objects
+// are never decoded.
+func (s *Session) applyWorld(text []byte) error {
+	w := s.world
+	f, r, err := decodeWorld(text, w.room)
+	if err != nil {
+		return err
+	}
+	s.e.SetWorldData(w.key, text)
+	prevPos, prevTable, prevLayers := w.pos, w.table, w.layers
+	w.update(f, r)
+	if err := w.syncMaps(s, f, text); err != nil {
+		return err
+	}
+	if r == nil {
+		s.applied(nil)
+		return nil
+	}
+	// A moved room or a reordered layer list moves every object: set every
+	// component again so that they are placed from the document.
+	force := w.pos != prevPos || !sameTable(w.table, prevTable)
+	err = s.apply(r.Document(), force)
+	if errors.Is(err, errPending) {
+		s.pending = r.Document()
+		return nil
+	}
+	if err != nil {
+		w.pos, w.table, w.layers = prevPos, prevTable, prevLayers
+	}
+	s.applied(err)
+	return err
+}
+
+// update takes the rooms, the layer table, the editor block and the open
+// room's placement from a decoded text.
+func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
+	w.tileSize = gfx.Vec2{X: float32(f.TileSize.X), Y: float32(f.TileSize.Y)}
+	w.warnings = nil
+	w.tilesets = w.tilesets[:0]
+	for _, ts := range f.Tilesets {
+		w.tilesets = append(w.tilesets, ts.ID)
+	}
+	w.file = f
+	w.created = w.created[:0]
+	w.rooms = w.rooms[:0]
+	for _, ref := range f.Rooms {
+		w.rooms = append(w.rooms, Room{ID: ref.ID, Name: ref.Name, Position: vec(ref.Position), Size: vec(ref.Size)})
+	}
+	ids := make([]string, len(f.Layers))
+	for i, l := range f.Layers {
+		ids[i] = l.ID
+	}
+	w.table = worldmap.NewLayerTable(ids...)
+	w.readEditor(f.Editor)
+	w.layerInfos = w.layerInfos[:0]
+	for _, l := range f.Layers {
+		w.layerInfos = append(w.layerInfos, WorldLayer{ID: l.ID, Name: l.Name, YSort: l.YSort, Effect: l.Effect != nil})
+	}
+	if r == nil {
+		return
+	}
+	w.mapLayers = r.MapLayers
+	for _, ml := range r.MapLayers {
+		if i, ok := f.LayerIndex(ml.Layer); ok && ml.Kind == worldfile.KindTiles && f.Layers[i].YSort {
+			w.warn(fmt.Errorf("world: rooms[%s].mapLayers[%s]: a tile layer in the Y-sorted layer %q draws tile by tile and is not chunked", r.ID, ml.ID, ml.Layer))
+		}
+	}
+	w.pos = vec(r.Position)
+	w.prevLayers = w.layers
+	w.layers = make(map[string]string, len(r.Objects))
+	for _, o := range r.Objects {
+		w.layers[o.ID] = o.Layer
+	}
+}
+
+// editorBlock is the document's "editor" block (worlds.md): data only
+// editors read.
+type editorBlock struct {
+	WorldGrid    *gridJSON           `json:"worldGrid"`
+	DefaultLayer string              `json:"defaultLayer"`
+	LayerGrids   map[string]gridJSON `json:"layerGrids"`
+}
+
+type gridJSON struct {
+	CellSize worldfile.Vec `json:"cellSize"`
+	Origin   worldfile.Vec `json:"origin"`
+}
+
+func (g gridJSON) grid() Grid { return Grid{CellSize: vec(g.CellSize), Origin: vec(g.Origin)} }
+
+// readEditor takes the grids and the default layer of the editor block.
+// A block that does not decode, a grid whose cell is not positive and a
+// layer the world does not have are warnings, and the part is ignored: the
+// runtime never reads the block, so it must not stop the editor either.
+func (w *worldView) readEditor(raw json.RawMessage) {
+	w.worldGrid, w.layerGrids, w.defaultLayer = Grid{}, map[string]Grid{}, ""
+	if len(raw) == 0 {
+		return
+	}
+	var b editorBlock
+	if err := json.Unmarshal(raw, &b); err != nil {
+		w.warn(fmt.Errorf("world: editor: %w", err))
+		return
+	}
+	if b.WorldGrid != nil {
+		if g := b.WorldGrid.grid(); g.Valid() {
+			w.worldGrid = g
+		} else {
+			w.warn(fmt.Errorf("world: editor.worldGrid: cellSize %v is not positive", g.CellSize))
+		}
+	}
+	if _, ok := w.table.Index(b.DefaultLayer); ok {
+		w.defaultLayer = b.DefaultLayer
+	} else if b.DefaultLayer != "" {
+		w.warn(fmt.Errorf("world: editor.defaultLayer: unknown layer %q", b.DefaultLayer))
+	}
+	for id, gj := range b.LayerGrids {
+		if _, ok := w.table.Index(id); !ok {
+			w.warn(fmt.Errorf("world: editor.layerGrids[%s]: unknown layer", id))
+		} else if g := gj.grid(); g.Valid() {
+			w.layerGrids[id] = g
+		} else {
+			w.warn(fmt.Errorf("world: editor.layerGrids[%s]: cellSize %v is not positive", id, g.CellSize))
+		}
+	}
+}
+
+// warn records a problem of the text that does not stop it from applying.
+func (w *worldView) warn(err error) { w.warnings = append(w.warnings, err) }
+
+// grid is the active grid of the world for band (a layer id, "" for none):
+// the overview's world grid, else band's layer grid placed at the room,
+// else the tile grid from the room's corner. A world without its grids
+// falls back to its tile size.
+func (w *worldView) grid(band string) Grid {
+	if w.room == "" {
+		if w.worldGrid.Valid() {
+			return w.worldGrid
+		}
+		return Grid{CellSize: w.tileSize}
+	}
+	if g, ok := w.layerGrids[band]; ok {
+		g.Origin = g.Origin.Add(w.pos)
+		return g
+	}
+	return Grid{CellSize: w.tileSize, Origin: w.pos}
+}
+
+// SetBand makes the world layer id the current band of a world: new
+// objects go into it, and a drag snaps to its grid (editor.layerGrids).
+// "" clears it: a drag then snaps to the grid of the grabbed object's
+// band, and new objects go to editor.defaultLayer. A band the open world
+// does not have is an error, and so is a session outside a world.
+func (s *Session) SetBand(id string) error {
+	if s.world == nil {
+		return fmt.Errorf("editor: SetBand: no world is open")
+	}
+	if _, ok := s.world.table.Index(id); id != "" && !ok {
+		return fmt.Errorf("editor: SetBand: the world has no layer %q", id)
+	}
+	s.band = id
+	return nil
+}
+
+// Band returns the current band of a world ([Session.SetBand]), "" for
+// none or when the band left the world's layers.
+func (s *Session) Band() string {
+	if s.world == nil {
+		return ""
+	}
+	if _, ok := s.world.table.Index(s.band); !ok {
+		return ""
+	}
+	return s.band
+}
+
+// band is the band whose grid a drag snaps to: sel, else that of the
+// grabbed object's record.
+func (w *worldView) band(sel string, s *Session) string {
+	if sel != "" || len(s.mouse.items) == 0 {
+		return sel
+	}
+	if o := s.objs[s.mouse.items[0].id]; o != nil {
+		return w.layers[o.root]
+	}
+	return ""
+}
+
+func vec(v worldfile.Vec) gfx.Vec2 { return gfx.Vec2{X: float32(v.X), Y: float32(v.Y)} }
+
+func sameTable(a, b worldmap.LayerTable) bool {
+	if a.Len() != b.Len() {
+		return false
+	}
+	for i := range a.Len() {
+		if a.ID(i) != b.ID(i) {
+			return false
+		}
+	}
+	return true
+}
+
+// syncMaps makes the spawned room maps match f: the rooms of the overview
+// or the open room. A room whose JSON did not change is left alone, one
+// whose shape (anything but its tiles) changed is spawned again, and one
+// whose tiles changed reloads in place through SetWorldData.
+func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
+	sig, err := json.Marshal(f.Layers)
+	if err != nil {
+		return fmt.Errorf("editor: layers: %w", err)
+	}
+	layersChanged := string(sig) != w.layerSig
+	want := map[string]bool{}
+	for _, ref := range f.Rooms {
+		if w.room != "" && ref.ID != w.room {
+			continue
+		}
+		want[ref.ID] = true
+		m := w.maps[ref.ID]
+		if m != nil && !layersChanged && bytes.Equal(m.raw, ref.Raw) {
+			continue
+		}
+		shape, err := roomShape(ref.Raw)
+		if err != nil {
+			return fmt.Errorf("editor: rooms[%s]: %w", ref.ID, err)
+		}
+		pos := vec(ref.Position)
+		// The overview moves a map whose room only moved; the room view
+		// spawns it again, so that its collision moves too.
+		if m != nil && !layersChanged && m.shape == shape && (m.pos == pos || w.room == "") {
+			m.raw = slices0(ref.Raw)
+			s.moveMap(m, pos)
+			continue
+		}
+		if m != nil {
+			s.e.UnloadLevel(m.level)
+		}
+		l, err := s.e.LoadRoomData(w.key, ref.ID, text, tilemap.SpawnOptions{NoDocuments: true, Chunked: true})
+		if err != nil {
+			delete(w.maps, ref.ID)
+			return err
+		}
+		w.maps[ref.ID] = &roomMap{level: l, raw: slices0(ref.Raw), shape: shape, pos: pos}
+	}
+	for id, m := range w.maps {
+		if !want[id] {
+			s.e.UnloadLevel(m.level)
+			delete(w.maps, id)
+		}
+	}
+	w.layerSig = string(sig)
+	return nil
+}
+
+// roomShape is the room's JSON without its objects, position, size, name
+// and its layers' tiles: what the spawned map entities depend on (the
+// layers and their settings), compacted.
+func roomShape(raw []byte) (string, error) {
+	var room map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &room); err != nil {
+		return "", err
+	}
+	delete(room, "objects")
+	delete(room, "position") // a moved room's map moves (syncMaps)
+	delete(room, "size")     // the spawned layers do not depend on it
+	delete(room, "name")
+	var layers []map[string]json.RawMessage
+	if ml, ok := room["mapLayers"]; ok {
+		if err := json.Unmarshal(ml, &layers); err != nil {
+			return "", err
+		}
+	}
+	for _, l := range layers {
+		delete(l, "tiles")
+	}
+	delete(room, "mapLayers")
+	b, err := json.Marshal(struct {
+		Room   map[string]json.RawMessage
+		Layers []map[string]json.RawMessage
+	}{room, layers})
+	return string(b), err
+}
+
+// moveMap moves the spawned layers of m to pos. A map that has not spawned
+// yet spawns at its room's position from the text, which is pos.
+func (s *Session) moveMap(m *roomMap, pos gfx.Vec2) {
+	d := pos.Sub(m.pos)
+	m.pos = pos
+	if d == (gfx.Vec2{}) {
+		return
+	}
+	w := s.e.World()
+	for _, lm := range m.level.Maps() {
+		for _, en := range lm.Layers {
+			if t := ecs.GetCompOrNil[gfx.Transform](w, en); t != nil {
+				t.Pos, t.Prev.Pos = t.Pos.Add(d), t.Prev.Pos.Add(d)
+			}
+		}
+	}
+}
+
+// roomAt returns the index of the room of the overview under the world
+// position p: the last in document order, which draws on top.
+func (w *worldView) roomAt(p gfx.Vec2) (int, bool) {
+	for i := len(w.rooms) - 1; i >= 0; i-- {
+		r := w.rooms[i].Rect()
+		if p.X >= r.Min.X && p.X < r.Max.X && p.Y >= r.Min.Y && p.Y < r.Max.Y {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// pressRoom starts dragging the room under the world position p in a
+// world's overview, and reports whether it did. Rooms are only dragged
+// there: the overview has no objects.
+func (s *Session) pressRoom(p gfx.Vec2) bool {
+	v := s.world
+	if v == nil || v.room != "" || v.roomTool != RoomToolSelect {
+		return false
+	}
+	i, ok := v.roomAt(p)
+	if !ok {
+		return false
+	}
+	ms := &s.mouse
+	ms.mode, ms.grab, ms.moved = dragRoom, p, false
+	ms.room, ms.roomStart = v.rooms[i].ID, v.rooms[i].Position
+	return true
+}
+
+// roomSnap rounds p, on the axes in axes (see [Grid.Snap]), the way every
+// room edit of the overview is rounded: to the overview grid whatever the
+// snap mode is, or to whole pixels while Alt is held. Rooms are laid out on
+// the world grid, so the snap mode (made for objects) and the Ctrl toggle
+// do not apply to them.
+func (s *Session) roomSnap(p, axes gfx.Vec2) gfx.Vec2 {
+	g := s.ActiveGrid()
+	if s.alt {
+		g = pixelGrid
+	}
+	return g.Snap(p, axes)
+}
+
+// dragRoomTo puts the dragged room where the cursor at world position p
+// takes it, rounded by [Session.roomSnap].
+func (s *Session) dragRoomTo(p gfx.Vec2) {
+	ms := &s.mouse
+	v := s.world
+	i := slices.IndexFunc(v.rooms, func(r Room) bool { return r.ID == ms.room })
+	m := v.maps[ms.room]
+	if i < 0 || m == nil {
+		return
+	}
+	d := p.Sub(ms.grab)
+	pos := s.roomSnap(ms.roomStart.Add(d), gfx.Vec2{X: axisMoved(1, d.X), Y: axisMoved(1, d.Y)})
+	v.rooms[i].Position = pos
+	s.moveMap(m, pos)
+	ms.moved = ms.moved || pos != ms.roomStart
+}
+
+// emitRoomMove reports the dragged room's position as a RoomMove.
+func (s *Session) emitRoomMove(id string) {
+	for _, r := range s.world.rooms {
+		if r.ID == id {
+			s.emit(RoomMove{Room: id, X: r.Position.X, Y: r.Position.Y})
+			return
+		}
+	}
+}
+
+// closeWorld unloads the room maps and leaves the world stage.
+func (s *Session) closeWorld() {
+	if s.world == nil {
+		return
+	}
+	for _, m := range s.world.maps {
+		s.e.UnloadLevel(m.level)
+	}
+	s.world = nil
+}
+
+// placeWorld places what apply just set on an object of the room view:
+// a root's Transform moves by the room position, and the drawn components'
+// sublayer offsets move into the band of the record's layer. set are the
+// keys of the components apply set.
+func (s *Session) placeWorld(w *ecs.World, en ecs.Entity, root string, set []string) {
+	v := s.world
+	if v == nil || v.room == "" {
+		return
+	}
+	var drawn bool
+	for _, k := range set {
+		if k == TransformKey && !ecs.HasComp[hierarchy.Parent](w, en) {
+			t := ecs.GetComp[gfx.Transform](w, en)
+			t.Pos = t.Pos.Add(v.pos)
+		}
+		drawn = drawn || worldDrawnKeys[k]
+	}
+	if !drawn {
+		return
+	}
+	if err := worldmap.ResolveLayers(w, en, v.table, v.layers[root]); err != nil {
+		v.placed = append(v.placed, fmt.Errorf("world: rooms[%s].objects[%s]: %w", v.room, root, err))
+	}
+}
+
+// documentValue returns component v (a pointer to the component key of en)
+// as the document holds it: in a room view a root's Transform is local to
+// the room. Elsewhere, and for other components, it returns v. (The
+// viewport edits only Transform, Parent and Motion; a drawn component's
+// band-resolved Layer is never written back.)
+func (s *Session) documentValue(en ecs.Entity, v any) any {
+	vw := s.world
+	t, ok := v.(*gfx.Transform)
+	if vw == nil || vw.room == "" || !ok || ecs.HasComp[hierarchy.Parent](s.e.World(), en) {
+		return v
+	}
+	local := *t
+	local.Pos = local.Pos.Sub(vw.pos)
+	return &local
+}
+
+// layerChanged reports whether the record id changed its "layer" in the
+// last applied text.
+func (w *worldView) layerChanged(id string) bool {
+	return w != nil && w.prevLayers != nil && w.prevLayers[id] != w.layers[id]
+}
+
+// worldDrawnKeys are the components whose Layer a world band resolves
+// (worldmap.ResolveLayers) and Parent, which decides whether it does. In
+// the room view apply sets them all whenever it sets one, because
+// resolving adds the band base to every drawn layer of the entity at once.
+var worldDrawnKeys = map[string]bool{"Sprite": true, "NineSlice": true, "Label": true, "ParticleEmitter": true, "Parent": true}
+
+// roomColor is the outline of the rooms in the overview, and of the open
+// room in the room view.
+var roomColor = color.RGBA{R: 90, G: 160, B: 220, A: 220}
+
+// drawRooms outlines the rooms of the overview, or the open room.
+func (s *Session) drawRooms(screen ebiten.FinalScreen) {
+	if s.world == nil {
+		return
+	}
+	for _, r := range s.world.rooms {
+		if s.world.room != "" && r.ID != s.world.room {
+			continue
+		}
+		s.strokeRect(screen, s.windowRect(r.Rect()), roomColor)
+	}
+	s.drawNewRooms(screen)
+}
+
+// worldBounds is what Frame fits without objects: every room in the
+// overview, the open room in the room view.
+func (s *Session) worldBounds() (gfx.Rect, bool) {
+	var all gfx.Rect
+	found := false
+	for _, r := range s.world.rooms {
+		if s.world.room != "" && r.ID != s.world.room {
+			continue
+		}
+		rr := r.Rect()
+		if !found {
+			all, found = rr, true
+			continue
+		}
+		all = normRect(gfx.Vec2{X: min(all.Min.X, rr.Min.X), Y: min(all.Min.Y, rr.Min.Y)},
+			gfx.Vec2{X: max(all.Max.X, rr.Max.X), Y: max(all.Max.Y, rr.Max.Y)})
+	}
+	return all, found
+}
+
+// DefaultBand returns the world layer a new object of the open room goes
+// into: the current band ([Session.SetBand]), else the document's
+// editor.defaultLayer, else "" (the object gets no "layer"). Outside a
+// room view it returns "".
+func (s *Session) DefaultBand() string {
+	if s.world == nil || s.world.room == "" {
+		return ""
+	}
+	if b := s.Band(); b != "" {
+		return b
+	}
+	return s.world.defaultLayer
+}
+
+// Warnings returns the problems of the open world that do not stop it from
+// opening or applying, each an error whose text starts with "world: ":
+//
+//   - a part of the editor block that is ignored;
+//   - a drawn object of the open room without a "layer", or with a
+//     sublayer offset outside its band (it draws at its authored Layer);
+//   - an object whose LayerOffset chain puts its layer outside the band of
+//     the ancestor it is based on;
+//   - a tile layer of the open room in a Y-sorted band, which draws tile by
+//     tile instead of in chunks.
+//
+// It is nil outside a world. The chain check reads the live components, so
+// call it after the document was applied.
+func (s *Session) Warnings() []error {
+	v := s.world
+	if v == nil {
+		return nil
+	}
+	out := append(append([]error(nil), v.warnings...), v.placed...)
+	if v.room == "" {
+		return out
+	}
+	w := s.e.World()
+	for _, id := range s.order {
+		o := s.objs[id]
+		if o == nil || !w.IsAlive(o.entity) {
+			continue
+		}
+		layer, base, ok := relativeLayer(w, o.entity)
+		if !ok || bandOf(layer) == bandOf(base) {
+			continue
+		}
+		band := "outside the world's layers"
+		if i := bandOf(base); i >= 0 && i < v.table.Len() {
+			band = fmt.Sprintf("of layer %q", v.table.ID(i))
+		}
+		out = append(out, fmt.Errorf("world: rooms[%s].objects[%s]: its LayerOffset chain puts it on render layer %d, outside the band %s", v.room, id, layer, band))
+	}
+	return out
+}
+
+// bandOf is the index of the world layer whose band holds render layer l
+// (negative below the first).
+func bandOf(l int16) int {
+	b := int(l) / worldmap.Stride
+	if l < 0 && int(l)%worldmap.Stride != 0 {
+		b--
+	}
+	return b
+}
+
+// relativeLayer returns the render layer the hierarchy gives the drawn
+// components of en, a LayerRelative child, and the layer of the ancestor
+// that layer is based on, as hierarchy.System does it: en's LayerOffset
+// plus those of its relative ancestors, on top of the nearest ancestor
+// that draws. ok is false for an entity that does not draw, is not a
+// relative child or has no drawing ancestor.
+func relativeLayer(w *ecs.World, en ecs.Entity) (layer, base int16, ok bool) {
+	p := ecs.GetCompOrNil[hierarchy.Parent](w, en)
+	if p == nil || p.Local.LayerMode != hierarchy.LayerRelative {
+		return 0, 0, false
+	}
+	if _, draws := drawnLayer(w, en); !draws {
+		return 0, 0, false
+	}
+	acc := int32(p.Local.LayerOffset)
+	for depth := 0; depth < hierarchy.MaxDepth; depth++ {
+		anc := p.Entity
+		if !w.IsAlive(anc) {
+			return 0, 0, false
+		}
+		pp := ecs.GetCompOrNil[hierarchy.Parent](w, anc)
+		if pp != nil && pp.Local.LayerMode == hierarchy.LayerRelative {
+			acc += int32(pp.Local.LayerOffset)
+			p = pp
+			continue
+		}
+		if l, draws := drawnLayer(w, anc); draws {
+			return int16(max(-32768, min(32767, acc+int32(l)))), l, true
+		}
+		if pp == nil {
+			return 0, 0, false
+		}
+		p = pp
+	}
+	return 0, 0, false
+}
+
+// drawnLayer returns the Layer of en's first drawn component, as the
+// hierarchy reads it.
+func drawnLayer(w *ecs.World, en ecs.Entity) (int16, bool) {
+	if c := ecs.GetCompOrNil[gfx.Sprite](w, en); c != nil {
+		return c.Layer, true
+	}
+	if c := ecs.GetCompOrNil[gfx.NineSlice](w, en); c != nil {
+		return c.Layer, true
+	}
+	if c := ecs.GetCompOrNil[gfx.Label](w, en); c != nil {
+		return c.Layer, true
+	}
+	if c := ecs.GetCompOrNil[gfx.ParticleEmitter](w, en); c != nil {
+		return c.Layer, true
+	}
+	return 0, false
+}
+
+// tilesetIndex returns the index of the world's tileset id.
+func (w *worldView) tilesetIndex(id string) (int, bool) {
+	i := slices.Index(w.tilesets, id)
+	return i, i >= 0
+}
+
+// mapAsset is h as the generic asset handle, for Version.
+func mapAsset(h tilemap.MapHandle) asset.Handle[tilemap.Map] {
+	return asset.HandleOf[tilemap.Map](h.Ref)
+}

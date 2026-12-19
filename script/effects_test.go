@@ -92,3 +92,33 @@ func state() { return room.Room(), room.Busy(), room.JustEntered() }
 		t.Fatalf("state = %q, %v", format(res), err)
 	}
 }
+
+// TestRoomNamespaceWorld checks room.GoToWorld and room.World on a native
+// world.
+func TestRoomNamespaceWorld(t *testing.T) {
+	te := newTestEngine(t, map[string]string{
+		"w.world.json": `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},
+			"layers":[{"id":"main"}],"tilesets":[],
+			"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],
+				"objects":[{"components":{"Transform":{"Pos":{"X":1,"Y":1},"Rot":0,"Scale":{"X":1,"Y":1}},"SpawnPoint":{"Name":"s"}}}]}]}`,
+	})
+	m := te.load(t, `
+func enter() bool { return room.GoToWorld("w.world.json", "", "s") }
+func where() { return room.World(), room.Room() }
+`)
+	rooms := room.Install(te.e, room.Config{OnError: func(err error) { t.Error(err) }})
+	if res, err := te.call(t, m, "enter"); err != nil || format(res) != "true" {
+		t.Fatalf("enter = %q, %v", format(res), err)
+	}
+	for range 60 {
+		if !rooms.Busy() {
+			break
+		}
+		if err := te.e.Update(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if res, err := te.call(t, m, "where"); err != nil || format(res) != "w.world.json a" {
+		t.Fatalf("where = %q, %v", format(res), err)
+	}
+}

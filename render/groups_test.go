@@ -159,3 +159,63 @@ func TestDrawGroupsNoAllocs(t *testing.T) {
 	}
 	t.Logf("allocs per Draw: %v with groups, %v without; Ebiten per draw %v, per fill %v", grouped, plain, perCall, fill)
 }
+
+func TestGroupRemove(t *testing.T) {
+	var c GroupConfig
+	a := c.Add(GroupOptions{From: 0, To: 99})
+	b := c.Add(GroupOptions{From: 100, To: 199, Blend: BlendAdditive})
+	d := c.Add(GroupOptions{From: 300, To: 399})
+	if c.Free(50, 150) || c.Free(199, 199) || !c.Free(200, 299) || c.Free(5, 4) {
+		t.Fatal("Free before Remove")
+	}
+
+	c.Remove(b)
+	if c.Len() != 2 || !slices.Equal(c.order, []GroupID{a, d}) {
+		t.Fatalf("after Remove: Len %d, order %v", c.Len(), c.order)
+	}
+	if c.Options(d).From != 300 || c.Options(a).To != 99 {
+		t.Fatal("Remove changed another group")
+	}
+	if !c.Free(100, 199) {
+		t.Fatal("removed range is not free")
+	}
+	mustPanic(t, "render: unknown group", func() { c.Options(b) })
+	mustPanic(t, "render: unknown group", func() { c.Set(b, GroupOptions{From: 100, To: 100}) })
+	mustPanic(t, "render: unknown group", func() { c.Remove(b) })
+	mustPanic(t, "render: unknown group", func() { c.Remove(GroupID(9)) })
+
+	// Add reuses the tombstone; the range may overlap the removed group's.
+	e := c.Add(GroupOptions{From: 150, To: 160})
+	if e != b || c.Len() != 3 || !slices.Equal(c.order, []GroupID{a, e, d}) {
+		t.Fatalf("re-Add = %d, order %v", e, c.order)
+	}
+	if c.Options(e).Blend != BlendNormal {
+		t.Fatal("re-Add kept the removed group's options")
+	}
+}
+
+// TestDrawGroupRemoved checks that the renderer stops drawing into a removed
+// group, frees its image, and that a post pass naming it panics.
+func TestDrawGroupRemoved(t *testing.T) {
+	r, q := groupScene(t)
+	var g GroupConfig
+	keep := g.Add(GroupOptions{From: 1, To: 1})
+	gone := g.Add(GroupOptions{From: 2, To: 2})
+	r.SetGroups(&g)
+	r.Draw(newTarget(32, 32), q, &Camera{}, 1)
+	if st := r.Stats(); st.Groups != 2 || r.targets[gone] == nil {
+		t.Fatalf("Stats = %+v, targets %v", st, r.targets)
+	}
+
+	g.Remove(gone)
+	r.Draw(newTarget(32, 32), q, &Camera{}, 1)
+	if st := r.Stats(); st.Groups != 1 {
+		t.Fatalf("Stats after Remove = %+v, want 1 group", st)
+	}
+	if r.targets[gone] != nil || r.targets[keep] == nil {
+		t.Fatalf("targets after Remove = %v", r.targets)
+	}
+
+	checkTarget(0, TargetGroup(keep), 0, &g)
+	mustPanic(t, "render: unknown post target", func() { checkTarget(0, TargetGroup(gone), 0, &g) })
+}

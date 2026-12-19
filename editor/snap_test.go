@@ -63,10 +63,14 @@ func TestSnapStep(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := &Session{}
 			s.SetSnap(tt.mode)
-			s.SetGrid(8)
+			s.SetGrid(SquareGrid(8))
 			s.alt, s.ctrl = tt.alt, tt.ctrl
-			if got := s.snapStep(); got != tt.want {
-				t.Errorf("snapStep = %v, want %v", got, tt.want)
+			got := float32(0)
+			if g, ok := s.snapGrid(); ok {
+				got = g.CellSize.X
+			}
+			if got != tt.want {
+				t.Errorf("snap cell = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -75,8 +79,8 @@ func TestSnapStep(t *testing.T) {
 func TestSnapAndGridPanics(t *testing.T) {
 	s := &Session{}
 	mustPanic(t, "editor: unknown snap mode 3", func() { s.SetSnap(3) })
-	for _, step := range []float32{0, -8} {
-		mustPanic(t, "editor: grid step must be positive", func() { s.SetGrid(step) })
+	for _, g := range []Grid{SquareGrid(0), SquareGrid(-8), {CellSize: gfx.Vec2{X: 8}}} {
+		mustPanic(t, "editor: grid cell size must be positive", func() { s.SetGrid(g) })
 	}
 	if s.Grid() != DefaultGrid || s.Snap() != SnapPixel {
 		t.Errorf("defaults: grid %v, snap %v", s.Grid(), s.Snap())
@@ -124,7 +128,7 @@ func ptr[T any](v T) *T { return &v }
 func TestMoveHandleSnapsItsAxis(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.s.SetSnap(SnapGrid)
-	f.s.SetGrid(8)
+	f.s.SetGrid(SquareGrid(8))
 	f.open(doc(visual("a", 0, 0, 0)))
 	f.settle()
 	f.unzoom()
@@ -163,5 +167,20 @@ func TestClickDoesNotSnap(t *testing.T) {
 				t.Errorf("after a drag back a is at %v, want %v", got, start)
 			}
 		})
+	}
+}
+
+func TestGridSnap(t *testing.T) {
+	g := Grid{CellSize: gfx.Vec2{X: 8, Y: 6}, Origin: gfx.Vec2{X: 3, Y: -1}}
+	tests := []struct{ p, axes, want gfx.Vec2 }{
+		{gfx.Vec2{X: 10, Y: 10}, bothAxes, gfx.Vec2{X: 11, Y: 11}},
+		{gfx.Vec2{X: -6, Y: -5}, bothAxes, gfx.Vec2{X: -5, Y: -7}},
+		{gfx.Vec2{X: 10, Y: 10}, gfx.Vec2{X: 1}, gfx.Vec2{X: 11, Y: 10}},
+		{gfx.Vec2{X: 10, Y: 10}, gfx.Vec2{}, gfx.Vec2{X: 10, Y: 10}},
+	}
+	for _, tt := range tests {
+		if got := g.Snap(tt.p, tt.axes); got != tt.want {
+			t.Errorf("Snap(%v, %v) = %v, want %v", tt.p, tt.axes, got, tt.want)
+		}
 	}
 }

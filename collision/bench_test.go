@@ -90,3 +90,72 @@ func benchBullets(b *testing.B, size float32) {
 		tick()
 	}
 }
+
+// triGrid is a sliceGrid whose solid cells are all partial: each holds one
+// triangle (the lower-right half of the cell).
+type triGrid struct {
+	*sliceGrid
+	shapes []TileShape
+}
+
+func newTriGrid(n int) *triGrid {
+	g := &sliceGrid{w: n, h: n, solid: make([]bool, n*n)}
+	for i := range g.solid {
+		g.solid[i] = (i/n+i%n)%3 != 0
+	}
+	t := &triGrid{sliceGrid: g, shapes: make([]TileShape, n*n)}
+	for i := range t.shapes {
+		x, y := float32(i%n*16), float32(i/n*16)
+		t.shapes[i] = TileShape{Kind: TileShapePolygon, Bounds: rect(x, y, x+16, y+16),
+			Points: []gfx.Vec2{v(x, y+16), v(x+16, y+16), v(x+16, y)}}
+	}
+	return t
+}
+
+func (g *triGrid) Partial(cx, cy int) bool { return g.Solid(cx, cy) }
+func (g *triGrid) Shapes(cx, cy int) []TileShape {
+	return g.shapes[cy*g.w+cx : cy*g.w+cx+1]
+}
+
+// BenchmarkTileShapes measures one tick of 1000 moving colliders over a
+// 60x60 tile map: solid cells as full boxes against the same cells as exact
+// triangles.
+func BenchmarkTileShapes(b *testing.B) {
+	for _, mode := range []struct {
+		name string
+		opts TileOptions
+	}{{"full", TileOptions{Layer: lWall, FullCells: true}}, {"partial", TileOptions{Layer: lWall}}} {
+		b.Run(mode.name, func(b *testing.B) {
+			w := ecs.NewWorld()
+			sys := NewSystem(w, Config{})
+			var sched system.Schedule
+			sched.AddRunner(sys)
+			sys.Space().AddTiles(newTriGrid(60), mode.opts)
+			r := rand.New(rand.NewPCG(3, 4))
+			dyn := make([]ecs.Entity, 1000)
+			for i := range dyn {
+				c := Collider{Size: v(8, 12), Layer: lPlayer, Mask: lWall}
+				if i%4 == 0 {
+					c.Shape, c.Size = ShapeCircle, v(5, 0)
+				}
+				dyn[i] = w.NewEntity(gfx.Transform{Pos: v(r.Float32()*960, r.Float32()*960)}, c)
+			}
+			ticks := 0
+			tick := func() {
+				d := float32(ticks%7) - 3
+				for _, e := range dyn {
+					ecs.GetComp[gfx.Transform](w, e).Pos.X += d
+				}
+				sched.Run(w, time.Second/60)
+				ticks++
+			}
+			for range 10 {
+				tick()
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				tick()
+			}
+		})
+	}
+}

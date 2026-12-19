@@ -15,7 +15,7 @@ import (
 
 // mapFiles is a 4x2 map of 8x8 tiles with two tile layers, a world placing
 // it twice, and a map whose tileset is missing.
-func mapFiles(t *testing.T) fstest.MapFS {
+func mapFiles(t testing.TB) fstest.MapFS {
 	img := image.NewRGBA(image.Rect(0, 0, 16, 16))
 	for i := range img.Pix {
 		img.Pix[i] = 255
@@ -104,7 +104,7 @@ func TestLoadMap(t *testing.T) {
 	}
 	// Objects are data in the map.
 	m := maps.Get(l.Maps()[0].Map)
-	if _, o, ok := m.FindObject("spawn"); !ok || o.X != 4 {
+	if _, o, ok := m.Tiled.FindObject("spawn"); !ok || o.X != 4 {
 		t.Error("object not found")
 	}
 

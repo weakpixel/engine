@@ -1,0 +1,75 @@
+# Editor protocol: worlds
+
+The messages of the level editor's world stage, behind the capability `world.rooms`.
+A host writes each game → host message below into the text with `hostedit.Apply` (`editor/bridge/hostedit`), which calls one function of `worldmap/worldedit` per message; [editor-edits.md](editor-edits.md) says why.
+Panel edits (a layer, an object's layer) are not messages: the host edits the text with `worldedit` and sends the new `document`.
+The other messages and the rules they share are in [editor-protocol.md](editor-protocol.md); the world stage itself is in [editor-world.md](editor-world.md); the document format is in [worlds.md](../guide/engine/worlds.md).
+
+## Paths
+
+The world stage opens a native world document (`*.world.json`, the page's `weakpixelHost.stage` `world`).
+`open` and `document` always carry the whole world text.
+A path without a fragment (`forest.world.json`) opens the overview: every room's map at its position and no objects.
+A path with a room (`forest.world.json#start`) opens that room's objects for editing, like a level.
+Switching rooms is `open` with another fragment, so Play stops, the selection clears and the room is framed as for any file.
+An unknown room answers `applied` with `error` (`unknown room "<id>"`).
+
+## Coordinates
+
+The game shows a room's objects at world positions: the room's `position` plus the record's `Transform`, as `game.Engine.LoadRoom` places them.
+Every message that carries a position (`edit` of a `Transform`, `create`) carries it room-local, as the document holds it, so the host writes it without converting.
+A drawn component's `Layer` stays the sublayer offset in the record's band.
+
+## Messages
+
+| Direction | Type | Fields | Meaning |
+| --- | --- | --- | --- |
+| game → host | `rooms` | `room`, `rooms: [{id, name?, position: {x, y}, size: {x, y}}]` | The world's rooms in document order and the open room (`""` for the overview). Sent after every `open` and `document` that was applied. |
+| game → host | `layers` | `layers: [{id, name?, ySort, effect}]` | The world's draw layers, back to front, for the host's layer panel. Sent with `rooms`. |
+| game → host | `roomMove` | `room`, `x`, `y` | A room drag in the overview ended: write `rooms[<room>].position`. The game counts the echo as applied, so the map does not spawn again. |
+| game → host | `roomCreate` | `room`, `position: {x, y}`, `size: {x, y}` | A create drag ended: append `{id: <room>, position, size, mapLayers: [], objects: []}` to `rooms`, without a `name`. The game draws the rectangle until the next text and spawns the room's empty map from it. |
+| game → host | `roomResize` | `room`, `position`, `size`, `layers: [{layer, cellOrigin: {x, y}, offset: {x, y}}]`, `edits: [{id, component, json, override?}]` | A resize drag ended: write `rooms[<room>].position` and `size`, each layer's `cellOrigin` and `offset` over the map layer of that id, and each edit as an `edit` of that object of the room, all as one change. The shifts keep the content where it is in the world, see [editor-world.md](editor-world.md). `layers` and `edits` are empty for a resize of the right or bottom edge. The echo is counted as applied. |
+| game → host | `roomTool` | `tool` | The room tool went back to `"select"` after a create, so the host's toolbar follows. |
+| game → host | `tiles` | `room`, `layer`, `cells: [[index, value], ...]` | A paint stroke ended inside the layer's rectangle: write each `value` at `rooms[<room>].mapLayers[<layer>].tiles[<index>]`. `value` is the document's cell form: `null`, a tile id, or `{id, flip}`. Cells that keep their value are left out. |
+| game → host | `tileLayerResize` | `room`, `layer`, `cellOrigin: {x, y}`, `width`, `height`, `tiles` | A stroke reached past the layer's rectangle: replace those four fields of the layer. The rectangle grows to hold every painted cell; erased cells outside it are dropped. |
+| game → host | `edit`, `create`, `field` | `room` added | The open room: the object is `rooms[<room>].objects[<id>]`, and `create` appends to that room's objects. Outside a world the field is left out. |
+
+`create` and `drop` in the overview answer `error` (`the world overview has no objects: open a room`), because there is no room to append to.
+
+## Grids
+
+`settings` takes `grid` as a number (square cells at the origin) or `{cellSize: {x, y}, origin: {x, y}}`; a cell side of 0 or less, or another value, answers `error` and keeps the grid.
+That grid is the host's, for levels and prefabs.
+A world uses the grids of its own `editor` block instead (`Session.ActiveGrid`):
+
+| View | Grid |
+| --- | --- |
+| Overview | `editor.worldGrid`, else the tile size from the origin. Every room edit (move, create, resize) snaps to it, whatever the snap mode is; Alt rounds to whole pixels. |
+| Room | The current band's `editor.layerGrids` entry, its `origin` local to the room; else the tile size from the room's corner. |
+
+The current band is `settings` `band` (a layer id, `""` for none; `Session.SetBand`), else the band of the grabbed object, so a drag of a selection across bands moves every object by the grabbed one's rounded delta.
+An unknown band, or `band` outside a world, answers `error`.
+A broken `editor` block, a grid with a cell of 0 or less, or an unknown layer in it are warnings: the part is ignored and the world still opens.
+
+## Rooms
+
+`settings` takes `roomTool: "select" | "create"` (`Session.SetRoomTool`) for the overview.
+With `"create"` the left button drags out a rectangle on the grid and sends one `roomCreate` on release, then `roomTool` with `"select"`; a drag below one grid cell sends nothing.
+With `"select"` a drag from a room's body moves it (`roomMove`), and a drag from an edge or corner resizes it (`roomResize`).
+A bad name, a room view, or a session without a world answers `error` and keeps the tool.
+The tool is `"select"` after every `open`.
+The game picks the id of a new room, `room-<n>` for the lowest `n` that no room has, and the host writes the room it was given.
+
+## Painting
+
+`settings` takes `brush: {tool, layer?, tile?, flip?}` (`Session.SetBrush`): `tool` is `"off"` (default), `"paint"` or `"erase"`, `layer` a tile layer of the open room, `tile` the id in its tileset and `flip` names from `"horizontal"`, `"vertical"` and `"diagonal"`.
+A bad tool, flip, layer or tile answers `error` and keeps the brush; a paint brush outside a room view does too.
+With a paint or erase brush the left button paints the cell under the cursor instead of selecting; Shift adds a horizontal and Alt a vertical flip, per cell; Space and the middle button still pan.
+The game draws the stroke at once over the map (the tile, or a tint for an erased cell) and sends one `tiles` or `tileLayerResize` when the button is released.
+The preview stays until the room's map reloads from the host's new text, so the stroke never flickers back to the old cells.
+A stroke that changes nothing sends nothing.
+
+## Undo
+
+The host owns the text and undo, as for a level.
+An undo is a `document` with the old text: the game applies it like any other, so a moved or resized room moves back, a created room and its map go away, an object that changed `layer` moves back into its old band, and painted cells reload as they were.

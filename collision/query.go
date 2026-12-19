@@ -115,7 +115,7 @@ func (s *Space) Raycast(from, to gfx.Vec2, mask Layers) (RayHit, bool) {
 	best := RayHit{Fraction: float32(math.Inf(1))}
 	for i := range s.tiles {
 		if g := &s.tiles[i]; g.layer.Any(mask) {
-			if h, ok := rayTiles(g.grid, from, d); ok && h.Fraction < best.Fraction {
+			if h, ok := rayTiles(g, from, d); ok && h.Fraction < best.Fraction {
 				best = h
 			}
 		}
@@ -174,8 +174,11 @@ func (s *Space) rayShapes(bp Broadphase, shapes []Shape, q gfx.Rect, from, d gfx
 }
 
 // rayTiles walks the cells of grid along the ray (a grid DDA, Amanatides
-// and Woo) and returns the first solid cell the ray enters.
-func rayTiles(grid TileGrid, from, d gfx.Vec2) (RayHit, bool) {
+// and Woo) and returns the first solid cell the ray enters. In a partial
+// cell of a shaped grid the ray must hit one of the cell's shapes; it goes on
+// through the empty part.
+func rayTiles(t *tileGrid, from, d gfx.Vec2) (RayHit, bool) {
+	grid := t.grid
 	cell := grid.CellRect(0, 0)
 	size := cell.Max.Sub(cell.Min)
 	cx, cy := grid.CellOf(from)
@@ -186,7 +189,14 @@ func rayTiles(grid TileGrid, from, d gfx.Vec2) (RayHit, bool) {
 	// walk even when rounding keeps it from landing exactly on (ex, ey).
 	for range xmath.Abs(ex-cx) + xmath.Abs(ey-cy) + 2 {
 		if grid.Solid(cx, cy) {
-			if h, ok := xmath.RayRect(from, d, grid.CellRect(cx, cy)); ok {
+			var h xmath.Hit
+			var ok bool
+			if t.shaped != nil && t.shaped.Partial(cx, cy) {
+				h, ok = rayCellShapes(t.shaped.Shapes(cx, cy), from, d)
+			} else {
+				h, ok = xmath.RayRect(from, d, grid.CellRect(cx, cy))
+			}
+			if ok {
 				return RayHit{Tiles: grid, Cell: image.Point{X: cx, Y: cy}, Normal: h.Normal, Fraction: h.T}, true
 			}
 		}
@@ -205,6 +215,18 @@ func rayTiles(grid TileGrid, from, d gfx.Vec2) (RayHit, bool) {
 		}
 	}
 	return RayHit{}, false
+}
+
+// rayCellShapes returns the nearest hit of the ray with the shapes of one
+// cell.
+func rayCellShapes(shapes []TileShape, from, d gfx.Vec2) (best xmath.Hit, found bool) {
+	best.T = float32(math.Inf(1))
+	for i := range shapes {
+		if h, ok := rayTileShape(from, d, &shapes[i]); ok && h.T < best.T {
+			best, found = h, true
+		}
+	}
+	return best, found
 }
 
 // ddaAxis returns the step direction, the ray fraction at which the ray

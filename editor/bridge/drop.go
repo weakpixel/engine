@@ -165,7 +165,7 @@ func (b *Bridge) drop(m inbound) {
 		return
 	}
 	at := b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))
-	obj, err := b.dropObject(cands[0], key, at)
+	obj, err := b.dropObject(cands[0], key, b.DocumentPos(at))
 	if err == nil {
 		obj, err = b.attachToRoot(obj, at)
 	}
@@ -173,7 +173,7 @@ func (b *Bridge) drop(m inbound) {
 		b.sendError(fmt.Errorf("drop %s: %w", m.Path, err))
 		return
 	}
-	b.send(createMsg{Type: "create", Object: obj})
+	b.sendCreate("drop "+m.Path, obj)
 }
 
 func filterKey(cs []candidate, key string) []candidate {

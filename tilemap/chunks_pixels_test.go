@@ -72,6 +72,8 @@ func TestChunkedMatchesTiles(t *testing.T) {
 	small["flips.tmj"] = textFile(`{"orientation":"orthogonal","width":4,"height":3,"tilewidth":8,"tileheight":8,
 		"tilesets":[{"firstgid":1,"source":"t.tsj"},{"firstgid":5,"source":"tall.tsj"}],
 		"layers":[` + plainLayer("") + `,{"type":"tilelayer","name":"tall","width":4,"height":3,"data":[0,0,0,0, 0,0,0,0, 0,5,0,5]}]}`)
+	// A native world room: the same cells, drawn through the room adapter.
+	small["w/forest.world.json"] = textFile(plainWorld(""))
 
 	tests := []struct {
 		name   string
@@ -85,6 +87,7 @@ func TestChunkedMatchesTiles(t *testing.T) {
 		{"level sub-pixel camera", lib, "world-1/level-2.tmj", image.Pt(96, 64), 2, gfx.Vec2{X: 30.25, Y: 20.5}},
 		{"level 1 whole", lib, "world-1/level-1.tmj", image.Pt(96, 64), 1, gfx.Vec2{X: 48, Y: 32}},
 		{"flips and overhang", small, "flips.tmj", image.Pt(64, 64), 2, gfx.Vec2{X: 16, Y: 12}},
+		{"native room", small, "w/forest.world.json#start", image.Pt(64, 64), 2, gfx.Vec2{X: 16, Y: 12}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,0 +1,157 @@
+package editor
+
+import (
+	"image"
+	"strings"
+	"testing"
+
+	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/worldmap/worldfile"
+)
+
+// paintFixture is the start room (at -64, 32) open with its ground layer
+// (2 by 1 cells, tiles [0, 1]) and the camera at zoom 1.
+func paintFixture(t *testing.T) *fixture {
+	t.Helper()
+	f := worldFixture(t, "w.world.json#start", worldText(startAt, "[0]"))
+	f.update()
+	f.unzoom()
+	return f
+}
+
+// stroke presses the left button at the world points in turn and releases
+// it at the last one.
+func (f *fixture) stroke(points ...gfx.Vec2) {
+	f.t.Helper()
+	for _, p := range points {
+		sp := f.e.Camera().WorldToScreen(p, image.Pt(screenW, screenH))
+		f.mouse(sp.X, sp.Y, input.MouseLeft)
+		f.update()
+	}
+	f.mouse(0, 0)
+	f.update()
+}
+
+// cell0 and cell1 are the centers of the ground layer's two cells; past is
+// a cell two to the right of the layer.
+var (
+	cell0 = gfx.Vec2{X: -60, Y: 36}
+	cell1 = gfx.Vec2{X: -52, Y: 36}
+	past  = gfx.Vec2{X: -36, Y: 36}
+)
+
+func TestPaintStroke(t *testing.T) {
+	f := paintFixture(t)
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err != nil {
+		t.Fatal(err)
+	}
+	f.stroke(cell0, cell1, cell0)
+	ev := eventsOf[Tiles](f)
+	want := Tiles{Room: "start", Layer: "ground", Cells: []TileCell{{Index: 0, Tile: worldfile.Tile{ID: 3}}, {Index: 1, Tile: worldfile.Tile{ID: 3}}}}
+	if len(ev) != 1 || ev[0].Room != want.Room || ev[0].Layer != want.Layer || len(ev[0].Cells) != 2 || ev[0].Cells[0] != want.Cells[0] || ev[0].Cells[1] != want.Cells[1] {
+		t.Fatalf("Tiles %+v, want %+v", ev, want)
+	}
+	if len(eventsOf[Edit](f)) != 0 || len(f.s.Selected()) != 0 {
+		t.Error("painting selected or moved objects")
+	}
+	if len(f.s.paintedCells()) != 2 {
+		t.Fatalf("preview %v after the stroke", f.s.paintedCells())
+	}
+	// The host writes the cells and sends the text back; the map reloads
+	// from it and the preview goes.
+	f.apply(strings.Replace(worldText(startAt, "[0]"), `"tiles":[0,1]`, `"tiles":[3,3]`, 1))
+	h, _ := f.s.openRoomMap()
+	gametest.StepUntil(t, f.e, 60, "the map reloads", func() bool {
+		return f.e.Stores().Maps().Get(h).Layers[0].Cells[1].Tile() == f.e.Stores().Maps().Get(h).Layers[0].Cells[0].Tile() && len(f.s.paintedCells()) == 0
+	})
+
+	// The same stroke again changes nothing and reports nothing.
+	f.events = nil
+	f.stroke(cell0)
+	if ev := eventsOf[Tiles](f); len(ev) != 0 {
+		t.Errorf("a stroke that changes nothing reported %v", ev)
+	}
+}
+
+func TestPaintFlipsAndErase(t *testing.T) {
+	f := paintFixture(t)
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 2, Flip: worldfile.FlipDiagonal}); err != nil {
+		t.Fatal(err)
+	}
+	f.src.Frame.Keys.Set(input.KeyShiftLeft)
+	f.stroke(cell0)
+	f.src.Frame.Keys.Clear(input.KeyShiftLeft)
+	if ev := eventsOf[Tiles](f); len(ev) != 1 || ev[0].Cells[0].Tile != (worldfile.Tile{ID: 2, Flip: worldfile.FlipDiagonal | worldfile.FlipHorizontal}) {
+		t.Fatalf("Tiles %+v", ev)
+	}
+	f.events = nil
+	if err := f.s.SetBrush(Brush{Tool: PaintErase, Layer: "ground"}); err != nil {
+		t.Fatal(err)
+	}
+	f.stroke(cell1, past) // erasing outside the layer changes nothing
+	ev := eventsOf[Tiles](f)
+	if len(ev) != 1 || len(ev[0].Cells) != 1 || ev[0].Cells[0] != (TileCell{Index: 1, Tile: worldfile.Tile{Empty: true}}) {
+		t.Fatalf("erase %+v", ev)
+	}
+	if len(eventsOf[TileLayerResize](f)) != 0 {
+		t.Error("erasing outside the layer resized it")
+	}
+}
+
+func TestPaintResizes(t *testing.T) {
+	f := paintFixture(t)
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err != nil {
+		t.Fatal(err)
+	}
+	f.stroke(past)
+	ev := eventsOf[TileLayerResize](f)
+	if len(ev) != 1 || len(eventsOf[Tiles](f)) != 0 {
+		t.Fatalf("resize %+v, tiles %+v", ev, eventsOf[Tiles](f))
+	}
+	r := ev[0]
+	e := worldfile.Tile{Empty: true}
+	want := []worldfile.Tile{{ID: 0}, {ID: 1}, e, {ID: 3}}
+	if r.Room != "start" || r.Layer != "ground" || r.CellOrigin != (image.Point{}) || r.Width != 4 || r.Height != 1 || len(r.Tiles) != 4 {
+		t.Fatalf("resize %+v", r)
+	}
+	for i := range want {
+		if !sameTile(r.Tiles[i], want[i]) {
+			t.Errorf("tiles[%d] = %+v, want %+v", i, r.Tiles[i], want[i])
+		}
+	}
+	// A cell above and left of the layer moves its origin.
+	f.events = nil
+	f.stroke(gfx.Vec2{X: -68, Y: 28})
+	if ev := eventsOf[TileLayerResize](f); len(ev) != 1 || ev[0].CellOrigin != image.Pt(-1, -1) || ev[0].Width != 3 || ev[0].Height != 2 || ev[0].Tiles[0] != (worldfile.Tile{ID: 3}) || ev[0].Tiles[4] != (worldfile.Tile{ID: 0}) {
+		t.Fatalf("resize up-left %+v", ev)
+	}
+}
+
+func TestSetBrush(t *testing.T) {
+	f := paintFixture(t)
+	tests := []struct {
+		b    Brush
+		want string
+	}{
+		{Brush{Tool: PaintTiles, Layer: "nope"}, `room start has no tile layer "nope"`},
+		{Brush{Tool: PaintTiles, Layer: "ground", Tile: -1}, "tile -1 is negative"},
+		{Brush{Tool: 7}, "unknown paint tool 7"},
+	}
+	for _, tt := range tests {
+		if err := f.s.SetBrush(tt.b); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("SetBrush(%+v) = %v, want %q", tt.b, err, tt.want)
+		}
+	}
+	over := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
+	if err := over.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground"}); err == nil || !strings.Contains(err.Error(), "no room is open") {
+		t.Errorf("SetBrush in the overview = %v", err)
+	}
+	if err := over.s.SetBrush(Brush{}); err != nil {
+		t.Errorf("PaintOff in the overview = %v", err)
+	}
+	if _, err := ParsePaintTool("brush"); err == nil {
+		t.Error("ParsePaintTool accepted brush")
+	}
+}

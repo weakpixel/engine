@@ -10,7 +10,6 @@ import (
 	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/tiled"
 )
 
 // TilemapExtract queues the visible tiles of every [TileLayer] entity: one
@@ -207,23 +206,23 @@ func (s *TilemapExtract) pushCells(m *Map, l *Layer, tl *TileLayer, pl placement
 	for cy := ys; cy != ye; cy += dy {
 		row := (cy - l.Origin.Y) * l.W
 		for cx := xs; cx != xe; cx += dx {
-			if raw := l.GIDs[row+cx-l.Origin.X]; raw != 0 {
-				s.pushCell(m, tl, pl.pos, delta, raw, cx, cy)
+			if c := l.Cells[row+cx-l.Origin.X]; c != 0 {
+				s.pushCell(m, tl, pl.pos, delta, c, cx, cy)
 			}
 		}
 	}
 }
 
-// pushCell queues the tile raw (a GID with flip flags) of cell (cx, cy) of a
+// pushCell queues the tile of cell c at (cx, cy) of a
 // layer whose top-left corner is at origin.
-func (s *TilemapExtract) pushCell(m *Map, tl *TileLayer, origin, delta gfx.Vec2, raw uint32, cx, cy int) {
-	gid, flip := tiled.SplitGID(raw)
-	// Checked against the GID table when the map was loaded, so the index is
+func (s *TilemapExtract) pushCell(m *Map, tl *TileLayer, origin, delta gfx.Vec2, c Cell, cx, cy int) {
+	id, flip := c.Tile(), c.Flip()
+	// Checked against the tile table when the map was built, so the index is
 	// in range; the bounds check stays as a cheap guard.
-	if gid >= uint32(len(m.tiles)) {
+	if id >= uint32(len(m.tiles)) {
 		return
 	}
-	t := &m.tiles[gid]
+	t := &m.tiles[id]
 	pos, bottom := tilePos(m, t, origin, cx, cy)
 	rot, fx, fy := orient(flip)
 	s.queue.Push(render.Item{

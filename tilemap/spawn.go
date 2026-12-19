@@ -8,10 +8,10 @@ import (
 	"github.com/weakpixel/engine/gfx"
 )
 
-// SpawnOptions configures [Spawn] and [SpawnWorld].
+// SpawnOptions configures [Spawn] and [SpawnTiledWorld].
 type SpawnOptions struct {
 	// Pos is the world position of the map's top-left corner (of the world's
-	// origin for SpawnWorld).
+	// origin for SpawnTiledWorld).
 	Pos gfx.Vec2
 	// BaseLayer is the render layer of the map's bottom drawable layer.
 	BaseLayer int16
@@ -19,8 +19,8 @@ type SpawnOptions struct {
 	// whether to spawn it and on which render layer. drawIndex counts the
 	// drawable layers bottom to top from 0; the default render layer is
 	// BaseLayer + drawIndex. This is where game code applies its own layer
-	// properties ("renderPass", "merge into the sprites' layer"); m gives
-	// access to the enclosing groups (m.Layers[l.Parent]).
+	// properties ("renderPass", "merge into the sprites' layer"); m.Tiled.LayerOf(l)
+	// gives a Tiled map's layer, with its groups, class and properties.
 	LayerFor func(m *Map, l *Layer, drawIndex int) (layer int16, spawn bool)
 	// Chunked spawns every tile layer with TileLayer.Chunked set: its static
 	// tiles are pre-rendered into chunk images. Change the field per layer
@@ -28,18 +28,20 @@ type SpawnOptions struct {
 	Chunked bool
 	// NoDocuments loads a map alone: game.Engine's loaders then skip the
 	// <map>.level.json documents they would spawn with it, and a group's own
-	// document. Read by game.Engine's loaders; [Spawn] and [SpawnWorld] ignore it.
+	// document, and LoadRoom the room's objects and prefabs. Read by
+	// game.Engine's loaders; [Spawn] and [SpawnTiledWorld] ignore it.
 	NoDocuments bool
 	// SkipDocuments lists the asset keys of GOD documents the loaders must not
 	// spawn, for a tool that spawns that file itself. Read by game.Engine's
-	// loaders; [Spawn] and [SpawnWorld] ignore it.
+	// loaders; [Spawn] and [SpawnTiledWorld] ignore it.
 	SkipDocuments []string
 }
 
-// Spawn creates one entity per tile and image layer of map h, in draw order,
+// Spawn creates one entity per tile and image layer of map h, in draw order
+// ([Layer.DataOnly] layers excepted),
 // each with a gfx.Transform at opts.Pos and a [TileLayer]. Object and group
-// layers create none: their data stays in the Map. A layer that is invisible
-// in Tiled spawns Hidden.
+// layers do not exist in a Map (a Tiled map keeps them in [Map.Tiled]). A
+// layer that is not visible spawns Hidden.
 //
 // The map must be Ready: Spawn returns an error, and creates nothing, for a
 // map that is loading, failed, zero or stale. Deleting the entities is the
@@ -52,10 +54,10 @@ func Spawn(w *ecs.World, maps MapStore, h MapHandle, opts SpawnOptions) ([]ecs.E
 	return spawnMap(w, m, h, opts, nil), nil
 }
 
-// SpawnWorld spawns every map of world h like [Spawn], each at opts.Pos plus
+// SpawnTiledWorld spawns every map of world h like [Spawn], each at opts.Pos plus
 // the map's position in the world, and returns all their entities. The world
 // must be Ready (which means all its maps are).
-func SpawnWorld(w *ecs.World, worlds WorldStore, maps MapStore, h WorldHandle, opts SpawnOptions) ([]ecs.Entity, error) {
+func SpawnTiledWorld(w *ecs.World, worlds TiledWorldStore, maps MapStore, h TiledWorldHandle, opts SpawnOptions) ([]ecs.Entity, error) {
 	wd, state := worlds.Lookup(h)
 	if state != asset.Ready {
 		return nil, notReady("world", worlds.Key(h), state, worlds.Err(h))
@@ -74,7 +76,7 @@ func spawnMap(w *ecs.World, m *Map, h MapHandle, opts SpawnOptions, out []ecs.En
 	drawIndex := 0
 	for i := range m.Layers {
 		l := &m.Layers[i]
-		if l.Kind != Tiles && l.Kind != Image {
+		if (l.Kind != Tiles && l.Kind != Image) || l.DataOnly {
 			continue
 		}
 		layer, spawn := opts.BaseLayer+int16(drawIndex), true

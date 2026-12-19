@@ -56,9 +56,17 @@ type GroupOptions struct {
 // GroupConfig holds the layer groups of a Renderer (see
 // [Renderer.SetGroups]). The zero value has no groups and is ready to use.
 // Add groups before the first frame; Set may change a group's options at
-// any time between frames, for example to animate Params.
+// any time between frames, for example to animate Params. Add and Remove
+// between frames are fine too (a world's band effects come and go with it).
 type GroupConfig struct {
+	// groups is indexed by GroupID. A removed group stays as a tombstone so
+	// the other ids keep their meaning; Add reuses tombstones.
 	groups []groupEntry
+	// live counts the groups that are not removed.
+	live int
+	// removals counts Remove calls, so the Renderer notices a removal with
+	// one comparison per frame and frees the removed groups' images.
+	removals uint64
 	// order holds group indices sorted by From. Draw walks it alongside the
 	// sorted queue, so finding an item's group is a pointer bump, not a
 	// lookup per item.
@@ -71,18 +79,25 @@ type groupEntry struct {
 	// converting a color.RGBA to the interface on every frame's Fill would
 	// allocate.
 	clear color.Color
+	// removed marks a tombstone left by Remove.
+	removed bool
 }
 
-// Add adds a group and returns its ID.
+// Add adds a group and returns its ID. It may return the ID of a group
+// removed earlier.
 //
 // Panics with "render: group From > To" for an empty range and with
 // "render: group layers overlap" when the range shares a layer with another
 // group.
 func (c *GroupConfig) Add(opts GroupOptions) GroupID {
 	c.check(-1, opts)
-	c.groups = append(c.groups, groupEntry{})
-	id := GroupID(len(c.groups) - 1)
+	id := GroupID(slices.IndexFunc(c.groups, func(e groupEntry) bool { return e.removed }))
+	if id < 0 {
+		c.groups = append(c.groups, groupEntry{})
+		id = GroupID(len(c.groups) - 1)
+	}
 	c.groups[id] = groupEntry{opts: opts, clear: opts.Clear}
+	c.live++
 	c.order = append(c.order, id)
 	c.sort()
 	return id
@@ -107,20 +122,60 @@ func (c *GroupConfig) Set(id GroupID, opts GroupOptions) {
 	}
 }
 
+// Remove removes group id. The IDs of the other groups stay valid; id is
+// invalid until Add returns it again. The Renderer frees the group's image
+// at its next Draw. A post pass that still reads [TargetGroup](id) panics
+// like one that names a group that never existed.
+//
+// Panics with "render: unknown group" for an id that Add did not return or
+// that was removed.
+func (c *GroupConfig) Remove(id GroupID) {
+	c.entry(id)
+	c.groups[id] = groupEntry{removed: true}
+	c.order = slices.DeleteFunc(c.order, func(g GroupID) bool { return g == id })
+	c.live--
+	c.removals++
+}
+
+// Free reports whether no group uses a layer of From..To (inclusive), so
+// that Add of that range would not panic for an overlap. Use it to check a
+// range that comes from data before adding it. An empty range (From > To)
+// is never free.
+func (c *GroupConfig) Free(from, to int16) bool {
+	if from > to {
+		return false
+	}
+	return c.overlapping(-1, from, to) < 0
+}
+
 // Options returns the options of group id. Panics with "render: unknown
 // group" for an id that Add did not return.
 func (c *GroupConfig) Options(id GroupID) GroupOptions { return c.entry(id).opts }
 
-// Len returns the number of groups.
+// Len returns the number of groups (removed ones not counted).
 func (c *GroupConfig) Len() int {
+	if c == nil {
+		return 0
+	}
+	return c.live
+}
+
+// slots returns one more than the largest GroupID in use or removed: the
+// length of the Renderer's per-group slices.
+func (c *GroupConfig) slots() int {
 	if c == nil {
 		return 0
 	}
 	return len(c.groups)
 }
 
+// exists reports whether id names a group that is not removed.
+func (c *GroupConfig) exists(id GroupID) bool {
+	return id >= 0 && int(id) < len(c.groups) && !c.groups[id].removed
+}
+
 func (c *GroupConfig) entry(id GroupID) *groupEntry {
-	if id < 0 || int(id) >= len(c.groups) {
+	if !c.exists(id) {
 		panic(fmt.Sprintf("render: unknown group %d", id))
 	}
 	return &c.groups[id]
@@ -131,14 +186,24 @@ func (c *GroupConfig) check(self GroupID, opts GroupOptions) {
 	if opts.From > opts.To {
 		panic(fmt.Sprintf("render: group From > To (%d > %d)", opts.From, opts.To))
 	}
+	if i := c.overlapping(self, opts.From, opts.To); i >= 0 {
+		g := c.groups[i].opts
+		panic(fmt.Sprintf("render: group layers overlap (%d..%d and %d..%d)", opts.From, opts.To, g.From, g.To))
+	}
+}
+
+// overlapping returns the first group other than self that shares a layer
+// with from..to, or -1.
+func (c *GroupConfig) overlapping(self GroupID, from, to int16) GroupID {
 	for i, g := range c.groups {
-		if GroupID(i) == self {
+		if GroupID(i) == self || g.removed {
 			continue
 		}
-		if opts.From <= g.opts.To && g.opts.From <= opts.To {
-			panic(fmt.Sprintf("render: group layers overlap (%d..%d and %d..%d)", opts.From, opts.To, g.opts.From, g.opts.To))
+		if from <= g.opts.To && g.opts.From <= to {
+			return GroupID(i)
 		}
 	}
+	return -1
 }
 
 func (c *GroupConfig) sort() {

@@ -17,12 +17,15 @@ import (
 type dragMode uint8
 
 const (
-	dragNone   dragMode = iota
-	dragMove            // the objects of items follow the cursor
-	dragRotate          // the one object of items turns around its position
-	dragScale           // the one object of items scales around its position
-	dragMotion          // the end point of the TweenMotion of the one object of items
-	dragBox             // a rubber band over empty space selects what it touches
+	dragNone       dragMode = iota
+	dragMove                // the objects of items follow the cursor
+	dragRotate              // the one object of items turns around its position
+	dragScale               // the one object of items scales around its position
+	dragMotion              // the end point of the TweenMotion of the one object of items
+	dragBox                 // a rubber band over empty space selects what it touches
+	dragRoom                // a room of a world's overview follows the cursor (world.go)
+	dragRoomCreate          // the corner of a new room follows the cursor (room-edit.go)
+	dragRoomResize          // the grabbed edges of a room follow the cursor (room-edit.go)
 )
 
 // dragItem is an object being moved, with its Pos when the drag began.
@@ -53,9 +56,18 @@ type mouseState struct {
 	startRot, grabAngle float32
 	startScale          gfx.Vec2
 	grabDist            float32
-	boxFrom, boxTo      gfx.Vec2     // the rubber band's corners, world units
-	boxAdd              bool         // the band adds to the selection
-	zoom                camzoom.Zoom // eases the wheel zoom
+	boxFrom, boxTo      gfx.Vec2 // the rubber band's corners, world units
+	boxAdd              bool     // the band adds to the selection
+	// A room create drag reuses boxFrom and boxTo for its corners.
+	// room and roomStart are the dragged room of a world's overview and its
+	// position when the drag began.
+	room      string
+	roomStart gfx.Vec2
+	// roomEdges are the grabbed edges of a room resize and roomSize its
+	// size when the drag began (room-edit.go).
+	roomEdges roomEdges
+	roomSize  gfx.Vec2
+	zoom      camzoom.Zoom // eases the wheel zoom
 }
 
 // bothAxes is the drag mask of a free drag.
@@ -85,6 +97,8 @@ func (s *Session) handleMouse(m *input.MouseFrame) {
 	spacePan := s.space && m.Down(input.MouseLeft) && ms.mode == dragNone
 	switch {
 	case spacePan:
+	case s.painting():
+		s.handlePaint(m, world)
 	case pressed(input.MouseLeft):
 		s.press(cur, world)
 	case m.Down(input.MouseLeft) && ms.mode != dragNone:
@@ -141,9 +155,18 @@ func (s *Session) transformOf(id string) *gfx.Transform {
 // toggled with a modifier, and dragged), or empty space (a selection box).
 func (s *Session) press(cur, world gfx.Vec2) {
 	ms := &s.mouse
+	if s.pressRoomCreate(world) {
+		return
+	}
+	if s.pressRoomResize(cur, world) {
+		return
+	}
 	// The gizmos are in front of every object.
 	if g, ok := s.pickGizmo(s.e.LogicalToWindow(cur)); ok {
 		s.beginGizmo(g, cur, world)
+		return
+	}
+	if s.pressRoom(world) {
 		return
 	}
 	id, ok := s.Pick(world)
@@ -242,6 +265,18 @@ func (s *Session) dragTo(cur, world gfx.Vec2) {
 		ms.boxTo = world
 		return
 	}
+	if ms.mode == dragRoom {
+		s.dragRoomTo(world)
+		return
+	}
+	if ms.mode == dragRoomCreate {
+		ms.boxTo = world
+		return
+	}
+	if ms.mode == dragRoomResize {
+		s.dragRoomEdges(world)
+		return
+	}
 	if len(ms.items) == 0 {
 		return
 	}
@@ -311,13 +346,8 @@ func (s *Session) moveTo(cur gfx.Vec2) {
 	// An axis the cursor has not moved along keeps its start value, so a
 	// click, or a drag back to the press, does not round an object that
 	// starts off the grid.
-	if step := s.snapStep(); step > 0 {
-		if ms.axes.X != 0 && d.X != 0 {
-			want.X = snapTo(want.X, step)
-		}
-		if ms.axes.Y != 0 && d.Y != 0 {
-			want.Y = snapTo(want.Y, step)
-		}
+	if g, ok := s.snapGrid(); ok {
+		want = g.Snap(want, gfx.Vec2{X: axisMoved(ms.axes.X, d.X), Y: axisMoved(ms.axes.Y, d.Y)})
 	}
 	delta := want.Sub(first.start)
 	for _, it := range ms.items {
@@ -334,6 +364,15 @@ func (s *Session) moveTo(cur gfx.Vec2) {
 	ms.moved = ms.moved || delta != (gfx.Vec2{})
 }
 
+// axisMoved is 1 when the drag may move an axis (mask) and the cursor moved
+// along it (d), else 0.
+func axisMoved(mask, d float32) float32 {
+	if mask != 0 && d != 0 {
+		return 1
+	}
+	return 0
+}
+
 // snapTo rounds v to the nearest multiple of grid.
 func snapTo(v, grid float32) float32 {
 	return float32(math.Round(float64(v/grid))) * grid
@@ -342,7 +381,7 @@ func snapTo(v, grid float32) float32 {
 // cancelDrag drops the drag in progress without reporting anything.
 func (s *Session) cancelDrag() {
 	ms := &s.mouse
-	ms.mode, ms.moved, ms.narrowTo, ms.items = dragNone, false, "", ms.items[:0]
+	ms.mode, ms.moved, ms.narrowTo, ms.items, ms.room = dragNone, false, "", ms.items[:0], ""
 }
 
 // endDrag finishes a drag. A box selects what it touches. If objects moved,
@@ -354,12 +393,22 @@ func (s *Session) cancelDrag() {
 // the drag changed, instead of its Transform.
 func (s *Session) endDrag() {
 	ms := &s.mouse
-	mode, moved, narrow := ms.mode, ms.moved, ms.narrowTo
+	mode, moved, narrow, room := ms.mode, ms.moved, ms.narrowTo, ms.room
 	items := slices.Clone(ms.items)
 	s.cancelDrag()
 	switch {
 	case mode == dragBox:
 		s.finishBox()
+	case mode == dragRoom:
+		if moved {
+			s.emitRoomMove(room)
+		}
+	case mode == dragRoomCreate:
+		s.finishRoomCreate()
+	case mode == dragRoomResize:
+		if moved {
+			s.emitRoomResize(room)
+		}
 	case !moved:
 		if narrow != "" {
 			s.setSelection(narrow)

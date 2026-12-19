@@ -9,11 +9,11 @@ import (
 
 func TestWorld(t *testing.T) {
 	srv := newServer(t, testassets.Lib())
-	h, err := LoadWorldSync(srv.Global(), "world-1/world-1.world")
+	h, err := LoadTiledWorldSync(srv.Global(), "world-1/world-1.world")
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := WorldStoreOf(srv).Get(h)
+	w := TiledWorldStoreOf(srv).Get(h)
 	if len(w.Maps) != 2 || w.Maps[0].Pos != (gfx.Vec2{X: -96, Y: 0}) || w.Maps[1].Pos != (gfx.Vec2{}) {
 		t.Fatalf("world = %+v", w)
 	}
@@ -29,6 +29,6 @@ func TestWorldMissingMap(t *testing.T) {
 	files := testassets.Lib()
 	delete(files, "world-1/level-2.tmj")
 	srv := newServer(t, files)
-	_, err := LoadWorldSync(srv.Global(), "world-1/world-1.world")
+	_, err := LoadTiledWorldSync(srv.Global(), "world-1/world-1.world")
 	mustContain(t, err, "dependency", "world-1/level-2.tmj")
 }

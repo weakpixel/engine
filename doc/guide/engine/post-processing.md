@@ -26,6 +26,14 @@ water := groups.Add(render.GroupOptions{
 
 Layers outside every group draw straight to the screen, as before. Layers above a group draw on top of its result.
 
+`groups.Remove(id)` removes a group between frames; the other ids stay valid, `Add` may hand the id out again, and the renderer frees the group's image at its next `Draw`. `groups.Free(from, to)` reports whether no group uses a layer of the range, so a range that comes from data (a [world's band effects](worlds.md#layers-and-bands)) can be checked before `Add`. `Len()` counts the groups that are not removed.
+
+| Panic | When |
+| --- | --- |
+| `render: group From > To` | `Add` or `Set` with an empty range |
+| `render: group layers overlap` | `Add` or `Set` with a range that shares a layer with another group |
+| `render: unknown group` | `Set`, `Options` or `Remove` with an id `Add` did not return, or that was removed |
+
 ### Group shaders
 
 A group shader is a Kage shader like a sprite shader, but it runs once per **screen** pixel:

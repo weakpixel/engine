@@ -98,8 +98,8 @@ func (s *Session) dragMotionTo(cur gfx.Vec2) {
 	if !ok {
 		return
 	}
-	if step := s.snapStep(); step > 0 {
-		cur = gfx.Vec2{X: snapTo(cur.X, step), Y: snapTo(cur.Y, step)}
+	if g, ok := s.snapGrid(); ok {
+		cur = g.Snap(cur, bothAxes)
 	}
 	_, relative, _ := m.Move()
 	target, origin := cur, start

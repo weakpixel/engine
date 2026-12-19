@@ -701,6 +701,14 @@ room.GoToWith is GoTo with the transition named transition ("" for the default) 
 room.GoToWith(id string, spawn string, transition string, out float, in float) bool
 ```
 
+### `room.GoToWorld`
+
+room.GoToWorld starts the default transition to room id of the native world document world ("caves.world.json"; id "" is its default room), placing travelers on the spawn point named spawn. It returns false when a transition is already running.
+
+```text
+room.GoToWorld(world string, id string, spawn string) bool
+```
+
 ### `room.JustEntered`
 
 room.JustEntered reports whether a room was entered in this tick or the previous one. A script in StageSimulate sees it once, in the tick after the swap.
@@ -715,6 +723,14 @@ room.Room returns the id of the current room, "" before the first.
 
 ```text
 room.Room() string
+```
+
+### `room.World`
+
+room.World returns the native world key of the current room, "" when the current room is a level base key or before the first.
+
+```text
+room.World() string
 ```
 
 ## `scene` namespace

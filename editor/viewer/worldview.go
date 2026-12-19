@@ -34,7 +34,7 @@ type worldMap struct {
 // outlined and labelled with its file and the levels that use it.
 type worldView struct {
 	tiledBase
-	handle   tilemap.WorldHandle
+	handle   tilemap.TiledWorldHandle
 	versions []uint32 // the world's, then each map's, to notice a reload
 	ents     []ecs.Entity
 	maps     []worldMap
@@ -46,7 +46,7 @@ type worldView struct {
 func (v *worldView) Open(s *toolshell.Shell, key string) error {
 	v.shell, v.key = s, key
 	v.hover, v.sel = -1, -1
-	h, err := tilemap.LoadWorldSync(v.scope, key)
+	h, err := tilemap.LoadTiledWorldSync(v.scope, key)
 	if err != nil {
 		return fmt.Errorf("view: %w", err)
 	}
@@ -62,14 +62,14 @@ func (v *worldView) Open(s *toolshell.Shell, key string) error {
 // spawn creates the layer entities of every map and lists the maps.
 func (v *worldView) spawn() error {
 	e := v.shell.Engine()
-	ents, err := tilemap.SpawnWorld(e.World(), e.Stores().Worlds(), e.Stores().Maps(), v.handle, tilemap.SpawnOptions{})
+	ents, err := tilemap.SpawnTiledWorld(e.World(), e.Stores().TiledWorlds(), e.Stores().Maps(), v.handle, tilemap.SpawnOptions{})
 	if err != nil {
 		return fmt.Errorf("view: %w", err)
 	}
 	v.ents = ents
 	look := lookupOf(v.shell)
 	v.maps = v.maps[:0]
-	for _, wm := range e.Stores().Worlds().Get(v.handle).Maps {
+	for _, wm := range e.Stores().TiledWorlds().Get(v.handle).Maps {
 		key := e.Stores().Maps().Key(wm.Map).Path
 		b := e.Stores().Maps().Get(wm.Map).Bounds()
 		v.maps = append(v.maps, worldMap{
@@ -84,8 +84,8 @@ func (v *worldView) spawn() error {
 // currentVersions are the store versions of the world and of its maps.
 func (v *worldView) currentVersions() []uint32 {
 	st := v.shell.Engine().Stores()
-	out := []uint32{st.Worlds().Generic().Version(asset.HandleOf[tilemap.World](v.handle.Ref))}
-	for _, m := range st.Worlds().Get(v.handle).Maps {
+	out := []uint32{st.TiledWorlds().Generic().Version(asset.HandleOf[tilemap.TiledWorld](v.handle.Ref))}
+	for _, m := range st.TiledWorlds().Get(v.handle).Maps {
 		out = append(out, st.Maps().Generic().Version(asset.HandleOf[tilemap.Map](m.Map.Ref)))
 	}
 	return out

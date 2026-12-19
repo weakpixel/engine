@@ -1,0 +1,56 @@
+# Editor edits: protocol message or text edit
+
+How a change to a document reaches its text, for every host of the level editor (Studio, the MCP server, tests).
+The messages are in [editor-protocol.md](editor-protocol.md) and [editor-world-protocol.md](editor-world-protocol.md); the world text functions are in [worlds.md](../guide/engine/worlds.md#editing-the-text).
+
+## The rule
+
+The host owns every document's text and its undo.
+The game applies whatever text it gets (`document`).
+Two things decide how an edit reaches the text:
+
+1. **Where the edit starts decides the path.**
+   An edit that starts in the viewport (a drag, a paint stroke, a drop, a click on the canvas) is a **protocol message** from the game, because only the game knows the values: the cursor in world space, snapping, picking, prefab overrides, the live preview.
+   An edit that starts in a panel, a menu, an inspector or a tool (the values are typed or picked from lists the host has) is a **direct text edit** by the host, with no message.
+   It keeps working while the game build compiles, fails or reloads, and it needs no round trip.
+2. **The change to the text is always engine code that hosts call.**
+   It is a function with the standard library, `jsonedit` and `worldmap/worldfile` as its only imports: text in, text out, minimal splices, never an invalid document.
+   A protocol message maps one to one onto such a function, and the host applies the message with one call.
+   Studio never works out where a value goes in the file.
+
+One user action is one text change and one undo step.
+A gesture that changes several places (a resize that shifts the content) is one message with everything in it, never a move followed by edits.
+The game counts its own message as applied, so the echoed `document` changes nothing and spawns nothing again.
+
+## What exists
+
+| Edit | Starts in | Path | Text function |
+| --- | --- | --- | --- |
+| Drag a room, create a room, resize a room | The overview | Message `roomMove`, `roomCreate`, `roomResize` | `worldedit.MoveRoom`, `CreateRoom`, `ResizeRoom` |
+| Paint tiles | A room view | Message `tiles`, `tileLayerResize` | `worldedit.SetTiles`, `ResizeTileLayer` |
+| Drag an object, drop or create one, set an asset field | A room view | Message `edit`, `create`, `field` with a `room` | `worldedit.SetObjectComponent`, `AddObject`, `SetObjectField` |
+| Add, delete, rename, reorder or change a layer | A layer panel | Direct text edit | `worldedit.CreateLayer`, `DeleteLayer`, `RenameLayer`, `MoveLayer`, `SetLayer` |
+| Put an object on another layer | An inspector | Direct text edit | `worldedit.SetObjectLayer` |
+
+`hostedit.Apply(text, message)` in `editor/bridge/hostedit` applies any of the messages in the first three rows to the text, so a host has one call for all of them.
+The bridge's tests use it as their host (`TestWorldRoundTrip`): the message, applied and sent back as a `document`, must change nothing more.
+
+## Why
+
+- **A message needs the game.**
+  A panel edit sent through the game stops working when the game does not run, and it adds a round trip to every click.
+  `objectLayer` was such a message: no host message could trigger it, so a host had to write the layer itself, and the message was removed.
+- **Text logic in the host splits the truth.**
+  When each host works out its own paths, a resize writes different files in Studio and in the MCP server.
+  One tested function per edit gives every host the same result, and a host's job shrinks to "call it and push the result on the undo stack".
+- **One call is one undo step.**
+  A function that returns the whole new text lets the host keep one history of whole texts, whatever the edit touched.
+
+## Adding an edit
+
+1. Decide the path with the rule above.
+2. Write the text function in `worldmap/worldedit` (or the package of the document kind) with its payload types, and test the valid result, the formatting kept and the errors.
+3. For a message, add the `hostedit` case, the event, the bridge message and its capability, a round-trip test, and the row in the protocol page.
+4. For a panel edit, add an MCP tool when an agent would use it, and check that the level editor picks the change up from `document` alone; where it caches something (the room maps cache their layers), make it respawn.
+
+The skill `editor-edits` walks through these steps.

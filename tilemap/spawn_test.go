@@ -60,7 +60,7 @@ func TestSpawn(t *testing.T) {
 	// LayerFor skips and renumbers.
 	w = ecs.NewWorld()
 	es, err = Spawn(w, maps, h, SpawnOptions{LayerFor: func(_ *Map, l *Layer, i int) (int16, bool) {
-		if p, _ := l.Props.String("renderPass"); p == "debug" {
+		if p, _ := m.Tiled.LayerOf(l).Props.String("renderPass"); p == "debug" {
 			return 0, false
 		}
 		return int16(100 - i), true
@@ -98,12 +98,12 @@ func TestSpawnNotReady(t *testing.T) {
 
 func TestSpawnWorld(t *testing.T) {
 	srv := newServer(t, testassets.Lib())
-	h, err := LoadWorldSync(srv.Global(), "world-1/world-1.world")
+	h, err := LoadTiledWorldSync(srv.Global(), "world-1/world-1.world")
 	if err != nil {
 		t.Fatal(err)
 	}
 	w := ecs.NewWorld()
-	es, err := SpawnWorld(w, WorldStoreOf(srv), MapStoreOf(srv), h, SpawnOptions{Pos: gfx.Vec2{X: 1, Y: 2}})
+	es, err := SpawnTiledWorld(w, TiledWorldStoreOf(srv), MapStoreOf(srv), h, SpawnOptions{Pos: gfx.Vec2{X: 1, Y: 2}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestSpawnWorld(t *testing.T) {
 	if len(es) != 7 {
 		t.Fatalf("%d entities, want 7 (5 of level-1, 2 of level-2)", len(es))
 	}
-	world := WorldStoreOf(srv).Get(h)
+	world := TiledWorldStoreOf(srv).Get(h)
 	if tls[0].Map != world.Maps[0].Map || tls[5].Map != world.Maps[1].Map {
 		t.Error("entities are not grouped by map in world order")
 	}

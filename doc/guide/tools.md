@@ -129,7 +129,7 @@ go run ./tools/wpix assets embed   [root] [--pkg name] [--var name] [--tags cons
 go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [--margin n] [--spacing n] [--align center|topleft|bottomleft] [--image atlas.png] [--name s] <atlas.xml>...
 ```
 
-`from-atlas` reads one or more packed Starling/ShoeBox `TextureAtlas` (`<SubTexture>` XML plus its PNG) and writes a PNG in which every sub-texture sits in a cell of one size, plus a Tiled JSON tileset (`.tsj`) next to it. Load the `.tsj` as a [tileset](engine/tilemaps.md) or open it in Tiled.
+`from-atlas` reads one or more packed Starling/ShoeBox `TextureAtlas` (`<SubTexture>` XML plus its PNG) and writes a PNG in which every sub-texture sits in a cell of one size, plus a Tiled JSON tileset (`.tsj`) next to it. Load the `.tsj` as a [tileset](engine/tiled.md) or open it in Tiled.
 
 - The cell is the largest frame of the atlas unless `--tile` sets it. A sub-texture larger than the cell is an error, never cropped. Smaller ones are placed by `--align` (default `center`; frames that already fill the cell are unaffected), the rest of the cell is transparent. Trim offsets (`frameX`/`frameY`) are honoured.
 - Tile ids follow the order of the XML. Each tile has a string property `name` with its sub-texture name, to find a tile again after packing.
@@ -143,7 +143,7 @@ go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [
 go run ./tools/wpix schema [-o dir] [god inputs...]   # -o is also --out
 ```
 
-Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `sheet` (grid sheets), `atlas` (TexturePacker), `bindings`, `library`, `weakpixel` (`.weakpixel.json`), and `level` and `prefab`. The first six have a fixed shape; `level` and `prefab` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `level` and `prefab` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
+Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `sheet` (grid sheets), `atlas` (TexturePacker), `bindings`, `library`, `weakpixel` (`.weakpixel.json`), and `level`, `prefab` and `world`. The first six have a fixed shape; `level`, `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([native world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are level objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `level`, `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
 
 ## framelog
 
@@ -317,8 +317,8 @@ Tools. The project and document tools only read; the edit tools further down cha
 | `list_presets` | Presets (key, label, category, doc, features, the component keys an object made from it gets) and features (key, label, category, `oneOf`, requirements, components), optional `group` filter |
 | `list_assets` | Asset keys with their kind, filtered by `kind` and `prefix`, at most `limit` (default 200, up to 5000), with the total |
 | `check_assets` | The findings of [`wpix assets check`](#assets) |
-| `list_documents` | Levels and prefabs with name and object count |
-| `read_document` | A level or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below |
+| `list_documents` | Levels, prefabs and [native worlds](engine/worlds.md) with name and object count (a world: the objects of all its rooms, and `rooms`) |
+| `read_document` | A level or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below. A world gives `layers`, `defaultRoom` and `rooms`, each with its objects (index, id, layer, prefab, components); its problems are those `write_asset_document` checks. `get_object` stays levels and prefabs only; the edit tools below take a `room` |
 | `get_object` | One object by `id` or `index`; with `merged`, a prefab instance merged over its prefab, and the fields it overrides (`Transform.Pos.X`) |
 
 The offline checks are what the game would reject: the document parses (only `name` and `objects`, known keys in each object), ids are unique, a prefab holds one object, no object has a `class` or `group`, prefab instances expand (missing prefabs, variant cycles), every component key is in the GOD, every value matches its schema, every entity reference (`format: entity`) names an object of the document, and every asset key (`format: asset`) names a file in the asset root of the kind the field takes. Each problem names the object.
@@ -331,17 +331,31 @@ An edit is refused, and the file left alone, when its result has a problem the d
 
 An object is selected by `id`, or by `index` for one without an id. A field is a path such as `["Pos","X"]`; an integer step indexes an array.
 
+In a [native world](engine/worlds.md) (`*.world.json`) every object edit tool also needs `room`, the id of the room the object is in. The edit then changes only that room's bytes, and the whole world is checked as `write_asset_document` checks it. Positions are local to the room, and a drawn component's `Layer` is the sublayer offset in the object's band.
+
 | Tool | Does |
 | --- | --- |
 | `set_component`, `set_field` | Replace a component the object has, or one field of it. On a prefab instance the value is an override; a field inside an array writes the whole array, since overrides replace arrays |
 | `add_component` | Add a component the object lacks, with the given value or its initial value. Refuses one it has |
 | `remove_component` | Remove a component. Required components are refused. On an instance a component of the prefab is removed by writing `null`; one only the instance added is deleted |
 | `set_override`, `revert_override` | Write an override on a prefab instance; remove one (and the objects above it that held only it) so the prefab's value shows again |
-| `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components; the editor's default layer from a Tiled backdrop is not computed here |
+| `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components; the editor's default layer from a Tiled backdrop is not computed here. In a world the record's `layer` is `band`, else the world's `editor.defaultLayer` |
+| `set_object_layer` | Move an object of a world room to another of the world's layers (`path`, `room`, `id` or `index` of an object that has an id, `layer`): writes the record's `layer` only |
+| `add_world_layer`, `delete_world_layer`, `rename_world_layer`, `move_world_layer`, `set_world_layer` | Edit a world's draw layers (`path`, `id`; see below) |
 | `remove_object` | Delete an object. Refused, with the referrers named, while another object refers to its id |
 | `set_asset_field` | Set an asset field; the key must exist and be a file of the kind the field takes |
 | `create_document` | Create an empty `*.level.json`, or a `*.prefab.json` with one object: a `Transform`, plus the components of `preset` when given. Never overwrites |
-| `write_asset_document` | Replace the whole text of a `*.level.json`, `*.prefab.json`, `*.sheet.json`, `*.anim.json` or `*.fx.json` after the engine's own decoder accepts it (an animation definition also needs its sheet to resolve; every `sprite` and `shader` key of a particle effect must name an image or shader in the asset root). Takes `expect` |
+| `write_asset_document` | Replace the whole text of a `*.level.json`, `*.prefab.json`, `*.world.json`, `*.sheet.json`, `*.anim.json` or `*.fx.json` after the engine's own decoder accepts it (a [native world](engine/worlds.md) is validated like the engine loads it, and each room's objects are checked like a level's; an animation definition also needs its sheet to resolve; every `sprite` and `shader` key of a particle effect must name an image or shader in the asset root). Takes `expect` |
+
+The world layer tools change the world as a whole (no `room`) through [`worldmap/worldedit`](engine/worlds.md#editing-the-text), and like every edit tool take `expect` and refuse a result with a new problem:
+
+| Tool | Arguments |
+| --- | --- |
+| `add_world_layer` | `id`, optional `index` (0 is the back, default the front), `name`, `ySort`, `effect` |
+| `delete_world_layer` | `id`. Deletes the layer's objects and map layers in every room, the objects attached to them through `Parent`, and the layer's `editor` entries. The answer's `removed` lists, per room, the object and map layer ids that went |
+| `rename_world_layer` | `id`, `newId`. Rewrites every reference to the layer |
+| `move_world_layer` | `id`, `index` |
+| `set_world_layer` | `id`, and any of `name`, `ySort`, `effect`; what is left out keeps its value, and an empty name, false `ySort` or `null` effect removes the field |
 
 ### The game
 

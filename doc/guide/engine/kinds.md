@@ -133,33 +133,32 @@ See [animation.md](animation.md#animation-definition-animjson).
 | --- | --- | --- |
 | `tilemap.Tileset` | `"tiles/temple.tsj"` | `tilemap.TilesetHandle` |
 | `tilemap.Map` | `"level-1.tmj"` | `tilemap.MapHandle` |
-| `tilemap.World` | `"world-1.world"` | `tilemap.WorldHandle` |
+| `tilemap.TiledWorld` | `"world-1.world"` | `tilemap.TiledWorldHandle` |
 
-They are not GOD asset kinds: maps are loaded with `game.Engine.LoadMap`, not referenced from Game Objects. See [tilemaps.md](tilemaps.md).
+They are not GOD asset kinds: maps are loaded with `game.Engine.LoadMap`, not referenced from Game Objects. See [tiled.md](tiled.md).
 
 ## Map layer kinds (`tilemap.LayerKind`)
 
-| Kind | Tiled type | Spawns a `TileLayer` | Data |
-| --- | --- | --- | --- |
-| `Tiles` | `tilelayer` | yes | `Origin`, `W`, `H`, `GIDs` |
-| `Objects` | `objectgroup` | no | `Objects`, `DrawOrder` |
-| `Image` | `imagelayer` | yes | `Image`, `ImageSize`, `RepeatX/Y` |
-| `Group` | `group` | no | its children follow it in `Map.Layers` |
+| Kind | Tiled type | In | Spawns a `TileLayer` | Data |
+| --- | --- | --- | --- | --- |
+| `Tiles` | `tilelayer` | `Map.Layers` and `Map.Tiled.Layers` | yes | `Origin`, `W`, `H`, `Cells` |
+| `Objects` | `objectgroup` | `Map.Tiled.Layers` | no | `Objects`, `DrawOrder` |
+| `Image` | `imagelayer` | `Map.Layers` and `Map.Tiled.Layers` | yes | `Image`, `ImageSize`, `RepeatX/Y` |
+| `Group` | `group` | `Map.Tiled.Layers` | no | its children follow it in `Map.Tiled.Layers` |
 
 ## Object shapes (`tiled.Shape`)
 
 `ShapeRect`, `ShapePoint`, `ShapeEllipse`, `ShapePolygon`, `ShapePolyline` (`Points` relative to `X`, `Y`), `ShapeText` (`Text`), `ShapeTile` (`GID`, `Flip`; `X`, `Y` is the bottom-left corner).
 
-## Tile flip flags (`tiled.Flip`)
+## Tile flip flags (`tilemap.Flip`)
 
-| Flag | GID bit | Meaning |
+| Flag | `Cell` bit | Meaning |
 | --- | --- | --- |
 | `FlipH` | `0x80000000` | mirror horizontally |
 | `FlipV` | `0x40000000` | mirror vertically |
 | `FlipD` | `0x20000000` | transpose (applied first); with H/V it makes 90° rotations |
-| `FlipHex` | `0x10000000` | hexagonal 120° rotation; ignored |
 
-`tiled.SplitGID(raw)` returns the GID and the flags, `tiled.JoinGID` the reverse.
+`tilemap.MakeCell(id, flip)` builds a cell, `c.Tile()` and `c.Flip()` take it apart. The bits equal Tiled's GID bits; Tiled's hexagonal bit (`tiled.FlipHex`, `0x10000000`) is dropped by the adapter. In the file model, `tiled.SplitGID(raw)` returns a GID and its `tiled.Flip`, `tiled.JoinGID` the reverse.
 
 ## Render orders (`tilemap.RenderOrder`)
 

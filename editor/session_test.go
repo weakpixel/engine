@@ -609,7 +609,7 @@ func TestSetCameraSurvivesOpen(t *testing.T) {
 func dragFixture(t *testing.T, mode SnapMode, grid float32) (*fixture, func(dx, dy float32, keys ...input.Key)) {
 	f := newFixture(t, Config{})
 	f.s.SetSnap(mode)
-	f.s.SetGrid(grid)
+	f.s.SetGrid(SquareGrid(grid))
 	f.open(doc(visual("a", 0, 0, 0)))
 	f.settle()
 	f.unzoom()
@@ -666,7 +666,7 @@ func TestDragSnapModes(t *testing.T) {
 func TestDragSnapRoundsPosition(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.s.SetSnap(SnapGrid)
-	f.s.SetGrid(8)
+	f.s.SetGrid(SquareGrid(8))
 	f.open(doc(visual("a", 3, 0, 0), visual("b", 43, 0, 0)))
 	f.settle()
 	f.unzoom()

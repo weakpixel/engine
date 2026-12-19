@@ -219,8 +219,8 @@ func (v *tilesetView) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 		}
 		if v.collision {
 			for i := range tile.Shapes {
-				o := &tile.Shapes[i]
-				drawObject(s, screen, o, v.cellOrigin(t.id).Add(gfx.Vec2{X: float32(o.X), Y: float32(o.Y)}), colCollision, 1)
+				o := shapeObject(&tile.Shapes[i])
+				drawObject(s, screen, &o, v.cellOrigin(t.id).Add(gfx.Vec2{X: float32(o.X), Y: float32(o.Y)}), colCollision, 1)
 			}
 		}
 		if tile.AnimTotal > 0 {

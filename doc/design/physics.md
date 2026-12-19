@@ -27,7 +27,7 @@ Decisions:
 - **Rays walk the broad phase in cell-long pieces** and stop at the first piece that ends behind the best hit, instead of querying the ray's bounding box (a long diagonal ray would test every collider in the square it spans).
 - **The anim body is copied by `anim/animbody`, not read by `collision` and not written by `anim`,** so `collision` stays free of `anim` and `render` and `anim` stays free of `collision`; the fixed `body` is used, never per-frame boxes, so a solid box does not change shape mid-animation.
 
-Not built: rotated shapes and polygons, slopes and partial tiles, tile grids at a map offset, per-frame hit and hurt boxes as proxies (several per entity, not entities), continuous detection, named layers in the editor.
+Not built: rotated shapes and polygons, slopes and partial tiles (physics treats partial cells as full boxes: it sets `collision.Config.FullTileCells`), per-frame hit and hurt boxes as proxies (several per entity, not entities), continuous detection, named layers in the editor.
 
 ## Physics
 

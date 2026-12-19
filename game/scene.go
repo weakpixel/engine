@@ -154,6 +154,14 @@ func (s *Scene) LoadLevelBase(base string, opts tilemap.SpawnOptions) (*Level, e
 	return s.own(s.engine.LoadLevelBase(base, opts))
 }
 
+// LoadRoom is [Engine.LoadRoom] for a level the scene owns.
+func (s *Scene) LoadRoom(worldKey, roomID string, opts tilemap.SpawnOptions) (*Level, error) {
+	if err := s.checkEngine("LoadRoom"); err != nil {
+		return nil, err
+	}
+	return s.own(s.engine.LoadRoom(worldKey, roomID, opts))
+}
+
 func (s *Scene) checkEngine(op string) error {
 	if s.engine == nil {
 		return fmt.Errorf("game: Scene.%s: scene %q was never pushed", op, s.name)

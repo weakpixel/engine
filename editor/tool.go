@@ -77,6 +77,7 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 		s.gameCamera, s.editCamSet = *e.Camera(), true
 	}
 	s.updatePrefabs()
+	s.updatePreview()
 	if s.frameLevel {
 		// A level was opened (games often open it from a system's Init,
 		// after this tick's Tick): start the editor camera on it.
@@ -229,12 +230,19 @@ func (s *Session) Stop() {
 // there is one) and zooms so that their bounds fill 90% of the view, at
 // most [frameMaxZoom] (bounds without width or height keep the zoom). It
 // does nothing when there is nothing to frame. Opening a level frames it.
+// In a world without a selection it frames the rooms (the overview) or the
+// open room instead.
 func (s *Session) Frame() {
 	ids := s.selection
 	if len(ids) == 0 {
 		ids = s.order
 	}
-	if all, ok := s.unionBounds(ids); ok {
+	all, ok := s.unionBounds(ids)
+	if s.world != nil && len(s.selection) == 0 {
+		// A world frames its rooms (the overview) or the open room.
+		all, ok = s.worldBounds()
+	}
+	if ok {
 		s.fitCamera(all)
 		s.centerCamera(all)
 	}
@@ -433,9 +441,12 @@ func (s *Session) DrawFinal(e *game.Engine, screen ebiten.FinalScreen) {
 	if s.cfg.Stage != nil {
 		s.drawAxes(screen)
 	}
+	s.applyRoomCursor()
 	if s.play {
 		return
 	}
+	s.drawRooms(screen)
+	s.drawPaint(screen)
 	if !s.hideColliders {
 		s.drawColliders(screen)
 	}

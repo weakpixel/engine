@@ -1,0 +1,177 @@
+package hostedit
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/worldmap/worldfile"
+)
+
+// Apply applies one game → host world message to the world text and returns
+// the new text. msg is the message's JSON as the game sent it. handled is
+// false, with no text and no error, for a message this package does not
+// write: another type, and an "edit", "create" or "field" without a "room"
+// (those edit a level). On an error the text is not changed and no text is
+// returned; the host reports it and keeps its document.
+//
+// The messages handled are roomMove, roomCreate, roomResize, tiles,
+// tileLayerResize, and edit, create and field with a room. Each is one
+// call of worldmap/worldedit, so it is one change and one undo step.
+func Apply(text, msg []byte) (next []byte, handled bool, err error) {
+	var head struct {
+		Type string `json:"type"`
+		Room string `json:"room"`
+	}
+	if err := json.Unmarshal(msg, &head); err != nil {
+		return nil, false, fmt.Errorf("hostedit: %w", err)
+	}
+	switch head.Type {
+	case "roomMove", "roomCreate", "roomResize", "tiles", "tileLayerResize":
+	case "edit", "create", "field":
+		if head.Room == "" {
+			return nil, false, nil
+		}
+	default:
+		return nil, false, nil
+	}
+	next, err = apply(head.Type, text, msg)
+	if err != nil {
+		return nil, true, err
+	}
+	return next, true, nil
+}
+
+type vec = worldfile.Vec
+
+func apply(typ string, text, msg []byte) ([]byte, error) {
+	switch typ {
+	case "roomMove":
+		var m struct {
+			Room string  `json:"room"`
+			X    float64 `json:"x"`
+			Y    float64 `json:"y"`
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: roomMove: %w", err)
+		}
+		return worldedit.MoveRoom(text, m.Room, vec{X: m.X, Y: m.Y})
+	case "roomCreate":
+		var m struct {
+			Room     string `json:"room"`
+			Position vec    `json:"position"`
+			Size     vec    `json:"size"`
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: roomCreate: %w", err)
+		}
+		return worldedit.CreateRoom(text, m.Room, m.Position, m.Size)
+	case "roomResize":
+		var m struct {
+			Room     string            `json:"room"`
+			Position vec               `json:"position"`
+			Size     vec               `json:"size"`
+			Layers   []layerShift      `json:"layers"`
+			Edits    []worldObjectEdit `json:"edits"`
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: roomResize: %w", err)
+		}
+		layers := make([]worldedit.LayerShift, len(m.Layers))
+		for i, l := range m.Layers {
+			layers[i] = worldedit.LayerShift{Layer: l.Layer, CellOrigin: l.CellOrigin, Offset: l.Offset}
+		}
+		edits := make([]worldedit.ObjectEdit, len(m.Edits))
+		for i, e := range m.Edits {
+			edits[i] = e.edit()
+		}
+		return worldedit.ResizeRoom(text, m.Room, m.Position, m.Size, layers, edits)
+	case "tiles":
+		var m struct {
+			Room  string               `json:"room"`
+			Layer string               `json:"layer"`
+			Cells [][2]json.RawMessage `json:"cells"`
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: tiles: %w", err)
+		}
+		cells := make([]worldedit.TileCell, len(m.Cells))
+		for i, c := range m.Cells {
+			if err := json.Unmarshal(c[0], &cells[i].Index); err != nil {
+				return nil, fmt.Errorf("hostedit: tiles: cell %d: %w", i, err)
+			}
+			if err := json.Unmarshal(c[1], &cells[i].Tile); err != nil {
+				return nil, fmt.Errorf("hostedit: tiles: cell %d: %w", i, err)
+			}
+		}
+		return worldedit.SetTiles(text, m.Room, m.Layer, cells)
+	case "tileLayerResize":
+		var m struct {
+			Room       string           `json:"room"`
+			Layer      string           `json:"layer"`
+			CellOrigin worldfile.Point  `json:"cellOrigin"`
+			Width      int              `json:"width"`
+			Height     int              `json:"height"`
+			Tiles      []worldfile.Tile `json:"tiles"`
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: tileLayerResize: %w", err)
+		}
+		return worldedit.ResizeTileLayer(text, m.Room, m.Layer, m.CellOrigin, m.Width, m.Height, m.Tiles)
+	case "edit":
+		var m struct {
+			Room string `json:"room"`
+			worldObjectEdit
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: edit: %w", err)
+		}
+		return worldedit.SetObjectComponent(text, m.Room, m.edit())
+	case "create":
+		var m struct {
+			Room   string          `json:"room"`
+			Object json.RawMessage `json:"object"`
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: create: %w", err)
+		}
+		if len(m.Object) == 0 {
+			return nil, errors.New("hostedit: create: no object")
+		}
+		return worldedit.AddObject(text, m.Room, m.Object)
+	case "field":
+		var m struct {
+			Room  string   `json:"room"`
+			ID    string   `json:"id"`
+			Field []string `json:"field"`
+			Value string   `json:"value"`
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: field: %w", err)
+		}
+		return worldedit.SetObjectField(text, m.Room, m.ID, m.Field, m.Value)
+	}
+	return nil, fmt.Errorf("hostedit: unhandled message %q", typ)
+}
+
+// layerShift is a layer of a roomResize message.
+type layerShift struct {
+	Layer      string          `json:"layer"`
+	CellOrigin worldfile.Point `json:"cellOrigin"`
+	Offset     vec             `json:"offset"`
+}
+
+// worldObjectEdit is the edit of an "edit" message and an entry of a
+// roomResize's "edits", which have the same fields.
+type worldObjectEdit struct {
+	ID        string          `json:"id"`
+	Part      string          `json:"part"`
+	Component string          `json:"component"`
+	JSON      json.RawMessage `json:"json"`
+	Override  bool            `json:"override"`
+}
+
+func (e worldObjectEdit) edit() worldedit.ObjectEdit {
+	return worldedit.ObjectEdit{ID: e.ID, Part: e.Part, Component: e.Component, JSON: e.JSON, Override: e.Override}
+}

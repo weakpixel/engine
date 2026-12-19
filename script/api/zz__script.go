@@ -90,8 +90,10 @@ func init() {
 		bind.Func{Name: "room.Busy", Fn: script_room_Busy, Results: []bind.Type{bind.Bool}},
 		bind.Func{Name: "room.GoTo", Fn: script_room_GoTo, Params: []bind.Type{bind.String, bind.String}, Results: []bind.Type{bind.Bool}},
 		bind.Func{Name: "room.GoToWith", Fn: script_room_GoToWith, Params: []bind.Type{bind.String, bind.String, bind.String, bind.Float, bind.Float}, Results: []bind.Type{bind.Bool}},
+		bind.Func{Name: "room.GoToWorld", Fn: script_room_GoToWorld, Params: []bind.Type{bind.String, bind.String, bind.String}, Results: []bind.Type{bind.Bool}},
 		bind.Func{Name: "room.JustEntered", Fn: script_room_JustEntered, Results: []bind.Type{bind.Bool}},
 		bind.Func{Name: "room.Room", Fn: script_room_Room, Results: []bind.Type{bind.String}},
+		bind.Func{Name: "room.World", Fn: script_room_World, Results: []bind.Type{bind.String}},
 		bind.Func{Name: "scene.Name", Fn: script_scene_Name, Results: []bind.Type{bind.String}},
 		bind.Func{Name: "scene.Pop", Fn: script_scene_Pop},
 		bind.Func{Name: "scene.Push", Fn: script_scene_Push, Params: []bind.Type{bind.String}},
@@ -1516,6 +1518,36 @@ func script_room_GoToWith(c *goscript.Call) error {
 	return nil
 }
 
+// script_room_GoToWorld is the script glue of roomGoToWorld, room.GoToWorld in scripts.
+func script_room_GoToWorld(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.GoToWorld", 3, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.String(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.String(2)
+	if err != nil {
+		return err
+	}
+	r0, err := roomGoToWorld(p0, p1, p2, p3)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
 // script_room_JustEntered is the script glue of roomJustEntered, room.JustEntered in scripts.
 func script_room_JustEntered(c *goscript.Call) error {
 	a, err := bind.Begin(c, "room.JustEntered", 0, false)
@@ -1545,6 +1577,24 @@ func script_room_Room(c *goscript.Call) error {
 		return err
 	}
 	r0, err := roomRoom(p0)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.String(string(r0)))
+	return nil
+}
+
+// script_room_World is the script glue of roomWorld, room.World in scripts.
+func script_room_World(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.World", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0, err := roomWorld(p0)
 	if err != nil {
 		return a.Err(err)
 	}

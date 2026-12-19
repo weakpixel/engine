@@ -116,3 +116,41 @@ func TestAddTilesPanics(t *testing.T) {
 	mustPanic(t, "collision: tile grid already added", func() { sp.AddTiles(g, TileOptions{}) })
 	mustPanic(t, "collision: nil tile grid", func() { sp.AddTiles(nil, TileOptions{}) })
 }
+
+// offsetGrid is a testGrid placed at off in the world.
+type offsetGrid struct {
+	*testGrid
+	off gfx.Vec2
+}
+
+func (g offsetGrid) CellRect(cx, cy int) gfx.Rect {
+	r := g.testGrid.CellRect(cx, cy)
+	return gfx.Rect{Min: r.Min.Add(g.off), Max: r.Max.Add(g.off)}
+}
+func (g offsetGrid) CellOf(p gfx.Vec2) (int, int) { return g.testGrid.CellOf(p.Sub(g.off)) }
+
+func TestTilesAtOffset(t *testing.T) {
+	for _, off := range []gfx.Vec2{v(-320, 64), v(48, -96)} {
+		tw := newWorld(t, Config{})
+		g := offsetGrid{floor(2, 0, 9), off} // floor top at off.Y+32
+		sp := tw.sys.Space()
+		sp.AddTiles(g, TileOptions{Layer: lWall})
+		// 20 wide, 1 unit deep in the floor, across cells 1 and 2.
+		hero := tw.spawn(off.Add(v(20, 13)), box(20, 20, lPlayer, lWall))
+		clear := tw.spawn(v(20, 13), box(20, 20, lPlayer, lWall)) // where the grid would be at (0, 0)
+		tw.step()
+		cs := sp.Contacts(hero)
+		if len(cs) != 2 || cs[0].Cell != image.Pt(1, 2) || cs[1].Cell != image.Pt(2, 2) || cs[0].Normal != v(0, -1) || cs[0].Depth != 1 {
+			t.Errorf("off %v: contacts %+v", off, cs)
+		}
+		if len(sp.Contacts(clear)) != 0 {
+			t.Errorf("off %v: a collider at the unshifted position touches the grid", off)
+		}
+		from, to := off.Add(v(8, 0)), off.Add(v(8, 100))
+		h, ok := sp.Raycast(from, to, lWall)
+		want := RayHit{Tiles: g, Cell: image.Pt(0, 2), Point: off.Add(v(8, 32)), Normal: v(0, -1), Fraction: 0.32}
+		if !ok || h != want {
+			t.Errorf("off %v: raycast %+v %v, want %+v", off, h, ok, want)
+		}
+	}
+}

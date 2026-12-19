@@ -39,8 +39,10 @@ type planned struct {
 	entity ecs.Entity
 	create bool // a new entity (new id, or another prefab or part)
 	set    []any
-	remove []ecs.ComponentID
-	comps  map[string]string
+	// setKeys are the keys of set, in the same order.
+	setKeys []string
+	remove  []ecs.ComponentID
+	comps   map[string]string
 }
 
 // apply makes the level match text (see Session.Apply). With force, every
@@ -50,6 +52,19 @@ func (s *Session) apply(text []byte, force bool) error {
 	docs, _, err := parseDocument(text)
 	if err != nil {
 		return err
+	}
+	if s.world == nil {
+		var errs []error
+		for i, d := range docs {
+			if d.Layer != "" {
+				errs = append(errs, fmt.Errorf(`objects[%d]: "layer" is a field of the objects of world rooms, not of level documents`, i))
+			}
+		}
+		if err := errors.Join(errs...); err != nil {
+			return err
+		}
+	} else {
+		s.world.placed = nil
 	}
 	docs, err = s.expand(docs)
 	if err != nil {
@@ -107,17 +122,28 @@ func (s *Session) apply(text []byte, force bool) error {
 		if !p.create {
 			keys = slices.AppendSeq(keys, maps.Keys(old.comps))
 		}
-		for _, c := range god.ObjectComponents(slices.Values(keys)) {
+		comps := god.ObjectComponents(slices.Values(keys))
+		changed := make([]bool, len(comps))
+		drawnChanged := s.world.layerChanged(rootID(p.doc))
+		for j, c := range comps {
 			raw, present := p.doc.Components[c.Key()]
 			if !present {
 				if !p.create && w.HasComp(p.entity, c.RuntimeID) {
 					p.remove = append(p.remove, c.RuntimeID)
+					drawnChanged = drawnChanged || worldDrawnKeys[c.Key()]
 				}
 				continue
 			}
 			compact := compactJSON(raw)
 			p.comps[c.Key()] = compact
-			if !p.create && !force && old.comps[c.Key()] == compact && !(changedSet && hasEntityField(c.Schema)) {
+			changed[j] = p.create || force || old.comps[c.Key()] != compact || changedSet && hasEntityField(c.Schema)
+			drawnChanged = drawnChanged || changed[j] && worldDrawnKeys[c.Key()]
+		}
+		for j, c := range comps {
+			raw, present := p.doc.Components[c.Key()]
+			// In a world room every drawn component is set again when one
+			// changes: placeWorld resolves them into the band together.
+			if !present || !changed[j] && !(s.world != nil && drawnChanged && worldDrawnKeys[c.Key()]) {
 				continue
 			}
 			v, err := god.DecodeComponent(w, c, raw, refs)
@@ -126,6 +152,7 @@ func (s *Session) apply(text []byte, force bool) error {
 				continue
 			}
 			p.set = append(p.set, v)
+			p.setKeys = append(p.setKeys, c.Key())
 		}
 	}
 	if err := errors.Join(errs...); err != nil {
@@ -159,6 +186,7 @@ func (s *Session) apply(text []byte, force bool) error {
 		if len(p.set) > 0 {
 			w.SetComp(p.entity, p.set...)
 		}
+		s.placeWorld(w, p.entity, rootID(p.doc), p.setKeys)
 		objs[p.doc.ID] = &object{id: p.doc.ID, prefab: p.doc.Prefab, part: p.doc.Part, root: rootID(p.doc), entity: p.entity, comps: p.comps}
 		order[i] = p.doc.ID
 		levelObjs[i] = god.Object{ID: p.doc.ID, Prefab: p.doc.Prefab, Part: p.doc.Part, Entity: p.entity}
@@ -194,7 +222,7 @@ func (s *Session) encode(id, key string) (json.RawMessage, error) {
 	}
 	w := s.e.World()
 	if c, ok := god.LookupComponent(god.SplitKey(key)); ok && w.HasComp(o.entity, c.RuntimeID) {
-		return god.EncodeComponent(w, c, w.GetComp(o.entity, c.RuntimeID), refs)
+		return god.EncodeComponent(w, c, s.documentValue(o.entity, w.GetComp(o.entity, c.RuntimeID)), refs)
 	}
 	return nil, fmt.Errorf("editor: object %s has no component %s", id, key)
 }

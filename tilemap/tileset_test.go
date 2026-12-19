@@ -50,7 +50,7 @@ func TestTilesets(t *testing.T) {
 	}
 	coll := store.Get(ch)
 	wall := coll.Tiles[0]
-	if wall.Class != "wall" || len(wall.Shapes) != 1 || wall.Shapes[0].Width != 16 {
+	if wall.Class != "wall" || len(wall.Shapes) != 1 || wall.Shapes[0].W != 16 {
 		t.Errorf("wall = %+v", wall)
 	}
 	if st, ok := wall.Props.Bool("static"); !ok || !st {

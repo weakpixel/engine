@@ -4,8 +4,8 @@
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
-// choose, camera, mapLayers, screenshot, entities, status, scriptParams,
-// error. Host → game: document, open, assetsChanged, select, drop, create,
+// choose, camera, mapLayers, rooms, layers, roomMove, roomCreate,
+// roomResize, roomTool, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // mapLayerHidden, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -17,6 +17,7 @@ import (
 
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // Version is the protocol version, sent in "ready". A host refuses a game
@@ -46,11 +47,17 @@ const (
 	// builds its game from the page's game.gs text. Not in [Capabilities]:
 	// the script runtime adds it with [Bridge.AddCapability].
 	CapGameScript = "game.script"
+	// CapWorldRooms: the build opens native worlds (*.world.json, the
+	// overview, and a room with "#<room>"), sends "rooms", "layers",
+	// "roomMove", "roomCreate", "roomResize", "roomTool",
+	// "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
+	// "room" on "edit", "create" and "field" in a world.
+	CapWorldRooms = "world.rooms"
 )
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay}
+var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldRooms}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) a dropped file
 // of that type fills; longer suffixes are checked first. It is sent in
@@ -122,10 +129,19 @@ type inbound struct {
 	// whether its lines show, the collider outlines of edit mode, the
 	// level's background in edit mode and the prefab stage's background.
 	// Each part is applied only when present.
-	Snap      *string  `json:"snap"`
-	Grid      *float32 `json:"grid"`
-	ShowGrid  *bool    `json:"showGrid"`
-	Colliders *bool    `json:"colliders"`
+	Snap *string `json:"snap"`
+	// Grid is a number (square cells at the origin) or
+	// {"cellSize": {x, y}, "origin": {x, y}}.
+	Grid json.RawMessage `json:"grid"`
+	// Brush is the tile brush of a world's room view (Session.SetBrush).
+	Brush *brushSetting `json:"brush"`
+	// RoomTool is what the left button does in a world's overview:
+	// "select" or "create" (Session.SetRoomTool).
+	RoomTool *string `json:"roomTool"`
+	// Band is the current world layer (Session.SetBand), "" for none.
+	Band      *string `json:"band"`
+	ShowGrid  *bool   `json:"showGrid"`
+	Colliders *bool   `json:"colliders"`
 	// Animate lets the level animate in edit mode (default) or freezes it
 	// (Session.SetAnimate).
 	Animate *bool `json:"animate"`
@@ -165,6 +181,16 @@ type rateSetting struct {
 	Idle   *int `json:"idle"`
 	Active *int `json:"active"`
 	Hidden *int `json:"hidden"`
+}
+
+// brushSetting is the "brush" part of a settings message: Tool "off",
+// "paint" or "erase", the room's tile layer, the tile id in its tileset
+// and the flips by name ("horizontal", "vertical", "diagonal").
+type brushSetting struct {
+	Tool  string   `json:"tool"`
+	Layer string   `json:"layer"`
+	Tile  int      `json:"tile"`
+	Flip  []string `json:"flip"`
 }
 
 // stageSetting is the "stage" part of a settings message: the prefab
@@ -220,9 +246,11 @@ type selectionMsg struct {
 }
 
 // editMsg is editor.Edit: with Override, JSON is the component's override
-// of a prefab instance ({} for none).
+// of a prefab instance ({} for none). Room is the open room of a world: the
+// object is rooms[Room].objects[ID].
 type editMsg struct {
 	Type      string          `json:"type"` // "edit"
+	Room      string          `json:"room,omitempty"`
 	ID        string          `json:"id"`
 	Part      string          `json:"part,omitempty"` // with ID of the instance root
 	Component string          `json:"component"`
@@ -240,8 +268,11 @@ type modeMsg struct {
 
 // createMsg asks the host to append Object to the document (it already has
 // a fresh id); the document change then creates it in the game.
+// In a world Room is the open room: the host appends Object to
+// rooms[Room].objects.
 type createMsg struct {
 	Type   string          `json:"type"` // "create"
+	Room   string          `json:"room,omitempty"`
 	Object json.RawMessage `json:"object"`
 }
 
@@ -259,6 +290,7 @@ type chooseMsg struct {
 // fieldMsg answers "assetField": the host writes Value at Field of object ID.
 type fieldMsg struct {
 	Type  string   `json:"type"` // "field"
+	Room  string   `json:"room,omitempty"`
 	ID    string   `json:"id"`
 	Field []string `json:"field"`
 	Value string   `json:"value"`
@@ -294,4 +326,116 @@ type mapLayerInfo struct {
 type errorMsg struct {
 	Type    string `json:"type"` // "error"
 	Message string `json:"message"`
+}
+
+// roomsMsg lists the rooms of the open world, in document order, after
+// every "open" and "document" of a world that was applied.
+type roomsMsg struct {
+	Type string `json:"type"` // "rooms"
+	// Room is the open room, "" for the overview.
+	Room  string     `json:"room"`
+	Rooms []roomInfo `json:"rooms"`
+}
+
+type roomInfo struct {
+	ID       string `json:"id"`
+	Name     string `json:"name,omitempty"`
+	Position vec    `json:"position"`
+	Size     vec    `json:"size"`
+}
+
+type vec struct {
+	X float32 `json:"x"`
+	Y float32 `json:"y"`
+}
+
+// layersMsg lists the world's draw layers, back to front, with the rooms.
+type layersMsg struct {
+	Type   string      `json:"type"` // "layers"
+	Layers []layerInfo `json:"layers"`
+}
+
+type layerInfo struct {
+	ID     string `json:"id"`
+	Name   string `json:"name,omitempty"`
+	YSort  bool   `json:"ySort"`
+	Effect bool   `json:"effect"`
+}
+
+// roomMoveMsg is editor.RoomMove: the host writes rooms[Room].position.
+type roomMoveMsg struct {
+	Type string  `json:"type"` // "roomMove"
+	Room string  `json:"room"`
+	X    float32 `json:"x"`
+	Y    float32 `json:"y"`
+}
+
+// roomToolMsg is editor.RoomToolChange: the session put the room tool
+// back (after a create drag), so the host shows it.
+type roomToolMsg struct {
+	Type string `json:"type"` // "roomTool"
+	Tool string `json:"tool"`
+}
+
+// roomCreateMsg is editor.RoomCreate: the host appends a room with this id,
+// position and size, and no map layers or objects, to "rooms".
+type roomCreateMsg struct {
+	Type     string `json:"type"` // "roomCreate"
+	Room     string `json:"room"`
+	Position vec    `json:"position"`
+	Size     vec    `json:"size"`
+}
+
+// roomResizeMsg is editor.RoomResize: the host writes the room's position
+// and size, each of Layers over the map layer of that id, and each of Edits
+// as an "edit" of the object of that id in this room, as one change.
+type roomResizeMsg struct {
+	Type     string       `json:"type"` // "roomResize"
+	Room     string       `json:"room"`
+	Position vec          `json:"position"`
+	Size     vec          `json:"size"`
+	Layers   []layerShift `json:"layers"`
+	Edits    []resizeEdit `json:"edits"`
+}
+
+// layerShift is editor.LayerShift: the layer's new cellOrigin and offset.
+type layerShift struct {
+	Layer      string `json:"layer"`
+	CellOrigin vecInt `json:"cellOrigin"`
+	Offset     vec    `json:"offset"`
+}
+
+// resizeEdit is an editor.Edit of roomResizeMsg, as "edit" has it without
+// the room.
+type resizeEdit struct {
+	ID        string          `json:"id"`
+	Component string          `json:"component"`
+	JSON      json.RawMessage `json:"json"`
+	Override  bool            `json:"override,omitempty"`
+}
+
+// tilesMsg is editor.Tiles: Cells are [index, value] pairs, value in the
+// document's cell form (null, an id, or {"id", "flip"}).
+type tilesMsg struct {
+	Type  string   `json:"type"` // "tiles"
+	Room  string   `json:"room"`
+	Layer string   `json:"layer"`
+	Cells [][2]any `json:"cells"`
+}
+
+// tileLayerResizeMsg is editor.TileLayerResize: the host replaces the
+// layer's cellOrigin, width, height and tiles.
+type tileLayerResizeMsg struct {
+	Type       string           `json:"type"` // "tileLayerResize"
+	Room       string           `json:"room"`
+	Layer      string           `json:"layer"`
+	CellOrigin vecInt           `json:"cellOrigin"`
+	Width      int              `json:"width"`
+	Height     int              `json:"height"`
+	Tiles      []worldfile.Tile `json:"tiles"`
+}
+
+type vecInt struct {
+	X int `json:"x"`
+	Y int `json:"y"`
 }

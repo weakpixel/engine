@@ -38,6 +38,11 @@ const (
 	// engine's systems, those of Game.Prefab and the prefab's script
 	// behaviors on the prefab alone.
 	StagePrefab Stage = "prefab"
+	// StageWorld edits a native world (*.world.json): an overview of its
+	// rooms and one room at a time. Like the level stage Game.Setup runs,
+	// because rooms are played as levels; no backdrop is loaded, because the
+	// world's rooms spawn their own maps.
+	StageWorld Stage = "world"
 )
 
 // Prefab stage look. The extension's settings will override these.
@@ -213,7 +218,7 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	if stage == "" {
 		stage = StageLevel
 	}
-	if stage != StageLevel && stage != StagePrefab {
+	if stage != StageLevel && stage != StagePrefab && stage != StageWorld {
 		return nil, nil, fmt.Errorf("host: unknown stage %q", stage)
 	}
 	godErrs := registerGOD(p.GOD, g.DataOnly)
@@ -240,7 +245,7 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		// IntegerScale the logical screen is the window itself at scale 1,
 		// so no letterbox bars show whatever the game's own resolution is.
 		cfg.Width, cfg.Height, cfg.IntegerScale = fillWindow, fillWindow, true
-	} else if !g.NoBackdrop {
+	} else if stage == StageLevel && !g.NoBackdrop {
 		ecfg.OnOpen = b.open
 	}
 	var (
@@ -279,12 +284,16 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		if g.Setup != nil {
 			g.Setup(e)
 		}
-		if path != "" {
+		if path != "" && stage == StageLevel {
 			b.open(e, path)
 		}
 	}
 	if plain && path != "" {
-		data, err := fs.ReadFile(fsys, path)
+		file := path
+		if key, _, ok := editor.WorldPath(path); ok {
+			file = key // "<world>#<room>" opens a room of the world's file
+		}
+		data, err := fs.ReadFile(fsys, file)
 		if err != nil {
 			e.Close()
 			return nil, nil, err

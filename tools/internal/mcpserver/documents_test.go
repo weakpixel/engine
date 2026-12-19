@@ -175,3 +175,52 @@ func TestMergePatchFixture(t *testing.T) {
 		}
 	}
 }
+
+// TestReadWorld checks read_document and list_documents on a native world:
+// layers, rooms with their objects and layers, and the world's problems.
+func TestReadWorld(t *testing.T) {
+	dir := copyFixture(t)
+	world := `{"format":"weakpixel.world","version":0,"name":"W","defaultRoom":"hall","tileSize":{"x":8,"y":8},
+	"layers":[{"id":"back"},{"id":"main"}],"tilesets":[],"rooms":[
+		{"id":"hall","name":"Hall","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[
+			{"id":"c","layer":"main","prefab":"global/prefabs/metal-crate.prefab.json","components":{}},
+			{"components":{"Transform":{"Pos":{"X":1,"Y":2}}}}]},
+		{"id":"attic","position":{"x":8,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[
+			{"id":"n","layer":"back","components":{"demo.Nope":{}}}]}]}`
+	if err := os.MkdirAll(filepath.Join(dir, "assets", "w"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "assets", "w", "w.world.json"), []byte(world), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := newServer(t, dir)
+
+	out := mustCall(t, s, "read_document", `{"path":"w/w.world.json","include_text":false}`)
+	if out["kind"] != "world" || out["name"] != "W" || out["defaultRoom"] != "hall" || out["sha"] != sha([]byte(world)) || out["valid"] != false {
+		t.Errorf("world = %v", out)
+	}
+	if _, ok := out["text"]; ok {
+		t.Error("include_text false still returns the text")
+	}
+	if got, _ := json.Marshal(out["layers"]); string(got) != `["back","main"]` {
+		t.Errorf("layers = %s", got)
+	}
+	got, _ := json.Marshal(out["rooms"])
+	want := `[{"id":"hall","name":"Hall","objects":[{"components":["Transform","demo.Health"],"id":"c","index":0,"layer":"main","prefab":"global/prefabs/metal-crate.prefab.json"},` +
+		`{"components":["Transform"],"index":1}]},` +
+		`{"id":"attic","objects":[{"components":["demo.Nope"],"id":"n","index":0,"layer":"back"}]}]`
+	if string(got) != want {
+		t.Errorf("rooms = %s\nwant    %s", got, want)
+	}
+	problems, _ := json.Marshal(out["problems"])
+	mustContain(t, string(problems), `rooms[attic]: object \"n\": component demo.Nope is not in the GOD`)
+
+	list := mustCall(t, s, "list_documents", `{"kind":"world"}`)
+	if got, _ := json.Marshal(list["documents"]); string(got) != `[{"kind":"world","name":"W","objects":3,"path":"w/w.world.json","rooms":2}]` {
+		t.Errorf("list_documents = %s", got)
+	}
+	// The read tools of one object stay levels and prefabs only; the edit
+	// tools take a room (worlds_test.go).
+	_, errText := callTool(t, s, "get_object", `{"path":"w/w.world.json","id":"c"}`)
+	mustContain(t, errText, "not a document")
+}

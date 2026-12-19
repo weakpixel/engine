@@ -72,8 +72,11 @@ func ecsCollider(tw *world, e ecs.Entity) *collision.Collider {
 
 func near(a, b, tol float32) bool { return math.Abs(float64(a-b)) <= float64(tol) }
 
-// grid is a TileGrid of 16-unit cells.
-type grid struct{ solid map[image.Point]bool }
+// grid is a TileGrid of 16-unit cells whose cell (0, 0) starts at off.
+type grid struct {
+	solid map[image.Point]bool
+	off   gfx.Vec2
+}
 
 func newGrid() *grid { return &grid{solid: map[image.Point]bool{}} }
 
@@ -87,9 +90,11 @@ func (g *grid) row(y, x0, x1 int) *grid {
 
 func (g *grid) Solid(cx, cy int) bool { return g.solid[image.Pt(cx, cy)] }
 func (g *grid) CellRect(cx, cy int) gfx.Rect {
-	return gfx.Rect{Min: v(float32(cx*16), float32(cy*16)), Max: v(float32(cx*16+16), float32(cy*16+16))}
+	min := v(float32(cx*16), float32(cy*16)).Add(g.off)
+	return gfx.Rect{Min: min, Max: min.Add(v(16, 16))}
 }
 func (g *grid) CellOf(p gfx.Vec2) (int, int) {
+	p = p.Sub(g.off)
 	return int(math.Floor(float64(p.X / 16))), int(math.Floor(float64(p.Y / 16)))
 }
 

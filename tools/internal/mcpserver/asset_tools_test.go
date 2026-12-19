@@ -106,6 +106,17 @@ func TestAssets(t *testing.T) {
 			t.Errorf("result = %v", out)
 		}
 
+		// Native worlds: the document checks, then each room's objects as a level's.
+		world := func(objects string) string {
+			return `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},"layers":[{"id":"main"}],"tilesets":[],` +
+				`"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":` + objects + `}]}`
+		}
+		mustCall(t, s, "write_asset_document", write("levels/w.world.json", world(`[{"id":"c","layer":"main","components":{"Transform":{"Pos":{"X":1,"Y":2}}}}]`)))
+		msg = mustFail(t, s, "write_asset_document", write("levels/w.world.json", world(`[{"id":"c","layer":"nope","components":{}}]`)))
+		mustContain(t, msg, "rooms[a].objects[c].layer")
+		msg = mustFail(t, s, "write_asset_document", write("levels/w.world.json", world(`[{"id":"c","layer":"main","components":{"demo.Nope":{}}}]`)))
+		mustContain(t, msg, `rooms[a]: object "c": component demo.Nope is not in the GOD`)
+
 		// Sheets and animation definitions use the engine's decoders.
 		mustCall(t, s, "write_asset_document", write("global/s.sheet.json", `{"image":"dot.png","frameW":4,"frameH":4}`))
 		mustContain(t, mustFail(t, s, "write_asset_document", write("global/bad.sheet.json", `{"image":"dot.png","frameW":0,"frameH":4}`)), "frameW and frameH must be positive")

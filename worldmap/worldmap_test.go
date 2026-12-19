@@ -1,0 +1,196 @@
+package worldmap
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/weakpixel/asset"
+	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/tilemap"
+)
+
+const kage = `//kage:unit pixels
+
+package main
+
+var Params vec4
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	return imageSrc0At(src) * Params.x
+}
+`
+
+// world has three layers: plain, Y-sorted, and with an effect.
+const world = `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},
+	"layers":[{"id":"back"},{"id":"actors","ySort":true},
+		{"id":"fog","effect":{"shader":"fx/fog.kage","params":[0.5,0,0,0],"blend":"multiply","clear":"#ff000080"}}],
+	"tilesets":[{"id":"t","source":"tiles/t.tsj"}],
+	"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[]}]}`
+
+func pngFile(t testing.TB, w, h int) *fstest.MapFile {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return &fstest.MapFile{Data: buf.Bytes()}
+}
+
+func newServer(t testing.TB, doc string) *asset.Server {
+	t.Helper()
+	files := fstest.MapFS{
+		"w/forest.world.json": {Data: []byte(doc)},
+		"tiles/t.tsj":         {Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":4}`)},
+		"tiles/t.png":         pngFile(t, 16, 16),
+		"fx/fog.kage":         {Data: []byte(kage)},
+	}
+	srv := asset.NewServer(asset.Options{FS: files, OnError: func(error) {}})
+	t.Cleanup(srv.Close)
+	render.RegisterLoaders(srv, render.LoaderOptions{})
+	tilemap.RegisterLoaders(srv)
+	RegisterLoaders(srv)
+	return srv
+}
+
+func loadWorld(t *testing.T, doc string) *World {
+	t.Helper()
+	srv := newServer(t, doc)
+	h, err := LoadWorldSync(srv.Global(), "w/forest.world.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return WorldStoreOf(srv).Get(h)
+}
+
+func mustPanic(t *testing.T, want string, f func()) {
+	t.Helper()
+	defer func() {
+		r := recover()
+		if msg, _ := r.(string); r == nil || !strings.Contains(msg, want) {
+			t.Fatalf("panic %v, want one containing %q", r, want)
+		}
+	}()
+	f()
+}
+
+func TestLayerTable(t *testing.T) {
+	tab := NewLayerTable("background", "actors", "foreground")
+	if tab.Len() != 3 || tab.ID(1) != "actors" {
+		t.Fatalf("table = %+v", tab)
+	}
+	if tab.Base("background") != 0 || tab.Base("actors") != 100 || tab.Layer("foreground", 99) != 299 {
+		t.Fatal("bands are not 100 wide")
+	}
+	if i, ok := tab.Index("foreground"); !ok || i != 2 {
+		t.Fatalf("Index = %d, %v", i, ok)
+	}
+	if _, ok := tab.Index("hud"); ok {
+		t.Fatal("Index of unknown id")
+	}
+
+	// Reordering the layers moves the bands by multiples of Stride.
+	re := NewLayerTable("actors", "background", "foreground")
+	if re.Base("actors") != 0 || re.Layer("background", 5) != 105 {
+		t.Fatal("reordered bands")
+	}
+
+	mustPanic(t, `worldmap: unknown layer "hud"`, func() { tab.Base("hud") })
+	mustPanic(t, `worldmap: unknown layer "hud"`, func() { tab.Layer("hud", 0) })
+	mustPanic(t, "worldmap: sublayer offset 100 outside 0..99", func() { tab.Layer("actors", 100) })
+	mustPanic(t, "worldmap: sublayer offset -1 outside 0..99", func() { tab.Layer("actors", -1) })
+	mustPanic(t, `worldmap: NewLayerTable: duplicate layer "a"`, func() { NewLayerTable("a", "b", "a") })
+	mustPanic(t, "worldmap: NewLayerTable: 101 layers", func() { NewLayerTable(make([]string, 101)...) })
+
+	var zero LayerTable
+	if zero.Len() != 0 {
+		t.Fatal("zero table has layers")
+	}
+	mustPanic(t, "worldmap: unknown layer", func() { zero.Base("x") })
+}
+
+func TestWorldAsset(t *testing.T) {
+	w := loadWorld(t, world)
+	if w.File.DefaultRoom != "a" || w.Layers.Base("fog") != 200 {
+		t.Fatalf("world = %+v", w)
+	}
+	if len(w.Tilesets) != 1 || w.Tilesets[0].IsZero() {
+		t.Fatalf("tilesets = %v", w.Tilesets)
+	}
+	if len(w.Effects) != 3 || !w.Effects[0].IsZero() || w.Effects[2].IsZero() {
+		t.Fatalf("effects = %v", w.Effects)
+	}
+}
+
+func TestWorldAssetErrors(t *testing.T) {
+	tests := []struct{ name, doc, want string }{
+		{"bad document", strings.Replace(world, `"defaultRoom":"a"`, `"defaultRoom":"b"`, 1), `defaultRoom: unknown room "b"`},
+		{"missing tileset", strings.Replace(world, "tiles/t.tsj", "tiles/x.tsj", 1), "tiles/x.tsj"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newServer(t, tt.doc)
+			_, err := LoadWorldSync(srv.Global(), "w/forest.world.json")
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("err = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestInstall(t *testing.T) {
+	w := loadWorld(t, world)
+	var layers render.LayerConfig
+	var groups render.GroupConfig
+	hud := groups.Add(render.GroupOptions{From: 10000, To: 10000})
+
+	in, err := Install(w, &layers, &groups)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []int16{100, 150, 199} {
+		if !layers.Options(l).YSort {
+			t.Errorf("layer %d not Y-sorted", l)
+		}
+	}
+	for _, l := range []int16{0, 99, 200} {
+		if layers.Options(l).YSort {
+			t.Errorf("layer %d Y-sorted", l)
+		}
+	}
+	if groups.Len() != 2 || groups.Free(200, 299) || !groups.Free(0, 199) {
+		t.Fatalf("groups: Len %d", groups.Len())
+	}
+	if in.Table().Base("fog") != 200 {
+		t.Fatal("Table")
+	}
+	fog := groups.Options(hud + 1) // the only group Install added
+	if fog.To != 299 || fog.Blend != render.BlendMultiply || fog.Params[0] != 0.5 || fog.Shader != w.Effects[2] ||
+		fog.Clear != (color.RGBA{R: 128, A: 128}) {
+		t.Fatalf("fog group = %+v", fog)
+	}
+
+	in.Uninstall()
+	in.Uninstall() // a second call does nothing
+	if layers.Options(150).YSort || groups.Len() != 1 || !groups.Free(200, 299) || groups.Options(hud).From != 10000 {
+		t.Fatal("Uninstall left the world installed or touched the game's group")
+	}
+}
+
+func TestInstallOverlap(t *testing.T) {
+	w := loadWorld(t, world)
+	var layers render.LayerConfig
+	var groups render.GroupConfig
+	groups.Add(render.GroupOptions{From: 250, To: 250})
+	_, err := Install(w, &layers, &groups)
+	if err == nil || !strings.Contains(err.Error(), "layers[fog].effect: band 200..299 overlaps a layer group of the game") {
+		t.Fatalf("err = %v", err)
+	}
+	if groups.Len() != 1 || layers.Options(100).YSort {
+		t.Fatal("a failed Install installed something")
+	}
+}

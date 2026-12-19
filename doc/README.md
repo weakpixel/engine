@@ -32,7 +32,9 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 | [Rendering](guide/engine/rendering.md) | `extract` + `render`: queue, camera, layers, interpolation, culling |
 | [Shaders](guide/engine/shaders.md) | Kage shaders on sprites: writing one, examples (flash, outline, palette swap, dissolve), driving `Params` |
 | [Layer groups and post-processing](guide/engine/post-processing.md) | Shaders over whole layers, light maps, full-screen passes, bloom |
-| [Tilemaps](guide/engine/tilemaps.md) | `tiled` + `tilemap`: Tiled maps, tilesets and worlds, spawning, the map data API |
+| [Tilemaps](guide/engine/tilemaps.md) | `tilemap`: the tile model, spawning, chunks, the collision grid |
+| [Worlds and rooms](guide/engine/worlds.md) | The native `*.world.json` format: draw layers as bands, rooms, `LoadRoom`, `LayerTable` |
+| [Loading Tiled maps](guide/engine/tiled.md) | `tiled` + the `tilemap` adapter: supported features, `Map.Tiled`, objects, properties, worlds |
 | [Animation](guide/engine/animation.md) | `anim`: Aseprite clips, `*.anim.json`, hit/hurt boxes, `wpix anim` |
 | [Input](guide/engine/input.md) | `input`: actions, bindings files, mapping contexts, players, rebinding and profiles, touch, replay |
 | [Audio](guide/engine/audio.md) | `sound`: effects, music crossfades, buses, positional sound, `SoundEmitter` |

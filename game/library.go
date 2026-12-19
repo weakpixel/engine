@@ -17,6 +17,7 @@ import (
 	"github.com/weakpixel/engine/sound"
 	"github.com/weakpixel/engine/tiled"
 	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap"
 )
 
 // mountLibrary attaches Config.Library to the asset server, maps the
@@ -73,7 +74,8 @@ func setLoaders(lib *library.Library, acts *input.Actions) {
 	lib.SetLoader(library.KindClipSet, func(sc *asset.Scope, key string) { anim.LoadClipSet(sc, key) })
 	lib.SetLoader(library.KindTileset, func(sc *asset.Scope, key string) { tilemap.LoadTileset(sc, key) })
 	lib.SetLoader(library.KindMap, func(sc *asset.Scope, key string) { tilemap.LoadMap(sc, key) })
-	lib.SetLoader(library.KindWorld, func(sc *asset.Scope, key string) { tilemap.LoadWorld(sc, key) })
+	lib.SetLoader(library.KindTiledWorld, func(sc *asset.Scope, key string) { tilemap.LoadTiledWorld(sc, key) })
+	lib.SetLoader(library.KindWorld, func(sc *asset.Scope, key string) { worldmap.LoadWorld(sc, key) })
 	lib.SetLoader(library.KindSound, func(sc *asset.Scope, key string) { sound.LoadSound(sc, key) })
 	lib.SetLoader(library.KindMusic, func(sc *asset.Scope, key string) { sound.LoadMusic(sc, key) })
 	if acts != nil && acts.Len() > 0 {

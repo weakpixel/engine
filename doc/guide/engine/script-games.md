@@ -73,7 +73,7 @@ func main() {
 ```
 
 Every call a game does not make keeps the engine's default.
-The first problem in `main` stops it, with the position in `game.gs`; a game that never calls `engine.Start` is an error too.
+The first problem in `main` stops it, with the position in `game.gs`; a game that never calls `engine.Start` or `engine.StartWorld` is an error too.
 
 | Call | Sets |
 | --- | --- |
@@ -87,7 +87,8 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.System(stage, name, lib, type)` | A [script system](scripting.md#running-a-script-system) in a stage (`engine.Input`, `Simulate`, `Camera`, `Post`) |
 | `engine.Behaviors(stage)` | The runner of `Script` components |
 | `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
-| `engine.Start(key)` | The level the game opens with; exactly once |
+| `engine.Start(key)` | The level the game opens with; exactly once, and not together with `StartWorld` |
+| `engine.StartWorld(world, room, spawn)` | Opens the game in a room of a [native world](worlds.md) instead (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director when `engine.Rooms` installed it, else with `Engine.LoadRoom`. The key ends in `.world.json` |
 | `ebiten.Set...` | The window and cursor setters of the [ebiten namespace](ebiten.md): `SetWindowPosition`, `SetWindowSizeLimits`, `SetWindowResizingMode`, `SetWindowDecorated`, `SetWindowFloating`, `SetFullscreen`, `SetWindowClosingHandled`, `SetCursorMode`, `SetCursorShape`, `SetVsyncEnabled`, `SetRunnableOnUnfocused`; `SetWindowTitle` and `SetWindowSize` are `engine.Title` and `engine.Window` (the later call wins) |
 
 Systems are added in the order of the calls, and scripts name libraries by their asset path as everywhere else.

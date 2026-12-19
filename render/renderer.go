@@ -111,6 +111,9 @@ type Renderer struct {
 	// tell its image is stale (see postInput).
 	frame uint64
 	begun []uint64
+	// groupRemovals is the GroupConfig's removal count at the last Draw
+	// (see dropRemovedGroups).
+	groupRemovals uint64
 
 	// post is the post-processing chain (nil: none). postImgs are the
 	// frame image and the ping-pong image of its passes, allocated on first
@@ -218,6 +221,7 @@ func (r *Renderer) Draw(dst *ebiten.Image, q *Queue, cam *Camera, alpha float64)
 	}
 	r.next, r.active = 0, -1
 	r.frame++
+	r.dropRemovedGroups()
 	screen := dst
 	if r.postOn() {
 		dst = r.beginPost(screen)

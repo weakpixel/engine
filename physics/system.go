@@ -128,6 +128,8 @@ func NewSystem(w *ecs.World, cfg Config) *System {
 	if cfg.Iterations < 0 {
 		panic("physics: negative Iterations")
 	}
+	// Bodies treat partial tile cells as full boxes (no slopes yet).
+	cfg.Collision.FullTileCells = true
 	col := collision.NewSystem(w, cfg.Collision)
 	s := &System{
 		w: w, col: col, space: col.Space(),

@@ -35,7 +35,7 @@ The art a prefab references is **not** declared as dependencies: a variant's obj
 Instead `Finish` resolves the keys into a scope the prefab owns, which `Unload` releases; the art loads in the background with placeholders, like a level's. A changed base reaches its variants like any dependency: re-finished with `WatchInterval` on, read from their files again when the change came through `Changed` without it (the level editor's case).
 
 Tiled object layers stay map data: nothing turns a Tiled object into a Game Object.
-Game Objects are placed in GOD levels, which the level editor validates and edits with prefabs and overrides; a second, untyped source of objects in Tiled would need its own property mapping and a rule for which file wins ([tilemaps.md](../guide/engine/tilemaps.md#where-to-place-objects)).
+Game Objects are placed in GOD levels, which the level editor validates and edits with prefabs and overrides; a second, untyped source of objects in Tiled would need its own property mapping and a rule for which file wins ([tiled.md](../guide/engine/tiled.md#where-to-place-objects)).
 
 ## Hot reload
 
@@ -136,7 +136,7 @@ The library (`asset/library`) stays in the engine because its folder convention,
   The `sound` package plays effects, positional emitters and crossfading music on buses ([audio.md](../guide/engine/audio.md)).
   Not built: music loop points and intros, pitch, ducking, pausing on focus loss.
 - **Tilemaps beyond v1.**
-  Tiled tilesets, maps and worlds load ([tilemaps.md](../guide/engine/tilemaps.md)).
+  Tiled tilesets, maps and worlds load ([tiled.md](../guide/engine/tiled.md)).
   Not built: embedded single-image tilesets (no key of their own) are rejected, because the asset system gives a child type exactly one parent type (multi-parent children are not built there), so only `render.Atlas` can publish `render.Sprite` children and a `tilemap.Tileset` borrows them from the atlas of the same `*.tsj` key.
 - **Per-entity asset lifetime.**
   By design every resolved asset belongs to one scope; deleting an entity releases nothing.

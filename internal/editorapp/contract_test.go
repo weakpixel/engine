@@ -52,19 +52,19 @@ func samples(t *testing.T) map[filekind.Kind]sample {
 	font := lib(nil)
 	font["fonts/ui.ttf"] = &fstest.MapFile{Data: goregular.TTF}
 	return map[filekind.Kind]sample{
-		filekind.Sheet:    {"global/hero/hero.sheet.json", lib(map[string]string{"global/hero/hero.sheet.json": `{"image":"hero.png","frameW":4,"frameH":4}`})},
-		filekind.Anim:     {"global/hero/hero.anim.json", lib(nil)},
-		filekind.Fx:       {fxKey, fx},
-		filekind.Texture:  {"global/hero/hero.png", lib(nil)},
-		filekind.Atlas:    {"art/box.atlas.json", lib(map[string]string{"art/box.atlas.json": `{"frames":{"a":{"frame":{"x":0,"y":0,"w":8,"h":8}},"b":{"frame":{"x":8,"y":0,"w":8,"h":8}}},"meta":{"image":"box.png"}}`, "art/box.png": string(boxPNG(t))})},
-		filekind.Font:     {"fonts/ui.ttf", font},
-		filekind.Shader:   {"fx/flash.kage", lib(map[string]string{"fx/flash.kage": flashKage, "art/box.png": string(boxPNG(t))})},
-		filekind.Map:      {"world-1/level-1.tmj", lib(nil)},
-		filekind.Tileset:  {"temple/temple.tsj", lib(nil)},
-		filekind.World:    {"world-1/world-1.world", lib(nil)},
-		filekind.Aseprite: {"global/hero/hero.aseprite.json", lib(nil)},
-		filekind.Voice:    {"talk/kip.voice.json", lib(talk)},
-		filekind.Dialogue: {"talk/town.dialogue.json", lib(talk)},
+		filekind.Sheet:      {"global/hero/hero.sheet.json", lib(map[string]string{"global/hero/hero.sheet.json": `{"image":"hero.png","frameW":4,"frameH":4}`})},
+		filekind.Anim:       {"global/hero/hero.anim.json", lib(nil)},
+		filekind.Fx:         {fxKey, fx},
+		filekind.Texture:    {"global/hero/hero.png", lib(nil)},
+		filekind.Atlas:      {"art/box.atlas.json", lib(map[string]string{"art/box.atlas.json": `{"frames":{"a":{"frame":{"x":0,"y":0,"w":8,"h":8}},"b":{"frame":{"x":8,"y":0,"w":8,"h":8}}},"meta":{"image":"box.png"}}`, "art/box.png": string(boxPNG(t))})},
+		filekind.Font:       {"fonts/ui.ttf", font},
+		filekind.Shader:     {"fx/flash.kage", lib(map[string]string{"fx/flash.kage": flashKage, "art/box.png": string(boxPNG(t))})},
+		filekind.Map:        {"world-1/level-1.tmj", lib(nil)},
+		filekind.Tileset:    {"temple/temple.tsj", lib(nil)},
+		filekind.TiledWorld: {"world-1/world-1.world", lib(nil)},
+		filekind.Aseprite:   {"global/hero/hero.aseprite.json", lib(nil)},
+		filekind.Voice:      {"talk/kip.voice.json", lib(talk)},
+		filekind.Dialogue:   {"talk/town.dialogue.json", lib(talk)},
 	}
 }
 

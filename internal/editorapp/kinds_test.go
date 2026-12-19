@@ -79,6 +79,7 @@ func TestTable(t *testing.T) {
 .anim.json edit
 .fx.json edit
 .prefab.json edit stage
+.world.json edit stage
 .png .jpg .jpeg preview
 .atlas.json preview
 .ttf .otf preview

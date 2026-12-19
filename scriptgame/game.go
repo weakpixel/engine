@@ -52,6 +52,13 @@ type Game struct {
 	steps  []func(*game.Engine)
 	scenes []*sceneDesc
 	start  string
+	// world is the first room engine.StartWorld named, instead of start.
+	world firstRoom
+}
+
+// firstRoom is the room of a native world a game opens with.
+type firstRoom struct {
+	key, room, spawn string
 }
 
 // action is one input action main declared.
@@ -89,8 +96,14 @@ func (g *Game) ApplyWindow(w game.Window, prev *Game) {
 	}
 }
 
-// FirstLevel is the key of the level engine.Start named.
+// FirstLevel is the key of the level engine.Start named, "" for a game that
+// opens with engine.StartWorld.
 func (g *Game) FirstLevel() string { return g.start }
+
+// FirstWorld is the world key and room id engine.StartWorld named (room ""
+// is the world's default room); world is "" for a game that opens with
+// engine.Start.
+func (g *Game) FirstWorld() (world, room string) { return g.world.key, g.world.room }
 
 // Load compiles src, the text of game.gs named name in messages, and runs
 // its main to get the description. The file must start with package main
@@ -131,8 +144,8 @@ func Load(name string, src []byte) (*Game, error) {
 // finish checks the description as a whole and fills in the defaults.
 func (d *describer) finish(name string) error {
 	var errs []error
-	if d.g.start == "" {
-		errs = append(errs, fmt.Errorf("%s: main never called engine.Start(level): the game needs a first level", name))
+	if d.g.start == "" && d.g.world.key == "" {
+		errs = append(errs, fmt.Errorf("%s: main never called engine.Start(level) or engine.StartWorld(world, room, spawn): the game needs a first level", name))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err

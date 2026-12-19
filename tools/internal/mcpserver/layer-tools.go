@@ -1,0 +1,179 @@
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/weakpixel/engine/tools/internal/mcp"
+	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/worldmap/worldfile"
+)
+
+// worldLayerArgs are the arguments of the world layer tools; each tool uses some.
+type worldLayerArgs struct {
+	Path   string `json:"path"`
+	Expect string `json:"expect"`
+	// ID is the layer; NewID the id rename_world_layer gives it.
+	ID    string `json:"id"`
+	NewID string `json:"newId"`
+	// Index is the position in the world's layers: where add_world_layer
+	// inserts (default: the front), where move_world_layer puts the layer.
+	Index *int    `json:"index"`
+	Name  *string `json:"name"`
+	YSort *bool   `json:"ySort"`
+	// Effect is the layer's group effect; null removes it, absent keeps it.
+	Effect json.RawMessage `json:"effect"`
+}
+
+// layerOf is the layer a set or add call describes, starting from cur.
+func (a worldLayerArgs) layerOf(cur worldfile.Layer) (worldfile.Layer, error) {
+	l := cur
+	if a.Name != nil {
+		l.Name = *a.Name
+	}
+	if a.YSort != nil {
+		l.YSort = *a.YSort
+	}
+	switch {
+	case len(a.Effect) == 0:
+	case string(a.Effect) == "null":
+		l.Effect = nil
+	default:
+		var fx worldfile.Effect
+		if err := json.Unmarshal(a.Effect, &fx); err != nil {
+			return l, fmt.Errorf("effect: %w", err)
+		}
+		l.Effect = &fx
+	}
+	return l, nil
+}
+
+func (t *tools) addWorldLayer(_ context.Context, a worldLayerArgs) (any, error) {
+	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		l, err := a.layerOf(worldfile.Layer{ID: a.ID})
+		if err != nil {
+			return nil, err
+		}
+		index := -1
+		if a.Index != nil {
+			index = *a.Index
+		} else if f, err := worldfile.Decode(data); err == nil {
+			index = len(f.Layers)
+		}
+		return worldedit.CreateLayer(data, l, index)
+	})
+}
+
+func (t *tools) deleteWorldLayer(_ context.Context, a worldLayerArgs) (any, error) {
+	var removed worldedit.Removed
+	out, err := t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		next, r, err := worldedit.DeleteLayer(data, a.ID)
+		removed = r
+		return next, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	type roomRemoved struct {
+		Room      string   `json:"room"`
+		Objects   []string `json:"objects"`
+		MapLayers []string `json:"mapLayers"`
+	}
+	list := []roomRemoved{}
+	for _, r := range removed.Rooms {
+		list = append(list, roomRemoved{r.Room, nonNil(r.Objects), nonNil(r.MapLayers)})
+	}
+	out["removed"] = list
+	return out, nil
+}
+
+func (t *tools) renameWorldLayer(_ context.Context, a worldLayerArgs) (any, error) {
+	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		return worldedit.RenameLayer(data, a.ID, a.NewID)
+	})
+}
+
+func (t *tools) moveWorldLayer(_ context.Context, a worldLayerArgs) (any, error) {
+	if a.Index == nil {
+		return nil, errors.New(`"index" is required: the new position in the world's layers, 0 is the back`)
+	}
+	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		return worldedit.MoveLayer(data, a.ID, *a.Index)
+	})
+}
+
+func (t *tools) setWorldLayer(_ context.Context, a worldLayerArgs) (any, error) {
+	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		f, err := worldfile.Decode(data)
+		if err != nil {
+			return nil, err
+		}
+		i, ok := f.LayerIndex(a.ID)
+		if !ok {
+			return nil, fmt.Errorf("the world has no layer %q", a.ID)
+		}
+		l, err := a.layerOf(f.Layers[i])
+		if err != nil {
+			return nil, err
+		}
+		return worldedit.SetLayer(data, l)
+	})
+}
+
+// layerProps are the properties every layer tool has, plus extra.
+func layerProps(extra map[string]*mcp.Schema) map[string]*mcp.Schema {
+	props := map[string]*mcp.Schema{
+		"path":   mcp.String("asset key of the world (e.g. forest/forest.world.json)"),
+		"id":     mcp.String("the layer's id"),
+		"expect": mcp.String("sha from read_document; the edit is refused if the file changed since"),
+	}
+	for k, v := range extra {
+		props[k] = v
+	}
+	return props
+}
+
+var effectSchema = mcp.Any(`the layer's group effect {shader?, params?: [4 numbers], blend?: normal|additive|multiply|screen|subtract|lighten|erase, clear?: "#rrggbb[aa]", sampleBelow?}; null removes it, absent keeps it`)
+
+// layerTools are the tools that edit a world's draw layers. Each is one
+// worldmap/worldedit call on the whole world, one change to the file.
+func (t *tools) layerTools() []*mcp.Tool {
+	return []*mcp.Tool{
+		tool("add_world_layer", "Add a layer to a world",
+			"Adds a draw layer to a world (*.world.json) at index (default: the front). Rooms are not touched. A world has at most 100 layers. Writes the world's file.",
+			mcp.Object(layerProps(map[string]*mcp.Schema{
+				"index":  mcp.Integer("position in the layers, 0 is the back (default: the front)", 0, worldfile.MaxLayers),
+				"name":   mcp.String("display name"),
+				"ySort":  mcp.Boolean("sort the layer's items by Y"),
+				"effect": effectSchema,
+			}), "path", "id"),
+			editable, t.addWorldLayer),
+		tool("delete_world_layer", "Delete a world layer and its content",
+			"Deletes a layer of a world and, in every room, the objects and map layers drawn in it, with every object attached to a removed object through its Parent. "+
+				"Also removes the layer's editor.defaultLayer and editor.layerGrids entries. The answer's removed lists what went per room. Data-only map layers stay. Writes the world's file.",
+			mcp.Object(layerProps(nil), "path", "id"),
+			destructive, t.deleteWorldLayer),
+		tool("rename_world_layer", "Rename a world layer",
+			"Renames a layer of a world and rewrites every reference to it: the layer of objects and map layers in every room, editor.defaultLayer and editor.layerGrids. Writes the world's file.",
+			mcp.Object(layerProps(map[string]*mcp.Schema{
+				"newId": mcp.String("the new id"),
+			}), "path", "id", "newId"),
+			editable, t.renameWorldLayer),
+		tool("move_world_layer", "Reorder a world layer",
+			"Moves a layer of a world to another position in the layers (0 is the back). The layers between shift one band, so what they draw changes order; rooms are not touched. Writes the world's file.",
+			mcp.Object(layerProps(map[string]*mcp.Schema{
+				"index": mcp.Integer("the new position, 0 is the back", 0, worldfile.MaxLayers),
+			}), "path", "id", "index"),
+			editable, t.moveWorldLayer),
+		tool("set_world_layer", "Set a world layer's name, ySort or effect",
+			"Changes the name, ySort and effect of a layer of a world; the arguments left out keep their value. An empty name, false ySort or null effect removes the field. Writes the world's file.",
+			mcp.Object(layerProps(map[string]*mcp.Schema{
+				"name":   mcp.String("display name, empty removes it"),
+				"ySort":  mcp.Boolean("sort the layer's items by Y"),
+				"effect": effectSchema,
+			}), "path", "id"),
+			editable, t.setWorldLayer),
+	}
+}

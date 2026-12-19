@@ -17,7 +17,7 @@ import (
 // Layer of its drawn components when the map's default layer differs. Its id is
 // "<prefab name>-<n>", unused in the level.
 func (b *Bridge) createInstance(key string, pos gfx.Vec2) {
-	obj, err := b.newInstance(key, pos)
+	obj, err := b.newInstance(key, b.DocumentPos(pos))
 	if err == nil {
 		obj, err = b.attachToRoot(obj, pos)
 	}
@@ -25,7 +25,7 @@ func (b *Bridge) createInstance(key string, pos gfx.Vec2) {
 		b.sendError(fmt.Errorf("create an instance of %s: %w", key, err))
 		return
 	}
-	b.send(createMsg{Type: "create", Object: obj})
+	b.sendCreate("create an instance of "+key, obj)
 }
 
 func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) {

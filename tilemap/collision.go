@@ -7,7 +7,6 @@ import (
 
 	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tiled"
 )
 
 // A CollisionGrid is a collision.TileGrid: add it to a collision.Space with
@@ -47,10 +46,13 @@ func (c Collision) Solid() bool { return c != CollisionNone }
 // broad phase of tile collision. Build it with [NewCollisionGrid] once the
 // map is Ready.
 //
-// Cells are map cells and positions are map pixels, as for objects: cell
-// (cx, cy) covers [cx*CellSize.X, (cx+1)*CellSize.X) and the same in Y.
-// Unlike [Map.CellAt], no layer offset is subtracted: the offset of each
-// source layer is applied when the grid is built.
+// Cells are map cells: cell (cx, cy) covers [cx*CellSize.X, (cx+1)*CellSize.X)
+// in map pixels and the same in Y. Positions given to and returned by the
+// grid's methods are world pixels: map pixel (0, 0) sits at the grid's world
+// origin ([CollisionGrid.WorldOrigin], zero unless set), so a map placed at
+// Pos (-320, 64) collides where it draws. Unlike [Map.CellAt], no layer
+// offset is subtracted: the offset of each source layer is applied when the
+// grid is built.
 //
 // A grid is a copy: it stays valid after the map is unloaded or reloaded,
 // and changing it with [CollisionGrid.Set] (a broken wall) does not touch
@@ -64,7 +66,11 @@ type CollisionGrid struct {
 	// CellSize is the map's cell size in pixels.
 	CellSize gfx.Vec2
 
-	cells []Collision
+	// world is the world position of map pixel (0, 0).
+	world gfx.Vec2
+
+	cells  []Collision
+	shapes cellShapes
 }
 
 // collisionEps is how far, in pixels, a shape may miss or overshoot a cell
@@ -90,6 +96,13 @@ const collisionEps = 1.0 / 64
 // It panics if a layer is not a tile layer of m. The cost is proportional to
 // the cells of the layers; the grid holds one byte per cell.
 func NewCollisionGrid(m *Map, layers ...*Layer) *CollisionGrid {
+	return NewCollisionGridAt(gfx.Vec2{}, m, layers...)
+}
+
+// NewCollisionGridAt is [NewCollisionGrid] for a map whose pixel (0, 0) sits
+// at world position origin: the grid's lookups, cell rectangles and cells in
+// a [collision.Space] are in world pixels. It panics like NewCollisionGrid.
+func NewCollisionGridAt(origin gfx.Vec2, m *Map, layers ...*Layer) *CollisionGrid {
 	if len(layers) == 0 {
 		for i := range m.Layers {
 			if m.Layers[i].Kind == Tiles {
@@ -97,22 +110,24 @@ func NewCollisionGrid(m *Map, layers ...*Layer) *CollisionGrid {
 			}
 		}
 	}
-	g := &CollisionGrid{CellSize: gfx.Vec2{X: float32(m.TileW), Y: float32(m.TileH)}}
+	g := &CollisionGrid{CellSize: gfx.Vec2{X: float32(m.TileW), Y: float32(m.TileH)}, world: origin}
 	var bounds image.Rectangle
 	for _, l := range layers {
 		if !m.ownsLayer(l) {
 			panic("tilemap: NewCollisionGrid: layer is not a layer of the map")
 		}
 		if l.Kind != Tiles {
-			panic("tilemap: NewCollisionGrid: layer " + l.Path + " is not a tile layer (" + l.Kind.String() + ")")
+			panic("tilemap: NewCollisionGrid: layer " + l.Name + " is not a tile layer (" + l.Kind.String() + ")")
 		}
 		bounds = bounds.Union(image.Rect(l.Origin.X, l.Origin.Y, l.Origin.X+l.W, l.Origin.Y+l.H))
 	}
 	g.Origin, g.W, g.H = bounds.Min, bounds.Dx(), bounds.Dy()
 	g.cells = make([]Collision, g.W*g.H)
+	var sb shapeBuilder
 	for _, l := range layers {
-		g.addLayer(m, l)
+		g.addLayer(m, l, &sb)
 	}
+	sb.finish(g)
 	return g
 }
 
@@ -126,12 +141,13 @@ func (m *Map) ownsLayer(l *Layer) bool {
 	return false
 }
 
-func (g *CollisionGrid) addLayer(m *Map, l *Layer) {
+func (g *CollisionGrid) addLayer(m *Map, l *Layer, sb *shapeBuilder) {
 	tw, th := float64(m.TileW), float64(m.TileH)
 	for y := range l.H {
 		for x := range l.W {
-			gid, flip := tiled.SplitGID(l.GIDs[y*l.W+x])
-			t, ok := m.Tile(gid)
+			c := l.Cells[y*l.W+x]
+			flip := c.Flip()
+			t, ok := m.Tile(c.Tile())
 			if !ok || len(t.Shapes) == 0 {
 				continue
 			}
@@ -142,12 +158,9 @@ func (g *CollisionGrid) addLayer(m *Map, l *Layer) {
 			w, h := float64(t.Size.X)*sx, float64(t.Size.Y)*sy
 			left := cx*tw + float64(t.Offset.X+l.Offset.X)
 			top := (cy+1)*th + float64(t.Offset.Y+l.Offset.Y) - h
+			xf := tileXform{sx: sx, sy: sy, w: w, h: h, flip: flip, left: left, top: top}
 			for i := range t.Shapes {
-				r := shapeBounds(&t.Shapes[i])
-				r = scaleRect(r, sx, sy)
-				r = flipRect(r, flip, w, h)
-				r = r.Add(vec2f{left, top})
-				g.mark(r, isAxisRect(&t.Shapes[i]))
+				sb.add(g, partsOf(&t.Shapes[i], xf))
 			}
 		}
 	}
@@ -163,25 +176,24 @@ func (r rectf) Add(v vec2f) rectf { return rectf{r.x0 + v.x, r.y0 + v.y, r.x1 + 
 
 // isAxisRect reports whether o is a rectangle whose bounding box is the
 // shape itself, so it can mark cells full.
-func isAxisRect(o *tiled.Object) bool {
-	return o.Shape == tiled.ShapeRect && math.Mod(o.Rotation, 90) == 0
+func isAxisRect(o *Shape) bool {
+	return o.Kind == ShapeRect && math.Mod(o.Rotation, 90) == 0
 }
 
 // shapeBounds returns the bounding box of o in tile pixels. Rotation is
 // clockwise in degrees about X, Y, as in Tiled.
-func shapeBounds(o *tiled.Object) rectf {
+func shapeBounds(o *Shape) rectf {
 	var pts []vec2f
-	switch o.Shape {
-	case tiled.ShapePolygon, tiled.ShapePolyline:
+	switch o.Kind {
+	case ShapePolygon:
 		pts = make([]vec2f, len(o.Points))
 		for i, p := range o.Points {
 			pts[i] = vec2f{p.X, p.Y}
 		}
-	case tiled.ShapeTile:
-		// Tile objects are anchored at their bottom-left corner.
-		pts = []vec2f{{0, -o.Height}, {o.Width, -o.Height}, {0, 0}, {o.Width, 0}}
+	case ShapePoint:
+		pts = []vec2f{{0, 0}}
 	default:
-		pts = []vec2f{{0, 0}, {o.Width, 0}, {0, o.Height}, {o.Width, o.Height}}
+		pts = []vec2f{{0, 0}, {o.W, 0}, {0, o.H}, {o.W, o.H}}
 	}
 	sin, cos := math.Sincos(o.Rotation * math.Pi / 180)
 	if o.Rotation == 0 {
@@ -207,17 +219,17 @@ func scaleRect(r rectf, sx, sy float64) rectf {
 // the matrix orient turns into the renderer's rotation and mirroring, so the
 // shapes follow the drawn tile, including the center rotation of a
 // diagonally flipped non-square tile.
-func flipRect(r rectf, f tiled.Flip, w, h float64) rectf {
+func flipRect(r rectf, f Flip, w, h float64) rectf {
 	cx, cy := w/2, h/2
 	// Relative to the center.
 	x0, y0, x1, y1 := r.x0-cx, r.y0-cy, r.x1-cx, r.y1-cy
-	if f&tiled.FlipD != 0 {
+	if f&FlipD != 0 {
 		x0, y0, x1, y1 = y0, x0, y1, x1
 	}
-	if f&tiled.FlipH != 0 {
+	if f&FlipH != 0 {
 		x0, x1 = -x1, -x0
 	}
-	if f&tiled.FlipV != 0 {
+	if f&FlipV != 0 {
 		y0, y1 = -y1, -y0
 	}
 	return rectf{x0 + cx, y0 + cy, x1 + cx, y1 + cy}
@@ -293,26 +305,41 @@ func (g *CollisionGrid) At(cx, cy int) Collision {
 // Solid reports whether any collision shape touches cell (cx, cy).
 func (g *CollisionGrid) Solid(cx, cy int) bool { return g.At(cx, cy) != CollisionNone }
 
-// CellOf returns the cell that contains pos, in map pixels.
+// WorldOrigin returns the world position of map pixel (0, 0).
+func (g *CollisionGrid) WorldOrigin() gfx.Vec2 { return g.world }
+
+// SetWorldOrigin moves the grid: map pixel (0, 0) is now at world position
+// origin, as if the grid was built with [NewCollisionGridAt]. Colliders in a
+// [collision.Space] see the move from the next run on; a moving platform made
+// of tiles calls it each tick. It does not allocate.
+func (g *CollisionGrid) SetWorldOrigin(origin gfx.Vec2) {
+	if origin != g.world {
+		g.world = origin
+		g.placeShapes()
+	}
+}
+
+// CellOf returns the cell that contains pos, in world pixels.
 func (g *CollisionGrid) CellOf(pos gfx.Vec2) (cx, cy int) {
+	pos = pos.Sub(g.world)
 	cx = int(math.Floor(float64(pos.X) / float64(g.CellSize.X)))
 	cy = int(math.Floor(float64(pos.Y) / float64(g.CellSize.Y)))
 	return cx, cy
 }
 
-// CollisionAt returns the collision of the cell that contains pos, in map
+// CollisionAt returns the collision of the cell that contains pos, in world
 // pixels.
 func (g *CollisionGrid) CollisionAt(pos gfx.Vec2) Collision {
 	return g.At(g.CellOf(pos))
 }
 
-// SolidAt reports whether the cell that contains pos, in map pixels, is
+// SolidAt reports whether the cell that contains pos, in world pixels, is
 // solid.
 func (g *CollisionGrid) SolidAt(pos gfx.Vec2) bool { return g.CollisionAt(pos) != CollisionNone }
 
-// CellRect returns the rectangle of cell (cx, cy) in map pixels.
+// CellRect returns the rectangle of cell (cx, cy) in world pixels.
 func (g *CollisionGrid) CellRect(cx, cy int) gfx.Rect {
-	min := gfx.Vec2{X: float32(cx) * g.CellSize.X, Y: float32(cy) * g.CellSize.Y}
+	min := gfx.Vec2{X: float32(cx) * g.CellSize.X, Y: float32(cy) * g.CellSize.Y}.Add(g.world)
 	return gfx.Rect{Min: min, Max: min.Add(g.CellSize)}
 }
 
@@ -326,7 +353,7 @@ func (g *CollisionGrid) Set(cx, cy int, c Collision) bool {
 	return ok
 }
 
-// SolidIn yields the solid cells that r (map pixels, half-open as
+// SolidIn yields the solid cells that r (world pixels, half-open as
 // gfx.Rect.Contains) overlaps, row by row, with their collision: the cells
 // to test a moving box against. The only allocation is the iterator's
 // closure.
@@ -336,6 +363,7 @@ func (g *CollisionGrid) SolidIn(r gfx.Rect) iter.Seq2[image.Point, Collision] {
 			return
 		}
 		x0, y0 := g.CellOf(r.Min)
+		r.Max = r.Max.Sub(g.world)
 		// Max is exclusive: a box ending exactly on a cell edge does not
 		// reach into the next cell.
 		x1 := int(math.Ceil(float64(r.Max.X) / float64(g.CellSize.X)))

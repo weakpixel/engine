@@ -13,8 +13,8 @@ const (
 	// default: a pixel game's art is at whole positions, and fractions only
 	// blur sprites and add noise to the files.
 	SnapPixel SnapMode = iota
-	// SnapGrid rounds to multiples of the session's grid step ([Session.Grid]),
-	// whether or not the grid is drawn.
+	// SnapGrid rounds to the corners of the active grid
+	// ([Session.ActiveGrid]), whether or not the grid is drawn.
 	SnapGrid
 	// SnapFree does not round.
 	SnapFree
@@ -74,14 +74,15 @@ func (s *Session) snapMode() SnapMode {
 	return s.snap
 }
 
-// snapStep is the multiple a dragged position is rounded to: 0 for none
-// (free), 1 for pixels, else the grid step.
-func (s *Session) snapStep() float32 {
+// snapGrid is the grid a dragged position is rounded to, and false for
+// none (free): whole units for pixels, else the active grid
+// ([Session.ActiveGrid]).
+func (s *Session) snapGrid() (Grid, bool) {
 	switch s.snapMode() {
 	case SnapPixel:
-		return 1
+		return pixelGrid, true
 	case SnapGrid:
-		return s.Grid()
+		return s.ActiveGrid(), true
 	}
-	return 0
+	return Grid{}, false
 }

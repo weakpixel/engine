@@ -24,6 +24,11 @@ type Config struct {
 	// hero on a floor, a crowd) then costs an event per tick; read
 	// Space.Contacts instead where that is enough.
 	Stay bool
+	// FullTileCells makes every tile grid of the Space count its partial
+	// cells as full boxes, as if each grid was added with
+	// TileOptions.FullCells. [physics.NewSystem] sets it: bodies do not slide
+	// along tile shapes.
+	FullTileCells bool
 }
 
 // System runs collision detection on its World's [Space] every tick: it
@@ -45,6 +50,7 @@ func NewSystem(w *ecs.World, cfg Config) *System {
 	}
 	s.hasSystem = true
 	s.filter = cfg.Filter
+	s.fullTiles = cfg.FullTileCells
 	if cfg.Stay {
 		s.stay = system.EventsOf[Stay](w)
 	}

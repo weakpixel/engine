@@ -15,6 +15,7 @@ import (
 	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap"
 	"github.com/weakpixel/engine/xmath"
 )
 
@@ -77,6 +78,9 @@ type Entered struct {
 	// From and To are the room ids ("" before the first room). They are
 	// equal for a teleport inside a room.
 	From, To string
+	// World is the native world of the room entered, "" for a room that is
+	// a level base key.
+	World string
 	// Spawn is the spawn name the travelers were placed on.
 	Spawn string
 	// Levels are the levels of the room now current (Rooms.Current).
@@ -102,7 +106,10 @@ type Rooms struct {
 
 	transitions map[string]Transition
 	room        string
-	current     []*game.Level
+	// world is the native world key of the current room, "" when the room
+	// is a level base key.
+	world   string
+	current []*game.Level
 
 	exits     ecs.View2[gfx.Transform, Exit]
 	spawns    ecs.View2[gfx.Transform, Spawn]
@@ -130,12 +137,14 @@ type Rooms struct {
 // run is the transition in progress.
 type run struct {
 	target, spawn string
-	tr            Transition
-	frame         Frame
-	next          *game.Level // the target room, once loading started
-	swapped       bool        // the rooms are swapped; placing waits for them to spawn
-	failed        error
-	release       func()
+	// world is the native world of the target room, "" for a base key.
+	world   string
+	tr      Transition
+	frame   Frame
+	next    *game.Level // the target room, once loading started
+	swapped bool        // the rooms are swapped; placing waits for them to spawn
+	failed  error
+	release func()
 }
 
 // Install adds the director to e, in StagePost, and returns it (to
@@ -179,10 +188,18 @@ type options struct {
 	transition string
 	out, in    float32
 	timed      bool
+	world      string
+	inWorld    bool
 }
 
 // With names the transition of the GoTo call.
 func With(name string) Option { return func(o *options) { o.transition = name } }
+
+// InWorld makes the GoTo call's id a room of the native world key
+// ("caves.world.json"; id "" is its default room). Without it, an id is a
+// room of the current world when the current room is a world room, and a
+// level base key otherwise.
+func InWorld(key string) Option { return func(o *options) { o.world, o.inWorld = key, true } }
 
 // Seconds sets the durations of covering and uncovering for the GoTo call;
 // zero is instant.
@@ -197,8 +214,13 @@ func (r *Rooms) Busy() bool { return r.run != nil }
 // Phase returns the phase of the running transition, or Idle.
 func (r *Rooms) Phase() Phase { return r.seq.phase }
 
-// Room returns the id of the current room ("" before the first one).
+// Room returns the id of the current room ("" before the first one): a
+// room id inside a native world, else a level base key.
 func (r *Rooms) Room() string { return r.room }
+
+// World returns the native world key of the current room, "" when the
+// current room is a level base key or before the first room.
+func (r *Rooms) World() string { return r.world }
 
 // Current returns the levels the current room consists of: the base level
 // a swap loaded, or what SetCurrent set. Leaving the room unloads them all.
@@ -218,9 +240,18 @@ func (r *Rooms) Start(id, spawn string) bool {
 	return r.GoTo(id, spawn, With("cut"), Seconds(0, 0))
 }
 
-// GoTo starts a transition to the room id (a level base key, "cave/cave")
-// with the travelers arriving on spawn. An empty id means the current room:
-// the travelers move behind the transition and nothing loads. It returns
+// StartWorld is Start for a room of a native world: it loads room (""
+// is the world's default room) of worldKey with game.Engine.LoadRoom.
+func (r *Rooms) StartWorld(worldKey, room, spawn string) bool {
+	return r.GoTo(room, spawn, InWorld(worldKey), With("cut"), Seconds(0, 0))
+}
+
+// GoTo starts a transition to the room id with the travelers arriving on
+// spawn. The id is a room of the current native world when the current
+// room is a world room, a room of another world with [InWorld], and a level
+// base key ("cave/cave") otherwise. An empty id means the current room: the
+// travelers move behind the transition and nothing loads (with InWorld of
+// another world it is that world's default room). It returns
 // false, and does nothing, while another transition runs. Problems found
 // later (an unknown room or spawn) go to Config.OnError and leave the
 // travelers where they were.
@@ -238,9 +269,13 @@ func (r *Rooms) GoTo(id, spawn string, opts ...Option) bool {
 	for _, opt := range opts {
 		opt(&o)
 	}
-	run := &run{target: id, spawn: spawn, tr: r.transition(o.transition)}
+	world := r.world
+	if o.inWorld {
+		world = o.world
+	}
+	run := &run{target: id, spawn: spawn, world: world, tr: r.transition(o.transition)}
 	to := id
-	if to == "" {
+	if to == "" && !run.loads(r) {
 		to = r.room
 	}
 	run.frame = Frame{Engine: r.e, Phase: Out, From: r.room, To: to, Spawn: spawn}
@@ -253,6 +288,10 @@ func (r *Rooms) GoTo(id, spawn string, opts ...Option) bool {
 	run.tr.Begin(&run.frame)
 	return true
 }
+
+// loads reports whether the transition loads a room: anything but an empty
+// target in the current world (a teleport).
+func (run *run) loads(r *Rooms) bool { return run.target != "" || run.world != r.world }
 
 // transition returns the registered transition name, the default for "",
 // and the default (reporting once) for an unknown name.
@@ -322,7 +361,7 @@ func (r *Rooms) step(dt float32) {
 // load starts loading the target room once the screen is covered.
 func (r *Rooms) load() {
 	run := r.run
-	if run.target == "" {
+	if !run.loads(r) {
 		return
 	}
 	var opts tilemap.SpawnOptions
@@ -331,13 +370,18 @@ func (r *Rooms) load() {
 	}
 	var l *game.Level
 	var err error
-	if r.cfg.Scene != nil {
+	switch {
+	case run.world != "" && r.cfg.Scene != nil:
+		l, err = r.cfg.Scene.LoadRoom(run.world, run.target, opts)
+	case run.world != "":
+		l, err = r.e.LoadRoom(run.world, run.target, opts)
+	case r.cfg.Scene != nil:
 		l, err = r.cfg.Scene.LoadLevelBase(run.target, opts)
-	} else {
+	default:
 		l, err = r.e.LoadLevelBase(run.target, opts)
 	}
 	if err != nil {
-		run.failed = fmt.Errorf("room: GoTo %q: %w", run.target, err)
+		run.failed = fmt.Errorf("room: GoTo %q: %w", run.name(), err)
 		return
 	}
 	run.next = l
@@ -355,7 +399,7 @@ func (r *Rooms) ready() bool {
 	if !run.swapped {
 		if l := run.next; l != nil {
 			if l.Done() && !l.Spawned() {
-				run.failed = fmt.Errorf("room: GoTo %q: %w", run.target, errors.Join(l.Err(), errors.New("the room did not spawn")))
+				run.failed = fmt.Errorf("room: GoTo %q: %w", run.name(), errors.Join(l.Err(), errors.New("the room did not spawn")))
 				return true
 			}
 			if !l.Spawned() || !l.Done() {
@@ -380,23 +424,30 @@ func (r *Rooms) swap() {
 	from := r.room
 	if run.next != nil {
 		if err := run.next.Err(); err != nil {
-			r.report(fmt.Errorf("room: GoTo %q: %w", run.target, err))
+			r.report(fmt.Errorf("room: GoTo %q: %w", run.name(), err))
+		}
+		to := run.target
+		if _, id := run.next.Room(); run.world != "" {
+			to = id // the default room's id, for an empty target
 		}
 		if r.cfg.OnLeave != nil && r.room != "" {
-			r.cfg.OnLeave(Left{From: r.room, To: run.target, Levels: r.current})
+			r.cfg.OnLeave(Left{From: r.room, To: to, Levels: r.current})
 		}
-		r.holdTravelerAssets(r.travelingEntities())
+		travelers := r.travelingEntities()
+		r.holdTravelerAssets(travelers)
+		r.moveTravelerLayers(travelers, run.next.LayerTable())
 		for _, l := range r.current {
 			r.detachTravelers(l)
 			r.e.UnloadLevel(l)
 		}
-		r.room, r.current = run.target, []*game.Level{run.next}
+		r.room, r.world, r.current = to, run.world, []*game.Level{run.next}
+		run.frame.To = to
 	}
 	// The bounds are set before OnEnter, so OnEnter can replace them (see
 	// place).
 	r.auto = r.roomBounds()
 	r.e.CameraRig().Bounds = r.auto
-	ev := Entered{From: from, To: r.room, Spawn: run.spawn, Levels: r.current}
+	ev := Entered{From: from, To: r.room, World: r.world, Spawn: run.spawn, Levels: r.current}
 	if r.cfg.OnEnter != nil {
 		r.cfg.OnEnter(ev)
 	}
@@ -405,6 +456,49 @@ func (r *Rooms) swap() {
 	// event does not.
 	system.EventsOf[Entered](r.w).Send(ev)
 	r.enteredAt, r.entered = r.e.Tick(), true
+}
+
+// name is the target of the run for messages: the base key, or
+// "<world>#<room>" for a world room.
+func (run *run) name() string {
+	if run.world == "" {
+		return run.target
+	}
+	return run.world + "#" + run.target
+}
+
+// moveTravelerLayers moves the travelers' draw layers into the bands of the
+// new room's world (worldmap.MoveLayers) when the world changes; a layer
+// the new world does not have is reported and kept.
+func (r *Rooms) moveTravelerLayers(travelers []ecs.Entity, to worldmap.LayerTable) {
+	var from worldmap.LayerTable
+	for _, l := range r.current {
+		if t := l.LayerTable(); t.Len() > 0 {
+			from = t
+			break
+		}
+	}
+	if from.Len() == 0 || to.Len() == 0 || sameTable(from, to) {
+		return
+	}
+	for _, en := range travelers {
+		if err := worldmap.MoveLayers(r.w, en, from, to); err != nil {
+			r.report(fmt.Errorf("room: traveler %v: %w", en, err))
+		}
+	}
+}
+
+// sameTable reports whether two tables list the same ids in the same order.
+func sameTable(a, b worldmap.LayerTable) bool {
+	if a.Len() != b.Len() {
+		return false
+	}
+	for i := range a.Len() {
+		if a.ID(i) != b.ID(i) {
+			return false
+		}
+	}
+	return true
 }
 
 // EnteredTick returns the tick ([game.Engine.Tick]) of the last swap (also
@@ -525,7 +619,7 @@ func (r *Rooms) findSpawn(name string) (gfx.Vec2, bool) {
 	maps := r.e.Stores().Maps()
 	for _, l := range r.current {
 		for _, lm := range l.Maps() {
-			if layer, o, ok := maps.Get(lm.Map).FindObject(name); ok {
+			if layer, o, ok := maps.Get(lm.Map).Tiled.FindObject(name); ok {
 				return tilemap.ObjectPos(layer, o, lm.Pos), true
 			}
 		}

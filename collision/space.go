@@ -34,8 +34,9 @@ type Space struct {
 	staticRev   uint64        // World.Revision when the statics were last read
 	staticsRead bool          // false until the first read and after StaticsChanged
 
-	tiles    []tileGrid
-	nextGrid uint32
+	tiles     []tileGrid
+	nextGrid  uint32
+	fullTiles bool // Config.FullTileCells
 
 	// Scratch and results, reused every run so a warm run does not
 	// allocate.

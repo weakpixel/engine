@@ -20,7 +20,7 @@ import (
 // kinds, and "unknown" for files of no known kind.
 var assetKinds = []string{
 	string(library.KindTexture), string(library.KindAtlas), string(library.KindClipSet), string(library.KindTileset),
-	string(library.KindMap), string(library.KindWorld), string(library.KindFont), string(library.KindShader),
+	string(library.KindMap), string(library.KindTiledWorld), string(library.KindWorld), string(library.KindFont), string(library.KindShader),
 	string(library.KindSound), string(library.KindMusic), string(library.KindBindings), string(library.KindLevel),
 	string(library.KindPrefab), string(library.KindEffect), string(library.KindVoice), string(library.KindLanguage),
 	string(library.KindDialogue), "unknown",
@@ -61,8 +61,9 @@ func (t *tools) projectTools() []*mcp.Tool {
 				"other findings, each with the file. Changes nothing.",
 			mcp.Object(nil), readOnly, t.checkAssets),
 		tool("list_documents", "List documents",
-			"Lists the levels (*.level.json) and prefabs (*.prefab.json) of the asset library with their name and object count. Changes nothing.",
-			mcp.Object(map[string]*mcp.Schema{"kind": mcp.Enum("only levels or only prefabs", "level", "prefab")}), readOnly, t.listDocuments),
+			"Lists the levels (*.level.json), prefabs (*.prefab.json) and native worlds (*.world.json) of the asset library with their "+
+				"name and object count (a world: its objects in all rooms, and its room count). Changes nothing.",
+			mcp.Object(map[string]*mcp.Schema{"kind": mcp.Enum("only levels, prefabs or worlds", "level", "prefab", "world")}), readOnly, t.listDocuments),
 	}
 }
 
@@ -356,16 +357,19 @@ func (t *tools) listDocuments(_ context.Context, a listDocumentsArgs) (any, erro
 		Kind    string `json:"kind"`
 		Name    string `json:"name,omitempty"`
 		Objects int    `json:"objects"`
+		Rooms   int    `json:"rooms,omitempty"`
 		Error   string `json:"error,omitempty"`
 	}
 	out := []entry{}
 	for _, f := range files {
-		if (f.Kind != "level" && f.Kind != "prefab") || (a.Kind != "" && f.Kind != a.Kind) {
+		if (f.Kind != "level" && f.Kind != "prefab" && f.Kind != "world") || (a.Kind != "" && f.Kind != a.Kind) {
 			continue
 		}
 		e := entry{Path: f.Key, Kind: f.Kind}
 		data, err := os.ReadFile(filepath.Join(t.p.AssetRoot, filepath.FromSlash(f.Key)))
-		if err == nil {
+		if err == nil && f.Kind == "world" {
+			e.Name, e.Rooms, e.Objects, err = worldSummary(data)
+		} else if err == nil {
 			var doc *document
 			doc, err = parseDocument(data)
 			if doc != nil {
@@ -381,4 +385,4 @@ func (t *tools) listDocuments(_ context.Context, a listDocumentsArgs) (any, erro
 }
 
 // errNotDocument is returned for a path that is no level or prefab.
-var errNotDocument = errors.New("not a document: the path must end in .level.json or .prefab.json")
+var errNotDocument = errors.New("not a document: the path must end in .level.json or .prefab.json (read_document also reads .world.json)")

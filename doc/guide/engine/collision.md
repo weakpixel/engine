@@ -133,8 +133,9 @@ space.RemoveTiles(walls) // its pairs end with an Exit on the next run
 
 - A grid is on one layer (`TileOptions.Layer`, zero is `DefaultLayer`). Walls and water in different layers are two grids built from two Tiled layers. Grids never detect.
 - Colliders whose mask has the grid's layer get one contact per overlapped solid cell and one `Enter`/`Exit` per grid, so walking along a floor does not flood the queue.
-- A solid cell is a full box, also a `CollisionPartial` one. Slopes and per-shape tile tests are not built.
-- Cell (0, 0) starts at world (0, 0): a map spawned at an offset is not supported yet.
+- All positions are world positions. Cell (0, 0) starts at `CellRect(0, 0).Min`, which is world (0, 0) unless the grid is placed elsewhere: build a `*tilemap.CollisionGrid` with `NewCollisionGridAt(origin, m)` (or move it with `SetWorldOrigin`) and a map spawned at `Pos` (-320, 64) collides, queries and raycasts where it draws.
+- A plain `TileGrid` counts a solid cell as a full box, also a `CollisionPartial` one. A `ShapedTileGrid` (`Partial(cx, cy)` and `Shapes(cx, cy) []TileShape`, which `*tilemap.CollisionGrid` is) is tested against the exact shapes of its partial cells: rectangles, circles and convex polygons in world units. A box or circle collider touching only the empty part of a cell gets no contact; one touching a shape gets one contact per cell, the deepest, with the shape's normal (a polygon edge gives a diagonal normal). Other collider kinds see full boxes. A `Raycast` passes through the empty part of a partial cell and hits the shape.
+- `TileOptions.FullCells` (per grid) and `Config.FullTileCells` (every grid of the Space) turn the exact shapes off: partial cells are full boxes again. [Physics](physics.md) sets `FullTileCells`, so bodies and `MoveAndSlide` treat partial cells as full boxes; slopes are not built.
 - The grid is read every run, so cells changed with `Set` count from the next run on.
 
 ## Queries
@@ -207,8 +208,10 @@ The same benchmarks on a 4-core cloud box, before and after the grid, static-com
 
 On another 4-core cloud box, sorting contacts in buckets by Self, placing pairs by integer cells and reading statics only on a change took: 1,000 uniform 0.57 ms to 0.33 ms, 1,000 clustered 4.4 ms to 2.9 ms, 10,000 uniform 4.6 ms to 3.4 ms, 10,000 clustered 64 ms to 39 ms, the bullet scene 1.45 ms to 1.23 ms, and the same 5,000 bullets packed into 1000x1000 7.5 ms. Together with the earlier changes, 1,000 uniform runs about 2.5 times faster than before either. A game that spawns or deletes entities every tick reads its statics every tick and gets less of the static saving.
 
+Exact tile shapes cost more than full boxes: 1,000 moving colliders over a 60x60 map of triangle cells took about 0.5 to 0.7 ms against 0.33 ms for the same cells as boxes, with no allocations (`BenchmarkTileShapes`, `bench/engine-tile-shapes.txt`).
+
 A 5,600-unit diagonal `Raycast` through the 1,000 + 10,000 scene takes about 11 µs.
 
 ## Not built yet
 
-Rotated shapes, polygons and capsules (possible as custom kinds), slopes and partial tile shapes, tile grids at a map offset, per-frame hit and hurt boxes as colliders, continuous detection (fast objects can tunnel through thin colliders between ticks), named layers in the editor, editor gizmos for collider bounds. Moving and resolving bodies is the job of [physics](physics.md).
+Rotated shapes, polygons and capsules (possible as custom kinds), slopes in physics, per-frame hit and hurt boxes as colliders, continuous detection (fast objects can tunnel through thin colliders between ticks), named layers in the editor, editor gizmos for collider bounds. Moving and resolving bodies is the job of [physics](physics.md).

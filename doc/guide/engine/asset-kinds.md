@@ -10,7 +10,7 @@ This page explains each kind of asset the engine loads, when you use it, how to 
 | [Atlas](#atlas) | One image cut into many named sprites | Tilesets, sprite sheets, UI skins | `atlas.json` or `grid.sheet.json` | `render.LoadAtlas` | `render.AtlasHandle` |
 | [Clip](#clip) | One animation: frames with durations | Playing "run", "idle", "attack" on an entity | `player.aseprite.json#tag` or `player.anim.json#tag` | `anim.LoadClip` | `gfx.ClipHandle` |
 | [Clip set](#clip-set) | All animations of one character file | Switching between a character's animations | `player.aseprite.json` or `player.anim.json` | `anim.LoadClipSet` | `anim.ClipSetHandle` |
-| [Tileset, Map, World](#tileset-map-world) | Tiled tilesets, maps and worlds | Levels authored in Tiled | `tiles.tsj`, `level.tmj`, `world.world` | `tilemap.LoadMap`, `LoadWorld`, `LoadTileset` | `tilemap.MapHandle`, ... |
+| [Tileset, Map, World](#tileset-map-world) | Tiled tilesets, maps and worlds | Levels authored in Tiled | `tiles.tsj`, `level.tmj`, `world.world` | `tilemap.LoadMap`, `LoadTiledWorld`, `LoadTileset` | `tilemap.MapHandle`, ... |
 | [Sound](#sound-and-music) | A short effect, decoded to memory | Hits, steps, clicks, UI | `sfx/hit.wav` | `sound.LoadSound` | `gfx.SoundHandle` |
 | [Music](#sound-and-music) | A track, streamed while playing | Background music | `music/level1.ogg` | `sound.LoadMusic` | `gfx.MusicHandle` |
 | [Font](#font) | A typeface at one pixel size | Labels, HUD, debug text | `font.ttf#size` | `render.LoadFont` | `gfx.FontHandle` |
@@ -115,10 +115,10 @@ a.Clip, a.Time, a.Frame, a.Done = run, 0, 0, false
 ```go
 h, err := tilemap.LoadMapSync(sc, "world-1/level-1.tmj")
 m := tilemap.MapStoreOf(srv).Get(h)
-_, player, _ := m.FindObject("player")
+_, player, _ := m.Tiled.FindObject("player")
 ```
 
-Everything about them, including what is supported: [tilemaps.md](tilemaps.md).
+Everything about them, including what is supported: [tiled.md](tiled.md).
 
 ## Sound and music
 
@@ -208,9 +208,9 @@ The loader is chosen by the asset type you load and, where one type reads severa
 | Atlas | `*.sheet.json` | [Grid sheet](#grid-sheet) |
 | Atlas | `*.tsj` | [Tiled tileset](#tiled-tileset-as-an-atlas) (single image only) |
 | Atlas | any other `*.json` | [TexturePacker JSON](#texturepacker-json) (hash or array form) |
-| Tileset (`tilemap.Tileset`) | `*.tsj` | [Tiled JSON tileset](tilemaps.md#what-is-supported) |
-| Map (`tilemap.Map`) | `*.tmj` | [Tiled JSON map](tilemaps.md#what-is-supported) |
-| World (`tilemap.World`) | `*.world` | Tiled world with a `maps` list |
+| Tileset (`tilemap.Tileset`) | `*.tsj` | [Tiled JSON tileset](tiled.md#what-is-supported) |
+| Map (`tilemap.Map`) | `*.tmj` | [Tiled JSON map](tiled.md#what-is-supported) |
+| World (`tilemap.TiledWorld`) | `*.world` | Tiled world with a `maps` list |
 | Clip set | `*.anim.json` | [Animation definition](animation.md#animation-definition-animjson): overrides, pivot, boxes over an Aseprite export |
 | Effect | `*.fx.json` | [Particle effect](particles.md#the-effect-file) |
 | Voice, Language, Dialogue | `*.voice.json`, `*.lang.json`, `*.dialogue.json` | [Voice library formats](https://github.com/weakpixel/voice/blob/main/doc/guide.md) |

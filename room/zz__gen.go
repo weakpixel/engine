@@ -14,7 +14,7 @@ var (
 )
 
 func init() {
-	s0 := god.MustParseSchema(`{"type":"object","properties":{"Action":{"type":"string"},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Spawn":{"type":"string"},"Target":{"type":"string"},"Transition":{"type":"string"},"Trigger":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"OnEnter"},{"value":1,"name":"OnAction"}]}},"x-order":["Target","Spawn","Size","Trigger","Action","Transition"]}`)
+	s0 := god.MustParseSchema(`{"type":"object","properties":{"Action":{"type":"string"},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Spawn":{"type":"string"},"Target":{"type":"string"},"Transition":{"type":"string"},"Trigger":{"type":"integer","format":"int32","minimum":0,"maximum":255,"x-enum":[{"value":0,"name":"OnEnter"},{"value":1,"name":"OnAction"}]},"World":{"type":"string"}},"x-order":["Target","World","Spawn","Size","Trigger","Action","Transition"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "RoomExit",

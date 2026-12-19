@@ -113,8 +113,27 @@ func TestPrefabStage(t *testing.T) {
 	}
 }
 
+// TestWorldStage: the world stage runs Game.Setup like the level stage but
+// loads no backdrop: a world's rooms spawn their own maps.
+func TestWorldStage(t *testing.T) {
+	g := newTestGame()
+	g.Backdrop = func(*game.Engine, string) func() {
+		t.Error("the world stage loaded a backdrop")
+		return nil
+	}
+	c := &connector{}
+	e, _, err := Build(g.Game, Page{Stage: StageWorld, Path: "a/forest.world.json", Connect: c.connect})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	if g.setup != 1 {
+		t.Errorf("setup %d calls, want 1", g.setup)
+	}
+}
+
 func TestUnknownStage(t *testing.T) {
-	if _, _, err := Build(newTestGame().Game, Page{Stage: "world"}); err == nil {
+	if _, _, err := Build(newTestGame().Game, Page{Stage: "bogus"}); err == nil {
 		t.Error("an unknown stage was accepted")
 	}
 }
