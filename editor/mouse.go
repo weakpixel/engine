@@ -176,12 +176,17 @@ func (s *Session) press(cur, world gfx.Vec2) {
 
 // beginMove starts moving the objects ids (that have a Transform), grabbed
 // at the world position grab by the object first, along the axes of the
-// mask (1 moves, 0 holds that axis).
+// mask (1 moves, 0 holds that axis). The root of a prefab stage is never
+// moved; with nothing else to move the drag does nothing.
 func (s *Session) beginMove(grab, axes gfx.Vec2, first string, ids []string) {
 	ms := &s.mouse
 	ms.mode, ms.grab, ms.axes, ms.moved = dragMove, grab, axes, false
 	ms.items = ms.items[:0]
-	all := append([]string{first}, ids...)
+	// The anchored root of a stage stays where it is. It is also left out of
+	// the ancestor test below, so the objects attached to it move
+	// themselves and report their Local; with the root grabbed, the first
+	// object left leads the drag.
+	all := slices.DeleteFunc(append([]string{first}, ids...), s.anchored)
 	for _, id := range all {
 		// An object whose ancestor moves too follows it.
 		if s.hasAncestorIn(id, all) {

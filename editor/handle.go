@@ -103,7 +103,8 @@ func scaleBox(o gfx.Vec2, px float32) gfx.Vec2 {
 }
 
 // pickGizmo returns the gizmo of the single selected object under the
-// window pixel p, and false when p is on none. The rotate knob wins over the
+// window pixel p, and false when p is on none. The root of a prefab stage has
+// no move arrows ([Session.anchored]). The rotate knob wins over the
 // scale box, which wins over the move arrows (a motion's knob wins over all); the X arrow wins over the Y
 // arrow where both are in reach (at the origin).
 func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
@@ -124,6 +125,9 @@ func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 	if b := p.Sub(scaleBox(o, px)); xmath.Abs(b.X) <= reach && xmath.Abs(b.Y) <= reach {
 		return gizmoScale, true
 	}
+	if s.anchored(s.selection[0]) {
+		return 0, false // the root of a stage does not move
+	}
 	dx := xmath.SegmentDist(p, o, o.Add(gfx.Vec2{X: handleLen * px}))
 	dy := xmath.SegmentDist(p, o, o.Add(gfx.Vec2{Y: handleLen * px}))
 	switch {
@@ -135,7 +139,8 @@ func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 	return 0, false
 }
 
-// drawHandle draws the gizmos of the selected object at a fixed size on
+// drawHandle draws the gizmos of the selected object (the root of a prefab
+// stage gets no move arrows, see [Session.anchored]) at a fixed size on
 // screen (gizmo pixels, see [Session.gizmoPx]): the move arrows (a red one to the right for X, a green one down for
 // Y), a ring with the rotate knob at the object's rotation, and the scale
 // box on the diagonal.
@@ -146,10 +151,12 @@ func (s *Session) drawHandle(screen ebiten.FinalScreen) {
 	}
 	px := s.gizmoPx()
 	length, thick, head := handleLen*px, handleThickness*px, arrowHead*px
-	s.fillRect(screen, o.X, o.Y-thick/2, length, thick, handleXColor)
-	s.fillRect(screen, o.X+length-head/2, o.Y-head/2, head, head, handleXColor)
-	s.fillRect(screen, o.X-thick/2, o.Y, thick, length, handleYColor)
-	s.fillRect(screen, o.X-head/2, o.Y+length-head/2, head, head, handleYColor)
+	if !s.anchored(s.selection[0]) {
+		s.fillRect(screen, o.X, o.Y-thick/2, length, thick, handleXColor)
+		s.fillRect(screen, o.X+length-head/2, o.Y-head/2, head, head, handleXColor)
+		s.fillRect(screen, o.X-thick/2, o.Y, thick, length, handleYColor)
+		s.fillRect(screen, o.X-head/2, o.Y+length-head/2, head, head, handleYColor)
+	}
 	radius, dot := rotateRadius*px, 2*px
 	for i := range ringDots {
 		a := float64(i) * 2 * math.Pi / ringDots
