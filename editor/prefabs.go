@@ -47,6 +47,10 @@ func (s *Session) expand(docs []docObject) ([]docObject, error) {
 			errs = append(errs, fmt.Errorf("objects[%d] (%s): prefab %q: %w", i, d.ID, d.Prefab, err))
 			continue
 		}
+		if err := s.CheckNesting(p); err != nil {
+			errs = append(errs, fmt.Errorf("objects[%d] (%s): %w", i, d.ID, err))
+			continue
+		}
 		objs, err := p.ExpandInstance(god.PrefabEntry{ID: d.ID, Components: d.Components, Children: d.Children})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("objects[%d] (%s): %w", i, d.ID, err))

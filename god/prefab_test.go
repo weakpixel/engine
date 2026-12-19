@@ -552,3 +552,29 @@ func TestPrefabFreeComponents(t *testing.T) {
 		t.Fatalf("bad extra component: %v", err)
 	}
 }
+
+func TestPrefabDependsOn(t *testing.T) {
+	_, m, _ := prefabWorld(t)
+	// captain is a variant of archer, itself a variant of goblin.
+	if err := m.Add("captain", []byte(`{"objects":[{"prefab":"archer"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		prefab, key string
+		want        bool
+	}{
+		{"archer", "goblin", true},
+		{"captain", "archer", true},
+		{"captain", "goblin", true},
+		{"goblin", "archer", false},
+		{"goblin", "goblin", false},
+		{"captain", "nope", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.prefab+" on "+tt.key, func(t *testing.T) {
+			if got := m[tt.prefab].DependsOn(tt.key); got != tt.want {
+				t.Errorf("DependsOn = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

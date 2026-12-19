@@ -37,6 +37,9 @@ func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) 
 		return nil, err
 	}
 	p := b.Engine().Stores().Prefabs().Get(h).Types()
+	if err := b.CheckNesting(p); err != nil {
+		return nil, err
+	}
 	patches := map[string]json.RawMessage{}
 	if _, ok := p.Component(editor.TransformKey); ok {
 		at, err := json.Marshal(gfx.Vec2{X: pos.X, Y: pos.Y})

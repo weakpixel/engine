@@ -383,6 +383,13 @@ func (p *Prefab) ID() string { return p.parts[0].id }
 // Base returns the key of the prefab this one is a variant of, or "".
 func (p *Prefab) Base() string { return p.base }
 
+// DependsOn reports whether the prefab is built from the prefab key: its
+// base, a prefab it nests, or, transitively, one of theirs. A prefab does
+// not depend on itself. Tools use it to refuse an instance that would make
+// a cycle before the file is saved (a parse reports one as `prefab
+// cycle`). Cost: O(dependencies).
+func (p *Prefab) DependsOn(key string) bool { return slices.Contains(p.deps, key) }
+
 // Parts returns the ids of the prefab's objects in spawn order, the root
 // first: the order of the entities [BoundPrefab.SpawnAll] returns. A
 // part of a nested prefab is `<instance id>/<part id>`. The ids of a
