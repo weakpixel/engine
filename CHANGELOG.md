@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.7](https://github.com/weakpixel/engine/compare/v0.0.6...v0.0.7) (2026-12-19)
+
+
+### Features
+
+* Weakpixel World format ([#90](https://github.com/weakpixel/engine/issues/90)) ([2d80e20](https://github.com/weakpixel/engine/commit/2d80e20b7f5db33ea4374adb8d9ec731c025f08d))
+
 ## [0.0.6](https://github.com/weakpixel/engine/compare/v0.0.5...v0.0.6) (2026-12-19)
 
 
