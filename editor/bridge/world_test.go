@@ -14,6 +14,7 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
@@ -248,7 +249,7 @@ func TestWorldRoomResize(t *testing.T) {
 	f.recv(textMsg("document", "", old))
 	settleWorld(t, f)
 	f.b.event(editor.RoomResize{Room: "start", Position: gfx.Vec2{X: -80, Y: 32}, Size: gfx.Vec2{X: 80, Y: 32},
-		Layers: []editor.LayerShift{{Layer: "ground", CellOrigin: image.Pt(2, 0), Offset: gfx.Vec2{X: 4}}},
+		Layers: []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 2}, Offset: worldfile.Vec{X: 4}}},
 		Edits:  []editor.Edit{{ID: "hero", Component: "Transform", JSON: json.RawMessage(`{"Pos":{"X":26,"Y":4}}`), Override: true}}})
 	got := f.host.take("roomResize")
 	want := `[{"edits":[{"component":"Transform","id":"hero","json":{"Pos":{"X":26,"Y":4}},"override":true}],` +
@@ -273,29 +274,34 @@ func TestWorldRoomResize(t *testing.T) {
 	}
 }
 
-// TestWorldObjectLayer: SetObjectLayer sends "objectLayer"; the echo moves
-// the object into the new band.
+// TestWorldObjectLayer: a host that puts an object on another layer
+// (worldedit.SetObjectLayer) sends the new text as a document; the object
+// moves into the new band, and the old text moves it back. No message goes
+// out: the layer is a panel edit.
 func TestWorldObjectLayer(t *testing.T) {
 	f := worldFixture(t, "w.world.json#start")
-	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`, worldRecord("hero", "actors", 0, 0))))
-	if err := f.b.SetObjectLayer("hero", "nope"); err == nil {
-		t.Error("an unknown layer was accepted")
-	}
-	if err := f.b.SetObjectLayer("hero", "fx"); err != nil {
+	old := bridgeWorld(`{"x":0,"y":0}`, worldRecord("hero", "actors", 0, 0))
+	f.recv(textMsg("document", "", old))
+	en, _ := f.b.Entity("hero")
+	f.host.sent = nil
+	next, err := worldedit.SetObjectLayer([]byte(old), "start", "hero", "fx")
+	if err != nil {
 		t.Fatal(err)
 	}
-	ol := f.host.take("objectLayer")
-	if len(ol) != 1 || ol[0]["room"] != "start" || ol[0]["id"] != "hero" || ol[0]["layer"] != "fx" {
-		t.Fatalf("objectLayer %v", ol)
-	}
-	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`, worldRecord("hero", "fx", 0, 0))))
-	en, _ := f.b.Entity("hero")
+	f.recv(textMsg("document", "", string(next)))
+	en, _ = f.b.Entity("hero")
 	if l := spriteLayerOf(f, en); l != 200 {
-		t.Errorf("hero layer %d after the echo, want fx + 0", l)
+		t.Errorf("hero layer %d after the change, want fx + 0", l)
 	}
-	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`, worldRecord("hero", "actors", 0, 0)))) // undo
+	f.recv(textMsg("document", "", old)) // undo
+	en, _ = f.b.Entity("hero")
 	if l := spriteLayerOf(f, en); l != 100 {
 		t.Errorf("hero layer %d after undo, want actors + 0", l)
+	}
+	for _, m := range f.host.sent {
+		if editTypes[m["type"].(string)] {
+			t.Errorf("sent %v", m)
+		}
 	}
 }
 

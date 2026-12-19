@@ -33,6 +33,8 @@ The session spawns its maps with `NoDocuments` and the open room's objects itsel
 `Apply` decodes the world's header and the open room (`worldfile.DecodeRoom`) and diffs that room's objects as a level's.
 A change to another room reloads only that room's map, so the cost of an edit does not grow with the world.
 A map whose layer structure is unchanged (only tiles or the position changed) reloads in place or moves; another change spawns it again.
+A change to the world's layer list (an id, the order, a `ySort` or an `effect`) spawns every map again, because a map keeps the bands and effects it was spawned with, and the engine installs the world's layers again when the loaded world is a newer version.
+Layer edits are panel edits: the host changes the text with `worldmap/worldedit` and the game only applies it ([editor-edits.md](editor-edits.md)).
 A room spawned from new text waits until its map was reloaded from that text, so its map and objects never come from two versions.
 
 **Bands are resolved on apply.**

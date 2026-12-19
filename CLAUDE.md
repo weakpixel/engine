@@ -73,6 +73,7 @@ While iterating, run only the tests of the packages you changed, with long outpu
 - Every exported identifier has a doc comment with its contract (preconditions, ownership, pointer validity, cost) and its panics. Comments explain why. Explain performance tricks inline so nobody "simplifies" them away.
 - Collect all validation errors (`errors.Join`, generator diags with `file:line:col`).
 - File names are kebab-case (`component-registry_test.go`). Tests use the standard `testing` package, table-driven with `t.Run`, and `mustPanic(t, want, f)` (see [god/component-registry_test.go](god/component-registry_test.go)).
+- **Editor edits:** an edit that starts in the viewport is a protocol message from the game, and one that starts in a panel, menu or tool is a direct text edit by the host. Either way, the text change is a standard-library-only engine function that hosts call (`worldmap/worldedit`, `editor/bridge/hostedit`). Use skill `editor-edits` before adding an edit or a protocol message.
 - Modern Go: `iter.Seq2`, range-over-func, `for i := range n`, `reflect.TypeFor[T]()`, `slices`, `maps`. Generated code stays thin and calls tested hand-written helpers.
 
 ## Skills
@@ -83,3 +84,4 @@ While iterating, run only the tests of the packages you changed, with long outpu
 | `engine-status` | Checking what is built, partial or not started, or what to do next |
 | `game-object-gen` | `wpix gen`, its template or tests, `testdata/gametypes`, `extmod`, GOD JSON, `god` |
 | `doc-writer` | Any documentation change (runs on Haiku) |
+| `editor-edits` | Adding an editor edit or a protocol message: protocol or text edit, and where the text change lives |

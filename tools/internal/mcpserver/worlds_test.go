@@ -113,3 +113,80 @@ func TestWorldEditTools(t *testing.T) {
 		t.Error("remove_object left the attic's object")
 	}
 }
+
+func worldLayerIDs(t *testing.T, text string) []string {
+	t.Helper()
+	f, err := worldfile.Decode([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, l := range f.Layers {
+		ids = append(ids, l.ID)
+	}
+	return ids
+}
+
+// TestWorldLayerTools: each layer tool writes through worldedit, a wrong
+// expect refuses, and an invalid request writes nothing.
+func TestWorldLayerTools(t *testing.T) {
+	_, read, call, fail := worldServer(t)
+	const path = `"path":"w/w.world.json"`
+
+	call("add_world_layer", `{`+path+`,"id":"fx","name":"Effects","ySort":true,"effect":{"blend":"additive"}}`)
+	f, _ := worldfile.Decode([]byte(read()))
+	if ids := worldLayerIDs(t, read()); strings.Join(ids, ",") != "back,main,fx" || f.Layers[2].Name != "Effects" || !f.Layers[2].YSort || f.Layers[2].Effect == nil || f.Layers[2].Effect.Blend != "additive" {
+		t.Errorf("add: layers %v %+v", ids, f.Layers[2])
+	}
+	call("add_world_layer", `{`+path+`,"id":"sky","index":0}`)
+	if ids := worldLayerIDs(t, read()); strings.Join(ids, ",") != "sky,back,main,fx" {
+		t.Errorf("add at 0: %v", ids)
+	}
+
+	call("move_world_layer", `{`+path+`,"id":"sky","index":3}`)
+	if ids := worldLayerIDs(t, read()); strings.Join(ids, ",") != "back,main,fx,sky" {
+		t.Errorf("move: %v", ids)
+	}
+
+	// Omitted fields keep their value; null removes the effect.
+	call("set_world_layer", `{`+path+`,"id":"fx","ySort":false}`)
+	f, _ = worldfile.Decode([]byte(read()))
+	if l := f.Layers[2]; l.YSort || l.Name != "Effects" || l.Effect == nil {
+		t.Errorf("set: %+v", l)
+	}
+	call("set_world_layer", `{`+path+`,"id":"fx","effect":null,"name":""}`)
+	f, _ = worldfile.Decode([]byte(read()))
+	if l := f.Layers[2]; l.Effect != nil || l.Name != "" {
+		t.Errorf("set null: %+v", l)
+	}
+
+	// Rename rewrites the references, delete reports what it removed.
+	call("rename_world_layer", `{`+path+`,"id":"main","newId":"actors"}`)
+	text := read()
+	if objs := hallObjects(t, text); objs[0].Layer != "actors" || !strings.Contains(text, `"defaultLayer":"actors"`) {
+		t.Errorf("rename: %s", text)
+	}
+	out := call("delete_world_layer", `{`+path+`,"id":"actors"}`)
+	removed := out["removed"].([]any)
+	if len(removed) != 1 || removed[0].(map[string]any)["room"] != "hall" || removed[0].(map[string]any)["objects"].([]any)[0] != "c" {
+		t.Errorf("removed %v", out["removed"])
+	}
+	text = read()
+	if objs := hallObjects(t, text); len(objs) != 0 || strings.Contains(text, "defaultLayer") || !strings.Contains(text, editAttic) {
+		t.Errorf("delete: %s", text)
+	}
+
+	// Refusals write nothing.
+	before := read()
+	mustContain(t, fail("add_world_layer", `{`+path+`,"id":"back"}`), "already has a layer")
+	mustContain(t, fail("delete_world_layer", `{`+path+`,"id":"nope"}`), "no layer")
+	mustContain(t, fail("rename_world_layer", `{`+path+`,"id":"back","newId":"sky"}`), "already has")
+	mustContain(t, fail("move_world_layer", `{`+path+`,"id":"back"}`), "index")
+	mustContain(t, fail("move_world_layer", `{`+path+`,"id":"back","index":9}`), "out of range")
+	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"back","effect":{"blend":"bogus"}}`), "unknown blend")
+	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"back","ySort":true,"expect":"0000"}`), "changed since")
+	mustContain(t, fail("add_world_layer", `{"path":"w/other.level.json","id":"x"}`), "other.level.json")
+	if read() != before {
+		t.Error("a refused edit changed the file")
+	}
+}

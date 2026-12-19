@@ -552,7 +552,7 @@ func (b *Bridge) event(ev editor.Event) {
 		msg := roomResizeMsg{Type: "roomResize", Room: ev.Room, Position: vec{ev.Position.X, ev.Position.Y}, Size: vec{ev.Size.X, ev.Size.Y},
 			Layers: make([]layerShift, len(ev.Layers)), Edits: make([]resizeEdit, len(ev.Edits))}
 		for i, l := range ev.Layers {
-			msg.Layers[i] = layerShift{Layer: l.Layer, CellOrigin: vecInt{l.CellOrigin.X, l.CellOrigin.Y}, Offset: vec{l.Offset.X, l.Offset.Y}}
+			msg.Layers[i] = layerShift{Layer: l.Layer, CellOrigin: vecInt{l.CellOrigin.X, l.CellOrigin.Y}, Offset: vec{float32(l.Offset.X), float32(l.Offset.Y)}}
 		}
 		for i, e := range ev.Edits {
 			msg.Edits[i] = resizeEdit{ID: e.ID, Component: e.Component, JSON: e.JSON, Override: e.Override}
@@ -569,8 +569,6 @@ func (b *Bridge) event(ev editor.Event) {
 	case editor.TileLayerResize:
 		b.send(tileLayerResizeMsg{Type: "tileLayerResize", Room: ev.Room, Layer: ev.Layer,
 			CellOrigin: vecInt{ev.CellOrigin.X, ev.CellOrigin.Y}, Width: ev.Width, Height: ev.Height, Tiles: ev.Tiles})
-	case editor.ObjectLayer:
-		b.send(objectLayerMsg{Type: "objectLayer", Room: ev.Room, ID: ev.ID, Layer: ev.Layer})
 	case editor.Camera:
 		b.send(cameraMsg{Type: "camera", X: ev.X, Y: ev.Y, Zoom: ev.Zoom})
 	case editor.Mode:

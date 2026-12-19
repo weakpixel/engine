@@ -15,7 +15,8 @@ import (
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // worldObject is a room record: a visual at room-local (x, y) with sprite
@@ -918,38 +919,30 @@ func TestRoomResizeShiftLayers(t *testing.T) {
 	// The left edge at -64 goes to -85, which rounds to the grid's -84:
 	// d = -20, two whole tiles of 8 and 4 left over.
 	ev := resizeLeft(t, f, -85)
-	want := []LayerShift{
-		{Layer: "sky", Offset: gfx.Vec2{X: 20}},
-		{Layer: "ground", CellOrigin: image.Pt(2, 0), Offset: gfx.Vec2{X: 4}},
+	want := []worldedit.LayerShift{
+		{Layer: "sky", Offset: worldfile.Vec{X: 20}},
+		{Layer: "ground", CellOrigin: worldfile.Point{X: 2}, Offset: worldfile.Vec{X: 4}},
 	}
 	if !reflect.DeepEqual(ev.Layers, want) {
 		t.Errorf("layers %+v\nwant   %+v", ev.Layers, want)
 	}
 }
 
-// writeResize applies the shifts of ev to the world text the way a host
-// writes them with jsonedit: the room's position and size, its layers' cell
-// origins and offsets, and its objects' Transform.
-func writeResize(t *testing.T, text string, room int, objects map[string]int, ev RoomResize) string {
+// writeResize applies the resize event to the world text with the engine's
+// host-side function, as a host does.
+func writeResize(t *testing.T, text string, ev RoomResize) string {
 	t.Helper()
-	b := []byte(text)
-	set := func(v string, path ...any) {
-		t.Helper()
-		var err error
-		if b, err = jsonedit.Set(b, []byte(v), path...); err != nil {
-			t.Fatalf("set %v: %v", path, err)
-		}
+	edits := make([]worldedit.ObjectEdit, len(ev.Edits))
+	for i, e := range ev.Edits {
+		edits[i] = worldedit.ObjectEdit(e)
 	}
-	set(fmt.Sprintf(`{"x":%g,"y":%g}`, ev.Position.X, ev.Position.Y), "rooms", room, "position")
-	set(fmt.Sprintf(`{"x":%g,"y":%g}`, ev.Size.X, ev.Size.Y), "rooms", room, "size")
-	for i, l := range ev.Layers {
-		set(fmt.Sprintf(`{"x":%d,"y":%d}`, l.CellOrigin.X, l.CellOrigin.Y), "rooms", room, "mapLayers", i, "cellOrigin")
-		set(fmt.Sprintf(`{"x":%g,"y":%g}`, l.Offset.X, l.Offset.Y), "rooms", room, "mapLayers", i, "offset")
+	next, err := worldedit.ResizeRoom([]byte(text), ev.Room,
+		worldfile.Vec{X: float64(ev.Position.X), Y: float64(ev.Position.Y)},
+		worldfile.Vec{X: float64(ev.Size.X), Y: float64(ev.Size.Y)}, ev.Layers, edits)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, e := range ev.Edits {
-		set(string(e.JSON), "rooms", room, "objects", objects[e.ID], "components", e.Component)
-	}
-	return string(b)
+	return string(next)
 }
 
 // groundCorner is the world position of the top-left cell of start's
@@ -970,19 +963,19 @@ func groundCorner(t *testing.T, f *fixture) gfx.Vec2 {
 // object and the tiles where they were in the world, and applies to the
 // overview without losing the room.
 func TestRoomResizeEcho(t *testing.T) {
-	objects := map[string]int{"hero": 0, "rock": 1, "kid": 2, "crate": 3, "crate2": 4}
+	objects := []string{"hero", "rock", "kid", "crate", "crate2"}
 	prefabs := map[string]string{"crate.prefab.json": doc(visual("crate", 30, 12, 1))}
 	var text string
 	f := shiftFixture(t, func(s string) string { text = s; return s })
 	was := map[string]gfx.Vec2{}
 	room := worldFixtureFiles(t, "w.world.json#start", text, prefabs)
-	for id := range objects {
+	for _, id := range objects {
 		was[id] = room.pos(id)
 	}
 	tiles := groundCorner(t, f)
 
 	ev := resizeLeft(t, f, -80)
-	next := writeResize(t, text, 0, objects, ev)
+	next := writeResize(t, text, ev)
 	f.apply(next)
 	f.settleRooms()
 	if r := f.s.Rooms()[0]; r.Position != (gfx.Vec2{X: -80, Y: 32}) || r.Size != (gfx.Vec2{X: 80, Y: 32}) {
@@ -1004,4 +997,104 @@ func TestRoomResizeEcho(t *testing.T) {
 	if got, want := after.pos("kid").Sub(after.pos("hero")), was["kid"].Sub(was["hero"]); got != want {
 		t.Errorf("kid is %v from hero, was %v", got, want)
 	}
+}
+
+// mapRenderLayer is the render layer of the map layer entity of the tile
+// layer that is w by h cells (the fixture's "ground" is 2 by 1, loft's
+// "floor" 1 by 1).
+func mapRenderLayer(t *testing.T, f *fixture, w, h int) int16 {
+	t.Helper()
+	for _, r := range f.s.mapLayerRefs() {
+		if l := r.m.Layers[r.tl.Index]; l.W == w && l.H == h {
+			return r.tl.Layer
+		}
+	}
+	t.Fatalf("no %dx%d tile layer", w, h)
+	return 0
+}
+
+// TestWorldLayerEdits: the text a host makes with worldedit applies without
+// reopening: a moved layer moves its map layers to the new band, a ySort
+// change reaches the render layers, a rename keeps objects in place with no
+// warnings, and a delete removes the objects on the layer and drops them
+// from the selection.
+func TestWorldLayerEdits(t *testing.T) {
+	text := worldText(startAt, "[0]", worldObject("hero", "actors", 10, 0, 2), worldObject("rock", "back", 0, 8, 0))
+
+	t.Run("move in the overview", func(t *testing.T) {
+		f := worldFixture(t, "w.world.json", text)
+		if g, fl := mapRenderLayer(t, f, 2, 1), mapRenderLayer(t, f, 1, 1); g != 0 || fl != 100 {
+			t.Fatalf("ground %d, floor %d", g, fl)
+		}
+		next, err := worldedit.MoveLayer([]byte(text), "back", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.apply(string(next))
+		f.settleRooms()
+		if g, fl := mapRenderLayer(t, f, 2, 1), mapRenderLayer(t, f, 1, 1); g != 100 || fl != 0 {
+			t.Errorf("after the move ground %d, floor %d, want 100 and 0", g, fl)
+		}
+	})
+
+	t.Run("ySort", func(t *testing.T) {
+		f := worldFixture(t, "w.world.json", text)
+		if f.e.Layers().Options(mapRenderLayer(t, f, 2, 1)).YSort {
+			t.Fatal("back is Y-sorted before the edit")
+		}
+		next, err := worldedit.SetLayer([]byte(text), worldfile.Layer{ID: "back", YSort: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.apply(string(next))
+		f.settleRooms()
+		if !f.e.Layers().Options(mapRenderLayer(t, f, 2, 1)).YSort {
+			t.Error("back is not Y-sorted after the edit")
+		}
+		f.apply(text) // undo
+		f.settleRooms()
+		if f.e.Layers().Options(mapRenderLayer(t, f, 2, 1)).YSort {
+			t.Error("back is still Y-sorted after the undo")
+		}
+	})
+
+	t.Run("rename in a room", func(t *testing.T) {
+		f := worldFixture(t, "w.world.json#start", text)
+		before := f.pos("hero")
+		next, err := worldedit.RenameLayer([]byte(text), "actors", "mobs")
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.apply(string(next))
+		f.settleRooms()
+		if got := f.s.IDs(); !reflect.DeepEqual(got, []string{"hero", "rock"}) {
+			t.Errorf("objects %v", got)
+		}
+		if got := f.pos("hero"); got != before {
+			t.Errorf("hero at %v, was at %v", got, before)
+		}
+		if w := f.s.Warnings(); len(w) != 0 {
+			t.Errorf("warnings %v", w)
+		}
+		if got := f.s.WorldLayers(); got.ID(1) != "mobs" {
+			t.Errorf("layers %v", got.ID(1))
+		}
+	})
+
+	t.Run("delete in a room", func(t *testing.T) {
+		f := worldFixture(t, "w.world.json#start", text)
+		f.s.Select("hero", "rock")
+		next, _, err := worldedit.DeleteLayer([]byte(text), "actors")
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.apply(string(next))
+		f.settleRooms()
+		if got := f.s.IDs(); !reflect.DeepEqual(got, []string{"rock"}) {
+			t.Errorf("objects %v", got)
+		}
+		if got := f.s.Selected(); !reflect.DeepEqual(got, []string{"rock"}) {
+			t.Errorf("selection %v", got)
+		}
+	})
 }

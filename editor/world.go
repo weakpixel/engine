@@ -84,6 +84,10 @@ type worldView struct {
 	// maps are the spawned room maps by room id: every room in the
 	// overview, the open room in the room view.
 	maps map[string]*roomMap
+	// layerSig is the layer list of the text the maps were last synced with
+	// (ids, order, ySort, effects): a change spawns every map again, since
+	// a map keeps the bands and effects it was spawned with.
+	layerSig string
 	// mapLayers are the open room's map layers and tilesets the world's
 	// tileset ids, for tile painting (tile-paint.go).
 	mapLayers []worldfile.MapLayer
@@ -173,34 +177,6 @@ func (s *Session) DocumentPos(p gfx.Vec2) gfx.Vec2 {
 		return p
 	}
 	return p.Sub(s.world.pos)
-}
-
-// ObjectLayer reports that an object of the open room moves to another
-// world layer: the shell writes Layer to the record's "layer".
-type ObjectLayer struct {
-	Room, ID, Layer string
-}
-
-func (ObjectLayer) event() {}
-
-// SetObjectLayer moves the object id (a record of the open room, not a
-// part of an instance) to the world layer layer by emitting [ObjectLayer];
-// the shell's new document applies it. It returns an error outside a room
-// view, for an unknown object and for a layer the world does not have.
-func (s *Session) SetObjectLayer(id, layer string) error {
-	v := s.world
-	if v == nil || v.room == "" {
-		return fmt.Errorf("editor: SetObjectLayer: no room is open")
-	}
-	o := s.objs[id]
-	if o == nil || o.part != "" {
-		return fmt.Errorf("editor: SetObjectLayer: no object %q in room %s", id, v.room)
-	}
-	if _, ok := v.table.Index(layer); !ok {
-		return fmt.Errorf("editor: SetObjectLayer: the world has no layer %q", layer)
-	}
-	s.emit(ObjectLayer{Room: v.room, ID: id, Layer: layer})
-	return nil
 }
 
 // WorldLayers returns the layer table of the open world (the zero table when
@@ -473,6 +449,11 @@ func sameTable(a, b worldmap.LayerTable) bool {
 // whose shape (anything but its tiles) changed is spawned again, and one
 // whose tiles changed reloads in place through SetWorldData.
 func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
+	sig, err := json.Marshal(f.Layers)
+	if err != nil {
+		return fmt.Errorf("editor: layers: %w", err)
+	}
+	layersChanged := string(sig) != w.layerSig
 	want := map[string]bool{}
 	for _, ref := range f.Rooms {
 		if w.room != "" && ref.ID != w.room {
@@ -480,7 +461,7 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 		}
 		want[ref.ID] = true
 		m := w.maps[ref.ID]
-		if m != nil && bytes.Equal(m.raw, ref.Raw) {
+		if m != nil && !layersChanged && bytes.Equal(m.raw, ref.Raw) {
 			continue
 		}
 		shape, err := roomShape(ref.Raw)
@@ -490,7 +471,7 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 		pos := vec(ref.Position)
 		// The overview moves a map whose room only moved; the room view
 		// spawns it again, so that its collision moves too.
-		if m != nil && m.shape == shape && (m.pos == pos || w.room == "") {
+		if m != nil && !layersChanged && m.shape == shape && (m.pos == pos || w.room == "") {
 			m.raw = slices0(ref.Raw)
 			s.moveMap(m, pos)
 			continue
@@ -511,6 +492,7 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 			delete(w.maps, id)
 		}
 	}
+	w.layerSig = string(sig)
 	return nil
 }
 

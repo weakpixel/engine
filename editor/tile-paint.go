@@ -12,6 +12,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
@@ -73,10 +74,9 @@ type Brush struct {
 
 // TileCell is one changed cell of a [Tiles] event: Index into the layer's
 // "tiles" array and its new value (Tile.Empty for an erased cell).
-type TileCell struct {
-	Index int
-	Tile  worldfile.Tile
-}
+//
+// It is [worldedit.TileCell], which a host writes with [worldedit.SetTiles].
+type TileCell = worldedit.TileCell
 
 // Tiles reports a finished paint stroke inside the layer's rectangle: the
 // shell writes each cell's value at rooms[Room].mapLayers[Layer].tiles[Index].

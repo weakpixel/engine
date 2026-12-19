@@ -2,7 +2,6 @@ package mcpserver
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -10,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
@@ -183,7 +183,8 @@ type objectLayerArgs struct {
 	Layer string `json:"layer"`
 }
 
-// setObjectLayer writes the "layer" of an object of a world room.
+// setObjectLayer writes the "layer" of an object of a world room with
+// worldedit.SetObjectLayer.
 func (t *tools) setObjectLayer(_ context.Context, a objectLayerArgs) (any, error) {
 	if !isWorldKey(a.Path) {
 		return nil, fmt.Errorf("%s is not a world: only the objects of world rooms have a layer", a.Path)
@@ -191,21 +192,43 @@ func (t *tools) setObjectLayer(_ context.Context, a objectLayerArgs) (any, error
 	if a.Layer == "" {
 		return nil, errors.New(`"layer" is required: a layer id of the world`)
 	}
-	_, data, err := t.readWorldFile(a.Path)
+	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		id := a.ID
+		if id == "" && a.Index != nil {
+			// An object is addressed by its id: resolve the index to it.
+			_, r, err := worldfile.DecodeRoom(data, a.Room)
+			if err != nil {
+				return nil, err
+			}
+			if *a.Index < 0 || *a.Index >= len(r.Objects) || r.Objects[*a.Index].ID == "" {
+				return nil, fmt.Errorf("room %s has no object with an id at index %d", a.Room, *a.Index)
+			}
+			id = r.Objects[*a.Index].ID
+		}
+		return worldedit.SetObjectLayer(data, a.Room, id, a.Layer)
+	})
+}
+
+// editWorld runs a whole-world edit (a worldedit function) on the world
+// document path: it checks expect, makes the edit on the text, and writes the
+// result through the offline check, as editDocument does for an object.
+func (t *tools) editWorld(path, expect string, edit func(data []byte) ([]byte, error)) (map[string]any, error) {
+	t.docMu.Lock()
+	defer t.docMu.Unlock()
+	clean, data, err := t.readWorldFile(path)
 	if err != nil {
 		return nil, err
 	}
-	if f, err := worldfile.Decode(data); err == nil {
-		if _, ok := f.LayerIndex(a.Layer); !ok {
-			return nil, fmt.Errorf("%s has no layer %q", a.Path, a.Layer)
-		}
+	if !isWorldKey(clean) {
+		return nil, fmt.Errorf("%s is not a world (*.world.json)", clean)
 	}
-	value, _ := json.Marshal(a.Layer)
-	return t.editDocument(a.key(), a.Expect, func(text []byte, doc *document, _ docInfo) ([]byte, error) {
-		i, _, err := locate(doc, a.objArgs)
-		if err != nil {
-			return nil, err
-		}
-		return jsonedit.Set(text, value, "objects", i, "layer")
-	})
+	if err := checkExpect(clean, expect, data); err != nil {
+		return nil, err
+	}
+	before := t.checkWorld(clean, data)
+	next, err := edit(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", clean, err)
+	}
+	return t.commit(clean, data, next, before)
 }

@@ -5,7 +5,7 @@
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
 // choose, camera, mapLayers, rooms, layers, roomMove, roomCreate,
-// roomResize, roomTool, objectLayer, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
+// roomResize, roomTool, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // mapLayerHidden, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -49,7 +49,7 @@ const (
 	CapGameScript = "game.script"
 	// CapWorldRooms: the build opens native worlds (*.world.json, the
 	// overview, and a room with "#<room>"), sends "rooms", "layers",
-	// "roomMove", "roomCreate", "roomResize", "roomTool", "objectLayer",
+	// "roomMove", "roomCreate", "roomResize", "roomTool",
 	// "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
 	// "room" on "edit", "create" and "field" in a world.
 	CapWorldRooms = "world.rooms"
@@ -412,15 +412,6 @@ type resizeEdit struct {
 	Component string          `json:"component"`
 	JSON      json.RawMessage `json:"json"`
 	Override  bool            `json:"override,omitempty"`
-}
-
-// objectLayerMsg is editor.ObjectLayer: the host writes
-// rooms[Room].objects[ID].layer.
-type objectLayerMsg struct {
-	Type  string `json:"type"` // "objectLayer"
-	Room  string `json:"room"`
-	ID    string `json:"id"`
-	Layer string `json:"layer"`
 }
 
 // tilesMsg is editor.Tiles: Cells are [index, value] pairs, value in the

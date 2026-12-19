@@ -2,7 +2,6 @@ package editor
 
 import (
 	"fmt"
-	"image"
 	"image/color"
 	"slices"
 	"strconv"
@@ -10,6 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/worldmap/worldedit"
 )
 
 // This file is the room tool of a world's overview: what the left button
@@ -213,19 +213,11 @@ type RoomResize struct {
 	// Layers are the map layers whose placement changed so that they keep
 	// their world position when the left or top edge moved, and Edits the
 	// Transforms of the root objects shifted for the same reason.
-	Layers []LayerShift
+	Layers []worldedit.LayerShift
 	Edits  []Edit
 }
 
 func (RoomResize) event() {}
-
-// LayerShift is the new placement of one map layer of a resized room: the
-// shell writes both CellOrigin (tile layers) and Offset.
-type LayerShift struct {
-	Layer      string
-	CellOrigin image.Point
-	Offset     gfx.Vec2
-}
 
 // roomEdgesAt returns the edges of room r the window position p is within
 // reach of (none when it is not near the room).

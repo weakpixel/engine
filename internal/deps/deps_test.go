@@ -106,6 +106,22 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "internal/fieldpath may depend on nothing but the standard library: tween and script both build on it",
 		},
 		{
+			name: "the world text edits use the standard library and the document packages",
+			pkgs: []string{"worldmap/worldedit"},
+			allowed: func(dep string) bool {
+				return dep == root+"worldmap/worldfile" || dep == root+"jsonedit"
+			},
+			reason: "worldmap/worldedit is called by editor hosts and tools without Ebiten: it may import the standard library, worldmap/worldfile and jsonedit only",
+		},
+		{
+			name: "the host side of the world messages uses the text edits only",
+			pkgs: []string{"editor/bridge/hostedit"},
+			allowed: func(dep string) bool {
+				return dep == root+"worldmap/worldfile" || dep == root+"jsonedit" || dep == root+"worldmap/worldedit"
+			},
+			reason: "editor/bridge/hostedit is called by editor hosts: it may import the standard library, worldmap/worldedit, worldmap/worldfile and jsonedit only",
+		},
+		{
 			name:    "the world document reader uses the standard library only",
 			pkgs:    []string{"worldmap/worldfile"},
 			allowed: func(dep string) bool { return false },

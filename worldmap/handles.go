@@ -44,6 +44,11 @@ func (s WorldStore) Lookup(h WorldHandle) (*World, asset.State) {
 	return s.s.Lookup(asset.HandleOf[World](h.Ref))
 }
 
+// Version is 0 until the world is loaded, 1 after the first load, and goes
+// up by one with every reload that replaced it (new text); see
+// [asset.Store.Version].
+func (s WorldStore) Version(h WorldHandle) uint32 { return s.s.Version(asset.HandleOf[World](h.Ref)) }
+
 // Ready reports whether h refers to a loaded world.
 func (s WorldStore) Ready(h WorldHandle) bool { return s.s.Ready(asset.HandleOf[World](h.Ref)) }
 

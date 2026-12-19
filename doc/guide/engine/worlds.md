@@ -209,6 +209,35 @@ over := t.Layer("actors", 10)  // base + 10
 
 `RoomExit.Target` is a room id when the current room is a world room, and a base key otherwise. `RoomExit.World` names another world document; `""` is the current one. The director's `StartWorld(worldKey, roomID, spawn)` enters the first room, `GoTo(roomID, spawn, room.InWorld(worldKey))` changes worlds from code, and the layer tables swap while the screen is covered. See [rooms.md](rooms.md).
 
+## Editing the text
+
+`worldmap/worldedit` changes a world's text for tools and editor hosts. It imports the standard library, `worldmap/worldfile` and `jsonedit` only, so it runs without Ebiten.
+Every function takes the whole world text and returns the whole new text through minimal `jsonedit` splices (indentation, key order and the other rooms keep every byte), or an error and no text.
+It refuses an input that is not a valid world, and the result always validates, so a host makes one undo step of each call. Errors start with `worldedit: `.
+
+| Function | Does |
+| --- | --- |
+| `CreateLayer(doc, layer, index)` | Insert a layer at `index` (0 is the back). The id must be new and not empty, and a world has at most 100 layers |
+| `RenameLayer(doc, id, newID)` | Rename a layer and rewrite every reference: the `layer` of objects and map layers in every room, `editor.defaultLayer` and the key of `editor.layerGrids` |
+| `MoveLayer(doc, id, index)` | Move a layer to `index`; the layers between shift one band, rooms are not touched |
+| `SetLayer(doc, layer)` | Set `name`, `ySort` and `effect` of `layer.ID`; an empty name, false `ySort` and nil `effect` remove the field |
+| `DeleteLayer(doc, id)` | Delete a layer and its content (below); returns what it removed |
+| `SetObjectLayer(doc, room, id, layer)` | Put an object on a layer; `""` removes its layer |
+| `MoveRoom`, `CreateRoom`, `ResizeRoom` | Write a room's position, add an empty room, set a room's rectangle with the `LayerShift`s and `ObjectEdit`s that keep its content in place |
+| `SetTiles`, `ResizeTileLayer` | Write painted cells of a tile layer, or replace its `cellOrigin`, size and `tiles` |
+| `SetObjectComponent`, `SetObjectField`, `AddObject` | Write one component (an override `{}` drops its entry), an asset field, or append an object record |
+
+`DeleteLayer` deletes what is drawn in the layer: in every room its objects and its map layers, with every object that is attached to a removed object through its `Parent` (whatever its layer, because a `Parent` naming a missing object stops the room from loading).
+It also removes `editor.defaultLayer` when it names the layer, and its `editor.layerGrids` entry. Data-only map layers (no `layer`) stay.
+`Removed` lists, per room, the ids of the objects and map layers that went. Other references to a removed object inside components need the component schemas, so they are not found here; `LoadRoom` and the offline checks report them.
+
+```go
+text, removed, err := worldedit.DeleteLayer(text, "clouds")
+text, err = worldedit.RenameLayer(text, "actors", "mobs")
+```
+
+The editor's game sends the room, tile and object edits of the viewport as messages, and `editor/bridge/hostedit` applies each to the text with one of these functions ([editor.md](editor.md#worlds)). Why some edits are messages and others direct text edits is in [editor-edits.md](../../design/editor-edits.md).
+
 ## Errors
 
 A bad document is an error, never a panic. `LoadRoom` collects every problem with `errors.Join` and names each by its JSON path; nothing is silently mapped to a default:

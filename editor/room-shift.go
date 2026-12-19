@@ -9,6 +9,7 @@ import (
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
@@ -109,19 +110,20 @@ func (s *Session) loadRoomPrefabs(id string) {
 // layerShifts returns the new placement of each map layer of room when its
 // corner moved by d: a tile layer moves its cellOrigin by whole cells and puts
 // the remainder in its offset, an image layer moves its offset.
-func (w *worldView) layerShifts(room *worldfile.Room, d gfx.Vec2) []LayerShift {
-	var out []LayerShift
+func (w *worldView) layerShifts(room *worldfile.Room, d gfx.Vec2) []worldedit.LayerShift {
+	var out []worldedit.LayerShift
 	for _, l := range room.MapLayers {
-		sh := LayerShift{Layer: l.ID, CellOrigin: image.Pt(l.CellOrigin.X, l.CellOrigin.Y)}
+		sh := worldedit.LayerShift{Layer: l.ID, CellOrigin: l.CellOrigin}
 		off := vec(l.Offset)
 		rest := d
 		if l.Kind == worldfile.KindTiles {
 			// Whole cells toward zero, so the remainder is less than a cell.
 			k := image.Pt(int(math.Trunc(float64(d.X/w.tileSize.X))), int(math.Trunc(float64(d.Y/w.tileSize.Y))))
-			sh.CellOrigin = sh.CellOrigin.Sub(k)
+			sh.CellOrigin = worldfile.Point{X: sh.CellOrigin.X - k.X, Y: sh.CellOrigin.Y - k.Y}
 			rest = d.Sub(gfx.Vec2{X: float32(k.X) * w.tileSize.X, Y: float32(k.Y) * w.tileSize.Y})
 		}
-		sh.Offset = off.Sub(rest)
+		o := off.Sub(rest)
+		sh.Offset = worldfile.Vec{X: float64(o.X), Y: float64(o.Y)}
 		out = append(out, sh)
 	}
 	return out

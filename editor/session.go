@@ -29,6 +29,7 @@ import (
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/script"
 	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap/worldedit"
 )
 
 // Config configures a [Session].
@@ -77,18 +78,11 @@ type Event interface{ event() }
 // override instead: only the fields that differ from the prefab, ready to
 // replace the instance's "components" entry, or {} when nothing differs
 // (the shell then drops the entry).
-type Edit struct {
-	ID string
-	// Part is set for an object of a multi-object prefab instance that is
-	// not its root: ID is then the id of the instance root, and with
-	// Override JSON is the override of the part, to go to
-	// "children.<Part>" of the instance's entry.
-	Part string
-	// Component is the component key, "Name" or "group.Name" (e.g. [TransformKey]).
-	Component string
-	JSON      []byte
-	Override  bool
-}
+//
+// Edit has the fields of [worldedit.ObjectEdit] (convert with
+// worldedit.ObjectEdit(e)): the text change it asks for is
+// [worldedit.SetObjectComponent], so a host writes it with one call.
+type Edit worldedit.ObjectEdit
 
 // TransformKey is the component key of gfx.Transform, the component the
 // viewport moves objects with and the drop places them by.

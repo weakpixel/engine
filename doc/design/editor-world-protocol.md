@@ -1,6 +1,8 @@
 # Editor protocol: worlds
 
 The messages of the level editor's world stage, behind the capability `world.rooms`.
+A host writes each game → host message below into the text with `hostedit.Apply` (`editor/bridge/hostedit`), which calls one function of `worldmap/worldedit` per message; [editor-edits.md](editor-edits.md) says why.
+Panel edits (a layer, an object's layer) are not messages: the host edits the text with `worldedit` and sends the new `document`.
 The other messages and the rules they share are in [editor-protocol.md](editor-protocol.md); the world stage itself is in [editor-world.md](editor-world.md); the document format is in [worlds.md](../guide/engine/worlds.md).
 
 ## Paths
@@ -28,7 +30,6 @@ A drawn component's `Layer` stays the sublayer offset in the record's band.
 | game → host | `roomCreate` | `room`, `position: {x, y}`, `size: {x, y}` | A create drag ended: append `{id: <room>, position, size, mapLayers: [], objects: []}` to `rooms`, without a `name`. The game draws the rectangle until the next text and spawns the room's empty map from it. |
 | game → host | `roomResize` | `room`, `position`, `size`, `layers: [{layer, cellOrigin: {x, y}, offset: {x, y}}]`, `edits: [{id, component, json, override?}]` | A resize drag ended: write `rooms[<room>].position` and `size`, each layer's `cellOrigin` and `offset` over the map layer of that id, and each edit as an `edit` of that object of the room, all as one change. The shifts keep the content where it is in the world, see [editor-world.md](editor-world.md). `layers` and `edits` are empty for a resize of the right or bottom edge. The echo is counted as applied. |
 | game → host | `roomTool` | `tool` | The room tool went back to `"select"` after a create, so the host's toolbar follows. |
-| game → host | `objectLayer` | `room`, `id`, `layer` | Write `rooms[<room>].objects[<id>].layer` (`Session.SetObjectLayer`). |
 | game → host | `tiles` | `room`, `layer`, `cells: [[index, value], ...]` | A paint stroke ended inside the layer's rectangle: write each `value` at `rooms[<room>].mapLayers[<layer>].tiles[<index>]`. `value` is the document's cell form: `null`, a tile id, or `{id, flip}`. Cells that keep their value are left out. |
 | game → host | `tileLayerResize` | `room`, `layer`, `cellOrigin: {x, y}`, `width`, `height`, `tiles` | A stroke reached past the layer's rectangle: replace those four fields of the layer. The rectangle grows to hold every painted cell; erased cells outside it are dropped. |
 | game → host | `edit`, `create`, `field` | `room` added | The open room: the object is `rooms[<room>].objects[<id>]`, and `create` appends to that room's objects. Outside a world the field is left out. |

@@ -34,6 +34,7 @@ Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the
 - **Packages.** `worldmap/worldfile` decodes and validates with the standard library only, like `anim/animfile` and `tiled`. `worldmap` holds the `World` asset kind, `LayerTable` and `Install`. The name avoids `ecs.World` and `Engine.World()`. `tilemap` imports `worldmap/worldfile` to build room maps, as it imports `tiled`; `worldmap` imports `tilemap`; `game` imports `worldmap`.
 - **Room exits name rooms, not files.** `RoomExit.Target` is a room id inside a world and a base key otherwise; `RoomExit.World` names another world.
 - **Scripts get `room.GoToWorld(world, room, spawn)`;** `room.GoTo` keeps its signature.
+- **Deleting a layer deletes its content.** `worldedit.DeleteLayer` removes the objects and map layers drawn in it, and every object attached to one of them through `Parent`, so that no object keeps a missing parent. The alternatives, moving the content to another layer or leaving it without a layer, would change what the world shows or keep data nobody can see. A rename rewrites every reference instead; the references are the `layer` of objects and map layers, `editor.defaultLayer` and the keys of `editor.layerGrids`.
 - **Document `version` is 0** and changes freely until the first release, like GOD and the editor protocol.
 
 The level editor's world stage is in [editor-world.md](editor-world.md).

@@ -49,7 +49,7 @@ func TestPaintStroke(t *testing.T) {
 	}
 	f.stroke(cell0, cell1, cell0)
 	ev := eventsOf[Tiles](f)
-	want := Tiles{Room: "start", Layer: "ground", Cells: []TileCell{{0, worldfile.Tile{ID: 3}}, {1, worldfile.Tile{ID: 3}}}}
+	want := Tiles{Room: "start", Layer: "ground", Cells: []TileCell{{Index: 0, Tile: worldfile.Tile{ID: 3}}, {Index: 1, Tile: worldfile.Tile{ID: 3}}}}
 	if len(ev) != 1 || ev[0].Room != want.Room || ev[0].Layer != want.Layer || len(ev[0].Cells) != 2 || ev[0].Cells[0] != want.Cells[0] || ev[0].Cells[1] != want.Cells[1] {
 		t.Fatalf("Tiles %+v, want %+v", ev, want)
 	}
@@ -92,7 +92,7 @@ func TestPaintFlipsAndErase(t *testing.T) {
 	}
 	f.stroke(cell1, past) // erasing outside the layer changes nothing
 	ev := eventsOf[Tiles](f)
-	if len(ev) != 1 || len(ev[0].Cells) != 1 || ev[0].Cells[0] != (TileCell{1, worldfile.Tile{Empty: true}}) {
+	if len(ev) != 1 || len(ev[0].Cells) != 1 || ev[0].Cells[0] != (TileCell{Index: 1, Tile: worldfile.Tile{Empty: true}}) {
 		t.Fatalf("erase %+v", ev)
 	}
 	if len(eventsOf[TileLayerResize](f)) != 0 {

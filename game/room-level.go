@@ -62,7 +62,10 @@ type roomLevel struct {
 // Engine.Groups.
 type installedWorld struct {
 	world *worldRef
-	in    *worldmap.Installed
+	// version is the version of the loaded world the layers were installed
+	// from: a reload (new text) installs again.
+	version uint32
+	in      *worldmap.Installed
 }
 
 // LoadRoom loads the room roomID of the native world document worldKey
@@ -397,11 +400,12 @@ func objectName(o *worldfile.Object, i int) string {
 	return fmt.Sprint(i)
 }
 
-// installWorld installs wr's layers unless they are installed already,
-// uninstalling the previous world first. If the new world does not fit (an
+// installWorld installs wr's layers unless they are installed already from
+// this loaded world, uninstalling the previous install first (also when the
+// same world reloaded with other layers). If the new world does not fit (an
 // effect band overlaps a game group), the previous world is put back.
 func (e *Engine) installWorld(wr *worldRef, w *worldmap.World) error {
-	if e.installed != nil && e.installed.world == wr {
+	if e.installed != nil && e.installed.world == wr && e.installed.version == e.Stores().Worlds().Version(wr.world) {
 		return nil
 	}
 	prev := e.installed
@@ -413,12 +417,12 @@ func (e *Engine) installWorld(wr *worldRef, w *worldmap.World) error {
 	if err != nil {
 		if prev != nil {
 			if back, perr := worldmap.Install(e.Stores().Worlds().Get(prev.world.world), e.Layers(), e.Groups()); perr == nil {
-				e.installed = &installedWorld{world: prev.world, in: back}
+				e.installed = &installedWorld{world: prev.world, version: e.Stores().Worlds().Version(prev.world.world), in: back}
 			}
 		}
 		return err
 	}
-	e.installed = &installedWorld{world: wr, in: in}
+	e.installed = &installedWorld{world: wr, version: e.Stores().Worlds().Version(wr.world), in: in}
 	return nil
 }
 

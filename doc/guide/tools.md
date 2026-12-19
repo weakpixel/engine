@@ -340,11 +340,22 @@ In a [native world](engine/worlds.md) (`*.world.json`) every object edit tool al
 | `remove_component` | Remove a component. Required components are refused. On an instance a component of the prefab is removed by writing `null`; one only the instance added is deleted |
 | `set_override`, `revert_override` | Write an override on a prefab instance; remove one (and the objects above it that held only it) so the prefab's value shows again |
 | `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components; the editor's default layer from a Tiled backdrop is not computed here. In a world the record's `layer` is `band`, else the world's `editor.defaultLayer` |
-| `set_object_layer` | Move an object of a world room to another of the world's layers (`path`, `room`, `id` or `index`, `layer`): writes the record's `layer` only |
+| `set_object_layer` | Move an object of a world room to another of the world's layers (`path`, `room`, `id` or `index` of an object that has an id, `layer`): writes the record's `layer` only |
+| `add_world_layer`, `delete_world_layer`, `rename_world_layer`, `move_world_layer`, `set_world_layer` | Edit a world's draw layers (`path`, `id`; see below) |
 | `remove_object` | Delete an object. Refused, with the referrers named, while another object refers to its id |
 | `set_asset_field` | Set an asset field; the key must exist and be a file of the kind the field takes |
 | `create_document` | Create an empty `*.level.json`, or a `*.prefab.json` with one object: a `Transform`, plus the components of `preset` when given. Never overwrites |
 | `write_asset_document` | Replace the whole text of a `*.level.json`, `*.prefab.json`, `*.world.json`, `*.sheet.json`, `*.anim.json` or `*.fx.json` after the engine's own decoder accepts it (a [native world](engine/worlds.md) is validated like the engine loads it, and each room's objects are checked like a level's; an animation definition also needs its sheet to resolve; every `sprite` and `shader` key of a particle effect must name an image or shader in the asset root). Takes `expect` |
+
+The world layer tools change the world as a whole (no `room`) through [`worldmap/worldedit`](engine/worlds.md#editing-the-text), and like every edit tool take `expect` and refuse a result with a new problem:
+
+| Tool | Arguments |
+| --- | --- |
+| `add_world_layer` | `id`, optional `index` (0 is the back, default the front), `name`, `ySort`, `effect` |
+| `delete_world_layer` | `id`. Deletes the layer's objects and map layers in every room, the objects attached to them through `Parent`, and the layer's `editor` entries. The answer's `removed` lists, per room, the object and map layer ids that went |
+| `rename_world_layer` | `id`, `newId`. Rewrites every reference to the layer |
+| `move_world_layer` | `id`, `index` |
+| `set_world_layer` | `id`, and any of `name`, `ySort`, `effect`; what is left out keeps its value, and an empty name, false `ySort` or `null` effect removes the field |
 
 ### The game
 
