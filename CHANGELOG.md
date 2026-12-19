@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.0.5](https://github.com/weakpixel/engine/compare/v0.0.4...v0.0.5) (2026-12-19)
+
+
+### Features
+
+* **editor:** implement prefab cycle detection and validation in the editor ([e594710](https://github.com/weakpixel/engine/commit/e5947102e15426b22676f58e0f75643de0258281))
+
+
+### Bug Fixes
+
+* **editor:** implement parent link validation for documents ([eaf9164](https://github.com/weakpixel/engine/commit/eaf9164f16cad0b41360caf6c6937233a5359ff8))
+* **editor:** implement root handling for prefab stages and update related documentation ([0da99b2](https://github.com/weakpixel/engine/commit/0da99b279de78cbc49bd9fd9651db223c77f57f2))
+
 ## [0.0.4](https://github.com/weakpixel/engine/compare/v0.0.3...v0.0.4) (2026-12-18)
 
 
