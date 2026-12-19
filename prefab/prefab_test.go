@@ -2,6 +2,7 @@ package prefab_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -365,5 +366,29 @@ func TestAbsolutePartSpawnsRelativeToInstance(t *testing.T) {
 	sys.Run(ctx)
 	if got := ecs.GetComp[gfx.Transform](f.world, ents[1]).Pos; got != want {
 		t.Fatalf("absolute part moved with the root to %v, want it to stay at %v", got, want)
+	}
+}
+
+func TestUnattached(t *testing.T) {
+	tests := []struct {
+		name   string
+		ids    []string
+		parent map[string]string
+		want   []string
+	}{
+		{"root alone", []string{"r"}, nil, nil},
+		{"direct", []string{"r", "a"}, map[string]string{"a": "r"}, nil},
+		{"through another part", []string{"r", "a", "b"}, map[string]string{"a": "r", "b": "a"}, nil},
+		{"no parent", []string{"r", "a"}, nil, []string{"a"}},
+		{"empty parent", []string{"r", "a", "b"}, map[string]string{"a": "", "b": "a"}, []string{"a", "b"}},
+		{"cycle without the root", []string{"r", "a", "b"}, map[string]string{"a": "b", "b": "a"}, []string{"a", "b"}},
+		{"attached to itself", []string{"r", "a"}, map[string]string{"a": "a"}, []string{"a"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := prefab.Unattached(tt.ids, tt.parent); !slices.Equal(got, tt.want) {
+				t.Errorf("Unattached = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

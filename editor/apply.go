@@ -55,6 +55,9 @@ func (s *Session) apply(text []byte, force bool) error {
 	if err != nil {
 		return err
 	}
+	if err := s.checkParents(docs); err != nil {
+		return err
+	}
 	w := s.e.World()
 
 	// Which objects need a new entity (a new id, or another prefab or

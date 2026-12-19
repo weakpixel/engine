@@ -45,6 +45,17 @@ Use a session on the game goroutine only. Open it once the engine exists, for ex
 
 The whole document is checked first (JSON shape, ids, no `class` or `group`, every component against its schema, every changed component through `types.DecodeComponent`). On any problem nothing changes and the errors come back joined, each naming the object; a value that does not match its schema reads `objects[0] (a): Transform: $.Pos.X: ...`. Asset keys resolve in the level's asset scope.
 
+### Parent links
+
+`Open` and `Apply` refuse a document whose `Parent` links the World cannot hold, after prefab instances are expanded and before anything is decoded:
+
+| Document | Error |
+| --- | --- |
+| An object attached to itself, directly or through other objects | `objects[1] (a): Parent: object "a" is attached to itself` |
+| In a prefab stage, an object that does not reach the root (the first object) through `Parent` | `objects[1] (a): Parent: object "a" is not attached to the root "r"`; without a `Parent` component: `objects[1] (a): object "a" is not attached to the root "r" (no Parent)` |
+
+The hierarchy stage would panic on a cycle, and it deletes an object whose `Parent` names no live entity (a `null` `Entity`), which would leave nothing to inspect and fix. The prefab stage applies the rule the prefab loader applies ([prefabs with several objects](game-objects.md#prefabs-with-several-objects), `prefab.Unattached`). A level may hold objects without a `Parent`.
+
 ### Prefab instances
 
 An object can be an [instance of a prefab](game-objects.md#prefabs): `{"id", "prefab": "<key>", "components": {overrides}}`. A prefab file's optional top-level `"name"` is accepted and ignored by the session (the extension reads it to list prefabs, file name as fallback); the protocol is unchanged. The session loads the prefab into the level's asset scope (it stays held until the level is unloaded) and compares the **merged** components, the overrides over the prefab's values, so the rules above apply unchanged. Its entity carries `types.PrefabInstance` like a spawned one (`types.PrefabOf`), and an object that becomes an instance, or switches prefab, gets a new entity.

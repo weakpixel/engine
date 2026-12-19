@@ -198,9 +198,28 @@ func checkAttached(p *god.Prefab) error {
 		}
 		parent[id] = c.Entity
 	}
+	if bad := Unattached(ids, parent); len(bad) > 0 {
+		return fmt.Errorf("prefab %q: object %q is not attached to the root (%s)", p.Key(), bad[0], parentComponent)
+	}
+	return nil
+}
+
+// Unattached returns, in order, the objects of ids[1:] that do not reach
+// the root ids[0] through parent, directly or through other objects: the
+// engine's rule for a prefab with several objects. parent maps an object's
+// id to the id its Parent names; an object missing from it has no Parent.
+// A cycle that leaves out the root counts as not attached. It never panics;
+// with fewer than two ids it returns nil. Cost: O(len(ids)²) in the worst
+// case.
+func Unattached(ids []string, parent map[string]string) []string {
+	if len(ids) < 2 {
+		return nil
+	}
 	root := ids[0]
+	var out []string
 	for _, id := range ids[1:] {
 		at := id
+		// A chain longer than len(ids) links repeats an object: a cycle.
 		for range len(ids) {
 			if at == root {
 				break
@@ -208,10 +227,10 @@ func checkAttached(p *god.Prefab) error {
 			at = parent[at]
 		}
 		if at != root {
-			return fmt.Errorf("prefab %q: object %q is not attached to the root (%s)", p.Key(), id, parentComponent)
+			out = append(out, id)
 		}
 	}
-	return nil
+	return out
 }
 
 func (l *loader) Unload(v *Prefab) {

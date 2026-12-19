@@ -19,11 +19,13 @@ const glowGOD = `{"version":0,"components":[{"group":"host","name":"Glow","schem
 "properties":{"Level":{"type":"number","format":"float"}},"required":["Level"]}}]}`
 
 // moverDoc is a prefab of two objects: m moves 60 units right in half a
-// second, g tweens host.Glow.Level from 0 to 10 in half a second.
+// second, g, attached to m, tweens host.Glow.Level from 0 to 10 in half a
+// second.
 const moverDoc = `{"objects":[
 {"id":"m","components":{"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
  "TweenMotion":{"Value":{"X":60,"Y":0},"Relative":true,"Seconds":0.5,"Ease":0,"Loop":1}}},
 {"id":"g","components":{"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
+ "Parent":{"Entity":"m"},
  "host.Glow":{"Level":0},
  "TweenMotion":{"Field":"host.Glow.Level","Value":10,"Relative":false,"Seconds":0.5,"Ease":0,"Loop":1}}}]}`
 
