@@ -2,11 +2,11 @@
 // layers through the render queue.
 //
 // It has a data half and a runtime half. The data half is the asset types
-// [Tileset] (*.tsj), [Map] (*.tmj) and [World] (*.world), which
+// [Tileset] (*.tsj), [Map] (*.tmj) and [TiledWorld] (*.world), which
 // [RegisterLoaders] makes loadable; a Map is a self-contained, read-only
 // value with its layers flattened in draw order, a GID table for O(1) tile
 // lookups and the map's objects and custom properties as data. The runtime
-// half is the [TileLayer] component, [Spawn] and [SpawnWorld], which create
+// half is the [TileLayer] component, [Spawn] and [SpawnTiledWorld], which create
 // one entity per drawable layer, and [TilemapExtract], which queues one
 // render.Item per visible tile. [NewCollisionGrid] builds a solid-cell
 // lookup from the tiles' collision shapes.

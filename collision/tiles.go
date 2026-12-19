@@ -8,9 +8,11 @@ import (
 )
 
 // TileGrid is a grid of solid cells, such as a *tilemap.CollisionGrid.
-// Cell (0, 0) starts at world (0, 0) and every cell has the size of
+// All positions are world positions: cell (0, 0) starts at
+// CellRect(0, 0).Min, which is world (0, 0) unless the grid is placed
+// elsewhere (see tilemap.NewCollisionGridAt), and every cell has the size of
 // CellRect(0, 0). A solid cell counts as a full box, also when the tile's
-// shape covers only part of it.
+// shape covers only part of it, unless the grid is a [ShapedTileGrid].
 type TileGrid interface {
 	// Solid reports whether cell (cx, cy) blocks.
 	Solid(cx, cy int) bool
@@ -26,6 +28,10 @@ type TileOptions struct {
 	Layer Layers
 	// OneWay makes every cell block from one side only (for physics).
 	OneWay OneWay
+	// FullCells makes a [ShapedTileGrid] count its partial cells as full
+	// boxes, like a plain TileGrid. It is for grids whose users do not
+	// handle exact shapes (see also Config.FullTileCells for every grid).
+	FullCells bool
 }
 
 // tileGrid is a grid added to a Space.
@@ -34,12 +40,19 @@ type tileGrid struct {
 	id    uint32 // > 0, in the order grids were added
 	layer Layers
 	opts  TileOptions
+	// shaped is grid as a ShapedTileGrid; nil for a plain grid and when
+	// full boxes were asked for. Looked up once, in AddTiles, so the narrow
+	// phase does not assert an interface per cell.
+	shaped ShapedTileGrid
 }
 
 // AddTiles adds grid to the space: colliders whose Mask has the grid's layer
 // get a contact per overlapped solid cell and one Enter and Exit per grid.
 // Grids never detect anything. The grid is read each tick, so cells changed
-// in place (a broken wall) count from the next run on.
+// in place (a broken wall) count from the next run on. A [ShapedTileGrid]
+// is tested against the exact shapes of its partial cells (for boxes and
+// circles; other collider kinds see full boxes), one contact per cell: the
+// deepest one.
 //
 // Panics with "collision: tile grid already added" if grid is in the space,
 // and "collision: nil tile grid" if it is nil.
@@ -55,7 +68,11 @@ func (s *Space) AddTiles(grid TileGrid, opts TileOptions) {
 		layer = DefaultLayer
 	}
 	s.nextGrid++
-	s.tiles = append(s.tiles, tileGrid{grid: grid, id: s.nextGrid, layer: layer, opts: opts})
+	tg := tileGrid{grid: grid, id: s.nextGrid, layer: layer, opts: opts}
+	if sg, ok := grid.(ShapedTileGrid); ok && !opts.FullCells && !s.fullTiles {
+		tg.shaped = sg
+	}
+	s.tiles = append(s.tiles, tg)
 }
 
 // RemoveTiles removes grid from the space; its pairs end with an Exit on the
@@ -117,6 +134,10 @@ func (s *Space) tileContacts(sh *Shape, t *tileGrid) {
 			if !t.grid.Solid(cx, cy) {
 				continue
 			}
+			if t.shaped != nil && sh.Kind <= ShapeCircle && t.shaped.Partial(cx, cy) {
+				s.partialContact(sh, t, cx, cy)
+				continue
+			}
 			// The cell lives in the Space: a local would escape to the heap,
 			// because test may hand it to a custom NarrowFunc.
 			s.cell = rectShape(t.grid.CellRect(cx, cy))
@@ -128,4 +149,20 @@ func (s *Space) tileContacts(sh *Shape, t *tileGrid) {
 			}
 		}
 	}
+}
+
+// partialContact appends the deepest contact of sh with the shapes of the
+// partial cell (cx, cy) of t, if any.
+func (s *Space) partialContact(sh *Shape, t *tileGrid, cx, cy int) {
+	var best Contact
+	for i, shapes := 0, t.shaped.Shapes(cx, cy); i < len(shapes); i++ {
+		if n, d, ok := s.shapeContact(sh, &shapes[i]); ok && d > best.Depth {
+			best.Normal, best.Depth = n, d
+		}
+	}
+	if best.Depth == 0 {
+		return
+	}
+	best.Self, best.Tiles, best.Cell, best.grid = sh.Entity, t.grid, image.Point{X: cx, Y: cy}, t.id
+	s.contacts = append(s.contacts, best)
 }

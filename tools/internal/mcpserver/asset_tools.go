@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 	"os"
 	"path"
 	"strings"
@@ -161,7 +162,7 @@ type writeAssetArgs struct {
 }
 
 // writableKinds names what write_asset_document accepts.
-const writableKinds = "*.level.json, *.prefab.json, *.sheet.json, *.anim.json and *.fx.json"
+const writableKinds = "*.level.json, *.prefab.json, *.world.json, *.sheet.json, *.anim.json and *.fx.json"
 
 // checkAssetText decodes and validates text as the asset file key, by its
 // suffix; it returns what is wrong, one problem per line.
@@ -170,6 +171,11 @@ func (t *tools) checkAssetText(key string, text []byte) error {
 	switch {
 	case strings.HasSuffix(lower, ".level.json"), strings.HasSuffix(lower, ".prefab.json"):
 		if _, problems := t.checkDocument(key, text); len(problems) > 0 {
+			return errors.New(strings.Join(problems, "\n"))
+		}
+		return nil
+	case strings.HasSuffix(lower, worldfile.Suffix):
+		if problems := t.checkWorld(key, text); len(problems) > 0 {
 			return errors.New(strings.Join(problems, "\n"))
 		}
 		return nil

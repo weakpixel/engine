@@ -26,9 +26,16 @@ const (
 //
 // +game:component:name=RoomExit
 type Exit struct {
-	// Target is the room to go to: a level's base key ("cave/cave", see
-	// game.Engine.LoadLevelBase). Empty means the current room (a teleport).
+	// Target is the room to go to. In a room of a native world it is a
+	// room id of the world ("loft"); otherwise a level's base key
+	// ("cave/cave", see game.Engine.LoadLevelBase). Empty means the current
+	// room (a teleport), or World's default room when World names another
+	// world.
 	Target string
+	// World is the key of another native world to go to
+	// ("caves.world.json"); empty is the current one. Target is then a room
+	// of that world.
+	World string
 	// Spawn names the arrival point in the target room: a SpawnPoint with
 	// that Name, else a Tiled object with that name.
 	Spawn string

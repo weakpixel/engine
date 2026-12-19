@@ -10,6 +10,7 @@ import (
 	"github.com/weakpixel/engine/editor/viewkit"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/xmath"
 )
 
@@ -141,4 +142,25 @@ func drawObject(s *toolshell.Shell, screen ebiten.FinalScreen, o *tiled.Object, 
 		}
 		s.StrokePolyline(screen, pts, pl.closed, width, c)
 	}
+}
+
+// shapeObject converts a tile's collision shape into the object model the
+// outline code draws, so a tile's shapes and a map's objects share one path.
+func shapeObject(s *tilemap.Shape) tiled.Object {
+	o := tiled.Object{X: s.X, Y: s.Y, Width: s.W, Height: s.H, Rotation: s.Rotation, Visible: true}
+	switch s.Kind {
+	case tilemap.ShapeEllipse:
+		o.Shape = tiled.ShapeEllipse
+	case tilemap.ShapePoint:
+		o.Shape = tiled.ShapePoint
+	case tilemap.ShapePolygon:
+		o.Shape = tiled.ShapePolygon
+		o.Points = make([]tiled.Point, len(s.Points))
+		for i, p := range s.Points {
+			o.Points[i] = tiled.Point{X: p.X, Y: p.Y}
+		}
+	default:
+		o.Shape = tiled.ShapeRect
+	}
+	return o
 }

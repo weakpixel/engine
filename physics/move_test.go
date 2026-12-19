@@ -81,6 +81,27 @@ func TestMoveAndSlideNoTileSeamSnag(t *testing.T) {
 	}
 }
 
+func TestMoveAndSlideTilesAtOffset(t *testing.T) {
+	// The same fall onto a floor, placed at world offsets, must end at the
+	// same height relative to the floor as with no offset.
+	fall := func(off gfx.Vec2) (MoveResult, gfx.Vec2, *grid) {
+		mw := newMoveWorld()
+		g := newGrid().row(1, -1, 20) // floor top at y=16 in grid space
+		g.off = off
+		collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Layer: lWall})
+		ecs.GetComp[gfx.Transform](mw.w, mw.hero).Pos = off.Add(v(40, 6))
+		res := mw.move(v(0, 20), MoveOptions{})
+		return res, mw.pos().Sub(off), g
+	}
+	_, ref, _ := fall(gfx.Vec2{})
+	for _, off := range []gfx.Vec2{v(-320, 64), v(100, -48)} {
+		res, rel, g := fall(off)
+		if !res.OnGround || res.HitYTiles != g || res.HitYCell.Y != 1 || !near(rel.Y, ref.Y, 0.01) {
+			t.Errorf("off %v: %+v at %v, want landed like at (0, 0): %v", off, res, rel, ref)
+		}
+	}
+}
+
 func TestMoveAndSlideOneWay(t *testing.T) {
 	mw := newMoveWorld()
 	p := mw.w.NewEntity(gfx.Transform{Pos: v(-20, 20)},

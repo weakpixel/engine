@@ -44,7 +44,8 @@ func jsonFile(p string) bool {
 
 // scanRefs returns the files that the file at p (contents data) refers to.
 // Asset files that are not JSON have none. GOD documents (*.level.json,
-// *.prefab.json) and effects (*.fx.json) name assets by key, relative to the root, in any string
+// *.prefab.json), effects (*.fx.json) and native worlds (*.world.json) name
+// assets by key, relative to the root, in any string
 // field: every string whose path part has a known kind counts. Voices and
 // dialogues name their samples, language and voices relative to themselves
 // (speechRef). Other JSON files name files relative to their own directory
@@ -73,8 +74,11 @@ func scanRefs(p string, data []byte) []ref {
 			out = append(out, r)
 		}
 	}
-	if k := KindOf(p); k == KindLevel || k == KindPrefab || k == KindEffect {
-		walkStrings(doc, "", func(_, s string) {
+	if k := KindOf(p); k == KindLevel || k == KindPrefab || k == KindEffect || k == KindWorld {
+		walkStrings(doc, "", func(field, s string) {
+			if k == KindWorld && field == "format" {
+				return // "weakpixel.world" names the format, not a Tiled world
+			}
 			key, _, _ := strings.Cut(s, "#")
 			if KindOf(key) != KindUnknown || strings.HasSuffix(strings.ToLower(key), ".json") {
 				add(s, key)

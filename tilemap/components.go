@@ -7,7 +7,7 @@ import "github.com/weakpixel/engine/gfx"
 // position of the map's top-left corner, so moving the Transform moves the
 // layer; the Transform's rotation and scale are ignored.
 //
-// Create layers with [Spawn] or [SpawnWorld]. TileLayer is pointer-free and
+// Create layers with [Spawn] or [SpawnTiledWorld]. TileLayer is pointer-free and
 // a plain component, not a Game Object component: maps are not GOD data.
 type TileLayer struct {
 	// Map is the map the layer belongs to. A map that is not Ready draws

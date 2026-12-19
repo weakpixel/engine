@@ -285,3 +285,44 @@ func TestScanSpeechFiles(t *testing.T) {
 		t.Errorf("voice refs = %v, want %v", refs, want)
 	}
 }
+
+// TestScanWorlds checks that a native world is a package entry whose keys
+// (relative to the root, like GOD documents) count as references: its
+// tilesets, images, shaders and prefabs make its package use theirs, and a
+// fence reports the ones library.json does not list.
+func TestScanWorlds(t *testing.T) {
+	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
+	world := `{"format": "weakpixel.world", "version": 0, "defaultRoom": "a",
+		"layers": [{"id": "fx", "effect": {"shader": "global/fog.kage"}}],
+		"tilesets": [{"id": "t", "source": "forest/t.tsj"}],
+		"rooms": [{"id": "a", "mapLayers": [{"kind": "image", "id": "sky", "image": "sky/sky.png"}],
+			"objects": [{"id": "rock", "prefab": "rocks/rock.prefab.json", "components": {}}]}]}`
+	fsys := fstest.MapFS{
+		"library.json":             f(`{"packages": {"forest": {"uses": ["sky"]}}}`),
+		"global/fog.kage":          f("kage"),
+		"forest/forest.world.json": f(world),
+		"forest/t.tsj":             f(`{"image": "t.png"}`),
+		"forest/t.png":             f("png"),
+		"sky/sky.png":              f("png"),
+		"rocks/rock.prefab.json":   f(`{"objects": [{"components": {}}]}`),
+	}
+	cat, findings, err := Scan(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := cat.Package("forest")
+	if !slices.Contains(p.Entries, "forest/forest.world.json") {
+		t.Errorf("forest entries %v", p.Entries)
+	}
+	if !slices.Equal(p.Uses, []string{"global", "rocks", "sky"}) {
+		t.Errorf("forest uses %v", p.Uses)
+	}
+	var got []string
+	for _, f := range findings {
+		got = append(got, f.String())
+	}
+	want := `forest/forest.world.json: error: reference "rocks/rock.prefab.json": package forest uses package rocks, which its uses in library.json do not list`
+	if len(got) != 1 || !strings.HasPrefix(got[0], want) {
+		t.Fatalf("findings:\n%s\nwant %s", strings.Join(got, "\n"), want)
+	}
+}

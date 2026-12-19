@@ -37,6 +37,8 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [script-games.md](script-games.md) | Games made of goscript only: `scriptgame`, `game.gs`'s `main` and the `engine` setup namespace, the `wpix-runtime` command | Built, with the browser editor files; Studio support not yet |
 | [releases.md](releases.md) | The release PR, tags, the release assets and `build.sh`, publishing, PR title rules | Built; signing, automatic bumps in hosts not yet |
 | [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components, systems as struct types, loading, unmounting and hot reload | Built; methods on library components not yet |
+| [tilemaps.md](tilemaps.md) | The tile model (`Cell`, `Shape`, drawable layers) and the Tiled adapter (`Map.Tiled`) | Built |
+| [worlds.md](worlds.md) | The native world format (`*.world.json`): bands, rooms, layer resolution, the world scope | Built; Tiled conversion and editing in the level editor not yet |
 | [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, voices and dialogues | Built |
 
 ## Where else design lives

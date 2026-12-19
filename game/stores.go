@@ -8,6 +8,7 @@ import (
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/sound"
 	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap"
 )
 
 // Stores gives typed access to the asset stores of an [Engine]:
@@ -52,8 +53,12 @@ func (s Stores) Tilesets() tilemap.TilesetStore { return tilemap.TilesetStoreOf(
 // Maps returns the map store; see [tilemap.MapStoreOf].
 func (s Stores) Maps() tilemap.MapStore { return tilemap.MapStoreOf(s.srv) }
 
-// Worlds returns the world store; see [tilemap.WorldStoreOf].
-func (s Stores) Worlds() tilemap.WorldStore { return tilemap.WorldStoreOf(s.srv) }
+// TiledWorlds returns the Tiled world (*.world) store; see
+// [tilemap.TiledWorldStoreOf].
+func (s Stores) TiledWorlds() tilemap.TiledWorldStore { return tilemap.TiledWorldStoreOf(s.srv) }
+
+// Worlds returns the store of native worlds (*.world.json).
+func (s Stores) Worlds() worldmap.WorldStore { return worldmap.WorldStoreOf(s.srv) }
 
 // Sounds returns the sound store; see [sound.SoundStoreOf].
 func (s Stores) Sounds() sound.SoundStore { return sound.SoundStoreOf(s.srv) }

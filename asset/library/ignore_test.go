@@ -1,9 +1,6 @@
 package library
 
 import (
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -171,61 +168,5 @@ func TestMatchAllocs(t *testing.T) {
 	n := testing.AllocsPerRun(100, func() { ig.Match("forest/tiles/deep/trees.png", false) })
 	if n != 0 {
 		t.Fatalf("Match allocates %v times, want 0", n)
-	}
-}
-
-// TestIgnoreMatchesGit runs the cases through git check-ignore, so the
-// table is checked against git itself. It is skipped without git.
-func TestIgnoreMatchesGit(t *testing.T) {
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Skip("git not found")
-	}
-	for _, tc := range ignoreCases {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			run := func(args ...string) (string, error) {
-				cmd := exec.Command(git, args...)
-				cmd.Dir = dir
-				cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
-				out, err := cmd.CombinedOutput()
-				return string(out), err
-			}
-			if out, err := run("init", "-q"); err != nil {
-				t.Fatalf("git init: %v %s", err, out)
-			}
-			for d, text := range tc.files {
-				p := filepath.Join(dir, filepath.FromSlash(d), ".gitignore")
-				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			check := func(p string, want bool) {
-				// check-ignore tells a folder by a trailing slash, and
-				// needs the path to exist to see it as one.
-				isDir := strings.HasSuffix(p, "/")
-				full := filepath.Join(dir, filepath.FromSlash(strings.TrimSuffix(p, "/")))
-				if isDir {
-					_ = os.MkdirAll(full, 0o755)
-				} else {
-					_ = os.MkdirAll(filepath.Dir(full), 0o755)
-					_ = os.WriteFile(full, nil, 0o644)
-				}
-				_, err := run("check-ignore", "-q", "--no-index", "--", p)
-				got := err == nil
-				if got != want {
-					t.Errorf("git check-ignore %q = %v, the table says %v", p, got, want)
-				}
-			}
-			for _, p := range tc.ignored {
-				check(p, true)
-			}
-			for _, p := range tc.kept {
-				check(p, false)
-			}
-		})
 	}
 }

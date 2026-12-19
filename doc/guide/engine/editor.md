@@ -272,7 +272,7 @@ go get -tool github.com/weakpixel/engine/tools/wpix-editor
 | `*.atlas.json` | [Preview](#previews) | The atlas's frames over its texture, with their indices and names |
 | `.ttf`, `.otf` | [Preview](#previews) | A font as the engine draws it, at the sizes the project uses |
 | `.kage` | Preview | A [shader](shaders.md) drawn on a texture, with a control per `+shader:param` marker |
-| `.tmj`, `.tsj`, `.world` | [Preview](#previews) | A Tiled [map](tilemaps.md), tileset or world |
+| `.tmj`, `.tsj`, `.world` | [Preview](#previews) | A Tiled [map](tiled.md), tileset or world |
 | `*.aseprite.json`, `*.ase.json` | Preview | An Aseprite export's clips with the sheet's own timing, in the [anim tool's](#the-anim-tool) layout, read-only (the format belongs to Aseprite) |
 | `*.voice.json`, `*.dialogue.json` | Preview, with sound | A [voice](speech.md#previewing-voices-and-dialogues) says a line you type in the panel, with the piano roll of its notes; a dialogue plays in a box line by line. Edit them in the Voice Editor |
 

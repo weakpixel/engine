@@ -124,13 +124,15 @@ In the editor's edit mode, only `EditRunner`s outside `simulate` run.
 
 `LoadLevelBase(base, opts)` loads a level of the [asset library](asset-library.md#engine) by its base key (`"forest/cave"`): the optional `<base>.level.json` and `<base>.tmj`/`.world` into one `Level`; the document is the pair of the map (see `LoadMap`) and spawns once. With a library it first mounts the level's package and the packages it uses. `UnloadLevel` also unmounts its packs.
 
+`LoadRoom(worldKey, roomID, opts)` loads one room of a native world (`*.world.json`): its map and objects, with the world's tilesets and layer table shared by its rooms. See [worlds.md](worlds.md#loading-a-room).
+
 To move between levels through exits placed in the editor, with a transition, install the opt-in director of package `room`: [rooms.md](rooms.md).
 
 `LoadLevelData(path, data)` does the same for a document in memory (an editor's unsaved text, a downloaded level): `path` only names the level, assets still load from `Config.FS`. Errors read `game: LoadLevel "<path>": ...` for both. `Levels()` returns the loaded levels (GOD and map levels) in load order, as a copy; `UnloadLevel` removes a level from it. For tools that change a level's objects in place: `Level.Scope()` is the asset scope its keys resolve into, and `Level.SetObjects(objs)` replaces the list `UnloadLevel` deletes.
 
 ### Tiled maps
 
-`LoadMap(path, opts)` loads a Tiled map (`*.tmj`) or world (`*.world`) into a scope owned by the returned `Level` and returns at once. The engine spawns the layers (one entity per tile and image layer, see [tilemaps.md](tilemaps.md#spawning-and-draw-order)) in the `assets` stage of the tick in which the map, or every map of the world, becomes Ready; game systems of that tick already see them. Until then `Level.Spawned()` is false and `Level.Maps()` is empty. `Level.Maps()` lists each map's handle, world position and layer entities. `Level.Bounds()` is the union of the maps' rectangles in world coordinates (zero until spawned), for example for the camera bounds (`e.CameraRig().Bounds = level.Bounds()`). A map that fails to load spawns nothing and sets `Level.Err()`. `UnloadLevel` deletes the layer entities (and cancels a level that has not spawned yet). Another suffix is an error. `LoadLevel` stays GOD-only.
+`LoadMap(path, opts)` loads a Tiled map (`*.tmj`) or world (`*.world`) into a scope owned by the returned `Level` and returns at once. The engine spawns the layers (one entity per tile and image layer, see [tilemaps.md](tilemaps.md#spawning-and-draw-order); loading Tiled files: [tiled.md](tiled.md)) in the `assets` stage of the tick in which the map, or every map of the world, becomes Ready; game systems of that tick already see them. Until then `Level.Spawned()` is false and `Level.Maps()` is empty. `Level.Maps()` lists each map's handle, world position and layer entities. `Level.Bounds()` is the union of the maps' rectangles in world coordinates (zero until spawned), for example for the camera bounds (`e.CameraRig().Bounds = level.Bounds()`). A map that fails to load spawns nothing and sets `Level.Err()`. `UnloadLevel` deletes the layer entities (and cancels a level that has not spawned yet). Another suffix is an error. `LoadLevel` stays GOD-only.
 
 **Paired documents.** A map `x.tmj` is loaded together with its GOD document `x.level.json` in the same folder; a world `w.world` with `w.level.json` plus each child map's `<map>.level.json`. Everything of one load lives in the `Level`'s one asset scope, `Level.Objects()` lists the objects of all documents in spawn order (the world's own document first, then per map in world-file order: its layers, then its document), `Level.Name()` is the first document's name, and one `UnloadLevel` removes it all. Every `*.level.json` is optional, and a missing one is not an error. A document that does not spawn (unreadable, invalid JSON or object, failed prefab) is joined into `Level.Err()` and sent to `OnAssetError`; the map and the other documents still spawn. A document with prefab instances spawns once its prefabs are Ready, independently of the others. `SpawnOptions.NoDocuments` loads the map alone, and `SpawnOptions.SkipDocuments` lists asset keys of documents not to spawn (for a tool that spawns that file itself); `tilemap.Spawn` ignores both. A group level looks files up in its group's file list; other levels use `fs.Stat` on `Config.FS`.
 
@@ -140,7 +142,7 @@ level, _ := e.LoadMap("world-1.world", tilemap.SpawnOptions{BaseLayer: 0})
 if level.Spawned() && !placed {
 	for _, lm := range level.Maps() {
 		m := e.Stores().Maps().Get(lm.Map)
-		if l, o, ok := m.FindObject("player"); ok {
+		if l, o, ok := m.Tiled.FindObject("player"); ok {
 			hero.Pos = tilemap.ObjectPos(l, o, lm.Pos)
 		}
 	}

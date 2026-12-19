@@ -6,7 +6,6 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/tiled"
 )
 
 // This file pre-renders chunked tile layers (TileLayer.Chunked). A layer is
@@ -80,7 +79,7 @@ const (
 type chunk struct {
 	state  chunkState
 	canvas render.CanvasID
-	// anim holds the indices in Layer.GIDs of the chunk's animated cells, in
+	// anim holds the indices in Layer.Cells of the chunk's animated cells, in
 	// render order. Filled when the chunk is baked; the slice is reused.
 	anim []int32
 	seen uint64
@@ -217,7 +216,7 @@ func (s *TilemapExtract) pushChunks(m *Map, l *Layer, tl *TileLayer, pl placemen
 			for _, idx := range ch.anim {
 				cx, cy := l.Origin.X+int(idx)%l.W, l.Origin.Y+int(idx)/l.W
 				if cx >= x0 && cx < x1 && cy >= y0 && cy < y1 {
-					s.pushCell(m, tl, pl.pos, delta, l.GIDs[idx], cx, cy)
+					s.pushCell(m, tl, pl.pos, delta, l.Cells[idx], cx, cy)
 				}
 			}
 		}
@@ -232,7 +231,7 @@ func (s *TilemapExtract) bake(m *Map, l *Layer, lc *layerChunks, i int32, cx0, c
 	ch := &lc.chunks[i]
 	ch.anim = ch.anim[:0]
 	static, settled := 0, true
-	eachCell(m, l, cx0, cx1, cy0, cy1, func(idx int, t *Tile, _ tiled.Flip, _, _ int) {
+	eachCell(m, l, cx0, cx1, cy0, cy1, func(idx int, t *Tile, _ Flip, _, _ int) {
 		switch {
 		case t.AnimTotal > 0:
 			ch.anim = append(ch.anim, int32(idx))
@@ -258,7 +257,7 @@ func (s *TilemapExtract) bake(m *Map, l *Layer, lc *layerChunks, i int32, cx0, c
 	// Tiles are placed like pushCell places them, relative to the chunk's
 	// top-left corner minus the padding.
 	origin := gfx.Vec2{X: float32(lc.pad - cx0*m.TileW), Y: float32(lc.pad - cy0*m.TileH)}
-	eachCell(m, l, cx0, cx1, cy0, cy1, func(_ int, t *Tile, flip tiled.Flip, cx, cy int) {
+	eachCell(m, l, cx0, cx1, cy0, cy1, func(_ int, t *Tile, flip Flip, cx, cy int) {
 		if t.AnimTotal > 0 {
 			return
 		}
@@ -280,18 +279,18 @@ func (s *TilemapExtract) bake(m *Map, l *Layer, lc *layerChunks, i int32, cx0, c
 }
 
 // eachCell calls f for every non-empty cell of [cx0, cx1) x [cy0, cy1) of
-// l, in the map's render order, with the cell's index in l.GIDs, its tile and
+// l, in the map's render order, with the cell's index in l.Cells, its tile and
 // flip flags.
-func eachCell(m *Map, l *Layer, cx0, cx1, cy0, cy1 int, f func(idx int, t *Tile, flip tiled.Flip, cx, cy int)) {
+func eachCell(m *Map, l *Layer, cx0, cx1, cy0, cy1 int, f func(idx int, t *Tile, flip Flip, cx, cy int)) {
 	ys, ye, dy := renderOrder(cy0, cy1, upward(m.RenderOrder))
 	xs, xe, dx := renderOrder(cx0, cx1, leftward(m.RenderOrder))
 	for cy := ys; cy != ye; cy += dy {
 		row := (cy - l.Origin.Y) * l.W
 		for cx := xs; cx != xe; cx += dx {
 			idx := row + cx - l.Origin.X
-			gid, flip := tiled.SplitGID(l.GIDs[idx])
-			if gid != 0 && gid < uint32(len(m.tiles)) {
-				f(idx, &m.tiles[gid], flip, cx, cy)
+			c := l.Cells[idx]
+			if id := c.Tile(); id != 0 && id < uint32(len(m.tiles)) {
+				f(idx, &m.tiles[id], c.Flip(), cx, cy)
 			}
 		}
 	}

@@ -1,12 +1,8 @@
 package tilemap
 
-import (
-	"math"
+import "math"
 
-	"github.com/weakpixel/engine/tiled"
-)
-
-// orient turns Tiled's flip flags into the rotation and mirroring of a
+// orient turns a cell's flip flags into the rotation and mirroring of a
 // render.Item drawn about the tile's center.
 //
 // Tiled transforms a tile by a transpose (FlipD: swap x and y), then FlipH
@@ -14,11 +10,10 @@ import (
 // second, so in item terms that is a rotation R and mirror flags F with
 // R·F equal to Tiled's matrix. Without FlipD the answer is the mirror flags
 // alone; with it, a quarter turn plus mirroring. A double mirror becomes a
-// half turn, so the result never sets both flags. The hexagonal 120° flag is
-// ignored. orient_test.go checks all eight cases by mapping the corners.
-func orient(f tiled.Flip) (rot float32, flipX, flipY bool) {
-	h, v := f&tiled.FlipH != 0, f&tiled.FlipV != 0
-	if f&tiled.FlipD == 0 {
+// half turn, so the result never sets both flags. orient_test.go checks all eight cases by mapping the corners.
+func orient(f Flip) (rot float32, flipX, flipY bool) {
+	h, v := f&FlipH != 0, f&FlipV != 0
+	if f&FlipD == 0 {
 		rot, flipX, flipY = 0, h, v
 	} else {
 		// Tiled's matrix is [[0, sh], [sv, 0]] (sh = -1 with FlipH, sv = -1

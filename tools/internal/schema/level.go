@@ -11,7 +11,28 @@ import "github.com/weakpixel/engine/god"
 // property's own shape is either the full component or its override. No
 // component is required: an object is the set of components it has.
 func documentSchema(prefab bool, comps []god.ComponentSchema) map[string]any {
-	defs := map[string]any{}
+	entry, defs := objectEntry(comps)
+	objectsS := map[string]any{"type": "array", "items": entry}
+	title, desc := "weakpixel level (*.level.json)", "A serialized GOD document: the objects of a level."
+	if prefab {
+		objectsS["minItems"], objectsS["maxItems"] = 1, 1
+		title, desc = "weakpixel prefab (*.prefab.json)", "A serialized GOD document with exactly one object."
+	}
+	return map[string]any{
+		"$schema": jsonSchemaURL, "title": title, "description": desc,
+		"type": "object", "additionalProperties": false, "required": []string{"objects"},
+		"properties": map[string]any{
+			"name":    map[string]any{"type": "string", "description": "Label for editors; never used for lookups."},
+			"objects": objectsS,
+		},
+		"definitions": defs,
+	}
+}
+
+// objectEntry returns the schema of one object of a GOD document and the
+// component definitions it refers to (under "#/definitions/").
+func objectEntry(comps []god.ComponentSchema) (entry, defs map[string]any) {
+	defs = map[string]any{}
 	names, full, patch := map[string]any{}, map[string]any{}, map[string]any{}
 	for _, c := range comps {
 		key := c.Key()
@@ -32,7 +53,7 @@ func documentSchema(prefab bool, comps []god.ComponentSchema) map[string]any {
 			},
 		},
 	}
-	entry := map[string]any{
+	entry = map[string]any{
 		"type":                 "object",
 		"additionalProperties": false,
 		"properties": map[string]any{
@@ -45,21 +66,7 @@ func documentSchema(prefab bool, comps []god.ComponentSchema) map[string]any {
 		},
 		"allOf": rules,
 	}
-	objectsS := map[string]any{"type": "array", "items": entry}
-	title, desc := "weakpixel level (*.level.json)", "A serialized GOD document: the objects of a level."
-	if prefab {
-		objectsS["minItems"], objectsS["maxItems"] = 1, 1
-		title, desc = "weakpixel prefab (*.prefab.json)", "A serialized GOD document with exactly one object."
-	}
-	return map[string]any{
-		"$schema": jsonSchemaURL, "title": title, "description": desc,
-		"type": "object", "additionalProperties": false, "required": []string{"objects"},
-		"properties": map[string]any{
-			"name":    map[string]any{"type": "string", "description": "Label for editors; never used for lookups."},
-			"objects": objectsS,
-		},
-		"definitions": defs,
-	}
+	return entry, defs
 }
 
 func ref(name string) map[string]any { return map[string]any{"$ref": "#/definitions/" + name} }

@@ -121,59 +121,67 @@ func (s MapStore) Key(h MapHandle) asset.Key { return s.s.Key(asset.HandleOf[Map
 // work with asset.Handle[Map].
 func (s MapStore) Generic() *asset.Store[Map] { return s.s }
 
-// WorldHandle refers to a [World]. It is 8 bytes, comparable and pointer-free;
+// TiledWorldHandle refers to a [TiledWorld]. It is 8 bytes, comparable and pointer-free;
 // the zero value means "none".
-type WorldHandle struct{ asset.Ref }
+type TiledWorldHandle struct{ asset.Ref }
 
-// LoadWorld returns the handle for a world key ("world-1.world") and adds a hold
+// LoadTiledWorld returns the handle for a world key ("world-1.world") and adds a hold
 // for sc. It never blocks and panics like [asset.Load].
-func LoadWorld(sc *asset.Scope, key string) WorldHandle {
-	return WorldHandle{Ref: asset.Load[World](sc, key).Ref()}
+func LoadTiledWorld(sc *asset.Scope, key string) TiledWorldHandle {
+	return TiledWorldHandle{Ref: asset.Load[TiledWorld](sc, key).Ref()}
 }
 
-// LoadWorldSync is LoadWorld followed by loading until the world (and
+// LoadTiledWorldSync is LoadTiledWorld followed by loading until the world (and
 // everything it depends on) is ready or failed, like [asset.LoadSync]. It
 // blocks: use it for boot screens, tests and tools.
-func LoadWorldSync(sc *asset.Scope, key string) (WorldHandle, error) {
-	h, err := asset.LoadSync[World](sc, key)
-	return WorldHandle{Ref: h.Ref()}, err
+func LoadTiledWorldSync(sc *asset.Scope, key string) (TiledWorldHandle, error) {
+	h, err := asset.LoadSync[TiledWorld](sc, key)
+	return TiledWorldHandle{Ref: h.Ref()}, err
 }
 
-// HoldWorld adds sc as an owner of h, like [asset.Hold].
-func HoldWorld(sc *asset.Scope, h WorldHandle) {
-	asset.Hold(sc, asset.HandleOf[World](h.Ref))
+// HoldTiledWorld adds sc as an owner of h, like [asset.Hold].
+func HoldTiledWorld(sc *asset.Scope, h TiledWorldHandle) {
+	asset.Hold(sc, asset.HandleOf[TiledWorld](h.Ref))
 }
 
-// WorldStore resolves [WorldHandle] values. Get one with [WorldStoreOf]. It is a
+// TiledWorldStore resolves [TiledWorldHandle] values. Get one with [TiledWorldStoreOf]. It is a
 // small value; copy it freely.
-type WorldStore struct{ s *asset.Store[World] }
+type TiledWorldStore struct{ s *asset.Store[TiledWorld] }
 
-// WorldStoreOf returns the world store of srv. It panics like
+// TiledWorldStoreOf returns the world store of srv. It panics like
 // [asset.StoreOf] if [RegisterLoaders] has not run on srv.
-func WorldStoreOf(srv *asset.Server) WorldStore {
-	return WorldStore{asset.StoreOf[World](srv)}
+func TiledWorldStoreOf(srv *asset.Server) TiledWorldStore {
+	return TiledWorldStore{asset.StoreOf[TiledWorld](srv)}
 }
 
-// Get returns the world, or the placeholder (an empty World); see
+// Get returns the world, or the placeholder (an empty TiledWorld); see
 // [asset.Store.Get] for the pointer validity rule. It does not allocate.
-func (s WorldStore) Get(h WorldHandle) *World { return s.s.Get(asset.HandleOf[World](h.Ref)) }
+func (s TiledWorldStore) Get(h TiledWorldHandle) *TiledWorld {
+	return s.s.Get(asset.HandleOf[TiledWorld](h.Ref))
+}
 
 // Lookup is Get plus the load state; see [asset.Store.Lookup]. Use it to
 // tell a loaded world from the placeholder.
-func (s WorldStore) Lookup(h WorldHandle) (*World, asset.State) {
-	return s.s.Lookup(asset.HandleOf[World](h.Ref))
+func (s TiledWorldStore) Lookup(h TiledWorldHandle) (*TiledWorld, asset.State) {
+	return s.s.Lookup(asset.HandleOf[TiledWorld](h.Ref))
 }
 
 // Ready reports whether h refers to a loaded world.
-func (s WorldStore) Ready(h WorldHandle) bool { return s.s.Ready(asset.HandleOf[World](h.Ref)) }
+func (s TiledWorldStore) Ready(h TiledWorldHandle) bool {
+	return s.s.Ready(asset.HandleOf[TiledWorld](h.Ref))
+}
 
 // Err returns why the world failed to load, or nil.
-func (s WorldStore) Err(h WorldHandle) error { return s.s.Err(asset.HandleOf[World](h.Ref)) }
+func (s TiledWorldStore) Err(h TiledWorldHandle) error {
+	return s.s.Err(asset.HandleOf[TiledWorld](h.Ref))
+}
 
 // Key returns the key h was loaded from, or the zero Key for a zero or stale
 // handle.
-func (s WorldStore) Key(h WorldHandle) asset.Key { return s.s.Key(asset.HandleOf[World](h.Ref)) }
+func (s TiledWorldStore) Key(h TiledWorldHandle) asset.Key {
+	return s.s.Key(asset.HandleOf[TiledWorld](h.Ref))
+}
 
 // Generic returns the underlying generic store, for loaders and tools that
-// work with asset.Handle[World].
-func (s WorldStore) Generic() *asset.Store[World] { return s.s }
+// work with asset.Handle[TiledWorld].
+func (s TiledWorldStore) Generic() *asset.Store[TiledWorld] { return s.s }

@@ -106,6 +106,12 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "internal/fieldpath may depend on nothing but the standard library: tween and script both build on it",
 		},
 		{
+			name:    "the world document reader uses the standard library only",
+			pkgs:    []string{"worldmap/worldfile"},
+			allowed: func(dep string) bool { return false },
+			reason:  "worldmap/worldfile is read by the runtime, the tools and editor hosts, and may depend on nothing but the standard library",
+		},
+		{
 			name:    "xmath uses the standard library only",
 			pkgs:    []string{"xmath"},
 			allowed: func(dep string) bool { return false },

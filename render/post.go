@@ -204,7 +204,7 @@ type postPlan struct {
 // and writes the same target, or writes TargetFrame or TargetPrevious.
 func (r *Renderer) planPost() postPlan {
 	pl := postPlan{last: -1}
-	n, ng := len(r.post.Targets), r.groups.Len()
+	n, ng := len(r.post.Targets), r.groups
 	writes := 0
 	for i := range r.post.Passes {
 		p := &r.post.Passes[i]
@@ -246,10 +246,10 @@ func (r *Renderer) planPost() postPlan {
 }
 
 // checkTarget panics if id is not a special target, one of the n declared
-// or one of the ng groups.
-func checkTarget(pass int, id TargetID, n, ng int) {
+// or a group of ng that is not removed.
+func checkTarget(pass int, id TargetID, n int, ng *GroupConfig) {
 	if g, ok := groupOf(id); ok {
-		if int(g) < ng {
+		if ng != nil && ng.exists(g) {
 			return
 		}
 	} else if id >= TargetPrevious && int(id) <= n {

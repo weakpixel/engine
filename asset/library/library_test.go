@@ -26,7 +26,7 @@ func open(t *testing.T, fsys fs.FS) (*Library, *asset.Server) {
 	t.Cleanup(srv.Close)
 	asset.Register[text, string](srv, textLoader{}, text{S: "placeholder"})
 	lib.Attach(srv)
-	for _, k := range []Kind{KindTexture, KindAtlas, KindClipSet, KindTileset, KindMap, KindWorld, KindFont, KindShader, KindSound, KindMusic} {
+	for _, k := range []Kind{KindTexture, KindAtlas, KindClipSet, KindTileset, KindMap, KindTiledWorld, KindWorld, KindFont, KindShader, KindSound, KindMusic} {
 		lib.SetLoader(k, func(sc *asset.Scope, key string) { asset.Load[text](sc, key) })
 	}
 	return lib, srv

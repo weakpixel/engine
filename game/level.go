@@ -36,11 +36,15 @@ type Level struct {
 	// Map levels: exactly one handle is set. Their layers are spawned when
 	// the map (or every map of the world) is Ready.
 	mapH    tilemap.MapHandle
-	worldH  tilemap.WorldHandle
+	worldH  tilemap.TiledWorldHandle
 	opts    tilemap.SpawnOptions
 	maps    []LoadedMap
 	bounds  gfx.Rect
 	spawned bool
+
+	// room is set for a room of a native world ([Engine.LoadRoom]); mapH
+	// is then the room's map.
+	room *roomLevel
 
 	// Levels inside a library package: the hold of the package's packs,
 	// whether the level's parts were started, what starts them once the
@@ -368,7 +372,7 @@ func (e *Engine) Levels() []*Level { return slices.Clone(e.levels) }
 
 // LoadMap starts loading a Tiled map (*.tmj) or world (*.world) into a scope
 // owned by the level and returns immediately. The engine spawns the layers
-// (see tilemap.Spawn and tilemap.SpawnWorld; opts applies to each map, and a
+// (see tilemap.Spawn and tilemap.SpawnTiledWorld; opts applies to each map, and a
 // world's maps are placed at opts.Pos plus their world position) in the
 // assets stage of the tick in which the map, or every map of the world,
 // becomes Ready, before any game system runs. Until then [Level.Spawned] is
@@ -410,7 +414,7 @@ func (e *Engine) startMap(l *Level, key string) error {
 		if l.scope == nil {
 			l.scope = e.assets.NewScope(key)
 		}
-		l.worldH = tilemap.LoadWorld(l.scope, key)
+		l.worldH = tilemap.LoadTiledWorld(l.scope, key)
 	default:
 		return fmt.Errorf("game: LoadMap %q: want a %s map or a %s world", key, tiled.MapSuffix, tiled.WorldSuffix)
 	}
@@ -454,15 +458,18 @@ func (l *Level) addBounds(r gfx.Rect, pos gfx.Vec2) {
 
 // spawn spawns l if its map or world is Ready and returns the load state.
 func (l *Level) spawn(e *Engine) asset.State {
+	if l.room != nil {
+		return l.spawnRoom(e)
+	}
 	maps := e.Stores().Maps()
 	var state asset.State
-	var list []tilemap.WorldMap
+	var list []tilemap.TiledWorldMap
 	if !l.mapH.IsZero() {
 		_, state = maps.Lookup(l.mapH)
-		list = []tilemap.WorldMap{{Map: l.mapH}}
+		list = []tilemap.TiledWorldMap{{Map: l.mapH}}
 	} else {
-		var w *tilemap.World
-		w, state = e.Stores().Worlds().Lookup(l.worldH)
+		var w *tilemap.TiledWorld
+		w, state = e.Stores().TiledWorlds().Lookup(l.worldH)
 		list = w.Maps
 	}
 	if state != asset.Ready {
@@ -532,5 +539,9 @@ func (e *Engine) UnloadLevel(l *Level) {
 		}
 	}
 	l.scope.Release()
+	if l.room != nil {
+		l.room.collision.Remove()
+		e.releaseWorld(l.room.world)
+	}
 	l.scope, l.name, l.objects, l.maps, l.docs = nil, "", nil, nil, nil
 }

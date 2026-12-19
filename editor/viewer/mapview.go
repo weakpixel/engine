@@ -20,8 +20,8 @@ import (
 	"github.com/weakpixel/engine/tilemap"
 )
 
-// objRef points at an object: a layer of the map and an index in its
-// Objects. layer is -1 for none.
+// objRef points at an object: a layer of the map's Tiled data and an index in
+// its Objects. layer is -1 for none.
 type objRef struct{ layer, obj int }
 
 var noObject = objRef{layer: -1}
@@ -37,7 +37,7 @@ type mapView struct {
 	version uint32
 	ents    []ecs.Entity
 	// own is Tiled's own visibility of each layer, parallel to Map.Layers
-	// (the map's Visible is composed with the groups). user holds the
+	// (the drawable layer's Visible is composed with the groups). user holds the
 	// toggles the user made, by layer path, so they survive a reload.
 	own   []bool
 	user  map[string]bool
@@ -94,7 +94,7 @@ func (v *mapView) spawn() error {
 		return fmt.Errorf("view: %w", err)
 	}
 	v.ents, v.version = ents, v.mapVersion()
-	v.own = ownVisibility(v.shell.FS(), v.key, len(v.mapData().Layers))
+	v.own = ownVisibility(v.shell.FS(), v.key, len(v.mapData().Tiled.Layers))
 	v.applyVisibility()
 	return nil
 }
@@ -134,21 +134,25 @@ func ownVisibility(fsys fs.FS, key string, n int) []bool {
 
 // on is the state of the checkbox of layer i.
 func (v *mapView) on(i int) bool {
-	l := &v.mapData().Layers[i]
+	m := v.mapData()
+	l := &m.Tiled.Layers[i]
 	if on, ok := v.user[l.Path]; ok {
 		return on
 	}
 	if v.own != nil {
 		return v.own[i]
 	}
-	return l.Visible
+	if l.MapLayer >= 0 {
+		return m.Layers[l.MapLayer].Visible
+	}
+	return true
 }
 
 // shown reports whether layer i is drawn: its checkbox and those of all its
 // groups are on.
 func (v *mapView) shown(i int) bool {
 	m := v.mapData()
-	for ; i >= 0; i = m.Layers[i].Parent {
+	for ; i >= 0; i = m.Tiled.Layers[i].Parent {
 		if !v.on(i) {
 			return false
 		}
@@ -161,9 +165,20 @@ func (v *mapView) applyVisibility() {
 	w := v.shell.Engine().World()
 	for _, en := range v.ents {
 		if tl := ecs.GetCompOrNil[tilemap.TileLayer](w, en); tl != nil {
-			tl.Hidden = !v.shown(int(tl.Index))
+			tl.Hidden = !v.shown(v.tiledIndex(int(tl.Index)))
 		}
 	}
+}
+
+// tiledIndex is the index in Tiled.Layers of drawable layer mapLayer (an
+// index in Map.Layers), or -1.
+func (v *mapView) tiledIndex(mapLayer int) int {
+	for i := range v.mapData().Tiled.Layers {
+		if v.mapData().Tiled.Layers[i].MapLayer == mapLayer {
+			return i
+		}
+	}
+	return -1
 }
 
 // close removes the layer entities.
@@ -178,7 +193,7 @@ func (v *mapView) close(s *toolshell.Shell) {
 }
 
 // anchor is the world position of an object's X, Y.
-func anchor(l *tilemap.Layer, o *tiled.Object) gfx.Vec2 {
+func anchor(l *tilemap.TiledLayer, o *tiled.Object) gfx.Vec2 {
 	return tilemap.ObjectPos(l, o, gfx.Vec2{})
 }
 
@@ -220,12 +235,12 @@ func (v *mapView) reload() {
 	v.hover, v.sel = noObject, noObject
 	if selPath != "" {
 		m := v.mapData()
-		for i := range m.Layers {
-			if m.Layers[i].Path != selPath {
+		for i := range m.Tiled.Layers {
+			if m.Tiled.Layers[i].Path != selPath {
 				continue
 			}
-			for j := range m.Layers[i].Objects {
-				if m.Layers[i].Objects[j].ID == selID {
+			for j := range m.Tiled.Layers[i].Objects {
+				if m.Tiled.Layers[i].Objects[j].ID == selID {
 					v.sel = objRef{i, j}
 				}
 			}
@@ -238,8 +253,8 @@ func (v *mapView) reload() {
 // p; tol is the reach in world units for lines and points.
 func (v *mapView) objectAt(p gfx.Vec2, tol float32) objRef {
 	m := v.mapData()
-	for i := len(m.Layers) - 1; i >= 0; i-- {
-		l := &m.Layers[i]
+	for i := len(m.Tiled.Layers) - 1; i >= 0; i-- {
+		l := &m.Tiled.Layers[i]
 		if l.Kind != tilemap.Objects || !v.shown(i) {
 			continue
 		}
@@ -253,8 +268,8 @@ func (v *mapView) objectAt(p gfx.Vec2, tol float32) objRef {
 }
 
 // object returns the referenced object.
-func (v *mapView) object(r objRef) (*tilemap.Layer, *tiled.Object) {
-	l := &v.mapData().Layers[r.layer]
+func (v *mapView) object(r objRef) (*tilemap.TiledLayer, *tiled.Object) {
+	l := &v.mapData().Tiled.Layers[r.layer]
 	return l, &l.Objects[r.obj]
 }
 
@@ -262,7 +277,7 @@ func (v *mapView) object(r objRef) (*tilemap.Layer, *tiled.Object) {
 // its rank among the object layers.
 func (v *mapView) layerColor(i int) color.RGBA {
 	rank := 0
-	for _, l := range v.mapData().Layers[:i] {
+	for _, l := range v.mapData().Tiled.Layers[:i] {
 		if l.Kind == tilemap.Objects {
 			rank++
 		}
@@ -280,8 +295,8 @@ func (v *mapView) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 	b := s.WindowRect(m.Bounds()).Grow(1)
 	s.StrokePolyline(screen, []gfx.Vec2{b.Min, {X: b.Max.X, Y: b.Min.Y}, b.Max, {X: b.Min.X, Y: b.Max.Y}}, true, 1, outline)
 	scale := pxPerUnit(s)
-	for i := range m.Layers {
-		l := &m.Layers[i]
+	for i := range m.Tiled.Layers {
+		l := &m.Tiled.Layers[i]
 		if l.Kind != tilemap.Objects || !v.shown(i) {
 			continue
 		}
@@ -368,33 +383,34 @@ func (v *mapView) State() toolshell.State {
 		return p
 	}
 	m := v.mapData()
+	td := m.Tiled
 	size := "infinite"
-	if !m.Infinite {
-		size = fmt.Sprintf("%d × %d cells, %d × %d px", m.Width, m.Height, m.Width*m.TileW, m.Height*m.TileH)
+	if !td.Infinite {
+		size = fmt.Sprintf("%d × %d cells, %d × %d px", td.Width, td.Height, td.Width*m.TileW, td.Height*m.TileH)
 	}
 	var sets []string
 	for _, ts := range m.Tilesets {
 		sets = append(sets, ts.Name)
 	}
 	bg := "none"
-	if m.Background != 0 {
-		bg = tiled.Color(m.Background).String()
+	if td.Background != 0 {
+		bg = tiled.Color(td.Background).String()
 	}
 	info := []toolshell.Control{
 		toolshell.Readout("map.size", "Size", size),
 		toolshell.Readout("map.cell", "Cell", fmt.Sprintf("%d × %d px", m.TileW, m.TileH)),
 		toolshell.Readout("map.orientation", "Orientation", "orthogonal"),
-		toolshell.Readout("map.class", "Class", orDash(m.Class)),
-		toolshell.Readout("map.layers", "Layers", fmt.Sprint(len(m.Layers))),
+		toolshell.Readout("map.class", "Class", orDash(td.Class)),
+		toolshell.Readout("map.layers", "Layers", fmt.Sprint(len(m.Tiled.Layers))),
 		toolshell.Readout("map.tilesets", "Tilesets", orDash(strings.Join(sets, ", "))),
 		toolshell.Readout("map.background", "Background", bg+" (not drawn by the engine)"),
 	}
-	info = append(info, propFields("map.prop.", m.Props)...)
-	layers := make([]toolshell.Control, len(m.Layers))
-	for i := range m.Layers {
-		l := &m.Layers[i]
+	info = append(info, propFields("map.prop.", td.Props)...)
+	layers := make([]toolshell.Control, len(m.Tiled.Layers))
+	for i := range m.Tiled.Layers {
+		l := &m.Tiled.Layers[i]
 		depth := 0
-		for q := l.Parent; q >= 0; q = m.Layers[q].Parent {
+		for q := l.Parent; q >= 0; q = m.Tiled.Layers[q].Parent {
 			depth++
 		}
 		name := l.Name
@@ -456,14 +472,14 @@ func (v *mapView) Set(id string, val json.RawMessage) error {
 		return json.Unmarshal(val, &v.names)
 	case strings.HasPrefix(id, "layer."):
 		i, err := strconv.Atoi(strings.TrimPrefix(id, "layer."))
-		if m := v.mapData(); err != nil || i < 0 || i >= len(m.Layers) {
+		if m := v.mapData(); err != nil || i < 0 || i >= len(m.Tiled.Layers) {
 			return fmt.Errorf("view: unknown control %q", id)
 		}
 		var on bool
 		if err := json.Unmarshal(val, &on); err != nil {
 			return fmt.Errorf("view: bad value %s", val)
 		}
-		v.user[v.mapData().Layers[i].Path] = on
+		v.user[v.mapData().Tiled.Layers[i].Path] = on
 		v.applyVisibility()
 		return nil
 	}

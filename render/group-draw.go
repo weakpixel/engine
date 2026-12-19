@@ -75,13 +75,30 @@ func (r *Renderer) compositeEmpty(dst *ebiten.Image, id GroupID) {
 	r.composite(dst, id)
 }
 
+// dropRemovedGroups frees the images of groups removed since the last
+// Draw. It costs one comparison per frame when nothing was removed.
+func (r *Renderer) dropRemovedGroups() {
+	g := r.groups
+	if g == nil || g.removals == r.groupRemovals {
+		return
+	}
+	r.groupRemovals = g.removals
+	for i, img := range r.targets {
+		if img != nil && !g.exists(GroupID(i)) {
+			img.Deallocate()
+			r.targets[i] = nil
+			r.begun[i] = 0
+		}
+	}
+}
+
 // begin prepares the image of group id for this frame: screen-sized and
 // cleared to the group's Clear color.
 func (r *Renderer) begin(id GroupID) {
 	r.flush()
-	if len(r.targets) < r.groups.Len() {
-		r.targets = append(r.targets, make([]*ebiten.Image, r.groups.Len()-len(r.targets))...)
-		r.begun = append(r.begun, make([]uint64, r.groups.Len()-len(r.begun))...)
+	if n := r.groups.slots(); len(r.targets) < n {
+		r.targets = append(r.targets, make([]*ebiten.Image, n-len(r.targets))...)
+		r.begun = append(r.begun, make([]uint64, n-len(r.begun))...)
 	}
 	r.begun[id] = r.frame
 	img := screenImage(&r.targets[id], r.screen)

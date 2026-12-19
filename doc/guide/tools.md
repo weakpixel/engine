@@ -129,7 +129,7 @@ go run ./tools/wpix assets embed   [root] [--pkg name] [--var name] [--tags cons
 go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [--margin n] [--spacing n] [--align center|topleft|bottomleft] [--image atlas.png] [--name s] <atlas.xml>...
 ```
 
-`from-atlas` reads one or more packed Starling/ShoeBox `TextureAtlas` (`<SubTexture>` XML plus its PNG) and writes a PNG in which every sub-texture sits in a cell of one size, plus a Tiled JSON tileset (`.tsj`) next to it. Load the `.tsj` as a [tileset](engine/tilemaps.md) or open it in Tiled.
+`from-atlas` reads one or more packed Starling/ShoeBox `TextureAtlas` (`<SubTexture>` XML plus its PNG) and writes a PNG in which every sub-texture sits in a cell of one size, plus a Tiled JSON tileset (`.tsj`) next to it. Load the `.tsj` as a [tileset](engine/tiled.md) or open it in Tiled.
 
 - The cell is the largest frame of the atlas unless `--tile` sets it. A sub-texture larger than the cell is an error, never cropped. Smaller ones are placed by `--align` (default `center`; frames that already fill the cell are unaffected), the rest of the cell is transparent. Trim offsets (`frameX`/`frameY`) are honoured.
 - Tile ids follow the order of the XML. Each tile has a string property `name` with its sub-texture name, to find a tile again after packing.
@@ -143,7 +143,7 @@ go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [
 go run ./tools/wpix schema [-o dir] [god inputs...]   # -o is also --out
 ```
 
-Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `sheet` (grid sheets), `atlas` (TexturePacker), `bindings`, `library`, `weakpixel` (`.weakpixel.json`), and `level` and `prefab`. The first six have a fixed shape; `level` and `prefab` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `level` and `prefab` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
+Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `sheet` (grid sheets), `atlas` (TexturePacker), `bindings`, `library`, `weakpixel` (`.weakpixel.json`), and `level`, `prefab` and `world`. The first six have a fixed shape; `level`, `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([native world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are level objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `level`, `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
 
 ## framelog
 
@@ -317,8 +317,8 @@ Tools. The project and document tools only read; the edit tools further down cha
 | `list_presets` | Presets (key, label, category, doc, features, the component keys an object made from it gets) and features (key, label, category, `oneOf`, requirements, components), optional `group` filter |
 | `list_assets` | Asset keys with their kind, filtered by `kind` and `prefix`, at most `limit` (default 200, up to 5000), with the total |
 | `check_assets` | The findings of [`wpix assets check`](#assets) |
-| `list_documents` | Levels and prefabs with name and object count |
-| `read_document` | A level or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below |
+| `list_documents` | Levels, prefabs and [native worlds](engine/worlds.md) with name and object count (a world: the objects of all its rooms, and `rooms`) |
+| `read_document` | A level or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below. A world gives `layers`, `defaultRoom` and `rooms`, each with its objects (index, id, layer, prefab, components); its problems are those `write_asset_document` checks. The edit tools stay levels and prefabs only |
 | `get_object` | One object by `id` or `index`; with `merged`, a prefab instance merged over its prefab, and the fields it overrides (`Transform.Pos.X`) |
 
 The offline checks are what the game would reject: the document parses (only `name` and `objects`, known keys in each object), ids are unique, a prefab holds one object, no object has a `class` or `group`, prefab instances expand (missing prefabs, variant cycles), every component key is in the GOD, every value matches its schema, every entity reference (`format: entity`) names an object of the document, and every asset key (`format: asset`) names a file in the asset root of the kind the field takes. Each problem names the object.
@@ -341,7 +341,7 @@ An object is selected by `id`, or by `index` for one without an id. A field is a
 | `remove_object` | Delete an object. Refused, with the referrers named, while another object refers to its id |
 | `set_asset_field` | Set an asset field; the key must exist and be a file of the kind the field takes |
 | `create_document` | Create an empty `*.level.json`, or a `*.prefab.json` with one object: a `Transform`, plus the components of `preset` when given. Never overwrites |
-| `write_asset_document` | Replace the whole text of a `*.level.json`, `*.prefab.json`, `*.sheet.json`, `*.anim.json` or `*.fx.json` after the engine's own decoder accepts it (an animation definition also needs its sheet to resolve; every `sprite` and `shader` key of a particle effect must name an image or shader in the asset root). Takes `expect` |
+| `write_asset_document` | Replace the whole text of a `*.level.json`, `*.prefab.json`, `*.world.json`, `*.sheet.json`, `*.anim.json` or `*.fx.json` after the engine's own decoder accepts it (a [native world](engine/worlds.md) is validated like the engine loads it, and each room's objects are checked like a level's; an animation definition also needs its sheet to resolve; every `sprite` and `shader` key of a particle effect must name an image or shader in the asset root). Takes `expect` |
 
 ### The game
 

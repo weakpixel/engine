@@ -307,7 +307,9 @@ func (t *tools) documentTools() []*mcp.Tool {
 		tool("read_document", "Read a document",
 			"Reads a level (*.level.json) or prefab (*.prefab.json): its text, a sha of the text (edit tools take it to refuse "+
 				"stale edits), its objects (id, prefab, component keys) and every problem the offline checks find (unknown "+
-				"components, values that do not match their schema, prefabs that do not expand). Changes nothing.",
+				"components, values that do not match their schema, prefabs that do not expand). A native world (*.world.json) "+
+				"gives its layers and, per room, its objects with their layer; its problems include the world document's own. "+
+				"Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":         pathArg,
 				"include_text": mcp.Boolean("return the text too (default true)"),
@@ -347,6 +349,13 @@ type readDocumentArgs struct {
 }
 
 func (t *tools) readDocument(_ context.Context, a readDocumentArgs) (any, error) {
+	if isWorldKey(a.Path) {
+		key, data, err := t.readWorldFile(a.Path)
+		if err != nil {
+			return nil, err
+		}
+		return t.readWorld(key, data, a.IncludeText == nil || *a.IncludeText), nil
+	}
 	key, kind, data, err := t.readDoc(a.Path)
 	if err != nil {
 		return nil, err

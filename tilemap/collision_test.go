@@ -134,6 +134,40 @@ func TestCollisionGrid(t *testing.T) {
 	}
 }
 
+func TestCollisionGridWorldOrigin(t *testing.T) {
+	m := loadTestMap(t, collisionFiles(t, `{"orientation":"orthogonal","width":3,"height":2,"tilewidth":16,"tileheight":16,
+		"tilesets":[{"firstgid":1,"source":"c.tsj"}],
+		"layers":[{"type":"tilelayer","name":"a","width":3,"height":2,"data":[0,0,0, 1,0,0]}]}`))
+	for _, off := range []gfx.Vec2{{X: -320, Y: 64}, {X: 100.5, Y: -48}} {
+		g := NewCollisionGridAt(off, m)
+		if g.WorldOrigin() != off {
+			t.Fatalf("WorldOrigin = %v", g.WorldOrigin())
+		}
+		// Cell (0, 1) is the solid one; it sits at off + (0, 16).
+		if r, want := g.CellRect(0, 1), (gfx.Rect{Min: off.Add(gfx.Vec2{Y: 16}), Max: off.Add(gfx.Vec2{X: 16, Y: 32})}); r != want {
+			t.Errorf("off %v: CellRect = %v, want %v", off, r, want)
+		}
+		if cx, cy := g.CellOf(off.Add(gfx.Vec2{X: 5, Y: 20})); cx != 0 || cy != 1 {
+			t.Errorf("off %v: CellOf = %d, %d", off, cx, cy)
+		}
+		if !g.SolidAt(off.Add(gfx.Vec2{X: 5, Y: 20})) || g.SolidAt(gfx.Vec2{X: 5, Y: 20}) {
+			t.Errorf("off %v: SolidAt is not in world pixels", off)
+		}
+		var got []image.Point
+		for p := range g.SolidIn(gfx.Rect{Min: off, Max: off.Add(gfx.Vec2{X: 48, Y: 32})}) {
+			got = append(got, p)
+		}
+		if want := []image.Point{{0, 1}}; !slices.Equal(got, want) {
+			t.Errorf("off %v: SolidIn = %v, want %v", off, got, want)
+		}
+		// Moving the grid moves the cells.
+		g.SetWorldOrigin(gfx.Vec2{})
+		if !g.SolidAt(gfx.Vec2{X: 5, Y: 20}) || g.SolidAt(off.Add(gfx.Vec2{X: 5, Y: 20})) {
+			t.Errorf("off %v: SetWorldOrigin did not move the grid", off)
+		}
+	}
+}
+
 func TestCollisionGridInfinite(t *testing.T) {
 	m := loadTestMap(t, collisionFiles(t, `{"orientation":"orthogonal","infinite":true,"width":2,"height":2,"tilewidth":16,"tileheight":16,
 		"tilesets":[{"firstgid":1,"source":"c.tsj"}],
@@ -187,8 +221,12 @@ func TestCollisionGridPanics(t *testing.T) {
 	m := loadTestMap(t, collisionFiles(t, `{"orientation":"orthogonal","width":1,"height":1,"tilewidth":16,"tileheight":16,
 		"tilesets":[{"firstgid":1,"source":"c.tsj"}],
 		"layers":[{"type":"tilelayer","name":"a","width":1,"height":1,"data":[1]},{"type":"objectgroup","name":"o","objects":[]}]}`))
-	o, _ := m.LayerByName("o")
-	mustPanicWith(t, "tilemap: NewCollisionGrid: layer o is not a tile layer (objects)", func() { NewCollisionGrid(m, o) })
+	// Object layers are not in a Map; an image layer is the drawable
+	// non-tile kind.
+	a, _ := m.LayerByName("a")
+	a.Kind = Image
+	mustPanicWith(t, "tilemap: NewCollisionGrid: layer a is not a tile layer (image)", func() { NewCollisionGrid(m, a) })
+	a.Kind = Tiles
 	copied := m.Layers[0]
 	mustPanicWith(t, "tilemap: NewCollisionGrid: layer is not a layer of the map", func() { NewCollisionGrid(m, &copied) })
 }
@@ -211,17 +249,17 @@ func mustPanicWith(t *testing.T, want string, f func()) {
 func TestFlipRect(t *testing.T) {
 	const w, h = 16, 32
 	r := rectf{2, 4, 10, 8}
-	for f := range tiled.Flip(8) {
+	for f := range Flip(8) {
 		want := rectf{math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)}
 		for _, p := range [][2]float64{{r.x0, r.y0}, {r.x1, r.y0}, {r.x0, r.y1}, {r.x1, r.y1}} {
 			x, y := p[0]-w/2, p[1]-h/2
-			if f&tiled.FlipD != 0 {
+			if f&FlipD != 0 {
 				x, y = y, x
 			}
-			if f&tiled.FlipH != 0 {
+			if f&FlipH != 0 {
 				x = -x
 			}
-			if f&tiled.FlipV != 0 {
+			if f&FlipV != 0 {
 				y = -y
 			}
 			x, y = x+w/2, y+h/2
@@ -233,7 +271,7 @@ func TestFlipRect(t *testing.T) {
 	}
 	// By hand: a diagonal flip rotates about the center (8, 16), so the
 	// top strip of the 16x32 tile becomes a column left of it.
-	if got := flipRect(rectf{0, 0, 16, 8}, tiled.FlipD, w, h); got != (rectf{-8, 8, 0, 24}) {
+	if got := flipRect(rectf{0, 0, 16, 8}, FlipD, w, h); got != (rectf{-8, 8, 0, 24}) {
 		t.Errorf("FlipD = %v", got)
 	}
 }
@@ -253,12 +291,13 @@ func TestShapeBounds(t *testing.T) {
 		{"polygon", tiled.Object{Shape: tiled.ShapePolygon, X: 8, Y: 8, Points: []tiled.Point{{X: 0, Y: -4}, {X: 4, Y: 4}, {X: -4, Y: 4}}}, rectf{4, 4, 12, 12}, false},
 		{"tile", tiled.Object{Shape: tiled.ShapeTile, X: 0, Y: 16, Width: 16, Height: 16}, rectf{0, 0, 16, 16}, false},
 	} {
-		got := shapeBounds(&tc.o)
+		o := shapesOf([]tiled.Object{tc.o})[0]
+		got := shapeBounds(&o)
 		const eps = 1e-9
 		if math.Abs(got.x0-tc.want.x0) > eps || math.Abs(got.y0-tc.want.y0) > eps || math.Abs(got.x1-tc.want.x1) > eps || math.Abs(got.y1-tc.want.y1) > eps {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
-		if isAxisRect(&tc.o) != tc.axis {
+		if isAxisRect(&o) != tc.axis {
 			t.Errorf("%s: isAxisRect = %v", tc.name, !tc.axis)
 		}
 	}

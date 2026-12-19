@@ -1,0 +1,915 @@
+?   	github.com/weakpixel/engine	[no test files]
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/anim
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkAnimation/1k-12 	   36688	     29799 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/1k-12 	   42994	     27654 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/1k-12 	   43167	     27804 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/1k-12 	   43212	     27623 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/1k-12 	   42325	     31185 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/1k-12 	   42590	     28862 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/1k-12 	   43765	     28432 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/1k-12 	   43381	     28107 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/1k-12 	   43476	     28157 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/1k-12 	   42164	     27915 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4311	    278730 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4521	    284138 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4494	    287626 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4622	    293747 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4399	    278937 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4238	    312586 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4296	    276581 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4561	    275484 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4572	    276821 ns/op	       0 B/op	       0 allocs/op
+BenchmarkAnimation/10k-12         	    4366	    279153 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/anim	29.755s
+PASS
+ok  	github.com/weakpixel/engine/anim/animbody	0.641s
+PASS
+ok  	github.com/weakpixel/engine/anim/animfile	0.418s
+PASS
+ok  	github.com/weakpixel/engine/asset/library	0.447s
+PASS
+ok  	github.com/weakpixel/engine/assetkind	0.427s
+PASS
+ok  	github.com/weakpixel/engine/camera	0.628s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/collision
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkSystemRun/1000/uniform-12         	    3192	    376493 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/uniform-12         	    3124	    379329 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/uniform-12         	    3166	    375979 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/uniform-12         	    3211	    381138 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/uniform-12         	    3288	    380861 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/uniform-12         	    3313	    377684 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/uniform-12         	    3276	    377290 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/uniform-12         	    3122	    376015 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/uniform-12         	    3248	    375145 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/uniform-12         	    3206	    375825 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     438	   2756494 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     435	   2742932 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     421	   2762776 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     441	   2746977 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     439	   2749626 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     445	   2723701 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     433	   2766830 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     439	   2721790 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     432	   2759554 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/1000/clustered-12       	     436	   2782635 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     349	   3405074 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     366	   3318678 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     349	   3403098 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     364	   3340852 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     358	   3361833 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     362	   3360946 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     346	   3395243 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     358	   3400919 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     355	   3370906 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/uniform-12        	     362	   3355419 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      30	  41583440 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      27	  41986406 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      26	  42053282 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      25	  43349396 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      31	  41819773 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      30	  42349650 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      27	  42240223 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      27	  41842275 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      27	  41204147 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystemRun/10000/clustered-12      	      27	  42079820 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  551196	      1844 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  633873	      1852 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  652923	      1898 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  666568	      1829 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  677323	      1843 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  668600	      1889 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  680655	      1852 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  667420	      1845 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  655185	      1898 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRaycast-12                        	  667004	      1849 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	    1017	   1196400 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	     984	   1200799 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	     980	   1211772 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	     996	   1218266 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	     978	   1205877 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	    1009	   1215703 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	     988	   1214773 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	     975	   1219432 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	     991	   1219488 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/sparse-12                 	     972	   1217155 ns/op	       0 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     164	   7493656 ns/op	     799 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     158	   7277556 ns/op	     829 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     177	   6676010 ns/op	     740 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     181	   6721939 ns/op	     724 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     175	   6743387 ns/op	     748 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     181	   6672951 ns/op	     724 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     171	   6953414 ns/op	     766 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     178	   6913524 ns/op	     736 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     156	   7717183 ns/op	     840 B/op	       0 allocs/op
+BenchmarkBullets/dense-12                  	     169	   6941444 ns/op	     775 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    4272	    292090 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    4116	    291916 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    4326	    314579 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    4299	    292776 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    3663	    315664 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    3832	    316803 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    3610	    390494 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    3100	    373917 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    3637	    313659 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/full-12                	    3970	    307333 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    1885	    573215 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    1964	    564132 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    2079	    561557 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    2196	    546612 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    2037	    539072 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    2133	    538711 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    2133	    535602 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    2232	    540725 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    2228	    548811 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTileShapes/partial-12             	    2168	    558351 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/collision	115.878s
+PASS
+ok  	github.com/weakpixel/engine/doc/guide/recipes	0.792s
+PASS
+ok  	github.com/weakpixel/engine/editor	0.762s
+PASS
+ok  	github.com/weakpixel/engine/editor/animedit	0.722s
+PASS
+ok  	github.com/weakpixel/engine/editor/app	0.698s
+PASS
+ok  	github.com/weakpixel/engine/editor/bridge	0.743s
+PASS
+ok  	github.com/weakpixel/engine/editor/camzoom	0.629s
+PASS
+ok  	github.com/weakpixel/engine/editor/feature	0.667s
+PASS
+ok  	github.com/weakpixel/engine/editor/filekind	0.407s
+PASS
+ok  	github.com/weakpixel/engine/editor/fxedit	0.713s
+PASS
+ok  	github.com/weakpixel/engine/editor/host	0.761s
+PASS
+ok  	github.com/weakpixel/engine/editor/hostlink	0.403s
+PASS
+ok  	github.com/weakpixel/engine/editor/sheetedit	0.679s
+?   	github.com/weakpixel/engine/editor/shotproto	[no test files]
+PASS
+ok  	github.com/weakpixel/engine/editor/toolshell	0.692s
+PASS
+ok  	github.com/weakpixel/engine/editor/toolshell/debugpanel	0.649s
+PASS
+ok  	github.com/weakpixel/engine/editor/viewer	0.728s
+PASS
+ok  	github.com/weakpixel/engine/editor/viewkit	0.649s
+PASS
+ok  	github.com/weakpixel/engine/editor/voiceview	0.695s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/extract
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkExtract/1k-12            	   13934	     86053 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/1k-12            	   14046	     85640 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/1k-12            	   14098	     85734 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/1k-12            	   13945	     86241 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/1k-12            	   13568	     88871 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/1k-12            	   13431	     88985 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/1k-12            	   13447	     88677 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/1k-12            	   13770	     87398 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/1k-12            	   13702	     88156 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/1k-12            	   13216	     90882 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1064	   1124421 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1072	   1123381 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1053	   1126962 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1068	   1122271 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1058	   1123625 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1065	   1121195 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1074	   1138310 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1098	   1098198 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1081	   1106263 ns/op	       0 B/op	       0 allocs/op
+BenchmarkExtract/10k-12           	    1042	   1111808 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   17695	     70060 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   17314	     68809 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   16978	     70017 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   17276	     68022 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   17864	     67195 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   18232	     66082 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   18196	     66017 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   18500	     65224 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   18249	     70607 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSnapshotTransforms-12    	   18583	     64953 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/extract	36.826s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/game
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkLoadRoom-12    	     162	   7306057 ns/op	 2076112 B/op	    7559 allocs/op
+BenchmarkLoadRoom-12    	     166	   7103290 ns/op	 2074773 B/op	    7551 allocs/op
+BenchmarkLoadRoom-12    	     165	   7303343 ns/op	 2074964 B/op	    7553 allocs/op
+BenchmarkLoadRoom-12    	     159	   7473487 ns/op	 2074915 B/op	    7552 allocs/op
+BenchmarkLoadRoom-12    	     164	   7207191 ns/op	 2074524 B/op	    7550 allocs/op
+BenchmarkLoadRoom-12    	     164	   7252525 ns/op	 2074604 B/op	    7552 allocs/op
+BenchmarkLoadRoom-12    	     166	   7214427 ns/op	 2074360 B/op	    7548 allocs/op
+BenchmarkLoadRoom-12    	     162	   7476006 ns/op	 2074782 B/op	    7552 allocs/op
+BenchmarkLoadRoom-12    	     159	   7481969 ns/op	 2074984 B/op	    7553 allocs/op
+BenchmarkLoadRoom-12    	     160	   7465222 ns/op	 2074897 B/op	    7552 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/game	12.715s
+PASS
+ok  	github.com/weakpixel/engine/game/gametest	0.760s
+PASS
+ok  	github.com/weakpixel/engine/gfx	0.434s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/god
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkPrefabSpawnMulti-12    	  893239	      1438 ns/op	    1750 B/op	       2 allocs/op
+BenchmarkPrefabSpawnMulti-12    	  983713	      1067 ns/op	    1675 B/op	       2 allocs/op
+BenchmarkPrefabSpawnMulti-12    	 1000000	      1046 ns/op	    1648 B/op	       2 allocs/op
+BenchmarkPrefabSpawnMulti-12    	  968725	      1072 ns/op	    1701 B/op	       2 allocs/op
+BenchmarkPrefabSpawnMulti-12    	  959412	      1072 ns/op	    1717 B/op	       2 allocs/op
+BenchmarkPrefabSpawnMulti-12    	  996903	      1112 ns/op	    1654 B/op	       2 allocs/op
+BenchmarkPrefabSpawnMulti-12    	  982473	      1108 ns/op	    1677 B/op	       2 allocs/op
+BenchmarkPrefabSpawnMulti-12    	  968236	      1055 ns/op	    1702 B/op	       2 allocs/op
+BenchmarkPrefabSpawnMulti-12    	 1159764	      1129 ns/op	    1776 B/op	       2 allocs/op
+BenchmarkPrefabSpawnMulti-12    	 1000000	      1141 ns/op	    1648 B/op	       2 allocs/op
+BenchmarkPrefabSpawn-12         	 4619900	       297.3 ns/op	     592 B/op	       0 allocs/op
+BenchmarkPrefabSpawn-12         	 4369220	       285.4 ns/op	     595 B/op	       0 allocs/op
+BenchmarkPrefabSpawn-12         	 4076534	       285.2 ns/op	     556 B/op	       0 allocs/op
+BenchmarkPrefabSpawn-12         	 4088702	       273.3 ns/op	     554 B/op	       0 allocs/op
+BenchmarkPrefabSpawn-12         	 4612570	       278.8 ns/op	     593 B/op	       0 allocs/op
+BenchmarkPrefabSpawn-12         	 4504322	       272.7 ns/op	     607 B/op	       0 allocs/op
+BenchmarkPrefabSpawn-12         	 4661083	       265.6 ns/op	     586 B/op	       0 allocs/op
+BenchmarkPrefabSpawn-12         	 4736264	       259.3 ns/op	     577 B/op	       0 allocs/op
+BenchmarkPrefabSpawn-12         	 4522137	       268.4 ns/op	     604 B/op	       0 allocs/op
+BenchmarkPrefabSpawn-12         	 4608279	       268.0 ns/op	     593 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/god	23.978s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/goscript
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkFib25-12                  	     100	  11443357 ns/op	      14 B/op	       0 allocs/op
+BenchmarkFib25-12                  	     100	  11552988 ns/op	      14 B/op	       0 allocs/op
+BenchmarkFib25-12                  	     100	  11608454 ns/op	      14 B/op	       0 allocs/op
+BenchmarkFib25-12                  	     100	  11497694 ns/op	      14 B/op	       0 allocs/op
+BenchmarkFib25-12                  	     100	  11514655 ns/op	      14 B/op	       0 allocs/op
+BenchmarkFib25-12                  	     100	  11455448 ns/op	      14 B/op	       0 allocs/op
+BenchmarkFib25-12                  	      97	  11604462 ns/op	      14 B/op	       0 allocs/op
+BenchmarkFib25-12                  	     100	  11486466 ns/op	      14 B/op	       0 allocs/op
+BenchmarkFib25-12                  	     100	  11709394 ns/op	      14 B/op	       0 allocs/op
+BenchmarkFib25-12                  	     100	  11995886 ns/op	      14 B/op	       0 allocs/op
+BenchmarkSquares-12                	      96	  13265238 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquares-12                	      86	  13081671 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquares-12                	      87	  13069702 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquares-12                	      92	  13108060 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquares-12                	      90	  12836617 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquares-12                	      88	  12952412 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquares-12                	      92	  12899092 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquares-12                	      97	  12986872 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquares-12                	      92	  13197052 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSquares-12                	      90	  13371264 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      20	  56817318 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      20	  56663773 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      20	  57228808 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      20	  56813837 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      20	  56835498 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      20	  56742189 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      20	  56643884 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      20	  56823418 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      20	  56488429 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCollatz-12                	      21	  55694326 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3265	    368559 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3249	    366122 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3351	    359635 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3324	    359585 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3025	    359578 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3290	    361070 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3228	    371909 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3164	    359564 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3506	    349407 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeFib25-12            	    3396	    390100 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    1996	    550261 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    2131	    554838 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    2216	    545296 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    2236	    534769 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    2312	    525178 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    2371	    501268 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    2396	    501987 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    2146	    511355 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    2426	    502346 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeSquares-12          	    2382	    500724 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     850	   1411182 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     852	   1417689 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     841	   1412383 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     849	   1412827 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     853	   1415887 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     854	   1405630 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     849	   1417350 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     847	   1410989 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     855	   1411216 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeCollatz-12          	     848	   1415262 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5089	    225100 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5179	    223643 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5342	    229837 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5229	    223591 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5269	    221596 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5391	    221120 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5325	    216939 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5236	    223657 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5397	    226808 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticles1000-12          	    5017	    235837 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  415407	      2939 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  397710	      2948 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  396936	      2962 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  419828	      2948 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  392462	      2964 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  392370	      2895 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  422404	      2895 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  420925	      2781 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  435414	      2658 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeParticles1000-12    	  457346	      2683 ns/op	       0 B/op	       0 allocs/op
+BenchmarkClosureCalls-12           	     229	   5293168 ns/op	      88 B/op	       3 allocs/op
+BenchmarkClosureCalls-12           	     210	   5726136 ns/op	      88 B/op	       3 allocs/op
+BenchmarkClosureCalls-12           	     210	   5712639 ns/op	      88 B/op	       3 allocs/op
+BenchmarkClosureCalls-12           	     211	   5682062 ns/op	      88 B/op	       3 allocs/op
+BenchmarkClosureCalls-12           	     211	   5719783 ns/op	      88 B/op	       3 allocs/op
+BenchmarkClosureCalls-12           	     210	   5672836 ns/op	      88 B/op	       3 allocs/op
+BenchmarkClosureCalls-12           	     229	   5326586 ns/op	      88 B/op	       3 allocs/op
+BenchmarkClosureCalls-12           	     226	   5363098 ns/op	      88 B/op	       3 allocs/op
+BenchmarkClosureCalls-12           	     224	   5452222 ns/op	      88 B/op	       3 allocs/op
+BenchmarkClosureCalls-12           	     216	   5623269 ns/op	      88 B/op	       3 allocs/op
+BenchmarkDictRead/dot-12           	 7386926	       160.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/dot-12           	 7325150	       163.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/dot-12           	 7342324	       164.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/dot-12           	 7048752	       166.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/dot-12           	 7469498	       160.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/dot-12           	 7376584	       164.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/dot-12           	 6789664	       163.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/dot-12           	 7309552	       163.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/dot-12           	 7642282	       159.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/dot-12           	 7320996	       162.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 8158311	       151.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 7903953	       148.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 8031963	       150.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 8075082	       150.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 8076339	       150.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 7991547	       149.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 7918677	       150.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 7831872	       162.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 7777172	       152.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/brackets-12      	 8003851	       152.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 6846262	       174.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 6751833	       175.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 7314456	       163.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 7295535	       168.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 6763540	       175.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 6825732	       179.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 6650350	       181.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 7014513	       173.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 6893896	       173.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkDictRead/maybe-12         	 7011723	       173.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6677344	       178.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6756930	       178.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6587736	       182.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6759046	       177.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6799548	       177.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6756402	       178.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6794804	       179.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6651615	       179.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6705409	       179.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout16-12               	 6737948	       179.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 5921208	       198.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 6284164	       194.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 6351970	       199.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 5932654	       204.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 5854323	       203.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 5959234	       202.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 5898988	       207.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 5853183	       204.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 5896962	       200.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayout24-12               	 5840594	       199.3 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/goscript	167.034s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/hierarchy
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkSystem/1000children/depth1-12         	   10000	    105532 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth1-12         	   10000	    105261 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth1-12         	   10000	    109165 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth1-12         	   10000	    103588 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth1-12         	   12086	     99710 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth1-12         	   12151	     98799 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth1-12         	   10000	    102926 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth1-12         	   10000	    140424 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth1-12         	   11130	    107470 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth1-12         	   10000	    105431 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7249	    166292 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7406	    161839 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7293	    160691 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7526	    159034 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7651	    156716 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7675	    158288 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7432	    159152 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7412	    158239 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7653	    158881 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSystem/1000children/depth3-12         	    7593	    157193 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/hierarchy	23.796s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/input
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkRouterUpdate-12    	  592406	      1816 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouterUpdate-12    	  697200	      1823 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouterUpdate-12    	  676466	      1810 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouterUpdate-12    	  701850	      1776 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouterUpdate-12    	  705609	      1764 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouterUpdate-12    	  660160	      1821 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouterUpdate-12    	  660448	      1854 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouterUpdate-12    	  653752	      1875 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouterUpdate-12    	  630916	      1910 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRouterUpdate-12    	  630212	      1905 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/input	12.576s
+PASS
+ok  	github.com/weakpixel/engine/input/ebiteninput	0.602s
+PASS
+ok  	github.com/weakpixel/engine/input/inputsys	0.647s
+PASS
+ok  	github.com/weakpixel/engine/internal/deps	0.450s
+PASS
+ok  	github.com/weakpixel/engine/internal/editorapp	0.786s
+PASS
+ok  	github.com/weakpixel/engine/internal/fieldpath	0.433s
+?   	github.com/weakpixel/engine/internal/gamemark	[no test files]
+PASS
+ok  	github.com/weakpixel/engine/internal/marker	0.462s
+PASS
+ok  	github.com/weakpixel/engine/internal/marker/enum	0.471s
+PASS
+ok  	github.com/weakpixel/engine/internal/shaderparam	0.459s
+PASS
+ok  	github.com/weakpixel/engine/jsonedit	0.410s
+PASS
+ok  	github.com/weakpixel/engine/motion	0.416s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/particles
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkParticleSystem/100x100-12         	   19834	     60140 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/100x100-12         	   19849	     60210 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/100x100-12         	   20097	     59979 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/100x100-12         	   20084	     60909 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/100x100-12         	   19203	     62686 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/100x100-12         	   19414	     61788 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/100x100-12         	   18686	     64163 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/100x100-12         	   18550	     64836 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/100x100-12         	   18266	     66255 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/100x100-12         	   17860	     66727 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   22285	     54032 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   21646	     54807 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   22329	     53699 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   22761	     52279 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   23169	     51382 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   23468	     50903 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   23044	     52488 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   22364	     54350 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   21386	     55497 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleSystem/1x10k-12           	   22220	     51775 ns/op	       0 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    3811	    283917 ns/op	     10000 particles	    1574 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    4003	    281756 ns/op	     10000 particles	    1498 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    3945	    297282 ns/op	     10000 particles	    1520 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    3478	    314649 ns/op	     10000 particles	    1724 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    3472	    316700 ns/op	     10000 particles	    1727 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    4078	    282907 ns/op	     10000 particles	    1470 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    4096	    280169 ns/op	     10000 particles	    1464 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    4040	    298221 ns/op	     10000 particles	    1484 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    3699	    318739 ns/op	     10000 particles	    1621 B/op	       0 allocs/op
+BenchmarkParticleExtract/100x100-12        	    3523	    318018 ns/op	     10000 particles	    1702 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    3637	    302454 ns/op	      9849 particles	    1649 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    3696	    304643 ns/op	      9849 particles	    1623 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    3583	    313984 ns/op	      9849 particles	    1674 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    3709	    322141 ns/op	      9849 particles	    1617 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    4054	    294786 ns/op	      9849 particles	    1479 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    4048	    294210 ns/op	      9849 particles	    1481 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    3871	    296939 ns/op	      9849 particles	    1549 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    4050	    287076 ns/op	      9849 particles	    1481 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    3952	    292976 ns/op	      9849 particles	    1517 B/op	       0 allocs/op
+BenchmarkParticleExtract/1x10k-12          	    3946	    280865 ns/op	      9849 particles	    1520 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/particles	47.773s
+PASS
+ok  	github.com/weakpixel/engine/particles/fxfile	0.452s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/physics
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkRun/1k-pile-12   	     572	   2115582 ns/op	     280 B/op	       0 allocs/op
+BenchmarkRun/1k-pile-12   	     560	   2170514 ns/op	     286 B/op	       0 allocs/op
+BenchmarkRun/1k-pile-12   	     556	   2217050 ns/op	     308 B/op	       0 allocs/op
+BenchmarkRun/1k-pile-12   	     560	   2167708 ns/op	     130 B/op	       0 allocs/op
+BenchmarkRun/1k-pile-12   	     567	   2192316 ns/op	     205 B/op	       0 allocs/op
+BenchmarkRun/1k-pile-12   	     554	   2156449 ns/op	     131 B/op	       0 allocs/op
+BenchmarkRun/1k-pile-12   	     580	   2102601 ns/op	     200 B/op	       0 allocs/op
+BenchmarkRun/1k-pile-12   	     619	   2055513 ns/op	     117 B/op	       0 allocs/op
+BenchmarkRun/1k-pile-12   	     584	   2103985 ns/op	     274 B/op	       0 allocs/op
+BenchmarkRun/1k-pile-12   	     594	   2082284 ns/op	     196 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	    9786	    117846 ns/op	       4 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	   10000	    117788 ns/op	       4 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	   10272	    116992 ns/op	       4 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	   10000	    115215 ns/op	       4 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	   10000	    116691 ns/op	       4 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	   10000	    116979 ns/op	       4 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	    9895	    114676 ns/op	       4 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	   10028	    119701 ns/op	       4 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	    9777	    119096 ns/op	       4 B/op	       0 allocs/op
+BenchmarkRun/100-on-1k-static-12         	    9984	    118999 ns/op	       4 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  153477	      7837 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  151414	      7989 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  148677	      8146 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  144660	      8334 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  145548	      8315 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  144970	      8336 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  144422	      8470 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  140706	      8555 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  140641	      8447 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=0pct/variant=today-12         	  142850	      8183 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  198021	      6047 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  195663	      5963 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  202984	      5914 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  201255	      5898 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  203421	      5936 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  205072	      5892 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  197728	      5933 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  201543	      5976 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  197502	      5964 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=1000/bodies=25pct/variant=today-12        	  199194	      6049 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14734	     81452 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14792	     81292 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14767	     81210 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14779	     81120 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14577	     81939 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14566	     82665 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14340	     84211 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14287	     83830 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14376	     83717 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=0pct/variant=today-12        	   14336	     83848 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   19033	     62949 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   18966	     63105 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   19078	     63055 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   19046	     62829 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   19065	     62848 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   19170	     62743 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   18944	     62943 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   19136	     62693 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   19046	     62892 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   18903	     62970 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/physics	74.371s
+PASS
+ok  	github.com/weakpixel/engine/prefab	0.505s
+PASS
+ok  	github.com/weakpixel/engine/project	0.438s
+PASS
+ok  	github.com/weakpixel/engine/release	0.513s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/render
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkSort10k-12      	     682	   1706743 ns/op	     180 B/op	       0 allocs/op
+BenchmarkSort10k-12      	     705	   1673730 ns/op	     174 B/op	       0 allocs/op
+BenchmarkSort10k-12      	     717	   1673238 ns/op	     171 B/op	       0 allocs/op
+BenchmarkSort10k-12      	     722	   1676235 ns/op	     170 B/op	       0 allocs/op
+BenchmarkSort10k-12      	     721	   1688338 ns/op	     170 B/op	       0 allocs/op
+BenchmarkSort10k-12      	     712	   1691669 ns/op	     172 B/op	       0 allocs/op
+BenchmarkSort10k-12      	     700	   1702370 ns/op	     175 B/op	       0 allocs/op
+BenchmarkSort10k-12      	     685	   1710787 ns/op	     179 B/op	       0 allocs/op
+BenchmarkSort10k-12      	     721	   1718551 ns/op	     170 B/op	       0 allocs/op
+BenchmarkSort10k-12      	     711	   1714044 ns/op	     172 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	428879841	         2.805 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	429049864	         2.803 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	425839965	         2.823 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	412342930	         2.857 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	426421060	         2.806 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	426640440	         2.810 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	427238163	         2.801 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	428721522	         2.800 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	429527083	         2.801 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/facade-12         	427759563	         2.994 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	475672506	         2.537 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	472368208	         2.526 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	476583066	         2.518 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	476403242	         2.482 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	488886584	         2.453 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	486141097	         2.459 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	488787885	         2.454 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	489431326	         2.459 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	485992293	         2.476 ns/op	       0 B/op	       0 allocs/op
+BenchmarkSpriteGet/generic-12        	483441982	         2.466 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/render	37.934s
+PASS
+ok  	github.com/weakpixel/engine/resolver	0.703s
+PASS
+ok  	github.com/weakpixel/engine/room	0.741s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/script
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkMove1000-12           	    3523	    322445 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMove1000-12           	    3775	    319548 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMove1000-12           	    3441	    314024 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMove1000-12           	    3801	    314514 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMove1000-12           	    3832	    306362 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMove1000-12           	    3676	    331158 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMove1000-12           	    3765	    318353 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMove1000-12           	    3884	    310579 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMove1000-12           	    3752	    321556 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMove1000-12           	    3786	    318588 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  150528	      8012 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  144926	      8286 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  150408	      8014 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  149673	      7976 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  149328	      7997 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  148772	      8023 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  150705	      8006 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  148748	      8084 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  148496	      8047 ns/op	       0 B/op	       0 allocs/op
+BenchmarkNativeMove1000-12     	  150679	      8036 ns/op	       0 B/op	       0 allocs/op
+--- FAIL: BenchmarkBehaviors1000
+    alloc_test.go:136: asset: load script.Script b.gs: b.gs:2:1: goscript: a script starts with a package clause (package <name>)
+BenchmarkTweenStart/go-12      	 7685412	       155.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/go-12      	 7736763	       156.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/go-12      	 7782826	       154.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/go-12      	 7837142	       153.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/go-12      	 7846986	       154.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/go-12      	 7529586	       154.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/go-12      	 7840438	       153.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/go-12      	 7860760	       153.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/go-12      	 7851022	       153.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/go-12      	 7805116	       154.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 2122860	       568.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 1996141	       602.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 2000630	       593.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 2098894	       568.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 2066365	       579.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 2111712	       568.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 2128456	       564.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 2104178	       572.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 2114047	       566.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-engine-lens-12         	 2116028	       567.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2082261	       568.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2126494	       563.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2214602	       544.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2193927	       543.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2294438	       523.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2274334	       519.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2329548	       510.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2343068	       512.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2379734	       505.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweenStart/script-field-lens-12          	 2348606	       515.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3884	    419600 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3918	    317559 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3850	    316471 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3938	    302886 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3763	    316435 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3909	    308386 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3891	    308576 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3940	    301824 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3925	    304153 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryMove1000-12                       	    3764	    320433 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLibraryParse-12                          	   12046	     99561 ns/op	   69134 B/op	    1282 allocs/op
+BenchmarkLibraryParse-12                          	   12543	     95884 ns/op	   69152 B/op	    1282 allocs/op
+BenchmarkLibraryParse-12                          	   12382	     96817 ns/op	   69141 B/op	    1282 allocs/op
+BenchmarkLibraryParse-12                          	   12302	     97527 ns/op	   69149 B/op	    1282 allocs/op
+BenchmarkLibraryParse-12                          	   12452	     96348 ns/op	   69133 B/op	    1282 allocs/op
+BenchmarkLibraryParse-12                          	   12469	     96555 ns/op	   69138 B/op	    1282 allocs/op
+BenchmarkLibraryParse-12                          	   12354	     97183 ns/op	   69141 B/op	    1282 allocs/op
+BenchmarkLibraryParse-12                          	   12446	     96971 ns/op	   69125 B/op	    1282 allocs/op
+BenchmarkLibraryParse-12                          	   12420	     96381 ns/op	   69105 B/op	    1282 allocs/op
+BenchmarkLibraryParse-12                          	   12439	     96323 ns/op	   69131 B/op	    1282 allocs/op
+FAIL
+exit status 1
+FAIL	github.com/weakpixel/engine/script	85.293s
+?   	github.com/weakpixel/engine/script/api	[no test files]
+PASS
+ok  	github.com/weakpixel/engine/script/bind	0.632s
+PASS
+ok  	github.com/weakpixel/engine/script/decl	0.405s
+?   	github.com/weakpixel/engine/script/internal/gameexport	[no test files]
+PASS
+ok  	github.com/weakpixel/engine/scriptgame	0.690s
+PASS
+ok  	github.com/weakpixel/engine/sheetfile	0.385s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/sound
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkRunEmitters-12    	   17781	     67425 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRunEmitters-12    	   17377	     69069 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRunEmitters-12    	   17397	     67919 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRunEmitters-12    	   17840	     67433 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRunEmitters-12    	   10000	    102279 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRunEmitters-12    	   17353	     68542 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRunEmitters-12    	   17860	     66994 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRunEmitters-12    	   17812	     67292 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRunEmitters-12    	   17871	     69212 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRunEmitters-12    	   16858	     70239 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/sound	12.299s
+PASS
+ok  	github.com/weakpixel/engine/speech	0.659s
+PASS
+ok  	github.com/weakpixel/engine/tiled	0.396s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/tilemap
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkTilemapExtract/level-12         	   85845	     13665 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-12         	   83060	     13784 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-12         	   88618	     13545 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-12         	   87488	     13642 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-12         	   87895	     13561 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-12         	   87409	     13634 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-12         	   88015	     18610 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-12         	   88128	     13541 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-12         	   88447	     13587 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-12         	   88670	     13553 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1267813	       938.9 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1361556	       880.6 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1381928	       868.3 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1373440	       873.3 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1381018	       868.8 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1383068	       883.9 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1394750	       860.9 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1387503	       864.4 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1383805	       870.5 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/level-chunked-12 	 1361925	       884.3 ns/op	        12.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   15226	     78849 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   15156	     78994 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   15320	     78335 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   15109	     79532 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   15223	     78679 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   15126	     79383 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   15212	     79358 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   15244	     78527 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   15084	     79386 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-12         	   14877	     79973 ns/op	      3840 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1054 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1054 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1047 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1395 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1079 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1051 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	  976471	      1067 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1049 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1053 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1049 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/tilemap	48.386s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/anim	0.601s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/assets	0.411s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/cli	0.417s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/devserver	0.474s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/eject	0.444s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/export	0.486s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/framelog	0.418s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/gen	0.466s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/goddoc	0.415s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/mcp	0.391s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/mcpserver	0.689s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/newgame	0.689s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/releasecheck	0.389s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/runproject	0.467s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/schema	0.448s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/scriptdoc	0.389s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/scriptfmt	0.434s
+PASS
+ok  	github.com/weakpixel/engine/tools/internal/tileset	0.396s
+?   	github.com/weakpixel/engine/tools/release/check	[no test files]
+?   	github.com/weakpixel/engine/tools/release/editor-files	[no test files]
+?   	github.com/weakpixel/engine/tools/wpix	[no test files]
+PASS
+ok  	github.com/weakpixel/engine/tools/wpix/cmd	0.571s
+PASS
+ok  	github.com/weakpixel/engine/tools/wpix-editor	0.758s
+PASS
+ok  	github.com/weakpixel/engine/tools/wpix-editor/cmd	0.757s
+?   	github.com/weakpixel/engine/tools/wpix-editor/internal/native	[no test files]
+PASS
+ok  	github.com/weakpixel/engine/tools/wpix-runtime	0.727s
+goos: darwin
+goarch: amd64
+pkg: github.com/weakpixel/engine/tween
+cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
+BenchmarkTweens/pos-10k-12         	    2616	    444859 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/pos-10k-12         	    2709	    441148 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/pos-10k-12         	    2722	    441102 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/pos-10k-12         	    2732	    441246 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/pos-10k-12         	    2708	    440812 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/pos-10k-12         	    2710	    441459 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/pos-10k-12         	    2701	    440703 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/pos-10k-12         	    2715	    440659 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/pos-10k-12         	    2719	    440318 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/pos-10k-12         	    2720	    440904 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    4248	    272377 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    4456	    385522 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    3859	    293518 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    4275	    272532 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    4424	    270876 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    4422	    270614 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    4444	    274932 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    4352	    274574 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    4411	    272742 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTweens/mixed-10k-on-2.5k-12         	    4423	    271227 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2668	    440430 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2734	    439628 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2678	    440842 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2694	    441923 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2670	    442581 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2736	    439529 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2719	    440595 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2707	    442479 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2719	    440043 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/typed-12    	    2685	    441592 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6756	    179272 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6750	    178874 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6706	    180302 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6735	    179136 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6603	    183295 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6165	    182324 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6792	    186530 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6729	    183208 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6735	    183096 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/typed-12   	    6354	    180564 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8611730	       139.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8360244	       141.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8609845	       139.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8616861	       139.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8578952	       139.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8628114	       139.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8604086	       139.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8582487	       140.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8078770	       143.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/typed-12            	 8419725	       140.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2544	    465719 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2584	    480559 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2583	    461854 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2599	    465209 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2536	    465221 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2587	    463584 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2595	    463076 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2575	    462071 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2590	    463061 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-vec2-10k/field-12    	    2563	    462861 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5304	    230661 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5067	    236451 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5062	    229497 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5032	    229623 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5236	    235882 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5229	    236040 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5049	    233449 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5331	    229130 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5265	    231221 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/tick-float-10k/field-12   	    5085	    232269 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8178217	       146.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8206401	       146.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8194309	       146.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8164610	       146.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8188747	       146.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8230450	       146.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8186395	       146.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8190182	       147.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8202526	       146.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLensKinds/start/field-12            	 8201613	       146.3 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/weakpixel/engine/tween	96.960s
+PASS
+ok  	github.com/weakpixel/engine/worldmap	0.641s
+PASS
+ok  	github.com/weakpixel/engine/worldmap/worldfile	0.389s
+PASS
+ok  	github.com/weakpixel/engine/xmath	0.391s
+FAIL

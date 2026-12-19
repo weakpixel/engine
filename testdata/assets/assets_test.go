@@ -42,7 +42,7 @@ func TestLibIsValid(t *testing.T) {
 	render.RegisterLoaders(srv, render.LoaderOptions{})
 	tilemap.RegisterLoaders(srv)
 	anim.RegisterLoaders(srv)
-	if _, err := tilemap.LoadWorldSync(srv.Global(), "world-1/world-1.world"); err != nil {
+	if _, err := tilemap.LoadTiledWorldSync(srv.Global(), "world-1/world-1.world"); err != nil {
 		t.Error(err)
 	}
 	if _, err := anim.LoadClipSetSync(srv.Global(), "global/hero/hero.anim.json"); err != nil {

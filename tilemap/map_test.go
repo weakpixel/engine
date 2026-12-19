@@ -12,7 +12,6 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 	testassets "github.com/weakpixel/engine/testdata/assets"
-	"github.com/weakpixel/engine/tiled"
 )
 
 func near(a, b float32) bool { return math.Abs(float64(a-b)) < 1e-4 }
@@ -26,11 +25,11 @@ func TestMapLayersAndTiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := MapStoreOf(srv).Get(h)
-	if m.Width != 6 || m.Height != 4 || m.TileW != 16 || m.TileH != 16 || m.RenderOrder != RightDown || m.Infinite {
+	if m.Tiled.Width != 6 || m.Tiled.Height != 4 || m.TileW != 16 || m.TileH != 16 || m.RenderOrder != RightDown || m.Tiled.Infinite {
 		t.Fatalf("map = %+v", m)
 	}
 	var paths []string
-	for _, l := range m.Layers {
+	for _, l := range m.Tiled.Layers {
 		paths = append(paths, l.Path+":"+l.Kind.String())
 	}
 	if !slices.Equal(paths, testassets.Level1Layers) {
@@ -45,22 +44,23 @@ func TestMapLayersAndTiles(t *testing.T) {
 		t.Error("the invisible image layer's image did not load")
 	}
 	ct, ok := m.LayerByName("collider-tiles")
-	if !ok || !near(ct.Opacity, 0.2) || ct.Class != "colliders" || m.Layers[ct.Parent].Name != "colliders" {
+	ctl := m.Tiled.LayerOf(ct)
+	if !ok || !near(ct.Opacity, 0.2) || ctl.Class != "colliders" || m.Tiled.Layers[ctl.Parent].Name != "colliders" {
 		t.Errorf("collider-tiles = %+v", ct)
 	}
-	if p, _ := ct.Props.String("renderPass"); p != "debug" {
+	if p, _ := ctl.Props.String("renderPass"); p != "debug" {
 		t.Errorf("renderPass = %q", p)
 	}
-	if l, ok := m.LayerByPathKind("entity-group/entities", Objects); !ok || len(l.Objects) != 3 || m.Layers[l.Parent].Name != "entity-group" {
+	if l, ok := m.Tiled.LayerByPathKind("entity-group/entities", Objects); !ok || len(l.Objects) != 3 || m.Tiled.Layers[l.Parent].Name != "entity-group" || l.MapLayer != -1 {
 		t.Errorf("entities objects = %+v", l)
 	}
-	if l, _ := m.LayerByPath("entity-group/entities"); l.Kind != Tiles {
+	if l, _ := m.Tiled.LayerByPath("entity-group/entities"); l.Kind != Tiles || m.Layers[l.MapLayer].Kind != Tiles {
 		t.Error("LayerByPath does not return the first layer in draw order")
 	}
 
 	// GIDs 1-8 are temple, 9-11 colliders.
 	wall, ok := m.Tile(9)
-	if !ok || wall.Class != "wall" || len(wall.Shapes) != 1 || wall.Shapes[0].Width != 16 || wall.Shapes[0].Height != 16 {
+	if !ok || wall.Class != "wall" || len(wall.Shapes) != 1 || wall.Shapes[0].W != 16 || wall.Shapes[0].H != 16 {
 		t.Fatalf("Tile(9) = %+v", wall)
 	}
 	if st, ok := wall.Props.Bool("static"); !ok || !st {
@@ -78,8 +78,8 @@ func TestMapLayersAndTiles(t *testing.T) {
 
 	main, _ := m.LayerByName("main")
 	nonEmpty := 0
-	for cy := range m.Height {
-		for cx := range m.Width {
+	for cy := range m.Tiled.Height {
+		for cx := range m.Tiled.Width {
 			gid, _, ok := m.Cell(main, cx, cy)
 			if !ok {
 				t.Fatalf("Cell(%d,%d) not ok", cx, cy)
@@ -92,11 +92,11 @@ func TestMapLayersAndTiles(t *testing.T) {
 	if nonEmpty != testassets.Level1MainTiles {
 		t.Errorf("main has %d tiles, want %d", nonEmpty, testassets.Level1MainTiles)
 	}
-	if _, _, ok := m.Cell(main, m.Width, 0); ok {
+	if _, _, ok := m.Cell(main, m.Tiled.Width, 0); ok {
 		t.Error("Cell outside the grid is ok")
 	}
-	if _, _, ok := m.Cell(&m.Layers[2], 0, 0); ok {
-		t.Error("Cell of a group is ok")
+	if _, _, ok := m.Cell(&Layer{Kind: Image}, 0, 0); ok {
+		t.Error("Cell of an image layer is ok")
 	}
 }
 
@@ -107,7 +107,7 @@ func TestMapObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := MapStoreOf(srv).Get(h)
-	l, player, ok := m.FindObject("player")
+	l, player, ok := m.Tiled.FindObject("player")
 	if !ok || player.Class != "player" || l.Name != "entities" {
 		t.Fatalf("player = %+v", player)
 	}
@@ -115,20 +115,20 @@ func TestMapObjects(t *testing.T) {
 		t.Errorf("ObjectPos = %v", p)
 	}
 	chicks := 0
-	for _, o := range m.ObjectsOfClass("chick") {
+	for _, o := range m.Tiled.ObjectsOfClass("chick") {
 		chicks++
 		if mass, ok := o.Props.Float("mass"); !ok || mass != 1 {
 			t.Errorf("chick %d mass = %v", o.ID, mass)
 		}
 	}
 	all := 0
-	for range m.Objects() {
+	for range m.Tiled.Objects() {
 		all++
 	}
 	if chicks != 2 || all != 3 {
 		t.Errorf("%d chicks, %d objects", chicks, all)
 	}
-	if _, _, ok := m.FindObject("nobody"); ok {
+	if _, _, ok := m.Tiled.FindObject("nobody"); ok {
 		t.Error("FindObject(nobody)")
 	}
 }
@@ -183,16 +183,16 @@ func TestInfiniteMapCells(t *testing.T) {
 	}
 	m := MapStoreOf(srv).Get(h)
 	l := &m.Layers[0]
-	if l.Origin != image.Pt(-4, -2) || l.W != 6 || l.H != 4 || len(l.GIDs) != 24 {
+	if l.Origin != image.Pt(-4, -2) || l.W != 6 || l.H != 4 || len(l.Cells) != 24 {
 		t.Fatalf("grid origin %v size %dx%d", l.Origin, l.W, l.H)
 	}
 	for _, tc := range []struct {
 		cx, cy int
 		gid    uint32
-		flip   tiled.Flip
+		flip   Flip
 		ok     bool
 	}{
-		{-4, -2, 1, 0, true}, {-3, -1, 4, 0, true}, {1, 0, 1, tiled.FlipH, true}, {1, 1, 4, 0, true},
+		{-4, -2, 1, 0, true}, {-3, -1, 4, 0, true}, {1, 0, 1, FlipH, true}, {1, 1, 4, 0, true},
 		{-1, -1, 0, 0, true}, {2, 0, 0, 0, false}, {-5, 0, 0, 0, false},
 	} {
 		gid, flip, ok := m.Cell(l, tc.cx, tc.cy)
@@ -220,11 +220,12 @@ func TestGroupComposition(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := MapStoreOf(srv).Get(h)
-	l, ok := m.LayerByPath("g/inner/t")
+	tl, ok := m.Tiled.LayerByPath("g/inner/t")
 	if !ok {
 		t.Fatal("no g/inner/t")
 	}
-	if l.Offset != (gfx.Vec2{X: 11, Y: 5}) || !near(l.Opacity, 0.25) || l.Parallax != (gfx.Vec2{X: 0.5, Y: 2}) || l.Visible || l.Parent != 1 {
+	l := &m.Layers[tl.MapLayer]
+	if l.Offset != (gfx.Vec2{X: 11, Y: 5}) || !near(l.Opacity, 0.25) || l.Parallax != (gfx.Vec2{X: 0.5, Y: 2}) || l.Visible || tl.Parent != 1 || m.Tiled.LayerOf(l) != tl {
 		t.Errorf("layer = %+v", l)
 	}
 	// #ff8080 (opaque) times #80ffffff (alpha 0x80): RGB ff8080, alpha 80.

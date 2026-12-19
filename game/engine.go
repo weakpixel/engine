@@ -32,6 +32,7 @@ import (
 	"github.com/weakpixel/engine/sound"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/tween"
+	"github.com/weakpixel/engine/worldmap"
 )
 
 // Engine implements ebiten.Game and owns the engine plumbing. Create it
@@ -121,6 +122,11 @@ type Engine struct {
 	// packagePending are levels waiting for the packs of their package to
 	// be mounted before their parts load (see inPackage).
 	packagePending []*Level
+	// worlds are the world scopes of the loaded rooms, by world key, and
+	// installed the world whose layers are in Layers and Groups (see
+	// room-level.go).
+	worlds    map[string]*worldRef
+	installed *installedWorld
 	// boot is the load of the library's global package, or nil.
 	boot *library.Load
 	// levels are the loaded levels, in load order (see Levels).
@@ -227,6 +233,7 @@ func New(cfg Config) *Engine {
 	anim.RegisterLoaders(e.assets)
 	particles.RegisterLoaders(e.assets)
 	tilemap.RegisterLoaders(e.assets)
+	worldmap.RegisterLoaders(e.assets)
 	prefab.RegisterLoader(e.assets, prefab.Options{World: e.world, Assets: func(sc *asset.Scope) god.AssetResolver {
 		// Each prefab resolves its art into its own scope, released with it.
 		r := resolver.New(e.assets)

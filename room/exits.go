@@ -39,7 +39,11 @@ func (r *Rooms) checkExits() {
 				fire = r.pressed(en, ex.Action)
 			}
 			if fire {
-				r.GoTo(ex.Target, ex.Spawn, With(ex.Transition))
+				opts := []Option{With(ex.Transition)}
+				if ex.World != "" {
+					opts = append(opts, InWorld(ex.World))
+				}
+				r.GoTo(ex.Target, ex.Spawn, opts...)
 				return
 			}
 		}

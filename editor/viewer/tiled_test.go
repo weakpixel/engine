@@ -215,7 +215,7 @@ func TestMapPreview(t *testing.T) {
 	}
 	// A group's checkbox hides its children: every layer below entity-group.
 	group, children := -1, 0
-	for i, l := range m.Layers {
+	for i, l := range m.Tiled.Layers {
 		if l.Kind == tilemap.Group && l.Name == "entity-group" {
 			group = i
 		}
@@ -238,8 +238,8 @@ func TestMapPreview(t *testing.T) {
 
 	// The three point objects of the entities layer: hover the last, click it.
 	var ref objRef
-	for i := range m.Layers {
-		if m.Layers[i].Kind == tilemap.Objects && len(m.Layers[i].Objects) > 0 {
+	for i := range m.Tiled.Layers {
+		if m.Tiled.Layers[i].Kind == tilemap.Objects && len(m.Tiled.Layers[i].Objects) > 0 {
 			ref = objRef{i, 2}
 			break
 		}

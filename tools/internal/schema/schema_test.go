@@ -215,7 +215,7 @@ func TestRunWritesFiles(t *testing.T) {
 	if err := Run(Options{Out: dir, Inputs: []string{fixtureGOD}}, &stdout); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"anim", "sheet", "atlas", "bindings", "library", "weakpixel", "level", "prefab"} {
+	for _, name := range []string{"anim", "sheet", "atlas", "bindings", "library", "weakpixel", "level", "prefab", "world"} {
 		data, err := os.ReadFile(filepath.Join(dir, name+".schema.json"))
 		if err != nil {
 			t.Fatal(err)
@@ -239,7 +239,7 @@ func TestRunWritesFiles(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir2, "level.schema.json")); err == nil {
 		t.Error("level schema written without GOD files")
 	}
-	if !strings.Contains(stdout.String(), "level, prefab: skipped") {
+	if !strings.Contains(stdout.String(), "level, prefab, world: skipped") {
 		t.Errorf("no skip note:\n%s", stdout.String())
 	}
 	if _, err := os.Stat(filepath.Join(dir2, "anim.schema.json")); err != nil {
@@ -258,5 +258,42 @@ func TestRunUsesSchemaOut(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "gen", "schemas", "anim.schema.json")); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestWorldSchema checks the native world schema: the document's fixed
+// fields, and room objects that are the level's objects plus "layer".
+func TestWorldSchema(t *testing.T) {
+	loaded, err := goddoc.Load([]string{fixtureGOD})
+	if err != nil {
+		t.Fatal(err)
+	}
+	world := asMap(t, worldSchema(loaded.Components))
+	level := asMap(t, documentSchema(false, loaded.Components))
+	if marshal(t, world["definitions"]) != marshal(t, level["definitions"]) {
+		t.Error("world and level schemas define components differently")
+	}
+	props := world["properties"].(map[string]any)
+	if props["format"].(map[string]any)["const"] != "weakpixel.world" {
+		t.Errorf("format = %v", props["format"])
+	}
+	room := props["rooms"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)
+	object := room["objects"].(map[string]any)["items"].(map[string]any)
+	objProps := object["properties"].(map[string]any)
+	if _, ok := objProps["layer"]; !ok {
+		t.Error("room objects have no layer")
+	}
+	levelObj := level["properties"].(map[string]any)["objects"].(map[string]any)["items"].(map[string]any)
+	if _, ok := levelObj["properties"].(map[string]any)["layer"]; ok {
+		t.Error("the level schema's objects got a layer")
+	}
+	for _, k := range []string{"id", "prefab", "components"} {
+		if marshal(t, objProps[k]) != marshal(t, levelObj["properties"].(map[string]any)[k]) {
+			t.Errorf("object %s differs from the level's", k)
+		}
+	}
+	mapLayer := room["mapLayers"].(map[string]any)["items"].(map[string]any)
+	if got := strings.Join(strings.Fields(marshal(t, mapLayer["properties"].(map[string]any)["kind"])), ""); got != `{"enum":["tiles","image"]}` {
+		t.Errorf("mapLayers kind = %s", got)
 	}
 }

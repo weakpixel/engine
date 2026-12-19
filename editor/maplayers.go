@@ -84,7 +84,7 @@ func (s *Session) MapLayers() []MapLayer {
 func layerInfos(refs []layerRef, dst []MapLayer) []MapLayer {
 	for _, r := range refs {
 		l := &r.m.Layers[r.tl.Index]
-		dst = append(dst, MapLayer{Map: r.key, Path: l.Path, Name: l.Name, Kind: l.Kind.String(), Layer: r.tl.Layer, Hidden: r.tl.Hidden})
+		dst = append(dst, MapLayer{Map: r.key, Path: layerPath(r.m, l), Name: l.Name, Kind: l.Kind.String(), Layer: r.tl.Layer, Hidden: r.tl.Hidden})
 	}
 	return dst
 }
@@ -141,7 +141,7 @@ func (s *Session) SetMapLayerHidden(mapKey, path string, hidden bool) error {
 		return fmt.Errorf("editor: map layers cannot be hidden while playing")
 	}
 	for _, r := range s.mapLayerRefs() {
-		if r.key != mapKey || r.m.Layers[r.tl.Index].Path != path {
+		if r.key != mapKey || layerPath(r.m, &r.m.Layers[r.tl.Index]) != path {
 			continue
 		}
 		r.tl.Hidden = hidden
@@ -198,10 +198,12 @@ func (s *Session) DefaultLayer(pos gfx.Vec2) (int16, bool) {
 // layerBelowObjects is DefaultLayer within one map instance of refs.
 func (s *Session) layerBelowObjects(refs []layerRef, key string, pos gfx.Vec2) (int16, bool) {
 	m := mapRef(refs, key, pos).m
+	// top is the drawable index below which the map's topmost object layer
+	// sits: the number of drawable layers drawn before it.
 	top := -1
-	for i := range m.Layers {
-		if m.Layers[i].Kind == tilemap.Objects {
-			top = i
+	for i := range m.Tiled.Layers {
+		if tl := &m.Tiled.Layers[i]; tl.Kind == tilemap.Objects {
+			top = drawnBefore(m, i)
 		}
 	}
 	if top < 0 {
@@ -234,4 +236,26 @@ func mapRef(refs []layerRef, key string, pos gfx.Vec2) layerRef {
 		}
 	}
 	panic("editor: no layer of map " + key)
+}
+
+// layerPath is the Tiled path of drawable layer l of m ("group/name"), or its
+// name for a map without Tiled data.
+func layerPath(m *tilemap.Map, l *tilemap.Layer) string {
+	if tl := m.Tiled.LayerOf(l); tl != nil {
+		return tl.Path
+	}
+	return l.Name
+}
+
+// drawnBefore is the number of drawable layers of m that Tiled draws before
+// its layer i, which is the index in Map.Layers of the first drawable layer
+// above it.
+func drawnBefore(m *tilemap.Map, i int) int {
+	n := 0
+	for j := range i {
+		if m.Tiled.Layers[j].MapLayer >= 0 {
+			n++
+		}
+	}
+	return n
 }

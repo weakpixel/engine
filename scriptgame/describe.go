@@ -3,6 +3,7 @@ package scriptgame
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/game"
@@ -12,6 +13,7 @@ import (
 	"github.com/weakpixel/engine/physics"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 	"github.com/weakpixel/engine/xmath"
 )
 
@@ -227,8 +229,29 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 			return nil
 		},
 		"Scene": d.sceneCall,
+		"StartWorld": func(c *goscript.Call) error {
+			if g.start != "" || g.world.key != "" {
+				return errors.New("called twice: a game has one first level")
+			}
+			var fr firstRoom
+			var err error
+			if fr.key, err = c.String(0); err != nil {
+				return err
+			}
+			if !strings.HasSuffix(fr.key, worldfile.Suffix) {
+				return fmt.Errorf("argument 1: %q is not a %s world", fr.key, worldfile.Suffix)
+			}
+			if fr.room, err = c.String(1); err != nil {
+				return err
+			}
+			if fr.spawn, err = c.String(2); err != nil {
+				return err
+			}
+			g.world = fr
+			return nil
+		},
 		"Start": func(c *goscript.Call) error {
-			if g.start != "" {
+			if g.start != "" || g.world.key != "" {
 				return errors.New("called twice: a game has one first level")
 			}
 			key, err := c.String(0)
