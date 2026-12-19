@@ -16,7 +16,7 @@ func TestProjectTools(t *testing.T) {
 		if out["gameRunning"] != false || out["godError"] != nil || out["presets"].(float64) < 2 {
 			t.Errorf("project_info = %v", out)
 		}
-		if out["editor"].(map[string]any)["snap"] != 8.0 {
+		if ed := out["editor"].(map[string]any); ed["snap"] != "grid" || ed["grid"] != 8.0 || ed["prefabGrid"] != 16.0 {
 			t.Errorf("editor = %v", out["editor"])
 		}
 	})

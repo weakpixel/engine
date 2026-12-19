@@ -115,16 +115,28 @@ func TestMotionHandleDragsEndPoint(t *testing.T) {
 
 func TestMotionHandleSnapAndAbsolute(t *testing.T) {
 	f, px := gizmoFixture(t, motionAbsolute("a", 10, 10, 50, 50))
-	f.s.SetSnap(16)
+	f.s.SetSnap(SnapGrid)
+	f.s.SetGrid(16)
 	f.s.Select("a")
 	f.gesture(px(50, 50), px(97, 18))
 	if got, _, _ := f.motion("a").Move(); got != (gfx.Vec2{X: 96, Y: 16}) {
-		t.Errorf("snapped Value = %v, want (96, 16)", got)
+		t.Errorf("grid Value = %v, want (96, 16)", got)
 	}
 	f.keys(input.KeyAltLeft)
-	f.gesture(px(96, 16), px(97, 18))
-	if got, _, _ := f.motion("a").Move(); got != (gfx.Vec2{X: 97, Y: 18}) {
-		t.Errorf("Value with Alt = %v, want (97, 18)", got)
+	f.gesture(px(96, 16), px(97.4, 18.6))
+	if got, _, _ := f.motion("a").Move(); got != (gfx.Vec2{X: 97.4, Y: 18.6}) {
+		t.Errorf("Value with Alt = %v, want (97.4, 18.6)", got)
+	}
+	f.keys(input.KeyControlLeft) // grid mode: Ctrl is pixels
+	f.gesture(px(97.4, 18.6), px(97.4, 18.6), px(103.4, 20.6))
+	if got, _, _ := f.motion("a").Move(); got != (gfx.Vec2{X: 103, Y: 21}) {
+		t.Errorf("Value with Ctrl = %v, want (103, 21)", got)
+	}
+	f.keys()
+	f.s.SetSnap(SnapPixel)
+	f.gesture(px(103, 21), px(110.4, 30.6))
+	if got, _, _ := f.motion("a").Move(); got != (gfx.Vec2{X: 110, Y: 31}) {
+		t.Errorf("pixel Value = %v, want (110, 31)", got)
 	}
 }
 

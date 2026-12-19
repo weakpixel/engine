@@ -87,6 +87,8 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 		s.src.Poll(&s.frame, &s.devs)
 		keys := &s.frame.Keys
 		s.alt = keys.Has(input.KeyAltLeft) || keys.Has(input.KeyAltRight)
+		s.ctrl = keys.Has(input.KeyControlLeft) || keys.Has(input.KeyControlRight) ||
+			keys.Has(input.KeyMetaLeft) || keys.Has(input.KeyMetaRight)
 		s.space = keys.Has(input.KeySpace)
 		s.shift = keys.Has(input.KeyShiftLeft) || keys.Has(input.KeyShiftRight)
 		s.mod = s.shift || keys.Has(input.KeyControlLeft) || keys.Has(input.KeyControlRight) ||
@@ -371,14 +373,6 @@ func (s *Session) SetCamera(pos gfx.Vec2, zoom float32) {
 	s.reported = s.camState()
 }
 
-// SetSnap sets the grid dragged objects snap to, in world units; 0 or less
-// turns snapping off. Holding Alt while dragging ignores it. The grid
-// rounds the object's Transform.Pos, so objects end on multiples of it.
-func (s *Session) SetSnap(grid float32) { s.snap = max(grid, 0) }
-
-// Snap returns the snap grid, 0 when off.
-func (s *Session) Snap() float32 { return s.snap }
-
 // Camera returns the camera the viewport shows: the editor camera in edit
 // mode and in a [Stage], the game's in a level's Play.
 func (s *Session) Camera() *render.Camera { return s.e.Camera() }
@@ -428,12 +422,16 @@ func (s *Session) syncScripts() {
 	}
 }
 
-// DrawFinal implements [game.Tool]: it draws the [Stage] grid and, in edit
-// mode, the collider outlines, the markers of objects without art, the
-// selection box, the selection's outlines and the gizmos.
+// DrawFinal implements [game.Tool]: it draws the grid (a level's in edit
+// mode only), a [Stage]'s axes and, in edit mode, the collider outlines, the
+// markers of objects without art, the selection box, the selection's
+// outlines and the gizmos.
 func (s *Session) DrawFinal(e *game.Engine, screen ebiten.FinalScreen) {
+	if s.gridDrawn() {
+		s.drawGrid(screen)
+	}
 	if s.cfg.Stage != nil {
-		s.drawStage(screen)
+		s.drawAxes(screen)
 	}
 	if s.play {
 		return

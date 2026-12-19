@@ -153,7 +153,7 @@ func TestAttachedLevelObject(t *testing.T) {
 // In the prefab stage a multi-object prefab file is a plain document: the
 // attached object's handle edits its Local and the edit is not an override.
 func TestPrefabStageEditsLocal(t *testing.T) {
-	f := newFixture(t, Config{Stage: &Stage{Grid: 16}})
+	f := newFixture(t, Config{Stage: &Stage{}})
 	f.open(doc(visual("knight", 0, 0, 1), kid("sword", 50, "knight", 2)))
 	f.settle()
 	f.update()

@@ -294,8 +294,8 @@ const (
 
 // moveTo puts the dragged objects where the cursor at the world position
 // cur takes them: start plus the movement since the grab, on the allowed
-// axes. The grabbed object is rounded to the snap grid unless Alt is held,
-// and the others keep their offset to it. Transform.Prev moves with Pos, so the
+// axes. The grabbed object is rounded by the snap mode ([Session.SetSnap])
+// on each axis the cursor moved along, and the others keep their offset to it. Transform.Prev moves with Pos, so the
 // paused frame shows the new place without blending.
 func (s *Session) moveTo(cur gfx.Vec2) {
 	ms := &s.mouse
@@ -308,12 +308,15 @@ func (s *Session) moveTo(cur gfx.Vec2) {
 	if ms.axes.Y != 0 {
 		want.Y += d.Y
 	}
-	if s.snap > 0 && !s.alt {
-		if ms.axes.X != 0 {
-			want.X = snapTo(want.X, s.snap)
+	// An axis the cursor has not moved along keeps its start value, so a
+	// click, or a drag back to the press, does not round an object that
+	// starts off the grid.
+	if step := s.snapStep(); step > 0 {
+		if ms.axes.X != 0 && d.X != 0 {
+			want.X = snapTo(want.X, step)
 		}
-		if ms.axes.Y != 0 {
-			want.Y = snapTo(want.Y, s.snap)
+		if ms.axes.Y != 0 && d.Y != 0 {
+			want.Y = snapTo(want.Y, step)
 		}
 	}
 	delta := want.Sub(first.start)

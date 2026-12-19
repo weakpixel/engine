@@ -89,8 +89,7 @@ func (s *Session) motionKnob() (gfx.Vec2, bool) {
 }
 
 // dragMotionTo puts the end point of the selected object's motion at the
-// cursor, at the world position cur: rounded to the snap grid unless Alt is
-// held, and written back as the motion's Value (relative to the start when
+// cursor, at the world position cur: rounded by the snap mode, and written back as the motion's Value (relative to the start when
 // the motion is relative, in the parent's space for a child). The component
 // is written in place; endDrag reports it.
 func (s *Session) dragMotionTo(cur gfx.Vec2) {
@@ -99,8 +98,8 @@ func (s *Session) dragMotionTo(cur gfx.Vec2) {
 	if !ok {
 		return
 	}
-	if s.snap > 0 && !s.alt {
-		cur = gfx.Vec2{X: snapTo(cur.X, s.snap), Y: snapTo(cur.Y, s.snap)}
+	if step := s.snapStep(); step > 0 {
+		cur = gfx.Vec2{X: snapTo(cur.X, step), Y: snapTo(cur.Y, step)}
 	}
 	_, relative, _ := m.Move()
 	target, origin := cur, start

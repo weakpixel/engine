@@ -32,7 +32,7 @@ func TestApplyRefusesBadParents(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := Config{}
 			if tt.stage {
-				cfg.Stage = &Stage{Grid: 16}
+				cfg.Stage = &Stage{}
 			}
 			f := newFixture(t, cfg)
 			f.open(doc(knight, sword))
@@ -66,7 +66,7 @@ func TestApplyRefusesBadParents(t *testing.T) {
 // A prefab stage refuses to open a file whose parts are not attached, as
 // the game would refuse to load it.
 func TestStageOpenRefusesUnattached(t *testing.T) {
-	f := newFixture(t, Config{Stage: &Stage{Grid: 16}})
+	f := newFixture(t, Config{Stage: &Stage{}})
 	err := f.s.Open([]byte(doc(visual("knight", 0, 0, 1), visual("sword", 50, 0, 2))))
 	if err == nil || !strings.Contains(err.Error(), `object "sword" is not attached to the root "knight"`) {
 		t.Errorf("Open: %v", err)

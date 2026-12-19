@@ -31,7 +31,7 @@ func TestStageRefusesPrefabCycle(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := newFixtureFS(t, Config{Path: "a.prefab.json", Stage: &Stage{Grid: 16}}, files())
+			f := newFixtureFS(t, Config{Path: "a.prefab.json", Stage: &Stage{}}, files())
 			f.open(doc(root))
 			f.settle()
 			err := f.s.Apply([]byte(doc(root, inst("i", tt.key))))

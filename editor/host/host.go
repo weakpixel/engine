@@ -45,8 +45,6 @@ var (
 	prefabBackground = color.RGBA{R: 0x24, G: 0x24, B: 0x2a, A: 0xff}
 )
 
-const prefabGrid = 16
-
 // Game describes a game to the editor host.
 type Game struct {
 	// FS returns the game's own assets (in-memory extras, a folder on disk;
@@ -235,7 +233,7 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	// A headless run ticks on its own clock (RunHeadless): no pacing.
 	ecfg := editor.Config{Path: path, FixedRate: p.Headless}
 	if stage == StagePrefab {
-		ecfg.Stage = &editor.Stage{Grid: prefabGrid}
+		ecfg.Stage = &editor.Stage{}
 		cfg.Background = prefabBackground
 		cfg.CameraRig = camera.Rig{}
 		// The stage fills the window like the tool pages do: with

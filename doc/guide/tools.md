@@ -217,7 +217,7 @@ What it creates:
 | Path | What |
 | --- | --- |
 | `go.mod` | The module, requiring the engine, with `tool github.com/weakpixel/engine/tools/wpix` |
-| `.weakpixel.json` | [Project settings](project-file.md): `god.specs` `build/god` (the default), `god.out` `build/god/project.god.json`, `godDoc.out` `build/god-doc`, `assets.root` `assets`, `editor.snap` 8 |
+| `.weakpixel.json` | [Project settings](project-file.md): `god.specs` `build/god` (the default), `god.out` `build/god/project.god.json`, `godDoc.out` `build/god-doc`, `assets.root` `assets`, `editor.snap` `pixel`, `editor.grid` 8 |
 | `main.go` | Opens the window and runs the game (not in the editor build). `-assets <dir>` reads loose files with hot reload, `-pack <dir>` writes the [packed build](engine/asset-library.md#packs) |
 | `assets.go`, `assets_web.go` | The asset library: embedded, or packs over HTTP in the browser build with the `webassets` tag |
 | `editor.go` | The [editor build](engine/editor.md#making-a-game-editable-in-vscode) (`-tags editor`) on `editor/host` |
@@ -312,7 +312,7 @@ Tools. The project and document tools only read; the edit tools further down cha
 
 | Tool | Returns |
 | --- | --- |
-| `project_info` | Project root, asset root, GOD inputs and any load error, editor package, tags and snap, whether a game runs, warnings about missing settings |
+| `project_info` | Project root, asset root, GOD inputs and any load error, editor package, tags, snap mode and the level and prefab grid steps, whether a game runs, warnings about missing settings |
 | `list_components`, `describe_component` | Component types by key (`Name` or `group.Name`, optional `group` filter); one type's JSON schema with its `x-editor` hints, the initial value an editor writes, its doc and the features that add it |
 | `list_presets` | Presets (key, label, category, doc, features, the component keys an object made from it gets) and features (key, label, category, `oneOf`, requirements, components), optional `group` filter |
 | `list_assets` | Asset keys with their kind, filtered by `kind` and `prefix`, at most `limit` (default 200, up to 5000), with the total |
@@ -365,7 +365,7 @@ Both sides share the document: an edit tool writes the file and sends the text t
 | `open_document` | Switch to another level of the same stage (a level cannot become a prefab: stop and start again) |
 | `reload_assets` | Force a reload of the named asset keys |
 | `list_map_layers`, `set_map_layer_hidden` | The Tiled map's tile and image layers behind the level; hide one in the view |
-| `editor_settings` | Drag snap grid and collider outlines |
+| `editor_settings` | Drag snap mode (`pixel`, `grid`, `free`), grid step, whether the grid shows, and collider outlines |
 | `screenshot` | A PNG of the running game (`target` `game` or `window`, `scale`, `keep_alpha`) as image content, with its size and tick; `last` returns the capture the developer took with the hotkey instead. Needs a window; nothing is written to disk |
 
 Environment of the game process (set by the server; see [the engine guide](engine/dev-tools.md#host-variables)): `WPIX_BRIDGE`, `WPIX_BRIDGE_TOKEN`, `WPIX_STAGE`, `WPIX_PATH`, `WPIX_HEADLESS`. The server listens on `127.0.0.1` only, and the game must present the token. The game runs with the editor package as its working directory, as `go run` from there would.

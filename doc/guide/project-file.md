@@ -20,7 +20,8 @@
   "editor": {
     "game": ".",
     "tags": ["editor"],
-    "snap": 8,
+    "snap": "pixel",
+    "grid": 8,
     "prefab": { "background": "#14121a", "grid": 16 }
   }
 }
@@ -38,10 +39,11 @@
 | `editor.game` | VSCode extension | Directory of the package the editor builds to WebAssembly (the one with the [editor `main`](engine/editor.md#making-a-game-editable-in-vscode)) | The nearest directory with a `package main` at or above the opened file |
 | `editor.tags` | VSCode extension | Build tags of that build, an array | `["editor"]` |
 | `editor.tools` | Editor hosts | Directory of the game's [own `wpix-editor`](engine/editor.md#a-games-own-wpix-editor), a `main` package that calls `app.Main` with the game's extension; hosts build it instead of the engine's `wpix-editor` for the tools and the prefab stage | The engine's `wpix-editor` |
-| `editor.snap` | VSCode extension | Grid in world units that dragged objects snap to; 0 is off. Alt ignores it while dragging. | 0 |
+| `editor.snap` | Editor hosts | How a drag rounds the position it moves: `pixel` (whole world units), `grid` (multiples of the grid step) or `free` (no rounding). Alt held while dragging gives `free`, Ctrl or Cmd gives `grid` (`pixel` when the mode is `grid`); see [snapping](engine/editor.md#snapping-and-the-grid) | `pixel` |
+| `editor.grid` | Editor hosts | Grid step of levels in world units, greater than 0: what `grid` mode rounds to and where a shown grid draws its lines. Whether the lines show is a choice of the host, not of this file | 16 |
 | `editor.screenshots` | VSCode extension | Folder the extension saves [screenshots](engine/dev-tools.md#screenshots) of the level editor and the tool panels into, relative to this file; the editor build never writes files itself (see the [protocol](../design/editor-protocol.md#protocol)) | `screenshots` |
 | `editor.prefab.background` | VSCode extension | Background of the [prefab stage](engine/editor.md#stages) as `#rrggbb` | `#24242a` |
-| `editor.prefab.grid` | VSCode extension | Grid step of the prefab stage in world units; 0 draws no grid | 16 |
+| `editor.prefab.grid` | Editor hosts | Grid step of the prefab stage in world units, greater than 0 | 16 |
 | `editor.rate.idle`, `editor.rate.active`, `editor.rate.hidden` | Editor hosts | Tick rates of the editor build's [pacing](engine/editor.md#pacing): while nothing happens in edit mode, while you work in the view, while the view is hidden (0 stops ticks) | 10, 60, 0 |
 
 With `assets.root` set, `wpix assets` runs without its `<root>` argument (`wpix assets check`, `wpix assets keys --pkg main -o zz__gen.assets.go`); a root on the command line wins.
@@ -52,7 +54,7 @@ With `assets.root` set, `wpix assets` runs without its `<root>` argument (`wpix 
 - **Paths** are relative to the directory holding the file.
 - **Unknown keys are errors.** All of them are reported at once (`unknown key "god.spec"`), as is a section that is not an object (`god: want an object`). A typo is never silently ignored.
 - **Flags win.** A command-line input, root or `-o` overrides the file.
-- **Values are checked.** `editor.snap` and `editor.prefab.grid` must not be negative, `editor.prefab.background` is `#rrggbb`, `editor.rate.idle` and `editor.rate.hidden` are 0 or more and `editor.rate.active` 1 or more, `engine` is `v` plus a semantic version, and `assets.prefabs` stays inside the root. Every problem is reported at once.
+- **Values are checked.** `editor.snap` is `pixel`, `grid` or `free` (a number is refused), `editor.grid` and `editor.prefab.grid` are greater than 0, `editor.prefab.background` is `#rrggbb`, `editor.rate.idle` and `editor.rate.hidden` are 0 or more and `editor.rate.active` 1 or more, `engine` is `v` plus a semantic version, and `assets.prefabs` stays inside the root. Every problem is reported at once.
 
 Go programs read the file with package `github.com/weakpixel/engine/project` (`project.Load`), which applies these rules; an editor host in another module uses it too, and `github.com/weakpixel/engine/jsonedit` for minimal edits of level and prefab text.
 

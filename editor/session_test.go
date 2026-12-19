@@ -606,9 +606,10 @@ func TestSetCameraSurvivesOpen(t *testing.T) {
 // dragFixture opens one box at the origin and returns a function that drags
 // from its center by (dx, dy) screen pixels (zoom 1: world units), with
 // extra keys held.
-func dragFixture(t *testing.T, snap float32) (*fixture, func(dx, dy float32, keys ...input.Key)) {
+func dragFixture(t *testing.T, mode SnapMode, grid float32) (*fixture, func(dx, dy float32, keys ...input.Key)) {
 	f := newFixture(t, Config{})
-	f.s.SetSnap(snap)
+	f.s.SetSnap(mode)
+	f.s.SetGrid(grid)
 	f.open(doc(visual("a", 0, 0, 0)))
 	f.settle()
 	f.unzoom()
@@ -628,27 +629,88 @@ func dragFixture(t *testing.T, snap float32) (*fixture, func(dx, dy float32, key
 	}
 }
 
-func TestDragSnapsToGrid(t *testing.T) {
+func TestDragSnapModes(t *testing.T) {
+	const ctrl, meta = input.KeyControlLeft, input.KeyMetaRight
 	tests := []struct {
 		name string
-		snap float32
+		mode SnapMode
 		keys []input.Key
 		want gfx.Vec2
 	}{
-		{"off", 0, nil, gfx.Vec2{X: 13, Y: 6}},
-		{"grid 8", 8, nil, gfx.Vec2{X: 16, Y: 8}},
-		{"alt ignores the grid", 8, []input.Key{input.KeyAltLeft}, gfx.Vec2{X: 13, Y: 6}},
-		{"right alt too", 8, []input.Key{input.KeyAltRight}, gfx.Vec2{X: 13, Y: 6}},
+		{"pixel is the default", SnapPixel, nil, gfx.Vec2{X: 13, Y: 6}},
+		{"grid 8", SnapGrid, nil, gfx.Vec2{X: 16, Y: 8}},
+		{"free", SnapFree, nil, gfx.Vec2{X: 13.4, Y: 5.6}},
+		{"alt frees the grid", SnapGrid, []input.Key{input.KeyAltLeft}, gfx.Vec2{X: 13.4, Y: 5.6}},
+		{"right alt too", SnapGrid, []input.Key{input.KeyAltRight}, gfx.Vec2{X: 13.4, Y: 5.6}},
+		{"alt frees pixels", SnapPixel, []input.Key{input.KeyAltLeft}, gfx.Vec2{X: 13.4, Y: 5.6}},
+		{"ctrl in pixel mode is grid", SnapPixel, []input.Key{ctrl}, gfx.Vec2{X: 16, Y: 8}},
+		{"meta in free mode is grid", SnapFree, []input.Key{meta}, gfx.Vec2{X: 16, Y: 8}},
+		{"ctrl in grid mode is pixel", SnapGrid, []input.Key{ctrl}, gfx.Vec2{X: 13, Y: 6}},
+		{"alt beats ctrl", SnapGrid, []input.Key{input.KeyAltLeft, ctrl}, gfx.Vec2{X: 13.4, Y: 5.6}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f, drag := dragFixture(t, tt.snap)
-			drag(13, 6, tt.keys...)
-			if got := f.pos("a"); got != tt.want {
+			f, drag := dragFixture(t, tt.mode, 8)
+			drag(13.4, 5.6, tt.keys...)
+			got := f.pos("a")
+			if d := got.Sub(tt.want); d.X > 1e-3 || d.X < -1e-3 || d.Y > 1e-3 || d.Y < -1e-3 {
 				t.Errorf("object at %v, want %v", got, tt.want)
 			}
 		})
 	}
+}
+
+// TestDragSnapRoundsPosition: the object's position is rounded, not the
+// distance moved, so an object off the grid lands on it, and the others of
+// the selection keep their offset to it.
+func TestDragSnapRoundsPosition(t *testing.T) {
+	f := newFixture(t, Config{})
+	f.s.SetSnap(SnapGrid)
+	f.s.SetGrid(8)
+	f.open(doc(visual("a", 3, 0, 0), visual("b", 43, 0, 0)))
+	f.settle()
+	f.unzoom()
+	f.update()
+	f.s.Select("a", "b")
+	grab := f.e.Camera().WorldToScreen(gfx.Vec2{X: 3}, image.Pt(screenW, screenH))
+	f.mouse(grab.X, grab.Y, input.MouseLeft)
+	f.update()
+	f.mouse(grab.X+1, grab.Y, input.MouseLeft) // a would be at 4
+	f.update()
+	f.mouse(grab.X+1, grab.Y)
+	f.update()
+	if got := f.pos("a"); got != (gfx.Vec2{X: 8}) {
+		t.Errorf("a at %v, want (8, 0)", got)
+	}
+	if got := f.pos("b"); got != (gfx.Vec2{X: 48, Y: 0}) {
+		t.Errorf("b at %v, want (48, 0): it keeps its offset to a", got)
+	}
+}
+
+// TestDragModifierMidDrag: the keys are read on every tick, so Ctrl pressed
+// after the button went down changes the drag from then on.
+func TestDragModifierMidDrag(t *testing.T) {
+	f, _ := dragFixture(t, SnapPixel, 8)
+	grab := f.e.Camera().WorldToScreen(gfx.Vec2{}, image.Pt(screenW, screenH))
+	f.mouse(grab.X, grab.Y, input.MouseLeft)
+	f.update()
+	f.mouse(grab.X+13.4, grab.Y, input.MouseLeft)
+	f.update()
+	if got := f.pos("a"); got.X != 13 {
+		t.Fatalf("before Ctrl a at %v, want x 13", got)
+	}
+	f.keys(input.KeyControlLeft)
+	f.update()
+	if got := f.pos("a"); got.X != 16 {
+		t.Errorf("with Ctrl a at %v, want x 16", got)
+	}
+	f.keys()
+	f.update()
+	if got := f.pos("a"); got.X != 13 {
+		t.Errorf("after Ctrl a at %v, want x 13", got)
+	}
+	f.mouse(grab.X+13.4, grab.Y)
+	f.update()
 }
 
 // TestMoveHandle: with one object selected, pressing an arrow of its handle

@@ -22,6 +22,17 @@ import (
 // FileName is the name of the settings file.
 const FileName = ".weakpixel.json"
 
+// SnapModes are the values of "editor.snap", the names of the editor's snap
+// modes (editor.SnapMode): whole world units, multiples of the grid step,
+// no rounding. The package does not import the editor, which needs Ebiten.
+var SnapModes = []string{"pixel", "grid", "free"}
+
+// snapModeNames lists SnapModes for an error message: "pixel, grid or free".
+func snapModeNames() string {
+	n := len(SnapModes)
+	return strings.Join(SnapModes[:n-1], ", ") + " or " + SnapModes[n-1]
+}
+
 // Settings is the content of a .weakpixel.json. Paths are absolute: Load
 // resolves them against the directory of the file. A path that the file
 // leaves out is "".
@@ -66,8 +77,12 @@ type Settings struct {
 	// tools/wpix-editor for the tools and the prefab stage; "" for the
 	// engine's. The engine itself does not read it.
 	EditorTools string
-	// EditorSnap is the drag grid in world units ("editor.snap"), 0 for off.
-	EditorSnap float64
+	// EditorSnap is the drag snap mode ("editor.snap"): one of SnapModes,
+	// or "" when the file leaves it out, which hosts take as "pixel".
+	EditorSnap string
+	// EditorGrid is the grid step of levels in world units ("editor.grid",
+	// greater than 0); nil for the default, 16.
+	EditorGrid *float64
 	// EditorScreenshots is the folder a host saves screenshots to
 	// ("editor.screenshots"), "" for the host's default (screenshots next
 	// to the settings file).
@@ -76,7 +91,7 @@ type Settings struct {
 	// "#rrggbb" ("editor.prefab.background"), "" for the default.
 	EditorPrefabBackground string
 	// EditorPrefabGrid is the prefab stage's grid step in world units
-	// ("editor.prefab.grid", 0: no grid); nil for the default.
+	// ("editor.prefab.grid", greater than 0); nil for the default, 16.
 	EditorPrefabGrid *float64
 	// EditorRate holds the editor build's tick rates ("editor.rate"); a
 	// nil field keeps the host's default.
@@ -116,7 +131,8 @@ type file struct {
 		Game   string   `json:"game"`
 		Tags   []string `json:"tags"`
 		Tools  string   `json:"tools"`
-		Snap   float64  `json:"snap"`
+		Snap   string   `json:"snap"`
+		Grid   *float64 `json:"grid"`
 		Shots  string   `json:"screenshots"`
 		Prefab *struct {
 			Background string   `json:"background"`
@@ -248,16 +264,20 @@ func parse(data []byte, dir string) (*Settings, error) {
 		s.EditorTools = abs(e.Tools)
 		s.EditorSnap = e.Snap
 		s.EditorScreenshots = abs(e.Shots)
-		if e.Snap < 0 {
-			errs = append(errs, fmt.Errorf("editor.snap: %v is negative", e.Snap))
+		s.EditorGrid = e.Grid
+		if e.Snap != "" && !slices.Contains(SnapModes, e.Snap) {
+			errs = append(errs, fmt.Errorf("editor.snap: %q is not %s", e.Snap, snapModeNames()))
+		}
+		if e.Grid != nil && !(*e.Grid > 0) {
+			errs = append(errs, fmt.Errorf("editor.grid: %v is not greater than 0", *e.Grid))
 		}
 		if p := e.Prefab; p != nil {
 			s.EditorPrefabBackground, s.EditorPrefabGrid = p.Background, p.Grid
 			if p.Background != "" && !hexColor.MatchString(p.Background) {
 				errs = append(errs, fmt.Errorf("editor.prefab.background: %q is not a #rrggbb colour", p.Background))
 			}
-			if p.Grid != nil && *p.Grid < 0 {
-				errs = append(errs, fmt.Errorf("editor.prefab.grid: %v is negative", *p.Grid))
+			if p.Grid != nil && !(*p.Grid > 0) {
+				errs = append(errs, fmt.Errorf("editor.prefab.grid: %v is not greater than 0", *p.Grid))
 			}
 		}
 		if r := e.Rate; r != nil {
@@ -294,7 +314,7 @@ var known = map[string][]string{
 	"godDoc":        {"out"},
 	"schema":        {"out"},
 	"assets":        {"root", "prefabs"},
-	"editor":        {"game", "tags", "tools", "snap", "screenshots", "prefab", "rate"},
+	"editor":        {"game", "tags", "tools", "snap", "grid", "screenshots", "prefab", "rate"},
 	"editor.prefab": {"background", "grid"},
 	"editor.rate":   {"idle", "active", "hidden"},
 }

@@ -15,7 +15,7 @@ import (
 // run, Step works in edit mode, Stop deletes what Play spawned and restores
 // what it moved) but keeps the editor camera.
 func TestStagePlayStop(t *testing.T) {
-	f := newFixture(t, Config{Stage: &Stage{Grid: 16}})
+	f := newFixture(t, Config{Stage: &Stage{}})
 	f.open(doc(visual("a", 0, 0, 0)))
 	w := f.e.World()
 	runs := 0
@@ -73,7 +73,7 @@ func TestStagePlayStop(t *testing.T) {
 // stage's view in Play, running or paused, and a left click selects
 // nothing.
 func TestStagePlayNavigates(t *testing.T) {
-	f := newFixture(t, Config{Stage: &Stage{Grid: 16}})
+	f := newFixture(t, Config{Stage: &Stage{}})
 	f.open(doc(visual("a", 0, 0, 0)))
 	f.update()
 	f.unzoom()

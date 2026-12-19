@@ -7,6 +7,7 @@
   },
   "editor": {
     "game": ".",
-    "snap": 8
+    "snap": "grid",
+    "grid": 8
   }
 }

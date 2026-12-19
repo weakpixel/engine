@@ -211,7 +211,13 @@ func (b *Bridge) handle(raw []byte) {
 // matters in a prefab stage.
 func (b *Bridge) settings(m inbound) {
 	if m.Snap != nil {
-		b.SetSnap(*m.Snap)
+		b.setSnap(*m.Snap)
+	}
+	if m.Grid != nil {
+		b.setGrid(*m.Grid)
+	}
+	if m.ShowGrid != nil {
+		b.SetGridShown(*m.ShowGrid)
 	}
 	if m.Colliders != nil {
 		b.SetColliders(*m.Colliders)
@@ -234,9 +240,6 @@ func (b *Bridge) settings(m inbound) {
 	p := m.Stage
 	if p == nil || !b.InStage() {
 		return
-	}
-	if p.Grid != nil {
-		b.SetGrid(*p.Grid)
 	}
 	if p.Background != "" {
 		c, err := parseColor(p.Background)
@@ -263,6 +266,27 @@ func (b *Bridge) setRate(p rateSetting) {
 	if err := b.SetRates(r); err != nil {
 		b.sendError(fmt.Errorf("bridge: settings: %w", err))
 	}
+}
+
+// setSnap sets the snap mode by name; an unknown one answers an error and
+// keeps the mode.
+func (b *Bridge) setSnap(name string) {
+	mode, err := editor.ParseSnapMode(name)
+	if err != nil {
+		b.sendError(fmt.Errorf("bridge: settings: snap: %w", err))
+		return
+	}
+	b.SetSnap(mode)
+}
+
+// setGrid sets the grid step; one that is not greater than 0 answers an
+// error and keeps the step.
+func (b *Bridge) setGrid(step float32) {
+	if !(step > 0) {
+		b.sendError(fmt.Errorf("bridge: settings: grid %v is not greater than 0", step))
+		return
+	}
+	b.SetGrid(step)
 }
 
 // setGizmoScale sets the gizmo scale; one outside 1 to 3 answers an error

@@ -141,7 +141,9 @@ type client struct {
 	idN       int
 	path      string // asset key of the open document
 	docText   []byte // the document text the game has
-	snap      float64
+	snap      string // "" until editor_settings sets it: the game's own, pixel
+	grid      float64
+	showGrid  *bool
 	colliders *bool
 
 	events chan viewportEvent
@@ -512,7 +514,9 @@ type state struct {
 	Layers    []mapLayer
 	ApplyErr  string
 	LastErr   string
-	Snap      float64
+	Snap      string
+	Grid      float64
+	ShowGrid  *bool
 	Colliders *bool
 }
 
@@ -523,7 +527,7 @@ func (c *client) state() state {
 		Ready: c.ready, Play: c.play, Paused: c.paused, Status: c.status, Path: c.path,
 		Objects: slices.Clone(c.objects), Selection: slices.Clone(c.selection),
 		Camera: c.camera, Layers: slices.Clone(c.layers),
-		ApplyErr: c.applyErr, LastErr: c.lastErr, Snap: c.snap, Colliders: c.colliders,
+		ApplyErr: c.applyErr, LastErr: c.lastErr, Snap: c.snap, Grid: c.grid, ShowGrid: c.showGrid, Colliders: c.colliders,
 	}
 }
 

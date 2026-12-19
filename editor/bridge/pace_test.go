@@ -41,7 +41,7 @@ func TestSettingsGizmoScale(t *testing.T) {
 		t.Fatalf("gizmo scale %v before settings, want 1", got)
 	}
 	f.recv(`{"type":"settings","gizmoScale":2}`)
-	f.recv(`{"type":"settings","snap":8}`)
+	f.recv(`{"type":"settings","snap":"grid"}`)
 	if got := f.b.GizmoScale(); got != 2 {
 		t.Errorf("gizmo scale %v after gizmoScale 2, want 2", got)
 	}

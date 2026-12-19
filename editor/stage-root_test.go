@@ -12,7 +12,7 @@ import (
 // the root.
 func stageGizmoFixture(t *testing.T, objs ...string) (*fixture, func(x, y float32) gfx.Vec2) {
 	t.Helper()
-	f := newFixture(t, Config{Stage: &Stage{Grid: 16}})
+	f := newFixture(t, Config{Stage: &Stage{}})
 	f.open(doc(objs...))
 	f.settle()
 	f.unzoom()

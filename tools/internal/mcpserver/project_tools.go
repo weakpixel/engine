@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -85,7 +86,10 @@ func (t *tools) projectInfo(context.Context, noArgs) (any, error) {
 		info["godError"] = g.err.Error()
 	}
 	if p.Settings != nil {
-		info["editor"].(map[string]any)["snap"] = p.Settings.EditorSnap
+		ed := info["editor"].(map[string]any)
+		ed["snap"] = cmp.Or(p.Settings.EditorSnap, "pixel")
+		ed["grid"] = cmp.Or(p.Settings.EditorGrid, new(float64(16)))
+		ed["prefabGrid"] = cmp.Or(p.Settings.EditorPrefabGrid, new(float64(16)))
 	}
 	return info, nil
 }

@@ -18,6 +18,8 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
+func ptr[T any](v T) *T { return &v }
+
 func TestLoad(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -50,12 +52,12 @@ func TestLoad(t *testing.T) {
 		},
 		{
 			name:  "assets and editor sections",
-			file:  `{"assets": {"root": "assets", "prefabs": "global/prefabs"}, "editor": {"game": "cmd/game", "tags": ["editor", "dev"], "tools": "editor/tools", "snap": 8, "screenshots": "shots", "prefab": {"background": "#14121a", "grid": 0}}}`,
+			file:  `{"assets": {"root": "assets", "prefabs": "global/prefabs"}, "editor": {"game": "cmd/game", "tags": ["editor", "dev"], "tools": "editor/tools", "snap": "grid", "grid": 8, "screenshots": "shots", "prefab": {"background": "#14121a", "grid": 4}}}`,
 			start: "a",
 			want: Settings{
 				AssetsRoot: "assets", AssetsPrefabs: "global/prefabs",
-				EditorGame: "cmd/game", EditorTags: []string{"editor", "dev"}, EditorTools: "editor/tools", EditorSnap: 8, EditorScreenshots: "shots",
-				EditorPrefabBackground: "#14121a", EditorPrefabGrid: new(float64),
+				EditorGame: "cmd/game", EditorTags: []string{"editor", "dev"}, EditorTools: "editor/tools", EditorSnap: "grid", EditorGrid: ptr(8.0), EditorScreenshots: "shots",
+				EditorPrefabBackground: "#14121a", EditorPrefabGrid: ptr(4.0),
 			},
 		},
 		{
@@ -90,9 +92,15 @@ func TestLoad(t *testing.T) {
 		},
 		{
 			name:    "bad values are all reported",
-			file:    `{"assets": {"prefabs": "../x"}, "editor": {"snap": -1, "prefab": {"background": "red", "grid": -2}, "rate": {"idle": -1, "active": 0, "hidden": -2}}}`,
+			file:    `{"assets": {"prefabs": "../x"}, "editor": {"snap": "diagonal", "grid": 0, "prefab": {"background": "red", "grid": -2}, "rate": {"idle": -1, "active": 0, "hidden": -2}}}`,
 			start:   ".",
-			wantErr: []string{`assets.prefabs: "../x" must be a folder inside assets.root`, "editor.snap: -1 is negative", `editor.prefab.background: "red" is not a #rrggbb colour`, "editor.prefab.grid: -2 is negative", "editor.rate.idle: -1 is below 0", "editor.rate.active: 0 is below 1", "editor.rate.hidden: -2 is below 0"},
+			wantErr: []string{`assets.prefabs: "../x" must be a folder inside assets.root`, `editor.snap: "diagonal" is not pixel, grid or free`, "editor.grid: 0 is not greater than 0", `editor.prefab.background: "red" is not a #rrggbb colour`, "editor.prefab.grid: -2 is not greater than 0", "editor.rate.idle: -1 is below 0", "editor.rate.active: 0 is below 1", "editor.rate.hidden: -2 is below 0"},
+		},
+		{
+			name:    "the old numeric snap is refused",
+			file:    `{"editor": {"snap": 8}}`,
+			start:   ".",
+			wantErr: []string{"snap"},
 		},
 		{
 			name:    "bad JSON",

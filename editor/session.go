@@ -61,11 +61,9 @@ type Config struct {
 // document in. The viewport draws a grid and the origin. Play, Pause, Step
 // and Stop work as in a level, except that the editor camera stays (a
 // stage has no game camera) and its view can still be panned and zoomed in
-// Play. Pick the stage's background with game.Config.Background.
-type Stage struct {
-	// Grid is the grid step in world units; 0 draws no grid.
-	Grid float32
-}
+// Play. The grid shows by default ([Session.SetGridShown]). Pick the
+// stage's background with game.Config.Background.
+type Stage struct{}
 
 // Event is something the session reports to its shell: an [Edit], a
 // [Selection], a [Mode], a [Camera] or [Applied].
@@ -207,10 +205,14 @@ type Session struct {
 	hiddenAt     map[ecs.Entity]uint32
 
 	mouse mouseState
-	// snap is the drag grid in world units (0: off); alt is whether Alt is
-	// held this tick, which turns snapping off.
-	snap float32
-	alt  bool
+	// snap is the mode drags start in; alt and ctrl (Ctrl or Meta) are
+	// whether those keys are held this tick, which change it ([snapMode]).
+	snap      SnapMode
+	alt, ctrl bool
+	// grid is the grid step (0: DefaultGrid); gridShown is whether its lines
+	// are drawn once gridShownSet says the host chose.
+	grid                    float32
+	gridShown, gridShownSet bool
 	// space is whether Space is held this tick, which turns the left button
 	// into a pan.
 	space bool

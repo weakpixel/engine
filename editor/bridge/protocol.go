@@ -117,11 +117,14 @@ type inbound struct {
 	// camera: the editor camera's world position (X, Y, shared with drop's
 	// window position) and Zoom.
 	Zoom float32 `json:"zoom"`
-	// settings: the drag snap grid in world units, 0 for off, the collider
-	// outlines of edit mode, the level's background in edit mode and the
-	// prefab stage's look. Each part is
-	// applied only when present.
-	Snap      *float32 `json:"snap"`
+	// settings: the drag snap mode ("pixel", "grid" or "free", see
+	// editor.SnapMode), the grid step in world units (greater than 0) and
+	// whether its lines show, the collider outlines of edit mode, the
+	// level's background in edit mode and the prefab stage's background.
+	// Each part is applied only when present.
+	Snap      *string  `json:"snap"`
+	Grid      *float32 `json:"grid"`
+	ShowGrid  *bool    `json:"showGrid"`
 	Colliders *bool    `json:"colliders"`
 	// Animate lets the level animate in edit mode (default) or freezes it
 	// (Session.SetAnimate).
@@ -165,11 +168,9 @@ type rateSetting struct {
 }
 
 // stageSetting is the "stage" part of a settings message: the prefab
-// stage's background ("#rrggbb", "" keeps it) and grid step in world units
-// (nil keeps it, 0 for no grid).
+// stage's background ("#rrggbb", "" keeps it).
 type stageSetting struct {
-	Background string   `json:"background"`
-	Grid       *float32 `json:"grid"`
+	Background string `json:"background"`
 }
 
 // Outbound messages. Each has its own type so empty lists are sent as [].

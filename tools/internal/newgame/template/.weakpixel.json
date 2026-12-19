@@ -9,6 +9,7 @@
     "root": "assets"
   },
   "editor": {
-    "snap": 8
+    "snap": "pixel",
+    "grid": 8
   }
 }

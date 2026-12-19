@@ -264,9 +264,17 @@ func TestGameToolsInproc(t *testing.T) {
 		t.Errorf("list_map_layers = %v", layers)
 	}
 	mustContain(t, mustFail(t, s, "set_map_layer_hidden", `{"map":"x.tmj","path":"l","hidden":true}`), "no map layer")
-	set := mustCall(t, s, "editor_settings", `{"snap":8,"colliders":true}`)
-	if set["snap"] != float64(8) || set["colliders"] != true {
+	if set := mustCall(t, s, "editor_settings", `{}`); set["snap"] != "pixel" || set["grid"] != float64(16) || set["showGrid"] != nil {
+		t.Errorf("editor_settings defaults = %v", set)
+	}
+	set := mustCall(t, s, "editor_settings", `{"snap":"grid","grid":8,"showGrid":true,"colliders":true}`)
+	if set["snap"] != "grid" || set["grid"] != float64(8) || set["showGrid"] != true || set["colliders"] != true {
 		t.Errorf("editor_settings = %v", set)
+	}
+	mustContain(t, mustFail(t, s, "editor_settings", `{"snap":"diagonal","grid":4}`), "pixel, grid, free")
+	mustContain(t, mustFail(t, s, "editor_settings", `{"grid":0}`), "greater than 0")
+	if set := mustCall(t, s, "editor_settings", `{}`); set["snap"] != "grid" || set["grid"] != float64(8) {
+		t.Errorf("a refused call changed the settings: %v", set)
 	}
 
 	// A prefab cannot replace a level in a level stage.

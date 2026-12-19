@@ -26,22 +26,19 @@ const (
 	minGridPixels = 4
 )
 
-// drawStage draws the grid and the origin axes of a [Stage] in window
-// pixels, over the game's picture. The grid lines are the multiples of
-// Stage.Grid; the axes (X red, Y green) cross at the world origin.
-func (s *Session) drawStage(screen ebiten.FinalScreen) {
+// drawGrid draws the grid's lines, the multiples of [Session.Grid], in
+// window pixels over the game's picture. Every gridMajorEvery-th line is
+// brighter.
+func (s *Session) drawGrid(screen ebiten.FinalScreen) {
 	b := screen.Bounds()
 	w, h := float32(b.Dx()), float32(b.Dy())
 	// The window position of the world origin and the grid step in pixels
 	// come from mapping one grid cell.
-	step := s.cfg.Stage.Grid
-	if step <= 0 {
-		step = 1
-	}
+	step := s.Grid()
 	cell := s.windowRect(gfx.Rect{Max: gfx.Vec2{X: step, Y: step}})
 	ox, oy := cell.Min.X, cell.Min.Y
 	px, py := cell.Max.X-cell.Min.X, cell.Max.Y-cell.Min.Y
-	if s.cfg.Stage.Grid > 0 && px >= minGridPixels && py >= minGridPixels {
+	if px >= minGridPixels && py >= minGridPixels {
 		lines := func(origin, size, length float32, vertical bool) {
 			first := int(math.Floor(float64(-origin / size)))
 			last := int(math.Ceil(float64((length - origin) / size)))
@@ -61,17 +58,17 @@ func (s *Session) drawStage(screen ebiten.FinalScreen) {
 		lines(ox, px, w, true)
 		lines(oy, py, h, false)
 	}
-	s.fillRect(screen, 0, oy, w, 1, axisXColor)
-	s.fillRect(screen, ox, 0, 1, h, axisYColor)
+}
+
+// drawAxes draws the origin axes of a [Stage] in window pixels: X red, Y
+// green, crossing at the world origin.
+func (s *Session) drawAxes(screen ebiten.FinalScreen) {
+	b := screen.Bounds()
+	w, h := float32(b.Dx()), float32(b.Dy())
+	o := s.windowRect(gfx.Rect{})
+	s.fillRect(screen, 0, o.Min.Y, w, 1, axisXColor)
+	s.fillRect(screen, o.Min.X, 0, 1, h, axisYColor)
 }
 
 // InStage reports whether the session is a prefab [Stage].
 func (s *Session) InStage() bool { return s.cfg.Stage != nil }
-
-// SetGrid sets the grid step of a prefab [Stage] in world units; 0 or less
-// draws no grid. It does nothing in a level session.
-func (s *Session) SetGrid(grid float32) {
-	if s.cfg.Stage != nil {
-		s.cfg.Stage.Grid = max(grid, 0)
-	}
-}

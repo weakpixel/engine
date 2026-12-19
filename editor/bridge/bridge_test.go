@@ -445,13 +445,50 @@ func TestCameraMessages(t *testing.T) {
 
 func TestSettingsSnap(t *testing.T) {
 	f := newFixture(t)
-	f.recv(`{"type":"settings","snap":8}`)
-	if got := f.b.Snap(); got != 8 {
-		t.Errorf("snap %v after settings, want 8", got)
+	if got := f.b.Snap(); got != editor.SnapPixel {
+		t.Fatalf("snap %v before settings, want pixel", got)
 	}
-	f.recv(`{"type":"settings","snap":0}`)
-	if got := f.b.Snap(); got != 0 {
-		t.Errorf("snap %v after settings 0, want off", got)
+	for _, mode := range []editor.SnapMode{editor.SnapGrid, editor.SnapFree, editor.SnapPixel} {
+		f.recv(`{"type":"settings","snap":"` + mode.String() + `"}`)
+		if got := f.b.Snap(); got != mode {
+			t.Errorf("snap %v after settings %q, want %v", got, mode, mode)
+		}
+	}
+	f.recv(`{"type":"settings","snap":"free"}`)
+	f.recv(`{"type":"settings","snap":"diagonal"}`)
+	errs := f.host.take("error")
+	if len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), `bridge: settings: snap: editor: unknown snap mode "diagonal"`) {
+		t.Errorf("a bad snap answered %v", errs)
+	}
+	if got := f.b.Snap(); got != editor.SnapFree {
+		t.Errorf("a bad snap changed the mode to %v", got)
+	}
+}
+
+// TestSettingsGrid: grid sets the step and showGrid the lines, each alone;
+// a step that is not greater than 0 answers an error and changes nothing.
+func TestSettingsGrid(t *testing.T) {
+	f := newFixture(t)
+	if f.b.Grid() != editor.DefaultGrid || f.b.GridShown() {
+		t.Fatalf("a level starts with grid %v shown %v", f.b.Grid(), f.b.GridShown())
+	}
+	f.recv(`{"type":"settings","grid":4}`)
+	if f.b.Grid() != 4 || f.b.GridShown() {
+		t.Errorf("after grid 4: step %v shown %v", f.b.Grid(), f.b.GridShown())
+	}
+	f.recv(`{"type":"settings","showGrid":true}`)
+	if f.b.Grid() != 4 || !f.b.GridShown() {
+		t.Errorf("after showGrid: step %v shown %v", f.b.Grid(), f.b.GridShown())
+	}
+	for _, bad := range []string{"0", "-8"} {
+		f.recv(`{"type":"settings","grid":` + bad + `}`)
+		errs := f.host.take("error")
+		if len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), "bridge: settings: grid "+bad+" is not greater than 0") {
+			t.Errorf("grid %s answered %v", bad, errs)
+		}
+		if f.b.Grid() != 4 {
+			t.Errorf("grid %s changed the step to %v", bad, f.b.Grid())
+		}
 	}
 }
 
@@ -460,7 +497,7 @@ func TestSettingsSnap(t *testing.T) {
 func TestSettingsColliders(t *testing.T) {
 	f := newFixture(t)
 	f.recv(`{"type":"settings","colliders":false}`)
-	f.recv(`{"type":"settings","snap":8}`)
+	f.recv(`{"type":"settings","snap":"grid"}`)
 	if f.b.Colliders() {
 		t.Error("colliders on after settings colliders:false")
 	}
@@ -475,12 +512,12 @@ func TestSettingsColliders(t *testing.T) {
 func TestSettingsAnimate(t *testing.T) {
 	f := newFixture(t)
 	f.recv(`{"type":"settings","animate":false}`)
-	f.recv(`{"type":"settings","snap":8}`)
+	f.recv(`{"type":"settings","snap":"grid"}`)
 	if f.b.Animate() || !f.e.ToolTime().Paused {
 		t.Error("animations run after settings animate:false")
 	}
 	f.recv(`{"type":"settings","animate":true}`)
-	f.recv(`{"type":"settings","snap":8}`)
+	f.recv(`{"type":"settings","snap":"grid"}`)
 	if !f.b.Animate() || f.e.ToolTime().Paused {
 		t.Error("animations frozen after settings animate:true")
 	}
@@ -491,7 +528,7 @@ func TestSettingsAnimate(t *testing.T) {
 func TestSettingsScripts(t *testing.T) {
 	f := newFixture(t)
 	f.recv(`{"type":"settings","scripts":false}`)
-	f.recv(`{"type":"settings","snap":8}`)
+	f.recv(`{"type":"settings","snap":"grid"}`)
 	rt := script.Of(f.e.World())
 	if f.b.Scripts() || rt == nil || rt.Enabled() {
 		t.Fatal("scripts run after settings scripts:false")
@@ -506,10 +543,10 @@ func TestSettingsScripts(t *testing.T) {
 // and the stage part is ignored by a level session.
 func TestSettingsKeepsParts(t *testing.T) {
 	f := newFixture(t)
-	f.recv(`{"type":"settings","snap":8}`)
-	f.recv(`{"type":"settings","stage":{"background":"#102030","grid":4}}`)
-	if got := f.b.Snap(); got != 8 {
-		t.Errorf("snap %v after a settings message without snap, want 8", got)
+	f.recv(`{"type":"settings","snap":"grid","grid":4}`)
+	f.recv(`{"type":"settings","stage":{"background":"#102030"}}`)
+	if got := f.b.Snap(); got != editor.SnapGrid || f.b.Grid() != 4 {
+		t.Errorf("snap %v grid %v after a settings message without them, want grid, 4", got, f.b.Grid())
 	}
 	if got := f.host.take("error"); len(got) != 0 {
 		t.Errorf("a level session reported %v for stage settings", got)
@@ -536,7 +573,7 @@ func TestSettingsBackground(t *testing.T) {
 	if got := f.e.Background(); got != host {
 		t.Errorf("background %v after Stop, want %v", got, host)
 	}
-	f.recv(`{"type":"settings","snap":4}`)
+	f.recv(`{"type":"settings","snap":"grid"}`)
 	if got := f.e.Background(); got != host {
 		t.Errorf("a settings message without background changed it to %v", got)
 	}

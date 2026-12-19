@@ -1,13 +1,16 @@
 package mcpserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/weakpixel/engine/project"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 )
 
@@ -349,8 +352,22 @@ func (t *tools) setMapLayerHidden(ctx context.Context, a layerArgs) (any, error)
 }
 
 type settingsArgs struct {
-	Snap      *float64 `json:"snap"`
+	Snap      *string  `json:"snap"`
+	Grid      *float64 `json:"grid"`
+	ShowGrid  *bool    `json:"showGrid"`
 	Colliders *bool    `json:"colliders"`
+}
+
+// check reports a snap mode or grid step the game would refuse, so that a
+// call with one bad part changes none of them.
+func (a settingsArgs) check() error {
+	if a.Snap != nil && !slices.Contains(project.SnapModes, *a.Snap) {
+		return fmt.Errorf("snap %q is not pixel, grid or free", *a.Snap)
+	}
+	if a.Grid != nil && !(*a.Grid > 0) {
+		return fmt.Errorf("grid %v is not greater than 0", *a.Grid)
+	}
+	return nil
 }
 
 func (t *tools) editorSettings(ctx context.Context, a settingsArgs) (any, error) {
@@ -358,20 +375,40 @@ func (t *tools) editorSettings(ctx context.Context, a settingsArgs) (any, error)
 	if err != nil {
 		return nil, err
 	}
+	if err := a.check(); err != nil {
+		return nil, err
+	}
 	msg := map[string]any{"type": "settings"}
 	if a.Snap != nil {
 		msg["snap"] = *a.Snap
+	}
+	if a.Grid != nil {
+		msg["grid"] = *a.Grid
+	}
+	if a.ShowGrid != nil {
+		msg["showGrid"] = *a.ShowGrid
 	}
 	if a.Colliders != nil {
 		msg["colliders"] = *a.Colliders
 	}
 	if len(msg) > 1 {
-		if _, err := s.cl.sendSync(ctx, msg); err != nil {
+		errs, err := s.cl.sendSync(ctx, msg)
+		if err != nil {
 			return nil, err
+		}
+		if len(errs) > 0 {
+			return nil, errors.New(strings.TrimPrefix(errs[0], "editor: "))
 		}
 		s.cl.mu.Lock()
 		if a.Snap != nil {
 			s.cl.snap = *a.Snap
+		}
+		if a.Grid != nil {
+			s.cl.grid = *a.Grid
+		}
+		if a.ShowGrid != nil {
+			v := *a.ShowGrid
+			s.cl.showGrid = &v
 		}
 		if a.Colliders != nil {
 			v := *a.Colliders
@@ -380,7 +417,10 @@ func (t *tools) editorSettings(ctx context.Context, a settingsArgs) (any, error)
 		s.cl.mu.Unlock()
 	}
 	st := s.cl.state()
-	out := map[string]any{"snap": st.Snap}
+	out := map[string]any{"snap": cmp.Or(st.Snap, "pixel"), "grid": cmp.Or(st.Grid, 16)}
+	if st.ShowGrid != nil {
+		out["showGrid"] = *st.ShowGrid
+	}
 	if st.Colliders != nil {
 		out["colliders"] = *st.Colliders
 	}
@@ -475,10 +515,15 @@ func (t *tools) gameTools() []*mcp.Tool {
 			}, "map", "path", "hidden"),
 			control, t.setMapLayerHidden),
 		tool("editor_settings", "Change the editor view settings",
-			"Sets the drag snap grid in world units (0 for off) and whether collider outlines show in edit mode. Omitted values stay; "+
-				"the result shows what this server last set (the game does not report them).",
+			"Sets how drags snap (snap: pixel for whole world units, the default; grid for multiples of the grid step; free for no rounding; "+
+				"Alt held while dragging frees, Ctrl or Cmd flips between grid and pixel), the grid step in world units, whether the grid's lines show, "+
+				"and whether collider outlines show in edit mode. Omitted values stay; "+
+				"the result shows what this server last set (the game does not report them; a level starts with the grid hidden, a prefab with it shown).",
 			mcp.Object(map[string]*mcp.Schema{
-				"snap": mcp.Number("snap grid in world units, 0 for off"), "colliders": mcp.Boolean("show collider outlines"),
+				"snap":      mcp.Enum("snap mode", project.SnapModes...),
+				"grid":      mcp.Number("grid step in world units, greater than 0 (default 16)"),
+				"showGrid":  mcp.Boolean("show the grid's lines"),
+				"colliders": mcp.Boolean("show collider outlines"),
 			}),
 			control, t.editorSettings),
 	}
