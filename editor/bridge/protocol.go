@@ -4,8 +4,8 @@
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
-// choose, camera, mapLayers, rooms, layers, roomMove, objectLayer, tiles,
-// tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
+// choose, camera, mapLayers, rooms, layers, roomMove, roomCreate,
+// roomResize, roomTool, objectLayer, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // mapLayerHidden, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -49,7 +49,8 @@ const (
 	CapGameScript = "game.script"
 	// CapWorldRooms: the build opens native worlds (*.world.json, the
 	// overview, and a room with "#<room>"), sends "rooms", "layers",
-	// "roomMove", "objectLayer", "tiles" and "tileLayerResize", and puts
+	// "roomMove", "roomCreate", "roomResize", "roomTool", "objectLayer",
+	// "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
 	// "room" on "edit", "create" and "field" in a world.
 	CapWorldRooms = "world.rooms"
 )
@@ -134,6 +135,9 @@ type inbound struct {
 	Grid json.RawMessage `json:"grid"`
 	// Brush is the tile brush of a world's room view (Session.SetBrush).
 	Brush *brushSetting `json:"brush"`
+	// RoomTool is what the left button does in a world's overview:
+	// "select" or "create" (Session.SetRoomTool).
+	RoomTool *string `json:"roomTool"`
 	// Band is the current world layer (Session.SetBand), "" for none.
 	Band      *string `json:"band"`
 	ShowGrid  *bool   `json:"showGrid"`
@@ -364,6 +368,50 @@ type roomMoveMsg struct {
 	Room string  `json:"room"`
 	X    float32 `json:"x"`
 	Y    float32 `json:"y"`
+}
+
+// roomToolMsg is editor.RoomToolChange: the session put the room tool
+// back (after a create drag), so the host shows it.
+type roomToolMsg struct {
+	Type string `json:"type"` // "roomTool"
+	Tool string `json:"tool"`
+}
+
+// roomCreateMsg is editor.RoomCreate: the host appends a room with this id,
+// position and size, and no map layers or objects, to "rooms".
+type roomCreateMsg struct {
+	Type     string `json:"type"` // "roomCreate"
+	Room     string `json:"room"`
+	Position vec    `json:"position"`
+	Size     vec    `json:"size"`
+}
+
+// roomResizeMsg is editor.RoomResize: the host writes the room's position
+// and size, each of Layers over the map layer of that id, and each of Edits
+// as an "edit" of the object of that id in this room, as one change.
+type roomResizeMsg struct {
+	Type     string       `json:"type"` // "roomResize"
+	Room     string       `json:"room"`
+	Position vec          `json:"position"`
+	Size     vec          `json:"size"`
+	Layers   []layerShift `json:"layers"`
+	Edits    []resizeEdit `json:"edits"`
+}
+
+// layerShift is editor.LayerShift: the layer's new cellOrigin and offset.
+type layerShift struct {
+	Layer      string `json:"layer"`
+	CellOrigin vecInt `json:"cellOrigin"`
+	Offset     vec    `json:"offset"`
+}
+
+// resizeEdit is an editor.Edit of roomResizeMsg, as "edit" has it without
+// the room.
+type resizeEdit struct {
+	ID        string          `json:"id"`
+	Component string          `json:"component"`
+	JSON      json.RawMessage `json:"json"`
+	Override  bool            `json:"override,omitempty"`
 }
 
 // objectLayerMsg is editor.ObjectLayer: the host writes

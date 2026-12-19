@@ -131,6 +131,7 @@ func (s *Session) prefabsChanged() bool {
 // document again when a prefab it uses changed (its file was saved), so
 // every instance shows the new prefab. The outcome is an [Applied] event.
 func (s *Session) updatePrefabs() {
+	s.finishResizes()
 	if s.level == nil {
 		return
 	}

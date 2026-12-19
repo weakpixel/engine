@@ -71,7 +71,7 @@ A session whose path is a native [world](worlds.md) (`forest.world.json`) edits 
 
 | Path | Shows |
 | --- | --- |
-| `forest.world.json` | The **overview**: every room's map at its `position`, no objects, each room's outline and name drawn over it. Dragging a room moves its map and, on release, emits `RoomMove` with its new position, snapped to `editor.worldGrid` in `grid` mode. Nothing else is selectable. |
+| `forest.world.json` | The **overview**: every room's map at its `position`, no objects, each room's outline and name drawn over it. Rooms are moved, resized and created here, see [Editing rooms](#editing-rooms). Nothing else is selectable. |
 | `forest.world.json#start` | The **room view**: the room `start`, its map and its objects, edited like a level's. |
 
 `editor.WorldPath(path)` splits such a path into the world key and the room id. The text given to `Open`, `OpenAt` and `Apply` is always the whole world document. The session spawns room maps from that text with [`LoadRoomData`](worlds.md#loading-a-room) and `NoDocuments`, so the view shows what the host holds, not the saved file, and spawns the open room's objects itself:
@@ -83,6 +83,36 @@ A session whose path is a native [world](worlds.md) (`forest.world.json`) edits 
 - **Lists.** `InWorld()`, `OpenRoom()`, `Rooms()` (id, name, position, size), `WorldLayerList()` (id, name, Y-sort, effect) and `WorldLayers()` (the layer table) describe the open world.
 - **Warnings.** `Warnings()` returns what does not stop a document, each starting with `world: `: an ignored part of the `editor` block, a drawn object without a `"layer"` or with a sublayer outside its band, a `LayerOffset` chain that leaves its band, and a tile layer in a Y-sorted band (it draws tile by tile, not in chunks).
 - **Grids.** In a world, `ActiveGrid()` is the overview's `editor.worldGrid`, or in a room view the `editor.layerGrids` entry of the current band (else of the grabbed object's band) at the room's position, else the world's tile size from the room's corner. [Snapping](#snapping-and-the-grid) and the drawn grid use it; `SetGrid` applies outside worlds.
+
+### Editing rooms
+
+The overview edits the rectangles of rooms. What the left button does depends on the room tool, `SetRoomTool(tool)` (`RoomTool()` reads it, `ParseRoomTool` reads the names `select` and `create`):
+
+| `RoomTool` | Name | Left button |
+| --- | --- | --- |
+| `RoomToolSelect` (the default) | `select` | Drags a room by its body, resizes it by an edge or a corner |
+| `RoomToolCreate` | `create` | Drags out the rectangle of a new room, wherever the cursor is |
+
+`SetRoomTool` returns an error outside a world, and for `RoomToolCreate` in a room view. The tool is `select` again after every `Open` and `OpenAt`. Setting it drops a drag in progress.
+
+**Snapping.** Every room edit rounds to the overview's grid (`editor.worldGrid`, else the world's tile size), whatever `SetSnap` says, so rooms line up on one grid. Alt rounds to whole pixels instead. Ctrl and Meta do not change what rooms snap to.
+
+**Moving.** A drag from inside a room moves it. On release the session emits `RoomMove` with the new `position`; the room's objects and tiles are room-local, so they move with it.
+
+**Creating.** With `RoomToolCreate`, pressing and dragging draws a rectangle with both corners rounded to the grid, drawn in the warning color while it overlaps another room (overlap is allowed). Releasing it emits `RoomCreate{Room, Position, Size}` and `RoomToolChange{RoomToolSelect}`, so a host's toolbar follows. The session picks the id `room-<n>` for the lowest `n` that no room has. The host appends a room with that id, position and size, no `name`, no map layers and no objects. The rectangle stays drawn until the next text is applied; the text with the room spawns its empty map. A drag that ends less than one grid cell wide or high creates nothing and keeps the tool.
+
+**Resizing.** Pressing within 6 window pixels of a room's edge grabs that edge, and near a corner both edges; the cursor shows the resize arrows and the hovered room draws squares on its corners and edge midpoints. A room that is too small on screen keeps its middle third as its body. Each grabbed edge follows the cursor rounded to the grid. A room keeps at least one grid cell (one pixel with Alt) on each axis, and an edge stops at the opposite one. On release the session emits `RoomResize{Room, Position, Size, Layers, Edits}`, unless the room ended where it began.
+
+**What a resize keeps in place.** Everything a room holds is placed relative to its top-left corner, so moving the left or top edge by `d` would move the content. The session keeps it where it is in the world by shifting it by `-d`, and reports the shifts in the same event, so the host writes them as one change and one undo step:
+
+| Content | Shift |
+| --- | --- |
+| A tile layer | `cellOrigin` by whole cells (toward zero), the remainder into `offset`: a `LayerShift{Layer, CellOrigin, Offset}` with the new values |
+| An image layer | `offset` by `-d`, as a `LayerShift` |
+| A root object, without a `Parent` | Its `Transform.Pos`, as an `Edit`: the whole component pruned for a plain object, the override (`Override` set) for a prefab instance. An instance's `Pos` is its prefab's root, with its own override over it |
+| An object with a `Parent` | Nothing, it follows its parent |
+
+A resize of the right or bottom edge has no shifts. The data of a shrunk room is kept, even where it now lies outside the room. The shifts are computed from the text, not from entities, because the overview spawns no objects. The session loads the room's prefab instances while the edge is dragged; if one is still loading at the release, the event waits for it. An instance whose prefab fails to load is not shifted and is a [warning](#worlds).
 
 ### Tile painting
 
@@ -143,7 +173,7 @@ In a [prefab stage](#stages) the modes work the same, except that a stage has no
 | `SnapGrid` | `grid` | The corners of the [active grid](#worlds), shown or not |
 | `SnapFree` | `free` | Nothing |
 
-Keys held during the drag change the mode, and they are read on every tick, so pressing one after the button went down takes effect from then on:
+Rooms of a world's overview do not follow the snap mode, see [Editing rooms](#editing-rooms). Keys held during the drag change the mode, and they are read on every tick, so pressing one after the button went down takes effect from then on:
 
 | Held | Mode during the drag |
 | --- | --- |
@@ -385,6 +415,9 @@ The left panel has Playback (the clip list, play, frame, flip, tool), the Boxes 
 | `Mode{Play, Paused}` | Play or Stop, or Play paused or resumed. |
 | `Camera{X, Y, Zoom}` | The editor camera settled after moving (see Modes). |
 | `RoomMove{Room, X, Y}` | A room of a world's overview was dragged: the room's new `position`. Counted as applied. |
+| `RoomCreate{Room, Position, Size}` | A create drag ended: add this room to the world's `rooms`. |
+| `RoomResize{Room, Position, Size, Layers, Edits}` | A resize drag ended: the room's new rectangle and the shifts that keep its content in place. Counted as applied. |
+| `RoomToolChange{Tool}` | The session put the room tool back to `select` after a create. |
 | `ObjectLayer{Room, ID, Layer}` | `SetObjectLayer` moved a record of the open room to the world layer `Layer`. |
 | `Tiles{Room, Layer, Cells}` | A paint stroke ended inside the layer's rectangle; each `TileCell` is an index into `tiles` and its value. |
 | `TileLayerResize{Room, Layer, CellOrigin, Width, Height, Tiles}` | A paint stroke ended past the layer's rectangle: the layer's new extent and whole `tiles` array. |

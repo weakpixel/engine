@@ -167,6 +167,112 @@ func TestWorldRoomMove(t *testing.T) {
 	}
 }
 
+// settleWorld ticks until every room map of the world has spawned.
+func settleWorld(t *testing.T, f *fixture) {
+	t.Helper()
+	gametest.StepUntil(t, f.e, 60, "the rooms spawn", func() bool {
+		for _, l := range f.e.Levels() {
+			if w, _ := l.Room(); w != "" && !l.Spawned() {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// TestWorldRoomTool: settings.roomTool sets the tool of the overview, a bad
+// name or a room view answers an error, and the session putting the tool
+// back is sent as "roomTool".
+func TestWorldRoomTool(t *testing.T) {
+	f := worldFixture(t, "w.world.json")
+	f.recv(`{"type":"settings","roomTool":"create"}`)
+	if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), "bridge: settings: roomTool: editor: SetRoomTool: no world is open") {
+		t.Errorf("tool before the document answered %v", errs)
+	}
+	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`)))
+	f.recv(`{"type":"settings","roomTool":"create"}`)
+	if f.b.RoomTool() != editor.RoomToolCreate {
+		t.Errorf("tool %v", f.b.RoomTool())
+	}
+	f.recv(`{"type":"settings","roomTool":"lasso"}`)
+	if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), `unknown room tool "lasso"`) || f.b.RoomTool() != editor.RoomToolCreate {
+		t.Errorf("a bad tool answered %v, tool %v", errs, f.b.RoomTool())
+	}
+	f.b.event(editor.RoomToolChange{Tool: editor.RoomToolSelect})
+	if got := f.host.take("roomTool"); len(got) != 1 || got[0]["tool"] != "select" {
+		t.Errorf("roomTool %v", got)
+	}
+
+	room := worldFixture(t, "w.world.json#start")
+	room.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`)))
+	room.recv(`{"type":"settings","roomTool":"create"}`)
+	if errs := room.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), "for the overview") {
+		t.Errorf("create in a room answered %v", errs)
+	}
+}
+
+// TestWorldRoomCreate: a create sends "roomCreate"; the host's document with
+// the room is the echo, and undo (the old text) removes the room again.
+func TestWorldRoomCreate(t *testing.T) {
+	f := worldFixture(t, "w.world.json")
+	old := bridgeWorld(`{"x":-64,"y":32}`)
+	f.recv(textMsg("document", "", old))
+	settleWorld(t, f)
+	f.b.event(editor.RoomCreate{Room: "room-1", Position: gfx.Vec2{X: 96, Y: 8}, Size: gfx.Vec2{X: 48, Y: 32}})
+	got := f.host.take("roomCreate")
+	want := `[{"position":{"x":96,"y":8},"room":"room-1","size":{"x":48,"y":32},"type":"roomCreate"}]`
+	if raw, _ := json.Marshal(got); string(raw) != want {
+		t.Fatalf("roomCreate %s\nwant %s", raw, want)
+	}
+	added := strings.Replace(old, `"rooms":[`, `"rooms":[{"id":"room-1","position":{"x":96,"y":8},"size":{"x":48,"y":32},"mapLayers":[],"objects":[]},`, 1)
+	f.recv(textMsg("document", "", added))
+	settleWorld(t, f)
+	if r := f.b.Rooms(); len(r) != 3 || r[0].ID != "room-1" {
+		t.Fatalf("after the echo: %v", r)
+	}
+	f.recv(textMsg("document", "", old)) // undo
+	settleWorld(t, f)
+	if r := f.b.Rooms(); len(r) != 2 || r[0].ID != "start" {
+		t.Fatalf("after undo: %v", r)
+	}
+	if a := f.host.take("applied"); len(a) != 3 || a[1]["error"] != "" || a[2]["error"] != "" {
+		t.Errorf("applied %v", a)
+	}
+}
+
+// TestWorldRoomResize: a resize sends "roomResize" with the shifts; the
+// host's document is the echo and undo restores the room.
+func TestWorldRoomResize(t *testing.T) {
+	f := worldFixture(t, "w.world.json")
+	old := bridgeWorld(`{"x":-64,"y":32}`)
+	f.recv(textMsg("document", "", old))
+	settleWorld(t, f)
+	f.b.event(editor.RoomResize{Room: "start", Position: gfx.Vec2{X: -80, Y: 32}, Size: gfx.Vec2{X: 80, Y: 32},
+		Layers: []editor.LayerShift{{Layer: "ground", CellOrigin: image.Pt(2, 0), Offset: gfx.Vec2{X: 4}}},
+		Edits:  []editor.Edit{{ID: "hero", Component: "Transform", JSON: json.RawMessage(`{"Pos":{"X":26,"Y":4}}`), Override: true}}})
+	got := f.host.take("roomResize")
+	want := `[{"edits":[{"component":"Transform","id":"hero","json":{"Pos":{"X":26,"Y":4}},"override":true}],` +
+		`"layers":[{"cellOrigin":{"x":2,"y":0},"layer":"ground","offset":{"x":4,"y":0}}],` +
+		`"position":{"x":-80,"y":32},"room":"start","size":{"x":80,"y":32},"type":"roomResize"}]`
+	if raw, _ := json.Marshal(got); string(raw) != want {
+		t.Fatalf("roomResize %s\nwant %s", raw, want)
+	}
+	// A resize without shifts sends empty lists, not null.
+	f.b.event(editor.RoomResize{Room: "start", Position: gfx.Vec2{X: -64, Y: 32}, Size: gfx.Vec2{X: 72, Y: 32}})
+	if got := f.host.take("roomResize"); len(got) != 1 || len(got[0]["layers"].([]any)) != 0 || len(got[0]["edits"].([]any)) != 0 {
+		t.Errorf("roomResize without shifts %v", got)
+	}
+	resized := strings.Replace(old, `"size":{"x":64,"y":32}`, `"size":{"x":72,"y":32}`, 1)
+	f.recv(textMsg("document", "", resized))
+	if r := f.b.Rooms(); r[0].Size != (gfx.Vec2{X: 72, Y: 32}) {
+		t.Fatalf("after the echo: %v", r)
+	}
+	f.recv(textMsg("document", "", old)) // undo
+	if r := f.b.Rooms(); r[0].Size != (gfx.Vec2{X: 64, Y: 32}) {
+		t.Fatalf("after undo: %v", r)
+	}
+}
+
 // TestWorldObjectLayer: SetObjectLayer sends "objectLayer"; the echo moves
 // the object into the new band.
 func TestWorldObjectLayer(t *testing.T) {

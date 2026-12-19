@@ -219,6 +219,9 @@ type Session struct {
 	grid                    Grid
 	band                    string
 	gridShown, gridShownSet bool
+	// cursorShape is the cursor shape the session last set (room-edit.go),
+	// the default until it sets one.
+	cursorShape ebiten.CursorShapeType
 	// space is whether Space is held this tick, which turns the left button
 	// into a pan.
 	space bool

@@ -441,6 +441,7 @@ func (s *Session) DrawFinal(e *game.Engine, screen ebiten.FinalScreen) {
 	if s.cfg.Stage != nil {
 		s.drawAxes(screen)
 	}
+	s.applyRoomCursor()
 	if s.play {
 		return
 	}

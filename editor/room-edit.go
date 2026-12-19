@@ -1,0 +1,442 @@
+package editor
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"slices"
+	"strconv"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/weakpixel/engine/gfx"
+)
+
+// This file is the room tool of a world's overview: what the left button
+// does there (move and resize rooms, or drag out a new one). The rooms are
+// the document's; the session only reports the finished edit as an event,
+// as for a moved room, and the host writes it.
+
+// RoomTool is what the left button does in a world's overview.
+type RoomTool uint8
+
+const (
+	// RoomToolSelect moves a room by its body and resizes it by its edges.
+	RoomToolSelect RoomTool = iota
+	// RoomToolCreate drags out the rectangle of a new room.
+	RoomToolCreate
+)
+
+// String returns the tool's name in the protocol: "select" or "create".
+func (t RoomTool) String() string {
+	switch t {
+	case RoomToolSelect:
+		return "select"
+	case RoomToolCreate:
+		return "create"
+	}
+	return fmt.Sprintf("RoomTool(%d)", uint8(t))
+}
+
+// ParseRoomTool returns the tool named s ("select" or "create").
+func ParseRoomTool(s string) (RoomTool, error) {
+	for _, t := range []RoomTool{RoomToolSelect, RoomToolCreate} {
+		if t.String() == s {
+			return t, nil
+		}
+	}
+	return 0, fmt.Errorf("editor: unknown room tool %q (want select or create)", s)
+}
+
+// RoomToolChange reports that the session changed the room tool by itself:
+// a finished create drag puts it back to [RoomToolSelect]. The shell shows the
+// tool it names. [Session.SetRoomTool] emits nothing.
+type RoomToolChange struct {
+	Tool RoomTool
+}
+
+func (RoomToolChange) event() {}
+
+// SetRoomTool sets the room tool of a world. It returns an error outside a
+// world, and for the overview only: a room view has no room tool, so
+// [RoomToolCreate] there is an error too. A drag in progress is dropped. The
+// tool is [RoomToolSelect] again after every Open and OpenAt.
+func (s *Session) SetRoomTool(t RoomTool) error {
+	if t > RoomToolCreate {
+		return fmt.Errorf("editor: unknown room tool %d", uint8(t))
+	}
+	v := s.world
+	if v == nil {
+		return fmt.Errorf("editor: SetRoomTool: no world is open")
+	}
+	if t != RoomToolSelect && v.room != "" {
+		return fmt.Errorf("editor: SetRoomTool: room %s is open, the room tool is for the overview", v.room)
+	}
+	s.cancelDrag()
+	v.roomTool = t
+	return nil
+}
+
+// RoomTool returns the room tool ([Session.SetRoomTool]), [RoomToolSelect]
+// outside a world.
+func (s *Session) RoomTool() RoomTool {
+	if s.world == nil {
+		return RoomToolSelect
+	}
+	return s.world.roomTool
+}
+
+// RoomCreate reports a finished create drag: the shell appends a room with
+// this id, position and size, no map layers and no objects, to the world's
+// "rooms". The session draws the rectangle until the next text is applied;
+// the text coming back with the room spawns its (empty) map.
+type RoomCreate struct {
+	Room           string
+	Position, Size gfx.Vec2
+}
+
+func (RoomCreate) event() {}
+
+// roomWarnColor is the outline of a room rectangle that is being created or
+// resized over another room. It is a hint: overlapping rooms are allowed.
+var roomWarnColor = color.RGBA{R: 240, G: 170, B: 60, A: 230}
+
+// pressRoomCreate starts a create drag at the world position p when the
+// overview's tool is [RoomToolCreate], wherever the cursor is, and reports
+// whether it did.
+func (s *Session) pressRoomCreate(p gfx.Vec2) bool {
+	v := s.world
+	if v == nil || v.room != "" || v.roomTool != RoomToolCreate {
+		return false
+	}
+	ms := &s.mouse
+	ms.mode, ms.boxFrom, ms.boxTo, ms.moved = dragRoomCreate, p, p, false
+	return true
+}
+
+// newRoomRect is the rectangle of the create drag in progress: both corners
+// rounded by [Session.roomSnap], so that it is a whole number of grid
+// cells. It is empty (zero width or height) while the cursor is within a
+// cell of where the drag began.
+func (s *Session) newRoomRect() gfx.Rect {
+	ms := &s.mouse
+	both := gfx.Vec2{X: 1, Y: 1}
+	return normRect(s.roomSnap(ms.boxFrom, both), s.roomSnap(ms.boxTo, both))
+}
+
+// finishRoomCreate ends a create drag at the button's release. A rectangle
+// of at least one cell on both axes becomes a [RoomCreate] and puts the tool
+// back to [RoomToolSelect] ([RoomToolChange]); anything smaller creates nothing
+// and keeps the tool, so a click does not leave the tool.
+func (s *Session) finishRoomCreate() {
+	v := s.world
+	r := s.newRoomRect()
+	size := r.Max.Sub(r.Min)
+	if v == nil || size.X <= 0 || size.Y <= 0 {
+		return
+	}
+	id := v.freeRoomID()
+	room := Room{ID: id, Position: r.Min, Size: size}
+	v.created = append(v.created, room)
+	v.roomTool = RoomToolSelect
+	s.emit(RoomCreate{Room: id, Position: room.Position, Size: room.Size})
+	s.emit(RoomToolChange{Tool: RoomToolSelect})
+}
+
+// freeRoomID returns "room-<n>" for the lowest n, from 1, that no room of
+// the text and no room still waiting for the text has as its id.
+func (w *worldView) freeRoomID() string {
+	used := func(id string) bool {
+		has := func(r Room) bool { return r.ID == id }
+		return slices.ContainsFunc(w.rooms, has) || slices.ContainsFunc(w.created, has)
+	}
+	for n := 1; ; n++ {
+		if id := "room-" + strconv.Itoa(n); !used(id) {
+			return id
+		}
+	}
+}
+
+// overlapsRoom reports whether r overlaps the area of a room of the
+// overview other than the one named skip, or of a room waiting for the text.
+func (w *worldView) overlapsRoom(r gfx.Rect, skip string) bool {
+	hit := func(o Room) bool {
+		b := o.Rect()
+		return o.ID != skip && r.Min.X < b.Max.X && b.Min.X < r.Max.X && r.Min.Y < b.Max.Y && b.Min.Y < r.Max.Y
+	}
+	return slices.ContainsFunc(w.rooms, hit) || slices.ContainsFunc(w.created, hit)
+}
+
+// drawNewRooms draws the rooms waiting for the host's text and the
+// rectangle of the create drag, over the room outlines.
+func (s *Session) drawNewRooms(screen ebiten.FinalScreen) {
+	v := s.world
+	if v.room != "" {
+		return
+	}
+	for _, r := range v.created {
+		s.strokeRect(screen, s.windowRect(r.Rect()), roomColor)
+	}
+	s.drawRoomHandles(screen)
+	if s.mouse.mode != dragRoomCreate {
+		return
+	}
+	r := s.newRoomRect()
+	c := roomColor
+	if v.overlapsRoom(r, "") {
+		c = roomWarnColor
+	}
+	s.strokeRect(screen, s.windowRect(r), c)
+}
+
+// roomEdges is a set of the edges of a room rectangle.
+type roomEdges uint8
+
+const (
+	edgeLeft roomEdges = 1 << iota
+	edgeRight
+	edgeTop
+	edgeBottom
+)
+
+// roomHandlePx is how far from an edge, in window pixels, a press still
+// grabs it. On a room too small to keep a body, each side shrinks to a third
+// of the room, so the middle third still moves it.
+const roomHandlePx = 6
+
+// RoomResize reports a finished resize drag: the shell writes the room's
+// position and size, and every shift of what the room holds. A resize
+// that only moved the right or bottom edge has no shifts.
+type RoomResize struct {
+	Room           string
+	Position, Size gfx.Vec2
+	// Layers are the map layers whose placement changed so that they keep
+	// their world position when the left or top edge moved, and Edits the
+	// Transforms of the root objects shifted for the same reason.
+	Layers []LayerShift
+	Edits  []Edit
+}
+
+func (RoomResize) event() {}
+
+// LayerShift is the new placement of one map layer of a resized room: the
+// shell writes both CellOrigin (tile layers) and Offset.
+type LayerShift struct {
+	Layer      string
+	CellOrigin image.Point
+	Offset     gfx.Vec2
+}
+
+// roomEdgesAt returns the edges of room r the window position p is within
+// reach of (none when it is not near the room).
+func roomEdgesAt(wr gfx.Rect, p gfx.Vec2) roomEdges {
+	hx := min(roomHandlePx, (wr.Max.X-wr.Min.X)/3)
+	hy := min(roomHandlePx, (wr.Max.Y-wr.Min.Y)/3)
+	if p.X < wr.Min.X-hx || p.X > wr.Max.X+hx || p.Y < wr.Min.Y-hy || p.Y > wr.Max.Y+hy {
+		return 0
+	}
+	var e roomEdges
+	switch {
+	case p.X <= wr.Min.X+hx:
+		e |= edgeLeft
+	case p.X >= wr.Max.X-hx:
+		e |= edgeRight
+	}
+	switch {
+	case p.Y <= wr.Min.Y+hy:
+		e |= edgeTop
+	case p.Y >= wr.Max.Y-hy:
+		e |= edgeBottom
+	}
+	return e
+}
+
+// roomHandleAt returns the room of the overview whose edge or corner the
+// window position p is on, front-most first, and the edges. ok is false for
+// none, and in a room view or with another tool.
+func (s *Session) roomHandleAt(p gfx.Vec2) (i int, e roomEdges, ok bool) {
+	v := s.world
+	if v == nil || v.room != "" || v.roomTool != RoomToolSelect {
+		return 0, 0, false
+	}
+	for i := len(v.rooms) - 1; i >= 0; i-- {
+		if e := roomEdgesAt(s.windowRect(v.rooms[i].Rect()), p); e != 0 {
+			return i, e, true
+		}
+	}
+	return 0, 0, false
+}
+
+// pressRoomResize starts a resize drag when the press at logical position
+// cur is on an edge or corner of a room, and reports whether it did.
+func (s *Session) pressRoomResize(cur, world gfx.Vec2) bool {
+	i, e, ok := s.roomHandleAt(s.e.LogicalToWindow(cur))
+	if !ok {
+		return false
+	}
+	r := s.world.rooms[i]
+	ms := &s.mouse
+	ms.mode, ms.grab, ms.moved = dragRoomResize, world, false
+	ms.room, ms.roomStart, ms.roomSize, ms.roomEdges = r.ID, r.Position, r.Size, e
+	if e&(edgeLeft|edgeTop) != 0 {
+		s.loadRoomPrefabs(r.ID)
+	}
+	return true
+}
+
+// resizedRect is the rectangle of the dragged room when the cursor is at
+// world position p: each grabbed edge follows the cursor by its movement
+// since the press, rounded by [Session.roomSnap]. The room keeps at least
+// one grid cell (one pixel while Alt is held) on each axis, and an edge
+// stops at the opposite one.
+func (s *Session) resizedRect(p gfx.Vec2) gfx.Rect {
+	ms := &s.mouse
+	d := p.Sub(ms.grab)
+	r := gfx.Rect{Min: ms.roomStart, Max: ms.roomStart.Add(ms.roomSize)}
+	cell := s.ActiveGrid().CellSize
+	if s.alt {
+		cell = pixelGrid.CellSize
+	}
+	// follow returns edge e (an x, or a y) moved by delta and rounded; an
+	// edge the cursor did not move on keeps its value, off the grid or not.
+	follow := func(e, delta float32, x bool) float32 {
+		switch {
+		case delta == 0:
+			return e
+		case x:
+			return s.roomSnap(gfx.Vec2{X: e + delta}, gfx.Vec2{X: 1}).X
+		}
+		return s.roomSnap(gfx.Vec2{Y: e + delta}, gfx.Vec2{Y: 1}).Y
+	}
+	if ms.roomEdges&edgeLeft != 0 {
+		r.Min.X = min(follow(r.Min.X, d.X, true), r.Max.X-cell.X)
+	}
+	if ms.roomEdges&edgeRight != 0 {
+		r.Max.X = max(follow(r.Max.X, d.X, true), r.Min.X+cell.X)
+	}
+	if ms.roomEdges&edgeTop != 0 {
+		r.Min.Y = min(follow(r.Min.Y, d.Y, false), r.Max.Y-cell.Y)
+	}
+	if ms.roomEdges&edgeBottom != 0 {
+		r.Max.Y = max(follow(r.Max.Y, d.Y, false), r.Min.Y+cell.Y)
+	}
+	return r
+}
+
+// dragRoomEdges puts the dragged room's rectangle where the cursor at world
+// position p takes it. Its map stays: what it holds keeps its world
+// position, and the text of the finished drag says how.
+func (s *Session) dragRoomEdges(p gfx.Vec2) {
+	ms := &s.mouse
+	v := s.world
+	i := slices.IndexFunc(v.rooms, func(r Room) bool { return r.ID == ms.room })
+	if i < 0 {
+		return
+	}
+	r := s.resizedRect(p)
+	v.rooms[i].Position, v.rooms[i].Size = r.Min, r.Max.Sub(r.Min)
+	ms.moved = ms.moved || v.rooms[i].Position != ms.roomStart || v.rooms[i].Size != ms.roomSize
+}
+
+// emitRoomResize reports the dragged room's rectangle as a RoomResize, with
+// the shifts of what it holds ([Session.resizeEvent]), unless the drag ended
+// where it began. (ms.roomStart and ms.roomSize outlive the drag, which only
+// resets the mode.)
+func (s *Session) emitRoomResize(id string) {
+	ms := &s.mouse
+	for _, r := range s.world.rooms {
+		if r.ID == id {
+			if r.Position != ms.roomStart || r.Size != ms.roomSize {
+				s.resizeEvent(r)
+			}
+			return
+		}
+	}
+}
+
+// roomCursor is the cursor shape the overview wants: the resize arrows over
+// a handle (and for the whole drag), the default elsewhere.
+func (s *Session) roomCursor() ebiten.CursorShapeType {
+	e := roomEdges(0)
+	switch {
+	case s.mouse.mode == dragRoomResize:
+		e = s.mouse.roomEdges
+	case s.mouse.mode == dragNone && s.world != nil:
+		if _, he, ok := s.roomHandleAt(s.e.LogicalToWindow(s.mouse.pos)); ok {
+			e = he
+		}
+	case s.mouse.mode == dragRoomCreate:
+		return ebiten.CursorShapeCrosshair
+	}
+	switch {
+	case e&(edgeLeft|edgeTop) == edgeLeft|edgeTop, e&(edgeRight|edgeBottom) == edgeRight|edgeBottom:
+		return ebiten.CursorShapeNWSEResize
+	case e&(edgeRight|edgeTop) == edgeRight|edgeTop, e&(edgeLeft|edgeBottom) == edgeLeft|edgeBottom:
+		return ebiten.CursorShapeNESWResize
+	case e&(edgeLeft|edgeRight) != 0:
+		return ebiten.CursorShapeEWResize
+	case e&(edgeTop|edgeBottom) != 0:
+		return ebiten.CursorShapeNSResize
+	}
+	if s.world != nil && s.world.room == "" && s.world.roomTool == RoomToolCreate {
+		return ebiten.CursorShapeCrosshair
+	}
+	return ebiten.CursorShapeDefault
+}
+
+// roomHandleSize is the side, in window pixels, of the squares drawn on the
+// handles of a room.
+const roomHandleSize = 5
+
+// drawRoomHandles draws squares on the corners and edge midpoints of the
+// room whose handle the cursor is over, or of the room being resized, and
+// outlines the room being resized in the warning color while it overlaps
+// another.
+func (s *Session) drawRoomHandles(screen ebiten.FinalScreen) {
+	v := s.world
+	ms := &s.mouse
+	id := ""
+	switch {
+	case ms.mode == dragRoomResize:
+		id = ms.room
+	case ms.mode == dragNone:
+		if i, _, ok := s.roomHandleAt(s.e.LogicalToWindow(ms.pos)); ok {
+			id = v.rooms[i].ID
+		}
+	}
+	i := slices.IndexFunc(v.rooms, func(r Room) bool { return r.ID == id })
+	if i < 0 {
+		return
+	}
+	r := v.rooms[i]
+	wr := s.windowRect(r.Rect())
+	c := roomColor
+	if ms.mode == dragRoomResize && v.overlapsRoom(r.Rect(), r.ID) {
+		c = roomWarnColor
+		s.strokeRect(screen, wr, c)
+	}
+	mid := gfx.Vec2{X: (wr.Min.X + wr.Max.X) / 2, Y: (wr.Min.Y + wr.Max.Y) / 2}
+	for _, x := range []float32{wr.Min.X, mid.X, wr.Max.X} {
+		for _, y := range []float32{wr.Min.Y, mid.Y, wr.Max.Y} {
+			if x == mid.X && y == mid.Y {
+				continue
+			}
+			s.fillRect(screen, x-roomHandleSize/2, y-roomHandleSize/2, roomHandleSize, roomHandleSize, c)
+		}
+	}
+}
+
+// applyRoomCursor sets the window's cursor shape to what the overview wants
+// when that changed since the last call. A session outside the overview
+// never touches the cursor, so a game or a shell keeps its own.
+func (s *Session) applyRoomCursor() {
+	want := ebiten.CursorShapeDefault
+	if s.world != nil && s.world.room == "" && !s.play {
+		want = s.roomCursor()
+	}
+	if want == s.cursorShape {
+		return
+	}
+	s.cursorShape = want
+	ebiten.SetCursorShape(want)
+}

@@ -58,6 +58,17 @@ type worldView struct {
 	key string
 	// room is the id of the open room, "" for the overview.
 	room string
+	// roomTool is what the left button does in the overview (room-edit.go).
+	roomTool RoomTool
+	// file is the last applied world text, decoded: a resize reads the
+	// room it shifts from it (room-shift.go).
+	file *worldfile.File
+	// resizing are the resizes that wait for a prefab to load.
+	resizing []pendingResize
+	// created are the rooms the session reported with RoomToolCreate that the
+	// host's text does not have yet: they are drawn until the next text is
+	// applied (room-edit.go).
+	created []Room
 	// rooms are the rooms of the last applied text, in document order.
 	rooms []Room
 	// table is the layer table of the last applied text, and layers its
@@ -297,6 +308,8 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	for _, ts := range f.Tilesets {
 		w.tilesets = append(w.tilesets, ts.ID)
 	}
+	w.file = f
+	w.created = w.created[:0]
 	w.rooms = w.rooms[:0]
 	for _, ref := range f.Rooms {
 		w.rooms = append(w.rooms, Room{ID: ref.ID, Name: ref.Name, Position: vec(ref.Position), Size: vec(ref.Size)})
@@ -501,9 +514,9 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 	return nil
 }
 
-// roomShape is the room's JSON without its objects and its layers' tiles:
-// what the spawned map entities depend on (position, layers and their
-// settings), compacted.
+// roomShape is the room's JSON without its objects, position, size, name
+// and its layers' tiles: what the spawned map entities depend on (the
+// layers and their settings), compacted.
 func roomShape(raw []byte) (string, error) {
 	var room map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &room); err != nil {
@@ -511,6 +524,8 @@ func roomShape(raw []byte) (string, error) {
 	}
 	delete(room, "objects")
 	delete(room, "position") // a moved room's map moves (syncMaps)
+	delete(room, "size")     // the spawned layers do not depend on it
+	delete(room, "name")
 	var layers []map[string]json.RawMessage
 	if ml, ok := room["mapLayers"]; ok {
 		if err := json.Unmarshal(ml, &layers); err != nil {
@@ -563,7 +578,7 @@ func (w *worldView) roomAt(p gfx.Vec2) (int, bool) {
 // there: the overview has no objects.
 func (s *Session) pressRoom(p gfx.Vec2) bool {
 	v := s.world
-	if v == nil || v.room != "" {
+	if v == nil || v.room != "" || v.roomTool != RoomToolSelect {
 		return false
 	}
 	i, ok := v.roomAt(p)
@@ -576,8 +591,21 @@ func (s *Session) pressRoom(p gfx.Vec2) bool {
 	return true
 }
 
+// roomSnap rounds p, on the axes in axes (see [Grid.Snap]), the way every
+// room edit of the overview is rounded: to the overview grid whatever the
+// snap mode is, or to whole pixels while Alt is held. Rooms are laid out on
+// the world grid, so the snap mode (made for objects) and the Ctrl toggle
+// do not apply to them.
+func (s *Session) roomSnap(p, axes gfx.Vec2) gfx.Vec2 {
+	g := s.ActiveGrid()
+	if s.alt {
+		g = pixelGrid
+	}
+	return g.Snap(p, axes)
+}
+
 // dragRoomTo puts the dragged room where the cursor at world position p
-// takes it, rounded like a moved object's position.
+// takes it, rounded by [Session.roomSnap].
 func (s *Session) dragRoomTo(p gfx.Vec2) {
 	ms := &s.mouse
 	v := s.world
@@ -587,10 +615,7 @@ func (s *Session) dragRoomTo(p gfx.Vec2) {
 		return
 	}
 	d := p.Sub(ms.grab)
-	pos := ms.roomStart.Add(d)
-	if g, ok := s.snapGrid(); ok {
-		pos = g.Snap(pos, gfx.Vec2{X: axisMoved(1, d.X), Y: axisMoved(1, d.Y)})
-	}
+	pos := s.roomSnap(ms.roomStart.Add(d), gfx.Vec2{X: axisMoved(1, d.X), Y: axisMoved(1, d.Y)})
 	v.rooms[i].Position = pos
 	s.moveMap(m, pos)
 	ms.moved = ms.moved || pos != ms.roomStart
@@ -685,6 +710,7 @@ func (s *Session) drawRooms(screen ebiten.FinalScreen) {
 		}
 		s.strokeRect(screen, s.windowRect(r.Rect()), roomColor)
 	}
+	s.drawNewRooms(screen)
 }
 
 // worldBounds is what Frame fits without objects: every room in the

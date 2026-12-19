@@ -222,6 +222,9 @@ func (b *Bridge) settings(m inbound) {
 	if m.Brush != nil {
 		b.setBrush(*m.Brush)
 	}
+	if m.RoomTool != nil {
+		b.setRoomTool(*m.RoomTool)
+	}
 	if m.Band != nil {
 		if err := b.SetBand(*m.Band); err != nil {
 			b.sendError(fmt.Errorf("bridge: settings: %w", err))
@@ -286,6 +289,18 @@ func (b *Bridge) setBrush(p brushSetting) {
 	}
 	if err := b.SetBrush(editor.Brush{Tool: tool, Layer: p.Layer, Tile: p.Tile, Flip: flip}); err != nil {
 		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
+	}
+}
+
+// setRoomTool sets the room tool of a world's overview; a bad name, or a
+// session outside the overview, answers an error and keeps the tool.
+func (b *Bridge) setRoomTool(name string) {
+	tool, err := editor.ParseRoomTool(name)
+	if err == nil {
+		err = b.SetRoomTool(tool)
+	}
+	if err != nil {
+		b.sendError(fmt.Errorf("bridge: settings: roomTool: %w", err))
 	}
 }
 
@@ -531,6 +546,20 @@ func (b *Bridge) event(ev editor.Event) {
 		b.send(mapLayersMsg{Type: "mapLayers", Layers: layers})
 	case editor.RoomMove:
 		b.send(roomMoveMsg{Type: "roomMove", Room: ev.Room, X: ev.X, Y: ev.Y})
+	case editor.RoomCreate:
+		b.send(roomCreateMsg{Type: "roomCreate", Room: ev.Room, Position: vec{ev.Position.X, ev.Position.Y}, Size: vec{ev.Size.X, ev.Size.Y}})
+	case editor.RoomResize:
+		msg := roomResizeMsg{Type: "roomResize", Room: ev.Room, Position: vec{ev.Position.X, ev.Position.Y}, Size: vec{ev.Size.X, ev.Size.Y},
+			Layers: make([]layerShift, len(ev.Layers)), Edits: make([]resizeEdit, len(ev.Edits))}
+		for i, l := range ev.Layers {
+			msg.Layers[i] = layerShift{Layer: l.Layer, CellOrigin: vecInt{l.CellOrigin.X, l.CellOrigin.Y}, Offset: vec{l.Offset.X, l.Offset.Y}}
+		}
+		for i, e := range ev.Edits {
+			msg.Edits[i] = resizeEdit{ID: e.ID, Component: e.Component, JSON: e.JSON, Override: e.Override}
+		}
+		b.send(msg)
+	case editor.RoomToolChange:
+		b.send(roomToolMsg{Type: "roomTool", Tool: ev.Tool.String()})
 	case editor.Tiles:
 		cells := make([][2]any, len(ev.Cells))
 		for i, c := range ev.Cells {

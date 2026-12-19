@@ -17,13 +17,15 @@ import (
 type dragMode uint8
 
 const (
-	dragNone   dragMode = iota
-	dragMove            // the objects of items follow the cursor
-	dragRotate          // the one object of items turns around its position
-	dragScale           // the one object of items scales around its position
-	dragMotion          // the end point of the TweenMotion of the one object of items
-	dragBox             // a rubber band over empty space selects what it touches
-	dragRoom            // a room of a world's overview follows the cursor (world.go)
+	dragNone       dragMode = iota
+	dragMove                // the objects of items follow the cursor
+	dragRotate              // the one object of items turns around its position
+	dragScale               // the one object of items scales around its position
+	dragMotion              // the end point of the TweenMotion of the one object of items
+	dragBox                 // a rubber band over empty space selects what it touches
+	dragRoom                // a room of a world's overview follows the cursor (world.go)
+	dragRoomCreate          // the corner of a new room follows the cursor (room-edit.go)
+	dragRoomResize          // the grabbed edges of a room follow the cursor (room-edit.go)
 )
 
 // dragItem is an object being moved, with its Pos when the drag began.
@@ -56,10 +58,15 @@ type mouseState struct {
 	grabDist            float32
 	boxFrom, boxTo      gfx.Vec2 // the rubber band's corners, world units
 	boxAdd              bool     // the band adds to the selection
+	// A room create drag reuses boxFrom and boxTo for its corners.
 	// room and roomStart are the dragged room of a world's overview and its
 	// position when the drag began.
 	room      string
 	roomStart gfx.Vec2
+	// roomEdges are the grabbed edges of a room resize and roomSize its
+	// size when the drag began (room-edit.go).
+	roomEdges roomEdges
+	roomSize  gfx.Vec2
 	zoom      camzoom.Zoom // eases the wheel zoom
 }
 
@@ -148,6 +155,12 @@ func (s *Session) transformOf(id string) *gfx.Transform {
 // toggled with a modifier, and dragged), or empty space (a selection box).
 func (s *Session) press(cur, world gfx.Vec2) {
 	ms := &s.mouse
+	if s.pressRoomCreate(world) {
+		return
+	}
+	if s.pressRoomResize(cur, world) {
+		return
+	}
 	// The gizmos are in front of every object.
 	if g, ok := s.pickGizmo(s.e.LogicalToWindow(cur)); ok {
 		s.beginGizmo(g, cur, world)
@@ -254,6 +267,14 @@ func (s *Session) dragTo(cur, world gfx.Vec2) {
 	}
 	if ms.mode == dragRoom {
 		s.dragRoomTo(world)
+		return
+	}
+	if ms.mode == dragRoomCreate {
+		ms.boxTo = world
+		return
+	}
+	if ms.mode == dragRoomResize {
+		s.dragRoomEdges(world)
 		return
 	}
 	if len(ms.items) == 0 {
@@ -381,6 +402,12 @@ func (s *Session) endDrag() {
 	case mode == dragRoom:
 		if moved {
 			s.emitRoomMove(room)
+		}
+	case mode == dragRoomCreate:
+		s.finishRoomCreate()
+	case mode == dragRoomResize:
+		if moved {
+			s.emitRoomResize(room)
 		}
 	case !moved:
 		if narrow != "" {

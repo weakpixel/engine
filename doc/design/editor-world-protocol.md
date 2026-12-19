@@ -25,6 +25,9 @@ A drawn component's `Layer` stays the sublayer offset in the record's band.
 | game → host | `rooms` | `room`, `rooms: [{id, name?, position: {x, y}, size: {x, y}}]` | The world's rooms in document order and the open room (`""` for the overview). Sent after every `open` and `document` that was applied. |
 | game → host | `layers` | `layers: [{id, name?, ySort, effect}]` | The world's draw layers, back to front, for the host's layer panel. Sent with `rooms`. |
 | game → host | `roomMove` | `room`, `x`, `y` | A room drag in the overview ended: write `rooms[<room>].position`. The game counts the echo as applied, so the map does not spawn again. |
+| game → host | `roomCreate` | `room`, `position: {x, y}`, `size: {x, y}` | A create drag ended: append `{id: <room>, position, size, mapLayers: [], objects: []}` to `rooms`, without a `name`. The game draws the rectangle until the next text and spawns the room's empty map from it. |
+| game → host | `roomResize` | `room`, `position`, `size`, `layers: [{layer, cellOrigin: {x, y}, offset: {x, y}}]`, `edits: [{id, component, json, override?}]` | A resize drag ended: write `rooms[<room>].position` and `size`, each layer's `cellOrigin` and `offset` over the map layer of that id, and each edit as an `edit` of that object of the room, all as one change. The shifts keep the content where it is in the world, see [editor-world.md](editor-world.md). `layers` and `edits` are empty for a resize of the right or bottom edge. The echo is counted as applied. |
+| game → host | `roomTool` | `tool` | The room tool went back to `"select"` after a create, so the host's toolbar follows. |
 | game → host | `objectLayer` | `room`, `id`, `layer` | Write `rooms[<room>].objects[<id>].layer` (`Session.SetObjectLayer`). |
 | game → host | `tiles` | `room`, `layer`, `cells: [[index, value], ...]` | A paint stroke ended inside the layer's rectangle: write each `value` at `rooms[<room>].mapLayers[<layer>].tiles[<index>]`. `value` is the document's cell form: `null`, a tile id, or `{id, flip}`. Cells that keep their value are left out. |
 | game → host | `tileLayerResize` | `room`, `layer`, `cellOrigin: {x, y}`, `width`, `height`, `tiles` | A stroke reached past the layer's rectangle: replace those four fields of the layer. The rectangle grows to hold every painted cell; erased cells outside it are dropped. |
@@ -40,12 +43,21 @@ A world uses the grids of its own `editor` block instead (`Session.ActiveGrid`):
 
 | View | Grid |
 | --- | --- |
-| Overview | `editor.worldGrid`, else the tile size from the origin. Room drags snap their position to it. |
+| Overview | `editor.worldGrid`, else the tile size from the origin. Every room edit (move, create, resize) snaps to it, whatever the snap mode is; Alt rounds to whole pixels. |
 | Room | The current band's `editor.layerGrids` entry, its `origin` local to the room; else the tile size from the room's corner. |
 
 The current band is `settings` `band` (a layer id, `""` for none; `Session.SetBand`), else the band of the grabbed object, so a drag of a selection across bands moves every object by the grabbed one's rounded delta.
 An unknown band, or `band` outside a world, answers `error`.
 A broken `editor` block, a grid with a cell of 0 or less, or an unknown layer in it are warnings: the part is ignored and the world still opens.
+
+## Rooms
+
+`settings` takes `roomTool: "select" | "create"` (`Session.SetRoomTool`) for the overview.
+With `"create"` the left button drags out a rectangle on the grid and sends one `roomCreate` on release, then `roomTool` with `"select"`; a drag below one grid cell sends nothing.
+With `"select"` a drag from a room's body moves it (`roomMove`), and a drag from an edge or corner resizes it (`roomResize`).
+A bad name, a room view, or a session without a world answers `error` and keeps the tool.
+The tool is `"select"` after every `open`.
+The game picks the id of a new room, `room-<n>` for the lowest `n` that no room has, and the host writes the room it was given.
 
 ## Painting
 
@@ -59,4 +71,4 @@ A stroke that changes nothing sends nothing.
 ## Undo
 
 The host owns the text and undo, as for a level.
-An undo is a `document` with the old text: the game applies it like any other, so a moved room moves back, an object that changed `layer` moves back into its old band, and painted cells reload as they were.
+An undo is a `document` with the old text: the game applies it like any other, so a moved or resized room moves back, a created room and its map go away, an object that changed `layer` moves back into its old band, and painted cells reload as they were.
