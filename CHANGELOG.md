@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.6](https://github.com/weakpixel/engine/compare/v0.0.5...v0.0.6) (2026-12-19)
+
+
+### Features
+
+* Implement Snap Mode Functionality in Editor ([cb44d1f](https://github.com/weakpixel/engine/commit/cb44d1fc48a8f133cfd087a4640e6e144122871d))
+
 ## [0.0.5](https://github.com/weakpixel/engine/compare/v0.0.4...v0.0.5) (2026-12-19)
 
 
