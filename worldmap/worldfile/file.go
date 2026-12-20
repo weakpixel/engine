@@ -27,13 +27,15 @@ const (
 // File is a decoded world document. Rooms hold their raw JSON; decode one
 // with [File.Room].
 type File struct {
-	Format      string    `json:"format"`
-	Version     int       `json:"version"`
-	Name        string    `json:"name,omitempty"`
-	DefaultRoom string    `json:"defaultRoom"`
-	TileSize    Point     `json:"tileSize"`
-	Layers      []Layer   `json:"layers"`
-	Tilesets    []Tileset `json:"tilesets"`
+	Format      string `json:"format"`
+	Version     int    `json:"version"`
+	Name        string `json:"name,omitempty"`
+	DefaultRoom string `json:"defaultRoom"`
+	TileSize    Point  `json:"tileSize"`
+	// Camera is the camera block every room inherits; nil for none.
+	Camera   *Camera   `json:"camera,omitempty"`
+	Layers   []Layer   `json:"layers"`
+	Tilesets []Tileset `json:"tilesets"`
 	// Editor is data only editors read (world grid, default layer, snap
 	// grids). The runtime never decodes it.
 	Editor json.RawMessage `json:"editor,omitempty"`

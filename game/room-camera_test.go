@@ -1,0 +1,309 @@
+package game
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap/worldfile"
+)
+
+var (
+	startRect = gfx.Rect{Min: gfx.Vec2{X: -64, Y: 32}, Max: gfx.Vec2{X: 0, Y: 64}}
+	loftRect  = gfx.Rect{Max: gfx.Vec2{X: 32, Y: 32}}
+)
+
+// cameraWorld is roomWorld with a world camera block and one on the room
+// loft (either may be "").
+func cameraWorld(world, loft string) string {
+	text := roomWorld(roomObjects)
+	if world != "" {
+		text = strings.Replace(text, `"tileSize":{"x":8,"y":8},`, `"tileSize":{"x":8,"y":8},"camera":`+world+`,`, 1)
+	}
+	if loft != "" {
+		text = strings.Replace(text, `{"id":"loft",`, `{"id":"loft","camera":`+loft+`,`, 1)
+	}
+	return text
+}
+
+func newCameraRoomEngine(t *testing.T, world string, cfg Config) *Engine {
+	t.Helper()
+	cfg.NoAudio, cfg.InlineAssets, cfg.FS = true, true, roomFiles(t, world)
+	e := New(cfg)
+	t.Cleanup(e.Close)
+	return e
+}
+
+func loadRoom(t *testing.T, e *Engine, room string) *Level {
+	t.Helper()
+	return mustLoadRoom(t, e, "w.world.json", room)
+}
+
+func TestRoomCameraApplies(t *testing.T) {
+	world := cameraWorld(`{"mode":"smooth","zoom":{"mode":"fit","integer":true},"blend":0.5}`, `{"mode":"static","axes":"x"}`)
+	e := newCameraRoomEngine(t, world, Config{CameraRig: camera.Rig{Mode: camera.FollowSpring, Axes: camera.AxesY}})
+	rig := e.CameraRig()
+
+	start := loadRoom(t, e, "start")
+	want := camera.Settings{
+		Mode: camera.FollowSmooth, Axes: camera.AxesY,
+		Zoom:  camera.Zoom{Mode: camera.ZoomFit, Integer: true},
+		Blend: 500 * time.Millisecond,
+	}
+	if got := rig.Settings(); got != want {
+		t.Errorf("start: settings = %+v, want %+v", got, want)
+	}
+	if rig.Bounds != startRect {
+		t.Errorf("start: bounds = %v, want %v", rig.Bounds, startRect)
+	}
+	if got := start.RoomCamera(); got != want {
+		t.Errorf("start.RoomCamera = %+v, want %+v", got, want)
+	}
+
+	loadRoom(t, e, "loft")
+	want.Mode, want.Axes = camera.FollowStatic, camera.AxesX
+	if got := rig.Settings(); got != want {
+		t.Errorf("loft: settings = %+v, want %+v", got, want)
+	}
+	if rig.Bounds != loftRect {
+		t.Errorf("loft: bounds = %v, want %v", rig.Bounds, loftRect)
+	}
+}
+
+func TestRoomCameraWithoutBlocksOnlySetsBounds(t *testing.T) {
+	cfg := Config{CameraRig: camera.Rig{Mode: camera.FollowSpring, Zoom: camera.Zoom{Mode: camera.ZoomFixed, Value: 2}}}
+	e := newCameraRoomEngine(t, cameraWorld("", ""), cfg)
+	before := e.CameraRig().Settings()
+	loadRoom(t, e, "start")
+	if got := e.CameraRig().Settings(); got != before {
+		t.Errorf("settings = %+v, want the game's %+v", got, before)
+	}
+	if e.CameraRig().Bounds != startRect {
+		t.Errorf("bounds = %v, want %v", e.CameraRig().Bounds, startRect)
+	}
+}
+
+func TestRoomCameraRestoresOnUnload(t *testing.T) {
+	cfg := Config{CameraRig: camera.Rig{Mode: camera.FollowSpring}}
+	e := newCameraRoomEngine(t, cameraWorld(`{"mode":"static","zoom":{"mode":"fixed","value":3}}`, ""), cfg)
+	rig := e.CameraRig()
+	before := rig.Settings()
+	l := loadRoom(t, e, "start")
+	if rig.Settings() == before {
+		t.Fatal("the room applied nothing")
+	}
+	e.UnloadLevel(l)
+	if got := rig.Settings(); got != before {
+		t.Errorf("after unload settings = %+v, want %+v", got, before)
+	}
+	if e.CameraBase() != before {
+		t.Errorf("CameraBase = %+v, want %+v", e.CameraBase(), before)
+	}
+	// The next room captures the base again.
+	loadRoom(t, e, "loft")
+	if rig.Settings().Mode != camera.FollowStatic {
+		t.Errorf("mode = %q, want static", rig.Settings().Mode)
+	}
+}
+
+// TestRoomCameraSwap: the director loads the next room before it unloads
+// the old one; the new room's settings stay.
+func TestRoomCameraSwap(t *testing.T) {
+	e := newCameraRoomEngine(t, cameraWorld(`{"mode":"smooth"}`, `{"mode":"static"}`), Config{})
+	rig := e.CameraRig()
+	start := loadRoom(t, e, "start")
+	loft := loadRoom(t, e, "loft")
+	e.UnloadLevel(start)
+	if rig.Mode != camera.FollowStatic || rig.Bounds != loftRect {
+		t.Errorf("after the swap: mode %q, bounds %v", rig.Mode, rig.Bounds)
+	}
+	e.UnloadLevel(loft)
+	if rig.Mode != "" {
+		t.Errorf("mode = %q, want the game's after the last room", rig.Mode)
+	}
+}
+
+// TestRoomCameraOwnerUnloadsFirst: the newest room unloads while an older
+// one stays; the older one's settings come back.
+func TestRoomCameraOwnerUnloadsFirst(t *testing.T) {
+	e := newCameraRoomEngine(t, cameraWorld(`{"mode":"smooth"}`, `{"mode":"static"}`), Config{})
+	rig := e.CameraRig()
+	loadRoom(t, e, "start")
+	loft := loadRoom(t, e, "loft")
+	e.UnloadLevel(loft)
+	if rig.Mode != camera.FollowSmooth {
+		t.Errorf("mode = %q, want smooth of the room that stays", rig.Mode)
+	}
+}
+
+func TestRoomCameraNoRoomCamera(t *testing.T) {
+	cfg := Config{NoRoomCamera: true, CameraRig: camera.Rig{Mode: camera.FollowSpring}}
+	e := newCameraRoomEngine(t, cameraWorld(`{"mode":"static"}`, ""), cfg)
+	l := loadRoom(t, e, "start")
+	if e.CameraRig().Mode != camera.FollowSpring || e.CameraRig().Bounds != (gfx.Rect{}) {
+		t.Errorf("rig = %+v, want it untouched", e.CameraRig().Settings())
+	}
+	// The game applies it itself.
+	if got := l.RoomCamera(); got.Mode != camera.FollowStatic {
+		t.Errorf("RoomCamera mode = %q, want static", got.Mode)
+	}
+	e.UnloadLevel(l)
+	if e.CameraRig().Mode != camera.FollowSpring {
+		t.Error("unload changed the rig")
+	}
+}
+
+func TestRoomCameraSetCameraBase(t *testing.T) {
+	e := newCameraRoomEngine(t, cameraWorld(`{"mode":"smooth"}`, ""), Config{})
+	rig := e.CameraRig()
+	// Without a room it sets the rig.
+	e.SetCameraBase(camera.Settings{Axes: camera.AxesX})
+	if rig.Axes != camera.AxesX {
+		t.Fatalf("axes = %q, want x", rig.Axes)
+	}
+	l := loadRoom(t, e, "start")
+	if rig.Mode != camera.FollowSmooth || rig.Axes != camera.AxesX {
+		t.Fatalf("room on base: %+v", rig.Settings())
+	}
+	// Under a room the room's fields stay on top.
+	e.SetCameraBase(camera.Settings{Mode: camera.FollowSpring, Axes: camera.AxesY, Blend: time.Second})
+	want := camera.Settings{Mode: camera.FollowSmooth, Axes: camera.AxesY, Blend: time.Second}
+	if got := rig.Settings(); got != want {
+		t.Errorf("settings = %+v, want %+v", got, want)
+	}
+	if got := e.CameraBase().Mode; got != camera.FollowSpring {
+		t.Errorf("CameraBase mode = %q, want spring", got)
+	}
+	mustPanic(t, `camera: unknown follow mode "x"`, func() { e.SetCameraBase(camera.Settings{Mode: "x"}) })
+	e.UnloadLevel(l)
+	if rig.Mode != camera.FollowSpring || rig.Axes != camera.AxesY {
+		t.Errorf("after unload: %+v, want the new base", rig.Settings())
+	}
+}
+
+// TestRoomCameraReload: a new world text applies again
+// without touching bounds the game set after the spawn.
+func TestRoomCameraReload(t *testing.T) {
+	text := cameraWorld(`{"mode":"smooth"}`, "")
+	e := newCameraRoomEngine(t, text, Config{})
+	rig := e.CameraRig()
+	l := mustLoadRoomData(t, e, "start", text, tilemap.SpawnOptions{NoDocuments: true})
+	_ = l
+	for range 3 {
+		if err := e.Update(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A changed block and a resized room are applied; the engine's bounds follow.
+	next := strings.Replace(text, `"camera":{"mode":"smooth"}`, `"camera":{"mode":"static","zoom":{"mode":"fit"}}`, 1)
+	next = strings.Replace(next, `"size":{"x":64,"y":32}`, `"size":{"x":80,"y":32}`, 1)
+	e.SetWorldData("w.world.json", []byte(next))
+	tickUntil(t, e, func() bool { return rig.Mode == camera.FollowStatic }, func() {})
+	if rig.Zoom.Mode != camera.ZoomFit {
+		t.Errorf("zoom = %+v, want fit", rig.Zoom)
+	}
+	if want := (gfx.Rect{Min: startRect.Min, Max: gfx.Vec2{X: 16, Y: 64}}); rig.Bounds != want {
+		t.Errorf("bounds = %v, want %v", rig.Bounds, want)
+	}
+	// The game takes over the bounds: the next reload leaves them.
+	mine := gfx.Rect{Max: gfx.Vec2{X: 5, Y: 5}}
+	rig.Bounds = mine
+	e.SetWorldData("w.world.json", []byte(strings.Replace(next, `"mode":"static"`, `"mode":"spring"`, 1)))
+	tickUntil(t, e, func() bool { return rig.Mode == camera.FollowSpring }, func() {})
+	if rig.Bounds != mine {
+		t.Errorf("bounds = %v, want the game's %v", rig.Bounds, mine)
+	}
+}
+
+func TestApplyRoomCamera(t *testing.T) {
+	e := newCameraRoomEngine(t, cameraWorld(`{"mode":"smooth"}`, `{"mode":"static"}`), Config{})
+	rig := e.CameraRig()
+	start := loadRoom(t, e, "start")
+	loft := loadRoom(t, e, "loft")
+	if rig.Mode != camera.FollowStatic {
+		t.Fatalf("mode = %q, want the last room's", rig.Mode)
+	}
+	e.ApplyRoomCamera(start)
+	if rig.Mode != camera.FollowSmooth || rig.Bounds != startRect {
+		t.Errorf("after ApplyRoomCamera: mode %q, bounds %v", rig.Mode, rig.Bounds)
+	}
+	// Unloading a room that is not the owner changes nothing.
+	e.UnloadLevel(loft)
+	if rig.Mode != camera.FollowSmooth {
+		t.Errorf("mode = %q after unloading another room", rig.Mode)
+	}
+	e.UnloadLevel(start)
+	mustPanic(t, "game: ApplyRoomCamera: not a spawned room level", func() { e.ApplyRoomCamera(start) })
+	mustPanic(t, "game: ApplyRoomCamera: not a spawned room level", func() { e.ApplyRoomCamera(nil) })
+}
+
+func TestApplyRoomCameraWithNoRoomCamera(t *testing.T) {
+	e := newCameraRoomEngine(t, cameraWorld(`{"mode":"smooth"}`, ""), Config{NoRoomCamera: true})
+	l := loadRoom(t, e, "start")
+	e.ApplyRoomCamera(l)
+	if e.CameraRig().Mode != camera.FollowSmooth {
+		t.Errorf("mode = %q, want smooth: the call is explicit", e.CameraRig().Mode)
+	}
+	e.UnloadLevel(l)
+	if e.CameraRig().Mode != "" {
+		t.Errorf("mode = %q, want the game's after unload", e.CameraRig().Mode)
+	}
+}
+
+func TestRoomCameraLeavesOtherLevels(t *testing.T) {
+	fsys := fstest.MapFS{"lvl.json": {Data: []byte(`{"objects":[]}`)}}
+	e := New(Config{NoAudio: true, FS: fsys, CameraRig: camera.Rig{Mode: camera.FollowSpring}})
+	defer e.Close()
+	l, err := e.LoadLevel("lvl.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := l.RoomCamera(); got != (camera.Settings{}) {
+		t.Errorf("RoomCamera of a GOD level = %+v, want zero", got)
+	}
+	e.UnloadLevel(l)
+	if e.CameraRig().Mode != camera.FollowSpring || e.CameraRig().Bounds != (gfx.Rect{}) {
+		t.Error("a GOD level touched the rig")
+	}
+}
+
+// TestRoomCameraNamesMatch keeps the world file's name lists, which cannot
+// import camera, in step with its constants.
+func TestRoomCameraNamesMatch(t *testing.T) {
+	modes := []camera.FollowMode{camera.FollowDefault, camera.FollowSmooth, camera.FollowDeadZone, camera.FollowSpring, camera.FollowLookAhead, camera.FollowStatic}
+	axes := []camera.FollowAxes{camera.AxesBoth, camera.AxesX, camera.AxesY}
+	zooms := []camera.ZoomMode{camera.ZoomManual, camera.ZoomFixed, camera.ZoomFit, camera.ZoomFill, camera.ZoomFitWidth, camera.ZoomFitHeight}
+	check := func(what string, file []string, consts []string) {
+		t.Helper()
+		got, want := slices.Sorted(slices.Values(file)), slices.Sorted(slices.Values(consts))
+		if !slices.Equal(got, want) {
+			t.Errorf("worldfile %s = %v, camera constants = %v", what, got, want)
+		}
+	}
+	str := func(v any) []string {
+		var out []string
+		switch v := v.(type) {
+		case []camera.FollowMode:
+			for _, m := range v {
+				out = append(out, string(m))
+			}
+		case []camera.FollowAxes:
+			for _, m := range v {
+				out = append(out, string(m))
+			}
+		case []camera.ZoomMode:
+			for _, m := range v {
+				out = append(out, string(m))
+			}
+		}
+		return out
+	}
+	check("CameraModes", worldfile.CameraModes, str(modes))
+	check("CameraAxes", worldfile.CameraAxes, str(axes))
+	check("CameraZoomModes", worldfile.CameraZoomModes, str(zooms))
+}

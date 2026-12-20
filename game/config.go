@@ -108,9 +108,14 @@ type Config struct {
 	// CameraRig is the initial follow-camera configuration (see
 	// [Engine.CameraRig]). The zero value is a hard follow of the
 	// camera.Target entity without bounds; with no Target entity the
-	// camera stays where your systems put it. New panics with
-	// `camera: unknown follow mode` for an unknown Mode.
+	// camera stays where your systems put it. New panics like
+	// [camera.Rig.Check] for an unknown Mode, Axes or Zoom mode.
 	CameraRig camera.Rig
+	// NoRoomCamera stops the engine from applying the camera blocks of a
+	// world and its rooms, and a room's rectangle as the camera bounds,
+	// when a room spawns (see worlds.md). The game then applies
+	// Level.RoomCamera itself, or none.
+	NoRoomCamera bool
 	// World is an optional pre-built World. nil means [ecs.NewWorld].
 	World *ecs.World
 	// Debug enables the debug-shape extract at startup;

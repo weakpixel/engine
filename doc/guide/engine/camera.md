@@ -16,7 +16,7 @@ e.CameraRig().Bounds = level.Bounds() // keep the view inside the maps
 e.CameraRig().Snap()                  // the hero was just placed: jump, don't sweep
 ```
 
-`Engine.CameraRig()` returns the `*camera.Rig`, which is also the World resource `*camera.Rig`. Change any of its fields at any time, from a system or from a tool. With no `Target` entity the system does nothing, so a game that moves the camera itself is not affected.
+`Engine.CameraRig()` returns the `*camera.Rig`, which is also the World resource `*camera.Rig`. Change any of its fields at any time, from a system or from a tool. With no `Target` entity the system does not move the camera, so a game that moves it itself is not affected. The exceptions are the [static mode](#static-camera) and a [zoom policy](#zoom-policy), which you turn on yourself.
 
 ## Target
 
@@ -44,8 +44,9 @@ Each `FollowMode` is a preset of this pipeline. `DeadZone.On` and `LookAhead.On`
 | `deadzone` | – | on | hard | Platformers: small moves don't scroll the view |
 | `spring` | – | – | spring | A springy, physical feel; overshoots when under-damped |
 | `lookahead` | on | – | smooth | Fast movers: show more of where the target is heading |
+| `static` | – | – | `Blend` | A fixed camera: it ignores the target and sits at the center of `Bounds` ([static camera](#static-camera)) |
 
-An unknown mode panics with `camera: unknown follow mode "x"`. `game.New` checks `Config.CameraRig.Mode` and panics with the same message, and `System.Run` panics if the mode is changed to an unknown value later. `FollowMode.Check()` runs the same test.
+An unknown mode panics with `camera: unknown follow mode "x"`. `game.New` calls `Config.CameraRig.Check()`, which panics with this message and the ones of [axes](#following-one-axis), [zoom](#zoom-policy) and [blend](#blending), and `System.Run` panics if any of them is changed to an unknown value later. `FollowMode.Check()` runs the same test for the mode.
 
 ### Parameters and defaults
 
@@ -62,6 +63,9 @@ A zero field uses the default in this table.
 | `LookAhead.MinSpeed` | 1 unit/s | Below this target speed the look offset returns to zero. |
 | `TeleportDistance` | 0 (off) | Snap when the goal is further than this from the follow position. |
 | `Bounds` | zero `Rect` (unbounded) | The world rectangle the view must stay inside. |
+| `Axes` | `both` | The axes that follow the target ([axes](#following-one-axis)). |
+| `Zoom` | manual | The zoom policy ([zoom](#zoom-policy)). |
+| `Blend` | 0 (off) | Easing time of bounds and zoom changes ([blending](#blending)). |
 
 How the stages work:
 
@@ -84,7 +88,7 @@ This camera eases after the target, ignores small moves inside the dead zone, an
 
 ## Bounds
 
-After the motion, the camera is clamped so that the view stays inside `Rig.Bounds`. The view's half size is the viewport size (`Camera.ViewportRect`, so a custom `Viewport` counts) divided by `2*Zoom`. If `Bounds` is smaller than the view on an axis, the camera is centered on `Bounds` on that axis. `Rotation` is ignored when clamping.
+After the motion, the camera is clamped so that the view stays inside `Rig.Bounds` (eased by [`Blend`](#blending) when it changes). The view's half size is the viewport size (`Camera.ViewportRect`, so a custom `Viewport` counts) divided by `2*Zoom`. If `Bounds` is smaller than the view on an axis, the camera is centered on `Bounds` on that axis. `Rotation` is ignored when clamping.
 
 For bounds that match the level's maps:
 
@@ -93,11 +97,80 @@ For bounds that match the level's maps:
 
 The clamp only changes the output, `Camera.Pos`. The Rig keeps its own unclamped follow position, and the next tick continues from that position. So the spring doesn't build up speed against an edge, and the camera leaves the edge as soon as the target moves away from it.
 
+## Static camera
+
+`FollowStatic` (`"static"`) is for games and rooms where the camera does not follow anything, such as a single-screen puzzle room:
+
+```go
+e.CameraRig().Mode = camera.FollowStatic
+e.CameraRig().Bounds = level.Bounds() // the camera sits at the center of the bounds
+```
+
+- The camera sits at the center of `Rig.Bounds`. For a room of a [native world](worlds.md#camera) the bounds are the room's rectangle, so the camera sits at the room's center.
+- It ignores the `Target`, and moves the camera with or without one. This is the one mode in which the rig moves the camera when there is no `Target`.
+- With zero `Bounds` the camera stays where it is.
+- The view is still clamped to the bounds, and the [shake](#shake) still applies.
+- `Blend` eases the move when the bounds change; with `Blend` zero the camera jumps.
+- The dead zone and look-ahead stages are off.
+
+## Following one axis
+
+`Rig.Axes` limits the axes that follow the target:
+
+| `Rig.Axes` | The camera |
+| --- | --- |
+| `both` (or `""`) | Follows the target on both axes |
+| `x` | Follows on X only. Y is locked |
+| `y` | Follows on Y only. X is locked |
+
+A locked axis sits at the center of `Bounds` on that axis, for example a side-scroller whose camera never scrolls up or down. With zero `Bounds` it keeps the value the camera has. The lock replaces the goal's locked component, so the motion, the dead zone and the look-ahead work as before, and changing `Axes` eases like a change of target. An unknown value panics with `camera: unknown follow axes "x"`; `FollowAxes.Check()` runs the same test.
+
+## Zoom policy
+
+By default the rig never writes `Camera.Zoom`: it is the game's. `Rig.Zoom` can hand it to the rig:
+
+| `Zoom.Mode` | `Camera.Zoom` is |
+| --- | --- |
+| `manual` (or `""`) | the game's; the rig leaves it alone |
+| `fixed` | `Zoom.Value`, which must be positive |
+| `fit` | the largest zoom that shows all of `Bounds`; on the other axis more than the bounds shows |
+| `fill` | the smallest zoom at which `Bounds` covers the whole viewport; one axis of the bounds is cropped |
+| `fit-width` | the zoom at which the width of `Bounds` fills the viewport |
+| `fit-height` | the same for the height |
+
+```go
+e.CameraRig().Zoom = camera.Zoom{Mode: camera.ZoomFit, Integer: true}
+```
+
+- **Integer.** `Zoom.Integer` rounds down to a whole zoom, and a zoom below 1 down to `1/n`, so pixel art keeps a regular pixel grid. It applies to every mode but `manual`.
+- **The viewport.** The fit modes use the viewport size (`Camera.ViewportRect`, so a custom `Viewport` counts) and are computed every tick, so a window resize is followed.
+- **No bounds.** A fit mode with zero (or empty) `Bounds` leaves the zoom alone.
+- **No target needed.** The zoom is written every tick, with or without a `Target`.
+- **The clamp.** The rig writes the zoom before it clamps, so the clamp of the same tick uses it.
+- **Preview.** `Zoom.For(bounds, viewSize)` returns the zoom a policy asks for (0 for "leave it alone"), for tools. It does not allocate.
+
+An unknown mode panics with `camera: unknown zoom mode "x"`, and `fixed` without a positive `Value` with `camera: fixed zoom needs a positive Value`; `Zoom.Check()` runs the same tests.
+
+## Blending
+
+`Rig.Blend` makes changes of `Bounds` and of the zoom policy's value glide instead of jump: each tick covers `1 - exp(-dt/Blend)` of the remaining change, the same motion at any tick rate (the zoom eases linearly, the bounds edge by edge). It is also the time of the static camera's move.
+
+- Zero (the default) means no easing: a change applies at once.
+- A [snap](#snapping), the first tick, and a change to or from zero `Bounds` jump, because there is nothing finite to ease from or to.
+- A zoom policy that takes over from `manual` eases from the game's zoom.
+- `Rig.Bounds` and `Rig.Zoom` stay the values you write; the rig keeps the eased values to itself. A negative `Blend` panics with `camera: negative Blend` in `Settings.Check`.
+
+## Settings
+
+`camera.Settings{Mode, Axes, Zoom, Blend}` is the part of the Rig that says how the camera behaves, as opposed to its state, `Bounds`, `Shake` and the stage parameters. `Rig.Settings()` reads it and `Rig.SetSettings(s)` writes it without touching anything else, so the camera does not jump. `Settings.Check()` and `Rig.Check()` panic with the messages above; `SetSettings` checks first and then changes nothing.
+
+A [world file](worlds.md#camera) sets these four per world and per room, and the engine applies them with `SetSettings` when a room spawns. Everything above stays usable from code with no world at all.
+
 ## Snapping
 
 This section is about jumping to the goal. Rounding the drawn view to whole pixels for pixel art is `render.Camera.PixelSnap` ([rendering.md](rendering.md#pixel-perfect-pixel-art)); it works with every follow mode.
 
-A snap moves the camera straight to the goal. It clears the camera's previous view (`Camera.Jump`), so the rendered frame doesn't sweep across the level, and it resets the stages: the window moves to the goal, and the spring velocity and look offset become zero. A snap happens:
+A snap moves the camera straight to the goal. It clears the camera's previous view (`Camera.Jump`), so the rendered frame doesn't sweep across the level, and it resets the stages: the window moves to the goal, and the spring velocity and look offset become zero. It also makes the eased bounds and zoom jump ([`Blend`](#blending)). A snap happens:
 
 - on the next tick after `Rig.Snap()`. Call it after a teleport or a level load.
 - on the first tick with a target after a tick without one, for example the first tick of the game, or a level reload that spawns the target again.
@@ -141,7 +214,7 @@ In `game.Engine`, `camera.System` is the first runner of `StageCamera`, so your 
 
 - **Add an offset** to `Camera.Pos`. A screen shake is built in ([Shake](#shake)), but your own offset system works as well. Offsets don't build up over ticks while there is a target, because the next tick starts again from the Rig's follow position.
 - **Override `Camera.Pos`**: the override lasts for that tick only. To take the camera over for good, for example in a cutscene, remove the `Target` component, and add it back afterwards. The camera snaps when the target returns.
-- **Change `Zoom`**: the clamp uses the zoom as it is when the follow system runs. A zoom change in a later system is clamped from the next tick on.
+- **Change `Zoom`**: the clamp uses the zoom as it is when the follow system runs. A zoom change in a later system is clamped from the next tick on. With a [zoom policy](#zoom-policy) other than `manual` the rig writes `Camera.Zoom` every tick and overwrites a change of an earlier system; set `Rig.Zoom` instead.
 
 When a `game.Tool` pauses the game, the camera stage is skipped like every other game stage.
 

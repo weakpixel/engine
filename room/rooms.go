@@ -39,7 +39,10 @@ type Config struct {
 	// room's base level); the director waits for them to spawn and looks for the spawn
 	// point in them too. The camera bounds are already set to the room's
 	// maps; set CameraRig().Bounds here to replace them, and the director
-	// keeps yours.
+	// keeps yours. For a room of a native world the engine has also applied
+	// the camera blocks of the world and the room (CameraRig().Settings,
+	// see game.Engine.CameraBase); change them here and the engine keeps
+	// yours until its world reloads.
 	OnEnter func(Entered)
 	// OnLeave runs when a GoTo leaves a room for another one, while the
 	// screen is covered and before the old room's levels unload: the last

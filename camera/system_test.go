@@ -254,8 +254,19 @@ func TestSystemRunDoesNotAllocate(t *testing.T) {
 	if testing.CoverMode() != "" || raceEnabled {
 		t.Skip("instrumentation allocates")
 	}
-	for _, mode := range []FollowMode{FollowDefault, FollowSmooth, FollowDeadZone, FollowSpring, FollowLookAhead} {
-		s := newScene(t, &Rig{Mode: mode, Bounds: gfx.Rect{Max: vec(2000, 2000)}})
+	bounds := gfx.Rect{Max: vec(2000, 2000)}
+	rigs := map[string]Rig{}
+	for _, mode := range []FollowMode{FollowDefault, FollowSmooth, FollowDeadZone, FollowSpring, FollowLookAhead, FollowStatic} {
+		rigs[string(mode)] = Rig{Mode: mode, Bounds: bounds}
+	}
+	rigs["axes"] = Rig{Axes: AxesX, Bounds: bounds}
+	for _, zm := range []ZoomMode{ZoomFixed, ZoomFit, ZoomFill, ZoomFitWidth, ZoomFitHeight} {
+		rigs["zoom "+string(zm)] = Rig{Zoom: Zoom{Mode: zm, Value: 2, Integer: true}, Bounds: bounds}
+	}
+	rigs["blend"] = Rig{Mode: FollowSmooth, Blend: 200 * time.Millisecond, Zoom: Zoom{Mode: ZoomFit}, Bounds: bounds}
+	for name, rig := range rigs {
+		rig := rig
+		s := newScene(t, &rig)
 		e := s.spawn(vec(0, 0), Target{})
 		s.spawn(vec(50, 0), Target{Priority: -1})
 		s.rig.Shake.MaxAngle = 0.05
@@ -264,10 +275,12 @@ func TestSystemRunDoesNotAllocate(t *testing.T) {
 		if n := testing.AllocsPerRun(100, func() {
 			x += 3
 			s.move(e, vec(x, x/2))
+			// Move the bounds so a blend has something to ease.
+			s.rig.Bounds.Max.X = 2000 + float32(int(x)%7)
 			s.rig.AddTrauma(0.1) // keep it shaking
 			s.sys.Run(s.ctx)
 		}); n != 0 {
-			t.Errorf("%s: Run allocates %v per tick", mode, n)
+			t.Errorf("%s: Run allocates %v per tick", name, n)
 		}
 	}
 }

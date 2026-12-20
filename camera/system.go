@@ -6,6 +6,7 @@ import (
 	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/xmath"
 )
 
 // System moves the render.Camera after the [Target] entity, as configured by
@@ -15,6 +16,9 @@ import (
 // StageCamera). It only assigns Camera.Pos, clears Camera.Prev when it
 // snaps (Camera.Jump), and assigns Camera.Rotation while a rotating shake
 // runs.
+//
+// With Rig.Zoom set it also writes Camera.Zoom each tick, and in the
+// FollowStatic mode it moves the camera without a target (see those types).
 //
 // Each tick it picks the target (highest Priority, then lowest entity ID),
 // snaps when asked to (Rig.Snap, the first tick with a target after a tick
@@ -56,12 +60,18 @@ func (s *System) Init(ctx *system.Context) {
 func (s *System) Run(ctx *system.Context) {
 	r := s.rig
 	dt := float32(ctx.Time.Delta.Seconds())
+	r.Mode.Check()
+	r.Axes.Check()
+	r.Zoom.Check()
+	s.stepView(dt)
 	off, angle := r.shake.step(r.Shake, dt)
 	// The rotation is the game's: only the change of the shake angle is
 	// applied, with or without a target.
 	s.cam.Rotation += angle - r.shake.angle
 	target, tr, ok := s.pick()
-	if !ok {
+	// The static mode moves the camera with or without a target.
+	static := r.Mode == FollowStatic
+	if !ok && !static {
 		r.state.hadTarget = false
 		// The game owns Pos: take back last tick's offset, add this one.
 		s.cam.Pos = s.cam.Pos.Add(off.Sub(r.shake.offset))
@@ -69,11 +79,21 @@ func (s *System) Run(ctx *system.Context) {
 		return
 	}
 	r.shake.offset, r.shake.angle = off, angle
-	goal := tr.Pos.Add(target.Offset)
-	r.Mode.Check()
 
 	st := &r.state
-	teleported := r.TeleportDistance > 0 && goal.Sub(st.follow).Len() > r.TeleportDistance
+	// hold is where a locked axis stays when there are no bounds to center
+	// on: where the camera is.
+	hold := st.follow
+	if !st.hadTarget {
+		hold = s.cam.Pos
+	}
+	var goal gfx.Vec2
+	if ok && !static {
+		goal = tr.Pos.Add(target.Offset)
+	}
+	goal = aim(goal, hold, r.Bounds, static, r.Axes)
+
+	teleported := !static && r.TeleportDistance > 0 && goal.Sub(st.follow).Len() > r.TeleportDistance
 	if st.snap || !st.hadTarget || teleported {
 		r.reset(goal)
 		s.cam.Pos = s.place(goal, off)
@@ -82,10 +102,76 @@ func (s *System) Run(ctx *system.Context) {
 	}
 
 	var vel gfx.Vec2
-	if dt > 0 {
+	if ok && !static && dt > 0 {
 		vel = velocity(tr.PrevPose().Pos, tr.Pos, dt)
 	}
 	s.cam.Pos = s.place(r.step(goal, vel, dt), off)
+}
+
+// stepView brings the eased bounds and the zoom the policy asks for to this
+// tick's values and writes Camera.Zoom. It runs before the follow step, so
+// the clamp uses this tick's zoom and bounds. Rig.Snap, the first tick, and
+// a change to or from zero bounds jump; a zero Blend jumps always.
+func (s *System) stepView(dt float32) {
+	r := s.rig
+	v := &r.state.view
+	jump := r.state.snap || !v.set
+	v.set = true
+	f := xmath.ExpFactor(dt, r.blendSeconds())
+
+	if jump || r.Blend <= 0 || r.Bounds == (gfx.Rect{}) || v.bounds == (gfx.Rect{}) {
+		v.bounds = r.Bounds
+	} else {
+		next := v.bounds.Lerp(r.Bounds, f)
+		// float32 stalls short of the goal when a step is below half an
+		// ulp (large coordinates): land on it then, too.
+		if f > 0 && (next == v.bounds || rectNear(next, r.Bounds)) {
+			next = r.Bounds
+		}
+		v.bounds = next
+	}
+
+	size := s.cam.ViewportRect(s.screen.Size)
+	want := r.Zoom.For(r.Bounds, gfx.Vec2{X: float32(size.Dx()), Y: float32(size.Dy())})
+	if want == 0 {
+		// Manual, or a fit without bounds: the zoom is the game's. Start
+		// from what it is when the policy takes over.
+		v.zoomSet = false
+		return
+	}
+	if !v.zoomSet {
+		v.zoom, v.zoomSet = s.cam.Zoom, true
+		if v.zoom <= 0 {
+			v.zoom = 1
+		}
+	}
+	if jump || r.Blend <= 0 {
+		v.zoom = want
+	} else {
+		next := v.zoom + (want-v.zoom)*f
+		if f > 0 && (next == v.zoom || abs32(want-next) < settleEps) {
+			next = want
+		}
+		v.zoom = next
+	}
+	s.cam.Zoom = v.zoom
+}
+
+// settleEps is the distance (world units, or zoom) under which an easing
+// lands on its goal, so it ends instead of approaching forever.
+const settleEps = 1e-3
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+// rectNear reports whether every edge of a is within settleEps of b's.
+func rectNear(a, b gfx.Rect) bool {
+	return abs32(a.Min.X-b.Min.X) < settleEps && abs32(a.Min.Y-b.Min.Y) < settleEps &&
+		abs32(a.Max.X-b.Max.X) < settleEps && abs32(a.Max.Y-b.Max.Y) < settleEps
 }
 
 // place returns the camera position for the follow position p shaken by
@@ -116,10 +202,11 @@ func (s *System) pick() (Target, gfx.Transform, bool) {
 	return best, bestTr, found
 }
 
-// clamp applies Rig.Bounds to the view centered on p.
+// clamp applies the eased bounds (Rig.Bounds, see Rig.Blend) to the view centered on p.
 func (s *System) clamp(p gfx.Vec2) gfx.Vec2 {
-	if s.rig.Bounds == (gfx.Rect{}) {
+	b := s.rig.state.view.bounds
+	if b == (gfx.Rect{}) {
 		return p
 	}
-	return clampToBounds(p, viewHalfSize(s.cam, s.screen.Size), s.rig.Bounds)
+	return clampToBounds(p, viewHalfSize(s.cam, s.screen.Size), b)
 }

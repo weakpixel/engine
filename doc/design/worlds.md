@@ -40,6 +40,9 @@ Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the
 - **Room exits name rooms, not files.** `RoomExit.Target` is a room id inside a world and a base key otherwise; `RoomExit.World` names another world.
 - **Scripts get `room.GoToWorld(world, room, spawn)`;** `room.GoTo` keeps its signature.
 - **Deleting a layer deletes its content.** `worldedit.DeleteLayer` removes every room's content of it (cells, a picture, or its objects), and every object attached to one of them through `Parent`, so that no object keeps a missing parent. The alternatives, moving the content to another layer or leaving it without a layer, would change what the world shows or keep data nobody can see. A rename rewrites every reference instead; the references are the `layer` of objects, the keys of the rooms' `layers`, `editor.defaultLayer` and the keys of `editor.layerGrids`.
+- **The camera is a typed block, applied by the engine.** A `camera` block on the world and on each room sets the `camera.Settings` fields (mode, axes, zoom policy, blend), resolved field by field: the game's settings, the world, the room. Settings objects (components on a layerless object, the pattern other per-room values may use) were rejected for the camera: the engine can read a block without spawning anything, which loading a neighbor room will need, and the camera is the one setting that has a typed rig to apply it to.
+- **`game` applies it when a room spawns, not the director.** `LoadRoom` alone, the editor's Play and the director then behave the same, and `room` needs no code. The director's `OnEnter` runs afterwards, so code keeps the last word. The base (the game's own settings) is captured before the first room and restored after the last, and a world reload applies again without a snap.
+- **A zoom merges as one unit, and `blend` 0 is a value.** A mode and its value belong together, and a room must be able to turn the world's easing off.
 - **Document `version` is 0** and changes freely until the first release, like GOD and the editor protocol.
 
 The level editor's world stage is in [editor-world.md](editor-world.md).
@@ -47,4 +50,5 @@ The level editor's world stage is in [editor-world.md](editor-world.md).
 ## Not built yet
 
 - Converting Tiled maps and worlds to native worlds; a native tileset format.
-- Preloading neighbor rooms, scroll transitions with two rooms visible, saving room state.
+- Preloading neighbor rooms, scroll transitions with two rooms visible, saving room state. The camera work for them (a seamless camera that scrolls into the next room, a slide transition, flip-screen mode) is not built either: the rig's eased bounds and `Blend` are the building blocks.
+- A static camera's own anchor, camera zones inside a room, a per-room framing offset and dead-zone size; Studio's panel and MCP tools for the camera block; script bindings for the new rig fields.

@@ -40,6 +40,8 @@ type worldRef struct {
 
 // roomLevel is the room part of a Level.
 type roomLevel struct {
+	// e is the engine, for Level.RoomCamera.
+	e     *Engine
 	world *worldRef
 	// id is the room id; "" until the world is Ready for a default-room load.
 	id string
@@ -118,7 +120,7 @@ func (e *Engine) LoadRoom(worldKey, roomID string, opts tilemap.SpawnOptions) (*
 	if roomID != "" {
 		path += "#" + roomID
 	}
-	l := &Level{path: path, scope: e.assets.NewScope(path), opts: opts, room: &roomLevel{world: wr, id: roomID}}
+	l := &Level{path: path, scope: e.assets.NewScope(path), opts: opts, room: &roomLevel{e: e, world: wr, id: roomID}}
 	l.load = wr.load
 	if wr.load == nil || wr.load.Mounted() {
 		l.started = true
@@ -313,6 +315,7 @@ func (e *Engine) spawnRoomNow(l *Level) error {
 	l.objects = append(l.objects, objs...)
 	e.ownObjects(l, objs)
 	l.spawned = true
+	e.enterRoomCamera(l)
 	return nil
 }
 

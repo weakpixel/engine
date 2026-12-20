@@ -42,6 +42,15 @@ func TestCameraNewPanicsOnUnknownMode(t *testing.T) {
 	})
 }
 
+func TestCameraNewPanicsOnBadSettings(t *testing.T) {
+	mustPanic(t, `camera: unknown zoom mode "stretch"`, func() {
+		New(Config{NoAudio: true, CameraRig: camera.Rig{Zoom: camera.Zoom{Mode: "stretch"}}})
+	})
+	mustPanic(t, `camera: unknown follow axes "z"`, func() {
+		New(Config{NoAudio: true, CameraRig: camera.Rig{Axes: "z"}})
+	})
+}
+
 func TestCameraNoTargetUntouched(t *testing.T) {
 	e := newCameraEngine(t, Config{Camera: render.Camera{Pos: gfx.Vec2{X: 7, Y: 9}}})
 	ecs.NewEntity1(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 100}})

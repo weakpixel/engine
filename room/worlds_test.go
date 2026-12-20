@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/gfx"
 )
 
@@ -184,5 +185,80 @@ func TestWorldGoToErrors(t *testing.T) {
 				t.Fatal("a failed GoTo uninstalled the current world")
 			}
 		})
+	}
+}
+
+const arenaKey = "arena/arena.world.json"
+
+// arenaFiles is a native world whose own camera block is smooth, with a
+// room hall that sets a static camera and a room yard that sets none.
+func arenaFiles() fstest.MapFS {
+	return fstest.MapFS{arenaKey: {Data: []byte(`{"format":"weakpixel.world","version":0,"defaultRoom":"hall",
+	"tileSize":{"x":8,"y":8},"camera":{"mode":"smooth","zoom":{"mode":"fit"}},
+	"layers":[{"id":"back","kind":"objects"}],"tilesets":[],"rooms":[
+	{"id":"hall","camera":{"mode":"static","zoom":{"mode":"fixed","value":2}},"position":{"x":0,"y":0},"size":{"x":128,"y":64},
+	 "objects":[` + spawnDoc(0, 0, "start") + `,` + worldExitDoc(100, 0, "yard", "", "from-hall") + `]},
+	{"id":"yard","position":{"x":1000,"y":0},"size":{"x":32,"y":32},"objects":[` + spawnDoc(5, 5, "from-hall") + `]}]}`)}}
+}
+
+func startArena(t *testing.T, cfg Config) *env {
+	t.Helper()
+	en := newEnvFiles(t, cfg, arenaFiles())
+	if !en.rooms.StartWorld(arenaKey, "", "start") {
+		t.Fatal("StartWorld returned false")
+	}
+	en.idle(t)
+	if err := errors.Join(en.errs...); err != nil {
+		t.Fatal(err)
+	}
+	return en
+}
+
+// TestWorldRoomCamera: each room's camera settings are on the rig when the
+// director has entered it, merged over the world's block.
+func TestWorldRoomCamera(t *testing.T) {
+	en := startArena(t, Config{})
+	rig := en.e.CameraRig()
+	if rig.Mode != "static" || rig.Zoom.Mode != "fixed" || rig.Zoom.Value != 2 {
+		t.Fatalf("hall: settings %+v", rig.Settings())
+	}
+	if want := (gfx.Rect{Max: gfx.Vec2{X: 128, Y: 64}}); rig.Bounds != want {
+		t.Fatalf("hall: bounds %v, want %v", rig.Bounds, want)
+	}
+	en.walk(gfx.Vec2{X: 105, Y: 5})
+	en.update(t, 1)
+	en.idle(t)
+	if en.rooms.Room() != "yard" {
+		t.Fatalf("room %q, errors %v", en.rooms.Room(), en.errs)
+	}
+	if rig.Mode != "smooth" || rig.Zoom.Mode != "fit" {
+		t.Fatalf("yard: settings %+v, want the world's block", rig.Settings())
+	}
+	if want := (gfx.Rect{Min: gfx.Vec2{X: 1000}, Max: gfx.Vec2{X: 1032, Y: 32}}); rig.Bounds != want {
+		t.Fatalf("yard: bounds %v, want %v", rig.Bounds, want)
+	}
+}
+
+// TestWorldRoomCameraOnEnterWins: what OnEnter sets stays: the director's
+// placing of the travelers changes neither the zoom nor bounds OnEnter set.
+func TestWorldRoomCameraOnEnterWins(t *testing.T) {
+	mine := gfx.Rect{Max: gfx.Vec2{X: 10, Y: 10}}
+	var en *env
+	cfg := Config{OnEnter: func(Entered) {
+		rig := en.e.CameraRig()
+		rig.Bounds = mine
+		rig.Zoom = camera.Zoom{Mode: camera.ZoomFixed, Value: 5}
+	}}
+	en = newEnvFiles(t, cfg, arenaFiles())
+	if !en.rooms.StartWorld(arenaKey, "", "start") {
+		t.Fatal("StartWorld returned false")
+	}
+	en.idle(t)
+	rig := en.e.CameraRig()
+	if rig.Bounds != mine || rig.Zoom.Value != 5 {
+		t.Errorf("bounds %v zoom %+v, want OnEnter's", rig.Bounds, rig.Zoom)
+	}
+	if rig.Mode != "static" {
+		t.Errorf("mode %q: OnEnter did not set it, the room's stays", rig.Mode)
 	}
 }

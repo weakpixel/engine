@@ -61,6 +61,7 @@ func (f *File) check() error {
 	if f.TileSize.X <= 0 || f.TileSize.Y <= 0 {
 		e.add("tileSize", "must be positive, got %dx%d", f.TileSize.X, f.TileSize.Y)
 	}
+	f.Camera.check(&e, "camera")
 	if len(f.Layers) > MaxLayers {
 		e.add("layers", "%d layers, at most %d", len(f.Layers), MaxLayers)
 	}
@@ -176,6 +177,7 @@ func (f *File) checkRoom(r *Room) error {
 	if r.Size.X <= 0 || r.Size.Y <= 0 {
 		e.add(path+".size", "must be positive, got %gx%g", r.Size.X, r.Size.Y)
 	}
+	r.Camera.check(&e, path+".camera")
 	for _, id := range slices.Sorted(maps.Keys(r.Layers)) {
 		c := r.Layers[id]
 		f.checkContent(&e, path+".layers["+id+"]", id, &c)
