@@ -1,17 +1,21 @@
 package worldedit
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/weakpixel/engine/jsonedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // CreateLayer inserts l into the world's layers at index (0 is the back,
-// len(layers) the front). The id must be new and not empty, and the world
-// may have at most [worldfile.MaxLayers] layers afterwards. Rooms are not
-// touched.
+// len(layers) the front), with only the fields that are set. The id must be
+// new and not empty, the kind one of [worldfile.Kinds] with the fields its
+// kind allows (a tile layer needs at least one tileset), and the world may
+// have at most [worldfile.MaxLayers] layers afterwards. Rooms are not
+// touched: the new layer is empty in every room.
 func CreateLayer(doc []byte, l worldfile.Layer, index int) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -20,6 +24,8 @@ func CreateLayer(doc []byte, l worldfile.Layer, index int) ([]byte, error) {
 	switch {
 	case l.ID == "":
 		return nil, errors.New("worldedit: a layer needs an id")
+	case !slices.Contains(worldfile.Kinds, l.Kind):
+		return nil, fmt.Errorf("worldedit: layer %q needs a kind, one of %v", l.ID, worldfile.Kinds)
 	case index < 0 || index > len(w.f.Layers):
 		return nil, fmt.Errorf("worldedit: layer index %d is out of range [0, %d]", index, len(w.f.Layers))
 	}
@@ -67,9 +73,23 @@ func MoveLayer(doc []byte, id string, index int) ([]byte, error) {
 	return done(jsonedit.Insert(next, text, index, "layers"))
 }
 
-// SetLayer sets the name, ySort and effect of the layer l.ID to those of l;
-// an empty name, a false ySort and a nil effect remove the field. The id is
-// not changed (see [RenameLayer]).
+// layerKeys are the members of a layer that [SetLayer] writes, in the order
+// of [worldfile.Layer]: every one but "id" and "kind".
+var layerKeys = []string{
+	"name", "effect", "ySort", "offset", "opacity", "parallax", "visible", "tint", "shader", "shaderParams",
+	"tilesets", "collisionLayer", "dataOnly", "image", "repeatX", "repeatY",
+}
+
+// SetLayer sets every field of the layer l.ID to those of l but its id and
+// its kind (see [RenameLayer]; a kind never changes, delete the layer and
+// create another). Only the fields that change are written; a field at its
+// zero value (or nil) is removed. The fields must fit the kind.
+//
+// A tile layer's Tilesets may gain tilesets and be reordered. A tileset
+// that a room's cells of the layer use may not be removed (the error names
+// the rooms). When the first tileset changes, the cells of every room are
+// rewritten so that each keeps its tile: a cell without a set names the
+// old first tileset, and one of the new first tileset loses its set.
 func SetLayer(doc []byte, l worldfile.Layer) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -79,25 +99,121 @@ func SetLayer(doc []byte, l worldfile.Layer) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("worldedit: the world has no layer %q", l.ID)
 	}
-	next := doc
-	fields := []struct {
-		key   string
-		keep  bool
-		value any
-	}{
-		{"name", l.Name != "", l.Name},
-		{"ySort", l.YSort, true},
-		{"effect", l.Effect != nil, l.Effect},
+	old := w.f.Layers[i]
+	if l.Kind != old.Kind {
+		return nil, fmt.Errorf("worldedit: layer %q is a %s layer; its kind does not change", l.ID, old.Kind)
 	}
-	for _, f := range fields {
-		if f.keep {
-			next, err = set(next, f.value, "layers", i, f.key)
-		} else {
-			next, err = remove(next, "layers", i, f.key)
+	before, err := members(old)
+	if err != nil {
+		return nil, err
+	}
+	after, err := members(l)
+	if err != nil {
+		return nil, err
+	}
+	next := doc
+	for _, key := range layerKeys {
+		b, inBefore := before[key]
+		a, inAfter := after[key]
+		switch {
+		case inAfter && (!inBefore || string(a) != string(b)):
+			next, err = jsonedit.Set(next, a, "layers", i, key)
+		case !inAfter && inBefore:
+			next, err = jsonedit.Delete(next, "layers", i, key)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("worldedit: %w", err)
 		}
 	}
+	for _, ts := range l.Tilesets {
+		if _, ok := w.f.TilesetIndex(ts); !ok {
+			return nil, fmt.Errorf("worldedit: layer %q: unknown tileset %q", l.ID, ts)
+		}
+	}
+	if l.Kind == worldfile.KindTiles {
+		if next, err = w.retileCells(next, &old, &l); err != nil {
+			return nil, err
+		}
+	}
 	return done(next, nil)
+}
+
+// members returns the JSON members of l as it is written.
+func members(l worldfile.Layer) (map[string]json.RawMessage, error) {
+	text, err := marshal(l)
+	if err != nil {
+		return nil, err
+	}
+	m := map[string]json.RawMessage{}
+	if err := json.Unmarshal(text, &m); err != nil {
+		return nil, fmt.Errorf("worldedit: %w", err)
+	}
+	return m, nil
+}
+
+// retileCells keeps the rooms' cells of the tile layer naming the same
+// tiles when its tilesets change from old to l, or refuses a removal of a
+// tileset the cells use.
+func (w *world) retileCells(doc []byte, old, l *worldfile.Layer) ([]byte, error) {
+	var users []string
+	for _, ref := range w.f.Rooms {
+		r, err := w.f.Room(ref.ID)
+		if err != nil {
+			return nil, fmt.Errorf("worldedit: %w", err)
+		}
+		c := r.Layers[l.ID]
+		for _, t := range c.Tiles {
+			if !t.Empty && !slices.Contains(l.Tilesets, old.TilesetOf(t)) {
+				users = append(users, ref.ID+" uses "+old.TilesetOf(t))
+				break
+			}
+		}
+	}
+	if len(users) > 0 {
+		return nil, fmt.Errorf("worldedit: layer %q still has cells of a removed tileset: %v", l.ID, users)
+	}
+	if len(old.Tilesets) == 0 || len(l.Tilesets) == 0 || old.Tilesets[0] == l.Tilesets[0] {
+		return doc, nil
+	}
+	return w.eachTiles(doc, l.ID, func(t worldfile.Tile) worldfile.Tile {
+		set := old.TilesetOf(t)
+		if set == l.Tilesets[0] {
+			set = ""
+		}
+		t.Set = set
+		return t
+	})
+}
+
+// eachTiles rewrites the tiles of the tile layer id in every room that has
+// cells in it, with f applied to each non-empty cell. Rooms whose cells do
+// not change keep every byte.
+func (w *world) eachTiles(doc []byte, id string, f func(worldfile.Tile) worldfile.Tile) ([]byte, error) {
+	for ri, ref := range w.f.Rooms {
+		r, err := w.f.Room(ref.ID)
+		if err != nil {
+			return nil, fmt.Errorf("worldedit: %w", err)
+		}
+		c, ok := r.Layers[id]
+		if !ok || len(c.Tiles) == 0 {
+			continue
+		}
+		tiles := slices.Clone(c.Tiles)
+		changed := false
+		for j, t := range tiles {
+			if t.Empty {
+				continue
+			}
+			if nt := f(t); nt != t {
+				tiles[j], changed = nt, true
+			}
+		}
+		if !changed {
+			continue
+		}
+		if doc, err = set(doc, tiles, "rooms", ri, "layers", id, "tiles"); err != nil {
+			return nil, fmt.Errorf("worldedit: %w", err)
+		}
+	}
+	return doc, nil
 }

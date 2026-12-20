@@ -3,8 +3,10 @@ package worldfile
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // Color is an 8-bit RGBA color, not premultiplied.
@@ -63,12 +65,10 @@ func (f *File) check() error {
 		e.add("layers", "%d layers, at most %d", len(f.Layers), MaxLayers)
 	}
 	checkIDs(&e, "layers", len(f.Layers), func(i int) string { return f.Layers[i].ID })
-	for i, l := range f.Layers {
-		if l.Effect != nil {
-			checkEffect(&e, itemPath("layers", l.ID, i)+".effect", l.Effect)
-		}
-	}
 	checkIDs(&e, "tilesets", len(f.Tilesets), func(i int) string { return f.Tilesets[i].ID })
+	for i := range f.Layers {
+		f.checkLayer(&e, itemPath("layers", f.Layers[i].ID, i), &f.Layers[i])
+	}
 	for i, t := range f.Tilesets {
 		if t.Source == "" {
 			e.add(itemPath("tilesets", t.ID, i)+".source", "missing")
@@ -108,16 +108,77 @@ func checkEffect(e *errs, path string, fx *Effect) {
 	}
 }
 
+// checkLayer validates one layer: its kind and the fields its kind allows.
+func (f *File) checkLayer(e *errs, path string, l *Layer) {
+	if l.Effect != nil {
+		checkEffect(e, path+".effect", l.Effect)
+	}
+	switch l.Kind {
+	case KindTiles, KindImage, KindObjects:
+	case "":
+		e.add(path+".kind", "missing: every layer has a kind (%s), and rooms fill the world's layers (the old world format had none, see worlds.md)", strings.Join(Kinds, ", "))
+		return
+	default:
+		e.add(path+".kind", "unknown kind %q, want %s", l.Kind, strings.Join(Kinds, ", "))
+		return
+	}
+	only := func(field, kind string, set bool) {
+		if set && l.Kind != kind {
+			e.add(path+"."+field, "only %s layers have it", kind)
+		}
+	}
+	only("ySort", KindObjects, l.YSort)
+	only("tilesets", KindTiles, len(l.Tilesets) > 0)
+	only("collisionLayer", KindTiles, l.CollisionLayer != "")
+	only("dataOnly", KindTiles, l.DataOnly)
+	only("image", KindImage, l.Image != "")
+	only("repeatX", KindImage, l.RepeatX)
+	only("repeatY", KindImage, l.RepeatY)
+	if l.Kind == KindObjects {
+		drawn := l.Offset != (Vec{}) || l.Opacity != nil || l.Parallax != nil ||
+			l.Tint != "" || l.Shader != "" || l.ShaderParams != [4]float32{}
+		if drawn {
+			e.add(path, "objects layers have no offset, opacity, parallax, tint or shader")
+		}
+		return
+	}
+	if o := l.OpacityOr1(); o < 0 || o > 1 {
+		e.add(path+".opacity", "%g outside 0..1", o)
+	}
+	if _, err := ParseColor(l.Tint); err != nil {
+		e.add(path+".tint", "%v", err)
+	}
+	if l.Kind != KindTiles {
+		return
+	}
+	if len(l.Tilesets) == 0 {
+		e.add(path+".tilesets", "missing: a tile layer uses at least one tileset")
+	}
+	seen := map[string]bool{}
+	for _, ts := range l.Tilesets {
+		switch _, ok := f.TilesetIndex(ts); {
+		case !ok:
+			e.add(path+".tilesets", "unknown tileset %q", ts)
+		case seen[ts]:
+			e.add(path+".tilesets", "tileset %q listed twice", ts)
+		}
+		seen[ts] = true
+	}
+}
+
 // checkRoom validates a decoded room against the world.
 func (f *File) checkRoom(r *Room) error {
 	var e errs
 	path := roomPath(r.ID, 0)
+	if r.oldFormat {
+		e.add(path+".mapLayers", "the old world format: layers are defined once in the world's \"layers\", and a room fills them in its \"layers\" (see worlds.md)")
+	}
 	if r.Size.X <= 0 || r.Size.Y <= 0 {
 		e.add(path+".size", "must be positive, got %gx%g", r.Size.X, r.Size.Y)
 	}
-	checkIDs(&e, path+".mapLayers", len(r.MapLayers), func(i int) string { return r.MapLayers[i].ID })
-	for i := range r.MapLayers {
-		f.checkMapLayer(&e, itemPath(path+".mapLayers", r.MapLayers[i].ID, i), &r.MapLayers[i])
+	for _, id := range slices.Sorted(maps.Keys(r.Layers)) {
+		c := r.Layers[id]
+		f.checkContent(&e, path+".layers["+id+"]", id, &c)
 	}
 	seen := make(map[string]bool, len(r.Objects))
 	for i, o := range r.Objects {
@@ -132,59 +193,57 @@ func (f *File) checkRoom(r *Room) error {
 			seen[o.ID] = true
 		}
 		if o.Layer != "" {
-			if _, ok := f.LayerIndex(o.Layer); !ok {
+			switch l, ok := f.Layer(o.Layer); {
+			case !ok:
 				e.add(op+".layer", "unknown layer %q", o.Layer)
+			case l.Kind != KindObjects:
+				e.add(op+".layer", "layer %q is a %s layer; objects go on objects layers", o.Layer, l.Kind)
 			}
 		}
 	}
 	return errors.Join(e...)
 }
 
-func (f *File) checkMapLayer(e *errs, path string, l *MapLayer) {
-	if l.Layer != "" {
-		if _, ok := f.LayerIndex(l.Layer); !ok {
-			e.add(path+".layer", "unknown layer %q", l.Layer)
-		}
+// checkContent validates a room's content c of the layer id.
+func (f *File) checkContent(e *errs, path, id string, c *RoomLayer) {
+	l, ok := f.Layer(id)
+	if !ok {
+		e.add(path, "unknown layer %q", id)
+		return
 	}
-	if l.Sublayer < 0 || l.Sublayer >= Sublayers {
-		e.add(path+".sublayer", "%d outside 0..%d", l.Sublayer, Sublayers-1)
-	}
-	if o := l.OpacityOr1(); o < 0 || o > 1 {
-		e.add(path+".opacity", "%g outside 0..1", o)
-	}
-	if _, err := ParseColor(l.Tint); err != nil {
-		e.add(path+".tint", "%v", err)
-	}
+	tiles := c.CellOrigin != (Point{}) || c.Width != 0 || c.Height != 0 || c.Tiles != nil
 	switch l.Kind {
-	case KindTiles:
-		f.checkTiles(e, path, l)
+	case KindObjects:
+		e.add(path, "layer %q is an objects layer: its content is the objects that name it", id)
 	case KindImage:
-		if l.CollisionLayer != "" {
-			e.add(path+".collisionLayer", "only tile layers collide")
+		if tiles {
+			e.add(path, "image layer %q has no cells", id)
 		}
-	case "":
-		e.add(path+".kind", "missing")
-	default:
-		e.add(path+".kind", "unknown kind %q", l.Kind)
+	case KindTiles:
+		if c.Image != "" {
+			e.add(path+".image", "tile layer %q has no image", id)
+		}
+		f.checkTiles(e, path, l, c)
 	}
 }
 
-func (f *File) checkTiles(e *errs, path string, l *MapLayer) {
-	if l.Tileset == "" {
-		e.add(path+".tileset", "missing")
-	} else if _, ok := f.TilesetIndex(l.Tileset); !ok {
-		e.add(path+".tileset", "unknown tileset %q", l.Tileset)
-	}
-	if l.Width < 0 || l.Height < 0 {
-		e.add(path, "negative size %dx%d", l.Width, l.Height)
+func (f *File) checkTiles(e *errs, path string, l *Layer, c *RoomLayer) {
+	if c.Width < 0 || c.Height < 0 {
+		e.add(path, "negative size %dx%d", c.Width, c.Height)
 		return
 	}
-	if n := l.Width * l.Height; len(l.Tiles) != n {
-		e.add(path+".tiles", "%d entries, want width*height = %d", len(l.Tiles), n)
+	if n := c.Width * c.Height; len(c.Tiles) != n {
+		e.add(path+".tiles", "%d entries, want width*height = %d", len(c.Tiles), n)
 	}
-	for i, t := range l.Tiles {
-		if t.bad != "" {
-			e.add(path+".tiles["+strconv.Itoa(i)+"]", "%s", t.bad)
+	// The cell's path is built only for a bad cell: a room has thousands
+	// of cells, and building it for each would allocate per cell on load.
+	tilePath := func(i int) string { return path + ".tiles[" + strconv.Itoa(i) + "]" }
+	for i, t := range c.Tiles {
+		switch {
+		case t.bad != "":
+			e.add(tilePath(i), "%s", t.bad)
+		case t.Set != "" && !slices.Contains(l.Tilesets, t.Set):
+			e.add(tilePath(i)+".set", "tileset %q is not one of layer %q's tilesets", t.Set, l.ID)
 		}
 	}
 }

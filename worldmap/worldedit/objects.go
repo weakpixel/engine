@@ -75,7 +75,7 @@ func AddObject(doc []byte, room string, record []byte) ([]byte, error) {
 }
 
 // SetObjectLayer puts the object id of the room on the world layer layer;
-// "" removes the object's layer. The layer must exist.
+// "" removes the object's layer. The layer must be an objects layer.
 func SetObjectLayer(doc []byte, room, id, layer string) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -92,8 +92,8 @@ func SetObjectLayer(doc []byte, room, id, layer string) ([]byte, error) {
 	if layer == "" {
 		return done(remove(doc, "rooms", ri, "objects", oi, "layer"))
 	}
-	if _, ok := w.f.LayerIndex(layer); !ok {
-		return nil, fmt.Errorf("worldedit: the world has no layer %q", layer)
+	if _, err := w.layerOf(layer, worldfile.KindObjects); err != nil {
+		return nil, err
 	}
 	return done(set(doc, layer, "rooms", ri, "objects", oi, "layer"))
 }

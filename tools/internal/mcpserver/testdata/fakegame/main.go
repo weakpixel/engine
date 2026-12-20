@@ -35,7 +35,7 @@ func main() {
 		data, _ := json.Marshal(v)
 		fmt.Fprintf(conn, "%s\n", data)
 	}
-	send(map[string]any{"type": "ready", "version": 1})
+	send(map[string]any{"type": "ready", "version": 2})
 	r := bufio.NewReaderSize(conn, 1<<20)
 	play := false
 	for {

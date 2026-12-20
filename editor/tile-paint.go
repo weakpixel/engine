@@ -63,10 +63,12 @@ func ParsePaintTool(s string) (PaintTool, error) {
 // Brush is the tile painting state of a room view.
 type Brush struct {
 	Tool PaintTool
-	// Layer is the id of the painted tile layer of the open room (a
-	// mapLayers entry of kind "tiles").
+	// Layer is the id of the painted tile layer of the world.
 	Layer string
-	// Tile is the tile id in the layer's tileset and Flip its flips. Holding
+	// Set is the tileset the brush paints from, one of the layer's
+	// tilesets; "" is the layer's first.
+	Set string
+	// Tile is the tile id in that tileset and Flip its flips. Holding
 	// Shift adds a horizontal flip and Alt a vertical one, per cell.
 	Tile int
 	Flip worldfile.Flip
@@ -78,16 +80,18 @@ type Brush struct {
 // It is [worldedit.TileCell], which a host writes with [worldedit.SetTiles].
 type TileCell = worldedit.TileCell
 
-// Tiles reports a finished paint stroke inside the layer's rectangle: the
-// shell writes each cell's value at rooms[Room].mapLayers[Layer].tiles[Index].
+// Tiles reports a finished paint stroke inside the room's cells of the
+// layer: the shell writes each cell's value at
+// rooms[Room].layers[Layer].tiles[Index].
 type Tiles struct {
 	Room, Layer string
 	Cells       []TileCell
 }
 
-// TileLayerResize reports a finished stroke that reached past the layer's
-// rectangle: the shell replaces cellOrigin, width, height and the whole
-// tiles array of rooms[Room].mapLayers[Layer].
+// TileLayerResize reports a finished stroke that reached past the room's
+// cells of the layer (or a first stroke in a room without cells there): the
+// shell replaces cellOrigin, width, height and the whole tiles array of
+// rooms[Room].layers[Layer].
 type TileLayerResize struct {
 	Room, Layer   string
 	CellOrigin    image.Point
@@ -113,9 +117,9 @@ type paintState struct {
 }
 
 // SetBrush sets the brush of the room view. [PaintOff] always works; a
-// paint or erase brush is an error outside a room view and for a layer the
-// open room does not have as a tile layer, or a negative tile. A stroke in
-// progress is dropped.
+// paint or erase brush is an error outside a room view, for a layer that is
+// not a tile layer of the world, a set that is not one of its tilesets, or a
+// negative tile. A stroke in progress is dropped.
 func (s *Session) SetBrush(b Brush) error {
 	if b.Tool > PaintErase {
 		return fmt.Errorf("editor: unknown paint tool %d", uint8(b.Tool))
@@ -125,8 +129,12 @@ func (s *Session) SetBrush(b Brush) error {
 		if v == nil || v.room == "" {
 			return fmt.Errorf("editor: SetBrush: no room is open")
 		}
-		if _, ok := v.tileLayer(b.Layer); !ok {
-			return fmt.Errorf("editor: SetBrush: room %s has no tile layer %q", v.room, b.Layer)
+		l, _, ok := v.tileLayer(b.Layer)
+		if !ok {
+			return fmt.Errorf("editor: SetBrush: the world has no tile layer %q", b.Layer)
+		}
+		if b.Set != "" && !slices.Contains(l.Tilesets, b.Set) {
+			return fmt.Errorf("editor: SetBrush: tileset %q is not one of layer %q's tilesets", b.Set, b.Layer)
 		}
 		if b.Tile < 0 {
 			return fmt.Errorf("editor: SetBrush: tile %d is negative", b.Tile)
@@ -145,14 +153,17 @@ func (s *Session) painting() bool {
 	return s.paint.brush.Tool != PaintOff && s.world != nil && s.world.room != ""
 }
 
-// tileLayer returns the open room's tile layer id.
-func (w *worldView) tileLayer(id string) (*worldfile.MapLayer, bool) {
-	for i := range w.mapLayers {
-		if l := &w.mapLayers[i]; l.ID == id && l.Kind == worldfile.KindTiles {
-			return l, true
-		}
+// tileLayer returns the world's tile layer id and the open room's cells of
+// it (zero when the room has none).
+func (w *worldView) tileLayer(id string) (*worldfile.Layer, worldfile.RoomLayer, bool) {
+	if w.file == nil {
+		return nil, worldfile.RoomLayer{}, false
 	}
-	return nil, false
+	l, ok := w.file.Layer(id)
+	if !ok || l.Kind != worldfile.KindTiles {
+		return nil, worldfile.RoomLayer{}, false
+	}
+	return l, w.content[id], true
 }
 
 // handlePaint applies one tick of the left button with a brush: it paints
@@ -166,7 +177,7 @@ func (s *Session) handlePaint(m *input.MouseFrame, world gfx.Vec2) {
 		}
 		return
 	}
-	l, ok := s.world.tileLayer(p.brush.Layer)
+	l, _, ok := s.world.tileLayer(p.brush.Layer)
 	if !ok {
 		return
 	}
@@ -176,7 +187,7 @@ func (s *Session) handlePaint(m *input.MouseFrame, world gfx.Vec2) {
 	c := s.world.cellAt(l, world)
 	t := worldfile.Tile{Empty: true}
 	if p.brush.Tool == PaintTiles {
-		t = worldfile.Tile{ID: p.brush.Tile, Flip: p.brush.Flip}
+		t = worldfile.Tile{Set: p.brush.Set, ID: p.brush.Tile, Flip: p.brush.Flip}
 		if s.shift {
 			t.Flip ^= worldfile.FlipHorizontal
 		}
@@ -192,13 +203,13 @@ func (s *Session) handlePaint(m *input.MouseFrame, world gfx.Vec2) {
 
 // cellAt returns the cell of layer l under the world position p: cells are
 // tileSize apart from the room's corner plus the layer's offset.
-func (w *worldView) cellAt(l *worldfile.MapLayer, p gfx.Vec2) image.Point {
+func (w *worldView) cellAt(l *worldfile.Layer, p gfx.Vec2) image.Point {
 	local := p.Sub(w.pos).Sub(vec(l.Offset))
 	return image.Pt(int(math.Floor(float64(local.X/w.tileSize.X))), int(math.Floor(float64(local.Y/w.tileSize.Y))))
 }
 
 // cellRect is the world rectangle of cell c of layer l.
-func (w *worldView) cellRect(l *worldfile.MapLayer, c image.Point) gfx.Rect {
+func (w *worldView) cellRect(l *worldfile.Layer, c image.Point) gfx.Rect {
 	min := w.pos.Add(vec(l.Offset)).Add(gfx.Vec2{X: float32(c.X) * w.tileSize.X, Y: float32(c.Y) * w.tileSize.Y})
 	return gfx.Rect{Min: min, Max: min.Add(w.tileSize)}
 }
@@ -212,29 +223,29 @@ func (s *Session) endStroke() {
 	p := &s.paint
 	p.active = false
 	v := s.world
-	l, ok := v.tileLayer(p.brush.Layer)
+	l, c, ok := v.tileLayer(p.brush.Layer)
 	if !ok {
 		return
 	}
-	rect := image.Rect(l.CellOrigin.X, l.CellOrigin.Y, l.CellOrigin.X+l.Width, l.CellOrigin.Y+l.Height)
+	rect := image.Rect(c.CellOrigin.X, c.CellOrigin.Y, c.CellOrigin.X+c.Width, c.CellOrigin.Y+c.Height)
 	grown := rect
 	var cells []TileCell
-	for _, c := range p.order {
-		t := p.cells[c]
-		if !c.In(rect) {
+	for _, at := range p.order {
+		t := p.cells[at]
+		if !at.In(rect) {
 			if !t.Empty {
-				grown = grown.Union(image.Rectangle{Min: c, Max: c.Add(image.Pt(1, 1))})
+				grown = grown.Union(image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))})
 			}
 			continue
 		}
-		i := (c.Y-rect.Min.Y)*l.Width + (c.X - rect.Min.X)
-		if i < len(l.Tiles) && sameTile(l.Tiles[i], t) {
+		i := (at.Y-rect.Min.Y)*c.Width + (at.X - rect.Min.X)
+		if i < len(c.Tiles) && sameTile(l, c.Tiles[i], t) {
 			continue
 		}
 		cells = append(cells, TileCell{Index: i, Tile: t})
 	}
 	if grown != rect {
-		s.emit(v.resized(l, rect, grown, p))
+		s.emit(v.resized(l, c, rect, grown, p))
 		s.waitPreview()
 		return
 	}
@@ -246,9 +257,9 @@ func (s *Session) endStroke() {
 	s.waitPreview()
 }
 
-// resized is the layer grown from rect to grown with the stroke's cells
-// painted in.
-func (w *worldView) resized(l *worldfile.MapLayer, rect, grown image.Rectangle, p *paintState) TileLayerResize {
+// resized is the room's cells c of layer l grown from rect to grown with
+// the stroke's cells painted in.
+func (w *worldView) resized(l *worldfile.Layer, c worldfile.RoomLayer, rect, grown image.Rectangle, p *paintState) TileLayerResize {
 	tiles := make([]worldfile.Tile, grown.Dx()*grown.Dy())
 	for i := range tiles {
 		tiles[i] = worldfile.Tile{Empty: true}
@@ -256,25 +267,26 @@ func (w *worldView) resized(l *worldfile.MapLayer, rect, grown image.Rectangle, 
 	at := func(c image.Point) int { return (c.Y-grown.Min.Y)*grown.Dx() + (c.X - grown.Min.X) }
 	for y := rect.Min.Y; y < rect.Max.Y; y++ {
 		for x := rect.Min.X; x < rect.Max.X; x++ {
-			if i := (y-rect.Min.Y)*l.Width + (x - rect.Min.X); i < len(l.Tiles) {
-				tiles[at(image.Pt(x, y))] = l.Tiles[i]
+			if i := (y-rect.Min.Y)*c.Width + (x - rect.Min.X); i < len(c.Tiles) {
+				tiles[at(image.Pt(x, y))] = c.Tiles[i]
 			}
 		}
 	}
-	for _, c := range p.order {
-		if c.In(grown) {
-			tiles[at(c)] = p.cells[c]
+	for _, pc := range p.order {
+		if pc.In(grown) {
+			tiles[at(pc)] = p.cells[pc]
 		}
 	}
 	return TileLayerResize{Room: w.room, Layer: l.ID, CellOrigin: grown.Min, Width: grown.Dx(), Height: grown.Dy(), Tiles: tiles}
 }
 
-// sameTile reports whether two cells have the same value.
-func sameTile(a, b worldfile.Tile) bool {
+// sameTile reports whether two cells of layer l have the same value, a
+// cell without a set naming the layer's first tileset.
+func sameTile(l *worldfile.Layer, a, b worldfile.Tile) bool {
 	if a.Empty || b.Empty {
 		return a.Empty == b.Empty
 	}
-	return a.ID == b.ID && a.Flip == b.Flip
+	return a.ID == b.ID && a.Flip == b.Flip && l.TilesetOf(a) == l.TilesetOf(b)
 }
 
 // waitPreview keeps the stroke's preview until the room's map reloads.
@@ -322,7 +334,7 @@ func (s *Session) drawPaint(screen ebiten.FinalScreen) {
 	if len(p.order) == 0 || s.world == nil {
 		return
 	}
-	l, ok := s.world.tileLayer(p.brush.Layer)
+	l, _, ok := s.world.tileLayer(p.brush.Layer)
 	if !ok {
 		return
 	}
@@ -331,12 +343,6 @@ func (s *Session) drawPaint(screen ebiten.FinalScreen) {
 	if ok {
 		m = s.e.Stores().Maps().Get(h)
 	}
-	first := uint32(0)
-	if m != nil {
-		if i, ok := s.world.tilesetIndex(l.Tileset); ok && i < len(m.Tilesets) {
-			first = m.Tilesets[i].First
-		}
-	}
 	for _, c := range p.order {
 		t := p.cells[c]
 		r := s.windowRect(s.world.cellRect(l, c))
@@ -344,7 +350,13 @@ func (s *Session) drawPaint(screen ebiten.FinalScreen) {
 			s.fillRect(screen, r.Min.X, r.Min.Y, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y, eraseColor)
 			continue
 		}
-		if m == nil || first == 0 {
+		first := uint32(0)
+		if m != nil {
+			if i, ok := s.world.tilesetIndex(l.TilesetOf(t)); ok && i < len(m.Tilesets) {
+				first = m.Tilesets[i].First
+			}
+		}
+		if first == 0 {
 			continue
 		}
 		tile, ok := m.Tile(first + uint32(t.ID))

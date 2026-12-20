@@ -77,7 +77,7 @@ func TestSetWorldDataReloads(t *testing.T) {
 func TestLoadRoomDataWaitsForItsMap(t *testing.T) {
 	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
 	old := mustLoadRoomData(t, e, "start", roomWorld(roomObjects), tilemap.SpawnOptions{NoDocuments: true})
-	text := strings.Replace(roomWorld(roomObjects), `"mapLayers":[`, `"mapLayers":[{"kind":"tiles","id":"sky","layer":"back","tileset":"t","width":1,"height":1,"tiles":[0]},`, 1)
+	text := strings.Replace(roomWorld(roomObjects), `{"id":"ground",`, `{"id":"sky","kind":"tiles","tilesets":["t"]},{"id":"ground",`, 1)
 	e.UnloadLevel(old)
 	l := mustLoadRoomData(t, e, "start", text, tilemap.SpawnOptions{NoDocuments: true})
 	if n := len(l.Maps()[0].Layers); n != 2 {

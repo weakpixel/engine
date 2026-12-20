@@ -7,7 +7,7 @@ The design of the editor around it is in [editor.md](editor.md); the tool shell'
 
 The page the game runs in also carries fields that are not messages: `weakpixelHost.stage`, `path`, `assetBase`, `files`, `untitled`, `god` (the project's GOD file texts, which name a prefab stage's components without the game's build; see [editor.md](editor.md)) and `gameScript` ([script-games.md](script-games.md#the-editor-files)); they stay outside the version.
 
-JSON objects with a `"type"`, version 1 (`bridge.Version`, sent in `ready`; it changes with no compatibility code until the first release: 1 removed object classes).
+JSON objects with a `"type"`, version 2 (`bridge.Version`, sent in `ready`; it changes with no compatibility code until the first release).
 Components are named by their key, `Name` or `group.Name` ([identity](../guide/god/game-object-definition.md#identity)), everywhere: in documents, `edit.component`, the first element of a `field` path and error texts.
 The bridge queues incoming messages and handles them at the start of the next tick, on the game goroutine, because a JavaScript callback can run while the game goroutine is blocked mid-frame.
 
@@ -24,7 +24,7 @@ The bridge queues incoming messages and handles them at the start of the next ti
 | game → host | `create` | `object` | Append this object (fresh id) to the document. In a prefab stage the object is attached to the root (`Parent`, see [editor.md](editor.md)). |
 | game → host | `choose` | `path`, `x`, `y`, `options` | A drop fits several features (or components); ask the user, then resend the `drop` with the chosen one as `option`. |
 | game → host | `camera` | `x`, `y`, `zoom` | The editor camera stopped moving (about 250 ms after a pan, zoom or frame). |
-| game → host | `mapLayers` | `layers: [{map, name, path, kind, layer, hidden}]` | The tile and image layers of the Tiled map behind the level, in draw order (`map` the `.tmj` key, `path` the Tiled layer path, `kind` `tiles` or `image`, `layer` the render layer the game spawned it on, `hidden`). Built from the world's `tilemap.TileLayer` entities and sent when the list changes, not every tick: after an open, once the backdrop is ready, after a map hot reload or a `mapLayerHidden`. An older host ignores it. Object and group layers spawn nothing and are not listed. |
+| game → host | `mapLayers` | `layers: [{map, name, path, kind, layer, hidden}]` | The tile and image layers of the Tiled map behind the level, in draw order (`map` the `.tmj` key, `path` the Tiled layer path, `kind` `tiles` or `image`, `layer` its render layer, `hidden`). Built from the `tilemap.TileLayer` entities, sent when the list changes: after an open, once the backdrop is ready, after a map hot reload or a `mapLayerHidden`. An older host ignores it. Object and group layers spawn nothing and are not listed. |
 | game → host | `screenshot` | `id`, `png` (base64), `width`, `height`, `tick`, `error?` | A capture: the answer to a host `screenshot` (its `id` echoed), or a capture the game took itself (hotkey, environment variables) with `id` `""`. Under the bridge the game never writes a file: the bridge installs the screenshot sink and the host decides where the PNG goes. On failure `png` is empty and `error` says why (bad target, scale outside 1..8, image over the size limit). Same shape as the tool protocol's, built by `editor/shotproto`. |
 | game → host | `error` | `message` | A message could not be handled, an asset failed to load or reload (a `.kage` that no longer compiles), or a GOD file of the page could not be read as data only (`host: GOD file <i>: ...`): the host wraps `Config.OnAssetError` with `Bridge.ReportError`, and the game's own `OnAssetError` still runs. Errors reported before the first tick are sent right after `ready`. |
 | host → game | `document` | `text` | The level document's current text. |
@@ -70,6 +70,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `scripts.toggle` | `settings` takes `scripts` to turn script behaviors off and on. |
 | `scripts.params` | The host may send `scriptParams`. |
 | `world.rooms` | [World messages](editor-world-protocol.md). |
+| `world.layer-hidden` | The game takes `worldLayerHidden` (world messages). |
 | `game.script` | The build is the level editor of a script game (`wpix-runtime`, tags `editor`): it builds its game from the page's `gameScript`. A host puts `game.gs` on the page only when it is there; a release without it cannot open script games. |
 
 Every bridge advertises all of them except `game.script` (`bridge.Capabilities`); the script runtime adds that one (`Bridge.AddCapability`).

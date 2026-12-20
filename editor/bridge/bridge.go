@@ -164,6 +164,12 @@ func (b *Bridge) handle(raw []byte) {
 		if err := b.SetMapLayerHidden(m.Map, m.Path, m.Hidden); err != nil {
 			b.sendError(err)
 		}
+	case "worldLayerHidden":
+		if err := b.SetWorldLayerHidden(m.Layer, m.Hidden); err != nil {
+			b.sendError(err)
+			break
+		}
+		b.sendWorld()
 	case "drop":
 		b.drop(m)
 	case "create":
@@ -287,7 +293,7 @@ func (b *Bridge) setBrush(p brushSetting) {
 			return
 		}
 	}
-	if err := b.SetBrush(editor.Brush{Tool: tool, Layer: p.Layer, Tile: p.Tile, Flip: flip}); err != nil {
+	if err := b.SetBrush(editor.Brush{Tool: tool, Layer: p.Layer, Set: p.Set, Tile: p.Tile, Flip: flip}); err != nil {
 		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
 	}
 }
@@ -483,7 +489,7 @@ func (b *Bridge) sendWorld() {
 	layers := b.WorldLayerList()
 	li := make([]layerInfo, len(layers))
 	for i, l := range layers {
-		li[i] = layerInfo{ID: l.ID, Name: l.Name, YSort: l.YSort, Effect: l.Effect}
+		li[i] = layerInfo{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: nonNil(l.Tilesets), YSort: l.YSort, Effect: l.Effect, Visible: l.Visible, Hidden: l.Hidden}
 	}
 	b.send(layersMsg{Type: "layers", Layers: li})
 }
@@ -554,7 +560,7 @@ func (b *Bridge) event(ev editor.Event) {
 		msg := roomResizeMsg{Type: "roomResize", Room: ev.Room, Position: vec{ev.Position.X, ev.Position.Y}, Size: vec{ev.Size.X, ev.Size.Y},
 			Layers: make([]layerShift, len(ev.Layers)), Edits: make([]resizeEdit, len(ev.Edits))}
 		for i, l := range ev.Layers {
-			msg.Layers[i] = layerShift{Layer: l.Layer, CellOrigin: vecInt{l.CellOrigin.X, l.CellOrigin.Y}, Offset: vec{float32(l.Offset.X), float32(l.Offset.Y)}}
+			msg.Layers[i] = layerShift{Layer: l.Layer, CellOrigin: vecInt{l.CellOrigin.X, l.CellOrigin.Y}}
 		}
 		for i, e := range ev.Edits {
 			msg.Edits[i] = resizeEdit{ID: e.ID, Component: e.Component, JSON: e.JSON, Override: e.Override}

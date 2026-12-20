@@ -6,79 +6,61 @@ import (
 	"strconv"
 )
 
-// Map layer kinds.
-const (
-	KindTiles = "tiles"
-	KindImage = "image"
-)
-
 // Room is one decoded room.
 type Room struct {
 	ID   string `json:"id"`
 	Name string `json:"name,omitempty"`
 	// Position is the room's top-left corner in world pixels.
-	Position  Vec        `json:"position"`
-	Size      Vec        `json:"size"`
-	MapLayers []MapLayer `json:"mapLayers"`
-	Objects   []Object   `json:"objects"`
+	Position Vec `json:"position"`
+	Size     Vec `json:"size"`
+	// Layers is the room's content of the world's tile and image layers, by
+	// layer id. A layer without an entry is empty in the room (an image
+	// layer then shows its own Image). Objects layers have no entry: their
+	// content is Objects.
+	Layers  map[string]RoomLayer `json:"layers,omitempty"`
+	Objects []Object             `json:"objects"`
+
+	// oldFormat is set when the room has "mapLayers", the format before
+	// layers were defined on the world.
+	oldFormat bool
 }
 
-// MapLayer is a tile or image layer of a room.
-type MapLayer struct {
-	// Kind is [KindTiles] or [KindImage].
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
-	Name string `json:"name,omitempty"`
-	// Layer is the world layer id the layer draws in; "" makes it data only
-	// (never spawned or drawn).
-	Layer string `json:"layer,omitempty"`
-	// Sublayer is the offset in the band, in [0, Sublayers).
-	Sublayer int `json:"sublayer,omitempty"`
-	Offset   Vec `json:"offset"`
-	// Opacity, Parallax and Visible are nil when absent; read them with
-	// [MapLayer.OpacityOr1], [MapLayer.ParallaxOr1] and [MapLayer.IsVisible].
-	Opacity  *float64 `json:"opacity,omitempty"`
-	Parallax *Vec     `json:"parallax,omitempty"`
-	Visible  *bool    `json:"visible,omitempty"`
-	// Tint is "#rrggbb[aa]" or "" for none; read it with [ParseColor].
-	Tint         string     `json:"tint,omitempty"`
-	Shader       string     `json:"shader,omitempty"`
-	ShaderParams [4]float32 `json:"shaderParams"`
+// UnmarshalJSON decodes the room and notes the old format.
+func (r *Room) UnmarshalJSON(data []byte) error {
+	type plain Room
+	var v struct {
+		plain
+		MapLayers json.RawMessage `json:"mapLayers"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	*r = Room(v.plain)
+	r.oldFormat = v.MapLayers != nil
+	return nil
+}
 
-	// Tile layers.
-	Tileset    string `json:"tileset,omitempty"`
-	CellOrigin Point  `json:"cellOrigin"`
+// RoomLayer is a room's content of one tile or image layer of the world.
+type RoomLayer struct {
+	// Tile layers: the cells' rectangle in tiles and Width*Height cells,
+	// row by row. Width and Height 0 and no Tiles is an empty layer.
+	CellOrigin Point  `json:"cellOrigin,omitzero"`
 	Width      int    `json:"width,omitempty"`
 	Height     int    `json:"height,omitempty"`
-	// Tiles holds Width*Height cells, row by row.
-	Tiles []Tile `json:"tiles,omitempty"`
-	// CollisionLayer names a collision layer (collision.NameLayers).
-	CollisionLayer string `json:"collisionLayer,omitempty"`
+	Tiles      []Tile `json:"tiles,omitempty"`
 
-	// Image layers.
-	Image   string `json:"image,omitempty"`
-	RepeatX bool   `json:"repeatX,omitempty"`
-	RepeatY bool   `json:"repeatY,omitempty"`
+	// Image layers: the room's picture (a sprite key), "" for the layer's.
+	Image string `json:"image,omitempty"`
 }
 
-// OpacityOr1 returns the opacity, 1 when absent.
-func (l *MapLayer) OpacityOr1() float64 {
-	if l.Opacity == nil {
-		return 1
+// ImageOf returns the picture the image layer l shows in the room: the
+// room's, else the layer's own.
+func (r *Room) ImageOf(l *Layer) string {
+	if c := r.Layers[l.ID]; c.Image != "" {
+		return c.Image
 	}
-	return *l.Opacity
+	return l.Image
 }
-
-// ParallaxOr1 returns the parallax factor, (1, 1) when absent.
-func (l *MapLayer) ParallaxOr1() Vec {
-	if l.Parallax == nil {
-		return Vec{X: 1, Y: 1}
-	}
-	return *l.Parallax
-}
-
-// IsVisible returns the visibility, true when absent.
-func (l *MapLayer) IsVisible() bool { return l.Visible == nil || *l.Visible }
 
 // Flip is a set of tile flips.
 type Flip uint8
@@ -94,8 +76,12 @@ const (
 var flipNames = [...]string{"horizontal", "vertical", "diagonal"}
 
 // Tile is one cell of a tile layer: null (Empty), a zero-based tile id of
-// the layer's tileset, or {"id": n, "flip": [...]}.
+// the layer's first tileset, or {"set": "<tileset>", "id": n, "flip": [...]}
+// with set and flip optional.
 type Tile struct {
+	// Set is the tileset id of the cell, "" for the layer's first tileset
+	// (see [Layer.TilesetOf]).
+	Set   string
 	ID    int
 	Flip  Flip
 	Empty bool
@@ -109,10 +95,21 @@ func (t Tile) MarshalJSON() ([]byte, error) {
 	if t.Empty {
 		return []byte("null"), nil
 	}
-	if t.Flip == 0 {
+	if t.Flip == 0 && t.Set == "" {
 		return strconv.AppendInt(nil, int64(t.ID), 10), nil
 	}
-	b := append([]byte(`{"id":`), strconv.Itoa(t.ID)...)
+	b := []byte{'{'}
+	if t.Set != "" {
+		set, err := json.Marshal(t.Set)
+		if err != nil {
+			return nil, err
+		}
+		b = append(append(append(b, `"set":`...), set...), ',')
+	}
+	b = append(append(b, `"id":`...), strconv.Itoa(t.ID)...)
+	if t.Flip == 0 {
+		return append(b, '}'), nil
+	}
 	b = append(b, `,"flip":[`...)
 	first := true
 	for i, n := range flipNames {
@@ -138,6 +135,7 @@ func (t *Tile) UnmarshalJSON(data []byte) error {
 		t.Empty = true
 	case len(data) > 0 && data[0] == '{':
 		var o struct {
+			Set  string   `json:"set"`
 			ID   *int     `json:"id"`
 			Flip []string `json:"flip"`
 		}
@@ -149,7 +147,7 @@ func (t *Tile) UnmarshalJSON(data []byte) error {
 			t.bad = "missing id"
 			return nil
 		}
-		t.ID = *o.ID
+		t.ID, t.Set = *o.ID, o.Set
 		for _, n := range o.Flip {
 			f, ok := parseFlip(n)
 			if !ok {
@@ -182,10 +180,11 @@ func parseFlip(name string) (Flip, bool) {
 }
 
 // Object is one object record of a room: a GOD object record plus an
-// optional draw layer.
+// optional objects layer.
 type Object struct {
 	ID string
-	// Layer is the world layer id the object draws in, "" for none.
+	// Layer is the id of the objects layer the object draws in, "" for
+	// none.
 	Layer string
 	// Prefab is the record's prefab key, "" for none.
 	Prefab string

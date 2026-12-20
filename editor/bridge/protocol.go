@@ -7,7 +7,7 @@
 // choose, camera, mapLayers, rooms, layers, roomMove, roomOpen, roomCreate,
 // roomResize, roomTool, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
-// mapLayerHidden, screenshot, inspect, status, input, scriptParams.
+// mapLayerHidden, worldLayerHidden, screenshot, inspect, status, input, scriptParams.
 package bridge
 
 import (
@@ -53,11 +53,14 @@ const (
 	// "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
 	// "room" on "edit", "create" and "field" in a world.
 	CapWorldRooms = "world.rooms"
+	// CapWorldLayerHidden: the host may send "worldLayerHidden", and
+	// "layers" carries "visible" and "hidden".
+	CapWorldLayerHidden = "world.layer-hidden"
 )
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldRooms}
+var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldLayerHidden, CapWorldRooms}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) a dropped file
 // of that type fills; longer suffixes are checked first. It is sent in
@@ -105,6 +108,9 @@ type inbound struct {
 	// path) and Hidden.
 	Map    string `json:"map"`
 	Hidden bool   `json:"hidden"`
+	// worldLayerHidden: Layer (the world layer's id) and Hidden. The
+	// editor hides the layer in its view only; the world file is unchanged.
+	Layer string `json:"layer"`
 	// open: Path is the file's asset key (relative to the asset root).
 	// drop: the file (relative to the asset root), where it landed in
 	// window (device) pixels on the canvas, and the chosen Option (a
@@ -184,11 +190,13 @@ type rateSetting struct {
 }
 
 // brushSetting is the "brush" part of a settings message: Tool "off",
-// "paint" or "erase", the room's tile layer, the tile id in its tileset
-// and the flips by name ("horizontal", "vertical", "diagonal").
+// "paint" or "erase", the world's tile layer, the tileset of the layer
+// ("" for its first), the tile id in it and the flips by name
+// ("horizontal", "vertical", "diagonal").
 type brushSetting struct {
 	Tool  string   `json:"tool"`
 	Layer string   `json:"layer"`
+	Set   string   `json:"set"`
 	Tile  int      `json:"tile"`
 	Flip  []string `json:"flip"`
 }
@@ -349,17 +357,23 @@ type vec struct {
 	Y float32 `json:"y"`
 }
 
-// layersMsg lists the world's draw layers, back to front, with the rooms.
+// layersMsg lists the world's layers, back to front, with the rooms.
 type layersMsg struct {
 	Type   string      `json:"type"` // "layers"
 	Layers []layerInfo `json:"layers"`
 }
 
 type layerInfo struct {
-	ID     string `json:"id"`
-	Name   string `json:"name,omitempty"`
-	YSort  bool   `json:"ySort"`
-	Effect bool   `json:"effect"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name,omitempty"`
+	Kind     string   `json:"kind"`
+	Tilesets []string `json:"tilesets"`
+	YSort    bool     `json:"ySort"`
+	Effect   bool     `json:"effect"`
+	// Visible is the world file's "visible"; Hidden the editor's own
+	// toggle ("worldLayerHidden").
+	Visible bool `json:"visible"`
+	Hidden  bool `json:"hidden"`
 }
 
 // roomMoveMsg is editor.RoomMove: the host writes rooms[Room].position.
@@ -406,11 +420,11 @@ type roomResizeMsg struct {
 	Edits    []resizeEdit `json:"edits"`
 }
 
-// layerShift is editor.LayerShift: the layer's new cellOrigin and offset.
+// layerShift is editor.LayerShift: the new cellOrigin of the room's cells
+// of a tile layer.
 type layerShift struct {
 	Layer      string `json:"layer"`
 	CellOrigin vecInt `json:"cellOrigin"`
-	Offset     vec    `json:"offset"`
 }
 
 // resizeEdit is an editor.Edit of roomResizeMsg, as "edit" has it without

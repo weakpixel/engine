@@ -89,10 +89,11 @@ type worldView struct {
 	// (ids, order, ySort, effects): a change spawns every map again, since
 	// a map keeps the bands and effects it was spawned with.
 	layerSig string
-	// mapLayers are the open room's map layers and tilesets the world's
-	// tileset ids, for tile painting (tile-paint.go).
-	mapLayers []worldfile.MapLayer
-	tilesets  []string
+	// content is the open room's content of the world's tile and image
+	// layers, and tilesets the world's tileset ids, for tile painting
+	// (tile-paint.go).
+	content  map[string]worldfile.RoomLayer
+	tilesets []string
 	// tileSize is the world's cell size, and the editor block's grids and
 	// default layer (zero when absent).
 	tileSize     gfx.Vec2
@@ -177,9 +178,18 @@ func (s *Session) Rooms() []Room {
 // [Session.WorldLayerList] lists it.
 type WorldLayer struct {
 	ID, Name string
+	// Kind is the layer's kind (worldfile.KindTiles, KindImage or
+	// KindObjects) and Tilesets a tile layer's tilesets, the first being
+	// what a cell without a set uses.
+	Kind     string
+	Tilesets []string
 	// YSort and Effect say whether the layer's band is Y-sorted and has a
 	// group effect.
 	YSort, Effect bool
+	// Visible is the world file's "visible": whether the game draws the
+	// layer. Hidden is the editor's own toggle
+	// ([Session.SetWorldLayerHidden]).
+	Visible, Hidden bool
 }
 
 // WorldLayerList returns the draw layers of the open world, back to front,
@@ -188,7 +198,11 @@ func (s *Session) WorldLayerList() []WorldLayer {
 	if s.world == nil {
 		return nil
 	}
-	return append([]WorldLayer(nil), s.world.layerInfos...)
+	out := append([]WorldLayer(nil), s.world.layerInfos...)
+	for i := range out {
+		out[i].Hidden = s.worldHidden.ids[out[i].ID]
+	}
+	return out
 }
 
 // DocumentPos converts the world position p into the position a new
@@ -238,6 +252,7 @@ func (s *Session) openWorld(key, room string, text []byte) error {
 	s.world = &worldView{key: key, room: room, maps: map[string]*roomMap{}}
 	s.e.SetWorldData(key, text)
 	s.world.update(f, r)
+	s.syncWorldHidden()
 	if err := s.world.syncMaps(s, f, text); err != nil {
 		s.closeLevel()
 		return err
@@ -275,6 +290,7 @@ func (s *Session) applyWorld(text []byte) error {
 	s.e.SetWorldData(w.key, text)
 	prevPos, prevTable, prevLayers := w.pos, w.table, w.layers
 	w.update(f, r)
+	s.syncWorldHidden()
 	if err := w.syncMaps(s, f, text); err != nil {
 		return err
 	}
@@ -320,17 +336,12 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	w.readEditor(f.Editor)
 	w.layerInfos = w.layerInfos[:0]
 	for _, l := range f.Layers {
-		w.layerInfos = append(w.layerInfos, WorldLayer{ID: l.ID, Name: l.Name, YSort: l.YSort, Effect: l.Effect != nil})
+		w.layerInfos = append(w.layerInfos, WorldLayer{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: l.Tilesets, YSort: l.YSort, Effect: l.Effect != nil, Visible: l.IsVisible()})
 	}
 	if r == nil {
 		return
 	}
-	w.mapLayers = r.MapLayers
-	for _, ml := range r.MapLayers {
-		if i, ok := f.LayerIndex(ml.Layer); ok && ml.Kind == worldfile.KindTiles && f.Layers[i].YSort {
-			w.warn(fmt.Errorf("world: rooms[%s].mapLayers[%s]: a tile layer in the Y-sorted layer %q draws tile by tile and is not chunked", r.ID, ml.ID, ml.Layer))
-		}
-	}
+	w.content = r.Layers
 	w.pos = vec(r.Position)
 	w.prevLayers = w.layers
 	w.layers = make(map[string]string, len(r.Objects))
@@ -365,8 +376,10 @@ func (w *worldView) readEditor(raw json.RawMessage) {
 			w.warn(fmt.Errorf("world: editor.worldGrid: cellSize %v is not positive", g.CellSize))
 		}
 	}
-	if _, ok := w.table.Index(b.DefaultLayer); ok {
+	if l, ok := w.file.Layer(b.DefaultLayer); ok && l.Kind == worldfile.KindObjects {
 		w.defaultLayer = b.DefaultLayer
+	} else if ok {
+		w.warn(fmt.Errorf("world: editor.defaultLayer: %q is a %s layer, not an objects layer", b.DefaultLayer, l.Kind))
 	} else if b.DefaultLayer != "" {
 		w.warn(fmt.Errorf("world: editor.defaultLayer: unknown layer %q", b.DefaultLayer))
 	}
@@ -402,17 +415,24 @@ func (w *worldView) grid(band string) Grid {
 	return Grid{CellSize: w.tileSize, Origin: w.pos}
 }
 
-// SetBand makes the world layer id the current band of a world: new
+// SetBand makes the objects layer id the current band of a world: new
 // objects go into it, and a drag snaps to its grid (editor.layerGrids).
 // "" clears it: a drag then snaps to the grid of the grabbed object's
-// band, and new objects go to editor.defaultLayer. A band the open world
-// does not have is an error, and so is a session outside a world.
+// band, and new objects go to editor.defaultLayer. A layer the open world
+// does not have as an objects layer is an error, and so is a session
+// outside a world.
 func (s *Session) SetBand(id string) error {
 	if s.world == nil {
 		return fmt.Errorf("editor: SetBand: no world is open")
 	}
-	if _, ok := s.world.table.Index(id); id != "" && !ok {
-		return fmt.Errorf("editor: SetBand: the world has no layer %q", id)
+	if id != "" {
+		l, ok := s.world.file.Layer(id)
+		if !ok {
+			return fmt.Errorf("editor: SetBand: the world has no layer %q", id)
+		}
+		if l.Kind != worldfile.KindObjects {
+			return fmt.Errorf("editor: SetBand: layer %q is a %s layer; objects go on objects layers", id, l.Kind)
+		}
 	}
 	s.band = id
 	return nil
@@ -510,7 +530,8 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 
 // roomShape is the room's JSON without its objects, position, size, name
 // and its layers' tiles: what the spawned map entities depend on (the
-// layers and their settings), compacted.
+// rectangles of its cells and its pictures), compacted. The world's layer
+// settings are in syncMaps' layer signature.
 func roomShape(raw []byte) (string, error) {
 	var room map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &room); err != nil {
@@ -520,8 +541,8 @@ func roomShape(raw []byte) (string, error) {
 	delete(room, "position") // a moved room's map moves (syncMaps)
 	delete(room, "size")     // the spawned layers do not depend on it
 	delete(room, "name")
-	var layers []map[string]json.RawMessage
-	if ml, ok := room["mapLayers"]; ok {
+	var layers map[string]map[string]json.RawMessage
+	if ml, ok := room["layers"]; ok {
 		if err := json.Unmarshal(ml, &layers); err != nil {
 			return "", err
 		}
@@ -529,10 +550,10 @@ func roomShape(raw []byte) (string, error) {
 	for _, l := range layers {
 		delete(l, "tiles")
 	}
-	delete(room, "mapLayers")
+	delete(room, "layers")
 	b, err := json.Marshal(struct {
 		Room   map[string]json.RawMessage
-		Layers []map[string]json.RawMessage
+		Layers map[string]map[string]json.RawMessage
 	}{room, layers})
 	return string(b), err
 }

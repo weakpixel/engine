@@ -293,9 +293,9 @@ func TestScanSpeechFiles(t *testing.T) {
 func TestScanWorlds(t *testing.T) {
 	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
 	world := `{"format": "weakpixel.world", "version": 0, "defaultRoom": "a",
-		"layers": [{"id": "fx", "effect": {"shader": "global/fog.kage"}}],
+		"layers": [{"id": "fx", "kind": "objects", "effect": {"shader": "global/fog.kage"}}, {"id": "sky", "kind": "image"}],
 		"tilesets": [{"id": "t", "source": "forest/t.tsj"}],
-		"rooms": [{"id": "a", "mapLayers": [{"kind": "image", "id": "sky", "image": "sky/sky.png"}],
+		"rooms": [{"id": "a", "layers": {"sky": {"image": "sky/sky.png"}},
 			"objects": [{"id": "rock", "prefab": "rocks/rock.prefab.json", "components": {}}]}]}`
 	fsys := fstest.MapFS{
 		"library.json":             f(`{"packages": {"forest": {"uses": ["sky"]}}}`),

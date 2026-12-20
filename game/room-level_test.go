@@ -46,19 +46,24 @@ var roomObjects = `[
 	{"id":"marker","components":{` + roomAt(1, 1) + `}}
 ]`
 
+// roomLayers are roomWorld's layers: three objects layers (bands 0, 100
+// and 200), the tile layer ground (300) and the data-only walls.
+const roomLayers = `"layers":[{"id":"back","kind":"objects"},{"id":"actors","kind":"objects","ySort":true},{"id":"fx","kind":"objects","effect":{"clear":"#00000000"}},
+	{"id":"ground","kind":"tiles","tilesets":["t"]},{"id":"walls","kind":"tiles","tilesets":["t"],"dataOnly":true}]`
+
 // roomWorld is a world of two rooms; objects are the start room's.
 func roomWorld(objects string) string {
 	return `{"format":"weakpixel.world","version":0,"defaultRoom":"start","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"back"},{"id":"actors","ySort":true},{"id":"fx","effect":{"clear":"#00000000"}}],
+	` + roomLayers + `,
 	"tilesets":[{"id":"t","source":"t.tsj"}],
 	"rooms":[
-		{"id":"start","position":{"x":-64,"y":32},"size":{"x":64,"y":32},"mapLayers":[
-			{"kind":"tiles","id":"ground","layer":"back","sublayer":3,"tileset":"t","width":2,"height":1,"tiles":[0,1]},
-			{"kind":"tiles","id":"walls","tileset":"t","cellOrigin":{"x":0,"y":3},"width":2,"height":1,"tiles":[2,2]}
-		],"objects":` + objects + `},
-		{"id":"loft","position":{"x":0,"y":0},"size":{"x":32,"y":32},"mapLayers":[
-			{"kind":"tiles","id":"floor","layer":"actors","tileset":"t","width":1,"height":1,"tiles":[3]}
-		],"objects":[{"id":"lamp","layer":"back","components":{` + roomAt(4, 4) + `,` + roomSprite(0) + `}}]}
+		{"id":"start","position":{"x":-64,"y":32},"size":{"x":64,"y":32},"layers":{
+			"ground":{"width":2,"height":1,"tiles":[0,1]},
+			"walls":{"cellOrigin":{"x":0,"y":3},"width":2,"height":1,"tiles":[2,2]}
+		},"objects":` + objects + `},
+		{"id":"loft","position":{"x":0,"y":0},"size":{"x":32,"y":32},"layers":{
+			"ground":{"width":1,"height":1,"tiles":[3]}
+		},"objects":[{"id":"lamp","layer":"back","components":{` + roomAt(4, 4) + `,` + roomSprite(0) + `}}]}
 	]}`
 }
 
@@ -121,8 +126,8 @@ func TestLoadRoom(t *testing.T) {
 		t.Fatalf("maps = %+v", l.Maps())
 	}
 	ground := ecs.GetComp[tilemap.TileLayer](e.World(), l.Maps()[0].Layers[0])
-	if ground.Layer != 3 {
-		t.Fatalf("ground layer = %d, want back + 3", ground.Layer)
+	if ground.Layer != 300 {
+		t.Fatalf("ground layer = %d, want the base of its band, 300", ground.Layer)
 	}
 
 	// Layer resolution at spawn, before any system ran on the objects.
@@ -204,14 +209,14 @@ func TestLoadRoomSharesWorld(t *testing.T) {
 	if e.Stores().Tilesets().Get(ts) != before {
 		t.Fatal("the tileset was reloaded")
 	}
-	if !e.Layers().Options(150).YSort || e.WorldLayers().Len() != 3 {
+	if !e.Layers().Options(150).YSort || e.WorldLayers().Len() != 5 {
 		t.Fatal("the world was uninstalled while a room of it is loaded")
 	}
 	if got := spriteLayer(e, objectOf(t, loft, "lamp")); got != 0 {
 		t.Fatalf("lamp layer = %d", got)
 	}
 	floor := ecs.GetComp[tilemap.TileLayer](e.World(), loft.Maps()[0].Layers[0])
-	if floor.Layer != 100 {
+	if floor.Layer != 300 {
 		t.Fatalf("floor layer = %d", floor.Layer)
 	}
 	e.UnloadLevel(loft)
@@ -220,12 +225,40 @@ func TestLoadRoomSharesWorld(t *testing.T) {
 	}
 }
 
+// TestWorldLayerVisible: game code hides and shows a layer's band; the
+// next room of the same world keeps it, and unloading the world shows it.
+func TestWorldLayerVisible(t *testing.T) {
+	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
+	mustPanic(t, `game: SetWorldLayerVisible: unknown layer "actors"`, func() { e.SetWorldLayerVisible("actors", false) })
+	start := mustLoadRoom(t, e, "w.world.json", "start")
+	if !e.WorldLayerVisible("actors") || e.Layers().Hidden(150) {
+		t.Fatal("actors starts hidden")
+	}
+	e.SetWorldLayerVisible("actors", false)
+	if e.WorldLayerVisible("actors") || !e.Layers().Hidden(100) || !e.Layers().Hidden(199) || e.Layers().Hidden(200) {
+		t.Fatal("hiding actors did not hide exactly its band")
+	}
+	mustPanic(t, `game: SetWorldLayerVisible: unknown layer "nope"`, func() { e.SetWorldLayerVisible("nope", true) })
+	loft := mustLoadRoom(t, e, "w.world.json", "loft")
+	if e.WorldLayerVisible("actors") {
+		t.Error("the next room of the world showed actors again")
+	}
+	e.UnloadLevel(start)
+	e.UnloadLevel(loft)
+	if err := e.Update(); err != nil {
+		t.Fatal(err)
+	}
+	if e.Layers().Hidden(150) {
+		t.Error("the band stayed hidden after the world went")
+	}
+}
+
 // TestLoadRoomSwapsWorlds checks that a room of another world replaces the
 // installed world's Y-sort and effect groups.
 func TestLoadRoomSwapsWorlds(t *testing.T) {
 	files := roomFiles(t, roomWorld(roomObjects))
-	other := strings.Replace(roomWorld(`[]`), `"layers":[{"id":"back"},{"id":"actors","ySort":true},{"id":"fx","effect":{"clear":"#00000000"}}]`,
-		`"layers":[{"id":"back","ySort":true},{"id":"actors"},{"id":"fx"}]`, 1)
+	other := strings.Replace(roomWorld(`[]`), `{"id":"back","kind":"objects"},{"id":"actors","kind":"objects","ySort":true},{"id":"fx","kind":"objects","effect":{"clear":"#00000000"}}`,
+		`{"id":"back","kind":"objects","ySort":true},{"id":"actors","kind":"objects"},{"id":"fx","kind":"objects"}`, 1)
 	files["o.world.json"] = &fstest.MapFile{Data: []byte(other)}
 	e := newRoomEngine(t, files, nil)
 	a := mustLoadRoom(t, e, "w.world.json", "start")
@@ -416,7 +449,7 @@ func TestLoadRoomCollisionErrors(t *testing.T) {
 	files := roomFiles(t, strings.Replace(roomWorld(roomObjects), `"id":"walls",`, `"id":"walls","collisionLayer":"no-such-layer",`, 1))
 	e = newRoomEngine(t, files, func(error) {})
 	l := mustLoadRoom(t, e, "w.world.json", "start")
-	want := `rooms[start].mapLayers[walls].collisionLayer: unknown collision layer "no-such-layer"`
+	want := `layers[walls].collisionLayer: unknown collision layer "no-such-layer"`
 	if err := l.Err(); err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("err = %v, want %q", err, want)
 	}

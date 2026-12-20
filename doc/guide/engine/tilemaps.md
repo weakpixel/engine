@@ -55,7 +55,7 @@ A `Layer` has `Kind`, `Name`, the **effective** `Offset`, `Opacity`, `Tint`, `Pa
 - tile layers: `Origin`, `W`, `H`, `Cells []Cell`. `Origin` is the cell of `Cells[0]` and can be negative. The memory cost is `W*H*4` bytes per layer.
 - image layers: `Image` (a `gfx.SpriteHandle`), `ImageSize`, `RepeatX`, `RepeatY`.
 
-`DataOnly` marks a layer that is never spawned or drawn but still answers queries and feeds collision grids: a [world room](worlds.md#map-layers) map layer without a draw layer. Tiled maps have none. `m.LayerIndex(l)` returns the index of a layer pointer (as `LayerFor` gets it) in `m.Layers`, -1 for another pointer.
+`DataOnly` marks a layer that is never spawned or drawn but still answers queries and feeds collision grids: a [world](worlds.md#layers) tile layer with `dataOnly`. Tiled maps have none. `m.LayerIndex(l)` returns the index of a layer pointer (as `LayerFor` gets it) in `m.Layers`, -1 for another pointer.
 
 A `Cell` is a `uint32`: a map-wide tile id (0 is empty) and the flip bits. `c.Tile()` is the id, `c.Flip()` the `tilemap.Flip` (`FlipH`, `FlipV`, `FlipD`). Tile ids are dense: tileset `i` owns the ids from `Tilesets[i].First` on.
 

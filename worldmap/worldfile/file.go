@@ -17,7 +17,7 @@ const (
 	Version = 0
 	// Suffix is the file name suffix of a world document.
 	Suffix = ".world.json"
-	// MaxLayers is the most draw layers a world may have.
+	// MaxLayers is the most layers a world may have.
 	MaxLayers = 100
 	// Sublayers is the number of render layers in one layer's band; a
 	// sublayer offset is in [0, Sublayers).
@@ -40,13 +40,97 @@ type File struct {
 	Rooms  []RoomRef       `json:"rooms"`
 }
 
-// Layer is one draw layer of a world. Layers are listed back to front; layer
-// i owns the render layers [i*Sublayers, i*Sublayers+Sublayers-1].
+// Layer kinds: what a layer holds in every room.
+const (
+	// KindTiles layers hold cells of the layer's tilesets.
+	KindTiles = "tiles"
+	// KindImage layers hold one picture.
+	KindImage = "image"
+	// KindObjects layers hold the objects whose record names the layer.
+	KindObjects = "objects"
+)
+
+// Kinds are the valid values of [Layer.Kind].
+var Kinds = []string{KindTiles, KindImage, KindObjects}
+
+// Layer is one layer of a world, defined once for every room: its kind and
+// settings. Rooms only fill it ([Room.Layers] for tiles and images, the
+// objects' "layer" for objects). Layers are listed back to front; layer i
+// owns the render layers [i*Sublayers, i*Sublayers+Sublayers-1], its band.
 type Layer struct {
-	ID     string  `json:"id"`
-	Name   string  `json:"name,omitempty"`
-	YSort  bool    `json:"ySort,omitempty"`
+	ID string `json:"id"`
+	// Kind is one of [Kinds]. It never changes: delete and add instead.
+	Kind string `json:"kind"`
+	Name string `json:"name,omitempty"`
+	// Effect is a layer group over the band, nil for none; any kind.
 	Effect *Effect `json:"effect,omitempty"`
+
+	// YSort sorts the band's sprites by Y. Objects layers only.
+	YSort bool `json:"ySort,omitempty"`
+
+	// Visible is whether the game draws the layer when a world installs;
+	// nil (absent) is true. Any kind; read it with [Layer.IsVisible]. Game
+	// code can change it at run time (game.Engine.SetWorldLayerVisible).
+	Visible *bool `json:"visible,omitempty"`
+
+	// Draw options of tile and image layers, as in tilemaps.md. Opacity
+	// and Parallax are nil when absent; read them with [Layer.OpacityOr1]
+	// and [Layer.ParallaxOr1].
+	Offset   Vec      `json:"offset,omitzero"`
+	Opacity  *float64 `json:"opacity,omitempty"`
+	Parallax *Vec     `json:"parallax,omitempty"`
+	// Tint is "#rrggbb[aa]" or "" for none; read it with [ParseColor].
+	Tint         string     `json:"tint,omitempty"`
+	Shader       string     `json:"shader,omitempty"`
+	ShaderParams [4]float32 `json:"shaderParams,omitzero"`
+
+	// Tilesets are the world tileset ids a tile layer's cells use, at least
+	// one. A cell without a set is a tile of the first. Tile layers only.
+	Tilesets []string `json:"tilesets,omitempty"`
+	// CollisionLayer names a collision layer (collision.NameLayers). Tile
+	// layers only.
+	CollisionLayer string `json:"collisionLayer,omitempty"`
+	// DataOnly keeps a tile layer in each room's Map (queries, collision)
+	// but never spawns or draws it. Tile layers only.
+	DataOnly bool `json:"dataOnly,omitempty"`
+
+	// Image is the picture (a sprite key) of rooms that set none; "" for
+	// none. Image layers only, as are RepeatX and RepeatY.
+	Image   string `json:"image,omitempty"`
+	RepeatX bool   `json:"repeatX,omitempty"`
+	RepeatY bool   `json:"repeatY,omitempty"`
+}
+
+// InMap reports whether the layer is part of each room's map: tile and
+// image layers are, objects layers are not.
+func (l *Layer) InMap() bool { return l.Kind == KindTiles || l.Kind == KindImage }
+
+// OpacityOr1 returns the opacity, 1 when absent.
+func (l *Layer) OpacityOr1() float64 {
+	if l.Opacity == nil {
+		return 1
+	}
+	return *l.Opacity
+}
+
+// ParallaxOr1 returns the parallax factor, (1, 1) when absent.
+func (l *Layer) ParallaxOr1() Vec {
+	if l.Parallax == nil {
+		return Vec{X: 1, Y: 1}
+	}
+	return *l.Parallax
+}
+
+// IsVisible returns the visibility, true when absent.
+func (l *Layer) IsVisible() bool { return l.Visible == nil || *l.Visible }
+
+// TilesetOf returns the tileset id of the cell t of the tile layer: its set,
+// or the layer's first tileset when it names none.
+func (l *Layer) TilesetOf(t Tile) string {
+	if t.Set != "" || len(l.Tilesets) == 0 {
+		return t.Set
+	}
+	return l.Tilesets[0]
 }
 
 // Effect is a layer group over a whole band.
@@ -157,6 +241,27 @@ func Validate(data []byte) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// Layer returns the layer id, and false if the world has no such layer.
+func (f *File) Layer(id string) (*Layer, bool) {
+	i, ok := f.LayerIndex(id)
+	if !ok {
+		return nil, false
+	}
+	return &f.Layers[i], true
+}
+
+// MapLayers returns the world's tile and image layers in draw order: the
+// layers of every room's Map, whose Layers[i] is the i-th of them.
+func (f *File) MapLayers() []*Layer {
+	var out []*Layer
+	for i := range f.Layers {
+		if f.Layers[i].InMap() {
+			out = append(out, &f.Layers[i])
+		}
+	}
+	return out
 }
 
 // LayerIndex returns the index of the layer id, and false if the world has

@@ -39,7 +39,7 @@ func TestPaintPreviewPixels(t *testing.T) {
 
 	screen := ebiten.NewImage(screenW, screenH)
 	f.s.drawPaint(screen)
-	r := f.s.windowRect(f.s.world.cellRect(&f.s.world.mapLayers[0], image.Pt(3, 0)))
+	r := f.s.windowRect(f.s.world.cellRect(f.s.world.mustTileLayer(t, "ground"), image.Pt(3, 0)))
 	at := screen.At(int(r.Min.X+r.Max.X)/2, int(r.Min.Y+r.Max.Y)/2)
 	if c := color.RGBAModel.Convert(at).(color.RGBA); c.R < 200 || c.A < 200 {
 		t.Errorf("preview pixel %v, want the red tile", c)

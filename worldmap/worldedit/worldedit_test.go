@@ -8,29 +8,33 @@ import (
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
-// testWorld has three rooms; "b" and "c" use layers, "a" none. Objects
-// "rock" (back) and "kid" (actors, a child of rock) and "tree" (front),
-// plus an unrelated "sign" (actors).
+// testWorld has three rooms; "b" and "c" have content, "a" none. Layers:
+// sky (image), ground (tiles of t and u), data (data-only tiles), and the
+// objects layers back, actors and front. Objects "rock" (back) and "kid"
+// (actors, a child of rock) and "pup" (front, a child of kid), plus an
+// unrelated "sign" (actors); room c has "tree" (front) and its own sky.
 const testWorld = `{
   "format": "weakpixel.world",
   "version": 0,
   "defaultRoom": "a",
   "tileSize": {"x": 8, "y": 8},
   "layers": [
-    {"id": "back", "name": "Back"},
-    {"id": "actors", "ySort": true},
-    {"id": "front"}
+    {"id": "sky", "kind": "image", "image": "sky.png"},
+    {"id": "ground", "kind": "tiles", "tilesets": ["t", "u"]},
+    {"id": "data", "kind": "tiles", "tilesets": ["t"], "dataOnly": true},
+    {"id": "back", "kind": "objects", "name": "Back"},
+    {"id": "actors", "kind": "objects", "ySort": true},
+    {"id": "front", "kind": "objects"}
   ],
-  "tilesets": [{"id": "t", "source": "t.tsj"}],
+  "tilesets": [{"id": "t", "source": "t.tsj"}, {"id": "u", "source": "u.tsj"}],
   "editor": {"defaultLayer": "actors", "layerGrids": {"actors": {"cellSize": {"x": 4, "y": 4}}, "back": {"cellSize": {"x": 2, "y": 2}}}},
   "rooms": [
-    {"id": "a", "position": {"x": 0, "y": 0}, "size": {"x": 64, "y": 32}, "mapLayers": [], "objects": []},
+    {"id": "a", "position": {"x": 0, "y": 0}, "size": {"x": 64, "y": 32}, "objects": []},
     {"id": "b", "position": {"x": 64, "y": 0}, "size": {"x": 64, "y": 32},
-      "mapLayers": [
-        {"kind": "tiles", "id": "ground", "layer": "back", "tileset": "t", "width": 2, "height": 1, "tiles": [0, 1]},
-        {"kind": "tiles", "id": "data", "tileset": "t", "width": 1, "height": 1, "tiles": [0]},
-        {"kind": "tiles", "id": "trees", "layer": "front", "tileset": "t", "width": 1, "height": 1, "tiles": [1]}
-      ],
+      "layers": {
+        "ground": {"width": 2, "height": 1, "tiles": [0, {"set": "u", "id": 1}]},
+        "data": {"width": 1, "height": 1, "tiles": [0]}
+      },
       "objects": [
         {"id": "rock", "layer": "back", "components": {"Transform": {"Pos": {"X": 4, "Y": 4}}}},
         {"id": "kid", "layer": "actors", "components": {"Transform": {}, "Parent": {"Entity": "rock"}}},
@@ -38,7 +42,7 @@ const testWorld = `{
         {"id": "sign", "layer": "actors", "components": {"Transform": {}}}
       ]},
     {"id": "c", "position": {"x": 128, "y": 0}, "size": {"x": 64, "y": 32},
-      "mapLayers": [{"kind": "tiles", "id": "ground", "layer": "back", "tileset": "t", "width": 1, "height": 1, "tiles": [0]}],
+      "layers": {"ground": {"width": 1, "height": 1, "tiles": [0]}, "sky": {"image": "c.png"}},
       "objects": [{"id": "tree", "layer": "front", "components": {"Transform": {}}}]}
   ]
 }`

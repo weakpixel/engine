@@ -11,8 +11,8 @@ import (
 )
 
 // Installed is a world's layers installed into a renderer's configuration:
-// the Y-sort of its ySort bands and one layer group per band effect. Undo it
-// with [Installed.Uninstall]. One world is installed at a time per
+// the Y-sort of its ySort bands, the hidden bands of its invisible layers
+// and one layer group per band effect. Undo it with [Installed.Uninstall]. One world is installed at a time per
 // configuration; game.Engine manages that for rooms it loads.
 type Installed struct {
 	table  LayerTable
@@ -22,17 +22,21 @@ type Installed struct {
 	ySorted []int
 	// added are the groups Install added.
 	added []render.GroupID
+	// bands is the number of the world's layers, whose bands Uninstall
+	// shows again.
+	bands int
 }
 
 // Install sets Y-sort on every render layer of the bands of w's ySort
-// layers and adds a layer group over each band with an effect. layers and
+// layers, hides the bands of layers with "visible": false (owner
+// [render.HideGame]) and adds a layer group over each band with an effect. layers and
 // groups may be nil (nothing of that kind is installed).
 //
 // It first checks every effect band with [render.GroupConfig.Free]; if one
 // overlaps a group the game added, it returns an error naming the layer
 // (`layers[<id>].effect: ...`) and installs nothing.
 //
-// Cost: 100 bit writes per Y-sorted band and one Add per effect.
+// Cost: 100 bit writes per Y-sorted or hidden band and one Add per effect.
 func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (*Installed, error) {
 	f := w.File
 	in := &Installed{table: w.Layers, layers: layers, groups: groups}
@@ -56,29 +60,66 @@ func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (
 		in.added = append(in.added, groups.Add(o))
 	}
 	if layers != nil {
+		in.bands = len(f.Layers)
 		for i, l := range f.Layers {
 			if l.YSort {
 				in.ySorted = append(in.ySorted, i)
 				setYSort(layers, i, true)
+			}
+			if !l.IsVisible() {
+				setHidden(layers, i, true)
 			}
 		}
 	}
 	return in, nil
 }
 
+// SetVisible shows or hides the band of the layer id for the game (owner
+// [render.HideGame]); a level editor's own toggle is kept apart. It
+// reports false, and changes nothing, for an id the world does not have
+// or when Install was given no layer configuration. Uninstall shows every
+// band again.
+func (in *Installed) SetVisible(id string, on bool) bool {
+	i, ok := in.table.Index(id)
+	if !ok || in.layers == nil {
+		return false
+	}
+	setHidden(in.layers, i, !on)
+	return true
+}
+
+// Visible reports whether the game shows the band of the layer id (the
+// editor's own toggle aside); false for an unknown id.
+func (in *Installed) Visible(id string) bool {
+	i, ok := in.table.Index(id)
+	if !ok || in.layers == nil {
+		return false
+	}
+	return !in.layers.HiddenBy(int16(i*Stride), render.HideGame)
+}
+
 // Table returns the installed world's layer table.
 func (in *Installed) Table() LayerTable { return in.table }
 
-// Uninstall clears the Y-sort Install set and removes the groups it added.
-// Calling it again does nothing.
+// Uninstall clears the Y-sort Install set, shows every band the game hid
+// and removes the groups it added. Calling it again does nothing.
 func (in *Installed) Uninstall() {
 	for _, i := range in.ySorted {
 		setYSort(in.layers, i, false)
 	}
+	for i := range in.bands {
+		setHidden(in.layers, i, false)
+	}
 	for _, id := range in.added {
 		in.groups.Remove(id)
 	}
-	in.ySorted, in.added = nil, nil
+	in.ySorted, in.added, in.bands = nil, nil, 0
+}
+
+func setHidden(c *render.LayerConfig, band int, on bool) {
+	for s := range Stride {
+		c.SetHidden(int16(band*Stride+s), render.HideGame, on)
+	}
 }
 
 func setYSort(c *render.LayerConfig, band int, on bool) {

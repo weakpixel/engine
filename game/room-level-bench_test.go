@@ -19,12 +19,12 @@ func benchWorld(n, objects int) string {
 		for j := range objects {
 			objs = append(objs, fmt.Sprintf(`{"id":"o%d","layer":"actors","components":{%s,%s}}`, j, roomAt(j, j), roomSprite(0)))
 		}
-		rooms = append(rooms, fmt.Sprintf(`{"id":"r%d","position":{"x":%d,"y":0},"size":{"x":256,"y":256},"mapLayers":[
-			{"kind":"tiles","id":"ground","layer":"back","tileset":"t","width":32,"height":32,"tiles":[%s]}],"objects":[%s]}`,
+		rooms = append(rooms, fmt.Sprintf(`{"id":"r%d","position":{"x":%d,"y":0},"size":{"x":256,"y":256},"layers":{
+			"ground":{"width":32,"height":32,"tiles":[%s]}},"objects":[%s]}`,
 			i, i*256, tiles, strings.Join(objs, ",")))
 	}
 	return `{"format":"weakpixel.world","version":0,"defaultRoom":"r0","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"back"},{"id":"actors","ySort":true}],"tilesets":[{"id":"t","source":"t.tsj"}],
+	"layers":[{"id":"ground","kind":"tiles","tilesets":["t"]},{"id":"actors","kind":"objects","ySort":true}],"tilesets":[{"id":"t","source":"t.tsj"}],
 	"rooms":[` + strings.Join(rooms, ",") + `]}`
 }
 

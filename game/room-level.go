@@ -45,6 +45,8 @@ type roomLevel struct {
 	id string
 	// room is the decoded room, nil until the world is Ready.
 	room *worldfile.Room
+	// file is the decoded world the room came from, set with room.
+	file *worldfile.File
 	// table is the world's layer table, set with room.
 	table worldmap.LayerTable
 	// doc is the room's GOD document and prefabs the prefabs it names.
@@ -186,11 +188,11 @@ func (l *Level) spawnRoom(e *Engine) asset.State {
 		default:
 			return st
 		}
-		room, table, err := e.decodeRoom(r, w)
+		room, file, table, err := e.decodeRoom(r, w)
 		if err != nil {
 			return e.failRoom(l, err)
 		}
-		r.id, r.room, r.doc, r.table = room.ID, room, room.Document(), table
+		r.id, r.room, r.file, r.doc, r.table = room.ID, room, file, room.Document(), table
 		l.path = r.world.key + "#" + room.ID
 		l.mapH = tilemap.LoadMap(l.scope, l.path)
 		if l.opts.NoDocuments {
@@ -222,14 +224,14 @@ func (l *Level) spawnRoom(e *Engine) asset.State {
 		// The text may have changed since the room was decoded, and the map
 		// may still be the one of an older text: decode again and wait until
 		// the map has the room's layers.
-		room, table, err := e.decodeRoom(r, e.Stores().Worlds().Get(r.world.world))
+		room, file, table, err := e.decodeRoom(r, e.Stores().Worlds().Get(r.world.world))
 		if err != nil {
 			return e.failRoom(l, err)
 		}
-		if !sameLayers(m, room) {
+		if !sameLayers(m, file) {
 			return asset.Waiting
 		}
-		r.room, r.table = room, table
+		r.room, r.file, r.table = room, file, table
 		if !l.opts.NoDocuments {
 			r.doc = room.Document()
 		}
@@ -260,7 +262,7 @@ func (e *Engine) spawnRoomNow(l *Level) error {
 
 	// Collision first: an unknown collision layer fails the room before
 	// anything is installed or spawned.
-	col, err := worldmap.AddCollision(e.world, e.Stores().Maps().Get(l.mapH), r.room, pos)
+	col, err := worldmap.AddCollision(e.world, e.Stores().Maps().Get(l.mapH), r.file, pos)
 	if err != nil {
 		return err
 	}
@@ -271,9 +273,10 @@ func (e *Engine) spawnRoomNow(l *Level) error {
 
 	opts := l.opts
 	opts.Pos = pos
-	opts.LayerFor = func(m *tilemap.Map, ml *tilemap.Layer, _ int) (int16, bool) {
-		src := &r.room.MapLayers[m.LayerIndex(ml)]
-		return table.Layer(src.Layer, src.Sublayer), true
+	opts.LayerFor = func(_ *tilemap.Map, ml *tilemap.Layer, _ int) (int16, bool) {
+		// A room map's layers are named by their world layer id and draw
+		// at the base of its band.
+		return table.Base(ml.Name), true
 	}
 	layers, err := tilemap.Spawn(e.world, e.Stores().Maps(), l.mapH, opts)
 	if err != nil {
@@ -315,36 +318,37 @@ func (e *Engine) spawnRoomNow(l *Level) error {
 
 // decodeRoom decodes room r.id from the world text of SetWorldData for a
 // LoadRoomData room, else from the World asset w.
-func (e *Engine) decodeRoom(r *roomLevel, w *worldmap.World) (*worldfile.Room, worldmap.LayerTable, error) {
+func (e *Engine) decodeRoom(r *roomLevel, w *worldmap.World) (*worldfile.Room, *worldfile.File, worldmap.LayerTable, error) {
 	if !r.data {
 		room, err := w.File.Room(r.id)
-		return room, w.Layers, err
+		return room, w.File, w.Layers, err
 	}
 	text := e.worldText(r.world.key)
 	if text == nil {
 		// SetWorldData(key, nil) went back to the file.
 		room, err := w.File.Room(r.id)
-		return room, w.Layers, err
+		return room, w.File, w.Layers, err
 	}
 	f, room, err := worldfile.DecodeRoom(text, r.id)
 	if err != nil {
-		return nil, worldmap.LayerTable{}, err
+		return nil, nil, worldmap.LayerTable{}, err
 	}
 	ids := make([]string, len(f.Layers))
 	for i, ly := range f.Layers {
 		ids[i] = ly.ID
 	}
-	return room, worldmap.NewLayerTable(ids...), nil
+	return room, f, worldmap.NewLayerTable(ids...), nil
 }
 
-// sameLayers reports whether map m was built from room: the same map
-// layers, by id, in the same order.
-func sameLayers(m *tilemap.Map, room *worldfile.Room) bool {
-	if len(m.Layers) != len(room.MapLayers) {
+// sameLayers reports whether map m was built from the world f: the same
+// tile and image layers, by id, in the same order.
+func sameLayers(m *tilemap.Map, f *worldfile.File) bool {
+	want := f.MapLayers()
+	if len(m.Layers) != len(want) {
 		return false
 	}
 	for i := range m.Layers {
-		if m.Layers[i].Name != room.MapLayers[i].ID {
+		if m.Layers[i].Name != want[i].ID {
 			return false
 		}
 	}
@@ -442,6 +446,30 @@ func (e *Engine) WorldLayers() worldmap.LayerTable {
 		return worldmap.LayerTable{}
 	}
 	return e.installed.in.Table()
+}
+
+// SetWorldLayerVisible shows or hides the layer id of the installed world
+// (the world of the last room that spawned) while the game runs: its whole
+// band, tiles and objects alike, by the renderer's game flag
+// (render.HideGame), which a level editor's own toggle does not touch. The
+// world file's "visible" is the start value: the state lasts while the
+// world stays installed, so the next room of the same world keeps it, and
+// another world, or a new version of this one (a hot reload), starts from
+// its file again. Cost: 100 bit writes.
+//
+// It panics with `game: SetWorldLayerVisible: unknown layer "<id>"` when
+// no world is installed or the world has no layer id.
+func (e *Engine) SetWorldLayerVisible(id string, on bool) {
+	if e.installed == nil || !e.installed.in.SetVisible(id, on) {
+		panic(fmt.Sprintf("game: SetWorldLayerVisible: unknown layer %q", id))
+	}
+}
+
+// WorldLayerVisible reports whether the game shows the layer id of the
+// installed world ([Engine.SetWorldLayerVisible]); false when no world is
+// installed or it has no layer id.
+func (e *Engine) WorldLayerVisible(id string) bool {
+	return e.installed != nil && e.installed.in.Visible(id)
 }
 
 // Room returns the world key and room id of a level loaded with

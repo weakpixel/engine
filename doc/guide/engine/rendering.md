@@ -55,6 +55,14 @@ ecs.SetResource(w, layers)
 
 Configure layers before the first tick. For Y-sorted sprites, `SortY` is the entity's `Pos.Y`; a sprite or panel with a `hierarchy.Parent` uses its root's Y, nudged to the front or back of it ([hierarchy.md](hierarchy.md#y-sorted-layers)).
 
+### Hidden layers
+
+`layers.SetHidden(layer, owner, true)` stops a render layer from drawing: `Queue.Sort` drops its items (counted as culled, no allocations). Two owners keep separate flags, `render.HideGame` for the game and `render.HideEditor` for the level editor, so neither undoes the other; a layer draws when no owner hides it. `Hidden(layer)` reports any owner, `HiddenBy(layer, owner)` one. Worlds hide a whole band this way ([worlds.md](worlds.md#layers)).
+
+| Panic | When |
+| --- | --- |
+| `render: SetHidden: unknown owner` | An owner other than `HideGame` or `HideEditor` |
+
 ## Camera
 
 A plain value you write each tick; the renderer reads a copy. To follow an entity without writing a camera system, use the follow camera: [camera.md](camera.md).

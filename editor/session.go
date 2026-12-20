@@ -199,6 +199,9 @@ type Session struct {
 	layerScratch []MapLayer
 	layersSent   []MapLayer
 	hiddenAt     map[ecs.Entity]uint32
+	// worldHidden are the world layers the host hid in the editor's view
+	// (world-hidden.go).
+	worldHidden worldHidden
 
 	mouse mouseState
 	// paint is the tile brush and stroke of a world's room view.
@@ -283,6 +286,7 @@ func (s *Session) Open(text []byte) error {
 		return err
 	}
 	s.closeLevel()
+	s.syncWorldHidden() // another file: the editor hides no world layer
 	return s.openDocument(text, name)
 }
 

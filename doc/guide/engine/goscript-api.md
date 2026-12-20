@@ -717,12 +717,28 @@ room.JustEntered reports whether a room was entered in this tick or the previous
 room.JustEntered() bool
 ```
 
+### `room.LayerVisible`
+
+room.LayerVisible reports whether the game shows the layer id of the current world; false for an unknown layer or no world.
+
+```text
+room.LayerVisible(id string) bool
+```
+
 ### `room.Room`
 
 room.Room returns the id of the current room, "" before the first.
 
 ```text
 room.Room() string
+```
+
+### `room.SetLayerVisible`
+
+room.SetLayerVisible shows or hides the layer id of the current world (Engine.SetWorldLayerVisible): its tiles and objects alike. The world file's "visible" is the start value. An unknown layer, or no world, is an error.
+
+```text
+room.SetLayerVisible(id string, on bool)
 ```
 
 ### `room.World`

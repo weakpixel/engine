@@ -14,6 +14,7 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -27,13 +28,13 @@ func worldRecord(id, layer string, x, y float32) string {
 // loft (at 0,0).
 func bridgeWorld(start string, objects ...string) string {
 	return `{"format":"weakpixel.world","version":0,"name":"forest","defaultRoom":"start","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"back","name":"Back"},{"id":"actors","ySort":true},{"id":"fx","effect":{"clear":"#00000000"}}],
+	"layers":[{"id":"ground","kind":"tiles","tilesets":["t"]},{"id":"back","kind":"objects","name":"Back"},{"id":"actors","kind":"objects","ySort":true},{"id":"fx","kind":"objects","effect":{"clear":"#00000000"}}],
 	"tilesets":[{"id":"t","source":"t.tsj"}],
 	"rooms":[
-		{"id":"start","name":"Start","position":` + start + `,"size":{"x":64,"y":32},"mapLayers":[
-			{"kind":"tiles","id":"ground","layer":"back","tileset":"t","width":2,"height":1,"tiles":[0,1]}
-		],"objects":[` + strings.Join(objects, ",") + `]},
-		{"id":"loft","position":{"x":0,"y":0},"size":{"x":32,"y":32},"mapLayers":[],"objects":[]}
+		{"id":"start","name":"Start","position":` + start + `,"size":{"x":64,"y":32},"layers":{
+			"ground":{"width":2,"height":1,"tiles":[0,1]}
+		},"objects":[` + strings.Join(objects, ",") + `]},
+		{"id":"loft","position":{"x":0,"y":0},"size":{"x":32,"y":32},"objects":[]}
 	]}`
 }
 
@@ -85,7 +86,8 @@ func TestWorldOpenSendsRoomsAndLayers(t *testing.T) {
 		t.Fatalf("layers %v", layers)
 	}
 	ls := layers[1]["layers"].([]any)
-	if len(ls) != 3 || ls[0].(map[string]any)["name"] != "Back" || ls[1].(map[string]any)["ySort"] != true || ls[2].(map[string]any)["effect"] != true {
+	if len(ls) != 4 || ls[0].(map[string]any)["kind"] != "tiles" || ls[1].(map[string]any)["name"] != "Back" ||
+		ls[2].(map[string]any)["ySort"] != true || ls[3].(map[string]any)["effect"] != true {
 		t.Fatalf("layers %v", ls)
 	}
 
@@ -237,7 +239,7 @@ func TestWorldRoomCreate(t *testing.T) {
 	if raw, _ := json.Marshal(got); string(raw) != want {
 		t.Fatalf("roomCreate %s\nwant %s", raw, want)
 	}
-	added := strings.Replace(old, `"rooms":[`, `"rooms":[{"id":"room-1","position":{"x":96,"y":8},"size":{"x":48,"y":32},"mapLayers":[],"objects":[]},`, 1)
+	added := strings.Replace(old, `"rooms":[`, `"rooms":[{"id":"room-1","position":{"x":96,"y":8},"size":{"x":48,"y":32},"objects":[]},`, 1)
 	f.recv(textMsg("document", "", added))
 	settleWorld(t, f)
 	if r := f.b.Rooms(); len(r) != 3 || r[0].ID != "room-1" {
@@ -261,11 +263,11 @@ func TestWorldRoomResize(t *testing.T) {
 	f.recv(textMsg("document", "", old))
 	settleWorld(t, f)
 	f.b.event(editor.RoomResize{Room: "start", Position: gfx.Vec2{X: -80, Y: 32}, Size: gfx.Vec2{X: 80, Y: 32},
-		Layers: []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 2}, Offset: worldfile.Vec{X: 4}}},
+		Layers: []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 2}}},
 		Edits:  []editor.Edit{{ID: "hero", Component: "Transform", JSON: json.RawMessage(`{"Pos":{"X":26,"Y":4}}`), Override: true}}})
 	got := f.host.take("roomResize")
 	want := `[{"edits":[{"component":"Transform","id":"hero","json":{"Pos":{"X":26,"Y":4}},"override":true}],` +
-		`"layers":[{"cellOrigin":{"x":2,"y":0},"layer":"ground","offset":{"x":4,"y":0}}],` +
+		`"layers":[{"cellOrigin":{"x":2,"y":0},"layer":"ground"}],` +
 		`"position":{"x":-80,"y":32},"room":"start","size":{"x":80,"y":32},"type":"roomResize"}]`
 	if raw, _ := json.Marshal(got); string(raw) != want {
 		t.Fatalf("roomResize %s\nwant %s", raw, want)
@@ -302,12 +304,12 @@ func TestWorldObjectLayer(t *testing.T) {
 	}
 	f.recv(textMsg("document", "", string(next)))
 	en, _ = f.b.Entity("hero")
-	if l := spriteLayerOf(f, en); l != 200 {
+	if l := spriteLayerOf(f, en); l != 300 {
 		t.Errorf("hero layer %d after the change, want fx + 0", l)
 	}
 	f.recv(textMsg("document", "", old)) // undo
 	en, _ = f.b.Entity("hero")
-	if l := spriteLayerOf(f, en); l != 100 {
+	if l := spriteLayerOf(f, en); l != 200 {
 		t.Errorf("hero layer %d after undo, want actors + 0", l)
 	}
 	for _, m := range f.host.sent {
@@ -464,5 +466,52 @@ func TestWorldTileUndo(t *testing.T) {
 	gametest.StepUntil(t, f.e, 60, "the undone cell", func() bool { return cell() == before })
 	if a := f.host.take("applied"); len(a) != 3 || a[2]["error"] != "" {
 		t.Errorf("applied %v", a)
+	}
+}
+
+// TestWorldLayerHidden: "worldLayerHidden" hides a layer's band in the
+// editor's view only, the "layers" list reports it, it lasts across rooms
+// of the same world and ends with another file; an unknown layer is an
+// error.
+func TestWorldLayerHidden(t *testing.T) {
+	f := worldFixture(t, "w.world.json")
+	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`)))
+	f.host.take("layers")
+	backBand := int16(1 * 100)
+	hidden := func(layer int16) bool { return f.e.Layers().HiddenBy(layer, render.HideEditor) }
+
+	f.recv(`{"type":"worldLayerHidden","layer":"back","hidden":true}`)
+	if !hidden(backBand) || !hidden(backBand+99) || hidden(0) || hidden(200) {
+		t.Fatal("back's band is not the only hidden one")
+	}
+	if f.e.Layers().HiddenBy(backBand, render.HideGame) {
+		t.Fatal("the editor toggle set the game's flag")
+	}
+	layers := f.host.take("layers")
+	if len(layers) != 1 || layers[0]["layers"].([]any)[1].(map[string]any)["hidden"] != true {
+		t.Fatalf("layers %v", layers)
+	}
+
+	f.recv(textMsg("open", "w.world.json#start", bridgeWorld(`{"x":0,"y":0}`)))
+	if !hidden(backBand) {
+		t.Fatal("opening a room of the same world showed the layer")
+	}
+
+	f.recv(`{"type":"worldLayerHidden","layer":"nope","hidden":true}`)
+	if e := f.host.take("error"); len(e) != 1 || !strings.Contains(e[0]["message"].(string), `the world has no layer "nope"`) {
+		t.Fatalf("error %v", e)
+	}
+
+	f.recv(`{"type":"worldLayerHidden","layer":"back","hidden":false}`)
+	if hidden(backBand) {
+		t.Fatal("back stayed hidden")
+	}
+	f.recv(`{"type":"worldLayerHidden","layer":"back","hidden":true}`)
+	f.recv(textMsg("open", "test.level.json", `{"objects":[]}`))
+	if a := f.host.take("applied"); len(a) == 0 || a[len(a)-1]["error"] != "" {
+		t.Fatalf("applied %v", a)
+	}
+	if hidden(backBand) {
+		t.Fatal("another file kept the editor's hidden layer")
 	}
 }

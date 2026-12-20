@@ -25,12 +25,13 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 }
 `
 
-// world has three layers: plain, Y-sorted, and with an effect.
+// world has three layers: plain tiles, Y-sorted objects, and objects with an
+// effect.
 const world = `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"back"},{"id":"actors","ySort":true},
-		{"id":"fog","effect":{"shader":"fx/fog.kage","params":[0.5,0,0,0],"blend":"multiply","clear":"#ff000080"}}],
+	"layers":[{"id":"back","kind":"tiles","tilesets":["t"]},{"id":"actors","kind":"objects","ySort":true},
+		{"id":"fog","kind":"objects","effect":{"shader":"fx/fog.kage","params":[0.5,0,0,0],"blend":"multiply","clear":"#ff000080"}}],
 	"tilesets":[{"id":"t","source":"tiles/t.tsj"}],
-	"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[]}]}`
+	"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":[]}]}`
 
 func pngFile(t testing.TB, w, h int) *fstest.MapFile {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
@@ -192,5 +193,50 @@ func TestInstallOverlap(t *testing.T) {
 	}
 	if groups.Len() != 1 || layers.Options(100).YSort {
 		t.Fatal("a failed Install installed something")
+	}
+}
+
+// TestInstallVisibility: a layer with "visible": false starts hidden for
+// the game, SetVisible changes the game's flag only (an editor's stays),
+// and Uninstall shows every band again.
+func TestInstallVisibility(t *testing.T) {
+	w := loadWorld(t, strings.Replace(world, `{"id":"actors","kind":"objects","ySort":true}`, `{"id":"actors","kind":"objects","ySort":true,"visible":false}`, 1))
+	var layers render.LayerConfig
+	in, err := Install(w, &layers, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hidden := func(l int16) bool { return layers.Hidden(l) }
+	if !hidden(100) || !hidden(199) || hidden(0) || hidden(200) || in.Visible("actors") || !in.Visible("back") {
+		t.Fatal("the invisible layer's band is not hidden, or another is")
+	}
+	tests := []struct {
+		name         string
+		do           func() bool
+		back, actors bool // hidden afterwards
+		ok           bool
+	}{
+		{"show actors", func() bool { return in.SetVisible("actors", true) }, false, false, true},
+		{"hide back", func() bool { return in.SetVisible("back", false) }, true, false, true},
+		{"unknown layer", func() bool { return in.SetVisible("nope", false) }, true, false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if ok := tc.do(); ok != tc.ok || hidden(50) != tc.back || hidden(150) != tc.actors {
+				t.Errorf("ok %v, back hidden %v, actors hidden %v", ok, hidden(50), hidden(150))
+			}
+		})
+	}
+	layers.SetHidden(250, render.HideEditor, true)
+	in.SetVisible("fog", true)
+	if !hidden(250) {
+		t.Error("the game's show undid the editor's hide")
+	}
+	layers.SetHidden(250, render.HideEditor, false)
+	in.Uninstall()
+	for l := range int16(300) {
+		if hidden(l) {
+			t.Fatalf("layer %d still hidden after Uninstall", l)
+		}
 	}
 }

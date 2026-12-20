@@ -110,7 +110,7 @@ func TestWorldRoundTrip(t *testing.T) {
 		f, text := overview(t)
 		next := roundTrip(t, f, text, "roomResize", func() {
 			f.b.event(editor.RoomResize{Room: "start", Position: gfx.Vec2{X: -80, Y: 32}, Size: gfx.Vec2{X: 80, Y: 32},
-				Layers: []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 2}, Offset: worldfile.Vec{X: 4}}},
+				Layers: []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 2}}},
 				Edits:  []editor.Edit{{ID: "hero", Component: "Transform", JSON: json.RawMessage(`{"Pos":{"X":26,"Y":4}}`)}}})
 		})
 		if r := f.b.Rooms(); r[0].Size != (gfx.Vec2{X: 80, Y: 32}) || r[0].Position.X != -80 {

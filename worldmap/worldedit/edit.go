@@ -71,13 +71,16 @@ func object(r *worldfile.Room, id string) (int, error) {
 	return i, nil
 }
 
-// mapLayer returns the index of the map layer id in room r.
-func mapLayer(r *worldfile.Room, id string) (int, error) {
-	i := slices.IndexFunc(r.MapLayers, func(l worldfile.MapLayer) bool { return l.ID == id })
-	if i < 0 {
-		return 0, fmt.Errorf("worldedit: room %q has no map layer %q", r.ID, id)
+// layerOf returns the world layer id, which must be of kind.
+func (w *world) layerOf(id, kind string) (*worldfile.Layer, error) {
+	l, ok := w.f.Layer(id)
+	switch {
+	case !ok:
+		return nil, fmt.Errorf("worldedit: the world has no layer %q", id)
+	case l.Kind != kind:
+		return nil, fmt.Errorf("worldedit: layer %q is a %s layer, not a %s layer", id, l.Kind, kind)
 	}
-	return i, nil
+	return l, nil
 }
 
 // set puts the JSON value of v at path.

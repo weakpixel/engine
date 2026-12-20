@@ -80,7 +80,7 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 		}
 		layers := make([]worldedit.LayerShift, len(m.Layers))
 		for i, l := range m.Layers {
-			layers[i] = worldedit.LayerShift{Layer: l.Layer, CellOrigin: l.CellOrigin, Offset: l.Offset}
+			layers[i] = worldedit.LayerShift{Layer: l.Layer, CellOrigin: l.CellOrigin}
 		}
 		edits := make([]worldedit.ObjectEdit, len(m.Edits))
 		for i, e := range m.Edits {
@@ -159,7 +159,6 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 type layerShift struct {
 	Layer      string          `json:"layer"`
 	CellOrigin worldfile.Point `json:"cellOrigin"`
-	Offset     vec             `json:"offset"`
 }
 
 // worldObjectEdit is the edit of an "edit" message and an entry of a

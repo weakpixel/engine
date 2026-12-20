@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
@@ -111,4 +112,29 @@ func roomWorld(ctx *game.Context) (string, error) {
 		return "", err
 	}
 	return r.World(), nil
+}
+
+// roomSetLayerVisible shows or hides the layer id of the current world
+// (Engine.SetWorldLayerVisible): its tiles and objects alike. The world
+// file's "visible" is the start value. An unknown layer, or no world, is an
+// error.
+//
+// +script:export:ns=room,name=SetLayerVisible
+func roomSetLayerVisible(ctx *game.Context, id string, on bool) error {
+	if ctx.Engine.WorldLayers().Len() == 0 {
+		return errors.New("no world is loaded")
+	}
+	if _, ok := ctx.Engine.WorldLayers().Index(id); !ok {
+		return fmt.Errorf("the world has no layer %q", id)
+	}
+	ctx.Engine.SetWorldLayerVisible(id, on)
+	return nil
+}
+
+// roomLayerVisible reports whether the game shows the layer id of the
+// current world; false for an unknown layer or no world.
+//
+// +script:export:ns=room,name=LayerVisible
+func roomLayerVisible(ctx *game.Context, id string) bool {
+	return ctx.Engine.WorldLayerVisible(id)
 }

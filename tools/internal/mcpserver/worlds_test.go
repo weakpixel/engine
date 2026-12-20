@@ -12,12 +12,12 @@ import (
 // editWorld is a two-room world whose attic must never change when the
 // hall is edited.
 const (
-	editAttic = `{"id":"attic","position":{"x":8,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[
+	editAttic = `{"id":"attic","position":{"x":8,"y":0},"size":{"x":8,"y":8},"objects":[
 			{"id":"n","layer":"back","components":{"Transform":{"Pos":{"X":3,"Y":3}}}}]}`
 	editWorld = `{"format":"weakpixel.world","version":0,"defaultRoom":"hall","tileSize":{"x":8,"y":8},
 	"editor":{"defaultLayer":"main"},
-	"layers":[{"id":"back"},{"id":"main"}],"tilesets":[],"rooms":[
-		{"id":"hall","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[
+	"layers":[{"id":"back","kind":"objects"},{"id":"main","kind":"objects"}],"tilesets":[],"rooms":[
+		{"id":"hall","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":[
 			{"id":"c","layer":"main","components":{"Transform":{"Pos":{"X":1,"Y":2}}}}]},
 		` + editAttic + `]}`
 )
@@ -133,12 +133,12 @@ func TestWorldLayerTools(t *testing.T) {
 	_, read, call, fail := worldServer(t)
 	const path = `"path":"w/w.world.json"`
 
-	call("add_world_layer", `{`+path+`,"id":"fx","name":"Effects","ySort":true,"effect":{"blend":"additive"}}`)
+	call("add_world_layer", `{`+path+`,"id":"fx","kind":"objects","name":"Effects","ySort":true,"effect":{"blend":"additive"}}`)
 	f, _ := worldfile.Decode([]byte(read()))
 	if ids := worldLayerIDs(t, read()); strings.Join(ids, ",") != "back,main,fx" || f.Layers[2].Name != "Effects" || !f.Layers[2].YSort || f.Layers[2].Effect == nil || f.Layers[2].Effect.Blend != "additive" {
 		t.Errorf("add: layers %v %+v", ids, f.Layers[2])
 	}
-	call("add_world_layer", `{`+path+`,"id":"sky","index":0}`)
+	call("add_world_layer", `{`+path+`,"id":"sky","kind":"objects","index":0}`)
 	if ids := worldLayerIDs(t, read()); strings.Join(ids, ",") != "sky,back,main,fx" {
 		t.Errorf("add at 0: %v", ids)
 	}
@@ -178,20 +178,20 @@ func TestWorldLayerTools(t *testing.T) {
 
 	// Refusals write nothing.
 	before := read()
-	mustContain(t, fail("add_world_layer", `{`+path+`,"id":"back"}`), "already has a layer")
+	mustContain(t, fail("add_world_layer", `{`+path+`,"id":"back","kind":"objects"}`), "already has a layer")
 	mustContain(t, fail("delete_world_layer", `{`+path+`,"id":"nope"}`), "no layer")
 	mustContain(t, fail("rename_world_layer", `{`+path+`,"id":"back","newId":"sky"}`), "already has")
 	mustContain(t, fail("move_world_layer", `{`+path+`,"id":"back"}`), "index")
 	mustContain(t, fail("move_world_layer", `{`+path+`,"id":"back","index":9}`), "out of range")
 	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"back","effect":{"blend":"bogus"}}`), "unknown blend")
 	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"back","ySort":true,"expect":"0000"}`), "changed since")
-	mustContain(t, fail("add_world_layer", `{"path":"w/other.level.json","id":"x"}`), "other.level.json")
+	mustContain(t, fail("add_world_layer", `{"path":"w/other.level.json","id":"x","kind":"objects"}`), "other.level.json")
 	if read() != before {
 		t.Error("a refused edit changed the file")
 	}
 }
 
-// TestWorldRoomTools: the room, map layer, tileset and editor tools write
+// TestWorldRoomTools: the room, room content, tileset and editor tools write
 // through worldedit, and a refused request writes nothing.
 func TestWorldRoomTools(t *testing.T) {
 	_, read, call, fail := worldServer(t)
@@ -227,23 +227,26 @@ func TestWorldRoomTools(t *testing.T) {
 	}
 
 	call("add_tileset", `{`+path+`,"id":"t","source":"tiles/t.tsj"}`)
-	call("add_map_layer", `{`+path+`,"room":"hall","layer":{"kind":"tiles","id":"ground","layer":"back","tileset":"t"}}`)
-	call("add_map_layer", `{`+path+`,"room":"hall","layer":{"kind":"image","id":"sky","layer":"back","image":"sky.png"},"index":0}`)
-	call("move_map_layer", `{`+path+`,"room":"hall","id":"sky","index":1}`)
-	call("rename_map_layer", `{`+path+`,"room":"hall","id":"ground","newId":"floor"}`)
-	call("set_map_layer", `{`+path+`,"room":"hall","id":"floor","fields":{"opacity":0.5,"collisionLayer":"solid"}}`)
+	call("add_world_layer", `{`+path+`,"id":"ground","kind":"tiles","fields":{"tilesets":["t"],"collisionLayer":"solid","opacity":0.5}}`)
+	call("add_world_layer", `{`+path+`,"id":"sky","kind":"image","index":0}`)
+	call("set_room_image", `{`+path+`,"room":"hall","layer":"sky","image":"sky.png"}`)
 	call("rename_tileset", `{`+path+`,"id":"t","newId":"terrain"}`)
-	_, r, err := worldfile.DecodeRoom([]byte(read()), "hall")
+	f, r, err := worldfile.DecodeRoom([]byte(read()), "hall")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.MapLayers) != 2 || r.MapLayers[0].ID != "floor" || r.MapLayers[1].ID != "sky" ||
-		r.MapLayers[0].OpacityOr1() != 0.5 || r.MapLayers[0].CollisionLayer != "solid" || r.MapLayers[0].Tileset != "terrain" {
-		t.Errorf("hall map layers %+v", r.MapLayers)
+	ground, _ := f.Layer("ground")
+	if ground == nil || ground.Kind != worldfile.KindTiles || ground.OpacityOr1() != 0.5 || ground.CollisionLayer != "solid" ||
+		len(ground.Tilesets) != 1 || ground.Tilesets[0] != "terrain" || r.Layers["sky"].Image != "sky.png" {
+		t.Errorf("ground %+v, hall layers %+v", ground, r.Layers)
 	}
-	call("set_map_layer", `{`+path+`,"room":"hall","id":"floor","fields":{"opacity":null}}`)
+	call("set_world_layer", `{`+path+`,"id":"ground","fields":{"opacity":null}}`)
 	if strings.Contains(read(), "opacity") {
 		t.Error("a null field is still written")
+	}
+	call("clear_room_layer", `{`+path+`,"room":"hall","layer":"sky"}`)
+	if strings.Contains(read(), "sky.png") {
+		t.Error("clear_room_layer left the picture")
 	}
 
 	call("set_world_editor", `{`+path+`,"worldGrid":{"cellSize":{"x":8,"y":8}},"defaultLayer":"back","layerGrids":{"main":{"cellSize":{"x":4,"y":4}}}}`)
@@ -257,17 +260,18 @@ func TestWorldRoomTools(t *testing.T) {
 	}
 
 	before := read()
-	mustContain(t, fail("remove_tileset", `{`+path+`,"id":"terrain"}`), "hall/floor")
-	mustContain(t, fail("delete_map_layer", `{`+path+`,"room":"hall","id":"nope"}`), "no map layer")
-	mustContain(t, fail("set_map_layer", `{`+path+`,"room":"hall","id":"floor","fields":{"tiles":[]}}`), "not changed by set_map_layer")
-	mustContain(t, fail("add_map_layer", `{`+path+`,"room":"hall"}`), `missing required "layer"`)
+	mustContain(t, fail("remove_tileset", `{`+path+`,"id":"terrain"}`), "ground")
+	mustContain(t, fail("set_room_image", `{`+path+`,"room":"hall","layer":"main","image":"a.png"}`), "objects layer")
+	mustContain(t, fail("clear_room_layer", `{`+path+`,"room":"hall","layer":"main"}`), "objects layer")
+	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"ground","fields":{"kind":"image"}}`), "kind never changes")
+	mustContain(t, fail("add_world_layer", `{`+path+`,"id":"x"}`), "kind")
 	mustContain(t, fail("rename_room", `{`+path+`,"room":"hall","newId":"attic"}`), "already has a room")
 	mustContain(t, fail("set_world_editor", `{`+path+`,"worldGrid":{"cellSize":{"x":0,"y":8}}}`), "must be positive")
 	mustContain(t, fail("set_world_editor", `{`+path+`}`), "at least one")
 	if read() != before {
 		t.Error("a refused edit changed the file")
 	}
-	call("delete_map_layer", `{`+path+`,"room":"hall","id":"floor"}`)
+	call("delete_world_layer", `{`+path+`,"id":"ground"}`)
 	call("remove_tileset", `{`+path+`,"id":"terrain"}`)
 	if f := decode(); len(f.Tilesets) != 0 {
 		t.Errorf("tilesets %+v", f.Tilesets)

@@ -15,19 +15,20 @@ type Removed struct {
 }
 
 // RoomRemoved is what one room lost: the ids of its objects (the object's
-// index in brackets when it has no id) and of its map layers.
+// index in brackets when it has no id), and whether it had cells or a
+// picture in the layer.
 type RoomRemoved struct {
-	Room      string
-	Objects   []string
-	MapLayers []string
+	Room    string
+	Objects []string
+	Content bool
 }
 
-// DeleteLayer removes the layer id and its content: in every room the
-// objects and the map layers drawn in it, and every object attached to a
-// removed object through its Parent, whatever its layer, because a Parent
-// naming a missing object stops the room from loading. It also removes
-// editor.defaultLayer when it names the layer, and its editor.layerGrids
-// entry. Data-only map layers stay. Removed lists what went.
+// DeleteLayer removes the layer id and its content in every room: the
+// room's cells or picture of a tile or image layer; the objects of an
+// objects layer, with every object attached to a removed object through its
+// Parent, whatever its layer, because a Parent naming a missing object stops
+// the room from loading. It also removes editor.defaultLayer when it names
+// the layer, and its editor.layerGrids entry. Removed lists what went.
 //
 // Other references to a removed object inside components are not found
 // here (that needs the component schemas); the editor's apply and the
@@ -51,16 +52,11 @@ func DeleteLayer(doc []byte, id string) ([]byte, Removed, error) {
 			return nil, gone, fmt.Errorf("worldedit: %w", err)
 		}
 		objects := doomed(r.Objects, id)
-		var maps []int
-		for j, l := range r.MapLayers {
-			if l.Layer == id {
-				maps = append(maps, j)
-			}
-		}
-		if len(objects) == 0 && len(maps) == 0 {
+		_, content := r.Layers[id]
+		if len(objects) == 0 && !content {
 			continue
 		}
-		rr := RoomRemoved{Room: ref.ID}
+		rr := RoomRemoved{Room: ref.ID, Content: content}
 		for _, j := range slices.Backward(objects) {
 			if next, err = jsonedit.Delete(next, "rooms", ri, "objects", j); err != nil {
 				return nil, Removed{}, fmt.Errorf("worldedit: %w", err)
@@ -69,13 +65,10 @@ func DeleteLayer(doc []byte, id string) ([]byte, Removed, error) {
 		for _, j := range objects {
 			rr.Objects = append(rr.Objects, objectName(r.Objects[j].ID, j))
 		}
-		for _, j := range slices.Backward(maps) {
-			if next, err = jsonedit.Delete(next, "rooms", ri, "mapLayers", j); err != nil {
+		if content {
+			if next, err = jsonedit.Delete(next, "rooms", ri, "layers", id); err != nil {
 				return nil, Removed{}, fmt.Errorf("worldedit: %w", err)
 			}
-		}
-		for _, j := range maps {
-			rr.MapLayers = append(rr.MapLayers, r.MapLayers[j].ID)
 		}
 		gone.Rooms = append([]RoomRemoved{rr}, gone.Rooms...)
 	}

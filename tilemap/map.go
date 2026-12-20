@@ -10,9 +10,9 @@ import (
 // they use and a table from tile id to tile. Drawing it needs only this
 // model; a map made by the Tiled adapter ([LoadMap]) also carries what only
 // Tiled has in [Map.Tiled]. A room of a native world
-// ("forest.world.json#start") is a Map too: Layers[i] is the room's
-// mapLayers[i] (named by its id), Tilesets are the world's tilesets in
-// document order, and Bounds is the room's size. Spawn its layers with
+// ("forest.world.json#start") is a Map too: Layers[i] is the room's content
+// of the world's i-th tile or image layer (named by its id), Tilesets are
+// the world's tilesets in document order, and Bounds is the room's size. Spawn its layers with
 // [Spawn].
 //
 // A Map is a self-contained, read-only value. Pointers into it follow the

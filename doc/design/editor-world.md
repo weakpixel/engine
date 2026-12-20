@@ -33,14 +33,14 @@ The session spawns its maps with `NoDocuments` and the open room's objects itsel
 `Apply` decodes the world's header and the open room (`worldfile.DecodeRoom`) and diffs that room's objects as a level's.
 A change to another room reloads only that room's map, so the cost of an edit does not grow with the world.
 A map whose layer structure is unchanged (only tiles or the position changed) reloads in place or moves; another change spawns it again.
-A change to the world's layer list (an id, the order, a `ySort` or an `effect`) spawns every map again, because a map keeps the bands and effects it was spawned with, and the engine installs the world's layers again when the loaded world is a newer version.
+A change to the world's layer list (an id, the order, a kind, a tileset list, a draw option, a `ySort` or an `effect`) spawns every map again, because a map keeps the bands and effects it was spawned with, and the engine installs the world's layers again when the loaded world is a newer version.
 Layer edits are panel edits: the host changes the text with `worldmap/worldedit` and the game only applies it ([editor-edits.md](editor-edits.md)).
 A room spawned from new text waits until its map was reloaded from that text, so its map and objects never come from two versions.
 
 **Bands are resolved on apply.**
 A record's `layer` names its band and the drawn components' `Layer` is the sublayer, so the session runs the same resolution as `LoadRoom` after it sets components.
 When one drawn component of an object or its band changes, all of its drawn components are set again, because a resolved value cannot be told from an authored one.
-Problems that do not stop a document (an object without a band, an offset outside it, a tile layer in a Y-sorted band, a bad `editor` block) are warnings sent as `error` messages starting with `world: `, once while they last.
+Problems that do not stop a document (an object without a band, an offset outside it, a bad `editor` block) are warnings sent as `error` messages starting with `world: `, once while they last.
 
 ## Grids and bands
 
@@ -76,7 +76,9 @@ The session picks the id (`room-<n>`) because it knows the rooms of the text and
 **Resize keeps the content where it is in the world.**
 Everything a room holds is relative to its top-left corner, so moving the left or top edge moves the content unless it is shifted back.
 The alternative, content that moves with the corner, would make dragging an edge shift every object, and it could not grow a room to the left without moving the map.
-The shifts are the object `Transform`s, the tile layers' `cellOrigin` (by whole cells) and `offset` (the remainder), and the image layers' `offset`.
+The shifts are the object `Transform`s and the `cellOrigin` of the room's tile layer entries.
+A room has no per-layer `offset` (draw options belong to the world's layer), so tiles can only shift by whole cells.
+A left or top edge therefore moves on a common multiple of the world grid and the tile size when the world has a tile layer, so content never lands between cells.
 They travel in the `roomResize` message with the new rectangle, so the host writes them as one change and one undo step instead of a move followed by edits.
 They are computed from the document's text, because the overview spawns no objects to read a position from.
 A prefab instance's `Pos` is its prefab's root with its override over it, so the session loads the room's prefabs while the edge is dragged and the event waits if one is not ready at the release.
@@ -96,4 +98,4 @@ The preview stays until the map reloads from the host's new text, so the picture
 - Neighbor rooms as context in the room view, and selecting objects across rooms.
 - Thumbnails for the overview of a large world.
 - A warning for rooms that overlap or for content outside its room (overlap is only drawn in a warning color while a rectangle is edited).
-- Band effects and Y-sort in the overview beyond what each room's spawn installs, and the Y-sort tile warning for rooms other than the open one.
+- Band effects and Y-sort in the overview beyond what each room's spawn installs.

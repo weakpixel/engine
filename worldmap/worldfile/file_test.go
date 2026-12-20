@@ -7,7 +7,7 @@ import (
 )
 
 // world is the two-room example of doc/guide/engine/worlds.md plus a prefab
-// placement and a data-only collision layer.
+// placement, a cell of a second tileset and a data-only collision layer.
 const world = `{
   "format": "weakpixel.world",
   "version": 0,
@@ -15,12 +15,15 @@ const world = `{
   "defaultRoom": "start",
   "tileSize": { "x": 16, "y": 16 },
   "layers": [
-    { "id": "background", "name": "Background" },
-    { "id": "actors", "name": "Actors", "ySort": true },
-    { "id": "foreground", "name": "Foreground",
+    { "id": "sky", "kind": "image", "name": "Sky", "image": "bg/sky.png",
+      "repeatX": true, "parallax": { "x": 0.2, "y": 1 } },
+    { "id": "ground", "kind": "tiles", "name": "Ground", "tilesets": ["terrain", "cave"] },
+    { "id": "walls", "kind": "tiles", "tilesets": ["terrain"], "collisionLayer": "wall", "dataOnly": true },
+    { "id": "actors", "kind": "objects", "name": "Actors", "ySort": true },
+    { "id": "foreground", "kind": "objects", "name": "Foreground",
       "effect": { "shader": "shaders/heat-haze.kage", "params": [1, 0, 0, 0], "sampleBelow": true } }
   ],
-  "tilesets": [ { "id": "terrain", "source": "tiles/terrain.tsj" } ],
+  "tilesets": [ { "id": "terrain", "source": "tiles/terrain.tsj" }, { "id": "cave", "source": "tiles/cave.tsj" } ],
   "editor": { "defaultLayer": "actors" },
   "rooms": [
     {
@@ -28,15 +31,11 @@ const world = `{
       "name": "Start",
       "position": { "x": 0, "y": 0 },
       "size": { "x": 640, "y": 360 },
-      "mapLayers": [
-        { "kind": "image", "id": "sky", "layer": "background", "image": "bg/sky.png",
-          "repeatX": true, "parallax": { "x": 0.2, "y": 1 } },
-        { "kind": "tiles", "id": "ground", "layer": "background", "sublayer": 2, "tileset": "terrain",
-          "cellOrigin": { "x": 0, "y": 21 }, "width": 4, "height": 1,
-          "tiles": [0, null, 2, { "id": 3, "flip": ["horizontal", "diagonal"] }] },
-        { "kind": "tiles", "id": "walls", "tileset": "terrain", "collisionLayer": "wall",
-          "cellOrigin": { "x": 0, "y": 22 }, "width": 4, "height": 1, "tiles": [5, 5, 5, 5] }
-      ],
+      "layers": {
+        "ground": { "cellOrigin": { "x": 0, "y": 21 }, "width": 4, "height": 1,
+          "tiles": [0, null, { "set": "cave", "id": 2 }, { "id": 3, "flip": ["horizontal", "diagonal"] }] },
+        "walls": { "cellOrigin": { "x": 0, "y": 22 }, "width": 4, "height": 1, "tiles": [5, 5, 5, 5] }
+      },
       "objects": [
         { "id": "player", "layer": "actors", "components": { "Sprite": { "Layer": 0 } } },
         { "id": "chest", "layer": "actors", "prefab": "prefabs/chest.prefab.json", "components": {} },
@@ -47,7 +46,7 @@ const world = `{
       "id": "loft",
       "position": { "x": 640, "y": -360 },
       "size": { "x": 320, "y": 360 },
-      "mapLayers": [],
+      "layers": { "sky": { "image": "bg/loft.png" } },
       "objects": [ { "id": "from-start", "components": { "SpawnPoint": { "Name": "from-start" } } } ]
     }
   ]
@@ -58,41 +57,54 @@ func TestDecodeExample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Name != "Forest" || f.TileSize != (Point{16, 16}) || len(f.Layers) != 3 || len(f.Rooms) != 2 {
+	if f.Name != "Forest" || f.TileSize != (Point{16, 16}) || len(f.Layers) != 5 || len(f.Rooms) != 2 {
 		t.Fatalf("header = %+v", f)
 	}
-	if !f.Layers[1].YSort || f.Layers[2].Effect == nil || !f.Layers[2].Effect.SampleBelow {
+	if !f.Layers[3].YSort || f.Layers[4].Effect == nil || !f.Layers[4].Effect.SampleBelow {
 		t.Fatalf("layers = %+v", f.Layers)
 	}
-	if i, ok := f.LayerIndex("foreground"); !ok || i != 2 {
+	if i, ok := f.LayerIndex("foreground"); !ok || i != 4 {
 		t.Fatalf("LayerIndex = %d, %v", i, ok)
+	}
+	if ml := f.MapLayers(); len(ml) != 3 || ml[0].ID != "sky" || ml[2].ID != "walls" {
+		t.Fatalf("MapLayers = %+v", ml)
 	}
 	if f.Rooms[1].Position != (Vec{640, -360}) || f.Rooms[1].Size != (Vec{320, 360}) {
 		t.Fatalf("room header = %+v", f.Rooms[1])
+	}
+	sky, groundL, walls := &f.Layers[0], &f.Layers[1], &f.Layers[2]
+	if sky.Kind != KindImage || !sky.RepeatX || sky.ParallaxOr1() != (Vec{0.2, 1}) || sky.OpacityOr1() != 1 || !sky.IsVisible() {
+		t.Fatalf("sky = %+v", sky)
+	}
+	if !walls.DataOnly || walls.CollisionLayer != "wall" || walls.InMap() != true || f.Layers[3].InMap() {
+		t.Fatalf("walls = %+v", walls)
 	}
 
 	r, err := f.Room("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.ID != "start" || len(r.MapLayers) != 3 || len(r.Objects) != 3 {
+	if r.ID != "start" || len(r.Layers) != 2 || len(r.Objects) != 3 {
 		t.Fatalf("room = %+v", r)
 	}
-	sky, ground, walls := r.MapLayers[0], r.MapLayers[1], r.MapLayers[2]
-	if sky.Kind != KindImage || !sky.RepeatX || sky.ParallaxOr1() != (Vec{0.2, 1}) || sky.OpacityOr1() != 1 || !sky.IsVisible() {
-		t.Fatalf("sky = %+v", sky)
-	}
-	want := []Tile{{ID: 0}, {Empty: true}, {ID: 2}, {ID: 3, Flip: FlipHorizontal | FlipDiagonal}}
+	ground := r.Layers["ground"]
+	want := []Tile{{ID: 0}, {Empty: true}, {Set: "cave", ID: 2}, {ID: 3, Flip: FlipHorizontal | FlipDiagonal}}
 	for i, w := range want {
 		if ground.Tiles[i] != w {
 			t.Errorf("tiles[%d] = %+v, want %+v", i, ground.Tiles[i], w)
 		}
 	}
-	if ground.Sublayer != 2 || ground.CellOrigin != (Point{0, 21}) {
+	if ground.CellOrigin != (Point{0, 21}) {
 		t.Fatalf("ground = %+v", ground)
 	}
-	if walls.Layer != "" || walls.CollisionLayer != "wall" {
-		t.Fatalf("walls = %+v", walls)
+	if groundL.TilesetOf(ground.Tiles[0]) != "terrain" || groundL.TilesetOf(ground.Tiles[2]) != "cave" {
+		t.Fatal("TilesetOf")
+	}
+	if r.ImageOf(sky) != "bg/sky.png" {
+		t.Fatalf("ImageOf(start) = %q", r.ImageOf(sky))
+	}
+	if _, loft, _ := DecodeRoom([]byte(world), "loft"); loft.ImageOf(sky) != "bg/loft.png" {
+		t.Fatalf("ImageOf(loft) = %q", loft.ImageOf(sky))
 	}
 	chest := r.Objects[1]
 	if chest.ID != "chest" || chest.Layer != "actors" || chest.Prefab != "prefabs/chest.prefab.json" {
@@ -130,12 +142,13 @@ func TestDecodeRoom(t *testing.T) {
 }
 
 func TestTileMarshalRoundTrip(t *testing.T) {
-	tiles := []Tile{{Empty: true}, {ID: 7}, {ID: 1, Flip: FlipVertical}, {ID: 2, Flip: FlipHorizontal | FlipVertical | FlipDiagonal}}
+	tiles := []Tile{{Empty: true}, {ID: 7}, {ID: 1, Flip: FlipVertical}, {ID: 2, Flip: FlipHorizontal | FlipVertical | FlipDiagonal},
+		{Set: "cave", ID: 4}, {Set: "cave", ID: 5, Flip: FlipHorizontal}}
 	data, err := json.Marshal(tiles)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `[null,7,{"id":1,"flip":["vertical"]},{"id":2,"flip":["horizontal","vertical","diagonal"]}]`; string(data) != want {
+	if want := `[null,7,{"id":1,"flip":["vertical"]},{"id":2,"flip":["horizontal","vertical","diagonal"]},{"set":"cave","id":4},{"set":"cave","id":5,"flip":["horizontal"]}]`; string(data) != want {
 		t.Fatalf("Marshal = %s, want %s", data, want)
 	}
 	var back []Tile
@@ -183,42 +196,50 @@ func TestValidateErrors(t *testing.T) {
 		{"format", `"weakpixel.world"`, `"tiled"`, []string{`format: want "weakpixel.world", got "tiled"`}},
 		{"version", `"version": 0`, `"version": 2`, []string{"version: want 0, got 2"}},
 		{"tile size", `"tileSize": { "x": 16, "y": 16 }`, `"tileSize": { "x": 0, "y": 16 }`, []string{"tileSize: must be positive"}},
-		{"duplicate layer", `{ "id": "actors", "name": "Actors"`, `{ "id": "background", "name": "Actors"`, []string{"layers[background]: duplicate id"}},
-		{"missing layer id", `{ "id": "background", "name": "Background" }`, `{ "name": "Background" }`, []string{"layers[0].id: missing"}},
+		{"duplicate layer", `{ "id": "actors", "kind": "objects"`, `{ "id": "sky", "kind": "objects"`, []string{"layers[sky]: duplicate id"}},
+		{"missing layer id", `{ "id": "actors", "kind": "objects", "name": "Actors"`, `{ "kind": "objects", "name": "Actors"`, []string{"layers[3].id: missing"}},
+		{"missing kind", `{ "id": "actors", "kind": "objects",`, `{ "id": "actors",`, []string{"layers[actors].kind: missing", "old world format"}},
+		{"unknown kind", `"id": "actors", "kind": "objects"`, `"id": "actors", "kind": "sprites"`, []string{`layers[actors].kind: unknown kind "sprites"`}},
 		{"bad blend", `"sampleBelow": true }`, `"sampleBelow": true, "blend": "overlay", "clear": "red" }`, []string{
 			`layers[foreground].effect.blend: unknown blend "overlay"`, `layers[foreground].effect.clear: color "red"`}},
-		{"duplicate tileset", `"tilesets": [ { "id": "terrain", "source": "tiles/terrain.tsj" } ]`,
-			`"tilesets": [ { "id": "terrain", "source": "a.tsj" }, { "id": "terrain" } ]`, []string{"tilesets[terrain]: duplicate id"}},
+		{"ySort on tiles", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "ySort": true }`, []string{"layers[ground].ySort: only objects layers have it"}},
+		{"image on tiles", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "image": "a.png" }`, []string{"layers[ground].image: only image layers have it"}},
+		{"collision on image", `"repeatX": true,`, `"repeatX": true, "collisionLayer": "wall",`, []string{"layers[sky].collisionLayer: only tiles layers have it"}},
+		{"draw options on objects", `"name": "Actors", "ySort": true`, `"name": "Actors", "ySort": true, "opacity": 0.5`, []string{"layers[actors]: objects layers have no offset"}},
+		{"no tilesets", `"tilesets": ["terrain", "cave"] }`, `"tilesets": [] }`, []string{"layers[ground].tilesets: missing"}},
+		{"unknown layer tileset", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "rock"] }`, []string{`layers[ground].tilesets: unknown tileset "rock"`}},
+		{"tileset twice", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "terrain"] }`, []string{`layers[ground].tilesets: tileset "terrain" listed twice`}},
+		{"opacity", `"repeatX": true,`, `"repeatX": true, "opacity": 2,`, []string{"layers[sky].opacity: 2 outside 0..1"}},
+		{"tint", `"repeatX": true,`, `"repeatX": true, "tint": "#12",`, []string{"layers[sky].tint: color"}},
+		{"duplicate tileset", `{ "id": "cave", "source": "tiles/cave.tsj" }`, `{ "id": "terrain", "source": "a.tsj" }`, []string{"tilesets[terrain]: duplicate id"}},
 		{"no default room", `"defaultRoom": "start",`, ``, []string{"defaultRoom: missing"}},
 		{"unknown default room", `"defaultRoom": "start"`, `"defaultRoom": "attic"`, []string{`defaultRoom: unknown room "attic"`}},
 		{"duplicate room", `"id": "loft"`, `"id": "start"`, []string{"rooms[start]: duplicate id"}},
+		{"old format", `"layers": { "sky": { "image": "bg/loft.png" } },`, `"mapLayers": [],`, []string{"rooms[loft].mapLayers: the old world format"}},
 		{"unknown object layer", `{ "id": "player", "layer": "actors"`, `{ "id": "player", "layer": "actor"`, []string{
 			`rooms[start].objects[player].layer: unknown layer "actor"`}},
+		{"object on a tile layer", `{ "id": "player", "layer": "actors"`, `{ "id": "player", "layer": "ground"`, []string{
+			`rooms[start].objects[player].layer: layer "ground" is a tiles layer; objects go on objects layers`}},
 		{"duplicate object", `{ "id": "chest"`, `{ "id": "player"`, []string{"rooms[start].objects[player]: duplicate id"}},
 		{"object layer not a string", `{ "id": "player", "layer": "actors"`, `{ "id": "player", "layer": 3`, []string{
 			"rooms[start].objects[player]: layer: not a string"}},
-		{"unknown map layer band", `"id": "sky", "layer": "background"`, `"id": "sky", "layer": "sky"`, []string{
-			`rooms[start].mapLayers[sky].layer: unknown layer "sky"`}},
-		{"sublayer", `"sublayer": 2`, `"sublayer": 100`, []string{"rooms[start].mapLayers[ground].sublayer: 100 outside 0..99"}},
-		{"unknown kind", `"kind": "image"`, `"kind": "objects"`, []string{`rooms[start].mapLayers[sky].kind: unknown kind "objects"`}},
-		{"duplicate map layer", `"id": "walls"`, `"id": "ground"`, []string{"rooms[start].mapLayers[ground]: duplicate id"}},
-		{"unknown tileset", `"id": "walls", "tileset": "terrain"`, `"id": "walls", "tileset": "rock"`, []string{
-			`rooms[start].mapLayers[walls].tileset: unknown tileset "rock"`}},
+		{"content of an unknown layer", `"layers": { "sky": {`, `"layers": { "clouds": {`, []string{`rooms[loft].layers[clouds]: unknown layer "clouds"`}},
+		{"content of an objects layer", `"layers": { "sky": {`, `"layers": { "actors": {`, []string{`rooms[loft].layers[actors]: layer "actors" is an objects layer`}},
+		{"cells on an image layer", `"sky": { "image": "bg/loft.png" }`, `"sky": { "width": 1, "height": 1, "tiles": [0] }`, []string{`rooms[loft].layers[sky]: image layer "sky" has no cells`}},
+		{"image on a tile layer", `"walls": { "cellOrigin"`, `"walls": { "image": "a.png", "cellOrigin"`, []string{`rooms[start].layers[walls].image: tile layer "walls" has no image`}},
 		{"tiles length", `"tiles": [5, 5, 5, 5]`, `"tiles": [5, 5, 5]`, []string{
-			"rooms[start].mapLayers[walls].tiles: 3 entries, want width*height = 4"}},
+			"rooms[start].layers[walls].tiles: 3 entries, want width*height = 4"}},
 		{"bad flip", `"flip": ["horizontal", "diagonal"]`, `"flip": ["sideways"]`, []string{
-			`rooms[start].mapLayers[ground].tiles[3]: unknown flip "sideways"`}},
+			`rooms[start].layers[ground].tiles[3]: unknown flip "sideways"`}},
+		{"tile of another tileset", `"tiles": [5, 5, 5, 5]`, `"tiles": [5, { "set": "cave", "id": 1 }, 5, 5]`, []string{
+			`rooms[start].layers[walls].tiles[1].set: tileset "cave" is not one of layer "walls"'s tilesets`}},
 		{"negative tile", `"tiles": [5, 5, 5, 5]`, `"tiles": [5, -1, 5, 5]`, []string{
-			"rooms[start].mapLayers[walls].tiles[1]: negative tile id -1"}},
+			"rooms[start].layers[walls].tiles[1]: negative tile id -1"}},
 		{"tile not a number", `"tiles": [5, 5, 5, 5]`, `"tiles": [5, "a", 5, 5]`, []string{
-			`rooms[start].mapLayers[walls].tiles[1]: not a tile id: "a"`}},
-		{"image collides", `"repeatX": true,`, `"repeatX": true, "collisionLayer": "wall",`, []string{
-			"rooms[start].mapLayers[sky].collisionLayer: only tile layers collide"}},
+			`rooms[start].layers[walls].tiles[1]: not a tile id: "a"`}},
 		{"room size", `"size": { "x": 320, "y": 360 }`, `"size": { "x": 0, "y": 360 }`, []string{"rooms[loft].size: must be positive"}},
-		{"opacity", `"repeatX": true,`, `"repeatX": true, "opacity": 2,`, []string{"rooms[start].mapLayers[sky].opacity: 2 outside 0..1"}},
-		{"tint", `"repeatX": true,`, `"repeatX": true, "tint": "#12",`, []string{"rooms[start].mapLayers[sky].tint: color"}},
-		{"several at once", `"id": "sky", "layer": "background"`, `"id": "sky", "layer": "sky", "sublayer": -1`, []string{
-			`rooms[start].mapLayers[sky].layer: unknown layer "sky"`, "rooms[start].mapLayers[sky].sublayer: -1 outside 0..99"}},
+		{"several at once", `"tiles": [5, 5, 5, 5]`, `"tiles": [5, -1, 5]`, []string{
+			"rooms[start].layers[walls].tiles: 3 entries", "rooms[start].layers[walls].tiles[1]: negative tile id -1"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -245,11 +266,11 @@ func TestTooManyLayers(t *testing.T) {
 		if i > 0 {
 			b.WriteByte(',')
 		}
-		b.WriteString(`{"id":"l` + string(rune('a'+i%26)) + string(rune('a'+i/26)) + `"}`)
+		b.WriteString(`{"id":"l` + string(rune('a'+i%26)) + string(rune('a'+i/26)) + `","kind":"objects"}`)
 	}
-	doc := strings.Replace(world, `{ "id": "background", "name": "Background" },`, b.String()+",", 1)
+	doc := strings.Replace(world, `{ "id": "actors", "kind": "objects", "name": "Actors", "ySort": true },`, b.String()+",", 1)
 	_, err := Decode([]byte(doc))
-	if err == nil || !strings.Contains(err.Error(), "layers: 103 layers, at most 100") {
+	if err == nil || !strings.Contains(err.Error(), "layers: 105 layers, at most 100") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -272,5 +293,20 @@ func TestDepPath(t *testing.T) {
 		if got := DepPath(tt.world, tt.key); got != tt.want {
 			t.Errorf("DepPath(%q, %q) = %q, want %q", tt.world, tt.key, got, tt.want)
 		}
+	}
+}
+
+// TestVisibleOnEveryKind: "visible" is allowed on objects layers too.
+func TestVisibleOnEveryKind(t *testing.T) {
+	doc := strings.Replace(world, `"name": "Actors", "ySort": true`, `"name": "Actors", "ySort": true, "visible": false`, 1)
+	f, err := Decode([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Validate([]byte(doc)); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.Layer("actors"); l.IsVisible() {
+		t.Error("actors is visible")
 	}
 }

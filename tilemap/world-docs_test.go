@@ -8,7 +8,7 @@ import (
 func TestWorldDocs(t *testing.T) {
 	doc := func(room string) []byte {
 		return []byte(`{"format":"weakpixel.world","version":0,"defaultRoom":"` + room + `","tileSize":{"x":8,"y":8},
-		"layers":[],"tilesets":[],"rooms":[{"id":"` + room + `","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[]}]}`)
+		"layers":[],"tilesets":[],"rooms":[{"id":"` + room + `","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":[]}]}`)
 	}
 	var c worldDocs
 	a, err := c.decode("a.world.json", doc("one"))

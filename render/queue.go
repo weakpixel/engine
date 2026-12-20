@@ -90,6 +90,20 @@ func (q *Queue) dropBelowFloor() {
 	q.items = kept
 }
 
+// dropHidden removes, in place and keeping the order, the items on layers
+// that cfg hides ([LayerConfig.SetHidden]).
+func (q *Queue) dropHidden(cfg *LayerConfig) {
+	kept := q.items[:0]
+	for i := range q.items {
+		if !cfg.Hidden(q.items[i].Layer) {
+			kept = append(kept, q.items[i])
+		}
+	}
+	q.culled += len(q.items) - len(kept)
+	clear(q.items[len(kept):]) // drop the strings of the removed items
+	q.items = kept
+}
+
 // Len returns the number of queued items.
 func (q *Queue) Len() int { return len(q.items) }
 
@@ -108,13 +122,17 @@ func (q *Queue) At(i int) *Item {
 // shader and then texture, so batches stay together: Ebiten only merges
 // consecutive draws with the same source, shader and uniforms. Items that
 // compare equal keep their insertion order. Items below the layer set by
-// [Queue.SetMinLayer] are dropped first. Missing, loading and failed
+// [Queue.SetMinLayer], and items on layers cfg hides
+// ([LayerConfig.SetHidden]), are dropped first and counted as culled. Missing, loading and failed
 // sprites share the placeholder's texture, and canvas items sort before the
 // sprites of their layer (in insertion order). cfg may be nil and sprites may be
 // the zero SpriteStore (no shader or texture ordering).
 func (q *Queue) Sort(cfg *LayerConfig, sprites SpriteStore) {
 	if q.floored {
 		q.dropBelowFloor()
+	}
+	if cfg.anyHidden() {
+		q.dropHidden(cfg)
 	}
 	n := len(q.items)
 	q.order = slices.Grow(q.order[:0], n)[:n]

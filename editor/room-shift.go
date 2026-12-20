@@ -107,24 +107,20 @@ func (s *Session) loadRoomPrefabs(id string) {
 	}
 }
 
-// layerShifts returns the new placement of each map layer of room when its
-// corner moved by d: a tile layer moves its cellOrigin by whole cells and puts
-// the remainder in its offset, an image layer moves its offset.
+// layerShifts returns the new cellOrigin of the room's cells of each tile
+// layer when its corner moved by d, in layer order. The resize moved the
+// corner by whole tiles ([Session.resizedRect]), so the cells keep their
+// world position; d is rounded to whole cells against float error. Image
+// layers have no shift: a picture is placed from the room's corner.
 func (w *worldView) layerShifts(room *worldfile.Room, d gfx.Vec2) []worldedit.LayerShift {
 	var out []worldedit.LayerShift
-	for _, l := range room.MapLayers {
-		sh := worldedit.LayerShift{Layer: l.ID, CellOrigin: l.CellOrigin}
-		off := vec(l.Offset)
-		rest := d
-		if l.Kind == worldfile.KindTiles {
-			// Whole cells toward zero, so the remainder is less than a cell.
-			k := image.Pt(int(math.Trunc(float64(d.X/w.tileSize.X))), int(math.Trunc(float64(d.Y/w.tileSize.Y))))
-			sh.CellOrigin = worldfile.Point{X: sh.CellOrigin.X - k.X, Y: sh.CellOrigin.Y - k.Y}
-			rest = d.Sub(gfx.Vec2{X: float32(k.X) * w.tileSize.X, Y: float32(k.Y) * w.tileSize.Y})
+	k := image.Pt(int(math.Round(float64(d.X/w.tileSize.X))), int(math.Round(float64(d.Y/w.tileSize.Y))))
+	for _, l := range w.file.Layers {
+		c, ok := room.Layers[l.ID]
+		if l.Kind != worldfile.KindTiles || !ok {
+			continue
 		}
-		o := off.Sub(rest)
-		sh.Offset = worldfile.Vec{X: float64(o.X), Y: float64(o.Y)}
-		out = append(out, sh)
+		out = append(out, worldedit.LayerShift{Layer: l.ID, CellOrigin: worldfile.Point{X: c.CellOrigin.X - k.X, Y: c.CellOrigin.Y - k.Y}})
 	}
 	return out
 }

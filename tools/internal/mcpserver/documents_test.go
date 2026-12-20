@@ -181,11 +181,11 @@ func TestMergePatchFixture(t *testing.T) {
 func TestReadWorld(t *testing.T) {
 	dir := copyFixture(t)
 	world := `{"format":"weakpixel.world","version":0,"name":"W","defaultRoom":"hall","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"back"},{"id":"main"}],"tilesets":[],"rooms":[
-		{"id":"hall","name":"Hall","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[
+	"layers":[{"id":"back","kind":"objects"},{"id":"main","kind":"objects"}],"tilesets":[],"rooms":[
+		{"id":"hall","name":"Hall","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":[
 			{"id":"c","layer":"main","prefab":"global/prefabs/metal-crate.prefab.json","components":{}},
 			{"components":{"Transform":{"Pos":{"X":1,"Y":2}}}}]},
-		{"id":"attic","position":{"x":8,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[
+		{"id":"attic","position":{"x":8,"y":0},"size":{"x":8,"y":8},"objects":[
 			{"id":"n","layer":"back","components":{"demo.Nope":{}}}]}]}`
 	if err := os.MkdirAll(filepath.Join(dir, "assets", "w"), 0o755); err != nil {
 		t.Fatal(err)

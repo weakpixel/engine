@@ -12,7 +12,7 @@ func TestRenameLayer(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := mustWorld(t, got)
-	if ids := layerIDs(f); ids[1] != "mobs" {
+	if ids := layerIDs(f); ids[4] != "mobs" {
 		t.Fatalf("layers %v", ids)
 	}
 	if strings.Contains(string(got), `"actors"`) {
@@ -31,8 +31,8 @@ func TestRenameLayer(t *testing.T) {
 		t.Errorf("the editor block was not rewritten:\n%s", got)
 	}
 
-	// Map layers of two rooms.
-	got, err = RenameLayer(doc, "back", "floor")
+	// The content of two rooms keeps its cells under the new key.
+	got, err = RenameLayer(doc, "ground", "floor")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,8 +41,8 @@ func TestRenameLayer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.MapLayers[0].Layer != "floor" {
-			t.Errorf("room %s map layer on %q", id, r.MapLayers[0].Layer)
+		if _, old := r.Layers["ground"]; old || len(r.Layers["floor"].Tiles) == 0 {
+			t.Errorf("room %s layers %+v", id, r.Layers)
 		}
 	}
 
