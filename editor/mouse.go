@@ -23,6 +23,7 @@ const (
 	dragScale               // the one object of items scales around its position
 	dragMotion              // the end point of the TweenMotion of the one object of items
 	dragBox                 // a rubber band over empty space selects what it touches
+	dragRoomSelect          // a room is selected without moving it (world.go)
 	dragRoom                // a room of a world's overview follows the cursor (world.go)
 	dragRoomCreate          // the corner of a new room follows the cursor (room-edit.go)
 	dragRoomResize          // the grabbed edges of a room follow the cursor (room-edit.go)
@@ -151,8 +152,9 @@ func (s *Session) transformOf(id string) *gfx.Transform {
 }
 
 // press handles a left press at the logical position cur (world position
-// world): a gizmo of the single selected object, an object (selected,
-// toggled with a modifier, and dragged), or empty space (a selection box).
+// world): a gizmo of the single selected object, a room of a world's
+// overview, an object (selected, toggled with a modifier, and dragged), or
+// empty space (a selection box).
 func (s *Session) press(cur, world gfx.Vec2) {
 	ms := &s.mouse
 	if s.pressRoomCreate(world) {
@@ -166,7 +168,7 @@ func (s *Session) press(cur, world gfx.Vec2) {
 		s.beginGizmo(g, cur, world)
 		return
 	}
-	if s.pressRoom(world) {
+	if s.pressRoom(cur, world) {
 		return
 	}
 	id, ok := s.Pick(world)
@@ -267,6 +269,11 @@ func (s *Session) dragTo(cur, world gfx.Vec2) {
 	}
 	if ms.mode == dragRoom {
 		s.dragRoomTo(world)
+		return
+	}
+	if ms.mode == dragRoomSelect {
+		d := cur.Sub(ms.boxFrom)
+		ms.moved = ms.moved || math.Hypot(float64(d.X), float64(d.Y)) > boxMinSize
 		return
 	}
 	if ms.mode == dragRoomCreate {
@@ -396,7 +403,7 @@ func (s *Session) endDrag() {
 	mode, moved, narrow, room := ms.mode, ms.moved, ms.narrowTo, ms.room
 	items := slices.Clone(ms.items)
 	s.cancelDrag()
-	if mode != dragRoom || moved {
+	if (mode != dragRoom && mode != dragRoomSelect) || moved {
 		// Only two clicks in a row on a room open it.
 		s.lastRoomClick = roomClick{}
 	}
@@ -407,6 +414,10 @@ func (s *Session) endDrag() {
 		if moved {
 			s.emitRoomMove(room)
 		} else {
+			s.clickRoom(room)
+		}
+	case mode == dragRoomSelect:
+		if !moved {
 			s.clickRoom(room)
 		}
 	case mode == dragRoomCreate:

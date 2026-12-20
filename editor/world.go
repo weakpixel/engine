@@ -59,6 +59,8 @@ type worldView struct {
 	key string
 	// room is the id of the open room, "" for the overview.
 	room string
+	// selectedRoom is the room selected in the overview.
+	selectedRoom string
 	// roomTool is what the left button does in the overview (room-edit.go).
 	roomTool RoomTool
 	// file is the last applied world text, decoded: a resize reads the
@@ -328,6 +330,9 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	for _, ref := range f.Rooms {
 		w.rooms = append(w.rooms, Room{ID: ref.ID, Name: ref.Name, Position: vec(ref.Position), Size: vec(ref.Size)})
 	}
+	if !slices.ContainsFunc(w.rooms, func(r Room) bool { return r.ID == w.selectedRoom }) {
+		w.selectedRoom = ""
+	}
 	ids := make([]string, len(f.Layers))
 	for i, l := range f.Layers {
 		ids[i] = l.ID
@@ -587,28 +592,36 @@ func (s *Session) moveMap(m *roomMap, pos gfx.Vec2) {
 func (w *worldView) roomAt(p gfx.Vec2) (int, bool) {
 	for i := len(w.rooms) - 1; i >= 0; i-- {
 		r := w.rooms[i].Rect()
-		if p.X >= r.Min.X && p.X < r.Max.X && p.Y >= r.Min.Y && p.Y < r.Max.Y {
+		if p.X >= r.Min.X && p.X <= r.Max.X && p.Y >= r.Min.Y && p.Y <= r.Max.Y {
 			return i, true
 		}
 	}
 	return 0, false
 }
 
-// pressRoom starts dragging the room under the world position p in a
-// world's overview, and reports whether it did. Rooms are only dragged
-// there: the overview has no objects.
-func (s *Session) pressRoom(p gfx.Vec2) bool {
+// pressRoom selects the room under world position world, or starts dragging
+// it when it is already selected. Rooms are only selected in the overview:
+// it has no objects.
+func (s *Session) pressRoom(cur, world gfx.Vec2) bool {
 	v := s.world
 	if v == nil || v.room != "" || v.roomTool != RoomToolSelect {
 		return false
 	}
-	i, ok := v.roomAt(p)
+	i, ok := v.roomAt(world)
 	if !ok {
+		v.selectedRoom = ""
 		return false
 	}
 	ms := &s.mouse
-	ms.mode, ms.grab, ms.moved = dragRoom, p, false
-	ms.room, ms.roomStart = v.rooms[i].ID, v.rooms[i].Position
+	r := v.rooms[i]
+	if v.selectedRoom != r.ID {
+		v.selectedRoom = r.ID
+		ms.mode, ms.boxFrom, ms.moved = dragRoomSelect, cur, false
+		ms.room = r.ID
+		return true
+	}
+	ms.mode, ms.grab, ms.moved = dragRoom, world, false
+	ms.room, ms.roomStart = r.ID, r.Position
 	return true
 }
 
@@ -732,6 +745,9 @@ var worldDrawnKeys = map[string]bool{"Sprite": true, "NineSlice": true, "Label":
 // room in the room view.
 var roomColor = color.RGBA{R: 90, G: 160, B: 220, A: 220}
 
+// roomSelectedColor highlights the selected room and its resize handles.
+var roomSelectedColor = color.RGBA{R: 255, G: 220, B: 80, A: 255}
+
 // drawRooms outlines the rooms of the overview, or the open room.
 func (s *Session) drawRooms(screen ebiten.FinalScreen) {
 	if s.world == nil {
@@ -741,7 +757,13 @@ func (s *Session) drawRooms(screen ebiten.FinalScreen) {
 		if s.world.room != "" && r.ID != s.world.room {
 			continue
 		}
-		s.strokeRect(screen, s.windowRect(r.Rect()), roomColor)
+		c := roomColor
+		if s.world.room == "" && r.ID == s.world.selectedRoom {
+			c = roomSelectedColor
+			s.strokeRoomOutline(screen, s.windowRect(r.Rect()), c)
+			continue
+		}
+		s.strokeRect(screen, s.windowRect(r.Rect()), c)
 	}
 	s.drawNewRooms(screen)
 }

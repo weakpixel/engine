@@ -201,10 +201,10 @@ const (
 	edgeBottom
 )
 
-// roomHandlePx is how far from an edge, in window pixels, a press still
+// roomHandleReach is how far from an edge, in gizmo pixels, a press still
 // grabs it. On a room too small to keep a body, each side shrinks to a third
 // of the room, so the middle third still moves it.
-const roomHandlePx = 6
+const roomHandleReach = 3
 
 // RoomResize reports a finished resize drag: the shell writes the room's
 // position and size, and every shift of what the room holds. A resize
@@ -223,9 +223,9 @@ func (RoomResize) event() {}
 
 // roomEdgesAt returns the edges of room r the window position p is within
 // reach of (none when it is not near the room).
-func roomEdgesAt(wr gfx.Rect, p gfx.Vec2) roomEdges {
-	hx := min(roomHandlePx, (wr.Max.X-wr.Min.X)/3)
-	hy := min(roomHandlePx, (wr.Max.Y-wr.Min.Y)/3)
+func roomEdgesAt(wr gfx.Rect, p gfx.Vec2, reach float32) roomEdges {
+	hx := min(reach, (wr.Max.X-wr.Min.X)/3)
+	hy := min(reach, (wr.Max.Y-wr.Min.Y)/3)
 	if p.X < wr.Min.X-hx || p.X > wr.Max.X+hx || p.Y < wr.Min.Y-hy || p.Y > wr.Max.Y+hy {
 		return 0
 	}
@@ -245,24 +245,27 @@ func roomEdgesAt(wr gfx.Rect, p gfx.Vec2) roomEdges {
 	return e
 }
 
-// roomHandleAt returns the room of the overview whose edge or corner the
-// window position p is on, front-most first, and the edges. ok is false for
-// none, and in a room view or with another tool.
+// roomHandleAt returns the selected room whose edge or corner the window
+// position p is on, and the edges. ok is false when no selected-room handle
+// is under the pointer, in a room view, or with another tool.
 func (s *Session) roomHandleAt(p gfx.Vec2) (i int, e roomEdges, ok bool) {
 	v := s.world
 	if v == nil || v.room != "" || v.roomTool != RoomToolSelect {
 		return 0, 0, false
 	}
 	for i := len(v.rooms) - 1; i >= 0; i-- {
-		if e := roomEdgesAt(s.windowRect(v.rooms[i].Rect()), p); e != 0 {
-			return i, e, true
+		if v.rooms[i].ID == v.selectedRoom {
+			if e := roomEdgesAt(s.windowRect(v.rooms[i].Rect()), p, roomHandleReach*s.gizmoPx()); e != 0 {
+				return i, e, true
+			}
 		}
 	}
 	return 0, 0, false
 }
 
 // pressRoomResize starts a resize drag when the press at logical position
-// cur is on an edge or corner of a room, and reports whether it did.
+// cur is on an edge or corner handle of the selected room, and reports
+// whether it did.
 func (s *Session) pressRoomResize(cur, world gfx.Vec2) bool {
 	i, e, ok := s.roomHandleAt(s.e.LogicalToWindow(cur))
 	if !ok {
@@ -389,44 +392,49 @@ func (s *Session) roomCursor() ebiten.CursorShapeType {
 	return ebiten.CursorShapeDefault
 }
 
-// roomHandleSize is the side, in window pixels, of the squares drawn on the
+// roomHandleSize is the side, in gizmo pixels, of the squares drawn on the
 // handles of a room.
-const roomHandleSize = 5
+const roomHandleSize = 6
+
+const roomOutlineWidth = 1.5
+
+func (s *Session) strokeRoomOutline(screen ebiten.FinalScreen, r gfx.Rect, c color.RGBA) {
+	w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
+	width := roomOutlineWidth * s.gizmoPx()
+	s.fillRect(screen, r.Min.X, r.Min.Y, w, width, c)
+	s.fillRect(screen, r.Min.X, r.Max.Y-width, w, width, c)
+	s.fillRect(screen, r.Min.X, r.Min.Y, width, h, c)
+	s.fillRect(screen, r.Max.X-width, r.Min.Y, width, h, c)
+}
 
 // drawRoomHandles draws squares on the corners and edge midpoints of the
-// room whose handle the cursor is over, or of the room being resized, and
-// outlines the room being resized in the warning color while it overlaps
-// another.
+// selected room, and outlines it in the warning color while a resize
+// overlaps another room.
 func (s *Session) drawRoomHandles(screen ebiten.FinalScreen) {
 	v := s.world
 	ms := &s.mouse
-	id := ""
-	switch {
-	case ms.mode == dragRoomResize:
-		id = ms.room
-	case ms.mode == dragNone:
-		if i, _, ok := s.roomHandleAt(s.e.LogicalToWindow(ms.pos)); ok {
-			id = v.rooms[i].ID
-		}
+	if v.roomTool != RoomToolSelect {
+		return
 	}
-	i := slices.IndexFunc(v.rooms, func(r Room) bool { return r.ID == id })
+	i := slices.IndexFunc(v.rooms, func(r Room) bool { return r.ID == v.selectedRoom })
 	if i < 0 {
 		return
 	}
 	r := v.rooms[i]
 	wr := s.windowRect(r.Rect())
-	c := roomColor
+	c := roomSelectedColor
 	if ms.mode == dragRoomResize && v.overlapsRoom(r.Rect(), r.ID) {
 		c = roomWarnColor
-		s.strokeRect(screen, wr, c)
+		s.strokeRoomOutline(screen, wr, c)
 	}
 	mid := gfx.Vec2{X: (wr.Min.X + wr.Max.X) / 2, Y: (wr.Min.Y + wr.Max.Y) / 2}
+	size := roomHandleSize * s.gizmoPx()
 	for _, x := range []float32{wr.Min.X, mid.X, wr.Max.X} {
 		for _, y := range []float32{wr.Min.Y, mid.Y, wr.Max.Y} {
 			if x == mid.X && y == mid.Y {
 				continue
 			}
-			s.fillRect(screen, x-roomHandleSize/2, y-roomHandleSize/2, roomHandleSize, roomHandleSize, c)
+			s.fillRect(screen, x-size/2, y-size/2, size, size, c)
 		}
 	}
 }
