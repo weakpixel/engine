@@ -84,8 +84,8 @@ type worldView struct {
 	// prevLayers is the map of the text before (nil after an open), so that
 	// apply places an object again whose record changed layer.
 	layers, prevLayers map[string]string
-	// maps are the spawned room maps by room id: every room in the
-	// overview, the open room in the room view.
+	// maps are the spawned room maps by room id: every room, in the
+	// overview and in the room view (where the neighbors draw dimmed).
 	maps map[string]*roomMap
 	// layerSig is the layer list of the text the maps were last synced with
 	// (ids, order, ySort, effects): a change spawns every map again, since
@@ -487,8 +487,9 @@ func sameTable(a, b worldmap.LayerTable) bool {
 	return true
 }
 
-// syncMaps makes the spawned room maps match f: the rooms of the overview
-// or the open room. A room whose JSON did not change is left alone, one
+// syncMaps makes the spawned room maps match f: every room, so that the
+// room view shows the open room's neighbors too (drawRooms dims them). A
+// room whose JSON did not change is left alone, one
 // whose shape (anything but its tiles) changed is spawned again, and one
 // whose tiles changed reloads in place through SetWorldData.
 func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
@@ -499,9 +500,6 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 	layersChanged := string(sig) != w.layerSig
 	want := map[string]bool{}
 	for _, ref := range f.Rooms {
-		if w.room != "" && ref.ID != w.room {
-			continue
-		}
 		want[ref.ID] = true
 		m := w.maps[ref.ID]
 		if m != nil && !layersChanged && bytes.Equal(m.raw, ref.Raw) {
@@ -748,24 +746,51 @@ var roomColor = color.RGBA{R: 90, G: 160, B: 220, A: 220}
 // roomSelectedColor highlights the selected room and its resize handles.
 var roomSelectedColor = color.RGBA{R: 255, G: 220, B: 80, A: 255}
 
-// drawRooms outlines the rooms of the overview, or the open room.
+// neighborDim darkens the rooms around the open room in the room view, so
+// that the open room stands out while its surroundings stay readable.
+var neighborDim = color.RGBA{A: 150}
+
+// openRoomBorder is the width, in gizmo pixels, of the border drawn just
+// outside the open room in the room view.
+const openRoomBorder = 2
+
+// drawRooms outlines the rooms of the overview; in the room view it dims
+// the other rooms and borders the open one.
 func (s *Session) drawRooms(screen ebiten.FinalScreen) {
 	if s.world == nil {
 		return
 	}
+	if s.world.room != "" {
+		s.drawRoomView(screen)
+		return
+	}
 	for _, r := range s.world.rooms {
-		if s.world.room != "" && r.ID != s.world.room {
-			continue
-		}
 		c := roomColor
 		if s.world.room == "" && r.ID == s.world.selectedRoom {
 			c = roomSelectedColor
-			s.strokeRoomOutline(screen, s.windowRect(r.Rect()), c)
+			s.strokeRoomOutline(screen, s.windowRect(r.Rect()), c, roomOutlineWidth)
 			continue
 		}
 		s.strokeRect(screen, s.windowRect(r.Rect()), c)
 	}
 	s.drawNewRooms(screen)
+}
+
+// drawRoomView dims every room but the open one and draws a border just
+// outside the open room, so that it does not cover the room's edge tiles.
+func (s *Session) drawRoomView(screen ebiten.FinalScreen) {
+	for _, r := range s.world.rooms {
+		if r.ID == s.world.room {
+			continue
+		}
+		wr := s.windowRect(r.Rect())
+		s.fillRect(screen, wr.Min.X, wr.Min.Y, wr.Max.X-wr.Min.X, wr.Max.Y-wr.Min.Y, neighborDim)
+	}
+	for _, r := range s.world.rooms {
+		if r.ID == s.world.room {
+			s.strokeRoomOutline(screen, s.windowRect(r.Rect()).Grow(openRoomBorder*s.gizmoPx()), roomColor, openRoomBorder)
+		}
+	}
 }
 
 // worldBounds is what Frame fits without objects: every room in the

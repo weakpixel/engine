@@ -396,11 +396,15 @@ func (s *Session) roomCursor() ebiten.CursorShapeType {
 // handles of a room.
 const roomHandleSize = 6
 
+// roomOutlineWidth is the width, in gizmo pixels, of a selected room's
+// outline.
 const roomOutlineWidth = 1.5
 
-func (s *Session) strokeRoomOutline(screen ebiten.FinalScreen, r gfx.Rect, c color.RGBA) {
+// strokeRoomOutline outlines the window-pixel rectangle r inside r, width
+// gizmo pixels wide.
+func (s *Session) strokeRoomOutline(screen ebiten.FinalScreen, r gfx.Rect, c color.RGBA, width float32) {
 	w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
-	width := roomOutlineWidth * s.gizmoPx()
+	width *= s.gizmoPx()
 	s.fillRect(screen, r.Min.X, r.Min.Y, w, width, c)
 	s.fillRect(screen, r.Min.X, r.Max.Y-width, w, width, c)
 	s.fillRect(screen, r.Min.X, r.Min.Y, width, h, c)
@@ -425,7 +429,7 @@ func (s *Session) drawRoomHandles(screen ebiten.FinalScreen) {
 	c := roomSelectedColor
 	if ms.mode == dragRoomResize && v.overlapsRoom(r.Rect(), r.ID) {
 		c = roomWarnColor
-		s.strokeRoomOutline(screen, wr, c)
+		s.strokeRoomOutline(screen, wr, c, roomOutlineWidth)
 	}
 	mid := gfx.Vec2{X: (wr.Min.X + wr.Max.X) / 2, Y: (wr.Min.Y + wr.Max.Y) / 2}
 	size := roomHandleSize * s.gizmoPx()

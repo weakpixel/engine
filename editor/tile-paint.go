@@ -189,20 +189,119 @@ func (s *Session) handlePaint(m *input.MouseFrame, world gfx.Vec2) {
 		p.active, p.cells, p.order, p.waiting = true, map[image.Point]worldfile.Tile{}, nil, false
 	}
 	c := s.world.cellAt(l, world)
-	t := worldfile.Tile{Empty: true}
-	if p.brush.Tool == PaintTiles {
-		t = worldfile.Tile{Set: p.brush.Set, ID: p.brush.Tile, Flip: p.brush.Flip}
-		if s.shift {
-			t.Flip ^= worldfile.FlipHorizontal
-		}
-		if s.alt {
-			t.Flip ^= worldfile.FlipVertical
-		}
+	if !s.world.cellInRoom(l, c) {
+		// The neighbors around the open room are shown, not edited.
+		return
 	}
+	t := s.brushTile()
 	if _, seen := p.cells[c]; !seen {
 		p.order = append(p.order, c)
 	}
 	p.cells[c] = t
+}
+
+// brushTile is the value a cell painted now gets: the brush's tile with its
+// flips plus the held Shift (horizontal) and Alt (vertical), or an empty
+// cell for the eraser.
+func (s *Session) brushTile() worldfile.Tile {
+	b := s.paint.brush
+	if b.Tool != PaintTiles {
+		return worldfile.Tile{Empty: true}
+	}
+	t := worldfile.Tile{Set: b.Set, ID: b.Tile, Flip: b.Flip}
+	if s.shift {
+		t.Flip ^= worldfile.FlipHorizontal
+	}
+	if s.alt {
+		t.Flip ^= worldfile.FlipVertical
+	}
+	return t
+}
+
+// BrushFlip reports that the session changed the paint brush's flips by
+// itself, from a flip key in the viewport ([Session.SetBrush] emits
+// nothing): the shell shows Flip as the brush's flips and sends them with
+// its next brush.
+type BrushFlip struct {
+	Flip worldfile.Flip
+}
+
+func (BrushFlip) event() {}
+
+// The flip keys of a paint brush in the room view. Ctrl or Meta held leaves
+// them to the host (copy, cut and paste).
+const (
+	keyFlipH  = input.KeyX // flips the brush's tile horizontally
+	keyFlipV  = input.KeyV // flips it vertically
+	keyRotate = input.KeyC // turns it 90° clockwise
+)
+
+// handleFlipKeys flips or turns the paint brush's tile for a flip key
+// pressed this tick (keys is this tick's keyboard, prev the last's) and
+// reports the new flips as a [BrushFlip].
+func (s *Session) handleFlipKeys(keys, prev *input.KeySet) {
+	if !s.painting() || s.paint.brush.Tool != PaintTiles || s.ctrl {
+		return
+	}
+	pressed := func(k input.Key) bool { return keys.Has(k) && !prev.Has(k) }
+	f := s.paint.brush.Flip
+	if pressed(keyFlipH) {
+		f ^= worldfile.FlipHorizontal
+	}
+	if pressed(keyFlipV) {
+		f ^= worldfile.FlipVertical
+	}
+	if pressed(keyRotate) {
+		f = rotateFlip(f)
+	}
+	if f == s.paint.brush.Flip {
+		return
+	}
+	s.paint.brush.Flip = f
+	s.emit(BrushFlip{Flip: f})
+}
+
+// rotateFlip returns the flips that draw a tile drawn with f turned 90°
+// clockwise. A tile's flips are the matrix V·H·D (diagonal first, as the
+// map draws them), a signed permutation; turning it clockwise on screen (y
+// down) is H·D, the map (x, y) → (-y, x). The product is read back as
+// flips: with no swap of the axes it is diag(sx, sy) (no diagonal flip),
+// with one it is diag(sx, sy)·D = [0 sx; sy 0].
+func rotateFlip(f worldfile.Flip) worldfile.Flip {
+	sx, sy := float32(1), float32(1)
+	if f&worldfile.FlipHorizontal != 0 {
+		sx = -1
+	}
+	if f&worldfile.FlipVertical != 0 {
+		sy = -1
+	}
+	// m = diag(sx, sy) · (D when diagonal), rows [a b; c d].
+	a, b, c, d := sx, float32(0), float32(0), sy
+	if f&worldfile.FlipDiagonal != 0 {
+		a, b, c, d = 0, sx, sy, 0
+	}
+	// r = [0 -1; 1 0] · m.
+	a, b, c, d = -c, -d, a, b
+	var out worldfile.Flip
+	if b == 0 {
+		// diag(a, d)
+		if a < 0 {
+			out |= worldfile.FlipHorizontal
+		}
+		if d < 0 {
+			out |= worldfile.FlipVertical
+		}
+		return out
+	}
+	// [0 b; c 0] = diag(b, c)·D
+	out |= worldfile.FlipDiagonal
+	if b < 0 {
+		out |= worldfile.FlipHorizontal
+	}
+	if c < 0 {
+		out |= worldfile.FlipVertical
+	}
+	return out
 }
 
 // cellAt returns the cell of layer l under the world position p: cells are
@@ -211,6 +310,26 @@ func (w *worldView) cellAt(l *worldfile.Layer, p gfx.Vec2) image.Point {
 	local := p.Sub(w.pos).Sub(vec(l.Offset))
 	return image.Pt(int(math.Floor(float64(local.X/w.tileSize.X))), int(math.Floor(float64(local.Y/w.tileSize.Y))))
 }
+
+// cellInRoom reports whether cell c of layer l belongs to the open room:
+// its center lies inside the room's rectangle. A cell over a neighbor room
+// (drawn dimmed around it) is not painted.
+func (w *worldView) cellInRoom(l *worldfile.Layer, c image.Point) bool {
+	i := slices.IndexFunc(w.rooms, func(r Room) bool { return r.ID == w.room })
+	if i < 0 {
+		return false
+	}
+	r, cr := w.rooms[i].Rect(), w.cellRect(l, c)
+	p := cr.Min.Add(cr.Max).Mul(0.5)
+	return p.X >= r.Min.X && p.X < r.Max.X && p.Y >= r.Min.Y && p.Y < r.Max.Y
+}
+
+// SetPointerInView tells the session whether the pointer is over the view:
+// a host whose input device keeps reporting the last cursor position after
+// the pointer left (a browser) calls it, so that the brush's preview under
+// the cursor goes away. It is true at the start. It is safe to call from
+// any goroutine.
+func (s *Session) SetPointerInView(in bool) { s.pointerOut.Store(!in) }
 
 // cellRect is the world rectangle of cell c of layer l.
 func (w *worldView) cellRect(l *worldfile.Layer, c image.Point) gfx.Rect {
@@ -342,11 +461,6 @@ func (s *Session) drawPaint(screen ebiten.FinalScreen) {
 	if !ok {
 		return
 	}
-	h, ok := s.openRoomMap()
-	var m *tilemap.Map
-	if ok {
-		m = s.e.Stores().Maps().Get(h)
-	}
 	for _, c := range p.order {
 		t := p.cells[c]
 		r := s.windowRect(s.world.cellRect(l, c))
@@ -354,30 +468,78 @@ func (s *Session) drawPaint(screen ebiten.FinalScreen) {
 			s.fillRect(screen, r.Min.X, r.Min.Y, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y, eraseColor)
 			continue
 		}
-		first := uint32(0)
-		if m != nil {
-			if i, ok := s.world.tilesetIndex(l.TilesetOf(t)); ok && i < len(m.Tilesets) {
-				first = m.Tilesets[i].First
-			}
+		if img := s.tileImage(l, t); img != nil {
+			s.drawTile(screen, img, r, t.Flip, 1)
 		}
-		if first == 0 {
-			continue
-		}
-		tile, ok := m.Tile(first + uint32(t.ID))
-		if !ok {
-			continue
-		}
-		sp := s.e.Stores().Sprites().Get(tile.Sprite)
-		if sp == nil || sp.Image == nil {
-			continue
-		}
-		s.drawTile(screen, sp.Image, r, t.Flip)
 	}
 }
 
+// tileImage returns the picture of tile t of layer l, from the open room's
+// map tile table, or nil when the map, the tileset or the tile is not
+// loaded.
+func (s *Session) tileImage(l *worldfile.Layer, t worldfile.Tile) *ebiten.Image {
+	h, ok := s.openRoomMap()
+	if !ok {
+		return nil
+	}
+	m := s.e.Stores().Maps().Get(h)
+	if m == nil {
+		return nil
+	}
+	i, ok := s.world.tilesetIndex(l.TilesetOf(t))
+	if !ok || i >= len(m.Tilesets) || m.Tilesets[i].First == 0 {
+		return nil
+	}
+	tile, ok := m.Tile(m.Tilesets[i].First + uint32(t.ID))
+	if !ok {
+		return nil
+	}
+	sp := s.e.Stores().Sprites().Get(tile.Sprite)
+	if sp == nil {
+		return nil
+	}
+	return sp.Image
+}
+
+// hoverAlpha is the opacity of the brush's tile under the cursor: solid
+// enough to judge it against its neighbors, see-through enough to show what
+// it replaces.
+const hoverAlpha = 0.75
+
+// hoverColor outlines the cell under the cursor of a brush.
+var hoverColor = color.RGBA{R: 255, G: 255, B: 255, A: 200}
+
+// drawBrushHover shows what a click would paint: the brush's tile, with
+// its flips and the held Shift and Alt, over the cell under the cursor (a
+// tint for the eraser), outlined. Nothing shows while Space pans, while the
+// pointer is outside the view, or over a cell outside the open room.
+func (s *Session) drawBrushHover(screen ebiten.FinalScreen) {
+	if !s.painting() || s.space || s.pointerOut.Load() {
+		return
+	}
+	l, _, ok := s.world.tileLayer(s.paint.brush.Layer)
+	if !ok {
+		return
+	}
+	world := s.e.Camera().ScreenToWorld(s.mouse.pos, s.screenSize())
+	c := s.world.cellAt(l, world)
+	if !s.world.cellInRoom(l, c) {
+		return
+	}
+	r := s.windowRect(s.world.cellRect(l, c))
+	t := s.brushTile()
+	if t.Empty {
+		s.fillRect(screen, r.Min.X, r.Min.Y, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y, eraseColor)
+	} else if img := s.tileImage(l, t); img != nil {
+		s.drawTile(screen, img, r, t.Flip, hoverAlpha)
+	}
+	s.strokeRect(screen, r, hoverColor)
+}
+
 // drawTile draws img into the window rectangle r with the cell's flips
-// (diagonal first, then horizontal and vertical, as the map draws them).
-func (s *Session) drawTile(screen ebiten.FinalScreen, img *ebiten.Image, r gfx.Rect, f worldfile.Flip) {
+// (diagonal first, then horizontal and vertical, as the map draws them),
+// at opacity alpha.
+func (s *Session) drawTile(screen ebiten.FinalScreen, img *ebiten.Image, r gfx.Rect, f worldfile.Flip, alpha float32) {
 	b := img.Bounds()
 	w, h := float64(b.Dx()), float64(b.Dy())
 	var op ebiten.DrawImageOptions
@@ -402,6 +564,7 @@ func (s *Session) drawTile(screen ebiten.FinalScreen, img *ebiten.Image, r gfx.R
 	op.GeoM.Scale(sx, sy)
 	op.GeoM.Scale(float64(r.Max.X-r.Min.X)/w, float64(r.Max.Y-r.Min.Y)/h)
 	op.GeoM.Translate(float64(r.Min.X+r.Max.X)/2, float64(r.Min.Y+r.Max.Y)/2)
+	op.ColorScale.ScaleAlpha(alpha)
 	screen.DrawImage(img, &op)
 }
 

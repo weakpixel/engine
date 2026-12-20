@@ -5,7 +5,7 @@
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
 // choose, camera, mapLayers, rooms, layers, roomMove, roomOpen, roomCreate,
-// roomResize, roomTool, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
+// roomResize, roomTool, brushFlip, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // mapLayerHidden, worldLayerHidden, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -50,7 +50,7 @@ const (
 	// CapWorldRooms: the build opens native worlds (*.world.json, the
 	// overview, and a room with "#<room>"), sends "rooms", "layers",
 	// "roomMove", "roomOpen", "roomCreate", "roomResize", "roomTool",
-	// "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
+	// "brushFlip", "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
 	// "room" on "edit", "create" and "field" in a world.
 	CapWorldRooms = "world.rooms"
 	// CapWorldLayerHidden: the host may send "worldLayerHidden", and
@@ -397,6 +397,14 @@ type roomOpenMsg struct {
 type roomToolMsg struct {
 	Type string `json:"type"` // "roomTool"
 	Tool string `json:"tool"`
+}
+
+// brushFlipMsg is editor.BrushFlip: a flip key in the viewport changed the
+// tile brush's flips; the host shows them and sends them with its next
+// "settings.brush". Flip is in the order horizontal, vertical, diagonal.
+type brushFlipMsg struct {
+	Type string   `json:"type"` // "brushFlip"
+	Flip []string `json:"flip"`
 }
 
 // roomCreateMsg is editor.RoomCreate: the host appends a room with this id,

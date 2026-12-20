@@ -271,6 +271,21 @@ func (b *Bridge) settings(m inbound) {
 	}
 }
 
+// flipNames are the names of the flips in f, as "settings.brush" takes
+// them, in the order horizontal, vertical, diagonal.
+func flipNames(f worldfile.Flip) []string {
+	out := []string{}
+	for _, n := range []struct {
+		flip worldfile.Flip
+		name string
+	}{{worldfile.FlipHorizontal, "horizontal"}, {worldfile.FlipVertical, "vertical"}, {worldfile.FlipDiagonal, "diagonal"}} {
+		if f&n.flip != 0 {
+			out = append(out, n.name)
+		}
+	}
+	return out
+}
+
 // setBrush sets the tile brush; a bad tool, flip, layer or tile answers an
 // error and keeps the brush.
 func (b *Bridge) setBrush(p brushSetting) {
@@ -568,6 +583,8 @@ func (b *Bridge) event(ev editor.Event) {
 		b.send(msg)
 	case editor.RoomToolChange:
 		b.send(roomToolMsg{Type: "roomTool", Tool: ev.Tool.String()})
+	case editor.BrushFlip:
+		b.send(brushFlipMsg{Type: "brushFlip", Flip: flipNames(ev.Flip)})
 	case editor.Tiles:
 		cells := make([][2]any, len(ev.Cells))
 		for i, c := range ev.Cells {

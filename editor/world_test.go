@@ -144,12 +144,13 @@ func TestWorldOverview(t *testing.T) {
 	}
 }
 
-// TestWorldRoomView: a room fragment opens that room alone, its objects in
-// world coordinates and in their bands.
+// TestWorldRoomView: a room fragment opens that room's objects, in world
+// coordinates and in their bands; every room's map spawns, so the
+// neighbors show (dimmed) around it.
 func TestWorldRoomView(t *testing.T) {
 	text := worldText(startAt, "[0]", worldObject("hero", "actors", 10, 0, 2), worldObject("rock", "back", 0, 8, 0))
 	f := worldFixture(t, "w.world.json#start", text)
-	if f.s.OpenRoom() != "start" || len(f.s.world.maps) != 1 || f.s.world.maps["start"] == nil {
+	if f.s.OpenRoom() != "start" || len(f.s.world.maps) != 2 || f.s.world.maps["start"] == nil {
 		t.Fatalf("OpenRoom %q, maps %v", f.s.OpenRoom(), f.s.world.maps)
 	}
 	if p := f.pos("hero"); p != (gfx.Vec2{X: -54, Y: 32}) {
@@ -241,7 +242,7 @@ func TestWorldOpenAt(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.settleRooms()
-	if f.s.OpenRoom() != "loft" || len(f.s.world.maps) != 1 || f.s.IDs()[0] != "lamp" {
+	if f.s.OpenRoom() != "loft" || len(f.s.world.maps) != 2 || f.s.IDs()[0] != "lamp" {
 		t.Fatalf("room %q, maps %d, ids %v", f.s.OpenRoom(), len(f.s.world.maps), f.s.IDs())
 	}
 	if err := f.s.OpenAt("w.world.json#nope", []byte(text)); err == nil || !strings.Contains(err.Error(), `unknown room "nope"`) {
