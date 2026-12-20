@@ -119,7 +119,8 @@ type paintState struct {
 // SetBrush sets the brush of the room view. [PaintOff] always works; a
 // paint or erase brush is an error outside a room view, for a layer that is
 // not a tile layer of the world, a set that is not one of its tilesets, or a
-// negative tile. A stroke in progress is dropped.
+// negative tile. A paint or erase brush is also refused while an objects
+// layer is selected. A stroke in progress is dropped.
 func (s *Session) SetBrush(b Brush) error {
 	if b.Tool > PaintErase {
 		return fmt.Errorf("editor: unknown paint tool %d", uint8(b.Tool))
@@ -128,6 +129,9 @@ func (s *Session) SetBrush(b Brush) error {
 		v := s.world
 		if v == nil || v.room == "" {
 			return fmt.Errorf("editor: SetBrush: no room is open")
+		}
+		if band := s.Band(); band != "" {
+			return fmt.Errorf("editor: SetBrush: objects layer %q is selected", band)
 		}
 		l, _, ok := v.tileLayer(b.Layer)
 		if !ok {

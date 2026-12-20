@@ -241,11 +241,14 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		ecfg.Stage = &editor.Stage{}
 		cfg.Background = prefabBackground
 		cfg.CameraRig = camera.Rig{}
-		// The stage fills the window like the tool pages do: with
-		// IntegerScale the logical screen is the window itself at scale 1,
-		// so no letterbox bars show whatever the game's own resolution is.
+	}
+	if stage == StagePrefab || stage == StageWorld {
+		// These editor stages use the whole view, whatever the game's
+		// configured resolution. IntegerScale makes the logical screen the
+		// window itself at scale 1, with no letterbox bars.
 		cfg.Width, cfg.Height, cfg.IntegerScale = fillWindow, fillWindow, true
-	} else if stage == StageLevel && !g.NoBackdrop {
+	}
+	if stage == StageLevel && !g.NoBackdrop {
 		ecfg.OnOpen = b.open
 	}
 	var (

@@ -417,6 +417,7 @@ func (w *worldView) grid(band string) Grid {
 
 // SetBand makes the objects layer id the current band of a world: new
 // objects go into it, and a drag snaps to its grid (editor.layerGrids).
+// Selecting an objects layer turns tile painting off.
 // "" clears it: a drag then snaps to the grid of the grabbed object's
 // band, and new objects go to editor.defaultLayer. A layer the open world
 // does not have as an objects layer is an error, and so is a session
@@ -435,6 +436,11 @@ func (s *Session) SetBand(id string) error {
 		}
 	}
 	s.band = id
+	if id != "" && s.paint.brush.Tool != PaintOff {
+		b := s.paint.brush
+		b.Tool = PaintOff
+		s.paint = paintState{brush: b}
+	}
 	return nil
 }
 
