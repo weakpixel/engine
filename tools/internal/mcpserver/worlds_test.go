@@ -190,3 +190,86 @@ func TestWorldLayerTools(t *testing.T) {
 		t.Error("a refused edit changed the file")
 	}
 }
+
+// TestWorldRoomTools: the room, map layer, tileset and editor tools write
+// through worldedit, and a refused request writes nothing.
+func TestWorldRoomTools(t *testing.T) {
+	_, read, call, fail := worldServer(t)
+	const path = `"path":"w/w.world.json"`
+	decode := func() *worldfile.File {
+		t.Helper()
+		f, err := worldfile.Decode([]byte(read()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+
+	call("set_room_name", `{`+path+`,"room":"attic","name":"Attic"}`)
+	if r, _ := decode().RoomRef("attic"); r.Name != "Attic" {
+		t.Errorf("name %q", r.Name)
+	}
+	call("duplicate_room", `{`+path+`,"room":"attic","newId":"loft","x":16,"y":0}`)
+	if r, ok := decode().RoomRef("loft"); !ok || r.Position.X != 16 || r.Name != "Attic" {
+		t.Errorf("duplicate: %+v", r)
+	}
+	call("set_default_room", `{`+path+`,"room":"loft"}`)
+	call("rename_room", `{`+path+`,"room":"loft","newId":"roof"}`)
+	if f := decode(); f.DefaultRoom != "roof" {
+		t.Errorf("default room %q after the rename", f.DefaultRoom)
+	}
+	out := call("delete_room", `{`+path+`,"room":"roof"}`)
+	if d, ok := out["danglingExits"].([]any); !ok || len(d) != 0 {
+		t.Errorf("danglingExits %v", out["danglingExits"])
+	}
+	if f := decode(); len(f.Rooms) != 2 || f.DefaultRoom != "hall" {
+		t.Errorf("after delete: %d rooms, default %q", len(f.Rooms), f.DefaultRoom)
+	}
+
+	call("add_tileset", `{`+path+`,"id":"t","source":"tiles/t.tsj"}`)
+	call("add_map_layer", `{`+path+`,"room":"hall","layer":{"kind":"tiles","id":"ground","layer":"back","tileset":"t"}}`)
+	call("add_map_layer", `{`+path+`,"room":"hall","layer":{"kind":"image","id":"sky","layer":"back","image":"sky.png"},"index":0}`)
+	call("move_map_layer", `{`+path+`,"room":"hall","id":"sky","index":1}`)
+	call("rename_map_layer", `{`+path+`,"room":"hall","id":"ground","newId":"floor"}`)
+	call("set_map_layer", `{`+path+`,"room":"hall","id":"floor","fields":{"opacity":0.5,"collisionLayer":"solid"}}`)
+	call("rename_tileset", `{`+path+`,"id":"t","newId":"terrain"}`)
+	_, r, err := worldfile.DecodeRoom([]byte(read()), "hall")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.MapLayers) != 2 || r.MapLayers[0].ID != "floor" || r.MapLayers[1].ID != "sky" ||
+		r.MapLayers[0].OpacityOr1() != 0.5 || r.MapLayers[0].CollisionLayer != "solid" || r.MapLayers[0].Tileset != "terrain" {
+		t.Errorf("hall map layers %+v", r.MapLayers)
+	}
+	call("set_map_layer", `{`+path+`,"room":"hall","id":"floor","fields":{"opacity":null}}`)
+	if strings.Contains(read(), "opacity") {
+		t.Error("a null field is still written")
+	}
+
+	call("set_world_editor", `{`+path+`,"worldGrid":{"cellSize":{"x":8,"y":8}},"defaultLayer":"back","layerGrids":{"main":{"cellSize":{"x":4,"y":4}}}}`)
+	e, err := worldfile.DecodeEditor(decode().Editor)
+	if err != nil || e.WorldGrid == nil || e.DefaultLayer != "back" || e.LayerGrids["main"].CellSize.X != 4 {
+		t.Errorf("editor %+v, %v", e, err)
+	}
+	call("set_world_editor", `{`+path+`,"worldGrid":null,"defaultLayer":"","layerGrids":{"main":null}}`)
+	if strings.Contains(read(), `"editor"`) {
+		t.Errorf("an empty editor block is still written: %s", read())
+	}
+
+	before := read()
+	mustContain(t, fail("remove_tileset", `{`+path+`,"id":"terrain"}`), "hall/floor")
+	mustContain(t, fail("delete_map_layer", `{`+path+`,"room":"hall","id":"nope"}`), "no map layer")
+	mustContain(t, fail("set_map_layer", `{`+path+`,"room":"hall","id":"floor","fields":{"tiles":[]}}`), "not changed by set_map_layer")
+	mustContain(t, fail("add_map_layer", `{`+path+`,"room":"hall"}`), `missing required "layer"`)
+	mustContain(t, fail("rename_room", `{`+path+`,"room":"hall","newId":"attic"}`), "already has a room")
+	mustContain(t, fail("set_world_editor", `{`+path+`,"worldGrid":{"cellSize":{"x":0,"y":8}}}`), "must be positive")
+	mustContain(t, fail("set_world_editor", `{`+path+`}`), "at least one")
+	if read() != before {
+		t.Error("a refused edit changed the file")
+	}
+	call("delete_map_layer", `{`+path+`,"room":"hall","id":"floor"}`)
+	call("remove_tileset", `{`+path+`,"id":"terrain"}`)
+	if f := decode(); len(f.Tilesets) != 0 {
+		t.Errorf("tilesets %+v", f.Tilesets)
+	}
+}

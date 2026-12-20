@@ -226,6 +226,16 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `MoveRoom`, `CreateRoom`, `ResizeRoom` | Write a room's position, add an empty room, set a room's rectangle with the `LayerShift`s and `ObjectEdit`s that keep its content in place |
 | `SetTiles`, `ResizeTileLayer` | Write painted cells of a tile layer, or replace its `cellOrigin`, size and `tiles` |
 | `SetObjectComponent`, `SetObjectField`, `AddObject` | Write one component (an override `{}` drops its entry), an asset field, or append an object record |
+| `RoomText(doc, room)`, `EditRoom(doc, room, f)` | Read a room's JSON as written, or run `f` on it and splice its result back. A room has its own `objects`, so a host runs its level edits on it unchanged; `f` may not change the room's `id` |
+| `CreateMapLayer(doc, room, layer, index)` | Insert a map layer with only the fields that are set. A tile layer without `width`, `height` and `tiles` is empty and grows as it is painted |
+| `DeleteMapLayer`, `RenameMapLayer`, `MoveMapLayer` | Delete a room's map layer, change its id (ids are per room), or move it in the room's list |
+| `SetMapLayer(doc, room, layer)` | Set every field but the id, the kind and the tile data (`cellOrigin`, `width`, `height`, `tiles`); only changed fields are written, and a zero value removes one |
+| `AddTileset`, `RemoveTileset`, `RenameTileset` | Add a tileset (`id`, `source`), remove one no tile layer uses (the error names each `room/layer` that does), or rename one and every tile layer's `tileset` |
+| `RenameRoom(doc, id, newID)` | Rename a room and rewrite `defaultRoom` and the `Target` of every `RoomExit` of this world (`World` empty) that goes to it |
+| `DeleteRoom(doc, id)` | Delete a room; the last room is refused, and `defaultRoom` moves to the first room left. Returns the `ExitRef`s of exits in other rooms that still go to it, and leaves them |
+| `DuplicateRoom(doc, id, newID, pos)` | Append a copy of a room at `pos`, as written; object and map layer ids stay |
+| `SetRoomName`, `SetDefaultRoom` | Set or remove (`""`) a room's `name`; make a room the `defaultRoom` |
+| `SetWorldGrid`, `SetLayerGrid`, `SetDefaultLayer` | Set or remove (`nil`, `""`) `editor.worldGrid`, an `editor.layerGrids` entry, `editor.defaultLayer`. A grid needs positive sides and a layer must exist; a block left empty is removed |
 
 `DeleteLayer` deletes what is drawn in the layer: in every room its objects and its map layers, with every object that is attached to a removed object through its `Parent` (whatever its layer, because a `Parent` naming a missing object stops the room from loading).
 It also removes `editor.defaultLayer` when it names the layer, and its `editor.layerGrids` entry. Data-only map layers (no `layer`) stay.
@@ -235,6 +245,9 @@ It also removes `editor.defaultLayer` when it names the layer, and its `editor.l
 text, removed, err := worldedit.DeleteLayer(text, "clouds")
 text, err = worldedit.RenameLayer(text, "actors", "mobs")
 ```
+
+`worldfile.New(name, tileSize)` returns the text of a new world: one layer `main`, no tilesets, and the default room `start` of 20 by 12 tiles at the origin.
+`worldfile.DecodeEditor(f.Editor)` reads the `editor` block as a `worldfile.Editor` (`WorldGrid`, `DefaultLayer`, `LayerGrids` of `worldfile.Grid`), the shape the editor and `worldedit` share.
 
 The editor's game sends the room, tile and object edits of the viewport as messages, and `editor/bridge/hostedit` applies each to the text with one of these functions ([editor.md](editor.md#worlds)). Why some edits are messages and others direct text edits is in [editor-edits.md](../../design/editor-edits.md).
 

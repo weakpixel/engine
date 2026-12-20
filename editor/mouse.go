@@ -396,12 +396,18 @@ func (s *Session) endDrag() {
 	mode, moved, narrow, room := ms.mode, ms.moved, ms.narrowTo, ms.room
 	items := slices.Clone(ms.items)
 	s.cancelDrag()
+	if mode != dragRoom || moved {
+		// Only two clicks in a row on a room open it.
+		s.lastRoomClick = roomClick{}
+	}
 	switch {
 	case mode == dragBox:
 		s.finishBox()
 	case mode == dragRoom:
 		if moved {
 			s.emitRoomMove(room)
+		} else {
+			s.clickRoom(room)
 		}
 	case mode == dragRoomCreate:
 		s.finishRoomCreate()

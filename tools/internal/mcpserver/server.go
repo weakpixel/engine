@@ -76,6 +76,7 @@ func build(opts Options) (*mcp.Server, *Project, *tools, error) {
 	s.Add(t.editTools()...)
 	s.Add(t.objectEditTools()...)
 	s.Add(t.layerTools()...)
+	s.Add(t.roomTools()...)
 	s.Add(t.assetEditTools()...)
 	s.Add(t.gameTools()...)
 	s.Add(t.liveTools()...)

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/weakpixel/ecs"
@@ -1097,4 +1098,81 @@ func TestWorldLayerEdits(t *testing.T) {
 			t.Errorf("selection %v", got)
 		}
 	})
+}
+
+// clickWorld presses and releases the left button at the world position p.
+func (f *fixture) clickWorld(p gfx.Vec2) {
+	f.t.Helper()
+	at := f.e.Camera().WorldToScreen(p, image.Pt(screenW, screenH))
+	f.mouse(at.X, at.Y, input.MouseLeft)
+	f.update()
+	f.mouse(at.X, at.Y)
+	f.update()
+}
+
+// TestRoomOpen: two clicks on a room of the overview within DoubleClick
+// report one RoomOpen; a slow second click, a drag between, a click on
+// another room and the New Room tool do not.
+func TestRoomOpen(t *testing.T) {
+	in := gfx.Vec2{X: -40, Y: 48} // inside start
+	cases := []struct {
+		name  string
+		steps func(f *fixture, clock *time.Time)
+		want  int
+	}{
+		{"double click", func(f *fixture, clock *time.Time) {
+			f.clickWorld(in)
+			*clock = clock.Add(DoubleClick)
+			f.clickWorld(in)
+		}, 1},
+		{"triple click opens once", func(f *fixture, clock *time.Time) {
+			f.clickWorld(in)
+			f.clickWorld(in)
+			f.clickWorld(in)
+		}, 1},
+		{"slow", func(f *fixture, clock *time.Time) {
+			f.clickWorld(in)
+			*clock = clock.Add(DoubleClick + time.Millisecond)
+			f.clickWorld(in)
+		}, 0},
+		{"drag between", func(f *fixture, clock *time.Time) {
+			f.clickWorld(in)
+			f.dragWorld(in, in.Add(gfx.Vec2{X: 16}))
+			f.clickWorld(in.Add(gfx.Vec2{X: 16}))
+		}, 0},
+		{"new room tool", func(f *fixture, clock *time.Time) {
+			if err := f.s.SetRoomTool(RoomToolCreate); err != nil {
+				f.t.Fatal(err)
+			}
+			f.clickWorld(in)
+			f.clickWorld(in)
+		}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
+			f.update()
+			f.unzoom()
+			clock := time.Unix(100, 0)
+			f.s.now = func() time.Time { return clock }
+			tc.steps(f, &clock)
+			got := eventsOf[RoomOpen](f)
+			if len(got) != tc.want {
+				t.Fatalf("RoomOpen events %v, want %d", got, tc.want)
+			}
+			if tc.want == 1 && got[0] != (RoomOpen{Room: "start"}) {
+				t.Errorf("RoomOpen = %+v", got[0])
+			}
+		})
+	}
+
+	// A room view has no rooms to click.
+	room := worldFixture(t, "w.world.json#start", worldText(startAt, "[0]"))
+	room.update()
+	room.unzoom()
+	room.clickWorld(in)
+	room.clickWorld(in)
+	if got := eventsOf[RoomOpen](room); len(got) != 0 {
+		t.Errorf("a room view reported %v", got)
+	}
 }

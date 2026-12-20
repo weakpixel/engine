@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -128,6 +129,27 @@ type RoomMove struct {
 }
 
 func (RoomMove) event() {}
+
+// RoomOpen is a double click on the room Room in a world's overview with
+// the Select room tool: the host opens the room view, the path
+// "<world>#<Room>". The session changes nothing itself, since the host owns
+// the path and its tabs.
+type RoomOpen struct {
+	Room string
+}
+
+func (RoomOpen) event() {}
+
+// DoubleClick is the longest time from the first click on a room of the
+// overview to the second for the two to open it ([RoomOpen]).
+const DoubleClick = 400 * time.Millisecond
+
+// roomClick is the last click (a press and release without a drag) on a
+// room of the overview.
+type roomClick struct {
+	room string
+	at   time.Time
+}
 
 // InWorld reports whether the session edits a native world (its path is a
 // *.world.json, with or without a room).
@@ -317,20 +339,10 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	}
 }
 
-// editorBlock is the document's "editor" block (worlds.md): data only
-// editors read.
-type editorBlock struct {
-	WorldGrid    *gridJSON           `json:"worldGrid"`
-	DefaultLayer string              `json:"defaultLayer"`
-	LayerGrids   map[string]gridJSON `json:"layerGrids"`
+// gridOf converts a grid of the document's editor block.
+func gridOf(g worldfile.Grid) Grid {
+	return Grid{CellSize: vec(g.CellSize), Origin: vec(g.Origin)}
 }
-
-type gridJSON struct {
-	CellSize worldfile.Vec `json:"cellSize"`
-	Origin   worldfile.Vec `json:"origin"`
-}
-
-func (g gridJSON) grid() Grid { return Grid{CellSize: vec(g.CellSize), Origin: vec(g.Origin)} }
 
 // readEditor takes the grids and the default layer of the editor block.
 // A block that does not decode, a grid whose cell is not positive and a
@@ -341,13 +353,13 @@ func (w *worldView) readEditor(raw json.RawMessage) {
 	if len(raw) == 0 {
 		return
 	}
-	var b editorBlock
-	if err := json.Unmarshal(raw, &b); err != nil {
-		w.warn(fmt.Errorf("world: editor: %w", err))
+	b, err := worldfile.DecodeEditor(raw)
+	if err != nil {
+		w.warn(fmt.Errorf("world: %w", err))
 		return
 	}
 	if b.WorldGrid != nil {
-		if g := b.WorldGrid.grid(); g.Valid() {
+		if g := gridOf(*b.WorldGrid); g.Valid() {
 			w.worldGrid = g
 		} else {
 			w.warn(fmt.Errorf("world: editor.worldGrid: cellSize %v is not positive", g.CellSize))
@@ -358,10 +370,10 @@ func (w *worldView) readEditor(raw json.RawMessage) {
 	} else if b.DefaultLayer != "" {
 		w.warn(fmt.Errorf("world: editor.defaultLayer: unknown layer %q", b.DefaultLayer))
 	}
-	for id, gj := range b.LayerGrids {
+	for id, lg := range b.LayerGrids {
 		if _, ok := w.table.Index(id); !ok {
 			w.warn(fmt.Errorf("world: editor.layerGrids[%s]: unknown layer", id))
-		} else if g := gj.grid(); g.Valid() {
+		} else if g := gridOf(lg); g.Valid() {
 			w.layerGrids[id] = g
 		} else {
 			w.warn(fmt.Errorf("world: editor.layerGrids[%s]: cellSize %v is not positive", id, g.CellSize))
@@ -601,6 +613,18 @@ func (s *Session) dragRoomTo(p gfx.Vec2) {
 	v.rooms[i].Position = pos
 	s.moveMap(m, pos)
 	ms.moved = ms.moved || pos != ms.roomStart
+}
+
+// clickRoom takes a click on the room id of the overview: a second click on
+// it within [DoubleClick] of the first reports a [RoomOpen].
+func (s *Session) clickRoom(id string) {
+	now := s.now()
+	if last := s.lastRoomClick; last.room == id && now.Sub(last.at) <= DoubleClick {
+		s.lastRoomClick = roomClick{}
+		s.emit(RoomOpen{Room: id})
+		return
+	}
+	s.lastRoomClick = roomClick{room: id, at: now}
 }
 
 // emitRoomMove reports the dragged room's position as a RoomMove.

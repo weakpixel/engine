@@ -546,6 +546,8 @@ func (b *Bridge) event(ev editor.Event) {
 		b.send(mapLayersMsg{Type: "mapLayers", Layers: layers})
 	case editor.RoomMove:
 		b.send(roomMoveMsg{Type: "roomMove", Room: ev.Room, X: ev.X, Y: ev.Y})
+	case editor.RoomOpen:
+		b.send(roomOpenMsg{Type: "roomOpen", Room: ev.Room})
 	case editor.RoomCreate:
 		b.send(roomCreateMsg{Type: "roomCreate", Room: ev.Room, Position: vec{ev.Position.X, ev.Position.Y}, Size: vec{ev.Size.X, ev.Size.Y}})
 	case editor.RoomResize:

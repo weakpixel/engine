@@ -168,3 +168,28 @@ func TestRoomExtractNoAllocs(t *testing.T) {
 		t.Fatal("nothing queued")
 	}
 }
+
+// TestRoomEmptyTileLayer loads and spawns a tile layer with no cells, as
+// worldedit.CreateMapLayer writes a new one before its first paint stroke.
+func TestRoomEmptyTileLayer(t *testing.T) {
+	world := `{"format":"weakpixel.world","version":0,"defaultRoom":"start","tileSize":{"x":8,"y":8},
+	"layers":[{"id":"main"}],
+	"tilesets":[{"id":"t","source":"t.tsj"}],
+	"rooms":[{"id":"start","position":{"x":0,"y":0},"size":{"x":32,"y":24},"mapLayers":[
+		{"kind":"tiles","id":"new","layer":"main","tileset":"t"}
+	],"objects":[]}]}`
+	srv := newServer(t, roomFiles(t, world))
+	h, err := LoadMapSync(srv.Global(), "w/forest.world.json#start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := MapStoreOf(srv).Get(h)
+	if len(m.Layers) != 1 || m.Layers[0].W != 0 || m.Layers[0].H != 0 || len(m.Layers[0].Cells) != 0 {
+		t.Fatalf("layers = %+v, want one empty tile layer", m.Layers)
+	}
+	e := newXEnvFS(t, roomFiles(t, world), image16, 1)
+	es := e.spawn("w/forest.world.json#start", SpawnOptions{LayerFor: func(*Map, *Layer, int) (int16, bool) { return 0, true }})
+	if len(es) != 1 {
+		t.Fatalf("spawned %d entities, want 1 for the empty layer", len(es))
+	}
+}
