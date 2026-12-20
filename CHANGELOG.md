@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.10](https://github.com/weakpixel/engine/compare/v0.0.9...v0.0.10) (2026-12-20)
+
+
+### Features
+
+* Improve world editor ([53f60fd](https://github.com/weakpixel/engine/commit/53f60fdd573d1e46480c02b1426f07481c1f74d9))
+* Improve world editor ([#96](https://github.com/weakpixel/engine/issues/96)) ([53f60fd](https://github.com/weakpixel/engine/commit/53f60fdd573d1e46480c02b1426f07481c1f74d9))
+
 ## [0.0.9](https://github.com/weakpixel/engine/compare/v0.0.8...v0.0.9) (2026-12-20)
 
 
