@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.9](https://github.com/weakpixel/engine/compare/v0.0.8...v0.0.9) (2026-12-20)
+
+
+### Features
+
+* **worldmap:** layers are defined once on the world ([#94](https://github.com/weakpixel/engine/issues/94)) ([ecefa42](https://github.com/weakpixel/engine/commit/ecefa4223e53f5479df56b04837fca6ccce702ca))
+
 ## [0.0.8](https://github.com/weakpixel/engine/compare/v0.0.7...v0.0.8) (2026-12-20)
 
 
