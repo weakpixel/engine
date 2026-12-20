@@ -2,6 +2,7 @@ package render
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/weakpixel/engine/gfx"
@@ -93,5 +94,60 @@ func TestQueueMinLayer(t *testing.T) {
 	q.Sort(nil, SpriteStore{})
 	if q.Len() != 5 {
 		t.Fatalf("floor removed: Len = %d, want 5", q.Len())
+	}
+}
+
+// TestQueueHiddenLayers: Sort drops the items of a layer any owner hides,
+// counts them as culled, and one owner's show never undoes another's hide.
+func TestQueueHiddenLayers(t *testing.T) {
+	var q Queue
+	var cfg LayerConfig
+	push := func() {
+		q.Reset()
+		for _, l := range []int16{-5, 0, 100, 150, 200} {
+			q.Push(Item{Kind: KindRect, Layer: l})
+		}
+	}
+	layers := func() (got []int16) {
+		for i := range q.Len() {
+			got = append(got, q.At(i).Layer)
+		}
+		return got
+	}
+	tests := []struct {
+		name string
+		set  func()
+		want []int16
+	}{
+		{"none", func() {}, []int16{-5, 0, 100, 150, 200}},
+		{"game hides 100", func() { cfg.SetHidden(100, HideGame, true) }, []int16{-5, 0, 150, 200}},
+		{"editor hides 100 too", func() { cfg.SetHidden(100, HideEditor, true) }, []int16{-5, 0, 150, 200}},
+		{"game shows 100, editor still hides it", func() { cfg.SetHidden(100, HideGame, false) }, []int16{-5, 0, 150, 200}},
+		{"editor hides 150 twice", func() { cfg.SetHidden(150, HideEditor, true); cfg.SetHidden(150, HideEditor, true) }, []int16{-5, 0, 200}},
+		{"editor shows both", func() { cfg.SetHidden(100, HideEditor, false); cfg.SetHidden(150, HideEditor, false) }, []int16{-5, 0, 100, 150, 200}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.set()
+			push()
+			q.Sort(&cfg, SpriteStore{})
+			if got := layers(); !slices.Equal(got, tc.want) || q.Culled() != 5-len(tc.want) {
+				t.Errorf("layers %v culled %d, want %v", got, q.Culled(), tc.want)
+			}
+		})
+	}
+	if cfg.nHidden != 0 || cfg.Hidden(100) || cfg.HiddenBy(150, HideEditor) {
+		t.Errorf("hidden left: %d", cfg.nHidden)
+	}
+	cfg.SetHidden(100, HideGame, true)
+	push()
+	if n := testing.AllocsPerRun(50, func() {
+		q.Reset()
+		for _, l := range []int16{-5, 0, 100, 150, 200} {
+			q.Push(Item{Kind: KindRect, Layer: l})
+		}
+		q.Sort(&cfg, SpriteStore{})
+	}); n != 0 {
+		t.Errorf("Sort with hidden layers: %v allocs, want 0", n)
 	}
 }

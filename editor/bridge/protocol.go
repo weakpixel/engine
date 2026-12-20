@@ -7,7 +7,7 @@
 // choose, camera, mapLayers, rooms, layers, roomMove, roomOpen, roomCreate,
 // roomResize, roomTool, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
-// mapLayerHidden, screenshot, inspect, status, input, scriptParams.
+// mapLayerHidden, worldLayerHidden, screenshot, inspect, status, input, scriptParams.
 package bridge
 
 import (
@@ -53,11 +53,14 @@ const (
 	// "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
 	// "room" on "edit", "create" and "field" in a world.
 	CapWorldRooms = "world.rooms"
+	// CapWorldLayerHidden: the host may send "worldLayerHidden", and
+	// "layers" carries "visible" and "hidden".
+	CapWorldLayerHidden = "world.layer-hidden"
 )
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldRooms}
+var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldLayerHidden, CapWorldRooms}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) a dropped file
 // of that type fills; longer suffixes are checked first. It is sent in
@@ -105,6 +108,9 @@ type inbound struct {
 	// path) and Hidden.
 	Map    string `json:"map"`
 	Hidden bool   `json:"hidden"`
+	// worldLayerHidden: Layer (the world layer's id) and Hidden. The
+	// editor hides the layer in its view only; the world file is unchanged.
+	Layer string `json:"layer"`
 	// open: Path is the file's asset key (relative to the asset root).
 	// drop: the file (relative to the asset root), where it landed in
 	// window (device) pixels on the canvas, and the chosen Option (a
@@ -364,6 +370,10 @@ type layerInfo struct {
 	Tilesets []string `json:"tilesets"`
 	YSort    bool     `json:"ySort"`
 	Effect   bool     `json:"effect"`
+	// Visible is the world file's "visible"; Hidden the editor's own
+	// toggle ("worldLayerHidden").
+	Visible bool `json:"visible"`
+	Hidden  bool `json:"hidden"`
 }
 
 // roomMoveMsg is editor.RoomMove: the host writes rooms[Room].position.

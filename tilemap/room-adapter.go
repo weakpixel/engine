@@ -109,7 +109,9 @@ func (l mapLoader) roomLayer(ctx *asset.FinishContext, dec roomMapFile, sets []s
 		Opacity:  float32(src.OpacityOr1()),
 		Tint:     gfx.RGBA(tint.R, tint.G, tint.B, tint.A),
 		Parallax: gfx.Vec2{X: float32(par.X), Y: float32(par.Y)},
-		Visible:  src.IsVisible(),
+		// The world layer's visible hides its whole band when the world
+		// installs (worldmap.Install), so that game code can show it again.
+		Visible:  true,
 		Params:   src.ShaderParams,
 		DataOnly: src.DataOnly,
 	}

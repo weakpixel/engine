@@ -186,6 +186,10 @@ type WorldLayer struct {
 	// YSort and Effect say whether the layer's band is Y-sorted and has a
 	// group effect.
 	YSort, Effect bool
+	// Visible is the world file's "visible": whether the game draws the
+	// layer. Hidden is the editor's own toggle
+	// ([Session.SetWorldLayerHidden]).
+	Visible, Hidden bool
 }
 
 // WorldLayerList returns the draw layers of the open world, back to front,
@@ -194,7 +198,11 @@ func (s *Session) WorldLayerList() []WorldLayer {
 	if s.world == nil {
 		return nil
 	}
-	return append([]WorldLayer(nil), s.world.layerInfos...)
+	out := append([]WorldLayer(nil), s.world.layerInfos...)
+	for i := range out {
+		out[i].Hidden = s.worldHidden.ids[out[i].ID]
+	}
+	return out
 }
 
 // DocumentPos converts the world position p into the position a new
@@ -244,6 +252,7 @@ func (s *Session) openWorld(key, room string, text []byte) error {
 	s.world = &worldView{key: key, room: room, maps: map[string]*roomMap{}}
 	s.e.SetWorldData(key, text)
 	s.world.update(f, r)
+	s.syncWorldHidden()
 	if err := s.world.syncMaps(s, f, text); err != nil {
 		s.closeLevel()
 		return err
@@ -281,6 +290,7 @@ func (s *Session) applyWorld(text []byte) error {
 	s.e.SetWorldData(w.key, text)
 	prevPos, prevTable, prevLayers := w.pos, w.table, w.layers
 	w.update(f, r)
+	s.syncWorldHidden()
 	if err := w.syncMaps(s, f, text); err != nil {
 		return err
 	}
@@ -326,7 +336,7 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	w.readEditor(f.Editor)
 	w.layerInfos = w.layerInfos[:0]
 	for _, l := range f.Layers {
-		w.layerInfos = append(w.layerInfos, WorldLayer{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: l.Tilesets, YSort: l.YSort, Effect: l.Effect != nil})
+		w.layerInfos = append(w.layerInfos, WorldLayer{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: l.Tilesets, YSort: l.YSort, Effect: l.Effect != nil, Visible: l.IsVisible()})
 	}
 	if r == nil {
 		return

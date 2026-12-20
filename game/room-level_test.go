@@ -225,6 +225,34 @@ func TestLoadRoomSharesWorld(t *testing.T) {
 	}
 }
 
+// TestWorldLayerVisible: game code hides and shows a layer's band; the
+// next room of the same world keeps it, and unloading the world shows it.
+func TestWorldLayerVisible(t *testing.T) {
+	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
+	mustPanic(t, `game: SetWorldLayerVisible: unknown layer "actors"`, func() { e.SetWorldLayerVisible("actors", false) })
+	start := mustLoadRoom(t, e, "w.world.json", "start")
+	if !e.WorldLayerVisible("actors") || e.Layers().Hidden(150) {
+		t.Fatal("actors starts hidden")
+	}
+	e.SetWorldLayerVisible("actors", false)
+	if e.WorldLayerVisible("actors") || !e.Layers().Hidden(100) || !e.Layers().Hidden(199) || e.Layers().Hidden(200) {
+		t.Fatal("hiding actors did not hide exactly its band")
+	}
+	mustPanic(t, `game: SetWorldLayerVisible: unknown layer "nope"`, func() { e.SetWorldLayerVisible("nope", true) })
+	loft := mustLoadRoom(t, e, "w.world.json", "loft")
+	if e.WorldLayerVisible("actors") {
+		t.Error("the next room of the world showed actors again")
+	}
+	e.UnloadLevel(start)
+	e.UnloadLevel(loft)
+	if err := e.Update(); err != nil {
+		t.Fatal(err)
+	}
+	if e.Layers().Hidden(150) {
+		t.Error("the band stayed hidden after the world went")
+	}
+}
+
 // TestLoadRoomSwapsWorlds checks that a room of another world replaces the
 // installed world's Y-sort and effect groups.
 func TestLoadRoomSwapsWorlds(t *testing.T) {

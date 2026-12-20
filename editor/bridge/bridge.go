@@ -164,6 +164,12 @@ func (b *Bridge) handle(raw []byte) {
 		if err := b.SetMapLayerHidden(m.Map, m.Path, m.Hidden); err != nil {
 			b.sendError(err)
 		}
+	case "worldLayerHidden":
+		if err := b.SetWorldLayerHidden(m.Layer, m.Hidden); err != nil {
+			b.sendError(err)
+			break
+		}
+		b.sendWorld()
 	case "drop":
 		b.drop(m)
 	case "create":
@@ -483,7 +489,7 @@ func (b *Bridge) sendWorld() {
 	layers := b.WorldLayerList()
 	li := make([]layerInfo, len(layers))
 	for i, l := range layers {
-		li[i] = layerInfo{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: nonNil(l.Tilesets), YSort: l.YSort, Effect: l.Effect}
+		li[i] = layerInfo{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: nonNil(l.Tilesets), YSort: l.YSort, Effect: l.Effect, Visible: l.Visible, Hidden: l.Hidden}
 	}
 	b.send(layersMsg{Type: "layers", Layers: li})
 }

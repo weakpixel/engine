@@ -14,6 +14,7 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -465,5 +466,52 @@ func TestWorldTileUndo(t *testing.T) {
 	gametest.StepUntil(t, f.e, 60, "the undone cell", func() bool { return cell() == before })
 	if a := f.host.take("applied"); len(a) != 3 || a[2]["error"] != "" {
 		t.Errorf("applied %v", a)
+	}
+}
+
+// TestWorldLayerHidden: "worldLayerHidden" hides a layer's band in the
+// editor's view only, the "layers" list reports it, it lasts across rooms
+// of the same world and ends with another file; an unknown layer is an
+// error.
+func TestWorldLayerHidden(t *testing.T) {
+	f := worldFixture(t, "w.world.json")
+	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`)))
+	f.host.take("layers")
+	backBand := int16(1 * 100)
+	hidden := func(layer int16) bool { return f.e.Layers().HiddenBy(layer, render.HideEditor) }
+
+	f.recv(`{"type":"worldLayerHidden","layer":"back","hidden":true}`)
+	if !hidden(backBand) || !hidden(backBand+99) || hidden(0) || hidden(200) {
+		t.Fatal("back's band is not the only hidden one")
+	}
+	if f.e.Layers().HiddenBy(backBand, render.HideGame) {
+		t.Fatal("the editor toggle set the game's flag")
+	}
+	layers := f.host.take("layers")
+	if len(layers) != 1 || layers[0]["layers"].([]any)[1].(map[string]any)["hidden"] != true {
+		t.Fatalf("layers %v", layers)
+	}
+
+	f.recv(textMsg("open", "w.world.json#start", bridgeWorld(`{"x":0,"y":0}`)))
+	if !hidden(backBand) {
+		t.Fatal("opening a room of the same world showed the layer")
+	}
+
+	f.recv(`{"type":"worldLayerHidden","layer":"nope","hidden":true}`)
+	if e := f.host.take("error"); len(e) != 1 || !strings.Contains(e[0]["message"].(string), `the world has no layer "nope"`) {
+		t.Fatalf("error %v", e)
+	}
+
+	f.recv(`{"type":"worldLayerHidden","layer":"back","hidden":false}`)
+	if hidden(backBand) {
+		t.Fatal("back stayed hidden")
+	}
+	f.recv(`{"type":"worldLayerHidden","layer":"back","hidden":true}`)
+	f.recv(textMsg("open", "test.level.json", `{"objects":[]}`))
+	if a := f.host.take("applied"); len(a) == 0 || a[len(a)-1]["error"] != "" {
+		t.Fatalf("applied %v", a)
+	}
+	if hidden(backBand) {
+		t.Fatal("another file kept the editor's hidden layer")
 	}
 }

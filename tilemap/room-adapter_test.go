@@ -78,7 +78,9 @@ func TestRoomMap(t *testing.T) {
 		sky.Tint != gfx.RGBA(255, 0, 0, 128) || sky.Opacity != 1 || !sky.Visible || sky.DataOnly {
 		t.Errorf("sky = %+v", sky)
 	}
-	if walls.DataOnly != true || walls.Visible || walls.Origin.X != -1 || walls.Origin.Y != 2 || walls.W != 2 {
+	// The world layer's "visible": false hides its band at Install, not the
+	// map layer, so game code can show it again.
+	if walls.DataOnly != true || !walls.Visible || walls.Origin.X != -1 || walls.Origin.Y != 2 || walls.W != 2 {
 		t.Errorf("walls = %+v", walls)
 	}
 

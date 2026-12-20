@@ -92,7 +92,9 @@ func init() {
 		bind.Func{Name: "room.GoToWith", Fn: script_room_GoToWith, Params: []bind.Type{bind.String, bind.String, bind.String, bind.Float, bind.Float}, Results: []bind.Type{bind.Bool}},
 		bind.Func{Name: "room.GoToWorld", Fn: script_room_GoToWorld, Params: []bind.Type{bind.String, bind.String, bind.String}, Results: []bind.Type{bind.Bool}},
 		bind.Func{Name: "room.JustEntered", Fn: script_room_JustEntered, Results: []bind.Type{bind.Bool}},
+		bind.Func{Name: "room.LayerVisible", Fn: script_room_LayerVisible, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Bool}},
 		bind.Func{Name: "room.Room", Fn: script_room_Room, Results: []bind.Type{bind.String}},
+		bind.Func{Name: "room.SetLayerVisible", Fn: script_room_SetLayerVisible, Params: []bind.Type{bind.String, bind.Bool}},
 		bind.Func{Name: "room.World", Fn: script_room_World, Results: []bind.Type{bind.String}},
 		bind.Func{Name: "scene.Name", Fn: script_scene_Name, Results: []bind.Type{bind.String}},
 		bind.Func{Name: "scene.Pop", Fn: script_scene_Pop},
@@ -1566,6 +1568,25 @@ func script_room_JustEntered(c *goscript.Call) error {
 	return nil
 }
 
+// script_room_LayerVisible is the script glue of roomLayerVisible, room.LayerVisible in scripts.
+func script_room_LayerVisible(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.LayerVisible", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	r0 := roomLayerVisible(p0, p1)
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
 // script_room_Room is the script glue of roomRoom, room.Room in scripts.
 func script_room_Room(c *goscript.Call) error {
 	a, err := bind.Begin(c, "room.Room", 0, false)
@@ -1581,6 +1602,30 @@ func script_room_Room(c *goscript.Call) error {
 		return a.Err(err)
 	}
 	a.Return(goscript.String(string(r0)))
+	return nil
+}
+
+// script_room_SetLayerVisible is the script glue of roomSetLayerVisible, room.SetLayerVisible in scripts.
+func script_room_SetLayerVisible(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.SetLayerVisible", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Bool(1)
+	if err != nil {
+		return err
+	}
+	if err := roomSetLayerVisible(p0, p1, p2); err != nil {
+		return a.Err(err)
+	}
 	return nil
 }
 

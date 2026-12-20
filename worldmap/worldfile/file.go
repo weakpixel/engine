@@ -68,13 +68,17 @@ type Layer struct {
 	// YSort sorts the band's sprites by Y. Objects layers only.
 	YSort bool `json:"ySort,omitempty"`
 
-	// Draw options of tile and image layers, as in tilemaps.md. Opacity,
-	// Parallax and Visible are nil when absent; read them with
-	// [Layer.OpacityOr1], [Layer.ParallaxOr1] and [Layer.IsVisible].
+	// Visible is whether the game draws the layer when a world installs;
+	// nil (absent) is true. Any kind; read it with [Layer.IsVisible]. Game
+	// code can change it at run time (game.Engine.SetWorldLayerVisible).
+	Visible *bool `json:"visible,omitempty"`
+
+	// Draw options of tile and image layers, as in tilemaps.md. Opacity
+	// and Parallax are nil when absent; read them with [Layer.OpacityOr1]
+	// and [Layer.ParallaxOr1].
 	Offset   Vec      `json:"offset,omitzero"`
 	Opacity  *float64 `json:"opacity,omitempty"`
 	Parallax *Vec     `json:"parallax,omitempty"`
-	Visible  *bool    `json:"visible,omitempty"`
 	// Tint is "#rrggbb[aa]" or "" for none; read it with [ParseColor].
 	Tint         string     `json:"tint,omitempty"`
 	Shader       string     `json:"shader,omitempty"`

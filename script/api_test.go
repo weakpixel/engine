@@ -180,6 +180,8 @@ func ready() { return prefab.Ready(prefab.Load("global/prefabs/dust.prefab.json"
 func notReady() { return prefab.Spawn("global/prefabs/missing.prefab.json") }
 func wrongArg() { sound.Play(3) }
 func wrongCount() { f := list{camera.AddTrauma}[0]; f() }
+func noWorld() { room.SetLayerVisible("fx", false) }
+func layerShown() { return room.LayerVisible("fx") }
 `)
 	check := func(fn, want string, args ...goscript.Value) {
 		t.Helper()
@@ -202,6 +204,7 @@ func wrongCount() { f := list{camera.AddTrauma}[0]; f() }
 		t.Errorf("bounds = %v", b)
 	}
 	check("volume", "0.5")
+	check("layerShown", "false")
 
 	ae.src.Frame.Keys.Set(input.KeySpace)
 	ae.src.Frame.Keys.Set(input.KeyArrowRight)
@@ -219,6 +222,7 @@ func wrongCount() { f := list{camera.AddTrauma}[0]; f() }
 		"notReady":   "prefab.Spawn: global/prefabs/missing.prefab.json",
 		"wrongArg":   "sound.Play: argument 1: want Sound or a key, got int",
 		"wrongCount": "camera.AddTrauma: want 1 arguments, got 0",
+		"noWorld":    "room.SetLayerVisible: no world is loaded",
 	} {
 		if _, err := ae.call(t, m, fn); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: error %v, want %q", fn, err, want)

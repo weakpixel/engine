@@ -107,7 +107,20 @@ Asset keys in the document (tileset sources, images, shaders, prefabs, component
 | `image` | One picture | `image` (the default picture, a sprite key), `repeatX`, `repeatY`, and the draw options |
 | `objects` | Game Objects whose `layer` names it | `ySort` |
 
-The draw options are `offset`, `opacity`, `tint`, `parallax`, `visible`, `shader` and `shaderParams`, as in [tilemaps.md](tilemaps.md#the-map-value); they apply in every room. A field of another kind is an error, and so is a layer without a kind.
+The draw options are `offset`, `opacity`, `tint`, `parallax`, `shader` and `shaderParams`, as in [tilemaps.md](tilemaps.md#the-map-value); they apply in every room. A field of another kind is an error, and so is a layer without a kind.
+
+**Visibility.** `visible` (any kind, default `true`) says whether the layer is drawn when a room loads. A hidden layer still spawns its tiles, image and objects (collision, queries and scripts see them); only drawing is off, for the whole band. Game code turns a layer on or off at run time:
+
+```go
+e.SetWorldLayerVisible("fx", false) // hide the band of the installed world's layer "fx"
+shown := e.WorldLayerVisible("fx")
+```
+
+Scripts call `room.SetLayerVisible("fx", false)` and `room.LayerVisible("fx")`. The setting lasts while the world stays installed, across its rooms, and starts again from the file when another world installs. It costs one bit per render layer and no work per entity: the renderer drops items on hidden layers when it sorts ([LayerConfig.SetHidden](rendering.md#hidden-layers)). The editor's eye is a [separate flag](editor.md) that never changes the file.
+
+| Panic | When |
+| --- | --- |
+| `game: SetWorldLayerVisible: unknown layer "<id>"` | No installed world, or a layer id it does not have |
 
 Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**. The band's base `100*i` is sublayer 0. Tile and image layers draw at their band's base; objects draw at `base + Layer` ([objects](#objects)). World content therefore uses render layers 0 to 9999. Negative render layers and those from 10000 up belong to the game (HUD, lights, menu scenes); a world never touches them.
 

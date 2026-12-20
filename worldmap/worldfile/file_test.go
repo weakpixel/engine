@@ -295,3 +295,18 @@ func TestDepPath(t *testing.T) {
 		}
 	}
 }
+
+// TestVisibleOnEveryKind: "visible" is allowed on objects layers too.
+func TestVisibleOnEveryKind(t *testing.T) {
+	doc := strings.Replace(world, `"name": "Actors", "ySort": true`, `"name": "Actors", "ySort": true, "visible": false`, 1)
+	f, err := Decode([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Validate([]byte(doc)); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.Layer("actors"); l.IsVisible() {
+		t.Error("actors is visible")
+	}
+}

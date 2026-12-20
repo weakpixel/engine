@@ -195,3 +195,48 @@ func TestInstallOverlap(t *testing.T) {
 		t.Fatal("a failed Install installed something")
 	}
 }
+
+// TestInstallVisibility: a layer with "visible": false starts hidden for
+// the game, SetVisible changes the game's flag only (an editor's stays),
+// and Uninstall shows every band again.
+func TestInstallVisibility(t *testing.T) {
+	w := loadWorld(t, strings.Replace(world, `{"id":"actors","kind":"objects","ySort":true}`, `{"id":"actors","kind":"objects","ySort":true,"visible":false}`, 1))
+	var layers render.LayerConfig
+	in, err := Install(w, &layers, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hidden := func(l int16) bool { return layers.Hidden(l) }
+	if !hidden(100) || !hidden(199) || hidden(0) || hidden(200) || in.Visible("actors") || !in.Visible("back") {
+		t.Fatal("the invisible layer's band is not hidden, or another is")
+	}
+	tests := []struct {
+		name         string
+		do           func() bool
+		back, actors bool // hidden afterwards
+		ok           bool
+	}{
+		{"show actors", func() bool { return in.SetVisible("actors", true) }, false, false, true},
+		{"hide back", func() bool { return in.SetVisible("back", false) }, true, false, true},
+		{"unknown layer", func() bool { return in.SetVisible("nope", false) }, true, false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if ok := tc.do(); ok != tc.ok || hidden(50) != tc.back || hidden(150) != tc.actors {
+				t.Errorf("ok %v, back hidden %v, actors hidden %v", ok, hidden(50), hidden(150))
+			}
+		})
+	}
+	layers.SetHidden(250, render.HideEditor, true)
+	in.SetVisible("fog", true)
+	if !hidden(250) {
+		t.Error("the game's show undid the editor's hide")
+	}
+	layers.SetHidden(250, render.HideEditor, false)
+	in.Uninstall()
+	for l := range int16(300) {
+		if hidden(l) {
+			t.Fatalf("layer %d still hidden after Uninstall", l)
+		}
+	}
+}

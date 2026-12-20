@@ -448,6 +448,30 @@ func (e *Engine) WorldLayers() worldmap.LayerTable {
 	return e.installed.in.Table()
 }
 
+// SetWorldLayerVisible shows or hides the layer id of the installed world
+// (the world of the last room that spawned) while the game runs: its whole
+// band, tiles and objects alike, by the renderer's game flag
+// (render.HideGame), which a level editor's own toggle does not touch. The
+// world file's "visible" is the start value: the state lasts while the
+// world stays installed, so the next room of the same world keeps it, and
+// another world, or a new version of this one (a hot reload), starts from
+// its file again. Cost: 100 bit writes.
+//
+// It panics with `game: SetWorldLayerVisible: unknown layer "<id>"` when
+// no world is installed or the world has no layer id.
+func (e *Engine) SetWorldLayerVisible(id string, on bool) {
+	if e.installed == nil || !e.installed.in.SetVisible(id, on) {
+		panic(fmt.Sprintf("game: SetWorldLayerVisible: unknown layer %q", id))
+	}
+}
+
+// WorldLayerVisible reports whether the game shows the layer id of the
+// installed world ([Engine.SetWorldLayerVisible]); false when no world is
+// installed or it has no layer id.
+func (e *Engine) WorldLayerVisible(id string) bool {
+	return e.installed != nil && e.installed.in.Visible(id)
+}
+
 // Room returns the world key and room id of a level loaded with
 // [Engine.LoadRoom], and "", "" for other levels. The room id is "" until
 // the world is Ready for a load of the default room.

@@ -135,10 +135,10 @@ func (f *File) checkLayer(e *errs, path string, l *Layer) {
 	only("repeatX", KindImage, l.RepeatX)
 	only("repeatY", KindImage, l.RepeatY)
 	if l.Kind == KindObjects {
-		drawn := l.Offset != (Vec{}) || l.Opacity != nil || l.Parallax != nil || l.Visible != nil ||
+		drawn := l.Offset != (Vec{}) || l.Opacity != nil || l.Parallax != nil ||
 			l.Tint != "" || l.Shader != "" || l.ShaderParams != [4]float32{}
 		if drawn {
-			e.add(path, "objects layers have no offset, opacity, parallax, visible, tint or shader")
+			e.add(path, "objects layers have no offset, opacity, parallax, tint or shader")
 		}
 		return
 	}
