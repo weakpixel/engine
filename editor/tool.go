@@ -94,6 +94,8 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 		s.shift = keys.Has(input.KeyShiftLeft) || keys.Has(input.KeyShiftRight)
 		s.mod = s.shift || keys.Has(input.KeyControlLeft) || keys.Has(input.KeyControlRight) ||
 			keys.Has(input.KeyMetaLeft) || keys.Has(input.KeyMetaRight)
+		s.handleFlipKeys(keys, &s.prevKeys)
+		s.prevKeys = *keys
 		s.handleMouse(&s.frame.Mouse)
 	}
 	cam := e.Camera()
@@ -447,6 +449,7 @@ func (s *Session) DrawFinal(e *game.Engine, screen ebiten.FinalScreen) {
 	}
 	s.drawRooms(screen)
 	s.drawPaint(screen)
+	s.drawBrushHover(screen)
 	if !s.hideColliders {
 		s.drawColliders(screen)
 	}

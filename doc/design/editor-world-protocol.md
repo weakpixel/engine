@@ -51,6 +51,7 @@ A world uses the grids of its own `editor` block instead (`Session.ActiveGrid`):
 
 The current band is `settings` `band` (the id of an objects layer, `""` for none; `Session.SetBand`), else the band of the grabbed object, so a drag of a selection across bands moves every object by the grabbed one's rounded delta.
 An unknown band, a tile or image layer, or `band` outside a world, answers `error`.
+A non-empty band turns tile painting off, and a paint or erase brush is refused while that band is selected.
 A broken `editor` block, a grid with a cell of 0 or less, or an unknown layer in it are warnings: the part is ignored and the world still opens.
 
 ## Rooms

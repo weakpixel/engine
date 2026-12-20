@@ -8,6 +8,7 @@ The API is in the guide's [editor.md](../guide/engine/editor.md#worlds); the mes
 A world opens in its own stage, `world`, chosen by the file kind `world` (`.world.json`).
 Like a level it runs `Game.Setup` and the game's systems, because rooms are played as levels.
 Unlike a level it loads no backdrop: the session spawns the rooms itself, so the host does not need to know which maps a world draws.
+The host sizes this stage to its view rather than the game's configured resolution, so the editor can use the full space without game-aspect letterboxing.
 The Tiled `.world` kind keeps its viewer and is now `filekind.TiledWorld`, so the name `world` belongs to the engine's own format.
 
 ## Two views, one path

@@ -59,6 +59,8 @@ type worldView struct {
 	key string
 	// room is the id of the open room, "" for the overview.
 	room string
+	// selectedRoom is the room selected in the overview.
+	selectedRoom string
 	// roomTool is what the left button does in the overview (room-edit.go).
 	roomTool RoomTool
 	// file is the last applied world text, decoded: a resize reads the
@@ -82,8 +84,8 @@ type worldView struct {
 	// prevLayers is the map of the text before (nil after an open), so that
 	// apply places an object again whose record changed layer.
 	layers, prevLayers map[string]string
-	// maps are the spawned room maps by room id: every room in the
-	// overview, the open room in the room view.
+	// maps are the spawned room maps by room id: every room, in the
+	// overview and in the room view (where the neighbors draw dimmed).
 	maps map[string]*roomMap
 	// layerSig is the layer list of the text the maps were last synced with
 	// (ids, order, ySort, effects): a change spawns every map again, since
@@ -328,6 +330,9 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	for _, ref := range f.Rooms {
 		w.rooms = append(w.rooms, Room{ID: ref.ID, Name: ref.Name, Position: vec(ref.Position), Size: vec(ref.Size)})
 	}
+	if !slices.ContainsFunc(w.rooms, func(r Room) bool { return r.ID == w.selectedRoom }) {
+		w.selectedRoom = ""
+	}
 	ids := make([]string, len(f.Layers))
 	for i, l := range f.Layers {
 		ids[i] = l.ID
@@ -417,6 +422,7 @@ func (w *worldView) grid(band string) Grid {
 
 // SetBand makes the objects layer id the current band of a world: new
 // objects go into it, and a drag snaps to its grid (editor.layerGrids).
+// Selecting an objects layer turns tile painting off.
 // "" clears it: a drag then snaps to the grid of the grabbed object's
 // band, and new objects go to editor.defaultLayer. A layer the open world
 // does not have as an objects layer is an error, and so is a session
@@ -435,6 +441,11 @@ func (s *Session) SetBand(id string) error {
 		}
 	}
 	s.band = id
+	if id != "" && s.paint.brush.Tool != PaintOff {
+		b := s.paint.brush
+		b.Tool = PaintOff
+		s.paint = paintState{brush: b}
+	}
 	return nil
 }
 
@@ -476,8 +487,9 @@ func sameTable(a, b worldmap.LayerTable) bool {
 	return true
 }
 
-// syncMaps makes the spawned room maps match f: the rooms of the overview
-// or the open room. A room whose JSON did not change is left alone, one
+// syncMaps makes the spawned room maps match f: every room, so that the
+// room view shows the open room's neighbors too (drawRooms dims them). A
+// room whose JSON did not change is left alone, one
 // whose shape (anything but its tiles) changed is spawned again, and one
 // whose tiles changed reloads in place through SetWorldData.
 func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
@@ -488,9 +500,6 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 	layersChanged := string(sig) != w.layerSig
 	want := map[string]bool{}
 	for _, ref := range f.Rooms {
-		if w.room != "" && ref.ID != w.room {
-			continue
-		}
 		want[ref.ID] = true
 		m := w.maps[ref.ID]
 		if m != nil && !layersChanged && bytes.Equal(m.raw, ref.Raw) {
@@ -581,28 +590,36 @@ func (s *Session) moveMap(m *roomMap, pos gfx.Vec2) {
 func (w *worldView) roomAt(p gfx.Vec2) (int, bool) {
 	for i := len(w.rooms) - 1; i >= 0; i-- {
 		r := w.rooms[i].Rect()
-		if p.X >= r.Min.X && p.X < r.Max.X && p.Y >= r.Min.Y && p.Y < r.Max.Y {
+		if p.X >= r.Min.X && p.X <= r.Max.X && p.Y >= r.Min.Y && p.Y <= r.Max.Y {
 			return i, true
 		}
 	}
 	return 0, false
 }
 
-// pressRoom starts dragging the room under the world position p in a
-// world's overview, and reports whether it did. Rooms are only dragged
-// there: the overview has no objects.
-func (s *Session) pressRoom(p gfx.Vec2) bool {
+// pressRoom selects the room under world position world, or starts dragging
+// it when it is already selected. Rooms are only selected in the overview:
+// it has no objects.
+func (s *Session) pressRoom(cur, world gfx.Vec2) bool {
 	v := s.world
 	if v == nil || v.room != "" || v.roomTool != RoomToolSelect {
 		return false
 	}
-	i, ok := v.roomAt(p)
+	i, ok := v.roomAt(world)
 	if !ok {
+		v.selectedRoom = ""
 		return false
 	}
 	ms := &s.mouse
-	ms.mode, ms.grab, ms.moved = dragRoom, p, false
-	ms.room, ms.roomStart = v.rooms[i].ID, v.rooms[i].Position
+	r := v.rooms[i]
+	if v.selectedRoom != r.ID {
+		v.selectedRoom = r.ID
+		ms.mode, ms.boxFrom, ms.moved = dragRoomSelect, cur, false
+		ms.room = r.ID
+		return true
+	}
+	ms.mode, ms.grab, ms.moved = dragRoom, world, false
+	ms.room, ms.roomStart = r.ID, r.Position
 	return true
 }
 
@@ -726,18 +743,54 @@ var worldDrawnKeys = map[string]bool{"Sprite": true, "NineSlice": true, "Label":
 // room in the room view.
 var roomColor = color.RGBA{R: 90, G: 160, B: 220, A: 220}
 
-// drawRooms outlines the rooms of the overview, or the open room.
+// roomSelectedColor highlights the selected room and its resize handles.
+var roomSelectedColor = color.RGBA{R: 255, G: 220, B: 80, A: 255}
+
+// neighborDim darkens the rooms around the open room in the room view, so
+// that the open room stands out while its surroundings stay readable.
+var neighborDim = color.RGBA{A: 150}
+
+// openRoomBorder is the width, in gizmo pixels, of the border drawn just
+// outside the open room in the room view.
+const openRoomBorder = 2
+
+// drawRooms outlines the rooms of the overview; in the room view it dims
+// the other rooms and borders the open one.
 func (s *Session) drawRooms(screen ebiten.FinalScreen) {
 	if s.world == nil {
 		return
 	}
+	if s.world.room != "" {
+		s.drawRoomView(screen)
+		return
+	}
 	for _, r := range s.world.rooms {
-		if s.world.room != "" && r.ID != s.world.room {
+		c := roomColor
+		if s.world.room == "" && r.ID == s.world.selectedRoom {
+			c = roomSelectedColor
+			s.strokeRoomOutline(screen, s.windowRect(r.Rect()), c, roomOutlineWidth)
 			continue
 		}
-		s.strokeRect(screen, s.windowRect(r.Rect()), roomColor)
+		s.strokeRect(screen, s.windowRect(r.Rect()), c)
 	}
 	s.drawNewRooms(screen)
+}
+
+// drawRoomView dims every room but the open one and draws a border just
+// outside the open room, so that it does not cover the room's edge tiles.
+func (s *Session) drawRoomView(screen ebiten.FinalScreen) {
+	for _, r := range s.world.rooms {
+		if r.ID == s.world.room {
+			continue
+		}
+		wr := s.windowRect(r.Rect())
+		s.fillRect(screen, wr.Min.X, wr.Min.Y, wr.Max.X-wr.Min.X, wr.Max.Y-wr.Min.Y, neighborDim)
+	}
+	for _, r := range s.world.rooms {
+		if r.ID == s.world.room {
+			s.strokeRoomOutline(screen, s.windowRect(r.Rect()).Grow(openRoomBorder*s.gizmoPx()), roomColor, openRoomBorder)
+		}
+	}
 }
 
 // worldBounds is what Frame fits without objects: every room in the

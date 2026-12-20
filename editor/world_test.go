@@ -144,12 +144,13 @@ func TestWorldOverview(t *testing.T) {
 	}
 }
 
-// TestWorldRoomView: a room fragment opens that room alone, its objects in
-// world coordinates and in their bands.
+// TestWorldRoomView: a room fragment opens that room's objects, in world
+// coordinates and in their bands; every room's map spawns, so the
+// neighbors show (dimmed) around it.
 func TestWorldRoomView(t *testing.T) {
 	text := worldText(startAt, "[0]", worldObject("hero", "actors", 10, 0, 2), worldObject("rock", "back", 0, 8, 0))
 	f := worldFixture(t, "w.world.json#start", text)
-	if f.s.OpenRoom() != "start" || len(f.s.world.maps) != 1 || f.s.world.maps["start"] == nil {
+	if f.s.OpenRoom() != "start" || len(f.s.world.maps) != 2 || f.s.world.maps["start"] == nil {
 		t.Fatalf("OpenRoom %q, maps %v", f.s.OpenRoom(), f.s.world.maps)
 	}
 	if p := f.pos("hero"); p != (gfx.Vec2{X: -54, Y: 32}) {
@@ -241,7 +242,7 @@ func TestWorldOpenAt(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.settleRooms()
-	if f.s.OpenRoom() != "loft" || len(f.s.world.maps) != 1 || f.s.IDs()[0] != "lamp" {
+	if f.s.OpenRoom() != "loft" || len(f.s.world.maps) != 2 || f.s.IDs()[0] != "lamp" {
 		t.Fatalf("room %q, maps %d, ids %v", f.s.OpenRoom(), len(f.s.world.maps), f.s.IDs())
 	}
 	if err := f.s.OpenAt("w.world.json#nope", []byte(text)); err == nil || !strings.Contains(err.Error(), `unknown room "nope"`) {
@@ -323,13 +324,14 @@ func TestWorldDragWritesRoomLocal(t *testing.T) {
 	}
 }
 
-// TestWorldDragRoom: in the overview a drag moves a room's map and reports
-// only its new position; the echo spawns nothing.
+// TestWorldDragRoom: selecting then dragging a room in the overview moves its
+// map and reports only its new position; the echo spawns nothing.
 func TestWorldDragRoom(t *testing.T) {
 	f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
 	f.update()
 	f.unzoom()
 	l := f.s.world.maps["start"].level
+	f.clickWorld(gfx.Vec2{X: -40, Y: 48})
 	f.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -30, Y: 38})
 	// The default snap mode is pixel, but rooms follow the grid (8 by 8 here):
 	// (-64, 32) + (10, -10) = (-54, 22) rounds to (-56, 24).
@@ -347,6 +349,74 @@ func TestWorldDragRoom(t *testing.T) {
 	if f.s.world.maps["start"].level != l || f.mapPos("start") != (gfx.Vec2{X: -56, Y: 24}) {
 		t.Error("the echo of the room move spawned the map again or moved it")
 	}
+}
+
+func TestRoomSelectBeforeMoveAndResize(t *testing.T) {
+	t.Run("click selects and exposes handles", func(t *testing.T) {
+		f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
+		f.update()
+		f.unzoom()
+
+		edge := gfx.Vec2{X: 0, Y: 48}
+		screen := f.e.Camera().WorldToScreen(edge, image.Pt(screenW, screenH))
+		window := f.e.LogicalToWindow(screen)
+		if _, _, ok := f.s.roomHandleAt(window); ok {
+			t.Fatal("an unselected room has an active resize handle")
+		}
+
+		f.clickWorld(gfx.Vec2{X: -32, Y: 48})
+		if f.s.world.selectedRoom != "start" {
+			t.Fatalf("selected room = %q, want start", f.s.world.selectedRoom)
+		}
+		if _, _, ok := f.s.roomHandleAt(window); !ok {
+			t.Error("selected room has no resize handle")
+		}
+	})
+
+	t.Run("move", func(t *testing.T) {
+		f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
+		f.update()
+		f.unzoom()
+
+		from := gfx.Vec2{X: -32, Y: 48}
+		f.dragWorld(from, from.Add(gfx.Vec2{X: 16}))
+		if f.s.world.selectedRoom != "start" || len(eventsOf[RoomMove](f)) != 0 {
+			t.Fatalf("first drag selected %q and moved rooms %v", f.s.world.selectedRoom, eventsOf[RoomMove](f))
+		}
+		if got := f.s.Rooms()[0].Position; got != (gfx.Vec2{X: -64, Y: 32}) {
+			t.Fatalf("first drag moved room to %v", got)
+		}
+
+		f.dragWorld(from, from.Add(gfx.Vec2{X: 16}))
+		if got := eventsOf[RoomMove](f); len(got) != 1 || got[0].X != -48 {
+			t.Fatalf("selected room drag reported %v", got)
+		}
+
+		f.clickWorld(gfx.Vec2{X: 200, Y: 200})
+		if f.s.world.selectedRoom != "" {
+			t.Errorf("clicking empty space left room %q selected", f.s.world.selectedRoom)
+		}
+	})
+
+	t.Run("resize", func(t *testing.T) {
+		f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
+		f.update()
+		f.unzoom()
+
+		edge := gfx.Vec2{X: -1, Y: 48}
+		f.dragWorld(edge, edge.Add(gfx.Vec2{X: 16}))
+		if f.s.world.selectedRoom != "start" || len(resizes(f)) != 0 {
+			t.Fatalf("first drag selected %q and resized rooms %v", f.s.world.selectedRoom, resizes(f))
+		}
+		if got := f.s.Rooms()[0].Size; got != (gfx.Vec2{X: 64, Y: 32}) {
+			t.Fatalf("first drag resized room to %v", got)
+		}
+
+		f.dragWorld(edge, edge.Add(gfx.Vec2{X: 16}))
+		if got := resizes(f); len(got) != 1 || got[0].Size.X != 80 {
+			t.Fatalf("selected room resize reported %v", got)
+		}
+	})
 }
 
 // withEditor puts an editor block into a world text.
@@ -370,6 +440,7 @@ func TestWorldGrids(t *testing.T) {
 	over.update()
 	over.unzoom()
 	// Rooms snap to the grid in the default pixel mode too. (-64, 32) + (20, -10) = (-44, 22) rounds to (-32, 16) on 32 by 16.
+	over.clickWorld(gfx.Vec2{X: -40, Y: 48})
 	over.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -20, Y: 38})
 	if m := eventsOf[RoomMove](over); len(m) != 1 || m[0] != (RoomMove{Room: "start", X: -32, Y: 16}) {
 		t.Errorf("moves %v", m)
@@ -410,6 +481,34 @@ func TestWorldGrids(t *testing.T) {
 	}
 }
 
+func TestObjectBandStopsTilePainting(t *testing.T) {
+	f := worldFixture(t, "w.world.json#start", worldText(startAt, "[0]"))
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.SetBand("actors"); err != nil {
+		t.Fatal(err)
+	}
+	if b := f.s.Brush(); b.Tool != PaintOff || b.Layer != "ground" {
+		t.Fatalf("brush after selecting objects layer: %+v", b)
+	}
+	f.events = nil
+	f.stroke(cell0)
+	if got := eventsOf[Tiles](f); len(got) != 0 {
+		t.Errorf("painting while an objects layer is selected: %+v", got)
+	}
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err == nil ||
+		!strings.Contains(err.Error(), `objects layer "actors" is selected`) {
+		t.Errorf("SetBrush on selected objects layer = %v", err)
+	}
+	if err := f.s.SetBand(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err != nil {
+		t.Errorf("SetBrush after clearing objects layer = %v", err)
+	}
+}
+
 // TestRoomSnapAlt: Alt rounds a room drag to whole pixels instead of the
 // grid, and Ctrl does not change what rooms snap to.
 func TestRoomSnapAlt(t *testing.T) {
@@ -425,6 +524,7 @@ func TestRoomSnapAlt(t *testing.T) {
 			f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
 			f.update()
 			f.unzoom()
+			f.clickWorld(gfx.Vec2{X: -40, Y: 48})
 			f.src.Frame.Keys.Set(tc.key)
 			f.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -30, Y: 38})
 			if m := eventsOf[RoomMove](f); len(m) != 1 || m[0] != tc.want {
@@ -667,6 +767,7 @@ func sizeFixture(t *testing.T) *fixture {
 	f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
 	f.update()
 	f.unzoom()
+	f.clickWorld(gfx.Vec2{X: -32, Y: 48})
 	return f
 }
 
@@ -683,7 +784,7 @@ func TestRoomResizeRightBottom(t *testing.T) {
 		{"right", gfx.Vec2{X: 0, Y: 48}, gfx.Vec2{X: 21, Y: 48}, gfx.Vec2{X: 88, Y: 32}},
 		{"bottom", gfx.Vec2{X: -32, Y: 64}, gfx.Vec2{X: -32, Y: 53}, gfx.Vec2{X: 64, Y: 24}},
 		{"corner", gfx.Vec2{X: 0, Y: 64}, gfx.Vec2{X: 13, Y: 73}, gfx.Vec2{X: 80, Y: 40}},
-		{"outside the corner", gfx.Vec2{X: 4, Y: 68}, gfx.Vec2{X: 17, Y: 77}, gfx.Vec2{X: 80, Y: 40}},
+		{"outside the corner", gfx.Vec2{X: 2, Y: 66}, gfx.Vec2{X: 15, Y: 75}, gfx.Vec2{X: 80, Y: 40}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := sizeFixture(t)
@@ -753,16 +854,16 @@ func TestRoomResizeHandlesVsMove(t *testing.T) {
 	if len(resizes(f)) != 0 || len(eventsOf[RoomMove](f)) != 1 {
 		t.Errorf("a drag in the body: %d resizes, %d moves", len(resizes(f)), len(eventsOf[RoomMove](f)))
 	}
-	// 5 pixels inside the right edge is within reach, 7 is not.
+	// 2 pixels inside the right edge is within reach, 4 is not.
 	g := sizeFixture(t)
-	g.dragWorld(gfx.Vec2{X: -5, Y: 48}, gfx.Vec2{X: 11, Y: 48})
+	g.dragWorld(gfx.Vec2{X: -2, Y: 48}, gfx.Vec2{X: 14, Y: 48})
 	if len(resizes(g)) != 1 {
-		t.Errorf("a press 5 inside the edge: %d resizes", len(resizes(g)))
+		t.Errorf("a press 2 inside the edge: %d resizes", len(resizes(g)))
 	}
 	h := sizeFixture(t)
-	h.dragWorld(gfx.Vec2{X: -7, Y: 48}, gfx.Vec2{X: 9, Y: 48})
+	h.dragWorld(gfx.Vec2{X: -4, Y: 48}, gfx.Vec2{X: 12, Y: 48})
 	if len(resizes(h)) != 0 || len(eventsOf[RoomMove](h)) != 1 {
-		t.Errorf("a press 7 inside the edge: %d resizes", len(resizes(h)))
+		t.Errorf("a press 4 inside the edge: %d resizes", len(resizes(h)))
 	}
 	c := createFixture(t)
 	c.dragWorld(gfx.Vec2{X: 0, Y: 48}, gfx.Vec2{X: 24, Y: 48})
@@ -807,6 +908,20 @@ func TestRoomResizeCursor(t *testing.T) {
 	}
 }
 
+func TestRoomResizeHandlesFollowGizmoScale(t *testing.T) {
+	f := sizeFixture(t)
+	wr := f.s.windowRect(f.s.world.rooms[0].Rect())
+	at := gfx.Vec2{X: wr.Max.X + 4, Y: (wr.Min.Y + wr.Max.Y) / 2}
+	if _, _, ok := f.s.roomHandleAt(at); ok {
+		t.Fatal("the room handle extends beyond its default reach")
+	}
+
+	f.s.SetGizmoScale(2)
+	if _, _, ok := f.s.roomHandleAt(at); !ok {
+		t.Error("the room handle reach did not grow with the gizmo scale")
+	}
+}
+
 // shiftFixture is an overview whose start room holds a plain object at
 // (10, 4) and one at (0, 8), a child of the first, and two instances of a
 // prefab whose root is at (30, 12): one as it is, one with a Transform
@@ -825,6 +940,7 @@ func shiftFixture(t *testing.T, mutate func(string) string) *fixture {
 	f := worldFixtureFiles(t, "w.world.json", text, map[string]string{"crate.prefab.json": doc(visual("crate", 30, 12, 1))})
 	f.update()
 	f.unzoom()
+	f.clickWorld(gfx.Vec2{X: -32, Y: 48})
 	return f
 }
 

@@ -76,6 +76,9 @@ func TestLevelStage(t *testing.T) {
 	if s.Level() == nil {
 		t.Error("the level is not open without a host page")
 	}
+	if w, h := e.Layout(960, 640); w != 320 || h != 180 {
+		t.Errorf("level stage layout %dx%d, want configured 320x180", w, h)
+	}
 	s.Play()
 	if !s.Playing() {
 		t.Error("the level stage cannot play")
@@ -129,6 +132,9 @@ func TestWorldStage(t *testing.T) {
 	defer e.Close()
 	if g.setup != 1 {
 		t.Errorf("setup %d calls, want 1", g.setup)
+	}
+	if w, h := e.Layout(960, 640); w != 960 || h != 640 {
+		t.Errorf("world stage layout %dx%d, want full view 960x640", w, h)
 	}
 }
 

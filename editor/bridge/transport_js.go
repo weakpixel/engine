@@ -3,6 +3,8 @@
 package bridge
 
 import (
+	"syscall/js"
+
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/hostlink"
 )
@@ -21,5 +23,25 @@ func ConnectHost(cfg editor.Config) (*Bridge, bool) {
 		return nil, false
 	}
 	b = New(cfg, t)
+	watchPointer(b.Session)
 	return b, true
+}
+
+// watchPointer tells s when the pointer leaves and enters the page: Ebiten
+// keeps the last cursor position after the pointer left, which would leave
+// the brush's preview hanging at the view's edge. The listeners live as
+// long as the page.
+func watchPointer(s *editor.Session) {
+	root := js.Global().Get("document").Get("documentElement")
+	if !root.Truthy() {
+		return
+	}
+	on := func(in bool) js.Func {
+		return js.FuncOf(func(js.Value, []js.Value) any {
+			s.SetPointerInView(in)
+			return nil
+		})
+	}
+	root.Call("addEventListener", "pointerleave", on(false))
+	root.Call("addEventListener", "pointerenter", on(true))
 }

@@ -122,11 +122,11 @@ func TestPaintResizes(t *testing.T) {
 			t.Errorf("tiles[%d] = %+v, want %+v", i, r.Tiles[i], want[i])
 		}
 	}
-	// A cell above and left of the layer moves its origin.
+	// A cell above and left of the room is a neighbor's: nothing is painted.
 	f.events = nil
 	f.stroke(gfx.Vec2{X: -68, Y: 28})
-	if ev := eventsOf[TileLayerResize](f); len(ev) != 1 || ev[0].CellOrigin != image.Pt(-1, -1) || ev[0].Width != 3 || ev[0].Height != 2 || ev[0].Tiles[0] != (worldfile.Tile{ID: 3}) || ev[0].Tiles[4] != (worldfile.Tile{ID: 0}) {
-		t.Fatalf("resize up-left %+v", ev)
+	if len(f.events) != 0 || len(f.s.paintedCells()) != 0 {
+		t.Fatalf("a stroke outside the room painted: events %+v, cells %v", f.events, f.s.paintedCells())
 	}
 }
 
@@ -195,4 +195,30 @@ func (w *worldView) mustTileLayer(t *testing.T, id string) *worldfile.Layer {
 		t.Fatalf("no tile layer %q", id)
 	}
 	return l
+}
+
+func TestRotateFlip(t *testing.T) {
+	const h, v, d = worldfile.FlipHorizontal, worldfile.FlipVertical, worldfile.FlipDiagonal
+	tests := []struct {
+		name     string
+		from, cw worldfile.Flip
+	}{
+		{"none", 0, d | h},
+		{"90", d | h, h | v},
+		{"180", h | v, d | v},
+		{"270", d | v, 0},
+		{"mirrored", h, d | h | v},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := rotateFlip(tt.from); got != tt.cw {
+				t.Errorf("rotateFlip(%v) = %v, want %v", tt.from, got, tt.cw)
+			}
+		})
+	}
+	for f := range worldfile.Flip(8) {
+		if got := rotateFlip(rotateFlip(rotateFlip(rotateFlip(f)))); got != f {
+			t.Errorf("four turns of %v = %v", f, got)
+		}
+	}
 }

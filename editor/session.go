@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -241,6 +242,13 @@ type Session struct {
 	pixel *ebiten.Image
 	frame input.Frame
 	devs  input.DeviceChanges
+	// pointerOut is set while the pointer is outside the view
+	// ([Session.SetPointerInView]); atomic, since a page's pointer events
+	// may arrive off the game goroutine.
+	pointerOut atomic.Bool
+	// prevKeys is the keyboard of the last edit tick, so that a key press
+	// (the brush's flip keys) acts once.
+	prevKeys input.KeySet
 	// pace picks the tick rate and the drawn frames (pace.go); nil with
 	// Config.FixedRate.
 	pace *pacer
