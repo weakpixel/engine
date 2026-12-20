@@ -168,6 +168,18 @@ func TestWorldRoomMove(t *testing.T) {
 	}
 }
 
+// TestWorldRoomOpen: a double click on a room of the overview sends
+// "roomOpen" with the room; the host opens the room view with "open".
+func TestWorldRoomOpen(t *testing.T) {
+	f := worldFixture(t, "w.world.json")
+	f.recv(textMsg("document", "", bridgeWorld(`{"x":-64,"y":32}`)))
+	f.b.event(editor.RoomOpen{Room: "start"})
+	got := f.host.take("roomOpen")
+	if len(got) != 1 || got[0]["room"] != "start" || len(got[0]) != 2 {
+		t.Fatalf("roomOpen %v, want {type, room}", got)
+	}
+}
+
 // settleWorld ticks until every room map of the world has spawned.
 func settleWorld(t *testing.T, f *fixture) {
 	t.Helper()

@@ -12,9 +12,15 @@
 //
 // There are two groups of functions:
 //
-//   - panel edits, which no editor message triggers: [CreateLayer],
-//     [RenameLayer], [MoveLayer], [SetLayer], [DeleteLayer] and
-//     [SetObjectLayer];
+//   - panel edits, which no editor message triggers: the layers
+//     ([CreateLayer], [RenameLayer], [MoveLayer], [SetLayer],
+//     [DeleteLayer], [SetObjectLayer]), a room's objects through the
+//     host's level edits ([RoomText], [EditRoom]), map layers
+//     ([CreateMapLayer], [DeleteMapLayer], [RenameMapLayer],
+//     [MoveMapLayer], [SetMapLayer]), tilesets ([AddTileset],
+//     [RemoveTileset], [RenameTileset]), rooms ([RenameRoom],
+//     [DeleteRoom], [DuplicateRoom], [SetRoomName], [SetDefaultRoom]) and
+//     the editor block ([SetWorldGrid], [SetLayerGrid], [SetDefaultLayer]);
 //   - the text side of the world messages the level editor's game sends
 //     ([MoveRoom], [CreateRoom], [ResizeRoom], [SetTiles],
 //     [ResizeTileLayer], [SetObjectComponent], [AddObject]); the editor's

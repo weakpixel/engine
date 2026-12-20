@@ -61,6 +61,15 @@ This replaced the first version, where a room drag followed the snap mode like a
 **A tool, not a modifier.**
 Creating is a room tool the host selects (`settings.roomTool`), because a drag from empty space already has a meaning for rooms of a future selection box, and a modifier would not be visible on a toolbar.
 The tool returns to select after one room, so a click on the host's button is one room, and the session tells the host (`roomTool`) so its button follows.
+
+**A double click opens a room.**
+The session reports `roomOpen` and changes nothing, because the host owns the path and its tabs.
+It counts clicks on release, with a clock it is given, so a drag between two clicks or a slow second click opens nothing, and the tests need no real time.
+
+**Room management is text.**
+Renaming, deleting, duplicating and naming rooms and picking the default room start in the host's panels, so they are `worldedit` functions and not messages ([editor-edits.md](editor-edits.md)).
+A rename rewrites the `RoomExit` targets of the same world, the only references a schema-free function can find.
+A delete leaves the exits that pointed at the room and returns them, so the host can name them before it asks; deleting them would remove objects the user did not pick.
 A drag too small to cover a grid cell creates nothing and keeps the tool, so a stray click costs nothing.
 The session picks the id (`room-<n>`) because it knows the rooms of the text and the ones still waiting for it; the host would have to read the text to do the same.
 
@@ -86,6 +95,5 @@ The preview stays until the map reloads from the host's new text, so the picture
 
 - Neighbor rooms as context in the room view, and selecting objects across rooms.
 - Thumbnails for the overview of a large world.
-- Deleting, renaming and duplicating rooms, and setting the default room.
 - A warning for rooms that overlap or for content outside its room (overlap is only drawn in a warning color while a rectangle is edited).
 - Band effects and Y-sort in the overview beyond what each room's spawn installs, and the Y-sort tile warning for rooms other than the open one.

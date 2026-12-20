@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/jsonedit"
 	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -133,8 +132,9 @@ func (t *tools) readWorldFile(key string) (clean string, data []byte, err error)
 }
 
 // editRoom is editDocument for the room room of the world document key: the
-// edit runs on the room's JSON (found with jsonedit, so the rest of the file
-// keeps every byte), and the whole new world text is checked and written.
+// edit runs on the room's JSON through worldedit.EditRoom (so the rest of the
+// file keeps every byte), and the whole new world text is checked and
+// written.
 func (t *tools) editRoom(key, room, expect string, edit editFunc) (map[string]any, error) {
 	if !isWorldKey(key) {
 		return nil, fmt.Errorf("%s: a room (#%s) names a part of a *.world.json only", key, room)
@@ -165,16 +165,13 @@ func (t *tools) editRoom(key, room, expect string, edit editFunc) (map[string]an
 	if err != nil {
 		return nil, fmt.Errorf("%s: room %s: %w", clean, room, err)
 	}
-	span, err := jsonedit.Find(data, "rooms", ri)
-	if err != nil {
-		return nil, err
-	}
 	before := t.checkWorld(clean, data)
-	roomText, err := edit(data[span.Start:span.End:span.End], doc, docInfo{key: clean, kind: "world"})
+	next, err := worldedit.EditRoom(data, room, func(roomText []byte) ([]byte, error) {
+		return edit(roomText, doc, docInfo{key: clean, kind: "world"})
+	})
 	if err != nil {
 		return nil, fmt.Errorf("%s: room %s: %w", clean, room, err)
 	}
-	next := append(append(append([]byte(nil), data[:span.Start]...), roomText...), data[span.End:]...)
 	return t.commit(clean, data, next, before)
 }
 

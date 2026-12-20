@@ -241,13 +241,17 @@ type Session struct {
 	// pace picks the tick rate and the drawn frames (pace.go); nil with
 	// Config.FixedRate.
 	pace *pacer
+	// now is the clock of double clicks (time.Now; tests set their own).
+	now func() time.Time
+	// lastRoomClick is the last click on a room of the overview (world.go).
+	lastRoomClick roomClick
 }
 
 // New returns a session in edit mode with no level. It does nothing until
 // it is attached to an engine (game.Config.Tool) and [Session.Open] is
 // called.
 func New(cfg Config) *Session {
-	s := &Session{cfg: cfg, objs: map[string]*object{}, alpha: newAlphaCache()}
+	s := &Session{cfg: cfg, objs: map[string]*object{}, alpha: newAlphaCache(), now: time.Now}
 	if !cfg.FixedRate {
 		s.pace = newPacer(ebiten.TPS, ebiten.SetTPS, time.Now)
 	}

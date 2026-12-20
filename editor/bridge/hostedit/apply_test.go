@@ -109,6 +109,7 @@ func TestApplyNotHandled(t *testing.T) {
 		`{"type":"create","object":{"id":"x"}}`,
 		`{"type":"field","id":"hero","field":["A"],"value":"x"}`,
 		`{"type":"roomTool","tool":"select"}`,
+		`{"type":"roomOpen","room":"start"}`, // opens a view, changes no text
 	} {
 		next, handled, err := run(t, msg)
 		if handled || err != nil || next != "" {
