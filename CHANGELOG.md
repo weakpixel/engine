@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.8](https://github.com/weakpixel/engine/compare/v0.0.7...v0.0.8) (2026-12-20)
+
+
+### Features
+
+* **worldmap:** room, map layer and tileset edits for hosts ([#92](https://github.com/weakpixel/engine/issues/92)) ([9d04526](https://github.com/weakpixel/engine/commit/9d04526143bf2a302d52b4f179ab501eddddb29a))
+
 ## [0.0.7](https://github.com/weakpixel/engine/compare/v0.0.6...v0.0.7) (2026-12-19)
 
 
