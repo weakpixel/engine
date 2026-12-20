@@ -12,17 +12,17 @@ const (
 )
 
 // New returns the text of a new world named name (no "name" when empty)
-// with tiles of tileSize pixels: one layer "main", no tilesets, and one room
-// "start" of [NewRoomWidth] by [NewRoomHeight] tiles at the origin, which is
-// the default room. The text is indented with two spaces and passes
-// [Validate] for a positive tileSize. Hosts write it for "New World".
+// with tiles of tileSize pixels: one objects layer "main", no tilesets (so
+// no tile layer yet, which needs one), and one room "start" of
+// [NewRoomWidth] by [NewRoomHeight] tiles at the origin, which is the
+// default room. The text is indented with two spaces and passes [Validate]
+// for a positive tileSize. Hosts write it for "New World".
 func New(name string, tileSize Point) []byte {
 	type room struct {
-		ID        string     `json:"id"`
-		Position  Vec        `json:"position"`
-		Size      Vec        `json:"size"`
-		MapLayers []struct{} `json:"mapLayers"`
-		Objects   []struct{} `json:"objects"`
+		ID       string     `json:"id"`
+		Position Vec        `json:"position"`
+		Size     Vec        `json:"size"`
+		Objects  []struct{} `json:"objects"`
 	}
 	doc := struct {
 		Format      string    `json:"format"`
@@ -35,12 +35,12 @@ func New(name string, tileSize Point) []byte {
 		Rooms       []room    `json:"rooms"`
 	}{
 		Format: Format, Name: name, DefaultRoom: "start", TileSize: tileSize,
-		Layers:   []Layer{{ID: "main"}},
+		Layers:   []Layer{{ID: "main", Kind: KindObjects}},
 		Tilesets: []Tileset{},
 		Rooms: []room{{
-			ID:        "start",
-			Size:      Vec{X: float64(NewRoomWidth * tileSize.X), Y: float64(NewRoomHeight * tileSize.Y)},
-			MapLayers: []struct{}{}, Objects: []struct{}{},
+			ID:      "start",
+			Size:    Vec{X: float64(NewRoomWidth * tileSize.X), Y: float64(NewRoomHeight * tileSize.Y)},
+			Objects: []struct{}{},
 		}},
 	}
 	text, err := json.MarshalIndent(doc, "", "  ")

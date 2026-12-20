@@ -262,7 +262,8 @@ func TestRunUsesSchemaOut(t *testing.T) {
 }
 
 // TestWorldSchema checks the native world schema: the document's fixed
-// fields, and room objects that are the level's objects plus "layer".
+// fields, layers with a kind, room content keyed by layer, and room objects
+// that are the level's objects plus "layer".
 func TestWorldSchema(t *testing.T) {
 	loaded, err := goddoc.Load([]string{fixtureGOD})
 	if err != nil {
@@ -292,8 +293,14 @@ func TestWorldSchema(t *testing.T) {
 			t.Errorf("object %s differs from the level's", k)
 		}
 	}
-	mapLayer := room["mapLayers"].(map[string]any)["items"].(map[string]any)
-	if got := strings.Join(strings.Fields(marshal(t, mapLayer["properties"].(map[string]any)["kind"])), ""); got != `{"enum":["tiles","image"]}` {
-		t.Errorf("mapLayers kind = %s", got)
+	if _, ok := room["mapLayers"]; ok {
+		t.Error("rooms still have mapLayers")
+	}
+	if _, ok := room["layers"].(map[string]any)["additionalProperties"]; !ok {
+		t.Error("room layers are not keyed by layer id")
+	}
+	layer := props["layers"].(map[string]any)["items"].(map[string]any)
+	if got := strings.Join(strings.Fields(marshal(t, layer["properties"].(map[string]any)["kind"].(map[string]any)["enum"])), ""); got != `["tiles","image","objects"]` {
+		t.Errorf("layer kind = %s", got)
 	}
 }

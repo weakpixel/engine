@@ -108,21 +108,35 @@ func TestSetObjectLayer(t *testing.T) {
 	}
 	_, err = SetObjectLayer(doc, "b", "sign", "nope")
 	wantErr(t, err, "no layer")
+	_, err = SetObjectLayer(doc, "b", "sign", "ground")
+	wantErr(t, err, `layer "ground" is a tiles layer, not a objects layer`)
 	_, err = SetObjectLayer(doc, "b", "nope", "back")
 	wantErr(t, err, "no object")
 }
 
 func TestSetTiles(t *testing.T) {
 	doc := []byte(testWorld)
-	got, err := SetTiles(doc, "b", "ground", []TileCell{{Index: 0, Tile: worldfile.Tile{ID: 1}}, {Index: 1, Tile: worldfile.Tile{Empty: true}}})
+	got, err := SetTiles(doc, "b", "ground", []TileCell{{Index: 0, Tile: worldfile.Tile{Set: "u", ID: 1}}, {Index: 1, Tile: worldfile.Tile{Empty: true}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	r, _ := mustWorld(t, got).Room("b")
-	l := r.MapLayers[0]
-	if len(l.Tiles) != 2 || l.Tiles[0].ID != 1 || !l.Tiles[1].Empty {
+	l := r.Layers["ground"]
+	if len(l.Tiles) != 2 || l.Tiles[0] != (worldfile.Tile{Set: "u", ID: 1}) || !l.Tiles[1].Empty {
 		t.Errorf("tiles %+v", l.Tiles)
 	}
+	// The first tileset is written without a set.
+	got, err = SetTiles(doc, "b", "ground", []TileCell{{Index: 1, Tile: worldfile.Tile{Set: "t", ID: 2}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), `"tiles": [0, 2]`) {
+		t.Errorf("cell written as\n%s", got)
+	}
+	_, err = SetTiles(doc, "b", "data", []TileCell{{Index: 0, Tile: worldfile.Tile{Set: "u", ID: 1}}})
+	wantErr(t, err, `tileset "u" is not one of layer "data"'s tilesets`)
+	_, err = SetTiles(doc, "b", "back", nil)
+	wantErr(t, err, "not a tiles layer")
 	if roomText(t, got, "c") != roomText(t, doc, "c") {
 		t.Error("room c changed")
 	}
@@ -131,7 +145,7 @@ func TestSetTiles(t *testing.T) {
 	_, err = SetTiles(doc, "b", "ground", []TileCell{{Index: -1}})
 	wantErr(t, err, "outside")
 	_, err = SetTiles(doc, "b", "nope", nil)
-	wantErr(t, err, "no map layer")
+	wantErr(t, err, "no layer")
 	_, err = SetTiles(doc, "nope", "ground", nil)
 	wantErr(t, err, "no room")
 }
@@ -144,14 +158,24 @@ func TestResizeTileLayer(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ := mustWorld(t, got).Room("b")
-	l := r.MapLayers[0]
+	l := r.Layers["ground"]
 	if l.CellOrigin != (worldfile.Point{X: -1, Y: -1}) || l.Width != 2 || l.Height != 2 || len(l.Tiles) != 4 || !l.Tiles[2].Empty || l.Tiles[3].ID != 3 {
 		t.Errorf("layer %+v", l)
+	}
+	// A room without cells in the layer gets them.
+	got, err = ResizeTileLayer(doc, "a", "ground", worldfile.Point{X: 1}, 1, 1, []worldfile.Tile{{Set: "u", ID: 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := mustWorld(t, got).Room("a"); r.Layers["ground"].Tiles[0] != (worldfile.Tile{Set: "u", ID: 2}) {
+		t.Errorf("room a %+v", r.Layers)
 	}
 	_, err = ResizeTileLayer(doc, "b", "ground", worldfile.Point{}, 2, 2, tiles[:3])
 	wantErr(t, err, "tiles for a")
 	_, err = ResizeTileLayer(doc, "b", "nope", worldfile.Point{}, 1, 1, tiles[:1])
-	wantErr(t, err, "no map layer")
+	wantErr(t, err, "no layer")
+	_, err = ResizeTileLayer(doc, "b", "sky", worldfile.Point{}, 1, 1, tiles[:1])
+	wantErr(t, err, "not a tiles layer")
 }
 
 func TestSetObjectField(t *testing.T) {

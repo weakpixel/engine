@@ -54,7 +54,7 @@ func SetLayerGrid(doc []byte, layer string, g *worldfile.Grid) ([]byte, error) {
 }
 
 // SetDefaultLayer sets editor.defaultLayer, the layer new objects of a room
-// go to; "" removes it. The layer must be one of the world's.
+// go to; "" removes it. The layer must be one of the world's objects layers.
 func SetDefaultLayer(doc []byte, layer string) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -63,8 +63,8 @@ func SetDefaultLayer(doc []byte, layer string) ([]byte, error) {
 	if layer == "" {
 		return w.dropEditorMember(doc, "defaultLayer")
 	}
-	if _, ok := w.f.LayerIndex(layer); !ok {
-		return nil, fmt.Errorf("worldedit: the world has no layer %q", layer)
+	if _, err := w.layerOf(layer, worldfile.KindObjects); err != nil {
+		return nil, err
 	}
 	return done(set(doc, layer, "editor", "defaultLayer"))
 }

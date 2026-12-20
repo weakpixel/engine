@@ -108,8 +108,8 @@ func TestAssets(t *testing.T) {
 
 		// Native worlds: the document checks, then each room's objects as a level's.
 		world := func(objects string) string {
-			return `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},"layers":[{"id":"main"}],"tilesets":[],` +
-				`"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":` + objects + `}]}`
+			return `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},"layers":[{"id":"main","kind":"objects"}],"tilesets":[],` +
+				`"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":` + objects + `}]}`
 		}
 		mustCall(t, s, "write_asset_document", write("levels/w.world.json", world(`[{"id":"c","layer":"main","components":{"Transform":{"Pos":{"X":1,"Y":2}}}}]`)))
 		msg = mustFail(t, s, "write_asset_document", write("levels/w.world.json", world(`[{"id":"c","layer":"nope","components":{}}]`)))

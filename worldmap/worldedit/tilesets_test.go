@@ -13,7 +13,7 @@ func TestAddTileset(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := mustWorld(t, got)
-	if len(f.Tilesets) != 2 || f.Tilesets[1] != (worldfile.Tileset{ID: "cave", Source: "tiles/cave.tsj"}) {
+	if len(f.Tilesets) != 3 || f.Tilesets[2] != (worldfile.Tileset{ID: "cave", Source: "tiles/cave.tsj"}) {
 		t.Errorf("tilesets = %+v", f.Tilesets)
 	}
 	if roomText(t, got, "a") != roomText(t, doc, "a") {
@@ -45,11 +45,11 @@ func TestRemoveTileset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f := mustWorld(t, got); len(f.Tilesets) != 1 || f.Tilesets[0].ID != "t" {
+	if f := mustWorld(t, got); len(f.Tilesets) != 2 || f.Tilesets[0].ID != "t" {
 		t.Errorf("tilesets = %+v", f.Tilesets)
 	}
 	_, err = RemoveTileset(doc, "t")
-	wantErr(t, err, `tileset "t" is used by the tile layers b/ground, b/data, b/trees, c/ground`)
+	wantErr(t, err, `tileset "t" is used by the tile layers ground, data`)
 	_, err = RemoveTileset(doc, "x")
 	wantErr(t, err, `the world has no tileset "x"`)
 }
@@ -64,16 +64,26 @@ func TestRenameTileset(t *testing.T) {
 	if f.Tilesets[0].ID != "forest" {
 		t.Errorf("tileset id = %q", f.Tilesets[0].ID)
 	}
-	for _, room := range []string{"b", "c"} {
-		r, err := f.Room(room)
-		if err != nil {
-			t.Fatal(err)
+	for _, id := range []string{"ground", "data"} {
+		if l, _ := f.Layer(id); l.Tilesets[0] != "forest" {
+			t.Errorf("layer %s uses %v", id, l.Tilesets)
 		}
-		for _, l := range r.MapLayers {
-			if l.Tileset != "forest" {
-				t.Errorf("room %s layer %s uses %q", room, l.ID, l.Tileset)
-			}
-		}
+	}
+	if roomText(t, got, "b") != roomText(t, doc, "b") {
+		t.Error("cells without a set changed")
+	}
+
+	// A cell that names the tileset gets the new id.
+	got, err = RenameTileset(doc, "u", "rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := mustWorld(t, got).Room("b")
+	if c := r.Layers["ground"].Tiles[1]; c.Set != "rock" || c.ID != 1 {
+		t.Errorf("cell %+v", c)
+	}
+	if roomText(t, got, "c") != roomText(t, doc, "c") {
+		t.Error("room c changed")
 	}
 	if same, err := RenameTileset(doc, "t", "t"); err != nil || string(same) != string(doc) {
 		t.Errorf("a rename to the same id changed the text (err %v)", err)

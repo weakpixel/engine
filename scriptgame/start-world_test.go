@@ -15,11 +15,11 @@ import (
 // default) and attic, each with one object that does not draw.
 var startWorldAssets = fstest.MapFS{
 	"land/w.world.json": {Data: []byte(`{"format":"weakpixel.world","version":0,"defaultRoom":"hall","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"main"}],"tilesets":[],
+	"layers":[{"id":"main","kind":"objects"}],"tilesets":[],
 	"rooms":[
-		{"id":"hall","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],
+		{"id":"hall","position":{"x":0,"y":0},"size":{"x":8,"y":8},
 		 "objects":[{"id":"door","components":{"Transform":{"Pos":{"X":1,"Y":1}}}}]},
-		{"id":"attic","position":{"x":8,"y":0},"size":{"x":8,"y":8},"mapLayers":[],
+		{"id":"attic","position":{"x":8,"y":0},"size":{"x":8,"y":8},
 		 "objects":[{"id":"chest","components":{"Transform":{"Pos":{"X":2,"Y":2}}}}]}
 	]}`)},
 }

@@ -13,8 +13,9 @@ import (
 
 // This file is the room adapter: it turns one room of a native world
 // document (key "<file>.world.json#<room>") into the neutral mapSpec that
-// buildMap consumes. Map.Layers[i] is the room's mapLayers[i], data-only
-// layers included, so callers can pair them by index; Map.Tiled is nil.
+// buildMap consumes. Map.Layers[i] is the world's i-th tile or image layer
+// (worldfile.File.MapLayers), data-only and empty layers included, so
+// callers can pair them by index; Map.Tiled is nil.
 
 // roomMapFile is the decoded room plus its dependencies.
 type roomMapFile struct {
@@ -48,10 +49,10 @@ func decodeRoom(ctx *asset.DecodeContext, docs *worldDocs, data []byte) (roomMap
 	for i, ts := range f.Tilesets {
 		dec.tilesets[i] = asset.Dep[Tileset](ctx, worldfile.DepPath(ctx.Key.Path, ts.Source))
 	}
-	for _, l := range r.MapLayers {
-		if l.Kind == worldfile.KindImage && l.Image != "" {
-			if _, ok := dec.images[l.Image]; !ok {
-				dec.images[l.Image] = asset.Dep[render.Sprite](ctx, worldfile.DepPath(ctx.Key.Path, l.Image))
+	for _, l := range f.MapLayers() {
+		if img := r.ImageOf(l); l.Kind == worldfile.KindImage && img != "" {
+			if _, ok := dec.images[img]; !ok {
+				dec.images[img] = asset.Dep[render.Sprite](ctx, worldfile.DepPath(ctx.Key.Path, img))
 			}
 		}
 		if l.Shader != "" {
@@ -75,10 +76,10 @@ func (l mapLoader) finishRoom(ctx *asset.FinishContext, dec roomMapFile) (Map, e
 	}
 
 	var errs []error
-	layers := make([]Layer, len(r.MapLayers))
-	for i := range r.MapLayers {
-		src := &r.MapLayers[i]
-		p := fmt.Sprintf("rooms[%s].mapLayers[%s]", r.ID, src.ID)
+	world := f.MapLayers()
+	layers := make([]Layer, len(world))
+	for i, src := range world {
+		p := fmt.Sprintf("rooms[%s].layers[%s]", r.ID, src.ID)
 		ml, err := l.roomLayer(ctx, dec, sets, src, p)
 		if err != nil {
 			errs = append(errs, err)
@@ -97,8 +98,9 @@ func (l mapLoader) finishRoom(ctx *asset.FinishContext, dec roomMapFile) (Map, e
 	})
 }
 
-// roomLayer converts one map layer. p is its JSON path, for errors.
-func (l mapLoader) roomLayer(ctx *asset.FinishContext, dec roomMapFile, sets []specTileset, src *worldfile.MapLayer, p string) (Layer, error) {
+// roomLayer converts one tile or image layer of the world with the room's
+// content of it. p is the content's JSON path, for errors.
+func (l mapLoader) roomLayer(ctx *asset.FinishContext, dec roomMapFile, sets []specTileset, src *worldfile.Layer, p string) (Layer, error) {
 	tint, _ := worldfile.ParseColor(src.Tint) // checked by worldfile
 	par := src.ParallaxOr1()
 	out := Layer{
@@ -109,34 +111,34 @@ func (l mapLoader) roomLayer(ctx *asset.FinishContext, dec roomMapFile, sets []s
 		Parallax: gfx.Vec2{X: float32(par.X), Y: float32(par.Y)},
 		Visible:  src.IsVisible(),
 		Params:   src.ShaderParams,
-		DataOnly: src.Layer == "",
+		DataOnly: src.DataOnly,
 	}
 	if src.Shader != "" {
 		out.Shader = gfx.ShaderHandle{Ref: asset.Resolve(ctx, dec.shaders[src.Shader]).Ref()}
 	}
+	content := dec.room.Layers[src.ID]
 	switch src.Kind {
 	case worldfile.KindImage:
 		out.Kind = Image
 		out.RepeatX, out.RepeatY = src.RepeatX, src.RepeatY
-		if src.Image != "" {
-			h := gfx.SpriteHandle{Ref: asset.Resolve(ctx, dec.images[src.Image]).Ref()}
+		if img := dec.room.ImageOf(src); img != "" {
+			h := gfx.SpriteHandle{Ref: asset.Resolve(ctx, dec.images[img]).Ref()}
 			out.Image, out.ImageSize = h, l.sprites.Get(h).Size
 		}
 		return out, nil
-	default: // worldfile.KindTiles; Decode rejected other kinds
+	default: // worldfile.KindTiles; MapLayers has only tiles and images
 		out.Kind = Tiles
-		out.Origin = image.Pt(src.CellOrigin.X, src.CellOrigin.Y)
-		out.W, out.H = src.Width, src.Height
-		i, _ := dec.file.TilesetIndex(src.Tileset)
-		cells, err := roomCells(src.Tiles, sets[i], p)
+		out.Origin = image.Pt(content.CellOrigin.X, content.CellOrigin.Y)
+		out.W, out.H = content.Width, content.Height
+		cells, err := roomCells(content.Tiles, src, dec.file, sets, p)
 		out.Cells = cells
 		return out, err
 	}
 }
 
-// roomCells converts a room's tile entries (local tile ids of one tileset)
-// into cells with map-wide ids.
-func roomCells(tiles []worldfile.Tile, ts specTileset, p string) ([]Cell, error) {
+// roomCells converts a room's tile entries (local tile ids of the layer's
+// tilesets) into cells with map-wide ids.
+func roomCells(tiles []worldfile.Tile, layer *worldfile.Layer, f *worldfile.File, sets []specTileset, p string) ([]Cell, error) {
 	cells := make([]Cell, len(tiles))
 	var errs []error
 	bad := 0
@@ -144,6 +146,8 @@ func roomCells(tiles []worldfile.Tile, ts specTileset, p string) ([]Cell, error)
 		if t.Empty {
 			continue
 		}
+		i, _ := f.TilesetIndex(layer.TilesetOf(t)) // checked by worldfile
+		ts := sets[i]
 		if t.ID >= len(ts.tiles) || ts.tiles[t.ID].Sprite.IsZero() {
 			bad++
 			if bad <= maxBadCells {

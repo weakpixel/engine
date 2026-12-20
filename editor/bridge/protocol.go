@@ -184,11 +184,13 @@ type rateSetting struct {
 }
 
 // brushSetting is the "brush" part of a settings message: Tool "off",
-// "paint" or "erase", the room's tile layer, the tile id in its tileset
-// and the flips by name ("horizontal", "vertical", "diagonal").
+// "paint" or "erase", the world's tile layer, the tileset of the layer
+// ("" for its first), the tile id in it and the flips by name
+// ("horizontal", "vertical", "diagonal").
 type brushSetting struct {
 	Tool  string   `json:"tool"`
 	Layer string   `json:"layer"`
+	Set   string   `json:"set"`
 	Tile  int      `json:"tile"`
 	Flip  []string `json:"flip"`
 }
@@ -349,17 +351,19 @@ type vec struct {
 	Y float32 `json:"y"`
 }
 
-// layersMsg lists the world's draw layers, back to front, with the rooms.
+// layersMsg lists the world's layers, back to front, with the rooms.
 type layersMsg struct {
 	Type   string      `json:"type"` // "layers"
 	Layers []layerInfo `json:"layers"`
 }
 
 type layerInfo struct {
-	ID     string `json:"id"`
-	Name   string `json:"name,omitempty"`
-	YSort  bool   `json:"ySort"`
-	Effect bool   `json:"effect"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name,omitempty"`
+	Kind     string   `json:"kind"`
+	Tilesets []string `json:"tilesets"`
+	YSort    bool     `json:"ySort"`
+	Effect   bool     `json:"effect"`
 }
 
 // roomMoveMsg is editor.RoomMove: the host writes rooms[Room].position.
@@ -406,11 +410,11 @@ type roomResizeMsg struct {
 	Edits    []resizeEdit `json:"edits"`
 }
 
-// layerShift is editor.LayerShift: the layer's new cellOrigin and offset.
+// layerShift is editor.LayerShift: the new cellOrigin of the room's cells
+// of a tile layer.
 type layerShift struct {
 	Layer      string `json:"layer"`
 	CellOrigin vecInt `json:"cellOrigin"`
-	Offset     vec    `json:"offset"`
 }
 
 // resizeEdit is an editor.Edit of roomResizeMsg, as "edit" has it without

@@ -73,7 +73,8 @@ func TestChunkedMatchesTiles(t *testing.T) {
 		"tilesets":[{"firstgid":1,"source":"t.tsj"},{"firstgid":5,"source":"tall.tsj"}],
 		"layers":[` + plainLayer("") + `,{"type":"tilelayer","name":"tall","width":4,"height":3,"data":[0,0,0,0, 0,0,0,0, 0,5,0,5]}]}`)
 	// A native world room: the same cells, drawn through the room adapter.
-	small["w/forest.world.json"] = textFile(plainWorld(""))
+	small["w/forest.world.json"] = textFile(plainWorld())
+	small["bg.png"] = patternFile(t, 16, 16)
 
 	tests := []struct {
 		name   string

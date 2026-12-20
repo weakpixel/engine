@@ -3,6 +3,7 @@ package worldedit
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/weakpixel/engine/jsonedit"
@@ -33,8 +34,8 @@ func AddTileset(doc []byte, ts worldfile.Tileset) ([]byte, error) {
 	return done(jsonedit.Insert(doc, text, -1, "tilesets"))
 }
 
-// RemoveTileset removes the tileset id. It is refused while a tile layer of
-// a room uses it; the error names each such layer as room/layer.
+// RemoveTileset removes the tileset id. It is refused while a tile layer
+// lists it; the error names each such layer.
 func RemoveTileset(doc []byte, id string) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -45,12 +46,10 @@ func RemoveTileset(doc []byte, id string) ([]byte, error) {
 		return nil, fmt.Errorf("worldedit: the world has no tileset %q", id)
 	}
 	var users []string
-	err = w.eachTileLayer(id, func(room string, _, _ int, l worldfile.MapLayer) error {
-		users = append(users, room+"/"+l.ID)
-		return nil
-	})
-	if err != nil {
-		return nil, err
+	for _, l := range w.f.Layers {
+		if slices.Contains(l.Tilesets, id) {
+			users = append(users, l.ID)
+		}
 	}
 	if len(users) > 0 {
 		return nil, fmt.Errorf("worldedit: tileset %q is used by the tile layers %s", id, strings.Join(users, ", "))
@@ -59,8 +58,9 @@ func RemoveTileset(doc []byte, id string) ([]byte, error) {
 }
 
 // RenameTileset changes the id of the tileset id to newID, which must be new
-// and not empty, and rewrites the "tileset" of every tile layer that uses
-// it. Rooms that do not use it keep every byte.
+// and not empty, and rewrites the tilesets of every tile layer that lists it
+// and the "set" of every cell that names it. Rooms without such a cell keep
+// every byte.
 func RenameTileset(doc []byte, id, newID string) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -83,29 +83,23 @@ func RenameTileset(doc []byte, id, newID string) ([]byte, error) {
 	if err != nil {
 		return done(nil, err)
 	}
-	err = w.eachTileLayer(id, func(_ string, ri, li int, _ worldfile.MapLayer) error {
-		next, err = set(next, newID, "rooms", ri, "mapLayers", li, "tileset")
-		return err
-	})
-	return done(next, err)
-}
-
-// eachTileLayer calls f for every tile layer of every room that uses the
-// tileset id, with the room's and the layer's index.
-func (w *world) eachTileLayer(id string, f func(room string, ri, li int, l worldfile.MapLayer) error) error {
-	for ri, ref := range w.f.Rooms {
-		r, err := w.f.Room(ref.ID)
-		if err != nil {
-			return fmt.Errorf("worldedit: %w", err)
+	for li, l := range w.f.Layers {
+		j := slices.Index(l.Tilesets, id)
+		if j < 0 {
+			continue
 		}
-		for li, l := range r.MapLayers {
-			if l.Kind != worldfile.KindTiles || l.Tileset != id {
-				continue
+		if next, err = set(next, newID, "layers", li, "tilesets", j); err != nil {
+			return done(nil, err)
+		}
+		next, err = w.eachTiles(next, l.ID, func(t worldfile.Tile) worldfile.Tile {
+			if t.Set == id {
+				t.Set = newID
 			}
-			if err := f(ref.ID, ri, li, l); err != nil {
-				return err
-			}
+			return t
+		})
+		if err != nil {
+			return nil, err
 		}
 	}
-	return nil
+	return done(next, nil)
 }

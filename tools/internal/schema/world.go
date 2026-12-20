@@ -10,68 +10,59 @@ import (
 // worldSchema builds the JSON Schema of a native world document
 // (*.world.json, doc/guide/engine/worlds.md). Its objects are GOD objects
 // with a "layer" field, so it needs the project's components like the level
-// schema. Cross references (layer, tileset and room ids, tile counts, the
-// sublayer range) are checked by worldfile.Validate, not here.
+// schema. Cross references (layer, tileset and room ids, layer kinds, tile
+// counts) are checked by worldfile.Validate, not here.
 func worldSchema(comps []god.ComponentSchema) map[string]any {
 	entry, defs := objectEntry(comps)
 	object := maps.Clone(entry)
 	props := maps.Clone(entry["properties"].(map[string]any))
-	props["layer"] = strS("Id of the world layer the object draws in; its Sprite (or Text) Layer is a sublayer offset in that band. Required for an object that draws, unless it follows its parent's layer.")
+	props["layer"] = strS("Id of the objects layer the object draws in; its Sprite (or Text) Layer is a sublayer offset in that band. Required for an object that draws, unless it follows its parent's layer.")
 	object["properties"] = props
 
 	vec := objS("", []string{"x", "y"}, map[string]any{"x": numS(""), "y": numS("")})
 	point := objS("", []string{"x", "y"}, map[string]any{"x": intS(""), "y": intS("")})
 	params := map[string]any{"type": "array", "items": numS(""), "maxItems": 4, "description": "Up to four shader parameters."}
 	tile := map[string]any{
-		"description": "A tileset tile id, null for no tile, or {id, flip}.",
+		"description": "A tile id of the layer's first tileset, null for no tile, or {set?, id, flip?} for a tile of another of its tilesets or a flipped one.",
 		"oneOf": []any{
 			map[string]any{"type": "null"},
 			map[string]any{"type": "integer", "minimum": 0},
 			objS("", []string{"id"}, map[string]any{
+				"set":  strS("Id of one of the layer's tilesets; absent is its first."),
 				"id":   map[string]any{"type": "integer", "minimum": 0},
 				"flip": map[string]any{"type": "array", "items": map[string]any{"enum": []any{"horizontal", "vertical", "diagonal"}}},
 			}),
 		},
 	}
-	mapLayer := objS("A tile or image layer of a room.", []string{"kind", "id"}, map[string]any{
-		"kind":           map[string]any{"enum": []any{"tiles", "image"}},
-		"id":             strS("Unique in the room."),
-		"name":           strS("Label for editors."),
-		"layer":          strS("Id of the world layer it draws in; without one the layer is data only (collision, markers)."),
-		"sublayer":       map[string]any{"type": "integer", "minimum": 0, "maximum": worldfile.Sublayers - 1, "description": "Offset inside the layer's band."},
-		"offset":         vec,
-		"opacity":        map[string]any{"type": "number", "minimum": 0, "maximum": 1},
-		"parallax":       vec,
-		"visible":        boolS("Default true."),
-		"tint":           strS("#rrggbb or #rrggbbaa."),
-		"shader":         xAsset(strS("A Kage shader drawn over the layer."), "shader"),
-		"shaderParams":   params,
-		"tileset":        strS("Id of a world tileset (tiles layers)."),
-		"cellOrigin":     point,
-		"width":          map[string]any{"type": "integer", "minimum": 0},
-		"height":         map[string]any{"type": "integer", "minimum": 0},
-		"tiles":          map[string]any{"type": "array", "items": tile, "description": "width*height cells, row by row."},
-		"collisionLayer": strS("Collision layer name of the layer's solid tiles."),
-		"image":          strS("The image of an image layer, root-relative."),
-		"repeatX":        boolS(""),
-		"repeatY":        boolS(""),
+	content := objS("A room's content of a tile layer (cells) or an image layer (picture).", nil, map[string]any{
+		"cellOrigin": point,
+		"width":      map[string]any{"type": "integer", "minimum": 0},
+		"height":     map[string]any{"type": "integer", "minimum": 0},
+		"tiles":      map[string]any{"type": "array", "items": tile, "description": "width*height cells, row by row."},
+		"image":      xAsset(strS("The room's picture of an image layer, root-relative; absent shows the layer's."), "sprite"),
 	})
 	room := objS("A room: a part of the world loaded as one level.", []string{"id", "position", "size"}, map[string]any{
-		"id":        strS("Unique in the world; the target of exits."),
-		"name":      strS("Label for editors."),
-		"position":  vec,
-		"size":      vec,
-		"mapLayers": map[string]any{"type": "array", "items": mapLayer},
-		"objects":   map[string]any{"type": "array", "items": object},
+		"id":       strS("Unique in the world; the target of exits."),
+		"name":     strS("Label for editors."),
+		"position": vec,
+		"size":     vec,
+		"layers": map[string]any{"type": "object", "additionalProperties": content,
+			"description": "The room's content of the world's tile and image layers, by layer id; a layer without an entry is empty."},
+		"objects": map[string]any{"type": "array", "items": object},
 	})
 	blends := make([]any, 0, len(worldfile.BlendNames))
 	for _, b := range worldfile.BlendNames {
 		blends = append(blends, b)
 	}
-	layer := objS("A world layer: a band of render layers, in draw order.", []string{"id"}, map[string]any{
+	kinds := make([]any, 0, len(worldfile.Kinds))
+	for _, k := range worldfile.Kinds {
+		kinds = append(kinds, k)
+	}
+	layer := objS("A world layer, defined once for every room: its kind and settings, and a band of render layers, in draw order.", []string{"id", "kind"}, map[string]any{
 		"id":    strS("Unique in the world."),
+		"kind":  map[string]any{"enum": kinds, "description": "tiles: cells of its tilesets; image: a picture; objects: the objects whose layer names it."},
 		"name":  strS("Label for editors."),
-		"ySort": boolS("Draw the band sorted by Y."),
+		"ySort": boolS("Objects layers: draw the band sorted by Y."),
 		"effect": objS("Draw the band into its own image and composite it.", nil, map[string]any{
 			"shader":      xAsset(strS("A Kage shader for the composite."), "shader"),
 			"params":      params,
@@ -79,10 +70,23 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 			"clear":       strS("#rrggbb or #rrggbbaa the image starts as."),
 			"sampleBelow": boolS("The shader reads what is drawn below the band."),
 		}),
+		"offset":         vec,
+		"opacity":        map[string]any{"type": "number", "minimum": 0, "maximum": 1},
+		"parallax":       vec,
+		"visible":        boolS("Default true."),
+		"tint":           strS("#rrggbb or #rrggbbaa."),
+		"shader":         xAsset(strS("A Kage shader drawn over the layer."), "shader"),
+		"shaderParams":   params,
+		"tilesets":       map[string]any{"type": "array", "items": strS(""), "minItems": 1, "description": "Tile layers: ids of world tilesets its cells use; the first is a cell's default."},
+		"collisionLayer": strS("Tile layers: collision layer name of the layer's solid tiles."),
+		"dataOnly":       boolS("Tile layers: in each room's map (queries, collision) but never drawn."),
+		"image":          xAsset(strS("Image layers: the picture of rooms that set none, root-relative."), "sprite"),
+		"repeatX":        boolS(""),
+		"repeatY":        boolS(""),
 	})
 	return map[string]any{
 		"$schema": jsonSchemaURL, "title": "weakpixel world (*.world.json)",
-		"description": "A native world: layers, tilesets and rooms with their map layers and objects.",
+		"description": "A native world: its layers, tilesets and rooms, which fill the layers with cells, pictures and objects.",
 		"type":        "object", "additionalProperties": false,
 		"required": []string{"defaultRoom", "format", "layers", "rooms", "tileSize", "tilesets", "version"},
 		"properties": map[string]any{
@@ -93,7 +97,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 			"tileSize":    point,
 			"layers":      map[string]any{"type": "array", "items": layer, "maxItems": worldfile.MaxLayers},
 			"tilesets": map[string]any{"type": "array", "items": objS("", []string{"id", "source"}, map[string]any{
-				"id":     strS("Unique in the world; map layers name it."),
+				"id":     strS("Unique in the world; tile layers name it."),
 				"source": strS("A Tiled tileset (*.tsj), root-relative."),
 			})},
 			"editor": map[string]any{"type": "object", "description": "Editor state; the engine ignores it."},

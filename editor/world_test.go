@@ -27,18 +27,21 @@ func worldObject(id, layer string, x, y float32, sub int) string {
 }
 
 // worldText is a world of two rooms, start (at -64,32) with the objects
-// and loft (at 0,0) with a lamp. loftTiles are loft's floor tiles.
+// and loft (at 0,0) with a lamp. Layers back and actors hold objects
+// (bands 0 and 100), ground (tilesets t and u) and floor tiles (200 and
+// 300): start has ground cells, loft floor cells, loftTiles.
 func worldText(start, loftTiles string, objects ...string) string {
 	return `{"format":"weakpixel.world","version":0,"defaultRoom":"start","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"back"},{"id":"actors"}],
-	"tilesets":[{"id":"t","source":"t.tsj"}],
+	"layers":[{"id":"back","kind":"objects"},{"id":"actors","kind":"objects"},
+		{"id":"ground","kind":"tiles","tilesets":["t","u"]},{"id":"floor","kind":"tiles","tilesets":["t"]}],
+	"tilesets":[{"id":"t","source":"t.tsj"},{"id":"u","source":"t.tsj"}],
 	"rooms":[
-		{"id":"start","name":"Start","position":` + start + `,"size":{"x":64,"y":32},"mapLayers":[
-			{"kind":"tiles","id":"ground","layer":"back","tileset":"t","width":2,"height":1,"tiles":[0,1]}
-		],"objects":[` + strings.Join(objects, ",") + `]},
-		{"id":"loft","position":{"x":0,"y":0},"size":{"x":32,"y":32},"mapLayers":[
-			{"kind":"tiles","id":"floor","layer":"actors","tileset":"t","width":1,"height":1,"tiles":` + loftTiles + `}
-		],"objects":[` + worldObject("lamp", "back", 4, 4, 0) + `]}
+		{"id":"start","name":"Start","position":` + start + `,"size":{"x":64,"y":32},"layers":{
+			"ground":{"width":2,"height":1,"tiles":[0,1]}
+		},"objects":[` + strings.Join(objects, ",") + `]},
+		{"id":"loft","position":{"x":0,"y":0},"size":{"x":32,"y":32},"layers":{
+			"floor":{"width":1,"height":1,"tiles":` + loftTiles + `}
+		},"objects":[` + worldObject("lamp", "back", 4, 4, 0) + `]}
 	]}`
 }
 
@@ -384,6 +387,9 @@ func TestWorldGrids(t *testing.T) {
 	if g := f.s.ActiveGrid(); g != (Grid{CellSize: gfx.Vec2{X: 10, Y: 10}, Origin: gfx.Vec2{X: -63, Y: 32}}) {
 		t.Errorf("actors grid %v, want the layer grid at the room", g)
 	}
+	if err := f.s.SetBand("ground"); err == nil || !strings.Contains(err.Error(), `layer "ground" is a tiles layer; objects go on objects layers`) {
+		t.Errorf("SetBand(ground) = %v", err)
+	}
 	if err := f.s.SetBand("nope"); err == nil {
 		t.Error("SetBand of an unknown layer")
 	}
@@ -444,15 +450,13 @@ func TestWorldWarnings(t *testing.T) {
 		relChild("cape", "hero", 1),              // 199: still in actors
 		relChild("halo", "hero", 3),              // 201: past actors
 	)
-	text = strings.Replace(text, `"layer":"back","tileset"`, `"layer":"actors","tileset"`, 1) // ground in a Y-sorted band
-	text = strings.Replace(text, `{"id":"actors"}`, `{"id":"actors","ySort":true}`, 1)
+	text = strings.Replace(text, `{"id":"actors","kind":"objects"}`, `{"id":"actors","kind":"objects","ySort":true}`, 1)
 	f := worldFixture(t, "w.world.json#start", text)
 	var got []string
 	for _, w := range f.s.Warnings() {
 		got = append(got, w.Error())
 	}
 	want := []string{
-		`world: rooms[start].mapLayers[ground]: a tile layer in the Y-sorted layer "actors" draws tile by tile and is not chunked`,
 		`world: rooms[start].objects[nolayer]: draws (Sprite) but has no layer`,
 		`world: rooms[start].objects[halo]: its LayerOffset chain puts it on render layer 201, outside the band of layer "actors"`,
 	}
@@ -543,7 +547,7 @@ func TestRoomTool(t *testing.T) {
 
 // withRoom adds an empty room to a world text.
 func withRoom(text, id string, x, y, w, h float32) string {
-	room := fmt.Sprintf(`{"id":%q,"position":{"x":%g,"y":%g},"size":{"x":%g,"y":%g},"mapLayers":[],"objects":[]},`, id, x, y, w, h)
+	room := fmt.Sprintf(`{"id":%q,"position":{"x":%g,"y":%g},"size":{"x":%g,"y":%g},"objects":[]},`, id, x, y, w, h)
 	return strings.Replace(text, `"rooms":[`, `"rooms":[`+room, 1)
 }
 
@@ -909,23 +913,43 @@ func TestRoomResizeShiftInstance(t *testing.T) {
 	}
 }
 
-// TestRoomResizeShiftLayers: a tile layer moves by whole cells and keeps
-// the remainder in its offset, an image layer moves its offset.
+// TestRoomResizeShiftLayers: with tile layers in the world, the left edge
+// moves in whole tiles that are also whole grid cells, and each tile layer
+// the room has cells in moves its cellOrigin back by as many tiles.
 func TestRoomResizeShiftLayers(t *testing.T) {
+	block := `{"worldGrid":{"cellSize":{"x":12,"y":12},"origin":{"x":0,"y":0}}}`
+	f := shiftFixture(t, func(s string) string { return withEditor(s, block) })
+	// The left edge at -64 goes to -85: the grid's -84 is not a whole tile
+	// away, so the edge moves by the step of 24 (grid 12, tiles of 8) to
+	// -88: three tiles.
+	ev := resizeLeft(t, f, -85)
+	if ev.Position.X != -88 {
+		t.Errorf("position %v, want x -88", ev.Position)
+	}
+	want := []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 3}}}
+	if !reflect.DeepEqual(ev.Layers, want) {
+		t.Errorf("layers %+v\nwant   %+v", ev.Layers, want)
+	}
+}
+
+// TestRoomResizeNoTileLayers: a world without tile layers moves the left
+// edge on the grid alone.
+func TestRoomResizeNoTileLayers(t *testing.T) {
 	block := `{"worldGrid":{"cellSize":{"x":12,"y":12},"origin":{"x":0,"y":0}}}`
 	f := shiftFixture(t, func(s string) string {
 		s = withEditor(s, block)
-		return strings.Replace(s, `"mapLayers":[`, `"mapLayers":[{"kind":"image","id":"sky","layer":"back","image":"box.png"},`, 1)
+		s = strings.Replace(s, `,
+		{"id":"ground","kind":"tiles","tilesets":["t","u"]},{"id":"floor","kind":"tiles","tilesets":["t"]}]`, `]`, 1)
+		s = strings.Replace(s, `"layers":{
+			"ground":{"width":2,"height":1,"tiles":[0,1]}
+		},`, ``, 1)
+		return strings.Replace(s, `"layers":{
+			"floor":{"width":1,"height":1,"tiles":[0]}
+		},`, ``, 1)
 	})
-	// The left edge at -64 goes to -85, which rounds to the grid's -84:
-	// d = -20, two whole tiles of 8 and 4 left over.
 	ev := resizeLeft(t, f, -85)
-	want := []worldedit.LayerShift{
-		{Layer: "sky", Offset: worldfile.Vec{X: 20}},
-		{Layer: "ground", CellOrigin: worldfile.Point{X: 2}, Offset: worldfile.Vec{X: 4}},
-	}
-	if !reflect.DeepEqual(ev.Layers, want) {
-		t.Errorf("layers %+v\nwant   %+v", ev.Layers, want)
+	if ev.Position.X != -84 || len(ev.Layers) != 0 {
+		t.Errorf("resize %+v, want x -84 and no layer shifts", ev)
 	}
 }
 
@@ -1024,37 +1048,37 @@ func TestWorldLayerEdits(t *testing.T) {
 
 	t.Run("move in the overview", func(t *testing.T) {
 		f := worldFixture(t, "w.world.json", text)
-		if g, fl := mapRenderLayer(t, f, 2, 1), mapRenderLayer(t, f, 1, 1); g != 0 || fl != 100 {
+		if g, fl := mapRenderLayer(t, f, 2, 1), mapRenderLayer(t, f, 1, 1); g != 200 || fl != 300 {
 			t.Fatalf("ground %d, floor %d", g, fl)
 		}
-		next, err := worldedit.MoveLayer([]byte(text), "back", 1)
+		next, err := worldedit.MoveLayer([]byte(text), "ground", 3)
 		if err != nil {
 			t.Fatal(err)
 		}
 		f.apply(string(next))
 		f.settleRooms()
-		if g, fl := mapRenderLayer(t, f, 2, 1), mapRenderLayer(t, f, 1, 1); g != 100 || fl != 0 {
-			t.Errorf("after the move ground %d, floor %d, want 100 and 0", g, fl)
+		if g, fl := mapRenderLayer(t, f, 2, 1), mapRenderLayer(t, f, 1, 1); g != 300 || fl != 200 {
+			t.Errorf("after the move ground %d, floor %d, want 300 and 200", g, fl)
 		}
 	})
 
 	t.Run("ySort", func(t *testing.T) {
 		f := worldFixture(t, "w.world.json", text)
-		if f.e.Layers().Options(mapRenderLayer(t, f, 2, 1)).YSort {
+		if f.e.Layers().Options(5).YSort {
 			t.Fatal("back is Y-sorted before the edit")
 		}
-		next, err := worldedit.SetLayer([]byte(text), worldfile.Layer{ID: "back", YSort: true})
+		next, err := worldedit.SetLayer([]byte(text), worldfile.Layer{ID: "back", Kind: worldfile.KindObjects, YSort: true})
 		if err != nil {
 			t.Fatal(err)
 		}
 		f.apply(string(next))
 		f.settleRooms()
-		if !f.e.Layers().Options(mapRenderLayer(t, f, 2, 1)).YSort {
+		if !f.e.Layers().Options(5).YSort {
 			t.Error("back is not Y-sorted after the edit")
 		}
 		f.apply(text) // undo
 		f.settleRooms()
-		if f.e.Layers().Options(mapRenderLayer(t, f, 2, 1)).YSort {
+		if f.e.Layers().Options(5).YSort {
 			t.Error("back is still Y-sorted after the undo")
 		}
 	})

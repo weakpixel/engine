@@ -25,12 +25,13 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 }
 `
 
-// world has three layers: plain, Y-sorted, and with an effect.
+// world has three layers: plain tiles, Y-sorted objects, and objects with an
+// effect.
 const world = `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"back"},{"id":"actors","ySort":true},
-		{"id":"fog","effect":{"shader":"fx/fog.kage","params":[0.5,0,0,0],"blend":"multiply","clear":"#ff000080"}}],
+	"layers":[{"id":"back","kind":"tiles","tilesets":["t"]},{"id":"actors","kind":"objects","ySort":true},
+		{"id":"fog","kind":"objects","effect":{"shader":"fx/fog.kage","params":[0.5,0,0,0],"blend":"multiply","clear":"#ff000080"}}],
 	"tilesets":[{"id":"t","source":"tiles/t.tsj"}],
-	"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[]}]}`
+	"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":[]}]}`
 
 func pngFile(t testing.TB, w, h int) *fstest.MapFile {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))

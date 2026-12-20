@@ -340,10 +340,10 @@ In a [native world](engine/worlds.md) (`*.world.json`) every object edit tool al
 | `remove_component` | Remove a component. Required components are refused. On an instance a component of the prefab is removed by writing `null`; one only the instance added is deleted |
 | `set_override`, `revert_override` | Write an override on a prefab instance; remove one (and the objects above it that held only it) so the prefab's value shows again |
 | `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components; the editor's default layer from a Tiled backdrop is not computed here. In a world the record's `layer` is `band`, else the world's `editor.defaultLayer` |
-| `set_object_layer` | Move an object of a world room to another of the world's layers (`path`, `room`, `id` or `index` of an object that has an id, `layer`): writes the record's `layer` only |
-| `add_world_layer`, `delete_world_layer`, `rename_world_layer`, `move_world_layer`, `set_world_layer` | Edit a world's draw layers (`path`, `id`; see below) |
+| `set_object_layer` | Move an object of a world room to another of the world's `objects` layers (`path`, `room`, `id` or `index` of an object that has an id, `layer`): writes the record's `layer` only |
+| `add_world_layer`, `delete_world_layer`, `rename_world_layer`, `move_world_layer`, `set_world_layer` | Edit a world's layers (`path`, `id`; see below) |
 | `rename_room`, `delete_room`, `duplicate_room`, `set_room_name`, `set_default_room` | Manage a world's rooms (`path`, `room`; see below) |
-| `add_map_layer`, `delete_map_layer`, `rename_map_layer`, `move_map_layer`, `set_map_layer` | Edit a world room's tile and image layers (`path`, `room`, `id`; see below) |
+| `set_room_image`, `clear_room_layer` | Set a world room's picture of an image layer, or clear its tiles or picture of a layer (`path`, `room`, `layer`; see below) |
 | `add_tileset`, `remove_tileset`, `rename_tileset`, `set_world_editor` | Edit a world's tilesets and its `editor` block (see below) |
 | `remove_object` | Delete an object. Refused, with the referrers named, while another object refers to its id |
 | `set_asset_field` | Set an asset field; the key must exist and be a file of the kind the field takes |
@@ -354,28 +354,26 @@ The world layer tools change the world as a whole (no `room`) through [`worldmap
 
 | Tool | Arguments |
 | --- | --- |
-| `add_world_layer` | `id`, optional `index` (0 is the back, default the front), `name`, `ySort`, `effect` |
-| `delete_world_layer` | `id`. Deletes the layer's objects and map layers in every room, the objects attached to them through `Parent`, and the layer's `editor` entries. The answer's `removed` lists, per room, the object and map layer ids that went |
+| `add_world_layer` | `id`, `kind` (`tiles`, `image` or `objects`), optional `index` (0 is the back, default the front), `name`, `ySort`, `effect`, and `fields`: the other layer members as the document writes them (`tilesets`, required for a tile layer, `collisionLayer`, `dataOnly`, `image`, `repeatX`, `repeatY` and the draw options) |
+| `delete_world_layer` | `id`. Deletes the layer's content in every room (cells, a picture, or its objects with the objects attached to them through `Parent`) and the layer's `editor` entries. The answer's `removed` lists, per room, the object ids that went and whether the room had `content` of the layer |
 | `rename_world_layer` | `id`, `newId`. Rewrites every reference to the layer |
 | `move_world_layer` | `id`, `index` |
-| `set_world_layer` | `id`, and any of `name`, `ySort`, `effect`; what is left out keeps its value, and an empty name, false `ySort` or `null` effect removes the field |
+| `set_world_layer` | `id`, and any of `name`, `ySort`, `effect` and `fields` (`null` removes a member); what is left out keeps its value, and an empty name, false `ySort` or `null` effect removes the field. `id` and `kind` are refused in `fields`: a kind never changes. A tileset that a room's cells use cannot leave a tile layer's `tilesets` |
 
-The room, map layer, tileset and editor tools work the same way:
+The room, room content, tileset and editor tools work the same way:
 
 | Tool | Arguments |
 | --- | --- |
 | `rename_room` | `room`, `newId`. Rewrites `defaultRoom` and the `Target` of every `RoomExit` of the world that goes to the room (`World` empty); exits from other worlds are not changed |
 | `delete_room` | `room`. Deletes the room with its content; the last room is refused, and `defaultRoom` moves to the first room left when it named it. The answer's `danglingExits` lists the exits of other rooms (`room`, `object`, `part`) that still go to it; they stay as they are |
-| `duplicate_room` | `room`, `newId`, `x`, `y`. Appends a copy at that top-left corner; its map layers and objects keep their ids |
+| `duplicate_room` | `room`, `newId`, `x`, `y`. Appends a copy at that top-left corner; its content and objects keep their ids |
 | `set_room_name` | `room`, `name`; empty removes it |
 | `set_default_room` | `room` |
-| `add_map_layer` | `room`, `layer` (the map layer as the document writes it: `kind`, `id` and its other fields), optional `index` (default last). A tile layer without `width`, `height` and `tiles` starts empty and grows as it is painted |
-| `delete_map_layer`, `rename_map_layer` | `room`, `id`, and `newId` for a rename |
-| `move_map_layer` | `room`, `id`, `index` |
-| `set_map_layer` | `room`, `id`, `fields`: the members to change; `null` removes one. `id`, `kind`, `cellOrigin`, `width`, `height` and `tiles` are refused |
+| `set_room_image` | `room`, `layer` (an image layer), `image` (a png asset key; empty removes the room's picture, so the layer's own shows) |
+| `clear_room_layer` | `room`, `layer`. Removes the room's cells or picture of a tile or image layer |
 | `add_tileset` | `id`, `source` (a `.tsj` asset key) |
-| `remove_tileset` | `id`. Refused while a tile layer uses it; the error names each `room/layer` |
-| `rename_tileset` | `id`, `newId`. Rewrites the `tileset` of every tile layer that uses it |
+| `remove_tileset` | `id`. Refused while a tile layer lists it; the error names each layer |
+| `rename_tileset` | `id`, `newId`. Rewrites the `tilesets` of every tile layer and the `set` of every cell that name it |
 | `set_world_editor` | Any of `worldGrid` (a grid, `null` removes it), `defaultLayer` (empty removes it) and `layerGrids` (grids by layer id, `null` removes one). A grid is `{cellSize: {x, y}, origin?: {x, y}}` with positive sides |
 
 ### The game

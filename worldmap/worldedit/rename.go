@@ -9,9 +9,9 @@ import (
 )
 
 // RenameLayer renames the layer id to newID and rewrites every reference
-// to it: the "layer" of objects and map layers in every room,
-// editor.defaultLayer and the key of editor.layerGrids. Rooms without a
-// reference keep every byte.
+// to it: the "layer" of objects and the key of the rooms' content of it in
+// every room, editor.defaultLayer and the key of editor.layerGrids. Rooms
+// without a reference keep every byte.
 func RenameLayer(doc []byte, id, newID string) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -44,10 +44,8 @@ func RenameLayer(doc []byte, id, newID string) ([]byte, error) {
 				next, err = set(next, newID, "rooms", ri, "objects", j, "layer")
 			}
 		}
-		for j, l := range r.MapLayers {
-			if l.Layer == id && err == nil {
-				next, err = set(next, newID, "rooms", ri, "mapLayers", j, "layer")
-			}
+		if _, has := r.Layers[id]; has && err == nil {
+			next, err = renameMember(next, id, newID, "rooms", ri, "layers")
 		}
 	}
 	if err == nil {
@@ -78,4 +76,19 @@ func (w *world) renameInEditor(doc []byte, id, newID string) ([]byte, error) {
 		}
 	}
 	return doc, nil
+}
+
+// renameMember moves the member id of the object at path to the key newID,
+// with its value as written. The member goes to the end of the object.
+func renameMember(doc []byte, id, newID string, path ...any) ([]byte, error) {
+	at := append(append([]any(nil), path...), id)
+	span, err := jsonedit.Find(doc, at...)
+	if err != nil {
+		return nil, err
+	}
+	value := append([]byte(nil), doc[span.Start:span.End]...)
+	if doc, err = jsonedit.Delete(doc, at...); err != nil {
+		return nil, err
+	}
+	return jsonedit.Set(doc, value, append(append([]any(nil), path...), newID)...)
 }

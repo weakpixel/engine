@@ -117,7 +117,8 @@ func TestPaintResizes(t *testing.T) {
 		t.Fatalf("resize %+v", r)
 	}
 	for i := range want {
-		if !sameTile(r.Tiles[i], want[i]) {
+		l, _, _ := f.s.world.tileLayer("ground")
+		if !sameTile(l, r.Tiles[i], want[i]) {
 			t.Errorf("tiles[%d] = %+v, want %+v", i, r.Tiles[i], want[i])
 		}
 	}
@@ -129,13 +130,43 @@ func TestPaintResizes(t *testing.T) {
 	}
 }
 
+// TestPaintSecondTileset: a brush with a set paints cells that name it, and
+// a stroke in a layer the room has no cells in starts them.
+func TestPaintSecondTileset(t *testing.T) {
+	f := paintFixture(t)
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Set: "u", Tile: 2}); err != nil {
+		t.Fatal(err)
+	}
+	f.stroke(cell1)
+	if ev := eventsOf[Tiles](f); len(ev) != 1 || ev[0].Cells[0].Tile != (worldfile.Tile{Set: "u", ID: 2}) {
+		t.Fatalf("Tiles %+v", ev)
+	}
+	// Tile 1 of u is not tile 1 of t (the cell's value).
+	l, _, _ := f.s.world.tileLayer("ground")
+	if sameTile(l, worldfile.Tile{ID: 1}, worldfile.Tile{Set: "u", ID: 1}) || !sameTile(l, worldfile.Tile{ID: 1}, worldfile.Tile{Set: "t", ID: 1}) {
+		t.Error("sameTile does not compare the tilesets")
+	}
+
+	f.events = nil
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "floor", Tile: 1}); err != nil {
+		t.Fatal(err)
+	}
+	f.stroke(cell1)
+	ev := eventsOf[TileLayerResize](f)
+	if len(ev) != 1 || ev[0].Layer != "floor" || ev[0].CellOrigin != image.Pt(1, 0) || ev[0].Width != 1 || ev[0].Tiles[0] != (worldfile.Tile{ID: 1}) {
+		t.Fatalf("first stroke in floor %+v", ev)
+	}
+}
+
 func TestSetBrush(t *testing.T) {
 	f := paintFixture(t)
 	tests := []struct {
 		b    Brush
 		want string
 	}{
-		{Brush{Tool: PaintTiles, Layer: "nope"}, `room start has no tile layer "nope"`},
+		{Brush{Tool: PaintTiles, Layer: "nope"}, `the world has no tile layer "nope"`},
+		{Brush{Tool: PaintTiles, Layer: "back"}, `the world has no tile layer "back"`},
+		{Brush{Tool: PaintTiles, Layer: "floor", Set: "u"}, `tileset "u" is not one of layer "floor"'s tilesets`},
 		{Brush{Tool: PaintTiles, Layer: "ground", Tile: -1}, "tile -1 is negative"},
 		{Brush{Tool: 7}, "unknown paint tool 7"},
 	}
@@ -154,4 +185,14 @@ func TestSetBrush(t *testing.T) {
 	if _, err := ParsePaintTool("brush"); err == nil {
 		t.Error("ParsePaintTool accepted brush")
 	}
+}
+
+// mustTileLayer returns the world's tile layer id.
+func (w *worldView) mustTileLayer(t *testing.T, id string) *worldfile.Layer {
+	t.Helper()
+	l, _, ok := w.tileLayer(id)
+	if !ok {
+		t.Fatalf("no tile layer %q", id)
+	}
+	return l
 }

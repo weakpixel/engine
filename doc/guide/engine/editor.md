@@ -76,13 +76,13 @@ A session whose path is a native [world](worlds.md) (`forest.world.json`) edits 
 
 `editor.WorldPath(path)` splits such a path into the world key and the room id. The text given to `Open`, `OpenAt` and `Apply` is always the whole world document. The session spawns room maps from that text with [`LoadRoomData`](worlds.md#loading-a-room) and `NoDocuments`, so the view shows what the host holds, not the saved file, and spawns the open room's objects itself:
 
-- **Only the open room applies.** `Apply` decodes the world's header and the open room, and diffs that room's objects by id as in a level. A change to another room reloads only its map in the overview and changes nothing in a room view. A change to the open room's map layers reloads its map; its objects stay.
+- **Only the open room applies.** `Apply` decodes the world's header and the open room, and diffs that room's objects by id as in a level. A change to another room reloads only its map in the overview and changes nothing in a room view. A change to the open room's tiles or pictures reloads its map; its objects stay.
 - **Coordinates.** Objects live at their world position: the room's `position` plus a root's `Transform`. Edits (`Edit`, drops, created objects through `DocumentPos(p)`) are written room-local, so moving a room never rewrites its objects.
-- **Layers.** Each record's `"layer"` names its band and the drawn components' `Layer` is the sublayer, as `LoadRoom` resolves them. A host puts a record on another band by editing the text (`worldedit.SetObjectLayer`), not through the session. A level document with `"layer"` is an error: `objects[N]: "layer" is a field of the objects of world rooms, not of level documents`.
-- **Text edits.** The edits that start in the viewport (`RoomMove`, `RoomCreate`, `RoomResize`, `Tiles`, `TileLayerResize`, and `Edit` in a room) are events; the host writes each into the world text with the matching function of [`worldmap/worldedit`](worlds.md#editing-the-text), or all of them with `hostedit.Apply` of `editor/bridge/hostedit`. Edits from a panel (layers, an object's layer, map layers, tilesets, rooms, the `editor` block, and a room's objects through `worldedit.EditRoom`) are not events: the host edits the text with `worldedit` and applies the new document. After a layer is added, moved, renamed, deleted or its `ySort` or `effect` changed, `Apply` spawns the room maps again, so the new bands and effects show without reopening.
-- **Band.** `SetBand(id)` picks the current band (`""` clears it). New objects go into `DefaultBand()`: the current band, else `editor.defaultLayer`, else none.
-- **Lists.** `InWorld()`, `OpenRoom()`, `Rooms()` (id, name, position, size), `WorldLayerList()` (id, name, Y-sort, effect) and `WorldLayers()` (the layer table) describe the open world.
-- **Warnings.** `Warnings()` returns what does not stop a document, each starting with `world: `: an ignored part of the `editor` block, a drawn object without a `"layer"` or with a sublayer outside its band, a `LayerOffset` chain that leaves its band, and a tile layer in a Y-sorted band (it draws tile by tile, not in chunks).
+- **Layers.** Each record's `"layer"` names its band (an `objects` layer of the world) and the drawn components' `Layer` is the sublayer, as `LoadRoom` resolves them. A host puts a record on another band by editing the text (`worldedit.SetObjectLayer`), not through the session. A level document with `"layer"` is an error: `objects[N]: "layer" is a field of the objects of world rooms, not of level documents`.
+- **Text edits.** The edits that start in the viewport (`RoomMove`, `RoomCreate`, `RoomResize`, `Tiles`, `TileLayerResize`, and `Edit` in a room) are events; the host writes each into the world text with the matching function of [`worldmap/worldedit`](worlds.md#editing-the-text), or all of them with `hostedit.Apply` of `editor/bridge/hostedit`. Edits from a panel (layers, an object's layer, a room's picture or cleared content, tilesets, rooms, the `editor` block, and a room's objects through `worldedit.EditRoom`) are not events: the host edits the text with `worldedit` and applies the new document. After a layer is added, moved, renamed, deleted or any of its settings changed, `Apply` spawns the room maps again, so the new bands and effects show without reopening.
+- **Band.** `SetBand(id)` picks the current band, an `objects` layer (`""` clears it; a tile or image layer is an error). New objects go into `DefaultBand()`: the current band, else `editor.defaultLayer`, else none.
+- **Lists.** `InWorld()`, `OpenRoom()`, `Rooms()` (id, name, position, size), `WorldLayerList()` (id, kind, name, Y-sort, effect, a tile layer's tilesets) and `WorldLayers()` (the layer table) describe the open world.
+- **Warnings.** `Warnings()` returns what does not stop a document, each starting with `world: `: an ignored part of the `editor` block, a drawn object without a `"layer"` or with a sublayer outside its band, and a `LayerOffset` chain that leaves its band.
 - **Grids.** In a world, `ActiveGrid()` is the overview's `editor.worldGrid`, or in a room view the `editor.layerGrids` entry of the current band (else of the grabbed object's band) at the room's position, else the world's tile size from the room's corner. [Snapping](#snapping-and-the-grid) and the drawn grid use it; `SetGrid` applies outside worlds.
 
 ### Editing rooms
@@ -102,16 +102,18 @@ The overview edits the rectangles of rooms. What the left button does depends on
 
 **Opening.** Two clicks on the same room within `editor.DoubleClick` (400 ms), with no drag between, emit `RoomOpen{Room}`. The session changes nothing: the host opens the room view (`<world>#<room>`).
 
-**Creating.** With `RoomToolCreate`, pressing and dragging draws a rectangle with both corners rounded to the grid, drawn in the warning color while it overlaps another room (overlap is allowed). Releasing it emits `RoomCreate{Room, Position, Size}` and `RoomToolChange{RoomToolSelect}`, so a host's toolbar follows. The session picks the id `room-<n>` for the lowest `n` that no room has. The host appends a room with that id, position and size, no `name`, no map layers and no objects. The rectangle stays drawn until the next text is applied; the text with the room spawns its empty map. A drag that ends less than one grid cell wide or high creates nothing and keeps the tool.
+**Creating.** With `RoomToolCreate`, pressing and dragging draws a rectangle with both corners rounded to the grid, drawn in the warning color while it overlaps another room (overlap is allowed). Releasing it emits `RoomCreate{Room, Position, Size}` and `RoomToolChange{RoomToolSelect}`, so a host's toolbar follows. The session picks the id `room-<n>` for the lowest `n` that no room has. The host appends a room with that id, position and size, no `name`, no content and no objects. The rectangle stays drawn until the next text is applied; the text with the room spawns its empty map. A drag that ends less than one grid cell wide or high creates nothing and keeps the tool.
 
 **Resizing.** Pressing within 6 window pixels of a room's edge grabs that edge, and near a corner both edges; the cursor shows the resize arrows and the hovered room draws squares on its corners and edge midpoints. A room that is too small on screen keeps its middle third as its body. Each grabbed edge follows the cursor rounded to the grid. A room keeps at least one grid cell (one pixel with Alt) on each axis, and an edge stops at the opposite one. On release the session emits `RoomResize{Room, Position, Size, Layers, Edits}`, unless the room ended where it began.
+
+**Edges on tiles.** When the world has a tile layer, a left or top edge rounds to a common multiple of the grid and the world's tile size, because cells can only shift by whole cells (a room has no per-layer `offset`). The right and bottom edges follow the grid alone.
 
 **What a resize keeps in place.** Everything a room holds is placed relative to its top-left corner, so moving the left or top edge by `d` would move the content. The session keeps it where it is in the world by shifting it by `-d`, and reports the shifts in the same event, so the host writes them as one change and one undo step:
 
 | Content | Shift |
 | --- | --- |
-| A tile layer | `cellOrigin` by whole cells (toward zero), the remainder into `offset`: a `LayerShift{Layer, CellOrigin, Offset}` with the new values |
-| An image layer | `offset` by `-d`, as a `LayerShift` |
+| The room's cells of a tile layer | `cellOrigin` by `-d` in whole cells: a `LayerShift{Layer, CellOrigin}` with the new value |
+| The room's picture of an image layer | Nothing: a picture is placed by its layer, which belongs to the world |
 | A root object, without a `Parent` | Its `Transform.Pos`, as an `Edit`: the whole component pruned for a plain object, the override (`Override` set) for a prefab instance. An instance's `Pos` is its prefab's root, with its own override over it |
 | An object with a `Parent` | Nothing, it follows its parent |
 
@@ -119,15 +121,15 @@ A resize of the right or bottom edge has no shifts. The data of a shrunk room is
 
 ### Tile painting
 
-`SetBrush(Brush{Tool, Layer, Tile, Flip})` turns the left button of a room view into a tile brush on the room's tile layer `Layer`:
+`SetBrush(Brush{Tool, Layer, Set, Tile, Flip})` turns the left button of a room view into a tile brush on the world's tile layer `Layer`, painting from its tileset `Set` (`""` is the layer's first):
 
 | `PaintTool` | Name | Left button |
 | --- | --- | --- |
 | `PaintOff` (the default) | `off` | Selects and drags objects |
-| `PaintTiles` | `paint` | Paints `Tile` (a tile id in the layer's tileset) with `Flip`; Shift adds a horizontal flip and Alt a vertical one, per cell |
+| `PaintTiles` | `paint` | Paints `Tile` (a tile id in tileset `Set`) with `Flip`; Shift adds a horizontal flip and Alt a vertical one, per cell |
 | `PaintErase` | `erase` | Empties cells |
 
-A stroke shows at once as a preview over the map; the document changes only when the button goes up, as one `Tiles` event (each changed cell's index into the layer's `tiles` array and its new value), or one `TileLayerResize` when the stroke reached past the layer's rectangle (the new `cellOrigin`, `width`, `height` and the whole `tiles` array). The preview stays until the map reloads from the host's new text, so the text stays the result and undo in the host restores the cells. Erasing outside the layer changes nothing. `SetBrush` returns an error for a paint or erase brush outside a room view, an unknown tile layer or a negative tile; `PaintOff` always works. `ParsePaintTool` reads the names.
+A stroke shows at once as a preview over the map; the document changes only when the button goes up, as one `Tiles` event (each changed cell's index into the room's `tiles` array of the layer and its new value, with its tileset), or one `TileLayerResize` when the stroke reached past the room's rectangle of cells (the new `cellOrigin`, `width`, `height` and the whole `tiles` array). The preview stays until the map reloads from the host's new text, so the text stays the result and undo in the host restores the cells. Erasing outside the layer changes nothing. `SetBrush` returns an error for a paint or erase brush outside a room view, an unknown tile layer, a tileset the layer does not list, or a negative tile; `PaintOff` always works. `ParsePaintTool` reads the names.
 
 ## Modes
 

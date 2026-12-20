@@ -8,9 +8,10 @@ import (
 )
 
 const world = `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},
-"layers":[{"id":"back"}],"tilesets":[{"id":"t","source":"t.tsj"}],
+"layers":[{"id":"ground","kind":"tiles","tilesets":["t","u"]},{"id":"back","kind":"objects"}],
+"tilesets":[{"id":"t","source":"t.tsj"},{"id":"u","source":"u.tsj"}],
 "rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":32,"y":32},
-"mapLayers":[{"kind":"tiles","id":"ground","layer":"back","tileset":"t","width":2,"height":1,"tiles":[0,1]}],
+"layers":{"ground":{"width":2,"height":1,"tiles":[0,1]}},
 "objects":[{"id":"hero","layer":"back","components":{"Transform":{"Pos":{"X":1,"Y":2}},"Sprite":{"ID":"old.png"}}}]}]}`
 
 func run(t *testing.T, msg string) (string, bool, error) {
@@ -50,23 +51,23 @@ func TestApply(t *testing.T) {
 			}
 		}},
 		{"roomResize", `{"type":"roomResize","room":"a","position":{"x":-8,"y":0},"size":{"x":40,"y":32},
-			"layers":[{"layer":"ground","cellOrigin":{"x":1,"y":0},"offset":{"x":0.5,"y":0}}],
+			"layers":[{"layer":"ground","cellOrigin":{"x":1,"y":0}}],
 			"edits":[{"id":"hero","component":"Transform","json":{"Pos":{"X":9,"Y":2}}}]}`, func(t *testing.T, text string) {
 			r := room(t, text)
-			if r.Position.X != -8 || r.Size.X != 40 || r.MapLayers[0].CellOrigin.X != 1 || r.MapLayers[0].Offset.X != 0.5 {
+			if r.Position.X != -8 || r.Size.X != 40 || r.Layers["ground"].CellOrigin.X != 1 {
 				t.Errorf("room %+v", r)
 			}
 			if !strings.Contains(string(r.Objects[0].Record), `"X":9`) {
 				t.Errorf("hero %s", r.Objects[0].Record)
 			}
 		}},
-		{"tiles", `{"type":"tiles","room":"a","layer":"ground","cells":[[0,3],[1,null]]}`, func(t *testing.T, text string) {
-			if l := room(t, text).MapLayers[0]; l.Tiles[0].ID != 3 || !l.Tiles[1].Empty {
+		{"tiles", `{"type":"tiles","room":"a","layer":"ground","cells":[[0,{"set":"u","id":3}],[1,null]]}`, func(t *testing.T, text string) {
+			if l := room(t, text).Layers["ground"]; l.Tiles[0] != (worldfile.Tile{Set: "u", ID: 3}) || !l.Tiles[1].Empty {
 				t.Errorf("tiles %+v", l.Tiles)
 			}
 		}},
 		{"tileLayerResize", `{"type":"tileLayerResize","room":"a","layer":"ground","cellOrigin":{"x":-1,"y":0},"width":3,"height":1,"tiles":[null,0,{"id":1,"flip":["horizontal"]}]}`, func(t *testing.T, text string) {
-			l := room(t, text).MapLayers[0]
+			l := room(t, text).Layers["ground"]
 			if l.CellOrigin.X != -1 || l.Width != 3 || l.Tiles[2].Flip != worldfile.FlipHorizontal {
 				t.Errorf("layer %+v", l)
 			}

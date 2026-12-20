@@ -16,18 +16,18 @@ const exitWorld = `{
   "version": 0,
   "defaultRoom": "loft",
   "tileSize": {"x": 8, "y": 8},
-  "layers": [{"id": "main"}],
+  "layers": [{"id": "main", "kind": "objects"}],
   "tilesets": [],
   "rooms": [
-    {"id": "hall", "name": "Hall", "position": {"x": 0, "y": 0}, "size": {"x": 64, "y": 32}, "mapLayers": [],
+    {"id": "hall", "name": "Hall", "position": {"x": 0, "y": 0}, "size": {"x": 64, "y": 32},
       "objects": [
         {"id": "up", "layer": "main", "components": {"RoomExit": {"Target": "loft", "World": "", "Spawn": "s"}}},
         {"id": "door", "prefab": "door.prefab.json", "children": {"trigger": {"RoomExit": {"Target": "loft"}}}},
         {"id": "away", "components": {"RoomExit": {"Target": "loft", "World": "other.world.json"}}}
       ]},
-    {"id": "loft", "position": {"x": 64, "y": 0}, "size": {"x": 64, "y": 32}, "mapLayers": [],
+    {"id": "loft", "position": {"x": 64, "y": 0}, "size": {"x": 64, "y": 32},
       "objects": [{"id": "stay", "components": {"RoomExit": {"Target": "loft"}}}]},
-    {"id": "cave", "position": {"x": 128, "y": 0}, "size": {"x": 64, "y": 32}, "mapLayers": [],
+    {"id": "cave", "position": {"x": 128, "y": 0}, "size": {"x": 64, "y": 32},
       "objects": [{"components": {"RoomExit": {"Target": "loft"}}}]}
   ]
 }`

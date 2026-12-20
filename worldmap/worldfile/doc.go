@@ -1,5 +1,5 @@
 // Package worldfile reads the native world document (*.world.json): a
-// world's draw layers, tilesets and rooms.
+// world's layers, tilesets and rooms.
 //
 // [Decode] reads the world and keeps each room as raw JSON; [File.Room]
 // decodes one room when it is needed, so loading one room of a large world

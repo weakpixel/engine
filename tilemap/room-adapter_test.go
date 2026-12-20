@@ -17,19 +17,24 @@ const plainRoomTiles = `[1, {"id":2,"flip":["horizontal"]}, null, 3,
 	3, null, 0, 3]`
 
 // plainWorld is a world in folder w/ (so its root-relative keys exercise
-// worldfile.DepPath) whose room "start" has plainMap's tile layer as "l", plus an
-// image layer drawn under it and a data-only layer. layerFields go into
-// the tile layer "l".
-func plainWorld(layerFields string) string {
+// worldfile.DepPath) whose room "start" has plainMap's tile layer as "l",
+// plus an image layer drawn under it and a data-only layer. Room "other"
+// has two cells of "l", one from its second tileset.
+func plainWorld() string {
 	return `{"format":"weakpixel.world","version":0,"defaultRoom":"start","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"back"},{"id":"main"}],
+	"layers":[
+		{"id":"sky","kind":"image","image":"bg.png","repeatX":true,"parallax":{"x":0.5,"y":1},"tint":"#ff000080"},
+		{"id":"l","kind":"tiles","tilesets":["t","tall"]},
+		{"id":"walls","kind":"tiles","tilesets":["t"],"dataOnly":true,"visible":false},
+		{"id":"main","kind":"objects"}],
 	"tilesets":[{"id":"tall","source":"tall.tsj"},{"id":"t","source":"t.tsj"}],
-	"rooms":[{"id":"start","position":{"x":-32,"y":0},"size":{"x":32,"y":24},"mapLayers":[
-		{"kind":"image","id":"sky","layer":"back","image":"bg.png","repeatX":true,"parallax":{"x":0.5,"y":1},"tint":"#ff000080"},
-		{"kind":"tiles","id":"l","layer":"main","tileset":"t","width":4,"height":3,"tiles":` + plainRoomTiles + layerFields + `},
-		{"kind":"tiles","id":"walls","tileset":"t","cellOrigin":{"x":-1,"y":2},"width":2,"height":1,"tiles":[3,null],"visible":false}
-	],"objects":[]},
-	{"id":"other","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],"objects":[]}]}`
+	"rooms":[{"id":"start","position":{"x":-32,"y":0},"size":{"x":32,"y":24},"layers":{
+		"l":{"width":4,"height":3,"tiles":` + plainRoomTiles + `},
+		"walls":{"cellOrigin":{"x":-1,"y":2},"width":2,"height":1,"tiles":[3,null]}
+	},"objects":[]},
+	{"id":"other","position":{"x":0,"y":0},"size":{"x":8,"y":8},"layers":{
+		"l":{"width":2,"height":1,"tiles":[{"set":"tall","id":0},0]}
+	},"objects":[]}]}`
 }
 
 var image16 = image.Pt(16, 16)
@@ -42,7 +47,7 @@ func roomFiles(t testing.TB, world string) fstest.MapFS {
 }
 
 func TestRoomMap(t *testing.T) {
-	srv := newServer(t, roomFiles(t, plainWorld("")))
+	srv := newServer(t, roomFiles(t, plainWorld()))
 	h, err := LoadMapSync(srv.Global(), "w/forest.world.json#start")
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +70,7 @@ func TestRoomMap(t *testing.T) {
 		names = append(names, l.Name)
 	}
 	if !slices.Equal(names, []string{"sky", "l", "walls"}) {
-		t.Fatalf("layers = %v, want the room's mapLayers in order", names)
+		t.Fatalf("layers = %v, want the world's tile and image layers in order", names)
 	}
 
 	sky, l, walls := m.Layers[0], m.Layers[1], m.Layers[2]
@@ -110,8 +115,28 @@ func TestRoomMap(t *testing.T) {
 	}
 }
 
+// A tile layer with two tilesets: a cell names the second with its set, a
+// plain cell is a tile of the first. Every room's map has every tile and
+// image layer, empty or not.
+func TestRoomMapTilesets(t *testing.T) {
+	srv := newServer(t, roomFiles(t, plainWorld()))
+	h, err := LoadMapSync(srv.Global(), "w/forest.world.json#other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := MapStoreOf(srv).Get(h)
+	if len(m.Layers) != 3 || m.Layers[2].W != 0 || m.Layers[0].ImageSize != (gfx.Vec2{X: 20, Y: 10}) {
+		t.Fatalf("layers = %+v", m.Layers)
+	}
+	l := m.Layers[1]
+	// tall is the world's first tileset (First 1), t the second.
+	if got := []uint32{l.Cells[0].Tile(), l.Cells[1].Tile()}; !slices.Equal(got, []uint32{m.Tilesets[0].First, m.Tilesets[1].First}) {
+		t.Errorf("cells = %v, want tall's tile 0 then t's tile 0", got)
+	}
+}
+
 func TestRoomSpawnSkipsDataOnly(t *testing.T) {
-	e := newXEnvFS(t, roomFiles(t, plainWorld("")), image16, 1)
+	e := newXEnvFS(t, roomFiles(t, plainWorld()), image16, 1)
 	var seen []int
 	es := e.spawn("w/forest.world.json#start", SpawnOptions{LayerFor: func(m *Map, l *Layer, drawIndex int) (int16, bool) {
 		seen = append(seen, m.LayerIndex(l))
@@ -127,13 +152,13 @@ func TestRoomMapErrors(t *testing.T) {
 		name, world, key string
 		want             []string
 	}{
-		{"unknown room", plainWorld(""), "w/forest.world.json#attic", []string{`rooms: unknown room "attic"`}},
-		{"no room", plainWorld(""), "w/forest.world.json", []string{"a world document is not a map"}},
-		{"tile outside the tileset", strings.Replace(plainWorld(""), `"tiles":[3,null]`, `"tiles":[9,null]`, 1),
-			"w/forest.world.json#start", []string{`rooms[start].mapLayers[walls].tiles[0]: tile 9 is not a tile of tileset "t"`}},
-		{"bad document", strings.Replace(plainWorld(""), `"layer":"main"`, `"layer":"mian"`, 1),
-			"w/forest.world.json#start", []string{`rooms[start].mapLayers[l].layer: unknown layer "mian"`}},
-		{"missing tileset file", strings.Replace(plainWorld(""), `"source":"t.tsj"`, `"source":"nope.tsj"`, 1),
+		{"unknown room", plainWorld(), "w/forest.world.json#attic", []string{`rooms: unknown room "attic"`}},
+		{"no room", plainWorld(), "w/forest.world.json", []string{"a world document is not a map"}},
+		{"tile outside the tileset", strings.Replace(plainWorld(), `"tiles":[3,null]`, `"tiles":[9,null]`, 1),
+			"w/forest.world.json#start", []string{`rooms[start].layers[walls].tiles[0]: tile 9 is not a tile of tileset "t"`}},
+		{"bad document", strings.Replace(plainWorld(), `["t","tall"]`, `["t","tal"]`, 1),
+			"w/forest.world.json#start", []string{`layers[l].tilesets: unknown tileset "tal"`}},
+		{"missing tileset file", strings.Replace(plainWorld(), `"source":"t.tsj"`, `"source":"nope.tsj"`, 1),
 			"w/forest.world.json#start", []string{"nope.tsj"}},
 	}
 	for _, tt := range tests {
@@ -155,7 +180,7 @@ func TestRoomExtractNoAllocs(t *testing.T) {
 	if testing.CoverMode() != "" || raceEnabled {
 		t.Skip("instrumentation allocates")
 	}
-	e := newXEnvFS(t, roomFiles(t, plainWorld("")), image16, 1)
+	e := newXEnvFS(t, roomFiles(t, plainWorld()), image16, 1)
 	for range 3 {
 		e.spawn("w/forest.world.json#start", SpawnOptions{Pos: gfx.Vec2{X: -32}})
 	}
@@ -169,15 +194,13 @@ func TestRoomExtractNoAllocs(t *testing.T) {
 	}
 }
 
-// TestRoomEmptyTileLayer loads and spawns a tile layer with no cells, as
-// worldedit.CreateMapLayer writes a new one before its first paint stroke.
+// TestRoomEmptyTileLayer loads and spawns a tile layer a room has no cells
+// in, as every room has a new layer before its first paint stroke.
 func TestRoomEmptyTileLayer(t *testing.T) {
 	world := `{"format":"weakpixel.world","version":0,"defaultRoom":"start","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"main"}],
+	"layers":[{"id":"new","kind":"tiles","tilesets":["t"]}],
 	"tilesets":[{"id":"t","source":"t.tsj"}],
-	"rooms":[{"id":"start","position":{"x":0,"y":0},"size":{"x":32,"y":24},"mapLayers":[
-		{"kind":"tiles","id":"new","layer":"main","tileset":"t"}
-	],"objects":[]}]}`
+	"rooms":[{"id":"start","position":{"x":0,"y":0},"size":{"x":32,"y":24},"objects":[]}]}`
 	srv := newServer(t, roomFiles(t, world))
 	h, err := LoadMapSync(srv.Global(), "w/forest.world.json#start")
 	if err != nil {

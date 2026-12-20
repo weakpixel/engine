@@ -27,13 +27,13 @@ func worldRecord(id, layer string, x, y float32) string {
 // loft (at 0,0).
 func bridgeWorld(start string, objects ...string) string {
 	return `{"format":"weakpixel.world","version":0,"name":"forest","defaultRoom":"start","tileSize":{"x":8,"y":8},
-	"layers":[{"id":"back","name":"Back"},{"id":"actors","ySort":true},{"id":"fx","effect":{"clear":"#00000000"}}],
+	"layers":[{"id":"ground","kind":"tiles","tilesets":["t"]},{"id":"back","kind":"objects","name":"Back"},{"id":"actors","kind":"objects","ySort":true},{"id":"fx","kind":"objects","effect":{"clear":"#00000000"}}],
 	"tilesets":[{"id":"t","source":"t.tsj"}],
 	"rooms":[
-		{"id":"start","name":"Start","position":` + start + `,"size":{"x":64,"y":32},"mapLayers":[
-			{"kind":"tiles","id":"ground","layer":"back","tileset":"t","width":2,"height":1,"tiles":[0,1]}
-		],"objects":[` + strings.Join(objects, ",") + `]},
-		{"id":"loft","position":{"x":0,"y":0},"size":{"x":32,"y":32},"mapLayers":[],"objects":[]}
+		{"id":"start","name":"Start","position":` + start + `,"size":{"x":64,"y":32},"layers":{
+			"ground":{"width":2,"height":1,"tiles":[0,1]}
+		},"objects":[` + strings.Join(objects, ",") + `]},
+		{"id":"loft","position":{"x":0,"y":0},"size":{"x":32,"y":32},"objects":[]}
 	]}`
 }
 
@@ -85,7 +85,8 @@ func TestWorldOpenSendsRoomsAndLayers(t *testing.T) {
 		t.Fatalf("layers %v", layers)
 	}
 	ls := layers[1]["layers"].([]any)
-	if len(ls) != 3 || ls[0].(map[string]any)["name"] != "Back" || ls[1].(map[string]any)["ySort"] != true || ls[2].(map[string]any)["effect"] != true {
+	if len(ls) != 4 || ls[0].(map[string]any)["kind"] != "tiles" || ls[1].(map[string]any)["name"] != "Back" ||
+		ls[2].(map[string]any)["ySort"] != true || ls[3].(map[string]any)["effect"] != true {
 		t.Fatalf("layers %v", ls)
 	}
 
@@ -237,7 +238,7 @@ func TestWorldRoomCreate(t *testing.T) {
 	if raw, _ := json.Marshal(got); string(raw) != want {
 		t.Fatalf("roomCreate %s\nwant %s", raw, want)
 	}
-	added := strings.Replace(old, `"rooms":[`, `"rooms":[{"id":"room-1","position":{"x":96,"y":8},"size":{"x":48,"y":32},"mapLayers":[],"objects":[]},`, 1)
+	added := strings.Replace(old, `"rooms":[`, `"rooms":[{"id":"room-1","position":{"x":96,"y":8},"size":{"x":48,"y":32},"objects":[]},`, 1)
 	f.recv(textMsg("document", "", added))
 	settleWorld(t, f)
 	if r := f.b.Rooms(); len(r) != 3 || r[0].ID != "room-1" {
@@ -261,11 +262,11 @@ func TestWorldRoomResize(t *testing.T) {
 	f.recv(textMsg("document", "", old))
 	settleWorld(t, f)
 	f.b.event(editor.RoomResize{Room: "start", Position: gfx.Vec2{X: -80, Y: 32}, Size: gfx.Vec2{X: 80, Y: 32},
-		Layers: []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 2}, Offset: worldfile.Vec{X: 4}}},
+		Layers: []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 2}}},
 		Edits:  []editor.Edit{{ID: "hero", Component: "Transform", JSON: json.RawMessage(`{"Pos":{"X":26,"Y":4}}`), Override: true}}})
 	got := f.host.take("roomResize")
 	want := `[{"edits":[{"component":"Transform","id":"hero","json":{"Pos":{"X":26,"Y":4}},"override":true}],` +
-		`"layers":[{"cellOrigin":{"x":2,"y":0},"layer":"ground","offset":{"x":4,"y":0}}],` +
+		`"layers":[{"cellOrigin":{"x":2,"y":0},"layer":"ground"}],` +
 		`"position":{"x":-80,"y":32},"room":"start","size":{"x":80,"y":32},"type":"roomResize"}]`
 	if raw, _ := json.Marshal(got); string(raw) != want {
 		t.Fatalf("roomResize %s\nwant %s", raw, want)
@@ -302,12 +303,12 @@ func TestWorldObjectLayer(t *testing.T) {
 	}
 	f.recv(textMsg("document", "", string(next)))
 	en, _ = f.b.Entity("hero")
-	if l := spriteLayerOf(f, en); l != 200 {
+	if l := spriteLayerOf(f, en); l != 300 {
 		t.Errorf("hero layer %d after the change, want fx + 0", l)
 	}
 	f.recv(textMsg("document", "", old)) // undo
 	en, _ = f.b.Entity("hero")
-	if l := spriteLayerOf(f, en); l != 100 {
+	if l := spriteLayerOf(f, en); l != 200 {
 		t.Errorf("hero layer %d after undo, want actors + 0", l)
 	}
 	for _, m := range f.host.sent {

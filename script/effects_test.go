@@ -98,8 +98,8 @@ func state() { return room.Room(), room.Busy(), room.JustEntered() }
 func TestRoomNamespaceWorld(t *testing.T) {
 	te := newTestEngine(t, map[string]string{
 		"w.world.json": `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},
-			"layers":[{"id":"main"}],"tilesets":[],
-			"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"mapLayers":[],
+			"layers":[{"id":"main","kind":"objects"}],"tilesets":[],
+			"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},
 				"objects":[{"components":{"Transform":{"Pos":{"X":1,"Y":1},"Rot":0,"Scale":{"X":1,"Y":1}},"SpawnPoint":{"Name":"s"}}}]}]}`,
 	})
 	m := te.load(t, `

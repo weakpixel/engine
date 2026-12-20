@@ -24,7 +24,7 @@ func worldDoc(layers, defaultRoom string, rooms ...string) *fstest.MapFile {
 }
 
 func worldRoom(id string, x, y, w, h int, objects ...string) string {
-	return fmt.Sprintf(`{"id":%q,"position":{"x":%d,"y":%d},"size":{"x":%d,"y":%d},"mapLayers":[],"objects":[%s]}`,
+	return fmt.Sprintf(`{"id":%q,"position":{"x":%d,"y":%d},"size":{"x":%d,"y":%d},"objects":[%s]}`,
 		id, x, y, w, h, strings.Join(objects, ","))
 }
 
@@ -43,13 +43,13 @@ const (
 //     room hall at (-500, 0) with spawn "entry" at (2, 2) in the room.
 func worldFiles() fstest.MapFS {
 	return fstest.MapFS{
-		forestKey: worldDoc(`[{"id":"back"},{"id":"actors","ySort":true}]`, "start",
+		forestKey: worldDoc(`[{"id":"back","kind":"objects"},{"id":"actors","kind":"objects","ySort":true}]`, "start",
 			worldRoom("start", 0, 0, 64, 64,
 				spawnDoc(0, 0, "start"),
 				worldExitDoc(100, 0, "loft", "", "from-start"),
 				worldExitDoc(200, 0, "", cavesKey, "entry")),
 			worldRoom("loft", 1000, 0, 32, 32, spawnDoc(5, 5, "from-start"))),
-		cavesKey: worldDoc(`[{"id":"actors","ySort":true},{"id":"back"}]`, "hall",
+		cavesKey: worldDoc(`[{"id":"actors","kind":"objects","ySort":true},{"id":"back","kind":"objects"}]`, "hall",
 			worldRoom("hall", -500, 0, 32, 32, spawnDoc(2, 2, "entry"))),
 	}
 }

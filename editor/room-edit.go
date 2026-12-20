@@ -3,6 +3,7 @@ package editor
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"slices"
 	"strconv"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // This file is the room tool of a world's overview: what the left button
@@ -300,14 +302,25 @@ func (s *Session) resizedRect(p gfx.Vec2) gfx.Rect {
 		}
 		return s.roomSnap(gfx.Vec2{Y: e + delta}, gfx.Vec2{Y: 1}).Y
 	}
+	// A left or top edge moves the room's corner, and the room's cells move
+	// back by whole tiles only (worldedit.ResizeRoom): it moves in steps that
+	// are whole tiles as well as grid cells.
+	step := s.world.cornerStep(cell)
+	corner := func(e, start, delta float32, x bool, step float32) float32 {
+		e = follow(e, delta, x)
+		if step <= 0 {
+			return e
+		}
+		return start + float32(math.Round(float64((e-start)/step)))*step
+	}
 	if ms.roomEdges&edgeLeft != 0 {
-		r.Min.X = min(follow(r.Min.X, d.X, true), r.Max.X-cell.X)
+		r.Min.X = min(corner(r.Min.X, ms.roomStart.X, d.X, true, step.X), r.Max.X-max(cell.X, step.X))
 	}
 	if ms.roomEdges&edgeRight != 0 {
 		r.Max.X = max(follow(r.Max.X, d.X, true), r.Min.X+cell.X)
 	}
 	if ms.roomEdges&edgeTop != 0 {
-		r.Min.Y = min(follow(r.Min.Y, d.Y, false), r.Max.Y-cell.Y)
+		r.Min.Y = min(corner(r.Min.Y, ms.roomStart.Y, d.Y, false, step.Y), r.Max.Y-max(cell.Y, step.Y))
 	}
 	if ms.roomEdges&edgeBottom != 0 {
 		r.Max.Y = max(follow(r.Max.Y, d.Y, false), r.Min.Y+cell.Y)
@@ -431,4 +444,30 @@ func (s *Session) applyRoomCursor() {
 	}
 	s.cursorShape = want
 	ebiten.SetCursorShape(want)
+}
+
+// cornerStep is the step a room's corner moves in on each axis when its
+// left or top edge is dragged with the grid cell cell: the least common
+// multiple of cell and the tile size, so that the room's cells shift by whole
+// tiles. A world without tile layers has no step (0); a cell that is not a
+// whole number of pixels steps by the tile size.
+func (w *worldView) cornerStep(cell gfx.Vec2) gfx.Vec2 {
+	if w.file == nil || !slices.ContainsFunc(w.file.Layers, func(l worldfile.Layer) bool { return l.Kind == worldfile.KindTiles }) {
+		return gfx.Vec2{}
+	}
+	axis := func(c, tile float32) float32 {
+		ci, ti := int(c), int(tile)
+		if float32(ci) != c || ci <= 0 || ti <= 0 {
+			return tile
+		}
+		return float32(ci / gcd(ci, ti) * ti)
+	}
+	return gfx.Vec2{X: axis(cell.X, w.tileSize.X), Y: axis(cell.Y, w.tileSize.Y)}
+}
+
+func gcd(a, b int) int {
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return a
 }

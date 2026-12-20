@@ -19,12 +19,13 @@ type RoomCollision struct {
 	grids []*tilemap.CollisionGrid
 }
 
-// AddCollision builds a collision grid for every tile layer of room that
-// names a collisionLayer, placed at pos (the room's position, which may be
-// negative), and adds it to collision.SpaceOf(w) with that layer. m is the
-// room's Ready map, whose Layers[i] is room.MapLayers[i].
+// AddCollision builds a collision grid for every tile layer of the world f
+// that names a collisionLayer, from a room's Ready map m, placed at pos (the
+// room's position, which may be negative), and adds it to
+// collision.SpaceOf(w) with that layer. m.Layers[i] is the room's content of
+// f.MapLayers()[i].
 //
-// A room without such layers returns nil and leaves the World alone, so a
+// A world without such layers returns nil and leaves the World alone, so a
 // game without collision never gets a Space. Collision layer names resolve
 // through collision.LayerNamed (register them with collision.NameLayers
 // first); every unknown name is an error naming its JSON path, and then no
@@ -32,22 +33,21 @@ type RoomCollision struct {
 //
 // It lives here, not in game, because game never imports collision: the
 // collision package stays opt-in.
-func AddCollision(w *ecs.World, m *tilemap.Map, room *worldfile.Room, pos gfx.Vec2) (*RoomCollision, error) {
+func AddCollision(w *ecs.World, m *tilemap.Map, f *worldfile.File, pos gfx.Vec2) (*RoomCollision, error) {
 	type pending struct {
 		layer *tilemap.Layer
 		mask  collision.Layers
 	}
 	var todo []pending
 	var errs []error
-	for i := range room.MapLayers {
-		src := &room.MapLayers[i]
+	for i, src := range f.MapLayers() {
 		if src.CollisionLayer == "" {
 			continue
 		}
 		mask, ok := collision.LayerNamed(src.CollisionLayer)
 		if !ok {
-			errs = append(errs, fmt.Errorf("rooms[%s].mapLayers[%s].collisionLayer: unknown collision layer %q (register it with collision.NameLayers)",
-				room.ID, src.ID, src.CollisionLayer))
+			errs = append(errs, fmt.Errorf("layers[%s].collisionLayer: unknown collision layer %q (register it with collision.NameLayers)",
+				src.ID, src.CollisionLayer))
 			continue
 		}
 		todo = append(todo, pending{layer: &m.Layers[i], mask: mask})
@@ -67,7 +67,7 @@ func AddCollision(w *ecs.World, m *tilemap.Map, room *worldfile.Room, pos gfx.Ve
 	return rc, nil
 }
 
-// Grids returns the room's grids, in map-layer order. The slice is the
+// Grids returns the room's grids, in layer order. The slice is the
 // RoomCollision's own; do not modify it.
 func (rc *RoomCollision) Grids() []*tilemap.CollisionGrid {
 	if rc == nil {
