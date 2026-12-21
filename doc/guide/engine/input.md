@@ -3,22 +3,27 @@
 Package `input` turns keyboard, mouse, gamepad and touch input into named **actions**. Game code reads `jump` and `move`, never keys; which control drives an action is data in a bindings file, stacked in **mapping contexts** per player and rebindable with saved per-player **profiles**.
 
 ```go
-acts := &input.Actions{}
-Move := acts.Vec2("move", "Walk.")
-Jump := acts.Button("jump", "Jump.")
-
 e := game.New(game.Config{FS: assets, Input: game.InputConfig{
-	Actions: acts, Bindings: "input/bindings.json",
+	Bindings: "input/bindings.json",
 }})
 e.Start(func(e *game.Engine) { e.Input().Player(0).Push("gameplay") })
+move, ok := e.Input().Actions().Lookup("move")
+if !ok {
+	panic(`missing action "move"`)
+}
+jump, ok := e.Input().Actions().Lookup("jump")
+if !ok {
+	panic(`missing action "jump"`)
+}
 e.AddSystem(game.StageInput, "player input", func(ctx *game.Context) {
 	st := ctx.Engine.Input().Player(0).State()
-	if st.JustPressed(Jump) { /* ... */ }
-	x, y := st.Vec2(Move)
+	if st.JustPressed(jump) { /* ... */ }
+	x, y := st.Vec2(move)
+	_, _ = x, y
 })
 ```
 
-`game.Engine` wires all of it. Wiring by hand is under [Without game.Engine](#without-gameengine).
+The bindings file declares each action's kind and description. `game.New` builds and freezes the action table before it returns, so Go code looks up each name once and keeps the returned ID for state reads. Wiring by hand is under [Without game.Engine](#without-gameengine).
 
 ## Packages
 
@@ -31,14 +36,16 @@ e.AddSystem(game.StageInput, "player input", func(ctx *game.Context) {
 
 ## Actions
 
-Actions are declared in Go, once, before anything uses them: `Button` (digital), `Axis` (one float) and `Vec2` (two floats). `Freeze` ends declaration; `game.New`, `NewRouter` and `RegisterLoaders` need a frozen table (`game.New` freezes it for you).
+An action's kind describes the value game code reads: `Button` (digital), `Axis` (one float) or `Vec2` (two floats). With `game.Engine`, declare actions in the bindings file; the engine builds and freezes the table before creating the router. A logical Button is not a gamepad button: keyboard, mouse, gamepad and touch controls can all drive it.
+
+Go games can also declare actions directly with `input.Actions` and pass the table in `game.InputConfig.Actions`. This remains useful without a bindings file and for direct router setup. If both the file and Go code declare actions, their names, kinds, descriptions and options must match.
 
 | Option | Meaning |
 | --- | --- |
 | `input.Delta()` | `Vec2` only. The value is a per-tick delta (mouse movement), not a position. |
 | `input.AllowMods()` | Rebinding may capture modifier groups with the control (`Ctrl+S`). |
 
-Names are free strings; dotted names (`ui.move`) are fine. `Lookup(name)` finds an action by name.
+Names are free strings; dotted names (`ui.move`) are fine. `Lookup(name)` finds an action by name. `State` queries take the returned `Action` ID and index the player's state directly; resolving the name once avoids a map lookup in each tick.
 
 ### Reading state
 
@@ -93,11 +100,15 @@ AI-driven entities fill the same component, and replays or network input can too
 
 ## Bindings files
 
-A bindings file holds the default bindings: mappings (contexts), each with bindings per action and optional touch regions. JSON schema: [`input/schema/bindings.schema.json`](../../../input/schema/bindings.schema.json) (GOD `TypeSchema` dialect; a test keeps it in sync with the Go types and checks the shipped files against it).
+A bindings file holds action definitions and default bindings: mappings (contexts), each with bindings per action and optional touch regions. Action definitions are static for the engine run; hot reload updates mappings, not the action table, so restart the game after changing action definitions. JSON schema: [`input/schema/bindings.schema.json`](../../../input/schema/bindings.schema.json) (GOD `TypeSchema` dialect; a test keeps it in sync with the Go types and checks the shipped files against it).
 
 ```json
 {
   "version": 1,
+  "actions": {
+    "move": { "kind": "vec2", "doc": "Walk." },
+    "jump": { "kind": "button", "doc": "Jump." }
+  },
   "groups": { "play": ["gameplay", "vehicle"] },
   "mappings": {
     "gameplay": {
@@ -122,7 +133,9 @@ A bindings file holds the default bindings: mappings (contexts), each with bindi
 }
 ```
 
-`input.ParseBindings(data, acts)` validates and compiles a file. It reports **every** problem at once, each with a GOD-style path: `$.mappings.gameplay.bindings.move[1].control: control "pad:south" has 1 dimension(s), Vec2 action "move" needs 2`. Compiled `Bindings` are immutable and shared between players.
+`input.ParseBindings(data, acts)` validates and compiles a file against an action table. It also checks that any `actions` declarations match that table. It reports **every** problem at once, each with a GOD-style path: `$.mappings.gameplay.bindings.move[1].control: control "pad:south" has 1 dimension(s), Vec2 action "move" needs 2`. Compiled `Bindings` are immutable and shared between players.
+
+An action can have no binding in the current mappings and still has its declared kind. This lets a game support actions that are temporarily unavailable, inactive in a context or rebound by a player. The `kind` is one of `button`, `axis` or `vec2`; `delta` and `allowMods` correspond to `input.Delta()` and `input.AllowMods()`.
 
 ### Controls
 
@@ -227,6 +240,9 @@ Scripts read actions by name: `input.Player(0).JustPressed("jump")`, `p.Axis("st
 ## Without game.Engine
 
 ```go
+acts := &input.Actions{}
+Move := acts.Vec2("move", "Walk.")
+Jump := acts.Button("jump", "Jump.")
 acts.Freeze()
 inputsys.RegisterLoaders(srv, acts) // bindings files load as input.Bindings, compiled on a worker
 r := input.NewRouter(ebiteninput.New(func() (int, int) { return w, h }), input.Options{Actions: acts})

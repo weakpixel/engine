@@ -57,8 +57,6 @@ func main() {
 	engine.Resolution(160, 90)
 	engine.Background(rgb(20, 18, 26))
 
-	engine.Vec2Action("move", "Walk.")
-	engine.ButtonAction("pause", "Pause the game.")
 	engine.Bindings("global/input/player.bindings.json")
 	engine.Mapping("gameplay")
 
@@ -80,7 +78,9 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.Title(s)`, `engine.Window(w, h)` | Window title and size (default 1280x720) |
 | `engine.Resolution(w, h)`, `engine.IntegerScale(on)`, `engine.Zoom(z)` | Logical screen (default 320x180), scaling, camera zoom |
 | `engine.TPS(n)`, `engine.Background(color)`, `engine.Startup(on)` | Tick rate, clear color, the startup screen |
-| `engine.ButtonAction`, `AxisAction`, `Vec2Action(name, doc)` | An input action; `engine.Bindings(key)` and `engine.Players(n)` set its bindings file and players, and `engine.Mapping(name)` puts a mapping of that file on every player's stack at the start (call it again for more; scripts and Go code push and pop later) |
+| `engine.Bindings(key)` | The bindings file, which declares actions and their default bindings |
+| `engine.Players(n)`, `engine.Mapping(name)` | Player count and mappings put on every player's stack at the start (call `Mapping` again for more; scripts and Go code push and pop later) |
+| `engine.ButtonAction`, `AxisAction`, `Vec2Action(name, doc)` | Legacy action declarations for bindings files without an `actions` section |
 | `engine.Physics(engine.PhysicsConfig{...})` | The physics system: `Gravity`, `Substeps`, `Iterations`, `DefaultMaterial` (`engine.Material{Bounce, Friction, SurfaceVel}`), `Collision` |
 | `engine.Collision(engine.CollisionConfig{...})` | Collision without physics: `CellSize`, `Stay`; not together with `Physics` |
 | `engine.Rooms(...)`, `engine.Speech(...)` | The room and speech systems; see [rooms and speech](#rooms-and-speech) |
@@ -90,6 +90,8 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.Start(key)` | The level the game opens with; exactly once, and not together with `StartWorld` |
 | `engine.StartWorld(world, room, spawn)` | Opens the game in a room of a [native world](worlds.md) instead (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director when `engine.Rooms` installed it, else with `Engine.LoadRoom`. The key ends in `.world.json` |
 | `ebiten.Set...` | The window and cursor setters of the [ebiten namespace](ebiten.md): `SetWindowPosition`, `SetWindowSizeLimits`, `SetWindowResizingMode`, `SetWindowDecorated`, `SetWindowFloating`, `SetFullscreen`, `SetWindowClosingHandled`, `SetCursorMode`, `SetCursorShape`, `SetVsyncEnabled`, `SetRunnableOnUnfocused`; `SetWindowTitle` and `SetWindowSize` are `engine.Title` and `engine.Window` (the later call wins) |
+
+The bindings file declares the action names, kinds and descriptions as well as their default control mappings; script systems continue to read those actions by name with `input.Player(0).Vec2("move")` or `input.Player(0).JustPressed("jump")` ([input guide](input.md)). The action table is built before the engine starts its systems.
 
 Systems are added in the order of the calls, and scripts name libraries by their asset path as everywhere else.
 `main` can name a namespace under a shorter name, `import e "engine"` and `import eb "ebiten"`, like a script does ([imports](scripting.md#script-libraries)).

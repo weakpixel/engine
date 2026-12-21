@@ -1,5 +1,20 @@
 {
   "version": 1,
+  "actions": {
+    "move": { "kind": "vec2", "doc": "Walk." },
+    "jump": { "kind": "button", "doc": "Jump." },
+    "attack": { "kind": "button", "doc": "Attack." },
+    "save": { "kind": "button", "doc": "Quick save.", "allowMods": true },
+    "charge": { "kind": "button", "doc": "Charge." },
+    "throttle": { "kind": "axis", "doc": "Throttle." },
+    "aim": { "kind": "vec2", "doc": "Aim.", "delta": true },
+    "pause": { "kind": "button", "doc": "Pause." },
+    "join": { "kind": "button", "doc": "Join." },
+    "brake": { "kind": "button", "doc": "Brake." },
+    "ui.move": { "kind": "vec2", "doc": "Menu navigation." },
+    "ui.confirm": { "kind": "button", "doc": "Confirm." },
+    "ui.back": { "kind": "button", "doc": "Back." }
+  },
   "groups": { "play": ["gameplay", "vehicle"] },
   "mappings": {
     "gameplay": {

@@ -8,10 +8,6 @@ func main() {
 	engine.Resolution(320, 180)
 	engine.Background(rgb(20, 18, 26))
 
-	// Actions are what the game asks; the bindings file maps keys and
-	// pads to them.
-	engine.Vec2Action("move", "Walk.")
-	engine.ButtonAction("run", "Hold to run.")
 	engine.Bindings("global/input/player.bindings.json")
 	engine.Mapping("gameplay")
 

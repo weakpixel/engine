@@ -13,11 +13,26 @@ import (
 type BindingsFile struct {
 	// Version is the format version, currently 1.
 	Version int `json:"version"`
+	// Actions declares the named values game code reads. nil means a legacy
+	// bindings file whose actions are declared by the game instead.
+	Actions map[string]ActionSpec `json:"actions,omitempty"`
 	// Groups names sets of mappings that can be active at the same time.
 	// Rebinding checks conflicts inside a mapping and its groups.
 	Groups map[string][]string `json:"groups,omitempty"`
 	// Mappings are the mapping contexts by name.
 	Mappings map[string]MappingSpec `json:"mappings"`
+}
+
+// ActionSpec declares one action in a [BindingsFile].
+type ActionSpec struct {
+	// Kind is "button", "axis" or "vec2".
+	Kind string `json:"kind"`
+	// Doc is shown in rebinding menus and generated docs.
+	Doc string `json:"doc,omitempty"`
+	// Delta marks a Vec2 action whose value is a per-tick delta.
+	Delta bool `json:"delta,omitempty"`
+	// AllowMods lets rebinding capture modifier groups with the control.
+	AllowMods bool `json:"allowMods,omitempty"`
 }
 
 // MappingSpec is one mapping context in a [BindingsFile].

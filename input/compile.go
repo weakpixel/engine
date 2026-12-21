@@ -182,17 +182,25 @@ func NewBindings(acts *Actions) *Bindings {
 // Panics with "input: " if acts is nil or not frozen.
 func ParseBindings(data []byte, acts *Actions) (*Bindings, error) {
 	acts.mustBeFrozen("ParseBindings")
+	f, err := decodeBindingsFile(data)
+	if err != nil {
+		return nil, err
+	}
+	return CompileBindings(f, acts)
+}
+
+func decodeBindingsFile(data []byte) (BindingsFile, error) {
 	var errs []error
 	checkJSON(data, reflect.TypeFor[BindingsFile](), "$", &errs)
 	if len(errs) > 0 {
-		return nil, errors.Join(errs...)
+		return BindingsFile{}, errors.Join(errs...)
 	}
 	var f BindingsFile
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := dec.Decode(&f); err != nil {
-		return nil, fmt.Errorf("$: %w", err)
+		return BindingsFile{}, fmt.Errorf("$: %w", err)
 	}
-	return CompileBindings(f, acts)
+	return f, nil
 }
 
 // CompileBindings validates and compiles a decoded bindings file, like
@@ -202,6 +210,9 @@ func CompileBindings(f BindingsFile, acts *Actions) (*Bindings, error) {
 	var errs []error
 	if f.Version != 1 {
 		errs = append(errs, fmt.Errorf("$.version: unsupported version %d, want 1", f.Version))
+	}
+	if err := validateActionTable(f.Actions, acts); err != nil {
+		errs = append(errs, err)
 	}
 	b := &Bindings{acts: acts, file: f, byName: map[string]int{}}
 	names := sortedKeys(f.Mappings)

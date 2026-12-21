@@ -1,12 +1,18 @@
 package game
 
-import engine "github.com/weakpixel/engine/game"
+import (
+	engine "github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/input"
+)
 
 // PlayerSystem walks every Player in the direction of the move action, and
 // quits the game on the quit action. It is an engine.Runner: Init runs once
 // before the first tick, Run every tick.
 type PlayerSystem struct {
 	players PlayerView
+	move    input.Action
+	run     input.Action
+	quit    input.Action
 }
 
 // Init creates the typed view of the Player objects (generated in
@@ -14,20 +20,30 @@ type PlayerSystem struct {
 // of the gameplay mapping for player 0.
 func (s *PlayerSystem) Init(ctx *engine.Context) {
 	s.players = NewPlayerView(ctx.World)
+	var ok bool
+	if s.move, ok = ctx.Engine.Input().Actions().Lookup("move"); !ok {
+		panic(`missing action "move"`)
+	}
+	if s.run, ok = ctx.Engine.Input().Actions().Lookup("run"); !ok {
+		panic(`missing action "run"`)
+	}
+	if s.quit, ok = ctx.Engine.Input().Actions().Lookup("quit"); !ok {
+		panic(`missing action "quit"`)
+	}
 	ctx.Engine.Input().Player(0).Push(gameplay)
 }
 
 // Run moves the players by this tick's input.
 func (s *PlayerSystem) Run(ctx *engine.Context) {
 	st := ctx.Engine.Input().Player(0).State()
-	if st.JustPressed(actions.Quit) {
+	if st.JustPressed(s.quit) {
 		ctx.Engine.Quit()
 	}
-	x, y := st.Vec2(actions.Move)
+	x, y := st.Vec2(s.move)
 	dt := ctx.Time.Dt
 	for _, p := range s.players.Each() {
 		speed := p.Control.Speed
-		if st.Down(actions.Run) {
+		if st.Down(s.run) {
 			speed = p.Control.RunSpeed
 		}
 		p.Transform.Pos.X += x * speed * dt

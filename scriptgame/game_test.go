@@ -79,6 +79,35 @@ func TestConfig(t *testing.T) {
 	}
 }
 
+func TestActionsFromBindingsFile(t *testing.T) {
+	g, err := Load("game.gs", []byte(`package main
+
+func main() {
+	engine.Bindings("global/input/player.bindings.json")
+	engine.Start("start/start.level.json")
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := g.Config(game.Config{}, os.DirFS("testdata/game/assets"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ = gametest.Config(cfg)
+	e := game.New(cfg)
+	defer e.Close()
+	actions := e.Input().Actions()
+	if !actions.Frozen() || actions.Len() != 2 {
+		t.Fatalf("actions = %#v", actions)
+	}
+	for _, name := range []string{"move", "pause"} {
+		if _, ok := actions.Lookup(name); !ok {
+			t.Errorf("no action %q", name)
+		}
+	}
+}
+
 // TestScriptGame runs the whole game: its physics, a system that walks the
 // hero and pushes the pause scene, and the scene's own system.
 func TestScriptGame(t *testing.T) {

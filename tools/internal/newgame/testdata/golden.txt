@@ -199,6 +199,11 @@ func gameAssets() (fs.FS, error) { return fs.Sub(assets, "assets") }
 -- assets/global/input/player.bindings.json --
 {
   "version": 1,
+  "actions": {
+    "move": { "kind": "vec2", "doc": "Walk." },
+    "run": { "kind": "button", "doc": "Hold to run." },
+    "quit": { "kind": "button", "doc": "Leave the game." }
+  },
   "mappings": {
     "gameplay": {
       "bindings": {
@@ -432,7 +437,6 @@ import (
 
 	"github.com/weakpixel/engine/asset/library"
 	engine "github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
 )
 
@@ -448,7 +452,7 @@ const (
 	// FirstLevel is the level the game starts in and the editor opens. It
 	// lives in the library package start/.
 	FirstLevel = "start/start.level.json"
-	// bindings binds the actions below to keys and gamepad buttons.
+	// bindings defines the game's actions and their default controls.
 	bindings = "global/input/player.bindings.json"
 )
 
@@ -456,31 +460,9 @@ const (
 // the actions while the game is played (a menu would get its own).
 const gameplay = "gameplay"
 
-// Actions is what the player can do, declared in Go and bound to devices in
-// the bindings file. Systems read action state, never keys
-// (doc/guide/engine/input.md).
-type Actions struct {
-	*input.Actions
-	Move input.Action // Vec2: walking direction
-	Run  input.Action // Button: hold to run
-	Quit input.Action // Button: leave the game
-}
-
-// actions is the game's action table. It is frozen, so every engine can
-// share it.
-var actions = newActions()
-
-func newActions() *Actions {
-	a := &Actions{Actions: &input.Actions{}}
-	a.Move = a.Vec2("move", "Walk.")
-	a.Run = a.Button("run", "Hold to run.")
-	a.Quit = a.Button("quit", "Leave the game.")
-	a.Freeze()
-	return a
-}
-
 // Config adds the game's settings to cfg: the asset library at the root of
-// fsys, the resolution, the camera and the input actions.
+// fsys, the resolution and the camera. The engine reads the input actions
+// from bindings.
 func Config(cfg engine.Config, fsys fs.FS) (engine.Config, error) {
 	lib, err := library.Open(fsys)
 	if err != nil {
@@ -490,7 +472,6 @@ func Config(cfg engine.Config, fsys fs.FS) (engine.Config, error) {
 	cfg.Width, cfg.Height = 320, 180
 	cfg.Background = color.RGBA{R: 20, G: 18, B: 26, A: 255}
 	cfg.Camera = render.Camera{Zoom: 1}
-	cfg.Input.Actions = actions.Actions
 	cfg.Input.Bindings = bindings
 	// Development hotkey: F12 saves the frame as a PNG in screenshots/ (F9
 	// in a browser, which keeps F12 for its developer tools). Under the
@@ -528,13 +509,19 @@ func (levelLoader) Run(*engine.Context) {}
 -- game/player-system.go --
 package game
 
-import engine "github.com/weakpixel/engine/game"
+import (
+	engine "github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/input"
+)
 
 // PlayerSystem walks every Player in the direction of the move action, and
 // quits the game on the quit action. It is an engine.Runner: Init runs once
 // before the first tick, Run every tick.
 type PlayerSystem struct {
 	players PlayerView
+	move    input.Action
+	run     input.Action
+	quit    input.Action
 }
 
 // Init creates the typed view of the Player objects (generated in
@@ -542,20 +529,30 @@ type PlayerSystem struct {
 // of the gameplay mapping for player 0.
 func (s *PlayerSystem) Init(ctx *engine.Context) {
 	s.players = NewPlayerView(ctx.World)
+	var ok bool
+	if s.move, ok = ctx.Engine.Input().Actions().Lookup("move"); !ok {
+		panic(`missing action "move"`)
+	}
+	if s.run, ok = ctx.Engine.Input().Actions().Lookup("run"); !ok {
+		panic(`missing action "run"`)
+	}
+	if s.quit, ok = ctx.Engine.Input().Actions().Lookup("quit"); !ok {
+		panic(`missing action "quit"`)
+	}
 	ctx.Engine.Input().Player(0).Push(gameplay)
 }
 
 // Run moves the players by this tick's input.
 func (s *PlayerSystem) Run(ctx *engine.Context) {
 	st := ctx.Engine.Input().Player(0).State()
-	if st.JustPressed(actions.Quit) {
+	if st.JustPressed(s.quit) {
 		ctx.Engine.Quit()
 	}
-	x, y := st.Vec2(actions.Move)
+	x, y := st.Vec2(s.move)
 	dt := ctx.Time.Dt
 	for _, p := range s.players.Each() {
 		speed := p.Control.Speed
-		if st.Down(actions.Run) {
+		if st.Down(s.run) {
 			speed = p.Control.RunSpeed
 		}
 		p.Transform.Pos.X += x * speed * dt

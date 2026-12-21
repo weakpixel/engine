@@ -1,6 +1,29 @@
 {
   "type": "object",
   "properties": {
+    "actions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "allowMods": {
+            "type": "boolean"
+          },
+          "delta": {
+            "type": "boolean"
+          },
+          "doc": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      }
+    },
     "groups": {
       "type": "object",
       "additionalProperties": {

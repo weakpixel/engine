@@ -32,7 +32,6 @@ func (e *Engine) mountLibrary() {
 		return
 	}
 	lib.Attach(e.assets)
-	setLoaders(lib, e.cfg.Input.Actions)
 	first := library.GlobalDir
 	if _, ok := lib.Package(library.BootDir); ok {
 		first = library.BootDir
