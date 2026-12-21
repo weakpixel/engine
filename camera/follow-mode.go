@@ -12,6 +12,7 @@ import "fmt"
 //	deadzone   -           on         hard
 //	spring     -           -          spring
 //	lookahead  on          -          smooth
+//	static     -           -          Blend (see FollowStatic)
 //
 // The zero value "" means FollowDefault. Values are plain strings so they
 // read well in config files and logs.
@@ -34,6 +35,11 @@ const (
 	// FollowLookAhead eases toward a point ahead of the target in its
 	// direction of motion (Rig.LookAhead, Rig.Smooth).
 	FollowLookAhead FollowMode = "lookahead"
+	// FollowStatic ignores the target: the camera sits at the center of
+	// Rig.Bounds (a room's center for a room), easing there over Rig.Blend.
+	// With zero Bounds it stays where it is. The rig moves the camera in
+	// this mode with or without a Target; the shake still applies.
+	FollowStatic FollowMode = "static"
 )
 
 // String returns the mode name, "default" for the zero value.
@@ -62,6 +68,8 @@ type preset struct {
 	motion    motion
 	deadZone  bool
 	lookAhead bool
+	// static ignores the target and the stages.
+	static bool
 }
 
 // preset resolves m. It panics for an unknown mode; the message is only
@@ -78,6 +86,8 @@ func (m FollowMode) preset() preset {
 		return preset{motion: motionSpring}
 	case FollowLookAhead:
 		return preset{motion: motionSmooth, lookAhead: true}
+	case FollowStatic:
+		return preset{static: true}
 	}
 	panic(fmt.Sprintf("camera: unknown follow mode %q", string(m)))
 }

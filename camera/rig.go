@@ -35,6 +35,18 @@ type Rig struct {
 	// Mode is the follow preset; "" means FollowDefault. An unknown mode
 	// panics in System.Run.
 	Mode FollowMode
+	// Axes is the axes the camera follows; "" means both. A locked axis
+	// sits at the center of Bounds (see FollowAxes).
+	Axes FollowAxes
+	// Zoom is the zoom policy: which Camera.Zoom the rig writes. The zero
+	// Zoom leaves the zoom to the game.
+	Zoom Zoom
+	// Blend is the time constant of the easing of Bounds and zoom changes
+	// (each tick covers 1 - exp(-dt/Blend) of the remaining change), and
+	// of the static mode's move to the bounds' center. Zero means no
+	// easing: a change takes effect at once. A snap, the first tick, and a
+	// change to or from zero Bounds jump.
+	Blend time.Duration
 	// Smooth is the easing of the smooth motion (modes smooth, lookahead).
 	Smooth Smooth
 	// DeadZone configures the dead-zone stage (mode deadzone, or On).
@@ -117,9 +129,23 @@ type rigState struct {
 	vel gfx.Vec2
 	// snap is set by Snap and cleared by the next tick with a target.
 	snap bool
-	// hadTarget reports whether the last tick had a target; a tick with a
-	// target after one without snaps.
+	// hadTarget reports whether the last tick had a target (or ran the
+	// static mode); a tick with a target after one without snaps.
 	hadTarget bool
+	// view is the eased bounds and zoom. It survives resets.
+	view viewState
+}
+
+// viewState is the bounds and zoom the system clamps and draws with this
+// tick: Rig.Bounds and the zoom policy's value, eased by Rig.Blend.
+type viewState struct {
+	// set is false until the first tick, which jumps.
+	set    bool
+	bounds gfx.Rect
+	// zoom is valid when zoomSet; it starts from Camera.Zoom when the
+	// policy leaves manual.
+	zoom    float32
+	zoomSet bool
 }
 
 // Snap makes the next tick with a target jump straight to it: the follow
@@ -132,7 +158,7 @@ func (r *Rig) Snap() { r.state.snap = true }
 
 // reset puts the state on goal, as a snap does.
 func (r *Rig) reset(goal gfx.Vec2) {
-	r.state = rigState{follow: goal, window: goal, hadTarget: true}
+	r.state = rigState{follow: goal, window: goal, hadTarget: true, view: r.state.view}
 }
 
 func (s Smooth) time() float32 { return seconds(s.Time, DefaultSmoothTime) }
@@ -166,3 +192,7 @@ func seconds(d, def time.Duration) float32 {
 	}
 	return float32(d.Seconds())
 }
+
+// blendSeconds is Blend in seconds; zero or less makes ExpFactor return 1,
+// a jump.
+func (r *Rig) blendSeconds() float32 { return float32(r.Blend.Seconds()) }

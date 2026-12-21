@@ -10,6 +10,12 @@
 // preset of that pipeline; Rig.DeadZone.On and Rig.LookAhead.On add a stage
 // to any preset.
 //
+// Beyond following: FollowStatic puts the camera at the center of the
+// bounds, Rig.Axes follows one axis only, Rig.Zoom lets the rig set
+// Camera.Zoom (fixed, or fitting the bounds), and Rig.Blend eases changes of
+// the bounds and the zoom. [Settings] groups these four so that a world file
+// can set them per room.
+//
 // game.Engine runs the System first in its camera stage and owns the Rig
 // (Config.CameraRig, Engine.CameraRig). Without a game.Engine, add the
 // System to a schedule after a step that calls Camera.Snapshot;

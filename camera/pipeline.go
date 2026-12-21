@@ -21,6 +21,14 @@ func (r *Rig) step(goal, vel gfx.Vec2, dt float32) gfx.Vec2 {
 		return st.follow
 	}
 
+	if p.static {
+		// No stages, and the neutral state they would have. Blend is the
+		// easing, so a room change glides with the bounds.
+		st.look, st.window, st.vel = gfx.Vec2{}, goal, gfx.Vec2{}
+		st.follow = st.follow.Lerp(goal, xmath.ExpFactor(dt, r.blendSeconds()))
+		return st.follow
+	}
+
 	if p.lookAhead || r.LookAhead.On {
 		la := &r.LookAhead
 		st.look = lookStep(st.look, vel, dt, la.distance(), la.time(), la.minSpeed())

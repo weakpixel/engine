@@ -541,6 +541,7 @@ func (e *Engine) UnloadLevel(l *Level) {
 	l.scope.Release()
 	if l.room != nil {
 		l.room.collision.Remove()
+		e.leaveRoomCamera(l)
 		e.releaseWorld(l.room.world)
 	}
 	l.scope, l.name, l.objects, l.maps, l.docs = nil, "", nil, nil, nil

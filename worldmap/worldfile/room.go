@@ -13,6 +13,9 @@ type Room struct {
 	// Position is the room's top-left corner in world pixels.
 	Position Vec `json:"position"`
 	Size     Vec `json:"size"`
+	// Camera overrides the world's camera block field by field in this
+	// room; nil for none.
+	Camera *Camera `json:"camera,omitempty"`
 	// Layers is the room's content of the world's tile and image layers, by
 	// layer id. A layer without an entry is empty in the room (an image
 	// layer then shows its own Image). Objects layers have no entry: their

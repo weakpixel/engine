@@ -131,6 +131,8 @@ type Engine struct {
 	// SetWorldData; nil without Config.FS.
 	data      *dataFS
 	installed *installedWorld
+	// cam records the camera settings a room applied (room-camera.go).
+	cam roomCamera
 	// boot is the load of the library's global package, or nil.
 	boot *library.Load
 	// levels are the loaded levels, in load order (see Levels).
@@ -199,7 +201,7 @@ func New(cfg Config) *Engine {
 	cfg = cfg.withDefaults()
 	var shotsEnv shotEnv
 	cfg.Screenshots, shotsEnv = resolveShotEnv(cfg.Screenshots, os.Getenv)
-	cfg.CameraRig.Mode.Check()
+	cfg.CameraRig.Check()
 	if cfg.Library != nil {
 		if cfg.FS != nil {
 			panic("game: set Config.FS or Config.Library, not both")

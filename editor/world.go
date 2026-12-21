@@ -72,6 +72,9 @@ type worldView struct {
 	// host's text does not have yet: they are drawn until the next text is
 	// applied (room-edit.go).
 	created []Room
+	// camera is the open room's camera block merged over the world's, from
+	// the last applied text (camera-frame.go).
+	camera worldfile.Camera
 	// rooms are the rooms of the last applied text, in document order.
 	rooms []Room
 	// table is the layer table of the last applied text, and layers its
@@ -347,6 +350,7 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 		return
 	}
 	w.content = r.Layers
+	w.camera = f.Camera.Merge(r.Camera)
 	w.pos = vec(r.Position)
 	w.prevLayers = w.layers
 	w.layers = make(map[string]string, len(r.Objects))
@@ -789,6 +793,7 @@ func (s *Session) drawRoomView(screen ebiten.FinalScreen) {
 	for _, r := range s.world.rooms {
 		if r.ID == s.world.room {
 			s.strokeRoomOutline(screen, s.windowRect(r.Rect()).Grow(openRoomBorder*s.gizmoPx()), roomColor, openRoomBorder)
+			s.drawCameraFrame(screen, r.Rect())
 		}
 	}
 }

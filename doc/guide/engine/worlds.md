@@ -13,6 +13,7 @@ The world format is the engine's own. Rooms feed the same [tile model](tilemaps.
 
 - [The document](#the-document)
 - [Layers](#layers)
+- [Camera](#camera)
 - [Room content](#room-content)
 - [Objects](#objects)
 - [Loading a room](#loading-a-room)
@@ -88,12 +89,13 @@ The world format is the engine's own. Rooms feed the same [tile model](tilemaps.
 | `name` | A label for editors |
 | `defaultRoom` | The room `LoadRoom` loads for the room id `""`. Must name a room |
 | `tileSize` | The cell size of every tile layer of every room, in pixels |
+| `camera` | Optional. The [camera block](#camera) every room inherits |
 | `layers` | The world's layers, back to front, each of one kind; every room uses exactly these ([layers](#layers)). At most 100 |
 | `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` tileset ([tiled.md](tiled.md#asset-kinds-and-keys)). A tileset's own tile size describes the artwork and may differ from `tileSize`, as in Tiled |
 | `editor` | Data only editors read: the world grid, the default layer of new objects and per-layer snap grids. The runtime ignores it |
 | `rooms` | Every room of the world. A room is never a file of its own |
 
-A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
+A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
 
 Asset keys in the document (tileset sources, images, shaders, prefabs, component asset fields) are relative to the asset root, as in [GOD documents](game-objects.md). The asset library's reference scan, `packages.<name>.uses` fences and packs treat a world like any other document ([asset-library.md](asset-library.md)).
 
@@ -131,6 +133,55 @@ Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**.
 | `dataOnly: true` | Tile layers only. The layer is part of each room's `Map` (queries, collision) but never spawned or drawn |
 
 Reordering `layers` moves every band by multiples of 100 and changes no room content. Game code never writes band numbers: it looks them up by id in the [layer table](#the-layer-table).
+
+## Camera
+
+A world and each of its rooms can carry a `camera` block that sets how the [follow camera](camera.md) behaves while the room is loaded. Every field is optional, and so is the block.
+
+```json
+{
+  "camera": { "mode": "smooth", "zoom": { "mode": "fit", "integer": true }, "blend": 0.4 },
+  "rooms": [
+    { "id": "start", "camera": { "mode": "static" } },
+    { "id": "loft", "camera": { "axes": "x", "zoom": { "mode": "fixed", "value": 2 } } }
+  ]
+}
+```
+
+| Field | Values | Sets |
+| --- | --- | --- |
+| `mode` | `default`, `smooth`, `deadzone`, `spring`, `lookahead`, `static` | `Rig.Mode` ([modes](camera.md#modes)) |
+| `axes` | `both`, `x`, `y` | `Rig.Axes` ([axes](camera.md#following-one-axis)) |
+| `zoom` | `{ "mode", "value", "integer" }`; `mode` is `manual`, `fixed`, `fit`, `fill`, `fit-width` or `fit-height`, and `value` is the zoom of `fixed` | `Rig.Zoom` ([zoom policy](camera.md#zoom-policy)) |
+| `blend` | seconds, 0 or more | `Rig.Blend` ([blending](camera.md#blending)) |
+
+**Which value wins.** A field is resolved from the top: the game's own settings (`Config.CameraRig`, or what the game set before the first room), then the world's block, then the room's block. A field a block does not set inherits. `zoom` merges as one unit: a room that sets `zoom` replaces the world's whole `zoom` (its mode, value and `integer`), because they only make sense together. `"mode": "manual"` and `"blend": 0` are values, so a room can turn the world's policy or easing off.
+
+**When it applies.** The engine applies the block when a room spawns, with or without the room director, so `LoadRoom` alone behaves the same as a room entered through an exit:
+
+- The rig gets the resolved settings (`Rig.SetSettings`) and the room's rectangle (`position` plus `size`) as `Rig.Bounds`, and snaps. A game no longer needs `CameraRig().Bounds = level.Bounds()` after `LoadRoom`.
+- When the last room unloads, the game's own settings come back. The bounds stay, as for every level unload.
+- When another room spawns while the first is loaded (the director loads the next room before it unloads the old one), the newest room's settings apply, and unloading the room that applied them hands the rig to another loaded room, if there is one.
+- A reload of the world (a changed file, or new text from `SetWorldData`) applies the settings again without a snap, so `blend` eases the change. Bounds the game set after the spawn stay.
+- Code has the last word: the director's `OnEnter` runs after the settings are applied, and what it sets stays until the next room or reload.
+
+**Control from code.**
+
+| API | Does |
+| --- | --- |
+| `Config.NoRoomCamera` | Applies nothing: neither the blocks nor the room's bounds |
+| `Level.RoomCamera()` | The settings a room level asks for: `CameraBase()` with the world's and the room's block merged over it. The zero `Settings` for a level that is not a room of a native world, and before the room's world is Ready |
+| `Engine.CameraBase()`, `SetCameraBase(s)` | The game's own settings. `SetCameraBase` changes them for the rig now (no room applied) or under the loaded room (the room's block stays on top, applied without a snap) |
+| `Engine.ApplyRoomCamera(l)` | Makes the room level `l` the one the rig uses, as if it had just spawned (settings, bounds, snap); also with `NoRoomCamera`. For several rooms loaded at once |
+| `game.CameraSettings(base, block)` | The conversion of a merged block over `base`, for tools |
+
+| Panic | When |
+| --- | --- |
+| `game: ApplyRoomCamera: not a spawned room level` | `nil`, a level that is not a room of a native world, a room that has not spawned, or an unloaded one |
+
+A game that sets settings in the middle of a room (`Rig.SetSettings`, or a field of the rig) keeps them until the next room or reload.
+
+**Validation.** An unknown mode, axes or zoom mode, a `zoom` without a `mode`, a `fixed` zoom without a positive `value`, and a negative `blend` are errors named by path, for example `rooms[loft].camera.zoom.value`.
 
 ## Room content
 
@@ -181,7 +232,7 @@ level, err := e.LoadRoom("forest.world.json", "start", tilemap.SpawnOptions{Chun
 if err != nil {
 	log.Fatal(err)
 }
-// later: e.CameraRig().Bounds = level.Bounds()
+// once it has spawned, the camera bounds are the room's rectangle (see Camera)
 ```
 
 `LoadRoom(worldKey, roomID, opts)` loads one room and returns a `*game.Level`. `roomID` `""` loads the world's `defaultRoom`.
@@ -189,6 +240,7 @@ if err != nil {
 - **Two scopes.** The world document and its tilesets load into a **world scope** shared by every loaded room of that world. The room's own assets (its `Map`, images, prefabs, component assets) load into the level's scope. `UnloadLevel` releases the room; the world scope is released with the last room of that world. Moving between rooms of one world therefore never reloads its tilesets.
 - **The map.** The world's tile and image layers, filled with the room's content, become the asset `<worldKey>#<roomID>`, a `tilemap.Map`, spawned at the room's `position`. Each drawn layer goes to the base of its band; `dataOnly` layers spawn nothing. `opts.Chunked` applies as for any map; `opts.BaseLayer` and `opts.LayerFor` are ignored, because bands decide the layers.
 - **Objects** spawn as one GOD document once the map spawns and the room's prefabs are Ready, with the layer resolution and position above.
+- **Camera.** When the room spawns, the engine applies the [camera blocks](#camera) and the room's rectangle as the camera bounds.
 - **Layers.** When the room spawns, the engine installs its world's [layer table](#the-layer-table) into `Engine.Layers` and `Engine.Groups`, replacing the previous world's (its Y-sort cleared and its effect groups removed). Unloading the last room of the installed world uninstalls it.
 - **Packages.** With an [asset library](asset-library.md#engine), `LoadRoom` first mounts the world's package and the packages it uses, and holds the packs in the world scope, so a second room of the same world mounts nothing. With loose files it starts at once; from a pack the room spawns in the assets stage of the tick in which the packs are mounted.
 - **The level.** `Level.Spawned()`, `Progress()`, `Done()`, `Err()`, `Objects()` and `Maps()` behave as for `LoadLevelBase` ([engine.md](engine.md#levels)). `Level.Bounds()` is the room's `position` plus `size`. `Level.Room()` returns the world key and room id (both `""` for other levels), and `Level.LayerTable()` the room's world layers.
@@ -245,6 +297,7 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `SetObjectLayer(doc, room, id, layer)` | Put an object on an `objects` layer; `""` removes its layer |
 | `MoveRoom`, `CreateRoom`, `ResizeRoom` | Write a room's position, add an empty room, set a room's rectangle with the `LayerShift`s and `ObjectEdit`s that keep its content in place |
 | `SetTiles`, `ResizeTileLayer` | Write painted cells of a room's entry for a tile layer, or replace its `cellOrigin`, size and `tiles`; the first stroke creates the entry. A cell's `Set` must be one of the layer's tilesets |
+| `SetWorldCamera(doc, camera)`, `SetRoomCamera(doc, room, camera)` | Replace the world's or a room's whole [camera block](#camera); `nil`, or a block that sets nothing, removes it. An invalid block is an error and changes nothing |
 | `SetRoomImage(doc, room, layer, image)` | Set a room's picture of an image layer; `""` removes it, so the layer's default shows |
 | `ClearRoomLayer(doc, room, layer)` | Remove a room's cells or picture of a tile or image layer |
 | `SetObjectComponent`, `SetObjectField`, `AddObject` | Write one component (an override `{}` drops its entry), an asset field, or append an object record |

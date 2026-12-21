@@ -171,6 +171,13 @@ func (s *Session) Play() {
 			*s.e.Camera() = s.gameCamera
 		}
 	}
+	// The overview loads every room, so the camera blocks on the rig are the
+	// last room's: the game plays the open room's.
+	if s.world != nil && s.world.room != "" {
+		if m := s.world.maps[s.world.room]; m != nil && m.level.Spawned() {
+			s.e.ApplyRoomCamera(m.level)
+		}
+	}
 	// The view navigation of a stage's Play starts from the buttons up.
 	s.mouse.buttons = 0
 	s.play, s.paused, s.stepping = true, false, false

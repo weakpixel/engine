@@ -94,6 +94,18 @@ Tiles are painted in the viewport, not in the host, because the viewport knows t
 A stroke is previewed locally and becomes one `tiles` edit when it ends, or one `tileLayerResize` when it reached past the layer, so a stroke is one undo step in the host.
 The preview stays until the map reloads from the host's new text, so the picture never flickers back to the old tiles.
 
+## The camera frame
+
+The room view draws a frame for what one game screen shows in the open room: the screen's logical size divided by the zoom the room's camera settings ask for, centered on the room.
+A fixed or fitting zoom shows how much of the room the game will show, a static camera shows where it will sit (with a cross at its center), and for a following camera the frame is the size of the view, not its place.
+Without a zoom policy the frame uses the game camera's zoom, saved while the editor camera is in use.
+The block is read from the last applied text (the room's block merged over the world's) and the base from `Engine.CameraBase`, so editing the block in the host moves the frame with the text, and the frame is a pure function of both (`cameraFrame`).
+It has no text label: the mode is visible only through the cross, and the settings are the host's to show.
+
+Play applies the open room's camera settings explicitly (`Engine.ApplyRoomCamera`), because the overview loads every room and the engine's own rule, the last room that spawned, would pick another one.
+Stop gives the editor camera back (position and zoom), which also undoes what a zoom policy wrote during Play.
+Editing is a direct text edit by the host (`worldedit.SetWorldCamera`, `SetRoomCamera`), with no protocol message.
+
 ## Not built yet
 
 - Neighbor rooms as context in the room view, and selecting objects across rooms.
