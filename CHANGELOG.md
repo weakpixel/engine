@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.11](https://github.com/weakpixel/engine/compare/v0.0.10...v0.0.11) (2026-12-21)
+
+
+### Features
+
+* Add camera functionality to world and room management ([#98](https://github.com/weakpixel/engine/issues/98)) ([187de01](https://github.com/weakpixel/engine/commit/187de014dd8cf1a59ea422a10db9bbdd03df3c67))
+
 ## [0.0.10](https://github.com/weakpixel/engine/compare/v0.0.9...v0.0.10) (2026-12-20)
 
 
