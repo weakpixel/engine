@@ -338,3 +338,78 @@ func TestApplyRoomCameraAfterReload(t *testing.T) {
 		t.Errorf("after SetCameraBase: mode %q, want the reloaded room's static", rig.Mode)
 	}
 }
+
+func TestCameraSettingsStages(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	b := func(v bool) *bool { return &v }
+	base := camera.Settings{
+		Spring:           camera.Spring{Frequency: 9},
+		TeleportDistance: 7,
+	}
+	world := worldfile.Camera{
+		Smooth:    &worldfile.CameraSmooth{Time: f(0.2)},
+		DeadZone:  &worldfile.CameraDeadZone{On: b(true), Size: &worldfile.CameraSize{X: 64, Y: 48}},
+		Spring:    &worldfile.CameraSpring{Frequency: f(3), Damping: f(1)},
+		LookAhead: &worldfile.CameraLookAhead{On: b(true), Distance: f(40), Time: f(0.5), MinSpeed: f(5)},
+		Teleport:  f(200),
+	}
+	room := worldfile.Camera{
+		Spring:    &worldfile.CameraSpring{Damping: f(0.5)},
+		DeadZone:  &worldfile.CameraDeadZone{On: b(false)},
+		LookAhead: &worldfile.CameraLookAhead{MinSpeed: f(0)},
+		Teleport:  f(0),
+	}
+	tests := []struct {
+		name string
+		c    worldfile.Camera
+		want camera.Settings
+	}{
+		{"nothing set keeps the base", worldfile.Camera{}, base},
+		{"world block", world, camera.Settings{
+			Smooth:           camera.Smooth{Time: 200 * time.Millisecond},
+			DeadZone:         camera.DeadZone{On: true, HalfSize: gfx.Vec2{X: 32, Y: 24}},
+			Spring:           camera.Spring{Frequency: 3, Damping: 1},
+			LookAhead:        camera.LookAhead{On: true, Distance: 40, Time: 500 * time.Millisecond, MinSpeed: 5},
+			TeleportDistance: 200,
+		}},
+		{"room over world, zeros are values", world.Merge(&room), camera.Settings{
+			Smooth:           camera.Smooth{Time: 200 * time.Millisecond},
+			DeadZone:         camera.DeadZone{On: false, HalfSize: gfx.Vec2{X: 32, Y: 24}},
+			Spring:           camera.Spring{Frequency: 3, Damping: 0.5},
+			LookAhead:        camera.LookAhead{On: true, Distance: 40, Time: 500 * time.Millisecond, MinSpeed: 0},
+			TeleportDistance: 0,
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			in := base
+			if tc.name != "nothing set keeps the base" {
+				in = camera.Settings{}
+			}
+			if got := CameraSettings(in, tc.c); got != tc.want {
+				t.Errorf("CameraSettings = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRoomCameraStagesApply: the stage options of the world's block and of
+// the room's merge field by field on the rig when the room spawns.
+func TestRoomCameraStagesApply(t *testing.T) {
+	world := cameraWorld(
+		`{"mode":"spring","spring":{"frequency":3,"damping":1},"deadZone":{"on":true,"size":{"x":64,"y":48}},"teleport":200}`,
+		`{"spring":{"damping":0.5},"deadZone":{"on":false},"lookAhead":{"on":true,"distance":40}}`)
+	e := newCameraRoomEngine(t, world, Config{})
+	rig := e.CameraRig()
+
+	loadRoom(t, e, "start")
+	if rig.Spring != (camera.Spring{Frequency: 3, Damping: 1}) || !rig.DeadZone.On ||
+		rig.DeadZone.HalfSize != (gfx.Vec2{X: 32, Y: 24}) || rig.TeleportDistance != 200 {
+		t.Errorf("start: rig %+v", rig.Settings())
+	}
+	loadRoom(t, e, "loft")
+	if rig.Spring != (camera.Spring{Frequency: 3, Damping: 0.5}) || rig.DeadZone.On ||
+		rig.DeadZone.HalfSize != (gfx.Vec2{X: 32, Y: 24}) || !rig.LookAhead.On || rig.LookAhead.Distance != 40 {
+		t.Errorf("loft: rig %+v", rig.Settings())
+	}
+}

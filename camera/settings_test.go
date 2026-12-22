@@ -8,19 +8,24 @@ import (
 )
 
 func TestSettingsRoundTrip(t *testing.T) {
-	r := Rig{Bounds: gfx.Rect{Max: vec(9, 9)}, TeleportDistance: 5}
+	r := Rig{Bounds: gfx.Rect{Max: vec(9, 9)}}
 	r.Shake.Off = true
 	want := Settings{
-		Mode:  FollowStatic,
-		Axes:  AxesX,
-		Zoom:  Zoom{Mode: ZoomFit, Integer: true},
-		Blend: time.Second,
+		Mode:             FollowStatic,
+		Axes:             AxesX,
+		Zoom:             Zoom{Mode: ZoomFit, Integer: true},
+		Blend:            time.Second,
+		Smooth:           Smooth{Time: 200 * time.Millisecond},
+		DeadZone:         DeadZone{On: true, HalfSize: vec(30, 20)},
+		Spring:           Spring{Frequency: 3, Damping: 0.5},
+		LookAhead:        LookAhead{On: true, Distance: 40, Time: time.Second, MinSpeed: 7},
+		TeleportDistance: 5,
 	}
 	r.SetSettings(want)
 	if got := r.Settings(); got != want {
 		t.Errorf("Settings = %+v, want %+v", got, want)
 	}
-	if r.Bounds != (gfx.Rect{Max: vec(9, 9)}) || r.TeleportDistance != 5 || !r.Shake.Off {
+	if r.Bounds != (gfx.Rect{Max: vec(9, 9)}) || !r.Shake.Off {
 		t.Error("SetSettings changed more than the settings")
 	}
 }

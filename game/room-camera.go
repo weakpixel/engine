@@ -94,10 +94,50 @@ func CameraSettings(base camera.Settings, c worldfile.Camera) camera.Settings {
 		base.Zoom = camera.Zoom{Mode: camera.ZoomMode(z.Mode), Value: float32(z.Value), Integer: z.Integer}
 	}
 	if c.Blend != nil {
-		base.Blend = time.Duration(*c.Blend * float64(time.Second))
+		base.Blend = seconds(*c.Blend)
+	}
+	if c.Teleport != nil {
+		base.TeleportDistance = float32(*c.Teleport)
+	}
+	if s := c.Smooth; s != nil && s.Time != nil {
+		base.Smooth.Time = seconds(*s.Time)
+	}
+	if d := c.DeadZone; d != nil {
+		if d.On != nil {
+			base.DeadZone.On = *d.On
+		}
+		if d.Size != nil {
+			// The block holds the window's size, the rig its half.
+			base.DeadZone.HalfSize = gfx.Vec2{X: float32(d.Size.X / 2), Y: float32(d.Size.Y / 2)}
+		}
+	}
+	if s := c.Spring; s != nil {
+		if s.Frequency != nil {
+			base.Spring.Frequency = float32(*s.Frequency)
+		}
+		if s.Damping != nil {
+			base.Spring.Damping = float32(*s.Damping)
+		}
+	}
+	if l := c.LookAhead; l != nil {
+		if l.On != nil {
+			base.LookAhead.On = *l.On
+		}
+		if l.Distance != nil {
+			base.LookAhead.Distance = float32(*l.Distance)
+		}
+		if l.Time != nil {
+			base.LookAhead.Time = seconds(*l.Time)
+		}
+		if l.MinSpeed != nil {
+			base.LookAhead.MinSpeed = float32(*l.MinSpeed)
+		}
 	}
 	return base
 }
+
+// seconds converts a block's seconds to a duration.
+func seconds(v float64) time.Duration { return time.Duration(v * float64(time.Second)) }
 
 // roomRect is the room's rectangle in world pixels.
 func roomRect(room *worldfile.Room) gfx.Rect {

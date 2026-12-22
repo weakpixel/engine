@@ -74,3 +74,37 @@ func TestSetRoomCamera(t *testing.T) {
 	_, err = SetRoomCamera([]byte(`{}`), "b", c)
 	wantErr(t, err, "not valid")
 }
+
+func TestSetCameraStages(t *testing.T) {
+	doc := []byte(testWorld)
+	c := &worldfile.Camera{
+		Mode:      "spring",
+		Smooth:    &worldfile.CameraSmooth{Time: f64(0.2)},
+		DeadZone:  &worldfile.CameraDeadZone{Size: &worldfile.CameraSize{X: 64, Y: 48}},
+		Spring:    &worldfile.CameraSpring{Frequency: f64(3), Damping: f64(0)},
+		LookAhead: &worldfile.CameraLookAhead{Distance: f64(40)},
+		Teleport:  f64(0),
+	}
+	got, err := SetWorldCamera(doc, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := mustWorld(t, got)
+	if f.Camera == nil || *f.Camera.Spring.Damping != 0 || f.Camera.DeadZone.Size.Y != 48 ||
+		*f.Camera.LookAhead.Distance != 40 || f.Camera.Teleport == nil || *f.Camera.Smooth.Time != 0.2 {
+		t.Errorf("camera = %+v", f.Camera)
+	}
+	// A block that sets only an empty stage removes the block.
+	back, err := SetWorldCamera(got, &worldfile.Camera{Spring: &worldfile.CameraSpring{}})
+	if err != nil || !bytes.Equal(back, doc) {
+		t.Errorf("an empty stage did not remove the block (err %v):\n%s", err, back)
+	}
+	// A negative value is refused and the text stays.
+	bad := &worldfile.Camera{Spring: &worldfile.CameraSpring{Damping: f64(-1)}}
+	if _, err := SetWorldCamera(doc, bad); err == nil {
+		t.Error("a negative damping was accepted")
+	}
+	if out, err := SetRoomCamera(doc, "start", bad); err == nil || out != nil {
+		t.Errorf("room: negative damping gave %v, %v", out, err)
+	}
+}

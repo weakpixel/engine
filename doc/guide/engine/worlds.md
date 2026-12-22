@@ -145,7 +145,8 @@ A world and each of its rooms can carry a `camera` block that sets how the [foll
   "camera": { "mode": "smooth", "zoom": { "mode": "fit", "integer": true }, "blend": 0.4 },
   "rooms": [
     { "id": "start", "camera": { "mode": "static" } },
-    { "id": "loft", "camera": { "axes": "x", "zoom": { "mode": "fixed", "value": 2 } } }
+    { "id": "loft", "camera": { "axes": "x", "zoom": { "mode": "fixed", "value": 2 } } },
+    { "id": "yard", "camera": { "mode": "spring", "spring": { "damping": 0.7 }, "lookAhead": { "on": true, "distance": 40 } } }
   ]
 }
 ```
@@ -156,8 +157,15 @@ A world and each of its rooms can carry a `camera` block that sets how the [foll
 | `axes` | `both`, `x`, `y` | `Rig.Axes` ([axes](camera.md#following-one-axis)) |
 | `zoom` | `{ "mode", "value", "integer" }`; `mode` is `manual`, `fixed`, `fit`, `fill`, `fit-width` or `fit-height`, and `value` is the zoom of `fixed` | `Rig.Zoom` ([zoom policy](camera.md#zoom-policy)) |
 | `blend` | seconds, 0 or more | `Rig.Blend` ([blending](camera.md#blending)) |
+| `smooth` | `{ "time" }`, seconds | `Rig.Smooth` (modes `smooth`, `lookahead`) |
+| `deadZone` | `{ "on", "size": { "x", "y" } }`; `on` adds the stage to another mode, `size` is the window's full size in pixels (the rig takes half) | `Rig.DeadZone` |
+| `spring` | `{ "frequency", "damping" }`, Hz and ratio | `Rig.Spring` (mode `spring`) |
+| `lookAhead` | `{ "on", "distance", "time", "minSpeed" }`; pixels, seconds, pixels per second | `Rig.LookAhead` |
+| `teleport` | pixels, 0 or more; 0 is off | `Rig.TeleportDistance` |
 
-**Which value wins.** A field is resolved from the top: the game's own settings (`Config.CameraRig`, or what the game set before the first room), then the world's block, then the room's block. A field a block does not set inherits. `zoom` merges as one unit: a room that sets `zoom` replaces the world's whole `zoom` (its mode, value and `integer`), because they only make sense together. `"mode": "manual"` and `"blend": 0` are values, so a room can turn the world's policy or easing off.
+Every field of these objects is optional, and a value of 0 means the engine's default ([parameters](camera.md#parameters-and-defaults)), except `teleport` and `on`, where 0 and `false` turn the feature off. Bounds, shake and the offset are not part of the block: the bounds are the room's rectangle.
+
+**Which value wins.** A field is resolved from the top: the game's own settings (`Config.CameraRig`, or what the game set before the first room), then the world's block, then the room's block. A field a block does not set inherits. `zoom` merges as one unit: a room that sets `zoom` replaces the world's whole `zoom` (its mode, value and `integer`), because they only make sense together. `smooth`, `deadZone`, `spring` and `lookAhead` merge field by field, so a room that sets only `spring.damping` keeps the world's `spring.frequency`, and `"deadZone": { "on": false }` turns off a dead zone the world turned on; only a dead zone's `size` is replaced as one unit. `"mode": "manual"` and `"blend": 0` are values, so a room can turn the world's policy or easing off.
 
 **When it applies.** The engine applies the block when a room spawns, with or without the room director, so `LoadRoom` alone behaves the same as a room entered through an exit:
 
@@ -183,7 +191,7 @@ A world and each of its rooms can carry a `camera` block that sets how the [foll
 
 A game that sets settings in the middle of a room (`Rig.SetSettings`, or a field of the rig) keeps them until the next room or reload.
 
-**Validation.** An unknown mode, axes or zoom mode, a `zoom` without a `mode`, a `fixed` zoom without a positive `value`, and a negative `blend` are errors named by path, for example `rooms[loft].camera.zoom.value`.
+**Validation.** An unknown mode, axes or zoom mode, a `zoom` without a `mode`, a `fixed` zoom without a positive `value`, and a negative `blend`, `teleport`, stage time, distance, frequency, damping, speed or size are errors named by path, for example `rooms[loft].camera.zoom.value`.
 
 ## Room content
 

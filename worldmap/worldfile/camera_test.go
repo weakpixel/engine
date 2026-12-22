@@ -113,3 +113,96 @@ func TestCameraValid(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCameraMergeStages(t *testing.T) {
+	world := &Camera{
+		Spring:    &CameraSpring{Frequency: ptr(3.0), Damping: ptr(1.0)},
+		DeadZone:  &CameraDeadZone{On: ptr(true), Size: &CameraSize{X: 64, Y: 48}},
+		LookAhead: &CameraLookAhead{On: ptr(true), Distance: ptr(40.0)},
+		Smooth:    &CameraSmooth{Time: ptr(0.2)},
+		Teleport:  ptr(200.0),
+	}
+	room := &Camera{
+		Spring:    &CameraSpring{Damping: ptr(0.5)},
+		DeadZone:  &CameraDeadZone{On: ptr(false)},
+		LookAhead: &CameraLookAhead{MinSpeed: ptr(0.0)},
+		Teleport:  ptr(0.0),
+	}
+	got := world.Merge(room)
+	want := Camera{
+		Spring:    &CameraSpring{Frequency: ptr(3.0), Damping: ptr(0.5)},
+		DeadZone:  &CameraDeadZone{On: ptr(false), Size: &CameraSize{X: 64, Y: 48}},
+		LookAhead: &CameraLookAhead{On: ptr(true), Distance: ptr(40.0), MinSpeed: ptr(0.0)},
+		Smooth:    &CameraSmooth{Time: ptr(0.2)},
+		Teleport:  ptr(0.0),
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Merge = %+v, want %+v", got, want)
+	}
+	// A size replaces as a unit.
+	got = world.Merge(&Camera{DeadZone: &CameraDeadZone{Size: &CameraSize{X: 8}}})
+	if *got.DeadZone.Size != (CameraSize{X: 8}) || !*got.DeadZone.On {
+		t.Errorf("dead zone = %+v %+v", got.DeadZone, got.DeadZone.Size)
+	}
+	// An empty stage object sets nothing and stays nil.
+	got = (&Camera{}).Merge(&Camera{Spring: &CameraSpring{}})
+	if got.Spring != nil || !got.IsZero() {
+		t.Errorf("empty stage merged to %+v", got.Spring)
+	}
+	// The result shares nothing with the inputs.
+	got = world.Merge(nil)
+	*got.Spring.Frequency = 9
+	got.DeadZone.Size.X = 9
+	*got.Teleport = 9
+	if *world.Spring.Frequency != 3 || world.DeadZone.Size.X != 64 || *world.Teleport != 200 {
+		t.Error("Merge result aliases its input")
+	}
+}
+
+func TestCameraStagesDecode(t *testing.T) {
+	doc := strings.Replace(world, `"id": "loft",`, `"id": "loft", "camera": {
+		"mode": "spring", "smooth": { "time": 0.2 },
+		"deadZone": { "on": true, "size": { "x": 64, "y": 48 } },
+		"spring": { "frequency": 3, "damping": 0.7 },
+		"lookAhead": { "on": true, "distance": 40, "time": 0.3, "minSpeed": 5 },
+		"teleport": 200 },`, 1)
+	_, r, err := DecodeRoom([]byte(doc), "loft")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &Camera{
+		Mode:      "spring",
+		Smooth:    &CameraSmooth{Time: ptr(0.2)},
+		DeadZone:  &CameraDeadZone{On: ptr(true), Size: &CameraSize{X: 64, Y: 48}},
+		Spring:    &CameraSpring{Frequency: ptr(3.0), Damping: ptr(0.7)},
+		LookAhead: &CameraLookAhead{On: ptr(true), Distance: ptr(40.0), Time: ptr(0.3), MinSpeed: ptr(5.0)},
+		Teleport:  ptr(200.0),
+	}
+	if !reflect.DeepEqual(r.Camera, want) {
+		t.Errorf("camera = %+v, want %+v", r.Camera, want)
+	}
+	if (&Camera{Spring: &CameraSpring{}}).IsZero() != true || want.IsZero() {
+		t.Error("IsZero: an empty stage must be zero and a set block not")
+	}
+}
+
+func TestCameraValidateStages(t *testing.T) {
+	for field, block := range map[string]string{
+		"teleport":           `"teleport": -1`,
+		"smooth.time":        `"smooth": { "time": -1 }`,
+		"deadZone.size":      `"deadZone": { "size": { "x": 8, "y": -1 } }`,
+		"spring.frequency":   `"spring": { "frequency": -1 }`,
+		"spring.damping":     `"spring": { "damping": -1 }`,
+		"lookAhead.distance": `"lookAhead": { "distance": -1 }`,
+		"lookAhead.time":     `"lookAhead": { "time": -1 }`,
+		"lookAhead.minSpeed": `"lookAhead": { "minSpeed": -1 }`,
+	} {
+		t.Run(field, func(t *testing.T) {
+			doc := strings.Replace(world, `"id": "loft",`, `"id": "loft", "camera": { `+block+` },`, 1)
+			err := Validate([]byte(doc))
+			if err == nil || !strings.Contains(err.Error(), "rooms[loft].camera."+field+": must not be negative") {
+				t.Errorf("error %v, want rooms[loft].camera.%s: must not be negative", err, field)
+			}
+		})
+	}
+}

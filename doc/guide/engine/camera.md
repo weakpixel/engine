@@ -162,9 +162,9 @@ An unknown mode panics with `camera: unknown zoom mode "x"`, and `fixed` without
 
 ## Settings
 
-`camera.Settings{Mode, Axes, Zoom, Blend}` is the part of the Rig that says how the camera behaves, as opposed to its state, `Bounds`, `Shake` and the stage parameters. `Rig.Settings()` reads it and `Rig.SetSettings(s)` writes it without touching anything else, so the camera does not jump. `Settings.Check()` and `Rig.Check()` panic with the messages above; `SetSettings` checks first and then changes nothing.
+`camera.Settings{Mode, Axes, Zoom, Blend, Smooth, DeadZone, Spring, LookAhead, TeleportDistance}` is the part of the Rig that says how the camera behaves, as opposed to its state, `Bounds` and `Shake`. `Rig.Settings()` reads it and `Rig.SetSettings(s)` writes it without touching anything else, so the camera does not jump. `Settings.Check()` and `Rig.Check()` panic with the messages above; `SetSettings` checks first and then changes nothing.
 
-A [world file](worlds.md#camera) sets these four per world and per room, and the engine applies them with `SetSettings` when a room spawns. Everything above stays usable from code with no world at all.
+A [world file](worlds.md#camera) sets all of these per world and per room, and the engine applies them with `SetSettings` when a room spawns. Everything above stays usable from code with no world at all.
 
 ## Snapping
 
