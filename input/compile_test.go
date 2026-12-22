@@ -110,6 +110,61 @@ func TestParseBindingsTestdata(t *testing.T) {
 	}
 }
 
+func TestActionsFromBindings(t *testing.T) {
+	data := []byte(`{"version":1,"actions":{
+	  "move":{"kind":"vec2","doc":"Walk.","delta":true},
+	  "jump":{"kind":"button","doc":"Jump.","allowMods":true}
+	},"mappings":{"gameplay":{"bindings":{"move":[]}}}}`)
+	acts, declared, err := ActionsFromBindings(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !declared || !acts.Frozen() || acts.Len() != 2 {
+		t.Fatalf("declared = %v, actions = %#v", declared, acts)
+	}
+	move, ok := acts.Lookup("move")
+	if !ok || move != Action(2) || acts.Kind(move) != Vec2 || !acts.IsDelta(move) {
+		t.Errorf("move action = %d, kind %s, delta %v", move, acts.Kind(move), acts.IsDelta(move))
+	}
+	jump, ok := acts.Lookup("jump")
+	if !ok || jump != Action(1) || acts.Kind(jump) != Button || !acts.AllowsMods(jump) {
+		t.Errorf("jump action = %d, kind %s, mods %v", jump, acts.Kind(jump), acts.AllowsMods(jump))
+	}
+	if _, err := ParseBindings(data, acts); err != nil {
+		t.Fatalf("ParseBindings: %v", err)
+	}
+
+	legacy, declared, err := ActionsFromBindings([]byte(`{"version":1,"mappings":{}}`))
+	if err != nil || declared || legacy != nil {
+		t.Fatalf("legacy result = (%v, %v, %v)", legacy, declared, err)
+	}
+}
+
+func TestActionsFromBindingsReportsInvalidDeclarations(t *testing.T) {
+	data := []byte(`{"version":1,"actions":{
+	  "bad":{"kind":"joystick"},
+	  "button":{"kind":"button","delta":true}
+	},"mappings":{}}`)
+	_, declared, err := ActionsFromBindings(data)
+	if !declared || err == nil {
+		t.Fatalf("declared = %v, err = %v", declared, err)
+	}
+	for _, want := range []string{
+		`$.actions.bad.kind: unknown kind "joystick"`,
+		`$.actions.button.delta: only valid for vec2 actions`,
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %q in %v", want, err)
+		}
+	}
+
+	acts := newTestActions()
+	_, err = ParseBindings([]byte(`{"version":1,"actions":{"jump":{"kind":"axis"}},"mappings":{}}`), acts.acts)
+	if err == nil || !strings.Contains(err.Error(), `$.actions: declares 1 actions, got 13 from the action table`) {
+		t.Fatalf("mismatched action table error = %v", err)
+	}
+}
+
 func TestActionsPanics(t *testing.T) {
 	var a Actions
 	a.Button("x", "")

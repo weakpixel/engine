@@ -41,6 +41,8 @@ Everything after that reads only frames, so:
 `ParseBindings` first walks the JSON against the Go file model (`checkJSON`, reflection over the `json` tags) so unknown properties and wrong types are reported with paths, all at once; `encoding/json` alone stops at the first problem.
 Then every binding compiles to a fixed-size struct: up to four 4-byte `Control`s, a modifier bitmask, a small processor slice, one interaction, a threshold.
 Bindings of a mapping are contiguous and sorted by modifier count, so `Ctrl+S` is evaluated before `S` and consumes the key.
+The optional top-level `actions` map is read at engine setup before the router exists; it builds the frozen action table with names sorted, so IDs are stable for the same declarations and state stays a dense slice.
+The bindings loader compiles action names to those IDs once, and changing action declarations needs an engine restart while mapping bindings can hot reload.
 
 Per tick and player, evaluation is a loop over the active mappings' bindings: read controls from the frame, apply processors, run the interaction, accumulate per action, then `commit` computes edges.
 All per-player buffers (accumulators, binding states, consumed list, mapping order) are sized when bindings are built and reused, which is what makes `Update` 0 allocs.

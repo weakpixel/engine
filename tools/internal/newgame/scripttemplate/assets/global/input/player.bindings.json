@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "actions": {
+    "move": { "kind": "vec2", "doc": "Walk." },
+    "run": { "kind": "button", "doc": "Hold to run." }
+  },
   "mappings": {
     "gameplay": {
       "bindings": {

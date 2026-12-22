@@ -85,6 +85,9 @@ type Engine struct {
 	input       *input.Router
 	inputSys    *inputsys.InputSystem
 	touchDrawer *inputsys.TouchControlsExtract
+	// bindingsBootstrapFailed means the configured bindings file could not
+	// provide actions and no explicit action table was available.
+	bindingsBootstrapFailed bool
 
 	sched system.Schedule
 	// root is the root scene: the systems added to the Engine. stack holds
@@ -257,6 +260,14 @@ func New(cfg Config) *Engine {
 	e.canvases = render.NewCanvases(e.stores)
 	e.initAudio(onErr)
 	e.mountLibrary()
+	e.bootstrapInputActions()
+	if cfg.Library != nil {
+		actions := e.cfg.Input.Actions
+		if e.bindingsBootstrapFailed {
+			actions = nil
+		}
+		setLoaders(cfg.Library, actions)
+	}
 	e.initInput()
 	e.bootLibrary()
 	e.initStartup(onErr)
@@ -361,7 +372,7 @@ func (e *Engine) initInput() {
 	})
 	e.inputSys = inputsys.New(e.input)
 	e.inputSys.OnError = ic.OnError
-	if ic.Bindings != "" {
+	if ic.Bindings != "" && !e.bindingsBootstrapFailed {
 		e.inputSys.Watch(e.assets, inputsys.LoadBindings(e.assets.Global(), ic.Bindings))
 	}
 	e.touchDrawer = inputsys.NewTouchControlsExtract()

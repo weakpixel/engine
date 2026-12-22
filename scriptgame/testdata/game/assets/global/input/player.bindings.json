@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "actions": {
+    "move": { "kind": "vec2", "doc": "Walk." },
+    "pause": { "kind": "button", "doc": "Pause the game." }
+  },
   "mappings": {
     "gameplay": {
       "bindings": {

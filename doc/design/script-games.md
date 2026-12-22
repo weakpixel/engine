@@ -26,7 +26,8 @@ The guide is [script-games.md](../guide/engine/script-games.md).
   The hooks get the room ids and spawn only, not the levels: a script uses `room.*` calls.
 - **Callbacks per frame or per contact stay in Go**: physics and collision callbacks, `room.Config.Spawn`, speech `Sink` and `Reverb`, and every `OnError`.
 - **`scriptgame` imports no Ebiten itself and no editor code.**
-  `Load` gives the description, `Config` maps it onto `game.Config` (a fresh frozen action table per call, so one description configures any number of engines), `Setup` installs the script runtime and adds systems and scenes in call order, and `Start` adds the runner that loads the first level.
+  `Load` gives the description, `Config` maps it onto `game.Config`, `Setup` installs the script runtime and adds systems and scenes in call order, and `Start` adds the runner that loads the first level.
+  The engine builds its frozen action table from the configured bindings file before it creates the input router; the legacy action calls still supply a table when the file has no action declarations.
   A Go game can use the same calls and add Go systems after `Setup`.
 - **`wpix-runtime` keeps one `ebiten.Game` that holds the current engine.**
   A restart builds a new engine from the new `game.gs`, swaps it in and closes the old one, so the window stays.
