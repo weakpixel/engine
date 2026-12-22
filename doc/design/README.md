@@ -42,7 +42,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components, systems as struct types, loading, unmounting and hot reload | Built; methods on library components not yet |
 | [tilemaps.md](tilemaps.md) | The tile model (`Cell`, `Shape`, drawable layers) and the Tiled adapter (`Map.Tiled`) | Built |
 | [worlds.md](worlds.md) | The native world format (`*.world.json`): bands, rooms, layer resolution, the world scope | Built, with editing in the level editor; Tiled conversion not yet |
-| [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, voices and dialogues | Built |
+| [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, audio, voices and dialogues | Built |
 
 ## Where else design lives
 

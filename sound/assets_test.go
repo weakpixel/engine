@@ -1,8 +1,12 @@
 package sound
 
 import (
+	"io"
 	"testing"
+	"testing/fstest"
 	"time"
+
+	"github.com/weakpixel/asset"
 )
 
 func TestFormatOf(t *testing.T) {
@@ -143,5 +147,91 @@ func TestPlaceholdersAreSilent(t *testing.T) {
 	m := MusicStoreOf(srv).Get(LoadMusic(srv.Global(), "music/a.wav"))
 	if len(m.Data) != 0 {
 		t.Errorf("placeholder music has %d bytes", len(m.Data))
+	}
+}
+
+func TestMusicOpen(t *testing.T) {
+	srv := newServer(t)
+	m := MusicStoreOf(srv).Get(mustMusic(t, srv, "music/a.wav"))
+
+	a, err := m.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := int64(testRate * bytesPerFrame); a.Length() != want {
+		t.Errorf("Length = %d, want %d", a.Length(), want)
+	}
+	// Two streams are independent: reading one does not move the other.
+	b, err := m.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 400)
+	if _, err := io.ReadFull(a, buf); err != nil {
+		t.Fatal(err)
+	}
+	if pos, _ := b.Seek(0, io.SeekCurrent); pos != 0 {
+		t.Errorf("second stream at %d, want 0", pos)
+	}
+	if pos, err := a.Seek(100*bytesPerFrame, io.SeekStart); err != nil || pos != 100*bytesPerFrame {
+		t.Errorf("Seek = %d, %v", pos, err)
+	}
+	if n, err := io.ReadFull(a, buf[:8]); n != 8 || err != nil {
+		t.Errorf("read after seek: %d, %v", n, err)
+	}
+
+	if _, err := (&Music{}).Open(); err == nil {
+		t.Error("Open of the placeholder: want an error")
+	}
+}
+
+func TestMusicStoreVersion(t *testing.T) {
+	fsys := testFiles()
+	srv := asset.NewServer(asset.Options{FS: fsys, OnError: func(error) {}, WatchInterval: time.Nanosecond})
+	t.Cleanup(srv.Close)
+	RegisterLoaders(srv, testRate)
+	h := mustMusic(t, srv, "music/a.wav")
+	store := MusicStoreOf(srv)
+	before := store.Version(h)
+	fsys["music/a.wav"] = &fstest.MapFile{Data: wavFile(testRate, 2, testRate/2, 500), ModTime: time.Unix(2, 0)}
+	for range 3 {
+		srv.Update()
+		time.Sleep(time.Millisecond)
+	}
+	if store.Version(h) == before || store.Get(h).Duration != time.Second/2 {
+		t.Fatalf("not reloaded: version %d (was %d), duration %v", store.Version(h), before, store.Get(h).Duration)
+	}
+}
+
+func TestMusicOpenAtFileRate(t *testing.T) {
+	srv := newServer(t)
+	tests := []struct {
+		key  string
+		rate int
+	}{
+		{"music/a.wav", testRate},
+		{"sfx/slow.wav", 22050},
+		{"music/c.ogg", 0}, // the file's own rate, whatever it is
+		{"music/d.mp3", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			m := MusicStoreOf(srv).Get(mustMusic(t, srv, tt.key))
+			s, rate, err := m.OpenAtFileRate()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.rate != 0 && rate != tt.rate {
+				t.Errorf("rate = %d, want %d", rate, tt.rate)
+			}
+			// The same length in time as the resampled track, to a frame.
+			got := time.Duration(s.Length()/bytesPerFrame) * time.Second / time.Duration(rate)
+			if d := got - m.Duration; d < -time.Millisecond || d > time.Millisecond {
+				t.Errorf("length %v, track %v", got, m.Duration)
+			}
+		})
+	}
+	if _, _, err := (&Music{}).OpenAtFileRate(); err == nil {
+		t.Error("the placeholder opened")
 	}
 }

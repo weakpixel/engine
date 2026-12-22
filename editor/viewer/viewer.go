@@ -7,7 +7,8 @@
 // (*.world) its maps with the levels that use them. A shader (*.kage) is drawn
 // on a texture with a control per +shader:param marker. An Aseprite export
 // (*.aseprite.json, *.ase.json) plays its clips in the anim tool's read-only
-// layout, and a voice or a dialogue is spoken by the voice tool, with sound.
+// layout, a voice or a dialogue is spoken by the voice tool, and a sound or
+// music file (*.wav, *.ogg, *.mp3) is played, with sound.
 package viewer
 
 import (
@@ -43,9 +44,11 @@ func kindOf(fsys fs.FS, key string) (filekind.Kind, error) {
 // that is not edited: it picks the previewer of its file when it opens, and
 // passes everything on to it. It is a [toolshell.Tool] without a document, a
 // [toolshell.Closer] (the host can switch it to another file) and a
-// [toolshell.Initializer]: when its first file has sound (a voice or a
-// dialogue) it installs package speech, and only then can it show those
-// kinds. A page or window that starts without sound reloads to show them.
+// [toolshell.Initializer]: when its first file is a voice or a dialogue it
+// installs package speech, and only then can it show those kinds. A page or
+// window that starts without sound reloads to show them. An audio file
+// needs no installation (it plays through the audio device, if there is
+// one), but its page or window also starts with sound.
 type Viewer struct {
 	inner toolshell.Tool
 	// voice is the voice and dialogue previewer, set by Init when the first
@@ -78,6 +81,8 @@ var (
 	_ closer           = (*worldView)(nil)
 	_ closer           = (*asepritePreview)(nil)
 	_ toolshell.Syncer = (*asepritePreview)(nil)
+	_ closer           = (*audioView)(nil)
+	_ toolshell.Syncer = (*audioView)(nil)
 	_ closer           = voicePreview{}
 	_ toolshell.Syncer = voicePreview{}
 	_ toolshell.Tool   = (*fontView)(nil)
@@ -115,7 +120,7 @@ func (*Viewer) Check(fsys fs.FS, key string) error {
 // Init implements [toolshell.Initializer]: a first file with sound installs
 // the voice previewer, which installs package speech.
 func (v *Viewer) Init(s *toolshell.Shell) {
-	if info, err := filekind.OfFile(s.FS(), s.Key()); err == nil && info.Sound && v.voice == nil {
+	if info, err := filekind.OfFile(s.FS(), s.Key()); err == nil && (info.Kind == filekind.Voice || info.Kind == filekind.Dialogue) && v.voice == nil {
 		v.voice = voiceview.New().(*voiceview.Tool)
 		v.voice.Init(s)
 	}
@@ -136,6 +141,8 @@ func (v *Viewer) Open(s *toolshell.Shell, key string) error {
 			return fmt.Errorf("view: %s has sound: it shows in a page or window that starts with it", path.Base(key))
 		}
 		v.inner = voicePreview{v.voice}
+	case filekind.Audio:
+		v.inner = &audioView{scope: v.scope}
 	case filekind.Aseprite:
 		v.inner = &asepritePreview{Tool: animedit.NewPreview(v.scope)}
 	case filekind.Atlas:

@@ -130,10 +130,10 @@ A capability with controls documents their well-known IDs, which a host may prom
 | `view.fit` | shell | `view.fit` (action), `view.zoom` (readout) |
 | `view.zoom-one` | shell | `view.zoom-one` (action) |
 | `screenshot.capture` | shell | `view.screenshot` (action) |
-| `preview.playback` | fx, anim | `playback.play` (action, Play or Pause), `playback.time` (readout, s) |
+| `preview.playback` | fx, anim, audio | `playback.play` (action, Play or Pause), `playback.time` (readout, s) |
 | `preview.stepping` | fx | `playback.step` (action) |
 | `preview.speed` | fx | `playback.speed` (enum of speeds, IDs such as `0.5` and `1`) |
-| `preview.scrubbing` | fx | `playback.scrub` (number, s) |
+| `preview.scrubbing` | fx, audio | `playback.scrub` (number, s) |
 | `fx.preview` | fx | `preview.overlays`, `preview.checker` (boolean), `preview.background` (asset image) |
 | `fx.emitters` | fx | `emitter.list` (collection; item fields `muted` and `solo`, item commands `duplicate`, `delete`, `move`), `emitter.add`, `emitter.reset` (action), `emitter.name` (text), `emitter.layer` (number) |
 | `fx.presets` | fx | `fx.preset` (enum of presets), `fx.apply` (action, applies the selected preset), `fx.keep` (boolean, keep the image and shader on apply) |
@@ -146,7 +146,7 @@ A capability with controls documents their well-known IDs, which a host may prom
 | `document.open` | shell | none: the tool takes the host's `open` and switches files in place |
 
 A tool advertises its own with the optional `Capable` interface; the shell adds its `view.*` and `screenshot.capture`, and `document.open` for a tool that can switch files (a `Closer` without a document), and sends the union.
-The viewer forwards those of the previewer that shows the open file, so an Aseprite export advertises `preview.playback` and `anim.timeline`, a Tiled map `map.layers` and a Tiled world `world.maps`.
+The viewer forwards those of the previewer that shows the open file, so an Aseprite export advertises `preview.playback` and `anim.timeline`, an audio file `preview.playback` and `preview.scrubbing` (with the tool-specific `audio.loop` boolean and `audio.volume` number, 0 to 1), a Tiled map `map.layers` and a Tiled world `world.maps`.
 A host recognizes a tool by its capabilities, never by its `tool` name, a file suffix or an undocumented control ID; the map preview's `level.<n>` actions, for example, are tool-specific and shown generically.
 
 ## Start-up and initial values

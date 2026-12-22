@@ -112,6 +112,13 @@ func (s MusicStore) Err(h gfx.MusicHandle) error { return s.s.Err(asset.HandleOf
 // handle.
 func (s MusicStore) Key(h gfx.MusicHandle) asset.Key { return s.s.Key(asset.HandleOf[Music](h.Ref)) }
 
+// Version returns the track's version, which a hot reload increments; see
+// [asset.Store.Version]. A tool that derived data from the track compares it
+// to notice a reload.
+func (s MusicStore) Version(h gfx.MusicHandle) uint32 {
+	return s.s.Version(asset.HandleOf[Music](h.Ref))
+}
+
 // Generic returns the underlying generic store, for loaders and tools that
 // work with asset.Handle[Music].
 func (s MusicStore) Generic() *asset.Store[Music] { return s.s }

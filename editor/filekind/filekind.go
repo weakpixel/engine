@@ -30,6 +30,7 @@ const (
 	Texture    Kind = "texture"    // an image
 	Atlas      Kind = "atlas"      // a texture atlas with named frames
 	Font       Kind = "font"       // a TrueType or OpenType font
+	Audio      Kind = "audio"      // a sound or music file (WAV, Ogg Vorbis, MP3), with sound
 	Shader     Kind = "shader"     // a Kage shader
 	Map        Kind = "map"        // a Tiled map
 	Tileset    Kind = "tileset"    // a Tiled tileset
@@ -55,7 +56,7 @@ type Info struct {
 	// the editor protocol (a Game Object document with an inspector), not in
 	// a tool of the tool shell. A stage kind is always edited.
 	Stage bool
-	// Sound is true for a kind whose tool plays sound: its page or window
+	// Sound is true for a kind whose tool plays sound (audio, voices, dialogues): its page or window
 	// starts with the audio context open.
 	Sound bool
 }
@@ -70,6 +71,7 @@ var All = []Info{
 	{Kind: Texture, Suffixes: []string{".png", ".jpg", ".jpeg"}},
 	{Kind: Atlas, Suffixes: []string{".atlas.json"}},
 	{Kind: Font, Suffixes: []string{".ttf", ".otf"}},
+	{Kind: Audio, Suffixes: []string{".wav", ".ogg", ".mp3"}, Sound: true},
 	{Kind: Shader, Suffixes: []string{".kage"}},
 	{Kind: Map, Suffixes: []string{".tmj"}},
 	{Kind: Tileset, Suffixes: []string{".tsj", ".tsx"}},

@@ -85,6 +85,7 @@ func TestTable(t *testing.T) {
 .png .jpg .jpeg preview
 .atlas.json preview
 .ttf .otf preview
+.wav .ogg .mp3 preview sound
 .kage preview
 .tmj preview
 .tsj .tsx preview

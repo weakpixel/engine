@@ -3,7 +3,7 @@
 How the `view` tool of `wpix-editor` previews every file kind that is not edited (`editor/viewer`, `editor/voiceview`).
 The shell it runs on is in [tool-shell.md](tool-shell.md); the editing tools are in [editor-tools.md](editor-tools.md).
 
-- **`view` is the preview of every kind that is not edited**, with a previewer per kind (`viewer`: texture, atlas, font, Tiled map, tileset, world and shader; an Aseprite export goes to `animedit`, a voice or a dialogue to `voiceview`), chosen from `filekind` when a file opens (`filekind.OfFile` reads a plain `.json` or `.xml` that no suffix matches, so an imported Tiled map or Aseprite export previews like its suffixed twin; the viewer and Studio each read the file, so the editor protocol is unchanged).
+- **`view` is the preview of every kind that is not edited**, with a previewer per kind (`viewer`: texture, atlas, font, Tiled map, tileset, world and shader; an Aseprite export goes to `animedit`, a voice or a dialogue to `voiceview`, and an audio file is `audioView` in `viewer`), chosen from `filekind` when a file opens (`filekind.OfFile` reads a plain `.json` or `.xml` that no suffix matches, so an imported Tiled map or Aseprite export previews like its suffixed twin; the viewer and Studio each read the file, so the editor protocol is unchanged).
   An edited kind is refused: it opens in its editor.
   An editor never routes; it runs on its own shell with its document.
   The atlas previewer lists frames from `render.Atlas.Order` (file order), the font previewer reads the face from the engine's font store.
@@ -33,6 +33,16 @@ The shell it runs on is in [tool-shell.md](tool-shell.md); the editing tools are
   In a webview the sound starts after the first click inside the canvas (a click on the panel does not unlock the page's audio, the voice library's finding); the panel says so.
   Nothing is written: voices and dialogues are edited in the library's Voice Editor.
   It is a `Closer`, so the viewer can switch files.
+- **Audio files preview with sound** (`editor/viewer/audioview.go`, kind `filekind.Audio`: `.wav`, `.ogg`, `.mp3` in any case).
+  Like voices, the page or window starts with sound because the kind has `Sound`; the viewer installs nothing for it.
+  The file loads as `sound.Music` (compressed, decoded while it plays) and plays through its own Ebiten `audio.Player` on the engine's context, not through the `AudioSystem`, which has no pause or seek.
+  The player is the small `clip` interface (`audioclip.go`) so tests play on a fake; without an audio context (a tool that started with `NoAudio`) the clip is a `silentClip` that keeps time from the wall clock and makes no sound, so the controls behave the same.
+  Before the context is ready the position also comes from a wall clock: in a browser, Ebiten marks the context ready only after a mouse, key or touch event inside the page and reports 0 as the position of a playing player until then, although the page plays (Studio allows autoplay, and its Play button is outside the page).
+  **It never starts by itself.** `Open` and a hot reload (the `MusicStore` version changed) make a new paused clip at 0, and only `playback.play` (the toolbar, or Enter in the view) starts it.
+  The controls are the ones Studio already draws for `preview.playback` and `preview.scrubbing` (Play or Pause in the toolbar, the position slider as the timeline), plus Loop and Volume.
+  At the end a clip without Loop rewinds to 0 and stops; with Loop it seeks to 0 and plays on, which may leave a short gap.
+  The view draws the waveform (`waveform.go`): 2048 min/max buckets of the mono mix, filled by `Sync` from a second decoder at the file's own rate (`Music.OpenAtFileRate`: resampling is most of the decoding cost, about 13 times the rest for Ogg in wasm) for at most 3 ms of wall time per tick, so a long track fills in from the left without stalling a frame; the played part is brighter and a line marks the position.
+  The budget is wall time, not audio: in a browser the page's audio callback shares the thread with the game, decoding is several times slower than natively, and a tick that decoded 2 s of audio (about 380 ms in wasm) made playback stutter.
 - **Which levels use a map.**
   Only in a library package: the `<map base>.level.json` beside the map (the engine spawns it with the map, see `LoadMap`), and the package's `<pkg>/<pkg>.level.json` when its backdrop (`<pkg>/<pkg>.tmj`, else `.world`) is or lists the map.
   The previewer looks the files up with `Shell.Files()` (the page build) or `fs.Stat` (native); it lists no directory.

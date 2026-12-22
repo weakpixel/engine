@@ -2,6 +2,7 @@ package editorapp
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"image"
 	"image/png"
@@ -58,6 +59,7 @@ func samples(t *testing.T) map[filekind.Kind]sample {
 		filekind.Texture:    {"global/hero/hero.png", lib(nil)},
 		filekind.Atlas:      {"art/box.atlas.json", lib(map[string]string{"art/box.atlas.json": `{"frames":{"a":{"frame":{"x":0,"y":0,"w":8,"h":8}},"b":{"frame":{"x":8,"y":0,"w":8,"h":8}}},"meta":{"image":"box.png"}}`, "art/box.png": string(boxPNG(t))})},
 		filekind.Font:       {"fonts/ui.ttf", font},
+		filekind.Audio:      {"sfx/beep.wav", lib(map[string]string{"sfx/beep.wav": string(beepWAV())})},
 		filekind.Shader:     {"fx/flash.kage", lib(map[string]string{"fx/flash.kage": flashKage, "art/box.png": string(boxPNG(t))})},
 		filekind.Map:        {"world-1/level-1.tmj", lib(nil)},
 		filekind.Tileset:    {"temple/temple.tsj", lib(nil)},
@@ -71,6 +73,34 @@ func samples(t *testing.T) map[filekind.Kind]sample {
 var talk = map[string]string{
 	"talk/kip.voice.json":     `{"version": 0, "name": "kip", "instruments": {"vowel": {}}}`,
 	"talk/town.dialogue.json": `{"version": 0, "speakers": [{"id": "kip", "voice": "kip.voice.json"}], "lines": [{"speaker": "kip", "text": "Ae tha."}]}`,
+}
+
+// beepWAV is half a second of 16-bit stereo PCM at 44.1 kHz: a 440 Hz square
+// wave, so the waveform has something to draw.
+func beepWAV() []byte {
+	const rate, frames = 44100, 22050
+	data := make([]byte, 0, frames*4)
+	for i := range frames {
+		v := int16(8000)
+		if i/50%2 == 1 {
+			v = -8000
+		}
+		data = binary.LittleEndian.AppendUint16(data, uint16(v))
+		data = binary.LittleEndian.AppendUint16(data, uint16(v))
+	}
+	b := []byte("RIFF")
+	b = binary.LittleEndian.AppendUint32(b, uint32(36+len(data)))
+	b = append(b, "WAVEfmt "...)
+	b = binary.LittleEndian.AppendUint32(b, 16)
+	b = binary.LittleEndian.AppendUint16(b, 1) // PCM
+	b = binary.LittleEndian.AppendUint16(b, 2) // channels
+	b = binary.LittleEndian.AppendUint32(b, rate)
+	b = binary.LittleEndian.AppendUint32(b, rate*4)
+	b = binary.LittleEndian.AppendUint16(b, 4)
+	b = binary.LittleEndian.AppendUint16(b, 16)
+	b = append(b, "data"...)
+	b = binary.LittleEndian.AppendUint32(b, uint32(len(data)))
+	return append(b, data...)
 }
 
 const flashKage = `//kage:unit pixels

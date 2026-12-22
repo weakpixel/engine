@@ -27,6 +27,10 @@ func TestOf(t *testing.T) {
 		{"a.Atlas.JSON", Atlas, ""},
 		{"a.otf", Font, ""},
 		{"a.kage", Shader, ""},
+		{"jump.wav", Audio, ""},
+		{"Jump.OGG", Audio, ""},
+		{"dir/theme.Mp3", Audio, ""},
+		{"a.flac", "", "not a file"},
 		{"a.tmj", Map, ""},
 		{"a.tsj", Tileset, ""},
 		{"a.tsx", Tileset, ""},
@@ -76,9 +80,9 @@ func TestOneKindPerSuffix(t *testing.T) {
 	}
 }
 
-func TestSoundOnlyForSpeech(t *testing.T) {
+func TestSoundOnlyForSoundKinds(t *testing.T) {
 	for _, i := range All {
-		if want := i.Kind == Voice || i.Kind == Dialogue; i.Sound != want {
+		if want := i.Kind == Voice || i.Kind == Dialogue || i.Kind == Audio; i.Sound != want {
 			t.Errorf("%s: Sound = %v, want %v", i.Kind, i.Sound, want)
 		}
 	}

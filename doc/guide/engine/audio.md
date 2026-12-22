@@ -50,6 +50,8 @@ The `AudioSystem` drains the queue once per tick and applies two limits from the
 - A zero, failed or empty track stops the music, like `StopMusic(fade)`.
 - The last music request of a tick wins.
 
+A tool that plays a track itself, such as an audio preview, uses `(*sound.Music).Open()`: a new seekable decoder (`sound.PCMStream`, 16-bit stereo PCM at `Music.SampleRate`, `Length` in bytes) over the loaded file. Each call is independent of the others and of playing voices, and the header is read at once, so it costs the file size until it is read. It returns an error for the placeholder (no data). `(*sound.Music).OpenAtFileRate()` returns the same kind of decoder at the file's own sample rate, and that rate: it is for reading the samples (a waveform), not for playing, and costs a fraction of `Open`, since resampling is most of the decoding work. `MusicStore.Version(h)` goes up with every hot reload, so a tool that derived data from a track can tell it changed.
+
 ## Buses and the mixer
 
 A bus is a volume that a group of voices shares: the sliders of an options screen. `sound.Mixer` (`e.Mixer()`, or the `*sound.Mixer` resource) has a master volume and 8 buses; `BusSFX`, `BusMusic`, `BusUI` and `BusVoice` are predefined, the rest are yours. A voice's volume is request volume × bus × master (× fade for music, × distance for positional sounds), and **changes reach playing voices on the next tick**.

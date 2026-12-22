@@ -55,6 +55,63 @@ type Music struct {
 	Duration time.Duration
 }
 
+// PCMStream is a decoded track: 16-bit little-endian stereo PCM at the
+// track's sample rate, read as the decoder produces it.
+type PCMStream interface {
+	io.ReadSeeker
+	// Length returns the size of the whole track in bytes (4 per frame).
+	Length() int64
+}
+
+// Open returns a new decoder over the track at m.SampleRate. Every call is
+// independent of the others and of any playing voice, so a tool can play
+// the track and read it for a waveform at the same time. It reads only the
+// header here; the samples are decoded as the stream is read, so a long
+// track costs its file size until it is read. It returns an error for the
+// placeholder (no data) and for a file that does not decode. The stream
+// must be read on one goroutine at a time.
+func (m *Music) Open() (PCMStream, error) {
+	if len(m.Data) == 0 {
+		return nil, fmt.Errorf("sound: music has no data")
+	}
+	return decode(m.Format, m.SampleRate, m.Data)
+}
+
+// OpenAtFileRate returns a new decoder over the track at the file's own
+// sample rate, without resampling, and that rate. The stream has the format
+// of [Music.Open]'s (16-bit little-endian stereo) but not its rate, so it is
+// for reading the samples, such as a waveform, not for playing on the audio
+// device. It costs a fraction of Open: resampling is most of the decoding
+// work (about 13 times the rest for Ogg Vorbis in a browser). It returns an
+// error for the placeholder and for a file that does not decode.
+func (m *Music) OpenAtFileRate() (PCMStream, int, error) {
+	if len(m.Data) == 0 {
+		return nil, 0, fmt.Errorf("sound: music has no data")
+	}
+	r := bytes.NewReader(m.Data)
+	switch m.Format {
+	case FormatWAV:
+		s, err := wav.DecodeWithoutResampling(r)
+		if err != nil {
+			return nil, 0, err
+		}
+		return s, s.SampleRate(), nil
+	case FormatOgg:
+		s, err := vorbis.DecodeWithoutResampling(r)
+		if err != nil {
+			return nil, 0, err
+		}
+		return s, s.SampleRate(), nil
+	case FormatMP3:
+		s, err := mp3.DecodeWithoutResampling(r)
+		if err != nil {
+			return nil, 0, err
+		}
+		return s, s.SampleRate(), nil
+	}
+	return nil, 0, fmt.Errorf("unsupported audio format (want .wav, .ogg or .mp3)")
+}
+
 // Format is the encoding of an audio file.
 type Format uint8
 

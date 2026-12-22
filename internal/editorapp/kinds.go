@@ -64,6 +64,7 @@ var Kinds = []Kind{
 	preview(filekind.Texture, "preview a texture"),
 	preview(filekind.Atlas, "preview an atlas: its frames, names and indices over the texture"),
 	preview(filekind.Font, "preview a font: sample text per size"),
+	preview(filekind.Audio, "play a sound or music file (.wav, .ogg, .mp3): Play, a timeline, Loop and Volume over its waveform; nothing plays until Play"),
 	preview(filekind.Shader, "preview a shader drawn on a texture, with a control per +shader:param marker"),
 	preview(filekind.Map, "preview a Tiled map: layers and objects"),
 	preview(filekind.Tileset, "preview a Tiled tileset: tile ids, collision and animations"),
