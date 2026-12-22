@@ -1,4 +1,4 @@
-package render
+package atlasfile
 
 import (
 	"bytes"
@@ -6,9 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-
-	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/gfx"
 )
 
 // TexturePacker JSON ("JSON (Hash)" and "JSON (Array)" export formats). The
@@ -25,7 +22,7 @@ import (
 //
 // The array form has "frames": [ {"filename": "idle_0", ... } ]. Only "frame"
 // is required. spriteSourceSize and sourceSize describe trimming (they set
-// Sprite.Offset and Sprite.Size); pivot sets Sprite.Origin. Rotated frames
+// Frame.Offset and Frame.Size); pivot sets Frame.Origin. Rotated frames
 // are rejected.
 type tpFile struct {
 	Frames json.RawMessage `json:"frames"`
@@ -50,23 +47,23 @@ type tpFrame struct {
 }
 
 // decodeTexturePacker parses the JSON into frame specs, in file order.
-func decodeTexturePacker(ctx *asset.DecodeContext, data []byte) (atlasSpec, error) {
+func decodeTexturePacker(data []byte) (*File, error) {
 	var f tpFile
 	if err := json.Unmarshal(data, &f); err != nil {
-		return atlasSpec{}, fmt.Errorf("texture packer json: %w", err)
+		return nil, fmt.Errorf("texture packer json: %w", err)
 	}
 	if f.Meta.Image == "" {
-		return atlasSpec{}, errors.New(`texture packer json: "meta.image" is required`)
+		return nil, errors.New(`texture packer json: "meta.image" is required`)
 	}
 	frames, err := tpFrames(f.Frames)
 	if err != nil {
-		return atlasSpec{}, fmt.Errorf("texture packer json: %w", err)
+		return nil, fmt.Errorf("texture packer json: %w", err)
 	}
 	if len(frames) == 0 {
-		return atlasSpec{}, errors.New(`texture packer json: no "frames"`)
+		return nil, errors.New(`texture packer json: no "frames"`)
 	}
 
-	spec := atlasSpec{texture: asset.Dep[Texture](ctx, f.Meta.Image)}
+	spec := &File{Image: f.Meta.Image}
 	seen := make(map[string]bool, len(frames))
 	var errs []error
 	for _, fr := range frames {
@@ -82,10 +79,10 @@ func decodeTexturePacker(ctx *asset.DecodeContext, data []byte) (atlasSpec, erro
 			continue
 		}
 		seen[fr.Filename] = true
-		spec.frames = append(spec.frames, fr.spec())
+		spec.Frames = append(spec.Frames, fr.frame())
 	}
 	if err := errors.Join(errs...); err != nil {
-		return atlasSpec{}, fmt.Errorf("texture packer json: %w", err)
+		return nil, fmt.Errorf("texture packer json: %w", err)
 	}
 	return spec, nil
 }
@@ -126,24 +123,24 @@ func tpFrames(raw json.RawMessage) ([]tpFrame, error) {
 	return nil, errors.New(`"frames" must be an object or an array`)
 }
 
-// spec converts a parsed frame. Rectangles are checked against the texture in
-// Finish, when its size is known.
-func (fr tpFrame) spec() frameSpec {
+// frame converts a parsed frame. Rectangles are checked against the image
+// when the image size is known.
+func (fr tpFrame) frame() Frame {
 	r := fr.Frame
-	s := frameSpec{
-		name:   fr.Filename,
-		rect:   image.Rect(r.X, r.Y, r.X+r.W, r.Y+r.H),
-		origin: defaultOrigin,
-		size:   gfx.Vec2{X: float32(r.W), Y: float32(r.H)},
+	s := Frame{
+		Name:   fr.Filename,
+		Rect:   image.Rect(r.X, r.Y, r.X+r.W, r.Y+r.H),
+		Origin: defaultOrigin,
+		Size:   Point{X: float32(r.W), Y: float32(r.H)},
 	}
 	if fr.SourceSize != nil {
-		s.size = gfx.Vec2{X: float32(fr.SourceSize.W), Y: float32(fr.SourceSize.H)}
+		s.Size = Point{X: float32(fr.SourceSize.W), Y: float32(fr.SourceSize.H)}
 	}
 	if fr.SpriteSourceSize != nil {
-		s.offset = gfx.Vec2{X: float32(fr.SpriteSourceSize.X), Y: float32(fr.SpriteSourceSize.Y)}
+		s.Offset = Point{X: float32(fr.SpriteSourceSize.X), Y: float32(fr.SpriteSourceSize.Y)}
 	}
 	if fr.Pivot != nil {
-		s.origin = gfx.Vec2{X: fr.Pivot.X, Y: fr.Pivot.Y}
+		s.Origin = Point{X: fr.Pivot.X, Y: fr.Pivot.Y}
 	}
 	return s
 }

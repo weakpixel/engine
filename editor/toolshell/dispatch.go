@@ -214,7 +214,7 @@ func (s *Shell) applyInitial() {
 // (with [CapDocumentOpen] when the tool can switch files, as
 // [Shell.reopen] needs) and the tool's (a [Capable]), sorted, each once.
 func (s *Shell) Capabilities() []string {
-	caps := []string{CapViewGrid, CapViewBackground, CapViewFit, CapViewZoomOne, CapScreenshot}
+	caps := []string{CapViewGrid, CapViewBackground, CapViewFit, CapViewZoomOne, CapViewGizmoScale, CapScreenshot}
 	if _, ok := s.cfg.Tool.(Closer); ok && s.cfg.Document == nil {
 		caps = append(caps, CapDocumentOpen)
 	}

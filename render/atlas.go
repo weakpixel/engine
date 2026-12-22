@@ -3,16 +3,12 @@ package render
 import (
 	"errors"
 	"fmt"
-	"image"
-	"strconv"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/atlasfile"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/sheetfile"
-	"github.com/weakpixel/engine/tiled"
 )
 
 // Atlas is a texture cut into named sprites. Load it with [LoadAtlas];
@@ -43,27 +39,11 @@ type Atlas struct {
 	Order []gfx.SpriteHandle
 }
 
-// frameSpec is one frame as described by the file, before it is checked
-// against the texture.
-type frameSpec struct {
-	name   string
-	rect   image.Rectangle
-	origin gfx.Vec2
-	size   gfx.Vec2 // untrimmed size
-	offset gfx.Vec2 // trim offset
-}
-
-// atlasSpec is Decode's result: the texture dependency plus either explicit
-// frames or a grid to expand once the texture size is known.
+// atlasSpec is Decode's result: the texture dependency plus the file, whose
+// frames are cut once the texture size is known (a grid sheet needs it).
 type atlasSpec struct {
 	texture asset.DepRef[Texture]
-	frames  []frameSpec
-	grid    *gridSpec
-}
-
-type gridSpec struct {
-	file   *sheetfile.File
-	origin gfx.Vec2
+	file    *atlasfile.File
 }
 
 // atlasLoader decodes JSON on a worker. Finish checks every frame against the
@@ -72,43 +52,30 @@ type atlasLoader struct {
 	textures *asset.Store[Texture]
 }
 
+// Decode reads the file with package atlasfile, which the editor and the
+// tools use too, so every tool lists the frames this loader makes.
 func (atlasLoader) Decode(ctx *asset.DecodeContext, data []byte) (atlasSpec, error) {
-	switch {
-	case fileformat.HasSuffix(ctx.Key.Path, sheetfile.Suffix):
-		return decodeGridSheet(ctx, data)
-	case tiled.IsTilesetFile(ctx.Key.Path):
-		return decodeTiledTileset(ctx, data)
-	case fileformat.Sniffs(ctx.Key.Path) && fileformat.Detect(data) == fileformat.TiledTileset:
-		// An imported Tiled tileset saved as a plain *.json or *.xml. A
-		// TexturePacker atlas keeps the generic name; only a Tiled tileset
-		// needs another decoder.
-		return decodeTiledTileset(ctx, data)
-	case fileformat.Sniffs(ctx.Key.Path) && fileformat.Detect(data) == fileformat.TextureAtlasXML:
-		return decodeTextureAtlasXML(ctx, data)
-	case isXML(ctx.Key.Path):
-		// Not a TexturePacker file, which is JSON: say what is wrong.
-		return atlasSpec{}, notAtlasXML(ctx.Key.Path)
+	f, err := atlasfile.Decode(ctx.Key.Path, data)
+	if err != nil {
+		return atlasSpec{}, err
 	}
-	return decodeTexturePacker(ctx, data)
+	return atlasSpec{texture: asset.Dep[Texture](ctx, f.Image), file: f}, nil
 }
 
 func (l atlasLoader) Finish(ctx *asset.FinishContext, spec atlasSpec) (Atlas, error) {
 	texH := asset.Resolve(ctx, spec.texture)
 	tex := l.textures.Get(texH)
 
-	frames := spec.frames
-	if spec.grid != nil {
-		var err error
-		if frames, err = spec.grid.expand(tex.Size); err != nil {
-			return Atlas{}, err
-		}
+	frames, err := spec.file.Cut(tex.Size)
+	if err != nil {
+		return Atlas{}, err
 	}
 	// Validate everything before publishing anything, so a bad frame does not
 	// leave half an atlas behind.
 	var errs []error
 	for _, f := range frames {
-		if f.rect.Empty() || !f.rect.In(tex.Image.Bounds()) {
-			errs = append(errs, fmt.Errorf("frame %q: rectangle %v is empty or outside the %v texture", f.name, f.rect, tex.Size))
+		if f.Rect.Empty() || !f.Rect.In(tex.Image.Bounds()) {
+			errs = append(errs, fmt.Errorf("frame %q: rectangle %v is empty or outside the %v texture", f.Name, f.Rect, tex.Size))
 		}
 	}
 	if err := errors.Join(errs...); err != nil {
@@ -117,51 +84,21 @@ func (l atlasLoader) Finish(ctx *asset.FinishContext, spec atlasSpec) (Atlas, er
 
 	atlas := Atlas{Texture: texH, Sprites: make(map[string]gfx.SpriteHandle, len(frames)), Order: make([]gfx.SpriteHandle, 0, len(frames))}
 	for _, f := range frames {
-		h := asset.AddChild(ctx, f.name, Sprite{
+		h := asset.AddChild(ctx, f.Name, Sprite{
 			// SubImage allocates: this is the one place it is called.
-			Image:   tex.Image.SubImage(f.rect).(*ebiten.Image),
+			Image:   tex.Image.SubImage(f.Rect).(*ebiten.Image),
 			sheet:   tex.Image,
 			Texture: texH,
-			Rect:    f.rect,
-			Origin:  f.origin,
-			Size:    f.size,
-			Offset:  f.offset,
+			Rect:    f.Rect,
+			Origin:  gfx.Vec2(f.Origin),
+			Size:    gfx.Vec2(f.Size),
+			Offset:  gfx.Vec2(f.Offset),
 		})
 		sh := gfx.SpriteHandle{Ref: h.Ref()}
-		atlas.Sprites[f.name] = sh
+		atlas.Sprites[f.Name] = sh
 		atlas.Order = append(atlas.Order, sh)
 	}
 	return atlas, nil
 }
 
 func (atlasLoader) Unload(*Atlas) {}
-
-func decodeGridSheet(ctx *asset.DecodeContext, data []byte) (atlasSpec, error) {
-	f, err := sheetfile.Decode(data)
-	if err != nil {
-		return atlasSpec{}, err
-	}
-	g := &gridSpec{file: f, origin: defaultOrigin}
-	if f.Pivot != nil {
-		g.origin = gfx.Vec2{X: f.Pivot.X, Y: f.Pivot.Y}
-	}
-	return atlasSpec{texture: asset.Dep[Texture](ctx, f.Image), grid: g}, nil
-}
-
-// expand lists the frames that fit in a texture of the given size.
-func (g *gridSpec) expand(size image.Point) ([]frameSpec, error) {
-	grid := g.file.Layout(size)
-	if grid.Count() == 0 {
-		return nil, fmt.Errorf("grid sheet: a %dx%d frame does not fit in the %v texture with margin %d", g.file.FrameW, g.file.FrameH, size, g.file.Margin)
-	}
-	frames := make([]frameSpec, 0, grid.Count())
-	for i := range grid.Count() {
-		frames = append(frames, frameSpec{
-			name:   strconv.Itoa(i),
-			rect:   grid.Rect(i),
-			origin: g.origin,
-			size:   gfx.Vec2{X: float32(g.file.FrameW), Y: float32(g.file.FrameH)},
-		})
-	}
-	return frames, nil
-}

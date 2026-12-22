@@ -232,6 +232,8 @@ type Shell struct {
 	grid  Grid
 	bg    int
 	pixel *ebiten.Image
+	// gizmoScale is the size of the tool's gizmos (IDViewGizmoScale); 0 is 1.
+	gizmoScale float32
 
 	content    gfx.Rect
 	hasContent bool
@@ -818,8 +820,36 @@ func (s *Shell) drawGrid(screen ebiten.FinalScreen) {
 // for a tool that draws text and must stay readable on it.
 func (s *Shell) Background() color.RGBA { return backgrounds[s.bg].c }
 
+// Gizmo scales a host may set (IDViewGizmoScale): the same range as the
+// level editor's (editor.MinGizmoScale, editor.MaxGizmoScale), so one View
+// menu setting serves both.
+const (
+	MinGizmoScale = 1
+	MaxGizmoScale = 3
+)
+
+// GizmoScale returns how large the tool's gizmos are drawn and picked, 1
+// (the default) to 3, as the host set it through IDViewGizmoScale.
+func (s *Shell) GizmoScale() float32 { return max(s.gizmoScale, MinGizmoScale) }
+
+// GizmoPx returns the number of window pixels a gizmo pixel takes: the
+// display's scale (window pixels are device pixels) times [Shell.GizmoScale].
+// A tool multiplies the sizes and grab distances of its gizmos by it, so they
+// look the same on any display and grow with the host's setting.
+func (s *Shell) GizmoPx() float32 { return float32(DeviceScale()) * s.GizmoScale() }
+
+// DeviceScale is the display's scale factor (devicePixelRatio in a browser),
+// at least 1. It is a variable so tests can set it: headless tests must,
+// because asking Ebiten for the monitor without a running game crashes.
+var DeviceScale = func() float64 {
+	if m := ebiten.Monitor(); m != nil {
+		return max(m.DeviceScaleFactor(), 1)
+	}
+	return 1
+}
+
 // ViewGroup returns the view controls every tool shows: grid on and off,
-// cell size and offset, background, the zoom and the Fit, 1:1 and
+// cell size and offset, background, gizmo size, the zoom and the Fit, 1:1 and
 // Screenshot actions. A tool puts it in its state; [Shell.SetView] and
 // [Shell.InvokeView] handle its controls. The IDs are the well-known IDs of
 // the shell's capabilities (doc/design/tool-protocol.md#capabilities).
@@ -834,6 +864,7 @@ func (s *Shell) ViewGroup() Group {
 		Number(IDViewOffsetX, "Offset X", float64(s.grid.OffsetX)).WithUnit("px"),
 		Number(IDViewOffsetY, "Offset Y", float64(s.grid.OffsetY)).WithUnit("px"),
 		Enum(IDViewBackground, "Background", s.bg, names...),
+		Number(IDViewGizmoScale, "Gizmo size", float64(s.GizmoScale())).Range(MinGizmoScale, MaxGizmoScale).WithStep(1).WithDigits(0).WithUnit("×"),
 		Readout(IDViewZoom, "Zoom", fmt.Sprintf("%d%%", int(zoomOf(s.e.Camera())*100+0.5))),
 		Action(IDViewFit, "Fit").WithHint("Frame the content (F)"),
 		Action(IDViewZoomOne, "1:1").WithHint("Zoom 1 (1)"),
@@ -848,6 +879,7 @@ const (
 	IDViewOffsetX    = "view.offset-x"
 	IDViewOffsetY    = "view.offset-y"
 	IDViewBackground = "view.background"
+	IDViewGizmoScale = "view.gizmo-scale"
 	IDViewZoom       = "view.zoom"
 	IDViewFit        = "view.fit"
 	IDViewZoomOne    = "view.zoom-one"
@@ -860,6 +892,7 @@ const (
 	CapViewBackground = "view.background"
 	CapViewFit        = "view.fit"
 	CapViewZoomOne    = "view.zoom-one"
+	CapViewGizmoScale = "view.gizmo-scale"
 	CapScreenshot     = "screenshot.capture"
 	// CapDocumentOpen: the tool takes the host's open message and switches
 	// files in place. The shell advertises it for a [Closer] without a
@@ -894,6 +927,11 @@ func (s *Shell) SetView(id string, v json.RawMessage) (bool, error) {
 		if err = json.Unmarshal(v, &i); err == nil && i >= 0 && i < len(backgrounds) {
 			s.bg = i
 			s.e.SetBackground(backgrounds[i].c)
+		}
+	case IDViewGizmoScale:
+		var g float32
+		if num(&g); err == nil {
+			s.gizmoScale = min(max(g, MinGizmoScale), MaxGizmoScale)
 		}
 	default:
 		return false, nil

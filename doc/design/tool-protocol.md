@@ -129,6 +129,7 @@ A capability with controls documents their well-known IDs, which a host may prom
 | `view.background` | shell | `view.background` (enum: `dark`, `black`, `gray`, `light`) |
 | `view.fit` | shell | `view.fit` (action), `view.zoom` (readout) |
 | `view.zoom-one` | shell | `view.zoom-one` (action) |
+| `view.gizmo-scale` | shell | `view.gizmo-scale` (number, 1 to 3): the size of the tool's gizmos, as the level editor's `gizmoScale` setting. A tool multiplies its gizmo sizes and grab distances by `Shell.GizmoPx` (display scale times this value). |
 | `screenshot.capture` | shell | `view.screenshot` (action) |
 | `preview.playback` | fx, anim, audio | `playback.play` (action, Play or Pause), `playback.time` (readout, s) |
 | `preview.stepping` | fx | `playback.step` (action) |

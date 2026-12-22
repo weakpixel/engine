@@ -156,7 +156,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name: "headless engine packages and tools do not import Ebiten",
 			pkgs: []string{
-				"xmath", "asset/library", "assetkind", "input", "gfx", "anim/animfile", "sheetfile", "tiled", "textureatlas",
+				"xmath", "asset/library", "assetkind", "input", "gfx", "anim/animfile", "sheetfile", "tiled", "textureatlas", "atlasfile",
 				"particles/fxfile", "tween", "collision", "physics", "script/decl", "internal/gamemark",
 				// The command-line tools run without a display. Their tests may
 				// still use render; listDeps ignores test imports.
@@ -178,6 +178,18 @@ func TestPackageDependencyRules(t *testing.T) {
 			pkgs:    []string{"textureatlas"},
 			allowed: func(dep string) bool { return false },
 			reason:  "textureatlas is shared by the render atlas loader and the wpix tileset tool: it may depend on nothing but the standard library",
+		},
+		{
+			name: "atlasfile uses the standard library and the atlas format packages",
+			pkgs: []string{"atlasfile"},
+			allowed: func(dep string) bool {
+				switch dep {
+				case root + "fileformat", root + "sheetfile", root + "textureatlas", root + "tiled":
+					return true
+				}
+				return false
+			},
+			reason: "atlasfile is read by the render atlas loader and by tools: it may import nothing but the standard library and the engine's standard-library-only format packages",
 		},
 		{
 			name:    "editor/filekind uses the standard library and fileformat",

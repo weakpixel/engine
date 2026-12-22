@@ -25,7 +25,7 @@ func TestProtocolReady(t *testing.T) {
 		t.Errorf("ready state = %v", m["state"])
 	}
 	caps, _ := m["capabilities"].([]any)
-	want := []any{"screenshot.capture", "view.background", "view.fit", "view.grid", "view.zoom-one"}
+	want := []any{"screenshot.capture", "view.background", "view.fit", "view.gizmo-scale", "view.grid", "view.zoom-one"}
 	if !slices.Equal(caps, want) {
 		t.Errorf("capabilities = %v, want %v", caps, want)
 	}

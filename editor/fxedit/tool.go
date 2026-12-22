@@ -40,7 +40,12 @@ const (
 	checkerKey  = BuiltinPrefix + "checker.png"
 	checkerPx   = 1024 // side of the checker texture; a cell is 16 px
 	checkerCell = 16
-	grabPx      = 12 // distance from the emitter cross that grabs it
+	// The emitter gizmo, in gizmo pixels ([toolshell.Shell.GizmoPx]): grabPx
+	// is the distance from the cross that grabs it, crossArm the length of
+	// each arm of the cross, coneLen the length of the direction cone.
+	grabPx   = 12
+	crossArm = 6
+	coneLen  = 40
 	// doubleClick is the longest gap between two clicks on the cross that
 	// still counts as a double click, in ticks.
 	doubleClick = 24
@@ -317,7 +322,7 @@ func (t *Tool) pointerDown(s *toolshell.Shell, m input.MouseFrame) {
 // nearEmitter reports whether the window point is within reach of the cross.
 func (t *Tool) nearEmitter(s *toolshell.Shell, x, y float32) bool {
 	at := s.WindowRect(gfx.Rect{Min: t.pos(), Max: t.pos()}).Min
-	return math.Hypot(float64(x-at.X), float64(y-at.Y)) <= grabPx
+	return math.Hypot(float64(x-at.X), float64(y-at.Y)) <= float64(grabPx*s.GizmoPx())
 }
 
 func (t *Tool) pos() gfx.Vec2 {
@@ -579,8 +584,11 @@ func (t *Tool) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 	}
 	at := s.WindowRect(gfx.Rect{Min: t.pos(), Max: t.pos()}).Min
 	white := color.RGBA{R: 255, G: 255, B: 255, A: 255}
-	s.FillRect(screen, at.X-6, at.Y, 13, 1, white)
-	s.FillRect(screen, at.X, at.Y-6, 1, 13, white)
+	px := s.GizmoPx()
+	arm, w := crossArm*px, px // arms and line width grow together
+	c := (w - 1) / 2          // centers the line on the pixel at scale 1
+	s.FillRect(screen, at.X-arm-c, at.Y-c, 2*arm+w, w, white)
+	s.FillRect(screen, at.X-c, at.Y-arm-c, w, 2*arm+w, white)
 }
 
 // overlays draws the spawn shape and the cone around the emitter.
@@ -621,7 +629,7 @@ func (t *Tool) overlays(s *toolshell.Shell, screen ebiten.FinalScreen) {
 		}
 	}
 	// The cone: Angle is clockwise on screen from +X.
-	length := float32(40) / max(s.Engine().Camera().Zoom, 0.01)
+	length := coneLen * s.GizmoPx() / max(s.Engine().Camera().Zoom, 0.01)
 	for _, d := range []float64{-1, 0, 1} {
 		a := float64(e.Angle) + d*float64(e.Spread)/2
 		line(pos, to(gfx.Vec2{X: length * float32(math.Cos(a)), Y: length * float32(math.Sin(a))}), cone)

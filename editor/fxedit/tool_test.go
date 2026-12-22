@@ -398,3 +398,23 @@ func TestPickersPollWithoutAHost(t *testing.T) {
 		t.Fatalf("images = %v", r.tool.st.Images)
 	}
 }
+
+// TestEmitterGizmoFollowsGizmoScale: the reach that grabs the emitter's
+// cross grows with the host's gizmo scale (view.gizmo-scale).
+func TestEmitterGizmoFollowsGizmoScale(t *testing.T) {
+	r := newToolRig(t, fstest.MapFS{})
+	r.tick(1)
+	at := r.s.WindowRect(gfx.Rect{Min: r.tool.pos(), Max: r.tool.pos()}).Min
+	x := at.X + grabPx*r.s.GizmoPx() + 4 // just out of reach at scale 1
+	if r.tool.nearEmitter(r.s, x, at.Y) {
+		t.Fatalf("a press %v px from the cross grabs it at gizmo scale 1", x-at.X)
+	}
+	r.set(toolshell.IDViewGizmoScale, 3)
+	r.tick(1)
+	if got := r.s.GizmoScale(); got != 3 {
+		t.Fatalf("GizmoScale = %v after the host set 3", got)
+	}
+	if !r.tool.nearEmitter(r.s, x, at.Y) {
+		t.Errorf("a press %v px from the cross does not grab it at gizmo scale 3", x-at.X)
+	}
+}

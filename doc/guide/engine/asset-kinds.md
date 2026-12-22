@@ -74,6 +74,8 @@ door := atlas.Sprites["door_open"] // by name (TexturePacker)
 
 You don't need the atlas handle to draw one frame: `render.LoadSprite(sc, "level1/tiles.sheet.json#0")` loads the atlas behind the scenes. Load the atlas itself when you want to **enumerate or index** its frames. Frames are children of the atlas: a held frame keeps the atlas and its texture alive. An unknown frame name fails the asset. The two formats are described under [File formats](#file-formats).
 
+A tool that needs the frames without a game (names, rectangles, trim and pivot, in file order) reads them with `atlasfile.Read(fsys, "level1/tiles.sheet.json")`. It depends on the standard library only, and lists exactly the frames the loader makes. `Read` returns a `File` with `Image` (the image path, relative to the atlas file) and `Frames`; a grid sheet is cut to the size of its image. `atlasfile.Decode(path, data)` reads the file without the image, so a grid sheet has no `Frames` until `File.Cut(size)`.
+
 ## Clip
 
 **What it is.** One animation: a list of frames, each a sprite plus a duration, and a loop mode (`Loop`, `Once`, `PingPong`). Clips come from Aseprite tags (`"chars/player.aseprite.json#run"`) or from an animation definition (`"chars/player.anim.json#run"`) that adds a pivot and hit/hurt boxes.
