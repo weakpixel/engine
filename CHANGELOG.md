@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.14](https://github.com/weakpixel/engine/compare/v0.0.13...v0.0.14) (2026-12-22)
+
+
+### Bug Fixes
+
+* allow to load worlds with missing tilesets ([59dcf8f](https://github.com/weakpixel/engine/commit/59dcf8fef1a58ac93eca6fa9e2745c573566ba99))
+* asset loading performance improvements ([6ea7902](https://github.com/weakpixel/engine/commit/6ea7902be71f4eca831b71b646a393b38378dbfa))
+
 ## [0.0.13](https://github.com/weakpixel/engine/compare/v0.0.12...v0.0.13) (2026-12-22)
 
 
