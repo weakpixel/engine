@@ -19,11 +19,12 @@ import (
 // enum is one Ebiten enum as a script type.
 type enum struct {
 	t     *goscript.Type
+	doc   string            // the doc of each of its constants, for tools
 	names map[uint64]string // bits to constant name, for print
 }
 
-func newEnum(name string) *enum {
-	e := &enum{t: &goscript.Type{Name: name, Inline: true}, names: map[uint64]string{}}
+func newEnum(name, doc string) *enum {
+	e := &enum{t: &goscript.Type{Name: name, Inline: true}, doc: doc, names: map[uint64]string{}}
 	e.t.String = func(v goscript.Value) string {
 		bits, _ := e.t.Bits(v)
 		if n, ok := e.names[bits]; ok {
@@ -37,8 +38,10 @@ func newEnum(name string) *enum {
 // ValueType is the type the compiler checks arguments and results against.
 func (e *enum) ValueType() goscript.ValueType { return goscript.HostValueType(e.t) }
 
-// add registers the constant ebiten.<name> with the given bits.
-func (e *enum) add(env *goscript.Env, name string, bits uint64) {
+// add registers the constant ebiten.<name> with the given bits; syms
+// collects it for tools (nil collects nothing).
+func (e *enum) add(env *goscript.Env, syms *ebitenSymbols, name string, bits uint64) {
+	syms.constant(name, e.t.Name, e.doc)
 	e.names[bits] = "ebiten." + name
 	env.Global("ebiten."+name, e.t.Make(bits))
 }
@@ -54,13 +57,13 @@ func (e *enum) arg(c *goscript.Call, i int) (uint64, error) {
 }
 
 var (
-	keyEnum      = newEnum("ebiten.Key")
-	mouseEnum    = newEnum("ebiten.MouseButton")
-	padEnum      = newEnum("ebiten.StandardGamepadButton")
-	axisEnum     = newEnum("ebiten.StandardGamepadAxis")
-	cursorEnum   = newEnum("ebiten.CursorModeType")
-	shapeEnum    = newEnum("ebiten.CursorShapeType")
-	resizingEnum = newEnum("ebiten.WindowResizingModeType")
+	keyEnum      = newEnum("ebiten.Key", "A keyboard key, for IsKeyPressed and the other key calls. KeyShift, KeyControl, KeyAlt and KeyMeta stand for the left or the right key.")
+	mouseEnum    = newEnum("ebiten.MouseButton", "A mouse button, for IsMouseButtonPressed and the other mouse button calls.")
+	padEnum      = newEnum("ebiten.StandardGamepadButton", "A button of the standard gamepad layout, for IsStandardGamepadButtonPressed and the other gamepad button calls.")
+	axisEnum     = newEnum("ebiten.StandardGamepadAxis", "A stick axis of the standard gamepad layout, for StandardGamepadAxisValue.")
+	cursorEnum   = newEnum("ebiten.CursorModeType", "How the mouse cursor shows, for SetCursorMode.")
+	shapeEnum    = newEnum("ebiten.CursorShapeType", "The shape of the mouse cursor, for SetCursorShape.")
+	resizingEnum = newEnum("ebiten.WindowResizingModeType", "Whether the player can resize the window, for SetWindowResizingMode.")
 )
 
 // eitherKey is the bit that marks a key as "the left or the right one":
@@ -129,34 +132,34 @@ var resizingModes = []struct {
 // addEbitenConsts registers the enum types and every constant of the
 // ebiten namespace. game.gs's environment calls it too (through
 // [AddEbitenSetup]), so main can name a cursor mode.
-func addEbitenConsts(env *goscript.Env) {
+func addEbitenConsts(env *goscript.Env, syms *ebitenSymbols) {
 	for _, e := range []*enum{keyEnum, mouseEnum, padEnum, axisEnum, cursorEnum, shapeEnum, resizingEnum} {
 		env.Type(e.t)
 	}
 	// Key names are input's: Ebiten's names without the "Key" prefix.
 	for k := input.Key(1); int(k) <= input.KeyCount; k++ {
-		keyEnum.add(env, "Key"+k.String(), uint64(k))
+		keyEnum.add(env, syms, "Key"+k.String(), uint64(k))
 	}
 	for i, k := range eitherKeys {
-		keyEnum.add(env, k.name, eitherKey+uint64(i))
+		keyEnum.add(env, syms, k.name, eitherKey+uint64(i))
 	}
 	for _, m := range mouseButtons {
-		mouseEnum.add(env, m.name, uint64(m.b))
+		mouseEnum.add(env, syms, m.name, uint64(m.b))
 	}
 	for b, name := range padButtons {
-		padEnum.add(env, "StandardGamepadButton"+name, uint64(b))
+		padEnum.add(env, syms, "StandardGamepadButton"+name, uint64(b))
 	}
 	for a, name := range axisNames {
-		axisEnum.add(env, "StandardGamepadAxis"+name, uint64(a))
+		axisEnum.add(env, syms, "StandardGamepadAxis"+name, uint64(a))
 	}
 	for _, m := range cursorModes {
-		cursorEnum.add(env, m.name, uint64(m.m))
+		cursorEnum.add(env, syms, m.name, uint64(m.m))
 	}
 	for _, s := range cursorShapes {
-		shapeEnum.add(env, s.name, uint64(s.s))
+		shapeEnum.add(env, syms, s.name, uint64(s.s))
 	}
 	for _, m := range resizingModes {
-		resizingEnum.add(env, m.name, uint64(m.m))
+		resizingEnum.add(env, syms, m.name, uint64(m.m))
 	}
 }
 

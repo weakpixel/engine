@@ -63,6 +63,9 @@ The calls are listed in the guide: [Ebiten in scripts](../guide/engine/ebiten.md
   `Quit` is the one name that Ebiten does not have.
 - **Written by hand, not exported.**
   The arguments are enum types that `bind` has no kind for, so the calls live in `script/ebiten*.go` instead of `script/api`.
+- **Tools read the namespace from its registration.**
+  Each call and enum type is registered with a one-sentence doc, and `script.EbitenSymbols()` runs the registration on a scratch environment to list every function with a signature derived from its registered types and every constant with its type.
+  An editor's completion uses it together with `goscript.Builtins()`, so it keeps no second list that could drift from what a running game offers.
 - **Each Ebiten enum is a script type.**
   `ebiten.Key`, `MouseButton`, `StandardGamepadButton`, `StandardGamepadAxis`, `CursorModeType`, `CursorShapeType` and `WindowResizingModeType` are inline host types, so the compiler rejects a mouse button where a key goes and `print` shows the name.
   Their bits are the engine's own values (`input.Key`, `input.PadButton`, `game.CursorMode`), which keeps Ebiten out of `script`; tests pin every table to Ebiten's constants.
