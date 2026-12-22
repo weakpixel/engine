@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.12](https://github.com/weakpixel/engine/compare/v0.0.11...v0.0.12) (2026-12-22)
+
+
+### Features
+
+* Define actions in keybinding json ([#100](https://github.com/weakpixel/engine/issues/100)) ([fbf746e](https://github.com/weakpixel/engine/commit/fbf746ea6c77fd8f000096c9392617a57e4ad8a0))
+* sniff file format for .json and .xml files ([768ae6b](https://github.com/weakpixel/engine/commit/768ae6b7b3a7535905cf9a9ab59eaecd8396e46e))
+* support .tsx tiles format ([865c990](https://github.com/weakpixel/engine/commit/865c9902feebd56efe45d15230e0639ed1bc3a21))
+
 ## [0.0.11](https://github.com/weakpixel/engine/compare/v0.0.10...v0.0.11) (2026-12-21)
 
 
