@@ -9,9 +9,9 @@ import (
 
 func init() {
 	bind.Register(
-		bind.Func{Name: "game.Double", Fn: script_game_Double, Params: []bind.Type{bind.Int}, Results: []bind.Type{bind.Int}},
-		bind.Func{Name: "game.Greet", Fn: script_game_Greet, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.String}},
-		bind.Func{Name: "game.Same", Fn: script_game_Same, Params: []bind.Type{bind.Entity, bind.Entity}, Results: []bind.Type{bind.Bool}},
+		bind.Func{Name: "game.Double", Fn: script_game_Double, Params: []bind.Type{bind.Int}, Results: []bind.Type{bind.Int}, Doc: "game.Double returns 2*x."},
+		bind.Func{Name: "game.Greet", Fn: script_game_Greet, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.String}, Doc: "game.Greet returns a greeting for name, or an error for an empty name."},
+		bind.Func{Name: "game.Same", Fn: script_game_Same, Params: []bind.Type{bind.Entity, bind.Entity}, Results: []bind.Type{bind.Bool}, Doc: "game.Same reports whether a and b are the same entity."},
 	)
 }
 

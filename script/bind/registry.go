@@ -31,6 +31,11 @@ type Func struct {
 	// argument.
 	Params, Results []Type
 	Variadic        bool
+	// Doc is the first paragraph of the Go function's doc comment, with
+	// the script name in place of the Go name, for tools such as an
+	// editor's completion (see script.Symbols). It changes nothing at run
+	// time.
+	Doc string
 }
 
 // Type is the script type of an exported function's argument or result.

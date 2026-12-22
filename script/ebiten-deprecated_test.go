@@ -98,7 +98,7 @@ func ebitenScriptNames() []string {
 		names = append(names, s.name)
 	}
 	names = append(names, EbitenRuntimeFuncs()...)
-	addEbitenConsts(goscript.NewEnv(), nil)
+	addEbitenConsts(goscript.NewEnv())
 	for _, e := range []*enum{keyEnum, mouseEnum, padEnum, axisEnum, cursorEnum, shapeEnum, resizingEnum} {
 		names = append(names, strings.TrimPrefix(e.t.Name, "ebiten."))
 		for _, n := range e.names {

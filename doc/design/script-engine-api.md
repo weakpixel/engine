@@ -63,9 +63,6 @@ The calls are listed in the guide: [Ebiten in scripts](../guide/engine/ebiten.md
   `Quit` is the one name that Ebiten does not have.
 - **Written by hand, not exported.**
   The arguments are enum types that `bind` has no kind for, so the calls live in `script/ebiten*.go` instead of `script/api`.
-- **Tools read the namespace from its registration.**
-  Each call and enum type is registered with a one-sentence doc, and `script.EbitenSymbols()` runs the registration on a scratch environment to list every function with a signature derived from its registered types and every constant with its type.
-  An editor's completion uses it together with `goscript.Builtins()`, so it keeps no second list that could drift from what a running game offers.
 - **Each Ebiten enum is a script type.**
   `ebiten.Key`, `MouseButton`, `StandardGamepadButton`, `StandardGamepadAxis`, `CursorModeType`, `CursorShapeType` and `WindowResizingModeType` are inline host types, so the compiler rejects a mouse button where a key goes and `print` shows the name.
   Their bits are the engine's own values (`input.Key`, `input.PadButton`, `game.CursorMode`), which keeps Ebiten out of `script`; tests pin every table to Ebiten's constants.
@@ -94,6 +91,24 @@ The calls are listed in the guide: [Ebiten in scripts](../guide/engine/ebiten.md
   `SetTPS`, `SetMaxTPS` and `SetFPSMode`, because the fixed step, the router's tick counts and recordings assume one rate (`engine.TPS` sets it).
   Text input and dropped files.
   Raw gamepad buttons and axes, which a bindings file's `padraw:` controls cover.
+
+## The API for tools
+
+An editor's completion lists the script API from the registration itself, so it keeps no second list that could drift from what a running game offers.
+
+- **The environment lists itself.**
+  `goscript.Env.Symbols()` returns every host function, global and named type with the fields and methods of their types, and `Env.Doc` gives a name its doc.
+  Signatures and types are derived from the registered `Signature`, `Field.Type` and `MethodTypes`, never written twice.
+- **`script.Symbols()` is the engine's whole API.**
+  It builds a scratch runtime's environment once (no engine, nothing runs) and leaves out the fields of `Entity`, which are the components again.
+  Built-ins come from `goscript.Builtins()`.
+- **Every name has a doc.**
+  Exported functions carry the first paragraph of their Go doc comment, which `wpix gen` writes into `bind.Func.Doc`.
+  The `ebiten` calls get theirs at registration, the other hand-written names from one table in `script/api-docs.go`.
+  A member of a global is documented on its type (`World.Query` documents `world.Query`).
+  A test fails for a name without a doc and for a doc of a name that is gone; components and resources are exempt, because tools read them, docs included, from the game's GOD files.
+- **What a tool cannot see.**
+  The process only knows the components and resources it links, and not the functions a game adds through `script.Config.Env` or its own exports.
 
 ## Namespace imports
 

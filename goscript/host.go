@@ -282,6 +282,7 @@ type Env struct {
 	importer   Importer                          // SetImporter
 	sigs       map[string]Signature              // TypedFunc, by function name
 	hooks      map[string]map[string][]ValueType // Hook: package, function, parameter types
+	docs       map[string]string                 // Doc, by name ("world.Query" for a member)
 }
 
 // NewEnv returns an empty Env.
@@ -294,6 +295,7 @@ func NewEnv() *Env {
 		globals:    map[string]Value{},
 		sigs:       map[string]Signature{},
 		hooks:      map[string]map[string][]ValueType{},
+		docs:       map[string]string{},
 	}
 }
 

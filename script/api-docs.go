@@ -1,0 +1,129 @@
+package script
+
+import (
+	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/tween"
+)
+
+// apiDocs are the docs of the names the script package registers by hand,
+// for tools such as an editor's completion list (see [Symbols]); exported
+// functions get theirs from their Go doc comment (bind.Func.Doc), the
+// ebiten namespace at its registration. A member of a global is
+// documented on its type: World.Query also documents world.Query.
+// TestSymbolsAreDocumented fails for a name without a doc and for a doc
+// of a name that is not registered, so the table cannot drift.
+var apiDocs = map[string]string{
+	// Values.
+	"Vec2":       "A 2D vector of two floats: vec2(x, y) or Vec2{X: x, Y: y}, with + and - between vectors, * and / by a number, and unary -.",
+	"Vec2.X":     "The horizontal component.",
+	"Vec2.Y":     "The vertical component.",
+	"Vec2.Len":   "Returns the length of the vector.",
+	"Vec2.Norm":  "Returns the vector scaled to length 1, or the zero vector unchanged.",
+	"Vec2.Dot":   "Returns the dot product with v.",
+	"Vec2.Angle": "Returns the angle of the vector in radians.",
+	"vec2":       "Returns the vector x, y.",
+	"Color":      "A color: rgba(r, g, b, a) with channels 0..255, printed as #rrggbbaa.",
+	"Color.R":    "The red channel, 0..255.",
+	"Color.G":    "The green channel, 0..255.",
+	"Color.B":    "The blue channel, 0..255.",
+	"Color.A":    "The alpha channel, 0..255.",
+	"rgba":       "Returns the color with the channels r, g, b and a, each 0..255.",
+	"math.Pi":    "The ratio of a circle's circumference to its diameter.",
+	"log.Print":  "Writes the values, separated by spaces, to the process log, after \"script: \".",
+
+	// The world, entities, queries and resources.
+	"Entity":               "An entity of the world. Its fields are its components (e.Transform), nil when it has none; assigning a component value adds or replaces it.",
+	"world":                "The world of the running game: spawns, despawns and queries entities.",
+	"World":                "The type of world.",
+	"World.Spawn":          "Queues a new entity with the given components, owned by the calling system's scene, and returns it. It exists after the stage; until then its fields read as stale.",
+	"World.Despawn":        "Queues deleting the entity; a dead entity is ignored.",
+	"World.Remove":         "Queues removing the given component types (comp.Name) from the entity.",
+	"World.Alive":          "Reports whether the value is a live entity; nil is not.",
+	"World.Query":          "Returns the query over the entities that have every given component type, ranged as for e := range world.Query(comp.A, comp.B).",
+	"Query":                "A query over entities, ranged as for e := range q.",
+	"Query.With":           "Returns the query that also requires the given component types (at most 8).",
+	"Query.Without":        "Returns the query that excludes entities having any of the given component types (at most 8).",
+	"res":                  "The game's resources, read and written by field: res.Settings.Lives = 3.",
+	"Resources":            "The type of res: one field per resource.",
+	"Resources.ScriptData": "A dict shared by every script of the game.",
+
+	// Input.
+	"input.Player":         "Returns player slot n, whose methods read actions by name: input.Player(0).JustPressed(\"jump\").",
+	"input.Any":            "Returns the combined state of every player; it has no ConsumePress.",
+	"Player":               "A player's input, as input.Player(n) and input.Any() return it. Its methods take the action's name.",
+	"Player.Down":          "Reports whether the button action is down.",
+	"Player.JustPressed":   "Reports whether the button action went down in this tick and the press was not consumed.",
+	"Player.JustReleased":  "Reports whether the button action went up in this tick.",
+	"Player.HeldTicks":     "Returns for how many ticks the button action has been down.",
+	"Player.Strength":      "Returns the analog strength of the button action, 0..1.",
+	"Player.PressedWithin": "Reports whether the button action went down in the last n ticks, this one included, and the press was not consumed.",
+	"Player.ConsumePress":  "Uses up the buffered press of the button action, so PressedWithin and JustPressed report it once.",
+	"Player.Axis":          "Returns the value of the axis action, -1..1.",
+	"Player.Vec2":          "Returns the value of the 2D action as a Vec2.",
+
+	// Tweens.
+	"tween.To":            "Tweens the field (comp.Transform.Pos) of the entity to the value over the seconds and returns the Tween.",
+	"tween.From":          "Tweens the field of the entity from the value to its current value over the seconds and returns the Tween.",
+	"tween.Kill":          "Stops the tween where it is, without the end value or OnDone, and kills the rest of its sequence.",
+	"tween.Complete":      "Writes the tween's end value and finishes it now: OnDone runs and the next tween of its sequence starts.",
+	"tween.Pause":         "Pauses the tween; it keeps its place and its delay.",
+	"tween.Resume":        "Resumes a paused tween.",
+	"tween.KillEntity":    "Kills every tween of the entity.",
+	"tween.Sequence":      "Runs the tweens one after another and returns the first.",
+	"Tween":               "A running tween, as tween.To and tween.From return it. Its options return the tween, so they chain; on a finished or killed tween every call does nothing.",
+	"Tween.Ease":          "Sets the easing curve, such as tween.OutBack; the default is tween.Linear.",
+	"Tween.Delay":         "Waits the seconds before starting.",
+	"Tween.Speed":         "Scales the tween's clock: 2 is twice as fast, 0 freezes it.",
+	"Tween.Repeat":        "Runs the cycle n more times; negative repeats forever.",
+	"Tween.Yoyo":          "Runs every second cycle backwards, with the ease mirrored.",
+	"Tween.Unscaled":      "Runs on real time while the game's time scale slows down or stops.",
+	"Tween.Relative":      "Makes the value an offset from the start value. Set it right after To or From.",
+	"Tween.Additive":      "Writes the change per tick instead of the value, so tweens of one field add up. Set it right after To or From.",
+	"Tween.DespawnOnDone": "Deletes the entity when the tween finishes.",
+	"Tween.OnDone":        "Calls the script function when the tween finishes.",
+	"Tween.Then":          "Holds the next tween until this one finishes.",
+	"Tween.Running":       "Reports whether the tween has neither finished nor been killed.",
+	"Ease":                "An easing curve for Tween.Ease, tween.Linear to tween.Step.",
+
+	// Collision.
+	"collision.QueryPoint": "Returns the entities whose colliders contain the point and match the layer mask, ranged as for e := range ....",
+	"collision.QueryRect":  "Returns the entities whose colliders overlap the rect and match the layer mask, ranged as for e := range ....",
+	"collision.Contacts":   "Returns what the entity touches, ranged as for other, normal := range ....",
+	"Hits":                 "The results of a collision query, ranged in a for loop.",
+	"Hits.Len":             "Returns the number of results.",
+
+	// Levels.
+	"level.Load":    "Loads the level file into the running script's scene and returns the Level. A missing or invalid file is a script error.",
+	"level.Unload":  "Unloads the level.",
+	"Level":         "A level that level.Load loaded. After it was unloaded, also by the pop of its scene, it reads as not loaded and its methods return nil.",
+	"Level.Done":    "Reports whether every asset of the level is ready or failed.",
+	"Level.Spawned": "Reports whether the level's entities have spawned, or it failed.",
+	"Level.Bounds":  "Returns the level's bounds as a Rect.",
+	"Level.Name":    "Returns the level's name.",
+	"Level.Path":    "Returns the level's file.",
+	"Level.Err":     "Returns why the level failed, empty when it did not.",
+	"Level.Loaded":  "Reports whether the level is still loaded.",
+
+	// Speech event kinds, compared with the kind of a behavior's Speech(self, kind, line).
+	"speech.Started":          "A line of Say began.",
+	"speech.Completed":        "A line of Say played to its end.",
+	"speech.Skipped":          "Skip ended a line of Say.",
+	"speech.Stopped":          "Stop, a new Say, the deletion of the entity or the loss of its speaker ended a line of Say.",
+	"speech.LineStarted":      "A line of a dialogue box began to speak.",
+	"speech.LineDone":         "A line of a dialogue box completed or was skipped by Next.",
+	"speech.DialogueFinished": "A dialogue box's last line gave way, or Play found nothing to play.",
+}
+
+// addDocs gives env the docs of [apiDocs], of the asset handle types and
+// of the easing constants.
+func addDocs(env *goscript.Env) {
+	for name, doc := range apiDocs {
+		env.Doc(name, doc)
+	}
+	for _, h := range handleTypes {
+		env.Doc(h.Type.Name, "A handle of a loaded "+h.Kind+" asset; nil when empty. A parameter of this type also takes the asset's key.")
+	}
+	for e := tween.Linear; e.String() != "invalid"; e++ {
+		env.Doc("tween."+e.String(), "The "+e.String()+" easing curve, for Tween.Ease.")
+	}
+}

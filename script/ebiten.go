@@ -26,19 +26,18 @@ var (
 	tList   = goscript.ValueType{Kind: goscript.KindList}
 )
 
-// ebitenFunc registers ebiten.<name> with its doc, which syms collects for
-// tools (nil collects nothing). A host error carries the position of the
-// call but not what was called, so errors get the name.
-func ebitenFunc(env *goscript.Env, syms *ebitenSymbols, name, doc string, params, results []goscript.ValueType, fn func(c *goscript.Call) error) {
+// ebitenFunc registers ebiten.<name> with its doc for tools (see
+// [Symbols]). A host error carries the position of the call but not what
+// was called, so errors get the name.
+func ebitenFunc(env *goscript.Env, name, doc string, params, results []goscript.ValueType, fn func(c *goscript.Call) error) {
 	full := "ebiten." + name
-	sig := goscript.Signature{Params: params, Results: results}
-	syms.fn(name, doc, sig)
-	env.TypedFunc(full, sig, func(c *goscript.Call) error {
+	env.TypedFunc(full, goscript.Signature{Params: params, Results: results}, func(c *goscript.Call) error {
 		if err := fn(c); err != nil {
 			return fmt.Errorf("%s: %w", full, err)
 		}
 		return nil
 	})
+	env.Doc(full, doc)
 }
 
 // ebitenEngine returns the engine of the running game.
@@ -64,7 +63,7 @@ func ebitenRouter(c *goscript.Call) (*input.Router, error) {
 
 // addEbiten registers the whole namespace for a running game.
 func addEbiten(env *goscript.Env) {
-	addEbitenSetup(env, applyWindowOp, nil)
+	AddEbitenSetup(env, applyWindowOp)
 	r := &ebitenReg{env: env}
 	r.window()
 	r.input()

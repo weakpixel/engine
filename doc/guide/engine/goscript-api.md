@@ -283,17 +283,23 @@ debug.Rect(r Rect, c Color)
 
 ### `math.Abs`
 
+math.Abs returns the absolute value of x.
+
 ```text
 math.Abs(x float) float
 ```
 
 ### `math.Atan2`
 
+math.Atan2 returns the angle of the point x, y in radians, from -Pi to Pi.
+
 ```text
 math.Atan2(y float, x float) float
 ```
 
 ### `math.Ceil`
+
+math.Ceil returns the smallest whole number not below x.
 
 ```text
 math.Ceil(x float) float
@@ -309,6 +315,8 @@ math.Clamp(x float, lo float, hi float) float
 
 ### `math.Cos`
 
+math.Cos returns the cosine of x (radians).
+
 ```text
 math.Cos(x float) float
 ```
@@ -323,11 +331,15 @@ math.Deg(rad float) float
 
 ### `math.EaseInBack`
 
+math.EaseInBack eases t in 0..1 with a back curve that starts slow.
+
 ```text
 math.EaseInBack(t float) float
 ```
 
 ### `math.EaseInBounce`
+
+math.EaseInBounce eases t in 0..1 with a bounce curve that starts slow.
 
 ```text
 math.EaseInBounce(t float) float
@@ -335,11 +347,15 @@ math.EaseInBounce(t float) float
 
 ### `math.EaseInCubic`
 
+math.EaseInCubic eases t in 0..1 with a cubic curve that starts slow.
+
 ```text
 math.EaseInCubic(t float) float
 ```
 
 ### `math.EaseInElastic`
+
+math.EaseInElastic eases t in 0..1 with a elastic curve that starts slow.
 
 ```text
 math.EaseInElastic(t float) float
@@ -347,11 +363,15 @@ math.EaseInElastic(t float) float
 
 ### `math.EaseInExpo`
 
+math.EaseInExpo eases t in 0..1 with a expo curve that starts slow.
+
 ```text
 math.EaseInExpo(t float) float
 ```
 
 ### `math.EaseInOutBack`
+
+math.EaseInOutBack eases t in 0..1 with a back curve that starts and ends slow.
 
 ```text
 math.EaseInOutBack(t float) float
@@ -359,11 +379,15 @@ math.EaseInOutBack(t float) float
 
 ### `math.EaseInOutCubic`
 
+math.EaseInOutCubic eases t in 0..1 with a cubic curve that starts and ends slow.
+
 ```text
 math.EaseInOutCubic(t float) float
 ```
 
 ### `math.EaseInOutExpo`
+
+math.EaseInOutExpo eases t in 0..1 with a expo curve that starts and ends slow.
 
 ```text
 math.EaseInOutExpo(t float) float
@@ -371,11 +395,15 @@ math.EaseInOutExpo(t float) float
 
 ### `math.EaseInOutQuad`
 
+math.EaseInOutQuad eases t in 0..1 with a quad curve that starts and ends slow.
+
 ```text
 math.EaseInOutQuad(t float) float
 ```
 
 ### `math.EaseInOutSine`
+
+math.EaseInOutSine eases t in 0..1 with a sine curve that starts and ends slow.
 
 ```text
 math.EaseInOutSine(t float) float
@@ -383,11 +411,15 @@ math.EaseInOutSine(t float) float
 
 ### `math.EaseInQuad`
 
+math.EaseInQuad eases t in 0..1 with a quad curve that starts slow.
+
 ```text
 math.EaseInQuad(t float) float
 ```
 
 ### `math.EaseInSine`
+
+math.EaseInSine eases t in 0..1 with a sine curve that starts slow.
 
 ```text
 math.EaseInSine(t float) float
@@ -395,11 +427,15 @@ math.EaseInSine(t float) float
 
 ### `math.EaseLinear`
 
+math.EaseLinear returns t unchanged: no easing.
+
 ```text
 math.EaseLinear(t float) float
 ```
 
 ### `math.EaseOutBack`
+
+math.EaseOutBack eases t in 0..1 with a back curve that ends slow.
 
 ```text
 math.EaseOutBack(t float) float
@@ -407,11 +443,15 @@ math.EaseOutBack(t float) float
 
 ### `math.EaseOutBounce`
 
+math.EaseOutBounce eases t in 0..1 with a bounce curve that ends slow.
+
 ```text
 math.EaseOutBounce(t float) float
 ```
 
 ### `math.EaseOutCubic`
+
+math.EaseOutCubic eases t in 0..1 with a cubic curve that ends slow.
 
 ```text
 math.EaseOutCubic(t float) float
@@ -419,11 +459,15 @@ math.EaseOutCubic(t float) float
 
 ### `math.EaseOutElastic`
 
+math.EaseOutElastic eases t in 0..1 with a elastic curve that ends slow.
+
 ```text
 math.EaseOutElastic(t float) float
 ```
 
 ### `math.EaseOutExpo`
+
+math.EaseOutExpo eases t in 0..1 with a expo curve that ends slow.
 
 ```text
 math.EaseOutExpo(t float) float
@@ -431,17 +475,23 @@ math.EaseOutExpo(t float) float
 
 ### `math.EaseOutQuad`
 
+math.EaseOutQuad eases t in 0..1 with a quad curve that ends slow.
+
 ```text
 math.EaseOutQuad(t float) float
 ```
 
 ### `math.EaseOutSine`
 
+math.EaseOutSine eases t in 0..1 with a sine curve that ends slow.
+
 ```text
 math.EaseOutSine(t float) float
 ```
 
 ### `math.Floor`
+
+math.Floor returns the largest whole number not above x.
 
 ```text
 math.Floor(x float) float
@@ -481,17 +531,23 @@ math.LerpVec(a Vec2, b Vec2, t float) Vec2
 
 ### `math.Max`
 
+math.Max returns the larger of a and b.
+
 ```text
 math.Max(a float, b float) float
 ```
 
 ### `math.Min`
 
+math.Min returns the smaller of a and b.
+
 ```text
 math.Min(a float, b float) float
 ```
 
 ### `math.Pow`
+
+math.Pow returns x to the power y.
 
 ```text
 math.Pow(x float, y float) float
@@ -531,6 +587,8 @@ math.RandRange(lo float, hi float) float
 
 ### `math.Round`
 
+math.Round returns x rounded to the nearest whole number, halves away from zero.
+
 ```text
 math.Round(x float) float
 ```
@@ -553,11 +611,15 @@ math.Sign(x float) float
 
 ### `math.Sin`
 
+math.Sin returns the sine of x (radians).
+
 ```text
 math.Sin(x float) float
 ```
 
 ### `math.Sqrt`
+
+math.Sqrt returns the square root of x.
 
 ```text
 math.Sqrt(x float) float
