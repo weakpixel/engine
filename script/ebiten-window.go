@@ -2,6 +2,7 @@ package script
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/weakpixel/engine/game"
@@ -155,15 +156,9 @@ var windowSetters = []windowSetter{
 // makes a [WindowOp] and hands it to sink: the running game applies it at
 // once, game.gs's main records it (see package scriptgame).
 func AddEbitenSetup(env *goscript.Env, sink func(c *goscript.Call, op WindowOp) error) {
-	addEbitenSetup(env, sink, nil)
-}
-
-// addEbitenSetup is [AddEbitenSetup] that also collects what it registers
-// into syms (nil collects nothing).
-func addEbitenSetup(env *goscript.Env, sink func(c *goscript.Call, op WindowOp) error, syms *ebitenSymbols) {
-	addEbitenConsts(env, syms)
+	addEbitenConsts(env)
 	for _, s := range windowSetters {
-		ebitenFunc(env, syms, s.name, s.doc, s.params, nil, func(c *goscript.Call) error {
+		ebitenFunc(env, s.name, s.doc, s.params, nil, func(c *goscript.Call) error {
 			op, err := s.make(c)
 			if err != nil {
 				return err
@@ -179,12 +174,13 @@ func addEbitenSetup(env *goscript.Env, sink func(c *goscript.Call, op WindowOp) 
 // not with "undefined".
 func EbitenRuntimeFuncs() []string {
 	ebitenNamesOnce.Do(func() {
-		syms := &ebitenSymbols{}
-		reg := &ebitenReg{env: goscript.NewEnv(), syms: syms}
+		reg := &ebitenReg{env: goscript.NewEnv()}
 		reg.window()
 		reg.input()
-		for _, s := range syms.list {
-			ebitenNames = append(ebitenNames, s.Name[len("ebiten."):])
+		for _, s := range reg.env.Symbols() {
+			if name, ok := strings.CutPrefix(s.Name, "ebiten."); ok && s.Kind == goscript.SymbolFunc {
+				ebitenNames = append(ebitenNames, name)
+			}
 		}
 	})
 	return ebitenNames
@@ -195,17 +191,14 @@ var (
 	ebitenNames     []string
 )
 
-// ebitenReg registers the calls that need a running game on env. With syms
-// set it also collects what it registers, for [EbitenRuntimeFuncs] and
-// [EbitenSymbols].
+// ebitenReg registers the calls that need a running game on env.
 type ebitenReg struct {
-	env  *goscript.Env
-	syms *ebitenSymbols
+	env *goscript.Env
 }
 
 // fn registers a call that needs the running game, with its doc for tools.
 func (r *ebitenReg) fn(name, doc string, params, results []goscript.ValueType, fn func(c *goscript.Call) error) {
-	ebitenFunc(r.env, r.syms, name, doc, params, results, fn)
+	ebitenFunc(r.env, name, doc, params, results, fn)
 }
 
 // monitorType is ebiten.MonitorType: ebiten.Monitor() returns it and its
@@ -253,6 +246,10 @@ func intsResult(c *goscript.Call, v ...int) {
 func (r *ebitenReg) window() {
 	env := r.env
 	env.Type(monitorType)
+	env.Doc(monitorType.Name, "The monitor the window is on, as ebiten.Monitor() returns it.")
+	env.Doc(monitorType.Name+".Name", "Returns the name of the monitor.")
+	env.Doc(monitorType.Name+".Size", "Returns the width and height of the monitor in device-independent pixels.")
+	env.Doc(monitorType.Name+".DeviceScaleFactor", "Returns how many device pixels one device-independent pixel has on the monitor.")
 	win := func(c *goscript.Call) (game.Window, error) {
 		e, err := ebitenEngine(c)
 		if err != nil {

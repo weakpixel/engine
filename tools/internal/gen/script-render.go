@@ -133,6 +133,9 @@ func renderRegistration(b *strings.Builder, ex export, glue string, typeString f
 	if variadic {
 		b.WriteString(", Variadic: true")
 	}
+	if ex.doc != "" {
+		fmt.Fprintf(b, ", Doc: %q", ex.doc)
+	}
 	b.WriteString("},\n")
 }
 

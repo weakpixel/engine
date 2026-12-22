@@ -126,6 +126,7 @@ func (rt *Runtime) addBindings(env *goscript.Env) {
 			rt.keyArgs[f.Name] = f.Keys
 		}
 		env.TypedFunc(f.Name, rt.bindSignature(f), f.Fn)
+		env.Doc(f.Name, f.Doc)
 	}
 }
 

@@ -92,6 +92,7 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 	rt.addBindings(env)
 	addHandwritten(env)
 	rt.addHooks(env)
+	addDocs(env)
 
 	// The nested struct types are reachable by field access only.
 	structTypes.Lock()

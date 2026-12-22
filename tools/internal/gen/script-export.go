@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"go/types"
 	"strconv"
+	"strings"
 
 	"golang.org/x/tools/go/packages"
 
@@ -75,7 +76,8 @@ type export struct {
 	pos      token.Pos
 	params   []exportParam
 	results  []exportParam
-	hasError bool // the last result is an error
+	hasError bool   // the last result is an error
+	doc      string // first paragraph of the doc comment, for tools
 }
 
 // scriptExports collects the exported functions of target, reporting every
@@ -106,6 +108,7 @@ func scriptExports(target *packages.Package) ([]export, []diag) {
 				continue
 			}
 			seen[ex.script] = ex.pos
+			ex.doc = exportDoc(fd.Doc, fd.Name.Name, ex.script)
 			out = append(out, ex)
 		}
 	}
@@ -279,4 +282,28 @@ func isEmptyInterface(t types.Type) bool {
 
 func isError(t types.Type) bool {
 	return types.Identical(t, types.Universe.Lookup("error").Type())
+}
+
+// exportDoc is the first paragraph of a function's doc comment without
+// its markers, as one line, with the Go name at its start replaced by the
+// script name ("Play plays ..." becomes "sound.Play plays ..."), as the
+// API reference (tools/internal/scriptdoc) writes it.
+func exportDoc(doc *ast.CommentGroup, goName, script string) string {
+	if doc == nil {
+		return ""
+	}
+	var kept []*ast.Comment
+	for _, c := range doc.List {
+		text := strings.TrimSpace(strings.TrimPrefix(c.Text, "//"))
+		if !strings.HasPrefix(text, "+") {
+			kept = append(kept, c)
+		}
+	}
+	text := strings.TrimSpace((&ast.CommentGroup{List: kept}).Text())
+	text, _, _ = strings.Cut(text, "\n\n")
+	text = strings.Join(strings.Fields(text), " ")
+	if rest, ok := strings.CutPrefix(text, goName); ok && (rest == "" || rest[0] == ' ') {
+		text = script + rest
+	}
+	return text
 }
