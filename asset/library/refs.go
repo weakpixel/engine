@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/weakpixel/engine/fileformat"
 )
 
 // ref is one file a file names.
@@ -35,26 +37,30 @@ var relRefKeys = map[string]bool{"source": true, "image": true, "fileName": true
 
 // jsonFile reports whether p is a JSON document the scanner reads.
 func jsonFile(p string) bool {
-	lower := strings.ToLower(p)
-	for _, ext := range []string{".json", ".tmj", ".tsj", ".world"} {
-		if strings.HasSuffix(lower, ext) {
-			return true
-		}
+	switch fileformat.KindOf(p) {
+	case fileformat.KindMap, fileformat.KindTileset, fileformat.KindTiledWorld:
+		return !xmlFile(p)
 	}
-	return false
+	return fileformat.HasSuffix(p, ".json")
 }
 
 // xmlFile reports whether p is an XML document the scanner reads: a Tiled
-// XML tileset (*.tsx).
+// XML tileset (*.tsx), or a plain *.xml, which may be a tileset or a
+// TextureAtlas.
 func xmlFile(p string) bool {
-	return strings.HasSuffix(strings.ToLower(p), ".tsx")
+	return fileformat.HasSuffix(p, ".tsx") || fileformat.HasSuffix(p, ".xml")
 }
+
+// plainDocument reports whether p may be an asset by its content only: a
+// *.json or *.xml, which loads by its explicit key.
+func plainDocument(p string) bool { return KindOf(p) == KindUnknown && fileformat.Sniffs(p) }
 
 // scanRefs returns the files that the file at p (contents data) refers to.
 // Asset files that are not JSON have none. GOD documents (*.level.json,
 // *.prefab.json), effects (*.fx.json) and native worlds (*.world.json) name
 // assets by key, relative to the root, in any string
-// field: every string whose path part has a known kind counts. Voices and
+// field: every string whose path part has a known kind, or ends in .json or
+// .xml, counts. Voices and
 // dialogues name their samples, language and voices relative to themselves
 // (speechRef). Other JSON files name files relative to their own directory
 // under relRefKeys.
@@ -91,7 +97,7 @@ func scanRefs(p string, data []byte) []ref {
 				return // "weakpixel.world" names the format, not a Tiled world
 			}
 			key, _, _ := strings.Cut(s, "#")
-			if KindOf(key) != KindUnknown || strings.HasSuffix(strings.ToLower(key), ".json") {
+			if KindOf(key) != KindUnknown || plainDocument(key) {
 				add(s, key)
 			}
 		})
@@ -116,14 +122,17 @@ func scanRefs(p string, data []byte) []ref {
 }
 
 // xmlRefs returns the files an XML document names relative to its
-// directory: the value of every "source" attribute (a tileset's and its
-// tiles' images). A document that is not well-formed has the references
-// read before the error; its loader reports it.
+// directory. A Tiled tileset names the value of every "source" attribute (its
+// and its tiles' images); a TextureAtlas names the PNG called like itself,
+// as its loader reads it (not imagePath, which is often stale). Any other
+// document names nothing. A document that is not well-formed has the
+// references read before the error; its loader reports it.
 func xmlRefs(p string, data []byte) []ref {
 	dir := path.Dir(p)
 	var out []ref
 	seen := map[string]bool{}
 	dec := xml.NewDecoder(bytes.NewReader(data))
+	root := true
 	for {
 		tok, err := dec.Token()
 		if err != nil {
@@ -132,6 +141,17 @@ func xmlRefs(p string, data []byte) []ref {
 		start, ok := tok.(xml.StartElement)
 		if !ok {
 			continue
+		}
+		if root {
+			root = false
+			switch start.Name.Local {
+			case "tileset":
+			case "TextureAtlas":
+				image := strings.TrimSuffix(p, path.Ext(p)) + ".png"
+				return []ref{{Raw: path.Base(image), Path: image}}
+			default:
+				return nil
+			}
 		}
 		for _, a := range start.Attr {
 			if a.Name.Local != "source" || a.Value == "" || seen[a.Value] {
@@ -186,11 +206,11 @@ func speechRef(k Kind, field, s string) (string, bool) {
 	case k == KindVoice && field == "sample":
 		return s, true
 	case k == KindVoice && field == "language":
-		if !strings.HasSuffix(s, ".lang.json") {
+		if KindOf(s) != KindLanguage {
 			s += ".lang.json"
 		}
 		return s, true
-	case k == KindDialogue && field == "voice" && strings.HasSuffix(s, ".voice.json"):
+	case k == KindDialogue && field == "voice" && KindOf(s) == KindVoice:
 		return s, true
 	}
 	return "", false

@@ -19,8 +19,9 @@ const (
 )
 
 // IsTilesetFile reports whether name (a file name or asset key path) ends in
-// [TilesetSuffix] or [TilesetXMLSuffix].
+// [TilesetSuffix] or [TilesetXMLSuffix], in any case.
 func IsTilesetFile(name string) bool {
+	name = strings.ToLower(name)
 	return strings.HasSuffix(name, TilesetSuffix) || strings.HasSuffix(name, TilesetXMLSuffix)
 }
 

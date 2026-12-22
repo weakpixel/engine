@@ -14,6 +14,7 @@ import (
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/hierarchy"
@@ -40,7 +41,7 @@ import (
 // ok is false for any other path.
 func WorldPath(path string) (key, room string, ok bool) {
 	key, room, _ = strings.Cut(path, "#")
-	return key, room, strings.HasSuffix(key, worldfile.Suffix)
+	return key, room, fileformat.HasSuffix(key, worldfile.Suffix)
 }
 
 // Room is one room of the open world, as [Session.Rooms] lists it.

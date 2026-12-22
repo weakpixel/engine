@@ -1,5 +1,10 @@
-// Package fileformat recognizes foreign file formats by their content, for
-// files whose name says too little: a plain *.json or *.xml. An imported
+// Package fileformat says what an asset file is. [KindOf] knows the kind of
+// a file by its name, from the one table of suffixes the engine, its editor
+// and its tools share, and [FieldFiles] knows which kinds an asset field
+// takes (doc/design/file-kinds.md).
+//
+// [Detect] and [KindOfFile] recognize foreign file formats by their content,
+// for files whose name says too little: a plain *.json or *.xml. An imported
 // Aseprite export, Tiled map or TexturePacker atlas often keeps the generic
 // name its tool gave it, while the engine's own formats and the well-defined
 // suffixes (*.tmj, *.tsx, *.png, ...) say what a file is by name. Suffixes
@@ -18,6 +23,6 @@
 //     the engine does not read) and a Starling/ShoeBox TextureAtlas (root
 //     "TextureAtlas").
 //
-// The package imports the standard library only, so the runtime (render) and
-// the editor (editor/filekind) share one set of rules.
+// The package imports the standard library only, so the runtime, the
+// asset library, the editor and the tools share one set of rules.
 package fileformat

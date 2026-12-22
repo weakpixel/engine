@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
-	"strings"
 
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/tiled"
 )
 
@@ -15,10 +15,14 @@ import (
 const documentSuffix = ".level.json"
 
 // pairKey returns the key of the GOD document paired with the map or world
-// key: the same path with the .tmj or .world suffix replaced by .level.json.
+// key: the same path with the .tmj, .world or plain .json suffix replaced by
+// .level.json.
 func pairKey(key string) string {
-	key = strings.TrimSuffix(key, tiled.MapSuffix)
-	key = strings.TrimSuffix(key, tiled.WorldSuffix)
+	for _, suffix := range []string{tiled.MapSuffix, tiled.WorldSuffix, ".json"} {
+		if base := fileformat.TrimSuffix(key, suffix); base != key {
+			return base + documentSuffix
+		}
+	}
 	return key + documentSuffix
 }
 

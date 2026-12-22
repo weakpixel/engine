@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path"
 	"slices"
-	"strings"
 
 	"github.com/weakpixel/voice"
 	"github.com/weakpixel/voice/dialogue"
@@ -14,6 +13,7 @@ import (
 	"github.com/weakpixel/voice/wav"
 
 	"github.com/weakpixel/asset"
+	"github.com/weakpixel/engine/asset/library"
 )
 
 // File suffixes of the speech assets.
@@ -107,7 +107,7 @@ func LanguageKey(name string) string {
 	switch {
 	case name == "":
 		return ""
-	case strings.HasSuffix(name, LanguageSuffix):
+	case library.KindOf(name) == library.KindLanguage:
 		return name
 	}
 	return name + LanguageSuffix

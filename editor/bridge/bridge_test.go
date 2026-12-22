@@ -138,6 +138,13 @@ func TestReadyAndDocument(t *testing.T) {
 		t.Errorf("assetKinds %v", ready[0]["assetKinds"])
 	}
 
+	fieldFiles := ready[0]["fieldFiles"].(map[string]any)
+	for field, suffix := range map[string]string{"sound": ".ogg", "music": ".ogg", "sprite": ".sheet.json", "clip": ".ase.json", "font": ".otf", "script": ".gs"} {
+		if !slices.Contains(fieldFiles[field].([]any), any(suffix)) {
+			t.Errorf("fieldFiles[%s] = %v, want %s in it", field, fieldFiles[field], suffix)
+		}
+	}
+
 	if applied := f.host.take("applied"); len(applied) != 1 || applied[0]["error"] != "" {
 		t.Fatalf("applied = %v", applied)
 	}
@@ -343,6 +350,11 @@ func TestKindOf(t *testing.T) {
 		"talk/v.dialogue.json": "dialogue",
 		"enemies/bat.gs":       "script",
 		"talk/elf.lang.json":   "",
+		"music/cave.ogg":       "sound",
+		"ui/a.ttf":             "font",
+		"hero/a.ase.json":      "clip",
+		"hero/a.sheet.json":    "sprite",
+		"tiles/t.tsj":          "",
 		"readme.md":            "",
 	} {
 		if got := kindOf(p); got != want {
@@ -394,12 +406,12 @@ func TestCreateAndAssetField(t *testing.T) {
 		t.Fatalf("field = %v (errors %v)", got, f.host.take("error"))
 	}
 	for msg, want := range map[string]string{
-		`{"type":"assetField","id":"visual-1","field":["Sprite","Shader"],"path":"box.png"}`: "the field takes a shader, the file is a sprite",
+		`{"type":"assetField","id":"visual-1","field":["Sprite","Shader"],"path":"box.png"}`: "the field takes a shader, the file is of kind texture",
 		`{"type":"assetField","id":"visual-1","field":["Sprite","Layer"],"path":"box.png"}`:  "not an asset field",
 		`{"type":"assetField","id":"visual-1","field":["Sprite","Nope"],"path":"box.png"}`:   "Sprite has no field Nope",
 		`{"type":"assetField","id":"nope","field":["Sprite","ID"],"path":"box.png"}`:         `no object with id "nope"`,
 		// A component the object lacks is looked up in the registry.
-		`{"type":"assetField","id":"visual-1","field":["Animator","Clip"],"path":"box.png"}`: "the field takes a clip, the file is a sprite",
+		`{"type":"assetField","id":"visual-1","field":["Animator","Clip"],"path":"box.png"}`: "the field takes a clip, the file is of kind texture",
 		`{"type":"assetField","id":"visual-1","field":["x.Nope","ID"],"path":"box.png"}`:     "x.Nope is not a registered component",
 	} {
 		f.recv(msg)

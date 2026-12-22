@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/weakpixel/engine/worldmap/worldfile"
 	"os"
 	"path"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/particles/fxfile"
 	"github.com/weakpixel/engine/sheetfile"
@@ -167,22 +167,21 @@ const writableKinds = "*.level.json, *.prefab.json, *.world.json, *.sheet.json, 
 // checkAssetText decodes and validates text as the asset file key, by its
 // suffix; it returns what is wrong, one problem per line.
 func (t *tools) checkAssetText(key string, text []byte) error {
-	lower := strings.ToLower(key)
-	switch {
-	case strings.HasSuffix(lower, ".level.json"), strings.HasSuffix(lower, ".prefab.json"):
+	switch fileformat.KindOf(key) {
+	case fileformat.KindLevel, fileformat.KindPrefab:
 		if _, problems := t.checkDocument(key, text); len(problems) > 0 {
 			return errors.New(strings.Join(problems, "\n"))
 		}
 		return nil
-	case strings.HasSuffix(lower, worldfile.Suffix):
+	case fileformat.KindWorld:
 		if problems := t.checkWorld(key, text); len(problems) > 0 {
 			return errors.New(strings.Join(problems, "\n"))
 		}
 		return nil
-	case strings.HasSuffix(lower, ".sheet.json"):
+	case fileformat.KindSheet:
 		_, err := sheetfile.Decode(text)
 		return err
-	case strings.HasSuffix(lower, ".anim.json"):
+	case fileformat.KindAnim:
 		def, err := animfile.Decode(text)
 		if err != nil {
 			return err
@@ -211,7 +210,7 @@ func (t *tools) checkAssetText(key string, text []byte) error {
 			return errors.New(strings.Join(errs, "\n"))
 		}
 		return nil
-	case strings.HasSuffix(lower, ".fx.json"):
+	case fileformat.KindEffect:
 		return t.checkEffectText(text)
 	}
 	return fmt.Errorf("%s cannot be written by this tool: it writes %s", key, writableKinds)

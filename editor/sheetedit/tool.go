@@ -8,12 +8,12 @@ import (
 	"io/fs"
 	"math"
 	"path"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/viewkit"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/sheetfile"
@@ -56,7 +56,7 @@ func New() toolshell.Tool { return &Tool{} }
 
 // Check reports whether the tool can open the file at asset key.
 func (*Tool) Check(_ fs.FS, key string) error {
-	if !strings.HasSuffix(key, sheetfile.Suffix) {
+	if !fileformat.HasSuffix(key, sheetfile.Suffix) {
 		return fmt.Errorf("sheet: %s is not a %s file", key, sheetfile.Suffix)
 	}
 	return nil

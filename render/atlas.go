@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"strconv"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -75,7 +74,7 @@ type atlasLoader struct {
 
 func (atlasLoader) Decode(ctx *asset.DecodeContext, data []byte) (atlasSpec, error) {
 	switch {
-	case strings.HasSuffix(ctx.Key.Path, ".sheet.json"):
+	case fileformat.HasSuffix(ctx.Key.Path, sheetfile.Suffix):
 		return decodeGridSheet(ctx, data)
 	case tiled.IsTilesetFile(ctx.Key.Path):
 		return decodeTiledTileset(ctx, data)

@@ -58,7 +58,7 @@ While iterating, run only the tests of the packages you changed, with long outpu
 - **Import rules, enforced by `go test ./internal/deps/`:**
   - `god` imports only the ECS and the stdlib; `golang.org/x/tools` only in `tools/internal/gen`.
   - Ebiten only in `render`, `sound`, `input/ebiteninput`, `game`, `editor`, `tools/wpix-editor` and tests of `tools/internal/anim`; debugui only in `editor/toolshell/debugpanel` and `tools/wpix-editor/internal/native`.
-  - stdlib only: `input` (panics start `input: `), `anim/animfile`, `tiled`; `asset/library` adds only the asset module.
+  - stdlib only: `input` (panics start `input: `), `anim/animfile`, `tiled`; `asset/library` adds only the asset module and `fileformat`.
   - `gfx` imports neither Ebiten nor `render`; `render` never imports `ecs`.
   - Cobra only under `tools/` and never in the js/wasm build of `wpix-editor`; shared CLI helpers in `tools/internal/cli`.
   - Pixel-reading tests need a display and use the `ebitentest` build tag.

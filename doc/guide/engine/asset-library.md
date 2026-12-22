@@ -37,7 +37,7 @@ A package's inner folders are yours. The ones above are a recommendation; `music
 
 ## File names
 
-A package loads without a list of files because the file name says the kind. Loaders keep accepting any `*.json` as before; the suffixes only matter to the library.
+A package loads without a list of files because the file name says the kind. Suffixes match in any case. Loaders also accept a plain `*.json` or `*.xml` by its explicit key; the library does not load such a file with its package.
 
 | Suffix | Kind | Loaded as |
 | --- | --- | --- |
@@ -248,6 +248,7 @@ go run ./tools/wpix assets embed   [root] [--pkg p] [--var v] [--tags c] [-o f] 
 | An entry or fence in `library.json` for a missing file or package | error |
 | Packages that use each other in a cycle | warning |
 | A name outside `[a-z0-9._-]` | warning |
+| A `library.json` entry whose name has no known kind: it does not load with the package | warning |
 | A file of no known kind that nothing references (source files such as `*.aseprite` belong outside the library or in an [`.assetignore`](#ignoring-files)) | warning |
 | A texture larger than 8192 pixels, which fails in most browsers | warning |
 | A bad line in an `.assetignore` | error |
@@ -256,7 +257,7 @@ go run ./tools/wpix assets embed   [root] [--pkg p] [--var v] [--tags c] [-o f] 
 
 `check --json` prints one JSON object instead, for editors: `{"findings": [{"severity": "error|warn", "path": "forest/cave.level.json", "msg": "..."}], "errors": 1, "warnings": 0}` (`findings` is `[]` when clean). A library that cannot be read at all, for example an invalid `library.json`, prints `{"fatal": "..."}` and exits 1. The exit codes are the same as without the flag.
 
-References are what the loaders read as dependencies (Tiled `source`, `image`, `fileName`; sheet and export `image`; the definition's `sheet`), plus every string in a GOD document whose name has a known kind. `catalog`, `pack`, `keys` and `embed` refuse a library with errors.
+References are what the loaders read as dependencies (Tiled `source`, `image`, `fileName`; sheet and export `image`; the definition's `sheet`), the image of a `TextureAtlas` XML, plus every string in a GOD document whose name has a known kind or ends in `.json` or `.xml`. `catalog`, `pack`, `keys` and `embed` refuse a library with errors.
 
 Write a catalog for development only when you serve loose files over HTTP; a catalog in a folder you edit goes stale, and `Open` prefers it over listing.
 

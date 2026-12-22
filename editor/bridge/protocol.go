@@ -12,10 +12,9 @@ package bridge
 
 import (
 	"encoding/json"
-	"path"
-	"strings"
 
 	"github.com/weakpixel/engine/editor/hostlink"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -62,36 +61,43 @@ const (
 // with [Bridge.AddCapability].
 var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldLayerHidden, CapWorldRooms}
 
-// AssetKinds maps file suffixes to the asset kind (x-asset) a dropped file
-// of that type fills; longer suffixes are checked first. It is sent in
-// "ready" so the host's inspector uses the same mapping.
-var AssetKinds = map[string]string{
-	".anim.json":     "clip",
-	".fx.json":       "effect",
-	".prefab.json":   "prefab",
-	".voice.json":    "voice",
-	".dialogue.json": "dialogue",
-	".gs":            "script",
-	".png":           "sprite",
-	".jpg":           "sprite",
-	".jpeg":          "sprite",
-	".kage":          "shader",
-	".wav":           "sound",
-	".ogg":           "sound",
-	".mp3":           "sound",
-}
+// AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
+// file of that type usually goes into, which a file dropped on the canvas
+// fills ([fileformat.MainField]). No suffix ends in another one. It is sent
+// in "ready"; an older host picks a field's files by it.
+var AssetKinds = assetKinds()
 
-// kindOf returns the asset kind of a file path, or "".
-func kindOf(p string) string {
-	name := strings.ToLower(path.Base(p))
-	best, kind := 0, ""
-	for suffix, k := range AssetKinds {
-		if strings.HasSuffix(name, suffix) && len(suffix) > best {
-			best, kind = len(suffix), k
+func assetKinds() map[string]string {
+	out := map[string]string{}
+	for _, k := range fileformat.Kinds() {
+		if field := fileformat.MainField(k); field != "" {
+			for _, s := range k.Suffixes() {
+				out[s] = field
+			}
 		}
 	}
-	return kind
+	return out
 }
+
+// FieldFiles maps the asset kind of a field (x-asset) to the suffixes of
+// every file the field takes: an audio file fits a sound and a music field,
+// a sprite sheet a sprite field. It is sent in "ready" for the host's asset
+// pickers.
+var FieldFiles = fieldFiles()
+
+func fieldFiles() map[string][]string {
+	out := map[string][]string{}
+	for _, field := range fileformat.Fields() {
+		for _, k := range fileformat.FieldFiles(field) {
+			out[field] = append(out[field], k.Suffixes()...)
+		}
+	}
+	return out
+}
+
+// kindOf returns the asset kind of the field a file dropped on the canvas
+// goes into, or "".
+func kindOf(p string) string { return fileformat.MainField(fileformat.KindOf(p)) }
 
 // inbound is any message from the host; Type selects which fields are set.
 type inbound struct {
@@ -216,6 +222,7 @@ type readyMsg struct {
 	// any of them.
 	Components []god.ComponentSchema `json:"components"`
 	AssetKinds map[string]string     `json:"assetKinds"`
+	FieldFiles map[string][]string   `json:"fieldFiles"`
 	// Features and Presets are the registered editor features and presets
 	// (see god.Feature), sorted by key; empty when the build declares none.
 	Features []god.Feature `json:"features"`

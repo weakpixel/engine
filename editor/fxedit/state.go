@@ -11,6 +11,7 @@ import (
 
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/internal/shaderparam"
 	"github.com/weakpixel/engine/particles/fxfile"
 	"github.com/weakpixel/engine/xmath"
@@ -243,8 +244,8 @@ func normalizeSavePath(p string) string {
 	if p == "" {
 		return ""
 	}
-	if !strings.HasSuffix(p, fxfile.Suffix) {
-		p = strings.TrimSuffix(p, ".json") + fxfile.Suffix
+	if !fileformat.HasSuffix(p, fxfile.Suffix) {
+		p = fileformat.TrimSuffix(p, ".json") + fxfile.Suffix
 	}
 	return path.Clean(p)
 }
@@ -332,10 +333,10 @@ func ClassifyAssets(keys []string) (images, shaders []string) {
 		if slices.ContainsFunc(strings.Split(p, "/"), func(seg string) bool { return strings.HasPrefix(seg, ".") }) {
 			continue
 		}
-		switch strings.ToLower(path.Ext(p)) {
-		case ".png", ".jpg", ".jpeg":
+		switch fileformat.KindOf(p) {
+		case fileformat.KindTexture:
 			images = append(images, p)
-		case ".kage":
+		case fileformat.KindShader:
 			shaders = append(shaders, p)
 		}
 	}

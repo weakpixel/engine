@@ -1,16 +1,15 @@
-// Package filekind is the one list of the file kinds wpix-editor opens: the
-// name suffixes of each kind, whether it is edited or previewed and whether
-// it has sound. The file name is the rule, as for the engine's loaders; only
-// a plain *.json or *.xml that no suffix matches is looked at, by [OfFile],
-// to recognize a foreign format (a Tiled map, an Aseprite export, ...). It
-// imports the standard library and fileformat only, so the preview router
+// Package filekind says how wpix-editor opens each kind of file: whether it
+// is edited or previewed and whether it has sound. Which names are of a kind
+// is the engine's one table, package fileformat; only a plain *.json or
+// *.xml, which no suffix matches, is looked at, by [OfFile], to recognize a
+// foreign format (a Tiled map, an Aseprite export, ...). It imports the
+// standard library and fileformat only, so the preview router
 // (editor/viewer), Studio and the wpix-editor command (which adds a tool to
 // every kind) read the same table.
 package filekind
 
 import (
 	"fmt"
-	"io"
 	"io/fs"
 	"path"
 	"strings"
@@ -44,11 +43,11 @@ const (
 // Info is one file kind.
 type Info struct {
 	Kind Kind
-	// Suffixes are the name suffixes of the kind, lower case.
+	// File is the kind in the engine's table of file kinds.
+	File fileformat.Kind
+	// Suffixes are the name suffixes of the kind, lower case; a name matches
+	// in any case.
 	Suffixes []string
-	// CaseSensitive is true for a kind whose suffixes match only in lower
-	// case (the engine's own formats); the others match in any case.
-	CaseSensitive bool
 	// Edits is true for a kind that opens in its editor; the others open in
 	// the preview.
 	Edits bool
@@ -63,36 +62,32 @@ type Info struct {
 
 // All lists every kind once, the edited kinds first.
 var All = []Info{
-	{Kind: Sheet, Suffixes: []string{".sheet.json"}, CaseSensitive: true, Edits: true},
-	{Kind: Anim, Suffixes: []string{".anim.json"}, CaseSensitive: true, Edits: true},
-	{Kind: Fx, Suffixes: []string{".fx.json"}, CaseSensitive: true, Edits: true},
-	{Kind: Prefab, Suffixes: []string{".prefab.json"}, CaseSensitive: true, Edits: true, Stage: true},
-	{Kind: World, Suffixes: []string{".world.json"}, CaseSensitive: true, Edits: true, Stage: true},
-	{Kind: Texture, Suffixes: []string{".png", ".jpg", ".jpeg"}},
-	{Kind: Atlas, Suffixes: []string{".atlas.json"}},
-	{Kind: Font, Suffixes: []string{".ttf", ".otf"}},
-	{Kind: Audio, Suffixes: []string{".wav", ".ogg", ".mp3"}, Sound: true},
-	{Kind: Shader, Suffixes: []string{".kage"}},
-	{Kind: Map, Suffixes: []string{".tmj"}},
-	{Kind: Tileset, Suffixes: []string{".tsj", ".tsx"}},
-	{Kind: TiledWorld, Suffixes: []string{".world"}},
-	{Kind: Aseprite, Suffixes: []string{".aseprite.json", ".ase.json"}, CaseSensitive: true},
-	{Kind: Voice, Suffixes: []string{".voice.json"}, Sound: true},
-	{Kind: Dialogue, Suffixes: []string{".dialogue.json"}, Sound: true},
+	kind(Info{Kind: Sheet, File: fileformat.KindSheet, Edits: true}),
+	kind(Info{Kind: Anim, File: fileformat.KindAnim, Edits: true}),
+	kind(Info{Kind: Fx, File: fileformat.KindEffect, Edits: true}),
+	kind(Info{Kind: Prefab, File: fileformat.KindPrefab, Edits: true, Stage: true}),
+	kind(Info{Kind: World, File: fileformat.KindWorld, Edits: true, Stage: true}),
+	kind(Info{Kind: Texture, File: fileformat.KindTexture}),
+	kind(Info{Kind: Atlas, File: fileformat.KindAtlas}),
+	kind(Info{Kind: Font, File: fileformat.KindFont}),
+	kind(Info{Kind: Audio, File: fileformat.KindAudio, Sound: true}),
+	kind(Info{Kind: Shader, File: fileformat.KindShader}),
+	kind(Info{Kind: Map, File: fileformat.KindMap}),
+	kind(Info{Kind: Tileset, File: fileformat.KindTileset}),
+	kind(Info{Kind: TiledWorld, File: fileformat.KindTiledWorld}),
+	kind(Info{Kind: Aseprite, File: fileformat.KindAseprite}),
+	kind(Info{Kind: Voice, File: fileformat.KindVoice, Sound: true}),
+	kind(Info{Kind: Dialogue, File: fileformat.KindDialogue, Sound: true}),
+}
+
+// kind fills in the suffixes of i from the engine's table.
+func kind(i Info) Info {
+	i.Suffixes = i.File.Suffixes()
+	return i
 }
 
 // Matches reports whether the file name or asset key name is of the kind.
-func (i Info) Matches(name string) bool {
-	if !i.CaseSensitive {
-		name = strings.ToLower(name)
-	}
-	for _, s := range i.Suffixes {
-		if strings.HasSuffix(name, s) {
-			return true
-		}
-	}
-	return false
-}
+func (i Info) Matches(name string) bool { return fileformat.KindOf(name) == i.File }
 
 // Of returns the kind of the file name or asset key name. A name of no
 // kind is an error that names the supported suffixes.
@@ -116,43 +111,19 @@ func Of(name string) (Info, error) {
 // format was found. A file that cannot be read gives the read error.
 func OfFile(fsys fs.FS, name string) (Info, error) {
 	info, err := Of(name)
-	if err == nil || !fileformat.Sniffs(name) {
+	if err == nil || fileformat.KindOf(name) != fileformat.KindUnknown || !fileformat.Sniffs(name) {
 		return info, err
 	}
-	data, rerr := readHead(fsys, name)
+	k, rerr := fileformat.KindOfFile(fsys, name)
 	if rerr != nil {
 		return Info{}, rerr
 	}
-	var k Kind
-	switch f := fileformat.Detect(data); f {
-	case fileformat.TiledMap:
-		k = Map
-	case fileformat.TiledTileset:
-		k = Tileset
-	case fileformat.TiledWorld:
-		k = TiledWorld
-	case fileformat.Aseprite:
-		k = Aseprite
-	case fileformat.TexturePacker, fileformat.TextureAtlasXML:
-		k = Atlas
-	case fileformat.TiledMapXML:
-		return Info{}, fmt.Errorf("%s is a Tiled XML map (TMX), which the engine does not read: save it as *.tmj", path.Base(name))
-	default:
-		return Info{}, fmt.Errorf("%w; no supported format was found in its content", err)
+	for _, i := range All {
+		if i.File == k {
+			return i, nil
+		}
 	}
-	info, _ = Lookup(k)
-	return info, nil
-}
-
-// readHead reads the file name of fsys, at most [fileformat.MaxSize] bytes
-// plus one, so [fileformat.Detect] sees a file over the cap as too large.
-func readHead(fsys fs.FS, name string) ([]byte, error) {
-	f, err := fsys.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, fileformat.MaxSize+1))
+	return Info{}, fmt.Errorf("%w; no supported format was found in its content", err)
 }
 
 // Lookup returns the entry of kind k; ok is false for a kind not in [All].

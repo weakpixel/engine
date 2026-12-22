@@ -200,11 +200,11 @@ d := speech.LoadDialogue(sc, "talk/village.dialogue.json")
 
 ## File formats
 
-The loader is chosen by the asset type you load and, where one type reads several formats, by the file name.
+The loader is chosen by the asset type you load and, where one type reads several formats, by the file name. Suffixes match in any case.
 
 | Asset | File | Format |
 | --- | --- | --- |
-| Texture | `*.png`, `*.jpg` | PNG or JPEG |
+| Texture | `*.png`, `*.jpg`, `*.jpeg` | PNG or JPEG |
 | Atlas | `*.sheet.json` | [Grid sheet](#grid-sheet) |
 | Atlas | `*.tsj`, `*.tsx` | [Tiled tileset](#tiled-tileset-as-an-atlas) (single image only) |
 | Atlas | a plain `*.json` or `*.xml` with Tiled tileset content | [Tiled tileset](#tiled-tileset-as-an-atlas), recognized by content (an imported file that kept its generic name) |
@@ -254,7 +254,7 @@ A Starling/ShoeBox `TextureAtlas` (many asset packs ship one next to their PNG) 
 - Trim data (`frameX`, `frameY`, `frameWidth`, `frameHeight`) sets the sprite's offset and untrimmed size. `pivotX` and `pivotY` (pixels of the untrimmed frame, both or neither) set the origin.
 - A rotated sub-texture (`rotated="true"`, or a frame that is the rect with width and height swapped) fails the atlas, with a message that names it: sprites are not drawn turned. [`wpix tileset from-atlas`](../tools.md#tileset) turns them upright and writes a Tiled tileset.
 - Errors are reported all at once, each naming its sub-texture.
-- Like a plain `*.json` atlas, the file is not grouped by the [asset library](asset-library.md), which reads names only: load it by its key. A `.xml` that is neither a TextureAtlas nor a Tiled tileset fails as an atlas.
+- Like a plain `*.json` atlas, the file is not grouped by the [asset library](asset-library.md), which knows kinds by name only: load it by its key. The library follows references to it, so its package is mounted and its image is checked. A `.xml` that is neither a TextureAtlas nor a Tiled tileset fails as an atlas.
 
 ### Placeholders in release builds
 

@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/fileformat"
 )
 
 // Limits of the scan for the sizes a project uses; a project with more
@@ -25,7 +25,8 @@ var defaultSizes = []float64{12, 16, 24, 32}
 // scanFile reports whether name is a file whose text names fonts: levels and
 // prefabs hold the keys of Label.Font.
 func scanFile(name string) bool {
-	return strings.HasSuffix(name, ".level.json") || strings.HasSuffix(name, ".prefab.json")
+	k := fileformat.KindOf(name)
+	return k == fileformat.KindLevel || k == fileformat.KindPrefab
 }
 
 // projectFiles lists the files to scan: every level and prefab under fsys

@@ -164,7 +164,7 @@ func Decode(data []byte) (*File, error) {
 	switch {
 	case f.Sheet == "":
 		errs = append(errs, errors.New(`"sheet" is required`))
-	case strings.HasSuffix(f.Sheet, Suffix):
+	case strings.HasSuffix(strings.ToLower(f.Sheet), Suffix):
 		errs = append(errs, fmt.Errorf(`"sheet" %q must be an Aseprite export, not another %s file`, f.Sheet, Suffix))
 	}
 	if err := errors.Join(errs...); err != nil {

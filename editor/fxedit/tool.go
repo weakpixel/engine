@@ -17,6 +17,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
@@ -156,7 +157,7 @@ func New() toolshell.Tool {
 // Check reports whether the tool can open the file at asset key. An empty key
 // is the untitled effect.
 func (*Tool) Check(_ fs.FS, key string) error {
-	if key != "" && !strings.HasSuffix(key, Suffix) {
+	if key != "" && !fileformat.HasSuffix(key, Suffix) {
 		return fmt.Errorf("fx: %s is not a %s file", key, Suffix)
 	}
 	return nil
@@ -342,8 +343,8 @@ func (t *Tool) AssetsChanged(_ *toolshell.Shell, paths []string) {
 		return
 	}
 	for _, p := range paths {
-		switch strings.ToLower(path.Ext(p)) {
-		case ".png", ".jpg", ".jpeg", ".kage", "":
+		k := fileformat.KindOf(p)
+		if k == fileformat.KindTexture || k == fileformat.KindShader || path.Ext(p) == "" {
 			t.refreshAssets()
 			return
 		}

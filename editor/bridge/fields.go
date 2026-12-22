@@ -3,9 +3,11 @@ package bridge
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/weakpixel/engine/editor"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 )
@@ -66,9 +68,10 @@ func lookupPreset(key string) (god.Preset, bool) {
 }
 
 // assetField answers "assetField" (a file dropped on an inspector field)
-// with the key to write into the field: the file's kind must be the
-// field's asset kind, and an animation definition becomes its default
-// clip, as for drops on the canvas.
+// with the key to write into the field: the field must take the file's kind
+// ([fileformat.FieldFiles]), by name or, for a plain *.json or *.xml, by
+// content. A file with parts becomes one of them, as for drops on the canvas
+// (see [Bridge.assetKey]).
 func (b *Bridge) assetField(m inbound) {
 	key, err := b.fieldKey(m)
 	if err != nil {
@@ -89,11 +92,15 @@ func (b *Bridge) fieldKey(m inbound) (string, error) {
 	if field.Format != formatAsset {
 		return "", fmt.Errorf("not an asset field")
 	}
-	if kind := kindOf(m.Path); kind != field.XAsset {
-		if kind == "" {
-			kind = "unknown"
+	kind, err := b.fileKind(m.Path)
+	if err != nil {
+		return "", err
+	}
+	if !slices.Contains(fileformat.FieldFiles(field.XAsset), kind) {
+		if kind == fileformat.KindUnknown {
+			return "", fmt.Errorf("the field takes a %s, the file is of no known kind", field.XAsset)
 		}
-		return "", fmt.Errorf("the field takes a %s, the file is a %s", field.XAsset, kind)
+		return "", fmt.Errorf("the field takes a %s, the file is of kind %s", field.XAsset, kind)
 	}
 	return b.assetKey(field.XAsset, m.Path)
 }

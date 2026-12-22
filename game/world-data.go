@@ -6,10 +6,10 @@ import (
 	"io"
 	"io/fs"
 	"path"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -34,7 +34,7 @@ import (
 // directly still reads the file. It panics with "game: SetWorldData" for a
 // key without the .world.json suffix and when Config.FS is nil.
 func (e *Engine) SetWorldData(worldKey string, data []byte) {
-	if !strings.HasSuffix(worldKey, worldfile.Suffix) {
+	if !fileformat.HasSuffix(worldKey, worldfile.Suffix) {
 		panicf(fmt.Sprintf("SetWorldData %q: want a %s world", worldKey, worldfile.Suffix))
 	}
 	if e.data == nil {
@@ -57,7 +57,7 @@ func (e *Engine) LoadRoomData(worldKey, roomID string, data []byte, opts tilemap
 	if e.cfg.FS == nil {
 		return nil, fmt.Errorf("game: LoadRoom %q: Config.FS is nil", worldKey)
 	}
-	if !strings.HasSuffix(worldKey, worldfile.Suffix) {
+	if !fileformat.HasSuffix(worldKey, worldfile.Suffix) {
 		return nil, fmt.Errorf("game: LoadRoom %q: want a %s world", worldKey, worldfile.Suffix)
 	}
 	e.SetWorldData(worldKey, data)

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/asset"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -29,11 +30,11 @@ type mapFile struct {
 // "*.world.json" path with a room id after '#'.
 func IsRoomKey(key string) bool {
 	p, sub, ok := strings.Cut(key, "#")
-	return ok && sub != "" && strings.HasSuffix(p, worldfile.Suffix)
+	return ok && sub != "" && fileformat.HasSuffix(p, worldfile.Suffix)
 }
 
 func (l mapLoader) Decode(ctx *asset.DecodeContext, data []byte) (mapFile, error) {
-	if strings.HasSuffix(ctx.Key.Path, worldfile.Suffix) {
+	if fileformat.HasSuffix(ctx.Key.Path, worldfile.Suffix) {
 		r, err := decodeRoom(ctx, l.docs, data)
 		if err != nil {
 			return mapFile{}, err

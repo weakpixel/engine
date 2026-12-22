@@ -13,8 +13,10 @@ import (
 
 	"github.com/weakpixel/engine/anim"
 	"github.com/weakpixel/engine/editor"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/render"
 )
 
 // formatAsset is the TypeSchema format of asset key fields.
@@ -186,13 +188,42 @@ func filterKey(cs []candidate, key string) []candidate {
 	return out
 }
 
-// assetKey is the key a dropped file goes into a field of kind with: the
-// path itself, except for an animation definition, whose field takes one
-// clip: its default clip (or the first one).
-func (b *Bridge) assetKey(kind, p string) (string, error) {
-	if kind != "clip" {
-		return p, nil
+// defaultFontSize is the size, in pixels, of a font file dropped on a field:
+// a font key needs one.
+const defaultFontSize = "16"
+
+// fileKind returns the kind of the asset file p, by its name or, for a plain
+// *.json or *.xml, by its content.
+func (b *Bridge) fileKind(p string) (fileformat.Kind, error) {
+	fsys := b.Engine().FS()
+	if fsys == nil {
+		return fileformat.KindOf(p), nil
 	}
+	return fileformat.KindOfFile(fsys, p)
+}
+
+// assetKey is the key a dropped file goes into a field of the asset kind
+// field with: the path itself, except for a file with several parts, of
+// which a field holds one. An animation gives its default clip (or the first
+// one), a sheet, atlas, export or tileset its first frame, and a font the
+// size 16.
+func (b *Bridge) assetKey(field, p string) (string, error) {
+	switch field {
+	case "clip":
+		return b.clipKey(p)
+	case "font":
+		return p + "#" + defaultFontSize, nil
+	case "sprite":
+		kind, err := b.fileKind(p)
+		if err != nil || kind == fileformat.KindTexture {
+			return p, err
+		}
+		return b.frameKey(p)
+	}
+	return p, nil
+}
+
+func (b *Bridge) clipKey(p string) (string, error) {
 	h, err := anim.LoadClipSetSync(b.Level().Scope(), p)
 	if err != nil {
 		return "", err
@@ -206,6 +237,19 @@ func (b *Bridge) assetKey(kind, p string) (string, error) {
 		return "", fmt.Errorf("no clips")
 	}
 	return p + "#" + name, nil
+}
+
+func (b *Bridge) frameKey(p string) (string, error) {
+	h, err := render.LoadAtlasSync(b.Level().Scope(), p)
+	if err != nil {
+		return "", err
+	}
+	stores := b.Engine().Stores()
+	frames := stores.Atlases().Get(h).Order
+	if len(frames) == 0 {
+		return "", fmt.Errorf("no frames")
+	}
+	return p + "#" + stores.Sprites().Key(frames[0]).Sub, nil
 }
 
 // dropObject builds the document JSON of the object a drop of key creates

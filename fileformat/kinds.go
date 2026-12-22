@@ -1,0 +1,167 @@
+package fileformat
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"path"
+	"slices"
+	"strings"
+)
+
+// Kind is one kind of asset file. The file name decides it, in any case.
+type Kind string
+
+// The kinds. [Kind.Suffixes] has the names of each.
+const (
+	KindUnknown    Kind = ""            // no kind by name; a plain *.json or *.xml may have one by content
+	KindLevel      Kind = "level"       // a GOD level document
+	KindPrefab     Kind = "prefab"      // a GOD prefab document
+	KindWorld      Kind = "world"       // a native world
+	KindEffect     Kind = "effect"      // a particle effect
+	KindSheet      Kind = "sheet"       // a grid sprite sheet
+	KindAtlas      Kind = "atlas"       // a texture atlas with named frames
+	KindAnim       Kind = "anim"        // an animation definition
+	KindAseprite   Kind = "aseprite"    // an Aseprite export
+	KindMap        Kind = "map"         // a Tiled map
+	KindTileset    Kind = "tileset"     // a Tiled tileset
+	KindTiledWorld Kind = "tiled-world" // a Tiled world
+	KindTexture    Kind = "texture"     // an image
+	KindFont       Kind = "font"        // a TrueType or OpenType font
+	KindShader     Kind = "shader"      // a Kage shader
+	KindAudio      Kind = "audio"       // a sound or music file
+	KindVoice      Kind = "voice"       // a voice of package speech
+	KindLanguage   Kind = "language"    // a language of package speech
+	KindDialogue   Kind = "dialogue"    // a dialogue of package speech
+	KindBindings   Kind = "bindings"    // input bindings
+	KindScript     Kind = "script"      // a goscript file
+)
+
+// kinds is the one list of the asset files the engine reads: the asset
+// library, the loaders, the editor, the previews and the tools derive theirs
+// from it. A new suffix goes here, and TestFileKindsLoad (internal/editorapp)
+// then loads a file of it with the engine's loaders. Suffixes are lower case,
+// and each belongs to one kind.
+var kinds = []struct {
+	kind     Kind
+	suffixes []string
+}{
+	{KindLevel, []string{".level.json"}},
+	{KindPrefab, []string{".prefab.json"}},
+	{KindWorld, []string{".world.json"}},
+	{KindEffect, []string{".fx.json"}},
+	{KindSheet, []string{".sheet.json"}},
+	{KindAtlas, []string{".atlas.json"}},
+	{KindAnim, []string{".anim.json"}},
+	{KindAseprite, []string{".aseprite.json", ".ase.json"}},
+	{KindMap, []string{".tmj"}},
+	{KindTileset, []string{".tsj", ".tsx"}},
+	{KindTiledWorld, []string{".world"}},
+	{KindTexture, []string{".png", ".jpg", ".jpeg"}},
+	{KindFont, []string{".ttf", ".otf"}},
+	{KindShader, []string{".kage"}},
+	{KindAudio, []string{".wav", ".ogg", ".mp3"}},
+	{KindVoice, []string{".voice.json"}},
+	{KindLanguage, []string{".lang.json"}},
+	{KindDialogue, []string{".dialogue.json"}},
+	{KindBindings, []string{".bindings.json"}},
+	{KindScript, []string{".gs"}},
+}
+
+// Kinds returns every kind, without [KindUnknown], in table order. It
+// allocates.
+func Kinds() []Kind {
+	out := make([]Kind, len(kinds))
+	for i, k := range kinds {
+		out[i] = k.kind
+	}
+	return out
+}
+
+// Suffixes returns the name suffixes of the kind in lower case, the usual
+// one first; nil for a kind that is not in the table. The slice is the
+// caller's.
+func (k Kind) Suffixes() []string {
+	for _, e := range kinds {
+		if e.kind == k {
+			return slices.Clone(e.suffixes)
+		}
+	}
+	return nil
+}
+
+// KindOf returns the kind of the file name or asset key path name (without
+// "#sub") by its suffix, in any case, or [KindUnknown]. It never reads the
+// file, so a plain *.json or *.xml is unknown: see [KindOfFile].
+func KindOf(name string) Kind {
+	for _, e := range kinds {
+		for _, s := range e.suffixes {
+			if HasSuffix(name, s) {
+				return e.kind
+			}
+		}
+	}
+	return KindUnknown
+}
+
+// ErrTiledXMLMap is the error of [KindOfFile] for a Tiled map in XML.
+var ErrTiledXMLMap = errors.New("a Tiled XML map (TMX), which the engine does not read: save it as *.tmj")
+
+// KindOfFile returns the kind of the file name in fsys. The name decides,
+// without opening the file, unless it has no kind and is a plain *.json or
+// *.xml ([Sniffs]): then the content is read, up to [MaxSize], and a Tiled
+// map, tileset or world, an Aseprite export or a TexturePacker or
+// TextureAtlas XML atlas gives its kind. It returns [KindUnknown] and no
+// error for a file of no kind, [ErrTiledXMLMap] (wrapped) for a Tiled XML
+// map, and the read error of a file that cannot be read.
+func KindOfFile(fsys fs.FS, name string) (Kind, error) {
+	if k := KindOf(name); k != KindUnknown || !Sniffs(name) {
+		return k, nil
+	}
+	data, err := readHead(fsys, name)
+	if err != nil {
+		return KindUnknown, err
+	}
+	switch Detect(data) {
+	case TiledMap:
+		return KindMap, nil
+	case TiledTileset:
+		return KindTileset, nil
+	case TiledWorld:
+		return KindTiledWorld, nil
+	case Aseprite:
+		return KindAseprite, nil
+	case TexturePacker, TextureAtlasXML:
+		return KindAtlas, nil
+	case TiledMapXML:
+		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrTiledXMLMap)
+	}
+	return KindUnknown, nil
+}
+
+// readHead reads the file name of fsys, at most [MaxSize] bytes plus one, so
+// [Detect] sees a file over the cap as too large.
+func readHead(fsys fs.FS, name string) ([]byte, error) {
+	f, err := fsys.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, MaxSize+1))
+}
+
+// HasSuffix reports whether name ends in suffix, in any case: the way every
+// asset suffix matches.
+func HasSuffix(name, suffix string) bool {
+	return len(name) >= len(suffix) && strings.EqualFold(name[len(name)-len(suffix):], suffix)
+}
+
+// TrimSuffix returns name without suffix when it ends in it, in any case,
+// else name.
+func TrimSuffix(name, suffix string) string {
+	if HasSuffix(name, suffix) {
+		return name[:len(name)-len(suffix)]
+	}
+	return name
+}

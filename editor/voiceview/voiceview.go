@@ -21,6 +21,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/speech"
 )
@@ -58,11 +59,10 @@ const (
 
 // kindOf picks what the tool shows for the file at key.
 func kindOf(key string) (kind, error) {
-	lower := strings.ToLower(key)
-	switch {
-	case strings.HasSuffix(lower, ".voice.json"):
+	switch fileformat.KindOf(key) {
+	case fileformat.KindVoice:
 		return kindVoice, nil
-	case strings.HasSuffix(lower, ".dialogue.json"):
+	case fileformat.KindDialogue:
 		return kindDialogue, nil
 	}
 	return 0, fmt.Errorf("voice: %s is not a voice or a dialogue (supported: .voice.json, .dialogue.json)", path.Base(key))

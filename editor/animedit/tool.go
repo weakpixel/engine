@@ -6,8 +6,6 @@ import (
 	"image/color"
 	"io/fs"
 	"path"
-	"slices"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -16,6 +14,7 @@ import (
 	"github.com/weakpixel/engine/anim"
 	"github.com/weakpixel/engine/anim/animfile"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 )
@@ -82,12 +81,12 @@ func (t *Tool) Close(s *toolshell.Shell) {
 
 // AsepriteSuffixes are the name suffixes of an Aseprite export that the
 // tool opens read-only to play its clips.
-var AsepriteSuffixes = []string{".aseprite.json", ".ase.json"}
+var AsepriteSuffixes = fileformat.KindAseprite.Suffixes()
 
 // IsAsepriteExport reports whether key names an Aseprite export by one of
 // [AsepriteSuffixes].
 func IsAsepriteExport(key string) bool {
-	return slices.ContainsFunc(AsepriteSuffixes, func(s string) bool { return strings.HasSuffix(key, s) })
+	return fileformat.KindOf(key) == fileformat.KindAseprite
 }
 
 // Check reports whether the tool can open the file at asset key. The
@@ -98,7 +97,7 @@ func (t *Tool) Check(_ fs.FS, key string) error {
 	if t.scope != nil {
 		return nil
 	}
-	if !strings.HasSuffix(key, animfile.Suffix) && !IsAsepriteExport(key) {
+	if fileformat.KindOf(key) != fileformat.KindAnim && !IsAsepriteExport(key) {
 		return fmt.Errorf("anim: %s is not a %s, %s or %s file", key, animfile.Suffix, AsepriteSuffixes[0], AsepriteSuffixes[1])
 	}
 	return nil

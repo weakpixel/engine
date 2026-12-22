@@ -3,6 +3,8 @@ package library
 import (
 	"path"
 	"strings"
+
+	"github.com/weakpixel/engine/fileformat"
 )
 
 // Package folder names with a meaning at the library root. Every other top
@@ -70,61 +72,27 @@ const (
 	KindScript     Kind = "script"      // *.gs
 )
 
-// suffixKinds is checked in order, so the double suffixes come before
-// their plain extensions.
-var suffixKinds = []struct {
-	suffix string
-	kind   Kind
-}{
-	{".level.json", KindLevel},
-	{".world.json", KindWorld},
-	{".prefab.json", KindPrefab},
-	{".fx.json", KindEffect},
-	{".voice.json", KindVoice},
-	{".lang.json", KindLanguage},
-	{".dialogue.json", KindDialogue},
-	{".bindings.json", KindBindings},
-	{".anim.json", KindClipSet},
-	{".aseprite.json", KindClipSet},
-	{".ase.json", KindClipSet},
-	{".atlas.json", KindAtlas},
-	{".sheet.json", KindAtlas},
-	{".tsj", KindTileset},
-	{".tsx", KindTileset},
-	{".tmj", KindMap},
-	{".world", KindTiledWorld},
-	{".png", KindTexture},
-	{".jpg", KindTexture},
-	{".jpeg", KindTexture},
-	{".ttf", KindFont},
-	{".otf", KindFont},
-	{".kage", KindShader},
-	{".gs", KindScript},
-}
-
-var audioExts = []string{".wav", ".ogg", ".mp3"}
-
 // KindOf returns the kind of the file at p (a key's path, without "#sub")
-// by its name, case-insensitively. Audio is music inside a folder named
-// "music" and a sound anywhere else. Other names (a plain *.json, an
+// by its name, case-insensitively, from the engine's table of file kinds
+// (package fileformat). Audio is music inside a folder named
+// "music" and a sound anywhere else. Other names (a plain *.json or *.xml, an
 // *.aseprite source file) are KindUnknown: they load only as dependencies
 // or by explicit key.
 func KindOf(p string) Kind {
-	lower := strings.ToLower(p)
-	for _, sk := range suffixKinds {
-		if strings.HasSuffix(lower, sk.suffix) {
-			return sk.kind
+	switch k := fileformat.KindOf(p); k {
+	case fileformat.KindSheet, fileformat.KindAtlas:
+		return KindAtlas
+	case fileformat.KindAnim, fileformat.KindAseprite:
+		return KindClipSet
+	case fileformat.KindAudio:
+		if inFolder(strings.ToLower(p), "music") {
+			return KindMusic
 		}
+		return KindSound
+	default:
+		// The other kinds have the same name in both tables.
+		return Kind(k)
 	}
-	for _, ext := range audioExts {
-		if strings.HasSuffix(lower, ext) {
-			if inFolder(lower, "music") {
-				return KindMusic
-			}
-			return KindSound
-		}
-	}
-	return KindUnknown
 }
 
 // inFolder reports whether a directory of p is named dir.

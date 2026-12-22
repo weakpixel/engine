@@ -7,11 +7,11 @@ import (
 	"io/fs"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/hierarchy"
@@ -383,13 +383,13 @@ func (e *Engine) Levels() []*Level { return slices.Clone(e.levels) }
 // the packs of its package (and of the packages it uses) are mounted, which
 // the level's scope then holds.
 //
-// It returns an error for a path with another suffix or when Config.FS is
-// nil. Call it from a Start hook or a system.
+// A plain *.json is read as a map. It returns an error for a path with
+// another suffix and when Config.FS is nil. Call it from a Start hook or a system.
 func (e *Engine) LoadMap(path string, opts tilemap.SpawnOptions) (*Level, error) {
 	if e.cfg.FS == nil {
 		return nil, fmt.Errorf("game: LoadMap %q: Config.FS is nil", path)
 	}
-	if !strings.HasSuffix(path, tiled.MapSuffix) && !strings.HasSuffix(path, tiled.WorldSuffix) {
+	if tiledKind(path) == fileformat.KindUnknown {
 		return nil, fmt.Errorf("game: LoadMap %q: want a %s map or a %s world", path, tiled.MapSuffix, tiled.WorldSuffix)
 	}
 	l := &Level{path: path, opts: opts, scope: e.assets.NewScope(path)}
@@ -401,16 +401,29 @@ func (e *Engine) LoadMap(path string, opts tilemap.SpawnOptions) (*Level, error)
 	return l, nil
 }
 
+// tiledKind returns KindMap or KindTiledWorld for a key LoadMap takes, else
+// KindUnknown. A plain *.json is a map, as in the map list of a Tiled world:
+// an imported map often keeps that name.
+func tiledKind(key string) fileformat.Kind {
+	switch k := fileformat.KindOf(key); {
+	case k == fileformat.KindMap, k == fileformat.KindTiledWorld:
+		return k
+	case k == fileformat.KindUnknown && fileformat.HasSuffix(key, ".json"):
+		return fileformat.KindMap
+	}
+	return fileformat.KindUnknown
+}
+
 // startMap loads the map or world key into l's scope (created here unless l
 // has one), queues l for spawning and starts the document paired with it.
 func (e *Engine) startMap(l *Level, key string) error {
-	switch {
-	case strings.HasSuffix(key, tiled.MapSuffix):
+	switch tiledKind(key) {
+	case fileformat.KindMap:
 		if l.scope == nil {
 			l.scope = e.assets.NewScope(key)
 		}
 		l.mapH = tilemap.LoadMap(l.scope, key)
-	case strings.HasSuffix(key, tiled.WorldSuffix):
+	case fileformat.KindTiledWorld:
 		if l.scope == nil {
 			l.scope = e.assets.NewScope(key)
 		}

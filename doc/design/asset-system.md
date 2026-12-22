@@ -75,7 +75,7 @@ The code is in `asset/library`, stdlib plus `asset`.
 - **Auto-mount.**
   `LoadLevel`, `LoadMap` and `LoadLevelBase` call `HoldPackage` on the key's package (packs only, no entries) and start once the packs are mounted, at once for loose files.
 - **Kinds by file name, loaders by registration.**
-  The library maps names to kinds (`KindOf`) but cannot import the Ebiten packages that own the types, so the engine maps kinds to load functions (`SetLoader`), like `asset` and `render`.
+  `KindOf` names a kind from the [table of file kinds](file-kinds.md); the library cannot import the Ebiten packages that own the types, so the engine maps kinds to load functions (`SetLoader`).
 - **Entries from references.**
   One generic JSON walk finds what files name: the keys the loaders read as dependencies (`source`, `image`, `fileName`, `sheet`, relative to the file), and in GOD documents every string with a known kind (root-relative keys).
   The same walk powers the entries (loadable files nothing in the package references), the packages a package uses, and `wpix assets check`.

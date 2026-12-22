@@ -23,7 +23,7 @@ var assetKinds = []string{
 	string(library.KindMap), string(library.KindTiledWorld), string(library.KindWorld), string(library.KindFont), string(library.KindShader),
 	string(library.KindSound), string(library.KindMusic), string(library.KindBindings), string(library.KindLevel),
 	string(library.KindPrefab), string(library.KindEffect), string(library.KindVoice), string(library.KindLanguage),
-	string(library.KindDialogue), "unknown",
+	string(library.KindDialogue), string(library.KindScript), "unknown",
 }
 
 // maxAssets bounds list_assets' limit.
