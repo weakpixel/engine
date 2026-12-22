@@ -38,8 +38,8 @@ func (r *ebitenReg) input() {
 	boolResult := []goscript.ValueType{tBool}
 	keyParam := []goscript.ValueType{keyEnum.ValueType()}
 	// key registers a bool read of one key.
-	key := func(name string, test func(r *input.Router, k input.Key) bool) {
-		r.fn(name, keyParam, boolResult, func(c *goscript.Call) error {
+	key := func(name, doc string, test func(r *input.Router, k input.Key) bool) {
+		r.fn(name, doc, keyParam, boolResult, func(c *goscript.Call) error {
 			rt, err := ebitenRouter(c)
 			if err != nil {
 				return err
@@ -49,10 +49,10 @@ func (r *ebitenReg) input() {
 			return err
 		})
 	}
-	key("IsKeyPressed", (*input.Router).KeyDown)
-	key("IsKeyJustPressed", (*input.Router).KeyJustPressed)
-	key("IsKeyJustReleased", (*input.Router).KeyJustReleased)
-	r.fn("KeyPressDuration", keyParam, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
+	key("IsKeyPressed", "Reports whether the key is down in this tick. Input is read once per tick, at its start.", (*input.Router).KeyDown)
+	key("IsKeyJustPressed", "Reports whether the key went down in this tick.", (*input.Router).KeyJustPressed)
+	key("IsKeyJustReleased", "Reports whether the key went up in this tick.", (*input.Router).KeyJustReleased)
+	r.fn("KeyPressDuration", "Returns for how many ticks the key has been down, 0 while it is up.", keyParam, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
 		rt, err := ebitenRouter(c)
 		if err != nil {
 			return err
@@ -68,7 +68,7 @@ func (r *ebitenReg) input() {
 		c.Return(goscript.Int(int64(n)))
 		return nil
 	})
-	r.fn("KeyName", keyParam, []goscript.ValueType{tString}, func(c *goscript.Call) error {
+	r.fn("KeyName", "Returns the label of the key on the player's keyboard layout, or \"\" when unknown.", keyParam, []goscript.ValueType{tString}, func(c *goscript.Call) error {
 		rt, err := ebitenRouter(c)
 		if err != nil {
 			return err
@@ -88,8 +88,8 @@ func (r *ebitenReg) input() {
 	})
 	// keys registers an Append call listing every key whose test holds, in
 	// key order.
-	keys := func(name string, test func(r *input.Router, k input.Key) bool) {
-		r.fn(name, []goscript.ValueType{tList}, []goscript.ValueType{tList}, func(c *goscript.Call) error {
+	keys := func(name, doc string, test func(r *input.Router, k input.Key) bool) {
+		r.fn(name, doc, []goscript.ValueType{tList}, []goscript.ValueType{tList}, func(c *goscript.Call) error {
 			rt, err := ebitenRouter(c)
 			if err != nil {
 				return err
@@ -107,9 +107,9 @@ func (r *ebitenReg) input() {
 			return nil
 		})
 	}
-	keys("AppendPressedKeys", (*input.Router).KeyDown)
-	keys("AppendJustPressedKeys", (*input.Router).KeyJustPressed)
-	keys("AppendJustReleasedKeys", (*input.Router).KeyJustReleased)
+	keys("AppendPressedKeys", "Appends the keys that are down to the list and returns it.", (*input.Router).KeyDown)
+	keys("AppendJustPressedKeys", "Appends the keys that went down in this tick to the list and returns it.", (*input.Router).KeyJustPressed)
+	keys("AppendJustReleasedKeys", "Appends the keys that went up in this tick to the list and returns it.", (*input.Router).KeyJustReleased)
 
 	r.input2()
 }
@@ -117,7 +117,7 @@ func (r *ebitenReg) input() {
 // input2 registers focus, the mouse, gamepads, touches and vibration.
 func (r *ebitenReg) input2() {
 	boolResult := []goscript.ValueType{tBool}
-	r.fn("IsFocused", nil, boolResult, func(c *goscript.Call) error {
+	r.fn("IsFocused", "Reports whether the game window has the focus. While it does not, every input reads as up.", nil, boolResult, func(c *goscript.Call) error {
 		rt, err := ebitenRouter(c)
 		if err != nil {
 			return err
@@ -127,7 +127,7 @@ func (r *ebitenReg) input2() {
 	})
 
 	// Mouse.
-	r.fn("CursorPosition", nil, []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) error {
+	r.fn("CursorPosition", "Returns the mouse cursor position in logical pixels of the game screen.", nil, []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) error {
 		rt, err := ebitenRouter(c)
 		if err != nil {
 			return err
@@ -136,7 +136,7 @@ func (r *ebitenReg) input2() {
 		intsResult(c, int(m.X), int(m.Y))
 		return nil
 	})
-	r.fn("Wheel", nil, []goscript.ValueType{tFloat, tFloat}, func(c *goscript.Call) error {
+	r.fn("Wheel", "Returns the mouse wheel movement of this tick, horizontal and vertical.", nil, []goscript.ValueType{tFloat, tFloat}, func(c *goscript.Call) error {
 		rt, err := ebitenRouter(c)
 		if err != nil {
 			return err
@@ -145,8 +145,8 @@ func (r *ebitenReg) input2() {
 		c.Return(goscript.Float(float64(m.WheelX)), goscript.Float(float64(m.WheelY)))
 		return nil
 	})
-	mouse := func(name string, test func(r *input.Router, b input.MouseButton) bool) {
-		r.fn(name, []goscript.ValueType{mouseEnum.ValueType()}, boolResult, func(c *goscript.Call) error {
+	mouse := func(name, doc string, test func(r *input.Router, b input.MouseButton) bool) {
+		r.fn(name, doc, []goscript.ValueType{mouseEnum.ValueType()}, boolResult, func(c *goscript.Call) error {
 			rt, err := ebitenRouter(c)
 			if err != nil {
 				return err
@@ -159,10 +159,10 @@ func (r *ebitenReg) input2() {
 			return nil
 		})
 	}
-	mouse("IsMouseButtonPressed", (*input.Router).MouseDown)
-	mouse("IsMouseButtonJustPressed", (*input.Router).MouseJustPressed)
-	mouse("IsMouseButtonJustReleased", (*input.Router).MouseJustReleased)
-	r.fn("MouseButtonPressDuration", []goscript.ValueType{mouseEnum.ValueType()}, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
+	mouse("IsMouseButtonPressed", "Reports whether the mouse button is down in this tick.", (*input.Router).MouseDown)
+	mouse("IsMouseButtonJustPressed", "Reports whether the mouse button went down in this tick.", (*input.Router).MouseJustPressed)
+	mouse("IsMouseButtonJustReleased", "Reports whether the mouse button went up in this tick.", (*input.Router).MouseJustReleased)
+	r.fn("MouseButtonPressDuration", "Returns for how many ticks the mouse button has been down, 0 while it is up.", []goscript.ValueType{mouseEnum.ValueType()}, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
 		rt, err := ebitenRouter(c)
 		if err != nil {
 			return err
@@ -195,8 +195,8 @@ func (r *ebitenReg) gamepads() {
 	boolResult := []goscript.ValueType{tBool}
 	idParam := []goscript.ValueType{tInt}
 	idButton := []goscript.ValueType{tInt, padEnum.ValueType()}
-	ids := func(name string, test func(rt *input.Router, f *input.Frame, d input.DeviceID) bool) {
-		r.fn(name, []goscript.ValueType{tList}, []goscript.ValueType{tList}, func(c *goscript.Call) error {
+	ids := func(name, doc string, test func(rt *input.Router, f *input.Frame, d input.DeviceID) bool) {
+		r.fn(name, doc, []goscript.ValueType{tList}, []goscript.ValueType{tList}, func(c *goscript.Call) error {
 			rt, err := ebitenRouter(c)
 			if err != nil {
 				return err
@@ -215,11 +215,11 @@ func (r *ebitenReg) gamepads() {
 			return nil
 		})
 	}
-	ids("AppendGamepadIDs", func(*input.Router, *input.Frame, input.DeviceID) bool { return true })
-	ids("AppendJustConnectedGamepadIDs", func(rt *input.Router, _ *input.Frame, d input.DeviceID) bool {
+	ids("AppendGamepadIDs", "Appends the IDs of the connected gamepads to the list and returns it.", func(*input.Router, *input.Frame, input.DeviceID) bool { return true })
+	ids("AppendJustConnectedGamepadIDs", "Appends the IDs of the gamepads connected in this tick to the list and returns it.", func(rt *input.Router, _ *input.Frame, d input.DeviceID) bool {
 		return !rt.PadWasConnected(d)
 	})
-	r.fn("IsGamepadJustDisconnected", idParam, boolResult, func(c *goscript.Call) error {
+	r.fn("IsGamepadJustDisconnected", "Reports whether the gamepad was disconnected in this tick.", idParam, boolResult, func(c *goscript.Call) error {
 		rt, d, err := padCall(c)
 		if err != nil {
 			return err
@@ -227,7 +227,7 @@ func (r *ebitenReg) gamepads() {
 		c.Return(goscript.Bool(rt.PadJustDisconnected(d)))
 		return nil
 	})
-	r.fn("GamepadName", idParam, []goscript.ValueType{tString}, func(c *goscript.Call) error {
+	r.fn("GamepadName", "Returns the name of the gamepad, or \"\" when it is not connected.", idParam, []goscript.ValueType{tString}, func(c *goscript.Call) error {
 		rt, d, err := padCall(c)
 		if err != nil {
 			return err
@@ -239,7 +239,7 @@ func (r *ebitenReg) gamepads() {
 		c.Return(goscript.String(name))
 		return nil
 	})
-	r.fn("IsStandardGamepadLayoutAvailable", idParam, boolResult, func(c *goscript.Call) error {
+	r.fn("IsStandardGamepadLayoutAvailable", "Reports whether the gamepad is connected and has the standard layout, which the StandardGamepad calls need.", idParam, boolResult, func(c *goscript.Call) error {
 		rt, d, err := padCall(c)
 		if err != nil {
 			return err
@@ -247,8 +247,8 @@ func (r *ebitenReg) gamepads() {
 		c.Return(goscript.Bool(rt.PadStandard(d)))
 		return nil
 	})
-	button := func(name string, test func(rt *input.Router, d input.DeviceID, b input.PadButton) bool) {
-		r.fn(name, idButton, boolResult, func(c *goscript.Call) error {
+	button := func(name, doc string, test func(rt *input.Router, d input.DeviceID, b input.PadButton) bool) {
+		r.fn(name, doc, idButton, boolResult, func(c *goscript.Call) error {
 			rt, d, err := padCall(c)
 			if err != nil {
 				return err
@@ -261,10 +261,10 @@ func (r *ebitenReg) gamepads() {
 			return nil
 		})
 	}
-	button("IsStandardGamepadButtonPressed", (*input.Router).PadDown)
-	button("IsStandardGamepadButtonJustPressed", (*input.Router).PadJustPressed)
-	button("IsStandardGamepadButtonJustReleased", (*input.Router).PadJustReleased)
-	r.fn("StandardGamepadButtonPressDuration", idButton, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
+	button("IsStandardGamepadButtonPressed", "Reports whether the button of the gamepad is down in this tick.", (*input.Router).PadDown)
+	button("IsStandardGamepadButtonJustPressed", "Reports whether the button of the gamepad went down in this tick.", (*input.Router).PadJustPressed)
+	button("IsStandardGamepadButtonJustReleased", "Reports whether the button of the gamepad went up in this tick.", (*input.Router).PadJustReleased)
+	r.fn("StandardGamepadButtonPressDuration", "Returns for how many ticks the button of the gamepad has been down, 0 while it is up.", idButton, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
 		rt, d, err := padCall(c)
 		if err != nil {
 			return err
@@ -276,7 +276,7 @@ func (r *ebitenReg) gamepads() {
 		c.Return(goscript.Int(int64(rt.PadTicks(d, input.PadButton(b)))))
 		return nil
 	})
-	r.fn("StandardGamepadButtonValue", idButton, []goscript.ValueType{tFloat}, func(c *goscript.Call) error {
+	r.fn("StandardGamepadButtonValue", "Returns how far the button of the gamepad is pressed, from 0 to 1.", idButton, []goscript.ValueType{tFloat}, func(c *goscript.Call) error {
 		rt, d, err := padCall(c)
 		if err != nil {
 			return err
@@ -288,7 +288,7 @@ func (r *ebitenReg) gamepads() {
 		c.Return(goscript.Float(float64(rt.PadValue(d, input.PadButton(b)))))
 		return nil
 	})
-	r.fn("StandardGamepadAxisValue", []goscript.ValueType{tInt, axisEnum.ValueType()}, []goscript.ValueType{tFloat}, func(c *goscript.Call) error {
+	r.fn("StandardGamepadAxisValue", "Returns the stick axis of the gamepad, from -1 to 1.", []goscript.ValueType{tInt, axisEnum.ValueType()}, []goscript.ValueType{tFloat}, func(c *goscript.Call) error {
 		rt, d, err := padCall(c)
 		if err != nil {
 			return err
@@ -303,7 +303,7 @@ func (r *ebitenReg) gamepads() {
 	// VibrateGamepad takes flat arguments, not Ebiten's options struct, which
 	// would allocate. It goes straight to the device: the profile's
 	// Vibration setting does not scale it (actions' rumble does).
-	r.fn("VibrateGamepad", []goscript.ValueType{tInt, tFloat, tFloat, tFloat}, nil, func(c *goscript.Call) error {
+	r.fn("VibrateGamepad", "Vibrates the gamepad with a strong and a weak motor magnitude, from 0 to 1, for the given seconds.", []goscript.ValueType{tInt, tFloat, tFloat, tFloat}, nil, func(c *goscript.Call) error {
 		rt, d, err := padCall(c)
 		if err != nil {
 			return err
@@ -333,8 +333,8 @@ func padCall(c *goscript.Call) (*input.Router, input.DeviceID, error) {
 
 func (r *ebitenReg) touches() {
 	idParam := []goscript.ValueType{tInt}
-	touchIDs := func(name string, from func(f *input.Frame) []input.TouchFrame, test func(rt *input.Router, id int32) bool) {
-		r.fn(name, []goscript.ValueType{tList}, []goscript.ValueType{tList}, func(c *goscript.Call) error {
+	touchIDs := func(name, doc string, from func(f *input.Frame) []input.TouchFrame, test func(rt *input.Router, id int32) bool) {
+		r.fn(name, doc, []goscript.ValueType{tList}, []goscript.ValueType{tList}, func(c *goscript.Call) error {
 			rt, err := ebitenRouter(c)
 			if err != nil {
 				return err
@@ -353,11 +353,11 @@ func (r *ebitenReg) touches() {
 		})
 	}
 	active := func(f *input.Frame) []input.TouchFrame { return f.Touches[:f.NTouches] }
-	touchIDs("AppendTouchIDs", active, func(*input.Router, int32) bool { return true })
-	touchIDs("AppendJustPressedTouchIDs", active, func(rt *input.Router, id int32) bool { return !rt.TouchWasActive(id) })
+	touchIDs("AppendTouchIDs", "Appends the IDs of the active touches to the list and returns it.", active, func(*input.Router, int32) bool { return true })
+	touchIDs("AppendJustPressedTouchIDs", "Appends the IDs of the touches that started in this tick to the list and returns it.", active, func(rt *input.Router, id int32) bool { return !rt.TouchWasActive(id) })
 	// A released touch is no longer in this tick's frame, so its id comes
 	// from the previous one.
-	r.fn("AppendJustReleasedTouchIDs", []goscript.ValueType{tList}, []goscript.ValueType{tList}, func(c *goscript.Call) error {
+	r.fn("AppendJustReleasedTouchIDs", "Appends the IDs of the touches that ended in this tick to the list and returns it.", []goscript.ValueType{tList}, []goscript.ValueType{tList}, func(c *goscript.Call) error {
 		rt, err := ebitenRouter(c)
 		if err != nil {
 			return err
@@ -375,7 +375,7 @@ func (r *ebitenReg) touches() {
 		c.Return(l.Value())
 		return nil
 	})
-	r.fn("IsTouchJustReleased", idParam, []goscript.ValueType{tBool}, func(c *goscript.Call) error {
+	r.fn("IsTouchJustReleased", "Reports whether the touch ended in this tick.", idParam, []goscript.ValueType{tBool}, func(c *goscript.Call) error {
 		rt, id, err := touchCall(c)
 		if err != nil {
 			return err
@@ -383,7 +383,7 @@ func (r *ebitenReg) touches() {
 		c.Return(goscript.Bool(rt.TouchJustReleased(id)))
 		return nil
 	})
-	r.fn("TouchPosition", idParam, []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) error {
+	r.fn("TouchPosition", "Returns the position of the touch in logical pixels of the game screen.", idParam, []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) error {
 		rt, id, err := touchCall(c)
 		if err != nil {
 			return err
@@ -392,7 +392,7 @@ func (r *ebitenReg) touches() {
 		intsResult(c, int(x), int(y))
 		return nil
 	})
-	r.fn("TouchPressDuration", idParam, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
+	r.fn("TouchPressDuration", "Returns for how many ticks the touch has been active, 0 when it is not.", idParam, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
 		rt, id, err := touchCall(c)
 		if err != nil {
 			return err

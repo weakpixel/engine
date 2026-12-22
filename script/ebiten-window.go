@@ -87,6 +87,7 @@ func (op WindowOp) Apply(w game.Window) {
 // arguments make the op.
 type windowSetter struct {
 	name   string
+	doc    string // for tools, see [EbitenSymbols]
 	params []goscript.ValueType
 	make   func(c *goscript.Call) (WindowOp, error)
 }
@@ -125,28 +126,28 @@ func intsOp(kind WindowOpKind, n int) func(c *goscript.Call) (WindowOp, error) {
 
 // windowSetters are the setters game.gs's main and running scripts share.
 var windowSetters = []windowSetter{
-	{"SetWindowTitle", []goscript.ValueType{tString}, func(c *goscript.Call) (WindowOp, error) {
+	{"SetWindowTitle", "Sets the title of the window.", []goscript.ValueType{tString}, func(c *goscript.Call) (WindowOp, error) {
 		s, err := c.String(0)
 		return WindowOp{Kind: WindowTitle, S: s}, err
 	}},
-	{"SetWindowSize", []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) (WindowOp, error) {
+	{"SetWindowSize", "Sets the size of the window in device-independent pixels; both must be positive.", []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) (WindowOp, error) {
 		op, err := intsOp(WindowSize, 2)(c)
 		if err == nil && (op.N[0] <= 0 || op.N[1] <= 0) {
 			err = fmt.Errorf("size %dx%d: want a positive size", op.N[0], op.N[1])
 		}
 		return op, err
 	}},
-	{"SetWindowPosition", []goscript.ValueType{tInt, tInt}, intsOp(WindowPosition, 2)},
-	{"SetWindowSizeLimits", []goscript.ValueType{tInt, tInt, tInt, tInt}, intsOp(WindowSizeLimits, 4)},
-	{"SetWindowResizingMode", []goscript.ValueType{resizingEnum.ValueType()}, enumOp(WindowResizing, resizingEnum)},
-	{"SetWindowDecorated", []goscript.ValueType{tBool}, boolOp(WindowDecorated)},
-	{"SetWindowFloating", []goscript.ValueType{tBool}, boolOp(WindowFloating)},
-	{"SetFullscreen", []goscript.ValueType{tBool}, boolOp(WindowFullscreen)},
-	{"SetWindowClosingHandled", []goscript.ValueType{tBool}, boolOp(WindowClosingHandled)},
-	{"SetCursorMode", []goscript.ValueType{cursorEnum.ValueType()}, enumOp(WindowCursorMode, cursorEnum)},
-	{"SetCursorShape", []goscript.ValueType{shapeEnum.ValueType()}, enumOp(WindowCursorShape, shapeEnum)},
-	{"SetVsyncEnabled", []goscript.ValueType{tBool}, boolOp(WindowVsync)},
-	{"SetRunnableOnUnfocused", []goscript.ValueType{tBool}, boolOp(WindowRunUnfocused)},
+	{"SetWindowPosition", "Moves the window to x, y on the screen in device-independent pixels.", []goscript.ValueType{tInt, tInt}, intsOp(WindowPosition, 2)},
+	{"SetWindowSizeLimits", "Sets the minimum and maximum width and height of the window; -1 means no limit.", []goscript.ValueType{tInt, tInt, tInt, tInt}, intsOp(WindowSizeLimits, 4)},
+	{"SetWindowResizingMode", "Sets whether the player can resize the window: WindowResizingModeDisabled, WindowResizingModeOnlyFullscreenEnabled or WindowResizingModeEnabled.", []goscript.ValueType{resizingEnum.ValueType()}, enumOp(WindowResizing, resizingEnum)},
+	{"SetWindowDecorated", "Shows or hides the window frame and title bar.", []goscript.ValueType{tBool}, boolOp(WindowDecorated)},
+	{"SetWindowFloating", "Keeps the window on top of other windows, or not.", []goscript.ValueType{tBool}, boolOp(WindowFloating)},
+	{"SetFullscreen", "Switches fullscreen on or off. Browsers allow it only after a user gesture.", []goscript.ValueType{tBool}, boolOp(WindowFullscreen)},
+	{"SetWindowClosingHandled", "With true, closing the window does not end the game: IsWindowBeingClosed reports it, so the game can ask to save first.", []goscript.ValueType{tBool}, boolOp(WindowClosingHandled)},
+	{"SetCursorMode", "Shows, hides or captures the mouse cursor: CursorModeVisible, CursorModeHidden or CursorModeCaptured.", []goscript.ValueType{cursorEnum.ValueType()}, enumOp(WindowCursorMode, cursorEnum)},
+	{"SetCursorShape", "Sets the shape of the mouse cursor, such as CursorShapePointer.", []goscript.ValueType{shapeEnum.ValueType()}, enumOp(WindowCursorShape, shapeEnum)},
+	{"SetVsyncEnabled", "Turns vertical sync on or off.", []goscript.ValueType{tBool}, boolOp(WindowVsync)},
+	{"SetRunnableOnUnfocused", "Sets whether the game keeps running while its window does not have the focus.", []goscript.ValueType{tBool}, boolOp(WindowRunUnfocused)},
 }
 
 // AddEbitenSetup registers what game.gs's main and a running script share:
@@ -154,9 +155,15 @@ var windowSetters = []windowSetter{
 // makes a [WindowOp] and hands it to sink: the running game applies it at
 // once, game.gs's main records it (see package scriptgame).
 func AddEbitenSetup(env *goscript.Env, sink func(c *goscript.Call, op WindowOp) error) {
-	addEbitenConsts(env)
+	addEbitenSetup(env, sink, nil)
+}
+
+// addEbitenSetup is [AddEbitenSetup] that also collects what it registers
+// into syms (nil collects nothing).
+func addEbitenSetup(env *goscript.Env, sink func(c *goscript.Call, op WindowOp) error, syms *ebitenSymbols) {
+	addEbitenConsts(env, syms)
 	for _, s := range windowSetters {
-		ebitenFunc(env, s.name, s.params, nil, func(c *goscript.Call) error {
+		ebitenFunc(env, syms, s.name, s.doc, s.params, nil, func(c *goscript.Call) error {
 			op, err := s.make(c)
 			if err != nil {
 				return err
@@ -172,9 +179,13 @@ func AddEbitenSetup(env *goscript.Env, sink func(c *goscript.Call, op WindowOp) 
 // not with "undefined".
 func EbitenRuntimeFuncs() []string {
 	ebitenNamesOnce.Do(func() {
-		reg := &ebitenReg{env: goscript.NewEnv(), names: &ebitenNames}
+		syms := &ebitenSymbols{}
+		reg := &ebitenReg{env: goscript.NewEnv(), syms: syms}
 		reg.window()
 		reg.input()
+		for _, s := range syms.list {
+			ebitenNames = append(ebitenNames, s.Name[len("ebiten."):])
+		}
 	})
 	return ebitenNames
 }
@@ -184,19 +195,17 @@ var (
 	ebitenNames     []string
 )
 
-// ebitenReg registers the calls that need a running game on env. With names
-// set it also collects what it registers, for [EbitenRuntimeFuncs].
+// ebitenReg registers the calls that need a running game on env. With syms
+// set it also collects what it registers, for [EbitenRuntimeFuncs] and
+// [EbitenSymbols].
 type ebitenReg struct {
-	env   *goscript.Env
-	names *[]string
+	env  *goscript.Env
+	syms *ebitenSymbols
 }
 
-// fn registers a call that needs the running game.
-func (r *ebitenReg) fn(name string, params, results []goscript.ValueType, fn func(c *goscript.Call) error) {
-	ebitenFunc(r.env, name, params, results, fn)
-	if r.names != nil {
-		*r.names = append(*r.names, name)
-	}
+// fn registers a call that needs the running game, with its doc for tools.
+func (r *ebitenReg) fn(name, doc string, params, results []goscript.ValueType, fn func(c *goscript.Call) error) {
+	ebitenFunc(r.env, r.syms, name, doc, params, results, fn)
 }
 
 // monitorType is ebiten.MonitorType: ebiten.Monitor() returns it and its
@@ -251,8 +260,8 @@ func (r *ebitenReg) window() {
 		}
 		return e.Window(), nil
 	}
-	getBool := func(name string, read func(w game.Window) bool) {
-		r.fn(name, nil, []goscript.ValueType{tBool}, func(c *goscript.Call) error {
+	getBool := func(name, doc string, read func(w game.Window) bool) {
+		r.fn(name, doc, nil, []goscript.ValueType{tBool}, func(c *goscript.Call) error {
 			w, err := win(c)
 			if err != nil {
 				return err
@@ -261,16 +270,16 @@ func (r *ebitenReg) window() {
 			return nil
 		})
 	}
-	getBool("IsWindowDecorated", game.Window.Decorated)
-	getBool("IsWindowFloating", game.Window.Floating)
-	getBool("IsWindowMaximized", game.Window.Maximized)
-	getBool("IsWindowMinimized", game.Window.Minimized)
-	getBool("IsFullscreen", game.Window.Fullscreen)
-	getBool("IsWindowBeingClosed", game.Window.BeingClosed)
-	getBool("IsVsyncEnabled", game.Window.Vsync)
-	getBool("IsRunnableOnUnfocused", game.Window.RunnableOnUnfocused)
+	getBool("IsWindowDecorated", "Reports whether the window has its frame and title bar.", game.Window.Decorated)
+	getBool("IsWindowFloating", "Reports whether the window stays on top of other windows.", game.Window.Floating)
+	getBool("IsWindowMaximized", "Reports whether the window is maximized.", game.Window.Maximized)
+	getBool("IsWindowMinimized", "Reports whether the window is minimized.", game.Window.Minimized)
+	getBool("IsFullscreen", "Reports whether the game is fullscreen.", game.Window.Fullscreen)
+	getBool("IsWindowBeingClosed", "Reports whether the player is closing the window, after SetWindowClosingHandled(true).", game.Window.BeingClosed)
+	getBool("IsVsyncEnabled", "Reports whether vertical sync is on.", game.Window.Vsync)
+	getBool("IsRunnableOnUnfocused", "Reports whether the game keeps running while its window does not have the focus.", game.Window.RunnableOnUnfocused)
 
-	r.fn("WindowSize", nil, []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) error {
+	r.fn("WindowSize", "Returns the width and height of the window in device-independent pixels.", nil, []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) error {
 		w, err := win(c)
 		if err != nil {
 			return err
@@ -279,7 +288,7 @@ func (r *ebitenReg) window() {
 		intsResult(c, x, y)
 		return nil
 	})
-	r.fn("WindowPosition", nil, []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) error {
+	r.fn("WindowPosition", "Returns the position of the window on the screen in device-independent pixels.", nil, []goscript.ValueType{tInt, tInt}, func(c *goscript.Call) error {
 		w, err := win(c)
 		if err != nil {
 			return err
@@ -288,7 +297,7 @@ func (r *ebitenReg) window() {
 		intsResult(c, x, y)
 		return nil
 	})
-	r.fn("WindowSizeLimits", nil, []goscript.ValueType{tInt, tInt, tInt, tInt}, func(c *goscript.Call) error {
+	r.fn("WindowSizeLimits", "Returns the minimum width and height and the maximum width and height of the window; -1 means no limit.", nil, []goscript.ValueType{tInt, tInt, tInt, tInt}, func(c *goscript.Call) error {
 		w, err := win(c)
 		if err != nil {
 			return err
@@ -297,7 +306,7 @@ func (r *ebitenReg) window() {
 		intsResult(c, a, b, cc, d)
 		return nil
 	})
-	r.fn("CursorMode", nil, []goscript.ValueType{cursorEnum.ValueType()}, func(c *goscript.Call) error {
+	r.fn("CursorMode", "Returns how the mouse cursor shows.", nil, []goscript.ValueType{cursorEnum.ValueType()}, func(c *goscript.Call) error {
 		w, err := win(c)
 		if err != nil {
 			return err
@@ -305,7 +314,7 @@ func (r *ebitenReg) window() {
 		c.Return(cursorEnum.t.Make(uint64(w.CursorMode())))
 		return nil
 	})
-	r.fn("CursorShape", nil, []goscript.ValueType{shapeEnum.ValueType()}, func(c *goscript.Call) error {
+	r.fn("CursorShape", "Returns the shape of the mouse cursor.", nil, []goscript.ValueType{shapeEnum.ValueType()}, func(c *goscript.Call) error {
 		w, err := win(c)
 		if err != nil {
 			return err
@@ -313,13 +322,13 @@ func (r *ebitenReg) window() {
 		c.Return(shapeEnum.t.Make(uint64(w.CursorShape())))
 		return nil
 	})
-	r.fn("Monitor", nil, []goscript.ValueType{goscript.HostValueType(monitorType)}, func(c *goscript.Call) error {
+	r.fn("Monitor", "Returns the monitor the window is on, with Name(), Size() and DeviceScaleFactor().", nil, []goscript.ValueType{goscript.HostValueType(monitorType)}, func(c *goscript.Call) error {
 		c.Return(monitorType.Make(0))
 		return nil
 	})
 
-	action := func(name string, do func(w game.Window)) {
-		r.fn(name, nil, nil, func(c *goscript.Call) error {
+	action := func(name, doc string, do func(w game.Window)) {
+		r.fn(name, doc, nil, nil, func(c *goscript.Call) error {
 			w, err := win(c)
 			if err != nil {
 				return err
@@ -328,12 +337,12 @@ func (r *ebitenReg) window() {
 			return nil
 		})
 	}
-	action("MaximizeWindow", game.Window.Maximize)
-	action("MinimizeWindow", game.Window.Minimize)
-	action("RestoreWindow", game.Window.Restore)
-	action("RequestAttention", game.Window.RequestAttention)
+	action("MaximizeWindow", "Maximizes the window.", game.Window.Maximize)
+	action("MinimizeWindow", "Minimizes the window.", game.Window.Minimize)
+	action("RestoreWindow", "Restores a maximized or minimized window to its normal size.", game.Window.Restore)
+	action("RequestAttention", "Asks the system to draw the player's attention to the window, such as a bouncing icon.", game.Window.RequestAttention)
 
-	r.fn("ActualFPS", nil, []goscript.ValueType{tFloat}, func(c *goscript.Call) error {
+	r.fn("ActualFPS", "Returns the measured frames per second.", nil, []goscript.ValueType{tFloat}, func(c *goscript.Call) error {
 		w, err := win(c)
 		if err != nil {
 			return err
@@ -341,7 +350,7 @@ func (r *ebitenReg) window() {
 		c.Return(goscript.Float(w.ActualFPS()))
 		return nil
 	})
-	r.fn("ActualTPS", nil, []goscript.ValueType{tFloat}, func(c *goscript.Call) error {
+	r.fn("ActualTPS", "Returns the measured ticks per second.", nil, []goscript.ValueType{tFloat}, func(c *goscript.Call) error {
 		w, err := win(c)
 		if err != nil {
 			return err
@@ -349,7 +358,7 @@ func (r *ebitenReg) window() {
 		c.Return(goscript.Float(w.ActualTPS()))
 		return nil
 	})
-	r.fn("TPS", nil, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
+	r.fn("TPS", "Returns the ticks per second the game runs at.", nil, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
 		r, err := ebitenRouter(c)
 		if err != nil {
 			return err
@@ -357,7 +366,7 @@ func (r *ebitenReg) window() {
 		c.Return(goscript.Int(int64(r.TPS())))
 		return nil
 	})
-	r.fn("Tick", nil, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
+	r.fn("Tick", "Returns the number of the current engine tick; it counts the same in replays.", nil, []goscript.ValueType{tInt}, func(c *goscript.Call) error {
 		e, err := ebitenEngine(c)
 		if err != nil {
 			return err
@@ -368,7 +377,7 @@ func (r *ebitenReg) window() {
 	// Quit is the one call Ebiten lacks: Ebiten ends a game by returning
 	// ebiten.Termination from Update. Inside an editor the game cannot end
 	// the process, so it does nothing there.
-	r.fn("Quit", nil, nil, func(c *goscript.Call) error {
+	r.fn("Quit", "Ends the game after this tick. It does nothing inside an editor.", nil, nil, func(c *goscript.Call) error {
 		e, err := ebitenEngine(c)
 		if err != nil {
 			return err
