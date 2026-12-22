@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.0.18](https://github.com/weakpixel/engine/compare/v0.0.17...v0.0.18) (2026-12-22)
+
+
+### Features
+
+* add missing fields to the camera settings ([1f34a00](https://github.com/weakpixel/engine/commit/1f34a009eaa520848f4e680c14567f039f66e84a))
+* helper package for external editors to read atlas file types ([b8c2488](https://github.com/weakpixel/engine/commit/b8c2488e60a713ccb1a130e38189a7faa176f315))
+* Particles, allow to overwrite all emitters ([8de36b7](https://github.com/weakpixel/engine/commit/8de36b77abff69bd6d505ff1f1b264fbb018ef43))
+* Resizing of Panels/NineSlices in Editor ([bcb74da](https://github.com/weakpixel/engine/commit/bcb74da91e7a9354db6076dd393ca3ccc0277ad5))
+
+
+### Bug Fixes
+
+* world camera settings are not always applied ([4a0dae4](https://github.com/weakpixel/engine/commit/4a0dae44f5a559062bfc44b12ffdd980ec1b6c4b))
+
 ## [0.0.17](https://github.com/weakpixel/engine/compare/v0.0.16...v0.0.17) (2026-12-22)
 
 
