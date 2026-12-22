@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.16](https://github.com/weakpixel/engine/compare/v0.0.15...v0.0.16) (2026-12-22)
+
+
+### Features
+
+* improve room navigation in world editor ([7706cc8](https://github.com/weakpixel/engine/commit/7706cc815f1877af410257fcc2368a37457a808e))
+* one table of supported file kinds ([#107](https://github.com/weakpixel/engine/issues/107)) ([649fa36](https://github.com/weakpixel/engine/commit/649fa36da57f79d4bdcb4eed37d3cd587cbd988f))
+
 ## [0.0.15](https://github.com/weakpixel/engine/compare/v0.0.14...v0.0.15) (2026-12-22)
 
 
