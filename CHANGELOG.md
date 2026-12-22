@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.0.17](https://github.com/weakpixel/engine/compare/v0.0.16...v0.0.17) (2026-12-22)
+
+
+### Features
+
+* Add camera functionality to world and room management ([#98](https://github.com/weakpixel/engine/issues/98)) ([187de01](https://github.com/weakpixel/engine/commit/187de014dd8cf1a59ea422a10db9bbdd03df3c67))
+* audio preview ([47c233d](https://github.com/weakpixel/engine/commit/47c233d170fe2631abc58605ee0965e473837f00))
+* Define actions in keybinding json ([#100](https://github.com/weakpixel/engine/issues/100)) ([fbf746e](https://github.com/weakpixel/engine/commit/fbf746ea6c77fd8f000096c9392617a57e4ad8a0))
+* **editor/bridge:** capabilities in the level editor's ready ([#79](https://github.com/weakpixel/engine/issues/79)) ([1883171](https://github.com/weakpixel/engine/commit/1883171607e9ee2c7af90f72f90916ad9b587bc8))
+* **editor:** capabilities for the map and world previews, fx presets, restart, save as and document.open ([#77](https://github.com/weakpixel/engine/issues/77)) ([1883171](https://github.com/weakpixel/engine/commit/1883171607e9ee2c7af90f72f90916ad9b587bc8))
+* **editor:** implement prefab cycle detection and validation in the editor ([e594710](https://github.com/weakpixel/engine/commit/e5947102e15426b22676f58e0f75643de0258281))
+* **editor:** semantic tool controls with set, invoke and capabilities ([#76](https://github.com/weakpixel/engine/issues/76)) ([1883171](https://github.com/weakpixel/engine/commit/1883171607e9ee2c7af90f72f90916ad9b587bc8))
+* **goscript:** collections and fuller goscript API documentation ([#74](https://github.com/weakpixel/engine/issues/74)) ([1883171](https://github.com/weakpixel/engine/commit/1883171607e9ee2c7af90f72f90916ad9b587bc8))
+* **goscript:** dot access for dicts and maybe chains ([#83](https://github.com/weakpixel/engine/issues/83)) ([2004a7d](https://github.com/weakpixel/engine/commit/2004a7d1f465b89d59f49aa1d4d4fadaa34d5608))
+* **goscript:** gradual static typing ([#82](https://github.com/weakpixel/engine/issues/82)) ([015c3b6](https://github.com/weakpixel/engine/commit/015c3b6849510e0899fa5088c242bb7eb4e3da94))
+* Implement Snap Mode Functionality in Editor ([cb44d1f](https://github.com/weakpixel/engine/commit/cb44d1fc48a8f133cfd087a4640e6e144122871d))
+* improve room navigation in world editor ([7706cc8](https://github.com/weakpixel/engine/commit/7706cc815f1877af410257fcc2368a37457a808e))
+* Improve world editor ([53f60fd](https://github.com/weakpixel/engine/commit/53f60fdd573d1e46480c02b1426f07481c1f74d9))
+* Improve world editor ([#96](https://github.com/weakpixel/engine/issues/96)) ([53f60fd](https://github.com/weakpixel/engine/commit/53f60fdd573d1e46480c02b1426f07481c1f74d9))
+* **library:** open editor pages without listing whole packages ([#104](https://github.com/weakpixel/engine/issues/104)) ([a56dfd4](https://github.com/weakpixel/engine/commit/a56dfd40046726647e05cf131df383ccc846c0f1))
+* one table of supported file kinds ([#107](https://github.com/weakpixel/engine/issues/107)) ([649fa36](https://github.com/weakpixel/engine/commit/649fa36da57f79d4bdcb4eed37d3cd587cbd988f))
+* **release:** editor files in releases and game.gs in the browser editor ([#78](https://github.com/weakpixel/engine/issues/78)) ([1883171](https://github.com/weakpixel/engine/commit/1883171607e9ee2c7af90f72f90916ad9b587bc8))
+* **script:** Ebiten window, cursor and raw input calls for scripts ([#87](https://github.com/weakpixel/engine/issues/87)) ([2b0bf27](https://github.com/weakpixel/engine/commit/2b0bf27b4bb8f6903ba3cb049d15504f26dc5b21))
+* **scriptgame:** engine setup calls in game.gs ([#85](https://github.com/weakpixel/engine/issues/85)) ([877c095](https://github.com/weakpixel/engine/commit/877c0951821f3b7632a98c8faec7b41d14aac687))
+* sniff file format for .json and .xml files ([768ae6b](https://github.com/weakpixel/engine/commit/768ae6b7b3a7535905cf9a9ab59eaecd8396e46e))
+* support .tsx tiles format ([865c990](https://github.com/weakpixel/engine/commit/865c9902feebd56efe45d15230e0639ed1bc3a21))
+* support for Starling/ShoeBox TextureAtlas ([507bfc2](https://github.com/weakpixel/engine/commit/507bfc2ce7f3f4575bcffa0c16e309cb02b17715))
+* Weakpixel World format ([#90](https://github.com/weakpixel/engine/issues/90)) ([2d80e20](https://github.com/weakpixel/engine/commit/2d80e20b7f5db33ea4374adb8d9ec731c025f08d))
+* **worldmap:** layers are defined once on the world ([#94](https://github.com/weakpixel/engine/issues/94)) ([ecefa42](https://github.com/weakpixel/engine/commit/ecefa4223e53f5479df56b04837fca6ccce702ca))
+* **worldmap:** room, map layer and tileset edits for hosts ([#92](https://github.com/weakpixel/engine/issues/92)) ([9d04526](https://github.com/weakpixel/engine/commit/9d04526143bf2a302d52b4f179ab501eddddb29a))
+
+
+### Bug Fixes
+
+* allow to load worlds with missing tilesets ([59dcf8f](https://github.com/weakpixel/engine/commit/59dcf8fef1a58ac93eca6fa9e2745c573566ba99))
+* asset loading performance improvements ([6ea7902](https://github.com/weakpixel/engine/commit/6ea7902be71f4eca831b71b646a393b38378dbfa))
+* attach objects created in a prefab stage to the root ([#53](https://github.com/weakpixel/engine/issues/53)) ([83f5a5a](https://github.com/weakpixel/engine/commit/83f5a5ab6d5dd1fe2a4edc505145abc69f120858))
+* **editor:** implement parent link validation for documents ([eaf9164](https://github.com/weakpixel/engine/commit/eaf9164f16cad0b41360caf6c6937233a5359ff8))
+* **editor:** implement root handling for prefab stages and update related documentation ([0da99b2](https://github.com/weakpixel/engine/commit/0da99b279de78cbc49bd9fd9651db223c77f57f2))
+* on demand loading of assets to be able to work with big projects ([be215d0](https://github.com/weakpixel/engine/commit/be215d0c4a792ba2575de69d92527b5eb2e030df))
+* prefab editor links every engine component package ([#50](https://github.com/weakpixel/engine/issues/50)) ([3fc5f39](https://github.com/weakpixel/engine/commit/3fc5f39b42954f561bc0dace79f50e99364969cf))
+* read ungrouped GOD files as data only in the prefab stage ([#58](https://github.com/weakpixel/engine/issues/58)) ([8337a9e](https://github.com/weakpixel/engine/commit/8337a9e4b79c7f5dd316925795b3513133ad9ba3))
+* send only the thumbnails the emitter rows use ([#55](https://github.com/weakpixel/engine/issues/55)) ([eb395a8](https://github.com/weakpixel/engine/commit/eb395a8737d5e9ed70b620db122da0cff26db52f))
+* skip bindings files in the library without actions ([#52](https://github.com/weakpixel/engine/issues/52)) ([6177f4c](https://github.com/weakpixel/engine/commit/6177f4cf6b9bac860019836833c87e0c226868e8))
+* the prefab stage fills the window without letterbox bars ([#29](https://github.com/weakpixel/engine/issues/29)) ([4119771](https://github.com/weakpixel/engine/commit/41197713f928a2678ab4dccf05d1b0901e7bd393))
+* zoom to fit when prefab is opened ([5064304](https://github.com/weakpixel/engine/commit/50643049ef9c55ffaa4ac46ae4957403dfc9eb60))
+
 ## [0.0.16](https://github.com/weakpixel/engine/compare/v0.0.15...v0.0.16) (2026-12-22)
 
 
