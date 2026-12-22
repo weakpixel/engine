@@ -7,6 +7,8 @@ import (
 	"path"
 	"sync"
 	"time"
+
+	"github.com/weakpixel/engine/asset/library"
 )
 
 // OverlayFS is an asset filesystem that serves a few in-memory files over a
@@ -62,6 +64,10 @@ func (o *OverlayFS) Stat(name string) (fs.FileInfo, error) {
 	}
 	return fs.Stat(o.base, name)
 }
+
+// ListTree tells the base that dir and everything below it is about to be
+// walked, when it can list a tree at once (a page's file system can).
+func (o *OverlayFS) ListTree(dir string) error { return library.ListTree(o.base, dir) }
 
 // Invalidate passes the changed keys on to the base when it keeps a listing
 // of them (a page's file system does): files that appeared or went away

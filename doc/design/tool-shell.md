@@ -80,7 +80,8 @@ A level editor page and a tool page never share a game, so message types may rep
 `GET <assetList>?dir=<key>&depth=1|all` answers `{"dirs": [...], "files": [...]}`: the keys (asset-root-relative, slash-separated, sorted) of the folders and files in the folder `dir` (`.` for the root), its direct children with `depth=1` (the default) or everything below it with `depth=all`.
 Folders named `.*` or `node_modules` are left out with what is below them; files starting with `.` (an `.assetignore`) are listed.
 It answers `404` when `dir` is not a folder and `400` when it is not a valid path.
-The client is `editor/internal/assetlist`: it asks for the root, then a top folder as a whole (`depth=all`) the first time something lists inside it, so walking a package is one request; asking whether one name is a folder lists only its parent.
+The client is `editor/internal/assetlist`: it asks for one folder at a time, when something looks into it, so a page never pays for folders it does not use.
+A walk of a whole tree calls `ListTree` first, which is one `depth=all` request (`library.ListTree` passes it through wrapped file systems).
 `assetsChanged` makes it ask again for the top folders the changed keys are in (`Shell.HostNotifies` tells a tool the host does this, so it need not poll; `AssetsListener` hears the keys).
 `assetlist.Handler` is the reference implementation over an `fs.FS`; a host that reads the disk serves the same answers.
 

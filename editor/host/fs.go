@@ -16,6 +16,8 @@ import (
 type dirLister interface {
 	IsDir(name string) bool
 	ReadDir(name string) ([]fs.DirEntry, error)
+	// ListTree lists dir and everything below it at once, before a walk.
+	ListTree(dir string) error
 	// Invalidate forgets what is known about the changed keys.
 	Invalidate(keys ...string)
 }
@@ -40,6 +42,11 @@ func newLayeredFS(web, own fs.FS, list dirLister) layeredFS {
 // assetlist.FS.Invalidate): created and removed files show on the next
 // listing.
 func (l layeredFS) Invalidate(keys ...string) { l.list.Invalidate(keys...) }
+
+// ListTree lists a folder of the workspace and everything below it in one
+// request, for a caller that is about to walk it (see
+// assetlist.FS.ListTree).
+func (l layeredFS) ListTree(dir string) error { return l.list.ListTree(dir) }
 
 // ownDir reports whether the game's own files have a folder name.
 func (l layeredFS) ownDir(name string) bool {

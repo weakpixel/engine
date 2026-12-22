@@ -109,7 +109,7 @@ func (e *Engine) LoadRoom(worldKey, roomID string, opts tilemap.SpawnOptions) (*
 	var pkg string
 	if lib := e.cfg.Library; lib != nil {
 		if p := library.PackageOf(worldKey); p != "" {
-			if _, ok := lib.Package(p); !ok {
+			if !lib.HasPackage(p) {
 				return nil, fmt.Errorf("game: LoadRoom %q: the library has no package %s", worldKey, p)
 			}
 			pkg = p

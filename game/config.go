@@ -57,6 +57,9 @@ type Config struct {
 	// for a key: boot/ and global/ are held at boot (their files readable,
 	// their script libraries loaded) but none of their entries load, and
 	// [Engine.LoadPackage] holds a package instead of loading its entries.
+	// Without a catalog, holding does not even list a package
+	// ([library.Library.SetOnDemand]), and the script libraries of every
+	// package load at once.
 	// The default (false) preloads boot/ and global/ and gives a game a
 	// known set of loaded assets; an editor or a previewer, which opens
 	// one file of a library of any size, sets it so that starting does not

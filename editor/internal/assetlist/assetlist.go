@@ -5,12 +5,11 @@
 //
 // It lists folders and says whether a name is a folder; it does not read
 // files (the page's httpfs does). A page with a library of fifty thousand
-// files then asks for what it walks: the root first, and a top folder as a
-// whole the first time something is listed inside it, which is one request
-// for a walk of a package. Asking whether a name is a folder (which a file
-// system layered over HTTP does for every file it opens) lists only the
-// name's parent, so opening one file of a large folder never lists the whole
-// folder.
+// files then asks only for the folders it looks into: each is one request,
+// kept until it changes. A walk of a whole tree asks for the tree first
+// ([FS.ListTree]), which is one request too. Asking whether a name is a
+// folder (which a file system layered over HTTP does for every file it opens)
+// lists only the name's parent.
 package assetlist
 
 import (
@@ -19,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
@@ -47,7 +47,7 @@ type FS struct {
 
 	mu      sync.Mutex
 	shallow map[string]*listing // a folder's direct children, by folder ("." for the root)
-	tops    map[string]*listing // a top folder and everything below it, by name
+	trees   map[string]*listing // a folder and everything below it, by folder (ListTree)
 }
 
 // listing is one fetched answer: the folders it covers, by key.
@@ -71,7 +71,7 @@ func New(endpoint string, client *http.Client) (*FS, error) {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return &FS{base: u, client: client, shallow: map[string]*listing{}, tops: map[string]*listing{}}, nil
+	return &FS{base: u, client: client, shallow: map[string]*listing{}, trees: map[string]*listing{}}, nil
 }
 
 // fetch asks the endpoint for the folder dir ("." for the root), its direct
@@ -145,31 +145,53 @@ func (f *FS) shallowListing(dir string) (*listing, error) {
 // rootListing returns the root's direct children.
 func (f *FS) rootListing() (*listing, error) { return f.shallowListing(".") }
 
-// topListing returns everything below the top folder, fetching it once.
-func (f *FS) topListing(top string) (*listing, error) {
+// ListTree fetches the folder dir ("." for the root) and everything below it
+// in one request, for a caller that is about to walk it: until something in
+// it changes, listing a folder of the tree asks nothing more. It fails with
+// fs.ErrNotExist for a name that is no folder.
+func (f *FS) ListTree(dir string) error {
+	if !fs.ValidPath(dir) {
+		return &fs.PathError{Op: "readdir", Path: dir, Err: fs.ErrInvalid}
+	}
+	if f.coveringTree(dir) != nil {
+		return nil
+	}
 	f.mu.Lock()
-	l := f.tops[top]
+	l := f.trees[dir]
 	if l == nil {
 		l = &listing{}
-		f.tops[top] = l
+		f.trees[dir] = l
 	}
 	f.mu.Unlock()
 	l.once.Do(func() {
 		var r *Response
-		if r, l.err = f.fetch(top, true); l.err == nil {
-			l.folders = buildTree(top, r)
+		if r, l.err = f.fetch(dir, true); l.err == nil {
+			l.folders = buildTree(dir, r)
 			l.ready.Store(true)
 		}
 	})
 	if l.err != nil {
 		f.forget(func() {
-			if f.tops[top] == l {
-				delete(f.tops, top)
+			if f.trees[dir] == l {
+				delete(f.trees, dir)
 			}
 		})
-		return nil, l.err
 	}
-	return l, nil
+	return l.err
+}
+
+// coveringTree returns a fetched tree that name is in, or nil.
+func (f *FS) coveringTree(name string) *listing {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for dir := name; ; dir = path.Dir(dir) {
+		if l := f.trees[dir]; l != nil && l.ready.Load() {
+			return l
+		}
+		if dir == "." {
+			return nil
+		}
+	}
 }
 
 // forget runs fn under the lock: a failed fetch is not remembered, so the
@@ -194,7 +216,7 @@ func buildFolder(dir string, r *Response) *folder {
 	return fd
 }
 
-// buildTree makes the folders of a depth=all answer for the top folder.
+// buildTree makes the folders of a depth=all answer for the folder top.
 func buildTree(top string, r *Response) map[string]*folder {
 	m := map[string]*folder{top: {}}
 	get := func(key string) *folder {
@@ -207,10 +229,8 @@ func buildTree(top string, r *Response) map[string]*folder {
 	}
 	for _, d := range r.Dirs {
 		get(d)
-		if parent := path.Dir(d); parent != "." {
-			fd := get(parent)
-			fd.dirs = append(fd.dirs, path.Base(d))
-		}
+		parent := get(path.Dir(d))
+		parent.dirs = append(parent.dirs, path.Base(d))
 	}
 	for _, name := range r.Files {
 		fd := get(path.Dir(name))
@@ -223,42 +243,47 @@ func buildTree(top string, r *Response) map[string]*folder {
 	return m
 }
 
-// lookup returns the folder name, or fs.ErrNotExist.
+// lookup returns the folder name, or fs.ErrNotExist. It asks only for
+// folders that its parent lists, so a missing folder costs no request of its
+// own.
 func (f *FS) lookup(op, name string) (*folder, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
 	}
-	root, err := f.rootListing()
+	if tree := f.coveringTree(name); tree != nil {
+		if fd := tree.folders[name]; fd != nil {
+			return fd, nil
+		}
+		return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
+	}
+	if name != "." {
+		parent, err := f.lookup(op, path.Dir(name))
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(parent.dirs, path.Base(name)) {
+			return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
+		}
+	}
+	l, err := f.shallowListing(name)
 	if err != nil {
 		return nil, err
 	}
-	if name == "." {
-		return root.folders["."], nil
-	}
-	top, _, _ := strings.Cut(name, "/")
-	if !slices.Contains(root.folders["."].dirs, top) {
-		return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
-	}
-	tl, err := f.topListing(top)
-	if err != nil {
-		return nil, err
-	}
-	fd := tl.folders[name]
-	if fd == nil {
-		return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
-	}
-	return fd, nil
+	return l.folders[name], nil
 }
 
 // IsDir reports whether name is a listed folder. It lists as little as it
-// can: the root, and the parent of name unless the name's top folder is
-// listed as a whole already. A failed request counts as no.
+// can: the root, and the parent of name unless a fetched tree covers name.
+// A failed request counts as no.
 func (f *FS) IsDir(name string) bool {
 	if !fs.ValidPath(name) {
 		return false
 	}
 	if name == "." {
 		return true
+	}
+	if tree := f.coveringTree(name); tree != nil {
+		return tree.folders[name] != nil
 	}
 	root, err := f.rootListing()
 	if err != nil {
@@ -270,12 +295,6 @@ func (f *FS) IsDir(name string) bool {
 	}
 	if !nested {
 		return true
-	}
-	f.mu.Lock()
-	tl := f.tops[top]
-	f.mu.Unlock()
-	if tl != nil && tl.ready.Load() {
-		return tl.folders[name] != nil
 	}
 	parent, err := f.shallowListing(path.Dir(name))
 	if err != nil {
@@ -312,7 +331,7 @@ func (f *FS) Stat(name string) (fs.FileInfo, error) {
 	if name != "." && fs.ValidPath(name) {
 		parent := path.Dir(name)
 		if f.IsDir(parent) {
-			if l, err := f.shallowListing(parent); err == nil && slices.Contains(l.folders[parent].files, path.Base(name)) {
+			if fd, err := f.lookup("stat", parent); err == nil && slices.Contains(fd.files, path.Base(name)) {
 				return entry{name: path.Base(name)}, nil
 			}
 		}
@@ -331,7 +350,8 @@ func (f *FS) Open(name string) (fs.File, error) {
 
 // Invalidate forgets what the listing knows about the keys that changed
 // (created, removed or renamed files and folders, or a folder whose content
-// changed): the next look into their top folders asks the endpoint again.
+// changed): the next look into their top folders asks the endpoint again. A
+// tree of the whole root is forgotten by any change.
 // A change at the root, or a new top folder, also forgets the root's
 // listing.
 func (f *FS) Invalidate(keys ...string) {
@@ -340,16 +360,14 @@ func (f *FS) Invalidate(keys ...string) {
 	for _, k := range keys {
 		k = path.Clean(strings.TrimPrefix(k, "/"))
 		if k == "." {
-			f.shallow, f.tops = map[string]*listing{}, map[string]*listing{}
+			f.shallow, f.trees = map[string]*listing{}, map[string]*listing{}
 			continue
 		}
 		top, _, nested := strings.Cut(k, "/")
-		delete(f.tops, top)
-		for dir := range f.shallow {
-			if dir == top || strings.HasPrefix(dir, top+"/") {
-				delete(f.shallow, dir)
-			}
-		}
+		inTop := func(dir string, _ *listing) bool { return dir == top || strings.HasPrefix(dir, top+"/") }
+		maps.DeleteFunc(f.shallow, inTop)
+		maps.DeleteFunc(f.trees, inTop)
+		delete(f.trees, ".")
 		// A file at the root, or a top folder created or removed: the root
 		// changed. A change inside a top folder the root does not list yet
 		// (a fetch still in flight may predate it) is a new top folder.

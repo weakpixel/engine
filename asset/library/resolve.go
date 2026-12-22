@@ -84,7 +84,15 @@ type lazyCatalog struct {
 	// once walked. It only grows, as new values (copy on write), so readers
 	// never lock.
 	ignore atomic.Pointer[Ignore]
+	root   *Ignore    // the root's rules alone
 	mu     sync.Mutex // serializes publishing ignore rules
+
+	// onDemand reads ignore rules along a key's path instead of walking its
+	// package (ensureRules). Set before the first read.
+	onDemand bool
+	// folders are the folders whose ignore file was looked for that way.
+	foldersMu sync.Mutex
+	folders   map[string]*folderRules
 
 	all     sync.Once
 	catalog *Catalog
@@ -95,13 +103,25 @@ type pkgState struct {
 	name string
 
 	walkOnce sync.Once
+	walked   atomic.Bool // walkOnce ran: the package's ignore rules are all known
 	files    []string
 	walkErr  error
 	light    *Package // name and files only
 
+	// under caches filesUnder, by folder.
+	underMu sync.Mutex
+	under   map[string][]string
+
 	resolveOnce sync.Once
 	pkg         *Package
 	err         error
+}
+
+// folderRules is the state of one folder's ignore file: read or not. Its
+// lock makes concurrent readers of the folder wait for the first one.
+type folderRules struct {
+	mu   sync.Mutex
+	read bool
 }
 
 // newLazyCatalog lists the root of base: library.json, the root's ignore
@@ -126,7 +146,7 @@ func newLazyCatalog(base fs.FS) (*lazyCatalog, error) {
 		rules, _ := parseIgnore("", data)
 		ig.add("", rules)
 	}
-	c := &lazyCatalog{base: base, cfg: cfg, states: map[string]*pkgState{}}
+	c := &lazyCatalog{base: base, cfg: cfg, root: ig, states: map[string]*pkgState{}, folders: map[string]*folderRules{}}
 	for _, e := range entries {
 		name := e.Name()
 		if !e.IsDir() || reservedFolder(name) {
@@ -150,6 +170,7 @@ func eagerCatalog(cat *Catalog) *lazyCatalog {
 		p := &cat.Packages[i]
 		s := &pkgState{name: p.Name, files: p.Files, pkg: p, light: p}
 		s.walkOnce.Do(func() {})
+		s.walked.Store(true)
 		s.resolveOnce.Do(func() {})
 		c.states[p.Name] = s
 	}
@@ -165,12 +186,13 @@ func (c *lazyCatalog) names() []string { return slices.Sorted(maps.Keys(c.states
 // publishes the rules.
 func (c *lazyCatalog) walk(s *pkgState) {
 	s.walkOnce.Do(func() {
-		work := c.ignore.Load().clone()
+		work := c.root.clone()
 		var files []string
 		_, s.walkErr = walkFrom(c.base, s.name, work, func(p string) { files = append(files, p) })
 		s.files = files
 		s.light = &Package{Name: s.name, Files: files}
 		c.publish(s.name, work)
+		s.walked.Store(true)
 	})
 }
 
@@ -187,13 +209,114 @@ func (c *lazyCatalog) publish(dir string, work *Ignore) {
 	c.ignore.Store(next)
 }
 
-// ensureWalked makes the ignore rules of the package that holds key known,
-// before a read decides on the key. Keys outside a package need nothing:
-// the root's rules are known from the start.
-func (c *lazyCatalog) ensureWalked(key string) {
-	if s := c.states[PackageOf(key)]; s != nil {
+// ensureRules makes the ignore rules that decide on key known, before a read
+// of it. Keys outside a package need nothing: the root's rules are known from
+// the start. A package is walked for it, except on demand: then only the
+// ignore files of the folders on the key's path are read.
+func (c *lazyCatalog) ensureRules(key string) {
+	s := c.states[PackageOf(key)]
+	switch {
+	case s == nil || s.walked.Load():
+	case c.onDemand:
+		c.readPathRules(key)
+	default:
 		c.walk(s)
 	}
+}
+
+// readPathRules reads the ignore files of the folders above key, top down,
+// each once. It stops at an ignored folder: nothing below it can be
+// re-included.
+func (c *lazyCatalog) readPathRules(key string) {
+	for i := range len(key) {
+		if key[i] != '/' {
+			continue
+		}
+		dir := key[:i]
+		if ok, _ := c.ignore.Load().Match(dir, true); ok {
+			return
+		}
+		c.readFolderRules(dir)
+	}
+}
+
+// readFolderRules reads the ignore file of dir, if it has one, and publishes
+// its rules. "No ignore file" is remembered too; a failed read is not, so the
+// next read of a key below dir tries again.
+func (c *lazyCatalog) readFolderRules(dir string) {
+	c.foldersMu.Lock()
+	f := c.folders[dir]
+	if f == nil {
+		f = &folderRules{}
+		c.folders[dir] = f
+	}
+	c.foldersMu.Unlock()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.read {
+		return
+	}
+	// Look in the listing first, as walkFrom does.
+	if hasIgnoreFile(c.base, dir) {
+		data, err := fs.ReadFile(c.base, path.Join(dir, IgnoreFile))
+		if err != nil {
+			return
+		}
+		rules, _ := parseIgnore(dir, data)
+		work := &Ignore{}
+		work.add(dir, rules)
+		c.publish(dir, work)
+	}
+	f.read = true
+}
+
+// filesUnder returns the files of the package in the folder dir and below
+// it, sorted, without ignored ones. On demand it lists that folder alone, once;
+// otherwise it picks them from the walked package.
+func (c *lazyCatalog) filesUnder(s *pkgState, dir string) ([]string, error) {
+	if !c.onDemand || s.walked.Load() {
+		c.walk(s)
+		var out []string
+		for _, f := range s.files {
+			if strings.HasPrefix(f, dir+"/") {
+				out = append(out, f)
+			}
+		}
+		return out, s.walkErr
+	}
+	s.underMu.Lock()
+	defer s.underMu.Unlock()
+	if out, ok := s.under[dir]; ok {
+		return out, nil
+	}
+	if !c.hasFolder(dir) {
+		return nil, nil
+	}
+	c.readPathRules(dir)
+	work := c.ignore.Load().clone()
+	if ok, _ := work.Match(dir, true); ok {
+		return nil, nil
+	}
+	var out []string
+	if _, err := walkFrom(c.base, dir, work, func(p string) { out = append(out, p) }); err != nil {
+		return out, err
+	}
+	if s.under == nil {
+		s.under = map[string][]string{}
+	}
+	s.under[dir] = out
+	return out, nil
+}
+
+// hasFolder reports whether dir, a folder in a package, exists: its parent
+// lists it.
+func (c *lazyCatalog) hasFolder(dir string) bool {
+	parent, name := path.Split(dir)
+	if parent == "" {
+		return c.states[name] != nil
+	}
+	entries, err := fs.ReadDir(c.base, path.Clean(parent))
+	return err == nil && slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.IsDir() && e.Name() == name })
 }
 
 // resolve reads the references of the package's files and builds it, once.
@@ -276,10 +399,25 @@ func (ig *Ignore) clone() *Ignore {
 	return out
 }
 
+// ListTree tells fsys that the folder dir (a valid path, "." for the root)
+// and everything below it is about to be walked. A file system that lists
+// over a network fetches the whole tree at once then, instead of one folder
+// per request: it has a method ListTree(dir string) error. For every other
+// file system, nil included, it does nothing.
+func ListTree(fsys fs.FS, dir string) error {
+	if l, ok := fsys.(interface{ ListTree(dir string) error }); ok {
+		return l.ListTree(dir)
+	}
+	return nil
+}
+
 // walkFrom is walkLibrary below dir ("." for the root) with the rules of
 // ig, which it extends with the ignore files it reads. Only the root walk
 // applies the reserved top folders.
 func walkFrom(fsys fs.FS, dir string, ig *Ignore, file func(p string)) (bad []error, err error) {
+	if err := ListTree(fsys, dir); err != nil {
+		return nil, err
+	}
 	err = fs.WalkDir(fsys, dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
