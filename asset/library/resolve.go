@@ -33,9 +33,13 @@ func buildPackage(name string, files []string, refs map[string][]ref, extra []st
 	for _, f := range files {
 		own[f] = true
 	}
+	// have makes the duplicate check below a map lookup: a package of tens of
+	// thousands of files made it a quadratic scan of the entries.
+	have := map[string]bool{}
 	for _, key := range extra {
 		if p, _, _ := strings.Cut(key, "#"); own[p] {
 			pkg.Entries = append(pkg.Entries, key)
+			have[key] = true
 		}
 	}
 	uses := map[string]bool{}
@@ -52,8 +56,9 @@ func buildPackage(name string, files []string, refs map[string][]ref, extra []st
 		}
 	}
 	for _, f := range files {
-		if entryKind(KindOf(f)) && !local[f] && !slices.Contains(pkg.Entries, f) {
+		if entryKind(KindOf(f)) && !local[f] && !have[f] {
 			pkg.Entries = append(pkg.Entries, f)
+			have[f] = true
 		}
 	}
 	slices.Sort(pkg.Entries)

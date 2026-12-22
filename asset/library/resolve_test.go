@@ -185,3 +185,15 @@ func TestLazyConcurrent(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// buildPackage lists a file once, however it became an entry (a library.json
+// "entries" key and an unreferenced file of an entry kind), and tens of
+// thousands of files stay a linear pass.
+func TestBuildPackageEntriesOnce(t *testing.T) {
+	files := []string{"a/x.png", "a/y.png", "a/z.png"}
+	pkg := buildPackage("a", files, map[string][]ref{"a/x.png": nil}, []string{"a/y.png", "a/y.png#sub", "other/q.png"}, func(string) bool { return false })
+	want := []string{"a/x.png", "a/y.png", "a/y.png#sub", "a/z.png"}
+	if !slices.Equal(pkg.Entries, want) {
+		t.Errorf("entries %v, want %v", pkg.Entries, want)
+	}
+}
