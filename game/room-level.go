@@ -60,6 +60,17 @@ type roomLevel struct {
 	// world text of SetWorldData, not from the World asset, and spawns
 	// only once its map was built from that text.
 	data bool
+	// cam is the room and world as of the world's latest version, for the
+	// camera (see Engine.currentRoom): room and file stay the ones the
+	// room spawned from.
+	cam roomVersion
+}
+
+// roomVersion is a room decoded from one version of its world.
+type roomVersion struct {
+	version uint32
+	room    *worldfile.Room
+	file    *worldfile.File
 }
 
 // installedWorld is the world whose layers are in Engine.Layers and

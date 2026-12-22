@@ -164,7 +164,7 @@ A world and each of its rooms can carry a `camera` block that sets how the [foll
 - The rig gets the resolved settings (`Rig.SetSettings`) and the room's rectangle (`position` plus `size`) as `Rig.Bounds`, and snaps. A game no longer needs `CameraRig().Bounds = level.Bounds()` after `LoadRoom`.
 - When the last room unloads, the game's own settings come back. The bounds stay, as for every level unload.
 - When another room spawns while the first is loaded (the director loads the next room before it unloads the old one), the newest room's settings apply, and unloading the room that applied them hands the rig to another loaded room, if there is one.
-- A reload of the world (a changed file, or new text from `SetWorldData`) applies the settings again without a snap, so `blend` eases the change. Bounds the game set after the spawn stay.
+- A reload of the world (a changed file, or new text from `SetWorldData`) applies the settings again without a snap, so `blend` eases the change. Bounds the game set after the spawn stay. Everything that reads a spawned room's camera block or size later (`RoomCamera`, `ApplyRoomCamera`, `SetCameraBase`, an unload handing the rig to another room) uses the world's latest version, not the text the room spawned from.
 - Code has the last word: the director's `OnEnter` runs after the settings are applied, and what it sets stays until the next room or reload.
 
 **Control from code.**

@@ -307,3 +307,34 @@ func TestRoomCameraNamesMatch(t *testing.T) {
 	check("CameraAxes", worldfile.CameraAxes, str(axes))
 	check("CameraZoomModes", worldfile.CameraZoomModes, str(zooms))
 }
+
+// TestApplyRoomCameraAfterReload: ApplyRoomCamera, SetCameraBase and
+// RoomCamera use the room's camera block from the world's current text, not
+// the text the room spawned from (the level editor applies the open room's
+// camera when Play starts, after camera edits in the same room).
+func TestApplyRoomCameraAfterReload(t *testing.T) {
+	text := cameraWorld(`{"mode":"smooth"}`, "")
+	e := newCameraRoomEngine(t, text, Config{})
+	rig := e.CameraRig()
+	l := mustLoadRoomData(t, e, "start", text, tilemap.SpawnOptions{NoDocuments: true})
+	for range 3 {
+		if err := e.Update(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next := strings.Replace(text, `"camera":{"mode":"smooth"}`, `"camera":{"mode":"static","zoom":{"mode":"fit"}}`, 1)
+	e.SetWorldData("w.world.json", []byte(next))
+	tickUntil(t, e, func() bool { return rig.Mode == camera.FollowStatic }, func() {})
+
+	e.ApplyRoomCamera(l)
+	if rig.Mode != camera.FollowStatic || rig.Zoom.Mode != camera.ZoomFit {
+		t.Errorf("after ApplyRoomCamera: mode %q, zoom %+v, want the reloaded block", rig.Mode, rig.Zoom)
+	}
+	if got := l.RoomCamera(); got.Mode != camera.FollowStatic {
+		t.Errorf("RoomCamera mode = %q, want static", got.Mode)
+	}
+	e.SetCameraBase(camera.Settings{Mode: camera.FollowSpring})
+	if rig.Mode != camera.FollowStatic {
+		t.Errorf("after SetCameraBase: mode %q, want the reloaded room's static", rig.Mode)
+	}
+}

@@ -53,7 +53,7 @@ func (e *Engine) SetCameraBase(s camera.Settings) {
 		return
 	}
 	e.cam.base = s
-	e.applyRoomCamera(e.cam.owner.room.file, e.cam.owner.room.room, false)
+	e.applyRoomCamera(e.cam.owner, false)
 }
 
 // RoomCamera returns the camera settings the room level l asks for: the
@@ -68,7 +68,8 @@ func (l *Level) RoomCamera() camera.Settings {
 	if r == nil || r.room == nil {
 		return camera.Settings{}
 	}
-	return mergeCamera(r.e.CameraBase(), r.file, r.room)
+	room, file := r.e.currentRoom(r)
+	return mergeCamera(r.e.CameraBase(), file, room)
 }
 
 // mergeCamera applies the world's and then the room's camera block over
@@ -141,49 +142,71 @@ func (e *Engine) useRoomCamera(l *Level) {
 		e.cam.base, e.cam.applied = e.rig.Settings(), true
 	}
 	e.cam.owner = l
-	e.applyRoomCamera(l.room.file, l.room.room, true)
+	e.applyRoomCamera(l, true)
 }
 
-// applyRoomCamera sets the rig from room: its settings, and its bounds
+// applyRoomCamera sets the rig from the room level l, which becomes the
+// owner: its current settings ([Engine.currentRoom]), and its bounds
 // (always on a spawn, else only while the game left the last ones alone). A
 // spawn also snaps the rig, so the camera jumps instead of sweeping from the
 // old room.
-func (e *Engine) applyRoomCamera(f *worldfile.File, room *worldfile.Room, spawn bool) {
+func (e *Engine) applyRoomCamera(l *Level, spawn bool) {
 	c := &e.cam
-	e.rig.SetSettings(mergeCamera(c.base, f, room))
+	room, file := e.currentRoom(l.room)
+	e.rig.SetSettings(mergeCamera(c.base, file, room))
 	if b := roomRect(room); spawn || e.rig.Bounds == c.bounds {
 		e.rig.Bounds, c.bounds = b, b
 	}
 	if spawn {
 		e.rig.Snap()
 	}
-	c.version = e.Stores().Worlds().Version(c.owner.room.world.world)
+	c.owner = l
+	c.version = l.room.cam.version
+}
+
+// currentRoom returns room r as of its world's latest version: a reload (a
+// changed file, or new text from SetWorldData) changes the camera block and
+// the size of a room that stays spawned. The decode is cached per version.
+// While the world is not Ready, or its new version does not decode (the
+// room's own reload reports that), it returns the last good one, at first
+// the room r spawned from.
+func (e *Engine) currentRoom(r *roomLevel) (*worldfile.Room, *worldfile.File) {
+	worlds := e.Stores().Worlds()
+	v := worlds.Version(r.world.world)
+	if r.cam.room == nil {
+		r.cam = roomVersion{room: r.room, file: r.file}
+	}
+	if v == r.cam.version {
+		return r.cam.room, r.cam.file
+	}
+	w, st := worlds.Lookup(r.world.world)
+	if st != asset.Ready {
+		return r.cam.room, r.cam.file
+	}
+	r.cam.version = v // a text that does not decode is not tried again
+	if room, file, _, err := e.decodeRoom(r, w); err == nil {
+		r.cam.room, r.cam.file = room, file
+	}
+	return r.cam.room, r.cam.file
 }
 
 // syncRoomCamera applies the owner's settings again when its world was
-// reloaded (a changed file, or new text from SetWorldData), without a snap.
-// With no room applied it is a nil check.
+// reloaded, without a snap. With no room applied it is a nil check.
 func (e *Engine) syncRoomCamera() {
 	c := &e.cam
 	if c.owner == nil {
 		return
 	}
 	r := c.owner.room
-	worlds := e.Stores().Worlds()
-	v := worlds.Version(r.world.world)
-	if v == c.version {
+	if e.Stores().Worlds().Version(r.world.world) == c.version {
 		return
 	}
-	c.version = v
-	w, st := worlds.Lookup(r.world.world)
-	if st != asset.Ready {
-		return
+	// Apply only once the new version is decoded: while the world is not
+	// Ready the settings have not changed, and setting them every tick
+	// would be wasted work.
+	if e.currentRoom(r); r.cam.version != c.version {
+		e.applyRoomCamera(c.owner, false)
 	}
-	room, file, _, err := e.decodeRoom(r, w)
-	if err != nil {
-		return // the room's own reload reports it
-	}
-	e.applyRoomCamera(file, room, false)
 }
 
 // leaveRoomCamera is called when the room level l unloads. The settings of
@@ -196,8 +219,7 @@ func (e *Engine) leaveRoomCamera(l *Level) {
 	}
 	for i := len(e.levels) - 1; i >= 0; i-- {
 		if o := e.levels[i]; o != l && o.room != nil && o.spawned && o.room.room != nil {
-			c.owner = o
-			e.applyRoomCamera(o.room.file, o.room.room, false)
+			e.applyRoomCamera(o, false)
 			return
 		}
 	}
