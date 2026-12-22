@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.19](https://github.com/weakpixel/engine/compare/v0.0.18...v0.0.19) (2026-12-22)
+
+
+### Features
+
+* **script:** catalog of every name the script API registers ([#112](https://github.com/weakpixel/engine/issues/112)) ([af33164](https://github.com/weakpixel/engine/commit/af33164c6c72357ba0c8cec2490b41c5e9cb7bfa))
+* **script:** completion metadata for built-ins and the ebiten namespace ([#110](https://github.com/weakpixel/engine/issues/110)) ([c3636ad](https://github.com/weakpixel/engine/commit/c3636ad7e2f0eaadef287a2af20c7eeb33b4a78b))
+
 ## [0.0.18](https://github.com/weakpixel/engine/compare/v0.0.17...v0.0.18) (2026-12-22)
 
 
