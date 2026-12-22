@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.15](https://github.com/weakpixel/engine/compare/v0.0.14...v0.0.15) (2026-12-22)
+
+
+### Features
+
+* **library:** open editor pages without listing whole packages ([#104](https://github.com/weakpixel/engine/issues/104)) ([a56dfd4](https://github.com/weakpixel/engine/commit/a56dfd40046726647e05cf131df383ccc846c0f1))
+
 ## [0.0.14](https://github.com/weakpixel/engine/compare/v0.0.13...v0.0.14) (2026-12-22)
 
 
