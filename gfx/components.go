@@ -264,8 +264,8 @@ const (
 // the particles of every entity that plays it.
 //
 // An effect may hold several emitters (up to fxfile.MaxEmitters, in package
-// particles/fxfile); they play together, and Layer, Stop, Seed and the
-// overrides below apply to all of them.
+// particles/fxfile); they play together, and Layer, Stop and Seed apply to
+// all of them. Overrides change single values of single emitters.
 //
 // Randomness is deterministic: the same Seed (or entity) and inputs give
 // the same particles. Pool, Time, Live and Done are runtime state, never
@@ -289,24 +289,48 @@ type ParticleEmitter struct {
 	// Seed seeds the random numbers. Zero derives it from the entity.
 	Seed uint32
 
-	// Sprite overrides the effect's particle image. The zero handle uses the
-	// effect's own; an instance cannot override back to the placeholder.
+	// Overrides change values of the effect's emitters for this instance:
+	// entry i overrides emitter i of the file. An entry past the file's
+	// emitters is ignored, and an emitter past the entries plays as the file
+	// says. The slice stays as short as the last emitter that has an
+	// override. The slice and the pointees of its entries are shared by
+	// clones: replace the slice (see [EmitterOverride]), never write through
+	// it. An instance cannot override the image or the shader of an emitter:
+	// that is a different effect file.
 	//
-	// +game:asset:kind=sprite
-	Sprite SpriteHandle `json:"-"`
-	// Shader overrides the effect's shader. The zero handle uses the
-	// effect's own; an instance cannot override to no shader.
+	// +game:editor:hidden=true
+	Overrides []EmitterOverride `json:",omitzero"`
+
+	// Pool identifies the particle pool in the system; zero means none.
 	//
-	// +game:asset:kind=shader
-	Shader ShaderHandle `json:"-"`
+	// +game:runtime
+	Pool uint32 `json:"-"`
+	// Time is how long the current cycle of the effect's first emitter has
+	// run, in seconds. Zeroing it restarts the cycle of every emitter.
+	//
+	// +game:runtime
+	Time float32 `json:"-"`
+	// Live is the number of live particles of all emitters, written by the
+	// system for gameplay and the inspector.
+	//
+	// +game:runtime
+	Live uint16 `json:"-"`
+	// Done is set when every emitter of a non-looping effect has finished
+	// and its last particle died.
+	//
+	// +game:runtime
+	Done bool `json:"-"`
+}
 
-	// The fields below override the effect value of the same name (see
-	// fxfile.Emitter for what each does), in the component's units:
-	// radians, packed colors, enum numbers. Nil means "from the effect", so a
-	// level lists only what it overrides and every other value follows the
-	// file, hot reloads included. The pointees are immutable: clones share
-	// them, so replace a pointer (see [Override]) and never write through it.
-
+// EmitterOverride changes values of one emitter of a [ParticleEmitter]'s
+// effect: the element type of [ParticleEmitter].Overrides. Every field
+// overrides the effect value of the same name (see fxfile.Emitter for what
+// each does), in the component's units: radians, packed colors, enum
+// numbers. Nil means "from the effect", so an instance lists only what it
+// overrides and every other value follows the file, hot reloads included.
+// The pointees are immutable: clones share them, so replace a pointer (see
+// [Override]) and never write through it.
+type EmitterOverride struct {
 	// Params override the shader's Params vec4.
 	Params *[4]float32 `json:",omitzero"`
 	// Blend overrides the blend mode.
@@ -389,26 +413,6 @@ type ParticleEmitter struct {
 	RandomRotation *bool `json:",omitzero"`
 	// Local overrides whether particles move with the emitter.
 	Local *bool `json:",omitzero"`
-
-	// Pool identifies the particle pool in the system; zero means none.
-	//
-	// +game:runtime
-	Pool uint32 `json:"-"`
-	// Time is how long the current cycle of the effect's first emitter has
-	// run, in seconds. Zeroing it restarts the cycle of every emitter.
-	//
-	// +game:runtime
-	Time float32 `json:"-"`
-	// Live is the number of live particles of all emitters, written by the
-	// system for gameplay and the inspector.
-	//
-	// +game:runtime
-	Live uint16 `json:"-"`
-	// Done is set when every emitter of a non-looping effect has finished
-	// and its last particle died.
-	//
-	// +game:runtime
-	Done bool `json:"-"`
 }
 
 // ScreenSpace marks an object as fixed to the screen (HUD, UI): its Sprite,
@@ -553,8 +557,8 @@ type PlayerSlot struct {
 	Player uint8
 }
 
-// Override returns a pointer to v for an optional override field of
-// [ParticleEmitter]: p.Rate = gfx.Override(float32(30)). The value is shared by
+// Override returns a pointer to v for an optional field of
+// [EmitterOverride]: o.Rate = gfx.Override(float32(30)). The value is shared by
 // clones and must not be written through.
 func Override[T any](v T) *T { return &v }
 

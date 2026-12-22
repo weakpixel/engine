@@ -18,9 +18,9 @@ import (
 // tick's delta is scaled, and stops while time stands still.
 //
 // An entity whose effect is not loaded yet (or failed, or is the zero
-// handle) has no particles. The component's override fields are applied on
-// top of the effect every tick (see [Resolve]). When a hot reload or an
-// override change alters an effect's emitter, the pools
+// handle) has no particles. The component's per-emitter Overrides are
+// applied on top of the effect every tick (see [Resolve]). When a hot reload
+// or an override change alters an effect's emitter, the pools
 // that play it start over if the cycle, the capacity or the spawn area
 // changed (Duration, Loop, Burst, Max, Shape, ShapeSize), which live
 // particles cannot follow; any other change applies to the live particles
@@ -127,7 +127,7 @@ func (s *System) play(ent ecs.Entity, t *gfx.Transform, c *gfx.ParticleEmitter, 
 		if c.Time == 0 {
 			l.time = 0 // the game rewound the effect to replay it
 		}
-		resolved := Resolve(&eff.Emitters[i], c)
+		resolved := Resolve(&eff.Emitters[i], c, i)
 		em := &resolved
 		if key := cycleOf(em); l.cycle != key {
 			l.cycle = key
@@ -199,7 +199,7 @@ func (s *System) restart(p *pool, ent ecs.Entity, c *gfx.ParticleEmitter, eff *E
 	p.setLanes(len(eff.Emitters))
 	seed := seedOf(c, ent)
 	for i := range p.lanes {
-		em := Resolve(&eff.Emitters[i], c)
+		em := Resolve(&eff.Emitters[i], c, i)
 		if p.lanes[i] == nil {
 			p.lanes[i] = newLane(capacityOf(&em))
 		}

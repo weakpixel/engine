@@ -313,8 +313,8 @@ func fieldAccess(st *structType, f reflect.StructField) goscript.Field {
 }
 
 // optionalAccess returns the load and store of an optional field, a
-// pointer to a bool, number, string, Vec2 or Color (the overrides of
-// gfx.ParticleEmitter), or nils for other element types. A nil pointer
+// pointer to a bool, number, string, Vec2 or Color (like the fields of
+// gfx.EmitterOverride), or nils for other element types. A nil pointer
 // reads as nil and storing nil clears it. Storing a value points the field
 // at a new element, never into the old one: copies of a component (prefab
 // spawns) share their pointers, and writing through one would change every

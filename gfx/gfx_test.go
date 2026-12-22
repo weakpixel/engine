@@ -169,19 +169,32 @@ func TestParticlesSchema(t *testing.T) {
 	if props["Effect"]["x-asset"] != "effect" {
 		t.Errorf("Effect x-asset = %v, want effect", props["Effect"]["x-asset"])
 	}
-	// Every other property overrides an effect value: Sprite and Shader
-	// by handle, the rest as nullable (nil: from the effect).
-	for name, p := range props {
-		switch name {
-		case "Effect", "Layer", "Stop", "DespawnOnDone", "Seed", "Pool", "Time", "Live", "Done", "Sprite", "Shader":
-		default:
-			if p["nullable"] != true {
-				t.Errorf("override %s is not nullable: %v", name, p)
-			}
+	// The overrides are one hidden list of objects whose 27 properties are
+	// all nullable (nil: from the effect).
+	ov := props["Overrides"]
+	if ov["type"] != "array" || ov["nullable"] != true {
+		t.Errorf("Overrides = %v, want a nullable array", ov)
+	}
+	if hints, _ := ov["x-editor"].(map[string]any); hints["hidden"] != true {
+		t.Errorf("Overrides is not hidden from the editor: %v", ov["x-editor"])
+	}
+	items, _ := ov["items"].(map[string]any)
+	fields, _ := items["properties"].(map[string]any)
+	if len(fields) != 27 {
+		t.Errorf("an override has %d properties, want 27", len(fields))
+	}
+	for name, f := range fields {
+		if p, _ := f.(map[string]any); p["nullable"] != true {
+			t.Errorf("override %s is not nullable: %v", name, p)
 		}
 	}
-	if len(props) != 38 {
-		t.Errorf("ParticleEmitter has %d properties, want 9 fields, Sprite, Shader and 27 overrides", len(props))
+	for _, gone := range []string{"Sprite", "Shader", "Rate", "Color"} {
+		if _, ok := props[gone]; ok {
+			t.Errorf("ParticleEmitter still has a flat %s override", gone)
+		}
+	}
+	if len(props) != 10 {
+		t.Errorf("ParticleEmitter has %d properties, want 5 fields, Overrides and 4 runtime", len(props))
 	}
 }
 
@@ -225,5 +238,27 @@ func TestTransformPose(t *testing.T) {
 	want := gfx.Pose{Pos: gfx.Vec2{X: -3}, Rot: 1, Scale: gfx.Vec2{X: 2, Y: 2}, Set: true}
 	if got := tr.PrevPose(); tr.Prev.Set || tr.Pos != want.Pos || got != want {
 		t.Fatalf("after Teleport: %+v, PrevPose %+v, want %+v", tr, got, want)
+	}
+}
+
+// TestParticleEmitterDecodesOverrides: a level's per-emitter overrides
+// decode by position, in the component's units, and an empty entry
+// overrides nothing.
+func TestParticleEmitterDecodesOverrides(t *testing.T) {
+	c, ok := god.LookupComponent("", "ParticleEmitter")
+	if !ok {
+		t.Fatal("ParticleEmitter is not registered")
+	}
+	v, err := god.DecodeComponent(ecs.NewWorld(), c, json.RawMessage(`{"Layer":2,"Overrides":[{},{"Rate":30,"Color":"#ff8000ff"}]}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pe := v.(gfx.ParticleEmitter)
+	if len(pe.Overrides) != 2 || pe.Overrides[0] != (gfx.EmitterOverride{}) {
+		t.Fatalf("Overrides = %+v, want an empty entry 0 and entry 1", pe.Overrides)
+	}
+	o := pe.Overrides[1]
+	if o.Rate == nil || *o.Rate != 30 || o.Color == nil || *o.Color != gfx.Color(0xff8000ff) || o.Loop != nil {
+		t.Fatalf("entry 1 = %+v", o)
 	}
 }

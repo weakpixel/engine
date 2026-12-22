@@ -29,24 +29,32 @@ Each tick, in the `anim` stage after the `AnimationSystem`, the system moves the
 | `Stop` | Stop spawning; live particles finish | keep spawning |
 | `DespawnOnDone` | Delete the entity once `Done` is set, for one-shot effects spawned as entities of their own (a hit spark); the System queues the deletion on its context's `Commands` | the entity stays |
 | `Seed` | Random seed | derived from the entity |
+| `Overrides` | Per-emitter [overrides](#overrides) of single effect values; hidden in the Inspector | the file's values |
 | `Pool`, `Time`, `Live`, `Done` | Runtime state, never serialized: pool id, seconds into the cycle, live particle count, finished | |
 
-Two torches that differ in more than `Layer`, `Stop`, `DespawnOnDone` and `Seed` use two effect files. `Layer` is not part of the effect because the same effect sits on different layers in different levels.
+Two torches that differ in more than `Layer`, `Stop`, `DespawnOnDone`, `Seed` and a few [overrides](#overrides) use two effect files. `Layer` is not part of the effect because the same effect sits on different layers in different levels.
 
 ### Overrides
 
-A placed effect can override single values of its file. With several emitters in the file an override applies to every one of them (per-emitter overrides are not built). `ParticleEmitter` has an optional field for every emitter value, named like the `Emitter` field in Go (`Rate`, `Color`, `LifeMin`, `Angle`, `Shape`, ...), plus `Sprite` and `Shader` for the image and the shader. A level lists only what it overrides:
+A placed effect can override single values of single emitters of its file. `ParticleEmitter.Overrides` is a list with one entry per emitter, matched by position: entry `i` overrides emitter `i` of the file (the first emitter is entry 0). An entry has an optional field for every emitter value, named like the `Emitter` field in Go (`Rate`, `Color`, `LifeMin`, `Angle`, `Shape`, ...). A level lists only what it overrides, and the list is only as long as the last emitter that has an override:
 
 ```json
-"ParticleEmitter": { "Effect": "fx/torch.fx.json", "Layer": 5, "Rate": 30 }
+"ParticleEmitter": {
+  "Effect": "fx/campfire.fx.json",
+  "Layer": 5,
+  "Overrides": [{}, { "Rate": 30 }]
+}
 ```
 
-This torch spawns 30 per second. Every value it does not override still follows the file, hot reloads included: recoloring the file recolors it, a new `rate` in the file does not change it. Removing the key returns to the file's value at once.
+The first emitter plays as the file says, and the second spawns 30 per second. Every value an entry does not override still follows the file, hot reloads included: recoloring the file recolors it, a new `rate` in the file does not change the overridden one. Removing the key returns to the file's value at once.
 
 - Values are in the component's units, like every component in a level: radians, `"#rrggbbaa"` colors, enum numbers (`Blend`, `Shape`). The file keeps its readable units.
-- In Go the fields are pointers, nil meaning "from the effect": `c.Rate = gfx.Override(float32(30))`. The pointee is immutable because clones share it: replace the pointer, never write through it.
-- `Sprite` and `Shader` are asset handles; the zero handle means "from the effect", so an instance cannot override back to the placeholder or to no shader.
-- `particles.Resolve(e, c)` returns the emitter an entity plays for the effect emitter `e`. The system resolves it every tick (a copy, no allocation), so overriding one of the cycle keys listed under [Hot reload](#hot-reload) restarts the pool like a file edit does.
+- **By position:** an entry past the file's emitters is ignored, and an emitter past the entries plays as the file says. Reordering or deleting emitters in the file therefore moves the overrides with the positions, not with the emitters.
+- **Image and shader:** an instance cannot override them, because asset handles are supported only as direct component fields ([asset fields](../god/game-object-definition.md#asset-fields)). A different image or shader is a different effect file.
+- **Prefab instances:** an instance that sets `Overrides` replaces the prefab's whole list (arrays replace when an instance is merged), so it lists every emitter it overrides.
+- **Editing:** the Inspector hides `Overrides`. Studio edits them in its particle effect editor, with the effect's own controls, and writes the differences from the file. The file itself is not changed.
+- In Go the fields are pointers, nil meaning "from the effect": `c.Overrides = []gfx.EmitterOverride{{}, {Rate: gfx.Override(float32(30))}}`. The slice and the pointees are immutable because clones share them: replace the slice or a pointer, never write through it.
+- `particles.Resolve(e, c, i)` returns the emitter an entity plays for the effect emitter `e` at position `i`. The system resolves it every tick (a copy, no allocation), so overriding one of the cycle keys listed under [Hot reload](#hot-reload) restarts the pool like a file edit does. Tools that have no Ebiten use `fxfile.Apply` and `fxfile.OverrideOf` (package `particles/fxfile`) to apply an entry to an emitter and to compute the entry that turns one emitter into an edited one.
 
 `Done` is set when a non-looping effect (or one with `Stop` set) has no live particle left. A one-shot effect deletes its entity then. Replay a finished effect by zeroing `Time` and `Done`.
 
@@ -80,7 +88,7 @@ The random numbers come from a PCG per pool, seeded from `Seed` or the entity, s
 }
 ```
 
-`emitters` holds one to eight emitters. They play together on the entity that places the effect, each with its own cycle, burst and pool: a fire can be embers, smoke and a glow in one file. `Layer`, `Stop`, `Seed` and the [overrides](#overrides) of the component apply to every emitter; `Live` counts the particles of all of them and `Done` is set when all are done. `version` is optional and must be 0. Units are world units and seconds; angles are degrees; a pair is `[min, max]`; a vector is `[x, y]`. Every key is optional, and every zero value is sensible, so an emitter with only `sprite` and `rate` shows white, one-second particles that spawn at the entity and stay there.
+`emitters` holds one to eight emitters. They play together on the entity that places the effect, each with its own cycle, burst and pool: a fire can be embers, smoke and a glow in one file. `Layer`, `Stop` and `Seed` of the component apply to every emitter, and its [overrides](#overrides) to one each; `Live` counts the particles of all of them and `Done` is set when all are done. `version` is optional and must be 0. Units are world units and seconds; angles are degrees; a pair is `[min, max]`; a vector is `[x, y]`. Every key is optional, and every zero value is sensible, so an emitter with only `sprite` and `rate` shows white, one-second particles that spawn at the entity and stay there.
 
 | Key | Meaning | Absent means |
 | --- | --- | --- |
@@ -127,7 +135,7 @@ Both apply at spawn only. A live particle keeps its direction and size when the 
 
 ## From scripts
 
-`particles.Play(effect, pos)` spawns a one-shot emitter with `DespawnOnDone`, `particles.Restart(e)` and `particles.Stop(e)` control an entity's emitter, and the overrides are optional fields a script reads and assigns (`e.ParticleEmitter.Rate = 40`): [scripting](scripting.md#engine-namespaces).
+`particles.Play(effect, pos)` spawns a one-shot emitter with `DespawnOnDone`, `particles.Restart(e)` and `particles.Stop(e)` control an entity's emitter, and scripts cannot read or change the [overrides](#overrides) (a list is not reachable from scripts): [scripting](scripting.md#engine-namespaces).
 
 ## Performance
 

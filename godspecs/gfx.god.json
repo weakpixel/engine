@@ -290,83 +290,11 @@
     },
     {
       "name": "ParticleEmitter",
-      "doc": "ParticleEmitter plays a particle effect at the entity's Transform: the particles\npackage's System simulates it every tick and its Extract draws the\nparticles as batched sprites. The effect itself (image, colors, rate,\nlifetimes, speeds, shape, gravity) is an asset, an *.fx.json file; the\ncomponent holds its handle, as Animator holds a clip, plus the few things\nthat differ per placed instance. ParticleEmitter are not entities; they live in\npools owned by the system, so thousands of them cost no archetype churn.\n\nThe Transform's Rot turns the emission direction, the spawn shape and the\nparticles' start rotation; its Scale stretches the spawn shape and the\nparticle size. Both apply when a particle spawns, not to live particles.\nAn effect that is still loading spawns nothing; editing its file restarts\nthe particles of every entity that plays it.\n\nAn effect may hold several emitters (up to fxfile.MaxEmitters, in package\nparticles/fxfile); they play together, and Layer, Stop, Seed and the\noverrides below apply to all of them.\n\nRandomness is deterministic: the same Seed (or entity) and inputs give\nthe same particles. Pool, Time, Live and Done are runtime state, never\nserialized. Restart a finished effect by zeroing Time and Done.",
+      "doc": "ParticleEmitter plays a particle effect at the entity's Transform: the particles\npackage's System simulates it every tick and its Extract draws the\nparticles as batched sprites. The effect itself (image, colors, rate,\nlifetimes, speeds, shape, gravity) is an asset, an *.fx.json file; the\ncomponent holds its handle, as Animator holds a clip, plus the few things\nthat differ per placed instance. ParticleEmitter are not entities; they live in\npools owned by the system, so thousands of them cost no archetype churn.\n\nThe Transform's Rot turns the emission direction, the spawn shape and the\nparticles' start rotation; its Scale stretches the spawn shape and the\nparticle size. Both apply when a particle spawns, not to live particles.\nAn effect that is still loading spawns nothing; editing its file restarts\nthe particles of every entity that plays it.\n\nAn effect may hold several emitters (up to fxfile.MaxEmitters, in package\nparticles/fxfile); they play together, and Layer, Stop and Seed apply to\nall of them. Overrides change single values of single emitters.\n\nRandomness is deterministic: the same Seed (or entity) and inputs give\nthe same particles. Pool, Time, Live and Done are runtime state, never\nserialized. Restart a finished effect by zeroing Time and Done.",
       "goType": "github.com/weakpixel/engine/gfx.ParticleEmitter",
       "schema": {
         "type": "object",
         "properties": {
-          "Angle": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "Angle overrides the emission direction.",
-            "x-editor": {
-              "step": 5,
-              "unit": "deg"
-            }
-          },
-          "Blend": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true,
-            "description": "Blend overrides the blend mode.",
-            "minimum": 0,
-            "maximum": 255,
-            "x-enum": [
-              {
-                "value": 0,
-                "name": "BlendNormal",
-                "doc": "BlendNormal draws the source over what is below (alpha blending)."
-              },
-              {
-                "value": 1,
-                "name": "BlendAdditive",
-                "doc": "BlendAdditive adds the source color to what is below: glows, fire,\nsparks."
-              },
-              {
-                "value": 2,
-                "name": "BlendMultiply",
-                "doc": "BlendMultiply multiplies what is below by the source color: white\nkeeps it, black darkens it to black."
-              },
-              {
-                "value": 3,
-                "name": "BlendScreen",
-                "doc": "BlendScreen brightens like BlendAdditive but never exceeds white:\nsoft glows, light shafts, flashes."
-              },
-              {
-                "value": 4,
-                "name": "BlendSubtract",
-                "doc": "BlendSubtract subtracts the source color from what is below:\ndarkening tints, negative light."
-              },
-              {
-                "value": 5,
-                "name": "BlendLighten",
-                "doc": "BlendLighten keeps the brighter of source and destination per\nchannel: overlapping glows that do not add up."
-              },
-              {
-                "value": 6,
-                "name": "BlendErase",
-                "doc": "BlendErase removes what is below by the source's alpha. Use it inside\na layer group to cut holes (fog of war, flashlight masks)."
-              }
-            ]
-          },
-          "Burst": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true,
-            "description": "Burst overrides the particles spawned at the start of each cycle.",
-            "minimum": 0,
-            "maximum": 65535
-          },
-          "Color": {
-            "type": "string",
-            "format": "color",
-            "nullable": true,
-            "description": "Color overrides the tint at birth.",
-            "x-editor": {
-              "color": true
-            }
-          },
           "DespawnOnDone": {
             "type": "boolean",
             "description": "DespawnOnDone deletes the entity once Done is set, for one-shot\neffects (a hit spark, a dust puff) spawned as entities of their own.\nThe particles System queues the deletion on its context's Commands."
@@ -376,82 +304,11 @@
             "description": "Done is set when every emitter of a non-looping effect has finished\nand its last particle died.",
             "x-runtime": true
           },
-          "Drag": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "Drag overrides the slowdown factor per second."
-          },
-          "Duration": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "Duration overrides the cycle length in seconds; zero is forever.",
-            "x-editor": {
-              "unit": "s"
-            }
-          },
           "Effect": {
             "type": "string",
             "format": "asset",
             "description": "Effect is the particle effect to play. The zero handle plays nothing.",
             "x-asset": "effect"
-          },
-          "EndColor": {
-            "type": "string",
-            "format": "color",
-            "nullable": true,
-            "description": "EndColor overrides the tint at death.",
-            "x-editor": {
-              "color": true
-            }
-          },
-          "EndScale": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "EndScale overrides the size at death."
-          },
-          "FadeIn": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "FadeIn overrides the fraction of the life over which alpha ramps up.",
-            "x-editor": {
-              "min": 0,
-              "max": 1,
-              "step": 0.05
-            }
-          },
-          "FadeOut": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "FadeOut overrides the fraction of the life over which alpha ramps down.",
-            "x-editor": {
-              "min": 0,
-              "max": 1,
-              "step": 0.05
-            }
-          },
-          "Gravity": {
-            "type": "object",
-            "nullable": true,
-            "description": "Gravity overrides the constant acceleration in units/s².",
-            "properties": {
-              "X": {
-                "type": "number",
-                "format": "float"
-              },
-              "Y": {
-                "type": "number",
-                "format": "float"
-              }
-            },
-            "x-order": [
-              "X",
-              "Y"
-            ]
           },
           "Layer": {
             "type": "integer",
@@ -459,24 +316,6 @@
             "description": "Layer is the draw order, as for Sprite. Give additive particles their\nown layer so they batch.",
             "minimum": -32768,
             "maximum": 32767
-          },
-          "LifeMax": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "LifeMax overrides the longest lifetime in seconds.",
-            "x-editor": {
-              "unit": "s"
-            }
-          },
-          "LifeMin": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "LifeMin overrides the shortest lifetime in seconds.",
-            "x-editor": {
-              "unit": "s"
-            }
           },
           "Live": {
             "type": "integer",
@@ -486,34 +325,349 @@
             "maximum": 65535,
             "x-runtime": true
           },
-          "Local": {
-            "type": "boolean",
-            "nullable": true,
-            "description": "Local overrides whether particles move with the emitter."
-          },
-          "Loop": {
-            "type": "boolean",
-            "nullable": true,
-            "description": "Loop overrides whether the cycle restarts after Duration."
-          },
-          "Max": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true,
-            "description": "Max overrides the pool capacity; zero means 256.",
-            "minimum": 0,
-            "maximum": 65535
-          },
-          "Params": {
+          "Overrides": {
             "type": "array",
             "nullable": true,
-            "description": "Params override the shader's Params vec4.",
+            "description": "Overrides change values of the effect's emitters for this instance:\nentry i overrides emitter i of the file. An entry past the file's\nemitters is ignored, and an emitter past the entries plays as the file\nsays. The slice stays as short as the last emitter that has an\noverride. The slice and the pointees of its entries are shared by\nclones: replace the slice (see [EmitterOverride]), never write through\nit. An instance cannot override the image or the shader of an emitter:\nthat is a different effect file.",
             "items": {
-              "type": "number",
-              "format": "float"
+              "type": "object",
+              "properties": {
+                "Angle": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "Angle overrides the emission direction.",
+                  "x-editor": {
+                    "step": 5,
+                    "unit": "deg"
+                  }
+                },
+                "Blend": {
+                  "type": "integer",
+                  "format": "int32",
+                  "nullable": true,
+                  "description": "Blend overrides the blend mode.",
+                  "minimum": 0,
+                  "maximum": 255,
+                  "x-enum": [
+                    {
+                      "value": 0,
+                      "name": "BlendNormal",
+                      "doc": "BlendNormal draws the source over what is below (alpha blending)."
+                    },
+                    {
+                      "value": 1,
+                      "name": "BlendAdditive",
+                      "doc": "BlendAdditive adds the source color to what is below: glows, fire,\nsparks."
+                    },
+                    {
+                      "value": 2,
+                      "name": "BlendMultiply",
+                      "doc": "BlendMultiply multiplies what is below by the source color: white\nkeeps it, black darkens it to black."
+                    },
+                    {
+                      "value": 3,
+                      "name": "BlendScreen",
+                      "doc": "BlendScreen brightens like BlendAdditive but never exceeds white:\nsoft glows, light shafts, flashes."
+                    },
+                    {
+                      "value": 4,
+                      "name": "BlendSubtract",
+                      "doc": "BlendSubtract subtracts the source color from what is below:\ndarkening tints, negative light."
+                    },
+                    {
+                      "value": 5,
+                      "name": "BlendLighten",
+                      "doc": "BlendLighten keeps the brighter of source and destination per\nchannel: overlapping glows that do not add up."
+                    },
+                    {
+                      "value": 6,
+                      "name": "BlendErase",
+                      "doc": "BlendErase removes what is below by the source's alpha. Use it inside\na layer group to cut holes (fog of war, flashlight masks)."
+                    }
+                  ]
+                },
+                "Burst": {
+                  "type": "integer",
+                  "format": "int32",
+                  "nullable": true,
+                  "description": "Burst overrides the particles spawned at the start of each cycle.",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "Color": {
+                  "type": "string",
+                  "format": "color",
+                  "nullable": true,
+                  "description": "Color overrides the tint at birth.",
+                  "x-editor": {
+                    "color": true
+                  }
+                },
+                "Drag": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "Drag overrides the slowdown factor per second."
+                },
+                "Duration": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "Duration overrides the cycle length in seconds; zero is forever.",
+                  "x-editor": {
+                    "unit": "s"
+                  }
+                },
+                "EndColor": {
+                  "type": "string",
+                  "format": "color",
+                  "nullable": true,
+                  "description": "EndColor overrides the tint at death.",
+                  "x-editor": {
+                    "color": true
+                  }
+                },
+                "EndScale": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "EndScale overrides the size at death."
+                },
+                "FadeIn": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "FadeIn overrides the fraction of the life over which alpha ramps up.",
+                  "x-editor": {
+                    "min": 0,
+                    "max": 1,
+                    "step": 0.05
+                  }
+                },
+                "FadeOut": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "FadeOut overrides the fraction of the life over which alpha ramps down.",
+                  "x-editor": {
+                    "min": 0,
+                    "max": 1,
+                    "step": 0.05
+                  }
+                },
+                "Gravity": {
+                  "type": "object",
+                  "nullable": true,
+                  "description": "Gravity overrides the constant acceleration in units/s².",
+                  "properties": {
+                    "X": {
+                      "type": "number",
+                      "format": "float"
+                    },
+                    "Y": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "x-order": [
+                    "X",
+                    "Y"
+                  ]
+                },
+                "LifeMax": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "LifeMax overrides the longest lifetime in seconds.",
+                  "x-editor": {
+                    "unit": "s"
+                  }
+                },
+                "LifeMin": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "LifeMin overrides the shortest lifetime in seconds.",
+                  "x-editor": {
+                    "unit": "s"
+                  }
+                },
+                "Local": {
+                  "type": "boolean",
+                  "nullable": true,
+                  "description": "Local overrides whether particles move with the emitter."
+                },
+                "Loop": {
+                  "type": "boolean",
+                  "nullable": true,
+                  "description": "Loop overrides whether the cycle restarts after Duration."
+                },
+                "Max": {
+                  "type": "integer",
+                  "format": "int32",
+                  "nullable": true,
+                  "description": "Max overrides the pool capacity; zero means 256.",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "Params": {
+                  "type": "array",
+                  "nullable": true,
+                  "description": "Params override the shader's Params vec4.",
+                  "items": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                },
+                "RandomRotation": {
+                  "type": "boolean",
+                  "nullable": true,
+                  "description": "RandomRotation overrides whether particles start rotated at random."
+                },
+                "Rate": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "Rate overrides the particles spawned per second.",
+                  "x-editor": {
+                    "unit": "/s"
+                  }
+                },
+                "Scale": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "Scale overrides the particle size at birth."
+                },
+                "Shape": {
+                  "type": "integer",
+                  "format": "int32",
+                  "nullable": true,
+                  "description": "Shape overrides the spawn area.",
+                  "minimum": 0,
+                  "maximum": 255,
+                  "x-enum": [
+                    {
+                      "value": 0,
+                      "name": "EmitPoint",
+                      "doc": "EmitPoint spawns every particle at the emitter's position."
+                    },
+                    {
+                      "value": 1,
+                      "name": "EmitCircle",
+                      "doc": "EmitCircle spawns inside a disc of radius ShapeSize.X."
+                    },
+                    {
+                      "value": 2,
+                      "name": "EmitRect",
+                      "doc": "EmitRect spawns inside a rectangle of ShapeSize.X by ShapeSize.Y\ncentered on the emitter."
+                    }
+                  ]
+                },
+                "ShapeSize": {
+                  "type": "object",
+                  "nullable": true,
+                  "description": "ShapeSize overrides the spawn area's size.",
+                  "properties": {
+                    "X": {
+                      "type": "number",
+                      "format": "float"
+                    },
+                    "Y": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "x-order": [
+                    "X",
+                    "Y"
+                  ]
+                },
+                "SpeedMax": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "SpeedMax overrides the fastest initial speed in units/s.",
+                  "x-editor": {
+                    "unit": "u/s"
+                  }
+                },
+                "SpeedMin": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "SpeedMin overrides the slowest initial speed in units/s.",
+                  "x-editor": {
+                    "unit": "u/s"
+                  }
+                },
+                "SpinMax": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "SpinMax overrides the fastest rotation speed.",
+                  "x-editor": {
+                    "step": 5,
+                    "unit": "deg"
+                  }
+                },
+                "SpinMin": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "SpinMin overrides the slowest rotation speed.",
+                  "x-editor": {
+                    "step": 5,
+                    "unit": "deg"
+                  }
+                },
+                "Spread": {
+                  "type": "number",
+                  "format": "float",
+                  "nullable": true,
+                  "description": "Spread overrides the full cone width around Angle.",
+                  "x-editor": {
+                    "step": 5,
+                    "unit": "deg"
+                  }
+                }
+              },
+              "x-order": [
+                "Params",
+                "Blend",
+                "Color",
+                "EndColor",
+                "Scale",
+                "EndScale",
+                "FadeIn",
+                "FadeOut",
+                "Rate",
+                "Burst",
+                "Duration",
+                "Loop",
+                "Max",
+                "Shape",
+                "ShapeSize",
+                "LifeMin",
+                "LifeMax",
+                "Angle",
+                "Spread",
+                "SpeedMin",
+                "SpeedMax",
+                "Gravity",
+                "Drag",
+                "SpinMin",
+                "SpinMax",
+                "RandomRotation",
+                "Local"
+              ]
             },
-            "minItems": 4,
-            "maxItems": 4
+            "x-editor": {
+              "hidden": true
+            }
           },
           "Pool": {
             "type": "integer",
@@ -523,136 +677,12 @@
             "maximum": 4294967295,
             "x-runtime": true
           },
-          "RandomRotation": {
-            "type": "boolean",
-            "nullable": true,
-            "description": "RandomRotation overrides whether particles start rotated at random."
-          },
-          "Rate": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "Rate overrides the particles spawned per second.",
-            "x-editor": {
-              "unit": "/s"
-            }
-          },
-          "Scale": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "Scale overrides the particle size at birth."
-          },
           "Seed": {
             "type": "integer",
             "format": "int32",
             "description": "Seed seeds the random numbers. Zero derives it from the entity.",
             "minimum": 0,
             "maximum": 4294967295
-          },
-          "Shader": {
-            "type": "string",
-            "format": "asset",
-            "description": "Shader overrides the effect's shader. The zero handle uses the\neffect's own; an instance cannot override to no shader.",
-            "x-asset": "shader"
-          },
-          "Shape": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true,
-            "description": "Shape overrides the spawn area.",
-            "minimum": 0,
-            "maximum": 255,
-            "x-enum": [
-              {
-                "value": 0,
-                "name": "EmitPoint",
-                "doc": "EmitPoint spawns every particle at the emitter's position."
-              },
-              {
-                "value": 1,
-                "name": "EmitCircle",
-                "doc": "EmitCircle spawns inside a disc of radius ShapeSize.X."
-              },
-              {
-                "value": 2,
-                "name": "EmitRect",
-                "doc": "EmitRect spawns inside a rectangle of ShapeSize.X by ShapeSize.Y\ncentered on the emitter."
-              }
-            ]
-          },
-          "ShapeSize": {
-            "type": "object",
-            "nullable": true,
-            "description": "ShapeSize overrides the spawn area's size.",
-            "properties": {
-              "X": {
-                "type": "number",
-                "format": "float"
-              },
-              "Y": {
-                "type": "number",
-                "format": "float"
-              }
-            },
-            "x-order": [
-              "X",
-              "Y"
-            ]
-          },
-          "SpeedMax": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "SpeedMax overrides the fastest initial speed in units/s.",
-            "x-editor": {
-              "unit": "u/s"
-            }
-          },
-          "SpeedMin": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "SpeedMin overrides the slowest initial speed in units/s.",
-            "x-editor": {
-              "unit": "u/s"
-            }
-          },
-          "SpinMax": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "SpinMax overrides the fastest rotation speed.",
-            "x-editor": {
-              "step": 5,
-              "unit": "deg"
-            }
-          },
-          "SpinMin": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "SpinMin overrides the slowest rotation speed.",
-            "x-editor": {
-              "step": 5,
-              "unit": "deg"
-            }
-          },
-          "Spread": {
-            "type": "number",
-            "format": "float",
-            "nullable": true,
-            "description": "Spread overrides the full cone width around Angle.",
-            "x-editor": {
-              "step": 5,
-              "unit": "deg"
-            }
-          },
-          "Sprite": {
-            "type": "string",
-            "format": "asset",
-            "description": "Sprite overrides the effect's particle image. The zero handle uses the\neffect's own; an instance cannot override back to the placeholder.",
-            "x-asset": "sprite"
           },
           "Stop": {
             "type": "boolean",
@@ -671,35 +701,7 @@
           "Stop",
           "DespawnOnDone",
           "Seed",
-          "Sprite",
-          "Shader",
-          "Params",
-          "Blend",
-          "Color",
-          "EndColor",
-          "Scale",
-          "EndScale",
-          "FadeIn",
-          "FadeOut",
-          "Rate",
-          "Burst",
-          "Duration",
-          "Loop",
-          "Max",
-          "Shape",
-          "ShapeSize",
-          "LifeMin",
-          "LifeMax",
-          "Angle",
-          "Spread",
-          "SpeedMin",
-          "SpeedMax",
-          "Gravity",
-          "Drag",
-          "SpinMin",
-          "SpinMax",
-          "RandomRotation",
-          "Local",
+          "Overrides",
           "Pool",
           "Time",
           "Live",

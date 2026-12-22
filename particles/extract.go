@@ -62,8 +62,8 @@ func (x *Extract) Run(*system.Context) {
 		}
 		for i, l := range p.lanes {
 			ee := &eff.Emitters[i]
-			resolved := Resolve(ee, c)
-			culled += x.queueLane(l, &resolved, SpriteOf(ee, c), ShaderOf(ee, c), t, c.Layer+resolved.Layer, bounds)
+			resolved := Resolve(ee, c, i)
+			culled += x.queueLane(l, &resolved, ee.SpriteRef, ee.ShaderRef, t, c.Layer+resolved.Layer, bounds)
 		}
 	}
 	x.queue.AddCulled(culled)

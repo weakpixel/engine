@@ -54,6 +54,7 @@ func TestParticlesNamespace(t *testing.T) {
 func play() { return particles.Play("fx/spark.fx.json", vec2(3, 4)) }
 func stop(e) { particles.Stop(e) }
 func restart(e) { particles.Restart(e) }
+func overrides(e) { return e.ParticleEmitter.Overrides }
 `)
 	res, err := te.call(t, m, "play")
 	if err != nil {
@@ -76,6 +77,10 @@ func restart(e) { particles.Restart(e) }
 	}
 	if _, err := te.call(t, m, "stop", goscript.Value{}); err == nil || !strings.Contains(err.Error(), "particles.Stop: entity 0:0 is not alive") {
 		t.Fatalf("Stop of nil: %v", err)
+	}
+	// The per-emitter overrides are a list: not reachable from scripts.
+	if _, err := te.call(t, m, "overrides", res[0]); err == nil || !strings.Contains(err.Error(), "is not reachable from scripts") {
+		t.Fatalf("reading Overrides: %v", err)
 	}
 }
 
