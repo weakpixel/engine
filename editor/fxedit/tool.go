@@ -189,9 +189,6 @@ func (t *Tool) Open(s *toolshell.Shell, key string) error {
 	t.st = NewState(key, Hooks{
 		Edit: s.Edit, Create: s.Create,
 		Exists: func(k string) bool {
-			if files := s.Files(); files != nil {
-				return slices.Contains(files, k)
-			}
 			if s.FS() == nil {
 				return false
 			}
@@ -225,12 +222,7 @@ func (t *Tool) Load(text []byte) error {
 
 // refreshAssets reads the asset folder for the pickers.
 func (t *Tool) refreshAssets() {
-	var images, shaders []string
-	if files := t.shell.Files(); files != nil {
-		images, shaders = ClassifyAssets(files)
-	} else {
-		images, shaders = ListAssets(t.shell.FS())
-	}
+	images, shaders := ListAssets(t.shell.FS())
 	sig := strings.Join(images, "\n") + "\x00" + strings.Join(shaders, "\n")
 	if sig == t.imagesSig {
 		return
@@ -342,6 +334,22 @@ func (t *Tool) moveEmitter(p gfx.Vec2) {
 	}
 }
 
+// AssetsChanged implements [toolshell.AssetsListener]: a host that reports
+// file changes makes polling the asset folder unnecessary; the pickers
+// refresh when an image, a shader or a folder changed.
+func (t *Tool) AssetsChanged(_ *toolshell.Shell, paths []string) {
+	if t.st == nil {
+		return
+	}
+	for _, p := range paths {
+		switch strings.ToLower(path.Ext(p)) {
+		case ".png", ".jpg", ".jpeg", ".kage", "":
+			t.refreshAssets()
+			return
+		}
+	}
+}
+
 // Sync implements [toolshell.Syncer]: it keeps the preview entities in step
 // with the model and the clock.
 func (t *Tool) Sync(s *toolshell.Shell) {
@@ -350,7 +358,7 @@ func (t *Tool) Sync(s *toolshell.Shell) {
 		return
 	}
 	t.tick++
-	if t.tick%reListEvery == 0 && s.Files() == nil {
+	if t.tick%reListEvery == 0 && !s.HostNotifies() {
 		t.refreshAssets()
 	}
 	if t.tick%markerEvery == 1 || t.paramsKey == "\x00" {

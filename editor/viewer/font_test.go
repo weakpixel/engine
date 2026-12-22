@@ -20,14 +20,9 @@ func fontFiles() fstest.MapFS {
 
 func TestFontSizesFromLevelsAndPrefabs(t *testing.T) {
 	files := fontFiles()
-	got := fontSizes(files, projectFiles(files, nil), "fonts/ui.ttf")
+	got := fontSizes(files, projectFiles(files), "fonts/ui.ttf")
 	if want := []float64{9.5, 16, 24}; !slices.Equal(got, want) {
 		t.Errorf("sizes = %v, want %v (other fonts and other file kinds do not count)", got, want)
-	}
-	// The page build gets a list instead of walking the filesystem.
-	got = fontSizes(files, projectFiles(files, []string{"levels/a.level.json", "notes.txt"}), "fonts/ui.ttf")
-	if want := []float64{16, 24}; !slices.Equal(got, want) {
-		t.Errorf("sizes from a file list = %v, want %v", got, want)
 	}
 	if got := fontSizes(nil, nil, "fonts/ui.ttf"); got != nil {
 		t.Errorf("no filesystem: %v", got)

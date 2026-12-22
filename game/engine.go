@@ -205,6 +205,9 @@ func New(cfg Config) *Engine {
 	var shotsEnv shotEnv
 	cfg.Screenshots, shotsEnv = resolveShotEnv(cfg.Screenshots, os.Getenv)
 	cfg.CameraRig.Check()
+	if cfg.AssetsOnDemand && cfg.Library == nil {
+		panic("game: Config.AssetsOnDemand needs Config.Library")
+	}
 	if cfg.Library != nil {
 		if cfg.FS != nil {
 			panic("game: set Config.FS or Config.Library, not both")

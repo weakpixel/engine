@@ -81,9 +81,18 @@ The code is in `asset/library`, stdlib plus `asset`.
   The same walk powers the entries (loadable files nothing in the package references), the packages a package uses, and `wpix assets check`.
   Running the loaders' `Decode` instead would need the Ebiten packages in the tool.
 - **Catalog when listing is impossible.**
-  `Open` reads `assets.catalog.json` or lists the FS (`fs.WalkDir`).
+  `Open` reads `assets.catalog.json` or lists the FS.
   HTTP cannot list, and a packed build has its files inside zips, so both ship a catalog written by `wpix assets`.
   Its `version` stays 0 until a release.
+- **Open is lazy and checks nothing.**
+  A package's files, entries and uses depend only on its own folder, the root's ignore file and `library.json`, so `Open` lists the root alone and resolves a package when something needs it (`resolve.go`: `buildPackage` is shared with `Scan`, so lazy and scanned packages are equal).
+  Resolving has two stages: walking (files and ignore rules, needed to read any file of the package, since its ignore file may hide it) and resolving (the references of its files).
+  A package that another uses is only walked: its files must be readable, its references are not needed.
+  The checks (names, references, textures over 8192 pixels, cycles) belong to `Scan`: `Open` once opened every texture to size it and threw the result away, which cost a request per file over HTTP.
+  A reference to another package counts as a use when that package exists, whether or not the file does, so no package needs another's listing.
+- **On-demand mode.**
+  `game.Config.AssetsOnDemand` holds `boot/` and `global/` instead of preloading their entries, and `Engine.LoadPackage` holds.
+  A game wants the preload (it knows what is loaded); an editor or previewer opens one file and loads what it asks for, so editor pages always set it.
 - **Packs are zips mounted into a union FS with ordered layers.**
   `archive/zip.Reader` is an `fs.FS` with random access and per-file compression (stored for PNG and Ogg, deflate for JSON).
   The server's `Options.FS` is the library's mount table over the base FS, so the asset system is unchanged.

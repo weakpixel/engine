@@ -104,12 +104,7 @@ func (v *shaderView) Open(s *toolshell.Shell, key string) error {
 	if ov := s.Overlay(); ov != nil {
 		ov.Set(sampleKey, sampleImage())
 	}
-	var images []string
-	if files := s.Files(); files != nil {
-		images, _ = fxedit.ClassifyAssets(files)
-	} else {
-		images, _ = fxedit.ListAssets(s.FS())
-	}
+	images, _ := fxedit.ListAssets(s.FS())
 	v.textures = images
 	if s.Overlay() != nil {
 		v.textures = append([]string{sampleKey}, images...)

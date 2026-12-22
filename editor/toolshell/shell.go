@@ -82,6 +82,15 @@ type Syncer interface {
 	Sync(s *Shell)
 }
 
+// AssetsListener is an optional interface of a [Tool]: AssetsChanged is
+// called when the host reports changed asset files (the keys in paths: files
+// created, changed or removed, or folders), after the file system forgot its
+// listings of them and the engine was told. A tool that lists the asset
+// folder refreshes its list here when [Shell.HostNotifies].
+type AssetsListener interface {
+	AssetsChanged(s *Shell, paths []string)
+}
+
 // Initializer is an optional interface of a [Tool]: Init is called once,
 // when the engine exists and before its schedule is built, so a tool can
 // install engine packages that add systems (the voice tool installs
@@ -161,10 +170,10 @@ type Config struct {
 	// tools. A [FileDocument] is loaded into the tool on the first tick; a
 	// [HostDocument] waits for the host's document message.
 	Document Document
-	// Files lists the asset keys of every file in the asset root, for hosts
-	// whose filesystem cannot list directories (the page build). Tools that
-	// list assets use it when set and walk FS otherwise. Optional.
-	Files []string
+	// HostNotifies says the host sends assetsChanged when files appear,
+	// change or go away (the page build), so tools need not poll the asset
+	// folder: they refresh what they list in [AssetsListener.AssetsChanged].
+	HostNotifies bool
 	// Root is the asset root as a directory of the host's filesystem, where
 	// [Shell.Create] writes natively. Empty in the page build, where the
 	// host writes.
@@ -267,9 +276,9 @@ func (s *Shell) Receive(msg []byte) { s.inbox.Push(msg) }
 // FS returns Config.FS: the asset filesystem, nil if the command set none.
 func (s *Shell) FS() fs.FS { return s.cfg.FS }
 
-// Files returns Config.Files: the asset keys the host listed, nil if it
-// listed none (walk [Shell.FS] then).
-func (s *Shell) Files() []string { return s.cfg.Files }
+// HostNotifies returns Config.HostNotifies: the host tells the shell when
+// asset files change, so a tool that lists assets does not need to poll.
+func (s *Shell) HostNotifies() bool { return s.cfg.HostNotifies }
 
 // Overlay returns Config.Overlay, nil if the command set none.
 func (s *Shell) Overlay() *OverlayFS { return s.cfg.Overlay }
@@ -392,7 +401,13 @@ func (s *Shell) handle(raw []byte) {
 	case "invoke":
 		s.invokeHost(m.ID, m.Command, m.Arguments)
 	case "assetsChanged":
+		if inv, ok := s.cfg.FS.(interface{ Invalidate(...string) }); ok {
+			inv.Invalidate(m.Paths...)
+		}
 		s.e.Assets().Changed(m.Paths...)
+		if l, ok := s.cfg.Tool.(AssetsListener); ok {
+			l.AssetsChanged(s, m.Paths)
+		}
 	case shotproto.Type:
 		var r shotproto.Request
 		if err := json.Unmarshal(raw, &r); err != nil {

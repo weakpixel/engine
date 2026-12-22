@@ -5,7 +5,7 @@ The design of the editor around it is in [editor.md](editor.md); the tool shell'
 
 ## Protocol
 
-The page the game runs in also carries fields that are not messages: `weakpixelHost.stage`, `path`, `assetBase`, `files`, `untitled`, `god` (the project's GOD file texts, which name a prefab stage's components without the game's build; see [editor.md](editor.md)) and `gameScript` ([script-games.md](script-games.md#the-editor-files)); they stay outside the version.
+The page the game runs in also carries fields that are not messages: `weakpixelHost.stage`, `path`, `assetBase`, `assetList`, `untitled`, `god` (the project's GOD file texts, which name a prefab stage's components without the game's build; see [editor.md](editor.md)) and `gameScript` ([script-games.md](script-games.md#the-editor-files)); they stay outside the version.
 
 JSON objects with a `"type"`, version 2 (`bridge.Version`, sent in `ready`; it changes with no compatibility code until the first release).
 Components are named by their key, `Name` or `group.Name` ([identity](../guide/god/game-object-definition.md#identity)), everywhere: in documents, `edit.component`, the first element of a `field` path and error texts.

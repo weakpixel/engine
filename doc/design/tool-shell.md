@@ -70,10 +70,19 @@ It is built from the user's module, like the level editor's game, and runs nativ
 **Page adapter (js/wasm only).**
 The tool protocol ([tool-protocol.md](tool-protocol.md)) runs over the same page transport as the level editor (`weakpixelHost.fromGame` and `toGame`).
 The page connection, the host's settings and the protocol version are in the leaf package `editor/hostlink` (`hostlink.ConnectPage`, `hostlink.Version`), which the bridge uses too, so a tool links neither the bridge nor the level editor.
-The page fields are `path` (the file's asset key), `untitled` (bool), `assetBase`, `files` and `initial` (initial control values, `hostlink.Initial`); there is no tool field: the wasm build picks the tool from the file name in `path` through the kind table (`hostlink.Path`). The level editor's page has one more field next to them, `gameScript`, the text of a script game's `game.gs` (`hostlink.GameScript`), which no tool reads.
+The page fields are `path` (the file's asset key), `untitled` (bool), `assetBase`, `assetList` and `initial` (initial control values, `hostlink.Initial`); there is no tool field: the wasm build picks the tool from the file name in `path` through the kind table (`hostlink.Path`). The level editor's page has one more field next to them, `gameScript`, the text of a script game's `game.gs` (`hostlink.GameScript`), which no tool reads.
 With `untitled` true the file has no name on disk yet and opens as an untitled document from its kind's untitled text; only a particle effect can be untitled (`path` `untitled.fx.json`), and its `ready` has `path` `""`.
 These are page fields, not messages, so they need no new protocol version.
 A level editor page and a tool page never share a game, so message types may repeat.
+
+**The listing endpoint.**
+`assetList` is the URL of an endpoint the host serves, because HTTP cannot list directories.
+`GET <assetList>?dir=<key>&depth=1|all` answers `{"dirs": [...], "files": [...]}`: the keys (asset-root-relative, slash-separated, sorted) of the folders and files in the folder `dir` (`.` for the root), its direct children with `depth=1` (the default) or everything below it with `depth=all`.
+Folders named `.*` or `node_modules` are left out with what is below them; files starting with `.` (an `.assetignore`) are listed.
+It answers `404` when `dir` is not a folder and `400` when it is not a valid path.
+The client is `editor/internal/assetlist`: it asks for the root, then a top folder as a whole (`depth=all`) the first time something lists inside it, so walking a package is one request; asking whether one name is a folder lists only its parent.
+`assetsChanged` makes it ask again for the top folders the changed keys are in (`Shell.HostNotifies` tells a tool the host does this, so it need not poll; `AssetsListener` hears the keys).
+`assetlist.Handler` is the reference implementation over an `fs.FS`; a host that reads the disk serves the same answers.
 
 The view group every tool shows (grid, cell and offset, background, zoom, Fit, 1:1 and Screenshot) comes from `Shell.ViewGroup`, and the shell handles its `set`s (`Shell.SetView`) and actions (`Shell.InvokeView`) before the tool. A checker background is a world layer, since the grid and overlays are drawn after the world: the `fx` tool adds a generated checker sprite on the lowest layer (the `anim` tool does not: the Dark, Black, Gray and Light backgrounds are enough for pixel art).
 A tool that reads a file as raw bytes (not through a loader) uses `Shell.FS`, the asset filesystem the command passes in `Config.FS`.

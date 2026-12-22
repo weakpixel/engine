@@ -212,33 +212,15 @@ func scan(fsys fs.FS) (*Catalog, []Finding, *Ignore, error) {
 				}
 				continue
 			}
-			g.Entries = append(g.Entries, key)
+			if p != "" && PackageOf(p) != name {
+				s.add(Error, ConfigFile, fmt.Sprintf("entry %q: the file is in package %s, not %s", key, PackageOf(p), name))
+			}
 		}
 	}
 	cat := &Catalog{Version: CatalogVersion}
+	known := func(name string) bool { return pkgs[name] != nil }
 	for _, name := range slices.Sorted(maps.Keys(pkgs)) {
-		g := pkgs[name]
-		uses := map[string]bool{}
-		local := map[string]bool{} // referenced from inside the package
-		for _, f := range g.Files {
-			for _, r := range refs[f] {
-				if r.Path == "" || !s.files[r.Path] && !(r.Library && s.libs[r.Path]) {
-					continue
-				}
-				if other := PackageOf(r.Path); other != "" && other != name {
-					uses[other] = true
-				}
-				local[r.Path] = true
-			}
-		}
-		for _, f := range g.Files {
-			if entryKind(KindOf(f)) && !local[f] && !slices.Contains(g.Entries, f) {
-				g.Entries = append(g.Entries, f)
-			}
-		}
-		slices.Sort(g.Entries)
-		g.Uses = slices.Sorted(maps.Keys(uses))
-		cat.Packages = append(cat.Packages, *g)
+		cat.Packages = append(cat.Packages, buildPackage(name, pkgs[name].Files, refs, cfg.Entries[name], known))
 	}
 	s.checkCycles(cat)
 	for _, f := range files {

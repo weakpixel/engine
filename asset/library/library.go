@@ -18,7 +18,8 @@ type LoadFunc func(sc *asset.Scope, key string)
 // hand [Library.FS] to the asset server, then [Library.Attach] the server.
 type Library struct {
 	fs      *mountFS
-	cat     *Catalog
+	pkgs    *lazyCatalog
+	eager   bool // the packages came from a catalog file: all are resolved
 	loaders map[Kind]LoadFunc
 	srv     *asset.Server
 	packs   *asset.Store[Pack]
@@ -86,50 +87,58 @@ func (l *Library) OnMount(h MountHook) {
 }
 
 // Open opens the library at the root of base. If base has an
-// assets.catalog.json it is read; otherwise base is listed with [Scan]
-// (its findings are ignored here: run wpix assets check). A file system
-// that cannot list directories (HTTP) needs a catalog. A listed base keeps
-// the rules of its ignore files ([IgnoreFile]): [Library.FS] does not
-// serve an ignored file from it, so a loose library behaves like its
-// packed or embedded build. Mounted overlays are not filtered.
+// assets.catalog.json it is read: every package is known at once. Otherwise
+// base is listed, lazily: Open reads only its root (the ignore file and the
+// names of the top folders), and a package is listed and its references
+// are read the first time something needs it ([Library.Package],
+// LoadPackage, HoldPackage, a read of one of its files). Opening costs the
+// same for a library of ten files and of fifty thousand; a package costs
+// what its own folder holds. Open never checks anything (no image is
+// opened, no reference is verified): run wpix assets check, which uses
+// [Scan]. A file system that cannot list directories (HTTP) needs a
+// catalog. A listed base keeps the rules of its ignore files
+// ([IgnoreFile]): [Library.FS] does not serve an ignored file from it, so
+// a loose library behaves like its packed or embedded build. Mounted
+// overlays are not filtered.
 //
 // It returns an error for an invalid catalog or library.json, or a base
 // without a catalog that cannot be listed.
 func Open(base fs.FS) (*Library, error) {
-	cat, ig, err := loadCatalog(base)
+	pk, eager, err := loadPackages(base)
 	if err != nil {
 		return nil, err
 	}
-	l := &Library{cat: cat, loaders: map[Kind]LoadFunc{}, packOf: map[string]string{}}
+	l := &Library{pkgs: pk, eager: eager, loaders: map[Kind]LoadFunc{}, packOf: map[string]string{}}
 	packed := map[string]bool{}
-	for _, p := range cat.Packages {
-		if p.Pack != "" {
-			packed[p.Name] = true
-			l.packOf[p.Pack] = p.Name
+	if eager {
+		for _, p := range pk.catalog.Packages {
+			if p.Pack != "" {
+				packed[p.Name] = true
+				l.packOf[p.Pack] = p.Name
+			}
 		}
 	}
 	l.fs = newMountFS(base, packed)
-	l.fs.ignore = ig
+	l.fs.cat = pk
 	return l, nil
 }
 
-// loadCatalog reads the catalog of base, or scans base when it has none.
-// A scanned base also returns its ignore rules; with a catalog the
-// catalog is the file list and the rules are nil.
-func loadCatalog(base fs.FS) (*Catalog, *Ignore, error) {
+// loadPackages reads the catalog of base, or starts listing base lazily
+// when it has none.
+func loadPackages(base fs.FS) (pk *lazyCatalog, eager bool, err error) {
 	data, err := fs.ReadFile(base, CatalogFile)
 	if err == nil {
 		cat, err := ReadCatalog(data)
-		return cat, nil, err
+		if err != nil {
+			return nil, false, err
+		}
+		return eagerCatalog(cat), true, nil
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, fmt.Errorf("library: %s: %w", CatalogFile, err)
+		return nil, false, fmt.Errorf("library: %s: %w", CatalogFile, err)
 	}
-	if _, err := fs.ReadDir(base, "."); err != nil {
-		return nil, nil, fmt.Errorf("library: the file system cannot list directories and has no %s (write one with wpix assets catalog): %w", CatalogFile, err)
-	}
-	cat, _, ig, err := scan(base)
-	return cat, ig, err
+	pk, err = newLazyCatalog(base)
+	return pk, false, err
 }
 
 // FS returns the file system to read assets from: give it to
@@ -139,11 +148,49 @@ func (l *Library) FS() fs.FS { return l.fs }
 
 // Catalog returns the library's catalog: every package with its files,
 // entries, uses and pack, natively and over HTTP, before anything is
-// downloaded. Don't modify it.
-func (l *Library) Catalog() *Catalog { return l.cat }
+// downloaded. Without a catalog file it resolves every package, which
+// lists the whole library and reads its references (once): a tool's call,
+// not a running game's. Don't modify it.
+func (l *Library) Catalog() *Catalog { return l.pkgs.whole() }
 
-// Package returns the package named name ("global", "forest").
-func (l *Library) Package(name string) (*Package, bool) { return l.cat.Package(name) }
+// Packages returns the names of the top folders that may be packages,
+// sorted, without resolving any. A folder without files (or with only
+// ignored ones) is listed here but has no [Library.Package].
+func (l *Library) Packages() []string { return l.pkgs.names() }
+
+// Package returns the package named name ("global", "forest"), resolving
+// it on first use: its folder is listed and its references read, nothing of
+// any other package. It is false for a name that is no package. A package
+// that could not be read completely (a folder that fails to list, a
+// reference file that fails to read) is returned with what could be read,
+// and the error is in [Load.Err] of every load of it.
+func (l *Library) Package(name string) (*Package, bool) {
+	pkg, _, ok := l.pkgs.get(name)
+	return pkg, ok
+}
+
+// packKey returns the pack of package name, "" for loose files.
+func (l *Library) packKey(name string) string {
+	if !l.eager {
+		return ""
+	}
+	if p, ok := l.Package(name); ok {
+		return p.Pack
+	}
+	return ""
+}
+
+// hookPackage returns package name for a mount hook of a package that
+// another one uses: its files must be readable, which needs its folder
+// listed but none of its references (a level that uses a large art
+// package does not read that package's atlases). Without a catalog it has
+// the name and files only.
+func (l *Library) hookPackage(name string) (*Package, bool) {
+	if l.eager {
+		return l.Package(name)
+	}
+	return l.pkgs.files(name)
+}
 
 // Mounted returns the names of the packages whose packs are mounted now,
 // sorted. With loose files it is always empty: nothing needs mounting.
@@ -198,8 +245,8 @@ func (l *Library) MountPackage(sc *asset.Scope, name string) error {
 	p := l.mustPackage("MountPackage", name)
 	var errs []error
 	for _, pn := range append([]string{p.Name}, p.Uses...) {
-		if up, ok := l.cat.Package(pn); ok && up.Pack != "" {
-			if _, err := asset.LoadSync[Pack](sc, up.Pack); err != nil {
+		if pack := l.packKey(pn); pack != "" {
+			if _, err := asset.LoadSync[Pack](sc, pack); err != nil {
 				errs = append(errs, err)
 			}
 		}
@@ -215,7 +262,7 @@ func (l *Library) mustPackage(op, name string) *Package {
 	if l.srv == nil {
 		panic("library: " + op + " before Attach")
 	}
-	p, ok := l.cat.Package(name)
+	p, ok := l.Package(name)
 	if !ok {
 		panic(fmt.Sprintf("library: unknown package %q", name))
 	}
@@ -249,9 +296,10 @@ func (l *Library) HoldPackage(sc *asset.Scope, name string) *Load {
 func (l *Library) start(op string, sc *asset.Scope, name string, entries bool) *Load {
 	p := l.mustPackage(op, name)
 	ld := &Load{lib: l, sc: sc, pkg: p, entries: entries}
+	_, ld.resolveErr, _ = l.pkgs.get(name)
 	for _, pn := range append([]string{p.Name}, p.Uses...) {
-		if up, ok := l.cat.Package(pn); ok && up.Pack != "" {
-			ld.packs = append(ld.packs, asset.Load[Pack](sc, up.Pack))
+		if pack := l.packKey(pn); pack != "" {
+			ld.packs = append(ld.packs, asset.Load[Pack](sc, pack))
 		}
 	}
 	if !ld.advance() {
@@ -287,6 +335,9 @@ type Load struct {
 	packs   []asset.Handle[Pack]
 	started bool  // the packs are mounted (and the entries, if any, started)
 	err     error // a pack failed; the entries never start
+	// resolveErr is what the package's folder could not give (a listing or
+	// a reference file that failed to read): the load goes on with the rest.
+	resolveErr error
 }
 
 // Package returns the package being loaded.
@@ -323,13 +374,13 @@ func (ld *Load) Done() bool {
 	return ld.err != nil || ld.started && ld.sc.Done()
 }
 
-// Err returns the failed packs or the failed assets of the scope, joined,
-// or nil.
+// Err returns the failed packs, the failed assets of the scope and the
+// error of resolving the package (see [Library.Package]), joined, or nil.
 func (ld *Load) Err() error {
 	if ld.err != nil {
-		return ld.err
+		return errors.Join(ld.resolveErr, ld.err)
 	}
-	return ld.sc.Err()
+	return errors.Join(ld.resolveErr, ld.sc.Err())
 }
 
 // advance starts the entries once every pack is Ready and reports whether
@@ -351,7 +402,10 @@ func (ld *Load) advance() bool {
 		return true
 	}
 	for _, name := range append(slices.Clone(ld.pkg.Uses), ld.pkg.Name) {
-		pkg, ok := ld.lib.cat.Package(name)
+		pkg, ok := ld.pkg, true
+		if name != ld.pkg.Name {
+			pkg, ok = ld.lib.hookPackage(name)
+		}
 		if !ok {
 			continue
 		}

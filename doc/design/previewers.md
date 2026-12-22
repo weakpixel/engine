@@ -45,7 +45,7 @@ The shell it runs on is in [tool-shell.md](tool-shell.md); the editing tools are
   The budget is wall time, not audio: in a browser the page's audio callback shares the thread with the game, decoding is several times slower than natively, and a tick that decoded 2 s of audio (about 380 ms in wasm) made playback stutter.
 - **Which levels use a map.**
   Only in a library package: the `<map base>.level.json` beside the map (the engine spawns it with the map, see `LoadMap`), and the package's `<pkg>/<pkg>.level.json` when its backdrop (`<pkg>/<pkg>.tmj`, else `.world`) is or lists the map.
-  The previewer looks the files up with `Shell.Files()` (the page build) or `fs.Stat` (native); it lists no directory.
+  The previewer looks the files up with `fs.Stat` on the shell's file system (the page answers from its listing); it lists no directory.
 - **Overlay primitives.**
   `Shell.FillRect` draws axis-aligned rectangles; `Shell.StrokeLine` and `Shell.StrokePolyline` draw lines of any angle and width in window pixels (the shared 1×1 white pixel, scaled and rotated, with square ends and no anti-aliasing).
   `Shell.WindowRect` and `Shell.WindowPoint` map world positions to window pixels.

@@ -36,6 +36,10 @@ type Bridge struct {
 	mu    sync.Mutex
 	inbox [][]byte
 
+	// assetsChanged is called before the engine reloads the keys of an
+	// assetsChanged message (OnAssetsChanged).
+	assetsChanged func(keys []string)
+
 	ready bool
 	// early holds the errors reported before "ready", sent right after it,
 	// since a host may ignore messages that come before it.
@@ -83,6 +87,12 @@ func New(cfg editor.Config, t Transport) *Bridge {
 	b.Session = editor.New(cfg)
 	return b
 }
+
+// OnAssetsChanged sets fn, which runs on the game goroutine with the keys of
+// each assetsChanged message before the engine reloads them: the page's
+// file system forgets its listings of those keys there, so files the host
+// created or deleted show up. Call it before the first tick.
+func (b *Bridge) OnAssetsChanged(fn func(keys []string)) { b.assetsChanged = fn }
 
 // Receive queues one message from the host. It is safe to call from any
 // goroutine (a JavaScript callback, a reader of stdin); the message is
@@ -154,6 +164,9 @@ func (b *Bridge) handle(raw []byte) {
 	case "open":
 		b.open(m.Path, []byte(m.Text))
 	case "assetsChanged":
+		if b.assetsChanged != nil {
+			b.assetsChanged(m.Paths)
+		}
 		b.Engine().Assets().Changed(m.Paths...)
 	case "select":
 		b.Select(m.IDs...)

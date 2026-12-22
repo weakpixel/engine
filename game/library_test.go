@@ -296,3 +296,71 @@ func TestLibraryBindingsNeedActions(t *testing.T) {
 		t.Errorf("global assets: %d with actions, %d without; want the bindings file only with actions", with, without)
 	}
 }
+
+// onDemandFiles is libraryFiles plus a script library in global/ and a
+// texture nothing references, which a preloading boot would load.
+func onDemandFiles(t *testing.T) fstest.MapFS {
+	files := libraryFiles(t)
+	files["global/extra.png"] = files["global/ui.png"]
+	return files
+}
+
+// TestLibraryAssetsOnDemand checks that boot holds global/ without loading
+// its entries, that a key loads when asked, and that LoadPackage only holds.
+func TestLibraryAssetsOnDemand(t *testing.T) {
+	lib, err := library.Open(onDemandFiles(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mounted []string
+	lib.OnMount(func(_ *asset.Scope, pkg *library.Package) { mounted = append(mounted, pkg.Name) })
+	e := New(Config{NoAudio: true, InlineAssets: true, Library: lib, AssetsOnDemand: true})
+	t.Cleanup(e.Close)
+	boot := e.Boot()
+	if boot == nil {
+		t.Fatal("no boot load")
+	}
+	tickUntil(t, e, boot.Done, func() {})
+	if err := boot.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(mounted, []string{"global"}) {
+		t.Fatalf("mount hooks ran for %v, want [global]", mounted)
+	}
+	if ready, total := e.Assets().Global().Progress(); total != 0 {
+		t.Fatalf("boot loaded %d of %d assets, want none", ready, total)
+	}
+
+	// A key loads on request.
+	h, err := asset.LoadSync[render.Texture](e.Assets().Global(), "global/ui.png")
+	if err != nil || !asset.StoreOf[render.Texture](e.Assets()).Ready(h) {
+		t.Fatalf("texture on request: %v", err)
+	}
+
+	// LoadPackage holds: the files are readable, no entry loads.
+	sc := e.Assets().NewScope("one")
+	ld := e.LoadPackage(sc, "one")
+	tickUntil(t, e, ld.Done, func() {})
+	if _, total := sc.Progress(); total != 0 {
+		t.Fatalf("LoadPackage loaded %d assets, want none", total)
+	}
+	if !slices.Contains(mounted, "one") {
+		t.Fatalf("mount hooks ran for %v: LoadPackage must still mount", mounted)
+	}
+}
+
+// TestLibraryPreloadsByDefault checks that without AssetsOnDemand the boot
+// loads the entries of global/.
+func TestLibraryPreloadsByDefault(t *testing.T) {
+	e := newLibraryEngine(t, onDemandFiles(t), nil)
+	tickUntil(t, e, e.Boot().Done, func() {})
+	if _, total := e.Assets().Global().Progress(); total == 0 {
+		t.Fatal("boot loaded nothing")
+	}
+}
+
+func TestLibraryAssetsOnDemandNeedsLibrary(t *testing.T) {
+	mustPanic(t, "game: Config.AssetsOnDemand needs Config.Library", func() {
+		New(Config{NoAudio: true, InlineAssets: true, AssetsOnDemand: true})
+	})
+}

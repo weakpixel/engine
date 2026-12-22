@@ -26,19 +26,10 @@ func scanFile(name string) bool {
 	return strings.HasSuffix(name, ".level.json") || strings.HasSuffix(name, ".prefab.json")
 }
 
-// projectFiles lists the files to scan: files when the host gave a list
-// (the page build cannot list directories), else every level and prefab
-// under fsys.
-func projectFiles(fsys fs.FS, files []string) []string {
+// projectFiles lists the files to scan: every level and prefab under fsys
+// (the page build lists folders through its file system).
+func projectFiles(fsys fs.FS) []string {
 	var out []string
-	if files != nil {
-		for _, f := range files {
-			if scanFile(f) {
-				out = append(out, f)
-			}
-		}
-		return out
-	}
 	if fsys == nil {
 		return nil
 	}

@@ -21,24 +21,16 @@ type fileLookup struct {
 	worldMaps func(world string) []string
 }
 
-// lookupOf reads the project through the shell: the page build's file list
-// when there is one, else probes the filesystem. No directory is listed.
+// lookupOf reads the project through the shell's file system. No directory
+// is listed.
 func lookupOf(s *toolshell.Shell) fileLookup {
 	var l fileLookup
-	if files := s.Files(); files != nil {
-		set := make(map[string]bool, len(files))
-		for _, f := range files {
-			set[f] = true
+	l.exists = func(key string) bool {
+		if s.FS() == nil {
+			return false
 		}
-		l.exists = func(key string) bool { return set[key] }
-	} else {
-		l.exists = func(key string) bool {
-			if s.FS() == nil {
-				return false
-			}
-			st, err := fs.Stat(s.FS(), key)
-			return err == nil && !st.IsDir()
-		}
+		st, err := fs.Stat(s.FS(), key)
+		return err == nil && !st.IsDir()
 	}
 	l.worldMaps = func(world string) []string {
 		if s.FS() == nil {

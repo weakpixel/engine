@@ -44,19 +44,29 @@ func (e *Engine) mountLibrary() {
 }
 
 // bootLibrary starts loading the entries of boot/ (when there is one) and
-// of global/ into the global scope. It runs after every loader is
-// registered. With boot/, global/'s packs mount in the background.
+// of global/ into the global scope; with Config.AssetsOnDemand it only
+// holds them (their files become readable, no entry loads). It runs after
+// every loader is registered. With boot/, global/'s packs mount in the
+// background.
 func (e *Engine) bootLibrary() {
 	lib := e.cfg.Library
 	if lib == nil {
 		return
 	}
 	if _, ok := lib.Package(library.BootDir); ok {
-		lib.LoadPackage(e.assets.Global(), library.BootDir)
+		e.loadOrHold(e.assets.Global(), library.BootDir)
 	}
 	if _, ok := lib.Package(library.GlobalDir); ok {
-		e.boot = lib.LoadPackage(e.assets.Global(), library.GlobalDir)
+		e.boot = e.loadOrHold(e.assets.Global(), library.GlobalDir)
 	}
+}
+
+// loadOrHold is LoadPackage, or HoldPackage with Config.AssetsOnDemand.
+func (e *Engine) loadOrHold(sc *asset.Scope, name string) *library.Load {
+	if e.cfg.AssetsOnDemand {
+		return e.cfg.Library.HoldPackage(sc, name)
+	}
+	return e.cfg.Library.LoadPackage(sc, name)
 }
 
 // setLoaders maps every kind the convention knows to the engine's load
@@ -98,7 +108,9 @@ func (e *Engine) Boot() *library.Load { return e.boot }
 // returns at once (see library.Library.LoadPackage): the explicit preload
 // of a package, for prefabs, effects or sounds that code spawns or plays by
 // key. Loading a level never preloads its package. Load into a level's
-// scope (Level.Scope) to release the assets with the level.
+// scope (Level.Scope) to release the assets with the level. With
+// Config.AssetsOnDemand it only makes the package's files readable (see
+// library.Library.HoldPackage): no entry loads.
 //
 // It panics with "game: LoadPackage: Config.Library is nil" and like the
 // library for an unknown package.
@@ -106,7 +118,7 @@ func (e *Engine) LoadPackage(sc *asset.Scope, name string) *library.Load {
 	if e.cfg.Library == nil {
 		panicf("LoadPackage: Config.Library is nil")
 	}
-	return e.cfg.Library.LoadPackage(sc, name)
+	return e.loadOrHold(sc, name)
 }
 
 // LoadLevelBase loads the level named base, a key without suffix

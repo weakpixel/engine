@@ -26,8 +26,8 @@ func Untitled() bool { return false }
 // the file to open first, "" when it is not set.
 func Path() string { return os.Getenv(EnvPath) }
 
-// Files returns nil: a native game lists its own assets.
-func Files() []string { return nil }
+// AssetList returns false: a native game lists its own assets.
+func AssetList() (string, bool) { return "", false }
 
 // GOD returns nil: a native game registers its own components.
 func GOD() []string { return nil }

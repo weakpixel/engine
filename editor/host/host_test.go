@@ -20,6 +20,7 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/hostlink"
+	"github.com/weakpixel/engine/editor/internal/assetlist"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
@@ -259,7 +260,7 @@ func TestLayeredFSDirectories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := newLayeredFS(h, fstest.MapFS{"a/b.txt": {Data: []byte("x")}}, []string{"a/c.txt", "d/e.txt"})
+	l := newLayeredFS(h, fstest.MapFS{"a/b.txt": {Data: []byte("x")}}, listOver(t, fstest.MapFS{"a/c.txt": {}, "d/e.txt": {}}))
 	for _, dir := range []string{".", "a", "d"} {
 		if _, err := fs.ReadDir(l, dir); err != nil {
 			t.Errorf("ReadDir(%q): %v", dir, err)
@@ -273,6 +274,31 @@ func TestLayeredFSDirectories(t *testing.T) {
 	if err != nil || len(walked) != 6 { // ., a, a/b.txt, a/c.txt, d, d/e.txt
 		t.Errorf("WalkDir: %v, %v", walked, err)
 	}
+}
+
+// listOver serves the listing endpoint over files and returns the client of it.
+func listOver(t *testing.T, files fs.FS) *assetlist.FS {
+	t.Helper()
+	srv := httptest.NewServer(assetlist.Handler(files))
+	t.Cleanup(srv.Close)
+	l, err := assetlist.New(srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+// workspace serves files like a host page does: the files at /assets/ and
+// the listing endpoint at /list. It returns the server and the page fields
+// that point at them.
+func workspace(t *testing.T, files fstest.MapFS) (base, list string) {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.Handle("/assets/", http.StripPrefix("/assets", http.FileServer(http.FS(files))))
+	mux.Handle("/list", assetlist.Handler(files))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv.URL + "/assets/", srv.URL + "/list"
 }
 
 // TestLayeredFSNoOwn: with no game files the index alone lists, and files
@@ -290,7 +316,7 @@ func TestLayeredFSNoOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := newLayeredFS(h, nil, []string{"a/c.txt"})
+	l := newLayeredFS(h, nil, listOver(t, fstest.MapFS{"a/c.txt": {}}))
 	if es, err := fs.ReadDir(l, "a"); err != nil || len(es) != 1 {
 		t.Fatalf("ReadDir: %v, %v", es, err)
 	}
@@ -544,13 +570,10 @@ func openPrefabFiles(t *testing.T, g Game, godText, doc string, more map[string]
 		"assets.catalog.json":  {Data: []byte(`{"version":0}`)},
 		"global/k.prefab.json": {Data: []byte(doc)},
 	}
-	keys := []string{"assets.catalog.json", "global/k.prefab.json"}
 	for k, text := range more {
 		files[k] = &fstest.MapFile{Data: []byte(text)}
-		keys = append(keys, k)
 	}
-	srv := httptest.NewServer(http.StripPrefix("/assets", http.FileServer(http.FS(files))))
-	t.Cleanup(srv.Close)
+	base, list := workspace(t, files)
 	rec := &recordHost{}
 	var br *bridge.Bridge
 	connect := func(cfg editor.Config) (*bridge.Bridge, bool) { br = bridge.New(cfg, rec); return br, true }
@@ -559,8 +582,8 @@ func openPrefabFiles(t *testing.T, g Game, godText, doc string, more map[string]
 		gods = []string{godText}
 	}
 	page := Page{
-		Stage: StagePrefab, Path: "global/k.prefab.json", AssetBase: srv.URL + "/assets/",
-		Files: keys, GOD: gods, Connect: connect,
+		Stage: StagePrefab, Path: "global/k.prefab.json", AssetBase: base, AssetList: list,
+		GOD: gods, Connect: connect,
 	}
 	e, sess, err := Build(g, page)
 	if err != nil {
@@ -604,9 +627,8 @@ func firstOfType(msgs []map[string]any, typ string) map[string]any {
 // window, so no letterbox bars show whatever the game's resolution is.
 func TestPrefabStageFillsWindow(t *testing.T) {
 	files := fstest.MapFS{"assets.catalog.json": {Data: []byte(`{"version":0}`)}}
-	srv := httptest.NewServer(http.StripPrefix("/assets", http.FileServer(http.FS(files))))
-	defer srv.Close()
-	page := Page{Stage: StagePrefab, AssetBase: srv.URL + "/assets/", Files: []string{"assets.catalog.json"}}
+	base, list := workspace(t, files)
+	page := Page{Stage: StagePrefab, AssetBase: base, AssetList: list}
 	e, _, err := Build(PrefabGame(), page)
 	if err != nil {
 		t.Fatal(err)
@@ -640,14 +662,13 @@ func TestPrefabGameUngroupedGOD(t *testing.T) {
 		"assets.catalog.json":  {Data: []byte(`{"version":0}`)},
 		"global/c.prefab.json": {Data: []byte(coinDoc)},
 	}
-	srv := httptest.NewServer(http.StripPrefix("/assets", http.FileServer(http.FS(files))))
-	defer srv.Close()
+	base, list := workspace(t, files)
 	rec := &recordHost{}
 	var br *bridge.Bridge
 	connect := func(cfg editor.Config) (*bridge.Bridge, bool) { br = bridge.New(cfg, rec); return br, true }
 	page := Page{
-		Stage: StagePrefab, Path: "global/c.prefab.json", AssetBase: srv.URL + "/assets/",
-		Files: []string{"assets.catalog.json", "global/c.prefab.json"}, GOD: []string{coinGOD, `{"version":7}`},
+		Stage: StagePrefab, Path: "global/c.prefab.json", AssetBase: base, AssetList: list,
+		GOD:     []string{coinGOD, `{"version":7}`},
 		Connect: connect,
 	}
 	e, _, err := Build(PrefabGame(), page)
@@ -755,5 +776,103 @@ func TestGamePrefab(t *testing.T) {
 				t.Errorf("a plain system ran %d times in 3 ticks of the prefab stage's Play", plain.runs)
 			}
 		})
+	}
+}
+
+// TestBuildIsOnDemand checks that an editor page boots a library without
+// loading global/'s entries or touching a package it does not use.
+func TestBuildIsOnDemand(t *testing.T) {
+	files := fstest.MapFS{
+		"global/ui.png":          {Data: []byte("png")},
+		"a/one.level.json":       {Data: []byte(emptyLevel)},
+		"big/readme.json":        {Data: []byte(`{}`)},
+		"big/deep/tex.png":       {Data: []byte("png")},
+		"big/deep/more/tex2.png": {Data: []byte("png")},
+	}
+	reads := map[string]int{}
+	g := newTestGame()
+	g.FS = func() (fs.FS, error) { return files, nil }
+	g.Config = func(fsys fs.FS) (game.Config, error) {
+		lib, err := library.Open(countReads{fsys, reads})
+		if err != nil {
+			return game.Config{}, err
+		}
+		return game.Config{NoAudio: true, Library: lib, Width: 320, Height: 180, Input: game.InputConfig{Source: &input.ManualSource{}}}, nil
+	}
+	e, _, err := Build(g.Game, Page{Path: "a/one.level.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	for range 5 {
+		if err := e.Update(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, total := e.Assets().Global().Progress(); total != 0 {
+		t.Errorf("the page loaded %d assets of global/ at boot, want none", total)
+	}
+	for name, n := range reads {
+		if strings.HasPrefix(name, "big") {
+			t.Errorf("the page read %s (%d times): a package it does not use", name, n)
+		}
+	}
+}
+
+// countReads counts the paths read from the wrapped file system.
+type countReads struct {
+	fs.FS
+	n map[string]int
+}
+
+func (c countReads) Open(name string) (fs.File, error) {
+	c.n[name]++
+	return c.FS.Open(name)
+}
+
+// TestAssetsChangedRelists checks that a file the host creates shows in the
+// page's folder listing after its assetsChanged message, and that a folder
+// the page never looked into costs no request.
+func TestAssetsChangedRelists(t *testing.T) {
+	files := fstest.MapFS{
+		"assets.catalog.json":  {Data: []byte(`{"version":0}`)},
+		"global/k.prefab.json": {Data: []byte(`{"objects":[]}`)},
+	}
+	base, list := workspace(t, files)
+	var seen fs.FS
+	g := PrefabGame()
+	inner := g.Config
+	g.Config = func(fsys fs.FS) (game.Config, error) { seen = fsys; return inner(fsys) }
+	var c connector
+	e, _, err := Build(g, Page{Stage: StagePrefab, Path: "global/k.prefab.json", AssetBase: base, AssetList: list, Connect: c.connect})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	names := func(dir string) []string {
+		es, err := fs.ReadDir(seen, dir)
+		if err != nil {
+			return nil
+		}
+		var out []string
+		for _, e := range es {
+			out = append(out, e.Name())
+		}
+		return out
+	}
+	if got := names("global"); !slices.Equal(got, []string{"k.prefab.json"}) {
+		t.Fatalf("global = %v", got)
+	}
+	files["global/new.png"] = &fstest.MapFile{Data: []byte("png")}
+	if got := names("global"); len(got) != 1 {
+		t.Fatalf("the listing is cached until the host says something changed: %v", got)
+	}
+	msg, _ := json.Marshal(map[string]any{"type": "assetsChanged", "paths": []string{"global/new.png"}})
+	c.b.Receive(msg)
+	if err := e.Update(); err != nil {
+		t.Fatal(err)
+	}
+	if got := names("global"); !slices.Equal(got, []string{"k.prefab.json", "new.png"}) {
+		t.Fatalf("global after assetsChanged = %v", got)
 	}
 }

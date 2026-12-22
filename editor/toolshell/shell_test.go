@@ -371,3 +371,43 @@ func TestShellCallsInitializer(t *testing.T) {
 		t.Errorf("Init %d times, Open %d times, want once each", tool.inits, len(tool.opened))
 	}
 }
+
+// listeningFS records Invalidate, like a page's file system with a listing.
+type listeningFS struct {
+	fstest.MapFS
+	invalidated []string
+}
+
+func (l *listeningFS) Invalidate(keys ...string) { l.invalidated = append(l.invalidated, keys...) }
+
+// listeningTool is a counterTool that wants to hear about asset changes.
+type listeningTool struct {
+	counterTool
+	heard [][]string
+}
+
+func (l *listeningTool) AssetsChanged(_ *Shell, paths []string) { l.heard = append(l.heard, paths) }
+
+// TestShellAssetsChanged checks that the host's assetsChanged makes the file
+// system forget its listings first, then reaches the tool.
+func TestShellAssetsChanged(t *testing.T) {
+	lfs := &listeningFS{MapFS: fstest.MapFS{}}
+	tool := &listeningTool{}
+	src := &input.ManualSource{}
+	s := New(Config{Tool: tool, Name: "counter", Key: "doc.json", FS: lfs, HostNotifies: true, Now: time.Now})
+	e := game.New(game.Config{NoAudio: true, Width: 320, Height: 180, FS: fstest.MapFS{}, Tool: s, Input: game.InputConfig{Source: src}})
+	defer e.Close()
+	if !s.HostNotifies() {
+		t.Error("HostNotifies = false")
+	}
+	s.Receive([]byte(`{"type":"assetsChanged","paths":["a/new.png","a"]}`))
+	if err := e.Update(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(lfs.invalidated, ","); got != "a/new.png,a" {
+		t.Errorf("invalidated %q", got)
+	}
+	if len(tool.heard) != 1 || strings.Join(tool.heard[0], ",") != "a/new.png,a" {
+		t.Errorf("the tool heard %v", tool.heard)
+	}
+}

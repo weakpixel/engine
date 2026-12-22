@@ -53,6 +53,15 @@ type Config struct {
 	// LoadMap and LoadLevelBase read it, and can preload packages
 	// ([Engine.LoadPackage]). nil, the default, uses FS directly.
 	Library *library.Library
+	// AssetsOnDemand makes the engine load assets only when something asks
+	// for a key: boot/ and global/ are held at boot (their files readable,
+	// their script libraries loaded) but none of their entries load, and
+	// [Engine.LoadPackage] holds a package instead of loading its entries.
+	// The default (false) preloads boot/ and global/ and gives a game a
+	// known set of loaded assets; an editor or a previewer, which opens
+	// one file of a library of any size, sets it so that starting does not
+	// depend on that size. It needs Library.
+	AssetsOnDemand bool
 	// Workers is the number of asset decode workers. 0 means GOMAXPROCS-1,
 	// at least 1. Ignored with InlineAssets.
 	Workers int

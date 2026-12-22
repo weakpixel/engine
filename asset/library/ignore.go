@@ -283,44 +283,7 @@ func hasIgnoreFile(fsys fs.FS, dir string) bool {
 // holds the errors of bad ignore lines.
 func walkLibrary(fsys fs.FS, file func(p string)) (ig *Ignore, bad []error, err error) {
 	ig = &Ignore{}
-	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if p == "." {
-				p = ""
-			} else if !strings.Contains(p, "/") && reservedFolder(p) {
-				return fs.SkipDir
-			} else if ok, _ := ig.Match(p, true); ok {
-				return fs.SkipDir
-			}
-			// Look in the listing before reading: over HTTP (the editor)
-			// a read of a missing file is a request per folder, and a
-			// server may answer it with something other than 404.
-			if !hasIgnoreFile(fsys, p) {
-				return nil
-			}
-			data, err := fs.ReadFile(fsys, path.Join(p, IgnoreFile))
-			if err != nil {
-				return err
-			}
-			rules, errs := parseIgnore(p, data)
-			ig.add(p, rules)
-			bad = append(bad, errs...)
-			return nil
-		}
-		if !d.Type().IsRegular() || path.Base(p) == IgnoreFile {
-			return nil
-		}
-		if ok, _ := ig.Match(p, false); ok {
-			return nil
-		}
-		if file != nil {
-			file(p)
-		}
-		return nil
-	})
+	bad, err = walkFrom(fsys, ".", ig, file)
 	if err != nil {
 		return nil, nil, err
 	}

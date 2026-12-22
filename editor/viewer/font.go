@@ -60,7 +60,7 @@ type fontView struct {
 // loads the font at each.
 func (v *fontView) Open(s *toolshell.Shell, key string) error {
 	v.shell, v.key, v.sample = s, key, defaultSample
-	files := projectFiles(s.FS(), s.Files())
+	files := projectFiles(s.FS())
 	v.used = fontSizes(s.FS(), files, key)
 	if err := v.rebuild(); err != nil {
 		return err

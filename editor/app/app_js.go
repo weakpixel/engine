@@ -3,6 +3,7 @@
 package app
 
 import (
+	"io/fs"
 	"log"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -12,6 +13,7 @@ import (
 	"github.com/weakpixel/engine/editor/filekind"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/editor/hostlink"
+	"github.com/weakpixel/engine/editor/internal/assetlist"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/internal/editorapp"
@@ -50,9 +52,19 @@ func Main(x Extension) {
 	if !ok {
 		log.Fatal("wpix-editor: the host page has no assetBase")
 	}
-	fsys, err := httpfs.New(base, nil)
+	web, err := httpfs.New(base, nil)
 	if err != nil {
 		log.Fatal(err)
+	}
+	// Folders come from the host's listing endpoint; none means a page that
+	// lists nothing (an asset library there needs a catalog).
+	var fsys fs.FS = web
+	if url, ok := hostlink.AssetList(); ok {
+		list, err := assetlist.New(url, nil)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fsys = assetlist.Web{Files: web, List: list}
 	}
 	// A plain .json or .xml is recognized by its content, read over HTTP.
 	t, err := editorapp.KindOfFile(fsys, hostlink.Path())
@@ -77,7 +89,7 @@ func Main(x Extension) {
 	overlay := toolshell.NewOverlayFS(fsys)
 	cfg := toolshell.Config{
 		Name: t.Tool, Tool: tool, Key: key, FS: overlay, Overlay: overlay,
-		Files: hostlink.Files(), Transport: tr, Inbox: inbox, Initial: hostlink.Initial(),
+		HostNotifies: true, Transport: tr, Inbox: inbox, Initial: hostlink.Initial(),
 	}
 	if _, ok := tool.(toolshell.DocumentTool); ok {
 		if untitled {

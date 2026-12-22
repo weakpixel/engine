@@ -77,9 +77,9 @@ The problems of a GOD file (a bad entry is skipped; a schema with no Go form sta
 There is no fallback to the game's build: a game gets editor features through its own engine pin.
 
 **Listing.**
-HTTP cannot list directories, so the page also sets `weakpixelHost.files`: the asset keys of every file under the asset root, read when the page is made.
-The host lists directories from that index (plus `Game.FS`'s files) and reads the files themselves over HTTP, so the editor build needs no embedded copy of the assets and the library scans the real folder.
-A file created while the editor runs is read at once but joins the library's listing on the next page load.
+HTTP cannot list directories, so the page sets `weakpixelHost.assetList`, the URL of the host's listing endpoint ([tool-shell.md](tool-shell.md)), and lists folders from it plus `Game.FS`'s files.
+It asks per folder, never for the whole workspace; `assetsChanged` makes it forget the changed keys.
+`host.Build` sets `game.Config.AssetsOnDemand` ([asset-system.md](asset-system.md#asset-library)), so starting a page costs what the packages it uses hold.
 
 **Backdrop.**
 `Session.OpenAt` calls `Config.OnOpen` before it opens the document; the host uses it to unload the previous backdrop and load the next one's when the target changes: per file, the sibling `<name>.tmj` (`NoDocuments`), else the sibling `<name>.world` or the package's own level `<pkg>/<pkg>` (`LoadLevelBase`, `SkipDocuments` with the edited file), since the session spawns the edited document itself.
@@ -155,7 +155,7 @@ The bridge's `open` message calls it, so a shell switches files without reloadin
 ## Not built yet
 
 - A start zoom for the prefab stage, and a prefab shown in the context of a level.
-- Re-scanning the asset library on `assetsChanged`, so that a file created in VSCode joins the library's listing without a page reload.
+- Re-resolving a library package on `assetsChanged`: its entries and uses stay until the next page load.
 - Re-parenting an object in the viewport.
 - Snapping in the inspector, label and anim-box picking, per-axis scale handles, rotating or scaling several objects at once.
 - Editing several selected objects at once in the inspector.

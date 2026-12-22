@@ -31,7 +31,11 @@ type toolRig struct {
 
 // newToolRig runs the tool on the untitled effect in a headless engine, the
 // way the page of a new effect in VSCode does.
-func newToolRig(t *testing.T, files fs.FS) *toolRig {
+func newToolRig(t *testing.T, files fs.FS) *toolRig { return newToolRigNotified(t, files, false) }
+
+// newToolRigNotified is newToolRig for a host that sends assetsChanged
+// (hostNotifies), which the tool then waits for instead of polling.
+func newToolRigNotified(t *testing.T, files fs.FS, hostNotifies bool) *toolRig {
 	t.Helper()
 	r := &toolRig{t: t, src: &input.ManualSource{}, root: t.TempDir()}
 	r.tool = New().(*Tool)
@@ -41,7 +45,7 @@ func newToolRig(t *testing.T, files fs.FS) *toolRig {
 	overlay := toolshell.NewOverlayFS(files)
 	r.mem = toolshell.NewMemoryDocument(NewUntitled())
 	r.s = toolshell.New(toolshell.Config{
-		Name: "fx", Tool: r.tool, FS: overlay, Overlay: overlay, Document: r.mem, Root: r.root,
+		Name: "fx", Tool: r.tool, FS: overlay, Overlay: overlay, Document: r.mem, Root: r.root, HostNotifies: hostNotifies,
 	})
 	r.e = game.New(game.Config{
 		NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: overlay, Tool: r.s,
@@ -356,5 +360,41 @@ func TestCapabilityControls(t *testing.T) {
 				t.Errorf("%s: no control %s", capability, id)
 			}
 		}
+	}
+}
+
+// TestPickersRefreshOnAssetsChanged checks that with a host that reports
+// changes the image list does not poll, and refreshes on assetsChanged.
+func TestPickersRefreshOnAssetsChanged(t *testing.T) {
+	files := fstest.MapFS{"a/one.png": {Data: []byte("x")}}
+	r := newToolRigNotified(t, files, true)
+	has := func(key string) bool { return slices.Contains(r.tool.st.Images, key) }
+	if !has("a/one.png") {
+		t.Fatalf("images = %v", r.tool.st.Images)
+	}
+	files["a/two.png"] = &fstest.MapFile{Data: []byte("x")}
+	r.tick(2 * reListEvery)
+	if has("a/two.png") {
+		t.Fatal("the tool polled although the host reports changes")
+	}
+	r.s.Receive([]byte(`{"type":"assetsChanged","paths":["a/two.png"]}`))
+	r.tick(1)
+	if !has("a/two.png") {
+		t.Fatalf("images after assetsChanged = %v", r.tool.st.Images)
+	}
+	files["a/notes.txt"] = &fstest.MapFile{Data: []byte("x")}
+	r.s.Receive([]byte(`{"type":"assetsChanged","paths":["a/notes.txt"]}`))
+	r.tick(1) // no image changed: nothing to list again, and nothing breaks
+}
+
+// TestPickersPollWithoutAHost checks that a tool whose host does not report
+// changes (native) still finds new files.
+func TestPickersPollWithoutAHost(t *testing.T) {
+	files := fstest.MapFS{"a/one.png": {Data: []byte("x")}}
+	r := newToolRig(t, files)
+	files["a/two.png"] = &fstest.MapFile{Data: []byte("x")}
+	r.tick(2 * reListEvery)
+	if !slices.Contains(r.tool.st.Images, "a/two.png") {
+		t.Fatalf("images = %v", r.tool.st.Images)
 	}
 }

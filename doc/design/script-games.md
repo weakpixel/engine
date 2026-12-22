@@ -71,7 +71,7 @@ A release also carries what a host needs to edit a script project without a Go t
 
 - **`game.gs` reaches the browser editor through the host page.**
   `hostlink.GameScript` reads the page field `gameScript`, and `host.Page.GameScript` carries it.
-  Like `files`, `god` and `initial` it is a page field and not a message, so `hostlink.Version` stays 1 and an engine that predates it opens no script game.
+  Like `assetList`, `god` and `initial` it is a page field and not a message, so `hostlink.Version` stays 1 and an engine that predates it opens no script game.
   The host sends the current text and reloads the page when `game.gs` changes; the editor build watches nothing.
 - **`wpix-runtime` has a js editor main** (`main_editor_js.go`, tags `editor` and js).
   It builds the same `host.Game` as the native editor main, through one `hostGame` over the script text, and takes the assets from the host page.

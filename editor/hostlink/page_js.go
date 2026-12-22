@@ -62,10 +62,15 @@ func Untitled() bool {
 // picks the tool of wpix-editor.
 func Path() string { return hostString("path") }
 
-// Files returns the asset keys of every file in the workspace's asset root
-// (globalThis.weakpixelHost.files), "" entries dropped. HTTP cannot list
-// directories, so this index is what the asset library lists.
-func Files() []string { return stringList("files") }
+// AssetList returns the URL of the host's listing endpoint
+// (globalThis.weakpixelHost.assetList), for the page's file system: HTTP
+// cannot list directories, so the host answers "which folders and files are
+// in this folder" (doc/design/tool-shell.md#the-listing-endpoint). It
+// returns false outside such a page, and for one that names none.
+func AssetList() (string, bool) {
+	url := hostString("assetList")
+	return url, url != ""
+}
 
 // stringList reads the array of strings weakpixelHost.key, "" entries dropped.
 func stringList(key string) []string {

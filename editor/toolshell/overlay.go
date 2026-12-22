@@ -47,6 +47,31 @@ func (o *OverlayFS) Open(name string) (fs.File, error) {
 	return o.base.Open(name)
 }
 
+// Stat implements [fs.StatFS]: an overlay file, else the base's, answered
+// by the base's own Stat when it has one (a page's file system answers from
+// its listing, without downloading the file).
+func (o *OverlayFS) Stat(name string) (fs.FileInfo, error) {
+	o.mu.RLock()
+	data, ok := o.files[name]
+	o.mu.RUnlock()
+	if ok {
+		return &memFile{name: path.Base(name), size: int64(len(data))}, nil
+	}
+	if o.base == nil {
+		return nil, &fs.PathError{Op: "stat", Path: name, Err: fs.ErrNotExist}
+	}
+	return fs.Stat(o.base, name)
+}
+
+// Invalidate passes the changed keys on to the base when it keeps a listing
+// of them (a page's file system does): files that appeared or went away
+// then show in the next listing.
+func (o *OverlayFS) Invalidate(keys ...string) {
+	if inv, ok := o.base.(interface{ Invalidate(...string) }); ok {
+		inv.Invalidate(keys...)
+	}
+}
+
 // memFile is an open overlay file.
 type memFile struct {
 	*bytes.Reader

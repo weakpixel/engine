@@ -302,7 +302,7 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `ClearRoomLayer(doc, room, layer)` | Remove a room's cells or picture of a tile or image layer |
 | `SetObjectComponent`, `SetObjectField`, `AddObject` | Write one component (an override `{}` drops its entry), an asset field, or append an object record |
 | `RoomText(doc, room)`, `EditRoom(doc, room, f)` | Read a room's JSON as written, or run `f` on it and splice its result back. A room has its own `objects`, so a host runs its level edits on it unchanged; `f` may not change the room's `id` |
-| `AddTileset`, `RemoveTileset`, `RenameTileset` | Add a tileset (`id`, `source`), remove one no tile layer lists (the error names each layer that does), or rename one in every layer's `tilesets` and every cell's `set` |
+| `AddTileset`, `RemoveTileset`, `RenameTileset` | Add a tileset (`id`, `source`), remove one with what uses it (it leaves the tile layers that list it, its cells become empty, the other cells keep their tiles; refused while it is a layer's only tileset, the error names those layers; `TilesetUsage` says what a removal takes), or rename one in every layer's `tilesets` and every cell's `set` |
 | `RenameRoom(doc, id, newID)` | Rename a room and rewrite `defaultRoom` and the `Target` of every `RoomExit` of this world (`World` empty) that goes to it |
 | `DeleteRoom(doc, id)` | Delete a room; the last room is refused, and `defaultRoom` moves to the first room left. Returns the `ExitRef`s of exits in other rooms that still go to it, and leaves them |
 | `DuplicateRoom(doc, id, newID, pos)` | Append a copy of a room at `pos`, as written; object ids stay |

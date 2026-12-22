@@ -14,6 +14,7 @@ import (
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
+	"github.com/weakpixel/engine/editor/internal/assetlist"
 	// The engine's editor features and presets, sent in "ready". Only
 	// editor builds link them (internal/deps).
 	_ "github.com/weakpixel/engine/editor/feature"
@@ -128,9 +129,14 @@ type Page struct {
 	// GOD it is a page field, not a message, so the protocol version does
 	// not change.
 	GameScript string
-	// Files are the asset keys of the files under AssetBase. The host page
-	// lists them because HTTP cannot list directories.
-	Files []string
+	// AssetList is the URL of the host's listing endpoint, "" for none.
+	// HTTP cannot list directories, so the host page serves the folders and
+	// files of each folder on request (doc/design/tool-shell.md); the page
+	// asks for the root first and a package's folder the first time it
+	// looks inside it, never for the whole workspace at once. Without it
+	// the page lists only the game's own files, and an asset library over
+	// AssetBase needs an assets.catalog.json.
+	AssetList string
 	// AssetBase is the URL of the workspace's asset root, "" for none.
 	AssetBase string
 	// Headless runs without a window or sound: [Build] sets Config.NoAudio
@@ -149,10 +155,11 @@ type Page struct {
 // it returns a Page that connects to nothing.
 func PageFromHost() Page {
 	base, _ := hostlink.AssetBase()
+	list, _ := hostlink.AssetList()
 	return Page{
 		Stage:      Stage(hostlink.Stage()),
 		Path:       hostlink.Path(),
-		Files:      hostlink.Files(),
+		AssetList:  list,
 		GOD:        hostlink.GOD(),
 		GameScript: hostlink.GameScript(),
 		AssetBase:  base,
@@ -258,6 +265,9 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	if p.Connect != nil {
 		if b, ok := p.Connect(ecfg); ok {
 			br = b
+			if inv, ok := fsys.(interface{ Invalidate(...string) }); ok {
+				br.OnAssetsChanged(func(keys []string) { inv.Invalidate(keys...) })
+			}
 			cfg.Tool, sess = br, br.Session
 			cfg.OnAssetError = reportTo(br, cfg.OnAssetError)
 			for _, err := range godErrs {
@@ -270,6 +280,9 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		sess = editor.New(ecfg)
 		cfg.Tool = sess
 	}
+	// An editor page opens one file of a library of any size: it must not
+	// preload the entries of global/ (the game does, in its own build).
+	cfg.AssetsOnDemand = cfg.Library != nil
 	if p.Headless {
 		cfg.NoAudio = true
 		if cfg.Input.Source == nil {
@@ -377,8 +390,24 @@ func assetFS(g Game, p Page) (fs.FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newLayeredFS(web, own, p.Files), nil
+	var list dirLister = noList{}
+	if p.AssetList != "" {
+		l, err := assetlist.New(p.AssetList, nil)
+		if err != nil {
+			return nil, err
+		}
+		list = l
+	}
+	return newLayeredFS(web, own, list), nil
 }
+
+// noList is the lister of a page without a listing endpoint: the workspace
+// has no folders, so only the game's own files list.
+type noList struct{}
+
+func (noList) IsDir(name string) bool                { return name == "." }
+func (noList) ReadDir(string) ([]fs.DirEntry, error) { return nil, nil }
+func (noList) Invalidate(...string)                  {}
 
 // backdrops tracks the loaded backdrop and what it was chosen for: the
 // package for a custom Game.Backdrop, the default's target (per file)
