@@ -123,6 +123,7 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 			Version:      Version,
 			Components:   slices.Collect(god.Components()),
 			AssetKinds:   AssetKinds,
+			FieldFiles:   FieldFiles,
 			Features:     nonNil(slices.Collect(god.Features())),
 			Presets:      nonNil(slices.Collect(god.Presets())),
 			Capabilities: b.capabilities(),

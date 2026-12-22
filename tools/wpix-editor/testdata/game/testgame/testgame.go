@@ -10,6 +10,8 @@ import (
 	"io/fs"
 	"testing/fstest"
 
+	"golang.org/x/image/font/gofont/goregular"
+
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
@@ -36,6 +38,8 @@ const (
 	Library = "global/lib/stats/stats.gs"
 	// LibraryPrefab is a prefab with a Stamina.
 	LibraryPrefab = "global/prefabs/runner.prefab.json"
+	// Font is a font file, for the font fields.
+	Font = "global/fonts/regular.ttf"
 	// LibraryLevel places LibraryPrefab with an override of its Stamina;
 	// the editor does not open it by default.
 	LibraryLevel = "world-1/track.level.json"
@@ -50,6 +54,7 @@ func Files() fstest.MapFS {
 	files := testassets.Lib()
 	// The bindings file binds actions of another game; this one has none.
 	delete(files, "global/input/hero.bindings.json")
+	files[Font] = &fstest.MapFile{Data: goregular.TTF}
 	files[Level] = &fstest.MapFile{Data: []byte(level)}
 	files[Prefab] = &fstest.MapFile{Data: []byte(prefab)}
 	files[Script] = &fstest.MapFile{Data: []byte(wanderScript)}

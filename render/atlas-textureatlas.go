@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/asset"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/textureatlas"
 )
@@ -59,4 +60,4 @@ func notAtlasXML(key string) error {
 }
 
 // isXML reports whether key names a .xml file, in any case.
-func isXML(key string) bool { return strings.HasSuffix(strings.ToLower(key), ".xml") }
+func isXML(key string) bool { return fileformat.HasSuffix(key, ".xml") }

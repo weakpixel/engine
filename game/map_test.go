@@ -129,6 +129,28 @@ func TestLoadMap(t *testing.T) {
 	e.UnloadLevel(l)
 }
 
+// TestLoadMapNames: a map that kept a plain .json name, and suffixes in any
+// case, load like *.tmj, with the document paired by the name.
+func TestLoadMapNames(t *testing.T) {
+	for _, key := range []string{"plain.json", "plain.TMJ"} {
+		t.Run(key, func(t *testing.T) {
+			files := mapFiles(t)
+			files[key] = files["m.tmj"]
+			files["plain.level.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"id":"a","components":{"Transform":{}}}]}`)}
+			e := New(Config{NoAudio: true, InlineAssets: true, FS: files})
+			defer e.Close()
+			l, err := e.LoadMap(key, tilemap.SpawnOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			tickUntil(t, e, l.Spawned, func() {})
+			if len(l.Maps()) != 1 || len(l.Objects()) != 1 {
+				t.Errorf("%d maps and %d objects, want one each", len(l.Maps()), len(l.Objects()))
+			}
+		})
+	}
+}
+
 func TestLoadMapWorldAndFailures(t *testing.T) {
 	e := New(Config{InlineAssets: true, FS: mapFiles(t), OnAssetError: func(error) {}})
 	defer e.Close()
@@ -137,6 +159,9 @@ func TestLoadMapWorldAndFailures(t *testing.T) {
 	}
 	if _, err := e.LoadMap("unknown.txt", tilemap.SpawnOptions{}); err == nil {
 		t.Error("LoadMap of a .txt succeeded")
+	}
+	if _, err := e.LoadMap("m.level.json", tilemap.SpawnOptions{}); err == nil {
+		t.Error("LoadMap of a .level.json succeeded")
 	}
 	world, err := e.LoadMap("w.world", tilemap.SpawnOptions{Pos: gfx.Vec2{X: 100}})
 	if err != nil {

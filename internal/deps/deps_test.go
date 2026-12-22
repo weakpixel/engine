@@ -212,10 +212,10 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason: "resolver may import only ecs, god, the asset module and assetkind: the packages that own an asset kind register it there",
 		},
 		{
-			name:    "the asset library imports only the asset module",
+			name:    "the asset library imports only the asset module and fileformat",
 			pkgs:    []string{"asset/library"},
-			allowed: isAsset,
-			reason:  "asset/library may import the standard library and github.com/weakpixel/asset only (and the asset module itself only the standard library)",
+			allowed: func(dep string) bool { return isAsset(dep) || dep == root+"fileformat" },
+			reason:  "asset/library may import the standard library, github.com/weakpixel/asset and fileformat only (and the asset module itself only the standard library)",
 		},
 		{
 			// gfx brings ecs, god and the asset module along through its

@@ -3,11 +3,11 @@ package game
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/hierarchy"
@@ -103,7 +103,7 @@ func (e *Engine) LoadRoom(worldKey, roomID string, opts tilemap.SpawnOptions) (*
 	if e.cfg.FS == nil {
 		return nil, fmt.Errorf("game: LoadRoom %q: Config.FS is nil", worldKey)
 	}
-	if !strings.HasSuffix(worldKey, worldfile.Suffix) {
+	if !fileformat.HasSuffix(worldKey, worldfile.Suffix) {
 		return nil, fmt.Errorf("game: LoadRoom %q: want a %s world", worldKey, worldfile.Suffix)
 	}
 	var pkg string

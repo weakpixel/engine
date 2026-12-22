@@ -13,6 +13,7 @@ import (
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/script/decl"
@@ -172,7 +173,7 @@ func libraryFiles(fsys fs.FS) ([]string, error) {
 func (rt *Runtime) loadLibraries(fsys fs.FS, files []string) {
 	dirs := map[string][]string{}
 	for _, f := range files {
-		if !strings.HasSuffix(f, Suffix) {
+		if !fileformat.HasSuffix(f, Suffix) {
 			continue
 		}
 		name, inLib := LibraryOf(f)

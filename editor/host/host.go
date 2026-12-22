@@ -19,6 +19,7 @@ import (
 	// editor builds link them (internal/deps).
 	_ "github.com/weakpixel/engine/editor/feature"
 	"github.com/weakpixel/engine/editor/hostlink"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
@@ -468,7 +469,7 @@ func (b *backdrops) resolve(e *game.Engine, pkg, key string) (target string, loa
 	if pkg == "" {
 		return "", nil
 	}
-	if name, ok := strings.CutSuffix(key, ".level.json"); ok {
+	if name := fileformat.TrimSuffix(key, ".level.json"); name != key {
 		if m := name + tiled.MapSuffix; b.exists(m) {
 			return "map " + m, func() (*game.Level, error) {
 				return e.LoadMap(m, tilemap.SpawnOptions{NoDocuments: true})

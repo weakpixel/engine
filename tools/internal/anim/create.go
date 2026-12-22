@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/fileformat"
 )
 
 // CreateOptions are the arguments of `wpix anim create`.
@@ -52,7 +53,7 @@ func create(sheetPath, outPath string, force bool, stdout, stderr io.Writer) err
 		_, err := stdout.Write(out)
 		return err
 	}
-	if !strings.HasSuffix(outPath, animfile.Suffix) {
+	if !fileformat.HasSuffix(outPath, animfile.Suffix) {
 		fmt.Fprintf(stderr, "wpix anim create: warning: %s does not end in %s, so the anim loader reads it as an Aseprite export\n", outPath, animfile.Suffix)
 	}
 	if !force {

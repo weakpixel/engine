@@ -17,6 +17,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/weakpixel/engine/fileformat"
 )
 
 // The environment variables that connect a game to this server. They must
@@ -185,7 +187,7 @@ func (m *gameManager) start(ctx context.Context, opts startOptions) (*gameSessio
 
 // stageOf is the editor stage of a document: prefabs have their own.
 func stageOf(path string) string {
-	if strings.HasSuffix(path, ".prefab.json") {
+	if fileformat.KindOf(path) == fileformat.KindPrefab {
 		return "prefab"
 	}
 	return "level"

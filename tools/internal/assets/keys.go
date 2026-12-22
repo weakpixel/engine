@@ -15,6 +15,7 @@ import (
 
 	"github.com/weakpixel/engine/anim/animfile"
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/fileformat"
 )
 
 // keyConst is one generated constant.
@@ -82,7 +83,7 @@ func generateKeys(fsys fs.FS, cat *library.Catalog, pkg string) ([]byte, error) 
 		if err != nil || !d.Type().IsRegular() || library.KindOf(p) == library.KindUnknown {
 			return err
 		}
-		name := "Key" + ident(strings.TrimSuffix(p, ".json"))
+		name := "Key" + ident(fileformat.TrimSuffix(p, ".json"))
 		files = append(files, keyConst{name, p})
 		tags, err := clipTags(fsys, p, entries[p])
 		if err != nil {
@@ -117,10 +118,9 @@ func generateKeys(fsys fs.FS, cat *library.Catalog, pkg string) ([]byte, error) 
 // clipTags returns the tag names of an animation definition, or of an
 // Aseprite export that is a package entry; nil for other files.
 func clipTags(fsys fs.FS, p string, entry bool) ([]string, error) {
-	lower := strings.ToLower(p)
 	sheetPath := ""
-	switch {
-	case strings.HasSuffix(lower, ".anim.json"):
+	switch kind := fileformat.KindOf(p); {
+	case kind == fileformat.KindAnim:
 		data, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			return nil, err
@@ -130,7 +130,7 @@ func clipTags(fsys fs.FS, p string, entry bool) ([]string, error) {
 			return nil, err
 		}
 		sheetPath = path.Join(path.Dir(p), def.Sheet)
-	case (strings.HasSuffix(lower, ".aseprite.json") || strings.HasSuffix(lower, ".ase.json")) && entry:
+	case kind == fileformat.KindAseprite && entry:
 		sheetPath = p
 	default:
 		return nil, nil

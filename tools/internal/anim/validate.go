@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/fileformat"
 )
 
 // ValidateOptions are the arguments of `wpix anim validate`.
@@ -70,7 +71,7 @@ func validateFile(file string, out io.Writer) bool {
 		r.error("", err)
 		return r.failed()
 	}
-	if !strings.HasSuffix(file, animfile.Suffix) {
+	if !fileformat.HasSuffix(file, animfile.Suffix) {
 		r.print("warn", fmt.Sprintf("the name does not end in %s, so the anim loader reads it as an Aseprite export", animfile.Suffix))
 	}
 	f, err := animfile.Decode(data)

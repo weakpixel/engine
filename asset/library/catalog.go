@@ -170,7 +170,7 @@ func scan(fsys fs.FS) (*Catalog, []Finding, *Ignore, error) {
 	refs := map[string][]ref{} // file -> what it references
 	for _, f := range files {
 		s.checkName(f)
-		if jsonFile(f) || xmlFile(f) || KindOf(f) == KindScript {
+		if readsRefs(f) {
 			data, err := fs.ReadFile(fsys, f)
 			if err != nil {
 				return nil, nil, nil, err
@@ -214,6 +214,9 @@ func scan(fsys fs.FS) (*Catalog, []Finding, *Ignore, error) {
 			}
 			if p != "" && PackageOf(p) != name {
 				s.add(Error, ConfigFile, fmt.Sprintf("entry %q: the file is in package %s, not %s", key, PackageOf(p), name))
+			}
+			if KindOf(p) == KindUnknown {
+				s.add(Warning, ConfigFile, fmt.Sprintf("entry %q: the name has no known kind, so it does not load with the package; rename the file to its kind's suffix, or load it by its key", key))
 			}
 		}
 	}

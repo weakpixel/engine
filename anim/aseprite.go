@@ -3,10 +3,10 @@ package anim
 import (
 	"fmt"
 	"path"
-	"strings"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 )
@@ -49,7 +49,7 @@ type clipSetSpec struct {
 func (l *clipSetLoader) Decode(ctx *asset.DecodeContext, data []byte) (clipSetSpec, error) {
 	// The suffix routes the key, as ".sheet.json" routes an atlas key to the
 	// grid sheet loader.
-	if strings.HasSuffix(ctx.Key.Path, animfile.Suffix) {
+	if fileformat.HasSuffix(ctx.Key.Path, animfile.Suffix) {
 		def, err := decodeAnimDef(ctx, data)
 		return clipSetSpec{def: def}, err
 	}

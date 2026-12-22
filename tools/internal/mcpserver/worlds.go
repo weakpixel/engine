@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -40,7 +41,7 @@ func (t *tools) checkWorld(key string, data []byte) []string {
 }
 
 // isWorldKey reports whether key names a native world document.
-func isWorldKey(key string) bool { return strings.HasSuffix(strings.ToLower(key), worldfile.Suffix) }
+func isWorldKey(key string) bool { return fileformat.KindOf(key) == fileformat.KindWorld }
 
 // worldRoom is one room in read_document's answer for a world.
 type worldRoom struct {

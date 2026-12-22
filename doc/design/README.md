@@ -13,6 +13,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [packages.md](packages.md) | What one Engine Runtime package does and may import | Built |
 | [game-objects.md](game-objects.md) | The `+game:*` generator pipeline, what it generates, GOD versioning, the `god` runtime | Built |
 | [asset-system.md](asset-system.md) | How the engine uses the asset module: concrete handles, authored keys, hot reload sources, the asset library | Built; mods, localized variants, music loop points not yet |
+| [file-kinds.md](file-kinds.md) | A supported file suffix, what an asset field takes, how a plain `.json` or `.xml` gets its kind | Built |
 | [input.md](input.md) | Actions, compiled bindings, frames and edges, contexts, the profile diff, devices and players | Built; prompt drawing not yet |
 | [engine-renderer.md](engine-renderer.md) | Components, extract systems and the ecs-free renderer: frame contract, sorting, batching, stats, canvases, nine-slice panels | Built; several cameras, variable timestep not yet |
 | [render-effects.md](render-effects.md) | Sprite shaders, layer groups, post-processing | Built |

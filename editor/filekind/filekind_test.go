@@ -17,12 +17,12 @@ func TestOf(t *testing.T) {
 		{"dir/A.PNG", Texture, ""},
 		{"a.jpeg", Texture, ""},
 		{"a.sheet.json", Sheet, ""},
-		{"a.Sheet.json", "", "not a file wpix-editor opens"},
+		{"a.Sheet.json", Sheet, ""},
 		{"a.anim.json", Anim, ""},
-		{"a.ANIM.JSON", "", "not a file"},
+		{"a.ANIM.JSON", Anim, ""},
 		{"a.fx.json", Fx, ""},
 		{"hero.prefab.json", Prefab, ""},
-		{"hero.Prefab.json", "", "not a file"},
+		{"hero.Prefab.json", Prefab, ""},
 		{"a.atlas.json", Atlas, ""},
 		{"a.Atlas.JSON", Atlas, ""},
 		{"a.otf", Font, ""},
@@ -36,7 +36,8 @@ func TestOf(t *testing.T) {
 		{"a.tsx", Tileset, ""},
 		{"a.world", TiledWorld, ""},
 		{"forest.world.json", World, ""},
-		{"forest.World.json", "", "not a file"},
+		{"forest.World.json", World, ""},
+		{"a.level.json", "", "not a file wpix-editor opens"},
 		{"hero.aseprite.json", Aseprite, ""},
 		{"hero.ase.json", Aseprite, ""},
 		{"kip.voice.json", Voice, ""},
@@ -151,7 +152,7 @@ func TestOfFile(t *testing.T) {
 }
 
 func TestOfFileDoesNotOpenKnownOrOtherSuffixes(t *testing.T) {
-	for _, name := range []string{"a.tmj", "a.png", "a.sheet.json", "a.dat", "noext", "a.tmx"} {
+	for _, name := range []string{"a.tmj", "a.png", "a.sheet.json", "a.dat", "noext", "a.tmx", "a.level.json", "a.lang.json"} {
 		OfFile(noOpen{t}, name)
 	}
 }

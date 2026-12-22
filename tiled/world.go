@@ -51,13 +51,14 @@ func DecodeWorld(data []byte) (*World, error) {
 	w := &World{Maps: make([]WorldMap, 0, len(r.Maps))}
 	seen := make(map[string]bool, len(r.Maps))
 	for i, m := range r.Maps {
+		lower := strings.ToLower(m.FileName) // suffixes match in any case
 		switch {
 		case m.FileName == "":
 			errs = append(errs, fmt.Errorf("map %d: fileName is empty", i))
 			continue
-		case strings.HasSuffix(m.FileName, ".tmx"):
+		case strings.HasSuffix(lower, ".tmx"):
 			errs = append(errs, fmt.Errorf("map %d: %q is a TMX map: save it as %s", i, m.FileName, MapSuffix))
-		case !strings.HasSuffix(m.FileName, MapSuffix) && !strings.HasSuffix(m.FileName, ".json"):
+		case !strings.HasSuffix(lower, MapSuffix) && !strings.HasSuffix(lower, ".json"):
 			// A map imported under a plain .json name is read like a .tmj.
 			errs = append(errs, fmt.Errorf("map %d: %q is not a %s map", i, m.FileName, MapSuffix))
 		case seen[path.Clean(m.FileName)]:
