@@ -30,7 +30,7 @@ type atlasView struct {
 func (v *atlasView) Open(s *toolshell.Shell, key string) error {
 	// The atlas loader also reads grid sheets, but a *.sheet.json opens in
 	// the sheet editor, which shows its frames itself.
-	if k, err := filekind.Of(key); err != nil || k.Kind != filekind.Atlas {
+	if k, err := filekind.OfFile(s.FS(), key); err != nil || k.Kind != filekind.Atlas {
 		return fmt.Errorf("view: %s is not an atlas (%s)", path.Base(key), strings.Join(atlasSuffixes(), ", "))
 	}
 	v.shell, v.key = s, key

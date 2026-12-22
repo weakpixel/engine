@@ -10,6 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/sheetfile"
 	"github.com/weakpixel/engine/tiled"
@@ -77,6 +78,11 @@ func (atlasLoader) Decode(ctx *asset.DecodeContext, data []byte) (atlasSpec, err
 	case strings.HasSuffix(ctx.Key.Path, ".sheet.json"):
 		return decodeGridSheet(ctx, data)
 	case tiled.IsTilesetFile(ctx.Key.Path):
+		return decodeTiledTileset(ctx, data)
+	case fileformat.Sniffs(ctx.Key.Path) && fileformat.Detect(data) == fileformat.TiledTileset:
+		// An imported Tiled tileset saved as a plain *.json or *.xml. A
+		// TexturePacker atlas keeps the generic name; only a Tiled tileset
+		// needs another decoder.
 		return decodeTiledTileset(ctx, data)
 	}
 	return decodeTexturePacker(ctx, data)

@@ -74,7 +74,7 @@ func invoke(t *testing.T, tool *Tool, command string) {
 func TestCheck(t *testing.T) {
 	tool := New().(*Tool)
 	for key, ok := range map[string]bool{"a/b.voice.json": true, "a/B.Dialogue.JSON": true, "a/x.lang.json": false, "a.png": false} {
-		if err := tool.Check(key); (err == nil) != ok {
+		if err := tool.Check(nil, key); (err == nil) != ok {
 			t.Errorf("Check(%q) = %v", key, err)
 		}
 	}

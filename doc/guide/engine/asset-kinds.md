@@ -207,6 +207,7 @@ The loader is chosen by the asset type you load and, where one type reads severa
 | Texture | `*.png`, `*.jpg` | PNG or JPEG |
 | Atlas | `*.sheet.json` | [Grid sheet](#grid-sheet) |
 | Atlas | `*.tsj`, `*.tsx` | [Tiled tileset](#tiled-tileset-as-an-atlas) (single image only) |
+| Atlas | a plain `*.json` or `*.xml` with Tiled tileset content | [Tiled tileset](#tiled-tileset-as-an-atlas), recognized by content (an imported file that kept its generic name) |
 | Atlas | any other `*.json` | [TexturePacker JSON](#texturepacker-json) (hash or array form) |
 | Tileset (`tilemap.Tileset`) | `*.tsj`, `*.tsx` | [Tiled tileset](tiled.md#what-is-supported) |
 | Map (`tilemap.Map`) | `*.tmj` | [Tiled JSON map](tiled.md#what-is-supported) |

@@ -1,15 +1,21 @@
 // Package filekind is the one list of the file kinds wpix-editor opens: the
 // name suffixes of each kind, whether it is edited or previewed and whether
-// it has sound. The file name is the only rule, as for the engine's loaders;
-// the content of a file is never looked at. It imports the standard library
-// only, so the preview router (editor/viewer) and the wpix-editor command
-// (which adds a tool to every kind) read the same table.
+// it has sound. The file name is the rule, as for the engine's loaders; only
+// a plain *.json or *.xml that no suffix matches is looked at, by [OfFile],
+// to recognize a foreign format (a Tiled map, an Aseprite export, ...). It
+// imports the standard library and fileformat only, so the preview router
+// (editor/viewer), Studio and the wpix-editor command (which adds a tool to
+// every kind) read the same table.
 package filekind
 
 import (
 	"fmt"
+	"io"
+	"io/fs"
 	"path"
 	"strings"
+
+	"github.com/weakpixel/engine/fileformat"
 )
 
 // Kind names a file kind.
@@ -95,6 +101,55 @@ func Of(name string) (Info, error) {
 		}
 	}
 	return Info{}, fmt.Errorf("%s is not a file wpix-editor opens (supported: %s)", path.Base(name), Supported())
+}
+
+// OfFile returns the kind of the file name or asset key name in fsys. The
+// name decides, without opening the file, unless no suffix matches and the
+// name is a plain *.json or *.xml ([fileformat.Sniffs]): then the content
+// is read, up to [fileformat.MaxSize], and a Tiled map, tileset or world,
+// an Aseprite export or a TexturePacker atlas gives its kind. A Tiled XML
+// map (TMX) is an error, since the engine does not read it. A name or
+// content of no kind is the error of [Of]; for content, it adds that no
+// format was found. A file that cannot be read gives the read error.
+func OfFile(fsys fs.FS, name string) (Info, error) {
+	info, err := Of(name)
+	if err == nil || !fileformat.Sniffs(name) {
+		return info, err
+	}
+	data, rerr := readHead(fsys, name)
+	if rerr != nil {
+		return Info{}, rerr
+	}
+	var k Kind
+	switch f := fileformat.Detect(data); f {
+	case fileformat.TiledMap:
+		k = Map
+	case fileformat.TiledTileset:
+		k = Tileset
+	case fileformat.TiledWorld:
+		k = TiledWorld
+	case fileformat.Aseprite:
+		k = Aseprite
+	case fileformat.TexturePacker:
+		k = Atlas
+	case fileformat.TiledMapXML:
+		return Info{}, fmt.Errorf("%s is a Tiled XML map (TMX), which the engine does not read: save it as *.tmj", path.Base(name))
+	default:
+		return Info{}, fmt.Errorf("%w; no supported format was found in its content", err)
+	}
+	info, _ = Lookup(k)
+	return info, nil
+}
+
+// readHead reads the file name of fsys, at most [fileformat.MaxSize] bytes
+// plus one, so [fileformat.Detect] sees a file over the cap as too large.
+func readHead(fsys fs.FS, name string) ([]byte, error) {
+	f, err := fsys.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, fileformat.MaxSize+1))
 }
 
 // Lookup returns the entry of kind k; ok is false for a kind not in [All].

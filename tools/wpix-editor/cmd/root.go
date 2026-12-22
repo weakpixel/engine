@@ -8,6 +8,7 @@ package cmd
 import (
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -67,7 +68,7 @@ func checkArgs(cmd *cobra.Command, args []string, opts native.Options) error {
 		fmt.Fprint(cmd.ErrOrStderr(), cmd.UsageString())
 		return cli.Usagef("wpix-editor needs a file")
 	}
-	kind, err := editorapp.KindOf(args[0])
+	kind, err := editorapp.KindOfFile(os.DirFS(filepath.Dir(args[0])), filepath.Base(args[0]))
 	if err != nil {
 		return cli.Usagef("%v", err)
 	}

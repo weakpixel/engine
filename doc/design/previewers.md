@@ -3,7 +3,7 @@
 How the `view` tool of `wpix-editor` previews every file kind that is not edited (`editor/viewer`, `editor/voiceview`).
 The shell it runs on is in [tool-shell.md](tool-shell.md); the editing tools are in [editor-tools.md](editor-tools.md).
 
-- **`view` is the preview of every kind that is not edited**, with a previewer per kind (`viewer`: texture, atlas, font, Tiled map, tileset, world and shader; an Aseprite export goes to `animedit`, a voice or a dialogue to `voiceview`), chosen from `filekind` when a file opens.
+- **`view` is the preview of every kind that is not edited**, with a previewer per kind (`viewer`: texture, atlas, font, Tiled map, tileset, world and shader; an Aseprite export goes to `animedit`, a voice or a dialogue to `voiceview`), chosen from `filekind` when a file opens (`filekind.OfFile` reads a plain `.json` or `.xml` that no suffix matches, so an imported Tiled map or Aseprite export previews like its suffixed twin; the viewer and Studio each read the file, so the editor protocol is unchanged).
   An edited kind is refused: it opens in its editor.
   An editor never routes; it runs on its own shell with its document.
   The atlas previewer lists frames from `render.Atlas.Order` (file order), the font previewer reads the face from the engine's font store.

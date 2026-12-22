@@ -295,7 +295,7 @@ func TestOpenFileAndPickers(t *testing.T) {
 	if f, ok := tool.State().Find(IDParamPrefix + "0"); !ok || f.Label != "Amount" {
 		t.Errorf("marker field = %+v %v", f, ok)
 	}
-	if err := (*Tool).Check(nil, "a.json"); err == nil {
+	if err := (*Tool).Check(nil, nil, "a.json"); err == nil {
 		t.Error("a .json file is not an effect")
 	}
 }

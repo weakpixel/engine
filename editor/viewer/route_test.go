@@ -150,3 +150,43 @@ func TestRouteSound(t *testing.T) {
 		t.Errorf("a voice in a page without sound: errors %v", errs)
 	}
 }
+
+// TestRouteByContent switches one viewer through files saved under the plain
+// name .json or .xml: a Tiled map, a Tiled tileset (JSON and XML), an
+// Aseprite export and a TexturePacker atlas each get the previewer of their
+// suffixed twin, and a .json of no known format is refused.
+func TestRouteByContent(t *testing.T) {
+	files := testassets.Lib()
+	files["box.png"] = &fstest.MapFile{Data: pngBytes(t, 64, 32)}
+	files["chars/hero.png"] = &fstest.MapFile{Data: pngBytes(t, 8, 4)}
+	// A real export names the app, which tells it from a TexturePacker atlas.
+	files["chars/hero.json"] = &fstest.MapFile{Data: []byte(strings.Replace(heroExport, `"meta":{`, `"meta":{"app":"http://www.aseprite.org/",`, 1))}
+	files["world-1/level.json"] = files["world-1/level-1.tmj"]
+	files["temple/tiles.json"] = files["temple/temple.tsj"]
+	files["temple/tiles.xml"] = &fstest.MapFile{Data: []byte(`<?xml version="1.0"?>
+<tileset name="x" tilewidth="16" tileheight="16" tilecount="8" columns="4"><image source="temple.png" width="64" height="32"/></tileset>`)}
+	files["ui.json"] = &fstest.MapFile{Data: []byte(`{"frames":{"a":{"frame":{"x":0,"y":0,"w":16,"h":16}}},"meta":{"image":"box.png"}}`)}
+	files["data.json"] = &fstest.MapFile{Data: []byte(`{"a":1}`)}
+	s := newSwitcher(t, files, "box.png")
+
+	for _, tt := range []struct {
+		key  string
+		want func(toolshell.Tool) bool
+	}{
+		{"chars/hero.json", func(v toolshell.Tool) bool { _, ok := v.(*asepritePreview); return ok }},
+		{"world-1/level.json", func(v toolshell.Tool) bool { _, ok := v.(*mapView); return ok }},
+		{"temple/tiles.json", func(v toolshell.Tool) bool { _, ok := v.(*tilesetView); return ok }},
+		{"temple/tiles.xml", func(v toolshell.Tool) bool { _, ok := v.(*tilesetView); return ok }},
+		{"ui.json", func(v toolshell.Tool) bool { _, ok := v.(*atlasView); return ok }},
+	} {
+		if errs := s.open(tt.key); len(errs) != 0 {
+			t.Fatalf("%s: errors %v", tt.key, errs)
+		}
+		if !tt.want(s.v.inner) {
+			t.Errorf("%s: previewer %T", tt.key, s.v.inner)
+		}
+	}
+	if errs := s.open("data.json"); len(errs) == 0 || !strings.Contains(errs[0], "no supported format") {
+		t.Errorf("data.json: errors %v, want it refused", errs)
+	}
+}

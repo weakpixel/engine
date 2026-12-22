@@ -46,7 +46,16 @@ func Main(x Extension) {
 		runStage(x, info.Kind)
 		return
 	}
-	t, err := editorapp.KindOf(hostlink.Path())
+	base, ok := hostlink.AssetBase()
+	if !ok {
+		log.Fatal("wpix-editor: the host page has no assetBase")
+	}
+	fsys, err := httpfs.New(base, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// A plain .json or .xml is recognized by its content, read over HTTP.
+	t, err := editorapp.KindOfFile(fsys, hostlink.Path())
 	if err != nil {
 		log.Fatalf("wpix-editor: %v", err)
 	}
@@ -58,14 +67,6 @@ func Main(x Extension) {
 	key := hostlink.Path()
 	if untitled {
 		key = ""
-	}
-	base, ok := hostlink.AssetBase()
-	if !ok {
-		log.Fatal("wpix-editor: the host page has no assetBase")
-	}
-	fsys, err := httpfs.New(base, nil)
-	if err != nil {
-		log.Fatal(err)
 	}
 	inbox := new(toolshell.Inbox)
 	tr, ok := hostlink.ConnectPage(inbox.Push)

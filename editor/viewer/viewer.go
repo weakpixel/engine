@@ -13,6 +13,7 @@ package viewer
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"path"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -24,10 +25,11 @@ import (
 	"github.com/weakpixel/engine/editor/voiceview"
 )
 
-// kindOf returns the kind of the file at asset key, which must be one the
-// viewer previews: a kind of [filekind.All] that is not edited.
-func kindOf(key string) (filekind.Kind, error) {
-	info, err := filekind.Of(key)
+// kindOf returns the kind of the file at asset key of fsys, which must be one
+// the viewer previews: a kind of [filekind.All] that is not edited. A plain
+// *.json or *.xml is recognized by its content ([filekind.OfFile]).
+func kindOf(fsys fs.FS, key string) (filekind.Kind, error) {
+	info, err := filekind.OfFile(fsys, key)
 	if err != nil {
 		return "", fmt.Errorf("view: %w", err)
 	}
@@ -103,17 +105,17 @@ func (idle) Invoke(string, json.RawMessage) (json.RawMessage, error) {
 	return nil, fmt.Errorf("view: %w", toolshell.ErrUnknownCommand)
 }
 
-// Check reports whether the viewer can show the file at asset key. The
-// command calls it before opening a window.
-func (*Viewer) Check(key string) error {
-	_, err := kindOf(key)
+// Check reports whether the viewer can show the file at asset key of fsys.
+// The command calls it before opening a window.
+func (*Viewer) Check(fsys fs.FS, key string) error {
+	_, err := kindOf(fsys, key)
 	return err
 }
 
 // Init implements [toolshell.Initializer]: a first file with sound installs
 // the voice previewer, which installs package speech.
 func (v *Viewer) Init(s *toolshell.Shell) {
-	if info, err := filekind.Of(s.Key()); err == nil && info.Sound && v.voice == nil {
+	if info, err := filekind.OfFile(s.FS(), s.Key()); err == nil && info.Sound && v.voice == nil {
 		v.voice = voiceview.New().(*voiceview.Tool)
 		v.voice.Init(s)
 	}
@@ -121,7 +123,7 @@ func (v *Viewer) Init(s *toolshell.Shell) {
 
 // Open implements [toolshell.Tool].
 func (v *Viewer) Open(s *toolshell.Shell, key string) error {
-	k, err := kindOf(key)
+	k, err := kindOf(s.FS(), key)
 	if err != nil {
 		return err
 	}

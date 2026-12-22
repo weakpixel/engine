@@ -48,7 +48,7 @@ func (o Options) flagValue(flag string) string {
 // file of no kind, a file that cannot be opened or a failing window is an
 // error.
 func Run(opts Options) error {
-	kind, err := editorapp.KindOf(opts.File)
+	kind, err := editorapp.KindOfFile(os.DirFS(filepath.Dir(opts.File)), filepath.Base(opts.File))
 	if err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func Run(opts Options) error {
 	}
 	tool := kind.New()
 	if c, ok := tool.(toolshell.Checker); ok {
-		if err := c.Check(key); err != nil {
+		if err := c.Check(os.DirFS(root), key); err != nil {
 			return err
 		}
 	}

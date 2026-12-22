@@ -168,6 +168,18 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason: "these packages must stay free of Ebiten",
 		},
 		{
+			name:    "fileformat uses the standard library only",
+			pkgs:    []string{"fileformat"},
+			allowed: func(dep string) bool { return false },
+			reason:  "fileformat is shared by the runtime (render) and the editor (editor/filekind): it may depend on nothing but the standard library",
+		},
+		{
+			name:    "editor/filekind uses the standard library and fileformat",
+			pkgs:    []string{"editor/filekind"},
+			allowed: func(dep string) bool { return dep == root+"fileformat" },
+			reason:  "filekind is read by Studio and the preview router: it may import nothing but the standard library and fileformat",
+		},
+		{
 			name:    "input uses the standard library only",
 			pkgs:    []string{"input"},
 			allowed: func(dep string) bool { return false },

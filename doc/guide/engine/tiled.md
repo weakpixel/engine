@@ -1,7 +1,7 @@
 # Loading Tiled maps
 
 Author levels in [Tiled](https://www.mapeditor.org/) and load its formats as assets: maps (`*.tmj`), external tilesets (`*.tsj` JSON or `*.tsx` XML) and worlds (`*.world`).
-Maps are read in JSON only: save them as `*.tmj` (a `*.tmx` map is not read).
+Maps are read in JSON only: save them as `*.tmj` (a `*.tmx` map is not read). A map or tileset that kept a generic name loads by its explicit key (`level.json`, `tiles.json` or `tiles.xml`), and a world may list maps named `*.json` (a `*.tmx` entry is an error). The tileset atlas loader recognizes a Tiled tileset in a plain `.json` or `.xml` by its content. Prefer the suffixes: the asset library groups files by name only.
 The loader is an adapter: it turns a Tiled map into the engine's [tile model](tilemaps.md) (`Map`, `Layer`, `Cell`, `Shape`) and keeps what only Tiled has (object layers, groups, custom properties, classes) in a separate value, `Map.Tiled`.
 Everything that draws, culls, animates or collides uses the engine model, so a map behaves the same whatever file it came from.
 

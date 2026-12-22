@@ -1,8 +1,10 @@
 package filekind
 
 import (
+	"io/fs"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestOf(t *testing.T) {
@@ -79,5 +81,71 @@ func TestSoundOnlyForSpeech(t *testing.T) {
 		if want := i.Kind == Voice || i.Kind == Dialogue; i.Sound != want {
 			t.Errorf("%s: Sound = %v, want %v", i.Kind, i.Sound, want)
 		}
+	}
+}
+
+// noOpen is a file system that fails the test when a file is opened.
+type noOpen struct{ t *testing.T }
+
+func (n noOpen) Open(name string) (fs.File, error) {
+	n.t.Errorf("opened %s", name)
+	return nil, fs.ErrNotExist
+}
+
+func TestOfFile(t *testing.T) {
+	fsys := fstest.MapFS{
+		"map.json":      {Data: []byte(`{"type":"map"}`)},
+		"tiles.json":    {Data: []byte(`{"type":"tileset"}`)},
+		"tiles.xml":     {Data: []byte(`<tileset/>`)},
+		"w.json":        {Data: []byte(`{"type":"world"}`)},
+		"player.json":   {Data: []byte(`{"frames":[],"meta":{"app":"Aseprite"}}`)},
+		"ui.JSON":       {Data: []byte(`{"frames":{},"meta":{"image":"a.png"}}`)},
+		"level.xml":     {Data: []byte(`<map/>`)},
+		"data.json":     {Data: []byte(`{"a":1}`)},
+		"big.json":      {Data: append([]byte(`{"type":"map","x":"`), make([]byte, 5<<20)...)},
+		"x.sheet.json":  {Data: []byte(`{"type":"map"}`)},
+		"notes.dat":     {Data: []byte(`{"type":"map"}`)},
+		"data.tmx":      {Data: []byte(`<map/>`)},
+		"sub/map2.json": {Data: []byte(`{"type":"map"}`)},
+	}
+	tests := []struct {
+		name string
+		want Kind
+		err  string
+	}{
+		{name: "map.json", want: Map},
+		{name: "sub/map2.json", want: Map},
+		{name: "tiles.json", want: Tileset},
+		{name: "tiles.xml", want: Tileset},
+		{name: "w.json", want: TiledWorld},
+		{name: "player.json", want: Aseprite},
+		{name: "ui.JSON", want: Atlas},
+		{name: "level.xml", err: "Tiled XML map (TMX)"},
+		{name: "data.json", err: "no supported format was found in its content"},
+		{name: "big.json", err: "no supported format"},
+		{name: "x.sheet.json", want: Sheet}, // the suffix wins over the content
+		{name: "notes.dat", err: "is not a file wpix-editor opens"},
+		{name: "data.tmx", err: "is not a file wpix-editor opens"},
+		{name: "missing.json", err: "file does not exist"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := OfFile(fsys, tt.name)
+			if tt.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.err) {
+					t.Fatalf("OfFile(%q) = %v, %v; want error %q", tt.name, got.Kind, err, tt.err)
+				}
+				return
+			}
+			if err != nil || got.Kind != tt.want {
+				t.Fatalf("OfFile(%q) = %v, %v; want %v", tt.name, got.Kind, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestOfFileDoesNotOpenKnownOrOtherSuffixes(t *testing.T) {
+	for _, name := range []string{"a.tmj", "a.png", "a.sheet.json", "a.dat", "noext", "a.tmx"} {
+		OfFile(noOpen{t}, name)
 	}
 }

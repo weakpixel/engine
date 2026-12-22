@@ -2,6 +2,7 @@ package editorapp
 
 import (
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -104,6 +105,18 @@ func preview(k filekind.Kind, summary string) Kind {
 // kind is an error that names the supported suffixes.
 func KindOf(name string) (Kind, error) {
 	i, err := filekind.Of(name)
+	return kindOfInfo(i, err, name)
+}
+
+// KindOfFile is [KindOf] for a file in fsys: a plain *.json or *.xml that no
+// suffix matches is recognized by its content ([filekind.OfFile]), so an
+// imported Aseprite export or Tiled map opens in the preview.
+func KindOfFile(fsys fs.FS, name string) (Kind, error) {
+	i, err := filekind.OfFile(fsys, name)
+	return kindOfInfo(i, err, name)
+}
+
+func kindOfInfo(i filekind.Info, err error, name string) (Kind, error) {
 	if err != nil {
 		return Kind{}, err
 	}

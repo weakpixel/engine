@@ -1,6 +1,8 @@
 package editorapp
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -110,5 +112,38 @@ func TestUntitled(t *testing.T) {
 	}
 	if len(k.Untitled()) == 0 {
 		t.Error("the untitled effect is empty")
+	}
+}
+
+func TestKindOfFile(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("level.json", `{"type":"map","layers":[]}`)
+	write("player.json", `{"frames":[],"meta":{"app":"https://www.aseprite.org/"}}`)
+	write("data.json", `{"a":1}`)
+	write("level.xml", `<map/>`)
+	fsys := os.DirFS(dir)
+	for name, tool := range map[string]string{"level.json": "view", "player.json": "view"} {
+		if k, err := KindOfFile(fsys, name); err != nil || k.Tool != tool {
+			t.Errorf("KindOfFile(%q) = %q, %v; want %q", name, k.Tool, err, tool)
+		}
+	}
+	if k, err := KindOfFile(fsys, "player.json"); err != nil || k.Kind != filekind.Aseprite {
+		t.Errorf("KindOfFile(player.json) = %v, %v; want the aseprite kind", k.Kind, err)
+	}
+	if _, err := KindOfFile(fsys, "data.json"); err == nil || !strings.Contains(err.Error(), "no supported format") {
+		t.Errorf("KindOfFile(data.json) = %v", err)
+	}
+	if _, err := KindOfFile(fsys, "level.xml"); err == nil || !strings.Contains(err.Error(), "TMX") {
+		t.Errorf("KindOfFile(level.xml) = %v", err)
+	}
+	// KindOf stays name-only.
+	if _, err := KindOf("level.json"); err == nil {
+		t.Error("KindOf(level.json) succeeded; it looks at names only")
 	}
 }

@@ -187,10 +187,10 @@ func TestToolNoSheet(t *testing.T) {
 
 func TestToolCheck(t *testing.T) {
 	tool := &Tool{}
-	if err := tool.Check("a/b.anim.json"); err != nil {
+	if err := tool.Check(nil, "a/b.anim.json"); err != nil {
 		t.Error(err)
 	}
-	if err := tool.Check("a/b.json"); err == nil || !strings.Contains(err.Error(), ".anim.json") {
+	if err := tool.Check(nil, "a/b.json"); err == nil || !strings.Contains(err.Error(), ".anim.json") {
 		t.Errorf("Check(b.json) = %v", err)
 	}
 }

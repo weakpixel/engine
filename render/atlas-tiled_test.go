@@ -128,3 +128,31 @@ func TestTiledTilesetAtlasTSX(t *testing.T) {
 		t.Fatalf("#92 rect = %v (err %v)", got, SpriteStoreOf(e.srv).Err(sp))
 	}
 }
+
+// TestTiledTilesetAtlasByContent checks that a Tiled tileset saved as a
+// plain *.json or *.xml is an atlas like *.tsj and *.tsx, while a
+// TexturePacker atlas of the same generic name keeps its own decoder.
+func TestTiledTilesetAtlasByContent(t *testing.T) {
+	const tsj = `{"type":"tileset","name":"t","tilewidth":8,"tileheight":8,"tilecount":4,"columns":2,
+		"image":"t.png","imagewidth":16,"imageheight":16}`
+	const tsx = `<?xml version="1.0"?><tileset name="t" tilewidth="8" tileheight="8" tilecount="4" columns="2">
+ <image source="t.png" width="16" height="16"/></tileset>`
+	const packed = `{"frames":{"a":{"frame":{"x":0,"y":0,"w":8,"h":8}}},"meta":{"image":"t.png"}}`
+	e := newAssetEnv(t, fstest.MapFS{
+		"tiles.json":  {Data: []byte(tsj)},
+		"tiles.xml":   {Data: []byte(tsx)},
+		"packed.json": {Data: []byte(packed)},
+		"t.png":       pngFile(t, 16, 16, opaque),
+	}, 0)
+	sc := e.srv.NewScope("s")
+	json, xml, tp := LoadAtlas(sc, "tiles.json"), LoadAtlas(sc, "tiles.xml"), LoadAtlas(sc, "packed.json")
+	e.settle(sc)
+	for name, h := range map[string]AtlasHandle{"tiles.json": json, "tiles.xml": xml} {
+		if a := AtlasStoreOf(e.srv).Get(h); len(a.Order) != 4 {
+			t.Errorf("%s: frames = %d, want 4 (err %v)", name, len(a.Order), AtlasStoreOf(e.srv).Err(h))
+		}
+	}
+	if a := AtlasStoreOf(e.srv).Get(tp); len(a.Order) != 1 || a.Sprites["a"] == (gfx.SpriteHandle{}) {
+		t.Errorf("packed.json: frames = %d (err %v)", len(a.Order), AtlasStoreOf(e.srv).Err(tp))
+	}
+}

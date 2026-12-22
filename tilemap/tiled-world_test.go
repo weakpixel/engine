@@ -32,3 +32,21 @@ func TestWorldMissingMap(t *testing.T) {
 	_, err := LoadTiledWorldSync(srv.Global(), "world-1/world-1.world")
 	mustContain(t, err, "dependency", "world-1/level-2.tmj")
 }
+
+// TestWorldListsJSONMap loads a world whose map was imported under a plain
+// .json name: the map loads like a .tmj.
+func TestWorldListsJSONMap(t *testing.T) {
+	files := testassets.Lib()
+	files["world-1/level-1.json"] = files["world-1/level-1.tmj"]
+	delete(files, "world-1/level-1.tmj")
+	files["world-1/world-1.world"] = textFile(`{"maps":[{"fileName":"level-1.json","x":0,"y":0,"width":96,"height":64}]}`)
+	srv := newServer(t, files)
+	h, err := LoadTiledWorldSync(srv.Global(), "world-1/world-1.world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := TiledWorldStoreOf(srv).Get(h)
+	if len(w.Maps) != 1 || MapStoreOf(srv).Key(w.Maps[0].Map).Path != "world-1/level-1.json" {
+		t.Fatalf("world = %+v", w)
+	}
+}

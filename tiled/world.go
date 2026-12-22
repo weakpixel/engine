@@ -55,7 +55,10 @@ func DecodeWorld(data []byte) (*World, error) {
 		case m.FileName == "":
 			errs = append(errs, fmt.Errorf("map %d: fileName is empty", i))
 			continue
-		case !strings.HasSuffix(m.FileName, MapSuffix):
+		case strings.HasSuffix(m.FileName, ".tmx"):
+			errs = append(errs, fmt.Errorf("map %d: %q is a TMX map: save it as %s", i, m.FileName, MapSuffix))
+		case !strings.HasSuffix(m.FileName, MapSuffix) && !strings.HasSuffix(m.FileName, ".json"):
+			// A map imported under a plain .json name is read like a .tmj.
 			errs = append(errs, fmt.Errorf("map %d: %q is not a %s map", i, m.FileName, MapSuffix))
 		case seen[path.Clean(m.FileName)]:
 			errs = append(errs, fmt.Errorf("map %d: %q is listed twice", i, m.FileName))

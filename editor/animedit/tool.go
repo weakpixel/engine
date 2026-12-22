@@ -90,8 +90,14 @@ func IsAsepriteExport(key string) bool {
 	return slices.ContainsFunc(AsepriteSuffixes, func(s string) bool { return strings.HasSuffix(key, s) })
 }
 
-// Check reports whether the tool can open the file at asset key.
-func (*Tool) Check(key string) error {
+// Check reports whether the tool can open the file at asset key. The
+// preview ([NewPreview]) opens what the viewer recognized, by name or by
+// content (an Aseprite export named *.json), so only the editor checks the
+// suffix.
+func (t *Tool) Check(_ fs.FS, key string) error {
+	if t.scope != nil {
+		return nil
+	}
 	if !strings.HasSuffix(key, animfile.Suffix) && !IsAsepriteExport(key) {
 		return fmt.Errorf("anim: %s is not a %s, %s or %s file", key, animfile.Suffix, AsepriteSuffixes[0], AsepriteSuffixes[1])
 	}
@@ -100,12 +106,12 @@ func (*Tool) Check(key string) error {
 
 // Open implements [toolshell.Tool].
 func (t *Tool) Open(s *toolshell.Shell, key string) error {
-	if err := t.Check(key); err != nil {
+	if err := t.Check(s.FS(), key); err != nil {
 		return err
 	}
 	t.shell, t.key = s, key
 	t.st = NewState(s.Edit)
-	t.st.ReadOnly = IsAsepriteExport(key)
+	t.st.ReadOnly = t.scope != nil || IsAsepriteExport(key)
 	t.entity = ecs.NewEntity2(s.Engine().World(), gfx.Transform{}, gfx.Sprite{})
 	return nil
 }

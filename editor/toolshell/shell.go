@@ -103,8 +103,10 @@ type Closer interface {
 // Check before it opens a window, so a file the tool cannot open is an error
 // on the command line instead of a window with a status line.
 type Checker interface {
-	// Check reports whether the tool can open the file at asset key key.
-	Check(key string) error
+	// Check reports whether the tool can open the file at asset key key of
+	// fsys, the asset root. A tool that looks at the content of a file
+	// (the preview) reads it from fsys; the others decide by the name.
+	Check(fsys fs.FS, key string) error
 }
 
 // The optional interfaces are found with type assertions, so a tool whose

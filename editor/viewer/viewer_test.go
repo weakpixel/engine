@@ -109,23 +109,39 @@ func TestViewerRefitsOnResize(t *testing.T) {
 
 func TestViewerCheck(t *testing.T) {
 	v := New().(*Viewer)
+	fsys := fstest.MapFS{
+		"levels/a.level.json": {Data: []byte(`{"x":1}`)},
+		"imports/level.json":  {Data: []byte(`{"type":"map","layers":[]}`)},
+		"imports/ui.json":     {Data: []byte(`{"frames":[],"meta":{"image":"ui.png"}}`)},
+		"imports/data.json":   {Data: []byte(`{"x":1}`)},
+		"imports/tiles.xml":   {Data: []byte(`<tileset/>`)},
+	}
 	for _, key := range []string{"a.png", "dir/B.JPG", "c.jpeg"} {
-		if err := v.Check(key); err != nil {
+		if err := v.Check(fsys, key); err != nil {
 			t.Errorf("Check(%q) = %v", key, err)
 		}
 	}
 	for _, key := range []string{"dir/B.ATLAS.JSON", "fonts/ui.ttf", "x.OTF", "hero.aseprite.json", "kip.voice.json", "intro.dialogue.json"} {
-		if err := v.Check(key); err != nil {
+		if err := v.Check(fsys, key); err != nil {
 			t.Errorf("Check(%q) = %v", key, err)
 		}
 	}
-	err := v.Check("levels/a.level.json")
+	err := v.Check(fsys, "levels/a.level.json")
 	if err == nil || !strings.Contains(err.Error(), "view: a.level.json is not a file wpix-editor opens") || !strings.Contains(err.Error(), ".atlas.json") {
 		t.Errorf("Check(json) = %v", err)
 	}
+	// A plain .json or .xml is recognized by its content.
+	for _, key := range []string{"imports/level.json", "imports/ui.json", "imports/tiles.xml"} {
+		if err := v.Check(fsys, key); err != nil {
+			t.Errorf("Check(%q) = %v", key, err)
+		}
+	}
+	if err := v.Check(fsys, "imports/data.json"); err == nil || !strings.Contains(err.Error(), "no supported format was found") {
+		t.Errorf("Check(data.json) = %v", err)
+	}
 	// An edited kind opens in its editor, never in the preview.
 	for _, key := range []string{"tiles.sheet.json", "hero.anim.json", "spark.fx.json"} {
-		if err := v.Check(key); err == nil || !strings.Contains(err.Error(), "editor, not in the preview") {
+		if err := v.Check(fsys, key); err == nil || !strings.Contains(err.Error(), "editor, not in the preview") {
 			t.Errorf("Check(%q) = %v, want it refused", key, err)
 		}
 	}

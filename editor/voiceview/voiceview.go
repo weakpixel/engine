@@ -10,6 +10,7 @@ package voiceview
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"path"
 	"strings"
 	"time"
@@ -112,7 +113,7 @@ func New() toolshell.Tool { return &Tool{text: DefaultLine, speed: 1} }
 
 // Check reports whether the tool can open the file at key. The command
 // calls it before opening a window.
-func (*Tool) Check(key string) error {
+func (*Tool) Check(_ fs.FS, key string) error {
 	_, err := kindOf(key)
 	return err
 }

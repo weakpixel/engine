@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"io/fs"
 	"math"
 	"path"
 	"strings"
@@ -54,7 +55,7 @@ var (
 func New() toolshell.Tool { return &Tool{} }
 
 // Check reports whether the tool can open the file at asset key.
-func (*Tool) Check(key string) error {
+func (*Tool) Check(_ fs.FS, key string) error {
 	if !strings.HasSuffix(key, sheetfile.Suffix) {
 		return fmt.Errorf("sheet: %s is not a %s file", key, sheetfile.Suffix)
 	}
@@ -63,7 +64,7 @@ func (*Tool) Check(key string) error {
 
 // Open implements [toolshell.Tool].
 func (t *Tool) Open(s *toolshell.Shell, key string) error {
-	if err := t.Check(key); err != nil {
+	if err := t.Check(s.FS(), key); err != nil {
 		return err
 	}
 	t.shell, t.key = s, key

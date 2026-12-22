@@ -81,11 +81,11 @@ func TestReadOnlyRefusesEdits(t *testing.T) {
 func TestCheckAcceptsDefinitionAndExport(t *testing.T) {
 	tool := New().(*Tool)
 	for _, key := range []string{"a.anim.json", "chars/hero.aseprite.json", "chars/hero.ase.json"} {
-		if err := tool.Check(key); err != nil {
+		if err := tool.Check(nil, key); err != nil {
 			t.Errorf("Check(%q) = %v", key, err)
 		}
 	}
-	err := tool.Check("a.json")
+	err := tool.Check(nil, "a.json")
 	if err == nil || !strings.Contains(err.Error(), ".aseprite.json") || !strings.Contains(err.Error(), ".ase.json") {
 		t.Errorf("Check(a.json) = %v", err)
 	}
