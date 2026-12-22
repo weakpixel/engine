@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.0.13](https://github.com/weakpixel/engine/compare/v0.0.12...v0.0.13) (2026-12-22)
+
+
+### Features
+
+* audio preview ([47c233d](https://github.com/weakpixel/engine/commit/47c233d170fe2631abc58605ee0965e473837f00))
+* support for Starling/ShoeBox TextureAtlas ([507bfc2](https://github.com/weakpixel/engine/commit/507bfc2ce7f3f4575bcffa0c16e309cb02b17715))
+
+
+### Bug Fixes
+
+* on demand loading of assets to be able to work with big projects ([be215d0](https://github.com/weakpixel/engine/commit/be215d0c4a792ba2575de69d92527b5eb2e030df))
+
 ## [0.0.12](https://github.com/weakpixel/engine/compare/v0.0.11...v0.0.12) (2026-12-22)
 
 
