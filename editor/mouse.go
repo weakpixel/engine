@@ -22,6 +22,7 @@ const (
 	dragRotate              // the one object of items turns around its position
 	dragScale               // the one object of items scales around its position
 	dragMotion              // the end point of the TweenMotion of the one object of items
+	dragResize              // the grabbed edges of the NineSlice of the one object of items follow the cursor (nine-slice-handle.go)
 	dragBox                 // a rubber band over empty space selects what it touches
 	dragRoomSelect          // a room is selected without moving it (world.go)
 	dragRoom                // a room of a world's overview follows the cursor (world.go)
@@ -68,6 +69,10 @@ type mouseState struct {
 	// size when the drag began (room-edit.go).
 	roomEdges roomEdges
 	roomSize  gfx.Vec2
+	// knobEdges are the edges a nine-slice resize drag grabbed and startBox
+	// the panel's placement when it began (nine-slice-handle.go).
+	knobEdges roomEdges
+	startBox  nineSliceBox
 	zoom      camzoom.Zoom // eases the wheel zoom
 }
 
@@ -236,6 +241,15 @@ func (s *Session) beginGizmo(g gizmo, cur, world gfx.Vec2) {
 	case gizmoMotion:
 		ms.mode, ms.moved = dragMotion, false
 		ms.items = append(ms.items[:0], dragItem{id, s.transformOf(id).Pos})
+	case gizmoResize:
+		_, t, box, ok := s.nineSliceTarget()
+		e, found := s.nineSliceKnobAt(s.e.LogicalToWindow(cur))
+		if !ok || !found {
+			return
+		}
+		ms.mode, ms.grab, ms.moved = dragResize, world, false
+		ms.items = append(ms.items[:0], dragItem{id, t.Pos})
+		ms.startBox, ms.knobEdges = box, e
 	case gizmoRotate, gizmoScale:
 		t := s.transformOf(id)
 		o, _ := s.handleOrigin()
@@ -296,6 +310,8 @@ func (s *Session) dragTo(cur, world gfx.Vec2) {
 		s.moveTo(world)
 	case dragMotion:
 		s.dragMotionTo(world)
+	case dragResize:
+		s.dragNineSliceTo(world)
 	case dragRotate:
 		o, _ := s.handleOrigin()
 		d := s.e.LogicalToWindow(cur).Sub(o)
@@ -433,6 +449,13 @@ func (s *Session) endDrag() {
 		}
 	case mode == dragMotion:
 		s.emitComponent(items[0].id, MotionKey)
+	case mode == dragResize:
+		// The panel moved when an edge other than its pivot's side followed
+		// the cursor: that is a placement, as for a move.
+		if t := s.transformOf(items[0].id); t != nil && t.Pos != items[0].start {
+			s.emitPlacement(items[0].id)
+		}
+		s.emitComponent(items[0].id, NineSliceKey)
 	default:
 		for _, it := range items {
 			s.emitPlacement(it.id)

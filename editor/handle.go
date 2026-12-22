@@ -87,6 +87,7 @@ const (
 	gizmoRotate
 	gizmoScale
 	gizmoMotion // the end point of a TweenMotion
+	gizmoResize // a resize knob of a NineSlice
 )
 
 // rotateKnob returns where the rotate knob stands for an object at window
@@ -105,7 +106,8 @@ func scaleBox(o gfx.Vec2, px float32) gfx.Vec2 {
 // pickGizmo returns the gizmo of the single selected object under the
 // window pixel p, and false when p is on none. The root of a prefab stage has
 // no move arrows ([Session.anchored]). The rotate knob wins over the
-// scale box, which wins over the move arrows (a motion's knob wins over all); the X arrow wins over the Y
+// scale box, which wins over a nine-slice's resize knobs, which win over the
+// move arrows (a motion's knob wins over all); the X arrow wins over the Y
 // arrow where both are in reach (at the origin).
 func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 	o, ok := s.handleOrigin()
@@ -124,6 +126,9 @@ func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 	reach := (scaleHalf + handleTolerance/2) * px
 	if b := p.Sub(scaleBox(o, px)); xmath.Abs(b.X) <= reach && xmath.Abs(b.Y) <= reach {
 		return gizmoScale, true
+	}
+	if _, ok := s.nineSliceKnobAt(p); ok {
+		return gizmoResize, true
 	}
 	if s.anchored(s.selection[0]) {
 		return 0, false // the root of a stage does not move

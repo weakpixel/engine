@@ -52,7 +52,7 @@ func (s *Session) syncLocal(id string) {
 	}
 	l := hierarchy.LocalOf(parent, *s.transformOf(id))
 	switch s.mouse.mode {
-	case dragMove:
+	case dragMove, dragResize:
 		p.Local.Pos = l.Pos
 	case dragRotate:
 		p.Local.Rot = l.Rot

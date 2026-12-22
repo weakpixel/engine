@@ -469,4 +469,5 @@ func (s *Session) DrawFinal(e *game.Engine, screen ebiten.FinalScreen) {
 	s.drawParentLinks(screen)
 	s.drawMotion(screen)
 	s.drawHandle(screen)
+	s.drawNineSliceKnobs(screen)
 }

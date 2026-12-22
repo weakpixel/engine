@@ -158,5 +158,6 @@ The bridge's `open` message calls it, so a shell switches files without reloadin
 - Re-resolving a library package on `assetsChanged`: its entries and uses stay until the next page load.
 - Re-parenting an object in the viewport.
 - Snapping in the inspector, label and anim-box picking, per-axis scale handles, rotating or scaling several objects at once.
+- Resize knobs of rotated panels.
 - Editing several selected objects at once in the inspector.
 - Running the extension's own tests inside VSCode (`@vscode/test-electron`): only the VSCode-free parts and the webview page are tested automatically.

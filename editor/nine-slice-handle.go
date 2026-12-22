@@ -1,0 +1,261 @@
+package editor
+
+import (
+	"image/color"
+	"math"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/gfx"
+)
+
+// This file is the resize handles of a NineSlice: eight knobs on the panel's
+// rectangle that write NineSlice.Size, and Transform.Pos when the drag must
+// move the panel to keep the opposite side where it is. The geometry is in
+// plain functions ([nineSliceBox]), so that tests need no session.
+
+// NineSliceKey is the component key of gfx.NineSlice, the component whose
+// Size the resize knobs write ([Session.nineSliceTarget]).
+const NineSliceKey = "NineSlice"
+
+const (
+	// resizeKnob is the side of a resize knob, in gizmo pixels.
+	resizeKnob = 6
+	// minPanelSize is the smallest Size a resize leaves a panel with, per
+	// axis: a zero Size would mean "the image's own size".
+	minPanelSize = 1
+)
+
+var (
+	resizeKnobColor = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	// resizeKnobEdge outlines a knob so that it shows on light and dark art.
+	resizeKnobEdge = color.RGBA{R: 20, G: 20, B: 20, A: 255}
+)
+
+// nineSliceBox is the placement of a panel: where gfx.Transform puts it and
+// how big the component draws it, with the zero values already resolved
+// (Size is the drawn size, Scale is not 0).
+type nineSliceBox struct {
+	pos    gfx.Vec2 // Transform.Pos, the pivot's world position
+	size   gfx.Vec2 // NineSlice.Size before Scale
+	origin gfx.Vec2 // NineSlice.Origin, the pivot as a fraction of size
+	scale  gfx.Vec2 // Transform.Scale, positive on both axes
+}
+
+// rect returns the world rectangle the panel covers.
+func (b nineSliceBox) rect() gfx.Rect {
+	min := gfx.Vec2{X: b.pos.X - b.origin.X*b.size.X*b.scale.X, Y: b.pos.Y - b.origin.Y*b.size.Y*b.scale.Y}
+	return gfx.Rect{Min: min, Max: min.Add(gfx.Vec2{X: b.size.X * b.scale.X, Y: b.size.Y * b.scale.Y})}
+}
+
+// movesPos reports whether resizing by the edges e writes Transform.Pos: the
+// pivot sits at origin along the size, so it only stays when the edge that
+// follows the cursor is the side the pivot is on.
+func (b nineSliceBox) movesPos(e roomEdges) bool {
+	return (e&edgeLeft != 0 && b.origin.X != 1) || (e&edgeRight != 0 && b.origin.X != 0) ||
+		(e&edgeTop != 0 && b.origin.Y != 1) || (e&edgeBottom != 0 && b.origin.Y != 0)
+}
+
+// resizeNineSlice returns the Size and Pos of the panel b after its edges e
+// followed a cursor that moved by d (world units). The side opposite to a
+// grabbed edge keeps its world position, whatever the origin is. Size is
+// whole pixels, at least [minPanelSize] per axis, so an edge stops that
+// short of the opposite one. With grid set, a grabbed edge's world position
+// is rounded to it first. An axis whose edge the cursor did not move on is
+// returned as it was, so a click changes nothing.
+func resizeNineSlice(b nineSliceBox, e roomEdges, d gfx.Vec2, grid *Grid) (size, pos gfx.Vec2) {
+	var snapX, snapY func(float32) float32
+	if grid != nil {
+		snapX = func(v float32) float32 { return grid.Snap(gfx.Vec2{X: v}, gfx.Vec2{X: 1}).X }
+		snapY = func(v float32) float32 { return grid.Snap(gfx.Vec2{Y: v}, gfx.Vec2{Y: 1}).Y }
+	}
+	size.X, pos.X = resizeAxis(b.pos.X, b.size.X, b.origin.X, b.scale.X, e&edgeLeft != 0, e&edgeRight != 0, d.X, snapX)
+	size.Y, pos.Y = resizeAxis(b.pos.Y, b.size.Y, b.origin.Y, b.scale.Y, e&edgeTop != 0, e&edgeBottom != 0, d.Y, snapY)
+	return size, pos
+}
+
+// resizeAxis is resizeNineSlice along one axis: lo or hi is the grabbed
+// edge (the left or top, the right or bottom), d the cursor's movement and
+// snap rounds an edge's position (nil for free).
+func resizeAxis(pos, size, origin, scale float32, lo, hi bool, d float32, snap func(float32) float32) (newSize, newPos float32) {
+	if (!lo && !hi) || d == 0 {
+		return size, pos
+	}
+	start := pos - origin*size*scale
+	end := start + size*scale
+	if lo {
+		start += d
+		if snap != nil {
+			start = snap(start)
+		}
+	} else {
+		end += d
+		if snap != nil {
+			end = snap(end)
+		}
+	}
+	// Whole pixels of the image, not of the screen: scale is the factor from
+	// Size to world units.
+	newSize = max(float32(math.Round(float64((end-start)/scale))), minPanelSize)
+	if lo {
+		start = end - newSize*scale
+	}
+	// The pivot is a fraction of the new size from the edge that held.
+	// Whole thousandths: a drag must not write float noise into the file.
+	return newSize, thousandths(start + origin*newSize*scale)
+}
+
+// knob is one resize knob of a panel.
+type knob struct {
+	edges roomEdges // the edges it grabs
+	at    gfx.Vec2  // its center, in window pixels
+}
+
+// nineSliceKnobs returns the eight knobs of a panel whose rectangle is win
+// (window pixels): the corners first, then the middles of the top, bottom,
+// left and right edges. The order decides a tie when knobs overlap on a
+// small panel.
+func nineSliceKnobs(win gfx.Rect) [8]knob {
+	cx, cy := (win.Min.X+win.Max.X)/2, (win.Min.Y+win.Max.Y)/2
+	return [8]knob{
+		{edgeLeft | edgeTop, gfx.Vec2{X: win.Min.X, Y: win.Min.Y}},
+		{edgeRight | edgeTop, gfx.Vec2{X: win.Max.X, Y: win.Min.Y}},
+		{edgeLeft | edgeBottom, gfx.Vec2{X: win.Min.X, Y: win.Max.Y}},
+		{edgeRight | edgeBottom, gfx.Vec2{X: win.Max.X, Y: win.Max.Y}},
+		{edgeTop, gfx.Vec2{X: cx, Y: win.Min.Y}},
+		{edgeBottom, gfx.Vec2{X: cx, Y: win.Max.Y}},
+		{edgeLeft, gfx.Vec2{X: win.Min.X, Y: cy}},
+		{edgeRight, gfx.Vec2{X: win.Max.X, Y: cy}},
+	}
+}
+
+// nineSliceOf returns the NineSlice of object id, or nil.
+func (s *Session) nineSliceOf(id string) *gfx.NineSlice {
+	o := s.objs[id]
+	if o == nil || !s.e.World().IsAlive(o.entity) {
+		return nil
+	}
+	return ecs.GetCompOrNil[gfx.NineSlice](s.e.World(), o.entity)
+}
+
+// nineSliceTarget returns the panel the resize knobs belong to: the single
+// selected object's NineSlice, its (world) Transform and the placement they
+// give. ok is false (no knobs) for no selection or several, an object
+// without both components, a rotated panel and a flipped one (a negative
+// Scale); the rectangle math, like picking, ignores both.
+func (s *Session) nineSliceTarget() (ns *gfx.NineSlice, t *gfx.Transform, box nineSliceBox, ok bool) {
+	if len(s.selection) != 1 {
+		return nil, nil, nineSliceBox{}, false
+	}
+	id := s.selection[0]
+	ns, t = s.nineSliceOf(id), s.transformOf(id)
+	if ns == nil || t == nil || t.Rot != 0 {
+		return nil, nil, nineSliceBox{}, false
+	}
+	scale := scaleOrOne(t.Scale)
+	if scale.X < 0 || scale.Y < 0 {
+		return nil, nil, nineSliceBox{}, false
+	}
+	size := ns.Size
+	if size.X == 0 || size.Y == 0 {
+		// A zero side is the image's own: the frame size, as the renderer
+		// and bounds read it.
+		frame := s.e.Stores().Sprites().Get(ns.ID)
+		if size.X == 0 {
+			size.X = frame.Size.X
+		}
+		if size.Y == 0 {
+			size.Y = frame.Size.Y
+		}
+	}
+	return ns, t, nineSliceBox{pos: t.Pos, size: size, origin: ns.Origin, scale: scale}, true
+}
+
+// shownNineSliceKnobs returns the eight knobs of the selected panel in
+// window pixels and which of them are shown. The root of a prefab stage does
+// not move ([Session.anchored]), so it only shows the knobs that leave
+// Transform.Pos alone. ok is false when the selection has no knobs
+// ([Session.nineSliceTarget]).
+func (s *Session) shownNineSliceKnobs() (ks [8]knob, shown [8]bool, ok bool) {
+	_, _, box, ok := s.nineSliceTarget()
+	if !ok {
+		return ks, shown, false
+	}
+	ks = nineSliceKnobs(s.windowRect(box.rect()))
+	anchored := s.anchored(s.selection[0])
+	for i, k := range ks {
+		shown[i] = !anchored || !box.movesPos(k.edges)
+	}
+	return ks, shown, true
+}
+
+// nineSliceKnobAt returns the edges of the resize knob under the window
+// position p. Where knobs overlap the nearest wins, the first of the
+// [nineSliceKnobs] order on a tie.
+func (s *Session) nineSliceKnobAt(p gfx.Vec2) (roomEdges, bool) {
+	ks, shown, ok := s.shownNineSliceKnobs()
+	if !ok {
+		return 0, false
+	}
+	reach := (resizeKnob/2 + handleTolerance/2) * s.gizmoPx()
+	best, found := roomEdges(0), false
+	bestDist := reach + 1
+	for i, k := range ks {
+		d := p.Sub(k.at)
+		if dist := max(abs32(d.X), abs32(d.Y)); shown[i] && dist <= reach && dist < bestDist {
+			best, bestDist, found = k.edges, dist, true
+		}
+	}
+	return best, found
+}
+
+func abs32(v float32) float32 { return float32(math.Abs(float64(v))) }
+
+// dragNineSliceTo continues a resize drag with the cursor at world position
+// cur: Size, and Pos when it moves, are written in place (the Local of an
+// attached panel follows, as for a move). endDrag reports them.
+func (s *Session) dragNineSliceTo(cur gfx.Vec2) {
+	ms := &s.mouse
+	id := ms.items[0].id
+	ns, t, _, ok := s.nineSliceTarget()
+	if !ok {
+		return
+	}
+	var grid *Grid
+	if g, snap := s.snapGrid(); snap {
+		grid = &g
+	}
+	size, pos := resizeNineSlice(ms.startBox, ms.knobEdges, cur.Sub(ms.grab), grid)
+	// Once the drag changed anything, Size is written even where it equals
+	// the start again, which also writes out a zero Size as the real one.
+	if size != ms.startBox.size || ms.moved {
+		ns.Size = size
+	}
+	if pos != t.Pos {
+		// Prev moves with Pos, so the paused frame shows the new place
+		// without blending.
+		t.Prev.Pos = t.Prev.Pos.Add(pos.Sub(t.Pos))
+		t.Pos = pos
+		s.dragged(id)
+	}
+	ms.moved = ms.moved || size != ms.startBox.size || pos != ms.startBox.pos
+}
+
+// drawNineSliceKnobs draws the resize knobs of the selected panel, sized in
+// gizmo pixels ([Session.gizmoPx]).
+func (s *Session) drawNineSliceKnobs(screen ebiten.FinalScreen) {
+	ks, shown, ok := s.shownNineSliceKnobs()
+	if !ok {
+		return
+	}
+	px := s.gizmoPx()
+	side, rim := resizeKnob*px, px
+	for i, k := range ks {
+		if !shown[i] {
+			continue
+		}
+		s.fillRect(screen, k.at.X-side/2-rim, k.at.Y-side/2-rim, side+2*rim, side+2*rim, resizeKnobEdge)
+		s.fillRect(screen, k.at.X-side/2, k.at.Y-side/2, side, side, resizeKnobColor)
+	}
+}
