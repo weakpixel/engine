@@ -407,6 +407,7 @@ type noList struct{}
 
 func (noList) IsDir(name string) bool                { return name == "." }
 func (noList) ReadDir(string) ([]fs.DirEntry, error) { return nil, nil }
+func (noList) ListTree(string) error                 { return nil }
 func (noList) Invalidate(...string)                  {}
 
 // backdrops tracks the loaded backdrop and what it was chosen for: the

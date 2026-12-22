@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"slices"
@@ -363,4 +364,49 @@ func TestLibraryAssetsOnDemandNeedsLibrary(t *testing.T) {
 	mustPanic(t, "game: Config.AssetsOnDemand needs Config.Library", func() {
 		New(Config{NoAudio: true, InlineAssets: true, AssetsOnDemand: true})
 	})
+}
+
+// TestLibraryOnDemandPairedDocument checks that an on-demand engine finds a
+// level's paired document that was created after its package was held.
+func TestLibraryOnDemandPairedDocument(t *testing.T) {
+	files := libraryFiles(t)
+	doc := files["one/one.level.json"]
+	delete(files, "one/one.level.json")
+	lib, err := library.Open(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := New(Config{NoAudio: true, InlineAssets: true, Library: lib, AssetsOnDemand: true})
+	t.Cleanup(e.Close)
+	e.LoadPackage(e.Assets().Global(), "one")
+	files["one/one.level.json"] = doc
+	l, err := e.LoadLevelBase("one/one", tilemap.SpawnOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tickUntil(t, e, func() bool { return l.Spawned() && l.Done() }, func() {})
+	if l.Err() != nil || len(l.Objects()) != 1 || len(l.Maps()) != 1 {
+		t.Errorf("%d objects, %d maps, error %v; want 1, 1, nil", len(l.Objects()), len(l.Maps()), l.Err())
+	}
+}
+
+// TestLibraryEmptyBoot checks that an empty boot/ folder does not stop the
+// engine from starting.
+func TestLibraryEmptyBoot(t *testing.T) {
+	for _, onDemand := range []bool{false, true} {
+		t.Run(fmt.Sprintf("onDemand=%v", onDemand), func(t *testing.T) {
+			files := libraryFiles(t)
+			files["boot"] = &fstest.MapFile{Mode: fs.ModeDir | 0o755}
+			lib, err := library.Open(files)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e := New(Config{NoAudio: true, InlineAssets: true, Library: lib, AssetsOnDemand: onDemand})
+			t.Cleanup(e.Close)
+			tickUntil(t, e, e.Boot().Done, func() {})
+			if err := e.Boot().Err(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 }

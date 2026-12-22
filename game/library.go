@@ -31,12 +31,15 @@ func (e *Engine) mountLibrary() {
 	if lib == nil {
 		return
 	}
+	if e.cfg.AssetsOnDemand {
+		lib.SetOnDemand()
+	}
 	lib.Attach(e.assets)
 	first := library.GlobalDir
-	if _, ok := lib.Package(library.BootDir); ok {
+	if lib.HasPackage(library.BootDir) {
 		first = library.BootDir
 	}
-	if _, ok := lib.Package(first); ok {
+	if lib.HasPackage(first) {
 		if err := lib.MountPackage(e.assets.Global(), first); err != nil {
 			e.reportAssetError(err)
 		}
@@ -53,10 +56,10 @@ func (e *Engine) bootLibrary() {
 	if lib == nil {
 		return
 	}
-	if _, ok := lib.Package(library.BootDir); ok {
+	if lib.HasPackage(library.BootDir) {
 		e.loadOrHold(e.assets.Global(), library.BootDir)
 	}
-	if _, ok := lib.Package(library.GlobalDir); ok {
+	if lib.HasPackage(library.GlobalDir) {
 		e.boot = e.loadOrHold(e.assets.Global(), library.GlobalDir)
 	}
 }
@@ -155,7 +158,7 @@ func (e *Engine) LoadLevelBase(base string, opts tilemap.SpawnOptions) (*Level, 
 	}
 	if lib := e.cfg.Library; lib != nil {
 		if p := library.PackageOf(base + documentSuffix); p != "" {
-			if _, ok := lib.Package(p); !ok {
+			if !lib.HasPackage(p) {
 				return nil, fmt.Errorf("game: LoadLevelBase %q: the library has no package %s", base, p)
 			}
 		}
@@ -187,7 +190,7 @@ func (e *Engine) inPackage(l *Level, key string, start func() error) error {
 		return start()
 	}
 	name := library.PackageOf(key)
-	if _, ok := lib.Package(name); !ok {
+	if !lib.HasPackage(name) {
 		return start()
 	}
 	l.load = lib.HoldPackage(l.scope, name)

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -816,6 +818,88 @@ func TestBuildIsOnDemand(t *testing.T) {
 		if strings.HasPrefix(name, "big") {
 			t.Errorf("the page read %s (%d times): a package it does not use", name, n)
 		}
+	}
+}
+
+// TestPageRequestsDoNotGrow checks what an editor page asks the host for when
+// a world and a level open: the same requests however many files lie around
+// that nothing refers to, in global/ and in a package of their own. The only
+// trees it lists are script library folders.
+func TestPageRequestsDoNotGrow(t *testing.T) {
+	requests := func(t *testing.T, stage Stage, key string, unrelated int) []string {
+		files := fstest.MapFS{
+			"library.json":          {Data: []byte(`{}`)},
+			"global/lib/ai/ai.gs":   {Data: []byte("package ai\n")},
+			"global/pack/info.json": {Data: []byte(`{}`)},
+			"pack/info.json":        {Data: []byte(`{}`)},
+			"a/one.level.json":      {Data: []byte(emptyLevel)},
+			"a/forest.world.json":   {Data: []byte(`{"version":0,"tileWidth":16,"tileHeight":16,"rooms":[]}`)},
+		}
+		for i := range unrelated {
+			files[fmt.Sprintf("global/pack/f%d/t%d.png", i%100, i)] = &fstest.MapFile{Data: []byte("png")}
+			files[fmt.Sprintf("pack/f%d/t%d.png", i%100, i)] = &fstest.MapFile{Data: []byte("png")}
+		}
+		var mu sync.Mutex
+		var got []string
+		mux := http.NewServeMux()
+		mux.Handle("/assets/", http.StripPrefix("/assets", http.FileServer(http.FS(files))))
+		mux.Handle("/list", assetlist.Handler(files))
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			got = append(got, r.Method+" "+r.URL.String())
+			mu.Unlock()
+			mux.ServeHTTP(w, r)
+		}))
+		defer srv.Close()
+
+		g := newTestGame()
+		g.FS = nil
+		g.Config = func(fsys fs.FS) (game.Config, error) {
+			lib, err := library.Open(fsys)
+			if err != nil {
+				return game.Config{}, err
+			}
+			return game.Config{NoAudio: true, InlineAssets: true, Library: lib, Width: 320, Height: 180, Input: game.InputConfig{Source: &input.ManualSource{}}}, nil
+		}
+		var c connector
+		e, _, err := Build(g.Game, Page{Stage: stage, Path: key, AssetBase: srv.URL + "/assets/", AssetList: srv.URL + "/list", Connect: c.connect})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer e.Close()
+		for range 10 {
+			if err := e.Update(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Sorted(slices.Values(got))
+	}
+	for _, tc := range []struct {
+		name  string
+		stage Stage
+		key   string
+	}{
+		{"level", StageLevel, "a/one.level.json"},
+		{"world", StageWorld, "a/forest.world.json"},
+		{"prefab", StagePrefab, "a/one.level.json"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			small, big := requests(t, tc.stage, tc.key, 0), requests(t, tc.stage, tc.key, 10000)
+			if len(small) == 0 {
+				t.Fatal("the page asked for nothing")
+			}
+			if !slices.Equal(small, big) {
+				t.Errorf("the requests depend on the unrelated files:\nwithout: %q\nwith:    %q", small, big)
+			}
+			for _, r := range big {
+				if strings.Contains(r, "depth=all") && !strings.HasSuffix(r, "%2Flib") {
+					t.Errorf("the page listed a whole tree: %s", r)
+				}
+			}
+			t.Logf("%d requests: %q", len(big), big)
+		})
 	}
 }
 

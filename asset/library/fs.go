@@ -141,7 +141,7 @@ func resolve[R any](m *mountFS, opName, name string, op func(fsys fs.FS, name st
 	}
 	if m.cat != nil {
 		// The package's own ignore files may hide the key: read them first.
-		m.cat.ensureWalked(name)
+		m.cat.ensureRules(name)
 		if ok, by := m.cat.ignore.Load().Match(name, false); ok && name != "." {
 			return zero, &fs.PathError{Op: opName, Path: name, Err: fmt.Errorf("library: %s is ignored by %s: %w", name, by, fs.ErrNotExist)}
 		}

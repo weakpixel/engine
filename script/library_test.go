@@ -45,6 +45,7 @@ const (
 	fromRoot    = iota // Config.FS
 	fromLibrary        // an asset library of loose files
 	fromPacks          // an asset library of packs
+	onDemand           // an asset library of loose files, with Config.AssetsOnDemand
 )
 
 // newLibraryEngine is a test engine over files, read as from says.
@@ -55,7 +56,7 @@ func newLibraryEngine(t *testing.T, files fstest.MapFS, from int) *testEngine {
 	switch from {
 	case fromRoot:
 		gcfg.FS = files
-	case fromLibrary, fromPacks:
+	case fromLibrary, fromPacks, onDemand:
 		var base fs.FS = files
 		if from == fromPacks {
 			out := t.TempDir()
@@ -69,6 +70,7 @@ func newLibraryEngine(t *testing.T, files fstest.MapFS, from int) *testEngine {
 			t.Fatal(err)
 		}
 		gcfg.Library = lib
+		gcfg.AssetsOnDemand = from == onDemand
 	}
 	cfg, _ := gametest.Config(gcfg)
 	te.e = game.New(cfg)
@@ -83,8 +85,8 @@ func newLibraryEngine(t *testing.T, files fstest.MapFS, from int) *testEngine {
 // imports the other; their components come from a prefab and a level,
 // with an asset and an entity reference.
 func TestLibrariesExample(t *testing.T) {
-	for _, from := range []int{fromRoot, fromLibrary, fromPacks} {
-		t.Run([]string{"asset root", "asset library", "packs"}[from], func(t *testing.T) {
+	for _, from := range []int{fromRoot, fromLibrary, fromPacks, onDemand} {
+		t.Run([]string{"asset root", "asset library", "packs", "on demand"}[from], func(t *testing.T) {
 			te := newLibraryEngine(t, libraryFS(t, nil), from)
 			if from != fromRoot {
 				// Mounted before the first tick, which starts the system.
@@ -137,6 +139,29 @@ func Kills() any { return combat.Kills }`)
 				t.Fatalf("combat.Kills = %v, %v; want 2 (one library, one set of vars)", res, err)
 			}
 		})
+	}
+}
+
+// TestLibrariesOnDemand checks that an on-demand asset library loads the
+// script libraries of every package when the runtime is installed, in an
+// order in which they can import each other, without holding any package.
+func TestLibrariesOnDemand(t *testing.T) {
+	te := newLibraryEngine(t, fstest.MapFS{
+		"forest/lib/altar/altar.gs": {Data: []byte("package altar\nimport \"temple/lib/runes\"\nfunc Power() any { return runes.Power + 1 }\n")},
+		"temple/lib/runes/runes.gs": {Data: []byte("package runes\nvar Power = 6\n")},
+		"lib/top/top.gs":            {Data: []byte("package top\nfunc One() any { return 1 }\n")},
+		"temple/art/wall.png":       {Data: []byte("png")},
+	}, onDemand)
+	m := te.load(t, `package system
+import "forest/lib/altar"
+import "lib/top"
+func Sum() any { return altar.Power() + top.One() }`)
+	res, err := te.call(t, m, "Sum")
+	if err != nil || res[0] != goscript.Int(8) {
+		t.Fatalf("Sum = %v, %v; want 8", res, err)
+	}
+	if len(te.errors) > 0 {
+		t.Fatal(te.errors)
 	}
 }
 

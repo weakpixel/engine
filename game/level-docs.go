@@ -34,10 +34,11 @@ func (l *Level) wantDocument(key string) bool {
 
 // hasFile reports whether the optional file key exists. A key of the
 // package the level holds is looked up in the package's file list (a packed
-// web build must not fetch a file just to learn it is missing); other keys
-// stat Config.FS.
+// web build must not fetch a file just to learn it is missing); other keys,
+// and every key of an on-demand library, whose held packages have no file
+// list, stat Config.FS.
 func (l *Level) hasFile(e *Engine, key string) bool {
-	if l.load != nil && library.PackageOf(key) == l.load.Package().Name {
+	if l.load != nil && !e.cfg.Library.OnDemand() && library.PackageOf(key) == l.load.Package().Name {
 		return slices.Contains(l.load.Package().Files, key)
 	}
 	_, err := fs.Stat(e.cfg.FS, key)

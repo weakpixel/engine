@@ -22,7 +22,7 @@ func (e *Engine) bootstrapInputActions() {
 		e.failInputBootstrap(fmt.Errorf("input: cannot read action declarations from %q: Config.FS is nil", ic.Bindings))
 		return
 	}
-	if lib := e.cfg.Library; lib != nil {
+	if lib := e.cfg.Library; lib != nil && !lib.OnDemand() { // loose files need no mount
 		pkgName := library.PackageOf(ic.Bindings)
 		if pkg, ok := lib.Package(pkgName); ok && pkg.Pack != "" && !slices.Contains(lib.Mounted(), pkgName) {
 			if err := lib.MountPackage(e.assets.Global(), pkgName); err != nil {

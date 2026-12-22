@@ -92,7 +92,9 @@ The code is in `asset/library`, stdlib plus `asset`.
   A reference to another package counts as a use when that package exists, whether or not the file does, so no package needs another's listing.
 - **On-demand mode.**
   `game.Config.AssetsOnDemand` holds `boot/` and `global/` instead of preloading their entries, and `Engine.LoadPackage` holds.
-  A game wants the preload (it knows what is loaded); an editor or previewer opens one file and loads what it asks for, so editor pages always set it.
+  A game wants the preload (it knows what is loaded); an editor opens one file and loads what it asks for, so editor pages always set it.
+  A loose library then walks nothing (`Library.SetOnDemand`), so an unused 50,000-file pack costs no request.
+  A read finds the ignore files on its key's path, a package exists when its top folder does, and script libraries load from every `lib/`, together, so one may import another package's.
 - **Packs are zips mounted into a union FS with ordered layers.**
   `archive/zip.Reader` is an `fs.FS` with random access and per-file compression (stored for PNG and Ogg, deflate for JSON).
   The server's `Options.FS` is the library's mount table over the base FS, so the asset system is unchanged.

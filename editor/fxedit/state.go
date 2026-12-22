@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/internal/shaderparam"
 	"github.com/weakpixel/engine/particles/fxfile"
@@ -307,6 +308,7 @@ func ListAssets(fsys fs.FS) (images, shaders []string) {
 		return nil, nil
 	}
 	var keys []string
+	_ = library.ListTree(fsys, ".") // the walk reports what is missing
 	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil

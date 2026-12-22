@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/weakpixel/engine/asset/library"
 )
 
 // Limits of the scan for the sizes a project uses; a project with more
@@ -33,6 +35,7 @@ func projectFiles(fsys fs.FS) []string {
 	if fsys == nil {
 		return nil
 	}
+	_ = library.ListTree(fsys, ".") // the walk reports what is missing
 	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && scanFile(p) {
 			out = append(out, p)

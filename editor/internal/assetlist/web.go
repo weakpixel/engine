@@ -35,5 +35,9 @@ func (w Web) Stat(name string) (fs.FileInfo, error) { return w.List.Stat(name) }
 // ReadDir lists a folder.
 func (w Web) ReadDir(name string) ([]fs.DirEntry, error) { return w.List.ReadDir(name) }
 
+// ListTree lists a folder and everything below it at once (see
+// [FS.ListTree]).
+func (w Web) ListTree(dir string) error { return w.List.ListTree(dir) }
+
 // Invalidate forgets the listing of the changed keys (see [FS.Invalidate]).
 func (w Web) Invalidate(keys ...string) { w.List.Invalidate(keys...) }

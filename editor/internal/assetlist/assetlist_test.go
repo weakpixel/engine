@@ -108,8 +108,8 @@ func TestReadDir(t *testing.T) {
 	}
 }
 
-// TestRequests checks that walking a top folder is one request, and that
-// the root is asked once.
+// TestRequests checks that listing folders asks for each folder once, and
+// that ListTree first makes walking a tree one request.
 func TestRequests(t *testing.T) {
 	l, srv := newFixture(t)
 	var walked []string
@@ -123,14 +123,58 @@ func TestRequests(t *testing.T) {
 	if want := []string{"big", "big/.assetignore", "big/a", "big/a/b", "big/a/b/two.png", "big/a/one.png", "big/c", "big/c/three.png"}; !slices.Equal(walked, want) {
 		t.Errorf("walk = %q, want %q", walked, want)
 	}
-	if got, want := srv.requests(), []string{". 1", "big all"}; !slices.Equal(got, want) {
-		t.Errorf("requests = %q, want %q", got, want)
+	folders := []string{". 1", "big 1", "big/a 1", "big/a/b 1", "big/c 1"}
+	if got := srv.requests(); !slices.Equal(got, folders) {
+		t.Errorf("requests = %q, want %q", got, folders)
 	}
 	if !l.IsDir("big/a/b") || l.IsDir("big/a/one.png") || l.IsDir("global") != true {
 		t.Error("IsDir wrong")
 	}
-	if got, want := srv.requests(), []string{". 1", "big all"}; !slices.Equal(got, want) {
-		t.Errorf("requests after IsDir = %q, want %q: a listed top folder answers by itself", got, want)
+	if got := srv.requests(); !slices.Equal(got, folders) {
+		t.Errorf("requests after IsDir = %q, want %q: listed folders answer by themselves", got, folders)
+	}
+}
+
+// TestListTree checks that a tree is fetched with one request, answers for
+// everything below it, and is forgotten when something in it changes.
+func TestListTree(t *testing.T) {
+	for _, tc := range []struct {
+		dir  string
+		want []string
+	}{
+		{"big", []string{"big all"}},
+		{"big/a", []string{"big/a all"}},
+		{".", []string{". all"}},
+	} {
+		t.Run(tc.dir, func(t *testing.T) {
+			l, srv := newFixture(t)
+			walk := func() {
+				t.Helper()
+				for range 2 {
+					if err := l.ListTree(tc.dir); err != nil {
+						t.Fatal(err)
+					}
+				}
+				err := fs.WalkDir(l, tc.dir, func(_ string, _ fs.DirEntry, err error) error { return err })
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !l.IsDir("big/a/b") || l.IsDir("big/a/zero") {
+					t.Error("IsDir wrong")
+				}
+			}
+			walk()
+			got := slices.DeleteFunc(srv.requests(), func(r string) bool { return strings.HasSuffix(r, " 1") })
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("tree requests = %q, want %q", got, tc.want)
+			}
+			l.Invalidate("big/a/new.png")
+			walk()
+			got = slices.DeleteFunc(srv.requests(), func(r string) bool { return strings.HasSuffix(r, " 1") })
+			if want := append(tc.want, tc.want...); !slices.Equal(got, want) {
+				t.Errorf("tree requests after a change = %q, want %q", got, want)
+			}
+		})
 	}
 }
 
@@ -195,7 +239,7 @@ func TestInvalidate(t *testing.T) {
 	if _, err := l.ReadDir("global"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := srv.requests(), []string{". 1", "big all", "global all", "big all"}; !slices.Equal(got, want) {
+	if got, want := srv.requests(), []string{". 1", "big 1", "global 1", "big 1"}; !slices.Equal(got, want) {
 		t.Errorf("requests = %q, want %q", got, want)
 	}
 
@@ -250,7 +294,7 @@ func TestConcurrent(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if n := len(srv.requests()); n > 2+4 { // root, and big once per invalidation at most
+	if n := len(srv.requests()); n > 1+2*5 { // the root, then big and big/a at first and once per invalidation
 		t.Errorf("%d requests for 20 concurrent reads", n)
 	}
 }

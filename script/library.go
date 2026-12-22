@@ -98,14 +98,20 @@ func (ls *libraries) put(l *scriptLibrary) {
 // installLibraries makes the runtime load script libraries: through the
 // asset library's mount hook when the engine has one (packages already
 // readable, boot/ and global/, are loaded at once), else by listing the
-// asset root now.
+// asset root now. An on-demand asset library does not know which packages a
+// held one uses, but all its files are readable: the libraries of every
+// package load now, together, so that they can import each other.
 func (rt *Runtime) installLibraries() {
 	rt.libs.byPath = map[string]*scriptLibrary{}
 	rt.env.SetImporter(rt.importLibrary)
 	if lib := rt.engine.Library(); lib != nil {
 		fsys := lib.FS()
+		if lib.OnDemand() {
+			rt.loadLibraries(fsys, rt.packageLibraryFiles(lib, lib.Packages()...))
+			return
+		}
 		lib.OnMount(func(_ *asset.Scope, pkg *library.Package) {
-			rt.loadLibraries(fsys, pkg.Files)
+			rt.loadLibraries(fsys, rt.packageLibraryFiles(lib, pkg.Name))
 		})
 		lib.OnUnmount(rt.unmountLibraries)
 		return
@@ -118,6 +124,25 @@ func (rt *Runtime) installLibraries() {
 		}
 		rt.loadLibraries(fsys, files)
 	}
+}
+
+// packageLibraryFiles returns the files in the library folders of the
+// packages: <package>/lib/, and all of the package lib, which is the asset
+// root's own library folder. A folder that cannot be listed is reported.
+func (rt *Runtime) packageLibraryFiles(lib *library.Library, packages ...string) []string {
+	var out []string
+	for _, name := range packages {
+		dir := LibraryDir
+		if name == LibraryDir {
+			dir = "."
+		}
+		files, err := lib.FilesUnder(name, dir)
+		if err != nil {
+			rt.report(fmt.Errorf("script: listing the script libraries of package %s: %w", name, err))
+		}
+		out = append(out, files...)
+	}
+	return out
 }
 
 // libraryFiles lists the script files in the library folders of fsys, the

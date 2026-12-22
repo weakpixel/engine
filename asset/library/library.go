@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
@@ -20,6 +21,7 @@ type Library struct {
 	fs      *mountFS
 	pkgs    *lazyCatalog
 	eager   bool // the packages came from a catalog file: all are resolved
+	demand  bool // SetOnDemand on a listed base
 	loaders map[Kind]LoadFunc
 	srv     *asset.Server
 	packs   *asset.Store[Pack]
@@ -73,6 +75,10 @@ type readablePackage struct {
 // Package.Uses, and then for the package itself. Each load runs them again,
 // so a package that two loads share is reported twice: a hook must be
 // idempotent.
+//
+// On demand ([Library.SetOnDemand]) pkg has its Name only and the used
+// packages are not reported: a hook that needs files asks
+// [Library.FilesUnder].
 type MountHook func(sc *asset.Scope, pkg *Package)
 
 // OnMount adds a hook that runs whenever a package's files become readable
@@ -169,6 +175,55 @@ func (l *Library) Package(name string) (*Package, bool) {
 	return pkg, ok
 }
 
+// SetOnDemand makes the library look only at what is asked for, for a
+// program that opens one file of a library of any size (an editor page;
+// game.Config.AssetsOnDemand sets it). It has an effect only on a library
+// listed from its base ([Library.OnDemand]); one with a catalog knows its
+// packages already. Then:
+//
+//   - [Library.HoldPackage] and [Library.MountPackage] neither list nor read
+//     the package. The held Package has its Name only, and only its own mount
+//     hooks run: which packages it uses is not known, and all loose files are
+//     readable anyway.
+//   - A read of a file lists the folders on its path, for their ignore files,
+//     instead of the whole package.
+//   - [Library.HasPackage] counts a top folder without files as a package.
+//
+// LoadPackage, Package and Catalog still list and read what they return.
+// Call it right after [Open], before anything reads from the library.
+func (l *Library) SetOnDemand() {
+	if l.eager {
+		return
+	}
+	l.demand = true
+	l.pkgs.onDemand = true
+}
+
+// OnDemand reports whether [Library.SetOnDemand] is in effect.
+func (l *Library) OnDemand() bool { return l.demand }
+
+// HasPackage reports whether the library has a package name. On demand it
+// answers from the list of top folders, otherwise like [Library.Package].
+func (l *Library) HasPackage(name string) bool {
+	if l.demand {
+		return l.pkgs.states[name] != nil
+	}
+	_, ok := l.Package(name)
+	return ok
+}
+
+// FilesUnder returns the files of package name in its folder dir ("lib", or
+// "." for the whole package) and below, as sorted keys without ignored files.
+// On demand it lists only that folder. It returns nothing for a package or
+// folder that does not exist, and what could be listed with the error.
+func (l *Library) FilesUnder(name, dir string) ([]string, error) {
+	s := l.pkgs.states[name]
+	if s == nil {
+		return nil, nil
+	}
+	return l.pkgs.filesUnder(s, path.Join(name, dir))
+}
+
 // packKey returns the pack of package name, "" for loose files.
 func (l *Library) packKey(name string) string {
 	if !l.eager {
@@ -242,7 +297,7 @@ func (l *Library) Unmount(prefix string, fsys fs.FS) bool {
 // It returns the joined errors of the packs that failed, and panics like
 // [Library.LoadPackage].
 func (l *Library) MountPackage(sc *asset.Scope, name string) error {
-	p := l.mustPackage("MountPackage", name)
+	p := l.mustPackage("MountPackage", name, false)
 	var errs []error
 	for _, pn := range append([]string{p.Name}, p.Uses...) {
 		if pack := l.packKey(pn); pack != "" {
@@ -257,10 +312,14 @@ func (l *Library) MountPackage(sc *asset.Scope, name string) error {
 	return nil
 }
 
-// mustPackage returns the package name or panics.
-func (l *Library) mustPackage(op, name string) *Package {
+// mustPackage returns the package name or panics. On demand it has its name
+// only, unless full asks for its files and entries.
+func (l *Library) mustPackage(op, name string, full bool) *Package {
 	if l.srv == nil {
 		panic("library: " + op + " before Attach")
+	}
+	if l.demand && !full && l.HasPackage(name) {
+		return &Package{Name: name}
 	}
 	p, ok := l.Package(name)
 	if !ok {
@@ -294,9 +353,11 @@ func (l *Library) HoldPackage(sc *asset.Scope, name string) *Load {
 }
 
 func (l *Library) start(op string, sc *asset.Scope, name string, entries bool) *Load {
-	p := l.mustPackage(op, name)
+	p := l.mustPackage(op, name, entries)
 	ld := &Load{lib: l, sc: sc, pkg: p, entries: entries}
-	_, ld.resolveErr, _ = l.pkgs.get(name)
+	if entries || !l.demand {
+		_, ld.resolveErr, _ = l.pkgs.get(name)
+	}
 	for _, pn := range append([]string{p.Name}, p.Uses...) {
 		if pack := l.packKey(pn); pack != "" {
 			ld.packs = append(ld.packs, asset.Load[Pack](sc, pack))
