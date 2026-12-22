@@ -52,7 +52,7 @@ const (
 	KindTexture    Kind = "texture"     // *.png, *.jpg, *.jpeg
 	KindAtlas      Kind = "atlas"       // *.sheet.json (grid), *.atlas.json (TexturePacker)
 	KindClipSet    Kind = "clipset"     // *.anim.json, *.aseprite.json, *.ase.json
-	KindTileset    Kind = "tileset"     // *.tsj
+	KindTileset    Kind = "tileset"     // *.tsj, *.tsx
 	KindMap        Kind = "map"         // *.tmj
 	KindTiledWorld Kind = "tiled-world" // *.world (Tiled)
 	KindWorld      Kind = "world"       // *.world.json (native world, see worldmap)
@@ -90,6 +90,7 @@ var suffixKinds = []struct {
 	{".atlas.json", KindAtlas},
 	{".sheet.json", KindAtlas},
 	{".tsj", KindTileset},
+	{".tsx", KindTileset},
 	{".tmj", KindMap},
 	{".world", KindTiledWorld},
 	{".png", KindTexture},

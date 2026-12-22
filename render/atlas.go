@@ -76,7 +76,7 @@ func (atlasLoader) Decode(ctx *asset.DecodeContext, data []byte) (atlasSpec, err
 	switch {
 	case strings.HasSuffix(ctx.Key.Path, ".sheet.json"):
 		return decodeGridSheet(ctx, data)
-	case strings.HasSuffix(ctx.Key.Path, tiled.TilesetSuffix):
+	case tiled.IsTilesetFile(ctx.Key.Path):
 		return decodeTiledTileset(ctx, data)
 	}
 	return decodeTexturePacker(ctx, data)

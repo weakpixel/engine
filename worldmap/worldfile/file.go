@@ -155,7 +155,7 @@ var BlendNames = []string{"normal", "additive", "multiply", "screen", "subtract"
 // Tileset names an external tileset of the world.
 type Tileset struct {
 	ID string `json:"id"`
-	// Source is the asset key of a .tsj tileset.
+	// Source is the asset key of a .tsj or .tsx tileset.
 	Source string `json:"source"`
 }
 

@@ -1,6 +1,7 @@
 # Loading Tiled maps
 
-Author levels in [Tiled](https://www.mapeditor.org/) and load its **JSON formats** as assets: maps (`*.tmj`), external tilesets (`*.tsj`) and worlds (`*.world`).
+Author levels in [Tiled](https://www.mapeditor.org/) and load its formats as assets: maps (`*.tmj`), external tilesets (`*.tsj` JSON or `*.tsx` XML) and worlds (`*.world`).
+Maps are read in JSON only: save them as `*.tmj` (a `*.tmx` map is not read).
 The loader is an adapter: it turns a Tiled map into the engine's [tile model](tilemaps.md) (`Map`, `Layer`, `Cell`, `Shape`) and keeps what only Tiled has (object layers, groups, custom properties, classes) in a separate value, `Map.Tiled`.
 Everything that draws, culls, animates or collides uses the engine model, so a map behaves the same whatever file it came from.
 
@@ -8,7 +9,7 @@ Two packages, both in the engine module:
 
 | Package | Job |
 | --- | --- |
-| `tiled` | The file model and decoding of the three formats, plus the checks one file allows. Standard library only, so tools can use it without Ebiten. |
+| `tiled` | The file model and decoding of the formats, plus the checks one file allows. Standard library only, so tools can use it without Ebiten. |
 | `tilemap` | The adapter from `tiled` to the tile model, the asset types `Tileset`, `Map`, `TiledWorld` with loaders and handles, and `SpawnTiledWorld`. |
 
 ## Quick start
@@ -44,7 +45,7 @@ Drawing needs `tilemap.NewTilemapExtract(w)` in the render stage, see [Tilemaps]
 | Orientation | `orthogonal` only. Isometric, staggered and hexagonal are load errors. |
 | Map size | finite, and infinite (chunked) maps |
 | Layer data | JSON array (CSV), base64 uncompressed, base64 + zlib, base64 + gzip. zstd is a load error. |
-| Tilesets | external `*.tsj` (single image or image collection); embedded image collections. An **embedded single-image tileset is a load error**: export it to a `.tsj` file (Tiled: Tileset > Export Tileset As). |
+| Tilesets | external `*.tsj` or `*.tsx` (single image or image collection); embedded image collections. An **embedded single-image tileset is a load error**: export it to a `.tsj` or `.tsx` file (Tiled: Tileset > Export Tileset As). See [XML tilesets](#xml-tilesets). |
 | Tile flips | horizontal, vertical, diagonal (rotations), see [Flips](tilemaps.md#flips) |
 | Tile animations | yes, one clock for the whole engine |
 | Tileset options | `tileoffset`, `tilerendersize` `tile` and `grid` with `fillmode: stretch`. `preserve-aspect-fit` is a load error. |
@@ -67,11 +68,24 @@ layer "entities/props": object 7: unsupported Tiled feature: object templates: "
 
 Unknown fields are ignored: Tiled adds fields between versions.
 
+### XML tilesets
+
+A `*.tsx` tileset decodes to the same `tiled.Tileset` as the same tileset saved as `*.tsj`, with the same checks and errors, so the two formats are interchangeable.
+`tiled.DecodeTileset` tells them apart by content: data whose first character (after white space and a byte order mark) is `<` is XML.
+A map's `source` may name either format.
+
+| XML only | Support |
+| --- | --- |
+| `trans` on an `<image>` | the `transparentcolor` load error |
+| Image data in the file (`<image><data>`) | load error: `unsupported Tiled feature: embedded image data`; save the image as a file |
+| Members of a `class` property | their types are dropped, as in JSON: members are untyped and their values inferred (see `tiled.Property`) |
+| A string with line breaks (the element's text) | read like the `value` attribute |
+
 ## Asset kinds and keys
 
 | Kind | Key | Load with | Handle | Depends on |
 | --- | --- | --- | --- | --- |
-| `tilemap.Tileset` | `"tiles/temple.tsj"` | `tilemap.LoadTileset` | `tilemap.TilesetHandle` | `render.Atlas` of the same key (single image) or one `render.Sprite` per tile image (collection) |
+| `tilemap.Tileset` | `"tiles/temple.tsj"` or `"tiles/temple.tsx"` | `tilemap.LoadTileset` | `tilemap.TilesetHandle` | `render.Atlas` of the same key (single image) or one `render.Sprite` per tile image (collection) |
 | `tilemap.Map` | `"level-1.tmj"` | `tilemap.LoadMap` | `tilemap.MapHandle` | its external tilesets, image-layer images, embedded collection images |
 | `tilemap.TiledWorld` | `"world-1.world"` | `tilemap.LoadTiledWorld` | `tilemap.TiledWorldHandle` | its maps |
 
@@ -79,7 +93,7 @@ Each has `Load…`, `Load…Sync`, `Hold…` and a store facade (`tilemap.MapSto
 Paths inside the files are relative to the file, as Tiled writes them. A tileset shared by several maps loads once. Image-layer images load even when the layer is invisible, because the game may show it later.
 `tilemap.SpawnTiledWorld(w, worlds, maps, h, opts)` spawns every map of a world at `opts.Pos` plus the map's position.
 
-A single-image tileset is also an **atlas**: `render.LoadAtlas(sc, "tiles/temple.tsj")` cuts it by `tilewidth`/`tileheight`, `margin`, `spacing` and `columns`, and `render.LoadSprite(sc, "tiles/temple.tsj#92")` is the sprite of local tile 92. The `Tileset` asset takes its sprites from there. Loading a collection tileset as an atlas fails ("collection tileset has no single image; load it as tilemap.Tileset").
+A single-image tileset (`*.tsj` or `*.tsx`) is also an **atlas**: `render.LoadAtlas(sc, "tiles/temple.tsj")` cuts it by `tilewidth`/`tileheight`, `margin`, `spacing` and `columns`, and `render.LoadSprite(sc, "tiles/temple.tsj#92")` is the sprite of local tile 92. The `Tileset` asset takes its sprites from there. Loading a collection tileset as an atlas fails ("collection tileset has no single image; load it as tilemap.Tileset").
 
 ## How a Tiled map becomes a Map
 
@@ -87,7 +101,7 @@ A single-image tileset is also an **atlas**: `render.LoadAtlas(sc, "tiles/temple
 - **Layers.** Tile and image layers become `Map.Layers`, flattened in draw order with the effective offset, opacity, tint, parallax and visibility of every group they are in. Object and group layers do not draw; they are only in `Map.Tiled`.
 - **Bounds.** A finite map is `Width x Height` cells. An infinite map is the union of its tile layers' cells; its chunks are merged into one dense grid per layer, which costs `W*H*4` bytes per layer, also for sparse maps.
 - **Collision shapes.** A tile's object group becomes `Tile.Shapes` in tile pixels.
-- **Tileset data.** `Tile.Class` and `Tile.Props` stay `tiled.Properties`: a `.tsj` is the tileset format.
+- **Tileset data.** `Tile.Class` and `Tile.Props` stay `tiled.Properties`: a Tiled tileset is the tileset format.
 
 ## The Tiled view
 

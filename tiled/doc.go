@@ -1,10 +1,11 @@
 // Package tiled reads the Tiled JSON formats (https://doc.mapeditor.org/en/stable/reference/json-map-format/):
 // maps (*.tmj, [DecodeMap]), external tilesets (*.tsj, [DecodeTileset]) and
-// worlds (*.world, [DecodeWorld]). It decodes one file at a time into a plain
+// worlds (*.world, [DecodeWorld]). [DecodeTileset] also reads XML tilesets
+// (*.tsx), which decode to the same [Tileset]; XML maps (*.tmx) are not read. It decodes one file at a time into a plain
 // Go model and checks what can be checked from that file alone; it loads no
 // images, resolves no paths and imports the standard library only.
 //
-// Package render (the *.tsj atlas format) and package tilemap (the Tileset,
+// Package render (the *.tsj and *.tsx atlas format) and package tilemap (the Tileset,
 // Map and World assets) are thin adapters over this package, and command-line
 // tools can use it without Ebiten.
 //

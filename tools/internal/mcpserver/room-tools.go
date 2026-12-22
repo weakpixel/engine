@@ -29,7 +29,7 @@ type roomArgs struct {
 	// Layer is a world layer id and Image the picture set_room_image sets.
 	Layer string `json:"layer"`
 	Image string `json:"image"`
-	// Source is a tileset's .tsj asset key.
+	// Source is a tileset's .tsj or .tsx asset key.
 	Source string `json:"source"`
 }
 
@@ -224,8 +224,8 @@ func (t *tools) roomTools() []*mcp.Tool {
 			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema, "layer": mcp.String("the tile or image layer's id")}), "path", "room", "layer"),
 			destructive, t.clearRoomLayer),
 		tool("add_tileset", "Add a tileset to a world",
-			"Adds a tileset to a world: id is the name tile layers use, source the asset key of a .tsj tileset. Writes the world's file.",
-			mcp.Object(roomProps(map[string]*mcp.Schema{"id": tilesetSchema, "source": mcp.String("asset key of a .tsj tileset")}), "path", "id", "source"),
+			"Adds a tileset to a world: id is the name tile layers use, source the asset key of a .tsj or .tsx tileset. Writes the world's file.",
+			mcp.Object(roomProps(map[string]*mcp.Schema{"id": tilesetSchema, "source": mcp.String("asset key of a .tsj or .tsx tileset")}), "path", "id", "source"),
 			editable, t.addTileset),
 		tool("remove_tileset", "Remove a tileset from a world",
 			"Removes a tileset of a world; refused while a tile layer lists it (the error names each layer). Writes the world's file.",

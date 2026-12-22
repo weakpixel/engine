@@ -91,7 +91,7 @@ The world format is the engine's own. Rooms feed the same [tile model](tilemaps.
 | `tileSize` | The cell size of every tile layer of every room, in pixels |
 | `camera` | Optional. The [camera block](#camera) every room inherits |
 | `layers` | The world's layers, back to front, each of one kind; every room uses exactly these ([layers](#layers)). At most 100 |
-| `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` tileset ([tiled.md](tiled.md#asset-kinds-and-keys)). A tileset's own tile size describes the artwork and may differ from `tileSize`, as in Tiled |
+| `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` or `.tsx` tileset ([tiled.md](tiled.md#asset-kinds-and-keys)). A tileset's own tile size describes the artwork and may differ from `tileSize`, as in Tiled |
 | `editor` | Data only editors read: the world grid, the default layer of new objects and per-layer snap grids. The runtime ignores it |
 | `rooms` | Every room of the world. A room is never a file of its own |
 

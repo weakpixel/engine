@@ -27,6 +27,7 @@ func TestOf(t *testing.T) {
 		{"a.kage", Shader, ""},
 		{"a.tmj", Map, ""},
 		{"a.tsj", Tileset, ""},
+		{"a.tsx", Tileset, ""},
 		{"a.world", TiledWorld, ""},
 		{"forest.world.json", World, ""},
 		{"forest.World.json", "", "not a file"},

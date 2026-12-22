@@ -11,7 +11,7 @@ import (
 )
 
 // AddTileset appends ts to the world's tilesets. The id must be new and not
-// empty, and Source is the asset key of a .tsj tileset; the file is not
+// empty, and Source is the asset key of a .tsj or .tsx tileset; the file is not
 // read here (the world's loader reports a missing one).
 func AddTileset(doc []byte, ts worldfile.Tileset) ([]byte, error) {
 	w, err := open(doc)
@@ -22,7 +22,7 @@ func AddTileset(doc []byte, ts worldfile.Tileset) ([]byte, error) {
 	case ts.ID == "":
 		return nil, errors.New("worldedit: a tileset needs an id")
 	case ts.Source == "":
-		return nil, fmt.Errorf("worldedit: tileset %q needs a source (a .tsj asset key)", ts.ID)
+		return nil, fmt.Errorf("worldedit: tileset %q needs a source (a .tsj or .tsx asset key)", ts.ID)
 	}
 	if _, ok := w.f.TilesetIndex(ts.ID); ok {
 		return nil, fmt.Errorf("worldedit: the world already has a tileset %q", ts.ID)

@@ -371,7 +371,7 @@ The room, room content, tileset and editor tools work the same way:
 | `set_default_room` | `room` |
 | `set_room_image` | `room`, `layer` (an image layer), `image` (a png asset key; empty removes the room's picture, so the layer's own shows) |
 | `clear_room_layer` | `room`, `layer`. Removes the room's cells or picture of a tile or image layer |
-| `add_tileset` | `id`, `source` (a `.tsj` asset key) |
+| `add_tileset` | `id`, `source` (a `.tsj` or `.tsx` asset key) |
 | `remove_tileset` | `id`. Refused while a tile layer lists it; the error names each layer |
 | `rename_tileset` | `id`, `newId`. Rewrites the `tilesets` of every tile layer and the `set` of every cell that name it |
 | `set_world_editor` | Any of `worldGrid` (a grid, `null` removes it), `defaultLayer` (empty removes it) and `layerGrids` (grids by layer id, `null` removes one). A grid is `{cellSize: {x, y}, origin?: {x, y}}` with positive sides |

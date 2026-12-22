@@ -98,7 +98,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 			"layers":      map[string]any{"type": "array", "items": layer, "maxItems": worldfile.MaxLayers},
 			"tilesets": map[string]any{"type": "array", "items": objS("", []string{"id", "source"}, map[string]any{
 				"id":     strS("Unique in the world; tile layers name it."),
-				"source": strS("A Tiled tileset (*.tsj), root-relative."),
+				"source": strS("A Tiled tileset (*.tsj or *.tsx), root-relative."),
 			})},
 			"editor": map[string]any{"type": "object", "description": "Editor state; the engine ignores it."},
 			"rooms":  map[string]any{"type": "array", "items": room},

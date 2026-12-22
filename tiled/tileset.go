@@ -11,8 +11,18 @@ import (
 	"time"
 )
 
-// TilesetSuffix is the file name suffix of an external tileset.
-const TilesetSuffix = ".tsj"
+// TilesetSuffix and TilesetXMLSuffix are the file name suffixes of an
+// external tileset: Tiled's JSON format and its XML format (TSX).
+const (
+	TilesetSuffix    = ".tsj"
+	TilesetXMLSuffix = ".tsx"
+)
+
+// IsTilesetFile reports whether name (a file name or asset key path) ends in
+// [TilesetSuffix] or [TilesetXMLSuffix].
+func IsTilesetFile(name string) bool {
+	return strings.HasSuffix(name, TilesetSuffix) || strings.HasSuffix(name, TilesetXMLSuffix)
+}
 
 // Tileset is a Tiled tileset: either one image cut into a grid of tiles
 // (single-image) or one image per tile (an image collection).
@@ -89,7 +99,8 @@ type Frame struct {
 }
 
 // rawTileset is a tileset as the file stores it, embedded in a map or in a
-// *.tsj file of its own.
+// *.tsj file of its own. A *.tsx file is converted to it (see decodeTSX), so
+// both formats share every check.
 type rawTileset struct {
 	FirstGID        uint32        `json:"firstgid"`
 	Source          string        `json:"source"`
@@ -123,18 +134,23 @@ type rawTile struct {
 	ImageWidth  int     `json:"imagewidth"`
 	ImageHeight int     `json:"imageheight"`
 	// x, y, width and height select a sub-rectangle of a collection image.
-	X         *int `json:"x"`
-	Y         *int `json:"y"`
-	Width     *int `json:"width"`
-	Height    *int `json:"height"`
-	Animation []struct {
-		TileID   int `json:"tileid"`
-		Duration int `json:"duration"` // ms
-	} `json:"animation"`
-	ObjectGroup *struct {
-		Objects []rawObject `json:"objects"`
-	} `json:"objectgroup"`
-	Properties []rawProperty `json:"properties"`
+	X           *int            `json:"x"`
+	Y           *int            `json:"y"`
+	Width       *int            `json:"width"`
+	Height      *int            `json:"height"`
+	Animation   []rawFrame      `json:"animation"`
+	ObjectGroup *rawObjectGroup `json:"objectgroup"`
+	Properties  []rawProperty   `json:"properties"`
+}
+
+// rawFrame is an animation frame; *.tsx files decode into it too.
+type rawFrame struct {
+	TileID   int `json:"tileid" xml:"tileid,attr"`
+	Duration int `json:"duration" xml:"duration,attr"` // ms
+}
+
+type rawObjectGroup struct {
+	Objects []rawObject `json:"objects"`
 }
 
 // rawVersion is the format "version", a string since Tiled 1.6 and a number
@@ -167,10 +183,23 @@ func (v rawVersion) check() error {
 	return nil
 }
 
-// DecodeTileset decodes an external tileset (*.tsj). It checks what the file
-// alone can tell: positive tile sizes, a consistent grid, tile IDs in range,
-// animation frames that refer to existing tiles, and unsupported features.
+// DecodeTileset decodes an external tileset, *.tsj (JSON) or *.tsx (XML).
+// The format is told from the content, not the file name: data whose first
+// character after white space (and a byte order mark) is '<' is XML. Both
+// formats decode to the same Tileset. It checks what the file alone can
+// tell: positive tile sizes, a consistent grid, tile IDs in range, animation
+// frames that refer to existing tiles, and unsupported features.
 func DecodeTileset(data []byte) (*Tileset, error) {
+	if isXML(data) {
+		r, err := decodeTSX(data)
+		if r == nil {
+			return nil, err
+		}
+		// err holds what the conversion found (bad point lists, embedded
+		// image data); the checks add theirs, so all are reported at once.
+		ts, checkErr := decodeTileset(r)
+		return ts, errors.Join(err, checkErr)
+	}
 	var r rawTileset
 	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, fmt.Errorf("tileset: invalid JSON: %w", err)
@@ -178,8 +207,15 @@ func DecodeTileset(data []byte) (*Tileset, error) {
 	return decodeTileset(&r)
 }
 
-// decodeTileset converts a raw tileset, from a *.tsj file or embedded in a
-// map, and collects every problem.
+// isXML reports whether data starts like an XML document.
+func isXML(data []byte) bool {
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	data = bytes.TrimLeft(data, " \t\r\n")
+	return len(data) > 0 && data[0] == '<'
+}
+
+// decodeTileset converts a raw tileset, from a *.tsj or *.tsx file or
+// embedded in a map, and collects every problem.
 func decodeTileset(r *rawTileset) (*Tileset, error) {
 	ts := &Tileset{
 		Name: r.Name, Class: r.Class,

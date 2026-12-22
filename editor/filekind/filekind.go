@@ -66,7 +66,7 @@ var All = []Info{
 	{Kind: Font, Suffixes: []string{".ttf", ".otf"}},
 	{Kind: Shader, Suffixes: []string{".kage"}},
 	{Kind: Map, Suffixes: []string{".tmj"}},
-	{Kind: Tileset, Suffixes: []string{".tsj"}},
+	{Kind: Tileset, Suffixes: []string{".tsj", ".tsx"}},
 	{Kind: TiledWorld, Suffixes: []string{".world"}},
 	{Kind: Aseprite, Suffixes: []string{".aseprite.json", ".ase.json"}, CaseSensitive: true},
 	{Kind: Voice, Suffixes: []string{".voice.json"}, Sound: true},

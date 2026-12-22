@@ -12,7 +12,7 @@ The runtime model now has no `tiled` types in its hot code, so a second format (
 ## Decisions
 
 - **The files do not change.** Tiled files load as before; converting them to native worlds is a later step.
-- **`.tsj` stays the tileset format.** `Tile` keeps the tileset data a `.tsj` carries (`Class`, `Props`). Only collision shapes became engine types (`Shape`), because collision consumes them.
+- **Tiled tilesets (`.tsj`, `.tsx`) stay the tileset format.** `Tile` keeps the tileset data they carry (`Class`, `Props`). Only collision shapes became engine types (`Shape`), because collision consumes them.
 - **Cells are `tilemap.Cell`.** A `uint32` with a map-wide tile id and the flip bits `FlipH`, `FlipV`, `FlipD`. The bit layout matches Tiled's so the adapter converts with a mask and a remap, but `tilemap` owns it. Decoding costs what `tiled.SplitGID` did.
 - **Tile ids are dense and map-wide.** The adapter remaps Tiled's GIDs when a map's tilesets leave gaps. `Map.Tile(id)` keeps its O(1) table.
 - **`Map.Layers` holds drawable layers only,** already flattened with the effective offset, opacity, tint, parallax and visibility. Object and group layers, paths, classes, properties and the map's `Class`/`Props` live in `Map.Tiled`, which is nil for maps that did not come from Tiled.

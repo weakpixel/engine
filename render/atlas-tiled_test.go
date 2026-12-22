@@ -105,3 +105,26 @@ func TestTiledTilesetAtlasFailures(t *testing.T) {
 		})
 	}
 }
+
+// TestTiledTilesetAtlasTSX checks that a Tiled XML tileset (*.tsx) is an
+// atlas like the JSON one.
+func TestTiledTilesetAtlasTSX(t *testing.T) {
+	temple, err := os.ReadFile("../tiled/testdata/temple.tsx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newAssetEnv(t, fstest.MapFS{
+		"tiles/temple.tsx": &fstest.MapFile{Data: temple},
+		"tiles/temple.png": pngFile(t, 320, 256, opaque),
+	}, 0)
+	sc := e.srv.NewScope("s")
+	ah := LoadAtlas(sc, "tiles/temple.tsx")
+	sp := LoadSprite(sc, "tiles/temple.tsx#92")
+	e.settle(sc)
+	if a := AtlasStoreOf(e.srv).Get(ah); len(a.Order) != 320 {
+		t.Fatalf("frames = %d, want 320 (err %v)", len(a.Order), AtlasStoreOf(e.srv).Err(ah))
+	}
+	if got := SpriteStoreOf(e.srv).Get(sp).Rect; got != image.Rect(192, 64, 208, 80) {
+		t.Fatalf("#92 rect = %v (err %v)", got, SpriteStoreOf(e.srv).Err(sp))
+	}
+}

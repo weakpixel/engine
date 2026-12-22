@@ -1,7 +1,9 @@
 package library
 
 import (
+	"bytes"
 	"encoding/json"
+	"encoding/xml"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -42,6 +44,12 @@ func jsonFile(p string) bool {
 	return false
 }
 
+// xmlFile reports whether p is an XML document the scanner reads: a Tiled
+// XML tileset (*.tsx).
+func xmlFile(p string) bool {
+	return strings.HasSuffix(strings.ToLower(p), ".tsx")
+}
+
 // scanRefs returns the files that the file at p (contents data) refers to.
 // Asset files that are not JSON have none. GOD documents (*.level.json,
 // *.prefab.json), effects (*.fx.json) and native worlds (*.world.json) name
@@ -54,6 +62,9 @@ func jsonFile(p string) bool {
 func scanRefs(p string, data []byte) []ref {
 	if KindOf(p) == KindScript {
 		return scriptRefs(data)
+	}
+	if xmlFile(p) {
+		return xmlRefs(p, data)
 	}
 	if !jsonFile(p) {
 		return nil
@@ -101,6 +112,40 @@ func scanRefs(p string, data []byte) []ref {
 			add(s, path.Join(dir, key))
 		}
 	})
+	return sortRefs(out)
+}
+
+// xmlRefs returns the files an XML document names relative to its
+// directory: the value of every "source" attribute (a tileset's and its
+// tiles' images). A document that is not well-formed has the references
+// read before the error; its loader reports it.
+func xmlRefs(p string, data []byte) []ref {
+	dir := path.Dir(p)
+	var out []ref
+	seen := map[string]bool{}
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			break // io.EOF, or malformed: keep what was read
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		for _, a := range start.Attr {
+			if a.Name.Local != "source" || a.Value == "" || seen[a.Value] {
+				continue
+			}
+			seen[a.Value] = true
+			r := ref{Raw: a.Value}
+			key, _, _ := strings.Cut(a.Value, "#")
+			if clean := path.Clean(path.Join(dir, key)); fs.ValidPath(clean) && !strings.HasPrefix(a.Value, "/") {
+				r.Path = clean
+			}
+			out = append(out, r)
+		}
+	}
 	return sortRefs(out)
 }
 

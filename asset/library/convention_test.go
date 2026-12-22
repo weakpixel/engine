@@ -34,6 +34,7 @@ func TestKindOf(t *testing.T) {
 		"a/HERO.PNG":            KindTexture,
 		"a/x.jpeg":              KindTexture,
 		"a/t.tsj":               KindTileset,
+		"a/t.tsx":               KindTileset,
 		"a/m.tmj":               KindMap,
 		"a/w.world":             KindTiledWorld,
 		"a/w.world.json":        KindWorld,

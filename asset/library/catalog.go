@@ -170,7 +170,7 @@ func scan(fsys fs.FS) (*Catalog, []Finding, *Ignore, error) {
 	refs := map[string][]ref{} // file -> what it references
 	for _, f := range files {
 		s.checkName(f)
-		if jsonFile(f) || KindOf(f) == KindScript {
+		if jsonFile(f) || xmlFile(f) || KindOf(f) == KindScript {
 			data, err := fs.ReadFile(fsys, f)
 			if err != nil {
 				return nil, nil, nil, err

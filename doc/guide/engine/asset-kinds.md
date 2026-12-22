@@ -53,7 +53,7 @@ A `render.Sprite` value holds `Image` (the cached sub-image), `Texture`, `Rect`,
 
 ## Atlas
 
-**What it is.** One image (a *sprite sheet*) plus a description of where each frame sits in it. The engine reads three formats: a **grid sheet** (`*.sheet.json`: fixed-size cells, named `"0"`, `"1"`, ... left to right, top to bottom), a single-image **Tiled tileset** (`*.tsj`: frames named by local tile ID) and **TexturePacker JSON** (named, possibly trimmed frames). Loading an atlas creates one sprite per frame.
+**What it is.** One image (a *sprite sheet*) plus a description of where each frame sits in it. The engine reads three formats: a **grid sheet** (`*.sheet.json`: fixed-size cells, named `"0"`, `"1"`, ... left to right, top to bottom), a single-image **Tiled tileset** (`*.tsj` or `*.tsx`: frames named by local tile ID) and **TexturePacker JSON** (named, possibly trimmed frames). Loading an atlas creates one sprite per frame.
 
 **What it is used for.**
 - **Tilesets.** A level's tiles in one image. Pick tiles by index with `Order[i]`.
@@ -108,7 +108,7 @@ a.Clip, a.Time, a.Frame, a.Done = run, 0, 0, false
 
 ## Tileset, Map, World
 
-**What they are.** The [Tiled](https://www.mapeditor.org/) JSON formats: a tileset (`*.tsj`), a map (`*.tmj`: layers of tiles, objects and images) and a world (`*.world`: maps placed side by side). A loaded `tilemap.Map` is read-only data: layers flattened in draw order, a GID table, objects and custom properties.
+**What they are.** The [Tiled](https://www.mapeditor.org/) JSON formats: a tileset (`*.tsj`, or the XML `*.tsx`), a map (`*.tmj`: layers of tiles, objects and images) and a world (`*.world`: maps placed side by side). A loaded `tilemap.Map` is read-only data: layers flattened in draw order, a GID table, objects and custom properties.
 
 **What they are used for.** Levels drawn in Tiled. `game.Engine.LoadMap("world-1.world", tilemap.SpawnOptions{})` loads a map or world and spawns one entity per drawable layer when it is ready; `tilemap.TilemapExtract` draws them. Objects and properties are yours to interpret.
 
@@ -206,9 +206,9 @@ The loader is chosen by the asset type you load and, where one type reads severa
 | --- | --- | --- |
 | Texture | `*.png`, `*.jpg` | PNG or JPEG |
 | Atlas | `*.sheet.json` | [Grid sheet](#grid-sheet) |
-| Atlas | `*.tsj` | [Tiled tileset](#tiled-tileset-as-an-atlas) (single image only) |
+| Atlas | `*.tsj`, `*.tsx` | [Tiled tileset](#tiled-tileset-as-an-atlas) (single image only) |
 | Atlas | any other `*.json` | [TexturePacker JSON](#texturepacker-json) (hash or array form) |
-| Tileset (`tilemap.Tileset`) | `*.tsj` | [Tiled JSON tileset](tiled.md#what-is-supported) |
+| Tileset (`tilemap.Tileset`) | `*.tsj`, `*.tsx` | [Tiled tileset](tiled.md#what-is-supported) |
 | Map (`tilemap.Map`) | `*.tmj` | [Tiled JSON map](tiled.md#what-is-supported) |
 | World (`tilemap.TiledWorld`) | `*.world` | Tiled world with a `maps` list |
 | Clip set | `*.anim.json` | [Animation definition](animation.md#animation-definition-animjson): overrides, pivot, boxes over an Aseprite export |
@@ -230,7 +230,7 @@ The loader is chosen by the asset type you load and, where one type reads severa
 
 ### Tiled tileset as an atlas
 
-A single-image `*.tsj` loaded as an atlas is cut by `tilewidth`/`tileheight`, `margin`, `spacing` and `columns` into `tilecount` frames named by local tile ID (`"tiles/temple.tsj#92"`), row by row; `Order[i]` is local tile `i`. `"image"` is relative to the tileset file. An image collection tileset has no single image and fails as an atlas; load it as a `tilemap.Tileset`.
+A single-image `*.tsj` or `*.tsx` loaded as an atlas is cut by `tilewidth`/`tileheight`, `margin`, `spacing` and `columns` into `tilecount` frames named by local tile ID (`"tiles/temple.tsj#92"`), row by row; `Order[i]` is local tile `i`. `"image"` is relative to the tileset file. An image collection tileset has no single image and fails as an atlas; load it as a `tilemap.Tileset`.
 
 ### TexturePacker JSON
 

@@ -326,3 +326,44 @@ func TestScanWorlds(t *testing.T) {
 		t.Fatalf("findings:\n%s\nwant %s", strings.Join(got, "\n"), want)
 	}
 }
+
+// TestScanTSXRefs checks that a Tiled XML tileset references its images
+// (the tileset's and its tiles'), relative to itself, and that a map using
+// it makes it a dependency like a .tsj.
+func TestScanTSXRefs(t *testing.T) {
+	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
+	tsx := `<?xml version="1.0" encoding="UTF-8"?>
+<tileset name="t" tilewidth="16" tileheight="16" tilecount="2" columns="0">
+ <tile id="0"><image source="img/a.png" width="16" height="16"/></tile>
+ <tile id="1"><image source="../shared/b.png" width="16" height="16"/></tile>
+ <tile id="2"><image source="img/a.png" width="16" height="16"/></tile>
+</tileset>`
+	fsys := fstest.MapFS{
+		"forest/a.tmj":           f(`{"tilesets": [{"firstgid": 1, "source": "tiles/t.tsx"}]}`),
+		"forest/tiles/t.tsx":     f(tsx),
+		"forest/tiles/img/a.png": f("png"),
+		"forest/shared/b.png":    f("png"),
+	}
+	var refs []string
+	for _, r := range scanRefs("forest/tiles/t.tsx", []byte(tsx)) {
+		refs = append(refs, r.Path)
+	}
+	if want := []string{"forest/shared/b.png", "forest/tiles/img/a.png"}; !slices.Equal(refs, want) {
+		t.Errorf("tsx refs = %v, want %v", refs, want)
+	}
+	if got := scanRefs("x.tsx", []byte(`<tileset><image source="a.png"/><image`)); len(got) != 1 || got[0].Path != "a.png" {
+		t.Errorf("malformed tsx refs = %v, want the one before the error", got)
+	}
+	cat, findings, err := Scan(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fd := range findings {
+		if strings.Contains(fd.String(), "t.tsx") || strings.Contains(fd.String(), ".png") {
+			t.Errorf("finding: %v", fd)
+		}
+	}
+	if g, _ := cat.Package("forest"); !slices.Equal(g.Entries, []string{"forest/a.tmj"}) {
+		t.Errorf("forest entries %v, want only the map (the tileset and images load through it)", g.Entries)
+	}
+}

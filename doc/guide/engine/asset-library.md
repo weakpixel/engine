@@ -45,7 +45,7 @@ A package loads without a list of files because the file name says the kind. Loa
 | `*.sheet.json` | atlas | grid sheet |
 | `*.atlas.json` | atlas | TexturePacker JSON |
 | `*.aseprite.json`, `*.ase.json`, `*.anim.json` | clip set | Aseprite export, animation definition |
-| `*.tsj`, `*.tmj`, `*.world` | tileset, map, tiled-world | Tiled |
+| `*.tsj`, `*.tsx`, `*.tmj`, `*.world` | tileset, map, tiled-world | Tiled |
 | `*.world.json` | world | [Native world](worlds.md): its tilesets and effect shaders load with it; rooms load with `LoadRoom` |
 | `*.ttf`, `*.otf` | font | only as `file.ttf#size`, listed in `library.json` |
 | `*.kage` | shader | |

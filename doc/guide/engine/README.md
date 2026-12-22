@@ -50,12 +50,12 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | `gfx` | Components (`Transform`, `Sprite`, `ScreenSpace`, `Animator`, `Label`, `DebugShape`, `SoundEmitter`, `ParticleEmitter`, `PlayerSlot`), value types (`Vec2` and `Rect` as aliases of `xmath`, packed `Color`, `Box`), and the handles components hold (`SpriteHandle`, `FontHandle`, `ClipHandle`, `ShaderHandle`, `SoundHandle`, `MusicHandle`). `Transform`, `Sprite`, `ScreenSprite`, `NineSlice`, `ScreenNineSlice`, `Animator`, `Label`, `SoundEmitter` and `ParticleEmitter` are Game Object components. |
 | `github.com/weakpixel/asset` | Handle-based asset system (its own module): `Handle[T]`, `Store[T]`, `Server`, `Scope`, background loading, dependencies, placeholders; `httpfs` for browser builds. |
 | `asset/library` | The opt-in asset library: folder convention, groups, catalog, zip packs mounted per scope, overlays. Standard library and the asset module only. |
-| `render` | Asset types and loaders (`Texture`, `Sprite`, `Atlas` (grid sheet, Tiled `*.tsj`, TexturePacker), `FontSource`, `Font`, `Shader`), the game-facing sprite, font, shader and atlas API, `Queue`, `Camera`, `LayerConfig`, `Renderer`, `Layout`. |
+| `render` | Asset types and loaders (`Texture`, `Sprite`, `Atlas` (grid sheet, Tiled `*.tsj`/`*.tsx`, TexturePacker), `FontSource`, `Font`, `Shader`), the game-facing sprite, font, shader and atlas API, `Queue`, `Camera`, `LayerConfig`, `Renderer`, `Layout`. |
 | `extract` | Systems that turn components into queue items during `Update`, plus `AssetSystem` and `SortQueue`. |
 | `camera` | Follow camera: the `Target` component, `Rig` (follow modes, bounds, snapping) and the `System` that moves `render.Camera`. |
 | `anim` | `Clip`/`ClipSet` assets from Aseprite exports and `*.anim.json` definitions, `AnimationSystem`, `ShapesOf`. |
 | `anim/animfile` | Parsing and checks of the animation file formats, shared by `anim` and `wpix anim`. |
-| `tiled` | The Tiled JSON file model (`.tmj`, `.tsj`, `.world`) and its checks; standard library only. |
+| `tiled` | The Tiled file model (`.tmj`, `.tsj`, `.tsx`, `.world`) and its checks; standard library only. |
 | `tilemap` | The tile model (`Map`, `Layer`, `Cell`, `Shape`), `Tileset`/`Map`/`TiledWorld` assets and the Tiled adapter (`Map.Tiled`), the `TileLayer` component, `Spawn`/`SpawnTiledWorld`, `TilemapExtract`, `CollisionGrid`. |
 | `particles` | `System` (simulates `gfx.ParticleEmitter` pools) and `Extract` (one sprite item per live particle). |
 | `particles/fxfile` | Parsing, checks and writing of the `*.fx.json` effect file, shared by `particles`, the `fx` tool and `wpix mcp`. No Ebiten. |
