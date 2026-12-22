@@ -27,7 +27,7 @@ A drawn component's `Layer` stays the sublayer offset in the record's band.
 | game → host | `rooms` | `room`, `rooms: [{id, name?, position: {x, y}, size: {x, y}}]` | The world's rooms in document order and the open room (`""` for the overview). Sent after every `open` and `document` that was applied. |
 | game → host | `layers` | `layers: [{id, kind, name?, ySort, effect, tilesets, visible, hidden}]` | The world's layers, back to front, for the host's layer panel: `kind` is `tiles`, `image` or `objects`, and `tilesets` lists a tile layer's tilesets (empty for the other kinds). `visible` is the layer's `visible` in the file (the game's visibility), `hidden` whether the editor hides it (`worldLayerHidden`). Sent with `rooms`. |
 | game → host | `roomMove` | `room`, `x`, `y` | A room drag in the overview ended: write `rooms[<room>].position`. The game counts the echo as applied, so the map does not spawn again. |
-| game → host | `roomOpen` | `room` | A double click on a room in the overview with the `"select"` tool: open the room view, `open` with `<world>#<room>`. It changes no text, and the host owns the path and its tabs. |
+| game → host | `roomOpen` | `room` | A double click on a room in the overview with the `"select"` tool, or on empty space outside the open room of a room view: open the room view, `open` with `<world>#<room>`; `room` `""` (a double click on no room in a room view) opens the overview, `<world>`. It changes no text, and the host owns the path and its tabs. |
 | game → host | `roomCreate` | `room`, `position: {x, y}`, `size: {x, y}` | A create drag ended: append `{id: <room>, position, size, objects: []}` to `rooms`, without a `name`. The game draws the rectangle until the next text and spawns the room's empty map from it. |
 | game → host | `roomResize` | `room`, `position`, `size`, `layers: [{layer, cellOrigin: {x, y}}]`, `edits: [{id, component, json, override?}]` | A resize drag ended: write `rooms[<room>].position` and `size`, each `cellOrigin` over the room's entry for that tile layer, and each edit as an `edit` of that object of the room, all as one change. The shifts keep the content where it is in the world, see [editor-world.md](editor-world.md). `layers` and `edits` are empty for a resize of the right or bottom edge. The echo is counted as applied. |
 | game → host | `roomTool` | `tool` | The room tool went back to `"select"` after a create, so the host's toolbar follows. |
@@ -60,6 +60,7 @@ A broken `editor` block, a grid with a cell of 0 or less, or an unknown layer in
 With `"create"` the left button drags out a rectangle on the grid and sends one `roomCreate` on release, then `roomTool` with `"select"`; a drag below one grid cell sends nothing.
 With `"select"` a drag from a room's body moves it (`roomMove`), and a drag from an edge or corner resizes it (`roomResize`).
 Two clicks on the same room within 400 ms (`editor.DoubleClick`), with no drag between, send `roomOpen`.
+In a room view, two such clicks on empty space outside the open room send `roomOpen` with the room under them, or with `""` on no room.
 A bad name, a room view, or a session without a world answers `error` and keeps the tool.
 The tool is `"select"` after every `open`.
 The game picks the id of a new room, `room-<n>` for the lowest `n` that no room has, and the host writes the room it was given.

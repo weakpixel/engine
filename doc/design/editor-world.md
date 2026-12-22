@@ -66,6 +66,8 @@ The tool returns to select after one room, so a click on the host's button is on
 **A double click opens a room.**
 The session reports `roomOpen` and changes nothing, because the host owns the path and its tabs.
 It counts clicks on release, with a clock it is given, so a drag between two clicks or a slow second click opens nothing, and the tests need no real time.
+In a room view, a double click on empty space outside the open room opens the room under it, and on no room the overview (`room` `""`), so moving between rooms needs no panel.
+Only empty space counts: a click on an object or inside the open room keeps its meaning there.
 
 **Room management is text.**
 Renaming, deleting, duplicating and naming rooms and picking the default room start in the host's panels, so they are `worldedit` functions and not messages ([editor-edits.md](editor-edits.md)).

@@ -137,8 +137,10 @@ type RoomMove struct {
 func (RoomMove) event() {}
 
 // RoomOpen is a double click on the room Room in a world's overview with
-// the Select room tool: the host opens the room view, the path
-// "<world>#<Room>". The session changes nothing itself, since the host owns
+// the Select room tool, or on empty space of a room view outside the open
+// room: the host opens the room view, the path "<world>#<Room>", or the
+// overview, the path "<world>", when Room is "" (a double click on no room
+// in a room view). The session changes nothing itself, since the host owns
 // the path and its tabs.
 type RoomOpen struct {
 	Room string
@@ -147,11 +149,13 @@ type RoomOpen struct {
 func (RoomOpen) event() {}
 
 // DoubleClick is the longest time from the first click on a room of the
-// overview to the second for the two to open it ([RoomOpen]).
+// overview (or on empty space of a room view) to the second for the two to
+// open it ([RoomOpen]).
 const DoubleClick = 400 * time.Millisecond
 
 // roomClick is the last click (a press and release without a drag) on a
-// room of the overview.
+// room of the overview, or on empty space of a room view outside the open
+// room (room "" for no room). The zero value is no click.
 type roomClick struct {
 	room string
 	at   time.Time
@@ -657,16 +661,47 @@ func (s *Session) dragRoomTo(p gfx.Vec2) {
 	ms.moved = ms.moved || pos != ms.roomStart
 }
 
-// clickRoom takes a click on the room id of the overview: a second click on
-// it within [DoubleClick] of the first reports a [RoomOpen].
+// clickRoom takes a click on the room id ("" for no room, in a room view):
+// a second click on it within [DoubleClick] of the first reports a
+// [RoomOpen].
 func (s *Session) clickRoom(id string) {
 	now := s.now()
-	if last := s.lastRoomClick; last.room == id && now.Sub(last.at) <= DoubleClick {
+	if last := s.lastRoomClick; !last.at.IsZero() && last.room == id && now.Sub(last.at) <= DoubleClick {
 		s.lastRoomClick = roomClick{}
 		s.emit(RoomOpen{Room: id})
 		return
 	}
 	s.lastRoomClick = roomClick{room: id, at: now}
+}
+
+// clickAway takes a click on empty space (no object) at world position p.
+// In a room view, outside the open room, it is a click on the room under p,
+// or on no room (the overview): a second one within [DoubleClick] reports a
+// [RoomOpen] (see [Session.clickRoom]). Anywhere else it breaks a double
+// click.
+func (s *Session) clickAway(p gfx.Vec2) {
+	v := s.world
+	if v == nil || v.room == "" || v.inOpenRoom(p) {
+		s.lastRoomClick = roomClick{}
+		return
+	}
+	target := ""
+	if i, ok := v.roomAt(p); ok {
+		target = v.rooms[i].ID
+	}
+	s.clickRoom(target)
+}
+
+// inOpenRoom reports whether the world position p is inside the open room.
+// It wins over a neighbor overlapping it, since the room view draws the
+// open room in front.
+func (w *worldView) inOpenRoom(p gfx.Vec2) bool {
+	i := slices.IndexFunc(w.rooms, func(r Room) bool { return r.ID == w.room })
+	if i < 0 {
+		return false
+	}
+	r := w.rooms[i].Rect()
+	return p.X >= r.Min.X && p.X <= r.Max.X && p.Y >= r.Min.Y && p.Y <= r.Max.Y
 }
 
 // emitRoomMove reports the dragged room's position as a RoomMove.

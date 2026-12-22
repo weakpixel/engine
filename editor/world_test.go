@@ -1306,13 +1306,72 @@ func TestRoomOpen(t *testing.T) {
 		})
 	}
 
-	// A room view has no rooms to click.
-	room := worldFixture(t, "w.world.json#start", worldText(startAt, "[0]"))
-	room.update()
-	room.unzoom()
-	room.clickWorld(in)
-	room.clickWorld(in)
-	if got := eventsOf[RoomOpen](room); len(got) != 0 {
-		t.Errorf("a room view reported %v", got)
+}
+
+// TestRoomViewDoubleClick: in a room view, a double click on empty space
+// outside the open room opens the room under it, or the overview (Room "")
+// on no room; inside the open room, slow clicks and clicks on two places
+// it does nothing.
+func TestRoomViewDoubleClick(t *testing.T) {
+	var (
+		inStart = gfx.Vec2{X: -40, Y: 48} // inside the open room, start
+		inLoft  = gfx.Vec2{X: 16, Y: 16}  // inside loft, no object
+		noRoom  = gfx.Vec2{X: -32, Y: 8}  // outside every room
+	)
+	cases := []struct {
+		name  string
+		steps func(f *fixture, clock *time.Time)
+		want  []RoomOpen
+	}{
+		{"other room", func(f *fixture, clock *time.Time) {
+			f.clickWorld(inLoft)
+			*clock = clock.Add(DoubleClick)
+			f.clickWorld(inLoft)
+		}, []RoomOpen{{Room: "loft"}}},
+		{"no room opens the overview", func(f *fixture, clock *time.Time) {
+			f.clickWorld(noRoom)
+			f.clickWorld(noRoom)
+		}, []RoomOpen{{Room: ""}}},
+		{"open room", func(f *fixture, clock *time.Time) {
+			f.clickWorld(inStart)
+			f.clickWorld(inStart)
+		}, nil},
+		{"slow", func(f *fixture, clock *time.Time) {
+			f.clickWorld(inLoft)
+			*clock = clock.Add(DoubleClick + time.Millisecond)
+			f.clickWorld(inLoft)
+		}, nil},
+		{"two places", func(f *fixture, clock *time.Time) {
+			f.clickWorld(noRoom)
+			f.clickWorld(inLoft)
+		}, nil},
+		{"box between", func(f *fixture, clock *time.Time) {
+			f.clickWorld(noRoom)
+			f.dragWorld(noRoom, noRoom.Add(gfx.Vec2{X: -16, Y: -16}))
+			f.clickWorld(noRoom)
+		}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := worldFixture(t, "w.world.json#start", worldText(startAt, "[0]"))
+			f.update()
+			f.unzoom()
+			clock := time.Unix(100, 0)
+			f.s.now = func() time.Time { return clock }
+			tc.steps(f, &clock)
+			if got := eventsOf[RoomOpen](f); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("RoomOpen events %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+
+	// The overview has no overview to go back to.
+	f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
+	f.update()
+	f.unzoom()
+	f.clickWorld(gfx.Vec2{X: -32, Y: 8})
+	f.clickWorld(gfx.Vec2{X: -32, Y: 8})
+	if got := eventsOf[RoomOpen](f); len(got) != 0 {
+		t.Errorf("the overview reported %v", got)
 	}
 }

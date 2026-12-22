@@ -171,7 +171,8 @@ func TestWorldRoomMove(t *testing.T) {
 }
 
 // TestWorldRoomOpen: a double click on a room of the overview sends
-// "roomOpen" with the room; the host opens the room view with "open".
+// "roomOpen" with the room; the host opens the room view with "open". No
+// room (the overview, from a room view) sends "room": "".
 func TestWorldRoomOpen(t *testing.T) {
 	f := worldFixture(t, "w.world.json")
 	f.recv(textMsg("document", "", bridgeWorld(`{"x":-64,"y":32}`)))
@@ -179,6 +180,14 @@ func TestWorldRoomOpen(t *testing.T) {
 	got := f.host.take("roomOpen")
 	if len(got) != 1 || got[0]["room"] != "start" || len(got[0]) != 2 {
 		t.Fatalf("roomOpen %v, want {type, room}", got)
+	}
+	f.b.event(editor.RoomOpen{})
+	got = f.host.take("roomOpen")
+	if len(got) != 1 {
+		t.Fatalf("roomOpen %v, want one", got)
+	}
+	if room, ok := got[0]["room"]; !ok || room != "" {
+		t.Fatalf("roomOpen %v, want room \"\"", got)
 	}
 }
 

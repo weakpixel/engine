@@ -385,8 +385,9 @@ type roomMoveMsg struct {
 }
 
 // roomOpenMsg is editor.RoomOpen: a double click on a room of the
-// overview. The host opens the room view, "<world>#<Room>"; it is not an
-// edit.
+// overview, or on empty space outside the open room of a room view. The
+// host opens the room view, "<world>#<Room>", or the overview, "<world>",
+// for Room "" (always sent); it is not an edit.
 type roomOpenMsg struct {
 	Type string `json:"type"` // "roomOpen"
 	Room string `json:"room"`

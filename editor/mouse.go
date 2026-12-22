@@ -403,8 +403,9 @@ func (s *Session) endDrag() {
 	mode, moved, narrow, room := ms.mode, ms.moved, ms.narrowTo, ms.room
 	items := slices.Clone(ms.items)
 	s.cancelDrag()
-	if (mode != dragRoom && mode != dragRoomSelect) || moved {
-		// Only two clicks in a row on a room open it.
+	if (mode != dragRoom && mode != dragRoomSelect && mode != dragBox) || moved {
+		// Only two clicks in a row on a room open it (finishBox decides
+		// for a click on empty space).
 		s.lastRoomClick = roomClick{}
 	}
 	switch {
@@ -453,8 +454,10 @@ func (s *Session) finishBox() {
 		if !ms.boxAdd {
 			s.setSelection()
 		}
+		s.clickAway(ms.boxFrom)
 		return
 	}
+	s.lastRoomClick = roomClick{}
 	box := normRect(ms.boxFrom, ms.boxTo)
 	var ids []string
 	if ms.boxAdd {
