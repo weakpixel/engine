@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"math"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/gfx"
@@ -46,7 +47,7 @@ func decodeTiled(ctx *asset.DecodeContext, data []byte) (tiledMapFile, error) {
 		if ts.Embedded != nil {
 			spec.tilesets[i].images = declareImages(ctx, ts.Embedded)
 		} else {
-			spec.tilesets[i].external = asset.Dep[Tileset](ctx, ts.Source)
+			spec.tilesets[i].external = asset.OptionalDep[Tileset](ctx, ts.Source)
 		}
 	}
 	// Image-layer images load even for invisible layers: the game may show
@@ -57,12 +58,12 @@ func decodeTiled(ctx *asset.DecodeContext, data []byte) (tiledMapFile, error) {
 			l := &ls[i]
 			if l.Kind == tiled.ImageLayer && l.Image != "" {
 				if _, ok := spec.images[l.Image]; !ok {
-					spec.images[l.Image] = asset.Dep[render.Sprite](ctx, l.Image)
+					spec.images[l.Image] = asset.OptionalDep[render.Sprite](ctx, l.Image)
 				}
 			}
 			if key := layerShaderKey(l); key != "" {
 				if _, ok := spec.shaders[key]; !ok {
-					spec.shaders[key] = asset.Dep[render.Shader](ctx, key)
+					spec.shaders[key] = asset.OptionalDep[render.Shader](ctx, key)
 				}
 			}
 			walk(l.Layers)
@@ -80,11 +81,15 @@ func (l mapLoader) finishTiled(ctx *asset.FinishContext, dec tiledMapFile) (Map,
 	}
 	images := make(map[string]gfx.SpriteHandle, len(dec.images))
 	for p, ref := range dec.images {
-		images[p] = gfx.SpriteHandle{Ref: asset.Resolve(ctx, ref).Ref()}
+		if asset.DepErr(ctx, ref) == nil { // a missing image draws nothing
+			images[p] = gfx.SpriteHandle{Ref: asset.Resolve(ctx, ref).Ref()}
+		}
 	}
 	shaders := make(map[string]gfx.ShaderHandle, len(dec.shaders))
 	for k, ref := range dec.shaders {
-		shaders[k] = gfx.ShaderHandle{Ref: asset.Resolve(ctx, ref).Ref()}
+		if asset.DepErr(ctx, ref) == nil { // a missing shader draws the layer plain
+			shaders[k] = gfx.ShaderHandle{Ref: asset.Resolve(ctx, ref).Ref()}
+		}
 	}
 
 	td := &TiledData{
@@ -103,6 +108,8 @@ func (l mapLoader) finishTiled(ctx *asset.FinishContext, dec tiledMapFile) (Map,
 		parallaxOrigin: vec(f.ParallaxOrigin),
 		tilesets:       sets,
 		layers:         fl.layers,
+
+		placeholderSize: l.sprites.Get(gfx.SpriteHandle{}).Size,
 	}
 	spec.bounds = tiledBounds(f, fl.layers)
 	m, err := buildMap(spec)
@@ -160,12 +167,24 @@ func (l mapLoader) buildTilesets(ctx *asset.FinishContext, dec tiledMapFile) ([]
 		deps := dec.tilesets[i]
 		ts := &sets[i]
 		if mt.Embedded != nil {
-			built := buildTileset(mt.Embedded, render.AtlasHandle{}, resolveImages(ctx, mt.Embedded, deps.images), l.sprites)
+			sprites, missing := resolveImages(ctx, mt.Embedded, deps.images)
+			built := buildTileset(mt.Embedded, render.AtlasHandle{}, sprites, missing, l.sprites)
 			*ts = specTileset{name: built.Name, tiles: built.Tiles, gridScale: built.GridScale}
 		} else {
 			h := TilesetHandle{Ref: asset.Resolve(ctx, deps.external).Ref()}
-			built := l.tilesets.Get(h)
-			*ts = specTileset{name: built.Name, handle: h, tiles: built.Tiles, gridScale: built.GridScale}
+			if asset.DepErr(ctx, deps.external) != nil {
+				// The tileset failed to load (its own error is the report):
+				// placeholder tiles stand in for the gids the map's layers use
+				// from its range, so the other tilesets keep their gids.
+				hi := uint32(math.MaxUint32)
+				if i+1 < len(f.Tilesets) {
+					hi = f.Tilesets[i+1].FirstGID
+				}
+				*ts = specTileset{name: mt.Source, handle: h, tiles: placeholderTiles(usedGIDs(f.Layers, mt.FirstGID, hi))}
+			} else {
+				built := l.tilesets.Get(h)
+				*ts = specTileset{name: built.Name, handle: h, tiles: built.Tiles, gridScale: built.GridScale}
+			}
 		}
 		ts.first = next
 		remap.runs[i] = gidRun{gid: mt.FirstGID, count: uint32(len(ts.tiles)), id: next}
@@ -361,4 +380,30 @@ func tiledBounds(f *tiled.Map, layers []Layer) gfx.Rect {
 		return full
 	}
 	return r
+}
+
+// usedGIDs returns how many placeholder tiles stand in for a tileset that
+// failed to load: one more than the highest GID of [lo, hi) that a tile
+// layer of the map uses, counted from lo, 0 when none does.
+func usedGIDs(layers []tiled.Layer, lo, hi uint32) int {
+	n := 0
+	note := func(raw []uint32) {
+		for _, r := range raw {
+			if gid, _ := tiled.SplitGID(r); gid >= lo && gid < hi {
+				n = max(n, int(gid-lo)+1)
+			}
+		}
+	}
+	var walk func([]tiled.Layer)
+	walk = func(ls []tiled.Layer) {
+		for i := range ls {
+			note(ls[i].Data)
+			for _, c := range ls[i].Chunks {
+				note(c.Data)
+			}
+			walk(ls[i].Layers)
+		}
+	}
+	walk(layers)
+	return n
 }

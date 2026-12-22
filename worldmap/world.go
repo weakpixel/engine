@@ -45,11 +45,11 @@ func (worldLoader) Decode(ctx *asset.DecodeContext, data []byte) (worldSpec, err
 	spec := worldSpec{file: f, tilesets: make([]asset.DepRef[tilemap.Tileset], len(f.Tilesets)),
 		shaders: make([]asset.DepRef[render.Shader], len(f.Layers))}
 	for i, ts := range f.Tilesets {
-		spec.tilesets[i] = asset.Dep[tilemap.Tileset](ctx, worldfile.DepPath(ctx.Key.Path, ts.Source))
+		spec.tilesets[i] = asset.OptionalDep[tilemap.Tileset](ctx, worldfile.DepPath(ctx.Key.Path, ts.Source))
 	}
 	for i, l := range f.Layers {
 		if l.Effect != nil && l.Effect.Shader != "" {
-			spec.shaders[i] = asset.Dep[render.Shader](ctx, worldfile.DepPath(ctx.Key.Path, l.Effect.Shader))
+			spec.shaders[i] = asset.OptionalDep[render.Shader](ctx, worldfile.DepPath(ctx.Key.Path, l.Effect.Shader))
 		}
 	}
 	return spec, nil
@@ -65,7 +65,7 @@ func (worldLoader) Finish(ctx *asset.FinishContext, spec worldSpec) (World, erro
 		w.Tilesets[i] = tilemap.TilesetHandle{Ref: asset.Resolve(ctx, d).Ref()}
 	}
 	for i, d := range spec.shaders {
-		if d != (asset.DepRef[render.Shader]{}) {
+		if d != (asset.DepRef[render.Shader]{}) && asset.DepErr(ctx, d) == nil { // a missing effect shader draws the group plain
 			w.Effects[i] = gfx.ShaderHandle{Ref: asset.Resolve(ctx, d).Ref()}
 		}
 	}

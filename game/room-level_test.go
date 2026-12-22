@@ -457,3 +457,71 @@ func TestLoadRoomCollisionErrors(t *testing.T) {
 		t.Fatalf("a room with an unknown collision layer spawned %d entities or installed its world", n)
 	}
 }
+
+// onlyTileset fails the test unless err is the missing tileset's own error:
+// the level's Err lists the failed assets it holds, and the room and its
+// world are not among them.
+func onlyTileset(t *testing.T, err error) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), "t.tsj") || strings.Contains(err.Error(), "w.world.json") {
+		t.Fatalf("Level.Err = %v, want the tileset's error alone", err)
+	}
+}
+
+// TestLoadRoomMissingTileset: a world whose tileset file is missing still
+// loads its rooms. The tile layers spawn with placeholder tiles and the
+// objects spawn; the tileset's own error is the only one reported. Restoring
+// the file brings the real tiles back without a reload of the room.
+func TestLoadRoomMissingTileset(t *testing.T) {
+	files := roomFiles(t, roomWorld(roomObjects))
+	tsj, png := files["t.tsj"], files["t.png"]
+	delete(files, "t.tsj")
+	delete(files, "t.png")
+	var errs []error
+	e := newRoomEngine(t, files, func(err error) { errs = append(errs, err) })
+
+	for _, opts := range []tilemap.SpawnOptions{{}, {Chunked: true}} {
+		l, err := e.LoadRoom("w.world.json", "start", opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tickUntil(t, e, func() bool { return l.Spawned() || l.Err() != nil }, func() {})
+		onlyTileset(t, l.Err())
+		if len(l.Objects()) == 0 || len(l.Maps()) != 1 || len(l.Maps()[0].Layers) == 0 {
+			t.Fatalf("chunked=%v: objects %d, maps %d", opts.Chunked, len(l.Objects()), len(l.Maps()))
+		}
+		m := e.Stores().Maps().Get(l.Maps()[0].Map)
+		if tile, ok := m.Tile(1); !ok || !tile.Placeholder {
+			t.Errorf("chunked=%v: tile 1 = %+v, %v", opts.Chunked, tile, ok)
+		}
+		e.UnloadLevel(l)
+	}
+	// LoadRoomData: the editor's way in, with the text of the room.
+	l, err := e.LoadRoomData("w.world.json", "start", []byte(roomWorld(roomObjects)), tilemap.SpawnOptions{NoDocuments: true, Chunked: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tickUntil(t, e, func() bool { return l.Spawned() || l.Err() != nil }, func() {})
+	onlyTileset(t, l.Err())
+
+	// The missing file is reported once, by the tileset itself.
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "t.tsj") || strings.Contains(errs[0].Error(), "w.world.json") {
+		t.Fatalf("reported %d errors: %v", len(errs), errs)
+	}
+
+	// Restoring the file brings the real tiles back, in the same layers.
+	layers := slices.Clone(l.Maps()[0].Layers)
+	files["t.tsj"], files["t.png"] = tsj, png
+	e.Assets().Changed("t.tsj")
+	mh := l.Maps()[0].Map
+	maps := e.Stores().Maps()
+	tickUntil(t, e, func() bool {
+		tile, ok := maps.Get(mh).Tile(1)
+		return ok && !tile.Placeholder
+	}, func() {})
+	for i, en := range l.Maps()[0].Layers {
+		if !e.World().IsAlive(en) || en != layers[i] {
+			t.Errorf("layer %d was respawned", i)
+		}
+	}
+}

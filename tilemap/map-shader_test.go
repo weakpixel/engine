@@ -50,7 +50,6 @@ func TestLayerShaderErrors(t *testing.T) {
 		props string
 		want  []string
 	}{
-		{"missing kage", `{"name":"shader","type":"string","value":"fx/nope.kage"}`, []string{"fx/nope.kage"}},
 		{"bad number", `{"name":"shaderParams","type":"string","value":"1, x"}`, []string{`layer "water"`, "value 2 is not a number"}},
 		{"five values", `{"name":"shaderParams","type":"string","value":"1,2,3,4,5"}`, []string{`layer "water"`, "5 values"}},
 	}

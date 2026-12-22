@@ -130,7 +130,6 @@ func TestWorldAsset(t *testing.T) {
 func TestWorldAssetErrors(t *testing.T) {
 	tests := []struct{ name, doc, want string }{
 		{"bad document", strings.Replace(world, `"defaultRoom":"a"`, `"defaultRoom":"b"`, 1), `defaultRoom: unknown room "b"`},
-		{"missing tileset", strings.Replace(world, "tiles/t.tsj", "tiles/x.tsj", 1), "tiles/x.tsj"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -237,6 +236,43 @@ func TestInstallVisibility(t *testing.T) {
 	for l := range int16(300) {
 		if hidden(l) {
 			t.Fatalf("layer %d still hidden after Uninstall", l)
+		}
+	}
+}
+
+// A world whose tileset or effect shader is missing still loads: it is Ready,
+// its handle for the tileset is Failed with the tileset's own error, and
+// that error is the only one reported.
+func TestWorldMissingParts(t *testing.T) {
+	var errs []error
+	files := fstest.MapFS{"w/forest.world.json": {Data: []byte(world)}}
+	srv := asset.NewServer(asset.Options{FS: files, OnError: func(err error) { errs = append(errs, err) }})
+	t.Cleanup(srv.Close)
+	render.RegisterLoaders(srv, render.LoaderOptions{})
+	tilemap.RegisterLoaders(srv)
+	RegisterLoaders(srv)
+
+	h, err := LoadWorldSync(srv.Global(), "w/forest.world.json")
+	if err != nil {
+		t.Fatalf("a missing tileset fails the world: %v", err)
+	}
+	w := WorldStoreOf(srv).Get(h)
+	ts := tilemap.TilesetStoreOf(srv)
+	if len(w.Tilesets) != 1 || ts.Ready(w.Tilesets[0]) || ts.Err(w.Tilesets[0]) == nil {
+		t.Fatalf("tileset handle: ready=%v err=%v", ts.Ready(w.Tilesets[0]), ts.Err(w.Tilesets[0]))
+	}
+	if !strings.Contains(ts.Err(w.Tilesets[0]).Error(), "tiles/t.tsj") {
+		t.Errorf("tileset error %q", ts.Err(w.Tilesets[0]))
+	}
+	if !w.Effects[2].IsZero() {
+		t.Error("the missing effect shader is set")
+	}
+	if len(errs) != 2 {
+		t.Errorf("reported %d errors, want the tileset's and the shader's: %v", len(errs), errs)
+	}
+	for _, err := range errs {
+		if strings.Contains(err.Error(), "forest.world.json") {
+			t.Errorf("the world reported: %v", err)
 		}
 	}
 }

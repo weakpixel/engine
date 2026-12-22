@@ -27,7 +27,7 @@ Decisions:
   `drawCanvas` branches into `drawShaded` like `drawSprite`, so a chunked tile layer's shader runs on the baked chunk image each frame.
   The chunk is baked without the shader (`bake` paints plain tile items), otherwise `Time` would be frozen into the image.
   Particles needed no renderer work: `particles.Extract` already queues one `KindSprite` item per particle, so the emitter's `Shader` and `Params` ride on it, and consecutive particles of one frame share a shaded batch.
-  A tile layer's shader is a map dependency (property `shader`), so a bad one fails the map instead of drawing unshaded.
+  A tile layer's shader is an optional map dependency (property `shader`): a missing or broken one is reported by the shader asset and the layer draws unshaded.
 - **Text, nine-slices and shapes through a scratch image.**
   These kinds are several quads (or Ebiten's text drawing), so a shader run per quad would see one glyph or panel piece and could not outline or dissolve the whole item.
   A shaded one is drawn white, at scale 1 and unrotated, into a renderer-owned scratch image with a 4 pixel transparent margin, and that region is drawn as one shaded quad with the item's transform, tint, blend and `Params`, so the shader contract is the one of sprites (`render/shade-scratch.go`).

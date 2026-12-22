@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"slices"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/gfx"
@@ -47,17 +48,17 @@ func decodeRoom(ctx *asset.DecodeContext, docs *worldDocs, data []byte) (roomMap
 		images: map[string]asset.DepRef[render.Sprite]{}, shaders: map[string]asset.DepRef[render.Shader]{},
 	}
 	for i, ts := range f.Tilesets {
-		dec.tilesets[i] = asset.Dep[Tileset](ctx, worldfile.DepPath(ctx.Key.Path, ts.Source))
+		dec.tilesets[i] = asset.OptionalDep[Tileset](ctx, worldfile.DepPath(ctx.Key.Path, ts.Source))
 	}
 	for _, l := range f.MapLayers() {
 		if img := r.ImageOf(l); l.Kind == worldfile.KindImage && img != "" {
 			if _, ok := dec.images[img]; !ok {
-				dec.images[img] = asset.Dep[render.Sprite](ctx, worldfile.DepPath(ctx.Key.Path, img))
+				dec.images[img] = asset.OptionalDep[render.Sprite](ctx, worldfile.DepPath(ctx.Key.Path, img))
 			}
 		}
 		if l.Shader != "" {
 			if _, ok := dec.shaders[l.Shader]; !ok {
-				dec.shaders[l.Shader] = asset.Dep[render.Shader](ctx, worldfile.DepPath(ctx.Key.Path, l.Shader))
+				dec.shaders[l.Shader] = asset.OptionalDep[render.Shader](ctx, worldfile.DepPath(ctx.Key.Path, l.Shader))
 			}
 		}
 	}
@@ -70,6 +71,14 @@ func (l mapLoader) finishRoom(ctx *asset.FinishContext, dec roomMapFile) (Map, e
 	next := uint32(1)
 	for i, ts := range f.Tilesets {
 		h := TilesetHandle{Ref: asset.Resolve(ctx, dec.tilesets[i]).Ref()}
+		if asset.DepErr(ctx, dec.tilesets[i]) != nil {
+			// A tileset that failed to load (its own error is the report)
+			// stands in with placeholder tiles for the ids the world uses.
+			tiles := placeholderTiles(usedTiles(f, ts.ID))
+			sets[i] = specTileset{first: next, name: ts.ID, handle: h, tiles: tiles}
+			next += uint32(len(tiles))
+			continue
+		}
 		built := l.tilesets.Get(h)
 		sets[i] = specTileset{first: next, name: ts.ID, handle: h, tiles: built.Tiles, gridScale: built.GridScale}
 		next += uint32(len(built.Tiles))
@@ -95,6 +104,8 @@ func (l mapLoader) finishRoom(ctx *asset.FinishContext, dec roomMapFile) (Map, e
 		tilesets:    sets,
 		layers:      layers,
 		bounds:      gfx.Rect{Max: gfx.Vec2{X: float32(r.Size.X), Y: float32(r.Size.Y)}},
+
+		placeholderSize: l.sprites.Get(gfx.SpriteHandle{}).Size,
 	})
 }
 
@@ -115,7 +126,7 @@ func (l mapLoader) roomLayer(ctx *asset.FinishContext, dec roomMapFile, sets []s
 		Params:   src.ShaderParams,
 		DataOnly: src.DataOnly,
 	}
-	if src.Shader != "" {
+	if src.Shader != "" && asset.DepErr(ctx, dec.shaders[src.Shader]) == nil { // a missing shader draws the layer plain
 		out.Shader = gfx.ShaderHandle{Ref: asset.Resolve(ctx, dec.shaders[src.Shader]).Ref()}
 	}
 	content := dec.room.Layers[src.ID]
@@ -123,7 +134,7 @@ func (l mapLoader) roomLayer(ctx *asset.FinishContext, dec roomMapFile, sets []s
 	case worldfile.KindImage:
 		out.Kind = Image
 		out.RepeatX, out.RepeatY = src.RepeatX, src.RepeatY
-		if img := dec.room.ImageOf(src); img != "" {
+		if img := dec.room.ImageOf(src); img != "" && asset.DepErr(ctx, dec.images[img]) == nil { // a missing image draws nothing
 			h := gfx.SpriteHandle{Ref: asset.Resolve(ctx, dec.images[img]).Ref()}
 			out.Image, out.ImageSize = h, l.sprites.Get(h).Size
 		}
@@ -150,7 +161,7 @@ func roomCells(tiles []worldfile.Tile, layer *worldfile.Layer, f *worldfile.File
 		}
 		i, _ := f.TilesetIndex(layer.TilesetOf(t)) // checked by worldfile
 		ts := sets[i]
-		if t.ID >= len(ts.tiles) || ts.tiles[t.ID].Sprite.IsZero() {
+		if t.ID >= len(ts.tiles) || !ts.tiles[t.ID].isTile() {
 			bad++
 			if bad <= maxBadCells {
 				errs = append(errs, fmt.Errorf("%s.tiles[%d]: tile %d is not a tile of tileset %q", p, j, t.ID, ts.name))
@@ -177,4 +188,31 @@ func roomFlip(f worldfile.Flip) Flip {
 		out |= FlipD
 	}
 	return out
+}
+
+// usedTiles returns how many placeholder tiles stand in for the tileset id
+// when it failed to load: one more than the highest tile id any cell of any
+// room uses from it, so that the tile numbering of every room of the world is
+// the same. It reads every room of the world, which only a failed tileset
+// costs. A room that does not decode counts nothing (its own load reports
+// it).
+func usedTiles(f *worldfile.File, id string) int {
+	n := 0
+	for _, ref := range f.Rooms {
+		r, err := f.Room(ref.ID)
+		if err != nil {
+			continue
+		}
+		for _, l := range f.MapLayers() {
+			if l.Kind != worldfile.KindTiles || !slices.Contains(l.Tilesets, id) {
+				continue
+			}
+			for _, t := range r.Layers[l.ID].Tiles {
+				if !t.Empty && l.TilesetOf(t) == id {
+					n = max(n, t.ID+1)
+				}
+			}
+		}
+	}
+	return n
 }

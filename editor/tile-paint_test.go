@@ -222,3 +222,47 @@ func TestRotateFlip(t *testing.T) {
 		}
 	}
 }
+
+// A world whose tileset file is missing still opens: the rooms show, tile
+// layers of the tilesets that exist paint, and the only error the rooms
+// report is the missing file's.
+func TestPaintWithMissingTileset(t *testing.T) {
+	text := strings.Replace(worldText(startAt, "[0]"), `{"id":"u","source":"t.tsj"}`, `{"id":"u","source":"gone.tsj"}`, 1)
+	files := worldFiles(t, text)
+	f := newFixtureFS(t, Config{Path: "w.world.json#start"}, files)
+	f.update()
+	f.open(text)
+	gametest.StepUntil(t, f.e, 60, "the room maps spawn", func() bool {
+		for _, m := range f.s.world.maps {
+			if !m.level.Spawned() {
+				return false
+			}
+		}
+		return len(f.s.world.maps) > 0
+	})
+	for id, m := range f.s.world.maps {
+		if err := m.level.Err(); err == nil || !strings.Contains(err.Error(), "gone.tsj") || strings.Contains(err.Error(), "w.world.json") {
+			t.Errorf("room %s reports %v, want the tileset's error alone", id, err)
+		}
+	}
+	f.update()
+	f.unzoom()
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err != nil {
+		t.Fatal(err)
+	}
+	f.stroke(cell0)
+	ev := eventsOf[Tiles](f)
+	if len(ev) != 1 || len(ev[0].Cells) != 1 || ev[0].Cells[0].Tile.ID != 3 {
+		t.Fatalf("Tiles %+v", ev)
+	}
+	// The layer's other tileset is the missing one: painting from it works
+	// too (its tile is a placeholder, and the document keeps the id).
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Set: "u", Tile: 2}); err != nil {
+		t.Fatal(err)
+	}
+	f.events = nil
+	f.stroke(cell1)
+	if ev := eventsOf[Tiles](f); len(ev) != 1 || ev[0].Cells[0].Tile.Set != "u" {
+		t.Errorf("Tiles %+v", ev)
+	}
+}

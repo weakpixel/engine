@@ -24,7 +24,7 @@ func (m *Map) LayerByName(name string) (*Layer, bool) {
 // for 0 and for ids that are not a tile of the map's tilesets.
 func (m *Map) Tile(id uint32) (*Tile, bool) {
 	id &= uint32(cellTileMask)
-	if id == 0 || id >= uint32(len(m.tiles)) || m.tiles[id].Sprite.IsZero() {
+	if id == 0 || id >= uint32(len(m.tiles)) || !m.tiles[id].isTile() {
 		return nil, false
 	}
 	return &m.tiles[id], true

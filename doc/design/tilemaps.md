@@ -21,6 +21,14 @@ The runtime model now has no `tiled` types in its hot code, so a second format (
 - **One unexported builder.** `buildMap(mapSpec)` takes neutral input (cell size, render order, parallax origin, tilesets, drawable layers, bounds) and produces every `Map`; the Tiled loader is an adapter that fills the spec and `TiledData`. The builder stays unexported until a second format needs it from outside `tilemap`.
 - **The Tiled `.world` kind is `tilemap.TiledWorld`.** That frees "world" for the native format. The API break has no aliases (pre-release).
 
+## Missing parts
+
+A tileset or image the map cannot load must not hide the rest of the map, as a missing sprite does not hide a level.
+Maps declare their tilesets, images and shaders with `asset.OptionalDep`, so the map is finished once they have settled and `asset.DepErr` says which failed.
+A failed tileset becomes `Tile.Placeholder` tiles, which keeps the tile numbering: the room builder counts the highest id the whole world uses, the Tiled adapter the gids its layers use in the tileset's range.
+Placeholder tiles are sized to one cell by `buildMap`, which knows the sprite placeholder's size, and are tiles to every consumer (`Map.Tile`, cell checks, the extract, the chunk baker) but have no shapes.
+When the file comes back, the asset server finishes the degraded map again (see the asset module's design page).
+
 ## Performance gate
 
 Allocation tests are unchanged, `TestChunkedMatchesTiles` stays pixel-identical, and `BenchmarkTilemapExtract` and `BenchmarkTilemapFrame` stay within noise of `bench/engine-baseline.txt`.

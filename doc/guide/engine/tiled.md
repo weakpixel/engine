@@ -45,7 +45,7 @@ Drawing needs `tilemap.NewTilemapExtract(w)` in the render stage, see [Tilemaps]
 | Orientation | `orthogonal` only. Isometric, staggered and hexagonal are load errors. |
 | Map size | finite, and infinite (chunked) maps |
 | Layer data | JSON array (CSV), base64 uncompressed, base64 + zlib, base64 + gzip. zstd is a load error. |
-| Tilesets | external `*.tsj` or `*.tsx` (single image or image collection); embedded image collections. An **embedded single-image tileset is a load error**: export it to a `.tsj` or `.tsx` file (Tiled: Tileset > Export Tileset As). See [XML tilesets](#xml-tilesets). |
+| Tilesets | external `*.tsj` or `*.tsx` (single image or image collection; a missing or broken one gives placeholder tiles, see [missing tilesets and images](tilemaps.md#missing-tilesets-and-images)); embedded image collections. An **embedded single-image tileset is a load error**: export it to a `.tsj` or `.tsx` file (Tiled: Tileset > Export Tileset As). See [XML tilesets](#xml-tilesets). |
 | Tile flips | horizontal, vertical, diagonal (rotations), see [Flips](tilemaps.md#flips) |
 | Tile animations | yes, one clock for the whole engine |
 | Tileset options | `tileoffset`, `tilerendersize` `tile` and `grid` with `fillmode: stretch`. `preserve-aspect-fit` is a load error. |
@@ -167,7 +167,7 @@ opts.LayerFor = func(m *tilemap.Map, l *tilemap.Layer, i int) (int, bool) {
 ```
 
 A layer invisible in Tiled spawns with `Hidden: true`.
-`TileLayer.Shader` and `Params` come from the properties `shader` (a `.kage` key relative to the map) and `shaderParams` (up to four comma-separated numbers). A missing shader file or a bad `shaderParams` fails the map load.
+`TileLayer.Shader` and `Params` come from the properties `shader` (a `.kage` key relative to the map) and `shaderParams` (up to four comma-separated numbers). A bad `shaderParams` fails the map load. A missing or broken shader file does not: the layer draws without a shader and the shader's own error is reported ([missing tilesets and images](tilemaps.md#missing-tilesets-and-images)).
 
 ## Where to place objects
 

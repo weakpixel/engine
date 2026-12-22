@@ -42,8 +42,16 @@ type Tileset struct {
 // Tile is one tile, of a [Tileset] or of a [Map]'s tile table. Its slices are
 // shared between the tileset and every map that uses it: read-only.
 type Tile struct {
-	// Sprite is the tile's image; zero for an ID the tileset does not have.
+	// Sprite is the tile's image; zero for an ID the tileset does not have,
+	// and for a [Tile.Placeholder].
 	Sprite gfx.SpriteHandle
+	// Placeholder marks a stand-in for a tile whose tileset (or its image)
+	// failed to load: it draws the sprite placeholder at the size of a map
+	// cell, has no shapes, and is a tile like any other to [Map.Tile], the
+	// cells that use it and the chunk baker. A tileset that failed only in
+	// its image keeps the other fields of the tiles it describes, so their
+	// collision shapes still apply.
+	Placeholder bool
 	// Size is the size of the tile's image in pixels.
 	Size gfx.Vec2
 	// Offset is the tileset's tileoffset, added when the tile is drawn.
@@ -66,6 +74,20 @@ type AnimFrame struct {
 	Sprite   gfx.SpriteHandle
 	Duration time.Duration
 }
+
+// placeholderTiles returns n placeholder tiles, the stand-ins for the tiles
+// of a tileset that failed to load.
+func placeholderTiles(n int) []Tile {
+	tiles := make([]Tile, n)
+	for i := range tiles {
+		tiles[i] = Tile{Placeholder: true, Scale: gfx.Vec2{X: 1, Y: 1}}
+	}
+	return tiles
+}
+
+// isTile reports whether t is a tile of its tileset: it has an image or it
+// stands in for one. A zero Tile is an id the tileset does not have.
+func (t *Tile) isTile() bool { return t.Placeholder || !t.Sprite.IsZero() }
 
 // FrameAt returns the sprite shown t into the tile's animation, which loops;
 // the tile's own Sprite for a static tile. All cells with the same tile show
@@ -115,21 +137,34 @@ func (tilesetLoader) Decode(ctx *asset.DecodeContext, data []byte) (tilesetSpec,
 	} else {
 		// The same file as an atlas: the cache key is (type, key), so this is
 		// a separate asset that cuts the image and publishes the sprites.
-		spec.atlas = asset.Dep[render.Atlas](ctx, path.Base(ctx.Key.Path))
+		spec.atlas = asset.OptionalDep[render.Atlas](ctx, path.Base(ctx.Key.Path))
 	}
 	return spec, nil
 }
 
+// Finish builds the tiles. An image that failed to load (the tileset's, or
+// one tile's of a collection) does not fail the tileset: its tiles become
+// placeholder tiles that keep their shapes, properties and animations, and
+// the image's own load error is the report. They become real tiles again when
+// the image loads (the asset server finishes the tileset again).
 func (l tilesetLoader) Finish(ctx *asset.FinishContext, spec tilesetSpec) (Tileset, error) {
 	if spec.file.IsCollection() {
-		return buildTileset(spec.file, render.AtlasHandle{}, resolveImages(ctx, spec.file, spec.images), l.sprites), nil
+		sprites, missing := resolveImages(ctx, spec.file, spec.images)
+		return buildTileset(spec.file, render.AtlasHandle{}, sprites, missing, l.sprites), nil
+	}
+	if asset.DepErr(ctx, spec.atlas) != nil {
+		missing := make([]bool, spec.file.TileCount)
+		for i := range missing {
+			missing[i] = true
+		}
+		return buildTileset(spec.file, render.AtlasHandle{}, make([]gfx.SpriteHandle, spec.file.TileCount), missing, l.sprites), nil
 	}
 	ah := render.AtlasHandle{Ref: asset.Resolve(ctx, spec.atlas).Ref()}
 	order := l.atlases.Get(ah).Order
 	if len(order) != spec.file.TileCount {
 		return Tileset{}, fmt.Errorf("atlas has %d tiles, the tileset %d", len(order), spec.file.TileCount)
 	}
-	return buildTileset(spec.file, ah, order, l.sprites), nil
+	return buildTileset(spec.file, ah, order, nil, l.sprites), nil
 }
 
 func (tilesetLoader) Unload(*Tileset) {}
@@ -139,28 +174,37 @@ func (tilesetLoader) Unload(*Tileset) {}
 func declareImages(ctx *asset.DecodeContext, file *tiled.Tileset) []asset.DepRef[render.Sprite] {
 	refs := make([]asset.DepRef[render.Sprite], len(file.Tiles))
 	for i := range file.Tiles {
-		refs[i] = asset.Dep[render.Sprite](ctx, file.Tiles[i].Image)
+		refs[i] = asset.OptionalDep[render.Sprite](ctx, file.Tiles[i].Image)
 	}
 	return refs
 }
 
-// resolveImages returns a collection's sprites indexed by local tile ID.
-func resolveImages(ctx *asset.FinishContext, file *tiled.Tileset, refs []asset.DepRef[render.Sprite]) []gfx.SpriteHandle {
+// resolveImages returns a collection's sprites indexed by local tile ID, and
+// which of them are missing: the tile's image failed to load, so its sprite
+// stays zero.
+func resolveImages(ctx *asset.FinishContext, file *tiled.Tileset, refs []asset.DepRef[render.Sprite]) (sprites []gfx.SpriteHandle, missing []bool) {
 	n := 0
 	for _, t := range file.Tiles {
 		n = max(n, t.ID+1)
 	}
-	sprites := make([]gfx.SpriteHandle, n)
+	sprites, missing = make([]gfx.SpriteHandle, n), make([]bool, n)
 	for i, ref := range refs {
-		sprites[file.Tiles[i].ID] = gfx.SpriteHandle{Ref: asset.Resolve(ctx, ref).Ref()}
+		id := file.Tiles[i].ID
+		if asset.DepErr(ctx, ref) != nil {
+			missing[id] = true
+			continue
+		}
+		sprites[id] = gfx.SpriteHandle{Ref: asset.Resolve(ctx, ref).Ref()}
 	}
-	return sprites
+	return sprites, missing
 }
 
 // buildTileset turns a decoded file and its sprites (indexed by local tile
-// ID, every one Ready) into a Tileset. It is shared by the tileset loader and
-// by maps with embedded collections.
-func buildTileset(file *tiled.Tileset, atlas render.AtlasHandle, sprites []gfx.SpriteHandle, store render.SpriteStore) Tileset {
+// ID, every one Ready) into a Tileset. missing, indexed like sprites (nil for
+// none), marks the tiles whose image failed to load: they become placeholder
+// tiles. It is shared by the tileset loader and by maps with embedded
+// collections.
+func buildTileset(file *tiled.Tileset, atlas render.AtlasHandle, sprites []gfx.SpriteHandle, missing []bool, store render.SpriteStore) Tileset {
 	ts := Tileset{
 		Name: file.Name, Class: file.Class,
 		TileSize:  gfx.Vec2{X: float32(file.TileWidth), Y: float32(file.TileHeight)},
@@ -173,6 +217,9 @@ func buildTileset(file *tiled.Tileset, atlas render.AtlasHandle, sprites []gfx.S
 	offset := gfx.Vec2{X: float32(file.TileOffset.X), Y: float32(file.TileOffset.Y)}
 	for id, sp := range sprites {
 		if sp.IsZero() {
+			if id < len(missing) && missing[id] {
+				ts.Tiles[id] = Tile{Placeholder: true, Offset: offset, Scale: gfx.Vec2{X: 1, Y: 1}}
+			}
 			continue
 		}
 		ts.Tiles[id] = Tile{Sprite: sp, Size: store.Get(sp).Size, Offset: offset, Scale: gfx.Vec2{X: 1, Y: 1}}

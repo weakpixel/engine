@@ -131,9 +131,23 @@ All cells with the same tile show the same frame, as in Tiled: `TilemapExtract` 
 - `opts.LayerFor(m, layer, drawIndex) (renderLayer, spawn)` overrides both: skip a layer or put it anywhere. A game that routes by Tiled groups or properties reads `m.Tiled.LayerOf(layer)` ([tiled.md](tiled.md#spawning-with-tiled-data)).
 - `opts.Chunked` spawns every tile layer with `TileLayer.Chunked`: see [Chunk pre-rendering](#chunk-pre-rendering).
 
-`TilemapExtract` pushes one `render.Item` per non-empty, visible cell, in the map's `renderorder`, with `SortY` at the bottom of the cell. It runs **before** `SpriteExtract`, so in a layer without Y-sorting tiles draw under the sprites of the same layer. In a `YSort` layer, tiles and sprites sort by their bottom edge: a hero whose pivot is at the feet walks behind a wall tile whose cell is lower on screen. Tiles of one tileset share a texture, so they batch. Maps that are loading or failed draw nothing; a tile whose sprite is not ready draws the sprite placeholder.
+`TilemapExtract` pushes one `render.Item` per non-empty, visible cell, in the map's `renderorder`, with `SortY` at the bottom of the cell. It runs **before** `SpriteExtract`, so in a layer without Y-sorting tiles draw under the sprites of the same layer. In a `YSort` layer, tiles and sprites sort by their bottom edge: a hero whose pivot is at the feet walks behind a wall tile whose cell is lower on screen. Tiles of one tileset share a texture, so they batch. Maps that are loading or failed draw nothing; a tile whose sprite is not ready draws the sprite placeholder, and so does a [missing tile](#missing-tilesets-and-images).
 
 Culling uses the camera bounds, widened by the largest distance any tile of the map reaches outside its cell (tall tiles, offsets), so oversized tiles at the edge do not pop.
+
+## Missing tilesets and images
+
+A map never fails because a tileset or an image it uses is missing.
+A tileset that fails to load (a missing or broken `*.tsj`/`*.tsx` file), or whose image fails, still gives the map its tiles, as **placeholder tiles**:
+
+- A placeholder tile has `Tile.Placeholder` set and a zero `Sprite`. `Map.Tile` returns it like any tile, so cells that use it are valid. It draws the sprite placeholder scaled to fill one map cell, and has no shapes, so it does not collide.
+- A tileset whose **image** failed keeps the rest of what its file says: every tile is a placeholder, with its shapes, class, properties and animation. Collision still works. For an image collection, only the tiles whose image failed are placeholders.
+- A **tileset that failed to load** has no tile list. A world gets one placeholder for each id up to the highest id any cell of any room uses from it, so tile numbering is the same in every room. A Tiled map gets them for the gids its layers use in the tileset's range, so the tilesets after it keep their gids.
+- A missing **image layer** picture draws nothing, and a missing layer **shader** draws the layer without it.
+- The missing file's own load error is the report (`OnAssetError`, `Level.Err`, which lists the failed assets a level holds); the map and the room report nothing more.
+- When the file is restored and loads again (hot reload or `Server.Changed`), the map is finished again, as when a dependency changes: same handles, `Version` + 1, the real tiles in place of the placeholders.
+
+Check `Tile.Placeholder` to tell a stand-in from a tile.
 
 ## Chunk pre-rendering
 

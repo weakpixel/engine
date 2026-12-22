@@ -97,6 +97,8 @@ The world format is the engine's own. Rooms feed the same [tile model](tilemaps.
 
 A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
 
+A tileset file that is missing or cannot be loaded does not fail the world or its rooms: the cells of that tileset draw as placeholder tiles, the other cells draw as usual, and the tileset's own load error is reported once ([missing tilesets and images](tilemaps.md#missing-tilesets-and-images)). `World.Tilesets[i]` is then a failed handle (`TilesetStore.Err` says why). The same holds for an image of an image layer and an effect shader.
+
 Asset keys in the document (tileset sources, images, shaders, prefabs, component asset fields) are relative to the asset root, as in [GOD documents](game-objects.md). The asset library's reference scan, `packages.<name>.uses` fences and packs treat a world like any other document ([asset-library.md](asset-library.md)).
 
 ## Layers
@@ -335,7 +337,7 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 | --- | --- |
 | Unknown or missing `format` | `format` |
 | More than 100 layers, duplicate layer id | `layers`, `layers[<id>]` |
-| Duplicate tileset id, tileset not loadable | `tilesets[<id>]` |
+| Duplicate tileset id | `tilesets[<id>]` |
 | Duplicate room id, missing or unknown `defaultRoom`, unknown room in `LoadRoom` | `rooms[<id>]`, `defaultRoom` |
 | Missing or unknown `kind`, a field of another kind, missing or unknown `tilesets`, `opacity` outside 0 to 1, bad `tint` | `layers[<id>].<field>` |
 | Unknown `collisionLayer` name | `layers[<id>].collisionLayer` |

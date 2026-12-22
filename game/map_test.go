@@ -35,7 +35,7 @@ func mapFiles(t testing.TB) fstest.MapFS {
 		"w.world":     {Data: []byte(`{"maps":[{"fileName":"m.tmj","x":0,"y":0},{"fileName":"m2.tmj","x":32,"y":0}]}`)},
 		"t.tsj":       {Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":4}`)},
 		"t.png":       {Data: buf.Bytes()},
-		"broken.tmj":  {Data: []byte(`{"orientation":"orthogonal","width":1,"height":1,"tilewidth":8,"tileheight":8,"tilesets":[{"firstgid":1,"source":"nope.tsj"}],"layers":[]}`)},
+		"broken.tmj":  {Data: []byte(`{"orientation":"hexagonal","width":1,"height":1,"tilewidth":8,"tileheight":8,"layers":[]}`)},
 		"bad.world":   {Data: []byte(`{"maps":[{"fileName":"m.tmj"},{"fileName":"broken.tmj"}]}`)},
 		"unknown.txt": {Data: []byte(`x`)},
 	}

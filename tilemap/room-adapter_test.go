@@ -160,8 +160,6 @@ func TestRoomMapErrors(t *testing.T) {
 			"w/forest.world.json#start", []string{`rooms[start].layers[walls].tiles[0]: tile 9 is not a tile of tileset "t"`}},
 		{"bad document", strings.Replace(plainWorld(), `["t","tall"]`, `["t","tal"]`, 1),
 			"w/forest.world.json#start", []string{`layers[l].tilesets: unknown tileset "tal"`}},
-		{"missing tileset file", strings.Replace(plainWorld(), `"source":"t.tsj"`, `"source":"nope.tsj"`, 1),
-			"w/forest.world.json#start", []string{"nope.tsj"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -216,5 +214,81 @@ func TestRoomEmptyTileLayer(t *testing.T) {
 	es := e.spawn("w/forest.world.json#start", SpawnOptions{LayerFor: func(*Map, *Layer, int) (int16, bool) { return 0, true }})
 	if len(es) != 1 {
 		t.Fatalf("spawned %d entities, want 1 for the empty layer", len(es))
+	}
+}
+
+// missingWorld has the tileset "gone" (no file) after "t", a layer shader
+// and an image that do not exist, and two rooms that use different ids of
+// "gone": the placeholders count the highest of all rooms.
+const missingWorld = `{"format":"weakpixel.world","version":0,"defaultRoom":"start","tileSize":{"x":8,"y":8},
+	"layers":[
+		{"id":"sky","kind":"image","image":"nope.png"},
+		{"id":"l","kind":"tiles","tilesets":["t","gone"],"shader":"nope.kage"},
+		{"id":"main","kind":"objects"}],
+	"tilesets":[{"id":"t","source":"t.tsj"},{"id":"gone","source":"gone.tsj"}],
+	"rooms":[{"id":"start","position":{"x":0,"y":0},"size":{"x":24,"y":8},"layers":{
+		"l":{"width":3,"height":1,"tiles":[{"id":1},{"set":"gone","id":2},{"set":"gone","id":0,"flip":["horizontal"]}]}
+	},"objects":[]},
+	{"id":"other","position":{"x":24,"y":0},"size":{"x":8,"y":8},"layers":{
+		"l":{"width":2,"height":1,"tiles":[{"set":"gone","id":5},null]}
+	},"objects":[]}]}`
+
+// A world with a missing tileset still builds every room: the missing
+// tileset's cells are placeholder tiles, numbered the same in every room, and
+// the missing image and shader are left out.
+func TestRoomMapMissingTileset(t *testing.T) {
+	srv, errs := missingServer(t, roomFiles(t, missingWorld))
+	maps := MapStoreOf(srv)
+	var tilesets []int
+	for _, room := range []string{"start", "other"} {
+		h, err := LoadMapSync(srv.Global(), "w/forest.world.json#"+room)
+		if err != nil {
+			t.Fatalf("room %s: %v", room, err)
+		}
+		m := maps.Get(h)
+		if len(m.Tilesets) != 2 || m.Tilesets[0].First != 1 {
+			t.Fatalf("room %s: tilesets %+v", room, m.Tilesets)
+		}
+		tilesets = append(tilesets, int(m.Tilesets[1].First))
+		if m.Layers[0].Kind != Image || !m.Layers[0].Image.IsZero() {
+			t.Errorf("room %s: the missing image is %+v", room, m.Layers[0].Image)
+		}
+		if !m.Layers[1].Shader.IsZero() {
+			t.Errorf("room %s: the missing shader is set", room)
+		}
+		for _, id := range []uint32{m.Tilesets[1].First, m.Tilesets[1].First + 5} {
+			if tile, ok := m.Tile(id); !ok || !tile.Placeholder {
+				t.Errorf("room %s: tile %d = %+v, %v", room, id, tile, ok)
+			}
+		}
+		if _, ok := m.Tile(m.Tilesets[1].First + 6); ok {
+			t.Errorf("room %s: more placeholders than the highest id used", room)
+		}
+	}
+	if tilesets[0] != tilesets[1] {
+		t.Errorf("tileset numbering differs between rooms: %v", tilesets)
+	}
+	// The real tileset's cell is a real tile.
+	h, _ := LoadMapSync(srv.Global(), "w/forest.world.json#start")
+	m := maps.Get(h)
+	if c, _, _ := m.Cell(&m.Layers[1], 0, 0); func() bool { tl, ok := m.Tile(c); return !ok || tl.Placeholder }() {
+		t.Errorf("cell 0 is not a real tile (id %d)", c)
+	}
+	// Each missing file is reported by itself, not by the maps built on it.
+	for _, want := range []string{"gone.tsj", "nope.png", "nope.kage"} {
+		n := 0
+		for _, err := range *errs {
+			if strings.Contains(err.Error(), want) && !strings.Contains(err.Error(), "forest.world.json") {
+				n++
+			}
+		}
+		if n == 0 {
+			t.Errorf("no error names %s: %v", want, *errs)
+		}
+	}
+	for _, err := range *errs {
+		if strings.Contains(err.Error(), "forest.world.json") {
+			t.Errorf("the world or a room reported: %v", err)
+		}
 	}
 }

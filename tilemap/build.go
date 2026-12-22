@@ -21,6 +21,10 @@ type mapSpec struct {
 	layers []Layer
 	// bounds is the map's rectangle in map pixels.
 	bounds gfx.Rect
+	// placeholderSize is the size of the sprite placeholder, which
+	// Placeholder tiles are scaled from to fill one cell. Zero (a spec that
+	// has no stores) draws it at its own size.
+	placeholderSize gfx.Vec2
 }
 
 // specTileset is one tileset of a [mapSpec].
@@ -30,8 +34,8 @@ type specTileset struct {
 	name  string
 	// handle is the external tileset, zero for an embedded one.
 	handle TilesetHandle
-	// tiles is indexed by local tile id; entries with a zero Sprite are
-	// missing tiles.
+	// tiles is indexed by local tile id; entries that are no tile (a zero
+	// Sprite and not a Placeholder) are missing tiles.
 	tiles []Tile
 	// gridScale scales the tiles to the map's cell size (tilerendersize
 	// "grid").
@@ -49,7 +53,7 @@ func buildMap(spec mapSpec) (Map, error) {
 		Layers:         spec.layers,
 		bounds:         spec.bounds,
 	}
-	if err := m.buildTiles(spec.tilesets); err != nil {
+	if err := m.buildTiles(spec.tilesets, spec.placeholderSize); err != nil {
 		return Map{}, err
 	}
 	if err := m.checkCells(); err != nil {
@@ -59,7 +63,7 @@ func buildMap(spec mapSpec) (Map, error) {
 }
 
 // buildTiles fills m.Tilesets, the tile table and the overhang.
-func (m *Map) buildTiles(sets []specTileset) error {
+func (m *Map) buildTiles(sets []specTileset, placeholderSize gfx.Vec2) error {
 	m.Tilesets = make([]MapTileset, len(sets))
 	n := uint32(1)
 	for i, ts := range sets {
@@ -85,6 +89,10 @@ func (m *Map) buildTiles(sets []specTileset) error {
 		copy(m.tiles[ts.first:], ts.tiles)
 		for id := ts.first; id < ts.first+uint32(len(ts.tiles)); id++ {
 			t := &m.tiles[id]
+			if t.Placeholder {
+				fitCell(t, cell, placeholderSize)
+				continue
+			}
 			if t.Sprite.IsZero() {
 				continue
 			}
@@ -95,6 +103,17 @@ func (m *Map) buildTiles(sets []specTileset) error {
 		}
 	}
 	return nil
+}
+
+// fitCell sizes the placeholder tile t to one map cell: the placeholder sprite
+// of size ph scaled to the cell, or at its own size (scale 1) when ph is
+// unknown. It stays inside its cell, so it adds no overhang.
+func fitCell(t *Tile, cell, ph gfx.Vec2) {
+	t.Size, t.Scale, t.Offset = cell, gfx.Vec2{X: 1, Y: 1}, gfx.Vec2{}
+	if ph.X > 0 && ph.Y > 0 {
+		t.Size = ph
+		t.Scale = gfx.Vec2{X: cell.X / ph.X, Y: cell.Y / ph.Y}
+	}
 }
 
 // tileOverhang is how far tile t can reach outside its cell, in any

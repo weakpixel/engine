@@ -2,6 +2,7 @@ package tilemap
 
 import (
 	"image"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -115,17 +116,120 @@ func TestTilesetFailures(t *testing.T) {
 				"tiles":[{"id":0,"animation":[{"tileid":3,"duration":10}]}]}`),
 			"t.png": pngFile(t, 8, 8),
 		}, "animation frame 0: no tile 3"},
-		"missing image": {fstest.MapFS{
-			"t.tsj": textFile(`{"image":"nope.png","tilewidth":8,"tileheight":8,"columns":1,"tilecount":1}`),
-		}, "dependency"},
-		"missing collection image": {fstest.MapFS{
-			"t.tsj": textFile(`{"tilewidth":8,"tileheight":8,"tilecount":1,"tiles":[{"id":0,"image":"nope.png"}]}`),
-		}, "nope.png"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv := newServer(t, tc.files)
 			_, err := LoadTilesetSync(srv.Global(), "t.tsj")
 			mustContain(t, err, tc.want)
 		})
+	}
+}
+
+// A missing image does not fail a tileset (see TestTilesetMissingImage): its
+// tiles are placeholders and the image's error goes to OnError.
+func TestTilesetMissingImageIsReported(t *testing.T) {
+	for name, files := range map[string]fstest.MapFS{
+		"image":            {"t.tsj": textFile(`{"image":"nope.png","tilewidth":8,"tileheight":8,"columns":1,"tilecount":1}`)},
+		"collection image": {"t.tsj": textFile(`{"tilewidth":8,"tileheight":8,"tilecount":1,"tiles":[{"id":0,"image":"nope.png"}]}`)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, errs := missingServer(t, files)
+			th, err := LoadTilesetSync(srv.Global(), "t.tsj")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tile := TilesetStoreOf(srv).Get(th).Tiles[0]; !tile.Placeholder {
+				t.Errorf("tile 0 = %+v", tile)
+			}
+			if len(*errs) == 0 || !strings.Contains((*errs)[0].Error(), "nope.png") {
+				t.Errorf("reported %v, want the image's error", *errs)
+			}
+		})
+	}
+}
+
+// missingServer is a server over files that counts the errors it reports.
+func missingServer(t *testing.T, files fstest.MapFS) (*asset.Server, *[]error) {
+	t.Helper()
+	var errs []error
+	srv := asset.NewServer(asset.Options{FS: files, OnError: func(err error) { errs = append(errs, err) }})
+	t.Cleanup(srv.Close)
+	render.RegisterLoaders(srv, render.LoaderOptions{})
+	RegisterLoaders(srv)
+	return srv, &errs
+}
+
+// updateUntil runs Update until done reports true.
+func updateUntil(t *testing.T, srv *asset.Server, done func() bool) {
+	t.Helper()
+	for range 500 {
+		srv.Update()
+		if done() {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("timed out")
+}
+
+// A tileset whose image is missing still loads: its tiles are placeholders
+// that keep their shapes, and the image's error is the only report. The
+// image coming back gives real tiles under the same handle.
+func TestTilesetMissingImage(t *testing.T) {
+	files := collisionFiles(t, "{}")
+	delete(files, "c.png")
+	srv, errs := missingServer(t, files)
+	th, err := LoadTilesetSync(srv.Global(), "c.tsj")
+	if err != nil {
+		t.Fatalf("a missing image fails the tileset: %v", err)
+	}
+	store := TilesetStoreOf(srv)
+	ts := store.Get(th)
+	if len(ts.Tiles) != 4 {
+		t.Fatalf("%d tiles, want 4", len(ts.Tiles))
+	}
+	for i := range ts.Tiles {
+		if tile := &ts.Tiles[i]; !tile.Placeholder || !tile.Sprite.IsZero() || len(tile.Shapes) != 1 {
+			t.Errorf("tile %d = %+v", i, tile)
+		}
+	}
+	if len(*errs) == 0 {
+		t.Fatal("the missing image was not reported")
+	}
+	for _, err := range *errs {
+		if !strings.Contains(err.Error(), "c.png") {
+			t.Errorf("error %q does not name the image", err)
+		}
+	}
+
+	files["c.png"] = pngFile(t, 32, 32)
+	srv.Changed("c.png")
+	updateUntil(t, srv, func() bool { return store.Generic().Version(asset.HandleOf[Tileset](th.Ref)) > 1 })
+	ts = store.Get(th)
+	if tile := &ts.Tiles[1]; tile.Placeholder || tile.Sprite.IsZero() || len(tile.Shapes) != 1 {
+		t.Errorf("after the image came back: tile 1 = %+v", tile)
+	}
+}
+
+// One missing image of a collection makes only its tile a placeholder.
+func TestTilesetCollectionMissingImage(t *testing.T) {
+	files := fstest.MapFS{
+		"c.tsj": textFile(`{"name":"c","tilewidth":8,"tileheight":8,"tilecount":2,"columns":0,"tiles":[
+			{"id":0,"image":"a.png","imagewidth":8,"imageheight":8},
+			{"id":1,"image":"gone.png","imagewidth":8,"imageheight":8,
+			 "objectgroup":{"objects":[{"id":1,"x":0,"y":0,"width":8,"height":8}]}}]}`),
+		"a.png": pngFile(t, 8, 8),
+	}
+	srv, _ := missingServer(t, files)
+	th, err := LoadTilesetSync(srv.Global(), "c.tsj")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := TilesetStoreOf(srv).Get(th)
+	if ts.Tiles[0].Placeholder || ts.Tiles[0].Sprite.IsZero() {
+		t.Errorf("tile 0 = %+v", ts.Tiles[0])
+	}
+	if !ts.Tiles[1].Placeholder || len(ts.Tiles[1].Shapes) != 1 {
+		t.Errorf("tile 1 = %+v", ts.Tiles[1])
 	}
 }
