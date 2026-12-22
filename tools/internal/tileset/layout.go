@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"image"
+
+	"github.com/weakpixel/engine/textureatlas"
 )
 
 // Align places a sub-texture's frame inside a larger cell.
@@ -37,7 +39,7 @@ type Layout struct {
 }
 
 // CellSize returns the smallest cell that holds every frame of the atlas.
-func CellSize(a *Atlas) image.Point {
+func CellSize(a *textureatlas.Atlas) image.Point {
 	var c image.Point
 	for _, s := range a.SubTextures {
 		c.X, c.Y = max(c.X, s.Frame.X), max(c.Y, s.Frame.Y)
@@ -48,7 +50,7 @@ func CellSize(a *Atlas) image.Point {
 // NewLayout lays out a's tiles in cells of size tile (zero: CellSize), columns
 // per row (capped at the tile count). A frame larger than the cell is an
 // error listing all offenders.
-func NewLayout(a *Atlas, tile image.Point, columns, margin, spacing int) (Layout, error) {
+func NewLayout(a *textureatlas.Atlas, tile image.Point, columns, margin, spacing int) (Layout, error) {
 	if tile == (image.Point{}) {
 		tile = CellSize(a)
 	}
@@ -91,7 +93,7 @@ func (l Layout) Origin(i int) image.Point {
 
 // Offset is where s's pixels start inside its cell: the frame is aligned in
 // the cell, and the trimmed pixels sit at s.Trim inside the frame.
-func (l Layout) Offset(s SubTexture, align Align) image.Point {
+func (l Layout) Offset(s textureatlas.SubTexture, align Align) image.Point {
 	var frame image.Point
 	switch align {
 	case Center:

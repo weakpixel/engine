@@ -39,6 +39,8 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/tools/internal/cli"
+
+	"github.com/weakpixel/engine/textureatlas"
 )
 
 // FromAtlasOptions are the arguments of `wpix tileset from-atlas`.
@@ -140,7 +142,7 @@ func convert(o options, tile image.Point, align Align, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	a, perr := ParseAtlas(bytes.NewReader(xmlData))
+	a, perr := textureatlas.Decode(xmlData)
 	if perr != nil {
 		return prefixed(o.atlas, perr)
 	}
@@ -187,7 +189,7 @@ func convert(o options, tile image.Point, align Align, stdout io.Writer) error {
 // findImage returns the atlas PNG: -image, else the XML's imagePath next to
 // it, else the XML's name with .png (the imagePath of an export is often
 // stale).
-func findImage(o options, a *Atlas) (string, error) {
+func findImage(o options, a *textureatlas.Atlas) (string, error) {
 	if o.image != "" {
 		return o.image, nil
 	}

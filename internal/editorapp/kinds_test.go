@@ -125,6 +125,7 @@ func TestKindOfFile(t *testing.T) {
 	}
 	write("level.json", `{"type":"map","layers":[]}`)
 	write("player.json", `{"frames":[],"meta":{"app":"https://www.aseprite.org/"}}`)
+	write("sheet_white2x.xml", `<TextureAtlas imagePath="sheet.png"><SubTexture name="a.png" x="0" y="0" width="4" height="4"/></TextureAtlas>`)
 	write("data.json", `{"a":1}`)
 	write("level.xml", `<map/>`)
 	fsys := os.DirFS(dir)
@@ -132,6 +133,9 @@ func TestKindOfFile(t *testing.T) {
 		if k, err := KindOfFile(fsys, name); err != nil || k.Tool != tool {
 			t.Errorf("KindOfFile(%q) = %q, %v; want %q", name, k.Tool, err, tool)
 		}
+	}
+	if k, err := KindOfFile(fsys, "sheet_white2x.xml"); err != nil || k.Kind != filekind.Atlas || k.Tool != "view" {
+		t.Errorf("KindOfFile(sheet_white2x.xml) = %v, %q, %v; want the atlas in the view tool", k.Kind, k.Tool, err)
 	}
 	if k, err := KindOfFile(fsys, "player.json"); err != nil || k.Kind != filekind.Aseprite {
 		t.Errorf("KindOfFile(player.json) = %v, %v; want the aseprite kind", k.Kind, err)

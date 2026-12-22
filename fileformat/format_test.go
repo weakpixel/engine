@@ -41,6 +41,7 @@ func TestDetect(t *testing.T) {
 		{"bom and space", "\xef\xbb\xbf \n" + `{"type":"map"}`, fileformat.TiledMap},
 		{"tsx prolog comment", "<?xml version=\"1.0\"?>\n<!-- c -->\n<tileset version=\"1.10\" tilewidth=\"16\"/>", fileformat.TiledTileset},
 		{"tmx", `<?xml version="1.0"?><map version="1.10"/>`, fileformat.TiledMapXML},
+		{"texture atlas", `<?xml version="1.0"?><TextureAtlas imagePath="a.png"><SubTexture name="a"/></TextureAtlas>`, fileformat.TextureAtlasXML},
 		{"other xml", `<svg/>`, fileformat.Unknown},
 		{"plain json", `{"hello":"world"}`, fileformat.Unknown},
 		{"json array", `[1,2]`, fileformat.Unknown},

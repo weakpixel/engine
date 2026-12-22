@@ -53,7 +53,7 @@ A `render.Sprite` value holds `Image` (the cached sub-image), `Texture`, `Rect`,
 
 ## Atlas
 
-**What it is.** One image (a *sprite sheet*) plus a description of where each frame sits in it. The engine reads three formats: a **grid sheet** (`*.sheet.json`: fixed-size cells, named `"0"`, `"1"`, ... left to right, top to bottom), a single-image **Tiled tileset** (`*.tsj` or `*.tsx`: frames named by local tile ID) and **TexturePacker JSON** (named, possibly trimmed frames). Loading an atlas creates one sprite per frame.
+**What it is.** One image (a *sprite sheet*) plus a description of where each frame sits in it. The engine reads four formats: a **grid sheet** (`*.sheet.json`: fixed-size cells, named `"0"`, `"1"`, ... left to right, top to bottom), a single-image **Tiled tileset** (`*.tsj` or `*.tsx`: frames named by local tile ID) **TexturePacker JSON** (named, possibly trimmed frames) and a Starling/ShoeBox **TextureAtlas XML** (the same, from an XML export). Loading an atlas creates one sprite per frame.
 
 **What it is used for.**
 - **Tilesets.** A level's tiles in one image. Pick tiles by index with `Order[i]`.
@@ -208,6 +208,7 @@ The loader is chosen by the asset type you load and, where one type reads severa
 | Atlas | `*.sheet.json` | [Grid sheet](#grid-sheet) |
 | Atlas | `*.tsj`, `*.tsx` | [Tiled tileset](#tiled-tileset-as-an-atlas) (single image only) |
 | Atlas | a plain `*.json` or `*.xml` with Tiled tileset content | [Tiled tileset](#tiled-tileset-as-an-atlas), recognized by content (an imported file that kept its generic name) |
+| Atlas | a plain `*.xml` with `<TextureAtlas>` content | [TextureAtlas XML](#textureatlas-xml) (Starling/ShoeBox), recognized by content |
 | Atlas | any other `*.json` | [TexturePacker JSON](#texturepacker-json) (hash or array form) |
 | Tileset (`tilemap.Tileset`) | `*.tsj`, `*.tsx` | [Tiled tileset](tiled.md#what-is-supported) |
 | Map (`tilemap.Map`) | `*.tmj` | [Tiled JSON map](tiled.md#what-is-supported) |
@@ -236,6 +237,24 @@ A single-image `*.tsj` or `*.tsx` loaded as an atlas is cut by `tilewidth`/`tile
 ### TexturePacker JSON
 
 Any other `*.json` loaded as an atlas, hash or array form. Trim and pivot data are honored. `"image"` is relative to the JSON file's directory.
+
+### TextureAtlas XML
+
+A Starling/ShoeBox `TextureAtlas` (many asset packs ship one next to their PNG) loads as an atlas from its plain `*.xml` name, recognized by the `<TextureAtlas>` root element: `render.LoadAtlas(sc, "icons/sheet.xml")`. There is one frame per `<SubTexture>`, in file order, named by its `name` attribute as written, so a frame is `"icons/sheet.xml#coin.png"`.
+
+```xml
+<TextureAtlas imagePath="sheet.png">
+	<SubTexture name="coin.png" x="0" y="0" width="32" height="32"/>
+	<SubTexture name="hero.png" x="32" y="0" width="30" height="40"
+	            frameX="-1" frameY="0" frameWidth="32" frameHeight="40" pivotX="16" pivotY="40"/>
+</TextureAtlas>
+```
+
+- The image is the PNG named like the XML file, in its directory: `icons/sheet.xml` reads `icons/sheet.png`. `imagePath` is not used, because the exports of asset packs often keep a stale one (`sheet.png` in `sheet_white2x.xml`). A missing PNG fails the atlas with its key.
+- Trim data (`frameX`, `frameY`, `frameWidth`, `frameHeight`) sets the sprite's offset and untrimmed size. `pivotX` and `pivotY` (pixels of the untrimmed frame, both or neither) set the origin.
+- A rotated sub-texture (`rotated="true"`, or a frame that is the rect with width and height swapped) fails the atlas, with a message that names it: sprites are not drawn turned. [`wpix tileset from-atlas`](../tools.md#tileset) turns them upright and writes a Tiled tileset.
+- Errors are reported all at once, each naming its sub-texture.
+- Like a plain `*.json` atlas, the file is not grouped by the [asset library](asset-library.md), which reads names only: load it by its key. A `.xml` that is neither a TextureAtlas nor a Tiled tileset fails as an atlas.
 
 ### Placeholders in release builds
 

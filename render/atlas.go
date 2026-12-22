@@ -84,6 +84,11 @@ func (atlasLoader) Decode(ctx *asset.DecodeContext, data []byte) (atlasSpec, err
 		// TexturePacker atlas keeps the generic name; only a Tiled tileset
 		// needs another decoder.
 		return decodeTiledTileset(ctx, data)
+	case fileformat.Sniffs(ctx.Key.Path) && fileformat.Detect(data) == fileformat.TextureAtlasXML:
+		return decodeTextureAtlasXML(ctx, data)
+	case isXML(ctx.Key.Path):
+		// Not a TexturePacker file, which is JSON: say what is wrong.
+		return atlasSpec{}, notAtlasXML(ctx.Key.Path)
 	}
 	return decodeTexturePacker(ctx, data)
 }

@@ -1,6 +1,10 @@
 package tileset
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/weakpixel/engine/textureatlas"
+)
 
 // tsj is the Tiled JSON tileset (the fields tiled reads, plus the
 // ones Tiled wants to open it).
@@ -35,7 +39,7 @@ type tsjProperty struct {
 // EncodeTSJ returns the Tiled JSON tileset for the laid-out atlas. image is
 // the PNG's path relative to the tileset file. Every tile gets a string
 // property "name" with its sub-texture name.
-func EncodeTSJ(a *Atlas, l Layout, name, image string) ([]byte, error) {
+func EncodeTSJ(a *textureatlas.Atlas, l Layout, name, image string) ([]byte, error) {
 	size := l.Size()
 	t := tsj{
 		Type: "tileset", Version: "1.10", TiledVersion: "1.10.2",

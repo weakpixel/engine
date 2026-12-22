@@ -3,12 +3,14 @@ package tileset
 import (
 	"image"
 	"image/draw"
+
+	"github.com/weakpixel/engine/textureatlas"
 )
 
 // Render copies every sub-texture of a from src into its cell on a
 // transparent NRGBA image (rotated sub-textures turned upright) of l.Size. draw.Src converts any source format
 // (paletted included) to non-premultiplied NRGBA.
-func Render(src image.Image, a *Atlas, l Layout, align Align) *image.NRGBA {
+func Render(src image.Image, a *textureatlas.Atlas, l Layout, align Align) *image.NRGBA {
 	dst := image.NewNRGBA(image.Rectangle{Max: l.Size()})
 	for i, s := range a.SubTextures {
 		at := l.Origin(i).Add(l.Offset(s, align))

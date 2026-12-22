@@ -74,6 +74,28 @@ func TestAtlasFramesInFileOrder(t *testing.T) {
 	}
 }
 
+// TestAtlasXMLFramesInFileOrder: a Starling/ShoeBox TextureAtlas previews
+// like the other atlas formats, with its sub-textures in file order, the
+// trimmed one with its size, offset and pivot.
+func TestAtlasXMLFramesInFileOrder(t *testing.T) {
+	const xml = `<TextureAtlas imagePath="hero.png">
+	<SubTexture name="b_second.png" x="16" y="0" width="16" height="16"/>
+	<SubTexture name="a_first.png" x="0" y="0" width="12" height="14" frameX="-2" frameY="-1" frameWidth="16" frameHeight="16" pivotX="4" pivotY="16"/>
+</TextureAtlas>`
+	_, v, _ := open(t, fstest.MapFS{"hero.xml": {Data: []byte(xml)}, "hero.png": {Data: pngBytes(t, 32, 16)}}, "hero.xml")
+	a, ok := v.inner.(*atlasView)
+	if !ok || len(a.frames.List) != 2 {
+		t.Fatalf("previewer %T", v.inner)
+	}
+	b, f := a.frames.List[0], a.frames.List[1]
+	if b.Name != "b_second.png" || viewkit.RectText(b.Rect) != "16, 0, 16 × 16" {
+		t.Errorf("frame 0 = %+v", b)
+	}
+	if f.Name != "a_first.png" || viewkit.PointText(f.Size) != "16, 16" || viewkit.PointText(f.Offset) != "2, 1" || viewkit.PointText(f.Pivot) != "4, 16" {
+		t.Errorf("frame 1 = %+v", f)
+	}
+}
+
 // atlasOnly runs the atlas previewer on its own, as if the router sent it a
 // file.
 type atlasOnly struct{ *atlasView }

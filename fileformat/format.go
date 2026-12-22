@@ -14,16 +14,17 @@ type Format int
 
 // The formats [Detect] recognizes.
 const (
-	Unknown       Format = iota // none of the formats below
-	TiledMap                    // a Tiled map in JSON
-	TiledMapXML                 // a Tiled map in XML (TMX), which the engine does not read
-	TiledTileset                // a Tiled tileset, JSON or XML
-	TiledWorld                  // a Tiled world
-	Aseprite                    // an Aseprite JSON export
-	TexturePacker               // a TexturePacker JSON atlas
+	Unknown         Format = iota // none of the formats below
+	TiledMap                      // a Tiled map in JSON
+	TiledMapXML                   // a Tiled map in XML (TMX), which the engine does not read
+	TiledTileset                  // a Tiled tileset, JSON or XML
+	TiledWorld                    // a Tiled world
+	Aseprite                      // an Aseprite JSON export
+	TexturePacker                 // a TexturePacker JSON atlas
+	TextureAtlasXML               // a Starling/ShoeBox TextureAtlas in XML
 )
 
-var names = [...]string{"unknown", "Tiled map", "Tiled XML map", "Tiled tileset", "Tiled world", "Aseprite export", "TexturePacker atlas"}
+var names = [...]string{"unknown", "Tiled map", "Tiled XML map", "Tiled tileset", "Tiled world", "Aseprite export", "TexturePacker atlas", "TextureAtlas XML"}
 
 // String returns the name of the format.
 func (f Format) String() string {

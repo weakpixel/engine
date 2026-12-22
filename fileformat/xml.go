@@ -22,6 +22,8 @@ func detectXML(data []byte) Format {
 				return TiledTileset
 			case "map":
 				return TiledMapXML
+			case "TextureAtlas":
+				return TextureAtlasXML
 			}
 			return Unknown
 		}

@@ -4,11 +4,13 @@ import (
 	"image"
 	"strings"
 	"testing"
+
+	"github.com/weakpixel/engine/textureatlas"
 )
 
-func mustAtlas(t *testing.T, xml string) *Atlas {
+func mustAtlas(t *testing.T, xml string) *textureatlas.Atlas {
 	t.Helper()
-	a, err := ParseAtlas(strings.NewReader("<TextureAtlas>" + xml + "</TextureAtlas>"))
+	a, err := textureatlas.Decode([]byte("<TextureAtlas>" + xml + "</TextureAtlas>"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,7 @@ func TestLayoutOversize(t *testing.T) {
 
 func TestLayoutOffset(t *testing.T) {
 	l := Layout{Tile: image.Pt(10, 8), Columns: 1, Count: 1}
-	s := SubTexture{Frame: image.Pt(4, 2), Trim: image.Pt(1, 0)}
+	s := textureatlas.SubTexture{Frame: image.Pt(4, 2), Trim: image.Pt(1, 0)}
 	tests := []struct {
 		align Align
 		want  image.Point

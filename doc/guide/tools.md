@@ -129,7 +129,7 @@ go run ./tools/wpix assets embed   [root] [--pkg name] [--var name] [--tags cons
 go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [--margin n] [--spacing n] [--align center|topleft|bottomleft] [--image atlas.png] [--name s] <atlas.xml>...
 ```
 
-`from-atlas` reads one or more packed Starling/ShoeBox `TextureAtlas` (`<SubTexture>` XML plus its PNG) and writes a PNG in which every sub-texture sits in a cell of one size, plus a Tiled JSON tileset (`.tsj`) next to it. Load the `.tsj` as a [tileset](engine/tiled.md) or open it in Tiled.
+`from-atlas` reads one or more packed Starling/ShoeBox `TextureAtlas` (`<SubTexture>` XML plus its PNG) and writes a PNG in which every sub-texture sits in a cell of one size, plus a Tiled JSON tileset (`.tsj`) next to it. Load the `.tsj` as a [tileset](engine/tiled.md) or open it in Tiled. To use the sub-textures as they are, trimmed and by name, load the XML itself as an [atlas](engine/asset-kinds.md#textureatlas-xml); convert it when you need a tileset or the atlas has rotated sub-textures.
 
 - The cell is the largest frame of the atlas unless `--tile` sets it. A sub-texture larger than the cell is an error, never cropped. Smaller ones are placed by `--align` (default `center`; frames that already fill the cell are unaffected), the rest of the cell is transparent. Trim offsets (`frameX`/`frameY`) are honoured.
 - Tile ids follow the order of the XML. Each tile has a string property `name` with its sub-texture name, to find a tile again after packing.

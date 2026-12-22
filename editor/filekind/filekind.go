@@ -107,7 +107,8 @@ func Of(name string) (Info, error) {
 // name decides, without opening the file, unless no suffix matches and the
 // name is a plain *.json or *.xml ([fileformat.Sniffs]): then the content
 // is read, up to [fileformat.MaxSize], and a Tiled map, tileset or world,
-// an Aseprite export or a TexturePacker atlas gives its kind. A Tiled XML
+// an Aseprite export or a TexturePacker or TextureAtlas XML atlas gives its
+// kind. A Tiled XML
 // map (TMX) is an error, since the engine does not read it. A name or
 // content of no kind is the error of [Of]; for content, it adds that no
 // format was found. A file that cannot be read gives the read error.
@@ -130,7 +131,7 @@ func OfFile(fsys fs.FS, name string) (Info, error) {
 		k = TiledWorld
 	case fileformat.Aseprite:
 		k = Aseprite
-	case fileformat.TexturePacker:
+	case fileformat.TexturePacker, fileformat.TextureAtlasXML:
 		k = Atlas
 	case fileformat.TiledMapXML:
 		return Info{}, fmt.Errorf("%s is a Tiled XML map (TMX), which the engine does not read: save it as *.tmj", path.Base(name))

@@ -1,11 +1,26 @@
-package tileset
+// Package textureatlas reads the Starling/ShoeBox TextureAtlas XML format:
+// one image named by imagePath and a <SubTexture> per packed sprite.
+//
+//	<TextureAtlas imagePath="sheet.png">
+//	  <SubTexture name="coin.png" x="0" y="0" width="32" height="32"/>
+//	  <SubTexture name="hero.png" x="32" y="0" width="30" height="40"
+//	              frameX="-1" frameY="0" frameWidth="32" frameHeight="40"
+//	              pivotX="16" pivotY="40"/>
+//	</TextureAtlas>
+//
+// frameX and frameY (zero or negative) and frameWidth and frameHeight describe
+// trimming, rotated="true" a sub-texture stored turned 90 degrees, and pivotX
+// and pivotY a pivot in pixels of the untrimmed frame. The package imports the
+// standard library only, so the render atlas loader and the wpix tileset tool
+// read the format with one parser.
+package textureatlas
 
 import (
+	"bytes"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"image"
-	"io"
 )
 
 // SubTexture is one <SubTexture> of a Starling/ShoeBox TextureAtlas.
@@ -21,6 +36,9 @@ type SubTexture struct {
 	// Rotated means the atlas stores the pixels turned 90 degrees clockwise;
 	// the tile gets them turned back. Size is then Rect's size swapped.
 	Rotated bool
+	// PivotX and PivotY are the pivot in pixels of the untrimmed frame, nil
+	// when the file sets none.
+	PivotX, PivotY *float64
 }
 
 // Size is the size of the sub-texture's pixels once upright.
@@ -31,7 +49,7 @@ func (s SubTexture) Size() image.Point {
 	return s.Rect.Size()
 }
 
-// Atlas is a parsed TextureAtlas: the image it names and its sub-textures in
+// Atlas is a decoded TextureAtlas: the image it names and its sub-textures in
 // file order.
 type Atlas struct {
 	ImagePath   string
@@ -46,25 +64,27 @@ type xmlAtlas struct {
 }
 
 type xmlSubTexture struct {
-	Name        string `xml:"name,attr"`
-	X           int    `xml:"x,attr"`
-	Y           int    `xml:"y,attr"`
-	Width       int    `xml:"width,attr"`
-	Height      int    `xml:"height,attr"`
-	FrameX      int    `xml:"frameX,attr"`
-	FrameY      int    `xml:"frameY,attr"`
-	FrameWidth  int    `xml:"frameWidth,attr"`
-	FrameHeight int    `xml:"frameHeight,attr"`
-	Rotated     bool   `xml:"rotated,attr"`
+	Name        string   `xml:"name,attr"`
+	X           int      `xml:"x,attr"`
+	Y           int      `xml:"y,attr"`
+	Width       int      `xml:"width,attr"`
+	Height      int      `xml:"height,attr"`
+	FrameX      int      `xml:"frameX,attr"`
+	FrameY      int      `xml:"frameY,attr"`
+	FrameWidth  int      `xml:"frameWidth,attr"`
+	FrameHeight int      `xml:"frameHeight,attr"`
+	Rotated     bool     `xml:"rotated,attr"`
+	PivotX      *float64 `xml:"pivotX,attr"`
+	PivotY      *float64 `xml:"pivotY,attr"`
 }
 
-// ParseAtlas reads a TextureAtlas and checks everything that does not need
+// Decode reads a TextureAtlas and checks everything that does not need
 // the image: positive sizes, a frame that holds the trimmed pixels, no
 // rotation, unique names. All problems are returned together, each naming
 // its sub-texture.
-func ParseAtlas(r io.Reader) (*Atlas, error) {
+func Decode(data []byte) (*Atlas, error) {
 	var x xmlAtlas
-	if err := xml.NewDecoder(r).Decode(&x); err != nil {
+	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&x); err != nil {
 		return nil, fmt.Errorf("invalid atlas XML: %w", err)
 	}
 	a := &Atlas{ImagePath: x.ImagePath}
@@ -85,6 +105,12 @@ func ParseAtlas(r io.Reader) (*Atlas, error) {
 			Rect:  image.Rect(s.X, s.Y, s.X+s.Width, s.Y+s.Height),
 			Frame: image.Pt(s.FrameWidth, s.FrameHeight),
 			Trim:  image.Pt(-s.FrameX, -s.FrameY),
+		}
+		if (s.PivotX == nil) != (s.PivotY == nil) {
+			bad("pivotX and pivotY must be set together")
+		}
+		if s.PivotX != nil && s.PivotY != nil {
+			st.PivotX, st.PivotY = s.PivotX, s.PivotY
 		}
 		// ShoeBox does not always set rotated: a frame that is the rect
 		// with width and height swapped marks a rotated sub-texture too.

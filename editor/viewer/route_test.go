@@ -167,6 +167,10 @@ func TestRouteByContent(t *testing.T) {
 <tileset name="x" tilewidth="16" tileheight="16" tilecount="8" columns="4"><image source="temple.png" width="64" height="32"/></tileset>`)}
 	files["ui.json"] = &fstest.MapFile{Data: []byte(`{"frames":{"a":{"frame":{"x":0,"y":0,"w":16,"h":16}}},"meta":{"image":"box.png"}}`)}
 	files["data.json"] = &fstest.MapFile{Data: []byte(`{"a":1}`)}
+	files["icons/sheet.png"] = &fstest.MapFile{Data: pngBytes(t, 32, 16)}
+	files["icons/sheet.xml"] = &fstest.MapFile{Data: []byte(`<TextureAtlas imagePath="sheet.png">
+	<SubTexture name="zeta.png" x="0" y="0" width="16" height="16"/>
+	<SubTexture name="alpha.png" x="16" y="0" width="16" height="16"/></TextureAtlas>`)}
 	s := newSwitcher(t, files, "box.png")
 
 	for _, tt := range []struct {
@@ -178,6 +182,7 @@ func TestRouteByContent(t *testing.T) {
 		{"temple/tiles.json", func(v toolshell.Tool) bool { _, ok := v.(*tilesetView); return ok }},
 		{"temple/tiles.xml", func(v toolshell.Tool) bool { _, ok := v.(*tilesetView); return ok }},
 		{"ui.json", func(v toolshell.Tool) bool { _, ok := v.(*atlasView); return ok }},
+		{"icons/sheet.xml", func(v toolshell.Tool) bool { _, ok := v.(*atlasView); return ok }},
 	} {
 		if errs := s.open(tt.key); len(errs) != 0 {
 			t.Fatalf("%s: errors %v", tt.key, errs)

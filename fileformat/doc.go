@@ -14,8 +14,9 @@
 //     "world", or "maps" with "fileName"), an Aseprite export ("frames" and a
 //     "meta.app" naming Aseprite) and a TexturePacker atlas ("frames" and
 //     "meta.image").
-//   - XML: a Tiled tileset (root "tileset") and a Tiled map (root "map",
-//     which the engine does not read).
+//   - XML: a Tiled tileset (root "tileset"), a Tiled map (root "map", which
+//     the engine does not read) and a Starling/ShoeBox TextureAtlas (root
+//     "TextureAtlas").
 //
 // The package imports the standard library only, so the runtime (render) and
 // the editor (editor/filekind) share one set of rules.
