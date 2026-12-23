@@ -14,7 +14,7 @@
             "type": "string",
             "format": "entity",
             "nullable": true,
-            "description": "Entity is the parent. In a GOD level it is the id of an object of the\nsame document."
+            "description": "Entity is the parent. In a room or prefab file it is the id of an object of the\nsame document."
           },
           "Local": {
             "type": "object",

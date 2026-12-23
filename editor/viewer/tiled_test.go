@@ -307,9 +307,12 @@ func TestMapReloadObjects(t *testing.T) {
 
 func TestMapWarnings(t *testing.T) {
 	files := testassets.Lib()
-	_, v, _, _ := openFiles(t, files, "world-1/level-1.tmj")
-	if got := label(t, v, "warning.0"); !strings.Contains(got, "renderPass") {
-		t.Errorf("warning = %q, want the property that is left out", got)
+	const key = "world-1/level-1.tmj"
+	data := strings.Replace(string(files[key].Data), "{", `{"backgroundcolor":"#204060",`, 1)
+	files[key] = &fstest.MapFile{Data: []byte(data)}
+	_, v, _, _ := openFiles(t, files, key)
+	if got := label(t, v, "warning.0"); !strings.Contains(got, "background color") {
+		t.Errorf("warning = %q, want the background color that is left out", got)
 	}
 	_, v, _, _ = openFiles(t, files, "world-1/level-2.tmj")
 	if got := label(t, v, "warnings.none"); got != "none" {
