@@ -142,6 +142,7 @@ A capability with controls documents their well-known IDs, which a host may prom
 | `fx.save-as` | fx | `save.to` (hidden action, arguments `{path}`: saves at once and sends `create`), `save.path` (text) and `save.go` (action), the tool's own Save as form |
 | `anim.timeline` | anim | `anim.clip` (collection; item ID the tag name, `#<index>` for a repeated name), `anim.frame` (number), `anim.flip` (boolean), `anim.tool` (enum `select`, `pivot`, `hit`, `hurt`, `body`; left out for a read-only file) |
 
+| `tileset.tiles` | view (tileset) | `tile.id` (hidden readout: the local id of the selected tile, `""` for none), `tile.prop.<n>` (readout per custom property of the shown tile). The file's text stays the host's: it edits the properties with `tiled/tilesetedit` ([editor-edits.md](editor-edits.md)) |
 | `map.layers` | view (map) | `objects.names` (boolean), `layer.<n>` (boolean per layer in draw order; label indented two spaces per group depth, hint the layer kind) |
 | `world.maps` | view (world) | `world.map` (collection; item ID the map's asset key, `""` for none) |
 | `document.open` | shell | none: the tool takes the host's `open` and switches files in place |

@@ -75,7 +75,7 @@ type rawMap struct {
 // tell; whether every GID belongs to a tileset needs the external tilesets
 // and is checked by package tilemap.
 func DecodeMap(data []byte) (*Map, error) {
-	if isXML(data) {
+	if IsXML(data) {
 		r, err := decodeTMX(data)
 		if r == nil {
 			return nil, err

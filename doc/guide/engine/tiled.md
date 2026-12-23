@@ -7,6 +7,7 @@ A game does not load Tiled maps (`*.tmx`, `*.tmj`); its levels are rooms of a wo
 | Package | Job |
 | --- | --- |
 | `tiled` | The file model and decoding of tilesets and maps, plus the checks one file allows. Standard library only, so tools can use it without Ebiten. |
+| `tiled/tilesetedit` | Changes the custom properties of a tile in the text of a tileset. |
 | `tilemap` | The asset type `Tileset` with its loader and handle. |
 | `worldmap/tiledimport` | Converts a map to the text of a world, for the preview. |
 
@@ -74,6 +75,18 @@ stats, ok := tile.Props.Class("stats")   // the members the file sets, by name
 ```
 
 Getters: `String`, `File`, `Int`, `Float`, `Bool`, `Color`, `Object`, `Class`, and `Get` for the raw `Property{Name, Type, PropertyType, Value}`. The engine gives no tile property a meaning of its own.
+
+### Editing the properties
+
+The Studio edits a tile's properties: open the tileset and click a tile. In code, package `tiled/tilesetedit` (standard library only) changes the text of a `*.tsj` or `*.tsx` file and keeps every other byte, so Tiled still opens it and a diff stays small:
+
+```go
+text, err = tilesetedit.SetTileProp(text, 3, tiled.Property{Name: "speed", Type: "float", Value: 0.5})
+text, err = tilesetedit.RenameTileProp(text, 3, "speed", "pace")
+text, err = tilesetedit.RemoveTileProp(text, 3, "pace")
+```
+
+A new property goes last, and a tile the file has no entry for gets one. A class value can be renamed or removed, not set. A tile the tileset does not have, a taken name and a value that does not match its type are errors.
 
 ## Previewing a Tiled map
 

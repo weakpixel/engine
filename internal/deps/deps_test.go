@@ -188,6 +188,12 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "fileformat is shared by the runtime (render) and the editor (editor/filekind): it may depend on nothing but the standard library",
 		},
 		{
+			name:    "tiled/tilesetedit uses the standard library, tiled and jsonedit",
+			pkgs:    []string{"tiled/tilesetedit"},
+			allowed: func(dep string) bool { return dep == root+"tiled" || dep == root+"jsonedit" },
+			reason:  "tiled/tilesetedit is called by editor hosts and tools without Ebiten: it may import the standard library, tiled and jsonedit only",
+		},
+		{
 			name:    "textureatlas uses the standard library only",
 			pkgs:    []string{"textureatlas"},
 			allowed: func(dep string) bool { return false },

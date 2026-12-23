@@ -10,6 +10,8 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	testassets "github.com/weakpixel/engine/testdata/assets"
+	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/tiled/tilesetedit"
 )
 
 // animTileset is a 4 x 2 single-image tileset whose tile 0 plays tiles 0 and
@@ -168,5 +170,39 @@ func TestSwitchingAwayFromTiledFiles(t *testing.T) {
 			t.Errorf("%s: %d entities after switching to a texture, want its sprite only", key, n)
 		}
 		e.Close()
+	}
+}
+
+// A click selects a tile for the host, and the selection survives a reload
+// of the file, such as the one after the host saved an edit of it.
+func TestTilesetSelectionForHosts(t *testing.T) {
+	files := fstest.MapFS{
+		"anim.tsj": {Data: []byte(animTileset)},
+		"t.png":    {Data: pngBytes(t, 64, 32)},
+	}
+	e, v, src, _ := openFiles(t, files, "anim.tsj")
+	moveTo(e, src, v.inner.(*tilesetView).shell, gfx.Vec2{X: 24, Y: 24})
+	e.Update()
+	if got := label(t, v, ControlTile); got != "" {
+		t.Errorf("a hovered tile is the selected one: %q", got)
+	}
+	src.Frame.Mouse.Buttons = 1
+	e.Update()
+	src.Frame.Mouse.Buttons = 0
+	src.Frame.Mouse.X, src.Frame.Mouse.Y = 0, 0
+	e.Update()
+	if got := label(t, v, ControlTile); got != "5" {
+		t.Fatalf("selected tile %q, want 5", got)
+	}
+	text, err := tilesetedit.SetTileProp([]byte(animTileset), 5, tiled.Property{Name: "kind", Value: "mud"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	change(e, files, "anim.tsj", string(text))
+	if got := label(t, v, ControlTile); got != "5" {
+		t.Errorf("selected tile after the reload %q, want 5", got)
+	}
+	if got := label(t, v, "tile.prop.0"); got != "mud" {
+		t.Errorf("property after the reload %q", got)
 	}
 }
