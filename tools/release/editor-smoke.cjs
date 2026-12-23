@@ -23,18 +23,40 @@ const { chromium } = require("playwright");
 
 const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
 
-// walk lists the files under dir as asset keys.
-function walk(dir, prefix = "") {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? walk(path.join(dir, e.name), prefix + e.name + "/") : [prefix + e.name]);
+// list answers the listing endpoint of a host page (doc/design/tool-shell.md):
+// the folders and files in the folder dir of root as asset keys, with all of
+// what is below them too.
+function list(root, dir, all) {
+  const out = { dirs: [], files: [] };
+  for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+    const key = path.posix.join(dir, e.name);
+    (e.isDirectory() ? out.dirs : out.files).push(key);
+    if (all && e.isDirectory()) {
+      const below = list(root, key, true);
+      out.dirs.push(...below.dirs);
+      out.files.push(...below.files);
+    }
+  }
+  return out;
 }
 
-// serve serves the editor files at / and the game's assets at /assets/.
+// serve serves the editor files at /, the game's assets at /assets/ and their
+// listing at /list.
 function serve(editorDir, assetsDir, page) {
   const server = http.createServer((req, res) => {
-    const name = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    const url = new URL(req.url, "http://x");
+    const name = decodeURIComponent(url.pathname);
     if (name === "/") {
       res.writeHead(200, { "Content-Type": "text/html" }).end(page);
+      return;
+    }
+    if (name === "/list") {
+      const dir = url.searchParams.get("dir") || ".";
+      if (!fs.existsSync(path.join(assetsDir, dir))) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, { "Content-Type": types[".json"] }).end(JSON.stringify(list(assetsDir, dir, url.searchParams.get("depth") === "all")));
       return;
     }
     const [root, rel] = name.startsWith("/assets/") ? [assetsDir, name.slice("/assets/".length)] : [editorDir, name.slice(1)];
@@ -59,6 +81,7 @@ function pageHTML(host) {
 window.fromGame = [];
 window.weakpixelHost = Object.assign(${JSON.stringify(host)}, {
   assetBase: location.origin + "/assets/",
+  assetList: location.origin + "/list",
   fromGame(text) { window.fromGame.push(JSON.parse(text)); },
 });
 window.sendToGame = (msg) => window.weakpixelHost.toGame(JSON.stringify(msg));
@@ -108,7 +131,7 @@ async function checkWorld(browser, gameBuildDir, gameDir, problems) {
   const assets = path.join(gameDir, "assets");
   const gameScript = fs.readFileSync(path.join(gameDir, "game.gs"), "utf8");
   const worldKey = "start/start.world.json";
-  const host = { stage: "world", path: worldKey, files: walk(assets), god: [], gameScript };
+  const host = { stage: "world", path: worldKey, god: [], gameScript };
 
   let s = await session(browser, gameBuildDir, assets, host, problems);
   const ready = await s.wait("ready", (m) => m.type === "ready");
@@ -145,7 +168,7 @@ async function checkWorld(browser, gameBuildDir, gameDir, problems) {
 async function checkTools(browser, toolsDir, gameDir, problems) {
   const assets = path.join(gameDir, "assets");
   // A new particle effect: an untitled document needs no file.
-  const host = { stage: "world", path: "untitled.fx.json", untitled: true, files: walk(assets), god: [] };
+  const host = { stage: "world", path: "untitled.fx.json", untitled: true, god: [] };
   const s = await session(browser, toolsDir, assets, host, problems);
   const ready = await s.wait("tool ready", (m) => m.type === "ready");
   if (ready) {
