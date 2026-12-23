@@ -345,6 +345,7 @@ In a [world](engine/worlds.md) (`*.world.json`) every object edit tool also need
 | `rename_room`, `delete_room`, `duplicate_room`, `set_room_name`, `set_default_room` | Manage a world's rooms (`path`, `room`; see below) |
 | `set_room_image`, `clear_room_layer` | Set a world room's picture of an image layer, or clear its tiles or picture of a layer (`path`, `room`, `layer`; see below) |
 | `add_tileset`, `remove_tileset`, `rename_tileset`, `set_world_editor` | Edit a world's tilesets and its `editor` block (see below) |
+| `set_world_property` | Set, rename or remove a [custom property](engine/worlds.md#custom-properties) of a world, a room or a layer (see below) |
 | `remove_object` | Delete an object. Refused, with the referrers named, while another object refers to its id |
 | `set_asset_field` | Set an asset field; the key must exist and be a file of the kind the field takes |
 | `create_document` | Create a `*.world.json` with one objects layer `main` and one room `start`, or a `*.prefab.json` with one object: a `Transform`, plus the components of `preset` when given. Never overwrites |
@@ -375,6 +376,7 @@ The room, room content, tileset and editor tools work the same way:
 | `remove_tileset` | `id`. Refused while a tile layer lists it; the error names each layer |
 | `rename_tileset` | `id`, `newId`. Rewrites the `tilesets` of every tile layer and the `set` of every cell that name it |
 | `set_world_editor` | Any of `worldGrid` (a grid, `null` removes it), `defaultLayer` (empty removes it) and `layerGrids` (grids by layer id, `null` removes one). A grid is `{cellSize: {x, y}, origin?: {x, y}}` with positive sides |
+| `set_world_property` | `name`, `value` (a string, number or bool; `null` removes the property) and `room` or `layer` for one of theirs instead of the world's. `newName` renames it |
 
 ### The game
 

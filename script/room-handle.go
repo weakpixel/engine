@@ -50,6 +50,18 @@ func init() {
 			c.Return(tile)
 			return nil
 		},
+		"Prop": func(c *goscript.Call) error {
+			r, _ := runtimeOf(c.VM()).roomOf(c.Arg(0))
+			return returnProp(c, "Room.Prop", 1, (*game.Room).Props, r)
+		},
+		"WorldProp": func(c *goscript.Call) error {
+			r, _ := runtimeOf(c.VM()).roomOf(c.Arg(0))
+			return returnProp(c, "Room.WorldProp", 1, (*game.Room).WorldProps, r)
+		},
+		"LayerProp": func(c *goscript.Call) error {
+			r, _ := runtimeOf(c.VM()).roomOf(c.Arg(0))
+			return returnLayerProp(c, "Room.LayerProp", 1, r)
+		},
 		"Loaded": func(c *goscript.Call) error {
 			_, ok := runtimeOf(c.VM()).roomOf(c.Arg(0))
 			c.Return(goscript.Bool(ok))
@@ -122,11 +134,20 @@ func (rt *Runtime) roomOf(v goscript.Value) (*game.Room, bool) {
 }
 
 // addRooms registers the Room and Tile types, room.Load, room.Unload and
-// room.TileAt.
+// the functions that read the current room.
 func (rt *Runtime) addRooms(env *goscript.Env) {
 	env.Type(roomType)
 	env.Type(tileType)
 	env.Func("room.TileAt", rt.roomTileAt)
+	env.Func("room.Prop", func(c *goscript.Call) error {
+		return returnProp(c, "room.Prop", 0, (*game.Room).Props, rt.currentRoom())
+	})
+	env.Func("room.WorldProp", func(c *goscript.Call) error {
+		return returnProp(c, "room.WorldProp", 0, (*game.Room).WorldProps, rt.currentRoom())
+	})
+	env.Func("room.LayerProp", func(c *goscript.Call) error {
+		return returnLayerProp(c, "room.LayerProp", 0, rt.currentRoom())
+	})
 	env.Func("room.Load", func(c *goscript.Call) error {
 		world, err := c.String(0)
 		if err != nil {

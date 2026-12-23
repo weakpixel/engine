@@ -200,33 +200,33 @@ func (e *Engine) applyRoomCamera(rm *Room, spawn bool) {
 		e.rig.Snap()
 	}
 	c.owner = rm
-	c.version = rm.world.cam.version
+	c.version = rm.world.latest.version
 }
 
 // currentRoom returns room r as of its world's latest version: a reload (a
-// changed file, or new text from SetWorldData) changes the camera block and
-// the size of a room that stays spawned. The decode is cached per version.
+// changed file, or new text from SetWorldData) changes the camera block, the
+// size and the custom properties of a room that stays spawned. The decode is cached per version.
 // While the world is not Ready, or its new version does not decode (the
 // room's own reload reports that), it returns the last good one, at first
 // the room r spawned from.
 func (e *Engine) currentRoom(r *worldRoom) (*worldfile.Room, *worldfile.File) {
 	worlds := e.Stores().Worlds()
 	v := worlds.Version(r.ref.world)
-	if r.cam.room == nil {
-		r.cam = roomVersion{room: r.room, file: r.file}
+	if r.latest.room == nil {
+		r.latest = newRoomVersion(0, r.room, r.file)
 	}
-	if v == r.cam.version {
-		return r.cam.room, r.cam.file
+	if v == r.latest.version {
+		return r.latest.room, r.latest.file
 	}
 	w, st := worlds.Lookup(r.ref.world)
 	if st != asset.Ready {
-		return r.cam.room, r.cam.file
+		return r.latest.room, r.latest.file
 	}
-	r.cam.version = v // a text that does not decode is not tried again
+	r.latest.version = v // a text that does not decode is not tried again
 	if room, file, _, err := e.decodeRoom(r, w); err == nil {
-		r.cam.room, r.cam.file = room, file
+		r.latest = newRoomVersion(v, room, file)
 	}
-	return r.cam.room, r.cam.file
+	return r.latest.room, r.latest.file
 }
 
 // syncRoomCamera applies the owner's settings again when its world was
@@ -243,7 +243,7 @@ func (e *Engine) syncRoomCamera() {
 	// Apply only once the new version is decoded: while the world is not
 	// Ready the settings have not changed, and setting them every tick
 	// would be wasted work.
-	if e.currentRoom(r); r.cam.version != c.version {
+	if e.currentRoom(r); r.latest.version != c.version {
 		e.applyRoomCamera(c.owner, false)
 	}
 }

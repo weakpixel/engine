@@ -37,3 +37,6 @@ func (c color) text() string {
 	b := func(i int) int { return int(math.Round(c[i] * 255)) }
 	return fmt.Sprintf("#%02x%02x%02x%02x", b(0), b(1), b(2), b(3))
 }
+
+// worldColor is a Tiled color as a world writes it, "#rrggbbaa".
+func worldColor(c tiled.Color) string { return fmt.Sprintf("#%08x", uint32(c)) }

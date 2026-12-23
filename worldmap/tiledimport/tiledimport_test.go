@@ -133,6 +133,23 @@ func TestConvertInfinite(t *testing.T) {
 	}
 }
 
+func TestConvertProps(t *testing.T) {
+	props := `"properties":[{"name":"music","type":"file","value":"../audio/forest.ogg"},{"name":"chapter","type":"int","value":2},
+		{"name":"dark","type":"bool","value":true},{"name":"sky","type":"color","value":"#80ff0010"},{"name":"wind","type":"float","value":0.5}]`
+	layer := tileLayer("g", "1,0,0,0", `,"properties":[{"name":"shader","type":"string","value":"fog.kage"},{"name":"friction","type":"string","value":"low"}]`)
+	res, f, _ := convert(t, mapJSON(props+","+twoSets, layer))
+	if len(res.Warnings) != 0 {
+		t.Errorf("warnings = %q", res.Warnings)
+	}
+	want := worldfile.Props{{Name: "music", Value: "audio/forest.ogg"}, {Name: "chapter", Value: 2}, {Name: "dark", Value: true}, {Name: "sky", Value: "#ff001080"}, {Name: "wind", Value: 0.5}}
+	if !slices.Equal(f.Props, want) {
+		t.Errorf("map properties = %v, want %v", f.Props, want)
+	}
+	if want := (worldfile.Props{{Name: "friction", Value: "low"}}); !slices.Equal(f.Layers[0].Props, want) {
+		t.Errorf("layer properties = %v, want %v", f.Layers[0].Props, want)
+	}
+}
+
 func TestConvertWarnings(t *testing.T) {
 	embedded := `"tilesets":[{"firstgid":1,"name":"inside","tilewidth":16,"tileheight":16,"tilecount":2,"columns":0,"tiles":[{"id":0,"image":"a.png","imagewidth":16,"imageheight":16},{"id":1,"image":"b.png","imagewidth":16,"imageheight":16}]},{"firstgid":3,"source":"a.tsj"}]`
 	for _, c := range []struct {
@@ -143,8 +160,9 @@ func TestConvertWarnings(t *testing.T) {
 	}{
 		{"embedded tileset", embedded, tileLayer("g", "1,3,0,0", ""), `tileset "inside" is stored in the map`},
 		{"background", `"backgroundcolor":"#102030",` + twoSets, "", "background color"},
-		{"map properties", `"properties":[{"name":"music","type":"string","value":"x"}],` + twoSets, "", "custom properties are left out: music"},
-		{"layer properties", twoSets, tileLayer("g", "1,0,0,0", `,"properties":[{"name":"pass","type":"string","value":"x"}]`), `layer "g": custom properties are left out: pass`},
+		{"map properties", `"properties":[{"name":"music","type":"string","value":"x"},{"name":"door","type":"object","value":4}],` + twoSets, "", `the map: custom properties without a plain value are left out: "door"`},
+		{"layer properties", twoSets, tileLayer("g", "1,0,0,0", `,"properties":[{"name":"rule","type":"class","propertytype":"Rule","value":{"a":1}}]`), `layer "g": custom properties without a plain value are left out: "rule"`},
+		{"group properties", twoSets, `{"type":"group","name":"back","opacity":1,"visible":true,"layers":[],"properties":[{"name":"a","type":"int","value":1}]}`, `layer "back": custom properties are left out`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			res, _, _ := convert(t, mapJSON(c.extra, c.layer))

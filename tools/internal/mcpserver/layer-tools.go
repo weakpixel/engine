@@ -38,6 +38,9 @@ func (a worldLayerArgs) layerOf(cur worldfile.Layer) (worldfile.Layer, error) {
 			return cur, fmt.Errorf("fields: %q is not set here (rename_world_layer renames; a kind never changes)", k)
 		}
 	}
+	if _, ok := a.Fields["props"]; ok {
+		return cur, errors.New(`fields: "props" is not set here (set_world_property sets custom properties)`)
+	}
 	l, err := mergeLayer(cur, a.Fields)
 	if err != nil {
 		return cur, err

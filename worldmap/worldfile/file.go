@@ -33,7 +33,9 @@ type File struct {
 	DefaultRoom string `json:"defaultRoom"`
 	TileSize    Point  `json:"tileSize"`
 	// Camera is the camera block every room inherits; nil for none.
-	Camera   *Camera   `json:"camera,omitempty"`
+	Camera *Camera `json:"camera,omitempty"`
+	// Props are the world's custom properties, which every room inherits.
+	Props    Props     `json:"props,omitempty"`
 	Layers   []Layer   `json:"layers"`
 	Tilesets []Tileset `json:"tilesets"`
 	// Editor is data only editors read (world grid, default layer, snap
@@ -64,6 +66,8 @@ type Layer struct {
 	// Kind is one of [Kinds]. It never changes: delete and add instead.
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`
+	// Props are the layer's custom properties, the same in every room.
+	Props Props `json:"props,omitempty"`
 	// Effect is a layer group over the band, nil for none; any kind.
 	Effect *Effect `json:"effect,omitempty"`
 

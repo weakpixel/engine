@@ -62,6 +62,7 @@ func (f *File) check() error {
 		e.add("tileSize", "must be positive, got %dx%d", f.TileSize.X, f.TileSize.Y)
 	}
 	f.Camera.check(&e, "camera")
+	f.Props.check(&e, "props")
 	if len(f.Layers) > MaxLayers {
 		e.add("layers", "%d layers, at most %d", len(f.Layers), MaxLayers)
 	}
@@ -111,6 +112,7 @@ func checkEffect(e *errs, path string, fx *Effect) {
 
 // checkLayer validates one layer: its kind and the fields its kind allows.
 func (f *File) checkLayer(e *errs, path string, l *Layer) {
+	l.Props.check(e, path+".props")
 	if l.Effect != nil {
 		checkEffect(e, path+".effect", l.Effect)
 	}
@@ -178,6 +180,7 @@ func (f *File) checkRoom(r *Room) error {
 		e.add(path+".size", "must be positive, got %gx%g", r.Size.X, r.Size.Y)
 	}
 	r.Camera.check(&e, path+".camera")
+	r.Props.check(&e, path+".props")
 	for _, id := range slices.Sorted(maps.Keys(r.Layers)) {
 		c := r.Layers[id]
 		f.checkContent(&e, path+".layers["+id+"]", id, &c)

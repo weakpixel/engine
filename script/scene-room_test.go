@@ -163,6 +163,45 @@ func badPos() { room.TileAt("ground", 1) }
 	})
 }
 
+// TestRoomProps reads custom properties of the current room and of a Room.
+func TestRoomProps(t *testing.T) {
+	files := roomTestFiles()
+	files["w.world.json"] = strings.NewReplacer(
+		`"version":0,`, `"version":0,"props":{"music":"forest","chapter":2,"speed":1.5},`,
+		`{"id":"a",`, `{"id":"a","props":{"music":"cave","dark":true},`,
+		`{"id":"ground",`, `{"id":"ground","props":{"friction":0.8},`,
+	).Replace(files["w.world.json"])
+	te := newTestEngine(t, files)
+	m := te.load(t, `
+var r = nil
+func load() { r = room.Load("w.world.json", "a") }
+func current() { return room.Prop("music"), room.Prop("chapter"), room.Prop("dark"), room.Prop("nope") }
+func ofWorld() { return room.WorldProp("music"), room.WorldProp("speed"), room.WorldProp("dark") }
+func layer() { return room.LayerProp("ground", "friction"), room.LayerProp("ground", "nope"), room.LayerProp("nope", "friction") }
+func ofRoom() { return r.Prop("music"), r.WorldProp("music"), r.LayerProp("ground", "friction") }
+func unload() { room.Unload(r) }
+func badName() { room.LayerProp("ground", 1) }
+`)
+	check := func(fn, want string) {
+		t.Helper()
+		if res, err := te.call(t, m, fn); err != nil || format(res) != want {
+			t.Errorf("%s = %q, %v; want %q", fn, format(res), err, want)
+		}
+	}
+	check("current", "nil nil nil nil")
+	check("load", "")
+	gametest.StepUntil(t, te.e, 60, "the room spawns", func() bool { return te.e.ActiveRoom() != nil })
+	check("current", "cave 2 true nil")
+	check("ofWorld", "forest 1.5 nil")
+	check("layer", "0.8 nil nil")
+	check("ofRoom", "cave forest 0.8")
+	if _, err := te.call(t, m, "badName"); err == nil || !strings.Contains(err.Error(), "room.LayerProp: argument 2: want a property name (string)") {
+		t.Errorf("bad name: %v", err)
+	}
+	check("unload", "")
+	check("ofRoom", "nil nil nil")
+}
+
 // TestRoomPoppedWithScene: a room a scene's system loaded goes with the
 // scene, and its handle reads as unloaded.
 func TestRoomPoppedWithScene(t *testing.T) {

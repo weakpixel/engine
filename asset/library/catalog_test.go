@@ -78,6 +78,21 @@ func TestScanFindings(t *testing.T) {
 	}
 }
 
+// TestScanWorldProperties: an asset key in a custom property of a world is a
+// reference.
+func TestScanWorldProperties(t *testing.T) {
+	_, findings, err := Scan(fstest.MapFS{
+		"cave/cave.world.json": {Data: []byte(`{"props": {"music": "cave/drip.ogg"}, "rooms": [{"props": {"music": "cave/gone.ogg", "title": "The Cave"}}]}`)},
+		"cave/drip.ogg":        {Data: []byte("ogg")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 || !strings.Contains(findings[0].String(), `reference "cave/gone.ogg": no such file`) {
+		t.Errorf("findings = %v, want the missing file alone", findings)
+	}
+}
+
 // TestScanPackageRules checks the rules between packages: global/ uses only
 // boot/, boot/ uses nothing, a fence limits a package's uses, global/ is
 // required, and a cycle is a warning.

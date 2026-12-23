@@ -14,6 +14,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 - [The document](#the-document)
 - [Layers](#layers)
 - [Camera](#camera)
+- [Custom properties](#custom-properties)
 - [Room content](#room-content)
 - [Objects](#objects)
 - [Loading a room](#loading-a-room)
@@ -90,12 +91,13 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 | `defaultRoom` | The room `LoadRoom` loads for the room id `""`. Must name a room |
 | `tileSize` | The cell size of every tile layer of every room, in pixels |
 | `camera` | Optional. The [camera block](#camera) every room inherits |
+| `props` | Optional. The world's [custom properties](#custom-properties) |
 | `layers` | The world's layers, back to front, each of one kind; every room uses exactly these ([layers](#layers)). At most 100 |
 | `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` or `.tsx` tileset ([tiled.md](tiled.md#tilesets)). A tileset's own tile size describes the artwork and may differ from `tileSize`, as in Tiled |
 | `editor` | Data only editors read: the world grid, the default layer of new objects and per-layer snap grids. The runtime ignores it |
 | `rooms` | Every room of the world. A room is never a file of its own |
 
-A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
+A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, optional [`props`](#custom-properties), its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
 
 A tileset file that is missing or cannot be loaded does not fail the world or its rooms: the cells of that tileset draw as placeholder tiles, the other cells draw as usual, and the tileset's own load error is reported once ([missing tilesets and images](tilemaps.md#missing-tilesets-and-images)). `World.Tilesets[i]` is then a failed handle (`TilesetStore.Err` says why). The same holds for an image of an image layer and an effect shader.
 
@@ -111,7 +113,7 @@ Asset keys in the document (tileset sources, images, shaders, prefabs, component
 | `image` | One picture | `image` (the default picture, a sprite key), `repeatX`, `repeatY`, and the draw options |
 | `objects` | Game Objects whose `layer` names it | `ySort` |
 
-The draw options are `offset`, `opacity`, `tint`, `parallax`, `shader` and `shaderParams`, as in [tilemaps.md](tilemaps.md#the-map-value); they apply in every room. A field of another kind is an error, and so is a layer without a kind.
+The draw options are `offset`, `opacity`, `tint`, `parallax`, `shader` and `shaderParams`, as in [tilemaps.md](tilemaps.md#the-map-value); they apply in every room. A field of another kind is an error, and so is a layer without a kind. A layer of any kind can carry [`props`](#custom-properties).
 
 **Visibility.** `visible` (any kind, default `true`) says whether the layer is drawn when a room loads. A hidden layer still spawns its tiles, image and objects (collision, queries and scripts see them); only drawing is off, for the whole band. Game code turns a layer on or off at run time:
 
@@ -172,7 +174,7 @@ Every field of these objects is optional, and a value of 0 means the engine's de
 - The rig gets the resolved settings (`Rig.SetSettings`) and the room's rectangle (`position` plus `size`) as `Rig.Bounds`, and snaps.
 - When the last room unloads, the game's own settings come back. The bounds stay.
 - When another room spawns while the first is loaded (the director loads the next room before it unloads the old one), the newest room's settings apply, and unloading the room that applied them hands the rig to another loaded room, if there is one.
-- A reload of the world (a changed file, or new text from `SetWorldData`) applies the settings again without a snap, so `blend` eases the change. Bounds the game set after the spawn stay. Everything that reads a spawned room's camera block or size later (`RoomCamera`, `ApplyRoomCamera`, `SetCameraBase`, an unload handing the rig to another room) uses the world's latest version, not the text the room spawned from.
+- A reload of the world (a changed file, or new text from `SetWorldData`) applies the settings again without a snap, so `blend` eases the change. Bounds the game set after the spawn stay. Everything that reads a spawned room's camera block or size later (`Room.Camera`, `ApplyRoomCamera`, `SetCameraBase`, an unload handing the rig to another room) uses the world's latest version, not the text the room spawned from.
 - Code has the last word: the director's `OnEnter` runs after the settings are applied, and what it sets stays until the next room or reload.
 
 **Control from code.**
@@ -192,6 +194,46 @@ Every field of these objects is optional, and a value of 0 means the engine's de
 A game that sets settings in the middle of a room (`Rig.SetSettings`, or a field of the rig) keeps them until the next room or reload.
 
 **Validation.** An unknown mode, axes or zoom mode, a `zoom` without a `mode`, a `fixed` zoom without a positive `value`, and a negative `blend`, `teleport`, stage time, distance, frequency, damping, speed or size are errors named by path, for example `rooms[loft].camera.zoom.value`.
+
+## Custom properties
+
+A world, each of its layers and each of its rooms can carry `props`: values of your own that the engine passes to the game and gives no meaning.
+
+```json
+{
+  "props": { "chapter": 2, "music": "audio/forest.ogg" },
+  "layers": [
+    { "id": "ground", "kind": "tiles", "tilesets": ["terrain"], "props": { "friction": 0.8 } }
+  ],
+  "rooms": [
+    { "id": "cave", "props": { "music": "audio/cave.ogg", "dark": true } }
+  ]
+}
+```
+
+A value is a string, a number or a bool. A color is a string like `"#ff8800"`. `null`, a list, an object, an empty name and a name used twice are errors.
+
+```go
+music, ok := r.Props().String("music")               // r is a *game.Room
+chapter, ok := r.WorldProps().Int("chapter")
+friction, ok := r.LayerProps("ground").Float("friction")
+```
+
+| API | Returns |
+| --- | --- |
+| `Room.Props()` | The room's properties: the world's with the room's own over them |
+| `Room.WorldProps()` | The world's alone |
+| `Room.LayerProps(id)` | A layer's. They are the same in every room; empty for an unknown layer |
+
+All three are empty until the room has spawned. They return `worldfile.Props`, a list in file order with the getters `String`, `Int`, `Float`, `Bool`, `Color` and `Get`. A getter's `ok` is false when the property is missing or has another type. `Int` accepts a number without a fraction, `Float` any number, `Color` a string `#rrggbb` or `#rrggbbaa`. Reading allocates nothing.
+
+Scripts call `room.Prop(name)`, `room.WorldProp(name)` and `room.LayerProp(layer, name)` for the current room, and get `nil` for a missing property ([scripting](scripting.md)).
+
+- **Rooms inherit, name by name.** In the example the cave has its own `music` and the world's `chapter`. A room can replace a property but not remove one.
+- **Read-only while the game runs.** State that changes, such as an opened door, belongs in components or resources. A reload of the world brings its new values to the rooms that are loaded.
+- **A property loads nothing.** An asset file in a property is its key, relative to the asset root; the game loads it. The asset library finds the key, so it is packed with the world.
+
+Properties of a single tile are in its tileset ([tile properties](tiled.md#tile-properties)).
 
 ## Room content
 
@@ -302,12 +344,13 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `CreateLayer(doc, layer, index)` | Insert a layer at `index` (0 is the back), with its kind and the fields that are set. The id must be new and not empty, the fields must fit the kind (a tile layer lists at least one tileset), and a world has at most 100 layers. The layer is empty in every room |
 | `RenameLayer(doc, id, newID)` | Rename a layer and rewrite every reference: the `layer` of objects and the room `layers` keys in every room, `editor.defaultLayer` and the key of `editor.layerGrids` |
 | `MoveLayer(doc, id, index)` | Move a layer to `index`; the layers between shift one band, rooms are not touched |
-| `SetLayer(doc, layer)` | Set every field of `layer.ID` but its id and kind (a kind never changes: delete the layer and create another). Only changed fields are written, and a zero value removes one. A tile layer may gain tilesets and reorder them; when the first tileset changes, every room's cells are rewritten so each keeps its tile. Removing a tileset that a room's cells use is refused, and the error names the rooms |
+| `SetLayer(doc, layer)` | Set every field of `layer.ID` but its id, kind and `props` (a kind never changes: delete the layer and create another). Only changed fields are written, and a zero value removes one. A tile layer may gain tilesets and reorder them; when the first tileset changes, every room's cells are rewritten so each keeps its tile. Removing a tileset that a room's cells use is refused, and the error names the rooms |
 | `DeleteLayer(doc, id)` | Delete a layer and its content (below); returns what it removed |
 | `SetObjectLayer(doc, room, id, layer)` | Put an object on an `objects` layer; `""` removes its layer |
 | `MoveRoom`, `CreateRoom`, `ResizeRoom` | Write a room's position, add an empty room, set a room's rectangle with the `LayerShift`s and `ObjectEdit`s that keep its content in place |
 | `SetTiles`, `ResizeTileLayer` | Write painted cells of a room's entry for a tile layer, or replace its `cellOrigin`, size and `tiles`; the first stroke creates the entry. A cell's `Set` must be one of the layer's tilesets |
 | `SetWorldCamera(doc, camera)`, `SetRoomCamera(doc, room, camera)` | Replace the world's or a room's whole [camera block](#camera); `nil`, or a block that sets nothing, removes it. An invalid block is an error and changes nothing |
+| `SetProp(doc, target, name, value)`, `RenameProp(doc, target, name, to)` | Set, remove (`nil`) or rename a [custom property](#custom-properties) of a `PropTarget`: `{Room: id}`, `{Layer: id}` or, empty, the world. A property keeps its place |
 | `SetRoomImage(doc, room, layer, image)` | Set a room's picture of an image layer; `""` removes it, so the layer's default shows |
 | `ClearRoomLayer(doc, room, layer)` | Remove a room's cells or picture of a tile or image layer |
 | `SetObjectComponent`, `SetObjectField`, `AddObject` | Write one component (an override `{}` drops its entry), an asset field, or append an object record |

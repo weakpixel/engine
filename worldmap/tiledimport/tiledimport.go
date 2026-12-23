@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"image"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -215,14 +216,14 @@ func (c *converter) walk(tree []tiled.Layer, in inherited) {
 			visible:  in.visible && src.Visible,
 		}
 		l := Layer{Layer: src, Path: eff.path, Parent: in.parent, Offset: eff.offset}
-		if len(src.Props) > 0 {
-			c.warnProps(src, eff.path)
-		}
 		switch src.Kind {
 		case tiled.TileLayer:
 			l.WorldLayer = c.addTiles(src, eff)
 		case tiled.ImageLayer:
 			l.WorldLayer = c.addImage(src, eff)
+		}
+		if l.WorldLayer == "" && len(src.Props) > 0 {
+			c.warnf("layer %q: custom properties are left out: no world layer stands for it", eff.path)
 		}
 		c.res.Layers = append(c.res.Layers, l)
 		eff.parent = len(c.res.Layers) - 1
@@ -231,17 +232,44 @@ func (c *converter) walk(tree []tiled.Layer, in inherited) {
 	}
 }
 
-// warnProps names the custom properties of a layer that no world layer has.
-func (c *converter) warnProps(l *tiled.Layer, p string) {
-	var names []string
-	for _, prop := range l.Props {
-		if prop.Name != PropShader && prop.Name != PropShaderParams {
-			names = append(names, prop.Name)
+// props converts the custom properties of what (a layer or the map). A world
+// holds plain values: object references and classes are left out with a
+// warning. Colors take the world's format and files become asset keys.
+func (c *converter) props(src tiled.Properties, what string) worldfile.Props {
+	var out worldfile.Props
+	var left []string
+	for _, p := range src {
+		var value any
+		switch v := p.Value.(type) {
+		case string:
+			value = v
+			if p.Type == "file" && v != "" {
+				value = c.assetKey(v)
+			}
+		case tiled.Color:
+			value = worldColor(v)
+		case int, float64, bool:
+			value = v
 		}
+		if value == nil || p.Name == "" || p.Type == "object" {
+			left = append(left, strconv.Quote(p.Name))
+			continue
+		}
+		out = append(out, worldfile.Prop{Name: p.Name, Value: value})
 	}
-	if len(names) > 0 {
-		c.warnf("layer %q: custom properties are left out: %s", p, strings.Join(names, ", "))
+	if len(left) > 0 {
+		c.warnf("%s: custom properties without a plain value are left out: %s", what, strings.Join(left, ", "))
 	}
+	return out
+}
+
+// layerProps are the custom properties of a layer without those that name
+// its shader.
+func (c *converter) layerProps(l *tiled.Layer, p string) worldfile.Props {
+	own := slices.DeleteFunc(slices.Clone(l.Props), func(p tiled.Property) bool {
+		return p.Name == PropShader || p.Name == PropShaderParams
+	})
+	return c.props(own, fmt.Sprintf("layer %q", p))
 }
 
 // warnMap names what the map itself sets and a world does not have.
@@ -251,13 +279,6 @@ func (c *converter) warnMap() {
 	}
 	if c.m.Background != 0 {
 		c.warnf("background color %s is left out", c.m.Background)
-	}
-	if len(c.m.Props) > 0 {
-		names := make([]string, len(c.m.Props))
-		for i, p := range c.m.Props {
-			names[i] = p.Name
-		}
-		c.warnf("the map's custom properties are left out: %s", strings.Join(names, ", "))
 	}
 }
 
@@ -269,7 +290,7 @@ func (c *converter) addLayer(src *tiled.Layer, eff inherited, kind string) *worl
 	for i := range c.layers {
 		taken[c.layers[i].ID] = true
 	}
-	l := worldfile.Layer{ID: unique(src.Name, "layer", taken), Kind: kind, Offset: c.offset(eff), Tint: eff.tint.text()}
+	l := worldfile.Layer{ID: unique(src.Name, "layer", taken), Kind: kind, Props: c.layerProps(src, eff.path), Offset: c.offset(eff), Tint: eff.tint.text()}
 	if eff.opacity != 1 {
 		l.Opacity = &eff.opacity
 	}
@@ -443,12 +464,14 @@ func (c *converter) text() ([]byte, error) {
 		Name        string              `json:"name,omitempty"`
 		DefaultRoom string              `json:"defaultRoom"`
 		TileSize    worldfile.Point     `json:"tileSize"`
+		Props       worldfile.Props     `json:"props,omitempty"`
 		Layers      []worldfile.Layer   `json:"layers"`
 		Tilesets    []worldfile.Tileset `json:"tilesets"`
 		Rooms       []worldfile.Room    `json:"rooms"`
 	}{
 		Format: worldfile.Format, Version: worldfile.Version, Name: name, DefaultRoom: RoomID,
 		TileSize: worldfile.Point{X: c.m.TileWidth, Y: c.m.TileHeight},
+		Props:    c.props(c.m.Props, "the map"),
 		Layers:   c.layers, Tilesets: c.sets,
 		Rooms: []worldfile.Room{{
 			ID: RoomID, Position: c.res.Position, Size: c.res.Size, Layers: c.content, Objects: []worldfile.Object{},

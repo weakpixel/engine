@@ -191,6 +191,46 @@ func TestWorldLayerTools(t *testing.T) {
 	}
 }
 
+// TestWorldPropertyTool: set_world_property edits the world's, a room's and a
+// layer's properties.
+func TestWorldPropertyTool(t *testing.T) {
+	_, read, call, fail := worldServer(t)
+	const path = `"path":"w/w.world.json"`
+	original := read()
+	call("set_world_property", `{`+path+`,"name":"music","value":"forest.ogg"}`)
+	call("set_world_property", `{`+path+`,"room":"hall","name":"dark","value":true}`)
+	call("set_world_property", `{`+path+`,"room":"hall","name":"dark","newName":"night"}`)
+	call("set_world_property", `{`+path+`,"layer":"back","name":"wind","value":2.0}`)
+	f, err := worldfile.Decode([]byte(read()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hall, err := f.Room("hall")
+	if err != nil {
+		t.Fatal(err)
+	}
+	music, _ := f.Props.String("music")
+	night, _ := hall.Props.Bool("night")
+	wind, _ := f.Layers[0].Props.Get("wind")
+	if music != "forest.ogg" || !night || len(hall.Props) != 1 || wind != 2.0 {
+		t.Errorf("props %v %v %v", f.Props, hall.Props, f.Layers[0].Props)
+	}
+	before := read()
+	mustContain(t, fail("set_world_property", `{`+path+`,"name":"x"}`), "value")
+	mustContain(t, fail("set_world_property", `{`+path+`,"name":"x","value":[1]}`), "want a string, a number or a bool")
+	mustContain(t, fail("set_world_property", `{`+path+`,"room":"nope","name":"x","value":1}`), "no room")
+	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"back","fields":{"props":{"a":1}}}`), "set_world_property")
+	if read() != before {
+		t.Error("a refused edit changed the file")
+	}
+	call("set_world_property", `{`+path+`,"name":"music","value":null}`)
+	call("set_world_property", `{`+path+`,"room":"hall","name":"night","value":null}`)
+	call("set_world_property", `{`+path+`,"layer":"back","name":"wind","value":null}`)
+	if read() != original {
+		t.Errorf("removing the properties left %s", read())
+	}
+}
+
 // TestWorldRoomTools: the room, room content, tileset and editor tools write
 // through worldedit, and a refused request writes nothing.
 func TestWorldRoomTools(t *testing.T) {

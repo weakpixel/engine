@@ -74,15 +74,15 @@ func MoveLayer(doc []byte, id string, index int) ([]byte, error) {
 }
 
 // layerKeys are the members of a layer that [SetLayer] writes, in the order
-// of [worldfile.Layer]: every one but "id" and "kind".
+// of [worldfile.Layer]: every one but "id", "kind" and "props" (see [SetProp]).
 var layerKeys = []string{
 	"name", "effect", "ySort", "offset", "opacity", "parallax", "visible", "tint", "shader", "shaderParams",
 	"tilesets", "collisionLayer", "dataOnly", "image", "repeatX", "repeatY",
 }
 
-// SetLayer sets every field of the layer l.ID to those of l but its id and
-// its kind (see [RenameLayer]; a kind never changes, delete the layer and
-// create another). Only the fields that change are written; a field at its
+// SetLayer sets every field of the layer l.ID to those of l but its id, its
+// custom properties and its kind (see [RenameLayer] and [SetProp]; a kind
+// never changes, delete the layer and create another). Only the fields that change are written; a field at its
 // zero value (or nil) is removed. The fields must fit the kind.
 //
 // A tile layer's Tilesets may gain tilesets and be reordered. A tileset

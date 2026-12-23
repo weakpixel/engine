@@ -89,7 +89,12 @@ func set(doc []byte, v any, path ...any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return jsonedit.Set(doc, b, path...)
+	return setText(doc, b, path...)
+}
+
+// setText puts the JSON text at path.
+func setText(doc, text []byte, path ...any) ([]byte, error) {
+	return jsonedit.Set(doc, text, path...)
 }
 
 // exists reports whether the document has a value at path.

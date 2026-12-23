@@ -87,7 +87,7 @@ What a world cannot hold is listed as a warning:
 | Layers with the same name | the later ones get a number |
 | Object layers | outlined and named; they are no Game Objects |
 | An embedded image collection | its cells are empty; export the tileset from Tiled |
-| Custom properties of the map and its layers | left out, except `shader` and `shaderParams` of a layer |
+| Custom properties of the map and its tile and image layers | become [`props`](worlds.md#custom-properties); `shader` and `shaderParams` of a layer set its shader. Object references and class values are left out, and so are properties of groups and object layers |
 | A background color, a render order other than right-down | left out |
 
 A map is read in JSON only (a `*.tmx` is not). These are errors: an orientation other than `orthogonal`, layer data compressed with zstd, an embedded single-image tileset (Tiled: Tileset > Export Tileset As) and object templates.

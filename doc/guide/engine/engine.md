@@ -138,6 +138,7 @@ The room's tile layers and Game Objects spawn in the `assets` stage of the tick 
 | `Objects()` | the spawned Game Objects, in document order |
 | `Map()` | the tile map: its handle, position and layer entities |
 | `TileAt(layer, pos)` | the tile at a world position, for its [custom properties](tiled.md#tile-properties) |
+| `Props()`, `WorldProps()`, `LayerProps(id)` | the [custom properties](worlds.md#custom-properties) of the room, its world and a layer |
 
 `UnloadRoom(r)` deletes the surviving entities and releases the room's assets. `Rooms()` returns the loaded rooms in load order, as a copy, and `ActiveRoom()` the one the camera follows.
 

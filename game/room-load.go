@@ -62,10 +62,10 @@ type worldRoom struct {
 	// world text of SetWorldData, not from the World asset, and spawns
 	// only once its map was built from that text.
 	data bool
-	// cam is the room and world as of the world's latest version, for the
-	// camera (see Engine.currentRoom): room and file stay the ones the
-	// room spawned from.
-	cam roomVersion
+	// latest is the room and world as of the world's latest version, for the
+	// camera and the custom properties (see Engine.currentRoom): room and
+	// file stay the ones the room spawned from.
+	latest roomVersion
 }
 
 // roomVersion is a room decoded from one version of its world.
@@ -73,6 +73,14 @@ type roomVersion struct {
 	version uint32
 	room    *worldfile.Room
 	file    *worldfile.File
+	// props are the world's custom properties with the room's over them.
+	props worldfile.Props
+}
+
+// newRoomVersion merges the properties once, so reading them does not
+// allocate.
+func newRoomVersion(version uint32, room *worldfile.Room, file *worldfile.File) roomVersion {
+	return roomVersion{version: version, room: room, file: file, props: file.Props.Merge(room.Props)}
 }
 
 // installedWorld is the world whose layers are in Engine.Layers and
