@@ -106,11 +106,10 @@ func (e *Engine) buildSchedule() {
 	s.AddRunner(extract.NewAssetSystem(w))
 	s.Add(func(ctx *system.Context) {
 		e.updateLibrary()
-		e.spawnPendingMaps()
+		e.spawnPendingRooms()
 		e.syncRoomCamera()
-		e.spawnPendingDocs()
 		// Children of objects spawned by a document (here, or by a
-		// LoadLevel call since the last tick) are placed before the
+		// LoadDocument call since the last tick) are placed before the
 		// snapshot and the game systems see them. Not gated by a Tool.
 		if e.hierarchyDirty {
 			e.hierarchyDirty = false

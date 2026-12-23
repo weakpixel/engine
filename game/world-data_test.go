@@ -10,7 +10,7 @@ import (
 	"github.com/weakpixel/engine/tilemap"
 )
 
-func mustLoadRoomData(t *testing.T, e *Engine, room, text string, opts tilemap.SpawnOptions) *Level {
+func mustLoadRoomData(t *testing.T, e *Engine, room, text string, opts tilemap.SpawnOptions) *Room {
 	t.Helper()
 	l, err := e.LoadRoomData("w.world.json", room, []byte(text), opts)
 	if err != nil {
@@ -24,16 +24,16 @@ func mustLoadRoomData(t *testing.T, e *Engine, room, text string, opts tilemap.S
 }
 
 // TestLoadRoomData: the room comes from the given text, not from the file,
-// and NoDocuments spawns its map alone.
+// and NoObjects spawns its map alone.
 func TestLoadRoomData(t *testing.T) {
 	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
 	text := strings.Replace(roomWorld(roomObjects), `"position":{"x":-64,"y":32}`, `"position":{"x":-80,"y":40}`, 1)
-	l := mustLoadRoomData(t, e, "start", text, tilemap.SpawnOptions{NoDocuments: true})
-	if l.Maps()[0].Pos != (gfx.Vec2{X: -80, Y: 40}) {
-		t.Errorf("map at %v, want the text's position", l.Maps()[0].Pos)
+	l := mustLoadRoomData(t, e, "start", text, tilemap.SpawnOptions{NoObjects: true})
+	if l.Map().Pos != (gfx.Vec2{X: -80, Y: 40}) {
+		t.Errorf("map at %v, want the text's position", l.Map().Pos)
 	}
 	if len(l.Objects()) != 0 {
-		t.Errorf("%d objects spawned with NoDocuments", len(l.Objects()))
+		t.Errorf("%d objects spawned with NoObjects", len(l.Objects()))
 	}
 	l2 := mustLoadRoomData(t, e, "loft", text, tilemap.SpawnOptions{})
 	if len(l2.Objects()) != 1 {
@@ -46,9 +46,9 @@ func TestLoadRoomData(t *testing.T) {
 func TestSetWorldDataReloads(t *testing.T) {
 	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
 	text := roomWorld(roomObjects)
-	l := mustLoadRoomData(t, e, "start", text, tilemap.SpawnOptions{NoDocuments: true})
+	l := mustLoadRoomData(t, e, "start", text, tilemap.SpawnOptions{NoObjects: true})
 	maps := e.Stores().Maps()
-	h := l.Maps()[0].Map
+	h := l.Map().Handle
 	for range 3 { // the first SetWorldData may still reload what it started
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
@@ -66,7 +66,7 @@ func TestSetWorldDataReloads(t *testing.T) {
 	}
 	e.SetWorldData("w.world.json", []byte(strings.Replace(text, `"tiles":[0,1]`, `"tiles":[1,1]`, 1)))
 	tickUntil(t, e, func() bool { return maps.Get(h).Layers[0].Cells[0].Tile() == 2 }, func() {})
-	en := l.Maps()[0].Layers[0]
+	en := l.Map().Layers[0]
 	if !e.World().IsAlive(en) || ecs.GetComp[tilemap.TileLayer](e.World(), en).Map != h {
 		t.Error("the reload respawned the layer")
 	}
@@ -76,18 +76,18 @@ func TestSetWorldDataReloads(t *testing.T) {
 // map is the old one waits for the map built from the new text.
 func TestLoadRoomDataWaitsForItsMap(t *testing.T) {
 	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
-	old := mustLoadRoomData(t, e, "start", roomWorld(roomObjects), tilemap.SpawnOptions{NoDocuments: true})
+	old := mustLoadRoomData(t, e, "start", roomWorld(roomObjects), tilemap.SpawnOptions{NoObjects: true})
 	text := strings.Replace(roomWorld(roomObjects), `{"id":"ground",`, `{"id":"sky","kind":"tiles","tilesets":["t"]},{"id":"ground",`, 1)
-	e.UnloadLevel(old)
-	l := mustLoadRoomData(t, e, "start", text, tilemap.SpawnOptions{NoDocuments: true})
-	if n := len(l.Maps()[0].Layers); n != 2 {
+	e.UnloadRoom(old)
+	l := mustLoadRoomData(t, e, "start", text, tilemap.SpawnOptions{NoObjects: true})
+	if n := len(l.Map().Layers); n != 2 {
 		t.Fatalf("%d layers spawned, want sky and ground", n)
 	}
 }
 
 func TestSetWorldDataPanics(t *testing.T) {
 	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
-	mustPanic(t, "game: SetWorldData \"w.tmj\": want a .world.json world", func() { e.SetWorldData("w.tmj", nil) })
+	mustPanic(t, "game: SetWorldData \"w.json\": want a .world.json world", func() { e.SetWorldData("w.json", nil) })
 	bare := New(Config{NoAudio: true})
 	defer bare.Close()
 	mustPanic(t, "Config.FS is nil", func() { bare.SetWorldData("w.world.json", nil) })

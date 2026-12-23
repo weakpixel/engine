@@ -18,7 +18,7 @@ const (
 	TiledMap                      // a Tiled map in JSON
 	TiledMapXML                   // a Tiled map in XML (TMX), which the engine does not read
 	TiledTileset                  // a Tiled tileset, JSON or XML
-	TiledWorld                    // a Tiled world
+	TiledWorld                    // a Tiled world, which the engine does not read
 	Aseprite                      // an Aseprite JSON export
 	TexturePacker                 // a TexturePacker JSON atlas
 	TextureAtlasXML               // a Starling/ShoeBox TextureAtlas in XML

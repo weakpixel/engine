@@ -11,9 +11,9 @@ import (
 
 // holdTravelerAssets makes a new director scope the owner of every asset
 // the travelers' components use, then releases the previous one. A
-// traveler placed by a room's level resolved its art into that level's
+// traveler placed by a room resolved its art into that room's
 // scope, so without this its sprite, clip or effect would unload with the
-// room it leaves. It runs once per swap, before the old levels unload.
+// room it leaves. It runs once per swap, before the old room unloads.
 func (r *Rooms) holdTravelerAssets(travelers []ecs.Entity) {
 	srv := r.e.Assets()
 	sc := srv.NewScope("room/travelers")

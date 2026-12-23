@@ -15,27 +15,26 @@ type Kind string
 
 // The kinds. [Kind.Suffixes] has the names of each.
 const (
-	KindUnknown    Kind = ""            // no kind by name; a plain *.json or *.xml may have one by content
-	KindLevel      Kind = "level"       // a GOD level document
-	KindPrefab     Kind = "prefab"      // a GOD prefab document
-	KindWorld      Kind = "world"       // a native world
-	KindEffect     Kind = "effect"      // a particle effect
-	KindSheet      Kind = "sheet"       // a grid sprite sheet
-	KindAtlas      Kind = "atlas"       // a texture atlas with named frames
-	KindAnim       Kind = "anim"        // an animation definition
-	KindAseprite   Kind = "aseprite"    // an Aseprite export
-	KindMap        Kind = "map"         // a Tiled map
-	KindTileset    Kind = "tileset"     // a Tiled tileset
-	KindTiledWorld Kind = "tiled-world" // a Tiled world
-	KindTexture    Kind = "texture"     // an image
-	KindFont       Kind = "font"        // a TrueType or OpenType font
-	KindShader     Kind = "shader"      // a Kage shader
-	KindAudio      Kind = "audio"       // a sound or music file
-	KindVoice      Kind = "voice"       // a voice of package speech
-	KindLanguage   Kind = "language"    // a language of package speech
-	KindDialogue   Kind = "dialogue"    // a dialogue of package speech
-	KindBindings   Kind = "bindings"    // input bindings
-	KindScript     Kind = "script"      // a goscript file
+	KindUnknown  Kind = ""         // no kind by name; a plain *.json or *.xml may have one by content
+	KindLevel    Kind = "level"    // a GOD level document
+	KindPrefab   Kind = "prefab"   // a GOD prefab document
+	KindWorld    Kind = "world"    // a native world
+	KindEffect   Kind = "effect"   // a particle effect
+	KindSheet    Kind = "sheet"    // a grid sprite sheet
+	KindAtlas    Kind = "atlas"    // a texture atlas with named frames
+	KindAnim     Kind = "anim"     // an animation definition
+	KindAseprite Kind = "aseprite" // an Aseprite export
+	KindMap      Kind = "map"      // a Tiled map
+	KindTileset  Kind = "tileset"  // a Tiled tileset
+	KindTexture  Kind = "texture"  // an image
+	KindFont     Kind = "font"     // a TrueType or OpenType font
+	KindShader   Kind = "shader"   // a Kage shader
+	KindAudio    Kind = "audio"    // a sound or music file
+	KindVoice    Kind = "voice"    // a voice of package speech
+	KindLanguage Kind = "language" // a language of package speech
+	KindDialogue Kind = "dialogue" // a dialogue of package speech
+	KindBindings Kind = "bindings" // input bindings
+	KindScript   Kind = "script"   // a goscript file
 )
 
 // kinds is the one list of the asset files the engine reads: the asset
@@ -57,7 +56,6 @@ var kinds = []struct {
 	{KindAseprite, []string{".aseprite.json", ".ase.json"}},
 	{KindMap, []string{".tmj"}},
 	{KindTileset, []string{".tsj", ".tsx"}},
-	{KindTiledWorld, []string{".world"}},
 	{KindTexture, []string{".png", ".jpg", ".jpeg"}},
 	{KindFont, []string{".ttf", ".otf"}},
 	{KindShader, []string{".kage"}},
@@ -108,14 +106,23 @@ func KindOf(name string) Kind {
 // ErrTiledXMLMap is the error of [KindOfFile] for a Tiled map in XML.
 var ErrTiledXMLMap = errors.New("a Tiled XML map (TMX), which the engine does not read: save it as *.tmj")
 
+// ErrTiledWorld is the error of [KindOfFile] for a Tiled world.
+var ErrTiledWorld = errors.New("a Tiled world, which the engine does not read: use a native world (*.world.json)")
+
+// TiledWorldSuffix is the name suffix of a Tiled world, a file of no kind.
+const TiledWorldSuffix = ".world"
+
 // KindOfFile returns the kind of the file name in fsys. The name decides,
 // without opening the file, unless it has no kind and is a plain *.json or
 // *.xml ([Sniffs]): then the content is read, up to [MaxSize], and a Tiled
-// map, tileset or world, an Aseprite export or a TexturePacker or
+// map or tileset, an Aseprite export or a TexturePacker or
 // TextureAtlas XML atlas gives its kind. It returns [KindUnknown] and no
-// error for a file of no kind, [ErrTiledXMLMap] (wrapped) for a Tiled XML
-// map, and the read error of a file that cannot be read.
+// error for a file of no kind, [ErrTiledXMLMap] or [ErrTiledWorld] (wrapped)
+// for the two, and the read error of a file that cannot be read.
 func KindOfFile(fsys fs.FS, name string) (Kind, error) {
+	if HasSuffix(name, TiledWorldSuffix) {
+		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrTiledWorld)
+	}
 	if k := KindOf(name); k != KindUnknown || !Sniffs(name) {
 		return k, nil
 	}
@@ -129,7 +136,7 @@ func KindOfFile(fsys fs.FS, name string) (Kind, error) {
 	case TiledTileset:
 		return KindTileset, nil
 	case TiledWorld:
-		return KindTiledWorld, nil
+		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrTiledWorld)
 	case Aseprite:
 		return KindAseprite, nil
 	case TexturePacker, TextureAtlasXML:

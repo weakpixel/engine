@@ -13,9 +13,7 @@ func TestTilesetByContent(t *testing.T) {
 		"tiles/t.json": textFile(`{"type":"tileset","name":"t","tilewidth":8,"tileheight":8,"tilecount":4,"columns":2,
 			"image":"t.png","imagewidth":16,"imageheight":16}`),
 		"tiles/t.png": pngFile(t, 16, 16),
-		"m.tmj": textFile(`{"orientation":"orthogonal","width":1,"height":1,"tilewidth":8,"tileheight":8,
-			"tilesets":[{"firstgid":1,"source":"tiles/t.json"}],
-			"layers":[{"type":"tilelayer","name":"l","width":1,"height":1,"data":[2],"opacity":1,"visible":true}]}`),
+		mWorld:        textFile(oneRoom(1, 1, 8, []string{"tiles/t.json"}, tilesLayer("l", "t", ""), roomTiles("l", 1, 1, "1"))),
 	})
 	h, err := LoadTilesetSync(srv.Global(), "tiles/t.json")
 	if err != nil {
@@ -24,7 +22,7 @@ func TestTilesetByContent(t *testing.T) {
 	if ts := TilesetStoreOf(srv).Get(h); len(ts.Tiles) != 4 {
 		t.Errorf("tiles = %d, want 4", len(ts.Tiles))
 	}
-	mh, err := LoadMapSync(srv.Global(), "m.tmj")
+	mh, err := LoadMapSync(srv.Global(), mRoom)
 	if err != nil {
 		t.Fatal(err)
 	}

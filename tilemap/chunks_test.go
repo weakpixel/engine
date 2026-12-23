@@ -11,14 +11,14 @@ import (
 	"github.com/weakpixel/engine/render"
 )
 
-// gridEnv is an env with "grid.tmj", an n x n map of 16 px tiles with the
+// gridEnv is an env with "grid.world.json", an n x n map of 16 px tiles with the
 // given number of full layers (see largeMap), so a chunk is 256 px.
 func gridEnv(t testing.TB, n, layers int, screen image.Point, zoom float32) *xenv {
 	t.Helper()
 	files := tilesetFiles(t)
 	files["t16.tsj"] = textFile(`{"name":"t16","image":"t16.png","tilewidth":16,"tileheight":16,"columns":4,"tilecount":16}`)
 	files["t16.png"] = pngFile(t, 64, 64)
-	files["grid.tmj"] = textFile(largeMap(n, layers))
+	files["grid.world.json"] = textFile(largeMap(n, layers))
 	return newXEnvFS(t, files, screen, zoom)
 }
 
@@ -38,7 +38,7 @@ func (e *xenv) count() (canvases, sprites int) {
 func TestChunkedQueuesCanvases(t *testing.T) {
 	// 40x40 cells: chunks of 16 cells, the last ones 8 cells wide/high.
 	e := gridEnv(t, 40, 2, image.Pt(64, 64), 1)
-	es := e.spawn("grid.tmj", SpawnOptions{Chunked: true, BaseLayer: 3})
+	es := e.spawn("grid.world.json#r", SpawnOptions{Chunked: true, BaseLayer: 3})
 	ecs.GetComp[TileLayer](e.w, es[1]).Tint = gfx.RGBA(255, 0, 0, 128)
 	// The view [224, 288) holds cells 14..17 of both axes: chunks 0 and 1.
 	e.look(gfx.Vec2{X: 256, Y: 256})
@@ -49,7 +49,7 @@ func TestChunkedQueuesCanvases(t *testing.T) {
 	if len(items) != 8 {
 		t.Fatalf("queued %d items, want 2 layers x 4 chunks", len(items))
 	}
-	// Render order right-down: per layer, chunk rows top to bottom.
+	// Per layer, chunk rows top to bottom.
 	tops := []gfx.Vec2{{X: 0, Y: 0}, {X: 256, Y: 0}, {X: 0, Y: 256}, {X: 256, Y: 256}}
 	for i, it := range items {
 		top := tops[i%4]
@@ -92,8 +92,8 @@ func TestChunkedQueuesCanvases(t *testing.T) {
 
 func TestChunkedAnimatedTilesStayItems(t *testing.T) {
 	// plainMap's cell (2, 2) holds the animated tile.
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", "")})
-	e.spawn("m.tmj", SpawnOptions{})
+	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
+	e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(150 * time.Millisecond)
 	var want render.Item
@@ -103,8 +103,8 @@ func TestChunkedAnimatedTilesStayItems(t *testing.T) {
 		}
 	}
 
-	e = newXEnv(t, map[string]string{"m.tmj": plainMap("", "")})
-	e.spawn("m.tmj", SpawnOptions{Chunked: true})
+	e = newXEnv(t, map[string]string{mWorld: plainMap("")})
+	e.spawn(mRoom, SpawnOptions{Chunked: true})
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(150 * time.Millisecond)
 	items := e.items()
@@ -136,7 +136,7 @@ func TestChunkedFallsBackToTiles(t *testing.T) {
 			e := gridEnv(t, 40, 1, image.Pt(64, 64), 1)
 			tc.setup(e)
 			e.ex.Init(&system.Context{World: e.w})
-			e.spawn("grid.tmj", SpawnOptions{Chunked: true})
+			e.spawn("grid.world.json#r", SpawnOptions{Chunked: true})
 			e.look(gfx.Vec2{X: 256, Y: 256})
 			e.run(time.Millisecond)
 			if c, s := e.count(); c != 0 || s != 16 {
@@ -149,7 +149,7 @@ func TestChunkedFallsBackToTiles(t *testing.T) {
 func TestChunkedBakeBudget(t *testing.T) {
 	// The whole 40x40 map is visible: 3x3 chunks on each of 4 layers.
 	e := gridEnv(t, 40, 4, image.Pt(160, 160), 0.25)
-	e.spawn("grid.tmj", SpawnOptions{Chunked: true})
+	e.spawn("grid.world.json#r", SpawnOptions{Chunked: true})
 	e.look(gfx.Vec2{X: 320, Y: 320})
 	for tick, want := range []int{8, 16, 24, 32, 36, 36} {
 		e.run(time.Millisecond)
@@ -173,7 +173,7 @@ func TestChunkedBakeBudget(t *testing.T) {
 
 func TestChunksFreedWhenUnused(t *testing.T) {
 	e := gridEnv(t, 40, 1, image.Pt(64, 64), 1)
-	e.spawn("grid.tmj", SpawnOptions{Chunked: true})
+	e.spawn("grid.world.json#r", SpawnOptions{Chunked: true})
 	e.look(gfx.Vec2{X: 256, Y: 256})
 	e.run(time.Millisecond)
 	if n := e.canvases.Len(); n != 4 {
@@ -207,18 +207,16 @@ func TestChunksFreedWhenUnused(t *testing.T) {
 
 func TestChunksFollowMapReload(t *testing.T) {
 	files := tilesetFiles(t)
-	files["m.tmj"] = textFile(plainMap("", ""))
+	files[mWorld] = textFile(plainMap(""))
 	e := newXEnvFS(t, files, image.Pt(16, 16), 1)
-	e.spawn("m.tmj", SpawnOptions{Chunked: true})
+	e.spawn(mRoom, SpawnOptions{Chunked: true})
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(time.Millisecond)
 	before := e.items()[0].Canvas
 
 	// The reloaded map is 2 cells wider.
-	files["m.tmj"] = textFile(`{"orientation":"orthogonal","width":6,"height":1,"tilewidth":8,"tileheight":8,
-		"tilesets":[{"firstgid":1,"source":"t.tsj"}],
-		"layers":[{"type":"tilelayer","name":"l","width":6,"height":1,"data":[2,2,2,2,2,2]}]}`)
-	e.srv.Changed("m.tmj")
+	files[mWorld] = textFile(oneRoom(6, 1, 8, []string{"t.tsj"}, tilesLayer("l", "t", ""), roomTiles("l", 6, 1, "1,1,1,1,1,1")))
+	e.srv.Changed(mWorld)
 	for range 10 {
 		e.srv.Update()
 	}
@@ -240,7 +238,7 @@ func TestChunkedNoAllocs(t *testing.T) {
 		t.Skip("instrumentation allocates")
 	}
 	e := gridEnv(t, 40, 2, image.Pt(64, 64), 1)
-	e.spawn("grid.tmj", SpawnOptions{Chunked: true})
+	e.spawn("grid.world.json#r", SpawnOptions{Chunked: true})
 	e.look(gfx.Vec2{X: 256, Y: 256})
 	e.warmUp()
 	if n := testing.AllocsPerRun(50, func() { e.run(16 * time.Millisecond) }); n != 0 {

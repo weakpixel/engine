@@ -51,9 +51,9 @@ func (e *Engine) Push(s *Scene) {
 	e.queueScene(opPush, s)
 }
 
-// Pop removes the topmost scene: OnExit, then its levels are unloaded, its
+// Pop removes the topmost scene: OnExit, then its rooms are unloaded, its
 // owned entities deleted and its scope released, then OnUncover goes to the
-// scene below. The scene may be pushed again; its levels and scope start
+// scene below. The scene may be pushed again; its rooms and scope start
 // empty and its Init does not run again.
 //
 // Applying it panics with "game: Pop with only the root scene" when only the

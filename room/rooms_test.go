@@ -38,10 +38,6 @@ func spawnDoc(x, y float32, name string) string {
 	return fmt.Sprintf(`{"components":{%s,"SpawnPoint":{"Name":%q}}}`, transform(x, y), name)
 }
 
-func level(objects ...string) *fstest.MapFile {
-	return &fstest.MapFile{Data: []byte(`{"objects":[` + strings.Join(objects, ",") + `]}`)}
-}
-
 // tileset is a one-tile tileset image.
 func tileset(t *testing.T) *fstest.MapFile {
 	var buf bytes.Buffer
@@ -51,32 +47,33 @@ func tileset(t *testing.T) *fstest.MapFile {
 	return &fstest.MapFile{Data: buf.Bytes()}
 }
 
-// roomFiles is a library of three rooms:
+// homeKey is the world of [roomFiles].
+const homeKey = "home/home.world.json"
+
+// roomFiles is a library with a world of three rooms, all at the origin:
 //
 //   - a: an exit at (100, 0) to b's "from-a", an action exit at (200, 0) to
 //     b's "door", and spawns "start" (0, 0) and "back" (50, 50);
-//   - b: spawn "from-a" at (5, 5) inside an exit back to a's "back", and a
-//     map whose Tiled point "door" is at (4, 4) (the map is at the origin);
-//   - broken: a GOD document that does not decode.
+//   - b: 16x16 with a tile layer, spawn "from-a" at (5, 5) inside an exit
+//     back to a's "back", and spawn "door" at (4, 4);
+//   - broken: an object that does not decode.
 func roomFiles(t *testing.T) fstest.MapFS {
-	m := `{"orientation":"orthogonal","width":2,"height":2,"tilewidth":8,"tileheight":8,
-		"tilesets":[{"firstgid":1,"source":"t.tsj"}],
-		"layers":[{"type":"tilelayer","name":"ground","width":2,"height":2,"data":[1,1,1,1]},
-		          {"type":"objectgroup","name":"o","objects":[{"id":1,"name":"door","point":true,"x":4,"y":4}]}]}`
+	b := strings.Replace(worldRoom("b", 0, 0, 16, 16,
+		exitDoc(0, 0, "a", "back", OnEnter, ""), spawnDoc(5, 5, "from-a"), spawnDoc(4, 4, "door")),
+		`"objects":`, `"layers":{"ground":{"width":2,"height":2,"tiles":[0,0,0,0]}},"objects":`, 1)
+	world := worldDoc(`[{"id":"ground","kind":"tiles","tilesets":["t"]},{"id":"actors","kind":"objects"}]`, "a",
+		worldRoom("a", 0, 0, 256, 64,
+			exitDoc(100, 0, "b", "from-a", OnEnter, ""),
+			exitDoc(200, 0, "b", "door", OnAction, "interact"),
+			spawnDoc(0, 0, "start"), spawnDoc(50, 50, "back")),
+		b, worldRoom("broken", 0, 0, 16, 16, `{"components":{"Nope":{}}}`))
+	world.Data = bytes.Replace(world.Data, []byte(`"tilesets":[],"rooms"`), []byte(`"tilesets":[{"id":"t","source":"home/t.tsj"}],"rooms"`), 1)
 	return fstest.MapFS{
 		"global/bindings.json": {Data: []byte(`{"version": 1, "mappings": {"gameplay": {"bindings": {"interact": [{"control": "key:Space"}]}}}}`)},
-		"a/a.level.json": level(
-			exitDoc(100, 0, "b/b", "from-a", OnEnter, ""),
-			exitDoc(200, 0, "b/b", "door", OnAction, "interact"),
-			spawnDoc(0, 0, "start"), spawnDoc(50, 50, "back"),
-		),
-		"b/b.level.json":           level(exitDoc(0, 0, "a/a", "back", OnEnter, ""), spawnDoc(5, 5, "from-a")),
-		"b/extra.level.json":       level(spawnDoc(7, 9, "extra")),
-		"b/b.tmj":                  {Data: []byte(m)},
-		"b/t.tsj":                  {Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":1,"tilecount":1}`)},
-		"b/t.png":                  tileset(t),
-		"global/fx/t.kage":         {Data: []byte("//kage:unit pixels\n\npackage main\n\nvar Params vec4\n\nfunc Fragment(dst vec4, src vec2, color vec4) vec4 {\n\treturn imageSrc0At(src) * Params.x\n}\n")},
-		"broken/broken.level.json": {Data: []byte(`{"objects":[{"components":{"Nope":{}}}]}`)},
+		homeKey:                world,
+		"home/t.tsj":           {Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":1,"tilecount":1}`)},
+		"home/t.png":           tileset(t),
+		"global/fx/t.kage":     {Data: []byte("//kage:unit pixels\n\npackage main\n\nvar Params vec4\n\nfunc Fragment(dst vec4, src vec2, color vec4) vec4 {\n\treturn imageSrc0At(src) * Params.x\n}\n")},
 	}
 }
 
@@ -162,12 +159,12 @@ func (en *env) walk(p gfx.Vec2) { en.walkTo = &p }
 // start enters room a at "start".
 func (en *env) start(t *testing.T) {
 	t.Helper()
-	if !en.rooms.Start("a/a", "start") {
+	if !en.rooms.Start(homeKey, "a", "start") {
 		t.Fatal("Start returned false")
 	}
 	en.idle(t)
-	if en.rooms.Room() != "a/a" || len(en.rooms.Current()) != 1 {
-		t.Fatalf("room %q, %d levels after Start", en.rooms.Room(), len(en.rooms.Current()))
+	if en.rooms.Room() != "a" || en.rooms.World() != homeKey || en.rooms.Current().ID() != "a" {
+		t.Fatalf("room %q of %q after Start", en.rooms.Room(), en.rooms.World())
 	}
 }
 
@@ -185,7 +182,7 @@ func TestStart(t *testing.T) {
 	if p := en.pos(); p != (gfx.Vec2{}) {
 		t.Fatalf("hero at %v, want the start spawn (0, 0)", p)
 	}
-	if len(en.entered) != 1 || en.entered[0].From != "" || en.entered[0].To != "a/a" || en.entered[0].Spawn != "start" || len(en.entered[0].Levels) != 1 {
+	if len(en.entered) != 1 || en.entered[0].From != "" || en.entered[0].To != "a" || en.entered[0].Spawn != "start" || en.entered[0].Room != en.rooms.Current() {
 		t.Fatalf("entered %+v", en.entered)
 	}
 	if len(en.errs) != 0 {
@@ -199,14 +196,14 @@ func TestStart(t *testing.T) {
 func TestWalkIntoExit(t *testing.T) {
 	en := newEnv(t, Config{})
 	en.start(t)
-	old := en.rooms.Current()[0]
+	old := en.rooms.Current()
 	en.walk(gfx.Vec2{X: 105, Y: 5})
 	en.update(t, 1)
 	if !en.rooms.Busy() || !en.e.Held() {
 		t.Fatalf("busy %v held %v after walking into the exit", en.rooms.Busy(), en.e.Held())
 	}
 	en.idle(t)
-	if en.rooms.Room() != "b/b" || en.rooms.Current()[0] == old || en.e.Held() {
+	if en.rooms.Room() != "b" || en.rooms.Current() == old || en.e.Held() {
 		t.Fatalf("room %q, held %v", en.rooms.Room(), en.e.Held())
 	}
 	if !en.e.World().IsAlive(en.hero) {
@@ -219,15 +216,15 @@ func TestWalkIntoExit(t *testing.T) {
 	if n := count(exits); n != 1 {
 		t.Fatalf("%d exits alive, want b's one (a was unloaded)", n)
 	}
-	if len(en.entered) != 2 || en.entered[1].From != "a/a" || en.entered[1].To != "b/b" {
+	if len(en.entered) != 2 || en.entered[1].From != "a" || en.entered[1].To != "b" {
 		t.Fatalf("entered %+v", en.entered)
 	}
 	if b := en.e.CameraRig().Bounds; b != (gfx.Rect{Max: gfx.Vec2{X: 16, Y: 16}}) {
-		t.Fatalf("camera bounds %v, want b's map", b)
+		t.Fatalf("camera bounds %v, want b's rectangle", b)
 	}
 	// The hero stands in b's exit back to a: it must not fire.
 	en.update(t, 5)
-	if en.rooms.Busy() || en.rooms.Room() != "b/b" {
+	if en.rooms.Busy() || en.rooms.Room() != "b" {
 		t.Fatal("arriving inside an exit fired it")
 	}
 	// Leaving and coming back in does.
@@ -236,7 +233,7 @@ func TestWalkIntoExit(t *testing.T) {
 	en.walk(gfx.Vec2{X: 2, Y: 2})
 	en.update(t, 1)
 	en.idle(t)
-	if en.rooms.Room() != "a/a" || en.pos() != (gfx.Vec2{X: 50, Y: 50}) {
+	if en.rooms.Room() != "a" || en.pos() != (gfx.Vec2{X: 50, Y: 50}) {
 		t.Fatalf("room %q, hero %v, want a at back (50, 50)", en.rooms.Room(), en.pos())
 	}
 	if len(en.errs) != 0 {
@@ -263,7 +260,7 @@ func TestSpawnInsideExitDoesNotFire(t *testing.T) {
 		}
 	}
 	en.update(t, 3)
-	if en.rooms.Busy() || en.rooms.Room() != "a/a" {
+	if en.rooms.Busy() || en.rooms.Room() != "a" {
 		t.Fatal("a traveler spawned inside the exit fired it")
 	}
 	to = &gfx.Vec2{X: 50, Y: 5}
@@ -275,8 +272,7 @@ func TestSpawnInsideExitDoesNotFire(t *testing.T) {
 	}
 }
 
-// TestActionExit: an OnAction exit fires on the press only, and a Tiled
-// object names the spawn.
+// TestActionExit: an OnAction exit fires on the press only.
 func TestActionExit(t *testing.T) {
 	en := newEnv(t, Config{})
 	en.tickUntil(t, "the bindings", func() bool { return en.e.Input().Bindings().HasMapping("gameplay") })
@@ -292,8 +288,8 @@ func TestActionExit(t *testing.T) {
 		t.Fatal("the press did not fire the action exit")
 	}
 	en.idle(t)
-	if en.rooms.Room() != "b/b" || en.pos() != (gfx.Vec2{X: 4, Y: 4}) {
-		t.Fatalf("room %q, hero %v, want b at the Tiled point door (4, 4)", en.rooms.Room(), en.pos())
+	if en.rooms.Room() != "b" || en.pos() != (gfx.Vec2{X: 4, Y: 4}) {
+		t.Fatalf("room %q, hero %v, want b at door (4, 4)", en.rooms.Room(), en.pos())
 	}
 	if len(en.errs) != 0 {
 		t.Fatal(en.errs)
@@ -306,9 +302,9 @@ func TestGoToErrors(t *testing.T) {
 		want              string
 		wantRoom          string
 	}{
-		{"unknown room", "nope/nope", "x", `room: GoTo "nope/nope"`, "a/a"},
-		{"room that does not spawn", "broken/broken", "x", `room: GoTo "broken/broken"`, "a/a"},
-		{"unknown spawn", "b/b", "nowhere", `room "b/b" has no spawn "nowhere"`, "b/b"},
+		{"unknown room", "nope", "x", `room: GoTo "home/home.world.json#nope"`, "a"},
+		{"room that does not spawn", "broken", "x", `room: GoTo "home/home.world.json#broken"`, "a"},
+		{"unknown spawn", "b", "nowhere", `room "b" has no spawn "nowhere"`, "b"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -335,47 +331,25 @@ func TestGoToErrors(t *testing.T) {
 func TestGoToTeleport(t *testing.T) {
 	en := newEnv(t, Config{})
 	en.start(t)
-	old := en.rooms.Current()[0]
-	if !en.rooms.GoTo("", "back", Seconds(0.05, 0.05)) || en.rooms.GoTo("b/b", "from-a") {
+	old := en.rooms.Current()
+	if !en.rooms.GoTo("", "back", Seconds(0.05, 0.05)) || en.rooms.GoTo("b", "from-a") {
 		t.Fatal("GoTo: want the first call accepted and the second refused")
 	}
 	en.idle(t)
-	if en.rooms.Room() != "a/a" || en.rooms.Current()[0] != old || en.pos() != (gfx.Vec2{X: 50, Y: 50}) {
+	if en.rooms.Room() != "a" || en.rooms.Current() != old || en.pos() != (gfx.Vec2{X: 50, Y: 50}) {
 		t.Fatalf("room %q, hero %v", en.rooms.Room(), en.pos())
 	}
-	if ev := en.entered[len(en.entered)-1]; ev.From != "a/a" || ev.To != "a/a" {
+	if ev := en.entered[len(en.entered)-1]; ev.From != "a" || ev.To != "a" {
 		t.Fatalf("entered %+v, want a to a", ev)
 	}
 }
 
-// TestOnEnterAddsLevels: a level OnEnter adds with SetCurrent holds the
-// spawn, and leaving the room unloads it too.
-func TestOnEnterAddsLevels(t *testing.T) {
-	var en *env
-	en = newEnv(t, Config{OnEnter: func(ev Entered) {
-		if ev.To != "b/b" {
-			return
-		}
-		l, err := en.e.LoadLevel("b/extra.level.json")
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		en.rooms.SetCurrent("b/b", append(ev.Levels, l)...)
-	}})
-	en.start(t)
-	en.rooms.GoTo("b/b", "extra")
+func TestGoToBeforeStart(t *testing.T) {
+	en := newEnv(t, Config{})
+	en.rooms.GoTo("b", "from-a")
 	en.idle(t)
-	if len(en.rooms.Current()) != 2 || en.pos() != (gfx.Vec2{X: 7, Y: 9}) {
-		t.Fatalf("%d levels, hero %v, want 2 levels and the extra spawn (7, 9)", len(en.rooms.Current()), en.pos())
-	}
-	en.rooms.GoTo("a/a", "start")
-	en.idle(t)
-	if n := count(ecs.NewView2[gfx.Transform, Spawn](en.e.World())); n != 2 {
-		t.Fatalf("%d spawns alive, want a's two (b and its extra level unloaded)", n)
-	}
-	if len(en.errs) != 0 {
-		t.Fatal(en.errs)
+	if err := errors.Join(en.errs...); err == nil || !strings.Contains(err.Error(), `room: GoTo "b": no current world: enter the first room with Start`) || en.rooms.Current() != nil {
+		t.Fatalf("errors %v, room %v", err, en.rooms.Current())
 	}
 }
 
@@ -446,7 +420,7 @@ func TestRoomsInScene(t *testing.T) {
 	en.walk(gfx.Vec2{X: 105, Y: 5})
 	en.update(t, 1)
 	en.idle(t)
-	if en.rooms.Room() != "b/b" {
+	if en.rooms.Room() != "b" {
 		t.Fatalf("room %q, want b after walking into the exit", en.rooms.Room())
 	}
 	spawns := ecs.NewView2[gfx.Transform, Spawn](en.e.World())
@@ -456,8 +430,8 @@ func TestRoomsInScene(t *testing.T) {
 
 	en.e.Pop()
 	en.update(t, 1)
-	if n := count(spawns); n != 0 || len(en.e.Levels()) != 0 {
-		t.Fatalf("after the pop: %d spawns, %d levels, want none", n, len(en.e.Levels()))
+	if n := count(spawns); n != 0 || len(en.e.Rooms()) != 0 {
+		t.Fatalf("after the pop: %d spawns, %d rooms, want none", n, len(en.e.Rooms()))
 	}
 	if !en.e.World().IsAlive(en.hero) {
 		t.Fatal("the hero was deleted with the scene")
@@ -470,19 +444,19 @@ func TestTransitionOnRealTime(t *testing.T) {
 	en := newEnv(t, Config{})
 	en.start(t)
 	en.e.SetTimeScale(0)
-	if !en.rooms.GoTo("b/b", "from-a", Seconds(0.05, 0.05)) {
+	if !en.rooms.GoTo("b", "from-a", Seconds(0.05, 0.05)) {
 		t.Fatal("GoTo refused")
 	}
 	en.idle(t)
-	if en.rooms.Room() != "b/b" {
+	if en.rooms.Room() != "b" {
 		t.Fatalf("room %q at time scale 0, want b/b", en.rooms.Room())
 	}
 }
 
-// heroRoom is room h: a spawn "start" and an instance of a prefab whose
+// heroRoom is world h with one room: a spawn "start" and an instance of a prefab whose
 // root is a traveler drawn with h/hero.png and whose part "sword" is
 // attached to it. The art and the prefab live in h's package, so only the
-// level holds them.
+// room holds them.
 func heroRoom(t *testing.T) fstest.MapFS {
 	prefab := `{"objects":[` +
 		`{"id":"hero","components":{"Transform":{},"Sprite":{"ID":"h/hero.png"},"RoomTraveler":{}}},` +
@@ -490,7 +464,8 @@ func heroRoom(t *testing.T) fstest.MapFS {
 	return fstest.MapFS{
 		"h/hero.png":         tileset(t),
 		"h/hero.prefab.json": {Data: []byte(prefab)},
-		"h/h.level.json":     level(spawnDoc(0, 0, "start"), `{"id":"p1","prefab":"h/hero.prefab.json"}`),
+		"h/h.world.json": worldDoc(`[{"id":"actors","kind":"objects"}]`, "h",
+			worldRoom("h", 0, 0, 64, 64, spawnDoc(0, 0, "start"), `{"id":"p1","layer":"actors","prefab":"h/hero.prefab.json"}`)),
 	}
 }
 
@@ -499,11 +474,11 @@ func heroRoom(t *testing.T) fstest.MapFS {
 // leaves the room whose package holds them.
 func TestTravelerPrefabKeepsPartsAndArt(t *testing.T) {
 	en := newEnvFiles(t, Config{}, heroRoom(t))
-	en.rooms.Start("h/h", "start")
+	en.rooms.Start("h/h.world.json", "", "start")
 	en.idle(t)
 	w := en.e.World()
 	var hero, sword ecs.Entity
-	for _, o := range en.rooms.Current()[0].Objects() {
+	for _, o := range en.rooms.Current().Objects() {
 		switch o.ID {
 		case "p1":
 			hero = o.Entity
@@ -512,13 +487,13 @@ func TestTravelerPrefabKeepsPartsAndArt(t *testing.T) {
 		}
 	}
 	if hero == (ecs.Entity{}) || sword == (ecs.Entity{}) {
-		t.Fatalf("objects %+v, want p1 and p1/sword", en.rooms.Current()[0].Objects())
+		t.Fatalf("objects %+v, want p1 and p1/sword", en.rooms.Current().Objects())
 	}
 	sprites := en.e.Stores().Sprites()
 	art := ecs.GetComp[gfx.Sprite](w, hero).ID
 	en.tickUntil(t, "the hero's art to load", func() bool { return sprites.Ready(art) })
 
-	en.rooms.GoTo("b/b", "from-a")
+	en.rooms.GoTo("b", "from-a", InWorld(homeKey))
 	en.idle(t)
 	en.update(t, 2)
 	if !w.IsAlive(hero) || !w.IsAlive(sword) {
@@ -536,37 +511,35 @@ func TestTravelerPrefabKeepsPartsAndArt(t *testing.T) {
 }
 
 // TestOnEnterKeepsCameraBounds: bounds set in OnEnter survive the placing;
-// without OnEnter setting any, the room's maps bound the camera.
+// without OnEnter setting any, the room bounds the camera.
 func TestOnEnterKeepsCameraBounds(t *testing.T) {
 	own := gfx.Rect{Min: gfx.Vec2{X: -40, Y: -40}, Max: gfx.Vec2{X: 400, Y: 300}}
 	var en *env
 	en = newEnv(t, Config{OnEnter: func(ev Entered) {
-		if ev.To == "b/b" {
+		if ev.To == "b" {
 			en.e.CameraRig().Bounds = own
 		}
 	}})
 	en.start(t)
-	if b := en.e.CameraRig().Bounds; b != (gfx.Rect{}) {
-		t.Fatalf("bounds in a (no map) %v, want none", b)
+	if b := en.e.CameraRig().Bounds; b != (gfx.Rect{Max: gfx.Vec2{X: 256, Y: 64}}) {
+		t.Fatalf("bounds in a %v, want the room", b)
 	}
-	en.rooms.GoTo("b/b", "from-a")
+	en.rooms.GoTo("b", "from-a")
 	en.idle(t)
 	if b := en.e.CameraRig().Bounds; b != own {
 		t.Fatalf("bounds %v, want the ones OnEnter set %v", b, own)
 	}
 }
 
-// TestOnLeaveAndEnteredEvent: OnLeave sees the old room's levels before they
-// unload, and every swap sends an Entered event.
+// TestOnLeaveAndEnteredEvent: OnLeave sees the old room before it
+// unloads, and every swap sends an Entered event.
 func TestOnLeaveAndEnteredEvent(t *testing.T) {
 	var left []Left
 	var spawnsSeen int
 	var en *env
 	en = newEnv(t, Config{OnLeave: func(l Left) {
 		left = append(left, l)
-		for _, lv := range l.Levels {
-			spawnsSeen += len(lv.Objects())
-		}
+		spawnsSeen += len(l.Room.Objects())
 	}})
 	events := system.NewEventReader[Entered](en.e.World())
 	var got []Entered
@@ -579,14 +552,14 @@ func TestOnLeaveAndEnteredEvent(t *testing.T) {
 	if len(left) != 0 {
 		t.Fatalf("OnLeave ran for Start: %+v", left)
 	}
-	en.rooms.GoTo("b/b", "from-a")
+	en.rooms.GoTo("b", "from-a")
 	en.idle(t)
 	en.rooms.GoTo("", "from-a") // a teleport inside b
 	en.idle(t)
-	if len(left) != 1 || left[0].From != "a/a" || left[0].To != "b/b" || spawnsSeen != 4 {
+	if len(left) != 1 || left[0].From != "a" || left[0].To != "b" || spawnsSeen != 4 {
 		t.Fatalf("left %+v with %d objects, want one a -> b with a's 4 objects", left, spawnsSeen)
 	}
-	if len(got) != 3 || got[0].To != "a/a" || got[1].To != "b/b" || got[2].From != "b/b" || got[2].To != "b/b" {
+	if len(got) != 3 || got[0].To != "a" || got[1].To != "b" || got[2].From != "b" || got[2].To != "b" {
 		t.Fatalf("events %+v, want Start, a -> b and the teleport", got)
 	}
 }

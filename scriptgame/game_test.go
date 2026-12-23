@@ -34,8 +34,8 @@ func TestLoad(t *testing.T) {
 	if w, h := g.WindowSize(); w != 960 || h != 540 {
 		t.Errorf("WindowSize = %dx%d", w, h)
 	}
-	if g.FirstLevel() != "start/start.level.json" {
-		t.Errorf("FirstLevel = %q", g.FirstLevel())
+	if world, _ := g.FirstWorld(); world != "start/start.world.json" {
+		t.Errorf("FirstWorld = %q", world)
 	}
 	if !g.UseStartup() {
 		t.Error("the startup screen is on by default")
@@ -84,7 +84,7 @@ func TestActionsFromBindingsFile(t *testing.T) {
 
 func main() {
 	engine.Bindings("global/input/player.bindings.json")
-	engine.Start("start/start.level.json")
+	engine.StartWorld("start/start.world.json", "", "entry")
 }
 `))
 	if err != nil {
@@ -149,7 +149,7 @@ func main() {
 	engine.Players(2)
 	engine.Mapping("gameplay")
 	engine.Mapping("ui")
-	engine.Start("start/start.level.json")
+	engine.StartWorld("start/start.world.json", "", "entry")
 }
 `))
 	if err != nil {

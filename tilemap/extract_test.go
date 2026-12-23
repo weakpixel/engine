@@ -3,7 +3,6 @@ package tilemap
 import (
 	"image"
 	"math"
-	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -14,7 +13,6 @@ import (
 	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/tiled"
 )
 
 // xenv is a World with the resources TilemapExtract reads and a server with
@@ -43,30 +41,14 @@ func tilesetFiles(t testing.TB) fstest.MapFS {
 	}
 }
 
-// plainMap is a 4x3 map of t.tsj with flipped cells; extra fields go into
-// the map, layer fields into its one tile layer.
+// plainMap is a 4x3 room of t.tsj (local tile ids) with flipped cells; extra
+// fields go into its one tile layer "l".
 //
-//	row 0: 2  3|H  0    4
-//	row 1: 3  2    2|D  0
-//	row 2: 4  0    1    4
-func plainMap(mapFields, layerFields string) string {
-	return `{"orientation":"orthogonal","width":4,"height":3,"tilewidth":8,"tileheight":8` + mapFields + `,
-		"tilesets":[{"firstgid":1,"source":"t.tsj"}],
-		"layers":[` + plainLayer(layerFields) + `]}`
-}
-
-// plainLayer is plainMap's tile layer, with extra fields.
-func plainLayer(fields string) string {
-	h, d := tiled.JoinGID(3, tiled.FlipH), tiled.JoinGID(2, tiled.FlipD)
-	data := []uint32{2, h, 0, 4, 3, 2, d, 0, 4, 0, 1, 4}
-	var sb strings.Builder
-	for i, g := range data {
-		if i > 0 {
-			sb.WriteString(",")
-		}
-		sb.WriteString(itoa(int(g)))
-	}
-	return `{"type":"tilelayer","name":"l","width":4,"height":3,"data":[` + sb.String() + `]` + fields + `}`
+//	row 0: 1  2|H  -    3
+//	row 1: 2  1    1|D  -
+//	row 2: 3  -    0    3
+func plainMap(layerFields string) string {
+	return oneRoom(4, 3, 8, []string{"t.tsj"}, tilesLayer("l", "t", layerFields), roomTiles("l", 4, 3, plainRoomTiles))
 }
 
 func itoa(n int) string {
@@ -141,8 +123,8 @@ func (e *xenv) sprite(id int) gfx.SpriteHandle {
 }
 
 func TestExtractCullsAndPlaces(t *testing.T) {
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", "")})
-	e.spawn("m.tmj", SpawnOptions{BaseLayer: 2})
+	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
+	e.spawn(mRoom, SpawnOptions{BaseLayer: 2})
 	e.look(gfx.Vec2{X: 8, Y: 8}) // bounds [0,16) x [0,16): cells (0..1, 0..1)
 	e.run(0)
 	items := e.items()
@@ -184,8 +166,8 @@ func TestExtractCullsAndPlaces(t *testing.T) {
 // the current one, so the column visible only in the previous view must not
 // be culled.
 func TestTilemapExtractCullsDrawnView(t *testing.T) {
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", "")})
-	e.spawn("m.tmj", SpawnOptions{})
+	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
+	e.spawn(mRoom, SpawnOptions{})
 	// At Pos the view is [12,28) x [0,16): cells x 1..3. In the previous view it is
 	// [0,16): cells x 0..1. Row 0 holds 2, h, 0, 4 and row 1 holds 3, 2, d, 0.
 	e.cam.Prev, e.cam.Pos = render.CameraPose{Pos: gfx.Vec2{X: 8, Y: 8}, Set: true}, gfx.Vec2{X: 20, Y: 8}
@@ -201,34 +183,9 @@ func TestTilemapExtractCullsDrawnView(t *testing.T) {
 	}
 }
 
-func TestExtractRenderOrder(t *testing.T) {
-	for _, tc := range []struct {
-		order string
-		want  []gfx.Vec2
-	}{
-		{"right-down", []gfx.Vec2{{X: 4, Y: 4}, {X: 12, Y: 4}, {X: 4, Y: 12}, {X: 12, Y: 12}}},
-		{"right-up", []gfx.Vec2{{X: 4, Y: 12}, {X: 12, Y: 12}, {X: 4, Y: 4}, {X: 12, Y: 4}}},
-		{"left-down", []gfx.Vec2{{X: 12, Y: 4}, {X: 4, Y: 4}, {X: 12, Y: 12}, {X: 4, Y: 12}}},
-		{"left-up", []gfx.Vec2{{X: 12, Y: 12}, {X: 4, Y: 12}, {X: 12, Y: 4}, {X: 4, Y: 4}}},
-	} {
-		t.Run(tc.order, func(t *testing.T) {
-			e := newXEnv(t, map[string]string{"m.tmj": plainMap(`,"renderorder":"`+tc.order+`"`, "")})
-			e.spawn("m.tmj", SpawnOptions{})
-			e.look(gfx.Vec2{X: 8, Y: 8})
-			e.run(0)
-			items := e.items()
-			for i, it := range items {
-				if it.Pos != tc.want[i] {
-					t.Errorf("item %d at %v, want %v", i, it.Pos, tc.want[i])
-				}
-			}
-		})
-	}
-}
-
 func TestExtractMapPositionAndOffset(t *testing.T) {
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", `,"offsetx":3,"offsety":-2`)})
-	e.spawn("m.tmj", SpawnOptions{Pos: gfx.Vec2{X: 100, Y: 50}})
+	e := newXEnv(t, map[string]string{mWorld: plainMap(`,"offset":{"x":3,"y":-2}`)})
+	e.spawn(mRoom, SpawnOptions{Pos: gfx.Vec2{X: 100, Y: 50}})
 	e.look(gfx.Vec2{X: 111, Y: 56}) // the same view of the map as (8,8) at the origin
 	e.run(0)
 	items := e.items()
@@ -238,10 +195,9 @@ func TestExtractMapPositionAndOffset(t *testing.T) {
 }
 
 func TestExtractOversizedTileAtEdge(t *testing.T) {
-	e := newXEnv(t, map[string]string{"m.tmj": `{"orientation":"orthogonal","width":4,"height":3,"tilewidth":8,"tileheight":8,
-		"tilesets":[{"firstgid":1,"source":"t.tsj"},{"firstgid":5,"source":"tall.tsj"}],
-		"layers":[{"type":"tilelayer","name":"l","width":4,"height":3,"data":[0,0,0,0, 0,0,0,0, 5,0,0,0]}]}`})
-	e.spawn("m.tmj", SpawnOptions{})
+	e := newXEnv(t, map[string]string{mWorld: oneRoom(4, 3, 8, []string{"t.tsj", "tall.tsj"},
+		tilesLayer("l", "tall", ""), roomTiles("l", 4, 3, "null,null,null,null, null,null,null,null, 0,null,null,null"))})
+	e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8}) // row 2 (y 16..24) is outside, but the 24 px tile reaches up to y 0
 	e.run(0)
 	items := e.items()
@@ -256,8 +212,8 @@ func TestExtractOversizedTileAtEdge(t *testing.T) {
 }
 
 func TestExtractParallax(t *testing.T) {
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", `,"parallaxx":0.5`)})
-	e.spawn("m.tmj", SpawnOptions{})
+	e := newXEnv(t, map[string]string{mWorld: plainMap(`,"parallax":{"x":0.5,"y":1}`)})
+	e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	first := e.items()[0] // cell (0,0): offset (8-0)*0.5 = 4
@@ -281,9 +237,9 @@ func TestExtractParallax(t *testing.T) {
 }
 
 func TestExtractAnimatedTile(t *testing.T) {
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", "")})
-	e.spawn("m.tmj", SpawnOptions{})
-	e.look(gfx.Vec2{X: 20, Y: 20}) // sees cell (2,2), GID 1
+	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
+	e.spawn(mRoom, SpawnOptions{})
+	e.look(gfx.Vec2{X: 20, Y: 20}) // sees cell (2,2), tile 0
 	frame := func() gfx.SpriteHandle {
 		for _, it := range e.items() {
 			if it.Pos == (gfx.Vec2{X: 20, Y: 20}) {
@@ -309,8 +265,8 @@ func TestExtractAnimatedTile(t *testing.T) {
 }
 
 func TestExtractSkips(t *testing.T) {
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", ""), "slow.tmj": plainMap("", "")})
-	es := e.spawn("m.tmj", SpawnOptions{})
+	e := newXEnv(t, map[string]string{mWorld: plainMap(""), "slow.world.json": plainMap("")})
+	es := e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	ecs.GetComp[TileLayer](e.w, es[0]).Hidden = true
 	e.run(0)
@@ -324,7 +280,7 @@ func TestExtractSkips(t *testing.T) {
 		t.Fatal("out-of-range layer index queued")
 	}
 	e.w.DeleteEntity(es[0])
-	ecs.NewEntity2(e.w, gfx.Transform{}, TileLayer{Map: LoadMap(e.srv.Global(), "slow.tmj")})
+	ecs.NewEntity2(e.w, gfx.Transform{}, TileLayer{Map: LoadMap(e.srv.Global(), "slow.world.json#r")})
 	ecs.NewEntity2(e.w, gfx.Transform{}, TileLayer{})
 	e.run(0)
 	if e.queue.Len() != 0 {
@@ -333,10 +289,10 @@ func TestExtractSkips(t *testing.T) {
 }
 
 func TestExtractTintAndImageLayer(t *testing.T) {
-	e := newXEnv(t, map[string]string{"m.tmj": `{"orientation":"orthogonal","width":1,"height":1,"tilewidth":8,"tileheight":8,
-		"layers":[{"type":"imagelayer","name":"bg","image":"bg.png","offsetx":2,"offsety":3,"opacity":0.5},
-		          {"type":"imagelayer","name":"sky","image":"bg.png","repeatx":true,"offsetx":6}]}`})
-	es := e.spawn("m.tmj", SpawnOptions{})
+	e := newXEnv(t, map[string]string{mWorld: oneRoom(1, 1, 8, nil,
+		`{"id":"bg","kind":"image","image":"bg.png","offset":{"x":2,"y":3},"opacity":0.5},
+		 {"id":"sky","kind":"image","image":"bg.png","repeatX":true,"offset":{"x":6,"y":0}}`, "")})
+	es := e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	items := e.items()
@@ -362,9 +318,9 @@ func TestExtractNoAllocs(t *testing.T) {
 	if testing.CoverMode() != "" || raceEnabled {
 		t.Skip("instrumentation allocates")
 	}
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", "")})
+	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
 	for range 3 {
-		e.spawn("m.tmj", SpawnOptions{})
+		e.spawn(mRoom, SpawnOptions{})
 	}
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(time.Millisecond) // warm up the queue

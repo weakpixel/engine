@@ -23,7 +23,7 @@ func spawned(t *testing.T, w *ecs.World, es []ecs.Entity) ([]TileLayer, []gfx.Tr
 
 func TestSpawn(t *testing.T) {
 	srv := newServer(t, testassets.Lib())
-	h, err := LoadMapSync(srv.Global(), "world-1/level-1.tmj")
+	h, err := LoadMapSync(srv.Global(), testassets.World+"#level-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,9 +49,6 @@ func TestSpawn(t *testing.T) {
 			t.Errorf("entity %d: transform %+v", i, trs[i])
 		}
 	}
-	if !tls[0].Hidden || !tls[3].Hidden || tls[1].Hidden {
-		t.Errorf("hidden flags: %v %v %v", tls[0].Hidden, tls[3].Hidden, tls[1].Hidden)
-	}
 	// collider-tiles has opacity 0.2: white with alpha 51.
 	if tls[4].Tint != gfx.RGBA(255, 255, 255, 51) || tls[1].Tint != 0 {
 		t.Errorf("tints %#x %#x", uint32(tls[4].Tint), uint32(tls[1].Tint))
@@ -60,7 +57,7 @@ func TestSpawn(t *testing.T) {
 	// LayerFor skips and renumbers.
 	w = ecs.NewWorld()
 	es, err = Spawn(w, maps, h, SpawnOptions{LayerFor: func(_ *Map, l *Layer, i int) (int16, bool) {
-		if p, _ := m.Tiled.LayerOf(l).Props.String("renderPass"); p == "debug" {
+		if l.Name == "collider-tiles" {
 			return 0, false
 		}
 		return int16(100 - i), true
@@ -75,50 +72,23 @@ func TestSpawn(t *testing.T) {
 }
 
 func TestSpawnNotReady(t *testing.T) {
-	srv := newServer(t, fstest.MapFS{"bad.tmj": textFile(`{`)})
+	srv := newServer(t, fstest.MapFS{"bad.world.json": textFile(`{`)})
 	maps := MapStoreOf(srv)
 	w := ecs.NewWorld()
 	if _, err := Spawn(w, maps, MapHandle{}, SpawnOptions{}); err == nil {
 		t.Error("zero handle spawned")
 	}
-	h := LoadMap(srv.Global(), "bad.tmj")
+	h := LoadMap(srv.Global(), "bad.world.json#r")
 	_, err := Spawn(w, maps, h, SpawnOptions{})
-	mustContain(t, err, `tilemap: map "bad.tmj" is not ready (queued)`)
-	LoadMapSync(srv.Global(), "bad.tmj")
+	mustContain(t, err, `tilemap: map "bad.world.json#r" is not ready (queued)`)
+	LoadMapSync(srv.Global(), "bad.world.json#r")
 	_, err = Spawn(w, maps, h, SpawnOptions{})
-	mustContain(t, err, "tilemap: map bad.tmj failed", "invalid JSON")
+	mustContain(t, err, "tilemap: map bad.world.json#r failed", "unexpected EOF")
 	n := 0
 	for range ecs.NewView1[TileLayer](w).Each() {
 		n++
 	}
 	if n != 0 {
 		t.Errorf("%d layers created", n)
-	}
-}
-
-func TestSpawnWorld(t *testing.T) {
-	srv := newServer(t, testassets.Lib())
-	h, err := LoadTiledWorldSync(srv.Global(), "world-1/world-1.world")
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := ecs.NewWorld()
-	es, err := SpawnTiledWorld(w, TiledWorldStoreOf(srv), MapStoreOf(srv), h, SpawnOptions{Pos: gfx.Vec2{X: 1, Y: 2}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	tls, trs := spawned(t, w, es)
-	if len(es) != 7 {
-		t.Fatalf("%d entities, want 7 (5 of level-1, 2 of level-2)", len(es))
-	}
-	world := TiledWorldStoreOf(srv).Get(h)
-	if tls[0].Map != world.Maps[0].Map || tls[5].Map != world.Maps[1].Map {
-		t.Error("entities are not grouped by map in world order")
-	}
-	if trs[0].Pos != (gfx.Vec2{X: -95, Y: 2}) || trs[5].Pos != (gfx.Vec2{X: 1, Y: 2}) {
-		t.Errorf("positions %v %v", trs[0].Pos, trs[5].Pos)
-	}
-	if tls[5].Layer != 0 || tls[6].Layer != 1 {
-		t.Error("each map's layers start at BaseLayer")
 	}
 }

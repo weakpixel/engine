@@ -78,9 +78,9 @@ type Runtime struct {
 	// reused the same way (collision.go).
 	hits  [][]hit
 	nhits int
-	// levels is the table behind the Level handles that level.Load
-	// returns (level.go).
-	levels []levelSlot
+	// rooms is the table behind the Room handles that room.Load returns
+	// (room-handle.go).
+	rooms []roomSlot
 
 	// pending are the bags created this tick on entities without one.
 	pending pendingBags

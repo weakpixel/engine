@@ -189,22 +189,11 @@ func TestViewerStaysVisibleWhenPartlyOffscreen(t *testing.T) {
 }
 
 // The viewer advertises the capabilities of the previewer of the open
-// file: the map and world previews their own, others none.
+// file: the map preview its own, others none.
 func TestPreviewCapabilities(t *testing.T) {
-	tests := []struct {
-		key  string
-		want []string
-	}{
-		{"world-1/level-1.tmj", []string{CapMapLayers}},
-		{"world-1/world-1.world", []string{CapWorldMaps}},
-	}
-	for _, tc := range tests {
-		t.Run(tc.key, func(t *testing.T) {
-			_, v, _, _ := openFiles(t, testassets.Lib(), tc.key)
-			if got := v.Capabilities(); !slices.Equal(got, tc.want) {
-				t.Errorf("capabilities = %v, want %v", got, tc.want)
-			}
-		})
+	_, tv, _, _ := openFiles(t, testassets.Lib(), "world-1/level-1.tmj")
+	if got := tv.Capabilities(); !slices.Equal(got, []string{CapMapLayers}) {
+		t.Errorf("map capabilities = %v", got)
 	}
 	_, v, _ := open(t, fstest.MapFS{"hero.atlas.json": {Data: []byte(hash)}, "hero.png": {Data: pngBytes(t, 32, 16)}}, "hero.atlas.json")
 	if got := v.Capabilities(); len(got) != 0 {

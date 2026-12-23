@@ -37,7 +37,7 @@ func BenchmarkLoadRoom(b *testing.B) {
 	fsys := fstest.MapFS{"w.world.json": {Data: []byte(benchWorld(50, 20))}, "t.tsj": m["t.tsj"], "t.png": m["t.png"]}
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys, OnAssetError: func(err error) { b.Fatal(err) }})
 	b.Cleanup(e.Close)
-	load := func(room string) *Level {
+	load := func(room string) *Room {
 		l, err := e.LoadRoom("w.world.json", room, tilemap.SpawnOptions{})
 		if err != nil {
 			b.Fatal(err)
@@ -56,7 +56,7 @@ func BenchmarkLoadRoom(b *testing.B) {
 	b.ReportAllocs()
 	i := 0
 	for b.Loop() {
-		e.UnloadLevel(load(fmt.Sprintf("r%d", 1+i%49)))
+		e.UnloadRoom(load(fmt.Sprintf("r%d", 1+i%49)))
 		i++
 	}
 }

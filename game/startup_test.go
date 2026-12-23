@@ -272,21 +272,21 @@ func (s slowFS) Open(name string) (fs.File, error) {
 	return s.FS.Open(name)
 }
 
-func TestStartupWaitsForLevels(t *testing.T) {
-	var l *Level
+func TestStartupWaitsForRooms(t *testing.T) {
+	var l *Room
 	e, _, runs := newStartupEngine(t, Config{
 		FS:      slowFS{FS: mapFiles(t), delay: 20 * msec},
 		Startup: &StartupConfig{MinDuration: time.Nanosecond, Screens: []StartupScreen{{Image: image.NewRGBA(image.Rect(0, 0, 1, 1)), Fade: -1}}},
 	})
 	e.Start(func(e *Engine) {
 		var err error
-		if l, err = e.LoadMap("m.tmj", tilemap.SpawnOptions{}); err != nil {
+		if l, err = e.LoadRoom("m.world.json", "m", tilemap.SpawnOptions{}); err != nil {
 			t.Fatal(err)
 		}
 	})
 	e.Update()
 	if !e.StartupActive() || *runs != 0 {
-		t.Fatal("the screen ended before the level loaded")
+		t.Fatal("the screen ended before the room loaded")
 	}
 	// The loads run on workers behind a slow file system on purpose, so
 	// this test waits in real time.
@@ -302,7 +302,7 @@ func TestStartupWaitsForLevels(t *testing.T) {
 		}
 	}
 	if !l.Spawned() {
-		t.Fatal("the screen ended before the level spawned")
+		t.Fatal("the screen ended before the room spawned")
 	}
 }
 
@@ -315,7 +315,7 @@ func TestStartupFailedAssetEnds(t *testing.T) {
 		Startup:      &StartupConfig{MinDuration: time.Nanosecond, Screens: []StartupScreen{{Image: image.NewRGBA(image.Rect(0, 0, 1, 1)), Fade: -1}}},
 	})
 	e.Start(func(e *Engine) {
-		if _, err := e.LoadMap("missing.tmj", tilemap.SpawnOptions{}); err != nil {
+		if _, err := e.LoadRoom("missing.world.json", "", tilemap.SpawnOptions{}); err != nil {
 			t.Fatal(err)
 		}
 	})

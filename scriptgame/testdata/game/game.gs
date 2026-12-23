@@ -46,5 +46,5 @@ func main() {
 	engine.Master(0.9)
 	engine.TimeScale(1)
 
-	engine.Start("start/start.level.json")
+	engine.StartWorld("start/start.world.json", "", "entry")
 }

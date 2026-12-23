@@ -182,7 +182,7 @@ func count(v ecs.View1[gfx.Transform]) (n int) {
 	return n
 }
 
-func TestLevel(t *testing.T) {
+func TestDocumentUnload(t *testing.T) {
 	fsys := fstest.MapFS{
 		"lvl.json": {Data: []byte(`{"objects":[{"components":{"Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},"Sprite":{"ID":"","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`)},
 	}
@@ -190,7 +190,7 @@ func TestLevel(t *testing.T) {
 	defer e.Close()
 	view := ecs.NewView1[gfx.Transform](e.World())
 
-	l, err := e.LoadLevel("lvl.json")
+	l, err := loadDoc(e, "lvl.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,21 +198,15 @@ func TestLevel(t *testing.T) {
 		t.Fatalf("objects=%d entities=%d", len(l.Objects()), count(view))
 	}
 	if l.Unloaded() {
-		t.Fatal("Unloaded before UnloadLevel")
+		t.Fatal("Unloaded before UnloadRoom")
 	}
-	e.UnloadLevel(l)
-	e.UnloadLevel(l)
+	e.UnloadRoom(l)
+	e.UnloadRoom(l)
 	if !l.Unloaded() || l.Path() != "lvl.json" {
-		t.Fatalf("after UnloadLevel: Unloaded %v, Path %q", l.Unloaded(), l.Path())
+		t.Fatalf("after UnloadRoom: Unloaded %v, Path %q", l.Unloaded(), l.Path())
 	}
 	if count(view) != 0 {
 		t.Fatalf("entities after unload = %d", count(view))
-	}
-	if _, err := e.LoadLevel("missing.json"); err == nil {
-		t.Fatal("want error for missing file")
-	}
-	if _, err := New(Config{}).LoadLevel("x"); err == nil {
-		t.Fatal("want error without FS")
 	}
 }
 

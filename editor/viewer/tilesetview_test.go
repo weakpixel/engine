@@ -143,118 +143,11 @@ func TestTilesetAnimation(t *testing.T) {
 	}
 }
 
-func TestWorldPreview(t *testing.T) {
-	e, v, src, rec := openFiles(t, testassets.Lib(), "world-1/world-1.world")
-	wv := v.inner.(*worldView)
-	if len(wv.maps) != 2 {
-		t.Fatalf("maps = %d, want 2", len(wv.maps))
-	}
-	// Map 1 spans (-96, 0) to (0, 64), map 2 (0, 0) to (64, 64).
-	if got := label(t, v, "world.bounds"); got != "-96, 0, 160 × 64" {
-		t.Errorf("bounds = %q", got)
-	}
-	if cam := e.Camera(); cam.Pos.X != -16 || cam.Pos.Y != 32 {
-		t.Errorf("camera = %+v, want centered on the union", *cam)
-	}
-	if got := label(t, v, "map.which"); got == "" || got[0] == '0' {
-		t.Logf("nothing hovered yet: %q", got)
-	}
-	moveTo(e, src, wv.shell, gfx.Vec2{X: -50, Y: 30}) // inside map 1
-	e.Update()
-	if got := label(t, v, "map.which"); got != "0 (hover)" {
-		t.Fatalf("hover = %q", got)
-	}
-	if got := label(t, v, "map.file"); got != "world-1/level-1.tmj" {
-		t.Errorf("file = %q", got)
-	}
-	// One click selects and sends nothing; the second click of a double
-	// click opens the map's first level.
-	click := func() {
-		src.Frame.Mouse.Buttons = 1
-		e.Update()
-		src.Frame.Mouse.Buttons = 0
-		e.Update()
-	}
-	click()
-	if got := opens(rec); len(got) != 0 {
-		t.Fatalf("a single click opened %v", got)
-	}
-	if got := label(t, v, "map.which"); got != "0 (selected)" {
-		t.Errorf("after one click = %q", got)
-	}
-	click()
-	if got := opens(rec); !slices.Equal(got, []string{"world-1/level-1.level.json"}) {
-		t.Errorf("double click opened %v", got)
-	}
-	// Clicks far apart in time are two single clicks.
-	for range 2 * doubleClickTicks {
-		e.Update()
-	}
-	click()
-	for range 2 * doubleClickTicks {
-		e.Update()
-	}
-	click()
-	if got := opens(rec); len(got) != 1 {
-		t.Errorf("slow clicks opened %v", got)
-	}
-	// The buttons do the same as a double click.
-	press(t, v, "level.0")
-	press(t, v, "map.preview")
-	if got := opens(rec); !slices.Equal(got[1:], []string{"world-1/level-1.level.json", "world-1/level-1.tmj"}) {
-		t.Errorf("buttons opened %v", got[1:])
-	}
-	// Map 2 has no level: a double click does nothing.
-	moveTo(e, src, wv.shell, gfx.Vec2{X: 30, Y: 30})
-	e.Update()
-	n := len(opens(rec))
-	click()
-	click()
-	if len(opens(rec)) != n {
-		t.Error("a map without a level opened something")
-	}
-	if got := label(t, v, "levels.none"); got != "none" {
-		t.Errorf("levels = %q", got)
-	}
-}
-
-func TestWorldGroupLevelAndReload(t *testing.T) {
-	files := testassets.Lib()
-	files["world-1/world-1.level.json"] = &fstest.MapFile{Data: []byte("{}")}
-	e, v, src, _ := openFiles(t, files, "world-1/world-1.world")
-	wv := v.inner.(*worldView)
-	if !slices.Equal(wv.maps[1].levels, []string{"world-1/world-1.level.json"}) {
-		t.Errorf("map 2 levels = %v, want the group level (its backdrop is the world)", wv.maps[1].levels)
-	}
-	if len(wv.maps[0].levels) != 2 {
-		t.Errorf("map 1 levels = %v, want its own and the group's", wv.maps[0].levels)
-	}
-	moveTo(e, src, wv.shell, gfx.Vec2{X: 30, Y: 30})
-	e.Update()
-	src.Frame.Mouse.Buttons = 1
-	e.Update()
-	src.Frame.Mouse.Buttons = 0
-	before := wv.versions
-	e.Assets().Changed("world-1/level-2.tmj")
-	for range 5 {
-		e.Update()
-		if !slices.Equal(wv.versions, before) {
-			break
-		}
-	}
-	if slices.Equal(wv.versions, before) {
-		t.Fatal("the world did not reload after one of its maps changed")
-	}
-	if wv.sel != 1 {
-		t.Errorf("selection = %d after the reload, want it kept at 1", wv.sel)
-	}
-}
-
 // Switching from a Tiled file to another removes the layers and tiles.
 func TestSwitchingAwayFromTiledFiles(t *testing.T) {
 	files := testassets.Lib()
 	files["box.png"] = &fstest.MapFile{Data: pngBytes(t, 16, 16)}
-	for _, key := range []string{"world-1/level-1.tmj", "world-1/world-1.world", "temple/temple.tsj"} {
+	for _, key := range []string{"world-1/level-1.tmj", "temple/temple.tsj"} {
 		v := New().(*Viewer)
 		sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: key, FS: files})
 		e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh})

@@ -28,9 +28,8 @@ func TestGroups(t *testing.T) {
 		{"texture", texture, "box.png", []string{"image", "view"}},
 		{"atlas", atlas, "hero.atlas.json", []string{"frames", "atlas", "image", "view"}},
 		{"font", font, "ui.ttf", []string{"font", "sizes", "view"}},
-		{"map", lib, "world-1/level-1.tmj", []string{"map", "layers", "objects", "object", "levels", "view"}},
+		{"map", lib, "world-1/level-1.tmj", []string{"map", "layers", "objects", "object", "warnings", "view"}},
 		{"tileset", lib, "temple/temple.tsj", []string{"tileset", "show", "tile", "view"}},
-		{"world", lib, "world-1/world-1.world", []string{"maps", "world", "map", "view"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -86,32 +85,6 @@ func TestAtlasFrameList(t *testing.T) {
 	}
 	if err := v.Set("atlas.frame", []byte(`"2"`)); err == nil {
 		t.Error("a frame out of range was accepted")
-	}
-}
-
-func TestWorldMapList(t *testing.T) {
-	_, v, _, rec := openFiles(t, testassets.Lib(), "world-1/world-1.world")
-	list, ok := v.State().Find("world.map")
-	if !ok || len(list.Items) != 2 || list.Items[1].ID != v.inner.(*worldView).maps[1].key {
-		t.Fatalf("map collection = %+v", list)
-	}
-	if err := v.Set("world.map", mustJSON(t, list.Items[1].ID)); err != nil {
-		t.Fatal(err)
-	}
-	if got := label(t, v, "map.which"); got != "1 (selected)" {
-		t.Errorf("after Set 2 = %q, want map 1 selected", got)
-	}
-	if got := opens(rec); len(got) != 0 {
-		t.Errorf("selecting by list opened %v", got)
-	}
-	if err := v.Set("world.map", []byte(`""`)); err != nil {
-		t.Fatal(err)
-	}
-	if got := label(t, v, "map.which"); got == "1 (selected)" || got == "0 (selected)" {
-		t.Errorf("after clearing = %q, want no selection", got)
-	}
-	if err := v.Set("world.map", []byte(`"nope.tmj"`)); err == nil {
-		t.Error("a map out of range was accepted")
 	}
 }
 

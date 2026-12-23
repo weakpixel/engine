@@ -10,7 +10,7 @@ import (
 )
 
 // Tool is a development tool attached to an Engine with [Config.Tool], for
-// example a level editor. It can pause and step the game, filter the input
+// example an editor. It can pause and step the game, filter the input
 // the game sees and draw over the finished frame at window resolution. The
 // engine never implements one: a game that sets no Tool links no tool code
 // and pays one nil check per Update and Draw.

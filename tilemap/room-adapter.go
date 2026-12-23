@@ -100,10 +100,9 @@ func (l mapLoader) finishRoom(ctx *asset.FinishContext, dec roomMapFile) (Map, e
 	}
 	return buildMap(mapSpec{
 		tileW: f.TileSize.X, tileH: f.TileSize.Y,
-		renderOrder: RightDown,
-		tilesets:    sets,
-		layers:      layers,
-		bounds:      gfx.Rect{Max: gfx.Vec2{X: float32(r.Size.X), Y: float32(r.Size.Y)}},
+		tilesets: sets,
+		layers:   layers,
+		bounds:   gfx.Rect{Max: gfx.Vec2{X: float32(r.Size.X), Y: float32(r.Size.Y)}},
 
 		placeholderSize: l.sprites.Get(gfx.SpriteHandle{}).Size,
 	})

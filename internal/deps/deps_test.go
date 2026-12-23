@@ -128,6 +128,20 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "worldmap/worldfile is read by the runtime, the tools and editor hosts, and may depend on nothing but the standard library",
 		},
 		{
+			name: "the Tiled map converter uses the standard library and the format packages",
+			pkgs: []string{"worldmap/tiledimport"},
+			allowed: func(dep string) bool {
+				return dep == root+"tiled" || dep == root+"fileformat" || dep == root+"worldmap/worldfile"
+			},
+			reason: "worldmap/tiledimport may import the standard library, tiled, fileformat and worldmap/worldfile only",
+		},
+		{
+			name:    "games do not read Tiled maps",
+			pkgs:    []string{"game", "scriptgame", "room", "tilemap", "tools/wpix-runtime"},
+			allowed: func(dep string) bool { return dep != root+"worldmap/tiledimport" },
+			reason:  "a Tiled map is converted by the editor's preview only: games load native worlds",
+		},
+		{
 			name:    "xmath uses the standard library only",
 			pkgs:    []string{"xmath"},
 			allowed: func(dep string) bool { return false },

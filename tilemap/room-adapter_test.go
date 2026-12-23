@@ -11,10 +11,10 @@ import (
 	"github.com/weakpixel/engine/gfx"
 )
 
-// plainRoomTiles are plainMap's cells as room entries (local ids of t.tsj).
-const plainRoomTiles = `[1, {"id":2,"flip":["horizontal"]}, null, 3,
+// plainRoomTiles are the cells of [plainMap] (local ids of t.tsj).
+const plainRoomTiles = `1, {"id":2,"flip":["horizontal"]}, null, 3,
 	2, 1, {"id":1,"flip":["diagonal"]}, null,
-	3, null, 0, 3]`
+	3, null, 0, 3`
 
 // plainWorld is a world in folder w/ (so its root-relative keys exercise
 // worldfile.DepPath) whose room "start" has plainMap's tile layer as "l",
@@ -29,7 +29,7 @@ func plainWorld() string {
 		{"id":"main","kind":"objects"}],
 	"tilesets":[{"id":"tall","source":"tall.tsj"},{"id":"t","source":"t.tsj"}],
 	"rooms":[{"id":"start","position":{"x":-32,"y":0},"size":{"x":32,"y":24},"layers":{
-		"l":{"width":4,"height":3,"tiles":` + plainRoomTiles + `},
+		"l":{"width":4,"height":3,"tiles":[` + plainRoomTiles + `]},
 		"walls":{"cellOrigin":{"x":-1,"y":2},"width":2,"height":1,"tiles":[3,null]}
 	},"objects":[]},
 	{"id":"other","position":{"x":0,"y":0},"size":{"x":8,"y":8},"layers":{
@@ -42,7 +42,6 @@ var image16 = image.Pt(16, 16)
 func roomFiles(t testing.TB, world string) fstest.MapFS {
 	files := tilesetFiles(t)
 	files["w/forest.world.json"] = textFile(world)
-	files["m.tmj"] = textFile(plainMap("", ""))
 	return files
 }
 
@@ -54,7 +53,7 @@ func TestRoomMap(t *testing.T) {
 	}
 	maps := MapStoreOf(srv)
 	m := maps.Get(h)
-	if m.TileW != 8 || m.TileH != 8 || m.Tiled != nil || m.RenderOrder != RightDown {
+	if m.TileW != 8 || m.TileH != 8 {
 		t.Fatalf("map = %+v", m)
 	}
 	if m.Bounds() != (gfx.Rect{Max: gfx.Vec2{X: 32, Y: 24}}) {
@@ -84,36 +83,18 @@ func TestRoomMap(t *testing.T) {
 		t.Errorf("walls = %+v", walls)
 	}
 
-	// The room's tile layer equals plainMap's, tile for tile and flip for
-	// flip, apart from the tileset's first id.
-	th, err := LoadMapSync(srv.Global(), "m.tmj")
-	if err != nil {
-		t.Fatal(err)
-	}
-	tm := maps.Get(th)
-	ref := tm.Layers[0]
-	if l.W != ref.W || l.H != ref.H || len(l.Cells) != len(ref.Cells) {
-		t.Fatalf("l = %dx%d, want %dx%d", l.W, l.H, ref.W, ref.H)
-	}
-	for i := range ref.Cells {
-		if (ref.Cells[i] == 0) != (l.Cells[i] == 0) {
-			t.Errorf("cell %d = %v, want %v", i, l.Cells[i], ref.Cells[i])
-			continue
-		}
-		if ref.Cells[i] == 0 {
-			continue
-		}
-		rt, _ := tm.Tile(ref.Cells[i].Tile())
-		gt, _ := m.Tile(l.Cells[i].Tile())
-		if rt.Sprite != gt.Sprite || ref.Cells[i].Flip() != l.Cells[i].Flip() {
-			t.Errorf("cell %d = %v, want the tile and flip of %v", i, l.Cells[i], ref.Cells[i])
-		}
+	// Tile ids are map-wide: local id + the First of t, the second tileset.
+	want := []Cell{MakeCell(3, 0), MakeCell(4, FlipH), 0, MakeCell(5, 0),
+		MakeCell(4, 0), MakeCell(3, 0), MakeCell(3, FlipD), 0,
+		MakeCell(5, 0), 0, MakeCell(2, 0), MakeCell(5, 0)}
+	if l.W != 4 || l.H != 3 || !slices.Equal(l.Cells, want) {
+		t.Errorf("l = %dx%d %v, want %v", l.W, l.H, l.Cells, want)
 	}
 	if i := m.LayerIndex(&m.Layers[2]); i != 2 {
 		t.Errorf("LayerIndex = %d", i)
 	}
-	if i := m.LayerIndex(&tm.Layers[0]); i != -1 {
-		t.Errorf("LayerIndex of another map's layer = %d", i)
+	if i := m.LayerIndex(&Layer{}); i != -1 {
+		t.Errorf("LayerIndex of another layer = %d", i)
 	}
 }
 
@@ -156,6 +137,7 @@ func TestRoomMapErrors(t *testing.T) {
 	}{
 		{"unknown room", plainWorld(), "w/forest.world.json#attic", []string{`rooms: unknown room "attic"`}},
 		{"no room", plainWorld(), "w/forest.world.json", []string{"a world document is not a map"}},
+		{"not a world", plainWorld(), "t.tsj", []string{"not a room of a world"}},
 		{"tile outside the tileset", strings.Replace(plainWorld(), `"tiles":[3,null]`, `"tiles":[9,null]`, 1),
 			"w/forest.world.json#start", []string{`rooms[start].layers[walls].tiles[0]: tile 9 is not a tile of tileset "t"`}},
 		{"bad document", strings.Replace(plainWorld(), `["t","tall"]`, `["t","tal"]`, 1),
@@ -171,7 +153,7 @@ func TestRoomMapErrors(t *testing.T) {
 }
 
 func TestIsRoomKey(t *testing.T) {
-	if !IsRoomKey("w/forest.world.json#start") || IsRoomKey("w/forest.world.json") || IsRoomKey("m.tmj#x") || IsRoomKey("f.world.json#") {
+	if !IsRoomKey("w/forest.world.json#start") || IsRoomKey("w/forest.world.json") || IsRoomKey("m.json#x") || IsRoomKey("f.world.json#") {
 		t.Error("IsRoomKey")
 	}
 }

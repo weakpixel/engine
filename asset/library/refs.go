@@ -38,7 +38,7 @@ var relRefKeys = map[string]bool{"source": true, "image": true, "fileName": true
 // jsonFile reports whether p is a JSON document the scanner reads.
 func jsonFile(p string) bool {
 	switch fileformat.KindOf(p) {
-	case fileformat.KindMap, fileformat.KindTileset, fileformat.KindTiledWorld:
+	case fileformat.KindMap, fileformat.KindTileset:
 		return !xmlFile(p)
 	}
 	return fileformat.HasSuffix(p, ".json")

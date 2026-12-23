@@ -84,7 +84,7 @@ func newRoomEngine(t *testing.T, fsys fstest.MapFS, onErr func(error)) *Engine {
 	return e
 }
 
-func mustLoadRoom(t *testing.T, e *Engine, world, room string) *Level {
+func mustLoadRoom(t *testing.T, e *Engine, world, room string) *Room {
 	t.Helper()
 	l, err := e.LoadRoom(world, room, tilemap.SpawnOptions{})
 	if err != nil {
@@ -95,7 +95,7 @@ func mustLoadRoom(t *testing.T, e *Engine, world, room string) *Level {
 }
 
 // objectOf returns the entity of the level object with the id.
-func objectOf(t *testing.T, l *Level, id string) ecs.Entity {
+func objectOf(t *testing.T, l *Room, id string) ecs.Entity {
 	t.Helper()
 	for _, o := range l.Objects() {
 		if o.ID == id {
@@ -114,7 +114,7 @@ func TestLoadRoom(t *testing.T) {
 	if err := l.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if w, r := l.Room(); w != "w.world.json" || r != "start" || l.Path() != "w.world.json#start" {
+	if w, r := l.World(), l.ID(); w != "w.world.json" || r != "start" || l.Path() != "w.world.json#start" {
 		t.Fatalf("Room = %q, %q; Path %q", w, r, l.Path())
 	}
 	if l.Bounds() != (gfx.Rect{Min: gfx.Vec2{X: -64, Y: 32}, Max: gfx.Vec2{X: 0, Y: 64}}) {
@@ -122,10 +122,10 @@ func TestLoadRoom(t *testing.T) {
 	}
 
 	// One map at the room position; the data-only layer spawns nothing.
-	if len(l.Maps()) != 1 || len(l.Maps()[0].Layers) != 1 || l.Maps()[0].Pos != (gfx.Vec2{X: -64, Y: 32}) {
-		t.Fatalf("maps = %+v", l.Maps())
+	if len(l.Map().Layers) != 1 || l.Map().Pos != (gfx.Vec2{X: -64, Y: 32}) {
+		t.Fatalf("map = %+v", l.Map())
 	}
-	ground := ecs.GetComp[tilemap.TileLayer](e.World(), l.Maps()[0].Layers[0])
+	ground := ecs.GetComp[tilemap.TileLayer](e.World(), l.Map().Layers[0])
 	if ground.Layer != 300 {
 		t.Fatalf("ground layer = %d, want the base of its band, 300", ground.Layer)
 	}
@@ -177,7 +177,7 @@ func TestLoadRoom(t *testing.T) {
 		t.Error("layer tables")
 	}
 
-	e.UnloadLevel(l)
+	e.UnloadRoom(l)
 	if e.Layers().Options(150).YSort || e.Groups().Len() != 0 || e.WorldLayers().Len() != 0 || len(e.worlds) != 0 {
 		t.Fatal("unloading the last room left the world installed")
 	}
@@ -202,7 +202,7 @@ func TestLoadRoomSharesWorld(t *testing.T) {
 	if len(e.worlds) != 1 || e.worlds["w.world.json"].rooms != 2 {
 		t.Fatalf("world scopes = %v", e.worlds)
 	}
-	e.UnloadLevel(start)
+	e.UnloadRoom(start)
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
 	}
@@ -215,11 +215,11 @@ func TestLoadRoomSharesWorld(t *testing.T) {
 	if got := spriteLayer(e, objectOf(t, loft, "lamp")); got != 0 {
 		t.Fatalf("lamp layer = %d", got)
 	}
-	floor := ecs.GetComp[tilemap.TileLayer](e.World(), loft.Maps()[0].Layers[0])
+	floor := ecs.GetComp[tilemap.TileLayer](e.World(), loft.Map().Layers[0])
 	if floor.Layer != 300 {
 		t.Fatalf("floor layer = %d", floor.Layer)
 	}
-	e.UnloadLevel(loft)
+	e.UnloadRoom(loft)
 	if len(e.worlds) != 0 || e.WorldLayers().Len() != 0 {
 		t.Fatal("world scope kept")
 	}
@@ -243,8 +243,8 @@ func TestWorldLayerVisible(t *testing.T) {
 	if e.WorldLayerVisible("actors") {
 		t.Error("the next room of the world showed actors again")
 	}
-	e.UnloadLevel(start)
-	e.UnloadLevel(loft)
+	e.UnloadRoom(start)
+	e.UnloadRoom(loft)
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestLoadRoomSwapsWorlds(t *testing.T) {
 		t.Fatal("the second world's layers are not installed alone")
 	}
 	// Unloading the first world's room does not touch the installed world.
-	e.UnloadLevel(a)
+	e.UnloadRoom(a)
 	if !e.Layers().Options(50).YSort {
 		t.Fatal("unloading another world uninstalled the installed one")
 	}
@@ -317,10 +317,10 @@ func TestLoadRoomErrors(t *testing.T) {
 
 func TestLoadRoomBadKey(t *testing.T) {
 	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
-	if _, err := e.LoadRoom("w.tmj", "", tilemap.SpawnOptions{}); err == nil || !strings.Contains(err.Error(), `game: LoadRoom "w.tmj": want a .world.json world`) {
+	if _, err := e.LoadRoom("w.json", "", tilemap.SpawnOptions{}); err == nil || !strings.Contains(err.Error(), `game: LoadRoom "w.json": want a .world.json world`) {
 		t.Fatalf("err = %v", err)
 	}
-	if len(e.Levels()) != 0 {
+	if len(e.Rooms()) != 0 {
 		t.Fatal("a refused room was listed")
 	}
 }
@@ -367,14 +367,14 @@ func TestLoadRoomPacked(t *testing.T) {
 	}
 	tickUntil(t, e, loft.Spawned, func() {})
 
-	e.UnloadLevel(start)
+	e.UnloadRoom(start)
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fs.ReadFile(e.Library().FS(), "forest/t.tsj"); err != nil {
 		t.Fatalf("pack unmounted while a room of the world is loaded: %v", err)
 	}
-	e.UnloadLevel(loft)
+	e.UnloadRoom(loft)
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +432,7 @@ func TestLoadRoomCollision(t *testing.T) {
 		t.Errorf("Raycast = %+v, %v; want a hit at x -64", hit, ok)
 	}
 
-	e.UnloadLevel(l)
+	e.UnloadRoom(l)
 	for range space.TileGrids() {
 		t.Fatal("the room's grid is still in the Space")
 	}
@@ -464,7 +464,7 @@ func TestLoadRoomCollisionErrors(t *testing.T) {
 func onlyTileset(t *testing.T, err error) {
 	t.Helper()
 	if err == nil || !strings.Contains(err.Error(), "t.tsj") || strings.Contains(err.Error(), "w.world.json") {
-		t.Fatalf("Level.Err = %v, want the tileset's error alone", err)
+		t.Fatalf("Room.Err = %v, want the tileset's error alone", err)
 	}
 }
 
@@ -487,17 +487,17 @@ func TestLoadRoomMissingTileset(t *testing.T) {
 		}
 		tickUntil(t, e, func() bool { return l.Spawned() || l.Err() != nil }, func() {})
 		onlyTileset(t, l.Err())
-		if len(l.Objects()) == 0 || len(l.Maps()) != 1 || len(l.Maps()[0].Layers) == 0 {
-			t.Fatalf("chunked=%v: objects %d, maps %d", opts.Chunked, len(l.Objects()), len(l.Maps()))
+		if len(l.Objects()) == 0 || len(l.Map().Layers) == 0 {
+			t.Fatalf("chunked=%v: objects %d, layers %d", opts.Chunked, len(l.Objects()), len(l.Map().Layers))
 		}
-		m := e.Stores().Maps().Get(l.Maps()[0].Map)
+		m := e.Stores().Maps().Get(l.Map().Handle)
 		if tile, ok := m.Tile(1); !ok || !tile.Placeholder {
 			t.Errorf("chunked=%v: tile 1 = %+v, %v", opts.Chunked, tile, ok)
 		}
-		e.UnloadLevel(l)
+		e.UnloadRoom(l)
 	}
 	// LoadRoomData: the editor's way in, with the text of the room.
-	l, err := e.LoadRoomData("w.world.json", "start", []byte(roomWorld(roomObjects)), tilemap.SpawnOptions{NoDocuments: true, Chunked: true})
+	l, err := e.LoadRoomData("w.world.json", "start", []byte(roomWorld(roomObjects)), tilemap.SpawnOptions{NoObjects: true, Chunked: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,16 +510,16 @@ func TestLoadRoomMissingTileset(t *testing.T) {
 	}
 
 	// Restoring the file brings the real tiles back, in the same layers.
-	layers := slices.Clone(l.Maps()[0].Layers)
+	layers := slices.Clone(l.Map().Layers)
 	files["t.tsj"], files["t.png"] = tsj, png
 	e.Assets().Changed("t.tsj")
-	mh := l.Maps()[0].Map
+	mh := l.Map().Handle
 	maps := e.Stores().Maps()
 	tickUntil(t, e, func() bool {
 		tile, ok := maps.Get(mh).Tile(1)
 		return ok && !tile.Placeholder
 	}, func() {})
-	for i, en := range l.Maps()[0].Layers {
+	for i, en := range l.Map().Layers {
 		if !e.World().IsAlive(en) || en != layers[i] {
 			t.Errorf("layer %d was respawned", i)
 		}

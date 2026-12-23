@@ -1,10 +1,9 @@
-// Package room moves the game between rooms: levels named by their base key
-// ("cave/cave": cave.level.json plus cave.tmj or cave.world, see
-// game.Engine.LoadLevelBase) entered through exits placed in the level
-// editor, with a
-// screen transition that covers the swap.
+// Package room moves the game between the rooms of native worlds
+// ("forest/forest.world.json", see game.Engine.LoadRoom), entered through
+// exits placed in the level editor, with a screen transition that covers the
+// swap.
 //
-// A [room.Exit] is an area in a GOD level with a target room and a spawn
+// A [room.Exit] is an area with a target room and a spawn
 // name; a [room.Spawn] names a point; a [room.Traveler] (the hero) triggers
 // exits, survives the swap and lands on the spawn. [Install] adds the
 // director to an engine and returns its [Rooms]; [Rooms.GoTo] does the same

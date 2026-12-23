@@ -83,8 +83,8 @@ func (e *Engine) updateStartup(dt time.Duration) bool {
 }
 
 // initialLoadDone reports whether the initial load is finished: the boot
-// load of global/, the global scope and every level loaded so far are done
-// (ready or failed) and those levels have spawned. A failed asset or level
+// load of global/, the global scope and every room loaded so far are done
+// (ready or failed) and those rooms have spawned. A failed asset or room
 // counts as done, so the screen never waits for something broken; its error
 // went to OnAssetError. It may allocate; it only runs while the startup
 // screen is up.
@@ -95,11 +95,11 @@ func (e *Engine) initialLoadDone() bool {
 	if !e.assets.Global().Done() {
 		return false
 	}
-	for _, l := range e.levels {
-		if l.Done() && l.Spawned() {
+	for _, room := range e.rooms {
+		if room.Done() && room.Spawned() {
 			continue
 		}
-		if l.Done() && l.Err() != nil {
+		if room.Done() && room.Err() != nil {
 			continue
 		}
 		return false
@@ -110,8 +110,8 @@ func (e *Engine) initialLoadDone() bool {
 // startupProgress counts the assets of the initial load for StartupState.
 func (e *Engine) startupProgress() (ready, total int) {
 	ready, total = e.assets.Global().Progress()
-	for _, l := range e.levels {
-		r, t := l.Progress()
+	for _, room := range e.rooms {
+		r, t := room.Progress()
 		ready += r
 		total += t
 	}

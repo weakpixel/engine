@@ -22,22 +22,21 @@ type Kind string
 
 // The file kinds.
 const (
-	Sheet      Kind = "sheet"      // a grid sprite sheet, edited
-	Anim       Kind = "anim"       // an animation definition, edited
-	Fx         Kind = "fx"         // a particle effect, edited
-	Prefab     Kind = "prefab"     // a prefab, edited in the level editor's prefab stage
-	Texture    Kind = "texture"    // an image
-	Atlas      Kind = "atlas"      // a texture atlas with named frames
-	Font       Kind = "font"       // a TrueType or OpenType font
-	Audio      Kind = "audio"      // a sound or music file (WAV, Ogg Vorbis, MP3), with sound
-	Shader     Kind = "shader"     // a Kage shader
-	Map        Kind = "map"        // a Tiled map
-	Tileset    Kind = "tileset"    // a Tiled tileset
-	TiledWorld Kind = "tiledworld" // a Tiled world
-	World      Kind = "world"      // a native world with its rooms, edited in the level editor's world stage
-	Aseprite   Kind = "aseprite"   // an Aseprite export, previewed read-only (the format belongs to Aseprite)
-	Voice      Kind = "voice"      // a voice of package speech, with sound
-	Dialogue   Kind = "dialogue"   // a dialogue of package speech, with sound
+	Sheet    Kind = "sheet"    // a grid sprite sheet, edited
+	Anim     Kind = "anim"     // an animation definition, edited
+	Fx       Kind = "fx"       // a particle effect, edited
+	Prefab   Kind = "prefab"   // a prefab, edited in the level editor's prefab stage
+	Texture  Kind = "texture"  // an image
+	Atlas    Kind = "atlas"    // a texture atlas with named frames
+	Font     Kind = "font"     // a TrueType or OpenType font
+	Audio    Kind = "audio"    // a sound or music file (WAV, Ogg Vorbis, MP3), with sound
+	Shader   Kind = "shader"   // a Kage shader
+	Map      Kind = "map"      // a Tiled map
+	Tileset  Kind = "tileset"  // a Tiled tileset
+	World    Kind = "world"    // a native world with its rooms, edited in the level editor's world stage
+	Aseprite Kind = "aseprite" // an Aseprite export, previewed read-only (the format belongs to Aseprite)
+	Voice    Kind = "voice"    // a voice of package speech, with sound
+	Dialogue Kind = "dialogue" // a dialogue of package speech, with sound
 )
 
 // Info is one file kind.
@@ -74,7 +73,6 @@ var All = []Info{
 	kind(Info{Kind: Shader, File: fileformat.KindShader}),
 	kind(Info{Kind: Map, File: fileformat.KindMap}),
 	kind(Info{Kind: Tileset, File: fileformat.KindTileset}),
-	kind(Info{Kind: TiledWorld, File: fileformat.KindTiledWorld}),
 	kind(Info{Kind: Aseprite, File: fileformat.KindAseprite}),
 	kind(Info{Kind: Voice, File: fileformat.KindVoice, Sound: true}),
 	kind(Info{Kind: Dialogue, File: fileformat.KindDialogue, Sound: true}),
@@ -103,15 +101,16 @@ func Of(name string) (Info, error) {
 // OfFile returns the kind of the file name or asset key name in fsys. The
 // name decides, without opening the file, unless no suffix matches and the
 // name is a plain *.json or *.xml ([fileformat.Sniffs]): then the content
-// is read, up to [fileformat.MaxSize], and a Tiled map, tileset or world,
-// an Aseprite export or a TexturePacker or TextureAtlas XML atlas gives its
-// kind. A Tiled XML
-// map (TMX) is an error, since the engine does not read it. A name or
+// is read, up to [fileformat.MaxSize], and a Tiled map or tileset, an
+// Aseprite export or a TexturePacker or TextureAtlas XML atlas gives its
+// kind. A Tiled XML map (TMX) and a Tiled world (*.world) are errors, since
+// the engine does not read them. A name or
 // content of no kind is the error of [Of]; for content, it adds that no
 // format was found. A file that cannot be read gives the read error.
 func OfFile(fsys fs.FS, name string) (Info, error) {
 	info, err := Of(name)
-	if err == nil || fileformat.KindOf(name) != fileformat.KindUnknown || !fileformat.Sniffs(name) {
+	named := fileformat.KindOf(name) != fileformat.KindUnknown
+	if err == nil || named || !fileformat.Sniffs(name) && !fileformat.HasSuffix(name, fileformat.TiledWorldSuffix) {
 		return info, err
 	}
 	k, rerr := fileformat.KindOfFile(fsys, name)

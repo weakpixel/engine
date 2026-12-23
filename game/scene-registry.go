@@ -1,7 +1,7 @@
 package game
 
 // AddScene makes s known by its name, so code that only has a name (a script,
-// a level object) can push it: see [Engine.Scene]. Adding does not push s;
+// a room object) can push it: see [Engine.Scene]. Adding does not push s;
 // a scene may be added before or after it was first pushed.
 //
 // Panics with "game: nil scene" for a nil s, "game: AddScene: scene has no

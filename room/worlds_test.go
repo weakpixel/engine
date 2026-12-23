@@ -59,8 +59,8 @@ func startForest(t *testing.T) *env {
 	t.Helper()
 	en := newEnvFiles(t, Config{}, worldFiles())
 	ecs.SetComp(en.e.World(), en.hero, gfx.Sprite{Layer: 101}) // actors + 1 in forest
-	if !en.rooms.StartWorld(forestKey, "", "start") {
-		t.Fatal("StartWorld returned false")
+	if !en.rooms.Start(forestKey, "", "start") {
+		t.Fatal("Start returned false")
 	}
 	en.idle(t)
 	if err := errors.Join(en.errs...); err != nil {
@@ -69,7 +69,7 @@ func startForest(t *testing.T) *env {
 	return en
 }
 
-func TestStartWorld(t *testing.T) {
+func TestStartDefaultRoom(t *testing.T) {
 	en := startForest(t)
 	if en.rooms.Room() != "start" || en.rooms.World() != forestKey {
 		t.Fatalf("room %q world %q", en.rooms.Room(), en.rooms.World())
@@ -204,8 +204,8 @@ func arenaFiles() fstest.MapFS {
 func startArena(t *testing.T, cfg Config) *env {
 	t.Helper()
 	en := newEnvFiles(t, cfg, arenaFiles())
-	if !en.rooms.StartWorld(arenaKey, "", "start") {
-		t.Fatal("StartWorld returned false")
+	if !en.rooms.Start(arenaKey, "", "start") {
+		t.Fatal("Start returned false")
 	}
 	en.idle(t)
 	if err := errors.Join(en.errs...); err != nil {
@@ -250,8 +250,8 @@ func TestWorldRoomCameraOnEnterWins(t *testing.T) {
 		rig.Zoom = camera.Zoom{Mode: camera.ZoomFixed, Value: 5}
 	}}
 	en = newEnvFiles(t, cfg, arenaFiles())
-	if !en.rooms.StartWorld(arenaKey, "", "start") {
-		t.Fatal("StartWorld returned false")
+	if !en.rooms.Start(arenaKey, "", "start") {
+		t.Fatal("Start returned false")
 	}
 	en.idle(t)
 	rig := en.e.CameraRig()
@@ -260,5 +260,18 @@ func TestWorldRoomCameraOnEnterWins(t *testing.T) {
 	}
 	if rig.Mode != "static" {
 		t.Errorf("mode %q: OnEnter did not set it, the room's stays", rig.Mode)
+	}
+}
+
+// TestStartWithoutSpawn: a room entered without a spawn name, such as a menu,
+// leaves the travelers where they are and reports nothing.
+func TestStartWithoutSpawn(t *testing.T) {
+	en := newEnvFiles(t, Config{}, worldFiles())
+	en.walk(gfx.Vec2{X: 3, Y: 4})
+	en.update(t, 1)
+	en.rooms.Start(forestKey, "loft", "")
+	en.idle(t)
+	if en.rooms.Room() != "loft" || en.pos() != (gfx.Vec2{X: 3, Y: 4}) || len(en.errs) != 0 {
+		t.Fatalf("room %q, hero %v, errors %v", en.rooms.Room(), en.pos(), en.errs)
 	}
 }

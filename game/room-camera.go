@@ -18,9 +18,9 @@ type roomCamera struct {
 	// anything.
 	applied bool
 	base    camera.Settings
-	// owner is the room level whose settings are applied: the last one that
+	// owner is the room whose settings are applied: the last one that
 	// spawned, or the one that took over when it unloaded.
-	owner *Level
+	owner *Room
 	// version is the version of owner's world the settings were resolved
 	// from; a reload applies again.
 	version uint32
@@ -56,15 +56,15 @@ func (e *Engine) SetCameraBase(s camera.Settings) {
 	e.applyRoomCamera(e.cam.owner, false)
 }
 
-// RoomCamera returns the camera settings the room level l asks for: the
+// Camera returns the camera settings the room asks for: the
 // game's own settings ([Engine.CameraBase]) with the world's camera block
 // and then the room's merged over them. Code that does not use the engine's
 // automatic application ([Config.NoRoomCamera]) applies it with
-// Engine.CameraRig().SetSettings. It returns the zero Settings for a level
-// that is not a room of a native world, and before the room's world is
+// Engine.CameraRig().SetSettings. It returns the zero Settings for a
+// document, and before the room's world is
 // Ready.
-func (l *Level) RoomCamera() camera.Settings {
-	r := l.room
+func (rm *Room) Camera() camera.Settings {
+	r := rm.world
 	if r == nil || r.room == nil {
 		return camera.Settings{}
 	}
@@ -119,18 +119,18 @@ func CameraSettings(base camera.Settings, c worldfile.Camera) camera.Settings {
 			base.Spring.Damping = float32(*s.Damping)
 		}
 	}
-	if l := c.LookAhead; l != nil {
-		if l.On != nil {
-			base.LookAhead.On = *l.On
+	if rm := c.LookAhead; rm != nil {
+		if rm.On != nil {
+			base.LookAhead.On = *rm.On
 		}
-		if l.Distance != nil {
-			base.LookAhead.Distance = float32(*l.Distance)
+		if rm.Distance != nil {
+			base.LookAhead.Distance = float32(*rm.Distance)
 		}
-		if l.Time != nil {
-			base.LookAhead.Time = seconds(*l.Time)
+		if rm.Time != nil {
+			base.LookAhead.Time = seconds(*rm.Time)
 		}
-		if l.MinSpeed != nil {
-			base.LookAhead.MinSpeed = float32(*l.MinSpeed)
+		if rm.MinSpeed != nil {
+			base.LookAhead.MinSpeed = float32(*rm.MinSpeed)
 		}
 	}
 	return base
@@ -145,54 +145,53 @@ func roomRect(room *worldfile.Room) gfx.Rect {
 	return gfx.Rect{Min: pos, Max: pos.Add(gfx.Vec2{X: float32(room.Size.X), Y: float32(room.Size.Y)})}
 }
 
-// ApplyRoomCamera makes the room level l the one whose camera blocks the
+// ApplyRoomCamera makes the room rm the one whose camera blocks the
 // rig uses, as if it had just spawned: the rig gets its settings (the
 // game's own, then the world's and the room's block, see
-// [Level.RoomCamera]), its rectangle as the bounds, and a snap. Several
-// rooms can be loaded at once (a level editor's overview, rooms kept beside
+// [Room.Camera]), its rectangle as the bounds, and a snap. Several
+// rooms can be loaded at once (an editor's overview, rooms kept beside
 // the current one), and the last one to spawn is the one whose settings the
 // engine applied; call this to pick another. It works with
-// [Config.NoRoomCamera] too. When the level unloads, the settings of another
+// [Config.NoRoomCamera] too. When the room unloads, the settings of another
 // loaded room, or else the game's own, come back.
 //
-// It panics with `game: ApplyRoomCamera: not a spawned room level` for a
-// level that is not a spawned room of a native world, and for an unloaded
-// one.
-func (e *Engine) ApplyRoomCamera(l *Level) {
-	if l == nil || l.room == nil || l.room.room == nil || !l.spawned || l.scope == nil {
-		panic("game: ApplyRoomCamera: not a spawned room level")
+// It panics with `game: ApplyRoomCamera: not a spawned room` for a room that
+// has not spawned, a document and an unloaded room.
+func (e *Engine) ApplyRoomCamera(rm *Room) {
+	if rm == nil || rm.world == nil || rm.world.room == nil || !rm.spawned || rm.scope == nil {
+		panic("game: ApplyRoomCamera: not a spawned room")
 	}
-	e.useRoomCamera(l)
+	e.useRoomCamera(rm)
 }
 
-// enterRoomCamera applies the settings of the room level l that just
+// enterRoomCamera applies the settings of the room rm that just
 // spawned, unless Config.NoRoomCamera. The director and the game's OnEnter
 // run later and have the last word.
-func (e *Engine) enterRoomCamera(l *Level) {
+func (e *Engine) enterRoomCamera(rm *Room) {
 	if !e.cfg.NoRoomCamera {
-		e.useRoomCamera(l)
+		e.useRoomCamera(rm)
 	}
 }
 
-// useRoomCamera makes l the owner of the rig's camera settings: the first
+// useRoomCamera makes rm the owner of the rig's camera settings: the first
 // room captures the game's own settings, and every room sets the rig's
 // settings and bounds and snaps it.
-func (e *Engine) useRoomCamera(l *Level) {
+func (e *Engine) useRoomCamera(rm *Room) {
 	if !e.cam.applied {
 		e.cam.base, e.cam.applied = e.rig.Settings(), true
 	}
-	e.cam.owner = l
-	e.applyRoomCamera(l, true)
+	e.cam.owner = rm
+	e.applyRoomCamera(rm, true)
 }
 
-// applyRoomCamera sets the rig from the room level l, which becomes the
+// applyRoomCamera sets the rig from the room rm, which becomes the
 // owner: its current settings ([Engine.currentRoom]), and its bounds
 // (always on a spawn, else only while the game left the last ones alone). A
 // spawn also snaps the rig, so the camera jumps instead of sweeping from the
 // old room.
-func (e *Engine) applyRoomCamera(l *Level, spawn bool) {
+func (e *Engine) applyRoomCamera(rm *Room, spawn bool) {
 	c := &e.cam
-	room, file := e.currentRoom(l.room)
+	room, file := e.currentRoom(rm.world)
 	e.rig.SetSettings(mergeCamera(c.base, file, room))
 	if b := roomRect(room); spawn || e.rig.Bounds == c.bounds {
 		e.rig.Bounds, c.bounds = b, b
@@ -200,8 +199,8 @@ func (e *Engine) applyRoomCamera(l *Level, spawn bool) {
 	if spawn {
 		e.rig.Snap()
 	}
-	c.owner = l
-	c.version = l.room.cam.version
+	c.owner = rm
+	c.version = rm.world.cam.version
 }
 
 // currentRoom returns room r as of its world's latest version: a reload (a
@@ -210,16 +209,16 @@ func (e *Engine) applyRoomCamera(l *Level, spawn bool) {
 // While the world is not Ready, or its new version does not decode (the
 // room's own reload reports that), it returns the last good one, at first
 // the room r spawned from.
-func (e *Engine) currentRoom(r *roomLevel) (*worldfile.Room, *worldfile.File) {
+func (e *Engine) currentRoom(r *worldRoom) (*worldfile.Room, *worldfile.File) {
 	worlds := e.Stores().Worlds()
-	v := worlds.Version(r.world.world)
+	v := worlds.Version(r.ref.world)
 	if r.cam.room == nil {
 		r.cam = roomVersion{room: r.room, file: r.file}
 	}
 	if v == r.cam.version {
 		return r.cam.room, r.cam.file
 	}
-	w, st := worlds.Lookup(r.world.world)
+	w, st := worlds.Lookup(r.ref.world)
 	if st != asset.Ready {
 		return r.cam.room, r.cam.file
 	}
@@ -237,8 +236,8 @@ func (e *Engine) syncRoomCamera() {
 	if c.owner == nil {
 		return
 	}
-	r := c.owner.room
-	if e.Stores().Worlds().Version(r.world.world) == c.version {
+	r := c.owner.world
+	if e.Stores().Worlds().Version(r.ref.world) == c.version {
 		return
 	}
 	// Apply only once the new version is decoded: while the world is not
@@ -249,16 +248,16 @@ func (e *Engine) syncRoomCamera() {
 	}
 }
 
-// leaveRoomCamera is called when the room level l unloads. The settings of
+// leaveRoomCamera is called when the room rm unloads. The settings of
 // another spawned room take over; with none left the game's own come back
-// (the bounds stay, as for every level unload).
-func (e *Engine) leaveRoomCamera(l *Level) {
+// (the bounds stay, as for every room unload).
+func (e *Engine) leaveRoomCamera(rm *Room) {
 	c := &e.cam
-	if c.owner != l {
+	if c.owner != rm {
 		return
 	}
-	for i := len(e.levels) - 1; i >= 0; i-- {
-		if o := e.levels[i]; o != l && o.room != nil && o.spawned && o.room.room != nil {
+	for i := len(e.rooms) - 1; i >= 0; i-- {
+		if o := e.rooms[i]; o != rm && o.world != nil && o.spawned && o.world.room != nil {
 			e.applyRoomCamera(o, false)
 			return
 		}

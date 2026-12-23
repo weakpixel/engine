@@ -15,6 +15,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/tilemap"
 )
 
 // libraryFS returns the files of the libraries example in testdata, plus
@@ -82,7 +83,7 @@ func newLibraryEngine(t *testing.T, files fstest.MapFS, from int) *testEngine {
 
 // TestLibrariesExample runs the example of the script libraries design: a
 // behavior and a system import two libraries of global/, one of which
-// imports the other; their components come from a prefab and a level,
+// imports the other; their components come from a prefab and a room,
 // with an asset and an entity reference.
 func TestLibrariesExample(t *testing.T) {
 	for _, from := range []int{fromRoot, fromLibrary, fromPacks, onDemand} {
@@ -100,7 +101,7 @@ func TestLibrariesExample(t *testing.T) {
 			}
 			te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 			te.e.AddRunner(game.StageSimulate, "smash", System("forest/lib/smash", "Smash"))
-			if _, err := te.e.LoadLevel("forest/clearing.level.json"); err != nil {
+			if _, err := te.e.LoadRoom("forest/clearing.world.json", "", tilemap.SpawnOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			gametest.StepUntil(t, te.e, 60, "the golem and the tank die", func() bool {

@@ -18,8 +18,8 @@ import (
 )
 
 // This file loads rooms of native worlds (*.world.json, see
-// doc/guide/engine/worlds.md). A room is a Level whose map is the asset
-// "<world>#<room>" and whose objects are the room's GOD document. Rooms of
+// doc/guide/engine/worlds.md). A room's map is the asset
+// "<world>#<room>" and its objects are a GOD document. Rooms of
 // one world share a world scope (worldRef) that holds the World asset (and
 // through it the tilesets and effect shaders) and the library packs, so
 // moving between rooms of a world reloads and remounts nothing.
@@ -34,17 +34,19 @@ type worldRef struct {
 	// world is loaded into scope once the packs are mounted (zero until
 	// then).
 	world worldmap.WorldHandle
-	// rooms counts the room levels of the world that are not unloaded.
+	// rooms counts the rooms of the world that are not unloaded.
 	rooms int
 }
 
-// roomLevel is the room part of a Level.
-type roomLevel struct {
-	// e is the engine, for Level.RoomCamera.
-	e     *Engine
-	world *worldRef
+// worldRoom is the world part of a Room.
+type worldRoom struct {
+	// e is the engine, for Room.Camera.
+	e   *Engine
+	ref *worldRef
 	// id is the room id; "" until the world is Ready for a default-room load.
 	id string
+	// tiles is the room's map, set with room.
+	tiles tilemap.MapHandle
 	// room is the decoded room, nil until the world is Ready.
 	room *worldfile.Room
 	// file is the decoded world the room came from, set with room.
@@ -85,14 +87,14 @@ type installedWorld struct {
 
 // LoadRoom loads the room roomID of the native world document worldKey
 // ("forest.world.json"; roomID "" is the world's defaultRoom) into a new
-// Level and returns at once. The engine spawns it in the assets stage of the
+// Room and returns at once. The engine spawns it in the assets stage of the
 // tick in which the world, the room's map and the room's prefabs are Ready,
 // before any game system runs:
 //
 //   - the room's map ("<worldKey>#<roomID>", a tilemap.Map) at the room's
 //     position, each drawn map layer in its world layer's band at base +
 //     sublayer (opts.Chunked applies; opts.Pos, BaseLayer and LayerFor are
-//     ignored);
+//     ignored; opts.NoObjects leaves out the next point);
 //   - the room's objects as one GOD document, with every drawn component of
 //     a root or LayerAbsolute object moved into its record's band and every
 //     root moved by the room's position;
@@ -101,16 +103,16 @@ type installedWorld struct {
 //
 // The world and its tilesets live in a world scope shared by the loaded
 // rooms of that world and released with the last of them; the room's own
-// assets live in the Level's scope. With a library, the world's package and
+// assets live in the Room's scope. With a library, the world's package and
 // the packages it uses are mounted first and held by the world scope.
 //
 // It returns an error when Config.FS is nil, for a key without the
 // .world.json suffix and for a key in a package the library does not have.
 // Problems found later (a bad document, an unknown room, a drawing object
 // without a layer, a layer offset out of range, an effect that overlaps a
-// game group) go to [Level.Err] and Config.OnAssetError; the room then
+// game group) go to [Room.Err] and Config.OnAssetError; the room then
 // spawns nothing. Call it from a Start hook or a system.
-func (e *Engine) LoadRoom(worldKey, roomID string, opts tilemap.SpawnOptions) (*Level, error) {
+func (e *Engine) LoadRoom(worldKey, roomID string, opts tilemap.SpawnOptions) (*Room, error) {
 	if e.cfg.FS == nil {
 		return nil, fmt.Errorf("game: LoadRoom %q: Config.FS is nil", worldKey)
 	}
@@ -131,17 +133,14 @@ func (e *Engine) LoadRoom(worldKey, roomID string, opts tilemap.SpawnOptions) (*
 	if roomID != "" {
 		path += "#" + roomID
 	}
-	l := &Level{path: path, scope: e.assets.NewScope(path), opts: opts, room: &roomLevel{e: e, world: wr, id: roomID}}
-	l.load = wr.load
+	rm := &Room{path: path, scope: e.assets.NewScope(path), opts: opts, load: wr.load, world: &worldRoom{e: e, ref: wr, id: roomID}}
 	if wr.load == nil || wr.load.Mounted() {
-		l.started = true
-		e.startRoom(l)
+		e.startRoom(rm)
 	} else {
-		l.start = func() error { e.startRoom(l); return nil }
-		e.packagePending = append(e.packagePending, l)
+		e.packagePending = append(e.packagePending, rm)
 	}
-	e.levels = append(e.levels, l)
-	return l, nil
+	e.rooms = append(e.rooms, rm)
+	return rm, nil
 }
 
 // acquireWorld returns the world scope of key, created on first use, and
@@ -179,56 +178,56 @@ func (e *Engine) releaseWorld(wr *worldRef) {
 
 // startRoom loads the world (once per world scope) and queues the room for
 // spawning; the world's packs are mounted.
-func (e *Engine) startRoom(l *Level) {
-	wr := l.room.world
+func (e *Engine) startRoom(rm *Room) {
+	rm.started = true
+	wr := rm.world.ref
 	if wr.world.IsZero() {
 		wr.world = worldmap.LoadWorld(wr.scope, wr.key)
 	}
-	e.pending = append(e.pending, l)
+	e.pending = append(e.pending, rm)
 }
 
-// spawnRoom advances the room level l: once the world is Ready it decodes
-// the room and starts its map and prefabs; once those are Ready it spawns
-// the room. It returns Ready or Failed when l is settled.
-func (l *Level) spawnRoom(e *Engine) asset.State {
-	r := l.room
+// spawnRoom advances the pending room rm: a document waits for its prefabs
+// only. For a room of a world, once the world is Ready it decodes the room
+// and starts its map and prefabs; once those are Ready it spawns the room. It returns Ready or Failed when rm is settled.
+func (e *Engine) spawnRoom(rm *Room) asset.State {
+	r := rm.world
+	if r == nil {
+		return e.spawnWhenReady(rm)
+	}
 	if r.room == nil {
-		w, st := e.Stores().Worlds().Lookup(r.world.world)
+		w, st := e.Stores().Worlds().Lookup(r.ref.world)
 		switch st {
 		case asset.Failed:
-			return e.failRoom(l, e.Stores().Worlds().Err(r.world.world))
+			return e.failWorldRoom(rm, e.Stores().Worlds().Err(r.ref.world))
 		case asset.Ready:
 		default:
 			return st
 		}
 		room, file, table, err := e.decodeRoom(r, w)
 		if err != nil {
-			return e.failRoom(l, err)
+			return e.failWorldRoom(rm, err)
 		}
 		r.id, r.room, r.file, r.doc, r.table = room.ID, room, file, room.Document(), table
-		l.path = r.world.key + "#" + room.ID
-		l.mapH = tilemap.LoadMap(l.scope, l.path)
-		if l.opts.NoDocuments {
+		rm.path, rm.name = r.ref.key+"#"+room.ID, room.Name
+		r.tiles = tilemap.LoadMap(rm.scope, rm.path)
+		if rm.opts.NoObjects {
 			r.doc = nil
 		}
 		keys, err := god.PrefabKeys(r.doc)
 		if err != nil && r.doc != nil {
-			return e.failRoom(l, err)
+			return e.failWorldRoom(rm, err)
 		}
-		for _, k := range keys {
-			h, err := loadPrefab(l.scope, k)
-			if err != nil {
-				return e.failRoom(l, fmt.Errorf("prefab %q: %w", k, err))
-			}
-			r.prefabs = append(r.prefabs, h)
+		if r.prefabs, err = loadPrefabs(rm.scope, keys); err != nil {
+			return e.failWorldRoom(rm, err)
 		}
 	}
 
 	maps := e.Stores().Maps()
-	m, st := maps.Lookup(l.mapH)
+	m, st := maps.Lookup(r.tiles)
 	switch st {
 	case asset.Failed:
-		return e.failRoom(l, maps.Err(l.mapH))
+		return e.failWorldRoom(rm, maps.Err(r.tiles))
 	case asset.Ready:
 	default:
 		return st
@@ -237,61 +236,61 @@ func (l *Level) spawnRoom(e *Engine) asset.State {
 		// The text may have changed since the room was decoded, and the map
 		// may still be the one of an older text: decode again and wait until
 		// the map has the room's layers.
-		room, file, table, err := e.decodeRoom(r, e.Stores().Worlds().Get(r.world.world))
+		room, file, table, err := e.decodeRoom(r, e.Stores().Worlds().Get(r.ref.world))
 		if err != nil {
-			return e.failRoom(l, err)
+			return e.failWorldRoom(rm, err)
 		}
 		if !sameLayers(m, file) {
 			return asset.Waiting
 		}
 		r.room, r.file, r.table = room, file, table
-		if !l.opts.NoDocuments {
+		if !rm.opts.NoObjects {
 			r.doc = room.Document()
 		}
 	}
-	prefabs := e.Stores().Prefabs()
-	for _, h := range r.prefabs {
-		switch _, st := prefabs.Lookup(h); st {
-		case asset.Failed:
-			return e.failRoom(l, fmt.Errorf("prefab %s failed to load", prefabs.Key(h)))
-		case asset.Ready:
-		default:
-			return st
-		}
+	if st, err := e.prefabState(r.prefabs); err != nil {
+		return e.failWorldRoom(rm, err)
+	} else if st != asset.Ready {
+		return st
 	}
-	if err := e.spawnRoomNow(l); err != nil {
-		return e.failRoom(l, err)
+	if err := e.spawnRoomNow(rm); err != nil {
+		return e.failWorldRoom(rm, err)
 	}
 	return asset.Ready
 }
 
+// failWorldRoom settles room rm of a world with the reason it did not spawn.
+func (e *Engine) failWorldRoom(rm *Room, err error) asset.State {
+	return e.failRoom(rm, fmt.Errorf("game: LoadRoom %q: %w", rm.path, err))
+}
+
 // spawnRoomNow spawns a room whose world, map and prefabs are Ready. On an
 // error it deletes what it spawned.
-func (e *Engine) spawnRoomNow(l *Level) error {
-	r := l.room
-	w := e.Stores().Worlds().Get(r.world.world)
+func (e *Engine) spawnRoomNow(rm *Room) error {
+	r := rm.world
+	w := e.Stores().Worlds().Get(r.ref.world)
 	table := r.table
 	pos := gfx.Vec2{X: float32(r.room.Position.X), Y: float32(r.room.Position.Y)}
 
 	// Collision first: an unknown collision layer fails the room before
 	// anything is installed or spawned.
-	col, err := worldmap.AddCollision(e.world, e.Stores().Maps().Get(l.mapH), r.file, pos)
+	col, err := worldmap.AddCollision(e.world, e.Stores().Maps().Get(r.tiles), r.file, pos)
 	if err != nil {
 		return err
 	}
-	if err := e.installWorld(r.world, w); err != nil {
+	if err := e.installWorld(r.ref, w); err != nil {
 		col.Remove()
 		return err
 	}
 
-	opts := l.opts
+	opts := rm.opts
 	opts.Pos = pos
 	opts.LayerFor = func(_ *tilemap.Map, ml *tilemap.Layer, _ int) (int16, bool) {
 		// A room map's layers are named by their world layer id and draw
 		// at the base of its band.
 		return table.Base(ml.Name), true
 	}
-	layers, err := tilemap.Spawn(e.world, e.Stores().Maps(), l.mapH, opts)
+	layers, err := tilemap.Spawn(e.world, e.Stores().Maps(), r.tiles, opts)
 	if err != nil {
 		col.Remove()
 		return err // the map is Ready, so this does not happen
@@ -299,7 +298,7 @@ func (e *Engine) spawnRoomNow(l *Level) error {
 
 	var objs []god.Object
 	if r.doc != nil {
-		objs, err = e.spawnObjects(l.scope, r.doc)
+		objs, err = e.spawnObjects(rm.scope, r.doc)
 	}
 	if err == nil {
 		err = e.placeRoomObjects(r, table, objs, pos)
@@ -318,26 +317,26 @@ func (e *Engine) spawnRoomNow(l *Level) error {
 	}
 
 	r.collision = col
-	l.maps = append(l.maps, LoadedMap{Map: l.mapH, Pos: pos, Layers: layers})
-	l.bounds = gfx.Rect{Min: pos, Max: pos.Add(gfx.Vec2{X: float32(r.room.Size.X), Y: float32(r.room.Size.Y)})}
-	if l.owner != nil {
-		e.own(l.owner, layers...)
+	rm.tiles = RoomMap{Handle: r.tiles, Pos: pos, Layers: layers}
+	rm.bounds = gfx.Rect{Min: pos, Max: pos.Add(gfx.Vec2{X: float32(r.room.Size.X), Y: float32(r.room.Size.Y)})}
+	if rm.owner != nil {
+		e.own(rm.owner, layers...)
 	}
-	l.objects = append(l.objects, objs...)
-	e.ownObjects(l, objs)
-	l.spawned = true
-	e.enterRoomCamera(l)
+	rm.objects = objs
+	e.ownObjects(rm, objs)
+	rm.spawned = true
+	e.enterRoomCamera(rm)
 	return nil
 }
 
 // decodeRoom decodes room r.id from the world text of SetWorldData for a
 // LoadRoomData room, else from the World asset w.
-func (e *Engine) decodeRoom(r *roomLevel, w *worldmap.World) (*worldfile.Room, *worldfile.File, worldmap.LayerTable, error) {
+func (e *Engine) decodeRoom(r *worldRoom, w *worldmap.World) (*worldfile.Room, *worldfile.File, worldmap.LayerTable, error) {
 	if !r.data {
 		room, err := w.File.Room(r.id)
 		return room, w.File, w.Layers, err
 	}
-	text := e.worldText(r.world.key)
+	text := e.worldText(r.ref.key)
 	if text == nil {
 		// SetWorldData(key, nil) went back to the file.
 		room, err := w.File.Room(r.id)
@@ -373,7 +372,7 @@ func sameLayers(m *tilemap.Map, f *worldfile.File) bool {
 // the roots by the room's position. objs are in document order with the
 // parts of each prefab instance right after its root, so record i of the
 // room is the i-th object without a Part. All problems are collected.
-func (e *Engine) placeRoomObjects(r *roomLevel, table worldmap.LayerTable, objs []god.Object, pos gfx.Vec2) error {
+func (e *Engine) placeRoomObjects(r *worldRoom, table worldmap.LayerTable, objs []god.Object, pos gfx.Vec2) error {
 	var errs []error
 	rec := -1
 	for _, o := range objs {
@@ -444,17 +443,9 @@ func (e *Engine) installWorld(wr *worldRef, w *worldmap.World) error {
 	return nil
 }
 
-// failRoom records why room level l did not spawn and settles it.
-func (e *Engine) failRoom(l *Level, err error) asset.State {
-	err = fmt.Errorf("game: LoadRoom %q: %w", l.path, err)
-	l.partErr = errors.Join(l.partErr, err)
-	e.reportAssetError(err)
-	return asset.Failed
-}
-
 // WorldLayers returns the layer table of the world whose layers are
 // installed (the world of the last room that spawned), or the zero table
-// when no world room is loaded.
+// when no room is loaded.
 func (e *Engine) WorldLayers() worldmap.LayerTable {
 	if e.installed == nil {
 		return worldmap.LayerTable{}
@@ -465,7 +456,7 @@ func (e *Engine) WorldLayers() worldmap.LayerTable {
 // SetWorldLayerVisible shows or hides the layer id of the installed world
 // (the world of the last room that spawned) while the game runs: its whole
 // band, tiles and objects alike, by the renderer's game flag
-// (render.HideGame), which a level editor's own toggle does not touch. The
+// (render.HideGame), which an editor's own toggle does not touch. The
 // world file's "visible" is the start value: the state lasts while the
 // world stays installed, so the next room of the same world keeps it, and
 // another world, or a new version of this one (a hot reload), starts from
@@ -484,23 +475,4 @@ func (e *Engine) SetWorldLayerVisible(id string, on bool) {
 // installed or it has no layer id.
 func (e *Engine) WorldLayerVisible(id string) bool {
 	return e.installed != nil && e.installed.in.Visible(id)
-}
-
-// Room returns the world key and room id of a level loaded with
-// [Engine.LoadRoom], and "", "" for other levels. The room id is "" until
-// the world is Ready for a load of the default room.
-func (l *Level) Room() (world, room string) {
-	if l.room == nil {
-		return "", ""
-	}
-	return l.room.world.key, l.room.id
-}
-
-// LayerTable returns the layer table of a room level's world, or the zero
-// table for other levels and before the world is Ready.
-func (l *Level) LayerTable() worldmap.LayerTable {
-	if l.room == nil || l.room.room == nil {
-		return worldmap.LayerTable{}
-	}
-	return l.room.table
 }

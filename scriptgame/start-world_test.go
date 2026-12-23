@@ -54,9 +54,9 @@ func TestStartWorld(t *testing.T) {
 			var errs []error
 			g.Setup(e, script.Config{OnError: func(err error) { errs = append(errs, err) }})
 			g.Start(e)
-			var l *game.Level
+			var l *game.Room
 			gametest.StepUntil(t, e, 120, "the room spawns", func() bool {
-				for _, lv := range e.Levels() {
+				for _, lv := range e.Rooms() {
 					if lv.Spawned() {
 						l = lv
 						return true
@@ -64,15 +64,15 @@ func TestStartWorld(t *testing.T) {
 				}
 				return false
 			})
-			if w, id := l.Room(); w != "land/w.world.json" || id != tt.room {
+			if w, id := l.World(), l.ID(); w != "land/w.world.json" || id != tt.room {
 				t.Errorf("Room = %q#%q, want room %q", w, id, tt.room)
 			}
 			r := ecs.GetResourceOrNil[room.Rooms](e.World())
 			if (r != nil) != tt.director {
 				t.Fatalf("room director installed = %v, want %v", r != nil, tt.director)
 			}
-			if r != nil && (r.World() != "land/w.world.json" || r.Room() != "attic" || len(r.Current()) == 0 || r.Current()[0] != l) {
-				t.Errorf("director in world %q with levels %v, want the spawned room", r.World(), r.Current())
+			if r != nil && (r.World() != "land/w.world.json" || r.Room() != "attic" || r.Current() != l) {
+				t.Errorf("director in world %q with room %v, want the spawned room", r.World(), r.Current())
 			}
 			if len(errs) > 0 {
 				t.Errorf("script errors: %v", errs)

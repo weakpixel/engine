@@ -10,15 +10,14 @@ import (
 )
 
 func shapeFiles() string {
-	return `{"orientation":"orthogonal","width":3,"height":2,"tilewidth":16,"tileheight":16,
-		"tilesets":[{"firstgid":1,"source":"s.tsj"}],
-		"layers":[{"type":"tilelayer","name":"a","width":3,"height":2,"data":[1,0,0, 2147483650,3,4]}]}`
+	return oneRoom(3, 2, 16, []string{"s.tsj"}, tilesLayer("a", "s", ""),
+		roomTiles("a", 3, 2, `0,null,null, {"id":1,"flip":["horizontal"]},2,3`))
 }
 
 func TestCollisionGridShapes(t *testing.T) {
 	files := collisionFiles(t, shapeFiles())
-	// gid 1: lower-right triangle; 2: the same flipped horizontally;
-	// 3: a circle; 4: a concave L;
+	// tile 0: lower-right triangle; 1: the same flipped horizontally;
+	// 2: a circle; 3: a concave L.
 	files["s.tsj"] = textFile(`{"name":"s","image":"c.png","tilewidth":16,"tileheight":16,"columns":2,"tilecount":4,"tiles":[
 		{"id":0,"objectgroup":{"objects":[{"id":1,"x":0,"y":0,"polygon":[{"x":0,"y":16},{"x":16,"y":16},{"x":16,"y":0}]}]}},
 		{"id":1,"objectgroup":{"objects":[{"id":1,"x":0,"y":0,"polygon":[{"x":0,"y":16},{"x":16,"y":16},{"x":16,"y":0}]}]}},

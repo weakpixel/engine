@@ -30,7 +30,7 @@ const (
 )
 
 // Game is what a game.gs main described: window, resolution, input
-// actions, the systems to add and their order, scenes and the first level.
+// actions, the systems to add and their order, scenes and the first room.
 // Load makes it; it is read-only afterwards and can configure any number
 // of engines (the command makes a new one when game.gs changes).
 type Game struct {
@@ -51,9 +51,8 @@ type Game struct {
 	// steps are the root systems, in the order of the calls.
 	steps  []func(*game.Engine)
 	scenes []*sceneDesc
-	start  string
-	// world is the first room engine.StartWorld named, instead of start.
-	world firstRoom
+	// first is the first room engine.StartWorld named.
+	first firstRoom
 }
 
 // firstRoom is the room of a native world a game opens with.
@@ -96,14 +95,9 @@ func (g *Game) ApplyWindow(w game.Window, prev *Game) {
 	}
 }
 
-// FirstLevel is the key of the level engine.Start named, "" for a game that
-// opens with engine.StartWorld.
-func (g *Game) FirstLevel() string { return g.start }
-
 // FirstWorld is the world key and room id engine.StartWorld named (room ""
-// is the world's default room); world is "" for a game that opens with
-// engine.Start.
-func (g *Game) FirstWorld() (world, room string) { return g.world.key, g.world.room }
+// is the world's default room).
+func (g *Game) FirstWorld() (world, room string) { return g.first.key, g.first.room }
 
 // Load compiles src, the text of game.gs named name in messages, and runs
 // its main to get the description. The file must start with package main
@@ -112,7 +106,7 @@ func (g *Game) FirstWorld() (world, room string) { return g.world.key, g.world.r
 // libraries. Errors carry name:line:col; those of the compiler come
 // together. A host call main makes with a bad argument stops main there
 // with its position, and the problems only the whole description shows
-// (no Start, say) are reported together after it.
+// (no StartWorld, say) are reported together after it.
 func Load(name string, src []byte) (*Game, error) {
 	d := newDescriber()
 	env := d.env()
@@ -144,8 +138,8 @@ func Load(name string, src []byte) (*Game, error) {
 // finish checks the description as a whole and fills in the defaults.
 func (d *describer) finish(name string) error {
 	var errs []error
-	if d.g.start == "" && d.g.world.key == "" {
-		errs = append(errs, fmt.Errorf("%s: main never called engine.Start(level) or engine.StartWorld(world, room, spawn): the game needs a first level", name))
+	if d.g.first.key == "" {
+		errs = append(errs, fmt.Errorf("%s: main never called engine.StartWorld(world, room, spawn): the game needs a first room", name))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err

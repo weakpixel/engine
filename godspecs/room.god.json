@@ -34,11 +34,11 @@
           },
           "Spawn": {
             "type": "string",
-            "description": "Spawn names the arrival point in the target room: a SpawnPoint with\nthat Name, else a Tiled object with that name."
+            "description": "Spawn names the arrival point in the target room: a SpawnPoint with\nthat Name."
           },
           "Target": {
             "type": "string",
-            "description": "Target is the room to go to. In a room of a native world it is a\nroom id of the world (\"loft\"); otherwise a level's base key\n(\"cave/cave\", see game.Engine.LoadLevelBase). Empty means the current\nroom (a teleport), or World's default room when World names another\nworld."
+            "description": "Target is the id of the room to go to (\"loft\"). Empty means the current\nroom (a teleport), or World's default room when World names another\nworld."
           },
           "Transition": {
             "type": "string",
@@ -65,7 +65,7 @@
           },
           "World": {
             "type": "string",
-            "description": "World is the key of another native world to go to\n(\"caves.world.json\"); empty is the current one. Target is then a room\nof that world."
+            "description": "World is the key of another world to go to\n(\"caves/caves.world.json\"); empty is the current one. Target is then a room\nof that world."
           }
         },
         "x-order": [
@@ -81,7 +81,7 @@
     },
     {
       "name": "RoomTraveler",
-      "doc": "Traveler marks an entity that triggers exits, is moved to the spawn\npoint and survives the room swap (the director takes it out of the old\nroom's levels before unloading them). The hero is a traveler.",
+      "doc": "Traveler marks an entity that triggers exits, is moved to the spawn\npoint and survives the room swap (the director takes it out of the old\nroom before unloading it). The hero is a traveler.",
       "goType": "github.com/weakpixel/engine/room.Traveler",
       "schema": {
         "type": "object"

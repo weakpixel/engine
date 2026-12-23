@@ -17,12 +17,12 @@ import (
 
 const visualDoc = `{"objects":[{"components":{"Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},"Sprite":{"ID":"","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`
 
-func TestLoadLevelData(t *testing.T) {
+func TestLoadDocument(t *testing.T) {
 	e := New(Config{NoAudio: true, InlineAssets: true}) // no FS: the document comes from memory
 	defer e.Close()
 	view := ecs.NewView1[gfx.Transform](e.World())
 
-	l, err := e.LoadLevelData("unsaved.json", []byte(visualDoc))
+	l, err := e.LoadDocument("unsaved.json", []byte(visualDoc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,63 +30,63 @@ func TestLoadLevelData(t *testing.T) {
 		t.Fatalf("path=%q objects=%d entities=%d", l.Path(), len(l.Objects()), count(view))
 	}
 
-	if _, err := e.LoadLevelData("bad.json", []byte(`{"objects":[{"components":{"Nope":{}}}]}`)); err == nil ||
-		!strings.Contains(err.Error(), `game: LoadLevel "bad.json": objects[0]: component Nope is not registered`) {
+	if _, err := e.LoadDocument("bad.json", []byte(`{"objects":[{"components":{"Nope":{}}}]}`)); err == nil ||
+		!strings.Contains(err.Error(), `game: LoadDocument "bad.json": objects[0]: component Nope is not registered`) {
 		t.Fatalf("invalid document: %v", err)
 	}
 	if count(view) != 1 {
 		t.Fatal("an invalid document spawned entities")
 	}
-	if got := e.Levels(); len(got) != 1 || got[0] != l {
-		t.Fatalf("Levels = %v, want only the valid level", got)
+	if got := e.Rooms(); len(got) != 1 || got[0] != l {
+		t.Fatalf("Rooms = %v, want only the valid document", got)
 	}
 }
 
-func TestLevels(t *testing.T) {
+func TestRooms(t *testing.T) {
 	fsys := mapFiles(t)
 	fsys["lvl.json"] = &fstest.MapFile{Data: []byte(visualDoc)}
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys})
 	defer e.Close()
 
-	god, err := e.LoadLevel("lvl.json")
+	god, err := loadDoc(e, "lvl.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := e.LoadMap("m.tmj", tilemap.SpawnOptions{})
+	m, err := e.LoadRoom("m.world.json", "m", tilemap.SpawnOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem, err := e.LoadLevelData("mem.json", []byte(visualDoc))
+	mem, err := e.LoadDocument("mem.json", []byte(visualDoc))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := e.Levels(); !slices.Equal(got, []*Level{god, m, mem}) {
-		t.Fatalf("Levels = %v", got)
+	if got := e.Rooms(); !slices.Equal(got, []*Room{god, m, mem}) {
+		t.Fatalf("Rooms = %v", got)
 	}
 
 	// The result is a copy.
-	got := e.Levels()
+	got := e.Rooms()
 	got[0] = nil
-	if e.Levels()[0] != god {
-		t.Fatal("Levels returned the engine's own slice")
+	if e.Rooms()[0] != god {
+		t.Fatal("Rooms returned the engine's own slice")
 	}
 
-	e.UnloadLevel(m)
-	e.UnloadLevel(m)
-	if got := e.Levels(); !slices.Equal(got, []*Level{god, mem}) {
-		t.Fatalf("Levels after unloading the map = %v", got)
+	e.UnloadRoom(m)
+	e.UnloadRoom(m)
+	if got := e.Rooms(); !slices.Equal(got, []*Room{god, mem}) {
+		t.Fatalf("Rooms after unloading the map = %v", got)
 	}
-	e.UnloadLevel(god)
-	e.UnloadLevel(mem)
-	if len(e.Levels()) != 0 {
-		t.Fatalf("Levels after unloading all = %v", e.Levels())
+	e.UnloadRoom(god)
+	e.UnloadRoom(mem)
+	if len(e.Rooms()) != 0 {
+		t.Fatalf("Rooms after unloading all = %v", e.Rooms())
 	}
 }
 
-func TestLevelSetObjectsAndScope(t *testing.T) {
+func TestRoomSetObjectsAndScope(t *testing.T) {
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: mapFiles(t)})
 	defer e.Close()
-	l, err := e.LoadLevelData("mem.json", []byte(visualDoc))
+	l, err := e.LoadDocument("mem.json", []byte(visualDoc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,19 +98,19 @@ func TestLevelSetObjectsAndScope(t *testing.T) {
 	added := god.Object{Entity: w.NewEntity()}
 	l.SetObjects(append(slices.Clone(old[1:]), added))
 
-	e.UnloadLevel(l)
+	e.UnloadRoom(l)
 	if !w.IsAlive(old[0].Entity) {
 		t.Error("an object no longer listed was deleted")
 	}
 	if w.IsAlive(added.Entity) {
-		t.Error("a listed object survived UnloadLevel")
+		t.Error("a listed object survived UnloadRoom")
 	}
 	if l.Scope() != nil {
-		t.Error("Scope after UnloadLevel is not nil")
+		t.Error("Scope after UnloadRoom is not nil")
 	}
 }
 
-func TestLevelName(t *testing.T) {
+func TestDocumentName(t *testing.T) {
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: prefabFiles(t), OnAssetError: func(error) {}})
 	defer e.Close()
 	const inst = `{"id":"a","prefab":"prefabs/box.prefab.json"}`
@@ -121,7 +121,7 @@ func TestLevelName(t *testing.T) {
 		{"unnamed with prefabs", `{"objects":[` + inst + `]}`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			l, err := e.LoadLevelData(tc.name+".json", []byte(tc.doc))
+			l, err := e.LoadDocument(tc.name+".json", []byte(tc.doc))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -132,15 +132,15 @@ func TestLevelName(t *testing.T) {
 			if l.Name() != tc.want {
 				t.Errorf("Name() = %q after spawn, want %q", l.Name(), tc.want)
 			}
-			e.UnloadLevel(l)
+			e.UnloadRoom(l)
 			if l.Name() != "" {
-				t.Errorf("Name() = %q after UnloadLevel", l.Name())
+				t.Errorf("Name() = %q after UnloadRoom", l.Name())
 			}
 		})
 	}
 }
 
-// With Config.KeepAlive a level that is unloaded and loaded again reuses its
+// With Config.KeepAlive a room that is unloaded and loaded again reuses its
 // art: the second load fires no EventLoaded.
 func TestKeepAliveReloadsNothing(t *testing.T) {
 	for _, tt := range []struct {
@@ -162,16 +162,16 @@ func TestKeepAliveReloadsNothing(t *testing.T) {
 				}
 				return loaded
 			}
-			l, err := e.LoadMap("m.tmj", tilemap.SpawnOptions{})
+			l, err := e.LoadRoom("m.world.json", "m", tilemap.SpawnOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if !update() {
 				t.Fatal("first load loaded nothing")
 			}
-			e.UnloadLevel(l)
+			e.UnloadRoom(l)
 			update()
-			if _, err := e.LoadMap("m.tmj", tilemap.SpawnOptions{}); err != nil {
+			if _, err := e.LoadRoom("m.world.json", "m", tilemap.SpawnOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			loaded := update()

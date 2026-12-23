@@ -765,7 +765,7 @@ room.GoToWith(id string, spawn string, transition string, out float, in float) b
 
 ### `room.GoToWorld`
 
-room.GoToWorld starts the default transition to room id of the native world document world ("caves.world.json"; id "" is its default room), placing travelers on the spawn point named spawn. It returns false when a transition is already running.
+room.GoToWorld starts the default transition to room id of the world document world ("caves.world.json"; id "" is its default room), placing travelers on the spawn point named spawn. It returns false when a transition is already running.
 
 ```text
 room.GoToWorld(world string, id string, spawn string) bool
@@ -805,7 +805,7 @@ room.SetLayerVisible(id string, on bool)
 
 ### `room.World`
 
-room.World returns the native world key of the current room, "" when the current room is a level base key or before the first.
+room.World returns the world key of the current room, "" before the first.
 
 ```text
 room.World() string

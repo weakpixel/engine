@@ -97,7 +97,7 @@ func main() {
 		OnLeave: engine.Func("global/lib/rooms", "Leave"),
 	})
 	engine.System(engine.Simulate, "tour", "global/lib/rooms", "Tour")
-	engine.Start("start/start.level.json")
+	engine.StartWorld("start/start.world.json", "", "entry")
 }
 `))
 	if err != nil {
@@ -105,11 +105,11 @@ func main() {
 	}
 	e, out, errs := newTestEngine(t, g)
 	g.Start(e)
-	gametest.StepUntil(t, e, 120, "the tour is back", func() bool { return strings.Contains(out.String(), "enter cave/cave -> start/start") })
+	gametest.StepUntil(t, e, 120, "the tour is back", func() bool { return strings.Contains(out.String(), "enter cave -> start") })
 	if len(*errs) > 0 {
 		t.Fatal(*errs)
 	}
-	want := []string{"enter  -> cave/cave entry", "leave cave/cave -> start/start", "enter cave/cave -> start/start"}
+	want := []string{"enter start -> cave entry", "leave cave -> start", "enter cave -> start"}
 	for _, w := range want {
 		if !strings.Contains(out.String(), w) {
 			t.Errorf("output lacks %q:\n%s", w, out.String())
@@ -131,7 +131,7 @@ func main() {
 		OnLeave: engine.Func("global/lib/rooms", "Enter"),
 	})
 	engine.System(engine.Simulate, "tour", "global/lib/rooms", "Tour")
-	engine.Start("start/start.level.json")
+	engine.StartWorld("start/start.world.json", "", "entry")
 }
 `))
 	if err != nil {

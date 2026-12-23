@@ -6,32 +6,21 @@ import (
 	"github.com/weakpixel/engine/gfx"
 )
 
-// Map is a tile map: drawable layers of tile cells and images, the tilesets
-// they use and a table from tile id to tile. Drawing it needs only this
-// model; a map made by the Tiled adapter ([LoadMap]) also carries what only
-// Tiled has in [Map.Tiled]. A room of a native world
-// ("forest.world.json#start") is a Map too: Layers[i] is the room's content
-// of the world's i-th tile or image layer (named by its id), Tilesets are
-// the world's tilesets in document order, and Bounds is the room's size. Spawn its layers with
-// [Spawn].
+// Map is the tile map of one room of a native world
+// ("forest.world.json#start"): Layers[i] is the room's content of the
+// world's i-th tile or image layer (named by its id), Tilesets are the
+// world's tilesets in document order, and Bounds is the room's size. Load it
+// with [LoadMap] and spawn its layers with [Spawn].
 //
 // A Map is a self-contained, read-only value. Pointers into it follow the
 // rule of asset.Store.Get: valid until the next asset.Server.Update.
 type Map struct {
 	// TileW and TileH are the cell size in pixels.
 	TileW, TileH int
-	RenderOrder  RenderOrder
-	// ParallaxOrigin is where parallax layers line up with the others, in
-	// map pixels.
-	ParallaxOrigin gfx.Vec2
-	// Layers are the drawable layers (tile and image layers), bottom to top,
-	// with effective values.
+	// Layers are the tile and image layers, bottom to top.
 	Layers []Layer
 	// Tilesets are the map's tilesets, by First.
 	Tilesets []MapTileset
-	// Tiled is what only Tiled has: object and group layers, classes and
-	// custom properties. It is nil for a map that did not come from Tiled.
-	Tiled *TiledData
 
 	// tiles is the tile table: tiles[id] for a tile id, so a cell resolves
 	// in O(1) without searching the tilesets. tiles[0] is "no tile".
@@ -43,41 +32,25 @@ type Map struct {
 	bounds gfx.Rect
 }
 
-// RenderOrder is the order in which a tile layer's cells are drawn.
-type RenderOrder uint8
-
-// Render orders.
-const (
-	RightDown RenderOrder = iota
-	RightUp
-	LeftDown
-	LeftUp
-)
-
 // MapTileset is a tileset of a [Map].
 type MapTileset struct {
 	// First is the map-wide tile id of the tileset's local tile 0. Ids of
 	// different tilesets do not overlap.
-	First uint32
-	// Tileset is the external tileset; zero for a tileset embedded in the
-	// map (whose tiles are only in the map's tile table).
+	First   uint32
 	Tileset TilesetHandle
 	Name    string
 }
 
-// LayerKind is the type of a layer. A [Map] has only [Tiles] and [Image]
-// layers; [Objects] and [Group] exist in [TiledData].
+// LayerKind is the type of a layer.
 type LayerKind uint8
 
 // Layer kinds.
 const (
 	Tiles LayerKind = iota
-	Objects
 	Image
-	Group
 )
 
-var layerKindNames = [...]string{"tiles", "objects", "image", "group"}
+var layerKindNames = [...]string{"tiles", "image"}
 
 // String returns the lower-case kind name.
 func (k LayerKind) String() string {
@@ -87,11 +60,8 @@ func (k LayerKind) String() string {
 	return "invalid"
 }
 
-// Layer is one drawable layer of a [Map]. Offset, Opacity, Tint, Parallax
-// and Visible are effective values: a layer that came out of a group already
-// has the group's values composed in.
+// Layer is one layer of a [Map].
 type Layer struct {
-	// Kind is [Tiles] or [Image].
 	Kind LayerKind
 	Name string
 
@@ -126,10 +96,6 @@ type Layer struct {
 	// DataOnly marks a layer that is never spawned or drawn: a room map
 	// layer without a draw layer, kept for queries and collision grids
 	// (invisible collision terrain). [Spawn] skips it without counting it
-	// in drawIndex. Tiled maps have none.
+	// in drawIndex.
 	DataOnly bool
-
-	// tiled is 1 + the index in Map.Tiled.Layers of the Tiled layer this one
-	// came from, 0 for none.
-	tiled int32
 }

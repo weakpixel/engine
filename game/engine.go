@@ -117,18 +117,15 @@ type Engine struct {
 	realEditFrom [numStages]int
 	// ticks counts the Updates, matching the schedule's tick index.
 	ticks uint64
-	// pending are map levels whose layers are spawned in the assets stage
-	// of the tick in which their map (or world) becomes Ready.
-	pending []*Level
-	// docPending are levels whose GOD document waits for its prefabs (see
-	// LoadLevel).
-	docPending []*Level
-	// packagePending are levels waiting for the packs of their package to
-	// be mounted before their parts load (see inPackage).
-	packagePending []*Level
+	// pending are rooms that spawn in the assets stage of the tick in which
+	// their assets become Ready.
+	pending []*Room
+	// packagePending are rooms waiting for the packs of their package to be
+	// mounted before their assets load.
+	packagePending []*Room
 	// worlds are the world scopes of the loaded rooms, by world key, and
 	// installed the world whose layers are in Layers and Groups (see
-	// room-level.go).
+	// room-load.go).
 	worlds map[string]*worldRef
 	// data is the asset server's file system with the world texts of
 	// SetWorldData; nil without Config.FS.
@@ -138,8 +135,8 @@ type Engine struct {
 	cam roomCamera
 	// boot is the load of the library's global package, or nil.
 	boot *library.Load
-	// levels are the loaded levels, in load order (see Levels).
-	levels []*Level
+	// rooms are the loaded rooms, in load order (see Rooms).
+	rooms []*Room
 	// built is set by the first Update; AddSystem and AddRunner are closed
 	// after that because the schedule order is fixed then.
 	built      bool
@@ -278,7 +275,7 @@ func New(cfg Config) *Engine {
 	e.resolver = resolver.New(e.assets)
 	resolver.Install(e.world, e.resolver)
 	// Documents load their prefabs into the scope their assets resolve into
-	// (the level's), so the level holds them.
+	// (the room's), so the room holds them.
 	god.SetPrefabSource(e.world, prefab.Source(e.assets, e.resolver.Scope))
 
 	cam := cfg.Camera
@@ -429,7 +426,7 @@ func (e *Engine) Camera() *render.Camera { return e.camera }
 // Config.CameraRig. It is also the World resource *camera.Rig. The engine's
 // camera.System runs first in [StageCamera] and moves the camera after the
 // camera.Target entity as the Rig says; change its fields at any time, and
-// call Snap after a teleport or level load. Without a Target entity it does
+// call Snap after a teleport or room load. Without a Target entity it does
 // nothing. See doc/guide/engine/camera.md.
 func (e *Engine) CameraRig() *camera.Rig { return e.rig }
 
@@ -626,7 +623,7 @@ func (e *Engine) AddExtract(runners ...system.Runner) {
 
 // Start registers fn to run once, at the first Update, after the schedule
 // is built and before the first tick runs. Use it to spawn entities and
-// load levels. Hooks run in registration order. A hook may call Quit.
+// load rooms. Hooks run in registration order. A hook may call Quit.
 func (e *Engine) Start(fn func(*Engine)) {
 	if fn == nil {
 		panicf("nil start hook")

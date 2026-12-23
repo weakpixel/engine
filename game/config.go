@@ -1,11 +1,11 @@
 // Package game is the high-level entry point of the engine: an [Engine]
 // implements ebiten.Game and owns the plumbing that every game otherwise
 // wires by hand (World, asset server and loaders, renderer, camera, the
-// extract schedule, audio, GOD resolver, level loading).
+// extract schedule, audio, GOD resolver, room loading).
 //
 //	e := game.New(game.Config{Width: 320, Height: 180, FS: assets})
 //	e.AddSystem(game.StageSimulate, "move", move)
-//	e.Start(func(e *game.Engine) { /* spawn entities, load a level */ })
+//	e.Start(func(e *game.Engine) { /* spawn entities, load a room */ })
 //	ebiten.SetWindowSize(640, 360)
 //	ebiten.SetWindowTitle("demo")
 //	err := ebiten.RunGame(e) // the window is yours to configure
@@ -49,8 +49,8 @@ type Config struct {
 	// (doc/guide/engine/asset-library.md), opened with library.Open. When
 	// set, the engine reads assets through Library.FS (FS must be nil),
 	// mounts boot/ (if any) and loads the "global" package into the global
-	// scope (see [Engine.Boot]), mounts a key's package before LoadLevel,
-	// LoadMap and LoadLevelBase read it, and can preload packages
+	// scope (see [Engine.Boot]), mounts a world's package before LoadRoom
+	// reads it, and can preload packages
 	// ([Engine.LoadPackage]). nil, the default, uses FS directly.
 	Library *library.Library
 	// AssetsOnDemand makes the engine load assets only when something asks
@@ -80,7 +80,7 @@ type Config struct {
 	// streams large assets.
 	InlineAssets bool
 	// KeepAlive is the byte budget of released assets that stay loaded
-	// (asset.Options.KeepAlive): returning to a level whose scope was just
+	// (asset.Options.KeepAlive): returning to a room whose scope was just
 	// released reuses its art instead of decoding it again. 0, the default,
 	// unloads released assets at the next tick.
 	KeepAlive int64
@@ -126,7 +126,7 @@ type Config struct {
 	// NoRoomCamera stops the engine from applying the camera blocks of a
 	// world and its rooms, and a room's rectangle as the camera bounds,
 	// when a room spawns (see worlds.md). The game then applies
-	// Level.RoomCamera itself, or none.
+	// Room.Camera itself, or none.
 	NoRoomCamera bool
 	// World is an optional pre-built World. nil means [ecs.NewWorld].
 	World *ecs.World

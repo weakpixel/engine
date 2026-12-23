@@ -69,10 +69,10 @@ func TestChunkedMatchesTiles(t *testing.T) {
 	small["tall.png"] = patternFile(t, 8, 24)
 	// The flips of plainMap and the tall tile (overhang 16 px) of the
 	// second layer, which reaches into the chunk padding.
-	small["flips.tmj"] = textFile(`{"orientation":"orthogonal","width":4,"height":3,"tilewidth":8,"tileheight":8,
-		"tilesets":[{"firstgid":1,"source":"t.tsj"},{"firstgid":5,"source":"tall.tsj"}],
-		"layers":[` + plainLayer("") + `,{"type":"tilelayer","name":"tall","width":4,"height":3,"data":[0,0,0,0, 0,0,0,0, 0,5,0,5]}]}`)
-	// A native world room: the same cells, drawn through the room adapter.
+	small["flips.world.json"] = textFile(oneRoom(4, 3, 8, []string{"t.tsj", "tall.tsj"},
+		tilesLayer("l", "t", "")+","+tilesLayer("tall", "tall", ""),
+		roomTiles("l", 4, 3, plainRoomTiles)+","+roomTiles("tall", 4, 3, "null,null,null,null, null,null,null,null, null,0,null,0")))
+	// A room at a position with an image layer under the same cells.
 	small["w/forest.world.json"] = textFile(plainWorld())
 	small["bg.png"] = patternFile(t, 16, 16)
 
@@ -84,10 +84,10 @@ func TestChunkedMatchesTiles(t *testing.T) {
 		zoom   float32
 		look   gfx.Vec2
 	}{
-		{"level zoom 3", lib, "world-1/level-2.tmj", image.Pt(160, 120), 3, gfx.Vec2{X: 30, Y: 28}},
-		{"level sub-pixel camera", lib, "world-1/level-2.tmj", image.Pt(96, 64), 2, gfx.Vec2{X: 30.25, Y: 20.5}},
-		{"level 1 whole", lib, "world-1/level-1.tmj", image.Pt(96, 64), 1, gfx.Vec2{X: 48, Y: 32}},
-		{"flips and overhang", small, "flips.tmj", image.Pt(64, 64), 2, gfx.Vec2{X: 16, Y: 12}},
+		{"level zoom 3", lib, testassets.World + "#level-2", image.Pt(160, 120), 3, gfx.Vec2{X: 30, Y: 28}},
+		{"level sub-pixel camera", lib, testassets.World + "#level-2", image.Pt(96, 64), 2, gfx.Vec2{X: 30.25, Y: 20.5}},
+		{"level 1 whole", lib, testassets.World + "#level-1", image.Pt(96, 64), 1, gfx.Vec2{X: 48, Y: 32}},
+		{"flips and overhang", small, "flips.world.json#r", image.Pt(64, 64), 2, gfx.Vec2{X: 16, Y: 12}},
 		{"native room", small, "w/forest.world.json#start", image.Pt(64, 64), 2, gfx.Vec2{X: 16, Y: 12}},
 	}
 	for _, tc := range tests {
