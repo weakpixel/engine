@@ -1,28 +1,30 @@
-# Native worlds and rooms
+# Worlds and rooms
 
-The engine's own level format: one `*.world.json` per world, holding its layers, tilesets and rooms.
+The only level format of the engine: one `*.world.json` per world, holding its layers, tilesets and rooms.
 Format, API and errors are in the [worlds guide](../guide/engine/worlds.md).
 
 ## Why a format of our own
 
 Tiled is a good tile painter but a poor home for Game Objects, draw order and rooms.
-Objects already live in GOD documents next to the map, draw order is a per-game numbering, and a Tiled `.world` is a list of files, not rooms.
+Draw order is a per-game numbering, and a Tiled `.world` is a list of files, not rooms.
 A world document puts layers, rooms and objects in one place that the level editor owns and validates.
 
-Native rooms are a second input to the [tile model](tilemaps.md), next to the Tiled adapter.
-A room key `<file>.world.json#<room>` builds a `tilemap.Map` through the same unexported builder (`buildMap`) that Tiled maps use, with `Map.Tiled` nil.
-Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the map queries therefore need no new code.
+Rooms fill the engine's [tile model](tilemaps.md).
+A room key `<file>.world.json#<room>` builds a `tilemap.Map`.
+Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the map queries read the model only.
 
 ## Decisions
 
-- **Native alongside Tiled now, Tiled as an add-on later.** Every Tiled path keeps working and there is no converter yet. Converting Tiled files and moving the Tiled adapter to weakpixel/contrib come later.
+- **One level format.** The engine used to load three: a GOD document (`*.level.json`), a Tiled map or world, and a native world. Each had its own loading path, pairing rules, editor stage and script API. Only the world stays: a level is a room, a menu is a room, and what lies over a room (a HUD, a pause menu) is a prefab. An old document is refused with a message that says so (`fileformat.ErrLevelDocument`); nothing converts it.
+- **A room is `game.Room`.** It has the map, the objects and the asset scope of one room. The editor's prefab stage puts a prefab's objects in one too (`Engine.LoadDocument`), which then has no world, so every tool works on one type.
+- **A Tiled map is previewed by conversion.** `worldmap/tiledimport` turns a `*.tmj` into the text of a world with one room, in memory, and the editor shows that world. The game links no map loader, the preview cannot drift from what a world draws, and what a world cannot hold becomes a warning. Tiled worlds (`*.world`) are not read.
 - **Tiled tilesets (`.tsj`, `.tsx`) stay the tileset format.** They carry images, tile metadata, animation and collision shapes that `tilemap.Tileset` already loads. A native tileset format is a later decision.
 - **One file per world; a room is never a file.** Rooms of a world share layers, tilesets and the editor's world view, and moving a room is one field edit. The cost is that one room's change rewrites the world file.
 - **Room loads reuse the decoded document.** A room's map asset (`<world>.world.json#<room>`) is read and decoded by `tilemap`, which cannot reach the `World` asset (`worldmap` imports `tilemap`). Its map loader keeps the last two decoded documents and uses one only when the file's bytes are the same, so a room load decodes only its own room, a changed file decodes again, and no world has to be tracked. The asset server still reads the file for each room; that read is cheap next to the decode, and the two cached documents are bounded memory.
 - **No nested map-layer groups.** Bands already organize content. Groups would add a third hierarchy next to bands and `Parent` that affects tiles but not objects, and `tilemap` flattens them to per-layer values anyway. Per-layer `offset`, `opacity`, `tint`, `parallax` and `visible` stay on the world's tile and image layers; groups can come back as a new `kind`.
 - **Layers are defined once, on the world, each of one kind (`tiles`, `image`, `objects`); rooms only place content on them.** An earlier format had world layers for objects plus a list of map layers in each room that pointed into a world layer: two lists, two id spaces and two places for draw options, and a room could add a layer no other room had.
 - **Why one list.** One list makes every room show the same layers, and a layer's settings (its tilesets, the parallax of a sky, collision) are set once. The price is accepted: tiles and images have no sublayers (the list order is the draw order), and a room cannot change a layer's draw options. A room's content is keyed by layer id, so a layer without an entry is simply empty there.
-- **Several tilesets per tile layer.** A tile layer lists its tilesets, and a cell names its tileset (`set`) when it is not the first, so mixing terrains needs no layer per tileset and the common case stays a plain number. `tilemap.Map` already holds several tilesets by first id, as for Tiled maps.
+- **Several tilesets per tile layer.** A tile layer lists its tilesets, and a cell names its tileset (`set`) when it is not the first, so mixing terrains needs no layer per tileset and the common case stays a plain number. `tilemap.Map` holds several tilesets by first id.
 - **A layer's kind never changes.** A room's content of one kind has no meaning for another; a host deletes the layer and adds another.
 - **One flat `objects` list per room, with `layer` on the record.** Objects that draw nothing need no band, moving an object between bands is one field edit, and the room stays one GOD document and one reference scope. `layer` sits on the world record, not in GOD, so `god` is unchanged.
 - **Image layers are part of the format.** Backgrounds need repeat and parallax, which sprites don't have and `tilemap` already draws.
@@ -35,9 +37,9 @@ Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the
 - **No standalone collision maps.** A `dataOnly` tile layer with `collisionLayer` is invisible collision terrain painted with the same tools as visible tiles: one grid concept instead of two.
 - **Errors, not panics, for documents; panics for `LayerTable` misuse.** Documents are input, so every problem is collected with `errors.Join` and named by JSON path. An unknown layer id or out-of-range offset in game code is a programmer error and panics with `worldmap: `.
 - **The engine owns the installed world.** One world's layers are installed in `Engine.Layers` and `Engine.Groups` at a time. Installing clears the previous world's Y-sort and removes its effect groups (`render.GroupConfig.Remove`). An effect that overlaps a game group fails the room before anything is added (`GroupConfig.Free`).
-- **A world scope plus a room scope.** The world document, its tilesets and its mounted packs are shared by the loaded rooms of that world; each room's own assets go into its level's scope. Moving between rooms of one world reloads no tileset and mounts no pack.
-- **Packages.** `worldmap/worldfile` decodes and validates with the standard library only, like `anim/animfile` and `tiled`. `worldmap` holds the `World` asset kind, `LayerTable` and `Install`. The name avoids `ecs.World` and `Engine.World()`. `tilemap` imports `worldmap/worldfile` to build room maps, as it imports `tiled`; `worldmap` imports `tilemap`; `game` imports `worldmap`.
-- **Room exits name rooms, not files.** `RoomExit.Target` is a room id inside a world and a base key otherwise; `RoomExit.World` names another world.
+- **A world scope plus a room scope.** The world document, its tilesets and its mounted packs are shared by the loaded rooms of that world; each room's own assets go into the room's scope. Moving between rooms of one world reloads no tileset and mounts no pack.
+- **Packages.** `worldmap/worldfile` decodes and validates with the standard library only, like `anim/animfile` and `tiled`. `worldmap` holds the `World` asset kind, `LayerTable` and `Install`. The name avoids `ecs.World` and `Engine.World()`. `tilemap` imports `worldmap/worldfile` to build room maps, and `tiled` for tilesets; `worldmap` imports `tilemap`; `game` imports `worldmap`.
+- **Room exits name rooms, not files.** `RoomExit.Target` is a room id; `RoomExit.World` names another world.
 - **Scripts get `room.GoToWorld(world, room, spawn)`;** `room.GoTo` keeps its signature.
 - **Deleting a layer deletes its content.** `worldedit.DeleteLayer` removes every room's content of it (cells, a picture, or its objects), and every object attached to one of them through `Parent`, so that no object keeps a missing parent. The alternatives, moving the content to another layer or leaving it without a layer, would change what the world shows or keep data nobody can see. A rename rewrites every reference instead; the references are the `layer` of objects, the keys of the rooms' `layers`, `editor.defaultLayer` and the keys of `editor.layerGrids`.
 - **The camera is a typed block, applied by the engine.** A `camera` block on the world and on each room sets the `camera.Settings` fields (mode, axes, zoom policy, blend), resolved field by field: the game's settings, the world, the room. Settings objects (components on a layerless object, the pattern other per-room values may use) were rejected for the camera: the engine can read a block without spawning anything, which loading a neighbor room will need, and the camera is the one setting that has a typed rig to apply it to.
@@ -49,6 +51,6 @@ The level editor's world stage is in [editor-world.md](editor-world.md).
 
 ## Not built yet
 
-- Converting Tiled maps and worlds to native worlds; a native tileset format.
+- Writing a converted Tiled map to a world file; a native tileset format.
 - Preloading neighbor rooms, scroll transitions with two rooms visible, saving room state. The camera work for them (a seamless camera that scrolls into the next room, a slide transition, flip-screen mode) is not built either: the rig's eased bounds and `Blend` are the building blocks.
 - A static camera's own anchor, camera zones inside a room, a per-room framing offset and dead-zone size; Studio's panel and MCP tools for the camera block; script bindings for the new rig fields.

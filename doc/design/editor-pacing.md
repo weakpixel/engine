@@ -8,4 +8,4 @@ The session therefore picks the tick rate (idle, active, the game's own in Play,
 The rate changes from other goroutines go through `ebiten.SetTPS`, which is safe there; the pacer compares with the actual rate each tick instead of its own last value.
 Pacing is on in every editor build; the rates and the states are in the [guide](../guide/engine/editor.md#pacing).
 The cost that remains follows the drawn frames, not the ticks: Ebitengine presents for a few frames after each modified one, and under software rendering each present is most of the work.
-Measured in the studio under Xvfb (llvmpipe), the test game's animated level in edit mode went from about 250% of one core to about 130%; the same level at 1 idle tick a second used under 30%.
+Measured in the studio under Xvfb (llvmpipe), the test game's animated document in edit mode went from about 250% of one core to about 130%; the same document at 1 idle tick a second used under 30%.

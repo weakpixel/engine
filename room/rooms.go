@@ -38,9 +38,8 @@ type Config struct {
 	// camera bounds are already set to the room's rectangle; set
 	// CameraRig().Bounds here to replace them, and the director keeps
 	// yours. The engine has also applied the camera blocks of the world and
-	// the room (CameraRig().Settings,
-	// see game.Engine.CameraBase); change them here and the engine keeps
-	// yours until its world reloads.
+	// the room (CameraRig().Settings, see game.Engine.CameraBase); change
+	// them here and the engine keeps yours until its world reloads.
 	OnEnter func(Entered)
 	// OnLeave runs when a GoTo leaves a room for another one, while the
 	// screen is covered and before the old room unloads: the last
@@ -61,7 +60,7 @@ type Config struct {
 	// the hero cannot walk on while the screen is covered.
 	KeepSimulating bool
 	// NoExits keeps exits from firing (they still get their debug shapes);
-	// GoTo still works. Editor builds set it, so playing a level in the
+	// GoTo still works. Editor builds set it, so playing a room in the
 	// editor never unloads it.
 	NoExits bool
 	// Scene, when set, makes the director a system of that scene instead of

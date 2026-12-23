@@ -10,7 +10,7 @@ mygame/
   assets/
     global/lib/mover/mover.gs
     global/input/player.bindings.json
-    start/start.level.json
+    start/start.world.json
 ```
 
 ## Make, run and ship a game
@@ -27,7 +27,7 @@ wpix export --target web              # build/export/web/: a static site
 wpix eject                            # turns the folder into a Go module that runs the same game.gs
 ```
 
-- [`wpix new`](../tools.md#new) writes a player that walks, a start level and input bindings, and pins the engine version in [`.weakpixel.json`](../project-file.md) (`"engine": "v0.1.0"`). The version pins the runtime: updating the engine is changing that line.
+- [`wpix new`](../tools.md#new) writes a player that walks, a start room and input bindings, and pins the engine version in [`.weakpixel.json`](../project-file.md) (`"engine": "v0.1.0"`). The version pins the runtime: updating the engine is changing that line.
 - [`wpix run`](../tools.md#run) downloads the `wpix-runtime` of that version into a cache folder, checks its checksum, and runs it on the folder. Later runs work offline.
 - [`wpix export`](../tools.md#export) writes the folder to ship: the runtime of the target platform named after the project, `game.gs`, and the assets as a packed library next to it. Copy the folder anywhere, it runs from any working folder, without hot reload. The `web` target is a static site for any file server.
 - [`wpix eject`](../tools.md#eject) is the way to Go: it adds a `go.mod` and a `main.go` that loads `game.gs` through [`scriptgame`](#go-mode), so Go systems and components can join the game.
@@ -45,7 +45,7 @@ In the browser the game reads `game.gs` and the packed assets over HTTP next to 
 `game.gs` is `package main` with a `func main()`.
 `main` runs once, before the engine exists, and only describes the game by calling the `engine` namespace.
 It has no world, no entities and no imports; calling anything outside `engine`, `vec2`, `rgb`, `rgba` and `rect` is an error.
-When `main` returns, the command builds the engine, adds what `main` described and loads the first level.
+When `main` returns, the command builds the engine, adds what `main` described and loads the first room.
 `package main` is reserved for `game.gs`: a behavior or library file with it reports an error.
 
 ```go
@@ -66,12 +66,12 @@ func main() {
 	pause := engine.Scene("pause", engine.SceneOptions{DrawBelow: true, PauseTime: true})
 	pause.System(engine.Input, "menu", "global/lib/menu", "Pause")
 
-	engine.Start("start/start.level.json")
+	engine.StartWorld("start/start.world.json", "start", "")
 }
 ```
 
 Every call a game does not make keeps the engine's default.
-The first problem in `main` stops it, with the position in `game.gs`; a game that never calls `engine.Start` or `engine.StartWorld` is an error too.
+The first problem in `main` stops it, with the position in `game.gs`; a game that never calls `engine.StartWorld` is an error too.
 
 | Call | Sets |
 | --- | --- |
@@ -87,8 +87,7 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.System(stage, name, lib, type)` | A [script system](scripting.md#running-a-script-system) in a stage (`engine.Input`, `Simulate`, `Camera`, `Post`) |
 | `engine.Behaviors(stage)` | The runner of `Script` components |
 | `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
-| `engine.Start(key)` | The level the game opens with; exactly once, and not together with `StartWorld` |
-| `engine.StartWorld(world, room, spawn)` | Opens the game in a room of a [native world](worlds.md) instead (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director when `engine.Rooms` installed it, else with `Engine.LoadRoom`. The key ends in `.world.json` |
+| `engine.StartWorld(world, room, spawn)` | The room of a [world](worlds.md) the game opens with; exactly once (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director when `engine.Rooms` installed it, else with `Engine.LoadRoom`. The key ends in `.world.json` |
 | `ebiten.Set...` | The window and cursor setters of the [ebiten namespace](ebiten.md): `SetWindowPosition`, `SetWindowSizeLimits`, `SetWindowResizingMode`, `SetWindowDecorated`, `SetWindowFloating`, `SetFullscreen`, `SetWindowClosingHandled`, `SetCursorMode`, `SetCursorShape`, `SetVsyncEnabled`, `SetRunnableOnUnfocused`; `SetWindowTitle` and `SetWindowSize` are `engine.Title` and `engine.Window` (the later call wins) |
 
 The bindings file declares the action names, kinds and descriptions as well as their default control mappings; script systems continue to read those actions by name with `input.Player(0).Vec2("move")` or `input.Player(0).JustPressed("jump")` ([input guide](input.md)). The action table is built before the engine starts its systems.
@@ -177,7 +176,7 @@ These calls set the start; scripts change the camera and sound later with `camer
 
 ## Editing
 
-Built with `-tags editor`, `wpix-runtime` runs the [level editor](editor.md) host on the game: the same `main` runs, the script systems run in Play, and the first level is not started because the editor opens its own file.
+Built with `-tags editor`, `wpix-runtime` runs the [level editor](editor.md) host on the game: the same `main` runs, the script systems run in Play, and the first room is not started because the editor opens its own file.
 The editor in the browser, and Studio support for script projects, are not built yet.
 
 ## Go mode

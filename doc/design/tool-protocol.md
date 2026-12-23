@@ -81,7 +81,7 @@ The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the sa
 | host → tool | `screenshot` | `id`, `target?`, `scale?`, `keepAlpha?` | As for the level editor; answered by `screenshot`. |
 | host → tool | `open` | `path` | Show another file in the same game; answered by `ready`. Only a tool that advertises `document.open` switches files; others answer `error`. |
 
-`hostlink.Version` (1) is sent in `ready` and shared with the level bridge.
+`hostlink.Version` (3) is sent in `ready` and shared with the editor bridge.
 It is not raised for this protocol: before a public release every host is rebuilt with the engine, and features are found through capabilities instead.
 
 ### Set
@@ -147,8 +147,8 @@ A capability with controls documents their well-known IDs, which a host may prom
 | `document.open` | shell | none: the tool takes the host's `open` and switches files in place |
 
 A tool advertises its own with the optional `Capable` interface; the shell adds its `view.*` and `screenshot.capture`, and `document.open` for a tool that can switch files (a `Closer` without a document), and sends the union.
-The viewer forwards those of the previewer that shows the open file, so an Aseprite export advertises `preview.playback` and `anim.timeline`, an audio file `preview.playback` and `preview.scrubbing` (with the tool-specific `audio.loop` boolean and `audio.volume` number, 0 to 1), a Tiled map `map.layers` and a Tiled world `world.maps`.
-A host recognizes a tool by its capabilities, never by its `tool` name, a file suffix or an undocumented control ID; the map preview's `level.<n>` actions, for example, are tool-specific and shown generically.
+The viewer forwards those of the previewer that shows the open file, so an Aseprite export advertises `preview.playback` and `anim.timeline`, an audio file `preview.playback` and `preview.scrubbing` (with the tool-specific `audio.loop` boolean and `audio.volume` number, 0 to 1) and a Tiled map `map.layers`.
+A host recognizes a tool by its capabilities, never by its `tool` name, a file suffix or an undocumented control ID.
 
 ## Start-up and initial values
 
@@ -177,7 +177,7 @@ Hosts and engines meet at different versions, so the protocol grows only by addi
 ## Native debug panel
 
 `debugpanel` is a host like Studio, with its own layout policy keyed on group IDs.
-The left panel holds `view`, `playback`, `preview`, `frames`, `info`, `show`, `layers`, `objects`, `levels` and every group with a collection; every other group, an unknown one included, goes right.
+The left panel holds `view`, `playback`, `preview`, `frames`, `info`, `show`, `layers`, `objects` and every group with a collection; every other group, an unknown one included, goes right.
 The groups `advanced`, `save` and `about` start collapsed; a header then keeps what the user chose.
 A collection is a scrollable list of item buttons (the selected one marked `> `, a click on it clears the selection) with a checkbox per boolean item field, and buttons for the item commands of the selected item under it (`move` as Up and Down).
 Problems are a group of their own above the status line.

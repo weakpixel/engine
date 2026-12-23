@@ -218,7 +218,7 @@ func (s *Session) Stop() {
 		}
 	}
 	// No tween or shake started during Play may keep animating the
-	// restored level.
+	// restored document.
 	s.e.Tweens().Clear()
 	s.e.CameraRig().StopShake()
 	if s.cfg.OnReset != nil {

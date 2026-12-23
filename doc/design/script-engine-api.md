@@ -1,4 +1,4 @@
-# The engine API in scripts: scenes, levels, rooms, effects, speech, collision and physics
+# The engine API in scripts: scenes, rooms, effects, speech, collision and physics
 
 How scripts reach the engine beyond the first namespaces of [scripting.md](scripting.md#engine-api), and why it is built this way.
 The calls are listed in the guide: [engine namespaces](../guide/engine/scripting.md#engine-namespaces).
@@ -6,7 +6,7 @@ The calls are listed in the guide: [engine namespaces](../guide/engine/scripting
 ## Shape
 
 Most namespaces are thin Go functions in `script/api`, marked `+script:export` like the first ones, each taking the script call's `game.Context` and calling the subsystem the way a Go system does.
-What needs the runtime's own state is hand-written in package `script`: level handles, the ranged collision queries and the speech event constants.
+What needs the runtime's own state is hand-written in package `script`: room handles, the ranged collision queries and the speech event constants.
 
 ## Decisions
 
@@ -14,16 +14,16 @@ What needs the runtime's own state is hand-written in package `script`: level ha
   Scripts cannot build a `game.Scene` (its systems are Go), so they name one.
   `Engine.AddScene` keeps a registry by name, and `scene.Push`, `Replace` and `Pop` queue the same changes as the Go calls.
   Go games build scenes in Go; a script-only game describes them in `game.gs` ([script-games.md](script-games.md)).
-- **Levels are handles, not references.**
-  A `Level` value is an inline slot and generation into a table of the runtime.
-  A level can go away without the script (the pop of its scene), so every use checks `Level.Unloaded` and a stale handle reads as not loaded instead of reaching an unloaded level.
+- **Rooms are handles, not references.**
+  A `Room` value of `room.Load` is an inline slot and generation into a table of the runtime.
+  A room can go away without the script (the pop of its scene), so every use checks `Room.Unloaded` and a stale handle reads as not loaded instead of reaching an unloaded room.
 - **Rooms through a resource.**
   `room.Install` sets the director as a World resource, so the exports find it from the context without a global.
   `room.JustEntered` polls `Rooms.EnteredTick` instead of reading the `Entered` event, because an event reader would consume the event for every other script; it is true in the tick of the swap and the next, the window in which events are readable.
-- **Native rooms have their own call.**
+- **Another world has its own call.**
   `room.GoToWorld(world, id, spawn)` names the world of the next room; `room.GoTo` stays as it is.
   An optional fourth argument would make `GoTo` harder to type-check and to document, and a world change is rare enough to name.
-  A game opens in a world with `engine.StartWorld` in `game.gs`, for the same reason beside `engine.Start`.
+  A game opens in a room with `engine.StartWorld` in `game.gs`.
 - **One-shot effects despawn themselves.**
   `particles.Play` spawns an entity with `ParticleEmitter.DespawnOnDone`, a field the particles system honors for Go games too, so nothing in the script runtime has to watch the effect.
 - **Optional fields are scriptable.**

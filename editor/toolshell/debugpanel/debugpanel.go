@@ -125,7 +125,7 @@ func insets(windowW int, hasLeft, hasRight bool) (left, right int) {
 // a host's promotions; an unknown group goes to the right.
 var leftGroups = map[string]bool{
 	"view": true, "playback": true, "preview": true, "frames": true, "info": true, "show": true,
-	"layers": true, "objects": true, "levels": true,
+	"layers": true, "objects": true,
 }
 
 // collapsedGroups start collapsed; a header keeps what the user chose.

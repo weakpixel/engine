@@ -2,7 +2,7 @@
 
 Package `tween` animates component fields over time: "move this enemy to (120, 40) with a little overshoot", "pulse this coin forever", "fade this sprite out, then delete it". One call starts a tween, the engine runs it, and an `ID` controls it.
 
-Tweens are not components. A `tween.Tweens` resource owns every running tween, in one typed pool per field, so starting or ending a tween never moves an entity between archetypes and any number of tweens can run on one entity. They are runtime behavior started by code; levels, prefabs and the editor's inspector do not see them.
+Tweens are not components. A `tween.Tweens` resource owns every running tween, in one typed pool per field, so starting or ending a tween never moves an entity between archetypes and any number of tweens can run on one entity. They are runtime behavior started by code; worlds, prefabs and the editor's inspector do not see them.
 
 - [Starting a tween](#starting-a-tween)
 - [Options](#options)
@@ -185,7 +185,7 @@ Prefer a typed lens in Go code: it is checked at compile time and costs a little
 
 ## Tween motion
 
-A `motion.Tween` component (GOD key `TweenMotion`) plays a tween that a level or prefab file describes, so a platform, a pulsing sprite or a door moves without code. The level editor's "Tween motion" feature writes it ([features](../god/features.md)), and `game.Engine` runs `motion.System` in the camera stage, right before the tween system.
+A `motion.Tween` component (GOD key `TweenMotion`) plays a tween that a world or prefab file describes, so a platform, a pulsing sprite or a door moves without code. The level editor's "Tween motion" feature writes it ([features](../god/features.md)), and `game.Engine` runs `motion.System` in the camera stage, right before the tween system.
 
 | Field | Meaning |
 |---|---|
@@ -233,7 +233,7 @@ A tween writes its field in place. Collision does not notice that for a `Static`
 
 The engine runs `tween.System` first in the camera stage ([tick order](engine.md#tick-order)): a tween started by a game system runs in the same tick, and the follow camera sees the tweened position. `Transform.Prev` was recorded before, so tweened movement is interpolated like any other.
 
-Tweens follow the game [clock](engine.md#time): they advance by the scaled tick, so they slow down in slow motion and stop at scale 0 or under a `PauseTime` scene; those started with `Unscaled()` advance by the real tick. They run in the camera stage, so they stop while a Tool pauses the game (`game.TickPause`, the editor's edit mode) and keep running under `Engine.Hold` ([what runs when](engine.md#what-runs-when)). The editor's Stop clears every tween before it calls `Config.OnReset`, so nothing started during Play keeps animating the level. Loading a level clears nothing: tweens on persistent entities keep running, and tweens on deleted level entities end as dead targets.
+Tweens follow the game [clock](engine.md#time): they advance by the scaled tick, so they slow down in slow motion and stop at scale 0 or under a `PauseTime` scene; those started with `Unscaled()` advance by the real tick. They run in the camera stage, so they stop while a Tool pauses the game (`game.TickPause`, the editor's edit mode) and keep running under `Engine.Hold` ([what runs when](engine.md#what-runs-when)). The editor's Stop clears every tween before it calls `Config.OnReset`, so nothing started during Play keeps animating the level. Loading a room clears nothing: tweens on persistent entities keep running, and tweens on deleted room entities end as dead targets.
 
 Without a `game.Engine`, create `tween.New(w)` and run `tween.NewSystem(tw)` in your schedule, or call `tw.Update(dt, unscaled)` yourself (the same value twice when you have no time scale).
 

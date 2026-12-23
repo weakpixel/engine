@@ -7,7 +7,7 @@ import "github.com/weakpixel/engine/gfx"
 // position of the map's top-left corner, so moving the Transform moves the
 // layer; the Transform's rotation and scale are ignored.
 //
-// Create layers with [Spawn] or [SpawnTiledWorld]. TileLayer is pointer-free and
+// Create layers with [Spawn]. TileLayer is pointer-free and
 // a plain component, not a Game Object component: maps are not GOD data.
 type TileLayer struct {
 	// Map is the map the layer belongs to. A map that is not Ready draws
@@ -17,8 +17,9 @@ type TileLayer struct {
 	Index int32
 	// Layer is the render layer of the queued items.
 	Layer int16
-	// Hidden skips the layer. Spawn sets it for layers that are invisible in
-	// Tiled; toggling it at run time is a field write, as for gfx.Sprite.
+	// Hidden skips the layer. Spawn sets it for layers that are not
+	// visible in the world; toggling it at run time is a field write, as
+	// for gfx.Sprite.
 	Hidden bool
 	// Chunked pre-renders the layer's static tiles into chunk images, so
 	// that it queues one item per visible chunk (16x16 cells) instead of one
@@ -29,14 +30,14 @@ type TileLayer struct {
 	// tile. Spawn sets it from SpawnOptions.Chunked.
 	Chunked bool
 	// Tint multiplies the colors of the layer's tiles. Spawn sets it to the
-	// layer's effective tint with its opacity folded into the alpha. Zero
+	// layer's tint with its opacity folded into the alpha. Zero
 	// means no tint.
 	Tint gfx.Color
 	// Shader draws the layer's tiles (or image) through a Kage shader, with
 	// the same inputs as gfx.Sprite.Shader: the tile image as imageSrc0, Tint
 	// as the color argument and Params as the "Params" vec4. Spawn sets it
-	// from the layer property "shader" (see [PropShader]); assigning it at
-	// run time works like any field write. The zero handle, and a shader that
+	// from the world layer's "shader"; assigning it at run time
+	// works like any field write. The zero handle, and a shader that
 	// is loading or failed, draw normally.
 	//
 	// An unchunked layer makes one shader draw per visible tile. A Chunked

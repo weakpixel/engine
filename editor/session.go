@@ -156,7 +156,7 @@ type Session struct {
 	prefabSeen map[string]prefabStamp
 	// pending is a document that waits for its prefabs to load;
 	// pendingOpen makes the first document applied after Open frame the
-	// level.
+	// view.
 	pending     []byte
 	pendingOpen bool
 

@@ -1,20 +1,19 @@
 # Level editor: the world stage
 
-How the level editor edits a native world document (`*.world.json`) and why.
+How the level editor edits a world document (`*.world.json`) and why.
 The API is in the guide's [editor.md](../guide/engine/editor.md#worlds); the messages are in [editor-world-protocol.md](editor-world-protocol.md); the format is in [worlds.md](worlds.md).
 
-## A third stage
+## The stage
 
 A world opens in its own stage, `world`, chosen by the file kind `world` (`.world.json`).
-Like a level it runs `Game.Setup` and the game's systems, because rooms are played as levels.
-Unlike a level it loads no backdrop: the session spawns the rooms itself, so the host does not need to know which maps a world draws.
+It runs `Game.Setup` and the game's systems, because rooms are what the game plays.
+The session spawns the rooms itself, so the host does not need to know which maps a world draws.
 The host sizes this stage to its view rather than the game's configured resolution, so the editor can use the full space without game-aspect letterboxing.
-The Tiled `.world` kind keeps its viewer and is now `filekind.TiledWorld`, so the name `world` belongs to the engine's own format.
 
 ## Two views, one path
 
 The overview (the path alone) spawns every room's map at its `position` and no objects, and draws each room's outline and name.
-The room view (`forest.world.json#start`) edits one room's objects as a level's.
+The room view (`forest.world.json#start`) edits one room's objects.
 Selecting a room is `open` with a fragment, which reuses `open`'s camera and Play handling and needs no message of its own.
 The overview spawns every room's map instead of thumbnails; a large world may need thumbnails later.
 
@@ -28,10 +27,10 @@ The host owns the text and its undo, and the text is usually ahead of the saved 
 Rooms are therefore spawned from the text through `Engine.LoadRoomData`, which hands the text to the asset server in place of the file (`SetWorldData`).
 A new text is a hot reload: the World asset and every loaded room map reload from it at the next update, as if the file changed on disk.
 The rejected options were a room spawner inside the editor, which would copy and drift from the engine's layer, band and collision code, and writing the file before each apply, which would take the text and undo away from the host.
-The session spawns its maps with `NoDocuments` and the open room's objects itself, so that `Apply` can diff them by id.
+The session spawns its maps with `NoObjects` and the open room's objects itself, so that `Apply` can diff them by id.
 
 **Only the open room applies.**
-`Apply` decodes the world's header and the open room (`worldfile.DecodeRoom`) and diffs that room's objects as a level's.
+`Apply` decodes the world's header and the open room (`worldfile.DecodeRoom`) and diffs that room's objects by id.
 A change to another room reloads only that room's map, so the cost of an edit does not grow with the world.
 A map whose layer structure is unchanged (only tiles or the position changed) reloads in place or moves; another change spawns it again.
 A change to the world's layer list (an id, the order, a kind, a tileset list, a draw option, a `ySort` or an `effect`) spawns every map again, because a map keeps the bands and effects it was spawned with, and the engine installs the world's layers again when the loaded world is a newer version.

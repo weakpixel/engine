@@ -4,7 +4,7 @@
 
 This page lists built-in functions, the `list` and `dict` collection forms, and engine namespace calls available to `.gs` scripts.
 
-The `number` label means either `int` or `float`; it is not a script type. Other runtime APIs, including `world`, `res`, `comp`, `input`, `log`, `level`, `tween`, `vec2`, `rgba`, and collision queries, are documented in the [scripting guide](scripting.md). The language syntax and value rules are described in the [goscript design reference](../../design/goscript.md#the-language).
+The `number` label means either `int` or `float`; it is not a script type. Other runtime APIs, including `world`, `res`, `comp`, `input`, `log`, `tween`, `vec2`, `rgba`, and collision queries, are documented in the [scripting guide](scripting.md). The language syntax and value rules are described in the [goscript design reference](../../design/goscript.md#the-language).
 
 ## Built-in functions
 

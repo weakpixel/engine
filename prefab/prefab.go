@@ -4,7 +4,7 @@
 // resolved into a scope the prefab owns), and spawned many times without
 // reading JSON:
 //
-//	h := prefab.Load(level.Scope(), "global/prefabs/goblin.prefab.json")
+//	h := prefab.Load(r.Scope(), "global/prefabs/goblin.prefab.json")
 //	...
 //	if prefabs.Ready(h) {
 //		prefabs.Spawn(h, gfx.Transform{Pos: at, Scale: gfx.Vec2{X: 1, Y: 1}})

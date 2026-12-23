@@ -187,7 +187,7 @@ func (v *fontView) State() toolshell.State {
 		sizes = append(sizes, toolshell.Readout(fmt.Sprintf("font.size.%g", r.size), fmt.Sprintf("%g px", r.size),
 			fmt.Sprintf("line height %.1f, sample %d px wide", r.lh, int(math.Ceil(r.w)))))
 	}
-	source := "sizes used in levels and prefabs"
+	source := "sizes used in worlds and prefabs"
 	if len(v.used) == 0 {
 		source = "default sizes, the font is used nowhere in the project"
 	}

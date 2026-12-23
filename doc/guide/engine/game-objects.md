@@ -1,10 +1,10 @@
-# Game Objects and levels (`gfx` markers + `resolver`)
+# Game Objects and rooms (`gfx` markers + `resolver`)
 
-`Transform`, `Sprite`, `Animator` and `Label` are Game Object components, so levels and [prefabs](#prefabs) can be authored as GOD (JSON) and loaded with `types.Deserialize`. The general format is in [Game Object Definition](../god/game-object-definition.md); this page covers what the engine adds.
+`Transform`, `Sprite`, `Animator` and `Label` are Game Object components, so rooms and [prefabs](#prefabs) can be authored as GOD (JSON) and loaded with `types.Deserialize`. The general format is in [Game Object Definition](../god/game-object-definition.md); this page covers what the engine adds.
 
 ## Objects
 
-An object of a level or prefab is an entity and the set of components it holds; it has no class.
+An object of a room or prefab is an entity and the set of components it holds; it has no class.
 Editors give every new object a `Transform` and build the rest from [features and presets](../god/features.md) such as Sprite, Animation, Collision or Dynamic body, which the engine declares in `editor/feature`.
 
 For Go code, `gfx` declares two typed views (`+game:view`, see [Game Object API](../god/api-game-object.md)); files never name them:
@@ -26,7 +26,7 @@ type Enemy struct {
 }
 ```
 
-`ScreenSpace` and `CameraTarget` (`camera.Target`) are Game Object components like the others: add them to any object in a level or prefab. `DebugShape` is runtime-only (not a Game Object component).
+`ScreenSpace` and `CameraTarget` (`camera.Target`) are Game Object components like the others: add them to any object in a room or prefab. `DebugShape` is runtime-only (not a Game Object component).
 
 `Contacts`, `KinematicTarget` and `ScriptData` are [internal components](../god/features.md#internal-components): the engine fills them while the game runs, and editors hide them.
 
@@ -73,8 +73,8 @@ anim.RegisterLoaders(srv)
 res := resolver.New(srv)
 resolver.Install(world, res) // types.SetAssetResolver
 
-level := srv.NewScope("level1")
-res.SetScope(level) // what Deserialize loads is held by this scope; nil = global
+room := srv.NewScope("level1")
+res.SetScope(room) // what Deserialize loads is held by this scope; nil = global
 
 objs, err := types.Deserialize(world, f) // keys -> handles
 ```
@@ -91,7 +91,7 @@ Level data:
 
 Leaving out an asset key (or `""`) keeps the zero handle (placeholder). Do not include `Time`, `Frame` or `Done`: `Deserialize` rejects them with `component Animator: $.Time: runtime field, not authored data`.
 
-`Deserialize` does not block: assets load in the background and draw the placeholder until ready. To wait: `for !level.Done() { srv.Update() }`, or show `level.Progress()`.
+`Deserialize` does not block: assets load in the background and draw the placeholder until ready. To wait: `for !sc.Done() { srv.Update() }`, or show `sc.Progress()`.
 
 Write back:
 
@@ -103,7 +103,7 @@ A stale handle (its asset was unloaded) is a serialize error, so a key that no l
 
 ## Prefabs
 
-A prefab (`*.prefab.json`) is a pre-defined Game Object: one object (or a root with attached [parts](#prefabs-with-several-objects)) with its component values and asset keys filled in, placed in levels and spawned from code many times. The format, the override rules and variants are in [Game Object Definition](../god/game-object-definition.md#prefabs). Prefabs can live in any folder; with an [asset library](asset-library.md) the package decides how long they stay loaded (`global/prefabs/` for the whole game, `<package>/prefabs/` while something of that package is loaded).
+A prefab (`*.prefab.json`) is a pre-defined Game Object: one object (or a root with attached [parts](#prefabs-with-several-objects)) with its component values and asset keys filled in, placed in rooms and spawned from code many times. The format, the override rules and variants are in [Game Object Definition](../god/game-object-definition.md#prefabs). Prefabs can live in any folder; with an [asset library](asset-library.md) the package decides how long they stay loaded (`global/prefabs/` for the whole game, `<package>/prefabs/` while something of that package is loaded).
 
 ```json
 {"objects": [{"components": {
@@ -117,19 +117,19 @@ A field left out has its default (`Scale` 1, `Speed` 1, the rest zero), and edit
 
 A prefab file may carry an optional top-level `"name"`, a label for editors (`Prefab.Name()`); the VS Code extension lists prefabs by it, with the file name as fallback.
 
-**In a level**, an entry names the prefab and overrides what differs:
+**In a room**, an entry names the prefab and overrides what differs:
 
 ```json
 {"id": "villager-left",  "prefab": "global/prefabs/villager.prefab.json",
  "components": {"Transform": {"Pos": {"X": 440, "Y": 250}}}}
 ```
 
-`LoadLevel`, `LoadLevelData` and `LoadLevelBase` load the document's prefabs into the level's scope first and spawn the document in the tick in which they are all Ready (`Level.Spawned()`); a document without prefab instances still spawns at once. A prefab that fails, or an override that does not validate, goes to `Level.Err()` and `Config.OnAssetError`, and nothing spawns. The [level editor](editor.md#prefab-instances) edits documents with instances, and opens `*.prefab.json` files themselves.
+`LoadRoom` loads the prefabs of the room's objects into the room's scope first and spawns the objects in the tick in which they are all Ready (`Room.Spawned()`). A prefab that fails, or an override that does not validate, goes to `Room.Err()` and `Config.OnAssetError`, and nothing spawns. The [level editor](editor.md#prefab-instances) edits documents with instances, and opens `*.prefab.json` files themselves.
 
-**From code**, package `prefab` makes prefabs assets. `game.Engine` registers the loader and installs the `types.PrefabSource` levels use.
+**From code**, package `prefab` makes prefabs assets. `game.Engine` registers the loader and installs the `types.PrefabSource` rooms use.
 
 ```go
-goblin := prefab.Load(level.Scope(), "global/prefabs/goblin.prefab.json")
+goblin := prefab.Load(r.Scope(), "global/prefabs/goblin.prefab.json")
 prefabs := e.Stores().Prefabs()
 
 // later, in a system:
@@ -159,15 +159,15 @@ A system that needs the root before the spawn applies reserves it: `root := ctx.
 
 A prefab file may hold a root plus parts, like a knight with a sword and a shadow; the format (`children` overrides, qualified ids such as `k1/sword`, nesting, variants) is in [Game Object Definition](../god/game-object-definition.md#multi-object-prefabs). The engine adds one rule: **every part reaches the root through `Parent`**, directly or through other parts. A part that does not fails the prefab with `prefab "<key>": object "<id>" is not attached to the root (Parent)`. Parts name their parent by the prefab's ids (`"Entity": "knight"`); the instance's ids replace them on expansion. A part with `PlaceMode: PlaceAbsolute` starts at its `Local` relative to where the instance is placed and then stays in world space ([absolute children](hierarchy.md#absolute-children)).
 
-- **In a level**, one entry places the group. The parts are objects of the level (`Level.Objects()` lists them after their root, with `Object.Part` set), so another level object can attach to one with `"Entity": "k1/sword"`. The level's prefabs, nested ones included, load before the document spawns, and the hierarchy stage places the whole group in the spawn tick.
+- **In a room**, one entry places the group. The parts are objects of the room (`Room.Objects()` lists them after their root, with `Object.Part` set), so another room object can attach to one with `"Entity": "k1/sword"`. The room's prefabs, nested ones included, load before the document spawns, and the hierarchy stage places the whole group in the spawn tick.
 - **From code**, `Spawn` creates every part and returns the root; `SpawnAll` returns all entities. Spawning reads no JSON for the `Parent` links.
-- **Deleting** the root deletes the parts: the hierarchy stage removes children of dead parents. Deleting a part deletes it and its own children. `UnloadLevel` skips entities that are gone already.
+- **Deleting** the root deletes the parts: the hierarchy stage removes children of dead parents. Deleting a part deletes it and its own children. `UnloadRoom` skips entities that are gone already.
 - **Limit:** a group spawned by a system in `simulate` or `post` is placed by the `hierarchy` stage in the same tick. Spawned later in the tick (anim, extract), the parts draw one frame at their authored `Transform`.
 
 
 ## Lifetime
 
-Releasing the scope set with `SetScope` frees the art that level loaded. Deleting an entity releases nothing.
+Releasing the scope set with `SetScope` frees the art that room loaded. Deleting an entity releases nothing.
 
 ## Errors
 

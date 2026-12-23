@@ -50,7 +50,7 @@ func (e *Engine) SetWorldData(worldKey string, data []byte) {
 // and loads the room. The room is decoded from the world text that is set
 // when it spawns (a later SetWorldData before then wins), and it waits for
 // its map to be reloaded from that text, so its map and its objects never
-// come from two versions of the document. opts.NoDocuments spawns the
+// come from two versions of the document. opts.NoObjects spawns the
 // room's map without its objects (and loads none of its prefabs), for an
 // editor that spawns the objects itself. Errors are those of LoadRoom.
 func (e *Engine) LoadRoomData(worldKey, roomID string, data []byte, opts tilemap.SpawnOptions) (*Room, error) {

@@ -147,7 +147,7 @@ func resolve[R any](m *mountFS, opName, name string, op func(fsys fs.FS, name st
 		}
 	}
 	if p := PackageOf(name); p != "" && m.packed[p] && !packMounted {
-		return zero, &fs.PathError{Op: opName, Path: name, Err: fmt.Errorf("library: package %s is packed and not loaded (load it with LoadPackage, or a level of it): %w", p, fs.ErrNotExist)}
+		return zero, &fs.PathError{Op: opName, Path: name, Err: fmt.Errorf("library: package %s is packed and not loaded (load it with LoadPackage, or a room of it): %w", p, fs.ErrNotExist)}
 	}
 	return op(m.base, name)
 }

@@ -47,16 +47,17 @@ func TestHostDoesNotStart(t *testing.T) {
 	gametest.Step(t, e, 5)
 	s.Play()
 	gametest.Step(t, e, 40)
-	var n int
-	var x float32
-	for _, tr := range ecs.NewView1[gfx.Transform](e.World()).Each() {
+	n := 0
+	for range ecs.NewView1[gfx.Transform](e.World()).Each() {
 		n++
-		x = tr.Pos.X
 	}
-	// Setup ran (the mover system walked the hero) and Start did not (the
-	// room director would spawn the first room a second time).
-	if n != 1 || x < 3 {
-		t.Errorf("%d entities, hero at x=%v; want one hero that walked", n, x)
+	hero, _ := s.Entity("hero")
+	x := ecs.GetComp[gfx.Transform](e.World(), hero).Pos.X
+	// The room has a hero and a spawn point. Setup ran (the mover system
+	// walked the hero) and Start did not (the room director would spawn the
+	// first room a second time).
+	if n != 2 || x < 3 {
+		t.Errorf("%d entities, hero at x=%v; want the room's 2 and a hero that walked", n, x)
 	}
 }
 

@@ -20,7 +20,7 @@ The kinds an asset field can name in `+game:asset:kind=...`, interpreted by `res
 | `dialogue` (package `speech`) | dialogue file (`*.dialogue.json`) | `speech.Dialogue` | `DialogueBox.Dialogue` | `gfx.DialogueHandle` | `"talk/village.dialogue.json"` |
 | `script` (package `script`) | compiled script (`*.gs`) | `script.Script` | `Script.Script` | `gfx.ScriptHandle` | `"enemies/bat.gs"` |
 
-A `prefab` field resolves without blocking, so check `prefab.StoreOf(srv).Ready(h)` before `Spawn`. The level scope holds the prefab. A prefab whose own fields name itself, directly or through other prefabs, is never released, because cycles are not detected.
+A `prefab` field resolves without blocking, so check `prefab.StoreOf(srv).Ready(h)` before `Spawn`. The room scope holds the prefab. A prefab whose own fields name itself, directly or through other prefabs, is never released, because cycles are not detected.
 
 Every asset type, its key and its file formats: [asset-kinds.md](asset-kinds.md).
 
@@ -132,23 +132,17 @@ See [animation.md](animation.md#animation-definition-animjson).
 | Asset type | Key | Handle |
 | --- | --- | --- |
 | `tilemap.Tileset` | `"tiles/temple.tsj"` | `tilemap.TilesetHandle` |
-| `tilemap.Map` | `"level-1.tmj"` | `tilemap.MapHandle` |
-| `tilemap.TiledWorld` | `"world-1.world"` | `tilemap.TiledWorldHandle` |
+| `tilemap.Map` | `"forest.world.json#start"` | `tilemap.MapHandle` |
+| `worldmap.World` | `"forest.world.json"` | `worldmap.WorldHandle` |
 
-They are not GOD asset kinds: maps are loaded with `game.Engine.LoadMap`, not referenced from Game Objects. See [tiled.md](tiled.md).
+They are not GOD asset kinds: rooms are loaded with `game.Engine.LoadRoom`, not referenced from Game Objects. See [worlds.md](worlds.md).
 
 ## Map layer kinds (`tilemap.LayerKind`)
 
-| Kind | Tiled type | In | Spawns a `TileLayer` | Data |
-| --- | --- | --- | --- | --- |
-| `Tiles` | `tilelayer` | `Map.Layers` and `Map.Tiled.Layers` | yes | `Origin`, `W`, `H`, `Cells` |
-| `Objects` | `objectgroup` | `Map.Tiled.Layers` | no | `Objects`, `DrawOrder` |
-| `Image` | `imagelayer` | `Map.Layers` and `Map.Tiled.Layers` | yes | `Image`, `ImageSize`, `RepeatX/Y` |
-| `Group` | `group` | `Map.Tiled.Layers` | no | its children follow it in `Map.Tiled.Layers` |
-
-## Object shapes (`tiled.Shape`)
-
-`ShapeRect`, `ShapePoint`, `ShapeEllipse`, `ShapePolygon`, `ShapePolyline` (`Points` relative to `X`, `Y`), `ShapeText` (`Text`), `ShapeTile` (`GID`, `Flip`; `X`, `Y` is the bottom-left corner).
+| Kind | Data |
+| --- | --- |
+| `Tiles` | `Origin`, `W`, `H`, `Cells` |
+| `Image` | `Image`, `ImageSize`, `RepeatX`, `RepeatY` |
 
 ## Tile flip flags (`tilemap.Flip`)
 
@@ -158,13 +152,9 @@ They are not GOD asset kinds: maps are loaded with `game.Engine.LoadMap`, not re
 | `FlipV` | `0x40000000` | mirror vertically |
 | `FlipD` | `0x20000000` | transpose (applied first); with H/V it makes 90° rotations |
 
-`tilemap.MakeCell(id, flip)` builds a cell, `c.Tile()` and `c.Flip()` take it apart. The bits equal Tiled's GID bits; Tiled's hexagonal bit (`tiled.FlipHex`, `0x10000000`) is dropped by the adapter. In the file model, `tiled.SplitGID(raw)` returns a GID and its `tiled.Flip`, `tiled.JoinGID` the reverse.
+`tilemap.MakeCell(id, flip)` builds a cell, `c.Tile()` and `c.Flip()` take it apart. In a world file a flip is written as a name ([cells](worlds.md#room-content)).
 
-## Render orders (`tilemap.RenderOrder`)
-
-`RightDown` (default), `RightUp`, `LeftDown`, `LeftUp`: the order `TilemapExtract` queues a layer's cells (rows top-down or bottom-up, cells left-to-right or right-to-left).
-
-File formats of atlases, clip sets and maps: [asset-kinds.md](asset-kinds.md#file-formats).
+File formats of atlases, clip sets and worlds: [asset-kinds.md](asset-kinds.md#file-formats).
 
 ## Audio buses (`sound.Bus`)
 

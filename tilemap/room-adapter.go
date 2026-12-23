@@ -16,7 +16,7 @@ import (
 // document (key "<file>.world.json#<room>") into the neutral mapSpec that
 // buildMap consumes. Map.Layers[i] is the world's i-th tile or image layer
 // (worldfile.File.MapLayers), data-only and empty layers included, so
-// callers can pair them by index; Map.Tiled is nil.
+// callers can pair them by index.
 
 // roomMapFile is the decoded room plus its dependencies.
 type roomMapFile struct {

@@ -85,7 +85,7 @@ type Local struct {
 //
 // +game:component
 type Parent struct {
-	// Entity is the parent. In a GOD level it is the id of an object of the
+	// Entity is the parent. In a room or prefab file it is the id of an object of the
 	// same document.
 	Entity ecs.Entity
 	// Local is the placement relative to the parent.

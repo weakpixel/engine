@@ -14,9 +14,9 @@ import (
 )
 
 // main is the editor build's entry: the editor tools build this package with
-// -tags editor and show the game in the level editor (go run -tags editor .
-// opens it in a window). The host connects the editor and opens the level;
-// the game only adds its systems, so the first level of game.gs does not
+// -tags editor and show the game in the world editor (go run -tags editor .
+// opens it in a window). The host connects the editor and opens the world;
+// the game only adds its systems, so the first room of game.gs does not
 // start. See doc/guide/engine/editor.md.
 func main() {
 	src, err := os.ReadFile("game.gs")
@@ -29,7 +29,7 @@ func main() {
 	}
 	err = host.Run(host.Game{
 		FS:    diskAssets,
-		Level: g.FirstLevel(),
+		World: g.FirstRoomPath(),
 		Config: func(fsys fs.FS) (engine.Config, error) {
 			return g.Config(engine.Config{}, fsys)
 		},

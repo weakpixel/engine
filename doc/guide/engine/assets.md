@@ -7,8 +7,8 @@ The engine loads every file through the asset system of module [`github.com/weak
 `game.New` creates one `asset.Server` from `game.Config` (`FS`, `Workers`, `CommitBudget`, `InlineAssets`, `KeepAlive`, `WatchInterval`, `OnAssetError`; see [engine.md](engine.md#config)) and registers the loaders of every engine kind. `e.Assets()` returns it, and `extract.AssetSystem` calls `Update` as the first stage of every tick, so assets change only between ticks. The tick's `*asset.Events` is also the World resource `*asset.Events`.
 
 ```go
-level := e.Assets().NewScope("level1")
-hero := render.LoadSprite(level, "chars/player.png") // gfx.SpriteHandle, returns at once
+room := e.Assets().NewScope("level1")
+hero := render.LoadSprite(room, "chars/player.png") // gfx.SpriteHandle, returns at once
 
 sp := e.Stores().Sprites().Get(hero) // placeholder until Ready, never nil
 ```
@@ -17,7 +17,7 @@ Without `game.Engine` (a tool, a test), create the server yourself and register 
 
 ## Organizing assets
 
-Any layout works with keys. For a standard one, with packages that load and mount together (`e.LoadLevelBase("forest/cave", ...)`), a checker and pack files for release and the web, see the [asset library](asset-library.md).
+Any layout works with keys. For a standard one, with packages that load and mount together (`e.LoadRoom("forest/forest.world.json", ...)`), a checker and pack files for release and the web, see the [asset library](asset-library.md).
 
 ## Game-facing handles
 
@@ -44,7 +44,7 @@ Engine-internal kinds (`Texture`, `FontSource`: only loaders and the renderer us
 
 ## Keep-alive
 
-`game.Config.KeepAlive` is the server's `Options.KeepAlive` ([how keep-alive behaves](https://github.com/weakpixel/asset/blob/main/doc/guide.md#keep-alive)): going level A to B and back to A then reloads nothing. The engine's loaders report their sizes: `Texture` its GPU bytes, `Sound` its PCM, `Music` its file; other kinds count the file length. Art that a prefab holds through its own scope counts as in use until the prefab itself is evicted.
+`game.Config.KeepAlive` is the server's `Options.KeepAlive` ([how keep-alive behaves](https://github.com/weakpixel/asset/blob/main/doc/guide.md#keep-alive)): going room A to B and back to A then reloads nothing. The engine's loaders report their sizes: `Texture` its GPU bytes, `Sound` its PCM, `Music` its file; other kinds count the file length. Art that a prefab holds through its own scope counts as in use until the prefab itself is evicted.
 
 ## Hot reload
 

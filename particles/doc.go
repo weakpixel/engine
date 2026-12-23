@@ -16,5 +16,5 @@
 //
 // The package makes no Ebiten calls. The simulation is deterministic: each
 // pool owns a PCG random source seeded from gfx.ParticleEmitter.Seed or the
-// entity, so the same level and inputs give the same particles.
+// entity, so the same room and inputs give the same particles.
 package particles

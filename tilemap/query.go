@@ -55,12 +55,9 @@ func (m *Map) CellAt(l *Layer, pos gfx.Vec2) (id uint32, flip Flip, ok bool) {
 	return m.Cell(l, cx, cy)
 }
 
-// Bounds returns the map's rectangle in map pixels (add the map's world
-// position to place it in the world). The builder sets it: a finite Tiled map
-// is (0,0) to (Width*TileW, Height*TileH); an infinite one is the union of its
-// tile layers' cells, which may start at negative coordinates. Layer offsets
-// and tiles taller than their cell are not included. Use it, for example, for
-// camera.Rig.Bounds.
+// Bounds returns the map's rectangle in map pixels: from (0, 0) to the room's
+// size. Layer offsets and tiles taller than their cell are not included.
+// game.Room.Bounds is the same rectangle at the room's place in the world.
 func (m *Map) Bounds() gfx.Rect { return m.bounds }
 
 // LayerIndex returns the index in m.Layers of l, a pointer into m.Layers

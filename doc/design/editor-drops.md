@@ -17,12 +17,7 @@ Go code names the key `editor.TransformKey`.
 
 ## Default layer
 
-When the level has a Tiled backdrop whose map has an object layer, a new object lands between the map's tile layers as it would in Tiled: every drawn component it has (`Sprite`, `NineSlice`, `Label`, `ParticleEmitter`) gets `Layer` set to the render layer of the nearest tile or image layer below the map's topmost object layer (so `BaseLayer` and the game's `LayerFor` are respected), or the map's lowest render layer when none is below.
-With several maps (a world) the map containing the drop point is used, else the first.
-A prefab instance gets it too, as an override written only when it differs from the prefab's own `Layer`.
-Without a backdrop map or an object layer nothing changes (`Session.DefaultLayer` reports which).
-
-In a room of a native world the band replaces the render layer: a new object, dropped or created, gets `"layer"` set to the current band (`settings.band`), else to the document's `editor.defaultLayer` (`Session.DefaultBand`), and its drawn components keep `Layer` 0, the bottom of that band.
+In a room of a world a new object, dropped or created, gets `"layer"` set to the current band (`settings.band`), else to the document's `editor.defaultLayer` (`Session.DefaultBand`), and its drawn components keep `Layer` 0, the bottom of that band.
 Its `Transform` position is room-local ([coordinates](editor-world-protocol.md#coordinates)).
 With neither band the object gets no `"layer"`, and if it draws the editor warns (`world: ... draws (Sprite) but has no layer`).
 The overview has no objects, so a drop or create there answers `error`.

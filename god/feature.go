@@ -14,7 +14,7 @@ import (
 // Feature is a named bundle of components an editor turns on and off as
 // one, such as "Animation" (an Animator) or "Dynamic body" (a PhysicsBody of
 // kind Dynamic, a Velocity and Contacts). Features are editor data only: no
-// run-time code reads them, and a level or prefab file never names one. An
+// run-time code reads them, and a world or prefab file never names one. An
 // object has a feature when it holds the feature's components (see
 // [FeatureStates]), so files, saves and entities spawned in code need
 // nothing new.

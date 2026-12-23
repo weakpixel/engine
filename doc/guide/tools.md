@@ -17,10 +17,10 @@ The engine's command-line tools are subcommands of one command, `wpix`. It runs 
 | [`wpix run`](#run) | Runs the game project in a folder: a script game on the downloaded `wpix-runtime`, a Go game with `go run .`; `--web` serves it to a browser |
 | [`wpix export`](#export) | Writes the folder that ships a script game: for a platform, or a static web site |
 | [`wpix eject`](#eject) | Turns a script game into a Go module that runs the same `game.gs` |
-| [`wpix mcp`](#mcp) | Serves the project to an AI agent over the Model Context Protocol: components, presets and features, assets, levels and prefabs |
+| [`wpix mcp`](#mcp) | Serves the project to an AI agent over the Model Context Protocol: components, presets and features, assets, worlds and prefabs |
 | `wpix help [command]`, `wpix version` | Lists the commands or shows one command's usage; prints the module version |
 | [`wpix-runtime`](engine/script-games.md) | Runs a script-only game: a folder with `game.gs` and `assets/` (its own command, `tools/wpix-runtime`; `wpix run` downloads and starts it) |
-| [VSCode extension](#vscode-extension) | Edits `*.level.json` levels and `*.prefab.json` prefabs in a live view of the game ([own repository](https://github.com/weakpixel/weakpixel-engine-vscode)) |
+| [VSCode extension](#vscode-extension) | Edits documents in a live view of the game ([own repository](https://github.com/weakpixel/weakpixel-engine-vscode)) |
 
 Every subcommand exits 0 on success, 1 on errors in the input and 2 on a usage error. The commands are built on [Cobra](https://github.com/spf13/cobra): flags are GNU style (`--long`, and `-o` where a command has an output file), may stand before or after the arguments, and a single-dash long flag such as `-format` is a usage error. `wpix help <command>` (or `<command> --help`) lists a command's flags. Shell completion scripts are not provided.
 
@@ -121,7 +121,7 @@ go run ./tools/wpix assets keys    [root] [--pkg name] [-o file|-]
 go run ./tools/wpix assets embed   [root] [--pkg name] [--var name] [--tags constraint] [-o file|-]
 ```
 
-`check` reports missing references, case mismatches, levels using each other's files, bad names and oversized textures (`check --json` prints the findings as JSON for editors); `catalog` and `pack` write the catalog and the packed build (`pack -o` must be empty or missing, default `build/assets`); `keys` writes optional Go constants for the keys ([generated keys](engine/asset-library.md#generated-keys-optional)); `embed` writes the `go:embed` file of the library without the files `.assetignore` ignores, and `ls --ignored` lists those files ([ignoring files](engine/asset-library.md#ignoring-files)). `<root>` may be left out when [`assets.root`](project-file.md) is set. Exit codes 0 ok, 1 errors, 2 usage. Details: [Asset library: wpix assets](engine/asset-library.md#wpix-assets).
+`check` reports missing references, case mismatches, rooms using each other's files, bad names and oversized textures (`check --json` prints the findings as JSON for editors); `catalog` and `pack` write the catalog and the packed build (`pack -o` must be empty or missing, default `build/assets`); `keys` writes optional Go constants for the keys ([generated keys](engine/asset-library.md#generated-keys-optional)); `embed` writes the `go:embed` file of the library without the files `.assetignore` ignores, and `ls --ignored` lists those files ([ignoring files](engine/asset-library.md#ignoring-files)). `<root>` may be left out when [`assets.root`](project-file.md) is set. Exit codes 0 ok, 1 errors, 2 usage. Details: [Asset library: wpix assets](engine/asset-library.md#wpix-assets).
 
 ## tileset
 
@@ -143,7 +143,7 @@ go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [
 go run ./tools/wpix schema [-o dir] [god inputs...]   # -o is also --out
 ```
 
-Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `sheet` (grid sheets), `atlas` (TexturePacker), `bindings`, `library`, `weakpixel` (`.weakpixel.json`), and `level`, `prefab` and `world`. The first six have a fixed shape; `level`, `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([native world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are level objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `level`, `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
+Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `sheet` (grid sheets), `atlas` (TexturePacker), `bindings`, `library`, `weakpixel` (`.weakpixel.json`), and `prefab` and `world`. The first six have a fixed shape; `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are a prefab's objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
 
 ## framelog
 
@@ -181,9 +181,9 @@ Creates a **script game** in `<dir>`: no Go, nothing to install but `wpix`. It w
 
 | Path | What |
 | --- | --- |
-| `game.gs` | The [game's description](engine/script-games.md#gamegs): title, window, screen, input actions, the `walker` system and the first level |
+| `game.gs` | The [game's description](engine/script-games.md#gamegs): title, window, screen, input actions, the `walker` system and the first room |
 | `.weakpixel.json` | [Project settings](project-file.md): `engine`, the release of the engine this `wpix` belongs to (`wpix run` downloads that version), and `assets.root` `assets` |
-| `assets/` | The [library layout](engine/asset-library.md#the-layout): `global/lib/walker/walker.gs` (a [script system](engine/scripting.md) that walks the player by the `move` action, faster with `run`), `global/input/player.bindings.json`, `global/sprites/player.png` (a placeholder the tool draws) and the first level `start/start.level.json` |
+| `assets/` | The [library layout](engine/asset-library.md#the-layout): `global/lib/walker/walker.gs` (a [script system](engine/scripting.md) that walks the player by the `move` action, faster with `run`), `global/input/player.bindings.json`, `global/sprites/player.png` (a placeholder the tool draws) and the first world `start/start.world.json` |
 | `README.md`, `.gitignore` | The commands and files; ignores `build/` |
 
 A `wpix` built from a checkout has no release version: the project file then has no `engine` key, `wpix new` says so, and `wpix run` needs `WPIX_RUNTIME`. Exit codes: 0 ok, 1 an existing file or a failed `git init`, 2 a usage error. `--module`, `--replace` and `--no-run` belong to `--go` and are usage errors without it. Existing files are never overwritten: if any file the tool would write exists, it names every one and writes nothing.
@@ -221,16 +221,16 @@ What it creates:
 | `main.go` | Opens the window and runs the game (not in the editor build). `-assets <dir>` reads loose files with hot reload, `-pack <dir>` writes the [packed build](engine/asset-library.md#packs) |
 | `assets.go`, `assets_web.go` | The asset library: embedded, or packs over HTTP in the browser build with the `webassets` tag |
 | `editor.go` | The [editor build](engine/editor.md#making-a-game-editable-in-vscode) (`-tags editor`) on `editor/host` |
-| `main_test.go`, `editor_test.go` | The game and the editor build ticked without a window: the player walks, the editor opens the level |
-| `game/` | Package `game`: `game.go` (settings, input actions, `AddSystems`, `LoadFirstLevel`), `components.go` (a `PlayerControl` component and a `Player` Game Object), `player-system.go`; `zz__gen.go` is generated |
+| `main_test.go`, `editor_test.go` | The game and the editor build ticked without a window: the player walks, the editor opens the room |
+| `game/` | Package `game`: `game.go` (settings, input actions, `AddSystems`, `EnterFirstRoom`), `components.go` (a `PlayerControl` component and a `Player` Game Object), `player-system.go`; `zz__gen.go` is generated |
 | `<god.specs>/<group>.god.json` | Generated by `go generate` |
-| `assets/` | The [library layout](engine/asset-library.md#the-layout): `global/input/player.bindings.json`, `global/prefabs/player.prefab.json`, `global/sprites/player.png` (a placeholder the tool draws), and the first level `start/start.level.json`, which places the player prefab |
+| `assets/` | The [library layout](engine/asset-library.md#the-layout): `global/input/player.bindings.json`, `global/prefabs/player.prefab.json`, `global/sprites/player.png` (a placeholder the tool draws), and the first world `start/start.world.json`, which places the player prefab |
 | `web/index.html` | The [web shell](engine/web.md) |
 | `Makefile` | `run`, `dev` (loose assets, hot reload), `generate`, `test`, `check`, `doc`, `web`, `web-packed`, `web-dev` (browser build with hot reload), `editor`, `serve`, `clean` |
 | `README.md`, `CLAUDE.md` | What each file is and the commands; short notes for coding agents that point to this guide |
 | `.vscode/extensions.json`, `.gitignore` | Recommends the [VSCode extension](#vscode-extension) and the Go extension; ignores `build/` and `*.wasm` |
 
-The first level is `start/start.level.json` in the package `start`. `game.LoadFirstLevel` loads it with `LoadLevel`, which mounts the package first (at once from embedded files, after its pack is mounted in the `webassets` build); the editor build does not call it, because the editor opens the level itself.
+The first world is `start/start.world.json` in the package `start`. `game.EnterFirstRoom` installs the [room director](engine/rooms.md) and enters its room `start`, which mounts the package first (at once from embedded files, after its pack is mounted in the `webassets` build); the editor build does not call it, because the editor opens the world itself.
 
 ## run
 
@@ -305,20 +305,20 @@ or with a `.mcp.json` at the project root:
 
 The server reads:
 
-- **The GOD** from `god.specs` (else every `*.god.json` below the project root) and the `godspecs/` folder of the engine module the project uses (`go list -m github.com/weakpixel/engine`), so engine components a level adds are known even when the game's own GOD files do not list them. It reloads the files when one changes.
+- **The GOD** from `god.specs` (else every `*.god.json` below the project root) and the `godspecs/` folder of the engine module the project uses (`go list -m github.com/weakpixel/engine`), so engine components a room adds are known even when the game's own GOD files do not list them. It reloads the files when one changes.
 - **The asset library** at `assets.root`, else the first folder at or up to three levels below the project root that holds a `global/` folder or a `library.json`.
 
 Tools. The project and document tools only read; the edit tools further down change files.
 
 | Tool | Returns |
 | --- | --- |
-| `project_info` | Project root, asset root, GOD inputs and any load error, editor package, tags, snap mode and the level and prefab grid steps, whether a game runs, warnings about missing settings |
+| `project_info` | Project root, asset root, GOD inputs and any load error, editor package, tags, snap mode and the world and prefab grid steps, whether a game runs, warnings about missing settings |
 | `list_components`, `describe_component` | Component types by key (`Name` or `group.Name`, optional `group` filter); one type's JSON schema with its `x-editor` hints, the initial value an editor writes, its doc and the features that add it |
 | `list_presets` | Presets (key, label, category, doc, features, the component keys an object made from it gets) and features (key, label, category, `oneOf`, requirements, components), optional `group` filter |
 | `list_assets` | Asset keys with their kind, filtered by `kind` and `prefix`, at most `limit` (default 200, up to 5000), with the total |
 | `check_assets` | The findings of [`wpix assets check`](#assets) |
-| `list_documents` | Levels, prefabs and [native worlds](engine/worlds.md) with name and object count (a world: the objects of all its rooms, and `rooms`) |
-| `read_document` | A level or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below. A world gives `layers`, `defaultRoom` and `rooms`, each with its objects (index, id, layer, prefab, components); its problems are those `write_asset_document` checks. `get_object` stays levels and prefabs only; the edit tools below take a `room` |
+| `list_documents` | [Worlds](engine/worlds.md) and prefabs with name and object count (a world: the objects of all its rooms, and `rooms`) |
+| `read_document` | A world or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below. A world gives `layers`, `defaultRoom` and `rooms`, each with its objects (index, id, layer, prefab, components); its problems are those `write_asset_document` checks. `get_object` and the edit tools below take a `room` |
 | `get_object` | One object by `id` or `index`; with `merged`, a prefab instance merged over its prefab, and the fields it overrides (`Transform.Pos.X`) |
 
 The offline checks are what the game would reject: the document parses (only `name` and `objects`, known keys in each object), ids are unique, a prefab holds one object, no object has a `class` or `group`, prefab instances expand (missing prefabs, variant cycles), every component key is in the GOD, every value matches its schema, every entity reference (`format: entity`) names an object of the document, and every asset key (`format: asset`) names a file in the asset root of the kind the field takes. Each problem names the object.
@@ -331,7 +331,7 @@ An edit is refused, and the file left alone, when its result has a problem the d
 
 An object is selected by `id`, or by `index` for one without an id. A field is a path such as `["Pos","X"]`; an integer step indexes an array.
 
-In a [native world](engine/worlds.md) (`*.world.json`) every object edit tool also needs `room`, the id of the room the object is in. The edit then changes only that room's bytes, and the whole world is checked as `write_asset_document` checks it. Positions are local to the room, and a drawn component's `Layer` is the sublayer offset in the object's band.
+In a [world](engine/worlds.md) (`*.world.json`) every object edit tool also needs `room`, the id of the room the object is in; the `path` may name it instead (`forest/forest.world.json#start`). The edit then changes only that room's bytes, and the whole world is checked as `write_asset_document` checks it. Positions are local to the room, and a drawn component's `Layer` is the sublayer offset in the object's band.
 
 | Tool | Does |
 | --- | --- |
@@ -339,7 +339,7 @@ In a [native world](engine/worlds.md) (`*.world.json`) every object edit tool al
 | `add_component` | Add a component the object lacks, with the given value or its initial value. Refuses one it has |
 | `remove_component` | Remove a component. Required components are refused. On an instance a component of the prefab is removed by writing `null`; one only the instance added is deleted |
 | `set_override`, `revert_override` | Write an override on a prefab instance; remove one (and the objects above it that held only it) so the prefab's value shows again |
-| `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components; the editor's default layer from a Tiled backdrop is not computed here. In a world the record's `layer` is `band`, else the world's `editor.defaultLayer` |
+| `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components. In a world the record's `layer` is `band`, else the world's `editor.defaultLayer` |
 | `set_object_layer` | Move an object of a world room to another of the world's `objects` layers (`path`, `room`, `id` or `index` of an object that has an id, `layer`): writes the record's `layer` only |
 | `add_world_layer`, `delete_world_layer`, `rename_world_layer`, `move_world_layer`, `set_world_layer` | Edit a world's layers (`path`, `id`; see below) |
 | `rename_room`, `delete_room`, `duplicate_room`, `set_room_name`, `set_default_room` | Manage a world's rooms (`path`, `room`; see below) |
@@ -347,8 +347,8 @@ In a [native world](engine/worlds.md) (`*.world.json`) every object edit tool al
 | `add_tileset`, `remove_tileset`, `rename_tileset`, `set_world_editor` | Edit a world's tilesets and its `editor` block (see below) |
 | `remove_object` | Delete an object. Refused, with the referrers named, while another object refers to its id |
 | `set_asset_field` | Set an asset field; the key must exist and be a file of the kind the field takes |
-| `create_document` | Create an empty `*.level.json`, or a `*.prefab.json` with one object: a `Transform`, plus the components of `preset` when given. Never overwrites |
-| `write_asset_document` | Replace the whole text of a `*.level.json`, `*.prefab.json`, `*.world.json`, `*.sheet.json`, `*.anim.json` or `*.fx.json` after the engine's own decoder accepts it (a [native world](engine/worlds.md) is validated like the engine loads it, and each room's objects are checked like a level's; an animation definition also needs its sheet to resolve; every `sprite` and `shader` key of a particle effect must name an image or shader in the asset root). Takes `expect` |
+| `create_document` | Create a `*.world.json` with one objects layer `main` and one room `start`, or a `*.prefab.json` with one object: a `Transform`, plus the components of `preset` when given. Never overwrites |
+| `write_asset_document` | Replace the whole text of a `*.prefab.json`, `*.world.json`, `*.sheet.json`, `*.anim.json` or `*.fx.json` after the engine's own decoder accepts it (a [world](engine/worlds.md) is validated like the engine loads it, and each room's objects against the GOD; an animation definition also needs its sheet to resolve; every `sprite` and `shader` key of a particle effect must name an image or shader in the asset root). Takes `expect` |
 
 The world layer tools change the world as a whole (no `room`) through [`worldmap/worldedit`](engine/worlds.md#editing-the-text), and like every edit tool take `expect` and refuse a result with a new problem:
 
@@ -386,18 +386,17 @@ Both sides share the document: an edit tool writes the file and sends the text t
 
 | Tool | Does |
 | --- | --- |
-| `game_start`, `game_stop`, `game_rebuild` | Build and start the game on a level or prefab (`path`, `headless`); end it (asked to quit, killed after 3 s); replace it by a rebuilt one |
+| `game_start`, `game_stop`, `game_rebuild` | Build and start the game on a world, one room of it (`<world>#<room>`) or a prefab (`path`, `headless`); end it (asked to quit, killed after 3 s); replace it by a rebuilt one |
 | `game_status` | Running or not, pid, open document, play mode and pause, the game's tick count and scene stack (names, bottom first), the last error the game reported for a document, and how the previous game ended |
 | `read_logs` | The game's stdout and stderr, errors it reported over the protocol (stream `bridge`) and the server's own notes (stream `server`). Each line has a sequence number; pass the returned `next` as `since` to read only newer lines. The last 5000 lines are kept, also after the game ended |
 | `list_live_objects`, `select_objects` | The objects the game has from the open document and the selection; select by id, `reveal` pans to them (edit mode) |
-| `play`, `stop`, `step` | Run the level (levels only), return to the document's state, run `count` (1 to 600) ticks of the paused game. `step` needs edit mode or a paused play: a running play runs by itself |
+| `play`, `stop`, `step` | Run the open room (worlds only), return to the document's state, run `count` (1 to 600) ticks of the paused game. `step` needs edit mode or a paused play: a running play runs by itself |
 | `pause` | Pause (`paused` true, the default) or resume play: the game keeps drawing, its systems stop, `step` advances it, and nothing is reset (`stop` does that). Play mode only |
-| `inspect_entities` | Live component values, encoded as the document holds them: every object of the open level, or the `ids` given, only the `components` keys given, with `all` also the entities systems spawned (no id), at most `limit` (default 100; `truncated` says it cut). Works in edit and play mode |
+| `inspect_entities` | Live component values, encoded as the document holds them: every object of the open room, or the `ids` given, only the `components` keys given, with `all` also the entities systems spawned (no id), at most `limit` (default 100; `truncated` says it cut). Works in edit and play mode |
 | `send_input` | Hold `keys` (engine key names: `Space`, `A`, `ArrowLeft`), a `mouse` (`x`, `y` in logical pixels, `buttons`, `wheel_x`, `wheel_y`) and a virtual gamepad `pad` (`buttons` as bindings name them: `south`, `start`, `up`; `axes`, `triggers`) for `ticks` ticks (default 1, up to 600) on top of the real devices, then release them. Returns once those ticks ran; in a paused play the input waits for the ticks `step` runs. Play mode only |
 | `frame_view`, `get_camera`, `set_camera` | The editor camera |
-| `open_document` | Switch to another level of the same stage (a level cannot become a prefab: stop and start again) |
+| `open_document` | Switch to another world, room or prefab of the same stage (a world cannot become a prefab: stop and start again) |
 | `reload_assets` | Force a reload of the named asset keys |
-| `list_map_layers`, `set_map_layer_hidden` | The Tiled map's tile and image layers behind the level; hide one in the view |
 | `editor_settings` | Drag snap mode (`pixel`, `grid`, `free`), grid step, whether the grid shows, and collider outlines |
 | `screenshot` | A PNG of the running game (`target` `game` or `window`, `scale`, `keep_alpha`) as image content, with its size and tick; `last` returns the capture the developer took with the hotkey instead. Needs a window; nothing is written to disk |
 
@@ -407,7 +406,7 @@ Safety: no tool runs code an agent supplies: no shell, no scripts, no `go run` o
 
 ## VSCode extension
 
-The level editor's VSCode extension lives in its own repository, [weakpixel/weakpixel-engine-vscode](https://github.com/weakpixel/weakpixel-engine-vscode): it opens `*.level.json` levels and `*.prefab.json` prefabs in a live view of your game (built to WebAssembly with `-tags editor`) next to an inspector, and writes every change into the file as a normal VSCode edit. Install, settings, commands and development are in its README. What a game needs for it, and the editor core and protocol it talks to, are here: [Making a game editable in VSCode](engine/editor.md#making-a-game-editable-in-vscode) and [doc/design/editor.md](../design/editor.md).
+The level editor's VSCode extension lives in its own repository, [weakpixel/weakpixel-engine-vscode](https://github.com/weakpixel/weakpixel-engine-vscode): it opens documents in a live view of your game (built to WebAssembly with `-tags editor`) next to an inspector, and writes every change into the file as a normal VSCode edit. Install, settings, commands and development are in its README. What a game needs for it, and the editor core and protocol it talks to, are here: [Making a game editable in VSCode](engine/editor.md#making-a-game-editable-in-vscode) and [doc/design/editor.md](../design/editor.md).
 
 ## make targets
 

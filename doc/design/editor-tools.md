@@ -41,7 +41,7 @@ Everything but `tool.go` is plain Go without Ebiten.
   Save as writes the effect and sprite natively through `Shell.Create` and continues on a `FileDocument` with the undo history; in VSCode the wasm build cannot write, so `Create` sends the `create` message and the extension writes and reopens.
   The target is asked about before it is overwritten (the button becomes Overwrite?).
 - **A document that does not parse** is handled as in the anim tool; a missing image or shader is a Problems finding and a placeholder, not a failure.
-- **Not built:** curves and gradients over life, sub-emitters, trails and flipbooks (not in the engine), A/B snapshots, atlas frames in the image picker (only files), a live level as background.
+- **Not built:** curves and gradients over life, sub-emitters, trails and flipbooks (not in the engine), A/B snapshots, atlas frames in the image picker (only files), a live room as background.
 
 ## The anim tool
 

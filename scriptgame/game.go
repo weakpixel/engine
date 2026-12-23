@@ -99,6 +99,17 @@ func (g *Game) ApplyWindow(w game.Window, prev *Game) {
 // is the world's default room).
 func (g *Game) FirstWorld() (world, room string) { return g.first.key, g.first.room }
 
+// FirstRoomPath is [Game.FirstWorld] as one path, "<world>#<room>", without
+// the "#" part for the world's default room and "" without a first world: the
+// document an editor opens at start.
+func (g *Game) FirstRoomPath() string {
+	world, room := g.FirstWorld()
+	if room == "" {
+		return world
+	}
+	return world + "#" + room
+}
+
 // Load compiles src, the text of game.gs named name in messages, and runs
 // its main to get the description. The file must start with package main
 // and define func main(); it sees only the engine namespace and the value

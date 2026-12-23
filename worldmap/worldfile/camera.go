@@ -4,7 +4,7 @@ import "slices"
 
 // Camera is the camera block of a world or a room: how the follow camera
 // behaves while the world's rooms are loaded (see camera.md and worlds.md).
-// Every field is optional; an absent field inherits from the level above
+// Every field is optional; an absent field inherits from the block above
 // (the game's own settings, then the world, then the room). The names are
 // the values of the camera package's FollowMode, FollowAxes and ZoomMode.
 type Camera struct {

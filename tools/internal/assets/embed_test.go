@@ -35,7 +35,7 @@ func TestEmbedPatterns(t *testing.T) {
 	}{
 		{"no ignore file embeds the folder", goodLib, []string{"assets"}},
 		{"ignored files listed around", withIgnores(), []string{
-			"assets/forest/forest.tmj",
+			"assets/forest/forest.world.json",
 			"assets/global/hero/hero.anim.json",
 			"assets/global/hero/hero.aseprite.json",
 			"assets/global/hero/hero.png",
@@ -156,7 +156,7 @@ func main() {
 	}
 	got := strings.Fields(string(out))
 	want := []string{
-		"assets/forest/forest.tmj",
+		"assets/forest/forest.world.json",
 		"assets/global/_wip/b.wav",
 		"assets/global/hero/hero.anim.json",
 		"assets/global/hero/hero.aseprite.json",

@@ -2,7 +2,7 @@ package god
 
 import "strings"
 
-// A key names a component type or an object class in GOD files, level and
+// A key names a component type or an object class in GOD files, world and
 // prefab files, the editor protocol and scripts. It is the bare name
 // ("Transform") when the type has no group, and "group.Name" when it has
 // one ("mylib.Health"). A group is a lower-case word like a Go package name

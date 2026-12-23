@@ -12,6 +12,6 @@
 //	}
 //
 // Package resolver looks kinds up here when it turns the asset keys of a
-// level or prefab into handles and back. The package imports only the
+// room or prefab into handles and back. The package imports only the
 // standard library and the asset module, so every owner can import it.
 package assetkind

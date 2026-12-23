@@ -2,7 +2,7 @@
 
 A **world** is one `*.world.json` file: its named draw layers, its tilesets and all of its rooms. A **room** is one screen or area of it: the content it puts on the world's layers (painted tiles, a picture, placed Game Objects). The engine loads one room at a time with `Engine.LoadRoom`, and the [room director](rooms.md) moves between rooms and worlds.
 
-The world format is the engine's own. Rooms feed the same [tile model](tilemaps.md) as [Tiled maps](tiled.md), so drawing, chunks, culling, animated tiles, hot reload and the collision grid work the same for both. Tiled files keep working; a game can use either or both.
+The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) every tile layer uses: chunks, culling, animated tiles, hot reload and the collision grid. Worlds are the only level format: a game does not load Tiled maps, but [Tiled tilesets](tiled.md) supply the tiles.
 
 | Package | Job |
 | --- | --- |
@@ -91,7 +91,7 @@ The world format is the engine's own. Rooms feed the same [tile model](tilemaps.
 | `tileSize` | The cell size of every tile layer of every room, in pixels |
 | `camera` | Optional. The [camera block](#camera) every room inherits |
 | `layers` | The world's layers, back to front, each of one kind; every room uses exactly these ([layers](#layers)). At most 100 |
-| `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` or `.tsx` tileset ([tiled.md](tiled.md#asset-kinds-and-keys)). A tileset's own tile size describes the artwork and may differ from `tileSize`, as in Tiled |
+| `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` or `.tsx` tileset ([tiled.md](tiled.md#tilesets)). A tileset's own tile size describes the artwork and may differ from `tileSize`, as in Tiled |
 | `editor` | Data only editors read: the world grid, the default layer of new objects and per-layer snap grids. The runtime ignores it |
 | `rooms` | Every room of the world. A room is never a file of its own |
 
@@ -169,8 +169,8 @@ Every field of these objects is optional, and a value of 0 means the engine's de
 
 **When it applies.** The engine applies the block when a room spawns, with or without the room director, so `LoadRoom` alone behaves the same as a room entered through an exit:
 
-- The rig gets the resolved settings (`Rig.SetSettings`) and the room's rectangle (`position` plus `size`) as `Rig.Bounds`, and snaps. A game no longer needs `CameraRig().Bounds = level.Bounds()` after `LoadRoom`.
-- When the last room unloads, the game's own settings come back. The bounds stay, as for every level unload.
+- The rig gets the resolved settings (`Rig.SetSettings`) and the room's rectangle (`position` plus `size`) as `Rig.Bounds`, and snaps.
+- When the last room unloads, the game's own settings come back. The bounds stay.
 - When another room spawns while the first is loaded (the director loads the next room before it unloads the old one), the newest room's settings apply, and unloading the room that applied them hands the rig to another loaded room, if there is one.
 - A reload of the world (a changed file, or new text from `SetWorldData`) applies the settings again without a snap, so `blend` eases the change. Bounds the game set after the spawn stay. Everything that reads a spawned room's camera block or size later (`RoomCamera`, `ApplyRoomCamera`, `SetCameraBase`, an unload handing the rig to another room) uses the world's latest version, not the text the room spawned from.
 - Code has the last word: the director's `OnEnter` runs after the settings are applied, and what it sets stays until the next room or reload.
@@ -180,14 +180,14 @@ Every field of these objects is optional, and a value of 0 means the engine's de
 | API | Does |
 | --- | --- |
 | `Config.NoRoomCamera` | Applies nothing: neither the blocks nor the room's bounds |
-| `Level.RoomCamera()` | The settings a room level asks for: `CameraBase()` with the world's and the room's block merged over it. The zero `Settings` for a level that is not a room of a native world, and before the room's world is Ready |
+| `Room.Camera()` | The settings a room asks for: `CameraBase()` with the world's and the room's block merged over it. The zero `Settings` for a document without a world, and before the room's world is Ready |
 | `Engine.CameraBase()`, `SetCameraBase(s)` | The game's own settings. `SetCameraBase` changes them for the rig now (no room applied) or under the loaded room (the room's block stays on top, applied without a snap) |
-| `Engine.ApplyRoomCamera(l)` | Makes the room level `l` the one the rig uses, as if it had just spawned (settings, bounds, snap); also with `NoRoomCamera`. For several rooms loaded at once |
+| `Engine.ApplyRoomCamera(r)` | Makes the room `r` the one the rig uses, as if it had just spawned (settings, bounds, snap); also with `NoRoomCamera`. For several rooms loaded at once |
 | `game.CameraSettings(base, block)` | The conversion of a merged block over `base`, for tools |
 
 | Panic | When |
 | --- | --- |
-| `game: ApplyRoomCamera: not a spawned room level` | `nil`, a level that is not a room of a native world, a room that has not spawned, or an unloaded one |
+| `game: ApplyRoomCamera: not a spawned room` | `nil`, a document without a world, a room that has not spawned, or an unloaded one |
 
 A game that sets settings in the middle of a room (`Rig.SetSettings`, or a field of the rig) keeps them until the next room or reload.
 
@@ -202,9 +202,9 @@ A room's `layers` is an object keyed by world layer id. A tile or image layer wi
 | A tile layer | `cellOrigin`, `width`, `height` and a row-major `tiles` array of exactly `width*height` entries |
 | An image layer | `image`, the picture of this room; it replaces the layer's default |
 
-**Cells.** A `tiles` entry is `null` (empty), a zero-based tile id of the layer's **first** tileset, or `{ "set": "<tileset id>", "id": n, "flip": ["horizontal", "vertical", "diagonal"] }`. `set` picks another tileset of the layer's `tilesets` and may be left out for the first one; `flip` takes any subset of the flips ([flips](tilemaps.md#flips)). Cell `(x, y)` sits at room-local `(cellOrigin + (x, y)) * tileSize` plus the layer's `offset`, anchored like every tile ([placement](tilemaps.md#placement-and-coordinates)). Cells of several tilesets in one layer draw and collide like those of a Tiled layer.
+**Cells.** A `tiles` entry is `null` (empty), a zero-based tile id of the layer's **first** tileset, or `{ "set": "<tileset id>", "id": n, "flip": ["horizontal", "vertical", "diagonal"] }`. `set` picks another tileset of the layer's `tilesets` and may be left out for the first one; `flip` takes any subset of the flips ([flips](tilemaps.md#flips)). Cell `(x, y)` sits at room-local `(cellOrigin + (x, y)) * tileSize` plus the layer's `offset`, anchored like every tile ([placement](tilemaps.md#placement-and-coordinates)). Cells of several tilesets in one layer draw and collide like those of one.
 
-**Images** are placed like [Tiled image layers](tiled.md), with the layer's `repeatX` and `repeatY`.
+**Images** are placed at the room's corner plus the layer's `offset`, with the layer's `repeatX` and `repeatY`.
 
 **Collision.** `collisionLayer` on a tile layer names a collision layer registered with `collision.NameLayers`. `LoadRoom` builds a [collision grid](tilemaps.md#collision-grid) from that layer's cells in the room, with the tile shapes of whichever tileset each cell uses (exact shapes included), places it at the room's position (`NewCollisionGridAt`, negative positions too) and adds it to `collision.SpaceOf(e.World())` with that layer; unloading the room removes it. A world without `collisionLayer` layers creates no `Space`, so collision stays opt-in. `worldmap.AddCollision(w, m, world, pos)` does the same without `game.Engine` and returns a `*RoomCollision` with `Grids()` and `Remove()`. A `dataOnly` tile layer with `collisionLayer` is invisible collision terrain, painted in each room like any tile layer:
 
@@ -238,24 +238,24 @@ A room's `objects` is one [GOD document](../god/game-object-definition.md#docume
 ## Loading a room
 
 ```go
-level, err := e.LoadRoom("forest.world.json", "start", tilemap.SpawnOptions{Chunked: true})
+r, err := e.LoadRoom("forest.world.json", "start", tilemap.SpawnOptions{Chunked: true})
 if err != nil {
 	log.Fatal(err)
 }
 // once it has spawned, the camera bounds are the room's rectangle (see Camera)
 ```
 
-`LoadRoom(worldKey, roomID, opts)` loads one room and returns a `*game.Level`. `roomID` `""` loads the world's `defaultRoom`.
+`LoadRoom(worldKey, roomID, opts)` loads one room and returns a `*game.Room`. `roomID` `""` loads the world's `defaultRoom`.
 
-- **Two scopes.** The world document and its tilesets load into a **world scope** shared by every loaded room of that world. The room's own assets (its `Map`, images, prefabs, component assets) load into the level's scope. `UnloadLevel` releases the room; the world scope is released with the last room of that world. Moving between rooms of one world therefore never reloads its tilesets.
+- **Two scopes.** The world document and its tilesets load into a **world scope** shared by every loaded room of that world. The room's own assets (its `Map`, images, prefabs, component assets) load into the room's scope. `UnloadRoom` releases the room; the world scope is released with the last room of that world. Moving between rooms of one world therefore never reloads its tilesets.
 - **The map.** The world's tile and image layers, filled with the room's content, become the asset `<worldKey>#<roomID>`, a `tilemap.Map`, spawned at the room's `position`. Each drawn layer goes to the base of its band; `dataOnly` layers spawn nothing. `opts.Chunked` applies as for any map; `opts.BaseLayer` and `opts.LayerFor` are ignored, because bands decide the layers.
 - **Objects** spawn as one GOD document once the map spawns and the room's prefabs are Ready, with the layer resolution and position above.
 - **Camera.** When the room spawns, the engine applies the [camera blocks](#camera) and the room's rectangle as the camera bounds.
 - **Layers.** When the room spawns, the engine installs its world's [layer table](#the-layer-table) into `Engine.Layers` and `Engine.Groups`, replacing the previous world's (its Y-sort cleared and its effect groups removed). Unloading the last room of the installed world uninstalls it.
 - **Packages.** With an [asset library](asset-library.md#engine), `LoadRoom` first mounts the world's package and the packages it uses, and holds the packs in the world scope, so a second room of the same world mounts nothing. With loose files it starts at once; from a pack the room spawns in the assets stage of the tick in which the packs are mounted.
-- **The level.** `Level.Spawned()`, `Progress()`, `Done()`, `Err()`, `Objects()` and `Maps()` behave as for `LoadLevelBase` ([engine.md](engine.md#levels)). `Level.Bounds()` is the room's `position` plus `size`. `Level.Room()` returns the world key and room id (both `""` for other levels), and `Level.LayerTable()` the room's world layers.
+- **The room.** The methods of `game.Room` are listed in [engine.md](engine.md#rooms). `Room.LayerTable()` is the room's world layers.
 
-**Text instead of the file.** A tool that holds a world's text ahead of the saved file (an editor with unsaved edits) calls `e.SetWorldData(worldKey, data)`: the asset server then reads the world document from `data` instead of `Config.FS`, until it is called again (`nil` goes back to the file). The text is copied. A loaded World and the loaded maps of its rooms reload from a new text at the next `Update`, as when the file changes on disk; the same text again reloads nothing. Only the asset server sees the text: code that reads `Config.FS` itself still reads the file. `e.LoadRoomData(worldKey, roomID, data, opts)` is `SetWorldData` followed by `LoadRoom`; the room decodes the text set when it spawns and waits until its map was reloaded from that text, so its map and its objects never come from two versions. `opts.NoDocuments` spawns a room's map without its objects and loads none of its prefabs, with `LoadRoom` and `LoadRoomData` alike.
+**Text instead of the file.** A tool that holds a world's text ahead of the saved file (an editor with unsaved edits) calls `e.SetWorldData(worldKey, data)`: the asset server then reads the world document from `data` instead of `Config.FS`, until it is called again (`nil` goes back to the file). The text is copied. A loaded World and the loaded maps of its rooms reload from a new text at the next `Update`, as when the file changes on disk; the same text again reloads nothing. Only the asset server sees the text: code that reads `Config.FS` itself still reads the file. `e.LoadRoomData(worldKey, roomID, data, opts)` is `SetWorldData` followed by `LoadRoom`; the room decodes the text set when it spawns and waits until its map was reloaded from that text, so its map and its objects never come from two versions. `opts.NoObjects` spawns a room's map without its objects and loads none of its prefabs, with `LoadRoom` and `LoadRoomData` alike.
 
 | Panic | When |
 | --- | --- |
@@ -289,7 +289,7 @@ over := t.Layer("actors", 10)  // base + 10
 
 ## Moving between rooms
 
-`RoomExit.Target` is a room id when the current room is a world room, and a base key otherwise. `RoomExit.World` names another world document; `""` is the current one. The director's `StartWorld(worldKey, roomID, spawn)` enters the first room, `GoTo(roomID, spawn, room.InWorld(worldKey))` changes worlds from code, and the layer tables swap while the screen is covered. See [rooms.md](rooms.md).
+`RoomExit.Target` is a room id of the current world, or of the world `RoomExit.World` names. The director's `Start(worldKey, roomID, spawn)` enters the first room, `GoTo(roomID, spawn, room.InWorld(worldKey))` changes worlds from code, and the layer tables swap while the screen is covered. See [rooms.md](rooms.md).
 
 ## Editing the text
 
@@ -311,7 +311,7 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `SetRoomImage(doc, room, layer, image)` | Set a room's picture of an image layer; `""` removes it, so the layer's default shows |
 | `ClearRoomLayer(doc, room, layer)` | Remove a room's cells or picture of a tile or image layer |
 | `SetObjectComponent`, `SetObjectField`, `AddObject` | Write one component (an override `{}` drops its entry), an asset field, or append an object record |
-| `RoomText(doc, room)`, `EditRoom(doc, room, f)` | Read a room's JSON as written, or run `f` on it and splice its result back. A room has its own `objects`, so a host runs its level edits on it unchanged; `f` may not change the room's `id` |
+| `RoomText(doc, room)`, `EditRoom(doc, room, f)` | Read a room's JSON as written, or run `f` on it and splice its result back. A room has its own `objects`, so a host runs its document edits on it unchanged; `f` may not change the room's `id` |
 | `AddTileset`, `RemoveTileset`, `RenameTileset` | Add a tileset (`id`, `source`), remove one with what uses it (it leaves the tile layers that list it, its cells become empty, the other cells keep their tiles; refused while it is a layer's only tileset, the error names those layers; `TilesetUsage` says what a removal takes), or rename one in every layer's `tilesets` and every cell's `set` |
 | `RenameRoom(doc, id, newID)` | Rename a room and rewrite `defaultRoom` and the `Target` of every `RoomExit` of this world (`World` empty) that goes to it |
 | `DeleteRoom(doc, id)` | Delete a room; the last room is refused, and `defaultRoom` moves to the first room left. Returns the `ExitRef`s of exits in other rooms that still go to it, and leaves them |
@@ -361,7 +361,7 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 
 | | |
 | --- | --- |
-| Load | The World asset (layers, tilesets, effect shaders) loads once per world scope. The first room of a world decodes the whole document (its top level and every room's header). Later rooms decode only their own content and objects: the map loader keeps the last two decoded documents and reuses one while the file's bytes are unchanged (it still reads the file, and compares the bytes). Building a room's `Map` and spawning it costs what a Tiled map and a level of the same size cost. `BenchmarkLoadRoom` (one room of 32x32 tiles and 20 objects in a 50-room world of about 350 KB) takes about 1.6 ms |
+| Load | The World asset (layers, tilesets, effect shaders) loads once per world scope. The first room of a world decodes the whole document (its top level and every room's header). Later rooms decode only their own content and objects: the map loader keeps the last two decoded documents and reuses one while the file's bytes are unchanged (it still reads the file, and compares the bytes). Building a room's `Map` and spawning it costs time in proportion to its cells and objects. `BenchmarkLoadRoom` (one room of 32x32 tiles and 20 objects in a 50-room world of about 350 KB) takes about 1.6 ms |
 | Per tick | Nothing new: room maps draw through `TilemapExtract`, objects are ordinary entities |
 | Y-sorted bands | Draw their tile layers tile by tile, because [chunks](tilemaps.md#chunk-pre-rendering) cannot sort against sprites |
 | Band effects | One screen-sized offscreen image per band with an `effect`, plus one composite draw per frame |

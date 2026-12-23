@@ -192,7 +192,7 @@ func TestConn(t *testing.T) {
 
 	t.Run("errors", func(t *testing.T) {
 		errs, err := cl.sendSync(ctx, map[string]any{"type": "worldLayerHidden", "layer": "x", "hidden": true})
-		if err != nil || len(errs) != 1 || !strings.Contains(errs[0], "no map layer") {
+		if err != nil || len(errs) != 1 || !strings.Contains(errs[0], "no world is open") {
 			t.Errorf("errors %v, %v", errs, err)
 		}
 	})

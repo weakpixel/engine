@@ -31,7 +31,7 @@ The game counts its own message as applied, so the echoed `document` changes not
 | Drag an object, drop or create one, set an asset field | A room view | Message `edit`, `create`, `field` with a `room` | `worldedit.SetObjectComponent`, `AddObject`, `SetObjectField` |
 | Add, delete, rename, reorder or change a layer | A layer panel | Direct text edit | `worldedit.CreateLayer`, `DeleteLayer`, `RenameLayer`, `MoveLayer`, `SetLayer` |
 | Put an object on another layer | An inspector | Direct text edit | `worldedit.SetObjectLayer` |
-| Edit a room's objects with the level edits (delete, rename, duplicate, parent, features, prefabs, components) | A panel or inspector in a room view | Direct text edit | `worldedit.EditRoom` around the host's level edit; `RoomText` to read |
+| Edit a room's objects with the document edits (delete, rename, duplicate, parent, features, prefabs, components) | A panel or inspector in a room view | Direct text edit | `worldedit.EditRoom` around the host's document edit; `RoomText` to read |
 | Set or clear a room's picture of an image layer, clear a room's tiles of a layer | A layer panel in a room view | Direct text edit | `worldedit.SetRoomImage`, `ClearRoomLayer` |
 | Add, remove or rename a tileset | A tileset panel | Direct text edit | `worldedit.AddTileset`, `RemoveTileset`, `RenameTileset` |
 | Rename, delete, duplicate or name a room, pick the default room | A rooms panel | Direct text edit | `worldedit.RenameRoom`, `DeleteRoom`, `DuplicateRoom`, `SetRoomName`, `SetDefaultRoom` |

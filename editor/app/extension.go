@@ -9,7 +9,7 @@ import (
 // is the engine's own editor.
 type Extension struct {
 	// Prefab adds systems and state to the prefab stage's engine after it
-	// exists, like host.Game.Setup does in the level stage: the prefab
+	// exists, like host.Game.Setup does in the world stage: the prefab
 	// stage has no Play, so only game.EditRunner systems run (in edit
 	// mode). Nil adds nothing. Tools ignore the extension.
 	Prefab func(e *game.Engine)

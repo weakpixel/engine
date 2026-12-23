@@ -134,7 +134,7 @@ type inbound struct {
 	// settings: the drag snap mode ("pixel", "grid" or "free", see
 	// editor.SnapMode), the grid step in world units (greater than 0) and
 	// whether its lines show, the collider outlines of edit mode, the
-	// level's background in edit mode and the prefab stage's background.
+	// world stage's background in edit mode and the prefab stage's background.
 	// Each part is applied only when present.
 	Snap *string `json:"snap"`
 	// Grid is a number (square cells at the origin) or
@@ -156,7 +156,7 @@ type inbound struct {
 	// in the prefab stage (Session.SetScripts).
 	Scripts *bool         `json:"scripts"`
 	Stage   *stageSetting `json:"stage"`
-	// Background is the level stage's background in edit mode ("#rrggbb",
+	// Background is the world stage's background in edit mode ("#rrggbb",
 	// "" for the game's own).
 	Background *string `json:"background"`
 	// Rate is the tick rates of pacing (editor.Rates); missing parts keep

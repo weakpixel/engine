@@ -113,7 +113,7 @@ type worldView struct {
 	warnings, placed []error
 }
 
-// roomMap is one spawned room map: the room level LoadRoomData returned and
+// roomMap is one spawned room map: the room LoadRoomData returned and
 // what it was spawned from. raw is the room's JSON it last saw and shape
 // what a change of needs a new spawn (everything but the tiles, which
 // reload in place).

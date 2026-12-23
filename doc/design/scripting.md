@@ -18,7 +18,7 @@ Every script of an Engine runs on the runtime's one VM, which shares one registe
   The Entity type has a field per component, named by its key (`Transform`, or `mylib.Health` with a group), so `e.mylib.Health` compiles to one field access through goscript's reserved groups ([goscript.md](goscript.md#host-bindings)).
   The compiler checks component names when the script loads, so a typo is a compile error.
 - **Components, resources and objects have no group unless their package or type sets one, and keys use `.`.**
-  A script reads `comp.Transform` and `e.Transform`, a level file `"Transform"`; a library that sets a group reads `comp.mylib.Health` and `"mylib.Health"` ([game-objects.md](game-objects.md#why-the-markers-are-shaped-this-way) has the reasons).
+  A script reads `comp.Transform` and `e.Transform`, a file `"Transform"`; a library that sets a group reads `comp.mylib.Health` and `"mylib.Health"` ([game-objects.md](game-objects.md#why-the-markers-are-shaped-this-way) has the reasons).
 - **Component types live under one root, `comp`.**
   Any package can add a component group or a bare name, so `group.Name` or `Name` could one day collide with an API namespace (`input`, `math`, a game's own `game.AddScore`) or a script's names; under a root it never can, at the cost of a longer name in literals and queries.
   Reserving group names instead was rejected: a new third-party group would break scripts that used the name.
@@ -87,7 +87,7 @@ A behavior is one script per entity, named by the `Script` component ([guide](..
 - **Entity parameters live in `Behavior.Refs`, not in `Params`.**
   Object ids exist only while a document is decoded, so a free-form `Params` value cannot hold one; `Refs` is a `map[string]ecs.Entity`, whose schema lets `god` map ids on load and save, prefix prefab part ids, and lets editors rename references, all with the code entity fields already use.
 - **Asset parameters are keys the runtime loads.**
-  The kind of a parameter depends on the script, so the level's resolver, which reads kinds from static schemas, cannot load them; the runner loads each key once into a runtime scope and keeps it while the runtime lives.
+  The kind of a parameter depends on the script, so the room's resolver, which reads kinds from static schemas, cannot load them; the runner loads each key once into a runtime scope and keeps it while the runtime lives.
   Releasing assets on script reload is left until it matters.
 - **Asset handles are inline values.**
   A handle is `struct{ asset.Ref }`, eight bytes, copied into the value as raw memory, because the asset module keeps the fields of `asset.Ref` unexported; the size is checked at start.
@@ -98,7 +98,7 @@ A behavior is one script per entity, named by the `Script` component ([guide](..
 ## Engine API
 
 The engine namespaces and exported game functions of the [guide](../guide/engine/scripting.md#engine-namespaces).
-Scenes, levels, rooms, effects, speech, collision, physics and debug drawing: [script-engine-api.md](script-engine-api.md).
+Scenes, rooms, effects, speech, collision, physics and debug drawing: [script-engine-api.md](script-engine-api.md).
 
 - **Generated glue, not reflection.**
   `wpix gen` has a second pass that reads `+script:export` on package-level functions and writes `zz__script.go`: one typed glue function per export that checks and unpacks the arguments with a `bind.Args`, calls the function and packs the results, and an `init` that registers them with `bind.Register`.

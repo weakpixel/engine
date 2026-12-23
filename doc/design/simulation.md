@@ -40,8 +40,8 @@ Decisions:
   Defaults stay where they are applied: the simulation reads a zero value as its default, `fxfile` only documents them.
 - **Rate is accumulated, not rounded**; spawns beyond `Max` are dropped, not queued.
 - **Per-instance overrides are flat optional fields.**
-  `gfx.ParticleEmitter` has one pointer field (`omitzero`, `nullable` in the GOD) per `Emitter` value, nil meaning "from the effect", so a level lists only what it overrides.
-  A nested `Overrides` struct would add a JSON level for nothing, and a bitmask beside value fields would list every value in every level.
+  `gfx.ParticleEmitter` has one pointer field (`omitzero`, `nullable` in the GOD) per `Emitter` value, nil meaning "from the effect", so a file lists only what it overrides.
+  A nested `Overrides` struct would add a JSON level for nothing, and a bitmask beside value fields would list every value in every file.
   `Sprite` and `Shader` are handles (the asset marker needs a non-pointer), so the zero handle means "from the effect".
   `particles.System` resolves the emitter every tick instead of caching (about 30 nil checks and a copy, 0 allocs): a base or override change of a cycle key then restarts the pool through the existing `cycleKey` comparison, and every other value applies at once.
   Pointees are immutable because clones share them.
@@ -59,7 +59,7 @@ It follows the particles' "state owned by a system, outside the World" pattern.
 Decisions:
 
 - **Tweens are not components.**
-  A `Tweens` resource owns every running tween, so there is no archetype churn per tween, no slot limit per entity and nothing in the GOD, levels or the inspector.
+  A `Tweens` resource owns every running tween, so there is no archetype churn per tween, no slot limit per entity and nothing in the GOD, the files or the inspector.
   Tweens are runtime behavior started by code or by the `TweenMotion` component, which is data that describes one tween and is started once.
 - **Authored motion is data plus one system.**
   `motion.Tween` names a field by component key and path, an end value in JSON, an ease and a loop, so the Inspector shows plain fields and the file stays readable.
@@ -134,7 +134,7 @@ Decisions:
   `Local.PlaceMode` (`PlaceAbsolute`) keeps `Local` inside `Parent`, so the mode toggles in place without an archetype move or a file migration, and it is an enum like `LayerMode` so an upright mode can be added later.
   A child without `Transform` cannot be the absolute case (everything that draws or collides reads `Transform`), and splitting `Local` into its own component was declined for the migration and archetype moves it costs.
 - **Absolute children are placed once, and `Local` is never written.**
-  The first placement composes `Local` as for a relative child, which is what makes prefab parts and level instances start in the right place without the prefab code knowing about the hierarchy (`god` does not import it).
+  The first placement composes `Local` as for a relative child, which is what makes prefab parts and placed instances start in the right place without the prefab code knowing about the hierarchy (`god` does not import it).
   After that the `Transform` is authored, so the walk reads it as a root and the visiting order stays irrelevant.
   Mirroring `Local` from the `Transform` each tick was declined: `Local` would have two meanings, and `SetPlace(..., keepWorld)` gives the no-jump switch back to relative on demand.
 - **Orphans are deleted by the system**, from the chain walk, after the loop, so a whole subtree goes in one pass without child lists.

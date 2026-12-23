@@ -18,26 +18,26 @@ The default image is a JPEG re-encode of the original artwork (720x720, quality 
 
 ## Rooms
 
-Package `room` moves the game between levels through exits ([guide](../guide/engine/rooms.md)).
+Package `room` moves the game between the rooms of its [worlds](worlds.md) through exits ([guide](../guide/engine/rooms.md)).
 It sits on top of `game` and is opt-in.
 Decisions:
 
-- **Exits and spawns are GOD components**, not Tiled objects, so the editor validates and places them with prefabs and overrides; spawn names also match Tiled objects, and game code can still fire `GoTo` from Tiled areas.
+- **Exits and spawns are GOD components**, so the editor validates and places them with prefabs and overrides.
 - **The entering edge comes from the start-of-tick position.**
   The engine records `Transform.Prev` before the game's systems, and the director runs in `StagePost`, so `Contains(Pos) && !Contains(PrevPose().Pos)` is "walked in this tick" with no per-traveler state.
   A traveler created or teleported during the tick has no previous position, so it has not walked in and does not fire.
   Placing sets both, so a spawn inside an exit does not fire it.
 - **Load once covered.**
-  The target group loads when `Out` ends, not during it: its map spawns at its world position and would show through a half-covered old room.
-  The swap (detach travelers with `Level.SetObjects`, unload, `OnEnter`) happens as soon as the group is ready; placing waits for every level of the new room, so `OnEnter` can add levels (`SetCurrent`) that hold the spawn.
+  The target room loads when `Out` ends, not during it: it spawns at its world position and would show through a half-covered old room.
+  The swap (detach travelers with `Room.SetObjects`, unload, `OnEnter`) happens as soon as the room is ready.
 - **A traveler leaves with what hangs on it.**
   An object of the old room stays alive when its `Parent` chain reaches a traveler, so the parts of a hero's prefab come along.
   Its assets come along too: before the unload, the director walks the components of those entities, loads every handle whose kind the component schema names (`x-asset`, through `assetkind`) into a fresh director scope, and releases the previous one.
   Loading a loaded key only adds an owner, so this costs nothing at run time and needs no list of handle types.
 - **Bounds before `OnEnter`.**
-  The swap sets the camera bounds to the new room's maps and then calls `OnEnter`; placing recomputes them for levels `OnEnter` added only while the rig still has the swap's value, so bounds a game sets win.
+  The engine sets the camera bounds when the new room spawns, and `OnEnter` runs after that, so bounds a game sets win.
 - **Leaving is a callback, entering also an event.**
-  `OnLeave` must run before the unload, while the old levels can still be read, so it cannot be an event that readers see later in the tick.
+  `OnLeave` must run before the unload, while the old room can still be read, so it cannot be an event that readers see later in the tick.
   `Entered` is sent as an event after `OnEnter`, so music, the HUD and saving each listen on their own.
 - **Hold only simulate, in every scene.**
   `Engine.Hold` skips `StageSimulate` alone, so tweens, the follow camera and input keep running and transitions can animate with them.
@@ -70,7 +70,7 @@ Decisions:
   Earlier the Tool pause, the startup screen and `Hold` were three nested wrappers, two of them installed only on demand; adding a stage or a control meant another wrapper.
 - **Which scene owns an entity is a map.**
   `Engine.SceneOf` serves systems that run per scene, such as script behaviors.
-  The Engine maps the entities of pushed scenes to their scene, filled by `Scene.Own`, `ctx.Spawn` and the objects and map layers of the levels a scene loads, and emptied when a level unloads or the scene pops.
+  The Engine maps the entities of pushed scenes to their scene, filled by `Scene.Own`, `ctx.Spawn` and the objects and map layers of the rooms a scene loads, and emptied when a room unloads or the scene pops.
   The root's entities are not in it, so a game that never pushes a scene with entities pays one length check per lookup; an owner component would have cost every scene entity an archetype move.
 - **Engine stages are not per scene.**
   Assets, snapshot, tweens, camera follow, animation, particles, extraction and audio run once, as under `Engine.Hold`.
@@ -79,6 +79,6 @@ Decisions:
   Everything draws into one queue and an entity does not know its scene, so `DrawBelow: false` uses the scene's `Layer`: `Queue.Sort` drops the items below the floor of the topmost such scene (counted as culled), one compare per item and no change to the extract systems.
   The cost is the layer-band convention in the guide.
 - **Rooms** take an optional scene (`room.Config.Scene`): the director is added to it and rooms load through it, so replacing the gameplay scene unloads the room.
-  Editor and Tool need nothing: the editor opens levels in the Engine (root-owned) and scenes keep their stack while a Tool pauses.
+  Editor and Tool need nothing: the editor opens documents in the Engine (root-owned) and scenes keep their stack while a Tool pauses.
 
 Not built: one World per scene and scene-local resources, scene transitions (use `PostChain.Fade` or rooms), a clock per scene ([time.md](time.md)), saving a popped scene's state, scenes in GOD files.

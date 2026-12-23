@@ -17,7 +17,6 @@ The formats themselves are in the guide: [asset kinds](../guide/engine/asset-kin
   `wpix assets check` still warns about upper-case names, and a key must spell the name exactly.
 - **A plain `*.json` or `*.xml` has a kind only by its content** (`fileformat.KindOfFile`, which reads it with `Detect`).
   The atlas loader, the previews, field drops in the level editor and the MCP server look at the content; the library never does, so such a file loads by its key and not with its package.
-  `Engine.LoadMap` takes a plain `*.json` as a map, the rule the map list of a Tiled world has.
 
 ## What a field takes
 
@@ -41,7 +40,7 @@ The author changes the part after `#` in the field.
 
 The library follows references to and from `*.xml`, as it does for `*.json`.
 A `<tileset>` names its `source` images, and a `<TextureAtlas>` names the PNG called like itself, which is what its loader reads.
-Without this a level that draws a sprite of another package's XML atlas would not list that package in `uses`, and a packed build would not mount it.
+Without this a world that draws a sprite of another package's XML atlas would not list that package in `uses`, and a packed build would not mount it.
 The image is then a dependency and no entry of its package, as for a plain `*.json` atlas.
 
 ## Keeping it true

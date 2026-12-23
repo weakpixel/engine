@@ -28,7 +28,7 @@ func hostGame(name string, src []byte, assets func() (fs.FS, error), tune func(g
 	}
 	return host.Game{
 		FS:    assets,
-		World: firstRoomPath(g),
+		World: g.FirstRoomPath(),
 		Config: func(fsys fs.FS) (game.Config, error) {
 			var cfg game.Config
 			if tune != nil {
@@ -38,16 +38,6 @@ func hostGame(name string, src []byte, assets func() (fs.FS, error), tune func(g
 		},
 		Setup: func(e *game.Engine) { g.Setup(e, script.Config{}) },
 	}, nil
-}
-
-// firstRoomPath is the world the game starts in, with "#<room>" when it names
-// one.
-func firstRoomPath(g *scriptgame.Game) string {
-	world, room := g.FirstWorld()
-	if room == "" {
-		return world
-	}
-	return world + "#" + room
 }
 
 // loadHostGame is hostGame for the text a host page passes: no text is an

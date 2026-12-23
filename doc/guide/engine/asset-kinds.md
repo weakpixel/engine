@@ -10,7 +10,8 @@ This page explains each kind of asset the engine loads, when you use it, how to 
 | [Atlas](#atlas) | One image cut into many named sprites | Tilesets, sprite sheets, UI skins | `atlas.json` or `grid.sheet.json` | `render.LoadAtlas` | `render.AtlasHandle` |
 | [Clip](#clip) | One animation: frames with durations | Playing "run", "idle", "attack" on an entity | `player.aseprite.json#tag` or `player.anim.json#tag` | `anim.LoadClip` | `gfx.ClipHandle` |
 | [Clip set](#clip-set) | All animations of one character file | Switching between a character's animations | `player.aseprite.json` or `player.anim.json` | `anim.LoadClipSet` | `anim.ClipSetHandle` |
-| [Tileset, Map, World](#tileset-map-world) | Tiled tilesets, maps and worlds | Levels authored in Tiled | `tiles.tsj`, `level.tmj`, `world.world` | `tilemap.LoadMap`, `LoadTiledWorld`, `LoadTileset` | `tilemap.MapHandle`, ... |
+| [Tileset, Map](#tileset-and-map) | A Tiled tileset; the tile map of a room | Painted tile layers | `tiles.tsj`, `forest.world.json#start` | `tilemap.LoadTileset`, `tilemap.LoadMap` | `tilemap.TilesetHandle`, `tilemap.MapHandle` |
+| [World](#world) | A world document: layers, tilesets and rooms | The levels of a game | `forest.world.json` | `game.Engine.LoadRoom` | `worldmap.WorldHandle` |
 | [Sound](#sound-and-music) | A short effect, decoded to memory | Hits, steps, clicks, UI | `sfx/hit.wav` | `sound.LoadSound` | `gfx.SoundHandle` |
 | [Music](#sound-and-music) | A track, streamed while playing | Background music | `music/level1.ogg` | `sound.LoadMusic` | `gfx.MusicHandle` |
 | [Font](#font) | A typeface at one pixel size | Labels, HUD, debug text | `font.ttf#size` | `render.LoadFont` | `gfx.FontHandle` |
@@ -31,7 +32,7 @@ render.RegisterLoaders(srv, render.LoaderOptions{})
 anim.RegisterLoaders(srv)    // after render
 tilemap.RegisterLoaders(srv) // after render
 sound.RegisterLoaders(srv, ctx.SampleRate()) // any order; the rate of the audio.Context
-sc := srv.Global()        // or a level scope: srv.NewScope("level1")
+sc := srv.Global()        // or a room scope: srv.NewScope("level1")
 ```
 
 ## Sprite
@@ -56,7 +57,7 @@ A `render.Sprite` value holds `Image` (the cached sub-image), `Texture`, `Rect`,
 **What it is.** One image (a *sprite sheet*) plus a description of where each frame sits in it. The engine reads four formats: a **grid sheet** (`*.sheet.json`: fixed-size cells, named `"0"`, `"1"`, ... left to right, top to bottom), a single-image **Tiled tileset** (`*.tsj` or `*.tsx`: frames named by local tile ID) **TexturePacker JSON** (named, possibly trimmed frames) and a Starling/ShoeBox **TextureAtlas XML** (the same, from an XML export). Loading an atlas creates one sprite per frame.
 
 **What it is used for.**
-- **Tilesets.** A level's tiles in one image. Pick tiles by index with `Order[i]`.
+- **Tilesets.** A room's tiles in one image. Pick tiles by index with `Order[i]`.
 - **Sprite sheets.** All frames of a character or of the items in one image, picked by name with `Sprites["name"]`.
 - **UI skins.** Buttons and icons packed by TexturePacker.
 
@@ -108,19 +109,22 @@ a.Clip, a.Time, a.Frame, a.Done = run, 0, 0, false
 
 `set.Names` lists the tags in file order (handy for debug menus), `set.Default` is the definition's `defaultClip`. To start an `*.anim.json` for an Aseprite export, run `go run ./tools/wpix anim create --file chars/player.json`; `wpix anim validate` checks one against its sheet (see [animation.md](animation.md#tooling-weakpixel anim)). If you only need one clip, `anim.LoadClip` with a `#tag` key is enough: it loads the set behind the scenes.
 
-## Tileset, Map, World
+## Tileset and Map
 
-**What they are.** The [Tiled](https://www.mapeditor.org/) JSON formats: a tileset (`*.tsj`, or the XML `*.tsx`), a map (`*.tmj`: layers of tiles, objects and images) and a world (`*.world`: maps placed side by side). A loaded `tilemap.Map` is read-only data: layers flattened in draw order, a GID table, objects and custom properties.
+**What they are.** A `tilemap.Tileset` is the tiles of a [Tiled](https://www.mapeditor.org/) tileset (`*.tsj`, or the XML `*.tsx`), with their collision shapes, animations and custom properties. A `tilemap.Map` is the tile and image layers of one room of a [world](worlds.md), read-only data.
 
-**What they are used for.** Levels drawn in Tiled. `game.Engine.LoadMap("world-1.world", tilemap.SpawnOptions{})` loads a map or world and spawns one entity per drawable layer when it is ready; `tilemap.TilemapExtract` draws them. Objects and properties are yours to interpret.
+**What they are used for.** `game.Engine.LoadRoom` loads both for you and spawns one entity per layer; `tilemap.TilemapExtract` draws them. You read them to ask what tile is at a position.
 
 ```go
-h, err := tilemap.LoadMapSync(sc, "world-1/level-1.tmj")
+h, err := tilemap.LoadMapSync(sc, "forest.world.json#start")
 m := tilemap.MapStoreOf(srv).Get(h)
-_, player, _ := m.Tiled.FindObject("player")
 ```
 
-Everything about them, including what is supported: [tiled.md](tiled.md).
+More: [tilemaps.md](tilemaps.md) and [tiled.md](tiled.md).
+
+## World
+
+A `*.world.json` document: named draw layers, tilesets and rooms with their tiles and Game Objects. The World asset holds what all rooms share; a room is loaded with `game.Engine.LoadRoom`. See [worlds.md](worlds.md).
 
 ## Sound and music
 
@@ -183,7 +187,7 @@ sh := render.ShaderStoreOf(srv).Get(flash).Shader // *ebiten.Shader or nil
 
 **What it is.** A particle effect from a `*.fx.json` file: one emitter's settings plus its sprite and shader, which load as dependencies. Format and keys: [particles.md](particles.md#the-effect-file).
 
-**What it is used for.** Put the handle in `ParticleEmitter.Effect` ([particles](particles.md)). A level or prefab names the file by its key; editing the file while the game runs updates playing effects ([hot reload](particles.md#hot-reload)). Register the loader with `particles.RegisterLoaders(srv)` after `render.RegisterLoaders`; the engine does it for you.
+**What it is used for.** Put the handle in `ParticleEmitter.Effect` ([particles](particles.md)). A room or prefab names the file by its key; editing the file while the game runs updates playing effects ([hot reload](particles.md#hot-reload)). Register the loader with `particles.RegisterLoaders(srv)` after `render.RegisterLoaders`; the engine does it for you.
 
 ```go
 fx := particles.LoadEffect(sc, "fx/sparks.fx.json")
@@ -212,9 +216,9 @@ The loader is chosen by the asset type you load and, where one type reads severa
 | Atlas | a plain `*.json` or `*.xml` with Tiled tileset content | [Tiled tileset](#tiled-tileset-as-an-atlas), recognized by content (an imported file that kept its generic name) |
 | Atlas | a plain `*.xml` with `<TextureAtlas>` content | [TextureAtlas XML](#textureatlas-xml) (Starling/ShoeBox), recognized by content |
 | Atlas | any other `*.json` | [TexturePacker JSON](#texturepacker-json) (hash or array form) |
-| Tileset (`tilemap.Tileset`) | `*.tsj`, `*.tsx` | [Tiled tileset](tiled.md#what-is-supported) |
-| Map (`tilemap.Map`) | `*.tmj` | [Tiled JSON map](tiled.md#what-is-supported) |
-| World (`tilemap.TiledWorld`) | `*.world` | Tiled world with a `maps` list |
+| Tileset (`tilemap.Tileset`) | `*.tsj`, `*.tsx` | [Tiled tileset](tiled.md#tilesets) |
+| World (`worldmap.World`) | `*.world.json` | [World](worlds.md#the-document) |
+| Map (`tilemap.Map`) | `*.world.json#<room>` | One room of a world |
 | Clip set | `*.anim.json` | [Animation definition](animation.md#animation-definition-animjson): overrides, pivot, boxes over an Aseprite export |
 | Effect | `*.fx.json` | [Particle effect](particles.md#the-effect-file) |
 | Voice, Language, Dialogue | `*.voice.json`, `*.lang.json`, `*.dialogue.json` | [Voice library formats](https://github.com/weakpixel/voice/blob/main/doc/guide.md) |
@@ -262,10 +266,10 @@ A Starling/ShoeBox `TextureAtlas` (many asset packs ship one next to their PNG) 
 
 `render.LoaderOptions{TransparentPlaceholders: true}` makes missing, loading and failed assets draw **nothing** instead of the magenta checker. Use it in release builds; keep the checker in development so gaps are visible. Fonts still fall back to Go Regular at 12 px.
 
-## Which kinds can be authored in levels (GOD)
+## Which kinds can be authored in rooms (GOD)
 
-Component fields marked `+game:asset` are written as keys in prefab and level JSON, and `resolver` turns them into handles. Eight kinds exist: `sprite` (`Sprite.ID`, `Sprite.Aux`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`ParticleEmitter.Effect`), `music` and `prefab` (the last two have no `gfx` field; use them in your own components). Package `speech` adds `voice` and `dialogue` ([speech](speech.md)), package `script` adds `script` ([scripting](scripting.md)). See [game-objects.md](game-objects.md) and [kinds.md](kinds.md#asset-kinds).
+Component fields marked `+game:asset` are written as keys in prefab and room JSON, and `resolver` turns them into handles. Eight kinds exist: `sprite` (`Sprite.ID`, `Sprite.Aux`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`ParticleEmitter.Effect`), `music` and `prefab` (the last two have no `gfx` field; use them in your own components). Package `speech` adds `voice` and `dialogue` ([speech](speech.md)), package `script` adds `script` ([scripting](scripting.md)). See [game-objects.md](game-objects.md) and [kinds.md](kinds.md#asset-kinds).
 
 ## Your own kinds
 
-Dialog trees, level data and sound banks are asset types too. Register a loader with `asset.Register[T, D]` and use the generic API (`asset.Load[T]`, `asset.StoreOf[T]`). If components should hold its handles, give it a concrete handle and a small store facade like `render.SpriteStore` (see [assets.md](assets.md#game-facing-handles)).
+Dialog trees, room data and sound banks are asset types too. Register a loader with `asset.Register[T, D]` and use the generic API (`asset.Load[T]`, `asset.StoreOf[T]`). If components should hold its handles, give it a concrete handle and a small store facade like `render.SpriteStore` (see [assets.md](assets.md#game-facing-handles)).

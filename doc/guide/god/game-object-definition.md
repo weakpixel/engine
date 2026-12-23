@@ -24,7 +24,7 @@ This document covers:
 
 Components and views are declared with `+game:*` comment markers on Go structs. The list of markers and the generated Go API are in [Game Object API](api-game-object.md#declaring-objects). This page covers what they mean for the JSON forms:
 
-- Any registered component type may be on any object of a level or prefab; none is required. A view (`+game:view`) and its `+game:optional` marker only shape the generated Go code; files, the GOD and editors never name a view.
+- Any registered component type may be on any object of a room or prefab; none is required. A view (`+game:view`) and its `+game:optional` marker only shape the generated Go code; files, the GOD and editors never name a view.
 - `+game:component:group=g,name=n` (on a component type) and the package's `+game:group:name=g` set the [identity](#identity) of components.
 - `+game:asset:kind=k` and `+game:runtime` describe [asset fields](#asset-fields) and [runtime fields](#runtime-fields).
 - `+game:component:internal=true` marks a component type users never author, and `+game:feature` and `+game:preset` declare editor building blocks: see [Features and presets](features.md).
@@ -39,7 +39,7 @@ the resolver checks the concrete type at runtime). Violations are reported with
 
 ### Identity
 
-**Components** are global types with a key, the same everywhere: in GOD files, levels,
+**Components** are global types with a key, the same everywhere: in GOD files, rooms,
 prefabs, scripts and the editor. A type without a group has its bare name as key
 (`"Transform": {...}`); a type with a group has `group.Name` (`"mylib.Health": {...}`).
 
@@ -285,7 +285,7 @@ Ids are local to the document, so the same document (a prefab) can be loaded man
 ### Asset fields
 
 Asset handles (the engine's `gfx.SpriteHandle`, `gfx.ClipHandle`, ...) are runtime values: their slot numbers mean
-nothing in a file, so components tag them `json:"-"`. Authored data (prefabs, levels, an
+nothing in a file, so components tag them `json:"-"`. Authored data (prefabs, rooms, an
 editor) needs to say which sprite or clip an entity uses, so a field marked
 `+game:asset:kind=sprite` is described in the schema by its **key** instead:
 
@@ -323,8 +323,8 @@ Behavior:
   properties skip this entirely (0 allocations).
 - `Component.Decode(null)` stays resolver-free; it is how a scripting binding learns the Go type.
 - **Lifetime:** the interface has no scope parameter. The engine's resolver
-  (`resolver`) loads into the scope the game sets with `SetScope(levelScope)` before
-  deserializing a level, so releasing that scope frees the art. Deleting an entity releases
+  (`resolver`) loads into the scope the game sets with `SetScope(scope)` before
+  deserializing a room, so releasing that scope frees the art. Deleting an entity releases
   nothing.
 - Asset fields are direct fields of a component only; slices, maps and nested structs of
   handles are not supported.
@@ -365,7 +365,7 @@ const (
 The members are the exported package-level constants of exactly that type in the declaring
 package, sorted by value; `name` is the Go constant name and `doc` its doc comment (else its
 trailing line comment). Untyped constants, constants of other types and unexported ones are
-not members. The JSON value stays the integer, so levels, prefabs and the Go types are
+not members. The JSON value stays the integer, so worlds, prefabs and the Go types are
 unchanged; `name` is runtime data (the editor shows it), `doc` is documentation (see
 [Documentation fields](#documentation-fields)). A `[]T` of a `uint8` enum is a byte string
 in `encoding/json` and carries no `x-enum`.
@@ -567,7 +567,7 @@ describes component *types*, the serialized GOD holds objects and their componen
 
 | Field | Meaning |
 |---|---|
-| `name` | Optional string, top level only: a human-readable label for editors (the VS Code extension lists prefabs by it). A level or a prefab may carry it. `DocumentName(data)` reads it from either, `(*Level).Name()` returns a loaded level's and `(*Prefab).Name()` a prefab's (`""` if none). It is not unique and never used for lookups; `Deserialize` ignores it and `Serialize` never writes it (editors edit the file text, so the name survives). |
+| `name` | Optional string, top level only: a human-readable label for editors (the VS Code extension lists prefabs by it). `DocumentName(data)` reads it from a document, `(*Prefab).Name()` returns a prefab's (`""` if none). It is not unique and never used for lookups; `Deserialize` ignores it and `Serialize` never writes it (editors edit the file text, so the name survives). |
 | `objects` | Required array. Each entry creates one entity; the returned entities keep this order. |
 | `id` | Optional string, unique within the document: the target of [entity references](#entity-references). Returned as `Object.ID`. |
 | `prefab` | Optional key of a [prefab](#prefabs): the object is an instance of it, and `components` holds overrides. Returned as `Object.Prefab`. |
@@ -584,7 +584,7 @@ Rules:
 
 #### Extra components
 
-An object, in a level or a prefab, may hold any component type in the component registry (`RegisterComponent`, called by generated code for every component a package declares or uses). Each is validated against its registered `TypeSchema`, decoded, encoded and merged the same way. `Serialize` writes every registered component the entity has, sorted by key.
+An object, in a room or a prefab, may hold any component type in the component registry (`RegisterComponent`, called by generated code for every component a package declares or uses). Each is validated against its registered `TypeSchema`, decoded, encoded and merged the same way. `Serialize` writes every registered component the entity has, sorted by key.
 
 ```json
 {"id": "chest", "components": {
@@ -616,7 +616,7 @@ A component whose schema has no such form (a property name that is not a Go iden
 
 ### Prefabs
 
-A **prefab** is a pre-defined Game Object: a file (`*.prefab.json`) that fixes the component *values* of one object, so levels and code can place or spawn it many times. The prefab says which [registered components](#extra-components) the object holds and what they start with; an **instance** says where it is and what differs.
+A **prefab** is a pre-defined Game Object: a file (`*.prefab.json`) that fixes the component *values* of one object, so rooms and code can place or spawn it many times. The prefab says which [registered components](#extra-components) the object holds and what they start with; an **instance** says where it is and what differs.
 
 A prefab file is a serialized GOD document with **one or more objects**, each valid like any other (missing properties take their [defaults](#defaults)). The first object is the **root**; see [multi-object prefabs](#multi-object-prefabs) for the others:
 
@@ -644,7 +644,7 @@ The optional top-level `"name"` labels the file for editors (`Prefab.Name()`); a
 
 #### Multi-object prefabs
 
-A prefab file may hold several objects: a root plus objects that belong to it, like a hero with a sword and a shadow. Levels place the group with one entry, and code spawns it with one call. `god` does not know what ties the objects together (the engine requires every non-root object to be attached to the root, see [engine game objects](../engine/game-objects.md#prefabs)); to it, a prefab is a set of objects that are created together, with the references between them remapped for each copy.
+A prefab file may hold several objects: a root plus objects that belong to it, like a hero with a sword and a shadow. Rooms place the group with one entry, and code spawns it with one call. `god` does not know what ties the objects together (the engine requires every non-root object to be attached to the root, see [engine game objects](../engine/game-objects.md#prefabs)); to it, a prefab is a set of objects that are created together, with the references between them remapped for each copy.
 
 ```json
 {"name": "Knight", "objects": [
@@ -665,7 +665,7 @@ A prefab file may hold several objects: a root plus objects that belong to it, l
   ```
 
   `"<part>": null` removes that part from this instance. A remaining object that still references a removed part is an error that names both (`children: removing "sword" leaves "glint" with a reference to it`), so removing a subtree means listing every part of it. A key that is no part is an error (`children: prefab "k" has no object "x"`); the root is overridden with `components`.
-- Override values are written in the **document's** ids, so a part may be pointed at a level object (`"children": {"sword": {"game.Follow": {"Target": "hero"}}}`), and other level objects may reference a part (`"Target": "k1/sword"`). To add an object to one instance, put a normal object in the level and attach it to `k1` or `k1/sword`.
+- Override values are written in the **document's** ids, so a part may be pointed at a room object (`"children": {"sword": {"game.Follow": {"Target": "hero"}}}`), and other room objects may reference a part (`"Target": "k1/sword"`). To add an object to one instance, put a normal object in the room and attach it to `k1` or `k1/sword`.
 - `Deserialize` returns the parts right after their root, in prefab order, with `Object.ID` `<id>/<part>`, `Object.Part` the part id and `Object.Prefab` the prefab key. `Serialize` folds objects with a `Part` back into their root's `children`, diffed like `components`; a part of the prefab that is not among the objects is written as `null`. A part whose root is not among the objects, or whose ID is not `<root ID>/<Part>`, is an error. So `Deserialize` followed by `Serialize` gives back the authored entry.
 - `PrefabPartOf(world, e)` returns the prefab key and part id of an entity; `PrefabOf` still returns the key.
 - The same expansion is a method: `(*Prefab).ExpandInstance(PrefabEntry)` returns the plain objects of an entry (`ID`, `Components`, `Part`), root first. The level editor uses it. `Prefab.Expand` and `Prefab.Overrides` stay what they were and see only the root.

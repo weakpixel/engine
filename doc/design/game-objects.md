@@ -9,7 +9,7 @@ The user-facing behavior is in the guide: [Game Object API](../guide/god/api-gam
   A Game Object is an ordinary entity holding ordinary components.
   The generated view is sugar over `ViewN` and the low-level `World`, so objects mix freely with hand-written systems.
 - **One declaration, three consumers.**
-  The same Go struct drives the typed Go API, JSON loading and saving (levels, prefabs, saves), and tools that never compile the game (`wpix doc`, editors).
+  The same Go struct drives the typed Go API, JSON loading and saving (worlds, prefabs, saves), and tools that never compile the game (`wpix doc`, editors).
 - **Generated code works from any module.**
   It uses exported `ecs` and `god` API only.
 
@@ -58,12 +58,12 @@ Required component order in the template follows the field names, sorted.
   The field name stays as Go sugar of the view.
 - **No group by default.**
   A key is the bare name (`Transform`) unless the type's marker or its package's `+game:group:name` sets a group, for the engine, games and libraries alike; it is then `group.Name`.
-  Level files and scripts read `Transform` and `e.Transform`, not a package prefix the reader has to know.
+  World and prefab files and scripts read `Transform` and `e.Transform`, not a package prefix the reader has to know.
   The cost is that two bare names can clash: the generator, `wpix doc` and `RegisterComponent` report it loudly, naming both Go types, and the fix is a group on one side.
   So a library meant to be shared sets a package group, and a game may leave its own types bare.
   Some engine types were renamed so their bare names say what they are (`PhysicsBody`, `Contacts`, `KinematicTarget`, `ParticleEmitter`, `UnscaledTime`, `SpawnPoint`, `RoomExit`, `SpeechVoice`, `ScriptData`, `Script`); `name=` keeps a Go name short where the clear key would stutter (`physics.Body` is `PhysicsBody`).
 - **Keys use `.`, the same everywhere.**
-  GOD files, level files, the editor protocol, error paths and scripts all write `mylib.Health`, so a field path reads `mylib.Health.Pos.X` as in a script.
+  GOD files, world and prefab files, the editor protocol, error paths and scripts all write `mylib.Health`, so a field path reads `mylib.Health.Pos.X` as in a script.
   A group is a lower-case word like a Go package name (`[a-z][a-z0-9]*`) and a name starts upper case, so a key has at most one `.`, a group can never be confused with a component (`e.Transform` against `e.mylib.Health`), and upper-case bare keys sort before grouped ones.
   Nothing is released, so keys changed from `group:Name` without compatibility code.
 - **Identity is `Name` or `group.Name` for components** (and for features and presets, in registries of their own), defaulting to the package group (else none) and the type name, overridable per type or per package, so moving a type between packages does not have to break saved data.
@@ -85,7 +85,7 @@ Components, features and presets merge by key; identical definitions (docs ignor
 - **Registries** of `ComponentSchema`s, features and presets keyed by their keys.
   Registering the identical definition twice is a no-op; a different definition under the same key panics.
   Every instance-key path (`CheckComponents`, the codec errors, `Deserialize`/`Serialize`, prefab `Expand`/`Overrides`) uses `ComponentSchema.Key()`.
-- **`TypeSchema.Validate` reports every violation** with a `$.path`, so an editor or a level loader can show all problems at once.
+- **`TypeSchema.Validate` reports every violation** with a `$.path`, so an editor or a room loader can show all problems at once.
 - **`Deserialize` is all-or-nothing**: it validates, decodes and resolves assets per object, and deletes the entities it already created if a later object fails.
   It returns `[]Object` in document order so the result goes straight back into `Serialize`.
 - **`Serialize` builds the whole document before writing**, so a failure (for example a stale asset handle) never leaves half a file.
@@ -120,7 +120,7 @@ Components, features and presets merge by key; identical definitions (docs ignor
   `Serialize` runs the inverse (`diffPatch` of the filled prefab and entity values) so instances round-trip as overrides.
 - **Missing fields take their defaults.**
   A file may leave out any field: `DecodeComponent` fills it from the schema (`TypeSchema.Fill`: the `+game:default`, else zero), and writing leaves out what equals it (`TypeSchema.Prune`).
-  The generator therefore emits no `required` list, so adding a field to a component never breaks existing levels and prefabs, and files stay short enough to read and write by hand.
+  The generator therefore emits no `required` list, so adding a field to a component never breaks existing worlds and prefabs, and files stay short enough to read and write by hand.
   The trade, the same as in scene formats that store only non-default values, is that changing a default changes every file that leaves the field out; the regenerated GOD file shows it in review.
   Fill works on JSON, not on Go values, so the extension, the studio and the MCP server apply the same rule to text, pinned by the shared fixture `god/testdata/defaults.json`.
   Arrays and maps are values: a present one is used whole, never merged with its default.
@@ -133,7 +133,7 @@ Components, features and presets merge by key; identical definitions (docs ignor
   Prefabs are found through a `PrefabSource` world resource; the engine's (`prefab`) serves prefab assets, whose base (for variants) is an asset dependency and whose art is held by a scope the prefab owns.
 - **Features and presets are editor data.**
   A feature is a named bundle of components an editor toggles as one; a preset is a starting point for a new object ([features.md](../guide/god/features.md)).
-  Neither is stored in a level or prefab: an object has a feature when it holds the feature's components, so files, saves, entities spawned in code and prefab overrides need nothing new, and a component added by hand turns a feature on.
+  Neither is stored in a room or prefab: an object has a feature when it holds the feature's components, so files, saves, entities spawned in code and prefab overrides need nothing new, and a component added by hand turns a feature on.
   Selector fields (`PhysicsBody.Kind`) are inferred from start values that differ inside a `oneOf` group instead of declared, so a feature author writes only components and values.
   Requirements are embedded feature types rather than a marker argument, so the compiler checks them across packages.
   The rules (`FeatureStates`, `ToggleFeature`) live in `god` and work on JSON, so every host applies the same rules, pinned by the shared fixture `god/testdata/features.json`.
@@ -142,6 +142,6 @@ Components, features and presets merge by key; identical definitions (docs ignor
   Editors and the MCP server create an object as a `Transform` plus a preset's features and start values (`FeatureCatalog.Apply`), so every host builds the same object, pinned by the bridge's `create-golden.json`.
 - **Internal components stay in files.**
   `Contacts`, `KinematicTarget` and `ScriptData` are run-time state; `internal` only tells editors to hide them.
-  They are still saved and loaded, so a snapshot of a running level round-trips and old files keep working.
+  They are still saved and loaded, so a snapshot of a running room round-trips and old files keep working.
 - **Assets** are resolved through a `types.AssetResolver` world resource.
   `god` defines only the interface; the engine's `resolver` package implements it ([asset-system.md](asset-system.md#authored-data)).
