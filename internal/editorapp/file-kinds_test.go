@@ -43,6 +43,7 @@ const (
 	exportJSON  = `{"frames":[{"filename":"a 0","frame":{"x":0,"y":0,"w":8,"h":8},"duration":100}],
 		"meta":{"app":"https://www.aseprite.org/","image":"art/box.png","size":{"w":16,"h":8},"frameTags":[{"name":"run","from":0,"to":0,"direction":"forward"}]}}`
 	mapJSON  = `{"orientation":"orthogonal","width":1,"height":1,"tilewidth":8,"tileheight":8,"layers":[{"type":"tilelayer","name":"a","width":1,"height":1,"data":[0]}]}`
+	mapXML   = `<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="8" tileheight="8" infinite="0"><layer id="1" name="a" width="1" height="1"><data encoding="csv">0</data></layer></map>`
 	roomJSON = `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},"layers":[{"id":"o","kind":"objects"}],
 		"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":[]}]}`
 	elvishJSON = `{"version": 0, "name": "elvish", "phonemes": [{"symbol": "a", "category": "vowel"}], "unknown": {"policy": "fallback", "phoneme": "a"}}`
@@ -67,6 +68,7 @@ func bySuffix(t *testing.T) map[string]struct{ text, sub string } {
 		".aseprite.json": {exportJSON, "#run"},
 		".ase.json":      {exportJSON, "#run"},
 		".tmj":           {mapJSON, ""},
+		".tmx":           {mapXML, ""},
 		".tsj":           {tilesetJSON, "#0"},
 		".tsx":           {tilesetXML, "#0"},
 		".png":           {string(boxPNG(t)), ""},
@@ -228,6 +230,7 @@ func TestSuffixConstants(t *testing.T) {
 		speech.LanguageSuffix:  fileformat.KindLanguage,
 		speech.VoiceSuffix:     fileformat.KindVoice,
 		tiled.MapSuffix:        fileformat.KindMap,
+		tiled.MapXMLSuffix:     fileformat.KindMap,
 		tiled.TilesetSuffix:    fileformat.KindTileset,
 		tiled.TilesetXMLSuffix: fileformat.KindTileset,
 		worldfile.Suffix:       fileformat.KindWorld,

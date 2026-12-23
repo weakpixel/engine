@@ -1,4 +1,4 @@
-// Package tiledimport converts a Tiled map (*.tmj) into the text of a native
+// Package tiledimport converts a Tiled map (*.tmj, *.tmx) into the text of a native
 // world with one room (see doc/guide/engine/worlds.md). The editor previews a
 // Tiled map this way; games load native worlds only and never link this
 // package. It imports the standard library and the engine's
@@ -129,18 +129,22 @@ func (c *converter) addTilesets() {
 	taken := map[string]bool{}
 	for _, ts := range c.m.Tilesets {
 		if ts.Embedded != nil {
-			c.warnf("tileset %q is stored in the map: its tiles are left out, export it to a .tsj file", ts.Embedded.Name)
+			c.warnf("tileset %q is stored in the map: its tiles are left out, export it to a .tsj or .tsx file", ts.Embedded.Name)
 			c.tilesetIDs = append(c.tilesetIDs, "")
 			continue
 		}
-		name := path.Base(ts.Source)
-		for _, suffix := range fileformat.KindTileset.Suffixes() {
-			name = fileformat.TrimSuffix(name, suffix)
-		}
-		id := unique(name, "tileset", taken)
+		id := unique(withoutSuffix(path.Base(ts.Source), fileformat.KindTileset), "tileset", taken)
 		c.tilesetIDs = append(c.tilesetIDs, id)
 		c.sets = append(c.sets, worldfile.Tileset{ID: id, Source: c.assetKey(ts.Source)})
 	}
+}
+
+// withoutSuffix returns the file name without a suffix of its kind.
+func withoutSuffix(name string, kind fileformat.Kind) string {
+	for _, suffix := range kind.Suffixes() {
+		name = fileformat.TrimSuffix(name, suffix)
+	}
+	return name
 }
 
 // unique returns name, or other when it is empty, with a number when it is
@@ -451,7 +455,7 @@ func worldFlip(f tiled.Flip) worldfile.Flip {
 
 // text writes the world and checks it.
 func (c *converter) text() ([]byte, error) {
-	name := fileformat.TrimSuffix(path.Base(c.key), tiled.MapSuffix)
+	name := withoutSuffix(path.Base(c.key), fileformat.KindMap)
 	if c.layers == nil {
 		c.layers = []worldfile.Layer{}
 	}

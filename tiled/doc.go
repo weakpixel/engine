@@ -1,7 +1,8 @@
-// Package tiled reads the Tiled JSON formats (https://doc.mapeditor.org/en/stable/reference/json-map-format/):
-// tilesets (*.tsj, [DecodeTileset]) and maps (*.tmj, [DecodeMap]).
-// [DecodeTileset] also reads XML tilesets (*.tsx), which decode to the same
-// [Tileset]; XML maps (*.tmx) are not read. It decodes one file at a time into
+// Package tiled reads Tiled's tilesets (*.tsj and *.tsx, [DecodeTileset]) and
+// maps (*.tmj and *.tmx, [DecodeMap]) in the JSON format
+// (https://doc.mapeditor.org/en/stable/reference/json-map-format/) and the XML
+// format (https://doc.mapeditor.org/en/stable/reference/tmx-map-format/), which
+// decode to the same [Tileset] and [Map]. It decodes one file at a time into
 // a plain Go model and checks what can be checked from that file alone; it
 // loads no images, resolves no paths and imports the standard library only.
 //

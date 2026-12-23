@@ -2,7 +2,7 @@
 
 The engine reads tilesets made in [Tiled](https://www.mapeditor.org/): `*.tsj` (JSON) and `*.tsx` (XML). A [world](worlds.md) paints its tile layers with them, and they hold what belongs to a single tile: collision shapes, animations, a class and custom properties.
 
-A game does not load Tiled maps (`*.tmj`); its levels are rooms of a world. The editor still [previews a map](#previewing-a-tiled-map). Tiled worlds (`*.world`) are not read at all.
+A game does not load Tiled maps (`*.tmx`, `*.tmj`); its levels are rooms of a world. The editor still [previews a map](#previewing-a-tiled-map). Tiled worlds (`*.world`) are not read at all.
 
 | Package | Job |
 | --- | --- |
@@ -77,7 +77,7 @@ Getters: `String`, `File`, `Int`, `Float`, `Bool`, `Color`, `Object`, `Class`, a
 
 ## Previewing a Tiled map
 
-`wpix-editor level-1.tmj` and the Studio show a Tiled map, read-only. The map is converted in memory to a world with one room, so it draws exactly as that world would in the game. Layers toggle, and the objects of the map are outlined and named. Nothing is written to disk.
+`wpix-editor level-1.tmx` and the Studio show a Tiled map, read-only: Tiled's XML format (`*.tmx`), which it saves by default, or its JSON format (`*.tmj`). The map is converted in memory to a world with one room, so it draws exactly as that world would in the game. Layers toggle, and the objects of the map are outlined and named. Nothing is written to disk.
 
 What a world cannot hold is listed as a warning:
 
@@ -90,6 +90,6 @@ What a world cannot hold is listed as a warning:
 | Custom properties of the map and its tile and image layers | become [`props`](worlds.md#custom-properties); `shader` and `shaderParams` of a layer set its shader. Object references and class values are left out, and so are properties of groups and object layers |
 | A background color, a render order other than right-down | left out |
 
-A map is read in JSON only (a `*.tmx` is not). These are errors: an orientation other than `orthogonal`, layer data compressed with zstd, an embedded single-image tileset (Tiled: Tileset > Export Tileset As) and object templates.
+Both formats show the same map. These are errors: an orientation other than `orthogonal`, layer data compressed with zstd, an embedded single-image tileset (Tiled: Tileset > Export Tileset As) and object templates.
 
 In code, `tiledimport.Convert(key, data)` returns the world's text, the map's layers and objects, and the warnings.

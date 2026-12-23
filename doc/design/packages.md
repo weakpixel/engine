@@ -54,7 +54,7 @@ asset (stdlib) ◄── asset/library (stdlib, asset)    anim/animfile (stdlib)
 | `particles/fxfile` | `gfx`, `xmath` | The particle effect format (`*.fx.json`: `Emitter`, `Spec`, `Decode`, `Encode`), shared by the `particles` loader, the `fx` tool and `wpix mcp`, so all three accept the same files without Ebiten. It keeps the `gfx` enum, color and vector types so `gfx.ParticleEmitter` overrides and the emitter share one type (`internal/deps` limits it to these imports) |
 | `atlasfile` | stdlib, `fileformat`, `sheetfile`, `textureatlas`, `tiled` | The frames of any atlas file (`Read`), shared by `render` and the tools |
 | `textureatlas` | stdlib only | The Starling/ShoeBox `TextureAtlas` XML, shared by `render` and `wpix tileset from-atlas` |
-| `tiled` | stdlib only | The Tiled formats (`.tsj`, `.tsx`, `.tmj`), shared by the `render` atlas loader, the `tilemap` tileset loader and `worldmap/tiledimport` |
+| `tiled` | stdlib only | The Tiled formats (`.tsj`, `.tsx`, `.tmj`, `.tmx`), shared by the `render` atlas loader, the `tilemap` tileset loader and `worldmap/tiledimport` |
 | `gfx` | `asset`, `ecs`, `god`, `xmath` | Plain-data components and the handles they hold. No Ebiten, so tools never compile a renderer. `ecs` and `god` come in only through the generated Game Object code (`zz__gen.go`) that registers its components and the views `Visual` and `Text` |
 | `render` | Ebiten, `asset`, `assetkind`, `atlasfile`, `gfx`, `xmath` | Asset types and loaders, `Queue`, `Camera`, `Renderer`. Never imports `ecs`: it draws a list of plain items. |
 | `extract` | `ecs`, `ecs/system`, `asset`, `collision`, `gfx`, `hierarchy`, `render` | The bridge: systems that read components in `Update` and fill the queue |

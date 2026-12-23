@@ -54,7 +54,7 @@ const (
 	KindAtlas    Kind = "atlas"    // *.sheet.json (grid), *.atlas.json (TexturePacker)
 	KindClipSet  Kind = "clipset"  // *.anim.json, *.aseprite.json, *.ase.json
 	KindTileset  Kind = "tileset"  // *.tsj, *.tsx
-	KindMap      Kind = "map"      // *.tmj (Tiled map, previewed by the editor only)
+	KindMap      Kind = "map"      // *.tmj, *.tmx (Tiled map, previewed by the editor only)
 	KindWorld    Kind = "world"    // *.world.json (native world, see worldmap)
 	KindFont     Kind = "font"     // *.ttf, *.otf (load as "file.ttf#size")
 	KindShader   Kind = "shader"   // *.kage

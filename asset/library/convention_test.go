@@ -36,6 +36,7 @@ func TestKindOf(t *testing.T) {
 		"a/t.tsj":               KindTileset,
 		"a/t.tsx":               KindTileset,
 		"a/m.tmj":               KindMap,
+		"a/m.tmx":               KindMap,
 		"a/w.world":             KindUnknown,
 		"a/w.world.json":        KindWorld,
 		"a/f.ttf":               KindFont,

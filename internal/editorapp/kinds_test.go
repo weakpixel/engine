@@ -87,7 +87,7 @@ func TestTable(t *testing.T) {
 .ttf .otf preview
 .wav .ogg .mp3 preview sound
 .kage preview
-.tmj preview
+.tmj .tmx preview
 .tsj .tsx preview
 .aseprite.json .ase.json preview
 .voice.json preview sound
@@ -143,8 +143,8 @@ func TestKindOfFile(t *testing.T) {
 	if _, err := KindOfFile(fsys, "data.json"); err == nil || !strings.Contains(err.Error(), "no supported format") {
 		t.Errorf("KindOfFile(data.json) = %v", err)
 	}
-	if _, err := KindOfFile(fsys, "level.xml"); err == nil || !strings.Contains(err.Error(), "TMX") {
-		t.Errorf("KindOfFile(level.xml) = %v", err)
+	if k, err := KindOfFile(fsys, "level.xml"); err != nil || k.Kind != filekind.Map {
+		t.Errorf("KindOfFile(level.xml) = %v, %v; want the map kind", k.Kind, err)
 	}
 	// KindOf stays name-only.
 	if _, err := KindOf("level.json"); err == nil {

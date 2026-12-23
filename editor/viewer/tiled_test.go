@@ -305,6 +305,45 @@ func TestMapReloadObjects(t *testing.T) {
 	}
 }
 
+// TestMapPreviewXML previews a map in Tiled's XML format like one in JSON,
+// also under a plain .xml name, and reloads it.
+func TestMapPreviewXML(t *testing.T) {
+	const text = `<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="2" height="2" tilewidth="16" tileheight="16" infinite="0">
+ <tileset firstgid="1" source="../temple/temple.tsj"/>
+ <layer id="1" name="ground" width="2" height="2"><data encoding="csv">1,2,0,3</data></layer>
+ <group id="2" name="actors"><objectgroup id="3" name="people"><object id="1" name="player" x="8" y="8"><point/></object></objectgroup></group>
+</map>`
+	for _, key := range []string{"world-1/level-3.tmx", "world-1/imported.xml"} {
+		t.Run(key, func(t *testing.T) {
+			files := testassets.Lib()
+			files[key] = &fstest.MapFile{Data: []byte(text)}
+			e, v, _, _ := openFiles(t, files, key)
+			mv, ok := v.inner.(*mapView)
+			if !ok || !mv.ready {
+				t.Fatalf("inner = %T", v.inner)
+			}
+			if got := label(t, v, "map.size"); got != "2 × 2 cells, 32 × 32 px" {
+				t.Errorf("size = %q", got)
+			}
+			if got := len(layerEntities(e)); got != 1 {
+				t.Errorf("layers = %d, want 1", got)
+			}
+			if !mv.find("actors/people", 1).ok() {
+				t.Error("no object 1 in actors/people")
+			}
+			change(e, files, key, strings.Replace(text, `width="2" height="2" tilewidth`, `width="3" height="2" tilewidth`, 1))
+			if !mv.ready {
+				t.Error("a broken version took the preview away")
+			}
+			change(e, files, key, strings.Replace(text, `</map>`, `<layer id="4" name="top" width="2" height="2"><data encoding="csv">0,0,0,1</data></layer></map>`, 1))
+			if got := len(layerEntities(e)); got != 2 {
+				t.Errorf("layers after the change = %d, want 2", got)
+			}
+		})
+	}
+}
+
 func TestMapWarnings(t *testing.T) {
 	files := testassets.Lib()
 	const key = "world-1/level-1.tmj"

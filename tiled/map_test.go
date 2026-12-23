@@ -239,7 +239,7 @@ func TestDecodeMapErrors(t *testing.T) {
 			[]string{`layer "g/o": object 3: unsupported Tiled feature: object templates`, "door.tx"}},
 		{"embedded single image", `{"orientation":"orthogonal","width":1,"height":1,"tilewidth":8,"tileheight":8,
 			"tilesets":[{"firstgid":1,"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":1,"tilecount":1}]}`,
-			[]string{"unsupported Tiled feature: embedded single-image tilesets", "export the tileset to a .tsj file"}},
+			[]string{"unsupported Tiled feature: embedded single-image tilesets", "export the tileset to a .tsj or .tsx file"}},
 		{"all at once", `{"orientation":"staggered","width":1,"height":1,"tilewidth":8,"tileheight":8,
 			"tilesets":[{"firstgid":5,"source":"a.tsj"},{"firstgid":2,"source":"b.tsj"}],
 			"layers":[

@@ -52,7 +52,7 @@ var kinds = []struct {
 	{KindAtlas, []string{".atlas.json"}},
 	{KindAnim, []string{".anim.json"}},
 	{KindAseprite, []string{".aseprite.json", ".ase.json"}},
-	{KindMap, []string{".tmj"}},
+	{KindMap, []string{".tmj", ".tmx"}},
 	{KindTileset, []string{".tsj", ".tsx"}},
 	{KindTexture, []string{".png", ".jpg", ".jpeg"}},
 	{KindFont, []string{".ttf", ".otf"}},
@@ -101,9 +101,6 @@ func KindOf(name string) Kind {
 	return KindUnknown
 }
 
-// ErrTiledXMLMap is the error of [KindOfFile] for a Tiled map in XML.
-var ErrTiledXMLMap = errors.New("a Tiled XML map (TMX), which the engine does not read: save it as *.tmj")
-
 // ErrTiledWorld is the error of [KindOfFile] for a Tiled world.
 var ErrTiledWorld = errors.New("a Tiled world, which the engine does not read: use a native world (*.world.json)")
 
@@ -121,9 +118,8 @@ var ErrLevelDocument = errors.New("a level document, which the engine does not r
 // *.xml ([Sniffs]): then the content is read, up to [MaxSize], and a Tiled
 // map or tileset, an Aseprite export or a TexturePacker or
 // TextureAtlas XML atlas gives its kind. It returns [KindUnknown] and no
-// error for a file of no kind, [ErrTiledXMLMap], [ErrTiledWorld] or
-// [ErrLevelDocument] (wrapped) for the three,
-// and the read error of a file that cannot be read.
+// error for a file of no kind, [ErrTiledWorld] or [ErrLevelDocument]
+// (wrapped) for those two, and the read error of a file that cannot be read.
 func KindOfFile(fsys fs.FS, name string) (Kind, error) {
 	if HasSuffix(name, LevelSuffix) {
 		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrLevelDocument)
@@ -139,7 +135,7 @@ func KindOfFile(fsys fs.FS, name string) (Kind, error) {
 		return KindUnknown, err
 	}
 	switch Detect(data) {
-	case TiledMap:
+	case TiledMap, TiledMapXML:
 		return KindMap, nil
 	case TiledTileset:
 		return KindTileset, nil
@@ -149,8 +145,6 @@ func KindOfFile(fsys fs.FS, name string) (Kind, error) {
 		return KindAseprite, nil
 	case TexturePacker, TextureAtlasXML:
 		return KindAtlas, nil
-	case TiledMapXML:
-		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrTiledXMLMap)
 	}
 	return KindUnknown, nil
 }

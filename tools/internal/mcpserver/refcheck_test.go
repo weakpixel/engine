@@ -46,7 +46,7 @@ func TestCheckAssetKey(t *testing.T) {
 		{"script", "x.png", "is a texture, the field takes a script"},
 		{"sprite", "a.anim.json#run", "is a anim, the field takes a sprite"},
 		{"sprite", "any.json", "is a file of no known kind"},
-		{"sprite", "b.xml", "Tiled XML map (TMX)"},
+		{"sprite", "b.xml", "is a map, the field takes a sprite"},
 		{"sprite", "gone.png", "does not exist"},
 	} {
 		got := tl.checkAssetKey(tt.field, tt.key)

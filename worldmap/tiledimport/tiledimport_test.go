@@ -205,3 +205,40 @@ func TestConvertErrors(t *testing.T) {
 		})
 	}
 }
+
+// TestConvertXML converts the same map in both formats of Tiled to the same
+// world.
+func TestConvertXML(t *testing.T) {
+	tmx := []byte(`<map version="1.10" orientation="orthogonal" renderorder="right-down" width="2" height="2" tilewidth="16" tileheight="16">
+ <tileset firstgid="1" source="../tiles/ground.tsx"/>
+ <layer name="floor" width="2" height="2" opacity="0.5"><data encoding="csv">1,0,2,3</data></layer>
+</map>`)
+	tmj := mapJSON(`"tilesets":[{"firstgid":1,"source":"../tiles/ground.tsx"}]`, `{"type":"tilelayer","name":"floor","width":2,"height":2,"opacity":0.5,"data":[1,0,2,3]}`)
+	fromXML, err := Convert("maps/a.tmx", tmx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromJSON, err := Convert("maps/a.tmj", tmj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(fromXML.World) != string(fromJSON.World) || len(fromXML.Warnings) != 0 {
+		t.Errorf("tmx converts to\n%s\n%v\nwant (tmj)\n%s", fromXML.World, fromXML.Warnings, fromJSON.World)
+	}
+}
+
+// TestConvertInfiniteXML: Tiled writes the map's size on every layer of an
+// infinite *.tmx, also on one without a cell.
+func TestConvertInfiniteXML(t *testing.T) {
+	res, err := Convert("a.tmx", []byte(`<map orientation="orthogonal" width="4" height="4" tilewidth="16" tileheight="16" infinite="1">
+ <tileset firstgid="1" source="ground.tsx"/>
+ <layer name="floor" width="4" height="4"><data encoding="csv"><chunk x="-2" y="0" width="2" height="1">1,2</chunk></data></layer>
+ <layer name="empty" width="4" height="4"><data encoding="csv"></data></layer>
+</map>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Position != (worldfile.Vec{X: -32}) || res.Size != (worldfile.Vec{X: 32, Y: 16}) || len(res.Layers) != 2 {
+		t.Errorf("room at %v, size %v, %d layers", res.Position, res.Size, len(res.Layers))
+	}
+}

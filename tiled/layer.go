@@ -206,6 +206,9 @@ func decodeTileData(r *rawLayer, m *Map, l *Layer) error {
 	if len(r.Data) > 0 && string(r.Data) != "null" {
 		return errors.New("infinite map layer has data outside chunks")
 	}
+	if len(r.Chunks) == 0 {
+		l.StartX, l.StartY, l.Width, l.Height = 0, 0, 0, 0 // TMX has the map's size here
+	}
 	var errs []error
 	for i, c := range r.Chunks {
 		if c.Width <= 0 || c.Height <= 0 {

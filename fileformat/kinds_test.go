@@ -23,7 +23,7 @@ func TestKindOf(t *testing.T) {
 		"a/plain.json":           KindUnknown,
 		"a/plain.xml":            KindUnknown,
 		"a/hero.aseprite":        KindUnknown,
-		"a/map.tmx":              KindUnknown,
+		"a/map.tmx":              KindMap,
 		"json":                   KindUnknown,
 		"":                       KindUnknown,
 		"a/hero.sheet.json#idle": KindUnknown,
@@ -107,7 +107,7 @@ func TestKindOfFile(t *testing.T) {
 		{"hero.json", KindAseprite, nil},
 		{"ui.json", KindAtlas, nil},
 		{"sheet.xml", KindAtlas, nil},
-		{"level.xml", KindUnknown, ErrTiledXMLMap},
+		{"level.xml", KindMap, nil},
 		{"data.json", KindUnknown, nil},
 		{"x.sheet.json", KindSheet, nil}, // the name wins over the content
 		{"notes.dat", KindUnknown, nil},

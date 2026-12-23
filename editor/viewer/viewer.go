@@ -2,7 +2,7 @@
 // kind of package filekind that is not edited, with the engine's own
 // loaders. A texture is shown on a grid with pan and zoom; an atlas
 // (*.atlas.json) shows its frames over the texture, and a font (*.ttf, *.otf) shows sample text at the sizes the
-// project uses. A Tiled map (*.tmj) shows its layers and objects, a tileset
+// project uses. A Tiled map (*.tmj, *.tmx) shows its layers and objects, a tileset
 // (*.tsj, *.tsx) its tiles with ids, collision shapes and animations. A shader (*.kage) is drawn
 // on a texture with a control per +shader:param marker. An Aseprite export
 // (*.aseprite.json, *.ase.json) plays its clips in the anim tool's read-only

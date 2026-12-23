@@ -45,10 +45,10 @@ func jsonFile(p string) bool {
 }
 
 // xmlFile reports whether p is an XML document the scanner reads: a Tiled
-// XML tileset (*.tsx), or a plain *.xml, which may be a tileset or a
-// TextureAtlas.
+// XML tileset (*.tsx) or map (*.tmx), or a plain *.xml, which may be either or
+// a TextureAtlas.
 func xmlFile(p string) bool {
-	return fileformat.HasSuffix(p, ".tsx") || fileformat.HasSuffix(p, ".xml")
+	return fileformat.HasSuffix(p, ".tsx") || fileformat.HasSuffix(p, ".tmx") || fileformat.HasSuffix(p, ".xml")
 }
 
 // plainDocument reports whether p may be an asset by its content only: a
@@ -118,8 +118,8 @@ func scanRefs(p string, data []byte) []ref {
 }
 
 // xmlRefs returns the files an XML document names relative to its
-// directory. A Tiled tileset names the value of every "source" attribute (its
-// and its tiles' images); a TextureAtlas names the PNG called like itself,
+// directory. A Tiled tileset or map names the value of every "source"
+// attribute (images, and a map's tilesets); a TextureAtlas names the PNG called like itself,
 // as its loader reads it (not imagePath, which is often stale). Any other
 // document names nothing. A document that is not well-formed has the
 // references read before the error; its loader reports it.
@@ -141,7 +141,7 @@ func xmlRefs(p string, data []byte) []ref {
 		if root {
 			root = false
 			switch start.Name.Local {
-			case "tileset":
+			case "tileset", "map":
 			case "TextureAtlas":
 				image := strings.TrimSuffix(p, path.Ext(p)) + ".png"
 				return []ref{{Raw: path.Base(image), Path: image}}

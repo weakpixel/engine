@@ -55,7 +55,7 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | `camera` | Follow camera: the `Target` component, `Rig` (follow modes, bounds, snapping) and the `System` that moves `render.Camera`. |
 | `anim` | `Clip`/`ClipSet` assets from Aseprite exports and `*.anim.json` definitions, `AnimationSystem`, `ShapesOf`. |
 | `anim/animfile` | Parsing and checks of the animation file formats, shared by `anim` and `wpix anim`. |
-| `tiled` | The Tiled file model (`.tsj`, `.tsx`, `.tmj`) and its checks; standard library only. |
+| `tiled` | The Tiled file model (`.tsj`, `.tsx`, `.tmj`, `.tmx`) and its checks; standard library only. |
 | `tilemap` | The tile model (`Map`, `Layer`, `Cell`, `Shape`), `Tileset` and `Map` assets, the `TileLayer` component, `Spawn`, `TilemapExtract`, `CollisionGrid`. |
 | `particles` | `System` (simulates `gfx.ParticleEmitter` pools) and `Extract` (one sprite item per live particle). |
 | `particles/fxfile` | Parsing, checks and writing of the `*.fx.json` effect file, shared by `particles`, the `fx` tool and `wpix mcp`. No Ebiten. |

@@ -32,6 +32,7 @@ func TestOf(t *testing.T) {
 		{"dir/theme.Mp3", Audio, ""},
 		{"a.flac", "", "not a file"},
 		{"a.tmj", Map, ""},
+		{"a.tmx", Map, ""},
 		{"a.tsj", Tileset, ""},
 		{"a.tsx", Tileset, ""},
 		{"a.world", "", "not a file wpix-editor opens"},
@@ -129,12 +130,12 @@ func TestOfFile(t *testing.T) {
 		{name: "player.json", want: Aseprite},
 		{name: "ui.JSON", want: Atlas},
 		{name: "sheet.xml", want: Atlas},
-		{name: "level.xml", err: "Tiled XML map (TMX)"},
+		{name: "level.xml", want: Map},
 		{name: "data.json", err: "no supported format was found in its content"},
 		{name: "big.json", err: "no supported format"},
 		{name: "x.sheet.json", want: Sheet}, // the suffix wins over the content
 		{name: "notes.dat", err: "is not a file wpix-editor opens"},
-		{name: "data.tmx", err: "is not a file wpix-editor opens"},
+		{name: "data.tmx", want: Map},
 		{name: "missing.json", err: "file does not exist"},
 	}
 	for _, tt := range tests {

@@ -94,3 +94,16 @@ func TestEntryWithoutKind(t *testing.T) {
 		t.Errorf("findings %v, want one warning for the entry", findings)
 	}
 }
+
+// TestScanTMXRefs: a Tiled map in XML names its tilesets and images like one
+// in JSON does.
+func TestScanTMXRefs(t *testing.T) {
+	refs := scanRefs("maps/a.tmx", []byte(`<map><tileset firstgid="1" source="../tiles/t.tsx"/><imagelayer><image source="sky.png"/></imagelayer></map>`))
+	var got []string
+	for _, r := range refs {
+		got = append(got, r.Path)
+	}
+	if want := []string{"tiles/t.tsx", "maps/sky.png"}; !slices.Equal(got, want) {
+		t.Errorf("refs = %v, want %v", got, want)
+	}
+}

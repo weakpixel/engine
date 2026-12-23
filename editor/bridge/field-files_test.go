@@ -46,7 +46,7 @@ func TestFieldTakesEveryFile(t *testing.T) {
 
 		{`"Sprite","ID"`, "a.anim.json", "", "the field takes a sprite, the file is of kind anim"},
 		{`"Sprite","ID"`, "data.json", "", "the field takes a sprite, the file is of no known kind"},
-		{`"Sprite","ID"`, "level.xml", "", "Tiled XML map (TMX)"},
+		{`"Sprite","ID"`, "level.xml", "", "the field takes a sprite, the file is of kind map"},
 		{`"Sprite","ID"`, "gone.json", "", "file does not exist"},
 	} {
 		t.Run(tt.field+" "+tt.path, func(t *testing.T) {
