@@ -21,7 +21,6 @@
     "game": ".",
     "tags": ["editor"],
     "snap": "pixel",
-    "grid": 8,
     "prefab": { "background": "#14121a", "grid": 16 }
   }
 }
@@ -39,8 +38,8 @@
 | `editor.game` | VSCode extension | Directory of the package the editor builds to WebAssembly (the one with the [editor `main`](engine/editor.md#making-a-game-editable-in-vscode)) | The nearest directory with a `package main` at or above the opened file |
 | `editor.tags` | VSCode extension | Build tags of that build, an array | `["editor"]` |
 | `editor.tools` | Editor hosts | Directory of the game's [own `wpix-editor`](engine/editor.md#a-games-own-wpix-editor), a `main` package that calls `app.Main` with the game's extension; hosts build it instead of the engine's `wpix-editor` for the tools and the prefab stage | The engine's `wpix-editor` |
-| `editor.snap` | Editor hosts | How a drag rounds the position it moves: `pixel` (whole world units), `grid` (multiples of the grid step) or `free` (no rounding). Alt held while dragging gives `free`, Ctrl or Cmd gives `grid` (`pixel` when the mode is `grid`); see [snapping](engine/editor.md#snapping-and-the-grid) | `pixel` |
-| `editor.grid` | Editor hosts | Grid step of rooms in world units, greater than 0: what `grid` mode rounds to and where a shown grid draws its lines. Whether the lines show is a choice of the host, not of this file | 16 |
+| `editor.snap` | Editor hosts | How a drag rounds the position it moves: `pixel` (whole world units), `grid` (the corners of the [active grid](engine/editor.md#snapping-and-the-grid)) or `free` (no rounding). Alt held while dragging gives `free`, Ctrl or Cmd gives `grid` (`pixel` when the mode is `grid`); see [snapping](engine/editor.md#snapping-and-the-grid) | `pixel` |
+| `editor.grid` | Editor hosts | No effect: the grids of a world are in its document ([`editor`](engine/worlds.md#editing-the-text)), and without one a room uses the world's tile size. The key is still accepted | |
 | `editor.screenshots` | VSCode extension | Folder the extension saves [screenshots](engine/dev-tools.md#screenshots) of the level editor and the tool panels into, relative to this file; the editor build never writes files itself (see the [protocol](../design/editor-protocol.md#protocol)) | `screenshots` |
 | `editor.prefab.background` | VSCode extension | Background of the [prefab stage](engine/editor.md#stages) as `#rrggbb` | `#24242a` |
 | `editor.prefab.grid` | Editor hosts | Grid step of the prefab stage in world units, greater than 0 | 16 |

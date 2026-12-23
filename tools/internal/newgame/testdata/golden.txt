@@ -18,8 +18,7 @@
     "root": "assets"
   },
   "editor": {
-    "snap": "pixel",
-    "grid": 8
+    "snap": "pixel"
   }
 }
 -- CLAUDE.md --

@@ -180,8 +180,8 @@ func projectShape() (*god.TypeSchema, error) {
 			"game":        str("Directory of the package the editor builds to WebAssembly."),
 			"tags":        list(str("Build tag.")),
 			"tools":       str("Directory of the game's own wpix-editor main, built instead of the engine's for the tools and the prefab stage."),
-			"snap":        str("How drags round positions: pixel (whole world units, the default), grid (multiples of editor.grid, or editor.prefab.grid in a prefab) or free (no rounding)."),
-			"grid":        {Type: "number", Description: "Grid step of worlds in world units, greater than 0 (default 16).", Minimum: min0},
+			"snap":        str("How drags round positions: pixel (whole world units, the default), grid (the grid of the world, or editor.prefab.grid in a prefab) or free (no rounding)."),
+			"grid":        {Type: "number", Description: "No effect: the grids of a world are in its document.", Minimum: min0},
 			"screenshots": str("Folder screenshots are saved to, relative to this file."),
 			"prefab": section("The prefab stage.", map[string]*god.TypeSchema{
 				"background": str("Background colour as #rrggbb."),
