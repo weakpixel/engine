@@ -55,14 +55,12 @@ func newRootCmd(run runFunc) *cobra.Command {
 	}
 	root.Flags().StringVar(&opts.Sheet, "sheet", "", "Aseprite export (.aseprite.json or .ase.json) a new .anim.json starts from")
 	_ = root.MarkFlagFilename("sheet", "json")
-	root.Flags().StringVar(&opts.Image, "image", "", "texture a new .sheet.json starts from")
-	_ = root.MarkFlagFilename("image", "png", "jpg", "jpeg", "gif")
 	cli.AddVersion(root)
 	return root
 }
 
-// checkArgs takes exactly one file of a known kind, and --sheet and --image
-// only for the kind whose starter needs them. Every refusal is a usage error.
+// checkArgs takes exactly one file of a known kind, and --sheet only for the
+// kind whose starter needs it. Every refusal is a usage error.
 func checkArgs(cmd *cobra.Command, args []string, opts native.Options) error {
 	if len(args) == 0 {
 		fmt.Fprint(cmd.ErrOrStderr(), cmd.UsageString())
@@ -75,10 +73,8 @@ func checkArgs(cmd *cobra.Command, args []string, opts native.Options) error {
 	if len(args) > 1 {
 		return cli.Usagef("accepts 1 file, received %d", len(args))
 	}
-	for flag, val := range map[string]string{"sheet": opts.Sheet, "image": opts.Image} {
-		if val != "" && kind.Flag != flag {
-			return cli.Usagef("--%s applies to %s files only, not to %s", flag, suffixOfFlag(flag), filepath.Base(args[0]))
-		}
+	if opts.Sheet != "" && kind.Flag != "sheet" {
+		return cli.Usagef("--sheet applies to %s files only, not to %s", suffixOfFlag("sheet"), filepath.Base(args[0]))
 	}
 	return nil
 }

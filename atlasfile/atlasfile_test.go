@@ -1,9 +1,7 @@
 package atlasfile
 
 import (
-	"bytes"
 	"image"
-	"image/png"
 	"slices"
 	"strings"
 	"testing"
@@ -64,8 +62,8 @@ func TestDecode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if f.Image != tt.image || f.Grid != nil || !slices.Equal(f.Frames, tt.want) {
-				t.Fatalf("got image %q grid %v frames %+v\nwant image %q frames %+v", f.Image, f.Grid, f.Frames, tt.image, tt.want)
+			if f.Image != tt.image || !slices.Equal(f.Frames, tt.want) {
+				t.Fatalf("got image %q frames %+v\nwant image %q frames %+v", f.Image, f.Frames, tt.image, tt.want)
 			}
 		})
 	}
@@ -98,7 +96,7 @@ func TestDecodeFailures(t *testing.T) {
 		"rotated xml":      {"t.xml", `<TextureAtlas imagePath="t.png">` + strings.Replace(sub, "%s", ` rotated="true"`, 1) + `</TextureAtlas>`, `SubTexture "a" is rotated`},
 		"collection":       {"t.tsj", `{"tilewidth":8,"tileheight":8,"tilecount":1,"tiles":[{"id":0,"image":"a.png","imagewidth":8,"imageheight":8}]}`, "collection tileset"},
 		"xml of other use": {"t.xml", `<svg/>`, "not a TextureAtlas or Tiled tileset XML"},
-		"bad grid sheet":   {"t.sheet.json", `{"image":"t.png"}`, "grid sheet"},
+		"grid sheet":       {"t.sheet.json", `{"image":"t.png"}`, "use a Tiled tileset"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -110,74 +108,19 @@ func TestDecodeFailures(t *testing.T) {
 	}
 }
 
-func TestGridSheet(t *testing.T) {
-	const sheet = `{"image":"t.png","frameW":8,"frameH":8,"margin":1,"spacing":2%s}`
-	f, err := Decode("chars/hero.sheet.json", []byte(strings.Replace(sheet, "%s", "", 1)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if f.Image != "t.png" || f.Grid == nil || f.Frames != nil {
-		t.Fatalf("%+v", f)
-	}
-	// 30x20 fits 3 columns and 2 rows: (30-2+2)/10, (20-2+2)/10.
-	frames, err := f.Cut(image.Pt(30, 20))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(frames) != 6 || frames[0].Name != "0" || frames[4].Name != "4" ||
-		frames[4].Rect != image.Rect(11, 11, 19, 19) || frames[4].Size != (Point{8, 8}) || frames[4].Origin != (Point{0.5, 0.5}) {
-		t.Fatalf("frames = %+v", frames)
-	}
-	if _, err := f.Cut(image.Pt(4, 4)); err == nil || !strings.Contains(err.Error(), "does not fit") {
-		t.Fatalf("a texture smaller than a cell: err = %v", err)
-	}
-
-	p, err := Decode("hero.sheet.json", []byte(strings.Replace(sheet, "%s", `,"pivot":{"x":0.25,"y":1}`, 1)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if frames, _ := p.Cut(image.Pt(30, 20)); frames[0].Origin != (Point{0.25, 1}) {
-		t.Fatalf("pivot: origin = %v", frames[0].Origin)
-	}
-}
-
-func pngOf(t *testing.T, w, h int) []byte {
-	t.Helper()
-	var b bytes.Buffer
-	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, w, h))); err != nil {
-		t.Fatal(err)
-	}
-	return b.Bytes()
-}
-
-// TestRead: a grid sheet is cut to the size of its image, found beside the
-// sheet; the other formats come as Decode gives them.
+// TestRead: an atlas file is read from a folder; its image is not opened.
 func TestRead(t *testing.T) {
 	fsys := fstest.MapFS{
-		"chars/hero.sheet.json":   {Data: []byte(`{"image":"hero.png","frameW":16,"frameH":16}`)},
-		"chars/hero.png":          {Data: pngOf(t, 48, 32)},
-		"chars/pack.json":         {Data: []byte(tpHash)},
-		"chars/orphan.sheet.json": {Data: []byte(`{"image":"gone.png","frameW":16,"frameH":16}`)},
-		"chars/bad.sheet.json":    {Data: []byte(`{"image":"bad.png","frameW":16,"frameH":16}`)},
-		"chars/bad.png":           {Data: []byte("not a png")},
-		"chars/small.sheet.json":  {Data: []byte(`{"image":"small.png","frameW":16,"frameH":16}`)},
-		"chars/small.png":         {Data: pngOf(t, 8, 8)},
+		"chars/pack.json": {Data: []byte(tpHash)},
+		"chars/bad.tsj":   {Data: []byte("{")},
 	}
-	f, err := Read(fsys, "chars/hero.sheet.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(f.Frames) != 6 || f.Frames[5].Rect != image.Rect(32, 16, 48, 32) {
-		t.Fatalf("frames = %+v", f.Frames)
-	}
-	if f, err = Read(fsys, "chars/pack.json"); err != nil || !slices.Equal(f.Frames, []Frame{second, first}) {
+	f, err := Read(fsys, "chars/pack.json")
+	if err != nil || !slices.Equal(f.Frames, []Frame{second, first}) {
 		t.Fatalf("pack: %v, %+v", err, f)
 	}
 	for name, want := range map[string]string{
-		"chars/orphan.sheet.json": "gone.png",
-		"chars/bad.sheet.json":    "image bad.png",
-		"chars/small.sheet.json":  "does not fit",
-		"chars/missing.json":      "missing.json",
+		"chars/bad.tsj":      "chars/bad.tsj: ",
+		"chars/missing.json": "missing.json",
 	} {
 		if _, err := Read(fsys, name); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("Read(%s) err = %v, want it to contain %q", name, err, want)

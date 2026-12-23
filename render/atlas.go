@@ -20,12 +20,9 @@ import (
 //
 // Formats, chosen by file name:
 //
-//	*.sheet.json  grid sheet: {"image", "frameW", "frameH", "margin", "spacing"};
-//	              optional "pivot": {"x", "y"}; frames are named "0", "1", ...
-//	              left to right, top to bottom
-//	*.tsj         single-image Tiled tileset: cut by tilewidth/tileheight,
+//	*.tsj, *.tsx  single-image Tiled tileset: cut by tilewidth/tileheight,
 //	              margin, spacing and columns into tilecount frames named by
-//	              local tile ID ("0", "1", ...), see atlas-tiled.go
+//	              local tile ID ("0", "1", ...)
 //	*.json        TexturePacker JSON (hash or array), see atlas-texturepacker.go
 //
 // "image" is a path relative to the JSON file's directory.
@@ -39,11 +36,10 @@ type Atlas struct {
 	Order []gfx.SpriteHandle
 }
 
-// atlasSpec is Decode's result: the texture dependency plus the file, whose
-// frames are cut once the texture size is known (a grid sheet needs it).
+// atlasSpec is Decode's result: the texture dependency and the frames.
 type atlasSpec struct {
 	texture asset.DepRef[Texture]
-	file    *atlasfile.File
+	frames  []atlasfile.Frame
 }
 
 // atlasLoader decodes JSON on a worker. Finish checks every frame against the
@@ -59,21 +55,17 @@ func (atlasLoader) Decode(ctx *asset.DecodeContext, data []byte) (atlasSpec, err
 	if err != nil {
 		return atlasSpec{}, err
 	}
-	return atlasSpec{texture: asset.Dep[Texture](ctx, f.Image), file: f}, nil
+	return atlasSpec{texture: asset.Dep[Texture](ctx, f.Image), frames: f.Frames}, nil
 }
 
 func (l atlasLoader) Finish(ctx *asset.FinishContext, spec atlasSpec) (Atlas, error) {
 	texH := asset.Resolve(ctx, spec.texture)
 	tex := l.textures.Get(texH)
 
-	frames, err := spec.file.Cut(tex.Size)
-	if err != nil {
-		return Atlas{}, err
-	}
 	// Validate everything before publishing anything, so a bad frame does not
 	// leave half an atlas behind.
 	var errs []error
-	for _, f := range frames {
+	for _, f := range spec.frames {
 		if f.Rect.Empty() || !f.Rect.In(tex.Image.Bounds()) {
 			errs = append(errs, fmt.Errorf("frame %q: rectangle %v is empty or outside the %v texture", f.Name, f.Rect, tex.Size))
 		}
@@ -82,8 +74,8 @@ func (l atlasLoader) Finish(ctx *asset.FinishContext, spec atlasSpec) (Atlas, er
 		return Atlas{}, err
 	}
 
-	atlas := Atlas{Texture: texH, Sprites: make(map[string]gfx.SpriteHandle, len(frames)), Order: make([]gfx.SpriteHandle, 0, len(frames))}
-	for _, f := range frames {
+	atlas := Atlas{Texture: texH, Sprites: make(map[string]gfx.SpriteHandle, len(spec.frames)), Order: make([]gfx.SpriteHandle, 0, len(spec.frames))}
+	for _, f := range spec.frames {
 		h := asset.AddChild(ctx, f.Name, Sprite{
 			// SubImage allocates: this is the one place it is called.
 			Image:   tex.Image.SubImage(f.Rect).(*ebiten.Image),

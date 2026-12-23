@@ -36,10 +36,8 @@ func TestExecute(t *testing.T) {
 		out    string // substring of stdout
 		err    string // substring of stderr
 	}{
-		{"no file lists the kinds", nil, 2, nil, "", ".sheet.json"},
+		{"no file lists the kinds", nil, 2, nil, "", ".anim.json"},
 		{"a texture", []string{"a.png"}, 0, &native.Options{File: "a.png"}, "", ""},
-		{"a sheet", []string{"a.sheet.json"}, 0, &native.Options{File: "a.sheet.json"}, "", ""},
-		{"a new sheet", []string{"--image", "a.png", "new.sheet.json"}, 0, &native.Options{File: "new.sheet.json", Image: "a.png"}, "", ""},
 		{"a new definition", []string{"--sheet", "a.json", "new.anim.json"}, 0, &native.Options{File: "new.anim.json", Sheet: "a.json"}, "", ""},
 		{"flag after the file", []string{"new.anim.json", "--sheet", "a.json"}, 0, &native.Options{File: "new.anim.json", Sheet: "a.json"}, "", ""},
 		{"an effect", []string{"new.fx.json"}, 0, &native.Options{File: "new.fx.json"}, "", ""},
@@ -47,12 +45,11 @@ func TestExecute(t *testing.T) {
 		{"an Aseprite export", []string{"hero.aseprite.json"}, 0, &native.Options{File: "hero.aseprite.json"}, "", ""},
 		{"two files", []string{"a.png", "b.png"}, 2, nil, "", "accepts 1 file, received 2"},
 		{"sheet for a texture", []string{"--sheet", "s.json", "a.png"}, 2, nil, "", "--sheet applies to .anim.json files only, not to a.png"},
-		{"image for a definition", []string{"--image", "a.png", "a.anim.json"}, 2, nil, "", "--image applies to .sheet.json files only"},
 		{"sheet without value", []string{"a.anim.json", "--sheet"}, 2, nil, "", "needs an argument"},
-		{"unknown suffix", []string{"notes.txt"}, 2, nil, "", "notes.txt is not a file wpix-editor opens (supported: .sheet.json"},
+		{"unknown suffix", []string{"notes.txt"}, 2, nil, "", "notes.txt is not a file wpix-editor opens (supported: .anim.json"},
 		{"the old tool command", []string{"view", "a.png"}, 2, nil, "", "view is not a file wpix-editor opens"},
 		{"help", []string{"help"}, 0, nil, ".dialogue.json", ""},
-		{"help flag", []string{"--help"}, 0, nil, "--image", ""},
+		{"help flag", []string{"--help"}, 0, nil, "--sheet", ""},
 		{"version", []string{"version"}, 0, nil, cli.Version(), ""},
 	}
 	for _, tt := range tests {
@@ -92,7 +89,6 @@ func TestMissingFile(t *testing.T) {
 	dir := t.TempDir()
 	tests := []struct{ file, want string }{
 		{"new.anim.json", "new.anim.json does not exist: give --sheet <export> to start a new definition"},
-		{"new.sheet.json", "new.sheet.json does not exist: give --image <texture> to start a new sheet"},
 		{"missing.png", "no such file"},
 	}
 	for _, tt := range tests {

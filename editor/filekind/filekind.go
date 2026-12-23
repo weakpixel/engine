@@ -22,7 +22,6 @@ type Kind string
 
 // The file kinds.
 const (
-	Sheet    Kind = "sheet"    // a grid sprite sheet, edited
 	Anim     Kind = "anim"     // an animation definition, edited
 	Fx       Kind = "fx"       // a particle effect, edited
 	Prefab   Kind = "prefab"   // a prefab, edited in the level editor's prefab stage
@@ -61,7 +60,6 @@ type Info struct {
 
 // All lists every kind once, the edited kinds first.
 var All = []Info{
-	kind(Info{Kind: Sheet, File: fileformat.KindSheet, Edits: true}),
 	kind(Info{Kind: Anim, File: fileformat.KindAnim, Edits: true}),
 	kind(Info{Kind: Fx, File: fileformat.KindEffect, Edits: true}),
 	kind(Info{Kind: Prefab, File: fileformat.KindPrefab, Edits: true, Stage: true}),

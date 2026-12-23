@@ -101,7 +101,6 @@ func TestKindsAcceptSamples(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ kind, doc string }{
-		{"sheet", `{"image": "a.png", "frameW": 16, "frameH": 16, "margin": 1, "spacing": 2, "pivot": {"x": 0.5, "y": 1}}`},
 		{"library", `{"entries": {"global": ["global/fonts/ui.ttf#16"]}}`},
 		{"weakpixel", `{"god": {"specs": "god", "out": "o.json"}, "schema": {"out": "s"}, "assets": {"root": "assets"}, "editor": {"tags": ["editor"], "snap": "grid", "grid": 8, "screenshots": "shots", "prefab": {"grid": 16}, "rate": {"idle": 5, "active": 60, "hidden": 0}}}`},
 	} {
@@ -112,7 +111,6 @@ func TestKindsAcceptSamples(t *testing.T) {
 	for _, tc := range []struct{ kind, doc string }{
 		{"anim", `{"version": 1}`},
 		{"anim", `{"version": 2, "sheet": "a.json"}`},
-		{"sheet", `{"image": "a.png", "frameW": 0, "frameH": 16}`},
 		{"weakpixel", `{"god": {"spec": "god"}}`},
 		{"weakpixel", `{"editor": {"snap": 8}}`},
 	} {
@@ -211,7 +209,7 @@ func TestRunWritesFiles(t *testing.T) {
 	if err := Run(Options{Out: dir, Inputs: []string{fixtureGOD}}, &stdout); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"anim", "sheet", "atlas", "bindings", "library", "weakpixel", "prefab", "world"} {
+	for _, name := range []string{"anim", "atlas", "bindings", "library", "weakpixel", "prefab", "world"} {
 		data, err := os.ReadFile(filepath.Join(dir, name+".schema.json"))
 		if err != nil {
 			t.Fatal(err)

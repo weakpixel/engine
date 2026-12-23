@@ -121,8 +121,6 @@ func TestAssets(t *testing.T) {
 		mustContain(t, msg, `rooms[a]: object "c": component demo.Nope is not in the GOD`)
 
 		// Sheets and animation definitions use the engine's decoders.
-		mustCall(t, s, "write_asset_document", write("global/s.sheet.json", `{"image":"dot.png","frameW":4,"frameH":4}`))
-		mustContain(t, mustFail(t, s, "write_asset_document", write("global/bad.sheet.json", `{"image":"dot.png","frameW":0,"frameH":4}`)), "frameW and frameH must be positive")
 		sheet := `{"frames":[{"filename":"a 0","frame":{"x":0,"y":0,"w":4,"h":4},"rotated":false,"trimmed":false,` +
 			`"spriteSourceSize":{"x":0,"y":0,"w":4,"h":4},"sourceSize":{"w":4,"h":4},"duration":100}],` +
 			`"meta":{"size":{"w":4,"h":4},"frameTags":[{"name":"Idle","from":0,"to":0,"direction":"forward"}]}}`
@@ -158,7 +156,7 @@ func TestAssets(t *testing.T) {
 		mustContain(t, mustFail(t, s, "write_asset_document", write("global/x.png", "png")), "cannot be written")
 		mustContain(t, mustFail(t, s, "write_asset_document", write("../x.world.json", empty)), "outside")
 		mustContain(t, mustFail(t, s, "write_asset_document", write("notes.txt", "x")), "cannot be written")
-		for _, f := range []string{"global/x.png", "global/x.fx.json", "global/c.anim.json", "global/bad.sheet.json"} {
+		for _, f := range []string{"global/x.png", "global/x.fx.json", "global/c.anim.json"} {
 			if _, err := os.Stat(filepath.Join(dir, "assets", filepath.FromSlash(f))); err == nil {
 				t.Errorf("%s was written", f)
 			}

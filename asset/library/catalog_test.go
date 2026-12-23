@@ -66,7 +66,7 @@ func TestScanFindings(t *testing.T) {
 		`misc/readme.json: error: reference "../../outside.png" leaves the library root`,
 		`misc/readme.json: warn: unused`,
 		`title/Logo Big.png: warn: name "Logo Big.png"`,
-		`title/title.sheet.json: error: reference "missing.png": no such file title/missing.png`,
+		`title/title.tsj: error: reference "missing.png": no such file title/missing.png`,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("findings:\n%s\nwant %d", strings.Join(got, "\n"), len(want))
@@ -110,18 +110,18 @@ func TestScanPackageRules(t *testing.T) {
 		want []string // finding prefixes, sorted by path
 	}{
 		{"global uses a package", fstest.MapFS{
-			"global/ui.sheet.json": f(`{"image": "../forest/x.png"}`),
-			"forest/x.png":         f("png"),
-		}, []string{`global/ui.sheet.json: error: reference "../forest/x.png": global/ uses package forest`}},
+			"global/ui.tsj": f(`{"image": "../forest/x.png"}`),
+			"forest/x.png":  f("png"),
+		}, []string{`global/ui.tsj: error: reference "../forest/x.png": global/ uses package forest`}},
 		{"global and packages use boot", fstest.MapFS{
-			"global/ui.sheet.json": f(`{"image": "../boot/logo.png"}`),
-			"forest/a.sheet.json":  f(`{"image": "../boot/logo.png"}`),
-			"boot/logo.png":        f("png"),
+			"global/ui.tsj": f(`{"image": "../boot/logo.png"}`),
+			"forest/a.tsj":  f(`{"image": "../boot/logo.png"}`),
+			"boot/logo.png": f("png"),
 		}, nil},
 		{"boot uses global", fstest.MapFS{
-			"boot/load.sheet.json": f(`{"image": "../global/x.png"}`),
-			"global/x.png":         f("png"),
-		}, []string{`boot/load.sheet.json: error: reference "../global/x.png": boot/ uses package global`}},
+			"boot/load.tsj": f(`{"image": "../global/x.png"}`),
+			"global/x.png":  f("png"),
+		}, []string{`boot/load.tsj: error: reference "../global/x.png": boot/ uses package global`}},
 		{"fence", fstest.MapFS{
 			"library.json":        f(`{"packages": {"forest": {"uses": ["trees"]}}}`),
 			"global/x.png":        f("png"),
@@ -137,11 +137,11 @@ func TestScanPackageRules(t *testing.T) {
 			"forest/x.png": f("png"),
 		}, []string{`global: error: missing: a library needs a global/ package`}},
 		{"cycle", fstest.MapFS{
-			"global/x.png":   f("png"),
-			"a/a.sheet.json": f(`{"image": "../b/b.png"}`),
-			"a/a.png":        f("png"),
-			"b/b.png":        f("png"),
-			"b/b.sheet.json": f(`{"image": "../a/a.png"}`),
+			"global/x.png": f("png"),
+			"a/a.tsj":      f(`{"image": "../b/b.png"}`),
+			"a/a.png":      f("png"),
+			"b/b.png":      f("png"),
+			"b/b.tsj":      f(`{"image": "../a/a.png"}`),
 		}, []string{`a: warn: package cycle: a -> b -> a`, `b: warn: package cycle: b -> a -> b`}},
 	}
 	for _, tt := range tests {

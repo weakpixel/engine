@@ -30,7 +30,7 @@ var badLib = map[string]string{
 	"cave/cave.world.json": `{"layers": [{"image": "forest/bg.png"}, {"image": "cave/Rock.png"}, {"image": "cave/gone.png"}]}`,
 	"cave/rock.png":        "png",
 	"forest/bg.png":        "png",
-	"global/ui.sheet.json": `{"image": "../forest/bg.png"}`,
+	"global/ui.tsj":        `{"image": "../forest/bg.png"}`,
 	"title/Logo.png":       "png",
 }
 
@@ -99,7 +99,7 @@ func TestCheck(t *testing.T) {
 	code, out, _ = runCheck(CheckOptions{Root: writeFiles(t, badLib)})
 	want := `cave/cave.world.json: error: reference "cave/Rock.png": case mismatch, the file is cave/rock.png (embed, zip and HTTP are case-sensitive)
 cave/cave.world.json: error: reference "cave/gone.png": no such file cave/gone.png
-global/ui.sheet.json: error: reference "../forest/bg.png": global/ uses package forest, which would stay mounted for good; move the file to global/
+global/ui.tsj: error: reference "../forest/bg.png": global/ uses package forest, which would stay mounted for good; move the file to global/
 title/Logo.png: warn: name "Logo.png": use lower-case [a-z0-9._-] only
 3 errors, 1 warnings
 `

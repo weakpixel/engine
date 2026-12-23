@@ -9,7 +9,7 @@ The formats themselves are in the guide: [asset kinds](../guide/engine/asset-kin
   It imports the standard library only, so the runtime, the editor, the MCP server and the Studio process can all read it.
   Before, five packages kept their own list, and a file one of them accepted another one refused.
 - **Each layer derives its own view.**
-  `library.Kind` is coarser: a grid sheet and an atlas are both `atlas`, an animation definition and an Aseprite export both `clipset`, and audio is `sound` or `music` by its folder.
+  `library.Kind` is coarser: an animation definition and an Aseprite export are both `clipset`, and audio is `sound` or `music` by its folder.
   `editor/filekind` adds how `wpix-editor` opens a kind (edited, stage, sound).
 - **Packages that own a format keep a suffix constant** (`tiled.MapSuffix`, `animfile.Suffix`, ...), because some of them may import the standard library only.
   `TestSuffixConstants` in `internal/editorapp` compares the constants with the table.

@@ -204,7 +204,7 @@ func (b *Bridge) fileKind(p string) (fileformat.Kind, error) {
 // assetKey is the key a dropped file goes into a field of the asset kind
 // field with: the path itself, except for a file with several parts, of
 // which a field holds one. An animation gives its default clip (or the first
-// one), a sheet, atlas, export or tileset its first frame, and a font the
+// one), an atlas, export or tileset its first frame, and a font the
 // size 16.
 func (b *Bridge) assetKey(field, p string) (string, error) {
 	switch field {

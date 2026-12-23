@@ -30,7 +30,7 @@ func TestKindOf(t *testing.T) {
 		"a/hero.aseprite.json":  KindClipSet,
 		"a/hero.ase.json":       KindClipSet,
 		"a/ui.atlas.json":       KindAtlas,
-		"a/tiles.sheet.json":    KindAtlas,
+		"a/tiles.sheet.json":    KindUnknown,
 		"a/HERO.PNG":            KindTexture,
 		"a/x.jpeg":              KindTexture,
 		"a/t.tsj":               KindTileset,

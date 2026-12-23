@@ -9,7 +9,6 @@ import (
 	"github.com/weakpixel/engine/editor/animedit"
 	"github.com/weakpixel/engine/editor/filekind"
 	"github.com/weakpixel/engine/editor/fxedit"
-	"github.com/weakpixel/engine/editor/sheetedit"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/viewer"
 )
@@ -17,8 +16,8 @@ import (
 // Kind is a file kind of [filekind.All] with the tool that opens it.
 type Kind struct {
 	filekind.Info
-	// Tool is the name of the tool: the editor of an edited kind ("sheet",
-	// "anim", "fx"), "view" for every previewed kind (they share the
+	// Tool is the name of the tool: the editor of an edited kind ("anim",
+	// "fx"), "view" for every previewed kind (they share the
 	// preview router of package viewer). It is the shell's name, which the
 	// ready message carries.
 	Tool string
@@ -29,7 +28,7 @@ type Kind struct {
 	// kind that must exist. It gets the value of Flag (empty without a
 	// Flag), the new file's path and its asset key.
 	Starter func(flag, file, key string) (Start, error)
-	// Flag is the command-line flag the starter needs ("image", "sheet"),
+	// Flag is the command-line flag the starter needs ("sheet"),
 	// empty for a starter without one or no starter.
 	Flag string
 	// FlagValue names the flag's value in help and errors.
@@ -48,9 +47,6 @@ type Kind struct {
 // editor's stage instead and have no tool. There is no global registry: a
 // new kind is a line in filekind and one here.
 var Kinds = []Kind{
-	{Info: info(filekind.Sheet), Tool: "sheet", New: sheetedit.New,
-		Summary: "edit a grid sprite sheet: frame size, margin and spacing over the texture, frame count and the index under the mouse",
-		Starter: textStarter(sheetedit.NewSheet), Flag: "image", FlagValue: "texture", Noun: "sheet"},
 	{Info: info(filekind.Anim), Tool: "anim", New: animedit.New,
 		Summary: "edit an animation definition: pivot, body, hit and hurt boxes, clips",
 		Starter: textStarter(animedit.NewDefinition), Flag: "sheet", FlagValue: "export", Noun: "definition"},

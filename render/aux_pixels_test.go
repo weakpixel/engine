@@ -53,15 +53,15 @@ func halfMask(t *testing.T) *fstest.MapFile {
 // and a failed sprite, never the placeholder.
 func TestDrawShadedAux(t *testing.T) {
 	files := fstest.MapFS{
-		"mask.png":        halfMask(t),
-		"mask.sheet.json": textFile(`{"image":"mask.png","frameW":4,"frameH":4}`),
-		"fx/mask.kage":    textFile(kageMask),
+		"mask.png":     halfMask(t),
+		"mask.tsj":     textFile(`{"image":"mask.png","tilewidth":4,"tileheight":4,"columns":2,"tilecount":2}`),
+		"fx/mask.kage": textFile(kageMask),
 	}
 	e := newAssetEnv(t, files, 0)
 	sprite := e.loadSheet(files, "s", 1)[0]
 	sc := e.srv.NewScope("aux")
 	whole := LoadSprite(sc, "mask.png")
-	ah := LoadAtlas(sc, "mask.sheet.json")
+	ah := LoadAtlas(sc, "mask.tsj")
 	failed := LoadSprite(sc, "missing.png")
 	mask := LoadShader(sc, "fx/mask.kage")
 	e.settle(sc)

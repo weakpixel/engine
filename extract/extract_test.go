@@ -46,8 +46,8 @@ func sheetFiles(n int) fstest.MapFS {
 		panic(err)
 	}
 	return fstest.MapFS{
-		"s.sheet.json": {Data: []byte(`{"image":"s.png","frameW":4,"frameH":4}`)},
-		"s.png":        {Data: buf.Bytes()},
+		"s.tsj": {Data: []byte(`{"image":"s.png","tilewidth":4,"tileheight":4,"columns":9,"tilecount":9}`)},
+		"s.png": {Data: buf.Bytes()},
 	}
 }
 
@@ -63,7 +63,7 @@ func newScene(t testing.TB) *scene {
 	ecs.SetResource(s.w, s.srv)
 	stores := render.StoresOf(s.srv)
 	ecs.SetResource(s.w, &stores)
-	atlas, err := render.LoadAtlasSync(s.srv.Global(), "s.sheet.json")
+	atlas, err := render.LoadAtlasSync(s.srv.Global(), "s.tsj")
 	if err != nil {
 		t.Fatal(err)
 	}

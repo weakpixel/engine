@@ -25,7 +25,6 @@ import (
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/sheetfile"
 	"github.com/weakpixel/engine/speech"
 	"github.com/weakpixel/engine/tiled"
 	"github.com/weakpixel/engine/tilemap"
@@ -62,7 +61,6 @@ func bySuffix(t *testing.T) map[string]struct{ text, sub string } {
 		".prefab.json":   {`{"objects":[{"id":"a","components":{"Transform":{}}}]}`, ""},
 		".world.json":    {roomJSON, ""},
 		".fx.json":       {string(fx), ""},
-		".sheet.json":    {`{"image":"art/box.png","frameW":8,"frameH":8}`, "#0"},
 		".atlas.json":    {`{"frames":{"a":{"frame":{"x":0,"y":0,"w":8,"h":8}}},"meta":{"image":"art/box.png"}}`, "#a"},
 		".anim.json":     {`{"version":1,"sheet":"art/hero.aseprite.json"}`, "#run"},
 		".aseprite.json": {exportJSON, "#run"},
@@ -225,7 +223,6 @@ func TestSuffixConstants(t *testing.T) {
 		fxfile.Suffix:          fileformat.KindEffect,
 		prefab.Suffix:          fileformat.KindPrefab,
 		script.Suffix:          fileformat.KindScript,
-		sheetfile.Suffix:       fileformat.KindSheet,
 		speech.DialogueSuffix:  fileformat.KindDialogue,
 		speech.LanguageSuffix:  fileformat.KindLanguage,
 		speech.VoiceSuffix:     fileformat.KindVoice,

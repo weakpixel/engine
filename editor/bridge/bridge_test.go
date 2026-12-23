@@ -139,7 +139,7 @@ func TestReadyAndDocument(t *testing.T) {
 	}
 
 	fieldFiles := ready[0]["fieldFiles"].(map[string]any)
-	for field, suffix := range map[string]string{"sound": ".ogg", "music": ".ogg", "sprite": ".sheet.json", "clip": ".ase.json", "font": ".otf", "script": ".gs"} {
+	for field, suffix := range map[string]string{"sound": ".ogg", "music": ".ogg", "sprite": ".tsj", "clip": ".ase.json", "font": ".otf", "script": ".gs"} {
 		if !slices.Contains(fieldFiles[field].([]any), any(suffix)) {
 			t.Errorf("fieldFiles[%s] = %v, want %s in it", field, fieldFiles[field], suffix)
 		}
@@ -353,8 +353,9 @@ func TestKindOf(t *testing.T) {
 		"music/cave.ogg":       "sound",
 		"ui/a.ttf":             "font",
 		"hero/a.ase.json":      "clip",
-		"hero/a.sheet.json":    "sprite",
-		"tiles/t.tsj":          "",
+		"hero/a.atlas.json":    "sprite",
+		"tiles/t.tsj":          "sprite",
+		"tiles/t.sheet.json":   "",
 		"readme.md":            "",
 	} {
 		if got := kindOf(p); got != want {

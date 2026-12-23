@@ -51,7 +51,7 @@ type Kind string
 const (
 	KindUnknown  Kind = ""
 	KindTexture  Kind = "texture"  // *.png, *.jpg, *.jpeg
-	KindAtlas    Kind = "atlas"    // *.sheet.json (grid), *.atlas.json (TexturePacker)
+	KindAtlas    Kind = "atlas"    // *.atlas.json (TexturePacker)
 	KindClipSet  Kind = "clipset"  // *.anim.json, *.aseprite.json, *.ase.json
 	KindTileset  Kind = "tileset"  // *.tsj, *.tsx
 	KindMap      Kind = "map"      // *.tmj, *.tmx (Tiled map, previewed by the editor only)
@@ -77,7 +77,7 @@ const (
 // or by explicit key.
 func KindOf(p string) Kind {
 	switch k := fileformat.KindOf(p); k {
-	case fileformat.KindSheet, fileformat.KindAtlas:
+	case fileformat.KindAtlas:
 		return KindAtlas
 	case fileformat.KindAnim, fileformat.KindAseprite:
 		return KindClipSet

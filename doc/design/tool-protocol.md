@@ -22,7 +22,7 @@ The only hints allowed describe the value: bounds, step, digits, unit, options, 
 | `groups` | `[{id, label, controls}]`: a semantic grouping, never a layout. |
 
 Problems are not controls: they cannot change and have no ID.
-The fx, anim and sheet tools put their findings here.
+The fx and anim tools put their findings here.
 
 ## Controls
 
@@ -66,7 +66,7 @@ The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the sa
 
 | Direction | Type | Fields | Meaning |
 | --- | --- | --- | --- |
-| tool → host | `ready` | `version`, `tool`, `path`, `document`, `capabilities`, `state` | First tick, and after every `open`. `tool` is `sheet`, `anim`, `fx`, or `view` for every previewed kind. `path` is `""` for an untitled document. `document` says the tool wants the file's text. The state already holds the accepted initial values. |
+| tool → host | `ready` | `version`, `tool`, `path`, `document`, `capabilities`, `state` | First tick, and after every `open`. `tool` is `anim`, `fx`, or `view` for every previewed kind. `path` is `""` for an untitled document. `document` says the tool wants the file's text. The state already holds the accepted initial values. |
 | tool → host | `state` | `state` | The state changed: a complete snapshot. |
 | tool → host | `result` | `id`, `status`, `value?`, `error?`, `code?` | The answer to one `invoke`. |
 | tool → host | `edit` | `text` | Replace the document with this text (document tools). |

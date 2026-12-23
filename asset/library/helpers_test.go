@@ -67,7 +67,7 @@ func fixture() fstest.MapFS {
 		"cave/notes.txt":                 f("todo"),
 		"trees/trees.tsj":                f(`{"image": "trees.png"}`),
 		"trees/trees.png":                f("png"),
-		"title/title.sheet.json":         f(`{"image": "missing.png"}`),
+		"title/title.tsj":                f(`{"image": "missing.png"}`),
 		"title/Logo Big.png":             f("png"),
 		"misc/readme.json":               f(`{"image": "../../outside.png"}`),
 		"_sources/hero.aseprite":         f("source"),

@@ -1,6 +1,6 @@
 # Editor tools
 
-Design of the `fx`, `anim` and `sheet` tools of `wpix-editor`.
+Design of the `fx` and `anim` tools of `wpix-editor`.
 The shell they run on is in [tool-shell.md](tool-shell.md).
 
 ## The fx tool
@@ -67,27 +67,3 @@ Everything but `tool.go` is plain Go without Ebiten.
   The shell ticks paused with no animation system, and the editor needs stepping and scrubbing, so the tool keeps its own time and asks `anim.Clip.FrameAt` (built from the resolved durations and loop mode) for the frame.
 - **New definitions.**
   `--sheet <export.json>` with a missing file starts from `animfile.Starter` as an unsaved document; Ctrl/Cmd+S creates the file.
-
-## The sheet tool
-
-`wpix-editor [--image <texture>] <file>.sheet.json` (`editor/sheetedit`) edits a [grid sheet](../guide/engine/asset-kinds.md#grid-sheet).
-Everything but `tool.go` is plain Go without Ebiten.
-
-- **One reader and writer.**
-  `sheetfile` (stdlib only) holds the format: `Decode` and `Validate` (the loader's checks, all problems at once), `Encode` (two-space indent, zero margin and spacing left out) and the layout (`File.Layout`, `Grid.Rect`, `Grid.At`).
-  The atlas loader in `render` expands its frames with the same `Layout`, so the tool shows the frames the game gets.
-- **The model is the file.**
-  A panel change is a function on `sheetfile.File`, then `Encode`, then one `Shell.Edit`, so undo, dirty state and the diff in VSCode work on the file as for any other document.
-  Values the format refuses (a frame size below 1, a negative margin or spacing, a fraction) are rejected by `Set` and nothing is written.
-  The pivot is kept by the encoder and not edited.
-  A document that does not parse is handled as in the anim tool: the last good sheet stays, edits fail with `ErrStale`.
-- **The texture is a sprite at the origin.**
-  It is loaded with `render.LoadSpriteSync` from the sheet's folder and the `image` value, with its top-left corner at world (0, 0), so a world point is an image pixel; `viewkit.Texture` keeps it from being culled.
-  A missing or changed image is a Problems finding and a hot reload, not a failure.
-  The grid is a window-space overlay drawn by `viewkit.Frames`, as the atlas previewer draws its frames: index labels, hover, click selection and the Frames list, with the leftovers dimmed and, below 4 window pixels per cell, only the border of the grid.
-  The list follows the grid after every edit and keeps a selection whose index still exists.
-  Above `sheetedit.MaxListed` (4096) frames the list stays empty and only the cells on screen are outlined, so a frame width of 1 typed on a big image does not send a list of thousands of entries to the panel.
-- **New sheets.**
-  `--image` with a file that does not exist starts an unsaved document (`sheetedit.NewSheet`, `sheetfile.Starter`).
-  In VSCode the extension writes the starter text itself.
-- **Not built:** pivot editing, frame names, trimming empty cells.

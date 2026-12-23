@@ -4,7 +4,7 @@
 //
 //	wpix schema [-o dir] [god inputs...]
 //
-// The fixed kinds (anim, sheet, atlas, bindings, library, weakpixel) are
+// The fixed kinds (anim, atlas, bindings, library, weakpixel) are
 // described by the tool. The prefab and world schemas come from the project's
 // GOD files: the inputs are files, directories or "..." patterns as for
 // `wpix doc`, by default god.specs of .weakpixel.json, else "./...".

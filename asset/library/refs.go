@@ -29,7 +29,7 @@ type ref struct {
 
 // relRefKeys are the JSON object keys whose string values name files
 // relative to the file they are in: Tiled maps, tilesets and worlds
-// ("source", "image", "fileName"), grid sheets, TexturePacker and Aseprite
+// ("source", "image", "fileName"), TexturePacker and Aseprite
 // exports ("image", under "meta" for the last two) and animation definitions
 // ("sheet"). These are exactly the dependencies the engine's loaders
 // declare, so one generic walk covers every format.

@@ -312,14 +312,13 @@ go tool wpix-editor assets/player/player.atlas.json
 go tool wpix-editor assets/global/fonts/ui.ttf
 go tool wpix-editor assets/player/player.anim.json
 go tool wpix-editor --sheet assets/player/player.aseprite.json assets/player/new.anim.json
-go tool wpix-editor assets/gfx/tiles.sheet.json
-go tool wpix-editor --image assets/gfx/tiles.png assets/gfx/new.sheet.json
+go tool wpix-editor assets/gfx/tiles.tsj
 go tool wpix-editor assets/global/fx/sparks.fx.json
 go tool wpix-editor assets/talk/kip.voice.json
 go tool wpix-editor help
 ```
 
-`--sheet <export>` is only for a new `.anim.json` and `--image <texture>` only for a new `.sheet.json`; on any other file they are a usage error. `go tool wpix-editor --help` lists the kinds. Usage errors (no file, two files, a file of no kind, a flag for the wrong kind) exit with 2, other failures with 1.
+`--sheet <export>` is only for a new `.anim.json`; on any other file it is a usage error. `go tool wpix-editor --help` lists the kinds. Usage errors (no file, two files, a file of no kind, a flag for the wrong kind) exit with 2, other failures with 1.
 
 A project made by `wpix new` has the tool. For an existing project, add it once:
 
@@ -329,7 +328,6 @@ go get -tool github.com/weakpixel/engine/tools/wpix-editor
 
 | File | Opens | Shows |
 | --- | --- | --- |
-| `*.sheet.json` | [Editor](#the-sheet-tool) | The [grid sheet](asset-kinds.md#grid-sheet) over its texture: edit the frame size, margin and spacing, see the frame count and the index of the frame under the mouse |
 | `*.anim.json` | [Editor](#the-anim-tool) | The [animation definition](animation.md#animation-definition-animjson) on its sheet: play a clip, draw and edit the pivot, body and hit and hurt boxes, and edit the rest of the format in the panel |
 | `*.fx.json` | [Editor](#the-fx-tool) | A [particle effect](particles.md#authoring) with presets, image and shader pickers and the fields that matter |
 | `.png`, `.jpg`, `.jpeg` | [Preview](#previews) | The texture on a grid, with its size, the pixel under the mouse and the grid cell under the mouse |
@@ -341,9 +339,9 @@ go get -tool github.com/weakpixel/engine/tools/wpix-editor
 | `.wav`, `.ogg`, `.mp3` | Preview, with sound | A sound or music file as the engine loads it: its waveform with a playhead, Play or Pause (Enter), a position slider, Loop and Volume, and its format, length and size. Nothing plays until you press Play, and opening, switching to or reloading a file never starts it |
 | `*.voice.json`, `*.dialogue.json` | Preview, with sound | A [voice](speech.md#previewing-voices-and-dialogues) says a line you type in the panel, with the piano roll of its notes; a dialogue plays in a box line by line. Edit them in the Voice Editor |
 
-Suffixes match in any case. **Files named only `.json` or `.xml`.** The suffix is the preferred way and always wins: a file with a suffix of the table opens as that kind without being read. An imported file often keeps the generic name its tool gave it, so a file whose name ends in `.json` or `.xml` and matches no suffix above is read, and its content gives the kind: a Tiled map or tileset, an Aseprite export (its `meta.app` names Aseprite) a TexturePacker atlas or a Starling/ShoeBox `TextureAtlas` XML opens in the atlas preview, and a Tiled map or tileset in XML (TMX or TSX content) opens like one in JSON. A file of no known format is refused like any unknown name. No other suffix is read: an unknown suffix such as `.dat`, a name without extension and the well-defined suffixes (`.tmj`, `.tsx`, `.png`, ...) are decided by the name. The engine's own formats (`*.sheet.json`, `*.anim.json`, `*.fx.json`, `*.prefab.json`, `*.world.json`, `*.voice.json`, `*.dialogue.json`) and `.kage` need their suffix. Rename an imported file to its suffix to keep it out of this check; the [asset library](asset-library.md) never reads content, so a plain `.json` is not grouped or preloaded by its package.
+Suffixes match in any case. **Files named only `.json` or `.xml`.** The suffix is the preferred way and always wins: a file with a suffix of the table opens as that kind without being read. An imported file often keeps the generic name its tool gave it, so a file whose name ends in `.json` or `.xml` and matches no suffix above is read, and its content gives the kind: a Tiled map or tileset, an Aseprite export (its `meta.app` names Aseprite) a TexturePacker atlas or a Starling/ShoeBox `TextureAtlas` XML opens in the atlas preview, and a Tiled map or tileset in XML (TMX or TSX content) opens like one in JSON. A file of no known format is refused like any unknown name. No other suffix is read: an unknown suffix such as `.dat`, a name without extension and the well-defined suffixes (`.tmj`, `.tsx`, `.png`, ...) are decided by the name. The engine's own formats (`*.anim.json`, `*.fx.json`, `*.prefab.json`, `*.world.json`, `*.voice.json`, `*.dialogue.json`) and `.kage` need their suffix. Rename an imported file to its suffix to keep it out of this check; the [asset library](asset-library.md) never reads content, so a plain `.json` is not grouped or preloaded by its package.
 
-**New files.** A file of an edited kind that does not exist yet opens as an unsaved document, and Ctrl/Cmd+S creates it: a `.fx.json` starts from the default effect (its built-in sprite is copied next to it as `<name>.png` on the first save), a `.sheet.json` needs `--image <texture>` and a `.anim.json` needs `--sheet <export>`. Without the flag a missing sheet or definition is an error that names the flag, for example `new.sheet.json does not exist: give --image <texture> to start a new sheet`. A missing file of any other kind is an error.
+**New files.** A file of an edited kind that does not exist yet opens as an unsaved document, and Ctrl/Cmd+S creates it: a `.fx.json` starts from the default effect (its built-in sprite is copied next to it as `<name>.png` on the first save), and a `.anim.json` needs `--sheet <export>`. Without the flag a missing definition is an error that names it. A missing file of any other kind is an error.
 
 **Sound.** Only a window that opens an audio file, a voice or a dialogue starts the sound. The audio preview plays through its own player, not through the mixer, so bus volumes do not apply; Volume in the panel only changes the preview. Without an audio device it still opens and keeps time, silently.
 
@@ -366,7 +364,7 @@ The panels lie over the viewport, which fills the window: the left one holds the
 
 The preview (the `view` tool) shows every kind that is not edited, with the engine's own loaders, so it needs no game code and works while the game does not compile.
 
-- **Atlas.** A `*.atlas.json` (a `*.sheet.json` opens in [its editor](#the-sheet-tool)): the texture with every frame outlined, labelled with its index and name (the Labels dropdown on the left picks index, name, both or none; small frames are labelled only when hovered). The left Frames list picks a frame like a click on it does (a click on the selected entry clears the selection). The panel describes the frame under the mouse: its rect in the texture, untrimmed size, trim offset and pivot. A click selects a frame and keeps it described; a click on nothing clears it. Where frames overlap, the smaller one is picked.
+- **Atlas.** A `*.atlas.json` or a tileset: the texture with every frame outlined, labelled with its index and name (the Labels dropdown on the left picks index, name, both or none; small frames are labelled only when hovered). The left Frames list picks a frame like a click on it does (a click on the selected entry clears the selection). The panel describes the frame under the mouse: its rect in the texture, untrimmed size, trim offset and pivot. A click selects a frame and keeps it described; a click on nothing clears it. Where frames overlap, the smaller one is picked.
 - **Map.** The map as the world it [converts to](tiled.md#previewing-a-tiled-map). The left panel holds the layer toggles, the Names switch and what the conversion left out; the Object section on the right describes the selected object, else the one under the mouse.
 - **Font.** Sample text at the sizes the project uses: the view scans the `*.world.json` and `*.prefab.json` files of the asset root for `fonts/ui.ttf#16` style keys of the opened font (at most 300 files), or shows 12, 16, 24 and 32 px when there are none. The panel changes the sample text and adds one more size to compare, and lists each size's line height. The text is drawn with the face a `gfx.Label` uses, in black or white to suit the background.
 
@@ -400,10 +398,6 @@ The left panel has Emitters (the list of emitters with a Mute and a Solo checkbo
 | `X` | Flip H preview |
 
 The left panel has Playback (the clip list, play, frame, flip, tool), the Boxes list and View; the right panel has File (default clip, pivot, body), Clip (loop, fps, speed, own pivot, the duration of the shown frame), Box (the selected box's kind, id, frame range and rect, Copy to this frame, Extend to this frame, Delete; shown only with a box selected) and Problems: the errors and warnings of `wpix anim validate` (its info notes need no change and are left out). A box needs a pivot, so the first box tool use without one asks for it. A document that does not parse (an edit in a text editor, say) stays on screen dimmed and is never overwritten.
-
-### The sheet tool
-
-`go tool wpix-editor <file>.sheet.json` draws the grid of a [grid sheet](asset-kinds.md#grid-sheet) over its texture: every frame is outlined and labelled with its index, the pixels no frame covers (right of and below the grid) are dimmed, and the frame under the mouse is highlighted. A click selects a frame and keeps it described; a click on nothing clears it. The left panel has Frames (the Labels dropdown, where every mode but None shows the index since grid frames have no names, and the frame list, which selects a frame like a click does; a click on the selected entry clears the selection), Grid (image size, columns × rows, frame count, the unused pixels, and the index and rectangle of the selected frame, else the one under the mouse) and View; the right panel has Sheet (the image and number fields for frame width, frame height, margin and spacing) and Problems (a missing image, or a frame that does not fit the image). A grid of more than 4096 frames is not listed, and its frames are not labelled. Selecting and the label mode do not change the file. Each change of a Sheet field writes the whole file in the canonical form and is one undo step; a selected frame that the change removes is no longer selected. To start a sheet from a texture, give a file that does not exist and the image: `wpix-editor --image tiles.png tiles.sheet.json` starts with 16 pixel cells (smaller if the image is smaller); Ctrl/Cmd+S creates the file. The pivot of an existing sheet is kept but not edited here.
 
 ## Events
 

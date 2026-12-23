@@ -47,8 +47,8 @@ type clipSetSpec struct {
 }
 
 func (l *clipSetLoader) Decode(ctx *asset.DecodeContext, data []byte) (clipSetSpec, error) {
-	// The suffix routes the key, as ".sheet.json" routes an atlas key to the
-	// grid sheet loader.
+	// The suffix routes the key, as ".tsj" routes an atlas key to the
+	// tileset decoder.
 	if fileformat.HasSuffix(ctx.Key.Path, animfile.Suffix) {
 		def, err := decodeAnimDef(ctx, data)
 		return clipSetSpec{def: def}, err

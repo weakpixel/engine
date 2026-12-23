@@ -24,17 +24,16 @@ func TestAtlasMatchesAtlasfile(t *testing.T) {
 		</TextureAtlas>`
 	)
 	files := fstest.MapFS{
-		"a/packer.json":     textFile(packer),
-		"a/plain.json":      textFile(packer), // a generic name is TexturePacker
-		"a/sheet.xml":       textFile(xml),
-		"a/sheet.png":       pngFile(t, 32, 16, opaque),
-		"a/grid.sheet.json": textFile(`{"image":"t.png","frameW":8,"frameH":8,"margin":1,"spacing":2,"pivot":{"x":0.25,"y":1}}`),
-		"a/tiles.tsj":       textFile(`{"image":"t.png","tilewidth":8,"tileheight":8,"columns":3,"tilecount":5,"margin":1,"spacing":2}`),
-		"a/t.png":           pngFile(t, 32, 20, opaque),
+		"a/packer.json": textFile(packer),
+		"a/plain.json":  textFile(packer), // a generic name is TexturePacker
+		"a/sheet.xml":   textFile(xml),
+		"a/sheet.png":   pngFile(t, 32, 16, opaque),
+		"a/tiles.tsj":   textFile(`{"image":"t.png","tilewidth":8,"tileheight":8,"columns":3,"tilecount":5,"margin":1,"spacing":2}`),
+		"a/t.png":       pngFile(t, 32, 20, opaque),
 	}
 	e := newAssetEnv(t, files, 0)
 	sc := e.srv.NewScope("s")
-	for _, key := range []string{"a/packer.json", "a/plain.json", "a/sheet.xml", "a/grid.sheet.json", "a/tiles.tsj"} {
+	for _, key := range []string{"a/packer.json", "a/plain.json", "a/sheet.xml", "a/tiles.tsj"} {
 		t.Run(key, func(t *testing.T) {
 			ah := LoadAtlas(sc, key)
 			e.settle(sc)

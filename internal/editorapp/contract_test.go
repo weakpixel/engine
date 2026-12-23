@@ -53,7 +53,6 @@ func samples(t *testing.T) map[filekind.Kind]sample {
 	font := lib(nil)
 	font["fonts/ui.ttf"] = &fstest.MapFile{Data: goregular.TTF}
 	return map[filekind.Kind]sample{
-		filekind.Sheet:    {"global/hero/hero.sheet.json", lib(map[string]string{"global/hero/hero.sheet.json": `{"image":"hero.png","frameW":4,"frameH":4}`})},
 		filekind.Anim:     {"global/hero/hero.anim.json", lib(nil)},
 		filekind.Fx:       {fxKey, fx},
 		filekind.Texture:  {"global/hero/hero.png", lib(nil)},

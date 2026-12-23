@@ -44,7 +44,7 @@ func TestKindsCoverFilekind(t *testing.T) {
 
 func TestKindOf(t *testing.T) {
 	for name, tool := range map[string]string{
-		"a.png": "view", "a.sheet.json": "sheet", "a.anim.json": "anim", "a.fx.json": "fx",
+		"a.png": "view", "a.anim.json": "anim", "a.fx.json": "fx",
 		"a.aseprite.json": "view", "a.voice.json": "view", "a.TMJ": "view",
 	} {
 		if k, err := KindOf(name); err != nil || k.Tool != tool {
@@ -62,7 +62,6 @@ func TestKindOf(t *testing.T) {
 
 func TestMissingError(t *testing.T) {
 	tests := []struct{ file, want string }{
-		{"art/tiles.sheet.json", "tiles.sheet.json does not exist: give --image <texture> to start a new sheet"},
 		{"hero.anim.json", "hero.anim.json does not exist: give --sheet <export> to start a new definition"},
 		{"a.png", "a.png does not exist"},
 	}
@@ -77,8 +76,7 @@ func TestMissingError(t *testing.T) {
 // TestTable is the table the VSCode extension's file lists (toolTarget.ts,
 // openers.ts) are compared with by hand: a change here is a change there.
 func TestTable(t *testing.T) {
-	const want = `.sheet.json edit
-.anim.json edit
+	const want = `.anim.json edit
 .fx.json edit
 .prefab.json edit stage
 .world.json edit stage

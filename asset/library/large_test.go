@@ -117,16 +117,16 @@ const (
 func largeLibrary() fstest.MapFS {
 	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
 	m := fstest.MapFS{
-		"global/lib/ai/ai.gs":        f("fn think() {}\n"),
-		"global/ui/panel.sheet.json": f(`{"image": "panel.png", "frameWidth": 8, "frameHeight": 8}`),
-		"global/ui/panel.png":        f("png"),
-		"forest/cave.world.json":     f(`{"objects": [{"components": {"Sprite": {"Sprite": "big/f0/t0.png"}}}]}`),
-		"big/.assetignore":           f("*.psd\n"),
-		"big/f0/source.psd":          f("psd"),
-		"big/f0/notes.txt":           f("not a texture"),
-		"big/readme.json":            f(`{"note": "big"}`),
-		"_sources/big.zip":           f("zip"),
-		"library.json":               f(`{}`),
+		"global/lib/ai/ai.gs":    f("fn think() {}\n"),
+		"global/ui/panel.tsj":    f(`{"image": "panel.png", "frameWidth": 8, "frameHeight": 8}`),
+		"global/ui/panel.png":    f("png"),
+		"forest/cave.world.json": f(`{"objects": [{"components": {"Sprite": {"Sprite": "big/f0/t0.png"}}}]}`),
+		"big/.assetignore":       f("*.psd\n"),
+		"big/f0/source.psd":      f("psd"),
+		"big/f0/notes.txt":       f("not a texture"),
+		"big/readme.json":        f(`{"note": "big"}`),
+		"_sources/big.zip":       f("zip"),
+		"library.json":           f(`{}`),
 	}
 	for i := range largePNGs {
 		folder := i % largeFolders

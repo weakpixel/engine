@@ -42,7 +42,6 @@ A package loads without a list of files because the file name says the kind. Suf
 | Suffix | Kind | Loaded as |
 | --- | --- | --- |
 | `*.png`, `*.jpg`, `*.jpeg` | texture | `render.Texture` (usually a dependency of an atlas or map) |
-| `*.sheet.json` | atlas | grid sheet |
 | `*.atlas.json` | atlas | TexturePacker JSON |
 | `*.aseprite.json`, `*.ase.json`, `*.anim.json` | clip set | Aseprite export, animation definition |
 | `*.tsj`, `*.tsx` | tileset | [Tiled tileset](tiled.md) |

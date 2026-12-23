@@ -11,8 +11,7 @@ import (
 
 func TestKindOf(t *testing.T) {
 	tests := map[string]Kind{
-		"a/hero.sheet.json":      KindSheet,
-		"a/hero.Sheet.JSON":      KindSheet,
+		"a/hero.sheet.json":      KindUnknown,
 		"a/hero.ANIM.json":       KindAnim,
 		"a/forest.world.json":    KindWorld,
 		"a/forest.world":         KindUnknown,
@@ -26,7 +25,7 @@ func TestKindOf(t *testing.T) {
 		"a/map.tmx":              KindMap,
 		"json":                   KindUnknown,
 		"":                       KindUnknown,
-		"a/hero.sheet.json#idle": KindUnknown,
+		"a/hero.atlas.json#idle": KindUnknown,
 	}
 	for name, want := range tests {
 		if got := KindOf(name); got != want {
@@ -83,16 +82,16 @@ func TestFieldTable(t *testing.T) {
 
 func TestKindOfFile(t *testing.T) {
 	fsys := fstest.MapFS{
-		"map.json":     {Data: []byte(`{"type":"map"}`)},
-		"tiles.XML":    {Data: []byte(`<tileset/>`)},
-		"w.json":       {Data: []byte(`{"type":"world"}`)},
-		"hero.json":    {Data: []byte(`{"frames":[],"meta":{"app":"Aseprite"}}`)},
-		"ui.json":      {Data: []byte(`{"frames":{},"meta":{"image":"a.png"}}`)},
-		"sheet.xml":    {Data: []byte(`<TextureAtlas imagePath="a.png"/>`)},
-		"level.xml":    {Data: []byte(`<map/>`)},
-		"data.json":    {Data: []byte(`{"a":1}`)},
-		"x.sheet.json": {Data: []byte(`{"type":"map"}`)},
-		"notes.dat":    {Data: []byte(`{"type":"map"}`)},
+		"map.json":    {Data: []byte(`{"type":"map"}`)},
+		"tiles.XML":   {Data: []byte(`<tileset/>`)},
+		"w.json":      {Data: []byte(`{"type":"world"}`)},
+		"hero.json":   {Data: []byte(`{"frames":[],"meta":{"app":"Aseprite"}}`)},
+		"ui.json":     {Data: []byte(`{"frames":{},"meta":{"image":"a.png"}}`)},
+		"sheet.xml":   {Data: []byte(`<TextureAtlas imagePath="a.png"/>`)},
+		"level.xml":   {Data: []byte(`<map/>`)},
+		"data.json":   {Data: []byte(`{"a":1}`)},
+		"x.anim.json": {Data: []byte(`{"type":"map"}`)},
+		"notes.dat":   {Data: []byte(`{"type":"map"}`)},
 	}
 	tests := []struct {
 		name string
@@ -104,12 +103,13 @@ func TestKindOfFile(t *testing.T) {
 		{"w.json", KindUnknown, ErrTiledWorld},
 		{"forest.world", KindUnknown, ErrTiledWorld},
 		{"one.level.json", KindUnknown, ErrLevelDocument},
+		{"tiles.sheet.json", KindUnknown, ErrGridSheet},
 		{"hero.json", KindAseprite, nil},
 		{"ui.json", KindAtlas, nil},
 		{"sheet.xml", KindAtlas, nil},
 		{"level.xml", KindMap, nil},
 		{"data.json", KindUnknown, nil},
-		{"x.sheet.json", KindSheet, nil}, // the name wins over the content
+		{"x.anim.json", KindAnim, nil}, // the name wins over the content
 		{"notes.dat", KindUnknown, nil},
 		{"missing.json", KindUnknown, fs.ErrNotExist},
 		{"missing.png", KindTexture, nil},

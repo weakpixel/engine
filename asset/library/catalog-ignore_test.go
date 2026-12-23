@@ -57,7 +57,7 @@ func TestScanIgnoreFindings(t *testing.T) {
 		".assetignore":        {Data: []byte("*.psd\nbad[\nlibrary.json\n")},
 		"library.json":        {Data: []byte(`{"entries": {"global": ["global/art.psd"]}}`)},
 		"global/art.psd":      {},
-		"global/x.sheet.json": {Data: []byte(`{"image": "art.psd"}`)},
+		"global/x.tsj":        {Data: []byte(`{"image": "art.psd"}`)},
 		"forest/.assetignore": {Data: []byte("[z\n")},
 	}
 	_, findings, err := Scan(fsys)
@@ -73,7 +73,7 @@ func TestScanIgnoreFindings(t *testing.T) {
 		`forest/.assetignore: error: line 1: bad pattern "[z"`,
 		`library.json: error: ignored by .assetignore:3: the library reads this file itself, it cannot be ignored`,
 		`library.json: error: entry "global/art.psd": the file is ignored by .assetignore:1`,
-		`global/x.sheet.json: error: reference "art.psd": global/art.psd is ignored by .assetignore:1`,
+		`global/x.tsj: error: reference "art.psd": global/art.psd is ignored by .assetignore:1`,
 	} {
 		if !slices.Contains(got, want) {
 			t.Errorf("missing finding %q in:\n%s", want, strings.Join(got, "\n"))

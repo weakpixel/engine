@@ -19,7 +19,6 @@ const (
 	KindPrefab   Kind = "prefab"   // a GOD prefab document
 	KindWorld    Kind = "world"    // a native world
 	KindEffect   Kind = "effect"   // a particle effect
-	KindSheet    Kind = "sheet"    // a grid sprite sheet
 	KindAtlas    Kind = "atlas"    // a texture atlas with named frames
 	KindAnim     Kind = "anim"     // an animation definition
 	KindAseprite Kind = "aseprite" // an Aseprite export
@@ -48,7 +47,6 @@ var kinds = []struct {
 	{KindPrefab, []string{".prefab.json"}},
 	{KindWorld, []string{".world.json"}},
 	{KindEffect, []string{".fx.json"}},
-	{KindSheet, []string{".sheet.json"}},
 	{KindAtlas, []string{".atlas.json"}},
 	{KindAnim, []string{".anim.json"}},
 	{KindAseprite, []string{".aseprite.json", ".ase.json"}},
@@ -113,16 +111,25 @@ const LevelSuffix = ".level.json"
 // ErrLevelDocument is the error of [KindOfFile] for a level document.
 var ErrLevelDocument = errors.New("a level document, which the engine does not read: a level is a room of a world (*.world.json)")
 
+// SheetSuffix is the name suffix of a grid sheet, a file of no kind.
+const SheetSuffix = ".sheet.json"
+
+// ErrGridSheet is the error of [KindOfFile] for a grid sheet.
+var ErrGridSheet = errors.New("a grid sheet, which the engine does not read: use a Tiled tileset (*.tsj, *.tsx)")
+
 // KindOfFile returns the kind of the file name in fsys. The name decides,
 // without opening the file, unless it has no kind and is a plain *.json or
 // *.xml ([Sniffs]): then the content is read, up to [MaxSize], and a Tiled
 // map or tileset, an Aseprite export or a TexturePacker or
 // TextureAtlas XML atlas gives its kind. It returns [KindUnknown] and no
-// error for a file of no kind, [ErrTiledWorld] or [ErrLevelDocument]
-// (wrapped) for those two, and the read error of a file that cannot be read.
+// error for a file of no kind, [ErrTiledWorld], [ErrLevelDocument] or
+// [ErrGridSheet] (wrapped) for those three, and the read error of a file that cannot be read.
 func KindOfFile(fsys fs.FS, name string) (Kind, error) {
 	if HasSuffix(name, LevelSuffix) {
 		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrLevelDocument)
+	}
+	if HasSuffix(name, SheetSuffix) {
+		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrGridSheet)
 	}
 	if HasSuffix(name, TiledWorldSuffix) {
 		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrTiledWorld)

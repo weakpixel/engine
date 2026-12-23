@@ -170,7 +170,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name: "headless engine packages and tools do not import Ebiten",
 			pkgs: []string{
-				"xmath", "asset/library", "assetkind", "input", "gfx", "anim/animfile", "sheetfile", "tiled", "textureatlas", "atlasfile",
+				"xmath", "asset/library", "assetkind", "input", "gfx", "anim/animfile", "tiled", "textureatlas", "atlasfile",
 				"particles/fxfile", "tween", "collision", "physics", "script/decl", "internal/gamemark",
 				// The command-line tools run without a display. Their tests may
 				// still use render; listDeps ignores test imports.
@@ -198,7 +198,7 @@ func TestPackageDependencyRules(t *testing.T) {
 			pkgs: []string{"atlasfile"},
 			allowed: func(dep string) bool {
 				switch dep {
-				case root + "fileformat", root + "sheetfile", root + "textureatlas", root + "tiled":
+				case root + "fileformat", root + "textureatlas", root + "tiled":
 					return true
 				}
 				return false
@@ -422,7 +422,7 @@ func TestToolShellDependencies(t *testing.T) {
 	isCobra := func(dep string) bool {
 		return strings.HasPrefix(dep, cobra) || strings.HasPrefix(dep, "github.com/spf13/pflag")
 	}
-	for _, pkg := range []string{"editor/toolshell", "editor/viewer", "editor/animedit", "editor/fxedit", "editor/sheetedit"} {
+	for _, pkg := range []string{"editor/toolshell", "editor/viewer", "editor/animedit", "editor/fxedit"} {
 		check(pkg, listDeps(t, root+pkg), isDebugUI)
 	}
 	// A tool links neither the level editor nor its bridge: what they share

@@ -14,7 +14,6 @@ import (
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/particles/fxfile"
-	"github.com/weakpixel/engine/sheetfile"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -174,7 +173,7 @@ type writeAssetArgs struct {
 }
 
 // writableKinds names what write_asset_document accepts.
-const writableKinds = "*.prefab.json, *.world.json, *.sheet.json, *.anim.json and *.fx.json"
+const writableKinds = "*.prefab.json, *.world.json, *.anim.json and *.fx.json"
 
 // checkAssetText decodes and validates text as the asset file key, by its
 // suffix; it returns what is wrong, one problem per line.
@@ -190,9 +189,6 @@ func (t *tools) checkAssetText(key string, text []byte) error {
 			return errors.New(strings.Join(problems, "\n"))
 		}
 		return nil
-	case fileformat.KindSheet:
-		_, err := sheetfile.Decode(text)
-		return err
 	case fileformat.KindAnim:
 		def, err := animfile.Decode(text)
 		if err != nil {

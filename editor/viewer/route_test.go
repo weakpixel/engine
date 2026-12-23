@@ -110,8 +110,8 @@ func TestRoutePreviews(t *testing.T) {
 		t.Errorf("sprites after switching back = %d, want 1: the export's and the map's entities are gone", n)
 	}
 
-	if errs := s.open("tiles.sheet.json"); len(errs) == 0 || !strings.Contains(errs[0], "sheet editor") {
-		t.Errorf("a sheet in the preview: errors %v, want it sent to its editor", errs)
+	if errs := s.open("spark.fx.json"); len(errs) == 0 || !strings.Contains(errs[0], "fx editor") {
+		t.Errorf("an effect in the preview: errors %v, want it sent to its editor", errs)
 	}
 }
 

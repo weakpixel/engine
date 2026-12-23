@@ -33,7 +33,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [editor-extension.md](editor-extension.md) | How the VSCode extension hosts the editor and the tools | Built |
 | [tool-shell.md](tool-shell.md) | The `wpix-editor` shell: kind table, tool contract, panels, documents, the page adapter | Built |
 | [tool-protocol.md](tool-protocol.md) | The tool protocol: semantic controls, collections, capabilities, set and invoke, initial values, evolution rules, the debug panel's layout | Built |
-| [editor-tools.md](editor-tools.md) | The `fx`, `anim` and `sheet` tools | Built |
+| [editor-tools.md](editor-tools.md) | The `fx` and `anim` tools | Built |
 | [goscript.md](goscript.md) | The goscript language: compiler, VM, value layout, host bindings, allocation rules | Built; tooling not yet |
 | [goscript-types.md](goscript-types.md) | The goscript type checker: static types, typed host members and hooks, type assertions; dict keys as fields and `maybe` | Built; type switches, typed imports not yet |
 | [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields, the engine API (input, sound, camera, prefab, math, tween, exported Go functions) built |

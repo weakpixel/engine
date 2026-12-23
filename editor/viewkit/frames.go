@@ -7,7 +7,7 @@ import (
 	"github.com/weakpixel/engine/render"
 )
 
-// Frame is one frame of an atlas or a sheet as a tool shows it.
+// Frame is one frame of an atlas as a tool shows it.
 type Frame struct {
 	// Index is the position in the atlas's file order.
 	Index int
@@ -78,7 +78,7 @@ const (
 var LabelModeNames = []string{"Index and name", "Index", "Name", "None"}
 
 // Text is the label of f: its index, its name, or both (the name only once
-// when it is the index, as in a grid sheet).
+// when it is the index, as in a tileset).
 func (m LabelMode) Text(f Frame) string {
 	idx := fmt.Sprint(f.Index)
 	switch m {

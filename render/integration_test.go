@@ -14,19 +14,19 @@ import (
 // sprite, with real workers, loaded through one scope.
 func TestLevelLoadWithWorkers(t *testing.T) {
 	files := fstest.MapFS{
-		"gfx/hero.json":     textFile(tpArray),
-		"gfx/hero.png":      pngFile(t, 32, 16, opaque),
-		"gfx/fx.sheet.json": textFile(`{"image":"fx.png","frameW":4,"frameH":4}`),
-		"gfx/fx.png":        pngFile(t, 16, 16, opaque),
-		"ui/cursor.png":     pngFile(t, 8, 8, opaque),
-		"fonts/ui.ttf":      {Data: goregular.TTF},
-		"fx/tint.kage":      textFile(kageOK),
+		"gfx/hero.json": textFile(tpArray),
+		"gfx/hero.png":  pngFile(t, 32, 16, opaque),
+		"gfx/fx.tsj":    textFile(`{"image":"fx.png","tilewidth":4,"tileheight":4,"columns":4,"tilecount":16}`),
+		"gfx/fx.png":    pngFile(t, 16, 16, opaque),
+		"ui/cursor.png": pngFile(t, 8, 8, opaque),
+		"fonts/ui.ttf":  {Data: goregular.TTF},
+		"fx/tint.kage":  textFile(kageOK),
 	}
 	e := newAssetEnv(t, files, 4)
 	level := e.srv.NewScope("level")
 	hero := LoadAtlas(level, "gfx/hero.json")
 	idle := LoadSprite(level, "gfx/hero.json#a_first")
-	fx := LoadSprite(level, "gfx/fx.sheet.json#15")
+	fx := LoadSprite(level, "gfx/fx.tsj#15")
 	cursor := LoadSprite(level, "ui/cursor.png")
 	f12 := LoadFont(level, "fonts/ui.ttf#12")
 	f20 := LoadFont(level, "fonts/ui.ttf#20")
@@ -74,12 +74,12 @@ func TestLevelLoadWithWorkers(t *testing.T) {
 
 func TestProgressCountsTextureAtlasAndFrames(t *testing.T) {
 	e := newAssetEnv(t, fstest.MapFS{
-		"s.sheet.json": textFile(`{"image":"t.png","frameW":4,"frameH":4}`),
-		"t.png":        pngFile(t, 8, 4, opaque),
+		"s.tsj": textFile(`{"image":"t.png","tilewidth":4,"tileheight":4,"columns":2,"tilecount":2}`),
+		"t.png": pngFile(t, 8, 4, opaque),
 	}, 0)
 	sc := e.srv.NewScope("s")
-	LoadSprite(sc, "s.sheet.json#0")
-	LoadSprite(sc, "s.sheet.json#1")
+	LoadSprite(sc, "s.tsj#0")
+	LoadSprite(sc, "s.tsj#1")
 	if ready, total := sc.Progress(); ready != 0 || total != 3 {
 		t.Fatalf("before: %d/%d, want 0/3 (2 reserved frames + their atlas)", ready, total)
 	}
@@ -92,10 +92,10 @@ func TestProgressCountsTextureAtlasAndFrames(t *testing.T) {
 
 func TestLoadSyncAtlasWithWorkers(t *testing.T) {
 	e := newAssetEnv(t, fstest.MapFS{
-		"s.sheet.json": textFile(`{"image":"t.png","frameW":4,"frameH":4}`),
-		"t.png":        pngFile(t, 8, 8, opaque),
+		"s.tsj": textFile(`{"image":"t.png","tilewidth":4,"tileheight":4,"columns":2,"tilecount":4}`),
+		"t.png": pngFile(t, 8, 8, opaque),
 	}, 3)
-	h, err := LoadAtlasSync(e.srv.Global(), "s.sheet.json")
+	h, err := LoadAtlasSync(e.srv.Global(), "s.tsj")
 	if err != nil {
 		t.Fatal(err)
 	}

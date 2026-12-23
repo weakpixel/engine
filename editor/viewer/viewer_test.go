@@ -140,7 +140,7 @@ func TestViewerCheck(t *testing.T) {
 		t.Errorf("Check(data.json) = %v", err)
 	}
 	// An edited kind opens in its editor, never in the preview.
-	for _, key := range []string{"tiles.sheet.json", "hero.anim.json", "spark.fx.json"} {
+	for _, key := range []string{"hero.anim.json", "spark.fx.json"} {
 		if err := v.Check(fsys, key); err == nil || !strings.Contains(err.Error(), "editor, not in the preview") {
 			t.Errorf("Check(%q) = %v, want it refused", key, err)
 		}
