@@ -89,7 +89,6 @@ func TestTable(t *testing.T) {
 .kage preview
 .tmj preview
 .tsj .tsx preview
-.world preview
 .aseprite.json .ase.json preview
 .voice.json preview sound
 .dialogue.json preview sound

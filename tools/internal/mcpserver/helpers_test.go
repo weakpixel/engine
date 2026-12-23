@@ -111,8 +111,12 @@ func mustContain(t *testing.T, got, want string) {
 	}
 }
 
-// levelA is the asset key of the fixture level the edit tests change.
-const levelA = "a/a.level.json"
+// worldA is the asset key of the fixture world whose room "start" the edit
+// tests change, and roomA that room as a document path.
+const (
+	worldA = "a/a.world.json"
+	roomA  = worldA + "#start"
+)
 
 // readAsset returns the text of the asset key in the copied project dir.
 func readAsset(t *testing.T, dir, key string) string {

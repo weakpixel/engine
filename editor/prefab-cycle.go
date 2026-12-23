@@ -11,8 +11,8 @@ import (
 // the prefab p would make a prefab cycle: p is the prefab being edited
 // (Config.Path), or p is built from it, directly or through other prefabs
 // ([god.Prefab.DependsOn]). Saved, such a file would fail to load with
-// `prefab cycle`; the editor refuses it first. In a level it returns nil:
-// no prefab is built from a level. It never panics.
+// `prefab cycle`; the editor refuses it first. In a document it returns nil:
+// no prefab is built from a document. It never panics.
 func (s *Session) CheckNesting(p *god.Prefab) error {
 	if s.cfg.Stage == nil || p == nil {
 		return nil

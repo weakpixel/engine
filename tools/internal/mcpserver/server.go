@@ -1,6 +1,6 @@
 // Package mcpserver implements `wpix mcp`: an MCP server over stdio
 // that lets an AI agent read and edit a weakpixel game project (components, object
-// types, assets, levels and prefabs). The protocol layer is
+// types, assets, worlds and prefabs). The protocol layer is
 // tools/internal/mcp; this package holds the tools. Design and decisions:
 // doc/guide/tools.md#mcp.
 //
@@ -28,9 +28,9 @@ type Options struct {
 // instructions tell the model how the tools fit together.
 const instructions = "Tools for a weakpixel game project. Start with project_info. " +
 	"list_components and list_presets show the game's Game Object Definition (GOD); describe_component " +
-	"gives one component's schema. An object is the set of components it holds. list_documents lists levels (*.level.json) and prefabs " +
+	"gives one component's schema. An object is the set of components it holds. list_documents lists native worlds (*.world.json), whose rooms are the levels, and prefabs " +
 	"(*.prefab.json); read_document returns a document with its problems and a sha, get_object one object. " +
-	"Paths are asset keys, relative to the asset root (forest/forest.level.json). " +
+	"Paths are asset keys, relative to the asset root (forest/forest.world.json). " +
 	"A component's JSON leaves out every field that equals its default (the schema's default, else zero); " +
 	"a field that is not there has that value, and the edit tools leave such values out too. " +
 	"Edit tools (set_component, set_field, add_component, remove_component, set_override, revert_override, place_object, " +

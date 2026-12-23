@@ -60,7 +60,7 @@ func newFixture(t *testing.T) *fixture { return newFixtureFiles(t, fstest.MapFS{
 // newFixtureFiles is newFixture with files added to the game's FS (which
 // has box.png).
 func newFixtureFiles(t *testing.T, files fstest.MapFS) *fixture {
-	return newFixtureConfig(t, editor.Config{Path: "test.level.json"}, files)
+	return newFixtureConfig(t, editor.Config{Path: "test.prefab.json"}, files)
 }
 
 // newFixtureConfig is newFixtureFiles with the session's configuration.
@@ -119,7 +119,7 @@ func TestReadyAndDocument(t *testing.T) {
 	for _, c := range ready[0]["capabilities"].([]any) {
 		caps = append(caps, c.(string))
 	}
-	if want := []string{"level.map-layers", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.play", "world.layer-hidden", "world.rooms"}; !slices.Equal(caps, want) {
+	if want := []string{"screenshot.capture", "scripts.params", "scripts.toggle", "stage.play", "world.layer-hidden", "world.rooms"}; !slices.Equal(caps, want) {
 		t.Errorf("ready capabilities = %v, want %v", caps, want)
 	}
 	if !slices.IsSorted(Capabilities) {
@@ -170,9 +170,9 @@ func TestReadyAndDocument(t *testing.T) {
 	}
 }
 
-// TestOpenSwitchesFile: "open" after "document" replaces the level (new
+// TestOpenSwitchesFile: "open" after "document" replaces the document (new
 // path, new objects, Play stopped, selection cleared) and is answered like
-// a document; later documents apply to the new level.
+// a document; later documents apply to the new document.
 func TestOpenSwitchesFile(t *testing.T) {
 	f := newFixture(t)
 	f.recv(documentMsg(visual("a", 0, 0)))
@@ -181,7 +181,7 @@ func TestOpenSwitchesFile(t *testing.T) {
 	f.host.sent = nil
 
 	text := `{"objects":[` + visual("b", 10, 0) + `]}`
-	msg, _ := json.Marshal(map[string]string{"type": "open", "path": "b.level.json", "text": text})
+	msg, _ := json.Marshal(map[string]string{"type": "open", "path": "b.prefab.json", "text": text})
 	f.recv(string(msg))
 	if applied := f.host.take("applied"); len(applied) != 1 || applied[0]["error"] != "" {
 		t.Fatalf("applied = %v", applied)
@@ -199,8 +199,8 @@ func TestOpenSwitchesFile(t *testing.T) {
 	if sel := f.host.take("selection"); len(sel) != 1 || len(sel[0]["ids"].([]any)) != 0 {
 		t.Errorf("selection %v", sel)
 	}
-	if f.b.Playing() || f.b.Level().Path() != "b.level.json" {
-		t.Errorf("playing %v, path %q", f.b.Playing(), f.b.Level().Path())
+	if f.b.Playing() || f.b.Document().Path() != "b.prefab.json" {
+		t.Errorf("playing %v, path %q", f.b.Playing(), f.b.Document().Path())
 	}
 
 	f.recv(documentMsg(visual("b", 20, 0)))
@@ -210,7 +210,7 @@ func TestOpenSwitchesFile(t *testing.T) {
 	}
 	f.host.sent = nil
 
-	f.recv(`{"type":"open","path":"c.level.json","text":"{"}`)
+	f.recv(`{"type":"open","path":"c.prefab.json","text":"{"}`)
 	if applied := f.host.take("applied"); len(applied) != 1 || applied[0]["error"] == "" {
 		t.Errorf("a bad open was not reported: %v", applied)
 	}
@@ -436,7 +436,7 @@ func TestCameraMessages(t *testing.T) {
 	}
 	tick(40)
 	if cam := f.e.Camera(); cam.Pos != (gfx.Vec2{X: 40, Y: -20}) || cam.Zoom != 2 {
-		t.Fatalf("camera %v zoom %v; the opened level was framed over the restored view", cam.Pos, cam.Zoom)
+		t.Fatalf("camera %v zoom %v; the opened document was framed over the restored view", cam.Pos, cam.Zoom)
 	}
 	if got := f.host.take("camera"); len(got) != 0 {
 		t.Fatalf("the restored camera was sent back: %v", got)
@@ -482,7 +482,7 @@ func TestSettingsSnap(t *testing.T) {
 func TestSettingsGrid(t *testing.T) {
 	f := newFixture(t)
 	if f.b.Grid() != editor.DefaultGrid || f.b.GridShown() {
-		t.Fatalf("a level starts with grid %v shown %v", f.b.Grid(), f.b.GridShown())
+		t.Fatalf("a document starts with grid %v shown %v", f.b.Grid(), f.b.GridShown())
 	}
 	f.recv(`{"type":"settings","grid":4}`)
 	if f.b.Grid() != editor.SquareGrid(4) || f.b.GridShown() {
@@ -552,7 +552,7 @@ func TestSettingsScripts(t *testing.T) {
 }
 
 // TestSettingsKeepsParts: a settings message changes only the parts it has,
-// and the stage part is ignored by a level session.
+// and the stage part is ignored by a document session.
 func TestSettingsKeepsParts(t *testing.T) {
 	f := newFixture(t)
 	f.recv(`{"type":"settings","snap":"grid","grid":4}`)
@@ -561,11 +561,11 @@ func TestSettingsKeepsParts(t *testing.T) {
 		t.Errorf("snap %v grid %v after a settings message without them, want grid, 4", got, f.b.Grid())
 	}
 	if got := f.host.take("error"); len(got) != 0 {
-		t.Errorf("a level session reported %v for stage settings", got)
+		t.Errorf("a document session reported %v for stage settings", got)
 	}
 }
 
-// TestSettingsBackground: the background part replaces the level's
+// TestSettingsBackground: the background part replaces the document's
 // background in edit mode; Play shows the game's own, Stop the host's again,
 // and "" goes back to the game's own.
 func TestSettingsBackground(t *testing.T) {
@@ -654,7 +654,7 @@ func TestObjectsMessageHasParts(t *testing.T) {
 	f := newFixtureFiles(t, fstest.MapFS{"knight.prefab.json": {Data: []byte(`{"objects":[` + visual("knight", 0, 0) + `,` + kid + `]}`)}})
 	f.recv(documentMsg(`{"id":"k1","prefab":"knight.prefab.json"}`))
 	for range 60 {
-		if len(f.host.take("applied")) > 0 && len(f.b.Level().Objects()) > 0 {
+		if len(f.host.take("applied")) > 0 && len(f.b.Document().Objects()) > 0 {
 			break
 		}
 		f.recv(`{"type":"pause","paused":false}`)

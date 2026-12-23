@@ -36,7 +36,7 @@ const (
 
 var errGameGone = errors.New("the game has exited or the connection to it closed (game_status shows how; read_logs shows its output)")
 
-// objectInfo is one object of the level (bridge.ObjectInfo).
+// objectInfo is one object of the open document (bridge.ObjectInfo).
 type objectInfo struct {
 	ID     string `json:"id"`
 	Prefab string `json:"prefab,omitempty"`
@@ -49,16 +49,6 @@ type cameraState struct {
 	Zoom float64 `json:"zoom"`
 }
 
-// mapLayer is one tile or image layer of the Tiled map behind the level.
-type mapLayer struct {
-	Map    string `json:"map"`
-	Name   string `json:"name"`
-	Path   string `json:"path"`
-	Kind   string `json:"kind"`
-	Layer  int    `json:"layer"`
-	Hidden bool   `json:"hidden"`
-}
-
 // shotAnswer is the game's "screenshot" message.
 type shotAnswer struct {
 	ID     string `json:"id"`
@@ -69,10 +59,14 @@ type shotAnswer struct {
 	Error  string `json:"error"`
 }
 
-// viewportEvent is an "edit", "create" or "field" message: the developer
-// changed something in the game window, and the host is to write it to the
-// document (plan D6).
+// viewportEvent is a message that says the developer changed something in the
+// game window, and the host is to write it to the document (plan D6): "edit",
+// "create" or "field", and for a world also the messages of its rooms and
+// tiles.
 type viewportEvent struct {
+	// Raw is the whole message; [hostedit.Apply] writes a world's from it.
+	// The other fields are those of a prefab's edits.
+	Raw       []byte          `json:"-"`
 	Type      string          `json:"type"`
 	ID        string          `json:"id"`
 	Component string          `json:"component"`
@@ -105,7 +99,6 @@ type inMessage struct {
 	Zoom    float64      `json:"zoom"`
 	Objects []objectInfo `json:"objects"`
 	IDs     []string     `json:"ids"`
-	Layers  []mapLayer   `json:"layers"`
 }
 
 // client is the host's end of one game connection.
@@ -131,7 +124,6 @@ type client struct {
 	entitiesN int
 	camera    cameraState
 	cameraN   int
-	layers    []mapLayer
 	appliedN  int
 	applyErr  string // the error of the last "applied", "" when it applied
 	errN      int    // bridge "error" messages seen
@@ -220,11 +212,10 @@ func (c *client) handle(raw []byte) {
 	case "camera":
 		c.camera = cameraState{X: m.X, Y: m.Y, Zoom: m.Zoom}
 		c.cameraN++
-	case "mapLayers":
-		c.layers = m.Layers
-	case "edit", "create", "field":
+	case "edit", "create", "field", "roomMove", "roomCreate", "roomResize", "tiles", "tileLayerResize":
 		var ev viewportEvent
 		json.Unmarshal(raw, &ev)
+		ev.Raw = bytes.Clone(raw)
 		select {
 		case c.events <- ev:
 		default:
@@ -511,7 +502,6 @@ type state struct {
 	Objects   []objectInfo
 	Selection []string
 	Camera    cameraState
-	Layers    []mapLayer
 	ApplyErr  string
 	LastErr   string
 	Snap      string
@@ -526,7 +516,7 @@ func (c *client) state() state {
 	return state{
 		Ready: c.ready, Play: c.play, Paused: c.paused, Status: c.status, Path: c.path,
 		Objects: slices.Clone(c.objects), Selection: slices.Clone(c.selection),
-		Camera: c.camera, Layers: slices.Clone(c.layers),
+		Camera:   c.camera,
 		ApplyErr: c.applyErr, LastErr: c.lastErr, Snap: c.snap, Grid: c.grid, ShowGrid: c.showGrid, Colliders: c.colliders,
 	}
 }
@@ -582,7 +572,7 @@ func (c *client) setCamera(ctx context.Context, x, y, zoom float64) (cameraState
 	return c.camera, nil
 }
 
-// frame centers the camera on the level and returns the camera once the game
+// frame centers the camera on the document and returns the camera once the game
 // reported it (up to a second; the game reports a camera that stopped moving).
 func (c *client) frame(ctx context.Context) (cameraState, error) {
 	c.mu.Lock()

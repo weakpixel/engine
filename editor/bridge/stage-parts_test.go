@@ -9,7 +9,7 @@ import (
 
 // TestStagePartsAttachToRoot: in a prefab stage, an object created from a
 // class, a dropped file or a dropped prefab is attached to the prefab's
-// root (Parent), at its offset from the root; in a level it is not.
+// root (Parent), at its offset from the root; in a document it is not.
 func TestStagePartsAttachToRoot(t *testing.T) {
 	files := fstest.MapFS{"lamp.prefab.json": {Data: []byte(`{"objects":[{"id":"lamp","components":{"Transform":{},"Sprite":{"ID":"box.png"}}}]}`)}}
 	stage := newFixtureConfig(t, editor.Config{Path: "crate.prefab.json", Stage: &editor.Stage{}}, files)
@@ -54,6 +54,6 @@ func TestStagePartsAttachToRoot(t *testing.T) {
 		t.Fatalf("level create = %v", created)
 	}
 	if comps := created[0]["object"].(map[string]any)["components"].(map[string]any); comps["Parent"] != nil {
-		t.Errorf("a level object got a Parent: %v", comps)
+		t.Errorf("a document object got a Parent: %v", comps)
 	}
 }

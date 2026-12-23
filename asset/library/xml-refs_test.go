@@ -11,7 +11,7 @@ import (
 
 const atlasXML = `<TextureAtlas imagePath="stale.png"><SubTexture name="coin.png" x="0" y="0" width="8" height="8"/></TextureAtlas>`
 
-// xmlFixture is a library whose level draws a sprite of an XML atlas and an
+// xmlFixture is a library whose world draws a sprite of an XML atlas and an
 // XML tileset of another package.
 func xmlFixture() fstest.MapFS {
 	file := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
@@ -21,7 +21,7 @@ func xmlFixture() fstest.MapFS {
 		"art/sheet.png":       file(""),
 		"art/tiles.xml":       file(`<tileset><image source="tiles.png"/></tileset>`),
 		"art/tiles.png":       file(""),
-		"forest/a.level.json": file(`{"objects":[{"components":{"Sprite":{"ID":"art/sheet.xml#coin.png"}}},{"components":{"Tiles":{"Set":"art/tiles.xml"}}}]}`),
+		"forest/a.world.json": file(`{"objects":[{"components":{"Sprite":{"ID":"art/sheet.xml#coin.png"}}},{"components":{"Tiles":{"Set":"art/tiles.xml"}}}]}`),
 	}
 }
 
@@ -68,7 +68,7 @@ func TestXMLRefsOfOtherDocuments(t *testing.T) {
 	}
 }
 
-// TestPackedXMLReference: holding the level's package mounts the package of
+// TestPackedXMLReference: holding the world's package mounts the package of
 // the XML atlas its sprite names.
 func TestPackedXMLReference(t *testing.T) {
 	out := t.TempDir()
@@ -76,7 +76,7 @@ func TestPackedXMLReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	lib, srv := open(t, noList{os.DirFS(out)})
-	ld := lib.HoldPackage(srv.NewScope("level"), "forest")
+	ld := lib.HoldPackage(srv.NewScope("world"), "forest")
 	settle(t, lib, srv, ld)
 	if _, err := fs.ReadFile(lib.FS(), "art/sheet.xml"); err != nil {
 		t.Error(err)

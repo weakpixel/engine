@@ -98,11 +98,11 @@ func TestProjectPathGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	ok := []struct{ in, key string }{
-		{"a/a.level.json", "a/a.level.json"},
-		{"./a/../a/a.level.json", "a/a.level.json"},
-		{filepath.Join(p.AssetRoot, "levels", "new.level.json"), "levels/new.level.json"},
-		{"inside/a.level.json", "inside/a.level.json"},
-		{"levels/missing/dir/x.level.json", "levels/missing/dir/x.level.json"},
+		{"a/a.world.json", "a/a.world.json"},
+		{"./a/../a/a.world.json", "a/a.world.json"},
+		{filepath.Join(p.AssetRoot, "levels", "new.world.json"), "levels/new.world.json"},
+		{"inside/a.world.json", "inside/a.world.json"},
+		{"levels/missing/dir/x.world.json", "levels/missing/dir/x.world.json"},
 	}
 	for _, tc := range ok {
 		if _, key, err := p.AssetPath(tc.in); err != nil || key != tc.key {
@@ -114,7 +114,7 @@ func TestProjectPathGuard(t *testing.T) {
 		{"levels/../../x", "outside the asset root"},
 		{"/etc/passwd", "outside the asset root"},
 		{filepath.Join(dir, "god", "demo.god.json"), "outside the asset root"},
-		{"escape/x.level.json", "symbolic link"},
+		{"escape/x.world.json", "symbolic link"},
 		{"escape", "symbolic link"},
 		{"", "empty path"},
 		{".", "outside the asset root"},

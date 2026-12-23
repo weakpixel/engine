@@ -58,8 +58,8 @@ func TestPrefabInstances(t *testing.T) {
 	if key, _ := god.PrefabOf(w, a); key != "box.prefab.json" {
 		t.Fatalf("PrefabOf(a) = %q", key)
 	}
-	if objs := f.s.Level().Objects(); objs[0].Prefab != "box.prefab.json" || objs[1].Prefab != "" {
-		t.Fatalf("level objects %+v", objs)
+	if objs := f.s.Document().Objects(); objs[0].Prefab != "box.prefab.json" || objs[1].Prefab != "" {
+		t.Fatalf("document objects %+v", objs)
 	}
 
 	// The prefab is loaded now: Apply works at once, by merged component.
@@ -139,7 +139,7 @@ func TestMultiObjectInstance(t *testing.T) {
 		t.Fatalf("ids = %s", got)
 	}
 	w := f.e.World()
-	objs := f.s.Level().Objects()
+	objs := f.s.Document().Objects()
 	if objs[0].Part != "" || objs[1].Part != "sword" || objs[1].Prefab != "knight.prefab.json" {
 		t.Fatalf("objects %+v", objs)
 	}
@@ -176,10 +176,10 @@ func TestMultiObjectInstance(t *testing.T) {
 	}
 }
 
-// TestFrameCountsAttachedObjectsPlaced: an opened level is framed on its
+// TestFrameCountsAttachedObjectsPlaced: an opened document is framed on its
 // attached objects where the hierarchy stage places them, also when the
 // frame comes before that stage ran for them (a document applied this
-// tick, or a level opened between ticks, as a shell's open message does).
+// tick, or a document opened between ticks, as a shell's open message does).
 func TestFrameCountsAttachedObjectsPlaced(t *testing.T) {
 	tests := []struct {
 		name string
@@ -202,7 +202,7 @@ func TestFrameCountsAttachedObjectsPlaced(t *testing.T) {
 			got := f.e.Camera().Pos
 			f.s.Frame()
 			if want := f.e.Camera().Pos; got != want {
-				t.Errorf("the level was framed at %v, its placed objects at %v", got, want)
+				t.Errorf("the document was framed at %v, its placed objects at %v", got, want)
 			}
 		})
 	}

@@ -88,7 +88,7 @@ func TestSnapAndGridPanics(t *testing.T) {
 }
 
 // TestGridShownAndDrawn: a prefab stage shows its grid unless told not to,
-// also in Play; a level shows none unless told to, and only in edit mode.
+// also in Play; a document shows none unless told to, and only in edit mode.
 func TestGridShownAndDrawn(t *testing.T) {
 	tests := []struct {
 		name       string

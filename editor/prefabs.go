@@ -26,7 +26,7 @@ type prefabStamp struct {
 // merged over them, checked against the schema. An instance of a
 // multi-object prefab becomes several objects (the root, then its parts
 // with ids `<id>/<part>` and Part set). The prefabs are loaded into the
-// level's scope, which holds them until the level is unloaded. It returns
+// document's scope, which holds them until the document is unloaded. It returns
 // errPending if one of them is still loading and no other problem was
 // found.
 func (s *Session) expand(docs []docObject) ([]docObject, error) {
@@ -72,13 +72,13 @@ func (s *Session) expand(docs []docObject) ([]docObject, error) {
 	return out, nil
 }
 
-// prefab returns the prefab key, loading it into the level's scope on first
+// prefab returns the prefab key, loading it into the document's scope on first
 // use, and records its stamp. It returns errPending while it loads.
 func (s *Session) prefab(key string) (*god.Prefab, error) {
 	h, ok := s.prefabs[key]
 	if !ok {
 		var err error
-		if h, err = loadPrefab(s.level.Scope(), key); err != nil {
+		if h, err = loadPrefab(s.document.Scope(), key); err != nil {
 			return nil, err
 		}
 		s.prefabs[key] = h
@@ -99,7 +99,7 @@ func (s *Session) prefab(key string) (*god.Prefab, error) {
 // error instead of a panic.
 func loadPrefab(sc *asset.Scope, key string) (h prefab.Handle, err error) {
 	if sc == nil {
-		return h, errors.New("the level has no asset scope")
+		return h, errors.New("the document has no asset scope")
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -113,7 +113,7 @@ func loadPrefab(sc *asset.Scope, key string) (h prefab.Handle, err error) {
 	return prefab.Load(sc, key), nil
 }
 
-// prefabsChanged reports whether a prefab the level uses was reloaded, or
+// prefabsChanged reports whether a prefab the document uses was reloaded, or
 // finished loading or failing, since the session last looked at it.
 func (s *Session) prefabsChanged() bool {
 	store := s.e.Stores().Prefabs()
@@ -132,7 +132,7 @@ func (s *Session) prefabsChanged() bool {
 // every instance shows the new prefab. The outcome is an [Applied] event.
 func (s *Session) updatePrefabs() {
 	s.finishResizes()
-	if s.level == nil {
+	if s.document == nil {
 		return
 	}
 	text := s.pending
@@ -152,13 +152,13 @@ func (s *Session) updatePrefabs() {
 }
 
 // applied updates the pending state after a document was applied (err nil)
-// or rejected: a newer document replaces one that waited, and a level opened
+// or rejected: a newer document replaces one that waited, and a document opened
 // with a waiting document is framed once one is applied.
 func (s *Session) applied(err error) {
 	s.pending = nil
 	if err == nil && s.pendingOpen {
 		s.pendingOpen = false
-		s.frameLevel = !s.camPinned
+		s.frameDocument = !s.camPinned
 	}
 }
 

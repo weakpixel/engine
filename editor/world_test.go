@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"iter"
 	"reflect"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -85,14 +87,14 @@ func (f *fixture) settleRooms() {
 	f.t.Helper()
 	gametest.StepUntil(f.t, f.e, 60, "the room maps spawn", func() bool {
 		for _, m := range f.s.world.maps {
-			if !m.level.Spawned() && m.level.Err() == nil {
+			if !m.room.Spawned() && m.room.Err() == nil {
 				return false
 			}
 		}
 		return true
 	})
 	for id, m := range f.s.world.maps {
-		if err := m.level.Err(); err != nil {
+		if err := m.room.Err(); err != nil {
 			f.t.Fatalf("room %s: %v", id, err)
 		}
 	}
@@ -105,7 +107,7 @@ func TestWorldPath(t *testing.T) {
 	}{
 		{"a/w.world.json", "a/w.world.json", "", true},
 		{"a/w.world.json#start", "a/w.world.json", "start", true},
-		{"a/w.level.json", "a/w.level.json", "", false},
+		{"a/w.prefab.json", "a/w.prefab.json", "", false},
 		{"a/w.world", "a/w.world", "", false},
 	}
 	for _, tt := range tests {
@@ -200,15 +202,15 @@ func TestWorldApplyOpenRoom(t *testing.T) {
 // open room.
 func TestWorldApplyOtherRoom(t *testing.T) {
 	f := worldFixture(t, "w.world.json#start", worldText(startAt, "[0]", worldObject("hero", "actors", 10, 0, 2)))
-	hero, l := f.entity("hero"), f.s.world.maps["start"].level
-	layer := l.Maps()[0].Layers[0]
+	hero, l := f.entity("hero"), f.s.world.maps["start"].room
+	layer := l.Map().Layers[0]
 	ecs.GetComp[gfx.Transform](f.e.World(), hero).Rot = 1 // a runtime-only mark
 	f.apply(worldText(startAt, "[2]", worldObject("hero", "actors", 10, 0, 2)))
 	f.settle()
 	if f.entity("hero") != hero || ecs.GetComp[gfx.Transform](f.e.World(), hero).Rot != 1 {
 		t.Error("the open room's object was applied again")
 	}
-	if f.s.world.maps["start"].level != l || !f.e.World().IsAlive(layer) {
+	if f.s.world.maps["start"].room != l || !f.e.World().IsAlive(layer) {
 		t.Error("the open room's map spawned again")
 	}
 }
@@ -217,10 +219,10 @@ func TestWorldApplyOtherRoom(t *testing.T) {
 // again at its new position, a new room spawns and a removed one goes.
 func TestWorldOverviewFollowsRooms(t *testing.T) {
 	f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
-	loft := f.s.world.maps["loft"].level
+	loft := f.s.world.maps["loft"].room
 	f.apply(worldText(`{"x":-32,"y":0}`, "[1]"))
 	f.settleRooms()
-	if f.s.world.maps["loft"].level != loft {
+	if f.s.world.maps["loft"].room != loft {
 		t.Error("a tile change spawned the room again")
 	}
 	if p := f.mapPos("start"); p != (gfx.Vec2{X: -32}) {
@@ -248,11 +250,11 @@ func TestWorldOpenAt(t *testing.T) {
 	if err := f.s.OpenAt("w.world.json#nope", []byte(text)); err == nil || !strings.Contains(err.Error(), `unknown room "nope"`) {
 		t.Errorf("OpenAt an unknown room = %v", err)
 	}
-	if err := f.s.OpenAt("a.level.json", []byte(doc(visual("a", 0, 0, 0)))); err != nil {
+	if err := f.s.OpenAt("a.prefab.json", []byte(doc(visual("a", 0, 0, 0)))); err != nil {
 		t.Fatal(err)
 	}
-	if f.s.InWorld() || len(f.e.Levels()) != 1 {
-		t.Errorf("a level after a world: InWorld %v, %d levels", f.s.InWorld(), len(f.e.Levels()))
+	if f.s.InWorld() || len(f.e.Rooms()) != 1 {
+		t.Errorf("a document after a world: InWorld %v, %d levels", f.s.InWorld(), len(f.e.Rooms()))
 	}
 }
 
@@ -268,7 +270,7 @@ func TestLevelRejectsLayer(t *testing.T) {
 // mapPos is where the first layer of room's map is.
 func (f *fixture) mapPos(room string) gfx.Vec2 {
 	f.t.Helper()
-	return ecs.GetComp[gfx.Transform](f.e.World(), f.s.world.maps[room].level.Maps()[0].Layers[0]).Pos
+	return ecs.GetComp[gfx.Transform](f.e.World(), f.s.world.maps[room].room.Map().Layers[0]).Pos
 }
 
 // edits returns the events of type T.
@@ -330,7 +332,7 @@ func TestWorldDragRoom(t *testing.T) {
 	f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
 	f.update()
 	f.unzoom()
-	l := f.s.world.maps["start"].level
+	l := f.s.world.maps["start"].room
 	f.clickWorld(gfx.Vec2{X: -40, Y: 48})
 	f.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -30, Y: 38})
 	// The default snap mode is pixel, but rooms follow the grid (8 by 8 here):
@@ -346,7 +348,7 @@ func TestWorldDragRoom(t *testing.T) {
 		t.Errorf("start's map at %v while the host has not answered", p)
 	}
 	f.apply(worldText(`{"x":-56,"y":24}`, "[0]"))
-	if f.s.world.maps["start"].level != l || f.mapPos("start") != (gfx.Vec2{X: -56, Y: 24}) {
+	if f.s.world.maps["start"].room != l || f.mapPos("start") != (gfx.Vec2{X: -56, Y: 24}) {
 		t.Error("the echo of the room move spawned the map again or moved it")
 	}
 }
@@ -788,7 +790,7 @@ func TestRoomResizeRightBottom(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := sizeFixture(t)
-			l := f.s.world.maps["start"].level
+			l := f.s.world.maps["start"].room
 			f.dragWorld(tc.from, tc.to)
 			want := RoomResize{Room: "start", Position: gfx.Vec2{X: -64, Y: 32}, Size: tc.size}
 			if got := resizes(f); len(got) != 1 || !reflect.DeepEqual(got[0], want) {
@@ -797,12 +799,12 @@ func TestRoomResizeRightBottom(t *testing.T) {
 			if len(eventsOf[RoomMove](f)) != 0 {
 				t.Error("a resize reported a move")
 			}
-			if f.s.world.maps["start"].level != l || f.mapPos("start") != (gfx.Vec2{X: -64, Y: 32}) {
+			if f.s.world.maps["start"].room != l || f.mapPos("start") != (gfx.Vec2{X: -64, Y: 32}) {
 				t.Error("the resize moved or respawned the map")
 			}
 			// The echo is what the host writes: nothing spawns again.
 			f.apply(strings.Replace(worldText(startAt, "[0]"), `"size":{"x":64,"y":32}`, fmt.Sprintf(`"size":{"x":%g,"y":%g}`, tc.size.X, tc.size.Y), 1))
-			if f.s.world.maps["start"].level != l {
+			if f.s.world.maps["start"].room != l {
 				t.Error("the echo spawned the map again")
 			}
 			if r := f.s.Rooms(); r[0].Size != tc.size {
@@ -1086,14 +1088,25 @@ func writeResize(t *testing.T, text string, ev RoomResize) string {
 	return string(next)
 }
 
+// mapLayers iterates the map layer entities with their transforms.
+func mapLayers(f *fixture) iter.Seq2[*tilemap.TileLayer, *gfx.Transform] {
+	return func(yield func(*tilemap.TileLayer, *gfx.Transform) bool) {
+		for _, row := range ecs.NewView2[tilemap.TileLayer, gfx.Transform](f.e.World()).Each() {
+			if !yield(row.Comp1, row.Comp2) {
+				return
+			}
+		}
+	}
+}
+
 // groundCorner is the world position of the top-left cell of start's
 // "ground" tile layer (the 2 by 1 one): the layer entity's position (the
 // room's), its offset, and its cell origin in tiles of 8.
 func groundCorner(t *testing.T, f *fixture) gfx.Vec2 {
 	t.Helper()
-	for _, r := range f.s.mapLayerRefs() {
-		if l := r.m.Layers[r.tl.Index]; l.W == 2 && l.H == 1 {
-			return r.pos.Add(l.Offset).Add(gfx.Vec2{X: float32(l.Origin.X) * 8, Y: float32(l.Origin.Y) * 8})
+	for tl, tr := range mapLayers(f) {
+		if l := f.e.Stores().Maps().Get(tl.Map).Layers[tl.Index]; l.W == 2 && l.H == 1 {
+			return tr.Pos.Add(l.Offset).Add(gfx.Vec2{X: float32(l.Origin.X) * 8, Y: float32(l.Origin.Y) * 8})
 		}
 	}
 	t.Fatal("no ground layer")
@@ -1145,9 +1158,9 @@ func TestRoomResizeEcho(t *testing.T) {
 // "floor" 1 by 1).
 func mapRenderLayer(t *testing.T, f *fixture, w, h int) int16 {
 	t.Helper()
-	for _, r := range f.s.mapLayerRefs() {
-		if l := r.m.Layers[r.tl.Index]; l.W == w && l.H == h {
-			return r.tl.Layer
+	for tl := range mapLayers(f) {
+		if l := f.e.Stores().Maps().Get(tl.Map).Layers[tl.Index]; l.W == w && l.H == h {
+			return tl.Layer
 		}
 	}
 	t.Fatalf("no %dx%d tile layer", w, h)

@@ -20,7 +20,7 @@ func transformX(t *testing.T, ent map[string]any) float64 {
 	return tr["Pos"].(map[string]any)["X"].(float64)
 }
 
-// TestInspect: live values of the level's objects, filters, limit, entities
+// TestInspect: live values of the document's objects, filters, limit, entities
 // without a document id, and values that change after a step in Play.
 func TestInspect(t *testing.T) {
 	f := newFixture(t)
@@ -95,7 +95,7 @@ func TestInspect(t *testing.T) {
 	}
 }
 
-// TestInspectRefs: a reference to an entity that is not a level object is
+// TestInspectRefs: a reference to an entity that is not a document object is
 // written as "#<entity>".
 func TestInspectRefs(t *testing.T) {
 	other := ecs.Entity{ID: 7, Generation: 2}

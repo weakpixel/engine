@@ -26,7 +26,7 @@ func open(t *testing.T, fsys fs.FS) (*Library, *asset.Server) {
 	t.Cleanup(srv.Close)
 	asset.Register[text, string](srv, textLoader{}, text{S: "placeholder"})
 	lib.Attach(srv)
-	for _, k := range []Kind{KindTexture, KindAtlas, KindClipSet, KindTileset, KindMap, KindTiledWorld, KindWorld, KindFont, KindShader, KindSound, KindMusic} {
+	for _, k := range []Kind{KindTexture, KindAtlas, KindClipSet, KindTileset, KindWorld, KindFont, KindShader, KindSound, KindMusic} {
 		lib.SetLoader(k, func(sc *asset.Scope, key string) { asset.Load[text](sc, key) })
 	}
 	return lib, srv
@@ -170,8 +170,8 @@ func TestLoadPackagePacked(t *testing.T) {
 	if got := lib.Mounted(); !slices.Equal(got, []string{"forest", "global", "trees"}) {
 		t.Fatalf("mounted = %v", got)
 	}
-	if got := textOf(srv, sc, "forest/forest.tmj"); !strings.Contains(got, "trees.tsj") {
-		t.Fatalf("map read from pack = %q", got)
+	if got := textOf(srv, sc, "forest/forest.world.json"); !strings.Contains(got, "trees.tsj") {
+		t.Fatalf("world read from pack = %q", got)
 	}
 	// The used packages' packs are mounted too.
 	if got := textOf(srv, sc, "trees/trees.png"); got != "png" {
@@ -336,7 +336,7 @@ func TestMountStaysAbovePacks(t *testing.T) {
 	if err != nil || string(data) != "mod" {
 		t.Fatalf("forest/bg.png = %q, %v; want the overlay", data, err)
 	}
-	if data, err := fs.ReadFile(lib.FS(), "forest/forest.tmj"); err != nil || !strings.Contains(string(data), "trees.tsj") {
+	if data, err := fs.ReadFile(lib.FS(), "forest/forest.world.json"); err != nil || !strings.Contains(string(data), "trees.tsj") {
 		t.Fatalf("pack file under the overlay = %q, %v", data, err)
 	}
 }

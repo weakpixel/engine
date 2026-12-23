@@ -1,11 +1,11 @@
 // Package editor is the core of the Weakpixel level editor: a [game.Tool] that
-// edits one GOD level of a running game. It owns the level's objects by
-// document id, applies new versions of the level document by id, picks,
+// edits one GOD document of a running game. It owns the document's objects by
+// document id, applies new versions of the document by id, picks,
 // selects and drags objects with the mouse, moves an editor camera while the
 // game is paused, and runs Play/Stop.
 //
 // It has no widgets and no undo history. A shell drives it: the VSCode
-// extension sends every change of the level's text through [Session.Apply]
+// extension sends every change of the document's text through [Session.Apply]
 // and turns the session's [Event]s into text edits, so VSCode owns undo,
 // save and diff. See doc/guide/engine/editor.md.
 //
@@ -23,33 +23,28 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap/worldedit"
 )
 
 // Config configures a [Session].
 type Config struct {
-	// Path names the level: its asset scope and game.Level.Path. Nothing
+	// Path names the document: its asset scope and game.Room.Path. Nothing
 	// is read from it; the document comes from [Session.Open].
 	Path string
 	// Events receives what the user did in the viewport, synchronously on
 	// the game goroutine. Nil drops them.
 	Events func(Event)
-	// OnReset is called by [Session.Stop] after the level objects are
-	// restored, for game state outside the level (a hero a system spawned,
+	// OnReset is called by [Session.Stop] after the document objects are
+	// restored, for game state outside the document (a hero a system spawned,
 	// a score). Nil does nothing.
 	OnReset func(e *game.Engine)
-	// OnOpen is called by [Session.OpenAt] with the new file's path, after
-	// Play stopped and before the document is opened, so a host can load
-	// what surrounds the level (its map) or unload the previous one's. Nil
-	// does nothing.
-	OnOpen func(e *game.Engine, path string)
 	// Stage makes the session a prefab stage: see [Stage]. Nil, the
 	// default, is the level editor.
 	Stage *Stage
@@ -61,7 +56,7 @@ type Config struct {
 
 // Stage configures a session as a prefab stage: an empty scene to edit one
 // document in. The viewport draws a grid and the origin. Play, Pause, Step
-// and Stop work as in a level, except that the editor camera stays (a
+// and Stop work as in a document, except that the editor camera stays (a
 // stage has no game camera) and its view can still be panned and zoomed in
 // Play. The grid shows by default ([Session.SetGridShown]). Pick the
 // stage's background with game.Config.Background.
@@ -89,10 +84,10 @@ type Edit worldedit.ObjectEdit
 // viewport moves objects with and the drop places them by.
 const TransformKey = "Transform"
 
-// Applied reports the outcome of applying the level document later than
+// Applied reports the outcome of applying the document later than
 // [Session.Open] or [Session.Apply] returned: once the prefabs it waited
 // for are loaded (see [Session.Pending]), or again after a prefab it uses
-// changed. Err is nil when the document was applied; otherwise the level
+// changed. Err is nil when the document was applied; otherwise the document
 // keeps its previous state.
 type Applied struct{ Err error }
 
@@ -122,7 +117,7 @@ type camState struct {
 	zoom float32
 }
 
-// object is one object of the edited level.
+// object is one object of the edited document.
 type object struct {
 	id string
 	// prefab is the key of the prefab of an instance, else "". part is the
@@ -145,9 +140,9 @@ type Session struct {
 	cfg Config
 	e   *game.Engine
 	// world is set in the world stage (world.go).
-	world *worldView
-	src   input.Source
-	level *game.Level
+	world    *worldView
+	src      input.Source
+	document *game.Room
 	// name is the "name" of the last document Open accepted.
 	name string
 	// objs maps ids to objects; order is the document order.
@@ -155,8 +150,8 @@ type Session struct {
 	order []string
 	// doc is the text of the last applied document, for Stop.
 	doc []byte
-	// prefabs are the prefabs of the level's instances, held in the
-	// level's scope; prefabSeen is what the last apply saw of each.
+	// prefabs are the prefabs of the document's instances, held in the
+	// document's scope; prefabSeen is what the last apply saw of each.
 	prefabs    map[string]prefab.Handle
 	prefabSeen map[string]prefabStamp
 	// pending is a document that waits for its prefabs to load;
@@ -182,24 +177,15 @@ type Session struct {
 	// use (edit mode); editCamera is the editor's, saved during Play.
 	gameCamera, editCamera render.Camera
 	editCamSet             bool
-	// frameLevel makes the next edit tick frame the level (set by Open
+	// frameDocument makes the next edit tick frame the document (set by Open
 	// unless the shell restored the camera with SetCamera).
-	frameLevel bool
-	camPinned  bool
+	frameDocument bool
+	camPinned     bool
 	// reported is the camera last sent as a Camera event; seen is the one
 	// of the previous edit tick and settled counts ticks it stayed put.
 	reported, seen camState
 	settled        int
 
-	// layerView, layerRefs and layerScratch are scratch for the map layers
-	// (see maplayers.go); layersSent is the list last reported and hiddenAt
-	// the layers hidden by the editor, with their map's version then.
-	layerView    ecs.View2[tilemap.TileLayer, gfx.Transform]
-	layerViewOK  bool
-	layerRefs    []layerRef
-	layerScratch []MapLayer
-	layersSent   []MapLayer
-	hiddenAt     map[ecs.Entity]uint32
 	// worldHidden are the world layers the host hid in the editor's view
 	// (world-hidden.go).
 	worldHidden worldHidden
@@ -258,7 +244,7 @@ type Session struct {
 	lastRoomClick roomClick
 }
 
-// New returns a session in edit mode with no level. It does nothing until
+// New returns a session in edit mode with no document. It does nothing until
 // it is attached to an engine (game.Config.Tool) and [Session.Open] is
 // called.
 func New(cfg Config) *Session {
@@ -274,13 +260,13 @@ func New(cfg Config) *Session {
 // rejects for its own problems leaves the name unchanged.
 func (s *Session) Name() string { return s.name }
 
-// Open loads text, a level document, as the edited level: every object must
+// Open loads text, a document, as the edited document: every object must
 // have a unique "id". It returns the document's problems, joined; nothing
-// is spawned then. Open replaces a level opened before.
+// is spawned then. Open replaces a document opened before.
 //
 // Objects may be prefab instances ("prefab" and overrides): the session
-// loads their prefabs into the level's scope. If one is still loading, Open
-// returns nil with the level empty and [Session.Pending] true; the document
+// loads their prefabs into the document's scope. If one is still loading, Open
+// returns nil with the document empty and [Session.Pending] true; the document
 // is applied in a later tick and the outcome reported as [Applied].
 func (s *Session) Open(text []byte) error {
 	if s.e == nil {
@@ -293,58 +279,63 @@ func (s *Session) Open(text []byte) error {
 	if err != nil {
 		return err
 	}
-	s.closeLevel()
+	s.closeDocument()
 	s.syncWorldHidden() // another file: the editor hides no world layer
 	return s.openDocument(text, name)
 }
 
-// closeLevel unloads the open level and, in a world, its room maps.
-func (s *Session) closeLevel() {
-	if s.level != nil {
-		s.e.UnloadLevel(s.level)
-		s.level, s.objs, s.order, s.doc = nil, map[string]*object{}, nil, nil
+// closeDocument unloads the open document and, in a world, its room maps.
+func (s *Session) closeDocument() {
+	if s.document != nil {
+		s.e.UnloadRoom(s.document)
+		s.document, s.objs, s.order, s.doc = nil, map[string]*object{}, nil, nil
 	}
 	s.closeWorld()
 }
 
-// openDocument opens text, a parsed GOD document named name, as the level
+// openDocument opens text, a parsed GOD document named name, as the document
 // at Config.Path (see Open).
 func (s *Session) openDocument(text []byte, name string) error {
 	s.prefabs, s.prefabSeen = map[string]prefab.Handle{}, map[string]prefabStamp{}
 	s.pending, s.pendingOpen = nil, false
-	l, err := s.e.LoadLevelData(s.cfg.Path, []byte(`{"objects":[]}`))
+	l, err := s.e.LoadDocument(s.cfg.Path, []byte(`{"objects":[]}`))
 	if err != nil {
 		return err
 	}
-	s.level = l
+	s.document = l
 	switch err := s.apply(text, false); {
 	case errors.Is(err, errPending):
 		s.pending, s.pendingOpen = slices.Clone(text), true
 		s.name = name
 		return nil
 	case err != nil:
-		s.e.UnloadLevel(l)
-		s.level = nil
+		s.e.UnloadRoom(l)
+		s.document = nil
 		return err
 	}
 	s.name = name
-	s.frameLevel = !s.camPinned
+	s.frameDocument = !s.camPinned
 	return nil
 }
 
-// OpenAt switches the session to another file: text, a level document, is
-// opened like [Session.Open] as the level at path (its asset scope and
-// game.Level.Path, replacing Config.Path). Before that it stops Play (as
+// OpenAt switches the session to another file: text, a document, is
+// opened like [Session.Open] as the document at path (its asset scope and
+// game.Room.Path, replacing Config.Path). Before that it stops Play (as
 // [Session.Stop] does), clears the selection (emitting [Selection]) and
-// forgets a camera restored with [Session.SetCamera], so the new level is
+// forgets a camera restored with [Session.SetCamera], so the new document is
 // framed unless the shell calls SetCamera after OpenAt.
 //
 // A document that does not parse is returned as an error with nothing
-// changed. One that parses but fails to apply leaves no level open, as
+// changed. One that parses but fails to apply leaves no document open, as
 // Open does.
+//
+// A *.level.json is refused: a level is a room of a world.
 func (s *Session) OpenAt(path string, text []byte) error {
 	if s.e == nil {
 		return fmt.Errorf("editor: OpenAt before the session is attached to an engine")
+	}
+	if fileformat.HasSuffix(path, fileformat.LevelSuffix) {
+		return fmt.Errorf("editor: %s is %w", path, fileformat.ErrLevelDocument)
 	}
 	if _, room, ok := WorldPath(path); ok {
 		if _, _, err := decodeWorld(text, room); err != nil {
@@ -354,10 +345,7 @@ func (s *Session) OpenAt(path string, text []byte) error {
 		return err
 	}
 	s.Stop()
-	if s.cfg.OnOpen != nil {
-		s.cfg.OnOpen(s.e, path)
-	}
-	// A drag of the old level is dropped, not reported as an Edit.
+	// A drag of the old document is dropped, not reported as an Edit.
 	s.cancelDrag()
 	s.setSelection()
 	s.cfg.Path = path
@@ -365,10 +353,10 @@ func (s *Session) OpenAt(path string, text []byte) error {
 	return s.Open(text)
 }
 
-// Apply applies a new version of the level document by object id: objects
+// Apply applies a new version of the document by object id: objects
 // with a new id are created, those whose id is gone are deleted, and only
 // the components whose JSON changed are set. It is all or nothing: on any
-// problem (bad JSON, missing ids, a component the schema rejects) the level
+// problem (bad JSON, missing ids, a component the schema rejects) the document
 // is left as it was and the problems are returned, joined.
 //
 // Prefab instances are expanded first (overrides merged over the prefab),
@@ -377,7 +365,7 @@ func (s *Session) OpenAt(path string, text []byte) error {
 // any document that waited before, and its outcome is reported as
 // [Applied].
 func (s *Session) Apply(text []byte) error {
-	if s.level == nil {
+	if s.document == nil {
 		return fmt.Errorf("editor: Apply before Open")
 	}
 	if s.world != nil {
@@ -396,10 +384,12 @@ func (s *Session) Apply(text []byte) error {
 // prefabs to load.
 func (s *Session) Pending() bool { return s.pending != nil }
 
-// Level returns the edited level, or nil before [Session.Open].
-func (s *Session) Level() *game.Level { return s.level }
+// Document returns the objects of the open file as the engine holds them (see
+// game.Engine.LoadDocument), or nil before [Session.Open]. In a world they are
+// the open room's; the room maps are not part of it.
+func (s *Session) Document() *game.Room { return s.document }
 
-// IDs returns the ids of the level's objects in document order.
+// IDs returns the ids of the document's objects in document order.
 func (s *Session) IDs() []string { return slices.Clone(s.order) }
 
 // Entity returns the entity of the object with id.
@@ -414,7 +404,7 @@ func (s *Session) Entity(id string) (ecs.Entity, bool) {
 // Selected returns the selected ids in selection order.
 func (s *Session) Selected() []string { return slices.Clone(s.selection) }
 
-// Select replaces the selection with the ids that name objects of the level
+// Select replaces the selection with the ids that name objects of the document
 // (others are ignored). It does not emit a [Selection] event: the caller
 // knows what it selected.
 func (s *Session) Select(ids ...string) {

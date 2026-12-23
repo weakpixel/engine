@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 )
@@ -22,7 +23,8 @@ import (
 // maxPrefabDepth bounds a chain of prefab variants, as god does.
 const maxPrefabDepth = 16
 
-// document is a GOD document (a level or a prefab) as it is in the file.
+// document is a GOD document (a prefab, or the objects of a world's room) as
+// it is in the file.
 type document struct {
 	Name    string      `json:"name,omitempty"`
 	Objects []docObject `json:"objects"`
@@ -76,13 +78,16 @@ func parseDocument(data []byte) (*document, error) {
 	return out, nil
 }
 
-// documentKind returns "level" or "prefab" for a document key.
+// documentKind returns "world" or "prefab" for a document key.
 func documentKind(key string) (string, error) {
 	switch library.KindOf(key) {
-	case library.KindLevel:
-		return "level", nil
+	case library.KindWorld:
+		return "world", nil
 	case library.KindPrefab:
 		return "prefab", nil
+	}
+	if fileformat.HasSuffix(key, fileformat.LevelSuffix) {
+		return "", fmt.Errorf("%s is %w", key, fileformat.ErrLevelDocument)
 	}
 	return "", errNotDocument
 }
@@ -302,12 +307,12 @@ func checkObject(g *godData, exp *expanded) []string {
 }
 
 func (t *tools) documentTools() []*mcp.Tool {
-	pathArg := mcp.String("asset key of the document, relative to the asset root (e.g. forest/forest.level.json)")
+	pathArg := mcp.String("asset key of the document, relative to the asset root (e.g. forest/forest.world.json)")
 	return []*mcp.Tool{
 		tool("read_document", "Read a document",
-			"Reads a level (*.level.json) or prefab (*.prefab.json): its text, a sha of the text (edit tools take it to refuse "+
+			"Reads a native world (*.world.json) or prefab (*.prefab.json): its text, a sha of the text (edit tools take it to refuse "+
 				"stale edits), its objects (id, prefab, component keys) and every problem the offline checks find (unknown "+
-				"components, values that do not match their schema, prefabs that do not expand). A native world (*.world.json) "+
+				"components, values that do not match their schema, prefabs that do not expand). A world "+
 				"gives its layers and, per room, its objects with their layer; its problems include the world document's own. "+
 				"Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
@@ -315,11 +320,12 @@ func (t *tools) documentTools() []*mcp.Tool {
 				"include_text": mcp.Boolean("return the text too (default true)"),
 			}, "path"), readOnly, t.readDocument),
 		tool("get_object", "Get an object",
-			"Returns one object of a document by id (or by index for objects without an id). With merged, an instance of a "+
+			"Returns one object of a prefab or a world's room by id (or by index for objects without an id). With merged, an instance of a "+
 				"prefab is returned with the prefab's components merged in, and overridden lists the fields the instance sets "+
 				"itself (component.Field.Sub). Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":   pathArg,
+				"room":   mcp.String("for a world: the id of the room whose object this is"),
 				"id":     mcp.String("the object's id"),
 				"index":  mcp.Integer("the object's position in objects, for objects without an id", 0, 1<<30),
 				"merged": mcp.Boolean("merge a prefab instance over its prefab (default false: the components as written)"),
@@ -349,6 +355,7 @@ type readDocumentArgs struct {
 }
 
 func (t *tools) readDocument(_ context.Context, a readDocumentArgs) (any, error) {
+	a.Path = openDoc(a.Path) // a room is read with its world
 	if isWorldKey(a.Path) {
 		key, data, err := t.readWorldFile(a.Path)
 		if err != nil {
@@ -392,17 +399,14 @@ func (t *tools) readDocument(_ context.Context, a readDocumentArgs) (any, error)
 
 type getObjectArgs struct {
 	Path   string `json:"path"`
+	Room   string `json:"room"`
 	ID     string `json:"id"`
 	Index  *int   `json:"index"`
 	Merged bool   `json:"merged"`
 }
 
 func (t *tools) getObject(_ context.Context, a getObjectArgs) (any, error) {
-	key, _, data, err := t.readDoc(a.Path)
-	if err != nil {
-		return nil, err
-	}
-	doc, err := parseDocument(data)
+	key, doc, err := t.readObjects(roomKey(a.Path, a.Room))
 	if err != nil {
 		return nil, err
 	}
@@ -426,6 +430,26 @@ func (t *tools) getObject(_ context.Context, a getObjectArgs) (any, error) {
 	}
 	out["components"] = comps
 	return out, nil
+}
+
+// readObjects returns the objects of the prefab at key, or of the room of a
+// world that key names ("<world>#<room>"), with the clean key.
+func (t *tools) readObjects(key string) (clean string, doc *document, err error) {
+	file, room, _ := strings.Cut(key, "#")
+	if !isWorldKey(file) {
+		clean, _, data, err := t.readDoc(key)
+		if err != nil {
+			return "", nil, err
+		}
+		doc, err := parseDocument(data)
+		return clean, doc, err
+	}
+	clean, data, err := t.readWorldFile(file)
+	if err != nil {
+		return "", nil, err
+	}
+	doc, err = roomDocument(clean, room, data)
+	return roomKey(clean, room), doc, err
 }
 
 // findObject returns the index of the object with id, or index.

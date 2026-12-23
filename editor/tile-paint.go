@@ -441,10 +441,10 @@ func (s *Session) openRoomMap() (tilemap.MapHandle, bool) {
 		return tilemap.MapHandle{}, false
 	}
 	m := v.maps[v.room]
-	if m == nil || len(m.level.Maps()) == 0 {
+	if m == nil || !m.room.Spawned() {
 		return tilemap.MapHandle{}, false
 	}
-	return m.level.Maps()[0].Map, true
+	return m.room.Map().Handle, true
 }
 
 // eraseColor fills erased cells in the preview.

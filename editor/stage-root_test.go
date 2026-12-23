@@ -24,7 +24,7 @@ func stageGizmoFixture(t *testing.T, objs ...string) (*fixture, func(x, y float3
 
 // The root of a prefab stage stays where it is: dragging its body or the
 // place of its move arrows changes nothing and reports nothing, while its
-// rotate and scale gizmos work. In a level the same drags move the object.
+// rotate and scale gizmos work. In a document the same drags move the object.
 func TestPrefabStageRootStays(t *testing.T) {
 	root := visual("knight", 0, 0, 1)
 
@@ -72,7 +72,7 @@ func TestPrefabStageRootStays(t *testing.T) {
 			t.Errorf("Scale %v, want it grown", got)
 		}
 	})
-	t.Run("level object moves", func(t *testing.T) {
+	t.Run("document object moves", func(t *testing.T) {
 		f, px := gizmoFixture(t, root)
 		f.s.Select("knight")
 		f.gesture(px(0, 0), px(30, 0))

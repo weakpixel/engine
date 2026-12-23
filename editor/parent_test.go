@@ -127,7 +127,7 @@ func TestGroupMoveSkipsDescendants(t *testing.T) {
 	}
 }
 
-// A level object attached to another one reports its Parent, not a
+// A document object attached to another one reports its Parent, not a
 // Transform, and no override.
 func TestAttachedLevelObject(t *testing.T) {
 	f, px := gizmoFixture(t, visual("p", 0, 0, 1), kid("c", 40, "p", 2))

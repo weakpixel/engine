@@ -41,7 +41,7 @@ func bounds(w *ecs.World, sprites render.SpriteStore, alpha *alphaCache, e ecs.E
 		return gfx.Rect{}, 0, false
 	}
 	// An attached object's Transform is written by the hierarchy stage, which
-	// has not run yet for objects spawned since the last tick (a level framed
+	// has not run yet for objects spawned since the last tick (a document framed
 	// right after its document applied): compose its placement instead.
 	world, ok := hierarchy.WorldOf(w, e)
 	if !ok {
@@ -105,7 +105,7 @@ func normRect(a, b gfx.Vec2) gfx.Rect {
 	}
 }
 
-// hits returns the level's placeable objects, front-most first: higher
+// hits returns the document's placeable objects, front-most first: higher
 // render layer, then lower on screen (larger Y, as Y-sorted layers draw
 // it), then later in the document.
 func (s *Session) hits() []hit {
@@ -149,7 +149,7 @@ var deviceScale = func() float64 {
 	return 1
 }
 
-// Pick returns the id of the front-most object of the level whose bounds
+// Pick returns the id of the front-most object of the document whose bounds
 // contain the world position p. When none does, an object smaller on screen
 // than minPickPx is picked within that size around its center (the nearest
 // center wins), so small objects stay clickable.

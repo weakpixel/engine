@@ -15,11 +15,11 @@ func ignoreFixture() fstest.MapFS {
 		"global/hit.wav":            {Data: []byte("hit")},
 		"global/art.psd":            {Data: []byte("psd")},
 		"forest/.assetignore":       {Data: []byte("raw/\n!keep.psd\n")},
-		"forest/forest.tmj":         {Data: []byte(`{"layers": []}`)},
+		"forest/forest.world.json":  {Data: []byte(`{"layers": []}`)},
 		"forest/keep.psd":           {Data: []byte("kept")},
 		"forest/raw/sketch.png":     {Data: []byte("png")},
 		"forest/raw/notes.txt":      {Data: []byte("notes")},
-		"drafts/draft.level.json":   {Data: []byte(`{}`)},
+		"drafts/draft.world.json":   {Data: []byte(`{}`)},
 		"forest/music/theme.ogg":    {Data: []byte("ogg")},
 		"forest/music/.assetignore": {Data: []byte("\n")},
 	}
@@ -41,7 +41,7 @@ func TestScanSkipsIgnoredFiles(t *testing.T) {
 	}
 	// keep.psd: the deeper file re-includes it. The ignore files
 	// themselves are never library files.
-	want := []string{"forest/forest.tmj", "forest/keep.psd", "forest/music/theme.ogg", "global/hit.wav"}
+	want := []string{"forest/forest.world.json", "forest/keep.psd", "forest/music/theme.ogg", "global/hit.wav"}
 	if !slices.Equal(files, want) {
 		t.Errorf("files %v, want %v", files, want)
 	}
@@ -121,7 +121,7 @@ func TestIgnoredFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []IgnoredFile{
-		{"drafts/draft.level.json", ".assetignore:3"},
+		{"drafts/draft.world.json", ".assetignore:3"},
 		{"forest/raw/notes.txt", "forest/.assetignore:1"},
 		{"forest/raw/sketch.png", "forest/.assetignore:1"},
 		{"global/art.psd", ".assetignore:2"},
@@ -134,10 +134,10 @@ func TestIgnoredFiles(t *testing.T) {
 func TestDiffFiles(t *testing.T) {
 	disk := ignoreFixture()
 	embedded := fstest.MapFS{
-		"global/hit.wav":         {},
-		"global/art.psd":         {}, // ignored on disk, so extra here
-		"forest/forest.tmj":      {},
-		"forest/music/theme.ogg": {},
+		"global/hit.wav":           {},
+		"global/art.psd":           {}, // ignored on disk, so extra here
+		"forest/forest.world.json": {},
+		"forest/music/theme.ogg":   {},
 	}
 	missing, extra, err := DiffFiles(disk, embedded)
 	if err != nil {

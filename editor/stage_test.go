@@ -11,7 +11,7 @@ import (
 	"github.com/weakpixel/engine/script"
 )
 
-// TestStagePlayStop: a prefab stage plays like a level (the game's systems
+// TestStagePlayStop: a prefab stage plays like a document (the game's systems
 // run, Step works in edit mode, Stop deletes what Play spawned and restores
 // what it moved) but keeps the editor camera.
 func TestStagePlayStop(t *testing.T) {
@@ -119,7 +119,7 @@ func TestStagePlayNavigates(t *testing.T) {
 	}
 }
 
-// TestSetScriptsLevel: with scripts off a level's behaviors do not run in
+// TestSetScriptsLevel: with scripts off a document's behaviors do not run in
 // Play; the switch reaches a runtime installed after it was set, and
 // turning scripts on during Play resumes them.
 func TestSetScriptsLevel(t *testing.T) {

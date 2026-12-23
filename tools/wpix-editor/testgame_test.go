@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/weakpixel/ecs"
@@ -27,7 +28,7 @@ import (
 )
 
 // TestEditorTestGameOpens builds the editor test game natively the way an
-// editor host does and checks that its level opens with every object.
+// editor host does and checks that its world opens with every object.
 func TestEditorTestGameOpens(t *testing.T) {
 	g := testgame.Game(nil)
 	g.Config = headless(g.Config)
@@ -36,12 +37,12 @@ func TestEditorTestGameOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer e.Close()
-	if s.Level() == nil {
-		t.Fatal("the level is not open")
+	if s.Document() == nil {
+		t.Fatal("the world is not open")
 	}
-	gametest.StepUntil(t, e, 60, "the level is applied", func() bool { return !s.Pending() })
-	if got := s.IDs(); !slices.Equal(got, testgame.LevelIDs) {
-		t.Errorf("ids = %v, want %v", got, testgame.LevelIDs)
+	gametest.StepUntil(t, e, 60, "the world is applied", func() bool { return !s.Pending() })
+	if got := s.IDs(); !slices.Equal(got, testgame.StartIDs) {
+		t.Errorf("ids = %v, want %v", got, testgame.StartIDs)
 	}
 }
 
@@ -76,7 +77,7 @@ func TestEditorTestGameBuilds(t *testing.T) {
 	if out, err := exec.Command("go", "run", "./testdata/game", "-o", assets).CombinedOutput(); err != nil {
 		t.Fatalf("go run: %v\n%s", err, out)
 	}
-	for _, key := range []string{testgame.Level, testgame.Prefab, testgame.Script, testgame.BehaviorPrefab, "global/hero/hero.anim.json"} {
+	for _, key := range []string{testgame.World, testgame.Prefab, testgame.Script, testgame.BehaviorPrefab, "global/hero/hero.anim.json"} {
 		if _, err := os.Stat(filepath.Join(assets, filepath.FromSlash(key))); err != nil {
 			t.Error(err)
 		}
@@ -123,8 +124,8 @@ func TestExtensionPrefabStage(t *testing.T) {
 	defer e.Close()
 	doc, _ := json.Marshal(map[string]string{"type": "document", "text": spinPrefab})
 	br.Receive(doc)
-	gametest.StepUntil(t, e, 60, "the prefab is applied", func() bool { return s.Level() != nil && !s.Pending() })
-	if err := s.Level().Err(); err != nil {
+	gametest.StepUntil(t, e, 60, "the prefab is applied", func() bool { return s.Document() != nil && !s.Pending() })
+	if err := s.Document().Err(); err != nil {
 		t.Fatalf("prefab: %v", err)
 	}
 	spins := ecs.NewView1[spin.Spin](e.World())
@@ -176,8 +177,8 @@ func TestEditorTestGameBehaviorPrefab(t *testing.T) {
 	}
 	doc, _ := json.Marshal(map[string]string{"type": "document", "text": string(text)})
 	br.Receive(doc)
-	gametest.StepUntil(t, e, 60, "the prefab is applied", func() bool { return s.Level() != nil && !s.Pending() })
-	if err := s.Level().Err(); err != nil {
+	gametest.StepUntil(t, e, 60, "the prefab is applied", func() bool { return s.Document() != nil && !s.Pending() })
+	if err := s.Document().Err(); err != nil {
 		t.Fatalf("prefab: %v", err)
 	}
 	br.Receive([]byte(`{"type":"scriptParams","path":"` + testgame.Script + `"}`))
@@ -231,8 +232,8 @@ func TestPrefabStageSchemaComponent(t *testing.T) {
 	defer e.Close()
 	doc, _ := json.Marshal(map[string]string{"type": "document", "text": boltPrefab})
 	br.Receive(doc)
-	gametest.StepUntil(t, e, 60, "the prefab is applied", func() bool { return s.Level() != nil && !s.Pending() })
-	if err := s.Level().Err(); err != nil {
+	gametest.StepUntil(t, e, 60, "the prefab is applied", func() bool { return s.Document() != nil && !s.Pending() })
+	if err := s.Document().Err(); err != nil {
 		t.Fatalf("prefab: %v", err)
 	}
 	c, ok := god.LookupComponent("", "Bolt")
@@ -295,8 +296,8 @@ func stamina(t *testing.T, e *game.Engine, s *editor.Session, id string) reflect
 }
 
 // TestEditorTestGameLibrary opens the test game's library component in
-// both stages. In the level stage the GOD file and the library both
-// register Stamina and get one type: the level places it and scripts
+// both stages. In the world stage the GOD file and the library both
+// register Stamina and get one type: the world places it and scripts
 // import the library. The prefab stage builds it from the GOD file alone,
 // with its asset field a handle.
 func TestEditorTestGameLibrary(t *testing.T) {
@@ -316,23 +317,23 @@ func TestEditorTestGameLibrary(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { e.Close() })
-		text, err := fs.ReadFile(testgame.Files(), page.Path)
+		text, err := fs.ReadFile(testgame.Files(), strings.TrimSuffix(page.Path, "#track"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		doc, _ := json.Marshal(map[string]string{"type": "document", "text": string(text)})
 		br.Receive(doc)
-		gametest.StepUntil(t, e, 60, "the document is applied", func() bool { return s.Level() != nil && !s.Pending() })
-		if err := s.Level().Err(); err != nil {
+		gametest.StepUntil(t, e, 60, "the document is applied", func() bool { return s.Document() != nil && !s.Pending() })
+		if err := s.Document().Err(); err != nil {
 			t.Fatal(err)
 		}
 		return e, s, rec
 	}
 
-	t.Run("level", func(t *testing.T) {
-		e, s, rec := open(t, host.Page{Path: testgame.LibraryLevel})
+	t.Run("world", func(t *testing.T) {
+		e, s, rec := open(t, host.Page{Path: testgame.World + "#track"})
 		if got := stamina(t, e, s, "runner").FieldByName("Value").Interface(); got != float32(7) {
-			t.Errorf("Stamina.Value = %v, want 7 (the level's override)", got)
+			t.Errorf("Stamina.Value = %v, want 7 (the room's override)", got)
 		}
 		rt := script.Of(e.World())
 		if rt == nil {

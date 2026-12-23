@@ -24,7 +24,7 @@ const (
 	EnvBridgeToken = "WPIX_BRIDGE_TOKEN"
 )
 
-// maxLine caps one message line, a level document included.
+// maxLine caps one message line, a document included.
 const maxLine = 64 << 20
 
 // writeTimeout bounds one message write, so a host that stopped reading

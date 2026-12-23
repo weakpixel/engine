@@ -185,7 +185,7 @@ func TestWorldLayerTools(t *testing.T) {
 	mustContain(t, fail("move_world_layer", `{`+path+`,"id":"back","index":9}`), "out of range")
 	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"back","effect":{"blend":"bogus"}}`), "unknown blend")
 	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"back","ySort":true,"expect":"0000"}`), "changed since")
-	mustContain(t, fail("add_world_layer", `{"path":"w/other.level.json","id":"x","kind":"objects"}`), "other.level.json")
+	mustContain(t, fail("add_world_layer", `{"path":"w/other.prefab.json","id":"x","kind":"objects"}`), "other.prefab.json")
 	if read() != before {
 		t.Error("a refused edit changed the file")
 	}

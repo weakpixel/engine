@@ -44,7 +44,7 @@ func newFixtureFS(t *testing.T, cfg Config, files fstest.MapFS) *fixture {
 	t.Helper()
 	f := &fixture{t: t, src: &input.ManualSource{}}
 	if cfg.Path == "" {
-		cfg.Path = "test.level.json"
+		cfg.Path = "test.prefab.json"
 	}
 	cfg.Events = func(ev Event) { f.events = append(f.events, ev) }
 	f.s = New(cfg)
@@ -73,7 +73,7 @@ func (f *fixture) open(doc string) {
 	}
 }
 
-// unzoom sets the editor camera's zoom back to 1 after the opened level was
+// unzoom sets the editor camera's zoom back to 1 after the opened document was
 // framed, so a window pixel the test moves the mouse is one world unit.
 func (f *fixture) unzoom() { f.e.Camera().Zoom = 1 }
 
@@ -96,7 +96,7 @@ func (f *fixture) update() {
 func (f *fixture) settle() {
 	f.t.Helper()
 	gametest.StepUntil(f.t, f.e, 60, "every asset loaded", func() bool {
-		return f.e.Assets().Global().Done() && (f.s.Level() == nil || f.s.Level().Scope().Done())
+		return f.e.Assets().Global().Done() && (f.s.Document() == nil || f.s.Document().Scope().Done())
 	})
 }
 
@@ -149,8 +149,8 @@ func TestOpenNeedsIDs(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("Open = %v, want an error containing %q", err, tt.want)
 			}
-			if f.s.Level() != nil || len(f.e.Levels()) != 0 {
-				t.Fatal("a failed Open left a level")
+			if f.s.Document() != nil || len(f.e.Rooms()) != 0 {
+				t.Fatal("a failed Open left a document")
 			}
 		})
 	}
@@ -166,8 +166,8 @@ func TestApplyByID(t *testing.T) {
 	f.open(doc(visual("a", 1, 2, 0), visual("b", 3, 4, 0)))
 	w := f.e.World()
 	a, b := f.entity("a"), f.entity("b")
-	if l := f.s.Level(); l == nil || len(l.Objects()) != 2 || l.Objects()[0].ID != "a" {
-		t.Fatalf("level objects %v", l.Objects())
+	if l := f.s.Document(); l == nil || len(l.Objects()) != 2 || l.Objects()[0].ID != "a" {
+		t.Fatalf("document objects %v", l.Objects())
 	}
 
 	// A change the document does not know about: only components whose JSON
@@ -196,8 +196,8 @@ func TestApplyByID(t *testing.T) {
 	if got := f.s.IDs(); !slices.Equal(got, []string{"c", "a"}) {
 		t.Errorf("IDs = %v", got)
 	}
-	if objs := f.s.Level().Objects(); len(objs) != 2 || objs[0].ID != "c" || objs[1].Entity != a {
-		t.Errorf("level objects %v", objs)
+	if objs := f.s.Document().Objects(); len(objs) != 2 || objs[0].ID != "c" || objs[1].Entity != a {
+		t.Errorf("document objects %v", objs)
 	}
 
 	// Reformatted but equal JSON is not a change.
@@ -334,7 +334,7 @@ func TestPick(t *testing.T) {
 	}
 }
 
-// TestOpenFitsZoom: opening a level zooms so its objects fill 90% of the
+// TestOpenFitsZoom: opening a document zooms so its objects fill 90% of the
 // view: a wide level zooms out, a lone small sprite zooms in, at most 8x.
 func TestOpenFitsZoom(t *testing.T) {
 	tests := []struct {
@@ -368,9 +368,9 @@ func TestDragEmitsOneEdit(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.open(doc(visual("a", 0, 0, 0), visual("b", 50, 0, 0)))
 	f.settle()
-	// The first edit tick framed the camera on the level; a is at world (0, 0).
+	// The first edit tick framed the camera on the document; a is at world (0, 0).
 	if c := f.e.Camera().Pos; c != (gfx.Vec2{X: 25, Y: 0}) {
-		t.Fatalf("camera at %v, want the center of the level (25, 0)", c)
+		t.Fatalf("camera at %v, want the center of the document (25, 0)", c)
 	}
 	f.unzoom()
 	origin := f.e.Camera().WorldToScreen(gfx.Vec2{}, image.Pt(screenW, screenH))
@@ -591,7 +591,7 @@ func TestCameraReportedWhenSettled(t *testing.T) {
 }
 
 // TestSetCameraSurvivesOpen: a restored camera is not replaced by the
-// framing a newly opened level gets.
+// framing a newly opened document gets.
 func TestSetCameraSurvivesOpen(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.s.SetCamera(gfx.Vec2{X: 500, Y: 500}, 3)
@@ -599,7 +599,7 @@ func TestSetCameraSurvivesOpen(t *testing.T) {
 	f.settle()
 	f.update()
 	if cam := f.e.Camera(); cam.Pos != (gfx.Vec2{X: 500, Y: 500}) || cam.Zoom != 3 {
-		t.Errorf("camera %v zoom %v; the level framed over the restored view", cam.Pos, cam.Zoom)
+		t.Errorf("camera %v zoom %v; the document framed over the restored view", cam.Pos, cam.Zoom)
 	}
 }
 
@@ -800,7 +800,7 @@ func TestSessionName(t *testing.T) {
 }
 
 // TestOpenAtSwitchesLevel: switching files stops Play, clears the
-// selection, uses the new path and frames the new level.
+// selection, uses the new path and frames the new document.
 func TestOpenAtSwitchesLevel(t *testing.T) {
 	resets := 0
 	f := newFixture(t, Config{OnReset: func(*game.Engine) { resets++ }})
@@ -821,7 +821,7 @@ func TestOpenAtSwitchesLevel(t *testing.T) {
 	f.update()
 	f.events = nil
 
-	if err := f.s.OpenAt("b.level.json", []byte(doc(visual("b", 100, 60, 0)))); err != nil {
+	if err := f.s.OpenAt("b.prefab.json", []byte(doc(visual("b", 100, 60, 0)))); err != nil {
 		t.Fatal(err)
 	}
 	f.settle()
@@ -830,16 +830,16 @@ func TestOpenAtSwitchesLevel(t *testing.T) {
 		t.Errorf("playing %v, OnReset called %d times", f.s.Playing(), resets)
 	}
 	if spawned == (ecs.Entity{}) || w.IsAlive(a) || w.IsAlive(spawned) {
-		t.Error("entities of the old level survived the switch")
+		t.Error("entities of the old document survived the switch")
 	}
 	if !slices.Equal(f.s.IDs(), []string{"b"}) || len(f.s.Selected()) != 0 {
 		t.Errorf("ids %v, selection %v", f.s.IDs(), f.s.Selected())
 	}
-	if p := f.s.Level().Path(); p != "b.level.json" {
+	if p := f.s.Document().Path(); p != "b.prefab.json" {
 		t.Errorf("level path %q", p)
 	}
 	if cam := f.e.Camera(); cam.Pos != (gfx.Vec2{X: 100, Y: 60}) {
-		t.Errorf("camera at %v, want the new level framed", cam.Pos)
+		t.Errorf("camera at %v, want the new document framed", cam.Pos)
 	}
 	var sel, modes int
 	for _, ev := range f.events {
@@ -857,22 +857,22 @@ func TestOpenAtSwitchesLevel(t *testing.T) {
 	}
 
 	// A camera restored after the switch wins over framing.
-	if err := f.s.OpenAt("c.level.json", []byte(doc(visual("c", -40, 0, 0)))); err != nil {
+	if err := f.s.OpenAt("c.prefab.json", []byte(doc(visual("c", -40, 0, 0)))); err != nil {
 		t.Fatal(err)
 	}
 	f.s.SetCamera(gfx.Vec2{X: 7, Y: 8}, 3)
 	f.settle()
 	f.update()
 	if cam := f.e.Camera(); cam.Pos != (gfx.Vec2{X: 7, Y: 8}) || cam.Zoom != 3 {
-		t.Errorf("camera %v zoom %v; the level framed over the restored view", cam.Pos, cam.Zoom)
+		t.Errorf("camera %v zoom %v; the document framed over the restored view", cam.Pos, cam.Zoom)
 	}
 
 	// A document that does not parse changes nothing.
-	if err := f.s.OpenAt("d.level.json", []byte(`{"objects":[{}]}`)); err == nil {
+	if err := f.s.OpenAt("d.prefab.json", []byte(`{"objects":[{}]}`)); err == nil {
 		t.Fatal("OpenAt accepted an object without id")
 	}
-	if !slices.Equal(f.s.IDs(), []string{"c"}) || f.s.Level().Path() != "c.level.json" {
-		t.Errorf("a bad document changed the level: ids %v, path %q", f.s.IDs(), f.s.Level().Path())
+	if !slices.Equal(f.s.IDs(), []string{"c"}) || f.s.Document().Path() != "c.prefab.json" {
+		t.Errorf("a bad document changed the document: ids %v, path %q", f.s.IDs(), f.s.Document().Path())
 	}
 }
 

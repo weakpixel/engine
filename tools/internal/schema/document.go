@@ -2,28 +2,23 @@ package schema
 
 import "github.com/weakpixel/engine/god"
 
-// documentSchema builds the JSON Schema of a serialized GOD document (a
-// level, or with prefab set a prefab file) from the project's components
+// prefabSchema builds the JSON Schema of a prefab file, a serialized GOD
+// document with one object, from the project's components
 // (doc/guide/god/game-object-definition.md#3-serialized-god).
 //
 // Every component key is a property of "components"; unknown keys are errors,
 // as in god.Deserialize. The value shapes sit in if/else on "prefab", so a
 // property's own shape is either the full component or its override. No
 // component is required: an object is the set of components it has.
-func documentSchema(prefab bool, comps []god.ComponentSchema) map[string]any {
+func prefabSchema(comps []god.ComponentSchema) map[string]any {
 	entry, defs := objectEntry(comps)
-	objectsS := map[string]any{"type": "array", "items": entry}
-	title, desc := "weakpixel level (*.level.json)", "A serialized GOD document: the objects of a level."
-	if prefab {
-		objectsS["minItems"], objectsS["maxItems"] = 1, 1
-		title, desc = "weakpixel prefab (*.prefab.json)", "A serialized GOD document with exactly one object."
-	}
 	return map[string]any{
-		"$schema": jsonSchemaURL, "title": title, "description": desc,
-		"type": "object", "additionalProperties": false, "required": []string{"objects"},
+		"$schema": jsonSchemaURL, "title": "weakpixel prefab (*.prefab.json)",
+		"description": "A serialized GOD document with exactly one object.",
+		"type":        "object", "additionalProperties": false, "required": []string{"objects"},
 		"properties": map[string]any{
 			"name":    map[string]any{"type": "string", "description": "Label for editors; never used for lookups."},
-			"objects": objectsS,
+			"objects": map[string]any{"type": "array", "items": entry, "minItems": 1, "maxItems": 1},
 		},
 		"definitions": defs,
 	}

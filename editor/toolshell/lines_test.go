@@ -34,10 +34,10 @@ func TestOpenFile(t *testing.T) {
 	f := newFixture(t, Config{Transport: tr})
 	f.tick(time.Millisecond)
 	tr.types()
-	if err := f.s.OpenFile("levels/a/level-1.level.json"); err != nil {
+	if err := f.s.OpenFile("a/coin.prefab.json"); err != nil {
 		t.Fatal(err)
 	}
-	if len(tr.msgs) != 1 || tr.msgs[0]["type"] != "open" || tr.msgs[0]["path"] != "levels/a/level-1.level.json" {
+	if len(tr.msgs) != 1 || tr.msgs[0]["type"] != "open" || tr.msgs[0]["path"] != "a/coin.prefab.json" {
 		t.Errorf("messages = %v, want one open with the key", tr.msgs)
 	}
 	for _, bad := range []string{"", "../x.json", "/abs.json"} {
@@ -53,10 +53,10 @@ func TestOpenFile(t *testing.T) {
 func TestOpenFileNativeSetsStatus(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.tick(time.Millisecond)
-	if err := f.s.OpenFile("a.level.json"); err != nil {
+	if err := f.s.OpenFile("a.prefab.json"); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.s.fullState().Status; got != "Open a.level.json in your editor" {
+	if got := f.s.fullState().Status; got != "Open a.prefab.json in your editor" {
 		t.Errorf("status = %q", got)
 	}
 }

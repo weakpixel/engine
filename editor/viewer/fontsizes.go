@@ -22,14 +22,14 @@ const (
 // defaultSizes are shown when the project uses the font nowhere.
 var defaultSizes = []float64{12, 16, 24, 32}
 
-// scanFile reports whether name is a file whose text names fonts: levels and
+// scanFile reports whether name is a file whose text names fonts: worlds and
 // prefabs hold the keys of Label.Font.
 func scanFile(name string) bool {
 	k := fileformat.KindOf(name)
-	return k == fileformat.KindLevel || k == fileformat.KindPrefab
+	return k == fileformat.KindWorld || k == fileformat.KindPrefab
 }
 
-// projectFiles lists the files to scan: every level and prefab under fsys
+// projectFiles lists the files to scan: every world and prefab under fsys
 // (the page build lists folders through its file system).
 func projectFiles(fsys fs.FS) []string {
 	var out []string

@@ -2,19 +2,26 @@ package mcpserver
 
 import (
 	"encoding/json"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 )
 
-// objectOf returns the object with id in the level as the document holds it.
+// objectOf returns the object with id in the room key ("<world>#<room>") as the
+// document holds it.
 func objectOf(t *testing.T, s any, dir, key, id string) map[string]any {
 	t.Helper()
 	var doc struct {
 		Objects []map[string]any `json:"objects"`
 	}
-	if err := json.Unmarshal([]byte(readAsset(t, dir, key)), &doc); err != nil {
+	world, room, _ := strings.Cut(key, "#")
+	_, r, err := worldfile.DecodeRoom([]byte(readAsset(t, dir, world)), room)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(r.Document(), &doc); err != nil {
 		t.Fatal(err)
 	}
 	for _, o := range doc.Objects {
@@ -27,13 +34,13 @@ func objectOf(t *testing.T, s any, dir, key, id string) map[string]any {
 }
 
 func TestObjects(t *testing.T) {
-	doc := `"path":"` + levelA + `"`
+	doc := `"path":"` + roomA + `"`
 
 	t.Run("place_object writes what the editor's create writes", func(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
-		mustCall(t, s, "create_document", `{"path":"levels/new/new.level.json","name":"New"}`)
-		key := "levels/new/new.level.json"
+		mustCall(t, s, "create_document", `{"path":"levels/new/new.world.json","name":"New"}`)
+		key := "levels/new/new.world.json#start"
 		// The same sequence as bridge.TestCreateGolden: visual-1 exists, then
 		// a Sprite and an AnimatedSprite are created at (30, 40).
 		mustCall(t, s, "place_object", `{"path":"`+key+`","preset":"Sprite","x":0,"y":0,"id":"visual-1"}`)
@@ -62,12 +69,12 @@ func TestObjects(t *testing.T) {
 	t.Run("ids, layers and the appended text", func(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
-		before := readAsset(t, dir, levelA)
+		before := readAsset(t, dir, worldA)
 		out := mustCall(t, s, "place_object", `{`+doc+`,"preset":"demo.Crate","x":5,"y":6.5}`)
 		if out["id"] != "crate-1" {
 			t.Errorf("id = %v", out["id"])
 		}
-		if got := readAsset(t, dir, levelA); !strings.HasPrefix(got, strings.TrimSuffix(before, "\n    }\n  ]\n}\n")+"\n    },\n    {\n") {
+		if got := readAsset(t, dir, worldA); !strings.HasPrefix(got, strings.TrimSuffix(before, "\n        }\n      ]\n    }\n  ]\n}\n")+"\n        },\n        {\n") {
 			t.Errorf("text before the new object changed:\n%s", got)
 		}
 		if mustCall(t, s, "place_object", `{`+doc+`,"preset":"demo.Crate","x":0,"y":0}`)["id"] != "crate-2" {
@@ -80,7 +87,7 @@ func TestObjects(t *testing.T) {
 		if mustCall(t, s, "place_object", `{`+doc+`,"x":3,"y":0}`)["id"] != "object-1" {
 			t.Error("an object without a preset is not object-1")
 		}
-		if comps := objectOf(t, nil, dir, levelA, "object-1")["components"].(map[string]any); len(comps) != 1 || comps["Transform"] == nil {
+		if comps := objectOf(t, nil, dir, roomA, "object-1")["components"].(map[string]any); len(comps) != 1 || comps["Transform"] == nil {
 			t.Errorf("object without a preset = %v", comps)
 		}
 		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"preset":"demo.Crate","prefab":"global/prefabs/crate.prefab.json","x":0,"y":0}`), "not both")
@@ -88,7 +95,7 @@ func TestObjects(t *testing.T) {
 
 		// An explicit layer goes into the drawn components.
 		mustCall(t, s, "place_object", `{`+doc+`,"preset":"Sprite","x":1,"y":2,"layer":7,"id":"v"}`)
-		sprite := objectOf(t, nil, dir, levelA, "v")["components"].(map[string]any)["Sprite"].(map[string]any)
+		sprite := objectOf(t, nil, dir, roomA, "v")["components"].(map[string]any)["Sprite"].(map[string]any)
 		if sprite["Layer"] != 7.0 {
 			t.Errorf("sprite = %v", sprite)
 		}
@@ -101,14 +108,14 @@ func TestObjects(t *testing.T) {
 		if out["id"] != "crate-1" {
 			t.Errorf("id = %v", out["id"])
 		}
-		obj := objectOf(t, nil, dir, levelA, "crate-1")
+		obj := objectOf(t, nil, dir, roomA, "crate-1")
 		want := `{"components":{"Transform":{"Pos":{"X":12}}},"id":"crate-1","prefab":"global/prefabs/crate.prefab.json"}`
 		if got, _ := json.Marshal(obj); string(got) != want {
 			t.Errorf("instance = %s\nwant %s", got, want)
 		}
 		// A position equal to the prefab's writes no override.
 		mustCall(t, s, "place_object", `{`+doc+`,"prefab":"global/prefabs/crate.prefab.json","x":0,"y":0,"id":"home"}`)
-		if got, _ := json.Marshal(objectOf(t, nil, dir, levelA, "home")); string(got) != `{"components":{},"id":"home","prefab":"global/prefabs/crate.prefab.json"}` {
+		if got, _ := json.Marshal(objectOf(t, nil, dir, roomA, "home")); string(got) != `{"components":{},"id":"home","prefab":"global/prefabs/crate.prefab.json"}` {
 			t.Errorf("instance = %s", got)
 		}
 		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"prefab":"global/prefabs/none.prefab.json","x":0,"y":0}`), "does not exist")
@@ -120,7 +127,7 @@ func TestObjects(t *testing.T) {
 	t.Run("remove_object refuses a referenced id", func(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
-		before := readAsset(t, dir, levelA)
+		before := readAsset(t, dir, worldA)
 		mustCall(t, s, "add_component", `{`+doc+`,"id":"bare","component":"refs.Follow","value":{"Target":"left","Others":[null,"left"],"Icon":"","Sound":"","Path":[]}}`)
 		msg := mustFail(t, s, "remove_object", `{`+doc+`,"id":"left"}`)
 		mustContain(t, msg, `object "bare" component refs.Follow $.Target`)
@@ -128,7 +135,7 @@ func TestObjects(t *testing.T) {
 		mustCall(t, s, "remove_object", `{`+doc+`,"id":"bare"}`)
 		mustCall(t, s, "remove_object", `{`+doc+`,"id":"left"}`)
 		mustCall(t, s, "remove_object", `{`+doc+`,"index":0}`)
-		if got := readAsset(t, dir, levelA); got != "{\n  \"name\": \"Level A\",\n  \"objects\": []\n}\n" {
+		if got := readAsset(t, dir, worldA); !strings.Contains(got, "\n      \"objects\": []\n    }\n  ]\n}\n") {
 			t.Errorf("file = %q (was %q)", got, before)
 		}
 		mustContain(t, mustFail(t, s, "remove_object", `{`+doc+`,"id":"left"}`), `no object with id "left"`)

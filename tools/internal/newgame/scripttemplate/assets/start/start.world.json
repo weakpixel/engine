@@ -1,0 +1,30 @@
+{
+  "format": "weakpixel.world",
+  "version": 0,
+  "name": "Start",
+  "defaultRoom": "start",
+  "tileSize": { "x": 16, "y": 16 },
+  "layers": [{ "id": "main", "kind": "objects" }],
+  "tilesets": [],
+  "rooms": [
+    {
+      "id": "start",
+      "position": { "x": 0, "y": 0 },
+      "size": { "x": 320, "y": 192 },
+      "objects": [
+        {
+          "id": "player",
+          "layer": "main",
+          "components": {
+            "Transform": { "Pos": { "X": 160, "Y": 96 } },
+            "Sprite": {
+              "ID": "global/sprites/player.png",
+              "Layer": 1,
+              "Origin": { "X": 0.5, "Y": 0.5 }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

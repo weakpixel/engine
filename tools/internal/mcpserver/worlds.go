@@ -16,7 +16,7 @@ import (
 // checkWorld runs the offline checks on a native world document
 // (*.world.json): worldfile.Validate (layers, tilesets, rooms, map layers,
 // tiles), then each room's objects as a GOD document, as checkDocument does
-// for a level. It returns every problem, each naming its JSON path.
+// for a prefab. It returns every problem, each naming its JSON path.
 func (t *tools) checkWorld(key string, data []byte) []string {
 	if err := worldfile.Validate(data); err != nil {
 		return strings.Split(err.Error(), "\n")
@@ -50,7 +50,7 @@ type worldRoom struct {
 	Objects []worldObject `json:"objects"`
 }
 
-// worldObject is one object of a room: a level object plus its layer.
+// worldObject is one object of a room: a document's object plus its layer.
 type worldObject struct {
 	Index  int    `json:"index"`
 	ID     string `json:"id,omitempty"`
@@ -119,7 +119,7 @@ func worldSummary(data []byte) (name string, rooms, objects int, err error) {
 	return f.Name, len(f.Rooms), objects, nil
 }
 
-// readWorldFile reads the world document at key, as readDoc reads a level.
+// readWorldFile reads the world document at key, as readDoc reads a prefab.
 func (t *tools) readWorldFile(key string) (clean string, data []byte, err error) {
 	abs, clean, err := t.p.AssetPath(key)
 	if err != nil {
@@ -147,24 +147,9 @@ func (t *tools) editRoom(key, room, expect string, edit editFunc) (map[string]an
 	if err := checkExpect(clean, expect, data); err != nil {
 		return nil, err
 	}
-	if room == "" {
-		return nil, fmt.Errorf(`%s is a world: give "room", the id of one of its rooms (read_document lists them)`, clean)
-	}
-	f, err := worldfile.Decode(data)
+	doc, err := roomDocument(clean, room, data)
 	if err != nil {
-		return nil, fmt.Errorf("%s does not decode, so no edit is made: %w", clean, err)
-	}
-	ri := slices.IndexFunc(f.Rooms, func(r worldfile.RoomRef) bool { return r.ID == room })
-	if ri < 0 {
-		return nil, fmt.Errorf("%s has no room %q (read_document lists its rooms)", clean, room)
-	}
-	r, err := f.Room(room)
-	if err != nil {
-		return nil, fmt.Errorf("%s: room %s does not decode, so no edit is made: %w", clean, room, err)
-	}
-	doc, err := parseDocument(r.Document())
-	if err != nil {
-		return nil, fmt.Errorf("%s: room %s: %w", clean, room, err)
+		return nil, err
 	}
 	before := t.checkWorld(clean, data)
 	next, err := worldedit.EditRoom(data, room, func(roomText []byte) ([]byte, error) {
@@ -176,6 +161,30 @@ func (t *tools) editRoom(key, room, expect string, edit editFunc) (map[string]an
 	return t.commit(clean, data, next, before)
 }
 
+// roomDocument is the document of the objects of the room room in data, the
+// text of the world key.
+func roomDocument(key, room string, data []byte) (*document, error) {
+	if room == "" {
+		return nil, fmt.Errorf(`%s is a world: give "room", the id of one of its rooms (read_document lists them)`, key)
+	}
+	f, err := worldfile.Decode(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s does not decode: %w", key, err)
+	}
+	if !slices.ContainsFunc(f.Rooms, func(r worldfile.RoomRef) bool { return r.ID == room }) {
+		return nil, fmt.Errorf("%s has no room %q (read_document lists its rooms)", key, room)
+	}
+	r, err := f.Room(room)
+	if err != nil {
+		return nil, fmt.Errorf("%s: room %s does not decode: %w", key, room, err)
+	}
+	doc, err := parseDocument(r.Document())
+	if err != nil {
+		return nil, fmt.Errorf("%s: room %s: %w", key, room, err)
+	}
+	return doc, nil
+}
+
 type objectLayerArgs struct {
 	objArgs
 	Layer string `json:"layer"`
@@ -184,7 +193,7 @@ type objectLayerArgs struct {
 // setObjectLayer writes the "layer" of an object of a world room with
 // worldedit.SetObjectLayer.
 func (t *tools) setObjectLayer(_ context.Context, a objectLayerArgs) (any, error) {
-	if !isWorldKey(a.Path) {
+	if a.Path, a.Room = a.split(); !isWorldKey(a.Path) {
 		return nil, fmt.Errorf("%s is not a world: only the objects of world rooms have a layer", a.Path)
 	}
 	if a.Layer == "" {

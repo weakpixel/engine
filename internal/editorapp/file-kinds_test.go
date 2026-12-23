@@ -29,6 +29,7 @@ import (
 	"github.com/weakpixel/engine/speech"
 	"github.com/weakpixel/engine/tiled"
 	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap/tiledimport"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
@@ -57,7 +58,6 @@ func bySuffix(t *testing.T) map[string]struct{ text, sub string } {
 	}
 	fx, _ := fxedit.NewEffect("x/art/box.fx.json") // its sprite is art/box.png
 	return map[string]struct{ text, sub string }{
-		".level.json":    {`{"objects":[]}`, ""},
 		".prefab.json":   {`{"objects":[{"id":"a","components":{"Transform":{}}}]}`, ""},
 		".world.json":    {roomJSON, ""},
 		".fx.json":       {string(fx), ""},
@@ -69,7 +69,6 @@ func bySuffix(t *testing.T) map[string]struct{ text, sub string } {
 		".tmj":           {mapJSON, ""},
 		".tsj":           {tilesetJSON, "#0"},
 		".tsx":           {tilesetXML, "#0"},
-		".world":         {`{"maps":[{"fileName":"art/m.tmj","x":0,"y":0}]}`, ""},
 		".png":           {string(boxPNG(t)), ""},
 		".jpg":           {jpg.String(), ""},
 		".jpeg":          {jpg.String(), ""},
@@ -96,7 +95,6 @@ func fileKindEngine(t *testing.T, name, text string) *game.Engine {
 		"x/" + name:                {Data: []byte(text)},
 		"x/art/box.png":            {Data: boxPNG(t)},
 		"x/art/hero.aseprite.json": {Data: []byte(strings.ReplaceAll(exportJSON, "art/box.png", "box.png"))},
-		"x/art/m.tmj":              {Data: []byte(mapJSON)},
 	}
 	lib, err := library.Open(files)
 	if err != nil {
@@ -145,8 +143,8 @@ func TestFileKindsLoad(t *testing.T) {
 					sc := e.Assets().NewScope("test")
 					key := "x/" + name
 					switch kind {
-					case fileformat.KindLevel: // the engine spawns levels itself
-						if _, err := e.LoadLevel(key); err != nil {
+					case fileformat.KindMap: // only the editor's preview reads it
+						if _, err := tiledimport.Convert(key, []byte(s.text)); err != nil {
 							t.Fatal(err)
 						}
 						return
@@ -232,7 +230,6 @@ func TestSuffixConstants(t *testing.T) {
 		tiled.MapSuffix:        fileformat.KindMap,
 		tiled.TilesetSuffix:    fileformat.KindTileset,
 		tiled.TilesetXMLSuffix: fileformat.KindTileset,
-		tiled.WorldSuffix:      fileformat.KindTiledWorld,
 		worldfile.Suffix:       fileformat.KindWorld,
 	} {
 		if !slices.Contains(want.Suffixes(), suffix) {

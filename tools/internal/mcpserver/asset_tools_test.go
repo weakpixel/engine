@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"encoding/json"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +16,7 @@ func q(s string) string {
 }
 
 func TestAssets(t *testing.T) {
-	doc := `"path":"` + levelA + `"`
+	doc := `"path":"` + roomA + `"`
 
 	t.Run("set_asset_field checks the key against the field", func(t *testing.T) {
 		dir := copyFixture(t)
@@ -25,19 +26,19 @@ func TestAssets(t *testing.T) {
 			return `{` + doc + `,"id":"left","component":"refs.Follow","field":["` + field + `"],"asset":` + q(asset) + `}`
 		}
 		mustCall(t, s, "set_asset_field", set("Icon", "global/dot.png"))
-		mustContain(t, readAsset(t, dir, levelA), `"Icon": "global/dot.png"`)
+		mustContain(t, readAsset(t, dir, worldA), `"Icon": "global/dot.png"`)
 		mustCall(t, s, "set_asset_field", set("Icon", "global/dot.png#frame-2"))
-		before := readAsset(t, dir, levelA)
+		before := readAsset(t, dir, worldA)
 		mustContain(t, mustFail(t, s, "set_asset_field", set("Sound", "global/dot.png")), "is a texture, the field takes a sound")
 		mustContain(t, mustFail(t, s, "set_asset_field", set("Icon", "global/none.png")), "does not exist")
 		mustContain(t, mustFail(t, s, "set_asset_field", set("Icon", "../../go.mod")), "outside")
 		mustContain(t, mustFail(t, s, "set_asset_field", set("Target", "global/dot.png")), "not an asset field")
 		mustContain(t, mustFail(t, s, "set_asset_field", set("Nope", "global/dot.png")), "no field")
-		if readAsset(t, dir, levelA) != before {
+		if readAsset(t, dir, worldA) != before {
 			t.Error("a refused edit changed the file")
 		}
 		mustCall(t, s, "set_asset_field", set("Icon", ""))
-		if strings.Contains(readAsset(t, dir, levelA), `"Icon"`) {
+		if strings.Contains(readAsset(t, dir, worldA), `"Icon"`) {
 			t.Error(`an empty asset key (the default) stayed in the file`)
 		}
 	})
@@ -45,19 +46,20 @@ func TestAssets(t *testing.T) {
 	t.Run("create_document", func(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
-		out := mustCall(t, s, "create_document", `{"path":"levels/b/deep/b.level.json","name":"B"}`)
-		if out["text"] != "{\n  \"name\": \"B\",\n  \"objects\": []\n}\n" {
+		out := mustCall(t, s, "create_document", `{"path":"levels/b/deep/b.world.json","name":"B"}`)
+		if out["text"] != string(worldfile.New("B", worldfile.Point{X: 16, Y: 16})) {
 			t.Errorf("text = %q", out["text"])
 		}
-		if readAsset(t, dir, "levels/b/deep/b.level.json") != out["text"] {
+		if readAsset(t, dir, "levels/b/deep/b.world.json") != out["text"] {
 			t.Error("file differs from the result")
 		}
-		mustCall(t, s, "create_document", `{"path":"levels/c.level.json"}`)
-		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/b/deep/b.level.json"}`), "already exists")
+		mustCall(t, s, "create_document", `{"path":"levels/c.world.json"}`)
+		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/b/deep/b.world.json"}`), "already exists")
 		mustContain(t, mustFail(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","preset":"demo.Nope"}`), `unknown preset "demo.Nope"`)
-		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.level.json","preset":"demo.Crate"}`), "place_object")
+		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.world.json","preset":"demo.Crate"}`), "place_object")
 		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.png"}`), "not a document")
-		mustContain(t, mustFail(t, s, "create_document", `{"path":"../x.level.json"}`), "outside")
+		mustContain(t, mustFail(t, s, "create_document", `{"path":"levels/x.level.json"}`), "a level is a room of a world")
+		mustContain(t, mustFail(t, s, "create_document", `{"path":"../x.world.json"}`), "outside")
 
 		mustCall(t, s, "create_document", `{"path":"global/prefabs/p.prefab.json","preset":"demo.Crate"}`)
 		doc := mustCall(t, s, "read_document", `{"path":"global/prefabs/p.prefab.json"}`)
@@ -75,7 +77,7 @@ func TestAssets(t *testing.T) {
 			t.Errorf("empty prefab = %s", readAsset(t, dir, "global/prefabs/empty.prefab.json"))
 		}
 		// The new prefab can be instantiated.
-		mustCall(t, s, "place_object", `{`+doc2(levelA)+`,"prefab":"global/prefabs/p.prefab.json","x":1,"y":1}`)
+		mustCall(t, s, "place_object", `{`+doc2(roomA)+`,"prefab":"global/prefabs/p.prefab.json","x":1,"y":1}`)
 	})
 
 	t.Run("write_asset_document validates by kind", func(t *testing.T) {
@@ -84,29 +86,30 @@ func TestAssets(t *testing.T) {
 		write := func(key, text string) string {
 			return `{"path":` + q(key) + `,"text":` + q(text) + `}`
 		}
-		// Levels and prefabs go through the offline checks.
-		level := "{\n  \"objects\": []\n}\n"
-		out := mustCall(t, s, "write_asset_document", write("levels/n.level.json", level))
-		if out["created"] != true || readAsset(t, dir, "levels/n.level.json") != level {
+		// Worlds and prefabs go through the offline checks.
+		empty := string(worldfile.New("", worldfile.Point{X: 16, Y: 16}))
+		named := string(worldfile.New("N", worldfile.Point{X: 16, Y: 16}))
+		out := mustCall(t, s, "write_asset_document", write("levels/n.world.json", empty))
+		if out["created"] != true || readAsset(t, dir, "levels/n.world.json") != empty {
 			t.Errorf("result = %v", out)
 		}
-		before := readAsset(t, dir, levelA)
-		msg := mustFail(t, s, "write_asset_document", write(levelA, `{"objects":[{"id":"x","group":"demo","class":"Crate"}]}`))
+		before := readAsset(t, dir, worldA)
+		msg := mustFail(t, s, "write_asset_document", write("global/prefabs/crate.prefab.json", `{"objects":[{"id":"x","group":"demo","class":"Crate"}]}`))
 		mustContain(t, msg, "nothing was written")
 		mustContain(t, msg, "object classes were removed")
-		if readAsset(t, dir, levelA) != before {
+		if readAsset(t, dir, worldA) != before {
 			t.Error("a refused write changed the file")
 		}
-		mustContain(t, mustFail(t, s, "write_asset_document", write("levels/x.level.json", "{")), "invalid")
+		mustContain(t, mustFail(t, s, "write_asset_document", write("levels/x.world.json", "{")), "nothing was written")
 		// A stale sha is refused, the current one accepted.
-		stale := `{"path":"levels/n.level.json","text":` + q(level) + `,"expect":"00"}`
+		stale := `{"path":"levels/n.world.json","text":` + q(empty) + `,"expect":"00"}`
 		mustContain(t, mustFail(t, s, "write_asset_document", stale), "changed since it was read")
-		cur := `{"path":"levels/n.level.json","text":` + q("{\n  \"name\": \"N\",\n  \"objects\": []\n}\n") + `,"expect":"` + sha([]byte(level)) + `"}`
+		cur := `{"path":"levels/n.world.json","text":` + q(named) + `,"expect":"` + sha([]byte(empty)) + `"}`
 		if out := mustCall(t, s, "write_asset_document", cur); out["changed"] != true || !strings.Contains(out["diff"].(string), `+   "name": "N",`) {
 			t.Errorf("result = %v", out)
 		}
 
-		// Native worlds: the document checks, then each room's objects as a level's.
+		// Native worlds: the document checks, then each room's objects.
 		world := func(objects string) string {
 			return `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},"layers":[{"id":"main","kind":"objects"}],"tilesets":[],` +
 				`"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":` + objects + `}]}`
@@ -153,7 +156,7 @@ func TestAssets(t *testing.T) {
 
 		// Nothing else is written.
 		mustContain(t, mustFail(t, s, "write_asset_document", write("global/x.png", "png")), "cannot be written")
-		mustContain(t, mustFail(t, s, "write_asset_document", write("../x.level.json", level)), "outside")
+		mustContain(t, mustFail(t, s, "write_asset_document", write("../x.world.json", empty)), "outside")
 		mustContain(t, mustFail(t, s, "write_asset_document", write("notes.txt", "x")), "cannot be written")
 		for _, f := range []string{"global/x.png", "global/x.fx.json", "global/c.anim.json", "global/bad.sheet.json"} {
 			if _, err := os.Stat(filepath.Join(dir, "assets", filepath.FromSlash(f))); err == nil {

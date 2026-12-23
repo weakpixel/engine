@@ -12,23 +12,25 @@ type layout struct {
 	unit string
 }
 
-// newLayout reads the style of doc: CRLF or LF, and the leading whitespace
-// of its first indented line as the indentation unit (two spaces if none).
+// newLayout reads the style of doc: CRLF or LF, and the indentation unit: how
+// much deeper than its last line the first indented line is (two spaces if
+// none is). The last line has no indentation in a whole document, and that of
+// its container in a part cut out of one.
 func newLayout(doc []byte) layout {
 	l := layout{doc: doc, eol: "\n", unit: "  "}
 	if bytes.Contains(doc, []byte("\r\n")) {
 		l.eol = "\r\n"
 	}
+	outer := l.lineIndent(len(bytes.TrimRight(doc, " \t\r\n")))
 	for i := 0; i < len(doc); i++ {
 		if doc[i] != '\n' {
 			continue
 		}
-		j := i + 1
-		for j < len(doc) && (doc[j] == ' ' || doc[j] == '\t') {
-			j++
-		}
-		if j > i+1 && j < len(doc) && doc[j] != '\n' && doc[j] != '\r' {
-			l.unit = string(doc[i+1 : j])
+		in := l.lineIndent(i + 1)
+		end := i + 1 + len(in)
+		blank := end == len(doc) || doc[end] == '\n' || doc[end] == '\r'
+		if unit, ok := strings.CutPrefix(in, outer); ok && unit != "" && !blank {
+			l.unit = unit
 			break
 		}
 	}

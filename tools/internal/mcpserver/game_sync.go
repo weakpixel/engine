@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/editor/bridge/hostedit"
 	"github.com/weakpixel/engine/jsonedit"
 )
 
@@ -21,7 +22,7 @@ import (
 // is a plain atomic write. With one, the game gets the text as a "document"
 // message right after the write and answers whether it applied (plan D5): if
 // it refuses, or does not answer, the file is put back as it was and the
-// game's error is returned, so an agent cannot leave a level the game
+// game's error is returned, so an agent cannot leave a document the game
 // rejects. Other files (a prefab, a sheet) reach the game through the asset
 // watcher.
 func (t *tools) writeDocument(abs, key string, old, next []byte) error {
@@ -65,12 +66,23 @@ func (t *tools) viewportLoop(ctx context.Context, s *gameSession) {
 	}
 }
 
-// applyViewportEvent writes one "edit", "create" or "field" message of the
-// game to the open document with the same splices the edit tools use.
+// applyViewportEvent writes one message of the game window to the open
+// document: a world's as every host does (hostedit.Apply), a prefab's with the
+// splices the edit tools use.
 func (t *tools) applyViewportEvent(s *gameSession, ev viewportEvent) error {
 	key := s.cl.openPath()
 	if key == "" {
 		return fmt.Errorf("no document is open")
+	}
+	if world := openDoc(key); isWorldKey(world) {
+		_, err := t.editWorld(world, "", func(text []byte) ([]byte, error) {
+			next, handled, err := hostedit.Apply(text, ev.Raw)
+			if err == nil && !handled {
+				err = fmt.Errorf("the message names no room")
+			}
+			return next, err
+		})
+		return err
 	}
 	_, err := t.editDocument(key, "", func(text []byte, doc *document, info docInfo) ([]byte, error) {
 		switch ev.Type {
@@ -205,7 +217,7 @@ func (t *tools) watchAssets(ctx context.Context, s *gameSession, every time.Dura
 // notifyChanged sends assetsChanged for keys, and the open document if its
 // file changed under the game.
 func (t *tools) notifyChanged(ctx context.Context, s *gameSession, keys []string) {
-	open := s.cl.openPath()
+	open := openDoc(s.cl.openPath())
 	var assets []string
 	docChanged := false
 	for _, k := range keys {
@@ -231,7 +243,7 @@ func (t *tools) notifyChanged(ctx context.Context, s *gameSession, keys []string
 func (t *tools) syncOpenDocument(ctx context.Context, s *gameSession) {
 	t.docMu.Lock()
 	defer t.docMu.Unlock()
-	key := s.cl.openPath()
+	key := openDoc(s.cl.openPath())
 	abs, _, err := t.p.AssetPath(key)
 	if err != nil {
 		return

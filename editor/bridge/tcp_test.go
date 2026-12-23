@@ -34,7 +34,7 @@ func dialTCP(t *testing.T, token string) (*tcpHost, string) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	b, err := DialHost(ln.Addr().String(), token, editor.Config{Path: "test.level.json"})
+	b, err := DialHost(ln.Addr().String(), token, editor.Config{Path: "test.prefab.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestTCPTokenAndMessages(t *testing.T) {
 	if _, err := h.conn.Write(append(doc, '\n')); err != nil {
 		t.Fatal(err)
 	}
-	// The first document opens the level: "objects", then "applied".
+	// The first document opens the document: "objects", then "applied".
 	if m := h.read(); m["type"] != "objects" {
 		t.Fatalf("answer %v", m)
 	}

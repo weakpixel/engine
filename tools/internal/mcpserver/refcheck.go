@@ -43,7 +43,7 @@ func walkSchema(s *god.TypeSchema, path string, v any, fn func(path string, s *g
 // a starter voice name ("chirpy") rather than a file: speech loads a
 // voice key without the .voice.json suffix and without a folder as a starter,
 // the rule the library's dialogue references follow too. The server does not
-// link the voice library, so an unknown name is reported when the level
+// link the voice library, so an unknown name is reported when the document
 // loads, not here.
 func starterVoice(want, key string) bool {
 	return want == "voice" && !strings.Contains(key, "/") && !fileformat.HasSuffix(key, ".json")

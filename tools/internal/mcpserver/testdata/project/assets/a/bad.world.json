@@ -1,0 +1,28 @@
+{
+  "format": "weakpixel.world",
+  "version": 0,
+  "defaultRoom": "start",
+  "tileSize": {"x": 16, "y": 16},
+  "layers": [{"id": "main", "kind": "objects"}],
+  "tilesets": [],
+  "rooms": [
+    {
+      "id": "start",
+      "position": {"x": 0, "y": 0},
+      "size": {"x": 320, "y": 192},
+      "objects": [
+        {
+          "id": "x",
+          "components": {
+            "demo.Health": {"HP": -1, "Kind": 7},
+            "demo.Nope": {}
+          }
+        },
+        {
+          "id": "y",
+          "prefab": "global/prefabs/missing.prefab.json"
+        }
+      ]
+    }
+  ]
+}

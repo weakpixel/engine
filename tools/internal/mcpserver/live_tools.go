@@ -169,21 +169,21 @@ func (t *tools) liveTools() []*mcp.Tool {
 	}
 	return []*mcp.Tool{
 		tool("inspect_entities", "Read live component values",
-			"Returns the live values of components in the running game, encoded as a level document holds them (asset keys, object ids; "+
-				"a reference to an entity that is no object of the level is written #<index>.<generation>). By default every object of the "+
-				"open level; ids limits it to those objects, components to those component keys, all adds the entities without a document "+
+			"Returns the live values of components in the running game, encoded as a document holds them (asset keys, object ids; "+
+				"a reference to an entity that is no object of the document is written #<index>.<generation>). By default every object of the "+
+				"open document; ids limits it to those objects, components to those component keys, all adds the entities without a document "+
 				"id (spawned by systems). Each entity has entity (index.generation), id and components; truncated says the limit cut the "+
 				"list, missing lists ids that name no live object. Works in edit and play mode. Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
-				"ids":        names("object ids to read (default: every object of the level)"),
+				"ids":        names("object ids to read (default: every object of the document)"),
 				"components": names(`component keys to include, "Name" or "group.Name" (default: all)`),
-				"all":        mcp.Boolean("also list the entities that are no object of the level"),
+				"all":        mcp.Boolean("also list the entities that are no object of the document"),
 				"limit":      mcp.Integer("most entities to return (default 100)", 1, 10000),
 			}),
 			readOnly, t.inspectEntities),
 		tool("pause", "Pause or resume play",
 			"Pauses the playing game (paused true, the default) or resumes it (paused false). A paused game keeps drawing, its systems do "+
-				"not run, and step advances it one tick at a time; the level is not reset (stop does that). Play mode only.",
+				"not run, and step advances it one tick at a time; the document is not reset (stop does that). Play mode only.",
 			mcp.Object(map[string]*mcp.Schema{"paused": mcp.Boolean("true pauses (default), false resumes")}),
 			control, t.pauseGame),
 		tool("send_input", "Send input to the game",

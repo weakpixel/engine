@@ -16,7 +16,6 @@ type Kind string
 // The kinds. [Kind.Suffixes] has the names of each.
 const (
 	KindUnknown  Kind = ""         // no kind by name; a plain *.json or *.xml may have one by content
-	KindLevel    Kind = "level"    // a GOD level document
 	KindPrefab   Kind = "prefab"   // a GOD prefab document
 	KindWorld    Kind = "world"    // a native world
 	KindEffect   Kind = "effect"   // a particle effect
@@ -46,7 +45,6 @@ var kinds = []struct {
 	kind     Kind
 	suffixes []string
 }{
-	{KindLevel, []string{".level.json"}},
 	{KindPrefab, []string{".prefab.json"}},
 	{KindWorld, []string{".world.json"}},
 	{KindEffect, []string{".fx.json"}},
@@ -112,14 +110,24 @@ var ErrTiledWorld = errors.New("a Tiled world, which the engine does not read: u
 // TiledWorldSuffix is the name suffix of a Tiled world, a file of no kind.
 const TiledWorldSuffix = ".world"
 
+// LevelSuffix is the name suffix of a level document, a file of no kind.
+const LevelSuffix = ".level.json"
+
+// ErrLevelDocument is the error of [KindOfFile] for a level document.
+var ErrLevelDocument = errors.New("a level document, which the engine does not read: a level is a room of a world (*.world.json)")
+
 // KindOfFile returns the kind of the file name in fsys. The name decides,
 // without opening the file, unless it has no kind and is a plain *.json or
 // *.xml ([Sniffs]): then the content is read, up to [MaxSize], and a Tiled
 // map or tileset, an Aseprite export or a TexturePacker or
 // TextureAtlas XML atlas gives its kind. It returns [KindUnknown] and no
-// error for a file of no kind, [ErrTiledXMLMap] or [ErrTiledWorld] (wrapped)
-// for the two, and the read error of a file that cannot be read.
+// error for a file of no kind, [ErrTiledXMLMap], [ErrTiledWorld] or
+// [ErrLevelDocument] (wrapped) for the three,
+// and the read error of a file that cannot be read.
 func KindOfFile(fsys fs.FS, name string) (Kind, error) {
+	if HasSuffix(name, LevelSuffix) {
+		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrLevelDocument)
+	}
 	if HasSuffix(name, TiledWorldSuffix) {
 		return KindUnknown, fmt.Errorf("%s is %w", path.Base(name), ErrTiledWorld)
 	}

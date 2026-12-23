@@ -27,7 +27,7 @@ import (
 // document (*.world.json, doc/guide/engine/worlds.md). The path alone opens
 // the overview, every room's map at its position and no objects; with a
 // room fragment ("forest.world.json#start") the room view edits that room's
-// objects like a level's. Room maps are spawned by the engine from the
+// objects like a document's. Room maps are spawned by the engine from the
 // session's text (game.Engine.LoadRoomData), so the view always shows the
 // text the host holds, not the saved file.
 //
@@ -118,7 +118,7 @@ type worldView struct {
 // what a change of needs a new spawn (everything but the tiles, which
 // reload in place).
 type roomMap struct {
-	level *game.Level
+	room  *game.Room
 	raw   []byte
 	shape string
 	// pos is where the map's layers are now: the room position, or where a
@@ -257,27 +257,27 @@ func (s *Session) openWorld(key, room string, text []byte) error {
 	if err != nil {
 		return err
 	}
-	s.closeLevel()
+	s.closeDocument()
 	s.paint = paintState{brush: s.paint.brush} // no stroke or preview of the old room
 	s.world = &worldView{key: key, room: room, maps: map[string]*roomMap{}}
 	s.e.SetWorldData(key, text)
 	s.world.update(f, r)
 	s.syncWorldHidden()
 	if err := s.world.syncMaps(s, f, text); err != nil {
-		s.closeLevel()
+		s.closeDocument()
 		return err
 	}
 	if r == nil {
 		// The overview has no objects: an empty document keeps Apply, the
-		// selection and Play working as for a level.
+		// selection and Play working as for a document.
 		if err := s.openDocument([]byte(`{"objects":[]}`), f.Name); err != nil {
-			s.closeLevel()
+			s.closeDocument()
 			return err
 		}
 		return nil
 	}
 	if err := s.openDocument(r.Document(), f.Name); err != nil {
-		s.closeLevel()
+		s.closeDocument()
 		return err
 	}
 	return nil
@@ -289,7 +289,7 @@ func slices0(b []byte) []byte { return append([]byte(nil), b...) }
 // applyWorld applies a new version of the world text: the room maps
 // follow (a changed room's tiles reload in place, a room whose layers or
 // position changed is spawned again), and in the room view the open room's
-// objects are applied by id like a level document. Other rooms' objects
+// objects are applied by id like a document. Other rooms' objects
 // are never decoded.
 func (s *Session) applyWorld(text []byte) error {
 	w := s.world
@@ -527,18 +527,18 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 			continue
 		}
 		if m != nil {
-			s.e.UnloadLevel(m.level)
+			s.e.UnloadRoom(m.room)
 		}
-		l, err := s.e.LoadRoomData(w.key, ref.ID, text, tilemap.SpawnOptions{NoDocuments: true, Chunked: true})
+		l, err := s.e.LoadRoomData(w.key, ref.ID, text, tilemap.SpawnOptions{NoObjects: true, Chunked: true})
 		if err != nil {
 			delete(w.maps, ref.ID)
 			return err
 		}
-		w.maps[ref.ID] = &roomMap{level: l, raw: slices0(ref.Raw), shape: shape, pos: pos}
+		w.maps[ref.ID] = &roomMap{room: l, raw: slices0(ref.Raw), shape: shape, pos: pos}
 	}
 	for id, m := range w.maps {
 		if !want[id] {
-			s.e.UnloadLevel(m.level)
+			s.e.UnloadRoom(m.room)
 			delete(w.maps, id)
 		}
 	}
@@ -585,11 +585,9 @@ func (s *Session) moveMap(m *roomMap, pos gfx.Vec2) {
 		return
 	}
 	w := s.e.World()
-	for _, lm := range m.level.Maps() {
-		for _, en := range lm.Layers {
-			if t := ecs.GetCompOrNil[gfx.Transform](w, en); t != nil {
-				t.Pos, t.Prev.Pos = t.Pos.Add(d), t.Prev.Pos.Add(d)
-			}
+	for _, en := range m.room.Map().Layers {
+		if t := ecs.GetCompOrNil[gfx.Transform](w, en); t != nil {
+			t.Pos, t.Prev.Pos = t.Pos.Add(d), t.Prev.Pos.Add(d)
 		}
 	}
 }
@@ -721,7 +719,7 @@ func (s *Session) closeWorld() {
 		return
 	}
 	for _, m := range s.world.maps {
-		s.e.UnloadLevel(m.level)
+		s.e.UnloadRoom(m.room)
 	}
 	s.world = nil
 }

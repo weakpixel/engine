@@ -41,7 +41,7 @@ func (g Grid) Snap(p, axes gfx.Vec2) gfx.Vec2 {
 var pixelGrid = SquareGrid(1)
 
 // SetGrid sets the session's grid: the corners [SnapGrid] rounds to and the
-// lines the viewport draws in a level and in a prefab [Stage]. A world uses
+// lines the viewport draws in a document and in a prefab [Stage]. A world uses
 // its own grids instead (see [Session.ActiveGrid]). It panics with "editor:
 // grid cell size must be positive" when a side of the cell is not greater
 // than 0; a host checks its input first (the bridge answers an error
@@ -75,19 +75,19 @@ func (s *Session) ActiveGrid() Grid {
 
 // SetGridShown shows or hides the grid's lines. It does not change what
 // [SnapGrid] does. Until it is called the grid shows in a prefab [Stage]
-// and not in a level.
+// and not in a document.
 func (s *Session) SetGridShown(shown bool) {
 	s.gridShownSet, s.gridShown = true, shown
 }
 
 // gridDrawn reports whether DrawFinal draws the grid now: when it is shown,
-// except that a level's grid belongs to edit mode and a prefab stage keeps
+// except that a document's grid belongs to edit mode and a prefab stage keeps
 // its grid in Play.
 func (s *Session) gridDrawn() bool {
 	return s.GridShown() && (s.cfg.Stage != nil || !s.play)
 }
 
-// GridShown reports whether the grid's lines are drawn: a level draws them
+// GridShown reports whether the grid's lines are drawn: a document draws them
 // in edit mode only, a prefab stage also in Play.
 func (s *Session) GridShown() bool {
 	if s.gridShownSet {

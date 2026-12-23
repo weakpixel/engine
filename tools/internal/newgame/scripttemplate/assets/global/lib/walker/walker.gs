@@ -1,6 +1,6 @@
 package walker
 
-// Walker walks the entity of the start level by the move action and runs
+// Walker walks the entity of the start room by the move action and runs
 // while the run action is held. It is a script system: game.gs adds it to the
 // simulation with engine.System.
 type Walker struct {
@@ -14,7 +14,7 @@ func (p *Walker) Init() {
 	p.run = 120.0
 }
 
-// Update moves every entity with a Transform. The start level has one.
+// Update moves every entity with a Transform. The start room has one.
 func (p *Walker) Update(dt) {
 	in := input.Player(0)
 	speed := p.walk

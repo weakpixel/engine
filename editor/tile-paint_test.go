@@ -234,14 +234,14 @@ func TestPaintWithMissingTileset(t *testing.T) {
 	f.open(text)
 	gametest.StepUntil(t, f.e, 60, "the room maps spawn", func() bool {
 		for _, m := range f.s.world.maps {
-			if !m.level.Spawned() {
+			if !m.room.Spawned() {
 				return false
 			}
 		}
 		return len(f.s.world.maps) > 0
 	})
 	for id, m := range f.s.world.maps {
-		if err := m.level.Err(); err == nil || !strings.Contains(err.Error(), "gone.tsj") || strings.Contains(err.Error(), "w.world.json") {
+		if err := m.room.Err(); err == nil || !strings.Contains(err.Error(), "gone.tsj") || strings.Contains(err.Error(), "w.world.json") {
 			t.Errorf("room %s reports %v, want the tileset's error alone", id, err)
 		}
 	}

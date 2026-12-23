@@ -37,7 +37,7 @@ func TestScriptProject(t *testing.T) {
 	for _, name := range []string{
 		"game.gs", ".weakpixel.json", ".gitignore", "README.md",
 		"assets/global/lib/walker/walker.gs", "assets/global/input/player.bindings.json",
-		"assets/start/start.level.json", "assets/global/sprites/player.png",
+		"assets/start/start.world.json", "assets/global/sprites/player.png",
 	} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Errorf("missing %s", name)

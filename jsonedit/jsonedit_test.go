@@ -237,3 +237,17 @@ func TestResultsAreValid(t *testing.T) {
 		t.Errorf("final document: %+v %v\n%s", got, err, doc)
 	}
 }
+
+// A value cut out of a document (a room of a world) keeps its place's
+// indentation, and the unit is still the document's.
+func TestSetInFragment(t *testing.T) {
+	doc := "{\n      \"id\": \"a\",\n      \"list\": [\n        1\n      ]\n    }"
+	got, err := Set([]byte(doc), []byte("{\n\"x\": 1}"), "sub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "{\n      \"id\": \"a\",\n      \"list\": [\n        1\n      ],\n      \"sub\": {\n        \"x\": 1\n      }\n    }"
+	if string(got) != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}

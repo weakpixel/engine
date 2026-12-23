@@ -30,7 +30,7 @@ func (r idRefs) RefID(e ecs.Entity) (string, error) {
 			return id, nil
 		}
 	}
-	return "", fmt.Errorf("entity %v is not an object of the level", e)
+	return "", fmt.Errorf("entity %v is not an object of the document", e)
 }
 
 // planned is the new state of one object of the document being applied.
@@ -45,7 +45,7 @@ type planned struct {
 	comps   map[string]string
 }
 
-// apply makes the level match text (see Session.Apply). With force, every
+// apply makes the document match text (see Session.Apply). With force, every
 // component is set even when its JSON did not change (Stop uses it to undo
 // what Play changed).
 func (s *Session) apply(text []byte, force bool) error {
@@ -57,7 +57,7 @@ func (s *Session) apply(text []byte, force bool) error {
 		var errs []error
 		for i, d := range docs {
 			if d.Layer != "" {
-				errs = append(errs, fmt.Errorf(`objects[%d]: "layer" is a field of the objects of world rooms, not of level documents`, i))
+				errs = append(errs, fmt.Errorf(`objects[%d]: "layer" is a field of the objects of world rooms, not of documents`, i))
 			}
 		}
 		if err := errors.Join(errs...); err != nil {
@@ -107,10 +107,10 @@ func (s *Session) apply(text []byte, force bool) error {
 		}
 	}
 
-	// Decode every component that changed, in the level's asset scope.
-	if r := levelResolver(w); r != nil && s.level.Scope() != nil {
+	// Decode every component that changed, in the document's asset scope.
+	if r := worldResolver(w); r != nil && s.document.Scope() != nil {
 		prev := r.Scope()
-		r.SetScope(s.level.Scope())
+		r.SetScope(s.document.Scope())
 		defer r.SetScope(prev)
 	}
 	var errs []error
@@ -178,7 +178,7 @@ func (s *Session) apply(text []byte, force bool) error {
 	}
 	objs := make(map[string]*object, len(plan))
 	order := make([]string, len(plan))
-	levelObjs := make([]god.Object, len(plan))
+	docObjs := make([]god.Object, len(plan))
 	for i, p := range plan {
 		if len(p.remove) > 0 {
 			w.RemoveComp(p.entity, p.remove...)
@@ -189,10 +189,10 @@ func (s *Session) apply(text []byte, force bool) error {
 		s.placeWorld(w, p.entity, rootID(p.doc), p.setKeys)
 		objs[p.doc.ID] = &object{id: p.doc.ID, prefab: p.doc.Prefab, part: p.doc.Part, root: rootID(p.doc), entity: p.entity, comps: p.comps}
 		order[i] = p.doc.ID
-		levelObjs[i] = god.Object{ID: p.doc.ID, Prefab: p.doc.Prefab, Part: p.doc.Part, Entity: p.entity}
+		docObjs[i] = god.Object{ID: p.doc.ID, Prefab: p.doc.Prefab, Part: p.doc.Part, Entity: p.entity}
 	}
 	s.objs, s.order, s.doc = objs, order, slices.Clone(text)
-	s.level.SetObjects(levelObjs)
+	s.document.SetObjects(docObjs)
 	// SetComp of a present component writes in place, which the collision
 	// Space does not notice by itself for static colliders.
 	staticsChanged(w)
@@ -227,9 +227,9 @@ func (s *Session) encode(id, key string) (json.RawMessage, error) {
 	return nil, fmt.Errorf("editor: object %s has no component %s", id, key)
 }
 
-// levelResolver returns the engine's asset resolver (game.Engine installs a
+// worldResolver returns the engine's asset resolver (game.Engine installs a
 // *resolver.Resolver), or nil.
-func levelResolver(w *ecs.World) *resolver.Resolver {
+func worldResolver(w *ecs.World) *resolver.Resolver {
 	rp := ecs.GetResourceOrNil[god.AssetResolver](w)
 	if rp == nil {
 		return nil

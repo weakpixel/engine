@@ -142,7 +142,7 @@ func (f failingFS) Open(name string) (fs.File, error) {
 // TestResolveErrorInLoad checks that a reference file that cannot be read
 // leaves the package usable and shows in Load.Err.
 func TestResolveErrorInLoad(t *testing.T) {
-	fsys := failingFS{FS: fixture(), fail: map[string]bool{"forest/forest.level.json": true}}
+	fsys := failingFS{FS: fixture(), fail: map[string]bool{"forest/forest.world.json": true}}
 	lib, srv := open(t, fsys)
 	pkg, ok := lib.Package("forest")
 	if !ok || !slices.Contains(pkg.Files, "forest/bg.png") {
@@ -150,7 +150,7 @@ func TestResolveErrorInLoad(t *testing.T) {
 	}
 	ld := lib.HoldPackage(srv.NewScope("forest"), "forest")
 	settle(t, lib, srv, ld)
-	if err := ld.Err(); err == nil || !strings.Contains(err.Error(), "boom forest/forest.level.json") {
+	if err := ld.Err(); err == nil || !strings.Contains(err.Error(), "boom forest/forest.world.json") {
 		t.Fatalf("Load.Err = %v, want the read error", err)
 	}
 }

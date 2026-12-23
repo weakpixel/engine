@@ -10,7 +10,7 @@ import (
 
 // TestStageRefusesPrefabCycle: in the stage of a.prefab.json, creating or
 // dropping an instance of a itself, or of b (which nests a), sends an
-// error and no object; an unrelated prefab is created. In a level all of
+// error and no object; an unrelated prefab is created. In a document all of
 // them are.
 func TestStageRefusesPrefabCycle(t *testing.T) {
 	plain := `{"objects":[{"id":"x","components":{"Transform":{}}}]}`

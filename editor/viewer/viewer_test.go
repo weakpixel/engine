@@ -110,11 +110,11 @@ func TestViewerRefitsOnResize(t *testing.T) {
 func TestViewerCheck(t *testing.T) {
 	v := New().(*Viewer)
 	fsys := fstest.MapFS{
-		"levels/a.level.json": {Data: []byte(`{"x":1}`)},
-		"imports/level.json":  {Data: []byte(`{"type":"map","layers":[]}`)},
-		"imports/ui.json":     {Data: []byte(`{"frames":[],"meta":{"image":"ui.png"}}`)},
-		"imports/data.json":   {Data: []byte(`{"x":1}`)},
-		"imports/tiles.xml":   {Data: []byte(`<tileset/>`)},
+		"levels/a.lang.json": {Data: []byte(`{"x":1}`)},
+		"imports/level.json": {Data: []byte(`{"type":"map","layers":[]}`)},
+		"imports/ui.json":    {Data: []byte(`{"frames":[],"meta":{"image":"ui.png"}}`)},
+		"imports/data.json":  {Data: []byte(`{"x":1}`)},
+		"imports/tiles.xml":  {Data: []byte(`<tileset/>`)},
 	}
 	for _, key := range []string{"a.png", "dir/B.JPG", "c.jpeg"} {
 		if err := v.Check(fsys, key); err != nil {
@@ -126,8 +126,8 @@ func TestViewerCheck(t *testing.T) {
 			t.Errorf("Check(%q) = %v", key, err)
 		}
 	}
-	err := v.Check(fsys, "levels/a.level.json")
-	if err == nil || !strings.Contains(err.Error(), "view: a.level.json is not a file wpix-editor opens") || !strings.Contains(err.Error(), ".atlas.json") {
+	err := v.Check(fsys, "levels/a.lang.json")
+	if err == nil || !strings.Contains(err.Error(), "view: a.lang.json is not a file wpix-editor opens") || !strings.Contains(err.Error(), ".atlas.json") {
 		t.Errorf("Check(json) = %v", err)
 	}
 	// A plain .json or .xml is recognized by its content.

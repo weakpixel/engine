@@ -15,7 +15,7 @@ import (
 // pos: {"id", "prefab", "components"} where the components override only
 // the Transform position (none if the prefab has no Transform) and the
 // Layer of its drawn components when the map's default layer differs. Its id is
-// "<prefab name>-<n>", unused in the level.
+// "<prefab name>-<n>", unused in the document.
 func (b *Bridge) createInstance(key string, pos gfx.Vec2) {
 	obj, err := b.newInstance(key, b.DocumentPos(pos))
 	if err == nil {
@@ -29,8 +29,8 @@ func (b *Bridge) createInstance(key string, pos gfx.Vec2) {
 }
 
 func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) {
-	if b.Level() == nil {
-		return nil, fmt.Errorf("no level is open")
+	if b.Document() == nil {
+		return nil, fmt.Errorf("no document is open")
 	}
 	h, err := loadPrefab(b, key)
 	if err != nil {
@@ -48,15 +48,7 @@ func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) 
 		}
 		patches[editor.TransformKey] = json.RawMessage(fmt.Sprintf(`{"Pos":%s}`, at))
 	}
-	if layer, ok := b.DefaultLayer(pos); ok {
-		for _, key := range layerKeys {
-			if _, has := p.Component(key); has {
-				patches[key] = json.RawMessage(fmt.Sprintf(`{"Layer":%d}`, layer))
-			}
-		}
-	}
-	// Only what differs from the prefab is written: the Transform position
-	// and a Layer that is not the prefab's own.
+	// Only what differs from the prefab is written: the Transform position.
 	comps := map[string]json.RawMessage{}
 	if len(patches) > 0 {
 		merged, err := p.Expand(patches)
@@ -80,7 +72,7 @@ func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) 
 	}{b.freshID(prefabName(key)), key, comps})
 }
 
-// loadPrefab loads the prefab key into the level's scope and waits for it;
+// loadPrefab loads the prefab key into the document's scope and waits for it;
 // a bad key is an error, not a panic (it comes from the host).
 func loadPrefab(b *Bridge, key string) (h prefab.Handle, err error) {
 	defer func() {
@@ -92,7 +84,7 @@ func loadPrefab(b *Bridge, key string) (h prefab.Handle, err error) {
 			err = fmt.Errorf("%s", msg)
 		}
 	}()
-	return prefab.LoadSync(b.Level().Scope(), key)
+	return prefab.LoadSync(b.Document().Scope(), key)
 }
 
 // prefabName is the file name of a prefab key without its suffix, as ids

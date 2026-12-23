@@ -33,7 +33,7 @@ const (
 
 // protocolVersion is the editor protocol this server speaks: bridge.Version.
 // A test checks that they are equal.
-const protocolVersion = 2
+const protocolVersion = 3
 
 // Time limits of the game process.
 const (
@@ -187,25 +187,45 @@ func (m *gameManager) start(ctx context.Context, opts startOptions) (*gameSessio
 
 // stageOf is the editor stage of a document: prefabs have their own.
 func stageOf(path string) string {
-	if fileformat.KindOf(path) == fileformat.KindPrefab {
+	if fileformat.KindOf(openDoc(path)) == fileformat.KindPrefab {
 		return "prefab"
 	}
-	return "level"
+	return "world"
+}
+
+// openText returns the clean path the game opens, and the text of its file: a
+// prefab, a world, or one room of a world ("<world>#<room>").
+func (t *tools) openText(p string) (key string, text []byte, err error) {
+	file, room, _ := strings.Cut(p, "#")
+	abs, key, err := t.p.AssetPath(file)
+	if err != nil {
+		return "", nil, err
+	}
+	kind, err := documentKind(key)
+	if err != nil {
+		return "", nil, err
+	}
+	if room != "" && kind != "world" {
+		return "", nil, fmt.Errorf("%s: only a world has rooms", key)
+	}
+	text, err = os.ReadFile(abs)
+	if err != nil {
+		return "", nil, fmt.Errorf("%s: %v (list_documents lists the documents)", key, err)
+	}
+	if room != "" {
+		if _, err := roomDocument(key, room, text); err != nil {
+			return "", nil, err
+		}
+	}
+	return roomKey(key, room), text, nil
 }
 
 // launch starts the binary, waits for its first message, and opens the
 // document in it. It holds m.opMu.
 func (m *gameManager) launch(ctx context.Context, bin string, buildDur time.Duration, opts startOptions) (*gameSession, error) {
-	abs, key, err := m.t.p.AssetPath(opts.Path)
+	key, text, err := m.t.openText(opts.Path)
 	if err != nil {
 		return nil, err
-	}
-	if _, err := documentKind(key); err != nil {
-		return nil, err
-	}
-	text, err := os.ReadFile(abs)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %v (list_documents lists the documents)", key, err)
 	}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

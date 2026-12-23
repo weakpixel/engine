@@ -80,7 +80,7 @@ type Settings struct {
 	// EditorSnap is the drag snap mode ("editor.snap"): one of SnapModes,
 	// or "" when the file leaves it out, which hosts take as "pixel".
 	EditorSnap string
-	// EditorGrid is the grid step of levels in world units ("editor.grid",
+	// EditorGrid is the grid step of worlds in world units ("editor.grid",
 	// greater than 0); nil for the default, 16.
 	EditorGrid *float64
 	// EditorScreenshots is the folder a host saves screenshots to

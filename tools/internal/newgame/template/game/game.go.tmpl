@@ -7,15 +7,15 @@ package game
 import (
 	"image/color"
 	"io/fs"
-	"log"
 
 	"github.com/weakpixel/engine/asset/library"
 	engine "github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/room"
 )
 
 // go generate writes zz__gen.go (the typed views of the Game Objects in
-// components.go) and the GOD file god/game.god.json, which the level
+// components.go) and the GOD file god/game.god.json, which the
 // editor reads, and god/scripts.god.json, the components of the script
 // libraries in assets/<package>/lib/.
 //go:generate go tool wpix gen
@@ -23,9 +23,11 @@ import (
 
 // Asset keys: paths from the library root, assets/.
 const (
-	// FirstLevel is the level the game starts in and the editor opens. It
-	// lives in the library package start/.
-	FirstLevel = "start/start.level.json"
+	// World is the world the game starts in and the editor opens. It lives
+	// in the library package start/.
+	World = "start/start.world.json"
+	// FirstRoom is the room of World the game starts in.
+	FirstRoom = "start"
 	// bindings defines the game's actions and their default controls.
 	bindings = "global/input/player.bindings.json"
 )
@@ -60,23 +62,11 @@ func AddSystems(e *engine.Engine) {
 	e.AddRunner(engine.StageSimulate, "player", &PlayerSystem{})
 }
 
-// LoadFirstLevel loads FirstLevel. The editor build does not call it: the
-// editor opens the level itself.
-func LoadFirstLevel(e *engine.Engine) {
-	e.AddRunner(engine.StageSimulate, "level loader", levelLoader{})
+// EnterFirstRoom adds the room director and enters FirstRoom: at once from
+// loose or embedded files, a few ticks later from a pack (the webassets
+// build), once the pack of its package is mounted. The editor build does not
+// call it: the editor opens the world itself.
+func EnterFirstRoom(e *engine.Engine) {
+	rooms := room.Install(e, room.Config{})
+	rooms.Start(World, FirstRoom, "")
 }
-
-// levelLoader loads FirstLevel before the first tick: at once from loose or
-// embedded files, a few ticks later from a pack (the webassets build), once
-// the pack of its package is mounted. It is an engine.Runner.
-type levelLoader struct{}
-
-// Init starts loading the level.
-func (levelLoader) Init(ctx *engine.Context) {
-	if _, err := ctx.Engine.LoadLevel(FirstLevel); err != nil {
-		log.Fatal(err)
-	}
-}
-
-// Run does nothing: the engine spawns the level.
-func (levelLoader) Run(*engine.Context) {}

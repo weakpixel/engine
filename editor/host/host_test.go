@@ -30,8 +30,13 @@ import (
 	"github.com/weakpixel/engine/script"
 )
 
-// emptyLevel is a level document with no objects.
-const emptyLevel = `{"objects":[]}`
+// emptyPrefab is a document with no objects, and emptyWorld a world with one
+// empty room.
+const (
+	emptyPrefab = `{"objects":[]}`
+	emptyWorld  = `{"format":"weakpixel.world","version":0,"tileSize":{"x":16,"y":16},"defaultRoom":"start",
+"layers":[{"id":"main","kind":"objects"}],"tilesets":[],"rooms":[{"id":"start","position":{"x":0,"y":0},"size":{"x":320,"y":192},"objects":[]}]}`
+)
 
 // testGame is a Game over an in-memory FS that records what the host calls.
 type testGame struct {
@@ -40,11 +45,14 @@ type testGame struct {
 }
 
 func newTestGame() *testGame {
-	files := fstest.MapFS{"a/one.level.json": {Data: []byte(emptyLevel)}}
+	files := fstest.MapFS{
+		"a/one.world.json":  {Data: []byte(emptyWorld)},
+		"a/one.prefab.json": {Data: []byte(emptyPrefab)},
+	}
 	g := &testGame{}
 	g.Game = Game{
 		FS:    func() (fs.FS, error) { return files, nil },
-		Level: "a/one.level.json",
+		World: "a/one.world.json",
 		Config: func(fsys fs.FS) (game.Config, error) {
 			return game.Config{NoAudio: true, InlineAssets: true, FS: fsys, Width: 320, Height: 180, Input: game.InputConfig{Source: &input.ManualSource{}}}, nil
 		},
@@ -66,7 +74,9 @@ func (c *connector) connect(cfg editor.Config) (*bridge.Bridge, bool) {
 	return c.b, true
 }
 
-func TestLevelStage(t *testing.T) {
+// TestWorldStage: the default stage runs Game.Setup and, without a host page,
+// opens the game's world.
+func TestWorldStage(t *testing.T) {
 	g := newTestGame()
 	e, s, err := Build(g.Game, Page{})
 	if err != nil {
@@ -76,21 +86,21 @@ func TestLevelStage(t *testing.T) {
 	if g.setup != 1 {
 		t.Errorf("setup %d calls, want 1", g.setup)
 	}
-	if s.Level() == nil {
-		t.Error("the level is not open without a host page")
+	if s.Document() == nil {
+		t.Error("the document is not open without a host page")
 	}
-	if w, h := e.Layout(960, 640); w != 320 || h != 180 {
-		t.Errorf("level stage layout %dx%d, want configured 320x180", w, h)
+	if w, h := e.Layout(960, 640); w != 960 || h != 640 {
+		t.Errorf("world stage layout %dx%d, want full view 960x640", w, h)
 	}
 	s.Play()
 	if !s.Playing() {
-		t.Error("the level stage cannot play")
+		t.Error("the world stage cannot play")
 	}
 }
 
 func TestPrefabStage(t *testing.T) {
 	g := newTestGame()
-	e, s, err := Build(g.Game, Page{Stage: StagePrefab, Path: "a/one.level.json"})
+	e, s, err := Build(g.Game, Page{Stage: StagePrefab, Path: "a/one.prefab.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,14 +129,9 @@ func TestPrefabStage(t *testing.T) {
 	}
 }
 
-// TestWorldStage: the world stage runs Game.Setup like the level stage but
-// loads no backdrop: a world's rooms spawn their own maps.
-func TestWorldStage(t *testing.T) {
+// TestWorldStageHosted: with a host page the stage waits for the page's text.
+func TestWorldStageHosted(t *testing.T) {
 	g := newTestGame()
-	g.Backdrop = func(*game.Engine, string) func() {
-		t.Error("the world stage loaded a backdrop")
-		return nil
-	}
 	c := &connector{}
 	e, _, err := Build(g.Game, Page{Stage: StageWorld, Path: "a/forest.world.json", Connect: c.connect})
 	if err != nil {
@@ -145,108 +150,6 @@ func TestUnknownStage(t *testing.T) {
 	if _, _, err := Build(newTestGame().Game, Page{Stage: "bogus"}); err == nil {
 		t.Error("an unknown stage was accepted")
 	}
-}
-
-// TestBackdropFollowsPackage: the backdrop loads for the first file and is
-// replaced only when an opened file belongs to another package.
-func TestBackdropFollowsPackage(t *testing.T) {
-	g := newTestGame()
-	var log []string
-	g.Backdrop = func(_ *game.Engine, key string) func() {
-		log = append(log, "load "+key)
-		return func() { log = append(log, "unload "+key) }
-	}
-	var c connector
-	e, _, err := Build(g.Game, Page{Connect: c.connect, Path: "a/one.level.json"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer e.Close()
-	for _, key := range []string{"a/two.level.json", "b/one.level.json", "b/two.level.json", "loose.level.json"} {
-		msg, _ := json.Marshal(map[string]string{"type": "open", "path": key, "text": emptyLevel})
-		c.b.Receive(msg)
-		if err := e.Update(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	want := []string{
-		"load a/one.level.json",
-		"unload a/one.level.json", "load b/one.level.json",
-		"unload b/one.level.json",
-	}
-	if !slices.Equal(log, want) {
-		t.Errorf("backdrop calls %q, want %q", log, want)
-	}
-}
-
-// TestDefaultBackdropPerFile: the default backdrop is the sibling map of the
-// edited level file, else the package's base level, and follows the file.
-func TestDefaultBackdropPerFile(t *testing.T) {
-	files := fstest.MapFS{
-		"start/level-1.level.json": {Data: []byte(emptyLevel)},
-		"start/level-1.tmj":        {Data: []byte(`{}`)},
-		"start/level-2.level.json": {Data: []byte(emptyLevel)},
-		"start/start.world":        {Data: []byte(`{"maps":[]}`)},
-		"start/start.level.json":   {Data: []byte(emptyLevel)},
-	}
-	g := newTestGame()
-	g.FS = func() (fs.FS, error) { return files, nil }
-	g.Config = func(fsys fs.FS) (game.Config, error) {
-		lib, err := library.Open(fsys)
-		if err != nil {
-			return game.Config{}, err
-		}
-		return game.Config{NoAudio: true, Library: lib, Width: 320, Height: 180, Input: game.InputConfig{Source: &input.ManualSource{}}}, nil
-	}
-	var c connector
-	e, _, err := Build(g.Game, Page{Connect: c.connect, Path: "start/level-1.level.json"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer e.Close()
-	backdrop := func() string {
-		var got []string
-		for _, l := range e.Levels() {
-			if !strings.HasSuffix(l.Path(), ".json") {
-				got = append(got, l.Path())
-			}
-		}
-		return strings.Join(got, ",")
-	}
-	open := func(key string) {
-		msg, _ := json.Marshal(map[string]string{"type": "open", "path": key, "text": emptyLevel})
-		c.b.Receive(msg)
-		if err := e.Update(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, tc := range []struct{ key, want string }{
-		{"start/level-1.level.json", "start/level-1.tmj"},
-		{"start/level-1.level.json", "start/level-1.tmj"},
-		{"start/level-2.level.json", "start/start"},
-		{"start/start.level.json", "start/start.world"},
-		{"start/level-1.level.json", "start/level-1.tmj"},
-		{"global/x.prefab.json", ""},
-	} {
-		open(tc.key)
-		if got := backdrop(); got != tc.want {
-			t.Errorf("after %s: backdrop %q, want %q", tc.key, got, tc.want)
-		}
-	}
-}
-
-func TestNoBackdrop(t *testing.T) {
-	g := newTestGame()
-	g.NoBackdrop = true
-	g.Backdrop = func(*game.Engine, string) func() {
-		t.Error("the backdrop was loaded despite NoBackdrop")
-		return nil
-	}
-	e, _, err := Build(g.Game, Page{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.Close()
 }
 
 // TestLayeredFSDirectories: directories come from the page's file index and
@@ -353,7 +256,7 @@ func TestAssetErrorsReachExtension(t *testing.T) {
 	}
 	rec := &recordHost{}
 	connect := func(cfg editor.Config) (*bridge.Bridge, bool) { return bridge.New(cfg, rec), true }
-	e, _, err := Build(g.Game, Page{Connect: connect, Path: "a/one.level.json"})
+	e, _, err := Build(g.Game, Page{Connect: connect, Path: "a/one.world.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,7 +297,7 @@ func TestHeadless(t *testing.T) {
 	t.Setenv(bridge.EnvBridge, ln.Addr().String())
 	t.Setenv(bridge.EnvBridgeToken, "tok")
 	t.Setenv(hostlink.EnvHeadless, "1")
-	t.Setenv(hostlink.EnvPath, "a/one.level.json")
+	t.Setenv(hostlink.EnvPath, "a/one.world.json")
 	g := newTestGame()
 	g.Config = func(fsys fs.FS) (game.Config, error) {
 		return game.Config{FS: fsys, Width: 320, Height: 180}, nil // no input source, audio on
@@ -427,7 +330,7 @@ func TestHeadless(t *testing.T) {
 	if m := next(); m["type"] != "ready" {
 		t.Fatalf("first message %v", m)
 	}
-	doc, _ := json.Marshal(map[string]string{"type": "document", "text": emptyLevel})
+	doc, _ := json.Marshal(map[string]string{"type": "document", "text": emptyWorld})
 	conn.Write(append(doc, '\n'))
 	for m := next(); m["type"] != "applied"; m = next() {
 	}
@@ -731,9 +634,9 @@ func (p *stageProbe) RunsWhilePaused() bool { return p.edit }
 
 // TestGamePrefab: Game.Prefab runs in the prefab stage only, after the
 // engine exists. Its EditRunner systems run in edit mode, its plain systems
-// in Play only. The level stage never calls it.
+// in Play only. The world stage never calls it.
 func TestGamePrefab(t *testing.T) {
-	for _, stage := range []Stage{StagePrefab, StageLevel} {
+	for _, stage := range []Stage{StagePrefab, StageWorld} {
 		t.Run(string(stage), func(t *testing.T) {
 			g := newTestGame()
 			edit, plain := &stageProbe{edit: true}, &stageProbe{}
@@ -743,14 +646,15 @@ func TestGamePrefab(t *testing.T) {
 				e.AddRunner(game.StageSimulate, "edit probe", edit)
 				e.AddRunner(game.StageSimulate, "plain probe", plain)
 			}
-			e, s, err := Build(g.Game, Page{Stage: stage, Path: "a/one.level.json"})
+			key := map[Stage]string{StagePrefab: "a/one.prefab.json", StageWorld: "a/one.world.json"}[stage]
+			e, s, err := Build(g.Game, Page{Stage: stage, Path: key})
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer e.Close()
-			if stage == StageLevel {
+			if stage == StageWorld {
 				if calls != 0 {
-					t.Fatalf("Prefab called %d times in the level stage", calls)
+					t.Fatalf("Prefab called %d times in the world stage", calls)
 				}
 				return
 			}
@@ -786,7 +690,7 @@ func TestGamePrefab(t *testing.T) {
 func TestBuildIsOnDemand(t *testing.T) {
 	files := fstest.MapFS{
 		"global/ui.png":          {Data: []byte("png")},
-		"a/one.level.json":       {Data: []byte(emptyLevel)},
+		"a/one.world.json":       {Data: []byte(emptyWorld)},
 		"big/readme.json":        {Data: []byte(`{}`)},
 		"big/deep/tex.png":       {Data: []byte("png")},
 		"big/deep/more/tex2.png": {Data: []byte("png")},
@@ -801,7 +705,7 @@ func TestBuildIsOnDemand(t *testing.T) {
 		}
 		return game.Config{NoAudio: true, Library: lib, Width: 320, Height: 180, Input: game.InputConfig{Source: &input.ManualSource{}}}, nil
 	}
-	e, _, err := Build(g.Game, Page{Path: "a/one.level.json"})
+	e, _, err := Build(g.Game, Page{Path: "a/one.world.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -822,7 +726,7 @@ func TestBuildIsOnDemand(t *testing.T) {
 }
 
 // TestPageRequestsDoNotGrow checks what an editor page asks the host for when
-// a world and a level open: the same requests however many files lie around
+// a world and a document open: the same requests however many files lie around
 // that nothing refers to, in global/ and in a package of their own. The only
 // trees it lists are script library folders.
 func TestPageRequestsDoNotGrow(t *testing.T) {
@@ -832,8 +736,8 @@ func TestPageRequestsDoNotGrow(t *testing.T) {
 			"global/lib/ai/ai.gs":   {Data: []byte("package ai\n")},
 			"global/pack/info.json": {Data: []byte(`{}`)},
 			"pack/info.json":        {Data: []byte(`{}`)},
-			"a/one.level.json":      {Data: []byte(emptyLevel)},
-			"a/forest.world.json":   {Data: []byte(`{"version":0,"tileWidth":16,"tileHeight":16,"rooms":[]}`)},
+			"a/one.prefab.json":     {Data: []byte(emptyPrefab)},
+			"a/forest.world.json":   {Data: []byte(emptyWorld)},
 		}
 		for i := range unrelated {
 			files[fmt.Sprintf("global/pack/f%d/t%d.png", i%100, i)] = &fstest.MapFile{Data: []byte("png")}
@@ -881,9 +785,8 @@ func TestPageRequestsDoNotGrow(t *testing.T) {
 		stage Stage
 		key   string
 	}{
-		{"level", StageLevel, "a/one.level.json"},
 		{"world", StageWorld, "a/forest.world.json"},
-		{"prefab", StagePrefab, "a/one.level.json"},
+		{"prefab", StagePrefab, "a/one.prefab.json"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			small, big := requests(t, tc.stage, tc.key, 0), requests(t, tc.stage, tc.key, 10000)

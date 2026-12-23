@@ -56,10 +56,9 @@ func xmlFile(p string) bool {
 func plainDocument(p string) bool { return KindOf(p) == KindUnknown && fileformat.Sniffs(p) }
 
 // scanRefs returns the files that the file at p (contents data) refers to.
-// Asset files that are not JSON have none. GOD documents (*.level.json,
-// *.prefab.json), effects (*.fx.json) and native worlds (*.world.json) name
-// assets by key, relative to the root, in any string
-// field: every string whose path part has a known kind, or ends in .json or
+// Asset files that are not JSON have none. Prefabs (*.prefab.json),
+// effects (*.fx.json) and native worlds (*.world.json) name assets by key,
+// relative to the root, in any string field: every string whose path part has a known kind, or ends in .json or
 // .xml, counts. Voices and
 // dialogues name their samples, language and voices relative to themselves
 // (speechRef). Other JSON files name files relative to their own directory
@@ -91,11 +90,8 @@ func scanRefs(p string, data []byte) []ref {
 			out = append(out, r)
 		}
 	}
-	if k := KindOf(p); k == KindLevel || k == KindPrefab || k == KindEffect || k == KindWorld {
-		walkStrings(doc, "", func(field, s string) {
-			if k == KindWorld && field == "format" {
-				return // "weakpixel.world" names the format, not a Tiled world
-			}
+	if k := KindOf(p); k == KindPrefab || k == KindEffect || k == KindWorld {
+		walkStrings(doc, "", func(_, s string) {
 			key, _, _ := strings.Cut(s, "#")
 			if KindOf(key) != KindUnknown || plainDocument(key) {
 				add(s, key)

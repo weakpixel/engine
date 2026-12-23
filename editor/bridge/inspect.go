@@ -15,7 +15,7 @@ const defaultInspectLimit = 100
 
 // entitiesMsg answers "inspect": the entities asked for with their live
 // component values. Truncated is set when the limit cut the list; Missing
-// lists asked ids that name no object of the level.
+// lists asked ids that name no object of the document.
 type entitiesMsg struct {
 	Type      string       `json:"type"` // "entities"
 	Entities  []entityInfo `json:"entities"`
@@ -25,7 +25,7 @@ type entitiesMsg struct {
 
 // entityInfo is one entity of an "entities" answer. Entity is the entity as
 // "<index>.<generation>"; ID is its document id, "" for an entity that is
-// not an object of the level (one a system spawned). Components holds the
+// not an object of the document (one a system spawned). Components holds the
 // value of every registered component type the entity has, encoded as a
 // document holds it; Errors the components that could not be encoded.
 type entityInfo struct {
@@ -38,7 +38,7 @@ type entityInfo struct {
 // entityName is how "entities" names an entity.
 func entityName(e ecs.Entity) string { return fmt.Sprintf("%d.%d", e.ID, e.Generation) }
 
-// inspectRefs writes entity references as the document id of a level
+// inspectRefs writes entity references as the document id of a document
 // object, and as "#<index>.<generation>" for any other entity, so a live
 // value that points at a spawned entity still encodes. It never decodes.
 type inspectRefs map[ecs.Entity]string
@@ -54,7 +54,7 @@ func (r inspectRefs) RefEntity(id string) (ecs.Entity, error) {
 	return ecs.Entity{}, fmt.Errorf("bridge: inspect does not decode references")
 }
 
-// inspect answers an "inspect" message with "entities": the level's objects
+// inspect answers an "inspect" message with "entities": the document's objects
 // (those in m.IDs, else all in document order), then with m.All every other
 // live entity in index order, at most m.Limit, each with its registered
 // components (only m.Components when given). Components the types registry
@@ -65,7 +65,7 @@ func (b *Bridge) inspect(m inbound) {
 		limit = defaultInspectLimit
 	}
 	out := entitiesMsg{Type: "entities", Entities: []entityInfo{}}
-	if b.Level() == nil {
+	if b.Document() == nil {
 		b.send(out)
 		return
 	}

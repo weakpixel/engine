@@ -73,7 +73,7 @@ func TestStageOpenRefusesUnattached(t *testing.T) {
 	}
 }
 
-// A level may hold several unattached objects; only a stage needs a root.
+// A document may hold several unattached objects; only a stage needs a root.
 func TestLevelAllowsUnattached(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.open(doc(visual("a", 0, 0, 1), visual("b", 50, 0, 2)))

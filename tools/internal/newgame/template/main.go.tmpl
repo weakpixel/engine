@@ -64,7 +64,7 @@ func main() {
 }
 
 // newGame builds the engine on the asset library at the root of fsys and
-// starts the first level. main runs it in a window; main_test.go ticks it
+// enters the first room. main runs it in a window; main_test.go ticks it
 // without one. cfg adds to the game's own settings (the test sets its input
 // source).
 func newGame(cfg engine.Config, fsys fs.FS) (*engine.Engine, error) {
@@ -74,7 +74,7 @@ func newGame(cfg engine.Config, fsys fs.FS) (*engine.Engine, error) {
 	}
 	e := engine.New(cfg)
 	game.AddSystems(e)
-	game.LoadFirstLevel(e)
+	game.EnterFirstRoom(e)
 	return e, nil
 }
 

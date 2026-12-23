@@ -78,10 +78,10 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 	}
 	s.updatePrefabs()
 	s.updatePreview()
-	if s.frameLevel {
-		// A level was opened (games often open it from a system's Init,
+	if s.frameDocument {
+		// A document was opened (games often open it from a system's Init,
 		// after this tick's Tick): start the editor camera on it.
-		s.frameLevel = false
+		s.frameDocument = false
 		s.Frame()
 	}
 	if s.src != nil {
@@ -101,7 +101,6 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 	cam := e.Camera()
 	cam.Jump() // the editor camera jumps; no blending between ticks
 	s.reportCamera()
-	s.reportLayers()
 	s.paceTick(s.src != nil && s.editActivity(prevMouse, prevCam))
 	return s.stepOrPause(e)
 }
@@ -137,7 +136,7 @@ func (s *Session) Step() {
 
 // Pause pauses (on) or resumes Play: a paused game keeps drawing, its
 // systems do not run, the tool clock stands still (animations, particles
-// and tweens stop), and [Session.Step] advances it one tick. The level
+// and tweens stop), and [Session.Step] advances it one tick. The document
 // is not reset; [Session.Stop] ends Play as usual. A change emits [Mode].
 // It does nothing in edit mode, where the game is always paused.
 func (s *Session) Pause(on bool) {
@@ -154,7 +153,7 @@ func (s *Session) Pause(on bool) {
 //
 // A [Stage] has no game camera: Play keeps the editor camera, and the
 // middle button, Space with the left button and the wheel still pan and
-// zoom it (selection, gizmos and drags stay off, as in a level's Play).
+// zoom it (selection, gizmos and drags stay off, as in a document's Play).
 func (s *Session) Play() {
 	if s.play || s.e == nil {
 		return
@@ -174,8 +173,8 @@ func (s *Session) Play() {
 	// The overview loads every room, so the camera blocks on the rig are the
 	// last room's: the game plays the open room's.
 	if s.world != nil && s.world.room != "" {
-		if m := s.world.maps[s.world.room]; m != nil && m.level.Spawned() {
-			s.e.ApplyRoomCamera(m.level)
+		if m := s.world.maps[s.world.room]; m != nil && m.room.Spawned() {
+			s.e.ApplyRoomCamera(m.room)
 		}
 	}
 	// The view navigation of a stage's Play starts from the buttons up.
@@ -184,7 +183,7 @@ func (s *Session) Play() {
 	s.emit(Mode{Play: true})
 }
 
-// Stop ends Play (paused or not): entities created during Play are deleted, the level's
+// Stop ends Play (paused or not): entities created during Play are deleted, the document's
 // objects are restored from the document (every component, and objects the
 // game deleted come back), the selection is kept by id, every tween is
 // cleared, Config.OnReset is called and the editor camera returns (a
@@ -211,11 +210,11 @@ func (s *Session) Stop() {
 			delete(s.objs, id)
 		}
 	}
-	if s.level != nil && s.doc != nil {
+	if s.document != nil && s.doc != nil {
 		if err := s.apply(s.doc, true); err != nil && !errors.Is(err, errPending) {
 			// The document was valid when it was applied; only a changed
 			// schema registry could make it fail now.
-			panic("editor: restoring the level after Play: " + err.Error())
+			panic("editor: restoring the document after Play: " + err.Error())
 		}
 	}
 	// No tween or shake started during Play may keep animating the
@@ -235,10 +234,10 @@ func (s *Session) Stop() {
 	s.emit(Mode{Play: false})
 }
 
-// Frame centers the camera on the level's objects (on the selection when
+// Frame centers the camera on the document's objects (on the selection when
 // there is one) and zooms so that their bounds fill 90% of the view, at
 // most [frameMaxZoom] (bounds without width or height keep the zoom). It
-// does nothing when there is nothing to frame. Opening a level frames it.
+// does nothing when there is nothing to frame. Opening a document frames it.
 // In a world without a selection it frames the rooms (the overview) or the
 // open room instead.
 func (s *Session) Frame() {
@@ -363,9 +362,9 @@ func (s *Session) camState() camState {
 }
 
 // SetCamera puts the editor camera at pos with zoom, for a shell restoring
-// the view it saved from a [Camera] event after a rebuild. The level is not
+// the view it saved from a [Camera] event after a rebuild. The document is not
 // framed when it opens afterwards, and nothing is reported back for it. A
-// zoom of 0 or less means 1. In a level's Play it takes effect when Play
+// zoom of 0 or less means 1. In a document's Play it takes effect when Play
 // stops; a [Stage] keeps its camera in Play, so it takes effect at once.
 func (s *Session) SetCamera(pos gfx.Vec2, zoom float32) {
 	if s.e == nil {
@@ -374,7 +373,7 @@ func (s *Session) SetCamera(pos gfx.Vec2, zoom float32) {
 	if zoom <= 0 {
 		zoom = 1
 	}
-	s.camPinned, s.frameLevel = true, false
+	s.camPinned, s.frameDocument = true, false
 	if s.play && s.cfg.Stage == nil {
 		s.editCamera.Pos, s.editCamera.Zoom = pos, zoom
 		s.editCamera.Jump()
@@ -391,7 +390,7 @@ func (s *Session) SetCamera(pos gfx.Vec2, zoom float32) {
 }
 
 // Camera returns the camera the viewport shows: the editor camera in edit
-// mode and in a [Stage], the game's in a level's Play.
+// mode and in a [Stage], the game's in a document's Play.
 func (s *Session) Camera() *render.Camera { return s.e.Camera() }
 
 // SetColliders turns the collider outlines drawn in edit mode on (the
@@ -401,7 +400,7 @@ func (s *Session) SetColliders(show bool) { s.hideColliders = !show }
 // Colliders reports whether the collider outlines of edit mode are on.
 func (s *Session) Colliders() bool { return !s.hideColliders }
 
-// SetAnimate lets the level move on its own in edit mode and in a [Stage]
+// SetAnimate lets the document move on its own in edit mode and in a [Stage]
 // (on, the default), or freezes it there: with it off, the session pauses
 // the tool clock (game.Engine.ToolTime) while not in Play, so sprite clips,
 // animated tiles, particles, tweens and the shader Time stand still and an
@@ -414,7 +413,7 @@ func (s *Session) SetAnimate(on bool) { s.still = !on }
 func (s *Session) Animate() bool { return !s.still }
 
 // SetScripts turns script execution on (the default) or off, in Play and
-// Step, in a level and in a [Stage]: the session passes it to the world's
+// Step, in a document and in a [Stage]: the session passes it to the world's
 // script runtime ([script.Runtime.SetEnabled]) now and to a runtime
 // installed later, at its next tick. Without a runtime it does nothing. It
 // may change during Play: scripts stop or resume at the next tick.
@@ -439,7 +438,7 @@ func (s *Session) syncScripts() {
 	}
 }
 
-// DrawFinal implements [game.Tool]: it draws the grid (a level's in edit
+// DrawFinal implements [game.Tool]: it draws the grid (a document's in edit
 // mode only), a [Stage]'s axes and, in edit mode, the collider outlines, the
 // markers of objects without art, the selection box, the selection's
 // outlines and the gizmos.
