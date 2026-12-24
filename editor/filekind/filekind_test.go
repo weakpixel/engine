@@ -16,8 +16,6 @@ func TestOf(t *testing.T) {
 		{"a.png", Texture, ""},
 		{"dir/A.PNG", Texture, ""},
 		{"a.jpeg", Texture, ""},
-		{"a.sheet.json", Sheet, ""},
-		{"a.Sheet.json", Sheet, ""},
 		{"a.anim.json", Anim, ""},
 		{"a.ANIM.JSON", Anim, ""},
 		{"a.fx.json", Fx, ""},
@@ -32,9 +30,10 @@ func TestOf(t *testing.T) {
 		{"dir/theme.Mp3", Audio, ""},
 		{"a.flac", "", "not a file"},
 		{"a.tmj", Map, ""},
+		{"a.tmx", Map, ""},
 		{"a.tsj", Tileset, ""},
 		{"a.tsx", Tileset, ""},
-		{"a.world", TiledWorld, ""},
+		{"a.world", "", "not a file wpix-editor opens"},
 		{"forest.world.json", World, ""},
 		{"forest.World.json", World, ""},
 		{"a.level.json", "", "not a file wpix-editor opens"},
@@ -42,7 +41,7 @@ func TestOf(t *testing.T) {
 		{"hero.ase.json", Aseprite, ""},
 		{"kip.voice.json", Voice, ""},
 		{"intro.Dialogue.json", Dialogue, ""},
-		{"a.json", "", "supported: .sheet.json"},
+		{"a.json", "", "supported: .anim.json"},
 		{"view", "", "view is not a file"},
 	}
 	for _, tt := range tests {
@@ -109,7 +108,7 @@ func TestOfFile(t *testing.T) {
 		"level.xml":     {Data: []byte(`<map/>`)},
 		"data.json":     {Data: []byte(`{"a":1}`)},
 		"big.json":      {Data: append([]byte(`{"type":"map","x":"`), make([]byte, 5<<20)...)},
-		"x.sheet.json":  {Data: []byte(`{"type":"map"}`)},
+		"x.anim.json":   {Data: []byte(`{"type":"map"}`)},
 		"notes.dat":     {Data: []byte(`{"type":"map"}`)},
 		"data.tmx":      {Data: []byte(`<map/>`)},
 		"sub/map2.json": {Data: []byte(`{"type":"map"}`)},
@@ -123,16 +122,19 @@ func TestOfFile(t *testing.T) {
 		{name: "sub/map2.json", want: Map},
 		{name: "tiles.json", want: Tileset},
 		{name: "tiles.xml", want: Tileset},
-		{name: "w.json", want: TiledWorld},
+		{name: "w.json", err: "a Tiled world"},
+		{name: "forest.world", err: "a Tiled world"},
+		{name: "tiles.sheet.json", err: "use a Tiled tileset"},
+		{name: "forest.level.json", err: "a level is a room of a world"},
 		{name: "player.json", want: Aseprite},
 		{name: "ui.JSON", want: Atlas},
 		{name: "sheet.xml", want: Atlas},
-		{name: "level.xml", err: "Tiled XML map (TMX)"},
+		{name: "level.xml", want: Map},
 		{name: "data.json", err: "no supported format was found in its content"},
 		{name: "big.json", err: "no supported format"},
-		{name: "x.sheet.json", want: Sheet}, // the suffix wins over the content
+		{name: "x.anim.json", want: Anim}, // the suffix wins over the content
 		{name: "notes.dat", err: "is not a file wpix-editor opens"},
-		{name: "data.tmx", err: "is not a file wpix-editor opens"},
+		{name: "data.tmx", want: Map},
 		{name: "missing.json", err: "file does not exist"},
 	}
 	for _, tt := range tests {
@@ -152,7 +154,7 @@ func TestOfFile(t *testing.T) {
 }
 
 func TestOfFileDoesNotOpenKnownOrOtherSuffixes(t *testing.T) {
-	for _, name := range []string{"a.tmj", "a.png", "a.sheet.json", "a.dat", "noext", "a.tmx", "a.level.json", "a.lang.json"} {
+	for _, name := range []string{"a.tmj", "a.png", "a.anim.json", "a.dat", "noext", "a.tmx", "a.level.json", "a.lang.json"} {
 		OfFile(noOpen{t}, name)
 	}
 }

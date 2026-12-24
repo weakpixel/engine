@@ -2,7 +2,7 @@
 
 # Weakpixel Engine
 
-`github.com/weakpixel/engine` is a small 2D game engine for Go on [Ebiten](https://ebitengine.org). Games are built from plain-struct components on an archetype-based Entity Component System; levels and prefabs are JSON files of typed "Game Objects" that a code generator derives from annotated Go structs. Around that sit asset loading with hot reload, sprite, text and shader rendering, animation, tilemaps, collision and physics, audio and dialogue voices, input mapping, rooms, browser builds, command-line tools and a level editor. Everything targets Go 1.27.
+`github.com/weakpixel/engine` is a small 2D game engine for Go on [Ebiten](https://ebitengine.org). Games are built from plain-struct components on an archetype-based Entity Component System; worlds and prefabs are JSON files of typed "Game Objects" that a code generator derives from annotated Go structs. Around that sit asset loading with hot reload, sprite, text and shader rendering, animation, tilemaps, collision and physics, audio and dialogue voices, input mapping, rooms, browser builds, command-line tools and a level editor. Everything targets Go 1.27.
 
 The engine builds on three standalone modules with no dependencies of their own:
 

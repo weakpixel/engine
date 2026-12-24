@@ -29,7 +29,7 @@ type ref struct {
 
 // relRefKeys are the JSON object keys whose string values name files
 // relative to the file they are in: Tiled maps, tilesets and worlds
-// ("source", "image", "fileName"), grid sheets, TexturePacker and Aseprite
+// ("source", "image", "fileName"), TexturePacker and Aseprite
 // exports ("image", under "meta" for the last two) and animation definitions
 // ("sheet"). These are exactly the dependencies the engine's loaders
 // declare, so one generic walk covers every format.
@@ -38,17 +38,17 @@ var relRefKeys = map[string]bool{"source": true, "image": true, "fileName": true
 // jsonFile reports whether p is a JSON document the scanner reads.
 func jsonFile(p string) bool {
 	switch fileformat.KindOf(p) {
-	case fileformat.KindMap, fileformat.KindTileset, fileformat.KindTiledWorld:
+	case fileformat.KindMap, fileformat.KindTileset:
 		return !xmlFile(p)
 	}
 	return fileformat.HasSuffix(p, ".json")
 }
 
 // xmlFile reports whether p is an XML document the scanner reads: a Tiled
-// XML tileset (*.tsx), or a plain *.xml, which may be a tileset or a
-// TextureAtlas.
+// XML tileset (*.tsx) or map (*.tmx), or a plain *.xml, which may be either or
+// a TextureAtlas.
 func xmlFile(p string) bool {
-	return fileformat.HasSuffix(p, ".tsx") || fileformat.HasSuffix(p, ".xml")
+	return fileformat.HasSuffix(p, ".tsx") || fileformat.HasSuffix(p, ".tmx") || fileformat.HasSuffix(p, ".xml")
 }
 
 // plainDocument reports whether p may be an asset by its content only: a
@@ -56,10 +56,9 @@ func xmlFile(p string) bool {
 func plainDocument(p string) bool { return KindOf(p) == KindUnknown && fileformat.Sniffs(p) }
 
 // scanRefs returns the files that the file at p (contents data) refers to.
-// Asset files that are not JSON have none. GOD documents (*.level.json,
-// *.prefab.json), effects (*.fx.json) and native worlds (*.world.json) name
-// assets by key, relative to the root, in any string
-// field: every string whose path part has a known kind, or ends in .json or
+// Asset files that are not JSON have none. Prefabs (*.prefab.json),
+// effects (*.fx.json) and native worlds (*.world.json) name assets by key,
+// relative to the root, in any string field: every string whose path part has a known kind, or ends in .json or
 // .xml, counts. Voices and
 // dialogues name their samples, language and voices relative to themselves
 // (speechRef). Other JSON files name files relative to their own directory
@@ -91,11 +90,8 @@ func scanRefs(p string, data []byte) []ref {
 			out = append(out, r)
 		}
 	}
-	if k := KindOf(p); k == KindLevel || k == KindPrefab || k == KindEffect || k == KindWorld {
-		walkStrings(doc, "", func(field, s string) {
-			if k == KindWorld && field == "format" {
-				return // "weakpixel.world" names the format, not a Tiled world
-			}
+	if k := KindOf(p); k == KindPrefab || k == KindEffect || k == KindWorld {
+		walkStrings(doc, "", func(_, s string) {
 			key, _, _ := strings.Cut(s, "#")
 			if KindOf(key) != KindUnknown || plainDocument(key) {
 				add(s, key)
@@ -122,8 +118,8 @@ func scanRefs(p string, data []byte) []ref {
 }
 
 // xmlRefs returns the files an XML document names relative to its
-// directory. A Tiled tileset names the value of every "source" attribute (its
-// and its tiles' images); a TextureAtlas names the PNG called like itself,
+// directory. A Tiled tileset or map names the value of every "source"
+// attribute (images, and a map's tilesets); a TextureAtlas names the PNG called like itself,
 // as its loader reads it (not imagePath, which is often stale). Any other
 // document names nothing. A document that is not well-formed has the
 // references read before the error; its loader reports it.
@@ -145,7 +141,7 @@ func xmlRefs(p string, data []byte) []ref {
 		if root {
 			root = false
 			switch start.Name.Local {
-			case "tileset":
+			case "tileset", "map":
 			case "TextureAtlas":
 				image := strings.TrimSuffix(p, path.Ext(p)) + ".png"
 				return []ref{{Raw: path.Base(image), Path: image}}

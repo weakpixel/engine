@@ -6,7 +6,7 @@ import (
 )
 
 func TestLoadDefaults(t *testing.T) {
-	g, err := Load("game.gs", []byte("package main\nfunc main() { engine.Start(\"a.level.json\") }\n"))
+	g, err := Load("game.gs", []byte("package main\nfunc main() { engine.StartWorld(\"a.world.json\", \"\", \"\") }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +19,7 @@ func TestLoadDefaults(t *testing.T) {
 	if !g.UseStartup() {
 		t.Error("the startup screen is on by default")
 	}
-	g, err = Load("game.gs", []byte("package main\nfunc main() { engine.Startup(false); engine.Start(\"a\") }\n"))
+	g, err = Load("game.gs", []byte("package main\nfunc main() { engine.Startup(false); engine.StartWorld(\"a.world.json\", \"\", \"\") }\n"))
 	if err != nil || g.UseStartup() {
 		t.Errorf("Startup(false): %v, UseStartup %v", err, g != nil && g.UseStartup())
 	}
@@ -34,12 +34,9 @@ func TestLoadErrors(t *testing.T) {
 	}{
 		{"wrong package", "package behavior\nfunc main() {}", []string{"game.gs: package behavior: game.gs starts with package main"}},
 		{"no main", "package main\nfunc other() {}", []string{"game.gs needs a func main()"}},
-		{"no start", "package main\nfunc main() { engine.Title(\"x\") }", []string{"main never called engine.Start(level)"}},
-		{"start twice", "package main\nfunc main() {\n\tengine.Start(\"a\")\n\tengine.Start(\"b\")\n}", []string{"game.gs:4:", "engine.Start", "called twice"}},
-		{"start and world", "package main\nfunc main() {\n\tengine.Start(\"a\")\n\tengine.StartWorld(\"w.world.json\", \"\", \"\")\n}", []string{"game.gs:4:", "engine.StartWorld", "called twice"}},
-		{"world and start", "package main\nfunc main() {\n\tengine.StartWorld(\"w.world.json\", \"\", \"\")\n\tengine.Start(\"a\")\n}", []string{"game.gs:4:", "engine.Start", "called twice"}},
+		{"no start", "package main\nfunc main() { engine.Title(\"x\") }", []string{"main never called engine.StartWorld(world, room, spawn)"}},
+		{"start twice", "package main\nfunc main() {\n\tengine.StartWorld(\"a.world.json\", \"\", \"\")\n\tengine.StartWorld(\"b.world.json\", \"\", \"\")\n}", []string{"game.gs:4:", "engine.StartWorld", "called twice"}},
 		{"world key", "package main\nfunc main() { engine.StartWorld(\"w.world\", \"\", \"\") }", []string{"engine.StartWorld: argument 1: \"w.world\" is not a .world.json world"}},
-		{"start empty", "package main\nfunc main() { engine.Start(\"\") }", []string{"the level key is empty"}},
 		{"bad stage", "package main\nfunc main() { engine.System(7, \"s\", \"global/lib/a\", \"A\") }", []string{"want a stage"}},
 		{"stage type", "package main\nfunc main() { engine.Behaviors(\"sim\") }", []string{"want a stage"}},
 		{"physics twice", "package main\nfunc main() {\n\tengine.Physics()\n\tengine.Physics()\n}", []string{"game.gs:4:", "one physics or collision system"}},
@@ -114,7 +111,7 @@ func main() {
 	m := engine.Material{Friction: 0.5}
 	cfg := engine.PhysicsConfig{Gravity: vec2(0, 9), DefaultMaterial: m}
 	if cfg.Gravity.Y != 9 || cfg.Substeps != 0 || cfg.DefaultMaterial.Friction != 0.5 {
-		engine.Start("wrong")
+		engine.StartWorld("wrong.world.json", "", "")
 		return
 	}
 	cfg.Substeps = 4
@@ -122,14 +119,14 @@ func main() {
 	engine.Physics(cfg)
 	s := engine.Scene("menu", engine.SceneOptions{Layer: 5})
 	s.Behaviors(engine.Post)
-	engine.Start("ok")
+	engine.StartWorld("ok.world.json", "", "")
 }
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.FirstLevel() != "ok" {
-		t.Fatalf("the literal did not read back: first level %q", g.FirstLevel())
+	if world, _ := g.FirstWorld(); world != "ok.world.json" {
+		t.Fatalf("the literal did not read back: first world %q", world)
 	}
 	if len(g.steps) != 1 || len(g.scenes) != 1 || len(g.scenes[0].steps) != 1 || g.scenes[0].opts.Layer != 5 {
 		t.Errorf("steps %d, scenes %d", len(g.steps), len(g.scenes))
@@ -140,7 +137,7 @@ func main() {
 // after the other.
 func TestLoadTwice(t *testing.T) {
 	for range 2 {
-		if _, err := Load("game.gs", []byte("package main\nfunc main() { s := engine.Scene(\"a\", engine.SceneOptions{}); s.Behaviors(engine.Input); engine.Start(\"x\") }")); err != nil {
+		if _, err := Load("game.gs", []byte("package main\nfunc main() { s := engine.Scene(\"a\", engine.SceneOptions{}); s.Behaviors(engine.Input); engine.StartWorld(\"x.world.json\", \"\", \"\") }")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -165,7 +162,7 @@ func main() {
 		print(c.SmoothTime, c.Bounds.Max.X, c.Shake.Decay, r.Out, p.Params, p.Extra, s.Buffer)
 		return
 	}
-	engine.Start("ok")
+	engine.StartWorld("ok.world.json", "", "")
 }
 `))
 	if err != nil {

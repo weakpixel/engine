@@ -33,7 +33,6 @@ func TestFieldTakesEveryFile(t *testing.T) {
 	f.recv(documentMsg(visual("visual-1", 0, 0)))
 	f.host.take("error")
 	for _, tt := range []struct{ field, path, want, err string }{
-		{`"Sprite","ID"`, "a.sheet.json", "a.sheet.json#0", ""},
 		{`"Sprite","ID"`, "a.atlas.json", "a.atlas.json#leaf", ""},
 		{`"Sprite","ID"`, "a.aseprite.json", "a.aseprite.json#a 0", ""},
 		{`"Sprite","ID"`, "a.tsj", "a.tsj#0", ""},
@@ -45,8 +44,9 @@ func TestFieldTakesEveryFile(t *testing.T) {
 		{`"SoundEmitter","Sound"`, "music/cave.ogg", "music/cave.ogg", ""},
 
 		{`"Sprite","ID"`, "a.anim.json", "", "the field takes a sprite, the file is of kind anim"},
+		{`"Sprite","ID"`, "a.sheet.json", "", "use a Tiled tileset"},
 		{`"Sprite","ID"`, "data.json", "", "the field takes a sprite, the file is of no known kind"},
-		{`"Sprite","ID"`, "level.xml", "", "Tiled XML map (TMX)"},
+		{`"Sprite","ID"`, "level.xml", "", "the field takes a sprite, the file is of kind map"},
 		{`"Sprite","ID"`, "gone.json", "", "file does not exist"},
 	} {
 		t.Run(tt.field+" "+tt.path, func(t *testing.T) {

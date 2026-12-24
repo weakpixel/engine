@@ -8,7 +8,7 @@
 //
 //	boot/       optional, tiny: mounted first, blocking (a loading screen)
 //	global/     required: loaded at boot into the global scope, never released
-//	forest/     a package: any name; levels, maps, sprites, prefabs ...
+//	forest/     a package: any name; worlds, tilesets, sprites, prefabs ...
 //	temple/     a package other packages use
 //
 // A package is named by its folder ("forest"). Packages use each other by

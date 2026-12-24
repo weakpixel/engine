@@ -47,7 +47,7 @@ type Bridge struct {
 	// ticks counts the ticks since the bridge started, for "status".
 	ticks uint64
 
-	// editBg is the background the host set for edit mode in the level
+	// editBg is the background the host set for edit mode in the document
 	// stage (settings "background"), nil for the game's own; gameBg is the
 	// game's own, kept while editBg replaces it.
 	editBg, gameBg color.Color
@@ -156,7 +156,7 @@ func (b *Bridge) handle(raw []byte) {
 		return
 	}
 	if !readOnly[m.Type] {
-		// It may change the level or what the session draws over it.
+		// It may change the document or what the session draws over it.
 		b.Invalidate()
 	}
 	switch m.Type {
@@ -173,10 +173,6 @@ func (b *Bridge) handle(raw []byte) {
 		b.Select(m.IDs...)
 		if m.Reveal {
 			b.Reveal()
-		}
-	case "mapLayerHidden":
-		if err := b.SetMapLayerHidden(m.Map, m.Path, m.Hidden); err != nil {
-			b.sendError(err)
 		}
 	case "worldLayerHidden":
 		if err := b.SetWorldLayerHidden(m.Layer, m.Hidden); err != nil {
@@ -403,7 +399,7 @@ func (b *Bridge) setGizmoScale(scale float32) {
 	b.SetGizmoScale(scale)
 }
 
-// setEditBackground sets the level's background in edit mode: "#rrggbb",
+// setEditBackground sets the document's background in edit mode: "#rrggbb",
 // or "" for the game's own. Play shows the game's own.
 func (b *Bridge) setEditBackground(s string) {
 	if s == "" {
@@ -450,12 +446,12 @@ func parseColor(s string) (color.RGBA, error) {
 	return color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xff}, nil
 }
 
-// document opens or applies a new version of the level document and
+// document opens or applies a new version of the document and
 // answers with "applied" (and "objects" when it was applied). A document
 // that waits for its prefabs is answered by the session's Applied event.
 func (b *Bridge) document(text []byte) {
 	var err error
-	if b.Level() == nil {
+	if b.Document() == nil {
 		err = b.Open(text)
 	} else {
 		err = b.Apply(text)
@@ -541,8 +537,8 @@ func (b *Bridge) sendCreate(what string, obj json.RawMessage) {
 	b.send(createMsg{Type: "create", Room: b.OpenRoom(), Object: obj})
 }
 
-// Open opens the level like editor.Session.Open and tells the host the
-// object list, so a level the game opened itself shows in the outline.
+// Open opens the document like editor.Session.Open and tells the host the
+// object list, so a document the game opened itself shows in the outline.
 func (b *Bridge) Open(text []byte) error {
 	if err := b.Session.Open(text); err != nil {
 		return err
@@ -554,7 +550,7 @@ func (b *Bridge) Open(text []byte) error {
 
 func (b *Bridge) sendObjects() {
 	objs := make([]ObjectInfo, 0, len(b.IDs()))
-	for _, o := range b.Level().Objects() {
+	for _, o := range b.Document().Objects() {
 		objs = append(objs, ObjectInfo{ID: o.ID, Prefab: o.Prefab, Part: o.Part})
 	}
 	b.send(objectsMsg{Type: "objects", Objects: objs})
@@ -573,12 +569,6 @@ func (b *Bridge) event(ev editor.Event) {
 			ids = []string{}
 		}
 		b.send(selectionMsg{Type: "selection", IDs: ids})
-	case editor.LayersChanged:
-		layers := make([]mapLayerInfo, len(ev.Layers))
-		for i, l := range ev.Layers {
-			layers[i] = mapLayerInfo{Map: l.Map, Name: l.Name, Path: l.Path, Kind: l.Kind, Layer: l.Layer, Hidden: l.Hidden}
-		}
-		b.send(mapLayersMsg{Type: "mapLayers", Layers: layers})
 	case editor.RoomMove:
 		b.send(roomMoveMsg{Type: "roomMove", Room: ev.Room, X: ev.X, Y: ev.Y})
 	case editor.RoomOpen:

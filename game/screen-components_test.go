@@ -20,7 +20,7 @@ func TestScreenAndCameraComponentsInLevels(t *testing.T) {
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys, OnAssetError: func(err error) { t.Error(err) }})
 	defer e.Close()
 
-	l, err := e.LoadLevel("hud.json")
+	l, err := loadDoc(e, "hud.json")
 	if err != nil {
 		t.Fatal(err)
 	}

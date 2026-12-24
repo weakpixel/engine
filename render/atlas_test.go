@@ -13,7 +13,7 @@ import (
 
 var opaque = color.RGBA{G: 255, A: 255}
 
-func TestGridSheet(t *testing.T) {
+func TestTilesetAtlas(t *testing.T) {
 	tests := []struct {
 		name       string
 		texW, texH int
@@ -23,7 +23,7 @@ func TestGridSheet(t *testing.T) {
 	}{
 		{
 			name: "plain", texW: 32, texH: 16,
-			json:  `{"image":"t.png","frameW":8,"frameH":8}`,
+			json:  `{"image":"t.png","tilewidth":8,"tileheight":8,"columns":4,"tilecount":8}`,
 			wantN: 8,
 			wantRect: map[string]image.Rectangle{
 				"0": image.Rect(0, 0, 8, 8), "3": image.Rect(24, 0, 32, 8), "4": image.Rect(0, 8, 8, 16), "7": image.Rect(24, 8, 32, 16),
@@ -31,7 +31,7 @@ func TestGridSheet(t *testing.T) {
 		},
 		{
 			name: "margin and spacing", texW: 30, texH: 20,
-			json:  `{"image":"t.png","frameW":8,"frameH":8,"margin":1,"spacing":2}`,
+			json:  `{"image":"t.png","tilewidth":8,"tileheight":8,"columns":3,"tilecount":6,"margin":1,"spacing":2}`,
 			wantN: 6,
 			wantRect: map[string]image.Rectangle{
 				"0": image.Rect(1, 1, 9, 9), "1": image.Rect(11, 1, 19, 9), "3": image.Rect(1, 11, 9, 19),
@@ -39,7 +39,7 @@ func TestGridSheet(t *testing.T) {
 		},
 		{
 			name: "leftover pixels are ignored", texW: 20, texH: 10,
-			json:  `{"image":"t.png","frameW":8,"frameH":8}`,
+			json:  `{"image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":2}`,
 			wantN: 2,
 			wantRect: map[string]image.Rectangle{
 				"1": image.Rect(8, 0, 16, 8),
@@ -49,11 +49,11 @@ func TestGridSheet(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newAssetEnv(t, fstest.MapFS{
-				"fx/s.sheet.json": textFile(tt.json),
-				"fx/t.png":        pngFile(t, tt.texW, tt.texH, opaque),
+				"fx/s.tsj": textFile(tt.json),
+				"fx/t.png": pngFile(t, tt.texW, tt.texH, opaque),
 			}, 0)
 			sc := e.srv.NewScope("s")
-			ah := LoadAtlas(sc, "fx/s.sheet.json")
+			ah := LoadAtlas(sc, "fx/s.tsj")
 			e.settle(sc)
 
 			atlases, sprites := AtlasStoreOf(e.srv), SpriteStoreOf(e.srv)
@@ -84,29 +84,16 @@ func TestGridSheet(t *testing.T) {
 	}
 }
 
-func TestGridSheetPivot(t *testing.T) {
-	e := newAssetEnv(t, fstest.MapFS{
-		"s.sheet.json": textFile(`{"image":"t.png","frameW":4,"frameH":4,"pivot":{"x":0.5,"y":1}}`),
-		"t.png":        pngFile(t, 4, 4, opaque),
-	}, 0)
-	sc := e.srv.NewScope("s")
-	sp := LoadSprite(sc, "s.sheet.json#0")
-	e.settle(sc)
-	if got := SpriteStoreOf(e.srv).Get(sp).Origin; got != (gfx.Vec2{X: 0.5, Y: 1}) {
-		t.Fatalf("origin = %v", got)
-	}
-}
-
 func TestAtlasFrameLoadedBeforeAndAfterParent(t *testing.T) {
 	for _, workers := range []int{0, 3} {
 		e := newAssetEnv(t, fstest.MapFS{
-			"s.sheet.json": textFile(`{"image":"t.png","frameW":8,"frameH":8}`),
-			"t.png":        pngFile(t, 16, 8, opaque),
+			"s.tsj": textFile(`{"image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":2}`),
+			"t.png": pngFile(t, 16, 8, opaque),
 		}, workers)
 		sc := e.srv.NewScope("s")
 		sprites := SpriteStoreOf(e.srv)
 
-		early := LoadSprite(sc, "s.sheet.json#1") // parent not loaded yet
+		early := LoadSprite(sc, "s.tsj#1") // parent not loaded yet
 		if _, st := sprites.Lookup(early); st != asset.Waiting {
 			t.Fatalf("workers=%d: reserved frame state = %v", workers, st)
 		}
@@ -114,12 +101,12 @@ func TestAtlasFrameLoadedBeforeAndAfterParent(t *testing.T) {
 		if !sprites.Ready(early) {
 			t.Fatalf("workers=%d: frame not ready: %v", workers, sprites.Err(early))
 		}
-		ah := LoadAtlas(sc, "s.sheet.json")
+		ah := LoadAtlas(sc, "s.tsj")
 		a := AtlasStoreOf(e.srv).Get(ah)
 		if a.Sprites["1"] != early {
 			t.Fatalf("workers=%d: atlas handle for frame 1 differs from the one Load returned", workers)
 		}
-		late := LoadSprite(sc, "s.sheet.json#0")
+		late := LoadSprite(sc, "s.tsj#0")
 		if late != a.Sprites["0"] || !sprites.Ready(late) {
 			t.Fatalf("workers=%d: frame loaded after the parent is not the atlas's", workers)
 		}
@@ -128,11 +115,11 @@ func TestAtlasFrameLoadedBeforeAndAfterParent(t *testing.T) {
 
 func TestAtlasUnknownFrame(t *testing.T) {
 	e := newAssetEnv(t, fstest.MapFS{
-		"s.sheet.json": textFile(`{"image":"t.png","frameW":8,"frameH":8}`),
-		"t.png":        pngFile(t, 8, 8, opaque),
+		"s.tsj": textFile(`{"image":"t.png","tilewidth":8,"tileheight":8,"columns":1,"tilecount":1}`),
+		"t.png": pngFile(t, 8, 8, opaque),
 	}, 0)
 	sc := e.srv.NewScope("s")
-	h := LoadSprite(sc, "s.sheet.json#99")
+	h := LoadSprite(sc, "s.tsj#99")
 	e.settle(sc)
 	if err := SpriteStoreOf(e.srv).Err(h); err == nil || !strings.Contains(err.Error(), `has no Sprite "99"`) {
 		t.Fatalf("err = %v", err)
@@ -145,35 +132,35 @@ func TestAtlasFailures(t *testing.T) {
 		want  string
 	}{
 		"bad json": {
-			fstest.MapFS{"s.sheet.json": textFile("{")},
-			"grid sheet",
+			fstest.MapFS{"s.tsj": textFile("{")},
+			"tileset: invalid JSON",
 		},
 		"missing image field": {
-			fstest.MapFS{"s.sheet.json": textFile(`{"frameW":8,"frameH":8}`)},
-			`"image" is required`,
+			fstest.MapFS{"s.tsj": textFile(`{"tilewidth":8,"tileheight":8}`)},
+			"collection tileset has no single image",
 		},
 		"bad frame size": {
-			fstest.MapFS{"s.sheet.json": textFile(`{"image":"t.png","frameW":0,"frameH":-1}`)},
-			"frameW and frameH must be positive",
+			fstest.MapFS{"s.tsj": textFile(`{"image":"t.png","tilewidth":0,"tileheight":-1,"columns":1,"tilecount":1}`)},
+			"must be positive",
 		},
 		"negative margin": {
-			fstest.MapFS{"s.sheet.json": textFile(`{"image":"t.png","frameW":4,"frameH":4,"margin":-1}`)},
+			fstest.MapFS{"s.tsj": textFile(`{"image":"t.png","tilewidth":4,"tileheight":4,"columns":1,"tilecount":1,"margin":-1}`)},
 			"must not be negative",
 		},
 		"missing texture": {
-			fstest.MapFS{"s.sheet.json": textFile(`{"image":"nope.png","frameW":4,"frameH":4}`)},
+			fstest.MapFS{"s.tsj": textFile(`{"image":"nope.png","tilewidth":4,"tileheight":4,"columns":1,"tilecount":1}`)},
 			"dependency",
 		},
 		"corrupt texture": {
-			fstest.MapFS{"s.sheet.json": textFile(`{"image":"t.png","frameW":4,"frameH":4}`), "t.png": textFile("x")},
+			fstest.MapFS{"s.tsj": textFile(`{"image":"t.png","tilewidth":4,"tileheight":4,"columns":1,"tilecount":1}`), "t.png": textFile("x")},
 			"dependency",
 		},
 		"frame larger than texture": {
-			fstest.MapFS{"s.sheet.json": textFile(`{"image":"t.png","frameW":64,"frameH":64}`), "t.png": pngFile(t, 8, 8, opaque)},
-			"does not fit",
+			fstest.MapFS{"s.tsj": textFile(`{"image":"t.png","tilewidth":64,"tileheight":64,"columns":1,"tilecount":1}`), "t.png": pngFile(t, 8, 8, opaque)},
+			"outside the",
 		},
 		"image path escapes the root": {
-			fstest.MapFS{"s.sheet.json": textFile(`{"image":"../t.png","frameW":4,"frameH":4}`)},
+			fstest.MapFS{"s.tsj": textFile(`{"image":"../t.png","tilewidth":4,"tileheight":4,"columns":1,"tilecount":1}`)},
 			"asset: bad key",
 		},
 	}
@@ -181,8 +168,8 @@ func TestAtlasFailures(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := newAssetEnv(t, tt.files, 0)
 			sc := e.srv.NewScope("s")
-			ah := LoadAtlas(sc, "s.sheet.json")
-			child := LoadSprite(sc, "s.sheet.json#0")
+			ah := LoadAtlas(sc, "s.tsj")
+			child := LoadSprite(sc, "s.tsj#0")
 			e.settle(sc)
 
 			atlases := AtlasStoreOf(e.srv)
@@ -240,11 +227,11 @@ func TestWholeImageSpriteFailures(t *testing.T) {
 
 func TestAtlasUnloadsWithScope(t *testing.T) {
 	e := newAssetEnv(t, fstest.MapFS{
-		"s.sheet.json": textFile(`{"image":"t.png","frameW":4,"frameH":4}`),
-		"t.png":        pngFile(t, 8, 4, opaque),
+		"s.tsj": textFile(`{"image":"t.png","tilewidth":4,"tileheight":4,"columns":2,"tilecount":2}`),
+		"t.png": pngFile(t, 8, 4, opaque),
 	}, 0)
 	sc := e.srv.NewScope("s")
-	LoadSprite(sc, "s.sheet.json#0")
+	LoadSprite(sc, "s.tsj#0")
 	e.settle(sc)
 	sc.Release()
 	e.srv.Update()

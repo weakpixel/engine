@@ -7,7 +7,7 @@ The API is in the guide: [engine/editor.md](../guide/engine/editor.md).
 
 ```
 VSCode extension (weakpixel-engine-vscode)    webview (Chromium)
-  level file = TextDocument  ── postMessage ──>  host script ── weakpixelHost.toGame ──> bridge.Bridge
+  world file = TextDocument  ── postMessage ──>  host script ── weakpixelHost.toGame ──> bridge.Bridge
   undo, save, diff, outline  <── postMessage ──  (media/)     <── weakpixelHost.fromGame ── (game.Tool)
                                                                                         └ editor.Session
                                                                                           └ game.Engine (wasm)
@@ -22,8 +22,8 @@ VSCode extension (weakpixel-engine-vscode)    webview (Chromium)
   `bridge.Bridge` puts a JSON protocol in front of it.
   An in-engine shell (Go widgets) or a native process speaking the same protocol over stdin/stdout could drive the same core.
 - **The document owns undo.**
-  The level file is a VSCode `TextDocument`.
-  The viewport never changes the level on its own authority: a drag ends with an `edit` message, the extension turns it into a minimal `WorkspaceEdit`, and the changed text comes back to the game as a `document`, which `Session.Apply` applies by id.
+  The file is a VSCode `TextDocument`.
+  The viewport never changes the document on its own authority: a drag ends with an `edit` message, the extension turns it into a minimal `WorkspaceEdit`, and the changed text comes back to the game as a `document`, which `Session.Apply` applies by id.
   Typing in the JSON, undo, redo and git checkout all take that same path.
   The session counts the JSON of its own edits as already applied, so the echo changes nothing.
 - **The MCP server is a second document backend.**
@@ -32,25 +32,25 @@ VSCode extension (weakpixel-engine-vscode)    webview (Chromium)
 - **Ids are identity.**
   Every object in an editor document has an `"id"`.
   Entities change across Play/Stop and prefab changes; ids do not.
-  The extension can rename an id and then rewrites the fields of the level that refer to it, as a best effort (see its [README](https://github.com/weakpixel/weakpixel-engine-vscode#readme)); the engine only sees the changed document.
+  The extension can rename an id and then rewrites the fields of the document that refer to it, as a best effort (see its [README](https://github.com/weakpixel/weakpixel-engine-vscode#readme)); the engine only sees the changed document.
 
 ## The host and the stages
 
 **The engine owns the entry.**
-Running the game's own `main` in the editor was brittle: it ran whatever `main` did (flags, window calls, `log.Fatal` on a missing file), every game copied the same bridge, `httpfs` and FS layering code, and the game hard-coded which level the editor owned.
+Running the game's own `main` in the editor was brittle: it ran whatever `main` did (flags, window calls, `log.Fatal` on a missing file), every game copied the same bridge, `httpfs` and FS layering code, and the game hard-coded which document the editor owned.
 `editor/host` is the entry of an editor build instead.
 The game describes itself (`host.Game`: config, systems) and the host connects the bridge, builds the FS, creates the engine and opens the file.
 A second `main` behind the `editor` build tag keeps the game's own `main` out of the wasm; both share the game's config and setup functions, so no package split is needed.
 Rejected: generating a main with `go build -overlay` (hides what runs), and a generic player shipped by the engine (it would not know the game's components, systems or scripts).
 
 **Stages, one wasm.**
-A level is edited among the game: its systems run in edit mode if they opt in ([`game.EditRunner`](../guide/engine/dev-tools.md#the-tool-hook)) and its map is its backdrop.
+A world is edited among the game: its systems run in edit mode if they opt in ([`game.EditRunner`](../guide/engine/dev-tools.md#the-tool-hook)); see [editor-world.md](editor-world.md).
 A prefab used to open the same way, so it sat at (0, 0) in the middle of a world, with the hero, the camera rig's bounds and a Play that ran the whole game around it.
-The prefab stage starts none of the game's systems and no levels, resets the camera rig, paints a neutral background and draws a grid and the origin over the picture (`editor.Stage`, drawn in `DrawFinal`).
-It plays as a level does (prefab Play under [modes](#modes)).
+The prefab stage starts none of the game's systems and no rooms, resets the camera rig, paints a neutral background and draws a grid and the origin over the picture (`editor.Stage`, drawn in `DrawFinal`).
+It plays as a room does (prefab Play under [modes](#modes)).
 
 **The page names the stage.**
-The extension sets `weakpixelHost.stage` (`level`, `prefab` or [`world`](editor-world.md), by file suffix) and `weakpixelHost.path` (the first file's asset key) beside `assetBase`.
+The extension sets `weakpixelHost.stage` ([`world`](editor-world.md) or `prefab`, by file suffix) and `weakpixelHost.path` (the first file's asset key) beside `assetBase`.
 Ebiten runs one game per process, so a change of stage reloads the page; switching between two files of the same stage uses `open`.
 These page fields are not protocol messages.
 
@@ -59,11 +59,11 @@ Everything the stage does is generic: no `Game.Setup` runs, so there are no cust
 A `*.prefab.json` therefore opens in `wpix-editor`'s wasm, the binary every host already builds for the tools (`filekind` kind `prefab` with `Stage` set: it runs `editor/host` with the built-in `host.PrefabGame()`, not a tool of the shell).
 The binary depends on the engine version only, so a host caches it and a change in the game's Go code never rebuilds it.
 Native `wpix-editor x.prefab.json` refuses, because a native window has no inspector.
-Levels keep the game's `-tags editor` build, which runs its systems.
+Worlds keep the game's `-tags editor` build, which runs its systems.
 
 **A game may supply its own build of the prefab stage.**
 The wasm's main is `editor/app`; a game that needs its code there builds a main that links it and passes an `Extension` ([guide](../guide/engine/editor.md#a-games-own-wpix-editor)), named in `.weakpixel.json` as `editor.tools`.
-`Extension.Prefab` is `host.Game.Prefab`, so a game's level build and its `wpix-editor` share one function.
+`Extension.Prefab` is `host.Game.Prefab`, so a game's editor build and its `wpix-editor` share one function.
 It is opt-in; the tools ignore the extension and the protocol is unchanged.
 
 **Components the build does not know are built from their schemas.**
@@ -80,10 +80,6 @@ There is no fallback to the game's build: a game gets editor features through it
 HTTP cannot list directories, so the page sets `weakpixelHost.assetList`, the URL of the host's listing endpoint ([tool-shell.md](tool-shell.md)), and lists folders from it plus `Game.FS`'s files.
 It asks per folder, never for the whole workspace; `assetsChanged` makes it forget the changed keys.
 `host.Build` sets `game.Config.AssetsOnDemand` ([asset-system.md](asset-system.md#asset-library)), so starting a page costs what the packages it uses hold.
-
-**Backdrop.**
-`Session.OpenAt` calls `Config.OnOpen` before it opens the document; the host uses it to unload the previous backdrop and load the next one's when the target changes: per file, the sibling `<name>.tmj` (`NoDocuments`), else the sibling `<name>.world` or the package's own level `<pkg>/<pkg>` (`LoadLevelBase`, `SkipDocuments` with the edited file), since the session spawns the edited document itself.
-A custom `Game.Backdrop` is still called per package.
 
 **The native transport.**
 A native host reaches the game the same way, over loopback TCP instead of the page's script (`bridge.DialHost`).
@@ -133,28 +129,28 @@ Edit mode is `game.TickPause` every tick: the engine's own stages run (assets, s
 The editor polls the device source itself because the paused input stage does not; pad connects it consumes are handed to the game's next poll.
 Play is `TickRun`, and `TickPause` while a `pause` holds it (no reset; `step` returns `TickStep` once, as in edit mode).
 Stop deletes the entities that did not exist when Play started (everything the game spawned), re-applies the document with every component forced and clears every tween, so no tween started during Play keeps animating the restored objects.
-Game state outside the level is the game's business (`Config.OnReset`).
+Game state outside the document is the game's business (`Config.OnReset`).
 
 **Pacing** picks the tick rate and skips unchanged frames; it has its own page, [editor-pacing.md](editor-pacing.md).
 
 **Prefab Play.**
-Play, Pause, Step and Stop work in the prefab stage as in a level, so a `TweenMotion`, a behavior or a system of `Game.Prefab` can be tried on the prefab alone.
+Play, Pause, Step and Stop work in the prefab stage as in a room, so a `TweenMotion`, a behavior or a system of `Game.Prefab` can be tried on the prefab alone.
 What runs: the engine's gated stages (input, `motion.System`, tweens, the follow camera over an empty rig), the systems of `Game.Prefab`, and script behaviors.
 No physics runs unless `Game.Prefab` adds it, so nothing falls without a ground.
 The host installs the script runtime with the default `script.Config` and the behaviors runner after `Game.Prefab`, and only when `Game.Prefab` installed none, because `script.Install` panics on a second call and a game with its own bindings installs its own.
 A stage has no game camera, so Play does not swap cameras: the editor view stays and its pan and zoom keep working, read from the frame the game polls (and polled by the session while Play is paused).
-Script execution has a switch for levels and stages alike: `Session.SetScripts` sets `script.Runtime.SetEnabled`, which every `script.Behaviors` runner checks, so a game's own runner obeys it too.
+Script execution has a switch for both stages: `Session.SetScripts` sets `script.Runtime.SetEnabled`, which every `script.Behaviors` runner checks, so a game's own runner obeys it too.
 Hosts learn that a build plays its stage from the `stage.play` capability of `ready` ([protocol](editor-protocol.md#capabilities)).
 
 **Switching files.**
 One game shows one file at a time.
-`Session.OpenAt(path, text)` replaces the level with another file's document: it stops Play as Stop does, clears the selection, takes `path` as the level's path and asset scope, and frames the new level unless the shell restores a camera with `SetCamera` afterwards (a camera restored before `Open` survives it; one restored before `OpenAt` does not).
+`Session.OpenAt(path, text)` replaces the open document with another file's: it stops Play as Stop does, clears the selection, takes `path` as the document's path and asset scope, and frames the new document unless the shell restores a camera with `SetCamera` afterwards (a camera restored before `Open` survives it; one restored before `OpenAt` does not).
 A document that does not parse changes nothing.
 The bridge's `open` message calls it, so a shell switches files without reloading the game.
 
 ## Not built yet
 
-- A start zoom for the prefab stage, and a prefab shown in the context of a level.
+- A start zoom for the prefab stage, and a prefab shown in the context of a room.
 - Re-resolving a library package on `assetsChanged`: its entries and uses stay until the next page load.
 - Re-parenting an object in the viewport.
 - Snapping in the inspector, label and anim-box picking, per-axis scale handles, rotating or scaling several objects at once.

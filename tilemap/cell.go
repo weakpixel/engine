@@ -16,9 +16,8 @@ const (
 // Cell is one cell of a tile layer: a map-wide tile id in the low 28 bits (0
 // is an empty cell) and the [Flip] flags in the top three.
 //
-// The bit layout equals Tiled's global tile IDs, so the Tiled adapter turns a
-// GID into a cell with a mask and a tileset remap, but this package defines
-// it: nothing outside the adapter reads Tiled's bits.
+// The bit layout equals Tiled's global tile IDs, but this package defines
+// it: no file stores a cell.
 type Cell uint32
 
 const (

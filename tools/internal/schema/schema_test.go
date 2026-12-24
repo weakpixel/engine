@@ -101,7 +101,6 @@ func TestKindsAcceptSamples(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ kind, doc string }{
-		{"sheet", `{"image": "a.png", "frameW": 16, "frameH": 16, "margin": 1, "spacing": 2, "pivot": {"x": 0.5, "y": 1}}`},
 		{"library", `{"entries": {"global": ["global/fonts/ui.ttf#16"]}}`},
 		{"weakpixel", `{"god": {"specs": "god", "out": "o.json"}, "schema": {"out": "s"}, "assets": {"root": "assets"}, "editor": {"tags": ["editor"], "snap": "grid", "grid": 8, "screenshots": "shots", "prefab": {"grid": 16}, "rate": {"idle": 5, "active": 60, "hidden": 0}}}`},
 	} {
@@ -112,7 +111,6 @@ func TestKindsAcceptSamples(t *testing.T) {
 	for _, tc := range []struct{ kind, doc string }{
 		{"anim", `{"version": 1}`},
 		{"anim", `{"version": 2, "sheet": "a.json"}`},
-		{"sheet", `{"image": "a.png", "frameW": 0, "frameH": 16}`},
 		{"weakpixel", `{"god": {"spec": "god"}}`},
 		{"weakpixel", `{"editor": {"snap": 8}}`},
 	} {
@@ -159,16 +157,15 @@ func TestProjectShapeCoversKeys(t *testing.T) {
 	}
 }
 
-func TestDocumentSchema(t *testing.T) {
+func TestPrefabSchema(t *testing.T) {
 	loaded, err := goddoc.Load([]string{fixtureGOD})
 	comps := loaded.Components
 	if err != nil {
 		t.Fatal(err)
 	}
-	level := asMap(t, documentSchema(false, comps))
-	prefab := asMap(t, documentSchema(true, comps))
+	prefab := asMap(t, prefabSchema(comps))
 
-	defs := level["definitions"].(map[string]any)
+	defs := prefab["definitions"].(map[string]any)
 	for _, c := range comps {
 		for _, prefix := range []string{"component.", "override."} {
 			if _, ok := defs[prefix+c.Key()]; !ok {
@@ -186,13 +183,10 @@ func TestDocumentSchema(t *testing.T) {
 	objectsOf := func(doc map[string]any) map[string]any {
 		return doc["properties"].(map[string]any)["objects"].(map[string]any)
 	}
-	if _, ok := objectsOf(level)["maxItems"]; ok {
-		t.Error("a level is limited to one object")
-	}
 	if objectsOf(prefab)["maxItems"] != float64(1) {
 		t.Error("a prefab holds exactly one object")
 	}
-	entry := objectsOf(level)["items"].(map[string]any)
+	entry := objectsOf(prefab)["items"].(map[string]any)
 	props := entry["properties"].(map[string]any)
 	for _, gone := range []string{"group", "class"} {
 		if _, ok := props[gone]; ok {
@@ -215,7 +209,7 @@ func TestRunWritesFiles(t *testing.T) {
 	if err := Run(Options{Out: dir, Inputs: []string{fixtureGOD}}, &stdout); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"anim", "sheet", "atlas", "bindings", "library", "weakpixel", "level", "prefab", "world"} {
+	for _, name := range []string{"anim", "atlas", "bindings", "library", "weakpixel", "prefab", "world"} {
 		data, err := os.ReadFile(filepath.Join(dir, name+".schema.json"))
 		if err != nil {
 			t.Fatal(err)
@@ -236,10 +230,10 @@ func TestRunWritesFiles(t *testing.T) {
 	if err := Run(Options{Out: dir2, Inputs: []string{empty}}, &stdout); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dir2, "level.schema.json")); err == nil {
-		t.Error("level schema written without GOD files")
+	if _, err := os.Stat(filepath.Join(dir2, "prefab.schema.json")); err == nil {
+		t.Error("prefab schema written without GOD files")
 	}
-	if !strings.Contains(stdout.String(), "level, prefab, world: skipped") {
+	if !strings.Contains(stdout.String(), "prefab, world: skipped") {
 		t.Errorf("no skip note:\n%s", stdout.String())
 	}
 	if _, err := os.Stat(filepath.Join(dir2, "anim.schema.json")); err != nil {
@@ -263,16 +257,16 @@ func TestRunUsesSchemaOut(t *testing.T) {
 
 // TestWorldSchema checks the native world schema: the document's fixed
 // fields, layers with a kind, room content keyed by layer, and room objects
-// that are the level's objects plus "layer".
+// that are a document's objects plus "layer".
 func TestWorldSchema(t *testing.T) {
 	loaded, err := goddoc.Load([]string{fixtureGOD})
 	if err != nil {
 		t.Fatal(err)
 	}
 	world := asMap(t, worldSchema(loaded.Components))
-	level := asMap(t, documentSchema(false, loaded.Components))
-	if marshal(t, world["definitions"]) != marshal(t, level["definitions"]) {
-		t.Error("world and level schemas define components differently")
+	prefab := asMap(t, prefabSchema(loaded.Components))
+	if marshal(t, world["definitions"]) != marshal(t, prefab["definitions"]) {
+		t.Error("world and prefab schemas define components differently")
 	}
 	props := world["properties"].(map[string]any)
 	if props["format"].(map[string]any)["const"] != "weakpixel.world" {
@@ -284,13 +278,13 @@ func TestWorldSchema(t *testing.T) {
 	if _, ok := objProps["layer"]; !ok {
 		t.Error("room objects have no layer")
 	}
-	levelObj := level["properties"].(map[string]any)["objects"].(map[string]any)["items"].(map[string]any)
-	if _, ok := levelObj["properties"].(map[string]any)["layer"]; ok {
-		t.Error("the level schema's objects got a layer")
+	prefabObj := prefab["properties"].(map[string]any)["objects"].(map[string]any)["items"].(map[string]any)
+	if _, ok := prefabObj["properties"].(map[string]any)["layer"]; ok {
+		t.Error("the prefab schema's objects got a layer")
 	}
 	for _, k := range []string{"id", "prefab", "components"} {
-		if marshal(t, objProps[k]) != marshal(t, levelObj["properties"].(map[string]any)[k]) {
-			t.Errorf("object %s differs from the level's", k)
+		if marshal(t, objProps[k]) != marshal(t, prefabObj["properties"].(map[string]any)[k]) {
+			t.Errorf("object %s differs from the prefab's", k)
 		}
 	}
 	if _, ok := room["mapLayers"]; ok {

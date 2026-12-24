@@ -57,6 +57,21 @@ type tilesetView struct {
 	hover, sel int
 }
 
+// CapTilesetTiles is the tileset preview's capability: the control
+// [ControlTile] holds the selected tile and tile.prop.* its custom
+// properties, so a host that edits the file can show them in a place of its
+// own.
+const CapTilesetTiles = "tileset.tiles"
+
+// ControlTile is the hidden readout with the local id of the selected tile,
+// "" for none ([CapTilesetTiles]).
+const ControlTile = "tile.id"
+
+var _ toolshell.Capable = (*tilesetView)(nil)
+
+// Capabilities implements [toolshell.Capable].
+func (*tilesetView) Capabilities() []string { return []string{CapTilesetTiles} }
+
 // tileset is the loaded tileset.
 func (v *tilesetView) tileset() *tilemap.Tileset {
 	return v.shell.Engine().Stores().Tilesets().Get(v.handle)
@@ -281,16 +296,21 @@ func (v *tilesetView) State() toolshell.State {
 
 // tileFields describes the selected tile, else the one under the mouse.
 func (v *tilesetView) tileFields() []toolshell.Control {
+	selected := toolshell.Readout(ControlTile, "Selected tile", "").AsHidden()
+	if v.sel >= 0 {
+		selected = toolshell.Readout(ControlTile, "Selected tile", strconv.Itoa(v.sel)).AsHidden()
+	}
 	id, which := v.sel, "selected"
 	if id < 0 {
 		id, which = v.hover, "hover"
 	}
 	ts := v.tileset()
 	if id < 0 || id >= len(ts.Tiles) {
-		return []toolshell.Control{toolshell.Readout("tile.which", "Tile", "click a tile to select it")}
+		return []toolshell.Control{selected, toolshell.Readout("tile.which", "Tile", "click a tile to select it")}
 	}
 	t := &ts.Tiles[id]
 	fields := []toolshell.Control{
+		selected,
 		toolshell.Readout("tile.which", "Tile", fmt.Sprintf("%d (%s)", id, which)),
 		toolshell.Readout("tile.class", "Class", orDash(t.Class)),
 		toolshell.Readout("tile.size", "Image size", fmt.Sprintf("%g × %g px", t.Size.X, t.Size.Y)),

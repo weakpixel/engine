@@ -14,7 +14,7 @@ Two things decide how an edit reaches the text:
    An edit that starts in a panel, a menu, an inspector or a tool (the values are typed or picked from lists the host has) is a **direct text edit** by the host, with no message.
    It keeps working while the game build compiles, fails or reloads, and it needs no round trip.
 2. **The change to the text is always engine code that hosts call.**
-   It is a function with the standard library, `jsonedit` and `worldmap/worldfile` as its only imports: text in, text out, minimal splices, never an invalid document.
+   It is a function with the standard library, `jsonedit` and the package of the file format (`worldmap/worldfile`, `tiled`) as its only imports: text in, text out, minimal splices, never an invalid document.
    A protocol message maps one to one onto such a function, and the host applies the message with one call.
    Studio never works out where a value goes in the file.
 
@@ -31,11 +31,12 @@ The game counts its own message as applied, so the echoed `document` changes not
 | Drag an object, drop or create one, set an asset field | A room view | Message `edit`, `create`, `field` with a `room` | `worldedit.SetObjectComponent`, `AddObject`, `SetObjectField` |
 | Add, delete, rename, reorder or change a layer | A layer panel | Direct text edit | `worldedit.CreateLayer`, `DeleteLayer`, `RenameLayer`, `MoveLayer`, `SetLayer` |
 | Put an object on another layer | An inspector | Direct text edit | `worldedit.SetObjectLayer` |
-| Edit a room's objects with the level edits (delete, rename, duplicate, parent, features, prefabs, components) | A panel or inspector in a room view | Direct text edit | `worldedit.EditRoom` around the host's level edit; `RoomText` to read |
+| Edit a room's objects with the document edits (delete, rename, duplicate, parent, features, prefabs, components) | A panel or inspector in a room view | Direct text edit | `worldedit.EditRoom` around the host's document edit; `RoomText` to read |
 | Set or clear a room's picture of an image layer, clear a room's tiles of a layer | A layer panel in a room view | Direct text edit | `worldedit.SetRoomImage`, `ClearRoomLayer` |
 | Add, remove or rename a tileset | A tileset panel | Direct text edit | `worldedit.AddTileset`, `RemoveTileset`, `RenameTileset` |
 | Rename, delete, duplicate or name a room, pick the default room | A rooms panel | Direct text edit | `worldedit.RenameRoom`, `DeleteRoom`, `DuplicateRoom`, `SetRoomName`, `SetDefaultRoom` |
 | Set the world grid, a layer grid or the default layer | A world settings panel | Direct text edit | `worldedit.SetWorldGrid`, `SetLayerGrid`, `SetDefaultLayer` |
+| Set, remove or rename a custom property of a tileset's tile | A properties panel beside the tileset preview | Direct text edit of the `.tsj` or `.tsx` | `tilesetedit.SetTileProp`, `RemoveTileProp`, `RenameTileProp` (`tiled/tilesetedit`) |
 | Create a world | A menu | A new file | `worldfile.New` |
 
 `hostedit.Apply(text, message)` in `editor/bridge/hostedit` applies any of the messages in the first three rows to the text, so a host has one call for all of them.

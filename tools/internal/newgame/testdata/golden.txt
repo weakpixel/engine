@@ -18,8 +18,7 @@
     "root": "assets"
   },
   "editor": {
-    "snap": "pixel",
-    "grid": 8
+    "snap": "pixel"
   }
 }
 -- CLAUDE.md --
@@ -31,7 +30,7 @@ A 2D game on the Weakpixel Engine (`github.com/weakpixel/engine`, an ECS plus a 
 
 - `game/`: the game. Components and Game Objects (`+game:*` markers) in `components.go`, one system per file, settings and actions in `game.go`.
 - `main.go`: window only. `editor.go`: the VSCode editor build (`-tags editor`).
-- `assets/`: the asset library. Asset keys are paths from `assets/`. Levels are `*.level.json`, prefabs `*.prefab.json`.
+- `assets/`: the asset library. Asset keys are paths from `assets/`. Levels are the rooms of `*.world.json` files, prefabs are `*.prefab.json`.
 
 ## Rules
 
@@ -147,14 +146,14 @@ The engine's command-line tools run as `go tool wpix <command>` at the engine ve
 | `zz__gen.assets_embed.go` | The embed list of `assets/`, written by `make generate` |
 | `watch.go`, `watch_web.go` | Pushed asset changes for hot reload: none, or from the dev server in the `webdev` browser build |
 | `editor.go` | The editor build (`-tags editor`) that the VSCode extension runs |
-| `main_test.go`, `editor_test.go` | Run the game, and the editor build, without a window: the player walks, the editor opens the level |
-| `game/game.go` | Settings, input actions, `AddSystems` and the first level |
+| `main_test.go`, `editor_test.go` | Run the game, and the editor build, without a window: the player walks, the editor opens the world |
+| `game/game.go` | Settings, input actions, `AddSystems` and the first room |
 | `game/components.go` | The `PlayerControl` component and the `Player` view |
 | `game/player-system.go` | Moves the player by the move action |
-| `assets/` | The [asset library](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#the-layout): `global/` loads at start, every other folder is a package (`start/` holds the first level) |
+| `assets/` | The [asset library](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#the-layout): `global/` loads at start, every other folder is a package (`start/` holds the first world) |
 | `assets/.assetignore` | Files in `assets/` the game does not ship ([`.gitignore` syntax](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#ignoring-files)) |
-| `assets/start/start.level.json` | The first level. Open it in VSCode to edit it |
-| `assets/global/prefabs/player.prefab.json` | The player prefab the level places |
+| `assets/start/start.world.json` | The first world and its room. Open it in VSCode to edit it |
+| `assets/global/prefabs/player.prefab.json` | The player prefab the room places |
 | `assets/global/input/player.bindings.json` | Keys and gamepad buttons of the actions |
 | `build/god/` | Generated GOD files (not committed): the schema of every Game Object, read by the editor extension. Run `go generate ./...` once after cloning |
 | `web/index.html` | The page of the browser build |
@@ -162,7 +161,7 @@ The engine's command-line tools run as `go tool wpix <command>` at the engine ve
 
 ## Editing levels in VSCode
 
-Install the [Weakpixel VSCode extension](https://github.com/weakpixel/weakpixel-engine-vscode) (`.vscode/extensions.json` recommends it) and open `assets/start/start.level.json`: the game runs in the editor tab, and every change is written into the file.
+Install the [Weakpixel VSCode extension](https://github.com/weakpixel/weakpixel-engine-vscode) (`.vscode/extensions.json` recommends it) and open `assets/start/start.world.json`: the game runs in the editor tab, and every change is written into the file.
 
 ## Learn more
 
@@ -245,13 +244,30 @@ func gameAssets() (fs.FS, error) { return fs.Sub(assets, "assets") }
 }
 -- assets/global/sprites/player.png --
 sha256 c1792893a0fdf6752a414d3d287b1c108de5c0035cb4cc86c6de004b06be4000
--- assets/start/start.level.json --
+-- assets/start/start.world.json --
 {
+  "format": "weakpixel.world",
+  "version": 0,
   "name": "Start",
-  "objects": [
+  "defaultRoom": "start",
+  "tileSize": { "x": 16, "y": 16 },
+  "layers": [{ "id": "main", "kind": "objects" }],
+  "tilesets": [],
+  "rooms": [
     {
-      "id": "player",
-      "prefab": "global/prefabs/player.prefab.json"
+      "id": "start",
+      "position": { "x": 0, "y": 0 },
+      "size": { "x": 320, "y": 192 },
+      "objects": [
+        {
+          "id": "player",
+          "layer": "main",
+          "prefab": "global/prefabs/player.prefab.json",
+          "components": {
+            "Transform": { "Pos": { "X": 160, "Y": 96 } }
+          }
+        }
+      ]
     }
   ]
 }
@@ -323,7 +339,7 @@ import (
 // main is the editor build's entry: the VSCode extension builds this
 // package with -tags editor to WebAssembly and shows the game in the level
 // editor (go run -tags editor . opens the editor in a window). The host
-// connects the editor and opens the level; the game only adds its systems.
+// connects the editor and opens the world; the game only adds its systems.
 // See doc/guide/engine/editor.md#making-a-game-editable-in-vscode.
 func main() {
 	if err := host.Run(editorGame()); err != nil {
@@ -335,7 +351,7 @@ func main() {
 func editorGame() host.Game {
 	return host.Game{
 		FS:    diskAssets,
-		Level: game.FirstLevel,
+		World: game.World + "#" + game.FirstRoom,
 		Config: func(fsys fs.FS) (engine.Config, error) {
 			return game.Config(engine.Config{}, fsys)
 		},
@@ -368,7 +384,7 @@ import (
 )
 
 // TestEditorBuild builds the editor build without a window (go test -tags
-// editor .): the game starts paused on the first level, whose objects belong
+// editor .): the game starts paused on the first room, whose objects belong
 // to the editor session.
 func TestEditorBuild(t *testing.T) {
 	g := editorGame()
@@ -397,9 +413,9 @@ package game
 import "github.com/weakpixel/engine/gfx"
 
 // Components are plain structs. A +game:component marker makes one a Game
-// Object component: levels and prefabs can set it, and the editor's
+// Object component: rooms and prefabs can set it, and the editor's
 // inspector shows its fields. A +game:view groups components into a typed
-// view for code (zz__gen.go); levels and prefabs never name it, an object
+// view for code (zz__gen.go); rooms and prefabs never name it, an object
 // is the set of components it holds. See doc/guide/god/api-game-object.md.
 
 // PlayerControl makes an entity walk where the player steers it.
@@ -413,7 +429,7 @@ type PlayerControl struct {
 
 // Player is the view of the character the player steers: a sprite that
 // walks. global/prefabs/player.prefab.json holds these components, and the
-// first level places it.
+// first room places it.
 // +game:view
 type Player struct {
 	// Where the player is and how it looks.
@@ -433,15 +449,15 @@ package game
 import (
 	"image/color"
 	"io/fs"
-	"log"
 
 	"github.com/weakpixel/engine/asset/library"
 	engine "github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/room"
 )
 
 // go generate writes zz__gen.go (the typed views of the Game Objects in
-// components.go) and the GOD file god/game.god.json, which the level
+// components.go) and the GOD file god/game.god.json, which the
 // editor reads, and god/scripts.god.json, the components of the script
 // libraries in assets/<package>/lib/.
 //go:generate go tool wpix gen
@@ -449,9 +465,11 @@ import (
 
 // Asset keys: paths from the library root, assets/.
 const (
-	// FirstLevel is the level the game starts in and the editor opens. It
-	// lives in the library package start/.
-	FirstLevel = "start/start.level.json"
+	// World is the world the game starts in and the editor opens. It lives
+	// in the library package start/.
+	World = "start/start.world.json"
+	// FirstRoom is the room of World the game starts in.
+	FirstRoom = "start"
 	// bindings defines the game's actions and their default controls.
 	bindings = "global/input/player.bindings.json"
 )
@@ -486,26 +504,14 @@ func AddSystems(e *engine.Engine) {
 	e.AddRunner(engine.StageSimulate, "player", &PlayerSystem{})
 }
 
-// LoadFirstLevel loads FirstLevel. The editor build does not call it: the
-// editor opens the level itself.
-func LoadFirstLevel(e *engine.Engine) {
-	e.AddRunner(engine.StageSimulate, "level loader", levelLoader{})
+// EnterFirstRoom adds the room director and enters FirstRoom: at once from
+// loose or embedded files, a few ticks later from a pack (the webassets
+// build), once the pack of its package is mounted. The editor build does not
+// call it: the editor opens the world itself.
+func EnterFirstRoom(e *engine.Engine) {
+	rooms := room.Install(e, room.Config{})
+	rooms.Start(World, FirstRoom, "")
 }
-
-// levelLoader loads FirstLevel before the first tick: at once from loose or
-// embedded files, a few ticks later from a pack (the webassets build), once
-// the pack of its package is mounted. It is an engine.Runner.
-type levelLoader struct{}
-
-// Init starts loading the level.
-func (levelLoader) Init(ctx *engine.Context) {
-	if _, err := ctx.Engine.LoadLevel(FirstLevel); err != nil {
-		log.Fatal(err)
-	}
-}
-
-// Run does nothing: the engine spawns the level.
-func (levelLoader) Run(*engine.Context) {}
 -- game/player-system.go --
 package game
 
@@ -641,7 +647,7 @@ func main() {
 }
 
 // newGame builds the engine on the asset library at the root of fsys and
-// starts the first level. main runs it in a window; main_test.go ticks it
+// enters the first room. main runs it in a window; main_test.go ticks it
 // without one. cfg adds to the game's own settings (the test sets its input
 // source).
 func newGame(cfg engine.Config, fsys fs.FS) (*engine.Engine, error) {
@@ -651,7 +657,7 @@ func newGame(cfg engine.Config, fsys fs.FS) (*engine.Engine, error) {
 	}
 	e := engine.New(cfg)
 	game.AddSystems(e)
-	game.LoadFirstLevel(e)
+	game.EnterFirstRoom(e)
 	return e, nil
 }
 
@@ -684,7 +690,7 @@ import (
 )
 
 // TestPlayerWalks runs the game without a window: it steps until the first
-// level has spawned the player, then holds D for half a second and checks
+// room has spawned the player, then holds D for half a second and checks
 // that the player walked right. Copy it for your own systems.
 func TestPlayerWalks(t *testing.T) {
 	// No audio, keys from src, and assets loaded inside each tick: every run
@@ -702,7 +708,7 @@ func TestPlayerWalks(t *testing.T) {
 	defer e.Close()
 	players := game.NewPlayerView(e.World())
 
-	gametest.StepUntil(t, e, 60, "the first level spawns the player", func() bool {
+	gametest.StepUntil(t, e, 60, "the first room spawns the player", func() bool {
 		_, ok := playerPos(players)
 		return ok
 	})

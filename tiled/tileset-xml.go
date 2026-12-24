@@ -138,6 +138,11 @@ func decodeTSX(data []byte) (*rawTileset, error) {
 	if err := xml.Unmarshal(data, &x); err != nil {
 		return nil, fmt.Errorf("tileset: invalid XML: %w", err)
 	}
+	return x.raw()
+}
+
+// raw converts the tileset; the error collects the conversion problems.
+func (x *xmlTileset) raw() (*rawTileset, error) {
 	var errs []error
 	r := &rawTileset{
 		Version: rawVersion(x.Version), Name: x.Name, Class: x.Class,

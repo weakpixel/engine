@@ -2,9 +2,8 @@
 // kind of package filekind that is not edited, with the engine's own
 // loaders. A texture is shown on a grid with pan and zoom; an atlas
 // (*.atlas.json) shows its frames over the texture, and a font (*.ttf, *.otf) shows sample text at the sizes the
-// project uses. A Tiled map (*.tmj) shows its layers and objects, a tileset
-// (*.tsj, *.tsx) its tiles with ids, collision shapes and animations, and a world
-// (*.world) its maps with the levels that use them. A shader (*.kage) is drawn
+// project uses. A Tiled map (*.tmj, *.tmx) shows its layers and objects, a tileset
+// (*.tsj, *.tsx) its tiles with ids, collision shapes and animations. A shader (*.kage) is drawn
 // on a texture with a control per +shader:param marker. An Aseprite export
 // (*.aseprite.json, *.ase.json) plays its clips in the anim tool's read-only
 // layout, a voice or a dialogue is spoken by the voice tool, and a sound or
@@ -24,6 +23,8 @@ import (
 	"github.com/weakpixel/engine/editor/filekind"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/voiceview"
+	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/worldmap/tiledimport"
 )
 
 // kindOf returns the kind of the file at asset key of fsys, which must be one
@@ -78,7 +79,6 @@ var (
 	_ closer           = (*mapView)(nil)
 	_ closer           = (*tilesetView)(nil)
 	_ toolshell.Syncer = (*tilesetView)(nil)
-	_ closer           = (*worldView)(nil)
 	_ closer           = (*asepritePreview)(nil)
 	_ toolshell.Syncer = (*asepritePreview)(nil)
 	_ closer           = (*audioView)(nil)
@@ -134,6 +134,7 @@ func (v *Viewer) Open(s *toolshell.Shell, key string) error {
 	}
 	if v.scope == nil {
 		v.scope = s.Engine().Assets().NewScope("view")
+		asset.Register(s.Engine().Assets(), convertLoader{}, tiledimport.Result{Map: &tiled.Map{}})
 	}
 	switch k {
 	case filekind.Voice, filekind.Dialogue:
@@ -153,8 +154,6 @@ func (v *Viewer) Open(s *toolshell.Shell, key string) error {
 		v.inner = &mapView{tiledBase: tiledBase{scope: v.scope}}
 	case filekind.Tileset:
 		v.inner = &tilesetView{tiledBase: tiledBase{scope: v.scope}}
-	case filekind.TiledWorld:
-		v.inner = &worldView{tiledBase: tiledBase{scope: v.scope}}
 	case filekind.Shader:
 		v.inner = &shaderView{textureView: textureView{scope: v.scope}}
 	default:

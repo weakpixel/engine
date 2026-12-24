@@ -10,11 +10,11 @@ Its js/wasm body is `editor/app`, which a game may call from its own main to add
 It is built from the user's module, like the level editor's game, and runs natively in a window or, built for js/wasm, in the extension's webview.
 
 - **One kind table.**
-  `editor/filekind` (standard library only) lists every file kind once: its suffixes (the engine's own formats `.sheet.json`, `.anim.json`, `.fx.json` and the Aseprite exports in lower case only, the rest in any case), whether it is edited and whether it has sound.
+  `editor/filekind` (standard library only) lists every file kind once: its suffixes (the engine's own formats `.anim.json`, `.fx.json` and the Aseprite exports in lower case only, the rest in any case), whether it is edited and whether it has sound.
   The file name is the only rule; the content is never looked at, as for the engine's loaders.
   `editorapp.Kinds` adds the tool of each kind, its help line and its starter.
   A kind with `Stage` (the prefab) opens in the level editor's stage over the editor protocol, not in a tool: `editorapp.Kinds` and the tool contract tests skip it, `KindOf` refuses it, and `editorapp.Table` prints it with a `stage` marker.
-  An edited kind (sheet, anim, fx) has its own editor; every other kind opens in the preview router of `viewer`, so a `*.sheet.json` has one tool, not an editor and an atlas preview.
+  An edited kind (anim, fx) has its own editor; every other kind opens in the preview router of `viewer`.
   The suffix list lives in its own package because `viewer` routes by it and `editorapp` imports `viewer`.
   `editorapp.Table` prints the table in the form the extension's file lists are compared with.
 - **The tool contract is tested, not only documented.**
@@ -23,7 +23,7 @@ It is built from the user's module, like the level editor's game, and runs nativ
   `TestToolCapabilities` checks that an edited kind's tool is a `DocumentTool` and that only the `view` tool can switch files (a `Closer` without a document, so the shell advertises `document.open`), which a host checks before it sends `open`.
   A new kind needs a sample in `contract_test.go`, or the test fails.
 - **Missing files start from a starter.**
-  A file of an edited kind that does not exist opens as an unsaved document from its kind's starter (`--image` for a sheet, `--sheet` for a definition, the default effect for an effect); without the flag a missing sheet or definition is an error naming the flag.
+  A file of an edited kind that does not exist opens as an unsaved document from its kind's starter (`--sheet` for a definition, the default effect for an effect); without the flag a missing definition is an error naming the flag.
   A starter can name files the first save writes with the document (`FileDocument.AddPending`, served by the overlay until then): a new effect copies its built-in sprite next to it, as Save as does, so a saved effect never names a built-in file.
 - **The shell is a `game.Tool` on an engine with no game systems**, like the prefab stage.
   Assets load through the engine's asset server and real loaders, the content is drawn by the engine's renderer (the texture and atlas previewers spawn one sprite entity; the font previewer draws its samples itself in `Draw`, because a `gfx.Label` lives in screen space and could not pan or zoom), the shell's camera is `Engine.Camera`, and the grid and a tool's overlays are drawn in `DrawFinal` in window pixels.
@@ -58,10 +58,10 @@ It is built from the user's module, like the level editor's game, and runs nativ
   `Model.Do(edit)` runs a change on `File`, encodes it and emits the text, so one change is one document edit.
   Its `toolshell.DocStatus` (`Loaded`, `Stale`, `ReadOnly`) refuses edits with `ErrReadOnly`, `ErrStale` or `ErrNoDocument` through `Editable`.
   Decoding stays with the tool, because it also loads what the file names.
-  The sheet and anim tools embed `Model`; the fx tool embeds only `DocStatus`, since its model is the emitter list and a copy of the selected emitter.
+  The anim tool embeds `Model`; the fx tool embeds only `DocStatus`, since its model is the emitter list and a copy of the selected emitter.
 - **Shared texture drawing.**
   `editor/viewkit` holds what the tools that show a texture share: `Texture` (one sprite entity with its top-left corner at world (0, 0), pinned at the center of its visible part, since the engine culls a sprite by its position alone), `Frames` (frame outlines, label modes, hover, click selection and the Frames group with the frame collection, item ID the frame's position) and `Labels` (overlay text).
-  The texture, atlas and shader previewers and the sheet tool use `Texture`; the atlas previewer and the sheet tool use `Frames` (ids `atlas.labels`, `atlas.frame` and `sheet.labels`, `sheet.frame`); every previewer that writes overlay text uses `Labels`.
+  The texture, atlas and shader previewers use `Texture`; the atlas previewer uses `Frames` (ids `atlas.labels`, `atlas.frame`); every previewer that writes overlay text uses `Labels`.
 - **debugui stays out of the wasm build.** debugui is imported only by `toolshell/debugpanel` and `tools/wpix-editor/internal/native`, and Cobra, which the command line uses, only by `tools/wpix-editor/cmd`.
   A game module that builds `wpix-editor` for js/wasm (the extension does) then needs no new `go.sum` entries (neither for debugui nor for Cobra), because Go only asks for modules of packages it loads.
   The native build needs debugui in the game module's `go.sum`: the module runs it as a Go tool (`tool` directive, `go get -tool`), which adds debugui to `go.mod` and `go.sum`.

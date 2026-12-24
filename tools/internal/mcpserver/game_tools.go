@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ var control = mcp.Annotations{}
 
 type startArgs struct {
 	Path     string `json:"path"`
+	Room     string `json:"room"`
 	Headless bool   `json:"headless"`
 }
 
@@ -42,9 +42,9 @@ func sessionInfo(s *gameSession) map[string]any {
 
 func (t *tools) gameStart(ctx context.Context, a startArgs) (any, error) {
 	if a.Path == "" {
-		return nil, errors.New(`"path" is required: the level or prefab to open (list_documents lists them)`)
+		return nil, errors.New(`"path" is required: the world or prefab to open (list_documents lists them)`)
 	}
-	s, err := t.game.start(ctx, startOptions{Path: a.Path, Headless: a.Headless})
+	s, err := t.game.start(ctx, startOptions{Path: roomKey(a.Path, a.Room), Headless: a.Headless})
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (t *tools) selectObjects(ctx context.Context, a selectArgs) (any, error) {
 	}
 	out := map[string]any{"selection": sel}
 	if len(sel) < len(a.IDs) {
-		out["note"] = "ids that name no object of the open level were ignored"
+		out["note"] = "ids that name no object of the open document were ignored"
 	}
 	return out, nil
 }
@@ -170,7 +170,7 @@ func (t *tools) playGame(ctx context.Context, _ struct{}) (any, error) {
 	}
 	if !on {
 		if s.stage == "prefab" {
-			return nil, errors.New("a prefab cannot be played; open a level (game_stop, then game_start with a *.level.json)")
+			return nil, errors.New("a prefab cannot be played; open a world (game_stop, then game_start with a *.world.json)")
 		}
 		return nil, errors.New("the game did not enter play mode (read_logs may say why)")
 	}
@@ -186,7 +186,7 @@ func (t *tools) stopPlay(ctx context.Context, _ struct{}) (any, error) {
 	if _, err := s.cl.setPlay(ctx, false); err != nil {
 		return nil, err
 	}
-	note := "the level is back to its document"
+	note := "the document is back to its document"
 	if !was {
 		note = "the game was not playing"
 	}
@@ -263,6 +263,7 @@ func (t *tools) setCamera(ctx context.Context, a cameraArgs) (any, error) {
 
 type openArgs struct {
 	Path string `json:"path"`
+	Room string `json:"room"`
 }
 
 func (t *tools) openDocument(ctx context.Context, a openArgs) (any, error) {
@@ -270,21 +271,14 @@ func (t *tools) openDocument(ctx context.Context, a openArgs) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	abs, key, err := t.p.AssetPath(a.Path)
+	t.docMu.Lock()
+	defer t.docMu.Unlock()
+	key, text, err := t.openText(roomKey(a.Path, a.Room))
 	if err != nil {
-		return nil, err
-	}
-	if _, err := documentKind(key); err != nil {
 		return nil, err
 	}
 	if stageOf(key) != s.stage {
 		return nil, fmt.Errorf("the running game is in the %s stage and %s is a %s: game_stop, then game_start with this path", s.stage, key, stageOf(key))
-	}
-	t.docMu.Lock()
-	defer t.docMu.Unlock()
-	text, err := os.ReadFile(abs)
-	if err != nil {
-		return nil, err
 	}
 	if err := s.cl.apply(ctx, "open", key, text); err != nil {
 		return nil, fmt.Errorf("the game did not open %s: %w", key, err)
@@ -316,39 +310,6 @@ func (t *tools) reloadAssets(ctx context.Context, a reloadArgs) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"reloaded": keys}, nil
-}
-
-func (t *tools) listMapLayers(_ context.Context, _ struct{}) (any, error) {
-	s, err := t.game.need()
-	if err != nil {
-		return nil, err
-	}
-	layers := s.cl.state().Layers
-	if layers == nil {
-		layers = []mapLayer{}
-	}
-	return map[string]any{"layers": layers}, nil
-}
-
-type layerArgs struct {
-	Map    string `json:"map"`
-	Path   string `json:"path"`
-	Hidden bool   `json:"hidden"`
-}
-
-func (t *tools) setMapLayerHidden(ctx context.Context, a layerArgs) (any, error) {
-	s, err := t.game.need()
-	if err != nil {
-		return nil, err
-	}
-	errs, err := s.cl.sendSync(ctx, map[string]any{"type": "mapLayerHidden", "map": a.Map, "path": a.Path, "hidden": a.Hidden})
-	if err != nil {
-		return nil, err
-	}
-	if len(errs) > 0 {
-		return nil, fmt.Errorf("%s (list_map_layers lists the layers)", strings.TrimPrefix(errs[0], "editor: "))
-	}
-	return map[string]any{"map": a.Map, "path": a.Path, "hidden": a.Hidden}, nil
 }
 
 type settingsArgs struct {
@@ -431,12 +392,13 @@ func (t *tools) gameTools() []*mcp.Tool {
 	none := mcp.Object(nil)
 	return []*mcp.Tool{
 		tool("game_start", "Start the game",
-			"Builds the project's editor package (go build -tags editor, output in build/wpix-mcp/) and starts it on the level or prefab at "+
+			"Builds the project's editor package (go build -tags editor, output in build/wpix-mcp/) and starts it on the world (all rooms, or the one of room) or prefab at "+
 				"path, as a child process. By default the game has a window, so the developer watches; edits they make there are written to "+
 				"the document, and edits you make to it show in the window. headless: true runs without a window (CI, no display): nothing "+
 				"is drawn and screenshot is refused. Only one game runs at a time.",
 			mcp.Object(map[string]*mcp.Schema{
-				"path":     mcp.String("asset key of the level (*.level.json) or prefab (*.prefab.json) to open"),
+				"path":     mcp.String("asset key of the world (*.world.json) or prefab (*.prefab.json) to open"),
+				"room":     mcp.String("for a world: the id of the room to open; default the overview of all rooms"),
 				"headless": mcp.Boolean("run without a window (default false)"),
 			}, "path"),
 			control, t.gameStart),
@@ -460,7 +422,7 @@ func (t *tools) gameTools() []*mcp.Tool {
 				"limit": mcp.Integer("most lines to return (default 200)", 1, 5000),
 			}),
 			readOnly, t.readLogs),
-		tool("list_live_objects", "List the objects of the open level in the game",
+		tool("list_live_objects", "List the objects of the open document in the game",
 			"Lists the objects the running game has from the open document (id, prefab) and the selection. Changes nothing.",
 			none, readOnly, t.listLiveObjects),
 		tool("select_objects", "Select objects in the game",
@@ -470,19 +432,19 @@ func (t *tools) gameTools() []*mcp.Tool {
 				"reveal": mcp.Boolean("pan the camera to the selection if it is off screen"),
 			}, "ids"),
 			control, t.selectObjects),
-		tool("play", "Play the level",
-			"Runs the game from the level's current state, like F5 in the editor. stop returns to the document's state. Levels only.",
+		tool("play", "Play the document",
+			"Runs the game from the document's current state, like F5 in the editor. stop returns to the document's state.",
 			none, control, t.playGame),
 		tool("stop", "Stop playing",
-			"Ends play mode: objects created while playing are removed and the level is restored from its document. Does nothing in edit mode.",
+			"Ends play mode: objects created while playing are removed and the document is restored. Does nothing in edit mode.",
 			none, control, t.stopPlay),
 		tool("step", "Step the paused game",
 			"Runs count ticks (1 to 600) of the paused game, in edit mode or in a play mode held by pause, and returns when the last one "+
 				"ran. Not while play mode runs by itself.",
 			mcp.Object(map[string]*mcp.Schema{"count": mcp.Integer("ticks to run (default 1)", 1, 600)}),
 			control, t.stepGame),
-		tool("frame_view", "Frame the level",
-			"Centers the editor camera on the level, like the Frame command, and returns the camera.",
+		tool("frame_view", "Frame the document",
+			"Centers the editor camera on the open document, like the Frame command, and returns the camera.",
 			none, control, t.frameView),
 		tool("get_camera", "Get the camera",
 			"Returns the editor camera (world position and zoom) as the game last reported it. Changes nothing.",
@@ -495,30 +457,23 @@ func (t *tools) gameTools() []*mcp.Tool {
 			}),
 			control, t.setCamera),
 		tool("open_document", "Open another document in the game",
-			"Switches the running game to another level (or prefab) from the same stage, reading the file from disk. To change between a "+
-				"level and a prefab, stop the game and start it again.",
-			mcp.Object(map[string]*mcp.Schema{"path": mcp.String("asset key of the document")}, "path"),
+			"Switches the running game to another world, room or prefab of the same stage, reading the file from disk. To change between a "+
+				"world and a prefab, stop the game and start it again.",
+			mcp.Object(map[string]*mcp.Schema{
+				"path": mcp.String("asset key of the document"),
+				"room": mcp.String("for a world: the id of the room to open; default the overview of all rooms"),
+			}, "path"),
 			control, t.openDocument),
 		tool("reload_assets", "Reload assets",
 			"Tells the game that asset files changed so it reloads them (textures, shaders, sounds, sheets, effects). The server also "+
 				"does this on its own within half a second of a file change; use this to force it.",
 			mcp.Object(map[string]*mcp.Schema{"paths": {Type: "array", Items: mcp.String("asset key"), Description: "asset keys to reload"}}, "paths"),
 			control, t.reloadAssets),
-		tool("list_map_layers", "List the Tiled map layers",
-			"Lists the tile and image layers of the Tiled map behind the open level, in draw order, with their hidden state.",
-			none, readOnly, t.listMapLayers),
-		tool("set_map_layer_hidden", "Hide or show a map layer",
-			"Hides or shows a layer of the Tiled map in the editor view (not in the file). Edit mode only. map and path come from list_map_layers.",
-			mcp.Object(map[string]*mcp.Schema{
-				"map": mcp.String("asset key of the map (.tmj)"), "path": mcp.String("the layer's path"),
-				"hidden": mcp.Boolean("true hides the layer"),
-			}, "map", "path", "hidden"),
-			control, t.setMapLayerHidden),
 		tool("editor_settings", "Change the editor view settings",
 			"Sets how drags snap (snap: pixel for whole world units, the default; grid for multiples of the grid step; free for no rounding; "+
 				"Alt held while dragging frees, Ctrl or Cmd flips between grid and pixel), the grid step in world units, whether the grid's lines show, "+
 				"and whether collider outlines show in edit mode. Omitted values stay; "+
-				"the result shows what this server last set (the game does not report them; a level starts with the grid hidden, a prefab with it shown).",
+				"the result shows what this server last set (the game does not report them; a world starts with the grid hidden, a prefab with it shown).",
 			mcp.Object(map[string]*mcp.Schema{
 				"snap":      mcp.Enum("snap mode", project.SnapModes...),
 				"grid":      mcp.Number("grid step in world units, greater than 0 (default 16)"),

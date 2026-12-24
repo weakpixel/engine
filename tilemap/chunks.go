@@ -179,7 +179,7 @@ func (s *TilemapExtract) chunked(tl *TileLayer) bool {
 }
 
 // pushChunks queues the chunks of l that hold visible cells [x0, x1) x
-// [y0, y1), in the map's render order: one canvas item per baked chunk plus
+// [y0, y1), in render order (see pushCells): one canvas item per baked chunk plus
 // its visible animated tiles. A chunk that cannot be baked this tick (its
 // sprites are loading, or the bake budget is spent) draws tile by tile.
 func (s *TilemapExtract) pushChunks(m *Map, l *Layer, tl *TileLayer, pl placement, x0, x1, y0, y1 int) {
@@ -187,13 +187,11 @@ func (s *TilemapExtract) pushChunks(m *Map, l *Layer, tl *TileLayer, pl placemen
 	side := lc.side
 	gx0, gx1 := (x0-l.Origin.X)/side, (x1-1-l.Origin.X)/side+1
 	gy0, gy1 := (y0-l.Origin.Y)/side, (y1-1-l.Origin.Y)/side+1
-	ys, ye, dy := renderOrder(gy0, gy1, upward(m.RenderOrder))
-	xs, xe, dx := renderOrder(gx0, gx1, leftward(m.RenderOrder))
 	delta := pl.delta()
-	for gy := ys; gy != ye; gy += dy {
+	for gy := gy0; gy < gy1; gy++ {
 		cy0 := l.Origin.Y + gy*side
 		cy1 := min(cy0+side, l.Origin.Y+l.H)
-		for gx := xs; gx != xe; gx += dx {
+		for gx := gx0; gx < gx1; gx++ {
 			cx0 := l.Origin.X + gx*side
 			cx1 := min(cx0+side, l.Origin.X+l.W)
 			i := gy*lc.cols + gx
@@ -279,14 +277,12 @@ func (s *TilemapExtract) bake(m *Map, l *Layer, lc *layerChunks, i int32, cx0, c
 }
 
 // eachCell calls f for every non-empty cell of [cx0, cx1) x [cy0, cy1) of
-// l, in the map's render order, with the cell's index in l.Cells, its tile and
+// l, in render order (see pushCells), with the cell's index in l.Cells, its tile and
 // flip flags.
 func eachCell(m *Map, l *Layer, cx0, cx1, cy0, cy1 int, f func(idx int, t *Tile, flip Flip, cx, cy int)) {
-	ys, ye, dy := renderOrder(cy0, cy1, upward(m.RenderOrder))
-	xs, xe, dx := renderOrder(cx0, cx1, leftward(m.RenderOrder))
-	for cy := ys; cy != ye; cy += dy {
+	for cy := cy0; cy < cy1; cy++ {
 		row := (cy - l.Origin.Y) * l.W
-		for cx := xs; cx != xe; cx += dx {
+		for cx := cx0; cx < cx1; cx++ {
 			idx := row + cx - l.Origin.X
 			c := l.Cells[idx]
 			if id := c.Tile(); id != 0 && id < uint32(len(m.tiles)) {

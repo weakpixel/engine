@@ -16,7 +16,7 @@ import (
 // value at components.<Component> of its record, or at
 // children.<Part>.<Component> for a part of a prefab instance. With
 // Override and the empty object {} the entry is dropped instead, as for
-// levels. Missing members are created.
+// prefab files. Missing members are created.
 func SetObjectComponent(doc []byte, room string, e ObjectEdit) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {

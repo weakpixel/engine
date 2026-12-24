@@ -9,7 +9,7 @@ The formats themselves are in the guide: [asset kinds](../guide/engine/asset-kin
   It imports the standard library only, so the runtime, the editor, the MCP server and the Studio process can all read it.
   Before, five packages kept their own list, and a file one of them accepted another one refused.
 - **Each layer derives its own view.**
-  `library.Kind` is coarser: a grid sheet and an atlas are both `atlas`, an animation definition and an Aseprite export both `clipset`, and audio is `sound` or `music` by its folder.
+  `library.Kind` is coarser: an animation definition and an Aseprite export are both `clipset`, and audio is `sound` or `music` by its folder.
   `editor/filekind` adds how `wpix-editor` opens a kind (edited, stage, sound).
 - **Packages that own a format keep a suffix constant** (`tiled.MapSuffix`, `animfile.Suffix`, ...), because some of them may import the standard library only.
   `TestSuffixConstants` in `internal/editorapp` compares the constants with the table.
@@ -17,7 +17,6 @@ The formats themselves are in the guide: [asset kinds](../guide/engine/asset-kin
   `wpix assets check` still warns about upper-case names, and a key must spell the name exactly.
 - **A plain `*.json` or `*.xml` has a kind only by its content** (`fileformat.KindOfFile`, which reads it with `Detect`).
   The atlas loader, the previews, field drops in the level editor and the MCP server look at the content; the library never does, so such a file loads by its key and not with its package.
-  `Engine.LoadMap` takes a plain `*.json` as a map, the rule the map list of a Tiled world has.
 
 ## What a field takes
 
@@ -41,7 +40,7 @@ The author changes the part after `#` in the field.
 
 The library follows references to and from `*.xml`, as it does for `*.json`.
 A `<tileset>` names its `source` images, and a `<TextureAtlas>` names the PNG called like itself, which is what its loader reads.
-Without this a level that draws a sprite of another package's XML atlas would not list that package in `uses`, and a packed build would not mount it.
+Without this a world that draws a sprite of another package's XML atlas would not list that package in `uses`, and a packed build would not mount it.
 The image is then a dependency and no entry of its package, as for a plain `*.json` atlas.
 
 ## Keeping it true

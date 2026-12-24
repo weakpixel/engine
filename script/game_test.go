@@ -48,19 +48,19 @@ const batPrefab = `{"objects":[{"components":{
 	"ScriptData":{"hits":0},
 	"Collider":{"Size":{"X":4,"Y":4},"Layer":1,"Mask":1}}}]}`
 
-const batLevel = `{"objects":[
+const batDocument = `{"objects":[
 	{"id":"bat","prefab":"bat.prefab.json","components":{"Script":{"Params":{"Speed":5}}}},
 	{"id":"wall","components":{
 		"Transform":{"Pos":{"X":0,"Y":12},"Scale":{"X":1,"Y":1}},
 		"Sprite":{"ID":""},
 		"Collider":{"Size":{"X":40,"Y":4},"Layer":1,"Static":true}}}]}`
 
-func TestBehaviorLevel(t *testing.T) {
-	te := newTestEngine(t, map[string]string{"bat.gs": hitBat, "bat.prefab.json": batPrefab, "lvl.json": batLevel})
+func TestBehaviorDocument(t *testing.T) {
+	te := newTestEngine(t, map[string]string{"bat.gs": hitBat, "bat.prefab.json": batPrefab})
 	col := collision.NewSystem(te.w, collision.Config{})
 	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
 	te.e.AddRunner(game.StageSimulate, "collision", game.Wrap(col))
-	l, err := te.e.LoadLevel("lvl.json")
+	l, err := te.e.LoadDocument("lvl.json", []byte(batDocument))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestBehaviorLevel(t *testing.T) {
 		t.Fatal(te.errors)
 	}
 	out := te.out.String()
-	// Speed 5 from the level, the bag's hits from the prefab; the bat moved
+	// Speed 5 from the document, the bag's hits from the prefab; the bat moved
 	// 5 a tick until it touched the wall at 12 (its bottom at 4 + y).
 	if !strings.HasPrefix(out, "spawn 5 0\n") || !strings.Contains(out, "hit 1\ngone 0\n") {
 		t.Fatalf("output:\n%s", out)

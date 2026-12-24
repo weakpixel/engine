@@ -59,7 +59,7 @@ The system follows the run controls like any game system: scene covering, `Hold`
 
 ## Behaviors
 
-A behavior is a script that runs for one entity. The entity names it with a `Script` component, usually set on a prefab or a level object in the editor:
+A behavior is a script that runs for one entity. The entity names it with a `Script` component, usually set on a prefab or a room object in the editor:
 
 ```json
 "Script": {"File": "enemies/bat.gs", "Params": {"Speed": 60}}
@@ -144,7 +144,7 @@ Problems with parameters are asset errors: they go to `game.Config.OnAssetError`
 
 The level editor shows a `Script`'s parameters as fields of `Params`, with the script's defaults and the marker's hints: a slider for a number with `min` and `max`, a list for an enum, a picker for a color, a file field for an asset. Entity parameters show as entity fields of `Refs` (`script.RefSchema`), and renaming an object updates them. A value set back to the default is removed from `Params`, and a prefab instance writes only the parameters it changes. The game computes the schema (`Runtime.ParamsOf`, `script.ParamSchema`), so the editor reads a script as the runtime does; editing the script updates the fields. The editor build installs scripts itself when the game has not ([editor protocol](../../design/editor-protocol.md)), so install them in the game's setup if it uses them.
 
-Behaviors run in the editor's Play, in a level and in the prefab stage, which installs scripts and the behaviors runner itself ([stages](editor.md#stages)). `Runtime.SetEnabled(false)` turns script execution off: every `script.Behaviors()` runner, the game's own too, skips its runs (no `Spawn`, `Update`, `Despawn` or collision handler; the collision events of those ticks are dropped), and `SetEnabled(true)` resumes where it stopped, so an entity that appeared meanwhile gets its `Spawn` and one that went its `Despawn`. Other script calls, such as a tween's `OnDone`, are not affected. `Enabled()` reports the switch. The editor's script switch ([modes](editor.md#modes)) sets it, so a level or a prefab can be played without its scripts.
+Behaviors run in the editor's Play, in a room and in the prefab stage, which installs scripts and the behaviors runner itself ([stages](editor.md#stages)). `Runtime.SetEnabled(false)` turns script execution off: every `script.Behaviors()` runner, the game's own too, skips its runs (no `Spawn`, `Update`, `Despawn` or collision handler; the collision events of those ticks are dropped), and `SetEnabled(true)` resumes where it stopped, so an entity that appeared meanwhile gets its `Spawn` and one that went its `Despawn`. Other script calls, such as a tween's `OnDone`, are not affected. `Enabled()` reports the switch. The editor's script switch ([modes](editor.md#modes)) sets it, so a room or a prefab can be played without its scripts.
 
 ## Script libraries
 
@@ -240,7 +240,7 @@ An unknown path is `could not import "<path>"`.
 An import of another package's library makes the importing package use that package, so it mounts first, and `library.json` fences apply ([asset-library.md](asset-library.md#what-a-package-loads)).
 Libraries may import each other; a package's libraries load in import order, and a cycle is reported (`import cycle between script libraries: a -> b -> a`) and none of its libraries load.
 
-**Components.** A struct marked `+game:component` is a component like a Go one: the same markers (`name=`, `group=`, `internal=true`, `+game:default=`, `+game:editor:...`), doc comments as descriptions, levels and prefabs place it, and the editor shows it from `scripts.god.json`, which `wpix gen --scripts` writes ([tools.md](../tools.md)).
+**Components.** A struct marked `+game:component` is a component like a Go one: the same markers (`name=`, `group=`, `internal=true`, `+game:default=`, `+game:editor:...`), doc comments as descriptions, worlds and prefabs place it, and the editor shows it from `scripts.god.json`, which `wpix gen --scripts` writes ([tools.md](../tools.md)).
 Scripts name it `comp.Armor` and read it as `e.Armor`, with no import; the loader removes the declaration before compiling, and a bare `Armor{}` fails with `undefined: Armor (did you mean comp.Armor?)`.
 Field types are `bool`, `string`, `int` (int64), `int8` to `int64`, `uint8` to `uint64`, `float` (float64), `float32`, `float64`, `Vec2`, `Rect`, `Color`, `Entity` and the asset handle types (`Sprite`, `Font`, `Clip`, `Shader`, `Sound`, `Music`, `Prefab`, `Effect`, `Voice`, `Dialogue`, `Script`); an asset field holds a real handle that loads with the entity's document.
 Keys are game-wide: a key that Go code or another library declares with another shape is reported (`<file>: component <key>: component "<key>" is already registered with another type (skipped)`) and the library loads without it.
@@ -250,7 +250,7 @@ A component declared in a behavior fails to load: `<file>: components are declar
 Exported vars are not per-entity parameters: a library has no entity.
 State that must outlive a reload belongs in components or `res.ScriptData`.
 
-**Loading.** With an asset library, a package's libraries load when its files become readable, before its entries and levels: `global/` and `boot/` at boot, other packages when they are mounted.
+**Loading.** With an asset library, a package's libraries load when its files become readable, before its entries and rooms: `global/` and `boot/` at boot, other packages when they are mounted.
 Without one, `Install` lists the asset root (`lib/<name>/` and `<package>/lib/<name>/`); a file system that cannot list folders needs the asset library, which serves a catalog.
 A library's initializers run outside a script call: they compute values but cannot change the world.
 When a package's pack unmounts, its libraries unbind: a call into one fails with `library "<path>" is not loaded`, its components stay registered, and the next mount loads it again with fresh vars.
@@ -452,7 +452,7 @@ for e := range world.Query(comp.Transform, comp.game.Enemy).Without(comp.game.Fr
 | Never allocates | Allocates (by design) |
 | --- | --- |
 | Calling `Update`, query loops, component and resource field reads and writes | Component literals, `world.Spawn`, `prefab.Spawn`, assigning a component, `world.Remove`, `world.Despawn` (queued commands) |
-| Input reads, `sound.Play` with a key, `camera.AddTrauma`, `math` functions, `collision.Raycast`, collision query loops, `physics.MoveAndSlide`, `anim.Play` of the playing clip, `debug` drawing | The first call with each asset key built at run time (it loads the asset), a `Rect` a function returns (`Level.Bounds` too), `log.Print`, `speech.Say` (it composes the line), `particles.Play`, assigning an optional field |
+| Input reads, `sound.Play` with a key, `camera.AddTrauma`, `math` functions, `collision.Raycast`, collision query loops, `physics.MoveAndSlide`, `anim.Play` of the playing clip, `debug` drawing | The first call with each asset key built at run time (it loads the asset), a `Rect` a function returns (`Room.Bounds` too), `log.Print`, `speech.Say` (it composes the line), `particles.Play`, assigning an optional field |
 | Running behaviors (`Update`, parameter reads and writes), bag reads | A behavior entity's first run (its parameter slice), a new bag, a bag gaining a key |
 | `Vec2`, `Color` and `Entity` values and math | String concatenation, lists, dicts, closures, script structs |
 | `world.Query(...)` after its first call | The first call of each distinct query |
@@ -510,8 +510,10 @@ func Update(self, dt) {
 | `rect` | `XYWH(x, y, w, h)`, `Centered(c, size)`, `Contains(r, p)`, `Overlaps(a, b)`, `Center(r)`, `Size(r)` on `xmath.Rect` values (fields `Min` and `Max`). |
 | `log` | `Print(values...)` writes the values with the Go `log` package, prefixed `script: `. |
 | `scene` | `Push(name)`, `Replace(name)` and `Pop()` queue a change of the scene stack like the Engine's calls, for scenes the game added with `Engine.AddScene` ([scenes](engine.md#scenes)); `Top()` is the name of the top scene, `Name()` the name of the scene running the script. An unknown name, and `Pop` or `Replace` with only the root on the stack, are script errors. |
-| `level` | `Load(path)` loads a level into the running script's scene ([levels](engine.md#scenes)) and returns a `Level`; `Unload(l)` unloads it. A `Level` has `Done()`, `Spawned()`, `Bounds()`, `Name()`, `Path()`, `Err()` (a string, empty when fine) and `Loaded()`. A level that was unloaded, also by the pop of its scene, reads as not loaded and its methods return `nil`. `Load` reads the file during the call; a missing or invalid file is a script error. |
-| `room` | `GoTo(id, spawn)`, `GoToWith(id, spawn, transition, out, in)` (`""` for the default transition; both seconds negative keep the default durations), `GoToWorld(world, id, spawn)` for a room of a [native world](worlds.md) (`id` `""` is its default room), `Room()`, `World()` (the current room's world key, `""` for a level room), `Busy()`, and `JustEntered()`, true in the tick of a swap and the next one ([rooms](rooms.md)). Without `room.Install` every call fails with `rooms are not installed`. |
+| `room` | `GoTo(id, spawn)`, `GoToWith(id, spawn, transition, out, in)` (`""` for the default transition; both seconds negative keep the default durations), `GoToWorld(world, id, spawn)` for a room of another [world](worlds.md) (`id` `""` is its default room), `Room()`, `World()`, `Busy()`, and `JustEntered()`, true in the tick of a swap and the next one ([rooms](rooms.md)). Without `room.Install` these fail with `rooms are not installed`. |
+| | `TileAt(layer, pos)` returns the tile of the current room at a world position, or `nil`: `Class` is its class and `Prop(name)` a [custom property](tiled.md#tile-properties), `nil` when the tile has none of that name. |
+| | `Prop(name)` is a [custom property](worlds.md#custom-properties) of the current room, else its world's; `WorldProp(name)` is the world's, `LayerProp(layer, name)` a layer's. Each is a string, int, float or bool, or `nil` when it is not set. |
+| | `Load(world, id)` loads a room into the running script's scene without the director and returns a `Room`; `Unload(r)` unloads it. A `Room` has `Done()`, `Spawned()`, `Bounds()`, `TileAt(layer, pos)`, `Prop(name)`, `WorldProp(name)`, `LayerProp(layer, name)`, `World()`, `ID()`, `Path()`, `Err()` (a string, empty when fine) and `Loaded()`. A room that was unloaded, also by the pop of its scene, reads as not loaded and its other methods return `nil`. |
 | `particles` | `Play(effect, pos)` spawns a one-shot emitter at `pos` that deletes itself when done (`DespawnOnDone`), owned by the script's scene like `world.Spawn`, and returns it; `Restart(e)` and `Stop(e)` act on an entity's `ParticleEmitter` ([particles](particles.md)). |
 | `anim` | `Play(e, clip)` plays a clip on the entity's `Animator` and restarts only when the clip changes, so calling it every tick is cheap; `Restart(e)`, `Done(e)`, `Frame(e)` ([animation](animation.md)). |
 | `speech` | `Say(e, text)`, `SayWith(e, text, speed, instant)`, `SayAs(e, text, voice)`, `Skip`, `Stop`, `Pause`, `Resume`, `Speaking`, `Revealed` for lines; `Play(box, start)`, `Next`, `StopDialogue`, `PauseDialogue`, `ResumeDialogue`, `Playing` for dialogue boxes; the event kinds `speech.Started` to `speech.DialogueFinished` ([speech](speech.md)). Without `speech.Install` every call fails with `speech is not installed`. |

@@ -230,8 +230,8 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 		},
 		"Scene": d.sceneCall,
 		"StartWorld": func(c *goscript.Call) error {
-			if g.start != "" || g.world.key != "" {
-				return errors.New("called twice: a game has one first level")
+			if g.first.key != "" {
+				return errors.New("called twice: a game has one first room")
 			}
 			var fr firstRoom
 			var err error
@@ -247,21 +247,7 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 			if fr.spawn, err = c.String(2); err != nil {
 				return err
 			}
-			g.world = fr
-			return nil
-		},
-		"Start": func(c *goscript.Call) error {
-			if g.start != "" || g.world.key != "" {
-				return errors.New("called twice: a game has one first level")
-			}
-			key, err := c.String(0)
-			if err != nil {
-				return err
-			}
-			if key == "" {
-				return errors.New("argument 1: the level key is empty")
-			}
-			g.start = key
+			g.first = fr
 			return nil
 		},
 	}

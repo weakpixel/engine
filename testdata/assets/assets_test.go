@@ -7,8 +7,9 @@ import (
 	"github.com/weakpixel/engine/anim"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/tilemap"
 	testassets "github.com/weakpixel/engine/testdata/assets"
+	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // maxBytes keeps the library small: tests should not grow it into a demo.
@@ -24,7 +25,7 @@ func TestLibStaysSmall(t *testing.T) {
 	}
 }
 
-// TestLibIsValid: every reference resolves, and the world, both maps and the
+// TestLibIsValid: every reference resolves, and the world, both rooms and the
 // animation load with the engine's loaders.
 func TestLibIsValid(t *testing.T) {
 	_, findings, err := library.Scan(testassets.Lib())
@@ -42,8 +43,13 @@ func TestLibIsValid(t *testing.T) {
 	render.RegisterLoaders(srv, render.LoaderOptions{})
 	tilemap.RegisterLoaders(srv)
 	anim.RegisterLoaders(srv)
-	if _, err := tilemap.LoadTiledWorldSync(srv.Global(), "world-1/world-1.world"); err != nil {
+	if err := worldfile.Validate(testassets.Lib()[testassets.World].Data); err != nil {
 		t.Error(err)
+	}
+	for _, room := range []string{"level-1", "level-2"} {
+		if _, err := tilemap.LoadMapSync(srv.Global(), testassets.World+"#"+room); err != nil {
+			t.Error(err)
+		}
 	}
 	if _, err := anim.LoadClipSetSync(srv.Global(), "global/hero/hero.anim.json"); err != nil {
 		t.Error(err)

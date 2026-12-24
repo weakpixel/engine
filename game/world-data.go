@@ -50,10 +50,10 @@ func (e *Engine) SetWorldData(worldKey string, data []byte) {
 // and loads the room. The room is decoded from the world text that is set
 // when it spawns (a later SetWorldData before then wins), and it waits for
 // its map to be reloaded from that text, so its map and its objects never
-// come from two versions of the document. opts.NoDocuments spawns the
+// come from two versions of the document. opts.NoObjects spawns the
 // room's map without its objects (and loads none of its prefabs), for an
 // editor that spawns the objects itself. Errors are those of LoadRoom.
-func (e *Engine) LoadRoomData(worldKey, roomID string, data []byte, opts tilemap.SpawnOptions) (*Level, error) {
+func (e *Engine) LoadRoomData(worldKey, roomID string, data []byte, opts tilemap.SpawnOptions) (*Room, error) {
 	if e.cfg.FS == nil {
 		return nil, fmt.Errorf("game: LoadRoom %q: Config.FS is nil", worldKey)
 	}
@@ -61,12 +61,12 @@ func (e *Engine) LoadRoomData(worldKey, roomID string, data []byte, opts tilemap
 		return nil, fmt.Errorf("game: LoadRoom %q: want a %s world", worldKey, worldfile.Suffix)
 	}
 	e.SetWorldData(worldKey, data)
-	l, err := e.LoadRoom(worldKey, roomID, opts)
+	r, err := e.LoadRoom(worldKey, roomID, opts)
 	if err != nil {
 		return nil, err
 	}
-	l.room.data = true
-	return l, nil
+	r.world.data = true
+	return r, nil
 }
 
 // worldText returns the text set with SetWorldData for key, or nil.

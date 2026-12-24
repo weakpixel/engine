@@ -22,7 +22,7 @@ The only hints allowed describe the value: bounds, step, digits, unit, options, 
 | `groups` | `[{id, label, controls}]`: a semantic grouping, never a layout. |
 
 Problems are not controls: they cannot change and have no ID.
-The fx, anim and sheet tools put their findings here.
+The fx and anim tools put their findings here.
 
 ## Controls
 
@@ -66,7 +66,7 @@ The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the sa
 
 | Direction | Type | Fields | Meaning |
 | --- | --- | --- | --- |
-| tool → host | `ready` | `version`, `tool`, `path`, `document`, `capabilities`, `state` | First tick, and after every `open`. `tool` is `sheet`, `anim`, `fx`, or `view` for every previewed kind. `path` is `""` for an untitled document. `document` says the tool wants the file's text. The state already holds the accepted initial values. |
+| tool → host | `ready` | `version`, `tool`, `path`, `document`, `capabilities`, `state` | First tick, and after every `open`. `tool` is `anim`, `fx`, or `view` for every previewed kind. `path` is `""` for an untitled document. `document` says the tool wants the file's text. The state already holds the accepted initial values. |
 | tool → host | `state` | `state` | The state changed: a complete snapshot. |
 | tool → host | `result` | `id`, `status`, `value?`, `error?`, `code?` | The answer to one `invoke`. |
 | tool → host | `edit` | `text` | Replace the document with this text (document tools). |
@@ -81,7 +81,7 @@ The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the sa
 | host → tool | `screenshot` | `id`, `target?`, `scale?`, `keepAlpha?` | As for the level editor; answered by `screenshot`. |
 | host → tool | `open` | `path` | Show another file in the same game; answered by `ready`. Only a tool that advertises `document.open` switches files; others answer `error`. |
 
-`hostlink.Version` (1) is sent in `ready` and shared with the level bridge.
+`hostlink.Version` (3) is sent in `ready` and shared with the editor bridge.
 It is not raised for this protocol: before a public release every host is rebuilt with the engine, and features are found through capabilities instead.
 
 ### Set
@@ -142,13 +142,14 @@ A capability with controls documents their well-known IDs, which a host may prom
 | `fx.save-as` | fx | `save.to` (hidden action, arguments `{path}`: saves at once and sends `create`), `save.path` (text) and `save.go` (action), the tool's own Save as form |
 | `anim.timeline` | anim | `anim.clip` (collection; item ID the tag name, `#<index>` for a repeated name), `anim.frame` (number), `anim.flip` (boolean), `anim.tool` (enum `select`, `pivot`, `hit`, `hurt`, `body`; left out for a read-only file) |
 
+| `tileset.tiles` | view (tileset) | `tile.id` (hidden readout: the local id of the selected tile, `""` for none), `tile.prop.<n>` (readout per custom property of the shown tile). The file's text stays the host's: it edits the properties with `tiled/tilesetedit` ([editor-edits.md](editor-edits.md)) |
 | `map.layers` | view (map) | `objects.names` (boolean), `layer.<n>` (boolean per layer in draw order; label indented two spaces per group depth, hint the layer kind) |
 | `world.maps` | view (world) | `world.map` (collection; item ID the map's asset key, `""` for none) |
 | `document.open` | shell | none: the tool takes the host's `open` and switches files in place |
 
 A tool advertises its own with the optional `Capable` interface; the shell adds its `view.*` and `screenshot.capture`, and `document.open` for a tool that can switch files (a `Closer` without a document), and sends the union.
-The viewer forwards those of the previewer that shows the open file, so an Aseprite export advertises `preview.playback` and `anim.timeline`, an audio file `preview.playback` and `preview.scrubbing` (with the tool-specific `audio.loop` boolean and `audio.volume` number, 0 to 1), a Tiled map `map.layers` and a Tiled world `world.maps`.
-A host recognizes a tool by its capabilities, never by its `tool` name, a file suffix or an undocumented control ID; the map preview's `level.<n>` actions, for example, are tool-specific and shown generically.
+The viewer forwards those of the previewer that shows the open file, so an Aseprite export advertises `preview.playback` and `anim.timeline`, an audio file `preview.playback` and `preview.scrubbing` (with the tool-specific `audio.loop` boolean and `audio.volume` number, 0 to 1) and a Tiled map `map.layers`.
+A host recognizes a tool by its capabilities, never by its `tool` name, a file suffix or an undocumented control ID.
 
 ## Start-up and initial values
 
@@ -177,7 +178,7 @@ Hosts and engines meet at different versions, so the protocol grows only by addi
 ## Native debug panel
 
 `debugpanel` is a host like Studio, with its own layout policy keyed on group IDs.
-The left panel holds `view`, `playback`, `preview`, `frames`, `info`, `show`, `layers`, `objects`, `levels` and every group with a collection; every other group, an unknown one included, goes right.
+The left panel holds `view`, `playback`, `preview`, `frames`, `info`, `show`, `layers`, `objects` and every group with a collection; every other group, an unknown one included, goes right.
 The groups `advanced`, `save` and `about` start collapsed; a header then keeps what the user chose.
 A collection is a scrollable list of item buttons (the selected one marked `> `, a click on it clears the selection) with a checkbox per boolean item field, and buttons for the item commands of the selected item under it (`move` as Up and Down).
 Problems are a group of their own above the status line.

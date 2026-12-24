@@ -9,13 +9,11 @@ import (
 )
 
 // mapSpec is the neutral input of [buildMap]: everything a Map is made of,
-// whatever file format it came from. The Tiled adapter fills one from a
-// tiled.Map; a second format fills it the same way.
+// which the
+// room adapter fills from a world document.
 type mapSpec struct {
-	tileW, tileH   int
-	renderOrder    RenderOrder
-	parallaxOrigin gfx.Vec2
-	tilesets       []specTileset
+	tileW, tileH int
+	tilesets     []specTileset
 	// layers are the drawable layers, bottom to top, with effective values.
 	// Their cells hold map-wide tile ids.
 	layers []Layer
@@ -30,9 +28,8 @@ type mapSpec struct {
 // specTileset is one tileset of a [mapSpec].
 type specTileset struct {
 	// first is the map-wide tile id of tiles[0]. Tilesets must not overlap.
-	first uint32
-	name  string
-	// handle is the external tileset, zero for an embedded one.
+	first  uint32
+	name   string
 	handle TilesetHandle
 	// tiles is indexed by local tile id; entries that are no tile (a zero
 	// Sprite and not a Placeholder) are missing tiles.
@@ -48,10 +45,8 @@ type specTileset struct {
 func buildMap(spec mapSpec) (Map, error) {
 	m := Map{
 		TileW: spec.tileW, TileH: spec.tileH,
-		RenderOrder:    spec.renderOrder,
-		ParallaxOrigin: spec.parallaxOrigin,
-		Layers:         spec.layers,
-		bounds:         spec.bounds,
+		Layers: spec.layers,
+		bounds: spec.bounds,
 	}
 	if err := m.buildTiles(spec.tilesets, spec.placeholderSize); err != nil {
 		return Map{}, err

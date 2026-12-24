@@ -14,8 +14,8 @@ import (
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/particles/fxfile"
-	"github.com/weakpixel/engine/sheetfile"
 	"github.com/weakpixel/engine/tools/internal/mcp"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // maxAssetText bounds the text write_asset_document accepts.
@@ -113,46 +113,57 @@ func (t *tools) createDocument(_ context.Context, a createDocumentArgs) (any, er
 	if _, err := os.Lstat(abs); err == nil {
 		return nil, fmt.Errorf("%s already exists (create_document never overwrites; edit it with the edit tools)", key)
 	}
-	doc := struct {
-		Name    string            `json:"name,omitempty"`
-		Objects []json.RawMessage `json:"objects"`
-	}{Name: a.Name, Objects: []json.RawMessage{}}
-	switch {
-	case kind == "prefab":
-		// A prefab holds exactly one object, so it starts with one.
-		g, err := t.god()
-		if err != nil {
-			return nil, err
-		}
-		var p *god.Preset
-		if a.Preset != "" {
-			if p, err = g.preset(a.Preset); err != nil {
-				return nil, err
-			}
-		}
-		obj, err := t.newObject(g, p, strings.ToLower(newObjectID(p)), 0, 0, nil)
-		if err != nil {
-			return nil, err
-		}
-		doc.Objects = append(doc.Objects, obj)
-		if doc.Name == "" {
-			doc.Name = strings.TrimSuffix(path.Base(key), ".prefab.json")
-		}
-	case a.Preset != "":
-		return nil, errors.New(`"preset" is for prefabs; place_object adds objects to a level`)
+	if kind == "world" && a.Preset != "" {
+		return nil, errors.New(`"preset" is for prefabs; place_object adds objects to a room`)
 	}
-	data, err := json.MarshalIndent(doc, "", "  ")
+	data, err := t.newDocument(kind, key, a)
 	if err != nil {
 		return nil, err
 	}
-	data = append(data, '\n')
-	if _, problems := t.checkDocument(key, data); len(problems) > 0 {
+	if problems := t.problemsOf(key, data); len(problems) > 0 {
 		return nil, fmt.Errorf("the new document would have problems, so nothing was written:\n- %s", strings.Join(problems, "\n- "))
 	}
 	if err := t.writeDocument(abs, key, nil, data); err != nil {
 		return nil, err
 	}
 	return map[string]any{"path": key, "kind": kind, "sha": sha(data), "text": string(data)}, nil
+}
+
+// newTileSize is the tile size of a new world, in pixels.
+var newTileSize = worldfile.Point{X: 16, Y: 16}
+
+// newDocument is the text of a new document of kind at key.
+func (t *tools) newDocument(kind, key string, a createDocumentArgs) ([]byte, error) {
+	if kind == "world" {
+		return worldfile.New(a.Name, newTileSize), nil
+	}
+	// A prefab holds exactly one object, so it starts with one.
+	g, err := t.god()
+	if err != nil {
+		return nil, err
+	}
+	var p *god.Preset
+	if a.Preset != "" {
+		if p, err = g.preset(a.Preset); err != nil {
+			return nil, err
+		}
+	}
+	obj, err := t.newObject(g, p, strings.ToLower(newObjectID(p)), 0, 0, nil)
+	if err != nil {
+		return nil, err
+	}
+	name := a.Name
+	if name == "" {
+		name = strings.TrimSuffix(path.Base(key), ".prefab.json")
+	}
+	data, err := json.MarshalIndent(struct {
+		Name    string            `json:"name"`
+		Objects []json.RawMessage `json:"objects"`
+	}{name, []json.RawMessage{obj}}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(data, '\n'), nil
 }
 
 type writeAssetArgs struct {
@@ -162,13 +173,13 @@ type writeAssetArgs struct {
 }
 
 // writableKinds names what write_asset_document accepts.
-const writableKinds = "*.level.json, *.prefab.json, *.world.json, *.sheet.json, *.anim.json and *.fx.json"
+const writableKinds = "*.prefab.json, *.world.json, *.anim.json and *.fx.json"
 
 // checkAssetText decodes and validates text as the asset file key, by its
 // suffix; it returns what is wrong, one problem per line.
 func (t *tools) checkAssetText(key string, text []byte) error {
 	switch fileformat.KindOf(key) {
-	case fileformat.KindLevel, fileformat.KindPrefab:
+	case fileformat.KindPrefab:
 		if _, problems := t.checkDocument(key, text); len(problems) > 0 {
 			return errors.New(strings.Join(problems, "\n"))
 		}
@@ -178,9 +189,6 @@ func (t *tools) checkAssetText(key string, text []byte) error {
 			return errors.New(strings.Join(problems, "\n"))
 		}
 		return nil
-	case fileformat.KindSheet:
-		_, err := sheetfile.Decode(text)
-		return err
 	case fileformat.KindAnim:
 		def, err := animfile.Decode(text)
 		if err != nil {
@@ -295,12 +303,12 @@ func (t *tools) assetEditTools() []*mcp.Tool {
 				"asset": mcp.String("asset key, e.g. chars/hero.aseprite.json#run; \"\" clears the field"),
 			}), "path", "component", "field", "asset"),
 			editable, t.setAssetField),
-		tool("create_document", "Create a level or prefab",
-			"Creates a new, valid *.level.json (no objects) or *.prefab.json (one object: a Transform, plus the components of the given preset) under the asset root. "+
+		tool("create_document", "Create a world or prefab",
+			"Creates a new, valid *.world.json (tiles of 16 pixels, one objects layer \"main\" and one empty room \"start\") or *.prefab.json (one object: a Transform, plus the components of the given preset) under the asset root. "+
 				"Refuses an existing file; missing folders are created.",
 			mcp.Object(map[string]*mcp.Schema{
-				"path":   mcp.String("asset key of the new file, ending in .level.json or .prefab.json"),
-				"name":   mcp.String("the document's name (levels: optional; prefabs: default the file name)"),
+				"path":   mcp.String("asset key of the new file, ending in .world.json or .prefab.json"),
+				"name":   mcp.String("the document's name (worlds: optional; prefabs: default the file name)"),
 				"preset": mcp.String("prefabs only: the preset the prefab's object starts from, e.g. demo.Crate (list_presets)"),
 			}, "path"),
 			editable, t.createDocument),

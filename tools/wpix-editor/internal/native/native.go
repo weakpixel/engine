@@ -28,18 +28,12 @@ type Options struct {
 	// Sheet is --sheet: the Aseprite export a new definition starts from
 	// (a .anim.json that does not exist yet).
 	Sheet string
-	// Image is --image: the texture a new sheet starts from (a .sheet.json
-	// that does not exist yet).
-	Image string
 }
 
 // flagValue is the value of the flag a kind's starter needs.
 func (o Options) flagValue(flag string) string {
-	switch flag {
-	case "sheet":
+	if flag == "sheet" {
 		return o.Sheet
-	case "image":
-		return o.Image
 	}
 	return ""
 }

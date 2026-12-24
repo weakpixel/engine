@@ -31,10 +31,10 @@ func TestInspect(t *testing.T) {
 	if err := p.cl.waitReady(ctx, 5*time.Second, protocolVersion); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.cl.apply(ctx, "document", "", levelText(visualObject("a", 1, 2), visualObject("b", 30, 40))); err != nil {
+	if err := p.cl.apply(ctx, "document", "", docText(visualObject("a", 1, 2), visualObject("b", 30, 40))); err != nil {
 		t.Fatal(err)
 	}
-	attachClient(t, tl, p.cl, levelA, false)
+	attachClient(t, tl, p.cl, "global/prefabs/crate.prefab.json", false)
 	p.move.Store(true)
 
 	out := mustCall(t, s, "inspect_entities", `{}`)

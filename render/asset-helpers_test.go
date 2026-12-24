@@ -2,6 +2,7 @@ package render
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -83,15 +84,15 @@ func (e *assetEnv) settle(sc *asset.Scope) {
 	e.t.Fatal("scope never became Done")
 }
 
-// loadSheet loads a grid sheet of n 4x4 red frames ("name.sheet.json" next to
+// loadSheet loads a tileset of n 4x4 red tiles ("name.tsj" next to
 // "name.png") into e's filesystem and returns its sprites in file order. files
 // must be the map e was built with.
 func (e *assetEnv) loadSheet(files fstest.MapFS, name string, n int) []gfx.SpriteHandle {
 	e.t.Helper()
-	files[name+".sheet.json"] = textFile(`{"image":"` + name + `.png","frameW":4,"frameH":4}`)
+	files[name+".tsj"] = textFile(fmt.Sprintf(`{"image":"%s.png","tilewidth":4,"tileheight":4,"columns":%d,"tilecount":%d}`, name, n, n))
 	files[name+".png"] = pngFile(e.t, 4*n, 4, color.RGBA{R: 255, A: 255})
 	sc := e.srv.NewScope(name)
-	ah := LoadAtlas(sc, name+".sheet.json")
+	ah := LoadAtlas(sc, name+".tsj")
 	e.settle(sc)
 	atlases := AtlasStoreOf(e.srv)
 	if !atlases.Ready(ah) {

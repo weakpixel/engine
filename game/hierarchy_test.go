@@ -28,7 +28,7 @@ func visual(id, x, parent string) string {
 func TestHierarchyLevelChildPlacedInFirstTick(t *testing.T) {
 	e := New(Config{NoAudio: true})
 	defer e.Close()
-	l, err := e.LoadLevelData("h.json", []byte(hierDoc(visual("kid", "0", "root"), visual("root", "100", ""))))
+	l, err := e.LoadDocument("h.json", []byte(hierDoc(visual("kid", "0", "root"), visual("root", "100", ""))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestHierarchyFollowsUnderPauseAndHold(t *testing.T) {
 	}
 	e := New(Config{NoAudio: true, Tool: tool})
 	defer e.Close()
-	l, err := e.LoadLevelData("h.json", []byte(hierDoc(visual("root", "100", ""), visual("kid", "0", "root"))))
+	l, err := e.LoadDocument("h.json", []byte(hierDoc(visual("root", "100", ""), visual("kid", "0", "root"))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestHierarchyCycleFailsDocument(t *testing.T) {
 	e := New(Config{NoAudio: true})
 	defer e.Close()
 	view := ecs.NewView1[gfx.Transform](e.World())
-	_, err := e.LoadLevelData("c.json", []byte(hierDoc(visual("a", "0", "b"), visual("b", "0", "a"), visual("ok", "0", ""))))
+	_, err := e.LoadDocument("c.json", []byte(hierDoc(visual("a", "0", "b"), visual("b", "0", "a"), visual("ok", "0", ""))))
 	if err == nil || !strings.Contains(err.Error(), "hierarchy: parent cycle") ||
 		!strings.Contains(err.Error(), `"a"`) || !strings.Contains(err.Error(), `"b"`) {
 		t.Fatalf("error = %v, want a parent cycle naming a and b", err)

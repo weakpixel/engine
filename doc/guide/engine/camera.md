@@ -11,8 +11,8 @@ e := game.New(game.Config{
 hero := ecs.NewEntity2(e.World(), gfx.Transform{}, gfx.Sprite{ /* ... */ })
 ecs.SetComp(e.World(), hero, camera.Target{})
 
-// Once the level has spawned:
-e.CameraRig().Bounds = level.Bounds() // keep the view inside the maps
+// LoadRoom does this for you when a room spawns:
+e.CameraRig().Bounds = r.Bounds() // keep the view inside the room
 e.CameraRig().Snap()                  // the hero was just placed: jump, don't sweep
 ```
 
@@ -20,7 +20,7 @@ e.CameraRig().Snap()                  // the hero was just placed: jump, don't s
 
 ## Target
 
-`camera.Target{Offset, Priority}` is a Game Object component with the key `CameraTarget`: add it to the hero in a level or prefab, or with `ecs.SetComp`. The entity also needs a `gfx.Transform`.
+`camera.Target{Offset, Priority}` is a Game Object component with the key `CameraTarget`: add it to the hero in a room or prefab, or with `ecs.SetComp`. The entity also needs a `gfx.Transform`.
 
 - The camera aims at `Transform.Pos + Offset`, for example a point above a character's feet.
 - If several entities have a `Target`, the highest `Priority` wins. Among equal priorities, the entity with the lowest `ecs.Entity` ID wins, so the choice doesn't change when entities move between archetypes.
@@ -90,9 +90,9 @@ This camera eases after the target, ignores small moves inside the dead zone, an
 
 After the motion, the camera is clamped so that the view stays inside `Rig.Bounds` (eased by [`Blend`](#blending) when it changes). The view's half size is the viewport size (`Camera.ViewportRect`, so a custom `Viewport` counts) divided by `2*Zoom`. If `Bounds` is smaller than the view on an axis, the camera is centered on `Bounds` on that axis. `Rotation` is ignored when clamping.
 
-For bounds that match the level's maps:
+For a room the engine sets the bounds when it spawns ([world camera](worlds.md#camera)). To set them yourself:
 
-- `game.Level.Bounds()` is the union of a map level's maps, in world coordinates. It is the zero `Rect` until `Level.Spawned()`, and for a GOD level.
+- `game.Room.Bounds()` is the room's rectangle in world coordinates. It is the zero `Rect` until `Room.Spawned()`.
 - `tilemap.Map.Bounds()` is one map's rectangle in map pixels ([tilemaps.md](tilemaps.md#query-api)).
 
 The clamp only changes the output, `Camera.Pos`. The Rig keeps its own unclamped follow position, and the next tick continues from that position. So the spring doesn't build up speed against an edge, and the camera leaves the edge as soon as the target moves away from it.
@@ -103,10 +103,10 @@ The clamp only changes the output, `Camera.Pos`. The Rig keeps its own unclamped
 
 ```go
 e.CameraRig().Mode = camera.FollowStatic
-e.CameraRig().Bounds = level.Bounds() // the camera sits at the center of the bounds
+e.CameraRig().Bounds = r.Bounds() // the camera sits at the center of the bounds
 ```
 
-- The camera sits at the center of `Rig.Bounds`. For a room of a [native world](worlds.md#camera) the bounds are the room's rectangle, so the camera sits at the room's center.
+- The camera sits at the center of `Rig.Bounds`. For a room of a [world](worlds.md#camera) that is the room's center.
 - It ignores the `Target`, and moves the camera with or without one. This is the one mode in which the rig moves the camera when there is no `Target`.
 - With zero `Bounds` the camera stays where it is.
 - The view is still clamped to the bounds, and the [shake](#shake) still applies.
@@ -170,10 +170,10 @@ A [world file](worlds.md#camera) sets all of these per world and per room, and t
 
 This section is about jumping to the goal. Rounding the drawn view to whole pixels for pixel art is `render.Camera.PixelSnap` ([rendering.md](rendering.md#pixel-perfect-pixel-art)); it works with every follow mode.
 
-A snap moves the camera straight to the goal. It clears the camera's previous view (`Camera.Jump`), so the rendered frame doesn't sweep across the level, and it resets the stages: the window moves to the goal, and the spring velocity and look offset become zero. It also makes the eased bounds and zoom jump ([`Blend`](#blending)). A snap happens:
+A snap moves the camera straight to the goal. It clears the camera's previous view (`Camera.Jump`), so the rendered frame doesn't sweep across the room, and it resets the stages: the window moves to the goal, and the spring velocity and look offset become zero. It also makes the eased bounds and zoom jump ([`Blend`](#blending)). A snap happens:
 
-- on the next tick after `Rig.Snap()`. Call it after a teleport or a level load.
-- on the first tick with a target after a tick without one, for example the first tick of the game, or a level reload that spawns the target again.
+- on the next tick after `Rig.Snap()`. Call it after a teleport or a room load.
+- on the first tick with a target after a tick without one, for example the first tick of the game, or a room reload that spawns the target again.
 - when the goal is further than `TeleportDistance` from the follow position.
 
 ## Shake
@@ -202,7 +202,7 @@ Configure it in `Rig.Shake`. A zero field uses the default in this table.
 
 How the shake fits the rest of the camera:
 
-- **Bounds.** By default the shake is added after the bounds clamp, so it stays visible at a level edge and the view can leave `Bounds` by up to `MaxOffset`. With `InBounds` the shaken view is clamped: it never shows outside the level, but the shake flattens against an edge.
+- **Bounds.** By default the shake is added after the bounds clamp, so it stays visible at a room edge and the view can leave `Bounds` by up to `MaxOffset`. With `InBounds` the shaken view is clamped: it never shows outside the room, but the shake flattens against an edge.
 - **The follow position is never shaken.** The Rig's stages and motions continue from the unshaken position, so a shake doesn't disturb the spring, the dead zone or the look-ahead. A snap keeps a running shake.
 - **Rotation.** With a non-zero `MaxAngle` the shake changes `Camera.Rotation` by the difference to the last tick's angle, so a rotation the game set stays. `Camera.PixelSnap` is ignored while the view is rotated, so pixel art looks best without rotation.
 - **Without a target** the system moves `Camera.Pos` only by the change of the shake offset. A camera the game moves itself shakes too, and ends where it started.

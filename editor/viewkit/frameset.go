@@ -23,7 +23,7 @@ var (
 // highlighted, and a group with the label mode and a collection to pick a
 // frame from. Its control ids are Prefix + ".labels" and Prefix + ".frame".
 type Frames struct {
-	// Prefix starts the ids of the controls ("atlas", "sheet").
+	// Prefix starts the ids of the controls ("atlas").
 	Prefix string
 	// List is the frames in file order.
 	List []Frame

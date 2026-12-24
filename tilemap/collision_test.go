@@ -15,13 +15,13 @@ import (
 
 // collisionFiles is a 16x16 tileset whose tiles have collision shapes:
 //
-//	gid 1: full rect            gid 2: right half (8,0 8x16)
-//	gid 3: top half (0,0 16x8)  gid 4: 16x32 rect from y=-16 (its cell and the one above)
+//	tile 0: full rect            tile 1: right half (8,0 8x16)
+//	tile 2: top half (0,0 16x8)  tile 3: 16x32 rect from y=-16 (its cell and the one above)
 //
-// plus the map mapJSON.
-func collisionFiles(t *testing.T, mapJSON string) fstest.MapFS {
+// plus the world.
+func collisionFiles(t *testing.T, world string) fstest.MapFS {
 	return fstest.MapFS{
-		"m.tmj": textFile(mapJSON),
+		mWorld: textFile(world),
 		"c.tsj": textFile(`{"name":"c","image":"c.png","tilewidth":16,"tileheight":16,"columns":2,"tilecount":4,"tiles":[
 			{"id":0,"objectgroup":{"objects":[{"id":1,"x":0,"y":0,"width":16,"height":16}]}},
 			{"id":1,"objectgroup":{"objects":[{"id":1,"x":8,"y":0,"width":8,"height":16}]}},
@@ -34,7 +34,7 @@ func collisionFiles(t *testing.T, mapJSON string) fstest.MapFS {
 func loadTestMap(t *testing.T, files fstest.MapFS) *Map {
 	t.Helper()
 	srv := newServer(t, files)
-	h, err := LoadMapSync(srv.Global(), "m.tmj")
+	h, err := LoadMapSync(srv.Global(), mRoom)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,12 +57,10 @@ func TestCollisionGrid(t *testing.T) {
 	// Layer "a": full, right half, the tall tile, and the tall tile flipped
 	// vertically (so it reaches down instead of up). Layer "b" is shifted by
 	// 8 px and holds one full tile, which straddles two cells.
-	m := loadTestMap(t, collisionFiles(t, `{"orientation":"orthogonal","width":5,"height":3,"tilewidth":16,"tileheight":16,
-		"tilesets":[{"firstgid":1,"source":"c.tsj"}],
-		"layers":[
-			{"type":"tilelayer","name":"a","width":5,"height":3,"data":[0,0,0,0,0, 1,2,4,1073741828,0, 0,0,0,0,0]},
-			{"type":"tilelayer","name":"b","width":5,"height":3,"offsetx":8,"visible":false,"data":[0,0,0,0,0, 0,0,0,0,0, 1,0,0,0,0]},
-			{"type":"objectgroup","name":"o","objects":[]}]}`))
+	m := loadTestMap(t, collisionFiles(t, oneRoom(5, 3, 16, []string{"c.tsj"},
+		tilesLayer("a", "c", "")+","+tilesLayer("b", "c", `,"offset":{"x":8,"y":0},"visible":false`),
+		roomTiles("a", 5, 3, `null,null,null,null,null, 0,1,3,{"id":3,"flip":["vertical"]},null, null,null,null,null,null`)+","+
+			roomTiles("b", 5, 3, "null,null,null,null,null, null,null,null,null,null, 0,null,null,null,null"))))
 
 	g := NewCollisionGrid(m)
 	if g.Origin != (image.Point{}) || g.W != 5 || g.H != 3 || g.CellSize != (gfx.Vec2{X: 16, Y: 16}) {
@@ -135,9 +133,8 @@ func TestCollisionGrid(t *testing.T) {
 }
 
 func TestCollisionGridWorldOrigin(t *testing.T) {
-	m := loadTestMap(t, collisionFiles(t, `{"orientation":"orthogonal","width":3,"height":2,"tilewidth":16,"tileheight":16,
-		"tilesets":[{"firstgid":1,"source":"c.tsj"}],
-		"layers":[{"type":"tilelayer","name":"a","width":3,"height":2,"data":[0,0,0, 1,0,0]}]}`))
+	m := loadTestMap(t, collisionFiles(t, oneRoom(3, 2, 16, []string{"c.tsj"},
+		tilesLayer("a", "c", ""), roomTiles("a", 3, 2, "null,null,null, 0,null,null"))))
 	for _, off := range []gfx.Vec2{{X: -320, Y: 64}, {X: 100.5, Y: -48}} {
 		g := NewCollisionGridAt(off, m)
 		if g.WorldOrigin() != off {
@@ -168,12 +165,11 @@ func TestCollisionGridWorldOrigin(t *testing.T) {
 	}
 }
 
-func TestCollisionGridInfinite(t *testing.T) {
-	m := loadTestMap(t, collisionFiles(t, `{"orientation":"orthogonal","infinite":true,"width":2,"height":2,"tilewidth":16,"tileheight":16,
-		"tilesets":[{"firstgid":1,"source":"c.tsj"}],
-		"layers":[
-			{"type":"tilelayer","name":"a","startx":-2,"starty":-2,"width":2,"height":2,"chunks":[{"x":-2,"y":-2,"width":2,"height":2,"data":[1,0,0,3]}]},
-			{"type":"tilelayer","name":"b","startx":0,"starty":0,"width":2,"height":2,"chunks":[{"x":0,"y":0,"width":2,"height":2,"data":[0,0,0,1]}]}]}`))
+// Layers whose grids differ, one of them left of and above the room.
+func TestCollisionGridUnion(t *testing.T) {
+	m := loadTestMap(t, collisionFiles(t, oneRoom(2, 2, 16, []string{"c.tsj"},
+		tilesLayer("a", "c", "")+","+tilesLayer("b", "c", ""),
+		`"a":{"cellOrigin":{"x":-2,"y":-2},"width":2,"height":2,"tiles":[0,null,null,2]},`+roomTiles("b", 2, 2, "null,null,null,0"))))
 	g := NewCollisionGrid(m)
 	if g.Origin != image.Pt(-2, -2) || g.W != 4 || g.H != 4 {
 		t.Fatalf("grid %v %dx%d", g.Origin, g.W, g.H)
@@ -196,7 +192,7 @@ func TestCollisionGridInfinite(t *testing.T) {
 // that must not spill into the cell above.
 func TestCollisionGridTiledNoise(t *testing.T) {
 	srv := newServer(t, testassets.Lib())
-	h, err := LoadMapSync(srv.Global(), "world-1/level-2.tmj")
+	h, err := LoadMapSync(srv.Global(), testassets.World+"#level-2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,11 +214,7 @@ func TestCollisionGridTiledNoise(t *testing.T) {
 }
 
 func TestCollisionGridPanics(t *testing.T) {
-	m := loadTestMap(t, collisionFiles(t, `{"orientation":"orthogonal","width":1,"height":1,"tilewidth":16,"tileheight":16,
-		"tilesets":[{"firstgid":1,"source":"c.tsj"}],
-		"layers":[{"type":"tilelayer","name":"a","width":1,"height":1,"data":[1]},{"type":"objectgroup","name":"o","objects":[]}]}`))
-	// Object layers are not in a Map; an image layer is the drawable
-	// non-tile kind.
+	m := loadTestMap(t, collisionFiles(t, oneRoom(1, 1, 16, []string{"c.tsj"}, tilesLayer("a", "c", ""), roomTiles("a", 1, 1, "0"))))
 	a, _ := m.LayerByName("a")
 	a.Kind = Image
 	mustPanicWith(t, "tilemap: NewCollisionGrid: layer a is not a tile layer (image)", func() { NewCollisionGrid(m, a) })
@@ -304,9 +296,7 @@ func TestShapeBounds(t *testing.T) {
 }
 
 func TestCollisionGridAllocs(t *testing.T) {
-	m := loadTestMap(t, collisionFiles(t, `{"orientation":"orthogonal","width":2,"height":2,"tilewidth":16,"tileheight":16,
-		"tilesets":[{"firstgid":1,"source":"c.tsj"}],
-		"layers":[{"type":"tilelayer","name":"a","width":2,"height":2,"data":[1,2,3,0]}]}`))
+	m := loadTestMap(t, collisionFiles(t, oneRoom(2, 2, 16, []string{"c.tsj"}, tilesLayer("a", "c", ""), roomTiles("a", 2, 2, "0,1,2,null"))))
 	g := NewCollisionGrid(m)
 	var n int
 	allocs := testing.AllocsPerRun(100, func() {

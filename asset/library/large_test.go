@@ -109,24 +109,24 @@ const (
 	largeAtlases = 100
 )
 
-// largeLibrary is a library with a small global/ (a script library, a level,
-// an atlas), a level package forest/ that uses one texture of big/, and big/
+// largeLibrary is a library with a small global/ (a script library, a sheet,
+// an atlas), a package forest/ that uses one texture of big/, and big/
 // itself: largePNGs textures over largeFolders folders, largeAtlases tileset
 // XMLs and an .assetignore. File data is tiny; only the number of files
 // matters.
 func largeLibrary() fstest.MapFS {
 	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
 	m := fstest.MapFS{
-		"global/lib/ai/ai.gs":        f("fn think() {}\n"),
-		"global/ui/panel.sheet.json": f(`{"image": "panel.png", "frameWidth": 8, "frameHeight": 8}`),
-		"global/ui/panel.png":        f("png"),
-		"forest/cave.level.json":     f(`{"objects": [{"components": {"Sprite": {"Sprite": "big/f0/t0.png"}}}]}`),
-		"big/.assetignore":           f("*.psd\n"),
-		"big/f0/source.psd":          f("psd"),
-		"big/f0/notes.txt":           f("not a texture"),
-		"big/readme.json":            f(`{"note": "big"}`),
-		"_sources/big.zip":           f("zip"),
-		"library.json":               f(`{}`),
+		"global/lib/ai/ai.gs":    f("fn think() {}\n"),
+		"global/ui/panel.tsj":    f(`{"image": "panel.png", "frameWidth": 8, "frameHeight": 8}`),
+		"global/ui/panel.png":    f("png"),
+		"forest/cave.world.json": f(`{"objects": [{"components": {"Sprite": {"Sprite": "big/f0/t0.png"}}}]}`),
+		"big/.assetignore":       f("*.psd\n"),
+		"big/f0/source.psd":      f("psd"),
+		"big/f0/notes.txt":       f("not a texture"),
+		"big/readme.json":        f(`{"note": "big"}`),
+		"_sources/big.zip":       f("zip"),
+		"library.json":           f(`{}`),
 	}
 	for i := range largePNGs {
 		folder := i % largeFolders

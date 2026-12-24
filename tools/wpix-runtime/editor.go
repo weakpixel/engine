@@ -17,7 +17,7 @@ import (
 // hostGame loads the script text of the game named name (its positions use
 // the name) and describes the game to the level editor host: the engine
 // config from the description, and Setup (the script systems, behaviors and
-// scenes) without Start, because the editor opens the level itself. assets
+// scenes) without Start, because the editor opens the world itself. assets
 // returns the game's own asset files (nil for none: a browser page serves
 // them). tune, when not nil, changes the engine config (tests). Native and
 // browser mains share it.
@@ -28,7 +28,7 @@ func hostGame(name string, src []byte, assets func() (fs.FS, error), tune func(g
 	}
 	return host.Game{
 		FS:    assets,
-		Level: g.FirstLevel(),
+		World: g.FirstRoomPath(),
 		Config: func(fsys fs.FS) (game.Config, error) {
 			var cfg game.Config
 			if tune != nil {
@@ -87,8 +87,7 @@ func failedPage(p host.Page, err error) (host.Game, host.Page) {
 	}
 	p.Path = ""
 	return host.Game{
-		NoBackdrop: true,
-		Config:     func(fs.FS) (game.Config, error) { return game.Config{}, nil },
+		Config: func(fs.FS) (game.Config, error) { return game.Config{}, nil },
 	}, p
 }
 

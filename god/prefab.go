@@ -435,7 +435,7 @@ func (p *Prefab) Component(key string) (json.RawMessage, bool) {
 }
 
 // DocumentName returns the optional top-level "name" of a GOD document (a
-// level or a prefab file), a human-readable label for editors, or "" when
+// world or a prefab file), a human-readable label for editors, or "" when
 // there is none. Like [PrefabKeys] it reads only the JSON shape: invalid JSON
 // and a name that is not a string also give "" ([Deserialize] reports real
 // errors). [Deserialize] and [ParsePrefab] accept the key; names are not
@@ -455,7 +455,7 @@ func DocumentName(data []byte) string {
 }
 
 // PrefabKeys returns the distinct "prefab" keys of the objects of a GOD
-// document (a level or a prefab file), in document order. Loaders use it to
+// document (a world or a prefab file), in document order. Loaders use it to
 // load a document's prefabs before deserializing it. Only the JSON shape is
 // read; nothing is validated.
 func PrefabKeys(data []byte) ([]string, error) {

@@ -4,12 +4,11 @@
 // shell:
 //
 //	wpix-editor <file>                            open the file in the tool of its kind
-//	wpix-editor --image <texture> <new>.sheet.json  start a new sheet
-//	wpix-editor --sheet <export> <new>.anim.json    start a new animation definition
+//	wpix-editor --sheet <export> <new>.anim.json  start a new animation definition
 //	wpix-editor help                              list the file kinds
 //
-// The file name picks the kind: a kind that can be edited (.sheet.json,
-// .anim.json, .fx.json) opens its editor, any other kind its preview; a new
+// The file name picks the kind: a kind that can be edited (.anim.json,
+// .fx.json) opens its editor, any other kind its preview; a new
 // .fx.json starts from the default effect.
 //
 // Natively it opens a window with the tool's panel drawn by debugui. Built for

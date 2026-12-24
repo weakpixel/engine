@@ -1,6 +1,6 @@
 # Game Object API
 
-This page covers the runtime API of generated Game Object views. A view is a Go struct whose fields are components. `wpix gen` generates a typed view for it on top of the [generic](https://github.com/weakpixel/ecs/blob/main/doc/api-generic.md) and [low-level](https://github.com/weakpixel/ecs/blob/main/doc/api-low-level.md) APIs of the [ECS](https://github.com/weakpixel/ecs). Views are not a separate storage model: every object is an ordinary entity holding ordinary components. Views are code only: the GOD, levels, prefabs and editors never name them, and an object of a file is the set of components it holds ([game-object-definition.md](game-object-definition.md#objects)).
+This page covers the runtime API of generated Game Object views. A view is a Go struct whose fields are components. `wpix gen` generates a typed view for it on top of the [generic](https://github.com/weakpixel/ecs/blob/main/doc/api-generic.md) and [low-level](https://github.com/weakpixel/ecs/blob/main/doc/api-low-level.md) APIs of the [ECS](https://github.com/weakpixel/ecs). Views are not a separate storage model: every object is an ordinary entity holding ordinary components. Views are code only: the GOD, worlds, prefabs and editors never name them, and an object of a file is the set of components it holds ([game-object-definition.md](game-object-definition.md#objects)).
 
 For the JSON schema and (de)serialization see [game-object-definition.md](game-object-definition.md).
 
@@ -21,7 +21,7 @@ Markers are whole `//` comment lines.
 | `+game:runtime` | `json:"-"` field of a component struct | Runtime state: in the schema (`x-runtime`), never serialized, rejected on input. |
 | `+game:entityrefs` | named type with `MarshalJSON` or `MarshalText` | The type's JSON may hold entity references as `{"$entity": ref}` objects anywhere inside it. The schema gets `x-entity-refs`, and the codec maps each `ref` like an entity field: an object id in a document, the encoded `ecs.Entity` in the type's own JSON. |
 | `+game:enum` | named integer type | The type's exported constants are its only values: the schema lists them as `x-enum` (value, name, doc), `Validate` rejects other values and the editor shows a dropdown. The JSON value stays the integer. See [Enums](game-object-definition.md#enums). |
-| `+game:default=v`, `+game:default:path=v,...` | field of a component struct (or of a struct nested in one) | The value of the field when a level or prefab leaves it out (else the Go zero value); files and editors leave out values equal to it. `v` is a Go constant expression of the field's type: `+game:default=1.5`, `+game:default=BlendAdditive`, `+game:default=gfx.White`, a slice as a list `+game:default={1, 2, 3}`. Struct leaves and map keys are set by dotted path: `+game:default:X=1,Y=1`, `+game:default:walk=2,run=4`; the marker may repeat. Applies to JSON only: `w.Add` of a zero Go value is unchanged. See [Defaults](game-object-definition.md#defaults). |
+| `+game:default=v`, `+game:default:path=v,...` | field of a component struct (or of a struct nested in one) | The value of the field when a room or prefab leaves it out (else the Go zero value); files and editors leave out values equal to it. `v` is a Go constant expression of the field's type: `+game:default=1.5`, `+game:default=BlendAdditive`, `+game:default=gfx.White`, a slice as a list `+game:default={1, 2, 3}`. Struct leaves and map keys are set by dotted path: `+game:default:X=1,Y=1`, `+game:default:walk=2,run=4`; the marker may repeat. Applies to JSON only: `w.Add` of a zero Go value is unchanged. See [Defaults](game-object-definition.md#defaults). |
 | `+game:editor:name="..",min=..,max=..,step=..,unit=..,order=..,color=true,hidden=true,showIf=..` | field of a component struct (or of a struct nested in one) | Hints for how an editor shows the field; every argument is optional. They land in the schema as `x-editor` and change nothing about decoding or validation. See [Editor hints](game-object-definition.md#editor-hints). |
 | `+game:component:internal=true` | struct type | Run-time state users never author; editors hide it. See [Features](features.md#internal-components). |
 | `+game:feature:label="..",category=..,oneOf=..` | struct type | An editor feature: its `+game:component` fields and embedded features. See [Features](features.md#declaring-a-feature). |
@@ -149,7 +149,7 @@ for e, hero := range heroes.Each() {
 
 ## Links between objects
 
-A component field of type `ecs.Entity` is a link to another object. It is a plain field in Go (an `ecs.Entity` handle, valid while that entity lives); in a level file it is the other object's `"id"`, so links survive save and load. No marker is needed. See [Entity references](game-object-definition.md#entity-references).
+A component field of type `ecs.Entity` is a link to another object. It is a plain field in Go (an `ecs.Entity` handle, valid while that entity lives); in a room file it is the other object's `"id"`, so links survive save and load. No marker is needed. See [Entity references](game-object-definition.md#entity-references).
 
 ## Embedding
 

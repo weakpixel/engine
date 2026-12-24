@@ -167,11 +167,11 @@ func TestDrawSpriteShaderAtlasFrame(t *testing.T) {
 	files := fstest.MapFS{
 		"fx/flash.kage": textFile(kageFlash),
 		"rb.png":        {Data: buf.Bytes()},
-		"rb.sheet.json": textFile(`{"image":"rb.png","frameW":4,"frameH":4}`),
+		"rb.tsj":        textFile(`{"image":"rb.png","tilewidth":4,"tileheight":4,"columns":2,"tilecount":2}`),
 	}
 	e := newAssetEnv(t, files, 0)
 	sc := e.srv.NewScope("s")
-	blue := LoadSprite(sc, "rb.sheet.json#1")
+	blue := LoadSprite(sc, "rb.tsj#1")
 	flash := LoadShader(sc, "fx/flash.kage")
 	e.settle(sc)
 	r := NewRenderer(StoresOf(e.srv))

@@ -1,8 +1,6 @@
 # Rooms and transitions
 
-Package `room` moves the game between rooms. A room is a library level named by its base key (`"cave-1/cave-1"`, loaded with `LoadLevelBase`, see [asset-library.md](asset-library.md#engine)). You place exits and spawn points in the level editor; when the hero walks into an exit, the director covers the screen with a transition, swaps the rooms, puts the hero on the spawn point and uncovers the screen. Code can do the same with `GoTo`.
-
-A room can also be a room of a native world (`forest.world.json`, loaded with `LoadRoom`, see [worlds.md](worlds.md)); then exits name rooms by id ([Rooms of native worlds](#rooms-of-native-worlds)).
+Package `room` moves the game between the rooms of its [worlds](worlds.md). You place exits and spawn points in the world editor; when the hero walks into an exit, the director covers the screen with a transition, swaps the rooms, puts the hero on the spawn point and uncovers the screen. Code can do the same with `GoTo`.
 
 Rooms are opt-in: `game` never imports `room`, and a game that does not call `room.Install` pays nothing.
 
@@ -10,7 +8,7 @@ Rooms are opt-in: `game` never imports `room`, and a game that does not call `ro
 - [Exits, spawns and travelers](#exits-spawns-and-travelers)
 - [Going to a room from code](#going-to-a-room-from-code)
 - [What happens in a transition](#what-happens-in-a-transition)
-- [Rooms of native worlds](#rooms-of-native-worlds)
+- [Several worlds](#several-worlds)
 - [Custom transitions](#custom-transitions)
 - [Config](#config)
 - [Not covered](#not-covered)
@@ -31,7 +29,7 @@ rooms := room.Install(e, room.Config{
 		log.Printf("entered %s at %q", ev.To, ev.Spawn)
 	},
 })
-rooms.Start("world-1/world-1", "start") // load the level world-1/world-1, no visual transition
+rooms.Start("forest/forest.world.json", "", "start") // the default room, at the spawn "start", no visual transition
 ```
 
 The hero is a traveler:
@@ -40,28 +38,22 @@ The hero is a traveler:
 hero := ecs.NewEntity2(e.World(), gfx.Transform{}, room.Traveler{})
 ```
 
-A game that loads its first room itself (a base level plus an extra GOD level, say) hands the levels to the director instead of calling `Start`. Leaving the room then unloads all of them:
-
-```go
-rooms.SetCurrent("world-1/world-1", worldLevel, objectsLevel)
-```
-
 ## Exits, spawns and travelers
 
 | Component | Fields | Meaning |
 | --- | --- | --- |
-| `RoomExit` | `Target`, `World`, `Spawn`, `Size`, `Trigger`, `Action`, `Transition` | An area that sends the travelers to the room `Target` (a base key, or a room id inside a [native world](#rooms-of-native-worlds); `""` is the current room), onto the spawn `Spawn`. `World` names another native world (`""`: the current one) |
+| `RoomExit` | `Target`, `World`, `Spawn`, `Size`, `Trigger`, `Action`, `Transition` | An area that sends the travelers to the room `Target` (a room id; `""` is the current room), onto the spawn `Spawn`. `World` names [another world](#several-worlds) (`""`: the current one) |
 | `SpawnPoint` | `Name` | An arrival point at the entity's `Transform.Pos` |
 | `RoomTraveler` | none | Triggers exits, is moved to the spawn and survives the swap, with everything attached below it (`Parent`, such as the parts of its prefab) and the assets its components use. The hero is one |
 
-An exit is an object with a `Transform` and a `RoomExit`, a spawn point one with a `Transform` and a `SpawnPoint` (the Room exit and Spawn point presets). In a level document:
+An exit is an object with a `Transform` and a `RoomExit`, a spawn point one with a `Transform` and a `SpawnPoint` (the Room exit and Spawn point presets). In a room of the world file:
 
 ```json
-{ "id": "cave-door", "components": {
+{ "id": "cave-door", "layer": "actors", "components": {
     "Transform": { "Pos": { "X": 560, "Y": 292 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
-    "RoomExit": { "Target": "cave-1/cave-1", "Spawn": "cave-entry", "Size": { "X": 16, "Y": 16 },
+    "RoomExit": { "Target": "cave-1", "Spawn": "cave-entry", "Size": { "X": 16, "Y": 16 },
                    "Trigger": 0, "Action": "", "Transition": "iris" } } },
-{ "id": "from-cave", "components": {
+{ "id": "from-cave", "layer": "actors", "components": {
     "Transform": { "Pos": { "X": 568, "Y": 330 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
     "SpawnPoint": { "Name": "from-cave" } } }
 ```
@@ -72,22 +64,8 @@ Like any object, an exit can carry more components: a `Sprite` for a visible doo
 - **`Trigger` 0 (`room.OnEnter`)** fires when a traveler walks in: it is inside this tick and was outside before (`PrevPose().Pos`, the position at the start of the tick; a traveler created inside an exit has none, so it has not walked in). A traveler that arrives on a spawn inside an exit does not leave again at once; it has to walk out and back in.
 - **`Trigger` 1 (`room.OnAction`)** fires when a traveler inside the area presses the input action named `Action` (a door that needs a button). The press is read from the traveler's `gfx.PlayerSlot` player, or player 0. An action the game did not declare goes to `OnError` once.
 - **`Transition`** names a registered transition; `""` uses the default (`"fade"` unless `Config.Default` says otherwise). An unknown name uses the default and goes to `OnError` once.
-- **Spawn lookup:** first a `SpawnPoint` with that name, then a Tiled object with that name in the room's maps, so a Tiled point such as `player` works too. A name that is found nowhere goes to `OnError` and leaves the travelers where they were.
+- **Spawn lookup:** the `SpawnPoint` with that name. An unknown name goes to `OnError` and leaves the travelers where they were. An empty name leaves them there without an error, for a room without a hero such as a menu.
 - **Debug shapes:** the director gives every exit a `gfx.DebugShape` rectangle of its size and every spawn a small circle, so the debug overlay (`Engine.SetDebug`) shows them and the level editor can pick them. The shapes are runtime-only and never saved.
-
-Exits and spawns are Game Objects in the level, not Tiled objects, because the editor validates and places them like everything else ([where to place objects](tiled.md#where-to-place-objects)). Exits drawn in Tiled still work with a few lines of game code:
-
-```go
-for l, o := range m.Tiled.ObjectsOfClass("exit") {
-	min := tilemap.ObjectPos(l, o, lm.Pos)
-	area := gfx.Rect{Min: min, Max: min.Add(gfx.Vec2{X: float32(o.Width), Y: float32(o.Height)})}
-	if area.Contains(hero.Pos) && !area.Contains(hero.PrevPose().Pos) && !rooms.Busy() {
-		target, _ := o.Props.String("target")
-		spawn, _ := o.Props.String("spawn")
-		rooms.GoTo(target, spawn)
-	}
-}
-```
 
 ## Going to a room from code
 
@@ -97,38 +75,36 @@ rooms.GoTo("boss", "arena", room.With("iris"), room.Seconds(0.6, 0.4)) // cover 
 rooms.GoTo("", "checkpoint-2")                                        // same room: a teleport behind a fade
 ```
 
-`GoTo` returns false and does nothing while a transition runs (`rooms.Busy()`). `rooms.Room()` is the current room's id, `rooms.Current()` its levels and `rooms.Phase()` the running phase. `rooms.EnteredTick()` is the tick (`Engine.Tick()`) of the last swap, for code that polls instead of reading the `Entered` event. `Install` also sets the director as a World resource, so code that has only the World finds it with `ecs.GetResource[room.Rooms]` (scripts do). Problems found later (an unknown room, a room that fails to load, an unknown spawn) go to `Config.OnError` and leave the old room in place.
+`GoTo` returns false and does nothing while a transition runs (`rooms.Busy()`). `rooms.Room()` is the current room's id, `rooms.Current()` the loaded `*game.Room` and `rooms.Phase()` the running phase. `rooms.EnteredTick()` is the tick (`Engine.Tick()`) of the last swap, for code that polls instead of reading the `Entered` event. `Install` also sets the director as a World resource, so code that has only the World finds it with `ecs.GetResource[room.Rooms]` (scripts do). Problems found later (an unknown room, a room that fails to load, an unknown spawn) go to `Config.OnError` and leave the old room in place.
 
 ## What happens in a transition
 
 | Phase | Progress | What the director does |
 | --- | --- | --- |
 | `Out` | 0 to 1 over the out time | Holds `StageSimulate` (`Engine.Hold`), so the hero cannot walk on |
-| `Wait` | 1 | Loads the target level. Once it has spawned and its assets are done: calls `OnLeave`, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room's levels, unloads those levels, sets `CameraRig().Bounds` to the new room's maps (for a world room the engine applied the room's [camera settings](worlds.md#camera) and bounds when it spawned), calls `OnEnter`, sends the `Entered` event, and waits for every level of the new room to spawn (also the ones `OnEnter` added with `SetCurrent`). Then it places the travelers on the spawn (`Transform.Teleport`), widens the bounds to levels `OnEnter` added (unless `OnEnter` set its own bounds, which stay) and snaps the camera |
+| `Wait` | 1 | Loads the target room. Once it has spawned and its assets are done: calls `OnLeave`, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room, unloads it, calls `OnEnter` and sends the `Entered` event. The engine applied the new room's [camera settings](worlds.md#camera) and bounds when it spawned. Then the director places the travelers on the spawn (`Transform.Teleport`) and snaps the camera |
 | `In` | 1 to 0 over the in time | Releases the hold at the end |
 
-- Loading starts only once the screen is covered, because the new room's map spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`.
+- Loading starts only once the screen is covered, because the new room spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`.
 - Times are simulation time. The defaults are 0.25 s each way (`room.DefaultOut`, `room.DefaultIn`); `Start` uses the `"cut"` transition and no time.
 - The input, camera and post stages keep running during a transition, so tweens advance and transitions can use them. `Config.KeepSimulating` keeps `StageSimulate` running too. The hold is engine-wide, so it holds the simulate systems of every scene, also of a menu pushed during the fade ([what runs when](engine.md#what-runs-when)).
 - A scene that covers the director's scene (a pause menu with the default options) stops the director with it: the transition waits until the scene is popped.
 - The director runs in `StagePost`. It does nothing but give exits and spawns their debug shapes while a `game.Tool` (the level editor) pauses the game. Transitions run on real time (`gfx.Time.Unscaled`), so the game's [time scale](engine.md#time) does not stretch them.
 
-## Rooms of native worlds
+## Several worlds
 
-In a [native world](worlds.md) a room is a room id of the world, not a base key:
+`GoTo` and an exit's `Target` name a room of the current world. To go to another world, name it too:
 
 ```go
-rooms.StartWorld("forest.world.json", "", "start")                // the world's default room, no transition
-rooms.GoTo("loft", "from-start")                                   // a room of the current world
-rooms.GoTo("hall", "entry", room.InWorld("caves.world.json"))      // a room of another world
-rooms.GoTo("", "entry", room.InWorld("caves.world.json"))          // its default room
+rooms.GoTo("hall", "entry", room.InWorld("caves/caves.world.json")) // a room of another world
+rooms.GoTo("", "entry", room.InWorld("caves/caves.world.json"))     // its default room
 ```
 
-- **Which kind of id.** `GoTo` reads `id` as a room of the current world while the current room is a world room, as a room of the world `InWorld` names, and as a base key otherwise. An exit's `Target` follows the same rule, with `RoomExit.World` in place of `InWorld`. `""` in the current world is a teleport.
-- **Loading.** The director loads the room with `LoadRoom` (`Config.Spawn(id)` gives its spawn options) and sets the camera bounds to the room's `position` plus `size`. The room's and the world's [camera blocks](worlds.md#camera) are applied by the engine when the room spawns, so they are on the rig before `OnEnter` runs. `rooms.World()` is the current world key (`""` for base-key rooms) and `Entered.World` the world entered.
+An exit does the same with `RoomExit.World`. `rooms.World()` is the current world's key and `Entered.World` the world entered.
+
 - **Layers.** The new room installs its world's [layer table](worlds.md#the-layer-table) when it spawns, while the screen is covered, so Y-sort and band effects change behind the transition. Rooms of one world share the world's tilesets and packs.
-- **Travelers across worlds.** A traveler's draw layers are numbers in the old world's bands. When the world changes, the director moves every drawn component of a traveler (and of the roots and absolute children attached to it) to the band with the same layer id in the new world, keeping the sublayer offset (`worldmap.MoveLayers`). A layer id the new world does not have goes to `OnError` and the component keeps its layer. Layers outside the world's bands (HUD) are left alone.
-- **Errors.** An unknown room or world fails the transition like an unknown base key: `room: GoTo "<world>#<room>": ...` goes to `OnError` and the old room stays.
+- **Travelers.** A traveler's draw layers are numbers in the old world's bands. When the world changes, the director moves every drawn component of a traveler (and of the roots and absolute children attached to it) to the band with the same layer id in the new world, keeping the sublayer offset (`worldmap.MoveLayers`). A layer id the new world does not have goes to `OnError` and the component keeps its layer. Layers outside the world's bands (HUD) are left alone.
+- **Errors.** An unknown room or world fails the transition: `room: GoTo "<world>#<room>": ...` goes to `OnError` and the old room stays.
 
 ## Custom transitions
 
@@ -209,14 +185,14 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `Spawn` | zero `tilemap.SpawnOptions` | The spawn options of the room with that id |
-| `OnEnter` | none | Runs after each swap (also after `Start` and for a teleport), before the travelers are placed. It may add levels to the room with `SetCurrent`, and may set `CameraRig().Bounds` or any [camera setting](camera.md#settings), which the director then keeps (the world's blocks are applied before it runs). The same `room.Entered` value is sent as an event afterwards (`system.EventsOf[room.Entered]`), for systems such as music or a room name in the HUD |
-| `OnLeave` | none | Runs when `GoTo` leaves a room for another one, before the old room's levels unload; `room.Left` has `From`, `To` and the old `Levels`. Use it to save what the room should remember. Not for `Start` or a teleport inside a room |
+| `OnEnter` | none | Runs after each swap (also after `Start` and for a teleport), before the travelers are placed. It may set `CameraRig().Bounds` or any [camera setting](camera.md#settings), which the director then keeps (the world's blocks are applied before it runs). The same `room.Entered` value is sent as an event afterwards (`system.EventsOf[room.Entered]`), for systems such as music or a room name in the HUD |
+| `OnLeave` | none | Runs when `GoTo` leaves a room for another one, before the old room unloads; `room.Left` has `From`, `To` and the old `Room`. Use it to save what the room should remember. Not for `Start` or a teleport inside a room |
 | `OnError` | `log.Print` | Receives what goes wrong in a transition |
 | `Default` | `"fade"` | The transition of exits and `GoTo` calls that name none |
 | `Out`, `In` | 0.25 s | Cover and uncover times; negative means none |
 | `KeepSimulating` | false | Leaves `StageSimulate` running during transitions |
 | `Scene` | nil | A `game.Scene`, not pushed yet, that gets the director instead of the root and loads the rooms ([scenes](engine.md#scenes)): popping or replacing it unloads the current room. Its rooms load once it is pushed |
-| `NoExits` | false | Exits never fire (they keep their debug shapes); `GoTo` still works. Editor builds set it, so playing a level in the editor never unloads it |
+| `NoExits` | false | Exits never fire (they keep their debug shapes); `GoTo` still works. Editor builds set it, so playing a room in the editor never unloads it |
 
 
 ## From scripts
@@ -225,7 +201,7 @@ Scripts call the director through the `room` namespace: `room.GoTo`, `room.GoToW
 
 ## Not covered
 
-- Slide or scroll transitions where both rooms are visible at once. Maps placed side by side in one Tiled `.world` already scroll with the camera.
+- Slide or scroll transitions where both rooms are visible at once. One large room scrolls with the camera.
 - Loading the next room's assets while the screen covers.
 - Saving room state (picked-up items) between visits: rooms load fresh. `OnLeave` is the place to save it yourself.
 - An editor gizmo for exit areas beyond the debug shape, and pickers for `Target` and `Spawn`.

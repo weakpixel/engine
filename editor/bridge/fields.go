@@ -20,8 +20,8 @@ func (b *Bridge) create(m inbound) {
 		b.createInstance(m.Prefab, b.Engine().Camera().Pos)
 		return
 	}
-	if b.Level() == nil {
-		b.sendError(fmt.Errorf("create %s: no level is open", m.Preset))
+	if b.Document() == nil {
+		b.sendError(fmt.Errorf("create %s: no document is open", m.Preset))
 		return
 	}
 	at := b.Engine().Camera().Pos
@@ -82,8 +82,8 @@ func (b *Bridge) assetField(m inbound) {
 }
 
 func (b *Bridge) fieldKey(m inbound) (string, error) {
-	if b.Level() == nil {
-		return "", fmt.Errorf("no level is open")
+	if b.Document() == nil {
+		return "", fmt.Errorf("no document is open")
 	}
 	field, err := b.fieldSchema(m.ID, m.Field)
 	if err != nil {
@@ -111,7 +111,7 @@ func (b *Bridge) fieldSchema(id string, path []string) (*god.TypeSchema, error) 
 	if len(path) == 0 {
 		return nil, fmt.Errorf("no field")
 	}
-	for _, o := range b.Level().Objects() {
+	for _, o := range b.Document().Objects() {
 		if o.ID != id {
 			continue
 		}

@@ -11,29 +11,29 @@ import (
 func TestReadDocument(t *testing.T) {
 	s := newServer(t, fixture)
 
-	t.Run("valid level", func(t *testing.T) {
-		out := mustCall(t, s, "read_document", `{"path":"a/a.level.json"}`)
-		data, _ := os.ReadFile(filepath.Join(fixture, "assets/a/a.level.json"))
-		if out["text"] != string(data) || out["sha"] != sha(data) || out["name"] != "Level A" || out["kind"] != "level" {
+	t.Run("valid world", func(t *testing.T) {
+		out := mustCall(t, s, "read_document", `{"path":"a/a.world.json"}`)
+		data, _ := os.ReadFile(filepath.Join(fixture, "assets/a/a.world.json"))
+		if out["text"] != string(data) || out["sha"] != sha(data) || out["name"] != "World A" || out["kind"] != "world" {
 			t.Errorf("text, sha, name or kind wrong: %v", out)
 		}
 		if out["valid"] != true {
 			t.Errorf("problems = %v", out["problems"])
 		}
-		got, _ := json.Marshal(out["objects"])
-		want := `[{"components":["Transform","demo.Health"],"id":"left","index":0,"prefab":"global/prefabs/metal-crate.prefab.json"},` +
-			`{"components":["Transform"],"id":"bare","index":1,"prefab":"global/prefabs/crate.prefab.json"},{"components":["Transform"],"index":2}]`
+		got, _ := json.Marshal(out["rooms"])
+		want := `[{"id":"start","objects":[{"components":["Transform","demo.Health"],"id":"left","index":0,"prefab":"global/prefabs/metal-crate.prefab.json"},` +
+			`{"components":["Transform"],"id":"bare","index":1,"prefab":"global/prefabs/crate.prefab.json"},{"components":["Transform"],"index":2}]}]`
 		if string(got) != want {
-			t.Errorf("objects = %s", got)
+			t.Errorf("rooms = %s", got)
 		}
-		out = mustCall(t, s, "read_document", `{"path":"a/a.level.json","include_text":false}`)
+		out = mustCall(t, s, "read_document", `{"path":"a/a.world.json","include_text":false}`)
 		if _, ok := out["text"]; ok {
 			t.Error("include_text false still returns the text")
 		}
 	})
 
 	t.Run("problems", func(t *testing.T) {
-		out := mustCall(t, s, "read_document", `{"path":"a/bad.level.json"}`)
+		out := mustCall(t, s, "read_document", `{"path":"a/bad.world.json"}`)
 		problems := out["problems"].([]any)
 		var all []string
 		for _, p := range problems {
@@ -44,8 +44,6 @@ func TestReadDocument(t *testing.T) {
 			`object "x": component demo.Health: $.HP: -1 is less than the minimum 0`,
 			`$.Kind: 7 is not a value of the enum (0 Wood, 1 Metal)`,
 			`object "x": component demo.Nope is not in the GOD`,
-			`object "x": id used again (first by object #0)`,
-			`object "x": object classes were removed`,
 			`object "y": prefab "global/prefabs/missing.prefab.json" does not exist`,
 		} {
 			mustContain(t, text, want)
@@ -59,7 +57,7 @@ func TestReadDocument(t *testing.T) {
 		for _, tc := range []struct{ path, want string }{
 			{"global/dot.png", "not a document"},
 			{"../god/demo.god.json", "outside the asset root"},
-			{"levels/none.level.json", "does not exist"},
+			{"levels/none.world.json", "does not exist"},
 		} {
 			_, errText := callTool(t, s, "read_document", `{"path":"`+tc.path+`"}`)
 			mustContain(t, errText, tc.want)
@@ -78,17 +76,17 @@ func TestReadDocumentChecks(t *testing.T) {
 	write("global/prefabs/loop-a.prefab.json", `{"objects":[{"prefab":"global/prefabs/loop-b.prefab.json"}]}`)
 	write("global/prefabs/loop-b.prefab.json", `{"objects":[{"prefab":"global/prefabs/loop-a.prefab.json"}]}`)
 	write("global/prefabs/two.prefab.json", `{"objects":[{"components":{}},{"components":{}}]}`)
-	write("a/c.level.json", `{"objects":[{"id":"l","prefab":"global/prefabs/loop-a.prefab.json"},`+
+	write("a/c.prefab.json", `{"objects":[{"id":"l","prefab":"global/prefabs/loop-a.prefab.json"},`+
 		`{"id":"w","class":"Visual","prefab":"global/prefabs/crate.prefab.json"},{"id":"n"}]}`)
-	write("a/d.level.json", `{"objects":[], "extra": 1}`)
-	write("a/e.level.json", `{"objects":[]} {}`)
+	write("a/d.prefab.json", `{"objects":[], "extra": 1}`)
+	write("a/e.prefab.json", `{"objects":[]} {}`)
 	s := newServer(t, dir)
 	tests := []struct{ path, want string }{
-		{"a/c.level.json", "prefab cycle: global/prefabs/loop-a.prefab.json -> global/prefabs/loop-b.prefab.json -> global/prefabs/loop-a.prefab.json"},
-		{"a/c.level.json", `object "w": object classes were removed: delete "class" and "group" from the object`},
+		{"a/c.prefab.json", "global/prefabs/loop-a.prefab.json -> global/prefabs/loop-b.prefab.json -> global/prefabs/loop-a.prefab.json"},
+		{"a/c.prefab.json", `object "w": object classes were removed: delete "class" and "group" from the object`},
 		{"global/prefabs/two.prefab.json", "a prefab holds exactly one object, this one has 2"},
-		{"a/d.level.json", `unknown field "extra"`},
-		{"a/e.level.json", "data after the JSON document"},
+		{"a/d.prefab.json", `unknown field "extra"`},
+		{"a/e.prefab.json", "data after the JSON document"},
 	}
 	for _, tc := range tests {
 		out := mustCall(t, s, "read_document", `{"path":"`+tc.path+`"}`)
@@ -103,12 +101,12 @@ func TestReadDocumentChecks(t *testing.T) {
 func TestReadGetObject(t *testing.T) {
 	s := newServer(t, fixture)
 
-	out := mustCall(t, s, "get_object", `{"path":"a/a.level.json","id":"left"}`)
+	out := mustCall(t, s, "get_object", `{"path":"a/a.world.json#start","id":"left"}`)
 	if got, _ := json.Marshal(out["components"]); string(got) != `{"Transform":{"Pos":{"X":10,"Y":20}}}` {
 		t.Errorf("components as written = %s", got)
 	}
 
-	out = mustCall(t, s, "get_object", `{"path":"a/a.level.json","id":"left","merged":true}`)
+	out = mustCall(t, s, "get_object", `{"path":"a/a.world.json#start","id":"left","merged":true}`)
 	comps := out["components"].(map[string]any)
 	tr := comps["Transform"].(map[string]any)
 	if pos, _ := json.Marshal(tr["Pos"]); string(pos) != `{"X":10,"Y":20}` || tr["Rot"] != 0.0 {
@@ -121,7 +119,7 @@ func TestReadGetObject(t *testing.T) {
 		t.Errorf("overridden = %s", got)
 	}
 
-	out = mustCall(t, s, "get_object", `{"path":"a/a.level.json","id":"bare","merged":true}`)
+	out = mustCall(t, s, "get_object", `{"path":"a/a.world.json#start","id":"bare","merged":true}`)
 	if _, ok := out["components"].(map[string]any)["demo.Health"]; ok {
 		t.Error("a null override did not remove the component")
 	}
@@ -129,16 +127,16 @@ func TestReadGetObject(t *testing.T) {
 		t.Errorf("overridden = %s", got)
 	}
 
-	out = mustCall(t, s, "get_object", `{"path":"a/a.level.json","index":2}`)
+	out = mustCall(t, s, "get_object", `{"path":"a/a.world.json#start","index":2}`)
 	if out["id"] != "" || out["components"].(map[string]any)["Transform"] == nil {
 		t.Errorf("by index = %v", out)
 	}
 
 	for _, tc := range []struct{ args, want string }{
-		{`{"path":"a/a.level.json","id":"nope"}`, `no object with id "nope"`},
-		{`{"path":"a/a.level.json","index":9}`, "index 9 is out of range: the document has 3 objects"},
-		{`{"path":"a/a.level.json"}`, "give the object's id or index"},
-		{`{"path":"a/a.level.json","id":"left","index":0}`, "not both"},
+		{`{"path":"a/a.world.json#start","id":"nope"}`, `no object with id "nope"`},
+		{`{"path":"a/a.world.json#start","index":9}`, "index 9 is out of range: the document has 3 objects"},
+		{`{"path":"a/a.world.json#start"}`, "give the object's id or index"},
+		{`{"path":"a/a.world.json#start","id":"left","index":0}`, "not both"},
 	} {
 		_, errText := callTool(t, s, "get_object", tc.args)
 		mustContain(t, errText, tc.want)
@@ -216,11 +214,12 @@ func TestReadWorld(t *testing.T) {
 	mustContain(t, string(problems), `rooms[attic]: object \"n\": component demo.Nope is not in the GOD`)
 
 	list := mustCall(t, s, "list_documents", `{"kind":"world"}`)
-	if got, _ := json.Marshal(list["documents"]); string(got) != `[{"kind":"world","name":"W","objects":3,"path":"w/w.world.json","rooms":2}]` {
+	if got, _ := json.Marshal(list["documents"]); !strings.HasSuffix(string(got), `{"kind":"world","name":"W","objects":3,"path":"w/w.world.json","rooms":2}]`) {
 		t.Errorf("list_documents = %s", got)
 	}
-	// The read tools of one object stay levels and prefabs only; the edit
-	// tools take a room (worlds_test.go).
+	if got := mustCall(t, s, "get_object", `{"path":"w/w.world.json","room":"hall","id":"c"}`); got["path"] != "w/w.world.json#hall" || got["index"] != 0.0 {
+		t.Errorf("get_object = %v", got)
+	}
 	_, errText := callTool(t, s, "get_object", `{"path":"w/w.world.json","id":"c"}`)
-	mustContain(t, errText, "not a document")
+	mustContain(t, errText, `give "room"`)
 }

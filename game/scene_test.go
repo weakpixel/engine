@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
@@ -81,8 +80,8 @@ func TestScenePanics(t *testing.T) {
 	mustPanic(t, "game: Scope before the scene was pushed", func() { s.Scope() })
 	mustPanic(t, "game: nil system", func() { s.AddSystem(StageInput, "noop", nil) })
 	mustPanic(t, "game: invalid stage", func() { s.AddSystem(Stage(9), "noop", func(*Context) {}) })
-	if _, err := s.LoadLevel("x.json"); err == nil || !strings.Contains(err.Error(), "never pushed") {
-		t.Fatalf("LoadLevel before the push: %v", err)
+	if _, err := s.LoadRoom("m.world.json", "", tilemap.SpawnOptions{}); err == nil || !strings.Contains(err.Error(), "never pushed") {
+		t.Fatalf("LoadRoom before the push: %v", err)
 	}
 
 	mustPanic(t, "game: Pop with only the root scene", func() { e.Pop(); e.Update() })
@@ -270,23 +269,22 @@ func TestSceneStartup(t *testing.T) {
 
 func TestSceneCleanup(t *testing.T) {
 	fsys := mapFiles(t)
-	fsys["lvl.json"] = &fstest.MapFile{Data: []byte(visualDoc)}
-	e := newCameraEngine(t, Config{FS: fsys})
+	e := newCameraEngine(t, Config{FS: fsys, InlineAssets: true})
 	view := ecs.NewView1[gfx.Transform](e.World())
-	rootLevel, err := e.LoadLevelData("root.json", []byte(visualDoc))
+	rootDoc, err := e.LoadDocument("root.json", []byte(visualDoc))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	s := NewScene("s", SceneOptions{})
-	var lvl, mapLvl *Level
+	var room, other *Room
 	var owned, ownedGone ecs.Entity
 	s.OnEnter(func(*Engine, *Scene) {
 		var err error
-		if lvl, err = s.LoadLevel("lvl.json"); err != nil {
+		if room, err = s.LoadRoom("m.world.json", "m2", tilemap.SpawnOptions{}); err != nil {
 			t.Fatal(err)
 		}
-		if mapLvl, err = s.LoadMap("m.tmj", tilemap.SpawnOptions{}); err != nil {
+		if other, err = s.LoadRoom("m.world.json", "m", tilemap.SpawnOptions{}); err != nil {
 			t.Fatal(err)
 		}
 		owned = ecs.NewEntity1(e.World(), gfx.Transform{})
@@ -298,38 +296,41 @@ func TestSceneCleanup(t *testing.T) {
 		}
 	})
 	e.Push(s)
-	update(t, e, 3)
-	if count(view) != 3 || len(e.Levels()) != 3 || lvl.Scope() == nil {
-		t.Fatalf("with the scene: %d transforms, %d levels", count(view), len(e.Levels()))
+	update(t, e, 1)
+	tickUntil(t, e, func() bool { return room.Spawned() && other.Spawned() }, func() {})
+	// The document's object, the owned entity, two rooms of two layers and
+	// one room object.
+	if count(view) != 7 || len(e.Rooms()) != 3 || room.Scope() == nil {
+		t.Fatalf("with the scene: %d transforms, %d rooms", count(view), len(e.Rooms()))
 	}
 	scope := s.Scope()
 
 	e.Pop()
 	update(t, e, 1)
 	if count(view) != 1 || e.World().IsAlive(owned) {
-		t.Fatalf("after the pop: %d transforms (want the root level's 1), owned alive %v", count(view), e.World().IsAlive(owned))
+		t.Fatalf("after the pop: %d transforms (want the root room's 1), owned alive %v", count(view), e.World().IsAlive(owned))
 	}
-	if got := e.Levels(); len(got) != 1 || got[0] != rootLevel {
-		t.Fatalf("Levels = %v, want only the root's", got)
+	if got := e.Rooms(); len(got) != 1 || got[0] != rootDoc {
+		t.Fatalf("Rooms = %v, want only the root's", got)
 	}
-	if lvl.Scope() != nil || mapLvl.Scope() != nil {
-		t.Fatal("the scene's levels still hold their scopes")
+	if room.Scope() != nil || other.Scope() != nil {
+		t.Fatal("the scene's rooms still hold their scopes")
 	}
-	if s.scope != nil || s.levels != nil || s.owned != nil {
+	if s.scope != nil || s.rooms != nil || s.owned != nil {
 		t.Fatal("scene kept its ownership lists")
 	}
 
 	// Pushed again, it starts empty and OnEnter loads a fresh set.
 	e.Push(s)
 	update(t, e, 1)
-	if len(s.levels) != 2 || s.Scope() == scope {
-		t.Fatalf("repush: %d levels, same scope %v", len(s.levels), s.Scope() == scope)
+	if len(s.rooms) != 2 || s.Scope() == scope {
+		t.Fatalf("repush: %d rooms, same scope %v", len(s.rooms), s.Scope() == scope)
 	}
 
-	// A level unloaded while the scene is up (a room change) leaves its list.
-	e.UnloadLevel(lvl)
-	if len(s.levels) != 1 || s.levels[0] != mapLvl {
-		t.Fatalf("after UnloadLevel the scene holds %d levels, want only the map", len(s.levels))
+	// A room unloaded while the scene is up (a room change) leaves its list.
+	e.UnloadRoom(room)
+	if len(s.rooms) != 1 || s.rooms[0] != other {
+		t.Fatalf("after UnloadRoom the scene holds %d rooms, want only the other", len(s.rooms))
 	}
 }
 

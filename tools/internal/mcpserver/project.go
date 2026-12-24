@@ -23,7 +23,7 @@ import (
 // enginePath is the module whose godspecs folder holds the GOD files of the
 // engine's own components (gfx, collision, physics, room). A game's specs
 // folder lists only the engine components its own objects use, while its
-// levels may add any registered one.
+// documents may add any registered one.
 const enginePath = "github.com/weakpixel/engine"
 
 // isLibraryRoot reports whether dir is an asset library root: it holds a
@@ -298,7 +298,7 @@ func godStamp(inputs []string) string {
 // errNoAssetRoot is returned by the tools that need an asset root.
 var errNoAssetRoot = errors.New("the project has no asset root: set assets.root in .weakpixel.json")
 
-// AssetPath resolves key, an asset key ("forest/forest.level.json") or an
+// AssetPath resolves key, an asset key ("forest/forest.world.json") or an
 // absolute path inside the asset root, to an absolute path and the clean
 // key. It refuses paths that leave the asset root: "..", absolute paths
 // elsewhere and symbolic links that point outside it.

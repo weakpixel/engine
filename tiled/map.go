@@ -6,8 +6,12 @@ import (
 	"fmt"
 )
 
-// MapSuffix is the file name suffix of a map.
-const MapSuffix = ".tmj"
+// MapSuffix and MapXMLSuffix are the file name suffixes of a map: Tiled's
+// JSON format and its XML format (TMX).
+const (
+	MapSuffix    = ".tmj"
+	MapXMLSuffix = ".tmx"
+)
 
 // Map is a Tiled map. Only orthogonal maps decode.
 type Map struct {
@@ -37,7 +41,7 @@ type Map struct {
 type MapTileset struct {
 	// FirstGID is the GID of the tileset's local tile 0.
 	FirstGID uint32
-	// Source is the path of an external tileset (*.tsj) relative to the map
+	// Source is the path of an external tileset (*.tsj, *.tsx) relative to the map
 	// file; empty for an embedded tileset.
 	Source string
 	// Embedded is the tileset itself when it is stored in the map. Only
@@ -45,7 +49,8 @@ type MapTileset struct {
 	Embedded *Tileset
 }
 
-// rawMap is a map as the file stores it.
+// rawMap is a map as a *.tmj file stores it. A *.tmx file is converted to it
+// (see decodeTMX), so both formats share every check.
 type rawMap struct {
 	Version         rawVersion    `json:"version"`
 	Orientation     string        `json:"orientation"`
@@ -64,14 +69,31 @@ type rawMap struct {
 	Layers          []rawLayer    `json:"layers"`
 }
 
-// DecodeMap decodes a map (*.tmj). It decodes the tile data of every layer
-// and checks what the file alone can tell; whether every GID belongs to a
-// tileset needs the external tilesets and is checked by package tilemap.
+// DecodeMap decodes a map, *.tmj (JSON) or *.tmx (XML). The format is told
+// from the content, as [DecodeTileset] does, and both decode to the same Map.
+// It decodes the tile data of every layer and checks what the file alone can
+// tell; whether every GID belongs to a tileset needs the external tilesets
+// and is checked by package tilemap.
 func DecodeMap(data []byte) (*Map, error) {
+	if IsXML(data) {
+		r, err := decodeTMX(data)
+		if r == nil {
+			return nil, err
+		}
+		// err holds what the conversion found; the checks add theirs, so
+		// all are reported at once.
+		m, checkErr := decodeMap(r)
+		return m, errors.Join(err, checkErr)
+	}
 	var r rawMap
 	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, fmt.Errorf("map: invalid JSON: %w", err)
 	}
+	return decodeMap(&r)
+}
+
+// decodeMap checks and converts a map of either format.
+func decodeMap(r *rawMap) (*Map, error) {
 	m := &Map{
 		Width: r.Width, Height: r.Height, TileWidth: r.TileWidth, TileHeight: r.TileHeight,
 		Infinite: r.Infinite, RenderOrder: r.RenderOrder,
@@ -132,7 +154,7 @@ func (m *Map) decodeTilesets(raw []rawTileset) error {
 		if r.Source == "" {
 			if r.Image != "" {
 				errs = append(errs, fmt.Errorf("%s %q: %w", ctx, r.Name,
-					unsupported("embedded single-image tilesets", "export the tileset to a .tsj file")))
+					unsupported("embedded single-image tilesets", "export the tileset to a .tsj or .tsx file")))
 			} else {
 				ts, err := decodeTileset(r)
 				errs = append(errs, withContext(fmt.Sprintf("%s %q", ctx, r.Name), err))

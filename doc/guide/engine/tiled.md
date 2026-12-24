@@ -1,78 +1,45 @@
-# Loading Tiled maps
+# Tiled tilesets and map previews
 
-Author levels in [Tiled](https://www.mapeditor.org/) and load its formats as assets: maps (`*.tmj`), external tilesets (`*.tsj` JSON or `*.tsx` XML) and worlds (`*.world`).
-Maps are read in JSON only: save them as `*.tmj` (a `*.tmx` map is not read). A map or tileset that kept a generic name loads by its explicit key (`level.json`, `tiles.json` or `tiles.xml`, also with `Engine.LoadMap`), and a world may list maps named `*.json` (a `*.tmx` entry is an error). The tileset atlas loader recognizes a Tiled tileset in a plain `.json` or `.xml` by its content. Prefer the suffixes: the asset library groups files by name only.
-The loader is an adapter: it turns a Tiled map into the engine's [tile model](tilemaps.md) (`Map`, `Layer`, `Cell`, `Shape`) and keeps what only Tiled has (object layers, groups, custom properties, classes) in a separate value, `Map.Tiled`.
-Everything that draws, culls, animates or collides uses the engine model, so a map behaves the same whatever file it came from.
+The engine reads tilesets made in [Tiled](https://www.mapeditor.org/): `*.tsj` (JSON) and `*.tsx` (XML). A [world](worlds.md) paints its tile layers with them, and they hold what belongs to a single tile: collision shapes, animations, a class and custom properties.
 
-Two packages, both in the engine module:
+A game does not load Tiled maps (`*.tmx`, `*.tmj`); its levels are rooms of a world. The editor still [previews a map](#previewing-a-tiled-map). Tiled worlds (`*.world`) are not read at all.
 
 | Package | Job |
 | --- | --- |
-| `tiled` | The file model and decoding of the formats, plus the checks one file allows. Standard library only, so tools can use it without Ebiten. |
-| `tilemap` | The adapter from `tiled` to the tile model, the asset types `Tileset`, `Map`, `TiledWorld` with loaders and handles, and `SpawnTiledWorld`. |
+| `tiled` | The file model and decoding of tilesets and maps, plus the checks one file allows. Standard library only, so tools can use it without Ebiten. |
+| `tiled/tilesetedit` | Changes the custom properties of a tile in the text of a tileset. |
+| `tilemap` | The asset type `Tileset` with its loader and handle. |
+| `worldmap/tiledimport` | Converts a map to the text of a world, for the preview. |
 
-## Quick start
+## Tilesets
 
-With `game.Engine` the loaders and the extract are already wired:
+| Kind | Key | Load with | Handle | Depends on |
+| --- | --- | --- | --- | --- |
+| `tilemap.Tileset` | `"tiles/temple.tsj"` or `"tiles/temple.tsx"` | `tilemap.LoadTileset` | `tilemap.TilesetHandle` | `render.Atlas` of the same key (single image) or one `render.Sprite` per tile image (collection) |
 
-```go
-e.Start(func(e *game.Engine) {
-	level, err := e.LoadMap("world-1.world", tilemap.SpawnOptions{}) // or "level-1.tmj"
-	if err != nil {
-		log.Fatal(err)
-	}
-	// level.Spawned() turns true in the tick the world is loaded.
-})
-```
+`LoadTilesetSync`, `HoldTileset` and `tilemap.TilesetStoreOf(srv).Get(h)` work like for the other kinds ([assets.md](assets.md#game-facing-handles)). A world loads the tilesets it names; you rarely load one yourself.
+Image paths inside the file are relative to the file, as Tiled writes them.
 
-Without it, register the loaders after the render ones and spawn once the map is ready:
+A single-image tileset is also an **atlas**: `render.LoadAtlas(sc, "tiles/temple.tsj")` cuts it by `tilewidth`/`tileheight`, `margin`, `spacing` and `columns`, and `render.LoadSprite(sc, "tiles/temple.tsj#92")` is the sprite of local tile 92. The `Tileset` asset takes its sprites from there. Loading a collection tileset as an atlas fails ("collection tileset has no single image; load it as tilemap.Tileset").
 
-```go
-render.RegisterLoaders(srv, render.LoaderOptions{})
-tilemap.RegisterLoaders(srv) // after render: tilesets use render.Atlas
-
-h, err := tilemap.LoadMapSync(srv.Global(), "world-1/level-1.tmj")
-layers, err := tilemap.Spawn(w, tilemap.MapStoreOf(srv), h, tilemap.SpawnOptions{BaseLayer: 0})
-```
-
-Drawing needs `tilemap.NewTilemapExtract(w)` in the render stage, see [Tilemaps](tilemaps.md#quick-start).
-
-## What is supported
+A tileset that kept a generic name loads by its explicit key (`tiles.json` or `tiles.xml`): the loader recognizes a Tiled tileset by its content. Prefer the suffixes, because the asset library groups files by name only.
 
 | Feature | Support |
 | --- | --- |
-| Orientation | `orthogonal` only. Isometric, staggered and hexagonal are load errors. |
-| Map size | finite, and infinite (chunked) maps |
-| Layer data | JSON array (CSV), base64 uncompressed, base64 + zlib, base64 + gzip. zstd is a load error. |
-| Tilesets | external `*.tsj` or `*.tsx` (single image or image collection; a missing or broken one gives placeholder tiles, see [missing tilesets and images](tilemaps.md#missing-tilesets-and-images)); embedded image collections. An **embedded single-image tileset is a load error**: export it to a `.tsj` or `.tsx` file (Tiled: Tileset > Export Tileset As). See [XML tilesets](#xml-tilesets). |
-| Tile flips | horizontal, vertical, diagonal (rotations), see [Flips](tilemaps.md#flips) |
-| Tile animations | yes, one clock for the whole engine |
-| Tileset options | `tileoffset`, `tilerendersize` `tile` and `grid` with `fillmode: stretch`. `preserve-aspect-fit` is a load error. |
-| Image layers | offset, opacity, tint, parallax, `repeatx`, `repeaty` |
-| Shader properties | `shader` and `shaderParams` on a tile or image layer, see [shaders](shaders.md#tile-layers) |
-| Group layers | offset, opacity, tint, parallax and visibility compose into the children |
-| Layer options | offset, opacity, `tintcolor`, parallax, `visible`; map `renderorder` (all four) and `parallaxoriginx/y` |
-| Objects | every shape (rectangle, point, ellipse, polygon, polyline, text, tile object) as data. Object templates (`template`) are a load error: detach them in Tiled. |
-| Custom properties | every type (string, int, float, bool, color, file, object, class) as data. Defaults of custom types from the `.tiled-project` are **not** applied (the project file is not read). |
-| Per-tile collision | the tile's object group, converted to `tilemap.Shape`s (rectangles, ellipses, polygons and points keep their kind; polylines, text boxes and tile objects become polygons with the same bounding box), see [collision grid](tilemaps.md#collision-grid) |
-| Worlds | `*.world` with a `maps` list. Worlds with `patterns` are a load error. |
-| Other | `transparentcolor` (color keys on tileset or layer images) is a load error: use an image with alpha. A format `version` whose major part is not 1 is a load error. Wang sets, terrains and editor settings are ignored. |
+| Images | a single image or an image collection; a missing or broken one gives placeholder tiles, see [missing tilesets and images](tilemaps.md#missing-tilesets-and-images) |
+| Animations | yes, one clock for the whole engine |
+| Collision | the tile's object group, converted to `tilemap.Shape`s (rectangles, ellipses, polygons and points keep their kind; polylines, text boxes and tile objects become polygons with the same bounding box), see [collision grid](tilemaps.md#collision-grid) |
+| Options | `tileoffset`, `tilerendersize` `tile` and `grid` with `fillmode: stretch`. `preserve-aspect-fit` is a load error. |
+| Class and custom properties | every type (string, int, float, bool, color, file, object, class) as data. Defaults of custom types from the `.tiled-project` are **not** applied (the project file is not read). |
+| Other | `transparentcolor` (a color key) is a load error: use an image with alpha. A format `version` whose major part is not 1 is a load error. Wang sets, terrains and editor settings are ignored. |
 
-Unsupported features are always errors, never silently dropped. Each error names the feature, and all problems of a file are reported at once (`errors.Join`), for example:
-
-```
-asset: load tilemap.Map forest/a.tmj: unsupported Tiled feature: orientation: "isometric" (only "orthogonal" is supported)
-layer "entities/props": object 7: unsupported Tiled feature: object templates: "door.tx"; detach the template in Tiled
-```
-
-Unknown fields are ignored: Tiled adds fields between versions.
+Unsupported features are always errors, never silently dropped. Each error names the feature, and all problems of a file are reported at once (`errors.Join`). Unknown fields are ignored: Tiled adds fields between versions.
 
 ### XML tilesets
 
 A `*.tsx` tileset decodes to the same `tiled.Tileset` as the same tileset saved as `*.tsj`, with the same checks and errors, so the two formats are interchangeable.
 `tiled.DecodeTileset` tells them apart by content: data whose first character (after white space and a byte order mark) is `<` is XML.
-A map's `source` may name either format.
+The `source` of a world's tileset may name either format.
 
 | XML only | Support |
 | --- | --- |
@@ -81,107 +48,61 @@ A map's `source` may name either format.
 | Members of a `class` property | their types are dropped, as in JSON: members are untyped and their values inferred (see `tiled.Property`) |
 | A string with line breaks (the element's text) | read like the `value` attribute |
 
-## Asset kinds and keys
+## Tile properties
 
-| Kind | Key | Load with | Handle | Depends on |
-| --- | --- | --- | --- | --- |
-| `tilemap.Tileset` | `"tiles/temple.tsj"` or `"tiles/temple.tsx"` | `tilemap.LoadTileset` | `tilemap.TilesetHandle` | `render.Atlas` of the same key (single image) or one `render.Sprite` per tile image (collection) |
-| `tilemap.Map` | `"level-1.tmj"` | `tilemap.LoadMap` | `tilemap.MapHandle` | its external tilesets, image-layer images, embedded collection images |
-| `tilemap.TiledWorld` | `"world-1.world"` | `tilemap.LoadTiledWorld` | `tilemap.TiledWorldHandle` | its maps |
-
-Each has `Load…`, `Load…Sync`, `Hold…` and a store facade (`tilemap.MapStoreOf(srv).Get(h)`, `tilemap.TiledWorldStoreOf(srv)`), like the other kinds ([assets.md](assets.md#game-facing-handles)).
-Paths inside the files are relative to the file, as Tiled writes them. A tileset shared by several maps loads once. Image-layer images load even when the layer is invisible, because the game may show it later.
-`tilemap.SpawnTiledWorld(w, worlds, maps, h, opts)` spawns every map of a world at `opts.Pos` plus the map's position.
-
-A single-image tileset (`*.tsj` or `*.tsx`) is also an **atlas**: `render.LoadAtlas(sc, "tiles/temple.tsj")` cuts it by `tilewidth`/`tileheight`, `margin`, `spacing` and `columns`, and `render.LoadSprite(sc, "tiles/temple.tsj#92")` is the sprite of local tile 92. The `Tileset` asset takes its sprites from there. Loading a collection tileset as an atlas fails ("collection tileset has no single image; load it as tilemap.Tileset").
-
-## How a Tiled map becomes a Map
-
-- **Tile ids.** Tiled's GIDs may leave gaps between tilesets. The adapter gives every tile a dense, map-wide id and rewrites the cells, so `Map.Tile(id)` stays a table lookup. The flip bits move along.
-- **Layers.** Tile and image layers become `Map.Layers`, flattened in draw order with the effective offset, opacity, tint, parallax and visibility of every group they are in. Object and group layers do not draw; they are only in `Map.Tiled`.
-- **Bounds.** A finite map is `Width x Height` cells. An infinite map is the union of its tile layers' cells; its chunks are merged into one dense grid per layer, which costs `W*H*4` bytes per layer, also for sparse maps.
-- **Collision shapes.** A tile's object group becomes `Tile.Shapes` in tile pixels.
-- **Tileset data.** `Tile.Class` and `Tile.Props` stay `tiled.Properties`: a Tiled tileset is the tileset format.
-
-## The Tiled view
-
-`Map.Tiled` is nil for a map that did not come from Tiled. For a Tiled map it holds:
-
-| Field | |
-| --- | --- |
-| `Infinite`, `Width`, `Height` | the Tiled map's size attributes (cells) |
-| `Background`, `Class`, `Props` | map attributes (`Background` is not drawn by the engine) |
-| `Layers []TiledLayer` | **every** Tiled layer in draw order: depth-first, bottom to top, a group before its children |
-
-A `TiledLayer` has `Kind` (`Tiles`, `Objects`, `Image`, `Group`), `Name`, `Path` (`"entity-group/entities"`), `Parent` (index of its group in `Layers`, or -1), `Class`, `Props` (its own; Tiled does not inherit properties), the effective `Offset`, `Objects []tiled.Object` and `DrawOrder` (object layers), and `MapLayer`, the index of the drawable layer in `Map.Layers`, or -1 for object and group layers.
+`Tile.Class` and `Tile.Props` hold what the file says about a tile. In a game you usually want the tile under a position:
 
 ```go
-m := tilemap.MapStoreOf(srv).Get(h)
-td := m.Tiled // nil without Tiled data
-
-tl, ok := td.LayerByPath("entity-group/entities")                    // the first in draw order
-tl, ok = td.LayerByPathKind("entity-group/entities", tilemap.Objects) // Tiled allows equal paths
-tl = td.LayerOf(&m.Layers[2])                                        // the Tiled layer of a drawable layer
-
-for tl, obj := range td.Objects() { ... }
-for tl, obj := range td.ObjectsOfClass("baby-chick") { ... }
-tl, obj, ok := td.FindObject("player")
-world := tilemap.ObjectPos(tl, obj, mapPos) // mapPos + layer offset + obj.X, obj.Y
+tile, ok := rooms.Current().TileAt("ground", feet) // a layer id and a position in the world
+if ok {
+	speed, ok := tile.Props.Float("speed")
+	// ...
+}
 ```
 
-The `TiledData` queries are safe on a nil receiver: they find nothing.
+`Room.TileAt` reports false outside the room, on an empty cell and for a layer that is not a tile layer. It does not allocate. Scripts call `room.TileAt("ground", pos)`. The recipe [slow down on mud](../recipes/tile-properties.md) shows it in full.
 
-A `tiled.Object` has `ID`, `Name`, `Class`, `Shape` (`ShapeRect`, `ShapePoint`, `ShapeEllipse`, `ShapePolygon`, `ShapePolyline`, `ShapeText`, `ShapeTile`), `X`, `Y`, `Width`, `Height`, `Rotation` (degrees), `Visible`, `Points`, `GID`/`Flip` (tile objects), `Text` and `Props`.
-
-**Class vs type.** Tiled 1.9 renamed an object's and a tile's `type` to `class`, but files saved for compatibility still write `type`. `Class` is `class` when set, else `type`.
-
-### Properties
+`Class` is the file's `class` when set, else its `type`: Tiled 1.9 renamed one to the other, and files saved for compatibility still write `type`.
 
 `tiled.Properties` is an ordered list with typed getters that return `(value, ok)`; `ok` is false when the property is missing or has another type:
 
 ```go
-mode, ok := tl.Props.String("layer-render-mode")
-mass, ok := obj.Props.Float("mass")    // an "int" property widens to float64
+name, ok := tile.Props.String("material")
+speed, ok := tile.Props.Float("speed")   // an "int" property widens to float64
 static, ok := tile.Props.Bool("static")
-c, ok := props.Color("glow")           // tiled.Color; gfx.Color(c) converts
-ref, ok := props.Object("target")      // an object ID
-stats, ok := props.Class("stats")      // the members the file sets, by name
+c, ok := tile.Props.Color("glow")        // tiled.Color; gfx.Color(c) converts
+stats, ok := tile.Props.Class("stats")   // the members the file sets, by name
 ```
 
-Getters: `String`, `File`, `Int`, `Float`, `Bool`, `Color`, `Object`, `Class`, and `Get` for the raw `Property{Name, Type, PropertyType, Value}`.
+Getters: `String`, `File`, `Int`, `Float`, `Bool`, `Color`, `Object`, `Class`, and `Get` for the raw `Property{Name, Type, PropertyType, Value}`. The engine gives no tile property a meaning of its own.
 
-The engine interprets no custom property except the layer properties `shader` and `shaderParams`. Give your own conventions meaning in `LayerFor` and in your systems.
+### Editing the properties
 
-## Spawning with Tiled data
-
-`SpawnOptions.LayerFor(m, layer, drawIndex)` receives the drawable layer. A game that routes by Tiled groups or properties reads `m.Tiled.LayerOf(layer)`, and its group is `m.Tiled.Layers[tl.Parent]`:
+The Studio edits a tile's properties: open the tileset and click a tile. In code, package `tiled/tilesetedit` (standard library only) changes the text of a `*.tsj` or `*.tsx` file and keeps every other byte, so Tiled still opens it and a diff stays small:
 
 ```go
-opts.LayerFor = func(m *tilemap.Map, l *tilemap.Layer, i int) (int, bool) {
-	tl := m.Tiled.LayerOf(l)
-	if mode, ok := tl.Props.String("layer-render-mode"); ok && mode == "ysort" {
-		return ysortLayer, true
-	}
-	return base + i, true
-}
+text, err = tilesetedit.SetTileProp(text, 3, tiled.Property{Name: "speed", Type: "float", Value: 0.5})
+text, err = tilesetedit.RenameTileProp(text, 3, "speed", "pace")
+text, err = tilesetedit.RemoveTileProp(text, 3, "pace")
 ```
 
-A layer invisible in Tiled spawns with `Hidden: true`.
-`TileLayer.Shader` and `Params` come from the properties `shader` (a `.kage` key relative to the map) and `shaderParams` (up to four comma-separated numbers). A bad `shaderParams` fails the map load. A missing or broken shader file does not: the layer draws without a shader and the shader's own error is reported ([missing tilesets and images](tilemaps.md#missing-tilesets-and-images)).
+A new property goes last, and a tile the file has no entry for gets one. A class value can be renamed or removed, not set. A tile the tileset does not have, a taken name and a value that does not match its type are errors.
 
-## Where to place objects
+## Previewing a Tiled map
 
-Place **Game Objects** (anything that becomes an entity) in a GOD level (`*.level.json`) laid over the map, not in a Tiled object layer. The level editor validates every component against its schema and handles prefabs and overrides; Tiled objects are untyped and the engine never turns them into entities. `LoadMap` and `LoadLevelBase` spawn `<map>.level.json` with its map by default (see [engine.md](engine.md#tiled-maps)); `SpawnOptions.NoDocuments` loads the map alone.
+`wpix-editor level-1.tmx` and the Studio show a Tiled map, read-only: Tiled's XML format (`*.tmx`), which it saves by default, or its JSON format (`*.tmj`). The map is converted in memory to a world with one room, so it draws exactly as that world would in the game. Layers toggle, and the objects of the map are outlined and named. Nothing is written to disk.
 
-Room exits and spawn points are Game Objects too (see [rooms.md](rooms.md)); a spawn name also matches a named Tiled object.
+What a world cannot hold is listed as a warning:
 
-Use Tiled objects for **map data** that is not an entity: regions, trigger areas, paths and named points. Read them in a system once the level has spawned (`Level.Spawned()`), through `Map.Tiled`.
-
-Preview a map, a tileset or a world with `wpix-editor <file>`: layers toggle, objects are outlined and named, tile ids, collision shapes and animations show on a tileset, and a world shows its maps with the levels that use them.
-
-## Costs
-
-| | |
+| In the map | In the preview |
 | --- | --- |
-| Load | decode on a worker (JSON, base64, zlib/gzip); `Finish` runs the adapter: flattens layers, remaps ids, builds the tile table and checks every cell |
-| Memory | the engine model plus `TiledData` (objects and properties) |
+| Groups | their offset, opacity, tint, parallax and visibility are composed into the layers inside |
+| Layers with the same name | the later ones get a number |
+| Object layers | outlined and named; they are no Game Objects |
+| An embedded image collection | its cells are empty; export the tileset from Tiled |
+| Custom properties of the map and its tile and image layers | become [`props`](worlds.md#custom-properties); `shader` and `shaderParams` of a layer set its shader. Object references and class values are left out, and so are properties of groups and object layers |
+| A background color, a render order other than right-down | left out |
+
+Both formats show the same map. These are errors: an orientation other than `orthogonal`, layer data compressed with zstd, an embedded single-image tileset (Tiled: Tileset > Export Tileset As) and object templates.
+
+In code, `tiledimport.Convert(key, data)` returns the world's text, the map's layers and objects, and the warnings.

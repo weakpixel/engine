@@ -10,19 +10,22 @@ func Leave(from, to string) {
 	print("leave", from, "->", to)
 }
 
-// Tour goes to the cave on the second tick and back once it is there.
+// Tour goes to the cave once the game is in its first room, and back once
+// it is there.
 type Tour struct {
-	ticks int
-	back  bool
+	left bool
+	back bool
 }
 
 func (t *Tour) Update(dt) {
-	t.ticks++
-	if t.ticks == 2 {
-		room.GoTo("cave/cave", "entry")
+	if room.Busy() {
+		return
 	}
-	if !t.back && !room.Busy() && room.Room() == "cave/cave" {
+	if !t.left && room.Room() == "start" {
+		t.left = true
+		room.GoTo("cave", "entry")
+	} else if !t.back && room.Room() == "cave" {
 		t.back = true
-		room.GoTo("start/start", "entry")
+		room.GoTo("start", "entry")
 	}
 }

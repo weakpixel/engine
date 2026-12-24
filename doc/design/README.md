@@ -26,24 +26,24 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [editor.md](editor.md) | The level editor core (`editor.Session`): host and stages, attached objects in the viewport, applying documents, modes | Built |
 | [editor-pacing.md](editor-pacing.md) | How an editor build picks its tick rate and skips unchanged frames | Built |
 | [editor-protocol.md](editor-protocol.md) | A message between the level editor and its host (`editor/bridge`), and the capabilities its `ready` lists | Built, version 0 |
-| [editor-world.md](editor-world.md) | How the level editor edits a native world: the `world` stage, overview and room view, spawning from the host's text, room-scoped apply, creating and resizing rooms, grids, tile painting | Built |
+| [editor-world.md](editor-world.md) | How the level editor edits a world: the `world` stage, overview and room view, spawning from the host's text, room-scoped apply, creating and resizing rooms, grids, tile painting | Built |
 | [editor-world-protocol.md](editor-world-protocol.md) | The editor protocol's world messages (`world.rooms`): paths with a room, room-local coordinates, `rooms`, `layers`, `roomMove`, `roomOpen`, `roomCreate`, `roomResize`, `roomTool`, grids, tile painting | Built |
 | [editor-edits.md](editor-edits.md) | When an editor edit is a protocol message and when a direct text edit by the host, and why the text change is always engine code (`worldedit`, `hostedit`) | Built |
 | [editor-drops.md](editor-drops.md) | How a dropped file becomes an object, and the default layer of a new object | Built |
 | [editor-extension.md](editor-extension.md) | How the VSCode extension hosts the editor and the tools | Built |
 | [tool-shell.md](tool-shell.md) | The `wpix-editor` shell: kind table, tool contract, panels, documents, the page adapter | Built |
 | [tool-protocol.md](tool-protocol.md) | The tool protocol: semantic controls, collections, capabilities, set and invoke, initial values, evolution rules, the debug panel's layout | Built |
-| [editor-tools.md](editor-tools.md) | The `fx`, `anim` and `sheet` tools | Built |
+| [editor-tools.md](editor-tools.md) | The `fx` and `anim` tools | Built |
 | [goscript.md](goscript.md) | The goscript language: compiler, VM, value layout, host bindings, allocation rules | Built; tooling not yet |
 | [goscript-types.md](goscript-types.md) | The goscript type checker: static types, typed host members and hooks, type assertions; dict keys as fields and `maybe` | Built; type switches, typed imports not yet |
 | [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields, the engine API (input, sound, camera, prefab, math, tween, exported Go functions) built |
-| [script-engine-api.md](script-engine-api.md) | The engine API in scripts beyond the first namespaces: scenes, levels, rooms, particles, animation, speech, collision and physics, debug drawing | Built; scenes from scripts, a general event API not yet |
+| [script-engine-api.md](script-engine-api.md) | The engine API in scripts beyond the first namespaces: scenes, rooms, particles, animation, speech, collision and physics, debug drawing | Built; scenes from scripts, a general event API not yet |
 | [script-games.md](script-games.md) | Games made of goscript only: `scriptgame`, `game.gs`'s `main` and the `engine` setup namespace, the `wpix-runtime` command | Built, with the browser editor files; Studio support not yet |
 | [releases.md](releases.md) | The release PR, tags, the release assets and `build.sh`, publishing, PR title rules | Built; signing, automatic bumps in hosts not yet |
 | [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components, systems as struct types, loading, unmounting and hot reload | Built; methods on library components not yet |
-| [tilemaps.md](tilemaps.md) | The tile model (`Cell`, `Shape`, drawable layers) and the Tiled adapter (`Map.Tiled`) | Built |
-| [worlds.md](worlds.md) | The native world format (`*.world.json`): bands, rooms, layer resolution, the world scope | Built, with editing in the level editor; Tiled conversion not yet |
-| [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled files, audio, voices and dialogues | Built |
+| [tilemaps.md](tilemaps.md) | The tile model (`Cell`, `Shape`, tile and image layers), missing tilesets | Built |
+| [worlds.md](worlds.md) | The world format (`*.world.json`), the only level format: bands, rooms, layer resolution, the world scope | Built, with editing in the level editor; writing a converted Tiled map not yet |
+| [previewers.md](previewers.md) | The `view` tool: textures, atlases, shaders, Tiled maps and tilesets, audio, voices and dialogues | Built |
 
 ## Where else design lives
 

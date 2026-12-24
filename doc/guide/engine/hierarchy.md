@@ -3,7 +3,7 @@
 Package `hierarchy` lets an entity follow another one. A child holds one component, `hierarchy.Parent`, with the parent entity and a `Local` placement. Each tick the engine writes the child's world `gfx.Transform` and, by default, its draw layer from the parent chain. A weapon in a hand, a shadow under a sprite, a health bar over an enemy and a particle effect on a torch need nothing else.
 
 - [Attach in code](#attach-in-code)
-- [Attach in a level](#attach-in-a-level)
+- [Attach in a room](#attach-in-a-room)
 - [Placement](#placement)
 - [Absolute children](#absolute-children)
 - [Draw layer](#draw-layer)
@@ -33,9 +33,9 @@ ecs.GetComp[hierarchy.Parent](w, sword).Local.Pos = gfx.Vec2{X: 8, Y: -4}
 | `CheckCycles(w, ents, name)` | Joins an error per parent cycle (or chain deeper than `MaxDepth`) that starts at `ents`. The engine calls it for every document. |
 | `Compose(parent, local)` / `LocalOf(parent, world)` | The world `Transform` (`Pos`, `Rot`, `Scale`) of a child placed at a `Local` under a parent's world `Transform`, and the inverse: the `Local` that puts a child at a world `Transform`. The system and `Attach` use them; tools such as the level editor use `LocalOf` to turn a dragged world placement into a `Local`. A parent scale axis of 0 cannot be inverted: that local axis is 0. |
 
-## Attach in a level
+## Attach in a room
 
-`Parent` is a registered component, so any object of a GOD level or prefab can carry it ([extra components](../god/game-object-definition.md#extra-components)). `Entity` is an [entity reference](../god/game-object-definition.md): the `id` of an object of the same document. Children and parents may come in any order in the file.
+`Parent` is a registered component, so any object of a room or prefab can carry it ([extra components](../god/game-object-definition.md#extra-components)). `Entity` is an [entity reference](../god/game-object-definition.md): the `id` of an object of the same document. Children and parents may come in any order in the file.
 
 ```json
 {"id":"sword","components":{
@@ -63,7 +63,7 @@ The system walks from each child up to the root (the first ancestor without a `P
 
 ## Absolute children
 
-With `PlaceMode: PlaceAbsolute` a child is placed from its `Local` once, as a relative child would be, and then keeps its own `Transform`: the parent can move, turn and scale without taking it along. A dropped sword that still goes when its owner is deleted, a footprint, or a decal left by a moving actor need this. The first placement happens when the child spawns (a level or prefab instance starts its absolute parts relative to where the instance is placed), after `Attach`, and after `Reposition`; like any first placement it clears `Transform.Prev` too.
+With `PlaceMode: PlaceAbsolute` a child is placed from its `Local` once, as a relative child would be, and then keeps its own `Transform`: the parent can move, turn and scale without taking it along. A dropped sword that still goes when its owner is deleted, a footprint, or a decal left by a moving actor need this. The first placement happens when the child spawns (a room or prefab instance starts its absolute parts relative to where the instance is placed), after `Attach`, and after `Reposition`; like any first placement it clears `Transform.Prev` too.
 
 - **Its `Transform` is its own.** Move, tween or simulate it like a root. A body on an absolute child is not a tick late.
 - **`Local` is not written.** It stays the authored placement relative to the parent, not a live offset. Code that needs the current offset calls `LocalOf(parent world, child Transform)`.
@@ -94,7 +94,7 @@ In a [`YSort` layer](rendering.md#draw-order) a child sorts by the Y of its **ro
 
 ## Deleting
 
-Delete the parent and its children go too: the system deletes every entity with a dead link in its chain, grandchildren included, in the same run. `Level` unloading and `hierarchy.Delete` therefore remove whole subtrees. A child whose parent is deleted by the `Commands` of a stage is deleted in the next hierarchy run.
+Delete the parent and its children go too: the system deletes every entity with a dead link in its chain, grandchildren included, in the same run. Unloading a room and `hierarchy.Delete` therefore remove whole subtrees. A child whose parent is deleted by the `Commands` of a stage is deleted in the next hierarchy run.
 
 ## When it runs
 

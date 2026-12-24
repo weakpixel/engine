@@ -29,7 +29,7 @@ func TestTransitionCalls(t *testing.T) {
 	en.start(t)
 	rec := &recorder{}
 	en.rooms.Register("rec", rec)
-	en.rooms.GoTo("b/b", "from-a", With("rec"), Seconds(0.05, 0.05))
+	en.rooms.GoTo("b", "from-a", With("rec"), Seconds(0.05, 0.05))
 	en.idle(t)
 	if rec.calls[0] != "begin" || rec.calls[len(rec.calls)-1] != "end" {
 		t.Fatalf("calls %v", rec.calls)
@@ -56,7 +56,7 @@ func TestTransitionCalls(t *testing.T) {
 			}
 		}
 		last = f.T
-		if f.From != "a/a" || f.To != "b/b" || f.Spawn != "from-a" || f.Engine != en.e {
+		if f.From != "a" || f.To != "b" || f.Spawn != "from-a" || f.Engine != en.e {
 			t.Fatalf("frame %d: %+v", i, f)
 		}
 	}
@@ -75,7 +75,7 @@ func TestFocus(t *testing.T) {
 	en.start(t)
 	rec := &recorder{}
 	en.rooms.Register("rec", rec)
-	en.rooms.GoTo("b/b", "from-a", With("rec"), Seconds(0.05, 0.05))
+	en.rooms.GoTo("b", "from-a", With("rec"), Seconds(0.05, 0.05))
 	en.idle(t)
 	screen := ecsScreen(en)
 	for _, f := range rec.frames[:len(rec.frames)-1] {
@@ -114,7 +114,7 @@ func TestShaderTransition(t *testing.T) {
 	en.tickUntil(t, "the shader", func() bool { return en.e.Stores().Shaders().Ready(tr.h) })
 	post := en.e.Post()
 	post.Passes = []render.Pass{{}} // a pass of the game's own stays first
-	en.rooms.GoTo("b/b", "from-a", With("t"), Seconds(0.1, 0.1))
+	en.rooms.GoTo("b", "from-a", With("t"), Seconds(0.1, 0.1))
 	en.update(t, 2)
 	if len(post.Passes) != 2 || post.Passes[1].Shader != tr.h {
 		t.Fatalf("passes %+v, want the game's pass and the transition's", post.Passes)

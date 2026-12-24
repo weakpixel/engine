@@ -179,7 +179,7 @@ func (s *System) rewind(ent ecs.Entity, c *gfx.ParticleEmitter) {
 }
 
 // poolOf returns the live pool that entity ent owns under id, or nil. A
-// copied id (a cloned entity), a stale one (a loaded level) and zero all
+// copied id (a cloned entity), a stale one (a loaded room) and zero all
 // return nil.
 func (s *System) poolOf(ent ecs.Entity, id uint32) *pool {
 	if id == 0 || int(id) > len(s.pools) {

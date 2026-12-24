@@ -142,8 +142,8 @@ func TestWorldRoomMove(t *testing.T) {
 	old := bridgeWorld(`{"x":-64,"y":32}`)
 	f.recv(textMsg("document", "", old))
 	gametest.StepUntil(t, f.e, 60, "the rooms spawn", func() bool {
-		for _, l := range f.e.Levels() {
-			if w, _ := l.Room(); w != "" && !l.Spawned() {
+		for _, l := range f.e.Rooms() {
+			if w := l.World(); w != "" && !l.Spawned() {
 				return false
 			}
 		}
@@ -195,8 +195,8 @@ func TestWorldRoomOpen(t *testing.T) {
 func settleWorld(t *testing.T, f *fixture) {
 	t.Helper()
 	gametest.StepUntil(t, f.e, 60, "the rooms spawn", func() bool {
-		for _, l := range f.e.Levels() {
-			if w, _ := l.Room(); w != "" && !l.Spawned() {
+		for _, l := range f.e.Rooms() {
+			if w := l.World(); w != "" && !l.Spawned() {
 				return false
 			}
 		}
@@ -460,9 +460,9 @@ func TestWorldTileUndo(t *testing.T) {
 	old := bridgeWorld(`{"x":0,"y":0}`)
 	f.recv(textMsg("document", "", old))
 	cell := func() uint32 {
-		for _, l := range f.e.Levels() {
-			if w, _ := l.Room(); w != "" && len(l.Maps()) > 0 {
-				return f.e.Stores().Maps().Get(l.Maps()[0].Map).Layers[0].Cells[0].Tile()
+		for _, l := range f.e.Rooms() {
+			if w := l.World(); w != "" && len(l.Map().Layers) > 0 {
+				return f.e.Stores().Maps().Get(l.Map().Handle).Layers[0].Cells[0].Tile()
 			}
 		}
 		return 0
@@ -516,7 +516,7 @@ func TestWorldLayerHidden(t *testing.T) {
 		t.Fatal("back stayed hidden")
 	}
 	f.recv(`{"type":"worldLayerHidden","layer":"back","hidden":true}`)
-	f.recv(textMsg("open", "test.level.json", `{"objects":[]}`))
+	f.recv(textMsg("open", "test.prefab.json", `{"objects":[]}`))
 	if a := f.host.take("applied"); len(a) == 0 || a[len(a)-1]["error"] != "" {
 		t.Fatalf("applied %v", a)
 	}

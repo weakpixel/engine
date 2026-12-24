@@ -20,7 +20,7 @@ Each tick, in the `anim` stage after the `AnimationSystem`, the system moves the
 
 ## The component
 
-`ParticleEmitter` is a [Game Object component](game-objects.md); a `Transform` and a `ParticleEmitter` are all a level needs to place a bare effect (the Particles preset). Dropping a `*.fx.json` file on a level creates one. The component holds what differs per placed instance, and nothing else:
+`ParticleEmitter` is a [Game Object component](game-objects.md); a `Transform` and a `ParticleEmitter` are all a room needs to place a bare effect (the Particles preset). Dropping a `*.fx.json` file on a room creates one. The component holds what differs per placed instance, and nothing else:
 
 | Field | Meaning | Zero means |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Two torches that differ in more than `Layer`, `Stop`, `DespawnOnDone`, `Seed` an
 
 ### Overrides
 
-A placed effect can override single values of single emitters of its file. `ParticleEmitter.Overrides` is a list with one entry per emitter, matched by position: entry `i` overrides emitter `i` of the file (the first emitter is entry 0). An entry has an optional field for every emitter value, named like the `Emitter` field in Go (`Rate`, `Color`, `LifeMin`, `Angle`, `Shape`, ...). A level lists only what it overrides, and the list is only as long as the last emitter that has an override:
+A placed effect can override single values of single emitters of its file. `ParticleEmitter.Overrides` is a list with one entry per emitter, matched by position: entry `i` overrides emitter `i` of the file (the first emitter is entry 0). An entry has an optional field for every emitter value, named like the `Emitter` field in Go (`Rate`, `Color`, `LifeMin`, `Angle`, `Shape`, ...). A room lists only what it overrides, and the list is only as long as the last emitter that has an override:
 
 ```json
 "ParticleEmitter": {
@@ -48,7 +48,7 @@ A placed effect can override single values of single emitters of its file. `Part
 
 The first emitter plays as the file says, and the second spawns 30 per second. Every value an entry does not override still follows the file, hot reloads included: recoloring the file recolors it, a new `rate` in the file does not change the overridden one. Removing the key returns to the file's value at once.
 
-- Values are in the component's units, like every component in a level: radians, `"#rrggbbaa"` colors, enum numbers (`Blend`, `Shape`). The file keeps its readable units.
+- Values are in the component's units, like every component in a room: radians, `"#rrggbbaa"` colors, enum numbers (`Blend`, `Shape`). The file keeps its readable units.
 - **By position:** an entry past the file's emitters is ignored, and an emitter past the entries plays as the file says. Reordering or deleting emitters in the file therefore moves the overrides with the positions, not with the emitters.
 - **Image and shader:** an instance cannot override them, because asset handles are supported only as direct component fields ([asset fields](../god/game-object-definition.md#asset-fields)). A different image or shader is a different effect file.
 - **Prefab instances:** an instance that sets `Overrides` replaces the prefab's whole list (arrays replace when an instance is merged), so it lists every emitter it overrides.
@@ -58,7 +58,7 @@ The first emitter plays as the file says, and the second spawns 30 per second. E
 
 `Done` is set when a non-looping effect (or one with `Stop` set) has no live particle left. A one-shot effect deletes its entity then. Replay a finished effect by zeroing `Time` and `Done`.
 
-The random numbers come from a PCG per pool, seeded from `Seed` or the entity, so the same level and inputs give the same particles. That keeps frame-log comparisons meaningful.
+The random numbers come from a PCG per pool, seeded from `Seed` or the entity, so the same room and inputs give the same particles. That keeps frame-log comparisons meaningful.
 
 ## The effect file
 
@@ -131,7 +131,7 @@ Both apply at spawn only. A live particle keeps its direction and size when the 
 
 ## Authoring
 
-`wpix-editor <file>.fx.json` makes and edits effect files (a file that does not exist yet starts from the default effect) with presets, pickers and a live preview ([the fx tool](editor.md#the-fx-tool)); in VSCode a `*.fx.json` opens it on a double click. A file is also easy to write by hand. Place an effect in a level by dropping the file on it or by giving an object a `Transform` and a `ParticleEmitter` (the Particles preset). Effects of a game live in `global/fx/` (or the package of the level that uses them): an effect nothing references is an entry of its [asset library](asset-library.md) package, and its image and shader are loaded with it.
+`wpix-editor <file>.fx.json` makes and edits effect files (a file that does not exist yet starts from the default effect) with presets, pickers and a live preview ([the fx tool](editor.md#the-fx-tool)); in VSCode a `*.fx.json` opens it on a double click. A file is also easy to write by hand. Place an effect in a room by dropping the file on it or by giving an object a `Transform` and a `ParticleEmitter` (the Particles preset). Effects of a game live in `global/fx/` (or the package of the room that uses them): an effect nothing references is an entry of its [asset library](asset-library.md) package, and its image and shader are loaded with it.
 
 ## From scripts
 

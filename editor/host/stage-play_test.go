@@ -149,7 +149,7 @@ func TestPrefabStageOwnScripts(t *testing.T) {
 	g := newTestGame()
 	var own *script.Runtime
 	g.Prefab = func(e *game.Engine) { own = script.Install(e, script.Config{}) }
-	e, _, err := Build(g.Game, Page{Stage: StagePrefab, Path: "a/one.level.json"})
+	e, _, err := Build(g.Game, Page{Stage: StagePrefab, Path: "a/one.prefab.json"})
 	if err != nil {
 		t.Fatal(err)
 	}

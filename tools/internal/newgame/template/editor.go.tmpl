@@ -16,7 +16,7 @@ import (
 // main is the editor build's entry: the VSCode extension builds this
 // package with -tags editor to WebAssembly and shows the game in the level
 // editor (go run -tags editor . opens the editor in a window). The host
-// connects the editor and opens the level; the game only adds its systems.
+// connects the editor and opens the world; the game only adds its systems.
 // See doc/guide/engine/editor.md#making-a-game-editable-in-vscode.
 func main() {
 	if err := host.Run(editorGame()); err != nil {
@@ -28,7 +28,7 @@ func main() {
 func editorGame() host.Game {
 	return host.Game{
 		FS:    diskAssets,
-		Level: game.FirstLevel,
+		World: game.World + "#" + game.FirstRoom,
 		Config: func(fsys fs.FS) (engine.Config, error) {
 			return game.Config(engine.Config{}, fsys)
 		},

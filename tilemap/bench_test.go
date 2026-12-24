@@ -45,13 +45,13 @@ type benchScene struct {
 var benchScenes = []benchScene{
 	{"level", func(b *testing.B, chunked bool) *xenv {
 		e := newXEnvFS(b, mapFiles(b, largeMap(40, 6)), image.Pt(640, 360), 3)
-		e.spawn("large.tmj", SpawnOptions{Chunked: chunked})
+		e.spawn("large.world.json#r", SpawnOptions{Chunked: chunked})
 		e.look(gfx.Vec2{X: 20 * 16, Y: 20 * 16})
 		return e
 	}},
 	{"large", func(b *testing.B, chunked bool) *xenv {
 		e := newXEnvFS(b, mapFiles(b, largeMap(256, 4)), image.Pt(640, 360), 1)
-		e.spawn("large.tmj", SpawnOptions{Chunked: chunked})
+		e.spawn("large.world.json#r", SpawnOptions{Chunked: chunked})
 		e.look(gfx.Vec2{X: 128 * 16, Y: 128 * 16})
 		return e
 	}},
@@ -74,35 +74,27 @@ func benchRun(b *testing.B, e *xenv) {
 	b.ReportMetric(float64(e.queue.Len()), "items/op")
 }
 
-// largeMap is an n x n map of t16.tsj with the given number of tile layers,
-// every cell set.
-// mapFiles is the 16-tile tileset t16.tsj plus mapJSON as large.tmj.
-func mapFiles(b *testing.B, mapJSON string) fstest.MapFS {
+// mapFiles is the 16-tile tileset t16.tsj plus world as large.world.json.
+func mapFiles(b *testing.B, world string) fstest.MapFS {
 	files := tilesetFiles(b)
 	files["t16.tsj"] = textFile(`{"name":"t16","image":"t16.png","tilewidth":16,"tileheight":16,"columns":4,"tilecount":16}`)
 	files["t16.png"] = pngFile(b, 64, 64)
-	files["large.tmj"] = textFile(mapJSON)
+	files["large.world.json"] = textFile(world)
 	return files
 }
 
+// largeMap is an n x n room of t16.tsj with the given number of tile layers,
+// every cell set.
 func largeMap(n, layers int) string {
-	var data strings.Builder
-	for i := range n * n {
-		if i > 0 {
-			data.WriteByte(',')
-		}
-		data.WriteString(strconv.Itoa(1 + i%16))
+	tiles := make([]string, n*n)
+	for i := range tiles {
+		tiles[i] = strconv.Itoa(i % 16)
 	}
-	var sb strings.Builder
-	sb.WriteString(`{"orientation":"orthogonal","width":` + strconv.Itoa(n) + `,"height":` + strconv.Itoa(n) +
-		`,"tilewidth":16,"tileheight":16,"tilesets":[{"firstgid":1,"source":"t16.tsj"}],"layers":[`)
+	data := strings.Join(tiles, ",")
+	defs, content := make([]string, layers), make([]string, layers)
 	for l := range layers {
-		if l > 0 {
-			sb.WriteByte(',')
-		}
-		sb.WriteString(`{"type":"tilelayer","name":"l` + strconv.Itoa(l) + `","width":` + strconv.Itoa(n) +
-			`,"height":` + strconv.Itoa(n) + `,"data":[` + data.String() + `]}`)
+		id := "l" + strconv.Itoa(l)
+		defs[l], content[l] = tilesLayer(id, "t16", ""), roomTiles(id, n, n, data)
 	}
-	sb.WriteString(`]}`)
-	return sb.String()
+	return oneRoom(n, n, 16, []string{"t16.tsj"}, strings.Join(defs, ","), strings.Join(content, ","))
 }

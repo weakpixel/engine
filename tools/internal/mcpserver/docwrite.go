@@ -18,7 +18,7 @@ type editFunc func(text []byte, doc *document, info docInfo) ([]byte, error)
 // docInfo says which document an edit is for.
 type docInfo struct {
 	key  string // clean asset key
-	kind string // "level" or "prefab"
+	kind string // "world" or "prefab"
 }
 
 // chain is the prefab chain to start expansions with: a prefab expands
@@ -278,7 +278,7 @@ func marshalJSON(v any) ([]byte, error) {
 }
 
 // problemsOf runs the offline checks of the document key on data: a world's
-// (checkWorld) or a level's or prefab's (checkDocument).
+// (checkWorld) or a prefab's (checkDocument).
 func (t *tools) problemsOf(key string, data []byte) []string {
 	if isWorldKey(key) {
 		return t.checkWorld(key, data)

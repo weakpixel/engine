@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -70,8 +71,8 @@ func TestGameProcess(t *testing.T) {
 	}
 	mustFail(t, s, "step", `{}`) // no game
 
-	out := mustCall(t, s, "game_start", `{"path":"`+levelA+`","headless":true}`)
-	if out["running"] != true || out["path"] != levelA || out["stage"] != "level" || out["headless"] != true {
+	out := mustCall(t, s, "game_start", `{"path":"`+roomA+`","headless":true}`)
+	if out["running"] != true || out["path"] != roomA || out["stage"] != "world" || out["headless"] != true {
 		t.Fatalf("game_start = %v", out)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "build", "weakpixel-mcp", "game")); err != nil {
@@ -80,11 +81,11 @@ func TestGameProcess(t *testing.T) {
 	if matches, _ := filepath.Glob(filepath.Join(dir, "game", "game*")); len(matches) > 0 {
 		t.Errorf("a binary was written next to the source: %v", matches)
 	}
-	mustFail(t, s, "game_start", `{"path":"`+levelA+`"}`) // already running
+	mustFail(t, s, "game_start", `{"path":"`+roomA+`"}`) // already running
 
 	logs := mustCall(t, s, "read_logs", `{}`)
 	text := mustJSONText(logs)
-	for _, want := range []string{"fakegame stdout hello", "fakegame stderr hello", `stage=level path=` + levelA, `headless=\"1\"`} {
+	for _, want := range []string{"fakegame stdout hello", "fakegame stderr hello", `stage=world path=` + roomA, `headless=\"1\"`} {
 		mustContain(t, text, want)
 	}
 	next := logs["next"].(float64)
@@ -93,8 +94,8 @@ func TestGameProcess(t *testing.T) {
 	}
 
 	// An edit goes through the game; a document the game refuses is rolled back.
-	before := readAsset(t, dir, levelA)
-	placed := mustCall(t, s, "place_object", `{"path":"`+levelA+`","preset":"demo.Crate","x":5,"y":6}`)
+	before := readAsset(t, dir, worldA)
+	placed := mustCall(t, s, "place_object", `{"path":"`+roomA+`","preset":"demo.Crate","x":5,"y":6}`)
 	if placed["changed"] != true {
 		t.Fatalf("place_object = %v", placed)
 	}
@@ -102,10 +103,10 @@ func TestGameProcess(t *testing.T) {
 	if len(live["objects"].([]any)) != 1 {
 		t.Errorf("list_live_objects = %v", live)
 	}
-	afterPlace := readAsset(t, dir, levelA)
-	msg := mustFail(t, s, "write_asset_document", `{"path":"`+levelA+`","text":"{\"name\":\"REJECT\",\"objects\":[]}"}`)
+	afterPlace := readAsset(t, dir, worldA)
+	msg := mustFail(t, s, "write_asset_document", `{"path":"`+worldA+`","text":`+strconv.Quote(strings.Replace(afterPlace, "World A", "REJECT", 1))+`}`)
 	mustContain(t, msg, "rejected by the test game")
-	if got := readAsset(t, dir, levelA); got != afterPlace {
+	if got := readAsset(t, dir, worldA); got != afterPlace {
 		t.Errorf("a refused document was not rolled back:\n%s", got)
 	}
 	if before == afterPlace {
@@ -138,7 +139,7 @@ func TestGameBuildError(t *testing.T) {
 		t.Skip("builds a program")
 	}
 	dir, s, _ := fakeGameProject(t)
-	mustCall(t, s, "game_start", `{"path":"`+levelA+`","headless":true}`)
+	mustCall(t, s, "game_start", `{"path":"`+roomA+`","headless":true}`)
 	if err := os.WriteFile(filepath.Join(dir, "game", "broken.go"), []byte("//go:build editor\n\npackage main\n\nvar x int = \"no\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +151,7 @@ func TestGameBuildError(t *testing.T) {
 	}
 	os.Remove(filepath.Join(dir, "game", "broken.go"))
 	out := mustCall(t, s, "game_rebuild", `{}`)
-	if out["running"] != true || out["path"] != levelA {
+	if out["running"] != true || out["path"] != roomA {
 		t.Errorf("game_rebuild = %v", out)
 	}
 	mustCall(t, s, "game_stop", `{}`)
@@ -163,6 +164,6 @@ func TestGameStartWithoutPackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, mustFail(t, s, "game_start", `{"path":"`+levelA+`"}`), "not a folder")
+	mustContain(t, mustFail(t, s, "game_start", `{"path":"`+roomA+`"}`), "not a folder")
 	mustContain(t, mustFail(t, s, "game_start", `{}`), `missing required`)
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // checkParents rejects a document whose Parent links the World cannot hold,
-// before anything is decoded, so that the level stays as it was:
+// before anything is decoded, so that the document stays as it was:
 //
 //   - an object attached to itself, directly or through other objects: the
 //     hierarchy stage would panic on the cycle;

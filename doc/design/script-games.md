@@ -23,10 +23,10 @@ The guide is [script-games.md](../guide/engine/script-games.md).
 - **Room hooks are named script functions.**
   `engine.Func(lib, name)` keeps the library, the name and the position of the call (`goscript.Call.Pos`), because the libraries load only after `main` ran.
   The hook calls `script.Runtime.CallFunc` at the transition and reports a missing library or function, or a wrong arity, with that position through `Runtime.Report`.
-  The hooks get the room ids and spawn only, not the levels: a script uses `room.*` calls.
+  The hooks get the room ids and spawn only, not the `game.Room`: a script uses `room.*` calls.
 - **Callbacks per frame or per contact stay in Go**: physics and collision callbacks, `room.Config.Spawn`, speech `Sink` and `Reverb`, and every `OnError`.
 - **`scriptgame` imports no Ebiten itself and no editor code.**
-  `Load` gives the description, `Config` maps it onto `game.Config`, `Setup` installs the script runtime and adds systems and scenes in call order, and `Start` adds the runner that loads the first level.
+  `Load` gives the description, `Config` maps it onto `game.Config`, `Setup` installs the script runtime and adds systems and scenes in call order, and `Start` adds the runner that loads the first room.
   The engine builds its frozen action table from the configured bindings file before it creates the input router; the legacy action calls still supply a table when the file has no action declarations.
   A Go game can use the same calls and add Go systems after `Setup`.
 - **`wpix-runtime` keeps one `ebiten.Game` that holds the current engine.**
@@ -77,7 +77,7 @@ A release also carries what a host needs to edit a script project without a Go t
   It builds the same `host.Game` as the native editor main, through one `hostGame` over the script text, and takes the assets from the host page.
   A `game.gs` that fails to load shows no game: the page connects with an empty game and sends every error, with its position, as an `error` message right after `ready`.
 - **Two more release assets, `wpix-editor_level.zip` and `wpix-editor_tools.zip`**, each with `game.wasm` and the `wasm_exec.js` of the toolchain that built it.
-  The level zip is `wpix-runtime` built with `-tags editor` for js/wasm.
+  The `editor-level` zip is `wpix-runtime` built with `-tags editor` for js/wasm.
   The tools zip is `tools/wpix-editor` for js/wasm: the prefab stage, sheets, animations and effects.
   `build.sh editor` builds both through `go run ./tools/release/editor-files`, and the ubuntu job runs it.
 - **`release.EnsureEditor(version)` returns the unpacked folders** (`editor-level` and `editor-tools` in the cache), downloaded and checked like `EnsureWeb`.
@@ -87,7 +87,7 @@ A release also carries what a host needs to edit a script project without a Go t
   Both editors send `version` and `capabilities` in `ready`; the level editor of a script game adds `game.script`, which a host reads before it puts `game.gs` on the page.
   A host refuses a version it does not know and gates each feature on a capability.
   Releases before this protocol are not supported.
-- **`tools/release/editor-smoke.cjs` checks the files** in headless Chromium behind a fake host page (`make editor-smoke`): `ready` with `game.script`, the level opens, Play runs a script system, a broken `game.gs` reports its positions, and the tool editor's `ready` carries its capabilities.
+- **`tools/release/editor-smoke.cjs` checks the files** in headless Chromium behind a fake host page (`make editor-smoke`): `ready` with `game.script`, the world opens, Play runs a script system, a broken `game.gs` reports its positions, and the tool editor's `ready` carries its capabilities.
 
 ## Not built yet
 

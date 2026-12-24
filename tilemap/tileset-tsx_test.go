@@ -7,7 +7,7 @@ import (
 	"github.com/weakpixel/engine/render"
 )
 
-// TestMapWithTSXTilesets loads a map whose external tilesets are Tiled XML
+// TestMapWithTSXTilesets loads a room whose tilesets are Tiled XML
 // (*.tsx): a single-image tileset, cut by the render atlas loader, and an
 // image collection.
 func TestMapWithTSXTilesets(t *testing.T) {
@@ -22,11 +22,10 @@ func TestMapWithTSXTilesets(t *testing.T) {
  <tile id="0"><image source="rock.png" width="16" height="16"/></tile>
 </tileset>`),
 		"tiles/rock.png": pngFile(t, 16, 16),
-		"m.tmj": textFile(`{"orientation":"orthogonal","width":2,"height":1,"tilewidth":8,"tileheight":8,
-			"tilesets":[{"firstgid":1,"source":"tiles/t.tsx"},{"firstgid":5,"source":"tiles/c.tsx"}],
-			"layers":[{"type":"tilelayer","name":"l","width":2,"height":1,"data":[4,5],"opacity":1,"visible":true}]}`),
+		mWorld: textFile(oneRoom(2, 1, 8, []string{"tiles/t.tsx", "tiles/c.tsx"},
+			`{"id":"l","kind":"tiles","tilesets":["t","c"]}`, roomTiles("l", 2, 1, `3,{"set":"c","id":0}`))),
 	})
-	h, err := LoadMapSync(srv.Global(), "m.tmj")
+	h, err := LoadMapSync(srv.Global(), mRoom)
 	if err != nil {
 		t.Fatal(err)
 	}

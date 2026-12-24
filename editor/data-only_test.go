@@ -12,7 +12,7 @@ import (
 const editorGOD = `{"version":0,"components":[{"group":"editor","name":"Stats","schema":{"type":"object",
 "properties":{"HP":{"type":"integer"}},"required":["HP"]}}],"objects":[]}`
 
-// TestDataOnlyDocument: a level object and an instance may hold a component
+// TestDataOnlyDocument: a document object and an instance may hold a component
 // only a GOD file names; its value is checked, and a key in no GOD file is
 // still an error.
 func TestDataOnlyDocument(t *testing.T) {

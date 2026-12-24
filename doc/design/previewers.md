@@ -3,7 +3,7 @@
 How the `view` tool of `wpix-editor` previews every file kind that is not edited (`editor/viewer`, `editor/voiceview`).
 The shell it runs on is in [tool-shell.md](tool-shell.md); the editing tools are in [editor-tools.md](editor-tools.md).
 
-- **`view` is the preview of every kind that is not edited**, with a previewer per kind (`viewer`: texture, atlas, font, Tiled map, tileset, world and shader; an Aseprite export goes to `animedit`, a voice or a dialogue to `voiceview`, and an audio file is `audioView` in `viewer`), chosen from `filekind` when a file opens (`filekind.OfFile` reads a plain `.json` or `.xml` that no suffix matches, so an imported Tiled map or Aseprite export previews like its suffixed twin; the viewer and Studio each read the file, so the editor protocol is unchanged).
+- **`view` is the preview of every kind that is not edited**, with a previewer per kind (`viewer`: texture, atlas, font, Tiled map, tileset and shader; an Aseprite export goes to `animedit`, a voice or a dialogue to `voiceview`, and an audio file is `audioView` in `viewer`), chosen from `filekind` when a file opens (`filekind.OfFile` reads a plain `.json` or `.xml` that no suffix matches, so an imported Tiled map or Aseprite export previews like its suffixed twin; the viewer and Studio each read the file, so the editor protocol is unchanged).
   An edited kind is refused: it opens in its editor.
   An editor never routes; it runs on its own shell with its document.
   The atlas previewer lists frames from `render.Atlas.Order` (file order), the font previewer reads the face from the engine's font store.
@@ -14,14 +14,13 @@ The shell it runs on is in [tool-shell.md](tool-shell.md); the editing tools are
   A compile error or a marker problem is shown in the panel and sent as an `error` naming the file (and the marker line).
   `Time` is the engine's simulation time, which keeps running under the shell's pause; the values are not saved.
 - **The Tiled previewers load with the engine's loaders and draw objects as overlays.**
-  A map (`*.tmj`) and a world (`*.world`) are loaded with `LoadMapSync` and `LoadTiledWorldSync` in the viewer's scope and spawned with `tilemap.Spawn` and `SpawnTiledWorld`, so tile and image layers are the same `TileLayer` entities the game draws (tints, opacity, shaders and parallax as in the game).
+  A map (`*.tmj`, `*.tmx`) is converted in memory to a world with one room (`tiledimport.Convert`), loaded with `LoadMapSync` in the viewer's scope and spawned with `tilemap.Spawn`, so tile and image layers are the same `TileLayer` entities the game draws (tints, opacity, shaders and parallax as in the game).
   Objects are not entities in the engine, so they are window-space outlines (`viewer/shapes.go`: rect, ellipse as 24 segments, polygon, polyline, a cross for a point, the box of a tile object or text; hit test by box, point-in-polygon, or 5 device-independent pixels for lines and points, where a point's cross has 4 px arms), named with the same label cache and size rules as atlas frames.
   Overlay labels are 13 px Go Regular on a dark plate, in device-independent pixels: the final screen is in device pixels, so the label cache renders at 13 times the display scale factor (re-rendering when it changes), and the 24 px minimum width a frame or object needs for an unforced label scales the same way.
-  Each layer's checkbox is Tiled's own `visible` (read from the file again, since the loaded map has it composed with the groups); a group's checkbox hides its children, and the toggles are kept by layer path across a hot reload.
+  Each layer's checkbox is Tiled's own `visible` (from the converter's layer list, since the world has it composed with the groups); a group's checkbox hides its children, and the toggles are kept by layer path across a hot reload.
   A tileset (`*.tsj`, `*.tsx`) is one sprite entity per tile on the tileset's grid (`columns`, else a square-ish grid for a collection), so single-image tilesets and collections look alike; animated tiles take `Tile.FrameAt` of a clock the previewer advances by 1/60 s per tick (the "Animate" checkbox pauses them at frame 0).
-  A world shows each map's rectangle with its file and levels.
-  A click selects and a double click opens the first level of a map, so hovering and selecting are safe.
-  A hot reload (the asset version of the map, tileset or world changed) deletes and spawns the entities again and keeps the camera.
+  What the conversion leaves out is listed in the panel as problems, so a preview never silently differs from Tiled.
+  A hot reload (the asset version of the map or tileset changed) deletes and spawns the entities again and keeps the camera.
   Tiled files are never written (Tiled is the editor).
 - **Voices and dialogues preview with sound** (`editor/voiceview`, routed by `viewer`).
   A page or window starts with sound when its first file's kind has sound (`filekind.Info.Sound` turns off `game.Config.NoAudio`, natively and in the js/wasm build), because `NoAudio` is fixed when the engine starts and package speech must be installed before the schedule is built.
@@ -43,9 +42,6 @@ The shell it runs on is in [tool-shell.md](tool-shell.md); the editing tools are
   At the end a clip without Loop rewinds to 0 and stops; with Loop it seeks to 0 and plays on, which may leave a short gap.
   The view draws the waveform (`waveform.go`): 2048 min/max buckets of the mono mix, filled by `Sync` from a second decoder at the file's own rate (`Music.OpenAtFileRate`: resampling is most of the decoding cost, about 13 times the rest for Ogg in wasm) for at most 3 ms of wall time per tick, so a long track fills in from the left without stalling a frame; the played part is brighter and a line marks the position.
   The budget is wall time, not audio: in a browser the page's audio callback shares the thread with the game, decoding is several times slower than natively, and a tick that decoded 2 s of audio (about 380 ms in wasm) made playback stutter.
-- **Which levels use a map.**
-  Only in a library package: the `<map base>.level.json` beside the map (the engine spawns it with the map, see `LoadMap`), and the package's `<pkg>/<pkg>.level.json` when its backdrop (`<pkg>/<pkg>.tmj`, else `.world`) is or lists the map.
-  The previewer looks the files up with `fs.Stat` on the shell's file system (the page answers from its listing); it lists no directory.
 - **Overlay primitives.**
   `Shell.FillRect` draws axis-aligned rectangles; `Shell.StrokeLine` and `Shell.StrokePolyline` draw lines of any angle and width in window pixels (the shared 1×1 white pixel, scaled and rotated, with square ends and no anti-aliasing).
   `Shell.WindowRect` and `Shell.WindowPoint` map world positions to window pixels.

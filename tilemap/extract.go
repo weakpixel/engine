@@ -24,8 +24,8 @@ import (
 // and mirroring about the tile's center. A diagonal flip of a non-square tile
 // therefore rotates about its center, where Tiled keeps the bottom-left
 // corner. Item.SortY is the bottom of the cell, so tiles also work in
-// Y-sorted layers. Parallax uses Tiled's model,
-// offset = (camera center - map position - ParallaxOrigin) * (1 - parallax),
+// Y-sorted layers. Parallax is
+// offset = (camera center - map position) * (1 - parallax),
 // with the camera's previous view for Item.PrevPos so camera interpolation stays smooth.
 //
 // Animated tiles share one clock, the sum of the tick deltas since the
@@ -96,7 +96,7 @@ func (s *TilemapExtract) Run(ctx *system.Context) {
 		if tl.follow {
 			s.syncShader(tl, l)
 		}
-		pl := s.place(m, l, tr)
+		pl := s.place(l, tr)
 		switch l.Kind {
 		case Tiles:
 			s.pushTiles(m, l, tl, pl, bounds)
@@ -144,9 +144,9 @@ func (p placement) delta() gfx.Vec2 { return p.prev.Sub(p.pos) }
 // Items of a layer that did not move (delta zero) leave Item.HasPrev unset,
 // so a still map costs the renderer no blending.
 
-func (s *TilemapExtract) place(m *Map, l *Layer, tr *gfx.Transform) placement {
+func (s *TilemapExtract) place(l *Layer, tr *gfx.Transform) placement {
 	at := func(mapPos, cam gfx.Vec2) gfx.Vec2 {
-		d := cam.Sub(mapPos).Sub(m.ParallaxOrigin)
+		d := cam.Sub(mapPos)
 		return mapPos.Add(l.Offset).Add(gfx.Vec2{X: d.X * (1 - l.Parallax.X), Y: d.Y * (1 - l.Parallax.Y)})
 	}
 	return placement{pos: at(tr.Pos, s.cam.Pos), prev: at(tr.PrevPose().Pos, s.cam.PrevPose().Pos)}
@@ -171,20 +171,6 @@ func visibleCells(m *Map, l *Layer, pl placement, bounds gfx.Rect) (x0, x1, y0, 
 	return
 }
 
-// renderOrder returns how to walk [a, b) along one axis: from start to end
-// (exclusive) in steps of step, backwards when reverse is set.
-func renderOrder(a, b int, reverse bool) (start, end, step int) {
-	if reverse {
-		return b - 1, a - 1, -1
-	}
-	return a, b, 1
-}
-
-// Render order: rows top to bottom ("down") or bottom to top ("up"), cells
-// left to right ("right") or right to left ("left").
-func upward(o RenderOrder) bool   { return o == RightUp || o == LeftUp }
-func leftward(o RenderOrder) bool { return o == LeftDown || o == LeftUp }
-
 func (s *TilemapExtract) pushTiles(m *Map, l *Layer, tl *TileLayer, pl placement, bounds gfx.Rect) {
 	x0, x1, y0, y1 := visibleCells(m, l, pl, bounds)
 	if x0 >= x1 || y0 >= y1 {
@@ -198,14 +184,12 @@ func (s *TilemapExtract) pushTiles(m *Map, l *Layer, tl *TileLayer, pl placement
 }
 
 // pushCells queues one item per non-empty cell of [x0, x1) x [y0, y1), in
-// the map's render order.
+// render order: row by row from the top, each from the left.
 func (s *TilemapExtract) pushCells(m *Map, l *Layer, tl *TileLayer, pl placement, x0, x1, y0, y1 int) {
-	ys, ye, dy := renderOrder(y0, y1, upward(m.RenderOrder))
-	xs, xe, dx := renderOrder(x0, x1, leftward(m.RenderOrder))
 	delta := pl.delta()
-	for cy := ys; cy != ye; cy += dy {
+	for cy := y0; cy < y1; cy++ {
 		row := (cy - l.Origin.Y) * l.W
-		for cx := xs; cx != xe; cx += dx {
+		for cx := x0; cx < x1; cx++ {
 			if c := l.Cells[row+cx-l.Origin.X]; c != 0 {
 				s.pushCell(m, tl, pl.pos, delta, c, cx, cy)
 			}

@@ -13,9 +13,8 @@ import (
 type sceneOwners map[ecs.Entity]*Scene
 
 // SceneOf returns the scene that owns e: the scene that spawned it
-// ([Context.Spawn], [Scene.Own]) or loaded the level it belongs to
-// ([Scene.LoadLevel], [Scene.LoadMap], [Scene.LoadLevelBase]), else the
-// root. A dead entity, or one that no scene owns, returns the root. Map
+// ([Context.Spawn], [Scene.Own]) or loaded the room it belongs to
+// ([Scene.LoadRoom]), else the root. A dead entity, or one that no scene owns, returns the root. Map
 // layer entities count; other entities a map spawns do not.
 //
 // Systems that run per scene use it to pick their entities: a behavior
@@ -45,39 +44,35 @@ func (e *Engine) own(s *Scene, ents ...ecs.Entity) {
 	}
 }
 
-// ownObjects records the entities of objs for the level's scene.
-func (e *Engine) ownObjects(l *Level, objs []god.Object) {
-	if l.owner == nil {
+// ownObjects records the entities of objs for the room's scene.
+func (e *Engine) ownObjects(r *Room, objs []god.Object) {
+	if r.owner == nil {
 		return
 	}
 	for _, o := range objs {
-		e.own(l.owner, o.Entity)
+		e.own(r.owner, o.Entity)
 	}
 }
 
-// ownLevel records every entity a level spawned so far for s; the rest are
-// recorded as they spawn, through Level.owner.
-func (e *Engine) ownLevel(s *Scene, l *Level) {
-	l.owner = s
-	e.ownObjects(l, l.objects)
-	for _, m := range l.maps {
-		e.own(s, m.Layers...)
-	}
+// ownRoom records every entity a room spawned so far for s; the rest are
+// recorded as they spawn, through Room.owner.
+func (e *Engine) ownRoom(s *Scene, r *Room) {
+	r.owner = s
+	e.ownObjects(r, r.objects)
+	e.own(s, r.tiles.Layers...)
 }
 
-// forgetLevel drops the records of a scene level that is unloaded before its
+// forgetRoom drops the records of a scene's room that is unloaded before its
 // scene pops (a room change in a scene).
-func (e *Engine) forgetLevel(l *Level) {
-	if l.owner == nil || len(e.owners) == 0 {
+func (e *Engine) forgetRoom(r *Room) {
+	if r.owner == nil || len(e.owners) == 0 {
 		return
 	}
-	for _, o := range l.objects {
+	for _, o := range r.objects {
 		delete(e.owners, o.Entity)
 	}
-	for _, m := range l.maps {
-		for _, en := range m.Layers {
-			delete(e.owners, en)
-		}
+	for _, en := range r.tiles.Layers {
+		delete(e.owners, en)
 	}
 }
 

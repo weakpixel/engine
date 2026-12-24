@@ -2,7 +2,7 @@
 
 Editors offer friendlier building blocks than raw components: a **feature** is a named bundle of components that an editor turns on and off as one ("Dynamic body"), and a **preset** is a starting point for a new object or prefab ("Physics crate").
 Both are editor data only.
-No run-time code reads them, and no level or prefab file names one: an object has a feature when it holds the feature's components, so files, saves and entities spawned in code need nothing new.
+No run-time code reads them, and no world or prefab file names one: an object has a feature when it holds the feature's components, so files, saves and entities spawned in code need nothing new.
 Any component can still be added to any object (see [Extra components](game-object-definition.md#extra-components)).
 
 An object has no class: it is the set of components it holds, and editors give every new object a `Transform`.

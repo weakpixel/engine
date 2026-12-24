@@ -3,9 +3,9 @@ package game
 import "github.com/weakpixel/engine/gfx"
 
 // Components are plain structs. A +game:component marker makes one a Game
-// Object component: levels and prefabs can set it, and the editor's
+// Object component: rooms and prefabs can set it, and the editor's
 // inspector shows its fields. A +game:view groups components into a typed
-// view for code (zz__gen.go); levels and prefabs never name it, an object
+// view for code (zz__gen.go); rooms and prefabs never name it, an object
 // is the set of components it holds. See doc/guide/god/api-game-object.md.
 
 // PlayerControl makes an entity walk where the player steers it.
@@ -19,7 +19,7 @@ type PlayerControl struct {
 
 // Player is the view of the character the player steers: a sprite that
 // walks. global/prefabs/player.prefab.json holds these components, and the
-// first level places it.
+// first room places it.
 // +game:view
 type Player struct {
 	// Where the player is and how it looks.

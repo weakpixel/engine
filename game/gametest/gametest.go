@@ -4,7 +4,7 @@
 // [Config] turns a game's Config into a headless, deterministic one: no
 // audio, keys from an input.ManualSource, and assets decoded and finished
 // inside Update (game.Config.InlineAssets). Without the wall clock, the
-// tick on which a level spawns or an asset changes is the same on a laptop,
+// tick on which a room spawns or an asset changes is the same on a laptop,
 // on CI and under -race, so a test counts ticks instead of waiting.
 // [Step] and [StepUntil] then drive the engine and fail the test on an
 // error.
@@ -12,11 +12,11 @@
 //	cfg, src := gametest.Config(game.Config{FS: assets})
 //	e := game.New(cfg)
 //	defer e.Close()
-//	l, err := e.LoadLevel("levels/first.level.json")
+//	r, err := e.LoadRoom("forest/forest.world.json", "start", tilemap.SpawnOptions{})
 //	if err != nil {
 //		t.Fatal(err)
 //	}
-//	gametest.StepUntil(t, e, 60, "the level spawns", l.Spawned)
+//	gametest.StepUntil(t, e, 60, "the room spawns", r.Spawned)
 //	src.Frame.Keys.Set(input.KeyD)
 //	gametest.Step(t, e, 30)
 package gametest

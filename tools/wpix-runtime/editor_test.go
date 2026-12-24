@@ -18,7 +18,7 @@ import (
 )
 
 // TestHostDoesNotStart checks that the editor host runs Setup but not Start:
-// the open level is the editor's file, and the first level of game.gs does
+// the open world is the editor's file, and the first room of game.gs does
 // not spawn next to it.
 func TestHostDoesNotStart(t *testing.T) {
 	l, err := findLayout(copyGame(t))
@@ -33,30 +33,31 @@ func TestHostDoesNotStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.Level != "start/start.level.json" {
-		t.Errorf("Level = %q", g.Level)
+	if g.World != "start/start.world.json#start" {
+		t.Errorf("World = %q", g.World)
 	}
 	e, s, err := host.Build(g, host.Page{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer e.Close()
-	if s.Level() == nil {
-		t.Fatal("the editor did not open the level")
+	if s.Document() == nil {
+		t.Fatal("the editor did not open the world")
 	}
 	gametest.Step(t, e, 5)
 	s.Play()
 	gametest.Step(t, e, 40)
-	var n int
-	var x float32
-	for _, tr := range ecs.NewView1[gfx.Transform](e.World()).Each() {
+	n := 0
+	for range ecs.NewView1[gfx.Transform](e.World()).Each() {
 		n++
-		x = tr.Pos.X
 	}
-	// Setup ran (the mover system walked the hero) and Start did not (the
-	// level loader would spawn the first level a second time).
-	if n != 1 || x < 3 {
-		t.Errorf("%d entities, hero at x=%v; want one hero that walked", n, x)
+	hero, _ := s.Entity("hero")
+	x := ecs.GetComp[gfx.Transform](e.World(), hero).Pos.X
+	// The room has a hero and a spawn point. Setup ran (the mover system
+	// walked the hero) and Start did not (the room director would spawn the
+	// first room a second time).
+	if n != 2 || x < 3 {
+		t.Errorf("%d entities, hero at x=%v; want the room's 2 and a hero that walked", n, x)
 	}
 }
 
@@ -113,8 +114,8 @@ func TestFailedPageReportsErrors(t *testing.T) {
 		t.Fatal(buildErr)
 	}
 	defer e.Close()
-	if s.Level() != nil {
-		t.Error("a failed game.gs opened a level")
+	if s.Document() != nil {
+		t.Error("a failed game.gs opened a world")
 	}
 	gametest.Step(t, e, 3)
 	ready, errs := -1, 0

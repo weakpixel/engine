@@ -10,7 +10,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset/httpfs"
-	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
@@ -19,31 +18,24 @@ import (
 	// editor builds link them (internal/deps).
 	_ "github.com/weakpixel/engine/editor/feature"
 	"github.com/weakpixel/engine/editor/hostlink"
-	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/tiled"
-	"github.com/weakpixel/engine/tilemap"
 )
 
 // Stage says what the editor is editing and so what runs around it.
 type Stage string
 
 const (
-	// StageLevel edits a level among the game's systems: Game.Setup runs
-	// and the level's backdrop is loaded.
-	StageLevel Stage = "level"
 	// StagePrefab edits a prefab alone on a grid: no Game.Setup (only
-	// Game.Prefab), no levels and no game camera rig. Play runs the
+	// Game.Prefab), no room and no game camera rig. Play runs the
 	// engine's systems, those of Game.Prefab and the prefab's script
 	// behaviors on the prefab alone.
 	StagePrefab Stage = "prefab"
-	// StageWorld edits a native world (*.world.json): an overview of its
-	// rooms and one room at a time. Like the level stage Game.Setup runs,
-	// because rooms are played as levels; no backdrop is loaded, because the
-	// world's rooms spawn their own maps.
+	// StageWorld edits a native world (*.world.json) among the game's
+	// systems: an overview of its rooms and one room at a time. Game.Setup
+	// runs, and the world's rooms spawn their own maps.
 	StageWorld Stage = "world"
 )
 
@@ -63,12 +55,12 @@ type Game struct {
 	// built (open the asset library on it). The host sets Tool, and in the
 	// prefab stage the background and an empty camera rig.
 	Config func(fsys fs.FS) (game.Config, error)
-	// Setup adds the game's systems and state to e. It runs in the level
+	// Setup adds the game's systems and state to e. It runs in the world
 	// stage only, after e exists.
 	Setup func(e *game.Engine)
 	// Prefab adds systems and state to e in the prefab stage only, after e
 	// exists. Its systems run in the stage's Play and Step, and
-	// game.EditRunner systems in edit mode too. A game's level build and
+	// game.EditRunner systems in edit mode too. A game's editor build and
 	// its own wpix-editor (package editor/app) can share one function
 	// here. Nil adds nothing; [PrefabGame] leaves it nil.
 	//
@@ -78,26 +70,10 @@ type Game struct {
 	// its own script bindings installs them here and adds its behaviors
 	// runner where it fits.
 	Prefab func(e *game.Engine)
-	// Backdrop loads what surrounds the level at key (its Tiled map or
-	// world) and returns a function that unloads it, or nil. The host calls
-	// it for the first file in a package (<package>/...) and whenever the
-	// editor opens a file of another package, unloading the previous
-	// backdrop first; files at the asset root get none. The game owns the
-	// policy: it must not spawn the document at key, which the session
-	// spawns itself (SpawnOptions.SkipDocuments).
-	//
-	// Nil makes the host choose per file: for <name>.level.json the sibling
-	// <name>.tmj (loaded alone), else the sibling <name>.world (its children's
-	// documents still spawn), else, with a library, the level base
-	// <package>/<package> of the key's package (its map or world and its
-	// documents, LoadLevelBase); never the edited document.
-	Backdrop func(e *game.Engine, key string) (unload func())
-	// NoBackdrop makes the host load none: the game's systems load their
-	// own world. Backdrop is then ignored.
-	NoBackdrop bool
-	// Level is the level key opened when there is no host page
-	// (go run -tags editor). It is also the session's default Path.
-	Level string
+	// World is the world key, with "#<room>" to open one room, opened when
+	// there is no host page (go run -tags editor). It is also the session's
+	// default Path.
+	World string
 	// DataOnly keeps the components of the page's GOD files that the
 	// program does not link as data only (god.RegisterDataOnly): the
 	// documents check and show them, but they are not in the world. The
@@ -111,9 +87,9 @@ type Game struct {
 // Page is what the host page tells the game: which stage and file to open,
 // where the workspace's assets are, and how to reach the extension.
 type Page struct {
-	// Stage is the stage to run; "" means StageLevel.
+	// Stage is the stage to run; "" means StageWorld.
 	Stage Stage
-	// Path is the asset key of the first file; "" means Game.Level.
+	// Path is the asset key of the first file; "" means Game.World.
 	Path string
 	// GOD holds the texts of the project's GOD files. Build registers the
 	// components they name that the program has not registered, so a
@@ -215,7 +191,7 @@ func RunPage(g Game, p Page) error {
 }
 
 // Build creates the engine and the editor session for page p without
-// running it, so tests can tick it. In the level stage the session starts
+// running it, so tests can tick it. In the world stage the session starts
 // paused on p.Path; with a bridge the document comes from the extension,
 // without one the host opens the file from the assets.
 func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
@@ -224,9 +200,9 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	}
 	stage := p.Stage
 	if stage == "" {
-		stage = StageLevel
+		stage = StageWorld
 	}
-	if stage != StageLevel && stage != StagePrefab && stage != StageWorld {
+	if stage != StagePrefab && stage != StageWorld {
 		return nil, nil, fmt.Errorf("host: unknown stage %q", stage)
 	}
 	godErrs := registerGOD(p.GOD, g.DataOnly)
@@ -240,9 +216,8 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	}
 	path := p.Path
 	if path == "" {
-		path = g.Level
+		path = g.World
 	}
-	b := &backdrops{g: g, fsys: fsys}
 	// A headless run ticks on its own clock (RunHeadless): no pacing.
 	ecfg := editor.Config{Path: path, FixedRate: p.Headless}
 	if stage == StagePrefab {
@@ -250,15 +225,10 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		cfg.Background = prefabBackground
 		cfg.CameraRig = camera.Rig{}
 	}
-	if stage == StagePrefab || stage == StageWorld {
-		// These editor stages use the whole view, whatever the game's
-		// configured resolution. IntegerScale makes the logical screen the
-		// window itself at scale 1, with no letterbox bars.
-		cfg.Width, cfg.Height, cfg.IntegerScale = fillWindow, fillWindow, true
-	}
-	if stage == StageLevel && !g.NoBackdrop {
-		ecfg.OnOpen = b.open
-	}
+	// The editor stages use the whole view, whatever the game's configured
+	// resolution. IntegerScale makes the logical screen the window itself at
+	// scale 1, with no letterbox bars.
+	cfg.Width, cfg.Height, cfg.IntegerScale = fillWindow, fillWindow, true
 	var (
 		sess *editor.Session
 		br   *bridge.Bridge
@@ -296,14 +266,8 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 			g.Prefab(e)
 		}
 		installStageScripts(e, br)
-	}
-	if stage != StagePrefab {
-		if g.Setup != nil {
-			g.Setup(e)
-		}
-		if path != "" && stage == StageLevel {
-			b.open(e, path)
-		}
+	} else if g.Setup != nil {
+		g.Setup(e)
 	}
 	if plain && path != "" {
 		file := path
@@ -410,94 +374,6 @@ func (noList) IsDir(name string) bool                { return name == "." }
 func (noList) ReadDir(string) ([]fs.DirEntry, error) { return nil, nil }
 func (noList) ListTree(string) error                 { return nil }
 func (noList) Invalidate(...string)                  {}
-
-// backdrops tracks the loaded backdrop and what it was chosen for: the
-// package for a custom Game.Backdrop, the default's target (per file)
-// otherwise.
-type backdrops struct {
-	g      Game
-	fsys   fs.FS
-	pkg    string
-	target string
-	unload func()
-}
-
-// open makes the backdrop match the file at key, replacing the previous one.
-func (b *backdrops) open(e *game.Engine, key string) {
-	if b.g.NoBackdrop {
-		return
-	}
-	pkg := library.PackageOf(key)
-	if b.g.Backdrop != nil {
-		if pkg == b.pkg {
-			return
-		}
-		b.replace(pkg, "", nil)
-		if pkg != "" {
-			b.unload = b.g.Backdrop(e, key)
-		}
-		return
-	}
-	target, load := b.resolve(e, pkg, key)
-	if target == b.target {
-		return
-	}
-	b.replace(pkg, target, nil)
-	if load == nil {
-		return
-	}
-	l, err := load()
-	if err != nil {
-		log.Printf("host: backdrop: %v", err)
-		return
-	}
-	b.unload = func() { e.UnloadLevel(l) }
-}
-
-// replace unloads the current backdrop and records what the next one is for.
-func (b *backdrops) replace(pkg, target string, unload func()) {
-	if b.unload != nil {
-		b.unload()
-	}
-	b.pkg, b.target, b.unload = pkg, target, unload
-}
-
-// resolve picks the default backdrop of the file at key in package pkg: a
-// name for it, which changes whenever the backdrop should be reloaded, and
-// how to load it. The name is "" and load nil for no backdrop.
-func (b *backdrops) resolve(e *game.Engine, pkg, key string) (target string, load func() (*game.Level, error)) {
-	if pkg == "" {
-		return "", nil
-	}
-	if name := fileformat.TrimSuffix(key, ".level.json"); name != key {
-		if m := name + tiled.MapSuffix; b.exists(m) {
-			return "map " + m, func() (*game.Level, error) {
-				return e.LoadMap(m, tilemap.SpawnOptions{NoDocuments: true})
-			}
-		}
-		if w := name + tiled.WorldSuffix; b.exists(w) {
-			return "world " + w + " " + key, func() (*game.Level, error) {
-				return e.LoadMap(w, tilemap.SpawnOptions{SkipDocuments: []string{key}})
-			}
-		}
-	}
-	base := pkg + "/" + pkg
-	if e.Library() == nil || key == base+".level.json" || !b.exists(base+tiled.MapSuffix) && !b.exists(base+tiled.WorldSuffix) {
-		return "", nil
-	}
-	return "base " + base + " " + key, func() (*game.Level, error) {
-		return e.LoadLevelBase(base, tilemap.SpawnOptions{SkipDocuments: []string{key}})
-	}
-}
-
-// exists reports whether the game's asset FS has the file key.
-func (b *backdrops) exists(key string) bool {
-	if b.fsys == nil {
-		return false
-	}
-	_, err := fs.Stat(b.fsys, key)
-	return err == nil
-}
 
 // fillWindow is the logical size a stage is configured with. With
 // IntegerScale the engine picks the largest whole scale that fits that size

@@ -69,7 +69,7 @@ type StartupState struct {
 	// minimum time.
 	Elapsed, Duration time.Duration
 	// Ready and Total count the assets of the initial load (the global
-	// scope and every level loaded so far): how many are ready and how
+	// scope and every room loaded so far): how many are ready and how
 	// many there are.
 	Ready, Total int
 	// Alpha is the fade, 0 (black) to 1 (fully shown).

@@ -58,7 +58,7 @@ type Package struct {
 // Config is the optional library.json at the library root.
 type Config struct {
 	// Entries adds keys to a package's entries, by package name: a font
-	// size to preload ("global/fonts/ui.ttf#16"), a level or a file that is
+	// size to preload ("global/fonts/ui.ttf#16"), a world or a file that is
 	// also referenced but should load on its own.
 	Entries map[string][]string `json:"entries,omitempty"`
 	// Packages holds per-package settings, by package name.

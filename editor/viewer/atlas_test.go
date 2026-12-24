@@ -105,19 +105,19 @@ func (a atlasOnly) Open(s *toolshell.Shell, key string) error {
 	return a.atlasView.Open(s, key)
 }
 
-// TestAtlasRefusesAGridSheet: the atlas loader reads grid sheets too, but a
-// *.sheet.json is the sheet editor's, which lists and selects its frames.
-func TestAtlasRefusesAGridSheet(t *testing.T) {
+// TestAtlasRefusesATileset: the atlas loader reads tilesets too, but a
+// tileset has a preview of its own.
+func TestAtlasRefusesATileset(t *testing.T) {
 	files := fstest.MapFS{
-		"tiles.sheet.json": {Data: []byte(`{"image":"tiles.png","frameW":16,"frameH":16}`)},
-		"tiles.png":        {Data: pngBytes(t, 64, 32)},
+		"tiles.tsj": {Data: []byte(`{"image":"tiles.png","tilewidth":16,"tileheight":16,"columns":4,"tilecount":8}`)},
+		"tiles.png": {Data: pngBytes(t, 64, 32)},
 	}
 	v := atlasOnly{&atlasView{}}
-	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: "tiles.sheet.json", FS: files})
+	sh := toolshell.New(toolshell.Config{Name: "view", Tool: v, Key: "tiles.tsj", FS: files})
 	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 320, Height: 180, FS: files, Tool: sh, Input: game.InputConfig{Source: &input.ManualSource{}}})
 	t.Cleanup(e.Close)
-	if err := v.Open(sh, "tiles.sheet.json"); err == nil || !strings.Contains(err.Error(), "is not an atlas") {
-		t.Errorf("Open(tiles.sheet.json) = %v, want a refusal", err)
+	if err := v.Open(sh, "tiles.tsj"); err == nil || !strings.Contains(err.Error(), "is not an atlas") {
+		t.Errorf("Open(tiles.tsj) = %v, want a refusal", err)
 	}
 }
 

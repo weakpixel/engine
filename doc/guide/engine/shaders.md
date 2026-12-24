@@ -67,7 +67,7 @@ When the hero takes damage: `ecs.GetComp[Hit](w, hero).Left = flashTime`.
 
 The shader handle stays on the sprite the whole time. With `Params.x` at 0 the shader draws the sprite unchanged, so "turning the effect on" is just writing a number. That never moves the entity between archetypes.
 
-In a level or prefab file the same sprite is:
+In a world or prefab file the same sprite is:
 
 ```json
 "Sprite": { "ID": "chars/player.png", "Shader": "fx/flash.kage", "Params": [0, 0, 0, 0] }
@@ -248,7 +248,7 @@ Because the colors are premultiplied, `g` already carries the pixel's alpha. No 
 `Params` is plain data on the `Sprite` component, so anything that can change a component can drive an effect:
 
 - **A Go system**, as in the [quick start](#quick-start): keep the effect's state (time left, target color) in your own component and write `Params` from it every tick.
-- **Level and prefab files** set initial values (`"Params": [1, 0, 0, 1]` for a red outline that is on from the start).
+- **World and prefab files** set initial values (`"Params": [1, 0, 0, 1]` for a red outline that is on from the start).
 
 Patterns:
 
@@ -322,17 +322,17 @@ Effects that start at an event (a flash on a hit, a dissolve on death) still bel
 
 ## Tile layers
 
-A tile or image layer can draw through a shader, set in Tiled with two layer properties or from code:
+A tile or image layer can draw through a shader, set on the [world's layer](worlds.md#layers) or from code:
 
-| Tiled property | Meaning |
+| Layer field | Meaning |
 | --- | --- |
-| `shader` | The `.kage` key, relative to the map file like an image layer's image. Type `file` or `string`. |
-| `shaderParams` | `string`, up to four comma-separated numbers (`"0.25, 2"`); missing ones are 0. |
+| `shader` | The asset key of the `.kage` file. |
+| `shaderParams` | An array of four numbers, all 0 when left out. |
 
-`tilemap.Spawn` copies them into `TileLayer.Shader` and `TileLayer.Params`, which you can write at run time like `gfx.Sprite.Shader`. Group layers do not pass the properties on to their children.
+`tilemap.Spawn` copies them into `TileLayer.Shader` and `TileLayer.Params`, which you can write at run time like `gfx.Sprite.Shader`.
 
 - **Inputs.** The same as for sprites: `imageSrc0` is the tile image, the color argument is the layer tint, `Params` and `Time` are the uniforms. In a `Chunked` layer `imageSrc0` is the baked chunk image instead, and the shader still runs every frame, so `Time` animates it. Effects that read only the texel, `Time`, `Params` and the position `dst` look the same either way; effects that sample neighbouring texels (distortion, outline) see tile or chunk borders. For those use a [layer group](post-processing.md#layer-groups).
-- **A bad shader fails the map.** The shader is a dependency of the map like a tileset image: a missing file or a compile error fails the map load with the shader's error, and a `shaderParams` that is not up to four numbers fails it with the layer name. A zero `TileLayer.Shader` (or one set from code that is still loading or failed) draws normally.
+- **A bad shader does not fail the room.** The layer draws without it and the shader's own error is reported ([missing files](tilemaps.md#missing-tilesets-and-images)). `shaderParams` that are not four numbers are an error of the world document.
 - **Cost.** An unchunked layer costs one shader draw per visible tile; Ebiten merges them into one GPU batch, but the CPU cost is one call per tile. A `Chunked` layer costs one draw per visible chunk and per animated tile, so prefer `Chunked` for shaded layers ([chunk pre-rendering](tilemaps.md#chunk-pre-rendering)). Layers without a shader are unchanged.
 
 ## Particles
@@ -353,7 +353,7 @@ ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: 8, Y: 8}}, gfx.Label{
 })
 ```
 
-In a level or prefab both fields are written like on `Sprite`: `"Shader": "fx/outline.kage"`, `"Params": [0, 0, 0, 1]`.
+In a room or prefab both fields are written like on `Sprite`: `"Shader": "fx/outline.kage"`, `"Params": [0, 0, 0, 1]`.
 
 What the shader sees:
 
@@ -367,7 +367,7 @@ Custom extract systems get the same for `render.Item` of kind `KindText`, `KindN
 
 ## A second image
 
-`gfx.Sprite.Aux` hands the shader a second image as `imageSrc1`: a noise texture for a dissolve that looks hand-drawn, a mask, a palette strip, a normal map. It is a sprite handle, so any image or atlas frame works, of any size. In a level or prefab it is an asset key like `ID`: `"Aux": "fx/noise.png"`.
+`gfx.Sprite.Aux` hands the shader a second image as `imageSrc1`: a noise texture for a dissolve that looks hand-drawn, a mask, a palette strip, a normal map. It is a sprite handle, so any image or atlas frame works, of any size. In a room or prefab it is an asset key like `ID`: `"Aux": "fx/noise.png"`.
 
 ```go
 noise := render.LoadSprite(sc, "fx/noise.png")
@@ -422,7 +422,7 @@ The error reaches `Config.OnAssetError` (by default it is logged) and `render.Sh
 
 With [asset hot reload](assets.md#hot-reload) on (`Config.WatchInterval`, or a host calling `Assets().Changed`), saving a `.kage` file recompiles it and swaps the shader in place: the handle stays valid, and sprites, tile layers, particles, layer groups and post passes draw with the new shader on the next frame. A save that does not compile, or that declares `Params` or `Time` with the wrong type, keeps the previous shader drawing and reports `asset: reload failed, keeping previous version: <key>: <error>` once through `Config.OnAssetError`. In the [level editor](../../design/editor.md) the same error is shown in VSCode.
 
-`Params` that come from data follow too: a changed Tiled `shader` or `shaderParams` reaches the spawned [`TileLayer`](tilemaps.md) when its map reloads, unless game code wrote that field since `Spawn`. `Params` that game code sets (post passes, groups, systems) are code and do not reload.
+`Params` that come from data follow too: a changed layer `shader` or `shaderParams` reaches the spawned [`TileLayer`](tilemaps.md) when its map reloads, unless game code wrote that field since `Spawn`. `Params` that game code sets (post passes, groups, systems) are code and do not reload.
 
 ## Performance
 
@@ -434,7 +434,7 @@ With [asset hot reload](assets.md#hot-reload) on (`Config.WatchInterval`, or a h
 
 ## Limits
 
-- Tiled object layers are map data and are not drawn, so they have no shader. `gfx.DebugShape` has no shader fields (`render.Item` shapes do).
+- `gfx.DebugShape` has no shader fields (`render.Item` shapes do).
 - A sprite's shader paints only inside the sprite's rectangle: glows and outlines need transparent padding in the frame. Text and panels get a 4 pixel margin instead.
 - The per-sprite inputs are the `Params` vec4, the tint and one second image (`Aux`); for particles, the tint is the only per-particle input and there is no second image. `Time` is the same for all sprites.
 - Layer groups cannot nest or overlap.
@@ -450,7 +450,7 @@ With [asset hot reload](assets.md#hot-reload) on (`Config.WatchInterval`, or a h
 | `gfx.Label.Shader`, `.Params`, `gfx.NineSlice.Shader`, `.Params` | `gfx` | The same two fields on text and panels ([text, panels and shapes](#text-panels-and-shapes)). |
 | `render.LoadShader(sc, key)` | `render` | Handle now, load in the background. `LoadShaderSync` blocks; `HoldShader` adds an owner. |
 | `render.ShaderStore` | `render` | `Get` (nil `Shader` field = no shader), `Ready`, `Err`, `Key`, `Lookup`, `Generic`. From `ShaderStoreOf(srv)` or `StoresOf(srv).Shaders`. |
-| `tilemap.TileLayer.Shader`, `.Params` | `tilemap` | The shader and `Params` of a tile or image layer; `Spawn` sets them from the Tiled properties `shader` and `shaderParams`. |
+| `tilemap.TileLayer.Shader`, `.Params` | `tilemap` | The shader and `Params` of a tile or image layer; `Spawn` sets them from the layer's `shader` and `shaderParams`. |
 | `shader`, `params` in `*.fx.json` | `particles` | The same two fields on a particle effect: asset key and optional array of 4 numbers. |
 | `render.Item.Shader`, `Item.Params`, `Item.Aux` | `render` | The same fields on queue items of every drawn kind (sprite, canvas, text, nine-slice, rect, line, circle), for your own extract systems. |
 | `render.ShaderUniformParams` | `render` | `"Params"`: the uniform's name. |

@@ -9,7 +9,7 @@ import (
 
 // worldSchema builds the JSON Schema of a native world document
 // (*.world.json, doc/guide/engine/worlds.md). Its objects are GOD objects
-// with a "layer" field, so it needs the project's components like the level
+// with a "layer" field, so it needs the project's components like the prefab
 // schema. Cross references (layer, tileset and room ids, layer kinds, tile
 // counts) are checked by worldfile.Validate, not here.
 func worldSchema(comps []god.ComponentSchema) map[string]any {
@@ -34,6 +34,9 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 			}),
 		},
 	}
+	custom := map[string]any{"type": "object", "additionalProperties": map[string]any{"type": []any{"string", "number", "boolean"}},
+		"description": "Custom properties the game reads. A room inherits the world's, name by name."}
+	camera := map[string]any{"type": "object", "description": "Camera settings of the room; a room's go over the world's field by field."}
 	content := objS("A room's content of a tile layer (cells) or an image layer (picture).", nil, map[string]any{
 		"cellOrigin": point,
 		"width":      map[string]any{"type": "integer", "minimum": 0},
@@ -41,11 +44,13 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		"tiles":      map[string]any{"type": "array", "items": tile, "description": "width*height cells, row by row."},
 		"image":      xAsset(strS("The room's picture of an image layer, root-relative; absent shows the layer's."), "sprite"),
 	})
-	room := objS("A room: a part of the world loaded as one level.", []string{"id", "position", "size"}, map[string]any{
+	room := objS("A room: a part of the world that a game loads as one.", []string{"id", "position", "size"}, map[string]any{
 		"id":       strS("Unique in the world; the target of exits."),
 		"name":     strS("Label for editors."),
 		"position": vec,
 		"size":     vec,
+		"camera":   camera,
+		"props":    custom,
 		"layers": map[string]any{"type": "object", "additionalProperties": content,
 			"description": "The room's content of the world's tile and image layers, by layer id; a layer without an entry is empty."},
 		"objects": map[string]any{"type": "array", "items": object},
@@ -62,6 +67,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		"id":    strS("Unique in the world."),
 		"kind":  map[string]any{"enum": kinds, "description": "tiles: cells of its tilesets; image: a picture; objects: the objects whose layer names it."},
 		"name":  strS("Label for editors."),
+		"props": custom,
 		"ySort": boolS("Objects layers: draw the band sorted by Y."),
 		"effect": objS("Draw the band into its own image and composite it.", nil, map[string]any{
 			"shader":      xAsset(strS("A Kage shader for the composite."), "shader"),
@@ -95,6 +101,8 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 			"name":        strS("Label for editors."),
 			"defaultRoom": strS("Id of the room a world opens with."),
 			"tileSize":    point,
+			"camera":      camera,
+			"props":       custom,
 			"layers":      map[string]any{"type": "array", "items": layer, "maxItems": worldfile.MaxLayers},
 			"tilesets": map[string]any{"type": "array", "items": objS("", []string{"id", "source"}, map[string]any{
 				"id":     strS("Unique in the world; tile layers name it."),

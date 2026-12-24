@@ -33,14 +33,14 @@ The engine's command-line tools run as `go tool wpix <command>` at the engine ve
 | `zz__gen.assets_embed.go` | The embed list of `assets/`, written by `make generate` |
 | `watch.go`, `watch_web.go` | Pushed asset changes for hot reload: none, or from the dev server in the `webdev` browser build |
 | `editor.go` | The editor build (`-tags editor`) that the VSCode extension runs |
-| `main_test.go`, `editor_test.go` | Run the game, and the editor build, without a window: the player walks, the editor opens the level |
-| `game/game.go` | Settings, input actions, `AddSystems` and the first level |
+| `main_test.go`, `editor_test.go` | Run the game, and the editor build, without a window: the player walks, the editor opens the world |
+| `game/game.go` | Settings, input actions, `AddSystems` and the first room |
 | `game/components.go` | The `PlayerControl` component and the `Player` view |
 | `game/player-system.go` | Moves the player by the move action |
-| `assets/` | The [asset library](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#the-layout): `global/` loads at start, every other folder is a package (`start/` holds the first level) |
+| `assets/` | The [asset library](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#the-layout): `global/` loads at start, every other folder is a package (`start/` holds the first world) |
 | `assets/.assetignore` | Files in `assets/` the game does not ship ([`.gitignore` syntax](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#ignoring-files)) |
-| `assets/start/start.level.json` | The first level. Open it in VSCode to edit it |
-| `assets/global/prefabs/player.prefab.json` | The player prefab the level places |
+| `assets/start/start.world.json` | The first world and its room. Open it in VSCode to edit it |
+| `assets/global/prefabs/player.prefab.json` | The player prefab the room places |
 | `assets/global/input/player.bindings.json` | Keys and gamepad buttons of the actions |
 | `build/god/` | Generated GOD files (not committed): the schema of every Game Object, read by the editor extension. Run `go generate ./...` once after cloning |
 | `web/index.html` | The page of the browser build |
@@ -48,7 +48,7 @@ The engine's command-line tools run as `go tool wpix <command>` at the engine ve
 
 ## Editing levels in VSCode
 
-Install the [Weakpixel VSCode extension](https://github.com/weakpixel/weakpixel-engine-vscode) (`.vscode/extensions.json` recommends it) and open `assets/start/start.level.json`: the game runs in the editor tab, and every change is written into the file.
+Install the [Weakpixel VSCode extension](https://github.com/weakpixel/weakpixel-engine-vscode) (`.vscode/extensions.json` recommends it) and open `assets/start/start.world.json`: the game runs in the editor tab, and every change is written into the file.
 
 ## Learn more
 

@@ -53,10 +53,6 @@ func (s Stores) Tilesets() tilemap.TilesetStore { return tilemap.TilesetStoreOf(
 // Maps returns the map store; see [tilemap.MapStoreOf].
 func (s Stores) Maps() tilemap.MapStore { return tilemap.MapStoreOf(s.srv) }
 
-// TiledWorlds returns the Tiled world (*.world) store; see
-// [tilemap.TiledWorldStoreOf].
-func (s Stores) TiledWorlds() tilemap.TiledWorldStore { return tilemap.TiledWorldStoreOf(s.srv) }
-
 // Worlds returns the store of native worlds (*.world.json).
 func (s Stores) Worlds() worldmap.WorldStore { return worldmap.WorldStoreOf(s.srv) }
 

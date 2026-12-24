@@ -16,6 +16,9 @@ type Room struct {
 	// Camera overrides the world's camera block field by field in this
 	// room; nil for none.
 	Camera *Camera `json:"camera,omitempty"`
+	// Props are the room's own custom properties. They go over the world's
+	// by name ([Props.Merge]).
+	Props Props `json:"props,omitempty"`
 	// Layers is the room's content of the world's tile and image layers, by
 	// layer id. A layer without an entry is empty in the room (an image
 	// layer then shows its own Image). Objects layers have no entry: their

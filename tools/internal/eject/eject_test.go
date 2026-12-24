@@ -53,7 +53,7 @@ func TestEjectBuilds(t *testing.T) {
 	if !strings.HasPrefix(string(mod), "module my-game\n") {
 		t.Errorf("go.mod:\n%s", mod)
 	}
-	for _, name := range []string{"game.gs", "assets/start/start.level.json", "main.go", "editor.go", "go.sum"} {
+	for _, name := range []string{"game.gs", "assets/start/start.world.json", "main.go", "editor.go", "go.sum"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Errorf("missing %s", name)
 		}

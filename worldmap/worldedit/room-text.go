@@ -9,8 +9,8 @@ import (
 )
 
 // RoomText returns the JSON object of the room id as the document writes
-// it. A room has its own "objects", so the paths of level edits reach them:
-// a host edits the room's objects with its level code on this text and
+// it. A room has its own "objects", so the paths of document edits reach them:
+// a host edits the room's objects with its document code on this text and
 // writes the result back with [EditRoom]. The result is a copy.
 func RoomText(doc []byte, id string) ([]byte, error) {
 	w, err := open(doc)

@@ -14,7 +14,7 @@ import (
 )
 
 // TestPlayerWalks runs the game without a window: it steps until the first
-// level has spawned the player, then holds D for half a second and checks
+// room has spawned the player, then holds D for half a second and checks
 // that the player walked right. Copy it for your own systems.
 func TestPlayerWalks(t *testing.T) {
 	// No audio, keys from src, and assets loaded inside each tick: every run
@@ -32,7 +32,7 @@ func TestPlayerWalks(t *testing.T) {
 	defer e.Close()
 	players := game.NewPlayerView(e.World())
 
-	gametest.StepUntil(t, e, 60, "the first level spawns the player", func() bool {
+	gametest.StepUntil(t, e, 60, "the first room spawns the player", func() bool {
 		_, ok := playerPos(players)
 		return ok
 	})

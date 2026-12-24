@@ -39,12 +39,12 @@ func gradientSheet(t *testing.T, n int) *fstest.MapFile {
 // shapes, in world and screen space under a zoomed, rotated camera.
 func TestDrawBatchedMatchesUnbatched(t *testing.T) {
 	files := fstest.MapFS{
-		"g.sheet.json": textFile(`{"image":"g.png","frameW":4,"frameH":4}`),
-		"g.png":        gradientSheet(t, 4),
+		"g.tsj": textFile(`{"image":"g.png","tilewidth":4,"tileheight":4,"columns":4,"tilecount":4}`),
+		"g.png": gradientSheet(t, 4),
 	}
 	e := newAssetEnv(t, files, 0)
 	sc := e.srv.NewScope("g")
-	ah := LoadAtlas(sc, "g.sheet.json")
+	ah := LoadAtlas(sc, "g.tsj")
 	e.settle(sc)
 	frames := AtlasStoreOf(e.srv).Get(ah).Order
 	if len(frames) != 4 {
@@ -141,7 +141,7 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 // texels and one in texel units.
 func TestDrawShadedMatchesDrawRectShader(t *testing.T) {
 	files := fstest.MapFS{
-		"g.sheet.json":     textFile(`{"image":"g.png","frameW":4,"frameH":4}`),
+		"g.tsj":            textFile(`{"image":"g.png","tilewidth":4,"tileheight":4,"columns":4,"tilecount":4}`),
 		"g.png":            gradientSheet(t, 4),
 		"fx/flash.kage":    textFile(kageFlash),
 		"fx/neighbor.kage": textFile(kageNeighbor),
@@ -149,7 +149,7 @@ func TestDrawShadedMatchesDrawRectShader(t *testing.T) {
 	}
 	e := newAssetEnv(t, files, 0)
 	sc := e.srv.NewScope("g")
-	ah := LoadAtlas(sc, "g.sheet.json")
+	ah := LoadAtlas(sc, "g.tsj")
 	shaders := []gfx.ShaderHandle{LoadShader(sc, "fx/flash.kage"), LoadShader(sc, "fx/neighbor.kage"), LoadShader(sc, "fx/texels.kage")}
 	e.settle(sc)
 	frames := AtlasStoreOf(e.srv).Get(ah).Order

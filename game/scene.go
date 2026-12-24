@@ -42,7 +42,7 @@ type SceneOptions struct {
 }
 
 // Scene is one top-level screen of the game (title, gameplay, pause): its own
-// systems, levels, entities and asset scope, run while it is on the engine's
+// systems, rooms, entities and asset scope, run while it is on the engine's
 // scene stack. Create it with [NewScene], add systems, then [Engine.Push] it.
 // A Scene belongs to one Engine. Like the Engine, it is single-goroutine.
 type Scene struct {
@@ -55,9 +55,9 @@ type Scene struct {
 	pushed bool
 	engine *Engine
 
-	levels []*Level
-	owned  []ecs.Entity
-	scope  *asset.Scope
+	rooms []*Room
+	owned []ecs.Entity
+	scope *asset.Scope
 
 	enter, exit, cover, uncover func(*Engine, *Scene)
 }
@@ -114,11 +114,11 @@ func (s *Scene) AddRunner(st Stage, name string, r Runner) {
 
 // OnEnter registers fn to run each time the scene is pushed, after its Init
 // (the first time) and with the scene already on the stack. Spawn the
-// scene's entities and load its levels here.
+// scene's entities and load its rooms here.
 func (s *Scene) OnEnter(fn func(*Engine, *Scene)) { s.enter = fn }
 
 // OnExit registers fn to run when the scene is popped or replaced, before
-// its levels, owned entities and scope are cleaned up.
+// its rooms, owned entities and scope are cleaned up.
 func (s *Scene) OnExit(fn func(*Engine, *Scene)) { s.exit = fn }
 
 // OnCover registers fn to run when another scene is pushed on top of this
@@ -129,33 +129,9 @@ func (s *Scene) OnCover(fn func(*Engine, *Scene)) { s.cover = fn }
 // for a [Engine.Replace]).
 func (s *Scene) OnUncover(fn func(*Engine, *Scene)) { s.uncover = fn }
 
-// LoadLevel is [Engine.LoadLevel] for a level the scene owns: popping the
+// LoadRoom is [Engine.LoadRoom] for a room the scene owns: popping the
 // scene unloads it. It returns an error if the scene was never pushed.
-func (s *Scene) LoadLevel(path string) (*Level, error) {
-	if err := s.checkEngine("LoadLevel"); err != nil {
-		return nil, err
-	}
-	return s.own(s.engine.LoadLevel(path))
-}
-
-// LoadMap is [Engine.LoadMap] for a level the scene owns.
-func (s *Scene) LoadMap(path string, opts tilemap.SpawnOptions) (*Level, error) {
-	if err := s.checkEngine("LoadMap"); err != nil {
-		return nil, err
-	}
-	return s.own(s.engine.LoadMap(path, opts))
-}
-
-// LoadLevelBase is [Engine.LoadLevelBase] for a level the scene owns.
-func (s *Scene) LoadLevelBase(base string, opts tilemap.SpawnOptions) (*Level, error) {
-	if err := s.checkEngine("LoadLevelBase"); err != nil {
-		return nil, err
-	}
-	return s.own(s.engine.LoadLevelBase(base, opts))
-}
-
-// LoadRoom is [Engine.LoadRoom] for a level the scene owns.
-func (s *Scene) LoadRoom(worldKey, roomID string, opts tilemap.SpawnOptions) (*Level, error) {
+func (s *Scene) LoadRoom(worldKey, roomID string, opts tilemap.SpawnOptions) (*Room, error) {
 	if err := s.checkEngine("LoadRoom"); err != nil {
 		return nil, err
 	}
@@ -169,17 +145,17 @@ func (s *Scene) checkEngine(op string) error {
 	return nil
 }
 
-// own records a level the engine loaded for the scene.
-func (s *Scene) own(l *Level, err error) (*Level, error) {
+// own records a room the engine loaded for the scene.
+func (s *Scene) own(r *Room, err error) (*Room, error) {
 	if err == nil {
-		s.levels = append(s.levels, l)
-		s.engine.ownLevel(s, l)
+		s.rooms = append(s.rooms, r)
+		s.engine.ownRoom(s, r)
 	}
-	return l, err
+	return r, err
 }
 
 // Own records entities spawned by the scene's systems; popping the scene
-// deletes those still alive. Entities of the scene's levels need no Own.
+// deletes those still alive. Entities of the scene's rooms need no Own.
 //
 // The entities are recorded for [Engine.SceneOf] while the scene is on the
 // stack (from its push on, for entities owned before it).
@@ -206,12 +182,12 @@ func (s *Scene) Scope() *asset.Scope {
 	return s.scope
 }
 
-// cleanup unloads the scene's levels, deletes its owned entities that are
+// cleanup unloads the scene's rooms, deletes its owned entities that are
 // still alive and releases its scope, so a pushed again scene starts empty.
 func (s *Scene) cleanup() {
 	e := s.engine
-	for i := len(s.levels) - 1; i >= 0; i-- {
-		e.UnloadLevel(s.levels[i])
+	for i := len(s.rooms) - 1; i >= 0; i-- {
+		e.UnloadRoom(s.rooms[i])
 	}
 	for _, en := range s.owned {
 		if e.world.IsAlive(en) {
@@ -222,5 +198,5 @@ func (s *Scene) cleanup() {
 		s.scope.Release()
 	}
 	e.forgetScene(s)
-	s.levels, s.owned, s.scope = nil, nil, nil
+	s.rooms, s.owned, s.scope = nil, nil, nil
 }

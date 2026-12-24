@@ -49,7 +49,7 @@ Exactly one of `Image`, `Path` and `Draw` must be set; `New` panics with `game: 
 
 **Timing.** Each screen fades in, holds and fades out, and stays up for at least its `Duration`. The minimum is per screen, so two 5 s screens take at least 10 s. Earlier screens advance on time alone; the last one stays up until the initial load is done (and `Ready`, if set, returns true), then fades out. Time is simulation time (the sum of tick lengths), so the screen does not run down in a hidden browser tab.
 
-**The initial load** is done when the boot load of `global/` (`e.Boot()`), the global scope and every level loaded so far are done and those levels have spawned. A failed asset or level counts as done (its error went to `OnAssetError`), so the screen never waits for something broken. Start the loads in a `Start` hook or a system's `Init`: game systems do not run while the screen is up, so a load started in a system's first `Run` comes after the screen. Use `Ready` for anything else.
+**The initial load** is done when the boot load of `global/` (`e.Boot()`), the global scope and every room loaded so far are done and those rooms have spawned. A failed asset or room counts as done (its error went to `OnAssetError`), so the screen never waits for something broken. Start the loads in a `Start` hook or a system's `Init`: game systems do not run while the screen is up, so a load started in a system's first `Run` comes after the screen. Use `Ready` for anything else.
 
 **Skipping.** Unless `NoSkip` is set, a key, mouse button, touch or pad button ends the current screen early. A key held since launch must be released first. Skipping never skips loading: on the last screen, a press before the initial load is done ends the screen as soon as loading finishes.
 
@@ -163,7 +163,7 @@ A native program that drives an editor build (the [MCP server](../tools.md#the-g
 | --- | --- |
 | `WPIX_BRIDGE` | `host:port` of the host's TCP listener. The editor bridge connects to it, sends `WPIX_BRIDGE_TOKEN` and a newline, then speaks the [editor protocol](../../design/editor-protocol.md#protocol) as JSON lines. When the host closes the connection the game quits. A host that cannot be reached is logged and the editor runs plain. |
 | `WPIX_BRIDGE_TOKEN` | The secret the game sends first; the host refuses a connection that does not present it. |
-| `WPIX_STAGE` | `level` or `prefab`: the editor stage. |
+| `WPIX_STAGE` | `world` or `prefab`: the editor stage. |
 | `WPIX_PATH` | The asset key of the first file. |
 | `WPIX_HEADLESS` | `1`: no window, no sound; the engine ticks at its rate. Needs `WPIX_BRIDGE` (the game ends with the connection). Nothing is drawn, so screenshots are not served. |
 

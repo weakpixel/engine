@@ -40,7 +40,7 @@ func AssetBase() (string, bool) {
 }
 
 // Stage returns the stage the host page asks for
-// (globalThis.weakpixelHost.stage: "level" or "prefab"), "" when it names
+// (globalThis.weakpixelHost.stage: "world" or "prefab"), "" when it names
 // none.
 func Stage() string { return hostString("stage") }
 

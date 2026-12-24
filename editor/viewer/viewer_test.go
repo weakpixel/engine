@@ -110,11 +110,11 @@ func TestViewerRefitsOnResize(t *testing.T) {
 func TestViewerCheck(t *testing.T) {
 	v := New().(*Viewer)
 	fsys := fstest.MapFS{
-		"levels/a.level.json": {Data: []byte(`{"x":1}`)},
-		"imports/level.json":  {Data: []byte(`{"type":"map","layers":[]}`)},
-		"imports/ui.json":     {Data: []byte(`{"frames":[],"meta":{"image":"ui.png"}}`)},
-		"imports/data.json":   {Data: []byte(`{"x":1}`)},
-		"imports/tiles.xml":   {Data: []byte(`<tileset/>`)},
+		"levels/a.lang.json": {Data: []byte(`{"x":1}`)},
+		"imports/level.json": {Data: []byte(`{"type":"map","layers":[]}`)},
+		"imports/ui.json":    {Data: []byte(`{"frames":[],"meta":{"image":"ui.png"}}`)},
+		"imports/data.json":  {Data: []byte(`{"x":1}`)},
+		"imports/tiles.xml":  {Data: []byte(`<tileset/>`)},
 	}
 	for _, key := range []string{"a.png", "dir/B.JPG", "c.jpeg"} {
 		if err := v.Check(fsys, key); err != nil {
@@ -126,8 +126,8 @@ func TestViewerCheck(t *testing.T) {
 			t.Errorf("Check(%q) = %v", key, err)
 		}
 	}
-	err := v.Check(fsys, "levels/a.level.json")
-	if err == nil || !strings.Contains(err.Error(), "view: a.level.json is not a file wpix-editor opens") || !strings.Contains(err.Error(), ".atlas.json") {
+	err := v.Check(fsys, "levels/a.lang.json")
+	if err == nil || !strings.Contains(err.Error(), "view: a.lang.json is not a file wpix-editor opens") || !strings.Contains(err.Error(), ".atlas.json") {
 		t.Errorf("Check(json) = %v", err)
 	}
 	// A plain .json or .xml is recognized by its content.
@@ -140,7 +140,7 @@ func TestViewerCheck(t *testing.T) {
 		t.Errorf("Check(data.json) = %v", err)
 	}
 	// An edited kind opens in its editor, never in the preview.
-	for _, key := range []string{"tiles.sheet.json", "hero.anim.json", "spark.fx.json"} {
+	for _, key := range []string{"hero.anim.json", "spark.fx.json"} {
 		if err := v.Check(fsys, key); err == nil || !strings.Contains(err.Error(), "editor, not in the preview") {
 			t.Errorf("Check(%q) = %v, want it refused", key, err)
 		}
@@ -189,22 +189,15 @@ func TestViewerStaysVisibleWhenPartlyOffscreen(t *testing.T) {
 }
 
 // The viewer advertises the capabilities of the previewer of the open
-// file: the map and world previews their own, others none.
+// file: the map and the tileset preview their own, others none.
 func TestPreviewCapabilities(t *testing.T) {
-	tests := []struct {
-		key  string
-		want []string
-	}{
-		{"world-1/level-1.tmj", []string{CapMapLayers}},
-		{"world-1/world-1.world", []string{CapWorldMaps}},
+	_, tv, _, _ := openFiles(t, testassets.Lib(), "world-1/level-1.tmj")
+	if got := tv.Capabilities(); !slices.Equal(got, []string{CapMapLayers}) {
+		t.Errorf("map capabilities = %v", got)
 	}
-	for _, tc := range tests {
-		t.Run(tc.key, func(t *testing.T) {
-			_, v, _, _ := openFiles(t, testassets.Lib(), tc.key)
-			if got := v.Capabilities(); !slices.Equal(got, tc.want) {
-				t.Errorf("capabilities = %v, want %v", got, tc.want)
-			}
-		})
+	_, sv, _, _ := openFiles(t, testassets.Lib(), "temple/temple.tsj")
+	if got := sv.Capabilities(); !slices.Equal(got, []string{CapTilesetTiles}) {
+		t.Errorf("tileset capabilities = %v", got)
 	}
 	_, v, _ := open(t, fstest.MapFS{"hero.atlas.json": {Data: []byte(hash)}, "hero.png": {Data: pngBytes(t, 32, 16)}}, "hero.atlas.json")
 	if got := v.Capabilities(); len(got) != 0 {

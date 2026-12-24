@@ -7,10 +7,10 @@ The other messages and the rules they share are in [editor-protocol.md](editor-p
 
 ## Paths
 
-The world stage opens a native world document (`*.world.json`, the page's `weakpixelHost.stage` `world`).
+The world stage opens a world document (`*.world.json`, the page's `weakpixelHost.stage` `world`).
 `open` and `document` always carry the whole world text.
 A path without a fragment (`forest.world.json`) opens the overview: every room's map at its position and no objects.
-A path with a room (`forest.world.json#start`) opens that room's objects for editing, like a level.
+A path with a room (`forest.world.json#start`) opens that room's objects for editing.
 Switching rooms is `open` with another fragment, so Play stops, the selection clears and the room is framed as for any file.
 An unknown room answers `applied` with `error` (`unknown room "<id>"`).
 
@@ -41,7 +41,7 @@ A drawn component's `Layer` stays the sublayer offset in the record's band.
 ## Grids
 
 `settings` takes `grid` as a number (square cells at the origin) or `{cellSize: {x, y}, origin: {x, y}}`; a cell side of 0 or less, or another value, answers `error` and keeps the grid.
-That grid is the host's, for levels and prefabs.
+That grid is the host's, for prefabs.
 A world uses the grids of its own `editor` block instead (`Session.ActiveGrid`):
 
 | View | Grid |
@@ -76,5 +76,5 @@ A stroke that changes nothing sends nothing.
 
 ## Undo
 
-The host owns the text and undo, as for a level.
+The host owns the text and undo.
 An undo is a `document` with the old text: the game applies it like any other, so a moved or resized room moves back, a created room and its map go away, an object that changed `layer` moves back into its old band, and painted cells reload as they were.

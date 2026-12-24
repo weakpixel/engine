@@ -4,11 +4,11 @@
 //
 //	wpix schema [-o dir] [god inputs...]
 //
-// The fixed kinds (anim, sheet, atlas, bindings, library, weakpixel) are
-// described by the tool. The level, prefab and world schemas come from the project's
+// The fixed kinds (anim, atlas, bindings, library, weakpixel) are
+// described by the tool. The prefab and world schemas come from the project's
 // GOD files: the inputs are files, directories or "..." patterns as for
 // `wpix doc`, by default god.specs of .weakpixel.json, else "./...".
-// Without GOD files, level, prefab and world are skipped.
+// Without GOD files, prefab and world are skipped.
 //
 // The output folder is -o, else schema.out of .weakpixel.json, else
 // build/schema. Each file is <kind>.schema.json. Files are generated; do not
@@ -90,10 +90,9 @@ func generate(dir string, godInputs []string, stdout io.Writer) error {
 	comps := defs.Components
 	switch {
 	case err != nil:
-		fmt.Fprintf(stdout, "level, prefab, world: skipped (no usable GOD files: %v)\n", err)
+		fmt.Fprintf(stdout, "prefab, world: skipped (no usable GOD files: %v)\n", err)
 	default:
-		files["level"] = documentSchema(false, comps)
-		files["prefab"] = documentSchema(true, comps)
+		files["prefab"] = prefabSchema(comps)
 		files["world"] = worldSchema(comps)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {

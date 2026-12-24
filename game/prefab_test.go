@@ -36,7 +36,7 @@ func TestLevelWithPrefabs(t *testing.T) {
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: prefabFiles(t), OnAssetError: func(error) {}})
 	defer e.Close()
 
-	l, err := e.LoadLevel("lvl.json")
+	l, err := loadDoc(e, "lvl.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,20 +70,20 @@ func TestLevelWithPrefabs(t *testing.T) {
 	}
 	tickUntil(t, e, func() bool { return e.Stores().Sprites().Ready(ecs.GetComp[gfx.Sprite](w, spawned).ID) }, func() {})
 
-	e.UnloadLevel(l)
+	e.UnloadRoom(l)
 	for range 3 {
 		if err := e.Update(); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if w.IsAlive(objs[0].Entity) || w.IsAlive(objs[1].Entity) {
-		t.Error("UnloadLevel left instances alive")
+		t.Error("UnloadRoom left instances alive")
 	}
 	if n := prefabs.Generic().Len(); n != 0 {
-		t.Errorf("%d prefabs loaded after UnloadLevel, want 0", n)
+		t.Errorf("%d prefabs loaded after UnloadRoom, want 0", n)
 	}
 	if n := asset.StoreOf[render.Texture](e.Assets()).Len(); n != 0 {
-		t.Errorf("%d textures loaded after UnloadLevel, want 0", n)
+		t.Errorf("%d textures loaded after UnloadRoom, want 0", n)
 	}
 }
 
@@ -93,27 +93,27 @@ func TestLevelWithPrefabsErrors(t *testing.T) {
 	defer e.Close()
 
 	for path, want := range map[string]string{
-		"bad-prefab.json":   `game: LoadLevel "bad-prefab.json": objects not spawned: prefab prefabs/bad.prefab.json failed to load`,
-		"bad-override.json": `game: LoadLevel "bad-override.json": objects not spawned: objects[0]: component Sprite: $.Layer: expected integer, got string`,
+		"bad-prefab.json":   `game: LoadDocument "bad-prefab.json": objects not spawned: prefab prefabs/bad.prefab.json failed to load`,
+		"bad-override.json": `game: LoadDocument "bad-override.json": objects not spawned: objects[0]: component Sprite: $.Layer: expected integer, got string`,
 	} {
-		l, err := e.LoadLevel(path)
+		l, err := loadDoc(e, path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		tickUntil(t, e, func() bool { return l.Err() != nil && !slices.Contains(e.docPending, l) }, func() {})
+		tickUntil(t, e, func() bool { return l.Err() != nil && !slices.Contains(e.pending, l) }, func() {})
 		if !strings.Contains(l.Err().Error(), want) {
 			t.Errorf("%s: Err = %v, want %q", path, l.Err(), want)
 		}
 		if l.Spawned() || len(l.Objects()) != 0 {
 			t.Errorf("%s: spawned anyway", path)
 		}
-		e.UnloadLevel(l)
+		e.UnloadRoom(l)
 	}
 	if len(reported) == 0 {
 		t.Error("nothing reported to OnAssetError")
 	}
 
-	if _, err := e.LoadLevelData("x", []byte(`{"objects":[{"prefab":"bad key#"}]}`)); err == nil || !strings.Contains(err.Error(), `game: LoadLevel "x": prefab "bad key#"`) {
+	if _, err := e.LoadDocument("x", []byte(`{"objects":[{"prefab":"bad key#"}]}`)); err == nil || !strings.Contains(err.Error(), `game: LoadDocument "x": prefab "bad key#"`) {
 		t.Errorf("bad key: %v", err)
 	}
 }
@@ -130,7 +130,7 @@ func TestLevelWithMultiObjectPrefab(t *testing.T) {
 		visual("torch", "0", "k1/sword") + `]}`)}
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys, OnAssetError: func(error) {}})
 	defer e.Close()
-	l, err := e.LoadLevel("lvl.json")
+	l, err := loadDoc(e, "lvl.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,5 +156,5 @@ func TestLevelWithMultiObjectPrefab(t *testing.T) {
 	if w.IsAlive(byID["k1/sword"]) || w.IsAlive(byID["torch"]) {
 		t.Error("the part or the torch survived its root")
 	}
-	e.UnloadLevel(l) // the entities are gone already: must not panic
+	e.UnloadRoom(l) // the entities are gone already: must not panic
 }

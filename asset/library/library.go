@@ -237,7 +237,7 @@ func (l *Library) packKey(name string) string {
 
 // hookPackage returns package name for a mount hook of a package that
 // another one uses: its files must be readable, which needs its folder
-// listed but none of its references (a level that uses a large art
+// listed but none of its references (a world that uses a large art
 // package does not read that package's atlases). Without a catalog it has
 // the name and files only.
 func (l *Library) hookPackage(name string) (*Package, bool) {
@@ -291,7 +291,7 @@ func (l *Library) Unmount(prefix string, fsys fs.FS) bool {
 // uses into sc and blocks until they are mounted, so the package's files
 // can be read right away, by LoadSync calls for example. With loose files
 // it does nothing. Use it at boot (game.New mounts boot/ or global/ this
-// way), never in a running level: it drives the server like
+// way), never in a running room: it drives the server like
 // asset.LoadSync.
 //
 // It returns the joined errors of the packs that failed, and panics like
@@ -346,7 +346,7 @@ func (l *Library) LoadPackage(sc *asset.Scope, name string) *Load {
 // HoldPackage mounts the packs of the package name and of the packages it
 // uses into sc, like [Library.LoadPackage], but loads no entries: the
 // package's files become readable for loads that name them. The engine
-// calls it before a level of the package spawns. It panics like
+// calls it before a room of the package spawns. It panics like
 // LoadPackage.
 func (l *Library) HoldPackage(sc *asset.Scope, name string) *Load {
 	return l.start("HoldPackage", sc, name, false)

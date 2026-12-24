@@ -14,19 +14,30 @@ import (
 	"github.com/weakpixel/engine/render"
 )
 
-// shaderEnv is an env whose plainMap layer "l" carries a shader and params
-// (as properties, so Spawn copies them), next to an image layer without.
+const testKage = `//kage:unit pixels
+
+package main
+
+var Params vec4
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	return imageSrc0At(src) * color
+}
+`
+
+// shaderEnv is an env whose plainMap layer "l" carries a shader and params,
+// which Spawn copies.
 func shaderEnv(t *testing.T) *xenv {
 	t.Helper()
-	props := `,"properties":[{"name":"shader","type":"file","value":"fx/w.kage"},{"name":"shaderParams","type":"string","value":"2,3"}]`
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", props), "fx/w.kage": testKage})
+	props := `,"shader":"fx/w.kage","shaderParams":[2,3,0,0]`
+	e := newXEnv(t, map[string]string{mWorld: plainMap(props), "fx/w.kage": testKage})
 	return e
 }
 
 func TestSpawnCopiesLayerShader(t *testing.T) {
 	e := shaderEnv(t)
-	es := e.spawn("m.tmj", SpawnOptions{})
-	h, _ := LoadMapSync(e.srv.Global(), "m.tmj")
+	es := e.spawn(mRoom, SpawnOptions{})
+	h, _ := LoadMapSync(e.srv.Global(), mRoom)
 	m := MapStoreOf(e.srv).Get(h)
 	tls, _ := spawned(t, e.w, es)
 	if tls[0].Shader.IsZero() || tls[0].Shader != m.Layers[0].Shader || tls[0].Params != ([4]float32{2, 3}) {
@@ -36,7 +47,7 @@ func TestSpawnCopiesLayerShader(t *testing.T) {
 
 func TestUnchunkedTileItemsCarryShader(t *testing.T) {
 	e := shaderEnv(t)
-	e.spawn("m.tmj", SpawnOptions{})
+	e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	items := e.items()
@@ -52,7 +63,7 @@ func TestUnchunkedTileItemsCarryShader(t *testing.T) {
 
 func TestChunkedItemsCarryShader(t *testing.T) {
 	e := shaderEnv(t)
-	e.spawn("m.tmj", SpawnOptions{Chunked: true})
+	e.spawn(mRoom, SpawnOptions{Chunked: true})
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(150 * time.Millisecond)
 	items := e.items()
@@ -67,8 +78,8 @@ func TestChunkedItemsCarryShader(t *testing.T) {
 }
 
 func TestRuntimeShaderChange(t *testing.T) {
-	e := newXEnv(t, map[string]string{"m.tmj": plainMap("", ""), "fx/w.kage": testKage})
-	es := e.spawn("m.tmj", SpawnOptions{})
+	e := newXEnv(t, map[string]string{mWorld: plainMap(""), "fx/w.kage": testKage})
+	es := e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	for _, it := range e.items() {
@@ -99,20 +110,20 @@ func shaderHandle(t *testing.T, e *xenv) gfx.ShaderHandle {
 
 // reloadMapShader replaces m.tmj and reloads it.
 func reloadMapShader(e *xenv, files fstest.MapFS, props string) {
-	files["m.tmj"] = textFile(plainMap("", props))
-	e.srv.Changed("m.tmj")
+	files[mWorld] = textFile(plainMap(props))
+	e.srv.Changed(mWorld)
 	for range 10 {
 		e.srv.Update()
 	}
 }
 
 func TestLayerShaderFollowsMapReload(t *testing.T) {
-	const props = `,"properties":[{"name":"shader","type":"file","value":"fx/w.kage"},{"name":"shaderParams","type":"string","value":"%s"}]`
+	const props = `,"shader":"fx/w.kage","shaderParams":[%s,0,0]`
 	files := tilesetFiles(t)
 	files["fx/w.kage"] = textFile(testKage)
-	files["m.tmj"] = textFile(plainMap("", fmt.Sprintf(props, "2,3")))
+	files[mWorld] = textFile(plainMap(fmt.Sprintf(props, "2,3")))
 	e := newXEnvFS(t, files, image.Pt(16, 16), 1)
-	es := e.spawn("m.tmj", SpawnOptions{})
+	es := e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	tl := tileLayerOf(e, es[0])
@@ -150,14 +161,14 @@ func TestLayerShaderFollowsMapReload(t *testing.T) {
 func TestLayerShaderFollowsShaderFileReload(t *testing.T) {
 	files := tilesetFiles(t)
 	files["fx/w.kage"] = textFile(testKage)
-	files["m.tmj"] = textFile(plainMap("", `,"properties":[{"name":"shader","type":"file","value":"fx/w.kage"}]`))
+	files[mWorld] = textFile(plainMap(`,"shader":"fx/w.kage"`))
 	e := newXEnvFS(t, files, image.Pt(16, 16), 1)
-	es := e.spawn("m.tmj", SpawnOptions{})
+	es := e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	tl := tileLayerOf(e, es[0])
 	shader := tl.Shader
-	h, _ := LoadMapSync(e.srv.Global(), "m.tmj")
+	h, _ := LoadMapSync(e.srv.Global(), mRoom)
 	maps := MapStoreOf(e.srv).Generic()
 	before := maps.Version(asset.HandleOf[Map](h.Ref))
 	shaders := render.ShaderStoreOf(e.srv)

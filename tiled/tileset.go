@@ -191,7 +191,7 @@ func (v rawVersion) check() error {
 // tell: positive tile sizes, a consistent grid, tile IDs in range, animation
 // frames that refer to existing tiles, and unsupported features.
 func DecodeTileset(data []byte) (*Tileset, error) {
-	if isXML(data) {
+	if IsXML(data) {
 		r, err := decodeTSX(data)
 		if r == nil {
 			return nil, err
@@ -208,8 +208,8 @@ func DecodeTileset(data []byte) (*Tileset, error) {
 	return decodeTileset(&r)
 }
 
-// isXML reports whether data starts like an XML document.
-func isXML(data []byte) bool {
+// IsXML reports whether data starts like an XML document.
+func IsXML(data []byte) bool {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	data = bytes.TrimLeft(data, " \t\r\n")
 	return len(data) > 0 && data[0] == '<'

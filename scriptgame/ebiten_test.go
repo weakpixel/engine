@@ -23,7 +23,7 @@ func main() {
 	ebiten.SetFullscreen(true)
 	ebiten.SetCursorMode(ebiten.CursorModeHidden)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
-	engine.Start("start.level.json")
+	engine.StartWorld("start.world.json", "", "")
 }`)
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func TestApplyWindowSkipsWhatDidNotChange(t *testing.T) {
 func main() {
 	ebiten.SetWindowPosition(10, 20)
 	ebiten.SetFullscreen(%s)
-	engine.Start("start.level.json")
+	engine.StartWorld("start.world.json", "", "")
 }`
 	first, err := loadSource(t, strings.Replace(tmpl, "%s", "false", 1))
 	if err != nil {
@@ -77,7 +77,7 @@ func TestMainRejectsCallsThatNeedARunningGame(t *testing.T) {
 		`ebiten.Quit()`,
 		`ebiten.MaximizeWindow()`,
 	} {
-		_, err := loadSource(t, "func main() {\n\t"+call+"\n\tengine.Start(\"x\")\n}")
+		_, err := loadSource(t, "func main() {\n\t"+call+"\n\tengine.StartWorld(\"x.world.json\", \"\", \"\")\n}")
 		if err == nil || !strings.Contains(err.Error(), "not available in main") {
 			t.Errorf("%s: error = %v, want one saying it is not available in main", call, err)
 		}
@@ -92,12 +92,12 @@ func TestMainImportsNamespacesUnderAliases(t *testing.T) {
 
 func main() {
 	eb.SetWindowTitle("aliased")
-	e.Start("start.level.json")
+	e.StartWorld("start.world.json", "", "")
 }`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.Title() != "aliased" || g.FirstLevel() != "start.level.json" {
-		t.Errorf("title %q, first level %q", g.Title(), g.FirstLevel())
+	if world, _ := g.FirstWorld(); g.Title() != "aliased" || world != "start.world.json" {
+		t.Errorf("title %q, first world %q", g.Title(), world)
 	}
 }

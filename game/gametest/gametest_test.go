@@ -16,8 +16,8 @@ import (
 	"github.com/weakpixel/engine/tilemap"
 )
 
-// mapFiles is a 2x1 map whose tileset needs an image: three assets, each
-// one a dependency of the one before.
+// mapFiles is a world with a 2x1 room whose tileset needs an image: assets that are
+// each a dependency of the one before.
 func mapFiles(t *testing.T) fstest.MapFS {
 	t.Helper()
 	var buf bytes.Buffer
@@ -25,38 +25,38 @@ func mapFiles(t *testing.T) fstest.MapFS {
 		t.Fatal(err)
 	}
 	return fstest.MapFS{
-		"m.tmj": {Data: []byte(`{"orientation":"orthogonal","width":2,"height":1,"tilewidth":8,"tileheight":8,
-			"tilesets":[{"firstgid":1,"source":"t.tsj"}],
-			"layers":[{"type":"tilelayer","name":"a","width":2,"height":1,"data":[1,2]}]}`)},
+		"m.world.json": {Data: []byte(`{"format":"weakpixel.world","version":0,"defaultRoom":"r","tileSize":{"x":8,"y":8},
+			"tilesets":[{"id":"t","source":"t.tsj"}],"layers":[{"id":"a","kind":"tiles","tilesets":["t"]}],
+			"rooms":[{"id":"r","position":{"x":0,"y":0},"size":{"x":16,"y":8},"layers":{"a":{"width":2,"height":1,"tiles":[0,1]}},"objects":[]}]}`)},
 		"t.tsj": {Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":2}`)},
 		"t.png": {Data: buf.Bytes()},
 	}
 }
 
-// spawnTicks loads the map in a new engine and returns the ticks until it
+// spawnTicks loads the room in a new engine and returns the ticks until it
 // has spawned.
 func spawnTicks(t *testing.T, fsys fstest.MapFS) int {
 	cfg, _ := gametest.Config(game.Config{FS: fsys})
 	e := game.New(cfg)
 	defer e.Close()
-	l, err := e.LoadMap("m.tmj", tilemap.SpawnOptions{})
+	l, err := e.LoadRoom("m.world.json", "", tilemap.SpawnOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return gametest.StepUntil(t, e, 60, "the map spawns", l.Spawned)
+	return gametest.StepUntil(t, e, 60, "the room spawns", l.Spawned)
 }
 
-// With inline assets a map spawns on the same tick in every run, also
+// With inline assets a room spawns on the same tick in every run, also
 // under -race, where workers and the commit budget would vary it.
 func TestInlineLoadIsDeterministic(t *testing.T) {
 	fsys := mapFiles(t)
 	want := spawnTicks(t, fsys)
 	if want == 0 {
-		t.Fatal("the map spawned without a tick")
+		t.Fatal("the room spawned without a tick")
 	}
 	for i := range 20 {
 		if got := spawnTicks(t, fsys); got != want {
-			t.Fatalf("run %d: the map spawned after %d ticks, want %d", i, got, want)
+			t.Fatalf("run %d: the room spawned after %d ticks, want %d", i, got, want)
 		}
 	}
 }

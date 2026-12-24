@@ -1,8 +1,8 @@
 package game
 
 import (
+	"slices"
 	"testing"
-	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
@@ -17,9 +17,8 @@ func (spawnRunner) Run(*Context)      {}
 
 func TestSceneOf(t *testing.T) {
 	fsys := mapFiles(t)
-	fsys["lvl.json"] = &fstest.MapFile{Data: []byte(visualDoc)}
 	e := newCameraEngine(t, Config{FS: fsys, InlineAssets: true})
-	rootLevel, err := e.LoadLevelData("root.json", []byte(visualDoc))
+	rootDoc, err := e.LoadDocument("root.json", []byte(visualDoc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,14 +26,14 @@ func TestSceneOf(t *testing.T) {
 
 	s := NewScene("s", SceneOptions{})
 	s.AddRunner(StageSimulate, "spawn", spawnRunner{})
-	var lvl, mapLvl *Level
+	var room, other *Room
 	var owned ecs.Entity
 	s.OnEnter(func(*Engine, *Scene) {
 		var err error
-		if lvl, err = s.LoadLevel("lvl.json"); err != nil {
+		if room, err = s.LoadRoom("m.world.json", "m2", tilemap.SpawnOptions{}); err != nil {
 			t.Fatal(err)
 		}
-		if mapLvl, err = s.LoadMap("m.tmj", tilemap.SpawnOptions{}); err != nil {
+		if other, err = s.LoadRoom("m.world.json", "m", tilemap.SpawnOptions{}); err != nil {
 			t.Fatal(err)
 		}
 		owned = ecs.NewEntity1(e.World(), gfx.Transform{})
@@ -45,7 +44,7 @@ func TestSceneOf(t *testing.T) {
 	}
 	e.Push(s)
 	update(t, e, 1)
-	tickUntil(t, e, func() bool { return mapLvl.Spawned() }, func() {})
+	tickUntil(t, e, func() bool { return room.Spawned() && other.Spawned() }, func() {})
 
 	check := func(what string, en ecs.Entity, want *Scene) {
 		t.Helper()
@@ -53,18 +52,18 @@ func TestSceneOf(t *testing.T) {
 			t.Errorf("SceneOf(%s) = %s, want %s", what, got.Name(), want.Name())
 		}
 	}
-	check("a root level object", rootLevel.Objects()[0].Entity, e.Root())
+	check("a root room object", rootDoc.Objects()[0].Entity, e.Root())
 	check("an unowned entity", loose, e.Root())
-	check("a scene level object", lvl.Objects()[0].Entity, s)
-	if len(mapLvl.Maps()) == 0 || len(mapLvl.Maps()[0].Layers) == 0 {
-		t.Fatalf("the map level spawned %d maps", len(mapLvl.Maps()))
+	check("a scene room object", room.Objects()[0].Entity, s)
+	if len(other.Map().Layers) == 0 {
+		t.Fatal("the room spawned no layers")
 	}
-	check("a scene map layer", mapLvl.Maps()[0].Layers[0], s)
+	check("a scene map layer", other.Map().Layers[0], s)
 	check("an owned entity", owned, s)
 	check("the zero entity", ecs.Entity{}, e.Root())
 	spawned := 0
 	for en := range e.owners {
-		if e.World().IsAlive(en) && !isLevelEntity(en, lvl, mapLvl) && en != owned {
+		if e.World().IsAlive(en) && !isRoomEntity(en, room, other) && en != owned {
 			spawned++
 		}
 	}
@@ -72,11 +71,11 @@ func TestSceneOf(t *testing.T) {
 		t.Errorf("%d ctx.Spawn entities recorded for the scene, want 1", spawned)
 	}
 
-	// A level unloaded before the pop forgets its entities.
-	obj := lvl.Objects()[0].Entity
-	e.UnloadLevel(lvl)
+	// A room unloaded before the pop forgets its entities.
+	obj := room.Objects()[0].Entity
+	e.UnloadRoom(room)
 	if _, ok := e.owners[obj]; ok {
-		t.Error("an unloaded scene level is still recorded")
+		t.Error("an unloaded scene room is still recorded")
 	}
 
 	e.Pop()
@@ -89,19 +88,15 @@ func TestSceneOf(t *testing.T) {
 	check("an entity owned by a popped scene", loose, e.Root())
 }
 
-func isLevelEntity(en ecs.Entity, levels ...*Level) bool {
-	for _, l := range levels {
+func isRoomEntity(en ecs.Entity, rooms ...*Room) bool {
+	for _, l := range rooms {
 		for _, o := range l.Objects() {
 			if o.Entity == en {
 				return true
 			}
 		}
-		for _, m := range l.Maps() {
-			for _, x := range m.Layers {
-				if x == en {
-					return true
-				}
-			}
+		if slices.Contains(l.Map().Layers, en) {
+			return true
 		}
 	}
 	return false

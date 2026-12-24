@@ -13,7 +13,7 @@ import (
 // the new text. msg is the message's JSON as the game sent it. handled is
 // false, with no text and no error, for a message this package does not
 // write: another type, and an "edit", "create" or "field" without a "room"
-// (those edit a level). On an error the text is not changed and no text is
+// (those edit a prefab). On an error the text is not changed and no text is
 // returned; the host reports it and keeps its document.
 //
 // The messages handled are roomMove, roomCreate, roomResize, tiles,

@@ -12,7 +12,7 @@ import (
 func fontFiles() fstest.MapFS {
 	return fstest.MapFS{
 		"fonts/ui.ttf":          {Data: goregular.TTF},
-		"levels/a.level.json":   {Data: []byte(`{"Label": {"Font": "fonts/ui.ttf#16"}, "L2": {"Font": "fonts/ui.ttf#24"}, "o": "fonts/other.ttf#99"}`)},
+		"levels/a.prefab.json":  {Data: []byte(`{"Label": {"Font": "fonts/ui.ttf#16"}, "L2": {"Font": "fonts/ui.ttf#24"}, "o": "fonts/other.ttf#99"}`)},
 		"prefabs/b.prefab.json": {Data: []byte(`{"Font": "fonts/ui.ttf#16", "x": "fonts/ui.ttf#9.5"}`)},
 		"notes.txt":             {Data: []byte("fonts/ui.ttf#77")},
 	}

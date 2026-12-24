@@ -15,7 +15,7 @@ func injectFixture(t *testing.T) (f *fixture, jumps *int) {
 	jump := acts.Button("jump", "Jump.")
 	acts.Freeze()
 	f = &fixture{t: t, src: &input.ManualSource{}}
-	f.s = New(Config{Path: "test.level.json", Events: func(ev Event) { f.events = append(f.events, ev) }})
+	f.s = New(Config{Path: "test.prefab.json", Events: func(ev Event) { f.events = append(f.events, ev) }})
 	f.e = game.New(game.Config{
 		NoAudio: true, Width: screenW, Height: screenH, FS: testFiles(t), Tool: f.s,
 		Input: game.InputConfig{Source: f.src, Actions: acts},

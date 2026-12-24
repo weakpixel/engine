@@ -56,7 +56,7 @@ func newInproc(t *testing.T) *inproc {
 	files := fstest.MapFS{"box.png": {Data: buf.Bytes()}}
 	p := &inproc{stop: make(chan struct{}), done: make(chan struct{}), conn: &procConn{}}
 	p.cl = newClient(p.conn, newLogRing())
-	p.b = bridge.New(editor.Config{Path: "test.level.json"}, toClient{p.cl})
+	p.b = bridge.New(editor.Config{Path: "test.prefab.json"}, toClient{p.cl})
 	p.conn.b = p.b
 	p.e = game.New(game.Config{
 		NoAudio: true, Width: 320, Height: 180, Tool: p.b, FS: files,
@@ -97,7 +97,7 @@ func visualObject(id string, x, y float64) string {
 		id, x, y)
 }
 
-func levelText(objs ...string) []byte {
+func docText(objs ...string) []byte {
 	return []byte(`{"objects":[` + strings.Join(objs, ",") + `]}`)
 }
 
@@ -113,7 +113,7 @@ func TestConn(t *testing.T) {
 	}
 
 	t.Run("document", func(t *testing.T) {
-		if err := cl.apply(ctx, "document", "", levelText(visualObject("a", 1, 2), visualObject("b", 30, 40))); err != nil {
+		if err := cl.apply(ctx, "document", "", docText(visualObject("a", 1, 2), visualObject("b", 30, 40))); err != nil {
 			t.Fatal(err)
 		}
 		st := cl.state()
@@ -191,8 +191,8 @@ func TestConn(t *testing.T) {
 	})
 
 	t.Run("errors", func(t *testing.T) {
-		errs, err := cl.sendSync(ctx, map[string]any{"type": "mapLayerHidden", "map": "no.tmj", "path": "x", "hidden": true})
-		if err != nil || len(errs) != 1 || !strings.Contains(errs[0], "no map layer") {
+		errs, err := cl.sendSync(ctx, map[string]any{"type": "worldLayerHidden", "layer": "x", "hidden": true})
+		if err != nil || len(errs) != 1 || !strings.Contains(errs[0], "no world is open") {
 			t.Errorf("errors %v, %v", errs, err)
 		}
 	})

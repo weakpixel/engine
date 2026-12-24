@@ -74,7 +74,7 @@ func (s Store) Generic() *asset.Store[Prefab] { return s.s }
 
 // Spawn spawns the prefab h refers to with overrides (see [Prefab.Spawn]).
 // It panics with "prefab: Spawn: <key> is not ready" if h is not Ready:
-// check [Store.Ready], or load the prefab with the level and wait for it.
+// check [Store.Ready], or load the prefab with the room and wait for it.
 func (s Store) Spawn(h Handle, overrides ...any) ecs.Entity {
 	p, state := s.Lookup(h)
 	if state != asset.Ready {

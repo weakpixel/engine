@@ -2,7 +2,6 @@ package viewer
 
 import (
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -125,43 +124,6 @@ func TestOutlines(t *testing.T) {
 	}
 }
 
-func TestLevelsOfMap(t *testing.T) {
-	files := map[string]bool{
-		"a/one.tmj": true, "a/one.level.json": true, "a/two.tmj": true,
-		"a/a.world": true, "a/a.level.json": true,
-		"b/b.tmj": true, "b/b.level.json": true, "b/other.tmj": true,
-		"loose.tmj": true, "loose.level.json": true,
-		"c/c.tmj": true,
-	}
-	look := fileLookup{
-		exists: func(k string) bool { return files[k] },
-		worldMaps: func(w string) []string {
-			if w == "a/a.world" {
-				return []string{"a/one.tmj", "a/two.tmj"}
-			}
-			return nil
-		},
-	}
-	for _, c := range []struct {
-		key  string
-		want []string
-	}{
-		{"a/one.tmj", []string{"a/one.level.json", "a/a.level.json"}},
-		{"a/two.tmj", []string{"a/a.level.json"}},
-		{"b/b.tmj", []string{"b/b.level.json"}},
-		{"b/other.tmj", nil},
-		{"loose.tmj", nil},
-		{"c/c.tmj", nil},
-	} {
-		if got := levelsOfMap(look, c.key); !slices.Equal(got, c.want) {
-			t.Errorf("levelsOfMap(%s) = %v, want %v", c.key, got, c.want)
-		}
-	}
-	if got := levelsOfWorld(look, "a/a.world"); !slices.Equal(got, []string{"a/a.level.json"}) {
-		t.Errorf("levelsOfWorld = %v", got)
-	}
-}
-
 func layerEntities(e *game.Engine) []tilemap.TileLayer {
 	var out []tilemap.TileLayer
 	for _, c := range ecs.NewView1[tilemap.TileLayer](e.World()).Each() {
@@ -186,7 +148,7 @@ func TestMapPreview(t *testing.T) {
 	if !ok || !mv.ready {
 		t.Fatalf("inner = %T, ready = %v", v.inner, ok)
 	}
-	m := mv.mapData()
+	m := mv.data()
 	// The map is 6 x 4 cells of 16 px: framed and centered.
 	if cam := e.Camera(); cam.Pos.X != 48 || cam.Pos.Y != 32 {
 		t.Errorf("camera = %+v, want centered on the 96 x 64 map", *cam)
@@ -197,7 +159,7 @@ func TestMapPreview(t *testing.T) {
 	_, total := hiddenCount(e)
 	drawable := 0
 	for _, l := range m.Layers {
-		if l.Kind == tilemap.Tiles || l.Kind == tilemap.Image {
+		if l.WorldLayer != "" {
 			drawable++
 		}
 	}
@@ -215,11 +177,11 @@ func TestMapPreview(t *testing.T) {
 	}
 	// A group's checkbox hides its children: every layer below entity-group.
 	group, children := -1, 0
-	for i, l := range m.Tiled.Layers {
-		if l.Kind == tilemap.Group && l.Name == "entity-group" {
+	for i, l := range m.Layers {
+		if l.Kind == tiled.GroupLayer && l.Name == "entity-group" {
 			group = i
 		}
-		if l.Parent == group && group >= 0 && (l.Kind == tilemap.Tiles || l.Kind == tilemap.Image) {
+		if l.Parent == group && group >= 0 && l.WorldLayer != "" {
 			children++
 		}
 	}
@@ -238,8 +200,8 @@ func TestMapPreview(t *testing.T) {
 
 	// The three point objects of the entities layer: hover the last, click it.
 	var ref objRef
-	for i := range m.Tiled.Layers {
-		if m.Tiled.Layers[i].Kind == tilemap.Objects && len(m.Tiled.Layers[i].Objects) > 0 {
+	for i := range m.Layers {
+		if m.Layers[i].Kind == tiled.ObjectLayer && len(m.Layers[i].Objects) > 0 {
 			ref = objRef{i, 2}
 			break
 		}
@@ -274,11 +236,6 @@ func TestMapPreview(t *testing.T) {
 	if got := label(t, v, "obj.which"); got == "3 (hover)" {
 		t.Errorf("a hidden layer's object is still hovered: %q", got)
 	}
-
-	// No package level around the map? It has one: level-1.level.json.
-	if _, ok := v.State().Find("level.0"); !ok {
-		t.Error("no Open button for level-1.level.json")
-	}
 }
 
 func TestMapReloadKeepsToggles(t *testing.T) {
@@ -290,16 +247,10 @@ func TestMapReloadKeepsToggles(t *testing.T) {
 	cam.Pos.X += 5 // not a Frame: the camera must stay where the user put it
 	*e.Camera() = cam
 	before := len(mv.ents)
-	v1 := mv.version
-	e.Assets().Changed("world-1/level-1.tmj")
-	for range 5 {
-		e.Update()
-		if mv.version != v1 {
-			break
-		}
-	}
-	if mv.version == v1 {
-		t.Fatal("the map did not reload after Changed")
+	v1 := mv.roomVersion
+	change(e, files, "world-1/level-1.tmj", strings.Replace(string(files["world-1/level-1.tmj"].Data), "[1,2,0,0,2,1", "[2,2,0,0,2,1", 1))
+	if mv.roomVersion == v1 {
+		t.Fatal("the map did not reload after the change")
 	}
 	if len(mv.ents) != before {
 		t.Errorf("entities = %d, want %d", len(mv.ents), before)
@@ -312,23 +263,99 @@ func TestMapReloadKeepsToggles(t *testing.T) {
 	}
 }
 
-func TestMapOpenButton(t *testing.T) {
-	_, v, _, rec := openFiles(t, testassets.Lib(), "world-1/level-1.tmj")
-	press(t, v, "level.0")
-	if got := opens(rec); !slices.Equal(got, []string{"world-1/level-1.level.json"}) {
-		t.Errorf("open messages = %v", got)
-	}
-	if _, err := v.Invoke("level.9", nil); !errors.Is(err, toolshell.ErrUnknownCommand) {
-		t.Error("an unknown level button was accepted")
+// change writes a new text for key and lets the engine reload it.
+func change(e *game.Engine, files fstest.MapFS, key, text string) {
+	files[key] = &fstest.MapFile{Data: []byte(text)}
+	e.Assets().Changed(key)
+	for range 5 {
+		e.Update()
 	}
 }
 
-func TestMapWithoutLevels(t *testing.T) {
+// A changed object shows at once, and the clicked one stays selected; a
+// broken file keeps the last good map, and so does a layer that went away.
+func TestMapReloadObjects(t *testing.T) {
 	files := testassets.Lib()
-	delete(files, "world-1/level-1.level.json")
-	_, v, _, _ := openFiles(t, files, "world-1/level-2.tmj")
-	if got := label(t, v, "levels.none"); !strings.Contains(got, "none") {
-		t.Errorf("levels = %q, want the section to say there are none", got)
+	const key = "world-1/level-1.tmj"
+	good := string(files[key].Data)
+	e, v, src, _ := openFiles(t, files, key)
+	mv := v.inner.(*mapView)
+	ref := mv.find("entity-group/entities", 1)
+	if !ref.ok() {
+		t.Fatal("no object 1")
+	}
+	moveTo(e, src, mv.shell, anchor(mv.object(ref)))
+	src.Frame.Mouse.Buttons = 1
+	e.Update()
+	src.Frame.Mouse.Buttons = 0
+	src.Frame.Mouse.X, src.Frame.Mouse.Y = 0, 0
+
+	change(e, files, key, strings.Replace(good, `"name":"player"`, `"name":"hero"`, 1))
+	if got := label(t, v, "obj.name"); got != "hero" {
+		t.Errorf("name after the change = %q", got)
+	}
+	change(e, files, key, "{")
+	if got := label(t, v, "obj.name"); got != "hero" || !mv.ready {
+		t.Errorf("name after a broken file = %q, ready %v", got, mv.ready)
+	}
+	total := len(layerEntities(e))
+	change(e, files, key, strings.Replace(good, `"id":6,"type":"tilelayer","name":"front"`, `"id":6,"type":"objectgroup","name":"front"`, 1))
+	if got := len(layerEntities(e)); got != total-1 {
+		t.Errorf("layers = %d, want %d without the front one", got, total-1)
+	}
+}
+
+// TestMapPreviewXML previews a map in Tiled's XML format like one in JSON,
+// also under a plain .xml name, and reloads it.
+func TestMapPreviewXML(t *testing.T) {
+	const text = `<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" renderorder="right-down" width="2" height="2" tilewidth="16" tileheight="16" infinite="0">
+ <tileset firstgid="1" source="../temple/temple.tsj"/>
+ <layer id="1" name="ground" width="2" height="2"><data encoding="csv">1,2,0,3</data></layer>
+ <group id="2" name="actors"><objectgroup id="3" name="people"><object id="1" name="player" x="8" y="8"><point/></object></objectgroup></group>
+</map>`
+	for _, key := range []string{"world-1/level-3.tmx", "world-1/imported.xml"} {
+		t.Run(key, func(t *testing.T) {
+			files := testassets.Lib()
+			files[key] = &fstest.MapFile{Data: []byte(text)}
+			e, v, _, _ := openFiles(t, files, key)
+			mv, ok := v.inner.(*mapView)
+			if !ok || !mv.ready {
+				t.Fatalf("inner = %T", v.inner)
+			}
+			if got := label(t, v, "map.size"); got != "2 × 2 cells, 32 × 32 px" {
+				t.Errorf("size = %q", got)
+			}
+			if got := len(layerEntities(e)); got != 1 {
+				t.Errorf("layers = %d, want 1", got)
+			}
+			if !mv.find("actors/people", 1).ok() {
+				t.Error("no object 1 in actors/people")
+			}
+			change(e, files, key, strings.Replace(text, `width="2" height="2" tilewidth`, `width="3" height="2" tilewidth`, 1))
+			if !mv.ready {
+				t.Error("a broken version took the preview away")
+			}
+			change(e, files, key, strings.Replace(text, `</map>`, `<layer id="4" name="top" width="2" height="2"><data encoding="csv">0,0,0,1</data></layer></map>`, 1))
+			if got := len(layerEntities(e)); got != 2 {
+				t.Errorf("layers after the change = %d, want 2", got)
+			}
+		})
+	}
+}
+
+func TestMapWarnings(t *testing.T) {
+	files := testassets.Lib()
+	const key = "world-1/level-1.tmj"
+	data := strings.Replace(string(files[key].Data), "{", `{"backgroundcolor":"#204060",`, 1)
+	files[key] = &fstest.MapFile{Data: []byte(data)}
+	_, v, _, _ := openFiles(t, files, key)
+	if got := label(t, v, "warning.0"); !strings.Contains(got, "background color") {
+		t.Errorf("warning = %q, want the background color that is left out", got)
+	}
+	_, v, _, _ = openFiles(t, files, "world-1/level-2.tmj")
+	if got := label(t, v, "warnings.none"); got != "none" {
+		t.Errorf("warnings = %q", got)
 	}
 }
 

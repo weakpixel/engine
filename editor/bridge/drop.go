@@ -8,7 +8,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/weakpixel/engine/anim"
@@ -127,8 +126,8 @@ func assetField(s *god.TypeSchema, kind string) ([]string, bool) {
 // are several, and sends "create" with the new object. A dropped prefab
 // becomes an instance of it.
 func (b *Bridge) drop(m inbound) {
-	if b.Level() == nil {
-		b.sendError(fmt.Errorf("drop %s: no level is open", m.Path))
+	if b.Document() == nil {
+		b.sendError(fmt.Errorf("drop %s: no document is open", m.Path))
 		return
 	}
 	kind := kindOf(m.Path)
@@ -205,7 +204,7 @@ func (b *Bridge) fileKind(p string) (fileformat.Kind, error) {
 // assetKey is the key a dropped file goes into a field of the asset kind
 // field with: the path itself, except for a file with several parts, of
 // which a field holds one. An animation gives its default clip (or the first
-// one), a sheet, atlas, export or tileset its first frame, and a font the
+// one), an atlas, export or tileset its first frame, and a font the
 // size 16.
 func (b *Bridge) assetKey(field, p string) (string, error) {
 	switch field {
@@ -224,7 +223,7 @@ func (b *Bridge) assetKey(field, p string) (string, error) {
 }
 
 func (b *Bridge) clipKey(p string) (string, error) {
-	h, err := anim.LoadClipSetSync(b.Level().Scope(), p)
+	h, err := anim.LoadClipSetSync(b.Document().Scope(), p)
 	if err != nil {
 		return "", err
 	}
@@ -240,7 +239,7 @@ func (b *Bridge) clipKey(p string) (string, error) {
 }
 
 func (b *Bridge) frameKey(p string) (string, error) {
-	h, err := render.LoadAtlasSync(b.Level().Scope(), p)
+	h, err := render.LoadAtlasSync(b.Document().Scope(), p)
 	if err != nil {
 		return "", err
 	}
@@ -282,11 +281,10 @@ func (b *Bridge) dropObject(c candidate, key string, pos gfx.Vec2) (json.RawMess
 }
 
 // newObject builds the document JSON of a new object that holds comps
-// (keyed by component key; it must hold a Transform): the Transform at pos,
-// the map's default layer (see editor.Session.DefaultLayer) in each drawn
-// component, and every value written as files hold it, without what
+// (keyed by component key; it must hold a Transform): the Transform at pos
+// and every value written as files hold it, without what
 // equals the defaults. Its id is "<name>-<n>" (name lower-cased), unused in
-// the level.
+// the document.
 func (b *Bridge) newObject(name string, comps map[string]json.RawMessage, pos gfx.Vec2) (json.RawMessage, error) {
 	at, err := json.Marshal(pos)
 	if err != nil {
@@ -294,15 +292,6 @@ func (b *Bridge) newObject(name string, comps map[string]json.RawMessage, pos gf
 	}
 	if comps[editor.TransformKey], err = setField(comps[editor.TransformKey], "Pos", at); err != nil {
 		return nil, fmt.Errorf("%s: %w", editor.TransformKey, err)
-	}
-	if layer, ok := b.DefaultLayer(pos); ok {
-		for _, key := range layerKeys {
-			if raw, has := comps[key]; has {
-				if comps[key], err = setField(raw, "Layer", json.RawMessage(strconv.Itoa(int(layer)))); err != nil {
-					return nil, fmt.Errorf("%s: %w", key, err)
-				}
-			}
-		}
 	}
 	for key, raw := range comps {
 		s := componentSchema(key)
@@ -339,9 +328,6 @@ func componentSchema(key string) *god.TypeSchema {
 	return nil
 }
 
-// layerKeys are the components that have a render Layer.
-var layerKeys = []string{"Sprite", "NineSlice", "Label", "ParticleEmitter"}
-
 // setField sets the top-level field name of the JSON object raw (empty
 // for {}) to value.
 func setField(raw json.RawMessage, name string, value json.RawMessage) (json.RawMessage, error) {
@@ -358,7 +344,7 @@ func setField(raw json.RawMessage, name string, value json.RawMessage) (json.Raw
 }
 
 // freshID returns "<name>-<n>" (name lower-cased) with the smallest n >= 1
-// that no object of the level uses.
+// that no object of the document uses.
 func (b *Bridge) freshID(name string) string {
 	used := map[string]bool{}
 	for _, id := range b.IDs() {

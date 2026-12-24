@@ -69,5 +69,5 @@ Decisions:
   Leaving the velocity alone gives the usual platformer crate that stops when the player stops; friction and gravity still act on it in the solver.
   Mass enters as a speed share (`Push / (Push + M)`) instead of a threshold, so heavy crates feel heavy without a cutoff.
 
-Not built: rotation, joints, sleeping, continuous collision, slopes, carrying riders on dynamic bodies no platform carries, bodies pushing `MoveAndSlide` movers, per-level gravity, a level-editor path mover.
+Not built: rotation, joints, sleeping, continuous collision, slopes, carrying riders on dynamic bodies no platform carries, bodies pushing `MoveAndSlide` movers, per-room gravity, a level-editor path mover.
 The pile benchmark spends about a fifth of its time in map lookups (warm-start and impact maps); a slice-based contact cache is the next step if it matters.

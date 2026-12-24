@@ -20,17 +20,17 @@ var goodLib = map[string]string{
 	"global/hero/hero.anim.json":     `{"version": 1, "sheet": "hero.aseprite.json"}`,
 	"global/hero/hero.aseprite.json": `{"meta": {"image": "hero.png"}}`,
 	"global/hero/hero.png":           "png",
-	"forest/forest.tmj":              `{"tilesets": [{"source": "../trees/trees.tsj"}]}`,
+	"forest/forest.world.json":       `{"tilesets": [{"source": "trees/trees.tsj"}]}`,
 	"trees/trees.tsj":                `{"image": "trees.png"}`,
 	"trees/trees.png":                "png",
 	"readme.txt":                     "hello",
 }
 
 var badLib = map[string]string{
-	"cave/cave.tmj":        `{"layers": [{"image": "../forest/bg.png"}, {"image": "Rock.png"}, {"image": "gone.png"}]}`,
+	"cave/cave.world.json": `{"layers": [{"image": "forest/bg.png"}, {"image": "cave/Rock.png"}, {"image": "cave/gone.png"}]}`,
 	"cave/rock.png":        "png",
 	"forest/bg.png":        "png",
-	"global/ui.sheet.json": `{"image": "../forest/bg.png"}`,
+	"global/ui.tsj":        `{"image": "../forest/bg.png"}`,
 	"title/Logo.png":       "png",
 }
 
@@ -97,9 +97,9 @@ func TestCheck(t *testing.T) {
 		t.Fatalf("good: code %d\n%s", code, out)
 	}
 	code, out, _ = runCheck(CheckOptions{Root: writeFiles(t, badLib)})
-	want := `cave/cave.tmj: error: reference "Rock.png": case mismatch, the file is cave/rock.png (embed, zip and HTTP are case-sensitive)
-cave/cave.tmj: error: reference "gone.png": no such file cave/gone.png
-global/ui.sheet.json: error: reference "../forest/bg.png": global/ uses package forest, which would stay mounted for good; move the file to global/
+	want := `cave/cave.world.json: error: reference "cave/Rock.png": case mismatch, the file is cave/rock.png (embed, zip and HTTP are case-sensitive)
+cave/cave.world.json: error: reference "cave/gone.png": no such file cave/gone.png
+global/ui.tsj: error: reference "../forest/bg.png": global/ uses package forest, which would stay mounted for good; move the file to global/
 title/Logo.png: warn: name "Logo.png": use lower-case [a-z0-9._-] only
 3 errors, 1 warnings
 `
@@ -129,7 +129,7 @@ func TestCheckJSON(t *testing.T) {
 	if code != exitError || r.Errors != 3 || r.Warnings != 1 || len(r.Findings) != 4 {
 		t.Fatalf("code %d, %+v", code, r)
 	}
-	if f := r.Findings[1]; f.Severity != "error" || f.Path != "cave/cave.tmj" || !strings.Contains(f.Msg, "no such file") {
+	if f := r.Findings[1]; f.Severity != "error" || f.Path != "cave/cave.world.json" || !strings.Contains(f.Msg, "no such file") {
 		t.Errorf("finding %+v", f)
 	}
 	code, out, _ = runCheck(CheckOptions{Root: writeFiles(t, goodLib), JSON: true})
@@ -149,8 +149,8 @@ func TestCheckJSON(t *testing.T) {
 
 func TestLs(t *testing.T) {
 	code, out, _ := runList(ListOptions{Root: writeFiles(t, goodLib)})
-	want := `forest: 1 files, 48 B
-  entry forest/forest.tmj
+	want := `forest: 1 files, 45 B
+  entry forest/forest.world.json
   uses trees
 global: 3 files, 79 B
   entry global/hero/hero.anim.json
@@ -239,7 +239,7 @@ func TestKeys(t *testing.T) {
 		"global/hero/hero.aseprite.json": `{"frames": [{"filename": "a", "frame": {"x":0,"y":0,"w":1,"h":1}, "duration": 100}], "meta": {"image": "hero.png", "frameTags": [{"name": "Idle L/R", "from": 0, "to": 0, "direction": "forward"}]}}`,
 		"global/hero/hero.png":           "png",
 		"global/hero/slime.ase.json":     `{"frames": [{"filename": "a", "frame": {"x":0,"y":0,"w":1,"h":1}, "duration": 100}], "meta": {"image": "hero.png", "frameTags": [{"name": "Hop", "from": 0, "to": 0, "direction": "forward"}]}}`,
-		"world-1/world-1.world":          `{"maps": []}`,
+		"world-1/world-1.world.json":     `{"rooms": []}`,
 		"readme.txt":                     "hello",
 	}
 	code, out, errOut := runKeys(KeysOptions{Root: writeFiles(t, lib), Pkg: "game"})
@@ -259,7 +259,7 @@ const (
 	KeyGlobalHeroHeroAseprite = "global/hero/hero.aseprite.json"
 	KeyGlobalHeroHeroPng      = "global/hero/hero.png"
 	KeyGlobalHeroSlimeAse     = "global/hero/slime.ase.json"
-	KeyWorld1World1World      = "world-1/world-1.world"
+	KeyWorld1World1World      = "world-1/world-1.world.json"
 )
 
 // Clip keys, one per tag of each clip set.

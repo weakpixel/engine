@@ -6,7 +6,7 @@
 e := game.New(game.Config{Width: 320, Height: 180, FS: os.DirFS("assets")})
 e.Layers().Set(1, render.LayerOptions{YSort: true})
 e.AddSystem(game.StageSimulate, "move", move)
-e.Start(func(e *game.Engine) { e.LoadLevel("one/one.level.json") })
+e.Start(func(e *game.Engine) { e.LoadRoom("forest/forest.world.json", "", tilemap.SpawnOptions{}) })
 
 // The Engine is an ebiten.Game; the window is yours to configure.
 ebiten.SetWindowSize(640, 360)
@@ -26,7 +26,7 @@ There is no `Engine.Run`: the engine does not pick the window size, title or res
 Plain struct, every zero value is a default: `Width`/`Height` (640x360), `IntegerScale`, `TPS` (Ebiten's), `FS`, `Library` (none; see below), `Workers` (GOMAXPROCS-1), `CommitBudget` (2ms), `InlineAssets` (off: decode and finish every asset inside `Update`, no workers and no budget, for [tests](getting-started.md#test) and tools), `KeepAlive` (0: released assets unload at once; [keep-alive](assets.md#keep-alive)), `WatchInterval` (off; [asset hot reload](assets.md#hot-reload) for development builds), `OnAssetError` (log), `TransparentPlaceholders`, `Background` (black), `Camera` (Zoom 1), `CameraRig` (the follow camera; zero is a hard follow of the `camera.Target` entity, see [camera.md](camera.md)), `World` (new), `Debug`, `StatsOverlay` (`StatsOff`), `SampleRate` (48000, or the rate of an existing Ebiten audio context), `NoAudio` (play through `sound.NullBackend`, never open the device), `FrameLog` (off), `Screenshots` (captures go to `./screenshots`; see [Screenshots](dev-tools.md#screenshots)), `Startup` (none; see [Startup screen](dev-tools.md#startup-screen)), `Input` (see below), `Tool` (none; see [the Tool hook](dev-tools.md#the-tool-hook)).
 
 
-`Config.Library` uses an [asset library](asset-library.md) instead of `FS`: the engine reads `Library.FS()`, loads `global/` at boot (`e.Boot()`), `e.LoadLevelBase(base, opts)` loads a level by its base key (`"forest/cave"`: its GOD document and map) into one `Level` and mounts the packages it needs, and `e.LoadPackage(sc, name)` preloads a package.
+`Config.Library` uses an [asset library](asset-library.md) instead of `FS`: the engine reads `Library.FS()`, loads `global/` at boot (`e.Boot()`), `e.LoadRoom` mounts the packages a world needs, and `e.LoadPackage(sc, name)` preloads a package.
 
 `Config.Input` (`game.InputConfig`) sets up the [input router](input.md): `Actions` (frozen by `New`; nil is an empty table), `Bindings` (asset key of the default bindings file, loaded on the Global scope and applied when ready), `Players` (1), `Assign` (`input.AssignSingle`), `JoinAction`, `Source` (nil reads Ebiten; set an `input.ManualSource` for tests), `OnError` (log), `HideTouchControls`.
 
@@ -39,7 +39,7 @@ assets, snapshot | input, simulate, camera, post | hierarchy, anim, render-prepa
 ```
 
 - The `hierarchy` stage writes the world `Transform` and the draw layers of entities with a `hierarchy.Parent` and deletes the children of dead parents; the `assets` stage runs it once more right after a document spawned objects. Like `anim` it runs every tick ([what runs when](#what-runs-when)). See [hierarchy.md](hierarchy.md).
-- The `assets` stage also spawns the layers of maps from `LoadMap` that became Ready this tick, before the snapshot. The extract stage queues tiles (`tilemap.TilemapExtract`) before sprites, and the particles (`particles.Extract`) right after them. The `anim` stage runs the `AnimationSystem` and then the `particles.System`; like animations, particles keep playing while a Tool pauses the game.
+- The `assets` stage also spawns the rooms whose world, map and prefabs became Ready this tick, before the snapshot. The extract stage queues tiles (`tilemap.TilemapExtract`) before sprites, and the particles (`particles.Extract`) right after them. The `anim` stage runs the `AnimationSystem` and then the `particles.System`; like animations, particles keep playing while a Tool pauses the game.
 - The `input` stage starts with the engine's `inputsys.InputSystem`: it applies a newly loaded bindings file and runs `Router.Update`, so your input systems read this tick's actions. The extract stage draws the touch regions (`inputsys.TouchControlsExtract`) after labels. See [input.md](input.md).
 - `AddSystem(stage, name, fn)` and `AddRunner(stage, name, runner)` add one [game system](#game-systems) to one of the four slots (`StageInput`, `StageSimulate`, `StageCamera`, `StagePost`). Runners get `Init`; plain functions do not. They are the systems of the root [scene](#scenes). The name is what the [timing page](dev-tools.md#timing) shows; it need not be unique, and an empty one panics (`game: AddSystem with an empty name`).
 - Adding after the first `Update` panics (`game: AddSystem after the first Update`).
@@ -118,36 +118,35 @@ The gameplay scene is covered, so its systems stop, and so does the room directo
 The menu's own `simulate` systems are held too (`Hold` is engine-wide), and its `input`, `camera` and `post` systems run, so read the menu's input in `StageInput`.
 In the editor's edit mode, only `EditRunner`s outside `simulate` run.
 
-## Levels
+## Rooms
 
-`LoadLevel(path)` reads a GOD file from `Config.FS`, spawns its objects at once (a document with [prefab instances](game-objects.md#prefabs) once its prefabs are Ready, see `Level.Spawned()`) and returns a `Level` with `Progress()`, `Done()`, `Err()`, `Objects()`. `Name()` returns the GOD file's optional top-level `"name"` (a [label for editors](../god/game-object-definition.md#document), `""` if none or for a map level). Assets load in the background (placeholders until ready) into a scope owned by the level. `UnloadLevel(l)` deletes the surviving entities and releases the scope. To switch without a gap: load the new level, wait for `Done()`, unload the old one.
-
-`LoadLevelBase(base, opts)` loads a level of the [asset library](asset-library.md#engine) by its base key (`"forest/cave"`): the optional `<base>.level.json` and `<base>.tmj`/`.world` into one `Level`; the document is the pair of the map (see `LoadMap`) and spawns once. With a library it first mounts the level's package and the packages it uses. `UnloadLevel` also unmounts its packs.
-
-`LoadRoom(worldKey, roomID, opts)` loads one room of a native world (`*.world.json`): its map and objects, with the world's tilesets and layer table shared by its rooms. See [worlds.md](worlds.md#loading-a-room).
-
-To move between levels through exits placed in the editor, with a transition, install the opt-in director of package `room`: [rooms.md](rooms.md).
-
-`LoadLevelData(path, data)` does the same for a document in memory (an editor's unsaved text, a downloaded level): `path` only names the level, assets still load from `Config.FS`. Errors read `game: LoadLevel "<path>": ...` for both. `Levels()` returns the loaded levels (GOD and map levels) in load order, as a copy; `UnloadLevel` removes a level from it. For tools that change a level's objects in place: `Level.Scope()` is the asset scope its keys resolve into, and `Level.SetObjects(objs)` replaces the list `UnloadLevel` deletes.
-
-### Tiled maps
-
-`LoadMap(path, opts)` loads a Tiled map (`*.tmj`, or a plain `*.json`) or world (`*.world`) into a scope owned by the returned `Level` and returns at once. The engine spawns the layers (one entity per tile and image layer, see [tilemaps.md](tilemaps.md#spawning-and-draw-order); loading Tiled files: [tiled.md](tiled.md)) in the `assets` stage of the tick in which the map, or every map of the world, becomes Ready; game systems of that tick already see them. Until then `Level.Spawned()` is false and `Level.Maps()` is empty. `Level.Maps()` lists each map's handle, world position and layer entities. `Level.Bounds()` is the union of the maps' rectangles in world coordinates (zero until spawned), for example for the camera bounds (`e.CameraRig().Bounds = level.Bounds()`). A map that fails to load spawns nothing and sets `Level.Err()`. `UnloadLevel` deletes the layer entities (and cancels a level that has not spawned yet). Another suffix is an error. `LoadLevel` stays GOD-only.
-
-**Paired documents.** A map `x.tmj` is loaded together with its GOD document `x.level.json` in the same folder; a world `w.world` with `w.level.json` plus each child map's `<map>.level.json`. Everything of one load lives in the `Level`'s one asset scope, `Level.Objects()` lists the objects of all documents in spawn order (the world's own document first, then per map in world-file order: its layers, then its document), `Level.Name()` is the first document's name, and one `UnloadLevel` removes it all. Every `*.level.json` is optional, and a missing one is not an error. A document that does not spawn (unreadable, invalid JSON or object, failed prefab) is joined into `Level.Err()` and sent to `OnAssetError`; the map and the other documents still spawn. A document with prefab instances spawns once its prefabs are Ready, independently of the others. `SpawnOptions.NoDocuments` loads the map alone, and `SpawnOptions.SkipDocuments` lists asset keys of documents not to spawn (for a tool that spawns that file itself); `tilemap.Spawn` ignores both. A group level looks files up in its group's file list; other levels use `fs.Stat` on `Config.FS`.
+The rooms of a game are the rooms of its [worlds](worlds.md). `LoadRoom(worldKey, roomID, opts)` loads one room and returns a `*game.Room` at once; `roomID` `""` is the world's default room:
 
 ```go
-level, _ := e.LoadMap("world-1.world", tilemap.SpawnOptions{BaseLayer: 0})
-// later, in a system:
-if level.Spawned() && !placed {
-	for _, lm := range level.Maps() {
-		m := e.Stores().Maps().Get(lm.Map)
-		if l, o, ok := m.Tiled.FindObject("player"); ok {
-			hero.Pos = tilemap.ObjectPos(l, o, lm.Pos)
-		}
-	}
-}
+r, err := e.LoadRoom("forest/forest.world.json", "start", tilemap.SpawnOptions{})
 ```
+
+The room's tile layers and Game Objects spawn in the `assets` stage of the tick in which its world, map and prefabs are Ready, so the game systems of that tick already see them. Assets load in the background (placeholders until ready).
+
+| Method | |
+| --- | --- |
+| `Spawned()` | true from the tick on in which the entities exist |
+| `Progress()`, `Done()` | the assets of the room; use them for a loading screen |
+| `Err()` | why the room did not spawn, joined with the assets that failed to load |
+| `World()`, `ID()`, `Name()` | the world's key, the room's id and its optional label |
+| `Bounds()` | the room's rectangle in the world |
+| `Objects()` | the spawned Game Objects, in document order |
+| `Map()` | the tile map: its handle, position and layer entities |
+| `TileAt(layer, pos)` | the tile at a world position, for its [custom properties](tiled.md#tile-properties) |
+| `Props()`, `WorldProps()`, `LayerProps(id)` | the [custom properties](worlds.md#custom-properties) of the room, its world and a layer |
+
+`UnloadRoom(r)` deletes the surviving entities and releases the room's assets. `Rooms()` returns the loaded rooms in load order, as a copy, and `ActiveRoom()` the one the camera follows.
+
+A game rarely calls `LoadRoom` itself: the opt-in director of package `room` ([rooms.md](rooms.md)) enters the first room and moves between rooms through exits placed in the editor, with a transition. How a room loads in detail: [worlds.md](worlds.md#loading-a-room).
+
+**Menus and overlays.** A full screen such as a title or a menu is a room. What shows on top of a room, such as a HUD or a pause menu, is a [prefab](game-objects.md#prefabs) that your code spawns ([recipe](../recipes/menu-and-overlay.md)).
+
+**For tools.** `LoadDocument(name, data)` spawns the objects of a GOD document in memory as a room without a world and a map: the prefab stage of the editor uses it. `Room.Scope()` is the asset scope the room's keys resolve into, and `Room.SetObjects(objs)` replaces the list `UnloadRoom` deletes. `LoadRoomData` and `SetWorldData` load a world from text ([worlds.md](worlds.md#loading-a-room)).
 
 ## Scenes
 
@@ -164,9 +163,9 @@ e.Push(pause) // from a system: the root freezes next tick
 - `Push(s)`, `Pop()` and `Replace(s)` only queue the change. `Update` applies the queue in call order at its start, before any system runs, so systems never see a half-switched stack. Called before the first `Update` or from a `Start` hook, they apply before the first tick. `Top()` is the topmost scene, `Scenes()` a copy of the stack, root first.
 - `AddSystem` and `AddRunner` of a scene work like the Engine's and panic with `game: AddSystem after the scene was pushed` once the scene was pushed. A runner's `Init` runs the first time the scene is pushed, once per `Scene` value (on the very first tick, before the root's own `Init`).
 - Hooks: `OnEnter` (each push, after `Init`, the scene already on the stack), `OnExit` (pop or replace, before cleanup), `OnCover` (a scene was pushed on top) and `OnUncover` (the scene above was popped). `Replace` is a pop and a push without `OnUncover` and `OnCover` in between.
-- Popping deletes what the scene owns: the levels loaded with `s.LoadLevel`, `LoadMap` and `LoadLevelBase` (like the Engine's, but owned), the entities passed to `s.Own(...)` that are still alive, and `s.Scope()` (an asset scope named `scene/<name>`, created on first use). A scene pushed again starts empty; its `Init` does not run again. Entities a system spawns with `ctx.Spawn` are owned by its scene; entities spawned any other way are yours to `Own`.
+- Popping deletes what the scene owns: the rooms loaded with `s.LoadRoom` (like the Engine's, but owned), the entities passed to `s.Own(...)` that are still alive, and `s.Scope()` (an asset scope named `scene/<name>`, created on first use). A scene pushed again starts empty; its `Init` does not run again. Entities a system spawns with `ctx.Spawn` are owned by its scene; entities spawned any other way are yours to `Own`.
 - `AddScene(s)` makes a scene known by its name and `Scene(name)` returns it (nil when unknown), for code that only has a name, such as a [script](scripting.md#engine-namespaces). Adding does not push. It panics with `game: nil scene`, `game: AddScene: scene has no name` and `game: scene <name> added twice`.
-- `Engine.SceneOf(e)` returns the scene that owns `e` (its own entities and those of its levels' objects and map layers), or the root for every other entity. Systems that run per scene use it to pick their entities; it is a map lookup and allocates nothing, and with only the root on the stack it is one length check.
+- `Engine.SceneOf(e)` returns the scene that owns `e` (its own entities and those of its rooms' objects and map layers), or the root for every other entity. Systems that run per scene use it to pick their entities; it is a map lookup and allocates nothing, and with only the root on the stack it is one length check.
 - Panics: `game: nil scene`, `game: scene already on the stack` (applying a push of a scene that is on it), `game: Pop with only the root scene` (also for `Replace`), `game: Scope before the scene was pushed`.
 
 **Options.** `SceneOptions{UpdateBelow, InputBelow, DrawBelow bool; Layer int16; PauseTime bool}` say what the scenes below keep doing. The zero value is the pause/menu default: they are frozen, read no input and are not drawn. Time keeps running unless `PauseTime` is set ([time](#time)).
@@ -201,7 +200,7 @@ e.SetTimeScale(0)   // hit-stop: back to 1 a few ticks later
 
 | Opt-out | Effect |
 | --- | --- |
-| `gfx.UnscaledTime{}` on an entity | Its sprite clip (`gfx.Animator`) and particles advance by `Unscaled`. A level file can set it (`UnscaledTime`). |
+| `gfx.UnscaledTime{}` on an entity | Its sprite clip (`gfx.Animator`) and particles advance by `Unscaled`. A world or prefab file can set it (`UnscaledTime`). |
 | `tween.To(...).Unscaled()` | The tween advances by `Unscaled` ([tweens.md](tweens.md)). |
 
 Animated tiles, the follow camera and the shader `Time` have no opt-out. See the [pause menu recipe](../recipes/pause-menu.md) and the [design](../../design/time.md).

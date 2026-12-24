@@ -14,7 +14,7 @@ import (
 func TestCheckAssetKey(t *testing.T) {
 	root := t.TempDir()
 	for name, text := range map[string]string{
-		"a.tsj": "{}", "a.sheet.json": "{}", "a.anim.json": "{}", "music/m.ogg": "", "s.ogg": "", "x.png": "", "f.ttf": "", "n.gs": "",
+		"a.tsj": "{}", "b.sheet.json": "{}", "a.anim.json": "{}", "music/m.ogg": "", "s.ogg": "", "x.png": "", "f.ttf": "", "n.gs": "",
 		"a.xml":    `<TextureAtlas/>`,
 		"b.xml":    `<map/>`,
 		"h.json":   `{"frames":[],"meta":{"app":"Aseprite"}}`,
@@ -33,7 +33,7 @@ func TestCheckAssetKey(t *testing.T) {
 		{"sprite", "x.png", ""},
 		{"sprite", "a.tsj#1", ""},
 		{"sprite", "a.xml#coin", ""},
-		{"sprite", "a.sheet.json#0", ""},
+		{"sprite", "b.sheet.json#0", "use a Tiled tileset"},
 		{"sprite", "h.json#h 0", ""},
 		{"clip", "h.json#run", ""},
 		{"sound", "music/m.ogg", ""},
@@ -46,7 +46,7 @@ func TestCheckAssetKey(t *testing.T) {
 		{"script", "x.png", "is a texture, the field takes a script"},
 		{"sprite", "a.anim.json#run", "is a anim, the field takes a sprite"},
 		{"sprite", "any.json", "is a file of no known kind"},
-		{"sprite", "b.xml", "Tiled XML map (TMX)"},
+		{"sprite", "b.xml", "is a map, the field takes a sprite"},
 		{"sprite", "gone.png", "does not exist"},
 	} {
 		got := tl.checkAssetKey(tt.field, tt.key)

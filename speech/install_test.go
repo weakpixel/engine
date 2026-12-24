@@ -2,7 +2,6 @@ package speech
 
 import (
 	"testing"
-	"testing/fstest"
 
 	"github.com/weakpixel/voice"
 	"github.com/weakpixel/voice/voicetest"
@@ -14,9 +13,9 @@ import (
 	"github.com/weakpixel/engine/resolver"
 )
 
-// talkerLevel is a GOD level with one Talker of voice "chirpy" and
+// talkerDoc is a GOD document with one Talker of voice "chirpy" and
 // one of the bard voice file.
-const talkerLevel = `{"objects":[
+const talkerDoc = `{"objects":[
  {"components":{
   "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "Label":{"Text":"","Layer":0,"Color":"#00000000"},
@@ -29,8 +28,6 @@ const talkerLevel = `{"objects":[
 func newEngine(t *testing.T, cfg Config) (*game.Engine, *Speech) {
 	t.Helper()
 	fsys := speechFiles()
-	fsys["lvl.level.json"] = &fstest.MapFile{Data: []byte(talkerLevel)}
-	fsys["box.level.json"] = &fstest.MapFile{Data: []byte(boxLevel)}
 	e := game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 32, Height: 32, FS: fsys, Input: game.InputConfig{HideTouchControls: true}})
 	t.Cleanup(e.Close)
 	return e, Install(e, cfg)
@@ -45,10 +42,10 @@ func update(t *testing.T, e *game.Engine, n int) {
 	}
 }
 
-// talkers returns the level's Talker entities in level order.
+// talkers returns the document's Talker entities in its order.
 func talkers(t *testing.T, e *game.Engine) []ecs.Entity {
 	t.Helper()
-	if _, err := e.LoadLevel("lvl.level.json"); err != nil {
+	if _, err := e.LoadDocument("talkers", []byte(talkerDoc)); err != nil {
 		t.Fatal(err)
 	}
 	update(t, e, 5)
@@ -85,7 +82,7 @@ func TestAssetKinds(t *testing.T) {
 	}
 }
 
-func TestLevelTalker(t *testing.T) {
+func TestTalkerDocument(t *testing.T) {
 	e, s := newEngine(t, Config{})
 	es := talkers(t, e)
 	w := e.World()
@@ -187,9 +184,9 @@ func TestPauseSceneHoldsSpeech(t *testing.T) {
 	}
 }
 
-// boxLevel is a GOD level with a SpeechBox that starts by itself and a
+// boxDoc is a GOD document with a SpeechBox that starts by itself and a
 // Text for the speaker's name.
-const boxLevel = `{"objects":[
+const boxDoc = `{"objects":[
  {"id":"name","components":{
   "Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
   "Label":{"Text":"","Layer":0,"Color":"#00000000"}}},
@@ -198,13 +195,13 @@ const boxLevel = `{"objects":[
   "Label":{"Text":"","Layer":0,"Color":"#00000000"},
   "DialogueBox":{"Dialogue":"talk/town.dialogue.json","Name":"name","AutoStart":true,"AutoAdvance":false}}}]}`
 
-// TestLevelBoxPauseScene checks that a level's box starts by itself, that
+// TestBoxPauseScene checks that a document's box starts by itself, that
 // a pause scene freezes it mid-line with no note hanging, and that it
 // continues after the pop.
-func TestLevelBoxPauseScene(t *testing.T) {
+func TestBoxPauseScene(t *testing.T) {
 	sink := voicetest.NewRecordingSink(4096)
 	e, s := newEngine(t, Config{Sink: sink})
-	if _, err := e.LoadLevel("box.level.json"); err != nil {
+	if _, err := e.LoadDocument("box", []byte(boxDoc)); err != nil {
 		t.Fatal(err)
 	}
 	var b ecs.Entity

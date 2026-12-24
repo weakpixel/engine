@@ -35,7 +35,7 @@ func main() {
 		data, _ := json.Marshal(v)
 		fmt.Fprintf(conn, "%s\n", data)
 	}
-	send(map[string]any{"type": "ready", "version": 2})
+	send(map[string]any{"type": "ready", "version": 3})
 	r := bufio.NewReaderSize(conn, 1<<20)
 	play := false
 	for {
@@ -67,7 +67,7 @@ func main() {
 		case "screenshot":
 			png, _ := base64.StdEncoding.DecodeString(onePixelPNG)
 			send(map[string]any{"type": "screenshot", "id": m["id"], "png": png, "width": 1, "height": 1, "tick": 7})
-		case "step", "select", "camera", "frame", "settings", "assetsChanged", "mapLayerHidden":
+		case "step", "select", "camera", "frame", "settings", "assetsChanged":
 			if m["type"] == "assetsChanged" {
 				fmt.Println("assetsChanged", m["paths"])
 			}

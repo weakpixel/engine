@@ -34,15 +34,15 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 | [Layer groups and post-processing](guide/engine/post-processing.md) | Shaders over whole layers, light maps, full-screen passes, bloom |
 | [Tilemaps](guide/engine/tilemaps.md) | `tilemap`: the tile model, spawning, chunks, the collision grid |
 | [Worlds and rooms](guide/engine/worlds.md) | The native `*.world.json` format: draw layers as bands, rooms, `LoadRoom`, `LayerTable` |
-| [Loading Tiled maps](guide/engine/tiled.md) | `tiled` + the `tilemap` adapter: supported features, `Map.Tiled`, objects, properties, worlds |
+| [Tiled tilesets and map previews](guide/engine/tiled.md) | `tiled` and `tilemap.Tileset`: supported features, tile properties, previewing a Tiled map |
 | [Animation](guide/engine/animation.md) | `anim`: Aseprite clips, `*.anim.json`, hit/hurt boxes, `wpix anim` |
 | [Input](guide/engine/input.md) | `input`: actions, bindings files, mapping contexts, players, rebinding and profiles, touch, replay |
 | [Audio](guide/engine/audio.md) | `sound`: effects, music crossfades, buses, positional sound, `SoundEmitter` |
 | [Speech](guide/engine/speech.md) | `speech`: speaking entities and dialogue boxes with the voice library, events, pausing |
 | [Collision](guide/engine/collision.md) | `collision`: colliders, layers and masks, `Enter`/`Exit` events, queries, tile grids |
 | [Physics](guide/engine/physics.md) | `physics`: bodies, velocity, materials, one-way and moving platforms, `MoveAndSlide`, hooks |
-| [Rooms](guide/engine/rooms.md) | `room`: exits, spawn points, moving between levels, transitions |
-| [Levels as Game Objects](guide/engine/game-objects.md) | Authoring levels and prefabs as GOD, `resolver` |
+| [Rooms](guide/engine/rooms.md) | `room`: exits, spawn points, moving between rooms, transitions |
+| [Levels as Game Objects](guide/engine/game-objects.md) | Authoring worlds and prefabs as GOD, `resolver` |
 | [Kinds reference](guide/engine/kinds.md) | Every enum-like "kind" in one place |
 | [Scripting](guide/engine/scripting.md) | Engine scripting guide (`script`) and the [`.gs` API reference](guide/engine/goscript-api.md) |
 | [Ebiten in scripts](guide/engine/ebiten.md) | The `ebiten` namespace: window, cursor, raw keys, mouse, gamepads, touches and timing for scripts and `game.gs` |

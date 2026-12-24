@@ -31,7 +31,7 @@ func (f *fixture) until(cond func() bool) {
 
 // TestPrefabInstances: a document with instances is answered once the
 // prefab loaded; drags send overrides; drops and "create" make instances;
-// a saved prefab re-applies the level.
+// a saved prefab re-applies the document.
 func TestPrefabInstances(t *testing.T) {
 	files := fstest.MapFS{"box.prefab.json": {Data: []byte(boxPrefab)}}
 	f := newFixtureFiles(t, files)
@@ -98,7 +98,7 @@ func TestPrefabInstances(t *testing.T) {
 		t.Fatalf("create by prefab = %v (errors %v)", created, f.host.take("error"))
 	}
 
-	// Saving the prefab re-applies the level: p1 follows, unasked.
+	// Saving the prefab re-applies the document: p1 follows, unasked.
 	files["box.prefab.json"] = &fstest.MapFile{Data: []byte(strings.Replace(boxPrefab, `"Layer":1`, `"Layer":6`, 1))}
 	f.recv(`{"type":"assetsChanged","paths":["box.prefab.json"]}`)
 	f.until(func() bool { return ecs.GetComp[gfx.Sprite](w, e).Layer == 6 })

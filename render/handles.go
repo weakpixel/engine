@@ -126,7 +126,7 @@ func (s FontStore) Generic() *asset.Store[Font] { return s.s }
 // hold the frames' gfx.SpriteHandle), so it lives here rather than in gfx.
 type AtlasHandle struct{ asset.Ref }
 
-// LoadAtlas returns the handle for an atlas key ("chars/hero.sheet.json") and
+// LoadAtlas returns the handle for an atlas key ("chars/hero.tsj") and
 // adds a hold for sc. It never blocks and panics like [asset.Load].
 func LoadAtlas(sc *asset.Scope, key string) AtlasHandle {
 	return AtlasHandle{Ref: asset.Load[Atlas](sc, key).Ref()}

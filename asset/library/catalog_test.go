@@ -28,11 +28,11 @@ func TestScanPackages(t *testing.T) {
 		// The font comes from library.json; the clip set's sheet and
 		// image are its dependencies, not entries.
 		{"global", []string{"global/fonts/ui.ttf#16", "global/hero/hero.anim.json", "global/sfx/hit.wav"}, nil},
-		// bg.png is the map's; the GOD level is no entry but uses global.
-		{"forest", []string{"forest/forest.tmj", "forest/music/theme.ogg"}, []string{"global", "trees"}},
+		// bg.png belongs to the world, whose object uses global.
+		{"forest", []string{"forest/forest.world.json", "forest/music/theme.ogg"}, []string{"global", "trees"}},
 		// A package may use another package's files. rock.png is an entry:
-		// the map names it with the wrong case.
-		{"cave", []string{"cave/cave.tmj", "cave/rock.png"}, []string{"forest"}},
+		// the world names it with the wrong case.
+		{"cave", []string{"cave/cave.world.json", "cave/rock.png"}, []string{"forest"}},
 		{"trees", []string{"trees/trees.tsj"}, nil},
 	}
 	for _, tt := range tests {
@@ -61,12 +61,12 @@ func TestScanFindings(t *testing.T) {
 		got = append(got, f.String())
 	}
 	want := []string{
-		`cave/cave.tmj: error: reference "Rock.png": case mismatch, the file is cave/rock.png`,
+		`cave/cave.world.json: error: reference "cave/Rock.png": case mismatch, the file is cave/rock.png`,
 		`cave/notes.txt: warn: unused`,
 		`misc/readme.json: error: reference "../../outside.png" leaves the library root`,
 		`misc/readme.json: warn: unused`,
 		`title/Logo Big.png: warn: name "Logo Big.png"`,
-		`title/title.sheet.json: error: reference "missing.png": no such file title/missing.png`,
+		`title/title.tsj: error: reference "missing.png": no such file title/missing.png`,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("findings:\n%s\nwant %d", strings.Join(got, "\n"), len(want))
@@ -75,6 +75,27 @@ func TestScanFindings(t *testing.T) {
 		if !strings.HasPrefix(got[i], want[i]) {
 			t.Errorf("finding %d = %q, want prefix %q", i, got[i], want[i])
 		}
+	}
+}
+
+// TestScanWorldProperties: an asset key in a custom property of a world is a
+// reference.
+func TestScanWorldProperties(t *testing.T) {
+	_, findings, err := Scan(fstest.MapFS{
+		"cave/cave.world.json": {Data: []byte(`{"props": {"music": "cave/drip.ogg"}, "rooms": [{"props": {"music": "cave/gone.ogg", "title": "The Cave"}}]}`)},
+		"cave/drip.ogg":        {Data: []byte("ogg")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refs []string
+	for _, f := range findings {
+		if s := f.String(); strings.Contains(s, "reference") {
+			refs = append(refs, s)
+		}
+	}
+	if len(refs) != 1 || !strings.Contains(refs[0], `reference "cave/gone.ogg": no such file`) {
+		t.Errorf("findings = %v, want the missing file alone", refs)
 	}
 }
 
@@ -89,25 +110,25 @@ func TestScanPackageRules(t *testing.T) {
 		want []string // finding prefixes, sorted by path
 	}{
 		{"global uses a package", fstest.MapFS{
-			"global/ui.sheet.json": f(`{"image": "../forest/x.png"}`),
-			"forest/x.png":         f("png"),
-		}, []string{`global/ui.sheet.json: error: reference "../forest/x.png": global/ uses package forest`}},
+			"global/ui.tsj": f(`{"image": "../forest/x.png"}`),
+			"forest/x.png":  f("png"),
+		}, []string{`global/ui.tsj: error: reference "../forest/x.png": global/ uses package forest`}},
 		{"global and packages use boot", fstest.MapFS{
-			"global/ui.sheet.json": f(`{"image": "../boot/logo.png"}`),
-			"forest/a.sheet.json":  f(`{"image": "../boot/logo.png"}`),
-			"boot/logo.png":        f("png"),
+			"global/ui.tsj": f(`{"image": "../boot/logo.png"}`),
+			"forest/a.tsj":  f(`{"image": "../boot/logo.png"}`),
+			"boot/logo.png": f("png"),
 		}, nil},
 		{"boot uses global", fstest.MapFS{
-			"boot/load.sheet.json": f(`{"image": "../global/x.png"}`),
-			"global/x.png":         f("png"),
-		}, []string{`boot/load.sheet.json: error: reference "../global/x.png": boot/ uses package global`}},
+			"boot/load.tsj": f(`{"image": "../global/x.png"}`),
+			"global/x.png":  f("png"),
+		}, []string{`boot/load.tsj: error: reference "../global/x.png": boot/ uses package global`}},
 		{"fence", fstest.MapFS{
-			"library.json": f(`{"packages": {"forest": {"uses": ["trees"]}}}`),
-			"global/x.png": f("png"),
-			"forest/a.tmj": f(`{"layers": [{"image": "../trees/t.png"}, {"image": "../rocks/r.png"}, {"image": "../global/x.png"}]}`),
-			"trees/t.png":  f("png"),
-			"rocks/r.png":  f("png"),
-		}, []string{`forest/a.tmj: error: reference "../rocks/r.png": package forest uses package rocks, which its uses in library.json do not list`}},
+			"library.json":        f(`{"packages": {"forest": {"uses": ["trees"]}}}`),
+			"global/x.png":        f("png"),
+			"forest/a.world.json": f(`{"layers": [{"image": "trees/t.png"}, {"image": "rocks/r.png"}, {"image": "global/x.png"}]}`),
+			"trees/t.png":         f("png"),
+			"rocks/r.png":         f("png"),
+		}, []string{`forest/a.world.json: error: reference "rocks/r.png": package forest uses package rocks, which its uses in library.json do not list`}},
 		{"fence settings for unknown packages", fstest.MapFS{
 			"library.json": f(`{"packages": {"nope": {"uses": ["gone"]}}}`),
 			"global/x.png": f("png"),
@@ -116,11 +137,11 @@ func TestScanPackageRules(t *testing.T) {
 			"forest/x.png": f("png"),
 		}, []string{`global: error: missing: a library needs a global/ package`}},
 		{"cycle", fstest.MapFS{
-			"global/x.png":   f("png"),
-			"a/a.sheet.json": f(`{"image": "../b/b.png"}`),
-			"a/a.png":        f("png"),
-			"b/b.png":        f("png"),
-			"b/b.sheet.json": f(`{"image": "../a/a.png"}`),
+			"global/x.png": f("png"),
+			"a/a.tsj":      f(`{"image": "../b/b.png"}`),
+			"a/a.png":      f("png"),
+			"b/b.png":      f("png"),
+			"b/b.tsj":      f(`{"image": "../a/a.png"}`),
 		}, []string{`a: warn: package cycle: a -> b -> a`, `b: warn: package cycle: b -> a -> b`}},
 	}
 	for _, tt := range tests {
@@ -192,16 +213,16 @@ func TestReadCatalogErrors(t *testing.T) {
 
 // TestScanPrefabs checks that a prefab nothing references is an entry of its
 // package (code spawns it), and that prefab keys in GOD documents count as
-// references, so a level using another package's prefab uses that package.
+// references, so a world using another package's prefab uses that package.
 func TestScanPrefabs(t *testing.T) {
 	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
 	fsys := fstest.MapFS{
 		"global/prefabs/coin.prefab.json": f(`{"objects": [{"components": {"Sprite": {"ID": "global/coin.png"}}}]}`),
 		"global/coin.png":                 f("png"),
-		"forest/forest.level.json":        f(`{"objects": [{"prefab": "forest/prefabs/tree.prefab.json"}, {"prefab": "global/prefabs/coin.prefab.json"}]}`),
+		"forest/forest.world.json":        f(`{"objects": [{"prefab": "forest/prefabs/tree.prefab.json"}, {"prefab": "global/prefabs/coin.prefab.json"}]}`),
 		"forest/prefabs/tree.prefab.json": f(`{"objects": [{"components": {"Sprite": {"ID": "forest/tree.png"}}}]}`),
 		"forest/tree.png":                 f("png"),
-		"cave/cave.level.json":            f(`{"objects": [{"prefab": "forest/prefabs/tree.prefab.json"}]}`),
+		"cave/cave.world.json":            f(`{"objects": [{"prefab": "forest/prefabs/tree.prefab.json"}]}`),
 	}
 	cat, findings, err := Scan(fsys)
 	if err != nil {
@@ -210,7 +231,7 @@ func TestScanPrefabs(t *testing.T) {
 	if p, _ := cat.Package("global"); !slices.Equal(p.Entries, []string{"global/prefabs/coin.prefab.json"}) {
 		t.Errorf("global entries %v", p.Entries)
 	}
-	if p, _ := cat.Package("forest"); len(p.Entries) != 0 || !slices.Equal(p.Uses, []string{"global"}) {
+	if p, _ := cat.Package("forest"); !slices.Equal(p.Entries, []string{"forest/forest.world.json"}) || !slices.Equal(p.Uses, []string{"global"}) {
 		t.Errorf("forest entries %v uses %v", p.Entries, p.Uses)
 	}
 	if p, _ := cat.Package("cave"); !slices.Equal(p.Uses, []string{"forest"}) {
@@ -222,7 +243,7 @@ func TestScanPrefabs(t *testing.T) {
 }
 
 // TestScanEffects checks that an effect file is a package entry and that its
-// sprite and shader keys count as references, so a level that plays the effect
+// sprite and shader keys count as references, so a world that plays the effect
 // uses the package that holds the art.
 func TestScanEffects(t *testing.T) {
 	f := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
@@ -230,7 +251,7 @@ func TestScanEffects(t *testing.T) {
 		"global/fx/sparks.fx.json": f(`{"emitters": [{"sprite": "global/fx/spark.png", "shader": "global/fx/glow.kage"}]}`),
 		"global/fx/spark.png":      f("png"),
 		"global/fx/glow.kage":      f("kage"),
-		"cave/cave.level.json":     f(`{"objects": [{"components": {"ParticleEmitter": {"Effect": "global/fx/sparks.fx.json"}}}]}`),
+		"cave/cave.world.json":     f(`{"objects": [{"components": {"ParticleEmitter": {"Effect": "global/fx/sparks.fx.json"}}}]}`),
 	}
 	cat, findings, err := Scan(fsys)
 	if err != nil {
@@ -339,7 +360,7 @@ func TestScanTSXRefs(t *testing.T) {
  <tile id="2"><image source="img/a.png" width="16" height="16"/></tile>
 </tileset>`
 	fsys := fstest.MapFS{
-		"forest/a.tmj":           f(`{"tilesets": [{"firstgid": 1, "source": "tiles/t.tsx"}]}`),
+		"forest/a.world.json":    f(`{"tilesets": [{"source": "forest/tiles/t.tsx"}]}`),
 		"forest/tiles/t.tsx":     f(tsx),
 		"forest/tiles/img/a.png": f("png"),
 		"forest/shared/b.png":    f("png"),
@@ -363,7 +384,7 @@ func TestScanTSXRefs(t *testing.T) {
 			t.Errorf("finding: %v", fd)
 		}
 	}
-	if g, _ := cat.Package("forest"); !slices.Equal(g.Entries, []string{"forest/a.tmj"}) {
-		t.Errorf("forest entries %v, want only the map (the tileset and images load through it)", g.Entries)
+	if g, _ := cat.Package("forest"); !slices.Equal(g.Entries, []string{"forest/a.world.json"}) {
+		t.Errorf("forest entries %v, want only the world (the tileset and images load through it)", g.Entries)
 	}
 }

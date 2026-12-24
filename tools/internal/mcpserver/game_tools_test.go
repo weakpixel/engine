@@ -16,11 +16,7 @@ import (
 // game_start would. It starts the window-edit loop.
 func attachClient(t *testing.T, tl *tools, cl *client, key string, headless bool) *gameSession {
 	t.Helper()
-	abs, _, err := tl.p.AssetPath(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	text, err := os.ReadFile(abs)
+	key, text, err := tl.openText(key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +38,7 @@ func attachClient(t *testing.T, tl *tools, cl *client, key string, headless bool
 	return s
 }
 
-// fakeProject is a copied test project with a scripted game on level A.
+// fakeProject is a copied test project with a scripted game on world A.
 func fakeProject(t *testing.T) (dir string, s *mcp.Server, tl *tools, f *fakeGame) {
 	t.Helper()
 	dir = copyFixture(t)
@@ -52,7 +48,7 @@ func fakeProject(t *testing.T) (dir string, s *mcp.Server, tl *tools, f *fakeGam
 	}
 	f = &fakeGame{t: t}
 	f.cl = newClient(f, tl.game.logs)
-	attachClient(t, tl, f.cl, levelA, false)
+	attachClient(t, tl, f.cl, roomA, false)
 	return dir, s, tl, f
 }
 
@@ -71,10 +67,10 @@ func (f *fakeGame) documents() []string {
 // refuses is rolled back and the game's error comes back.
 func TestDocWriteGame(t *testing.T) {
 	dir, s, _, f := fakeProject(t)
-	before := readAsset(t, dir, levelA)
+	before := readAsset(t, dir, worldA)
 
-	mustCall(t, s, "place_object", `{"path":"`+levelA+`","preset":"demo.Crate","x":1,"y":2,"id":"fine"}`)
-	after := readAsset(t, dir, levelA)
+	mustCall(t, s, "place_object", `{"path":"`+roomA+`","preset":"demo.Crate","x":1,"y":2,"id":"fine"}`)
+	after := readAsset(t, dir, worldA)
 	if docs := f.documents(); len(docs) != 1 || docs[0] != after {
 		t.Fatalf("the game got %d documents, the last equal to the file: %v", len(docs), len(docs) == 1 && docs[0] == after)
 	}
@@ -88,10 +84,10 @@ func TestDocWriteGame(t *testing.T) {
 	// The scripted game answers both: the stock "applied" first, then the error.
 	f.cl.mu.Lock()
 	f.cl.mu.Unlock()
-	msg := mustFail(t, s, "place_object", `{"path":"`+levelA+`","preset":"demo.Crate","x":1,"y":2,"id":"bad-one"}`)
+	msg := mustFail(t, s, "place_object", `{"path":"`+roomA+`","preset":"demo.Crate","x":1,"y":2,"id":"bad-one"}`)
 	mustContain(t, msg, `object "bad-one"`)
 	mustContain(t, msg, "HP must not be negative")
-	if got := readAsset(t, dir, levelA); got != after {
+	if got := readAsset(t, dir, worldA); got != after {
 		t.Errorf("the refused edit was not rolled back:\n%s", got)
 	}
 	docs := f.documents()
@@ -128,25 +124,25 @@ func TestViewportEvents(t *testing.T) {
 		logs, _, _ := f.cl.logs.read(0, 50)
 		t.Fatalf("timed out waiting for %s; log: %+v", what, logs)
 	}
-	flat := func() string { return strings.Join(strings.Fields(readAsset(t, dir, levelA)), "") }
-	f.cl.handle([]byte(`{"type":"edit","id":"left","component":"Transform","json":{"Pos":{"X":99,"Y":20}},"override":true}`))
+	flat := func() string { return strings.Join(strings.Fields(readAsset(t, dir, worldA)), "") }
+	f.cl.handle([]byte(`{"type":"edit","room":"start","id":"left","component":"Transform","json":{"Pos":{"X":99,"Y":20}},"override":true}`))
 	waitFor("the edit", func() bool { return strings.Contains(flat(), `"X":99`) })
 
-	f.cl.handle([]byte(`{"type":"create","object":{"id":"dropped","components":{"Transform":{"Pos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}},"demo.Health":{"HP":1,"Kind":0}}}}`))
-	waitFor("the object", func() bool { return strings.Contains(readAsset(t, dir, levelA), `"dropped"`) })
+	f.cl.handle([]byte(`{"type":"create","room":"start","object":{"id":"dropped","components":{"Transform":{"Pos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}},"demo.Health":{"HP":1,"Kind":0}}}}`))
+	waitFor("the object", func() bool { return strings.Contains(readAsset(t, dir, worldA), `"dropped"`) })
 
 	// An override reverted in the window ({}) is removed from the file.
-	f.cl.handle([]byte(`{"type":"edit","id":"left","component":"Transform","json":{},"override":true}`))
+	f.cl.handle([]byte(`{"type":"edit","room":"start","id":"left","component":"Transform","json":{},"override":true}`))
 	waitFor("the revert", func() bool { return !strings.Contains(flat(), `"X":99`) })
 
-	final := readAsset(t, dir, levelA)
+	final := readAsset(t, dir, worldA)
 	waitFor("the documents", func() bool {
 		f.cl.opMu.Lock()
 		defer f.cl.opMu.Unlock()
 		docs := f.documents()
 		return len(docs) >= 3 && docs[len(docs)-1] == final
 	})
-	if !strings.Contains(final, `"Level A"`) || !strings.Contains(final, `"bare"`) {
+	if !strings.Contains(final, `"World A"`) || !strings.Contains(final, `"bare"`) {
 		t.Errorf("the rest of the file changed:\n%s", final)
 	}
 }
@@ -166,8 +162,8 @@ func TestWatchAssets(t *testing.T) {
 	png := filepath.Join(dir, "assets", "global", "dot.png")
 	data, _ := os.ReadFile(png)
 	os.WriteFile(png, append(data, 0), 0o644)
-	other := []byte(`{"name":"Edited elsewhere","objects":[]}`)
-	os.WriteFile(filepath.Join(dir, "assets", filepath.FromSlash(levelA)), other, 0o644)
+	other := []byte(strings.Replace(readAsset(t, dir, worldA), "World A", "Edited elsewhere", 1))
+	os.WriteFile(filepath.Join(dir, "assets", filepath.FromSlash(worldA)), other, 0o644)
 
 	var gotPNG, gotDoc bool
 	for i := 0; i < 500 && !(gotPNG && gotDoc); i++ {
@@ -179,7 +175,7 @@ func TestWatchAssets(t *testing.T) {
 					gotPNG = true
 				}
 				for _, p := range m["paths"].([]any) {
-					if p == levelA {
+					if p == worldA {
 						t.Errorf("the open document was sent as an asset change: %v", m)
 					}
 				}
@@ -219,10 +215,10 @@ func TestGameToolsInproc(t *testing.T) {
 	if err := p.cl.waitReady(context.Background(), 5*time.Second, protocolVersion); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.cl.apply(context.Background(), "document", "", levelText(visualObject("a", 1, 2), visualObject("b", 30, 40))); err != nil {
+	if err := p.cl.apply(context.Background(), "document", "", docText(visualObject("a", 1, 2), visualObject("b", 30, 40))); err != nil {
 		t.Fatal(err)
 	}
-	attachClient(t, tl, p.cl, levelA, false)
+	attachClient(t, tl, p.cl, "global/prefabs/crate.prefab.json", false)
 
 	st := mustCall(t, s, "game_status", `{}`)
 	if st["running"] != true || st["playing"] != false || st["objects"] != float64(2) {
@@ -259,11 +255,6 @@ func TestGameToolsInproc(t *testing.T) {
 		t.Errorf("stop in edit mode = %v", out)
 	}
 
-	layers := mustCall(t, s, "list_map_layers", `{}`)
-	if len(layers["layers"].([]any)) != 0 {
-		t.Errorf("list_map_layers = %v", layers)
-	}
-	mustContain(t, mustFail(t, s, "set_map_layer_hidden", `{"map":"x.tmj","path":"l","hidden":true}`), "no map layer")
 	if set := mustCall(t, s, "editor_settings", `{}`); set["snap"] != "pixel" || set["grid"] != float64(16) || set["showGrid"] != nil {
 		t.Errorf("editor_settings defaults = %v", set)
 	}
@@ -277,8 +268,9 @@ func TestGameToolsInproc(t *testing.T) {
 		t.Errorf("a refused call changed the settings: %v", set)
 	}
 
-	// A prefab cannot replace a level in a level stage.
-	mustContain(t, mustFail(t, s, "open_document", `{"path":"global/prefabs/crate.prefab.json"}`), "stage")
+	// A world cannot replace a prefab in the prefab stage.
+	mustContain(t, mustFail(t, s, "open_document", `{"path":"a/a.world.json"}`), "stage")
+	mustContain(t, mustFail(t, s, "open_document", `{"path":"a/a.world.json","room":"nope"}`), `no room "nope"`)
 	mustFail(t, s, "reload_assets", `{"paths":[]}`)
 	mustCall(t, s, "reload_assets", `{"paths":["global/dot.png"]}`)
 

@@ -4,10 +4,10 @@
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
-// choose, camera, mapLayers, rooms, layers, roomMove, roomOpen, roomCreate,
+// choose, camera, rooms, layers, roomMove, roomOpen, roomCreate,
 // roomResize, roomTool, brushFlip, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
-// mapLayerHidden, worldLayerHidden, screenshot, inspect, status, input, scriptParams.
+// worldLayerHidden, screenshot, inspect, status, input, scriptParams.
 package bridge
 
 import (
@@ -35,8 +35,6 @@ const (
 	// CapScreenshot: the host may send "screenshot". The name and meaning
 	// are the tool protocol's.
 	CapScreenshot = "screenshot.capture"
-	// CapMapLayers: the game sends "mapLayers" and takes "mapLayerHidden".
-	CapMapLayers = "level.map-layers"
 	// CapScriptsToggle: "settings" takes "scripts" to turn script
 	// behaviors off and on.
 	CapScriptsToggle = "scripts.toggle"
@@ -59,7 +57,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapMapLayers, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldLayerHidden, CapWorldRooms}
+var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldLayerHidden, CapWorldRooms}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -110,13 +108,10 @@ type inbound struct {
 	// screen.
 	IDs    []string `json:"ids"`
 	Reveal bool     `json:"reveal"`
-	// mapLayerHidden: Map (the map's asset key), Path (the layer's Tiled
-	// path) and Hidden.
-	Map    string `json:"map"`
-	Hidden bool   `json:"hidden"`
 	// worldLayerHidden: Layer (the world layer's id) and Hidden. The
 	// editor hides the layer in its view only; the world file is unchanged.
-	Layer string `json:"layer"`
+	Layer  string `json:"layer"`
+	Hidden bool   `json:"hidden"`
 	// open: Path is the file's asset key (relative to the asset root).
 	// drop: the file (relative to the asset root), where it landed in
 	// window (device) pixels on the canvas, and the chosen Option (a
@@ -139,7 +134,7 @@ type inbound struct {
 	// settings: the drag snap mode ("pixel", "grid" or "free", see
 	// editor.SnapMode), the grid step in world units (greater than 0) and
 	// whether its lines show, the collider outlines of edit mode, the
-	// level's background in edit mode and the prefab stage's background.
+	// world stage's background in edit mode and the prefab stage's background.
 	// Each part is applied only when present.
 	Snap *string `json:"snap"`
 	// Grid is a number (square cells at the origin) or
@@ -154,14 +149,14 @@ type inbound struct {
 	Band      *string `json:"band"`
 	ShowGrid  *bool   `json:"showGrid"`
 	Colliders *bool   `json:"colliders"`
-	// Animate lets the level animate in edit mode (default) or freezes it
+	// Animate lets the document animate in edit mode (default) or freezes it
 	// (Session.SetAnimate).
 	Animate *bool `json:"animate"`
-	// Scripts turns script execution on (default) or off, in a level and
+	// Scripts turns script execution on (default) or off, in a document and
 	// in the prefab stage (Session.SetScripts).
 	Scripts *bool         `json:"scripts"`
 	Stage   *stageSetting `json:"stage"`
-	// Background is the level stage's background in edit mode ("#rrggbb",
+	// Background is the world stage's background in edit mode ("#rrggbb",
 	// "" for the game's own).
 	Background *string `json:"background"`
 	// Rate is the tick rates of pacing (editor.Rates); missing parts keep
@@ -174,7 +169,7 @@ type inbound struct {
 	Visible *bool `json:"visible"`
 	// pause: Paused.
 	Paused bool `json:"paused"`
-	// inspect: IDs (none: every object of the level), Components (keys;
+	// inspect: IDs (none: every object of the document), Components (keys;
 	// none: all), All for the entities without a document id too, and
 	// Limit (0: 100).
 	Components []string `json:"components"`
@@ -240,7 +235,7 @@ type appliedMsg struct {
 	Error string `json:"error"`
 }
 
-// ObjectInfo is one object of the level, for the host's outline. Prefab is
+// ObjectInfo is one object of the document, for the host's outline. Prefab is
 // the prefab key of an instance.
 type ObjectInfo struct {
 	ID     string `json:"id"`
@@ -318,24 +313,6 @@ type cameraMsg struct {
 	X    float32 `json:"x"`
 	Y    float32 `json:"y"`
 	Zoom float32 `json:"zoom"`
-}
-
-// mapLayersMsg lists the tile and image layers of the Tiled map behind the
-// level, in draw order. It is sent when the list changes (not every tick).
-type mapLayersMsg struct {
-	Type   string         `json:"type"` // "mapLayers"
-	Layers []mapLayerInfo `json:"layers"`
-}
-
-// mapLayerInfo is editor.MapLayer: Map the .tmj key, Path the Tiled layer
-// path, Kind "tiles" or "image", Layer the render layer.
-type mapLayerInfo struct {
-	Map    string `json:"map"`
-	Name   string `json:"name"`
-	Path   string `json:"path"`
-	Kind   string `json:"kind"`
-	Layer  int16  `json:"layer"`
-	Hidden bool   `json:"hidden"`
 }
 
 type errorMsg struct {

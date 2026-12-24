@@ -13,12 +13,10 @@
 //	temple/colliders.png, .tsj      3 tiles: 0 a full wall (static), 1 the right half
 //	                                with Tiled's rounding noise (y -0.0037), 2 the top half
 //	world-1/bg/sky.png              128x64 background
-//	world-1/level-1.tmj             6x4 cells, see Level1Layers
-//	world-1/level-2.tmj             4x4 cells: main and collider-tiles (see Level2Colliders)
-//	world-1/world-1.world           level-1 at (-96, 0), level-2 at (0, 0)
-//	world-1/level-1.level.json      an empty level beside level-1.tmj
-//
-// Tilesets in both maps: temple at firstgid 1, colliders at firstgid 9.
+//	world-1/world-1.world.json      a native world: room level-1 (6x4 cells) at (-96, 0) and
+//	                                level-2 (4x4 cells) at (0, 0), see WorldLayers
+//	world-1/level-1.tmj             the same content as Tiled maps, for the map preview; see
+//	world-1/level-2.tmj             Level1Layers (tilesets: temple at firstgid 1, colliders at 9)
 package testassets
 
 import (
@@ -30,6 +28,14 @@ import (
 	"strings"
 	"testing/fstest"
 )
+
+// World is the key of the native world. Its default room is level-1.
+const World = "world-1/world-1.world.json"
+
+// WorldLayers are the layers of [World] in draw order: bg is an invisible
+// image layer (offset -16, 0), front is hidden, collider-tiles has opacity
+// 0.2, and actors is an objects layer. No room has an object.
+var WorldLayers = []string{"bg", "main", "entities", "front", "collider-tiles", "actors"}
 
 // Level1Layers are the layers of world-1/level-1.tmj in draw order, as
 // "path:kind". bg is an invisible image layer (offset -16, 0), front is
@@ -68,8 +74,7 @@ func Lib() fstest.MapFS {
 		"world-1/bg/sky.png":              {Data: solidPNG(128, 64, color.RGBA{B: 160, A: 255})},
 		"world-1/level-1.tmj":             text(level1()),
 		"world-1/level-2.tmj":             text(level2()),
-		"world-1/world-1.world":           text(world),
-		"world-1/level-1.level.json":      text(`{"name": "Level 1", "objects": []}` + "\n"),
+		World:                             text(world()),
 	}
 }
 
@@ -129,16 +134,72 @@ func cells(rows ...[]int) string {
 const mapHead = `"type":"map","orientation":"orthogonal","renderorder":"right-down","infinite":false,"tilewidth":16,"tileheight":16,
  "tilesets":[{"firstgid":1,"source":"../temple/temple.tsj"},{"firstgid":9,"source":"../temple/colliders.tsj"}],`
 
+// The cells of level-1, row by row, as GIDs of its Tiled map.
+var (
+	level1Main     = [][]int{{1, 2, 0, 0, 2, 1}, {3, 0, 0, 0, 0, 4}, {5, 0, 0, 0, 0, 6}, {7, 8, 7, 8, 7, 8}}
+	level1Entities = [][]int{{0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 3, 0, 0, 0}, {0, 0, 0, 0, 0, 0}}
+	level1Front    = [][]int{{0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 4, 0, 0, 4, 0}}
+	level1Walls    = [][]int{{0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0}, {9, 9, 9, 9, 9, 9}}
+	level2Main     = [][]int{{1, 1, 1, 1}, {2, 0, 0, 2}, {2, 0, 0, 2}, {3, 3, 3, 3}}
+)
+
+// level2Walls is Level2Colliders as GIDs.
+func level2Walls() [][]int {
+	var rows [][]int
+	for _, r := range Level2Colliders {
+		var row []int
+		for _, id := range r {
+			gid := 0
+			if id >= 0 {
+				gid = 9 + id
+			}
+			row = append(row, gid)
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// content is a room's content of the tile layer id: the cells rows, whose
+// tileset starts at GID first, as local tile ids.
+func content(id string, first int, rows [][]int) string {
+	var tiles []string
+	for _, r := range rows {
+		for _, gid := range r {
+			if gid == 0 {
+				tiles = append(tiles, "null")
+			} else {
+				tiles = append(tiles, fmt.Sprint(gid-first))
+			}
+		}
+	}
+	return fmt.Sprintf(`"%s":{"width":%d,"height":%d,"tiles":[%s]}`, id, len(rows[0]), len(rows), strings.Join(tiles, ","))
+}
+
+func world() string {
+	return `{"format":"weakpixel.world","version":0,"name":"World 1","defaultRoom":"level-1","tileSize":{"x":16,"y":16},
+ "layers":[
+  {"id":"bg","kind":"image","image":"world-1/bg/sky.png","offset":{"x":-16,"y":0},"visible":false},
+  {"id":"main","kind":"tiles","tilesets":["temple"]},
+  {"id":"entities","kind":"tiles","tilesets":["temple"]},
+  {"id":"front","kind":"tiles","tilesets":["temple"],"visible":false},
+  {"id":"collider-tiles","kind":"tiles","tilesets":["colliders"],"opacity":0.2},
+  {"id":"actors","kind":"objects"}],
+ "tilesets":[{"id":"temple","source":"temple/temple.tsj"},{"id":"colliders","source":"temple/colliders.tsj"}],
+ "rooms":[
+  {"id":"level-1","name":"Level 1","position":{"x":-96,"y":0},"size":{"x":96,"y":64},"layers":{
+   ` + content("main", 1, level1Main) + `,
+   ` + content("entities", 1, level1Entities) + `,
+   ` + content("front", 1, level1Front) + `,
+   ` + content("collider-tiles", 9, level1Walls) + `},"objects":[]},
+  {"id":"level-2","position":{"x":0,"y":0},"size":{"x":64,"y":64},"layers":{
+   ` + content("main", 1, level2Main) + `,
+   ` + content("collider-tiles", 9, level2Walls()) + `},"objects":[]}]}
+`
+}
+
 func level1() string {
-	main := cells(
-		[]int{1, 2, 0, 0, 2, 1},
-		[]int{3, 0, 0, 0, 0, 4},
-		[]int{5, 0, 0, 0, 0, 6},
-		[]int{7, 8, 7, 8, 7, 8},
-	)
-	entities := cells([]int{0, 0, 0, 0, 0, 0}, []int{0, 0, 0, 0, 0, 0}, []int{0, 0, 3, 0, 0, 0}, []int{0, 0, 0, 0, 0, 0})
-	front := cells([]int{0, 0, 0, 0, 0, 0}, []int{0, 0, 0, 0, 0, 0}, []int{0, 0, 0, 0, 0, 0}, []int{0, 4, 0, 0, 4, 0})
-	colliders := cells([]int{0, 0, 0, 0, 0, 0}, []int{0, 0, 0, 0, 0, 0}, []int{0, 0, 0, 0, 0, 0}, []int{9, 9, 9, 9, 9, 9})
+	main, entities, front, colliders := cells(level1Main...), cells(level1Entities...), cells(level1Front...), cells(level1Walls...)
 	return `{` + mapHead + `
  "width":6,"height":4,"layers":[
   {"id":1,"type":"imagelayer","name":"bg","image":"bg/sky.png","imagewidth":128,"imageheight":64,"offsetx":-16,"offsety":0,"opacity":1,"visible":false,"x":0,"y":0},
@@ -157,23 +218,11 @@ func level1() string {
 }
 
 func level2() string {
-	main := cells([]int{1, 1, 1, 1}, []int{2, 0, 0, 2}, []int{2, 0, 0, 2}, []int{3, 3, 3, 3})
-	var rows [][]int
-	for _, r := range Level2Colliders {
-		var row []int
-		for _, id := range r {
-			gid := 0
-			if id >= 0 {
-				gid = 9 + id
-			}
-			row = append(row, gid)
-		}
-		rows = append(rows, row)
-	}
+	main := cells(level2Main...)
 	return `{` + mapHead + `
  "width":4,"height":4,"layers":[
   {"id":1,"type":"tilelayer","name":"main","width":4,"height":4,"opacity":1,"visible":true,"x":0,"y":0,"data":[` + main + `]},
-  {"id":2,"type":"tilelayer","name":"collider-tiles","class":"colliders","width":4,"height":4,"opacity":0.25,"visible":true,"x":0,"y":0,"data":[` + cells(rows...) + `]}]}
+  {"id":2,"type":"tilelayer","name":"collider-tiles","class":"colliders","width":4,"height":4,"opacity":0.25,"visible":true,"x":0,"y":0,"data":[` + cells(level2Walls()...) + `]}]}
 `
 }
 
@@ -189,11 +238,6 @@ const collidersTSJ = `{"type":"tileset","name":"colliders","image":"colliders.pn
    "objectgroup":{"type":"objectgroup","draworder":"index","objects":[{"id":1,"type":"wall","x":8,"y":-0.00366132723112056,"width":8,"height":16,"rotation":0,"visible":true}]}},
   {"id":2,"type":"wall",
    "objectgroup":{"type":"objectgroup","draworder":"index","objects":[{"id":1,"type":"wall","x":0,"y":0,"width":16,"height":8,"rotation":0,"visible":true}]}}]}
-`
-
-const world = `{"type":"world","onlyShowAdjacentMaps":false,"maps":[
- {"fileName":"level-1.tmj","x":-96,"y":0,"width":96,"height":64},
- {"fileName":"level-2.tmj","x":0,"y":0,"width":64,"height":64}]}
 `
 
 // heroSheet is an Aseprite array export of the four frames of hero.png, each

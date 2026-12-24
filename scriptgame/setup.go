@@ -42,18 +42,14 @@ func (g *Game) Setup(e *game.Engine, cfg script.Config) *script.Runtime {
 	return rt
 }
 
-// Start adds the runner that loads the first level the description named.
-// The level editor does not call it: the editor opens the level itself.
-// A level that cannot be loaded is logged, and the game runs without it.
+// Start adds the runner that loads the first room the description named.
+// The level editor does not call it: the editor opens the room itself.
+// A room that cannot be loaded is logged, and the game runs without it.
 func (g *Game) Start(e *game.Engine) {
-	if g.world.key != "" {
-		e.AddRunner(game.StageSimulate, "level loader", roomLoader{g.world})
-		return
-	}
-	e.AddRunner(game.StageSimulate, "level loader", levelLoader{key: g.start})
+	e.AddRunner(game.StageSimulate, "room loader", roomLoader{g.first})
 }
 
-// roomLoader opens the game with a room of a native world: through the room
+// roomLoader opens the game with a room of a world: through the room
 // director when engine.Rooms installed one (so exits name rooms of the
 // world), else with game.Engine.LoadRoom.
 type roomLoader struct{ first firstRoom }
@@ -61,7 +57,7 @@ type roomLoader struct{ first firstRoom }
 // Init starts loading the room.
 func (l roomLoader) Init(ctx *game.Context) {
 	if r := ecs.GetResourceOrNil[room.Rooms](ctx.World); r != nil {
-		r.StartWorld(l.first.key, l.first.room, l.first.spawn)
+		r.Start(l.first.key, l.first.room, l.first.spawn)
 		return
 	}
 	if _, err := ctx.Engine.LoadRoom(l.first.key, l.first.room, tilemap.SpawnOptions{}); err != nil {
@@ -71,16 +67,3 @@ func (l roomLoader) Init(ctx *game.Context) {
 
 // Run does nothing: the engine spawns the room.
 func (roomLoader) Run(*game.Context) {}
-
-// levelLoader loads the first level when the engine starts.
-type levelLoader struct{ key string }
-
-// Init starts loading the level.
-func (l levelLoader) Init(ctx *game.Context) {
-	if _, err := ctx.Engine.LoadLevel(l.key); err != nil {
-		log.Printf("scriptgame: first level %s: %v", l.key, err)
-	}
-}
-
-// Run does nothing: the engine spawns the level.
-func (levelLoader) Run(*game.Context) {}

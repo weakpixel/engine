@@ -26,18 +26,16 @@ const (
 //
 // +game:component:name=RoomExit
 type Exit struct {
-	// Target is the room to go to. In a room of a native world it is a
-	// room id of the world ("loft"); otherwise a level's base key
-	// ("cave/cave", see game.Engine.LoadLevelBase). Empty means the current
+	// Target is the id of the room to go to ("loft"). Empty means the current
 	// room (a teleport), or World's default room when World names another
 	// world.
 	Target string
-	// World is the key of another native world to go to
-	// ("caves.world.json"); empty is the current one. Target is then a room
+	// World is the key of another world to go to
+	// ("caves/caves.world.json"); empty is the current one. Target is then a room
 	// of that world.
 	World string
 	// Spawn names the arrival point in the target room: a SpawnPoint with
-	// that Name, else a Tiled object with that name.
+	// that Name.
 	Spawn string
 	// Size is the width and height of the area, in world units.
 	Size gfx.Vec2
@@ -62,7 +60,7 @@ type Spawn struct {
 
 // Traveler marks an entity that triggers exits, is moved to the spawn
 // point and survives the room swap (the director takes it out of the old
-// room's levels before unloading them). The hero is a traveler.
+// room before unloading it). The hero is a traveler.
 //
 // +game:component:name=RoomTraveler
 type Traveler struct{}

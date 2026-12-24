@@ -8,7 +8,7 @@ The engine side of the API is in the guide: [assets in the engine](../guide/engi
 
 - Components stay **pointer-free** (GC scanning, cache locality; [performance guide rule 5](https://github.com/weakpixel/ecs/blob/main/doc/performance-guide.md#performance-practices)): they hold asset handles, never Ebiten objects.
 - The `World` stays single-goroutine, and Ebiten objects are created on the game goroutine: in a loader's `Finish`, inside `extract.AssetSystem`, the first stage of every tick.
-- Authored data (levels, prefabs) names assets by path; runtime data uses handles.
+- Authored data (worlds, prefabs) names assets by path; runtime data uses handles.
 
 ## Handles
 
@@ -20,22 +20,19 @@ The facades inline to the generic calls: `Get` costs the same and stays 0 allocs
 
 ## Authored data
 
-Levels and prefabs are GOD documents.
+Prefabs and the objects of rooms are GOD documents.
 Component fields that hold handles are marked `+game:asset:kind=k` and appear as key strings in JSON ([GOD asset fields](../guide/god/game-object-definition.md#asset-fields)).
 `god` defines the `AssetResolver` interface and calls it from `Deserialize` and `Serialize`; `resolver` implements it on an `asset.Server`, loading into a settable scope.
 It knows no kind itself: the package that owns an asset type registers its kinds (`sprite`, `clip`, `font`, `shader`, `sound`, `music`, `prefab`, `effect`, `voice`, `dialogue`) in the leaf package `assetkind` from an `init` function.
 The registry is its own package because `render` owns three kinds and must not import `ecs`, which `resolver` does.
 The `prefab` handle is `gfx.PrefabHandle` (`prefab.Handle` is an alias, so `gfx` never imports `prefab`).
-A prefab named by a field is held by the scope of the level or prefab that names it, not declared as a dependency, and reference cycles between prefabs through such fields are not detected: a prefab that names itself (or `A`→`B`→`A`) is never released by scope release.
+A prefab named by a field is held by the scope of the room or prefab that names it, not declared as a dependency, and reference cycles between prefabs through such fields are not detected: a prefab that names itself (or `A`→`B`→`A`) is never released by scope release.
 A stale handle on save is an error, so a key that no longer means anything is never written.
 
 Prefabs are also assets (`prefab`): parsed and validated once on a decode worker, bound to the World in `Finish` and spawned many times without JSON ([guide](../guide/engine/game-objects.md#prefabs)).
 A variant's base and every prefab nested in a [multi-object prefab](../guide/engine/game-objects.md#prefabs-with-several-objects) are `asset.Dep`s, so readiness, reloads and cycles come from the dependency graph.
 The art a prefab references is **not** declared as dependencies: a variant's object type, and so its asset fields, is only known once its base is Ready, after `Decode`.
-Instead `Finish` resolves the keys into a scope the prefab owns, which `Unload` releases; the art loads in the background with placeholders, like a level's. A changed base reaches its variants like any dependency: re-finished with `WatchInterval` on, read from their files again when the change came through `Changed` without it (the level editor's case).
-
-Tiled object layers stay map data: nothing turns a Tiled object into a Game Object.
-Game Objects are placed in GOD levels, which the level editor validates and edits with prefabs and overrides; a second, untyped source of objects in Tiled would need its own property mapping and a rule for which file wins ([tiled.md](../guide/engine/tiled.md#where-to-place-objects)).
+Instead `Finish` resolves the keys into a scope the prefab owns, which `Unload` releases; the art loads in the background with placeholders, like a room's. A changed base reaches its variants like any dependency: re-finished with `WatchInterval` on, read from their files again when the change came through `Changed` without it (the level editor's case).
 
 ## Hot reload
 
@@ -55,7 +52,7 @@ The code is in `asset/library`, stdlib plus `asset`.
 
 - **Folders are packages; code owns lifetime.**
   Every top folder of the root is a package: the unit of loading, mounting and packing.
-  A package declares no lifetime; it loads into the `asset.Scope` of whoever asks (a level, `LoadPackage`, the global scope at boot).
+  A package declares no lifetime; it loads into the `asset.Scope` of whoever asks (a room, `LoadPackage`, the global scope at boot).
   An earlier layout had scope-kind folders (`common/`, `levels/<id>/`, `screens/<id>/`, `shared/<id>/`); the kinds turned out to be checker rules only (`shared/` had no scope and `levels` and `screens` ran the same code), and they forced every structure that was not "a level" into `shared/`.
   `asset` knows nothing about the library, so a game that does not use the convention pays nothing.
 - **Package = first path segment.**
@@ -63,17 +60,14 @@ The code is in `asset/library`, stdlib plus `asset`.
   No nesting: deeper folders belong to their package; nesting, if ever needed, would come with per-package manifests and needs no key change.
   `packs/` and folders starting with `.` or `_` are reserved.
 - **Dependencies are inferred.**
-  The scan records which packages a package's files reference (`uses`); loading a package also mounts their packs into the same scope, and ref counting keeps shared assets alive across a documented level switch.
+  The scan records which packages a package's files reference (`uses`); loading a package also mounts their packs into the same scope, and ref counting keeps shared assets alive across a documented room switch.
   Only references that break are errors: `global/` using a package other than `boot/` (it would stay mounted for good), `boot/` using any package (nothing else is mounted when it is), and references outside an optional fence (`library.json` `packages.<name>.uses`).
   Cycles mount fine and are only warned about.
 - **`global/` is required, `boot/` optional.**
   `global/` loads into the global scope at boot and marks the library root for the tools.
   `boot/` is mounted first so a startup screen can draw while `global/` downloads.
-- **Levels by base key.**
-  `LoadLevelBase("forest/cave")` spawns `cave.level.json` and `cave.tmj` or `cave.world`: the old group rule keyed by base path, so one package can hold any number of levels.
-  It loads only what the level references; preloading a package's entries is always an explicit `LoadPackage`, because the entries of a package with several levels include every other level's map.
 - **Auto-mount.**
-  `LoadLevel`, `LoadMap` and `LoadLevelBase` call `HoldPackage` on the key's package (packs only, no entries) and start once the packs are mounted, at once for loose files.
+  `LoadRoom` calls `HoldPackage` on the world's package (packs only, no entries) and starts once the packs are mounted, at once for loose files.
 - **Kinds by file name, loaders by registration.**
   `KindOf` names a kind from the [table of file kinds](file-kinds.md); the library cannot import the Ebiten packages that own the types, so the engine maps kinds to load functions (`SetLoader`).
 - **Entries from references.**
@@ -109,7 +103,7 @@ The code is in `asset/library`, stdlib plus `asset`.
 - **Two phases per package load.**
   Entries can only be read once the packs are mounted, and `Finish` cannot load into a scope, so `LoadPackage` loads the packs and `Library.Update` (after `Server.Update`) loads the entries when every pack is Ready.
   With loose files the entries start at once.
-  The engine starts a level's parts in the same assets stage.
+  The engine starts a waiting room in the same assets stage.
 - **The first package is mounted inside `game.New`.**
   A pack mounts in `Finish`, which runs in `Update`, so anything loaded from a packed package before the first `Update` (the bindings file, a font loaded with `LoadSync` in a system's `Init`) would read an unmounted folder and fail for good.
   `New` therefore mounts `boot/`, or `global/` without one, with `MountPackage` (the pipeline's `LoadSync`), before the input system loads its bindings; with `boot/`, `global/` mounts asynchronously and synchronous boot loads belong in `boot/`.
@@ -147,7 +141,7 @@ The library (`asset/library`) stays in the engine because its folder convention,
   The `sound` package plays effects, positional emitters and crossfading music on buses ([audio.md](../guide/engine/audio.md)).
   Not built: music loop points and intros, pitch, ducking, pausing on focus loss.
 - **Tilemaps beyond v1.**
-  Tiled tilesets, maps and worlds load ([tiled.md](../guide/engine/tiled.md)).
+  Tiled tilesets load ([tiled.md](../guide/engine/tiled.md)).
   Not built: embedded single-image tilesets (no key of their own) are rejected, because the asset system gives a child type exactly one parent type (multi-parent children are not built there), so only `render.Atlas` can publish `render.Sprite` children and a `tilemap.Tileset` borrows them from the atlas of the same `*.tsj` key.
 - **Per-entity asset lifetime.**
   By design every resolved asset belongs to one scope; deleting an entity releases nothing.

@@ -1,6 +1,6 @@
 // Package testgame is the editor test game: a small game over the
-// artificial asset library of testdata/assets, with one level that places
-// Game Objects of the engine's own components and a prefab. Its main package
+// artificial asset library of testdata/assets, with one world whose rooms
+// place Game Objects of the engine's own components and a prefab. Its main package
 // (the parent folder) is what an editor host such as the VSCode extension
 // builds with -tags editor in its browser tests; nothing in it comes from a
 // demo game.
@@ -21,13 +21,14 @@ import (
 
 // Asset keys of the files this package adds to the test library.
 const (
-	// Level is the level the editor opens: a guard, two villager prefab
-	// instances and a plain sprite, beside the Tiled map world-1/level-1.tmj.
-	Level = "world-1/level-1.level.json"
-	// Prefab is the villager prefab the level places twice.
+	// World is the world the editor opens in its room "start": a guard, two
+	// villager prefab instances and a plain sprite over a tile layer. Its
+	// room "track" places LibraryPrefab with an override of its Stamina.
+	World = "world-1/village.world.json"
+	// Prefab is the villager prefab the world places twice.
 	Prefab = "global/prefabs/villager.prefab.json"
 	// Script is a behavior script with one parameter of each kind, an
-	// entity and a sprite among them, which BehaviorPrefab runs; the level
+	// entity and a sprite among them, which BehaviorPrefab runs; the world
 	// does not place it.
 	Script = "global/scripts/wander.gs"
 	// BehaviorPrefab is a prefab with a Script that overrides one
@@ -40,28 +41,24 @@ const (
 	LibraryPrefab = "global/prefabs/runner.prefab.json"
 	// Font is a font file, for the font fields.
 	Font = "global/fonts/regular.ttf"
-	// LibraryLevel places LibraryPrefab with an override of its Stamina;
-	// the editor does not open it by default.
-	LibraryLevel = "world-1/track.level.json"
 )
 
-// LevelIDs are the ids of the objects of Level, in file order.
-var LevelIDs = []string{"guard", "villager-left", "villager-right", "crate"}
+// StartIDs are the ids of the objects of the room "start", in file order.
+var StartIDs = []string{"guard", "villager-left", "villager-right", "crate"}
 
 // Files returns a new copy of the game's asset library: the test library of
-// testdata/assets with Level and Prefab.
+// testdata/assets with World and Prefab.
 func Files() fstest.MapFS {
 	files := testassets.Lib()
 	// The bindings file binds actions of another game; this one has none.
 	delete(files, "global/input/hero.bindings.json")
 	files[Font] = &fstest.MapFile{Data: goregular.TTF}
-	files[Level] = &fstest.MapFile{Data: []byte(level)}
+	files[World] = &fstest.MapFile{Data: []byte(village)}
 	files[Prefab] = &fstest.MapFile{Data: []byte(prefab)}
 	files[Script] = &fstest.MapFile{Data: []byte(wanderScript)}
 	files[BehaviorPrefab] = &fstest.MapFile{Data: []byte(wandererPrefab)}
 	files[Library] = &fstest.MapFile{Data: []byte(statsLibrary)}
 	files[LibraryPrefab] = &fstest.MapFile{Data: []byte(runnerPrefab)}
-	files[LibraryLevel] = &fstest.MapFile{Data: []byte(trackLevel)}
 	return files
 }
 
@@ -73,7 +70,7 @@ func Game(fsys fs.FS) host.Game {
 	}
 	return host.Game{
 		FS:    func() (fs.FS, error) { return fsys, nil },
-		Level: Level,
+		World: World + "#start",
 		Config: func(assets fs.FS) (game.Config, error) {
 			lib, err := library.Open(assets)
 			if err != nil {
@@ -84,33 +81,74 @@ func Game(fsys fs.FS) host.Game {
 	}
 }
 
-const level = `{
-  "name": "Level 1",
-  "objects": [
+const village = `{
+  "format": "weakpixel.world",
+  "version": 0,
+  "name": "Village",
+  "defaultRoom": "start",
+  "tileSize": {"x": 16, "y": 16},
+  "layers": [
+    {"id": "ground", "kind": "tiles", "tilesets": ["temple"]},
+    {"id": "actors", "kind": "objects"}
+  ],
+  "tilesets": [{"id": "temple", "source": "temple/temple.tsj"}],
+  "rooms": [
     {
-      "id": "guard",
-      "components": {
-        "Transform": {"Pos": {"X": 24, "Y": 40}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-        "Sprite": {"Layer": 2, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
-        "Animator": {"Clip": "global/hero/hero.anim.json#idle", "Speed": 1}
-      }
+      "id": "start",
+      "position": {"x": 0, "y": 0},
+      "size": {"x": 96, "y": 64},
+      "layers": {
+        "ground": {"width": 6, "height": 4, "tiles": [
+          0, 1, 0, 1, 0, 1,
+          null, null, null, null, null, null,
+          null, null, null, null, null, null,
+          2, 3, 2, 3, 2, 3
+        ]}
+      },
+      "objects": [
+        {
+          "id": "guard",
+          "layer": "actors",
+          "components": {
+            "Transform": {"Pos": {"X": 24, "Y": 40}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+            "Sprite": {"Layer": 2, "Origin": {"X": 0.5, "Y": 0.5}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false},
+            "Animator": {"Clip": "global/hero/hero.anim.json#idle", "Speed": 1}
+          }
+        },
+        {
+          "id": "villager-left",
+          "layer": "actors",
+          "prefab": "global/prefabs/villager.prefab.json",
+          "components": {"Transform": {"Pos": {"X": 48, "Y": 40}}}
+        },
+        {
+          "id": "villager-right",
+          "layer": "actors",
+          "prefab": "global/prefabs/villager.prefab.json",
+          "components": {"Transform": {"Pos": {"X": 72, "Y": 40}}, "Sprite": {"FlipX": true}}
+        },
+        {
+          "id": "crate",
+          "layer": "actors",
+          "components": {
+            "Transform": {"Pos": {"X": 8, "Y": 56}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
+            "Sprite": {"ID": "temple/temple.png", "Layer": 1, "Origin": {"X": 0, "Y": 0}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false}
+          }
+        }
+      ]
     },
     {
-      "id": "villager-left",
-      "prefab": "global/prefabs/villager.prefab.json",
-      "components": {"Transform": {"Pos": {"X": 48, "Y": 40}}}
-    },
-    {
-      "id": "villager-right",
-      "prefab": "global/prefabs/villager.prefab.json",
-      "components": {"Transform": {"Pos": {"X": 72, "Y": 40}}, "Sprite": {"FlipX": true}}
-    },
-    {
-      "id": "crate",
-      "components": {
-        "Transform": {"Pos": {"X": 8, "Y": 56}, "Rot": 0, "Scale": {"X": 1, "Y": 1}},
-        "Sprite": {"ID": "temple/temple.png", "Layer": 1, "Origin": {"X": 0, "Y": 0}, "FlipX": false, "FlipY": false, "Tint": "#00000000", "Blend": 0, "Hidden": false}
-      }
+      "id": "track",
+      "position": {"x": 96, "y": 0},
+      "size": {"x": 96, "y": 64},
+      "objects": [
+        {
+          "id": "runner",
+          "layer": "actors",
+          "prefab": "global/prefabs/runner.prefab.json",
+          "components": {"Transform": {"Pos": {"X": 40, "Y": 40}}, "Stamina": {"Value": 7}}
+        }
+      ]
     }
   ]
 }
@@ -190,18 +228,6 @@ const runnerPrefab = `{
         "Sprite": {"ID": "temple/temple.png", "Layer": 4},
         "Stamina": {"Value": 3, "Badge": "temple/temple.png"}
       }
-    }
-  ]
-}
-`
-
-const trackLevel = `{
-  "name": "Track",
-  "objects": [
-    {
-      "id": "runner",
-      "prefab": "global/prefabs/runner.prefab.json",
-      "components": {"Transform": {"Pos": {"X": 40, "Y": 40}}, "Stamina": {"Value": 7}}
     }
   ]
 }

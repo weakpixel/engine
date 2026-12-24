@@ -15,7 +15,7 @@
 // ("<file>: error|warn: ..."), then a summary line. With --json it prints one
 // JSON object instead, for tools such as the editor:
 //
-//	{"findings": [{"severity": "error", "path": "forest/forest.level.json", "msg": "..."}],
+//	{"findings": [{"severity": "error", "path": "forest/forest.world.json", "msg": "..."}],
 //	 "errors": 1, "warnings": 0}
 //
 // A library that cannot be read at all (an invalid library.json) is reported

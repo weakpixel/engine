@@ -45,7 +45,7 @@ The `AudioSystem` drains the queue once per tick and applies two limits from the
 
 `Queue.PlayMusic(track, fade)` switches the music, crossfading over `fade` (0 cuts). Music always loops and plays on `BusMusic`.
 
-- Asking for the track that is already playing does nothing, so every level can request its track without restarting it.
+- Asking for the track that is already playing does nothing, so every room can request its track without restarting it.
 - If the new track is still loading, the current one keeps playing until it is ready.
 - A zero, failed or empty track stops the music, like `StopMusic(fade)`.
 - The last music request of a tick wins.
@@ -70,7 +70,7 @@ Pan is linear and keeps the center at full volume on both sides; panning only lo
 
 ## SoundEmitter
 
-`gfx.SoundEmitter` attaches a sound to an entity, and it is a Game Object component, so levels can place sounds (a `Transform` plus an emitter, the Sound preset):
+`gfx.SoundEmitter` attaches a sound to an entity, and it is a Game Object component, so rooms can place sounds (a `Transform` plus an emitter, the Sound preset):
 
 ```json
 {"components": {

@@ -763,8 +763,8 @@ func (s *Shell) StrokePolyline(screen ebiten.FinalScreen, pts []gfx.Vec2, closed
 	}
 }
 
-// OpenFile asks the host to open the file at asset key key, for example a
-// level a previewer found. It is a request: the host decides how the file
+// OpenFile asks the host to open the file at asset key key, for example one
+// a previewer found. It is a request: the host decides how the file
 // opens. In the page build it sends an open message; natively, where there
 // is no host, the panel's status line says which file to open. A key that is
 // not a clean relative path is an error.

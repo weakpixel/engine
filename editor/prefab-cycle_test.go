@@ -8,7 +8,7 @@ import (
 
 // In the stage of a.prefab.json, a document holding an instance of a, or
 // of b (which nests a), is refused and the stage stays as it was; an
-// unrelated prefab applies. A level takes all of them.
+// unrelated prefab applies. A document takes all of them.
 func TestStageRefusesPrefabCycle(t *testing.T) {
 	plain := doc(visual("x", 0, 0, 1))
 	files := func() fstest.MapFS {
@@ -49,7 +49,7 @@ func TestStageRefusesPrefabCycle(t *testing.T) {
 		})
 	}
 
-	f := newFixtureFS(t, Config{Path: "world.level.json"}, files())
+	f := newFixtureFS(t, Config{Path: "world.prefab.json"}, files())
 	f.open(doc(root))
 	if err := f.s.Apply([]byte(doc(root, inst("i", "b.prefab.json")))); err != nil {
 		t.Fatal(err)

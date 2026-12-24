@@ -264,15 +264,16 @@ func (t *tools) placeObject(_ context.Context, a placeArgs) (any, error) {
 
 // placeBand is the world layer a placed object goes into: a.Band, else the
 // world's editor.defaultLayer, else none; "" outside a world. A band the
-// world does not have is an error, as is a band for a level.
+// world does not have is an error, as is a band for a prefab.
 func (t *tools) placeBand(a placeArgs) (string, error) {
-	if !isWorldKey(a.Path) {
+	key := openDoc(a.Path)
+	if !isWorldKey(key) {
 		if a.Band != "" {
 			return "", fmt.Errorf(`"band" is for the rooms of a world, and %s is not one`, a.Path)
 		}
 		return "", nil
 	}
-	_, data, err := t.readWorldFile(a.Path)
+	_, data, err := t.readWorldFile(key)
 	if err != nil {
 		return "", err
 	}
@@ -349,11 +350,11 @@ func (t *tools) objectEditTools() []*mcp.Tool {
 		tool("place_object", "Place an object",
 			"Adds an object at the end of the document's objects: a Transform at (x, y) with the components of a preset when one is "+
 				"given (its features turned on, then its start values), or an instance of a prefab that overrides only the position. "+
-				"The id is <preset or prefab name, else object>-<n> unless given. layer, when given, is written into the drawn components (the editor's default "+
-				"layer from a Tiled backdrop is not applied here). In a world (*.world.json) give room; x and y are then local to the room, "+
+				"The id is <preset or prefab name, else object>-<n> unless given. layer, when given, is written into the drawn components. "+
+				"In a world (*.world.json) give room; x and y are then local to the room, "+
 				"layer is the sublayer offset in the band (0 to 99), and the record's layer is band, else the world's editor.defaultLayer. Writes the document's file.",
 			mcp.Object(map[string]*mcp.Schema{
-				"path":   mcp.String("asset key of the document (a level, prefab or world)"),
+				"path":   mcp.String("asset key of the document (a world or prefab)"),
 				"room":   mcp.String("for a world: the id of the room to place the object in"),
 				"band":   mcp.String("for a world: the layer id the object draws in; default editor.defaultLayer"),
 				"preset": mcp.String("preset key, e.g. demo.Crate (list_presets); none for an object with only a Transform"),

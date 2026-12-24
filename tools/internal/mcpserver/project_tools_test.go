@@ -64,7 +64,7 @@ func TestProjectTools(t *testing.T) {
 	t.Run("list_assets", func(t *testing.T) {
 		out := mustCall(t, s, "list_assets", `{}`)
 		got, _ := json.Marshal(out["assets"])
-		want := `[{"key":"a/a.level.json","kind":"level"},{"key":"a/bad.level.json","kind":"level"},` +
+		want := `[{"key":"a/a.world.json","kind":"world"},{"key":"a/bad.world.json","kind":"world"},` +
 			`{"key":"global/dot.png","kind":"texture"},{"key":"global/prefabs/crate.prefab.json","kind":"prefab"},` +
 			`{"key":"global/prefabs/metal-crate.prefab.json","kind":"prefab"}]`
 		if string(got) != want {
@@ -90,9 +90,9 @@ func TestProjectTools(t *testing.T) {
 	})
 
 	t.Run("list_documents", func(t *testing.T) {
-		out := mustCall(t, s, "list_documents", `{"kind":"level"}`)
+		out := mustCall(t, s, "list_documents", `{"kind":"world"}`)
 		got, _ := json.Marshal(out["documents"])
-		want := `[{"kind":"level","name":"Level A","objects":3,"path":"a/a.level.json"},{"kind":"level","objects":3,"path":"a/bad.level.json"}]`
+		want := `[{"kind":"world","name":"World A","objects":3,"path":"a/a.world.json","rooms":1},{"kind":"world","objects":2,"path":"a/bad.world.json","rooms":1}]`
 		if string(got) != want {
 			t.Errorf("documents = %s", got)
 		}
@@ -106,7 +106,7 @@ func TestProjectToolsWithoutAssetRoot(t *testing.T) {
 		_, errText := callTool(t, s, name, `{}`)
 		mustContain(t, errText, "set assets.root")
 	}
-	_, errText := callTool(t, s, "read_document", `{"path":"a.level.json"}`)
+	_, errText := callTool(t, s, "read_document", `{"path":"a.world.json"}`)
 	mustContain(t, errText, "set assets.root")
 }
 
@@ -130,17 +130,17 @@ func TestStarterVoice(t *testing.T) {
 
 func TestListAssetsSkipsIgnored(t *testing.T) {
 	dir := copyFixture(t)
-	if err := os.WriteFile(filepath.Join(dir, "assets", ".assetignore"), []byte("bad.level.json\nglobal/prefabs/\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "assets", ".assetignore"), []byte("bad.world.json\nglobal/prefabs/\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	s := newServer(t, dir)
 	out := mustCall(t, s, "list_assets", `{}`)
 	got, _ := json.Marshal(out["assets"])
-	want := `[{"key":"a/a.level.json","kind":"level"},{"key":"global/dot.png","kind":"texture"}]`
+	want := `[{"key":"a/a.world.json","kind":"world"},{"key":"global/dot.png","kind":"texture"}]`
 	if string(got) != want {
 		t.Errorf("assets = %s", got)
 	}
-	if _, ok := scanAssets(filepath.Join(dir, "assets"))["a/bad.level.json"]; ok {
+	if _, ok := scanAssets(filepath.Join(dir, "assets"))["a/bad.world.json"]; ok {
 		t.Error("the change scan reports an ignored file")
 	}
 }

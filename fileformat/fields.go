@@ -21,9 +21,9 @@ var fields = []struct {
 	{"script", []Kind{KindScript}},
 	{"shader", []Kind{KindShader}},
 	{"sound", []Kind{KindAudio}},
-	// Every file but the texture gives its frames ("hero.sheet.json#0"). An
+	// Every file but the texture gives its frames ("hero.atlas.json#idle"). An
 	// animation definition has none of its own: they are the export's.
-	{"sprite", []Kind{KindTexture, KindSheet, KindAtlas, KindAseprite, KindTileset}},
+	{"sprite", []Kind{KindTexture, KindAtlas, KindAseprite, KindTileset}},
 	{"voice", []Kind{KindVoice}},
 }
 
@@ -51,12 +51,11 @@ func FieldFiles(field string) []Kind {
 
 // MainField returns the asset kind of the field a file of kind k usually
 // goes into, which a file dropped on the editor's canvas becomes: "sprite"
-// for a texture, "clip" for an Aseprite export, "sound" for audio. It is ""
-// for a file no field takes, and for a tileset, whose tiles a tile layer
-// draws.
+// for a texture, an atlas or a tileset, "clip" for an Aseprite export,
+// "sound" for audio. It is "" for a file no field takes.
 func MainField(k Kind) string {
 	switch k {
-	case KindTexture, KindSheet, KindAtlas:
+	case KindTexture, KindAtlas, KindTileset:
 		return "sprite"
 	case KindAnim, KindAseprite:
 		return "clip"

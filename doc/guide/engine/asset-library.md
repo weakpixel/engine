@@ -1,6 +1,6 @@
 # Asset library (`asset/library`)
 
-An opt-in standard layout for a game's assets. Every top folder of the asset root is a **package**: a collection of assets that loads, mounts and packs together. The engine loads a level and mounts the packages it needs with one call, `wpix assets` checks references between packages, and each package ships as one pack file. You don't have to use it: any layout works with plain keys, as in [assets.md](assets.md).
+An opt-in standard layout for a game's assets. Every top folder of the asset root is a **package**: a collection of assets that loads, mounts and packs together. The engine loads a room and mounts the packages it needs with one call, `wpix assets` checks references between packages, and each package ships as one pack file. You don't have to use it: any layout works with plain keys, as in [assets.md](assets.md).
 
 ## The layout
 
@@ -12,8 +12,8 @@ assets/                          the library root (assets.root in .weakpixel.jso
     fonts/  ui/  sfx/  music/  shaders/  input/  prefabs/  fx/
   forest/                        a package: any name of [a-z0-9._-]
     lib/ai/*.gs                  script library forest/lib/ai: loads when forest mounts
-    cave.level.json  cave.tmj    the level forest/cave
-    clearing.level.json  clearing.tmj
+    forest.world.json            a world: the rooms of the forest
+    tiles.tsj  tiles.png         a tileset the world paints with
     prefabs/  music/  ...
   temple/                        a package other packages use (tilesets)
 ```
@@ -22,14 +22,14 @@ assets/                          the library root (assets.root in .weakpixel.jso
 | --- | --- | --- |
 | `boot/` | `game.New`, blocking, first | global scope |
 | `global/` | `game.New` into `Global()` ([Engine](#engine)) | global scope |
-| any other top folder | whatever loads one of its files: a level, `LoadPackage`, a key | the scope that loads it |
+| any other top folder | whatever loads one of its files: a room, `LoadPackage`, a key | the scope that loads it |
 | `packs/`, folders starting with `.` or `_` | nothing: reserved | |
 | `.assetignore` in any folder | nothing: [keeps files out](#ignoring-files) | |
 | files at the root | plain keys | |
 
 A package's inner folders are yours. The ones above are a recommendation; `music/` changes how a file loads (music instead of sound) and `lib/` holds [script libraries](scripting.md#script-libraries), one folder each, which load when the package's files become readable, before its entries. There is no nesting: a package is always the first folder below the root, and deeper folders are ordinary folders inside it.
 
-**Packages use each other.** A file of `forest/` that references `temple/tiles.tsj` makes `temple` a package `forest` uses. Loading anything in `forest` mounts `temple`'s pack too, into the same scope, so switching between two levels that both use `temple` the documented way (load the next level, wait for `Done`, unload the previous one) never reloads it.
+**Packages use each other.** A file of `forest/` that references `temple/tiles.tsj` makes `temple` a package `forest` uses. Loading anything in `forest` mounts `temple`'s pack too, into the same scope, so switching between two rooms that both use `temple` the documented way (load the next room, wait for `Done`, unload the previous one) never reloads it.
 
 **`global/` is required** for a game that uses the library. The asset root is the folder that holds it. **`boot/` is optional**: with it, `game.New` mounts `boot/` first and loads `global/` in the background, so a startup screen drawn with `boot/`'s assets can show progress while `global/` downloads. Anything `New` or a system's `Init` reads synchronously (input bindings, a font loaded with `LoadSync`) then belongs in `boot/`. Keep a title menu in its own package: its art and music are large and can be released after the menu. Keep a large art pack in its own package too: `global/` is walked and its references read on every start of the game and of every editor page, so its cost grows with the number of files in it (tens of thousands of files cost half a second natively and far more in a browser), while a package nothing uses costs nothing.
 
@@ -42,16 +42,14 @@ A package loads without a list of files because the file name says the kind. Suf
 | Suffix | Kind | Loaded as |
 | --- | --- | --- |
 | `*.png`, `*.jpg`, `*.jpeg` | texture | `render.Texture` (usually a dependency of an atlas or map) |
-| `*.sheet.json` | atlas | grid sheet |
 | `*.atlas.json` | atlas | TexturePacker JSON |
 | `*.aseprite.json`, `*.ase.json`, `*.anim.json` | clip set | Aseprite export, animation definition |
-| `*.tsj`, `*.tsx`, `*.tmj`, `*.world` | tileset, map, tiled-world | Tiled |
-| `*.world.json` | world | [Native world](worlds.md): its tilesets and effect shaders load with it; rooms load with `LoadRoom` |
+| `*.tsj`, `*.tsx` | tileset | [Tiled tileset](tiled.md) |
+| `*.world.json` | world | [World](worlds.md): its tilesets and effect shaders load with it; rooms load with `LoadRoom` |
 | `*.ttf`, `*.otf` | font | only as `file.ttf#size`, listed in `library.json` |
 | `*.kage` | shader | |
 | `*.wav`, `*.ogg`, `*.mp3` | music inside a `music/` folder, sound elsewhere | |
 | `*.bindings.json` | bindings | input bindings; skipped when `Config.Input.Actions` declares no action, since each binding names one (so the prefab editor, which runs no game code, does not load them) |
-| `*.level.json` | level | GOD document; the engine spawns levels itself |
 | `*.fx.json` | effect | [particle effect](particles.md#the-effect-file) (`particles`) |
 | `*.prefab.json` | prefab | [prefab](game-objects.md#prefabs) asset (`prefab`) |
 | `*.voice.json`, `*.lang.json`, `*.dialogue.json` | voice, language, dialogue | `speech.Voice`, `speech.Language`, `speech.Dialogue` (`speech`; a voice names its language and samples, a dialogue its voice files, relative to itself) |
@@ -101,9 +99,9 @@ The generated file declares `var assets embed.FS` (`--var`, `--pkg` default `mai
 
 ## What a package loads
 
-A package's **entries** are its files of a loadable kind that no other file of the package references, plus the entries `library.json` adds. A map is an entry, its tilesets and images are not: they load as its dependencies. A clip set's `*.anim.json` is an entry; the Aseprite export and image behind it are not. A prefab nothing in its package references is an entry, so code can spawn it once the package is loaded. Prefab keys in GOD documents count as references, so a level that places another package's prefab uses that package, and so does a script that imports another package's library (`import "temple/lib/runes"`).
+A package's **entries** are its files of a loadable kind that no other file of the package references, plus the entries `library.json` adds. A map is an entry, its tilesets and images are not: they load as its dependencies. A clip set's `*.anim.json` is an entry; the Aseprite export and image behind it are not. A prefab nothing in its package references is an entry, so code can spawn it once the package is loaded. Prefab keys in GOD documents count as references, so a room that places another package's prefab uses that package, and so does a script that imports another package's library (`import "temple/lib/runes"`).
 
-Entries load only when you ask for them with `LoadPackage` (and for `boot/` and `global/` at boot). Loading a level loads its parts and what they reference, never the rest of its package.
+Entries load only when you ask for them with `LoadPackage` (and for `boot/` and `global/` at boot). Loading a room loads its parts and what they reference, never the rest of its package.
 
 ```json
 {
@@ -129,7 +127,7 @@ if err != nil {
 e := game.New(game.Config{Library: lib}) // not FS: the engine reads lib.FS()
 
 e.Start(func(e *game.Engine) {
-	cave, _ = e.LoadLevelBase("forest/cave", tilemap.SpawnOptions{}) // mounts forest/ and temple/
+	cave, _ = e.LoadRoom("forest/forest.world.json", "cave", tilemap.SpawnOptions{}) // mounts forest/ and temple/
 	golem := prefab.Load(cave.Scope(), "bosses/golem/golem.prefab.json") // mounts bosses/ too
 	e.LoadPackage(cave.Scope(), "forest") // explicit preload of forest/'s entries
 	_ = golem
@@ -143,16 +141,15 @@ ready, total := e.Boot().Progress()
 | --- | --- |
 | `game.Config.Library` | The library. `Config.FS` must stay nil (`game: set Config.FS or Config.Library, not both`). |
 | `e.Boot()` | The load of `global/` that `New` started in the global scope: `Progress`, `Done`, `Err`. nil without a `global/` folder. In a packed build without `boot/`, `New` mounts the `global/` pack before it returns (blocking, like `LoadSync`), so `Config.Input.Bindings`, `Start` hooks and `Init` of systems can load from `global/` at once. With `boot/`, `New` mounts `boot/` that way instead and `global/` mounts in the background. A pack that fails goes to `OnAssetError`. |
-| `e.LoadLevelBase(base, opts)` | Loads the level named by its base key (`"forest/cave"`) into a new scope: `<base>.level.json` like `LoadLevel`, `<base>.tmj` or `<base>.world` like `LoadMap`, which also spawns the documents paired with the map (`<base>.level.json` is the pair of `<base>.tmj` and spawns once; a world's children bring their own `<map>.level.json`). Every part is optional, but one must exist. `SpawnOptions.NoDocuments` and `SkipDocuments` leave documents out. Works without a library too. |
-| `e.LoadLevel(key)`, `e.LoadMap(key, opts)` | As in [assets.md](assets.md); with a library they mount the key's package (and the packages it uses) first. |
+| `e.LoadRoom(worldKey, roomID, opts)` | Loads [one room of a world](worlds.md#loading-a-room) into a new scope. It mounts the world's package and the packages it uses first, and holds them while a room of the world is loaded. |
 | `game.Config.AssetsOnDemand` | Holds `boot/` and `global/` at boot instead of loading their entries, and makes `e.LoadPackage` hold: files become readable and script libraries load, but assets load only when something asks for a key. A library of loose files is then not listed as a whole either (`Library.SetOnDemand`): reading a file lists the folders on its path, `OnMount` hooks get a package with its `Name` only (`Library.FilesUnder` lists one folder of it), and the script libraries of every package load at start, because which packages one uses is not known. For editors and previewers, which open one file of a library of any size (every level editor page sets it); a game keeps the preload, so it knows what is loaded. Needs `Library` (`game: Config.AssetsOnDemand needs Config.Library`). |
-| `e.LoadPackage(sc, name)` | Loads every entry of a package into `sc` and returns a `*library.Load`. The explicit preload, for prefabs, effects or sounds that code spawns or plays by key. Load into `Level.Scope()` to release them with the level. Panics with `game: LoadPackage: Config.Library is nil`. |
-| `e.UnloadLevel(l)` | Deletes the level's entities, releases its scope and unmounts the packs only it held. |
+| `e.LoadPackage(sc, name)` | Loads every entry of a package into `sc` and returns a `*library.Load`. The explicit preload, for prefabs, effects or sounds that code spawns or plays by key. Load into `Room.Scope()` to release them with the room. Panics with `game: LoadPackage: Config.Library is nil`. |
+| `e.UnloadRoom(r)` | Deletes the room's entities, releases its scope and unmounts the packs only it held. |
 | `e.Library()` | The library, for `LoadPackage`, `Mount`, `Mounted` and the catalog. |
 
-With loose files, `LoadLevelBase` and `LoadLevel` spawn the GOD objects before they return. From a pack they spawn in the assets stage of the tick in which the pack is mounted, before your systems run. `Level.Spawned()` is true once every part has spawned (the map's layers included), `Level.Progress()` counts the packs first and then the scope, and `Level.Err()` includes a failed pack or a GOD document that did not spawn (a paired document that fails never blocks the map; both go to `OnAssetError`).
+With loose files a room starts to load at once. From a pack it starts in the tick in which the pack is mounted. `Room.Progress()` counts the packs first and then the room's assets, and `Room.Err()` includes a failed pack.
 
-Errors read `game: LoadLevelBase "<base>": ...`: `the library has no package <name>`, `no <base>.level.json, <base>.tmj or <base>.world`, or the GOD document's error. From a pack they go to `Level.Err` instead.
+For a package the library does not have, `LoadRoom` returns `game: LoadRoom "<key>": the library has no package <name>`.
 
 ## Without the engine
 
@@ -176,7 +173,7 @@ lib.Update() // starts the entries once the packs are mounted
 | `lib.Attach(srv)` | Registers the `library.Pack` asset type. Once (`library: Attach called twice`). |
 | `lib.SetLoader(kind, fn)` | How entries of a kind load. Kinds without a loader are skipped. `game.New` sets all built-in kinds except the speech kinds, which `speech.SetLibraryLoaders(lib)` sets. |
 | `lib.LoadPackage(sc, name)` | Mounts the packs of the package and of the packages it uses, then loads the entries into `sc`. Returns a `*library.Load` with `Progress`, `Done`, `Err`, `Mounted`, `Package`. Panics with `library: unknown package "<name>"` and `library: LoadPackage before Attach`. |
-| `lib.HoldPackage(sc, name)` | The same without the entries: makes the package's files readable for loads that name them (the engine calls it before a level spawns). Panics like `LoadPackage`. |
+| `lib.HoldPackage(sc, name)` | The same without the entries: makes the package's files readable for loads that name them (the engine calls it before a room spawns). Panics like `LoadPackage`. |
 | `lib.Update()` | Call after each `Server.Update`. |
 | `lib.MountPackage(sc, name)` | Loads the packs of a package (and of the packages it uses) into `sc` and blocks until they are mounted; returns their joined errors. Nothing to do for loose files. For boot code only, like `LoadSync`. |
 | `lib.OnMount(hook)` | Calls `hook(sc, pkg)` whenever a package's files become readable for a load into `sc`: its pack is mounted, or at once for loose files. It runs on the goroutine that calls `LoadPackage`, `HoldPackage` or `Update`, for the used packages first and then the package, before the entries start, so it may read the package's files synchronously. Each load runs it again: a hook must be idempotent. For a package that the loaded one uses, `pkg` has `Name` and `Files` only (a used package is listed, its references are not read); `Package(name)` has the rest. A hook added later is called at once for every package already readable. Package `script` loads script libraries this way. |
@@ -199,9 +196,9 @@ dist/assets/
   ...                              files at the root, copied as they are
 ```
 
-Open it like any library: `library.Open(os.DirFS("dist/assets"))`, an `embed.FS` of it, or [`httpfs`](assets.md#reading-assets-over-http) in a browser build ([web: packed assets](web.md#packed-assets-over-http)). Loading a package (or a level or key in it) mounts its pack at its folder for as long as the scope holds it; the pack is an ordinary asset (`library.Pack`), so its download shows in the progress, a broken pack fails the load, and releasing the scope unmounts it. Over HTTP a pack is one request per package, downloaded whole the first time something needs it, and the hash in its name lets the browser cache it forever. A large package with many levels downloads all of them on first entry, so split areas that load separately into their own packages.
+Open it like any library: `library.Open(os.DirFS("dist/assets"))`, an `embed.FS` of it, or [`httpfs`](assets.md#reading-assets-over-http) in a browser build ([web: packed assets](web.md#packed-assets-over-http)). Loading a package (or a room or key in it) mounts its pack at its folder for as long as the scope holds it; the pack is an ordinary asset (`library.Pack`), so its download shows in the progress, a broken pack fails the load, and releasing the scope unmounts it. Over HTTP a pack is one request per package, downloaded whole the first time something needs it, and the hash in its name lets the browser cache it forever. A large package with many rooms downloads all of them on first entry, so split areas that load separately into their own packages.
 
-A key inside a packed package whose pack is not mounted fails instead of reading a stale loose copy: `library: package forest is packed and not loaded (load it with LoadPackage, or a level of it)`. `LoadLevel`, `LoadMap` and `LoadLevelBase` mount the package themselves; for other loads, hold the package first (`LoadPackage` or `HoldPackage` into your scope). `boot/` and `global/` are mounted at boot.
+A key inside a packed package whose pack is not mounted fails instead of reading a stale loose copy: `library: package forest is packed and not loaded (load it with LoadPackage, or a room of it)`. `LoadRoom` mounts the package itself; for other loads, hold the package first (`LoadPackage` or `HoldPackage` into your scope). `boot/` and `global/` are mounted at boot.
 
 Packs never hot-reload (zip entries have a fixed time). Develop with loose files and `WatchInterval` or `Assets().Changed`; pack for release and the web.
 
@@ -255,7 +252,7 @@ go run ./tools/wpix assets embed   [root] [--pkg p] [--var v] [--tags c] [-o f] 
 | A reference or `library.json` entry naming an ignored file | error |
 | An `.assetignore` rule that ignores `library.json`, `assets.catalog.json` or `global/` | error |
 
-`check --json` prints one JSON object instead, for editors: `{"findings": [{"severity": "error|warn", "path": "forest/cave.level.json", "msg": "..."}], "errors": 1, "warnings": 0}` (`findings` is `[]` when clean). A library that cannot be read at all, for example an invalid `library.json`, prints `{"fatal": "..."}` and exits 1. The exit codes are the same as without the flag.
+`check --json` prints one JSON object instead, for editors: `{"findings": [{"severity": "error|warn", "path": "forest/forest.world.json", "msg": "..."}], "errors": 1, "warnings": 0}` (`findings` is `[]` when clean). A library that cannot be read at all, for example an invalid `library.json`, prints `{"fatal": "..."}` and exits 1. The exit codes are the same as without the flag.
 
 References are what the loaders read as dependencies (Tiled `source`, `image`, `fileName`; sheet and export `image`; the definition's `sheet`), the image of a `TextureAtlas` XML, plus every string in a GOD document whose name has a known kind or ends in `.json` or `.xml`. `catalog`, `pack`, `keys` and `embed` refuse a library with errors.
 

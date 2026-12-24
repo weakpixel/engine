@@ -1,6 +1,7 @@
 package render
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"strings"
@@ -33,21 +34,25 @@ func save(files fstest.MapFS, name string, f *fstest.MapFile, n int) {
 
 func TestHotReloadAtlasTexture(t *testing.T) {
 	red := color.RGBA{R: 255, A: 255}
-	files := fstest.MapFS{"fx/s.sheet.json": textFile(`{"image":"t.png","frameW":8,"frameH":8}`)}
+	tiles := func(n int) *fstest.MapFile {
+		return textFile(fmt.Sprintf(`{"image":"t.png","tilewidth":8,"tileheight":8,"columns":%d,"tilecount":%d}`, n, n))
+	}
+	files := fstest.MapFS{}
+	save(files, "fx/s.tsj", tiles(2), 1)
 	save(files, "fx/t.png", pngFile(t, 16, 8, opaque), 1)
 	e := newWatchEnv(t, files)
 	sc := e.srv.NewScope("s")
-	ah := LoadAtlas(sc, "fx/s.sheet.json")
+	ah := LoadAtlas(sc, "fx/s.tsj")
 	e.settle(sc)
 	atlases, sprites := AtlasStoreOf(e.srv), SpriteStoreOf(e.srv)
 	first := atlases.Get(ah).Order[1]
 	oldSheet := sprites.Get(first).source()
 
-	// A wider texture: the atlas is re-cut in place on the next Update.
+	// A wider texture: the frames are cut from it on the next Update.
 	save(files, "fx/t.png", pngFile(t, 32, 8, red), 2)
 	ev := e.srv.Update()
 	a := atlases.Get(ah)
-	if len(a.Order) != 4 || a.Order[1] != first {
+	if len(a.Order) != 2 || a.Order[1] != first {
 		t.Fatalf("after reload: %d frames, frame 1 same handle = %v", len(a.Order), a.Order[1] == first)
 	}
 	sp := sprites.Get(first)
@@ -63,12 +68,19 @@ func TestHotReloadAtlasTexture(t *testing.T) {
 			modified++
 		}
 	}
-	if modified != 4 { // texture, atlas, sprites 0 and 1 (2 and 3 are new)
+	if modified != 4 { // texture, atlas, sprites 0 and 1
 		t.Fatalf("modified events = %d, want 4", modified)
 	}
 
+	// More tiles: the frames that were there keep their handles.
+	save(files, "fx/s.tsj", tiles(4), 3)
+	e.srv.Update()
+	if a := atlases.Get(ah); len(a.Order) != 4 || a.Order[1] != first {
+		t.Fatalf("after adding tiles: %d frames", len(a.Order))
+	}
+
 	// A broken PNG keeps the old texture and is reported once.
-	save(files, "fx/t.png", textFile("not a png"), 3)
+	save(files, "fx/t.png", textFile("not a png"), 4)
 	for range 3 {
 		e.srv.Update()
 	}
@@ -79,8 +91,9 @@ func TestHotReloadAtlasTexture(t *testing.T) {
 		t.Fatalf("errors = %v", e.errs)
 	}
 
-	// A narrower texture: frames that no longer fit fail, the rest stay.
-	save(files, "fx/t.png", pngFile(t, 8, 8, red), 4)
+	// Fewer tiles: the frames that are gone fail, the rest stay.
+	save(files, "fx/t.png", pngFile(t, 32, 8, red), 5)
+	save(files, "fx/s.tsj", tiles(1), 5)
 	e.srv.Update()
 	if !sprites.Ready(atlases.Get(ah).Order[0]) {
 		t.Fatal("frame 0 lost")
