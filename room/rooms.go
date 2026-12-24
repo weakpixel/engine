@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
@@ -11,7 +12,6 @@ import (
 	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/tilemap"
@@ -118,6 +118,10 @@ type Rooms struct {
 
 	seq seq
 	run *run
+
+	// carried are the objects taken out of the rooms they came from because
+	// they hang on a traveler.
+	carried []ecs.Entity
 
 	// held owns the assets of the travelers since the last swap (see
 	// holdTravelerAssets).
@@ -352,6 +356,11 @@ func (r *Rooms) load() {
 	if r.cfg.Spawn != nil {
 		opts = r.cfg.Spawn(run.target)
 	}
+	if r.current != nil && run.world == r.world && run.target == r.room {
+		// The room is loaded again while it still stands, so its travelers
+		// must be out of it before the new one spawns.
+		r.takeTravelers(r.current)
+	}
 	load := r.e.LoadRoom
 	if r.cfg.Scene != nil {
 		load = r.cfg.Scene.LoadRoom
@@ -405,7 +414,7 @@ func (r *Rooms) swap() {
 		r.holdTravelerAssets(travelers)
 		r.moveTravelerLayers(travelers, run.next.LayerTable())
 		if r.current != nil {
-			r.detachTravelers(r.current)
+			r.takeTravelers(r.current)
 			r.e.UnloadRoom(r.current)
 		}
 		r.room, r.world, r.current = to, run.world, run.next
@@ -476,29 +485,35 @@ func (r *Rooms) arrive() {
 	r.place(run.spawn)
 }
 
-// detachTravelers drops the travelers from l's objects, together with
+// takeTravelers takes the travelers out of l's objects, together with
 // every object attached below a traveler (the parts of a traveler's
-// prefab, a lamp attached to the hero), so UnloadRoom keeps them.
-func (r *Rooms) detachTravelers(l *game.Room) {
-	objs := l.Objects()
-	kept := make([]god.Object, 0, len(objs))
-	for _, o := range objs {
-		if !r.travels(o.Entity) {
-			kept = append(kept, o)
+// prefab, a lamp attached to the hero), so UnloadRoom keeps them and l does
+// not spawn them again while the traveler lives.
+func (r *Rooms) takeTravelers(l *game.Room) {
+	taken := map[ecs.Entity][]ecs.Entity{} // by traveler
+	for _, o := range l.Objects() {
+		if t, ok := r.travelerOf(o.Entity); ok {
+			taken[t] = append(taken[t], o.Entity)
+			if o.Entity != t {
+				r.carried = append(r.carried, o.Entity)
+			}
 		}
 	}
-	if len(kept) != len(objs) {
-		l.SetObjects(kept)
+	for t, ents := range taken {
+		l.TakeObjects(t, ents...)
 	}
 }
 
-// travelingEntities lists the travelers and the objects of the current
-// room attached below one.
+// travelingEntities lists the travelers and the objects attached below one:
+// those of the current room and those carried from earlier rooms. It forgets
+// carried objects that died or were detached.
 func (r *Rooms) travelingEntities() []ecs.Entity {
 	var out []ecs.Entity
 	for en := range r.travelers.Each() {
 		out = append(out, en)
 	}
+	r.carried = slices.DeleteFunc(r.carried, func(en ecs.Entity) bool { return !r.travels(en) })
+	out = append(out, r.carried...)
 	if r.current == nil {
 		return out
 	}
@@ -514,23 +529,29 @@ func (r *Rooms) travelingEntities() []ecs.Entity {
 // hierarchy.CheckCycles reports) cannot hang the swap.
 const maxParentDepth = 64
 
-// travels reports whether en is a traveler or attached, through
-// hierarchy.Parent links, to one.
+// travels reports whether en is a traveler or attached to one.
 func (r *Rooms) travels(en ecs.Entity) bool {
+	_, ok := r.travelerOf(en)
+	return ok
+}
+
+// travelerOf returns the traveler that en is, or is attached to through
+// hierarchy.Parent links.
+func (r *Rooms) travelerOf(en ecs.Entity) (ecs.Entity, bool) {
 	for range maxParentDepth {
 		if !r.w.IsAlive(en) {
-			return false
+			break
 		}
 		if ecs.HasComp[Traveler](r.w, en) {
-			return true
+			return en, true
 		}
 		p := ecs.GetCompOrNil[hierarchy.Parent](r.w, en)
 		if p == nil {
-			return false
+			break
 		}
 		en = p.Entity
 	}
-	return false
+	return ecs.Entity{}, false
 }
 
 // place moves every traveler onto the spawn point name and the camera with
@@ -552,11 +573,25 @@ func (r *Rooms) place(name string) {
 	r.e.CameraRig().Snap()
 }
 
-// findSpawn returns the position of the SpawnPoint named name.
+// findSpawn returns the position of the SpawnPoint named name: the current
+// room's, or else one that belongs to no loaded room (made by code). Other
+// rooms may be loaded and use the same names.
 func (r *Rooms) findSpawn(name string) (gfx.Vec2, bool) {
-	for _, c := range r.spawns.Each() {
+	inOther := map[ecs.Entity]bool{}
+	for _, l := range r.e.Rooms() {
+		for _, o := range l.Objects() {
+			if l != r.current {
+				inOther[o.Entity] = true
+			} else if s := ecs.GetCompOrNil[Spawn](r.w, o.Entity); s != nil && s.Name == name {
+				if t := ecs.GetCompOrNil[gfx.Transform](r.w, o.Entity); t != nil {
+					return t.Pos, true
+				}
+			}
+		}
+	}
+	for en, c := range r.spawns.Each() {
 		t, s := c.Unpack()
-		if s.Name == name {
+		if s.Name == name && !inOther[en] {
 			return t.Pos, true
 		}
 	}

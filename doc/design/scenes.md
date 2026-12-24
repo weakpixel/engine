@@ -29,11 +29,17 @@ Decisions:
   Placing sets both, so a spawn inside an exit does not fire it.
 - **Load once covered.**
   The target room loads when `Out` ends, not during it: it spawns at its world position and would show through a half-covered old room.
-  The swap (detach travelers with `Room.SetObjects`, unload, `OnEnter`) happens as soon as the room is ready.
+  The swap (take the travelers out with `Room.TakeObjects`, unload, `OnEnter`) happens as soon as the room is ready.
 - **A traveler leaves with what hangs on it.**
   An object of the old room stays alive when its `Parent` chain reaches a traveler, so the parts of a hero's prefab come along.
   Its assets come along too: before the unload, the director walks the components of those entities, loads every handle whose kind the component schema names (`x-asset`, through `assetkind`) into a fresh director scope, and releases the previous one.
   Loading a loaded key only adds an owner, so this costs nothing at run time and needs no list of handle types.
+- **A room does not spawn a living traveler again.**
+  `Room.TakeObjects` notes the record of each object that leaves, with the traveler as its owner, and a later load leaves those records out while the owner lives.
+  Filtering before the spawn means that no system ever sees a second hero, which deleting it afterwards could not promise.
+  References to a left-out object go through `god.DeserializeWith` to the entity that is alive.
+- **Rooms side by side do not share names.**
+  Several rooms can be loaded at once, so a spawn point is looked up among the target room's objects and not in the whole World.
 - **Bounds before `OnEnter`.**
   The engine sets the camera bounds when the new room spawns, and `OnEnter` runs after that, so bounds a game sets win.
 - **Leaving is a callback, entering also an event.**

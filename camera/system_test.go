@@ -264,6 +264,7 @@ func TestSystemRunDoesNotAllocate(t *testing.T) {
 		rigs["zoom "+string(zm)] = Rig{Zoom: Zoom{Mode: zm, Value: 2, Integer: true}, Bounds: bounds}
 	}
 	rigs["blend"] = Rig{Mode: FollowSmooth, Blend: 200 * time.Millisecond, Zoom: Zoom{Mode: ZoomFit}, Bounds: bounds}
+	rigs["reach"] = Rig{Mode: FollowSmooth, Blend: 200 * time.Millisecond, Bounds: bounds, Reach: gfx.Rect{Max: vec(3000, 2000)}}
 	for name, rig := range rigs {
 		rig := rig
 		s := newScene(t, &rig)

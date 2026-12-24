@@ -137,6 +137,9 @@ type Engine struct {
 	boot *library.Load
 	// rooms are the loaded rooms, in load order (see Rooms).
 	rooms []*Room
+	// taken are the records whose objects left their room alive, by the
+	// room's path (see [Room.TakeObjects]).
+	taken map[string][]takenRecord
 	// built is set by the first Update; AddSystem and AddRunner are closed
 	// after that because the schedule order is fixed then.
 	built      bool

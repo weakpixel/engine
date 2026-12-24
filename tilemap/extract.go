@@ -95,10 +95,13 @@ func (s *TilemapExtract) Run(ctx *system.Context) {
 			continue
 		}
 		l := &m.Layers[tl.Index]
+		if tl.NoBackdrop && l.Backdrop() {
+			continue
+		}
 		if tl.follow {
 			s.syncShader(tl, l)
 		}
-		pl := s.place(l, tr)
+		pl := s.place(l, tl, tr)
 		switch l.Kind {
 		case Tiles:
 			s.pushTiles(m, l, tl, pl, bounds)
@@ -146,8 +149,17 @@ func (p placement) delta() gfx.Vec2 { return p.prev.Sub(p.pos) }
 // Items of a layer that did not move (delta zero) leave Item.HasPrev unset,
 // so a still map costs the renderer no blending.
 
-func (s *TilemapExtract) place(l *Layer, tr *gfx.Transform) placement {
+// place returns where layer l of the map at tr draws. With WorldAnchor the
+// map's corner counts as 0 on a repeated axis: the copies cover the view
+// wherever they are counted from, so only the pattern's phase changes.
+func (s *TilemapExtract) place(l *Layer, tl *TileLayer, tr *gfx.Transform) placement {
 	at := func(mapPos, cam gfx.Vec2) gfx.Vec2 {
+		if tl.WorldAnchor && l.RepeatX {
+			mapPos.X = 0
+		}
+		if tl.WorldAnchor && l.RepeatY {
+			mapPos.Y = 0
+		}
 		d := cam.Sub(mapPos)
 		return mapPos.Add(l.Offset).Add(gfx.Vec2{X: d.X * (1 - l.Parallax.X), Y: d.Y * (1 - l.Parallax.Y)})
 	}

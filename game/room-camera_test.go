@@ -7,6 +7,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tilemap"
@@ -412,4 +413,42 @@ func TestRoomCameraStagesApply(t *testing.T) {
 		rig.DeadZone.HalfSize != (gfx.Vec2{X: 32, Y: 24}) || !rig.LookAhead.On || rig.LookAhead.Distance != 40 {
 		t.Errorf("loft: rig %+v", rig.Settings())
 	}
+}
+
+// TestKeepCamera: a room loaded beside the current one leaves the camera
+// alone until EnterRoomCamera, which eases instead of snapping.
+func TestKeepCamera(t *testing.T) {
+	e := newCameraRoomEngine(t, cameraWorld(`{"mode":"smooth","blend":0.5}`, `{"mode":"spring"}`), Config{})
+	rig := e.CameraRig()
+	start := loadRoom(t, e, "start")
+	ecs.NewEntity2(e.World(), camera.Target{}, gfx.Transform{Pos: gfx.Vec2{X: -30, Y: 48}})
+	update(t, e, 1)
+	before, zoom := e.Camera().Pos, e.Camera().Zoom
+
+	loft, err := e.LoadRoom("w.world.json", "loft", tilemap.SpawnOptions{KeepCamera: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	update(t, e, 5)
+	if !loft.Spawned() {
+		t.Fatalf("loft did not spawn: %v", loft.Err())
+	}
+	if rig.Mode != camera.FollowSmooth || rig.Bounds != startRect || e.Camera().Pos != before || e.Camera().Zoom != zoom {
+		t.Errorf("after a quiet load: mode %q, bounds %v, camera %v (was %v)", rig.Mode, rig.Bounds, e.Camera().Pos, before)
+	}
+	if e.ActiveRoom() != start {
+		t.Errorf("active room %v, want start", e.ActiveRoom().ID())
+	}
+
+	rig.Reach = gfx.Rect{Max: gfx.Vec2{X: 500, Y: 500}}
+	e.EnterRoomCamera(loft)
+	if rig.Mode != camera.FollowSpring || rig.Bounds != loftRect || rig.Reach != (gfx.Rect{}) || e.ActiveRoom() != loft {
+		t.Errorf("after EnterRoomCamera: mode %q, bounds %v, reach %v", rig.Mode, rig.Bounds, rig.Reach)
+	}
+	update(t, e, 1)
+	if got := e.Camera().Pos; got == loftRect.Center() {
+		t.Errorf("camera jumped to %v, want it to ease", got)
+	}
+	e.UnloadRoom(loft)
+	mustPanic(t, "game: EnterRoomCamera: not a spawned room", func() { e.EnterRoomCamera(loft) })
 }

@@ -59,6 +59,12 @@ type Rig struct {
 	// Rect means unbounded. On an axis where Bounds is smaller than the
 	// view, the camera is centered on Bounds. Rotation is ignored.
 	Bounds gfx.Rect
+	// Reach, when set, is the rectangle the view must stay inside instead of
+	// Bounds, eased by Blend like Bounds. It lets the view run past the room
+	// the camera is in: Bounds keeps its other jobs, the fit zoom modes, the
+	// static mode and the center of a locked axis. The zero Rect means
+	// Bounds. The engine clears it when the camera enters a room.
+	Reach gfx.Rect
 	// TeleportDistance snaps the camera (see Snap) when the goal is further
 	// than this from the follow position, so a teleported target does not
 	// make the camera sweep across the level. 0 turns it off.
@@ -132,16 +138,16 @@ type rigState struct {
 	// hadTarget reports whether the last tick had a target (or ran the
 	// static mode); a tick with a target after one without snaps.
 	hadTarget bool
-	// view is the eased bounds and zoom. It survives resets.
+	// view is the eased limits and zoom. It survives resets.
 	view viewState
 }
 
-// viewState is the bounds and zoom the system clamps and draws with this
-// tick: Rig.Bounds and the zoom policy's value, eased by Rig.Blend.
+// viewState is the limits and zoom the system clamps and draws with this
+// tick: Rig.limits and the zoom policy's value, eased by Rig.Blend.
 type viewState struct {
 	// set is false until the first tick, which jumps.
 	set    bool
-	bounds gfx.Rect
+	limits gfx.Rect
 	// zoom is valid when zoomSet; it starts from Camera.Zoom when the
 	// policy leaves manual.
 	zoom    float32
@@ -159,6 +165,15 @@ func (r *Rig) Snap() { r.state.snap = true }
 // reset puts the state on goal, as a snap does.
 func (r *Rig) reset(goal gfx.Vec2) {
 	r.state = rigState{follow: goal, window: goal, hadTarget: true, view: r.state.view}
+}
+
+// limits is the rectangle the view must stay inside: Reach, or Bounds
+// without one.
+func (r *Rig) limits() gfx.Rect {
+	if r.Reach != (gfx.Rect{}) {
+		return r.Reach
+	}
+	return r.Bounds
 }
 
 func (s Smooth) time() float32 { return seconds(s.Time, DefaultSmoothTime) }

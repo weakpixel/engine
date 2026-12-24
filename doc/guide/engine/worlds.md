@@ -185,11 +185,13 @@ Every field of these objects is optional, and a value of 0 means the engine's de
 | `Room.Camera()` | The settings a room asks for: `CameraBase()` with the world's and the room's block merged over it. The zero `Settings` for a document without a world, and before the room's world is Ready |
 | `Engine.CameraBase()`, `SetCameraBase(s)` | The game's own settings. `SetCameraBase` changes them for the rig now (no room applied) or under the loaded room (the room's block stays on top, applied without a snap) |
 | `Engine.ApplyRoomCamera(r)` | Makes the room `r` the one the rig uses, as if it had just spawned (settings, bounds, snap); also with `NoRoomCamera`. For several rooms loaded at once |
+| `Engine.EnterRoomCamera(r)` | The same without the snap: `blend` eases the new bounds and zoom. For a target that moves from one loaded room into another |
+| `tilemap.SpawnOptions.KeepCamera` | Loads a room beside the current one: it spawns without touching the camera |
 | `game.CameraSettings(base, block)` | The conversion of a merged block over `base`, for tools |
 
 | Panic | When |
 | --- | --- |
-| `game: ApplyRoomCamera: not a spawned room` | `nil`, a document without a world, a room that has not spawned, or an unloaded one |
+| `game: ApplyRoomCamera: not a spawned room`, `game: EnterRoomCamera: not a spawned room` | `nil`, a document without a world, a room that has not spawned, or an unloaded one |
 
 A game that sets settings in the middle of a room (`Rig.SetSettings`, or a field of the rig) keeps them until the next room or reload.
 
@@ -293,6 +295,7 @@ if err != nil {
 - **The map.** The world's tile and image layers, filled with the room's content, become the asset `<worldKey>#<roomID>`, a `tilemap.Map`, spawned at the room's `position`. Each drawn layer goes to the base of its band; `dataOnly` layers spawn nothing. `opts.Chunked` applies as for any map; `opts.BaseLayer` and `opts.LayerFor` are ignored, because bands decide the layers.
 - **Objects** spawn as one GOD document once the map spawns and the room's prefabs are Ready, with the layer resolution and position above.
 - **Camera.** When the room spawns, the engine applies the [camera blocks](#camera) and the room's rectangle as the camera bounds.
+- **Several rooms at once.** Rooms of one world can be loaded side by side; load the ones beside the current room with `SpawnOptions.KeepCamera`. A repeating or parallax layer is not confined to its room, so let only one room draw its own ([`TileLayer.NoBackdrop`](tilemaps.md#spawning-and-draw-order)).
 - **Layers.** When the room spawns, the engine installs its world's [layer table](#the-layer-table) into `Engine.Layers` and `Engine.Groups`, replacing the previous world's (its Y-sort cleared and its effect groups removed). Unloading the last room of the installed world uninstalls it.
 - **Packages.** With an [asset library](asset-library.md#engine), `LoadRoom` first mounts the world's package and the packages it uses, and holds the packs in the world scope, so a second room of the same world mounts nothing. With loose files it starts at once; from a pack the room spawns in the assets stage of the tick in which the packs are mounted.
 - **The room.** The methods of `game.Room` are listed in [engine.md](engine.md#rooms). `Room.LayerTable()` is the room's world layers.

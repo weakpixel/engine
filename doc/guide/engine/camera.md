@@ -33,7 +33,7 @@ A tick runs a small pipeline:
 1. The **goal** is the target's position plus `Offset`.
 2. The optional **look-ahead** and **dead-zone** stages reshape the goal.
 3. A **motion** moves the Rig's follow position toward the reshaped goal.
-4. `Camera.Pos` becomes the follow position, clamped to `Bounds`.
+4. `Camera.Pos` becomes the follow position, clamped to `Bounds` (or to [`Reach`](#bounds)).
 
 Each `FollowMode` is a preset of this pipeline. `DeadZone.On` and `LookAhead.On` add their stage to any preset.
 
@@ -63,6 +63,7 @@ A zero field uses the default in this table.
 | `LookAhead.MinSpeed` | 1 unit/s | Below this target speed the look offset returns to zero. |
 | `TeleportDistance` | 0 (off) | Snap when the goal is further than this from the follow position. |
 | `Bounds` | zero `Rect` (unbounded) | The world rectangle the view must stay inside. |
+| `Reach` | zero `Rect` (use `Bounds`) | The rectangle the view must stay inside when it is not `Bounds` ([bounds](#bounds)). |
 | `Axes` | `both` | The axes that follow the target ([axes](#following-one-axis)). |
 | `Zoom` | manual | The zoom policy ([zoom](#zoom-policy)). |
 | `Blend` | 0 (off) | Easing time of bounds and zoom changes ([blending](#blending)). |
@@ -89,6 +90,8 @@ This camera eases after the target, ignores small moves inside the dead zone, an
 ## Bounds
 
 After the motion, the camera is clamped so that the view stays inside `Rig.Bounds` (eased by [`Blend`](#blending) when it changes). The view's half size is the viewport size (`Camera.ViewportRect`, so a custom `Viewport` counts) divided by `2*Zoom`. If `Bounds` is smaller than the view on an axis, the camera is centered on `Bounds` on that axis. `Rotation` is ignored when clamping.
+
+`Rig.Reach` lets the view run past the room it is in, for example into a second room loaded beside it. When it is set, the view is clamped to `Reach` instead of `Bounds`, eased by `Blend` in the same way. Everything else keeps reading `Bounds`: the fit zoom modes, the [static camera](#static-camera) and the center of a [locked axis](#following-one-axis). The engine clears `Reach` when the camera enters a room.
 
 For a room the engine sets the bounds when it spawns ([world camera](worlds.md#camera)). To set them yourself:
 

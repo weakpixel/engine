@@ -235,7 +235,7 @@ func (e *Engine) startDocument(r *Room, data []byte) error {
 
 // spawnDocument spawns the objects of the document data into r.
 func (e *Engine) spawnDocument(r *Room, data []byte) error {
-	objs, err := e.spawnObjects(r.scope, data)
+	objs, err := e.spawnObjects(r.scope, data, nil)
 	if err != nil {
 		return err
 	}
@@ -305,12 +305,13 @@ func (e *Engine) prefabState(hs []prefab.Handle) (asset.State, error) {
 }
 
 // spawnObjects deserializes the GOD document data into the World, with
-// its asset references loaded into scope.
-func (e *Engine) spawnObjects(scope *asset.Scope, data []byte) ([]god.Object, error) {
+// its asset references loaded into scope. References to ids the document
+// does not have resolve to existing (see [god.DeserializeWith]).
+func (e *Engine) spawnObjects(scope *asset.Scope, data []byte, existing map[string]ecs.Entity) ([]god.Object, error) {
 	prev := e.resolver.Scope()
 	e.resolver.SetScope(scope)
 	defer e.resolver.SetScope(prev)
-	objs, err := god.Deserialize(e.world, bytes.NewReader(data))
+	objs, err := god.DeserializeWith(e.world, bytes.NewReader(data), existing)
 	if err != nil {
 		return nil, err
 	}
@@ -340,13 +341,18 @@ func (e *Engine) spawnObjects(scope *asset.Scope, data []byte) ([]god.Object, er
 // order. The slice is a copy.
 func (e *Engine) Rooms() []*Room { return slices.Clone(e.rooms) }
 
-// ActiveRoom returns the room of a world that was loaded last and has
-// spawned, or nil: the current room of a game that shows one room at a time
-// without package room (whose Rooms.Current also is right during a
-// transition). It allocates nothing.
+// ActiveRoom returns the room of a world that the camera uses (see
+// [Engine.ApplyRoomCamera]), or nil: the current room of a game without
+// package room (whose Rooms.Current also is right during a transition).
+// With [Config.NoRoomCamera] it is the room that was loaded last and has
+// spawned, rooms loaded with tilemap.SpawnOptions.KeepCamera aside. It
+// allocates nothing.
 func (e *Engine) ActiveRoom() *Room {
+	if e.cam.owner != nil {
+		return e.cam.owner
+	}
 	for _, r := range slices.Backward(e.rooms) {
-		if r.world != nil && r.spawned {
+		if r.world != nil && r.spawned && !r.opts.KeepCamera {
 			return r
 		}
 	}

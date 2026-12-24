@@ -47,6 +47,7 @@ Decisions:
 - **Mirrored contacts become one constraint.**
   When both sides detect each other, collision reports two contacts; solving both would push the pair twice.
 - **Internal tile edges are dropped** by checking the neighbor cell in the normal's direction, the classic fix for snagging on tile seams.
+  The neighbor is looked up in every grid the body collides with, because each room has a grid of its own and a body that lands on the border of two would be pushed sideways.
 - **One-way contacts persist.**
   A one-way contact is accepted when the body is no deeper than it moves in a substep, and kept while it lasts, since position correction leaves a body that landed deep inside for a few substeps.
 - **Riders get platform-relative velocity.**

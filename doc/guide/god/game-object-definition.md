@@ -117,6 +117,7 @@ merges the files into one project GOD (`god.out`, see [tools](../tools.md#doc)).
 | `CheckKey(group, name)`, `IsGroup`, `IsName` | The naming rule: what is wrong with a group or name, `""` when nothing is. |
 | `Objects(world) iter.Seq[Object]` | Every [object](#objects) of the world, in query order. |
 | `Deserialize(world, r) ([]Object, error)` | Read a [serialized GOD](#3-serialized-god) document and create one entity per object. |
+| `DeserializeWith(world, r, existing) ([]Object, error)` | The same for a document that refers to entities that exist already: an id that no object of the document has resolves to `existing[id]`. |
 | `Serialize(world, w, objs ...Object) error` | The inverse: write a serialized GOD document for the given objects. |
 | `SerializeComponents(world, e)` | Return the JSON `components` object of one entity. |
 | `CheckComponents(raw)` | Check a raw components map (keyed by component key): every key a registered (or [data-only](#extra-components)) component type, every value valid against its schema. |

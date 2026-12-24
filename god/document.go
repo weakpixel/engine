@@ -90,6 +90,15 @@ func checkNoClass(in instance) error {
 // set; "children" overrides them (see [PrefabEntry]). Authored ids must not
 // contain "/".
 func Deserialize(world *ecs.World, r io.Reader) ([]Object, error) {
+	return DeserializeWith(world, r, nil)
+}
+
+// DeserializeWith is [Deserialize] for a document whose objects may refer to
+// entities that exist already: a reference to an id that no object of the
+// document has resolves to existing[id]. The existing entities are not
+// changed and not returned. A room uses it when one of its objects is still
+// alive from an earlier visit (see game.Room.TakeObjects).
+func DeserializeWith(world *ecs.World, r io.Reader, existing map[string]ecs.Entity) ([]Object, error) {
 	insts, _, err := readDocument(r)
 	if err != nil {
 		return nil, err
@@ -160,7 +169,7 @@ func Deserialize(world *ecs.World, r io.Reader) ([]Object, error) {
 		}
 		objs[i] = Object{ID: f.ID, Prefab: f.Prefab, Part: f.part, Entity: e}
 	}
-	refs := ObjectRefs(objs)
+	refs := objectRefsWith(objs, existing)
 	for i, f := range flat {
 		values, err := decodeInstance(world, f.instance, refs)
 		if err != nil {

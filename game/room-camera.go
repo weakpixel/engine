@@ -158,10 +158,29 @@ func roomRect(room *worldfile.Room) gfx.Rect {
 // It panics with `game: ApplyRoomCamera: not a spawned room` for a room that
 // has not spawned, a document and an unloaded room.
 func (e *Engine) ApplyRoomCamera(rm *Room) {
-	if rm == nil || rm.world == nil || rm.world.room == nil || !rm.spawned || rm.scope == nil {
+	if !rm.hasCamera() {
 		panic("game: ApplyRoomCamera: not a spawned room")
 	}
-	e.useRoomCamera(rm)
+	e.useRoomCamera(rm, true)
+}
+
+// EnterRoomCamera is [Engine.ApplyRoomCamera] without the snap: the camera
+// keeps its place, and Rig.Blend eases the new bounds and zoom. It is for a
+// target that moves from one loaded room into another.
+//
+// It panics with `game: EnterRoomCamera: not a spawned room` for a room that
+// has not spawned, a document and an unloaded room.
+func (e *Engine) EnterRoomCamera(rm *Room) {
+	if !rm.hasCamera() {
+		panic("game: EnterRoomCamera: not a spawned room")
+	}
+	e.useRoomCamera(rm, false)
+}
+
+// hasCamera reports whether rm is a spawned room of a world, whose camera
+// settings can be applied.
+func (rm *Room) hasCamera() bool {
+	return rm != nil && rm.scope != nil && rm.spawned && rm.world != nil && rm.world.room != nil
 }
 
 // enterRoomCamera applies the settings of the room rm that just
@@ -169,35 +188,38 @@ func (e *Engine) ApplyRoomCamera(rm *Room) {
 // run later and have the last word.
 func (e *Engine) enterRoomCamera(rm *Room) {
 	if !e.cfg.NoRoomCamera {
-		e.useRoomCamera(rm)
+		e.useRoomCamera(rm, true)
 	}
 }
 
 // useRoomCamera makes rm the owner of the rig's camera settings: the first
 // room captures the game's own settings, and every room sets the rig's
-// settings and bounds and snaps it.
-func (e *Engine) useRoomCamera(rm *Room) {
+// settings and bounds, and snaps it if snap is set.
+func (e *Engine) useRoomCamera(rm *Room, snap bool) {
 	if !e.cam.applied {
 		e.cam.base, e.cam.applied = e.rig.Settings(), true
 	}
 	e.cam.owner = rm
 	e.applyRoomCamera(rm, true)
+	if snap {
+		e.rig.Snap()
+	}
 }
 
 // applyRoomCamera sets the rig from the room rm, which becomes the
 // owner: its current settings ([Engine.currentRoom]), and its bounds
-// (always on a spawn, else only while the game left the last ones alone). A
-// spawn also snaps the rig, so the camera jumps instead of sweeping from the
-// old room.
-func (e *Engine) applyRoomCamera(rm *Room, spawn bool) {
+// (always for a room the camera enters, else only while the game left the
+// last ones alone). Entering a room also clears Rig.Reach, which belongs to
+// the room before.
+func (e *Engine) applyRoomCamera(rm *Room, enter bool) {
 	c := &e.cam
 	room, file := e.currentRoom(rm.world)
 	e.rig.SetSettings(mergeCamera(c.base, file, room))
-	if b := roomRect(room); spawn || e.rig.Bounds == c.bounds {
+	if b := roomRect(room); enter || e.rig.Bounds == c.bounds {
 		e.rig.Bounds, c.bounds = b, b
 	}
-	if spawn {
-		e.rig.Snap()
+	if enter {
+		e.rig.Reach = gfx.Rect{}
 	}
 	c.owner = rm
 	c.version = rm.world.latest.version

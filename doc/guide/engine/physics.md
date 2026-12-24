@@ -119,7 +119,7 @@ After the last substep, `collision.System.Publish` sends the tick's `Enter`/`Exi
 
 ### Tiles
 
-A body against a tile grid treats each solid cell as a box. A contact whose normal points into a neighboring solid cell is dropped (internal edges), so a box sliding along a tile floor or landing on the seam between two cells does not snag.
+A body against a tile grid treats each solid cell as a box. A contact whose normal points into a neighboring solid cell is dropped (internal edges), so a box sliding along a tile floor or landing on the seam between two cells does not snag. The neighbor may belong to another grid the body collides with, if its cells line up: the floors of two rooms side by side are one floor. A one-way grid does not count as such a neighbor.
 
 ### One-way platforms
 

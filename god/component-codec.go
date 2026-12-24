@@ -3,6 +3,7 @@ package god
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 
 	"github.com/weakpixel/ecs"
 )
@@ -22,8 +23,13 @@ type Refs interface {
 // [Object.ID]. RefEntity fails for an id no object has, RefID for an entity
 // that is not among objs or whose object has no id. The objects are read
 // when ObjectRefs is called.
-func ObjectRefs(objs []Object) Refs {
+func ObjectRefs(objs []Object) Refs { return objectRefsWith(objs, nil) }
+
+// objectRefsWith is ObjectRefs that also resolves the ids of existing, for
+// decoding; an object of objs wins over an existing entity with its id.
+func objectRefsWith(objs []Object, existing map[string]ecs.Entity) Refs {
 	r := objectRefs{ids: make(map[ecs.Entity]string, len(objs)), entities: make(map[string]ecs.Entity, len(objs))}
+	maps.Copy(r.entities, existing)
 	for _, o := range objs {
 		r.ids[o.Entity] = o.ID
 		if o.ID != "" {

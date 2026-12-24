@@ -29,6 +29,16 @@ type TileLayer struct {
 	// SortY) and without a *render.Canvases resource; those draw tile by
 	// tile. Spawn sets it from SpawnOptions.Chunked.
 	Chunked bool
+	// NoBackdrop skips the layer if it is a backdrop ([Layer.Backdrop]). A
+	// backdrop is not confined to its map, so of several maps side by side
+	// only one should draw its own. It is apart from Hidden, which is the
+	// game's.
+	NoBackdrop bool
+	// WorldAnchor counts the copies of a repeating image layer from the
+	// world's origin instead of the map's corner, on the axes it repeats
+	// along. The pattern then runs on unbroken from one map to the next. The
+	// other axis, and layers that do not repeat, stay at the map's corner.
+	WorldAnchor bool
 	// Tint multiplies the colors of the layer's tiles. Spawn sets it to the
 	// layer's tint with its opacity folded into the alpha. Zero
 	// means no tint.
