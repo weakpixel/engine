@@ -87,7 +87,7 @@ func (r *Rooms) Of(en ecs.Entity) *game.Room {
 	if !r.w.IsAlive(en) {
 		return nil
 	}
-	if r.travels(en) {
+	if r.Travels(en) {
 		return r.current
 	}
 	if l := r.scroll.roomOf[en]; l != nil {
@@ -310,7 +310,7 @@ func (r *Rooms) objectNear(l *game.Room, view gfx.Rect) bool {
 		if !r.w.IsAlive(o.Entity) {
 			continue
 		}
-		if t := ecs.GetCompOrNil[gfx.Transform](r.w, o.Entity); t != nil && near.Contains(t.Pos) && !r.travels(o.Entity) {
+		if t := ecs.GetCompOrNil[gfx.Transform](r.w, o.Entity); t != nil && near.Contains(t.Pos) && !r.Travels(o.Entity) {
 			return true
 		}
 	}

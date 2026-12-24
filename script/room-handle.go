@@ -4,13 +4,15 @@ import (
 	"fmt"
 	"unsafe"
 
+	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/room"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/xmath"
 )
 
-// roomType is the value room.Load returns: an inline handle into the
+// roomType is the value room.Load, room.Current and the like return: an inline handle into the
 // runtime's room table (slot and generation), so a value kept after
 // room.Unload, or after the pop of the scene that owned the room, is
 // detected instead of reaching an unloaded game.Room. Its methods read
@@ -93,14 +95,19 @@ func roomMethod(read func(*game.Room) goscript.Value) func(*goscript.Call) error
 	}
 }
 
-// roomValue puts r into a free slot of the room table and returns its
-// handle.
+// roomValue returns the handle of r, nil for a nil r: the one it has, so
+// that two handles of a room are equal, or a free slot of the room table.
 func (rt *Runtime) roomValue(r *game.Room) goscript.Value {
+	if r == nil {
+		return goscript.Value{}
+	}
 	slot := -1
 	for i, s := range rt.rooms {
-		if s.r == nil {
+		if s.r == r {
+			return roomType.Make(uint64(i) | uint64(s.gen)<<32)
+		}
+		if slot < 0 && (s.r == nil || s.r.Unloaded()) {
 			slot = i
-			break
 		}
 	}
 	if slot < 0 {
@@ -133,6 +140,50 @@ func (rt *Runtime) roomOf(v goscript.Value) (*game.Room, bool) {
 	return r, true
 }
 
+// addRoomQueries registers the functions that return the rooms of the
+// director. They return nil, or an empty list, without one.
+func (rt *Runtime) addRoomQueries(env *goscript.Env) {
+	director := func() *room.Rooms { return ecs.GetResourceOrNil[room.Rooms](rt.world) }
+	env.Func("room.Current", func(c *goscript.Call) error {
+		c.Return(rt.roomValue(rt.currentRoom()))
+		return nil
+	})
+	env.Func("room.At", func(c *goscript.Call) error {
+		pos, ok := AsVec2(c.Arg(0))
+		if !ok {
+			return fmt.Errorf("room.At: argument 1: want Vec2, got %s", kindName(c.Arg(0)))
+		}
+		var r *game.Room
+		if d := director(); d != nil {
+			r = d.At(pos)
+		}
+		c.Return(rt.roomValue(r))
+		return nil
+	})
+	env.Func("room.Of", func(c *goscript.Call) error {
+		e, ok := rt.Entity(c.Arg(0))
+		if !ok {
+			return fmt.Errorf("room.Of: argument 1: want Entity, got %s", kindName(c.Arg(0)))
+		}
+		var r *game.Room
+		if d := director(); d != nil {
+			r = d.Of(e)
+		}
+		c.Return(rt.roomValue(r))
+		return nil
+	})
+	env.Func("room.Loaded", func(c *goscript.Call) error {
+		list := goscript.NewList()
+		if d := director(); d != nil {
+			for _, r := range d.Loaded() {
+				list.Append(rt.roomValue(r))
+			}
+		}
+		c.Return(list.Value())
+		return nil
+	})
+}
+
 // addRooms registers the Room and Tile types, room.Load, room.Unload and
 // the functions that read the current room.
 func (rt *Runtime) addRooms(env *goscript.Env) {
@@ -148,6 +199,7 @@ func (rt *Runtime) addRooms(env *goscript.Env) {
 	env.Func("room.LayerProp", func(c *goscript.Call) error {
 		return returnLayerProp(c, "room.LayerProp", 0, rt.currentRoom())
 	})
+	rt.addRoomQueries(env)
 	env.Func("room.Load", func(c *goscript.Call) error {
 		world, err := c.String(0)
 		if err != nil {
@@ -178,6 +230,9 @@ func (rt *Runtime) addRooms(env *goscript.Env) {
 		r, ok := rt.roomOf(c.Arg(0))
 		if !ok {
 			return nil // unloaded already
+		}
+		if d := ecs.GetResourceOrNil[room.Rooms](rt.world); d != nil && d.Owns(r) {
+			return fmt.Errorf("room.Unload: room %q belongs to the room director, which unloads it", r.ID())
 		}
 		rt.engine.UnloadRoom(r)
 		bits, _ := roomType.Bits(c.Arg(0))

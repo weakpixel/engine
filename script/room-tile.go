@@ -88,11 +88,22 @@ func (rt *Runtime) roomTileAt(c *goscript.Call) error {
 		return err
 	}
 	var tile goscript.Value
-	if r := rt.currentRoom(); r != nil {
+	if r := rt.roomAt(pos); r != nil {
 		tile = tileValue(r.TileAt(layer, pos))
 	}
 	c.Return(tile)
 	return nil
+}
+
+// roomAt returns the loaded room of the director at pos, or the current room
+// where none is.
+func (rt *Runtime) roomAt(pos xmath.Vec2) *game.Room {
+	if d := ecs.GetResourceOrNil[room.Rooms](rt.world); d != nil {
+		if r := d.At(pos); r != nil {
+			return r
+		}
+	}
+	return rt.currentRoom()
 }
 
 // currentRoom returns the room director's current room, or without a director

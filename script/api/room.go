@@ -88,6 +88,18 @@ func roomJustEntered(ctx *game.Context) (bool, error) {
 	return ok && (now == at || now == at+1), nil
 }
 
+// roomScrolled reports whether the hero came into the current room across an
+// open border, without a transition.
+//
+// +script:export:ns=room,name=Scrolled
+func roomScrolled(ctx *game.Context) (bool, error) {
+	r, err := rooms(ctx)
+	if err != nil {
+		return false, err
+	}
+	return r.Scrolled(), nil
+}
+
 // roomGoToWorld starts the default transition to room id of the
 // world document world ("caves.world.json"; id "" is its default room),
 // placing travelers on the spawn point named spawn. It returns false when

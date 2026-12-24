@@ -228,3 +228,45 @@ func loaded() { return r.Loaded() }
 		t.Fatalf("loaded after the pop: %s, %v", format(res), err)
 	}
 }
+
+// TestRoomQueries reads the rooms of the director with open borders.
+func TestRoomQueries(t *testing.T) {
+	files := roomTestFiles()
+	world := strings.Replace(files["w.world.json"], `"version":0,`, `"version":0,"borders":"open",`, 1)
+	files["w.world.json"] = strings.Replace(world, `"rooms":[`, `"rooms":[{"id":"b","position":{"x":24,"y":0},"size":{"x":16,"y":8},
+		"layers":{"ground":{"width":2,"height":1,"tiles":[1,null]}},"objects":[]},`, 1)
+	te := newTestEngine(t, files)
+	m := te.load(t, `
+func current() { return room.Current() == nil, len(room.Loaded()), room.At(vec2(9, 1)) == nil }
+func loaded() { return room.Current().ID(), len(room.Loaded()), room.Current() == room.Loaded()[0] }
+func at() { return room.At(vec2(9, 1)).ID(), room.At(vec2(25, 1)).ID(), room.At(vec2(99, 1)) }
+func tile() { return room.TileAt("ground", vec2(25, 1)).Class }
+func of(e) { return room.Of(e).ID() }
+func unload() { room.Unload(room.Current()) }
+func badAt() { room.At(1) }
+func badOf() { room.Of("hero") }
+`)
+	check := func(fn, want string, args ...goscript.Value) {
+		t.Helper()
+		if res, err := te.call(t, m, fn, args...); err != nil || format(res) != want {
+			t.Errorf("%s = %q, %v; want %q", fn, format(res), err, want)
+		}
+	}
+	check("current", "true 0 true")
+	rooms := room.Install(te.e, room.Config{OnError: func(err error) { t.Error(err) }})
+	rooms.Start("w.world.json", "a", "")
+	gametest.StepUntil(t, te.e, 60, "both rooms are loaded", func() bool { return len(rooms.Loaded()) == 2 && !rooms.Busy() })
+	check("loaded", "a 2 true")
+	check("at", "a b nil")
+	check("tile", "mud")
+	check("of", "a", te.entity(rooms.Current().Objects()[0].Entity))
+	for fn, want := range map[string]string{
+		"unload": `room.Unload: room "a" belongs to the room director`,
+		"badAt":  "room.At: argument 1: want Vec2",
+		"badOf":  "room.Of: argument 1: want Entity",
+	} {
+		if _, err := te.call(t, m, fn); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", fn, err, want)
+		}
+	}
+}

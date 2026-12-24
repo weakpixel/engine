@@ -94,6 +94,7 @@ func init() {
 		bind.Func{Name: "room.JustEntered", Fn: script_room_JustEntered, Results: []bind.Type{bind.Bool}, Doc: "room.JustEntered reports whether a room was entered in this tick or the previous one. A script in StageSimulate sees it once, in the tick after the swap."},
 		bind.Func{Name: "room.LayerVisible", Fn: script_room_LayerVisible, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.LayerVisible reports whether the game shows the layer id of the current world; false for an unknown layer or no world."},
 		bind.Func{Name: "room.Room", Fn: script_room_Room, Results: []bind.Type{bind.String}, Doc: "room.Room returns the id of the current room, \"\" before the first."},
+		bind.Func{Name: "room.Scrolled", Fn: script_room_Scrolled, Results: []bind.Type{bind.Bool}, Doc: "room.Scrolled reports whether the hero came into the current room across an open border, without a transition."},
 		bind.Func{Name: "room.SetLayerVisible", Fn: script_room_SetLayerVisible, Params: []bind.Type{bind.String, bind.Bool}, Doc: "room.SetLayerVisible shows or hides the layer id of the current world (Engine.SetWorldLayerVisible): its tiles and objects alike. The world file's \"visible\" is the start value. An unknown layer, or no world, is an error."},
 		bind.Func{Name: "room.World", Fn: script_room_World, Results: []bind.Type{bind.String}, Doc: "room.World returns the world key of the current room, \"\" before the first."},
 		bind.Func{Name: "scene.Name", Fn: script_scene_Name, Results: []bind.Type{bind.String}, Doc: "scene.Name returns the name of the scene whose system runs the script."},
@@ -1602,6 +1603,24 @@ func script_room_Room(c *goscript.Call) error {
 		return a.Err(err)
 	}
 	a.Return(goscript.String(string(r0)))
+	return nil
+}
+
+// script_room_Scrolled is the script glue of roomScrolled, room.Scrolled in scripts.
+func script_room_Scrolled(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.Scrolled", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0, err := roomScrolled(p0)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
 	return nil
 }
 

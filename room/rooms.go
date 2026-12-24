@@ -156,6 +156,11 @@ type Rooms struct {
 	enteredAt uint64
 	entered   bool
 	scrolled  bool
+
+	// The last Entered and Left and how many there were (see LastEntered).
+	lastEntered     Entered
+	lastLeft        Left
+	entries, exited uint64
 }
 
 // run is the transition in progress.
@@ -492,6 +497,8 @@ func (r *Rooms) enter(ev Entered) {
 	}
 	system.EventsOf[Entered](r.w).Send(ev)
 	r.enteredAt, r.entered, r.scrolled = r.e.Tick(), true, ev.Scrolled
+	r.lastEntered = ev
+	r.entries++
 }
 
 // leave reports the current room, about to be left.
@@ -500,7 +507,18 @@ func (r *Rooms) leave(ev Left) {
 		r.cfg.OnLeave(ev)
 	}
 	system.EventsOf[Left](r.w).Send(ev)
+	r.lastLeft = ev
+	r.exited++
 }
+
+// LastEntered returns the last [Entered] and how many there were, 0 before
+// the first one. A system of StageSimulate compares the count with the one it
+// saw last: the event itself can be gone when a transition stops holding the
+// stage.
+func (r *Rooms) LastEntered() (ev Entered, n uint64) { return r.lastEntered, r.entries }
+
+// LastLeft is LastEntered for [Left].
+func (r *Rooms) LastLeft() (ev Left, n uint64) { return r.lastLeft, r.exited }
 
 // name is the target of the run for messages: "<world>#<room>".
 func (run *run) name() string { return run.world + "#" + run.target }
@@ -591,11 +609,11 @@ func (r *Rooms) travelingEntities() []ecs.Entity {
 	for en := range r.travelers.Each() {
 		out = append(out, en)
 	}
-	r.carried = slices.DeleteFunc(r.carried, func(en ecs.Entity) bool { return !r.travels(en) })
+	r.carried = slices.DeleteFunc(r.carried, func(en ecs.Entity) bool { return !r.Travels(en) })
 	out = append(out, r.carried...)
 	for i := range r.scroll.loaded {
 		for _, o := range r.scroll.loaded[i].room.Objects() {
-			if !ecs.HasComp[Traveler](r.w, o.Entity) && r.travels(o.Entity) {
+			if !ecs.HasComp[Traveler](r.w, o.Entity) && r.Travels(o.Entity) {
 				out = append(out, o.Entity)
 			}
 		}
@@ -607,8 +625,9 @@ func (r *Rooms) travelingEntities() []ecs.Entity {
 // hierarchy.CheckCycles reports) cannot hang the swap.
 const maxParentDepth = 64
 
-// travels reports whether en is a traveler or attached to one.
-func (r *Rooms) travels(en ecs.Entity) bool {
+// Travels reports whether en is a traveler or attached to one, so that it
+// goes from room to room.
+func (r *Rooms) Travels(en ecs.Entity) bool {
 	_, ok := r.travelerOf(en)
 	return ok
 }
