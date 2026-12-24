@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.0](https://github.com/weakpixel/engine/compare/v0.0.19...v0.1.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* native worlds are the only level format ([#113](https://github.com/weakpixel/engine/issues/113))
+
+### Features
+
+* native worlds are the only level format ([#113](https://github.com/weakpixel/engine/issues/113)) ([17ad0e8](https://github.com/weakpixel/engine/commit/17ad0e8d1607394c19028eb84fd54a6060aaa9f2))
+
+
+### Bug Fixes
+
+* **editor:** answer with an error when a world opens without a loaded game ([#115](https://github.com/weakpixel/engine/issues/115)) ([c710c21](https://github.com/weakpixel/engine/commit/c710c2174871694609ce0e312bb31618b0427d96))
+* **editor:** keep the world view still while an edit applies ([#116](https://github.com/weakpixel/engine/issues/116)) ([15c946d](https://github.com/weakpixel/engine/commit/15c946d6cacc6834e277b96bbf4bd2f9a34c3500))
+
 ## [0.0.19](https://github.com/weakpixel/engine/compare/v0.0.18...v0.0.19) (2026-12-22)
 
 
