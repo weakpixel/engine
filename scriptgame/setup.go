@@ -40,20 +40,26 @@ func (g *Game) Setup(e *game.Engine, cfg script.Config) *script.Runtime {
 	return rt
 }
 
-// Start adds the runner that loads the first room the description named.
+// Start adds the runner that loads the first room: Source.Start, else the
+// one the description named.
 // The level editor does not call it: the editor opens the room itself.
 // A room that cannot be loaded is logged, and the game runs without it.
 func (g *Game) Start(e *game.Engine) {
-	e.AddRunner(game.StageSimulate, "room loader", roomLoader{g.first})
+	e.AddRunner(game.StageSimulate, "room loader", roomLoader{first: g.first, chosen: g.chosen})
 }
 
 // roomLoader opens the game with a room of a world, through the room
 // director that Setup installed.
-type roomLoader struct{ first firstRoom }
+type roomLoader struct{ first, chosen Start }
 
 // Init starts loading the room.
 func (l roomLoader) Init(ctx *game.Context) {
-	ecs.GetResource[room.Rooms](ctx.World).Start(l.first.key, l.first.room, l.first.spawn)
+	rooms := ecs.GetResource[room.Rooms](ctx.World)
+	if c := l.chosen; c.World != "" {
+		rooms.StartDirect(room.Place{World: c.World, Room: c.Room}, c.Spawn, room.Place{World: l.first.World, Room: l.first.Room})
+		return
+	}
+	rooms.Start(l.first.World, l.first.Room, l.first.Spawn)
 }
 
 // Run does nothing: the engine spawns the room.

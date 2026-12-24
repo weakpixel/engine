@@ -21,6 +21,8 @@ import (
 // of the engine namespace write into its Game.
 type describer struct {
 	g *Game
+	// direct is what engine.DirectRun returns.
+	direct bool
 	// physics, collision, rooms and speech are set once the call was made,
 	// for the "twice" and "both" errors; without the call, finish adds the
 	// rooms with their defaults.
@@ -36,8 +38,8 @@ type describer struct {
 	sceneNames  map[string]bool
 }
 
-func newDescriber() *describer {
-	return &describer{g: &Game{startup: true}, actionNames: map[string]bool{}, sceneNames: map[string]bool{}}
+func newDescriber(src Source) *describer {
+	return &describer{g: &Game{startup: true, chosen: src.Start}, direct: src.direct(), actionNames: map[string]bool{}, sceneNames: map[string]bool{}}
 }
 
 // env returns the environment game.gs compiles against: the value
@@ -178,6 +180,7 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 			return nil
 		},
 		"Startup":      func(c *goscript.Call) (err error) { g.startup, err = c.Bool(0); return },
+		"DirectRun":    func(c *goscript.Call) error { c.Return(goscript.Bool(d.direct)); return nil },
 		"ButtonAction": func(c *goscript.Call) error { return d.action(c, input.Button) },
 		"AxisAction":   func(c *goscript.Call) error { return d.action(c, input.Axis) },
 		"Vec2Action":   func(c *goscript.Call) error { return d.action(c, input.Vec2) },
@@ -232,21 +235,21 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 		},
 		"Scene": d.sceneCall,
 		"StartWorld": func(c *goscript.Call) error {
-			if g.first.key != "" {
+			if g.first.World != "" {
 				return errors.New("called twice: a game has one first room")
 			}
-			var fr firstRoom
+			var fr Start
 			var err error
-			if fr.key, err = c.String(0); err != nil {
+			if fr.World, err = c.String(0); err != nil {
 				return err
 			}
-			if !fileformat.HasSuffix(fr.key, worldfile.Suffix) {
-				return fmt.Errorf("argument 1: %q is not a %s world", fr.key, worldfile.Suffix)
+			if !fileformat.HasSuffix(fr.World, worldfile.Suffix) {
+				return fmt.Errorf("argument 1: %q is not a %s world", fr.World, worldfile.Suffix)
 			}
-			if fr.room, err = c.String(1); err != nil {
+			if fr.Room, err = c.String(1); err != nil {
 				return err
 			}
-			if fr.spawn, err = c.String(2); err != nil {
+			if fr.Spawn, err = c.String(2); err != nil {
 				return err
 			}
 			g.first = fr

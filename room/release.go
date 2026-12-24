@@ -35,6 +35,9 @@ func (r *Rooms) Release() []*game.Room {
 		if run.next != nil && !run.swapped {
 			r.discard(run.next)
 		}
+		if run.hero != nil && run.hero.room != nil {
+			r.e.UnloadRoom(run.hero.room)
+		}
 		r.run, r.seq = nil, seq{}
 	}
 	r.releaseLate()

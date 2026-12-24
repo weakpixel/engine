@@ -1,6 +1,7 @@
 package scriptgame
 
 import (
+	"fmt"
 	"testing"
 	"testing/fstest"
 
@@ -36,7 +37,7 @@ func TestStartWorld(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			g, err := Load("game.gs", []byte("package main\nfunc main() {\n\t"+tt.main+"\n}\n"))
+			g, err := loadText([]byte("package main\nfunc main() {\n\t" + tt.main + "\n}\n"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -72,6 +73,64 @@ func TestStartWorld(t *testing.T) {
 			}
 			if len(errs) > 0 {
 				t.Errorf("script errors: %v", errs)
+			}
+		})
+	}
+}
+
+// TestDirectRun checks that a chosen start wins over game.gs, which need not
+// name one, that main can ask for it, and that the hero of the game's own
+// first room comes along.
+func TestDirectRun(t *testing.T) {
+	assets := fstest.MapFS{
+		"land/w.world.json": startWorldAssets["land/w.world.json"],
+		"home/h.world.json": {Data: []byte(`{"format":"weakpixel.world","version":0,"defaultRoom":"home","tileSize":{"x":8,"y":8},
+		"layers":[{"id":"main","kind":"objects"}],"tilesets":[],
+		"rooms":[{"id":"home","position":{"x":0,"y":0},"size":{"x":8,"y":8},
+			"objects":[{"id":"hero","components":{"Transform":{"Pos":{"X":1,"Y":1}},"RoomTraveler":{}}}]}]}`)},
+	}
+	const main = "package main\nfunc main() {\n\tif engine.DirectRun() {\n\t\tengine.Title(\"direct\")\n\t}\n\t%s\n}\n"
+	attic := Start{World: "land/w.world.json", Room: "attic"}
+	tests := []struct {
+		name   string
+		call   string
+		start  Start
+		direct bool
+		title  string
+		room   string
+		heroes int
+	}{
+		{"own start", `engine.StartWorld("home/h.world.json", "", "")`, Start{}, false, DefaultTitle, "home", 1},
+		{"editor", `engine.StartWorld("home/h.world.json", "", "")`, Start{}, true, "direct", "home", 1},
+		{"chosen", `engine.StartWorld("home/h.world.json", "", "")`, attic, false, "direct", "attic", 1},
+		{"chosen without StartWorld", "", attic, false, "direct", "attic", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g, err := Load(Source{Name: "game.gs", Text: fmt.Appendf(nil, main, tt.call), Start: tt.start, Direct: tt.direct})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if g.Title() != tt.title || g.UseStartup() != (tt.start == Start{}) {
+				t.Errorf("title %q, startup screen %v", g.Title(), g.UseStartup())
+			}
+			cfg, err := g.Config(game.Config{}, assets)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, _ = gametest.Config(cfg)
+			e := game.New(cfg)
+			t.Cleanup(e.Close)
+			g.Setup(e, script.Config{OnError: func(err error) { t.Error(err) }})
+			g.Start(e)
+			r := ecs.GetResource[room.Rooms](e.World())
+			gametest.StepUntil(t, e, 120, "the first room", func() bool { return r.Room() != "" && !r.Busy() })
+			n := 0
+			for range ecs.NewView1[room.Traveler](e.World()).Each() {
+				n++
+			}
+			if r.Room() != tt.room || n != tt.heroes {
+				t.Errorf("room %q with %d heroes, want %q with %d", r.Room(), n, tt.room, tt.heroes)
 			}
 		})
 	}

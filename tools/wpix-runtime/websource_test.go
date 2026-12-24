@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/scriptgame"
 )
 
 // packedGame writes the test game with its assets packed into dir/assets and
@@ -44,7 +45,7 @@ func TestExportedLayout(t *testing.T) {
 		t.Errorf("exported layout watches: %+v", l)
 	}
 	var out bytes.Buffer
-	p, err := newPlayer(l, &out, headless, 0)
+	p, err := newPlayer(l, scriptgame.Start{}, &out, headless, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestWebSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	p, err := newPlayer(s, &out, headless, 0)
+	p, err := newPlayer(s, scriptgame.Start{}, &out, headless, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

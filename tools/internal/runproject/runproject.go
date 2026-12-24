@@ -26,6 +26,10 @@ type Options struct {
 	Web  bool   // serve the game to a browser (script projects only)
 	Addr string // address of the web server
 
+	// World, Room and Spawn open a script project in a chosen room instead
+	// of its own first one; "" for World leaves the choice to the game.
+	World, Room, Spawn string
+
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
 }
@@ -92,7 +96,15 @@ func Run(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
+	start, err := o.startArgs()
+	if err != nil {
+		return err
+	}
 	switch {
+	case start != nil && !p.IsScript:
+		return cli.Usagef("--world needs a script project: %s has a go.mod, and its own main opens the first room", p.Dir)
+	case start != nil && o.Web:
+		return cli.Usagef("--world does not work with --web: run the game in a window")
 	case o.Web && !p.IsScript:
 		return cli.Usagef("--web needs a script project: %s has a go.mod (a Go game builds its own web version, see doc/guide/engine/web.md)", p.Dir)
 	case o.Web:
@@ -104,7 +116,26 @@ func Run(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
-	return passThrough(ctx, o, p.Dir, rt, p.Dir)
+	return passThrough(ctx, o, p.Dir, rt, append(start, p.Dir)...)
+}
+
+// startArgs returns the runtime's arguments for the chosen room, nil for
+// none. The runtime checks the names.
+func (o Options) startArgs() ([]string, error) {
+	if o.World == "" {
+		if o.Room != "" || o.Spawn != "" {
+			return nil, cli.Usagef("--room and --spawn need --world")
+		}
+		return nil, nil
+	}
+	args := []string{"--world", o.World}
+	if o.Room != "" {
+		args = append(args, "--room", o.Room)
+	}
+	if o.Spawn != "" {
+		args = append(args, "--spawn", o.Spawn)
+	}
+	return args, nil
 }
 
 // RuntimePath returns the wpix-runtime binary for p: the file WPIX_RUNTIME

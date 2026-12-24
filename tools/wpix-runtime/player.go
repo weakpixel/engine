@@ -44,6 +44,9 @@ type source interface {
 type player struct {
 	src source
 	out io.Writer
+	// start is the room the command line chose, the zero Start for the
+	// game's own. It stays for every restart.
+	start scriptgame.Start
 	// tune lets a test change the engine config (headless, manual input).
 	tune func(game.Config) game.Config
 	// interval is how long to wait between checks of game.gs; 0 checks on
@@ -59,8 +62,9 @@ type player struct {
 
 // newPlayer loads game.gs and builds the first engine. The error is the
 // reason the game cannot start (every problem of game.gs, with positions).
-func newPlayer(src source, out io.Writer, tune func(game.Config) game.Config, interval time.Duration) (*player, error) {
-	p := &player{src: src, out: out, tune: tune, interval: interval}
+// start, when its World is set, is the room to open instead of the game's.
+func newPlayer(src source, start scriptgame.Start, out io.Writer, tune func(game.Config) game.Config, interval time.Duration) (*player, error) {
+	p := &player{src: src, start: start, out: out, tune: tune, interval: interval}
 	if err := p.load(); err != nil {
 		return nil, err
 	}
@@ -74,7 +78,7 @@ func (p *player) load() error {
 	if err != nil {
 		return err
 	}
-	g, err := scriptgame.Load(p.src.name(), text)
+	g, err := scriptgame.Load(scriptgame.Source{Name: p.src.name(), Text: text, Start: p.start})
 	if err != nil {
 		p.failed = stamp
 		return err

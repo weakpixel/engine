@@ -36,6 +36,15 @@ The guide is [script-games.md](../guide/engine/script-games.md).
 - **`wpix-runtime` keeps one `ebiten.Game` that holds the current engine.**
   A restart builds a new engine from the new `game.gs`, swaps it in and closes the old one, so the window stays.
   A version that fails to load is printed once, the old engine keeps running, and the file's modification time is remembered so the error is not repeated.
+- **A chosen room is an argument of the load, not of the game.**
+  `scriptgame.Source.Start` carries the room of `wpix-runtime --world`; it wins over `engine.StartWorld`, which such a run does not need, and the player keeps it for every restart.
+  The flags are not an environment variable, because an older runtime refuses an unknown flag but would ignore a variable and open the wrong room.
+- **The hero is fetched, not made.**
+  Most rooms have no hero, since it walks in from another one.
+  `room.Rooms.StartDirect` spawns the chosen room, and when that leaves the World without a traveler, unloads it, takes the traveler out of its home room and spawns the chosen room again.
+  The second load keeps one order for every case: the room that spawns last installs its world's layers.
+- **`engine.DirectRun()` lets a game leave out its title screen.**
+  It is true for a chosen room and in the level editor, and only the game knows which of its systems stand in the way.
 - **`package main` is reserved.**
   `script/kinds.go` rejects it in behaviors and libraries; goscript itself gives the package clause no meaning.
 - **`project.Load` stops at a folder with a `game.gs`**, like at a `go.mod`, so a script game never reads the settings of an enclosing folder.

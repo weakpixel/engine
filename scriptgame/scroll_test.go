@@ -90,7 +90,7 @@ func TestScrollThroughRooms(t *testing.T) {
 			scrollRoom("c", 256),
 		}, ",") + `]}`)},
 	}
-	g, err := Load("game.gs", []byte(scrollGame))
+	g, err := loadText([]byte(scrollGame))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestScrollWithoutRoomsCall(t *testing.T) {
 			scrollRoom("c", 256),
 		}, ",") + `]}`)},
 	}
-	g, err := Load("game.gs", []byte(`package main
+	g, err := loadText([]byte(`package main
 
 func main() {
 	engine.Resolution(64, 64)

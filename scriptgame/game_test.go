@@ -19,7 +19,7 @@ func loadTestGame(t *testing.T) *Game {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := Load("game.gs", src)
+	g, err := loadText(src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestConfig(t *testing.T) {
 }
 
 func TestActionsFromBindingsFile(t *testing.T) {
-	g, err := Load("game.gs", []byte(`package main
+	g, err := loadText([]byte(`package main
 
 func main() {
 	engine.Bindings("global/input/player.bindings.json")
@@ -143,7 +143,7 @@ func TestScriptGame(t *testing.T) {
 // TestMapping checks that engine.Mapping puts the mapping on every player's
 // stack when the engine is set up.
 func TestMapping(t *testing.T) {
-	g, err := Load("game.gs", []byte(`package main
+	g, err := loadText([]byte(`package main
 
 func main() {
 	engine.Players(2)

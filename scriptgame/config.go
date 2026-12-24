@@ -12,10 +12,11 @@ import (
 )
 
 // UseStartup reports whether the game shows the startup screen while the
-// first assets load (Startup, on unless main turned it off). The window
+// first assets load (Startup, on unless main turned it off, and never in a
+// direct run, see Source.Start). The window
 // command sets game.Config.Startup from it; tests and the editor build
 // leave the screen off, as Go games do.
-func (g *Game) UseStartup() bool { return g.startup }
+func (g *Game) UseStartup() bool { return g.startup && g.chosen.World == "" }
 
 // Config adds the description's settings to cfg and returns it: the asset
 // library at the root of assets, the resolution, scale, tick rate,

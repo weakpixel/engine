@@ -23,7 +23,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	g, err := scriptgame.Load("game.gs", src)
+	g, err := scriptgame.Load(scriptgame.Source{Name: "game.gs", Text: src, Direct: true})
 	if err != nil {
 		log.Fatal(err)
 	}

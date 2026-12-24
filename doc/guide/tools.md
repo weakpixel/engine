@@ -236,15 +236,17 @@ The first world is `start/start.world.json` in the package `start`. `game.AddSys
 
 ```sh
 wpix run [--web] [--addr :8080] [dir]
+wpix run --world <key> [--room <id>] [--spawn <name>] [dir]
 ```
 
 Runs the game project in `dir` (default: the working folder).
 
 - **A script game** (a `game.gs`, no `go.mod`) runs on the `wpix-runtime` of the engine version that `engine` in [`.weakpixel.json`](project-file.md) pins. The first run downloads it into the cache and checks its checksum; later runs work offline. The window opens with hot reload of `game.gs` and the assets (see [script games](engine/script-games.md)). Standard input, output and error go through, and the runtime's exit code is the command's.
+- **`--world`** (script games, in a window) opens the game in that world instead of its own first one, in the room `--room` (else the world's default room) and on the spawn point `--spawn`; see [running a chosen room](engine/script-games.md#running-a-chosen-room). It needs an engine release whose `wpix-runtime` has these flags.
 - **A Go game** (a `go.mod`) runs with `go run .` in `dir`; its exit code is passed on as 1 when it fails (`go run` reports any failing program that way).
 - **`--web`** (script games) downloads the web build of that release, unpacks it into the cache and serves it with [`wpix serve`](#serve)'s server, with the project's `game.gs` and assets at the page's base. It prints the address with `?dev` added; open that. Saved changes of `game.gs` restart the game in the open page, and changed assets reload in place. The same page without `?dev` (a static server, as in an [export](#export)) never asks the server for changes.
 
-Exit codes: 0 ok, 1 failure (a download that fails or does not match its checksum, a `game.gs` that fails to start), 2 a usage error (not a game folder, `--web` on a Go game).
+Exit codes: 0 ok, 1 failure (a download that fails or does not match its checksum, a `game.gs` that fails to start), 2 a usage error (not a game folder, `--web` or `--world` on a Go game, `--room` without `--world`).
 
 ## export
 

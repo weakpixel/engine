@@ -17,6 +17,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset/httpfs"
+	"github.com/weakpixel/engine/scriptgame"
 )
 
 func main() {
@@ -30,7 +31,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	p, err := newPlayer(src, logWriter{}, nil, watchInterval)
+	p, err := newPlayer(src, scriptgame.Start{}, logWriter{}, nil, watchInterval)
 	if err != nil {
 		log.Fatal(err)
 	}

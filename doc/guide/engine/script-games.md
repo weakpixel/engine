@@ -40,6 +40,27 @@ A changed `game.gs` restarts the game in the same window (the startup screen sho
 A version of `game.gs` that fails prints its errors and the old game keeps running; at start, a failing `game.gs` prints them and the command exits with 1.
 In the browser the game reads `game.gs` and the packed assets over HTTP next to the page; with `wpix run --web` (page address with `?dev`) the server pushes changes of both.
 
+### Running a chosen room
+
+```sh
+wpix run --world forest/forest.world.json --room cave --spawn door mygame
+```
+
+`--world` opens the game in that world instead of the one `game.gs` names, to try a room without changing the game.
+`--room` is the room (default: the world's default room) and `--spawn` the spawn point; both need `--world`.
+`wpix-runtime` takes the same flags.
+The choice stays when `game.gs` changes and the game restarts, and the startup screen does not show.
+A room without a hero gets it from the world's default room, else from the room the game starts in ([rooms](rooms.md#going-to-a-room-from-code)).
+
+`engine.DirectRun()` is true in `main` then, and in the level editor, where the author also picked the room.
+A game uses it to leave out a title screen:
+
+```go
+if !engine.DirectRun() {
+	engine.System(engine.Input, "boot", "global/lib/title", "Boot")
+}
+```
+
 ## game.gs
 
 `game.gs` is `package main` with a `func main()`.
@@ -89,6 +110,7 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.Behaviors(stage)` | The runner of `Script` components |
 | `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
 | `engine.StartWorld(world, room, spawn)` | The room of a [world](worlds.md) the game opens with; exactly once (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director. The key ends in `.world.json` |
+| `engine.DirectRun()` | Sets nothing: true when the room was [chosen by hand](#running-a-chosen-room) |
 | `ebiten.Set...` | The window and cursor setters of the [ebiten namespace](ebiten.md): `SetWindowPosition`, `SetWindowSizeLimits`, `SetWindowResizingMode`, `SetWindowDecorated`, `SetWindowFloating`, `SetFullscreen`, `SetWindowClosingHandled`, `SetCursorMode`, `SetCursorShape`, `SetVsyncEnabled`, `SetRunnableOnUnfocused`; `SetWindowTitle` and `SetWindowSize` are `engine.Title` and `engine.Window` (the later call wins) |
 
 The bindings file declares the action names, kinds and descriptions as well as their default control mappings; script systems continue to read those actions by name with `input.Player(0).Vec2("move")` or `input.Player(0).JustPressed("jump")` ([input guide](input.md)). The action table is built before the engine starts its systems.

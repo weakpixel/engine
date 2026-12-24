@@ -10,6 +10,7 @@ import (
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/scriptgame"
 )
 
 // copyGame copies the scriptgame test game into a new folder.
@@ -74,7 +75,7 @@ func TestPlayerRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	p, err := newPlayer(l, &out, headless, 0)
+	p, err := newPlayer(l, scriptgame.Start{}, &out, headless, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +117,7 @@ func TestNewPlayerErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, l.GameFile, "package main\n\nfunc main() {}\n", 0)
-	if _, err := newPlayer(l, &bytes.Buffer{}, headless, 0); err == nil || !strings.Contains(err.Error(), "engine.Start") {
+	if _, err := newPlayer(l, scriptgame.Start{}, &bytes.Buffer{}, headless, 0); err == nil || !strings.Contains(err.Error(), "engine.Start") {
 		t.Errorf("err = %v, want a missing Start", err)
 	}
 }

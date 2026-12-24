@@ -5,8 +5,11 @@ import (
 	"testing"
 )
 
+// loadText is Load of a game.gs with the text src.
+func loadText(src []byte) (*Game, error) { return Load(Source{Name: "game.gs", Text: src}) }
+
 func TestLoadDefaults(t *testing.T) {
-	g, err := Load("game.gs", []byte("package main\nfunc main() { engine.StartWorld(\"a.world.json\", \"\", \"\") }\n"))
+	g, err := loadText([]byte("package main\nfunc main() { engine.StartWorld(\"a.world.json\", \"\", \"\") }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +22,7 @@ func TestLoadDefaults(t *testing.T) {
 	if !g.UseStartup() {
 		t.Error("the startup screen is on by default")
 	}
-	g, err = Load("game.gs", []byte("package main\nfunc main() { engine.Startup(false); engine.StartWorld(\"a.world.json\", \"\", \"\") }\n"))
+	g, err = loadText([]byte("package main\nfunc main() { engine.Startup(false); engine.StartWorld(\"a.world.json\", \"\", \"\") }\n"))
 	if err != nil || g.UseStartup() {
 		t.Errorf("Startup(false): %v, UseStartup %v", err, g != nil && g.UseStartup())
 	}
@@ -93,7 +96,7 @@ func TestLoadErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			g, err := Load("game.gs", []byte(tt.src))
+			g, err := loadText([]byte(tt.src))
 			if err == nil {
 				t.Fatalf("Load succeeded: %+v", g)
 			}
@@ -109,7 +112,7 @@ func TestLoadErrors(t *testing.T) {
 // TestConfigLiteral checks that a config literal's omitted fields keep the
 // defaults and its fields read back, and that a scene's methods work.
 func TestConfigLiteral(t *testing.T) {
-	g, err := Load("game.gs", []byte(`package main
+	g, err := loadText([]byte(`package main
 
 func main() {
 	m := engine.Material{Friction: 0.5}
@@ -142,7 +145,7 @@ func main() {
 // after the other.
 func TestLoadTwice(t *testing.T) {
 	for range 2 {
-		if _, err := Load("game.gs", []byte("package main\nfunc main() { s := engine.Scene(\"a\", engine.SceneOptions{}); s.Behaviors(engine.Input); engine.StartWorld(\"x.world.json\", \"\", \"\") }")); err != nil {
+		if _, err := loadText([]byte("package main\nfunc main() { s := engine.Scene(\"a\", engine.SceneOptions{}); s.Behaviors(engine.Input); engine.StartWorld(\"x.world.json\", \"\", \"\") }")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -151,7 +154,7 @@ func TestLoadTwice(t *testing.T) {
 // TestSetupLiterals checks that the config literals of the setup calls
 // read back what they were given, seconds as seconds.
 func TestSetupLiterals(t *testing.T) {
-	_, err := Load("game.gs", []byte(`package main
+	_, err := loadText([]byte(`package main
 
 func main() {
 	c := engine.CameraConfig{SmoothTime: 0.25, Bounds: rect(1, 2, 3, 4)}

@@ -52,7 +52,9 @@ type Game struct {
 	steps  []func(*game.Engine)
 	scenes []*sceneDesc
 	// first is the first room engine.StartWorld named.
-	first firstRoom
+	first Start
+	// chosen is the room of Source.Start, the zero Start without one.
+	chosen Start
 	// transitions are the shader transitions engine.Transition named, in
 	// the order of the calls; the director registers them when installed.
 	transitions []transitionDesc
@@ -63,10 +65,34 @@ type transitionDesc struct {
 	name, shader string
 }
 
-// firstRoom is the room of a native world a game opens with.
-type firstRoom struct {
-	key, room, spawn string
+// Start is a room of a native world a game opens with.
+type Start struct {
+	// World is the asset key of the world, "" for no start.
+	World string
+	// Room is the room's id, "" for the world's default room.
+	Room string
+	// Spawn is the spawn point the travelers arrive on, "" for none.
+	Spawn string
 }
+
+// Source is what a script game is loaded from.
+type Source struct {
+	// Name names the text of game.gs in messages, such as its path.
+	Name string
+	// Text is the text of game.gs.
+	Text []byte
+	// Start, when its World is set, opens the game in that room instead of
+	// the one the game names, which it then need not do: a direct run. The
+	// startup screen stays away, and a room without a hero gets it from
+	// where it is placed (room.Rooms.StartDirect).
+	Start Start
+	// Direct makes engine.DirectRun() true without a Start, for a level
+	// editor, which opens the room itself.
+	Direct bool
+}
+
+// direct is what engine.DirectRun returns.
+func (s Source) direct() bool { return s.Direct || s.Start.World != "" }
 
 // action is one input action main declared.
 type action struct {
@@ -105,7 +131,7 @@ func (g *Game) ApplyWindow(w game.Window, prev *Game) {
 
 // FirstWorld is the world key and room id engine.StartWorld named (room ""
 // is the world's default room).
-func (g *Game) FirstWorld() (world, room string) { return g.first.key, g.first.room }
+func (g *Game) FirstWorld() (world, room string) { return g.first.World, g.first.Room }
 
 // FirstRoomPath is [Game.FirstWorld] as one path, "<world>#<room>", without
 // the "#" part for the world's default room and "" without a first world: the
@@ -118,18 +144,19 @@ func (g *Game) FirstRoomPath() string {
 	return world + "#" + room
 }
 
-// Load compiles src, the text of game.gs named name in messages, and runs
-// its main to get the description. The file must start with package main
+// Load compiles the text of game.gs and runs its main to get the
+// description. The file must start with package main
 // and define func main(); it sees only the engine namespace and the value
 // constructors vec2, rgb and rgba, so it cannot read the world or import
 // libraries. Errors carry name:line:col; those of the compiler come
 // together. A host call main makes with a bad argument stops main there
 // with its position, and the problems only the whole description shows
 // (no StartWorld, say) are reported together after it.
-func Load(name string, src []byte) (*Game, error) {
-	d := newDescriber()
+func Load(src Source) (*Game, error) {
+	name := src.Name
+	d := newDescriber(src)
 	env := d.env()
-	prog, err := goscript.Compile(name, src, env)
+	prog, err := goscript.Compile(name, src.Text, env)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +184,7 @@ func Load(name string, src []byte) (*Game, error) {
 // finish checks the description as a whole and fills in the defaults.
 func (d *describer) finish(name string) error {
 	var errs []error
-	if d.g.first.key == "" {
+	if d.g.first.World == "" && d.g.chosen.World == "" {
 		errs = append(errs, fmt.Errorf("%s: main never called engine.StartWorld(world, room, spawn): the game needs a first room", name))
 	}
 	if err := errors.Join(errs...); err != nil {

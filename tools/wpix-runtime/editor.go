@@ -22,7 +22,7 @@ import (
 // them). tune, when not nil, changes the engine config (tests). Native and
 // browser mains share it.
 func hostGame(name string, src []byte, assets func() (fs.FS, error), tune func(game.Config) game.Config) (host.Game, error) {
-	g, err := scriptgame.Load(name, src)
+	g, err := scriptgame.Load(scriptgame.Source{Name: name, Text: src, Direct: true})
 	if err != nil {
 		return host.Game{}, err
 	}
@@ -50,7 +50,8 @@ func loadHostGame(text string) (host.Game, error) {
 }
 
 // scriptPage returns p with a Connect that advertises the game.script
-// capability, so a host knows this build opens script games.
+// and game.run-world capabilities, so a host knows that this build opens
+// script games and that the runtime of its release runs a chosen world.
 func scriptPage(p host.Page) host.Page {
 	connect := p.Connect
 	p.Connect = func(cfg editor.Config) (*bridge.Bridge, bool) {
@@ -60,6 +61,7 @@ func scriptPage(p host.Page) host.Page {
 		b, ok := connect(cfg)
 		if ok {
 			b.AddCapability(bridge.CapGameScript)
+			b.AddCapability(bridge.CapGameRunWorld)
 		}
 		return b, ok
 	}

@@ -266,3 +266,42 @@ func TestRunWeb(t *testing.T) {
 }
 
 func sha256Hex(s string) string { return fmt.Sprintf("%x", sum256([]byte(s))) }
+
+// TestRunWorld checks that a chosen room reaches the runtime, and which
+// projects and flags refuse one.
+func TestRunWorld(t *testing.T) {
+	needShell(t)
+	dir := scriptProject(t, "")
+	goDir := t.TempDir()
+	write(t, filepath.Join(goDir, "go.mod"), "module x\n")
+	rt := filepath.Join(t.TempDir(), "rt.sh")
+	write(t, rt, fakeRuntime(0))
+	os.Chmod(rt, 0o755)
+	t.Setenv(release.EnvRuntime, rt)
+	tests := []struct {
+		name string
+		o    Options
+		want string // in the runtime's output
+		err  string
+	}{
+		{"world", Options{Dir: dir, World: "a.world.json"}, "args: --world a.world.json " + dir, ""},
+		{"all", Options{Dir: dir, World: "a.world.json", Room: "r2", Spawn: "door"}, "args: --world a.world.json --room r2 --spawn door " + dir, ""},
+		{"room alone", Options{Dir: dir, Room: "r2"}, "", "--room and --spawn need --world"},
+		{"web", Options{Dir: dir, World: "a.world.json", Web: true}, "", "--world does not work with --web"},
+		{"go project", Options{Dir: goDir, World: "a.world.json"}, "", "--world needs a script project"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out bytes.Buffer
+			tt.o.Stdout, tt.o.Stderr = &out, io.Discard
+			err := Run(context.Background(), tt.o)
+			var usage *cli.UsageError
+			if tt.err != "" && (!errors.As(err, &usage) || !strings.Contains(err.Error(), tt.err)) || tt.err == "" && err != nil {
+				t.Fatalf("error = %v, want %q", err, tt.err)
+			}
+			if !strings.Contains(out.String(), tt.want) {
+				t.Errorf("output %q lacks %q", out.String(), tt.want)
+			}
+		})
+	}
+}

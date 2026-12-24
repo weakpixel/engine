@@ -9,7 +9,7 @@ import (
 
 func loadSource(t *testing.T, main string) (*Game, error) {
 	t.Helper()
-	return Load("game.gs", []byte("package main\n\n"+main))
+	return loadText([]byte("package main\n\n" + main))
 }
 
 func TestMainRecordsWindowSetters(t *testing.T) {

@@ -58,7 +58,7 @@ func TestScriptProject(t *testing.T) {
 	if !strings.Contains(string(src), `engine.Title("mygame")`) {
 		t.Errorf("game.gs lacks the title:\n%s", src)
 	}
-	g, err := scriptgame.Load("game.gs", src)
+	g, err := scriptgame.Load(scriptgame.Source{Name: "game.gs", Text: src})
 	if err != nil {
 		t.Fatal(err)
 	}
