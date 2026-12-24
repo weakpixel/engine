@@ -16,6 +16,7 @@ import (
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // Room is a loaded room of a native world ([Engine.LoadRoom]): its tile map,
@@ -124,6 +125,19 @@ func (r *Room) Map() RoomMap { return r.tiles }
 // Bounds returns the room's rectangle in the world. It is the zero Rect
 // until [Room.Spawned], and for a document.
 func (r *Room) Bounds() gfx.Rect { return r.bounds }
+
+// WorldFile returns the decoded document of the room's world, of the world's
+// latest version (a reload replaces it): the other rooms' places and
+// settings, for code that decides which of them to load. It is read-only,
+// nil until [Room.Spawned] and for a document, and allocates nothing but
+// once after a reload.
+func (r *Room) WorldFile() *worldfile.File {
+	if r.world == nil || !r.spawned {
+		return nil
+	}
+	_, f := r.world.e.currentRoom(r.world)
+	return f
+}
 
 // TileAt returns the tile at the world position pos on the tile layer layer
 // (a world layer id), for its class and custom properties. ok is false for a

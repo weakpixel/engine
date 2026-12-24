@@ -145,6 +145,10 @@ func roomRect(room *worldfile.Room) gfx.Rect {
 	return gfx.Rect{Min: pos, Max: pos.Add(gfx.Vec2{X: float32(room.Size.X), Y: float32(room.Size.Y)})}
 }
 
+// AutoRoomCamera reports whether the engine applies a room's camera settings
+// when the room spawns: false with [Config.NoRoomCamera].
+func (e *Engine) AutoRoomCamera() bool { return !e.cfg.NoRoomCamera }
+
 // ApplyRoomCamera makes the room rm the one whose camera blocks the
 // rig uses, as if it had just spawned: the rig gets its settings (the
 // game's own, then the world's and the room's block, see

@@ -220,6 +220,11 @@ func (e *Engine) spawnRoom(rm *Room) asset.State {
 			return e.failWorldRoom(rm, err)
 		}
 		r.id, r.room, r.file, r.doc, r.table = room.ID, room, file, room.Document(), table
+		if !r.data {
+			// The room is of this version of the world, so currentRoom need
+			// not decode it again.
+			r.latest = newRoomVersion(e.Stores().Worlds().Version(r.ref.world), room, file)
+		}
 		rm.path, rm.name = r.ref.key+"#"+room.ID, room.Name
 		r.tiles = tilemap.LoadMap(rm.scope, rm.path)
 		if rm.opts.NoObjects {

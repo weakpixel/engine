@@ -40,12 +40,26 @@ type Config struct {
 	// yours. The engine has also applied the camera blocks of the world and
 	// the room (CameraRig().Settings, see game.Engine.CameraBase); change
 	// them here and the engine keeps yours until its world reloads.
+	//
+	// With open borders it also runs when a traveler walks into the next
+	// room (Entered.Scrolled): then nothing is covered, nothing is placed
+	// and the game runs on.
 	OnEnter func(Entered)
 	// OnLeave runs when a GoTo leaves a room for another one, while the
-	// screen is covered and before the old room unloads: the last
-	// moment to read its objects, for example to save the room's state.
+	// screen is covered, and with open borders when a traveler walks into
+	// the next room. The room may stay loaded: save its state in OnUnload.
 	// It does not run for Start (no room yet) or a teleport inside a room.
 	OnLeave func(Left)
+	// OnLoad runs once for every room the director loads, after its objects
+	// spawned and before OnEnter: the place to bring back saved state. With
+	// open borders a room loads before the travelers reach it, and maybe
+	// they never do.
+	OnLoad func(*game.Room)
+	// OnUnload runs right before the director unloads a room, also one that
+	// was never entered: the last moment to read its objects, for example to
+	// save the room's state. The travelers are out of the room's objects by
+	// then. It does not run when the game closes or Scene is popped.
+	OnUnload func(*game.Room)
 	// OnError receives what goes wrong in a transition (an unknown room,
 	// spawn, transition or action, a room that fails to load); nil logs it.
 	OnError func(error)
@@ -59,9 +73,10 @@ type Config struct {
 	// transitions. By default the director holds it (game.Engine.Hold), so
 	// the hero cannot walk on while the screen is covered.
 	KeepSimulating bool
-	// NoExits keeps exits from firing (they still get their debug shapes);
-	// GoTo still works. Editor builds set it, so playing a room in the
-	// editor never unloads it.
+	// NoExits keeps exits from firing (they still get their debug shapes)
+	// and closes every border, so no other room loads; GoTo still works.
+	// Editor builds set it, so playing a room in the editor never unloads
+	// it.
 	NoExits bool
 	// Scene, when set, makes the director a system of that scene instead of
 	// the root, and loads rooms through it (game.Scene.LoadRoom), so
@@ -84,14 +99,21 @@ type Entered struct {
 	Spawn string
 	// Room is the room now current (Rooms.Current).
 	Room *game.Room
+	// Scrolled is set when a traveler walked in across an open border,
+	// without a transition.
+	Scrolled bool
 }
 
-// Left describes a room the travelers leave, for Config.OnLeave.
+// Left describes a room the travelers leave, for Config.OnLeave. The
+// director also sends it as an event (system.EventsOf[Left]) after OnLeave;
+// Room may be unloaded by the time a system reads it.
 type Left struct {
 	// From is the room being left, To the room being entered.
 	From, To string
-	// Room is the room being left; it unloads right after OnLeave returns.
+	// Room is the room being left, still loaded while OnLeave runs.
 	Room *game.Room
+	// Scrolled is set when a traveler walked out across an open border.
+	Scrolled bool
 }
 
 // Rooms is the director: it watches exits, runs transitions and swaps
@@ -107,6 +129,9 @@ type Rooms struct {
 	// world is the world key of the current room.
 	world   string
 	current *game.Room
+	// scroll is the state of open borders: the rooms loaded beside the
+	// current one.
+	scroll scroll
 
 	exits     ecs.View2[gfx.Transform, Exit]
 	spawns    ecs.View2[gfx.Transform, Spawn]
@@ -127,20 +152,24 @@ type Rooms struct {
 	// holdTravelerAssets).
 	held *asset.Scope
 	// enteredAt is the tick of the last swap, valid when entered is set
-	// (see EnteredTick).
+	// (see EnteredTick); scrolled is its Entered.Scrolled.
 	enteredAt uint64
 	entered   bool
+	scrolled  bool
 }
 
 // run is the transition in progress.
 type run struct {
 	target, spawn string
 	// world is the world key of the target room.
-	world   string
-	tr      Transition
-	frame   Frame
-	next    *game.Room // the target room, once loading started
-	swapped bool       // the rooms are swapped; placing waits for them to spawn
+	world string
+	tr    Transition
+	frame Frame
+	next  *game.Room // the target room, once loading started
+	// loaded is set when next was loaded as a neighbor before the run.
+	loaded  bool
+	swapped bool // the rooms are swapped
+	placed  bool // the travelers are placed; the rooms around them load
 	failed  error
 	release func()
 }
@@ -218,7 +247,7 @@ func (r *Rooms) Room() string { return r.room }
 func (r *Rooms) World() string { return r.world }
 
 // Current returns the current room, nil before the first one. The next
-// swap unloads it.
+// swap unloads it, unless the new room connects to it by open borders.
 func (r *Rooms) Current() *game.Room { return r.current }
 
 // Start enters the first room: it loads room ("" is the world's default
@@ -263,6 +292,7 @@ func (r *Rooms) GoTo(id, spawn string, opts ...Option) bool {
 		to = r.room
 	}
 	run.frame = Frame{Engine: r.e, Phase: Out, From: r.room, To: to, Spawn: spawn}
+	r.releaseLate()
 	if !r.cfg.KeepSimulating {
 		run.release = r.e.Hold()
 	}
@@ -312,6 +342,9 @@ func (r *Rooms) Run(ctx *system.Context) {
 		if !r.cfg.NoExits {
 			r.checkExits()
 		}
+		if r.run == nil {
+			r.scrollRooms()
+		}
 		return
 	}
 	// Fades run on real time: a slow-motion or paused clock does not
@@ -352,20 +385,16 @@ func (r *Rooms) load() {
 		run.failed = fmt.Errorf("room: GoTo %q: no current world: enter the first room with Start", run.target)
 		return
 	}
-	var opts tilemap.SpawnOptions
-	if r.cfg.Spawn != nil {
-		opts = r.cfg.Spawn(run.target)
+	if l := r.neighbor(run.world, run.target); l != nil {
+		run.next, run.loaded = l, true
+		return
 	}
 	if r.current != nil && run.world == r.world && run.target == r.room {
 		// The room is loaded again while it still stands, so its travelers
 		// must be out of it before the new one spawns.
 		r.takeTravelers(r.current)
 	}
-	load := r.e.LoadRoom
-	if r.cfg.Scene != nil {
-		load = r.cfg.Scene.LoadRoom
-	}
-	l, err := load(run.world, run.target, opts)
+	l, err := r.loadRoom(run.world, run.target, false)
 	if err != nil {
 		run.failed = fmt.Errorf("room: GoTo %q: %w", run.name(), err)
 		return
@@ -373,13 +402,31 @@ func (r *Rooms) load() {
 	run.next = l
 }
 
-// ready reports whether the travelers can be placed, which ends Wait. It
-// swaps the rooms as soon as the target room has spawned and its assets
-// are done. A failed load ends the wait at once.
+// loadRoom starts loading a room; beside is set for one that loads next to
+// the current one and must leave the camera alone.
+func (r *Rooms) loadRoom(world, id string, beside bool) (*game.Room, error) {
+	var opts tilemap.SpawnOptions
+	if r.cfg.Spawn != nil {
+		opts = r.cfg.Spawn(id)
+	}
+	opts.KeepCamera = opts.KeepCamera || beside
+	if r.cfg.Scene != nil {
+		return r.cfg.Scene.LoadRoom(world, id, opts)
+	}
+	return r.e.LoadRoom(world, id, opts)
+}
+
+// ready reports whether the screen can uncover, which ends Wait. It swaps
+// the rooms as soon as the target room has spawned and its assets are done.
+// With open borders it then places the travelers and waits for the rooms
+// that show around them. A failed load ends the wait at once.
 func (r *Rooms) ready() bool {
 	run := r.run
 	if run.failed != nil {
 		return true
+	}
+	if run.placed {
+		return r.settled()
 	}
 	if !run.swapped {
 		if l := run.next; l != nil {
@@ -392,6 +439,13 @@ func (r *Rooms) ready() bool {
 			}
 		}
 		r.swap()
+	}
+	if r.scrolls() {
+		r.place(run.spawn)
+		run.placed = true
+		// Set before the camera's next tick, so it snaps to the right view.
+		r.followReach(0)
+		return false
 	}
 	return true
 }
@@ -407,29 +461,45 @@ func (r *Rooms) swap() {
 			r.report(fmt.Errorf("room: GoTo %q: %w", run.name(), err))
 		}
 		to := run.next.ID() // the default room's id, for an empty target
-		if r.cfg.OnLeave != nil && r.room != "" {
-			r.cfg.OnLeave(Left{From: r.room, To: to, Room: r.current})
+		r.adopt(run.next)
+		if r.room != "" {
+			r.leave(Left{From: r.room, To: to, Room: r.current})
 		}
-		travelers := r.travelingEntities()
-		r.holdTravelerAssets(travelers)
-		r.moveTravelerLayers(travelers, run.next.LayerTable())
-		if r.current != nil {
-			r.takeTravelers(r.current)
-			r.e.UnloadRoom(r.current)
+		r.moveTravelerLayers(r.travelingEntities(), run.next.LayerTable())
+		if run.world != r.world {
+			clear(r.scroll.failed)
 		}
+		r.unloadApartFrom(run.next)
 		r.room, r.world, r.current = to, run.world, run.next
 		run.frame.To = to
+		if run.loaded && r.e.AutoRoomCamera() {
+			r.e.ApplyRoomCamera(r.current)
+		}
 	}
+	r.clearReach()
 	// The bounds are set before OnEnter, so OnEnter can replace them.
 	if r.current != nil {
 		r.e.CameraRig().Bounds = r.current.Bounds()
 	}
-	ev := Entered{From: from, To: r.room, World: r.world, Spawn: run.spawn, Room: r.current}
+	r.syncBackdrops()
+	r.enter(Entered{From: from, To: r.room, World: r.world, Spawn: run.spawn, Room: r.current})
+}
+
+// enter reports a room that became the current one.
+func (r *Rooms) enter(ev Entered) {
 	if r.cfg.OnEnter != nil {
 		r.cfg.OnEnter(ev)
 	}
 	system.EventsOf[Entered](r.w).Send(ev)
-	r.enteredAt, r.entered = r.e.Tick(), true
+	r.enteredAt, r.entered, r.scrolled = r.e.Tick(), true, ev.Scrolled
+}
+
+// leave reports the current room, about to be left.
+func (r *Rooms) leave(ev Left) {
+	if r.cfg.OnLeave != nil {
+		r.cfg.OnLeave(ev)
+	}
+	system.EventsOf[Left](r.w).Send(ev)
 }
 
 // name is the target of the run for messages: "<world>#<room>".
@@ -467,9 +537,13 @@ func sameTable(a, b worldmap.LayerTable) bool {
 }
 
 // EnteredTick returns the tick ([game.Engine.Tick]) of the last swap (also
-// Start and a teleport), and false before the first one. Code that polls
+// Start, a teleport and a scroll into the next room), and false before the first one. Code that polls
 // instead of reading the [Entered] event compares it with the current tick.
 func (r *Rooms) EnteredTick() (tick uint64, ok bool) { return r.enteredAt, r.entered }
+
+// Scrolled reports whether the travelers came into the current room across
+// an open border, without a transition.
+func (r *Rooms) Scrolled() bool { return r.scrolled }
 
 // arrive ends Wait: it places the travelers, or reports why the transition
 // failed (the old room stays as it was).
@@ -477,12 +551,14 @@ func (r *Rooms) arrive() {
 	run := r.run
 	if run.failed != nil {
 		if run.next != nil && !run.swapped {
-			r.e.UnloadRoom(run.next)
+			r.discard(run.next)
 		}
 		r.report(run.failed)
 		return
 	}
-	r.place(run.spawn)
+	if !run.placed {
+		r.place(run.spawn)
+	}
 }
 
 // takeTravelers takes the travelers out of l's objects, together with
@@ -501,11 +577,14 @@ func (r *Rooms) takeTravelers(l *game.Room) {
 	}
 	for t, ents := range taken {
 		l.TakeObjects(t, ents...)
+		for _, en := range ents {
+			delete(r.scroll.roomOf, en)
+		}
 	}
 }
 
 // travelingEntities lists the travelers and the objects attached below one:
-// those of the current room and those carried from earlier rooms. It forgets
+// those of the loaded rooms and those carried from earlier rooms. It forgets
 // carried objects that died or were detached.
 func (r *Rooms) travelingEntities() []ecs.Entity {
 	var out []ecs.Entity
@@ -514,12 +593,11 @@ func (r *Rooms) travelingEntities() []ecs.Entity {
 	}
 	r.carried = slices.DeleteFunc(r.carried, func(en ecs.Entity) bool { return !r.travels(en) })
 	out = append(out, r.carried...)
-	if r.current == nil {
-		return out
-	}
-	for _, o := range r.current.Objects() {
-		if !ecs.HasComp[Traveler](r.w, o.Entity) && r.travels(o.Entity) {
-			out = append(out, o.Entity)
+	for i := range r.scroll.loaded {
+		for _, o := range r.scroll.loaded[i].room.Objects() {
+			if !ecs.HasComp[Traveler](r.w, o.Entity) && r.travels(o.Entity) {
+				out = append(out, o.Entity)
+			}
 		}
 	}
 	return out
