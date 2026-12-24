@@ -79,12 +79,20 @@ func (t *fade) End(f *Frame) { f.Engine.Post().Fade = 0 }
 
 // Shader returns a transition drawn by the post shader at key, which it
 // loads into e's global scope at once. While the transition runs, the
-// director appends a pass to e.Post().Passes (do not replace Passes then)
-// and removes it at End. The shader's Params uniform holds:
+// director appends two passes to e.Post().Passes (do not replace Passes
+// then) and removes them at End: a [render.CopyPass] that keeps the old
+// room, and the shader's pass. The shader's Params uniform holds:
 //
 //   - x: Frame.Progress, 0 open to 1 covered;
 //   - y, z: Frame.Focus, in logical screen pixels;
 //   - w: 0 while covering (Out, Wait), 1 while uncovering (In).
+//
+// imageSrc0 is the frame, and imageSrc1 the last frame of the old room: the
+// copy runs in every frame until the swap and stops in the Update right
+// after it, before the new room is drawn. So a shader can cover the screen
+// with the old room and take it away over the new one (a dissolve, a
+// shatter). It costs one screen-sized image,
+// declared in e.Post().Targets at the first transition and kept.
 //
 // A shader that is not loaded yet when a transition starts makes that
 // transition a black fade (and says so once in the log).
@@ -96,7 +104,8 @@ type shader struct {
 	key      string
 	h        gfx.ShaderHandle
 	fallback Transition
-	pass     int // index of the pass in Post().Passes, -1 for the fallback
+	pass     int // index of the shader's pass in Post().Passes, -1 for the fallback
+	still    render.TargetID
 	warned   bool
 }
 
@@ -111,8 +120,13 @@ func (t *shader) Begin(f *Frame) {
 		return
 	}
 	post := f.Engine.Post()
-	t.pass = len(post.Passes)
-	post.Passes = append(post.Passes, render.Pass{Shader: t.h})
+	if t.still == 0 {
+		t.still = post.AddTarget(render.Target{})
+	}
+	post.Passes = append(post.Passes,
+		render.CopyPass(render.TargetFrame, t.still),
+		render.Pass{Shader: t.h, Extra: [3]render.TargetID{t.still}})
+	t.pass = len(post.Passes) - 1
 	t.Update(f)
 }
 
@@ -121,7 +135,8 @@ func (t *shader) Update(f *Frame) {
 		t.fallback.Update(f)
 		return
 	}
-	p := t.passOf(f.Engine.Post())
+	post := f.Engine.Post()
+	p := t.passOf(post)
 	if p == nil {
 		return
 	}
@@ -130,6 +145,13 @@ func (t *shader) Update(f *Frame) {
 		in = 1
 	}
 	p.Params = [4]float32{f.Progress, f.Focus.X, f.Focus.Y, in}
+	// Until the swap every frame shows the old room, so the copy runs. The
+	// director swaps in the step that calls the first Update of In, before
+	// the next frame is drawn: off from then on, the still keeps the old
+	// room. (A tick is not a frame: Ebiten may run several ticks per draw.)
+	if c := t.copyOf(post); c != nil {
+		c.Off = f.Phase == In
+	}
 }
 
 func (t *shader) End(f *Frame) {
@@ -138,9 +160,23 @@ func (t *shader) End(f *Frame) {
 		return
 	}
 	post := f.Engine.Post()
-	if t.passOf(post) != nil {
-		post.Passes = slices.Delete(post.Passes, t.pass, t.pass+1)
+	if t.passOf(post) == nil {
+		return
 	}
+	from := t.pass
+	if t.copyOf(post) != nil {
+		from--
+	}
+	post.Passes = slices.Delete(post.Passes, from, t.pass+1)
+}
+
+// copyOf returns the copy pass that keeps the old room: the pass right
+// before the shader's, found by passOf.
+func (t *shader) copyOf(post *render.PostChain) *render.Pass {
+	if i := t.pass - 1; i >= 0 && i < len(post.Passes) && post.Passes[i].Out == t.still && post.Passes[i].Src == render.TargetFrame {
+		return &post.Passes[i]
+	}
+	return nil
 }
 
 // passOf finds the transition's pass: at its index, else the last pass

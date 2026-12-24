@@ -53,6 +53,14 @@ type Game struct {
 	scenes []*sceneDesc
 	// first is the first room engine.StartWorld named.
 	first firstRoom
+	// transitions are the shader transitions engine.Transition named, in
+	// the order of the calls; the director registers them when installed.
+	transitions []transitionDesc
+}
+
+// transitionDesc is a room transition drawn by a post shader.
+type transitionDesc struct {
+	name, shader string
 }
 
 // firstRoom is the room of a native world a game opens with.

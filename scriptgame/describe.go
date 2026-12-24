@@ -200,6 +200,7 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 		"Physics":    d.physicsCall,
 		"Collision":  d.collisionCall,
 		"Rooms":      d.roomsCall,
+		"Transition": d.transitionCall,
 		"Func":       funcCall,
 		"Speech":     d.speechCall,
 		"YSort":      d.ySortCall,

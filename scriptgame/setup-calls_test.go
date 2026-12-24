@@ -117,6 +117,38 @@ func main() {
 	}
 }
 
+// TestTransition: engine.Transition registers a shader transition with the
+// director, also when engine.Rooms comes after it, and a GoTo with its name
+// runs the shader with the old room's still.
+func TestTransition(t *testing.T) {
+	g, err := Load("game.gs", []byte(`package main
+
+func main() {
+	engine.Transition("tint", "global/shaders/tint.kage")
+	engine.Rooms(engine.RoomConfig{Default: "tint"})
+	engine.StartWorld("start/start.world.json", "", "entry")
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _, errs := newTestEngine(t, g)
+	g.Start(e)
+	r := ecs.GetResource[room.Rooms](e.World())
+	gametest.StepUntil(t, e, 120, "the first room", func() bool { return r.Room() != "" && !r.Busy() })
+	if !r.GoTo("cave", "entry", room.Seconds(0.1, 0.1)) {
+		t.Fatal("GoTo refused")
+	}
+	post := e.Post()
+	if n := len(post.Passes); n != 2 || post.Passes[1].Extra[0] == 0 || post.Passes[1].Extra[0] != post.Passes[0].Out {
+		t.Fatalf("passes %+v, want the copy of the old room and the tint shader reading it", post.Passes)
+	}
+	gametest.StepUntil(t, e, 120, "the transition ends", func() bool { return !r.Busy() })
+	if r.Room() != "cave" || len(post.Passes) != 0 || len(*errs) > 0 {
+		t.Errorf("room %q, %d passes, errors %v", r.Room(), len(post.Passes), *errs)
+	}
+}
+
 // TestRoomHookErrors checks that a hook naming a missing function or
 // taking the wrong arguments is reported with the position of engine.Func,
 // and the game goes on.

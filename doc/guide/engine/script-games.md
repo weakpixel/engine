@@ -84,6 +84,7 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.Physics(engine.PhysicsConfig{...})` | The physics system: `Gravity`, `Substeps`, `Iterations`, `DefaultMaterial` (`engine.Material{Bounce, Friction, SurfaceVel}`), `Collision` |
 | `engine.Collision(engine.CollisionConfig{...})` | Collision without physics: `CellSize`, `Stay`; not together with `Physics` |
 | `engine.Rooms(...)`, `engine.Speech(...)` | Settings of the [room director](rooms.md), which every script game has, and the speech system; see [rooms and speech](#rooms-and-speech) |
+| `engine.Transition(name, shader)` | A room transition drawn by a post shader; see [transitions](#transitions) |
 | `engine.System(stage, name, lib, type)` | A [script system](scripting.md#running-a-script-system) in a stage (`engine.Input`, `Simulate`, `Camera`, `Post`) |
 | `engine.Behaviors(stage)` | The runner of `Script` components |
 | `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
@@ -143,6 +144,24 @@ A hook runs as a script call, with every host call of a system (`room.*`, `sound
 `main` runs before any library is loaded, so `engine.Func` only checks that its first argument is a library path; the function is looked up when the hook runs.
 A library that is not loaded, a missing function or a wrong number of parameters is reported then, with the position of `engine.Func` in `game.gs`, and the transition goes on.
 `Spawn` and `OnError` of `room.Config` stay in Go.
+
+#### Transitions
+
+`engine.Transition(name, shader)` registers a room transition drawn by a post shader (`room.Shader`) under `name`, for `RoomExit.Transition`, `room.GoToWith` and `RoomConfig.Default`.
+It may come before or after `engine.Rooms`.
+The shader gets the frame, the last frame of the old room and the progress: see [shader transitions](rooms.md#a-shader).
+
+```go
+engine.Transition("dissolve", "global/fx/dissolve.kage")
+engine.Rooms(engine.RoomConfig{Default: "dissolve", Out: 0.05, In: 0.7})
+```
+
+| Error | When |
+| --- | --- |
+| `engine.Transition: argument 1: the transition needs a name` | The name is empty |
+| `engine.Transition: argument 1: "fade" is built in` | The name is `fade` or `cut` |
+| `engine.Transition: argument 2: "<key>" is not a shader: want a .kage asset key` | The key does not end in `.kage` |
+| `engine.Transition: argument 1: transition "<name>" is already defined` | The name was registered before |
 
 `engine.Speech(engine.SpeechConfig{...})` installs [speech](speech.md) with `Bus` (default `engine.BusVoice`; the zero bus means it too), `Volume`, `Voices` and `Buffer` (seconds).
 `Reverb`, `Sink` and `OnError` stay in Go.

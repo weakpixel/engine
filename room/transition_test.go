@@ -115,22 +115,45 @@ func TestShaderTransition(t *testing.T) {
 	post := en.e.Post()
 	post.Passes = []render.Pass{{}} // a pass of the game's own stays first
 	en.rooms.GoTo("b", "from-a", With("t"), Seconds(0.1, 0.1))
+	if n := len(post.Passes); n != 3 || post.Passes[1].Off {
+		t.Fatalf("passes %+v in the tick of GoTo, want the game's, the running copy and the shader's", post.Passes)
+	}
 	en.update(t, 2)
-	if len(post.Passes) != 2 || post.Passes[1].Shader != tr.h {
-		t.Fatalf("passes %+v, want the game's pass and the transition's", post.Passes)
+	if len(post.Passes) != 3 || post.Passes[2].Shader != tr.h {
+		t.Fatalf("passes %+v, want the game's pass, the copy and the transition's", post.Passes)
+	}
+	still := post.Passes[1].Out
+	if c := post.Passes[1]; c.Src != render.TargetFrame || still == 0 || c.Off {
+		t.Fatalf("copy pass %+v during Out, want a running copy of the frame into a target", c)
+	}
+	if e := post.Passes[2].Extra; e != [3]render.TargetID{still} {
+		t.Fatalf("shader Extra %v, want the old room's still %d", e, still)
 	}
 	f := en.rooms.run.frame
-	if p := post.Passes[1].Params; p != [4]float32{f.Progress, f.Focus.X, f.Focus.Y, 0} {
+	if p := post.Passes[2].Params; p != [4]float32{f.Progress, f.Focus.X, f.Focus.Y, 0} {
 		t.Fatalf("Params %v, frame %+v", p, f)
 	}
-	en.tickUntil(t, "In", func() bool { return en.rooms.Phase() == In && en.rooms.run.frame.Progress < 1 })
-	if w := post.Passes[1].Params[3]; w != 1 {
+	en.tickUntil(t, "In", func() bool { return en.rooms.Phase() == In })
+	if !post.Passes[1].Off {
+		t.Fatal("the copy runs in the tick of the swap: the frame then shows the new room")
+	}
+	en.tickUntil(t, "In under way", func() bool { return en.rooms.run.frame.Progress < 1 })
+	if w := post.Passes[2].Params[3]; w != 1 {
 		t.Fatalf("Params.w = %v during In, want 1", w)
+	}
+	if !post.Passes[1].Off {
+		t.Fatal("the copy runs during In: it would copy the new room over the old one")
 	}
 	en.idle(t)
 	if len(post.Passes) != 1 || post.Passes[0].Shader != (gfx.ShaderHandle{}) {
 		t.Fatalf("passes %+v after the transition, want only the game's", post.Passes)
 	}
+	// The next transition copies into the same target.
+	en.rooms.GoTo("a", "back", With("t"), Seconds(0.1, 0.1))
+	if len(post.Passes) != 3 || post.Passes[1].Out != still || len(post.Targets) != 1 {
+		t.Fatalf("passes %+v, targets %d: want the still target again", post.Passes, len(post.Targets))
+	}
+	en.idle(t)
 }
 
 // TestShaderNotLoaded: a shader that is not ready fades instead.

@@ -272,6 +272,22 @@ The image is always this frame's: a group no item fell into reads as its `Clear`
 
 A running pass that reads `TargetPrevious` sees the chain's output of the last frame, for trails and feedback effects. It costs two more screen-sized images and one more copy per frame, and the images are freed when no running pass reads it any more.
 
+### Keeping a frame
+
+`render.CopyPass(src, out)` returns a pass that copies `src` into the declared target `out` unchanged, with a shader built into the engine (no asset to load). Turn it `Off` after the frame to keep: a skipped pass writes nothing, so `out` holds that frame for as long as the pass stays off, and other passes read it as an input.
+
+```go
+still := post.AddTarget(render.Target{})
+post.Passes = append(post.Passes,
+	render.CopyPass(render.TargetFrame, still), // copies while on
+	render.Pass{Shader: freeze, Extra: [3]render.TargetID{still}},
+)
+// Later, once the frame to keep was drawn:
+post.Passes[0].Off = true
+```
+
+Room [shader transitions](rooms.md#a-shader) keep the old room this way. The copy costs one draw per frame while it runs and the target one screen-sized image.
+
 ### Examples
 
 Vignette: darken towards the corners (Params.x: strength, 0..1):

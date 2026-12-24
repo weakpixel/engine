@@ -18,6 +18,7 @@ const (
 	bloomDown
 	bloomBlur
 	bloomAdd
+	copyImage
 	builtinCount
 )
 
@@ -30,6 +31,8 @@ var (
 	srcBloomBlur []byte
 	//go:embed shaders/bloom-add.kage
 	srcBloomAdd []byte
+	//go:embed shaders/copy.kage
+	srcCopy []byte
 )
 
 // builtinSource returns the Kage source and the name of b.
@@ -43,6 +46,8 @@ func builtinSource(b builtinShader) ([]byte, string) {
 		return srcBloomBlur, "bloom-blur"
 	case bloomAdd:
 		return srcBloomAdd, "bloom-add"
+	case copyImage:
+		return srcCopy, "copy"
 	}
 	panic(fmt.Sprintf("render: unknown built-in shader %d", b))
 }

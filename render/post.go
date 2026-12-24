@@ -143,6 +143,16 @@ type PostChain struct {
 	Fade gfx.Color
 }
 
+// CopyPass returns a pass that copies src into the target out unchanged,
+// with a shader built into the engine (no asset to load). Keep an image of
+// a moment with it: turn the pass Off after the frame to keep, and out holds
+// that frame for as long as the pass stays Off (a skipped pass writes
+// nothing). Room transitions keep the old room this way. out must be a
+// declared target; the checks of [PostChain] passes apply.
+func CopyPass(src, out TargetID) Pass {
+	return Pass{Src: src, Out: out, builtin: copyImage}
+}
+
 // AddTarget declares an offscreen image for passes to write and read and
 // returns its ID. Add targets before the first frame that uses them; do not
 // remove or reorder them afterwards, as passes refer to them by ID.

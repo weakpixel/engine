@@ -390,6 +390,27 @@ func TestDrawPostPrevious(t *testing.T) {
 	}
 }
 
+// TestDrawPostCopyPass: a CopyPass keeps the frame it copied while it is
+// Off, so a later frame can show the old one.
+func TestDrawPostCopyPass(t *testing.T) {
+	r, q, sh := postPixelsWith(t, map[string]string{"copy": kageCopy})
+	post := &PostChain{}
+	still := post.AddTarget(Target{})
+	post.Passes = []Pass{CopyPass(TargetFrame, still), {Shader: sh["copy"], Src: still}}
+	r.SetPost(post)
+	if got := pixel(drawOnGreen(r, q), 1, 1); got != (color.RGBA{R: 255, A: 255}) {
+		t.Fatalf("frame 1: sprite = %v, want the red sprite", got)
+	}
+	post.Passes[0].Off = true
+	var empty Queue
+	dst := newTarget(16, 16)
+	dst.Fill(color.RGBA{G: 255, A: 255})
+	r.Draw(dst, &empty, &Camera{}, 1)
+	if got := pixel(dst, 1, 1); got != (color.RGBA{R: 255, A: 255}) {
+		t.Fatalf("frame 2: %v, want the red sprite of frame 1", got)
+	}
+}
+
 // kageCopy shows imageSrc0 unchanged.
 const kageCopy = `//kage:unit pixels
 

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"go/token"
+	"strings"
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/goscript"
@@ -116,9 +117,46 @@ func (d *describer) roomsCall(c *goscript.Call) error {
 	return nil
 }
 
-// addRooms adds the step that installs the room director with rc.
+// addRooms adds the step that installs the room director with rc and
+// registers the transitions of engine.Transition, also those called after
+// engine.Rooms: the step runs once main has returned.
 func (d *describer) addRooms(rc roomConfig) {
-	d.g.steps = append(d.g.steps, func(e *game.Engine) { room.Install(e, rc.install(e)) })
+	g := d.g
+	g.steps = append(g.steps, func(e *game.Engine) {
+		r := room.Install(e, rc.install(e))
+		for _, t := range g.transitions {
+			r.Register(t.name, room.Shader(e, t.shader))
+		}
+	})
+}
+
+// transitionCall is engine.Transition(name, shader): a room transition drawn
+// by a post shader (room.Shader), for exits, room.GoToWith and
+// RoomConfig.Default to name.
+func (d *describer) transitionCall(c *goscript.Call) error {
+	name, err := c.String(0)
+	if err != nil {
+		return err
+	}
+	key, err := c.String(1)
+	if err != nil {
+		return err
+	}
+	switch {
+	case name == "":
+		return errors.New("argument 1: the transition needs a name")
+	case name == "fade" || name == "cut":
+		return fmt.Errorf("argument 1: %q is built in", name)
+	case !strings.HasSuffix(key, ".kage"):
+		return fmt.Errorf("argument 2: %q is not a shader: want a .kage asset key", key)
+	}
+	for _, t := range d.g.transitions {
+		if t.name == name {
+			return fmt.Errorf("argument 1: transition %q is already defined", name)
+		}
+	}
+	d.g.transitions = append(d.g.transitions, transitionDesc{name: name, shader: key})
+	return nil
 }
 
 // install returns the room.Config of the engine e, with the hooks calling

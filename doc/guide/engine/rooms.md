@@ -163,7 +163,16 @@ A transition must cover the whole screen at progress 1, because the swap happens
 
 ### A shader
 
-`room.Shader(e, key)` loads a post shader ([post-processing](post-processing.md#post-processing)) into the global scope. While the transition runs, the director appends a pass to `e.Post().Passes` and removes it at the end (don't replace `Passes` during a transition). The shader's `Params`:
+`room.Shader(e, key)` loads a post shader ([post-processing](post-processing.md#post-processing)) into the global scope. While the transition runs, the director appends two passes to `e.Post().Passes` and removes both at the end (don't replace `Passes` during a transition): a [`render.CopyPass`](post-processing.md#keeping-a-frame) that keeps the old room, then the shader's pass.
+
+| Input | Value |
+| --- | --- |
+| `imageSrc0` | The frame: the old room until the swap, the new one after it |
+| `imageSrc1` | The last frame of the old room |
+
+The copy runs in every frame until the swap and stops in the update right after it, before the new room is drawn (a tick is not a frame: Ebiten may run several ticks per draw). So a shader can cover the screen with the old room and take it away over the new one. The still costs one screen-sized image, declared in `e.Post().Targets` at the first transition and kept for the next ones.
+
+The shader's `Params`:
 
 | Uniform | Value |
 | --- | --- |
@@ -192,7 +201,28 @@ func Fragment(dst vec4, src vec2, color vec4) vec4 {
 rooms.Register("iris", room.Shader(e, "global/fx/iris.kage"))
 ```
 
-Wipes, pixelation, dissolves and diamond tiles take the same uniforms and a different `Fragment`. A shader that is not loaded yet when a transition starts makes that one transition a black fade.
+A dissolve that takes the old room away in grains over the new one:
+
+```kage
+//kage:unit pixels
+
+package main
+
+var Params vec4
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	if Params.w == 0 {
+		return imageSrc1At(src) // covering: hold the old room
+	}
+	n := fract(sin(dot(floor((src-imageSrc0Origin())/2), vec2(12.9898, 78.233))) * 43758.5453)
+	if Params.x > n {
+		return imageSrc1At(src) // this grain of the old room is still there
+	}
+	return imageSrc0At(src)
+}
+```
+
+Wipes, pixelation and diamond tiles take the same uniforms and a different `Fragment`. A shader that is not loaded yet when a transition starts makes that one transition a black fade.
 
 ### A function
 
