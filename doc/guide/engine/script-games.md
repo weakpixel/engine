@@ -134,9 +134,11 @@ func Leave(from, to string) {
 | `Out`, `In` | seconds | Default durations of covering and uncovering; zero keeps the engine default, negative is none |
 | `KeepSimulating` | bool | Leaves `Simulate` running during transitions |
 | `OnEnter` | `engine.Func` | Called as `f(from, to, spawn)` after each swap, before the travelers are placed |
-| `OnLeave` | `engine.Func` | Called as `f(from, to)` before the old room unloads |
+| `OnLeave` | `engine.Func` | Called as `f(from, to)` when the travelers leave a room |
+| `OnLoad`, `OnUnload` | `engine.Func` | Called as `f(id)` after a room has loaded and right before it unloads: the places to bring back and to save its state. With [open borders](rooms.md#open-borders) rooms load before the hero reaches them |
 
-A hook runs once per transition as a script call, with every host call of a system (`room.*`, `sound.*`, `camera.*`).
+`OnEnter` also runs, with an empty `spawn`, when the hero walks across an open border; nothing is placed then.
+A hook runs as a script call, with every host call of a system (`room.*`, `sound.*`, `camera.*`).
 `main` runs before any library is loaded, so `engine.Func` only checks that its first argument is a library path; the function is looked up when the hook runs.
 A library that is not loaded, a missing function or a wrong number of parameters is reported then, with the position of `engine.Func` in `game.gs`, and the transition goes on.
 `Spawn` and `OnError` of `room.Config` stay in Go.

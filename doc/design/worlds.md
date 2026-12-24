@@ -55,5 +55,5 @@ The level editor's world stage is in [editor-world.md](editor-world.md).
 ## Not built yet
 
 - Writing a converted Tiled map to a world file; a native tileset format.
-- Preloading neighbor rooms, scroll transitions with two rooms visible, saving room state. The camera work for them (a seamless camera that scrolls into the next room, a slide transition, flip-screen mode) is not built either: the rig's eased bounds and `Blend` are the building blocks.
+- Saving room state, a slide transition, flip-screen mode. Scrolling between rooms is built ([scenes.md](scenes.md#rooms)); open borders between worlds or on single sides of a room are not.
 - A static camera's own anchor, camera zones inside a room, a per-room framing offset and dead-zone size; Studio's panel and MCP tools for the camera block; script bindings for the new rig fields.

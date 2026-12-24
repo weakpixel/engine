@@ -42,9 +42,11 @@ Decisions:
   Several rooms can be loaded at once, so a spawn point is looked up among the target room's objects and not in the whole World.
 - **Bounds before `OnEnter`.**
   The engine sets the camera bounds when the new room spawns, and `OnEnter` runs after that, so bounds a game sets win.
-- **Leaving is a callback, entering also an event.**
-  `OnLeave` must run before the unload, while the old room can still be read, so it cannot be an event that readers see later in the tick.
-  `Entered` is sent as an event after `OnEnter`, so music, the HUD and saving each listen on their own.
+- **Four moments, two of them events.**
+  Load, leave, enter and unload are the same for a transition and for open borders, only spread out in time.
+  `OnLoad` and `OnUnload` are callbacks alone, because state has to be read before the unload and written before the first tick.
+  `Left` and `Entered` are sent as events after their callbacks, so music, the HUD and saving each listen on their own.
+  A held stage misses events, so the director also keeps the last ones with a count, which the behaviors read.
 - **Hold only simulate, in every scene.**
   `Engine.Hold` skips `StageSimulate` alone, so tweens, the follow camera and input keep running and transitions can animate with them.
   It holds every scene, a menu pushed during a fade included; no game needs a menu that simulates during a fade, and a per-scene hold would be one more case in the stage runner.
@@ -52,7 +54,27 @@ Decisions:
 - **Shader transitions borrow a post pass** that the director appends at `Begin` and removes at `End`, and find again by shader handle if game code changed the chain.
 - **The timing is a separate state machine** (`seq`, one event per tick), tested without an engine.
 
-Not built: slide transitions with both rooms visible, preloading during `Out`, saved room state (games save it in `OnLeave`), an editor gizmo beyond the debug shape.
+Open borders ([guide](../guide/engine/rooms.md#open-borders)) have the same director move the hero without a transition.
+Decisions:
+
+- **A setting of the world file, not of the game.**
+  Which rooms connect is level design, so `borders` sits on the world with a room override, like the camera block, and the editor can show it.
+- **The layout is a pure function of the world document.**
+  It holds the rectangles, the links and the groups that links join, is made once per world version, and is tested without an engine.
+- **Load by distance to the view, not to the hero.**
+  What must never show is a room that is not there, and the view decides that, zoom included.
+  One room loads at a time because the spawn cannot be split: with 20 objects and 32x32 cells it took about 20 ms in a browser and 2 ms natively.
+- **A late room holds the game** instead of letting the hero fall through a floor that is not there yet.
+- **Neighbors run.**
+  A pause per room would need every system to know rooms; a script or system that cares compares two rooms.
+- **An object keeps its own room loaded while it is near the view.**
+  Moving a chasing enemy to another room would need a second owner for its record and assets, as a traveler has.
+- **The view's limits are a rectangle of their own**, `Rig.Reach`, so the zoom modes and the static mode keep the room's `Bounds`.
+  It goes two views past the hero, so an edge near the view does not move at the moment the current room changes.
+  Changes that do show are eased per edge and only inside the area near the hero, so a very tall room does not pull the camera up at once.
+- **Only the current room draws backdrops**, since each covers the screen, and they count their copies from the world's origin, so the same sky lines up.
+
+Not built: a slide transition that holds the game, a crossfade between skies, spreading the spawn of a room over several ticks, preloading during `Out`, saved room state (games save it in `OnUnload`), an editor gizmo beyond the debug shape.
 
 ## Scenes
 

@@ -20,6 +20,8 @@ What needs the runtime's own state is hand-written in package `script`: room han
 - **Rooms through a resource.**
   `room.Install` sets the director as a World resource, so the exports find it from the context without a global.
   `room.JustEntered` polls `Rooms.EnteredTick` instead of reading the `Entered` event, because an event reader would consume the event for every other script; it is true in the tick of the swap and the next, the window in which events are readable.
+  The behavior hooks `RoomEnter` and `RoomLeave` compare the director's counts instead (`Rooms.LastEntered`), because a transition holds the simulate stage longer than an event lives.
+  A `Room` keeps its slot, so two values of one loaded room are equal, and `room.Unload` refuses a room of the director.
 - **Another world has its own call.**
   `room.GoToWorld(world, id, spawn)` names the world of the next room; `room.GoTo` stays as it is.
   An optional fourth argument would make `GoTo` harder to type-check and to document, and a world change is rare enough to name.
@@ -120,5 +122,5 @@ The rule covers every engine namespace and the `engine` namespace of `game.gs`.
 
 ## Not built yet
 
-- A general event API for scripts (room changes beyond `JustEntered`, a game's own events).
+- A general event API for scripts (a game's own events).
 - Debug text, physics impulses, tile queries by cell, time scale from scripts.

@@ -1,6 +1,6 @@
 # Rooms and transitions
 
-Package `room` moves the game between the rooms of its [worlds](worlds.md). You place exits and spawn points in the world editor; when the hero walks into an exit, the director covers the screen with a transition, swaps the rooms, puts the hero on the spawn point and uncovers the screen. Code can do the same with `GoTo`.
+Package `room` moves the game between the rooms of its [worlds](worlds.md). You place exits and spawn points in the world editor; when the hero walks into an exit, the director covers the screen with a transition, swaps the rooms, puts the hero on the spawn point and uncovers the screen. Code can do the same with `GoTo`. Rooms with [open borders](#open-borders) need none of that: the hero walks across the edge and the camera scrolls into the next room.
 
 Rooms are opt-in: `game` never imports `room`, and a game that does not call `room.Install` pays nothing.
 
@@ -8,6 +8,7 @@ Rooms are opt-in: `game` never imports `room`, and a game that does not call `ro
 - [Exits, spawns and travelers](#exits-spawns-and-travelers)
 - [Going to a room from code](#going-to-a-room-from-code)
 - [What happens in a transition](#what-happens-in-a-transition)
+- [Open borders](#open-borders)
 - [Several worlds](#several-worlds)
 - [Custom transitions](#custom-transitions)
 - [Config](#config)
@@ -76,14 +77,14 @@ rooms.GoTo("boss", "arena", room.With("iris"), room.Seconds(0.6, 0.4)) // cover 
 rooms.GoTo("", "checkpoint-2")                                        // same room: a teleport behind a fade
 ```
 
-`GoTo` returns false and does nothing while a transition runs (`rooms.Busy()`). `rooms.Room()` is the current room's id, `rooms.Current()` the loaded `*game.Room` and `rooms.Phase()` the running phase. `rooms.EnteredTick()` is the tick (`Engine.Tick()`) of the last swap, for code that polls instead of reading the `Entered` event. `Install` also sets the director as a World resource, so code that has only the World finds it with `ecs.GetResource[room.Rooms]` (scripts do). Problems found later (an unknown room, a room that fails to load, an unknown spawn) go to `Config.OnError` and leave the old room in place.
+`GoTo` returns false and does nothing while a transition runs (`rooms.Busy()`). `rooms.Room()` is the current room's id, `rooms.Current()` the loaded `*game.Room` and `rooms.Phase()` the running phase. `rooms.EnteredTick()` is the tick (`Engine.Tick()`) of the last swap, for code that polls instead of reading the `Entered` event; `rooms.LastEntered()` and `rooms.LastLeft()` return the last event with a count, for a system that a transition held while the event passed. `Install` also sets the director as a World resource, so code that has only the World finds it with `ecs.GetResource[room.Rooms]` (scripts do). Problems found later (an unknown room, a room that fails to load, an unknown spawn) go to `Config.OnError` and leave the old room in place.
 
 ## What happens in a transition
 
 | Phase | Progress | What the director does |
 | --- | --- | --- |
 | `Out` | 0 to 1 over the out time | Holds `StageSimulate` (`Engine.Hold`), so the hero cannot walk on |
-| `Wait` | 1 | Loads the target room. Once it has spawned and its assets are done: calls `OnLeave`, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room, unloads it, calls `OnEnter` and sends the `Entered` event. The engine applied the new room's [camera settings](worlds.md#camera) and bounds when it spawned. Then the director places the travelers on the spawn (`Transform.Teleport`) and snaps the camera |
+| `Wait` | 1 | Loads the target room. Once it has spawned and its assets are done: calls `OnLoad` for it and `OnLeave` for the old room, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room, calls `OnUnload`, unloads it, calls `OnEnter` and sends the `Entered` event. The engine applied the new room's [camera settings](worlds.md#camera) and bounds when it spawned. Then the director places the travelers on the spawn (`Transform.Teleport`) and snaps the camera |
 | `In` | 1 to 0 over the in time | Releases the hold at the end |
 
 - Loading starts only once the screen is covered, because the new room spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`.
@@ -91,6 +92,53 @@ rooms.GoTo("", "checkpoint-2")                                        // same ro
 - The input, camera and post stages keep running during a transition, so tweens advance and transitions can use them. `Config.KeepSimulating` keeps `StageSimulate` running too. The hold is engine-wide, so it holds the simulate systems of every scene, also of a menu pushed during the fade ([what runs when](engine.md#what-runs-when)).
 - A scene that covers the director's scene (a pause menu with the default options) stops the director with it: the transition waits until the scene is popped.
 - The director runs in `StagePost`. It does nothing but give exits and spawns their debug shapes while a `game.Tool` (the level editor) pauses the game. Transitions run on real time (`gfx.Time.Unscaled`), so the game's [time scale](engine.md#time) does not stretch them.
+
+## Open borders
+
+Two rooms whose rectangles share an edge can connect without an exit. Set `borders` in the [world file](worlds.md), for the whole world or for one room:
+
+```json
+{ "format": "weakpixel.world", "borders": "open", "rooms": [
+  { "id": "meadow", "position": { "x": 0, "y": 0 }, "size": { "x": 320, "y": 192 } },
+  { "id": "woods", "position": { "x": 320, "y": 0 }, "size": { "x": 640, "y": 192 } },
+  { "id": "shrine", "position": { "x": 960, "y": 0 }, "size": { "x": 320, "y": 192 }, "borders": "closed" } ] }
+```
+
+Two rooms connect when both are open and share an edge of some length; a shared corner is not enough. Here the hero walks between `meadow` and `woods`, and gets into `shrine` only through an exit or `GoTo`. A traveler walks where your collision lets it: a closed border is not a wall. Rooms with open borders must not overlap; the director reports it to `OnError` once, and where they do, the room the hero is in wins.
+
+**Loading.** The director loads a room that is reachable through open borders once it is within one screen of the view, one room at a time and the nearest first. It unloads a room that is more than two screens away, unless one of the room's objects is within one screen of the view, so an enemy that follows the hero does not vanish. A hero that reaches a room before it has spawned (a very fast one, or one your code moved) waits: `StageSimulate` is held until the room is there. A room that fails to load goes to `OnError` once and does not hold the game; it is tried again after it was out of range.
+
+**Everything loaded runs.** The objects of all loaded rooms simulate, collide and draw, also before the hero has been in their room. An object that should wait compares its room with the current one: `rooms.Of(entity) == rooms.Current()`. If two connected rooms each have a placed hero, there are two; place it in one.
+
+**The current room** is the one the hero is in: the traveler with a `CameraTarget`, else the traveler with the lowest entity id. It changes when the hero is 4 units past the edge, so standing on a border does not flip it. Outside every room the last one stays current.
+
+**The moments of a room.** With a transition they all happen while the screen is covered; with open borders they are spread out:
+
+| Moment | Hook | With open borders |
+| --- | --- | --- |
+| Load | `OnLoad(room)` | The room's objects exist, still out of sight. The hero may never get there |
+| Leave | `OnLeave(ev)`, `Left` event | The hero is in the next room. The room it left is still loaded and runs |
+| Enter | `OnEnter(ev)`, `Entered` event | Right after leave, with `Scrolled` set and `Spawn` empty. Nothing is covered or placed |
+| Unload | `OnUnload(room)` | The room is far away. Its objects are deleted right after |
+
+Rooms load fresh after an unload. Save a room's state in `OnUnload` and bring it back in `OnLoad`.
+
+**Camera.** The camera keeps its place at a border. It gets the new room's [camera settings](worlds.md#camera), and its limits (`Rig.Reach`) extend through the open rooms beside the hero, at the hero's height or column, so the view runs across borders. Where the limits change, next to a higher or a shorter room, they move there within a moment, or as slowly as the `blend` of the settings says. A zoom mode such as `fit` fits the current room: give rooms of different sizes a `blend`, or use `fixed`. A room with the camera mode `static` shows itself alone. If `OnEnter` sets `CameraRig().Bounds`, those bounds hold and the view does not reach further.
+
+**Backgrounds.** Layers that repeat or have a parallax fill the whole screen, so only those of the current room draw. They are lined up with the world, so the same sky in two rooms goes on without a seam. Different ones switch at the border.
+
+**Together with transitions.** Exits and `GoTo` work as before. A target that is loaded already is used as it is, not loaded again; `GoTo` of the current room still loads it fresh. After placing the travelers, the transition waits for the connected rooms that the view shows. Rooms that connect to the new one stay loaded by the rules above, the others unload before `OnEnter`.
+
+**In the editor** the overview marks open borders. Play in a room keeps to that room (`NoExits`).
+
+**Cost.** A room spawns within one tick, and its objects cost more than its tiles: in a browser about 1 ms for each object and 2 ms for each 1000 cells, about a tenth of that in a native build. A full room can drop a frame there. Several smaller rooms scroll more smoothly than a few full ones.
+
+| Method | Returns |
+| --- | --- |
+| `rooms.Loaded()` | The rooms that have spawned, a copy |
+| `rooms.At(pos)` | The loaded room at a world position, or nil |
+| `rooms.Of(entity)` | The current room for a traveler and what is attached to it, the room an object was placed in, else the loaded room at the entity's position, or nil |
+| `rooms.Scrolled()` | Whether the hero came into the current room across a border |
 
 ## Several worlds
 
@@ -187,22 +235,25 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | --- | --- | --- |
 | `Spawn` | zero `tilemap.SpawnOptions` | The spawn options of the room with that id |
 | `OnEnter` | none | Runs after each swap (also after `Start` and for a teleport), before the travelers are placed. It may set `CameraRig().Bounds` or any [camera setting](camera.md#settings), which the director then keeps (the world's blocks are applied before it runs). The same `room.Entered` value is sent as an event afterwards (`system.EventsOf[room.Entered]`), for systems such as music or a room name in the HUD |
-| `OnLeave` | none | Runs when `GoTo` leaves a room for another one, before the old room unloads; `room.Left` has `From`, `To` and the old `Room`. Use it to save what the room should remember. Not for `Start` or a teleport inside a room |
+| `OnLeave` | none | Runs when the travelers leave a room for another one; `room.Left` has `From`, `To`, the old `Room` and `Scrolled`, and is sent as an event too. The room may stay loaded ([open borders](#open-borders)). Not for `Start` or a teleport inside a room |
+| `OnLoad` | none | Runs once for each room the director loads, after it spawned and before `OnEnter`. Use it to bring back what the room should remember |
+| `OnUnload` | none | Runs right before the director unloads a room, with the travelers already taken out of its objects. Use it to save what the room should remember. Not when the game closes or `Scene` is popped |
 | `OnError` | `log.Print` | Receives what goes wrong in a transition |
 | `Default` | `"fade"` | The transition of exits and `GoTo` calls that name none |
 | `Out`, `In` | 0.25 s | Cover and uncover times; negative means none |
 | `KeepSimulating` | false | Leaves `StageSimulate` running during transitions |
 | `Scene` | nil | A `game.Scene`, not pushed yet, that gets the director instead of the root and loads the rooms ([scenes](engine.md#scenes)): popping or replacing it unloads the current room. Its rooms load once it is pushed |
-| `NoExits` | false | Exits never fire (they keep their debug shapes); `GoTo` still works. Editor builds set it, so playing a room in the editor never unloads it |
+| `NoExits` | false | Exits never fire (they keep their debug shapes) and every border is closed; `GoTo` still works. Editor builds set it, so playing a room in the editor never unloads it |
 
 
 ## From scripts
 
-Scripts call the director through the `room` namespace: `room.GoTo`, `room.GoToWith`, `room.GoToWorld`, `room.Room`, `room.World`, `room.Busy` and `room.JustEntered` ([scripting](scripting.md#engine-namespaces)).
+Scripts call the director through the `room` namespace: `room.GoTo`, `room.GoToWith`, `room.GoToWorld`, `room.Room`, `room.World`, `room.Busy` and `room.JustEntered`, and reach its rooms with `room.Current`, `room.At`, `room.Of`, `room.Loaded` and `room.Scrolled` ([scripting](scripting.md#engine-namespaces)). A behavior hears of a change in `RoomEnter(self, from)` and `RoomLeave(self, to)` ([behaviors](scripting.md#behaviors)).
 
 ## Not covered
 
-- Slide or scroll transitions where both rooms are visible at once. One large room scrolls with the camera.
+- A slide transition, where the game holds while the camera moves to the next screen, and a crossfade between the backgrounds of two open rooms.
 - Loading the next room's assets while the screen covers.
-- Saving room state (picked-up items) between visits: rooms load fresh. `OnLeave` is the place to save it yourself.
+- Open borders between worlds, or on single sides of a room.
+- Saving room state (picked-up items) between visits: rooms load fresh. `OnUnload` is the place to save it yourself.
 - An editor gizmo for exit areas beyond the debug shape, and pickers for `Target` and `Spawn`.
