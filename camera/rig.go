@@ -74,6 +74,7 @@ type Rig struct {
 
 	state rigState
 	shake shakeState
+	glide glide
 }
 
 // Smooth configures exponential easing: each tick the follow position
@@ -159,8 +160,8 @@ type viewState struct {
 // and look offset reset, and Camera.Prev is cleared (Camera.Jump) so the
 // frame does not sweep. Call it after a teleport or a level load. The System also snaps
 // on its own the first tick it has a target after a tick without one, and
-// when TeleportDistance is exceeded.
-func (r *Rig) Snap() { r.state.snap = true }
+// when TeleportDistance is exceeded. Snap ends a [Rig.Glide].
+func (r *Rig) Snap() { r.state.snap, r.glide = true, glide{} }
 
 // reset puts the state on goal, as a snap does.
 func (r *Rig) reset(goal gfx.Vec2) {

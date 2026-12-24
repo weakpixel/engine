@@ -70,8 +70,12 @@ type Config struct {
 	// Out and In are the default durations of covering and uncovering, in
 	// seconds. Zero means DefaultOut / DefaultIn; negative means none.
 	Out, In float32
+	// Slide is how long, in seconds, the view slides into the next room at
+	// a border with "borders": "slide". Zero means DefaultSlide; negative
+	// means none, so the view jumps there.
+	Slide float32
 	// KeepSimulating, when set, leaves StageSimulate running during
-	// transitions. By default the director holds it (game.Engine.Hold), so
+	// transitions and slides. By default the director holds it (game.Engine.Hold), so
 	// the hero cannot walk on while the screen is covered.
 	KeepSimulating bool
 	// NoExits keeps exits from firing (they still get their debug shapes)
@@ -243,9 +247,9 @@ func Seconds(out, in float32) Option {
 	return func(o *options) { o.out, o.in, o.timed = out, in, true }
 }
 
-// Busy reports whether a transition runs. Exits do not fire and GoTo does
-// nothing while it does.
-func (r *Rooms) Busy() bool { return r.run != nil }
+// Busy reports whether a transition runs or the view slides into the next
+// room. Exits do not fire and GoTo does nothing while it does.
+func (r *Rooms) Busy() bool { return r.run != nil || r.scroll.slide != nil }
 
 // Phase returns the phase of the running transition, or Idle.
 func (r *Rooms) Phase() Phase { return r.seq.phase }
@@ -279,7 +283,7 @@ func (r *Rooms) Start(world, room, spawn string) bool {
 // later (an unknown room or spawn) go to Config.OnError and leave the
 // travelers where they were.
 func (r *Rooms) GoTo(id, spawn string, opts ...Option) bool {
-	if r.run != nil {
+	if r.Busy() {
 		return false
 	}
 	o := options{out: r.cfg.Out, in: r.cfg.In}
@@ -349,6 +353,9 @@ func (r *Rooms) Run(ctx *system.Context) {
 		return
 	}
 	if r.run == nil {
+		if r.sliding() {
+			return
+		}
 		if !r.cfg.NoExits {
 			r.checkExits()
 		}

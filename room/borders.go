@@ -30,7 +30,9 @@ type layout struct {
 type place struct {
 	id   string
 	rect gfx.Rect
-	open bool
+	// open is whether the borders are not closed, and slide whether crossing
+	// them slides the view.
+	open, slide bool
 	// links are the places that connect to this one: both are open and
 	// share an edge of some length.
 	links []int
@@ -44,7 +46,11 @@ func newLayout(f *worldfile.File) *layout {
 		r := &f.Rooms[i]
 		pos := gfx.Vec2{X: float32(r.Position.X), Y: float32(r.Position.Y)}
 		size := gfx.Vec2{X: float32(r.Size.X), Y: float32(r.Size.Y)}
-		l.places[i] = place{id: r.ID, rect: gfx.Rect{Min: pos, Max: pos.Add(size)}, open: f.BordersOf(r) == worldfile.BordersOpen, group: -1}
+		borders := f.BordersOf(r)
+		l.places[i] = place{
+			id: r.ID, rect: gfx.Rect{Min: pos, Max: pos.Add(size)}, group: -1,
+			open: borders != worldfile.BordersClosed, slide: borders == worldfile.BordersSlide,
+		}
 	}
 	for i := range l.places {
 		for j := range i {
@@ -108,6 +114,10 @@ func (l *layout) connected(i, j int) bool {
 	return i >= 0 && j >= 0 && l.places[i].group == l.places[j].group
 }
 
+// slides reports whether the view slides between the rooms at i and j,
+// instead of running across their border.
+func (l *layout) slides(i, j int) bool { return l.places[i].slide || l.places[j].slide }
+
 // crossed returns the place a traveler at p has moved to from here: a
 // connected one that contains p, once p is crossDepth out of here. It
 // returns here while that is not so, also when p is in no room.
@@ -130,7 +140,7 @@ var sides = [...]side{{x: 1}, {x: -1}, {y: 1}, {y: -1}}
 
 // reach is the rectangle the view may show while a traveler is at p in the
 // room here: the room, extended on each side through the connected rooms
-// beside it at the traveler's height or column. It goes on until an edge is
+// beside it at the traveler's height or column, up to a border that slides. It goes on until an edge is
 // at least far away from p, so that no edge near the view moves when the
 // traveler comes into the next room.
 func (l *layout) reach(here int, p, far gfx.Vec2) gfx.Rect {
@@ -174,10 +184,13 @@ func beyond(r gfx.Rect, p, far gfx.Vec2, s side) bool {
 }
 
 // beside returns the place linked to at whose rectangle begins on its side s
-// and spans p on the other axis.
+// and spans p on the other axis, if the view runs across that border.
 func (l *layout) beside(at int, p gfx.Vec2, s side) (int, bool) {
 	a := l.places[at].rect
 	for _, j := range l.places[at].links {
+		if l.slides(at, j) {
+			continue
+		}
 		b := l.places[j].rect
 		spansX := b.Min.X <= p.X && p.X < b.Max.X
 		spansY := b.Min.Y <= p.Y && p.Y < b.Max.Y

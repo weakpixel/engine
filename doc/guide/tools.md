@@ -370,7 +370,7 @@ The room, room content, tileset and editor tools work the same way:
 | `duplicate_room` | `room`, `newId`, `x`, `y`. Appends a copy at that top-left corner; its content and objects keep their ids |
 | `set_room_name` | `room`, `name`; empty removes it |
 | `set_default_room` | `room` |
-| `set_borders` | `borders` (`open` or `closed`; empty removes it), and optional `room`; without it the world's default ([open borders](engine/rooms.md#open-borders)) |
+| `set_borders` | `borders` (`open`, `slide` or `closed`; empty removes it), and optional `room`; without it the world's default ([open borders](engine/rooms.md#open-borders)) |
 | `set_room_image` | `room`, `layer` (an image layer), `image` (a png asset key; empty removes the room's picture, so the layer's own shows) |
 | `clear_room_layer` | `room`, `layer`. Removes the room's cells or picture of a tile or image layer |
 | `add_tileset` | `id`, `source` (a `.tsj` or `.tsx` asset key) |

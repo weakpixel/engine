@@ -38,6 +38,10 @@ func (r *Rooms) Release() []*game.Room {
 		r.run, r.seq = nil, seq{}
 	}
 	r.releaseLate()
+	if r.scroll.slide != nil {
+		r.e.CameraRig().Snap() // ends the glide
+		r.endSlide()
+	}
 	r.clearReach()
 	rooms := r.Loaded()
 	for _, l := range r.scroll.loaded {

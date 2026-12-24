@@ -77,7 +77,12 @@ Decisions:
   Changes that do show are eased per edge and only inside the area near the hero, so a very tall room does not pull the camera up at once.
 - **Only the current room draws backdrops**, since each covers the screen, and they count their copies from the world's origin, so the same sky lines up.
 
-Not built: a slide transition that holds the game, a crossfade between skies, spreading the spawn of a room over several ticks, preloading during `Out`, saved room state (games save it in `OnUnload`), an editor gizmo beyond the debug shape.
+- **A slide is an open border whose camera waits.**
+  `"slide"` is a value of `borders`, not a transition of an exit, because nothing is covered, the rooms are the neighbors that are loaded anyway, and the hero is not placed.
+  The view limits stop at such a border, the crossing holds the game, and `camera.Rig.Glide` moves the camera to its place in the new room.
+  The glide is part of the camera, not of the director, so it ends exactly where the follow mode, the limits and the zoom of the new room put the view.
+
+Not built: a crossfade between skies, preloading during `Out`, saved room state (games save it in `OnUnload`), an editor gizmo beyond the debug shape.
 
 ## Scenes
 

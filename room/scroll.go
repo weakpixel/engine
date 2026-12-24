@@ -12,7 +12,7 @@ import (
 
 // This file moves the game through rooms with open borders, without a
 // transition: it finds the room the travelers are in and lets the camera
-// see into the rooms beside it.
+// see into the rooms beside it, or slide there (slide.go).
 
 // reachTime is the time constant, in seconds, with which the view's limits
 // follow a change (a higher or lower room next door), when the rig has no
@@ -46,6 +46,11 @@ func (r *Rooms) scrollRooms() {
 			id := lay.places[to].id
 			if next := r.neighbor(r.world, id); next != nil && next.Spawned() {
 				r.cross(next)
+				if lay.slides(here, to) && r.run == nil {
+					r.releaseLate()
+					r.startSlide()
+					return
+				}
 				here = to
 			} else if !r.scroll.failed[id] {
 				if next != nil {

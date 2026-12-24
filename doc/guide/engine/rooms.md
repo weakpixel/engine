@@ -125,6 +125,14 @@ Rooms load fresh after an unload. Save a room's state in `OnUnload` and bring it
 
 **Camera.** The camera keeps its place at a border. It gets the new room's [camera settings](worlds.md#camera), and its limits (`Rig.Reach`) extend through the open rooms beside the hero, at the hero's height or column, so the view runs across borders. Where the limits change, next to a higher or a shorter room, they move there within a moment, or as slowly as the `blend` of the settings says. A zoom mode such as `fit` fits the current room: give rooms of different sizes a `blend`, or use `fixed`. A room with the camera mode `static` shows itself alone. If `OnEnter` sets `CameraRig().Bounds`, those bounds hold and the view does not reach further.
 
+**Screen by screen.** With `"borders": "slide"` the view stays inside the room the hero is in. When the hero crosses the edge, the game holds, the view slides over to the next room, and the game goes on. Everything else is as with `"open"`: loading ahead, the hooks and events, the two components of the hero. The value goes on the world or on one room, and both kinds mix: a crossing slides when either room is `slide`, and a `closed` room still connects to none.
+
+- The slide takes half a second; `Config.Slide` changes that, and a negative value makes the view jump.
+- Leave and enter happen when the slide starts. Behaviors get `RoomLeave` and `RoomEnter` when the game goes on.
+- `rooms.Busy()` is true during the slide: no exit fires and `GoTo` returns false.
+- Rooms as large as the screen, or larger, look best. Beside a smaller room the screen has space left, and shows what is there.
+- The hero is not moved: it stands 4 units inside the new room. Keep walls away from the inner side of an open edge.
+
 **Backgrounds.** Layers that repeat or have a parallax fill the whole screen, so only those of the current room draw. They are lined up with the world, so the same sky in two rooms goes on without a seam. Different ones switch at the border.
 
 **Together with transitions.** Exits and `GoTo` work as before. A target that is loaded already is used as it is, not loaded again; `GoTo` of the current room still loads it fresh. After placing the travelers, the transition waits for the connected rooms that the view shows. Rooms that connect to the new one stay loaded by the rules above, the others unload before `OnEnter`.
@@ -273,7 +281,8 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | `OnError` | `log.Print` | Receives what goes wrong in a transition, in the loading of rooms and in the setup of open borders |
 | `Default` | `"fade"` | The transition of exits and `GoTo` calls that name none |
 | `Out`, `In` | 0.25 s | Cover and uncover times; negative means none |
-| `KeepSimulating` | false | Leaves `StageSimulate` running during transitions |
+| `Slide` | 0.5 s | How long the view slides at a border with `"slide"`; negative means none |
+| `KeepSimulating` | false | Leaves `StageSimulate` running during transitions and slides |
 | `Scene` | nil | A `game.Scene`, not pushed yet, that gets the director instead of the root and loads the rooms ([scenes](engine.md#scenes)): popping or replacing it unloads the current room. Its rooms load once it is pushed |
 | `NoExits` | false | Exits never fire (they keep their debug shapes) and every border is closed; `GoTo` still works. In an editor build it keeps Play inside the open room |
 
@@ -284,7 +293,7 @@ Scripts call the director through the `room` namespace: `room.GoTo`, `room.GoToW
 
 ## Not covered
 
-- A slide transition, where the game holds while the camera moves to the next screen, and a crossfade between the backgrounds of two open rooms.
+- A crossfade between the backgrounds of two connected rooms.
 - Loading the next room's assets while the screen covers.
 - Open borders between worlds, or on single sides of a room.
 - Saving room state (picked-up items) between visits: rooms load fresh. `OnUnload` is the place to save it yourself.

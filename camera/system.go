@@ -27,7 +27,8 @@ import (
 // Rig.Reach or Rig.Bounds. It then adds the Rig's shake (see [Shake]); the shake also
 // rotates Camera.Rotation by its change since the last tick. Without a
 // target it moves Camera.Pos only by the change of the shake offset, so a
-// camera the game moves itself shakes too and ends where it started.
+// camera the game moves itself shakes too and ends where it started. During a
+// [Rig.Glide] the camera is on its way from where it was to that place.
 //
 // It needs the resources *render.Camera and *extract.Screen; Init creates a
 // zero *Rig resource if there is none. Run does not allocate. It panics with
@@ -63,7 +64,17 @@ func (s *System) Run(ctx *system.Context) {
 	r.Mode.Check()
 	r.Axes.Check()
 	r.Zoom.Check()
+	r.glide.begin(s.cam)
+	prev := s.cam.Prev
 	s.stepView(dt)
+	moved := s.follow(dt)
+	r.glide.step(s.cam, prev, moved, r.state.view.zoomSet, dt)
+}
+
+// follow moves the camera one tick of dt seconds after the target and
+// reports whether the rig places it: false without a target.
+func (s *System) follow(dt float32) bool {
+	r := s.rig
 	off, angle := r.shake.step(r.Shake, dt)
 	// The rotation is the game's: only the change of the shake angle is
 	// applied, with or without a target.
@@ -76,7 +87,7 @@ func (s *System) Run(ctx *system.Context) {
 		// The game owns Pos: take back last tick's offset, add this one.
 		s.cam.Pos = s.cam.Pos.Add(off.Sub(r.shake.offset))
 		r.shake.offset, r.shake.angle = off, angle
-		return
+		return false
 	}
 	r.shake.offset, r.shake.angle = off, angle
 
@@ -98,7 +109,7 @@ func (s *System) Run(ctx *system.Context) {
 		r.reset(goal)
 		s.cam.Pos = s.place(goal, off)
 		s.cam.Jump()
-		return
+		return true
 	}
 
 	var vel gfx.Vec2
@@ -106,6 +117,7 @@ func (s *System) Run(ctx *system.Context) {
 		vel = velocity(tr.PrevPose().Pos, tr.Pos, dt)
 	}
 	s.cam.Pos = s.place(r.step(goal, vel, dt), off)
+	return true
 }
 
 // stepView brings the eased limits (Reach or Bounds) and the zoom the policy asks for to this

@@ -179,6 +179,8 @@ A snap moves the camera straight to the goal. It clears the camera's previous vi
 - on the first tick with a target after a tick without one, for example the first tick of the game, or a room reload that spawns the target again.
 - when the goal is further than `TeleportDistance` from the follow position.
 
+**Gliding.** `Rig.Glide(d)` is a snap that takes its time: the camera moves within `d` from where it is to where the rig puts it, position and zoom, slowly at both ends and in every mode. Change the bounds or the settings first, then call it. `Rig.Gliding()` reports whether one runs, and `Snap()` ends it. The [room director](rooms.md#open-borders) slides from room to room with it.
+
 ## Shake
 
 The Rig has a built-in, trauma-based screen shake. Call `AddTrauma` from any system when something hits:

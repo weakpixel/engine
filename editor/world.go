@@ -50,9 +50,10 @@ type Room struct {
 	// Position is the room's top-left corner and Size its extent, in world
 	// pixels.
 	Position, Size gfx.Vec2
-	// Open is whether the room's borders are open, by its own setting or the
-	// world's (worldfile.File.BordersOf).
-	Open bool
+	// Open is whether the hero walks across the room's borders, by its own
+	// setting or the world's (worldfile.File.BordersOf), and Slides whether
+	// the view slides when it does.
+	Open, Slides bool
 }
 
 // Rect returns the room's rectangle in world pixels.
@@ -352,7 +353,7 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	w.created = w.created[:0]
 	w.rooms = w.rooms[:0]
 	for _, ref := range f.Rooms {
-		w.rooms = append(w.rooms, Room{ID: ref.ID, Name: ref.Name, Position: vec(ref.Position), Size: vec(ref.Size), Open: f.BordersOf(&ref) == worldfile.BordersOpen})
+		w.rooms = append(w.rooms, Room{ID: ref.ID, Name: ref.Name, Position: vec(ref.Position), Size: vec(ref.Size), Open: f.BordersOf(&ref) != worldfile.BordersClosed, Slides: f.BordersOf(&ref) == worldfile.BordersSlide})
 	}
 	if !slices.ContainsFunc(w.rooms, func(r Room) bool { return r.ID == w.selectedRoom }) {
 		w.selectedRoom = ""
