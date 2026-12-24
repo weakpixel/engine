@@ -23,6 +23,8 @@ type mapSpec struct {
 	// Placeholder tiles are scaled from to fill one cell. Zero (a spec that
 	// has no stores) draws it at its own size.
 	placeholderSize gfx.Vec2
+	// digest is the source document's, see [Map.WorldDigest].
+	digest uint64
 }
 
 // specTileset is one tileset of a [mapSpec].
@@ -47,6 +49,7 @@ func buildMap(spec mapSpec) (Map, error) {
 		TileW: spec.tileW, TileH: spec.tileH,
 		Layers: spec.layers,
 		bounds: spec.bounds,
+		digest: spec.digest,
 	}
 	if err := m.buildTiles(spec.tilesets, spec.placeholderSize); err != nil {
 		return Map{}, err

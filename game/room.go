@@ -48,6 +48,10 @@ type Room struct {
 
 	// doc is a document waiting for its prefabs, nil once it spawned.
 	doc *pendingDoc
+
+	// replaces is the spawned room that shows until this one settles
+	// ([Engine.ReplaceRoomData]), nil for none.
+	replaces *Room
 }
 
 // pendingDoc is a document whose prefabs are still loading.
@@ -360,7 +364,9 @@ func (e *Engine) spawnPendingRooms() {
 	for _, r := range e.pending {
 		switch e.spawnRoom(r) {
 		case asset.Ready, asset.Failed:
-			// Settled: spawned, or failed with Err set.
+			// Settled: spawned, or failed with Err set. The replaced room
+			// has spawned, so unloading it leaves e.pending alone.
+			e.unloadReplaced(r)
 		default:
 			keep = append(keep, r)
 		}
@@ -386,6 +392,7 @@ func (e *Engine) UnloadRoom(r *Room) {
 		return
 	}
 	e.forgetRoom(r)
+	e.unloadReplaced(r)
 	for _, o := range r.objects {
 		if e.world.IsAlive(o.Entity) {
 			e.world.DeleteEntity(o.Entity)
@@ -412,6 +419,13 @@ func (e *Engine) UnloadRoom(r *Room) {
 	}
 	r.scope, r.name, r.objects, r.doc, r.spawned = nil, "", nil, nil, false
 	r.tiles, r.bounds = RoomMap{}, gfx.Rect{}
+}
+
+// unloadReplaced unloads the room that r takes the place of, if any.
+func (e *Engine) unloadReplaced(r *Room) {
+	old := r.replaces
+	r.replaces = nil
+	e.UnloadRoom(old)
 }
 
 // without removes r from the list.

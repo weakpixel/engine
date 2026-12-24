@@ -30,7 +30,13 @@ type Map struct {
 	overhang float32
 	// bounds is the map's rectangle in map pixels, see [Map.Bounds].
 	bounds gfx.Rect
+	// digest is that of the world text the map was built from.
+	digest uint64
 }
+
+// WorldDigest is the [worldfile.File.Digest] of the world text the map was
+// built from: a map whose world changed has another one once it reloaded.
+func (m *Map) WorldDigest() uint64 { return m.digest }
 
 // MapTileset is a tileset of a [Map].
 type MapTileset struct {

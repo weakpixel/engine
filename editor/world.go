@@ -91,9 +91,9 @@ type worldView struct {
 	// maps are the spawned room maps by room id: every room, in the
 	// overview and in the room view (where the neighbors draw dimmed).
 	maps map[string]*roomMap
-	// layerSig is the layer list of the text the maps were last synced with
-	// (ids, order, ySort, effects): a change spawns every map again, since
-	// a map keeps the bands and effects it was spawned with.
+	// layerSig is the layerSignature of the text the maps were last synced
+	// with: a change spawns every map again, since a map keeps the bands and
+	// effects it was spawned with.
 	layerSig string
 	// content is the open room's content of the world's tile and image
 	// layers, and tilesets the world's tileset ids, for tile painting
@@ -507,11 +507,11 @@ func sameTable(a, b worldmap.LayerTable) bool {
 // whose shape (anything but its tiles) changed is spawned again, and one
 // whose tiles changed reloads in place through SetWorldData.
 func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
-	sig, err := json.Marshal(f.Layers)
+	sig, err := layerSignature(f.Layers)
 	if err != nil {
 		return fmt.Errorf("editor: layers: %w", err)
 	}
-	layersChanged := string(sig) != w.layerSig
+	layersChanged := sig != w.layerSig
 	want := map[string]bool{}
 	for _, ref := range f.Rooms {
 		want[ref.ID] = true
@@ -531,11 +531,15 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 			s.moveMap(m, pos)
 			continue
 		}
+		// The old map shows until the new one takes its place: unloading it
+		// here would leave the room blank for a frame or more.
+		var old *game.Room
 		if m != nil {
-			s.e.UnloadRoom(m.room)
+			old = m.room
 		}
-		l, err := s.e.LoadRoomData(w.key, ref.ID, text, tilemap.SpawnOptions{NoObjects: true, Chunked: true})
+		l, err := s.e.ReplaceRoomData(old, w.key, ref.ID, text, tilemap.SpawnOptions{NoObjects: true, Chunked: true})
 		if err != nil {
+			s.e.UnloadRoom(old)
 			delete(w.maps, ref.ID)
 			return err
 		}
@@ -547,14 +551,25 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 			delete(w.maps, id)
 		}
 	}
-	w.layerSig = string(sig)
+	w.layerSig = sig
 	return nil
 }
 
-// roomShape is the room's JSON without its objects, position, size, name
-// and its layers' tiles: what the spawned map entities depend on (the
-// rectangles of its cells and its pictures), compacted. The world's layer
-// settings are in syncMaps' layer signature.
+// layerSignature is the world's layers as text, without what no spawned map
+// depends on: their names and custom properties.
+func layerSignature(layers []worldfile.Layer) (string, error) {
+	layers = slices.Clone(layers)
+	for i := range layers {
+		layers[i].Name, layers[i].Props = "", nil
+	}
+	b, err := json.Marshal(layers)
+	return string(b), err
+}
+
+// roomShape is the room's JSON without its objects, position, size, name,
+// custom properties and its layers' tiles: what the spawned map entities
+// depend on (the rectangles of its cells and its pictures), compacted. The
+// world's layer settings are in syncMaps' layer signature.
 func roomShape(raw []byte) (string, error) {
 	var room map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &room); err != nil {
@@ -564,6 +579,7 @@ func roomShape(raw []byte) (string, error) {
 	delete(room, "position") // a moved room's map moves (syncMaps)
 	delete(room, "size")     // the spawned layers do not depend on it
 	delete(room, "name")
+	delete(room, "props")
 	var layers map[string]map[string]json.RawMessage
 	if ml, ok := room["layers"]; ok {
 		if err := json.Unmarshal(ml, &layers); err != nil {
