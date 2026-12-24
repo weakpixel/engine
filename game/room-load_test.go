@@ -525,3 +525,20 @@ func TestLoadRoomMissingTileset(t *testing.T) {
 		}
 	}
 }
+
+// A room whose world still loads has no assets yet and must not read as
+// done: package room takes a room that is done but not spawned as failed.
+func TestLoadRoomNotDoneBeforeWorld(t *testing.T) {
+	e := newRoomEngine(t, roomFiles(t, roomWorld("[]")), nil)
+	r, err := e.LoadRoom("w.world.json", "start", tilemap.SpawnOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Done() {
+		t.Error("done before the world was read")
+	}
+	tickUntil(t, e, r.Spawned, func() {})
+	if !r.Done() {
+		t.Error("not done after it spawned")
+	}
+}

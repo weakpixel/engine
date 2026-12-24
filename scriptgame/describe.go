@@ -22,7 +22,8 @@ import (
 type describer struct {
 	g *Game
 	// physics, collision, rooms and speech are set once the call was made,
-	// for the "twice" and "both" errors.
+	// for the "twice" and "both" errors; without the call, finish adds the
+	// rooms with their defaults.
 	physics, collision, rooms, speech bool
 	// camera and final are set once CameraRig and FinalPass were called.
 	camera, final bool

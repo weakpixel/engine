@@ -58,6 +58,13 @@ type worldRoom struct {
 	prefabs []prefab.Handle
 	// collision is the room's collision grids in the Space (nil for none).
 	collision *worldmap.RoomCollision
+	// records are the spawned records of the room, by the entity of their
+	// root, for [Room.TakeObjects].
+	records map[ecs.Entity]spawnedRecord
+	// decoder reads the objects of doc ahead of the spawn, nil before the
+	// room's prefabs are Ready and after the spawn (see
+	// Engine.decodeObjects).
+	decoder *god.Decoder
 	// data is set for a room of LoadRoomData: it is decoded from the
 	// world text of SetWorldData, not from the World asset, and spawns
 	// only once its map was built from that text.
@@ -217,6 +224,11 @@ func (e *Engine) spawnRoom(rm *Room) asset.State {
 			return e.failWorldRoom(rm, err)
 		}
 		r.id, r.room, r.file, r.doc, r.table = room.ID, room, file, room.Document(), table
+		if !r.data {
+			// The room is of this version of the world, so currentRoom need
+			// not decode it again.
+			r.latest = newRoomVersion(e.Stores().Worlds().Version(r.ref.world), room, file)
+		}
 		rm.path, rm.name = r.ref.key+"#"+room.ID, room.Name
 		r.tiles = tilemap.LoadMap(rm.scope, rm.path)
 		if rm.opts.NoObjects {
@@ -256,13 +268,18 @@ func (e *Engine) spawnRoom(rm *Room) asset.State {
 		}
 		r.room, r.file, r.table = room, file, table
 		if !rm.opts.NoObjects {
-			r.doc = room.Document()
+			r.doc, r.decoder = room.Document(), nil
 		}
 	}
 	if st, err := e.prefabState(r.prefabs); err != nil {
 		return e.failWorldRoom(rm, err)
 	} else if st != asset.Ready {
 		return st
+	}
+	if done, err := e.decodeObjects(rm); err != nil {
+		return e.failWorldRoom(rm, err)
+	} else if !done {
+		return asset.Waiting
 	}
 	if err := e.spawnRoomNow(rm); err != nil {
 		return e.failWorldRoom(rm, err)
@@ -307,12 +324,17 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 		return err // the map is Ready, so this does not happen
 	}
 
+	var records []spawnedRecord
 	var objs []god.Object
-	if r.doc != nil {
-		objs, err = e.spawnObjects(rm.scope, r.doc)
+	if r.decoder != nil {
+		var out map[int]bool
+		var existing map[string]ecs.Entity
+		records, out, existing = e.recordsToSpawn(rm)
+		objs, err = e.spawnDecoded(rm.scope, r.decoder, func(i int) bool { return out[i] }, existing)
+		r.decoder = nil
 	}
 	if err == nil {
-		err = e.placeRoomObjects(r, table, objs, pos)
+		err = e.placeRoomObjects(r, table, records, objs, pos)
 	}
 	if err != nil {
 		col.Remove()
@@ -336,7 +358,9 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 	rm.objects = objs
 	e.ownObjects(rm, objs)
 	rm.spawned = true
-	e.enterRoomCamera(rm)
+	if !rm.opts.KeepCamera {
+		e.enterRoomCamera(rm)
+	}
 	return nil
 }
 
@@ -366,17 +390,20 @@ func (e *Engine) decodeRoom(r *worldRoom, w *worldmap.World) (*worldfile.Room, *
 
 // placeRoomObjects resolves the draw layers of the room's objects and moves
 // the roots by the room's position. objs are in document order with the
-// parts of each prefab instance right after its root, so record i of the
-// room is the i-th object without a Part. All problems are collected.
-func (e *Engine) placeRoomObjects(r *worldRoom, table worldmap.LayerTable, objs []god.Object, pos gfx.Vec2) error {
+// parts of each prefab instance right after its root, so records[i] is the
+// record of the i-th object without a Part. It notes which record each root
+// came from. All problems are collected.
+func (e *Engine) placeRoomObjects(r *worldRoom, table worldmap.LayerTable, records []spawnedRecord, objs []god.Object, pos gfx.Vec2) error {
 	var errs []error
+	r.records = make(map[ecs.Entity]spawnedRecord, len(records))
 	rec := -1
 	for _, o := range objs {
 		if o.Part == "" {
 			rec++
+			r.records[o.Entity] = records[rec]
 		}
-		src := &r.room.Objects[rec]
-		path := fmt.Sprintf("rooms[%s].objects[%s]", r.id, objectName(src, rec))
+		src := records[rec].object
+		path := fmt.Sprintf("rooms[%s].objects[%s]", r.id, objectName(src, records[rec].index))
 		if o.Part != "" {
 			path += ".children[" + o.Part + "]"
 		}

@@ -29,16 +29,24 @@ Decisions:
   Placing sets both, so a spawn inside an exit does not fire it.
 - **Load once covered.**
   The target room loads when `Out` ends, not during it: it spawns at its world position and would show through a half-covered old room.
-  The swap (detach travelers with `Room.SetObjects`, unload, `OnEnter`) happens as soon as the room is ready.
+  The swap (take the travelers out with `Room.TakeObjects`, unload, `OnEnter`) happens as soon as the room is ready.
 - **A traveler leaves with what hangs on it.**
   An object of the old room stays alive when its `Parent` chain reaches a traveler, so the parts of a hero's prefab come along.
   Its assets come along too: before the unload, the director walks the components of those entities, loads every handle whose kind the component schema names (`x-asset`, through `assetkind`) into a fresh director scope, and releases the previous one.
   Loading a loaded key only adds an owner, so this costs nothing at run time and needs no list of handle types.
+- **A room does not spawn a living traveler again.**
+  `Room.TakeObjects` notes the record of each object that leaves, with the traveler as its owner, and a later load leaves those records out while the owner lives.
+  Filtering before the spawn means that no system ever sees a second hero, which deleting it afterwards could not promise.
+  References to a left-out object go through `god.DeserializeWith` to the entity that is alive.
+- **Rooms side by side do not share names.**
+  Several rooms can be loaded at once, so a spawn point is looked up among the target room's objects and not in the whole World.
 - **Bounds before `OnEnter`.**
   The engine sets the camera bounds when the new room spawns, and `OnEnter` runs after that, so bounds a game sets win.
-- **Leaving is a callback, entering also an event.**
-  `OnLeave` must run before the unload, while the old room can still be read, so it cannot be an event that readers see later in the tick.
-  `Entered` is sent as an event after `OnEnter`, so music, the HUD and saving each listen on their own.
+- **Four moments, two of them events.**
+  Load, leave, enter and unload are the same for a transition and for open borders, only spread out in time.
+  `OnLoad` and `OnUnload` are callbacks alone, because state has to be read before the unload and written before the first tick.
+  `Left` and `Entered` are sent as events after their callbacks, so music, the HUD and saving each listen on their own.
+  A held stage misses events, so the director also keeps the last ones with a count, which the behaviors read.
 - **Hold only simulate, in every scene.**
   `Engine.Hold` skips `StageSimulate` alone, so tweens, the follow camera and input keep running and transitions can animate with them.
   It holds every scene, a menu pushed during a fade included; no game needs a menu that simulates during a fade, and a per-scene hold would be one more case in the stage runner.
@@ -46,7 +54,30 @@ Decisions:
 - **Shader transitions borrow a post pass** that the director appends at `Begin` and removes at `End`, and find again by shader handle if game code changed the chain.
 - **The timing is a separate state machine** (`seq`, one event per tick), tested without an engine.
 
-Not built: slide transitions with both rooms visible, preloading during `Out`, saved room state (games save it in `OnLeave`), an editor gizmo beyond the debug shape.
+Open borders ([guide](../guide/engine/rooms.md#open-borders)) have the same director move the hero without a transition.
+Decisions:
+
+- **A setting of the world file, not of the game.**
+  Which rooms connect is level design, so `borders` sits on the world with a room override, like the camera block, and the editor can show it.
+- **The layout is a pure function of the world document.**
+  It holds the rectangles, the links and the groups that links join, is made once per world version, and is tested without an engine.
+- **Load by distance to the view, not to the hero.**
+  What must never show is a room that is not there, and the view decides that, zoom included.
+  One room loads at a time, and the engine reads its objects a little in every tick (`tilemap.SpawnOptions.Gradual`, `Config.CommitBudget`), because reading their JSON is nearly all of what a spawn costs.
+  The entities still appear in one tick, so no system ever sees half a room; `god.Decoder` holds the read components until then, and resolves entity references only at the spawn.
+  A room the hero reaches early, and one behind a transition, is read at once (`Room.Hurry`).
+  In Chromium the slowest tick went from 11 to 2.6 ms for 32x32 cells with 20 objects, and from 42 to 5 ms with 100.
+- **A late room holds the game** instead of letting the hero fall through a floor that is not there yet.
+- **Neighbors run.**
+  A pause per room would need every system to know rooms; a script or system that cares compares two rooms.
+- **An object keeps its own room loaded while it is near the view.**
+  Moving a chasing enemy to another room would need a second owner for its record and assets, as a traveler has.
+- **The view's limits are a rectangle of their own**, `Rig.Reach`, so the zoom modes and the static mode keep the room's `Bounds`.
+  It goes two views past the hero, so an edge near the view does not move at the moment the current room changes.
+  Changes that do show are eased per edge and only inside the area near the hero, so a very tall room does not pull the camera up at once.
+- **Only the current room draws backdrops**, since each covers the screen, and they count their copies from the world's origin, so the same sky lines up.
+
+Not built: a slide transition that holds the game, a crossfade between skies, spreading the spawn of a room over several ticks, preloading during `Out`, saved room state (games save it in `OnUnload`), an editor gizmo beyond the debug shape.
 
 ## Scenes
 

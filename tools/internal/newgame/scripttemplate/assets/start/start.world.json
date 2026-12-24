@@ -21,7 +21,9 @@
               "ID": "global/sprites/player.png",
               "Layer": 1,
               "Origin": { "X": 0.5, "Y": 0.5 }
-            }
+            },
+            "RoomTraveler": {},
+            "CameraTarget": {}
           }
         }
       ]

@@ -1,19 +1,17 @@
 package scriptgame
 
 import (
-	"log"
-
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/room"
 	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/tilemap"
 )
 
 // Setup installs the script runtime on e with cfg, then adds what the
 // description names, in the order of the calls: the engine systems
 // (physics, collision, rooms, speech), the script systems and behaviors of
-// the root, and the scenes with their systems. A scene is pushed by a
+// the root, and the scenes with their systems. The room director is always
+// installed, after the rest when main does not call engine.Rooms. A scene is pushed by a
 // script (scene.Push) or by Go code. It returns the runtime.
 //
 // Call it once, before e's first Update, after the game's own packages are
@@ -49,20 +47,13 @@ func (g *Game) Start(e *game.Engine) {
 	e.AddRunner(game.StageSimulate, "room loader", roomLoader{g.first})
 }
 
-// roomLoader opens the game with a room of a world: through the room
-// director when engine.Rooms installed one (so exits name rooms of the
-// world), else with game.Engine.LoadRoom.
+// roomLoader opens the game with a room of a world, through the room
+// director that Setup installed.
 type roomLoader struct{ first firstRoom }
 
 // Init starts loading the room.
 func (l roomLoader) Init(ctx *game.Context) {
-	if r := ecs.GetResourceOrNil[room.Rooms](ctx.World); r != nil {
-		r.Start(l.first.key, l.first.room, l.first.spawn)
-		return
-	}
-	if _, err := ctx.Engine.LoadRoom(l.first.key, l.first.room, tilemap.SpawnOptions{}); err != nil {
-		log.Printf("scriptgame: first room %s#%s: %v", l.first.key, l.first.room, err)
-	}
+	ecs.GetResource[room.Rooms](ctx.World).Start(l.first.key, l.first.room, l.first.spawn)
 }
 
 // Run does nothing: the engine spawns the room.

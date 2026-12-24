@@ -157,6 +157,30 @@ func TestDeserializeRefs(t *testing.T) {
 	}
 }
 
+// TestDeserializeWith: ids the document does not have resolve to existing
+// entities; an object of the document wins over one with its id.
+func TestDeserializeWith(t *testing.T) {
+	registerRefSchema(t)
+	w := ecs.NewWorld()
+	hero, other := w.NewEntity(), w.NewEntity()
+	doc := `{"objects":[
+		{"id":"a","components":{"t.Name":{"Name":"x"},"t.Follow":{"Target":"hero","Speed":1}}},
+		{"id":"b","components":{"t.Name":{"Name":"y"},"t.Follow":{"Target":"a","Speed":1}}}]}`
+	objs, err := DeserializeWith(w, strings.NewReader(doc), map[string]ecs.Entity{"hero": hero, "a": other})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(objs) != 2 {
+		t.Fatalf("%d objects, want the document's 2", len(objs))
+	}
+	if got := ecs.GetComp[testFollow](w, objs[0].Entity).Target; got != hero {
+		t.Errorf("a follows %v, want the existing %v", got, hero)
+	}
+	if got := ecs.GetComp[testFollow](w, objs[1].Entity).Target; got != objs[0].Entity {
+		t.Errorf("b follows %v, want the document's a %v", got, objs[0].Entity)
+	}
+}
+
 func TestDeserializeRefErrors(t *testing.T) {
 	registerRefSchema(t)
 	unit := func(id, target string) string {

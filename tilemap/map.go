@@ -105,3 +105,10 @@ type Layer struct {
 	// in drawIndex.
 	DataOnly bool
 }
+
+// Backdrop reports whether the layer draws outside its map: an image that
+// repeats, or a layer that scrolls at another speed than the map. See
+// [TileLayer.NoBackdrop].
+func (l *Layer) Backdrop() bool {
+	return l.RepeatX || l.RepeatY || l.Parallax != (gfx.Vec2{X: 1, Y: 1})
+}

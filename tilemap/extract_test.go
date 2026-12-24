@@ -3,6 +3,7 @@ package tilemap
 import (
 	"image"
 	"math"
+	"slices"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -311,6 +312,74 @@ func TestExtractTintAndImageLayer(t *testing.T) {
 	e.run(0)
 	if e.items()[0].Color != gfx.RGBA(255, 0, 0, 255) {
 		t.Error("TileLayer.Tint not used")
+	}
+}
+
+// skyWorld is a world of two rooms side by side, a at the origin and b 30
+// further right, with a sky that repeats along X at half speed (the picture
+// is 20 wide) and a picture that does neither.
+func skyWorld() map[string]string {
+	return map[string]string{mWorld: `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},"layers":[
+		{"id":"sky","kind":"image","image":"bg.png","repeatX":true,"parallax":{"x":0.5,"y":1}},
+		{"id":"house","kind":"image","image":"bg.png"}],"tilesets":[],"rooms":[
+		{"id":"a","position":{"x":0,"y":0},"size":{"x":30,"y":30},"objects":[]},
+		{"id":"b","position":{"x":30,"y":0},"size":{"x":30,"y":30},"objects":[]}]}`}
+}
+
+func TestExtractNoBackdrop(t *testing.T) {
+	e := newXEnv(t, skyWorld())
+	es := e.spawn(mWorld+"#a", SpawnOptions{})
+	e.look(gfx.Vec2{X: 8, Y: 8})
+	count := func(layer int16) (n int) {
+		e.run(0)
+		for _, it := range e.items() {
+			if it.Layer == layer {
+				n++
+			}
+		}
+		return n
+	}
+	if count(0) == 0 || count(1) == 0 {
+		t.Fatal("want both layers drawn by default")
+	}
+	for _, en := range es {
+		ecs.GetComp[TileLayer](e.w, en).NoBackdrop = true
+	}
+	if n := count(0); n != 0 {
+		t.Errorf("sky drew %d times with NoBackdrop", n)
+	}
+	if count(1) == 0 {
+		t.Error("NoBackdrop hid a layer that is no backdrop")
+	}
+}
+
+// TestExtractWorldAnchor: with WorldAnchor the sky's pattern is the same
+// whichever of the two rooms draws it; without, it starts at each room.
+func TestExtractWorldAnchor(t *testing.T) {
+	sky := func(room string, pos gfx.Vec2, anchor bool) (at []gfx.Vec2) {
+		e := newXEnv(t, skyWorld())
+		en := e.spawn(mWorld+"#"+room, SpawnOptions{Pos: pos})[0]
+		ecs.GetComp[TileLayer](e.w, en).WorldAnchor = anchor
+		e.look(gfx.Vec2{X: 30, Y: 8})
+		e.run(0)
+		for _, it := range e.items() {
+			if it.Layer == 0 {
+				at = append(at, it.Pos)
+			}
+		}
+		return at
+	}
+	b := gfx.Vec2{X: 30}
+	if got, want := sky("b", b, true), sky("a", gfx.Vec2{}, true); len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("anchored to the world: b draws %v, a draws %v", got, want)
+	}
+	if slices.Equal(sky("b", b, false), sky("a", gfx.Vec2{}, false)) {
+		t.Error("without WorldAnchor the two rooms should differ, or this test shows nothing")
+	}
+	// The axis that does not repeat stays at the room's corner.
+	low := sky("a", gfx.Vec2{Y: 4}, true)
+	if len(low) == 0 || low[0].Y != sky("a", gfx.Vec2{}, true)[0].Y+4 {
+		t.Errorf("anchored sky of a lower room at %v", low)
 	}
 }
 

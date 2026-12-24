@@ -50,6 +50,9 @@ type Room struct {
 	// Position is the room's top-left corner and Size its extent, in world
 	// pixels.
 	Position, Size gfx.Vec2
+	// Open is whether the room's borders are open, by its own setting or the
+	// world's (worldfile.File.BordersOf).
+	Open bool
 }
 
 // Rect returns the room's rectangle in world pixels.
@@ -341,7 +344,7 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	w.created = w.created[:0]
 	w.rooms = w.rooms[:0]
 	for _, ref := range f.Rooms {
-		w.rooms = append(w.rooms, Room{ID: ref.ID, Name: ref.Name, Position: vec(ref.Position), Size: vec(ref.Size)})
+		w.rooms = append(w.rooms, Room{ID: ref.ID, Name: ref.Name, Position: vec(ref.Position), Size: vec(ref.Size), Open: f.BordersOf(&ref) == worldfile.BordersOpen})
 	}
 	if !slices.ContainsFunc(w.rooms, func(r Room) bool { return r.ID == w.selectedRoom }) {
 		w.selectedRoom = ""
@@ -567,7 +570,7 @@ func layerSignature(layers []worldfile.Layer) (string, error) {
 }
 
 // roomShape is the room's JSON without its objects, position, size, name,
-// custom properties and its layers' tiles: what the spawned map entities
+// custom properties, borders and its layers' tiles: what the spawned map entities
 // depend on (the rectangles of its cells and its pictures), compacted. The
 // world's layer settings are in syncMaps' layer signature.
 func roomShape(raw []byte) (string, error) {
@@ -580,6 +583,7 @@ func roomShape(raw []byte) (string, error) {
 	delete(room, "size")     // the spawned layers do not depend on it
 	delete(room, "name")
 	delete(room, "props")
+	delete(room, "borders")
 	var layers map[string]map[string]json.RawMessage
 	if ml, ok := room["layers"]; ok {
 		if err := json.Unmarshal(ml, &layers); err != nil {
@@ -819,6 +823,7 @@ func (s *Session) drawRooms(screen ebiten.FinalScreen) {
 		}
 		s.strokeRect(screen, s.windowRect(r.Rect()), c)
 	}
+	s.drawOpenBorders(screen)
 	s.drawNewRooms(screen)
 }
 

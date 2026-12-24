@@ -253,6 +253,13 @@ func TestWorldRoomTools(t *testing.T) {
 	if r, ok := decode().RoomRef("loft"); !ok || r.Position.X != 16 || r.Name != "Attic" {
 		t.Errorf("duplicate: %+v", r)
 	}
+	call("set_borders", `{`+path+`,"borders":"open"}`)
+	call("set_borders", `{`+path+`,"room":"loft","borders":"closed"}`)
+	if f := decode(); f.Borders != "open" {
+		t.Errorf("world borders %q", f.Borders)
+	} else if r, _ := f.RoomRef("loft"); r.Borders != "closed" {
+		t.Errorf("room borders %q", r.Borders)
+	}
 	call("set_default_room", `{`+path+`,"room":"loft"}`)
 	call("rename_room", `{`+path+`,"room":"loft","newId":"roof"}`)
 	if f := decode(); f.DefaultRoom != "roof" {

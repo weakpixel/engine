@@ -81,6 +81,26 @@ func TestMoveAndSlideNoTileSeamSnag(t *testing.T) {
 	}
 }
 
+// TestMoveAndSlideGridSeam walks over the seam between two grids, as from
+// one room into the next.
+func TestMoveAndSlideGridSeam(t *testing.T) {
+	mw := newMoveWorld()
+	left, right := newGrid().row(1, 0, 5), newGrid().row(1, 0, 5)
+	right.off = v(96, 0)
+	for _, g := range []*grid{left, right} {
+		collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Layer: lWall})
+	}
+	ecs.GetComp[gfx.Transform](mw.w, mw.hero).Pos = v(60, 6)
+	for range 20 {
+		if res := mw.move(v(3.3, 2), MoveOptions{}); res.HitX || !res.OnGround {
+			t.Fatalf("at %v: %+v; want walking on the floor", mw.pos(), res)
+		}
+	}
+	if p := mw.pos(); !near(p.X, 126, 0.01) || p.Y != 6 {
+		t.Errorf("at %v, want (126, 6)", p)
+	}
+}
+
 func TestMoveAndSlideTilesAtOffset(t *testing.T) {
 	// The same fall onto a floor, placed at world offsets, must end at the
 	// same height relative to the floor as with no offset.

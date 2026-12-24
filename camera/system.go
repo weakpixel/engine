@@ -24,7 +24,7 @@ import (
 // snaps when asked to (Rig.Snap, the first tick with a target after a tick
 // without one, Rig.TeleportDistance), otherwise advances the Rig's pipeline
 // by the tick's delta, and sets Camera.Pos to the follow position clamped to
-// Rig.Bounds. It then adds the Rig's shake (see [Shake]); the shake also
+// Rig.Reach or Rig.Bounds. It then adds the Rig's shake (see [Shake]); the shake also
 // rotates Camera.Rotation by its change since the last tick. Without a
 // target it moves Camera.Pos only by the change of the shake offset, so a
 // camera the game moves itself shakes too and ends where it started.
@@ -108,10 +108,10 @@ func (s *System) Run(ctx *system.Context) {
 	s.cam.Pos = s.place(r.step(goal, vel, dt), off)
 }
 
-// stepView brings the eased bounds and the zoom the policy asks for to this
+// stepView brings the eased limits (Reach or Bounds) and the zoom the policy asks for to this
 // tick's values and writes Camera.Zoom. It runs before the follow step, so
 // the clamp uses this tick's zoom and bounds. Rig.Snap, the first tick, and
-// a change to or from zero bounds jump; a zero Blend jumps always.
+// a change to or from zero limits jump; a zero Blend jumps always.
 func (s *System) stepView(dt float32) {
 	r := s.rig
 	v := &r.state.view
@@ -119,16 +119,17 @@ func (s *System) stepView(dt float32) {
 	v.set = true
 	f := xmath.ExpFactor(dt, r.blendSeconds())
 
-	if jump || r.Blend <= 0 || r.Bounds == (gfx.Rect{}) || v.bounds == (gfx.Rect{}) {
-		v.bounds = r.Bounds
+	limits := r.limits()
+	if jump || r.Blend <= 0 || limits == (gfx.Rect{}) || v.limits == (gfx.Rect{}) {
+		v.limits = limits
 	} else {
-		next := v.bounds.Lerp(r.Bounds, f)
+		next := v.limits.Lerp(limits, f)
 		// float32 stalls short of the goal when a step is below half an
 		// ulp (large coordinates): land on it then, too.
-		if f > 0 && (next == v.bounds || rectNear(next, r.Bounds)) {
-			next = r.Bounds
+		if f > 0 && (next == v.limits || rectNear(next, limits)) {
+			next = limits
 		}
-		v.bounds = next
+		v.limits = next
 	}
 
 	size := s.cam.ViewportRect(s.screen.Size)
@@ -202,9 +203,9 @@ func (s *System) pick() (Target, gfx.Transform, bool) {
 	return best, bestTr, found
 }
 
-// clamp applies the eased bounds (Rig.Bounds, see Rig.Blend) to the view centered on p.
+// clamp applies the eased limits (Rig.Reach or Rig.Bounds, see Rig.Blend) to the view centered on p.
 func (s *System) clamp(p gfx.Vec2) gfx.Vec2 {
-	b := s.rig.state.view.bounds
+	b := s.rig.state.view.limits
 	if b == (gfx.Rect{}) {
 		return p
 	}

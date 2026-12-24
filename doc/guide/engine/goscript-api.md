@@ -795,6 +795,14 @@ room.Room returns the id of the current room, "" before the first.
 room.Room() string
 ```
 
+### `room.Scrolled`
+
+room.Scrolled reports whether the hero came into the current room across an open border, without a transition.
+
+```text
+room.Scrolled() bool
+```
+
 ### `room.SetLayerVisible`
 
 room.SetLayerVisible shows or hides the layer id of the current world (Engine.SetWorldLayerVisible): its tiles and objects alike. The world file's "visible" is the start value. An unknown layer, or no world, is an error.

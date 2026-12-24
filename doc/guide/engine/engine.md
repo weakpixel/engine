@@ -140,13 +140,13 @@ The room's tile layers and Game Objects spawn in the `assets` stage of the tick 
 | `TileAt(layer, pos)` | the tile at a world position, for its [custom properties](tiled.md#tile-properties) |
 | `Props()`, `WorldProps()`, `LayerProps(id)` | the [custom properties](worlds.md#custom-properties) of the room, its world and a layer |
 
-`UnloadRoom(r)` deletes the surviving entities and releases the room's assets. `Rooms()` returns the loaded rooms in load order, as a copy, and `ActiveRoom()` the one the camera follows.
+`UnloadRoom(r)` deletes the surviving entities and releases the room's assets. `Rooms()` returns the loaded rooms in load order, as a copy, and `ActiveRoom()` the one whose camera settings are in use.
 
 A game rarely calls `LoadRoom` itself: the opt-in director of package `room` ([rooms.md](rooms.md)) enters the first room and moves between rooms through exits placed in the editor, with a transition. How a room loads in detail: [worlds.md](worlds.md#loading-a-room).
 
 **Menus and overlays.** A full screen such as a title or a menu is a room. What shows on top of a room, such as a HUD or a pause menu, is a [prefab](game-objects.md#prefabs) that your code spawns ([recipe](../recipes/menu-and-overlay.md)).
 
-**For tools.** `LoadDocument(name, data)` spawns the objects of a GOD document in memory as a room without a world and a map: the prefab stage of the editor uses it. `Room.Scope()` is the asset scope the room's keys resolve into, and `Room.SetObjects(objs)` replaces the list `UnloadRoom` deletes. `LoadRoomData` and `SetWorldData` load a world from text ([worlds.md](worlds.md#loading-a-room)).
+**For tools.** `LoadDocument(name, data)` spawns the objects of a GOD document in memory as a room without a world and a map: the prefab stage of the editor uses it. `Room.Scope()` is the asset scope the room's keys resolve into, and `Room.SetObjects(objs)` replaces the list `UnloadRoom` deletes. `Room.TakeObjects(owner, entities...)` takes objects out of the room for good: `UnloadRoom` keeps them, and the room does not spawn them again while `owner` lives. `LoadRoomData` and `SetWorldData` load a world from text ([worlds.md](worlds.md#loading-a-room)).
 
 ## Scenes
 

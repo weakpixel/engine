@@ -1,7 +1,6 @@
 package god
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -278,12 +277,15 @@ func MustParseSchema(data string) *TypeSchema {
 // Validate checks that raw conforms to the schema. All violations are
 // reported, each with the path of the offending value (e.g. "$.Pos.X").
 func (s *TypeSchema) Validate(raw json.RawMessage) error {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var v any
-	if err := dec.Decode(&v); err != nil {
+	v, err := decodeJSON(raw)
+	if err != nil {
 		return err
 	}
+	return s.validateValue(v)
+}
+
+// validateValue is Validate for a value parsed by decodeJSON.
+func (s *TypeSchema) validateValue(v any) error {
 	var errs []error
 	s.validate("$", v, &errs)
 	return errors.Join(errs...)

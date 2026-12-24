@@ -15,13 +15,13 @@ func TestBlendBoundsEases(t *testing.T) {
 	s.tick()
 	s.rig.Bounds = b
 	s.tick()
-	if got := s.rig.state.view.bounds; got == a || got == b {
+	if got := s.rig.state.view.limits; got == a || got == b {
 		t.Fatalf("eased bounds = %v, want something between", got)
 	}
 	for range 600 {
 		s.tick()
 	}
-	if got := s.rig.state.view.bounds; got != b {
+	if got := s.rig.state.view.limits; got != b {
 		t.Errorf("eased bounds = %v, want %v after settling", got, b)
 	}
 }
@@ -37,7 +37,7 @@ func TestBlendSameAtTwoTickRates(t *testing.T) {
 		for range ticks {
 			s.tick()
 		}
-		return s.rig.state.view.bounds
+		return s.rig.state.view.limits
 	}
 	slow := run(6, 50*time.Millisecond)
 	fast := run(30, 10*time.Millisecond)
@@ -55,7 +55,7 @@ func TestBlendSnapJumps(t *testing.T) {
 	s.rig.Bounds = b
 	s.rig.Snap()
 	s.tick()
-	if got := s.rig.state.view.bounds; got != b {
+	if got := s.rig.state.view.limits; got != b {
 		t.Errorf("after Snap bounds = %v, want %v", got, b)
 	}
 }
@@ -67,12 +67,12 @@ func TestBlendZeroBoundsJumps(t *testing.T) {
 	s.tick()
 	s.rig.Bounds = gfx.Rect{}
 	s.tick()
-	if got := s.rig.state.view.bounds; got != (gfx.Rect{}) {
+	if got := s.rig.state.view.limits; got != (gfx.Rect{}) {
 		t.Errorf("unbounded: bounds = %v, want the zero Rect at once", got)
 	}
 	s.rig.Bounds = a
 	s.tick()
-	if got := s.rig.state.view.bounds; got != a {
+	if got := s.rig.state.view.limits; got != a {
 		t.Errorf("bounded again: bounds = %v, want %v at once", got, a)
 	}
 }
@@ -120,7 +120,7 @@ func TestBlendZeroDeltaDoesNotJump(t *testing.T) {
 	s.rig.Zoom.Value = 3
 	s.ctx.Time.Delta = 0
 	s.tick()
-	if got := s.rig.state.view.bounds; got != a {
+	if got := s.rig.state.view.limits; got != a {
 		t.Errorf("bounds = %v after a zero-time tick, want %v", got, a)
 	}
 	if s.cam.Zoom != 1 {

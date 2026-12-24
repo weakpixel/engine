@@ -16,6 +16,7 @@ import (
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // Room is a loaded room of a native world ([Engine.LoadRoom]): its tile map,
@@ -125,6 +126,19 @@ func (r *Room) Map() RoomMap { return r.tiles }
 // until [Room.Spawned], and for a document.
 func (r *Room) Bounds() gfx.Rect { return r.bounds }
 
+// WorldFile returns the decoded document of the room's world, of the world's
+// latest version (a reload replaces it): the other rooms' places and
+// settings, for code that decides which of them to load. It is read-only,
+// nil until [Room.Spawned] and for a document, and allocates nothing but
+// once after a reload.
+func (r *Room) WorldFile() *worldfile.File {
+	if r.world == nil || !r.spawned {
+		return nil
+	}
+	_, f := r.world.e.currentRoom(r.world)
+	return f
+}
+
 // TileAt returns the tile at the world position pos on the tile layer layer
 // (a world layer id), for its class and custom properties. ok is false for a
 // layer that is no tile layer of the world, an empty cell, a position outside
@@ -165,10 +179,16 @@ func (r *Room) Progress() (ready, total int) {
 }
 
 // Done reports whether every asset of the room is ready (or failed). A
-// room is also done when the packs of its package failed.
+// room is not done before it has spawned, and it is done when it cannot
+// spawn: the packs of its package or its world failed.
 func (r *Room) Done() bool {
 	if r.load != nil && !r.started {
 		return r.load.Done() && r.load.Err() != nil
+	}
+	if r.world != nil && !r.spawned && r.err == nil {
+		// The room's assets are known once its world and its objects are
+		// read; until then its scope may look done.
+		return false
 	}
 	return r.scope.Done()
 }
@@ -307,10 +327,18 @@ func (e *Engine) prefabState(hs []prefab.Handle) (asset.State, error) {
 // spawnObjects deserializes the GOD document data into the World, with
 // its asset references loaded into scope.
 func (e *Engine) spawnObjects(scope *asset.Scope, data []byte) ([]god.Object, error) {
-	prev := e.resolver.Scope()
-	e.resolver.SetScope(scope)
-	defer e.resolver.SetScope(prev)
-	objs, err := god.Deserialize(e.world, bytes.NewReader(data))
+	d, err := god.NewDecoder(e.world, bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	return e.spawnDecoded(scope, d, nil, nil)
+}
+
+// spawnDecoded spawns the objects of d (see [god.Decoder.Spawn]), with the
+// asset references that are left loaded into scope.
+func (e *Engine) spawnDecoded(scope *asset.Scope, d *god.Decoder, skip func(int) bool, existing map[string]ecs.Entity) ([]god.Object, error) {
+	defer e.resolveInto(scope)()
+	objs, err := d.Spawn(skip, existing)
 	if err != nil {
 		return nil, err
 	}
@@ -340,13 +368,18 @@ func (e *Engine) spawnObjects(scope *asset.Scope, data []byte) ([]god.Object, er
 // order. The slice is a copy.
 func (e *Engine) Rooms() []*Room { return slices.Clone(e.rooms) }
 
-// ActiveRoom returns the room of a world that was loaded last and has
-// spawned, or nil: the current room of a game that shows one room at a time
-// without package room (whose Rooms.Current also is right during a
-// transition). It allocates nothing.
+// ActiveRoom returns the room of a world that the camera uses (see
+// [Engine.ApplyRoomCamera]), or nil: the current room of a game without
+// package room (whose Rooms.Current also is right during a transition).
+// With [Config.NoRoomCamera] it is the room that was loaded last and has
+// spawned, rooms loaded with tilemap.SpawnOptions.KeepCamera aside. It
+// allocates nothing.
 func (e *Engine) ActiveRoom() *Room {
+	if e.cam.owner != nil {
+		return e.cam.owner
+	}
 	for _, r := range slices.Backward(e.rooms) {
-		if r.world != nil && r.spawned {
+		if r.world != nil && r.spawned && !r.opts.KeepCamera {
 			return r
 		}
 	}

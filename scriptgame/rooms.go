@@ -34,6 +34,7 @@ func (f *funcRef) call(rt *script.Runtime, what string, args ...goscript.Value) 
 type roomConfig struct {
 	cfg              room.Config
 	onEnter, onLeave *funcRef
+	onLoad, onUnload *funcRef
 }
 
 var (
@@ -56,6 +57,8 @@ func init() {
 		"KeepSimulating": boolField(func(c *roomConfig) *bool { return &c.cfg.KeepSimulating }),
 		"OnEnter":        funcRefField(func(c *roomConfig) **funcRef { return &c.onEnter }),
 		"OnLeave":        funcRefField(func(c *roomConfig) **funcRef { return &c.onLeave }),
+		"OnLoad":         funcRefField(func(c *roomConfig) **funcRef { return &c.onLoad }),
+		"OnUnload":       funcRefField(func(c *roomConfig) **funcRef { return &c.onUnload }),
 	})
 }
 
@@ -98,7 +101,8 @@ func funcCall(c *goscript.Call) error {
 	return nil
 }
 
-// roomsCall is engine.Rooms() and engine.Rooms(engine.RoomConfig{...}).
+// roomsCall is engine.Rooms() and engine.Rooms(engine.RoomConfig{...}): the
+// settings of the room director, which every game has.
 func (d *describer) roomsCall(c *goscript.Call) error {
 	if d.rooms {
 		return errors.New("called twice")
@@ -108,14 +112,18 @@ func (d *describer) roomsCall(c *goscript.Call) error {
 		return err
 	}
 	d.rooms = true
-	conf := *rc
-	d.g.steps = append(d.g.steps, func(e *game.Engine) { room.Install(e, conf.install(e)) })
+	d.addRooms(*rc)
 	return nil
 }
 
+// addRooms adds the step that installs the room director with rc.
+func (d *describer) addRooms(rc roomConfig) {
+	d.g.steps = append(d.g.steps, func(e *game.Engine) { room.Install(e, rc.install(e)) })
+}
+
 // install returns the room.Config of the engine e, with the hooks calling
-// their script functions on e's script runtime. Hooks run at a transition
-// (OnLeave before the old room unloads, OnEnter after the swap) as script
+// their script functions on e's script runtime. Hooks run when the director
+// loads, enters, leaves or unloads a room (see room.Config), as script
 // calls that may use every host call, room.* included.
 func (rc roomConfig) install(e *game.Engine) room.Config {
 	cfg := rc.cfg
@@ -129,6 +137,12 @@ func (rc roomConfig) install(e *game.Engine) room.Config {
 		cfg.OnLeave = func(ev room.Left) {
 			f.call(rt, "engine.Rooms: field OnLeave", goscript.String(ev.From), goscript.String(ev.To))
 		}
+	}
+	if f := rc.onLoad; f != nil {
+		cfg.OnLoad = func(r *game.Room) { f.call(rt, "engine.Rooms: field OnLoad", goscript.String(r.ID())) }
+	}
+	if f := rc.onUnload; f != nil {
+		cfg.OnUnload = func(r *game.Room) { f.call(rt, "engine.Rooms: field OnUnload", goscript.String(r.ID())) }
 	}
 	return cfg
 }
