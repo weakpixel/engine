@@ -9,6 +9,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
+	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
@@ -136,6 +137,7 @@ type Rooms struct {
 	exits     ecs.View2[gfx.Transform, Exit]
 	spawns    ecs.View2[gfx.Transform, Spawn]
 	travelers ecs.View2[gfx.Transform, Traveler]
+	targets   ecs.View1[camera.Target]
 	marks     []ecs.Entity // exits and spawns that get a debug shape this tick
 
 	actions  map[string]input.Action
@@ -194,6 +196,7 @@ func Install(e *game.Engine, cfg Config) *Rooms {
 		exits:       ecs.NewView2[gfx.Transform, Exit](w),
 		spawns:      ecs.NewView2[gfx.Transform, Spawn](w),
 		travelers:   ecs.NewView2[gfx.Transform, Traveler](w),
+		targets:     ecs.NewView1[camera.Target](w),
 		actions:     map[string]input.Action{},
 		reported:    map[string]bool{},
 	}

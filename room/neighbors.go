@@ -41,6 +41,7 @@ type scroll struct {
 	// spawned; nil while none is.
 	late  func()
 	reach reachEase
+	setup scrollSetup
 }
 
 // loadedRoom is a room of the director.

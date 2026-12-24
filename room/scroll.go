@@ -63,7 +63,9 @@ func (r *Rooms) scrollRooms() {
 	view := r.view()
 	r.loadNear(lay, here, wanted, view)
 	r.unloadFar(lay, here, view)
-	r.followReach(float32(r.e.Time().Unscaled.Seconds()))
+	dt := float32(r.e.Time().Unscaled.Seconds())
+	r.followReach(dt)
+	r.checkSetup(view, dt)
 }
 
 // closeBorders ends what open borders started, after the world's text or the

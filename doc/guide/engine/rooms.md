@@ -129,6 +129,8 @@ Rooms load fresh after an unload. Save a room's state in `OnUnload` and bring it
 
 **Together with transitions.** Exits and `GoTo` work as before. A target that is loaded already is used as it is, not loaded again; `GoTo` of the current room still loads it fresh. After placing the travelers, the transition waits for the connected rooms that the view shows. Rooms that connect to the new one stay loaded by the rules above, the others unload before `OnEnter`.
 
+**The hero needs two components:** `RoomTraveler`, or the game does not notice that it walks into another room, and `CameraTarget`, or the camera stays behind. When one is missing for a second the director reports it to `OnError` once. A camera your code moves needs no `CameraTarget`, as long as it keeps the hero in view.
+
 **In the editor** the overview marks open borders. Play in a room keeps to that room (`NoExits`).
 
 **Cost.** A room spawns within one tick, and its objects cost more than its tiles: in a browser about 1 ms for each object and 2 ms for each 1000 cells, about a tenth of that in a native build. A full room can drop a frame there. Several smaller rooms scroll more smoothly than a few full ones.
@@ -238,7 +240,7 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | `OnLeave` | none | Runs when the travelers leave a room for another one; `room.Left` has `From`, `To`, the old `Room` and `Scrolled`, and is sent as an event too. The room may stay loaded ([open borders](#open-borders)). Not for `Start` or a teleport inside a room |
 | `OnLoad` | none | Runs once for each room the director loads, after it spawned and before `OnEnter`. Use it to bring back what the room should remember |
 | `OnUnload` | none | Runs right before the director unloads a room, with the travelers already taken out of its objects. Use it to save what the room should remember. Not when the game closes or `Scene` is popped |
-| `OnError` | `log.Print` | Receives what goes wrong in a transition |
+| `OnError` | `log.Print` | Receives what goes wrong in a transition, in the loading of rooms and in the setup of open borders |
 | `Default` | `"fade"` | The transition of exits and `GoTo` calls that name none |
 | `Out`, `In` | 0.25 s | Cover and uncover times; negative means none |
 | `KeepSimulating` | false | Leaves `StageSimulate` running during transitions |
