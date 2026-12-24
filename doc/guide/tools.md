@@ -230,7 +230,7 @@ What it creates:
 | `README.md`, `CLAUDE.md` | What each file is and the commands; short notes for coding agents that point to this guide |
 | `.vscode/extensions.json`, `.gitignore` | Recommends the [VSCode extension](#vscode-extension) and the Go extension; ignores `build/` and `*.wasm` |
 
-The first world is `start/start.world.json` in the package `start`. `game.EnterFirstRoom` installs the [room director](engine/rooms.md) and enters its room `start`, which mounts the package first (at once from embedded files, after its pack is mounted in the `webassets` build); the editor build does not call it, because the editor opens the world itself.
+The first world is `start/start.world.json` in the package `start`. `game.AddSystems` installs the [room director](engine/rooms.md) and `game.EnterFirstRoom` enters its room `start`, which mounts the package first (at once from embedded files, after its pack is mounted in the `webassets` build); the editor build does not call it, because the editor opens the world itself.
 
 ## run
 

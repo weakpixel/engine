@@ -1,0 +1,56 @@
+package room
+
+import "github.com/weakpixel/engine/game"
+
+// PlayFrom enters the room room of the world world for a level editor that
+// runs the game from the room it has open, with the travelers where that
+// room places them. It is [Rooms.Start] without a spawn, except that a room
+// without a hero is not reported as a mistake: an editor plays any room.
+// [Rooms.Release] ends it.
+//
+// It returns false, and does nothing, for a director that is in use, that
+// does not follow the hero (Config.NoExits), or whose rooms belong to a
+// scene (Config.Scene), which may not be pushed.
+func (r *Rooms) PlayFrom(world, room string) bool {
+	if r.current != nil || r.run != nil || r.cfg.NoExits || r.cfg.Scene != nil {
+		return false
+	}
+	r.anyRoom = true
+	return r.Start(world, room, "")
+}
+
+// Release ends what the director does and hands its rooms over, for the level
+// editor that called [Rooms.PlayFrom] and takes the World back: a transition
+// stops where it is, no room is current anymore, and the loaded rooms, in
+// load order, are the caller's to unload (game.Engine.UnloadRoom). No hook runs and no event is sent. Travelers stay alive, but no
+// longer hold their assets.
+//
+// [Rooms.Start] enters the next room as if it were the first.
+func (r *Rooms) Release() []*game.Room {
+	if run := r.run; run != nil {
+		run.tr.End(&run.frame)
+		if run.release != nil {
+			run.release()
+		}
+		if run.next != nil && !run.swapped {
+			r.discard(run.next)
+		}
+		r.run, r.seq = nil, seq{}
+	}
+	r.releaseLate()
+	r.clearReach()
+	rooms := r.Loaded()
+	for _, l := range r.scroll.loaded {
+		if !l.live {
+			r.e.UnloadRoom(l.room)
+		}
+	}
+	if r.held != nil {
+		r.held.Release()
+		r.held = nil
+	}
+	r.scroll, r.carried = scroll{}, nil
+	r.room, r.world, r.current = "", "", nil
+	r.entered, r.scrolled, r.anyRoom = false, false, false
+	return rooms
+}

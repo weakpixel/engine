@@ -31,7 +31,7 @@ func (r *Rooms) checkSetup(view gfx.Rect, dt float32) {
 	p, ok := r.leader()
 	if ok {
 		s.alone = 0
-	} else if s.alone += dt; s.alone >= setupGrace {
+	} else if s.alone += dt; s.alone >= setupGrace && (!r.anyRoom || r.hasTarget()) {
 		r.reportOnce("setup traveler", fmt.Errorf("room: %q has open borders, but no entity has a RoomTraveler: "+
 			"add one to the hero, or the game does not notice that it walks into another room", r.room))
 	}

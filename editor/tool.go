@@ -59,6 +59,7 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 	// Animate off, and while Play is paused.
 	e.ToolTime().Paused = s.still && !s.play || s.play && s.paused
 	if s.play {
+		s.enterRooms()
 		s.paceTick(false)
 		if s.cfg.Stage != nil && s.paused && s.src != nil {
 			// A paused Play skips the engine's input stage: poll the device
@@ -177,6 +178,7 @@ func (s *Session) Play() {
 			s.e.ApplyRoomCamera(m.room)
 		}
 	}
+	s.startRooms()
 	// The view navigation of a stage's Play starts from the buttons up.
 	s.mouse.buttons = 0
 	s.play, s.paused, s.stepping = true, false, false
@@ -193,9 +195,11 @@ func (s *Session) Stop() {
 		return
 	}
 	w := s.e.World()
+	entered := s.rooms.entered
+	keep := s.stopRooms()
 	var spawned []ecs.Entity
 	for en := range w.Query().Each() {
-		if !s.playEntities[en] {
+		if !s.playEntities[en] && !keep[en] {
 			spawned = append(spawned, en)
 		}
 	}
@@ -203,6 +207,11 @@ func (s *Session) Stop() {
 		w.DeleteEntity(en)
 	}
 	s.playEntities = nil
+	if entered {
+		if err := s.world.syncMaps(s, s.world.file, s.world.text); err != nil {
+			panic("editor: restoring the rooms after Play: " + err.Error())
+		}
+	}
 	// Objects the game deleted are recreated: drop them from the session
 	// first so apply sees them as new.
 	for id, o := range s.objs {

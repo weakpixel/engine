@@ -73,6 +73,7 @@ func (s *Session) apply(text []byte, force bool) error {
 	if err := s.checkParents(docs); err != nil {
 		return err
 	}
+	docs = s.playedObjects(docs)
 	w := s.e.World()
 
 	// Which objects need a new entity (a new id, or another prefab or
@@ -81,6 +82,9 @@ func (s *Session) apply(text []byte, force bool) error {
 	// are deleted again if the document turns out to be invalid.
 	plan := make([]*planned, len(docs))
 	refs := make(idRefs, len(docs))
+	for id := range s.rooms.lost {
+		refs[id] = ecs.Entity{} // a reference to an object that is gone
+	}
 	byID := make(map[string]*planned, len(docs))
 	changedSet := false
 	for i, d := range docs {

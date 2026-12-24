@@ -173,6 +173,8 @@ type Session struct {
 	// playEntities are the entities alive when Play started; Stop deletes
 	// the others.
 	playEntities map[ecs.Entity]bool
+	// rooms is what the game's room director does of Play (play-rooms.go).
+	rooms playRooms
 	// gameCamera is the game's camera, saved while the editor camera is in
 	// use (edit mode); editCamera is the editor's, saved during Play.
 	gameCamera, editCamera render.Camera

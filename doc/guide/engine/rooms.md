@@ -131,7 +131,7 @@ Rooms load fresh after an unload. Save a room's state in `OnUnload` and bring it
 
 **The hero needs two components:** `RoomTraveler`, or the game does not notice that it walks into another room, and `CameraTarget`, or the camera stays behind. When one is missing for a second the director reports it to `OnError` once. A camera your code moves needs no `CameraTarget`, as long as it keeps the hero in view.
 
-**In the editor** the overview marks open borders. Play in a room keeps to that room (`NoExits`).
+**In the editor** the overview marks open borders, and [Play](editor.md#modes) starts the director in the open room, so the hero walks into the next room as in the game. Install the director in the editor build too, and call `Start` only outside it.
 
 **Cost.** Objects cost more than tiles, about half a millisecond each in a browser and a tenth of that in a native build. For a room that loads beside the current one the engine reads them ahead, for at most `Config.CommitBudget` (2 ms) of a tick, and the room then appears whole in one tick. So a room of 100 objects takes about 20 ticks to load and no tick is long. A transition, and a hero that reaches a room before it has loaded, read everything at once.
 
@@ -275,7 +275,7 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | `Out`, `In` | 0.25 s | Cover and uncover times; negative means none |
 | `KeepSimulating` | false | Leaves `StageSimulate` running during transitions |
 | `Scene` | nil | A `game.Scene`, not pushed yet, that gets the director instead of the root and loads the rooms ([scenes](engine.md#scenes)): popping or replacing it unloads the current room. Its rooms load once it is pushed |
-| `NoExits` | false | Exits never fire (they keep their debug shapes) and every border is closed; `GoTo` still works. Editor builds set it, so playing a room in the editor never unloads it |
+| `NoExits` | false | Exits never fire (they keep their debug shapes) and every border is closed; `GoTo` still works. In an editor build it keeps Play inside the open room |
 
 
 ## From scripts
