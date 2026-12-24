@@ -33,7 +33,7 @@ func TestBorders(t *testing.T) {
 	if err == nil {
 		t.Fatal("unknown values are accepted")
 	}
-	for _, want := range []string{`borders: unknown value "ajar", want open or closed`, `rooms[a].borders: unknown value "wide"`} {
+	for _, want := range []string{`borders: unknown value "ajar", want one of open, slide, closed`, `rooms[a].borders: unknown value "wide"`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}

@@ -35,7 +35,7 @@ type File struct {
 	TileSize    Point  `json:"tileSize"`
 	// Camera is the camera block every room inherits; nil for none.
 	Camera *Camera `json:"camera,omitempty"`
-	// Borders is [BordersOpen] or [BordersClosed], the default every room
+	// Borders is one of [Borders], the default every room
 	// inherits; "" is closed. Read a room's with [File.BordersOf].
 	Borders string `json:"borders,omitempty"`
 	// Props are the world's custom properties, which every room inherits.

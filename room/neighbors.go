@@ -39,7 +39,10 @@ type scroll struct {
 	failed map[string]bool
 	// late holds the game while a traveler is in a room that has not
 	// spawned; nil while none is.
-	late  func()
+	late func()
+	// slide ends the hold of a view that slides into the current room; nil
+	// while none does.
+	slide func()
 	reach reachEase
 	setup scrollSetup
 }

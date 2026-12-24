@@ -25,9 +25,17 @@ func TestOpenBorders(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := openBorders([]Room{a, tc.b})
-			if len(got) != len(tc.want) || len(got) == 1 && got[0] != tc.want[0] {
+			if len(got) != len(tc.want) || len(got) == 1 && got[0].edge != tc.want[0] {
 				t.Errorf("borders %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestSlidingBorders(t *testing.T) {
+	a := Room{Size: gfx.Vec2{X: 10, Y: 10}, Open: true}
+	b := Room{Position: gfx.Vec2{X: 10}, Size: gfx.Vec2{X: 10, Y: 10}, Open: true, Slides: true}
+	if got := openBorders([]Room{a, b}); len(got) != 1 || !got[0].slides {
+		t.Errorf("borders %v, want one that slides", got)
 	}
 }

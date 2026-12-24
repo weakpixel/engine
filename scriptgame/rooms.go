@@ -55,6 +55,7 @@ func init() {
 		"Default":        stringField(func(c *roomConfig) *string { return &c.cfg.Default }),
 		"Out":            float32Field(func(c *roomConfig) *float32 { return &c.cfg.Out }),
 		"In":             float32Field(func(c *roomConfig) *float32 { return &c.cfg.In }),
+		"Slide":          float32Field(func(c *roomConfig) *float32 { return &c.cfg.Slide }),
 		"KeepSimulating": boolField(func(c *roomConfig) *bool { return &c.cfg.KeepSimulating }),
 		"OnEnter":        funcRefField(func(c *roomConfig) **funcRef { return &c.onEnter }),
 		"OnLeave":        funcRefField(func(c *roomConfig) **funcRef { return &c.onLeave }),

@@ -1,7 +1,7 @@
 package worldedit
 
 // SetWorldBorders sets the world's "borders", the default every room
-// inherits: worldfile.BordersOpen or worldfile.BordersClosed; "" removes it,
+// inherits: one of worldfile.Borders; "" removes it,
 // which means closed. Any other value is an error and the text is unchanged.
 func SetWorldBorders(doc []byte, borders string) ([]byte, error) {
 	if _, err := open(doc); err != nil {

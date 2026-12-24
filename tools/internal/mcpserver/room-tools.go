@@ -226,10 +226,10 @@ func (t *tools) roomTools() []*mcp.Tool {
 			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema}), "path", "room"),
 			editable, t.setDefaultRoom),
 		tool("set_borders", "Set whether a world's rooms connect",
-			"Sets the borders of a world, the default of its rooms, or of one room: with \"open\" the hero walks across an edge that two open rooms share, without an exit or a transition; \"closed\" is the default. An empty value removes the setting (the room then inherits the world's). Writes the world's file.",
+			"Sets the borders of a world, the default of its rooms, or of one room: with \"open\" the hero walks across an edge that two open rooms share, without an exit or a transition; \"slide\" is the same, but the view stays inside the room and slides to the next one while the game holds; \"closed\" is the default. An empty value removes the setting (the room then inherits the world's). Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{
 				"room":    mcp.String("the room's id; leave out for the world's default"),
-				"borders": mcp.Enum("open or closed, empty removes the setting", "open", "closed", ""),
+				"borders": mcp.Enum("open, slide or closed, empty removes the setting", "open", "slide", "closed", ""),
 			}), "path", "borders"),
 			editable, t.setBorders),
 		tool("set_room_image", "Set a world room's picture of an image layer",

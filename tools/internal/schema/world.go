@@ -37,8 +37,8 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 	custom := map[string]any{"type": "object", "additionalProperties": map[string]any{"type": []any{"string", "number", "boolean"}},
 		"description": "Custom properties the game reads. A room inherits the world's, name by name."}
 	camera := map[string]any{"type": "object", "description": "Camera settings of the room; a room's go over the world's field by field."}
-	borders := map[string]any{"type": "string", "enum": []any{worldfile.BordersOpen, worldfile.BordersClosed},
-		"description": "open: the hero walks across the room's edges into the open rooms beside it, without a transition. A room's goes over the world's; absent is closed."}
+	borders := map[string]any{"type": "string", "enum": []any{worldfile.BordersOpen, worldfile.BordersSlide, worldfile.BordersClosed},
+		"description": "open: the hero walks across the room's edges into the open rooms beside it, without a transition. slide: the same, but the view stays in the room and slides to the next one. A room's goes over the world's; absent is closed."}
 	content := objS("A room's content of a tile layer (cells) or an image layer (picture).", nil, map[string]any{
 		"cellOrigin": point,
 		"width":      map[string]any{"type": "integer", "minimum": 0},

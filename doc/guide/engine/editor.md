@@ -69,7 +69,7 @@ A session whose path is a [world](worlds.md) (`forest.world.json`) edits that wo
 
 | Path | Shows |
 | --- | --- |
-| `forest.world.json` | The **overview**: every room's map at its `position`, no objects, each room's outline and name drawn over it, and a green line where two rooms with [open borders](rooms.md#open-borders) connect. Rooms are moved, resized and created here, see [Editing rooms](#editing-rooms). Nothing else is selectable. |
+| `forest.world.json` | The **overview**: every room's map at its `position`, no objects, each room's outline and name drawn over it, and a green line where two rooms with [open borders](rooms.md#open-borders) connect (blue where the view slides). Rooms are moved, resized and created here, see [Editing rooms](#editing-rooms). Nothing else is selectable. |
 | `forest.world.json#start` | The **room view**: the room `start`, its map and its objects. |
 
 `editor.WorldPath(path)` splits such a path into the world key and the room id. The text given to `Open`, `OpenAt` and `Apply` is always the whole world document. The session spawns room maps from that text with [`ReplaceRoomData`](worlds.md#loading-a-room) and `NoObjects`, so the view shows what the host holds, not the saved file, and spawns the open room's objects itself:

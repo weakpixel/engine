@@ -91,7 +91,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 | `defaultRoom` | The room `LoadRoom` loads for the room id `""`. Must name a room |
 | `tileSize` | The cell size of every tile layer of every room, in pixels |
 | `camera` | Optional. The [camera block](#camera) every room inherits |
-| `borders` | Optional. `"open"` lets a traveler walk from one room into the next across an edge that two open rooms share; `"closed"`, the default, does not. Every room inherits it ([open borders](rooms.md#open-borders)) |
+| `borders` | Optional. `"open"` lets a traveler walk from one room into the next across an edge that two open rooms share; `"slide"` does too, but the view stays in the room and slides to the next one; `"closed"`, the default, does not. Every room inherits it ([open borders](rooms.md#open-borders)) |
 | `props` | Optional. The world's [custom properties](#custom-properties) |
 | `layers` | The world's layers, back to front, each of one kind; every room uses exactly these ([layers](#layers)). At most 100 |
 | `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` or `.tsx` tileset ([tiled.md](tiled.md#tilesets)). A tileset's own tile size describes the artwork and may differ from `tileSize`, as in Tiled |
