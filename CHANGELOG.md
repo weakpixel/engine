@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.1](https://github.com/weakpixel/engine/compare/v0.1.0...v0.1.1) (2026-12-24)
+
+
+### Features
+
+* **editor:** keep rooms from overlapping in the overview ([#117](https://github.com/weakpixel/engine/issues/117)) ([9a1a624](https://github.com/weakpixel/engine/commit/9a1a624a8ccc514f0356237dc2b1e0c842021211))
+* **editor:** Play walks from the open room into the next one ([#120](https://github.com/weakpixel/engine/issues/120)) ([79ae2a4](https://github.com/weakpixel/engine/commit/79ae2a42a63614236750342f0d75327cd64de860))
+* **room:** scroll between rooms with open borders ([#119](https://github.com/weakpixel/engine/issues/119)) ([ea01863](https://github.com/weakpixel/engine/commit/ea01863ce4b9f4a86aff9bf2196d8a92f54dbb36))
+* **room:** shader transitions see the old room; engine.Transition in game.gs ([68e0eed](https://github.com/weakpixel/engine/commit/68e0eed8a2e5a09c438f20481248196f70ef4430))
+* **room:** slide from screen to screen across borders ([#121](https://github.com/weakpixel/engine/issues/121)) ([6db23bb](https://github.com/weakpixel/engine/commit/6db23bbfd184facdc27f40846a14ca4aa991554a))
+
 ## [0.1.0](https://github.com/weakpixel/engine/compare/v0.0.19...v0.1.0) (2026-12-24)
 
 
