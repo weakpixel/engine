@@ -62,6 +62,7 @@ func (f *File) check() error {
 		e.add("tileSize", "must be positive, got %dx%d", f.TileSize.X, f.TileSize.Y)
 	}
 	f.Camera.check(&e, "camera")
+	checkBorders(&e, "borders", f.Borders)
 	f.Props.check(&e, "props")
 	if len(f.Layers) > MaxLayers {
 		e.add("layers", "%d layers, at most %d", len(f.Layers), MaxLayers)
@@ -77,6 +78,9 @@ func (f *File) check() error {
 		}
 	}
 	checkIDs(&e, "rooms", len(f.Rooms), func(i int) string { return f.Rooms[i].ID })
+	for i, r := range f.Rooms {
+		checkBorders(&e, roomPath(r.ID, i)+".borders", r.Borders)
+	}
 	switch _, ok := f.RoomRef(f.DefaultRoom); {
 	case f.DefaultRoom == "":
 		e.add("defaultRoom", "missing")

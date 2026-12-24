@@ -91,13 +91,14 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 | `defaultRoom` | The room `LoadRoom` loads for the room id `""`. Must name a room |
 | `tileSize` | The cell size of every tile layer of every room, in pixels |
 | `camera` | Optional. The [camera block](#camera) every room inherits |
+| `borders` | Optional. `"open"` lets a traveler walk from one room into the next across an edge that two open rooms share; `"closed"`, the default, does not. Every room inherits it ([open borders](rooms.md#open-borders)) |
 | `props` | Optional. The world's [custom properties](#custom-properties) |
 | `layers` | The world's layers, back to front, each of one kind; every room uses exactly these ([layers](#layers)). At most 100 |
 | `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` or `.tsx` tileset ([tiled.md](tiled.md#tilesets)). A tileset's own tile size describes the artwork and may differ from `tileSize`, as in Tiled |
 | `editor` | Data only editors read: the world grid, the default layer of new objects and per-layer snap grids. The runtime ignores it |
 | `rooms` | Every room of the world. A room is never a file of its own |
 
-A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, optional [`props`](#custom-properties), its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
+A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, optional `borders` that go over the world's, optional [`props`](#custom-properties), its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
 
 A tileset file that is missing or cannot be loaded does not fail the world or its rooms: the cells of that tileset draw as placeholder tiles, the other cells draw as usual, and the tileset's own load error is reported once ([missing tilesets and images](tilemaps.md#missing-tilesets-and-images)). `World.Tilesets[i]` is then a failed handle (`TilesetStore.Err` says why). The same holds for an image of an image layer and an effect shader.
 
@@ -353,6 +354,7 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `MoveRoom`, `CreateRoom`, `ResizeRoom` | Write a room's position, add an empty room, set a room's rectangle with the `LayerShift`s and `ObjectEdit`s that keep its content in place |
 | `SetTiles`, `ResizeTileLayer` | Write painted cells of a room's entry for a tile layer, or replace its `cellOrigin`, size and `tiles`; the first stroke creates the entry. A cell's `Set` must be one of the layer's tilesets |
 | `SetWorldCamera(doc, camera)`, `SetRoomCamera(doc, room, camera)` | Replace the world's or a room's whole [camera block](#camera); `nil`, or a block that sets nothing, removes it. An invalid block is an error and changes nothing |
+| `SetWorldBorders(doc, borders)`, `SetRoomBorders(doc, room, borders)` | Set the world's or a room's `borders`; `""` removes it |
 | `SetProp(doc, target, name, value)`, `RenameProp(doc, target, name, to)` | Set, remove (`nil`) or rename a [custom property](#custom-properties) of a `PropTarget`: `{Room: id}`, `{Layer: id}` or, empty, the world. A property keeps its place |
 | `SetRoomImage(doc, room, layer, image)` | Set a room's picture of an image layer; `""` removes it, so the layer's default shows |
 | `ClearRoomLayer(doc, room, layer)` | Remove a room's cells or picture of a tile or image layer |

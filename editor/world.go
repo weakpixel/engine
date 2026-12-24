@@ -567,7 +567,7 @@ func layerSignature(layers []worldfile.Layer) (string, error) {
 }
 
 // roomShape is the room's JSON without its objects, position, size, name,
-// custom properties and its layers' tiles: what the spawned map entities
+// custom properties, borders and its layers' tiles: what the spawned map entities
 // depend on (the rectangles of its cells and its pictures), compacted. The
 // world's layer settings are in syncMaps' layer signature.
 func roomShape(raw []byte) (string, error) {
@@ -580,6 +580,7 @@ func roomShape(raw []byte) (string, error) {
 	delete(room, "size")     // the spawned layers do not depend on it
 	delete(room, "name")
 	delete(room, "props")
+	delete(room, "borders")
 	var layers map[string]map[string]json.RawMessage
 	if ml, ok := room["layers"]; ok {
 		if err := json.Unmarshal(ml, &layers); err != nil {

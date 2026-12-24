@@ -342,7 +342,7 @@ In a [world](engine/worlds.md) (`*.world.json`) every object edit tool also need
 | `place_object` | Append an object: a `Transform` at `x`, `y` with the components of a `preset` when given (its features on, then its start values, as the editor creates it), or an instance of a `prefab` that overrides only the position. The id is `<preset or prefab name, else object>-<n>` unless given. `layer`, when given, is written into the drawn components. In a world the record's `layer` is `band`, else the world's `editor.defaultLayer` |
 | `set_object_layer` | Move an object of a world room to another of the world's `objects` layers (`path`, `room`, `id` or `index` of an object that has an id, `layer`): writes the record's `layer` only |
 | `add_world_layer`, `delete_world_layer`, `rename_world_layer`, `move_world_layer`, `set_world_layer` | Edit a world's layers (`path`, `id`; see below) |
-| `rename_room`, `delete_room`, `duplicate_room`, `set_room_name`, `set_default_room` | Manage a world's rooms (`path`, `room`; see below) |
+| `rename_room`, `delete_room`, `duplicate_room`, `set_room_name`, `set_default_room`, `set_borders` | Manage a world's rooms (`path`, `room`; see below) |
 | `set_room_image`, `clear_room_layer` | Set a world room's picture of an image layer, or clear its tiles or picture of a layer (`path`, `room`, `layer`; see below) |
 | `add_tileset`, `remove_tileset`, `rename_tileset`, `set_world_editor` | Edit a world's tilesets and its `editor` block (see below) |
 | `set_world_property` | Set, rename or remove a [custom property](engine/worlds.md#custom-properties) of a world, a room or a layer (see below) |
@@ -370,6 +370,7 @@ The room, room content, tileset and editor tools work the same way:
 | `duplicate_room` | `room`, `newId`, `x`, `y`. Appends a copy at that top-left corner; its content and objects keep their ids |
 | `set_room_name` | `room`, `name`; empty removes it |
 | `set_default_room` | `room` |
+| `set_borders` | `borders` (`open` or `closed`; empty removes it), and optional `room`; without it the world's default ([open borders](engine/rooms.md#open-borders)) |
 | `set_room_image` | `room`, `layer` (an image layer), `image` (a png asset key; empty removes the room's picture, so the layer's own shows) |
 | `clear_room_layer` | `room`, `layer`. Removes the room's cells or picture of a tile or image layer |
 | `add_tileset` | `id`, `source` (a `.tsj` or `.tsx` asset key) |

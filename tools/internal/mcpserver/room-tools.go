@@ -23,6 +23,8 @@ type roomArgs struct {
 	NewID string `json:"newId"`
 	// Name is the room's display name.
 	Name string `json:"name"`
+	// Borders is what set_borders sets.
+	Borders string `json:"borders"`
 	// X and Y are the duplicate's position.
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
@@ -77,6 +79,16 @@ func (t *tools) setRoomName(_ context.Context, a roomArgs) (any, error) {
 func (t *tools) setDefaultRoom(_ context.Context, a roomArgs) (any, error) {
 	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
 		return worldedit.SetDefaultRoom(data, a.Room)
+	})
+}
+
+// setBorders sets the borders of a room, or of the world without one.
+func (t *tools) setBorders(_ context.Context, a roomArgs) (any, error) {
+	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		if a.Room == "" {
+			return worldedit.SetWorldBorders(data, a.Borders)
+		}
+		return worldedit.SetRoomBorders(data, a.Room, a.Borders)
 	})
 }
 
@@ -213,6 +225,13 @@ func (t *tools) roomTools() []*mcp.Tool {
 			"Makes a room the world's defaultRoom, the room a game enters when it names none. Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema}), "path", "room"),
 			editable, t.setDefaultRoom),
+		tool("set_borders", "Set whether a world's rooms connect",
+			"Sets the borders of a world, the default of its rooms, or of one room: with \"open\" the hero walks across an edge that two open rooms share, without an exit or a transition; \"closed\" is the default. An empty value removes the setting (the room then inherits the world's). Writes the world's file.",
+			mcp.Object(roomProps(map[string]*mcp.Schema{
+				"room":    mcp.String("the room's id; leave out for the world's default"),
+				"borders": mcp.Enum("open or closed, empty removes the setting", "open", "closed", ""),
+			}), "path", "borders"),
+			editable, t.setBorders),
 		tool("set_room_image", "Set a world room's picture of an image layer",
 			"Sets the picture (a png asset key) an image layer of the world shows in one room; an empty image removes the room's picture, so the layer's own shows. Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{

@@ -35,6 +35,9 @@ type File struct {
 	TileSize    Point  `json:"tileSize"`
 	// Camera is the camera block every room inherits; nil for none.
 	Camera *Camera `json:"camera,omitempty"`
+	// Borders is [BordersOpen] or [BordersClosed], the default every room
+	// inherits; "" is closed. Read a room's with [File.BordersOf].
+	Borders string `json:"borders,omitempty"`
 	// Props are the world's custom properties, which every room inherits.
 	Props    Props     `json:"props,omitempty"`
 	Layers   []Layer   `json:"layers"`
@@ -194,6 +197,9 @@ type RoomRef struct {
 	Name     string
 	Position Vec
 	Size     Vec
+	// Borders is the room's own setting, "" for the world's
+	// ([File.BordersOf]).
+	Borders string
 	// Raw is the room's whole JSON object. It shares memory with the data
 	// given to Decode.
 	Raw json.RawMessage
@@ -206,11 +212,12 @@ func (r *RoomRef) UnmarshalJSON(data []byte) error {
 		Name     string `json:"name"`
 		Position Vec    `json:"position"`
 		Size     Vec    `json:"size"`
+		Borders  string `json:"borders"`
 	}
 	if err := json.Unmarshal(data, &h); err != nil {
 		return err
 	}
-	*r = RoomRef{ID: h.ID, Name: h.Name, Position: h.Position, Size: h.Size, Raw: data}
+	*r = RoomRef{ID: h.ID, Name: h.Name, Position: h.Position, Size: h.Size, Borders: h.Borders, Raw: data}
 	return nil
 }
 

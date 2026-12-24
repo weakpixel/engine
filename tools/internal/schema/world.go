@@ -37,6 +37,8 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 	custom := map[string]any{"type": "object", "additionalProperties": map[string]any{"type": []any{"string", "number", "boolean"}},
 		"description": "Custom properties the game reads. A room inherits the world's, name by name."}
 	camera := map[string]any{"type": "object", "description": "Camera settings of the room; a room's go over the world's field by field."}
+	borders := map[string]any{"type": "string", "enum": []any{worldfile.BordersOpen, worldfile.BordersClosed},
+		"description": "open: the hero walks across the room's edges into the open rooms beside it, without a transition. A room's goes over the world's; absent is closed."}
 	content := objS("A room's content of a tile layer (cells) or an image layer (picture).", nil, map[string]any{
 		"cellOrigin": point,
 		"width":      map[string]any{"type": "integer", "minimum": 0},
@@ -50,6 +52,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		"position": vec,
 		"size":     vec,
 		"camera":   camera,
+		"borders":  borders,
 		"props":    custom,
 		"layers": map[string]any{"type": "object", "additionalProperties": content,
 			"description": "The room's content of the world's tile and image layers, by layer id; a layer without an entry is empty."},
@@ -102,6 +105,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 			"defaultRoom": strS("Id of the room a world opens with."),
 			"tileSize":    point,
 			"camera":      camera,
+			"borders":     borders,
 			"props":       custom,
 			"layers":      map[string]any{"type": "array", "items": layer, "maxItems": worldfile.MaxLayers},
 			"tilesets": map[string]any{"type": "array", "items": objS("", []string{"id", "source"}, map[string]any{

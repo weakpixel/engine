@@ -16,6 +16,8 @@ type Room struct {
 	// Camera overrides the world's camera block field by field in this
 	// room; nil for none.
 	Camera *Camera `json:"camera,omitempty"`
+	// Borders overrides the world's Borders; "" inherits it.
+	Borders string `json:"borders,omitempty"`
 	// Props are the room's own custom properties. They go over the world's
 	// by name ([Props.Merge]).
 	Props Props `json:"props,omitempty"`
