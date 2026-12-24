@@ -2,9 +2,12 @@ package tilemap
 
 import (
 	"image"
+	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
+	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
@@ -230,6 +233,65 @@ func TestChunksFollowMapReload(t *testing.T) {
 	}
 	if e.canvases.Size(before) != (image.Point{}) || e.canvases.Len() != 1 {
 		t.Errorf("the old chunk was not freed (%d canvases)", e.canvases.Len())
+	}
+}
+
+// TestChunksKeptByMapReload: a reload paints only the chunks again that show
+// something else: none for the same tiles, one for one changed tile, all
+// for a changed texture.
+func TestChunksKeptByMapReload(t *testing.T) {
+	const world = "grid.world.json"
+	files := tilesetFiles(t)
+	files["t16.tsj"] = textFile(`{"name":"t16","image":"t16.png","tilewidth":16,"tileheight":16,"columns":4,"tilecount":16}`)
+	files["t16.png"] = pngFile(t, 64, 64)
+	text := largeMap(40, 1)
+	files[world] = textFile(text)
+	e := newXEnvFS(t, files, image.Pt(64, 64), 1)
+	e.spawn(world+"#r", SpawnOptions{Chunked: true})
+	e.look(gfx.Vec2{X: 256, Y: 256}) // chunks 0 and 1 of both axes
+	e.run(time.Millisecond)
+	canvases := func() (out []render.CanvasID) {
+		for _, it := range e.items() {
+			out = append(out, it.Canvas)
+		}
+		return out
+	}
+
+	tile := strings.Index(text, `"tiles":[`) + len(`"tiles":[`)
+	tests := []struct {
+		name string
+		path string
+		data *fstest.MapFile
+		want int // chunks painted again
+	}{
+		{"same tiles", world, textFile(strings.Replace(text, `"layers":`, `"props":{"a":1},"layers":`, 1)), 0},
+		{"one tile", world, textFile(text[:tile] + "null" + text[tile+strings.IndexAny(text[tile:], ",]"):]), 1},
+		{"texture", "t16.png", pngFile(t, 64, 64), 4},
+	}
+	for _, tc := range tests {
+		before := canvases()
+		if len(before) != 4 {
+			t.Fatalf("%s: %d chunks before the reload, want 4", tc.name, len(before))
+		}
+		files[tc.path] = tc.data
+		version := e.ex.maps.Generic().Version(asset.HandleOf[Map](LoadMap(e.srv.Global(), world+"#r").Ref))
+		e.srv.Changed(tc.path)
+		for range 10 {
+			e.srv.Update()
+		}
+		if v := e.ex.maps.Generic().Version(asset.HandleOf[Map](LoadMap(e.srv.Global(), world+"#r").Ref)); v == version {
+			t.Fatalf("%s: the map did not reload", tc.name)
+		}
+		e.run(time.Millisecond)
+		painted := 0
+		for i, c := range canvases() {
+			if c != before[i] {
+				painted++
+			}
+		}
+		if painted != tc.want || e.canvases.Len() != 4 {
+			t.Errorf("%s: %d chunks painted again, want %d (%d canvases)", tc.name, painted, tc.want, e.canvases.Len())
+		}
 	}
 }
 

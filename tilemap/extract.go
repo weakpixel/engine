@@ -47,15 +47,16 @@ import (
 // *render.Canvases, and read the optional *render.LayerConfig: without
 // canvases, and in a Y-sorted render layer, they draw tile by tile.
 type TilemapExtract struct {
-	view    ecs.View2[TileLayer, gfx.Transform]
-	maps    MapStore
-	sprites render.SpriteStore
-	queue   *render.Queue
-	cam     *render.Camera
-	screen  *extract.Screen
-	layers  *render.LayerConfig // nil: no layer is Y-sorted
-	clock   time.Duration
-	chunks  chunkCache
+	view     ecs.View2[TileLayer, gfx.Transform]
+	maps     MapStore
+	tilesets TilesetStore
+	sprites  render.SpriteStore
+	queue    *render.Queue
+	cam      *render.Camera
+	screen   *extract.Screen
+	layers   *render.LayerConfig // nil: no layer is Y-sorted
+	clock    time.Duration
+	chunks   chunkCache
 }
 
 // NewTilemapExtract returns the system for w.
@@ -72,6 +73,7 @@ func (s *TilemapExtract) Init(ctx *system.Context) {
 	s.layers = ecs.GetResourceOrNil[render.LayerConfig](ctx.World)
 	srv := ecs.GetResource[asset.Server](ctx.World)
 	s.maps = MapStoreOf(srv)
+	s.tilesets = TilesetStoreOf(srv)
 	s.sprites = render.SpriteStoreOf(srv)
 	s.chunks.init(ecs.GetResourceOrNil[render.Canvases](ctx.World))
 }

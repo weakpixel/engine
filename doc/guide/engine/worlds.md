@@ -9,7 +9,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 | `worldmap/worldfile` | The document types, `Decode`, `DecodeRoom`, `Validate` (standard library only) |
 | `worldmap` | The `World` asset kind, `LayerTable`, installing a world's layers into the renderer |
 | `tilemap` | Builds a room's `tilemap.Map` from the key `<file>.world.json#<room>` |
-| `game` | `Engine.LoadRoom`, `LoadRoomData`, `SetWorldData` |
+| `game` | `Engine.LoadRoom`, `LoadRoomData`, `ReplaceRoomData`, `SetWorldData` |
 
 - [The document](#the-document)
 - [Layers](#layers)
@@ -297,7 +297,7 @@ if err != nil {
 - **Packages.** With an [asset library](asset-library.md#engine), `LoadRoom` first mounts the world's package and the packages it uses, and holds the packs in the world scope, so a second room of the same world mounts nothing. With loose files it starts at once; from a pack the room spawns in the assets stage of the tick in which the packs are mounted.
 - **The room.** The methods of `game.Room` are listed in [engine.md](engine.md#rooms). `Room.LayerTable()` is the room's world layers.
 
-**Text instead of the file.** A tool that holds a world's text ahead of the saved file (an editor with unsaved edits) calls `e.SetWorldData(worldKey, data)`: the asset server then reads the world document from `data` instead of `Config.FS`, until it is called again (`nil` goes back to the file). The text is copied. A loaded World and the loaded maps of its rooms reload from a new text at the next `Update`, as when the file changes on disk; the same text again reloads nothing. Only the asset server sees the text: code that reads `Config.FS` itself still reads the file. `e.LoadRoomData(worldKey, roomID, data, opts)` is `SetWorldData` followed by `LoadRoom`; the room decodes the text set when it spawns and waits until its map was reloaded from that text, so its map and its objects never come from two versions. `opts.NoObjects` spawns a room's map without its objects and loads none of its prefabs, with `LoadRoom` and `LoadRoomData` alike.
+**Text instead of the file.** A tool that holds a world's text ahead of the saved file (an editor with unsaved edits) calls `e.SetWorldData(worldKey, data)`: the asset server then reads the world document from `data` instead of `Config.FS`, until it is called again (`nil` goes back to the file). The text is copied. A loaded World and the loaded maps of its rooms reload from a new text at the next `Update`, as when the file changes on disk; the same text again reloads nothing. Only the asset server sees the text: code that reads `Config.FS` itself still reads the file. `e.LoadRoomData(worldKey, roomID, data, opts)` is `SetWorldData` followed by `LoadRoom`; the room decodes the text set when it spawns and waits until the World and its map were reloaded from that text, so its map, its layers and its objects never come from two versions. `e.ReplaceRoomData(old, worldKey, roomID, data, opts)` is the same for a room that takes the place of `old`: `old` keeps showing and is unloaded in the tick the new room spawns, so no frame is blank. `opts.NoObjects` spawns a room's map without its objects and loads none of its prefabs, with `LoadRoom` and `LoadRoomData` alike.
 
 | Panic | When |
 | --- | --- |

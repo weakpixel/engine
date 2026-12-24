@@ -69,6 +69,30 @@ func (e *Engine) LoadRoomData(worldKey, roomID string, data []byte, opts tilemap
 	return r, nil
 }
 
+// ReplaceRoomData is [Engine.LoadRoomData] for a room that takes the place
+// of old, a room loaded before, for a tool that changed something a spawned
+// room does not follow (its layers, say): old keeps showing until the new
+// room settles, and is unloaded in the tick the new one spawns, before
+// anything draws, so no frame shows neither or both. A new room that fails
+// unloads old too, and so does unloading the new room before it spawned. An
+// old that has not spawned itself is unloaded at once. After a nil error old
+// must not be used anymore (see [Engine.UnloadRoom]); on an error it is
+// unchanged. A nil old makes it LoadRoomData.
+func (e *Engine) ReplaceRoomData(old *Room, worldKey, roomID string, data []byte, opts tilemap.SpawnOptions) (*Room, error) {
+	r, err := e.LoadRoomData(worldKey, roomID, data, opts)
+	if err != nil || old == nil {
+		return r, err
+	}
+	if !old.spawned {
+		// Nothing of old shows, but the room it was to replace does.
+		r.replaces, old.replaces = old.replaces, nil
+		e.UnloadRoom(old)
+		return r, nil
+	}
+	r.replaces = old
+	return r, nil
+}
+
 // worldText returns the text set with SetWorldData for key, or nil.
 func (e *Engine) worldText(key string) []byte {
 	if e.data == nil {

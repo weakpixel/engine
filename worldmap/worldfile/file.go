@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/maphash"
 	"path"
 	"strings"
 )
@@ -42,7 +43,19 @@ type File struct {
 	// grids). The runtime never decodes it.
 	Editor json.RawMessage `json:"editor,omitempty"`
 	Rooms  []RoomRef       `json:"rooms"`
+
+	digest uint64
 }
+
+// digestSeed seeds the digests, which only this process compares.
+var digestSeed = maphash.MakeSeed()
+
+// Digest identifies the text the File was decoded from: two Files of one
+// process with the same digest come from the same bytes (up to a hash
+// collision). It tells whether an asset that reloads in the background was
+// built from a given text yet. It changes from run to run, and is 0 for a
+// File that [Decode] did not make.
+func (f *File) Digest() uint64 { return f.digest }
 
 // Layer kinds: what a layer holds in every room.
 const (
@@ -217,6 +230,7 @@ func Decode(data []byte) (*File, error) {
 	if err := f.check(); err != nil {
 		return nil, err
 	}
+	f.digest = maphash.Bytes(digestSeed, data)
 	return &f, nil
 }
 

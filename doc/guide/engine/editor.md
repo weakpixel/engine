@@ -72,7 +72,7 @@ A session whose path is a [world](worlds.md) (`forest.world.json`) edits that wo
 | `forest.world.json` | The **overview**: every room's map at its `position`, no objects, each room's outline and name drawn over it. Rooms are moved, resized and created here, see [Editing rooms](#editing-rooms). Nothing else is selectable. |
 | `forest.world.json#start` | The **room view**: the room `start`, its map and its objects. |
 
-`editor.WorldPath(path)` splits such a path into the world key and the room id. The text given to `Open`, `OpenAt` and `Apply` is always the whole world document. The session spawns room maps from that text with [`LoadRoomData`](worlds.md#loading-a-room) and `NoObjects`, so the view shows what the host holds, not the saved file, and spawns the open room's objects itself:
+`editor.WorldPath(path)` splits such a path into the world key and the room id. The text given to `Open`, `OpenAt` and `Apply` is always the whole world document. The session spawns room maps from that text with [`ReplaceRoomData`](worlds.md#loading-a-room) and `NoObjects`, so the view shows what the host holds, not the saved file, and spawns the open room's objects itself:
 
 - **Only the open room applies.** `Apply` decodes the world's header and the open room, and diffs that room's objects by id. A change to another room reloads only its map in the overview and changes nothing in a room view. A change to the open room's tiles or pictures reloads its map; its objects stay.
 - **Coordinates.** Objects live at their world position: the room's `position` plus a root's `Transform`. Edits (`Edit`, drops, created objects through `DocumentPos(p)`) are written room-local, so moving a room never rewrites its objects.

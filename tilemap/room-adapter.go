@@ -104,6 +104,8 @@ func (l mapLoader) finishRoom(ctx *asset.FinishContext, dec roomMapFile) (Map, e
 		layers:   layers,
 		bounds:   gfx.Rect{Max: gfx.Vec2{X: float32(r.Size.X), Y: float32(r.Size.Y)}},
 
+		digest: f.Digest(),
+
 		placeholderSize: l.sprites.Get(gfx.SpriteHandle{}).Size,
 	})
 }

@@ -1,7 +1,9 @@
 package tilemap
 
 import (
+	"image"
 	"math"
+	"slices"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/gfx"
@@ -17,8 +19,11 @@ import (
 // Chunks are cached per map layer (map handle and layer index), so two
 // entities that draw the same layer share them. A chunk that has not been
 // drawn for chunkKeep ticks is freed, which bounds the GPU memory to roughly
-// what the camera saw recently; a new map version (hot reload, which also
-// follows tileset and texture reloads) drops the layer's chunks.
+// what the camera saw recently. A new map version (hot reload, which also
+// follows tileset and texture reloads) drops the chunks that show something
+// else now and keeps the rest: an editor reloads the map for every edit of
+// its world, and painting every chunk again takes a few ticks, in which the
+// layer visibly changes between chunks and single tiles.
 
 const (
 	// chunkCells is the side of a chunk in cells. With 16 px tiles a chunk
@@ -59,13 +64,49 @@ type chunkKey struct {
 // layerChunks are the chunks of one map layer, row by row.
 type layerChunks struct {
 	version    uint32 // the map version the chunks were made from
-	side       int    // cells per chunk side
+	src        chunkSource
+	side       int // cells per chunk side
 	cols, rows int
 	// pad is the margin around a chunk's cells, in pixels, that holds the
 	// parts of its tiles reaching outside them (the map's overhang).
 	pad    int
 	chunks []chunk
 	seen   uint64
+}
+
+// chunkSource is what a layer's chunks were painted from, to tell which
+// chunks a new version of the map leaves as they are. It shares the old
+// map's cells, which nothing writes to.
+type chunkSource struct {
+	origin       image.Point
+	w, h         int
+	tileW, tileH int
+	cells        []Cell
+	tilesets     []chunkTileset
+}
+
+// chunkTileset is a tileset as the chunks were painted from it: its version
+// goes up when it or its texture reloads.
+type chunkTileset struct {
+	MapTileset
+	version uint32
+}
+
+// source returns the chunkSource of layer l of m.
+func (s *TilemapExtract) source(m *Map, l *Layer) chunkSource {
+	src := chunkSource{origin: l.Origin, w: l.W, h: l.H, tileW: m.TileW, tileH: m.TileH, cells: l.Cells,
+		tilesets: make([]chunkTileset, len(m.Tilesets))}
+	for i, ts := range m.Tilesets {
+		src.tilesets[i] = chunkTileset{ts, s.tilesets.Generic().Version(asset.HandleOf[Tileset](ts.Tileset.Ref))}
+	}
+	return src
+}
+
+// sameGrid reports whether a and b differ in their cells at most, so their
+// chunks cover the same cells and a tile id draws the same.
+func (a chunkSource) sameGrid(b chunkSource) bool {
+	return a.origin == b.origin && a.w == b.w && a.h == b.h && a.tileW == b.tileW && a.tileH == b.tileH &&
+		slices.Equal(a.tilesets, b.tilesets)
 }
 
 type chunkState uint8
@@ -132,31 +173,66 @@ func (c *chunkCache) endTick() {
 	}
 }
 
-// layer returns the chunks of layer index of map h (m, l), creating them or,
-// when the map has a new version, dropping the old ones.
-func (c *chunkCache) layer(maps MapStore, h MapHandle, index int32, m *Map, l *Layer) *layerChunks {
+// layerChunks returns the chunks of layer index of map h (m, l), creating
+// them or, when the map has a new version, dropping the changed ones.
+func (s *TilemapExtract) layerChunks(h MapHandle, index int32, m *Map, l *Layer) *layerChunks {
+	c := &s.chunks
 	key := chunkKey{h, index}
-	version := maps.Generic().Version(asset.HandleOf[Map](h.Ref))
+	version := s.maps.Generic().Version(asset.HandleOf[Map](h.Ref))
 	lc := c.layers[key]
 	switch {
 	case lc == nil:
-		lc = &layerChunks{}
+		lc = &layerChunks{src: s.source(m, l)}
 		c.layers[key] = lc
 		lc.reset(m, l, version)
 	case lc.version != version:
-		c.freeLayer(lc)
-		lc.reset(m, l, version)
+		c.follow(lc, m, l, s.source(m, l), version)
 	}
 	lc.seen = c.tick
 	return lc
 }
+
+// follow brings lc up to the new version of its map: only the chunks whose
+// cells changed are dropped, unless the grid or a tileset changed too.
+func (c *chunkCache) follow(lc *layerChunks, m *Map, l *Layer, src chunkSource, version uint32) {
+	old := lc.src
+	lc.src = src
+	if !old.sameGrid(src) || lc.pad != chunkPad(m) {
+		c.freeLayer(lc)
+		lc.reset(m, l, version)
+		return
+	}
+	lc.version = version
+	for i := range lc.chunks {
+		if !lc.sameCells(i, old.cells, src.cells) {
+			c.freeChunk(&lc.chunks[i])
+		}
+	}
+}
+
+// sameCells reports whether chunk i has the same cells in a and b, both the
+// cells of a whole layer.
+func (lc *layerChunks) sameCells(i int, a, b []Cell) bool {
+	x0, y0 := i%lc.cols*lc.side, i/lc.cols*lc.side
+	x1, y1 := min(x0+lc.side, lc.src.w), min(y0+lc.side, lc.src.h)
+	for y := y0; y < y1; y++ {
+		from, to := y*lc.src.w+x0, y*lc.src.w+x1
+		if !slices.Equal(a[from:to], b[from:to]) {
+			return false
+		}
+	}
+	return true
+}
+
+// chunkPad is the margin of the chunks of m (layerChunks.pad).
+func chunkPad(m *Map) int { return int(math.Ceil(float64(m.overhang))) }
 
 func (lc *layerChunks) reset(m *Map, l *Layer, version uint32) {
 	lc.version = version
 	lc.side = max(1, min(chunkCells, maxChunkPixels/max(m.TileW, m.TileH, 1)))
 	lc.cols = (l.W + lc.side - 1) / lc.side
 	lc.rows = (l.H + lc.side - 1) / lc.side
-	lc.pad = int(math.Ceil(float64(m.overhang)))
+	lc.pad = chunkPad(m)
 	lc.chunks = make([]chunk, lc.cols*lc.rows)
 }
 
@@ -164,11 +240,16 @@ func (lc *layerChunks) reset(m *Map, l *Layer, version uint32) {
 // dropped by the next sweep.
 func (c *chunkCache) freeLayer(lc *layerChunks) {
 	for i := range lc.chunks {
-		if ch := &lc.chunks[i]; ch.state == chunkBaked {
-			c.canvases.Free(ch.canvas)
-			ch.state, ch.canvas = chunkUnbaked, render.CanvasID{}
-		}
+		c.freeChunk(&lc.chunks[i])
 	}
+}
+
+// freeChunk makes ch unbaked again, freeing its canvas.
+func (c *chunkCache) freeChunk(ch *chunk) {
+	if ch.state == chunkBaked {
+		c.canvases.Free(ch.canvas)
+	}
+	ch.state, ch.canvas = chunkUnbaked, render.CanvasID{}
 }
 
 // chunked reports whether tl draws by chunks this tick: it asks for it, there
@@ -183,7 +264,7 @@ func (s *TilemapExtract) chunked(tl *TileLayer) bool {
 // its visible animated tiles. A chunk that cannot be baked this tick (its
 // sprites are loading, or the bake budget is spent) draws tile by tile.
 func (s *TilemapExtract) pushChunks(m *Map, l *Layer, tl *TileLayer, pl placement, x0, x1, y0, y1 int) {
-	lc := s.chunks.layer(s.maps, tl.Map, tl.Index, m, l)
+	lc := s.layerChunks(tl.Map, tl.Index, m, l)
 	side := lc.side
 	gx0, gx1 := (x0-l.Origin.X)/side, (x1-1-l.Origin.X)/side+1
 	gy0, gy1 := (y0-l.Origin.Y)/side, (y1-1-l.Origin.Y)/side+1

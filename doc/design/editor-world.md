@@ -26,6 +26,7 @@ Neighbor rooms can then be shown as context later without a coordinate switch.
 The host owns the text and its undo, and the text is usually ahead of the saved file.
 Rooms are therefore spawned from the text through `Engine.LoadRoomData`, which hands the text to the asset server in place of the file (`SetWorldData`).
 A new text is a hot reload: the World asset and every loaded room map reload from it at the next update, as if the file changed on disk.
+An edit does not flicker: custom properties and names spawn nothing again, a room that does spawn again replaces the old one in one tick (`Engine.ReplaceRoomData`), and a reloaded map keeps the pre-rendered chunks whose tiles did not change.
 The rejected options were a room spawner inside the editor, which would copy and drift from the engine's layer, band and collision code, and writing the file before each apply, which would take the text and undo away from the host.
 The session spawns its maps with `NoObjects` and the open room's objects itself, so that `Apply` can diff them by id.
 

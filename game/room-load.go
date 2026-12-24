@@ -242,13 +242,16 @@ func (e *Engine) spawnRoom(rm *Room) asset.State {
 	}
 	if r.data {
 		// The text may have changed since the room was decoded, and the map
-		// may still be the one of an older text: decode again and wait until
-		// the map has the room's layers.
-		room, file, table, err := e.decodeRoom(r, e.Stores().Worlds().Get(r.ref.world))
+		// and the world may still be the ones of an older text, which keep
+		// serving while they reload: decode again and wait until both were
+		// built from the room's text. What spawns copies settings of both
+		// (tint, bands, Y-sort), so older ones would stick.
+		w := e.Stores().Worlds().Get(r.ref.world)
+		room, file, table, err := e.decodeRoom(r, w)
 		if err != nil {
 			return e.failWorldRoom(rm, err)
 		}
-		if !sameLayers(m, file) {
+		if m.WorldDigest() != file.Digest() || w.File.Digest() != file.Digest() {
 			return asset.Waiting
 		}
 		r.room, r.file, r.table = room, file, table
@@ -359,21 +362,6 @@ func (e *Engine) decodeRoom(r *worldRoom, w *worldmap.World) (*worldfile.Room, *
 		ids[i] = ly.ID
 	}
 	return room, f, worldmap.NewLayerTable(ids...), nil
-}
-
-// sameLayers reports whether map m was built from the world f: the same
-// tile and image layers, by id, in the same order.
-func sameLayers(m *tilemap.Map, f *worldfile.File) bool {
-	want := f.MapLayers()
-	if len(m.Layers) != len(want) {
-		return false
-	}
-	for i := range m.Layers {
-		if m.Layers[i].Name != want[i].ID {
-			return false
-		}
-	}
-	return true
 }
 
 // placeRoomObjects resolves the draw layers of the room's objects and moves
