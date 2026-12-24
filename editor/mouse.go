@@ -25,7 +25,7 @@ const (
 	dragResize              // the grabbed edges of the NineSlice of the one object of items follow the cursor (nine-slice-handle.go)
 	dragBox                 // a rubber band over empty space selects what it touches
 	dragRoomSelect          // a room is selected without moving it (world.go)
-	dragRoom                // a room of a world's overview follows the cursor (world.go)
+	dragRoom                // a room of a world's overview follows the cursor (room-move.go)
 	dragRoomCreate          // the corner of a new room follows the cursor (room-edit.go)
 	dragRoomResize          // the grabbed edges of a room follow the cursor (room-edit.go)
 )
@@ -429,6 +429,7 @@ func (s *Session) endDrag() {
 		s.finishBox()
 	case mode == dragRoom:
 		if moved {
+			s.landRoom(room)
 			s.emitRoomMove(room)
 		} else {
 			s.clickRoom(room)

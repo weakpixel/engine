@@ -334,21 +334,21 @@ func TestWorldDragRoom(t *testing.T) {
 	f.unzoom()
 	l := f.s.world.maps["start"].room
 	f.clickWorld(gfx.Vec2{X: -40, Y: 48})
-	f.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -30, Y: 38})
+	f.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -50, Y: 38})
 	// The default snap mode is pixel, but rooms follow the grid (8 by 8 here):
-	// (-64, 32) + (10, -10) = (-54, 22) rounds to (-56, 24).
+	// (-64, 32) + (-10, -10) = (-74, 22) rounds to (-72, 24).
 	moves := eventsOf[RoomMove](f)
-	if len(moves) != 1 || moves[0] != (RoomMove{Room: "start", X: -56, Y: 24}) {
-		t.Fatalf("moves %v, want start to (-56, 24)", moves)
+	if len(moves) != 1 || moves[0] != (RoomMove{Room: "start", X: -72, Y: 24}) {
+		t.Fatalf("moves %v, want start to (-72, 24)", moves)
 	}
 	if len(eventsOf[Edit](f)) != 0 {
 		t.Error("a room drag emitted object edits")
 	}
-	if p := f.mapPos("start"); p != (gfx.Vec2{X: -56, Y: 24}) {
+	if p := f.mapPos("start"); p != (gfx.Vec2{X: -72, Y: 24}) {
 		t.Errorf("start's map at %v while the host has not answered", p)
 	}
-	f.apply(worldText(`{"x":-56,"y":24}`, "[0]"))
-	if f.s.world.maps["start"].room != l || f.mapPos("start") != (gfx.Vec2{X: -56, Y: 24}) {
+	f.apply(worldText(`{"x":-72,"y":24}`, "[0]"))
+	if f.s.world.maps["start"].room != l || f.mapPos("start") != (gfx.Vec2{X: -72, Y: 24}) {
 		t.Error("the echo of the room move spawned the map again or moved it")
 	}
 }
@@ -441,10 +441,10 @@ func TestWorldGrids(t *testing.T) {
 	}
 	over.update()
 	over.unzoom()
-	// Rooms snap to the grid in the default pixel mode too. (-64, 32) + (20, -10) = (-44, 22) rounds to (-32, 16) on 32 by 16.
+	// Rooms snap to the grid in the default pixel mode too. (-64, 32) + (-20, -10) = (-84, 22) rounds to (-96, 16) on 32 by 16.
 	over.clickWorld(gfx.Vec2{X: -40, Y: 48})
-	over.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -20, Y: 38})
-	if m := eventsOf[RoomMove](over); len(m) != 1 || m[0] != (RoomMove{Room: "start", X: -32, Y: 16}) {
+	over.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -60, Y: 38})
+	if m := eventsOf[RoomMove](over); len(m) != 1 || m[0] != (RoomMove{Room: "start", X: -96, Y: 16}) {
 		t.Errorf("moves %v", m)
 	}
 
@@ -519,8 +519,8 @@ func TestRoomSnapAlt(t *testing.T) {
 		key  input.Key
 		want RoomMove
 	}{
-		{"alt", input.KeyAltLeft, RoomMove{Room: "start", X: -54, Y: 22}},
-		{"ctrl", input.KeyControlLeft, RoomMove{Room: "start", X: -56, Y: 24}},
+		{"alt", input.KeyAltLeft, RoomMove{Room: "start", X: -74, Y: 22}},
+		{"ctrl", input.KeyControlLeft, RoomMove{Room: "start", X: -72, Y: 24}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
@@ -528,7 +528,7 @@ func TestRoomSnapAlt(t *testing.T) {
 			f.unzoom()
 			f.clickWorld(gfx.Vec2{X: -40, Y: 48})
 			f.src.Frame.Keys.Set(tc.key)
-			f.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -30, Y: 38})
+			f.dragWorld(gfx.Vec2{X: -40, Y: 48}, gfx.Vec2{X: -50, Y: 38})
 			if m := eventsOf[RoomMove](f); len(m) != 1 || m[0] != tc.want {
 				t.Errorf("moves %v, want %v", m, tc.want)
 			}
@@ -686,16 +686,20 @@ func TestRoomCreate(t *testing.T) {
 		t.Error("a create drag moved a room or edited an object")
 	}
 
-	// Dragging up and to the left gives the same kind of rectangle, and a
-	// drag over an existing room still creates (the tool wins over moves).
+	// Dragging up and to the left gives the same kind of rectangle.
 	g := createFixture(t)
-	g.dragWorld(gfx.Vec2{X: -40, Y: 50}, gfx.Vec2{X: -90, Y: 20})
-	want = RoomCreate{Room: "room-1", Position: gfx.Vec2{X: -88, Y: 24}, Size: gfx.Vec2{X: 48, Y: 24}}
+	g.dragWorld(gfx.Vec2{X: -98, Y: 112}, gfx.Vec2{X: -150, Y: 82})
+	want = RoomCreate{Room: "room-1", Position: gfx.Vec2{X: -152, Y: 80}, Size: gfx.Vec2{X: 56, Y: 32}}
 	if got := eventsOf[RoomCreate](g); len(got) != 1 || got[0] != want {
 		t.Errorf("creates %v, want %v", got, want)
 	}
-	if len(eventsOf[RoomMove](g)) != 0 {
-		t.Error("the drag moved the room under the cursor")
+
+	// A drag that begins inside a room neither creates nor moves one (the
+	// tool wins over moves), and keeps the tool.
+	in := createFixture(t)
+	in.dragWorld(gfx.Vec2{X: -40, Y: 50}, gfx.Vec2{X: -90, Y: 20})
+	if len(in.events) != 0 || in.s.RoomTool() != RoomToolCreate {
+		t.Errorf("a create drag from inside a room: tool %v, events %v", in.s.RoomTool(), in.events)
 	}
 }
 

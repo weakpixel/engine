@@ -59,6 +59,14 @@ Rooms are edited on the world grid whatever the snap mode is, with Alt for whole
 The snap mode and its Ctrl toggle were made for objects, which move on a layer grid, and a room that follows "pixel" by default lands off the grid its neighbors sit on.
 This replaced the first version, where a room drag followed the snap mode like an object.
 
+**Rooms do not overlap.**
+Rooms are laid out side by side, so no drag leaves one on top of another.
+A created or resized rectangle ends at the borders of the others.
+A moved room holds at a border, then lets go.
+A hard stop would trap a room behind its neighbors, so a drag that goes further crosses them, and a release over a room lands on the closest free place.
+The held place is computed from where the cursor wants the room and nothing else, so every border behaves the same from both sides and dragging back undoes a drag.
+The session enforces this, not `worldedit` or the file format: a world whose rooms already overlap still opens, and moving a room repairs it.
+
 **A tool, not a modifier.**
 Creating is a room tool the host selects (`settings.roomTool`), because a drag from empty space already has a meaning for rooms of a future selection box, and a modifier would not be visible on a toolbar.
 The tool returns to select after one room, so a click on the host's button is one room, and the session tells the host (`roomTool`) so its button follows.
@@ -112,5 +120,5 @@ Editing is a direct text edit by the host (`worldedit.SetWorldCamera`, `SetRoomC
 
 - Neighbor rooms as context in the room view, and selecting objects across rooms.
 - Thumbnails for the overview of a large world.
-- A warning for rooms that overlap or for content outside its room (overlap is only drawn in a warning color while a rectangle is edited).
+- A warning for rooms that overlap in the file, or for content outside its room.
 - Band effects and Y-sort in the overview beyond what each room's spawn installs.

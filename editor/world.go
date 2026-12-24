@@ -664,23 +664,6 @@ func (s *Session) roomSnap(p, axes gfx.Vec2) gfx.Vec2 {
 	return g.Snap(p, axes)
 }
 
-// dragRoomTo puts the dragged room where the cursor at world position p
-// takes it, rounded by [Session.roomSnap].
-func (s *Session) dragRoomTo(p gfx.Vec2) {
-	ms := &s.mouse
-	v := s.world
-	i := slices.IndexFunc(v.rooms, func(r Room) bool { return r.ID == ms.room })
-	m := v.maps[ms.room]
-	if i < 0 || m == nil {
-		return
-	}
-	d := p.Sub(ms.grab)
-	pos := s.roomSnap(ms.roomStart.Add(d), gfx.Vec2{X: axisMoved(1, d.X), Y: axisMoved(1, d.Y)})
-	v.rooms[i].Position = pos
-	s.moveMap(m, pos)
-	ms.moved = ms.moved || pos != ms.roomStart
-}
-
 // clickRoom takes a click on the room id ("" for no room, in a room view):
 // a second click on it within [DoubleClick] of the first reports a
 // [RoomOpen].
@@ -724,11 +707,15 @@ func (w *worldView) inOpenRoom(p gfx.Vec2) bool {
 	return p.X >= r.Min.X && p.X <= r.Max.X && p.Y >= r.Min.Y && p.Y <= r.Max.Y
 }
 
-// emitRoomMove reports the dragged room's position as a RoomMove.
+// emitRoomMove reports the dragged room's position as a RoomMove, unless the
+// drag ended where it began. (ms.roomStart outlives the drag, which only
+// resets the mode.)
 func (s *Session) emitRoomMove(id string) {
 	for _, r := range s.world.rooms {
 		if r.ID == id {
-			s.emit(RoomMove{Room: id, X: r.Position.X, Y: r.Position.Y})
+			if r.Position != s.mouse.roomStart {
+				s.emit(RoomMove{Room: id, X: r.Position.X, Y: r.Position.Y})
+			}
 			return
 		}
 	}
