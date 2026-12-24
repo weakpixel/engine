@@ -619,7 +619,9 @@ func (r *Rooms) travelingEntities() []ecs.Entity {
 	out = append(out, r.carried...)
 	for i := range r.scroll.loaded {
 		for _, o := range r.scroll.loaded[i].room.Objects() {
-			if !ecs.HasComp[Traveler](r.w, o.Entity) && r.Travels(o.Entity) {
+			// A room keeps the objects that died (a coin picked up) in its
+			// list, and HasComp panics on a dead entity.
+			if r.w.IsAlive(o.Entity) && !ecs.HasComp[Traveler](r.w, o.Entity) && r.Travels(o.Entity) {
 				out = append(out, o.Entity)
 			}
 		}
@@ -685,6 +687,8 @@ func (r *Rooms) findSpawn(name string) (gfx.Vec2, bool) {
 		for _, o := range l.Objects() {
 			if l != r.current {
 				inOther[o.Entity] = true
+			} else if !r.w.IsAlive(o.Entity) {
+				continue // a room keeps its dead objects in the list
 			} else if s := ecs.GetCompOrNil[Spawn](r.w, o.Entity); s != nil && s.Name == name {
 				if t := ecs.GetCompOrNil[gfx.Transform](r.w, o.Entity); t != nil {
 					return t.Pos, true

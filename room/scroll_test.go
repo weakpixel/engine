@@ -465,6 +465,37 @@ func TestScrollGoToShowsNeighbors(t *testing.T) {
 	s.noErrors(t)
 }
 
+// TestScrollGoToAfterObjectDied: a room object that died (a coin picked up)
+// stays in its room's object list; a GoTo while that room is loaded skips
+// it instead of asking a dead entity whether it travels.
+func TestScrollGoToAfterObjectDied(t *testing.T) {
+	s := enterStrip(t, nil)
+	s.walkBy(t, 200, nil)
+	s.e.World().DeleteEntity(s.mustObject(t, "barrel"))
+	s.update(t, 1)
+	s.rooms.GoTo("d", "door", Seconds(0, 0))
+	s.idle(t)
+	if s.rooms.Room() != "d" {
+		t.Errorf("room %q, want d", s.rooms.Room())
+	}
+	s.noErrors(t)
+}
+
+// TestGoToSpawnPastDeadObject: looking for a spawn in a room whose objects
+// include a dead one skips it.
+func TestGoToSpawnPastDeadObject(t *testing.T) {
+	s := enterStrip(t, nil)
+	s.walkBy(t, 200, nil)
+	s.e.World().DeleteEntity(s.mustObject(t, "barrel"))
+	s.update(t, 1)
+	if _, ok := s.rooms.findSpawn("nowhere"); ok {
+		t.Error("found the spawn nowhere")
+	}
+	if _, ok := s.rooms.findSpawn("door"); !ok {
+		t.Error("no spawn door in b")
+	}
+}
+
 // TestScrollToAnotherWorld: leaving for another world unloads every room of
 // the old one.
 func TestScrollToAnotherWorld(t *testing.T) {
