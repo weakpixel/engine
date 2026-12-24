@@ -70,6 +70,8 @@ type worldView struct {
 	// file is the last applied world text, decoded: a resize reads the
 	// room it shifts from it (room-shift.go).
 	file *worldfile.File
+	// text is what file was decoded from.
+	text []byte
 	// resizing are the resizes that wait for a prefab to load.
 	resizing []pendingResize
 	// created are the rooms the session reported with RoomToolCreate that the
@@ -270,6 +272,7 @@ func (s *Session) openWorld(key, room string, text []byte) error {
 	s.world = &worldView{key: key, room: room, maps: map[string]*roomMap{}}
 	s.e.SetWorldData(key, text)
 	s.world.update(f, r)
+	s.world.text = slices.Clone(text)
 	s.syncWorldHidden()
 	if err := s.world.syncMaps(s, f, text); err != nil {
 		s.closeDocument()
@@ -308,9 +311,14 @@ func (s *Session) applyWorld(text []byte) error {
 	s.e.SetWorldData(w.key, text)
 	prevPos, prevTable, prevLayers := w.pos, w.table, w.layers
 	w.update(f, r)
+	w.text = slices.Clone(text)
 	s.syncWorldHidden()
-	if err := w.syncMaps(s, f, text); err != nil {
-		return err
+	// During a Play that left the room the maps are the director's, which
+	// follow the text by themselves; Stop makes the session's own again.
+	if !s.rooms.entered {
+		if err := w.syncMaps(s, f, text); err != nil {
+			return err
+		}
 	}
 	if r == nil {
 		s.applied(nil)
@@ -730,6 +738,7 @@ func (s *Session) closeWorld() {
 	if s.world == nil {
 		return
 	}
+	s.stopRooms()
 	for _, m := range s.world.maps {
 		s.e.UnloadRoom(m.room)
 	}

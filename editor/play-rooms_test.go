@@ -1,0 +1,192 @@
+package editor
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/room"
+)
+
+// hero is a traveler the camera follows, at x, y of the room.
+func heroObject(x, y float32) string {
+	o := worldObject("hero", "actors", x, y, 0)
+	return strings.Replace(o, `"components":{`, `"components":{"RoomTraveler":{},"CameraTarget":{},`, 1)
+}
+
+// rowText is worldText with loft right of start, open borders, and objects
+// in start.
+func rowText(objects ...string) string {
+	s := worldText(`{"x":-64,"y":0}`, "[0]", objects...)
+	return strings.Replace(s, `"tileSize"`, `"borders":"open","tileSize"`, 1)
+}
+
+// playFixture opens the room start of rowText in a game with a room director.
+func playFixture(t *testing.T, cfg room.Config, objects ...string) (*fixture, *room.Rooms) {
+	t.Helper()
+	files := worldFiles(t, worldText(startAt, "[0]"))
+	f := newFixtureFS(t, Config{Path: "w.world.json#start"}, files)
+	if cfg.OnError == nil {
+		cfg.OnError = func(err error) { t.Error(err) }
+	}
+	d := room.Install(f.e, cfg)
+	f.update()
+	f.open(rowText(objects...))
+	f.settleRooms()
+	return f, d
+}
+
+func (f *fixture) updates(n int) {
+	f.t.Helper()
+	for range n {
+		f.update()
+	}
+}
+
+func TestPlayLeavesTheRoom(t *testing.T) {
+	var log []string
+	f, d := playFixture(t, room.Config{
+		OnEnter:  func(ev room.Entered) { log = append(log, "enter "+ev.To) },
+		OnUnload: func(r *game.Room) { log = append(log, "unload "+r.ID()) },
+	}, heroObject(56, 16), worldObject("rock", "actors", 8, 8, 0))
+	w := f.e.World()
+	f.s.Select("hero")
+	entities, rooms := countEntities(w), len(f.e.Rooms())
+	cam := *f.e.Camera()
+
+	for range 2 {
+		log = nil
+		f.s.Play()
+		for i := range 8 {
+			f.update()
+			if n := heroes(w); n < 1 || i > 4 && n != 1 {
+				t.Fatalf("tick %d: %d heroes", i, n)
+			}
+		}
+		if d.Room() != "start" || len(d.Loaded()) != 2 || len(f.e.Rooms()) != 3 {
+			t.Fatalf("room %q, %d of the director's, %d in the engine", d.Room(), len(d.Loaded()), len(f.e.Rooms()))
+		}
+		hero, _ := f.s.Entity("hero")
+		if f.pos("hero") != (gfx.Vec2{X: -8, Y: 16}) || !w.IsAlive(hero) {
+			t.Fatalf("hero at %v", f.pos("hero"))
+		}
+		ecs.GetComp[gfx.Transform](w, hero).Pos.X = 10
+		f.updates(3)
+		if d.Room() != "loft" || strings.Join(log, ",") != "enter start,enter loft" {
+			t.Fatalf("room %q, log %v", d.Room(), log)
+		}
+
+		f.s.Stop()
+		if d.Room() != "" || d.Current() != nil || f.pos("hero") != (gfx.Vec2{X: -8, Y: 16}) {
+			t.Fatalf("after Stop: room %q, hero at %v", d.Room(), f.pos("hero"))
+		}
+		if n := layers(f); n < 2 {
+			t.Errorf("%d map layers right after Stop: the view goes blank", n)
+		}
+		f.updates(2)
+		f.settleRooms()
+		f.update()
+		if n := countEntities(w); n != entities || len(f.e.Rooms()) != rooms {
+			t.Errorf("after Stop: %d entities and %d rooms, want %d and %d", n, len(f.e.Rooms()), entities, rooms)
+		}
+		if c := f.e.Camera(); c.Pos != cam.Pos || c.Zoom != cam.Zoom || f.e.Held() {
+			t.Errorf("after Stop: camera %v at %v, held %v", c.Pos, c.Zoom, f.e.Held())
+		}
+		if got := f.s.Selected(); len(got) != 1 || got[0] != "hero" {
+			t.Errorf("selection %v", got)
+		}
+	}
+}
+
+// TestPlayStopAtEveryTick: Stop works in every moment of the start.
+func TestPlayStopAtEveryTick(t *testing.T) {
+	f, _ := playFixture(t, room.Config{}, heroObject(56, 16))
+	w := f.e.World()
+	entities, rooms := countEntities(w), len(f.e.Rooms())
+	for n := range 10 {
+		f.s.Play()
+		f.updates(n)
+		f.s.Stop()
+		f.updates(2)
+		f.settleRooms()
+		f.update()
+		if got := countEntities(w); got != entities || len(f.e.Rooms()) != rooms || f.e.Held() {
+			t.Fatalf("Stop after %d ticks: %d entities, %d rooms, want %d and %d; held %v", n, got, len(f.e.Rooms()), entities, rooms, f.e.Held())
+		}
+	}
+}
+
+func TestPlayEditsWhilePlaying(t *testing.T) {
+	f, _ := playFixture(t, room.Config{}, heroObject(56, 16), worldObject("rock", "actors", 8, 8, 0), worldObject("coin", "actors", 24, 8, 0))
+	w := f.e.World()
+	f.s.Play()
+	f.updates(5)
+	coin, _ := f.s.Entity("coin")
+	w.DeleteEntity(coin)
+	text := rowText(heroObject(56, 16), worldObject("rock", "actors", 16, 8, 0), worldObject("coin", "actors", 40, 8, 0), worldObject("new", "actors", 32, 8, 0))
+	for range 2 {
+		f.apply(text)
+		f.updates(2)
+	}
+	if f.pos("rock") != (gfx.Vec2{X: -48, Y: 8}) || f.pos("new") != (gfx.Vec2{X: -32, Y: 8}) {
+		t.Errorf("rock at %v, new at %v", f.pos("rock"), f.pos("new"))
+	}
+	if _, ok := f.s.Entity("coin"); ok {
+		t.Error("an edit brought the picked up coin back")
+	}
+	f.s.Stop()
+	f.updates(2)
+	if f.pos("coin") != (gfx.Vec2{X: -24, Y: 8}) || f.pos("rock") != (gfx.Vec2{X: -48, Y: 8}) {
+		t.Errorf("after Stop: coin at %v, rock at %v", f.pos("coin"), f.pos("rock"))
+	}
+}
+
+// TestPlayKeepsTheRoom: with NoExits Play runs the session's own objects.
+func TestPlayKeepsTheRoom(t *testing.T) {
+	f, d := playFixture(t, room.Config{NoExits: true}, heroObject(56, 16))
+	before, _ := f.s.Entity("hero")
+	f.s.Play()
+	f.updates(5)
+	if after, _ := f.s.Entity("hero"); after != before || d.Current() != nil {
+		t.Errorf("hero %v became %v, director in %q", before, after, d.Room())
+	}
+}
+
+// TestPlayRoomWithoutHero: a room the hero is not placed in plays without a
+// report.
+func TestPlayRoomWithoutHero(t *testing.T) {
+	f, d := playFixture(t, room.Config{}, worldObject("rock", "actors", 8, 8, 0))
+	f.s.Play()
+	f.updates(150)
+	if d.Room() != "start" {
+		t.Errorf("room %q", d.Room())
+	}
+}
+
+// TestPlayRoomWithWarnings: a room the game cannot load, because a drawn
+// object has no layer, plays the session's own objects without an error.
+func TestPlayRoomWithWarnings(t *testing.T) {
+	f, d := playFixture(t, room.Config{}, heroObject(56, 16), worldObject("stray", "", 8, 8, 0))
+	f.s.Play()
+	f.updates(5)
+	if n := heroes(f.e.World()); d.Current() != nil || n != 1 {
+		t.Errorf("director in %q, %d heroes", d.Room(), n)
+	}
+}
+
+func heroes(w *ecs.World) (n int) {
+	for range ecs.NewView1[room.Traveler](w).Each() {
+		n++
+	}
+	return n
+}
+
+// layers counts the spawned map layers of all rooms.
+func layers(f *fixture) (n int) {
+	for _, r := range f.e.Rooms() {
+		n += len(r.Map().Layers)
+	}
+	return n
+}

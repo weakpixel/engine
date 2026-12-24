@@ -116,6 +116,20 @@ Play applies the open room's camera settings explicitly (`Engine.ApplyRoomCamera
 Stop gives the editor camera back (position and zoom), which also undoes what a zoom policy wrote during Play.
 Editing is a direct text edit by the host (`worldedit.SetWorldCamera`, `SetRoomCamera`), with no protocol message.
 
+## Play across rooms
+
+Play in a room view is the game's own room director entering the open room from the session's text (`room.Rooms.PlayFrom`), not a second implementation of scrolling and exits inside the editor.
+So whatever a room change does in the game (hooks, events, camera, loading ahead) happens in Play too.
+The other way, giving the director the session's own objects, was rejected: a room that unloads and loads again would exist twice, once from the text and once from the session.
+
+**Nothing flickers.**
+The session's maps and objects show until the director's room has spawned, and are deleted at the start of the next tick, before any game system runs, because the director holds the simulation until then.
+Stop takes the director's rooms back (`room.Rooms.Release`), deletes their objects and leaves their maps in place until the session's own have spawned.
+
+**Ids keep working.**
+The document's ids point to the director's entities during Play, so the live values and a new text reach them.
+An object that is gone stays gone when a new text arrives, since every edit would else bring back what the hero picked up.
+
 ## Not built yet
 
 - Neighbor rooms as context in the room view, and selecting objects across rooms.

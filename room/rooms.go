@@ -76,8 +76,7 @@ type Config struct {
 	KeepSimulating bool
 	// NoExits keeps exits from firing (they still get their debug shapes)
 	// and closes every border, so no other room loads; GoTo still works.
-	// Editor builds set it, so playing a room in the editor never unloads
-	// it.
+	// In an editor build it keeps Play inside the open room (PlayFrom).
 	NoExits bool
 	// Scene, when set, makes the director a system of that scene instead of
 	// the root, and loads rooms through it (game.Scene.LoadRoom), so
@@ -158,6 +157,9 @@ type Rooms struct {
 	enteredAt uint64
 	entered   bool
 	scrolled  bool
+	// anyRoom is set while a level editor plays the room it has open
+	// (PlayFrom), which may be one the hero is not placed in.
+	anyRoom bool
 
 	// The last Entered and Left and how many there were (see LastEntered).
 	lastEntered     Entered

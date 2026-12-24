@@ -450,6 +450,7 @@ import (
 	"image/color"
 	"io/fs"
 
+	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/asset/library"
 	engine "github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/render"
@@ -499,18 +500,19 @@ func Config(cfg engine.Config, fsys fs.FS) (engine.Config, error) {
 }
 
 // AddSystems adds the game's systems to e. The editor build calls it too:
-// there the systems run when you press Play.
+// there the systems run when you press Play, and the room director lets the
+// player walk from the open room into the next one.
 func AddSystems(e *engine.Engine) {
+	room.Install(e, room.Config{})
 	e.AddRunner(engine.StageSimulate, "player", &PlayerSystem{})
 }
 
-// EnterFirstRoom adds the room director and enters FirstRoom: at once from
+// EnterFirstRoom enters FirstRoom: at once from
 // loose or embedded files, a few ticks later from a pack (the webassets
 // build), once the pack of its package is mounted. The editor build does not
 // call it: the editor opens the world itself.
 func EnterFirstRoom(e *engine.Engine) {
-	rooms := room.Install(e, room.Config{})
-	rooms.Start(World, FirstRoom, "")
+	ecs.GetResource[room.Rooms](e.World()).Start(World, FirstRoom, "")
 }
 -- game/player-system.go --
 package game
