@@ -42,3 +42,6 @@ func Initial() map[string]json.RawMessage { return nil }
 
 // GameScript returns "": a native editor reads game.gs from disk.
 func GameScript() string { return "" }
+
+// GameConfig returns "": a native editor reads game.json from disk.
+func GameConfig() string { return "" }

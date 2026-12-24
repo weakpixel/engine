@@ -4,10 +4,10 @@
 //
 //	go run .
 //
-// game.gs stays the description of the game (window, screen, input, systems,
-// first level); this file builds the engine from it. Add the game's Go
+// game.gs and game.json stay the description of the game (window, screen,
+// input, systems, first room); this file builds the engine from it. Add the game's Go
 // systems, components and assets after Setup. Saved changes of the assets
-// reload while the game runs; game.gs is read once at the start.
+// reload while the game runs; the two files are read once at the start.
 package main
 
 import (
@@ -24,11 +24,11 @@ import (
 )
 
 func main() {
-	src, err := os.ReadFile("game.gs")
+	src, err := scriptgame.ReadSource(os.DirFS("."))
 	if err != nil {
 		log.Fatal(err)
 	}
-	g, err := scriptgame.Load(scriptgame.Source{Name: "game.gs", Text: src})
+	g, err := scriptgame.Load(src)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -45,9 +45,7 @@ func main() {
 	// Add the game's own Go systems here, after Setup.
 	g.Start(e)
 
-	w, h := g.WindowSize()
-	ebiten.SetWindowSize(w, h)
-	ebiten.SetWindowTitle(g.Title())
+	g.ApplyWindow(e.Window(), nil)
 	runErr := ebiten.RunGame(e)
 	e.Close()
 	if runErr != nil {

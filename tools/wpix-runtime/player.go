@@ -9,6 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/script"
 	"github.com/weakpixel/engine/scriptgame"
 )
@@ -20,16 +21,14 @@ const watchInterval = 500 * time.Millisecond
 // source is where a game's files come from: a folder on disk, a packed
 // folder next to the executable or a web server.
 type source interface {
-	// name is the name of game.gs in error positions.
-	name() string
-	// readGame returns the text of game.gs and a stamp that differs for
-	// every version of it.
-	readGame() (src []byte, stamp string, err error)
-	// gameStamp returns the current stamp of game.gs without reading it.
-	gameStamp() (string, error)
+	// readGame returns the texts of game.gs and game.json, with their names
+	// in error positions, and the stamp of this version.
+	readGame() (scriptgame.Source, stamp, error)
+	// gameStamp returns the current stamp without reading the files.
+	gameStamp() (stamp, error)
 	// assetFS is the asset library root.
 	assetFS() fs.FS
-	// watching reports whether game.gs and the assets change while the game
+	// watching reports whether game.gs, game.json and the assets change while the game
 	// runs (a development folder), so the player checks for changes and the
 	// engine reloads assets.
 	watching() bool
@@ -39,8 +38,24 @@ type source interface {
 	assetChanges() <-chan []string
 }
 
+// stamp identifies a version of the files that describe the game: each part
+// differs for every version of its file.
+type stamp struct {
+	// game is of game.gs, config of game.json, "" without one.
+	game, config string
+}
+
+// changedFile names the file that differs between two stamps, game.gs when
+// both do.
+func (s stamp) changedFile(old stamp) string {
+	if s.game == old.game {
+		return gameconfig.FileName
+	}
+	return scriptgame.GameFile
+}
+
 // player is the ebiten.Game of the window. It holds the current engine and
-// swaps it when game.gs changes, so the window stays open across restarts.
+// swaps it when game.gs or game.json changes, so the window stays open across restarts.
 type player struct {
 	src source
 	out io.Writer
@@ -49,19 +64,19 @@ type player struct {
 	start scriptgame.Start
 	// tune lets a test change the engine config (headless, manual input).
 	tune func(game.Config) game.Config
-	// interval is how long to wait between checks of game.gs; 0 checks on
+	// interval is how long to wait between checks of the stamp; 0 checks on
 	// every Update.
 	interval time.Duration
 
 	engine    *game.Engine
 	game      *scriptgame.Game
-	loaded    string // stamp of the loaded game.gs
-	failed    string // stamp of the last game.gs that failed
+	loaded    stamp // the version that runs
+	failed    stamp // the last version that failed
 	lastCheck time.Time
 }
 
 // newPlayer loads game.gs and builds the first engine. The error is the
-// reason the game cannot start (every problem of game.gs, with positions).
+// reason the game cannot start (every problem of game.gs and game.json, with positions).
 // start, when its World is set, is the room to open instead of the game's.
 func newPlayer(src source, start scriptgame.Start, out io.Writer, tune func(game.Config) game.Config, interval time.Duration) (*player, error) {
 	p := &player{src: src, start: start, out: out, tune: tune, interval: interval}
@@ -71,16 +86,18 @@ func newPlayer(src source, start scriptgame.Start, out io.Writer, tune func(game
 	return p, nil
 }
 
-// load builds a new engine from game.gs and swaps it in, closing the old
-// one. On any error nothing changes.
+// load builds a new engine from the game's files and swaps it in, closing the
+// old one. The window gets the title, the size and the settings that changed.
+// On any error nothing changes.
 func (p *player) load() error {
-	text, stamp, err := p.src.readGame()
+	src, version, err := p.src.readGame()
 	if err != nil {
 		return err
 	}
-	g, err := scriptgame.Load(scriptgame.Source{Name: p.src.name(), Text: text, Start: p.start})
+	src.Start = p.start
+	g, err := scriptgame.Load(src)
 	if err != nil {
-		p.failed = stamp
+		p.failed = version
 		return err
 	}
 	cfg := game.Config{AssetChanges: p.src.assetChanges()}
@@ -97,7 +114,7 @@ func (p *player) load() error {
 	}
 	cfg, err = g.Config(cfg, p.src.assetFS())
 	if err != nil {
-		p.failed = stamp
+		p.failed = version
 		return err
 	}
 	e := game.New(cfg)
@@ -107,11 +124,12 @@ func (p *player) load() error {
 	if p.engine != nil {
 		p.engine.Close()
 	}
-	p.engine, p.game, p.loaded = e, g, stamp
+	p.engine, p.game, p.loaded = e, g, version
+	p.failed = stamp{}
 	return nil
 }
 
-// reloadIfChanged restarts the game when game.gs changed since the last load
+// reloadIfChanged restarts the game when game.gs or game.json changed since the last load
 // or failed attempt. A version that fails is printed once and the running
 // game stays.
 func (p *player) reloadIfChanged() {
@@ -119,15 +137,20 @@ func (p *player) reloadIfChanged() {
 		return
 	}
 	p.lastCheck = time.Now()
-	stamp, err := p.src.gameStamp()
-	if err != nil || stamp == p.loaded || stamp == p.failed {
+	version, err := p.src.gameStamp()
+	if err != nil || version == p.loaded || version == p.failed {
 		return
 	}
+	last := p.loaded
+	if p.failed != (stamp{}) {
+		last = p.failed
+	}
+	name := version.changedFile(last)
 	if err := p.load(); err != nil {
-		fmt.Fprintf(p.out, "game.gs not reloaded, the old game keeps running:\n%v\n", err)
+		fmt.Fprintf(p.out, "%s not reloaded, the old game keeps running:\n%v\n", name, err)
 		return
 	}
-	fmt.Fprintln(p.out, "game.gs reloaded")
+	fmt.Fprintf(p.out, "%s reloaded\n", name)
 }
 
 // Update implements ebiten.Game.

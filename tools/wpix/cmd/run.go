@@ -15,7 +15,7 @@ func newRunCmd() *cobra.Command {
 		Short: "Run the game project in dir (default: the current folder)",
 		Long: "run opens the game. A script project (game.gs, no go.mod) runs on the wpix-runtime of the engine\n" +
 			"version that .weakpixel.json pins in \"engine\", downloaded once into the user cache; saved\n" +
-			"changes of game.gs and the assets reload. A Go project runs with go run . in dir.\n" +
+			"changes of game.gs, game.json and the assets reload. A Go project runs with go run . in dir.\n" +
 			"With --web a script project is served to a browser, with the same hot reload.\n" +
 			"With --world a script project opens in that world, and stays there when it restarts.\n\n" +
 			"WPIX_RUNTIME names a local wpix-runtime binary and skips the download; WPIX_RELEASE_URL and\n" +

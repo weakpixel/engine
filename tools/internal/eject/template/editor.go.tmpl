@@ -16,14 +16,15 @@ import (
 // main is the editor build's entry: the editor tools build this package with
 // -tags editor and show the game in the world editor (go run -tags editor .
 // opens it in a window). The host connects the editor and opens the world;
-// the game only adds its systems, so the first room of game.gs does not
+// the game only adds its systems, so the first room of the game does not
 // start. See doc/guide/engine/editor.md.
 func main() {
-	src, err := os.ReadFile("game.gs")
+	src, err := scriptgame.ReadSource(os.DirFS("."))
 	if err != nil {
 		log.Fatal(err)
 	}
-	g, err := scriptgame.Load(scriptgame.Source{Name: "game.gs", Text: src, Direct: true})
+	src.Direct = true // the editor opens a room itself
+	g, err := scriptgame.Load(src)
 	if err != nil {
 		log.Fatal(err)
 	}

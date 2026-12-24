@@ -40,6 +40,7 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/tools/internal/cli"
 )
 
@@ -54,8 +55,9 @@ type Options struct {
 	Dir    string // the build directory, served at /
 	Addr   string // address to listen on
 	Assets string // asset directory, served under /assets/ and watched; may be empty
-	// Game is a game.gs served at /game.gs and watched: a change is
-	// published as the key "game.gs". May be empty.
+	// Game is a game.gs served at /game.gs and watched, with the game.json
+	// next to it: a change is published as the key "game.gs" or
+	// "game.json". May be empty.
 	Game string
 	// Query is appended to the address in the printed URL ("?dev").
 	Query string
@@ -99,8 +101,9 @@ func Run(ctx context.Context, opts Options, stdout io.Writer) error {
 // asset directory's changes to event-stream clients.
 type Server struct {
 	dir, assets string
-	// game is the file served at /game.gs, "" for none.
-	game string
+	// gameFiles are the files served and watched by [Server.WatchGame], by
+	// their key.
+	gameFiles map[string]string
 	// ignore holds the asset folder's .assetignore rules, read once by
 	// New: ignored files are neither served nor reported, as in a packed
 	// build. A changed ignore file takes effect at the next start.
@@ -114,7 +117,7 @@ type Server struct {
 // every interval until ctx ends. The tree is scanned once before New
 // returns, so only changes after that are reported.
 func New(ctx context.Context, dir, assets string, interval time.Duration) *Server {
-	s := &Server{dir: dir, assets: assets, subs: map[chan []string]struct{}{}}
+	s := &Server{dir: dir, assets: assets, gameFiles: map[string]string{}, subs: map[chan []string]struct{}{}}
 	if assets != "" {
 		// Bad lines are skipped here; wpix assets check reports them.
 		s.ignore, _ = library.ReadIgnore(os.DirFS(assets))
@@ -140,14 +143,23 @@ func New(ctx context.Context, dir, assets string, interval time.Duration) *Serve
 }
 
 // GameKey is the key that a change of the game file is published under, and
-// the URL path (below the root) the file is served at.
+// the URL path (below the root) the file is served at. The settings file next
+// to it uses its own name, [gameconfig.FileName], the same way.
 const GameKey = "game.gs"
 
-// WatchGame serves file at /game.gs and, every interval until ctx ends,
-// publishes [GameKey] when its modification time or size changes. Call it
+// WatchGame serves file at /game.gs and the game.json next to it at
+// /game.json (404 while there is none) and, every interval until ctx ends,
+// publishes the key of each that changed, appeared or went away. Call it
 // before Handler.
 func (s *Server) WatchGame(ctx context.Context, file string, interval time.Duration) {
-	s.game = file
+	s.watchFile(ctx, GameKey, file, interval)
+	s.watchFile(ctx, gameconfig.FileName, filepath.Join(filepath.Dir(file), gameconfig.FileName), interval)
+}
+
+// watchFile serves file at /key and publishes key when its modification time
+// or size changes.
+func (s *Server) watchFile(ctx context.Context, key, file string, interval time.Duration) {
+	s.gameFiles[key] = file
 	stampOf := func() stamp {
 		info, err := os.Stat(file)
 		if err != nil {
@@ -166,7 +178,7 @@ func (s *Server) WatchGame(ctx context.Context, file string, interval time.Durat
 			case <-t.C:
 				if cur := stampOf(); cur != prev {
 					prev = cur
-					s.publish([]string{GameKey})
+					s.publish([]string{key})
 				}
 			}
 		}
@@ -178,8 +190,8 @@ func (s *Server) WatchGame(ctx context.Context, file string, interval time.Durat
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServer(http.Dir(s.dir)))
-	if s.game != "" {
-		mux.HandleFunc("/"+GameKey, func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, s.game) })
+	for key, file := range s.gameFiles {
+		mux.HandleFunc("/"+key, func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, file) })
 	}
 	if s.assets != "" {
 		mux.HandleFunc("/assets/"+library.CatalogFile, s.catalog)

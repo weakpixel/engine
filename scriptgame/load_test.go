@@ -37,7 +37,7 @@ func TestLoadErrors(t *testing.T) {
 	}{
 		{"wrong package", "package behavior\nfunc main() {}", []string{"game.gs: package behavior: game.gs starts with package main"}},
 		{"no main", "package main\nfunc other() {}", []string{"game.gs needs a func main()"}},
-		{"no start", "package main\nfunc main() { engine.Title(\"x\") }", []string{"main never called engine.StartWorld(world, room, spawn)"}},
+		{"no start", "package main\nfunc main() { engine.Title(\"x\") }", []string{"call engine.StartWorld(world, room, spawn) in main"}},
 		{"start twice", "package main\nfunc main() {\n\tengine.StartWorld(\"a.world.json\", \"\", \"\")\n\tengine.StartWorld(\"b.world.json\", \"\", \"\")\n}", []string{"game.gs:4:", "engine.StartWorld", "called twice"}},
 		{"world key", "package main\nfunc main() { engine.StartWorld(\"w.world\", \"\", \"\") }", []string{"engine.StartWorld: argument 1: \"w.world\" is not a .world.json world"}},
 		{"bad stage", "package main\nfunc main() { engine.System(7, \"s\", \"global/lib/a\", \"A\") }", []string{"want a stage"}},

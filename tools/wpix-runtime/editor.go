@@ -10,19 +10,21 @@ import (
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/script"
 	"github.com/weakpixel/engine/scriptgame"
 )
 
-// hostGame loads the script text of the game named name (its positions use
-// the name) and describes the game to the level editor host: the engine
+// hostGame loads the files of the game (their names are in its error
+// positions) and describes the game to the level editor host: the engine
 // config from the description, and Setup (the script systems, behaviors and
 // scenes) without Start, because the editor opens the world itself. assets
 // returns the game's own asset files (nil for none: a browser page serves
 // them). tune, when not nil, changes the engine config (tests). Native and
 // browser mains share it.
-func hostGame(name string, src []byte, assets func() (fs.FS, error), tune func(game.Config) game.Config) (host.Game, error) {
-	g, err := scriptgame.Load(scriptgame.Source{Name: name, Text: src, Direct: true})
+func hostGame(src scriptgame.Source, assets func() (fs.FS, error), tune func(game.Config) game.Config) (host.Game, error) {
+	src.Direct = true
+	g, err := scriptgame.Load(src)
 	if err != nil {
 		return host.Game{}, err
 	}
@@ -40,18 +42,24 @@ func hostGame(name string, src []byte, assets func() (fs.FS, error), tune func(g
 	}, nil
 }
 
-// loadHostGame is hostGame for the text a host page passes: no text is an
-// error, since there is no game to edit.
-func loadHostGame(text string) (host.Game, error) {
+// loadHostGame is hostGame for the texts of game.gs and game.json a host page
+// passes: no game.gs is an error, since there is no game to edit, and "" for
+// game.json is a game without the file.
+func loadHostGame(text, config string) (host.Game, error) {
 	if text == "" {
 		return host.Game{}, errors.New("game.gs: the host page passed no game.gs text")
 	}
-	return hostGame("game.gs", []byte(text), nil, nil)
+	src := scriptgame.Source{Name: scriptgame.GameFile, Text: []byte(text), ConfigName: gameconfig.FileName}
+	if config != "" {
+		src.Config = []byte(config)
+	}
+	return hostGame(src, nil, nil)
 }
 
-// scriptPage returns p with a Connect that advertises the game.script
-// and game.run-world capabilities, so a host knows that this build opens
-// script games and that the runtime of its release runs a chosen world.
+// scriptPage returns p with a Connect that advertises the game.script,
+// game.config and game.run-world capabilities, so a host knows that this
+// build opens script games, that it reads game.json, and that the runtime of
+// its release runs a chosen world.
 func scriptPage(p host.Page) host.Page {
 	connect := p.Connect
 	p.Connect = func(cfg editor.Config) (*bridge.Bridge, bool) {
@@ -61,6 +69,7 @@ func scriptPage(p host.Page) host.Page {
 		b, ok := connect(cfg)
 		if ok {
 			b.AddCapability(bridge.CapGameScript)
+			b.AddCapability(bridge.CapGameConfig)
 			b.AddCapability(bridge.CapGameRunWorld)
 		}
 		return b, ok
@@ -68,7 +77,7 @@ func scriptPage(p host.Page) host.Page {
 	return p
 }
 
-// failedPage returns the page that shows no game for a game.gs whose load
+// failedPage returns the page that shows no game for game files whose load
 // failed with err: p connects to the host as usual and reports every error
 // of err (one message each, with its position) right after "ready". The game
 // it runs is an empty one, so the host stays connected and the Problems of

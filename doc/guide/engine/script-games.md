@@ -1,11 +1,12 @@
 # Script-only games
 
 A script-only game has no Go code: a folder with a `game.gs` and an `assets/` folder.
-`game.gs` describes the game, and the `wpix-runtime` command builds the engine from that description and opens the window.
+`game.gs` describes the game, an optional [`game.json`](game-config.md) holds its settings, and the `wpix-runtime` command builds the engine from that description and opens the window.
 Go games stay as they are; the two modes share the engine, the assets and the [scripts](scripting.md).
 
 ```
 mygame/
+  game.json
   game.gs
   assets/
     global/lib/mover/mover.gs
@@ -18,27 +19,27 @@ mygame/
 You need the `wpix` binary of a [release](https://github.com/weakpixel/engine/releases) and nothing else, no Go ([install](../tools.md#installing-wpix-without-go)).
 
 ```sh
-wpix new mygame                       # game.gs, assets/, .weakpixel.json pinned to this wpix's version
+wpix new mygame                       # game.json, game.gs, assets/, .weakpixel.json pinned to this wpix's version
 cd mygame
 wpix run                              # downloads wpix-runtime of that version once, opens the window
 wpix run --web                        # the same game in the browser, with hot reload
-wpix export --target windows_amd64    # build/export/windows_amd64/: mygame.exe, game.gs, packed assets
+wpix export --target windows_amd64    # build/export/windows_amd64/: mygame.exe, game files, packed assets
 wpix export --target web              # build/export/web/: a static site
 wpix eject                            # turns the folder into a Go module that runs the same game.gs
 ```
 
 - [`wpix new`](../tools.md#new) writes a player that walks, a start room and input bindings, and pins the engine version in [`.weakpixel.json`](../project-file.md) (`"engine": "v0.1.0"`). The version pins the runtime: updating the engine is changing that line.
 - [`wpix run`](../tools.md#run) downloads the `wpix-runtime` of that version into a cache folder, checks its checksum, and runs it on the folder. Later runs work offline.
-- [`wpix export`](../tools.md#export) writes the folder to ship: the runtime of the target platform named after the project, `game.gs`, and the assets as a packed library next to it. Copy the folder anywhere, it runs from any working folder, without hot reload. The `web` target is a static site for any file server.
+- [`wpix export`](../tools.md#export) writes the folder to ship: the runtime of the target platform named after the project, `game.gs`, `game.json`, and the assets as a packed library next to it. Copy the folder anywhere, it runs from any working folder, without hot reload. The `web` target is a static site for any file server.
 - [`wpix eject`](../tools.md#eject) is the way to Go: it adds a `go.mod` and a `main.go` that loads `game.gs` through [`scriptgame`](#go-mode), so Go systems and components can join the game.
 - Without a release (engine development), `wpix-runtime` also runs from source: `go run github.com/weakpixel/engine/tools/wpix-runtime [dir]`, and `WPIX_RUNTIME` makes `wpix run` use a local binary.
 - A release also holds the browser editor of script games, `wpix-editor_level.zip` and `wpix-editor_tools.zip` (`game.wasm` and `wasm_exec.js` each). An editor host downloads them with `release.EnsureEditor` instead of building them with Go; `WPIX_ENGINE_DIR` builds them from a checkout (see [tools](../tools.md#environment-variables)).
 
 `wpix-runtime` looks for `game.gs` in the folder and for the assets at `assets.root` of the [project file](../project-file.md), else `assets/`.
 Loose files are watched: changed assets reload in place.
-A changed `game.gs` restarts the game in the same window (the startup screen shows at the first start only).
-A version of `game.gs` that fails prints its errors and the old game keeps running; at start, a failing `game.gs` prints them and the command exits with 1.
-In the browser the game reads `game.gs` and the packed assets over HTTP next to the page; with `wpix run --web` (page address with `?dev`) the server pushes changes of both.
+A changed `game.gs` or `game.json` restarts the game in the same window (the startup screen shows at the first start only).
+A version that fails prints its errors and the old game keeps running; at start it prints them and the command exits with 1.
+In the browser the game reads these files and the packed assets over HTTP next to the page; with `wpix run --web` (page address with `?dev`) the server pushes changes of them all.
 
 ### Running a chosen room
 
@@ -46,10 +47,10 @@ In the browser the game reads `game.gs` and the packed assets over HTTP next to 
 wpix run --world forest/forest.world.json --room cave --spawn door mygame
 ```
 
-`--world` opens the game in that world instead of the one `game.gs` names, to try a room without changing the game.
+`--world` opens the game in that world instead of its own first one, to try a room without changing the game.
 `--room` is the room (default: the world's default room) and `--spawn` the spawn point; both need `--world`.
 `wpix-runtime` takes the same flags.
-The choice stays when `game.gs` changes and the game restarts, and the startup screen does not show.
+The choice stays when the game restarts, and the startup screen does not show.
 A room without a hero gets it from the world's default room, else from the room the game starts in ([rooms](rooms.md#going-to-a-room-from-code)).
 
 `engine.DirectRun()` is true in `main` then, and in the level editor, where the author also picked the room.
@@ -94,6 +95,8 @@ func main() {
 Every call a game does not make keeps the engine's default.
 The first problem in `main` stops it, with the position in `game.gs`; a game that never calls `engine.StartWorld` is an error too.
 
+The settings from `Title` to `Mapping`, and `StartWorld`, can stand in [`game.json`](game-config.md) instead, but not in both files.
+
 | Call | Sets |
 | --- | --- |
 | `engine.Title(s)`, `engine.Window(w, h)` | Window title and size (default 1280x720) |
@@ -109,7 +112,7 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.System(stage, name, lib, type)` | A [script system](scripting.md#running-a-script-system) in a stage (`engine.Input`, `Simulate`, `Camera`, `Post`) |
 | `engine.Behaviors(stage)` | The runner of `Script` components |
 | `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
-| `engine.StartWorld(world, room, spawn)` | The room of a [world](worlds.md) the game opens with; exactly once (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director. The key ends in `.world.json` |
+| `engine.StartWorld(world, room, spawn)` | The room of a [world](worlds.md) the game opens with; exactly once, here or in `game.json` (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director. The key ends in `.world.json` |
 | `engine.DirectRun()` | Sets nothing: true when the room was [chosen by hand](#running-a-chosen-room) |
 | `ebiten.Set...` | The window and cursor setters of the [ebiten namespace](ebiten.md): `SetWindowPosition`, `SetWindowSizeLimits`, `SetWindowResizingMode`, `SetWindowDecorated`, `SetWindowFloating`, `SetFullscreen`, `SetWindowClosingHandled`, `SetCursorMode`, `SetCursorShape`, `SetVsyncEnabled`, `SetRunnableOnUnfocused`; `SetWindowTitle` and `SetWindowSize` are `engine.Title` and `engine.Window` (the later call wins) |
 
@@ -226,4 +229,4 @@ The editor in the browser, and Studio support for script projects, are not built
 
 ## Go mode
 
-A Go game can load a `game.gs` too: `scriptgame.Load`, then `Config`, `Setup` and `Start` on the `game.Engine` it builds, and it adds its own Go systems after `Setup`.
+A Go game can load a `game.gs` too: `scriptgame.ReadSource` and `scriptgame.Load`, then `Config`, `Setup` and `Start` on the `game.Engine` it builds, and it adds its own Go systems after `Setup`.

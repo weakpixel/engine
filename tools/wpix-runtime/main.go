@@ -1,7 +1,7 @@
 //go:build !editor && !js
 
 // Command wpix-runtime runs a game written in goscript only: the folder has
-// a game.gs and an assets folder, and no Go code.
+// a game.gs, an optional game.json and an assets folder, and no Go code.
 //
 //	wpix-runtime [--world key [--room id] [--spawn name]] [dir]
 //
@@ -11,7 +11,7 @@
 // (wpix export builds that folder). The command runs game.gs's main, which
 // describes the game, builds the engine from the description and opens the
 // window. Loose files are watched: changed assets reload in place, and a
-// changed game.gs restarts the game in the same window (a version that fails
+// changed game.gs or game.json restarts the game in the same window (a version that fails
 // prints its errors and the old game keeps running). --world opens the game
 // in a room of that world instead of its own first one, also after a
 // restart. Built with -tags editor
@@ -76,9 +76,6 @@ func run(args []string) int {
 		return 1
 	}
 	defer p.Close()
-	w, h := p.game.WindowSize()
-	ebiten.SetWindowSize(w, h)
-	ebiten.SetWindowTitle(p.game.Title())
 	if err := ebiten.RunGame(p); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

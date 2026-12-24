@@ -24,11 +24,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	src, err := os.ReadFile(l.GameFile)
+	src, _, err := l.readGame()
 	if err != nil {
 		log.Fatal(err)
 	}
-	g, err := hostGame(l.GameFile, src, func() (fs.FS, error) { return os.DirFS(l.Assets), nil }, nil)
+	g, err := hostGame(src, func() (fs.FS, error) { return os.DirFS(l.Assets), nil }, nil)
 	if err != nil {
 		log.Fatal(err)
 	}

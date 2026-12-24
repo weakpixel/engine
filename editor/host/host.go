@@ -106,6 +106,9 @@ type Page struct {
 	// GOD it is a page field, not a message, so the protocol version does
 	// not change.
 	GameScript string
+	// GameConfig is the text of the project's game.json, "" for none; a
+	// page field for the same reader as GameScript.
+	GameConfig string
 	// AssetList is the URL of the host's listing endpoint, "" for none.
 	// HTTP cannot list directories, so the host page serves the folders and
 	// files of each folder on request (doc/design/tool-shell.md); the page
@@ -139,6 +142,7 @@ func PageFromHost() Page {
 		AssetList:  list,
 		GOD:        hostlink.GOD(),
 		GameScript: hostlink.GameScript(),
+		GameConfig: hostlink.GameConfig(),
 		AssetBase:  base,
 		Headless:   hostlink.Headless(),
 		Connect:    bridge.ConnectHost,

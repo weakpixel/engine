@@ -201,7 +201,8 @@ func TestIgnoredFilesAreNotServedOrReported(t *testing.T) {
 }
 
 // TestGameFileIsServedAndWatched: a game.gs is served at /game.gs and its
-// change arrives as the key "game.gs".
+// change arrives as the key "game.gs"; so does the game.json next to it, which
+// may appear later.
 func TestGameFileIsServedAndWatched(t *testing.T) {
 	build, game := t.TempDir(), filepath.Join(t.TempDir(), "game.gs")
 	write(t, game, "package main\n")
@@ -223,6 +224,11 @@ func TestGameFileIsServedAndWatched(t *testing.T) {
 		t.Errorf("game.gs = %q, Cache-Control %q", b.String(), resp.Header.Get("Cache-Control"))
 	}
 
+	config := filepath.Join(filepath.Dir(game), "game.json")
+	if code := status(t, srv.URL+"/game.json"); code != http.StatusNotFound {
+		t.Errorf("no game.json: status %d", code)
+	}
+
 	stream, err := http.Get(srv.URL + ChangesPath)
 	if err != nil {
 		t.Fatal(err)
@@ -236,16 +242,38 @@ func TestGameFileIsServedAndWatched(t *testing.T) {
 		}
 	}()
 	<-lines // the connect comment
+	write(t, config, "{}")
+	waitEvent(t, lines, `data: {"paths":["game.json"]}`)
+	if code := status(t, srv.URL+"/game.json"); code != http.StatusOK {
+		t.Errorf("with game.json: status %d", code)
+	}
 	write(t, game, "package main\n\nfunc main() {}\n")
+	waitEvent(t, lines, `data: {"paths":["game.gs"]}`)
+}
+
+// status is the status code of a GET of url.
+func status(t *testing.T, url string) int {
+	t.Helper()
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.StatusCode
+}
+
+// waitEvent reads lines until want.
+func waitEvent(t *testing.T, lines <-chan string, want string) {
+	t.Helper()
 	deadline := time.After(5 * time.Second)
 	for {
 		select {
 		case l := <-lines:
-			if l == `data: {"paths":["game.gs"]}` {
+			if l == want {
 				return
 			}
 		case <-deadline:
-			t.Fatal("no event for game.gs")
+			t.Fatalf("no event %s", want)
 		}
 	}
 }

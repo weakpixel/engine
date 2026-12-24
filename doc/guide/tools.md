@@ -143,7 +143,7 @@ go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [
 go run ./tools/wpix schema [-o dir] [god inputs...]   # -o is also --out
 ```
 
-Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `atlas` (TexturePacker), `bindings`, `library`, `weakpixel` (`.weakpixel.json`), and `prefab` and `world`. The first five have a fixed shape; `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are a prefab's objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
+Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `atlas` (TexturePacker), `bindings`, `game` ([`game.json`](engine/game-config.md)), `library`, `weakpixel` (`.weakpixel.json`), and `prefab` and `world`. The first six have a fixed shape; `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are a prefab's objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
 
 ## framelog
 
@@ -181,7 +181,8 @@ Creates a **script game** in `<dir>`: no Go, nothing to install but `wpix`. It w
 
 | Path | What |
 | --- | --- |
-| `game.gs` | The [game's description](engine/script-games.md#gamegs): title, window, screen, input actions, the `walker` system and the first room |
+| `game.json` | The [game's settings](engine/game-config.md): title, window, screen, input and the first room |
+| `game.gs` | The rest of the [game's description](engine/script-games.md#gamegs): the `walker` system |
 | `.weakpixel.json` | [Project settings](project-file.md): `engine`, the release of the engine this `wpix` belongs to (`wpix run` downloads that version), and `assets.root` `assets` |
 | `assets/` | The [library layout](engine/asset-library.md#the-layout): `global/lib/walker/walker.gs` (a [script system](engine/scripting.md) that walks the player by the `move` action, faster with `run`), `global/input/player.bindings.json`, `global/sprites/player.png` (a placeholder the tool draws) and the first world `start/start.world.json` |
 | `README.md`, `.gitignore` | The commands and files; ignores `build/` |
@@ -241,10 +242,10 @@ wpix run --world <key> [--room <id>] [--spawn <name>] [dir]
 
 Runs the game project in `dir` (default: the working folder).
 
-- **A script game** (a `game.gs`, no `go.mod`) runs on the `wpix-runtime` of the engine version that `engine` in [`.weakpixel.json`](project-file.md) pins. The first run downloads it into the cache and checks its checksum; later runs work offline. The window opens with hot reload of `game.gs` and the assets (see [script games](engine/script-games.md)). Standard input, output and error go through, and the runtime's exit code is the command's.
+- **A script game** (a `game.gs`, no `go.mod`) runs on the `wpix-runtime` of the engine version that `engine` in [`.weakpixel.json`](project-file.md) pins. The first run downloads it into the cache and checks its checksum; later runs work offline. The window opens with hot reload of `game.gs`, `game.json` and the assets (see [script games](engine/script-games.md)). Standard input, output and error go through, and the runtime's exit code is the command's.
 - **`--world`** (script games, in a window) opens the game in that world instead of its own first one, in the room `--room` (else the world's default room) and on the spawn point `--spawn`; see [running a chosen room](engine/script-games.md#running-a-chosen-room). It needs an engine release whose `wpix-runtime` has these flags.
 - **A Go game** (a `go.mod`) runs with `go run .` in `dir`; its exit code is passed on as 1 when it fails (`go run` reports any failing program that way).
-- **`--web`** (script games) downloads the web build of that release, unpacks it into the cache and serves it with [`wpix serve`](#serve)'s server, with the project's `game.gs` and assets at the page's base. It prints the address with `?dev` added; open that. Saved changes of `game.gs` restart the game in the open page, and changed assets reload in place. The same page without `?dev` (a static server, as in an [export](#export)) never asks the server for changes.
+- **`--web`** (script games) downloads the web build of that release, unpacks it into the cache and serves it with [`wpix serve`](#serve)'s server, with the project's `game.gs`, `game.json` and assets at the page's base. It prints the address with `?dev` added; open that. Saved changes of `game.gs` and `game.json` restart the game in the open page, and changed assets reload in place. The same page without `?dev` (a static server, as in an [export](#export)) never asks the server for changes.
 
 Exit codes: 0 ok, 1 failure (a download that fails or does not match its checksum, a `game.gs` that fails to start), 2 a usage error (not a game folder, `--web` or `--world` on a Go game, `--room` without `--world`).
 
@@ -258,10 +259,10 @@ Writes the folder that ships the script game in `dir`. Targets are `linux_amd64`
 
 | Target | The folder holds |
 | --- | --- |
-| a platform | the `wpix-runtime` of that platform, named after the project folder (`.exe` on Windows), `game.gs`, and `assets/`, the [packed library](engine/asset-library.md#packs) (a catalog and one pack per group) |
-| `web` | `index.html`, `wasm_exec.js`, `wpix-runtime.wasm`, `game.gs` and the packed `assets/`: a static site for any file server ([web](engine/web.md)) |
+| a platform | the `wpix-runtime` of that platform, named after the project folder (`.exe` on Windows), `game.gs`, `game.json` if there is one, and `assets/`, the [packed library](engine/asset-library.md#packs) (a catalog and one pack per group) |
+| `web` | `index.html`, `wasm_exec.js`, `wpix-runtime.wasm`, `game.gs`, `game.json` (an empty one if the project has none) and the packed `assets/`: a static site for any file server ([web](engine/web.md)) |
 
-The exported program runs from any working folder: with no folder argument and no `game.gs` in the working folder, `wpix-runtime` uses the folder of its own executable. It does not reload `game.gs` or assets. The packs sit next to the program, not inside it, so it stays a plain file for code signing and app bundles. The output is `build/export/<target>/` below the project, replaced on every run; with `-o` the folder must not exist or be empty, and nothing is overwritten. `WPIX_RUNTIME` ships a local `wpix-runtime` binary for a platform target.
+The exported program runs from any working folder: with no folder argument and no `game.gs` in the working folder, `wpix-runtime` uses the folder of its own executable. It reloads nothing. The packs sit next to the program, not inside it, so it stays a plain file for code signing and app bundles. The output is `build/export/<target>/` below the project, replaced on every run; with `-o` the folder must not exist or be empty, and nothing is overwritten. `WPIX_RUNTIME` ships a local `wpix-runtime` binary for a platform target.
 
 `wpix assets check` problems stop the export before anything is written. Exit codes: 0 ok, 1 failure, 2 a usage error (an unknown target, a Go project).
 
@@ -271,7 +272,7 @@ The exported program runs from any working folder: with no folder argument and n
 wpix eject [--replace <engine checkout>] [--no-tidy] [dir]
 ```
 
-Turns the script game in `dir` into a Go module that runs the same `game.gs`: it adds `go.mod` (requiring the engine version `engine` pins, and registering the tools), `main.go` (loads `game.gs` with [`scriptgame`](engine/script-games.md#go-mode) and opens the window) and `editor.go` (the [editor build](engine/editor.md)), then runs `go mod tidy`. `game.gs` and `assets/` stay; add the game's Go systems in `main.go` after `Setup`. The module is named after the folder. It refuses a folder that already has a `go.mod`, and never overwrites a file. The project file keeps its `engine` key, which a project with a `go.mod` ignores. Exit codes: 0 ok, 1 failure, 2 a usage error.
+Turns the script game in `dir` into a Go module that runs the same `game.gs`: it adds `go.mod` (requiring the engine version `engine` pins, and registering the tools), `main.go` (loads `game.gs` and `game.json` with [`scriptgame`](engine/script-games.md#go-mode) and opens the window) and `editor.go` (the [editor build](engine/editor.md)), then runs `go mod tidy`. `game.gs` and `assets/` stay; add the game's Go systems in `main.go` after `Setup`. The module is named after the folder. It refuses a folder that already has a `go.mod`, and never overwrites a file. The project file keeps its `engine` key, which a project with a `go.mod` ignores. Exit codes: 0 ok, 1 failure, 2 a usage error.
 
 ## mcp
 

@@ -3,6 +3,7 @@ package newgame
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -45,6 +46,13 @@ type templateData struct {
 	GoVersion    string // go line
 }
 
+// templateFuncs are the functions of the .tmpl files: json writes a value as
+// JSON, quotes included.
+var templateFuncs = template.FuncMap{"json": func(v any) (string, error) {
+	data, err := json.Marshal(v)
+	return string(data), err
+}}
+
 // render returns every file of the new project by its slash-separated path
 // below the project directory.
 func render(o Options) (map[string][]byte, error) {
@@ -81,7 +89,7 @@ func renderTemplate(tfs fs.FS, root string, o Options) (map[string][]byte, error
 			out = path.Join(path.Dir(out), base)
 		}
 		if isTemplate {
-			t, err := template.New(name).Option("missingkey=error").Parse(string(src))
+			t, err := template.New(name).Funcs(templateFuncs).Option("missingkey=error").Parse(string(src))
 			if err != nil {
 				return err
 			}

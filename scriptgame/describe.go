@@ -7,6 +7,7 @@ import (
 	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"
@@ -23,6 +24,10 @@ type describer struct {
 	g *Game
 	// direct is what engine.DirectRun returns.
 	direct bool
+	// config is the parsed game.json, empty without one; conflicts are the
+	// calls that make a setting it has too.
+	config    *gameconfig.Config
+	conflicts []error
 	// physics, collision, rooms and speech are set once the call was made,
 	// for the "twice" and "both" errors; without the call, finish adds the
 	// rooms with their defaults.
@@ -39,7 +44,7 @@ type describer struct {
 }
 
 func newDescriber(src Source) *describer {
-	return &describer{g: &Game{startup: true, chosen: src.Start}, direct: src.direct(), actionNames: map[string]bool{}, sceneNames: map[string]bool{}}
+	return &describer{g: &Game{startup: true, chosen: src.Start}, config: &gameconfig.Config{}, direct: src.direct(), actionNames: map[string]bool{}, sceneNames: map[string]bool{}}
 }
 
 // env returns the environment game.gs compiles against: the value
@@ -81,7 +86,7 @@ func (d *describer) env() *goscript.Env {
 		env.Global("engine."+name, goscript.Int(int64(stage)))
 	}
 	for name, fn := range d.functions() {
-		env.Func("engine."+name, named("engine."+name, fn))
+		env.Func("engine."+name, named("engine."+name, d.setting(name, fn)))
 	}
 	// The ebiten namespace: the constants and the window setters, which main
 	// records; the calls that need a running game fail with a message that
@@ -98,12 +103,18 @@ func (d *describer) env() *goscript.Env {
 // windowOp records a window setter main called. The title and the size are
 // the settings engine.Title and engine.Window write, so the later call of
 // either wins; every other setter keeps its last call, per kind.
-func (d *describer) windowOp(_ *goscript.Call, op script.WindowOp) error {
+func (d *describer) windowOp(c *goscript.Call, op script.WindowOp) error {
 	g := d.g
 	switch op.Kind {
 	case script.WindowTitle:
+		if d.conflict(c, "ebiten.SetWindowTitle", "title") {
+			return nil
+		}
 		g.title = op.S
 	case script.WindowSize:
+		if d.conflict(c, "ebiten.SetWindowSize", "window") {
+			return nil
+		}
 		g.winW, g.winH = op.N[0], op.N[1]
 	default:
 		for i := range g.window {

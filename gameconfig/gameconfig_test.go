@@ -1,0 +1,131 @@
+package gameconfig
+
+import (
+	"image/color"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+const full = `{
+  "title": "Mygame",
+  "window": { "width": 960, "height": 540 },
+  "screen": { "width": 320, "height": 180, "integerScale": true, "zoom": 1.5, "background": "#14121a" },
+  "tps": 30,
+  "startupScreen": false,
+  "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 2 },
+  "start": { "world": "start/start.world.json", "room": "start", "spawn": "door" }
+}
+`
+
+func ptr[T any](v T) *T { return &v }
+
+func TestParse(t *testing.T) {
+	c, err := Parse("game.json", []byte(full))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Pos("title"); got != "game.json:2:3" {
+		t.Errorf("Pos(title) = %q", got)
+	}
+	if got := c.Pos("screen.zoom"); got != "game.json:4:66" {
+		t.Errorf("Pos(screen.zoom) = %q", got)
+	}
+	for _, key := range Keys() {
+		if !c.Has(key) {
+			t.Errorf("the full sample does not set %s", key)
+		}
+	}
+	c.pos = nil
+	want := &Config{
+		Title:  ptr("Mygame"),
+		Window: &Size{960, 540},
+		Screen: Screen{
+			Size: &Size{320, 180}, IntegerScale: ptr(true), Zoom: ptr(1.5),
+			Background: &color.NRGBA{R: 0x14, G: 0x12, B: 0x1a, A: 0xff},
+		},
+		TPS:           ptr(30),
+		StartupScreen: ptr(false),
+		Input:         Input{Bindings: ptr("global/input/player.bindings.json"), Mappings: []string{"gameplay"}, Players: ptr(2)},
+		Start:         &Start{World: "start/start.world.json", Room: "start", Spawn: "door"},
+	}
+	if !reflect.DeepEqual(c, want) {
+		t.Errorf("Parse = %+v, want %+v", c, want)
+	}
+}
+
+func TestParseLeavesOutKeysNil(t *testing.T) {
+	for _, text := range []string{`{}`, `{"screen": {}, "input": {}, "window": {}}`} {
+		c, err := Parse("game.json", []byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.pos = nil
+		if !reflect.DeepEqual(c, &Config{}) {
+			t.Errorf("%s: %+v, want nothing set", text, c)
+		}
+	}
+}
+
+func TestParseErrors(t *testing.T) {
+	tests := []struct {
+		name, text string
+		want       []string
+	}{
+		{"empty file", "", []string{"game.json:1:1: "}},
+		{"syntax", "{\n  \"title\": \"A\",\n}", []string{"game.json:3:1: "}},
+		{"cut off", "{\n  \"title\": ", []string{"game.json:2:"}},
+		{"not an object", `[]`, []string{"game.json:1:1: want an object"}},
+		{"unknown keys", "{\n  \"titel\": \"A\",\n  \"screen\": {\"size\": {\"a\": 1}}\n}", []string{
+			`game.json:2:3: unknown key "titel"`, `game.json:3:14: unknown key "screen.size"`}},
+		{"repeated", `{"tps": 1, "tps": 2}`, []string{`game.json:1:12: "tps" is set twice`}},
+		{"repeated object", `{"window": {}, "window": {}}`, []string{`1:16: "window" is set twice`}},
+		{"title type", `{"title": 3}`, []string{"game.json:1:11: title: want a string, got 3"}},
+		{"null", `{"title": null}`, []string{"title: want a string, got null"}},
+		{"object type", `{"window": 3}`, []string{"1:12: window: want an object"}},
+		{"width type", `{"window": {"width": 1.5, "height": 2}}`, []string{"window.width: want a whole number, got 1.5"}},
+		{"width alone", `{"window": {"width": 3}}`, []string{"1:13: window.width needs window.height too"}},
+		{"height alone", `{"screen": {"height": 3}}`, []string{"screen.height needs screen.width too"}},
+		{"size not positive", `{"screen": {"width": 0, "height": -1}}`, []string{"screen.width: 0 is not greater", "screen.height: -1 is not greater"}},
+		{"integerScale", `{"screen": {"integerScale": 1}}`, []string{"screen.integerScale: want true or false"}},
+		{"zoom", `{"screen": {"zoom": 0}}`, []string{"screen.zoom: 0 is not greater than 0"}},
+		{"zoom type", `{"screen": {"zoom": "2"}}`, []string{"screen.zoom: want a number"}},
+		{"color name", `{"screen": {"background": "red"}}`, []string{`screen.background: "red" is not a color`}},
+		{"color short", `{"screen": {"background": "#fff"}}`, []string{"is not a color"}},
+		{"color without hash", `{"screen": {"background": "14121a"}}`, []string{"is not a color"}},
+		{"tps", `{"tps": 0}`, []string{"tps: 0 is not greater than 0"}},
+		{"startupScreen", `{"startupScreen": "no"}`, []string{"startupScreen: want true or false"}},
+		{"bindings", `{"input": {"bindings": ""}}`, []string{"input.bindings: the value is empty"}},
+		{"mappings type", `{"input": {"mappings": "gameplay"}}`, []string{"input.mappings: want a list of strings"}},
+		{"mapping empty", `{"input": {"mappings": [""]}}`, []string{"input.mappings: a mapping name is empty"}},
+		{"players", `{"input": {"players": 9}}`, []string{"input.players: 9 is not in 1..8"}},
+		{"world", `{"start": {"world": "a.tmj"}}`, []string{`start.world: "a.tmj" is not a *.world.json file`}},
+		{"room without world", `{"start": {"room": "a"}}`, []string{`1:2: start: "world" is missing`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse("game.json", []byte(tt.text))
+			if err == nil {
+				t.Fatal("no error")
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %v\nwant %q", err, want)
+				}
+			}
+			if n := strings.Count(err.Error(), "\n") + 1; n != len(tt.want) {
+				t.Errorf("%d problems, want %d:\n%v", n, len(tt.want), err)
+			}
+		})
+	}
+}
+
+func TestColorWithAlpha(t *testing.T) {
+	c, err := Parse("game.json", []byte(`{"screen": {"background": "#14121A80"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := FormatColor(*c.Screen.Background); got != "#14121a80" {
+		t.Errorf("color = %s", got)
+	}
+}

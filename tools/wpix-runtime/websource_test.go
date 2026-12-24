@@ -118,6 +118,18 @@ func TestWebSource(t *testing.T) {
 	if p.game.Title() != "Second" {
 		t.Fatalf("title = %q after the change event", p.game.Title())
 	}
+	// game.json may appear later: until then the server answers 404.
+	os.WriteFile(filepath.Join(dir, "game.gs"), []byte(strings.Replace(string(good), `engine.Title("Test game")`, "", 1)), 0o644)
+	os.WriteFile(filepath.Join(dir, "game.json"), []byte(`{"title": "Third"}`), 0o644)
+	stream <- []string{"game.json", "game.gs"}
+	deadline = time.Now().Add(2 * time.Second)
+	for p.game.Title() != "Third" && time.Now().Before(deadline) {
+		update(t, p, 1)
+		time.Sleep(5 * time.Millisecond)
+	}
+	if p.game.Title() != "Third" {
+		t.Fatalf("title = %q after game.json appeared", p.game.Title())
+	}
 	// Asset keys go on to the engine's channel.
 	stream <- []string{"game.gs", "hero/hero.png"}
 	select {

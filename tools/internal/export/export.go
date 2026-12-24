@@ -1,8 +1,8 @@
 // Package export implements `wpix export`: it writes the folder that ships a
 // script game. A native target holds the wpix-runtime of that platform
-// renamed to the project's name, game.gs and the packed asset library next
-// to it; the web target holds the web build of wpix-runtime, game.gs and the
-// packed library, ready for any static file server.
+// renamed to the project's name, the game's files (game.gs and game.json) and
+// the packed asset library next to it; the web target holds the web build of
+// wpix-runtime, the game's files and the packed library, ready for any static file server.
 //
 // The packs sit next to the program and not inside it, which keeps the
 // program a plain file that code signing and macOS bundles can wrap later.
@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/release"
 	"github.com/weakpixel/engine/tools/internal/assets"
 	"github.com/weakpixel/engine/tools/internal/cli"
@@ -77,11 +78,7 @@ func Run(o Options, stdout io.Writer) error {
 	if err := assets.Pack(assets.PackOptions{Root: p.AssetsDir(), Out: filepath.Join(out, "assets")}, io.Discard); err != nil {
 		return fmt.Errorf("pack the assets: %w", err)
 	}
-	game, err := os.ReadFile(p.GameFile())
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(out, "game.gs"), game, 0o644); err != nil {
+	if err := copyGame(p, o.Target, out); err != nil {
 		return err
 	}
 	if o.Target == WebTarget {
@@ -141,6 +138,25 @@ func programName(p runproject.Project, target string) string {
 		name += ".exe"
 	}
 	return name
+}
+
+// copyGame copies game.gs and, when the project has one, game.json into out.
+// A site always gets a game.json: some web hosts answer a missing file with
+// another status than 404 or with a page, which would look like a broken
+// file.
+func copyGame(p runproject.Project, target, out string) error {
+	if err := copyFile(p.GameFile(), filepath.Join(out, filepath.Base(p.GameFile())), 0o644); err != nil {
+		return err
+	}
+	config := filepath.Join(out, gameconfig.FileName)
+	err := copyFile(filepath.Join(p.Dir, gameconfig.FileName), config, 0o644)
+	if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if target != WebTarget {
+		return nil
+	}
+	return os.WriteFile(config, []byte("{}\n"), 0o644)
 }
 
 // copyWeb copies the web build into out.

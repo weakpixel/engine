@@ -9,9 +9,9 @@ import (
 	"github.com/weakpixel/engine/editor/hostlink"
 )
 
-// TestPageGameScript checks that the page's gameScript text reaches the game,
-// and that a page without it, or with another type, gives "".
-func TestPageGameScript(t *testing.T) {
+// TestPageGameTexts checks that the page's gameScript and gameConfig texts reach
+// the game, and that a page without it, or with another type, gives "".
+func TestPageGameTexts(t *testing.T) {
 	g := js.Global()
 	defer g.Delete("weakpixelHost")
 	tests := []struct {
@@ -24,11 +24,13 @@ func TestPageGameScript(t *testing.T) {
 		{"not a string", func() js.Value {
 			o := g.Get("Object").New()
 			o.Set("gameScript", 7)
+			o.Set("gameConfig", 7)
 			return o
 		}, ""},
 		{"text", func() js.Value {
 			o := g.Get("Object").New()
 			o.Set("gameScript", "package main\n")
+			o.Set("gameConfig", "package main\n")
 			return o
 		}, "package main\n"},
 	}
@@ -41,6 +43,9 @@ func TestPageGameScript(t *testing.T) {
 			}
 			if got := hostlink.GameScript(); got != tt.want {
 				t.Errorf("GameScript = %q, want %q", got, tt.want)
+			}
+			if got := hostlink.GameConfig(); got != tt.want {
+				t.Errorf("GameConfig = %q, want %q", got, tt.want)
 			}
 		})
 	}

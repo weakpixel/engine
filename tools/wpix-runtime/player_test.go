@@ -110,6 +110,59 @@ func TestPlayerRestart(t *testing.T) {
 	}
 }
 
+// TestPlayerWatchesConfig checks that game.json restarts the game when it
+// appears, changes and goes away, that the window gets a changed title, and
+// that a broken file leaves the old game running.
+func TestPlayerWatchesConfig(t *testing.T) {
+	l, err := findLayout(copyGame(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	good, _ := os.ReadFile(l.GameFile)
+	write(t, l.GameFile, strings.Replace(string(good), `engine.Title("Test game")`, "", 1), 0)
+	win := game.NewMemoryWindow(1, 1)
+	var out bytes.Buffer
+	p, err := newPlayer(l, scriptgame.Start{}, &out, func(cfg game.Config) game.Config {
+		cfg = headless(cfg)
+		cfg.Window = win
+		return cfg
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if win.Title != scriptgame.DefaultTitle || win.Width != 960 {
+		t.Fatalf("window at the start = %q, %d wide", win.Title, win.Width)
+	}
+	win.SetSize(1000, 600)
+	steps := []struct {
+		name, text, title, out string
+	}{
+		{"appears", `{"title": "A"}`, "A", "game.json reloaded"},
+		{"changes", `{"title": "B"}`, "B", "game.json reloaded"},
+		{"breaks", `{"titel": "C"}`, "B", "game.json not reloaded"},
+		{"is fixed", `{"title": "D"}`, "D", "game.json reloaded"},
+		{"goes away", "", scriptgame.DefaultTitle, "game.json reloaded"},
+	}
+	for i, s := range steps {
+		out.Reset()
+		if s.text == "" {
+			if err := os.Remove(l.configFile()); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			write(t, l.configFile(), s.text, time.Duration(i+1)*time.Minute)
+		}
+		update(t, p, 3)
+		if win.Title != s.title || win.Width != 1000 {
+			t.Errorf("%s: window %q, %d wide; want %q and the player's size", s.name, win.Title, win.Width, s.title)
+		}
+		if strings.Count(out.String(), s.out) != 1 {
+			t.Errorf("%s: output %q, want one %q", s.name, out.String(), s.out)
+		}
+	}
+}
+
 func TestNewPlayerErrors(t *testing.T) {
 	dir := copyGame(t)
 	l, err := findLayout(dir)

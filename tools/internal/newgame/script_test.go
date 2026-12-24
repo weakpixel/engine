@@ -11,6 +11,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/project"
@@ -35,7 +36,7 @@ func newScript(t *testing.T, o Options) string {
 func TestScriptProject(t *testing.T) {
 	dir := newScript(t, Options{version: "v0.3.0"})
 	for _, name := range []string{
-		"game.gs", ".weakpixel.json", ".gitignore", "README.md",
+		"game.gs", "game.json", ".weakpixel.json", ".gitignore", "README.md",
 		"assets/global/lib/walker/walker.gs", "assets/global/input/player.bindings.json",
 		"assets/start/start.world.json", "assets/global/sprites/player.png",
 	} {
@@ -51,16 +52,16 @@ func TestScriptProject(t *testing.T) {
 		t.Fatalf("settings = %+v, %v", s, err)
 	}
 
-	src, err := os.ReadFile(filepath.Join(dir, "game.gs"))
+	src, err := scriptgame.ReadSource(os.DirFS(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(src), `engine.Title("mygame")`) {
-		t.Errorf("game.gs lacks the title:\n%s", src)
-	}
-	g, err := scriptgame.Load(scriptgame.Source{Name: "game.gs", Text: src})
+	g, err := scriptgame.Load(src)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if g.Title() != "mygame" {
+		t.Errorf("title = %q", g.Title())
 	}
 	cfg, keys := gametest.Config(game.Config{})
 	cfg, err = g.Config(cfg, os.DirFS(filepath.Join(dir, "assets")))
@@ -85,6 +86,19 @@ func TestScriptProject(t *testing.T) {
 	gametest.Step(t, e, 30)
 	if moved := x() - before; moved < 10 {
 		t.Errorf("the player moved %v after 30 ticks of D", moved)
+	}
+}
+
+// TestScriptProjectTitle: a folder name with quotes gives a valid game.json.
+func TestScriptProjectTitle(t *testing.T) {
+	const title = `it's "mine"`
+	files, err := render(Options{title: title})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := gameconfig.Parse("game.json", files["game.json"])
+	if err != nil || *c.Title != title {
+		t.Errorf("%s: %v", files["game.json"], err)
 	}
 }
 
