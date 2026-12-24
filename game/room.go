@@ -179,10 +179,16 @@ func (r *Room) Progress() (ready, total int) {
 }
 
 // Done reports whether every asset of the room is ready (or failed). A
-// room is also done when the packs of its package failed.
+// room is not done while its world still loads, and it is done when the
+// packs of its package or its world failed.
 func (r *Room) Done() bool {
 	if r.load != nil && !r.started {
 		return r.load.Done() && r.load.Err() != nil
+	}
+	if r.world != nil && r.world.room == nil && r.err == nil {
+		// The room's assets are known once its world is decoded; until then
+		// its scope is empty, which counts as done.
+		return false
 	}
 	return r.scope.Done()
 }
