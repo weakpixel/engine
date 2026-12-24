@@ -251,11 +251,16 @@ func decodeWorld(text []byte, room string) (*worldfile.File, *worldfile.Room, er
 }
 
 // openWorld opens text, a world document, as the world key: the overview
-// for room "", else the room view of room.
+// for room "", else the room view of room. A game without asset files, such
+// as the empty one that stands in for a game.gs that does not load, opens no
+// world: that is an error, not the engine's panic.
 func (s *Session) openWorld(key, room string, text []byte) error {
 	f, r, err := decodeWorld(text, room)
 	if err != nil {
 		return err
+	}
+	if s.e.FS() == nil {
+		return fmt.Errorf("editor: cannot open world %s: the game has no asset files (did it fail to start?)", key)
 	}
 	s.closeDocument()
 	s.paint = paintState{brush: s.paint.brush} // no stroke or preview of the old room

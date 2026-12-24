@@ -76,6 +76,7 @@ A release also carries what a host needs to edit a script project without a Go t
 - **`wpix-runtime` has a js editor main** (`main_editor_js.go`, tags `editor` and js).
   It builds the same `host.Game` as the native editor main, through one `hostGame` over the script text, and takes the assets from the host page.
   A `game.gs` that fails to load shows no game: the page connects with an empty game and sends every error, with its position, as an `error` message right after `ready`.
+  A world opened on that page is answered with an error, because the empty game has no asset files.
 - **Two more release assets, `wpix-editor_level.zip` and `wpix-editor_tools.zip`**, each with `game.wasm` and the `wasm_exec.js` of the toolchain that built it.
   The `editor-level` zip is `wpix-runtime` built with `-tags editor` for js/wasm.
   The tools zip is `tools/wpix-editor` for js/wasm: the prefab stage, sheets, animations and effects.
