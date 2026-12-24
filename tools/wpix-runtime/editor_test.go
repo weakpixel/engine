@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // TestHostDoesNotStart checks that the editor host runs Setup but not Start:
@@ -132,6 +134,15 @@ func TestFailedPageReportsErrors(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(rec.msgs, "\n"), `"game.script"`) {
 		t.Error("ready lacks the game.script capability")
+	}
+	// The host opens the user's world on every page: that must fail with a
+	// message, not end the program.
+	world := string(worldfile.New("A", worldfile.Point{X: 16, Y: 16}))
+	open, _ := json.Marshal(map[string]string{"type": "open", "path": "a.world.json", "text": world})
+	b.Receive(open)
+	gametest.Step(t, e, 1)
+	if last := rec.msgs[len(rec.msgs)-1]; !strings.Contains(last, "cannot open world a.world.json") {
+		t.Errorf("opening a world answered %q", last)
 	}
 	if ready < 0 || errs == 0 {
 		t.Errorf("ready at %d, %d errors in %q", ready, errs, rec.msgs)
