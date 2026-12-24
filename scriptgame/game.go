@@ -156,6 +156,10 @@ func (d *describer) finish(name string) error {
 		return err
 	}
 	g := d.g
+	if !d.rooms {
+		// main has no settings for the rooms: the defaults.
+		d.addRooms(roomConfig{})
+	}
 	if g.title == "" {
 		g.title = DefaultTitle
 	}

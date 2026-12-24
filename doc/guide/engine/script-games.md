@@ -83,11 +83,11 @@ The first problem in `main` stops it, with the position in `game.gs`; a game tha
 | `engine.ButtonAction`, `AxisAction`, `Vec2Action(name, doc)` | Legacy action declarations for bindings files without an `actions` section |
 | `engine.Physics(engine.PhysicsConfig{...})` | The physics system: `Gravity`, `Substeps`, `Iterations`, `DefaultMaterial` (`engine.Material{Bounce, Friction, SurfaceVel}`), `Collision` |
 | `engine.Collision(engine.CollisionConfig{...})` | Collision without physics: `CellSize`, `Stay`; not together with `Physics` |
-| `engine.Rooms(...)`, `engine.Speech(...)` | The room and speech systems; see [rooms and speech](#rooms-and-speech) |
+| `engine.Rooms(...)`, `engine.Speech(...)` | Settings of the [room director](rooms.md), which every script game has, and the speech system; see [rooms and speech](#rooms-and-speech) |
 | `engine.System(stage, name, lib, type)` | A [script system](scripting.md#running-a-script-system) in a stage (`engine.Input`, `Simulate`, `Camera`, `Post`) |
 | `engine.Behaviors(stage)` | The runner of `Script` components |
 | `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
-| `engine.StartWorld(world, room, spawn)` | The room of a [world](worlds.md) the game opens with; exactly once (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director when `engine.Rooms` installed it, else with `Engine.LoadRoom`. The key ends in `.world.json` |
+| `engine.StartWorld(world, room, spawn)` | The room of a [world](worlds.md) the game opens with; exactly once (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director. The key ends in `.world.json` |
 | `ebiten.Set...` | The window and cursor setters of the [ebiten namespace](ebiten.md): `SetWindowPosition`, `SetWindowSizeLimits`, `SetWindowResizingMode`, `SetWindowDecorated`, `SetWindowFloating`, `SetFullscreen`, `SetWindowClosingHandled`, `SetCursorMode`, `SetCursorShape`, `SetVsyncEnabled`, `SetRunnableOnUnfocused`; `SetWindowTitle` and `SetWindowSize` are `engine.Title` and `engine.Window` (the later call wins) |
 
 The bindings file declares the action names, kinds and descriptions as well as their default control mappings; script systems continue to read those actions by name with `input.Player(0).Vec2("move")` or `input.Player(0).JustPressed("jump")` ([input guide](input.md)). The action table is built before the engine starts its systems.
@@ -100,7 +100,8 @@ The Go callbacks of physics and collision (`Resolver`, `PreSolve`, `PostSolve`, 
 
 ### Rooms and speech
 
-`engine.Rooms()` installs the [room director](rooms.md) with its defaults; `engine.Rooms(engine.RoomConfig{...})` sets its fields.
+Every script game has the [room director](rooms.md): exits, `room.GoTo` and [open borders](rooms.md#open-borders) work without a call. The hero needs a `RoomTraveler` for them, and a `CameraTarget` for the camera to follow it.
+Call `engine.Rooms(engine.RoomConfig{...})`, at most once, only to change its settings; `engine.Rooms()` is the defaults.
 The hooks name a function of a script library with `engine.Func(library, name)`:
 
 ```go

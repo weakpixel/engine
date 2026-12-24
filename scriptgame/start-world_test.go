@@ -25,15 +25,14 @@ var startWorldAssets = fstest.MapFS{
 }
 
 // TestStartWorld checks that engine.StartWorld opens the game in a room of
-// a native world, through the room director and without it.
+// a native world through the room director, with and without engine.Rooms.
 func TestStartWorld(t *testing.T) {
 	tests := []struct {
 		name, main, room string
-		director         bool
 	}{
-		{"default room", `engine.StartWorld("land/w.world.json", "", "")`, "hall", false},
-		{"named room", `engine.StartWorld("land/w.world.json", "attic", "")`, "attic", false},
-		{"director", "engine.Rooms()\n\tengine.StartWorld(\"land/w.world.json\", \"attic\", \"\")", "attic", true},
+		{"default room", `engine.StartWorld("land/w.world.json", "", "")`, "hall"},
+		{"named room", `engine.StartWorld("land/w.world.json", "attic", "")`, "attic"},
+		{"with engine.Rooms", "engine.Rooms()\n\tengine.StartWorld(\"land/w.world.json\", \"attic\", \"\")", "attic"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -67,11 +66,8 @@ func TestStartWorld(t *testing.T) {
 			if w, id := l.World(), l.ID(); w != "land/w.world.json" || id != tt.room {
 				t.Errorf("Room = %q#%q, want room %q", w, id, tt.room)
 			}
-			r := ecs.GetResourceOrNil[room.Rooms](e.World())
-			if (r != nil) != tt.director {
-				t.Fatalf("room director installed = %v, want %v", r != nil, tt.director)
-			}
-			if r != nil && (r.World() != "land/w.world.json" || r.Room() != "attic" || r.Current() != l) {
+			r := ecs.GetResource[room.Rooms](e.World())
+			if r.World() != "land/w.world.json" || r.Room() != tt.room || r.Current() != l {
 				t.Errorf("director in world %q with room %v, want the spawned room", r.World(), r.Current())
 			}
 			if len(errs) > 0 {

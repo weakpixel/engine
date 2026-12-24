@@ -161,6 +161,15 @@ func badPos() { room.TileAt("ground", 1) }
 		gametest.StepUntil(t, te.e, 60, "the room is entered", func() bool { return rooms.Current() != nil })
 		check(t, te, m, "mud", "mud 0.5 3 true splash")
 	})
+	t.Run("director without a room", func(t *testing.T) {
+		// The editor plays a room that it opened itself.
+		te := newTestEngine(t, roomTestFiles())
+		m := te.load(t, src)
+		room.Install(te.e, room.Config{OnError: func(error) {}})
+		check(t, te, m, "load", "")
+		gametest.StepUntil(t, te.e, 60, "the room spawns", func() bool { return te.e.ActiveRoom() != nil })
+		check(t, te, m, "mud", "mud 0.5 3 true splash")
+	})
 }
 
 // TestRoomProps reads custom properties of the current room and of a Room.

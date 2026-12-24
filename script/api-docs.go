@@ -93,7 +93,7 @@ var apiDocs = map[string]string{
 	"Hits.Len":             "Returns the number of results.",
 
 	// Rooms.
-	"room.Load":      "Loads the room id of the world document (\"\" is its default room) into the running script's scene and returns the Room, which spawns once its assets are ready. With engine.Rooms, use room.GoToWorld instead.",
+	"room.Load":      "Loads the room id of the world document (\"\" is its default room) into the running script's scene and returns the Room, which spawns once its assets are ready. To move the game to another room, use room.GoToWorld instead.",
 	"room.Unload":    "Unloads the room, one that room.Load returned.",
 	"room.Current":   "Returns the current Room, nil before the first.",
 	"room.At":        "Returns the loaded Room at the world position, nil for none.",

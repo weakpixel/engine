@@ -101,7 +101,8 @@ func funcCall(c *goscript.Call) error {
 	return nil
 }
 
-// roomsCall is engine.Rooms() and engine.Rooms(engine.RoomConfig{...}).
+// roomsCall is engine.Rooms() and engine.Rooms(engine.RoomConfig{...}): the
+// settings of the room director, which every game has.
 func (d *describer) roomsCall(c *goscript.Call) error {
 	if d.rooms {
 		return errors.New("called twice")
@@ -111,9 +112,13 @@ func (d *describer) roomsCall(c *goscript.Call) error {
 		return err
 	}
 	d.rooms = true
-	conf := *rc
-	d.g.steps = append(d.g.steps, func(e *game.Engine) { room.Install(e, conf.install(e)) })
+	d.addRooms(*rc)
 	return nil
+}
+
+// addRooms adds the step that installs the room director with rc.
+func (d *describer) addRooms(rc roomConfig) {
+	d.g.steps = append(d.g.steps, func(e *game.Engine) { room.Install(e, rc.install(e)) })
 }
 
 // install returns the room.Config of the engine e, with the hooks calling

@@ -144,3 +144,43 @@ func TestScrollThroughRooms(t *testing.T) {
 		t.Log(out.String())
 	}
 }
+
+// TestScrollWithoutRoomsCall is a game whose main does not call engine.Rooms:
+// the hero still walks into the next room and the camera follows.
+func TestScrollWithoutRoomsCall(t *testing.T) {
+	files := fstest.MapFS{
+		"global/hero.gs": {Data: []byte("package behavior\n\nfunc Update(self, dt) { self.Transform.Pos.X = self.Transform.Pos.X + 2.0 }\n")},
+		"strip/strip.world.json": {Data: []byte(`{"format":"weakpixel.world","version":0,"defaultRoom":"a","borders":"open","tileSize":{"x":8,"y":8},
+			"layers":[{"id":"main","kind":"objects"}],"tilesets":[],"rooms":[` + strings.Join([]string{
+			scrollRoom("a", 0, scrollObject("hero", 60, `"RoomTraveler":{},"CameraTarget":{},"Script":{"File":"global/hero.gs"}`)),
+			scrollRoom("b", 128),
+			scrollRoom("c", 256),
+		}, ",") + `]}`)},
+	}
+	g, err := Load("game.gs", []byte(`package main
+
+func main() {
+	engine.Resolution(64, 64)
+	engine.Behaviors(engine.Simulate)
+	engine.StartWorld("strip/strip.world.json", "", "")
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := g.Config(game.Config{}, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ = gametest.Config(cfg)
+	cfg.OnAssetError = func(err error) { t.Error(err) }
+	e := game.New(cfg)
+	t.Cleanup(e.Close)
+	g.Setup(e, script.Config{OnError: func(err error) { t.Fatal(err) }})
+	g.Start(e)
+	rooms := ecs.GetResource[room.Rooms](e.World())
+	gametest.StepUntil(t, e, 300, "the hero to reach the next room", func() bool { return rooms.Room() == "b" })
+	if x := e.Camera().Pos.X; x < 128 {
+		t.Errorf("the camera is at x %v, not with the hero in the next room", x)
+	}
+}

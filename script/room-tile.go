@@ -106,11 +106,14 @@ func (rt *Runtime) roomAt(pos xmath.Vec2) *game.Room {
 	return rt.currentRoom()
 }
 
-// currentRoom returns the room director's current room, or without a director
-// the engine's active room; nil without one.
+// currentRoom returns the room director's current room. Without a director,
+// or with one that has entered no room (the level editor opens rooms itself),
+// it is the engine's active room; nil without one.
 func (rt *Runtime) currentRoom() *game.Room {
 	if d := ecs.GetResourceOrNil[room.Rooms](rt.world); d != nil {
-		return d.Current()
+		if r := d.Current(); r != nil {
+			return r
+		}
 	}
 	return rt.engine.ActiveRoom()
 }

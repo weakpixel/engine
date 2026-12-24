@@ -20,6 +20,10 @@ The guide is [script-games.md](../guide/engine/script-games.md).
   Group and target values are the `render.TargetID` ints they become, because `Setup` runs the calls on a new engine in the same order: the describer counts groups and targets (three per `Bloom`) and checks a pass against what exists before it.
   The config type of `PostPass` is `engine.Pass`, since a goscript name cannot be a function and a type at once.
   `engine.CameraConfig` flattens the parts of `camera.Rig` (`SmoothTime` is `Rig.Smooth.Time`) so a literal needs no nested types; `Shake` stays nested because it has many fields.
+- **Every script game has the room director.**
+  A Go game chooses its packages, but a script game cannot leave one out of the build, and a world without the director ignored its exits and open borders without a word.
+  `finish` adds the install step when `main` did not call `engine.Rooms`, so the call only changes settings.
+  In the editor the director is installed but enters no room, so `room.Current`, `Prop` and `TileAt` fall back to `Engine.ActiveRoom` there.
 - **Room hooks are named script functions.**
   `engine.Func(lib, name)` keeps the library, the name and the position of the call (`goscript.Call.Pos`), because the libraries load only after `main` ran.
   The hook calls `script.Runtime.CallFunc` at the transition and reports a missing library or function, or a wrong arity, with that position through `Runtime.Report`.
