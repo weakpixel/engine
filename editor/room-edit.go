@@ -99,8 +99,9 @@ type RoomCreate struct {
 
 func (RoomCreate) event() {}
 
-// roomWarnColor is the outline of a room rectangle that is being created or
-// resized over another room. It is a hint: overlapping rooms are allowed.
+// roomWarnColor is the outline of a room rectangle that is over another room
+// during a drag. A moved room does not stay there ([Session.landRoom]), and
+// a new one that starts there is not created.
 var roomWarnColor = color.RGBA{R: 240, G: 170, B: 60, A: 230}
 
 // pressRoomCreate starts a create drag at the world position p when the
@@ -118,23 +119,29 @@ func (s *Session) pressRoomCreate(p gfx.Vec2) bool {
 
 // newRoomRect is the rectangle of the create drag in progress: both corners
 // rounded by [Session.roomSnap], so that it is a whole number of grid
-// cells. It is empty (zero width or height) while the cursor is within a
+// cells, and cut at the borders of other rooms. It overlaps a room only when
+// the drag began inside that room. It is empty (zero width or height) while the cursor is within a
 // cell of where the drag began.
 func (s *Session) newRoomRect() gfx.Rect {
 	ms := &s.mouse
 	both := gfx.Vec2{X: 1, Y: 1}
-	return normRect(s.roomSnap(ms.boxFrom, both), s.roomSnap(ms.boxTo, both))
+	from, to := s.roomSnap(ms.boxFrom, both), s.roomSnap(ms.boxTo, both)
+	return s.world.clipRoom(normRect(from, to), gfx.Rect{Min: from, Max: from}, "")
 }
 
 // finishRoomCreate ends a create drag at the button's release. A rectangle
 // of at least one cell on both axes becomes a [RoomCreate] and puts the tool
-// back to [RoomToolSelect] ([RoomToolChange]); anything smaller creates nothing
-// and keeps the tool, so a click does not leave the tool.
+// back to [RoomToolSelect] ([RoomToolChange]); anything smaller, or a
+// rectangle that began inside a room, creates nothing and keeps the tool, so
+// a click does not leave the tool.
 func (s *Session) finishRoomCreate() {
 	v := s.world
+	if v == nil {
+		return
+	}
 	r := s.newRoomRect()
 	size := r.Max.Sub(r.Min)
-	if v == nil || size.X <= 0 || size.Y <= 0 {
+	if size.X <= 0 || size.Y <= 0 || v.overlapsRoom(r, "") {
 		return
 	}
 	id := v.freeRoomID()
@@ -159,16 +166,6 @@ func (w *worldView) freeRoomID() string {
 	}
 }
 
-// overlapsRoom reports whether r overlaps the area of a room of the
-// overview other than the one named skip, or of a room waiting for the text.
-func (w *worldView) overlapsRoom(r gfx.Rect, skip string) bool {
-	hit := func(o Room) bool {
-		b := o.Rect()
-		return o.ID != skip && r.Min.X < b.Max.X && b.Min.X < r.Max.X && r.Min.Y < b.Max.Y && b.Min.Y < r.Max.Y
-	}
-	return slices.ContainsFunc(w.rooms, hit) || slices.ContainsFunc(w.created, hit)
-}
-
 // drawNewRooms draws the rooms waiting for the host's text and the
 // rectangle of the create drag, over the room outlines.
 func (s *Session) drawNewRooms(screen ebiten.FinalScreen) {
@@ -179,6 +176,7 @@ func (s *Session) drawNewRooms(screen ebiten.FinalScreen) {
 	for _, r := range v.created {
 		s.strokeRect(screen, s.windowRect(r.Rect()), roomColor)
 	}
+	s.drawRoomLanding(screen)
 	s.drawRoomHandles(screen)
 	if s.mouse.mode != dragRoomCreate {
 		return
@@ -285,7 +283,7 @@ func (s *Session) pressRoomResize(cur, world gfx.Vec2) bool {
 // world position p: each grabbed edge follows the cursor by its movement
 // since the press, rounded by [Session.roomSnap]. The room keeps at least
 // one grid cell (one pixel while Alt is held) on each axis, and an edge
-// stops at the opposite one.
+// stops at the opposite one and at the borders of other rooms.
 func (s *Session) resizedRect(p gfx.Vec2) gfx.Rect {
 	ms := &s.mouse
 	d := p.Sub(ms.grab)
@@ -328,7 +326,31 @@ func (s *Session) resizedRect(p gfx.Vec2) gfx.Rect {
 	if ms.roomEdges&edgeBottom != 0 {
 		r.Max.Y = max(follow(r.Max.Y, d.Y, false), r.Min.Y+cell.Y)
 	}
-	return r
+	return s.clipResize(r, step)
+}
+
+// clipResize ends the resized rectangle r of the dragged room at the borders
+// of other rooms. Only what the drag added is cut, so a room that already
+// overlapped another one can still be resized. A cut left or top edge moves
+// back to a whole step of the corner (see [worldView.cornerStep]).
+func (s *Session) clipResize(r gfx.Rect, step gfx.Vec2) gfx.Rect {
+	ms := &s.mouse
+	end := ms.roomStart.Add(ms.roomSize)
+	keep := gfx.Rect{
+		Min: gfx.Vec2{X: max(r.Min.X, ms.roomStart.X), Y: max(r.Min.Y, ms.roomStart.Y)},
+		Max: gfx.Vec2{X: min(r.Max.X, end.X), Y: min(r.Max.Y, end.Y)},
+	}
+	cut := s.world.clipRoom(r, keep, ms.room)
+	inward := func(e, start, step float32) float32 {
+		return start + float32(math.Ceil(float64((e-start)/step)))*step
+	}
+	if cut.Min.X != r.Min.X && step.X > 0 {
+		cut.Min.X = inward(cut.Min.X, ms.roomStart.X, step.X)
+	}
+	if cut.Min.Y != r.Min.Y && step.Y > 0 {
+		cut.Min.Y = inward(cut.Min.Y, ms.roomStart.Y, step.Y)
+	}
+	return cut
 }
 
 // dragRoomEdges puts the dragged room's rectangle where the cursor at world
@@ -412,8 +434,8 @@ func (s *Session) strokeRoomOutline(screen ebiten.FinalScreen, r gfx.Rect, c col
 }
 
 // drawRoomHandles draws squares on the corners and edge midpoints of the
-// selected room, and outlines it in the warning color while a resize
-// overlaps another room.
+// selected room, and outlines it in the warning color while a move or
+// a resize overlaps another room.
 func (s *Session) drawRoomHandles(screen ebiten.FinalScreen) {
 	v := s.world
 	ms := &s.mouse
@@ -427,7 +449,8 @@ func (s *Session) drawRoomHandles(screen ebiten.FinalScreen) {
 	r := v.rooms[i]
 	wr := s.windowRect(r.Rect())
 	c := roomSelectedColor
-	if ms.mode == dragRoomResize && v.overlapsRoom(r.Rect(), r.ID) {
+	changing := ms.moved && (ms.mode == dragRoom || ms.mode == dragRoomResize)
+	if changing && v.overlapsRoom(r.Rect(), r.ID) {
 		c = roomWarnColor
 		s.strokeRoomOutline(screen, wr, c, roomOutlineWidth)
 	}
