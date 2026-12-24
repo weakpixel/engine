@@ -87,7 +87,8 @@ func (t *fade) End(f *Frame) { f.Engine.Post().Fade = 0 }
 //   - y, z: Frame.Focus, in logical screen pixels;
 //   - w: 0 while covering (Out, Wait), 1 while uncovering (In).
 //
-// imageSrc0 is the frame, and imageSrc1 the last frame of the old room: the
+// imageSrc0 is the frame, and imageSrc1 the last frame of the old room, both
+// with the passes the game has in the chain (bloom, color grading): the
 // copy runs in every frame until the swap and stops in the Update right
 // after it, before the new room is drawn. So a shader can cover the screen
 // with the old room and take it away over the new one (a dissolve, a
@@ -124,7 +125,7 @@ func (t *shader) Begin(f *Frame) {
 		t.still = post.AddTarget(render.Target{})
 	}
 	post.Passes = append(post.Passes,
-		render.CopyPass(render.TargetFrame, t.still),
+		render.CopyPass(render.TargetChain, t.still),
 		render.Pass{Shader: t.h, Extra: [3]render.TargetID{t.still}})
 	t.pass = len(post.Passes) - 1
 	t.Update(f)
@@ -173,7 +174,7 @@ func (t *shader) End(f *Frame) {
 // copyOf returns the copy pass that keeps the old room: the pass right
 // before the shader's, found by passOf.
 func (t *shader) copyOf(post *render.PostChain) *render.Pass {
-	if i := t.pass - 1; i >= 0 && i < len(post.Passes) && post.Passes[i].Out == t.still && post.Passes[i].Src == render.TargetFrame {
+	if i := t.pass - 1; i >= 0 && i < len(post.Passes) && post.Passes[i].Out == t.still && post.Passes[i].Src == render.TargetChain {
 		return &post.Passes[i]
 	}
 	return nil

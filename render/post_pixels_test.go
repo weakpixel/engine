@@ -411,6 +411,47 @@ func TestDrawPostCopyPass(t *testing.T) {
 	}
 }
 
+// TestDrawPostCopyPassAfterPass: a copy of TargetChain holds the frame with
+// the passes before it, and a copy of TargetFrame the frame without them.
+// The copy leaves the chain to the pass after it.
+func TestDrawPostCopyPassAfterPass(t *testing.T) {
+	blue := color.RGBA{B: 255, A: 255}
+	for _, tt := range []struct {
+		name string
+		src  TargetID
+		want color.RGBA
+	}{
+		{"chain", TargetChain, blue},
+		{"frame", TargetFrame, color.RGBA{R: 255, A: 255}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r, q, sh := postPixelsWith(t, map[string]string{"recolor": kageRedToBlue, "copy": kageCopy})
+			post := &PostChain{}
+			still := post.AddTarget(Target{})
+			post.Passes = []Pass{{Shader: sh["recolor"]}, CopyPass(tt.src, still), {Shader: sh["copy"]}}
+			r.SetPost(post)
+			if got := pixel(drawOnGreen(r, q), 1, 1); got != blue {
+				t.Fatalf("chain after the copy = %v, want %v", got, blue)
+			}
+			post.Passes[2].Src = still
+			if got := pixel(drawOnGreen(r, q), 1, 1); got != tt.want {
+				t.Fatalf("copy = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// kageRedToBlue moves the red of imageSrc0 to blue.
+const kageRedToBlue = `//kage:unit pixels
+
+package main
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	c := imageSrc0At(src)
+	return vec4(0, c.g, c.r, c.a)
+}
+`
+
 // kageCopy shows imageSrc0 unchanged.
 const kageCopy = `//kage:unit pixels
 

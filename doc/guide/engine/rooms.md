@@ -178,6 +178,8 @@ A transition must cover the whole screen at progress 1, because the swap happens
 | `imageSrc0` | The frame: the old room until the swap, the new one after it |
 | `imageSrc1` | The last frame of the old room |
 
+Both include the passes the game has in `e.Post().Passes`, such as bloom or color grading, so the picture does not change when the transition takes over.
+
 The copy runs in every frame until the swap and stops in the update right after it, before the new room is drawn (a tick is not a frame: Ebiten may run several ticks per draw). So a shader can cover the screen with the old room and take it away over the new one. The still costs one screen-sized image, declared in `e.Post().Targets` at the first transition and kept for the next ones.
 
 The shader's `Params`:

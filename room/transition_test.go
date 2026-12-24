@@ -123,8 +123,8 @@ func TestShaderTransition(t *testing.T) {
 		t.Fatalf("passes %+v, want the game's pass, the copy and the transition's", post.Passes)
 	}
 	still := post.Passes[1].Out
-	if c := post.Passes[1]; c.Src != render.TargetFrame || still == 0 || c.Off {
-		t.Fatalf("copy pass %+v during Out, want a running copy of the frame into a target", c)
+	if c := post.Passes[1]; c.Src != render.TargetChain || still == 0 || c.Off {
+		t.Fatalf("copy pass %+v during Out, want a running copy of the chain, the game's passes included, into a target", c)
 	}
 	if e := post.Passes[2].Extra; e != [3]render.TargetID{still} {
 		t.Fatalf("shader Extra %v, want the old room's still %d", e, still)
