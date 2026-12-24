@@ -69,7 +69,9 @@ type Config struct {
 	// at least 1. Ignored with InlineAssets.
 	Workers int
 	// CommitBudget bounds the time per tick spent finishing loaded assets
-	// on the game goroutine. 0 means 2ms. Ignored with InlineAssets.
+	// on the game goroutine, and apart from that the time spent reading the
+	// objects of a room of tilemap.SpawnOptions.Gradual. 0 means 2ms.
+	// Ignored with InlineAssets.
 	CommitBudget time.Duration
 	// InlineAssets decodes and finishes every asset inside Update, on the
 	// game goroutine: no decode workers and no CommitBudget. A load then

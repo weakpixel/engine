@@ -48,6 +48,9 @@ func (r *Rooms) scrollRooms() {
 				r.cross(next)
 				here = to
 			} else if !r.scroll.failed[id] {
+				if next != nil {
+					next.Hurry()
+				}
 				wanted = to
 			}
 		}
@@ -136,6 +139,9 @@ func (r *Rooms) settled() bool {
 			continue
 		}
 		if l := r.neighbor(r.world, p.id); l == nil || !l.Spawned() || !l.Done() {
+			if l != nil {
+				l.Hurry()
+			}
 			return false
 		}
 	}

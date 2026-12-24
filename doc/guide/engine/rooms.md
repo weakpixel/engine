@@ -133,7 +133,7 @@ Rooms load fresh after an unload. Save a room's state in `OnUnload` and bring it
 
 **In the editor** the overview marks open borders. Play in a room keeps to that room (`NoExits`).
 
-**Cost.** A room spawns within one tick, and its objects cost more than its tiles: in a browser about 1 ms for each object and 2 ms for each 1000 cells, about a tenth of that in a native build. A full room can drop a frame there. Several smaller rooms scroll more smoothly than a few full ones.
+**Cost.** Objects cost more than tiles, about half a millisecond each in a browser and a tenth of that in a native build. For a room that loads beside the current one the engine reads them ahead, for at most `Config.CommitBudget` (2 ms) of a tick, and the room then appears whole in one tick. So a room of 100 objects takes about 20 ticks to load and no tick is long. A transition, and a hero that reaches a room before it has loaded, read everything at once.
 
 | Method | Returns |
 | --- | --- |

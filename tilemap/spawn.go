@@ -31,6 +31,11 @@ type SpawnOptions struct {
 	// giving the camera its settings and bounds, and without a snap. Read by
 	// game.Engine.LoadRoom; [Spawn] ignores it.
 	KeepCamera bool
+	// Gradual loads a room while the game goes on: reading its objects takes
+	// at most game.Config.CommitBudget of a tick, so it takes more ticks. The
+	// room still spawns whole, in one tick. game.Room.Hurry ends it. Read by
+	// game.Engine.LoadRoom; [Spawn] ignores it.
+	Gradual bool
 }
 
 // Spawn creates one entity per layer of map h, in draw order

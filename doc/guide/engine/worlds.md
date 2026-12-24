@@ -188,6 +188,7 @@ Every field of these objects is optional, and a value of 0 means the engine's de
 | `Engine.ApplyRoomCamera(r)` | Makes the room `r` the one the rig uses, as if it had just spawned (settings, bounds, snap); also with `NoRoomCamera`. For several rooms loaded at once |
 | `Engine.EnterRoomCamera(r)` | The same without the snap: `blend` eases the new bounds and zoom. For a target that moves from one loaded room into another |
 | `tilemap.SpawnOptions.KeepCamera` | Loads a room beside the current one: it spawns without touching the camera |
+| `tilemap.SpawnOptions.Gradual`, `Room.Hurry()` | Reads the objects of the room over several ticks, for at most `Config.CommitBudget` in each; `Hurry` ends that when the player waits for the room |
 | `game.CameraSettings(base, block)` | The conversion of a merged block over `base`, for tools |
 
 | Panic | When |

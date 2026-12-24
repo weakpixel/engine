@@ -63,7 +63,10 @@ Decisions:
   It holds the rectangles, the links and the groups that links join, is made once per world version, and is tested without an engine.
 - **Load by distance to the view, not to the hero.**
   What must never show is a room that is not there, and the view decides that, zoom included.
-  One room loads at a time because the spawn cannot be split: with 20 objects and 32x32 cells it took about 20 ms in a browser and 2 ms natively.
+  One room loads at a time, and the engine reads its objects a little in every tick (`tilemap.SpawnOptions.Gradual`, `Config.CommitBudget`), because reading their JSON is nearly all of what a spawn costs.
+  The entities still appear in one tick, so no system ever sees half a room; `god.Decoder` holds the read components until then, and resolves entity references only at the spawn.
+  A room the hero reaches early, and one behind a transition, is read at once (`Room.Hurry`).
+  In Chromium the slowest tick went from 11 to 2.6 ms for 32x32 cells with 20 objects, and from 42 to 5 ms with 100.
 - **A late room holds the game** instead of letting the hero fall through a floor that is not there yet.
 - **Neighbors run.**
   A pause per room would need every system to know rooms; a script or system that cares compares two rooms.

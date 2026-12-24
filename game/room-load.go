@@ -61,6 +61,10 @@ type worldRoom struct {
 	// records are the spawned records of the room, by the entity of their
 	// root, for [Room.TakeObjects].
 	records map[ecs.Entity]spawnedRecord
+	// decoder reads the objects of doc ahead of the spawn, nil before the
+	// room's prefabs are Ready and after the spawn (see
+	// Engine.decodeObjects).
+	decoder *god.Decoder
 	// data is set for a room of LoadRoomData: it is decoded from the
 	// world text of SetWorldData, not from the World asset, and spawns
 	// only once its map was built from that text.
@@ -264,13 +268,18 @@ func (e *Engine) spawnRoom(rm *Room) asset.State {
 		}
 		r.room, r.file, r.table = room, file, table
 		if !rm.opts.NoObjects {
-			r.doc = room.Document()
+			r.doc, r.decoder = room.Document(), nil
 		}
 	}
 	if st, err := e.prefabState(r.prefabs); err != nil {
 		return e.failWorldRoom(rm, err)
 	} else if st != asset.Ready {
 		return st
+	}
+	if done, err := e.decodeObjects(rm); err != nil {
+		return e.failWorldRoom(rm, err)
+	} else if !done {
+		return asset.Waiting
 	}
 	if err := e.spawnRoomNow(rm); err != nil {
 		return e.failWorldRoom(rm, err)
@@ -315,10 +324,14 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 		return err // the map is Ready, so this does not happen
 	}
 
-	records, doc, existing := e.recordsToSpawn(rm)
+	var records []spawnedRecord
 	var objs []god.Object
-	if doc != nil {
-		objs, err = e.spawnObjects(rm.scope, doc, existing)
+	if r.decoder != nil {
+		var out map[int]bool
+		var existing map[string]ecs.Entity
+		records, out, existing = e.recordsToSpawn(rm)
+		objs, err = e.spawnDecoded(rm.scope, r.decoder, func(i int) bool { return out[i] }, existing)
+		r.decoder = nil
 	}
 	if err == nil {
 		err = e.placeRoomObjects(r, table, records, objs, pos)

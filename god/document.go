@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"iter"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -99,92 +98,11 @@ func Deserialize(world *ecs.World, r io.Reader) ([]Object, error) {
 // changed and not returned. A room uses it when one of its objects is still
 // alive from an earlier visit (see game.Room.TakeObjects).
 func DeserializeWith(world *ecs.World, r io.Reader, existing map[string]ecs.Entity) ([]Object, error) {
-	insts, _, err := readDocument(r)
+	d, err := NewDecoder(world, r)
 	if err != nil {
 		return nil, err
 	}
-
-	// Phase 0: an instance of a prefab becomes plain objects, one for each
-	// object of the prefab.
-	flat := make([]flatInstance, 0, len(insts))
-	var errs []error
-	for i, in := range insts {
-		if err := checkAuthoredID(in.ID); err != nil {
-			errs = append(errs, fmt.Errorf("objects[%d]: %w", i, err))
-		}
-		if err := checkNoClass(in); err != nil {
-			errs = append(errs, fmt.Errorf("objects[%d]: %w", i, err))
-			continue
-		}
-		if in.Prefab == "" {
-			if in.Children != nil {
-				errs = append(errs, fmt.Errorf("objects[%d]: \"children\" needs a \"prefab\"", i))
-			}
-			flat = append(flat, flatInstance{instance: in, origin: i})
-			continue
-		}
-		objs, err := expandInstance(world, in)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("objects[%d]: %w", i, err))
-			continue
-		}
-		for _, o := range objs {
-			flat = append(flat, flatInstance{
-				instance: instance{ID: o.ID, Prefab: in.Prefab, Components: o.Components},
-				part:     o.Part, origin: i,
-			})
-		}
-	}
-
-	// Phase 1: check every object and collect the ids, so that references
-	// (which may point forward) can be resolved in phase 2.
-	seen := make(map[string]int, len(flat))
-	for i, f := range flat {
-		if err := CheckComponents(f.Components); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", f.label(), err))
-		}
-		if f.ID == "" {
-			continue
-		}
-		if first, dup := seen[f.ID]; dup {
-			errs = append(errs, fmt.Errorf("%s: duplicate id %q (first used by %s)", f.label(), f.ID, flat[first].label()))
-			continue
-		}
-		seen[f.ID] = i
-	}
-	if err := errors.Join(errs...); err != nil {
-		return nil, err
-	}
-
-	// Phase 2: one entity per object (a prefab instance's with its tag),
-	// then decode every object's components with references resolved and
-	// set them at once.
-	objs := make([]Object, len(flat))
-	for i, f := range flat {
-		var e ecs.Entity
-		if f.Prefab != "" {
-			e = world.NewEntity(prefabPartTag(f.Prefab, f.part))
-		} else {
-			e = world.NewEntity()
-		}
-		objs[i] = Object{ID: f.ID, Prefab: f.Prefab, Part: f.part, Entity: e}
-	}
-	refs := objectRefsWith(objs, existing)
-	for i, f := range flat {
-		values, err := decodeInstance(world, f.instance, refs)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", f.label(), err))
-			continue
-		}
-		world.SetComp(objs[i].Entity, values...)
-	}
-	if err := errors.Join(errs...); err != nil {
-		for _, o := range objs {
-			world.DeleteEntity(o.Entity)
-		}
-		return nil, err
-	}
-	return objs, nil
+	return d.Spawn(nil, existing)
 }
 
 // readDocument reads a serialized GOD document: {"name": "...", "objects":
@@ -237,22 +155,6 @@ func expandInstance(world *ecs.World, in instance) ([]ExpandedObject, error) {
 		return nil, err
 	}
 	return p.ExpandInstance(in.entry())
-}
-
-// decodeInstance decodes the components of one checked object. Data-only
-// components (see [RegisterDataOnly]) have no Go type and are skipped.
-func decodeInstance(world *ecs.World, obj instance, refs Refs) ([]any, error) {
-	values := make([]any, 0, len(obj.Components))
-	var errs []error
-	for _, c := range ObjectComponents(maps.Keys(obj.Components)) {
-		v, err := DecodeComponent(world, c, obj.Components[c.Key()], refs)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("component %s: %w", c.Key(), err))
-			continue
-		}
-		values = append(values, v)
-	}
-	return values, errors.Join(errs...)
 }
 
 // Serialize writes one JSON document to w with one entry per Object, in
@@ -572,15 +474,20 @@ func CheckComponents(raw map[string]json.RawMessage) error {
 			}
 			continue
 		}
-		if err, ok := checkDataOnly(k, raw[k]); ok {
-			if err != nil {
-				errs = append(errs, err)
-			}
-			continue
+		if err := checkUnregistered(k, raw[k]); err != nil {
+			errs = append(errs, err)
 		}
-		errs = append(errs, fmt.Errorf("component %s is not registered", k))
 	}
 	return errors.Join(errs...)
+}
+
+// checkUnregistered checks a component whose key names no registered type:
+// a data-only one against its schema, any other is an error.
+func checkUnregistered(key string, raw json.RawMessage) error {
+	if err, ok := checkDataOnly(key, raw); ok {
+		return err
+	}
+	return fmt.Errorf("component %s is not registered", key)
 }
 
 // ObjectComponents returns the registered component types among keys,

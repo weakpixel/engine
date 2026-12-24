@@ -247,8 +247,8 @@ func (r *Rooms) failNeighbor(id string, err error) {
 
 // loadNear starts loading the nearest missing room that connects to here and
 // is within loadGap of the view, and first of all the room at wanted (-1 for
-// none), which a traveler has reached. One room loads at a time, because
-// spawning one is the largest cost of a tick.
+// none), which a traveler has reached. One room loads at a time, so
+// that the ticks share the cost of several.
 func (r *Rooms) loadNear(lay *layout, here, wanted int, view gfx.Rect) {
 	best, bestGap := -1, float32(loadGap)
 	for _, l := range r.scroll.loaded {
@@ -277,6 +277,9 @@ func (r *Rooms) loadNear(lay *layout, here, wanted int, view gfx.Rect) {
 	if err != nil {
 		r.failNeighbor(id, err)
 		return
+	}
+	if best == wanted {
+		l.Hurry()
 	}
 	r.scroll.loaded = append(r.scroll.loaded, loadedRoom{room: l, id: id})
 }

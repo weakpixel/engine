@@ -179,15 +179,15 @@ func (r *Room) Progress() (ready, total int) {
 }
 
 // Done reports whether every asset of the room is ready (or failed). A
-// room is not done while its world still loads, and it is done when the
-// packs of its package or its world failed.
+// room is not done before it has spawned, and it is done when it cannot
+// spawn: the packs of its package or its world failed.
 func (r *Room) Done() bool {
 	if r.load != nil && !r.started {
 		return r.load.Done() && r.load.Err() != nil
 	}
-	if r.world != nil && r.world.room == nil && r.err == nil {
-		// The room's assets are known once its world is decoded; until then
-		// its scope is empty, which counts as done.
+	if r.world != nil && !r.spawned && r.err == nil {
+		// The room's assets are known once its world and its objects are
+		// read; until then its scope may look done.
 		return false
 	}
 	return r.scope.Done()
@@ -255,7 +255,7 @@ func (e *Engine) startDocument(r *Room, data []byte) error {
 
 // spawnDocument spawns the objects of the document data into r.
 func (e *Engine) spawnDocument(r *Room, data []byte) error {
-	objs, err := e.spawnObjects(r.scope, data, nil)
+	objs, err := e.spawnObjects(r.scope, data)
 	if err != nil {
 		return err
 	}
@@ -325,13 +325,20 @@ func (e *Engine) prefabState(hs []prefab.Handle) (asset.State, error) {
 }
 
 // spawnObjects deserializes the GOD document data into the World, with
-// its asset references loaded into scope. References to ids the document
-// does not have resolve to existing (see [god.DeserializeWith]).
-func (e *Engine) spawnObjects(scope *asset.Scope, data []byte, existing map[string]ecs.Entity) ([]god.Object, error) {
-	prev := e.resolver.Scope()
-	e.resolver.SetScope(scope)
-	defer e.resolver.SetScope(prev)
-	objs, err := god.DeserializeWith(e.world, bytes.NewReader(data), existing)
+// its asset references loaded into scope.
+func (e *Engine) spawnObjects(scope *asset.Scope, data []byte) ([]god.Object, error) {
+	d, err := god.NewDecoder(e.world, bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	return e.spawnDecoded(scope, d, nil, nil)
+}
+
+// spawnDecoded spawns the objects of d (see [god.Decoder.Spawn]), with the
+// asset references that are left loaded into scope.
+func (e *Engine) spawnDecoded(scope *asset.Scope, d *god.Decoder, skip func(int) bool, existing map[string]ecs.Entity) ([]god.Object, error) {
+	defer e.resolveInto(scope)()
+	objs, err := d.Spawn(skip, existing)
 	if err != nil {
 		return nil, err
 	}

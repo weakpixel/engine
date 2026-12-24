@@ -84,35 +84,27 @@ func (e *Engine) takeRecord(path string, rec takenRecord) {
 	e.taken[path] = append(e.taken[path], rec)
 }
 
-// recordsToSpawn returns the records of rm that are not out, the GOD document
-// that spawns them (nil for a room without objects) and the entities of the
-// others by id.
-func (e *Engine) recordsToSpawn(rm *Room) (records []spawnedRecord, doc []byte, existing map[string]ecs.Entity) {
+// recordsToSpawn returns the records of rm that are not out, the indexes of
+// the others and their entities by id.
+func (e *Engine) recordsToSpawn(rm *Room) (records []spawnedRecord, out map[int]bool, existing map[string]ecs.Entity) {
 	r := rm.world
-	if r.doc == nil {
-		return nil, nil, nil
-	}
 	taken := slices.DeleteFunc(e.taken[rm.path], func(t takenRecord) bool { return !e.world.IsAlive(t.owner) })
 	if len(taken) == 0 {
 		delete(e.taken, rm.path)
 	} else {
 		e.taken[rm.path] = taken
 	}
-	existing = map[string]ecs.Entity{}
-	var rest worldfile.Room
+	out, existing = map[int]bool{}, map[string]ecs.Entity{}
 	for i := range r.room.Objects {
 		rec := spawnedRecord{index: i, object: &r.room.Objects[i]}
 		if j := slices.IndexFunc(taken, func(t takenRecord) bool { return t.same(rec) }); j >= 0 {
 			for id, en := range taken[j].ids {
 				existing[id] = en
 			}
+			out[i] = true
 			continue
 		}
 		records = append(records, rec)
-		rest.Objects = append(rest.Objects, *rec.object)
 	}
-	if len(records) == len(r.room.Objects) {
-		return records, r.doc, nil
-	}
-	return records, rest.Document(), existing
+	return records, out, existing
 }

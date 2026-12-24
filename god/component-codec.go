@@ -79,25 +79,56 @@ func DecodeComponent(world *ecs.World, c ComponentSchema, raw json.RawMessage, r
 // decodeComponent is DecodeComponent with an explicit AssetResolver (nil
 // fails on any non-empty asset key).
 func decodeComponent(assets AssetResolver, c ComponentSchema, raw json.RawMessage, refs Refs) (any, error) {
-	if err := c.Schema.Validate(raw); err != nil {
-		return nil, err
-	}
-	data, err := c.Schema.Fill(raw)
+	v, err := checkValue(c, raw)
 	if err != nil {
 		return nil, err
 	}
-	if hasEntityRef(c.Schema) {
-		if data, err = refsToEntities(c.Schema, data, refs); err != nil {
+	return v.decode(assets, refs)
+}
+
+// checkedValue is the JSON of a component that conforms to its schema.
+type checkedValue struct {
+	c ComponentSchema
+	// raw is the JSON as it was written, and filled the same with the
+	// properties it leaves out (see [TypeSchema.Fill]).
+	raw, filled json.RawMessage
+}
+
+// checkValue validates raw against c's schema and fills it, with one parse
+// for both: parsing is most of what reading a component costs.
+func checkValue(c ComponentSchema, raw json.RawMessage) (checkedValue, error) {
+	v, err := decodeJSON(raw)
+	if err != nil {
+		return checkedValue{}, err
+	}
+	if err := c.Schema.validateValue(v); err != nil {
+		return checkedValue{}, err
+	}
+	filled := raw
+	if v, changed := c.Schema.fill(v); changed {
+		if filled, err = json.Marshal(v); err != nil {
+			return checkedValue{}, err
+		}
+	}
+	return checkedValue{c: c, raw: raw, filled: filled}, nil
+}
+
+// decode makes the Go value of v, as [DecodeComponent] describes.
+func (v checkedValue) decode(assets AssetResolver, refs Refs) (any, error) {
+	data := v.filled
+	if hasEntityRef(v.c.Schema) {
+		var err error
+		if data, err = refsToEntities(v.c.Schema, data, refs); err != nil {
 			return nil, err
 		}
 	}
-	v, err := c.Decode(data)
+	value, err := v.c.Decode(data)
 	if err != nil {
 		return nil, err
 	}
 	// Asset properties are json:"-" in Go, so their keys are read from the
 	// original JSON.
-	return decodeAssets(assets, c.Schema, raw, v)
+	return decodeAssets(assets, v.c.Schema, v.raw, value)
 }
 
 // EncodeComponent is the inverse of [DecodeComponent]: the JSON of component

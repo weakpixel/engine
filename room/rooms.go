@@ -394,6 +394,7 @@ func (r *Rooms) load() {
 		return
 	}
 	if l := r.neighbor(run.world, run.target); l != nil {
+		l.Hurry()
 		run.next, run.loaded = l, true
 		return
 	}
@@ -411,13 +412,15 @@ func (r *Rooms) load() {
 }
 
 // loadRoom starts loading a room; beside is set for one that loads next to
-// the current one and must leave the camera alone.
+// the current one: it must leave the camera alone, and it takes its time,
+// because the game goes on.
 func (r *Rooms) loadRoom(world, id string, beside bool) (*game.Room, error) {
 	var opts tilemap.SpawnOptions
 	if r.cfg.Spawn != nil {
 		opts = r.cfg.Spawn(id)
 	}
 	opts.KeepCamera = opts.KeepCamera || beside
+	opts.Gradual = opts.Gradual || beside
 	if r.cfg.Scene != nil {
 		return r.cfg.Scene.LoadRoom(world, id, opts)
 	}
