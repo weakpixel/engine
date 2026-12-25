@@ -60,8 +60,8 @@ func pushLabel(q *render.Queue, space render.Space, t *gfx.Transform, l *gfx.Lab
 }
 
 // DebugExtract queues a world-space shape item for every entity with a
-// Transform and a DebugShape, culled like sprites (and counted in
-// render.Queue.Culled). Shapes draw on layer
+// Transform and a DebugShape, culled with its size taken into account (and
+// counted in render.Queue.Culled). Shapes draw on layer
 // DebugLayer, above ordinary content.
 //
 // It also draws the outlines a shape package publishes as the World's
@@ -97,7 +97,8 @@ func (s *DebugExtract) Run(ctx *system.Context) {
 	culled := 0
 	for _, c := range s.view.Each() {
 		t, d := c.Unpack()
-		if !bounds.Contains(t.Pos) {
+		// A circle's radius is in Size.X, so the diagonal covers every kind.
+		if !bounds.Grow(diagonal(d.Size, scaleOrOne(t.Scale))).Contains(t.Pos) {
 			culled++
 			continue
 		}

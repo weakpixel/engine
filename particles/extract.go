@@ -15,15 +15,18 @@ import (
 // (consecutive sprites with the same texture and blend mode share a draw
 // call). Run it in the render-prepare stage, right after the SpriteExtract.
 //
-// Particles outside the camera bounds (plus Margin) are skipped and counted
-// in render.Queue.Culled, once per Run. Fully transparent particles are
+// Particles that cannot reach into the camera bounds (plus Margin), by their
+// sprite's size and their scale, are skipped and counted in
+// render.Queue.Culled, once per Run. Fully transparent particles are
 // skipped without counting. Run does not allocate.
 //
 // It needs the same resources as the extract package's systems.
+// Without the optional *render.Stores it culls particles by their position
+// alone.
 type Extract struct {
-	// Margin grows the culling rectangle on every side, in world units. Set
-	// it to about half of the largest particle. The default zero culls
-	// exactly at the view edge.
+	// Margin grows the culling rectangle on every side, in world units. The
+	// size of a particle needs none; without a *render.Stores resource, set
+	// it to about half of the largest particle.
 	Margin float32
 
 	view  ecs.View2[gfx.Transform, gfx.ParticleEmitter]
@@ -31,6 +34,9 @@ type Extract struct {
 	queue *render.Queue
 	cam   *render.Camera
 	size  *extract.Screen
+	// sprites gives the size of particles for culling; zero without a
+	// Stores resource.
+	sprites render.SpriteStore
 }
 
 // NewExtract returns the extract for w that draws the particles sys
@@ -44,6 +50,9 @@ func (x *Extract) Init(ctx *system.Context) {
 	x.queue = ecs.GetResource[render.Queue](ctx.World)
 	x.cam = ecs.GetResource[render.Camera](ctx.World)
 	x.size = ecs.GetResource[extract.Screen](ctx.World)
+	if st := ecs.GetResourceOrNil[render.Stores](ctx.World); st != nil {
+		x.sprites = st.Sprites
+	}
 }
 
 // Run implements system.Runner.
@@ -82,20 +91,21 @@ func (x *Extract) queueLane(l *lane, em *fxfile.Emitter, sprite gfx.SpriteHandle
 	for i := range l.ps {
 		q := &l.ps[i]
 		pos := q.Pos.Add(off)
-		if !bounds.Contains(pos) {
+		age := q.Age / q.Life
+		scale := q.Size.Mul(scaleAt(em, age))
+		// Contains first: it inlines, and most particles are on screen.
+		if !bounds.Contains(pos) && !x.sprites.InView(bounds, sprite, pos, gfx.Vec2{}, scale) {
 			culled++
 			continue
 		}
-		age := q.Age / q.Life
 		color, ok := colorAt(em, age)
 		if !ok {
 			continue
 		}
-		s := scaleAt(em, age)
 		x.queue.Push(render.Item{
 			Kind: render.KindSprite, Layer: layer, SortY: pos.Y,
 			Sprite: sprite, Pos: pos, PrevPos: q.PrevPos.Add(prevOff), HasPrev: true,
-			Rot: q.Rot, Scale: q.Size.Mul(s),
+			Rot: q.Rot, Scale: scale,
 			Color: color, Blend: blend,
 			Shader: shader, Params: em.Params,
 		})

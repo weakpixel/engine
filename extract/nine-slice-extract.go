@@ -1,8 +1,6 @@
 package extract
 
 import (
-	"math"
-
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
@@ -14,11 +12,11 @@ import (
 // Transform and a NineSlice. Hidden panels are skipped. A panel is culled
 // when it is outside the camera bounds (plus Margin) by more than its own
 // size: the test is conservative, so a panel whose pivot is off-screen but
-// whose body is visible is kept, whatever its Origin and rotation. A panel
-// with a zero Size has no size to add, so grow Margin for those. Culled
-// panels count in render.Queue.Culled. A panel with a [hierarchy.Parent]
-// sorts by its root's Y, and a panel with [gfx.ScreenSpace] is queued in
-// screen space, as for [SpriteExtract].
+// whose body is visible is kept, whatever its Origin and rotation. A zero
+// Size counts as the image's own size, which needs the *render.Stores
+// resource. Culled panels count in render.Queue.Culled. A panel with a
+// [hierarchy.Parent] sorts by its root's Y, and a panel with
+// [gfx.ScreenSpace] is queued in screen space, as for [SpriteExtract].
 type NineSliceExtract struct {
 	// Margin grows the culling rectangle on every side, in world units.
 	Margin float32
@@ -50,7 +48,7 @@ func (s *NineSliceExtract) Run(ctx *system.Context) {
 		if ns.Hidden {
 			continue
 		}
-		if !bounds.Grow(reach(t, ns)).Contains(t.Pos) {
+		if !bounds.Grow(s.reach(t, ns)).Contains(t.Pos) {
 			culled++
 			continue
 		}
@@ -61,7 +59,7 @@ func (s *NineSliceExtract) Run(ctx *system.Context) {
 		if ns.Hidden {
 			continue
 		}
-		if !bounds.Grow(reach(t, ns)).Contains(t.Pos) {
+		if !bounds.Grow(s.reach(t, ns)).Contains(t.Pos) {
 			culled++
 			continue
 		}
@@ -80,9 +78,8 @@ func (s *NineSliceExtract) Run(ctx *system.Context) {
 // reach is the largest distance from the panel's pivot to any of its
 // corners, in world units: the panel's scaled diagonal. Any origin and
 // rotation keep the panel within this distance of Transform.Pos.
-func reach(t *gfx.Transform, ns *gfx.NineSlice) float32 {
-	s := scaleOrOne(t.Scale)
-	return float32(math.Hypot(float64(ns.Size.X*s.X), float64(ns.Size.Y*s.Y)))
+func (s *NineSliceExtract) reach(t *gfx.Transform, ns *gfx.NineSlice) float32 {
+	return diagonal(s.res.panelSize(ns), scaleOrOne(t.Scale))
 }
 
 func pushNineSlice(q *render.Queue, space render.Space, t *gfx.Transform, ns *gfx.NineSlice, sortY float32) {

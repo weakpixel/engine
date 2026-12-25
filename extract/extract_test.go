@@ -156,6 +156,75 @@ func TestSpriteExtractMargin(t *testing.T) {
 	}
 }
 
+// TestSpriteExtractCullsBySize checks that a sprite whose position is off
+// screen is queued while its picture can reach the view (-50..50), such as
+// the glow of a torch. The test sprites are 4x4.
+func TestSpriteExtractCullsBySize(t *testing.T) {
+	corner := gfx.Vec2{X: 1, Y: 1}
+	for _, tt := range []struct {
+		name   string
+		x      float32
+		scale  gfx.Vec2
+		origin gfx.Vec2
+		queued bool
+	}{
+		{"unscaled near edge", 51, gfx.Vec2{}, gfx.Vec2{}, true},
+		{"unscaled past edge", 54, gfx.Vec2{}, gfx.Vec2{}, false},
+		{"large glow", 80, gfx.Vec2{X: 20, Y: 20}, gfx.Vec2{}, true},
+		{"mirrored glow", 80, gfx.Vec2{X: -20, Y: 20}, gfx.Vec2{}, true},
+		{"large glow gone", 110, gfx.Vec2{X: 20, Y: 20}, gfx.Vec2{}, false},
+		{"pivot in the corner", 120, gfx.Vec2{X: 20, Y: 20}, corner, true},
+		{"pivot outside the frame", 200, gfx.Vec2{X: 20, Y: 20}, gfx.Vec2{X: 2.5, Y: 0.5}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, child := range []bool{false, true} {
+				s := newScene(t)
+				tr := gfx.Transform{Pos: gfx.Vec2{X: tt.x}, Scale: tt.scale}
+				sp := gfx.Sprite{ID: s.h(1), Origin: tt.origin}
+				if child {
+					root := ecs.NewEntity1(s.w, gfx.Transform{})
+					s.w.NewEntity(tr, sp, hierarchy.Parent{Entity: root, Local: hierarchy.Local{Pos: tr.Pos, Scale: tr.Scale}})
+				} else {
+					ecs.NewEntity2(s.w, tr, sp)
+				}
+				s.tick()
+				if got := s.queue.Len() == 1; got != tt.queued || s.queue.Len()+s.queue.Culled() != 1 {
+					t.Errorf("child %v: queued %d, culled %d; want queued %v", child, s.queue.Len(), s.queue.Culled(), tt.queued)
+				}
+			}
+		})
+	}
+}
+
+// TestSpriteExtractWithoutStores: without sprite sizes the position alone
+// decides, plus Margin.
+func TestSpriteExtractWithoutStores(t *testing.T) {
+	w, q := ecs.NewWorld(), &render.Queue{}
+	ecs.SetResource(w, q)
+	ecs.SetResource(w, &render.Camera{Zoom: 1})
+	ecs.SetResource(w, &extract.Screen{Size: image.Pt(100, 100)})
+	ecs.NewEntity2(w, gfx.Transform{}, gfx.Sprite{})
+	ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: 51}}, gfx.Sprite{})
+	ctx, x := &system.Context{World: w}, extract.NewSpriteExtract(w)
+	x.Init(ctx)
+	x.Run(ctx)
+	if q.Len() != 1 || q.Culled() != 1 {
+		t.Fatalf("queued %d, culled %d; want 1 and 1", q.Len(), q.Culled())
+	}
+}
+
+// TestDebugShapeCullsBySize: a shape whose position is off screen is queued
+// while it can reach the view.
+func TestDebugShapeCullsBySize(t *testing.T) {
+	s := newScene(t)
+	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 80}}, gfx.DebugShape{Kind: gfx.ShapeCircle, Size: gfx.Vec2{X: 40}})
+	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 80}}, gfx.DebugShape{Kind: gfx.ShapeCircle, Size: gfx.Vec2{X: 20}})
+	s.tick()
+	if s.queue.Len() != 1 || s.queue.Culled() != 1 {
+		t.Fatalf("queued %d, culled %d; want 1 and 1", s.queue.Len(), s.queue.Culled())
+	}
+}
+
 func TestSpriteItemFields(t *testing.T) {
 	s := newScene(t)
 	// The shader file does not exist: the handle is still forwarded, the
@@ -482,6 +551,18 @@ func TestNineSliceExtractCulls(t *testing.T) {
 	s.tick()
 	if s.queue.Len() != 1 || s.queue.At(0).Sprite != s.h(1) || s.queue.Culled() != 1 {
 		t.Fatalf("queued %d, culled %d; want the near panel queued and the far one culled", s.queue.Len(), s.queue.Culled())
+	}
+}
+
+// TestNineSliceExtractCullsImageSize: a panel with a zero Size is drawn, and
+// culled, at its image's size (4x4 here).
+func TestNineSliceExtractCullsImageSize(t *testing.T) {
+	s := newScene(t)
+	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: -80}, Scale: gfx.Vec2{X: 10, Y: 10}}, gfx.NineSlice{ID: s.h(1)})
+	ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: -80}}, gfx.NineSlice{ID: s.h(2)})
+	s.tick()
+	if s.queue.Len() != 1 || s.queue.At(0).Sprite != s.h(1) || s.queue.Culled() != 1 {
+		t.Fatalf("queued %d, culled %d; want the scaled panel queued", s.queue.Len(), s.queue.Culled())
 	}
 }
 

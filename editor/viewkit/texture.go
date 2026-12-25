@@ -72,10 +72,10 @@ func (t *Texture) sprite(s *toolshell.Shell) *gfx.Sprite {
 	return ecs.GetCompOrNil[gfx.Sprite](s.Engine().World(), t.entity)
 }
 
-// Sync keeps the texture visible; call it from the tool's [toolshell.Syncer].
-// The engine culls a sprite by its position alone, so a texture whose
-// top-left corner left the screen would vanish while most of it is still
-// visible. The sprite is instead pinned at the center of the part of the
+// Sync keeps the texture's corner exactly at world (0, 0); call it from the
+// tool's [toolshell.Syncer]. A pivot at the corner is only possible just
+// inside it (see cornerOrigin), which shifts a large texture by a fraction
+// of a pixel. The sprite is instead pinned at the center of the part of the
 // texture that is on screen, with its pivot set so the texture stays where
 // it is.
 func (t *Texture) Sync(s *toolshell.Shell) {
