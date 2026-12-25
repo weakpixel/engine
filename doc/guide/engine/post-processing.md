@@ -20,7 +20,8 @@ water := groups.Add(render.GroupOptions{
 | `From`, `To` | The layers of the group, inclusive. Groups may not share a layer. |
 | `Shader`, `Params` | Composites the group image. Zero, loading or failed: the image is composited unchanged. |
 | `Blend` | How the result lands on what is below: any `render.Blend` ([kinds](kinds.md#blend-modes-renderblend)); `BlendMultiply` for light maps. |
-| `Clear` | The color the image starts from every frame. Zero is transparent. A visible `Clear` composites even when no item is in the group. |
+| `Clear` | The color the image starts from every frame. Zero is transparent. A visible `Clear` composites even when no item is in the group, unless all its layers are [hidden](rendering.md#hidden-layers). |
+| `ShadeEmpty` | Run `Shader` also when no item is in the group: for a shader that draws something itself, such as fog, or bends what is below. Without it the effect is gone while its layers are empty. A group whose layers are all hidden never runs it. The effects of [world layers](worlds.md#layers) have it on, those of [screen layers](screen-layers.md) off. |
 | `SampleBelow` | Copy the screen below the group and pass it to the shader as `imageSrc1`. One screen-sized copy per frame. |
 | `NoComposite` | Draw the group's layers into its image and never composite it, not even an empty group with a visible `Clear`. `Shader`, `Params`, `Blend` and `SampleBelow` are ignored and the group is not counted in `Stats().Groups`. Only [post passes that read it](#layers-as-pass-inputs) see the image. |
 | `Off` | Draw the group's layers as if there were no group, without a draw call of its own. The group keeps its id and its layers, so an effect can come and go; a pass that reads it gets an empty image. |

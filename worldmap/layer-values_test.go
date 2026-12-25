@@ -138,7 +138,7 @@ func TestInstalledRoomEffects(t *testing.T) {
 	}
 
 	enter("b", true)
-	want := render.GroupOptions{From: 100, To: 199, Shader: w.Effects[2], Params: [4]float32{3}, Blend: render.BlendAdditive, SampleBelow: true}
+	want := render.GroupOptions{From: 100, To: 199, Shader: w.Effects[2], Params: [4]float32{3}, Blend: render.BlendAdditive, SampleBelow: true, ShadeEmpty: true}
 	if want.Shader.IsZero() || actors() != want || !fog().Off {
 		t.Errorf("in b: actors %+v, want %+v; fog off %v", actors(), want, fog().Off)
 	}

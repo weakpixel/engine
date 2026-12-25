@@ -37,13 +37,19 @@ type GroupOptions struct {
 	// value is transparent. A light map clears to the ambient light color.
 	// It is premultiplied; ClearColor makes one from a gfx.Color.
 	// A group whose Clear is not transparent is composited even when no
-	// item falls into it, so the ambient light still applies.
+	// item falls into it, so the ambient light still applies, unless all
+	// its layers are hidden ([LayerConfig.SetHidden]).
 	Clear color.RGBA
 	// SampleBelow copies what is on the screen below the group, before the
 	// group is composited, and passes the copy to Shader as imageSrc1 (for
 	// refraction or water that distorts the scene behind it). It costs one
 	// screen-sized copy per frame. Ignored without a shader.
 	SampleBelow bool
+	// ShadeEmpty runs Shader also when no item falls into the group, for a
+	// shader that draws something itself (fog, rain) or bends what is below.
+	// Without it an effect is gone while its layers are empty, as a pause
+	// screen's must be. A group whose layers are all hidden never runs it.
+	ShadeEmpty bool
 	// NoComposite draws the group's layers into its image and never
 	// composites it onto the scene, not even an empty group with a visible
 	// Clear. The image is only seen by post passes that read it with

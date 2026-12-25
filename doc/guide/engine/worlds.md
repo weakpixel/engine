@@ -228,7 +228,7 @@ Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**.
 | Layer field | Effect |
 | --- | --- |
 | `ySort: true` | Objects layers only. `render.LayerOptions{YSort: true}` on all 100 sublayers of the band. Sublayers never interleave by Y; items in one sublayer sort by their `SortY` ([draw order](rendering.md#draw-order)) |
-| `effect` | Any kind. One [layer group](post-processing.md) over the whole band: `shader`, `params`, `blend`, `clear`, `sampleBelow` as in `render.GroupOptions`. Without it the band draws straight to the screen |
+| `effect` | Any kind. One [layer group](post-processing.md) over the whole band: `shader`, `params`, `blend`, `clear`, `sampleBelow` as in `render.GroupOptions`. The shader also runs while nothing is on the layer, and not while the layer is hidden. Without `effect` the band draws straight to the screen |
 | `dataOnly: true` | Tile layers only. The layer is part of each room's `Map` (queries, collision) but never spawned or drawn |
 | `chunked: false` | Tile layers only, default `true`. Draws the layer tile by tile instead of in [pre-rendered chunks](tilemaps.md#chunk-pre-rendering), which costs more: for a shader that works on each tile by itself |
 

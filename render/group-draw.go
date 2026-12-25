@@ -14,8 +14,9 @@ import (
 // The Renderer walks groups.order (sorted by From) alongside the queue:
 // next points at the first group not reached yet and active is the group
 // being drawn into. Groups the queue skips over are composited empty if
-// their Clear is visible (an ambient light map), so they apply even on a
-// frame without items in their layers.
+// their Clear is visible (an ambient light map) or their shader draws on its
+// own (ShadeEmpty), so they apply even on a frame without items in their
+// layers.
 
 // targetFor returns the image items of layer draw into: dst, or the image
 // of the group that contains layer. Layers arrive in ascending order.
@@ -64,11 +65,12 @@ func (r *Renderer) finishGroups(dst *ebiten.Image) {
 	}
 }
 
-// compositeEmpty composites a group that no item fell into, if its Clear
-// color shows at all.
+// compositeEmpty composites a group that no item fell into, if it shows
+// anything and its layers are not hidden.
 func (r *Renderer) compositeEmpty(dst *ebiten.Image, id GroupID) {
 	o := &r.groups.groups[id].opts
-	if o.Off || o.NoComposite || o.Clear.A == 0 {
+	shows := o.Clear.A != 0 || o.ShadeEmpty && r.shader(o.Shader) != nil
+	if o.Off || o.NoComposite || !shows || r.queue.dropsAll(o.From, o.To) {
 		return
 	}
 	r.begin(id)
