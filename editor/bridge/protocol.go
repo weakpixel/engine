@@ -5,7 +5,7 @@
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
 // choose, camera, rooms, layers, roomMove, roomOpen, roomCreate,
-// roomResize, roomTool, transitions, brushFlip, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
+// roomResize, roomTool, transitions, collisionLayers, brushFlip, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // worldLayerHidden, previewTransition, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -69,11 +69,14 @@ const (
 	// CapWorldTransitions: the build sends "transitions", the names of the
 	// game's room transitions, and takes "previewTransition".
 	CapWorldTransitions = "world.transitions"
+	// CapWorldCollisionLayers: the build sends "collisionLayers", the names
+	// a tile layer's collisionLayer can have.
+	CapWorldCollisionLayers = "world.collision-layers"
 )
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldLayerHidden, CapWorldRoomEffects, CapWorldRooms, CapWorldTransitions}
+var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldLayerHidden, CapWorldRoomEffects, CapWorldRooms, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -362,6 +365,14 @@ type transitionsMsg struct {
 	// room director; Default is the one of exits without a name.
 	Names   []string `json:"names"`
 	Default string   `json:"default"`
+}
+
+// collisionLayersMsg lists the names of the game's collision layers, when
+// transitionsMsg is sent.
+type collisionLayersMsg struct {
+	Type string `json:"type"` // "collisionLayers"
+	// Names are in the order of their layers, none in a game that names none.
+	Names []string `json:"names"`
 }
 
 // roomsMsg lists the rooms of the open world, in document order, after

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"slices"
 
+	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/gfx"
@@ -63,6 +64,8 @@ type Game struct {
 	chosen Start
 	// screenLayers are the layers above every world, from game.json.
 	screenLayers []worldmap.ScreenLayer
+	// collisionLayers are the names of collision layers, from game.json.
+	collisionLayers map[collision.Layers]string
 	// transitions are the shader transitions of game.json, then those
 	// engine.Transition named, in the order of the calls; the director
 	// registers them when installed.

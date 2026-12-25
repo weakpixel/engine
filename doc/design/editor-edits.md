@@ -29,7 +29,7 @@ The game counts its own message as applied, so the echoed `document` changes not
 | Drag a room, create a room, resize a room | The overview | Message `roomMove`, `roomCreate`, `roomResize` | `worldedit.MoveRoom`, `CreateRoom`, `ResizeRoom` |
 | Paint tiles | A room view | Message `tiles`, `tileLayerResize` | `worldedit.SetTiles`, `ResizeTileLayer` |
 | Drag an object, drop or create one, set an asset field | A room view | Message `edit`, `create`, `field` with a `room` | `worldedit.SetObjectComponent`, `AddObject`, `SetObjectField` |
-| Add, delete, rename, reorder or change a layer | A layer panel | Direct text edit | `worldedit.CreateLayer`, `DeleteLayer`, `RenameLayer`, `MoveLayer`, `SetLayer` |
+| Add, duplicate, delete, rename, reorder or change a layer | A layer panel | Direct text edit | `worldedit.CreateLayer`, `DuplicateLayer`, `DeleteLayer`, `RenameLayer`, `MoveLayer`, `SetLayer` |
 | Put an object on another layer | An inspector | Direct text edit | `worldedit.SetObjectLayer` |
 | Edit a room's objects with the document edits (delete, rename, duplicate, parent, features, prefabs, components) | A panel or inspector in a room view | Direct text edit | `worldedit.EditRoom` around the host's document edit; `RoomText` to read |
 | Set or remove a room's own values of a layer's effect | A layer panel in a room view | Direct text edit | `worldedit.SetRoomEffect`, `ClearRoomEffects` |

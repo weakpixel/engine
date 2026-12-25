@@ -100,6 +100,9 @@ func TestTCPTokenAndMessages(t *testing.T) {
 	if m := h.read(); m["type"] != "transitions" {
 		t.Fatalf("second message %v", m)
 	}
+	if m := h.read(); m["type"] != "collisionLayers" {
+		t.Fatalf("third message %v", m)
+	}
 	// Host to game: a document is applied and answered.
 	doc, _ := json.Marshal(map[string]string{"type": "document", "text": `{"objects":[]}`})
 	if _, err := h.conn.Write(append(doc, '\n')); err != nil {

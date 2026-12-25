@@ -15,9 +15,12 @@ import (
 type worldLayerArgs struct {
 	Path   string `json:"path"`
 	Expect string `json:"expect"`
-	// ID is the layer; NewID the id rename_world_layer gives it.
+	// ID is the layer; NewID the id rename_world_layer gives it, or that of
+	// the copy duplicate_world_layer makes.
 	ID    string `json:"id"`
 	NewID string `json:"newId"`
+	// Content also copies what the rooms have on the layer.
+	Content bool `json:"content"`
 	// Index is the position in the world's layers: where add_world_layer
 	// inserts (default: the front), where move_world_layer puts the layer.
 	Index *int    `json:"index"`
@@ -108,6 +111,12 @@ func (t *tools) deleteWorldLayer(_ context.Context, a worldLayerArgs) (any, erro
 func (t *tools) renameWorldLayer(_ context.Context, a worldLayerArgs) (any, error) {
 	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
 		return worldedit.RenameLayer(data, a.ID, a.NewID)
+	})
+}
+
+func (t *tools) duplicateWorldLayer(_ context.Context, a worldLayerArgs) (any, error) {
+	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		return worldedit.DuplicateLayer(data, a.ID, a.NewID, a.Content)
 	})
 }
 
@@ -213,6 +222,14 @@ func (t *tools) layerTools() []*mcp.Tool {
 				"newId": mcp.String("the new id"),
 			}), "path", "id", "newId"),
 			editable, t.renameWorldLayer),
+		tool("duplicate_world_layer", "Duplicate a world layer",
+			"Copies a layer of a world with its settings, directly in front of the original; the copy has no display name. With content, the rooms' cells or picture and own effect values of the layer are copied too. "+
+				"Objects are never copied: the copy of an objects layer is empty. Writes the world's file.",
+			mcp.Object(layerProps(map[string]*mcp.Schema{
+				"newId":   mcp.String("the id of the copy"),
+				"content": mcp.Boolean("also copy the rooms' cells or picture and own effect values (default false)"),
+			}), "path", "id", "newId"),
+			editable, t.duplicateWorldLayer),
 		tool("move_world_layer", "Reorder a world layer",
 			"Moves a layer of a world to another position in the layers (0 is the back). The layers between shift one band, so what they draw changes order; rooms are not touched. Writes the world's file.",
 			mcp.Object(layerProps(map[string]*mcp.Schema{

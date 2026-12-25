@@ -157,6 +157,8 @@ func gameShape() (*god.TypeSchema, error) {
 		s.Minimum = god.Ptr(0.0)
 		return s
 	}
+	collisionLayer := integer("Number of the layer, the bit in a collider's Layer and Mask.", 0)
+	collisionLayer.Maximum = god.Ptr(float64(gameconfig.MaxCollisionLayer))
 	return obj("", nil, map[string]*god.TypeSchema{
 		"screenLayers": list(obj("A layer above every world. The list is back to front.", []string{"id"}, map[string]*god.TypeSchema{
 			"id": str("Name that prefabs, scenes and scripts use."),
@@ -164,6 +166,9 @@ func gameShape() (*god.TypeSchema, error) {
 				"shader": str("Asset key of a Kage shader."), "params": params, "blend": blend, "clear": clearColor,
 				"sampleBelow": boolean("The shader reads what is drawn below the layer."),
 			}),
+		})),
+		"collisionLayers": list(obj("The name of a collision layer.", []string{"name", "layer"}, map[string]*god.TypeSchema{
+			"name": str("Name that the tile layers of worlds and scripts use."), "layer": collisionLayer,
 		})),
 		"transitions": list(obj("A room transition drawn by a shader.", []string{"name", "shader"}, map[string]*god.TypeSchema{
 			"name":   str("Name that exits and scripts choose it by."),

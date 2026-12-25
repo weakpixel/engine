@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/editor/shotproto"
@@ -45,6 +46,8 @@ type Bridge struct {
 	ready bool
 	// transitions is the last "transitions" sent, nil before the first.
 	transitions *transitionsMsg
+	// collisionLayers is the last "collisionLayers" sent, nil before the first.
+	collisionLayers *collisionLayersMsg
 	// early holds the errors reported before "ready", sent right after it,
 	// since a host may ignore messages that come before it.
 	early []error
@@ -133,6 +136,7 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 			Capabilities: b.capabilities(),
 		})
 		b.sendTransitions()
+		b.sendCollisionLayers()
 		for _, err := range b.early {
 			b.sendError(err)
 		}
@@ -526,12 +530,24 @@ func (b *Bridge) sendTransitions() {
 	b.send(msg)
 }
 
+// sendCollisionLayers sends "collisionLayers" the first time and when the game
+// has named others since.
+func (b *Bridge) sendCollisionLayers() {
+	msg := collisionLayersMsg{Type: "collisionLayers", Names: nonNil(collision.LayerNames())}
+	if b.collisionLayers != nil && slices.Equal(b.collisionLayers.Names, msg.Names) {
+		return
+	}
+	b.collisionLayers = &msg
+	b.send(msg)
+}
+
 // sendWorld sends "rooms" and "layers" when a world is open.
 func (b *Bridge) sendWorld() {
 	if !b.InWorld() {
 		return
 	}
 	b.sendTransitions()
+	b.sendCollisionLayers()
 	rooms := b.Rooms()
 	ri := make([]roomInfo, len(rooms))
 	for i, r := range rooms {

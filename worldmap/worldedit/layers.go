@@ -42,6 +42,71 @@ func CreateLayer(doc []byte, l worldfile.Layer, index int) ([]byte, error) {
 	return done(jsonedit.Insert(doc, text, index, "layers"))
 }
 
+// DuplicateLayer inserts a copy of the layer id as newID directly in front of
+// it, with every setting and custom property but no name, so a
+// list shows the two apart. The editor's snap grid of the layer is copied too.
+//
+// With content, every room that has cells, a picture or effect values of its
+// own for the layer gets the same for the copy; without, the copy is empty in
+// every room. Objects are never copied, because their ids are unique in a
+// room and other objects refer to them: the copy of an objects layer is empty.
+func DuplicateLayer(doc []byte, id, newID string, content bool) ([]byte, error) {
+	w, err := open(doc)
+	if err != nil {
+		return nil, err
+	}
+	i, ok := w.f.LayerIndex(id)
+	if !ok {
+		return nil, fmt.Errorf("worldedit: the world has no layer %q", id)
+	}
+	if newID == "" {
+		return nil, errors.New("worldedit: a layer needs an id")
+	}
+	if _, taken := w.f.LayerIndex(newID); taken {
+		return nil, fmt.Errorf("worldedit: the world already has a layer %q", newID)
+	}
+	if len(w.f.Layers) >= worldfile.MaxLayers {
+		return nil, fmt.Errorf("worldedit: a world has at most %d layers", worldfile.MaxLayers)
+	}
+	span, err := jsonedit.Find(doc, "layers", i)
+	if err != nil {
+		return nil, fmt.Errorf("worldedit: %w", err)
+	}
+	layer, err := set(doc[span.Start:span.End:span.End], newID, "id")
+	if err == nil && w.f.Layers[i].Name != "" {
+		layer, err = jsonedit.Delete(layer, "name")
+	}
+	if err != nil {
+		return done(nil, err)
+	}
+	next, err := jsonedit.Insert(doc, layer, i+1, "layers")
+	if err == nil {
+		next, err = copyMember(next, id, newID, "editor", "layerGrids")
+	}
+	for ri := range w.f.Rooms {
+		if !content || err != nil {
+			break
+		}
+		if next, err = copyMember(next, id, newID, "rooms", ri, "layers"); err == nil {
+			next, err = copyMember(next, id, newID, "rooms", ri, "effects")
+		}
+	}
+	return done(next, err)
+}
+
+// copyMember adds the value of the member id of the object at path as newID.
+// Without the member it changes nothing.
+func copyMember(doc []byte, id, newID string, path ...any) ([]byte, error) {
+	span, err := jsonedit.Find(doc, append(slices.Clone(path), id)...)
+	if errors.Is(err, jsonedit.ErrNotFound) {
+		return doc, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return jsonedit.Set(doc, slices.Clone(doc[span.Start:span.End]), append(slices.Clone(path), newID)...)
+}
+
 // MoveLayer moves the layer id to position index of the layers (0 is the
 // back, len(layers)-1 the front), keeping its text. Every layer between
 // the two positions shifts one band, so what they draw changes order;

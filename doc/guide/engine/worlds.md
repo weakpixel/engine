@@ -315,7 +315,7 @@ A room's `layers` is an object keyed by world layer id. A tile or image layer wi
 
 **Images** are placed at the room's corner plus the layer's `offset`, with the layer's `repeatX` and `repeatY`.
 
-**Collision.** `collisionLayer` on a tile layer names a collision layer registered with `collision.NameLayers`. `LoadRoom` builds a [collision grid](tilemaps.md#collision-grid) from that layer's cells in the room, with the tile shapes of whichever tileset each cell uses (exact shapes included), places it at the room's position (`NewCollisionGridAt`, negative positions too) and adds it to `collision.SpaceOf(e.World())` with that layer; unloading the room removes it. A world without `collisionLayer` layers creates no `Space`, so collision stays opt-in. `worldmap.AddCollision(w, m, world, pos)` does the same without `game.Engine` and returns a `*RoomCollision` with `Grids()` and `Remove()`. A `dataOnly` tile layer with `collisionLayer` is invisible collision terrain, painted in each room like any tile layer:
+**Collision.** `collisionLayer` on a tile layer names a collision layer registered with `collision.NameLayers`, or in a script game listed in the [`collisionLayers` of `game.json`](game-config.md#collision-layers). `LoadRoom` builds a [collision grid](tilemaps.md#collision-grid) from that layer's cells in the room, with the tile shapes of whichever tileset each cell uses (exact shapes included), places it at the room's position (`NewCollisionGridAt`, negative positions too) and adds it to `collision.SpaceOf(e.World())` with that layer; unloading the room removes it. A world without `collisionLayer` layers creates no `Space`, so collision stays opt-in. `worldmap.AddCollision(w, m, world, pos)` does the same without `game.Engine` and returns a `*RoomCollision` with `Grids()` and `Remove()`. A `dataOnly` tile layer with `collisionLayer` is invisible collision terrain, painted in each room like any tile layer:
 
 ```json
 { "id": "walls", "kind": "tiles", "tilesets": ["terrain"], "collisionLayer": "wall", "dataOnly": true }
@@ -410,6 +410,7 @@ It refuses an input that is not a valid world, and the result always validates, 
 
 | Function | Does |
 | --- | --- |
+| `DuplicateLayer(doc, id, newID, content)` | Insert a copy of a layer directly in front of it, with its settings, custom properties and snap grid but no name. With `content`, the rooms' cells or picture and own effect values are copied too. Objects never are: the copy of an objects layer is empty |
 | `CreateLayer(doc, layer, index)` | Insert a layer at `index` (0 is the back), with its kind and the fields that are set. The id must be new and not empty, the fields must fit the kind (a tile layer lists at least one tileset), and a world has at most 100 layers. The layer is empty in every room |
 | `RenameLayer(doc, id, newID)` | Rename a layer and rewrite every reference: the `layer` of objects and the room `layers` keys in every room, `editor.defaultLayer` and the key of `editor.layerGrids` |
 | `MoveLayer(doc, id, index)` | Move a layer to `index`; the layers between shift one band, rooms are not touched |

@@ -101,6 +101,22 @@ func LayerNamed(name string) (Layers, bool) {
 	return NoLayers, false
 }
 
+// LayerNames returns the names given with [NameLayers], in the order of their
+// layers; none before the first call. The slice is the caller's.
+func LayerNames() []string {
+	cur := layerNames.Load()
+	if cur == nil {
+		return nil
+	}
+	var names []string
+	for _, n := range cur {
+		if n != "" {
+			names = append(names, n)
+		}
+	}
+	return names
+}
+
 // bitIndex returns the index of the lowest set bit of a non-zero l.
 func bitIndex(l Layers) int {
 	i := 0

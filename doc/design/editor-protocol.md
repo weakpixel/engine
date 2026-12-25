@@ -70,6 +70,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `world.rooms` | [World messages](editor-world-protocol.md). |
 | `world.layer-hidden` | The game takes `worldLayerHidden` (world messages). |
 | `world.room-effects` | The build reads a room's `effects` in a world file. An older build ignores them, so a host offers to edit them only when this is there. |
+| `world.collision-layers` | `collisionLayers` (world messages). |
 | `world.transitions` | `transitions` and `previewTransition` (world messages). |
 | `game.config` | The build reads the text of `game.json` from the page's `gameConfig`. |
 | `game.script` | The build is the level editor of a script game (`wpix-runtime`, tags `editor`): it builds its game from the page's `gameScript`. A host puts `game.gs` on the page only when it is there; a release without it cannot open script games. |
