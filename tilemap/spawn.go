@@ -36,6 +36,12 @@ type SpawnOptions struct {
 	// room still spawns whole, in one tick. game.Room.Hurry ends it. Read by
 	// game.Engine.LoadRoom; [Spawn] ignores it.
 	Gradual bool
+	// Complete holds the room back until every asset it names is loaded or
+	// has failed, so that it spawns with its pictures instead of ticks before
+	// them. An asset of a component that also refers to an entity is only
+	// found when the room spawns, and may still load then: game.Room.Done
+	// tells. Read by game.Engine.LoadRoom; [Spawn] ignores it.
+	Complete bool
 }
 
 // Spawn creates one entity per layer of map h, in draw order

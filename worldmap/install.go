@@ -19,14 +19,14 @@ type Installed struct {
 	table  LayerTable
 	layers *render.LayerConfig
 	groups *render.GroupConfig
-	// ySorted are the bands Install set Y-sort on, by layer index.
+	// ySorted are the layers with Y-sort in the file, by index.
 	ySorted []int
-	// effects are the groups Install added.
+	// effects are the groups in added.
 	effects []effectGroup
 	// bands is the number of the world's layers, whose bands Uninstall
 	// shows again.
 	bands int
-	// hidden are the layers the file hides, by layer index.
+	// hidden are the layers the file hides, by index.
 	hidden []int
 }
 
@@ -41,7 +41,8 @@ type effectGroup struct {
 // Install sets Y-sort on every render layer of the bands of w's ySort
 // layers, hides the bands of layers with "visible": false (owner
 // [render.HideGame]) and adds a layer group over each band with an effect. layers and
-// groups may be nil (nothing of that kind is installed).
+// groups may be nil (nothing of that kind is installed). [Installed.Update]
+// takes a new version of w.
 //
 // It first checks every effect band with [render.GroupConfig.Free]; if one
 // overlaps a group the game added, it returns an error naming the layer
@@ -49,42 +50,114 @@ type effectGroup struct {
 //
 // Cost: 100 bit writes per Y-sorted or hidden band and one Add per effect.
 func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (*Installed, error) {
-	f := w.File
 	in := &Installed{table: w.Layers, layers: layers, groups: groups}
+	if layers != nil {
+		in.bands = len(w.File.Layers)
+	}
+	if err := in.apply(w); err != nil {
+		return nil, err
+	}
+	return in, nil
+}
+
+// Update takes over w, a new version of the installed world, in place. A
+// layer whose "visible", "ySort" or "effect" differs from the version before
+// starts from w; the others keep what the game changed since. A layer that
+// keeps an effect keeps its group and the group's image.
+//
+// It reports false, and changes nothing, when w has other layer ids or
+// another order, because spawned entities are in the bands of the old ones:
+// use [Installed.Uninstall] and [Install] then. The error is Install's for an
+// effect that overlaps a group of the game; nothing is changed then either.
+func (in *Installed) Update(w *World) (bool, error) {
+	if !slices.Equal(in.table.ids, w.Layers.ids) {
+		return false, nil
+	}
+	if err := in.apply(w); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// apply makes the render configuration follow w, whose layer ids are those
+// of in.table, by what differs from what is installed (nothing yet for
+// Install). It changes nothing when it returns an error.
+func (in *Installed) apply(w *World) error {
+	effects, err := in.effectsOf(w)
+	if err != nil {
+		return err
+	}
+	for _, old := range in.effects {
+		if !slices.ContainsFunc(effects, func(fx effectGroup) bool { return fx.layer == old.layer }) {
+			in.groups.Remove(old.id)
+		}
+	}
+	for i := range effects {
+		fx := &effects[i]
+		old, had := in.effectOf(fx.layer)
+		switch {
+		case !had:
+			fx.id = in.groups.Add(fx.start)
+		case old.start != fx.start:
+			fx.id = old.id
+			in.groups.Set(fx.id, fx.start)
+		default:
+			fx.id = old.id
+		}
+	}
+	in.effects = effects
+	if in.layers == nil {
+		return nil
+	}
+	var ySorted, hidden []int
+	for i, l := range w.File.Layers {
+		if l.YSort {
+			ySorted = append(ySorted, i)
+		}
+		if !l.IsVisible() {
+			hidden = append(hidden, i)
+		}
+		if l.YSort != slices.Contains(in.ySorted, i) {
+			setYSort(in.layers, in.table.band(i), l.YSort)
+		}
+		if l.IsVisible() == slices.Contains(in.hidden, i) {
+			setHidden(in.layers, in.table.band(i), !l.IsVisible())
+		}
+	}
+	in.ySorted, in.hidden = ySorted, hidden
+	return nil
+}
+
+// effectsOf returns the effects of w's layers, without their group ids. The
+// error names every layer whose new effect overlaps a group of the game.
+func (in *Installed) effectsOf(w *World) ([]effectGroup, error) {
+	if in.groups == nil {
+		return nil, nil
+	}
 	var effects []effectGroup
 	var errs []error
-	for i, l := range f.Layers {
-		if l.Effect == nil || groups == nil {
+	for i, l := range w.File.Layers {
+		if l.Effect == nil {
 			continue
 		}
-		from, to := bandOf(w.Layers, i)
-		if !groups.Free(from, to) {
+		from, to := bandOf(in.table, i)
+		if _, had := in.effectOf(i); !had && !in.groups.Free(from, to) {
 			errs = append(errs, fmt.Errorf("layers[%s].effect: band %d..%d overlaps a layer group of the game", l.ID, from, to))
 			continue
 		}
 		effects = append(effects, effectGroup{layer: i, start: effectOptions(l.Effect, from, to, w.Effects[i])})
 	}
-	if err := errors.Join(errs...); err != nil {
-		return nil, err
-	}
-	for _, fx := range effects {
-		fx.id = groups.Add(fx.start)
-		in.effects = append(in.effects, fx)
-	}
-	if layers != nil {
-		in.bands = len(f.Layers)
-		for i, l := range f.Layers {
-			if l.YSort {
-				in.ySorted = append(in.ySorted, i)
-				setYSort(layers, w.Layers.band(i), true)
-			}
-			if !l.IsVisible() {
-				in.hidden = append(in.hidden, i)
-				setHidden(layers, w.Layers.band(i), true)
-			}
+	return effects, errors.Join(errs...)
+}
+
+// effectOf returns the installed effect of layer i.
+func (in *Installed) effectOf(i int) (effectGroup, bool) {
+	for _, fx := range in.effects {
+		if fx.layer == i {
+			return fx, true
 		}
 	}
-	return in, nil
+	return effectGroup{}, false
 }
 
 // SetVisible shows or hides the band of the layer id for the game (owner
@@ -119,15 +192,11 @@ func (in *Installed) Group(id string) (render.GroupID, bool) {
 	if !ok {
 		return 0, false
 	}
-	for _, fx := range in.effects {
-		if fx.layer == i {
-			return fx.id, true
-		}
-	}
-	return 0, false
+	fx, ok := in.effectOf(i)
+	return fx.id, ok
 }
 
-// Reset takes back what the game changed since Install: every layer's
+// Reset takes back what the game changed: every layer's
 // visibility and every effect's options are the world file's again. After
 // Uninstall it does nothing.
 func (in *Installed) Reset() {

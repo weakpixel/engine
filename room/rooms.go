@@ -437,12 +437,17 @@ func (r *Rooms) loadRoom(world, id string, beside bool) (*game.Room, error) {
 		// The target takes the camera at the swap, not when it spawns: until
 		// the swap every frame must show the old room, and a shader
 		// transition keeps the last of them as the old room's still. A room
-		// can spawn ticks before the swap, while its assets finish.
+		// can spawn ticks before the swap in spite of opts.Complete, while an
+		// asset finishes that is only found at the spawn.
 		opts.KeepCamera = true
 		r.run.cameraAtSwap = true
 	}
 	opts.KeepCamera = opts.KeepCamera || beside
 	opts.Gradual = opts.Gradual || beside
+	// The target spawns with its assets loaded, so in the tick of the swap: a
+	// frame before it would show both rooms, and the layers and effects of
+	// the new room's world over the old room.
+	opts.Complete = opts.Complete || !beside
 	if r.cfg.Scene != nil {
 		return r.cfg.Scene.LoadRoom(world, id, opts)
 	}

@@ -285,6 +285,97 @@ func TestInstalledGroupAndReset(t *testing.T) {
 	}
 }
 
+// TestInstalledUpdate: a new version of the world changes what differs from
+// the version before, in place, and leaves the game's other changes alone.
+func TestInstalledUpdate(t *testing.T) {
+	actors := `{"id":"actors","kind":"objects","ySort":true}`
+	edit := func(from, to string) string {
+		t.Helper()
+		if !strings.Contains(world, from) {
+			t.Fatalf("the world has no %s", from)
+		}
+		return strings.Replace(world, from, to, 1)
+	}
+	// Before every case the game set fog's Params[0] to 9 and hid back.
+	tests := []struct {
+		name    string
+		doc     string
+		game    render.GroupOptions // a group of the game, when To is set
+		ok      bool
+		err     string
+		param   float32 // fog's Params[0] afterwards
+		clear   color.RGBA
+		groups  int
+		ySort   bool // of actors
+		visible bool // actors
+	}{
+		{name: "a room alone", doc: edit(`"size":{"x":8,"y":8}`, `"size":{"x":16,"y":8}`), ok: true, param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 1, ySort: true, visible: true},
+		{name: "clear", doc: edit(`"clear":"#ff000080"`, `"clear":"#0000ff"`), ok: true, param: 0.5, clear: color.RGBA{B: 255, A: 255}, groups: 1, ySort: true, visible: true},
+		{name: "hidden, no ySort, new effect", doc: edit(actors, `{"id":"actors","kind":"objects","visible":false,"effect":{}}`), ok: true, param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 2},
+		{name: "other order", doc: edit(`{"id":"back","kind":"tiles","tilesets":["t"]},`+actors, actors+`,{"id":"back","kind":"tiles","tilesets":["t"]}`), param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 1, ySort: true, visible: true},
+		{name: "overlap", doc: edit(actors, `{"id":"actors","kind":"objects","visible":false,"effect":{}}`), game: render.GroupOptions{From: 150, To: 150}, err: "layers[actors].effect: band 100..199 overlaps a layer group of the game", param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 2, ySort: true, visible: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var layers render.LayerConfig
+			var groups render.GroupConfig
+			in, err := Install(loadWorld(t, world), &layers, &groups)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.game.To != 0 {
+				groups.Add(tt.game)
+			}
+			fog, _ := in.Group("fog")
+			o := groups.Options(fog)
+			o.Params[0] = 9
+			groups.Set(fog, o)
+			in.SetVisible("back", false)
+
+			w := loadWorld(t, tt.doc)
+			w.Effects[2] = o.Shader // the handle a reload keeps
+			ok, err := in.Update(w)
+			if ok != tt.ok || (err == nil) != (tt.err == "") || err != nil && !strings.Contains(err.Error(), tt.err) {
+				t.Fatalf("Update = %v, %v", ok, err)
+			}
+			if id, _ := in.Group("fog"); id != fog {
+				t.Errorf("fog has group %v, had %v", id, fog)
+			}
+			o = groups.Options(fog)
+			if o.Params[0] != tt.param || o.Clear != tt.clear || groups.Len() != tt.groups {
+				t.Errorf("fog %+v, %d groups", o, groups.Len())
+			}
+			if layers.Options(150).YSort != tt.ySort || in.Visible("actors") != tt.visible || in.Visible("back") {
+				t.Errorf("actors ySort %v visible %v, back visible %v", layers.Options(150).YSort, in.Visible("actors"), in.Visible("back"))
+			}
+			in.Reset()
+			if o := groups.Options(fog); o.Params[0] != 0.5 || !in.Visible("back") {
+				t.Error("Reset does not give the file's values back")
+			}
+			in.Uninstall()
+			if layers.Options(150).YSort || layers.Hidden(150) || !groups.Free(200, 299) {
+				t.Error("Uninstall left something")
+			}
+		})
+	}
+
+	t.Run("effect removed", func(t *testing.T) {
+		var layers render.LayerConfig
+		var groups render.GroupConfig
+		in, err := Install(loadWorld(t, world), &layers, &groups)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc := edit(`,"effect":{"shader":"fx/fog.kage","params":[0.5,0,0,0],"blend":"multiply","clear":"#ff000080"}`, "")
+		if ok, err := in.Update(loadWorld(t, doc)); !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+		if _, ok := in.Group("fog"); ok || groups.Len() != 0 {
+			t.Error("the removed effect still has a group")
+		}
+	})
+}
+
 // A world whose tileset or effect shader is missing still loads: it is Ready,
 // its handle for the tileset is Failed with the tileset's own error, and
 // that error is the only one reported.
