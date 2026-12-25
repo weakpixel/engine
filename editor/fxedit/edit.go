@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/internal/shaderparam"
 	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/shaderparam"
 )
 
 // The ids of the panel's fields. Set receives them; the edit functions
@@ -73,6 +73,9 @@ var ShapeNames = []string{"Point", "Circle", "Rect"}
 // emitter's shader declares (none: the four plain Params numbers).
 type Context struct {
 	Params []shaderparam.Param
+	// Markers returns the parameters another shader declares, so picking it
+	// starts with their defaults; nil reads none.
+	Markers func(shader string) []shaderparam.Param
 }
 
 // Apply applies the change of one panel field to e. It returns an error for
@@ -90,6 +93,8 @@ func Apply(e *Emitter, ctx Context, id string, v json.RawMessage) (err error) {
 		if i, err = indexIn(strings.TrimPrefix(id, IDRawPrefix), 4); err == nil {
 			err = setFloat(v, math.Inf(-1), math.Inf(1), func(f float64) { next.Params[i] = float32(f) })
 		}
+	case id == IDShader:
+		err = applyShader(&next, ctx, v)
 	default:
 		err = applyField(&next, id, v)
 	}
@@ -97,6 +102,25 @@ func Apply(e *Emitter, ctx Context, id string, v json.RawMessage) (err error) {
 		return fmt.Errorf("fx: %s: %w", id, err)
 	}
 	*e = next
+	return nil
+}
+
+// applyShader picks the shader. Another shader that declares parameters
+// starts with their defaults: the old numbers meant something else. One that
+// declares none keeps the numbers, and no shader has none.
+func applyShader(e *Emitter, ctx Context, v json.RawMessage) error {
+	was := e.Shader
+	if err := setKey(v, &e.Shader); err != nil {
+		return err
+	}
+	switch {
+	case e.Shader == "":
+		e.Params = [4]float32{}
+	case e.Shader != was && ctx.Markers != nil:
+		if params := ctx.Markers(e.Shader); len(params) > 0 {
+			e.Params = shaderparam.Defaults(params)
+		}
+	}
 	return nil
 }
 
@@ -112,14 +136,6 @@ func applyField(e *Emitter, id string, v json.RawMessage) error {
 	switch id {
 	case IDImage:
 		return setKey(v, &e.Sprite)
-	case IDShader:
-		if err := setKey(v, &e.Shader); err != nil {
-			return err
-		}
-		if e.Shader == "" {
-			em.Params = [4]float32{}
-		}
-		return nil
 	case IDBlend:
 		return setIndex(v, len(BlendNames), func(i int) { em.Blend = gfx.Blend(i) })
 	case IDColor:

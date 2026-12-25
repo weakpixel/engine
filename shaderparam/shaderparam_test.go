@@ -46,6 +46,30 @@ func TestParseGroups(t *testing.T) {
 	}
 }
 
+func TestDefaults(t *testing.T) {
+	tests := []struct {
+		name, markers string
+		want          [4]float32
+	}{
+		{"none", "// Params is the shader's.", [4]float32{}},
+		{"numbers", "// +shader:param:slot=x,default=320\n// +shader:param:slot=w,default=-0.5", [4]float32{320, 0, 0, -0.5}},
+		{"no default", "// +shader:param:slot=x,min=1,max=2", [4]float32{}},
+		{"color of 3 slots", "// +shader:param:slot=yzw,default=#ff0033\n// +shader:param:slot=x,default=2", [4]float32{2, 1, 0, 0.2}},
+		{"color of 4 slots", "// +shader:param:slot=rgba,default=#ff0033", [4]float32{1, 0, 0.2, 1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			params, err := Parse(shaderWith(tt.markers))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := Defaults(params); got != tt.want {
+				t.Errorf("Defaults = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestParseNone(t *testing.T) {
 	// Without markers the source is not parsed, so a broken one is not an error here.
 	for _, src := range []string{"package main\n// just a comment\nvar Params vec4\n", "func Fragment( {"} {
@@ -199,7 +223,7 @@ func TestParseAllErrors(t *testing.T) {
 }
 
 // shaderGuide is the user guide whose Kage examples must keep working.
-const shaderGuide = "../../doc/guide/engine/shaders.md"
+const shaderGuide = "../doc/guide/engine/shaders.md"
 
 // kageBlocks returns the bodies of the ```kage fenced blocks of a Markdown
 // document.

@@ -53,6 +53,18 @@ type Param struct {
 	Uniform, Type string
 }
 
+// Defaults returns the four Params a shader starts with: the default of each
+// of params, and 0 for a slot no marker describes. params are those of Params
+// (see [Parse]).
+func Defaults(params []Param) (vals [4]float32) {
+	for _, p := range params {
+		for i, slot := range p.Slots {
+			vals[slot] = float32(p.Default[i])
+		}
+	}
+	return vals
+}
+
 // slotLetters maps the swizzle letters to Params indices: xyzw and rgba
 // name the same four slots.
 var slotLetters = map[byte]int{'x': 0, 'y': 1, 'z': 2, 'w': 3, 'r': 0, 'g': 1, 'b': 2, 'a': 3}

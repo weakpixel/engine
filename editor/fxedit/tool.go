@@ -21,10 +21,10 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/internal/shaderparam"
 	"github.com/weakpixel/engine/particles"
 	"github.com/weakpixel/engine/particles/fxfile"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/shaderparam"
 )
 
 // Suffix is the file suffix of an effect.
@@ -201,6 +201,10 @@ func (t *Tool) Open(s *toolshell.Shell, key string) error {
 			_, err := fs.Stat(s.FS(), k)
 			return err == nil
 		},
+		Markers: func(shader string) []shaderparam.Param {
+			params, _ := t.readMarkers(shader) // refreshMarkers reports the error
+			return params
+		},
 	})
 	t.sprites = map[string]gfx.SpriteHandle{}
 	t.refreshAssets()
@@ -252,15 +256,20 @@ func (t *Tool) refreshMarkers() {
 		return
 	}
 	t.paramsKey, t.paramsStamp = key, stamp
-	t.st.Params, t.st.ParamsErr = nil, nil
+	t.st.Params, t.st.ParamsErr = t.readMarkers(key)
+}
+
+// readMarkers reads the parameters the shader key declares; none for a
+// missing shader, which is a Problems finding.
+func (t *Tool) readMarkers(key string) ([]shaderparam.Param, error) {
 	if key == "" || t.shell.FS() == nil {
-		return
+		return nil, nil
 	}
 	data, err := fs.ReadFile(t.shell.FS(), key)
 	if err != nil {
-		return // a missing shader is a Problems finding
+		return nil, nil
 	}
-	t.st.Params, t.st.ParamsErr = shaderparam.Parse(data)
+	return shaderparam.Parse(data)
 }
 
 // Update implements [toolshell.Tool]: the keys and the mouse in the
