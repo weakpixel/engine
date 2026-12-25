@@ -34,16 +34,24 @@ In `forest/forest.world.json`, the room `menu` holds the title:
 }
 ```
 
-The overlay is the prefab `global/ui/pause.prefab.json`:
+The overlay is the prefab `global/ui/pause.prefab.json`, on the [screen layer](../engine/screen-layers.md) `menus`:
 
 ```json
 {
+  "layer": "menus",
   "objects": [
     { "id": "pause", "components": {
         "Transform": { "Pos": { "X": 140, "Y": 80 } },
-        "Label": { "Text": "Paused", "Layer": 1000 } } }
+        "Label": { "Text": "Paused" } } }
   ]
 }
+```
+
+The game lists that layer, so that it draws above every room (a script game does it in `game.json`):
+
+```go
+// overlayLayers are the layers above every room.
+var overlayLayers = []worldmap.ScreenLayer{{ID: "menus"}} // game.Config.ScreenLayers
 ```
 
 Declare the actions and bind them:
@@ -89,7 +97,7 @@ The overlay is a `game.Scene` that spawns the prefab:
 // The scene owns the prefab's entities, so closing it deletes them.
 func NewOverlay(e *game.Engine, key string) *game.Scene {
 	overlay := prefab.Load(e.Assets().Global(), key)
-	s := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: 1000, PauseTime: true})
+	s := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: e.ScreenLayers().Base("menus"), PauseTime: true})
 	s.OnEnter(func(e *game.Engine, s *game.Scene) {
 		s.Own(prefab.StoreOf(e.Assets()).SpawnAll(overlay, nil)...)
 	})
@@ -126,7 +134,7 @@ How it works:
 - The menu needs no code of its own: the director loads it, and unloads it when the game goes on to the next room.
 - `NewOverlay` loads the prefab once, into the global scope, so it is ready long before anyone presses Esc.
 - The room keeps its layers and its state while the overlay is open, because the overlay is not a room.
-- A HUD works the same way without a scene: spawn its prefab once, and keep it over room changes.
+- A HUD works the same way without a scene: give it a screen layer of its own below `menus`, spawn its prefab once, and keep it over room changes.
 
 For a pause menu built in code, with an animated cursor, see [a pause menu](pause-menu.md).
 

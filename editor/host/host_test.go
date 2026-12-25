@@ -234,7 +234,11 @@ func TestLayeredFSNoOwn(t *testing.T) {
 }
 
 // recordHost keeps what the bridge sends to the extension.
-type recordHost struct{ msgs []map[string]any }
+type recordHost struct {
+	msgs []map[string]any
+	// br is the bridge of openPrefabFiles.
+	br *bridge.Bridge
+}
 
 func (h *recordHost) Send(data []byte) {
 	var m map[string]any
@@ -481,7 +485,11 @@ func openPrefabFiles(t *testing.T, g Game, godText, doc string, more map[string]
 	base, list := workspace(t, files)
 	rec := &recordHost{}
 	var br *bridge.Bridge
-	connect := func(cfg editor.Config) (*bridge.Bridge, bool) { br = bridge.New(cfg, rec); return br, true }
+	connect := func(cfg editor.Config) (*bridge.Bridge, bool) {
+		br = bridge.New(cfg, rec)
+		rec.br = br
+		return br, true
+	}
 	var gods []string
 	if godText != "" {
 		gods = []string{godText}

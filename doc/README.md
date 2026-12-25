@@ -34,6 +34,7 @@ The core ECS (`World`, entities, components, views, queries, resources, and the 
 | [Layer groups and post-processing](guide/engine/post-processing.md) | Shaders over whole layers, light maps, full-screen passes, bloom |
 | [Tilemaps](guide/engine/tilemaps.md) | `tilemap`: the tile model, spawning, chunks, the collision grid |
 | [Worlds and rooms](guide/engine/worlds.md) | The native `*.world.json` format: draw layers as bands, rooms, `LoadRoom`, `LayerTable` |
+| [Screen layers](guide/engine/screen-layers.md) | Named layers above every world, each with an optional effect; the `layer` of a prefab |
 | [Tiled tilesets and map previews](guide/engine/tiled.md) | `tiled` and `tilemap.Tileset`: supported features, tile properties, previewing a Tiled map |
 | [Animation](guide/engine/animation.md) | `anim`: Aseprite clips, `*.anim.json`, hit/hurt boxes, `wpix anim` |
 | [Input](guide/engine/input.md) | `input`: actions, bindings files, mapping contexts, players, rebinding and profiles, touch, replay |

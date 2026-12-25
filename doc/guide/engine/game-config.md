@@ -1,6 +1,6 @@
 # Game settings: `game.json`
 
-`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input and the room the game opens with.
+`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with and the layers above every world.
 It sits next to `game.gs`, is optional, and ships with the game.
 `game.gs` keeps the rest of the description: systems, scenes, transitions, effects.
 
@@ -12,7 +12,8 @@ It sits next to `game.gs`, is optional, and ships with the game.
   "tps": 60,
   "startupScreen": true,
   "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 1 },
-  "start": { "world": "start/start.world.json", "room": "start", "spawn": "" }
+  "start": { "world": "start/start.world.json", "room": "start", "spawn": "" },
+  "screenLayers": [{ "id": "status" }, { "id": "menus" }]
 }
 ```
 
@@ -34,6 +35,7 @@ Paths are asset keys.
 | `input.players` | The number of player slots, 1 to 8 | `engine.Players` | 1 |
 | `start.world` | The [world](worlds.md) the game opens with, a `*.world.json` | `engine.StartWorld` | required, here or there |
 | `start.room`, `start.spawn` | The room, and the spawn point the hero arrives on | `engine.StartWorld` | the world's default room, none |
+| `screenLayers` | The [screen layers](screen-layers.md), back to front: a list of `{id, effect}` | none; Go games set `game.Config.ScreenLayers` | none |
 
 ## One home per setting
 

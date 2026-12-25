@@ -232,6 +232,7 @@ func (s *Session) Stop() {
 	s.e.CameraRig().StopShake()
 	// Nor may a layer keep the visibility or the effect the game gave it.
 	s.e.ResetWorldLayers()
+	s.e.ResetScreenLayers()
 	if s.cfg.OnReset != nil {
 		s.cfg.OnReset(s.e)
 	}

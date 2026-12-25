@@ -159,6 +159,24 @@ func checkParam(i int) error {
 	return nil
 }
 
+// setEffectParam sets number i of the Params of the group g, whose options
+// are o. effectParam reads it.
+func setEffectParam(ctx *game.Context, g render.GroupID, o render.GroupOptions, i int, v float32) error {
+	if err := checkParam(i); err != nil {
+		return err
+	}
+	o.Params[i] = v
+	ctx.Engine.Groups().Set(g, o)
+	return nil
+}
+
+func effectParam(o render.GroupOptions, i int) (float32, error) {
+	if err := checkParam(i); err != nil {
+		return 0, err
+	}
+	return o.Params[i], nil
+}
+
 // roomSetLayerParam sets number i of the Params the shader of a layer's
 // effect reads: 0 is Params.x, 3 is Params.w. The value stays while the
 // world does, across its rooms, and starts from the world file again with
@@ -171,12 +189,7 @@ func roomSetLayerParam(ctx *game.Context, id string, i int, v float32) error {
 	if err != nil {
 		return err
 	}
-	if err := checkParam(i); err != nil {
-		return err
-	}
-	o.Params[i] = v
-	ctx.Engine.Groups().Set(g, o)
-	return nil
+	return setEffectParam(ctx, g, o, i, v)
 }
 
 // roomLayerParam returns number i (0 to 3) of the Params of a layer's
@@ -188,10 +201,7 @@ func roomLayerParam(ctx *game.Context, id string, i int) (float32, error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := checkParam(i); err != nil {
-		return 0, err
-	}
-	return o.Params[i], nil
+	return effectParam(o, i)
 }
 
 // roomSetLayerClear sets the color a layer with an effect starts from in

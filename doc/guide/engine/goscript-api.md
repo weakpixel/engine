@@ -885,6 +885,56 @@ scene.Top returns the name of the top scene of the stack ("root" when nothing wa
 scene.Top() string
 ```
 
+## `screen` namespace
+
+### `screen.Layer`
+
+screen.Layer returns the first of the 100 render layers of the screen layer id ("screenLayers" of game.json), for an object built in code: Label{Layer: screen.Layer("menus")}. Add 1 to 99 to order objects within it. An unknown layer is an error, as in every function here.
+
+```text
+screen.Layer(id string) int
+```
+
+### `screen.LayerParam`
+
+screen.LayerParam returns number i (0 to 3) of the Params of a screen layer's effect, to ease from the value it has. The errors are SetLayerParam's.
+
+```text
+screen.LayerParam(id string, i int) float
+```
+
+### `screen.LayerVisible`
+
+screen.LayerVisible reports whether a screen layer shows; false for an unknown layer.
+
+```text
+screen.LayerVisible(id string) bool
+```
+
+### `screen.SetLayerClear`
+
+screen.SetLayerClear sets the color a screen layer with an effect starts from in every frame; a zero alpha is transparent. It lasts as long as SetLayerParam's value, with the same errors.
+
+```text
+screen.SetLayerClear(id string, c Color)
+```
+
+### `screen.SetLayerParam`
+
+screen.SetLayerParam sets number i of the Params the shader of a screen layer's effect reads: 0 is Params.x, 3 is Params.w. The value stays until it is set again, in every room and world. A layer without an effect is an error.
+
+```text
+screen.SetLayerParam(id string, i int, v float)
+```
+
+### `screen.SetLayerVisible`
+
+screen.SetLayerVisible shows or hides a screen layer with everything on it. An unknown layer is an error.
+
+```text
+screen.SetLayerVisible(id string, on bool)
+```
+
 ## `sound` namespace
 
 ### `sound.Play`

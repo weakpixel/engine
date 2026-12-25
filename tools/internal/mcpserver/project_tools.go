@@ -13,6 +13,7 @@ import (
 
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/tools/internal/layercheck"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 )
 
@@ -325,6 +326,11 @@ func (t *tools) checkAssets(context.Context, noArgs) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the library cannot be read: %v", err)
 	}
+	layers, err := layercheck.Findings(t.p.AssetRoot)
+	if err != nil {
+		return nil, err
+	}
+	findings = append(findings, layers...)
 	type finding struct {
 		Severity string `json:"severity"`
 		Path     string `json:"path"`

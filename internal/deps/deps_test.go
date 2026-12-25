@@ -100,10 +100,10 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "jsonedit and project may depend on nothing but the standard library (they are shared by the tools and by editor hosts in other modules)",
 		},
 		{
-			name:    "the script game settings use the JSON splice helper only",
+			name:    "the script game settings use the JSON splice helper and the world format only",
 			pkgs:    []string{"gameconfig"},
-			allowed: func(dep string) bool { return dep == root+"jsonedit" },
-			reason:  "gameconfig is called by editor hosts and tools without Ebiten: it may import the standard library and jsonedit only",
+			allowed: func(dep string) bool { return dep == root+"jsonedit" || dep == root+"worldmap/worldfile" },
+			reason:  "gameconfig is called by editor hosts and tools without Ebiten: it may import the standard library, jsonedit and worldmap/worldfile only",
 		},
 		{
 			name:    "the field path resolver uses the standard library only",

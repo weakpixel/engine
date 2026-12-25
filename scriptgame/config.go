@@ -43,6 +43,7 @@ func (g *Game) Config(cfg game.Config, assets fs.FS) (game.Config, error) {
 		cfg.Background = color.RGBA{R: uint8(c >> 24), G: uint8(c >> 16), B: uint8(c >> 8), A: uint8(c)}
 	}
 	cfg.Camera = render.Camera{Zoom: g.zoom}
+	cfg.ScreenLayers = g.screenLayers
 	if len(g.actions) > 0 {
 		actions, err := g.buildActions()
 		if err != nil {

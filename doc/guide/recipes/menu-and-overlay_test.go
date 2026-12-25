@@ -13,6 +13,7 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/worldmap"
 )
 
 // The actions of the menus: Confirm starts the game, Pause opens and closes
@@ -55,12 +56,16 @@ const menuWorld = `{
   ]
 }`
 
+// overlayLayers are the layers above every room.
+var overlayLayers = []worldmap.ScreenLayer{{ID: "menus"}} // game.Config.ScreenLayers
+
 // The pause overlay, a prefab.
 const pausePrefab = `{
+  "layer": "menus",
   "objects": [
     { "id": "pause", "components": {
         "Transform": { "Pos": { "X": 140, "Y": 80 } },
-        "Label": { "Text": "Paused", "Layer": 1000 } } }
+        "Label": { "Text": "Paused" } } }
   ]
 }`
 
@@ -79,7 +84,7 @@ func AddMenu(e *game.Engine, rooms *room.Rooms) {
 // The scene owns the prefab's entities, so closing it deletes them.
 func NewOverlay(e *game.Engine, key string) *game.Scene {
 	overlay := prefab.Load(e.Assets().Global(), key)
-	s := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: 1000, PauseTime: true})
+	s := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: e.ScreenLayers().Base("menus"), PauseTime: true})
 	s.OnEnter(func(e *game.Engine, s *game.Scene) {
 		s.Own(prefab.StoreOf(e.Assets()).SpawnAll(overlay, nil)...)
 	})
@@ -108,7 +113,7 @@ func TestMenuAndOverlay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, src := newEngine(t, game.Config{Library: lib}, menuActions, menuBindings)
+	e, src := newEngine(t, game.Config{Library: lib, ScreenLayers: overlayLayers}, menuActions, menuBindings)
 	rooms := room.Install(e, room.Config{})
 	AddMenu(e, rooms)
 	AddOverlayKey(e, rooms, NewOverlay(e, "global/ui/pause.prefab.json"))
@@ -140,6 +145,11 @@ func TestMenuAndOverlay(t *testing.T) {
 	layers := rooms.Current().LayerTable()
 	running := rooms.Current()
 	press(input.KeyEscape)
+	for _, l := range view.Each() {
+		if want := e.ScreenLayers().Base("menus"); l.Layer != want {
+			t.Errorf("the overlay is on render layer %d, want %d", l.Layer, want)
+		}
+	}
 	if got := labels(); !slices.Equal(got, []string{"Paused"}) || e.Top().Name() != "pause" {
 		t.Fatalf("labels %q in scene %q with the overlay open", got, e.Top().Name())
 	}

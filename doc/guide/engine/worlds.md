@@ -154,7 +154,7 @@ if g, ok := e.WorldLayerGroup("water"); ok {
 
 A change lasts as long as one of the visibility: across the rooms of the world, until another world installs or the file reloads. A room that needs a value of its own, such as a darker cave, sets it in `RoomEnter`, and the rooms beside it set theirs. The layer needs an `effect` in the file: a script call on a layer without one, on an unknown layer or without a world is an error, and `WorldLayerGroup` reports false. The calls allocate nothing. `Engine.ResetWorldLayers` takes every change of visibility and effects back; the level editor does so when Play stops.
 
-Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**. The band's base `100*i` is sublayer 0. Tile and image layers draw at their band's base; objects draw at `base + Layer` ([objects](#objects)). World content therefore uses render layers 0 to 9999. Negative render layers and those from 10000 up belong to the game (HUD, lights, menu scenes); a world never touches them.
+Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**. The band's base `100*i` is sublayer 0. Tile and image layers draw at their band's base; objects draw at `base + Layer` ([objects](#objects)). World content therefore uses render layers 0 to 9999. Negative render layers and those from 10000 up belong to the game; a world never touches them. Name the ones above as [screen layers](screen-layers.md), for a HUD, dialogs or menus.
 
 | Layer field | Effect |
 | --- | --- |

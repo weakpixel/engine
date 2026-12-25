@@ -270,6 +270,14 @@ func (b *BoundPrefab) SpawnAll(dst []ecs.Entity, overrides ...any) []ecs.Entity 
 	return append(dst, b.ents...)
 }
 
+// World returns the world b spawns into.
+func (b *BoundPrefab) World() *ecs.World { return b.world }
+
+// Spawned returns the entities of the last spawn in [Prefab.Parts] order, the
+// root first. The slice is valid until the next spawn and must not be
+// changed.
+func (b *BoundPrefab) Spawned() []ecs.Entity { return b.ents }
+
 // spawn creates the entities into b.ents, the root as the reserved root
 // unless that is the zero Entity. All entities are created with their
 // reference-free values first, then the components with references are

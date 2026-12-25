@@ -96,6 +96,7 @@ Every call a game does not make keeps the engine's default.
 The first problem in `main` stops it, with the position in `game.gs`; a game that never calls `engine.StartWorld` is an error too.
 
 The settings from `Title` to `Mapping`, and `StartWorld`, can stand in [`game.json`](game-config.md) instead, but not in both files.
+The [screen layers](screen-layers.md) stand only in `game.json`.
 
 | Call | Sets |
 | --- | --- |
@@ -111,7 +112,7 @@ The settings from `Title` to `Mapping`, and `StartWorld`, can stand in [`game.js
 | `engine.Transition(name, shader)` | A room transition drawn by a post shader; see [transitions](#transitions) |
 | `engine.System(stage, name, lib, type)` | A [script system](scripting.md#running-a-script-system) in a stage (`engine.Input`, `Simulate`, `Camera`, `Post`) |
 | `engine.Behaviors(stage)` | The runner of `Script` components |
-| `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)` |
+| `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)`. `Layer` is a [screen layer](screen-layers.md) by name, or a render layer |
 | `engine.StartWorld(world, room, spawn)` | The room of a [world](worlds.md) the game opens with; exactly once, here or in `game.json` (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director. The key ends in `.world.json` |
 | `engine.DirectRun()` | Sets nothing: true when the room was [chosen by hand](#running-a-chosen-room) |
 | `ebiten.Set...` | The window and cursor setters of the [ebiten namespace](ebiten.md): `SetWindowPosition`, `SetWindowSizeLimits`, `SetWindowResizingMode`, `SetWindowDecorated`, `SetWindowFloating`, `SetFullscreen`, `SetWindowClosingHandled`, `SetCursorMode`, `SetCursorShape`, `SetVsyncEnabled`, `SetRunnableOnUnfocused`; `SetWindowTitle` and `SetWindowSize` are `engine.Title` and `engine.Window` (the later call wins) |
@@ -206,7 +207,7 @@ engine.Volume(engine.BusMusic, 0.7)
 | Call | Sets |
 | --- | --- |
 | `engine.YSort(layer, on)` | Whether the render layer sorts by Y ([rendering](rendering.md)) |
-| `engine.Group(engine.GroupConfig{...})` | A [layer group](post-processing.md): `From`, `To` (layers), `Shader` (asset key), `Params`, `Blend` (`engine.BlendNormal`, `BlendAdditive`, `BlendMultiply`, `BlendScreen`, `BlendSubtract`, `BlendLighten`, `BlendErase`), `Clear` (a color), `SampleBelow`, `NoComposite`. Returns the group's post target |
+| `engine.Group(engine.GroupConfig{...})` | A [layer group](post-processing.md): `From`, `To` (layers), `Shader` (asset key), `Params`, `Blend` (`engine.BlendNormal`, `BlendAdditive`, `BlendMultiply`, `BlendScreen`, `BlendSubtract`, `BlendLighten`, `BlendErase`), `Clear` (a color), `SampleBelow`, `NoComposite`. Returns the group's post target. A layer above every world with an effect is easier as a [screen layer](screen-layers.md) |
 | `engine.PostTarget(scale)` | An offscreen image for passes (1 is the screen size, 2 half). Returns its target |
 | `engine.PostPass(engine.Pass{...})` | A pass of the post chain: `Shader` (asset key, required), `Params`, `Off`, `Src`, `Extra` (up to 3 targets), `Out` (`engine.TargetChain` or a `PostTarget`) |
 | `engine.Bloom(engine.BloomConfig{...})` | The engine's bloom: `Threshold`, `Strength`, `Radius`, `Src` |

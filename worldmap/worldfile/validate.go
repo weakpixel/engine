@@ -47,6 +47,14 @@ func itemPath(list, id string, i int) string {
 	return list + "[" + id + "]"
 }
 
+// fieldPath is the path of a field of the object at path ("" is the root).
+func fieldPath(path, field string) string {
+	if path == "" {
+		return field
+	}
+	return path + "." + field
+}
+
 func roomPath(id string, i int) string { return itemPath("rooms", id, i) }
 
 // check validates everything but the rooms' contents.
@@ -105,12 +113,20 @@ func checkIDs(e *errs, list string, n int, id func(int) string) {
 	}
 }
 
+// Check reports what is wrong with the values of fx, each error starting
+// with the field ("blend: ...").
+func (fx *Effect) Check() error {
+	var e errs
+	checkEffect(&e, "", fx)
+	return errors.Join(e...)
+}
+
 func checkEffect(e *errs, path string, fx *Effect) {
 	if fx.Blend != "" && !slices.Contains(BlendNames, fx.Blend) {
-		e.add(path+".blend", "unknown blend %q", fx.Blend)
+		e.add(fieldPath(path, "blend"), "unknown blend %q", fx.Blend)
 	}
 	if _, err := ParseColor(fx.Clear); err != nil {
-		e.add(path+".clear", "%v", err)
+		e.add(fieldPath(path, "clear"), "%v", err)
 	}
 }
 

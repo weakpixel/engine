@@ -105,26 +105,35 @@ func DeserializeWith(world *ecs.World, r io.Reader, existing map[string]ecs.Enti
 	return d.Spawn(nil, existing)
 }
 
+// documentHead is what a GOD document says beside its objects.
+type documentHead struct {
+	// Name is a label for editors, "" for none.
+	Name string `json:"name"`
+	// Layer is the layer a prefab is drawn on (see [Prefab.Layer]), ""
+	// for none.
+	Layer string `json:"layer"`
+}
+
 // readDocument reads a serialized GOD document: {"name": "...", "objects":
-// [...]}, nothing else, and nothing after it. The optional "name" is a label
-// for editors; it is returned (or "") and only prefabs keep it.
-func readDocument(r io.Reader) (insts []instance, name string, err error) {
+// [...]}, nothing else but the optional keys of a documentHead, and nothing
+// after it. Only prefabs keep the head.
+func readDocument(r io.Reader) (insts []instance, head documentHead, err error) {
 	dec := json.NewDecoder(r)
 	dec.DisallowUnknownFields()
 	var doc struct {
-		Name    string      `json:"name"`
+		documentHead
 		Objects *[]instance `json:"objects"`
 	}
 	if err := dec.Decode(&doc); err != nil {
-		return nil, "", fmt.Errorf("deserialize: %w", err)
+		return nil, documentHead{}, fmt.Errorf("deserialize: %w", err)
 	}
 	if doc.Objects == nil {
-		return nil, "", errors.New("deserialize: missing \"objects\"")
+		return nil, documentHead{}, errors.New("deserialize: missing \"objects\"")
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		return nil, "", errors.New("deserialize: unexpected data after the JSON document")
+		return nil, documentHead{}, errors.New("deserialize: unexpected data after the JSON document")
 	}
-	return *doc.Objects, doc.Name, nil
+	return *doc.Objects, doc.documentHead, nil
 }
 
 // flatInstance is one object of a Deserialize stream after prefab instances

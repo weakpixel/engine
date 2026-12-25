@@ -55,8 +55,10 @@ type Engine struct {
 	screen   *extract.Screen
 	layers   *render.LayerConfig
 	groups   *render.GroupConfig
-	post     *render.PostChain
-	layout   render.Layout
+	// screenLayers are Config.ScreenLayers, installed for good.
+	screenLayers *worldmap.Installed
+	post         *render.PostChain
+	layout       render.Layout
 
 	audio *sound.AudioSystem
 	// sampleRate is the rate sounds are decoded at: the audio context's,
@@ -253,12 +255,16 @@ func New(cfg Config) *Engine {
 	particles.RegisterLoaders(e.assets)
 	tilemap.RegisterLoaders(e.assets)
 	worldmap.RegisterLoaders(e.assets)
+	prefabLayer := e.screenLayerBand
+	if cfg.UnknownScreenLayers {
+		prefabLayer = nil
+	}
 	prefab.RegisterLoader(e.assets, prefab.Options{World: e.world, Assets: func(sc *asset.Scope) god.AssetResolver {
 		// Each prefab resolves its art into its own scope, released with it.
 		r := resolver.New(e.assets)
 		r.SetScope(sc)
 		return r
-	}})
+	}, Layer: prefabLayer, Place: worldmap.PlaceInBand})
 	e.stores = render.StoresOf(e.assets)
 	e.canvases = render.NewCanvases(e.stores)
 	e.initAudio(onErr)
@@ -293,6 +299,7 @@ func New(cfg Config) *Engine {
 	e.queue = &render.Queue{}
 	e.layers = &render.LayerConfig{}
 	e.groups = &render.GroupConfig{}
+	e.installScreenLayers()
 	e.post = &render.PostChain{}
 	e.screen = &extract.Screen{Size: image.Pt(cfg.Width, cfg.Height)}
 	e.layout = render.Layout{Width: cfg.Width, Height: cfg.Height, Integer: cfg.IntegerScale}

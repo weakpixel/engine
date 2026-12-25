@@ -58,7 +58,7 @@ asset (stdlib) ◄── asset/library (stdlib, asset)    anim/animfile (stdlib)
 | `render` | Ebiten, `asset`, `assetkind`, `atlasfile`, `gfx`, `xmath` | Asset types and loaders, `Queue`, `Camera`, `Renderer`. Never imports `ecs`: it draws a list of plain items. |
 | `extract` | `ecs`, `ecs/system`, `asset`, `collision`, `gfx`, `hierarchy`, `render` | The bridge: systems that read components in `Update` and fill the queue |
 | `anim` | `ecs`, `ecs/system`, `asset`, `assetkind`, `gfx`, `render`, `anim/animfile` | Clip assets and the `AnimationSystem`. No Ebiten calls |
-| `gameconfig` | stdlib, `jsonedit` | Reads and edits `game.json`, the [settings of a script game](../guide/engine/game-config.md); used by `scriptgame`, `wpix schema` and editor hosts |
+| `gameconfig` | stdlib, `jsonedit`, `worldfile` | Reads and edits `game.json`, the [settings of a script game](../guide/engine/game-config.md); used by `scriptgame`, `wpix schema` and editor hosts |
 | `worldmap`, `/worldfile`, `/worldedit` | `asset`, `render`, `tilemap`; `worldfile`: stdlib only; `worldedit`: stdlib, `worldfile`, `jsonedit` | [Native worlds](../guide/engine/worlds.md) |
 | `tilemap` | `ecs`, `ecs/system`, `asset`, `collision`, `gfx`, `render`, `extract`, `tiled`, `worldmap/worldfile` | The tile model, `Tileset`, and `Map` (a room of a world) assets, the `TileLayer` component, `Spawn` and the `TilemapExtract` (which reads `extract.Screen`). No Ebiten calls |
 | `particles` | `ecs`, `ecs/system`, `gfx`, `render`, `extract`, `asset`, `assetkind`, `particles/fxfile` | The effect asset (`*.fx.json` loader over `particles/fxfile`) and the `System` that simulates `gfx.ParticleEmitter` pools and the `Extract` that queues one sprite item per live particle. Particles are pool entries, not entities. No Ebiten calls (`internal/deps` checks it) |
@@ -74,7 +74,7 @@ asset (stdlib) ◄── asset/library (stdlib, asset)    anim/animfile (stdlib)
 | `input/ebiteninput` | Ebiten, `input` | The Ebiten `input.Source`: the only Ebiten import of the input system |
 | `input/inputsys` | `ecs`, `ecs/system`, `asset`, `gfx`, `render`, `input` | `InputSystem` and `TouchControlsExtract`: the router as a World resource, touch regions as draw items; and the bindings asset (loader, handle, store) |
 | `httpfs` (module `github.com/weakpixel/asset`, package `httpfs`) | stdlib only | A read-only `fs.FS` over HTTP and the change-event reader for browser builds. See [web.md](../guide/engine/web.md) |
-| `prefab` | `ecs`, `god`, `asset`, `assetkind`, `gfx` | Prefab assets (`*.prefab.json`), `Store.Spawn` and `Source` (the engine's `types.PrefabSource`). No Ebiten, no render |
+| `prefab` | `ecs`, `god`, `asset`, `assetkind`, `gfx`, `worldfile` | Prefab assets (`*.prefab.json`), `Store.Spawn` and `Source` (the engine's `types.PrefabSource`). No Ebiten, no render |
 | `game` | all of the above, Ebiten | `Engine`, the default wiring |
 | `game/gametest` | `game`, `input`, `testing` | Headless, deterministic game tests: `Config` (no audio, a `ManualSource`, inline assets), `Step`, `StepUntil`. Guide: [getting-started.md](../guide/engine/getting-started.md#test) |
 | `hierarchy` | `ecs`, `ecs/system`, `god` (generated code), `gfx` | The `Parent` component and the `System` that composes children's world `Transform` and layers from the parent chain. Its own package because `gfx` imports `ecs` only through generated code; `extract` reads `Parent.RootY` and `game` installs the system. No Ebiten, no `render` (`internal/deps` checks it). Guide: [hierarchy.md](../guide/engine/hierarchy.md) |

@@ -18,6 +18,7 @@ func prefabSchema(comps []god.ComponentSchema) map[string]any {
 		"type":        "object", "additionalProperties": false, "required": []string{"objects"},
 		"properties": map[string]any{
 			"name":    map[string]any{"type": "string", "description": "Label for editors; never used for lookups."},
+			"layer":   map[string]any{"type": "string", "description": "The screen layer (screenLayers of game.json) all its objects are drawn on; their own Layer, 0 to 99, orders them within it."},
 			"objects": map[string]any{"type": "array", "items": entry, "minItems": 1, "maxItems": 1},
 		},
 		"definitions": defs,

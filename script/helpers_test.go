@@ -72,11 +72,18 @@ type testEngine struct {
 
 func newTestEngine(t *testing.T, files map[string]string) *testEngine {
 	t.Helper()
+	return newTestEngineConfig(t, files, func(*game.Config) {})
+}
+
+// newTestEngineConfig is newTestEngine with a game config that edit changes.
+func newTestEngineConfig(t *testing.T, files map[string]string, edit func(*game.Config)) *testEngine {
+	t.Helper()
 	te := &testEngine{fs: fstest.MapFS{}, changes: make(chan []string, 4)}
 	for name, src := range files {
 		te.fs[name] = &fstest.MapFile{Data: []byte(src)}
 	}
 	cfg, _ := gametest.Config(game.Config{FS: te.fs, AssetChanges: te.changes, OnAssetError: func(err error) { te.errors = append(te.errors, err) }})
+	edit(&cfg)
 	te.e = game.New(cfg)
 	t.Cleanup(func() { te.e.Close() })
 	te.rt = Install(te.e, Config{OnError: func(err error) { te.errors = append(te.errors, err) }, Output: &te.out})
