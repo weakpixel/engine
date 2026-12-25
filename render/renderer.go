@@ -106,6 +106,8 @@ type Renderer struct {
 	// reached yet, and active the group being drawn into (-1: none).
 	next   int
 	active GroupID
+	// queue is what Draw draws, for the groups no item of it is in.
+	queue *Queue
 	// frame counts Draws and begun[g] is the frame group g's image was
 	// last cleared in, so a pass reading a group no item fell into can
 	// tell its image is stale (see postInput).
@@ -219,7 +221,7 @@ func (r *Renderer) Draw(dst *ebiten.Image, q *Queue, cam *Camera, alpha float64)
 	if r.stores.Sprites.s != nil {
 		r.placeholder = r.stores.Sprites.Get(gfx.SpriteHandle{})
 	}
-	r.next, r.active = 0, -1
+	r.next, r.active, r.queue = 0, -1, q
 	r.frame++
 	r.dropRemovedGroups()
 	screen := dst

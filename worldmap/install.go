@@ -141,7 +141,11 @@ func (in *Installed) effectsOf(w *World) ([]effectGroup, error) {
 			errs = append(errs, fmt.Errorf("layers[%s].effect: band %d..%d overlaps a layer group of the game", l.ID, from, to))
 			continue
 		}
-		effects = append(effects, newEffectGroup(i, l.Effect, from, to, w.Effects[i]))
+		fx := newEffectGroup(i, l.Effect, from, to, w.Effects[i])
+		// Fog on a layer without tiles still shows. A screen layer is not
+		// like that: its effect comes and goes with what is on it.
+		fx.shadeEmpty = true
+		effects = append(effects, fx)
 	}
 	return effects, errors.Join(errs...)
 }

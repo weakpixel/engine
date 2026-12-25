@@ -116,6 +116,8 @@ type effectGroup struct {
 	// the game made of it.
 	file, world look
 	room, code  override
+	// shadeEmpty runs the shader also while nothing is on the layer.
+	shadeEmpty bool
 	// shown is what the group last got.
 	shown look
 }
@@ -127,7 +129,11 @@ func newEffectGroup(i int, fx *worldfile.Effect, from, to int16, shader gfx.Shad
 	return effectGroup{layer: i, from: from, to: to, file: l, world: l, shown: l}
 }
 
-func (fx *effectGroup) options(l look) render.GroupOptions { return l.options(fx.from, fx.to) }
+func (fx *effectGroup) options(l look) render.GroupOptions {
+	o := l.options(fx.from, fx.to)
+	o.ShadeEmpty = fx.shadeEmpty
+	return o
+}
 
 // look returns what the layer shows now.
 func (fx *effectGroup) look() look {

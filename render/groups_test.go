@@ -2,6 +2,7 @@ package render
 
 import (
 	"image/color"
+	"math"
 	"slices"
 	"testing"
 	"testing/fstest"
@@ -114,6 +115,54 @@ func TestDrawGroupsStats(t *testing.T) {
 	r.Draw(newTarget(32, 32), q, &Camera{}, 1)
 	if st := r.Stats(); st.Groups != 0 || st.DrawCalls != 1 {
 		t.Fatalf("Stats without groups = %+v", st)
+	}
+}
+
+// TestDrawEmptyGroups: a group without items runs its shader only with
+// ShadeEmpty, and shows nothing at all while its layers are hidden or below
+// the floor.
+func TestDrawEmptyGroups(t *testing.T) {
+	e := newAssetEnv(t, fstest.MapFS{"fx/g.kage": textFile(kageFlash)}, 0)
+	sc := e.srv.NewScope("fx")
+	sh := LoadShader(sc, "fx/g.kage")
+	e.settle(sc)
+	r := NewRenderer(StoresOf(e.srv))
+	tests := map[string]struct {
+		opts   GroupOptions
+		hidden []int16
+		floor  int16
+		want   int
+	}{
+		"shader":                  {GroupOptions{Shader: sh}, nil, math.MinInt16, 0},
+		"shade empty":             {GroupOptions{Shader: sh, ShadeEmpty: true}, nil, math.MinInt16, 1},
+		"without a shader":        {GroupOptions{ShadeEmpty: true}, nil, math.MinInt16, 0},
+		"off":                     {GroupOptions{Shader: sh, ShadeEmpty: true, Off: true}, nil, math.MinInt16, 0},
+		"no composite":            {GroupOptions{Shader: sh, ShadeEmpty: true, NoComposite: true}, nil, math.MinInt16, 0},
+		"one layer hidden":        {GroupOptions{Shader: sh, ShadeEmpty: true}, []int16{3}, math.MinInt16, 1},
+		"hidden":                  {GroupOptions{Shader: sh, ShadeEmpty: true}, []int16{3, 4}, math.MinInt16, 0},
+		"clear, hidden":           {GroupOptions{Clear: color.RGBA{A: 255}}, []int16{3, 4}, math.MinInt16, 0},
+		"below the floor":         {GroupOptions{Shader: sh, ShadeEmpty: true}, nil, 5, 0},
+		"partly below the floor":  {GroupOptions{Shader: sh, ShadeEmpty: true}, nil, 4, 1},
+		"below the floor, hidden": {GroupOptions{Shader: sh, ShadeEmpty: true}, []int16{4}, 4, 0},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var g GroupConfig
+			tc.opts.From, tc.opts.To = 3, 4
+			g.Add(tc.opts)
+			r.SetGroups(&g)
+			var cfg LayerConfig
+			for _, l := range tc.hidden {
+				cfg.SetHidden(l, HideEditor, true)
+			}
+			var q Queue
+			q.SetMinLayer(tc.floor)
+			q.Sort(&cfg, r.stores.Sprites)
+			r.Draw(newTarget(8, 8), &q, &Camera{}, 1)
+			if got := r.Stats().Groups; got != tc.want {
+				t.Errorf("%d groups composited, want %d", got, tc.want)
+			}
+		})
 	}
 }
 

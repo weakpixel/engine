@@ -31,6 +31,8 @@ type Queue struct {
 	// SetMinLayer). The zero Queue keeps every layer.
 	floor   int16
 	floored bool
+	// layers is the config of the last Sort, which may hide layers.
+	layers *LayerConfig
 }
 
 // Reset empties the queue and keeps its capacity. Text strings are cleared
@@ -104,6 +106,23 @@ func (q *Queue) dropHidden(cfg *LayerConfig) {
 	q.items = kept
 }
 
+// dropsAll reports whether Sort dropped every item on the layers from..to:
+// they are all hidden or below the floor.
+func (q *Queue) dropsAll(from, to int16) bool {
+	if q.floored && to < q.floor {
+		return true
+	}
+	if !q.layers.anyHidden() {
+		return false
+	}
+	for l := int(from); l <= int(to); l++ { // int: to may be the last int16
+		if !q.layers.Hidden(int16(l)) && !(q.floored && int16(l) < q.floor) {
+			return false
+		}
+	}
+	return true
+}
+
 // Len returns the number of queued items.
 func (q *Queue) Len() int { return len(q.items) }
 
@@ -128,6 +147,7 @@ func (q *Queue) At(i int) *Item {
 // sprites of their layer (in insertion order). cfg may be nil and sprites may be
 // the zero SpriteStore (no shader or texture ordering).
 func (q *Queue) Sort(cfg *LayerConfig, sprites SpriteStore) {
+	q.layers = cfg
 	if q.floored {
 		q.dropBelowFloor()
 	}

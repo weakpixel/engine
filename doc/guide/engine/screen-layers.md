@@ -28,6 +28,7 @@ e := game.New(game.Config{
 ```
 
 `effect` has the fields of a [world layer's effect](worlds.md#layers): `shader`, `params`, `blend`, `clear` and `sampleBelow`.
+Unlike a world layer's, its shader runs only while something is on the layer, so the effect of a pause screen comes and goes with its prefab.
 Its shader loads into the global scope at the start.
 
 A screen layer sets the order and the effect, nothing else:

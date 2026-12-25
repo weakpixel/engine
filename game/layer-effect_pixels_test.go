@@ -12,6 +12,8 @@ import (
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // kageParamGreen adds Params.x as green to the layer.
@@ -106,5 +108,37 @@ func TestRoomOwnShaderPixels(t *testing.T) {
 	loadRoom(t, e, "start")
 	if got := shot(); got != before {
 		t.Errorf("start draws %v, want %v", got, before)
+	}
+}
+
+// TestEmptyLayerShaderPixels: the shader of a world layer's effect runs while
+// nothing is on the layer, and stops while the layer is hidden. A screen
+// layer's does not: it goes with what is on it.
+func TestEmptyLayerShaderPixels(t *testing.T) {
+	files := roomFiles(t, strings.Replace(roomWorld(`[]`), `"effect":{"clear":"#00000000"}`,
+		`"effect":{"shader":"green.kage","params":[1,0,0,0]}`, 1))
+	files["green.kage"] = &fstest.MapFile{Data: []byte(kageParamGreen)}
+	e := New(Config{NoAudio: true, InlineAssets: true, FS: files, ScreenLayers: []worldmap.ScreenLayer{
+		{ID: "pause", Effect: &worldfile.Effect{Shader: "green.kage", Params: [4]float32{1}}},
+	}})
+	t.Cleanup(e.Close)
+	green := func() bool {
+		e.Update()
+		w, h := e.Layout(0, 0)
+		screen := ebiten.NewImage(w, h)
+		defer screen.Deallocate()
+		e.Draw(screen)
+		return rgba(screen, 0, 0).G == 255
+	}
+	if green() {
+		t.Error("the effect of an empty screen layer shows")
+	}
+	mustLoadRoom(t, e, "w.world.json", "start")
+	if !green() {
+		t.Error("the effect of an empty world layer does not show")
+	}
+	e.SetWorldLayerVisible("fx", false)
+	if green() {
+		t.Error("the effect of a hidden layer shows")
 	}
 }

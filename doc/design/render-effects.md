@@ -64,6 +64,11 @@ Decisions:
   A copy for `SampleBelow` is one more image shared by all groups.
 - **Empty groups still composite when `Clear` is visible.**
   A light map with an ambient color must darken the scene even on a frame with no light sprites; a transparent group with no items is skipped, so an unused group costs nothing.
+- **`ShadeEmpty` for shaders that draw on their own.**
+  Fog on a world layer without tiles must show, but the shader of a pause screen must not run while no pause screen is open.
+  The renderer cannot tell the two apart, so world layer effects set it and screen layers do not.
+- **A hidden group is skipped.**
+  The queue remembers what its last `Sort` dropped, so an empty group whose layers are all hidden or below the scene stack's floor draws neither its `Clear` nor its shader.
 - **`NoComposite` instead of a second "layer to target" mechanism.**
   Groups already route a layer range into an offscreen image with no per-item cost; what was missing was reading that image from a pass and skipping its composite.
   A `NoComposite` group never composites, not even empty with a visible `Clear`, and is not counted in `Stats.Groups`.
