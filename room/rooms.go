@@ -443,6 +443,8 @@ func (r *Rooms) loadRoom(world, id string, beside bool) (*game.Room, error) {
 		r.run.cameraAtSwap = true
 	}
 	opts.KeepCamera = opts.KeepCamera || beside
+	// Its effect values show from the swap, or once the hero walks in.
+	opts.KeepEffects = true
 	opts.Gradual = opts.Gradual || beside
 	// The target spawns with its assets loaded, so in the tick of the swap: a
 	// frame before it would show both rooms, and the layers and effects of
@@ -523,6 +525,7 @@ func (r *Rooms) swap() {
 		if (run.loaded || run.cameraAtSwap) && r.e.AutoRoomCamera() {
 			r.e.ApplyRoomCamera(r.current)
 		}
+		r.e.ApplyRoomEffects(r.current)
 	}
 	r.clearReach()
 	// The bounds are set before OnEnter, so OnEnter can replace them.

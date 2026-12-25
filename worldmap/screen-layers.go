@@ -76,8 +76,9 @@ func InstallScreenLayers(layers []ScreenLayer, cfg *render.LayerConfig, groups *
 			shader = load(l.Effect.Shader)
 		}
 		from, to := bandOf(table, i)
-		start := effectOptions(l.Effect, from, to, shader)
-		in.effects = append(in.effects, effectGroup{layer: i, id: groups.Add(start), start: start})
+		fx := newEffectGroup(i, l.Effect, from, to, shader)
+		fx.id = groups.Add(fx.start)
+		in.effects = append(in.effects, fx)
 	}
 	return in
 }

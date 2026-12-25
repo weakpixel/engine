@@ -779,9 +779,17 @@ room.JustEntered reports whether a room was entered in this tick or the previous
 room.JustEntered() bool
 ```
 
+### `room.LayerClear`
+
+room.LayerClear returns the color SetLayerClear sets: the world's, also in a room that shows its own. The errors are SetLayerParam's.
+
+```text
+room.LayerClear(id string) Color
+```
+
 ### `room.LayerParam`
 
-room.LayerParam returns number i (0 to 3) of the Params of a layer's effect, to ease from the value it has. The errors are SetLayerParam's.
+room.LayerParam returns number i (0 to 3) of the Params SetLayerParam sets, to ease from the value it has: the world's, also in a room that shows its own. The errors are SetLayerParam's.
 
 ```text
 room.LayerParam(id string, i int) float
@@ -793,6 +801,14 @@ room.LayerVisible reports whether the game shows the layer id of the current wor
 
 ```text
 room.LayerVisible(id string) bool
+```
+
+### `room.ResetLayer`
+
+room.ResetLayer takes back what the game changed on a layer: its visibility and its effect are the world file's again. An unknown layer, or no world, is an error.
+
+```text
+room.ResetLayer(id string)
 ```
 
 ### `room.Room`
@@ -813,7 +829,7 @@ room.Scrolled() bool
 
 ### `room.SetLayerClear`
 
-room.SetLayerClear sets the color a layer with an effect starts from in every frame, such as the ambient light of a light map; a zero alpha is transparent. It lasts as long as SetLayerParam's value, with the same errors.
+room.SetLayerClear sets the color a layer with an effect starts from in every frame, such as the ambient light of a light map; a zero alpha is transparent. It is the world's value as SetLayerParam's is, with the same errors.
 
 ```text
 room.SetLayerClear(id string, c Color)
@@ -821,7 +837,7 @@ room.SetLayerClear(id string, c Color)
 
 ### `room.SetLayerParam`
 
-room.SetLayerParam sets number i of the Params the shader of a layer's effect reads: 0 is Params.x, 3 is Params.w. The value stays while the world does, across its rooms, and starts from the world file again with another world. An unknown layer, a layer without an effect, or no world, is an error.
+room.SetLayerParam sets number i of the Params the shader of a layer's effect reads: 0 is Params.x, 3 is Params.w. It is the world's value: it stays while the world does, across its rooms, and starts from the world file again with another world. A room with Params of its own for the layer keeps showing those. An unknown layer, a layer without an effect, or no world, is an error.
 
 ```text
 room.SetLayerParam(id string, i int, v float)
@@ -895,6 +911,14 @@ screen.Layer returns the first of the 100 render layers of the screen layer id (
 screen.Layer(id string) int
 ```
 
+### `screen.LayerClear`
+
+screen.LayerClear returns the color SetLayerClear sets, to ease from the one it has. The errors are SetLayerParam's.
+
+```text
+screen.LayerClear(id string) Color
+```
+
 ### `screen.LayerParam`
 
 screen.LayerParam returns number i (0 to 3) of the Params of a screen layer's effect, to ease from the value it has. The errors are SetLayerParam's.
@@ -909,6 +933,14 @@ screen.LayerVisible reports whether a screen layer shows; false for an unknown l
 
 ```text
 screen.LayerVisible(id string) bool
+```
+
+### `screen.ResetLayer`
+
+screen.ResetLayer takes back what the game changed on a screen layer: its visibility and its effect are as the game's settings say. An unknown layer is an error.
+
+```text
+screen.ResetLayer(id string)
 ```
 
 ### `screen.SetLayerClear`

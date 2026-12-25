@@ -60,3 +60,24 @@ func TestWorldLayerGroupPixels(t *testing.T) {
 		t.Errorf("after the reset it draws %v, want red", got)
 	}
 }
+
+// TestRoomEffectPixels: a room's own clear color draws in its first frame,
+// and the next room draws the world's again.
+func TestRoomEffectPixels(t *testing.T) {
+	e := newRoomEngine(t, roomFiles(t, effectWorld), nil)
+	shot := func() color.RGBA {
+		w, h := e.Layout(0, 0)
+		screen := ebiten.NewImage(w, h)
+		defer screen.Deallocate()
+		e.Draw(screen)
+		return rgba(screen, w-1, h-1)
+	}
+	loadRoom(t, e, "loft")
+	if got := shot(); got != loftBlue {
+		t.Errorf("loft draws %v, want its blue", got)
+	}
+	loadRoom(t, e, "start")
+	if got := shot(); got != worldRed {
+		t.Errorf("start draws %v, want the world's red", got)
+	}
+}

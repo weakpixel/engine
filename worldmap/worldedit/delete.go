@@ -15,19 +15,20 @@ type Removed struct {
 }
 
 // RoomRemoved is what one room lost: the ids of its objects (the object's
-// index in brackets when it has no id), and whether it had cells or a
-// picture in the layer.
+// index in brackets when it has no id), whether it had cells or a picture in
+// the layer, and whether it had values of its own for the layer's effect.
 type RoomRemoved struct {
 	Room    string
 	Objects []string
 	Content bool
+	Effect  bool
 }
 
 // DeleteLayer removes the layer id and its content in every room: the
-// room's cells or picture of a tile or image layer; the objects of an
-// objects layer, with every object attached to a removed object through its
-// Parent, whatever its layer, because a Parent naming a missing object stops
-// the room from loading. It also removes editor.defaultLayer when it names
+// room's cells or picture of a tile or image layer; its own values of the
+// layer's effect; the objects of an objects layer, with every object attached
+// to a removed object through its Parent, whatever its layer, because a
+// Parent naming a missing object stops the room from loading. It also removes editor.defaultLayer when it names
 // the layer, and its editor.layerGrids entry. Removed lists what went.
 //
 // Other references to a removed object inside components are not found
@@ -53,10 +54,11 @@ func DeleteLayer(doc []byte, id string) ([]byte, Removed, error) {
 		}
 		objects := doomed(r.Objects, id)
 		_, content := r.Layers[id]
-		if len(objects) == 0 && !content {
+		_, effect := r.Effects[id]
+		if len(objects) == 0 && !content && !effect {
 			continue
 		}
-		rr := RoomRemoved{Room: ref.ID, Content: content}
+		rr := RoomRemoved{Room: ref.ID, Content: content, Effect: effect}
 		for _, j := range slices.Backward(objects) {
 			if next, err = jsonedit.Delete(next, "rooms", ri, "objects", j); err != nil {
 				return nil, Removed{}, fmt.Errorf("worldedit: %w", err)
@@ -67,6 +69,11 @@ func DeleteLayer(doc []byte, id string) ([]byte, Removed, error) {
 		}
 		if content {
 			if next, err = jsonedit.Delete(next, "rooms", ri, "layers", id); err != nil {
+				return nil, Removed{}, fmt.Errorf("worldedit: %w", err)
+			}
+		}
+		if effect {
+			if next, err = removeRoomEffect(next, r, ri, id); err != nil {
 				return nil, Removed{}, fmt.Errorf("worldedit: %w", err)
 			}
 		}

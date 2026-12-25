@@ -8,6 +8,22 @@ import (
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
+// TestDeleteLayerRoomEffect: the rooms' values of the layer's effect go with
+// it.
+func TestDeleteLayerRoomEffect(t *testing.T) {
+	got, removed, err := DeleteLayer([]byte(effectsWorld(t)), "front")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustWorld(t, got)
+	if strings.Contains(string(got), `"effects"`) {
+		t.Errorf("values of the deleted layer are left:\n%s", got)
+	}
+	if len(removed.Rooms) != 3 || !removed.Rooms[0].Effect || removed.Rooms[0].Room != "a" || removed.Rooms[1].Effect {
+		t.Errorf("removed %+v, want a's effect values", removed)
+	}
+}
+
 func TestDeleteLayer(t *testing.T) {
 	doc := []byte(testWorld)
 

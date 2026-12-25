@@ -7,7 +7,6 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/room"
 )
 
@@ -138,17 +137,16 @@ func checkLayer(ctx *game.Context, id string) error {
 	return nil
 }
 
-// layerEffect returns the group of the effect of the current world's layer
-// id and its options.
-func layerEffect(ctx *game.Context, id string) (render.GroupID, render.GroupOptions, error) {
+// checkLayerEffect returns an error when the current world has no layer id
+// or the layer has no effect.
+func checkLayerEffect(ctx *game.Context, id string) error {
 	if err := checkLayer(ctx, id); err != nil {
-		return 0, render.GroupOptions{}, err
+		return err
 	}
-	g, ok := ctx.Engine.WorldLayerGroup(id)
-	if !ok {
-		return 0, render.GroupOptions{}, fmt.Errorf("layer %q has no effect in the world file", id)
+	if _, ok := ctx.Engine.WorldLayerGroup(id); !ok {
+		return fmt.Errorf("layer %q has no effect in the world file", id)
 	}
-	return g, ctx.Engine.Groups().Options(g), nil
+	return nil
 }
 
 // checkParam returns an error when i is not a number of a shader's Params.
@@ -159,64 +157,69 @@ func checkParam(i int) error {
 	return nil
 }
 
-// setEffectParam sets number i of the Params of the group g, whose options
-// are o. effectParam reads it.
-func setEffectParam(ctx *game.Context, g render.GroupID, o render.GroupOptions, i int, v float32) error {
-	if err := checkParam(i); err != nil {
-		return err
-	}
-	o.Params[i] = v
-	ctx.Engine.Groups().Set(g, o)
-	return nil
-}
-
-func effectParam(o render.GroupOptions, i int) (float32, error) {
-	if err := checkParam(i); err != nil {
-		return 0, err
-	}
-	return o.Params[i], nil
-}
-
 // roomSetLayerParam sets number i of the Params the shader of a layer's
-// effect reads: 0 is Params.x, 3 is Params.w. The value stays while the
-// world does, across its rooms, and starts from the world file again with
-// another world. An unknown layer, a layer without an effect, or no world,
+// effect reads: 0 is Params.x, 3 is Params.w. It is the world's value: it
+// stays while the world does, across its rooms, and starts from the world file
+// again with another world. A room with Params of its own for the layer keeps
+// showing those. An unknown layer, a layer without an effect, or no world,
 // is an error.
 //
 // +script:export:ns=room,name=SetLayerParam
 func roomSetLayerParam(ctx *game.Context, id string, i int, v float32) error {
-	g, o, err := layerEffect(ctx, id)
-	if err != nil {
+	if err := errors.Join(checkLayerEffect(ctx, id), checkParam(i)); err != nil {
 		return err
 	}
-	return setEffectParam(ctx, g, o, i, v)
+	ctx.Engine.SetWorldLayerParam(id, i, v)
+	return nil
 }
 
-// roomLayerParam returns number i (0 to 3) of the Params of a layer's
-// effect, to ease from the value it has. The errors are SetLayerParam's.
+// roomLayerParam returns number i (0 to 3) of the Params SetLayerParam sets,
+// to ease from the value it has: the world's, also in a room that shows its
+// own. The errors are SetLayerParam's.
 //
 // +script:export:ns=room,name=LayerParam
 func roomLayerParam(ctx *game.Context, id string, i int) (float32, error) {
-	_, o, err := layerEffect(ctx, id)
-	if err != nil {
+	if err := errors.Join(checkLayerEffect(ctx, id), checkParam(i)); err != nil {
 		return 0, err
 	}
-	return effectParam(o, i)
+	return ctx.Engine.WorldLayerParam(id, i), nil
 }
 
 // roomSetLayerClear sets the color a layer with an effect starts from in
 // every frame, such as the ambient light of a light map; a zero alpha is
-// transparent. It lasts as long as SetLayerParam's value, with the same
+// transparent. It is the world's value as SetLayerParam's is, with the same
 // errors.
 //
 // +script:export:ns=room,name=SetLayerClear
 func roomSetLayerClear(ctx *game.Context, id string, c gfx.Color) error {
-	g, o, err := layerEffect(ctx, id)
-	if err != nil {
+	if err := checkLayerEffect(ctx, id); err != nil {
 		return err
 	}
-	o.Clear = render.ClearColor(c)
-	ctx.Engine.Groups().Set(g, o)
+	ctx.Engine.SetWorldLayerClear(id, c)
+	return nil
+}
+
+// roomLayerClear returns the color SetLayerClear sets: the world's, also in
+// a room that shows its own. The errors are SetLayerParam's.
+//
+// +script:export:ns=room,name=LayerClear
+func roomLayerClear(ctx *game.Context, id string) (gfx.Color, error) {
+	if err := checkLayerEffect(ctx, id); err != nil {
+		return 0, err
+	}
+	return ctx.Engine.WorldLayerClear(id), nil
+}
+
+// roomResetLayer takes back what the game changed on a layer: its visibility
+// and its effect are the world file's again. An unknown layer, or no world,
+// is an error.
+//
+// +script:export:ns=room,name=ResetLayer
+func roomResetLayer(ctx *game.Context, id string) error {
+	if err := checkLayer(ctx, id); err != nil {
+		return err
+	}
+	ctx.Engine.ResetWorldLayer(id)
 	return nil
 }
 

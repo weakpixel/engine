@@ -84,10 +84,10 @@ type GroupConfig struct {
 
 type groupEntry struct {
 	opts GroupOptions
-	// clear is opts.Clear converted to color.Color once, in Add or Set:
-	// converting a color.RGBA to the interface on every frame's Fill would
-	// allocate.
-	clear color.Color
+	// clear is a copy of opts.Clear that Add allocates once and Set
+	// overwrites. Fill takes a color.Color, and a pointer becomes one without
+	// allocating, where a color.RGBA would allocate on every change or frame.
+	clear *color.RGBA
 	// removed marks a tombstone left by Remove.
 	removed bool
 }
@@ -105,7 +105,8 @@ func (c *GroupConfig) Add(opts GroupOptions) GroupID {
 		c.groups = append(c.groups, groupEntry{})
 		id = GroupID(len(c.groups) - 1)
 	}
-	c.groups[id] = groupEntry{opts: opts, clear: opts.Clear}
+	clear := opts.Clear
+	c.groups[id] = groupEntry{opts: opts, clear: &clear}
 	c.live++
 	c.order = append(c.order, id)
 	c.sort()
@@ -122,9 +123,7 @@ func (c *GroupConfig) Set(id GroupID, opts GroupOptions) {
 	c.check(id, opts)
 	e := &c.groups[id]
 	moved := e.opts.From != opts.From
-	if e.opts.Clear != opts.Clear {
-		e.clear = opts.Clear
-	}
+	*e.clear = opts.Clear
 	e.opts = opts
 	if moved {
 		c.sort()

@@ -31,6 +31,8 @@ type roomArgs struct {
 	// Layer is a world layer id and Image the picture set_room_image sets.
 	Layer string `json:"layer"`
 	Image string `json:"image"`
+	// Effect is what set_room_effect sets, nil to remove it.
+	Effect *worldfile.RoomEffect `json:"effect"`
 	// Source is a tileset's .tsj or .tsx asset key.
 	Source string `json:"source"`
 }
@@ -95,6 +97,12 @@ func (t *tools) setBorders(_ context.Context, a roomArgs) (any, error) {
 func (t *tools) setRoomImage(_ context.Context, a roomArgs) (any, error) {
 	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
 		return worldedit.SetRoomImage(data, a.Room, a.Layer, a.Image)
+	})
+}
+
+func (t *tools) setRoomEffect(_ context.Context, a roomArgs) (any, error) {
+	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		return worldedit.SetRoomEffect(data, a.Room, a.Layer, a.Effect)
 	})
 }
 
@@ -238,6 +246,14 @@ func (t *tools) roomTools() []*mcp.Tool {
 				"room": roomSchema, "layer": mcp.String("the image layer's id"), "image": mcp.String("png asset key, empty for the layer's own"),
 			}), "path", "room", "layer", "image"),
 			editable, t.setRoomImage),
+		tool("set_room_effect", "Set a world room's own values of a layer effect",
+			"Sets what one room changes of the effect of a layer of the world while the room is the active one: clear (\"#rrggbb\" or \"#rrggbbaa\", the color the layer starts as, such as the ambient light of a light map) and params (four numbers, all replaced). "+
+				"It replaces the room's whole entry: what is left out is the world's. null removes the entry. The layer must have an effect. Writes the world's file.",
+			mcp.Object(roomProps(map[string]*mcp.Schema{
+				"room": roomSchema, "layer": mcp.String("the id of a layer with an effect"),
+				"effect": mcp.Any(`{"clear"?: "#101030", "params"?: [0, 0, 0, 0]}, or null`),
+			}), "path", "room", "layer", "effect"),
+			editable, t.setRoomEffect),
 		tool("clear_room_layer", "Clear a world room's tiles or picture of a layer",
 			"Removes a room's content of a tile or image layer of the world: its painted cells, or its picture. Other rooms keep theirs. Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema, "layer": mcp.String("the tile or image layer's id")}), "path", "room", "layer"),

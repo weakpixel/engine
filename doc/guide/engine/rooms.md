@@ -164,6 +164,7 @@ rooms.GoTo("", "entry", room.InWorld("caves/caves.world.json"))     // its defau
 An exit does the same with `RoomExit.World`. `rooms.World()` is the current world's key and `Entered.World` the world entered.
 
 - **Layers.** The new room installs its world's [layer table](worlds.md#the-layer-table) when it spawns, in the tick of the swap, so Y-sort and band effects change with the room. Rooms of one world share the world's tilesets and packs.
+- **Effect values.** A room's [own effect values](worlds.md#a-rooms-own-effect-values) show from the same tick, also between rooms of one world.
 - **Travelers.** A traveler's draw layers are numbers in the old world's bands. When the world changes, the director moves every drawn component of a traveler (and of the roots and absolute children attached to it) to the band with the same layer id in the new world, keeping the sublayer offset (`worldmap.MoveLayers`). A layer id the new world does not have goes to `OnError` and the component keeps its layer. Layers outside the world's bands (HUD) are left alone.
 - **Errors.** An unknown room or world fails the transition: `room: GoTo "<world>#<room>": ...` goes to `OnError` and the old room stays.
 

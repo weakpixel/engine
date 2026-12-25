@@ -56,6 +56,12 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		"props":    custom,
 		"layers": map[string]any{"type": "object", "additionalProperties": content,
 			"description": "The room's content of the world's tile and image layers, by layer id; a layer without an entry is empty."},
+		"effects": map[string]any{"type": "object",
+			"additionalProperties": objS("The room's values of a layer's effect; an absent one is the world's.", nil, map[string]any{
+				"clear":  strS("#rrggbb or #rrggbbaa the layer's image starts as."),
+				"params": params,
+			}),
+			"description": "The room's own look of the world's layer effects, by layer id. Only layers with an effect."},
 		"objects": map[string]any{"type": "array", "items": object},
 	})
 	blends := make([]any, 0, len(worldfile.BlendNames))

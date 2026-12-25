@@ -34,7 +34,7 @@ Layers outside every group draw straight to the screen, as before. Layers above 
 | `render: group layers overlap` | `Add` or `Set` with a range that shares a layer with another group |
 | `render: unknown group` | `Set`, `Options` or `Remove` with an id `Add` did not return, or that was removed |
 
-The groups of a world's layer effects belong to the world: change them through [`Engine.WorldLayerGroup`](worlds.md#layers) or `room.SetLayerParam`. Those of [screen layers](screen-layers.md) belong to the engine: `Engine.ScreenLayerGroup` or `screen.SetLayerParam`. `Clear` is premultiplied; `render.ClearColor` converts a `gfx.Color`.
+The groups of a world's layer effects belong to the world: change them through [`Engine.SetWorldLayerParam` and its siblings](worlds.md#layers) or `room.SetLayerParam`. Those of [screen layers](screen-layers.md) belong to the engine: `Engine.SetScreenLayerParam` or `screen.SetLayerParam`. `Clear` is premultiplied; `render.ClearColor` converts a `gfx.Color`.
 
 ### Group shaders
 

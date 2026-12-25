@@ -27,6 +27,9 @@ func grow() {
 }
 func shown() { return screen.LayerVisible("map"), screen.LayerVisible("menus"), screen.LayerVisible("nope") }
 func hideUnknown() { screen.SetLayerVisible("nope", false) }
+func clear() { return screen.LayerClear("menus") == rgba(200, 100, 0, 128) }
+func reset() { screen.ResetLayer("menus"); screen.ResetLayer("map") }
+func resetUnknown() { screen.ResetLayer("nope") }
 func clearNone() { screen.SetLayerClear("map", rgba(1, 2, 3, 4)) }
 `)
 	if res, err := te.call(t, m, "layer", goscript.String("menus")); err != nil || format(res) != "10100" {
@@ -42,6 +45,15 @@ func clearNone() { screen.SetLayerClear("map", rgba(1, 2, 3, 4)) }
 	if res, err := te.call(t, m, "shown"); err != nil || format(res) != "false true false" {
 		t.Errorf("shown = %q, %v", format(res), err)
 	}
+	if res, err := te.call(t, m, "clear"); err != nil || format(res) != "true" {
+		t.Errorf("LayerClear is what was set: %q, %v", format(res), err)
+	}
+	if _, err := te.call(t, m, "reset"); err != nil {
+		t.Fatal(err)
+	}
+	if o := te.e.Groups().Options(g); o.Params[0] != 0.5 || o.Clear != (color.RGBA{}) || !te.e.ScreenLayerVisible("map") {
+		t.Errorf("after ResetLayer: group %+v", o)
+	}
 	tests := []struct {
 		fn   string
 		args []goscript.Value
@@ -51,6 +63,7 @@ func clearNone() { screen.SetLayerClear("map", rgba(1, 2, 3, 4)) }
 		{"get", []goscript.Value{goscript.String("map"), goscript.Int(0)}, `screen.LayerParam: screen layer "map" has no effect`},
 		{"get", []goscript.Value{goscript.String("menus"), goscript.Int(4)}, "screen.LayerParam: param 4 is not in 0..3"},
 		{"hideUnknown", nil, `screen.SetLayerVisible: the game has no screen layer "nope"`},
+		{"resetUnknown", nil, `screen.ResetLayer: the game has no screen layer "nope"`},
 		{"clearNone", nil, `screen.SetLayerClear: screen layer "map" has no effect`},
 	}
 	for _, tt := range tests {

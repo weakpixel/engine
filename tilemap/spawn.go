@@ -31,6 +31,10 @@ type SpawnOptions struct {
 	// giving the camera its settings and bounds, and without a snap. Read by
 	// game.Engine.LoadRoom; [Spawn] ignores it.
 	KeepCamera bool
+	// KeepEffects loads a room beside the current one: its own values of the
+	// layer effects do not show until game.Engine.ApplyRoomEffects picks the
+	// room. Read by game.Engine.LoadRoom; [Spawn] ignores it.
+	KeepEffects bool
 	// Gradual loads a room while the game goes on: reading its objects takes
 	// at most game.Config.CommitBudget of a tick, so it takes more ticks. The
 	// room still spawns whole, in one tick. game.Room.Hurry ends it. Read by

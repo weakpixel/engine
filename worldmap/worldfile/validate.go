@@ -205,6 +205,7 @@ func (f *File) checkRoom(r *Room) error {
 		c := r.Layers[id]
 		f.checkContent(&e, path+".layers["+id+"]", id, &c)
 	}
+	f.checkRoomEffects(&e, path, r)
 	seen := make(map[string]bool, len(r.Objects))
 	for i, o := range r.Objects {
 		op := itemPath(path+".objects", o.ID, i)
@@ -227,6 +228,23 @@ func (f *File) checkRoom(r *Room) error {
 		}
 	}
 	return errors.Join(e...)
+}
+
+// checkRoomEffects validates the room's own effect values: each is of a
+// layer with an effect.
+func (f *File) checkRoomEffects(e *errs, path string, r *Room) {
+	for _, id := range slices.Sorted(maps.Keys(r.Effects)) {
+		at := path + ".effects[" + id + "]"
+		switch l, ok := f.Layer(id); {
+		case !ok:
+			e.add(at, "unknown layer %q", id)
+		case l.Effect == nil:
+			e.add(at, "layer %q has no effect", id)
+		}
+		if _, err := ParseColor(r.Effects[id].Clear); err != nil {
+			e.add(at+".clear", "%v", err)
+		}
+	}
 }
 
 // checkContent validates a room's content c of the layer id.

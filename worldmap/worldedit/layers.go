@@ -90,6 +90,9 @@ var layerKeys = []string{
 // the rooms). When the first tileset changes, the cells of every room are
 // rewritten so that each keeps its tile: a cell without a set names the
 // old first tileset, and one of the new first tileset loses its set.
+//
+// The Effect may not be removed while a room has values of its own for it
+// (the error names the rooms): see [ClearRoomEffects].
 func SetLayer(doc []byte, l worldfile.Layer) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -102,6 +105,11 @@ func SetLayer(doc []byte, l worldfile.Layer) ([]byte, error) {
 	old := w.f.Layers[i]
 	if l.Kind != old.Kind {
 		return nil, fmt.Errorf("worldedit: layer %q is a %s layer; its kind does not change", l.ID, old.Kind)
+	}
+	if old.Effect != nil && l.Effect == nil {
+		if err := w.checkNoRoomEffects(l.ID); err != nil {
+			return nil, err
+		}
 	}
 	before, err := members(old)
 	if err != nil {

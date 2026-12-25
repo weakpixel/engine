@@ -135,6 +135,8 @@ type Engine struct {
 	installed *installedWorld
 	// cam records the camera settings a room applied (room-camera.go).
 	cam roomCamera
+	// effects is the active room of the layer effects.
+	effects roomEffects
 	// boot is the load of the library's global package, or nil.
 	boot *library.Load
 	// rooms are the loaded rooms, in load order (see Rooms).

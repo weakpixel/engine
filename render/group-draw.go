@@ -107,8 +107,8 @@ func (r *Renderer) begin(id GroupID) {
 		img.Clear()
 		return
 	}
-	// e.clear is the color.Color boxed in Add or Set: passing opts.Clear
-	// here would box it again and allocate every frame.
+	// e.clear is a pointer to the color: passing opts.Clear here would box it
+	// and allocate every frame.
 	img.Fill(e.clear)
 }
 

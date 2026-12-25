@@ -50,6 +50,10 @@ type Room struct {
 	// doc is a document waiting for its prefabs, nil once it spawned.
 	doc *pendingDoc
 
+	// effects is set once the room may show its own values of the layer
+	// effects: it spawned without KeepEffects, or ApplyRoomEffects picked it.
+	effects bool
+
 	// replaces is the spawned room that shows until this one settles
 	// ([Engine.ReplaceRoomData]), nil for none.
 	replaces *Room
@@ -448,6 +452,7 @@ func (e *Engine) UnloadRoom(r *Room) {
 	if r.world != nil {
 		r.world.collision.Remove()
 		e.leaveRoomCamera(r)
+		e.leaveRoomEffects(r)
 		e.releaseWorld(r.world.ref)
 	}
 	r.scope, r.name, r.objects, r.doc, r.spawned = nil, "", nil, nil, false

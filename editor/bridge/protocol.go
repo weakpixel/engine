@@ -63,11 +63,14 @@ const (
 	// CapWorldLayerHidden: the host may send "worldLayerHidden", and
 	// "layers" carries "visible" and "hidden".
 	CapWorldLayerHidden = "world.layer-hidden"
+	// CapWorldRoomEffects: the build reads the "effects" of a world's rooms,
+	// so a host may write them.
+	CapWorldRoomEffects = "world.room-effects"
 )
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldLayerHidden, CapWorldRooms}
+var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldLayerHidden, CapWorldRoomEffects, CapWorldRooms}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
