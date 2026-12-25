@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.2](https://github.com/weakpixel/engine/compare/v0.1.1...v0.1.2) (2026-12-25)
+
+
+### Features
+
+* **script:** game.json and running a chosen world ([#124](https://github.com/weakpixel/engine/issues/124)) ([1fd5a5d](https://github.com/weakpixel/engine/commit/1fd5a5dc57cfd10e09f67195051d96f021187ca8))
+
+
+### Bug Fixes
+
+* **room:** shader transitions keep the game's post passes ([#122](https://github.com/weakpixel/engine/issues/122)) ([0758b9d](https://github.com/weakpixel/engine/commit/0758b9d7a3e3132699243414b0ec20c2b22f4369))
+
 ## [0.1.1](https://github.com/weakpixel/engine/compare/v0.1.0...v0.1.1) (2026-12-24)
 
 
