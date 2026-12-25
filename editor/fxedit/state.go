@@ -12,8 +12,8 @@ import (
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/fileformat"
-	"github.com/weakpixel/engine/internal/shaderparam"
 	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/shaderparam"
 	"github.com/weakpixel/engine/xmath"
 )
 
@@ -78,6 +78,8 @@ type State struct {
 	edit   func(text []byte)
 	exists func(key string) bool
 	create func(key string, text []byte, files []SaveFile) error
+
+	markers func(shader string) []shaderparam.Param
 }
 
 // Hooks are what the state needs from its surroundings.
@@ -88,11 +90,13 @@ type Hooks struct {
 	Exists func(key string) bool
 	// Create writes a new document and its files (Shell.Create).
 	Create func(key string, text []byte, files []SaveFile) error
+	// Markers reads the parameters a shader declares ([Context].Markers).
+	Markers func(shader string) []shaderparam.Param
 }
 
 // NewState returns a state for the file at key ("" for an untitled effect).
 func NewState(key string, h Hooks) *State {
-	s := &State{Key: key, Keep: true, edit: h.Edit, exists: h.Exists, create: h.Create}
+	s := &State{Key: key, Keep: true, edit: h.Edit, exists: h.Exists, create: h.Create, markers: h.Markers}
 	s.SavePath = defaultDir + presetFile(DefaultPreset)
 	if key != "" {
 		s.SavePath = strings.TrimSuffix(key, fxfile.Suffix) + "-copy" + fxfile.Suffix
@@ -165,7 +169,7 @@ func (s *State) Set(id string, v []byte) error {
 		return err
 	}
 	next := s.Em
-	if err := Apply(&next, Context{Params: s.Params}, id, v); err != nil {
+	if err := Apply(&next, Context{Params: s.Params, Markers: s.markers}, id, v); err != nil {
 		return err
 	}
 	return s.commit(next)

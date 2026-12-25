@@ -22,8 +22,8 @@ import (
 	"github.com/weakpixel/engine/editor/fxedit"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/internal/shaderparam"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/shaderparam"
 )
 
 // sampleKey is the asset key of the built-in texture a shader is tried on.
@@ -113,11 +113,7 @@ func (v *shaderView) Open(s *toolshell.Shell, key string) error {
 		return errors.New("view: " + key + ": the project has no image to try the shader on")
 	}
 	v.readMarkers()
-	for _, p := range v.params {
-		for j, slot := range p.Slots {
-			v.vals[slot] = float32(p.Default[j])
-		}
-	}
+	v.vals = shaderparam.Defaults(v.params)
 	h, err := render.LoadShaderSync(v.scope, key)
 	v.shader = h
 	if err != nil {
@@ -295,12 +291,7 @@ func (v *shaderView) Invoke(command string, _ json.RawMessage) (json.RawMessage,
 	if command != idShaderReset {
 		return nil, fmt.Errorf("view: %w", toolshell.ErrUnknownCommand)
 	}
-	v.vals = [4]float32{}
-	for _, p := range v.params {
-		for j, slot := range p.Slots {
-			v.vals[slot] = float32(p.Default[j])
-		}
-	}
+	v.vals = shaderparam.Defaults(v.params)
 	return nil, nil
 }
 

@@ -89,9 +89,9 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "the shader parameter markers need only the marker library",
-			pkgs:    []string{"internal/shaderparam"},
+			pkgs:    []string{"shaderparam"},
 			allowed: func(dep string) bool { return dep == root+"internal/marker" },
-			reason:  "internal/shaderparam may import the standard library and internal/marker only (no Ebiten, no render, no ecs)",
+			reason:  "shaderparam may import the standard library and internal/marker only (no Ebiten, no render, no ecs)",
 		},
 		{
 			name:    "the JSON splice helper and the project file reader use the standard library only",

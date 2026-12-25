@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/internal/shaderparam"
+	"github.com/weakpixel/engine/shaderparam"
 )
 
 func apply(t *testing.T, e *Emitter, ctx Context, id, v string) error {
@@ -181,6 +181,43 @@ func TestShaderParams(t *testing.T) {
 	}
 	if err := apply(t, &e, ctx, IDShader, `""`); err != nil || e.Params != [4]float32{} {
 		t.Errorf("clearing the shader leaves Params %v (%v)", e.Params, err)
+	}
+}
+
+// TestPickShaderDefaults: another shader with markers starts with their
+// defaults; one without markers keeps the numbers.
+func TestPickShaderDefaults(t *testing.T) {
+	marked, err := shaderparam.Parse([]byte("package main\n// +shader:param:slot=x,min=1,max=1920,default=320\nvar Params vec4\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := Context{Markers: func(shader string) []shaderparam.Param {
+		if shader == "fx/marked.kage" {
+			return marked
+		}
+		return nil
+	}}
+	e := sampleEmitter()
+	e.Shader, e.Params = "fx/old.kage", [4]float32{1, 2, 3, 4}
+	for _, step := range []struct {
+		shader string
+		set    [4]float32 // Params before the pick, when not zero
+		want   [4]float32
+	}{
+		{shader: "fx/plain.kage", want: [4]float32{1, 2, 3, 4}},
+		{shader: "fx/marked.kage", want: [4]float32{320}},
+		{shader: "fx/marked.kage", set: [4]float32{640}, want: [4]float32{640}},
+		{shader: ""},
+	} {
+		if step.set != ([4]float32{}) {
+			e.Params = step.set
+		}
+		if err := apply(t, &e, ctx, IDShader, `"`+step.shader+`"`); err != nil {
+			t.Fatal(err)
+		}
+		if e.Params != step.want {
+			t.Errorf("pick %q: Params = %v, want %v", step.shader, e.Params, step.want)
+		}
 	}
 }
 

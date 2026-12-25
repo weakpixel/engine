@@ -35,7 +35,8 @@ Everything but `tool.go` is plain Go without Ebiten.
 - **One panel edit is one document edit.**
   The preview controls drive the engine's tool clock (`Engine.ToolTime`: scale, pause, step; see [time.md](time.md)) and the `particles.Seek` resource, a seek that restarts and replays up to 600 ticks.
   The preview entity is one entity without a `Seed`, so its pool seed is stable and a scrub is deterministic.
-- **Shader parameters** come from `shaderparam.Parse` (`internal/shaderparam`, [shaders.md](../guide/engine/shaders.md#parameter-markers)); the tool reads the shader's source when it changes or its file does, and without markers shows four plain numbers.
+- **Shader parameters** come from `shaderparam.Parse` ([shaders.md](../guide/engine/shaders.md#parameter-markers)); the tool reads the shader's source when it changes or its file does, and without markers shows four plain numbers.
+  Picking another shader that has markers writes their defaults to `Params`, in the same edit; one without markers keeps the numbers.
 - **Untitled effects.**
   In VSCode, New Particle Effect starts the tool on a `MemoryDocument` holding the smoke preset (natively a missing file starts from the same effect, see the starters above).
   Save as writes the effect and sprite natively through `Shell.Create` and continues on a `FileDocument` with the undo history; in VSCode the wasm build cannot write, so `Create` sends the `create` message and the extension writes and reopens.

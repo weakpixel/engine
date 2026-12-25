@@ -258,7 +258,7 @@ Patterns:
 
 ### Parameter markers
 
-The doc comment of a uniform tells editors what each part of it means. For `var Params vec4` that lets the [particle editor](editor.md), the shader preview (`wpix-editor shaders/flash.kage`) and later the inspector show a labelled slider instead of four bare numbers. The game ignores the comments.
+The doc comment of a uniform tells editors what each part of it means. For `var Params vec4` that lets the [particle editor](editor.md), the shader preview (`wpix-editor shaders/flash.kage`) and other editors show a labelled slider instead of four bare numbers. The game ignores the comments.
 
 ```text
 // +shader:param:slot=x,label=Amount,min=0,max=1,default=0.5
@@ -270,7 +270,7 @@ The doc comment of a uniform tells editors what each part of it means. For `var 
 | `slot` | `x`, `y`, `z`, `w` (or `r`, `g`, `b`, `a`), or a group of distinct letters such as `rgb`. |
 | `label` | The control's name; quote it when it holds a space or a comma (`label="On, off"`). Defaults to the slot. |
 | `min`, `max` | Bounds of a number, set together. |
-| `default` | The value a new sprite starts with: a number, or `#rrggbb` / `#rrggbbaa` for a color. |
+| `default` | The value to start with, which the particle editor and the shader preview set when the shader is picked: a number, or `#rrggbb` / `#rrggbbaa` for a color. |
 | `widget` | `color` (default for a group of 3 or 4 slots), `toggle` (a checkbox, one slot) or `angle` (degrees shown, radians stored, one slot). |
 
 Each slot of a uniform belongs to one marker. Put the markers in the comment directly above a `var X T` declaration (or above `X` inside a `var ( ... )` group) whose type is `float`, `vec2`, `vec3` or `vec4`. A slot letter must exist in the type:
@@ -286,7 +286,7 @@ A color group needs a `vec3` or `vec4`. `Time` takes no marker (the engine sets 
 
 The game feeds only `Params` (and `Time`), so the editors show the markers of `Params` only; the markers of other uniforms are read (`ParseAll`) and checked but not yet driven by any editor.
 
-The editors read the markers with `internal/shaderparam` (not part of the game API): `Parse` returns the `Params` markers, `ParseAll` those of every uniform. It reads the source as Go syntax, as Kage does. A source that does not parse returns that parse error and no parameters; a source without any `+shader:param` text is not parsed at all. Every other mistake is reported with its line number (`line 7: slot x is already used by the marker on line 3`), and the valid markers are still returned.
+The editors read the markers with package `shaderparam`, which editors in other modules can use too (a game does not need it): `Parse` returns the `Params` markers, `ParseAll` those of every uniform, and `Defaults` the four numbers to start with. It reads the source as Go syntax, as Kage does. A source that does not parse returns that parse error and no parameters; a source without any `+shader:param` text is not parsed at all. Every other mistake is reported with its line number (`line 7: slot x is already used by the marker on line 3`), and the valid markers are still returned.
 
 ## Time
 
