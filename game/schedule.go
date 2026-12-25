@@ -107,6 +107,7 @@ func (e *Engine) buildSchedule() {
 	s.Add(func(ctx *system.Context) {
 		e.updateLibrary()
 		e.spawnPendingRooms()
+		e.syncWorldLayers()
 		e.syncRoomCamera()
 		// Children of objects spawned by a document (here, or by a
 		// LoadDocument call since the last tick) are placed before the

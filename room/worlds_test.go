@@ -157,6 +157,59 @@ func TestWorldExitToAnotherWorld(t *testing.T) {
 	}
 }
 
+// TestOldWorldStaysUntilSwap: until the swap of a transition to another world
+// only the old room is there, with its own world's effects, also when the new
+// room lies at the same place and one of its pictures loads late. A shader
+// transition keeps that picture, and a cut shows it.
+func TestOldWorldStaysUntilSwap(t *testing.T) {
+	layers := func(ambient string) string {
+		return `[{"id":"actors","kind":"objects"},{"id":"lights","kind":"objects","effect":{"blend":"multiply","clear":"` + ambient + `"}}]`
+	}
+	lamp := `{"layer":"actors","components":{` + transform(3, 3) + `,"Sprite":{"ID":"home/lamp.png"}}}`
+	files := fstest.MapFS{
+		forestKey:       worldDoc(layers("#ffffff"), "start", worldRoom("start", 0, 0, 64, 64, spawnDoc(0, 0, "start"))),
+		cavesKey:        worldDoc(layers("#000000"), "hall", worldRoom("hall", 0, 0, 64, 64, spawnDoc(2, 2, "entry"), lamp)),
+		"home/lamp.png": tileset(t),
+	}
+	for _, transition := range []string{"fade", "cut"} {
+		t.Run(transition, func(t *testing.T) {
+			en := newEnvFiles(t, Config{}, files)
+			en.rooms.Start(forestKey, "", "start")
+			en.idle(t)
+			ambient := func() uint8 {
+				g, ok := en.e.WorldLayerGroup("lights")
+				if !ok {
+					t.Fatal("no light layer")
+				}
+				return en.e.Groups().Options(g).Clear.R
+			}
+			en.rooms.GoTo("hall", "entry", InWorld(cavesKey), With(transition), Seconds(0.05, 0.05))
+			en.tickUntil(t, "the swap", func() bool {
+				if en.rooms.World() == cavesKey {
+					return true
+				}
+				spawned := 0
+				for _, l := range en.e.Rooms() {
+					if l.Spawned() {
+						spawned++
+					}
+				}
+				if spawned != 1 || ambient() != 255 {
+					t.Fatalf("%d spawned rooms, ambient %d before the swap", spawned, ambient())
+				}
+				return false
+			})
+			if ambient() != 0 {
+				t.Error("the new world's effect is not there at the swap")
+			}
+			en.idle(t)
+			if err := errors.Join(en.errs...); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
 func TestWorldGoToErrors(t *testing.T) {
 	tests := []struct {
 		name, room string

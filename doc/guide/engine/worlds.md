@@ -123,7 +123,7 @@ e.SetWorldLayerVisible("fx", false) // hide the band of the installed world's la
 shown := e.WorldLayerVisible("fx")
 ```
 
-Scripts call `room.SetLayerVisible("fx", false)` and `room.LayerVisible("fx")`. The setting lasts while the world stays installed, across its rooms, and starts again from the file when another world installs. It costs one bit per render layer and no work per entity: the renderer drops items on hidden layers when it sorts ([LayerConfig.SetHidden](rendering.md#hidden-layers)). The editor's eye is a [separate flag](editor.md) that never changes the file.
+Scripts call `room.SetLayerVisible("fx", false)` and `room.LayerVisible("fx")`. The setting lasts while the world stays installed, across its rooms, and starts again from the file when another world installs or a [reload](#loading-a-room) changes the layer's `visible`. It costs one bit per render layer and no work per entity: the renderer drops items on hidden layers when it sorts ([LayerConfig.SetHidden](rendering.md#hidden-layers)). The editor's eye is a [separate flag](editor.md) that never changes the file.
 
 | Panic | When |
 | --- | --- |
@@ -152,7 +152,7 @@ if g, ok := e.WorldLayerGroup("water"); ok {
 }
 ```
 
-A change lasts as long as one of the visibility: across the rooms of the world, until another world installs or the file reloads. A room that needs a value of its own, such as a darker cave, sets it in `RoomEnter`, and the rooms beside it set theirs. The layer needs an `effect` in the file: a script call on a layer without one, on an unknown layer or without a world is an error, and `WorldLayerGroup` reports false. The calls allocate nothing. `Engine.ResetWorldLayers` takes every change of visibility and effects back; the level editor does so when Play stops.
+A change lasts as long as one of the visibility: across the rooms of the world, until another world installs or a reload changes the layer's `effect`. A room that needs a value of its own, such as a darker cave, sets it in `RoomEnter`, and the rooms beside it set theirs. The layer needs an `effect` in the file: a script call on a layer without one, on an unknown layer or without a world is an error, and `WorldLayerGroup` reports false. The calls allocate nothing. `Engine.ResetWorldLayers` takes every change of visibility and effects back; the level editor does so when Play stops.
 
 Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**. The band's base `100*i` is sublayer 0. Tile and image layers draw at their band's base; objects draw at `base + Layer` ([objects](#objects)). World content therefore uses render layers 0 to 9999. Negative render layers and those from 10000 up belong to the game; a world never touches them. Name the ones above as [screen layers](screen-layers.md), for a HUD, dialogs or menus.
 
@@ -214,6 +214,7 @@ Every field of these objects is optional, and a value of 0 means the engine's de
 | `Engine.EnterRoomCamera(r)` | The same without the snap: `blend` eases the new bounds and zoom. For a target that moves from one loaded room into another |
 | `tilemap.SpawnOptions.KeepCamera` | Loads a room beside the current one: it spawns without touching the camera |
 | `tilemap.SpawnOptions.Gradual`, `Room.Hurry()` | Reads the objects of the room over several ticks, for at most `Config.CommitBudget` in each; `Hurry` ends that when the player waits for the room |
+| `tilemap.SpawnOptions.Complete` | Spawns the room only when every asset it names is loaded or has failed. An asset of a component that also refers to an entity is found at the spawn and may load after it (`Room.Done`) |
 | `game.CameraSettings(base, block)` | The conversion of a merged block over `base`, for tools |
 
 | Panic | When |
@@ -324,6 +325,7 @@ if err != nil {
 - **Camera.** When the room spawns, the engine applies the [camera blocks](#camera) and the room's rectangle as the camera bounds.
 - **Several rooms at once.** Rooms of one world can be loaded side by side; load the ones beside the current room with `SpawnOptions.KeepCamera`. A repeating or parallax layer is not confined to its room, so let only one room draw its own ([`TileLayer.NoBackdrop`](tilemaps.md#spawning-and-draw-order)).
 - **Layers.** When the room spawns, the engine installs its world's [layer table](#the-layer-table) into `Engine.Layers` and `Engine.Groups`, replacing the previous world's (its Y-sort cleared and its effect groups removed). Unloading the last room of the installed world uninstalls it.
+- **Reloading the layers.** A reload of the installed world changes `visible`, `ySort` and `effect` under the spawned rooms at once. Only a layer whose setting differs in the new text starts from the file again; the others keep what the game changed, so painting a tile does not end the night. Added, removed or reordered layers take effect when the next room spawns, because the spawned entities are in the old bands. A new effect that overlaps a layer group of the game goes to `Config.OnAssetError`, and the layers stay as they are.
 - **Packages.** With an [asset library](asset-library.md#engine), `LoadRoom` first mounts the world's package and the packages it uses, and holds the packs in the world scope, so a second room of the same world mounts nothing. With loose files it starts at once; from a pack the room spawns in the assets stage of the tick in which the packs are mounted.
 - **The room.** The methods of `game.Room` are listed in [engine.md](engine.md#rooms). `Room.LayerTable()` is the room's world layers.
 

@@ -98,7 +98,11 @@ type installedWorld struct {
 	// version is the version of the loaded world the layers were installed
 	// from: a reload (new text) installs again.
 	version uint32
-	in      *worldmap.Installed
+	// synced is the last version syncWorldLayers looked at, so one it could
+	// not install (another layer order, an effect that does not fit) is not
+	// tried, or reported, in every tick.
+	synced uint32
+	in     *worldmap.Installed
 }
 
 // LoadRoom loads the room roomID of the native world document worldKey
@@ -282,6 +286,9 @@ func (e *Engine) spawnRoom(rm *Room) asset.State {
 	} else if !done {
 		return asset.Waiting
 	}
+	if rm.opts.Complete && !rm.scope.Done() {
+		return asset.Waiting
+	}
 	if err := e.spawnRoomNow(rm); err != nil {
 		return e.failWorldRoom(rm, err)
 	}
@@ -442,12 +449,22 @@ func objectName(o *worldfile.Object, i int) string {
 }
 
 // installWorld installs wr's layers unless they are installed already from
-// this loaded world, uninstalling the previous install first (also when the
-// same world reloaded with other layers). If the new world does not fit (an
-// effect band overlaps a game group), the previous world is put back.
+// this loaded world. A new version of the installed world with the same
+// layers updates them in place; else the previous install is undone first. If
+// the new world does not fit (an effect band overlaps a game group), the
+// previous world stays or is put back.
 func (e *Engine) installWorld(wr *worldRef, w *worldmap.World) error {
-	if e.installed != nil && e.installed.world == wr && e.installed.version == e.Stores().Worlds().Version(wr.world) {
-		return nil
+	version := e.Stores().Worlds().Version(wr.world)
+	if e.installed != nil && e.installed.world == wr {
+		if e.installed.version == version {
+			return nil
+		}
+		if ok, err := e.installed.in.Update(w); ok || err != nil {
+			if ok {
+				e.installed.version = version
+			}
+			return err
+		}
 	}
 	prev := e.installed
 	if prev != nil {
@@ -463,8 +480,36 @@ func (e *Engine) installWorld(wr *worldRef, w *worldmap.World) error {
 		}
 		return err
 	}
-	e.installed = &installedWorld{world: wr, version: e.Stores().Worlds().Version(wr.world), in: in}
+	e.installed = &installedWorld{world: wr, version: version, in: in}
 	return nil
+}
+
+// syncWorldLayers updates the installed layers when their world was
+// reloaded. A version that cannot be installed under the spawned rooms, whose
+// entities are in the bands of the old layers, waits for the next room that
+// spawns. Without a reload it is a version compare.
+func (e *Engine) syncWorldLayers() {
+	in := e.installed
+	if in == nil {
+		return
+	}
+	worlds := e.Stores().Worlds()
+	version := worlds.Version(in.world.world)
+	if version == in.version || version == in.synced {
+		return
+	}
+	w, st := worlds.Lookup(in.world.world)
+	if st != asset.Ready {
+		return
+	}
+	in.synced = version
+	ok, err := in.in.Update(w)
+	if err != nil {
+		e.reportAssetError(fmt.Errorf("game: reload of world %q: %w", in.world.key, err))
+	}
+	if ok {
+		in.version = version
+	}
 }
 
 // WorldLayers returns the layer table of the world whose layers are
@@ -483,8 +528,8 @@ func (e *Engine) WorldLayers() worldmap.LayerTable {
 // (render.HideGame), which an editor's own toggle does not touch. The
 // world file's "visible" is the start value: the state lasts while the
 // world stays installed, so the next room of the same world keeps it, and
-// another world, or a new version of this one (a hot reload), starts from
-// its file again. Cost: 100 bit writes.
+// another world starts from its file again. So does a hot reload that
+// changes the layer's "visible". Cost: 100 bit writes.
 //
 // It panics with `game: SetWorldLayerVisible: unknown layer "<id>"` when
 // no world is installed or the world has no layer id.
@@ -504,8 +549,8 @@ func (e *Engine) SetWorldLayerVisible(id string, on bool) {
 //	}
 //
 // It reports false when no world is installed, or the world has no layer id
-// or no effect on it. A change lasts as [Engine.SetWorldLayerVisible]'s does,
-// and so does the group: look it up again after a room was loaded, do not
+// or no effect on it. A change lasts while the world stays installed, or
+// until a hot reload changes the layer's "effect", and so does the group: look it up again after a room was loaded, do not
 // keep it. Leave From, To and the group itself alone: they belong to the
 // world.
 func (e *Engine) WorldLayerGroup(id string) (render.GroupID, bool) {

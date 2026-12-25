@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"image/color"
 	"io/fs"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/tilemap"
 )
 
@@ -300,6 +302,96 @@ func TestWorldLayerGroup(t *testing.T) {
 	mustLoadRoom(t, e, "w.world.json", "start")
 	if param() != 0 {
 		t.Error("the world loaded again with the old change")
+	}
+}
+
+// TestReloadUpdatesWorldLayers: a reload of the world changes the layers
+// under the spawned rooms, but only what the new text changes.
+func TestReloadUpdatesWorldLayers(t *testing.T) {
+	text := roomWorld(roomObjects)
+	var errs []error
+	e := newRoomEngine(t, roomFiles(t, text), func(err error) { errs = append(errs, err) })
+	mustLoadRoom(t, e, "w.world.json", "start")
+	reload := func(old, new string) {
+		t.Helper()
+		if !strings.Contains(text, old) {
+			t.Fatalf("the world has no %s", old)
+		}
+		text = strings.Replace(text, old, new, 1)
+		e.SetWorldData("w.world.json", []byte(text))
+		for range 5 {
+			if err := e.Update(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	fx := func() render.GroupOptions {
+		t.Helper()
+		g, ok := e.WorldLayerGroup("fx")
+		if !ok {
+			t.Fatal("no group for fx")
+		}
+		return e.Groups().Options(g)
+	}
+	g, _ := e.WorldLayerGroup("fx")
+	o := fx()
+	o.Params[0] = 3
+	e.Groups().Set(g, o)
+
+	reload(`"tiles":[0,1]`, `"tiles":[1,1]`)
+	if fx().Params[0] != 3 {
+		t.Error("painting a tile took back what the game changed")
+	}
+	reload(`"clear":"#00000000"`, `"clear":"#ff0000"`)
+	if o := fx(); o.Clear != (color.RGBA{R: 255, A: 255}) || o.Params[0] != 0 {
+		t.Errorf("after a new clear: %+v", o)
+	}
+	reload(`{"id":"back","kind":"objects"`, `{"id":"back","kind":"objects","visible":false`)
+	if e.WorldLayerVisible("back") {
+		t.Error("the layer the new text hides still shows")
+	}
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+
+	game := e.Groups().Add(render.GroupOptions{From: 50, To: 50})
+	reload(`{"id":"back","kind":"objects"`, `{"id":"back","kind":"objects","effect":{}`)
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "layers[back].effect: band 0..99 overlaps") {
+		t.Errorf("errors %v, want the overlap once", errs)
+	}
+	e.Groups().Remove(game)
+
+	if n := testing.AllocsPerRun(50, e.syncWorldLayers); n != 0 {
+		t.Errorf("%v allocs without a reload, want 0", n)
+	}
+}
+
+// TestLoadRoomComplete: a room with SpawnOptions.Complete spawns with its
+// assets loaded, and a missing one does not hold it back for good.
+func TestLoadRoomComplete(t *testing.T) {
+	sprite := func(id string) string {
+		return `[{"layer":"actors","components":{` + roomAt(4, 4) + `,"Sprite":{"ID":"` + id + `"}}}]`
+	}
+	for _, tt := range []struct {
+		name, sprite string
+		complete     bool
+		early        bool // spawned before its assets are done
+	}{
+		{"complete", "t.png", true, false},
+		{"missing asset", "nope.png", true, false},
+		{"default", "nope.png", false, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newRoomEngine(t, roomFiles(t, roomWorld(sprite(tt.sprite))), func(error) {})
+			l, err := e.LoadRoom("w.world.json", "start", tilemap.SpawnOptions{Complete: tt.complete})
+			if err != nil {
+				t.Fatal(err)
+			}
+			tickUntil(t, e, l.Spawned, func() {})
+			if early := !l.Done(); early != tt.early {
+				t.Errorf("spawned before its assets were done: %v, want %v", early, tt.early)
+			}
+		})
 	}
 }
 

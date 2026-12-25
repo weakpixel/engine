@@ -86,10 +86,10 @@ rooms.GoTo("", "checkpoint-2")                                        // same ro
 | Phase | Progress | What the director does |
 | --- | --- | --- |
 | `Out` | 0 to 1 over the out time | Holds `StageSimulate` (`Engine.Hold`), so the hero cannot walk on |
-| `Wait` | 1 | Loads the target room. Once it has spawned and its assets are done: calls `OnLoad` for it and `OnLeave` for the old room, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room, calls `OnUnload`, unloads it, calls `OnEnter` and sends the `Entered` event. The new room gets its [camera settings](worlds.md#camera) and bounds at the swap, just before `OnEnter`, not when it spawns: every frame until the swap shows the old room, which a shader transition keeps as its still. Then the director places the travelers on the spawn (`Transform.Teleport`) and snaps the camera |
+| `Wait` | 1 | Loads the target room, which spawns only when its assets are loaded or have failed (`SpawnOptions.Complete`). Then, in the same tick: calls `OnLoad` for it and `OnLeave` for the old room, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room, calls `OnUnload`, unloads it, calls `OnEnter` and sends the `Entered` event. The new room gets its [camera settings](worlds.md#camera) and bounds at the swap, just before `OnEnter`, not when it spawns: every frame until the swap shows the old room, which a shader transition keeps as its still. Then the director places the travelers on the spawn (`Transform.Teleport`) and snaps the camera |
 | `In` | 1 to 0 over the in time | Releases the hold at the end |
 
-- Loading starts only once the screen is covered, because the new room spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`.
+- Loading starts only once the screen is covered, because the new room spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`, and no frame shows both: the new one spawns in the tick of the swap. The exception is a room with a component that names an asset beside an entity: that asset is only found at the spawn, and the swap waits for it.
 - Times are simulation time. The defaults are 0.25 s each way (`room.DefaultOut`, `room.DefaultIn`); `Start` uses the `"cut"` transition and no time.
 - The input, camera and post stages keep running during a transition, so tweens advance and transitions can use them. `Config.KeepSimulating` keeps `StageSimulate` running too. The hold is engine-wide, so it holds the simulate systems of every scene, also of a menu pushed during the fade ([what runs when](engine.md#what-runs-when)).
 - A scene that covers the director's scene (a pause menu with the default options) stops the director with it: the transition waits until the scene is popped.
@@ -163,7 +163,7 @@ rooms.GoTo("", "entry", room.InWorld("caves/caves.world.json"))     // its defau
 
 An exit does the same with `RoomExit.World`. `rooms.World()` is the current world's key and `Entered.World` the world entered.
 
-- **Layers.** The new room installs its world's [layer table](worlds.md#the-layer-table) when it spawns, while the screen is covered, so Y-sort and band effects change behind the transition. Rooms of one world share the world's tilesets and packs.
+- **Layers.** The new room installs its world's [layer table](worlds.md#the-layer-table) when it spawns, in the tick of the swap, so Y-sort and band effects change with the room. Rooms of one world share the world's tilesets and packs.
 - **Travelers.** A traveler's draw layers are numbers in the old world's bands. When the world changes, the director moves every drawn component of a traveler (and of the roots and absolute children attached to it) to the band with the same layer id in the new world, keeping the sublayer offset (`worldmap.MoveLayers`). A layer id the new world does not have goes to `OnError` and the component keeps its layer. Layers outside the world's bands (HUD) are left alone.
 - **Errors.** An unknown room or world fails the transition: `room: GoTo "<world>#<room>": ...` goes to `OnError` and the old room stays.
 
