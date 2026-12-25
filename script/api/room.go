@@ -137,6 +137,20 @@ func checkLayer(ctx *game.Context, id string) error {
 	return nil
 }
 
+// roomLayer returns the first of the 100 render layers of the layer id of the
+// current world, for an object a script spawns:
+// ParticleEmitter{Layer: room.Layer("lights")}. Add 1 to 99 to order objects
+// within it. Look it up when you spawn, because another world has its layers
+// in other places. An unknown layer, or no world, is an error.
+//
+// +script:export:ns=room,name=Layer
+func roomLayer(ctx *game.Context, id string) (int, error) {
+	if err := checkLayer(ctx, id); err != nil {
+		return 0, err
+	}
+	return int(ctx.Engine.WorldLayers().Base(id)), nil
+}
+
 // checkLayerEffect returns an error when the current world has no layer id
 // or the layer has no effect.
 func checkLayerEffect(ctx *game.Context, id string) error {

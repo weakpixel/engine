@@ -100,7 +100,7 @@ groups.Add(render.GroupOptions{
 // Each torch: a soft white (or warm) radial sprite on lightLayer, BlendAdditive.
 ```
 
-Where no light is, the scene is multiplied by the ambient color; under a light it gets brighter, up to unchanged at full white. Because `Clear` is visible, the darkness applies even on frames without any light sprite.
+Where no light is, the scene is multiplied by the ambient color; under a light it gets brighter, up to unchanged at full white. A [particle effect](particles.md) with additive emitters is a light too: put its `ParticleEmitter` on the light layer. Because `Clear` is visible, the darkness applies even on frames without any light sprite.
 
 ### Fog of war and flashlights
 

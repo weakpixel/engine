@@ -779,6 +779,14 @@ room.JustEntered reports whether a room was entered in this tick or the previous
 room.JustEntered() bool
 ```
 
+### `room.Layer`
+
+room.Layer returns the first of the 100 render layers of the layer id of the current world, for an object a script spawns: ParticleEmitter{Layer: room.Layer("lights")}. Add 1 to 99 to order objects within it. Look it up when you spawn, because another world has its layers in other places. An unknown layer, or no world, is an error.
+
+```text
+room.Layer(id string) int
+```
+
 ### `room.LayerClear`
 
 room.LayerClear returns the color SetLayerClear sets: the world's, also in a room that shows its own. The errors are SetLayerParam's.

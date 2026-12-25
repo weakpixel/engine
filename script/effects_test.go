@@ -213,3 +213,55 @@ func resetUnknown() { room.ResetLayer("nope") }
 		t.Errorf("%v allocs per call, want 0", n)
 	}
 }
+
+// TestRoomNamespaceLayer: room.Layer finds the render layers of the current
+// world's layers by id, and a spawned emitter lands on them.
+func TestRoomNamespaceLayer(t *testing.T) {
+	te := newTestEngine(t, map[string]string{
+		"w.world.json": `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},
+			"layers":[{"id":"main","kind":"objects"},{"id":"lights","kind":"objects","effect":{"blend":"multiply","clear":"#202040"}}],
+			"tilesets":[],"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":[]}]}`,
+	})
+	m := te.load(t, `
+func layer(id) { return room.Layer(id) }
+func light() { return world.Spawn(comp.Transform{}, comp.ParticleEmitter{Layer: room.Layer("lights") + 5}) }
+`)
+	fails := func(id, want string) {
+		t.Helper()
+		if _, err := te.call(t, m, "layer", goscript.String(id)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("layer(%q): error %v, want %q", id, err, want)
+		}
+	}
+	fails("lights", "room.Layer: no world is loaded")
+
+	r, err := te.e.LoadRoom("w.world.json", "a", tilemap.SpawnOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 60 {
+		if r.Spawned() || r.Err() != nil {
+			break
+		}
+		if err := te.e.Update(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !r.Spawned() {
+		t.Fatalf("the room did not spawn: %v", r.Err())
+	}
+	for id, want := range map[string]string{"main": "0", "lights": "100"} {
+		if res, err := te.call(t, m, "layer", goscript.String(id)); err != nil || format(res) != want {
+			t.Errorf("layer(%q) = %s, %v, want %s", id, format(res), err, want)
+		}
+	}
+	fails("nope", `room.Layer: the world has no layer "nope"`)
+
+	res, err := te.call(t, m, "light")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := entityOf(te.rt.entityType, res[0])
+	if got := ecs.GetComp[gfx.ParticleEmitter](te.w, e).Layer; got != 105 {
+		t.Errorf("the light is on render layer %d, want 105", got)
+	}
+}

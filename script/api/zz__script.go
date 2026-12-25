@@ -92,6 +92,7 @@ func init() {
 		bind.Func{Name: "room.GoToWith", Fn: script_room_GoToWith, Params: []bind.Type{bind.String, bind.String, bind.String, bind.Float, bind.Float}, Results: []bind.Type{bind.Bool}, Doc: "room.GoToWith is GoTo with the transition named transition (\"\" for the default) and the seconds of covering and uncovering (zero is instant; both negative keep the transition's own durations, one negative is zero)."},
 		bind.Func{Name: "room.GoToWorld", Fn: script_room_GoToWorld, Params: []bind.Type{bind.String, bind.String, bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.GoToWorld starts the default transition to room id of the world document world (\"caves.world.json\"; id \"\" is its default room), placing travelers on the spawn point named spawn. It returns false when a transition is already running."},
 		bind.Func{Name: "room.JustEntered", Fn: script_room_JustEntered, Results: []bind.Type{bind.Bool}, Doc: "room.JustEntered reports whether a room was entered in this tick or the previous one. A script in StageSimulate sees it once, in the tick after the swap."},
+		bind.Func{Name: "room.Layer", Fn: script_room_Layer, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Int}, Doc: "room.Layer returns the first of the 100 render layers of the layer id of the current world, for an object a script spawns: ParticleEmitter{Layer: room.Layer(\"lights\")}. Add 1 to 99 to order objects within it. Look it up when you spawn, because another world has its layers in other places. An unknown layer, or no world, is an error."},
 		bind.Func{Name: "room.LayerClear", Fn: script_room_LayerClear, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Color}, Doc: "room.LayerClear returns the color SetLayerClear sets: the world's, also in a room that shows its own. The errors are SetLayerParam's."},
 		bind.Func{Name: "room.LayerParam", Fn: script_room_LayerParam, Params: []bind.Type{bind.String, bind.Int}, Results: []bind.Type{bind.Float}, Doc: "room.LayerParam returns number i (0 to 3) of the Params SetLayerParam sets, to ease from the value it has: the world's, also in a room that shows its own. The errors are SetLayerParam's."},
 		bind.Func{Name: "room.LayerVisible", Fn: script_room_LayerVisible, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.LayerVisible reports whether the game shows the layer id of the current world; false for an unknown layer or no world."},
@@ -1579,6 +1580,28 @@ func script_room_JustEntered(c *goscript.Call) error {
 		return a.Err(err)
 	}
 	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_room_Layer is the script glue of roomLayer, room.Layer in scripts.
+func script_room_Layer(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.Layer", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	r0, err := roomLayer(p0, p1)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(bind.IntValue(r0))
 	return nil
 }
 

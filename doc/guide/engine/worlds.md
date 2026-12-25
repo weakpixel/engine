@@ -383,6 +383,15 @@ actors := t.Base("actors")     // 100 * index of "actors"
 over := t.Layer("actors", 10)  // base + 10
 ```
 
+Scripts call `room.Layer(id)`, which is `Base`: the way to put something a script spawns on a layer of the current world, such as a light on a [light map](post-processing.md#light-maps). Add 1 to 99 for the order within the layer. An unknown layer, or no world, is an error. Look the number up when you spawn, because another world has its layers in other places.
+
+```go
+world.Spawn(
+	comp.Transform{Pos: pos, Scale: vec2(1, 1)},
+	comp.ParticleEmitter{Effect: Flash, Layer: room.Layer("lights"), DespawnOnDone: true}, // Flash is a parameter: var Flash Effect
+)
+```
+
 | Identifier | Meaning |
 | --- | --- |
 | `worldmap.Stride` | 100: render layers per band |
