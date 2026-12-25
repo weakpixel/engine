@@ -34,7 +34,7 @@ func (r *Renderer) targetFor(dst *ebiten.Image, layer int16) *ebiten.Image {
 	for r.next < len(g.order) {
 		id := g.order[r.next]
 		o := &g.groups[id].opts
-		if layer < o.From {
+		if layer < o.From || o.Off && layer <= o.To {
 			break
 		}
 		r.next++
@@ -68,7 +68,7 @@ func (r *Renderer) finishGroups(dst *ebiten.Image) {
 // color shows at all.
 func (r *Renderer) compositeEmpty(dst *ebiten.Image, id GroupID) {
 	o := &r.groups.groups[id].opts
-	if o.NoComposite || o.Clear.A == 0 {
+	if o.Off || o.NoComposite || o.Clear.A == 0 {
 		return
 	}
 	r.begin(id)

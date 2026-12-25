@@ -224,8 +224,72 @@ func roomLayerClear(ctx *game.Context, id string) (gfx.Color, error) {
 	return ctx.Engine.WorldLayerClear(id), nil
 }
 
+// checkOwnEffect returns an error when the current world has no layer id or
+// the layer shows no effect in the active room.
+func checkOwnEffect(ctx *game.Context, id string) error {
+	if err := checkLayer(ctx, id); err != nil {
+		return err
+	}
+	if !ctx.Engine.RoomLayerEffect(id) {
+		return fmt.Errorf("layer %q has no effect in the active room", id)
+	}
+	return nil
+}
+
+// roomSetOwnLayerParam sets number i of the Params the shader of a layer's
+// effect reads (0 is Params.x, 3 is Params.w) for the active room only,
+// such as a storm that grows in one room. The effect may be the room's own or
+// the world's. The change is gone when another room becomes the active one;
+// SetLayerParam changes the world's value instead. An unknown layer, a
+// layer without an effect in the room, or no world, is an error.
+//
+// +script:export:ns=room,name=SetOwnLayerParam
+func roomSetOwnLayerParam(ctx *game.Context, id string, i int, v float32) error {
+	if err := errors.Join(checkOwnEffect(ctx, id), checkParam(i)); err != nil {
+		return err
+	}
+	ctx.Engine.SetRoomLayerParam(id, i, v)
+	return nil
+}
+
+// roomOwnLayerParam returns number i (0 to 3) of the Params the active room
+// shows, to ease from it with SetOwnLayerParam. The errors are
+// SetOwnLayerParam's.
+//
+// +script:export:ns=room,name=OwnLayerParam
+func roomOwnLayerParam(ctx *game.Context, id string, i int) (float32, error) {
+	if err := errors.Join(checkOwnEffect(ctx, id), checkParam(i)); err != nil {
+		return 0, err
+	}
+	return ctx.Engine.RoomLayerParam(id, i), nil
+}
+
+// roomSetOwnLayerClear sets the color a layer starts from in every frame,
+// for the active room only; a zero alpha is transparent. It lasts as long as
+// SetOwnLayerParam's change, with the same errors.
+//
+// +script:export:ns=room,name=SetOwnLayerClear
+func roomSetOwnLayerClear(ctx *game.Context, id string, c gfx.Color) error {
+	if err := checkOwnEffect(ctx, id); err != nil {
+		return err
+	}
+	ctx.Engine.SetRoomLayerClear(id, c)
+	return nil
+}
+
+// roomOwnLayerClear returns the color the active room shows. The errors are
+// SetOwnLayerParam's.
+//
+// +script:export:ns=room,name=OwnLayerClear
+func roomOwnLayerClear(ctx *game.Context, id string) (gfx.Color, error) {
+	if err := checkOwnEffect(ctx, id); err != nil {
+		return 0, err
+	}
+	return ctx.Engine.RoomLayerClear(id), nil
+}
+
 // roomResetLayer takes back what the game changed on a layer: its visibility
-// and its effect are the world file's again. An unknown layer, or no world,
+// and its effect are the world file's again, in the active room too. An unknown layer, or no world,
 // is an error.
 //
 // +script:export:ns=room,name=ResetLayer

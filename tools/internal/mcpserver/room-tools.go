@@ -246,12 +246,12 @@ func (t *tools) roomTools() []*mcp.Tool {
 				"room": roomSchema, "layer": mcp.String("the image layer's id"), "image": mcp.String("png asset key, empty for the layer's own"),
 			}), "path", "room", "layer", "image"),
 			editable, t.setRoomImage),
-		tool("set_room_effect", "Set a world room's own values of a layer effect",
-			"Sets what one room changes of the effect of a layer of the world while the room is the active one: clear (\"#rrggbb\" or \"#rrggbbaa\", the color the layer starts as, such as the ambient light of a light map) and params (four numbers, all replaced). "+
-				"It replaces the room's whole entry: what is left out is the world's. null removes the entry. The layer must have an effect. Writes the world's file.",
+		tool("set_room_effect", "Set a world room's own effect of a layer",
+			"Sets the effect a layer of the world has in one room, while the room is the active one. The fields are those of the layer's effect: shader, params (four numbers, all replaced), blend, clear (\"#rrggbb\" or \"#rrggbbaa\", the color the layer starts as, such as the ambient light of a light map) and sampleBelow; {\"off\": true} shows no effect in the room. "+
+				"It replaces the room's whole entry: what is left out is the world's, except params beside a shader, which are zero then. The layer needs no effect in the world. null removes the entry. Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{
-				"room": roomSchema, "layer": mcp.String("the id of a layer with an effect"),
-				"effect": mcp.Any(`{"clear"?: "#101030", "params"?: [0, 0, 0, 0]}, or null`),
+				"room": roomSchema, "layer": mcp.String("the layer's id"),
+				"effect": mcp.Any(`{"shader"?: "fx/fog.kage", "params"?: [0, 0, 0, 0], "blend"?: "normal", "clear"?: "#101030", "sampleBelow"?: true}, {"off": true}, or null`),
 			}), "path", "room", "layer", "effect"),
 			editable, t.setRoomEffect),
 		tool("clear_room_layer", "Clear a world room's tiles or picture of a layer",

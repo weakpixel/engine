@@ -372,7 +372,7 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 	if rm.opts.KeepEffects {
 		// The room may have installed another world: the active room's values
 		// belong to its own.
-		e.showRoomEffects()
+		e.showRoomEffects(false)
 	} else {
 		e.useRoomEffects(rm)
 	}
@@ -556,12 +556,13 @@ func (e *Engine) SetWorldLayerVisible(id string, on bool) {
 //	}
 //
 // It reports false when no world is installed, or the world has no layer id
-// or no effect on it. A change lasts while the world stays installed, or
+// or no effect on it (one that only rooms have does not count). A change lasts while the world stays installed, or
 // until a hot reload changes the layer's "effect", and so does the group:
 // look it up again after a room was loaded, do not keep it. Leave From, To and
 // the group itself alone: they belong to the world. Set Params and Clear with
 // [Engine.SetWorldLayerParam] and [Engine.SetWorldLayerClear]: those the group
-// gets here are replaced when a room with values of its own becomes active.
+// gets here are replaced when a room with values of its own becomes active, and
+// any other option when a room with its own of that option does.
 func (e *Engine) WorldLayerGroup(id string) (render.GroupID, bool) {
 	if e.installed == nil {
 		return 0, false
@@ -571,7 +572,8 @@ func (e *Engine) WorldLayerGroup(id string) (render.GroupID, bool) {
 
 // ResetWorldLayers takes back what the game changed on the installed
 // world's layers ([Engine.SetWorldLayerVisible], [Engine.SetWorldLayerParam],
-// [Engine.SetWorldLayerClear], [Engine.WorldLayerGroup]): they draw as the
+// [Engine.SetWorldLayerClear], [Engine.SetRoomLayerParam],
+// [Engine.SetRoomLayerClear], [Engine.WorldLayerGroup]): they draw as the
 // world file and the active room say. The level editor calls it when Play
 // stops. Without an installed world it does nothing.
 func (e *Engine) ResetWorldLayers() {

@@ -231,20 +231,18 @@ func (f *File) checkRoom(r *Room) error {
 	return errors.Join(e...)
 }
 
-// checkRoomEffects validates the room's own effect values: each is of a
-// layer with an effect.
+// checkRoomEffects validates the room's own effects of the world's layers.
 func (f *File) checkRoomEffects(e *errs, path string, r *Room) {
 	for _, id := range slices.Sorted(maps.Keys(r.Effects)) {
 		at := path + ".effects[" + id + "]"
-		switch l, ok := f.Layer(id); {
-		case !ok:
+		if _, ok := f.Layer(id); !ok {
 			e.add(at, "unknown layer %q", id)
-		case l.Effect == nil:
-			e.add(at, "layer %q has no effect", id)
 		}
-		if _, err := ParseColor(r.Effects[id].Clear); err != nil {
-			e.add(at+".clear", "%v", err)
+		fx := r.Effects[id]
+		if fx.Off && fx != (RoomEffect{Off: true}) {
+			e.add(at, "off with other fields")
 		}
+		checkEffect(e, at, &Effect{Blend: fx.Blend, Clear: fx.Clear})
 	}
 }
 

@@ -240,3 +240,30 @@ func TestDrawGroupRemoved(t *testing.T) {
 	checkTarget(0, TargetGroup(keep), 0, &g)
 	mustPanic(t, "render: unknown post target", func() { checkTarget(0, TargetGroup(gone), 0, &g) })
 }
+
+// TestDrawGroupOff: a group that is off costs nothing, neither with items in
+// its layers nor with a visible Clear, and works again when it is on.
+func TestDrawGroupOff(t *testing.T) {
+	r, q, _ := postEnv(t)
+	dst := newTarget(32, 32)
+	var g GroupConfig
+	r.SetGroups(&g)
+	r.Draw(dst, q, &Camera{}, 1)
+	plain := r.Stats()
+	opts := GroupOptions{From: 0, To: 9, Clear: color.RGBA{A: 255}}
+	id := g.Add(opts)
+	r.Draw(dst, q, &Camera{}, 1)
+	if st := r.Stats(); st.Groups != 1 {
+		t.Fatalf("on: %+v", st)
+	}
+	off := opts
+	off.Off = true
+	g.Set(id, off)
+	r.Draw(dst, q, &Camera{}, 1)
+	if st := r.Stats(); st.Groups != 0 || st.DrawCalls != plain.DrawCalls || r.begun[id] == r.frame {
+		t.Errorf("off: %+v, want the draw calls of %+v", st, plain)
+	}
+	if n := testing.AllocsPerRun(20, func() { g.Set(id, off); g.Set(id, opts) }); n != 0 {
+		t.Errorf("%v allocs, want 0", n)
+	}
+}

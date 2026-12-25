@@ -239,9 +239,10 @@ func TestValidateErrors(t *testing.T) {
 		{"tile not a number", `"tiles": [5, 5, 5, 5]`, `"tiles": [5, "a", 5, 5]`, []string{
 			`rooms[start].layers[walls].tiles[1]: not a tile id: "a"`}},
 		{"room effects", `"layers": { "sky": { "image": "bg/loft.png" } },`,
-			`"effects": { "foreground": { "clear": "dark" }, "actors": { "params": [1, 0, 0, 0] }, "lights": {} },`, []string{
+			`"effects": { "foreground": { "clear": "dark" }, "actors": { "blend": "dark" }, "ground": { "off": true, "params": [1, 0, 0, 0] }, "lights": {} },`, []string{
 				`rooms[loft].effects[foreground].clear: color "dark"`,
-				`rooms[loft].effects[actors]: layer "actors" has no effect`,
+				`rooms[loft].effects[actors].blend: unknown blend "dark"`,
+				`rooms[loft].effects[ground]: off with other fields`,
 				`rooms[loft].effects[lights]: unknown layer "lights"`}},
 		{"room size", `"size": { "x": 320, "y": 360 }`, `"size": { "x": 0, "y": 360 }`, []string{"rooms[loft].size: must be positive"}},
 		{"several at once", `"tiles": [5, 5, 5, 5]`, `"tiles": [5, -1, 5]`, []string{

@@ -65,8 +65,11 @@ func TestSetRoomEffect(t *testing.T) {
 	wantErr(t, err, "nope")
 	_, err = SetRoomEffect(doc, "a", "nope", set)
 	wantErr(t, err, `no layer "nope"`)
-	_, err = SetRoomEffect(doc, "a", "back", set)
-	wantErr(t, err, `layer "back" has no effect`)
+	if _, err = SetRoomEffect(doc, "a", "back", set); err != nil {
+		t.Errorf("a layer without an effect in the world: %v", err)
+	}
+	_, err = SetRoomEffect(doc, "a", "front", &worldfile.RoomEffect{Off: true, Clear: "#000000"})
+	wantErr(t, err, "off with other fields")
 	_, err = SetRoomEffect(doc, "a", "front", &worldfile.RoomEffect{Clear: "dark"})
 	wantErr(t, err, `color "dark"`)
 }
@@ -80,7 +83,7 @@ func TestRoomEffectKeepsLayerEffect(t *testing.T) {
 	}
 	front := worldfile.Layer{ID: "front", Kind: worldfile.KindObjects}
 	_, err = SetLayer(doc, front)
-	wantErr(t, err, "its effect (a, c)")
+	wantErr(t, err, "effect of their own on it (a, c)")
 
 	if doc, err = ClearRoomEffects(doc, "front"); err != nil {
 		t.Fatal(err)
@@ -92,5 +95,38 @@ func TestRoomEffectKeepsLayerEffect(t *testing.T) {
 		t.Error(err)
 	}
 	_, err = ClearRoomEffects(doc, "nope")
+	wantErr(t, err, `no layer "nope"`)
+}
+
+// TestRemoveLayerEffect: the rooms' own effects go with the world's, or stay
+// and look the same.
+func TestRemoveLayerEffect(t *testing.T) {
+	doc := []byte(strings.Replace(effectsWorld(t), `"effect": {"clear": "#ffffff"}`,
+		`"effect": {"shader": "fog.kage", "params": [1, 0, 0, 0], "blend": "multiply", "clear": "#ffffff", "sampleBelow": true}`, 1))
+	doc, err := SetRoomEffect(doc, "c", "front", &worldfile.RoomEffect{Off: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	front, _ := mustWorld(t, doc).Layer("front")
+	before, _ := roomEffects(t, doc, "a")["front"].Over(front.Effect)
+
+	for _, keep := range []bool{false, true} {
+		got, err := RemoveLayerEffect(doc, "front", keep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l, _ := mustWorld(t, got).Layer("front"); l.Effect != nil {
+			t.Errorf("keep %v: the effect is still there", keep)
+		}
+		if after, ok := roomEffects(t, got, "a")["front"].Over(nil); ok != keep || keep && after != before {
+			t.Errorf("keep %v: room a shows %+v, %v, had %+v", keep, after, ok, before)
+		}
+		if fx := roomEffects(t, got, "c"); len(fx) != 0 {
+			t.Errorf("keep %v: room c still turns it off: %+v", keep, fx)
+		}
+	}
+	_, err = RemoveLayerEffect(doc, "back", true)
+	wantErr(t, err, `layer "back" has no effect`)
+	_, err = RemoveLayerEffect(doc, "nope", true)
 	wantErr(t, err, `no layer "nope"`)
 }

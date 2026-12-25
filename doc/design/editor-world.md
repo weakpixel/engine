@@ -113,7 +113,7 @@ The block is read from the last applied text (the room's block merged over the w
 It has no text label: the mode is visible only through the cross, and the settings are the host's to show.
 
 Play applies the open room's camera settings explicitly (`Engine.ApplyRoomCamera`), because the overview loads every room and the engine's own rule, the last room that spawned, would pick another one.
-Every other room spawns with `KeepEffects`, so only the open room shows its own effect values, the overview shows the world's, and an edit that spawns the open room again never hands over to a neighbor.
+Every other room spawns with `KeepEffects`, so only the open room shows its own effects, the overview shows the world's, and an edit that spawns the open room again never hands over to a neighbor.
 Stop applies the open room's values again (`Engine.ApplyRoomEffects`).
 Stop gives the editor camera back (position and zoom), which also undoes what a zoom policy wrote during Play.
 Editing is a direct text edit by the host (`worldedit.SetWorldCamera`, `SetRoomCamera`), with no protocol message.

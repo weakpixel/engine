@@ -162,3 +162,61 @@ func TestLayerEffectMethods(t *testing.T) {
 		})
 	}
 }
+
+// stormWorld gives the room loft, and only it, an effect on the layer back.
+var stormWorld = strings.Replace(effectWorld, `"effects":{"fx":{"clear":"#0000ff"}}`,
+	`"effects":{"fx":{"off":true},"back":{"params":[1,0,0,0],"clear":"#0000ff"}}`, 1)
+
+// TestRoomLayerValues: game code changes the effect of the active room, the
+// change stays while other rooms load beside it, and it ends with the room.
+func TestRoomLayerValues(t *testing.T) {
+	e := newRoomEngine(t, roomFiles(t, stormWorld), nil)
+	mustPanic(t, `game: SetRoomLayerParam: unknown layer "back"`, func() { e.SetRoomLayerParam("back", 0, 1) })
+	if e.RoomLayerEffect("back") {
+		t.Error("an effect without a world")
+	}
+	start := loadRoom(t, e, "start")
+	mustPanic(t, `game: SetRoomLayerParam: layer "back" has no effect in the active room`, func() { e.SetRoomLayerParam("back", 0, 1) })
+	e.SetRoomLayerClear("fx", gfx.RGBA(0, 255, 0, 255))
+	if got := fxClear(t, e); got != (color.RGBA{G: 255, A: 255}) || e.WorldLayerClear("fx") != gfx.RGBA(255, 0, 0, 255) {
+		t.Errorf("fx shows %v, the world's is %v", got, e.WorldLayerClear("fx"))
+	}
+
+	loft := loadRoom(t, e, "loft")
+	if e.RoomLayerEffect("fx") || !e.RoomLayerEffect("back") || e.RoomLayerParam("back", 0) != 1 {
+		t.Fatal("loft does not show its own effects")
+	}
+	mustPanic(t, "game: RoomLayerParam: param 4 is not in 0..3", func() { e.RoomLayerParam("back", 4) })
+	mustPanic(t, `game: SetWorldLayerParam: layer "back" has no effect`, func() { e.SetWorldLayerParam("back", 0, 1) })
+	e.SetRoomLayerParam("back", 0, 5)
+	e.UnloadRoom(start)
+	if _, err := e.LoadRoom("w.world.json", "start", tilemap.SpawnOptions{KeepEffects: true}); err != nil {
+		t.Fatal(err)
+	}
+	update(t, e, 5)
+	if got := e.RoomLayerParam("back", 0); got != 5 {
+		t.Errorf("param %v after a room loaded beside, want 5", got)
+	}
+
+	// A reload that leaves the room's entry alone keeps the change.
+	e.SetWorldData("w.world.json", []byte(strings.Replace(stormWorld, `"#ff0000"`, `"#ffffff"`, 1)))
+	update(t, e, 5)
+	if got := e.RoomLayerParam("back", 0); got != 5 {
+		t.Errorf("param %v after a reload of something else, want 5", got)
+	}
+	e.SetWorldData("w.world.json", []byte(strings.Replace(stormWorld, `[1,0,0,0]`, `[2,0,0,0]`, 1)))
+	update(t, e, 5)
+	if got := e.RoomLayerParam("back", 0); got != 2 {
+		t.Errorf("param %v after a reload of the entry, want 2", got)
+	}
+
+	e.SetRoomLayerParam("back", 0, 5)
+	e.ApplyRoomEffects(loft)
+	if got := e.RoomLayerParam("back", 0); got != 2 {
+		t.Errorf("param %v after entering again, want 2", got)
+	}
+	e.UnloadRoom(loft)
+	if e.RoomLayerEffect("back") || !e.RoomLayerEffect("fx") {
+		t.Error("the loft's effects show without it")
+	}
+}

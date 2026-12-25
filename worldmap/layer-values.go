@@ -8,22 +8,38 @@ import (
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
-// effectValues are the two options of a layer's effect that a room can
-// override and game code changes one by one.
-type effectValues struct {
-	clear  gfx.Color
-	params [4]float32
+// look is what a layer's effect looks like: the options of its group but the
+// range. The zero look is an effect that changes nothing.
+type look struct {
+	// off is a layer without an effect; the rest is zero then.
+	off         bool
+	shader      gfx.ShaderHandle
+	params      [4]float32
+	blend       render.Blend
+	clear       gfx.Color
+	sampleBelow bool
 }
 
-// effectOverride is what a room sets of them.
-type effectOverride struct {
-	effectValues
-	hasClear, hasParams bool
+// lookOf returns the look of a checked effect, whose shader is loaded as
+// shader; nil is no effect.
+func lookOf(fx *worldfile.Effect, shader gfx.ShaderHandle) look {
+	if fx == nil {
+		return look{off: true}
+	}
+	return look{shader: shader, params: fx.Params, blend: blendOf(fx.Blend), clear: colorOf(fx.Clear), sampleBelow: fx.SampleBelow}
 }
 
-// valuesOf returns the values a checked effect of a file starts with.
-func valuesOf(fx *worldfile.Effect) effectValues {
-	return effectValues{clear: colorOf(fx.Clear), params: fx.Params}
+// options returns the group options of l over the render layers from..to.
+func (l look) options(from, to int16) render.GroupOptions {
+	return render.GroupOptions{
+		From: from, To: to,
+		Off:         l.off,
+		Shader:      l.shader,
+		Params:      l.params,
+		Blend:       l.blend,
+		Clear:       render.ClearColor(l.clear),
+		SampleBelow: l.sampleBelow,
+	}
 }
 
 // colorOf converts a checked color of a file.
@@ -32,59 +48,161 @@ func colorOf(code string) gfx.Color {
 	return gfx.RGBA(c.R, c.G, c.B, c.A)
 }
 
-// overrideOf converts a room's checked entry.
-func overrideOf(r worldfile.RoomEffect) effectOverride {
-	var o effectOverride
-	if r.Clear != "" {
-		o.clear, o.hasClear = colorOf(r.Clear), true
+// override is what a room sets of a look: the fields of over that has names.
+type override struct {
+	over look
+	has  struct{ shader, params, blend, clear, sampleBelow bool }
+}
+
+// overrideOf converts a room's checked entry. A shader that did not load is
+// none.
+func overrideOf(r worldfile.RoomEffect, shaders map[string]gfx.ShaderHandle) override {
+	var o override
+	o.over.off = r.Off
+	if r.Shader != nil {
+		o.over.shader, o.has.shader = shaders[*r.Shader], true
 	}
 	if r.Params != nil {
-		o.params, o.hasParams = *r.Params, true
+		o.over.params, o.has.params = *r.Params, true
+	}
+	if r.Blend != "" {
+		o.over.blend, o.has.blend = blendOf(r.Blend), true
+	}
+	if r.Clear != "" {
+		o.over.clear, o.has.clear = colorOf(r.Clear), true
+	}
+	if r.SampleBelow != nil {
+		o.over.sampleBelow, o.has.sampleBelow = *r.SampleBelow, true
 	}
 	return o
 }
 
-// values returns what shows: the room's where it sets something, else the
-// world's.
-func (fx *effectGroup) values() effectValues {
-	v := fx.world
-	if fx.room.hasClear {
-		v.clear = fx.room.clear
+// apply returns l under o.
+func (o *override) apply(l look) look {
+	switch {
+	case o.over.off:
+		return look{off: true}
+	case *o == override{}:
+		return l
 	}
-	if fx.room.hasParams {
-		v.params = fx.room.params
+	l.off = false
+	if o.has.shader {
+		// The params below are for another shader.
+		l.shader, l.params = o.over.shader, [4]float32{}
 	}
-	return v
+	if o.has.params {
+		l.params = o.over.params
+	}
+	if o.has.blend {
+		l.blend = o.over.blend
+	}
+	if o.has.clear {
+		l.clear = o.over.clear
+	}
+	if o.has.sampleBelow {
+		l.sampleBelow = o.over.sampleBelow
+	}
+	return l
 }
 
-// show writes the values that changed since the last show into the group. A
-// value that did not change is left alone, so what a game set through
+// effectGroup is the layer group of one layer's effect. What it shows is
+// world, under what the active room sets (room), under what the game changed
+// in that room (code).
+type effectGroup struct {
+	layer    int
+	from, to int16
+	id       render.GroupID
+	// file is the world's effect in the file, off without one; world is what
+	// the game made of it.
+	file, world look
+	room, code  override
+	// shown is what the group last got.
+	shown look
+}
+
+// newEffectGroup returns the effect fx of layer i, nil for none in the
+// world, over the render layers from..to, before its group is added.
+func newEffectGroup(i int, fx *worldfile.Effect, from, to int16, shader gfx.ShaderHandle) effectGroup {
+	l := lookOf(fx, shader)
+	return effectGroup{layer: i, from: from, to: to, file: l, world: l, shown: l}
+}
+
+func (fx *effectGroup) options(l look) render.GroupOptions { return l.options(fx.from, fx.to) }
+
+// look returns what the layer shows now.
+func (fx *effectGroup) look() look {
+	l := fx.room.apply(fx.world)
+	if l.off {
+		return l
+	}
+	return fx.code.apply(l)
+}
+
+// show writes what changed since the last show into the group. An option
+// that did not change is left alone, so what a game set through
 // render.GroupConfig.Set lasts until a room or a setter replaces it.
 func (in *Installed) show(fx *effectGroup) {
-	v := fx.values()
-	in.write(fx, v, v.clear != fx.shown.clear, v.params != fx.shown.params)
-}
-
-// write puts the clear color and the params of v into the group, each if
-// asked to.
-func (in *Installed) write(fx *effectGroup, v effectValues, clear, params bool) {
-	if !clear && !params {
+	l := fx.look()
+	if l == fx.shown {
 		return
 	}
-	o := in.groups.Options(fx.id)
-	if clear {
-		o.Clear = render.ClearColor(v.clear)
+	o, to, was := in.groups.Options(fx.id), fx.options(l), fx.shown
+	o.Off = l.off
+	if l.shader != was.shader {
+		o.Shader = to.Shader
 	}
-	if params {
-		o.Params = v.params
+	if l.params != was.params {
+		o.Params = to.Params
+	}
+	if l.blend != was.blend {
+		o.Blend = to.Blend
+	}
+	if l.clear != was.clear {
+		o.Clear = to.Clear
+	}
+	if l.sampleBelow != was.sampleBelow {
+		o.SampleBelow = to.SampleBelow
 	}
 	in.groups.Set(fx.id, o)
-	fx.shown = v
+	fx.shown = l
 }
 
-// effect returns the installed effect of the layer id, nil for an unknown
-// id and a layer without an effect.
+// showParams is show, and writes the params also when they did not change:
+// a setter goes over what a game set through render.GroupConfig.Set.
+func (in *Installed) showParams(fx *effectGroup) {
+	in.show(fx)
+	o := in.groups.Options(fx.id)
+	o.Params = fx.shown.params
+	in.groups.Set(fx.id, o)
+}
+
+// showClear is showParams for the clear color.
+func (in *Installed) showClear(fx *effectGroup) {
+	in.show(fx)
+	o := in.groups.Options(fx.id)
+	o.Clear = render.ClearColor(fx.shown.clear)
+	in.groups.Set(fx.id, o)
+}
+
+// effect returns the world's effect of the layer id, nil for an unknown id
+// and a layer that has none in the world.
 func (in *Installed) effect(id string) *effectGroup {
+	if fx := in.anyEffect(id); fx != nil && !fx.file.off {
+		return fx
+	}
+	return nil
+}
+
+// roomEffect returns the effect that the layer id shows now, nil for an
+// unknown id and a layer that shows none.
+func (in *Installed) roomEffect(id string) *effectGroup {
+	if fx := in.anyEffect(id); fx != nil && !fx.shown.off {
+		return fx
+	}
+	return nil
+}
+
+func (in *Installed) anyEffect(id string) *effectGroup {
 	i, ok := in.table.Index(id)
 	if !ok {
 		return nil
@@ -102,15 +220,22 @@ func (in *Installed) effectAt(i int) *effectGroup {
 	return nil
 }
 
-// SetRoom shows the effect values of the active room: effects is its
-// [worldfile.Room.Effects], checked, and nil when no room overrides
-// anything. They go over the world's values, field by field, and
-// [Installed.SetParam] and [Installed.SetClear] do not change them. It
-// allocates nothing.
-func (in *Installed) SetRoom(effects map[string]worldfile.RoomEffect) {
+// SetRoom shows the effects of the active room: effects is its
+// [worldfile.Room.Effects], checked, and nil when no room has any. They go
+// over the world's, field by field, and [Installed.SetParam] and
+// [Installed.SetClear] do not change them.
+//
+// entered says that the room became the active one: what the game changed in
+// the room before ([Installed.SetRoomParam]) is gone. Without it a layer
+// keeps that while the room's entry for it is the same, as when the room is
+// only shown again. It allocates nothing.
+func (in *Installed) SetRoom(effects map[string]worldfile.RoomEffect, entered bool) {
 	for k := range in.effects {
 		fx := &in.effects[k]
-		fx.room = overrideOf(effects[in.table.ids[fx.layer]])
+		room := overrideOf(effects[in.table.ids[fx.layer]], in.shaders)
+		if entered || room != fx.room {
+			fx.room, fx.code = room, override{}
+		}
 		in.show(fx)
 	}
 }
@@ -118,19 +243,19 @@ func (in *Installed) SetRoom(effects map[string]worldfile.RoomEffect) {
 // SetParam sets number i (0 to 3) of the world's Params of the layer id's
 // effect. A room that overrides them ([Installed.SetRoom]) keeps showing its
 // own. It reports false, and changes nothing, for an unknown id and a layer
-// without an effect.
+// without an effect in the world.
 func (in *Installed) SetParam(id string, i int, v float32) bool {
 	fx := in.effect(id)
 	if fx == nil {
 		return false
 	}
 	fx.world.params[i] = v
-	in.write(fx, fx.values(), false, true)
+	in.showParams(fx)
 	return true
 }
 
 // Param returns the number that [Installed.SetParam] sets; false for an
-// unknown id and a layer without an effect.
+// unknown id and a layer without an effect in the world.
 func (in *Installed) Param(id string, i int) (float32, bool) {
 	fx := in.effect(id)
 	if fx == nil {
@@ -147,12 +272,12 @@ func (in *Installed) SetClear(id string, c gfx.Color) bool {
 		return false
 	}
 	fx.world.clear = c
-	in.write(fx, fx.values(), true, false)
+	in.showClear(fx)
 	return true
 }
 
 // Clear returns the color that [Installed.SetClear] sets; false for an
-// unknown id and a layer without an effect.
+// unknown id and a layer without an effect in the world.
 func (in *Installed) Clear(id string) (gfx.Color, bool) {
 	fx := in.effect(id)
 	if fx == nil {
@@ -161,15 +286,64 @@ func (in *Installed) Clear(id string) (gfx.Color, bool) {
 	return fx.world.clear, true
 }
 
+// SetRoomParam sets number i (0 to 3) of the Params that the layer id shows
+// in the active room, whether its effect is the room's or the world's. The
+// world's value stays, and the change is gone when another room becomes the
+// active one ([Installed.SetRoom]). It reports false, and changes nothing,
+// for an unknown id and a layer that shows no effect. It allocates nothing.
+func (in *Installed) SetRoomParam(id string, i int, v float32) bool {
+	fx := in.roomEffect(id)
+	if fx == nil {
+		return false
+	}
+	params := fx.look().params
+	params[i] = v
+	fx.code.over.params, fx.code.has.params = params, true
+	in.showParams(fx)
+	return true
+}
+
+// RoomParam returns the number [Installed.SetRoomParam] sets: what the layer
+// id shows. It reports false as that does.
+func (in *Installed) RoomParam(id string, i int) (float32, bool) {
+	fx := in.roomEffect(id)
+	if fx == nil {
+		return 0, false
+	}
+	return fx.look().params[i], true
+}
+
+// SetRoomClear is [Installed.SetRoomParam] for the color the layer starts
+// from in every frame.
+func (in *Installed) SetRoomClear(id string, c gfx.Color) bool {
+	fx := in.roomEffect(id)
+	if fx == nil {
+		return false
+	}
+	fx.code.over.clear, fx.code.has.clear = c, true
+	in.showClear(fx)
+	return true
+}
+
+// RoomClear returns the color [Installed.SetRoomClear] sets: what the layer
+// id shows. It reports false as that does.
+func (in *Installed) RoomClear(id string) (gfx.Color, bool) {
+	fx := in.roomEffect(id)
+	if fx == nil {
+		return 0, false
+	}
+	return fx.look().clear, true
+}
+
 // Reset takes back what the game changed: every layer's visibility and
-// every effect's options are the file's again, under the active room's
-// values. After Uninstall it does nothing.
+// every effect are the file's again, the active room's own effects included.
+// After Uninstall it does nothing.
 func (in *Installed) Reset() {
 	for i := range in.bands {
 		in.resetVisible(i)
 	}
 	for k := range in.effects {
-		in.start(&in.effects[k])
+		in.resetEffect(&in.effects[k])
 	}
 }
 
@@ -184,7 +358,7 @@ func (in *Installed) ResetLayer(id string) bool {
 		in.resetVisible(i)
 	}
 	if fx := in.effectAt(i); fx != nil {
-		in.start(fx)
+		in.resetEffect(fx)
 	}
 	return true
 }
@@ -193,10 +367,15 @@ func (in *Installed) resetVisible(i int) {
 	setHidden(in.layers, in.table.band(i), slices.Contains(in.hidden, i))
 }
 
-// start gives the group the file's options, and the active room's values
-// over them.
+func (in *Installed) resetEffect(fx *effectGroup) {
+	fx.code = override{}
+	in.start(fx)
+}
+
+// start gives the group every option anew: the world's of the file, under
+// the active room's.
 func (in *Installed) start(fx *effectGroup) {
-	in.groups.Set(fx.id, fx.start)
-	fx.world, fx.shown = fx.file, fx.file
-	in.show(fx)
+	fx.world = fx.file
+	fx.shown = fx.look()
+	in.groups.Set(fx.id, fx.options(fx.shown))
 }

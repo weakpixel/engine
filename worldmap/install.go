@@ -21,8 +21,10 @@ type Installed struct {
 	groups *render.GroupConfig
 	// ySorted are the layers with Y-sort in the file, by index.
 	ySorted []int
-	// effects are the groups in added.
+	// effects are the layers with an effect in the world or in a room.
 	effects []effectGroup
+	// shaders are the shaders of the rooms' effects ([World.RoomShaders]).
+	shaders map[string]gfx.ShaderHandle
 	// bands is the number of the world's layers, whose bands Uninstall
 	// shows again.
 	bands int
@@ -30,28 +32,11 @@ type Installed struct {
 	hidden []int
 }
 
-// effectGroup is the layer group of one layer's effect.
-type effectGroup struct {
-	layer int
-	id    render.GroupID
-	// start are the options of the file, for [Installed.Reset].
-	start render.GroupOptions
-	// file are the values of start, world what the game made of them, room
-	// what the active room sets over them and shown what the group last got.
-	file, world, shown effectValues
-	room               effectOverride
-}
-
-// newEffectGroup returns the effect fx of layer i, over the render layers
-// from..to, before its group is added.
-func newEffectGroup(i int, fx *worldfile.Effect, from, to int16, shader gfx.ShaderHandle) effectGroup {
-	v := valuesOf(fx)
-	return effectGroup{layer: i, start: effectOptions(fx, from, to, shader), file: v, world: v, shown: v}
-}
-
 // Install sets Y-sort on every render layer of the bands of w's ySort
 // layers, hides the bands of layers with "visible": false (owner
-// [render.HideGame]) and adds a layer group over each band with an effect. layers and
+// [render.HideGame]) and adds a layer group over each band with an effect in the
+// world or in one of its rooms. The group of a layer that only rooms give an
+// effect is off until [Installed.SetRoom] shows such a room. layers and
 // groups may be nil (nothing of that kind is installed). [Installed.Update]
 // takes a new version of w.
 //
@@ -108,15 +93,15 @@ func (in *Installed) apply(w *World) error {
 		old := in.effectAt(fx.layer)
 		switch {
 		case old == nil:
-			fx.id = in.groups.Add(fx.start)
-		case old.start != fx.start:
-			fx.id, fx.room = old.id, old.room
+			fx.id = in.groups.Add(fx.options(fx.file))
+		case old.file != fx.file:
+			fx.id, fx.room, fx.code = old.id, old.room, old.code
 			in.start(fx)
 		default:
 			*fx = *old
 		}
 	}
-	in.effects = effects
+	in.effects, in.shaders = effects, w.RoomShaders
 	if in.layers == nil {
 		return nil
 	}
@@ -148,7 +133,7 @@ func (in *Installed) effectsOf(w *World) ([]effectGroup, error) {
 	var effects []effectGroup
 	var errs []error
 	for i, l := range w.File.Layers {
-		if l.Effect == nil {
+		if l.Effect == nil && !roomEffect(w.File, l.ID) {
 			continue
 		}
 		from, to := bandOf(in.table, i)
@@ -159,6 +144,15 @@ func (in *Installed) effectsOf(w *World) ([]effectGroup, error) {
 		effects = append(effects, newEffectGroup(i, l.Effect, from, to, w.Effects[i]))
 	}
 	return effects, errors.Join(errs...)
+}
+
+// roomEffect reports whether a room gives the layer id, which has no effect
+// in the world, one of its own.
+func roomEffect(f *worldfile.File, id string) bool {
+	return slices.ContainsFunc(f.Rooms, func(r worldfile.RoomRef) bool {
+		_, ok := r.Effects[id].Over(nil)
+		return ok
+	})
 }
 
 // SetVisible shows or hides the band of the layer id for the game (owner
@@ -186,8 +180,8 @@ func (in *Installed) Visible(id string) bool {
 }
 
 // Group returns the layer group of the layer id's effect. It reports false
-// for an unknown id, a layer without an effect and when Install was given no
-// group configuration. The group is valid until Uninstall.
+// for an unknown id, a layer without an effect in the world and when Install
+// was given no group configuration. The group is valid until Uninstall.
 func (in *Installed) Group(id string) (render.GroupID, bool) {
 	fx := in.effect(id)
 	if fx == nil {
@@ -226,19 +220,6 @@ func setHidden(c *render.LayerConfig, band int16, on bool) {
 func setYSort(c *render.LayerConfig, band int16, on bool) {
 	for s := range Stride {
 		c.Set(band+int16(s), render.LayerOptions{YSort: on})
-	}
-}
-
-// effectOptions turns a band effect into group options. The effect was
-// checked by worldfile, so its blend name and color parse.
-func effectOptions(fx *worldfile.Effect, from, to int16, shader gfx.ShaderHandle) render.GroupOptions {
-	return render.GroupOptions{
-		From: from, To: to,
-		Shader:      shader,
-		Params:      fx.Params,
-		Blend:       blendOf(fx.Blend),
-		Clear:       render.ClearColor(colorOf(fx.Clear)),
-		SampleBelow: fx.SampleBelow,
 	}
 }
 

@@ -67,3 +67,36 @@ func TestWorldRoomEffects(t *testing.T) {
 
 	want(worldFixture(t, "w.world.json", with("#100000")), "overview", 0xff)
 }
+
+// TestWorldRoomOnlyEffect: an effect that only the open room has comes and
+// goes with an edit, and Stop takes back what a script changed.
+func TestWorldRoomOnlyEffect(t *testing.T) {
+	text := worldText(startAt, "[0]")
+	own := strings.Replace(text, `{"id":"start",`, `{"id":"start","effects":{"actors":{"params":[1,0,0,0]}},`, 1)
+	f := worldFixture(t, "w.world.json#start", text)
+	set := func(text string) {
+		f.apply(text)
+		f.settleRooms()
+		f.update()
+	}
+	if f.e.RoomLayerEffect("actors") {
+		t.Fatal("an effect before the edit")
+	}
+	set(own)
+	if !f.e.RoomLayerEffect("actors") || f.e.RoomLayerParam("actors", 0) != 1 {
+		t.Fatal("the open room does not show its effect")
+	}
+	f.s.Play()
+	f.update()
+	f.e.SetRoomLayerParam("actors", 0, 9)
+	f.s.Stop()
+	f.settleRooms()
+	f.update()
+	if got := f.e.RoomLayerParam("actors", 0); got != 1 {
+		t.Errorf("param %v after Stop, want 1", got)
+	}
+	set(text)
+	if f.e.RoomLayerEffect("actors") {
+		t.Error("the effect stays after it was removed")
+	}
+}

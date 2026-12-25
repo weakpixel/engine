@@ -346,7 +346,7 @@ In a [world](engine/worlds.md) (`*.world.json`) every object edit tool also need
 | `set_object_layer` | Move an object of a world room to another of the world's `objects` layers (`path`, `room`, `id` or `index` of an object that has an id, `layer`): writes the record's `layer` only |
 | `add_world_layer`, `duplicate_world_layer`, `delete_world_layer`, `rename_world_layer`, `move_world_layer`, `set_world_layer` | Edit a world's layers (`path`, `id`; see below) |
 | `rename_room`, `delete_room`, `duplicate_room`, `set_room_name`, `set_default_room`, `set_borders` | Manage a world's rooms (`path`, `room`; see below) |
-| `set_room_effect` | Set a world room's own values of a layer's effect (`path`, `room`, `layer`, `effect`; see below) |
+| `set_room_effect` | Set a world room's own effect of a layer (`path`, `room`, `layer`, `effect`; see below) |
 | `set_room_image`, `clear_room_layer` | Set a world room's picture of an image layer, or clear its tiles or picture of a layer (`path`, `room`, `layer`; see below) |
 | `add_tileset`, `remove_tileset`, `rename_tileset`, `set_world_editor` | Edit a world's tilesets and its `editor` block (see below) |
 | `set_world_property` | Set, rename or remove a [custom property](engine/worlds.md#custom-properties) of a world, a room or a layer (see below) |
@@ -363,7 +363,7 @@ The world layer tools change the world as a whole (no `room`) through [`worldmap
 | `delete_world_layer` | `id`. Deletes the layer's content in every room (cells, a picture, or its objects with the objects attached to them through `Parent`) and the layer's `editor` entries. The answer's `removed` lists, per room, the object ids that went whether the room had `content` of the layer, and whether it had its own `effect` values |
 | `rename_world_layer` | `id`, `newId`. Rewrites every reference to the layer |
 | `move_world_layer` | `id`, `index` |
-| `duplicate_world_layer` | `id`, `newId`, optional `content`. Puts a copy without a display name directly in front of the layer; `content` also copies the rooms' cells or picture and own effect values. Objects are never copied |
+| `duplicate_world_layer` | `id`, `newId`, optional `content`. Puts a copy without a display name directly in front of the layer; `content` also copies the rooms' cells or picture and own effects. Objects are never copied |
 | `set_world_layer` | `id`, and any of `name`, `ySort`, `effect` and `fields` (`null` removes a member); what is left out keeps its value, and an empty name, false `ySort` or `null` effect removes the field. `id` and `kind` are refused in `fields`: a kind never changes. A tileset that a room's cells use cannot leave a tile layer's `tilesets`, and an `effect` that rooms have their own values for cannot be removed |
 
 The room, room content, tileset and editor tools work the same way:
@@ -377,7 +377,7 @@ The room, room content, tileset and editor tools work the same way:
 | `set_default_room` | `room` |
 | `set_borders` | `borders` (`open`, `slide` or `closed`; empty removes it), and optional `room`; without it the world's default ([open borders](engine/rooms.md#open-borders)) |
 | `set_room_image` | `room`, `layer` (an image layer), `image` (a png asset key; empty removes the room's picture, so the layer's own shows) |
-| `set_room_effect` | `room`, `layer` (one with an `effect`), `effect`: `clear`, `params` or both ([a room's own values](engine/worlds.md#a-rooms-own-effect-values)). Replaces the room's whole entry; `null` removes it |
+| `set_room_effect` | `room`, `layer`, `effect`: any of `shader`, `params`, `blend`, `clear` and `sampleBelow`, or `off` alone ([a room's own effects](engine/worlds.md#a-rooms-own-effects)). Replaces the room's whole entry for the layer; `null` removes it |
 | `clear_room_layer` | `room`, `layer`. Removes the room's cells or picture of a tile or image layer |
 | `add_tileset` | `id`, `source` (a `.tsj` or `.tsx` asset key) |
 | `remove_tileset` | `id`. Refused while a tile layer lists it; the error names each layer |

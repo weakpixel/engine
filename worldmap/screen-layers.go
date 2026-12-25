@@ -77,7 +77,7 @@ func InstallScreenLayers(layers []ScreenLayer, cfg *render.LayerConfig, groups *
 		}
 		from, to := bandOf(table, i)
 		fx := newEffectGroup(i, l.Effect, from, to, shader)
-		fx.id = groups.Add(fx.start)
+		fx.id = groups.Add(fx.options(fx.file))
 		in.effects = append(in.effects, fx)
 	}
 	return in
@@ -86,7 +86,7 @@ func InstallScreenLayers(layers []ScreenLayer, cfg *render.LayerConfig, groups *
 // EffectGroup returns the group options that draw the render layers from..to
 // with fx, a checked effect, whose shader is loaded as shader.
 func EffectGroup(fx *worldfile.Effect, from, to int16, shader gfx.ShaderHandle) render.GroupOptions {
-	return effectOptions(fx, from, to, shader)
+	return lookOf(fx, shader).options(from, to)
 }
 
 // PlaceInBand moves the drawn components (Sprite, NineSlice, Label,
