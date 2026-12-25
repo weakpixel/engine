@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.3](https://github.com/weakpixel/engine/compare/v0.1.2...v0.1.3) (2026-12-25)
+
+
+### Features
+
+* named screen layers above every world ([#127](https://github.com/weakpixel/engine/issues/127)) ([36abb51](https://github.com/weakpixel/engine/commit/36abb515717ee43e1f78eda95950bc9dcda1cb8e))
+* **room:** change a layer's effect while the game runs ([#125](https://github.com/weakpixel/engine/issues/125)) ([451a973](https://github.com/weakpixel/engine/commit/451a9735d46e7b5aa71cd18237ea1c645f77cf1d))
+
+
+### Bug Fixes
+
+* **room:** a transition's new room takes the camera at the swap ([7d0de90](https://github.com/weakpixel/engine/commit/7d0de9092dfca12bf0d59ccbdd46c00783882570))
+
 ## [0.1.2](https://github.com/weakpixel/engine/compare/v0.1.1...v0.1.2) (2026-12-25)
 
 
