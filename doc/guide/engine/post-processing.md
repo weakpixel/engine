@@ -34,6 +34,8 @@ Layers outside every group draw straight to the screen, as before. Layers above 
 | `render: group layers overlap` | `Add` or `Set` with a range that shares a layer with another group |
 | `render: unknown group` | `Set`, `Options` or `Remove` with an id `Add` did not return, or that was removed |
 
+The groups of a world's layer effects belong to the world: change them through [`Engine.WorldLayerGroup`](worlds.md#layers) or `room.SetLayerParam`. `Clear` is premultiplied; `render.ClearColor` converts a `gfx.Color`.
+
 ### Group shaders
 
 A group shader is a Kage shader like a sprite shader, but it runs once per **screen** pixel:

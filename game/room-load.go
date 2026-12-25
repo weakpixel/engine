@@ -12,6 +12,7 @@ import (
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/prefab"
+	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap"
 	"github.com/weakpixel/engine/worldmap/worldfile"
@@ -490,6 +491,37 @@ func (e *Engine) WorldLayers() worldmap.LayerTable {
 func (e *Engine) SetWorldLayerVisible(id string, on bool) {
 	if e.installed == nil || !e.installed.in.SetVisible(id, on) {
 		panic(fmt.Sprintf("game: SetWorldLayerVisible: unknown layer %q", id))
+	}
+}
+
+// WorldLayerGroup returns the layer group of the effect of the installed
+// world's layer id, to change it while the game runs:
+//
+//	if g, ok := e.WorldLayerGroup("water"); ok {
+//		o := e.Groups().Options(g)
+//		o.Params[0] = waveHeight
+//		e.Groups().Set(g, o) // 0 allocs
+//	}
+//
+// It reports false when no world is installed, or the world has no layer id
+// or no effect on it. A change lasts as [Engine.SetWorldLayerVisible]'s does,
+// and so does the group: look it up again after a room was loaded, do not
+// keep it. Leave From, To and the group itself alone: they belong to the
+// world.
+func (e *Engine) WorldLayerGroup(id string) (render.GroupID, bool) {
+	if e.installed == nil {
+		return 0, false
+	}
+	return e.installed.in.Group(id)
+}
+
+// ResetWorldLayers takes back what the game changed on the installed
+// world's layers ([Engine.SetWorldLayerVisible], [Engine.WorldLayerGroup]):
+// they draw as the world file says. The level editor calls it when Play
+// stops. Without an installed world it does nothing.
+func (e *Engine) ResetWorldLayers() {
+	if e.installed != nil {
+		e.installed.in.Reset()
 	}
 }
 

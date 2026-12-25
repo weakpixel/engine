@@ -253,6 +253,56 @@ func TestWorldLayerVisible(t *testing.T) {
 	}
 }
 
+// TestWorldLayerGroup: game code changes a layer's effect; the next room of
+// the world keeps it, ResetWorldLayers and a new load of the world start
+// from the file.
+func TestWorldLayerGroup(t *testing.T) {
+	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
+	e.ResetWorldLayers() // no world: nothing
+	if _, ok := e.WorldLayerGroup("fx"); ok {
+		t.Fatal("a group without a world")
+	}
+	start := mustLoadRoom(t, e, "w.world.json", "start")
+	if _, ok := e.WorldLayerGroup("actors"); ok {
+		t.Fatal("a group for a layer without an effect")
+	}
+	param := func() float32 {
+		t.Helper()
+		g, ok := e.WorldLayerGroup("fx")
+		if !ok {
+			t.Fatal("no group for fx")
+		}
+		return e.Groups().Options(g).Params[0]
+	}
+	set := func() {
+		g, _ := e.WorldLayerGroup("fx")
+		o := e.Groups().Options(g)
+		o.Params[0] = 3
+		e.Groups().Set(g, o)
+	}
+	if n := testing.AllocsPerRun(50, set); n != 0 {
+		t.Errorf("%v allocs per change, want 0", n)
+	}
+	loft := mustLoadRoom(t, e, "w.world.json", "loft")
+	if param() != 3 {
+		t.Error("the next room of the world lost the change")
+	}
+	e.ResetWorldLayers()
+	if param() != 0 {
+		t.Error("ResetWorldLayers kept the change")
+	}
+	set()
+	e.UnloadRoom(start)
+	e.UnloadRoom(loft)
+	if err := e.Update(); err != nil {
+		t.Fatal(err)
+	}
+	mustLoadRoom(t, e, "w.world.json", "start")
+	if param() != 0 {
+		t.Error("the world loaded again with the old change")
+	}
+}
+
 // TestLoadRoomSwapsWorlds checks that a room of another world replaces the
 // installed world's Y-sort and effect groups.
 func TestLoadRoomSwapsWorlds(t *testing.T) {

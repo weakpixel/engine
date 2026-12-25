@@ -1,14 +1,18 @@
 package script
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/tilemap"
 )
 
 func TestAnimNamespace(t *testing.T) {
@@ -125,5 +129,73 @@ func where() { return room.World(), room.Room() }
 	}
 	if res, err := te.call(t, m, "where"); err != nil || format(res) != "w.world.json a" {
 		t.Fatalf("where = %q, %v", format(res), err)
+	}
+}
+
+// layerEffectWorld has a layer with an effect, lights, and one without.
+const layerEffectWorld = `{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},
+	"layers":[{"id":"main","kind":"objects"},{"id":"lights","kind":"objects","effect":{"params":[0.5,0,0,2],"blend":"multiply","clear":"#ffffff"}}],
+	"tilesets":[],"rooms":[{"id":"a","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":[]}]}`
+
+// TestRoomLayerEffect: scripts read and change the effect of a world layer
+// without allocating, and a wrong use names what is wrong.
+func TestRoomLayerEffect(t *testing.T) {
+	te := newTestEngine(t, map[string]string{"w.world.json": layerEffectWorld})
+	m := te.load(t, `
+func get(i) { return room.LayerParam("lights", i) }
+func grow() {
+	room.SetLayerParam("lights", 1, room.LayerParam("lights", 1) + 0.25)
+	room.SetLayerClear("lights", rgba(200, 100, 0, 128))
+}
+func unknown() { room.SetLayerParam("nope", 0, 1) }
+func none() { room.SetLayerParam("main", 0, 1) }
+func noneRead() { return room.LayerParam("main", 0) }
+func noneClear() { room.SetLayerClear("main", rgba(1, 2, 3, 255)) }
+func low() { room.SetLayerParam("lights", -1, 1) }
+func high() { return room.LayerParam("lights", 4) }
+`)
+	fails := func(fn, want string) {
+		t.Helper()
+		if _, err := te.call(t, m, fn); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error %v, want %q", fn, err, want)
+		}
+	}
+	fails("low", "room.SetLayerParam: no world is loaded")
+	rm, err := te.e.LoadRoom("w.world.json", "", tilemap.SpawnOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gametest.StepUntil(t, te.e, 60, "the room spawns", rm.Spawned)
+
+	if res, err := te.call(t, m, "get", goscript.Int(3)); err != nil || format(res) != "2" {
+		t.Fatalf("Params.w = %q, %v", format(res), err)
+	}
+	if _, err := te.call(t, m, "grow"); err != nil {
+		t.Fatal(err)
+	}
+	g, _ := te.e.WorldLayerGroup("lights")
+	o := te.e.Groups().Options(g)
+	if o.Params != [4]float32{0.5, 0.25, 0, 2} || o.Clear != (color.RGBA{R: 100, G: 50, A: 128}) || o.Blend != render.BlendMultiply {
+		t.Errorf("group %+v", o)
+	}
+	fails("unknown", `room.SetLayerParam: the world has no layer "nope"`)
+	fails("none", `room.SetLayerParam: layer "main" has no effect in the world file`)
+	fails("noneRead", `room.LayerParam: layer "main" has no effect`)
+	fails("noneClear", `room.SetLayerClear: layer "main" has no effect`)
+	fails("low", "room.SetLayerParam: param -1 is not in 0..3")
+	fails("high", "room.LayerParam: param 4 is not in 0..3")
+
+	ctx, f := te.ctx(), m.Func("grow")
+	run := func() {
+		te.rt.begin(ctx)
+		_, err := f.Call(nil, nil)
+		te.rt.end()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	run()
+	if n := testing.AllocsPerRun(50, run); n != 0 {
+		t.Errorf("%v allocs per call, want 0", n)
 	}
 }

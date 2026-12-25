@@ -129,6 +129,31 @@ Scripts call `room.SetLayerVisible("fx", false)` and `room.LayerVisible("fx")`. 
 | --- | --- |
 | `game: SetWorldLayerVisible: unknown layer "<id>"` | No installed world, or a layer id it does not have |
 
+**Changing an effect.** The `effect` of a layer (in the table below) is a start value too: game code changes it while the game runs, for a storm, nightfall or a haze that grows. Scripts set one number of the shader's `Params` (0 is `Params.x`, 3 is `Params.w`) or the clear color, and read a number back to ease from it:
+
+```go
+// Rougher water: ease the wave height towards 6 pixels.
+func Update(self, dt) {
+	now := room.LayerParam("water", 0)
+	room.SetLayerParam("water", 0, math.Lerp(now, 6, dt))
+}
+
+// Night: the light map's clear color is the ambient light.
+room.SetLayerClear("lights", rgba(40, 40, 70, 255))
+```
+
+Go code changes any option of the layer's [group](post-processing.md#layer-groups) but its range:
+
+```go
+if g, ok := e.WorldLayerGroup("water"); ok {
+	o := e.Groups().Options(g)
+	o.Params[0] = waveHeight
+	e.Groups().Set(g, o)
+}
+```
+
+A change lasts as long as one of the visibility: across the rooms of the world, until another world installs or the file reloads. A room that needs a value of its own, such as a darker cave, sets it in `RoomEnter`, and the rooms beside it set theirs. The layer needs an `effect` in the file: a script call on a layer without one, on an unknown layer or without a world is an error, and `WorldLayerGroup` reports false. The calls allocate nothing. `Engine.ResetWorldLayers` takes every change of visibility and effects back; the level editor does so when Play stops.
+
 Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**. The band's base `100*i` is sublayer 0. Tile and image layers draw at their band's base; objects draw at `base + Layer` ([objects](#objects)). World content therefore uses render layers 0 to 9999. Negative render layers and those from 10000 up belong to the game (HUD, lights, menu scenes); a world never touches them.
 
 | Layer field | Effect |

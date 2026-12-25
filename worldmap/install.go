@@ -3,7 +3,7 @@ package worldmap
 import (
 	"errors"
 	"fmt"
-	"image/color"
+	"slices"
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
@@ -20,11 +20,21 @@ type Installed struct {
 	groups *render.GroupConfig
 	// ySorted are the bands Install set Y-sort on, by layer index.
 	ySorted []int
-	// added are the groups Install added.
-	added []render.GroupID
+	// effects are the groups Install added.
+	effects []effectGroup
 	// bands is the number of the world's layers, whose bands Uninstall
 	// shows again.
 	bands int
+	// hidden are the layers the file hides, by layer index.
+	hidden []int
+}
+
+// effectGroup is the layer group of one layer's effect.
+type effectGroup struct {
+	layer int
+	id    render.GroupID
+	// start are the options of the file, for [Installed.Reset].
+	start render.GroupOptions
 }
 
 // Install sets Y-sort on every render layer of the bands of w's ySort
@@ -40,7 +50,7 @@ type Installed struct {
 func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (*Installed, error) {
 	f := w.File
 	in := &Installed{table: w.Layers, layers: layers, groups: groups}
-	var opts []render.GroupOptions
+	var effects []effectGroup
 	var errs []error
 	for i, l := range f.Layers {
 		if l.Effect == nil || groups == nil {
@@ -51,13 +61,14 @@ func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (
 			errs = append(errs, fmt.Errorf("layers[%s].effect: band %d..%d overlaps a layer group of the game", l.ID, from, to))
 			continue
 		}
-		opts = append(opts, effectOptions(l.Effect, from, to, w.Effects[i]))
+		effects = append(effects, effectGroup{layer: i, start: effectOptions(l.Effect, from, to, w.Effects[i])})
 	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
-	for _, o := range opts {
-		in.added = append(in.added, groups.Add(o))
+	for _, fx := range effects {
+		fx.id = groups.Add(fx.start)
+		in.effects = append(in.effects, fx)
 	}
 	if layers != nil {
 		in.bands = len(f.Layers)
@@ -67,6 +78,7 @@ func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (
 				setYSort(layers, i, true)
 			}
 			if !l.IsVisible() {
+				in.hidden = append(in.hidden, i)
 				setHidden(layers, i, true)
 			}
 		}
@@ -98,6 +110,34 @@ func (in *Installed) Visible(id string) bool {
 	return !in.layers.HiddenBy(int16(i*Stride), render.HideGame)
 }
 
+// Group returns the layer group of the layer id's effect. It reports false
+// for an unknown id, a layer without an effect and when Install was given no
+// group configuration. The group is valid until Uninstall.
+func (in *Installed) Group(id string) (render.GroupID, bool) {
+	i, ok := in.table.Index(id)
+	if !ok {
+		return 0, false
+	}
+	for _, fx := range in.effects {
+		if fx.layer == i {
+			return fx.id, true
+		}
+	}
+	return 0, false
+}
+
+// Reset takes back what the game changed since Install: every layer's
+// visibility and every effect's options are the world file's again. After
+// Uninstall it does nothing.
+func (in *Installed) Reset() {
+	for i := range in.bands {
+		setHidden(in.layers, i, slices.Contains(in.hidden, i))
+	}
+	for _, fx := range in.effects {
+		in.groups.Set(fx.id, fx.start)
+	}
+}
+
 // Table returns the installed world's layer table.
 func (in *Installed) Table() LayerTable { return in.table }
 
@@ -110,10 +150,10 @@ func (in *Installed) Uninstall() {
 	for i := range in.bands {
 		setHidden(in.layers, i, false)
 	}
-	for _, id := range in.added {
-		in.groups.Remove(id)
+	for _, fx := range in.effects {
+		in.groups.Remove(fx.id)
 	}
-	in.ySorted, in.added, in.bands = nil, nil, 0
+	in.ySorted, in.effects, in.bands = nil, nil, 0
 }
 
 func setHidden(c *render.LayerConfig, band int, on bool) {
@@ -137,7 +177,7 @@ func effectOptions(fx *worldfile.Effect, from, to int16, shader gfx.ShaderHandle
 		Shader:      shader,
 		Params:      fx.Params,
 		Blend:       blendOf(fx.Blend),
-		Clear:       premultiply(c),
+		Clear:       render.ClearColor(gfx.RGBA(c.R, c.G, c.B, c.A)),
 		SampleBelow: fx.SampleBelow,
 	}
 }
@@ -159,11 +199,4 @@ func blendOf(name string) render.Blend {
 		return render.BlendErase
 	}
 	return render.BlendNormal
-}
-
-// premultiply converts a document color (straight alpha, like GOD colors)
-// to color.RGBA, which is alpha-premultiplied.
-func premultiply(c worldfile.Color) color.RGBA {
-	m := func(v uint8) uint8 { return uint8(uint16(v) * uint16(c.A) / 255) }
-	return color.RGBA{R: m(c.R), G: m(c.G), B: m(c.B), A: c.A}
 }

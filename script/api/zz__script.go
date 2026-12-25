@@ -92,9 +92,12 @@ func init() {
 		bind.Func{Name: "room.GoToWith", Fn: script_room_GoToWith, Params: []bind.Type{bind.String, bind.String, bind.String, bind.Float, bind.Float}, Results: []bind.Type{bind.Bool}, Doc: "room.GoToWith is GoTo with the transition named transition (\"\" for the default) and the seconds of covering and uncovering (zero is instant; both negative keep the default durations, one negative is zero)."},
 		bind.Func{Name: "room.GoToWorld", Fn: script_room_GoToWorld, Params: []bind.Type{bind.String, bind.String, bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.GoToWorld starts the default transition to room id of the world document world (\"caves.world.json\"; id \"\" is its default room), placing travelers on the spawn point named spawn. It returns false when a transition is already running."},
 		bind.Func{Name: "room.JustEntered", Fn: script_room_JustEntered, Results: []bind.Type{bind.Bool}, Doc: "room.JustEntered reports whether a room was entered in this tick or the previous one. A script in StageSimulate sees it once, in the tick after the swap."},
+		bind.Func{Name: "room.LayerParam", Fn: script_room_LayerParam, Params: []bind.Type{bind.String, bind.Int}, Results: []bind.Type{bind.Float}, Doc: "room.LayerParam returns number i (0 to 3) of the Params of a layer's effect, to ease from the value it has. The errors are SetLayerParam's."},
 		bind.Func{Name: "room.LayerVisible", Fn: script_room_LayerVisible, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.LayerVisible reports whether the game shows the layer id of the current world; false for an unknown layer or no world."},
 		bind.Func{Name: "room.Room", Fn: script_room_Room, Results: []bind.Type{bind.String}, Doc: "room.Room returns the id of the current room, \"\" before the first."},
 		bind.Func{Name: "room.Scrolled", Fn: script_room_Scrolled, Results: []bind.Type{bind.Bool}, Doc: "room.Scrolled reports whether the hero came into the current room across an open border, without a transition."},
+		bind.Func{Name: "room.SetLayerClear", Fn: script_room_SetLayerClear, Params: []bind.Type{bind.String, bind.Color}, Doc: "room.SetLayerClear sets the color a layer with an effect starts from in every frame, such as the ambient light of a light map; a zero alpha is transparent. It lasts as long as SetLayerParam's value, with the same errors."},
+		bind.Func{Name: "room.SetLayerParam", Fn: script_room_SetLayerParam, Params: []bind.Type{bind.String, bind.Int, bind.Float}, Doc: "room.SetLayerParam sets number i of the Params the shader of a layer's effect reads: 0 is Params.x, 3 is Params.w. The value stays while the world does, across its rooms, and starts from the world file again with another world. An unknown layer, a layer without an effect, or no world, is an error."},
 		bind.Func{Name: "room.SetLayerVisible", Fn: script_room_SetLayerVisible, Params: []bind.Type{bind.String, bind.Bool}, Doc: "room.SetLayerVisible shows or hides the layer id of the current world (Engine.SetWorldLayerVisible): its tiles and objects alike. The world file's \"visible\" is the start value. An unknown layer, or no world, is an error."},
 		bind.Func{Name: "room.World", Fn: script_room_World, Results: []bind.Type{bind.String}, Doc: "room.World returns the world key of the current room, \"\" before the first."},
 		bind.Func{Name: "scene.Name", Fn: script_scene_Name, Results: []bind.Type{bind.String}, Doc: "scene.Name returns the name of the scene whose system runs the script."},
@@ -1569,6 +1572,32 @@ func script_room_JustEntered(c *goscript.Call) error {
 	return nil
 }
 
+// script_room_LayerParam is the script glue of roomLayerParam, room.LayerParam in scripts.
+func script_room_LayerParam(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.LayerParam", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Int(1)
+	if err != nil {
+		return err
+	}
+	r0, err := roomLayerParam(p0, p1, int(p2))
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(bind.FloatValue(r0))
+	return nil
+}
+
 // script_room_LayerVisible is the script glue of roomLayerVisible, room.LayerVisible in scripts.
 func script_room_LayerVisible(c *goscript.Call) error {
 	a, err := bind.Begin(c, "room.LayerVisible", 1, false)
@@ -1621,6 +1650,58 @@ func script_room_Scrolled(c *goscript.Call) error {
 		return a.Err(err)
 	}
 	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_room_SetLayerClear is the script glue of roomSetLayerClear, room.SetLayerClear in scripts.
+func script_room_SetLayerClear(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.SetLayerClear", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Color(1)
+	if err != nil {
+		return err
+	}
+	if err := roomSetLayerClear(p0, p1, p2); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_room_SetLayerParam is the script glue of roomSetLayerParam, room.SetLayerParam in scripts.
+func script_room_SetLayerParam(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.SetLayerParam", 3, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Int(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.Float(2)
+	if err != nil {
+		return err
+	}
+	if err := roomSetLayerParam(p0, p1, int(p2), float32(p3)); err != nil {
+		return a.Err(err)
+	}
 	return nil
 }
 

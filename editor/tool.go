@@ -230,6 +230,8 @@ func (s *Session) Stop() {
 	// restored document.
 	s.e.Tweens().Clear()
 	s.e.CameraRig().StopShake()
+	// Nor may a layer keep the visibility or the effect the game gave it.
+	s.e.ResetWorldLayers()
 	if s.cfg.OnReset != nil {
 		s.cfg.OnReset(s.e)
 	}
