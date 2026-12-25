@@ -34,7 +34,7 @@ func roomGoTo(ctx *game.Context, id, spawn string) (bool, error) {
 
 // roomGoToWith is GoTo with the transition named transition ("" for the
 // default) and the seconds of covering and uncovering (zero is instant;
-// both negative keep the default durations, one negative is zero).
+// both negative keep the transition's own durations, one negative is zero).
 //
 // +script:export:ns=room,name=GoToWith
 func roomGoToWith(ctx *game.Context, id, spawn, transition string, out, in float32) (bool, error) {

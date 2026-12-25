@@ -63,14 +63,17 @@ type Game struct {
 	chosen Start
 	// screenLayers are the layers above every world, from game.json.
 	screenLayers []worldmap.ScreenLayer
-	// transitions are the shader transitions engine.Transition named, in
-	// the order of the calls; the director registers them when installed.
+	// transitions are the shader transitions of game.json, then those
+	// engine.Transition named, in the order of the calls; the director
+	// registers them when installed.
 	transitions []transitionDesc
 }
 
-// transitionDesc is a room transition drawn by a post shader.
+// transitionDesc is a room transition drawn by a post shader. out and in are
+// its seconds, negative for those of the director's config.
 type transitionDesc struct {
 	name, shader string
+	out, in      float32
 }
 
 // Start is a room of a native world a game opens with.
@@ -232,6 +235,9 @@ func (d *describer) finish(name string) error {
 	errs := d.conflicts
 	if d.g.first.World == "" && d.g.chosen.World == "" {
 		errs = append(errs, fmt.Errorf("%s: the game needs a first room: call engine.StartWorld(world, room, spawn) in main or set \"start\" in %s", name, gameconfig.FileName))
+	}
+	if err := d.checkDefaultTransition(); err != nil {
+		errs = append(errs, err)
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err

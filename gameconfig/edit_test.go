@@ -15,6 +15,7 @@ func TestSet(t *testing.T) {
 		{"replace keeps the rest", "{\n\t\"tps\":  30,\n\t\"title\": \"A\"\n}\n", "title", "B & C", "{\n\t\"tps\":  30,\n\t\"title\": \"B & C\"\n}\n"},
 		{"replace in an object", `{"screen": {"zoom": 1}}`, "screen.zoom", 2.5, `{"screen": {"zoom": 2.5}}`},
 		{"add to an object", `{"start": {"world": "a.world.json"}}`, "start.room", "r1", `{"start": {"world": "a.world.json", "room": "r1"}}`},
+		{"transitions", `{"tps": 30}`, "transitions", []Transition{{Name: "a", Shader: "a.kage"}}, `{"tps": 30, "transitions": [{"name": "a", "shader": "a.kage"}]}`},
 		{"layers", `{"tps": 30}`, "screenLayers", []ScreenLayer{{ID: "a"}}, `{"tps": 30, "screenLayers": [{"id": "a"}]}`},
 		{"add an object", `{"tps": 30}`, "input.mappings", []string{"a"}, `{"tps": 30, "input": {"mappings": ["a"]}}`},
 	}
@@ -42,6 +43,7 @@ func TestSetErrors(t *testing.T) {
 		{"wrong type", "{}", "title", 3, "title: want a string"},
 		{"bad value", "{}", "window.width", 0, "window.width: 0 is not greater than 0"},
 		{"bad world", "{}", "start.world", "x", "start.world"},
+		{"bad transitions", "{}", "transitions", []Transition{{Name: "a"}}, `"shader" is missing`},
 		{"bad layers", "{}", "screenLayers", []ScreenLayer{{}}, `"id" is missing`},
 		{"broken file", "{", "title", "A", "invalid JSON"},
 	}

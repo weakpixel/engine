@@ -43,6 +43,8 @@ type Bridge struct {
 	stageLayer *editor.StageLayer
 
 	ready bool
+	// transitions is the last "transitions" sent, nil before the first.
+	transitions *transitionsMsg
 	// early holds the errors reported before "ready", sent right after it,
 	// since a host may ignore messages that come before it.
 	early []error
@@ -130,6 +132,7 @@ func (b *Bridge) Tick(e *game.Engine) game.TickMode {
 			Presets:      nonNil(slices.Collect(god.Presets())),
 			Capabilities: b.capabilities(),
 		})
+		b.sendTransitions()
 		for _, err := range b.early {
 			b.sendError(err)
 		}
@@ -208,6 +211,10 @@ func (b *Bridge) handle(raw []byte) {
 		b.Frame()
 	case "settings":
 		b.settings(m)
+	case "previewTransition":
+		if err := b.PreviewTransition(m.Name, m.Target); err != nil {
+			b.sendError(fmt.Errorf("bridge: previewTransition: %w", err))
+		}
 	case "visible":
 		if m.Visible == nil {
 			b.sendError(fmt.Errorf("bridge: visible: no visible field"))
@@ -507,11 +514,24 @@ func (b *Bridge) sendWarnings() {
 	b.warned = now
 }
 
+// sendTransitions sends "transitions" the first time and when the game has
+// registered others since.
+func (b *Bridge) sendTransitions() {
+	t := b.Transitions()
+	msg := transitionsMsg{Type: "transitions", Names: nonNil(t.Names), Default: t.Default}
+	if b.transitions != nil && b.transitions.Default == msg.Default && slices.Equal(b.transitions.Names, msg.Names) {
+		return
+	}
+	b.transitions = &msg
+	b.send(msg)
+}
+
 // sendWorld sends "rooms" and "layers" when a world is open.
 func (b *Bridge) sendWorld() {
 	if !b.InWorld() {
 		return
 	}
+	b.sendTransitions()
 	rooms := b.Rooms()
 	ri := make([]roomInfo, len(rooms))
 	for i, r := range rooms {

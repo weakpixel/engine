@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"go/token"
+	"slices"
 	"strings"
 
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/room"
 	"github.com/weakpixel/engine/script"
@@ -114,19 +116,25 @@ func (d *describer) roomsCall(c *goscript.Call) error {
 		return err
 	}
 	d.rooms = true
+	if rc.cfg.Default != "" && d.conflict(c, "engine.Rooms: field Default", "defaultTransition") {
+		return nil
+	}
 	d.addRooms(*rc)
 	return nil
 }
 
 // addRooms adds the step that installs the room director with rc and
-// registers the transitions of engine.Transition, also those called after
-// engine.Rooms: the step runs once main has returned.
+// registers the transitions of game.json and of engine.Transition, also those
+// called after engine.Rooms: the step runs once main has returned.
 func (d *describer) addRooms(rc roomConfig) {
 	g := d.g
+	if name := d.config.DefaultTransition; name != nil {
+		rc.cfg.Default = *name
+	}
 	g.steps = append(g.steps, func(e *game.Engine) {
 		r := room.Install(e, rc.install(e))
 		for _, t := range g.transitions {
-			r.Register(t.name, room.Shader(e, t.shader))
+			r.RegisterTimed(t.name, room.Shader(e, t.shader), t.out, t.in)
 		}
 	})
 }
@@ -146,18 +154,45 @@ func (d *describer) transitionCall(c *goscript.Call) error {
 	switch {
 	case name == "":
 		return errors.New("argument 1: the transition needs a name")
-	case name == "fade" || name == "cut":
+	case slices.Contains(gameconfig.BuiltinTransitions, name):
 		return fmt.Errorf("argument 1: %q is built in", name)
 	case !strings.HasSuffix(key, ".kage"):
 		return fmt.Errorf("argument 2: %q is not a shader: want a .kage asset key", key)
 	}
-	for _, t := range d.g.transitions {
-		if t.name == name {
-			return fmt.Errorf("argument 1: transition %q is already defined", name)
-		}
+	if at := d.config.TransitionPos(name); at != "" {
+		d.conflicts = append(d.conflicts, fmt.Errorf("%s: engine.Transition: %s defines the transition %q too; keep one of them", c.Pos(), at, name))
+		return nil
 	}
-	d.g.transitions = append(d.g.transitions, transitionDesc{name: name, shader: key})
+	if d.hasTransition(name) {
+		return fmt.Errorf("argument 1: transition %q is already defined", name)
+	}
+	d.g.transitions = append(d.g.transitions, transitionDesc{name: name, shader: key, out: -1, in: -1})
 	return nil
+}
+
+// addTransitions adds the transitions of game.json.
+func (g *Game) addTransitions(list []gameconfig.Transition) {
+	for _, t := range list {
+		desc := transitionDesc{name: t.Name, shader: t.Shader, out: -1, in: -1}
+		assign(&desc.out, t.Out)
+		assign(&desc.in, t.In)
+		g.transitions = append(g.transitions, desc)
+	}
+}
+
+// hasTransition reports whether the game defines the transition name.
+func (d *describer) hasTransition(name string) bool {
+	return slices.ContainsFunc(d.g.transitions, func(t transitionDesc) bool { return t.name == name })
+}
+
+// checkDefaultTransition checks "defaultTransition" of game.json once main
+// has returned, which may define the transition it names.
+func (d *describer) checkDefaultTransition() error {
+	name := d.config.DefaultTransition
+	if name == nil || slices.Contains(gameconfig.BuiltinTransitions, *name) || d.hasTransition(*name) {
+		return nil
+	}
+	return fmt.Errorf("%s: defaultTransition: the game has no transition %q", d.config.Pos("defaultTransition"), *name)
 }
 
 // install returns the room.Config of the engine e, with the hooks calling

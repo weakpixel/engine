@@ -757,7 +757,7 @@ room.GoTo(id string, spawn string) bool
 
 ### `room.GoToWith`
 
-room.GoToWith is GoTo with the transition named transition ("" for the default) and the seconds of covering and uncovering (zero is instant; both negative keep the default durations, one negative is zero).
+room.GoToWith is GoTo with the transition named transition ("" for the default) and the seconds of covering and uncovering (zero is instant; both negative keep the transition's own durations, one negative is zero).
 
 ```text
 room.GoToWith(id string, spawn string, transition string, out float, in float) bool

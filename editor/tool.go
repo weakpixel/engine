@@ -72,6 +72,9 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 		}
 		return s.stepOrPause(e)
 	}
+	if s.transition != nil {
+		return s.tickTransition(e)
+	}
 	prevMouse, prevCam := s.mouse, s.camState()
 	if !s.editCamSet {
 		// The first edit tick: keep the game's camera for Play.
@@ -159,6 +162,7 @@ func (s *Session) Play() {
 	if s.play || s.e == nil {
 		return
 	}
+	s.endTransition()
 	s.endDrag()
 	w := s.e.World()
 	s.playEntities = map[ecs.Entity]bool{}
@@ -255,6 +259,7 @@ func (s *Session) Stop() {
 // In a world without a selection it frames the rooms (the overview) or the
 // open room instead.
 func (s *Session) Frame() {
+	s.endTransition()
 	ids := s.selection
 	if len(ids) == 0 {
 		ids = s.order
@@ -306,6 +311,7 @@ func (s *Session) Reveal() {
 	if s.play || s.e == nil {
 		return
 	}
+	s.endTransition()
 	all, ok := s.unionBounds(s.selection)
 	if !ok {
 		return
@@ -387,6 +393,7 @@ func (s *Session) SetCamera(pos gfx.Vec2, zoom float32) {
 	if zoom <= 0 {
 		zoom = 1
 	}
+	s.endTransition()
 	s.camPinned, s.frameDocument = true, false
 	if s.play && s.cfg.Stage == nil {
 		s.editCamera.Pos, s.editCamera.Zoom = pos, zoom
@@ -455,8 +462,11 @@ func (s *Session) syncScripts() {
 // DrawFinal implements [game.Tool]: it draws the grid (a document's in edit
 // mode only), a [Stage]'s axes and, in edit mode, the collider outlines, the
 // markers of objects without art, the selection box, the selection's
-// outlines and the gizmos.
+// outlines and the gizmos. It draws nothing while a transition previews.
 func (s *Session) DrawFinal(e *game.Engine, screen ebiten.FinalScreen) {
+	if s.transition != nil {
+		return // the preview shows the game's picture alone
+	}
 	if s.gridDrawn() {
 		s.drawGrid(screen)
 	}

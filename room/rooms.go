@@ -67,8 +67,9 @@ type Config struct {
 	// Default names the transition of exits and GoTo calls that name none;
 	// empty means "fade".
 	Default string
-	// Out and In are the default durations of covering and uncovering, in
-	// seconds. Zero means DefaultOut / DefaultIn; negative means none.
+	// Out and In are the durations of covering and uncovering, in seconds,
+	// for transitions without their own (Rooms.RegisterTimed). Zero means
+	// DefaultOut / DefaultIn; negative means none.
 	Out, In float32
 	// Slide is how long, in seconds, the view slides into the next room at
 	// a border with "borders": "slide". Zero means DefaultSlide; negative
@@ -128,7 +129,7 @@ type Rooms struct {
 	w   *ecs.World
 	cfg Config
 
-	transitions map[string]Transition
+	transitions registry
 	room        string
 	// world is the world key of the current room.
 	world   string
@@ -203,16 +204,16 @@ func Install(e *game.Engine, cfg Config) *Rooms {
 	w := e.World()
 	r := &Rooms{
 		e: e, w: w, cfg: cfg,
-		transitions: map[string]Transition{},
-		exits:       ecs.NewView2[gfx.Transform, Exit](w),
-		spawns:      ecs.NewView2[gfx.Transform, Spawn](w),
-		travelers:   ecs.NewView2[gfx.Transform, Traveler](w),
-		targets:     ecs.NewView1[camera.Target](w),
-		actions:     map[string]input.Action{},
-		reported:    map[string]bool{},
+		exits:     ecs.NewView2[gfx.Transform, Exit](w),
+		spawns:    ecs.NewView2[gfx.Transform, Spawn](w),
+		travelers: ecs.NewView2[gfx.Transform, Traveler](w),
+		targets:   ecs.NewView1[camera.Target](w),
+		actions:   map[string]input.Action{},
+		reported:  map[string]bool{},
 	}
 	r.Register("fade", Fade(gfx.Black))
-	r.Register("cut", Cut())
+	// A cut shows nothing, so time to cover would only hold the game still.
+	r.RegisterTimed("cut", Cut(), 0, 0)
 	ecs.SetResource(w, r)
 	if cfg.Scene != nil {
 		cfg.Scene.AddRunner(game.StagePost, "rooms", game.Wrap(r))
@@ -221,11 +222,6 @@ func Install(e *game.Engine, cfg Config) *Rooms {
 	}
 	return r
 }
-
-// Register makes t available under name for Exit.Transition, With and
-// Config.Default, replacing an earlier one of that name. "fade" and "cut"
-// are registered by Install.
-func (r *Rooms) Register(name string, t Transition) { r.transitions[name] = t }
 
 // Option changes one GoTo call.
 type Option func(*options)
@@ -247,7 +243,8 @@ func With(name string) Option { return func(o *options) { o.transition = name } 
 func InWorld(key string) Option { return func(o *options) { o.world, o.inWorld = key, true } }
 
 // Seconds sets the durations of covering and uncovering for the GoTo call;
-// zero is instant.
+// zero is instant. Without it the transition's own count
+// ([Rooms.RegisterTimed]), then Config.Out and Config.In.
 func Seconds(out, in float32) Option {
 	return func(o *options) { o.out, o.in, o.timed = out, in, true }
 }
@@ -291,21 +288,19 @@ func (r *Rooms) GoTo(id, spawn string, opts ...Option) bool {
 	if r.Busy() {
 		return false
 	}
-	o := options{out: r.cfg.Out, in: r.cfg.In}
-	if o.out == 0 {
-		o.out = DefaultOut
-	}
-	if o.in == 0 {
-		o.in = DefaultIn
-	}
+	var o options
 	for _, opt := range opts {
 		opt(&o)
+	}
+	tr := r.transition(o.transition)
+	if !o.timed {
+		o.out, o.in = r.seconds(tr)
 	}
 	world := r.world
 	if o.inWorld {
 		world = o.world
 	}
-	run := &run{target: id, spawn: spawn, world: world, tr: r.transition(o.transition)}
+	run := &run{target: id, spawn: spawn, world: world, tr: tr.Transition}
 	to := id
 	if to == "" && !run.loads(r) {
 		to = r.room
@@ -325,26 +320,6 @@ func (r *Rooms) GoTo(id, spawn string, opts ...Option) bool {
 // loads reports whether the transition loads a room: anything but an empty
 // target in the current world (a teleport).
 func (run *run) loads(r *Rooms) bool { return run.target != "" || run.world != r.world }
-
-// transition returns the registered transition name, the default for "",
-// and the default (reporting once) for an unknown name.
-func (r *Rooms) transition(name string) Transition {
-	def := r.cfg.Default
-	if def == "" {
-		def = "fade"
-	}
-	if name == "" {
-		name = def
-	}
-	if t, ok := r.transitions[name]; ok {
-		return t
-	}
-	r.reportOnce("transition "+name, fmt.Errorf("room: unknown transition %q, using %q", name, def))
-	if t, ok := r.transitions[def]; ok {
-		return t
-	}
-	return r.transitions["fade"]
-}
 
 // RunsWhilePaused makes the director run under a Tool's TickPause, where it
 // only marks exits and spawns (see Install).
@@ -751,17 +726,28 @@ func (r *Rooms) findSpawn(name string) (gfx.Vec2, bool) {
 // updateFrame refreshes the frame of the running transition from the
 // sequence and the first traveler.
 func (r *Rooms) updateFrame() {
-	f := &r.run.frame
-	f.Phase = r.seq.phase
-	f.T = r.seq.progress()
+	r.run.frame.follow(&r.seq)
+	r.run.frame.Focus = r.focus()
+}
+
+// follow takes the phase and the progress of s.
+func (f *Frame) follow(s *seq) {
+	f.Phase, f.T = s.phase, s.progress()
 	f.Progress = xmath.EaseInOutSine(f.T)
-	screen := ecs.GetResource[extract.Screen](r.w).Size
-	f.Focus = gfx.Vec2{X: float32(screen.X) / 2, Y: float32(screen.Y) / 2}
+}
+
+// focus is Frame.Focus: the first traveler on the screen, or its centre.
+func (r *Rooms) focus() gfx.Vec2 {
 	for _, c := range r.travelers.Each() {
 		t, _ := c.Unpack()
-		f.Focus = r.e.Camera().WorldToScreen(t.Pos, screen)
-		break
+		return r.e.Camera().WorldToScreen(t.Pos, ecs.GetResource[extract.Screen](r.w).Size)
 	}
+	return r.screenCenter()
+}
+
+func (r *Rooms) screenCenter() gfx.Vec2 {
+	screen := ecs.GetResource[extract.Screen](r.w).Size
+	return gfx.Vec2{X: float32(screen.X) / 2, Y: float32(screen.Y) / 2}
 }
 
 // report sends err to Config.OnError, or logs it.

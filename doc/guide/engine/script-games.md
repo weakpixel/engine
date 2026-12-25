@@ -176,6 +176,7 @@ A library that is not loaded, a missing function or a wrong number of parameters
 
 `engine.Transition(name, shader)` registers a room transition drawn by a post shader (`room.Shader`) under `name`, for `RoomExit.Transition`, `room.GoToWith` and `RoomConfig.Default`.
 It may come before or after `engine.Rooms`.
+[`game.json`](game-config.md#transitions) can define transitions too, and there each one can have its own times.
 The shader gets the frame, the last frame of the old room and the progress: see [shader transitions](rooms.md#a-shader).
 
 ```go
@@ -189,6 +190,7 @@ engine.Rooms(engine.RoomConfig{Default: "dissolve", Out: 0.05, In: 0.7})
 | `engine.Transition: argument 1: "fade" is built in` | The name is `fade` or `cut` |
 | `engine.Transition: argument 2: "<key>" is not a shader: want a .kage asset key` | The key does not end in `.kage` |
 | `engine.Transition: argument 1: transition "<name>" is already defined` | The name was registered before |
+| `engine.Transition: game.json:<line>:<col> defines the transition "<name>" too; keep one of them` | Both files define it |
 
 `engine.Speech(engine.SpeechConfig{...})` installs [speech](speech.md) with `Bus` (default `engine.BusVoice`; the zero bus means it too), `Volume`, `Voices` and `Buffer` (seconds).
 `Reverb`, `Sink` and `OnError` stay in Go.

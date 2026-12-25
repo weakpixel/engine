@@ -26,7 +26,7 @@ func Set(text []byte, key string, value any) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("gameconfig: %s: %w", key, err)
 	}
-	if err := check(&parser{c: &Config{}, ints: map[string]int{}}, raw); err != nil {
+	if err := check(&parser{c: &Config{pos: map[string]string{}}, ints: map[string]int{}}, raw); err != nil {
 		return nil, fmt.Errorf("gameconfig: %s: %w", key, err)
 	}
 	if len(bytes.TrimSpace(text)) == 0 {

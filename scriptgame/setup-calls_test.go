@@ -193,6 +193,42 @@ func main() {
 	}
 }
 
+// TestConfigTransitions: the transitions of game.json run with their own
+// times, beside those of game.gs, and defaultTransition is the one of a GoTo
+// without a name.
+func TestConfigTransitions(t *testing.T) {
+	g, err := loadBoth(`engine.Transition("plain", "global/shaders/tint.kage")
+	engine.Rooms(engine.RoomConfig{Out: 0.2})`, `{
+	"start": { "world": "start/start.world.json", "spawn": "entry" },
+	"transitions": [{ "name": "tint", "shader": "global/shaders/tint.kage", "out": 0, "in": 0.1 }],
+	"defaultTransition": "tint"
+}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _, errs := newTestEngine(t, g)
+	g.Start(e)
+	r := ecs.GetResource[room.Rooms](e.World())
+	if got := r.Transitions(); !slices.Equal(got, []string{"fade", "cut", "tint", "plain"}) || r.DefaultTransition() != "tint" {
+		t.Errorf("transitions %v, default %q", got, r.DefaultTransition())
+	}
+	gametest.StepUntil(t, e, 120, "the first room", func() bool { return r.Room() != "" && !r.Busy() })
+	r.GoTo("cave", "entry")
+	gametest.Step(t, e, 1)
+	if r.Phase() == room.Out {
+		t.Error("tint still covers after a tick, want at once")
+	}
+	gametest.StepUntil(t, e, 120, "the transition ends", func() bool { return !r.Busy() })
+	r.GoTo("start", "entry", room.With("plain"))
+	gametest.Step(t, e, 1)
+	if r.Phase() != room.Out {
+		t.Errorf("phase %v, want plain to take the time of engine.Rooms", r.Phase())
+	}
+	if len(*errs) > 0 {
+		t.Errorf("errors %v", *errs)
+	}
+}
+
 // TestRoomHookErrors checks that a hook naming a missing function or
 // taking the wrong arguments is reported with the position of engine.Func,
 // and the game goes on.

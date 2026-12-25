@@ -5,9 +5,9 @@
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
 // choose, camera, rooms, layers, roomMove, roomOpen, roomCreate,
-// roomResize, roomTool, brushFlip, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
+// roomResize, roomTool, transitions, brushFlip, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
-// worldLayerHidden, screenshot, inspect, status, input, scriptParams.
+// worldLayerHidden, previewTransition, screenshot, inspect, status, input, scriptParams.
 package bridge
 
 import (
@@ -66,11 +66,14 @@ const (
 	// CapWorldRoomEffects: the build reads the "effects" of a world's rooms,
 	// so a host may write them.
 	CapWorldRoomEffects = "world.room-effects"
+	// CapWorldTransitions: the build sends "transitions", the names of the
+	// game's room transitions, and takes "previewTransition".
+	CapWorldTransitions = "world.transitions"
 )
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldLayerHidden, CapWorldRoomEffects, CapWorldRooms}
+var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldLayerHidden, CapWorldRoomEffects, CapWorldRooms, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -178,6 +181,10 @@ type inbound struct {
 	// GizmoScale is the size of the selection's gizmos, 1 to 3
 	// (Session.SetGizmoScale).
 	GizmoScale *float32 `json:"gizmoScale"`
+	// previewTransition: Name of the transition ("" for the default) and
+	// Target, the room it goes to.
+	Name   string `json:"name"`
+	Target string `json:"target"`
 	// visible: whether the host shows the view.
 	Visible *bool `json:"visible"`
 	// pause: Paused.
@@ -345,6 +352,16 @@ type cameraMsg struct {
 type errorMsg struct {
 	Type    string `json:"type"` // "error"
 	Message string `json:"message"`
+}
+
+// transitionsMsg lists the room transitions of the game, after "ready" and
+// when a world opens after the game registered others.
+type transitionsMsg struct {
+	Type string `json:"type"` // "transitions"
+	// Names are in the order of their registration, none in a game without a
+	// room director; Default is the one of exits without a name.
+	Names   []string `json:"names"`
+	Default string   `json:"default"`
 }
 
 // roomsMsg lists the rooms of the open world, in document order, after

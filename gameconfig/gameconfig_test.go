@@ -20,7 +20,12 @@ const full = `{
   "screenLayers": [
     { "id": "dialog" },
     { "id": "menus", "effect": { "shader": "global/dim.kage", "params": [1, 2], "blend": "screen", "clear": "#00000080", "sampleBelow": true } }
-  ]
+  ],
+  "transitions": [
+    { "name": "iris", "shader": "global/iris.kage" },
+    { "name": "dissolve", "shader": "global/dissolve.kage", "out": 0, "in": 0.7 }
+  ],
+  "defaultTransition": "iris"
 }
 `
 
@@ -42,6 +47,9 @@ func TestParse(t *testing.T) {
 			t.Errorf("the full sample does not set %s", key)
 		}
 	}
+	if got := c.TransitionPos("dissolve"); got != "game.json:15:5" {
+		t.Errorf("TransitionPos(dissolve) = %q", got)
+	}
 	c.pos = nil
 	want := &Config{
 		Title:  ptr("Mygame"),
@@ -57,6 +65,11 @@ func TestParse(t *testing.T) {
 		ScreenLayers: []ScreenLayer{{ID: "dialog"}, {ID: "menus", Effect: &worldfile.Effect{
 			Shader: "global/dim.kage", Params: [4]float32{1, 2}, Blend: "screen", Clear: "#00000080", SampleBelow: true,
 		}}},
+		Transitions: []Transition{
+			{Name: "iris", Shader: "global/iris.kage"},
+			{Name: "dissolve", Shader: "global/dissolve.kage", Out: ptr(float32(0)), In: ptr(float32(0.7))},
+		},
+		DefaultTransition: ptr("iris"),
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("Parse = %+v, want %+v", c, want)
@@ -114,6 +127,14 @@ func TestParseErrors(t *testing.T) {
 			`2:14: screenLayers: "a" is listed twice`, `3:1: screenLayers: entry 2: "id" is missing`,
 			`4:1: screenLayers: entry 3: unknown field "efect"`, "4:27: screenLayers: entry 4: want an object with an id and an effect, got 3",
 			`5:1: screenLayers: "c": effect.blend: unknown blend "x"`, `5:1: screenLayers: "c": effect.clear: color "red"`}},
+		{"transitions type", `{"transitions": 1}`, []string{"1:17: transitions: want a list of objects"}},
+		{"transitions entries", "{\"transitions\": [\n{\"name\": \"a\", \"shader\": \"a.kage\"}, {\"name\": \"a\", \"shader\": \"b.kage\"},\n{\"shader\": \"a.kage\"}, 3,\n{\"name\": \"cut\", \"shader\": \"c.png\", \"out\": -1},\n{\"name\": \"d\", \"in\": \"x\"}, {\"name\": \"e\", \"in\": -2}, {\"name\": \"f\", \"shade\": 1}]}", []string{
+			`2:36: transitions: "a" is listed twice`, `3:1: transitions: entry 2: "name" is missing`,
+			"3:23: transitions: entry 3: want an object with a name and a shader, got 3",
+			`4:1: transitions: "cut" is built in`, `4:1: transitions: "cut": "c.png" is not a shader: want a .kage asset key`,
+			`4:1: transitions: "cut": out: -1 is less than 0`, "5:1: transitions: entry 5: in: a string does not fit here",
+			`transitions: "e": "shader" is missing`, `transitions: "e": in: -2 is less than 0`, `transitions: entry 7: unknown field "shade"`}},
+		{"default transition", `{"defaultTransition": ""}`, []string{"defaultTransition: the value is empty"}},
 		{"layer types", `{"screenLayers": [{"id": "a", "effect": {"params": "1"}}]}`, []string{"screenLayers: entry 0: effect.params: want a list of up to 4 numbers"}},
 		{"too many layers", `{"screenLayers": [` + strings.Repeat(`{},`, 100) + `{}]}`, []string{"101 layers, at most 100"}},
 		{"room without world", `{"start": {"room": "a"}}`, []string{`1:2: start: "world" is missing`}},

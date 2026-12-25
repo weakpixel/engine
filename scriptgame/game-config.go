@@ -61,6 +61,7 @@ func (d *describer) readConfig(src Source) error {
 	if s := c.Start; s != nil {
 		g.first = Start(*s)
 	}
+	g.addTransitions(c.Transitions)
 	for _, l := range c.ScreenLayers {
 		g.screenLayers = append(g.screenLayers, worldmap.ScreenLayer(l))
 	}

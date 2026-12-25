@@ -27,6 +27,7 @@ A game made with `wpix new` does this: its `editor.go` is the reference.
 | `Frame()` | Centers the camera on the selection, or on the whole room, and zooms so their bounds fill 90% of the view, at most 8x (bounds without width or height keep the zoom). Opening a room frames it. |
 | `Reveal()` | Pans the camera to the selection only when it is not inside the view shrunk by 10% per side; zoom stays. Nothing in Play or without a selection. |
 | `Play()`, `Stop()`, `Step()`, `Playing()`, `Pause(on)`, `Paused()` | See [modes](#modes). |
+| `Transitions()`, `PreviewTransition(name, target)` | The names of the game's [room transitions](rooms.md#custom-transitions), and a preview of one in a room view: the real transition with its own durations, from the open room to the room `target` (else the next room, else an empty place). It shows the new room without its objects, hides the gizmos, changes nothing, and ends early at a click, a key, a new text, a camera command or Play. |
 | `SetScripts(on)`, `Scripts()` | Turn script execution on (default) or off in Play; see [modes](#modes). |
 | `Inject(Injection)` | Hold keys, a mouse and a virtual gamepad (`InjectedPad`) for `Ticks` game ticks in Play, on top of the devices; see [modes](#modes). |
 
