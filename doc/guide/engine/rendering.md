@@ -14,22 +14,22 @@ Each system caches resources in `Init` and pushes `render.Item`s in `Run` (0 all
 | `NewSnapshotTransforms(w)` | | `Transform.Snapshot` for every entity; **first** stage of the tick. Use `.Run` |
 | `ResetQueue` | | empties the queue; plain func |
 | `tilemap.NewTilemapExtract(w)` | world tiles | `tilemap.TileLayer`: one item per visible cell, or per visible chunk of a `Chunked` layer, culled, parallax, animated tiles; **before** `SpriteExtract` ([tilemaps.md](tilemaps.md)) |
-| `NewSpriteExtract(w)` | world sprites, screen sprites | world ones culled against the camera (counted in `Queue.Culled`); `gfx.ScreenSpace` ones in screen space, not culled; skips `Hidden`; field `Margin` |
+| `NewSpriteExtract(w)` | world sprites, screen sprites | world ones culled against the camera with the sprite's size, scale and pivot taken into account (counted in `Queue.Culled`), so a large glow draws until its edge leaves the view; `gfx.ScreenSpace` ones in screen space, not culled; skips `Hidden`; field `Margin` |
 | `NewNineSliceExtract(w)` | world and screen nine-slice panels | world ones culled by pivot with the panel's size added; screen ones as for sprites; skips `Hidden`; field `Margin` ([components.md](components.md#nineslice)) |
 | `NewLabelExtract(w)` | world text, screen text | no culling; screen space with `gfx.ScreenSpace` |
-| `NewDebugExtract(w)` | world shapes | from `gfx.DebugShape` (culled and counted like sprites), the collider outlines of `gfx.DebugOutlines` and the shapes queued on `gfx.DebugDraw` this tick |
+| `NewDebugExtract(w)` | world shapes | from `gfx.DebugShape` (culled by size and counted like sprites), the collider outlines of `gfx.DebugOutlines` and the shapes queued on `gfx.DebugDraw` this tick |
 | `NewSortQueue(w)` | | sorts; **last** |
 
 ```go
-sprites := extract.NewSpriteExtract(w)
-sprites.Margin = 32 // about half the largest sprite, so edges don't pop
-s.AddRunner(sprites, extract.NewLabelExtract(w))
+s.AddRunner(extract.NewSpriteExtract(w), extract.NewLabelExtract(w))
 ```
+
+Culling reads the size of sprites from the `*render.Stores` resource. Without it, sprites and particles are culled by their position alone: set `Margin` to about half the largest sprite, so edges don't pop.
 
 ### Writing your own
 
 1. A struct with a prebuilt view and a `resources` value.
-2. `Init` caches resources; `Run` loops the view and calls `queue.Push` (no lookups or allocations). If it culls, it culls against `cam.DrawBounds(screen.Size)` (see [Camera](#camera)) and reports the number of skipped items once per `Run` with `queue.AddCulled(n)`.
+2. `Init` caches resources; `Run` loops the view and calls `queue.Push` (no lookups or allocations). If it culls, it culls against `cam.DrawBounds(screen.Size)` (see [Camera](#camera)) and reports the number of skipped items once per `Run` with `queue.AddCulled(n)`. `Stores.Sprites.InView(bounds, id, pos, origin, scale)` tests a sprite with its size.
 3. Add it with `AddRunner` between `ResetQueue` and `SortQueue`. With `game.Engine`, add it with `Engine.AddExtract(...)` ([engine.md](engine.md)); a system in `StagePost` runs before `ResetQueue` empties the queue, so its items never draw.
 4. Add an extract test and a check in `TestTickNoAllocs` (`extract`).
 

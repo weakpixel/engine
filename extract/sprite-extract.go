@@ -9,9 +9,11 @@ import (
 )
 
 // SpriteExtract queues a world-space item for every visible entity with a
-// Transform and a Sprite. Hidden sprites and sprites whose position is
-// outside the camera bounds (plus Margin) are skipped; the latter count in
-// render.Queue.Culled.
+// Transform and a Sprite. Hidden sprites and sprites that cannot
+// reach into the camera bounds (plus Margin) are skipped; the latter count in
+// render.Queue.Culled. The test uses the sprite's size, scale and pivot (see
+// [render.SpriteStore.InView]), so a glow whose center is off screen still
+// draws; without the *render.Stores resource it uses the position alone.
 //
 // A sprite with a [hierarchy.Parent] sorts by its root's Y, just in front of
 // or behind it (see childSortY), so it stays glued to its root in a
@@ -22,8 +24,9 @@ import (
 // elements are few) and it sorts by its own Y.
 type SpriteExtract struct {
 	// Margin grows the culling rectangle on every side, in world units.
-	// Set it to about half of the largest sprite so that sprites at the
-	// edge do not pop. The default zero culls exactly at the view edge.
+	// The size of a sprite needs none; without a *render.Stores resource,
+	// set it to about half of the largest sprite so that sprites at the
+	// edge do not pop.
 	Margin float32
 
 	// The views split the entities by archetype, so ScreenSpace and Parent
@@ -49,13 +52,15 @@ func (s *SpriteExtract) Init(ctx *system.Context) { s.res.init(ctx.World) }
 // Run implements system.Runner.
 func (s *SpriteExtract) Run(ctx *system.Context) {
 	bounds := s.res.bounds(s.Margin)
+	// The loops test the position before InView, which repeats the test: most
+	// sprites are on screen, and Contains inlines while InView is a call.
 	culled := 0
 	for _, c := range s.view.Each() {
 		t, sp := c.Unpack()
 		if sp.Hidden {
 			continue
 		}
-		if !bounds.Contains(t.Pos) {
+		if !bounds.Contains(t.Pos) && !s.res.sprites.InView(bounds, sp.ID, t.Pos, sp.Origin, scaleOrOne(t.Scale)) {
 			culled++
 			continue
 		}
@@ -66,7 +71,7 @@ func (s *SpriteExtract) Run(ctx *system.Context) {
 		if sp.Hidden {
 			continue
 		}
-		if !bounds.Contains(t.Pos) {
+		if !bounds.Contains(t.Pos) && !s.res.sprites.InView(bounds, sp.ID, t.Pos, sp.Origin, scaleOrOne(t.Scale)) {
 			culled++
 			continue
 		}

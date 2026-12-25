@@ -38,7 +38,8 @@ func HoldSprite(sc *asset.Scope, h gfx.SpriteHandle) {
 
 // SpriteStore resolves [gfx.SpriteHandle] values to sprites. Get one from
 // [StoresOf] or [SpriteStoreOf]. It is a small value; copy it freely. The zero
-// SpriteStore is "no store": only [Queue.Sort] accepts it.
+// SpriteStore is "no store": only [Queue.Sort] and [SpriteStore.InView]
+// accept it.
 type SpriteStore struct{ s *asset.Store[Sprite] }
 
 // SpriteStoreOf returns the sprite store of srv. It panics like
@@ -65,6 +66,24 @@ func (s SpriteStore) Err(h gfx.SpriteHandle) error { return s.s.Err(asset.Handle
 // Key returns the key h was loaded from, or the zero Key for a zero or stale
 // handle.
 func (s SpriteStore) Key(h gfx.SpriteHandle) asset.Key { return s.s.Key(asset.HandleOf[Sprite](h.Ref)) }
+
+// InView reports whether the sprite h, drawn at pos with the given pivot and
+// scale (see [Item]), can reach into bounds, for culling in extract systems.
+// It is conservative: it tests the circle around pos that holds the sprite at
+// any rotation, so it never drops a visible sprite but may keep one that is
+// just outside. A handle that is not ready counts with the placeholder's
+// size, and with the zero SpriteStore only pos counts. It does not allocate.
+func (s SpriteStore) InView(bounds gfx.Rect, h gfx.SpriteHandle, pos, origin, scale gfx.Vec2) bool {
+	// Most sprites are on screen by position alone, so the store is only
+	// read for the others.
+	if bounds.Contains(pos) {
+		return true
+	}
+	if s.s == nil {
+		return false
+	}
+	return bounds.Grow(s.Get(h).reach(origin, scale)).Contains(pos)
+}
 
 // Generic returns the underlying generic store, for loaders and tools that
 // work with asset.Handle[Sprite].

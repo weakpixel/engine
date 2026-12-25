@@ -156,8 +156,8 @@ func label(t *testing.T, v toolshell.Tool, id string) string {
 	return strings.Trim(string(f.Value), `"`)
 }
 
-// The engine culls a sprite by its position alone: with the texture's
-// top-left corner off screen the texture must still be queued.
+// With the texture's top-left corner off screen the texture must still be
+// queued, and stay where it is.
 func TestViewerStaysVisibleWhenPartlyOffscreen(t *testing.T) {
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 64, 32))); err != nil {

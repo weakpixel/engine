@@ -90,6 +90,29 @@ func TestExtractCullsAndSkipsInvisible(t *testing.T) {
 	}
 }
 
+// TestExtractCullsBySize checks that a particle whose position is off screen
+// (the view is -50..50) is queued while its picture can reach the view.
+func TestExtractCullsBySize(t *testing.T) {
+	w, s, _, q := newTestExtract(t)
+	srv := ecs.GetResource[fxEnv](w).srv
+	stores := render.StoresOf(srv)
+	ecs.SetResource(w, &stores)
+	ctx := ctxOf(w)
+	x := NewExtract(w, s)
+	x.Init(ctx)
+	// The effects have no sprite, so they draw the placeholder.
+	half := stores.Sprites.Get(gfx.SpriteHandle{}).Size.X / 2
+	for _, scale := range []float32{1, 100 / half} {
+		ent := spawnEmitter(w, fxfile.Emitter{Burst: 1, Scale: scale, LifeMin: 10, LifeMax: 10})
+		ecs.GetComp[gfx.Transform](w, ent).Pos = gfx.Vec2{X: 120}
+	}
+	s.Run(ctx)
+	x.Run(ctx)
+	if q.Len() != 1 || q.Culled() != 1 || q.At(0).Scale.X != 100/half {
+		t.Fatalf("queued %d, culled %d; want only the large particle queued", q.Len(), q.Culled())
+	}
+}
+
 func TestExtractNoAllocs(t *testing.T) {
 	w, s, x, q := newTestExtract(t)
 	ctx := ctxOf(w)

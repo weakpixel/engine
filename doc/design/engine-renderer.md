@@ -53,6 +53,8 @@ Draw (display rate): Renderer.Draw(screen, queue, camera, alpha)
   While the zoom changes under `PixelSnap`, rounding is no longer monotonic in alpha, so the union grows by half a pixel.
   Culling against `Pos` alone dropped a sliver at the trailing edge while the camera moved.
   No margin is needed for `PixelSnap`: rounding is monotonic, so the rounded blended view lies between the two rounded end views.
+- **Culling counts the size.**
+  Sprites and particles whose pivot is off screen test their circle around it (`SpriteStore.InView`), so a glow stays until its edge leaves.
 - `game.Engine` fixes this order and builds the schedule on the first `Update`, so user systems can only go into the four slots between snapshot and animation ([engine.md](../guide/engine/engine.md#tick-order)).
 - Animation is not a renderer feature: `AnimationSystem` writes `Sprite.ID` (and `Origin` for pivoted clips); the renderer only ever sees the current sprite.
 
@@ -170,7 +172,7 @@ Decisions:
   Insets are clamped to the frame; when the panel is smaller than its borders they shrink in proportion and the center vanishes, so there are no gaps or overlaps at any size.
   Tiling crops the last repeat (a fractional last repeat squeezes the next whole source pixel into the remaining space).
 - **Conservative culling.**
-  The extract adds the panel's scaled diagonal to the culling margin, so no origin or rotation can cull a visible panel; it does not know the frame, so a zero `Size` culls by pivot.
+  The extract adds the panel's scaled diagonal to the culling margin, so no origin or rotation can cull a visible panel.
 - **Screen space is a tag, `ScreenSpace`, not a component type per drawable.**
   One property ("fixed to the screen") then applies to sprites, panels and text alike, and editors show it as one feature.
   The extract systems split by archetype: world views exclude the tag, a screen view requires it, and view filters are checked once per archetype, so there is no per-entity cost.

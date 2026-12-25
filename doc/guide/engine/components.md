@@ -114,7 +114,7 @@ box := ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 260}}, gfx.NineSl
 ecs.GetComp[gfx.NineSlice](w, box).Size.X = 200
 ```
 
-With [`ScreenSpace`](#screenspace) the panel is drawn in screen space and not culled. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept; a panel with a zero `Size` has nothing to add, so grow `NineSliceExtract.Margin` for those. The `Panel` object (`Transform`, `NineSlice`) places one in a room; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
+With [`ScreenSpace`](#screenspace) the panel is drawn in screen space and not culled. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept. The `Panel` object (`Transform`, `NineSlice`) places one in a room; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
 
 ## Label
 

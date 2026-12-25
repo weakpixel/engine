@@ -8,8 +8,9 @@
 //   - *render.Queue: filled by the Extract systems
 //   - *render.Camera: written by the game, read for culling
 //   - *extract.Screen: the logical screen size, for culling
-//   - *render.LayerConfig and *render.Stores: optional, read by the SortQueue
-//     runner (Stores gives it the sprite store for texture batching)
+//   - *render.LayerConfig and *render.Stores: optional. The SortQueue
+//     runner reads both (Stores for texture batching), and the extract
+//     systems read the size of sprites from Stores, for culling
 //   - *asset.Server: read by the AssetSystem runner, which also publishes the
 //     tick's *asset.Events as a resource
 //
@@ -30,6 +31,7 @@ package extract
 
 import (
 	"image"
+	"math"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
@@ -156,12 +158,42 @@ type resources struct {
 	queue  *render.Queue
 	cam    *render.Camera
 	screen *Screen
+	// sprites gives the size of sprites for culling; zero without a Stores
+	// resource.
+	sprites render.SpriteStore
 }
 
 func (r *resources) init(w *ecs.World) {
 	r.queue = ecs.GetResource[render.Queue](w)
 	r.cam = ecs.GetResource[render.Camera](w)
 	r.screen = ecs.GetResource[Screen](w)
+	if st := ecs.GetResourceOrNil[render.Stores](w); st != nil {
+		r.sprites = st.Sprites
+	}
+}
+
+// panelSize is the size of the panel ns before scale. Like the Renderer, it
+// takes an axis with a zero Size from the image; without a sprite store that
+// axis stays zero.
+func (r *resources) panelSize(ns *gfx.NineSlice) gfx.Vec2 {
+	size := ns.Size
+	if (size.X != 0 && size.Y != 0) || r.sprites == (render.SpriteStore{}) {
+		return size
+	}
+	img := r.sprites.Get(ns.ID).Size
+	if size.X == 0 {
+		size.X = img.X
+	}
+	if size.Y == 0 {
+		size.Y = img.Y
+	}
+	return size
+}
+
+// diagonal is the length of the diagonal of a rectangle of the given size
+// and scale.
+func diagonal(size, scale gfx.Vec2) float32 {
+	return float32(math.Hypot(float64(size.X*scale.X), float64(size.Y*scale.Y)))
 }
 
 // bounds returns the world rectangle to cull against (everything this tick's

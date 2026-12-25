@@ -60,7 +60,7 @@ It is built from the user's module, like the level editor's game, and runs nativ
   Decoding stays with the tool, because it also loads what the file names.
   The anim tool embeds `Model`; the fx tool embeds only `DocStatus`, since its model is the emitter list and a copy of the selected emitter.
 - **Shared texture drawing.**
-  `editor/viewkit` holds what the tools that show a texture share: `Texture` (one sprite entity with its top-left corner at world (0, 0), pinned at the center of its visible part, since the engine culls a sprite by its position alone), `Frames` (frame outlines, label modes, hover, click selection and the Frames group with the frame collection, item ID the frame's position) and `Labels` (overlay text).
+  `editor/viewkit` holds what the tools that show a texture share: `Texture` (one sprite entity with its top-left corner at world (0, 0), pinned at the center of its visible part, since a pivot exactly at the corner would mean the default one), `Frames` (frame outlines, label modes, hover, click selection and the Frames group with the frame collection, item ID the frame's position) and `Labels` (overlay text).
   The texture, atlas and shader previewers use `Texture`; the atlas previewer uses `Frames` (ids `atlas.labels`, `atlas.frame`); every previewer that writes overlay text uses `Labels`.
 - **debugui stays out of the wasm build.** debugui is imported only by `toolshell/debugpanel` and `tools/wpix-editor/internal/native`, and Cobra, which the command line uses, only by `tools/wpix-editor/cmd`.
   A game module that builds `wpix-editor` for js/wasm (the extension does) then needs no new `go.sum` entries (neither for debugui nor for Cobra), because Go only asks for modules of packages it loads.

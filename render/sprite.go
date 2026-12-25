@@ -3,12 +3,14 @@ package render
 import (
 	"bytes"
 	"image"
+	"math"
 	"path"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/xmath"
 )
 
 // Sprite is a drawable rectangle of a texture: either one frame of an [Atlas]
@@ -45,6 +47,23 @@ func (sp *Sprite) source() *ebiten.Image {
 		return sp.sheet
 	}
 	return sp.Image
+}
+
+// reach is the largest distance from the sprite's pivot to any corner of its
+// untrimmed frame at the given scale, so no rotation or flip draws the sprite
+// farther than this from its position. A zero origin means the sprite's
+// default pivot.
+func (sp *Sprite) reach(origin, scale gfx.Vec2) float32 {
+	if origin == (gfx.Vec2{}) {
+		origin = sp.Origin
+	}
+	// The pivot splits each axis in two parts; the longer one counts. It
+	// may lie outside the frame, where one part is negative.
+	x := max(xmath.Abs(origin.X), xmath.Abs(1-origin.X)) * sp.Size.X * scale.X
+	y := max(xmath.Abs(origin.Y), xmath.Abs(1-origin.Y)) * sp.Size.Y * scale.Y
+	// Sqrt is one instruction; Hypot is a call, and a big world culls many
+	// sprites per tick.
+	return float32(math.Sqrt(float64(x*x + y*y)))
 }
 
 // defaultOrigin is the pivot of sprites whose source gives none: the center.
