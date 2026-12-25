@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0](https://github.com/weakpixel/engine/compare/v0.1.4...v0.2.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tilemap:** tile layers draw in chunks by default ([#137](https://github.com/weakpixel/engine/issues/137))
+
+### Features
+
+* names for collision layers in game.json, and duplicating a world layer ([#134](https://github.com/weakpixel/engine/issues/134)) ([5b46eaf](https://github.com/weakpixel/engine/commit/5b46eafd862806740ae73457a9774e9f988bf0cc))
+* **room:** a room sets its own effect of a layer ([#138](https://github.com/weakpixel/engine/issues/138)) ([6975327](https://github.com/weakpixel/engine/commit/6975327208ba7c1e7f269e1459fa35887203948b))
+* **script:** room.Layer finds a world layer by name ([#136](https://github.com/weakpixel/engine/issues/136)) ([faf0d23](https://github.com/weakpixel/engine/commit/faf0d23820644a8f6f82dbaf419a6799118ae24c))
+* **tilemap:** tile layers draw in chunks by default ([#137](https://github.com/weakpixel/engine/issues/137)) ([f5f80f9](https://github.com/weakpixel/engine/commit/f5f80f95888fa78145b9170911eafe7593dd2a83))
+
+
+### Bug Fixes
+
+* **render:** a world layer's shader also runs while the layer is empty ([#139](https://github.com/weakpixel/engine/issues/139)) ([c1b060d](https://github.com/weakpixel/engine/commit/c1b060dd8dfa74e064b8fab25b89fcf8d514f790))
+
 ## [0.1.4](https://github.com/weakpixel/engine/compare/v0.1.3...v0.1.4) (2026-12-25)
 
 
