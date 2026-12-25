@@ -317,7 +317,12 @@ func TestWorldRoomTools(t *testing.T) {
 		t.Errorf("room effects %+v", r.Effects)
 	}
 	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"main","effect":null}`), "hall")
-	mustContain(t, fail("set_room_effect", `{`+path+`,"room":"hall","layer":"back","effect":{"clear":"#101030"}}`), "has no effect")
+	mustContain(t, fail("set_room_effect", `{`+path+`,"room":"hall","layer":"back","effect":{"off":true,"clear":"#101030"}}`), "off with other fields")
+	call("set_room_effect", `{`+path+`,"room":"hall","layer":"back","effect":{"shader":"fog.kage","sampleBelow":true}}`)
+	if _, r, _ := worldfile.DecodeRoom([]byte(read()), "hall"); r.Effects["back"].Shader == nil || *r.Effects["back"].Shader != "fog.kage" {
+		t.Errorf("room effects %+v", r.Effects)
+	}
+	call("set_room_effect", `{`+path+`,"room":"hall","layer":"back","effect":null}`)
 	call("set_room_effect", `{`+path+`,"room":"hall","layer":"main","effect":null}`)
 	if strings.Contains(read(), `"effects"`) {
 		t.Error("null left the room's effects")

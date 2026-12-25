@@ -811,9 +811,25 @@ room.LayerVisible reports whether the game shows the layer id of the current wor
 room.LayerVisible(id string) bool
 ```
 
+### `room.OwnLayerClear`
+
+room.OwnLayerClear returns the color the active room shows. The errors are SetOwnLayerParam's.
+
+```text
+room.OwnLayerClear(id string) Color
+```
+
+### `room.OwnLayerParam`
+
+room.OwnLayerParam returns number i (0 to 3) of the Params the active room shows, to ease from it with SetOwnLayerParam. The errors are SetOwnLayerParam's.
+
+```text
+room.OwnLayerParam(id string, i int) float
+```
+
 ### `room.ResetLayer`
 
-room.ResetLayer takes back what the game changed on a layer: its visibility and its effect are the world file's again. An unknown layer, or no world, is an error.
+room.ResetLayer takes back what the game changed on a layer: its visibility and its effect are the world file's again, in the active room too. An unknown layer, or no world, is an error.
 
 ```text
 room.ResetLayer(id string)
@@ -857,6 +873,22 @@ room.SetLayerVisible shows or hides the layer id of the current world (Engine.Se
 
 ```text
 room.SetLayerVisible(id string, on bool)
+```
+
+### `room.SetOwnLayerClear`
+
+room.SetOwnLayerClear sets the color a layer starts from in every frame, for the active room only; a zero alpha is transparent. It lasts as long as SetOwnLayerParam's change, with the same errors.
+
+```text
+room.SetOwnLayerClear(id string, c Color)
+```
+
+### `room.SetOwnLayerParam`
+
+room.SetOwnLayerParam sets number i of the Params the shader of a layer's effect reads (0 is Params.x, 3 is Params.w) for the active room only, such as a storm that grows in one room. The effect may be the room's own or the world's. The change is gone when another room becomes the active one; SetLayerParam changes the world's value instead. An unknown layer, a layer without an effect in the room, or no world, is an error.
+
+```text
+room.SetOwnLayerParam(id string, i int, v float)
 ```
 
 ### `room.World`

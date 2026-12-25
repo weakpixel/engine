@@ -89,6 +89,70 @@ func (e *Engine) WorldLayerClear(id string) gfx.Color {
 	return c
 }
 
+// roomEffectLayer returns the installed world's layers, after checking that
+// the layer id shows an effect in the active room. It panics as method.
+func (e *Engine) roomEffectLayer(method, id string) *worldmap.Installed {
+	in := knownLayer(e.worldLayers(), method, id)
+	if _, ok := in.RoomClear(id); !ok {
+		panic(fmt.Sprintf("game: %s: layer %q has no effect in the active room", method, id))
+	}
+	return in
+}
+
+// SetRoomLayerParam sets number i of the Params that the shader of the
+// installed world's layer id reads in the active room: 0 is Params.x, 3 is
+// Params.w. The effect may be the room's own or the world's. Only this room
+// shows the change, and only until another room becomes the active one or this
+// one starts again ([Engine.ApplyRoomEffects]); a hot reload that changes the
+// room's entry for the layer and [Engine.ResetWorldLayer] take it back too.
+// It allocates nothing.
+//
+// It panics with `game: SetRoomLayerParam: ` and `unknown layer "<id>"` (also
+// when no world is installed), `layer "<id>" has no effect in the active
+// room`, or `param <i> is not in 0..3`.
+func (e *Engine) SetRoomLayerParam(id string, i int, v float32) {
+	const method = "SetRoomLayerParam"
+	in := e.roomEffectLayer(method, id)
+	checkParam(method, i)
+	in.SetRoomParam(id, i, v)
+}
+
+// RoomLayerParam returns the number [Engine.SetRoomLayerParam] sets, to ease
+// from it: what the active room shows. It panics as SetRoomLayerParam does.
+func (e *Engine) RoomLayerParam(id string, i int) float32 {
+	const method = "RoomLayerParam"
+	in := e.roomEffectLayer(method, id)
+	checkParam(method, i)
+	v, _ := in.RoomParam(id, i)
+	return v
+}
+
+// SetRoomLayerClear is [Engine.SetRoomLayerParam] for the color that the
+// layer starts from in every frame; a zero alpha is transparent.
+func (e *Engine) SetRoomLayerClear(id string, c gfx.Color) {
+	e.roomEffectLayer("SetRoomLayerClear", id).SetRoomClear(id, c)
+}
+
+// RoomLayerClear returns the color [Engine.SetRoomLayerClear] sets: what the
+// active room shows. It panics as SetRoomLayerParam does.
+func (e *Engine) RoomLayerClear(id string) gfx.Color {
+	c, _ := e.roomEffectLayer("RoomLayerClear", id).RoomClear(id)
+	return c
+}
+
+// RoomLayerEffect reports whether the installed world's layer id shows an
+// effect in the active room, the room's own or the world's; false without a
+// world and for an unknown id. The methods for the room's value panic
+// without one.
+func (e *Engine) RoomLayerEffect(id string) bool {
+	in := e.worldLayers()
+	if in == nil {
+		return false
+	}
+	_, ok := in.RoomClear(id)
+	return ok
+}
+
 // ResetWorldLayer is [Engine.ResetWorldLayers] for the layer id alone. It
 // panics with `game: ResetWorldLayer: unknown layer "<id>"` when no world is
 // installed or it has no layer id.

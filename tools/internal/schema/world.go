@@ -39,6 +39,10 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 	camera := map[string]any{"type": "object", "description": "Camera settings of the room; a room's go over the world's field by field."}
 	borders := map[string]any{"type": "string", "enum": []any{worldfile.BordersOpen, worldfile.BordersSlide, worldfile.BordersClosed},
 		"description": "open: the hero walks across the room's edges into the open rooms beside it, without a transition. slide: the same, but the view stays in the room and slides to the next one. A room's goes over the world's; absent is closed."}
+	blends := make([]any, 0, len(worldfile.BlendNames))
+	for _, b := range worldfile.BlendNames {
+		blends = append(blends, b)
+	}
 	content := objS("A room's content of a tile layer (cells) or an image layer (picture).", nil, map[string]any{
 		"cellOrigin": point,
 		"width":      map[string]any{"type": "integer", "minimum": 0},
@@ -57,17 +61,17 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		"layers": map[string]any{"type": "object", "additionalProperties": content,
 			"description": "The room's content of the world's tile and image layers, by layer id; a layer without an entry is empty."},
 		"effects": map[string]any{"type": "object",
-			"additionalProperties": objS("The room's values of a layer's effect; an absent one is the world's.", nil, map[string]any{
-				"clear":  strS("#rrggbb or #rrggbbaa the layer's image starts as."),
-				"params": params,
+			"additionalProperties": objS("The room's own effect of a layer, over the world's; an absent field is the world's.", nil, map[string]any{
+				"off":         map[string]any{"type": "boolean", "description": "No effect in this room; without other fields."},
+				"shader":      xAsset(strS("Kage shader, root-relative; empty for none. Without params beside it they are zero."), "shader"),
+				"params":      params,
+				"blend":       map[string]any{"type": "string", "enum": blends},
+				"clear":       strS("#rrggbb or #rrggbbaa the layer's image starts as."),
+				"sampleBelow": map[string]any{"type": "boolean"},
 			}),
-			"description": "The room's own look of the world's layer effects, by layer id. Only layers with an effect."},
+			"description": "The room's own effects of the world's layers, by layer id; the world need not give the layer an effect."},
 		"objects": map[string]any{"type": "array", "items": object},
 	})
-	blends := make([]any, 0, len(worldfile.BlendNames))
-	for _, b := range worldfile.BlendNames {
-		blends = append(blends, b)
-	}
 	kinds := make([]any, 0, len(worldfile.Kinds))
 	for _, k := range worldfile.Kinds {
 		kinds = append(kinds, k)

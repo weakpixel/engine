@@ -265,3 +265,42 @@ func light() { return world.Spawn(comp.Transform{}, comp.ParticleEmitter{Layer: 
 		t.Errorf("the light is on render layer %d, want 105", got)
 	}
 }
+
+// TestOwnLayerEffect: a script changes the effect of the active room, also of
+// a layer that has none in the world.
+func TestOwnLayerEffect(t *testing.T) {
+	world := strings.Replace(layerEffectWorld, `"objects":[]}`,
+		`"objects":[],"effects":{"main":{"params":[1,0,0,0]},"lights":{"off":true}}}`, 1)
+	te := newTestEngine(t, map[string]string{"w.world.json": world})
+	m := te.load(t, `
+func storm() {
+	room.SetOwnLayerParam("main", 0, room.OwnLayerParam("main", 0) + 0.5)
+	room.SetOwnLayerClear("main", rgba(0, 0, 40, 255))
+	return room.OwnLayerParam("main", 0)
+}
+func clear() { return room.OwnLayerClear("main") == rgba(0, 0, 40, 255) }
+func reset() { room.ResetLayer("main"); return room.OwnLayerParam("main", 0) }
+func off() { room.SetOwnLayerParam("lights", 0, 1) }
+func high() { room.SetOwnLayerParam("main", 4, 1) }
+func unknown() { return room.OwnLayerClear("nope") }
+`)
+	rm, err := te.e.LoadRoom("w.world.json", "", tilemap.SpawnOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gametest.StepUntil(t, te.e, 60, "the room spawns", rm.Spawned)
+	for _, c := range []struct{ fn, want string }{{"storm", "1.5"}, {"storm", "2"}, {"clear", "true"}, {"reset", "1"}} {
+		if res, err := te.call(t, m, c.fn); err != nil || format(res) != c.want {
+			t.Errorf("%s = %q, %v, want %s", c.fn, format(res), err, c.want)
+		}
+	}
+	for fn, want := range map[string]string{
+		"off":     `room.SetOwnLayerParam: layer "lights" has no effect in the active room`,
+		"high":    "room.SetOwnLayerParam: param 4 is not in 0..3",
+		"unknown": `room.OwnLayerClear: the world has no layer "nope"`,
+	} {
+		if _, err := te.call(t, m, fn); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: error %v, want %q", fn, err, want)
+		}
+	}
+}

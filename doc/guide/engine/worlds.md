@@ -98,7 +98,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 | `editor` | Data only editors read: the world grid, the default layer of new objects and per-layer snap grids. The runtime ignores it |
 | `rooms` | Every room of the world. A room is never a file of its own |
 
-A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, optional `borders` that go over the world's, optional [`props`](#custom-properties), optional [`effects`](#a-rooms-own-effect-values), its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
+A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, optional `borders` that go over the world's, optional [`props`](#custom-properties), optional [`effects`](#a-rooms-own-effects), its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
 
 A tileset file that is missing or cannot be loaded does not fail the world or its rooms: the cells of that tileset draw as placeholder tiles, the other cells draw as usual, and the tileset's own load error is reported once ([missing tilesets and images](tilemaps.md#missing-tilesets-and-images)). `World.Tilesets[i]` is then a failed handle (`TilesetStore.Err` says why). The same holds for an image of an image layer and an effect shader.
 
@@ -106,7 +106,7 @@ Asset keys in the document (tileset sources, images, shaders, prefabs, component
 
 ## Layers
 
-`layers` is the world's draw order, back to front. Every room uses exactly these layers and only places content on them; a room cannot add, reorder or restyle a layer, except for [its own effect values](#a-rooms-own-effect-values). `id` is the stable key, `name` the editor label, and `kind` (required) says what a room puts on the layer:
+`layers` is the world's draw order, back to front. Every room uses exactly these layers and only places content on them; a room cannot add, reorder or restyle a layer, except for [its own effects](#a-rooms-own-effects). `id` is the stable key, `name` the editor label, and `kind` (required) says what a room puts on the layer:
 
 | Kind | A room places | Layer fields |
 | --- | --- | --- |
@@ -159,7 +159,7 @@ if g, ok := e.WorldLayerGroup("water"); ok {
 }
 ```
 
-A change lasts as long as one of the visibility: across the rooms of the world, until another world installs or a reload changes the layer's `effect`. For a room that needs a value of its own, such as a darker cave, write [its own effect values](#a-rooms-own-effect-values) in the file: a script that sets them in `RoomEnter` runs only after the transition, so the room would show the old values first. The layer needs an `effect` in the file: a script call on a layer without one, on an unknown layer or without a world is an error, the Go methods panic, and `WorldLayerGroup` reports false. The calls allocate nothing. The level editor takes every change back when Play stops.
+A change lasts as long as one of the visibility: across the rooms of the world, until another world installs or a reload changes the layer's `effect`. For a room that needs an effect of its own, such as a darker cave, write [its own effects](#a-rooms-own-effects) in the file: a script that sets them in `RoomEnter` runs only after the transition, so the room would show the old values first. The layer needs an `effect` in the file: a script call on a layer without one, on an unknown layer or without a world is an error, the Go methods panic, and `WorldLayerGroup` reports false. That also holds for a layer that only rooms give an effect: [the calls for the active room](#a-rooms-own-effects) are for those. The calls allocate nothing. The level editor takes every change back when Play stops.
 
 | Panic | When |
 | --- | --- |
@@ -167,27 +167,59 @@ A change lasts as long as one of the visibility: across the rooms of the world, 
 | `game: <Method>: layer "<id>" has no effect` | The same, except the resets, for a layer without an `effect` in the file |
 | `game: <Method>: param <i> is not in 0..3` | `SetWorldLayerParam`, `WorldLayerParam` |
 
-### A room's own effect values
+### A room's own effects
 
-A room can replace the `clear` and the `params` of a layer's effect while it is the active room, for a dark crypt in a bright world:
+A room can have its own effect on any layer while it is the active room: a dark crypt in a bright world, a fog that only the swamp has, or no water effect in a dry cave.
 
 ```json
 "rooms": [
   { "id": "crypt", "effects": { "lights": { "clear": "#101018" } } },
-  { "id": "swamp", "effects": { "water": { "params": [2, 0, 0, 0] } } }
+  { "id": "swamp", "effects": { "fog": { "shader": "fx/fog.kage", "params": [0.4, 0, 0, 0], "sampleBelow": true } } },
+  { "id": "cave", "effects": { "water": { "off": true } } }
 ]
 ```
 
-`effects` is keyed by layer id, and the layer must have an `effect`. An entry sets `clear`, `params` (all four numbers) or both; what it leaves out is the world's. A transparent color is `"#00000000"`. The other options of the effect are the same in every room.
+`effects` is keyed by layer id. An entry has the fields of a layer's `effect`, and what it leaves out is the world's. The layer needs no `effect` in the world: the entry then starts from an empty one.
 
-- **The room wins.** While the room is active it shows its own values, whatever game code sets. The calls above always set and read the world's value, so night can fall while the hero is in the crypt, and it shows once the hero is outside. A room cannot be changed from code.
-- **When it changes.** With the [room director](rooms.md) the values change at the swap of a transition, so the new room never shows with the old look. Across [open and slide borders](rooms.md#open-borders) they change at once for the whole screen when the hero enters the room, also for the part of the old room still in view.
-- **Without the director**, the last room that spawned without `SpawnOptions.KeepEffects` is the active one. `Engine.ApplyRoomEffects(r)` picks another loaded room. When the active room unloads, the last loaded room that was active before takes over, or else the world's values show.
-- **A reload** changes the values of the active room at once.
+| Field | Meaning, and how to set nothing where the world has something |
+| --- | --- |
+| `shader` | The room's shader; `""` for none. The world's `params` are for the world's shader, so `params` that are absent beside a `shader` are zero |
+| `params` | All four numbers |
+| `blend` | `"normal"` is the default |
+| `clear` | `"#00000000"` is transparent |
+| `sampleBelow` | `false` turns it off |
+| `off` | `true` shows no effect in this room. No other field may be set beside it |
+
+- **The room wins.** While the room is active it shows its own effect, whatever the calls above set: they change and read the world's value. So night can fall while the hero is in the crypt, and it shows once the hero is outside.
+- **When it changes.** With the [room director](rooms.md) the effects change at the swap of a transition, so the new room never shows with the old look. Across [open and slide borders](rooms.md#open-borders) they change at once for the whole screen when the hero enters the room, also for the part of the old room still in view.
+- **Without the director**, the last room that spawned without `SpawnOptions.KeepEffects` is the active one. `Engine.ApplyRoomEffects(r)` picks another loaded room. When the active room unloads, the last loaded room that was active before takes over, or else the world's effects show.
+- **A reload** changes the effects of the active room at once.
+- **Loading.** The shaders of all rooms load with the world, so a room shows its effect from its first frame. A layer draws straight to the screen in a room without an effect on it, at no cost.
+
+**Changing it while the room is active.** These calls change what the active room shows, for a storm that grows in one room:
+
+```go
+// The storm in the swamp: ease the fog's strength towards 1.
+func Update(self, dt) {
+	now := room.OwnLayerParam("fog", 0)
+	room.SetOwnLayerParam("fog", 0, math.Lerp(now, 1, dt))
+}
+```
+
+| Script | Go | Does |
+| --- | --- | --- |
+| `room.SetOwnLayerParam(id, i, v)`, `OwnLayerParam(id, i)` | `e.SetRoomLayerParam(id, i, v)`, `RoomLayerParam(id, i)` | Set and read one number of the `Params` the room shows |
+| `room.SetOwnLayerClear(id, color)`, `OwnLayerClear(id)` | `e.SetRoomLayerClear(id, color)`, `RoomLayerClear(id)` | Set and read the clear color the room shows |
+| | `e.RoomLayerEffect(id)` | Reports whether the layer shows an effect in the active room |
+
+They work on every layer that shows an effect in the active room, the room's own or the world's, and never change the world's value. A change ends when another room becomes the active one, and entering the room again starts from the file. `room.ResetLayer`, a reload that changes the room's entry and Stop in the level editor take it back too. The active room is the one the hero is in, not the one of the object whose script calls. The calls allocate nothing.
 
 | Panic | When |
 | --- | --- |
 | `game: ApplyRoomEffects: not a spawned room` | `nil`, a document without a world, a room that has not spawned, or an unloaded one |
+| `game: <Method>: unknown layer "<id>"` | A `RoomLayer` method of the table: no installed world, or a layer id it does not have |
+| `game: <Method>: layer "<id>" has no effect in the active room` | The same, for a layer that shows none |
+| `game: <Method>: param <i> is not in 0..3` | `SetRoomLayerParam`, `RoomLayerParam` |
 
 ### Bands and layer fields
 
@@ -420,7 +452,7 @@ It refuses an input that is not a valid world, and the result always validates, 
 
 | Function | Does |
 | --- | --- |
-| `DuplicateLayer(doc, id, newID, content)` | Insert a copy of a layer directly in front of it, with its settings, custom properties and snap grid but no name. With `content`, the rooms' cells or picture and own effect values are copied too. Objects never are: the copy of an objects layer is empty |
+| `DuplicateLayer(doc, id, newID, content)` | Insert a copy of a layer directly in front of it, with its settings, custom properties and snap grid but no name. With `content`, the rooms' cells or picture and own effects are copied too. Objects never are: the copy of an objects layer is empty |
 | `CreateLayer(doc, layer, index)` | Insert a layer at `index` (0 is the back), with its kind and the fields that are set. The id must be new and not empty, the fields must fit the kind (a tile layer lists at least one tileset), and a world has at most 100 layers. The layer is empty in every room |
 | `RenameLayer(doc, id, newID)` | Rename a layer and rewrite every reference: the `layer` of objects and the room `layers` keys in every room, `editor.defaultLayer` and the key of `editor.layerGrids` |
 | `MoveLayer(doc, id, index)` | Move a layer to `index`; the layers between shift one band, rooms are not touched |
@@ -432,8 +464,9 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `SetWorldCamera(doc, camera)`, `SetRoomCamera(doc, room, camera)` | Replace the world's or a room's whole [camera block](#camera); `nil`, or a block that sets nothing, removes it. An invalid block is an error and changes nothing |
 | `SetWorldBorders(doc, borders)`, `SetRoomBorders(doc, room, borders)` | Set the world's or a room's `borders`; `""` removes it |
 | `SetProp(doc, target, name, value)`, `RenameProp(doc, target, name, to)` | Set, remove (`nil`) or rename a [custom property](#custom-properties) of a `PropTarget`: `{Room: id}`, `{Layer: id}` or, empty, the world. A property keeps its place |
-| `SetRoomEffect(doc, room, layer, values)` | Set a room's [own values](#a-rooms-own-effect-values) of a layer's effect, the whole entry; `nil` removes it |
-| `ClearRoomEffects(doc, layer)` | Remove those values in every room, so that `SetLayer` may remove the layer's effect |
+| `SetRoomEffect(doc, room, layer, values)` | Set a room's [own effect](#a-rooms-own-effects) of a layer, the whole entry; `nil` removes it |
+| `ClearRoomEffects(doc, layer)` | Remove the rooms' own effects of the layer, in every room |
+| `RemoveLayerEffect(doc, layer, keepRooms)` | Remove the layer's effect in the world, with the rooms' own ones. `keepRooms` keeps those and completes them, so that these rooms look as before. `SetLayer` refuses to remove an effect while rooms have their own |
 | `SetRoomImage(doc, room, layer, image)` | Set a room's picture of an image layer; `""` removes it, so the layer's default shows |
 | `ClearRoomLayer(doc, room, layer)` | Remove a room's cells or picture of a tile or image layer |
 | `SetObjectComponent`, `SetObjectField`, `AddObject` | Write one component (an override `{}` drops its entry), an asset field, or append an object record |
@@ -476,7 +509,7 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 | Missing or unknown `kind`, a field of another kind, missing or unknown `tilesets`, `opacity` outside 0 to 1, bad `tint` | `layers[<id>].<field>` |
 | Unknown `collisionLayer` name | `layers[<id>].collisionLayer` |
 | An entry for an unknown layer or an objects layer, cells for an image layer, an image for a tile layer | `rooms[<room>].layers[<id>]` |
-| Own effect values for an unknown layer or one without an `effect`, a bad `clear` | `rooms[<room>].effects[<id>]` |
+| A room's own effect for an unknown layer, a bad `clear` or `blend`, `off` with other fields | `rooms[<room>].effects[<id>]` |
 | `tiles` length not `width*height`, bad tile id or flip name, a `set` that is not one of the layer's tilesets | `rooms[<room>].layers[<id>].tiles[<n>]` |
 | The old world format: a room with `mapLayers` | `rooms[<room>].mapLayers` |
 | Duplicate object id, unknown `layer` or one that is not an objects layer, drawing object without `layer`, `Layer` offset outside 0 to 99, GOD errors | `rooms[<room>].objects[<id>]...` |
@@ -490,4 +523,4 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 | --- | --- |
 | Load | The World asset (layers, tilesets, effect shaders) loads once per world scope. The first room of a world decodes the whole document (its top level and every room's header). Later rooms decode only their own content and objects: the map loader keeps the last two decoded documents and reuses one while the file's bytes are unchanged (it still reads the file, and compares the bytes). Building a room's `Map` and spawning it costs time in proportion to its cells and objects. `BenchmarkLoadRoom` (one room of 32x32 tiles and 20 objects in a 50-room world of about 350 KB) takes about 1.6 ms |
 | Per tick | Nothing new: room maps draw through `TilemapExtract`, objects are ordinary entities |
-| Band effects | One screen-sized offscreen image per band with an `effect`, plus one composite draw per frame |
+| Band effects | One screen-sized offscreen image per band that shows an effect, plus one composite draw per frame. A band without an effect in the active room costs neither, but an image it had is kept until the world uninstalls |

@@ -81,3 +81,30 @@ func TestRoomEffectPixels(t *testing.T) {
 		t.Errorf("start draws %v, want the world's red", got)
 	}
 }
+
+// TestRoomOwnShaderPixels: a layer without an effect in the world has the
+// shader of a room in the room's first frame, and none in the next room.
+func TestRoomOwnShaderPixels(t *testing.T) {
+	doc := strings.Replace(roomWorld(`[]`), `{"id":"loft",`,
+		`{"id":"loft","effects":{"back":{"shader":"green.kage","params":[1,0,0,0],"clear":"#0000ff"}},`, 1)
+	files := roomFiles(t, doc)
+	files["green.kage"] = &fstest.MapFile{Data: []byte(kageParamGreen)}
+	e := newRoomEngine(t, files, nil)
+	shot := func() color.RGBA {
+		w, h := e.Layout(0, 0)
+		screen := ebiten.NewImage(w, h)
+		defer screen.Deallocate()
+		e.Draw(screen)
+		return rgba(screen, w-1, h-1)
+	}
+	loadRoom(t, e, "start")
+	before := shot()
+	loadRoom(t, e, "loft")
+	if got := shot(); got != (color.RGBA{G: 255, B: 255, A: 255}) {
+		t.Errorf("loft draws %v, want cyan", got)
+	}
+	loadRoom(t, e, "start")
+	if got := shot(); got != before {
+		t.Errorf("start draws %v, want %v", got, before)
+	}
+}

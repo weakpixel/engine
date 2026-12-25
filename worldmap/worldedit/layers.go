@@ -156,8 +156,9 @@ var layerKeys = []string{
 // rewritten so that each keeps its tile: a cell without a set names the
 // old first tileset, and one of the new first tileset loses its set.
 //
-// The Effect may not be removed while a room has values of its own for it
-// (the error names the rooms): see [ClearRoomEffects].
+// The Effect may not be removed while a room has an effect of its own on the
+// layer (the error names the rooms), because what the room leaves out would
+// change: use [RemoveLayerEffect].
 func SetLayer(doc []byte, l worldfile.Layer) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {

@@ -1,7 +1,7 @@
 package game
 
-// roomEffects is the engine's record of the active room, whose own values of
-// the layer effects show (worldfile.Room.Effects).
+// roomEffects is the engine's record of the active room, whose own layer
+// effects show (worldfile.Room.Effects).
 type roomEffects struct {
 	// owner is the active room: the last one that spawned without
 	// tilemap.SpawnOptions.KeepEffects or that ApplyRoomEffects picked; nil
@@ -11,13 +11,14 @@ type roomEffects struct {
 	version uint32
 }
 
-// ApplyRoomEffects makes rm the room whose own values of the layer effects
-// show, as if it had just spawned: what its "effects" in the world file set
-// goes over the world's values, field by field. Several rooms can be loaded at
+// ApplyRoomEffects makes rm the room whose own layer effects show, as if it
+// had just spawned: what its "effects" in the world file set goes over the
+// world's effects, field by field, and what the game changed in it before
+// ([Engine.SetRoomLayerParam]) is gone. Several rooms can be loaded at
 // once, and the last one to spawn without tilemap.SpawnOptions.KeepEffects
 // is the one that shows; call this to pick another. When the room unloads,
-// the last loaded room that showed its values before, or spawned without
-// KeepEffects, takes over, or else the world's values show. It allocates
+// the last loaded room that showed its effects before, or spawned without
+// KeepEffects, takes over, or else the world's effects show. It allocates
 // nothing.
 //
 // It panics with `game: ApplyRoomEffects: not a spawned room` for a room that
@@ -33,28 +34,29 @@ func (e *Engine) ApplyRoomEffects(rm *Room) {
 func (e *Engine) useRoomEffects(rm *Room) {
 	rm.effects = true
 	e.effects.owner = rm
-	e.showRoomEffects()
+	e.showRoomEffects(true)
 }
 
-// showRoomEffects gives the installed world the active room's values, or
+// showRoomEffects gives the installed world the active room's effects, or
 // none when there is no such room or it is of another world, whose layers may
-// have the same ids.
-func (e *Engine) showRoomEffects() {
+// have the same ids. entered says that the active room is another one than
+// before, or starts again.
+func (e *Engine) showRoomEffects(entered bool) {
 	if e.installed == nil {
 		return
 	}
 	owner := e.effects.owner
 	if owner == nil {
-		e.installed.in.SetRoom(nil)
+		e.installed.in.SetRoom(nil, entered)
 		return
 	}
 	room, _ := e.currentRoom(owner.world)
 	e.effects.version = owner.world.latest.version
 	if owner.world.ref != e.installed.world {
-		e.installed.in.SetRoom(nil)
+		e.installed.in.SetRoom(nil, entered)
 		return
 	}
-	e.installed.in.SetRoom(room.Effects)
+	e.installed.in.SetRoom(room.Effects, entered)
 }
 
 // syncRoomEffects shows the active room's values again when its world was
@@ -66,7 +68,7 @@ func (e *Engine) syncRoomEffects() {
 	}
 	// As for the camera: only once the new version is decoded.
 	if e.currentRoom(owner.world); owner.world.latest.version != e.effects.version {
-		e.showRoomEffects()
+		e.showRoomEffects(false)
 	}
 }
 
@@ -85,5 +87,5 @@ func (e *Engine) leaveRoomEffects(rm *Room) {
 			break
 		}
 	}
-	e.showRoomEffects()
+	e.showRoomEffects(true)
 }

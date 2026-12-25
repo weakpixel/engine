@@ -52,6 +52,12 @@ type GroupOptions struct {
 	// not count in [Stats].Groups. Without a pass that reads it the group
 	// is drawn for nothing.
 	NoComposite bool
+	// Off draws the group's layers as if the group were not there: straight
+	// onto what is below, without an image or a draw call of its own. The
+	// group keeps its ID and its layers, so an effect can come and go without
+	// Add and Remove. A pass that reads it with [TargetGroup] gets an empty
+	// image.
+	Off bool
 }
 
 // ClearColor converts c to a [GroupOptions].Clear: c is not premultiplied,
@@ -113,8 +119,8 @@ func (c *GroupConfig) Add(opts GroupOptions) GroupID {
 	return id
 }
 
-// Set replaces the options of group id. Changing only Params, Shader, Blend
-// or Clear does not allocate.
+// Set replaces the options of group id. Changing only Params, Shader, Blend,
+// Clear or Off does not allocate.
 //
 // Panics like [GroupConfig.Add], and with "render: unknown group" for an id
 // that Add did not return.

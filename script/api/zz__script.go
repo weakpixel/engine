@@ -96,12 +96,16 @@ func init() {
 		bind.Func{Name: "room.LayerClear", Fn: script_room_LayerClear, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Color}, Doc: "room.LayerClear returns the color SetLayerClear sets: the world's, also in a room that shows its own. The errors are SetLayerParam's."},
 		bind.Func{Name: "room.LayerParam", Fn: script_room_LayerParam, Params: []bind.Type{bind.String, bind.Int}, Results: []bind.Type{bind.Float}, Doc: "room.LayerParam returns number i (0 to 3) of the Params SetLayerParam sets, to ease from the value it has: the world's, also in a room that shows its own. The errors are SetLayerParam's."},
 		bind.Func{Name: "room.LayerVisible", Fn: script_room_LayerVisible, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.LayerVisible reports whether the game shows the layer id of the current world; false for an unknown layer or no world."},
-		bind.Func{Name: "room.ResetLayer", Fn: script_room_ResetLayer, Params: []bind.Type{bind.String}, Doc: "room.ResetLayer takes back what the game changed on a layer: its visibility and its effect are the world file's again. An unknown layer, or no world, is an error."},
+		bind.Func{Name: "room.OwnLayerClear", Fn: script_room_OwnLayerClear, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Color}, Doc: "room.OwnLayerClear returns the color the active room shows. The errors are SetOwnLayerParam's."},
+		bind.Func{Name: "room.OwnLayerParam", Fn: script_room_OwnLayerParam, Params: []bind.Type{bind.String, bind.Int}, Results: []bind.Type{bind.Float}, Doc: "room.OwnLayerParam returns number i (0 to 3) of the Params the active room shows, to ease from it with SetOwnLayerParam. The errors are SetOwnLayerParam's."},
+		bind.Func{Name: "room.ResetLayer", Fn: script_room_ResetLayer, Params: []bind.Type{bind.String}, Doc: "room.ResetLayer takes back what the game changed on a layer: its visibility and its effect are the world file's again, in the active room too. An unknown layer, or no world, is an error."},
 		bind.Func{Name: "room.Room", Fn: script_room_Room, Results: []bind.Type{bind.String}, Doc: "room.Room returns the id of the current room, \"\" before the first."},
 		bind.Func{Name: "room.Scrolled", Fn: script_room_Scrolled, Results: []bind.Type{bind.Bool}, Doc: "room.Scrolled reports whether the hero came into the current room across an open border, without a transition."},
 		bind.Func{Name: "room.SetLayerClear", Fn: script_room_SetLayerClear, Params: []bind.Type{bind.String, bind.Color}, Doc: "room.SetLayerClear sets the color a layer with an effect starts from in every frame, such as the ambient light of a light map; a zero alpha is transparent. It is the world's value as SetLayerParam's is, with the same errors."},
 		bind.Func{Name: "room.SetLayerParam", Fn: script_room_SetLayerParam, Params: []bind.Type{bind.String, bind.Int, bind.Float}, Doc: "room.SetLayerParam sets number i of the Params the shader of a layer's effect reads: 0 is Params.x, 3 is Params.w. It is the world's value: it stays while the world does, across its rooms, and starts from the world file again with another world. A room with Params of its own for the layer keeps showing those. An unknown layer, a layer without an effect, or no world, is an error."},
 		bind.Func{Name: "room.SetLayerVisible", Fn: script_room_SetLayerVisible, Params: []bind.Type{bind.String, bind.Bool}, Doc: "room.SetLayerVisible shows or hides the layer id of the current world (Engine.SetWorldLayerVisible): its tiles and objects alike. The world file's \"visible\" is the start value. An unknown layer, or no world, is an error."},
+		bind.Func{Name: "room.SetOwnLayerClear", Fn: script_room_SetOwnLayerClear, Params: []bind.Type{bind.String, bind.Color}, Doc: "room.SetOwnLayerClear sets the color a layer starts from in every frame, for the active room only; a zero alpha is transparent. It lasts as long as SetOwnLayerParam's change, with the same errors."},
+		bind.Func{Name: "room.SetOwnLayerParam", Fn: script_room_SetOwnLayerParam, Params: []bind.Type{bind.String, bind.Int, bind.Float}, Doc: "room.SetOwnLayerParam sets number i of the Params the shader of a layer's effect reads (0 is Params.x, 3 is Params.w) for the active room only, such as a storm that grows in one room. The effect may be the room's own or the world's. The change is gone when another room becomes the active one; SetLayerParam changes the world's value instead. An unknown layer, a layer without an effect in the room, or no world, is an error."},
 		bind.Func{Name: "room.World", Fn: script_room_World, Results: []bind.Type{bind.String}, Doc: "room.World returns the world key of the current room, \"\" before the first."},
 		bind.Func{Name: "scene.Name", Fn: script_scene_Name, Results: []bind.Type{bind.String}, Doc: "scene.Name returns the name of the scene whose system runs the script."},
 		bind.Func{Name: "scene.Pop", Fn: script_scene_Pop, Doc: "scene.Pop queues popping the top scene. It fails when only the root is on the stack (a push queued in the same tick does not count)."},
@@ -1672,6 +1676,54 @@ func script_room_LayerVisible(c *goscript.Call) error {
 	return nil
 }
 
+// script_room_OwnLayerClear is the script glue of roomOwnLayerClear, room.OwnLayerClear in scripts.
+func script_room_OwnLayerClear(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.OwnLayerClear", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	r0, err := roomOwnLayerClear(p0, p1)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(a.ColorValue(r0))
+	return nil
+}
+
+// script_room_OwnLayerParam is the script glue of roomOwnLayerParam, room.OwnLayerParam in scripts.
+func script_room_OwnLayerParam(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.OwnLayerParam", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Int(1)
+	if err != nil {
+		return err
+	}
+	r0, err := roomOwnLayerParam(p0, p1, int(p2))
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(bind.FloatValue(r0))
+	return nil
+}
+
 // script_room_ResetLayer is the script glue of roomResetLayer, room.ResetLayer in scripts.
 func script_room_ResetLayer(c *goscript.Call) error {
 	a, err := bind.Begin(c, "room.ResetLayer", 1, false)
@@ -1799,6 +1851,58 @@ func script_room_SetLayerVisible(c *goscript.Call) error {
 		return err
 	}
 	if err := roomSetLayerVisible(p0, p1, p2); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_room_SetOwnLayerClear is the script glue of roomSetOwnLayerClear, room.SetOwnLayerClear in scripts.
+func script_room_SetOwnLayerClear(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.SetOwnLayerClear", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Color(1)
+	if err != nil {
+		return err
+	}
+	if err := roomSetOwnLayerClear(p0, p1, p2); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_room_SetOwnLayerParam is the script glue of roomSetOwnLayerParam, room.SetOwnLayerParam in scripts.
+func script_room_SetOwnLayerParam(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.SetOwnLayerParam", 3, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Int(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.Float(2)
+	if err != nil {
+		return err
+	}
+	if err := roomSetOwnLayerParam(p0, p1, int(p2), float32(p3)); err != nil {
 		return a.Err(err)
 	}
 	return nil

@@ -23,6 +23,7 @@ water := groups.Add(render.GroupOptions{
 | `Clear` | The color the image starts from every frame. Zero is transparent. A visible `Clear` composites even when no item is in the group. |
 | `SampleBelow` | Copy the screen below the group and pass it to the shader as `imageSrc1`. One screen-sized copy per frame. |
 | `NoComposite` | Draw the group's layers into its image and never composite it, not even an empty group with a visible `Clear`. `Shader`, `Params`, `Blend` and `SampleBelow` are ignored and the group is not counted in `Stats().Groups`. Only [post passes that read it](#layers-as-pass-inputs) see the image. |
+| `Off` | Draw the group's layers as if there were no group, without a draw call of its own. The group keeps its id and its layers, so an effect can come and go; a pass that reads it gets an empty image. |
 
 Layers outside every group draw straight to the screen, as before. Layers above a group draw on top of its result.
 

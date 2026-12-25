@@ -27,8 +27,8 @@ type Room struct {
 	// content is Objects.
 	Layers  map[string]RoomLayer `json:"layers,omitempty"`
 	Objects []Object             `json:"objects"`
-	// Effects are the room's own values of the effects of the world's
-	// layers, by layer id. They show while the room is the active one.
+	// Effects are the room's own effects of the world's layers, by layer id.
+	// They show while the room is the active one.
 	Effects map[string]RoomEffect `json:"effects,omitempty"`
 
 	// oldFormat is set when the room has "mapLayers", the format before
@@ -51,18 +51,57 @@ func (r *Room) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// RoomEffect is a room's own values of a world layer's [Effect]. What is
-// absent is the world's.
+// RoomEffect is a room's own effect of a world layer. It goes over the
+// layer's [Effect] field by field, or over an empty one when the world gives
+// the layer none: what is absent is the world's.
 type RoomEffect struct {
+	// Off shows the layer without an effect. No other field may be set then.
+	Off bool `json:"off,omitempty"`
+	// Shader replaces Effect.Shader; "" is no shader, nil is absent. The
+	// world's Params are for the world's shader, so with a Shader here
+	// absent Params are zero.
+	Shader *string `json:"shader,omitempty"`
+	// Params replaces all four of Effect.Params; nil is absent.
+	Params *[4]float32 `json:"params,omitempty"`
+	// Blend replaces Effect.Blend; "" is absent, so the default is "normal".
+	Blend string `json:"blend,omitempty"`
 	// Clear replaces Effect.Clear ("#rrggbb[aa]"); "" is absent, so
 	// transparent is "#00000000". Read it with [ParseColor].
 	Clear string `json:"clear,omitempty"`
-	// Params replaces all four of Effect.Params; nil is absent.
-	Params *[4]float32 `json:"params,omitempty"`
+	// SampleBelow replaces Effect.SampleBelow; nil is absent.
+	SampleBelow *bool `json:"sampleBelow,omitempty"`
 }
 
 // IsZero reports whether the entry sets nothing.
-func (r RoomEffect) IsZero() bool { return r.Clear == "" && r.Params == nil }
+func (r RoomEffect) IsZero() bool { return r == RoomEffect{} }
+
+// Over returns the effect the room shows of a layer whose effect in the
+// world is fx, nil for none. It reports false when the room shows none.
+func (r RoomEffect) Over(fx *Effect) (Effect, bool) {
+	if r.Off || fx == nil && r.IsZero() {
+		return Effect{}, false
+	}
+	var o Effect
+	if fx != nil {
+		o = *fx
+	}
+	if r.Shader != nil {
+		o.Shader, o.Params = *r.Shader, [4]float32{}
+	}
+	if r.Params != nil {
+		o.Params = *r.Params
+	}
+	if r.Blend != "" {
+		o.Blend = r.Blend
+	}
+	if r.Clear != "" {
+		o.Clear = r.Clear
+	}
+	if r.SampleBelow != nil {
+		o.SampleBelow = *r.SampleBelow
+	}
+	return o, true
+}
 
 // RoomLayer is a room's content of one tile or image layer of the world.
 type RoomLayer struct {

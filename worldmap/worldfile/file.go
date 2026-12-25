@@ -209,6 +209,9 @@ type RoomRef struct {
 	// Borders is the room's own setting, "" for the world's
 	// ([File.BordersOf]).
 	Borders string
+	// Effects are the room's [Room.Effects], not checked: a world needs their
+	// shaders before the room loads.
+	Effects map[string]RoomEffect
 	// Raw is the room's whole JSON object. It shares memory with the data
 	// given to Decode.
 	Raw json.RawMessage
@@ -222,11 +225,13 @@ func (r *RoomRef) UnmarshalJSON(data []byte) error {
 		Position Vec    `json:"position"`
 		Size     Vec    `json:"size"`
 		Borders  string `json:"borders"`
+
+		Effects map[string]RoomEffect `json:"effects"`
 	}
 	if err := json.Unmarshal(data, &h); err != nil {
 		return err
 	}
-	*r = RoomRef{ID: h.ID, Name: h.Name, Position: h.Position, Size: h.Size, Borders: h.Borders, Raw: data}
+	*r = RoomRef{ID: h.ID, Name: h.Name, Position: h.Position, Size: h.Size, Borders: h.Borders, Effects: h.Effects, Raw: data}
 	return nil
 }
 
