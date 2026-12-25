@@ -257,7 +257,7 @@ func (c *chunkCache) freeChunk(ch *chunk) {
 // tiles would, and its render layer is not Y-sorted (a chunk has one SortY,
 // so its tiles could not sort against the sprites).
 func (s *TilemapExtract) chunked(l *Layer, tl *TileLayer) bool {
-	return tl.Chunked && s.chunks.canvases != nil && l.shape.sameInChunks(tl.Tint) &&
+	return tl.Chunked && s.chunks.canvases != nil && l.PerTile(tl.Tint) == PerTileNone &&
 		!s.layers.Options(tl.Layer).YSort
 }
 

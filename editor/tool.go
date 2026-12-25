@@ -55,6 +55,7 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 		s.pace.begin()
 	}
 	s.syncScripts()
+	s.watchPerTile()
 	// The tool clock stops what moves on its own: in edit mode with
 	// Animate off, and while Play is paused.
 	e.ToolTime().Paused = s.still && !s.play || s.play && s.paused

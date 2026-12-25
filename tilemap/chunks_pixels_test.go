@@ -173,7 +173,7 @@ func tileArt(t testing.TB, w, h int, soft bool) *fstest.MapFile {
 
 // TestSpawnedLayerMatchesTiles draws a room of 48x40 cells as it spawns and
 // with every layer tile by tile. Both must be the same picture, whether the
-// layer keeps its chunks or its tiles rule them out (cellShape); only a
+// layer keeps its chunks or its tiles rule them out (Layer.PerTile); only a
 // shader that uses the place inside its image tells a chunk from a tile.
 func TestSpawnedLayerMatchesTiles(t *testing.T) {
 	const w, h = 48, 40

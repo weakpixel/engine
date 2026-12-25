@@ -171,7 +171,7 @@ ecs.GetComp[tilemap.TileLayer](w, layer).Chunked = false
   | Tiles that reach out of their cells both sideways and up or down | They would overlap the next chunk in another order |
   | A tile that reaches out of its cell, and a translucent tint or an opacity below 1 | Overlapping tiles would blend once inside a chunk and twice at its edge |
 
-  Keep such tiles on a layer of their own, so that the others keep their chunks.
+  `Layer.PerTile(tint)` returns which of these applies. Keep such tiles on a layer of their own, so that the others keep their chunks.
 - **Animated tiles** stay out of the chunk image and are queued one by one, after their chunk. Canvas items sort before the sprites of their render layer, so they stay under the animated tiles.
 - **Also tile by tile:** in a render layer configured with `YSort` (a chunk has one `SortY`, its bottom, so its tiles could not sort against sprites), without a `*render.Canvases` resource, for a chunk whose tile sprites are still loading, and for chunks over the bake budget: at most 8 chunks are painted per tick, so a room start or a camera jump spreads the work over a few ticks instead of one long frame. Image layers ignore `Chunked`.
 - **Shaders:** a layer shader is not baked into the chunk image; it runs on the chunk item (and the animated tiles) every frame.

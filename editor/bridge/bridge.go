@@ -554,10 +554,15 @@ func (b *Bridge) sendWorld() {
 		ri[i] = roomInfo{ID: r.ID, Name: r.Name, Position: vec{r.Position.X, r.Position.Y}, Size: vec{r.Size.X, r.Size.Y}}
 	}
 	b.send(roomsMsg{Type: "rooms", Room: b.OpenRoom(), Rooms: ri})
+	b.sendLayers()
+}
+
+// sendLayers sends "layers", the open world's.
+func (b *Bridge) sendLayers() {
 	layers := b.WorldLayerList()
 	li := make([]layerInfo, len(layers))
 	for i, l := range layers {
-		li[i] = layerInfo{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: nonNil(l.Tilesets), YSort: l.YSort, Effect: l.Effect, Visible: l.Visible, Hidden: l.Hidden}
+		li[i] = layerInfo{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: nonNil(l.Tilesets), YSort: l.YSort, Effect: l.Effect, Visible: l.Visible, Hidden: l.Hidden, PerTile: l.PerTile}
 	}
 	b.send(layersMsg{Type: "layers", Layers: li})
 }
@@ -604,6 +609,8 @@ func (b *Bridge) event(ev editor.Event) {
 	switch ev := ev.(type) {
 	case editor.Edit:
 		b.send(editMsg{Type: "edit", Room: b.OpenRoom(), ID: ev.ID, Part: ev.Part, Component: ev.Component, JSON: ev.JSON, Override: ev.Override})
+	case editor.WorldLayersChanged:
+		b.sendLayers()
 	case editor.Applied:
 		b.applied(ev.Err)
 	case editor.Selection:

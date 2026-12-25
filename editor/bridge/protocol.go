@@ -16,6 +16,7 @@ import (
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
@@ -73,7 +74,7 @@ const (
 	// a tile layer's collisionLayer can have.
 	CapWorldCollisionLayers = "world.collision-layers"
 	// CapWorldLayerChunks: the build reads "chunked" of a world's tile
-	// layers, so a host may write it.
+	// layers, so a host may write it, and "layers" carries "perTile".
 	CapWorldLayerChunks = "world.layer-chunks"
 )
 
@@ -416,6 +417,9 @@ type layerInfo struct {
 	// toggle ("worldLayerHidden").
 	Visible bool `json:"visible"`
 	Hidden  bool `json:"hidden"`
+	// PerTile is why the open room draws the tile layer tile by tile, a
+	// tilemap.PerTile; left out for no reason.
+	PerTile tilemap.PerTile `json:"perTile,omitempty"`
 }
 
 // roomMoveMsg is editor.RoomMove: the host writes rooms[Room].position.

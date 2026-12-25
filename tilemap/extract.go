@@ -38,7 +38,7 @@ import (
 // tiles pre-rendered into a render.Canvases canvas the first time the chunk
 // is visible, plus one sprite item per visible animated tile (see
 // chunks.go). Chunks not drawn for a while are freed. A layer whose chunks
-// would show another picture than its tiles draws tile by tile (cellShape).
+// would show another picture than its tiles draws tile by tile ([Layer.PerTile]).
 //
 // Run does not allocate, except while it pre-renders a chunk (the queue
 // grows to its steady size during the first ticks).

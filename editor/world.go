@@ -88,6 +88,8 @@ type worldView struct {
 	// layers.
 	table      worldmap.LayerTable
 	layerInfos []WorldLayer
+	// perTile is why layers of the open room draw tile by tile.
+	perTile roomPerTile
 	// pos is the open room's position.
 	pos gfx.Vec2
 	// layers maps the id of each record of the open room to its "layer";
@@ -206,6 +208,11 @@ type WorldLayer struct {
 	// layer. Hidden is the editor's own toggle
 	// ([Session.SetWorldLayerHidden]).
 	Visible, Hidden bool
+	// PerTile is why the open room draws the tile layer tile by tile
+	// although chunks are on or could be, tilemap.PerTileNone for no reason,
+	// in the overview and while the room's map has not spawned. It depends on
+	// the room's tiles; [WorldLayersChanged] reports a change.
+	PerTile tilemap.PerTile
 }
 
 // WorldLayerList returns the draw layers of the open world, back to front,
@@ -217,6 +224,7 @@ func (s *Session) WorldLayerList() []WorldLayer {
 	out := append([]WorldLayer(nil), s.world.layerInfos...)
 	for i := range out {
 		out[i].Hidden = s.worldHidden.ids[out[i].ID]
+		out[i].PerTile = s.world.perTile.of(s.world.room, out[i].ID)
 	}
 	return out
 }

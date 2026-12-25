@@ -31,6 +31,7 @@ That is what made it possible to drop the Tiled map loader later without touchin
 - **Where chunks would change the picture of plain tiles, the layer draws tile by tile by itself.**
   `buildMap` notes per layer what its cells use (`cellShape`): scaled, animated and overhanging tiles.
   Only the tint is checked per tick, since game code can fade a layer.
+  `Layer.PerTile` names the reason, and the editor passes it on to its host.
   The alternative, painting a chunk at a higher resolution or splitting it by draw order, costs more memory and code for rare layers.
 - **A reload that changes `chunked` reaches spawned layers,** like the shader, unless game code wrote the field.
 

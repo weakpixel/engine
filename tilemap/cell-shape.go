@@ -17,27 +17,50 @@ type cellShape struct {
 	sideways, upright bool
 }
 
-// sameInChunks reports whether the layer, drawn with tint, looks the same in
-// chunks as tile by tile. Shaders are left out: what one makes of a chunk
-// instead of a tile is the author's choice ([TileLayer.Chunked]).
-func (c cellShape) sameInChunks(tint gfx.Color) bool {
+// PerTile is why a layer draws tile by tile although it asks for chunks
+// ([Layer.PerTile]). The values are short stable codes, for tools.
+type PerTile string
+
+const (
+	// PerTileNone: nothing speaks against chunks.
+	PerTileNone PerTile = ""
+	// PerTileScaled: a tile is scaled to the cell (tilerendersize "grid"),
+	// and would lose detail in a zoomed view.
+	PerTileScaled PerTile = "scaled"
+	// PerTileAnimated: a tile reaches out of its cell, and an animated tile,
+	// which draws after its chunk, would cover it.
+	PerTileAnimated PerTile = "animated-overlap"
+	// PerTileTwoWay: tiles reach out of their cells both sideways and up or
+	// down, and would overlap the next chunk in another order.
+	PerTileTwoWay PerTile = "two-way-overlap"
+	// PerTileTranslucent: a tile reaches out of its cell and the tint is
+	// translucent, so overlaps would show the edges of the chunks.
+	PerTileTranslucent PerTile = "translucent-overlap"
+)
+
+// PerTile returns why the layer, drawn with tint ([TileLayer.Tint]), cannot
+// draw in chunks without changing the picture, or [PerTileNone]. It does not
+// look at [Layer.Chunked]. Shaders are left out: what one makes of a chunk
+// instead of a tile is the author's choice. It is O(1) and allocates nothing.
+func (l *Layer) PerTile(tint gfx.Color) PerTile {
+	c := l.shape
 	overlaps := c.sideways || c.upright
 	switch {
 	case c.scaled:
-		return false
+		return PerTileScaled
 	case overlaps && c.animated:
-		return false // an animated tile would cover the tiles drawn after it
+		return PerTileAnimated
 	case c.sideways && c.upright:
 		// Tiles draw row by row through the whole layer, chunks one after the
 		// other: a tile that reaches into the chunk beside it, in another
 		// row, would be covered instead of covering.
-		return false
+		return PerTileTwoWay
 	case overlaps && translucent(tint):
 		// Overlapping tiles would fade as one picture inside a chunk, but
 		// not across the edge of two.
-		return false
+		return PerTileTranslucent
 	}
-	return true
+	return PerTileNone
 }
 
 // translucent reports whether tint lets through what is below; the zero

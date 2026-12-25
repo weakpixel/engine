@@ -25,7 +25,7 @@ A drawn component's `Layer` stays the sublayer offset in the record's band.
 | Direction | Type | Fields | Meaning |
 | --- | --- | --- | --- |
 | game → host | `rooms` | `room`, `rooms: [{id, name?, position: {x, y}, size: {x, y}}]` | The world's rooms in document order and the open room (`""` for the overview). Sent after every `open` and `document` that was applied. |
-| game → host | `layers` | `layers: [{id, kind, name?, ySort, effect, tilesets, visible, hidden}]` | The world's layers, back to front, for the host's layer panel: `kind` is `tiles`, `image` or `objects`, and `tilesets` lists a tile layer's tilesets (empty for the other kinds). `visible` is the layer's `visible` in the file (the game's visibility), `hidden` whether the editor hides it (`worldLayerHidden`). Sent with `rooms`. |
+| game → host | `layers` | `layers: [{id, kind, name?, ySort, effect, tilesets, visible, hidden, perTile?}]` | The world's layers, back to front, for the host's layer panel: `kind` is `tiles`, `image` or `objects`, and `tilesets` lists a tile layer's tilesets (empty for the other kinds). `visible` is the layer's `visible` in the file (the game's visibility), `hidden` whether the editor hides it (`worldLayerHidden`). `perTile` says why the open room draws a tile layer tile by tile in spite of `chunked` ([reasons](#why-a-layer-draws-tile-by-tile)). Sent with `rooms`, and alone when a `perTile` changes, such as when the room's map has loaded or a painted tile changes the reason. |
 | game → host | `roomMove` | `room`, `x`, `y` | A room drag in the overview ended: write `rooms[<room>].position`. The game counts the echo as applied, so the map does not spawn again. |
 | game → host | `roomOpen` | `room` | A double click on a room in the overview with the `"select"` tool, or on empty space outside the open room of a room view: open the room view, `open` with `<world>#<room>`; `room` `""` (a double click on no room in a room view) opens the overview, `<world>`. It changes no text, and the host owns the path and its tabs. |
 | game → host | `roomCreate` | `room`, `position: {x, y}`, `size: {x, y}` | A create drag ended: append `{id: <room>, position, size, objects: []}` to `rooms`, without a `name`. The game draws the rectangle until the next text and spawns the room's empty map from it. |
@@ -76,6 +76,22 @@ With a paint or erase brush the left button paints the cell under the cursor ins
 The game draws the stroke at once over the map (the tile, or a tint for an erased cell) and sends one `tiles` or `tileLayerResize` when the button is released.
 The preview stays until the room's map reloads from the host's new text, so the stroke never flickers back to the old cells.
 A stroke that changes nothing sends nothing.
+
+## Why a layer draws tile by tile
+
+`perTile` of a tile layer in `layers` is one of these codes (`tilemap.PerTile`), and is left out when chunks work, in the overview, and until the room's map has loaded.
+It depends on the tiles of the open room, so it can differ between rooms.
+It is a hint, not a problem: the picture is right, and only slower to draw.
+A host words it itself and shows a code it does not know in a general way.
+
+| `perTile` | The layer has |
+| --- | --- |
+| `scaled` | A tile scaled to the cell |
+| `animated-overlap` | A tile that reaches out of its cell, and an animated tile |
+| `two-way-overlap` | Tiles that reach out of their cells both sideways and up or down |
+| `translucent-overlap` | A tile that reaches out of its cell, and a translucent tint or an opacity below 1 |
+
+The reasons themselves are in the [tilemaps guide](../guide/engine/tilemaps.md#chunk-pre-rendering).
 
 ## Undo
 

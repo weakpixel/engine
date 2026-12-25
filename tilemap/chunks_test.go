@@ -166,19 +166,20 @@ func TestChunkedOnlyWhereItLooksTheSame(t *testing.T) {
 	tests := []struct {
 		name, set, fields, tiles string
 		chunked                  bool
+		why                      PerTile
 	}{
-		{"plain", "t", "", still, true},
-		{"translucent", "t", `,"opacity":0.5`, still, true},
-		{"animated", "t", "", anim, true},
-		{"tall", "tall", "", "0,0,0,0", true},
-		{"tall with an opaque tint", "tall", `,"tint":"#ff0000"`, "0,0,0,0", true},
-		{"tall and translucent", "tall", `,"opacity":0.5`, "0,0,0,0", false},
-		{"tall and animated", "waves", "", anim[:3] + ",1,1", false},
-		{"wide", "flat", "", "0,1,0,1", true},
-		{"wide turned upright", "flat", `,"opacity":0.5`, `{"id":0,"flip":["diagonal"]},null,null,null`, false},
-		{"tall and wide", "big", "", "0,0,0,0", false},
-		{"scaled to the cell", "fit", "", "0,0,0,0", false},
-		{"turned off", "t", `,"chunked":false`, still, false},
+		{"plain", "t", "", still, true, PerTileNone},
+		{"translucent", "t", `,"opacity":0.5`, still, true, PerTileNone},
+		{"animated", "t", "", anim, true, PerTileNone},
+		{"tall", "tall", "", "0,0,0,0", true, PerTileNone},
+		{"tall with an opaque tint", "tall", `,"tint":"#ff0000"`, "0,0,0,0", true, PerTileNone},
+		{"tall and translucent", "tall", `,"opacity":0.5`, "0,0,0,0", false, PerTileTranslucent},
+		{"tall and animated", "waves", "", anim[:3] + ",1,1", false, PerTileAnimated},
+		{"wide", "flat", "", "0,1,0,1", true, PerTileNone},
+		{"wide turned upright", "flat", `,"opacity":0.5`, `{"id":0,"flip":["diagonal"]},null,null,null`, false, PerTileTwoWay},
+		{"tall and wide", "big", "", "0,0,0,0", false, PerTileTwoWay},
+		{"scaled to the cell", "fit", "", "0,0,0,0", false, PerTileScaled},
+		{"turned off", "t", `,"chunked":false`, still, false, PerTileNone},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -187,7 +188,7 @@ func TestChunkedOnlyWhereItLooksTheSame(t *testing.T) {
 				tilesLayer("l", tc.set, tc.fields)+","+tilesLayer("beside", "tall", ""),
 				roomTiles("l", 4, 1, tc.tiles)+","+roomTiles("beside", 4, 1, "0,0,0,0")))
 			e := newXEnvFS(t, files, image.Pt(64, 64), 1)
-			e.spawn(mRoom, SpawnOptions{})
+			es := e.spawn(mRoom, SpawnOptions{})
 			e.look(gfx.Vec2{X: 16, Y: 4})
 			e.run(time.Millisecond)
 			canvas := func(layer int16) bool {
@@ -195,6 +196,10 @@ func TestChunkedOnlyWhereItLooksTheSame(t *testing.T) {
 			}
 			if got := canvas(0); got != tc.chunked {
 				t.Errorf("drew in chunks: %v, want %v", got, tc.chunked)
+			}
+			tl := tileLayerOf(e, es[0])
+			if got := e.ex.maps.Get(tl.Map).Layers[0].PerTile(tl.Tint); got != tc.why {
+				t.Errorf("PerTile = %q, want %q", got, tc.why)
 			}
 			if !canvas(1) {
 				t.Error("the layer beside it drew tile by tile")
