@@ -70,7 +70,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `world.rooms` | [World messages](editor-world-protocol.md). |
 | `world.layer-hidden` | The game takes `worldLayerHidden` (world messages). |
 | `world.room-effects` | A room's `effects` are read, `clear` and `params` only; an older build ignores them. |
-| `world.room-own-effects` | Every field of them, and layers without a world effect. |
+| `world.room-own-effects` | All of their fields, on every layer. |
 | `world.collision-layers` | `collisionLayers` (world messages). |
 | `world.layer-chunks` | A tile layer's `chunked` is read; an older build ignores it. |
 | `world.transitions` | `transitions` and `previewTransition` (world messages). |
