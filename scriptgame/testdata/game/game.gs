@@ -28,7 +28,7 @@ func main() {
 	engine.Speech(engine.SpeechConfig{Bus: engine.BusVoice, Volume: 0.8, Voices: 4})
 
 	engine.YSort(10, true)
-	light := engine.Group(engine.GroupConfig{From: 20, To: 21, Blend: engine.BlendMultiply, Clear: rgba(40, 40, 70, 255)})
+	light := engine.Group(engine.GroupConfig{From: 20, To: 21, Blend: engine.BlendMultiply, Clear: rgba(80, 80, 140, 128)})
 	glow := engine.PostTarget(2)
 	engine.PostPass(engine.Pass{Shader: "global/shaders/tint.kage", Params: list{1, 0.5, 0.5}, Extra: list{light}, Out: glow})
 	engine.PostPass(engine.Pass{Shader: "global/shaders/tint.kage", Src: glow})

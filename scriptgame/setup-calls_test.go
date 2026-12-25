@@ -9,6 +9,7 @@ import (
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/room"
 	"github.com/weakpixel/engine/script"
@@ -54,7 +55,7 @@ func TestSetupCalls(t *testing.T) {
 		t.Fatalf("%d groups, want 1", n)
 	}
 	g := e.Groups().Options(0)
-	if g.From != 20 || g.To != 21 || g.Blend != render.BlendMultiply || g.Clear.B != 70 || g.Clear.A != 255 {
+	if g.From != 20 || g.To != 21 || g.Blend != render.BlendMultiply || g.Clear != render.ClearColor(gfx.RGBA(80, 80, 140, 128)) {
 		t.Errorf("group = %+v", g)
 	}
 	post := e.Post()

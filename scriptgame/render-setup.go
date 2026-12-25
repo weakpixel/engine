@@ -3,7 +3,6 @@ package scriptgame
 import (
 	"errors"
 	"fmt"
-	"image/color"
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
@@ -178,7 +177,7 @@ func (d *describer) groupCall(c *goscript.Call) error {
 	conf := *gc
 	d.g.steps = append(d.g.steps, func(e *game.Engine) {
 		opts := conf.opts
-		opts.Clear = rgba(conf.clear)
+		opts.Clear = render.ClearColor(conf.clear)
 		if conf.shader != "" {
 			opts.Shader = render.LoadShader(e.Assets().Global(), conf.shader)
 		}
@@ -186,11 +185,6 @@ func (d *describer) groupCall(c *goscript.Call) error {
 	})
 	c.Return(goscript.Int(int64(render.TargetGroup(id))))
 	return nil
-}
-
-// rgba converts a packed color.
-func rgba(c gfx.Color) color.RGBA {
-	return color.RGBA{R: uint8(c >> 24), G: uint8(c >> 16), B: uint8(c >> 8), A: uint8(c)}
 }
 
 // input checks that t names an image a pass can read: the chain, the frame,

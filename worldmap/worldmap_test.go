@@ -240,6 +240,51 @@ func TestInstallVisibility(t *testing.T) {
 	}
 }
 
+// TestInstalledGroupAndReset: Group finds the group of a layer's effect,
+// and Reset gives the effect and the visibility of every layer back to the
+// file, without touching an editor's flag or the game's own group.
+func TestInstalledGroupAndReset(t *testing.T) {
+	w := loadWorld(t, strings.Replace(world, `{"id":"actors","kind":"objects","ySort":true}`, `{"id":"actors","kind":"objects","ySort":true,"visible":false}`, 1))
+	var layers render.LayerConfig
+	var groups render.GroupConfig
+	hud := groups.Add(render.GroupOptions{From: 10000, To: 10000})
+	in, err := Install(w, &layers, &groups)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fog, ok := in.Group("fog")
+	if !ok || fog == hud || groups.Options(fog).From != 200 {
+		t.Fatalf("Group(fog) = %v, %v", fog, ok)
+	}
+	for _, id := range []string{"back", "nope"} {
+		if _, ok := in.Group(id); ok {
+			t.Errorf("Group(%s) found a group", id)
+		}
+	}
+
+	start := groups.Options(fog)
+	changed := start
+	changed.Params[0], changed.Clear, changed.Blend = 9, color.RGBA{A: 255}, render.BlendNormal
+	groups.Set(fog, changed)
+	groups.Set(hud, render.GroupOptions{From: 10000, To: 10000, Params: [4]float32{1}})
+	in.SetVisible("actors", true)
+	in.SetVisible("back", false)
+	layers.SetHidden(0, render.HideEditor, true)
+	in.Reset()
+	if groups.Options(fog) != start || in.Visible("actors") || !in.Visible("back") {
+		t.Errorf("after Reset: fog %+v, actors %v, back %v", groups.Options(fog), in.Visible("actors"), in.Visible("back"))
+	}
+	if groups.Options(hud).Params[0] != 1 || !layers.HiddenBy(0, render.HideEditor) {
+		t.Error("Reset changed what the world does not own")
+	}
+
+	in.Uninstall()
+	in.Reset() // nothing left to reset
+	if _, ok := in.Group("fog"); ok || groups.Len() != 1 || layers.Hidden(150) {
+		t.Error("Reset after Uninstall brought something back")
+	}
+}
+
 // A world whose tileset or effect shader is missing still loads: it is Ready,
 // its handle for the tileset is Failed with the tileset's own error, and
 // that error is the only one reported.

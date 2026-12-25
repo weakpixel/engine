@@ -35,6 +35,7 @@ type GroupOptions struct {
 	Blend Blend
 	// Clear is what the group image is cleared to every frame. The zero
 	// value is transparent. A light map clears to the ambient light color.
+	// It is premultiplied; ClearColor makes one from a gfx.Color.
 	// A group whose Clear is not transparent is composited even when no
 	// item falls into it, so the ambient light still applies.
 	Clear color.RGBA
@@ -51,6 +52,14 @@ type GroupOptions struct {
 	// not count in [Stats].Groups. Without a pass that reads it the group
 	// is drawn for nothing.
 	NoComposite bool
+}
+
+// ClearColor converts c to a [GroupOptions].Clear: c is not premultiplied,
+// Clear is. The zero Color is transparent here, not opaque white.
+func ClearColor(c gfx.Color) color.RGBA {
+	a := uint8(c)
+	mul := func(v uint8) uint8 { return uint8(uint16(v) * uint16(a) / 255) }
+	return color.RGBA{R: mul(uint8(c >> 24)), G: mul(uint8(c >> 16)), B: mul(uint8(c >> 8)), A: a}
 }
 
 // GroupConfig holds the layer groups of a Renderer (see

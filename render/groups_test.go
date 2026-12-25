@@ -11,6 +11,26 @@ import (
 	"github.com/weakpixel/engine/gfx"
 )
 
+func TestClearColor(t *testing.T) {
+	tests := []struct {
+		name string
+		c    gfx.Color
+		want color.RGBA
+	}{
+		{"opaque", gfx.RGBA(40, 40, 70, 255), color.RGBA{R: 40, G: 40, B: 70, A: 255}},
+		{"half transparent", gfx.RGBA(200, 100, 0, 128), color.RGBA{R: 100, G: 50, A: 128}},
+		{"transparent white", gfx.RGBA(255, 255, 255, 0), color.RGBA{}},
+		{"zero", 0, color.RGBA{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ClearColor(tt.c); got != tt.want {
+				t.Errorf("ClearColor(%08x) = %v, want %v", uint32(tt.c), got, tt.want)
+			}
+		})
+	}
+}
+
 func TestGroupConfig(t *testing.T) {
 	var c GroupConfig
 	a := c.Add(GroupOptions{From: 5, To: 6})

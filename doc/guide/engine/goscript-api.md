@@ -779,6 +779,14 @@ room.JustEntered reports whether a room was entered in this tick or the previous
 room.JustEntered() bool
 ```
 
+### `room.LayerParam`
+
+room.LayerParam returns number i (0 to 3) of the Params of a layer's effect, to ease from the value it has. The errors are SetLayerParam's.
+
+```text
+room.LayerParam(id string, i int) float
+```
+
 ### `room.LayerVisible`
 
 room.LayerVisible reports whether the game shows the layer id of the current world; false for an unknown layer or no world.
@@ -801,6 +809,22 @@ room.Scrolled reports whether the hero came into the current room across an open
 
 ```text
 room.Scrolled() bool
+```
+
+### `room.SetLayerClear`
+
+room.SetLayerClear sets the color a layer with an effect starts from in every frame, such as the ambient light of a light map; a zero alpha is transparent. It lasts as long as SetLayerParam's value, with the same errors.
+
+```text
+room.SetLayerClear(id string, c Color)
+```
+
+### `room.SetLayerParam`
+
+room.SetLayerParam sets number i of the Params the shader of a layer's effect reads: 0 is Params.x, 3 is Params.w. The value stays while the world does, across its rooms, and starts from the world file again with another world. An unknown layer, a layer without an effect, or no world, is an error.
+
+```text
+room.SetLayerParam(id string, i int, v float)
 ```
 
 ### `room.SetLayerVisible`
