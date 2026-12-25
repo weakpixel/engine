@@ -246,6 +246,7 @@ func (d *describer) finish(name string) error {
 		return err
 	}
 	g := d.g
+	d.addDefaultBehaviors()
 	if !d.rooms {
 		// main has no settings for the rooms: the defaults.
 		d.addRooms(roomConfig{})
@@ -260,4 +261,22 @@ func (d *describer) finish(name string) error {
 		g.width, g.height = DefaultWidth, DefaultHeight
 	}
 	return nil
+}
+
+// addDefaultBehaviors adds the root's behaviors runner when main did not call
+// engine.Behaviors: in the stage of "scripts.objects" in game.json, else in
+// StageSimulate; "none" adds nothing. It comes after every step of main, so
+// the behaviors see what the systems and the collision of their stage did in
+// the same tick, as a call at the end of main would place them.
+func (d *describer) addDefaultBehaviors() {
+	if d.behaviors {
+		return
+	}
+	stage, run := game.StageSimulate, true
+	if name := d.config.Scripts.Objects; name != nil {
+		stage, run = behaviorStage(*name)
+	}
+	if run {
+		d.g.steps = append(d.g.steps, func(e *game.Engine) { e.AddRunner(stage, "behaviors", script.Behaviors()) })
+	}
 }

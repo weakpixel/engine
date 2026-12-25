@@ -1,6 +1,6 @@
 # Game settings: `game.json`
 
-`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with, the layers above every world, the names of the collision layers and the room transitions.
+`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with, the layers above every world, the names of the collision layers, the room transitions and where the objects' scripts run.
 It sits next to `game.gs`, is optional, and ships with the game.
 `game.gs` keeps the rest of the description: systems, scenes, effects.
 
@@ -16,7 +16,8 @@ It sits next to `game.gs`, is optional, and ships with the game.
   "screenLayers": [{ "id": "status" }, { "id": "menus" }],
   "collisionLayers": [{ "name": "player", "layer": 1 }, { "name": "wall", "layer": 4 }],
   "transitions": [{ "name": "dissolve", "shader": "global/fx/dissolve.kage", "out": 0.05, "in": 0.7 }],
-  "defaultTransition": "dissolve"
+  "defaultTransition": "dissolve",
+  "scripts": { "objects": "simulate" }
 }
 ```
 
@@ -42,6 +43,7 @@ Paths are asset keys.
 | `collisionLayers` | The [names of collision layers](#collision-layers) | none; Go games call `collision.NameLayers` | none |
 | `transitions` | The [transitions](#transitions) that room exits choose from | `engine.Transition`, without times | none |
 | `defaultTransition` | The transition of exits that name none | `Default` of `engine.RoomConfig` | `fade` |
+| `scripts.objects` | The [stage of the objects' scripts](#scripts), or `none` | `engine.Behaviors` | `simulate` |
 
 ## Collision layers
 
@@ -67,6 +69,20 @@ Each entry of `transitions` is a room transition drawn by a [shader](rooms.md#a-
 
 Exits choose by name, so two exits of one room can use different transitions, and two entries can share a shader with other times.
 `defaultTransition` may name an entry, a built-in one, or one that `engine.Transition` defines.
+
+## Scripts
+
+`scripts` says how scripts run.
+
+A script game runs the [`Script` components](scripting.md#behaviors) of its objects without a call.
+`scripts.objects` names the stage of the root's runner: `input`, `simulate` (the default), `camera` or `post`, the stages of [the tick](engine.md#tick-order).
+`none` runs no object scripts.
+Any other value is an error that lists these five.
+
+The runner is added after every system that `game.gs` adds, so in its stage the objects' scripts run after those systems, and after the collision events of the tick are sent.
+`engine.Behaviors(stage)` in `game.gs` puts the runner at the place of its call instead, among the systems of its stage.
+It is the other home of the setting: `game.json` with `scripts.objects` and a `game.gs` that calls `engine.Behaviors` is the usual error, and a second call is an error too.
+Scenes do not get a runner by default: a scene whose objects have scripts calls `scene.Behaviors(stage)`.
 
 ## One home per setting
 

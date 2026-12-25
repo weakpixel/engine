@@ -111,7 +111,7 @@ The [screen layers](screen-layers.md) stand only in `game.json`.
 | `engine.Rooms(...)`, `engine.Speech(...)` | Settings of the [room director](rooms.md), which every script game has, and the speech system; see [rooms and speech](#rooms-and-speech) |
 | `engine.Transition(name, shader)` | A room transition drawn by a post shader; see [transitions](#transitions) |
 | `engine.System(stage, name, lib, type)` | A [script system](scripting.md#running-a-script-system) in a stage (`engine.Input`, `Simulate`, `Camera`, `Post`) |
-| `engine.Behaviors(stage)` | The runner of `Script` components |
+| `engine.Behaviors(stage)` | Places the runner of `Script` components, at most once. Without the call the root runs them in `Simulate`, after the systems of `main`; [`scripts.objects` of `game.json`](game-config.md#scripts) picks another stage or none, and with the call it is an error |
 | `engine.Scene(name, engine.SceneOptions{...})` | A scene with its own `System` and `Behaviors` methods; scripts open it with `scene.Push(name)`. `Layer` is a [screen layer](screen-layers.md) by name, or a render layer |
 | `engine.StartWorld(world, room, spawn)` | The room of a [world](worlds.md) the game opens with; exactly once, here or in `game.json` (`room` `""` is the default room, `spawn` `""` places no traveler): through the room director. The key ends in `.world.json` |
 | `engine.DirectRun()` | Sets nothing: true when the room was [chosen by hand](#running-a-chosen-room) |
@@ -128,6 +128,7 @@ The Go callbacks of physics and collision (`Resolver`, `PreSolve`, `PostSolve`, 
 ### Rooms and speech
 
 Every script game has the [room director](rooms.md): exits, `room.GoTo` and [open borders](rooms.md#open-borders) work without a call. The hero needs a `RoomTraveler` for them, and a `CameraTarget` for the camera to follow it.
+Every script game also runs the scripts of its objects (the [behaviors](scripting.md#behaviors)) in the root; see [`scripts.objects`](game-config.md#scripts) to change the stage.
 Call `engine.Rooms(engine.RoomConfig{...})`, at most once, only to change its settings; `engine.Rooms()` is the defaults.
 The hooks name a function of a script library with `engine.Func(library, name)`:
 

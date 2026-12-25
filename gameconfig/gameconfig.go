@@ -49,10 +49,30 @@ type Config struct {
 	// does not check that name: game.gs may define it.
 	Transitions       []Transition
 	DefaultTransition *string
+	// Scripts is "scripts": how scripts run.
+	Scripts Scripts
 
 	// pos is where each key stands, as name:line:col.
 	pos map[string]string
 }
+
+// Scripts is "scripts".
+type Scripts struct {
+	// Objects is the stage in which the root runs the Script components of
+	// the objects (one of ObjectScriptStages), nil for the default,
+	// "simulate".
+	Objects *string
+}
+
+// ObjectScriptStages are the values of "scripts.objects": the stage that
+// runs the Script components of a script game's objects, or
+// ObjectScriptsNone for none. The names are those of game.Stage.String;
+// scriptgame checks that they stay so. This package does not import game.
+var ObjectScriptStages = []string{"input", "simulate", "camera", "post", ObjectScriptsNone}
+
+// ObjectScriptsNone is the value of "scripts.objects" that runs no object
+// scripts.
+const ObjectScriptsNone = "none"
 
 // Size is a width and a height, both greater than 0.
 type Size struct{ Width, Height int }
@@ -254,7 +274,7 @@ func (p *parser) size(path string) *Size {
 }
 
 // objects are the keys that hold an object.
-var objects = map[string]struct{}{"window": {}, "screen": {}, "input": {}, "start": {}}
+var objects = map[string]struct{}{"window": {}, "screen": {}, "input": {}, "start": {}, "scripts": {}}
 
 // fields sets the value of every other key.
 var fields = map[string]func(*parser, json.RawMessage) error{
@@ -305,6 +325,13 @@ var fields = map[string]func(*parser, json.RawMessage) error{
 	"defaultTransition": field(func(c *Config, v string) error {
 		c.DefaultTransition = &v
 		return notEmpty(v)
+	}),
+	"scripts.objects": field(func(c *Config, v string) error {
+		c.Scripts.Objects = &v
+		if !slices.Contains(ObjectScriptStages, v) {
+			return fmt.Errorf("%q is not one of %s", v, strings.Join(ObjectScriptStages, ", "))
+		}
+		return nil
 	}),
 	"start.room":  field(func(c *Config, v string) error { c.start().Room = v; return nil }),
 	"start.spawn": field(func(c *Config, v string) error { c.start().Spawn = v; return nil }),

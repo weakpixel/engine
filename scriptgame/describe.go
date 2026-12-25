@@ -28,10 +28,10 @@ type describer struct {
 	// calls that make a setting it has too.
 	config    *gameconfig.Config
 	conflicts []error
-	// physics, collision, rooms and speech are set once the call was made,
-	// for the "twice" and "both" errors; without the call, finish adds the
-	// rooms with their defaults.
-	physics, collision, rooms, speech bool
+	// physics, collision, rooms, speech and behaviors are set once the call
+	// was made, for the "twice" and "both" errors; without the call, finish
+	// adds the rooms and the root's behaviors runner with their defaults.
+	physics, collision, rooms, speech, behaviors bool
 	// camera and final are set once CameraRig and FinalPass were called.
 	camera, final bool
 	// groups are the layer groups described so far, in the order of their
@@ -237,10 +237,14 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 			return nil
 		},
 		"Behaviors": func(c *goscript.Call) error {
+			if d.behaviors {
+				return errors.New("called twice: the root has one behaviors runner")
+			}
 			stage, err := stageArg(c, 0)
 			if err != nil {
 				return err
 			}
+			d.behaviors = true
 			g.steps = append(g.steps, func(e *game.Engine) { e.AddRunner(stage, "behaviors", script.Behaviors()) })
 			return nil
 		},

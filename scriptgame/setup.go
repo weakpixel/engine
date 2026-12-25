@@ -12,8 +12,10 @@ import (
 // collision.NameLayers does), installs the script runtime on e with cfg, then adds what the
 // description names, in the order of the calls: the engine systems
 // (physics, collision, rooms, speech), the script systems and behaviors of
-// the root, and the scenes with their systems. The room director is always
-// installed, after the rest when main does not call engine.Rooms. A scene is pushed by a
+// the root, and the scenes with their systems. The root's behaviors runner and
+// the room director are always installed, after the rest when main does not
+// call engine.Behaviors or engine.Rooms (the runner in the stage that the
+// "scripts.objects" of game.json names, else Simulate). A scene is pushed by a
 // script (scene.Push) or by Go code. It returns the runtime.
 //
 // Call it once, before e's first Update, after the game's own packages are

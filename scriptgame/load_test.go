@@ -135,8 +135,9 @@ func main() {
 	if world, _ := g.FirstWorld(); world != "ok.world.json" {
 		t.Fatalf("the literal did not read back: first world %q", world)
 	}
-	// The steps are physics and the rooms, which every game gets.
-	if len(g.steps) != 2 || len(g.scenes) != 1 || len(g.scenes[0].steps) != 1 || g.scenes[0].opts.Layer != 5 {
+	// The steps are physics, and the behaviors runner and the rooms, which
+	// every game gets.
+	if len(g.steps) != 3 || len(g.scenes) != 1 || len(g.scenes[0].steps) != 1 || g.scenes[0].opts.Layer != 5 {
 		t.Errorf("steps %d, scenes %d", len(g.steps), len(g.scenes))
 	}
 }

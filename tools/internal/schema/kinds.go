@@ -177,7 +177,11 @@ func gameShape() (*god.TypeSchema, error) {
 			"in":     seconds("Seconds to uncover the new room; left out, the game's default."),
 		})),
 		"defaultTransition": str("Transition of exits that name none (default fade)."),
-		"title":             str("Title of the window."),
+		"scripts": obj("How scripts run.", nil, map[string]*god.TypeSchema{
+			"objects": str("Stage in which the root runs the Script components of the objects: " + strings.Join(gameconfig.ObjectScriptStages, ", ") +
+				" (default simulate); none runs no object scripts. engine.Behaviors in game.gs sets it too, at the place of its call."),
+		}),
+		"title": str("Title of the window."),
 		"window": obj("Size of the window.", []string{"width", "height"}, map[string]*god.TypeSchema{
 			"width": integer("Width in device-independent pixels (default 1280).", 1), "height": integer("Height (default 720).", 1),
 		}),

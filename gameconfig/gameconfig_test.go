@@ -26,6 +26,7 @@ const full = `{
     { "name": "dissolve", "shader": "global/dissolve.kage", "out": 0, "in": 0.7 }
   ],
   "defaultTransition": "iris",
+  "scripts": { "objects": "camera" },
   "collisionLayers": [{ "name": "wall", "layer": 4 }, { "name": "solid", "layer": 0 }]
 }
 `
@@ -72,6 +73,7 @@ func TestParse(t *testing.T) {
 			{Name: "dissolve", Shader: "global/dissolve.kage", Out: ptr(float32(0)), In: ptr(float32(0.7))},
 		},
 		DefaultTransition: ptr("iris"),
+		Scripts:           Scripts{Objects: ptr("camera")},
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("Parse = %+v, want %+v", c, want)
@@ -143,6 +145,13 @@ func TestParseErrors(t *testing.T) {
 			`4:1: transitions: "cut": out: -1 is less than 0`, "5:1: transitions: entry 5: in: a string does not fit here",
 			`transitions: "e": "shader" is missing`, `transitions: "e": in: -2 is less than 0`, `transitions: entry 7: unknown field "shade"`}},
 		{"default transition", `{"defaultTransition": ""}`, []string{"defaultTransition: the value is empty"}},
+		{"object scripts stage", `{"scripts": {"objects": "Simulate"}}`, []string{`scripts.objects: "Simulate" is not one of input, simulate, camera, post, none`}},
+		{"object scripts empty", `{"scripts": {"objects": ""}}`, []string{`scripts.objects: "" is not one of`}},
+		{"object scripts type", `{"scripts": {"objects": 3}}`, []string{"scripts.objects: want a string, got 3"}},
+		{"object scripts custom", `{"scripts": {"objects": "custom"}}`, []string{`scripts.objects: "custom" is not one of`}},
+		{"object scripts twice", `{"scripts": {"objects": "post", "objects": "none"}}`, []string{`"scripts.objects" is set twice`}},
+		{"scripts type", `{"scripts": "simulate"}`, []string{"scripts: want an object"}},
+		{"scripts unknown", `{"scripts": {"object": "post"}}`, []string{`unknown key "scripts.object"`}},
 		{"layer types", `{"screenLayers": [{"id": "a", "effect": {"params": "1"}}]}`, []string{"screenLayers: entry 0: effect.params: want a list of up to 4 numbers"}},
 		{"too many layers", `{"screenLayers": [` + strings.Repeat(`{},`, 100) + `{}]}`, []string{"101 layers, at most 100"}},
 		{"room without world", `{"start": {"room": "a"}}`, []string{`1:2: start: "world" is missing`}},
@@ -160,6 +169,22 @@ func TestParseErrors(t *testing.T) {
 			}
 			if n := strings.Count(err.Error(), "\n") + 1; n != len(tt.want) {
 				t.Errorf("%d problems, want %d:\n%v", n, len(tt.want), err)
+			}
+		})
+	}
+}
+
+// TestObjectScriptsValues: every stage name and "none" parses, and the
+// file keeps what it says.
+func TestObjectScriptsValues(t *testing.T) {
+	for _, v := range ObjectScriptStages {
+		t.Run(v, func(t *testing.T) {
+			c, err := Parse("game.json", []byte(`{"scripts": {"objects": "`+v+`"}}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.Scripts.Objects == nil || *c.Scripts.Objects != v {
+				t.Errorf("Scripts.Objects = %v, want %q", c.Scripts.Objects, v)
 			}
 		})
 	}

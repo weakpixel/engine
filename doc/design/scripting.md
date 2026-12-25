@@ -59,6 +59,8 @@ A behavior is one script per entity, named by the `Script` component ([guide](..
   `script.Behaviors()` is a `game.Runner` like `script.System`, added by the game where it fits against physics, on the root and on each scene that has behavior entities.
   It runs the entities `ctx.Scene` owns, found with `Engine.SceneOf` ([scenes.md](scenes.md#scenes)), so a pause scene's buttons run while the game below is frozen, through the scene stack's own rules.
   The design proposal had `Install` add one dispatcher per stage; the game knowing where its behaviors run against physics was worth more than one line of setup.
+  A script game gets the root's runner without a call, in the stage `game.json` names, `simulate` by default, because forgetting it fails silently and an editor can offer the stage.
+  Scenes stay opt-in.
 - **One Module per script and runtime.**
   Lowercase top-level vars are shared by every entity running the file, as in Go, so a script can count its bats.
   The runtime caches the module by script handle and checks the asset version once per tick; a new version gets fresh globals and rebuilt parameters, and `Spawn` does not run again, so per-entity state in bags survives an edit.

@@ -92,7 +92,8 @@ func Enter(self, other) { // collision.Enter
 func Despawn(self) { live-- }
 ```
 
-`script.Behaviors()` returns the runner that runs them. Add it to `StageSimulate` of the root, and of every scene whose entities have behaviors, where it fits against your other systems:
+A [script game](script-games.md) needs none of this: its root runs behaviors in `Simulate` ([`scripts.objects` of `game.json`](game-config.md#scripts) moves or stops it), and only a scene adds `scene.Behaviors(stage)`.
+`script.Behaviors()` returns the runner that runs them in a Go game. Add it to `StageSimulate` of the root, and of every scene whose entities have behaviors, where it fits against your other systems:
 
 ```go
 e.AddRunner(game.StageSimulate, "player input", playerInput)

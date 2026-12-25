@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
@@ -26,6 +27,7 @@ var settingKeys = map[string]string{
 	"Mapping":      "input.mappings",
 	"Players":      "input.players",
 	"StartWorld":   "start",
+	"Behaviors":    "scripts.objects",
 }
 
 // readConfig parses the game.json of src and puts its settings into the
@@ -106,4 +108,20 @@ func (d *describer) conflict(c *goscript.Call, name, key string) bool {
 	}
 	d.conflicts = append(d.conflicts, fmt.Errorf("%s: %s: %s sets %q too; keep one of them", c.Pos(), name, d.config.Pos(key), key))
 	return true
+}
+
+// behaviorStage is the stage of the root's behaviors runner that the
+// "scripts.objects" setting names, and false for gameconfig.ObjectScriptsNone.
+// A name that is none of gameconfig.ObjectScriptStages is not possible after
+// Parse.
+func behaviorStage(name string) (stage game.Stage, run bool) {
+	if name == gameconfig.ObjectScriptsNone {
+		return 0, false
+	}
+	for st := game.StageInput; st <= game.StagePost; st++ {
+		if st.String() == name {
+			return st, true
+		}
+	}
+	panic("scriptgame: unknown behaviors stage " + name)
 }
