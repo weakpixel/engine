@@ -152,6 +152,11 @@ func gameShape() (*god.TypeSchema, error) {
 	blend := str("How the layer is put on the picture below: " + strings.Join(worldfile.BlendNames, ", ") + " (default normal).")
 	clearColor := str("#rrggbb or #rrggbbaa the layer starts as in every frame.")
 	clearColor.Format = god.FormatColor
+	seconds := func(desc string) *god.TypeSchema {
+		s := number(desc)
+		s.Minimum = god.Ptr(0.0)
+		return s
+	}
 	return obj("", nil, map[string]*god.TypeSchema{
 		"screenLayers": list(obj("A layer above every world. The list is back to front.", []string{"id"}, map[string]*god.TypeSchema{
 			"id": str("Name that prefabs, scenes and scripts use."),
@@ -160,7 +165,14 @@ func gameShape() (*god.TypeSchema, error) {
 				"sampleBelow": boolean("The shader reads what is drawn below the layer."),
 			}),
 		})),
-		"title": str("Title of the window."),
+		"transitions": list(obj("A room transition drawn by a shader.", []string{"name", "shader"}, map[string]*god.TypeSchema{
+			"name":   str("Name that exits and scripts choose it by."),
+			"shader": str("Asset key of a Kage shader."),
+			"out":    seconds("Seconds to cover the old room; left out, the game's default."),
+			"in":     seconds("Seconds to uncover the new room; left out, the game's default."),
+		})),
+		"defaultTransition": str("Transition of exits that name none (default fade)."),
+		"title":             str("Title of the window."),
 		"window": obj("Size of the window.", []string{"width", "height"}, map[string]*god.TypeSchema{
 			"width": integer("Width in device-independent pixels (default 1280).", 1), "height": integer("Height (default 720).", 1),
 		}),

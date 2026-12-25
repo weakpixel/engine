@@ -127,6 +127,9 @@ func TestConfigErrors(t *testing.T) {
 		{"both files broken", "x := ", `{"titel": 1}`, []string{`game.json:1:2: unknown key "titel"`, "game.gs:"}},
 		{"no first room", "", `{}`, []string{`engine.StartWorld(world, room, spawn)`, `set "start" in game.json`}},
 		{"conflict and a bad call", "engine.TPS(1)\nengine.Players(\"a\")", `{"tps": 1}`, []string{`sets "tps" too`, "game.gs:5:"}},
+		{"transition in both", "engine.Transition(\"a\", \"b.kage\")", "{\"transitions\": [\n{\"name\": \"a\", \"shader\": \"a.kage\"}]}", []string{`: engine.Transition: game.json:2:1 defines the transition "a" too; keep one of them`}},
+		{"default in both", "engine.Rooms(engine.RoomConfig{Default: \"cut\"})", `{"defaultTransition": "fade"}`, []string{`: engine.Rooms: field Default: game.json:1:2 sets "defaultTransition" too; keep one of them`}},
+		{"unknown default", "", `{"defaultTransition": "a"}`, []string{`game.json:1:2: defaultTransition: the game has no transition "a"`}},
 		{"empty file", "", ``, []string{"game.json:1:1: "}},
 	}
 	for _, tt := range tests {

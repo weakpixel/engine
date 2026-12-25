@@ -42,6 +42,11 @@ type Config struct {
 	Start         *Start
 	// ScreenLayers are the layers above every world, back to front.
 	ScreenLayers []ScreenLayer
+	// Transitions are the room transitions the file defines, and
+	// DefaultTransition is the one that exits take without a name. Parse
+	// does not check that name: game.gs may define it.
+	Transitions       []Transition
+	DefaultTransition *string
 
 	// pos is where each key stands, as name:line:col.
 	pos map[string]string
@@ -147,6 +152,9 @@ type parser struct {
 	text []byte
 	dec  *json.Decoder
 	c    *Config
+	// value is where the value being read stands, for the fields that keep
+	// positions of their own.
+	value int
 	// ints are the widths and heights, joined to sizes by finish.
 	ints map[string]int
 	errs []error
@@ -209,6 +217,7 @@ func (p *parser) member(key string, at int) {
 	case isObject:
 		p.errorf(value, "%s: want an object", key)
 	default:
+		p.value = value
 		for _, err := range problems(set(p, raw)) {
 			at := value
 			if e, ok := err.(*errorAt); ok {
@@ -289,8 +298,13 @@ var fields = map[string]func(*parser, json.RawMessage) error{
 		return nil
 	}),
 	"screenLayers": screenLayers,
-	"start.room":   field(func(c *Config, v string) error { c.start().Room = v; return nil }),
-	"start.spawn":  field(func(c *Config, v string) error { c.start().Spawn = v; return nil }),
+	"transitions":  transitions,
+	"defaultTransition": field(func(c *Config, v string) error {
+		c.DefaultTransition = &v
+		return notEmpty(v)
+	}),
+	"start.room":  field(func(c *Config, v string) error { c.start().Room = v; return nil }),
+	"start.spawn": field(func(c *Config, v string) error { c.start().Spawn = v; return nil }),
 }
 
 // start returns c.Start, made when it is nil.

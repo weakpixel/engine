@@ -90,7 +90,7 @@ rooms.GoTo("", "checkpoint-2")                                        // same ro
 | `In` | 1 to 0 over the in time | Releases the hold at the end |
 
 - Loading starts only once the screen is covered, because the new room spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`, and no frame shows both: the new one spawns in the tick of the swap. The exception is a room with a component that names an asset beside an entity: that asset is only found at the spawn, and the swap waits for it.
-- Times are simulation time. The defaults are 0.25 s each way (`room.DefaultOut`, `room.DefaultIn`); `Start` uses the `"cut"` transition and no time.
+- Times are simulation time. The durations are those of the `GoTo` call (`room.Seconds`), else the transition's own (`RegisterTimed`), else `Config.Out` and `Config.In`, 0.25 s each by default (`room.DefaultOut`, `room.DefaultIn`); `Start` uses the `"cut"` transition and no time.
 - The input, camera and post stages keep running during a transition, so tweens advance and transitions can use them. `Config.KeepSimulating` keeps `StageSimulate` running too. The hold is engine-wide, so it holds the simulate systems of every scene, also of a menu pushed during the fade ([what runs when](engine.md#what-runs-when)).
 - A scene that covers the director's scene (a pause menu with the default options) stops the director with it: the transition waits until the scene is popped.
 - The director runs in `StagePost`. It does nothing but give exits and spawns their debug shapes while a `game.Tool` (the level editor) pauses the game. Transitions run on real time (`gfx.Time.Unscaled`), so the game's [time scale](engine.md#time) does not stretch them.
@@ -170,7 +170,7 @@ An exit does the same with `RoomExit.World`. `rooms.World()` is the current worl
 
 ## Custom transitions
 
-A transition must cover the whole screen at progress 1, because the swap happens then. There are three ways to write one.
+A transition must cover the whole screen at progress 1, because the swap happens then. There are three ways to write one. `rooms.Register(name, t)` gives it the durations of the config, and `rooms.RegisterTimed(name, t, out, in)` its own: 0 is at once, and a negative one takes the config's. `rooms.Transitions()` lists the names and `rooms.DefaultTransition()` the default one.
 
 ### A shader
 
@@ -272,7 +272,7 @@ rooms.Register("curtains", &curtains{})
 
 `room.Frame` holds `Engine`, `Phase`, `T` (the raw progress), `Progress` (`T` eased with `tween.InOutSine`), `Focus` (the first traveler on screen, in the old room during `Out` and in the new one during `In`), `From`, `To` and `Spawn`. One transition value runs one transition at a time.
 
-The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`room.Cut()`, nothing drawn). `room.Fade(color)` fades through another color through `render.PostChain.Fade`, which it resets to 0 at the end.
+The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`room.Cut()`, nothing drawn, with durations of 0, so the rooms swap at once). `room.Fade(color)` fades through another color through `render.PostChain.Fade`, which it resets to 0 at the end.
 
 ## Config
 
@@ -285,7 +285,7 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | `OnUnload` | none | Runs right before the director unloads a room, with the travelers already taken out of its objects. Use it to save what the room should remember. Not when the game closes or `Scene` is popped |
 | `OnError` | `log.Print` | Receives what goes wrong in a transition, in the loading of rooms and in the setup of open borders |
 | `Default` | `"fade"` | The transition of exits and `GoTo` calls that name none |
-| `Out`, `In` | 0.25 s | Cover and uncover times; negative means none |
+| `Out`, `In` | 0.25 s | Cover and uncover times of transitions without their own; negative means none |
 | `Slide` | 0.5 s | How long the view slides at a border with `"slide"`; negative means none |
 | `KeepSimulating` | false | Leaves `StageSimulate` running during transitions and slides |
 | `Scene` | nil | A `game.Scene`, not pushed yet, that gets the director instead of the root and loads the rooms ([scenes](engine.md#scenes)): popping or replacing it unloads the current room. Its rooms load once it is pushed |

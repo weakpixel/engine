@@ -1,8 +1,8 @@
 # Game settings: `game.json`
 
-`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with and the layers above every world.
+`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with, the layers above every world and the room transitions.
 It sits next to `game.gs`, is optional, and ships with the game.
-`game.gs` keeps the rest of the description: systems, scenes, transitions, effects.
+`game.gs` keeps the rest of the description: systems, scenes, effects.
 
 ```json
 {
@@ -13,7 +13,9 @@ It sits next to `game.gs`, is optional, and ships with the game.
   "startupScreen": true,
   "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 1 },
   "start": { "world": "start/start.world.json", "room": "start", "spawn": "" },
-  "screenLayers": [{ "id": "status" }, { "id": "menus" }]
+  "screenLayers": [{ "id": "status" }, { "id": "menus" }],
+  "transitions": [{ "name": "dissolve", "shader": "global/fx/dissolve.kage", "out": 0.05, "in": 0.7 }],
+  "defaultTransition": "dissolve"
 }
 ```
 
@@ -36,6 +38,21 @@ Paths are asset keys.
 | `start.world` | The [world](worlds.md) the game opens with, a `*.world.json` | `engine.StartWorld` | required, here or there |
 | `start.room`, `start.spawn` | The room, and the spawn point the hero arrives on | `engine.StartWorld` | the world's default room, none |
 | `screenLayers` | The [screen layers](screen-layers.md), back to front: a list of `{id, effect}` | none; Go games set `game.Config.ScreenLayers` | none |
+| `transitions` | The [transitions](#transitions) that room exits choose from | `engine.Transition`, without times | none |
+| `defaultTransition` | The transition of exits that name none | `Default` of `engine.RoomConfig` | `fade` |
+
+## Transitions
+
+Each entry of `transitions` is a room transition drawn by a [shader](rooms.md#a-shader):
+
+| Field | Meaning |
+| --- | --- |
+| `name` | What an exit (`RoomExit.Transition`) and `room.GoToWith` choose it by. `fade` and `cut` are built in and cannot be defined here |
+| `shader` | The asset key of the `.kage` file |
+| `out`, `in` | Seconds to cover the old room and to uncover the new one; 0 is at once. Left out, the transition takes the `Out` and `In` of `engine.RoomConfig` |
+
+Exits choose by name, so two exits of one room can use different transitions, and two entries can share a shader with other times.
+`defaultTransition` may name an entry, a built-in one, or one that `engine.Transition` defines.
 
 ## One home per setting
 
@@ -47,13 +64,19 @@ game.gs:4:2: engine.Title: game.json:2:3 sets "title" too; keep one of them
 ```
 
 The width and height are one setting, `start` is one setting with its room and spawn point, and `input.mappings` counts against every `engine.Mapping` call.
+Transitions may live in both files, but each name in one of them:
+
+```
+game.gs:5:2: engine.Transition: game.json:9:22 defines the transition "dissolve" too; keep one of them
+```
 
 Keep a setting in `game.gs` when it depends on something, such as `engine.DirectRun()`.
 
 ## Errors and reloading
 
 Unknown and repeated keys, wrong types and bad values are all reported at once, each as `game.json:line:col: problem`.
-Asset keys are checked when the engine loads them.
+A `defaultTransition` that neither file defines is an error too.
+Asset keys are checked when the engine loads them; [`wpix assets check`](../tools.md#assets) finds a missing transition shader before that.
 
 A saved `game.json` restarts the game in the same window, as a saved `game.gs` does ([script games](script-games.md#make-run-and-ship-a-game)).
 A version with errors prints them, and the old game keeps running.

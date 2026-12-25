@@ -175,6 +175,9 @@ type Session struct {
 	playEntities map[ecs.Entity]bool
 	// rooms is what the game's room director does of Play (play-rooms.go).
 	rooms playRooms
+	// transition is the room transition being previewed, nil for none
+	// (preview-transition.go).
+	transition *transitionPreview
 	// gameCamera is the game's camera, saved while the editor camera is in
 	// use (edit mode); editCamera is the editor's, saved during Play.
 	gameCamera, editCamera render.Camera
@@ -288,6 +291,7 @@ func (s *Session) Open(text []byte) error {
 
 // closeDocument unloads the open document and, in a world, its room maps.
 func (s *Session) closeDocument() {
+	s.endTransition()
 	if s.document != nil {
 		s.e.UnloadRoom(s.document)
 		s.document, s.objs, s.order, s.doc = nil, map[string]*object{}, nil, nil
@@ -370,6 +374,7 @@ func (s *Session) Apply(text []byte) error {
 	if s.document == nil {
 		return fmt.Errorf("editor: Apply before Open")
 	}
+	s.endTransition()
 	if s.world != nil {
 		return s.applyWorld(text)
 	}

@@ -41,7 +41,7 @@ func (s *Session) startRooms() {
 		// warned about it, and can still play its own objects.
 		return
 	}
-	d := ecs.GetResourceOrNil[room.Rooms](s.e.World())
+	d := s.director()
 	if d != nil && d.PlayFrom(s.world.key, s.world.room) {
 		s.rooms.director = d
 	}

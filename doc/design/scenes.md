@@ -52,6 +52,11 @@ Decisions:
   It holds every scene, a menu pushed during a fade included; no game needs a menu that simulates during a fade, and a per-scene hold would be one more case in the stage runner.
   A covered director stops with its scene, so a transition waits under a pause menu.
 - **Shader transitions borrow a post pass** that the director appends at `Begin` and removes at `End`, and find again by shader handle if game code changed the chain.
+- **Exits choose a transition, files define it.**
+  `game.json` lists transitions once and exits name them; there is no default per room or per world.
+  A transition has its own durations because a dissolve and a fade need different ones, and exits have none, since a second entry with the same shader does the same.
+- **The editor previews with the director's own transitions** (`Rooms.Preview`), so a preview cannot differ from the game.
+  It moves the camera to another room at the swap, because a dissolve from a room to itself shows nothing.
 - **The timing is a separate state machine** (`seq`, one event per tick), tested without an engine.
 
 Open borders ([guide](../guide/engine/rooms.md#open-borders)) have the same director move the hero without a transition.
