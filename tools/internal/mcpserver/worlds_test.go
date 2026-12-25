@@ -291,6 +291,11 @@ func TestWorldRoomTools(t *testing.T) {
 	if strings.Contains(read(), "opacity") {
 		t.Error("a null field is still written")
 	}
+	call("duplicate_world_layer", `{`+path+`,"id":"sky","newId":"clouds","content":true}`)
+	if _, r, err := worldfile.DecodeRoom([]byte(read()), "hall"); err != nil || r.Layers["clouds"].Image != "sky.png" {
+		t.Errorf("duplicate_world_layer: %+v, %v", r, err)
+	}
+	call("delete_world_layer", `{`+path+`,"id":"clouds"}`)
 	call("clear_room_layer", `{`+path+`,"room":"hall","layer":"sky"}`)
 	if strings.Contains(read(), "sky.png") {
 		t.Error("clear_room_layer left the picture")

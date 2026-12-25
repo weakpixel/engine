@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/room"
 )
 
@@ -56,5 +57,32 @@ func TestPreviewTransitionMessage(t *testing.T) {
 	f.recv(`{"type":"previewTransition","name":"nope"}`)
 	if got := f.host.take("error"); len(got) != 1 || got[0]["message"] != `bridge: previewTransition: room: unknown transition "nope"` {
 		t.Errorf("unknown name: %v", got)
+	}
+}
+
+// TestCollisionLayers: the bridge lists the names of the collision layers
+// after "ready", and again when a world opens after the game named others.
+func TestCollisionLayers(t *testing.T) {
+	name := func(n int, name string) {
+		collision.NameLayers(map[collision.Layers]string{collision.Layer(n): name})
+		t.Cleanup(func() { collision.NameLayers(map[collision.Layers]string{collision.Layer(n): ""}) })
+	}
+	f := worldFixture(t, "w.world.json")
+	want := func(when, names string) {
+		t.Helper()
+		got := f.host.take("collisionLayers")
+		if len(got) != 1 || fmt.Sprint(got[0]["names"]) != names {
+			t.Errorf("%s: %v, want %s", when, got, names)
+		}
+	}
+	name(4, "wall")
+	f.recv(`{"type":"status"}`)
+	want("ready", "[wall]")
+	name(1, "player")
+	f.recv(textMsg("open", "w.world.json#start", bridgeWorld(`{"x":0,"y":0}`)))
+	want("another one", "[player wall]")
+	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`)))
+	if got := f.host.take("collisionLayers"); len(got) != 0 {
+		t.Errorf("sent again unchanged: %v", got)
 	}
 }

@@ -1,6 +1,7 @@
 package collision
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -70,7 +71,13 @@ func TestLayerNamed(t *testing.T) {
 	if _, ok := LayerNamed("wall"); ok {
 		t.Fatal("LayerNamed found a name before NameLayers")
 	}
+	if got := LayerNames(); got != nil {
+		t.Fatalf("LayerNames before NameLayers = %v", got)
+	}
 	NameLayers(map[Layers]string{Layer(1): "player", Layer(4): "wall"})
+	if got := LayerNames(); !slices.Equal(got, []string{"player", "wall"}) {
+		t.Errorf("LayerNames = %v", got)
+	}
 	tests := []struct {
 		name string
 		want Layers

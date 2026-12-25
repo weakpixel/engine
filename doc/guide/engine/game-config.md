@@ -1,6 +1,6 @@
 # Game settings: `game.json`
 
-`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with, the layers above every world and the room transitions.
+`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with, the layers above every world, the names of the collision layers and the room transitions.
 It sits next to `game.gs`, is optional, and ships with the game.
 `game.gs` keeps the rest of the description: systems, scenes, effects.
 
@@ -14,6 +14,7 @@ It sits next to `game.gs`, is optional, and ships with the game.
   "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 1 },
   "start": { "world": "start/start.world.json", "room": "start", "spawn": "" },
   "screenLayers": [{ "id": "status" }, { "id": "menus" }],
+  "collisionLayers": [{ "name": "player", "layer": 1 }, { "name": "wall", "layer": 4 }],
   "transitions": [{ "name": "dissolve", "shader": "global/fx/dissolve.kage", "out": 0.05, "in": 0.7 }],
   "defaultTransition": "dissolve"
 }
@@ -38,8 +39,21 @@ Paths are asset keys.
 | `start.world` | The [world](worlds.md) the game opens with, a `*.world.json` | `engine.StartWorld` | required, here or there |
 | `start.room`, `start.spawn` | The room, and the spawn point the hero arrives on | `engine.StartWorld` | the world's default room, none |
 | `screenLayers` | The [screen layers](screen-layers.md), back to front: a list of `{id, effect}` | none; Go games set `game.Config.ScreenLayers` | none |
+| `collisionLayers` | The [names of collision layers](#collision-layers) | none; Go games call `collision.NameLayers` | none |
 | `transitions` | The [transitions](#transitions) that room exits choose from | `engine.Transition`, without times | none |
 | `defaultTransition` | The transition of exits that name none | `Default` of `engine.RoomConfig` | `fade` |
+
+## Collision layers
+
+Each entry of `collisionLayers` names one of the 32 [collision layers](collision.md):
+
+| Field | Meaning |
+| --- | --- |
+| `name` | What the `collisionLayer` of a world's [tile layer](worlds.md#layers) and `collision.Layer(name)` in scripts use |
+| `layer` | The number of the layer, 0 to 31. In a collider's `Layer` and `Mask` it is the bit `1 << layer` |
+
+A name and a number are listed once.
+A world whose tile layer has a `collisionLayer` that is not listed does not load, and `wpix assets check` reports it.
 
 ## Transitions
 

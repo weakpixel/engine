@@ -2,12 +2,14 @@ package scriptgame
 
 import (
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/room"
 	"github.com/weakpixel/engine/script"
 )
 
-// Setup installs the script runtime on e with cfg, then adds what the
+// Setup names the collision layers of game.json (for the whole process, as
+// collision.NameLayers does), installs the script runtime on e with cfg, then adds what the
 // description names, in the order of the calls: the engine systems
 // (physics, collision, rooms, speech), the script systems and behaviors of
 // the root, and the scenes with their systems. The room director is always
@@ -18,6 +20,7 @@ import (
 // imported (Install reads the registered components). A Go game adds its
 // own systems after it.
 func (g *Game) Setup(e *game.Engine, cfg script.Config) *script.Runtime {
+	collision.NameLayers(g.collisionLayers) // before a room loads
 	rt := script.Install(e, cfg)
 	if len(g.mappings) > 0 {
 		router := e.Input()

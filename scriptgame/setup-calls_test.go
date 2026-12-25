@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
@@ -109,6 +110,20 @@ func TestScreenLayers(t *testing.T) {
 	}
 	if src := e.Post().Passes[0].Src; src != render.TargetGroup(1) || e.Groups().Options(1).From != 3 {
 		t.Errorf("the pass reads %v, group 1 is %+v", src, e.Groups().Options(1))
+	}
+}
+
+// TestCollisionLayerNames: the names of game.json are known before a room
+// loads, for the tile layers of worlds and for scripts.
+func TestCollisionLayerNames(t *testing.T) {
+	g, err := loadBoth("", `{"start": {"world": "start/start.world.json"}, "collisionLayers": [{"name": "config-wall", "layer": 4}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { collision.NameLayers(map[collision.Layers]string{collision.Layer(4): ""}) })
+	newTestEngine(t, g)
+	if l, ok := collision.LayerNamed("config-wall"); !ok || l != collision.Layer(4) {
+		t.Errorf("config-wall is %v, %v, want layer 4", l, ok)
 	}
 }
 

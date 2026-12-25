@@ -3,6 +3,7 @@ package scriptgame
 import (
 	"fmt"
 
+	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
@@ -64,6 +65,12 @@ func (d *describer) readConfig(src Source) error {
 	g.addTransitions(c.Transitions)
 	for _, l := range c.ScreenLayers {
 		g.screenLayers = append(g.screenLayers, worldmap.ScreenLayer(l))
+	}
+	if len(c.CollisionLayers) > 0 {
+		g.collisionLayers = make(map[collision.Layers]string, len(c.CollisionLayers))
+	}
+	for _, l := range c.CollisionLayers {
+		g.collisionLayers[collision.Layer(*l.Layer)] = l.Name
 	}
 	return nil
 }

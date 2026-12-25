@@ -25,7 +25,8 @@ const full = `{
     { "name": "iris", "shader": "global/iris.kage" },
     { "name": "dissolve", "shader": "global/dissolve.kage", "out": 0, "in": 0.7 }
   ],
-  "defaultTransition": "iris"
+  "defaultTransition": "iris",
+  "collisionLayers": [{ "name": "wall", "layer": 4 }, { "name": "solid", "layer": 0 }]
 }
 `
 
@@ -65,6 +66,7 @@ func TestParse(t *testing.T) {
 		ScreenLayers: []ScreenLayer{{ID: "dialog"}, {ID: "menus", Effect: &worldfile.Effect{
 			Shader: "global/dim.kage", Params: [4]float32{1, 2}, Blend: "screen", Clear: "#00000080", SampleBelow: true,
 		}}},
+		CollisionLayers: []CollisionLayer{{Name: "wall", Layer: ptr(4)}, {Name: "solid", Layer: ptr(0)}},
 		Transitions: []Transition{
 			{Name: "iris", Shader: "global/iris.kage"},
 			{Name: "dissolve", Shader: "global/dissolve.kage", Out: ptr(float32(0)), In: ptr(float32(0.7))},
@@ -127,6 +129,12 @@ func TestParseErrors(t *testing.T) {
 			`2:14: screenLayers: "a" is listed twice`, `3:1: screenLayers: entry 2: "id" is missing`,
 			`4:1: screenLayers: entry 3: unknown field "efect"`, "4:27: screenLayers: entry 4: want an object with an id and an effect, got 3",
 			`5:1: screenLayers: "c": effect.blend: unknown blend "x"`, `5:1: screenLayers: "c": effect.clear: color "red"`}},
+		{"collision layers type", `{"collisionLayers": {"wall": 4}}`, []string{"1:21: collisionLayers: want a list of objects"}},
+		{"collision layers entries", "{\"collisionLayers\": [\n{\"name\": \"a\", \"layer\": 1}, {\"name\": \"a\", \"layer\": 1},\n{\"layer\": 2}, {\"name\": \"b\"},\n{\"name\": \"c\", \"layer\": 32}, {\"name\": \"d\", \"layer\": -1}, \"e\", {\"name\": \"f\", \"layer\": \"1\"}]}", []string{
+			`2:28: collisionLayers: "a" is listed twice`, `2:28: collisionLayers: "a": layer 1 is "a" already`,
+			`3:1: collisionLayers: entry 2: "name" is missing`, `3:15: collisionLayers: "b": "layer" is missing`,
+			`4:1: collisionLayers: "c": layer 32 is not in 0..31`, `collisionLayers: "d": layer -1 is not in 0..31`,
+			`collisionLayers: entry 6: want an object with a name and a layer, got "e"`, "collisionLayers: entry 7: layer: a string does not fit here"}},
 		{"transitions type", `{"transitions": 1}`, []string{"1:17: transitions: want a list of objects"}},
 		{"transitions entries", "{\"transitions\": [\n{\"name\": \"a\", \"shader\": \"a.kage\"}, {\"name\": \"a\", \"shader\": \"b.kage\"},\n{\"shader\": \"a.kage\"}, 3,\n{\"name\": \"cut\", \"shader\": \"c.png\", \"out\": -1},\n{\"name\": \"d\", \"in\": \"x\"}, {\"name\": \"e\", \"in\": -2}, {\"name\": \"f\", \"shade\": 1}]}", []string{
 			`2:36: transitions: "a" is listed twice`, `3:1: transitions: entry 2: "name" is missing`,

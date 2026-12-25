@@ -68,6 +68,7 @@ Layers are a `uint32` bitmask (32 layers) with helpers, so game code never spell
 | `l.With(o)`, `l.Without(o)`, `l.IsEmpty()` | add, remove, empty |
 | `l.String()` | `"1\|3\|4"`, or names: `NameLayers(map[Layers]string{Player: "player"})` gives `"player\|3"` (startup only, changes no behavior) |
 | `LayerNamed(name)` | the layer `NameLayers` gave that name, and false for an unknown name; it scans the 32 names, so look a name up once |
+| `LayerNames()` | the names given with `NameLayers`, in the order of their layers |
 | `c.Detects(&o)`, `c.DetectedBy(&o)`, `c.LayerOrDefault()` | the rule above, and the zero-Layer default |
 
 For rules a mask cannot express (a bullet ignores its shooter), set `Config.Filter func(self, other ecs.Entity) bool`. It is called per detecting side after the mask test; false drops that side. It is not called for tile grids.

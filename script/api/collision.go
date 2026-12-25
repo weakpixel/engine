@@ -16,7 +16,7 @@ import (
 func collisionLayer(name string) (collision.Layers, error) {
 	l, ok := collision.LayerNamed(name)
 	if !ok {
-		return 0, fmt.Errorf("no layer named %q (collision.NameLayers)", name)
+		return 0, fmt.Errorf("no layer named %q (name it in game.json, or with collision.NameLayers)", name)
 	}
 	return l, nil
 }
