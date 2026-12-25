@@ -1,11 +1,11 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/render"
 )
 
 // checkScreenLayer returns an error when the game has no screen layer id.
@@ -16,17 +16,16 @@ func checkScreenLayer(ctx *game.Context, id string) error {
 	return nil
 }
 
-// screenEffect returns the group of the effect of the screen layer id and its
-// options.
-func screenEffect(ctx *game.Context, id string) (render.GroupID, render.GroupOptions, error) {
+// checkScreenEffect returns an error when the game has no screen layer id or
+// the layer has no effect.
+func checkScreenEffect(ctx *game.Context, id string) error {
 	if err := checkScreenLayer(ctx, id); err != nil {
-		return 0, render.GroupOptions{}, err
+		return err
 	}
-	g, ok := ctx.Engine.ScreenLayerGroup(id)
-	if !ok {
-		return 0, render.GroupOptions{}, fmt.Errorf("screen layer %q has no effect", id)
+	if _, ok := ctx.Engine.ScreenLayerGroup(id); !ok {
+		return fmt.Errorf("screen layer %q has no effect", id)
 	}
-	return g, ctx.Engine.Groups().Options(g), nil
+	return nil
 }
 
 // screenLayer returns the first of the 100 render layers of the screen layer
@@ -49,11 +48,11 @@ func screenLayer(ctx *game.Context, id string) (int, error) {
 //
 // +script:export:ns=screen,name=SetLayerParam
 func screenSetLayerParam(ctx *game.Context, id string, i int, v float32) error {
-	g, o, err := screenEffect(ctx, id)
-	if err != nil {
+	if err := errors.Join(checkScreenEffect(ctx, id), checkParam(i)); err != nil {
 		return err
 	}
-	return setEffectParam(ctx, g, o, i, v)
+	ctx.Engine.SetScreenLayerParam(id, i, v)
+	return nil
 }
 
 // screenLayerParam returns number i (0 to 3) of the Params of a screen
@@ -62,11 +61,10 @@ func screenSetLayerParam(ctx *game.Context, id string, i int, v float32) error {
 //
 // +script:export:ns=screen,name=LayerParam
 func screenLayerParam(ctx *game.Context, id string, i int) (float32, error) {
-	_, o, err := screenEffect(ctx, id)
-	if err != nil {
+	if err := errors.Join(checkScreenEffect(ctx, id), checkParam(i)); err != nil {
 		return 0, err
 	}
-	return effectParam(o, i)
+	return ctx.Engine.ScreenLayerParam(id, i), nil
 }
 
 // screenSetLayerClear sets the color a screen layer with an effect starts
@@ -75,12 +73,34 @@ func screenLayerParam(ctx *game.Context, id string, i int) (float32, error) {
 //
 // +script:export:ns=screen,name=SetLayerClear
 func screenSetLayerClear(ctx *game.Context, id string, c gfx.Color) error {
-	g, o, err := screenEffect(ctx, id)
-	if err != nil {
+	if err := checkScreenEffect(ctx, id); err != nil {
 		return err
 	}
-	o.Clear = render.ClearColor(c)
-	ctx.Engine.Groups().Set(g, o)
+	ctx.Engine.SetScreenLayerClear(id, c)
+	return nil
+}
+
+// screenLayerClear returns the color SetLayerClear sets, to ease from the
+// one it has. The errors are SetLayerParam's.
+//
+// +script:export:ns=screen,name=LayerClear
+func screenLayerClear(ctx *game.Context, id string) (gfx.Color, error) {
+	if err := checkScreenEffect(ctx, id); err != nil {
+		return 0, err
+	}
+	return ctx.Engine.ScreenLayerClear(id), nil
+}
+
+// screenResetLayer takes back what the game changed on a screen layer: its
+// visibility and its effect are as the game's settings say. An unknown layer
+// is an error.
+//
+// +script:export:ns=screen,name=ResetLayer
+func screenResetLayer(ctx *game.Context, id string) error {
+	if err := checkScreenLayer(ctx, id); err != nil {
+		return err
+	}
+	ctx.Engine.ResetScreenLayer(id)
 	return nil
 }
 

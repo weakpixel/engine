@@ -549,7 +549,10 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 		if m != nil {
 			old = m.room
 		}
-		l, err := s.e.ReplaceRoomData(old, w.key, ref.ID, text, tilemap.SpawnOptions{NoObjects: true, Chunked: true})
+		// Only the open room shows its own effect values; the overview shows
+		// the world's.
+		opts := tilemap.SpawnOptions{NoObjects: true, Chunked: true, KeepEffects: ref.ID != w.room}
+		l, err := s.e.ReplaceRoomData(old, w.key, ref.ID, text, opts)
 		if err != nil {
 			s.e.UnloadRoom(old)
 			delete(w.maps, ref.ID)
@@ -567,6 +570,18 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 	return nil
 }
 
+// spawnedOpenRoom returns the room of the open room's map, nil in the
+// overview, outside a world and while the map has not spawned.
+func (s *Session) spawnedOpenRoom() *game.Room {
+	if s.world == nil || s.world.room == "" {
+		return nil
+	}
+	if m := s.world.maps[s.world.room]; m != nil && m.room.Spawned() {
+		return m.room
+	}
+	return nil
+}
+
 // layerSignature is the world's layers as text, without what no spawned map
 // depends on: their names and custom properties.
 func layerSignature(layers []worldfile.Layer) (string, error) {
@@ -579,7 +594,8 @@ func layerSignature(layers []worldfile.Layer) (string, error) {
 }
 
 // roomShape is the room's JSON without its objects, position, size, name,
-// custom properties, borders and its layers' tiles: what the spawned map entities
+// custom properties, borders, effect values (the engine follows those by
+// itself) and its layers' tiles: what the spawned map entities
 // depend on (the rectangles of its cells and its pictures), compacted. The
 // world's layer settings are in syncMaps' layer signature.
 func roomShape(raw []byte) (string, error) {
@@ -593,6 +609,7 @@ func roomShape(raw []byte) (string, error) {
 	delete(room, "name")
 	delete(room, "props")
 	delete(room, "borders")
+	delete(room, "effects")
 	var layers map[string]map[string]json.RawMessage
 	if ml, ok := room["layers"]; ok {
 		if err := json.Unmarshal(ml, &layers); err != nil {

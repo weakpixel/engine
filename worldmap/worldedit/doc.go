@@ -16,7 +16,8 @@
 //     ([CreateLayer], [RenameLayer], [MoveLayer], [SetLayer],
 //     [DeleteLayer], [SetObjectLayer]), a room's objects through the
 //     host's document edits ([RoomText], [EditRoom]), a room's content of a
-//     layer ([SetRoomImage], [ClearRoomLayer]), tilesets ([AddTileset],
+//     layer ([SetRoomImage], [ClearRoomLayer]) and its own values of a
+//     layer's effect ([SetRoomEffect], [ClearRoomEffects]), tilesets ([AddTileset],
 //     [RemoveTileset], [RenameTileset]), rooms ([RenameRoom],
 //     [DeleteRoom], [DuplicateRoom], [SetRoomName], [SetDefaultRoom]) and
 //     the editor block ([SetWorldGrid], [SetLayerGrid], [SetDefaultLayer]);

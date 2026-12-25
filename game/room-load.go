@@ -369,6 +369,13 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 	if !rm.opts.KeepCamera {
 		e.enterRoomCamera(rm)
 	}
+	if rm.opts.KeepEffects {
+		// The room may have installed another world: the active room's values
+		// belong to its own.
+		e.showRoomEffects()
+	} else {
+		e.useRoomEffects(rm)
+	}
 	return nil
 }
 
@@ -540,19 +547,21 @@ func (e *Engine) SetWorldLayerVisible(id string, on bool) {
 }
 
 // WorldLayerGroup returns the layer group of the effect of the installed
-// world's layer id, to change it while the game runs:
+// world's layer id, to change what no other method does, such as its blend:
 //
 //	if g, ok := e.WorldLayerGroup("water"); ok {
 //		o := e.Groups().Options(g)
-//		o.Params[0] = waveHeight
+//		o.Blend = render.BlendAdditive
 //		e.Groups().Set(g, o) // 0 allocs
 //	}
 //
 // It reports false when no world is installed, or the world has no layer id
 // or no effect on it. A change lasts while the world stays installed, or
-// until a hot reload changes the layer's "effect", and so does the group: look it up again after a room was loaded, do not
-// keep it. Leave From, To and the group itself alone: they belong to the
-// world.
+// until a hot reload changes the layer's "effect", and so does the group:
+// look it up again after a room was loaded, do not keep it. Leave From, To and
+// the group itself alone: they belong to the world. Set Params and Clear with
+// [Engine.SetWorldLayerParam] and [Engine.SetWorldLayerClear]: those the group
+// gets here are replaced when a room with values of its own becomes active.
 func (e *Engine) WorldLayerGroup(id string) (render.GroupID, bool) {
 	if e.installed == nil {
 		return 0, false
@@ -561,8 +570,9 @@ func (e *Engine) WorldLayerGroup(id string) (render.GroupID, bool) {
 }
 
 // ResetWorldLayers takes back what the game changed on the installed
-// world's layers ([Engine.SetWorldLayerVisible], [Engine.WorldLayerGroup]):
-// they draw as the world file says. The level editor calls it when Play
+// world's layers ([Engine.SetWorldLayerVisible], [Engine.SetWorldLayerParam],
+// [Engine.SetWorldLayerClear], [Engine.WorldLayerGroup]): they draw as the
+// world file and the active room say. The level editor calls it when Play
 // stops. Without an installed world it does nothing.
 func (e *Engine) ResetWorldLayers() {
 	if e.installed != nil {

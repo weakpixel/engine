@@ -57,6 +57,17 @@ func TestRenameLayer(t *testing.T) {
 	}
 }
 
+// TestRenameLayerRoomEffect: a room's values follow the layer's new id.
+func TestRenameLayerRoomEffect(t *testing.T) {
+	got, err := RenameLayer([]byte(effectsWorld(t)), "front", "fog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fx := roomEffects(t, got, "a"); len(fx) != 1 || fx["fog"].Clear != "#101030" {
+		t.Errorf("effects %+v", fx)
+	}
+}
+
 // A room without references keeps every byte.
 func TestRenameLayerUntouchedRoom(t *testing.T) {
 	doc := []byte(testWorld)

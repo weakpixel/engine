@@ -121,6 +121,7 @@ func (r *Rooms) cross(next *game.Room) {
 	} else {
 		r.e.CameraRig().Bounds = next.Bounds()
 	}
+	r.e.ApplyRoomEffects(next)
 	r.syncBackdrops()
 	r.enter(Entered{From: from, To: r.room, World: r.world, Room: next, Scrolled: true})
 }

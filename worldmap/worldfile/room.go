@@ -27,6 +27,9 @@ type Room struct {
 	// content is Objects.
 	Layers  map[string]RoomLayer `json:"layers,omitempty"`
 	Objects []Object             `json:"objects"`
+	// Effects are the room's own values of the effects of the world's
+	// layers, by layer id. They show while the room is the active one.
+	Effects map[string]RoomEffect `json:"effects,omitempty"`
 
 	// oldFormat is set when the room has "mapLayers", the format before
 	// layers were defined on the world.
@@ -47,6 +50,19 @@ func (r *Room) UnmarshalJSON(data []byte) error {
 	r.oldFormat = v.MapLayers != nil
 	return nil
 }
+
+// RoomEffect is a room's own values of a world layer's [Effect]. What is
+// absent is the world's.
+type RoomEffect struct {
+	// Clear replaces Effect.Clear ("#rrggbb[aa]"); "" is absent, so
+	// transparent is "#00000000". Read it with [ParseColor].
+	Clear string `json:"clear,omitempty"`
+	// Params replaces all four of Effect.Params; nil is absent.
+	Params *[4]float32 `json:"params,omitempty"`
+}
+
+// IsZero reports whether the entry sets nothing.
+func (r RoomEffect) IsZero() bool { return r.Clear == "" && r.Params == nil }
 
 // RoomLayer is a room's content of one tile or image layer of the world.
 type RoomLayer struct {

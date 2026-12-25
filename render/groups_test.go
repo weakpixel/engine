@@ -74,6 +74,7 @@ func TestGroupSetParamsNoAllocs(t *testing.T) {
 	opts := c.Options(id)
 	if n := testing.AllocsPerRun(100, func() {
 		opts.Params[0] += 0.1
+		opts.Clear.R++
 		c.Set(id, opts)
 	}); n != 0 {
 		t.Fatalf("allocs per Set = %v, want 0", n)

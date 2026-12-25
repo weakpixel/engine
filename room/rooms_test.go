@@ -97,6 +97,12 @@ func newEnv(t *testing.T, cfg Config) *env {
 // newEnvFiles is newEnv with extra files added to roomFiles.
 func newEnvFiles(t *testing.T, cfg Config, extra fstest.MapFS) *env {
 	t.Helper()
+	return newEnvGame(t, cfg, extra, func(*game.Config) {})
+}
+
+// newEnvGame is newEnvFiles with a changed game config.
+func newEnvGame(t *testing.T, cfg Config, extra fstest.MapFS, change func(*game.Config)) *env {
+	t.Helper()
 	files := roomFiles(t)
 	maps.Copy(files, extra)
 	lib, err := library.Open(files)
@@ -106,8 +112,10 @@ func newEnvFiles(t *testing.T, cfg Config, extra fstest.MapFS) *env {
 	acts := &input.Actions{}
 	acts.Button("interact", "Use a door.")
 	en := &env{src: &input.ManualSource{}}
-	en.e = game.New(game.Config{NoAudio: true, InlineAssets: true, Width: 64, Height: 64, Library: lib,
-		Input: game.InputConfig{Actions: acts, Bindings: "global/bindings.json", Source: en.src, HideTouchControls: true}})
+	gameCfg := game.Config{NoAudio: true, InlineAssets: true, Width: 64, Height: 64, Library: lib,
+		Input: game.InputConfig{Actions: acts, Bindings: "global/bindings.json", Source: en.src, HideTouchControls: true}}
+	change(&gameCfg)
+	en.e = game.New(gameCfg)
 	t.Cleanup(en.e.Close)
 	en.e.Input().Player(0).Push("gameplay")
 	if cfg.OnError == nil {

@@ -36,6 +36,17 @@ type effectGroup struct {
 	id    render.GroupID
 	// start are the options of the file, for [Installed.Reset].
 	start render.GroupOptions
+	// file are the values of start, world what the game made of them, room
+	// what the active room sets over them and shown what the group last got.
+	file, world, shown effectValues
+	room               effectOverride
+}
+
+// newEffectGroup returns the effect fx of layer i, over the render layers
+// from..to, before its group is added.
+func newEffectGroup(i int, fx *worldfile.Effect, from, to int16, shader gfx.ShaderHandle) effectGroup {
+	v := valuesOf(fx)
+	return effectGroup{layer: i, start: effectOptions(fx, from, to, shader), file: v, world: v, shown: v}
 }
 
 // Install sets Y-sort on every render layer of the bands of w's ySort
@@ -94,15 +105,15 @@ func (in *Installed) apply(w *World) error {
 	}
 	for i := range effects {
 		fx := &effects[i]
-		old, had := in.effectOf(fx.layer)
+		old := in.effectAt(fx.layer)
 		switch {
-		case !had:
+		case old == nil:
 			fx.id = in.groups.Add(fx.start)
 		case old.start != fx.start:
-			fx.id = old.id
-			in.groups.Set(fx.id, fx.start)
+			fx.id, fx.room = old.id, old.room
+			in.start(fx)
 		default:
-			fx.id = old.id
+			*fx = *old
 		}
 	}
 	in.effects = effects
@@ -141,23 +152,13 @@ func (in *Installed) effectsOf(w *World) ([]effectGroup, error) {
 			continue
 		}
 		from, to := bandOf(in.table, i)
-		if _, had := in.effectOf(i); !had && !in.groups.Free(from, to) {
+		if in.effectAt(i) == nil && !in.groups.Free(from, to) {
 			errs = append(errs, fmt.Errorf("layers[%s].effect: band %d..%d overlaps a layer group of the game", l.ID, from, to))
 			continue
 		}
-		effects = append(effects, effectGroup{layer: i, start: effectOptions(l.Effect, from, to, w.Effects[i])})
+		effects = append(effects, newEffectGroup(i, l.Effect, from, to, w.Effects[i]))
 	}
 	return effects, errors.Join(errs...)
-}
-
-// effectOf returns the installed effect of layer i.
-func (in *Installed) effectOf(i int) (effectGroup, bool) {
-	for _, fx := range in.effects {
-		if fx.layer == i {
-			return fx, true
-		}
-	}
-	return effectGroup{}, false
 }
 
 // SetVisible shows or hides the band of the layer id for the game (owner
@@ -188,24 +189,11 @@ func (in *Installed) Visible(id string) bool {
 // for an unknown id, a layer without an effect and when Install was given no
 // group configuration. The group is valid until Uninstall.
 func (in *Installed) Group(id string) (render.GroupID, bool) {
-	i, ok := in.table.Index(id)
-	if !ok {
+	fx := in.effect(id)
+	if fx == nil {
 		return 0, false
 	}
-	fx, ok := in.effectOf(i)
-	return fx.id, ok
-}
-
-// Reset takes back what the game changed: every layer's
-// visibility and every effect's options are the world file's again. After
-// Uninstall it does nothing.
-func (in *Installed) Reset() {
-	for i := range in.bands {
-		setHidden(in.layers, in.table.band(i), slices.Contains(in.hidden, i))
-	}
-	for _, fx := range in.effects {
-		in.groups.Set(fx.id, fx.start)
-	}
+	return fx.id, true
 }
 
 // Table returns the installed world's layer table.
@@ -244,13 +232,12 @@ func setYSort(c *render.LayerConfig, band int16, on bool) {
 // effectOptions turns a band effect into group options. The effect was
 // checked by worldfile, so its blend name and color parse.
 func effectOptions(fx *worldfile.Effect, from, to int16, shader gfx.ShaderHandle) render.GroupOptions {
-	c, _ := worldfile.ParseColor(fx.Clear)
 	return render.GroupOptions{
 		From: from, To: to,
 		Shader:      shader,
 		Params:      fx.Params,
 		Blend:       blendOf(fx.Blend),
-		Clear:       render.ClearColor(gfx.RGBA(c.R, c.G, c.B, c.A)),
+		Clear:       render.ClearColor(colorOf(fx.Clear)),
 		SampleBelow: fx.SampleBelow,
 	}
 }

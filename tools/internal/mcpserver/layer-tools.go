@@ -95,10 +95,11 @@ func (t *tools) deleteWorldLayer(_ context.Context, a worldLayerArgs) (any, erro
 		Room    string   `json:"room"`
 		Objects []string `json:"objects"`
 		Content bool     `json:"content"`
+		Effect  bool     `json:"effect"`
 	}
 	list := []roomRemoved{}
 	for _, r := range removed.Rooms {
-		list = append(list, roomRemoved{r.Room, nonNil(r.Objects), r.Content})
+		list = append(list, roomRemoved{r.Room, nonNil(r.Objects), r.Content, r.Effect})
 	}
 	out["removed"] = list
 	return out, nil

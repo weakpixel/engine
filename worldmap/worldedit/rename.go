@@ -9,8 +9,8 @@ import (
 )
 
 // RenameLayer renames the layer id to newID and rewrites every reference
-// to it: the "layer" of objects and the key of the rooms' content of it in
-// every room, editor.defaultLayer and the key of editor.layerGrids. Rooms
+// to it: the "layer" of objects and the keys of the rooms' content and
+// effect values of it in every room, editor.defaultLayer and the key of editor.layerGrids. Rooms
 // without a reference keep every byte.
 func RenameLayer(doc []byte, id, newID string) ([]byte, error) {
 	w, err := open(doc)
@@ -46,6 +46,9 @@ func RenameLayer(doc []byte, id, newID string) ([]byte, error) {
 		}
 		if _, has := r.Layers[id]; has && err == nil {
 			next, err = renameMember(next, id, newID, "rooms", ri, "layers")
+		}
+		if _, has := r.Effects[id]; has && err == nil {
+			next, err = renameMember(next, id, newID, "rooms", ri, "effects")
 		}
 	}
 	if err == nil {

@@ -98,7 +98,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 | `editor` | Data only editors read: the world grid, the default layer of new objects and per-layer snap grids. The runtime ignores it |
 | `rooms` | Every room of the world. A room is never a file of its own |
 
-A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, optional `borders` that go over the world's, optional [`props`](#custom-properties), its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
+A room has an `id` (unique in the world), an optional `name`, its `position` in world pixels (top-left corner, may be negative), its `size`, an optional [`camera`](#camera) block, optional `borders` that go over the world's, optional [`props`](#custom-properties), optional [`effects`](#a-rooms-own-effect-values), its `layers` (its [content](#room-content) of the world's tile and image layers) and its `objects`.
 
 A tileset file that is missing or cannot be loaded does not fail the world or its rooms: the cells of that tileset draw as placeholder tiles, the other cells draw as usual, and the tileset's own load error is reported once ([missing tilesets and images](tilemaps.md#missing-tilesets-and-images)). `World.Tilesets[i]` is then a failed handle (`TilesetStore.Err` says why). The same holds for an image of an image layer and an effect shader.
 
@@ -106,7 +106,7 @@ Asset keys in the document (tileset sources, images, shaders, prefabs, component
 
 ## Layers
 
-`layers` is the world's draw order, back to front. Every room uses exactly these layers and only places content on them; a room cannot add, reorder or restyle a layer. `id` is the stable key, `name` the editor label, and `kind` (required) says what a room puts on the layer:
+`layers` is the world's draw order, back to front. Every room uses exactly these layers and only places content on them; a room cannot add, reorder or restyle a layer, except for [its own effect values](#a-rooms-own-effect-values). `id` is the stable key, `name` the editor label, and `kind` (required) says what a room puts on the layer:
 
 | Kind | A room places | Layer fields |
 | --- | --- | --- |
@@ -142,17 +142,54 @@ func Update(self, dt) {
 room.SetLayerClear("lights", rgba(40, 40, 70, 255))
 ```
 
-Go code changes any option of the layer's [group](post-processing.md#layer-groups) but its range:
+| Script | Go | Does |
+| --- | --- | --- |
+| `room.SetLayerParam(id, i, v)`, `LayerParam(id, i)` | `e.SetWorldLayerParam(id, i, v)`, `WorldLayerParam(id, i)` | Set and read one number of `Params` |
+| `room.SetLayerClear(id, color)`, `LayerClear(id)` | `e.SetWorldLayerClear(id, color)`, `WorldLayerClear(id)` | Set and read the clear color |
+| `room.ResetLayer(id)` | `e.ResetWorldLayer(id)` | Take back every change of the layer, its visibility too |
+| | `e.ResetWorldLayers()` | The same for every layer |
+
+Go code changes any other option of the layer's [group](post-processing.md#layer-groups), except its range, through `WorldLayerGroup`:
 
 ```go
 if g, ok := e.WorldLayerGroup("water"); ok {
 	o := e.Groups().Options(g)
-	o.Params[0] = waveHeight
+	o.Blend = render.BlendAdditive
 	e.Groups().Set(g, o)
 }
 ```
 
-A change lasts as long as one of the visibility: across the rooms of the world, until another world installs or a reload changes the layer's `effect`. A room that needs a value of its own, such as a darker cave, sets it in `RoomEnter`, and the rooms beside it set theirs. The layer needs an `effect` in the file: a script call on a layer without one, on an unknown layer or without a world is an error, and `WorldLayerGroup` reports false. The calls allocate nothing. `Engine.ResetWorldLayers` takes every change of visibility and effects back; the level editor does so when Play stops.
+A change lasts as long as one of the visibility: across the rooms of the world, until another world installs or a reload changes the layer's `effect`. For a room that needs a value of its own, such as a darker cave, write [its own effect values](#a-rooms-own-effect-values) in the file: a script that sets them in `RoomEnter` runs only after the transition, so the room would show the old values first. The layer needs an `effect` in the file: a script call on a layer without one, on an unknown layer or without a world is an error, the Go methods panic, and `WorldLayerGroup` reports false. The calls allocate nothing. The level editor takes every change back when Play stops.
+
+| Panic | When |
+| --- | --- |
+| `game: <Method>: unknown layer "<id>"` | A method of the table above: no installed world, or a layer id it does not have |
+| `game: <Method>: layer "<id>" has no effect` | The same, except the resets, for a layer without an `effect` in the file |
+| `game: <Method>: param <i> is not in 0..3` | `SetWorldLayerParam`, `WorldLayerParam` |
+
+### A room's own effect values
+
+A room can replace the `clear` and the `params` of a layer's effect while it is the active room, for a dark crypt in a bright world:
+
+```json
+"rooms": [
+  { "id": "crypt", "effects": { "lights": { "clear": "#101018" } } },
+  { "id": "swamp", "effects": { "water": { "params": [2, 0, 0, 0] } } }
+]
+```
+
+`effects` is keyed by layer id, and the layer must have an `effect`. An entry sets `clear`, `params` (all four numbers) or both; what it leaves out is the world's. A transparent color is `"#00000000"`. The other options of the effect are the same in every room.
+
+- **The room wins.** While the room is active it shows its own values, whatever game code sets. The calls above always set and read the world's value, so night can fall while the hero is in the crypt, and it shows once the hero is outside. A room cannot be changed from code.
+- **When it changes.** With the [room director](rooms.md) the values change at the swap of a transition, so the new room never shows with the old look. Across [open and slide borders](rooms.md#open-borders) they change at once for the whole screen when the hero enters the room, also for the part of the old room still in view.
+- **Without the director**, the last room that spawned without `SpawnOptions.KeepEffects` is the active one. `Engine.ApplyRoomEffects(r)` picks another loaded room. When the active room unloads, the last loaded room that was active before takes over, or else the world's values show.
+- **A reload** changes the values of the active room at once.
+
+| Panic | When |
+| --- | --- |
+| `game: ApplyRoomEffects: not a spawned room` | `nil`, a document without a world, a room that has not spawned, or an unloaded one |
+
+### Bands and layer fields
 
 Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**. The band's base `100*i` is sublayer 0. Tile and image layers draw at their band's base; objects draw at `base + Layer` ([objects](#objects)). World content therefore uses render layers 0 to 9999. Negative render layers and those from 10000 up belong to the game; a world never touches them. Name the ones above as [screen layers](screen-layers.md), for a HUD, dialogs or menus.
 
@@ -323,7 +360,7 @@ if err != nil {
 - **The map.** The world's tile and image layers, filled with the room's content, become the asset `<worldKey>#<roomID>`, a `tilemap.Map`, spawned at the room's `position`. Each drawn layer goes to the base of its band; `dataOnly` layers spawn nothing. `opts.Chunked` applies as for any map; `opts.BaseLayer` and `opts.LayerFor` are ignored, because bands decide the layers.
 - **Objects** spawn as one GOD document once the map spawns and the room's prefabs are Ready, with the layer resolution and position above.
 - **Camera.** When the room spawns, the engine applies the [camera blocks](#camera) and the room's rectangle as the camera bounds.
-- **Several rooms at once.** Rooms of one world can be loaded side by side; load the ones beside the current room with `SpawnOptions.KeepCamera`. A repeating or parallax layer is not confined to its room, so let only one room draw its own ([`TileLayer.NoBackdrop`](tilemaps.md#spawning-and-draw-order)).
+- **Several rooms at once.** Rooms of one world can be loaded side by side; load the ones beside the current room with `SpawnOptions.KeepCamera` and `KeepEffects`. A repeating or parallax layer is not confined to its room, so let only one room draw its own ([`TileLayer.NoBackdrop`](tilemaps.md#spawning-and-draw-order)).
 - **Layers.** When the room spawns, the engine installs its world's [layer table](#the-layer-table) into `Engine.Layers` and `Engine.Groups`, replacing the previous world's (its Y-sort cleared and its effect groups removed). Unloading the last room of the installed world uninstalls it.
 - **Reloading the layers.** A reload of the installed world changes `visible`, `ySort` and `effect` under the spawned rooms at once. Only a layer whose setting differs in the new text starts from the file again; the others keep what the game changed, so painting a tile does not end the night. Added, removed or reordered layers take effect when the next room spawns, because the spawned entities are in the old bands. A new effect that overlaps a layer group of the game goes to `Config.OnAssetError`, and the layers stay as they are.
 - **Packages.** With an [asset library](asset-library.md#engine), `LoadRoom` first mounts the world's package and the packages it uses, and holds the packs in the world scope, so a second room of the same world mounts nothing. With loose files it starts at once; from a pack the room spawns in the assets stage of the tick in which the packs are mounted.
@@ -384,6 +421,8 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `SetWorldCamera(doc, camera)`, `SetRoomCamera(doc, room, camera)` | Replace the world's or a room's whole [camera block](#camera); `nil`, or a block that sets nothing, removes it. An invalid block is an error and changes nothing |
 | `SetWorldBorders(doc, borders)`, `SetRoomBorders(doc, room, borders)` | Set the world's or a room's `borders`; `""` removes it |
 | `SetProp(doc, target, name, value)`, `RenameProp(doc, target, name, to)` | Set, remove (`nil`) or rename a [custom property](#custom-properties) of a `PropTarget`: `{Room: id}`, `{Layer: id}` or, empty, the world. A property keeps its place |
+| `SetRoomEffect(doc, room, layer, values)` | Set a room's [own values](#a-rooms-own-effect-values) of a layer's effect, the whole entry; `nil` removes it |
+| `ClearRoomEffects(doc, layer)` | Remove those values in every room, so that `SetLayer` may remove the layer's effect |
 | `SetRoomImage(doc, room, layer, image)` | Set a room's picture of an image layer; `""` removes it, so the layer's default shows |
 | `ClearRoomLayer(doc, room, layer)` | Remove a room's cells or picture of a tile or image layer |
 | `SetObjectComponent`, `SetObjectField`, `AddObject` | Write one component (an override `{}` drops its entry), an asset field, or append an object record |
@@ -426,6 +465,7 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 | Missing or unknown `kind`, a field of another kind, missing or unknown `tilesets`, `opacity` outside 0 to 1, bad `tint` | `layers[<id>].<field>` |
 | Unknown `collisionLayer` name | `layers[<id>].collisionLayer` |
 | An entry for an unknown layer or an objects layer, cells for an image layer, an image for a tile layer | `rooms[<room>].layers[<id>]` |
+| Own effect values for an unknown layer or one without an `effect`, a bad `clear` | `rooms[<room>].effects[<id>]` |
 | `tiles` length not `width*height`, bad tile id or flip name, a `set` that is not one of the layer's tilesets | `rooms[<room>].layers[<id>].tiles[<n>]` |
 | The old world format: a room with `mapLayers` | `rooms[<room>].mapLayers` |
 | Duplicate object id, unknown `layer` or one that is not an objects layer, drawing object without `layer`, `Layer` offset outside 0 to 99, GOD errors | `rooms[<room>].objects[<id>]...` |

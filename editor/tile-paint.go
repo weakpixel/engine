@@ -436,15 +436,11 @@ func (s *Session) updatePreview() {
 
 // openRoomMap returns the open room's spawned map.
 func (s *Session) openRoomMap() (tilemap.MapHandle, bool) {
-	v := s.world
-	if v == nil || v.room == "" {
+	rm := s.spawnedOpenRoom()
+	if rm == nil {
 		return tilemap.MapHandle{}, false
 	}
-	m := v.maps[v.room]
-	if m == nil || !m.room.Spawned() {
-		return tilemap.MapHandle{}, false
-	}
-	return m.room.Map().Handle, true
+	return rm.Map().Handle, true
 }
 
 // eraseColor fills erased cells in the preview.

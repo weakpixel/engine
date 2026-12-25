@@ -153,6 +153,9 @@ func noneRead() { return room.LayerParam("main", 0) }
 func noneClear() { room.SetLayerClear("main", rgba(1, 2, 3, 255)) }
 func low() { room.SetLayerParam("lights", -1, 1) }
 func high() { return room.LayerParam("lights", 4) }
+func clear() { return room.LayerClear("lights") == rgba(200, 100, 0, 128) }
+func reset() { room.ResetLayer("lights") }
+func resetUnknown() { room.ResetLayer("nope") }
 `)
 	fails := func(fn, want string) {
 		t.Helper()
@@ -184,6 +187,17 @@ func high() { return room.LayerParam("lights", 4) }
 	fails("noneClear", `room.SetLayerClear: layer "main" has no effect`)
 	fails("low", "room.SetLayerParam: param -1 is not in 0..3")
 	fails("high", "room.LayerParam: param 4 is not in 0..3")
+
+	fails("resetUnknown", `room.ResetLayer: the world has no layer "nope"`)
+	if res, err := te.call(t, m, "clear"); err != nil || format(res) != "true" {
+		t.Errorf("LayerClear is what was set: %q, %v", format(res), err)
+	}
+	if _, err := te.call(t, m, "reset"); err != nil {
+		t.Fatal(err)
+	}
+	if o := te.e.Groups().Options(g); o.Params != [4]float32{0.5, 0, 0, 2} || o.Clear != (color.RGBA{R: 255, G: 255, B: 255, A: 255}) {
+		t.Errorf("after ResetLayer: group %+v", o)
+	}
 
 	ctx, f := te.ctx(), m.Func("grow")
 	run := func() {

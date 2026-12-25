@@ -162,7 +162,7 @@ func (e *Engine) AutoRoomCamera() bool { return !e.cfg.NoRoomCamera }
 // It panics with `game: ApplyRoomCamera: not a spawned room` for a room that
 // has not spawned, a document and an unloaded room.
 func (e *Engine) ApplyRoomCamera(rm *Room) {
-	if !rm.hasCamera() {
+	if !rm.isSpawnedInWorld() {
 		panic("game: ApplyRoomCamera: not a spawned room")
 	}
 	e.useRoomCamera(rm, true)
@@ -175,15 +175,15 @@ func (e *Engine) ApplyRoomCamera(rm *Room) {
 // It panics with `game: EnterRoomCamera: not a spawned room` for a room that
 // has not spawned, a document and an unloaded room.
 func (e *Engine) EnterRoomCamera(rm *Room) {
-	if !rm.hasCamera() {
+	if !rm.isSpawnedInWorld() {
 		panic("game: EnterRoomCamera: not a spawned room")
 	}
 	e.useRoomCamera(rm, false)
 }
 
-// hasCamera reports whether rm is a spawned room of a world, whose camera
-// settings can be applied.
-func (rm *Room) hasCamera() bool {
+// isSpawnedInWorld reports whether rm is a spawned room of a world, whose
+// camera settings and effect values can be applied.
+func (rm *Room) isSpawnedInWorld() bool {
 	return rm != nil && rm.scope != nil && rm.spawned && rm.world != nil && rm.world.room != nil
 }
 

@@ -69,6 +69,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `scripts.params` | The host may send `scriptParams`. |
 | `world.rooms` | [World messages](editor-world-protocol.md). |
 | `world.layer-hidden` | The game takes `worldLayerHidden` (world messages). |
+| `world.room-effects` | The build reads a room's `effects` in a world file. An older build ignores them, so a host offers to edit them only when this is there. |
 | `game.config` | The build reads the text of `game.json` from the page's `gameConfig`. |
 | `game.script` | The build is the level editor of a script game (`wpix-runtime`, tags `editor`): it builds its game from the page's `gameScript`. A host puts `game.gs` on the page only when it is there; a release without it cannot open script games. |
 | `game.run-world` | The build is that level editor, and the `wpix-runtime` of the same release takes `--world`, `--room` and `--spawn`. A host offers to run a chosen room only when it is there. |

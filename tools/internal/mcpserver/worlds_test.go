@@ -306,6 +306,18 @@ func TestWorldRoomTools(t *testing.T) {
 		t.Errorf("an empty editor block is still written: %s", read())
 	}
 
+	call("set_world_layer", `{`+path+`,"id":"main","effect":{"clear":"#ffffff"}}`)
+	call("set_room_effect", `{`+path+`,"room":"hall","layer":"main","effect":{"clear":"#101030"}}`)
+	if _, r, _ := worldfile.DecodeRoom([]byte(read()), "hall"); r.Effects["main"].Clear != "#101030" {
+		t.Errorf("room effects %+v", r.Effects)
+	}
+	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"main","effect":null}`), "hall")
+	mustContain(t, fail("set_room_effect", `{`+path+`,"room":"hall","layer":"back","effect":{"clear":"#101030"}}`), "has no effect")
+	call("set_room_effect", `{`+path+`,"room":"hall","layer":"main","effect":null}`)
+	if strings.Contains(read(), `"effects"`) {
+		t.Error("null left the room's effects")
+	}
+
 	before := read()
 	mustContain(t, fail("remove_tileset", `{`+path+`,"id":"terrain"}`), "ground")
 	mustContain(t, fail("set_room_image", `{`+path+`,"room":"hall","layer":"main","image":"a.png"}`), "objects layer")

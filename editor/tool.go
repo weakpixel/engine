@@ -173,10 +173,8 @@ func (s *Session) Play() {
 	}
 	// The overview loads every room, so the camera blocks on the rig are the
 	// last room's: the game plays the open room's.
-	if s.world != nil && s.world.room != "" {
-		if m := s.world.maps[s.world.room]; m != nil && m.room.Spawned() {
-			s.e.ApplyRoomCamera(m.room)
-		}
+	if rm := s.spawnedOpenRoom(); rm != nil {
+		s.e.ApplyRoomCamera(rm)
 	}
 	s.startRooms()
 	// The view navigation of a stage's Play starts from the buttons up.
@@ -230,7 +228,11 @@ func (s *Session) Stop() {
 	// restored document.
 	s.e.Tweens().Clear()
 	s.e.CameraRig().StopShake()
-	// Nor may a layer keep the visibility or the effect the game gave it.
+	// Nor may a layer keep the visibility or the effect the game gave it, or
+	// the values of another room that Play went to.
+	if rm := s.spawnedOpenRoom(); rm != nil {
+		s.e.ApplyRoomEffects(rm)
+	}
 	s.e.ResetWorldLayers()
 	s.e.ResetScreenLayers()
 	if s.cfg.OnReset != nil {

@@ -79,12 +79,16 @@ label := Label{Text: "Hi", Layer: screen.Layer("status")} // an object built in 
 | --- | --- | --- |
 | `screen.Layer(id)` | `e.ScreenLayers().Base(id)` | The first render layer of the layer; add 1 to 99 for the order within it |
 | `screen.SetLayerVisible(id, on)`, `LayerVisible(id)` | `e.SetScreenLayerVisible(id, on)`, `ScreenLayerVisible(id)` | Hide and show the layer |
-| `screen.SetLayerParam(id, i, v)`, `LayerParam(id, i)`, `SetLayerClear(id, color)` | `e.ScreenLayerGroup(id)` | Change the effect; Go changes any option of the [group](post-processing.md#layer-groups) but its range |
+| `screen.SetLayerParam(id, i, v)`, `LayerParam(id, i)` | `e.SetScreenLayerParam(id, i, v)`, `ScreenLayerParam(id, i)` | Set and read one number of the effect's `Params` |
+| `screen.SetLayerClear(id, color)`, `LayerClear(id)` | `e.SetScreenLayerClear(id, color)`, `ScreenLayerClear(id)` | Set and read the effect's clear color |
+| `screen.ResetLayer(id)` | `e.ResetScreenLayer(id)` | Take back every change of the layer |
+| | `e.ScreenLayerGroup(id)` | Change any other option of the [group](post-processing.md#layer-groups) but its range |
 
 A change lasts until the next one, in every room and world.
 The level editor takes all of them back when Play stops (`e.ResetScreenLayers`).
 The calls allocate nothing.
 A layer needs an effect in the list before code can change it.
+The Go methods panic for a wrong use, such as `game: SetScreenLayerParam: unknown layer "<id>"`, with the texts of the [world layer methods](worlds.md#layers).
 
 ## Render layers
 
