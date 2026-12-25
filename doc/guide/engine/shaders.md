@@ -331,9 +331,10 @@ A tile or image layer can draw through a shader, set on the [world's layer](worl
 
 `tilemap.Spawn` copies them into `TileLayer.Shader` and `TileLayer.Params`, which you can write at run time like `gfx.Sprite.Shader`.
 
-- **Inputs.** The same as for sprites: `imageSrc0` is the tile image, the color argument is the layer tint, `Params` and `Time` are the uniforms. In a `Chunked` layer `imageSrc0` is the baked chunk image instead, and the shader still runs every frame, so `Time` animates it. Effects that read only the texel, `Time`, `Params` and the position `dst` look the same either way; effects that sample neighbouring texels (distortion, outline) see tile or chunk borders. For those use a [layer group](post-processing.md#layer-groups).
+- **Inputs.** The same as for sprites: the color argument is the layer tint, `Params` and `Time` are the uniforms. `imageSrc0` is a pre-rendered [chunk](tilemaps.md#chunk-pre-rendering) of 16x16 cells, or the tile itself in a layer with `"chunked": false` (and in one that [draws tile by tile by itself](tilemaps.md#chunk-pre-rendering)). The shader runs every frame either way, so `Time` animates it.
+- **Chunk or tile.** Effects that read only the texel, `Time`, `Params` and the position `dst` look the same either way. An effect that uses the place inside the image (`imageSrc0Origin`, `imageSrc0Size`), such as a gradient over each tile, needs `"chunked": false`. Effects that sample neighbouring texels (distortion, outline) see the borders of the chunks or tiles: use the layer's `effect` for those, a [layer group](post-processing.md#layer-groups) that runs on the finished layer.
 - **A bad shader does not fail the room.** The layer draws without it and the shader's own error is reported ([missing files](tilemaps.md#missing-tilesets-and-images)). `shaderParams` that are not four numbers are an error of the world document.
-- **Cost.** An unchunked layer costs one shader draw per visible tile; Ebiten merges them into one GPU batch, but the CPU cost is one call per tile. A `Chunked` layer costs one draw per visible chunk and per animated tile, so prefer `Chunked` for shaded layers ([chunk pre-rendering](tilemaps.md#chunk-pre-rendering)). Layers without a shader are unchanged.
+- **Cost.** One draw per visible chunk and per animated tile. Without chunks it is one per visible tile; Ebiten merges them into one GPU batch, but the CPU cost is one call per tile ([costs](tilemaps.md#costs)).
 
 ## Particles
 

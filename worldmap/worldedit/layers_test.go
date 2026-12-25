@@ -167,6 +167,21 @@ func TestSetLayer(t *testing.T) {
 		t.Error("the rooms changed")
 	}
 
+	// "chunked" is written when off, and taking it back restores the text.
+	tiles := mustWorld(t, doc).Layers[slices.IndexFunc(mustWorld(t, doc).Layers, func(l worldfile.Layer) bool { return l.Kind == worldfile.KindTiles })]
+	plain := tiles
+	tiles.Chunked = new(false)
+	got, err = SetLayer(doc, tiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i, _ := mustWorld(t, got).LayerIndex(tiles.ID); mustWorld(t, got).Layers[i].IsChunked() {
+		t.Error("chunked false was not written")
+	}
+	if got, err = SetLayer(got, plain); err != nil || string(got) != testWorld {
+		t.Errorf("taking chunked back changed the text (%v):\n%s", err, got)
+	}
+
 	_, err = SetLayer(doc, worldfile.Layer{ID: "nope", Kind: worldfile.KindObjects})
 	wantErr(t, err, "no layer")
 	_, err = SetLayer(doc, worldfile.Layer{ID: "back", Kind: worldfile.KindTiles, Tilesets: []string{"t"}})

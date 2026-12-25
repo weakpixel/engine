@@ -124,10 +124,10 @@ All cells with the same tile show the same frame, as in Tiled: `TilemapExtract` 
 - `TileLayer.NoBackdrop` and `WorldAnchor` are for several maps side by side. A **backdrop** (`Layer.Backdrop()`) is an image layer that repeats or any layer with a parallax other than 1: it draws outside its map. `NoBackdrop` skips such a layer, so that only one map draws its sky. `WorldAnchor` counts the copies of a repeating image from the world's origin instead of the map's corner, on the axes it repeats along, so the pattern runs on unbroken from one map to the next. Both are off after `Spawn`.
 - A layer that is not visible spawns with `Hidden: true`. Toggling `TileLayer.Hidden` at run time is a field write, as for `gfx.Sprite`.
 - `TileLayer.Tint` is the layer's tint with its opacity folded into the alpha.
-- `TileLayer.Shader` and `Params` come from the layer's `Shader` and `Params` (`shader` and `shaderParams` in the [world](worlds.md#layers)). Shaded layers should be `Chunked`: one draw per chunk instead of one per tile, see [shaders](shaders.md#tile-layers). When the map is hot-reloaded, a layer made by `Spawn` takes the new layer's `Shader` and `Params`, except a field game code has written since (it is compared with the value `Spawn` copied in); [hot reload](shaders.md#hot-reload).
+- `TileLayer.Shader` and `Params` come from the layer's `Shader` and `Params` (`shader` and `shaderParams` in the [world](worlds.md#layers)). A layer in chunks runs its shader on each chunk, not on each tile, see [shaders](shaders.md#tile-layers). When the map is hot-reloaded, a layer made by `Spawn` takes the new layer's `Shader`, `Params` and `Chunked`, except a field game code has written since (it is compared with the value `Spawn` copied in); [hot reload](shaders.md#hot-reload).
 - The default render layer is `opts.BaseLayer + drawIndex`, where `drawIndex` counts drawable layers bottom to top from 0 (`DataOnly` layers not counted). `LoadRoom` ignores it: the bands of the [layer table](worlds.md#the-layer-table) decide.
 - `opts.LayerFor(m, layer, drawIndex) (renderLayer, spawn)` overrides both: skip a layer or put it anywhere. `LoadRoom` ignores it too.
-- `opts.Chunked` spawns every tile layer with `TileLayer.Chunked`: see [Chunk pre-rendering](#chunk-pre-rendering).
+- `TileLayer.Chunked` is on for a tile layer unless the world's layer has `"chunked": false`: see [Chunk pre-rendering](#chunk-pre-rendering).
 
 `TilemapExtract` pushes one `render.Item` per non-empty, visible cell, row by row, with `SortY` at the bottom of the cell. It runs **before** `SpriteExtract`, so in a layer without Y-sorting tiles draw under the sprites of the same layer. In a `YSort` layer, tiles and sprites sort by their bottom edge: a hero whose pivot is at the feet walks behind a wall tile whose cell is lower on screen. Tiles of one tileset share a texture, so they batch. Maps that are loading or failed draw nothing; a tile whose sprite is not ready draws the sprite placeholder, and so does a [missing tile](#missing-tilesets-and-images).
 
@@ -149,19 +149,34 @@ Check `Tile.Placeholder` to tell a stand-in from a tile.
 
 ## Chunk pre-rendering
 
-A tile layer queues one item per visible tile. Batching makes that one draw call per tileset, but every item still costs its extract, sort and draw work on the CPU, about 0.2 µs each. For large static layers, set `TileLayer.Chunked` (or spawn with `SpawnOptions{Chunked: true}`): the layer is cut into chunks of 16x16 cells, the static tiles of a chunk are painted into one image the first time the chunk is visible, and from then on the chunk is **one** `render.KindCanvas` item. On the benchmark's 256x256 map that is 32 items instead of 3,840 and a frame about 9x cheaper on the CPU (see [Costs](#costs)).
+A tile layer draws in **chunks**: it is cut into squares of 16x16 cells, the static tiles of a chunk are painted into one image the first time the chunk is visible, and from then on the chunk is **one** `render.KindCanvas` item. Tile by tile, a layer queues one item per visible tile, and every item costs its extract, sort and draw work on the CPU. In the benchmark's room that is 24 items instead of 1,398 and a frame about 6x cheaper, or about 28x with a shader on the ground (see [Costs](#costs)).
 
-```go
-r, err := e.LoadRoom("forest.world.json", "start", tilemap.SpawnOptions{Chunked: true})
-// or per layer, after spawning: ecs.GetComp[tilemap.TileLayer](w, layer).Chunked = true
+Chunks are on for every tile layer, in the game and in the editor. Turn them off for one layer in the [world](worlds.md#layers), for a shader that works on each tile by itself, or in Go after spawning:
+
+```json
+{ "id": "crystals", "kind": "tiles", "tilesets": ["cave"], "shader": "fx/glint.kage", "chunked": false }
 ```
 
-- **Same picture.** A chunk is painted with the renderer itself, tile by tile, with flips, tile offsets and tiles reaching outside their cell (the chunk image has a margin for them). `TestChunkedMatchesTiles` (`-tags ebitentest`) checks that chunked and per-tile frames are pixel-identical, at sub-pixel camera positions too. The layer's `Tint`, `Hidden`, parallax and the entity's `Transform` apply to the chunk items like to tiles.
+```go
+ecs.GetComp[tilemap.TileLayer](w, layer).Chunked = false
+```
+
+- **Same picture.** A chunk is painted with the renderer itself, tile by tile, with flips, tile offsets and tiles reaching outside their cell (the chunk image has a margin for them). At zoom 1 and other whole zooms a layer without a shader is pixel-identical to its tiles, at sub-pixel camera positions too (`TestSpawnedLayerMatchesTiles`, `-tags ebitentest`). At a fractional zoom or with a rotated camera, a chunk may pick another texel inside or at the edge of a tile. The layer's `Tint`, `Hidden`, parallax and the entity's `Transform` apply to the chunk items like to tiles.
+- **Tile by tile.** A layer whose chunks would show another picture draws tile by tile by itself, whatever `Chunked` says. The engine looks at the tiles its cells use:
+
+  | The layer has | Why not chunks |
+  | --- | --- |
+  | A tile scaled to the cell (`"tilerendersize": "grid"`) | A chunk is painted at map size, so a zoomed camera would show less detail than the tile has |
+  | A tile that reaches out of its cell, and an animated tile | Animated tiles draw after their chunk, so they would cover tiles in front of them |
+  | Tiles that reach out of their cells both sideways and up or down | They would overlap the next chunk in another order |
+  | A tile that reaches out of its cell, and a translucent tint or an opacity below 1 | Overlapping tiles would blend once inside a chunk and twice at its edge |
+
+  Keep such tiles on a layer of their own, so that the others keep their chunks.
 - **Animated tiles** stay out of the chunk image and are queued one by one, after their chunk. Canvas items sort before the sprites of their render layer, so they stay under the animated tiles.
-- **When it draws tile by tile instead:** in a render layer configured with `YSort` (a chunk has one `SortY`, its bottom, so its tiles could not sort against sprites), without a `*render.Canvases` resource, for a chunk whose tile sprites are still loading, and for chunks over the bake budget: at most 8 chunks are painted per tick, so a room start or a camera jump spreads the work over a few ticks instead of one long frame. Image layers ignore `Chunked`. **Shaders:** a layer shader is not baked into the chunk image; it runs on the chunk item (and the animated tiles) every frame.
+- **Also tile by tile:** in a render layer configured with `YSort` (a chunk has one `SortY`, its bottom, so its tiles could not sort against sprites), without a `*render.Canvases` resource, for a chunk whose tile sprites are still loading, and for chunks over the bake budget: at most 8 chunks are painted per tick, so a room start or a camera jump spreads the work over a few ticks instead of one long frame. Image layers ignore `Chunked`.
+- **Shaders:** a layer shader is not baked into the chunk image; it runs on the chunk item (and the animated tiles) every frame.
 - **Memory.** A chunk is 256x256 px with 16 px tiles (4 bytes per pixel, 256 KiB), fewer cells per chunk for tiles above 128 px. Chunks are made when first visible and freed after 120 ticks (2 s at 60 TPS) without being drawn, so memory follows what the camera saw recently, not the map size; `Canvases.Len()` and `Bytes()` report it. Freed images are kept for reuse (up to 16), so scrolling does not allocate an image per new chunk.
 - **Static cells.** The engine has no API to change cells; a map reloaded by hot reload (directly, or because its tileset or texture changed) gets a new `Version`, and the chunks whose cells changed are painted again (every chunk when a tileset, a texture or the layer's size changed). Two entities that draw the same layer of the same map share its chunks.
-- **Draw order between chunks.** Chunks draw row by row, and so do the tiles of each one. Only tiles that reach outside their cell into a neighbor chunk can overlap in a different order than per tile; keep oversized tiles on a layer of their own if that matters.
 
 ## Costs
 
@@ -171,13 +186,13 @@ r, err := e.LoadRoom("forest.world.json", "start", tilemap.SpawnOptions{Chunked:
 | Per tick | `TilemapExtract.Run`: proportional to the visible cells, or to the visible chunks of [chunked layers](#chunk-pre-rendering), 0 allocs (painting a new chunk allocates) |
 | Memory | one dense `uint32` grid per tile layer, one `Tile` per tile id; 4 bytes per pixel of every chunk image painted in the last 120 ticks |
 
-`BenchmarkTilemapExtract` measures `Run` alone; `BenchmarkTilemapFrame` (`-tags ebitentest`, needs a display) measures the CPU side of a frame: `Run`, `Queue.Sort` and `Renderer.Draw` onto 640x360. Scenes: `level` is a small room at zoom 3, `large` a 256x256 map with 4 full layers of 16 px tiles at zoom 1. Measured on an Intel Xeon @ 2.80 GHz (4 cores), steady state:
+`BenchmarkTilemapExtract` measures `Run` alone; `BenchmarkTilemapFrame` (`-tags ebitentest`, needs a display) measures the CPU side of a frame: `Run`, `Queue.Sort` and `Renderer.Draw` onto 640x360. Scenes: `level` is a small room at zoom 3, `large` a 256x256 map with 4 full layers of 16 px tiles at zoom 1, `room` a 120x68 room with a full ground and three layers with fewer tiles at zoom 1, and `room-shader` the same with a shader on the ground. Measured on an Intel Xeon @ 2.10 GHz (4 cores), steady state, tile by tile and in chunks:
 
-| Scene | Items | `Run` | Frame |
-| --- | --- | --- | --- |
-| `level` | 242 | ≈ 5.5 µs | ≈ 86 µs |
-| `level-chunked` | 8 | ≈ 0.8 µs | ≈ 38 µs |
-| `large` | 3,840 | ≈ 74 µs | ≈ 955 µs |
-| `large-chunked` | 32 | ≈ 1.0 µs | ≈ 107 µs |
+| Scene | Items | `Run` | Frame | Items in chunks | `Run` in chunks | Frame in chunks |
+| --- | --- | --- | --- | --- | --- | --- |
+| `level` | 672 | ≈ 12.5 µs | ≈ 97 µs | 12 | ≈ 0.65 µs | ≈ 17 µs |
+| `large` | 3,840 | ≈ 71 µs | ≈ 509 µs | 32 | ≈ 0.9 µs | ≈ 36 µs |
+| `room` | 1,398 | ≈ 27 µs | ≈ 210 µs | 24 | ≈ 0.8 µs | ≈ 34 µs |
+| `room-shader` | 1,398 | ≈ 28 µs | ≈ 1,009 µs | 24 | ≈ 0.8 µs | ≈ 36 µs |
 
-Medians of 8 runs; the frame numbers vary by ±15-40% because the benchmark reads a pixel back between frames. Chunked frames issue one draw call per chunk (8 and 32) instead of one per tileset (2 and 1), which costs less than the items they replace.
+Medians of 3 runs; the frame numbers vary because the benchmark reads a pixel back between frames. In chunks a frame issues one draw call per chunk instead of one per tileset (or, with a shader, one per tile), which costs less than the items they replace.

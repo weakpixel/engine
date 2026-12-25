@@ -126,6 +126,7 @@ func (l mapLoader) roomLayer(ctx *asset.FinishContext, dec roomMapFile, sets []s
 		Visible:  true,
 		Params:   src.ShaderParams,
 		DataOnly: src.DataOnly,
+		Chunked:  src.IsChunked(),
 	}
 	if src.Shader != "" && asset.DepErr(ctx, dec.shaders[src.Shader]) == nil { // a missing shader draws the layer plain
 		out.Shader = gfx.ShaderHandle{Ref: asset.Resolve(ctx, dec.shaders[src.Shader]).Ref()}

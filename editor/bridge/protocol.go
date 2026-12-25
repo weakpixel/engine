@@ -72,11 +72,14 @@ const (
 	// CapWorldCollisionLayers: the build sends "collisionLayers", the names
 	// a tile layer's collisionLayer can have.
 	CapWorldCollisionLayers = "world.collision-layers"
+	// CapWorldLayerChunks: the build reads "chunked" of a world's tile
+	// layers, so a host may write it.
+	CapWorldLayerChunks = "world.layer-chunks"
 )
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldLayerHidden, CapWorldRoomEffects, CapWorldRooms, CapWorldTransitions}
+var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldLayerChunks, CapWorldLayerHidden, CapWorldRoomEffects, CapWorldRooms, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas

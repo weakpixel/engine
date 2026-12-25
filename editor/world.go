@@ -551,7 +551,7 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte) error {
 		}
 		// Only the open room shows its own effect values; the overview shows
 		// the world's.
-		opts := tilemap.SpawnOptions{NoObjects: true, Chunked: true, KeepEffects: ref.ID != w.room}
+		opts := tilemap.SpawnOptions{NoObjects: true, KeepEffects: ref.ID != w.room}
 		l, err := s.e.ReplaceRoomData(old, w.key, ref.ID, text, opts)
 		if err != nil {
 			s.e.UnloadRoom(old)
@@ -913,9 +913,7 @@ func (s *Session) DefaultBand() string {
 //   - a drawn object of the open room without a "layer", or with a
 //     sublayer offset outside its band (it draws at its authored Layer);
 //   - an object whose LayerOffset chain puts its layer outside the band of
-//     the ancestor it is based on;
-//   - a tile layer of the open room in a Y-sorted band, which draws tile by
-//     tile instead of in chunks.
+//     the ancestor it is based on.
 //
 // It is nil outside a world. The chain check reads the live components, so
 // call it after the document was applied.

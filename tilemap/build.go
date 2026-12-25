@@ -57,6 +57,9 @@ func buildMap(spec mapSpec) (Map, error) {
 	if err := m.checkCells(); err != nil {
 		return Map{}, err
 	}
+	for i := range m.Layers {
+		m.Layers[i].shape = m.shapeOf(&m.Layers[i])
+	}
 	return m, nil
 }
 

@@ -97,6 +97,25 @@ func (e *xenv) spawn(key string, opts SpawnOptions) []ecs.Entity {
 	return es
 }
 
+// spawnTiles is spawn with every layer drawn tile by tile.
+func (e *xenv) spawnTiles(key string, opts SpawnOptions) []ecs.Entity {
+	e.t.Helper()
+	es := e.spawn(key, opts)
+	for _, en := range es {
+		ecs.GetComp[TileLayer](e.w, en).Chunked = false
+	}
+	return es
+}
+
+// spawnAs spawns key in chunks or tile by tile.
+func (e *xenv) spawnAs(key string, chunked bool) []ecs.Entity {
+	e.t.Helper()
+	if chunked {
+		return e.spawn(key, SpawnOptions{})
+	}
+	return e.spawnTiles(key, SpawnOptions{})
+}
+
 // run resets the queue and runs the extract for a tick of length delta.
 func (e *xenv) run(delta time.Duration) {
 	e.queue.Reset()
@@ -125,7 +144,7 @@ func (e *xenv) sprite(id int) gfx.SpriteHandle {
 
 func TestExtractCullsAndPlaces(t *testing.T) {
 	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
-	e.spawn(mRoom, SpawnOptions{BaseLayer: 2})
+	e.spawnTiles(mRoom, SpawnOptions{BaseLayer: 2})
 	e.look(gfx.Vec2{X: 8, Y: 8}) // bounds [0,16) x [0,16): cells (0..1, 0..1)
 	e.run(0)
 	items := e.items()
@@ -168,7 +187,7 @@ func TestExtractCullsAndPlaces(t *testing.T) {
 // be culled.
 func TestTilemapExtractCullsDrawnView(t *testing.T) {
 	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
-	e.spawn(mRoom, SpawnOptions{})
+	e.spawnTiles(mRoom, SpawnOptions{})
 	// At Pos the view is [12,28) x [0,16): cells x 1..3. In the previous view it is
 	// [0,16): cells x 0..1. Row 0 holds 2, h, 0, 4 and row 1 holds 3, 2, d, 0.
 	e.cam.Prev, e.cam.Pos = render.CameraPose{Pos: gfx.Vec2{X: 8, Y: 8}, Set: true}, gfx.Vec2{X: 20, Y: 8}
@@ -186,7 +205,7 @@ func TestTilemapExtractCullsDrawnView(t *testing.T) {
 
 func TestExtractMapPositionAndOffset(t *testing.T) {
 	e := newXEnv(t, map[string]string{mWorld: plainMap(`,"offset":{"x":3,"y":-2}`)})
-	e.spawn(mRoom, SpawnOptions{Pos: gfx.Vec2{X: 100, Y: 50}})
+	e.spawnTiles(mRoom, SpawnOptions{Pos: gfx.Vec2{X: 100, Y: 50}})
 	e.look(gfx.Vec2{X: 111, Y: 56}) // the same view of the map as (8,8) at the origin
 	e.run(0)
 	items := e.items()
@@ -198,7 +217,7 @@ func TestExtractMapPositionAndOffset(t *testing.T) {
 func TestExtractOversizedTileAtEdge(t *testing.T) {
 	e := newXEnv(t, map[string]string{mWorld: oneRoom(4, 3, 8, []string{"t.tsj", "tall.tsj"},
 		tilesLayer("l", "tall", ""), roomTiles("l", 4, 3, "null,null,null,null, null,null,null,null, 0,null,null,null"))})
-	e.spawn(mRoom, SpawnOptions{})
+	e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8}) // row 2 (y 16..24) is outside, but the 24 px tile reaches up to y 0
 	e.run(0)
 	items := e.items()
@@ -214,7 +233,7 @@ func TestExtractOversizedTileAtEdge(t *testing.T) {
 
 func TestExtractParallax(t *testing.T) {
 	e := newXEnv(t, map[string]string{mWorld: plainMap(`,"parallax":{"x":0.5,"y":1}`)})
-	e.spawn(mRoom, SpawnOptions{})
+	e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	first := e.items()[0] // cell (0,0): offset (8-0)*0.5 = 4
@@ -239,7 +258,7 @@ func TestExtractParallax(t *testing.T) {
 
 func TestExtractAnimatedTile(t *testing.T) {
 	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
-	e.spawn(mRoom, SpawnOptions{})
+	e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 20, Y: 20}) // sees cell (2,2), tile 0
 	frame := func() gfx.SpriteHandle {
 		for _, it := range e.items() {
@@ -267,7 +286,7 @@ func TestExtractAnimatedTile(t *testing.T) {
 
 func TestExtractSkips(t *testing.T) {
 	e := newXEnv(t, map[string]string{mWorld: plainMap(""), "slow.world.json": plainMap("")})
-	es := e.spawn(mRoom, SpawnOptions{})
+	es := e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	ecs.GetComp[TileLayer](e.w, es[0]).Hidden = true
 	e.run(0)
@@ -293,7 +312,7 @@ func TestExtractTintAndImageLayer(t *testing.T) {
 	e := newXEnv(t, map[string]string{mWorld: oneRoom(1, 1, 8, nil,
 		`{"id":"bg","kind":"image","image":"bg.png","offset":{"x":2,"y":3},"opacity":0.5},
 		 {"id":"sky","kind":"image","image":"bg.png","repeatX":true,"offset":{"x":6,"y":0}}`, "")})
-	es := e.spawn(mRoom, SpawnOptions{})
+	es := e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	items := e.items()
@@ -328,7 +347,7 @@ func skyWorld() map[string]string {
 
 func TestExtractNoBackdrop(t *testing.T) {
 	e := newXEnv(t, skyWorld())
-	es := e.spawn(mWorld+"#a", SpawnOptions{})
+	es := e.spawnTiles(mWorld+"#a", SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	count := func(layer int16) (n int) {
 		e.run(0)
@@ -358,7 +377,7 @@ func TestExtractNoBackdrop(t *testing.T) {
 func TestExtractWorldAnchor(t *testing.T) {
 	sky := func(room string, pos gfx.Vec2, anchor bool) (at []gfx.Vec2) {
 		e := newXEnv(t, skyWorld())
-		en := e.spawn(mWorld+"#"+room, SpawnOptions{Pos: pos})[0]
+		en := e.spawnTiles(mWorld+"#"+room, SpawnOptions{Pos: pos})[0]
 		ecs.GetComp[TileLayer](e.w, en).WorldAnchor = anchor
 		e.look(gfx.Vec2{X: 30, Y: 8})
 		e.run(0)
@@ -389,7 +408,7 @@ func TestExtractNoAllocs(t *testing.T) {
 	}
 	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
 	for range 3 {
-		e.spawn(mRoom, SpawnOptions{})
+		e.spawnTiles(mRoom, SpawnOptions{})
 	}
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(time.Millisecond) // warm up the queue

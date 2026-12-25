@@ -153,6 +153,7 @@ func (f *File) checkLayer(e *errs, path string, l *Layer) {
 	only("ySort", KindObjects, l.YSort)
 	only("tilesets", KindTiles, len(l.Tilesets) > 0)
 	only("collisionLayer", KindTiles, l.CollisionLayer != "")
+	only("chunked", KindTiles, l.Chunked != nil)
 	only("dataOnly", KindTiles, l.DataOnly)
 	only("image", KindImage, l.Image != "")
 	only("repeatX", KindImage, l.RepeatX)

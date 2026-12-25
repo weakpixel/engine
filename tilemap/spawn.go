@@ -19,10 +19,6 @@ type SpawnOptions struct {
 	// drawable layers bottom to top from 0; the default render layer is
 	// BaseLayer + drawIndex.
 	LayerFor func(m *Map, l *Layer, drawIndex int) (layer int16, spawn bool)
-	// Chunked spawns every tile layer with TileLayer.Chunked set: its static
-	// tiles are pre-rendered into chunk images. Change the field per layer
-	// after spawning to chunk only some layers.
-	Chunked bool
 	// NoObjects loads a room without its Game Objects and their prefabs, for
 	// an editor that spawns the objects itself. Read by game.Engine.LoadRoom;
 	// [Spawn] ignores it.
@@ -50,7 +46,8 @@ type SpawnOptions struct {
 
 // Spawn creates one entity per layer of map h, in draw order
 // ([Layer.DataOnly] layers excepted), each with a gfx.Transform at opts.Pos
-// and a [TileLayer]. A layer that is not visible spawns Hidden.
+// and a [TileLayer]. A layer that is not visible spawns Hidden, and a tile
+// layer draws in chunks unless its world layer turns that off ([Layer.Chunked]).
 //
 // The map must be Ready: Spawn returns an error, and creates nothing, for a
 // map that is loading, failed, zero or stale. Deleting the entities is the
@@ -83,8 +80,8 @@ func spawnMap(w *ecs.World, m *Map, h MapHandle, opts SpawnOptions) []ecs.Entity
 		e := ecs.NewEntity2(w,
 			gfx.Transform{Pos: opts.Pos},
 			TileLayer{Map: h, Index: int32(i), Layer: layer, Hidden: !l.Visible, Tint: withOpacity(l.Tint, l.Opacity),
-				Shader: l.Shader, Params: l.Params, Chunked: opts.Chunked && l.Kind == Tiles,
-				follow: true, srcShader: l.Shader, srcParams: l.Params})
+				Shader: l.Shader, Params: l.Params, Chunked: l.Chunked,
+				follow: true, srcShader: l.Shader, srcParams: l.Params, srcChunked: l.Chunked})
 		out = append(out, e)
 	}
 	return out

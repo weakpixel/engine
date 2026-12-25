@@ -252,11 +252,13 @@ func (c *chunkCache) freeChunk(ch *chunk) {
 	ch.state, ch.canvas = chunkUnbaked, render.CanvasID{}
 }
 
-// chunked reports whether tl draws by chunks this tick: it asks for it, there
-// are canvases to paint into, and its render layer is not Y-sorted (a chunk
-// has one SortY, so its tiles could not sort against the sprites).
-func (s *TilemapExtract) chunked(tl *TileLayer) bool {
-	return tl.Chunked && s.chunks.canvases != nil && !s.layers.Options(tl.Layer).YSort
+// chunked reports whether tl, which draws l, draws by chunks this tick: it
+// asks for it, there are canvases to paint into, its chunks show what its
+// tiles would, and its render layer is not Y-sorted (a chunk has one SortY,
+// so its tiles could not sort against the sprites).
+func (s *TilemapExtract) chunked(l *Layer, tl *TileLayer) bool {
+	return tl.Chunked && s.chunks.canvases != nil && l.shape.sameInChunks(tl.Tint) &&
+		!s.layers.Options(tl.Layer).YSort
 }
 
 // pushChunks queues the chunks of l that hold visible cells [x0, x1) x

@@ -37,7 +37,8 @@ import (
 // per visible chunk of chunkCells x chunkCells cells instead, its static
 // tiles pre-rendered into a render.Canvases canvas the first time the chunk
 // is visible, plus one sprite item per visible animated tile (see
-// chunks.go). Chunks not drawn for a while are freed.
+// chunks.go). Chunks not drawn for a while are freed. A layer whose chunks
+// would show another picture than its tiles draws tile by tile (cellShape).
 //
 // Run does not allocate, except while it pre-renders a chunk (the queue
 // grows to its steady size during the first ticks).
@@ -99,7 +100,7 @@ func (s *TilemapExtract) Run(ctx *system.Context) {
 			continue
 		}
 		if tl.follow {
-			s.syncShader(tl, l)
+			s.syncLayer(tl, l)
 		}
 		pl := s.place(l, tl, tr)
 		switch l.Kind {
@@ -112,12 +113,12 @@ func (s *TilemapExtract) Run(ctx *system.Context) {
 	s.chunks.endTick()
 }
 
-// syncShader lets a layer made by Spawn follow its map's hot reloads: when the
-// map has a new version, Shader and Params become the new layer's, except a
+// syncLayer lets a layer made by Spawn follow its map's hot reloads: when the
+// map has a new version, Shader, Params and Chunked become the new layer's, except a
 // field that no longer equals the value Spawn (or the last sync) copied in,
 // which game code has set and keeps. The version is read on the first tick a
 // layer is seen, so a reload before that is not noticed. It does not allocate.
-func (s *TilemapExtract) syncShader(tl *TileLayer, l *Layer) {
+func (s *TilemapExtract) syncLayer(tl *TileLayer, l *Layer) {
 	version := s.maps.Generic().Version(asset.HandleOf[Map](tl.Map.Ref))
 	if tl.mapVersion == version {
 		return
@@ -133,7 +134,10 @@ func (s *TilemapExtract) syncShader(tl *TileLayer, l *Layer) {
 	if tl.Params == tl.srcParams {
 		tl.Params = l.Params
 	}
-	tl.srcShader, tl.srcParams = l.Shader, l.Params
+	if tl.Chunked == tl.srcChunked {
+		tl.Chunked = l.Chunked
+	}
+	tl.srcShader, tl.srcParams, tl.srcChunked = l.Shader, l.Params, l.Chunked
 }
 
 // placement is where a layer's top-left corner is in the world this tick and
@@ -190,7 +194,7 @@ func (s *TilemapExtract) pushTiles(m *Map, l *Layer, tl *TileLayer, pl placement
 	if x0 >= x1 || y0 >= y1 {
 		return
 	}
-	if s.chunked(tl) {
+	if s.chunked(l, tl) {
 		s.pushChunks(m, l, tl, pl, x0, x1, y0, y1)
 		return
 	}

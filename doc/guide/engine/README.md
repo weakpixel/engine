@@ -94,8 +94,8 @@ Measured on an Intel i7-9750H (`go test ./... -run '^$' -bench . -benchmem` at t
 | Full render stage: snapshot, reset, extract, sort | about 0.92 ms | 0 |
 | Sorting shuffled items | about 1.45 ms | 0 |
 | `AnimationSystem` | about 0.30 ms (23 µs for 1k) | 0 |
-| `TilemapExtract`, 256x256 map, 4 layers, 3,840 visible tiles | about 80 µs | 0 |
-| The same map [chunked](tilemaps.md#chunk-pre-rendering): 32 chunk items | about 1 µs (whole frame with sort and draw: about 107 µs instead of 955 µs) | 0 |
+| `TilemapExtract`, 256x256 map, 4 layers, 3,840 visible tiles, tile by tile | about 80 µs | 0 |
+| The same map in [chunks](tilemaps.md#chunk-pre-rendering), as layers draw by default: 32 chunk items | about 1 µs (whole frame with sort and draw: about 36 µs instead of 509 µs on a Xeon 2.1 GHz) | 0 |
 
 `particles.System` and `particles.Extract` ([particles.md](particles.md)), 10,000 live particles (Xeon 2.8 GHz, `go test -bench Particle ./particles/`): the simulation takes about 72 µs for one emitter and about 79 µs for 100 emitters of 100, the extract about 375 µs (100 emitters: 390 µs); 0 allocs.
 
