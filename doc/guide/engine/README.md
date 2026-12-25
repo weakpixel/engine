@@ -34,6 +34,7 @@ The Engine Runtime is the 2D game layer of the Weakpixel engine, built on the [E
 | [ebiten.md](ebiten.md) | The `ebiten` script namespace: window, cursor, raw keys, mouse, gamepads, touches and timing, with Ebiten's names |
 | [scripting.md](scripting.md) | `script`: goscript systems (struct types in libraries), components as `e.Name`, resources under `res`, `world`, queries, hot reload, costs |
 | [script-games.md](script-games.md) | Games with no Go code: `game.gs`, the `engine` setup calls, `wpix-runtime` |
+| [game-config.md](game-config.md) | `game.json`: the settings of a script game (title, window, screen, input, start room) |
 | [rooms.md](rooms.md) | `room`: exits and spawn points placed in the editor, moving between rooms, fade, iris and custom transitions |
 | [animation.md](animation.md) | `anim`: Aseprite clips, `*.anim.json` definitions, hit/hurt boxes, `wpix anim` |
 | [game-objects.md](game-objects.md) | Authoring worlds and prefabs as GOD: `resolver`, asset fields, runtime fields |

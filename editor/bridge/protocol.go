@@ -44,6 +44,12 @@ const (
 	// builds its game from the page's game.gs text. Not in [Capabilities]:
 	// the script runtime adds it with [Bridge.AddCapability].
 	CapGameScript = "game.script"
+	// CapGameConfig: the build reads the page's game.json text too. The
+	// script runtime adds it, like CapGameScript.
+	CapGameConfig = "game.config"
+	// CapGameRunWorld: the wpix-runtime of the same release takes --world,
+	// --room and --spawn. The script runtime adds it, like CapGameScript.
+	CapGameRunWorld = "game.run-world"
 	// CapWorldRooms: the build opens native worlds (*.world.json, the
 	// overview, and a room with "#<room>"), sends "rooms", "layers",
 	// "roomMove", "roomOpen", "roomCreate", "roomResize", "roomTool",

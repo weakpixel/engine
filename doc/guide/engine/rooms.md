@@ -79,6 +79,8 @@ rooms.GoTo("", "checkpoint-2")                                        // same ro
 
 `GoTo` returns false and does nothing while a transition runs (`rooms.Busy()`). `rooms.Room()` is the current room's id, `rooms.Current()` the loaded `*game.Room` and `rooms.Phase()` the running phase. `rooms.EnteredTick()` is the tick (`Engine.Tick()`) of the last swap, for code that polls instead of reading the `Entered` event; `rooms.LastEntered()` and `rooms.LastLeft()` return the last event with a count, for a system that a transition held while the event passed. `Install` also sets the director as a World resource, so code that has only the World finds it with `ecs.GetResource[room.Rooms]` (scripts do). Problems found later (an unknown room, a room that fails to load, an unknown spawn) go to `Config.OnError` and leave the old room in place.
 
+**Starting in any room.** `rooms.StartDirect(room.Place{World: key, Room: id}, spawn, home)` is `Start` for development: it opens a room somebody picked, which may be one the hero is not placed in. When no `RoomTraveler` exists after the room has spawned, the director fetches the hero, with what is attached to it, from the world's default room, or else from `home`, the room the game itself starts in. The hero arrives on `spawn`, else on the room's first spawn point, else in its middle. The screen is black meanwhile, the hooks run for the picked room only, and a later visit to the room the hero came from makes no second one. Without a hero anywhere the room runs without one.
+
 ## What happens in a transition
 
 | Phase | Progress | What the director does |

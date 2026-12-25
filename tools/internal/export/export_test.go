@@ -75,9 +75,11 @@ func TestExportNative(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(dst, "My-Game.exe")); err != nil || string(data) != "RUNTIME" {
 		t.Errorf("program: %q, %v", data, err)
 	}
-	game, _ := os.ReadFile(filepath.Join(dir, "game.gs"))
-	if data, _ := os.ReadFile(filepath.Join(dst, "game.gs")); !bytes.Equal(data, game) {
-		t.Error("game.gs differs")
+	for _, name := range []string{"game.gs", "game.json"} {
+		want, err := os.ReadFile(filepath.Join(dir, name))
+		if data, _ := os.ReadFile(filepath.Join(dst, name)); err != nil || !bytes.Equal(data, want) {
+			t.Errorf("%s differs (%v)", name, err)
+		}
 	}
 	// The packed library opens over a plain folder, as the runtime does.
 	lib, err := library.Open(os.DirFS(filepath.Join(dst, "assets")))
@@ -121,6 +123,27 @@ func TestExportWeb(t *testing.T) {
 	err := Run(Options{Dir: dir, Target: "web", Out: dst}, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "is not empty") {
 		t.Errorf("second run into the same -o: %v", err)
+	}
+}
+
+// TestExportWithoutConfig: a native export has no game.json when the project
+// has none; a site gets an empty one.
+func TestExportWithoutConfig(t *testing.T) {
+	fakeRelease(t, map[string]string{release.WebAsset: webZip(), "wpix-runtime_linux_amd64": "RUNTIME"})
+	dir := project(t)
+	if err := os.Remove(filepath.Join(dir, "game.json")); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"web", "linux_amd64"} {
+		if err := Run(Options{Dir: dir, Target: target}, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "build", "export", "web", "game.json")); err != nil || string(data) != "{}\n" {
+		t.Errorf("the site's game.json = %q, %v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "build", "export", "linux_amd64", "game.json")); err == nil {
+		t.Error("the native export made a game.json")
 	}
 }
 

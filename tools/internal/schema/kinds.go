@@ -3,6 +3,7 @@ package schema
 import (
 	"slices"
 
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
 )
@@ -62,6 +63,8 @@ func kinds() []kind {
 			desc: "TexturePacker JSON, hash or array form. Only the fields the engine reads are described."},
 		{name: "bindings", title: "weakpixel input bindings (bindings.json)", build: bindingsShape,
 			desc: "Default input bindings (input.BindingsFile)."},
+		{name: "game", title: "weakpixel script game settings (game.json)", build: gameShape,
+			desc: "The settings of a script game (package gameconfig)."},
 		{name: "library", title: "weakpixel asset library config (library.json)", build: libraryShape,
 			desc: "Optional overrides at the library root (library.Config)."},
 		{name: "weakpixel", title: "weakpixel project settings (.weakpixel.json)", build: projectShape,
@@ -132,6 +135,40 @@ func atlasShape() map[string]any {
 }
 
 func bindingsShape() (*god.TypeSchema, error) { return parseTypeSchema(input.BindingsSchema()) }
+
+// gameShape describes game.json. Tests check it covers gameconfig.Keys()
+// exactly.
+func gameShape() (*god.TypeSchema, error) {
+	players := integer("Number of player slots (default 1).", 1)
+	players.Maximum = god.Ptr(float64(gameconfig.MaxPlayers))
+	background := str("Clear color, #rrggbb or #rrggbbaa.")
+	background.Format = god.FormatColor
+	zoom := number("Zoom of the camera, greater than 0 (default 1).")
+	zoom.Minimum = god.Ptr(0.0)
+	return obj("", nil, map[string]*god.TypeSchema{
+		"title": str("Title of the window."),
+		"window": obj("Size of the window.", []string{"width", "height"}, map[string]*god.TypeSchema{
+			"width": integer("Width in device-independent pixels (default 1280).", 1), "height": integer("Height (default 720).", 1),
+		}),
+		"screen": obj("The screen the game draws on. width and height come together.", nil, map[string]*god.TypeSchema{
+			"width": integer("Width in game pixels (default 320).", 1), "height": integer("Height in game pixels (default 180).", 1),
+			"integerScale": boolean("Scale the screen by whole numbers only."),
+			"zoom":         zoom, "background": background,
+		}),
+		"tps":           integer("Ticks per second (default 60).", 1),
+		"startupScreen": boolean("Show the engine's startup screen (default true)."),
+		"input": obj("Input.", nil, map[string]*god.TypeSchema{
+			"bindings": str("Asset key of the bindings file."),
+			"mappings": list(str("Input mapping every player starts with.")),
+			"players":  players,
+		}),
+		"start": obj("The room the game opens with.", []string{"world"}, map[string]*god.TypeSchema{
+			"world": str("Asset key of the world (*.world.json)."),
+			"room":  str("Id of the room; left out, the world's default room."),
+			"spawn": str("Spawn point the hero arrives on."),
+		}),
+	}), nil
+}
 
 func libraryShape() (*god.TypeSchema, error) {
 	return obj("", nil, map[string]*god.TypeSchema{

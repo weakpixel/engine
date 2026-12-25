@@ -1,12 +1,15 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/project"
+	"github.com/weakpixel/engine/scriptgame"
 )
 
 // layout is where a script game's files are.
@@ -22,26 +25,37 @@ type layout struct {
 	Exported bool
 }
 
-// name implements source.
-func (l layout) name() string { return l.GameFile }
+// configFile is the path of game.json, which need not exist.
+func (l layout) configFile() string { return filepath.Join(l.Dir, gameconfig.FileName) }
 
-// readGame implements source. The stamp is the modification time.
-func (l layout) readGame() ([]byte, string, error) {
-	info, err := os.Stat(l.GameFile)
+// readGame implements source. The stamp is taken first, so a save while the
+// files are read shows as another version.
+func (l layout) readGame() (scriptgame.Source, stamp, error) {
+	version, err := l.gameStamp()
 	if err != nil {
-		return nil, "", err
+		return scriptgame.Source{}, stamp{}, err
 	}
-	src, err := os.ReadFile(l.GameFile)
-	return src, info.ModTime().String(), err
+	src, err := scriptgame.ReadSource(os.DirFS(l.Dir))
+	src.Name, src.ConfigName = l.GameFile, l.configFile()
+	return src, version, err
 }
 
-// gameStamp implements source.
-func (l layout) gameStamp() (string, error) {
-	info, err := os.Stat(l.GameFile)
+// gameStamp implements source. The stamps are the modification times.
+func (l layout) gameStamp() (stamp, error) {
+	game, err := os.Stat(l.GameFile)
 	if err != nil {
-		return "", err
+		return stamp{}, err
 	}
-	return info.ModTime().String(), nil
+	s := stamp{game: game.ModTime().String()}
+	config, err := os.Stat(l.configFile())
+	if errors.Is(err, fs.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return stamp{}, err
+	}
+	s.config = config.ModTime().String()
+	return s, nil
 }
 
 // assetFS implements source.

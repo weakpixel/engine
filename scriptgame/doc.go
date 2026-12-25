@@ -1,5 +1,6 @@
 // Package scriptgame runs a game written in goscript only: a game.gs file
-// whose main function describes the game, and an asset folder.
+// whose main function describes the game, an optional game.json with its
+// settings (package gameconfig), and an asset folder.
 //
 //	package main
 //

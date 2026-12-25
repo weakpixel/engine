@@ -1,17 +1,8 @@
 package main
 
-// game.gs describes the game: the window, the screen, the input and the
-// systems. It runs once at the start (and again when you save it).
+// game.gs describes the game: its systems, scenes and effects. It runs once at
+// the start (and again when you save it). The settings, such as the window,
+// the screen, the input and the first room, are in game.json.
 func main() {
-	engine.Title("{{.Title}}")
-	engine.Window(960, 540)
-	engine.Resolution(320, 180)
-	engine.Background(rgb(20, 18, 26))
-
-	engine.Bindings("global/input/player.bindings.json")
-	engine.Mapping("gameplay")
-
 	engine.System(engine.Simulate, "walker", "global/lib/walker", "Walker")
-
-	engine.StartWorld("start/start.world.json", "start", "")
 }

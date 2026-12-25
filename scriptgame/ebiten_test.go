@@ -9,7 +9,7 @@ import (
 
 func loadSource(t *testing.T, main string) (*Game, error) {
 	t.Helper()
-	return Load("game.gs", []byte("package main\n\n"+main))
+	return loadText([]byte("package main\n\n" + main))
 }
 
 func TestMainRecordsWindowSetters(t *testing.T) {
@@ -39,8 +39,8 @@ func main() {
 	if win.X != 30 || win.Y != 40 || !win.IsFullscreen || win.Cursor != game.CursorHidden || win.Resizing != game.ResizingEnabled {
 		t.Errorf("window = %+v", *win)
 	}
-	if win.Title != "" || win.Width != 1 {
-		t.Error("the title and the size are applied by the runtime from Title and WindowSize, not by ApplyWindow")
+	if win.Title != "second" || win.Width != 800 || win.Height != 450 {
+		t.Errorf("title and size = %q %dx%d", win.Title, win.Width, win.Height)
 	}
 }
 

@@ -87,7 +87,7 @@ func TestSetupCalls(t *testing.T) {
 // TestRoomHooks runs a game whose system goes to a room and back: the
 // script functions engine.Func names run as OnEnter and OnLeave.
 func TestRoomHooks(t *testing.T) {
-	g, err := Load("game.gs", []byte(`package main
+	g, err := loadText([]byte(`package main
 
 func main() {
 	engine.Rooms(engine.RoomConfig{
@@ -121,7 +121,7 @@ func main() {
 // director, also when engine.Rooms comes after it, and a GoTo with its name
 // runs the shader with the old room's still.
 func TestTransition(t *testing.T) {
-	g, err := Load("game.gs", []byte(`package main
+	g, err := loadText([]byte(`package main
 
 func main() {
 	engine.Transition("tint", "global/shaders/tint.kage")
@@ -153,7 +153,7 @@ func main() {
 // taking the wrong arguments is reported with the position of engine.Func,
 // and the game goes on.
 func TestRoomHookErrors(t *testing.T) {
-	g, err := Load("game.gs", []byte(`package main
+	g, err := loadText([]byte(`package main
 
 func main() {
 	engine.Rooms(engine.RoomConfig{

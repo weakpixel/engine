@@ -1,6 +1,6 @@
 # Project settings: `.weakpixel.json`
 
-`.weakpixel.json` sits at the root of a game project and tells the tools and the [editor](engine/editor.md) where the project's files live and how to run the game. Every key is optional, and so is the file: without it, the tools keep their defaults.
+`.weakpixel.json` sits at the root of a game project and tells the tools and the [editor](engine/editor.md) where the project's files live and how to run the game. Every key is optional, and so is the file: without it, the tools keep their defaults. It is for the tools only and does not ship; the settings of a script game itself, such as its window, are in [`game.json`](engine/game-config.md).
 
 ```json
 {

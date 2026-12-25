@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/project"
 	testassets "github.com/weakpixel/engine/testdata/assets"
@@ -102,6 +103,7 @@ func TestKindsAcceptSamples(t *testing.T) {
 	}
 	for _, tc := range []struct{ kind, doc string }{
 		{"library", `{"entries": {"global": ["global/fonts/ui.ttf#16"]}}`},
+		{"game", `{"title": "A", "window": {"width": 2, "height": 1}, "screen": {"width": 2, "height": 1, "integerScale": true, "zoom": 1.5, "background": "#14121a"}, "tps": 60, "startupScreen": false, "input": {"bindings": "b", "mappings": ["m"], "players": 2}, "start": {"world": "a.world.json", "room": "r", "spawn": "s"}}`},
 		{"weakpixel", `{"god": {"specs": "god", "out": "o.json"}, "schema": {"out": "s"}, "assets": {"root": "assets"}, "editor": {"tags": ["editor"], "snap": "grid", "grid": 8, "screenshots": "shots", "prefab": {"grid": 16}, "rate": {"idle": 5, "active": 60, "hidden": 0}}}`},
 	} {
 		if err := shape[tc.kind].Validate([]byte(tc.doc)); err != nil {
@@ -111,6 +113,9 @@ func TestKindsAcceptSamples(t *testing.T) {
 	for _, tc := range []struct{ kind, doc string }{
 		{"anim", `{"version": 1}`},
 		{"anim", `{"version": 2, "sheet": "a.json"}`},
+		{"game", `{"window": {"width": 2}}`},
+		{"game", `{"input": {"players": 9}}`},
+		{"game", `{"start": {"room": "r"}}`},
 		{"weakpixel", `{"god": {"spec": "god"}}`},
 		{"weakpixel", `{"editor": {"snap": 8}}`},
 	} {
@@ -154,6 +159,28 @@ func TestProjectShapeCoversKeys(t *testing.T) {
 		if !seen[path] {
 			t.Errorf("project object %q is not in the schema", path)
 		}
+	}
+}
+
+// TestGameShapeCoversKeys keeps the game.json schema in step with the keys
+// package gameconfig accepts.
+func TestGameShapeCoversKeys(t *testing.T) {
+	s, err := gameShape()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for k, p := range s.Properties {
+		if p.Type != "object" {
+			got = append(got, k)
+		}
+		for sub := range p.Properties {
+			got = append(got, k+"."+sub)
+		}
+	}
+	slices.Sort(got)
+	if want := gameconfig.Keys(); !slices.Equal(got, want) {
+		t.Errorf("schema keys %v, want %v", got, want)
 	}
 }
 
@@ -209,7 +236,7 @@ func TestRunWritesFiles(t *testing.T) {
 	if err := Run(Options{Out: dir, Inputs: []string{fixtureGOD}}, &stdout); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"anim", "atlas", "bindings", "library", "weakpixel", "prefab", "world"} {
+	for _, name := range []string{"anim", "atlas", "bindings", "game", "library", "weakpixel", "prefab", "world"} {
 		data, err := os.ReadFile(filepath.Join(dir, name+".schema.json"))
 		if err != nil {
 			t.Fatal(err)

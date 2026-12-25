@@ -13,7 +13,7 @@ func newNewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "new [flags] <dir>",
 		Short: "Create a script game, or with --go a Go module, that runs and opens in the editor",
-		Long: "new creates a script project in <dir>: game.gs, an assets folder with a player that walks, a\n" +
+		Long: "new creates a script project in <dir>: game.json, game.gs, an assets folder with a player that walks, a\n" +
 			"start world and input bindings, and a .weakpixel.json that pins this engine version. It needs\n" +
 			"no Go: wpix run opens it. With --go it creates a Go module instead: a window, one room with a\n" +
 			"player that walks, a test, the editor and browser builds, a Makefile and a README, then runs\n" +

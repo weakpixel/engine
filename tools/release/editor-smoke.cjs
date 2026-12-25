@@ -8,10 +8,11 @@
 // game-dir is a script game (a game.gs and an assets folder, such as
 // scriptgame/testdata/game) the level editor opens. The checks:
 //
-//   world:   "ready" carries the protocol version and the game.script capability; the world opens ("applied"
+//   world:   "ready" carries the protocol version and the game.script and game.config capabilities; the world opens ("applied"
 //            without an error); Play runs a script system (the game's pause
-//            scene appears in "status"); a game.gs that does not compile shows
-//            no game and sends its errors with positions.
+//            scene appears in "status"); a game.gs that does not compile, and
+//            a game.json with a bad key, show no game and send their errors
+//            with positions.
 //   tools:   "ready" carries the protocol version, the tool and its capabilities.
 //
 // Needs Node and Playwright, like web/smoke.cjs.
@@ -131,12 +132,14 @@ async function checkWorld(browser, gameBuildDir, gameDir, problems) {
   const assets = path.join(gameDir, "assets");
   const gameScript = fs.readFileSync(path.join(gameDir, "game.gs"), "utf8");
   const worldKey = "start/start.world.json";
-  const host = { stage: "world", path: worldKey, god: [], gameScript };
+  const host = { stage: "world", path: worldKey, god: [], gameScript, gameConfig: '{"input": {"players": 2}}' };
 
   let s = await session(browser, gameBuildDir, assets, host, problems);
   const ready = await s.wait("ready", (m) => m.type === "ready");
   if (ready && ready.version !== protocolVersion) problems.push(`world ready: version ${ready.version}, want ${protocolVersion}`);
-  if (ready && !(ready.capabilities || []).includes("game.script")) problems.push("world ready lacks the game.script capability");
+  for (const name of ["game.script", "game.config", "game.run-world"]) {
+    if (ready && !(ready.capabilities || []).includes(name)) problems.push(`world ready lacks the ${name} capability`);
+  }
   await s.send({ type: "open", path: worldKey, text: fs.readFileSync(path.join(assets, worldKey), "utf8") });
   const applied = await s.wait("applied", (m) => m.type === "applied");
   if (applied && applied.error) problems.push(`world did not open: ${applied.error}`);
@@ -162,6 +165,11 @@ async function checkWorld(browser, gameBuildDir, gameDir, problems) {
     const e = await s.wait("error with a position", (m) => m.type === "error" && /game\.gs:\d+:\d+/.test(m.message));
     if (!e) problems.push("a broken game.gs sent no error with a position");
   }
+  await s.close();
+
+  s = await session(browser, gameBuildDir, assets, { ...host, gameConfig: '{\n  "titel": "A"\n}' }, problems);
+  const bad = await s.wait("error of game.json", (m) => m.type === "error" && /game\.json:2:3/.test(m.message));
+  if (!bad) problems.push("a broken game.json sent no error with a position");
   await s.close();
 }
 

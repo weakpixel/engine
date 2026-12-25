@@ -1,11 +1,11 @@
 //go:build js && wasm && !editor
 
 // Command wpix-runtime in the browser runs a script game served next to the
-// page: game.gs and the asset library over HTTP (see websource.go). `wpix
+// page: game.gs, game.json and the asset library over HTTP (see websource.go). `wpix
 // run --web` serves it with the asset folder and pushes changes, `wpix
 // export --target web` writes a static site. With "?dev" in the page URL the
-// page listens to the dev server's change stream, which reloads game.gs and
-// the assets.
+// page listens to the dev server's change stream, which reloads the game's
+// files and the assets.
 package main
 
 import (
@@ -17,6 +17,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset/httpfs"
+	"github.com/weakpixel/engine/scriptgame"
 )
 
 func main() {
@@ -30,12 +31,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	p, err := newPlayer(src, logWriter{}, nil, watchInterval)
+	p, err := newPlayer(src, scriptgame.Start{}, logWriter{}, nil, watchInterval)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer p.Close()
-	ebiten.SetWindowTitle(p.game.Title())
 	if err := ebiten.RunGame(p); err != nil {
 		log.Fatal(err)
 	}

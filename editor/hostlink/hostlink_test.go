@@ -37,7 +37,7 @@ func TestNativeSettings(t *testing.T) {
 	if url, ok := hostlink.AssetList(); ok || url != "" {
 		t.Errorf("AssetList = %q, %v", url, ok)
 	}
-	if hostlink.Untitled() || hostlink.GameScript() != "" {
-		t.Error("Untitled or GameScript set outside a browser")
+	if hostlink.Untitled() || hostlink.GameScript() != "" || hostlink.GameConfig() != "" {
+		t.Error("Untitled, GameScript or GameConfig set outside a browser")
 	}
 }

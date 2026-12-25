@@ -1,9 +1,9 @@
 //go:build !editor && !js
 
 // Command wpix-runtime runs a game written in goscript only: the folder has
-// a game.gs and an assets folder, and no Go code.
+// a game.gs, an optional game.json and an assets folder, and no Go code.
 //
-//	wpix-runtime [dir]
+//	wpix-runtime [--world key [--room id] [--spawn name]] [dir]
 //
 // dir defaults to the current folder; without a dir and without a game.gs
 // there, the command runs the exported game in the folder of its own
@@ -11,8 +11,10 @@
 // (wpix export builds that folder). The command runs game.gs's main, which
 // describes the game, builds the engine from the description and opens the
 // window. Loose files are watched: changed assets reload in place, and a
-// changed game.gs restarts the game in the same window (a version that fails
-// prints its errors and the old game keeps running). Built with -tags editor
+// changed game.gs or game.json restarts the game in the same window (a version that fails
+// prints its errors and the old game keeps running). --world opens the game
+// in a room of that world instead of its own first one, also after a
+// restart. Built with -tags editor
 // it runs the level editor host instead (see main_editor.go). See
 // doc/guide/engine/script-games.md.
 package main
@@ -25,6 +27,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/project"
+	"github.com/weakpixel/engine/scriptgame"
 )
 
 func main() { os.Exit(run(os.Args[1:])) }
@@ -47,7 +50,15 @@ func chooseLayout(args []string) (layout, error) {
 // run is main without os.Exit: it returns the exit code.
 func run(args []string) int {
 	fs := flag.NewFlagSet("wpix-runtime", flag.ContinueOnError)
+	var start scriptgame.Start
+	fs.StringVar(&start.World, "world", "", "asset key of the world to open instead of the game's own (*.world.json)")
+	fs.StringVar(&start.Room, "room", "", "room of --world to open (default: the world's default room)")
+	fs.StringVar(&start.Spawn, "spawn", "", "spawn point of the room to start on")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if err := checkStartFlags(start); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
 	l, err := chooseLayout(fs.Args())
@@ -55,15 +66,16 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	p, err := newPlayer(l, os.Stdout, nil, watchInterval)
+	if err := checkStart(l, start); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	p, err := newPlayer(l, start, os.Stdout, nil, watchInterval)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	defer p.Close()
-	w, h := p.game.WindowSize()
-	ebiten.SetWindowSize(w, h)
-	ebiten.SetWindowTitle(p.game.Title())
 	if err := ebiten.RunGame(p); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

@@ -15,8 +15,9 @@ func newRunCmd() *cobra.Command {
 		Short: "Run the game project in dir (default: the current folder)",
 		Long: "run opens the game. A script project (game.gs, no go.mod) runs on the wpix-runtime of the engine\n" +
 			"version that .weakpixel.json pins in \"engine\", downloaded once into the user cache; saved\n" +
-			"changes of game.gs and the assets reload. A Go project runs with go run . in dir.\n" +
-			"With --web a script project is served to a browser, with the same hot reload.\n\n" +
+			"changes of game.gs, game.json and the assets reload. A Go project runs with go run . in dir.\n" +
+			"With --web a script project is served to a browser, with the same hot reload.\n" +
+			"With --world a script project opens in that world, and stays there when it restarts.\n\n" +
 			"WPIX_RUNTIME names a local wpix-runtime binary and skips the download; WPIX_RELEASE_URL and\n" +
 			"WPIX_CACHE change where releases come from and are kept. The exit code of the game is passed on.",
 		Args: cli.Args(cobra.MaximumNArgs(1)),
@@ -34,6 +35,10 @@ func newRunCmd() *cobra.Command {
 
 	cmd.Flags().BoolVar(&opts.Web, "web", false, "serve the game to a browser instead of opening a window (script projects)")
 	cmd.Flags().StringVar(&opts.Addr, "addr", ":8080", "address of the web server, with --web")
+
+	cmd.Flags().StringVar(&opts.World, "world", "", "asset key of a world to open instead of the game's own (script projects)")
+	cmd.Flags().StringVar(&opts.Room, "room", "", "room of --world to open (default: the world's default room)")
+	cmd.Flags().StringVar(&opts.Spawn, "spawn", "", "spawn point of the room to start on, with --world")
 
 	return cmd
 }

@@ -34,8 +34,23 @@ The guide is [script-games.md](../guide/engine/script-games.md).
   The engine builds its frozen action table from the configured bindings file before it creates the input router; the legacy action calls still supply a table when the file has no action declarations.
   A Go game can use the same calls and add Go systems after `Setup`.
 - **`wpix-runtime` keeps one `ebiten.Game` that holds the current engine.**
-  A restart builds a new engine from the new `game.gs`, swaps it in and closes the old one, so the window stays.
-  A version that fails to load is printed once, the old engine keeps running, and the file's modification time is remembered so the error is not repeated.
+  A restart builds a new engine from the new `game.gs` and `game.json`, swaps it in and closes the old one, so the window stays.
+  A version that fails to load is printed once, the old engine keeps running, and the modification times of the files are remembered so the error is not repeated.
+- **`game.json` is data beside the description, not a layer over it.**
+  Package `gameconfig` parses it with positions, `scriptgame.Load` puts it into the `Game` before `main` runs, and everything after the load knows only the `Game`.
+  A setting in both files is an error with both positions, because with a winner an edit in the other file would do nothing without a word.
+  The describer collects these conflicts, so moving a game's settings shows every line that is left over at once.
+  It is not a part of `.weakpixel.json`: that file belongs to the tools and does not ship.
+  `gameconfig` imports only `jsonedit`, so a host can edit the file without Ebiten.
+- **A chosen room is an argument of the load, not of the game.**
+  `scriptgame.Source.Start` carries the room of `wpix-runtime --world`; it wins over `engine.StartWorld`, which such a run does not need, and the player keeps it for every restart.
+  The flags are not an environment variable, because an older runtime refuses an unknown flag but would ignore a variable and open the wrong room.
+- **The hero is fetched, not made.**
+  Most rooms have no hero, since it walks in from another one.
+  `room.Rooms.StartDirect` spawns the chosen room, and when that leaves the World without a traveler, unloads it, takes the traveler out of its home room and spawns the chosen room again.
+  The second load keeps one order for every case: the room that spawns last installs its world's layers.
+- **`engine.DirectRun()` lets a game leave out its title screen.**
+  It is true for a chosen room and in the level editor, and only the game knows which of its systems stand in the way.
 - **`package main` is reserved.**
   `script/kinds.go` rejects it in behaviors and libraries; goscript itself gives the package clause no meaning.
 - **`project.Load` stops at a folder with a `game.gs`**, like at a `go.mod`, so a script game never reads the settings of an enclosing folder.
@@ -57,15 +72,16 @@ How a release is made, its assets and `tools/release/build.sh` are in [releases.
   `WPIX_RELEASE_URL`, `WPIX_CACHE` and `WPIX_RUNTIME` override the source, the cache folder and the runtime.
   Binaries downloaded by `wpix` carry no quarantine mark, so macOS runs them unsigned.
 - **`wpix run` runs the pinned runtime, or `go run .` in a Go project.**
-  With `--web` it serves the unpacked web build with the dev server, which also serves `game.gs` and publishes a change of it as the key `game.gs` on the change stream.
+  With `--web` it serves the unpacked web build with the dev server, which also serves `game.gs` and `game.json` and publishes their changes under these keys on the change stream.
 - **`wpix-runtime` finds its game in three ways.**
   A folder argument, the working folder when it has a `game.gs`, and otherwise the folder of its own executable (the exported layout: packed library, no hot reload).
-  In the browser it reads `game.gs` and the library over HTTP (`websource.go`, the `httpfs` module); only a page opened with `?dev` listens to the change stream, so an exported site makes no requests for changes.
+  In the browser it reads `game.gs`, `game.json` and the library over HTTP (`websource.go`, the `httpfs` module); only a page opened with `?dev` listens to the change stream, so an exported site makes no requests for changes.
   One `source` interface hides the three behind the player.
 - **`wpix export` writes the packs next to the program, not inside it.**
   The program stays a plain file, and code signing and macOS bundles remain possible later.
   Everything that can fail runs before the folder is written.
-- **`wpix eject` adds `go.mod`, `main.go` and `editor.go`** that load `game.gs` through `scriptgame`, and refuses a folder that has a `go.mod`.
+  A site always gets a `game.json`, because a web host may answer a missing file with something else than 404.
+- **`wpix eject` adds `go.mod`, `main.go` and `editor.go`** that load `game.gs` and `game.json` through `scriptgame`, and refuses a folder that has a `go.mod`.
 - **`engine.Mapping(name)` is in the setup namespace.**
   A script game cannot push an input mapping any other way, so without it no binding would be active.
 
@@ -74,9 +90,9 @@ How a release is made, its assets and `tools/release/build.sh` are in [releases.
 A release also carries what a host needs to edit a script project without a Go toolchain: the level editor of the script game and the tool editors, as browser modules.
 
 - **`game.gs` reaches the browser editor through the host page.**
-  `hostlink.GameScript` reads the page field `gameScript`, and `host.Page.GameScript` carries it.
+  `hostlink.GameScript` reads the page field `gameScript`, and `host.Page.GameScript` carries it; `gameConfig` is the same for `game.json`, announced by the capability `game.config`.
   Like `assetList`, `god` and `initial` it is a page field and not a message, so `hostlink.Version` stays 1 and an engine that predates it opens no script game.
-  The host sends the current text and reloads the page when `game.gs` changes; the editor build watches nothing.
+  The host sends the current text and reloads the page when one of them changes; the editor build watches nothing.
 - **`wpix-runtime` has a js editor main** (`main_editor_js.go`, tags `editor` and js).
   It builds the same `host.Game` as the native editor main, through one `hostGame` over the script text, and takes the assets from the host page.
   A `game.gs` that fails to load shows no game: the page connects with an empty game and sends every error, with its position, as an `error` message right after `ready`.
@@ -92,7 +108,7 @@ A release also carries what a host needs to edit a script project without a Go t
   Both editors send `version` and `capabilities` in `ready`; the level editor of a script game adds `game.script`, which a host reads before it puts `game.gs` on the page.
   A host refuses a version it does not know and gates each feature on a capability.
   Releases before this protocol are not supported.
-- **`tools/release/editor-smoke.cjs` checks the files** in headless Chromium behind a fake host page (`make editor-smoke`): `ready` with `game.script`, the world opens, Play runs a script system, a broken `game.gs` reports its positions, and the tool editor's `ready` carries its capabilities.
+- **`tools/release/editor-smoke.cjs` checks the files** in headless Chromium behind a fake host page (`make editor-smoke`): `ready` with `game.script`, the world opens, Play runs a script system, a broken `game.gs` or `game.json` reports its positions, and the tool editor's `ready` carries its capabilities.
 
 ## Not built yet
 

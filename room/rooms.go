@@ -185,6 +185,8 @@ type run struct {
 	placed  bool // the travelers are placed; the rooms around them load
 	failed  error
 	release func()
+	// hero is the search for travelers of StartDirect, nil otherwise.
+	hero *heroFetch
 }
 
 // Install adds the director to e, in StagePost, and returns it (to
@@ -449,6 +451,9 @@ func (r *Rooms) ready() bool {
 		return r.settled()
 	}
 	if !run.swapped {
+		if r.fetching() {
+			return false
+		}
 		if l := run.next; l != nil {
 			if l.Done() && !l.Spawned() {
 				run.failed = fmt.Errorf("room: GoTo %q: %w", run.name(), errors.Join(l.Err(), errors.New("the room did not spawn")))
@@ -457,6 +462,9 @@ func (r *Rooms) ready() bool {
 			if !l.Spawned() || !l.Done() {
 				return false
 			}
+		}
+		if !r.heroReady() {
+			return false
 		}
 		r.swap()
 	}
@@ -485,7 +493,11 @@ func (r *Rooms) swap() {
 		if r.room != "" {
 			r.leave(Left{From: r.room, To: to, Room: r.current})
 		}
-		r.moveTravelerLayers(r.travelingEntities(), run.next.LayerTable())
+		if r.current != nil {
+			r.moveTravelerLayers(r.travelingEntities(), r.current.LayerTable(), run.next.LayerTable())
+		} else if run.hero != nil && run.hero.fetched {
+			r.moveTravelerLayers(r.travelingEntities(), run.hero.layers, run.next.LayerTable())
+		}
 		if run.world != r.world {
 			clear(r.scroll.failed)
 		}
@@ -538,14 +550,10 @@ func (r *Rooms) LastLeft() (ev Left, n uint64) { return r.lastLeft, r.exited }
 // name is the target of the run for messages: "<world>#<room>".
 func (run *run) name() string { return run.world + "#" + run.target }
 
-// moveTravelerLayers moves the travelers' draw layers into the bands of the
-// new room's world (worldmap.MoveLayers) when the world changes; a layer
-// the new world does not have is reported and kept.
-func (r *Rooms) moveTravelerLayers(travelers []ecs.Entity, to worldmap.LayerTable) {
-	if r.current == nil {
-		return
-	}
-	from := r.current.LayerTable()
+// moveTravelerLayers moves the travelers' draw layers from the bands of one
+// world into those of the new room's (worldmap.MoveLayers) when the world
+// changes; a layer the new world does not have is reported and kept.
+func (r *Rooms) moveTravelerLayers(travelers []ecs.Entity, from, to worldmap.LayerTable) {
 	if from.Len() == 0 || to.Len() == 0 || sameTable(from, to) {
 		return
 	}
@@ -669,16 +677,23 @@ func (r *Rooms) travelerOf(en ecs.Entity) (ecs.Entity, bool) {
 }
 
 // place moves every traveler onto the spawn point name and the camera with
-// them; "" leaves the travelers where they are.
+// them; "" leaves the travelers where they are, except those StartDirect
+// fetched from another room, which then arrive on arrival.
 func (r *Rooms) place(name string) {
-	if name == "" {
+	fetched := r.run.hero != nil && r.run.hero.fetched
+	if name == "" && !fetched {
 		r.e.CameraRig().Snap()
 		return
 	}
 	pos, ok := r.findSpawn(name)
-	if !ok {
+	if name == "" {
+		pos = r.arrival()
+	} else if !ok {
 		r.report(fmt.Errorf("room: room %q has no spawn %q", r.room, name))
-		return
+		if !fetched {
+			return
+		}
+		pos = r.arrival()
 	}
 	for _, c := range r.travelers.Each() {
 		t, _ := c.Unpack()

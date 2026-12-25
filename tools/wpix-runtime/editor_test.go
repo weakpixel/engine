@@ -27,11 +27,11 @@ func TestHostDoesNotStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src, err := os.ReadFile(l.GameFile)
+	src, _, err := l.readGame()
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := hostGame(l.GameFile, src, func() (fs.FS, error) { return os.DirFS(l.Assets), nil }, headless)
+	g, err := hostGame(src, func() (fs.FS, error) { return os.DirFS(l.Assets), nil }, headless)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,18 +76,21 @@ func TestLoadHostGame(t *testing.T) {
 		t.Fatal(err)
 	}
 	tests := []struct {
-		name string
-		text string
-		want string // substring of the error; "" for none
+		name         string
+		text, config string
+		want         string // substring of the error; "" for none
 	}{
-		{"good", string(good), ""},
-		{"empty", "", "passed no game.gs"},
-		{"syntax", "package main\n\nfunc main() {\n\tx := \n}\n", "game.gs:"},
-		{"no main", "package main\n", "needs a func main"},
+		{"good", string(good), "", ""},
+		{"good with game.json", string(good), `{"input": {"players": 2}}`, ""},
+		{"empty", "", "", "passed no game.gs"},
+		{"syntax", "package main\n\nfunc main() {\n\tx := \n}\n", "", "game.gs:"},
+		{"no main", "package main\n", "", "needs a func main"},
+		{"broken game.json", string(good), `{"titel": "A"}`, `game.json:1:2: unknown key "titel"`},
+		{"set twice", string(good), `{"tps": 60}`, `game.json:1:2 sets "tps" too`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := loadHostGame(tt.text)
+			_, err := loadHostGame(tt.text, tt.config)
 			switch {
 			case tt.want == "" && err != nil:
 				t.Fatalf("error: %v", err)
@@ -101,7 +104,7 @@ func TestLoadHostGame(t *testing.T) {
 // TestFailedPageReportsErrors checks that a game.gs that fails to load shows
 // no game and sends each of its errors to the host after "ready".
 func TestFailedPageReportsErrors(t *testing.T) {
-	_, err := loadHostGame("package main\n\nfunc main() {\n\tx := \n\ty := +\n}\n")
+	_, err := loadHostGame("package main\n\nfunc main() {\n\tx := \n\ty := +\n}\n", "")
 	if err == nil {
 		t.Fatal("a broken game.gs loaded")
 	}
@@ -132,8 +135,10 @@ func TestFailedPageReportsErrors(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(strings.Join(rec.msgs, "\n"), `"game.script"`) {
-		t.Error("ready lacks the game.script capability")
+	for _, name := range []string{bridge.CapGameScript, bridge.CapGameConfig, bridge.CapGameRunWorld} {
+		if !strings.Contains(strings.Join(rec.msgs, "\n"), `"`+name+`"`) {
+			t.Errorf("ready lacks the %s capability", name)
+		}
 	}
 	// The host opens the user's world on every page: that must fail with a
 	// message, not end the program.
