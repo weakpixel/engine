@@ -3,6 +3,7 @@ package room
 import (
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
@@ -198,5 +199,31 @@ func TestFunc(t *testing.T) {
 	en.idle(t)
 	if calls < 3 || last.Phase != Idle || last.Progress != 0 {
 		t.Fatalf("%d calls, last frame %+v", calls, last)
+	}
+}
+
+// TestCameraStaysUntilSwap: the room a transition loads does not take the
+// camera before the swap. The frames until then are the old room's, and a
+// shader transition copies the last of them as the old room's still.
+func TestCameraStaysUntilSwap(t *testing.T) {
+	// A sprite in room a: its image loads after the room has spawned.
+	lamp := `{"layer":"actors","components":{` + transform(30, 30) + `,"Sprite":{"ID":"home/lamp.png"}}}`
+	world := *roomFiles(t)[homeKey]
+	world.Data = []byte(strings.Replace(string(world.Data), spawnDoc(0, 0, "start"), spawnDoc(0, 0, "start")+","+lamp, 1))
+	en := newEnvFiles(t, Config{}, fstest.MapFS{homeKey: &world, "home/lamp.png": tileset(t)})
+	en.start(t)
+	for _, to := range []string{"b", "a", "b"} { // a and b again: their assets are cached
+		old := en.e.CameraRig().Bounds
+		en.rooms.GoTo(to, "", Seconds(0.05, 0.05))
+		for en.rooms.Phase() != In {
+			if b := en.e.CameraRig().Bounds; b != old {
+				t.Fatalf("going to %s: camera bounds %v in phase %v, want the old room's %v until the swap", to, b, en.rooms.Phase(), old)
+			}
+			en.update(t, 1)
+		}
+		if b, want := en.e.CameraRig().Bounds, en.rooms.Current().Bounds(); b != want {
+			t.Fatalf("going to %s: camera bounds %v after the swap, want the new room's %v", to, b, want)
+		}
+		en.idle(t)
 	}
 }

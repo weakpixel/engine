@@ -180,11 +180,14 @@ type run struct {
 	frame Frame
 	next  *game.Room // the target room, once loading started
 	// loaded is set when next was loaded as a neighbor before the run.
-	loaded  bool
-	swapped bool // the rooms are swapped
-	placed  bool // the travelers are placed; the rooms around them load
-	failed  error
-	release func()
+	loaded bool
+	// cameraAtSwap is set when next spawned with KeepCamera only so that it
+	// takes the camera at the swap (see loadRoom).
+	cameraAtSwap bool
+	swapped      bool // the rooms are swapped
+	placed       bool // the travelers are placed; the rooms around them load
+	failed       error
+	release      func()
 	// hero is the search for travelers of StartDirect, nil otherwise.
 	hero *heroFetch
 }
@@ -430,6 +433,14 @@ func (r *Rooms) loadRoom(world, id string, beside bool) (*game.Room, error) {
 	if r.cfg.Spawn != nil {
 		opts = r.cfg.Spawn(id)
 	}
+	if !beside && !opts.KeepCamera && r.e.AutoRoomCamera() {
+		// The target takes the camera at the swap, not when it spawns: until
+		// the swap every frame must show the old room, and a shader
+		// transition keeps the last of them as the old room's still. A room
+		// can spawn ticks before the swap, while its assets finish.
+		opts.KeepCamera = true
+		r.run.cameraAtSwap = true
+	}
 	opts.KeepCamera = opts.KeepCamera || beside
 	opts.Gradual = opts.Gradual || beside
 	if r.cfg.Scene != nil {
@@ -504,7 +515,7 @@ func (r *Rooms) swap() {
 		r.unloadApartFrom(run.next)
 		r.room, r.world, r.current = to, run.world, run.next
 		run.frame.To = to
-		if run.loaded && r.e.AutoRoomCamera() {
+		if (run.loaded || run.cameraAtSwap) && r.e.AutoRoomCamera() {
 			r.e.ApplyRoomCamera(r.current)
 		}
 	}

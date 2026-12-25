@@ -86,7 +86,7 @@ rooms.GoTo("", "checkpoint-2")                                        // same ro
 | Phase | Progress | What the director does |
 | --- | --- | --- |
 | `Out` | 0 to 1 over the out time | Holds `StageSimulate` (`Engine.Hold`), so the hero cannot walk on |
-| `Wait` | 1 | Loads the target room. Once it has spawned and its assets are done: calls `OnLoad` for it and `OnLeave` for the old room, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room, calls `OnUnload`, unloads it, calls `OnEnter` and sends the `Entered` event. The engine applied the new room's [camera settings](worlds.md#camera) and bounds when it spawned. Then the director places the travelers on the spawn (`Transform.Teleport`) and snaps the camera |
+| `Wait` | 1 | Loads the target room. Once it has spawned and its assets are done: calls `OnLoad` for it and `OnLeave` for the old room, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room, calls `OnUnload`, unloads it, calls `OnEnter` and sends the `Entered` event. The new room gets its [camera settings](worlds.md#camera) and bounds at the swap, just before `OnEnter`, not when it spawns: every frame until the swap shows the old room, which a shader transition keeps as its still. Then the director places the travelers on the spawn (`Transform.Teleport`) and snaps the camera |
 | `In` | 1 to 0 over the in time | Releases the hold at the end |
 
 - Loading starts only once the screen is covered, because the new room spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`.
