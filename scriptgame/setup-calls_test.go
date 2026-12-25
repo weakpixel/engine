@@ -2,6 +2,7 @@ package scriptgame
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -82,6 +83,48 @@ func TestSetupCalls(t *testing.T) {
 	}
 	if e.TimeScale() != 1 {
 		t.Errorf("TimeScale = %v", e.TimeScale())
+	}
+}
+
+// TestScreenLayers: the layers of game.json reach the engine, a scene names
+// one, and the groups of game.gs keep the ids engine.Group returned.
+func TestScreenLayers(t *testing.T) {
+	const config = `{"start": {"world": "start/start.world.json"},
+		"screenLayers": [{"id": "dialog"}, {"id": "menus", "effect": {"clear": "#ff0000"}}]}`
+	g, err := loadBoth(`
+	glow := engine.Group(engine.GroupConfig{From: 3, To: 4})
+	engine.PostPass(engine.Pass{Shader: "global/shaders/tint.kage", Src: glow})
+	engine.Scene("menu", engine.SceneOptions{Layer: "menus", DrawBelow: true})
+	engine.Scene("low", engine.SceneOptions{Layer: 7})`, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := []int16{g.scenes[0].opts.Layer, g.scenes[1].opts.Layer}; !slices.Equal(got, []int16{10100, 7}) {
+		t.Errorf("scene layers %v, want [10100 7]", got)
+	}
+	e, _, _ := newTestEngine(t, g)
+	id, ok := e.ScreenLayerGroup("menus")
+	if !ok || e.Groups().Options(id).From != 10100 {
+		t.Errorf("group of menus: %v %v", id, ok)
+	}
+	if src := e.Post().Passes[0].Src; src != render.TargetGroup(1) || e.Groups().Options(1).From != 3 {
+		t.Errorf("the pass reads %v, group 1 is %+v", src, e.Groups().Options(1))
+	}
+}
+
+func TestScreenLayerErrors(t *testing.T) {
+	const config = `{"start": {"world": "a.world.json"}, "screenLayers": [{"id": "menus"}]}`
+	tests := []struct{ name, text, want string }{
+		{"unknown name", `engine.Scene("a", engine.SceneOptions{Layer: "menu"})`, `game.gs:4:13: goscript: engine.Scene: Layer: game.json has no screen layer "menu"`},
+		{"group on it", `engine.Group(engine.GroupConfig{From: 9000, To: 10000})`, `belong to the screen layer "menus"`},
+		{"neither", `engine.Scene("a", engine.SceneOptions{Layer: 1.5})`, "or the name of a screen layer"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := loadBoth(tt.text, config); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want %q", err, tt.want)
+			}
+		})
 	}
 }
 

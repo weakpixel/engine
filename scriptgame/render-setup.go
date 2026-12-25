@@ -153,8 +153,9 @@ func (d *describer) ySortCall(c *goscript.Call) error {
 
 // groupCall is engine.Group(engine.GroupConfig{...}). It returns the
 // group's post target (render.TargetGroup), the value Pass.Src and
-// Pass.Extra take. The group's id is its index among the calls, which is
-// the id GroupConfig.Add gives it on a new engine.
+// Pass.Extra take. The group's id is its index among the calls, behind the
+// groups of the screen layers, which is the id GroupConfig.Add gives it on a
+// new engine.
 func (d *describer) groupCall(c *goscript.Call) error {
 	if len(c.Args()) == 0 {
 		return errors.New("missing argument 1 (engine.GroupConfig)")
@@ -172,8 +173,12 @@ func (d *describer) groupCall(c *goscript.Call) error {
 			return fmt.Errorf("layers %d..%d overlap group %d (layers %d..%d)", o.From, o.To, i, r.From, r.To)
 		}
 	}
+	if l, ok := d.screenLayerOn(o.From, o.To); ok {
+		return fmt.Errorf("layers %d..%d belong to the screen layer %q of game.json; give that layer an effect instead", o.From, o.To, l)
+	}
+	// The groups of the screen layers come first.
+	id := render.GroupID(d.screenGroups() + len(d.groups))
 	d.groups = append(d.groups, o)
-	id := render.GroupID(len(d.groups) - 1)
 	conf := *gc
 	d.g.steps = append(d.g.steps, func(e *game.Engine) {
 		opts := conf.opts
@@ -195,7 +200,7 @@ func (d *describer) input(t render.TargetID) error {
 		return nil
 	case t > 0 && int(t) <= d.targets:
 		return nil
-	case t < render.TargetPrevious && int(render.TargetGroup(0)-t) < len(d.groups):
+	case t < render.TargetPrevious && int(render.TargetGroup(0)-t) < d.screenGroups()+len(d.groups):
 		return nil
 	}
 	return fmt.Errorf("target %d is not engine.TargetChain, TargetFrame, TargetPrevious, a group from engine.Group or a target from engine.PostTarget before it", t)

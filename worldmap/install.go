@@ -10,7 +10,8 @@ import (
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
-// Installed is a world's layers installed into a renderer's configuration:
+// Installed is the layers of a world, or a game's screen layers
+// ([InstallScreenLayers]), installed into a renderer's configuration:
 // the Y-sort of its ySort bands, the hidden bands of its invisible layers
 // and one layer group per band effect. Undo it with [Installed.Uninstall]. One world is installed at a time per
 // configuration; game.Engine manages that for rooms it loads.
@@ -56,7 +57,7 @@ func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (
 		if l.Effect == nil || groups == nil {
 			continue
 		}
-		from, to := int16(i*Stride), int16(i*Stride+Stride-1)
+		from, to := bandOf(w.Layers, i)
 		if !groups.Free(from, to) {
 			errs = append(errs, fmt.Errorf("layers[%s].effect: band %d..%d overlaps a layer group of the game", l.ID, from, to))
 			continue
@@ -75,11 +76,11 @@ func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (
 		for i, l := range f.Layers {
 			if l.YSort {
 				in.ySorted = append(in.ySorted, i)
-				setYSort(layers, i, true)
+				setYSort(layers, w.Layers.band(i), true)
 			}
 			if !l.IsVisible() {
 				in.hidden = append(in.hidden, i)
-				setHidden(layers, i, true)
+				setHidden(layers, w.Layers.band(i), true)
 			}
 		}
 	}
@@ -96,7 +97,7 @@ func (in *Installed) SetVisible(id string, on bool) bool {
 	if !ok || in.layers == nil {
 		return false
 	}
-	setHidden(in.layers, i, !on)
+	setHidden(in.layers, in.table.band(i), !on)
 	return true
 }
 
@@ -107,7 +108,7 @@ func (in *Installed) Visible(id string) bool {
 	if !ok || in.layers == nil {
 		return false
 	}
-	return !in.layers.HiddenBy(int16(i*Stride), render.HideGame)
+	return !in.layers.HiddenBy(in.table.band(i), render.HideGame)
 }
 
 // Group returns the layer group of the layer id's effect. It reports false
@@ -131,7 +132,7 @@ func (in *Installed) Group(id string) (render.GroupID, bool) {
 // Uninstall it does nothing.
 func (in *Installed) Reset() {
 	for i := range in.bands {
-		setHidden(in.layers, i, slices.Contains(in.hidden, i))
+		setHidden(in.layers, in.table.band(i), slices.Contains(in.hidden, i))
 	}
 	for _, fx := range in.effects {
 		in.groups.Set(fx.id, fx.start)
@@ -145,10 +146,10 @@ func (in *Installed) Table() LayerTable { return in.table }
 // and removes the groups it added. Calling it again does nothing.
 func (in *Installed) Uninstall() {
 	for _, i := range in.ySorted {
-		setYSort(in.layers, i, false)
+		setYSort(in.layers, in.table.band(i), false)
 	}
 	for i := range in.bands {
-		setHidden(in.layers, i, false)
+		setHidden(in.layers, in.table.band(i), false)
 	}
 	for _, fx := range in.effects {
 		in.groups.Remove(fx.id)
@@ -156,15 +157,18 @@ func (in *Installed) Uninstall() {
 	in.ySorted, in.effects, in.bands = nil, nil, 0
 }
 
-func setHidden(c *render.LayerConfig, band int, on bool) {
+// bandOf returns the first and the last render layer of layer i of t.
+func bandOf(t LayerTable, i int) (from, to int16) { return t.band(i), t.band(i) + Stride - 1 }
+
+func setHidden(c *render.LayerConfig, band int16, on bool) {
 	for s := range Stride {
-		c.SetHidden(int16(band*Stride+s), render.HideGame, on)
+		c.SetHidden(band+int16(s), render.HideGame, on)
 	}
 }
 
-func setYSort(c *render.LayerConfig, band int, on bool) {
+func setYSort(c *render.LayerConfig, band int16, on bool) {
 	for s := range Stride {
-		c.Set(int16(band*Stride+s), render.LayerOptions{YSort: on})
+		c.Set(band+int16(s), render.LayerOptions{YSort: on})
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/worldmap"
 )
 
 // DefaultBudget bounds the loop iterations and calls of main (see
@@ -60,6 +61,8 @@ type Game struct {
 	first Start
 	// chosen is the room of Source.Start, the zero Start without one.
 	chosen Start
+	// screenLayers are the layers above every world, from game.json.
+	screenLayers []worldmap.ScreenLayer
 	// transitions are the shader transitions engine.Transition named, in
 	// the order of the calls; the director registers them when installed.
 	transitions []transitionDesc

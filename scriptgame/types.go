@@ -21,20 +21,37 @@ var (
 	sceneType           *goscript.Type
 )
 
+// sceneOptions is the Go side of engine.SceneOptions.
+type sceneOptions struct {
+	opts game.SceneOptions
+	// screenLayer is Layer given as the name of a screen layer, "" for a
+	// number.
+	screenLayer string
+}
+
 func init() {
-	sceneOptionsType = newConfigType("engine.SceneOptions", map[string]field[game.SceneOptions]{
-		"UpdateBelow": boolField(func(o *game.SceneOptions) *bool { return &o.UpdateBelow }),
-		"InputBelow":  boolField(func(o *game.SceneOptions) *bool { return &o.InputBelow }),
-		"DrawBelow":   boolField(func(o *game.SceneOptions) *bool { return &o.DrawBelow }),
-		"PauseTime":   boolField(func(o *game.SceneOptions) *bool { return &o.PauseTime }),
+	sceneOptionsType = newConfigType("engine.SceneOptions", map[string]field[sceneOptions]{
+		"UpdateBelow": boolField(func(o *sceneOptions) *bool { return &o.opts.UpdateBelow }),
+		"InputBelow":  boolField(func(o *sceneOptions) *bool { return &o.opts.InputBelow }),
+		"DrawBelow":   boolField(func(o *sceneOptions) *bool { return &o.opts.DrawBelow }),
+		"PauseTime":   boolField(func(o *sceneOptions) *bool { return &o.opts.PauseTime }),
 		"Layer": {
-			get: func(o *game.SceneOptions) goscript.Value { return goscript.Int(int64(o.Layer)) },
-			set: func(o *game.SceneOptions, v goscript.Value) error {
-				n, ok := v.AsInt()
-				if !ok || n < -32768 || n > 32767 {
-					return fmt.Errorf("want an int from -32768 to 32767, got %s", v)
+			get: func(o *sceneOptions) goscript.Value {
+				if o.screenLayer != "" {
+					return goscript.String(o.screenLayer)
 				}
-				o.Layer = int16(n)
+				return goscript.Int(int64(o.opts.Layer))
+			},
+			set: func(o *sceneOptions, v goscript.Value) error {
+				if name, ok := v.AsString(); ok {
+					o.screenLayer = name
+					return nil
+				}
+				n, err := layerValue(v)
+				if err != nil {
+					return fmt.Errorf("%w, or the name of a screen layer", err)
+				}
+				o.opts.Layer, o.screenLayer = n, ""
 				return nil
 			},
 		},

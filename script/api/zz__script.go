@@ -105,6 +105,12 @@ func init() {
 		bind.Func{Name: "scene.Push", Fn: script_scene_Push, Params: []bind.Type{bind.String}, Doc: "scene.Push queues pushing the scene added under name. The change applies at the start of the next Update."},
 		bind.Func{Name: "scene.Replace", Fn: script_scene_Replace, Params: []bind.Type{bind.String}, Doc: "scene.Replace queues replacing the top scene with the scene added under name."},
 		bind.Func{Name: "scene.Top", Fn: script_scene_Top, Results: []bind.Type{bind.String}, Doc: "scene.Top returns the name of the top scene of the stack (\"root\" when nothing was pushed)."},
+		bind.Func{Name: "screen.Layer", Fn: script_screen_Layer, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Int}, Doc: "screen.Layer returns the first of the 100 render layers of the screen layer id (\"screenLayers\" of game.json), for an object built in code: Label{Layer: screen.Layer(\"menus\")}. Add 1 to 99 to order objects within it. An unknown layer is an error, as in every function here."},
+		bind.Func{Name: "screen.LayerParam", Fn: script_screen_LayerParam, Params: []bind.Type{bind.String, bind.Int}, Results: []bind.Type{bind.Float}, Doc: "screen.LayerParam returns number i (0 to 3) of the Params of a screen layer's effect, to ease from the value it has. The errors are SetLayerParam's."},
+		bind.Func{Name: "screen.LayerVisible", Fn: script_screen_LayerVisible, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Bool}, Doc: "screen.LayerVisible reports whether a screen layer shows; false for an unknown layer."},
+		bind.Func{Name: "screen.SetLayerClear", Fn: script_screen_SetLayerClear, Params: []bind.Type{bind.String, bind.Color}, Doc: "screen.SetLayerClear sets the color a screen layer with an effect starts from in every frame; a zero alpha is transparent. It lasts as long as SetLayerParam's value, with the same errors."},
+		bind.Func{Name: "screen.SetLayerParam", Fn: script_screen_SetLayerParam, Params: []bind.Type{bind.String, bind.Int, bind.Float}, Doc: "screen.SetLayerParam sets number i of the Params the shader of a screen layer's effect reads: 0 is Params.x, 3 is Params.w. The value stays until it is set again, in every room and world. A layer without an effect is an error."},
+		bind.Func{Name: "screen.SetLayerVisible", Fn: script_screen_SetLayerVisible, Params: []bind.Type{bind.String, bind.Bool}, Doc: "screen.SetLayerVisible shows or hides a screen layer with everything on it. An unknown layer is an error."},
 		bind.Func{Name: "sound.Play", Fn: script_sound_Play, Keys: []bind.Key{bind.KeyOf[gfx.SoundHandle](0)}, Params: []bind.Type{bind.Any}, Doc: "sound.Play plays s once on the effects bus: sound.Play(\"sfx/jump.wav\"). A sound that is not loaded (yet) plays nothing, like every request of the sound queue."},
 		bind.Func{Name: "sound.PlayAt", Fn: script_sound_PlayAt, Keys: []bind.Key{bind.KeyOf[gfx.SoundHandle](0)}, Params: []bind.Type{bind.Any, bind.Vec2}, Doc: "sound.PlayAt plays s once at the world position at, panned and attenuated by the listener."},
 		bind.Func{Name: "sound.PlayMusic", Fn: script_sound_PlayMusic, Keys: []bind.Key{bind.KeyOf[gfx.MusicHandle](0)}, Params: []bind.Type{bind.Any, bind.Float}, Doc: "sound.PlayMusic switches the music to track, crossfading over fade seconds."},
@@ -1830,6 +1836,149 @@ func script_scene_Top(c *goscript.Call) error {
 	}
 	r0 := sceneTop(p0)
 	a.Return(goscript.String(string(r0)))
+	return nil
+}
+
+// script_screen_Layer is the script glue of screenLayer, screen.Layer in scripts.
+func script_screen_Layer(c *goscript.Call) error {
+	a, err := bind.Begin(c, "screen.Layer", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	r0, err := screenLayer(p0, p1)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(bind.IntValue(r0))
+	return nil
+}
+
+// script_screen_LayerParam is the script glue of screenLayerParam, screen.LayerParam in scripts.
+func script_screen_LayerParam(c *goscript.Call) error {
+	a, err := bind.Begin(c, "screen.LayerParam", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Int(1)
+	if err != nil {
+		return err
+	}
+	r0, err := screenLayerParam(p0, p1, int(p2))
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(bind.FloatValue(r0))
+	return nil
+}
+
+// script_screen_LayerVisible is the script glue of screenLayerVisible, screen.LayerVisible in scripts.
+func script_screen_LayerVisible(c *goscript.Call) error {
+	a, err := bind.Begin(c, "screen.LayerVisible", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	r0 := screenLayerVisible(p0, p1)
+	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_screen_SetLayerClear is the script glue of screenSetLayerClear, screen.SetLayerClear in scripts.
+func script_screen_SetLayerClear(c *goscript.Call) error {
+	a, err := bind.Begin(c, "screen.SetLayerClear", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Color(1)
+	if err != nil {
+		return err
+	}
+	if err := screenSetLayerClear(p0, p1, p2); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_screen_SetLayerParam is the script glue of screenSetLayerParam, screen.SetLayerParam in scripts.
+func script_screen_SetLayerParam(c *goscript.Call) error {
+	a, err := bind.Begin(c, "screen.SetLayerParam", 3, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Int(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.Float(2)
+	if err != nil {
+		return err
+	}
+	if err := screenSetLayerParam(p0, p1, int(p2), float32(p3)); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_screen_SetLayerVisible is the script glue of screenSetLayerVisible, screen.SetLayerVisible in scripts.
+func script_screen_SetLayerVisible(c *goscript.Call) error {
+	a, err := bind.Begin(c, "screen.SetLayerVisible", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Bool(1)
+	if err != nil {
+		return err
+	}
+	if err := screenSetLayerVisible(p0, p1, p2); err != nil {
+		return a.Err(err)
+	}
 	return nil
 }
 

@@ -153,7 +153,7 @@ A game rarely calls `LoadRoom` itself: the opt-in director of package `room` ([r
 A game with screens (title, gameplay, pause, inventory) keeps them on a stack of `game.Scene`s. The systems you add with `Engine.AddSystem` and `AddRunner` form the root scene (`Engine.Root()`), always at the bottom: it cannot be popped or replaced, and a game that never pushes a scene only has it.
 
 ```go
-pause := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: 1000})
+pause := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: e.ScreenLayers().Base("menus")})
 pause.AddSystem(game.StageInput, "close menu", func(ctx *game.Context) { /* Esc: ctx.Engine.Pop() */ })
 pause.OnEnter(func(e *game.Engine, s *game.Scene) { s.Own(spawnPanel(e, s.Scope())) })
 
@@ -174,7 +174,7 @@ e.Push(pause) // from a system: the root freezes next tick
 | --- | --- |
 | `UpdateBelow` | The scene below, and so every scene under it, does not run. A pause scene freezes the root too. |
 | `InputBelow` | Scenes below skip their `StageInput` systems even if `UpdateBelow` keeps them simulating, so the top scene owns the presses. Read intent in `StageInput` (the convention); systems that read the router elsewhere are not filtered. |
-| `DrawBelow` | Items on layers below the scene's `Layer` are not drawn (`render.Queue.SetMinLayer`, counted as culled). Give stacked scenes increasing layer bands: the game 0 to 999, the pause scene 1000 and up. |
+| `DrawBelow` | Items on layers below the scene's `Layer` are not drawn (`render.Queue.SetMinLayer`, counted as culled). Give a scene above the rooms a [screen layer](screen-layers.md): `Layer: e.ScreenLayers().Base("menus")`. |
 | `PauseTime` | Time keeps running. When true, the game clock stops while the scene is on the stack ([time](#time)). |
 
 Per tick, a stage runs the root's systems and then those of the active scenes, bottom to top, so an overlay acts after the game below it. The engine's own systems are not per scene: the input system, tweens, follow camera, animations, particles, extraction and audio run once for the whole World, so a frozen game below a pause menu keeps its animations and particles playing unless the menu sets `PauseTime`. A Tool's pause, the startup screen and `Hold()` apply to scene systems exactly as to the root's ([what runs when](#what-runs-when)).

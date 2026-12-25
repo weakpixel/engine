@@ -16,14 +16,18 @@ const (
 	MaxLayers = worldfile.MaxLayers
 )
 
-// LayerTable maps a world's layer ids to render layers. It is a small value
+// LayerTable maps the layer ids of a world, or of a game's screen layers, to
+// render layers. It is a small value
 // that shares its id slice with the World it came from; copy it freely and
 // do not modify it. The zero LayerTable has no layers.
 //
 // Game code never writes band numbers: reordering a world's layers moves
 // every band by multiples of Stride, and the table follows.
 type LayerTable struct {
-	ids []string
+	// first is the render layer the first band starts at: 0 for a world,
+	// ScreenBase for the screen layers.
+	first int16
+	ids   []string
 }
 
 // NewLayerTable returns the table of layer ids, back to front. It copies
@@ -67,15 +71,18 @@ func (t LayerTable) Index(id string) (int, bool) {
 
 // Base returns the first render layer of layer id's band (sublayer 0).
 //
-// Panics with `worldmap: unknown layer "<id>"` for an id the world does not
+// Panics with `worldmap: unknown layer "<id>"` for an id the table does not
 // have.
 func (t LayerTable) Base(id string) int16 {
 	i, ok := t.Index(id)
 	if !ok {
 		panic(fmt.Sprintf("worldmap: unknown layer %q", id))
 	}
-	return int16(i * Stride)
+	return t.band(i)
 }
+
+// band returns the first render layer of layer i.
+func (t LayerTable) band(i int) int16 { return t.first + int16(i*Stride) }
 
 // Layer returns Base(id) + offset.
 //

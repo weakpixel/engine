@@ -23,24 +23,32 @@ var (
 }
 ```
 
+The game lists the [screen layer](../engine/screen-layers.md) the menu is on, above every room:
+
+```go
+// menuLayers are the layers above every room.
+var menuLayers = []worldmap.ScreenLayer{{ID: "menus"}} // game.Config.ScreenLayers
+```
+
 The menu is a `game.Scene`, and a root system pushes it:
 
 ```go
 // NewPauseMenu returns the pause scene. The zero SceneOptions freeze the
 // game below it; PauseTime stops its clock, so its animations stand still
-// too; DrawBelow keeps the game visible under the menu's layers. blink is
-// the cursor's clip.
+// too; DrawBelow keeps the game visible under the menu, which is on the
+// screen layer "menus". blink is the cursor's clip.
 func NewPauseMenu(e *game.Engine, blink gfx.ClipHandle) *game.Scene {
-	menu := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: 1000, PauseTime: true})
+	layer := e.ScreenLayers().Base("menus")
+	menu := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: layer, PauseTime: true})
 	menu.OnEnter(func(e *game.Engine, s *game.Scene) {
 		// Own deletes the label and the cursor when the scene is popped.
 		s.Own(ecs.NewEntity2(e.World(),
 			gfx.Transform{Pos: gfx.Vec2{X: 140, Y: 80}},
-			gfx.Label{Text: "Paused", Layer: 1000}))
+			gfx.Label{Text: "Paused", Layer: layer}))
 		// The cursor keeps blinking and bobbing on real time.
 		cursor := ecs.NewEntity4(e.World(),
 			gfx.Transform{Pos: gfx.Vec2{X: 128, Y: 80}},
-			gfx.Sprite{Layer: 1000}, gfx.Animator{Clip: blink}, gfx.UnscaledTime{})
+			gfx.Sprite{Layer: layer}, gfx.Animator{Clip: blink}, gfx.UnscaledTime{})
 		s.Own(cursor)
 		tween.To(e.Tweens(), cursor, tween.Pos, gfx.Vec2{X: 128, Y: 76}, 0.4).Repeat(-1).Yoyo().Unscaled()
 	})
@@ -74,7 +82,7 @@ How it works:
 - The zero `SceneOptions` freeze everything below: the game's systems and their input stop, so the same Esc press is not read twice.
 - `PauseTime` stops the game clock while the menu is up: sprite clips, animated tiles, particles, tweens, the follow camera and the shader `Time` under the menu stand still. The menu's own systems see the real tick as `ctx.Time.Delta`, and popping the menu restores the game's time scale.
 - The cursor keeps moving on real time: `gfx.UnscaledTime` keeps its sprite clip playing, and `Unscaled()` does the same for its tween.
-- `DrawBelow` keeps the game visible, and `Layer: 1000` puts the menu's items on layers from 1000 up. Give the game's layers lower numbers.
+- `DrawBelow` keeps the game visible, and the screen layer puts the menu's items above every room.
 - `Own` hands the label and the cursor to the scene, which deletes them when popped. A real menu adds buttons the same way and reads `ui.*` actions in its `StageInput` system.
 
 Tested in [pause-menu_test.go](pause-menu_test.go).

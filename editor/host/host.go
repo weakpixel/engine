@@ -228,6 +228,7 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		ecfg.Stage = &editor.Stage{}
 		cfg.Background = prefabBackground
 		cfg.CameraRig = camera.Rig{}
+		cfg.UnknownScreenLayers = true
 	}
 	// The editor stages use the whole view, whatever the game's configured
 	// resolution. IntegerScale makes the logical screen the window itself at
@@ -270,6 +271,9 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 			g.Prefab(e)
 		}
 		installStageScripts(e, br)
+		if br != nil {
+			br.SetStageLayer(editor.NewStageLayer(e))
+		}
 	} else if g.Setup != nil {
 		g.Setup(e)
 	}

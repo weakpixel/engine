@@ -117,6 +117,8 @@ A field left out has its default (`Scale` 1, `Speed` 1, the rest zero), and edit
 
 A prefab file may carry an optional top-level `"name"`, a label for editors (`Prefab.Name()`); the VS Code extension lists prefabs by it, with the file name as fallback.
 
+An optional top-level `"layer"` names the [screen layer](screen-layers.md#putting-a-prefab-on-a-layer) all objects of the prefab draw on when code or a script spawns it (`Prefab.Layer()`).
+
 **In a room**, an entry names the prefab and overrides what differs:
 
 ```json

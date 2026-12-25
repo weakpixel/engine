@@ -376,12 +376,18 @@ func (d *describer) sceneCall(c *goscript.Call) error {
 	if d.sceneNames[name] {
 		return fmt.Errorf("scene %q is declared twice", name)
 	}
-	opts, err := configArg[game.SceneOptions](c, sceneOptionsType, 1)
+	conf, err := configArg[sceneOptions](c, sceneOptionsType, 1)
 	if err != nil {
 		return err
 	}
+	opts := conf.opts
+	if conf.screenLayer != "" {
+		if opts.Layer, err = d.screenLayer(conf.screenLayer); err != nil {
+			return err
+		}
+	}
 	d.sceneNames[name] = true
-	s := &sceneDesc{name: name, opts: *opts}
+	s := &sceneDesc{name: name, opts: opts}
 	d.g.scenes = append(d.g.scenes, s)
 	c.Return(goscript.HostValue(sceneType, s))
 	return nil

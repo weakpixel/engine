@@ -2,10 +2,12 @@ package schema
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // kind is one JSON file kind with a fixed shape.
@@ -145,7 +147,19 @@ func gameShape() (*god.TypeSchema, error) {
 	background.Format = god.FormatColor
 	zoom := number("Zoom of the camera, greater than 0 (default 1).")
 	zoom.Minimum = god.Ptr(0.0)
+	params := list(&god.TypeSchema{Type: "number"})
+	params.Description = "Up to 4 numbers the shader reads as Params."
+	blend := str("How the layer is put on the picture below: " + strings.Join(worldfile.BlendNames, ", ") + " (default normal).")
+	clearColor := str("#rrggbb or #rrggbbaa the layer starts as in every frame.")
+	clearColor.Format = god.FormatColor
 	return obj("", nil, map[string]*god.TypeSchema{
+		"screenLayers": list(obj("A layer above every world. The list is back to front.", []string{"id"}, map[string]*god.TypeSchema{
+			"id": str("Name that prefabs, scenes and scripts use."),
+			"effect": obj("Draw the layer into its own image and composite it.", nil, map[string]*god.TypeSchema{
+				"shader": str("Asset key of a Kage shader."), "params": params, "blend": blend, "clear": clearColor,
+				"sampleBelow": boolean("The shader reads what is drawn below the layer."),
+			}),
+		})),
 		"title": str("Title of the window."),
 		"window": obj("Size of the window.", []string{"width", "height"}, map[string]*god.TypeSchema{
 			"width": integer("Width in device-independent pixels (default 1280).", 1), "height": integer("Height (default 720).", 1),

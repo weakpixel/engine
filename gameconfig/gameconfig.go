@@ -4,7 +4,7 @@
 // game's description (package scriptgame puts the two together). The format
 // is described in doc/guide/engine/game-config.md.
 //
-// The package imports the standard library and jsonedit only, so editor
+// The package imports the standard library, jsonedit and worldfile only, so editor
 // hosts can use it.
 package gameconfig
 
@@ -17,6 +17,8 @@ import (
 	"image/color"
 	"slices"
 	"strings"
+
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // FileName is the name of the settings file.
@@ -38,6 +40,8 @@ type Config struct {
 	StartupScreen *bool
 	Input         Input
 	Start         *Start
+	// ScreenLayers are the layers above every world, back to front.
+	ScreenLayers []ScreenLayer
 
 	// pos is where each key stands, as name:line:col.
 	pos map[string]string
@@ -71,6 +75,15 @@ type Start struct {
 	Room string
 	// Spawn is the spawn point the hero arrives on, "" for none.
 	Spawn string
+}
+
+// ScreenLayer is one entry of "screenLayers".
+type ScreenLayer struct {
+	// ID is the name objects, scenes and scripts use. No name has a meaning
+	// to the engine.
+	ID string `json:"id"`
+	// Effect is drawn over the whole layer, nil for none.
+	Effect *worldfile.Effect `json:"effect,omitempty"`
 }
 
 // Pos returns where the file sets key, as "name:line:col", or "" when it does
@@ -196,8 +209,12 @@ func (p *parser) member(key string, at int) {
 	case isObject:
 		p.errorf(value, "%s: want an object", key)
 	default:
-		if err := set(p, raw); err != nil {
-			p.errorf(value, "%s: %v", key, err)
+		for _, err := range problems(set(p, raw)) {
+			at := value
+			if e, ok := err.(*errorAt); ok {
+				at += e.offset
+			}
+			p.errorf(at, "%s: %v", key, err)
 		}
 	}
 }
@@ -271,8 +288,9 @@ var fields = map[string]func(*parser, json.RawMessage) error{
 		}
 		return nil
 	}),
-	"start.room":  field(func(c *Config, v string) error { c.start().Room = v; return nil }),
-	"start.spawn": field(func(c *Config, v string) error { c.start().Spawn = v; return nil }),
+	"screenLayers": screenLayers,
+	"start.room":   field(func(c *Config, v string) error { c.start().Room = v; return nil }),
+	"start.spawn":  field(func(c *Config, v string) error { c.start().Spawn = v; return nil }),
 }
 
 // start returns c.Start, made when it is nil.
@@ -325,6 +343,8 @@ func typeName(v any) string {
 		return "a whole number"
 	case float64:
 		return "a number"
+	case []json.RawMessage:
+		return "a list of objects"
 	}
 	return "a list of strings"
 }

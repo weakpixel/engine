@@ -6,6 +6,7 @@ import (
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/worldmap"
 )
 
 // settingKeys are the functions of the engine namespace that make a setting
@@ -59,6 +60,9 @@ func (d *describer) readConfig(src Source) error {
 	g.mappings = append(g.mappings, c.Input.Mappings...)
 	if s := c.Start; s != nil {
 		g.first = Start(*s)
+	}
+	for _, l := range c.ScreenLayers {
+		g.screenLayers = append(g.screenLayers, worldmap.ScreenLayer(l))
 	}
 	return nil
 }

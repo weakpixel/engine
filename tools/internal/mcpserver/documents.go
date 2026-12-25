@@ -26,7 +26,9 @@ const maxPrefabDepth = 16
 // document is a GOD document (a prefab, or the objects of a world's room) as
 // it is in the file.
 type document struct {
-	Name    string      `json:"name,omitempty"`
+	Name string `json:"name,omitempty"`
+	// Layer is the screen layer a prefab is drawn on.
+	Layer   string      `json:"layer,omitempty"`
 	Objects []docObject `json:"objects"`
 }
 
@@ -55,7 +57,7 @@ func componentKeys(components map[string]json.RawMessage) []string {
 	return slices.Sorted(maps.Keys(components))
 }
 
-// parseDocument decodes data with the rules of god: only "name" and
+// parseDocument decodes data with the rules of god: only "name", "layer" and
 // "objects" at the top, known keys in each object, nothing after the
 // document. On a later error the partly decoded document is returned too.
 func parseDocument(data []byte) (*document, error) {
@@ -63,15 +65,16 @@ func parseDocument(data []byte) (*document, error) {
 	dec.DisallowUnknownFields()
 	var doc struct {
 		Name    string       `json:"name"`
+		Layer   string       `json:"layer"`
 		Objects *[]docObject `json:"objects"`
 	}
 	if err := dec.Decode(&doc); err != nil {
 		return nil, fmt.Errorf("invalid document: %v", err)
 	}
 	if doc.Objects == nil {
-		return &document{Name: doc.Name}, errors.New(`invalid document: missing "objects"`)
+		return &document{Name: doc.Name, Layer: doc.Layer}, errors.New(`invalid document: missing "objects"`)
 	}
-	out := &document{Name: doc.Name, Objects: *doc.Objects}
+	out := &document{Name: doc.Name, Layer: doc.Layer, Objects: *doc.Objects}
 	if _, err := dec.Token(); err != io.EOF {
 		return out, errors.New("invalid document: data after the JSON document")
 	}

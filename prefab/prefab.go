@@ -25,6 +25,7 @@ package prefab
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
@@ -32,6 +33,8 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/hierarchy"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // Suffix is the file name suffix of prefab files.
@@ -45,6 +48,22 @@ type Prefab struct {
 	bound  *god.BoundPrefab
 	// scope holds the art the bound component values reference.
 	scope *asset.Scope
+	// placed is set when the file names a layer, whose band starts at band.
+	placed bool
+	band   int16
+	move   func(w *ecs.World, en ecs.Entity, base int16)
+}
+
+// place moves what the last spawn created onto the prefab's layer. It runs at
+// spawn, not once when the prefab loads, so that a component an override
+// brings is moved too.
+func (p *Prefab) place() {
+	if !p.placed {
+		return
+	}
+	for _, en := range p.bound.Spawned() {
+		p.move(p.bound.World(), en, p.band)
+	}
 }
 
 // Types returns the parsed prefab (its key, object type, component JSON),
@@ -61,7 +80,9 @@ func (p *Prefab) Spawn(overrides ...any) ecs.Entity {
 	if p.bound == nil {
 		panic("prefab: Spawn: not ready")
 	}
-	return p.bound.Spawn(overrides...)
+	root := p.bound.Spawn(overrides...)
+	p.place()
+	return root
 }
 
 // SpawnReserved is [Prefab.Spawn] into root, a handle from
@@ -72,6 +93,7 @@ func (p *Prefab) SpawnReserved(root ecs.Entity, overrides ...any) {
 		panic("prefab: Spawn: not ready")
 	}
 	p.bound.SpawnReserved(root, overrides...)
+	p.place()
 }
 
 // SpawnAll is [Prefab.Spawn] that appends every spawned entity to dst in
@@ -81,7 +103,9 @@ func (p *Prefab) SpawnAll(dst []ecs.Entity, overrides ...any) []ecs.Entity {
 	if p.bound == nil {
 		panic("prefab: Spawn: not ready")
 	}
-	return p.bound.SpawnAll(dst, overrides...)
+	dst = p.bound.SpawnAll(dst, overrides...)
+	p.place()
+	return dst
 }
 
 // Options configure [RegisterLoader].
@@ -92,6 +116,14 @@ type Options struct {
 	// the prefab's own scope; the engine passes its resolver.Resolver set to
 	// sc. Required when a prefab has asset fields with keys.
 	Assets func(sc *asset.Scope) god.AssetResolver
+	// Layer returns the first render layer of the layer a prefab file names
+	// ("layer"), and false when there is none: the prefab then fails to
+	// load. nil ignores the name, for tools that do not know the game's
+	// layers.
+	Layer func(name string) (base int16, ok bool)
+	// Place moves the drawn components of en into the layer that starts at
+	// base (worldmap.PlaceInBand). Required with Layer.
+	Place func(w *ecs.World, en ecs.Entity, base int16)
 }
 
 // RegisterLoader registers [Prefab] and its loader on srv. It panics if
@@ -161,6 +193,16 @@ func (l *loader) Finish(ctx *asset.FinishContext, s *spec) (Prefab, error) {
 			return Prefab{}, err
 		}
 	}
+	var out Prefab
+	if name := p.Layer(); name != "" && l.opts.Layer != nil {
+		if out.band, out.placed = l.opts.Layer(name); !out.placed {
+			return Prefab{}, fmt.Errorf("prefab %q: layer: the game has no screen layer %q", p.Key(), name)
+		}
+		out.move = l.opts.Place
+		if err := checkSublayers(p); err != nil {
+			return Prefab{}, err
+		}
+	}
 	scope := l.srv.NewScope("prefab " + ctx.Key.Path)
 	var assets god.AssetResolver
 	if l.opts.Assets != nil {
@@ -171,7 +213,47 @@ func (l *loader) Finish(ctx *asset.FinishContext, s *spec) (Prefab, error) {
 		scope.Release()
 		return Prefab{}, err
 	}
-	return Prefab{prefab: p, bound: bound, scope: scope}, nil
+	out.prefab, out.bound, out.scope = p, bound, scope
+	return out, nil
+}
+
+// checkSublayers reports the drawn components of a prefab with a layer whose
+// own Layer is outside that layer's band.
+func checkSublayers(p *god.Prefab) error {
+	var errs []error
+	for _, id := range p.Parts() {
+		if followsParentLayer(p, id) {
+			continue
+		}
+		for _, comp := range []string{"Sprite", "NineSlice", "Label", "ParticleEmitter"} {
+			raw, ok := p.PartComponent(id, comp)
+			if !ok {
+				continue
+			}
+			var c struct{ Layer int }
+			if err := json.Unmarshal(raw, &c); err != nil {
+				return fmt.Errorf("prefab %q: object %q: %s: %w", p.Key(), id, comp, err)
+			}
+			if c.Layer < 0 || c.Layer >= worldfile.Sublayers {
+				errs = append(errs, fmt.Errorf("prefab %q: object %q: %s.Layer %d is outside 0..%d: the prefab is on layer %q, and this is the order within it",
+					p.Key(), id, comp, c.Layer, worldfile.Sublayers-1, p.Layer()))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// followsParentLayer reports whether the hierarchy derives the layers of the
+// object id from its parent's (hierarchy.LayerRelative, the default).
+func followsParentLayer(p *god.Prefab, id string) bool {
+	raw, ok := p.PartComponent(id, parentComponent)
+	if !ok {
+		return false
+	}
+	var c struct {
+		Local struct{ LayerMode hierarchy.LayerMode }
+	}
+	return json.Unmarshal(raw, &c) == nil && c.Local.LayerMode == hierarchy.LayerRelative
 }
 
 // parentComponent is the component that attaches a part to its parent.

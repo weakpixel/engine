@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"image"
+	"image/draw"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -87,6 +88,18 @@ func (c *Canvases) New(w, h int) CanvasID {
 	c.live++
 	c.bytes += int64(w) * int64(h) * 4
 	return CanvasID{index: index, gen: s.gen}
+}
+
+// NewFromImage returns a canvas with the size and the pixels of img, which
+// must not be empty. It uploads the pixels, so make one when a picture
+// changes, not per frame.
+func (c *Canvases) NewFromImage(img image.Image) CanvasID {
+	b := img.Bounds()
+	id := c.New(b.Dx(), b.Dy())
+	rgba := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(rgba, rgba.Bounds(), img, b.Min, draw.Src)
+	c.image(id).WritePixels(rgba.Pix)
+	return id
 }
 
 // takeSpare returns a cleared spare image of exactly w x h, or nil.
