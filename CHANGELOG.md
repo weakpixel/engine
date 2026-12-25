@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.4](https://github.com/weakpixel/engine/compare/v0.1.3...v0.1.4) (2026-12-25)
+
+
+### Features
+
+* read shader param hints from other modules ([#129](https://github.com/weakpixel/engine/issues/129)) ([30af934](https://github.com/weakpixel/engine/commit/30af934a3df8f1e812c96e158f4e1832879ae7df))
+* room transitions in game.json, with their own times ([#132](https://github.com/weakpixel/engine/issues/132)) ([76941c6](https://github.com/weakpixel/engine/commit/76941c64df558a1d25d2af48b37c5c509d7d39f9))
+* **room:** a room overrides the values of a layer effect ([#130](https://github.com/weakpixel/engine/issues/130)) ([2904301](https://github.com/weakpixel/engine/commit/2904301b859890f7fe9d9affb693b48634d974f1))
+
+
+### Bug Fixes
+
+* **render:** a glow draws until its edge leaves the screen ([#133](https://github.com/weakpixel/engine/issues/133)) ([aaea6d3](https://github.com/weakpixel/engine/commit/aaea6d3491a30583e16ff62eb6922b5e141499a1))
+* **room:** layers follow a reload and change worlds at the swap ([#128](https://github.com/weakpixel/engine/issues/128)) ([14d7958](https://github.com/weakpixel/engine/commit/14d79583c29b613cb66e904dcc2b8ca040f6fe97))
+
 ## [0.1.3](https://github.com/weakpixel/engine/compare/v0.1.2...v0.1.3) (2026-12-25)
 
 
