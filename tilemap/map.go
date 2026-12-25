@@ -99,11 +99,18 @@ type Layer struct {
 	Shader gfx.ShaderHandle
 	Params [4]float32
 
+	// Chunked draws a tile layer in pre-rendered chunks; Spawn copies it
+	// into the [TileLayer]. Set unless the world's layer turns it off.
+	Chunked bool
+
 	// DataOnly marks a layer that is never spawned or drawn: a room map
 	// layer without a draw layer, kept for queries and collision grids
 	// (invisible collision terrain). [Spawn] skips it without counting it
 	// in drawIndex.
 	DataOnly bool
+
+	// shape is what the tiles of the layer's cells do to its chunks.
+	shape cellShape
 }
 
 // Backdrop reports whether the layer draws outside its map: an image that

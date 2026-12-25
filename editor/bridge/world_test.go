@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"maps"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -40,6 +41,12 @@ func bridgeWorld(start string, objects ...string) string {
 
 func worldFixture(t *testing.T, path string) *fixture {
 	t.Helper()
+	return worldFixtureWith(t, path, nil)
+}
+
+// worldFixtureWith is worldFixture with more files on disk.
+func worldFixtureWith(t *testing.T, path string, extra fstest.MapFS) *fixture {
+	t.Helper()
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 16, 16))); err != nil {
 		t.Fatal(err)
@@ -49,6 +56,7 @@ func worldFixture(t *testing.T, path string) *fixture {
 		"t.tsj":        {Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":4}`)},
 		"t.png":        {Data: buf.Bytes()},
 	}
+	maps.Copy(files, extra)
 	return newFixtureConfig(t, editor.Config{Path: path}, files)
 }
 
@@ -522,5 +530,49 @@ func TestWorldLayerHidden(t *testing.T) {
 	}
 	if hidden(backBand) {
 		t.Fatal("another file kept the editor's hidden layer")
+	}
+}
+
+// TestWorldLayerPerTile: "layers" goes out again with the reason why a layer
+// of the open room draws tile by tile, once the room's map has loaded, and
+// once more when an edit takes the reason away. The overview has none.
+func TestWorldLayerPerTile(t *testing.T) {
+	const cells, layer = `"tiles":[0,1]`, `"tilesets":["t"]}`
+	world := strings.Replace(bridgeWorld(`{"x":0,"y":0}`), layer, `"tilesets":["t","fit"]}`, 1)
+	world = strings.Replace(world, `{"id":"t","source":"t.tsj"}`, `{"id":"t","source":"t.tsj"},{"id":"fit","source":"fit.tsj"}`, 1)
+	scaled := strings.Replace(world, cells, `"tiles":[0,{"set":"fit","id":0}]`, 1)
+	f := worldFixtureWith(t, "w.world.json#start", fstest.MapFS{
+		"fit.tsj": {Data: []byte(`{"name":"fit","image":"t.png","tilewidth":16,"tileheight":16,"columns":1,"tilecount":1,"tilerendersize":"grid"}`)},
+	})
+	settle := func() (sent int, last any) {
+		t.Helper()
+		for range 30 {
+			if err := f.e.Update(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		msgs := f.host.take("layers")
+		if len(msgs) > 0 {
+			last = msgs[len(msgs)-1]["layers"].([]any)[0].(map[string]any)["perTile"]
+		}
+		return len(msgs), last
+	}
+
+	f.recv(textMsg("document", "", scaled))
+	if _, why := settle(); why != "scaled" {
+		t.Fatalf("perTile %v, want scaled", why)
+	}
+	if n, _ := settle(); n != 0 {
+		t.Errorf("layers sent %d times without a change", n)
+	}
+	f.recv(textMsg("document", "", world))
+	if _, why := settle(); why != nil {
+		t.Errorf("perTile %v after the scaled tile went, want none", why)
+	}
+	f.recv(textMsg("document", "", scaled))
+	settle()
+	f.recv(textMsg("open", "w.world.json", scaled))
+	if _, why := settle(); why != nil {
+		t.Errorf("perTile %v in the overview, want none", why)
 	}
 }

@@ -113,7 +113,7 @@ type installedWorld struct {
 //
 //   - the room's map ("<worldKey>#<roomID>", a tilemap.Map) at the room's
 //     position, each drawn map layer in its world layer's band at base +
-//     sublayer (opts.Chunked applies; opts.Pos, BaseLayer and LayerFor are
+//     sublayer (opts.Pos, BaseLayer and LayerFor are
 //     ignored; opts.NoObjects leaves out the next point);
 //   - the room's objects as one GOD document, with every drawn component of
 //     a root or LayerAbsolute object moved into its record's band and every

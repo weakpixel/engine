@@ -204,6 +204,7 @@ func TestValidateErrors(t *testing.T) {
 			`layers[foreground].effect.blend: unknown blend "overlay"`, `layers[foreground].effect.clear: color "red"`}},
 		{"ySort on tiles", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "ySort": true }`, []string{"layers[ground].ySort: only objects layers have it"}},
 		{"image on tiles", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "image": "a.png" }`, []string{"layers[ground].image: only image layers have it"}},
+		{"chunked on image", `"repeatX": true,`, `"repeatX": true, "chunked": false,`, []string{"layers[sky].chunked: only tiles layers have it"}},
 		{"collision on image", `"repeatX": true,`, `"repeatX": true, "collisionLayer": "wall",`, []string{"layers[sky].collisionLayer: only tiles layers have it"}},
 		{"draw options on objects", `"name": "Actors", "ySort": true`, `"name": "Actors", "ySort": true, "opacity": 0.5`, []string{"layers[actors]: objects layers have no offset"}},
 		{"no tilesets", `"tilesets": ["terrain", "cave"] }`, `"tilesets": [] }`, []string{"layers[ground].tilesets: missing"}},
@@ -297,6 +298,23 @@ func TestDepPath(t *testing.T) {
 	for _, tt := range tests {
 		if got := DepPath(tt.world, tt.key); got != tt.want {
 			t.Errorf("DepPath(%q, %q) = %q, want %q", tt.world, tt.key, got, tt.want)
+		}
+	}
+}
+
+// TestIsChunked: a tile layer draws in chunks unless it says no.
+func TestIsChunked(t *testing.T) {
+	const ground = `"name": "Ground"`
+	for text, want := range map[string]bool{ground: true, ground + `, "chunked": true`: true, ground + `, "chunked": false`: false} {
+		f, err := Decode([]byte(strings.Replace(world, ground, text, 1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := f.Layers[1].IsChunked(); got != want {
+			t.Errorf("%s: chunked %v, want %v", text, got, want)
+		}
+		if f.Layers[0].IsChunked() || f.Layers[3].IsChunked() {
+			t.Errorf("%s: an image or objects layer is chunked", text)
 		}
 	}
 }

@@ -36,7 +36,7 @@ func shaderEnv(t *testing.T) *xenv {
 
 func TestSpawnCopiesLayerShader(t *testing.T) {
 	e := shaderEnv(t)
-	es := e.spawn(mRoom, SpawnOptions{})
+	es := e.spawnTiles(mRoom, SpawnOptions{})
 	h, _ := LoadMapSync(e.srv.Global(), mRoom)
 	m := MapStoreOf(e.srv).Get(h)
 	tls, _ := spawned(t, e.w, es)
@@ -47,7 +47,7 @@ func TestSpawnCopiesLayerShader(t *testing.T) {
 
 func TestUnchunkedTileItemsCarryShader(t *testing.T) {
 	e := shaderEnv(t)
-	e.spawn(mRoom, SpawnOptions{})
+	e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	items := e.items()
@@ -63,7 +63,7 @@ func TestUnchunkedTileItemsCarryShader(t *testing.T) {
 
 func TestChunkedItemsCarryShader(t *testing.T) {
 	e := shaderEnv(t)
-	e.spawn(mRoom, SpawnOptions{Chunked: true})
+	e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(150 * time.Millisecond)
 	items := e.items()
@@ -79,7 +79,7 @@ func TestChunkedItemsCarryShader(t *testing.T) {
 
 func TestRuntimeShaderChange(t *testing.T) {
 	e := newXEnv(t, map[string]string{mWorld: plainMap(""), "fx/w.kage": testKage})
-	es := e.spawn(mRoom, SpawnOptions{})
+	es := e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	for _, it := range e.items() {
@@ -117,13 +117,13 @@ func reloadMapShader(e *xenv, files fstest.MapFS, props string) {
 	}
 }
 
-func TestLayerShaderFollowsMapReload(t *testing.T) {
+func TestLayerFollowsMapReload(t *testing.T) {
 	const props = `,"shader":"fx/w.kage","shaderParams":[%s,0,0]`
 	files := tilesetFiles(t)
 	files["fx/w.kage"] = textFile(testKage)
 	files[mWorld] = textFile(plainMap(fmt.Sprintf(props, "2,3")))
 	e := newXEnvFS(t, files, image.Pt(16, 16), 1)
-	es := e.spawn(mRoom, SpawnOptions{})
+	es := e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	tl := tileLayerOf(e, es[0])
@@ -158,12 +158,39 @@ func TestLayerShaderFollowsMapReload(t *testing.T) {
 	}
 }
 
+func TestLayerChunkedFollowsMapReload(t *testing.T) {
+	files := tilesetFiles(t)
+	files[mWorld] = textFile(plainMap(""))
+	e := newXEnvFS(t, files, image.Pt(16, 16), 1)
+	es := e.spawn(mRoom, SpawnOptions{})
+	e.look(gfx.Vec2{X: 8, Y: 8})
+	e.run(0)
+	tl := tileLayerOf(e, es[0])
+	if !tl.Chunked {
+		t.Fatal("a tile layer does not spawn chunked")
+	}
+	for _, want := range []bool{false, true} {
+		reloadMapShader(e, files, fmt.Sprintf(`,"chunked":%v`, want))
+		e.run(0)
+		if tl.Chunked != want {
+			t.Errorf("after a reload with chunked %v: %v", want, tl.Chunked)
+		}
+	}
+	// What game code wrote stays.
+	tl.Chunked = false
+	reloadMapShader(e, files, "")
+	e.run(0)
+	if tl.Chunked {
+		t.Error("a reload took back the game's Chunked")
+	}
+}
+
 func TestLayerShaderFollowsShaderFileReload(t *testing.T) {
 	files := tilesetFiles(t)
 	files["fx/w.kage"] = textFile(testKage)
 	files[mWorld] = textFile(plainMap(`,"shader":"fx/w.kage"`))
 	e := newXEnvFS(t, files, image.Pt(16, 16), 1)
-	es := e.spawn(mRoom, SpawnOptions{})
+	es := e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 8, Y: 8})
 	e.run(0)
 	tl := tileLayerOf(e, es[0])

@@ -21,10 +21,6 @@ Install the director once, before the first `Update`, and enter the first room:
 ```go
 e := game.New(cfg)
 rooms := room.Install(e, room.Config{
-	// Spawn options for every room the director loads.
-	Spawn: func(id string) tilemap.SpawnOptions {
-		return tilemap.SpawnOptions{Chunked: true}
-	},
 	// Per-room setup after each swap, while the screen is still covered.
 	OnEnter: func(ev room.Entered) {
 		log.Printf("entered %s at %q", ev.To, ev.Spawn)

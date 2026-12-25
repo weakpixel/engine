@@ -617,29 +617,31 @@ func onlyTileset(t *testing.T, err error) {
 func TestLoadRoomMissingTileset(t *testing.T) {
 	files := roomFiles(t, roomWorld(roomObjects))
 	tsj, png := files["t.tsj"], files["t.png"]
+	files["tiles.world.json"] = &fstest.MapFile{Data: []byte(strings.Replace(roomWorld(roomObjects),
+		`"id":"ground",`, `"id":"ground","chunked":false,`, 1))}
 	delete(files, "t.tsj")
 	delete(files, "t.png")
 	var errs []error
 	e := newRoomEngine(t, files, func(err error) { errs = append(errs, err) })
 
-	for _, opts := range []tilemap.SpawnOptions{{}, {Chunked: true}} {
-		l, err := e.LoadRoom("w.world.json", "start", opts)
+	for _, world := range []string{"w.world.json", "tiles.world.json"} {
+		l, err := e.LoadRoom(world, "start", tilemap.SpawnOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		tickUntil(t, e, func() bool { return l.Spawned() || l.Err() != nil }, func() {})
 		onlyTileset(t, l.Err())
 		if len(l.Objects()) == 0 || len(l.Map().Layers) == 0 {
-			t.Fatalf("chunked=%v: objects %d, layers %d", opts.Chunked, len(l.Objects()), len(l.Map().Layers))
+			t.Fatalf("%s: objects %d, layers %d", world, len(l.Objects()), len(l.Map().Layers))
 		}
 		m := e.Stores().Maps().Get(l.Map().Handle)
 		if tile, ok := m.Tile(1); !ok || !tile.Placeholder {
-			t.Errorf("chunked=%v: tile 1 = %+v, %v", opts.Chunked, tile, ok)
+			t.Errorf("%s: tile 1 = %+v, %v", world, tile, ok)
 		}
 		e.UnloadRoom(l)
 	}
 	// LoadRoomData: the editor's way in, with the text of the room.
-	l, err := e.LoadRoomData("w.world.json", "start", []byte(roomWorld(roomObjects)), tilemap.SpawnOptions{NoObjects: true, Chunked: true})
+	l, err := e.LoadRoomData("w.world.json", "start", []byte(roomWorld(roomObjects)), tilemap.SpawnOptions{NoObjects: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package tilemap
 
 import (
 	"image"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -41,7 +42,7 @@ func (e *xenv) count() (canvases, sprites int) {
 func TestChunkedQueuesCanvases(t *testing.T) {
 	// 40x40 cells: chunks of 16 cells, the last ones 8 cells wide/high.
 	e := gridEnv(t, 40, 2, image.Pt(64, 64), 1)
-	es := e.spawn("grid.world.json#r", SpawnOptions{Chunked: true, BaseLayer: 3})
+	es := e.spawn("grid.world.json#r", SpawnOptions{BaseLayer: 3})
 	ecs.GetComp[TileLayer](e.w, es[1]).Tint = gfx.RGBA(255, 0, 0, 128)
 	// The view [224, 288) holds cells 14..17 of both axes: chunks 0 and 1.
 	e.look(gfx.Vec2{X: 256, Y: 256})
@@ -96,7 +97,7 @@ func TestChunkedQueuesCanvases(t *testing.T) {
 func TestChunkedAnimatedTilesStayItems(t *testing.T) {
 	// plainMap's cell (2, 2) holds the animated tile.
 	e := newXEnv(t, map[string]string{mWorld: plainMap("")})
-	e.spawn(mRoom, SpawnOptions{})
+	e.spawnTiles(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(150 * time.Millisecond)
 	var want render.Item
@@ -107,7 +108,7 @@ func TestChunkedAnimatedTilesStayItems(t *testing.T) {
 	}
 
 	e = newXEnv(t, map[string]string{mWorld: plainMap("")})
-	e.spawn(mRoom, SpawnOptions{Chunked: true})
+	e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(150 * time.Millisecond)
 	items := e.items()
@@ -139,7 +140,7 @@ func TestChunkedFallsBackToTiles(t *testing.T) {
 			e := gridEnv(t, 40, 1, image.Pt(64, 64), 1)
 			tc.setup(e)
 			e.ex.Init(&system.Context{World: e.w})
-			e.spawn("grid.world.json#r", SpawnOptions{Chunked: true})
+			e.spawn("grid.world.json#r", SpawnOptions{})
 			e.look(gfx.Vec2{X: 256, Y: 256})
 			e.run(time.Millisecond)
 			if c, s := e.count(); c != 0 || s != 16 {
@@ -149,10 +150,68 @@ func TestChunkedFallsBackToTiles(t *testing.T) {
 	}
 }
 
+// TestChunkedOnlyWhereItLooksTheSame: layers whose tiles would show another
+// picture in chunks draw tile by tile.
+func TestChunkedOnlyWhereItLooksTheSame(t *testing.T) {
+	files := tilesetFiles(t)
+	files["big.tsj"] = textFile(`{"name":"big","image":"t.png","tilewidth":16,"tileheight":16,"columns":1,"tilecount":1}`)
+	files["fit.tsj"] = textFile(`{"name":"fit","image":"t.png","tilewidth":16,"tileheight":16,"columns":1,"tilecount":1,"tilerendersize":"grid"}`)
+	files["waves.tsj"] = textFile(`{"name":"waves","image":"t.png","tilewidth":8,"tileheight":16,"columns":2,"tilecount":2,
+		"tiles":[{"id":0,"animation":[{"tileid":0,"duration":100},{"tileid":1,"duration":100}]}]}`)
+	files["flat.tsj"] = textFile(`{"name":"flat","image":"t.png","tilewidth":16,"tileheight":8,"columns":1,"tilecount":2}`)
+	const (
+		still = "1,2,3,1"
+		anim  = "0,1,2,3"
+	)
+	tests := []struct {
+		name, set, fields, tiles string
+		chunked                  bool
+		why                      PerTile
+	}{
+		{"plain", "t", "", still, true, PerTileNone},
+		{"translucent", "t", `,"opacity":0.5`, still, true, PerTileNone},
+		{"animated", "t", "", anim, true, PerTileNone},
+		{"tall", "tall", "", "0,0,0,0", true, PerTileNone},
+		{"tall with an opaque tint", "tall", `,"tint":"#ff0000"`, "0,0,0,0", true, PerTileNone},
+		{"tall and translucent", "tall", `,"opacity":0.5`, "0,0,0,0", false, PerTileTranslucent},
+		{"tall and animated", "waves", "", anim[:3] + ",1,1", false, PerTileAnimated},
+		{"wide", "flat", "", "0,1,0,1", true, PerTileNone},
+		{"wide turned upright", "flat", `,"opacity":0.5`, `{"id":0,"flip":["diagonal"]},null,null,null`, false, PerTileTwoWay},
+		{"tall and wide", "big", "", "0,0,0,0", false, PerTileTwoWay},
+		{"scaled to the cell", "fit", "", "0,0,0,0", false, PerTileScaled},
+		{"turned off", "t", `,"chunked":false`, still, false, PerTileNone},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// A tall layer beside it changes nothing.
+			files[mWorld] = textFile(oneRoom(4, 1, 8, []string{"t.tsj", "tall.tsj", "big.tsj", "fit.tsj", "flat.tsj", "waves.tsj"},
+				tilesLayer("l", tc.set, tc.fields)+","+tilesLayer("beside", "tall", ""),
+				roomTiles("l", 4, 1, tc.tiles)+","+roomTiles("beside", 4, 1, "0,0,0,0")))
+			e := newXEnvFS(t, files, image.Pt(64, 64), 1)
+			es := e.spawn(mRoom, SpawnOptions{})
+			e.look(gfx.Vec2{X: 16, Y: 4})
+			e.run(time.Millisecond)
+			canvas := func(layer int16) bool {
+				return slices.ContainsFunc(e.items(), func(it render.Item) bool { return it.Layer == layer && it.Kind == render.KindCanvas })
+			}
+			if got := canvas(0); got != tc.chunked {
+				t.Errorf("drew in chunks: %v, want %v", got, tc.chunked)
+			}
+			tl := tileLayerOf(e, es[0])
+			if got := e.ex.maps.Get(tl.Map).Layers[0].PerTile(tl.Tint); got != tc.why {
+				t.Errorf("PerTile = %q, want %q", got, tc.why)
+			}
+			if !canvas(1) {
+				t.Error("the layer beside it drew tile by tile")
+			}
+		})
+	}
+}
+
 func TestChunkedBakeBudget(t *testing.T) {
 	// The whole 40x40 map is visible: 3x3 chunks on each of 4 layers.
 	e := gridEnv(t, 40, 4, image.Pt(160, 160), 0.25)
-	e.spawn("grid.world.json#r", SpawnOptions{Chunked: true})
+	e.spawn("grid.world.json#r", SpawnOptions{})
 	e.look(gfx.Vec2{X: 320, Y: 320})
 	for tick, want := range []int{8, 16, 24, 32, 36, 36} {
 		e.run(time.Millisecond)
@@ -176,7 +235,7 @@ func TestChunkedBakeBudget(t *testing.T) {
 
 func TestChunksFreedWhenUnused(t *testing.T) {
 	e := gridEnv(t, 40, 1, image.Pt(64, 64), 1)
-	e.spawn("grid.world.json#r", SpawnOptions{Chunked: true})
+	e.spawn("grid.world.json#r", SpawnOptions{})
 	e.look(gfx.Vec2{X: 256, Y: 256})
 	e.run(time.Millisecond)
 	if n := e.canvases.Len(); n != 4 {
@@ -212,7 +271,7 @@ func TestChunksFollowMapReload(t *testing.T) {
 	files := tilesetFiles(t)
 	files[mWorld] = textFile(plainMap(""))
 	e := newXEnvFS(t, files, image.Pt(16, 16), 1)
-	e.spawn(mRoom, SpawnOptions{Chunked: true})
+	e.spawn(mRoom, SpawnOptions{})
 	e.look(gfx.Vec2{X: 16, Y: 12})
 	e.run(time.Millisecond)
 	before := e.items()[0].Canvas
@@ -247,7 +306,7 @@ func TestChunksKeptByMapReload(t *testing.T) {
 	text := largeMap(40, 1)
 	files[world] = textFile(text)
 	e := newXEnvFS(t, files, image.Pt(64, 64), 1)
-	e.spawn(world+"#r", SpawnOptions{Chunked: true})
+	e.spawn(world+"#r", SpawnOptions{})
 	e.look(gfx.Vec2{X: 256, Y: 256}) // chunks 0 and 1 of both axes
 	e.run(time.Millisecond)
 	canvases := func() (out []render.CanvasID) {
@@ -300,7 +359,7 @@ func TestChunkedNoAllocs(t *testing.T) {
 		t.Skip("instrumentation allocates")
 	}
 	e := gridEnv(t, 40, 2, image.Pt(64, 64), 1)
-	e.spawn("grid.world.json#r", SpawnOptions{Chunked: true})
+	e.spawn("grid.world.json#r", SpawnOptions{})
 	e.look(gfx.Vec2{X: 256, Y: 256})
 	e.warmUp()
 	if n := testing.AllocsPerRun(50, func() { e.run(16 * time.Millisecond) }); n != 0 {

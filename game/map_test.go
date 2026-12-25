@@ -109,14 +109,25 @@ func TestLoadRoomSpawnsMap(t *testing.T) {
 
 	// The next tick queues the tiles, all inside the camera.
 	update(t, e, 1)
-	tiles := 0
-	for i := range e.queue.Len() {
-		if e.queue.At(i).Layer == 0 {
-			tiles++
+	queued := func() (chunks, tiles int) {
+		for i := range e.queue.Len() {
+			switch it := e.queue.At(i); {
+			case it.Layer == 0 && it.Kind == render.KindCanvas:
+				chunks++
+			case it.Layer == 0:
+				tiles++
+			}
 		}
+		return chunks, tiles
 	}
-	if tiles != 8 {
-		t.Errorf("%d tile items queued, want 8", tiles)
+	if chunks, tiles := queued(); chunks != 1 || tiles != 0 {
+		t.Errorf("%d chunks and %d tiles queued, want one chunk", chunks, tiles)
+	}
+	// Game code can draw a layer tile by tile.
+	ecs.GetComp[tilemap.TileLayer](e.World(), m.Layers[0]).Chunked = false
+	update(t, e, 1)
+	if chunks, tiles := queued(); chunks != 0 || tiles != 8 {
+		t.Errorf("%d chunks and %d tiles queued, want 8 tiles", chunks, tiles)
 	}
 
 	e.UnloadRoom(l)

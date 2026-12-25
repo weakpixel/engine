@@ -110,7 +110,7 @@ Asset keys in the document (tileset sources, images, shaders, prefabs, component
 
 | Kind | A room places | Layer fields |
 | --- | --- | --- |
-| `tiles` | Painted cells | `tilesets` (required: one or more world tileset ids, in order), `collisionLayer`, `dataOnly`, and the draw options |
+| `tiles` | Painted cells | `tilesets` (required: one or more world tileset ids, in order), `collisionLayer`, `dataOnly`, `chunked`, and the draw options |
 | `image` | One picture | `image` (the default picture, a sprite key), `repeatX`, `repeatY`, and the draw options |
 | `objects` | Game Objects whose `layer` names it | `ySort` |
 
@@ -198,6 +198,7 @@ Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**.
 | `ySort: true` | Objects layers only. `render.LayerOptions{YSort: true}` on all 100 sublayers of the band. Sublayers never interleave by Y; items in one sublayer sort by their `SortY` ([draw order](rendering.md#draw-order)) |
 | `effect` | Any kind. One [layer group](post-processing.md) over the whole band: `shader`, `params`, `blend`, `clear`, `sampleBelow` as in `render.GroupOptions`. Without it the band draws straight to the screen |
 | `dataOnly: true` | Tile layers only. The layer is part of each room's `Map` (queries, collision) but never spawned or drawn |
+| `chunked: false` | Tile layers only, default `true`. Draws the layer tile by tile instead of in [pre-rendered chunks](tilemaps.md#chunk-pre-rendering), which costs more: for a shader that works on each tile by itself |
 
 Reordering `layers` moves every band by multiples of 100 and changes no room content. Game code never writes band numbers: it looks them up by id in the [layer table](#the-layer-table).
 
@@ -347,7 +348,7 @@ A room's `objects` is one [GOD document](../god/game-object-definition.md#docume
 ## Loading a room
 
 ```go
-r, err := e.LoadRoom("forest.world.json", "start", tilemap.SpawnOptions{Chunked: true})
+r, err := e.LoadRoom("forest.world.json", "start", tilemap.SpawnOptions{})
 if err != nil {
 	log.Fatal(err)
 }
@@ -357,7 +358,7 @@ if err != nil {
 `LoadRoom(worldKey, roomID, opts)` loads one room and returns a `*game.Room`. `roomID` `""` loads the world's `defaultRoom`.
 
 - **Two scopes.** The world document and its tilesets load into a **world scope** shared by every loaded room of that world. The room's own assets (its `Map`, images, prefabs, component assets) load into the room's scope. `UnloadRoom` releases the room; the world scope is released with the last room of that world. Moving between rooms of one world therefore never reloads its tilesets.
-- **The map.** The world's tile and image layers, filled with the room's content, become the asset `<worldKey>#<roomID>`, a `tilemap.Map`, spawned at the room's `position`. Each drawn layer goes to the base of its band; `dataOnly` layers spawn nothing. `opts.Chunked` applies as for any map; `opts.BaseLayer` and `opts.LayerFor` are ignored, because bands decide the layers.
+- **The map.** The world's tile and image layers, filled with the room's content, become the asset `<worldKey>#<roomID>`, a `tilemap.Map`, spawned at the room's `position`. Each drawn layer goes to the base of its band; `dataOnly` layers spawn nothing. `opts.Pos`, `opts.BaseLayer` and `opts.LayerFor` are ignored, because bands decide the layers.
 - **Objects** spawn as one GOD document once the map spawns and the room's prefabs are Ready, with the layer resolution and position above.
 - **Camera.** When the room spawns, the engine applies the [camera blocks](#camera) and the room's rectangle as the camera bounds.
 - **Several rooms at once.** Rooms of one world can be loaded side by side; load the ones beside the current room with `SpawnOptions.KeepCamera` and `KeepEffects`. A repeating or parallax layer is not confined to its room, so let only one room draw its own ([`TileLayer.NoBackdrop`](tilemaps.md#spawning-and-draw-order)).
@@ -489,5 +490,4 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 | --- | --- |
 | Load | The World asset (layers, tilesets, effect shaders) loads once per world scope. The first room of a world decodes the whole document (its top level and every room's header). Later rooms decode only their own content and objects: the map loader keeps the last two decoded documents and reuses one while the file's bytes are unchanged (it still reads the file, and compares the bytes). Building a room's `Map` and spawning it costs time in proportion to its cells and objects. `BenchmarkLoadRoom` (one room of 32x32 tiles and 20 objects in a 50-room world of about 350 KB) takes about 1.6 ms |
 | Per tick | Nothing new: room maps draw through `TilemapExtract`, objects are ordinary entities |
-| Y-sorted bands | Draw their tile layers tile by tile, because [chunks](tilemaps.md#chunk-pre-rendering) cannot sort against sprites |
 | Band effects | One screen-sized offscreen image per band with an `effect`, plus one composite draw per frame |

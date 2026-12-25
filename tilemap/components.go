@@ -23,11 +23,14 @@ type TileLayer struct {
 	Hidden bool
 	// Chunked pre-renders the layer's static tiles into chunk images, so
 	// that it queues one item per visible chunk (16x16 cells) instead of one
-	// per visible tile; animated tiles are still queued one by one. Use it
-	// for large layers whose cells do not change. It is ignored for image
-	// layers, in a render layer configured with YSort (a chunk has one
-	// SortY) and without a *render.Canvases resource; those draw tile by
-	// tile. Spawn sets it from SpawnOptions.Chunked.
+	// per visible tile; animated tiles are still queued one by one. Spawn
+	// sets it from [Layer.Chunked], which is on unless the world's layer
+	// says no; clear it to draw tile by tile.
+	//
+	// The layer draws tile by tile in spite of it where chunks would show
+	// another picture (see "Tile by tile" in the tilemaps guide), in a
+	// render layer configured with YSort and without a *render.Canvases
+	// resource. Image layers ignore it.
 	Chunked bool
 	// NoBackdrop skips the layer if it is a backdrop ([Layer.Backdrop]). A
 	// backdrop is not confined to its map, so of several maps side by side
@@ -50,22 +53,23 @@ type TileLayer struct {
 	// works like any field write. The zero handle, and a shader that
 	// is loading or failed, draw normally.
 	//
-	// An unchunked layer makes one shader draw per visible tile. A Chunked
-	// layer shades each baked chunk image instead, one draw per visible chunk
-	// and animated tile: the shader runs every frame (Time animates it) but
-	// sees the chunk's pixels, so a shader that samples neighbouring texels
-	// meets chunk borders. Prefer Chunked for shaded layers.
+	// A Chunked layer shades each chunk image, one draw per visible chunk
+	// and animated tile: the shader runs every frame (Time animates it) and
+	// imageSrc0 is the chunk, so a shader that samples neighbouring texels
+	// meets chunk borders. For a shader that works on each tile by itself,
+	// clear Chunked: one draw per visible tile, with the tile as imageSrc0.
 	Shader gfx.ShaderHandle
 	// Params are the shader's Params uniform. Spawn sets them from the layer
 	// property "shaderParams".
 	Params [4]float32
 
-	// follow, mapVersion, srcShader and srcParams let a layer made by Spawn
-	// take the shader of a reloaded map (see syncShader). srcShader and
-	// srcParams are the map values last copied in; a field game code has
-	// changed since no longer equals them and is left alone.
+	// follow, mapVersion and the src fields let a layer made by Spawn take
+	// the shader and the chunking of a reloaded map (see syncLayer). The src
+	// fields are the map values last copied in; a field game code has changed
+	// since no longer equals its value and is left alone.
 	follow     bool
 	mapVersion uint32
 	srcShader  gfx.ShaderHandle
 	srcParams  [4]float32
+	srcChunked bool
 }

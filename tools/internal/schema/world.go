@@ -94,6 +94,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		"shaderParams":   params,
 		"tilesets":       map[string]any{"type": "array", "items": strS(""), "minItems": 1, "description": "Tile layers: ids of world tilesets its cells use; the first is a cell's default."},
 		"collisionLayer": strS("Tile layers: collision layer name of the layer's solid tiles."),
+		"chunked":        boolS("Tile layers: draw in pre-rendered chunks. Default true; false draws tile by tile, for a shader that works on each tile by itself."),
 		"dataOnly":       boolS("Tile layers: in each room's map (queries, collision) but never drawn."),
 		"image":          xAsset(strS("Image layers: the picture of rooms that set none, root-relative."), "sprite"),
 		"repeatX":        boolS(""),

@@ -1392,3 +1392,24 @@ func TestRoomViewDoubleClick(t *testing.T) {
 		t.Errorf("the overview reported %v", got)
 	}
 }
+
+// TestWorldLayerChunked: the editor draws a tile layer as the game does, in
+// chunks unless the world's layer turns them off.
+func TestWorldLayerChunked(t *testing.T) {
+	for fields, want := range map[string]bool{"": true, `,"chunked":false`: false} {
+		text := strings.Replace(worldText(startAt, "[0]"), `"tilesets":["t","u"]`, `"tilesets":["t","u"]`+fields, 1)
+		f := worldFixture(t, "w.world.json#start", text)
+		n := 0
+		for _, tl := range ecs.NewView1[tilemap.TileLayer](f.e.World()).Each() {
+			if tl.Layer == 200 {
+				n++
+				if tl.Chunked != want {
+					t.Errorf("fields %q: chunked %v, want %v", fields, tl.Chunked, want)
+				}
+			}
+		}
+		if n == 0 {
+			t.Errorf("fields %q: no ground layer", fields)
+		}
+	}
+}

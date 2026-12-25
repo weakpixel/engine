@@ -109,6 +109,9 @@ type Layer struct {
 	// Tilesets are the world tileset ids a tile layer's cells use, at least
 	// one. A cell without a set is a tile of the first. Tile layers only.
 	Tilesets []string `json:"tilesets,omitempty"`
+	// Chunked is whether the layer's cells draw in pre-rendered chunks; nil
+	// (absent) is true. Tile layers only; read it with [Layer.IsChunked].
+	Chunked *bool `json:"chunked,omitempty"`
 	// CollisionLayer names a collision layer (collision.NameLayers). Tile
 	// layers only.
 	CollisionLayer string `json:"collisionLayer,omitempty"`
@@ -145,6 +148,12 @@ func (l *Layer) ParallaxOr1() Vec {
 
 // IsVisible returns the visibility, true when absent.
 func (l *Layer) IsVisible() bool { return l.Visible == nil || *l.Visible }
+
+// IsChunked reports whether the layer draws in pre-rendered chunks: a tile
+// layer does unless it says no, the other kinds never do.
+func (l *Layer) IsChunked() bool {
+	return l.Kind == KindTiles && (l.Chunked == nil || *l.Chunked)
+}
 
 // TilesetOf returns the tileset id of the cell t of the tile layer: its set,
 // or the layer's first tileset when it names none.

@@ -16,6 +16,7 @@ import (
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
@@ -72,11 +73,14 @@ const (
 	// CapWorldCollisionLayers: the build sends "collisionLayers", the names
 	// a tile layer's collisionLayer can have.
 	CapWorldCollisionLayers = "world.collision-layers"
+	// CapWorldLayerChunks: the build reads "chunked" of a world's tile
+	// layers, so a host may write it, and "layers" carries "perTile".
+	CapWorldLayerChunks = "world.layer-chunks"
 )
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldLayerHidden, CapWorldRoomEffects, CapWorldRooms, CapWorldTransitions}
+var Capabilities = []string{CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldLayerChunks, CapWorldLayerHidden, CapWorldRoomEffects, CapWorldRooms, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -413,6 +417,9 @@ type layerInfo struct {
 	// toggle ("worldLayerHidden").
 	Visible bool `json:"visible"`
 	Hidden  bool `json:"hidden"`
+	// PerTile is why the open room draws the tile layer tile by tile, a
+	// tilemap.PerTile; left out for no reason.
+	PerTile tilemap.PerTile `json:"perTile,omitempty"`
 }
 
 // roomMoveMsg is editor.RoomMove: the host writes rooms[Room].position.
