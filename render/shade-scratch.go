@@ -126,10 +126,19 @@ func (r *Renderer) beginScratch(lo, size gfx.Vec2) (region *ebiten.Image, at tra
 // corner is at lo minus the margin relative to its pivot, with the item's
 // tint, blend, Params and second image.
 func (r *Renderer) endScratch(dst, region *ebiten.Image, sh *ebiten.Shader, it *Item, t transform, lo gfx.Vec2) {
+	size := region.Bounds().Size()
+	r.endScratchPart(dst, region, sh, it, t, lo, gfx.Rect{Max: gfx.Vec2{X: float32(size.X), Y: float32(size.Y)}})
+}
+
+// endScratchPart is endScratch for an item that must not draw everywhere: it
+// runs the shader only for part, a rectangle of the region in its pixels. The
+// shader still reads the whole region.
+func (r *Renderer) endScratchPart(dst, region *ebiten.Image, sh *ebiten.Shader, it *Item, t transform, lo gfx.Vec2, part gfx.Rect) {
 	r.flush() // finish the item in the scratch image before it is read
-	geoM(&r.opts.GeoM, gfx.Vec2{X: lo.X - shadeMargin, Y: lo.Y - shadeMargin}, false, false, t)
+	geoM(&r.opts.GeoM, gfx.Vec2{X: lo.X - shadeMargin, Y: lo.Y - shadeMargin}.Add(part.Min), false, false, t)
 	r.setStyle(it.Color, it.Blend)
-	r.addShadedQuad(dst, region, r.aux(it.Aux), &r.opts.GeoM, &r.opts.ColorScale, r.blend, sh, &it.Params)
+	r.queueRegion(dst, region, r.aux(it.Aux), part, &r.opts.GeoM, &r.opts.ColorScale, r.blend, sh, &it.Params)
+	r.stats.ShadedQuads++
 	// The next shaded item reuses the scratch image, so this quad cannot
 	// wait in the batch.
 	r.flush()

@@ -142,3 +142,68 @@ func TestDrawPanelAtlasFrame(t *testing.T) {
 		}
 	}
 }
+
+// TestDrawPanelShader: a shader gets the frame as one picture, and what it
+// paints stays inside the frame and the clip.
+func TestDrawPanelShader(t *testing.T) {
+	e := newKindsEnv(t)
+	img := PanelImage{Sprite: e.panel, RepeatX: true, RepeatY: true}
+	base := Item{Space: ScreenSpace, Sprite: e.panel, Pos: gfx.Vec2{X: 10, Y: 12}, Size: gfx.Vec2{X: 20, Y: 14}, Scale: gfx.Vec2{X: 1, Y: 1}}
+	draw := func(it Item, p Panel) *image.RGBA {
+		dst := newTarget(64, 64)
+		var q Queue
+		q.PushPanel(it, p)
+		e.r.Draw(dst, &q, &Camera{}, 1)
+		out := image.NewRGBA(dst.Bounds())
+		dst.ReadPixels(out.Pix)
+		return out
+	}
+	for _, tt := range []struct {
+		name string
+		item func(*Item)
+		clip gfx.Rect
+	}{
+		{"whole", func(*Item) {}, gfx.Rect{Max: gfx.Vec2{X: 64, Y: 64}}},
+		{"clipped", func(*Item) {}, gfx.Rect{Min: gfx.Vec2{X: 13, Y: 15}, Max: gfx.Vec2{X: 24, Y: 20}}},
+		{"scaled and clipped", func(it *Item) { it.Scale = gfx.Vec2{X: 2, Y: 2} }, gfx.Rect{Min: gfx.Vec2{X: 14}, Max: gfx.Vec2{X: 40, Y: 30}}},
+		{"pivot", func(it *Item) { it.Origin = gfx.Vec2{X: 0.5, Y: 0.5}; it.Pos = gfx.Vec2{X: 30, Y: 30} }, gfx.Rect{Max: gfx.Vec2{X: 64, Y: 64}}},
+		{"tinted", func(it *Item) { it.Color = gfx.RGBA(255, 128, 0, 255) }, gfx.Rect{Max: gfx.Vec2{X: 64, Y: 64}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			it := base
+			tt.item(&it)
+			p := Panel{Clip: tt.clip, Images: [4]PanelImage{img}}
+			plain := draw(it, p)
+			it.Shader = e.pass
+			samePixels(t, draw(it, p), plain, 0)
+
+			// A shader that paints every pixel it runs for covers exactly
+			// what the images cover: the frame inside the clip.
+			it.Shader = e.fill
+			filled := draw(it, p)
+			for y := range 64 {
+				for x := range 64 {
+					if got, want := filled.RGBAAt(x, y).A != 0, plain.RGBAAt(x, y).A != 0; got != want {
+						t.Fatalf("pixel (%d,%d) painted = %v, want %v", x, y, got, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestDrawPanelShaderFadesAsOne: with a shader, a half-transparent tint does
+// not let the back image show through the front one.
+func TestDrawPanelShaderFadesAsOne(t *testing.T) {
+	e := newKindsEnv(t)
+	it := Item{Space: ScreenSpace, Sprite: e.panel, Pos: gfx.Vec2{X: 10, Y: 10}, Size: gfx.Vec2{X: 6, Y: 6}, Scale: gfx.Vec2{X: 1, Y: 1},
+		Color: gfx.RGBA(255, 255, 255, 128), Shader: e.pass}
+	dst := newTarget(64, 64)
+	var q Queue
+	p := Panel{Clip: gfx.Rect{Max: gfx.Vec2{X: 64, Y: 64}}, Images: [4]PanelImage{{Sprite: e.panel}, {Sprite: e.panel}}}
+	q.PushPanel(it, p)
+	e.r.Draw(dst, &q, &Camera{}, 1)
+	if a := dst.At(12, 13).(color.RGBA).A; a != 128 {
+		t.Errorf("alpha of two images over each other = %d, want 128", a)
+	}
+}

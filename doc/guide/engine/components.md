@@ -127,6 +127,7 @@ A frame that shows up to four images behind each other, each with its own parall
 | `Origin Vec2` | pivot as a fraction of `Size`. Zero is the top-left corner |
 | `Layer int16` | draw order, as for `Sprite` |
 | `Tint Color` | multiplies the color of every image |
+| `Shader`, `Params` | draw the whole panel through a [Kage shader](shaders.md#text-panels-and-shapes): ripples, haze, a soft edge |
 | `Image1` to `Image4` | the images (asset kind `sprite`), from the back to the front. Empty ones are skipped |
 | `Look1` to `Look4` | how each image is placed and moves, see below |
 | `Hidden bool` | skip drawing; the images stand still meanwhile |
@@ -154,6 +155,8 @@ A `ParallaxLook` has these fields:
 - **The speed can change at any time**, for wind that picks up: `self.ParallaxPanel.Look2.Scroll.X = 60` in a script. The image goes on from where it is.
 - **Images draw at their own pixel size.** `Transform.Scale` scales the frame together with the images. `Transform.Rot` and a negative scale are ignored.
 - **The room's border.** The panel belongs to the room it is placed in, also as a child, and stays cropped to it when it moves. A panel that code or a script spawns, and one on a [traveler](rooms.md), has no such room and is cropped only at its frame.
+- **Opacity.** The alpha of a `Tint` fades: the panel's fades each image, so the ones behind show through. With a `Shader` it fades the panel as one picture.
+- **A shader** gets the whole frame as one picture, whatever part of it the camera or the room's border shows, and what it paints is cropped like the images.
 - **With [`ScreenSpace`](#screenspace)** the images scroll but have no parallax, because the camera is ignored.
 
 For one sky behind every room of a world, use an [image layer](worlds.md#layers) instead: it covers the whole view and goes on from room to room.

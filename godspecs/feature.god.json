@@ -1040,6 +1040,16 @@
               "Y"
             ]
           },
+          "Params": {
+            "type": "array",
+            "description": "Params are passed to Shader as its \"Params\" vec4 uniform; their meaning\nis up to the shader.",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
           "Room": {
             "type": "object",
             "description": "Room is the rectangle of the room the panel was placed in, which crops\nit. The zero Rect, as of a panel spawned by code, crops nothing.",
@@ -1109,6 +1119,12 @@
             "maxItems": 4,
             "x-runtime": true
           },
+          "Shader": {
+            "type": "string",
+            "format": "asset",
+            "description": "Shader draws the panel through a Kage shader. The shader gets the\nwhole frame at its Size as one picture, with a transparent margin of 4\npixels around it, and Tint as its color argument. What it paints is\ncropped like the images. The zero handle, a shader that is still\nloading or failed, and a frame over 4088 pixels wide or high draw the\npanel normally. A shaded panel is a draw call of its own.",
+            "x-asset": "shader"
+          },
           "Size": {
             "type": "object",
             "description": "Size is the size of the frame in pixels before Transform.Scale. A zero\naxis is the size of the first image that is set.",
@@ -1138,6 +1154,8 @@
           "Origin",
           "Layer",
           "Tint",
+          "Shader",
+          "Params",
           "Image1",
           "Look1",
           "Image2",

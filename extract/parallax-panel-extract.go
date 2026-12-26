@@ -81,6 +81,7 @@ func (s *ParallaxPanelExtract) push(space render.Space, t *gfx.Transform, p *gfx
 	item := render.Item{
 		Sprite: first, Space: space, Layer: p.Layer, SortY: sortY, Pos: t.Pos, PrevPos: t.Prev.Pos, HasPrev: t.Prev.Set,
 		Scale: scale, Origin: p.Origin, Size: size, Color: p.Tint,
+		Shader: p.Shader, Params: p.Params,
 	}
 	out := render.Panel{Clip: clip}
 	if space == render.WorldSpace && !p.Room.Empty() {

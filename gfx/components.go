@@ -542,6 +542,18 @@ type ParallaxPanel struct {
 	Layer int16
 	// Tint multiplies the color of every image. Zero means no tint.
 	Tint Color `json:",omitzero"`
+	// Shader draws the panel through a Kage shader. The shader gets the
+	// whole frame at its Size as one picture, with a transparent margin of 4
+	// pixels around it, and Tint as its color argument. What it paints is
+	// cropped like the images. The zero handle, a shader that is still
+	// loading or failed, and a frame over 4088 pixels wide or high draw the
+	// panel normally. A shaded panel is a draw call of its own.
+	//
+	// +game:asset:kind=shader
+	Shader ShaderHandle `json:"-"`
+	// Params are passed to Shader as its "Params" vec4 uniform; their meaning
+	// is up to the shader.
+	Params [4]float32 `json:",omitzero"`
 	// Image1 is the image at the back.
 	//
 	// +game:asset:kind=sprite

@@ -34,6 +34,7 @@ Decisions:
   The scratch image grows to the next power of two and never shrinks, and the region sub-images are cached by size, so a steady frame allocates nothing of its own.
   The cost is two flushes per item: shaded items of these kinds never batch, which is fine for the few titles and panels that need it.
   Local pixels rather than screen pixels keep the scratch size independent of zoom and make the shader see the same texels at every scale, as for sprites.
+  A parallax panel goes the same way with its whole frame, not only the part in view, so a shader that fades the frame's edge does not fade the edge of the screen; the shader then runs only for the part inside the panel's clip, so it cannot paint outside the frame or the room.
 - **A second image as a sprite handle.**
   `Item.Aux` (from `gfx.Sprite.Aux`) is a `gfx.SpriteHandle`, so the second image is any loaded image or atlas frame and needs no new asset kind or store.
   It goes into `Images[1]` of the shaded batch and is part of the batch key.

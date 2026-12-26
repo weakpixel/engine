@@ -344,7 +344,7 @@ A shaded particle is one draw call, so a shaded emitter costs CPU in proportion 
 
 ## Text, panels and shapes
 
-`gfx.Label` and `gfx.NineSlice` have `Shader` and `Params` like a sprite. An outlined title, a glowing button frame or a dissolving dialog box use the same shaders as sprites:
+`gfx.Label`, `gfx.NineSlice` and `gfx.ParallaxPanel` have `Shader` and `Params` like a sprite. An outlined title, a glowing button frame or a dissolving dialog box use the same shaders as sprites:
 
 ```go
 outline := render.LoadShader(sc, "fx/outline.kage")
@@ -359,10 +359,10 @@ In a room or prefab both fields are written like on `Sprite`: `"Shader": "fx/out
 What the shader sees:
 
 - **The whole item as one image.** The text (all its lines) or the panel at its `Size` is drawn first, white, at scale 1 and unrotated, into an offscreen image; the shader then runs over that image, which is placed, scaled, rotated and blended like a sprite. So `imageSrc0` is the whole text or panel, not one glyph or one panel piece: an outline runs around the outside of the text, a dissolve runs across the whole panel.
-- **A margin of 4 pixels.** The image has a transparent border of 4 pixels on every side, so the [outline](#outline) and glow shaders have room to paint outside the item. Unlike sprites, nothing needs padding in the art.
-- **The color argument** is `Label.Color` or `NineSlice.Tint` (premultiplied), applied once to the whole item, as for a sprite's tint.
+- **A margin of 4 pixels.** The image has a transparent border of 4 pixels on every side, so the [outline](#outline) and glow shaders have room to paint outside the item. Unlike sprites, nothing needs padding in the art. A parallax panel has the margin too, but nothing the shader paints there shows, because the panel is cropped at its frame.
+- **The color argument** is `Label.Color`, `NineSlice.Tint` or `ParallaxPanel.Tint` (premultiplied), applied once to the whole item, as for a sprite's tint.
 
-Custom extract systems get the same for `render.Item` of kind `KindText`, `KindNineSlice`, `KindRect`, `KindLine` and `KindCircle`: set `Item.Shader` and `Item.Params`. (`gfx.DebugShape` has no shader fields: debug drawing stays plain.)
+Custom extract systems get the same for `render.Item` of kind `KindText`, `KindNineSlice`, `KindRect`, `KindLine` and `KindCircle`, and for a panel queued with `Queue.PushPanel`: set `Item.Shader` and `Item.Params`. (`gfx.DebugShape` has no shader fields: debug drawing stays plain.)
 
 **Cost.** Each shaded text, panel or shape is drawn on its own: the pending batch is flushed, the item is drawn into the offscreen image, and one shaded quad draws it. It never batches with its neighbours, so it costs a few draw calls where an unshaded one might cost none extra. That is fine for titles, damage numbers and dialog panels; do not shade hundreds of labels. An item larger than 4096 pixels (with the margin) in either direction, or one without area, draws without its shader. A shader that is zero, loading or failed draws the item normally.
 
@@ -403,7 +403,7 @@ To tile it at its own pixel size instead, use `mod(src - imageSrc0Origin(), imag
 
 - **Ignored without a shader.** `Aux` is only read through `Shader`.
 - **No image is transparent.** The zero handle, and a sprite that is still loading or failed, give `imageSrc1At` transparent pixels, never the placeholder sprite.
-- **Text, panels and shapes** take it through `render.Item.Aux` (custom extract systems); `gfx.Label` and `gfx.NineSlice` have no `Aux` field.
+- **Text, panels and shapes** take it through `render.Item.Aux` (custom extract systems); `gfx.Label`, `gfx.NineSlice` and `gfx.ParallaxPanel` have no `Aux` field.
 - **Batching.** `Aux` is part of the batch key: shaded sprites with the same shader, frame, `Params`, blend and `Aux` image still share a draw call.
 
 ## Loading and errors
@@ -436,7 +436,7 @@ With [asset hot reload](assets.md#hot-reload) on (`Config.WatchInterval`, or a h
 ## Limits
 
 - `gfx.DebugShape` has no shader fields (`render.Item` shapes do).
-- A sprite's shader paints only inside the sprite's rectangle: glows and outlines need transparent padding in the frame. Text and panels get a 4 pixel margin instead.
+- A sprite's shader paints only inside the sprite's rectangle: glows and outlines need transparent padding in the frame. Text and nine-slice panels get a 4 pixel margin instead.
 - The per-sprite inputs are the `Params` vec4, the tint and one second image (`Aux`); for particles, the tint is the only per-particle input and there is no second image. `Time` is the same for all sprites.
 - Layer groups cannot nest or overlap.
 - Post targets are 8 bits per channel (Ebiten has no floating-point images), so colors cannot go above 1.0 and a bloom cannot tell bright from very bright; choose what glows with a [layer group](post-processing.md#bloom) instead. The final pass reads one image.
@@ -448,12 +448,12 @@ With [asset hot reload](assets.md#hot-reload) on (`Config.WatchInterval`, or a h
 | `gfx.Sprite.Shader` | `gfx` | `gfx.ShaderHandle`: the shader, zero for none. GOD: asset key, kind `shader`. |
 | `gfx.Sprite.Params` | `gfx` | `[4]float32`: the shader's `Params` vec4. GOD: optional array of 4 numbers. |
 | `gfx.Sprite.Aux` | `gfx` | `gfx.SpriteHandle`: the shader's second image, `imageSrc1` ([a second image](#a-second-image)). GOD: asset key, kind `sprite`, optional. |
-| `gfx.Label.Shader`, `.Params`, `gfx.NineSlice.Shader`, `.Params` | `gfx` | The same two fields on text and panels ([text, panels and shapes](#text-panels-and-shapes)). |
+| `gfx.Label.Shader`, `.Params`, `gfx.NineSlice.Shader`, `.Params`, `gfx.ParallaxPanel.Shader`, `.Params` | `gfx` | The same two fields on text and panels ([text, panels and shapes](#text-panels-and-shapes)). |
 | `render.LoadShader(sc, key)` | `render` | Handle now, load in the background. `LoadShaderSync` blocks; `HoldShader` adds an owner. |
 | `render.ShaderStore` | `render` | `Get` (nil `Shader` field = no shader), `Ready`, `Err`, `Key`, `Lookup`, `Generic`. From `ShaderStoreOf(srv)` or `StoresOf(srv).Shaders`. |
 | `tilemap.TileLayer.Shader`, `.Params` | `tilemap` | The shader and `Params` of a tile or image layer; `Spawn` sets them from the layer's `shader` and `shaderParams`. |
 | `shader`, `params` in `*.fx.json` | `particles` | The same two fields on a particle effect: asset key and optional array of 4 numbers. |
-| `render.Item.Shader`, `Item.Params`, `Item.Aux` | `render` | The same fields on queue items of every drawn kind (sprite, canvas, text, nine-slice, rect, line, circle), for your own extract systems. |
+| `render.Item.Shader`, `Item.Params`, `Item.Aux` | `render` | The same fields on queue items of every drawn kind (sprite, canvas, text, nine-slice, parallax panel, rect, line, circle), for your own extract systems. |
 | `render.ShaderUniformParams` | `render` | `"Params"`: the uniform's name. |
 | `render.ShaderUniformTime` | `render` | `"Time"`: the name of the time uniform, a `float` in seconds. |
 | `Renderer.SetTime(d)` | `render` | Sets `Time` for the following `Draw` and `DrawFinal`. `game.Engine` calls it every frame. |
