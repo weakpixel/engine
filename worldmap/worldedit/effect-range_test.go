@@ -148,3 +148,28 @@ func TestEffectRangeEdits(t *testing.T) {
 	_, err := SetRoomEffect(doc, "r", "c", &worldfile.RoomEffect{Clear: "#ffffff"})
 	wantErr(t, err, `the effect of layer "d" covers this layer, but room "r" has an effect on it`)
 }
+
+// TestRemoveLayerEffectRange: without its effect a layer covers no other,
+// unless a room keeps an effect of its own on it.
+func TestRemoveLayerEffectRange(t *testing.T) {
+	inRoom := strings.Replace(rangeWorld, `"e": { "clear": "#ffffff" }`, `"d": { "clear": "#ffffff" }`, 1)
+	for _, tt := range []struct {
+		name, doc string
+		keepRooms bool
+		want      string
+	}{
+		{"no room has one", rangeWorld, true, "a b c d e"},
+		{"a room keeps its own", inRoom, true, "a [b c d] e"},
+		{"the rooms' go too", inRoom, false, "a b c d e"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := RemoveLayerEffect([]byte(tt.doc), "d", tt.keepRooms)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := layerRanges(t, out); got != tt.want {
+				t.Errorf("got %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
