@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.5](https://github.com/weakpixel/engine/compare/v0.2.4...v0.2.5) (2026-12-26)
+
+
+### Features
+
+* **editor:** edit tileset settings with a live preview ([#161](https://github.com/weakpixel/engine/issues/161)) ([ab368ec](https://github.com/weakpixel/engine/commit/ab368ecfe3b0619b4a611bd67c860909f6b20db3))
+
+
+### Bug Fixes
+
+* **editor:** Play brings the hero into a room that does not place it ([#160](https://github.com/weakpixel/engine/issues/160)) ([c8c3c50](https://github.com/weakpixel/engine/commit/c8c3c5074e0192ae55c682837cf95fe246869abc))
+* **editor:** script errors reach the host, and print reaches the console ([#158](https://github.com/weakpixel/engine/issues/158)) ([132cac3](https://github.com/weakpixel/engine/commit/132cac3a6173524d279e45b5dab2f0f1375bf26b))
+
 ## [0.2.4](https://github.com/weakpixel/engine/compare/v0.2.3...v0.2.4) (2026-12-26)
 
 
