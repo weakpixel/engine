@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.4](https://github.com/weakpixel/engine/compare/v0.2.3...v0.2.4) (2026-12-26)
+
+
+### Features
+
+* **editor:** click through overlapping objects, current layer first ([#154](https://github.com/weakpixel/engine/issues/154)) ([8c51d7c](https://github.com/weakpixel/engine/commit/8c51d7c129558475c689f6b0e3cc6444ae8570e0))
+* **editor:** turn layer effects off in edit mode ([#155](https://github.com/weakpixel/engine/issues/155)) ([f8456ff](https://github.com/weakpixel/engine/commit/f8456ff831e1a5608a79e4730d93677fc09f0ac5))
+
+
+### Bug Fixes
+
+* **editor:** Stop closes the scenes the game opened during Play ([#157](https://github.com/weakpixel/engine/issues/157)) ([7bebdc2](https://github.com/weakpixel/engine/commit/7bebdc28bafb1c437a83c70ed6696c24cc17e56d))
+
 ## [0.2.3](https://github.com/weakpixel/engine/compare/v0.2.2...v0.2.3) (2026-12-26)
 
 
