@@ -176,6 +176,8 @@ type Session struct {
 	// playEntities are the entities alive when Play started; Stop deletes
 	// the others.
 	playEntities map[ecs.Entity]bool
+	// playScenes is the scene stack when Play started; Stop goes back to it.
+	playScenes []*game.Scene
 	// rooms is what the game's room director does of Play (play-rooms.go).
 	rooms playRooms
 	// transition is the room transition being previewed, nil for none

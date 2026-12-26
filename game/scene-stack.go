@@ -67,6 +67,34 @@ func (e *Engine) Pop() { e.queueScene(opPop, nil) }
 // the root is left.
 func (e *Engine) Replace(s *Scene) { e.queueScene(opReplace, s) }
 
+// ResetScenes takes the scene stack back to scenes, a copy that
+// [Engine.Scenes] returned before. The level editor calls it when Play stops.
+//
+// Queued changes are dropped. The scenes above the part that both stacks
+// share are popped at once, each as [Engine.Pop] does it, and the missing
+// ones are pushed at the start of the next Update, starting empty as after
+// any push. With an unchanged stack nothing else happens.
+//
+// Call it between ticks or from a [Tool]'s Tick, not from a system or hook.
+func (e *Engine) ResetScenes(scenes []*Scene) {
+	shared := 1 // the root stays
+	for shared < min(len(scenes), len(e.stack)) && scenes[shared] == e.stack[shared] {
+		shared++
+	}
+	if len(e.stack) > shared {
+		for len(e.stack) > shared {
+			e.popScene(true)
+		}
+		e.rebuildActive()
+	}
+	// After the pops, whose hooks may have queued changes too.
+	clear(e.sceneOps)
+	e.sceneOps = e.sceneOps[:0]
+	for i := shared; i < len(scenes); i++ {
+		e.Push(scenes[i])
+	}
+}
+
 func (e *Engine) queueScene(kind sceneOpKind, s *Scene) {
 	if kind != opPop && s == nil {
 		panicf("nil scene")
