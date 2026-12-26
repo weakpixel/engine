@@ -191,7 +191,7 @@ func TestPaintKeys(t *testing.T) {
 	for _, tt := range []struct {
 		key  input.Key
 		want PaintTool
-	}{{input.KeyF, PaintFill}, {input.KeyR, PaintRect}, {input.KeyO, PaintEllipse}, {input.KeyE, PaintErase}, {input.KeyEscape, PaintOff}, {input.KeyB, PaintTiles}} {
+	}{{input.KeyF, PaintFill}, {input.KeyR, PaintRect}, {input.KeyO, PaintEllipse}, {input.KeyE, PaintErase}, {input.KeyS, PaintSelect}, {input.KeyW, PaintWand}, {input.KeyA, PaintSame}, {input.KeyEscape, PaintOff}, {input.KeyB, PaintTiles}} {
 		f.events = nil
 		f.tap(tt.key)
 		if ev := eventsOf[BrushChange](f); len(ev) != 1 || ev[0].Brush.Tool != tt.want || f.s.Brush().Tool != tt.want {

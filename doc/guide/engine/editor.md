@@ -136,10 +136,23 @@ A resize of the right or bottom edge has no shifts. The data of a shrunk room is
 | `PaintFill` | `fill` | F | Fills the connected cells (over their sides) that have the same tile and flips as the clicked one, or are empty as it is, up to the room's border |
 | `PaintRect` | `rect` | R | Fills the dragged rectangle. Shift makes it a square, Alt draws it from its center |
 | `PaintEllipse` | `ellipse` | O | Fills the dragged ellipse; Shift and Alt as for `rect` |
+| `PaintSelect` | `select` | S | Selects the cells of the dragged rectangle |
+| `PaintWand` | `wand` | W | Selects the connected cells that are the same as the clicked one, as `fill` finds them |
+| `PaintSame` | `same` | A | Selects every cell of the room that is the same as the clicked one |
 
-A fill and a shape repeat the stamp from their top left cell. The right button takes the tiles of the dragged rectangle (or of one cell) as the stamp and keeps the tool; only empty cells take nothing. With `erase` it empties the dragged rectangle. X and V flip the stamp horizontally and vertically, and C turns it 90° clockwise; the keys are positions of a US keyboard. Escape during a drag drops the drag. When a key or the right button changes the brush, the session emits `BrushChange{Brush}`; `SetBrush` emits nothing. The brush stays when another room of the world opens; its tool goes off where it does not fit, as in the overview.
+A fill and a shape repeat the stamp from their top left cell. The right button takes the tiles of the dragged rectangle (or of one cell) as the stamp and keeps the tool; only empty cells take nothing. With `erase` it empties the dragged rectangle. X and V flip the stamp horizontally and vertically, and C turns it 90° clockwise; the keys are positions of a US keyboard. Escape during a drag drops the drag. With `Brush.Random` each cell gets a random tile of the stamp instead (one that the stamp has twice comes twice as often), and `paint` covers the cell under the cursor; the preview shows the tiles that the click paints. When a key or the right button changes the brush, the session emits `BrushChange{Brush}`; `SetBrush` emits nothing. The brush stays when another room of the world opens; its tool goes off where it does not fit, as in the overview.
 
 The view shows what a click would paint under the cursor, and a stroke at once as a preview over the map (a preview of more than 4,096 cells is only tinted). The document changes when the stroke ends, as one `Tiles` event (each changed cell's index into the room's `tiles` array of the layer and its new value, with its tileset), or one `TileLayerResize` when the stroke reached past the room's rectangle of cells (the new `cellOrigin`, `width`, `height` and the whole `tiles` array). The preview stays until the map reloads from the host's new text, so the text stays the result and undo in the host restores the cells. Erasing outside the layer changes nothing, and no tool changes a cell outside the open room. `SetBrush` returns an error for any tool but `PaintOff` outside a room view, while an objects band is selected, for an unknown tile layer, a stamp without cells (`PaintErase` needs none), a tileset the layer does not list, or a negative tile. `ParsePaintTool` reads the names.
+
+#### Selecting tiles
+
+The select tools mark cells of the open room. A new selection replaces the old one; with Shift it is added, with Ctrl or Meta removed, and with both only what is in both stays. The selection belongs to the view: it is not in the document and changes no text. It stays when another tool or another tile layer is chosen, and ends with Escape (a second Escape turns the tool off), `PaintOff`, another room and Play. `SelectedCells()` counts it, and each change emits `TileSelectionChange{Cells}`.
+
+- **Moving.** With a select tool, a drag that begins inside the selection moves its tiles, and with Alt it copies them. Empty cells replace nothing, tiles moved past the room's border are dropped, and the selection goes along.
+- **Painting inside.** While cells are selected, every tool changes only those. `fill` finds its area among them, and with Shift it fills the whole selection.
+- **Commands.** `TileSelection(cmd)` does what a host has on its edit keys: `TileCopy`, `TileCut`, `TileDelete`, `TileSelectAll` and `TileSelectNone` (`ParseTileCommand` reads `copy`, `cut`, `delete`, `all` and `none`). Copy and cut make the selected tiles the stamp (`BrushChange` with `Copied`), with empty cells where nothing was selected, turn `PaintTiles` on and drop the selection, so the next click pastes, also in another room of the world. They name each tile's tileset, so `SetBrush` refuses the stamp on a layer without it. Without selected tiles these three do nothing; without a paint tool every command is an error.
+
+A move, a cut and a delete are one `Tiles` or `TileLayerResize` event each, like a stroke.
 
 ## Modes
 

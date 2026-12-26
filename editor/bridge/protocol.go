@@ -5,9 +5,9 @@
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
 // choose, camera, rooms, layers, roomMove, roomOpen, roomSelection, roomCreate,
-// roomResize, roomTool, transitions, collisionLayers, brush, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
+// roomResize, roomTool, transitions, collisionLayers, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
-// worldLayerHidden, previewTransition, screenshot, inspect, status, input, scriptParams.
+// worldLayerHidden, previewTransition, tileSelection, screenshot, inspect, status, input, scriptParams.
 package bridge
 
 import (
@@ -104,6 +104,10 @@ const (
 	// CapWorldTileTools: "settings.brush" takes "stamp" and the tools "fill",
 	// "rect" and "ellipse", and the build sends "brush".
 	CapWorldTileTools = "world.tile-tools"
+	// CapWorldTileSelection: "settings.brush" takes "random" and the tools
+	// "select", "wand" and "same", the host may send "tileSelection", and the
+	// build sends it.
+	CapWorldTileSelection = "world.tile-selection"
 	// CapObjectParallaxPanel: the build has the component ParallaxPanel, so a
 	// host may offer it.
 	CapObjectParallaxPanel = "object.parallax-panel"
@@ -111,7 +115,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTileTools, CapWorldTransitions}
+var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -229,6 +233,9 @@ type inbound struct {
 	// Target, the room it goes to.
 	Name   string `json:"name"`
 	Target string `json:"target"`
+	// tileSelection: what to do with the selected tiles (Session.TileSelection):
+	// "copy", "cut", "delete", "all" or "none".
+	Command string `json:"command"`
 	// visible: whether the host shows the view.
 	Visible *bool `json:"visible"`
 	// pause: Paused.
@@ -265,6 +272,8 @@ type brushSetting struct {
 	Set   string        `json:"set"`
 	Tile  int           `json:"tile"`
 	Flip  []string      `json:"flip"`
+	// Random paints random tiles of the stamp.
+	Random bool `json:"random"`
 }
 
 // stageSetting is the "stage" part of a settings message: the prefab
@@ -504,10 +513,21 @@ type roomToolMsg struct {
 // changed the tile brush; the host shows it and sends its next
 // "settings.brush" from it.
 type brushMsg struct {
-	Type  string       `json:"type"` // "brush"
-	Tool  string       `json:"tool"`
-	Layer string       `json:"layer"`
-	Stamp editor.Stamp `json:"stamp"`
+	Type   string       `json:"type"` // "brush"
+	Tool   string       `json:"tool"`
+	Layer  string       `json:"layer"`
+	Stamp  editor.Stamp `json:"stamp"`
+	Random bool         `json:"random"`
+	// Copied: the stamp is a copy of the selected tiles, for the host's
+	// paste.
+	Copied bool `json:"copied,omitempty"`
+}
+
+// tileSelectionMsg is editor.TileSelectionChange: how many cells are
+// selected.
+type tileSelectionMsg struct {
+	Type  string `json:"type"` // "tileSelection"
+	Cells int    `json:"cells"`
 }
 
 // roomCreateMsg is editor.RoomCreate: the host appends a room with this id,

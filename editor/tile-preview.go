@@ -30,7 +30,7 @@ const maxPreviewTiles = 4096
 
 // drawPaint draws the stroke: each painted cell's tile (from the room's map
 // tile table) over the map, a tint over erased cells, and the outline of a
-// shape or of the tiles being picked.
+// shape, of the tiles being picked and of the selected cells.
 func (s *Session) drawPaint(screen ebiten.FinalScreen) {
 	p := &s.paint
 	if s.world == nil {
@@ -41,10 +41,11 @@ func (s *Session) drawPaint(screen ebiten.FinalScreen) {
 		return
 	}
 	s.drawPatch(screen, l, &p.patch, 1)
+	s.drawTileSelection(screen, l)
 	switch p.stroke {
 	case strokePick:
 		s.strokeRect(screen, s.windowRect(s.world.cellsRect(l, p.strokeRect())), pickColor)
-	case strokeRect, strokeEllipse:
+	case strokeRect, strokeEllipse, strokeSelect:
 		s.strokeRect(screen, s.windowRect(s.world.cellsRect(l, p.strokeRect())), hoverColor)
 	}
 }
@@ -78,20 +79,16 @@ func (s *Session) drawPatchRuns(screen ebiten.FinalScreen, l *worldfile.Layer, p
 	view = view.Intersect(s.world.roomCells(l))
 	tint := paintColor
 	if patch.cells[patch.order[0]].Empty {
-		tint = eraseColor // a stroke either paints or erases
+		tint = eraseColor // only a move has both, and it erases first
 	}
 	for y := view.Min.Y; y < view.Max.Y; y++ {
-		for x := view.Min.X; x < view.Max.X; x++ {
-			from := x
-			for ; x < view.Max.X; x++ {
-				if _, ok := patch.cells[image.Pt(x, y)]; !ok {
-					break
-				}
-			}
-			if x > from {
-				r := s.windowRect(s.world.cellsRect(l, image.Rect(from, y, x, y+1)))
-				s.fillRect(screen, r.Min.X, r.Min.Y, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y, tint)
-			}
+		painted := func(x int) bool {
+			_, ok := patch.cells[image.Pt(x, y)]
+			return ok
+		}
+		for from, to := range runs(view.Min.X, view.Max.X, painted) {
+			r := s.windowRect(s.world.cellsRect(l, image.Rect(from, y, to, y+1)))
+			s.fillRect(screen, r.Min.X, r.Min.Y, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y, tint)
 		}
 	}
 }
@@ -157,6 +154,7 @@ type hoverState struct {
 type hoverKey struct {
 	cell    image.Point
 	line    bool
+	area    bool // Shift, which fills the whole selection
 	drag    bool
 	content uint32
 }
@@ -167,21 +165,23 @@ func (s *Session) updateHover(l *worldfile.Layer, c image.Point) (*tilePatch, im
 	p, h := &s.paint, &s.paint.hover
 	free := p.brush.Tool == PaintTiles || p.brush.Tool == PaintErase
 	drag := p.stroke == strokeFree
-	key := hoverKey{cell: c, line: free && !drag && s.shift && p.hasLast, drag: drag, content: s.world.contentVersion}
+	key := hoverKey{cell: c, line: free && !drag && s.shift && p.hasLast, area: s.shift && p.brush.Tool == PaintFill, drag: drag, content: s.world.contentVersion}
 	outline := image.Rectangle{Min: c, Max: c.Add(image.Pt(1, 1))}
-	if p.brush.Tool == PaintTiles && !drag && !key.line {
+	if p.brush.Tool == PaintTiles && !p.brush.Random && !drag && !key.line {
 		at := s.stampOrigin(c)
 		outline = image.Rectangle{Min: at, Max: at.Add(image.Pt(p.brush.Stamp.Width, p.brush.Stamp.Height))}
 	}
 	if h.valid && h.key == key {
 		return &h.patch, outline
 	}
-	if _, inside := h.patch.cells[c]; inside && h.valid && p.brush.Tool == PaintFill && h.key.content == key.content {
+	if _, inside := h.patch.cells[c]; inside && h.valid && p.brush.Tool == PaintFill && h.key.area == key.area && h.key.content == key.content {
 		return &h.patch, outline // still the same area
 	}
 	h.key, h.valid = key, true
 	h.patch.clear()
 	switch {
+	case p.brush.Tool.selects():
+		// A click changes no tile.
 	case p.brush.Tool == PaintFill:
 		s.fillArea(&h.patch, l, c)
 	case !free:

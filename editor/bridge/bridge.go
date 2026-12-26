@@ -217,6 +217,8 @@ func (b *Bridge) handle(raw []byte) {
 		b.Frame()
 	case "settings":
 		b.settings(m)
+	case "tileSelection":
+		b.tileSelection(m.Command)
 	case "previewTransition":
 		if err := b.PreviewTransition(m.Name, m.Target); err != nil {
 			b.sendError(fmt.Errorf("bridge: previewTransition: %w", err))
@@ -320,8 +322,20 @@ func (b *Bridge) setBrush(p brushSetting) {
 		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
 		return
 	}
-	if err := b.SetBrush(editor.Brush{Tool: tool, Layer: p.Layer, Stamp: stamp}); err != nil {
+	if err := b.SetBrush(editor.Brush{Tool: tool, Layer: p.Layer, Stamp: stamp, Random: p.Random}); err != nil {
 		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
+	}
+}
+
+// tileSelection runs a command on the selected tiles; a bad name, or a
+// session without a paint tool, answers an error.
+func (b *Bridge) tileSelection(name string) {
+	cmd, err := editor.ParseTileCommand(name)
+	if err == nil {
+		err = b.TileSelection(cmd)
+	}
+	if err != nil {
+		b.sendError(fmt.Errorf("bridge: tileSelection: %w", err))
 	}
 }
 
@@ -647,8 +661,10 @@ func (b *Bridge) event(ev editor.Event) {
 		b.send(roomToolMsg{Type: "roomTool", Tool: ev.Tool.String()})
 	case editor.BrushChange:
 		st := ev.Brush.Stamp
-		b.send(brushMsg{Type: "brush", Tool: ev.Brush.Tool.String(), Layer: ev.Brush.Layer,
+		b.send(brushMsg{Type: "brush", Tool: ev.Brush.Tool.String(), Layer: ev.Brush.Layer, Random: ev.Brush.Random, Copied: ev.Copied,
 			Stamp: editor.Stamp{Width: st.Width, Height: st.Height, Cells: append([]worldfile.Tile{}, st.Cells...)}})
+	case editor.TileSelectionChange:
+		b.send(tileSelectionMsg{Type: "tileSelection", Cells: ev.Cells})
 	case editor.Tiles:
 		cells := make([][2]any, len(ev.Cells))
 		for i, c := range ev.Cells {

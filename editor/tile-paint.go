@@ -6,6 +6,7 @@ import (
 	"image"
 	"iter"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 
@@ -41,13 +42,23 @@ const (
 	PaintRect
 	// PaintEllipse fills the ellipse of the drag.
 	PaintEllipse
+	// PaintSelect selects the cells of the dragged rectangle. This tool and
+	// the next two move the selected tiles with a drag that begins inside the
+	// selection.
+	PaintSelect
+	// PaintWand selects the connected cells that are the same as the clicked
+	// one.
+	PaintWand
+	// PaintSame selects every cell of the room that is the same as the
+	// clicked one.
+	PaintSame
 )
 
 // paintToolNames are the tools' names in the protocol, by tool.
-var paintToolNames = [...]string{"off", "paint", "erase", "fill", "rect", "ellipse"}
+var paintToolNames = [...]string{"off", "paint", "erase", "fill", "rect", "ellipse", "select", "wand", "same"}
 
 // String returns the tool's name in the protocol: "off", "paint", "erase",
-// "fill", "rect" or "ellipse".
+// "fill", "rect", "ellipse", "select", "wand" or "same".
 func (t PaintTool) String() string {
 	if int(t) < len(paintToolNames) {
 		return paintToolNames[t]
@@ -57,11 +68,23 @@ func (t PaintTool) String() string {
 
 // ParsePaintTool returns the tool named s, as [PaintTool.String] writes it.
 func ParsePaintTool(s string) (PaintTool, error) {
-	if i := slices.Index(paintToolNames[:], s); i >= 0 {
-		return PaintTool(i), nil
-	}
-	return 0, fmt.Errorf("editor: unknown paint tool %q (want %s)", s, strings.Join(paintToolNames[:], ", "))
+	return parseName[PaintTool]("paint tool", paintToolNames[:], s)
 }
+
+// parseName returns the value of the enum T whose name in names is s. what
+// names the enum in the error.
+func parseName[T ~uint8](what string, names []string, s string) (T, error) {
+	if i := slices.Index(names, s); i >= 0 {
+		return T(i), nil
+	}
+	return 0, fmt.Errorf("editor: unknown %s %q (want %s)", what, s, strings.Join(names, ", "))
+}
+
+// selects reports whether t is one of the select tools.
+func (t PaintTool) selects() bool { return t == PaintSelect || t == PaintWand || t == PaintSame }
+
+// stamps reports whether t paints the stamp, and so needs one.
+func (t PaintTool) stamps() bool { return t != PaintOff && t != PaintErase && !t.selects() }
 
 // Brush is the tile painting state of a room view.
 type Brush struct {
@@ -69,14 +92,17 @@ type Brush struct {
 	// Layer is the id of the painted tile layer of the world.
 	Layer string
 	// Stamp is the tiles to paint. The tileset of each is one of the
-	// layer's, "" for its first. PaintOff and PaintErase keep it for the
-	// next tool and work without one.
+	// layer's, "" for its first. PaintOff, PaintErase and the select tools
+	// keep it for the next tool and work without one.
 	Stamp Stamp
+	// Random paints a random tile of the stamp in each cell instead of the
+	// stamp as it is. A tile that the stamp has twice comes twice as often.
+	Random bool
 }
 
 // Equal reports whether both brushes are the same.
 func (b Brush) Equal(o Brush) bool {
-	return b.Tool == o.Tool && b.Layer == o.Layer && b.Stamp.Equal(o.Stamp)
+	return b.Tool == o.Tool && b.Layer == o.Layer && b.Random == o.Random && b.Stamp.Equal(o.Stamp)
 }
 
 // TileCell is one changed cell of a [Tiles] event: Index into the layer's
@@ -119,6 +145,10 @@ const (
 	strokeEllipse
 	// strokePick takes the tiles of the dragged rectangle as the stamp.
 	strokePick
+	// strokeSelect selects the dragged rectangle, and strokeMove moves the
+	// selected tiles.
+	strokeSelect
+	strokeMove
 	// strokeDropped does nothing until the button is released.
 	strokeDropped
 )
@@ -157,8 +187,15 @@ type paintState struct {
 	start, last image.Point
 	hasLast     bool
 	// square and centered are the modifiers the shape of the stroke was made
-	// with.
-	square, centered bool
+	// with, and copied whether a move leaves the tiles where they were.
+	square, centered, copied bool
+	// selection is the selected cells (tile-select.go), and selectOp how the
+	// stroke in progress changes them.
+	selection cellSet
+	selectOp  cellSetOp
+	// seed picks the tiles of a random brush. It changes with every stroke,
+	// so the preview shows the tiles that the next one paints.
+	seed uint64
 	// anchor is a cell where a copy of the stamp begins: a free stroke
 	// repeats the stamp from there in steps of its size.
 	anchor image.Point
@@ -176,7 +213,8 @@ type paintState struct {
 // other tool is an error outside a room view, while an objects layer is
 // selected, and for a layer that is not a tile layer of the world. A tool
 // that paints needs a stamp with cells, and every stamp with cells must have
-// tiles of the layer's tilesets. A stroke in progress is dropped. The session
+// tiles of the layer's tilesets. A stroke in progress is dropped, and PaintOff
+// drops the tile selection. The session
 // keeps b.Stamp.Cells, which must not change afterwards.
 func (s *Session) SetBrush(b Brush) error {
 	if int(b.Tool) >= len(paintToolNames) {
@@ -205,7 +243,7 @@ func (s *Session) checkBrush(b Brush) error {
 	if !ok {
 		return fmt.Errorf("the world has no tile layer %q", b.Layer)
 	}
-	if b.Tool == PaintErase && len(b.Stamp.Cells) == 0 {
+	if !b.Tool.stamps() && len(b.Stamp.Cells) == 0 {
 		return nil
 	}
 	return b.Stamp.Validate(l)
@@ -213,10 +251,13 @@ func (s *Session) checkBrush(b Brush) error {
 
 // useBrush makes b the brush. On the same layer the end of the last stroke
 // stays for the line of Shift, and so does its preview while the map has not
-// reloaded.
+// reloaded. The selection ends with the tool.
 func (s *Session) useBrush(b Brush) {
+	if b.Tool == PaintOff {
+		s.setSelectedCells(cellSet{})
+	}
 	p := &s.paint
-	next := paintState{brush: b}
+	next := paintState{brush: b, selection: p.selection, seed: p.seed}
 	if b.Layer == p.brush.Layer && b.Tool != PaintOff {
 		next.last, next.hasLast, next.anchor = p.last, p.hasLast, p.anchor
 		if p.waiting {
@@ -231,6 +272,9 @@ func (s *Session) useBrush(b Brush) {
 // nothing): the shell shows Brush and sends its next brush from it.
 type BrushChange struct {
 	Brush Brush
+	// Copied says that the stamp is a copy of the selected tiles
+	// ([TileCopy], [TileCut]): the shell keeps it to paste it again.
+	Copied bool
 }
 
 func (BrushChange) event() {}
@@ -328,6 +372,8 @@ func (s *Session) beginStroke(l *worldfile.Layer, c image.Point) {
 		}
 		s.startStroke(kind, input.MouseLeft, c)
 		s.moveStroke(l, c)
+	case PaintSelect, PaintWand, PaintSame:
+		s.beginSelect(l, c)
 	}
 }
 
@@ -336,6 +382,17 @@ func (s *Session) startStroke(kind strokeKind, b input.MouseButton, c image.Poin
 	p := &s.paint
 	p.stroke, p.button, p.start = kind, b, c
 	p.waiting = false
+	p.patch.clear()
+}
+
+// dropStroke ends the stroke in progress without its cells. The button does
+// nothing more until it is released.
+func (s *Session) dropStroke() {
+	p := &s.paint
+	if p.stroke == strokeNone || p.stroke == strokeDropped {
+		return
+	}
+	p.stroke, p.hasLast = strokeDropped, false
 	p.patch.clear()
 }
 
@@ -349,8 +406,13 @@ func (s *Session) moveStroke(l *worldfile.Layer, c image.Point) {
 			s.paintLine(&p.patch, l, p.anchor, p.last, c)
 			p.last = c
 		}
-	case strokePick:
+	case strokePick, strokeSelect:
 		p.last = c
+	case strokeMove:
+		if c != p.last || s.alt != p.copied {
+			p.last, p.copied = c, s.alt
+			s.moveSelection(l, p.copied)
+		}
 	case strokeRect, strokeEllipse:
 		// Shift and Alt shape a left drag only: the right button's rectangle
 		// is the one dragged.
@@ -369,19 +431,19 @@ func (s *Session) moveStroke(l *worldfile.Layer, c image.Point) {
 	}
 }
 
-// strokeRect is the rectangle of cells a shape or pick stroke covers.
+// strokeRect is the rectangle of cells a shape, pick or select stroke covers.
 func (p *paintState) strokeRect() image.Rectangle {
-	if p.stroke == strokePick {
+	if p.stroke == strokePick || p.stroke == strokeSelect {
 		return dragRect(p.start, p.last, false, false)
 	}
 	return dragRect(p.start, p.last, p.square, p.centered)
 }
 
 // stampOrigin is the top left cell of a stamp with cell c under the cursor
-// at its middle.
+// at its middle. A random brush paints the cell c only.
 func (s *Session) stampOrigin(c image.Point) image.Point {
 	st := s.paint.brush.Stamp
-	if s.paint.brush.Tool != PaintTiles {
+	if s.paint.brush.Tool != PaintTiles || s.paint.brush.Random {
 		return c
 	}
 	return c.Sub(image.Pt((st.Width-1)/2, (st.Height-1)/2))
@@ -394,7 +456,7 @@ func (s *Session) paintLine(patch *tilePatch, l *worldfile.Layer, anchor, a, b i
 	clip := s.world.roomCells(l)
 	if s.paint.brush.Tool == PaintErase {
 		for c := range lineCells(a, b) {
-			if c.In(clip) {
+			if c.In(clip) && s.paint.paints(c) {
 				patch.set(c, worldfile.Tile{Empty: true})
 			}
 		}
@@ -402,6 +464,9 @@ func (s *Session) paintLine(patch *tilePatch, l *worldfile.Layer, anchor, a, b i
 	}
 	st := s.paint.brush.Stamp
 	size := image.Pt(st.Width, st.Height)
+	if s.paint.brush.Random {
+		size = image.Pt(1, 1)
+	}
 	prev, first := image.Point{}, true
 	for c := range lineCells(a, b) {
 		d := c.Sub(anchor)
@@ -416,11 +481,20 @@ func (s *Session) paintLine(patch *tilePatch, l *worldfile.Layer, anchor, a, b i
 }
 
 // fillArea adds the area around cell c to patch: the connected cells of the
-// room with c's value, covered with the stamp from the area's top left.
+// room with c's value that the selection leaves to paint, covered with the
+// stamp from the area's top left. With Shift the area is the whole selection.
 func (s *Session) fillArea(patch *tilePatch, l *worldfile.Layer, c image.Point) {
 	content := s.world.content[l.ID]
 	old := tileAt(content, c)
-	area := connectedCells(c, s.world.roomCells(l), func(c image.Point) bool { return sameTile(l, tileAt(content, c), old) })
+	room := s.world.roomCells(l)
+	var area []image.Point
+	if s.shift && s.paint.selection.len() > 0 {
+		area = slices.Collect(s.paint.selection.where(func(c image.Point) bool { return c.In(room) }).all())
+	} else {
+		area = connectedCells(c, room, func(c image.Point) bool {
+			return s.paint.paints(c) && sameTile(l, tileAt(content, c), old)
+		})
+	}
 	if len(area) == 0 {
 		return
 	}
@@ -432,42 +506,61 @@ func (s *Session) fillArea(patch *tilePatch, l *worldfile.Layer, c image.Point) 
 }
 
 // stampCells adds cells to patch with the tiles of the stamp repeated from
-// origin, or empty for the eraser. A cell under an empty cell of the stamp is
-// left out.
+// origin (or random ones of it), or empty for the eraser. A cell under an
+// empty cell of the stamp is left out, and so is one outside the selection.
 func (s *Session) stampCells(patch *tilePatch, cells iter.Seq[image.Point], origin image.Point) {
-	b := s.paint.brush
-	for c := range cells {
-		t := worldfile.Tile{Empty: true}
-		if b.Tool != PaintErase {
-			if t = b.Stamp.At(c.X-origin.X, c.Y-origin.Y); t.Empty {
-				continue
-			}
+	p := &s.paint
+	at := func(c image.Point) worldfile.Tile { return p.brush.Stamp.At(c.X-origin.X, c.Y-origin.Y) }
+	switch {
+	case p.brush.Tool == PaintErase:
+		at = func(image.Point) worldfile.Tile { return worldfile.Tile{Empty: true} }
+	case p.brush.Random:
+		tiles := slices.DeleteFunc(slices.Clone(p.brush.Stamp.Cells), func(t worldfile.Tile) bool { return t.Empty })
+		if len(tiles) == 0 {
+			return
 		}
-		patch.set(c, t)
+		at = func(c image.Point) worldfile.Tile { return tiles[cellHash(p.seed, c)%uint64(len(tiles))] }
+	}
+	for c := range cells {
+		if !p.paints(c) {
+			continue
+		}
+		if t := at(c); !t.Empty || p.brush.Tool == PaintErase {
+			patch.set(c, t)
+		}
 	}
 }
 
-// pickStamp takes the tiles of the layer's cells in r as the stamp, each
-// naming its tileset, so that it means the same on another layer. Only empty
-// cells pick nothing. A tool that uses the stamp stays.
+// pickStamp takes the tiles of the layer's cells in r as the stamp. Only
+// empty cells pick nothing. A tool that uses the stamp stays.
 func (s *Session) pickStamp(l *worldfile.Layer, r image.Rectangle) {
-	r = r.Intersect(s.world.roomCells(l))
-	content := s.world.content[l.ID]
-	st := Stamp{Width: r.Dx(), Height: r.Dy()}
-	found := false
-	for c := range rectCells(r, r) {
-		t := tileAt(content, c)
-		if !t.Empty {
-			t.Set, found = l.TilesetOf(t), true
-		}
-		st.Cells = append(st.Cells, t)
-	}
+	st, found := s.stampOf(l, r, func(image.Point) bool { return true })
 	if !found {
 		return
 	}
 	b := s.paint.brush
 	b.Stamp = st
 	s.changeBrush(b)
+}
+
+// stampOf returns the tiles of the room's cells of layer l in r as a stamp,
+// each naming its tileset, so that it means the same on another layer. Cells
+// for which take is false are empty. found is false when all of them are.
+func (s *Session) stampOf(l *worldfile.Layer, r image.Rectangle, take func(image.Point) bool) (st Stamp, found bool) {
+	r = r.Intersect(s.world.roomCells(l))
+	content := s.world.content[l.ID]
+	st = Stamp{Width: r.Dx(), Height: r.Dy()}
+	for c := range rectCells(r, r) {
+		t := worldfile.Tile{Empty: true}
+		if take(c) {
+			t = tileAt(content, c)
+		}
+		if !t.Empty {
+			t.Set, found = l.TilesetOf(t), true
+		}
+		st.Cells = append(st.Cells, t)
+	}
+	return st, found
 }
 
 // tileAt is the value of cell at in the room's content c of a layer, empty
@@ -499,11 +592,15 @@ var toolKeys = [...]struct {
 	{input.KeyR, PaintRect},
 	{input.KeyO, PaintEllipse},
 	{input.KeyE, PaintErase},
+	{input.KeyS, PaintSelect},
+	{input.KeyW, PaintWand},
+	{input.KeyA, PaintSame},
 }
 
 // handlePaintKeys applies the paint keys pressed this tick (keys is this
 // tick's keyboard, prev the last's) and reports a new brush as a
-// [BrushChange]. Escape drops the stroke in progress, else the tool.
+// [BrushChange]. Escape drops the stroke in progress, else the selection,
+// else the tool.
 func (s *Session) handlePaintKeys(keys, prev *input.KeySet) {
 	p := &s.paint
 	if s.ctrl || s.world == nil || s.world.room == "" {
@@ -511,9 +608,8 @@ func (s *Session) handlePaintKeys(keys, prev *input.KeySet) {
 	}
 	pressed := func(k input.Key) bool { return keys.Has(k) && !prev.Has(k) }
 	if p.stroke != strokeNone {
-		if pressed(input.KeyEscape) && p.stroke != strokeDropped {
-			p.stroke, p.hasLast = strokeDropped, false
-			p.patch.clear()
+		if pressed(input.KeyEscape) {
+			s.dropStroke()
 		}
 		return
 	}
@@ -524,9 +620,13 @@ func (s *Session) handlePaintKeys(keys, prev *input.KeySet) {
 		}
 	}
 	if pressed(input.KeyEscape) {
-		b.Tool = PaintOff
+		if p.selection.len() > 0 {
+			s.setSelectedCells(cellSet{})
+		} else {
+			b.Tool = PaintOff
+		}
 	}
-	if b.Tool != PaintOff && b.Tool != PaintErase && len(b.Stamp.Cells) > 0 {
+	if b.Tool.stamps() && len(b.Stamp.Cells) > 0 {
 		if pressed(keyFlipH) {
 			b.Stamp = b.Stamp.FlipHorizontal()
 		}
@@ -577,25 +677,39 @@ func (w *worldView) cellRect(l *worldfile.Layer, c image.Point) gfx.Rect {
 	return gfx.Rect{Min: min, Max: min.Add(w.tileSize)}
 }
 
-// endStroke ends the stroke. A pick changes the stamp; any other stroke is
-// reported: [Tiles] when every painted cell lies in the layer's rectangle,
-// else [TileLayerResize] with the rectangle grown to hold them (erased cells
-// outside it are dropped, they are empty already). Cells that keep their
-// value are left out; a stroke that changes nothing reports nothing.
+// endStroke ends the stroke: a pick changes the stamp and a select the
+// selection; the cells of any other stroke are reported (commitPatch).
 func (s *Session) endStroke() {
 	p := &s.paint
 	kind := p.stroke
 	p.stroke = strokeNone
-	v := s.world
-	l, c, ok := v.tileLayer(p.brush.Layer)
-	if !ok || kind == strokeDropped {
+	l, _, ok := s.world.tileLayer(p.brush.Layer)
+	if !ok {
 		return
 	}
-	if kind == strokePick {
+	switch kind {
+	case strokePick:
 		s.pickStamp(l, dragRect(p.start, p.last, false, false))
-		return
+	case strokeSelect:
+		s.selectAt(l, p.last)
+	case strokeMove:
+		s.endMove(l)
+	case strokeFree, strokeRect, strokeEllipse:
+		p.hasLast = kind == strokeFree && p.brush.Tool != PaintFill
+		s.commitPatch(l)
+		p.seed, p.hover.valid = rand.Uint64(), false
 	}
-	p.hasLast = kind == strokeFree && p.brush.Tool != PaintFill
+}
+
+// commitPatch reports the cells of the patch: [Tiles] when every painted cell
+// lies in the layer's rectangle, else [TileLayerResize] with the rectangle
+// grown to hold them (erased cells outside it are dropped, they are empty
+// already). Cells that keep their value are left out; a patch that changes
+// nothing reports nothing. The patch stays as the preview until the room's
+// map has the new text.
+func (s *Session) commitPatch(l *worldfile.Layer) {
+	p, v := &s.paint, s.world
+	c := v.content[l.ID]
 	rect := image.Rect(c.CellOrigin.X, c.CellOrigin.Y, c.CellOrigin.X+c.Width, c.CellOrigin.Y+c.Height)
 	grown := rect
 	var cells []TileCell

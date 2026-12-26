@@ -169,6 +169,7 @@ func (s *Session) Play() {
 	}
 	s.endTransition()
 	s.endDrag()
+	s.setSelectedCells(cellSet{})
 	w := s.e.World()
 	s.playEntities = map[ecs.Entity]bool{}
 	for en := range w.Query().Each() {

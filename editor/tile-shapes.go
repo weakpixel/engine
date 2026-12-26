@@ -108,6 +108,32 @@ func connectedCells(start image.Point, clip image.Rectangle, same func(image.Poi
 	return out
 }
 
+// runs yields the ranges from..to (to not included) of neighbors in
+// min..max-1 for which on is true.
+func runs(min, max int, on func(int) bool) iter.Seq2[int, int] {
+	return func(yield func(int, int) bool) {
+		for i := min; i < max; i++ {
+			from := i
+			for i < max && on(i) {
+				i++
+			}
+			if i > from && !yield(from, i) {
+				return
+			}
+		}
+	}
+}
+
+// cellHash is a number for cell c that looks random and is always the same
+// for a seed (the finalizer of SplitMix64, which spreads neighbors apart).
+func cellHash(seed uint64, c image.Point) uint64 {
+	h := seed ^ uint64(uint32(c.X))<<32 ^ uint64(uint32(c.Y))
+	h += 0x9e3779b97f4a7c15
+	h = (h ^ h>>30) * 0xbf58476d1ce4e5b9
+	h = (h ^ h>>27) * 0x94d049bb133111eb
+	return h ^ h>>31
+}
+
 func abs(n int) int { return max(n, -n) }
 
 // withSign is n with the sign of s (positive for 0), for n >= 0.

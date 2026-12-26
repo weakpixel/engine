@@ -121,6 +121,9 @@ Every tool (a stamp, a fill, a shape, a line) only decides which cells the strok
 The tool's keys are read in the viewport too, because it has the keyboard while the user paints; the `brush` message keeps the host's toolbar in step.
 The flips are on X, V and C and not on Tiled's X, Y and Z: the editor reads key positions, and Y and Z trade places on some layouts.
 The cells of a line, a shape and a connected area are plain functions (`editor/tile-shapes.go`), so they are tested without a game.
+The tile selection lives in the viewport and not in the text, so selecting is no undo step; moving, cutting and deleting its tiles are strokes like any other.
+Copying makes a stamp instead of filling a clipboard: painting it already works in every room of the world, and tiles mean nothing outside their world.
+A random brush picks the tile of a cell from a seed and the cell, so the preview and the stroke agree; the seed changes with each stroke.
 The preview stays until the map reloads from the host's new text, so the picture never flickers back to the old tiles.
 
 ## The camera frame

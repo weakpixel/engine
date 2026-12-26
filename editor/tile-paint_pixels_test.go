@@ -67,3 +67,31 @@ func TestPaintPreviewPixels(t *testing.T) {
 		}
 	}
 }
+
+// TestTileSelectionPixels: the outline runs around the selected cells, and
+// not between them.
+func TestTileSelectionPixels(t *testing.T) {
+	f := paintFixture(t)
+	f.selectCells(1, 1, 2, 2)
+	screen := ebiten.NewImage(screenW, screenH)
+	f.s.drawPaint(screen)
+	l := f.s.world.mustTileLayer(t, "ground")
+	outline := f.s.windowRect(f.s.world.cellsRect(l, image.Rect(1, 1, 3, 3)))
+	mid := gfx.Vec2{X: (outline.Min.X + outline.Max.X) / 2, Y: (outline.Min.Y + outline.Max.Y) / 2}
+	for _, tt := range []struct {
+		name string
+		at   gfx.Vec2
+		want bool
+	}{
+		{"left", gfx.Vec2{X: outline.Min.X, Y: mid.Y}, true},
+		{"right", gfx.Vec2{X: outline.Max.X, Y: mid.Y}, true},
+		{"top", gfx.Vec2{X: mid.X, Y: outline.Min.Y}, true},
+		{"bottom", gfx.Vec2{X: mid.X, Y: outline.Max.Y}, true},
+		{"between the cells", mid, false},
+		{"outside", gfx.Vec2{X: outline.Min.X - 4, Y: mid.Y}, false},
+	} {
+		if _, _, _, a := screen.At(int(tt.at.X), int(tt.at.Y)).RGBA(); (a > 0) != tt.want {
+			t.Errorf("%s: alpha %d, want drawn %v", tt.name, a, tt.want)
+		}
+	}
+}
