@@ -75,6 +75,11 @@ type Config struct {
 	// a border with "borders": "slide". Zero means DefaultSlide; negative
 	// means none, so the view jumps there.
 	Slide float32
+	// EffectEase is how long, in seconds, the layer effects take to change
+	// to the next room's at an open border (game.Engine.EaseRoomEffects).
+	// Zero means DefaultEffectEase; negative means none, so they change at
+	// once. At a border that slides they take as long as the slide.
+	EffectEase float32
 	// KeepSimulating, when set, leaves StageSimulate running during
 	// transitions and slides. By default the director holds it (game.Engine.Hold), so
 	// the hero cannot walk on while the screen is covered.
@@ -170,6 +175,8 @@ type Rooms struct {
 	lastEntered     Entered
 	lastLeft        Left
 	entries, exited uint64
+	// beforeLeave are the functions of BeforeLeave.
+	beforeLeave []func(Left)
 }
 
 // run is the transition in progress.
@@ -527,10 +534,20 @@ func (r *Rooms) leave(ev Left) {
 	if r.cfg.OnLeave != nil {
 		r.cfg.OnLeave(ev)
 	}
+	for _, f := range r.beforeLeave {
+		f(ev)
+	}
 	system.EventsOf[Left](r.w).Send(ev)
 	r.lastLeft = ev
 	r.exited++
 }
+
+// BeforeLeave adds f to the functions that run when a room is left, right
+// after Config.OnLeave: the room is still the current one and its objects
+// still live, also when a transition is about to unload it. It is for engine
+// packages that tell the room's objects, as the script behaviors do; a game
+// has Config.OnLeave. f must not start a transition.
+func (r *Rooms) BeforeLeave(f func(Left)) { r.beforeLeave = append(r.beforeLeave, f) }
 
 // LastEntered returns the last [Entered] and how many there were, 0 before
 // the first one. A system of StageSimulate compares the count with the one it

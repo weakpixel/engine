@@ -115,6 +115,10 @@ type Layer struct {
 	// CollisionLayer names a collision layer (collision.NameLayers). Tile
 	// layers only.
 	CollisionLayer string `json:"collisionLayer,omitempty"`
+	// OneWay makes the solid tiles block from one side only, one of
+	// [OneWays]: the blocking face, so "up" is a platform one jumps through
+	// from below. "" blocks from every side. It needs a CollisionLayer.
+	OneWay string `json:"oneWay,omitempty"`
 	// DataOnly keeps a tile layer in each room's Map (queries, collision)
 	// but never spawns or draws it. Tile layers only.
 	DataOnly bool `json:"dataOnly,omitempty"`
@@ -128,6 +132,10 @@ type Layer struct {
 	// repeats along an axis it scrolls on.
 	Scroll Vec `json:"scroll,omitzero"`
 }
+
+// OneWays are the values of [Layer.OneWay], "up" first: the face of a tile
+// that blocks (collision.OneWay).
+var OneWays = []string{"up", "down", "left", "right"}
 
 // InMap reports whether the layer is part of each room's map: tile and
 // image layers are, objects layers are not.

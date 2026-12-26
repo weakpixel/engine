@@ -111,7 +111,7 @@ Asset keys in the document (tileset sources, images, shaders, prefabs, component
 
 | Kind | A room places | Layer fields |
 | --- | --- | --- |
-| `tiles` | Painted cells | `tilesets` (required: one or more world tileset ids, in order), `collisionLayer`, `dataOnly`, `chunked`, and the draw options |
+| `tiles` | Painted cells | `tilesets` (required: one or more world tileset ids, in order), `collisionLayer`, `oneWay`, `dataOnly`, `chunked`, and the draw options |
 | `image` | One picture | `image` (the default picture, a sprite key), `repeatX`, `repeatY`, `scroll`, and the draw options |
 | `objects` | Game Objects whose `layer` names it | `ySort` |
 
@@ -194,8 +194,9 @@ A room can have its own effect on any layer while it is the active room: a dark 
 | `off` | `true` shows no effect in this room. No other field may be set beside it |
 
 - **The room wins.** While the room is active it shows its own effect, whatever the calls above set: they change and read the world's value. So night can fall while the hero is in the crypt, and it shows once the hero is outside.
-- **When it changes.** With the [room director](rooms.md) the effects change at the swap of a transition, so the new room never shows with the old look. Across [open and slide borders](rooms.md#open-borders) they change at once for the whole screen when the hero enters the room, also for the part of the old room still in view.
-- **Without the director**, the last room that spawned without `SpawnOptions.KeepEffects` is the active one. `Engine.ApplyRoomEffects(r)` picks another loaded room. When the active room unloads, the last loaded room that was active before takes over, or else the world's effects show.
+- **When it changes.** With the [room director](rooms.md) the effects change at the swap of a transition, so the new room never shows with the old look. Across [open and slide borders](rooms.md#open-borders) they change for the whole screen when the hero enters the room, also for the part of the old room still in view, and ease there: within half a second (`Config.EffectEase`), or as long as the slide takes.
+- **What eases.** `params` and `clear` move to the new values, and turn back from where they are when the hero does. An effect without a shader, such as a darkness with `"blend": "multiply"`, also fades in and out where the other room has none. Another shader or blend mode shows at once, and so does an effect with a shader that the other room does not have. To ease one, such as a fog in one room, give the layer the shader in the world with `params` that make it invisible, and let the room set its own `params`
+- **Without the director**, the last room that spawned without `SpawnOptions.KeepEffects` is the active one. `Engine.ApplyRoomEffects(r)` picks another loaded room, and `Engine.EaseRoomEffects(r, seconds)` does so over time. When the active room unloads, the last loaded room that was active before takes over, or else the world's effects show.
 - **A reload** changes the effects of the active room at once.
 - **Loading.** The shaders of all rooms load with the world, so a room shows its effect from its first frame. A layer draws straight to the screen in a room without an effect on it, at no cost.
 
@@ -370,6 +371,12 @@ A room's `layers` is an object keyed by world layer id. A tile or image layer wi
 { "id": "walls", "kind": "tiles", "tilesets": ["terrain"], "collisionLayer": "wall", "dataOnly": true }
 ```
 
+**One-way tiles.** `oneWay` makes the solid tiles of such a layer block from one side only, for [physics](physics.md#one-way-platforms): `"up"` is a platform the hero jumps through from below and lands on, and `"down"`, `"left"` and `"right"` block from those sides. It counts for the whole layer, so paint platforms on a layer of their own, one tile high. A body with `DropThrough` falls through.
+
+```json
+{ "id": "platforms", "kind": "tiles", "tilesets": ["terrain"], "collisionLayer": "wall", "oneWay": "up" }
+```
+
 ```go
 collision.NameLayers(map[collision.Layers]string{wall: "wall"}) // at startup, before LoadRoom
 ```
@@ -525,6 +532,7 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 | Duplicate room id, missing or unknown `defaultRoom`, unknown room in `LoadRoom` | `rooms[<id>]`, `defaultRoom` |
 | Missing or unknown `kind`, a field of another kind, missing or unknown `tilesets`, `opacity` outside 0 to 1, bad `tint` | `layers[<id>].<field>` |
 | Unknown `collisionLayer` name | `layers[<id>].collisionLayer` |
+| `oneWay` that is no side, or without a `collisionLayer` | `layers[<id>].oneWay` |
 | An entry for an unknown layer or an objects layer, cells for an image layer, an image for a tile layer | `rooms[<room>].layers[<id>]` |
 | A room's own effect for an unknown layer, a bad `clear` or `blend`, `off` with other fields | `rooms[<room>].effects[<id>]` |
 | `tiles` length not `width*height`, bad tile id or flip name, a `set` that is not one of the layer's tilesets | `rooms[<room>].layers[<id>].tiles[<n>]` |

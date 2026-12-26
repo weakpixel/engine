@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/color"
 	"io/fs"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/physics"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/tilemap"
 )
@@ -577,6 +579,31 @@ func TestLoadRoomCollision(t *testing.T) {
 	e.UnloadRoom(l)
 	for range space.TileGrids() {
 		t.Fatal("the room's grid is still in the Space")
+	}
+}
+
+// TestLoadRoomOneWay: the tiles of a layer with oneWay stop a body that falls
+// on them and let it through from below.
+func TestLoadRoomOneWay(t *testing.T) {
+	collision.NameLayers(map[collision.Layers]string{wallLayer: "room-wall"})
+	files := roomFiles(t, strings.Replace(roomWorld(roomObjects), `"id":"walls",`, `"id":"walls","collisionLayer":"room-wall","oneWay":"up",`, 1))
+	files["t.tsj"] = &fstest.MapFile{Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":4,
+		"tiles":[{"id":2,"objectgroup":{"objects":[{"id":1,"x":0,"y":0,"width":8,"height":8}]}}]}`)}
+	e := newRoomEngine(t, files, nil)
+	mustLoadRoom(t, e, "w.world.json", "start")
+	w := e.World()
+	// The platform is 16 wide with its top at y 56 and its bottom at 64.
+	for _, tt := range []struct {
+		name     string
+		from, by float32
+		want     float32
+	}{{"falls on it", 40, 40, 54}, {"jumps through", 80, -40, 40}} {
+		body := ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: -56, Y: tt.from}},
+			collision.Collider{Offset: gfx.Vec2{X: -2, Y: -2}, Size: gfx.Vec2{X: 4, Y: 4}, Mask: wallLayer})
+		physics.MoveAndSlide(w, body, gfx.Vec2{Y: tt.by}, physics.MoveOptions{})
+		if y := ecs.GetComp[gfx.Transform](w, body).Pos.Y; math.Abs(float64(y-tt.want)) > 0.1 {
+			t.Errorf("%s: y %v, want %v", tt.name, y, tt.want)
+		}
 	}
 }
 

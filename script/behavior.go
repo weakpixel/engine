@@ -10,7 +10,6 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/physics"
-	"github.com/weakpixel/engine/room"
 	"github.com/weakpixel/engine/speech"
 )
 
@@ -40,8 +39,10 @@ import (
 // line number of speech.Event. When the room director leaves or enters a
 // room, RoomLeave(self, to) and RoomEnter(self, from) run, with the id of
 // the other room, for the entities of that room (room.Rooms.Of) and for the
-// travelers and what hangs on them. An entity that was unloaded with its
-// room gets Despawn alone.
+// travelers and what hangs on them. RoomLeave runs at the moment the room is
+// left, outside a Run: its entities still live, also when a transition is
+// about to unload them. It only runs for an entity whose script has spawned.
+//
 // Every function is optional. Each call runs with the entity's parameters
 // ([Behavior.Params] over the script's defaults) swapped in.
 //
@@ -91,9 +92,9 @@ type behaviorRunner struct {
 	impact *system.EventReader[physics.Impact]
 	speech *system.EventReader[speech.Event]
 
-	// entered and left count the room changes the behaviors were told of
+	// entries counts the rooms entered that the behaviors were told of
 	// (room.Rooms.LastEntered).
-	entered, left uint64
+	entries uint64
 
 	args [3]goscript.Value
 }
@@ -137,7 +138,7 @@ func (r *behaviorRunner) Init(ctx *game.Context) {
 	r.exit = system.NewEventReader[collision.Exit](ctx.World)
 	r.impact = system.NewEventReader[physics.Impact](ctx.World)
 	r.speech = system.NewEventReader[speech.Event](ctx.World)
-	r.roomChanges() // those before the runner ran are not news
+	r.roomEntered() // those before the runner ran are not news
 }
 
 // Run dispatches the events, then calls Update, then Despawn. With the
@@ -147,6 +148,7 @@ func (r *behaviorRunner) Run(ctx *game.Context) {
 		return
 	}
 	r.rt.pollLibraries()
+	r.rt.followRooms()
 	if r.rt.disabled {
 		r.dropEvents()
 		return
@@ -165,7 +167,7 @@ func (r *behaviorRunner) Run(ctx *game.Context) {
 		}
 		r.args[0] = entityValue(r.rt.entityType, e)
 		r.args[1] = goscript.Float(float64(ctx.Time.Dt))
-		r.call(ctx, inst, inst.script.update, r.args[:2])
+		r.rt.callBehavior(ctx, inst, inst.script.update, r.args[:2])
 	}
 	r.sweep(ctx)
 }
@@ -173,7 +175,9 @@ func (r *behaviorRunner) Run(ctx *game.Context) {
 // events calls the handlers of the tick's room, collision, physics and
 // speech events.
 func (r *behaviorRunner) events(ctx *game.Context) {
-	r.roomEvents(ctx)
+	if ev := r.roomEntered(); ev != nil {
+		r.enterRoom(ctx, ev)
+	}
 	for ev := range r.enter.Read() {
 		r.handlePair(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.enter })
 	}
@@ -206,52 +210,7 @@ func (r *behaviorRunner) dropEvents() {
 	}
 	for range r.speech.Read() {
 	}
-	r.roomChanges()
-}
-
-// roomChanges returns the last room left and entered since the last call. It
-// asks the director instead of reading the events, because those of a
-// transition are gone when it stops holding StageSimulate.
-func (r *behaviorRunner) roomChanges() (left *room.Left, entered *room.Entered) {
-	d := ecs.GetResourceOrNil[room.Rooms](r.rt.world)
-	if d == nil {
-		return nil, nil
-	}
-	if ev, n := d.LastLeft(); n != r.left {
-		left, r.left = &ev, n
-	}
-	if ev, n := d.LastEntered(); n != r.entered {
-		entered, r.entered = &ev, n
-	}
-	return left, entered
-}
-
-// roomEvents calls the handlers of a room change.
-func (r *behaviorRunner) roomEvents(ctx *game.Context) {
-	left, entered := r.roomChanges()
-	if left != nil {
-		r.handleRoom(ctx, left.Room, left.To, func(s *behaviorScript) *goscript.Func { return s.roomLeave })
-	}
-	if entered != nil {
-		r.handleRoom(ctx, entered.Room, entered.From, func(s *behaviorScript) *goscript.Func { return s.roomEnter })
-	}
-}
-
-// handleRoom calls the handler pick selects, with other as its second
-// argument, for every behavior entity of the scene that travels or belongs
-// to the room of.
-func (r *behaviorRunner) handleRoom(ctx *game.Context, of *game.Room, other string, pick func(*behaviorScript) *goscript.Func) {
-	d := ecs.GetResourceOrNil[room.Rooms](r.rt.world)
-	if d == nil {
-		return
-	}
-	cur := r.query.Cursor()
-	for cur.Next() {
-		if e := cur.Entity(); d.Travels(e) || d.Of(e) == of {
-			r.args[1] = goscript.String(other)
-			r.handle(ctx, e, pick, 2)
-		}
-	}
+	r.roomEntered()
 }
 
 // handlePair calls a handler of two entities, Enter(self, other) and the
@@ -281,7 +240,7 @@ func (r *behaviorRunner) handle(ctx *game.Context, self ecs.Entity, pick func(*b
 		return
 	}
 	r.args[0] = entityValue(r.rt.entityType, self)
-	r.call(ctx, inst, f, r.args[:n])
+	r.rt.callBehavior(ctx, inst, f, r.args[:n])
 }
 
 // instanceOf returns the entity's instance, ready to call: made (with
@@ -307,7 +266,7 @@ func (r *behaviorRunner) instanceOf(ctx *game.Context, e ecs.Entity, b *Behavior
 	r.rt.buildParams(inst, b)
 	if spawn && s.spawn != nil {
 		r.args[0] = entityValue(r.rt.entityType, e)
-		r.call(ctx, inst, s.spawn, r.args[:1])
+		r.rt.callBehavior(ctx, inst, s.spawn, r.args[:1])
 	}
 	return inst
 }
@@ -331,17 +290,16 @@ func (r *behaviorRunner) sweep(ctx *game.Context) {
 		}
 		if f := inst.script.despawn; f != nil && inst.script.mod != nil {
 			r.args[0] = entityValue(r.rt.entityType, inst.entity)
-			r.call(ctx, inst, f, r.args[:1])
+			r.rt.callBehavior(ctx, inst, f, r.args[:1])
 		}
 	}
 	clear(r.instances[len(keep):])
 	r.instances = keep
 }
 
-// call calls f with the entity's parameters swapped in, as an outermost
+// callBehavior calls f with the entity's parameters swapped in, as an outermost
 // script call, and reports an error with the entity.
-func (r *behaviorRunner) call(ctx *game.Context, inst *instance, f *goscript.Func, args []goscript.Value) {
-	rt := r.rt
+func (rt *Runtime) callBehavior(ctx *game.Context, inst *instance, f *goscript.Func, args []goscript.Value) {
 	mod := inst.script.mod
 	outer := rt.begin(ctx)
 	mod.SwapParams(inst.params)

@@ -373,9 +373,9 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 	if rm.opts.KeepEffects {
 		// The room may have installed another world: the active room's values
 		// belong to its own.
-		e.showRoomEffects(false)
+		e.showRoomEffects(false, 0)
 	} else {
-		e.useRoomEffects(rm)
+		e.useRoomEffects(rm, 0)
 	}
 	return nil
 }

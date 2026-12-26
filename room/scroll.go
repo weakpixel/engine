@@ -1,6 +1,7 @@
 package room
 
 import (
+	"cmp"
 	"math"
 
 	"github.com/weakpixel/ecs"
@@ -18,6 +19,10 @@ import (
 // follow a change (a higher or lower room next door), when the rig has no
 // Blend of its own.
 const reachTime = 0.2
+
+// DefaultEffectEase is how long, in seconds, the layer effects take to
+// change at an open border, for a zero Config.EffectEase.
+const DefaultEffectEase = 0.5
 
 // scrolls reports whether the current room has open borders to another one.
 func (r *Rooms) scrolls() bool {
@@ -45,8 +50,9 @@ func (r *Rooms) scrollRooms() {
 		if to := lay.crossed(here, p); to != here {
 			id := lay.places[to].id
 			if next := r.neighbor(r.world, id); next != nil && next.Spawned() {
-				r.cross(next)
-				if lay.slides(here, to) && r.run == nil {
+				slides := lay.slides(here, to)
+				r.cross(next, slides)
+				if slides && r.run == nil {
 					r.releaseLate()
 					r.startSlide()
 					return
@@ -111,8 +117,9 @@ func (r *Rooms) leader() (gfx.Vec2, bool) {
 	return pos, found
 }
 
-// cross makes the loaded neighbor next the current room.
-func (r *Rooms) cross(next *game.Room) {
+// cross makes the loaded neighbor next the current room; slides says that
+// the border to it does.
+func (r *Rooms) cross(next *game.Room, slides bool) {
 	from := r.room
 	r.leave(Left{From: from, To: next.ID(), Room: r.current, Scrolled: true})
 	r.room, r.current = next.ID(), next
@@ -121,7 +128,11 @@ func (r *Rooms) cross(next *game.Room) {
 	} else {
 		r.e.CameraRig().Bounds = next.Bounds()
 	}
-	r.e.ApplyRoomEffects(next)
+	ease := cmp.Or(r.cfg.EffectEase, DefaultEffectEase)
+	if slides {
+		ease = r.slideTime()
+	}
+	r.e.EaseRoomEffects(next, ease)
 	r.syncBackdrops()
 	r.enter(Entered{From: from, To: r.room, World: r.world, Room: next, Scrolled: true})
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/room"
 	"github.com/weakpixel/engine/script/bind"
 )
 
@@ -100,6 +101,11 @@ type Runtime struct {
 	// script name: the constant keys scripts pass there are loaded with
 	// the script (see scriptDeps).
 	keyArgs map[string][]bind.Key
+
+	// director is the room director whose BeforeLeave runs roomLeave, and
+	// behaviorQuery the entities that asks (behavior-rooms.go).
+	director      *room.Rooms
+	behaviorQuery ecs.Query
 
 	// disabled stops the behavior runners (SetEnabled).
 	disabled bool
