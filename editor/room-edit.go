@@ -11,7 +11,6 @@ import (
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // This file is the room tool of a world's overview: what the left button
@@ -124,9 +123,10 @@ func (s *Session) pressRoomCreate(p gfx.Vec2) bool {
 // cell of where the drag began.
 func (s *Session) newRoomRect() gfx.Rect {
 	ms := &s.mouse
-	both := gfx.Vec2{X: 1, Y: 1}
-	from, to := s.roomSnap(ms.boxFrom, both), s.roomSnap(ms.boxTo, both)
-	return s.world.clipRoom(normRect(from, to), gfx.Rect{Min: from, Max: from}, "")
+	from, to := s.roomSnap(ms.boxFrom, bothAxes), s.roomSnap(ms.boxTo, bothAxes)
+	r := normRect(from, to)
+	tile, _ := s.world.tileGrid()
+	return inwardTiles(s.world.clipRoom(r, gfx.Rect{Min: from, Max: from}, ""), r, gfx.Vec2{}, tile.CellSize)
 }
 
 // finishRoomCreate ends a create drag at the button's release. A rectangle
@@ -282,73 +282,84 @@ func (s *Session) pressRoomResize(cur, world gfx.Vec2) bool {
 // resizedRect is the rectangle of the dragged room when the cursor is at
 // world position p: each grabbed edge follows the cursor by its movement
 // since the press, rounded by [Session.roomSnap]. The room keeps at least
-// one grid cell (one pixel while Alt is held) on each axis, and an edge
-// stops at the opposite one and at the borders of other rooms.
+// one cell of [Session.roomGrid] on each axis, and an edge stops at the
+// opposite one and at the borders of other rooms.
+//
+// In a world with a tile layer a grabbed edge also moves by whole tiles. A
+// left or top edge moves the room's corner, and the room's cells move back by
+// whole tiles only (worldedit.ResizeRoom); a right or bottom edge ends the
+// room on a whole tile. On the tile grid the rounding already does that, so it
+// matters for a room that is off the grid in the file, which stays off it by
+// the same distance until it is moved.
 func (s *Session) resizedRect(p gfx.Vec2) gfx.Rect {
 	ms := &s.mouse
 	d := p.Sub(ms.grab)
-	r := gfx.Rect{Min: ms.roomStart, Max: ms.roomStart.Add(ms.roomSize)}
-	cell := s.ActiveGrid().CellSize
-	if s.alt {
-		cell = pixelGrid.CellSize
+	start := gfx.Rect{Min: ms.roomStart, Max: ms.roomStart.Add(ms.roomSize)}
+	r := start
+	cell := s.roomGrid().CellSize
+	tile, _ := s.world.tileGrid()
+	to := s.roomSnap(start.Min.Add(d), bothAxes)
+	end := s.roomSnap(start.Max.Add(d), bothAxes)
+	// An edge the cursor did not move on keeps its value, off the grid or not.
+	if ms.roomEdges&edgeLeft != 0 && d.X != 0 {
+		r.Min.X = wholeTiles(to.X, start.Min.X, tile.CellSize.X, start.Max.X-cell.X)
 	}
-	// follow returns edge e (an x, or a y) moved by delta and rounded; an
-	// edge the cursor did not move on keeps its value, off the grid or not.
-	follow := func(e, delta float32, x bool) float32 {
-		switch {
-		case delta == 0:
-			return e
-		case x:
-			return s.roomSnap(gfx.Vec2{X: e + delta}, gfx.Vec2{X: 1}).X
-		}
-		return s.roomSnap(gfx.Vec2{Y: e + delta}, gfx.Vec2{Y: 1}).Y
+	if ms.roomEdges&edgeTop != 0 && d.Y != 0 {
+		r.Min.Y = wholeTiles(to.Y, start.Min.Y, tile.CellSize.Y, start.Max.Y-cell.Y)
 	}
-	// A left or top edge moves the room's corner, and the room's cells move
-	// back by whole tiles only (worldedit.ResizeRoom): it moves in steps that
-	// are whole tiles as well as grid cells.
-	step := s.world.cornerStep(cell)
-	corner := func(e, start, delta float32, x bool, step float32) float32 {
-		e = follow(e, delta, x)
-		if step <= 0 {
-			return e
-		}
-		return start + float32(math.Round(float64((e-start)/step)))*step
+	if ms.roomEdges&edgeRight != 0 && d.X != 0 {
+		r.Max.X = max(wholeTiles(end.X, start.Min.X, tile.CellSize.X, end.X), start.Min.X+cell.X)
 	}
-	if ms.roomEdges&edgeLeft != 0 {
-		r.Min.X = min(corner(r.Min.X, ms.roomStart.X, d.X, true, step.X), r.Max.X-max(cell.X, step.X))
+	if ms.roomEdges&edgeBottom != 0 && d.Y != 0 {
+		r.Max.Y = max(wholeTiles(end.Y, start.Min.Y, tile.CellSize.Y, end.Y), start.Min.Y+cell.Y)
 	}
-	if ms.roomEdges&edgeRight != 0 {
-		r.Max.X = max(follow(r.Max.X, d.X, true), r.Min.X+cell.X)
+	return s.clipResize(r, tile.CellSize)
+}
+
+// wholeTiles returns the value at most limit that is closest to e and whole
+// tiles away from from; without a tile (0), e itself, at most limit.
+func wholeTiles(e, from, tile, limit float32) float32 {
+	if tile <= 0 {
+		return min(e, limit)
 	}
-	if ms.roomEdges&edgeTop != 0 {
-		r.Min.Y = min(corner(r.Min.Y, ms.roomStart.Y, d.Y, false, step.Y), r.Max.Y-max(cell.Y, step.Y))
-	}
-	if ms.roomEdges&edgeBottom != 0 {
-		r.Max.Y = max(follow(r.Max.Y, d.Y, false), r.Min.Y+cell.Y)
-	}
-	return s.clipResize(r, step)
+	n := math.Round(float64((e - from) / tile))
+	return from + float32(min(n, math.Floor(float64((limit-from)/tile))))*tile
 }
 
 // clipResize ends the resized rectangle r of the dragged room at the borders
 // of other rooms. Only what the drag added is cut, so a room that already
-// overlapped another one can still be resized. A cut left or top edge moves
-// back to a whole step of the corner (see [worldView.cornerStep]).
-func (s *Session) clipResize(r gfx.Rect, step gfx.Vec2) gfx.Rect {
+// overlapped another one can still be resized. A cut edge moves back to a
+// whole tile of the room (tile, 0 for a world without tiles).
+func (s *Session) clipResize(r gfx.Rect, tile gfx.Vec2) gfx.Rect {
 	ms := &s.mouse
 	end := ms.roomStart.Add(ms.roomSize)
 	keep := gfx.Rect{
 		Min: gfx.Vec2{X: max(r.Min.X, ms.roomStart.X), Y: max(r.Min.Y, ms.roomStart.Y)},
 		Max: gfx.Vec2{X: min(r.Max.X, end.X), Y: min(r.Max.Y, end.Y)},
 	}
-	cut := s.world.clipRoom(r, keep, ms.room)
-	inward := func(e, start, step float32) float32 {
-		return start + float32(math.Ceil(float64((e-start)/step)))*step
+	return inwardTiles(s.world.clipRoom(r, keep, ms.room), r, ms.roomStart, tile)
+}
+
+// inwardTiles moves every edge of cut that is not r's inward to a whole tile
+// counted from from. Without tiles (0) it returns cut.
+func inwardTiles(cut, r gfx.Rect, from, tile gfx.Vec2) gfx.Rect {
+	if tile.X <= 0 || tile.Y <= 0 {
+		return cut
 	}
-	if cut.Min.X != r.Min.X && step.X > 0 {
-		cut.Min.X = inward(cut.Min.X, ms.roomStart.X, step.X)
+	step := func(e, from, tile float32, round func(float64) float64) float32 {
+		return from + float32(round(float64((e-from)/tile)))*tile
 	}
-	if cut.Min.Y != r.Min.Y && step.Y > 0 {
-		cut.Min.Y = inward(cut.Min.Y, ms.roomStart.Y, step.Y)
+	if cut.Min.X != r.Min.X {
+		cut.Min.X = step(cut.Min.X, from.X, tile.X, math.Ceil)
+	}
+	if cut.Min.Y != r.Min.Y {
+		cut.Min.Y = step(cut.Min.Y, from.Y, tile.Y, math.Ceil)
+	}
+	if cut.Max.X != r.Max.X {
+		cut.Max.X = step(cut.Max.X, from.X, tile.X, math.Floor)
+	}
+	if cut.Max.Y != r.Max.Y {
+		cut.Max.Y = step(cut.Max.Y, from.Y, tile.Y, math.Floor)
 	}
 	return cut
 }
@@ -481,15 +492,9 @@ func (s *Session) applyRoomCursor() {
 	ebiten.SetCursorShape(want)
 }
 
-// cornerStep is the step a room's corner moves in on each axis when its
-// left or top edge is dragged with the grid cell cell: the least common
-// multiple of cell and the tile size, so that the room's cells shift by whole
-// tiles. A world without tile layers has no step (0); a cell that is not a
-// whole number of pixels steps by the tile size.
-func (w *worldView) cornerStep(cell gfx.Vec2) gfx.Vec2 {
-	if w.file == nil || !slices.ContainsFunc(w.file.Layers, func(l worldfile.Layer) bool { return l.Kind == worldfile.KindTiles }) {
-		return gfx.Vec2{}
-	}
+// commonCell is the smallest cell that is whole cells of tile and, on each
+// axis where cell is a whole number of pixels, of cell too.
+func commonCell(cell, tile gfx.Vec2) gfx.Vec2 {
 	axis := func(c, tile float32) float32 {
 		ci, ti := int(c), int(tile)
 		if float32(ci) != c || ci <= 0 || ti <= 0 {
@@ -497,7 +502,7 @@ func (w *worldView) cornerStep(cell gfx.Vec2) gfx.Vec2 {
 		}
 		return float32(ci / gcd(ci, ti) * ti)
 	}
-	return gfx.Vec2{X: axis(cell.X, w.tileSize.X), Y: axis(cell.Y, w.tileSize.Y)}
+	return gfx.Vec2{X: axis(cell.X, tile.X), Y: axis(cell.Y, tile.Y)}
 }
 
 func gcd(a, b int) int {

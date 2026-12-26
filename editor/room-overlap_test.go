@@ -33,7 +33,7 @@ func TestRoomCreateStopsAtRooms(t *testing.T) {
 }
 
 // TestRoomResizeStopsAtRooms: a dragged edge ends at the border of another
-// room, a left edge at the last whole step before it.
+// room, or at the last whole tile before it.
 func TestRoomResizeStopsAtRooms(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
@@ -44,7 +44,7 @@ func TestRoomResizeStopsAtRooms(t *testing.T) {
 		{"right edge", Room{Position: gfx.Vec2{X: 16, Y: 40}, Size: gfx.Vec2{X: 40, Y: 40}},
 			gfx.Vec2{Y: 48}, gfx.Vec2{X: 40, Y: 48}, gfx.Vec2{X: -64, Y: 32}, gfx.Vec2{X: 80, Y: 32}},
 		{"right edge, off the grid", Room{Position: gfx.Vec2{X: 13, Y: 40}, Size: gfx.Vec2{X: 40, Y: 40}},
-			gfx.Vec2{Y: 48}, gfx.Vec2{X: 40, Y: 48}, gfx.Vec2{X: -64, Y: 32}, gfx.Vec2{X: 77, Y: 32}},
+			gfx.Vec2{Y: 48}, gfx.Vec2{X: 40, Y: 48}, gfx.Vec2{X: -64, Y: 32}, gfx.Vec2{X: 72, Y: 32}},
 		{"left edge, off the grid", Room{Position: gfx.Vec2{X: -123, Y: 40}, Size: gfx.Vec2{X: 40, Y: 40}},
 			gfx.Vec2{X: -64, Y: 48}, gfx.Vec2{X: -104, Y: 48}, gfx.Vec2{X: -80, Y: 32}, gfx.Vec2{X: 80, Y: 32}},
 		{"an overlap that was there stays", Room{Position: gfx.Vec2{X: -56, Y: 40}, Size: gfx.Vec2{X: 8, Y: 8}},

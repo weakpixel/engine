@@ -544,14 +544,14 @@ func TestObjectBandStopsTilePainting(t *testing.T) {
 }
 
 // TestRoomSnapAlt: Alt rounds a room drag to whole pixels instead of the
-// grid, and Ctrl does not change what rooms snap to.
+// grid, to whole tiles in a world with a tile layer (here the same as the grid), and Ctrl does not change what rooms snap to.
 func TestRoomSnapAlt(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		key  input.Key
 		want RoomMove
 	}{
-		{"alt", input.KeyAltLeft, RoomMove{Room: "start", X: -74, Y: 22}},
+		{"alt", input.KeyAltLeft, RoomMove{Room: "start", X: -72, Y: 24}},
 		{"ctrl", input.KeyControlLeft, RoomMove{Room: "start", X: -72, Y: 24}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -864,7 +864,7 @@ func TestRoomResizeLeftTop(t *testing.T) {
 }
 
 // TestRoomResizeMinimum: a room keeps one cell, an edge stops at the
-// opposite one, and Alt makes the minimum one pixel.
+// opposite one, and Alt makes the minimum one tile in a world with tiles.
 func TestRoomResizeMinimum(t *testing.T) {
 	f := sizeFixture(t)
 	f.dragWorld(gfx.Vec2{X: 0, Y: 48}, gfx.Vec2{X: -100, Y: 48})
@@ -879,7 +879,7 @@ func TestRoomResizeMinimum(t *testing.T) {
 	h := sizeFixture(t)
 	h.src.Frame.Keys.Set(input.KeyAltLeft)
 	h.dragWorld(gfx.Vec2{X: 0, Y: 48}, gfx.Vec2{X: -100, Y: 48})
-	if got := resizes(h); len(got) != 1 || got[0].Size != (gfx.Vec2{X: 1, Y: 32}) {
+	if got := resizes(h); len(got) != 1 || got[0].Size != (gfx.Vec2{X: 8, Y: 32}) {
 		t.Errorf("with Alt: %+v", got)
 	}
 }
@@ -1073,14 +1073,14 @@ func TestRoomResizeShiftInstance(t *testing.T) {
 func TestRoomResizeShiftLayers(t *testing.T) {
 	block := `{"worldGrid":{"cellSize":{"x":12,"y":12},"origin":{"x":0,"y":0}}}`
 	f := shiftFixture(t, func(s string) string { return withEditor(s, block) })
-	// The left edge at -64 goes to -85: the grid's -84 is not a whole tile
-	// away, so the edge moves by the step of 24 (grid 12, tiles of 8) to
-	// -88: three tiles.
+	// The left edge at -64 goes to -85: the grid's -84 is not a whole tile,
+	// so the edge moves on the common grid of 24 (grid 12, tiles of 8) to
+	// -96: four tiles.
 	ev := resizeLeft(t, f, -85)
-	if ev.Position.X != -88 {
-		t.Errorf("position %v, want x -88", ev.Position)
+	if ev.Position.X != -96 {
+		t.Errorf("position %v, want x -96", ev.Position)
 	}
-	want := []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 3}}}
+	want := []worldedit.LayerShift{{Layer: "ground", CellOrigin: worldfile.Point{X: 4}}}
 	if !reflect.DeepEqual(ev.Layers, want) {
 		t.Errorf("layers %+v\nwant   %+v", ev.Layers, want)
 	}

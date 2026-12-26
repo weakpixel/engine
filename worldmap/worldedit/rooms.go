@@ -3,6 +3,7 @@ package worldedit
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/weakpixel/engine/jsonedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
@@ -35,6 +36,8 @@ type ObjectEdit struct {
 }
 
 // MoveRoom sets the room's position (its top-left corner, in world pixels).
+// In a world with a tile layer it must be whole tiles, or differ from the old
+// position by whole tiles.
 func MoveRoom(doc []byte, room string, pos worldfile.Vec) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -44,12 +47,31 @@ func MoveRoom(doc []byte, room string, pos worldfile.Vec) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := w.checkTiles(room, "position", pos, w.f.Rooms[i].Position); err != nil {
+		return nil, err
+	}
 	return done(set(doc, pos, "rooms", i, "position"))
+}
+
+// checkTiles refuses the value v ("position" or "size") of a room that is not
+// whole tiles, in a world with a tile layer. An axis that differs from old by
+// whole tiles is fine too: a room that is off the grid already (a file written
+// by hand) can still be resized without moving what it holds between cells.
+func (w *world) checkTiles(room, what string, v, old worldfile.Vec) error {
+	if !w.f.HasTiles() {
+		return nil
+	}
+	ok := func(v, old, tile float64) bool { return math.Mod(v, tile) == 0 || math.Mod(v-old, tile) == 0 }
+	t := w.f.TileSize
+	if ok(v.X, old.X, float64(t.X)) && ok(v.Y, old.Y, float64(t.Y)) {
+		return nil
+	}
+	return fmt.Errorf("worldedit: the %s of room %q must be whole tiles of %dx%d, got %s", what, room, t.X, t.Y, v)
 }
 
 // CreateRoom appends the room id at pos with the given size, no content in
 // any layer and no objects. The id must be new and not empty, and the size
-// positive.
+// positive. In a world with a tile layer both must be whole tiles.
 func CreateRoom(doc []byte, id string, pos, size worldfile.Vec) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -63,6 +85,12 @@ func CreateRoom(doc []byte, id string, pos, size worldfile.Vec) ([]byte, error) 
 	}
 	if _, err := w.room(id); err == nil {
 		return nil, fmt.Errorf("worldedit: the world already has a room %q", id)
+	}
+	if err := w.checkTiles(id, "position", pos, worldfile.Vec{}); err != nil {
+		return nil, err
+	}
+	if err := w.checkTiles(id, "size", size, worldfile.Vec{}); err != nil {
+		return nil, err
 	}
 	record, err := marshal(struct {
 		ID       string        `json:"id"`
@@ -81,7 +109,8 @@ func CreateRoom(doc []byte, id string, pos, size worldfile.Vec) ([]byte, error) 
 // change. A resize of the left or top edge moves the room's corner; layers
 // and edits then carry the shifts that keep the content where it is in the
 // world (they are empty for the right and bottom edges). Cells shift by
-// whole tiles only, so a host moves such an edge by whole tiles. A shift of
+// whole tiles only, so in a world with a tile layer the position and the size
+// must be whole tiles, or differ from the old ones by whole tiles. A shift of
 // a layer the room has no cells in is skipped.
 func ResizeRoom(doc []byte, room string, pos, size worldfile.Vec, layers []LayerShift, edits []ObjectEdit) ([]byte, error) {
 	w, err := open(doc)
@@ -94,6 +123,12 @@ func ResizeRoom(doc []byte, room string, pos, size worldfile.Vec, layers []Layer
 	}
 	if size.X <= 0 || size.Y <= 0 {
 		return nil, fmt.Errorf("worldedit: the size of room %q must be positive, got %gx%g", room, size.X, size.Y)
+	}
+	if err := w.checkTiles(room, "position", pos, w.f.Rooms[ri].Position); err != nil {
+		return nil, err
+	}
+	if err := w.checkTiles(room, "size", size, w.f.Rooms[ri].Size); err != nil {
+		return nil, err
 	}
 	next, err := set(doc, pos, "rooms", ri, "position")
 	if err == nil {

@@ -67,6 +67,7 @@ import (
 	"github.com/weakpixel/engine/project"
 	"github.com/weakpixel/engine/tools/internal/cli"
 	"github.com/weakpixel/engine/tools/internal/layercheck"
+	"github.com/weakpixel/engine/tools/internal/tilecheck"
 )
 
 // DefaultPackOut is the output folder of pack without an option. build/ is
@@ -170,7 +171,11 @@ func Check(opts CheckOptions, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	findings = append(findings, layers...)
+	tiles, err := tilecheck.Findings(os.DirFS(root))
+	if err != nil {
+		return err
+	}
+	findings = append(append(findings, layers...), tiles...)
 	if opts.JSON {
 		return reportJSON(stdout, findings)
 	}

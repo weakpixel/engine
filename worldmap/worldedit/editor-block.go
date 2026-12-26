@@ -2,13 +2,15 @@ package worldedit
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // SetWorldGrid sets editor.worldGrid, the grid rooms are laid out on in the
-// overview; nil removes it. A grid must be [worldfile.Grid.Valid]. A block
-// left empty is removed, and a missing one is added.
+// overview; nil removes it. A grid must be [worldfile.Grid.Valid], and in a
+// world with a tile layer its cell size and origin whole tiles, since rooms
+// sit on tiles. A block left empty is removed, and a missing one is added.
 func SetWorldGrid(doc []byte, g *worldfile.Grid) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -20,7 +22,22 @@ func SetWorldGrid(doc []byte, g *worldfile.Grid) ([]byte, error) {
 	if !g.Valid() {
 		return nil, fmt.Errorf("worldedit: the world grid's cell size must be positive, got %gx%g", g.CellSize.X, g.CellSize.Y)
 	}
+	if w.f.HasTiles() {
+		t := w.f.TileSize
+		if !w.f.WholeTiles(g.CellSize) {
+			return nil, fmt.Errorf("worldedit: the world grid's cell size must be whole tiles of %dx%d, got %gx%g: %gx%g fits",
+				t.X, t.Y, g.CellSize.X, g.CellSize.Y, nearestTiles(g.CellSize.X, t.X), nearestTiles(g.CellSize.Y, t.Y))
+		}
+		if !w.f.WholeTiles(g.Origin) {
+			return nil, fmt.Errorf("worldedit: the world grid's origin must be whole tiles of %dx%d, got %s", t.X, t.Y, g.Origin)
+		}
+	}
 	return done(set(doc, g, "editor", "worldGrid"))
+}
+
+// nearestTiles is the multiple of tile closest to v, at least one tile.
+func nearestTiles(v float64, tile int) float64 {
+	return max(math.Round(v/float64(tile)), 1) * float64(tile)
 }
 
 // SetLayerGrid sets editor.layerGrids[layer], the snap grid of a room view

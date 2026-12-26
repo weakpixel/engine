@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"maps"
+	"math"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -372,6 +373,18 @@ func TestWorldCreate(t *testing.T) {
 	pos := c[0]["object"].(map[string]any)["components"].(map[string]any)["Transform"].(map[string]any)["Pos"].(map[string]any)
 	if pos["X"] != float64(4) || pos["Y"] != float64(8) {
 		t.Errorf("created at %v, want room-local (4, 8)", pos)
+	}
+
+	// In the snap mode grid, new objects start on a grid corner.
+	f.recv(`{"type":"settings","snap":"grid"}`)
+	f.recv(`{"type":"camera","x":-58,"y":47,"zoom":1}`)
+	f.recv(`{"type":"create"}`)
+	if c = f.host.take("create"); len(c) != 1 {
+		t.Fatalf("create %v", c)
+	}
+	pos = c[0]["object"].(map[string]any)["components"].(map[string]any)["Transform"].(map[string]any)["Pos"].(map[string]any)
+	if x, y := pos["X"].(float64), pos["Y"].(float64); math.Mod(x, 8) != 0 || math.Mod(y, 8) != 0 {
+		t.Errorf("created at %v, want a corner of the 8 pixel grid", pos)
 	}
 }
 

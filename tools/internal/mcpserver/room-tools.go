@@ -219,7 +219,7 @@ func (t *tools) roomTools() []*mcp.Tool {
 			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema}), "path", "room"),
 			destructive, t.deleteRoom),
 		tool("duplicate_room", "Duplicate a world room",
-			"Appends a copy of a room as newId at (x, y), its top-left corner in world pixels; its content, objects and their ids are copied as they are. Writes the world's file.",
+			"Appends a copy of a room as newId at (x, y), its top-left corner in world pixels (whole tiles in a world with a tile layer); its content, objects and their ids are copied as they are. Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{
 				"room": roomSchema, "newId": mcp.String("the copy's id"),
 				"x": mcp.Number("the copy's left edge in world pixels"), "y": mcp.Number("the copy's top edge in world pixels"),

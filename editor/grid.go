@@ -63,14 +63,29 @@ func (s *Session) Grid() Grid {
 
 // ActiveGrid returns the grid the viewport snaps to and draws now: in a
 // world's overview the document's editor.worldGrid, in a room view the
-// editor.layerGrids entry of the current band ([Session.Band]) placed at
-// the room's position, else the world's tile size from the room's corner;
+// editor.layerGrids entry of the dragged object's band, else of the current
+// one ([Session.Band]), placed at the room's position, else the world's tile size from the room's corner;
 // elsewhere [Session.Grid].
 func (s *Session) ActiveGrid() Grid {
 	if s.world != nil {
 		return s.world.grid(s.world.band(s.Band(), s))
 	}
 	return s.Grid()
+}
+
+// SnapNew returns where a new object asked for at the world position p goes:
+// in the mode [SnapGrid] the closest corner of the grid of the layer it goes
+// on ([Session.DefaultBand]), or of [Session.Grid] outside a world; p itself
+// in the other modes.
+func (s *Session) SnapNew(p gfx.Vec2) gfx.Vec2 {
+	if s.snap != SnapGrid {
+		return p
+	}
+	g := s.Grid()
+	if s.world != nil {
+		g = s.world.grid(s.DefaultBand())
+	}
+	return g.Snap(p, bothAxes)
 }
 
 // SetGridShown shows or hides the grid's lines. It does not change what
