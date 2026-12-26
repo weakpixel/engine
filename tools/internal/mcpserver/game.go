@@ -120,24 +120,21 @@ func trimLines(s string, n int) string {
 	return strings.Join(lines[:n], "\n") + fmt.Sprintf("\n... %d more lines", len(lines)-n)
 }
 
-// build compiles the project's editor package into build/wpix-mcp/ of
-// the project (plan D4: never next to the source) and returns the binary.
-func (m *gameManager) build(ctx context.Context) (string, time.Duration, error) {
+// build compiles the editor package dir into build/wpix-mcp/ of the
+// project (plan D4: never next to the source) and returns the binary.
+func (m *gameManager) build(ctx context.Context, dir string) (string, time.Duration, error) {
 	p := m.t.p
-	if p.Game == "" {
-		return "", 0, errors.New("the project has no editor package: set editor.game in .weakpixel.json (doc/guide/project-file.md) or start the server with --game")
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return "", 0, fmt.Errorf("the editor package %s is not a folder", dir)
 	}
-	if fi, err := os.Stat(p.Game); err != nil || !fi.IsDir() {
-		return "", 0, fmt.Errorf("the editor package %s is not a folder", p.Game)
-	}
-	name := filepath.Base(p.Game)
+	name := filepath.Base(dir)
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
 	bin := filepath.Join(p.Root, "build", "wpix-mcp", name)
 	began := time.Now()
 	cmd := exec.CommandContext(ctx, "go", "build", "-tags", strings.Join(p.Tags, ","), "-o", bin, ".")
-	cmd.Dir = p.Game
+	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if ctx.Err() != nil {
@@ -169,6 +166,9 @@ func (m *gameManager) buildIgnored() string {
 type startOptions struct {
 	Path     string
 	Headless bool
+	// Dir is the editor package the game was built from: its working
+	// directory. start and rebuild set it.
+	Dir string
 }
 
 // start builds the game and runs it on the document at opts.Path.
@@ -178,10 +178,15 @@ func (m *gameManager) start(ctx context.Context, opts startOptions) (*gameSessio
 	if m.current() != nil {
 		return nil, errors.New("a game is already running: game_stop it first, or game_rebuild to restart it with new code")
 	}
-	bin, took, err := m.build(ctx)
+	dir, err := m.t.docGameDir(opts.Path)
 	if err != nil {
 		return nil, err
 	}
+	bin, took, err := m.build(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	opts.Dir = dir
 	return m.launch(ctx, bin, took, opts)
 }
 
@@ -236,7 +241,7 @@ func (m *gameManager) launch(ctx context.Context, bin string, buildDur time.Dura
 	m.logs.add("server", "starting "+bin)
 	stdout, stderr := &lineWriter{ring: m.logs, stream: "stdout"}, &lineWriter{ring: m.logs, stream: "stderr"}
 	cmd := exec.Command(bin)
-	cmd.Dir = m.t.p.Game
+	cmd.Dir = opts.Dir
 	headless := ""
 	if opts.Headless {
 		headless = "1"
@@ -411,12 +416,16 @@ func (m *gameManager) rebuild(ctx context.Context) (*gameSession, error) {
 	if old == nil {
 		return nil, errors.New("no game is running: game_start starts one (it builds it)")
 	}
-	bin, took, err := m.build(ctx)
+	st := old.cl.state()
+	dir, err := m.t.docGameDir(st.Path)
 	if err != nil {
 		return nil, err
 	}
-	st := old.cl.state()
-	opts := startOptions{Path: st.Path, Headless: old.headless}
+	bin, took, err := m.build(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	opts := startOptions{Path: st.Path, Headless: old.headless, Dir: dir}
 	m.stopSession(old)
 	s, err := m.launch(ctx, bin, took, opts)
 	if err != nil {

@@ -67,7 +67,8 @@ type (
 		Type  string `json:"type"`
 		State State  `json:"state"`
 	}
-	// resultMsg answers one invoke. Status is "succeeded" or "failed".
+	// resultMsg answers one invoke, or a set that carries a request ID.
+	// Status is "succeeded" or "failed".
 	resultMsg struct {
 		Type   string          `json:"type"`
 		ID     string          `json:"id"`
@@ -111,10 +112,13 @@ type (
 // ID is the control of a set and the request of an invoke. Fields the shell
 // does not know are ignored.
 type inbound struct {
-	Type      string          `json:"type"`
-	Text      string          `json:"text"`
-	ID        string          `json:"id"`
-	Value     json.RawMessage `json:"value"`
+	Type  string          `json:"type"`
+	Text  string          `json:"text"`
+	ID    string          `json:"id"`
+	Value json.RawMessage `json:"value"`
+	// Request is the optional request ID of a set: the shell then also
+	// answers it with a result of that ID.
+	Request   string          `json:"request"`
 	Command   string          `json:"command"`
 	Arguments json.RawMessage `json:"arguments"`
 	Paths     []string        `json:"paths"`

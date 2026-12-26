@@ -1,5 +1,5 @@
 // Package bridge connects an editor.Session to a host over JSON messages:
-// the VSCode extension (through the webview, see transport_js.go) or, in
+// an editor host such as Weakpixel Studio (through its web view, see transport_js.go) or, in
 // tests, a fake. The protocol is transport-agnostic; doc/design/editor.md
 // lists every message.
 //

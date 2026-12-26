@@ -67,6 +67,8 @@ func TestToolTools(t *testing.T) {
 	mustContain(t, mustFail(t, s, "tool_set", `{"id":"speed","value":99}`), "outside 0 to 10")
 	mustContain(t, mustFail(t, s, "tool_set", `{"id":"nope","value":1}`), "unknown control")
 	mustFail(t, s, "tool_set", `{"id":"speed"}`)
+	// An error the tool reports for something else during a set is no rejection.
+	mustCall(t, s, "tool_set", `{"id":"noise","value":1}`)
 	if set := mustCall(t, s, "tool_set", `{"id":"speed","value":4}`); set["value"] != float64(4) {
 		t.Errorf("a refused set left the tool unusable: %v", set)
 	}

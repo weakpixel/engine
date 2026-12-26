@@ -146,5 +146,5 @@ Each component access is one `GetCompOrNil`; the per-archetype column cache of t
 
 ## Not built yet
 
-- The bag in the editor's inspector; parameter fields in the VSCode extension (Weakpixel Studio has them).
+- The bag in the editor's inspector.
 - Scene scripts, the per-archetype column cache.

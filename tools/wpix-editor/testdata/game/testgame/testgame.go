@@ -1,7 +1,7 @@
 // Package testgame is the editor test game: a small game over the
 // artificial asset library of testdata/assets, with one world whose rooms
 // place Game Objects of the engine's own components and a prefab. Its main package
-// (the parent folder) is what an editor host such as the VSCode extension
+// (the parent folder) is what an editor host such as Weakpixel Studio
 // builds with -tags editor in its browser tests; nothing in it comes from a
 // demo game.
 package testgame

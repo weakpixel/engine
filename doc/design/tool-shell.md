@@ -51,7 +51,7 @@ It is built from the user's module, like the level editor's game, and runs nativ
 - **Three document backends.**
   A `DocumentTool` edits a text file through `Shell.Edit(text)` with the bytes of its format's encoder; the shell never diffs.
   `FileDocument` (native) keeps its own undo stack, saves with Ctrl/Cmd+S, marks the title dirty, reloads a file changed on disk when it has no unsaved edits and reports the conflict in the status line when it has.
-  `HostDocument` (VSCode) sends `edit` and gets `document` back, ignoring the echo of its last edit, as `Session` does; VSCode owns undo and save.
+  `HostDocument` (a host) sends `edit` and gets `document` back, ignoring the echo of its last edit, as `Session` does; the host owns undo and save.
   `MemoryDocument` is an untitled document with the undo stack of `FileDocument` (shared code), no file and no host; it is dirty from the start and `Shell.Create` turns it into a `FileDocument`.
 - **A native host drives the same shell.**
   With `WPIX_BRIDGE` the native `wpix-editor` (`tools/wpix-editor/internal/native`) dials the host with `hostlink.Dial` and gives the connection to the shell as `Config.Transport`, with an `Inbox` the connection pushes into: the same wiring as the page build, so a tool cannot tell the two apart.

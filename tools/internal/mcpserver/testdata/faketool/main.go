@@ -79,6 +79,7 @@ func main() {
 			Value     json.RawMessage `json:"value"`
 			Command   string          `json:"command"`
 			Text      string          `json:"text"`
+			Request   string          `json:"request"`
 			Arguments json.RawMessage `json:"arguments"`
 		}
 		if json.Unmarshal(line, &m) != nil {
@@ -90,15 +91,33 @@ func main() {
 			fmt.Printf("faketool: document %q\n", m.Text)
 			send(map[string]any{"type": "state", "state": state()})
 		case "set":
-			if m.ID == "speed" {
+			// As the shell: an error, then with a request ID its result, then
+			// the state. "noise" reports an unrelated error first, which the
+			// host must not take for a rejection.
+			rejected := ""
+			switch m.ID {
+			case "speed":
 				var v float64
 				if json.Unmarshal(m.Value, &v) != nil || v < 0 || v > 10 {
-					send(map[string]any{"type": "error", "message": "toolshell: speed: " + string(m.Value) + " is outside 0 to 10"})
+					rejected = "toolshell: speed: " + string(m.Value) + " is outside 0 to 10"
 				} else {
 					value = v
 				}
-			} else if m.ID != "items" {
-				send(map[string]any{"type": "error", "message": "toolshell: " + m.ID + ": unknown control"})
+			case "items":
+			case "noise":
+				send(map[string]any{"type": "error", "message": "asset fx/missing.png: file does not exist"})
+			default:
+				rejected = "toolshell: " + m.ID + ": unknown control"
+			}
+			if rejected != "" {
+				send(map[string]any{"type": "error", "message": rejected})
+			}
+			if m.Request != "" {
+				r := map[string]any{"type": "result", "id": m.Request, "status": "succeeded"}
+				if rejected != "" {
+					r["status"], r["error"] = "failed", rejected
+				}
+				send(r)
 			}
 			send(map[string]any{"type": "state", "state": state()})
 		case "invoke":

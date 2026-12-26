@@ -3,7 +3,7 @@
 // the transport interface, the connection to the host page of a browser
 // build, and the settings the host passes (stage, first file, whether it is
 // untitled, asset root, file index). In a browser the settings come from
-// globalThis.weakpixelHost, which the VSCode webview defines before the game
+// globalThis.weakpixelHost, which the host's web view defines before the game
 // starts; natively they come from WPIX_* environment variables.
 //
 // A native host reaches a game or tool over loopback TCP instead of a page:

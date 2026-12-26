@@ -402,7 +402,7 @@ func (s *Shell) handle(raw []byte) {
 			s.load(dt, []byte(m.Text))
 		}
 	case "set":
-		s.set(m.ID, m.Value)
+		s.setHost(m.Request, m.ID, m.Value)
 	case "invoke":
 		s.invokeHost(m.ID, m.Command, m.Arguments)
 	case "assetsChanged":
@@ -461,7 +461,10 @@ func (s *Shell) load(dt DocumentTool, text []byte) {
 
 // set validates and applies a changed value from the host or the debug
 // panel.
-func (s *Shell) set(id string, v json.RawMessage) {
+func (s *Shell) set(id string, v json.RawMessage) { s.setValue(id, v) }
+
+// setValue is set that returns the rejection, which it has already reported.
+func (s *Shell) setValue(id string, v json.RawMessage) error {
 	err := s.apply(id, v)
 	if err != nil {
 		s.ReportError(err)
@@ -469,6 +472,22 @@ func (s *Shell) set(id string, v json.RawMessage) {
 		s.errMsg = ""
 	}
 	s.afterSet = true
+	return err
+}
+
+// setHost is a host's set. With a request ID it is also answered by a
+// result of that ID, before the state, so a host can tell its own rejection
+// from any other error the tool reports at the same time.
+func (s *Shell) setHost(request, id string, v json.RawMessage) {
+	err := s.setValue(id, v)
+	if request == "" {
+		return
+	}
+	r := resultMsg{Type: "result", ID: request, Status: "succeeded"}
+	if err != nil {
+		r.Status, r.Error = "failed", err.Error()
+	}
+	send(s.cfg.Transport, r)
 }
 
 // ReportError shows err in the status line, logs it and sends it to
@@ -591,7 +610,7 @@ func (s *Shell) PanelsHidden() bool { return s.hidden }
 // FreeRect returns the area of the window between the left and right panels
 // in window pixels, where a tool places what must not sit under a panel
 // and where Fit frames the content. It is the whole window
-// when the panels are hidden or there is no renderer (the VSCode build).
+// when the panels are hidden or there is no renderer (the page build).
 func (s *Shell) FreeRect() image.Rectangle {
 	win := s.e.LogicalToWindow(gfx.Vec2{X: float32(s.screenSize().X), Y: float32(s.screenSize().Y)})
 	w, h := int(win.X+0.5), int(win.Y+0.5)

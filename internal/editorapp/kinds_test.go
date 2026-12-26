@@ -52,7 +52,7 @@ func TestKindOf(t *testing.T) {
 		}
 	}
 	// A prefab has no tool: it opens in the editor's stage.
-	if _, err := KindOf("a.prefab.json"); err == nil || !strings.Contains(err.Error(), "opens in VSCode or Weakpixel Studio") {
+	if _, err := KindOf("a.prefab.json"); err == nil || !strings.Contains(err.Error(), "opens in Weakpixel Studio") {
 		t.Errorf("KindOf(a.prefab.json) = %v", err)
 	}
 	if _, err := KindOf("notes.txt"); err == nil || !strings.Contains(err.Error(), "supported: ") {
@@ -73,8 +73,8 @@ func TestMissingError(t *testing.T) {
 	}
 }
 
-// TestTable is the table the VSCode extension's file lists (toolTarget.ts,
-// openers.ts) are compared with by hand: a change here is a change there.
+// TestTable is the table a host's file lists are compared with by hand: a
+// change here is a change there.
 func TestTable(t *testing.T) {
 	const want = `.anim.json edit
 .fx.json edit
@@ -96,7 +96,7 @@ func TestTable(t *testing.T) {
 	}
 }
 
-// TestUntitled: only a particle effect can be untitled (VSCode's new
+// TestUntitled: only a particle effect can be untitled (a host's new
 // effect), and its text is the effect the fx tool starts from.
 func TestUntitled(t *testing.T) {
 	for _, k := range Kinds {

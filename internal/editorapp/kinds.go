@@ -117,7 +117,7 @@ func kindOfInfo(i filekind.Info, err error, name string) (Kind, error) {
 		return Kind{}, err
 	}
 	if i.Stage {
-		return Kind{}, fmt.Errorf("%s: a %s opens in VSCode or Weakpixel Studio", filepath.Base(name), i.Kind)
+		return Kind{}, fmt.Errorf("%s: a %s opens in Weakpixel Studio", filepath.Base(name), i.Kind)
 	}
 	for _, k := range Kinds {
 		if k.Kind == i.Kind {
@@ -138,7 +138,7 @@ func (k Kind) MissingError(file string) error {
 }
 
 // Table prints every kind of [filekind.All] one per line as "<suffixes>
-// <edit|preview> [stage] [sound]", the form the VSCode extension's lists
+// <edit|preview> [stage] [sound]", the form a host's file lists
 // are compared with.
 func Table() string {
 	var b strings.Builder

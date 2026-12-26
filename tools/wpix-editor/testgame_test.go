@@ -58,7 +58,7 @@ func headless(config func(fs.FS) (game.Config, error)) func(fs.FS) (game.Config,
 }
 
 // TestEditorTestGameBuilds cross-builds the test game's editor build to
-// WebAssembly, as the VSCode extension's browser test does, and runs its
+// WebAssembly, as a host's browser test does, and runs its
 // native main, which writes the asset library to a folder.
 func TestEditorTestGameBuilds(t *testing.T) {
 	if testing.Short() {

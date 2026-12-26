@@ -354,3 +354,49 @@ func TestShellQuitsWhenHostGone(t *testing.T) {
 		t.Errorf("Update = %v, want ebiten.Termination once the host is gone", err)
 	}
 }
+
+func TestSetWithRequestAnswersResult(t *testing.T) {
+	tr := &fakeTransport{}
+	f := newFixture(t, Config{Transport: tr})
+	f.tick(time.Millisecond)
+	tr.types()
+
+	// An accepted value: a result that succeeded, then the state.
+	f.send(`{"type":"set","id":"view.cell","value":8,"request":"s1"}`)
+	f.tick(time.Millisecond)
+	var got []string
+	for _, m := range tr.msgs {
+		got = append(got, m["type"].(string))
+		if m["type"] == "result" && (m["id"] != "s1" || m["status"] != "succeeded") {
+			t.Errorf("result of an accepted set = %v", m)
+		}
+	}
+	if strings.Join(got, ",") != "result,state" {
+		t.Errorf("messages %v, want result then state", got)
+	}
+	tr.msgs = nil
+
+	// A rejected value: the error as before, a failed result with it, the state.
+	f.send(`{"type":"set","id":"view.cell","value":-3,"request":"s2"}`)
+	f.tick(time.Millisecond)
+	got = nil
+	for _, m := range tr.msgs {
+		got = append(got, m["type"].(string))
+		if m["type"] == "result" {
+			if m["id"] != "s2" || m["status"] != "failed" || !strings.Contains(m["error"].(string), "toolshell: view.cell: ") {
+				t.Errorf("result of a rejected set = %v", m)
+			}
+		}
+	}
+	if strings.Join(got, ",") != "error,result,state" {
+		t.Errorf("messages %v, want error, result, state", got)
+	}
+	tr.msgs = nil
+
+	// Without a request ID there is no result, as before.
+	f.send(`{"type":"set","id":"view.cell","value":9}`)
+	f.tick(time.Millisecond)
+	if got := strings.Join(tr.types(), ","); got != "state" {
+		t.Errorf("messages %q, want only state", got)
+	}
+}

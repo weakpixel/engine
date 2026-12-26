@@ -10,7 +10,7 @@ Everything but `tool.go` is plain Go without Ebiten.
 
 - **The model is the whole file.**
   The file is small and fully owned by the tool, so there is no text splice: `fxfile.Decode` reads it and `fxfile.Encode` writes the canonical form, which the tool also uses as the document text.
-  An edit replaces the document with the encoded emitter, so undo, dirty state and the diff in VSCode work on the file as any other.
+  An edit replaces the document with the encoded emitter, so undo, dirty state and the diff in the host work on the file as any other.
   The tool's `Emitter` is `fxfile.Emitter` itself: authored units (degrees are the file's, radians the simulation's) and sprite and shader as asset keys.
 - **Several emitters.**
   `State` holds the emitter list (`Ems`), the selected index (`Sel`) and a copy of the selected emitter (`Em`), which every panel field edits.
@@ -38,8 +38,8 @@ Everything but `tool.go` is plain Go without Ebiten.
 - **Shader parameters** come from `shaderparam.Parse` ([shaders.md](../guide/engine/shaders.md#parameter-markers)); the tool reads the shader's source when it changes or its file does, and without markers shows four plain numbers.
   Picking another shader that has markers writes their defaults to `Params`, in the same edit; one without markers keeps the numbers.
 - **Untitled effects.**
-  In VSCode, New Particle Effect starts the tool on a `MemoryDocument` holding the smoke preset (natively a missing file starts from the same effect, see the starters above).
-  Save as writes the effect and sprite natively through `Shell.Create` and continues on a `FileDocument` with the undo history; in VSCode the wasm build cannot write, so `Create` sends the `create` message and the extension writes and reopens.
+  In Weakpixel Studio, New Particle Effect starts the tool on a `MemoryDocument` holding the smoke preset (natively a missing file starts from the same effect, see the starters above).
+  Save as writes the effect and sprite natively through `Shell.Create` and continues on a `FileDocument` with the undo history; in a host the wasm build cannot write, so `Create` sends the `create` message and the host writes and reopens.
   The target is asked about before it is overwritten (the button becomes Overwrite?).
 - **A document that does not parse** is handled as in the anim tool; a missing image or shader is a Problems finding and a placeholder, not a failure.
 - **Not built:** curves and gradients over life, sub-emitters, trails and flipbooks (not in the engine), A/B snapshots, atlas frames in the image picker (only files), a live room as background.

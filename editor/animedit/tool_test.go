@@ -13,7 +13,7 @@ import (
 )
 
 // rig runs the tool on a real engine and a host document, the way the
-// VSCode build does, with a fake transport.
+// page build does, with a fake transport.
 type rig struct {
 	t    *testing.T
 	e    *game.Engine

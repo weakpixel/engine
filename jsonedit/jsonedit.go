@@ -1,9 +1,8 @@
 // Package jsonedit makes minimal text edits to a JSON document: it finds the
 // value at a path and replaces, inserts or deletes it while every other byte
 // of the document stays as it was, including indentation, key order and
-// line ends. It is the Go counterpart of the VSCode extension's jsonc-parser
-// "modify" (src/docEdits.ts), so a file edited by a tool and by the editor
-// shows the same small diff.
+// line ends, so a file edited by a tool and by an editor host shows the same
+// small diff.
 //
 // A path is a list of steps: a string selects the member of an object, an int
 // the element of an array. The document must be valid JSON without comments.

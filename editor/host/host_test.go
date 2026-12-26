@@ -154,7 +154,7 @@ func TestUnknownStage(t *testing.T) {
 
 // TestLayeredFSDirectories: directories come from the page's file index and
 // the game's own files even when the HTTP side answers them with 401, as
-// VSCode's webview server does.
+// a host's web view server does.
 func TestLayeredFSDirectories(t *testing.T) {
 	web := http.StatusUnauthorized
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

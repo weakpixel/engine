@@ -1,6 +1,6 @@
 // Package newgame implements "wpix new": it creates a game module that
-// runs, tests, regenerates, builds for the browser and opens in the VSCode
-// level editor (doc/guide/tools.md#new).
+// runs, tests, regenerates, builds for the browser and opens in an editor
+// host such as Weakpixel Studio (doc/guide/tools.md#new).
 //
 // The files come from template/, embedded in the tool: names ending in .tmpl
 // are text/template files (the suffix is dropped), the rest are copied as

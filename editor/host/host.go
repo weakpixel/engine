@@ -48,7 +48,7 @@ var (
 // Game describes a game to the editor host.
 type Game struct {
 	// FS returns the game's own assets (in-memory extras, a folder on disk;
-	// an editor build embeds nothing). In the VSCode webview the workspace's
+	// an editor build embeds nothing). In the host's web view the workspace's
 	// files are read first and these fill in what the workspace lacks;
 	// without a host page they are the assets. Nil, or a nil FS, is none.
 	FS func() (fs.FS, error)
@@ -335,7 +335,7 @@ func registerGOD(files []string, dataOnly bool) []error {
 
 // reportTo returns an OnAssetError that sends every asset error to the
 // extension through br, so a broken file (a shader that does not compile
-// after a save) shows up in VSCode, and then calls next, or logs when next is
+// after a save) shows up in the host, and then calls next, or logs when next is
 // nil as the engine does by default.
 func reportTo(br *bridge.Bridge, next func(error)) func(error) {
 	if next == nil {

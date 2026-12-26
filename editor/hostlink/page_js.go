@@ -32,7 +32,7 @@ type jsTransport struct{ host js.Value }
 func (t jsTransport) Send(msg []byte) { t.host.Call("fromGame", string(msg)) }
 
 // AssetBase returns the URL the host serves the game's assets from
-// (globalThis.weakpixelHost.assetBase: the VSCode webview's URI of the asset
+// (globalThis.weakpixelHost.assetBase: the host web view's URI of the asset
 // root), for httpfs. It returns false outside such a page.
 func AssetBase() (string, bool) {
 	base := hostString("assetBase")
@@ -46,7 +46,7 @@ func Stage() string { return hostString("stage") }
 
 // Untitled reports whether the host page opens [Path] as an untitled
 // document (globalThis.weakpixelHost.untitled is true): a file that has no
-// name on disk yet, such as VSCode's new particle effect. The page still
+// name on disk yet, such as a host's new particle effect. The page still
 // names a path, whose suffix picks the file's kind.
 func Untitled() bool {
 	host := js.Global().Get("weakpixelHost")

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 )
@@ -196,7 +195,6 @@ func (c *toolClient) handle(raw []byte) {
 			c.latest = &a
 		}
 	case "error":
-		c.errs = append(c.errs, m.Message)
 		c.noteLocked(m.Message)
 		c.logs.add("tool", m.Message)
 	}
@@ -288,27 +286,40 @@ func (c *toolClient) sendDocument(text []byte) error {
 	return c.send(map[string]string{"type": "document", "text": string(text)})
 }
 
-// set sends a value and waits for the state that follows: the shell answers
-// every set with one, even when the value did not change. A rejected value
-// comes as errors before it, which are returned. The state is the tool's new
-// one.
+// set sends a value with a request ID and waits for the result of that ID,
+// which the shell sends before the state that shows the accepted value
+// (doc/design/tool-protocol.md#set). A rejected value is the result's error,
+// so another error the tool reports at the same time is not taken for it.
+// The state is the tool's new one.
 func (c *toolClient) set(ctx context.Context, id string, value json.RawMessage) (json.RawMessage, error) {
 	c.opMu.Lock()
 	defer c.opMu.Unlock()
 	c.mu.Lock()
-	n, errsBefore := c.stateN, len(c.errs)
+	c.idN++
+	req := fmt.Sprintf("mcp-%d", c.idN)
+	n := c.stateN
 	c.mu.Unlock()
-	if err := c.send(map[string]any{"type": "set", "id": id, "value": value}); err != nil {
+	if err := c.send(map[string]any{"type": "set", "id": id, "value": value, "request": req}); err != nil {
 		return nil, err
+	}
+	var res toolResult
+	err := c.await(ctx, toolSetTimeout, "the value", func() bool {
+		r, ok := c.results[req]
+		res = r
+		delete(c.results, req)
+		return ok
+	})
+	if err != nil {
+		return nil, err
+	}
+	if res.Status != "succeeded" {
+		return nil, errors.New(cmpOr(res.Error, "the tool refused the value"))
 	}
 	if err := c.await(ctx, toolSetTimeout, "the value", func() bool { return c.stateN > n }); err != nil {
 		return nil, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if rejected := c.errs[errsBefore:]; len(rejected) > 0 {
-		return nil, errors.New(strings.Join(rejected, "; "))
-	}
 	return c.state, nil
 }
 

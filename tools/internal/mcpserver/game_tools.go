@@ -85,9 +85,6 @@ func (t *tools) gameStatus(ctx context.Context, _ struct{}) (any, error) {
 	if last != nil {
 		out["last_exit"] = last
 	}
-	if t.p.Game == "" {
-		out["note"] = "the project has no editor package (editor.game): game_start cannot build a game"
-	}
 	return out, nil
 }
 

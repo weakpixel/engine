@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "weakpixel": {
+      "command": "go",
+      "args": ["run", "./tools/wpix", "mcp", "--project", "build/mcp-sandbox"]
+    }
+  }
+}

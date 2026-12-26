@@ -234,7 +234,7 @@ func projectShape() (*god.TypeSchema, error) {
 			"root":    str("Library root; asset keys are relative to it."),
 			"prefabs": str("Folder of new prefabs under the root."),
 		}),
-		"editor": section("The VSCode level editor.", map[string]*god.TypeSchema{
+		"editor": section("The level editor in an editor host such as Weakpixel Studio.", map[string]*god.TypeSchema{
 			"game":        str("Directory of the package the editor builds to WebAssembly."),
 			"tags":        list(str("Build tag.")),
 			"tools":       str("Directory of the game's own wpix-editor main, built instead of the engine's for the tools and the prefab stage."),

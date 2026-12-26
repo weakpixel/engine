@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// TestFillAndPrune runs the shared cases of testdata/defaults.json (the
-// VSCode extension runs the same file against its own fill and prune).
+// TestFillAndPrune runs the cases of testdata/defaults.json.
 func TestFillAndPrune(t *testing.T) {
 	data, err := os.ReadFile("testdata/defaults.json")
 	if err != nil {

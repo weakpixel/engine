@@ -254,11 +254,6 @@ func main() {
 
 `host.Run` connects the bridge (a plain `editor.Session` without a host), builds the FS, creates the engine and opens the file. A host sends the document after the game's `ready`; without one `host.Run` reads `Game.World` from the FS. `host.Build` does the same without running the window, for tests. The `editor.go` that `wpix new --go` writes is the reference.
 
-### Making a game editable in VSCode
-
-The older [VSCode extension](../tools.md#vscode-extension) runs the same editor build, so a game needs nothing more for it.
-The extension is no longer maintained.
-
 ### Stages
 
 The extension tells the page which stage to run (`globalThis.weakpixelHost.stage`) and which file to open first (`path`), and reloads the page when the stage changes, because Ebiten runs one game per process. Switching between two rooms, or two prefabs, stays in the page.

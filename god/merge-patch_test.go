@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// TestMergePatch runs the shared cases of testdata/merge-patch.json (the
-// VSCode extension runs the same file against its own merge).
+// TestMergePatch runs the cases of testdata/merge-patch.json.
 func TestMergePatch(t *testing.T) {
 	data, err := os.ReadFile("testdata/merge-patch.json")
 	if err != nil {

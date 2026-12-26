@@ -30,7 +30,7 @@ type toolRig struct {
 }
 
 // newToolRig runs the tool on the untitled effect in a headless engine, the
-// way the page of a new effect in VSCode does.
+// way the page of a new effect in a host does.
 func newToolRig(t *testing.T, files fs.FS) *toolRig { return newToolRigNotified(t, files, false) }
 
 // newToolRigNotified is newToolRig for a host that sends assetsChanged

@@ -56,7 +56,7 @@ web-dev:
 	cp "$(GOROOT)/lib/wasm/wasm_exec.js" web/index.html build/web-dev/
 	go tool wpix serve --assets assets build/web-dev
 
-# The level editor in a window, without VSCode.
+# The level editor in a window, without an editor host.
 editor:
 	go run -tags editor .
 
