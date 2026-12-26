@@ -291,7 +291,7 @@ func (s *TilemapExtract) pushChunks(m *Map, l *Layer, tl *TileLayer, pl placemen
 					Canvas: ch.canvas, Pos: top, PrevPos: top.Add(delta), HasPrev: delta != (gfx.Vec2{}),
 					Scale: gfx.Vec2{X: 1, Y: 1}, Color: tl.Tint,
 					// The shader runs every frame on the chunk; bake never sets it.
-					Shader: tl.Shader, Params: tl.Params,
+					Shader: s.shader(tl), Params: tl.Params,
 				})
 			}
 			for _, idx := range ch.anim {

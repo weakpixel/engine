@@ -35,7 +35,7 @@ func (r *Renderer) targetFor(dst *ebiten.Image, layer int16) *ebiten.Image {
 	for r.next < len(g.order) {
 		id := g.order[r.next]
 		o := &g.groups[id].opts
-		if layer < o.From || o.Off && layer <= o.To {
+		if layer < o.From || r.groupOff(o) && layer <= o.To {
 			break
 		}
 		r.next++
@@ -47,6 +47,13 @@ func (r *Renderer) targetFor(dst *ebiten.Image, layer int16) *ebiten.Image {
 		r.compositeEmpty(dst, id)
 	}
 	return dst
+}
+
+// groupOff reports whether the layers of a group with options o draw straight
+// onto what is below: it is Off, or the layers draw plain
+// ([LayerConfig.SetPlain]).
+func (r *Renderer) groupOff(o *GroupOptions) bool {
+	return o.Off || !o.NoComposite && r.queue.layers.Plain()
 }
 
 // finishGroups composites the group still being drawn into and the groups
@@ -70,7 +77,7 @@ func (r *Renderer) finishGroups(dst *ebiten.Image) {
 func (r *Renderer) compositeEmpty(dst *ebiten.Image, id GroupID) {
 	o := &r.groups.groups[id].opts
 	shows := o.Clear.A != 0 || o.ShadeEmpty && r.shader(o.Shader) != nil
-	if o.Off || o.NoComposite || !shows || r.queue.dropsAll(o.From, o.To) {
+	if r.groupOff(o) || o.NoComposite || !shows || r.queue.dropsAll(o.From, o.To) {
 		return
 	}
 	r.begin(id)

@@ -18,6 +18,7 @@ import (
 func (s *Session) Init(e *game.Engine) {
 	s.e = e
 	s.showPost()
+	s.showLayerEffects()
 }
 
 // Input implements [game.Tool]. The game reads the device through the
@@ -189,6 +190,7 @@ func (s *Session) Play() {
 	s.mouse.buttons = 0
 	s.play, s.paused, s.stepping = true, false, false
 	s.showPost()
+	s.showLayerEffects()
 	s.emit(Mode{Play: true})
 }
 
@@ -255,6 +257,7 @@ func (s *Session) Stop() {
 	s.mouse.buttons = 0
 	s.play, s.paused, s.stepping = false, false, false
 	s.showPost()
+	s.showLayerEffects()
 	s.injected = injection{}
 	s.emit(Mode{Play: false})
 }
@@ -464,6 +467,21 @@ func (s *Session) SetPostShown(on bool) {
 func (s *Session) PostShown() bool { return s.postShown }
 
 func (s *Session) showPost() { s.e.ShowPost(s.play || s.postShown) }
+
+// SetLayerEffects shows (the default) or hides the effects of all layers in
+// edit mode, since a darkness, a fog or a heat haze can be in the way of
+// editing: the effects of world layers, of rooms and of screen layers, and
+// the shaders of tile and image layers ([render.LayerConfig.SetPlain]). It
+// changes no document. Play always has them.
+func (s *Session) SetLayerEffects(show bool) {
+	s.noLayerEffects = !show
+	s.showLayerEffects()
+}
+
+// LayerEffects reports what [Session.SetLayerEffects] set last.
+func (s *Session) LayerEffects() bool { return !s.noLayerEffects }
+
+func (s *Session) showLayerEffects() { s.e.Layers().SetPlain(s.noLayerEffects && !s.play) }
 
 // Scripts reports what [Session.SetScripts] set last.
 func (s *Session) Scripts() bool { return !s.noScripts }

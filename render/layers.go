@@ -22,6 +22,8 @@ type LayerConfig struct {
 	// nHidden counts the set bits of hidden, so Queue.Sort skips the
 	// hidden-layer pass entirely while nothing is hidden (the usual case).
 	nHidden int
+	// plain draws the layers without their effects (SetPlain).
+	plain bool
 }
 
 // HideOwner says who hides a layer. Each owner has its own flag, so one
@@ -110,3 +112,14 @@ func (c *LayerConfig) HiddenBy(layer int16, owner HideOwner) bool {
 
 // anyHidden reports whether some layer is hidden.
 func (c *LayerConfig) anyHidden() bool { return c != nil && c.nHidden > 0 }
+
+// SetPlain draws every layer without its effects (on), or with them again:
+// the layer groups ([GroupConfig]) draw as if each were Off, and tile and
+// image layers of a tilemap draw without their own shader. Shaders of single
+// sprites, panels and labels stay, and so does a NoComposite group, whose
+// layers are not meant for the screen. It changes no group's options. The
+// level editor uses it so that an effect is not in the way of editing.
+func (c *LayerConfig) SetPlain(on bool) { c.plain = on }
+
+// Plain reports what [LayerConfig.SetPlain] set last; false for a nil config.
+func (c *LayerConfig) Plain() bool { return c != nil && c.plain }

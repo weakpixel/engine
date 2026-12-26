@@ -290,6 +290,43 @@ func TestDrawGroupRemoved(t *testing.T) {
 	mustPanic(t, "render: unknown post target", func() { checkTarget(0, TargetGroup(gone), 0, &g) })
 }
 
+// TestDrawLayersPlain: plain layers draw as if every group were off, except a
+// NoComposite one, whose items must not reach the screen.
+func TestDrawLayersPlain(t *testing.T) {
+	r, q, _ := postEnv(t)
+	dst := newTarget(32, 32)
+	var layers LayerConfig
+	q.Sort(&layers, SpriteStore{})
+	var g GroupConfig
+	r.SetGroups(&g)
+	r.Draw(dst, q, &Camera{}, 1)
+	bare := r.Stats()
+	opts := GroupOptions{From: 0, To: 9, Clear: color.RGBA{A: 255}}
+	id := g.Add(opts)
+	g.Add(GroupOptions{From: 20, To: 29, Clear: color.RGBA{A: 255}}) // empty
+	layers.SetPlain(true)
+	r.Draw(dst, q, &Camera{}, 1)
+	if st := r.Stats(); st.Groups != 0 || st.DrawCalls != bare.DrawCalls {
+		t.Errorf("plain: %+v, want the draw calls of %+v", st, bare)
+	}
+	if g.Options(id) != opts {
+		t.Errorf("plain changed the group to %+v", g.Options(id))
+	}
+	mask := opts
+	mask.NoComposite = true
+	g.Set(id, mask)
+	r.Draw(dst, q, &Camera{}, 1)
+	if r.begun[id] != r.frame {
+		t.Error("the items of a NoComposite group draw onto the screen")
+	}
+	g.Set(id, opts)
+	layers.SetPlain(false)
+	r.Draw(dst, q, &Camera{}, 1)
+	if st := r.Stats(); st.Groups != 2 {
+		t.Errorf("effects back: %+v, want 2 groups", st)
+	}
+}
+
 // TestDrawGroupOff: a group that is off costs nothing, neither with items in
 // its layers nor with a visible Clear, and works again when it is on.
 func TestDrawGroupOff(t *testing.T) {

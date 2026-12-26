@@ -64,6 +64,10 @@ Configure layers before the first tick. For Y-sorted sprites, `SortY` is the ent
 | --- | --- |
 | `render: SetHidden: unknown owner` | An owner other than `HideGame` or `HideEditor` |
 
+### Layers without effects
+
+`layers.SetPlain(true)` draws every layer without its effects: all [layer groups](post-processing.md) draw as if they were `Off`, and tile and image layers draw without their own shader. The options of the groups stay as they are, so `SetPlain(false)` brings the effects back. Shaders of single sprites, panels and labels stay, and so do `NoComposite` groups. The [level editor](editor.md) uses it.
+
 ## Camera
 
 A plain value you write each tick; the renderer reads a copy. To follow an entity without writing a camera system, use the follow camera: [camera.md](camera.md).

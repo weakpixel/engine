@@ -25,6 +25,7 @@ A Go game made with `wpix new --go` does this: its `editor.go` is the reference.
 | `Document()`, `IDs()`, `Entity(id)` | The open room or prefab as a `*game.Room`, its object ids in document order, an object's entity. |
 | `Select(ids...)`, `Selected()` | Set or read the selection (ids). |
 | `SetColliders(show)`, `Colliders()` | Turn the collider outlines of edit mode on (default) or off; read the state. The host sends it with the `settings` message. |
+| `SetLayerEffects(show)`, `LayerEffects()` | Show (default) or hide the effects of all layers in edit mode, when a darkness or a haze is in the way of editing: those of world layers, rooms and screen layers, and the shaders of tile and image layers. The document does not change, and Play always has them. The host sends it with the `settings` message. |
 | `Pick(worldPos)`, `Bounds(id)` | Front-most object at a world point; an object's world bounds. |
 | `Frame()` | Centers the camera on the selection, or on the whole room, and zooms so their bounds fill 90% of the view, at most 8x (bounds without width or height keep the zoom). Opening a room frames it. |
 | `Reveal()` | Pans the camera to the selection only when it is not inside the view shrunk by 10% per side; zoom stays. Nothing in Play or without a selection. |
