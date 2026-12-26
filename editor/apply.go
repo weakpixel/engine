@@ -226,7 +226,7 @@ func (s *Session) encode(id, key string) (json.RawMessage, error) {
 	}
 	w := s.e.World()
 	if c, ok := god.LookupComponent(god.SplitKey(key)); ok && w.HasComp(o.entity, c.RuntimeID) {
-		return god.EncodeComponent(w, c, s.documentValue(o.entity, w.GetComp(o.entity, c.RuntimeID)), refs)
+		return god.EncodeComponent(w, c, s.documentValue(o, key, w.GetComp(o.entity, c.RuntimeID)), refs)
 	}
 	return nil, fmt.Errorf("editor: object %s has no component %s", id, key)
 }
