@@ -106,8 +106,10 @@ type worldView struct {
 	// content is the open room's content of the world's tile and image
 	// layers, and tilesets the world's tileset ids, for tile painting
 	// (tile-paint.go).
-	content  map[string]worldfile.RoomLayer
-	tilesets []string
+	content map[string]worldfile.RoomLayer
+	// contentVersion counts the changes of content.
+	contentVersion uint32
+	tilesets       []string
 	// tileSize is the world's cell size, and the editor block's grids and
 	// default layer (zero when absent).
 	tileSize     gfx.Vec2
@@ -306,6 +308,7 @@ func (s *Session) openWorld(key, room string, text []byte) error {
 	s.e.SetWorldData(key, text)
 	s.world.update(f, r)
 	s.world.text = slices.Clone(text)
+	s.keepBrush()
 	s.syncWorldHidden()
 	s.syncRoomSelection()
 	if err := s.world.syncMaps(s, f, text); err != nil {
@@ -409,6 +412,7 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 		return
 	}
 	w.content = r.Layers
+	w.contentVersion++
 	w.camera = f.Camera.Merge(r.Camera)
 	w.pos = vec(r.Position)
 	w.prevLayers = w.layers

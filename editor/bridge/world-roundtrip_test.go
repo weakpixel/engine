@@ -8,6 +8,7 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge/hostedit"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
@@ -124,6 +125,23 @@ func TestWorldRoundTrip(t *testing.T) {
 			f.b.event(editor.Tiles{Room: "start", Layer: "ground", Cells: []editor.TileCell{{Index: 0, Tile: worldfile.Tile{ID: 3}}, {Index: 1, Tile: worldfile.Tile{Empty: true}}}})
 		})
 	})
+	t.Run("fill", func(t *testing.T) {
+		f, text := room(t)
+		f.recv(`{"type":"settings","brush":{"tool":"fill","layer":"ground","stamp":{"width":2,"height":1,"tiles":[2,3]}}}`)
+		next := roundTrip(t, f, text, "tileLayerResize", func() { clickAt(f, 60, 20) })
+		var c worldfile.RoomLayer
+		wf, err := worldfile.Decode([]byte(next))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := wf.Room("start")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c = r.Layers["ground"]; c.Width != 8 || c.Height != 4 || c.Tiles[0].ID != 0 || c.Tiles[31].ID != 3 {
+			t.Errorf("filled layer %+v", c)
+		}
+	})
 	t.Run("tileLayerResize", func(t *testing.T) {
 		f, text := room(t)
 		roundTrip(t, f, text, "tileLayerResize", func() {
@@ -148,4 +166,14 @@ func TestWorldRoundTrip(t *testing.T) {
 			f.recv(`{"type":"assetField","id":"hero","field":["Sprite","ID"],"path":"t.png"}`)
 		})
 	})
+}
+
+// clickAt clicks the left button at the world position (x, y).
+func clickAt(f *fixture, x, y float32) {
+	p := f.e.Camera().WorldToScreen(gfx.Vec2{X: x, Y: y}, image.Pt(320, 180))
+	f.src.Frame.Mouse = input.MouseFrame{X: p.X, Y: p.Y}
+	f.src.Frame.Mouse.SetDown(input.MouseLeft, true)
+	f.recv(`{"type":"status"}`) // a tick
+	f.src.Frame.Mouse.SetDown(input.MouseLeft, false)
+	f.recv(`{"type":"status"}`) // a tick
 }

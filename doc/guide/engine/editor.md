@@ -126,15 +126,20 @@ A resize of the right or bottom edge has no shifts. The data of a shrunk room is
 
 ### Tile painting
 
-`SetBrush(Brush{Tool, Layer, Set, Tile, Flip})` turns the left button of a room view into a tile brush on the world's tile layer `Layer`, painting from its tileset `Set` (`""` is the layer's first). A host clears the current objects band before enabling the brush:
+`SetBrush(Brush{Tool, Layer, Stamp})` turns the mouse in a room view into a tile brush on the world's tile layer `Layer`. A host clears the current objects band before enabling the brush. The `Stamp{Width, Height, Cells}` is what the brush paints: a rectangle of tiles, row by row, each naming its tileset (`""` is the layer's first) and its flips. An empty cell of the stamp leaves the room's cell as it is. `TileStamp(tile)` makes the stamp of a single tile; `FlipHorizontal`, `FlipVertical` and `Rotate` return a changed stamp, moving its cells and flipping each tile.
 
-| `PaintTool` | Name | Left button |
-| --- | --- | --- |
-| `PaintOff` (the default) | `off` | Selects and drags objects |
-| `PaintTiles` | `paint` | Paints `Tile` (a tile id in tileset `Set`) with `Flip`; Shift adds a horizontal flip and Alt a vertical one, per cell |
-| `PaintErase` | `erase` | Empties cells |
+| `PaintTool` | Name | Key | Left button |
+| --- | --- | --- | --- |
+| `PaintOff` (the default) | `off` | Escape | Selects and drags objects |
+| `PaintTiles` | `paint` | B | Paints the stamp, its middle under the cursor. A drag repeats it in steps of its own size, without gaps. With Shift, a press paints a line from the end of the last stroke |
+| `PaintErase` | `erase` | E | Empties cells along the drag; Shift as for `paint` |
+| `PaintFill` | `fill` | F | Fills the connected cells (over their sides) that have the same tile and flips as the clicked one, or are empty as it is, up to the room's border |
+| `PaintRect` | `rect` | R | Fills the dragged rectangle. Shift makes it a square, Alt draws it from its center |
+| `PaintEllipse` | `ellipse` | O | Fills the dragged ellipse; Shift and Alt as for `rect` |
 
-A stroke shows at once as a preview over the map; the document changes only when the button goes up, as one `Tiles` event (each changed cell's index into the room's `tiles` array of the layer and its new value, with its tileset), or one `TileLayerResize` when the stroke reached past the room's rectangle of cells (the new `cellOrigin`, `width`, `height` and the whole `tiles` array). The preview stays until the map reloads from the host's new text, so the text stays the result and undo in the host restores the cells. Erasing outside the layer changes nothing. `SetBrush` returns an error for a paint or erase brush outside a room view, while an objects band is selected, for an unknown tile layer, a tileset the layer does not list, or a negative tile; `PaintOff` always works. `ParsePaintTool` reads the names.
+A fill and a shape repeat the stamp from their top left cell. The right button takes the tiles of the dragged rectangle (or of one cell) as the stamp and keeps the tool; only empty cells take nothing. With `erase` it empties the dragged rectangle. X and V flip the stamp horizontally and vertically, and C turns it 90° clockwise; the keys are positions of a US keyboard. Escape during a drag drops the drag. When a key or the right button changes the brush, the session emits `BrushChange{Brush}`; `SetBrush` emits nothing. The brush stays when another room of the world opens; its tool goes off where it does not fit, as in the overview.
+
+The view shows what a click would paint under the cursor, and a stroke at once as a preview over the map (a preview of more than 4,096 cells is only tinted). The document changes when the stroke ends, as one `Tiles` event (each changed cell's index into the room's `tiles` array of the layer and its new value, with its tileset), or one `TileLayerResize` when the stroke reached past the room's rectangle of cells (the new `cellOrigin`, `width`, `height` and the whole `tiles` array). The preview stays until the map reloads from the host's new text, so the text stays the result and undo in the host restores the cells. Erasing outside the layer changes nothing, and no tool changes a cell outside the open room. `SetBrush` returns an error for any tool but `PaintOff` outside a room view, while an objects band is selected, for an unknown tile layer, a stamp without cells (`PaintErase` needs none), a tileset the layer does not list, or a negative tile. `ParsePaintTool` reads the names.
 
 ## Modes
 
@@ -150,7 +155,7 @@ In **edit mode** (after `Open`) the engine runs paused (`TickPause`): assets loa
 | Left release | Ends the drag: one `Edit` event per changed object with its whole `Transform` (a prefab instance's `Transform` override), or, for an attached object, its whole `Parent` (an override for a part or an instance) |
 | Left press on empty space, then drag | Draws a selection box; on release it selects the shown objects whose bounds it touches (added to the selection with Shift, Ctrl or Meta) |
 | Left click on empty space | Clears the selection (a box under 3 window pixels; with a modifier it changes nothing) |
-| Middle drag, or Space with left drag | Pans the editor camera (the right button does nothing). A left press with Space held pans instead of picking; a drag that began earlier is not interrupted |
+| Middle drag, or Space with left drag | Pans the editor camera (the right button does nothing, except with a [tile brush](#tile-painting)). A left press with Space held pans instead of picking; a drag that began earlier is not interrupted |
 | Wheel | Zooms around the cursor: 10% per notch, eased over a few ticks |
 
 Picking measures sprites by the visible art of their loaded frame (the bounds of the pixels with alpha above 0, found once per frame and cached; pivot, trim, scale; rotation and flips ignored). While the pixels cannot be read (the sprite is loading), the whole frame counts, `DebugShape`s by their outline, anything else as an 8×8 handle at its position. When the click hits no object, an object smaller on screen than 12 device-independent pixels is picked within a 12 px square around its center (the nearest center wins), so tiny or far zoomed-out objects stay clickable. The selection is outlined in window pixels, never smaller than that square.
@@ -440,3 +445,4 @@ The left panel has Playback (the clip list, play, frame, flip, tool), the Boxes 
 | `RoomToolChange{Tool}` | The session put the room tool back to `select` after a create. |
 | `Tiles{Room, Layer, Cells}` | A paint stroke ended inside the layer's rectangle; each `TileCell` is an index into `tiles` and its value. |
 | `TileLayerResize{Room, Layer, CellOrigin, Width, Height, Tiles}` | A paint stroke ended past the layer's rectangle: the layer's new extent and whole `tiles` array. |
+| `BrushChange{Brush}` | A key or the right button changed the tile brush: the shell shows it and sends its next brush from it. |

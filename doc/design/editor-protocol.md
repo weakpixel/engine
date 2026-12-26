@@ -66,15 +66,13 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `scripts.toggle` | `settings` takes `scripts` to turn script behaviors off and on. |
 | `scripts.params` | The host may send `scriptParams`. |
 | `world.rooms` | [World messages](editor-world-protocol.md). |
-| `world.layer-hidden` | The game takes `worldLayerHidden` (world messages). |
+| `world.layer-hidden`, `world.collision-layers`, `world.transitions` | World messages: `worldLayerHidden`, `collisionLayers`, `transitions`, `previewTransition`. |
+| `world.tile-tools` | [Painting](editor-world-protocol.md#painting) with stamps and shapes. |
 | `world.room-effects` | A room's `effects` are read, `clear` and `params` only; an older build ignores them. |
 | `world.room-own-effects` | All of their fields, on every layer. |
-| `world.collision-layers` | `collisionLayers` (world messages). |
-| `world.layer-chunks` | A tile layer's `chunked` is read; an older build ignores it. |
+| `world.layer-chunks`, `world.layer-glow` | A tile layer's `chunked` is read, and `glow` of a layer's effect draws; an older build ignores them. |
 | `world.image-scroll` | An image layer's `scroll` is read; an older build refuses it. |
-| `world.layer-glow` | `glow` of a layer's effect draws; an older build ignores it. |
 | `world.effect-from`, `world.one-way-tiles` | A layer's `effectFrom` and a tile layer's `oneWay` are read; an older build refuses them. |
-| `world.transitions` | `transitions` and `previewTransition` (world messages). |
 | `game.config` | The build reads the text of `game.json` from the page's `gameConfig`. |
 | `game.script` | The build is the level editor of a script game (`wpix-runtime`, tags `editor`): it builds its game from the page's `gameScript`. A host puts `game.gs` on the page only when it is there; a release without it cannot open script games. |
 | `game.run-world` | The build is that level editor, and the `wpix-runtime` of the same release takes `--world`, `--room` and `--spawn`. A host offers to run a chosen room only when it is there. |

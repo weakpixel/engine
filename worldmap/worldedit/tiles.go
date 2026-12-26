@@ -1,8 +1,12 @@
 package worldedit
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"slices"
 
+	"github.com/weakpixel/engine/jsonedit"
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
@@ -16,7 +20,7 @@ type TileCell struct {
 // SetTiles writes each cell's value at tiles[Index] of the room's content of
 // the tile layer. Every index must be inside the content's rectangle, and a
 // cell's Set must be one of the layer's tilesets ("" or the first tileset
-// is written without a set).
+// is written without a set). The text around the cells stays as it is.
 func SetTiles(doc []byte, room, layer string, cells []TileCell) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -31,16 +35,55 @@ func SetTiles(doc []byte, room, layer string, cells []TileCell) ([]byte, error) 
 		return nil, err
 	}
 	c := r.Layers[layer]
-	next := doc
+	values := make(map[int]worldfile.Tile, len(cells))
 	for _, cell := range cells {
 		if cell.Index < 0 || cell.Index >= len(c.Tiles) {
 			return nil, fmt.Errorf("worldedit: cell %d is outside layer %q of room %q (%d cells)", cell.Index, layer, room, len(c.Tiles))
 		}
-		if next, err = set(next, shortTile(l, cell.Tile), "rooms", ri, "layers", layer, "tiles", cell.Index); err != nil {
-			return done(nil, err)
-		}
+		values[cell.Index] = shortTile(l, cell.Tile)
 	}
-	return done(next, nil)
+	if len(values) == 0 {
+		return doc, nil
+	}
+	at, err := jsonedit.Find(doc, "rooms", ri, "layers", layer, "tiles")
+	if err != nil {
+		return done(nil, err)
+	}
+	tiles, err := setElements(doc[at.Start:at.End], values)
+	if err != nil {
+		return done(nil, err)
+	}
+	return done(slices.Concat(doc[:at.Start], tiles, doc[at.End:]), nil)
+}
+
+// setElements replaces elements of the JSON array text by index and keeps
+// everything between them. One pass over the array does all of them: a
+// splice of the document per cell is quadratic, seconds for a filled room.
+func setElements(array []byte, values map[int]worldfile.Tile) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(array))
+	if _, err := dec.Token(); err != nil {
+		return nil, err
+	}
+	var out []byte
+	copied := 0
+	for i := 0; dec.More(); i++ {
+		var old json.RawMessage
+		if err := dec.Decode(&old); err != nil {
+			return nil, err
+		}
+		t, ok := values[i]
+		if !ok {
+			continue
+		}
+		text, err := json.Marshal(t)
+		if err != nil {
+			return nil, err
+		}
+		end := int(dec.InputOffset())
+		out = append(append(out, array[copied:end-len(old)]...), text...)
+		copied = end
+	}
+	return append(out, array[copied:]...), nil
 }
 
 // ResizeTileLayer replaces the cellOrigin, width, height and tiles of the

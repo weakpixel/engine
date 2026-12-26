@@ -459,19 +459,30 @@ func TestWorldTileMessages(t *testing.T) {
 	f := worldFixture(t, "w.world.json#start")
 	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`)))
 	f.recv(`{"type":"settings","brush":{"tool":"paint","layer":"ground","tile":2,"flip":["vertical","diagonal"]}}`)
-	if b := f.b.Brush(); b != (editor.Brush{Tool: editor.PaintTiles, Layer: "ground", Tile: 2, Flip: worldfile.FlipVertical | worldfile.FlipDiagonal}) {
+	if b := f.b.Brush(); !b.Equal(editor.Brush{Tool: editor.PaintTiles, Layer: "ground", Stamp: editor.TileStamp(worldfile.Tile{ID: 2, Flip: worldfile.FlipVertical | worldfile.FlipDiagonal})}) {
 		t.Errorf("brush %+v", b)
 	}
 	for _, bad := range []string{
 		`{"tool":"spray"}`, `{"tool":"paint","layer":"ground","flip":["up"]}`, `{"tool":"paint","layer":"nope"}`,
+		`{"tool":"fill","layer":"ground","stamp":{"width":2,"height":1,"tiles":[1]}}`, `{"tool":"paint","layer":"ground","stamp":{"width":0,"height":0,"tiles":[]}}`,
 	} {
 		f.recv(`{"type":"settings","brush":` + bad + `}`)
 		if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), "bridge: settings: brush: ") {
 			t.Errorf("brush %s answered %v", bad, errs)
 		}
 	}
-	if f.b.Brush().Tile != 2 {
+	if f.b.Brush().Stamp.Cells[0].ID != 2 {
 		t.Error("a bad brush changed the brush")
+	}
+
+	f.recv(`{"type":"settings","brush":{"tool":"fill","layer":"ground","stamp":{"width":2,"height":1,"tiles":[1,null]}}}`)
+	if b := f.b.Brush(); b.Tool != editor.PaintFill || !b.Stamp.Equal(editor.Stamp{Width: 2, Height: 1, Cells: []worldfile.Tile{{ID: 1}, {Empty: true}}}) {
+		t.Errorf("stamp brush %+v", b)
+	}
+	f.b.event(editor.BrushChange{Brush: f.b.Brush()})
+	msg, _ := json.Marshal(f.host.take("brush"))
+	if want := `[{"layer":"ground","stamp":{"height":1,"tiles":[1,null],"width":2},"tool":"fill","type":"brush"}]`; string(msg) != want {
+		t.Errorf("brush %s\nwant %s", msg, want)
 	}
 
 	f.b.event(editor.Tiles{Room: "start", Layer: "ground", Cells: []editor.TileCell{

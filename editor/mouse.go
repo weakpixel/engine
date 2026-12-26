@@ -91,8 +91,9 @@ func (s *Session) screenSize() image.Point {
 }
 
 // handleMouse applies one tick of mouse input in edit mode: left button
-// picks, selects, drags, uses the gizmos and draws a selection box; the middle button, or the left button with Space held, pans; the wheel zooms
-// around the cursor.
+// picks, selects, drags, uses the gizmos and draws a selection box, or paints
+// with a tile brush, which also takes the right button; the middle button, or
+// the left button with Space held, pans; the wheel zooms around the cursor.
 func (s *Session) handleMouse(m *input.MouseFrame) {
 	ms := &s.mouse
 	cam := s.e.Camera()
@@ -107,7 +108,7 @@ func (s *Session) handleMouse(m *input.MouseFrame) {
 	switch {
 	case spacePan:
 	case s.painting():
-		s.handlePaint(m, world)
+		s.handlePaint(m, world, pressed)
 	case pressed(input.MouseLeft):
 		s.press(cur, world)
 	case m.Down(input.MouseLeft) && ms.mode != dragNone:
