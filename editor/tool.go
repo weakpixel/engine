@@ -174,6 +174,7 @@ func (s *Session) Play() {
 	for en := range w.Query().Each() {
 		s.playEntities[en] = true
 	}
+	s.playScenes = s.e.Scenes()
 	if s.cfg.Stage == nil {
 		s.editCamera = *s.e.Camera()
 		if s.editCamSet {
@@ -194,7 +195,9 @@ func (s *Session) Play() {
 	s.emit(Mode{Play: true})
 }
 
-// Stop ends Play (paused or not): entities created during Play are deleted, the document's
+// Stop ends Play (paused or not): scenes the game pushed during Play are
+// closed and those it popped open again (game.Engine.ResetScenes), entities
+// created during Play are deleted, the document's
 // objects are restored from the document (every component, and objects the
 // game deleted come back), the selection is kept by id, every tween is
 // cleared, Config.OnReset is called and the editor camera returns (a
@@ -204,6 +207,10 @@ func (s *Session) Stop() {
 		return
 	}
 	w := s.e.World()
+	// Scenes first: closing one runs its hooks and deletes its entities, and
+	// a scene left open would freeze and may cover the room.
+	s.e.ResetScenes(s.playScenes)
+	s.playScenes = nil
 	entered := s.rooms.entered
 	keep := s.stopRooms()
 	var spawned []ecs.Entity

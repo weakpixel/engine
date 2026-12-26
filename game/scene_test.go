@@ -388,3 +388,41 @@ func TestSceneTickAllocs(t *testing.T) {
 		t.Fatalf("tick with three scenes allocates %v, root only %v", got, base)
 	}
 }
+
+func TestResetScenes(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(e *Engine, a, b *Scene)
+		log    sceneLog // after ResetScenes and one Update
+	}{
+		{"unchanged", func(*Engine, *Scene, *Scene) {}, nil},
+		{"pushed", func(e *Engine, a, b *Scene) { e.Push(b) },
+			sceneLog{"b:exit", "a:uncover"}},
+		{"popped", func(e *Engine, a, b *Scene) { e.Pop() },
+			sceneLog{"root:cover", "a:enter"}},
+		{"replaced", func(e *Engine, a, b *Scene) { e.Replace(b) },
+			sceneLog{"b:exit", "root:uncover", "root:cover", "a:enter"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newCameraEngine(t, Config{})
+			var l sceneLog
+			hooked(e.Root(), &l)
+			a := hooked(NewScene("a", SceneOptions{}), &l)
+			b := hooked(NewScene("b", SceneOptions{}), &l)
+			e.Push(a)
+			update(t, e, 1)
+			before := e.Scenes()
+			tt.change(e, a, b)
+			update(t, e, 1)
+			l = nil
+			e.Push(NewScene("queued", SceneOptions{})) // is dropped
+			e.ResetScenes(before)
+			update(t, e, 1)
+			if got := e.Scenes(); !slices.Equal(got, before) {
+				t.Errorf("stack = %v", sceneNames(e))
+			}
+			wantLog(t, l, tt.log...)
+		})
+	}
+}

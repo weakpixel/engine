@@ -128,6 +128,7 @@ Without `WatchInterval` the asset server keeps no Decode results, so a dependent
 Edit mode is `game.TickPause` every tick: the engine's own stages run (assets, snapshot, animation, extract, audio), game systems and the input stage do not.
 The editor polls the device source itself because the paused input stage does not; pad connects it consumes are handed to the game's next poll.
 Play is `TickRun`, and `TickPause` while a `pause` holds it (no reset; `step` returns `TickStep` once, as in edit mode).
+Stop first takes the scene stack back to what it was at Play (`Engine.ResetScenes`), because a scene left open freezes the game below it in the next Play and can cover the room.
 Stop deletes the entities that did not exist when Play started (everything the game spawned), re-applies the document with every component forced and clears every tween, so no tween started during Play keeps animating the restored objects.
 Game state outside the document is the game's business (`Config.OnReset`).
 
