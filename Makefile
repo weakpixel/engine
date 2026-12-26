@@ -33,6 +33,12 @@ name ?= current
 new ?= current
 count ?= 10
 
+.PHONY: mcp-sandbox
+# A game made by wpix new --go that uses this checkout, for the MCP server of
+# .mcp.json (skill mcp). It is build output: delete build/mcp-sandbox to start over.
+mcp-sandbox:
+	go run ./tools/wpix new --go --replace "$(CURDIR)" --no-git build/mcp-sandbox
+
 .PHONY: bench
 bench:
 	mkdir -p bench

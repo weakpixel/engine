@@ -19,7 +19,7 @@ const heroExport = `{"frames":{` +
 	`"meta":{"image":"hero.png","frameTags":[{"name":"idle","from":0,"to":1,"direction":"forward"}]}}`
 
 // switcher runs the viewer on first and switches it with the host's open
-// message, as an editor host does.
+// message, as a host's preview does.
 type switcher struct {
 	t  *testing.T
 	v  *Viewer

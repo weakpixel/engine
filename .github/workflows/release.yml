@@ -64,7 +64,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Build
-        run: tools/release/build.sh "$TAG" build/release wpix runtime web editor
+        run: tools/release/build.sh "$TAG" build/release wpix runtime native_editor web editor
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}

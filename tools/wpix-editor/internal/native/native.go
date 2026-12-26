@@ -1,16 +1,21 @@
 //go:build !(js && wasm)
 
 // Package native is the wpix-editor window: the tool's panel drawn by
-// debugui in an Ebiten window. Only the native build links it.
+// debugui in an Ebiten window. Only the native build links it. With
+// WPIX_BRIDGE set a native host drives the tool over the tool protocol
+// instead of a person (host.go).
 package native
 
 import (
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/toolshell/debugpanel"
 	"github.com/weakpixel/engine/game"
@@ -40,8 +45,14 @@ func (o Options) flagValue(flag string) string {
 
 // Run opens the window of the file's tool and returns when it is closed. A
 // file of no kind, a file that cannot be opened or a failing window is an
-// error.
+// error. With WPIX_BRIDGE set it runs for a host instead (see [runHosted]).
 func Run(opts Options) error {
+	if addr := os.Getenv(hostlink.EnvBridge); addr != "" {
+		return runHosted(opts, addr)
+	}
+	if hostlink.Headless() {
+		return fmt.Errorf("wpix-editor: %s=1 needs a host to run for: set %s", hostlink.EnvHeadless, hostlink.EnvBridge)
+	}
 	kind, err := editorapp.KindOfFile(os.DirFS(filepath.Dir(opts.File)), filepath.Base(opts.File))
 	if err != nil {
 		return err
@@ -69,21 +80,34 @@ func Run(opts Options) error {
 		cfg.Document = doc
 	}
 	sh := toolshell.New(cfg)
-	e := game.New(game.Config{
+	e := newEngine(kind, fsys, sh, false)
+	runErr := runWindow(e, panel, opts.File)
+	e.Close()
+	return runErr
+}
+
+// newEngine is the engine a tool runs on: the logical screen is the window
+// itself, the tool's assets come from fsys, and the asset folder is polled so
+// a file edited on disk reloads. A headless engine has no sound.
+func newEngine(kind editorapp.Kind, fsys fs.FS, sh *toolshell.Shell, headless bool) *game.Engine {
+	return game.New(game.Config{
 		Width: editorapp.FillWindow, Height: editorapp.FillWindow, IntegerScale: true,
-		NoAudio:       !kind.Sound,
+		NoAudio:       !kind.Sound || headless,
 		FS:            fsys,
 		WatchInterval: watchInterval,
 		OnAssetError:  sh.ReportError,
 		Tool:          sh,
 		Screenshots:   game.ScreenshotConfig{Key: game.DevScreenshotKey()},
 	})
+}
+
+// runWindow opens the window of e with panel drawn over it and returns when
+// it closes.
+func runWindow(e *game.Engine, panel *debugpanel.Panel, file string) error {
 	ebiten.SetWindowSize(1280, 720)
-	ebiten.SetWindowTitle("wpix-editor " + opts.File)
+	ebiten.SetWindowTitle("wpix-editor " + file)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
-	runErr := ebiten.RunGame(physicalScreen{e, panel})
-	e.Close()
-	return runErr
+	return ebiten.RunGame(physicalScreen{e, panel})
 }
 
 // physicalScreen makes the engine's logical screen the physical screen: on a

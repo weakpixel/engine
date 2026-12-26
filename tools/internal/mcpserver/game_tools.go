@@ -85,9 +85,6 @@ func (t *tools) gameStatus(ctx context.Context, _ struct{}) (any, error) {
 	if last != nil {
 		out["last_exit"] = last
 	}
-	if t.p.Game == "" {
-		out["note"] = "the project has no editor package (editor.game): game_start cannot build a game"
-	}
 	return out, nil
 }
 
@@ -442,7 +439,8 @@ func (t *tools) gameTools() []*mcp.Tool {
 			none, control, t.gameRebuild),
 		tool("read_logs", "Read the game's output",
 			"Returns lines the game printed (stdout, stderr) and errors it reported over the editor protocol (stream bridge), "+
-				"with the server's own notes (stream server). Pass the returned next as since to read only newer lines. The last 5000 "+
+				"with the server's own notes (stream server). The open tool's output is in the streams tool-stdout and tool-stderr, "+
+				"its error messages in tool. Pass the returned next as since to read only newer lines. The last 5000 "+
 				"lines are kept, also after the game ended. Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
 				"since": mcp.Integer("return lines with a larger sequence number (default 0: from the oldest)", 0, 1e15),

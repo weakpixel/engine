@@ -11,9 +11,12 @@
 // .fx.json) opens its editor, any other kind its preview; a new
 // .fx.json starts from the default effect.
 //
-// Natively it opens a window with the tool's panel drawn by debugui. Built for
-// js/wasm (GOOS=js GOARCH=wasm) it runs inside an editor host's web view
-// (main_js.go), and the host draws the panel as HTML and talks to the tool over the
+// Natively it opens a window with the tool's panel drawn by debugui. A native
+// host such as the MCP server (wpix mcp) can drive it over the tool protocol:
+// with WPIX_BRIDGE set it connects to the host, which owns the file, and with
+// WPIX_HEADLESS=1 it runs without a window (doc/guide/engine/dev-tools.md). Built for
+// js/wasm (GOOS=js GOARCH=wasm) it runs inside an editor host's web view such as
+// Weakpixel Studio's (main_js.go), which draws the panel as HTML and talks to the tool over the
 // page's weakpixelHost (see doc/design/tool-shell.md#tools). The wasm build never
 // links Cobra or debugui, so a game module that builds it needs no new go.sum
 // entries.

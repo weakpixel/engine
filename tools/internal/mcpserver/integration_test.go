@@ -2,11 +2,14 @@ package mcpserver
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/weakpixel/engine/editor/fxedit"
 	"github.com/weakpixel/engine/tools/internal/newgame"
 )
 
@@ -96,5 +99,98 @@ func TestIntegration(t *testing.T) {
 	}
 	if st := mustCall(t, s, "game_stop", `{}`); st["stopped"] != true {
 		t.Errorf("game_stop = %v", st)
+	}
+}
+
+// stateControl finds the control id in the groups of a tool_open or
+// tool_state answer.
+func stateControl(out map[string]any, id string) map[string]any {
+	groups, _ := out["groups"].([]any)
+	for _, g := range groups {
+		controls, _ := g.(map[string]any)["controls"].([]any)
+		for _, c := range controls {
+			if c := c.(map[string]any); c["id"] == id {
+				return c
+			}
+		}
+	}
+	return nil
+}
+
+// TestToolIntegration creates a game the way `wpix new` does, builds the
+// engine's real wpix-editor from its module, opens a particle effect in the
+// fx editor without a window and drives it through the tools: select an
+// emitter, rename it and see the file change, run a command, close.
+func TestToolIntegration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("creates, builds and runs a game and the editor")
+	}
+	root, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "mcpgame")
+	var log bytes.Buffer
+	if err := newgame.Run(newgame.Options{Go: true, Dir: dir, Replace: root, NoGit: true}, &log, &log); err != nil {
+		t.Fatalf("wpix new: %v\n%s", err, log.String())
+	}
+	s, _, tl, err := build(Options{ProjectOptions: ProjectOptions{Dir: dir, Game: ".", Tags: []string{"editor"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tl.tool.shutdown)
+
+	// A new effect and the sprite it names, as the editor writes them.
+	const key = "fx/mcp-integration.fx.json"
+	text, files := fxedit.NewEffect(key)
+	for _, f := range files {
+		abs := filepath.Join(dir, "assets", filepath.FromSlash(f.Path))
+		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(abs, f.Data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustCall(t, s, "write_asset_document", `{"path":"`+key+`","text":`+strconv.Quote(string(text))+`}`)
+
+	out := mustCall(t, s, "tool_open", `{"path":"`+key+`","headless":true}`)
+	if out["running"] != true || out["tool"] != "fx" {
+		t.Fatalf("tool_open = %v", out)
+	}
+	mustContain(t, mustJSONText(out["capabilities"]), "fx.emitters")
+	list := stateControl(out, "emitter.list")
+	if list == nil {
+		t.Fatalf("the fx tool reports no emitter.list: %v", out)
+	}
+	items, _ := list["items"].([]any)
+	if len(items) == 0 {
+		t.Fatalf("the new effect has no emitter: %v", list)
+	}
+	first := items[0].(map[string]any)["id"].(string)
+
+	mustCall(t, s, "tool_set", `{"id":"emitter.list","value":"`+first+`"}`)
+	set := mustCall(t, s, "tool_set", `{"id":"emitter.name","value":"renamed by the agent"}`)
+	if set["value"] != "renamed by the agent" {
+		t.Fatalf("tool_set emitter.name = %v", set)
+	}
+	// The tool's edit is written to the file.
+	deadline := time.Now().Add(10 * time.Second)
+	for !strings.Contains(readAsset(t, dir, key), "renamed by the agent") {
+		if time.Now().After(deadline) {
+			t.Fatalf("the rename did not reach the file:\n%s", readAsset(t, dir, key))
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if r := mustCall(t, s, "tool_invoke", `{"command":"fx.restart"}`); r["status"] != "succeeded" {
+		t.Errorf("tool_invoke fx.restart = %v", r)
+	}
+	mustContain(t, mustFail(t, s, "tool_invoke", `{"command":"no.such.command"}`), "unknown-command")
+	mustContain(t, mustFail(t, s, "tool_screenshot", `{}`), "without a window")
+
+	// The real editor prints nothing; the server notes what it started.
+	mustContain(t, mustJSONText(mustCall(t, s, "read_logs", `{}`)), "build/wpix-mcp/wpix-editor")
+	if st := mustCall(t, s, "tool_close", `{}`); st["stopped"] != true {
+		t.Errorf("tool_close = %v", st)
 	}
 }

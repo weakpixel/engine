@@ -1,6 +1,6 @@
 // Package bridge connects an editor.Session to a host over JSON messages:
-// an editor host (through the page's script, see transport_js.go, or natively
-// over TCP) or, in tests, a fake. The protocol is transport-agnostic; doc/design/editor.md
+// an editor host such as Weakpixel Studio (through its web view, see transport_js.go) or, in
+// tests, a fake. The protocol is transport-agnostic; doc/design/editor.md
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,

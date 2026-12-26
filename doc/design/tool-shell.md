@@ -51,8 +51,15 @@ It is built from the user's module, like the level editor's game, and runs nativ
 - **Three document backends.**
   A `DocumentTool` edits a text file through `Shell.Edit(text)` with the bytes of its format's encoder; the shell never diffs.
   `FileDocument` (native) keeps its own undo stack, saves with Ctrl/Cmd+S, marks the title dirty, reloads a file changed on disk when it has no unsaved edits and reports the conflict in the status line when it has.
-  `HostDocument` (under an editor host) sends `edit` and gets `document` back, ignoring the echo of its last edit, as `Session` does; the host owns undo and save.
+  `HostDocument` (a host) sends `edit` and gets `document` back, ignoring the echo of its last edit, as `Session` does; the host owns undo and save.
   `MemoryDocument` is an untitled document with the undo stack of `FileDocument` (shared code), no file and no host; it is dirty from the start and `Shell.Create` turns it into a `FileDocument`.
+- **A native host drives the same shell.**
+  With `WPIX_BRIDGE` the native `wpix-editor` (`tools/wpix-editor/internal/native`) dials the host with `hostlink.Dial` and gives the connection to the shell as `Config.Transport`, with an `Inbox` the connection pushes into: the same wiring as the page build, so a tool cannot tell the two apart.
+  A document tool gets a `HostDocument`, and a missing file is an error, because the host owns the files and the starters are for a person at the standalone editor.
+  The debug panel and the window stay, so a developer watches the host work; with `WPIX_HEADLESS=1` there is no renderer, no window and no sound, and `editor/headless.Run` ticks the engine.
+  An optional `Gone() bool` on the transport tells the shell the host closed the connection, and the shell quits the engine at its next tick, as the level editor's bridge does.
+  The line transport lives in `editor/hostlink` (standard library only), because the native `wpix-editor` must not link the bridge.
+  `wpix mcp` is the first such host ([tools.md](../guide/tools.md#tools)).
 - **One document model.**
   `toolshell.Model[F]` is the model of a tool whose state is one decoded file: `File`, an `Encode` func and `Emit` (the tool passes `Shell.Edit`).
   `Model.Do(edit)` runs a change on `File`, encodes it and emits the text, so one change is one document edit.

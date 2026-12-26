@@ -8,8 +8,8 @@ import (
 	"github.com/weakpixel/engine/god"
 )
 
-// jsonSchemaURL is the dialect of the files `wpix schema` writes:
-// the one text editors read.
+// jsonSchemaURL is the dialect of the files `wpix schema` writes: draft-07,
+// which common JSON editors read.
 const jsonSchemaURL = "http://json-schema.org/draft-07/schema#"
 
 // colorPattern is the JSON Schema pattern of a god.FormatColor string.
@@ -47,7 +47,7 @@ func toJSONSchema(s *god.TypeSchema, patch bool) map[string]any {
 		out["x-entity"] = true
 	}
 	if s.Format == god.FormatColor {
-		// Text editors such as VSCode draw a swatch and a picker for color-hex.
+		// JSON editors that know color-hex draw a swatch and a picker for it.
 		out["format"] = "color-hex"
 		out["pattern"] = colorPattern
 	}

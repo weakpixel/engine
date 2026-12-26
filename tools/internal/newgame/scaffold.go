@@ -20,10 +20,16 @@ import (
 )
 
 // templates is the project template. "all:" keeps the dot files
-// (.weakpixel.json, .vscode/, .gitkeep).
+// (.weakpixel.json, .mcp.json, .claude/, .gitkeep).
 //
 //go:embed all:template
 var templates embed.FS
+
+// sharedTemplates are the files every new project gets, of either kind: the
+// Claude Code skill for the MCP server.
+//
+//go:embed all:sharedtemplate
+var sharedTemplates embed.FS
 
 // scriptTemplates is the template of a script project (wpix new without
 // --go): game.gs, the assets and the project file, no Go code.
@@ -56,10 +62,26 @@ var templateFuncs = template.FuncMap{"json": func(v any) (string, error) {
 // render returns every file of the new project by its slash-separated path
 // below the project directory.
 func render(o Options) (map[string][]byte, error) {
+	tfs, root := fs.FS(templates), "template"
 	if !o.Go {
-		return renderTemplate(scriptTemplates, "scripttemplate", o)
+		tfs, root = scriptTemplates, "scripttemplate"
 	}
-	return renderTemplate(templates, "template", o)
+	files, err := renderTemplate(tfs, root, o)
+	if err != nil {
+		return nil, err
+	}
+	shared, err := renderTemplate(sharedTemplates, "sharedtemplate", o)
+	if err != nil {
+		return nil, err
+	}
+	for name, data := range shared {
+		if _, ok := files[name]; ok {
+			return nil, fmt.Errorf("newgame: %s is in both %s and sharedtemplate", name, root)
+		}
+		files[name] = data
+	}
+	files["assets/global/sprites/player.png"], err = placeholderPNG()
+	return files, err
 }
 
 // renderTemplate renders the template tree at root of tfs.
@@ -102,10 +124,6 @@ func renderTemplate(tfs fs.FS, root string, o Options) (map[string][]byte, error
 		files[out] = src
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	files["assets/global/sprites/player.png"], err = placeholderPNG()
 	return files, err
 }
 

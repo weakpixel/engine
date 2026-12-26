@@ -12,6 +12,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/editor"
+	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/input"
 )
@@ -45,7 +46,7 @@ func dialTCP(t *testing.T, token string) (*tcpHost, string) {
 	}
 	t.Cleanup(func() { conn.Close() })
 	h := &tcpHost{t: t, conn: conn, r: bufio.NewReader(conn), b: b}
-	line, err := readLine(h.r)
+	line, err := hostlink.ReadLine(h.r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func (h *tcpHost) read() map[string]any {
 	h.t.Helper()
 	msgs := make(chan []byte, 1)
 	go func() {
-		line, err := readLine(h.r)
+		line, err := hostlink.ReadLine(h.r)
 		if err != nil {
 			close(msgs)
 			return
@@ -140,15 +141,4 @@ func TestTCPPeerCloseEndsGame(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	t.Fatal("the game kept running after the host closed the connection")
-}
-
-func TestReadLineLong(t *testing.T) {
-	long := strings.Repeat("x", 200<<10)
-	r := bufio.NewReaderSize(strings.NewReader(long+"\r\nrest"), 4096)
-	if line, err := readLine(r); err != nil || string(line) != long {
-		t.Fatalf("long line: %d bytes, %v", len(line), err)
-	}
-	if line, err := readLine(r); err == nil || string(line) != "rest" {
-		t.Fatalf("last line %q, %v", line, err)
-	}
 }

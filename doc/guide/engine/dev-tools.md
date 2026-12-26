@@ -157,15 +157,15 @@ Without code changes:
 
 ### Host variables
 
-A native program that drives an editor build (the [MCP server](../tools.md#the-game) does) sets these instead of a browser page; `editor/host` and `editor/bridge` read them. They share no name with the `WPIX_SCREENSHOT_*` variables above, and unset they change nothing.
+A native program that drives an editor build or a `wpix-editor` tool (the [MCP server](../tools.md#the-game) does both) sets these instead of a browser page; `editor/host`, `editor/bridge` and the native `wpix-editor` read them. The names are constants of `editor/hostlink`. They share no name with the `WPIX_SCREENSHOT_*` variables above, and unset they change nothing.
 
 | Variable | Effect |
 | --- | --- |
-| `WPIX_BRIDGE` | `host:port` of the host's TCP listener. The editor bridge connects to it, sends `WPIX_BRIDGE_TOKEN` and a newline, then speaks the [editor protocol](../../design/editor-protocol.md#protocol) as JSON lines. When the host closes the connection the game quits. A host that cannot be reached is logged and the editor runs plain. |
+| `WPIX_BRIDGE` | `host:port` of the host's TCP listener. The editor bridge connects to it, sends `WPIX_BRIDGE_TOKEN` and a newline, then speaks the [editor protocol](../../design/editor-protocol.md#protocol) as JSON lines. `wpix-editor` connects the same way and speaks the [tool protocol](../../design/tool-protocol.md); the file to open stays its argument. When the host closes the connection the game or tool quits. A host that cannot be reached is logged and the editor runs plain. |
 | `WPIX_BRIDGE_TOKEN` | The secret the game sends first; the host refuses a connection that does not present it. |
-| `WPIX_STAGE` | `world` or `prefab`: the editor stage. |
-| `WPIX_PATH` | The asset key of the first file. |
-| `WPIX_HEADLESS` | `1`: no window, no sound; the engine ticks at its rate. Needs `WPIX_BRIDGE` (the game ends with the connection). Nothing is drawn, so screenshots are not served. |
+| `WPIX_STAGE` | `world` or `prefab`: the editor stage. `wpix-editor` ignores it. |
+| `WPIX_PATH` | The asset key of the first file. `wpix-editor` ignores it. |
+| `WPIX_HEADLESS` | `1`: no window, no sound; the engine ticks at its rate. Needs `WPIX_BRIDGE` (the game or tool ends with the connection). Nothing is drawn, so screenshots are not served. |
 
 Costs: a frame without a request does no extra work and allocates nothing. A capture frame copies the frame once on the GPU and waits for the GPU to finish it (`ReadPixels`), one stall on the game goroutine. The PNG is encoded and written on another goroutine; natively that keeps the frames that follow smooth, in a browser (one thread) the encode takes time from them. `ShotWindow` runs the final pass a second time.
 

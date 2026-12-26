@@ -20,7 +20,7 @@ make test     # the game's tests, without a window
 | `make web` | The browser build in `build/web/`; `make serve` serves it on http://localhost:8080 |
 | `make web-packed` | The browser build with the assets as packs, fetched over HTTP, in `build/web-packed/` |
 | `make web-dev` | The browser build for development: serves it on http://localhost:8080 and reloads the assets you save in the open page |
-| `make editor` | The level editor in a window, without Weakpixel Studio |
+| `make editor` | The level editor in a window, without an editor host |
 
 The engine's command-line tools run as `go tool wpix <command>` at the engine version in `go.mod` (`go tool wpix help` lists them). `go tool wpix-editor assets/<file>.png` opens a texture in the engine's preview, with a grid, pan and zoom; any asset file opens in the tool of its kind (`go tool wpix-editor help` lists them).
 
@@ -32,7 +32,7 @@ The engine's command-line tools run as `go tool wpix <command>` at the engine ve
 | `assets.go`, `assets_web.go` | Where the assets come from: embedded, or packs over HTTP in the `webassets` browser build |
 | `zz__gen.assets_embed.go` | The embed list of `assets/`, written by `make generate` |
 | `watch.go`, `watch_web.go` | Pushed asset changes for hot reload: none, or from the dev server in the `webdev` browser build |
-| `editor.go` | The editor build (`-tags editor`) that Weakpixel Studio runs |
+| `editor.go` | The editor build (`-tags editor`) that Weakpixel Studio and `wpix mcp` run |
 | `main_test.go`, `editor_test.go` | Run the game, and the editor build, without a window: the player walks, the editor opens the world |
 | `game/game.go` | Settings, input actions, `AddSystems` and the first room |
 | `game/components.go` | The `PlayerControl` component and the `Player` view |
@@ -44,11 +44,16 @@ The engine's command-line tools run as `go tool wpix <command>` at the engine ve
 | `assets/global/input/player.bindings.json` | Keys and gamepad buttons of the actions |
 | `build/god/` | Generated GOD files (not committed): the schema of every Game Object, read by the editor. Run `go generate ./...` once after cloning |
 | `web/index.html` | The page of the browser build |
+| `.mcp.json`, `.claude/skills/weakpixel-mcp/` | Register `go tool wpix mcp` for Claude Code, and a skill that tells it how to use the game and the editor tools through it |
 | `.weakpixel.json` | [Project settings](https://github.com/weakpixel/engine/blob/main/doc/guide/project-file.md) for the tools and the editor |
 
 ## Editing levels
 
-Open this folder in [Weakpixel Studio](https://github.com/weakpixel/studio) and select `assets/start/start.world.json`: the game runs in the editor, and every change is written into the file.
+Open the project in [Weakpixel Studio](https://github.com/weakpixel/studio) and open `assets/start/start.world.json`: the game runs in the editor, and every change is written into the file.
+
+## With Claude Code
+
+`.mcp.json` registers the [MCP server](https://github.com/weakpixel/engine/blob/main/doc/guide/tools.md#mcp) (`go tool wpix mcp`), so Claude Code can read and edit the worlds and prefabs, run the game, and open effects and animations in their editors and take screenshots. The skill in `.claude/skills/weakpixel-mcp/` tells it how.
 
 ## Learn more
 

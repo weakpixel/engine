@@ -144,7 +144,7 @@ func TestReadGetObject(t *testing.T) {
 }
 
 // TestMergePatchFixture checks mergePatch against the cases of god's
-// own merge.
+// shared fixture.
 func TestMergePatchFixture(t *testing.T) {
 	data, err := os.ReadFile("../../../god/testdata/merge-patch.json")
 	if err != nil {

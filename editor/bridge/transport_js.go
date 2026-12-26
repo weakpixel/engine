@@ -10,7 +10,7 @@ import (
 )
 
 // ConnectHost returns a bridge to the page's host script, or false when the
-// page has none. The host page defines globalThis.weakpixelHost with a
+// page has none. The host's web view defines globalThis.weakpixelHost with a
 // fromGame(text) function before the game starts; ConnectHost adds toGame(text),
 // which the script calls with each message from the editor host.
 func ConnectHost(cfg editor.Config) (*Bridge, bool) {

@@ -48,7 +48,7 @@ const editorHint = "Edit voices and dialogues in the Voice Editor of github.com/
 // soundHint is the panel's note on browser audio: a webview starts sound
 // only after a click inside the game's canvas (a click on the panel does
 // not unlock it).
-const soundHint = "In a web view, click the view once to start the sound"
+const soundHint = "In an editor host, click the view once to start the sound"
 
 type kind int
 

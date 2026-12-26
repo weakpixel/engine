@@ -20,7 +20,7 @@ import (
 	testassets "github.com/weakpixel/engine/testdata/assets"
 )
 
-// The contract tests run every tool of [Kinds] the way the js/wasm build
+// The contract tests run every tool of [Kinds] the way the page build
 // does (a host transport, a host document for an edited kind) on one file of
 // its kind, so a new kind or a new panel field is covered without a test of
 // its own. A kind without a sample fails TestToolContract.

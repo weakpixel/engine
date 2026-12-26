@@ -73,8 +73,8 @@ func TestMissingError(t *testing.T) {
 	}
 }
 
-// TestTable is the table that the file lists of editor hosts are compared with
-// by hand: a change here is a change there.
+// TestTable is the table a host's file lists are compared with by hand: a
+// change here is a change there.
 func TestTable(t *testing.T) {
 	const want = `.anim.json edit
 .fx.json edit

@@ -62,7 +62,7 @@ A collection without fields and commands is a plain selectable list, the common 
 ## Messages
 
 JSON objects with a `type`.
-The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the same page transport as the level editor ([tool-shell.md](tool-shell.md)); the messages themselves do not depend on it.
+The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the same page transport as the level editor, or as JSON lines over loopback TCP for a native host ([tool-shell.md](tool-shell.md)); the messages themselves do not depend on it.
 
 | Direction | Type | Fields | Meaning |
 | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the sa
 | tool → host | `open` | `path` | Ask the host to open the file at an asset key; the host decides how. Natively the status line says "Open <key> in your editor". |
 | tool → host | `screenshot` | `id`, `png`, `width`, `height`, `tick`, `error?` | The answer to a host `screenshot`, or (`id` `""`) a capture the tool took itself. The content only, never the grid, overlays or panels. |
 | tool → host | `error` | `message` | A message failed, or a file or asset failed to load. |
-| host → tool | `set` | `id`, `value` | Change a value; answered by `state`, or `error` and `state`. |
+| host → tool | `set` | `id`, `value`, `request?` | Change a value; answered by `state`, or `error` and `state`, with a `request` also by a `result` of that ID before the `state`. |
 | host → tool | `invoke` | `id`, `command`, `arguments` | Run an action or item command; answered by exactly one `result` in the tick that handled it. |
 | host → tool | `document` | `text` | The document's current text, after `ready` and after every change. |
 | host → tool | `assetsChanged` | `paths` | As for the level editor. |
@@ -95,6 +95,7 @@ The shell validates the value against the control in the current state before th
 - A collection takes an item ID or `""` to select, or `{item, field, value}` to change one item's field, validated like that field's control.
 
 A rejected value is an `error` that starts with `toolshell: <id>: `, and the next `state` shows the unchanged value.
+A host that sends a `request` ID also gets a `result` of that ID (`failed` with the same error, or `succeeded`), so it can tell its rejection from any other `error` the tool reports meanwhile.
 
 ### Invoke and result
 

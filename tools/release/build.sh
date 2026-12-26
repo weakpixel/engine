@@ -13,6 +13,9 @@
 #   runtime              wpix-runtime_<os>_<arch>[.exe] for the same platforms, also
 #                        without cgo and cross-compiled.
 #   runtime_<os>_<arch>  The runtime of one platform.
+#   native_editor        wpix-editor_<os>_<arch>[.exe], the native editor (the tools of
+#                        wpix-editor in a window), built like the runtime.
+#   editor_<os>_<arch>   The native editor of one platform.
 #   web                  wpix-runtime_web.zip: wpix-runtime.wasm, wasm_exec.js, index.html.
 #   editor               wpix-editor_level.zip (the level editor of script games) and
 #                        wpix-editor_tools.zip (the tool editors): each game.wasm and
@@ -24,7 +27,7 @@
 set -eu
 
 if [ $# -lt 2 ]; then
-	echo "usage: build.sh <version> <outdir> [wpix|runtime|runtime_<os>_<arch>|web|editor|checksums ...]" >&2
+	echo "usage: build.sh <version> <outdir> [wpix|runtime|runtime_<os>_<arch>|native_editor|editor_<os>_<arch>|web|editor|checksums ...]" >&2
 	exit 2
 fi
 version=$1
@@ -60,24 +63,20 @@ build_go() {
 	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags "$ldflags" -o "$out/$name" "$2"
 }
 
-build_wpix() {
+# build_all <package> <output prefix>: one program for every target.
+build_all() {
 	for t in $targets; do
-		build_go "$t" ./tools/wpix wpix
+		build_go "$t" "$1" "$2"
 	done
 }
 
-build_runtimes() {
-	for t in $targets; do
-		build_runtime "$t"
-	done
-}
-
-# build_runtime <target>: the runtime of one platform.
-build_runtime() {
+# build_one <target> <package> <output prefix>: build_go for a target named
+# on the command line.
+build_one() {
 	case " $targets " in
-	*" $1 "*) build_go "$1" ./tools/wpix-runtime wpix-runtime ;;
+	*" $1 "*) build_go "$@" ;;
 	*)
-		echo "build.sh: unknown runtime target $1" >&2
+		echo "build.sh: unknown target $1 for $3" >&2
 		exit 2
 		;;
 	esac
@@ -138,16 +137,18 @@ build_checksums() {
 }
 
 if [ $# -eq 0 ]; then
-	set -- wpix runtime web editor checksums
+	set -- wpix runtime native_editor web editor checksums
 fi
 for part in "$@"; do
 	case $part in
-	wpix) build_wpix ;;
+	wpix) build_all ./tools/wpix wpix ;;
 	web) build_web ;;
 	editor) build_editor ;;
 	checksums) build_checksums ;;
-	runtime) build_runtimes ;;
-	runtime_*) build_runtime "${part#runtime_}" ;;
+	runtime) build_all ./tools/wpix-runtime wpix-runtime ;;
+	runtime_*) build_one "${part#runtime_}" ./tools/wpix-runtime wpix-runtime ;;
+	native_editor) build_all ./tools/wpix-editor wpix-editor ;;
+	editor_*) build_one "${part#editor_}" ./tools/wpix-editor wpix-editor ;;
 	*)
 		echo "build.sh: unknown part $part" >&2
 		exit 2

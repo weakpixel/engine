@@ -445,6 +445,8 @@ func TestToolShellDependencies(t *testing.T) {
 		return dep == root+"editor" || dep == root+"editor/bridge" || dep == root+"editor/host"
 	}
 	check("editor/toolshell", listDeps(t, root+"editor/toolshell"), isLevelEditor)
+	// The headless loop is shared by the editor host and the native wpix-editor.
+	check("editor/headless", listDeps(t, root+"editor/headless"), isLevelEditor)
 	cmd := root + "tools/wpix-editor"
 	wasm := listDepsEnv(t, cmd, "GOOS=js", "GOARCH=wasm")
 	check("js/wasm "+cmd, wasm, isDebugUI)

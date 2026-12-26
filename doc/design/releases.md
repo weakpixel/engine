@@ -30,8 +30,10 @@ What a release is for (script games without Go, the browser editor files) is in 
   A failed build leaves a draft that nobody downloads from.
   Re-running the failed jobs, or running `release.yml` by hand with the tag, finishes it.
 - **The assets are plain files.**
-  `wpix_<os>_<arch>[.exe]` and `wpix-runtime_<os>_<arch>[.exe]` for linux, darwin and windows on amd64 and arm64, `wpix-runtime_web.zip` (`wpix-runtime.wasm`, `wasm_exec.js`, `index.html`), the editor files `wpix-editor_level.zip` and `wpix-editor_tools.zip` ([script-games.md](script-games.md)), and `checksums.txt` in the format of `sha256sum`.
+  `wpix_<os>_<arch>[.exe]`, `wpix-runtime_<os>_<arch>[.exe]` and the native editor `wpix-editor_<os>_<arch>[.exe]` for linux, darwin and windows on amd64 and arm64, `wpix-runtime_web.zip` (`wpix-runtime.wasm`, `wasm_exec.js`, `index.html`), the editor files `wpix-editor_level.zip` and `wpix-editor_tools.zip` ([script-games.md](script-games.md)), and `checksums.txt` in the format of `sha256sum`.
   Every program is built without cgo, so one runner cross-compiles them all: on Linux, Ebiten loads the system's libraries (OpenGL, X11, ALSA) when the program runs.
+  The native editor is not the `wpix-editor_level.zip` and `wpix-editor_tools.zip` of the studio, which are WebAssembly; the two share a prefix and nothing else.
+  Nothing downloads the native editor yet: the MCP server builds it from the project's module so that it matches the pinned engine version, and the files are for people who want it without a Go toolchain.
 - **`tools/release/build.sh <version> <outdir> [part...]` builds the assets.**
   The workflow calls it for every part but the checksums, and the last job writes `checksums.txt` from the uploaded assets.
   The same script builds a release on a developer machine, which is how a release is checked locally.

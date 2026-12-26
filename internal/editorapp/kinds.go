@@ -138,8 +138,8 @@ func (k Kind) MissingError(file string) error {
 }
 
 // Table prints every kind of [filekind.All] one per line as "<suffixes>
-// <edit|preview> [stage] [sound]", the form that an
-// editor host's file lists are compared with.
+// <edit|preview> [stage] [sound]", the form a host's file lists
+// are compared with.
 func Table() string {
 	var b strings.Builder
 	for _, k := range filekind.All {

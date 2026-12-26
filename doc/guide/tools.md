@@ -143,7 +143,7 @@ go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [
 go run ./tools/wpix schema [-o dir] [god inputs...]   # -o is also --out
 ```
 
-Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `atlas` (TexturePacker), `bindings`, `game` ([`game.json`](engine/game-config.md)), `library`, `weakpixel` (`.weakpixel.json`), and `prefab` and `world`. The first six have a fixed shape; `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are a prefab's objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. In VSCode, point the setting `json.schemas` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
+Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `atlas` (TexturePacker), `bindings`, `game` ([`game.json`](engine/game-config.md)), `library`, `weakpixel` (`.weakpixel.json`), and `prefab` and `world`. The first six have a fixed shape; `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are a prefab's objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. Point your editor's JSON Schema setting at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
 
 ## framelog
 
@@ -186,6 +186,7 @@ Creates a **script game** in `<dir>`: no Go, nothing to install but `wpix`. It w
 | `.weakpixel.json` | [Project settings](project-file.md): `engine`, the release of the engine this `wpix` belongs to (`wpix run` downloads that version), and `assets.root` `assets` |
 | `assets/` | The [library layout](engine/asset-library.md#the-layout): `global/lib/walker/walker.gs` (a [script system](engine/scripting.md) that walks the player by the `move` action, faster with `run`), `global/input/player.bindings.json`, `global/sprites/player.png` (a placeholder the tool draws) and the first world `start/start.world.json` |
 | `README.md`, `.gitignore` | The commands and files; ignores `build/` |
+| `.mcp.json`, `.claude/skills/weakpixel-mcp/SKILL.md` | Registers [`wpix mcp`](#mcp) for Claude Code (`wpix` must be on the `PATH`), and a skill that tells the agent how to use it. A script game has no editor package, so the game and tool tools are not available |
 
 A `wpix` built from a checkout has no release version: the project file then has no `engine` key, `wpix new` says so, and `wpix run` needs `WPIX_RUNTIME`. Exit codes: 0 ok, 1 an existing file or a failed `git init`, 2 a usage error. `--module`, `--replace` and `--no-run` belong to `--go` and are usage errors without it. Existing files are never overwritten: if any file the tool would write exists, it names every one and writes nothing.
 
@@ -229,7 +230,8 @@ What it creates:
 | `web/index.html` | The [web shell](engine/web.md) |
 | `Makefile` | `run`, `dev` (loose assets, hot reload), `generate`, `test`, `check`, `doc`, `web`, `web-packed`, `web-dev` (browser build with hot reload), `editor`, `serve`, `clean` |
 | `README.md`, `CLAUDE.md` | What each file is and the commands; short notes for coding agents that point to this guide |
-| `.vscode/extensions.json`, `.gitignore` | Recommends the Go extension of VSCode; ignores `build/` and `*.wasm` |
+| `.gitignore` | Ignores `build/` and `*.wasm` |
+| `.mcp.json`, `.claude/skills/weakpixel-mcp/SKILL.md` | Registers [`go tool wpix mcp`](#mcp) for Claude Code, and a skill that tells the agent how to read and edit documents, run the game and drive the editor tools through it |
 
 The first world is `start/start.world.json` in the package `start`. `game.AddSystems` installs the [room director](engine/rooms.md) and `game.EnterFirstRoom` enters its room `start`, which mounts the package first (at once from embedded files, after its pack is mounted in the `webassets` build); the editor build does not call it, because the editor opens the world itself.
 
@@ -298,12 +300,12 @@ or with a `.mcp.json` at the project root:
 }
 ```
 
-`wpix new` does not write this file.
+`wpix new` writes it, with the command of the project's kind (`wpix mcp` for a script game), and a Claude Code skill (`.claude/skills/weakpixel-mcp/SKILL.md`) that tells the agent how to work with the tools.
 
 | Flag | Default | Does |
 | --- | --- | --- |
 | `--project dir` | the working directory | Where the lookup of [`.weakpixel.json`](project-file.md) starts. The project root is the folder of that file, else the Go module root |
-| `--game dir` | `editor.game` | Package of the editor build that `game_start` builds and runs |
+| `--game dir` | `editor.game` | Package of the editor build that `game_start` builds and runs; without either, the nearest `package main` at or above the opened document |
 | `--tags list` | `editor.tags`, else `editor` | Build tags of that build |
 
 The server reads:
@@ -387,7 +389,7 @@ The room, room content, tileset and editor tools work the same way:
 
 ### The game
 
-The game tools run the project's editor build as a child process and drive it over the [editor protocol](../design/editor-protocol.md#protocol), the one Weakpixel Studio speaks. The build needs `editor.game` (or `--game`): `game_start` runs `go build -tags <tags> -o build/wpix-mcp/<name>` in that package, never next to the source, and starts the binary there. **`build/` must be in `.gitignore`** (the generated starter's is; `game_start` warns when it is not). Only one game runs at a time; it is stopped when the server ends. The tools run the project's own code only: nothing an agent writes is compiled or executed except through the files it edits.
+The game tools run the project's editor build as a child process and drive it over the [editor protocol](../design/editor-protocol.md#protocol), the one Weakpixel Studio speaks. The build is the package of `editor.game` (or `--game`), else the nearest directory with a `package main` at or above the opened document, as in [the project file](project-file.md). `game_start` runs `go build -tags <tags> -o build/wpix-mcp/<name>` in that package, never next to the source, and starts the binary there. **`build/` must be in `.gitignore`** (the generated starter's is; `game_start` warns when it is not). Only one game runs at a time; it is stopped when the server ends. The tools run the project's own code only: nothing an agent writes is compiled or executed except through the files it edits.
 
 By default the game opens a window, so the developer sees what the agent does. `headless: true` (or `WPIX_HEADLESS=1` in the game's environment) runs the same build without a window or sound, ticking at the game's rate, for CI and machines without a display. A headless game draws nothing: `step`, `play` and the edit tools work, `screenshot` is refused.
 
@@ -412,6 +414,29 @@ Both sides share the document: an edit tool writes the file and sends the text t
 Environment of the game process (set by the server; see [the engine guide](engine/dev-tools.md#host-variables)): `WPIX_BRIDGE`, `WPIX_BRIDGE_TOKEN`, `WPIX_STAGE`, `WPIX_PATH`, `WPIX_HEADLESS`. The server listens on `127.0.0.1` only, and the game must present the token. The game runs with the editor package as its working directory, as `go run` from there would.
 
 Safety: no tool runs code an agent supplies: no shell, no scripts, no `go run` of other packages (`game_start` builds the configured editor package only). The edit tools write only the documents and asset files named above, inside the asset root; they delete no file. Every path argument is an asset key (relative to the asset root) or an absolute path inside it; `..`, paths outside the root and symbolic links that lead out of it are refused. A tool's failure (bad arguments, an unknown key, a missing file, a refused edit) comes back as a tool error whose text says what to change. Exit codes: 0 when stdin closes, 1 an unreadable `.weakpixel.json`, 2 usage error.
+
+### Tools
+
+The tool tools open a file in the engine's `wpix-editor`: a particle effect in the fx editor, an animation definition in the animation editor, any other asset in its previewer. They speak the [tool protocol](../design/tool-protocol.md), the one Weakpixel Studio speaks, so they know no tool by name: a tool describes its controls and capabilities, and the agent reads, sets and runs them. A game may run at the same time; only one tool is open at a time, and `tool_open` closes the previous one.
+
+`tool_open` builds `github.com/weakpixel/engine/tools/wpix-editor` from the project's Go module with `go build -o build/wpix-mcp/wpix-editor` (the engine version the module pins, and the Go build cache makes a repeat cheap), then runs it on the file with the project root as its working directory. The module needs the tool (`go get -tool github.com/weakpixel/engine/tools/wpix-editor`, which `wpix new --go` adds); a script game has no module, so it cannot use these tools. The file must exist: create an effect or an animation definition with `write_asset_document` first. A game's own `wpix-editor` (`editor.tools`) is not used, because it exists only as a WebAssembly build.
+
+The tool has a window by default, so the developer sees what the agent does. `headless: true` runs it without a window for CI and machines without a display: state, `tool_set` and `tool_invoke` work, `tool_screenshot` is refused. The tool ends when the server closes its connection.
+
+The file is shared as for the game. The server writes every edit the tool makes (a `tool_set`, a drag in the window) to the file as a whole new text, and sends the file's text to the tool when anything else changed it: the developer's editor, `write_asset_document`, an edit tool. A change by `write_asset_document` reaches the tool at once; others within half a second. There is no undo in the server. A tool's request to save a new file (its Save as) is carried out inside the asset root and never overwrites a file; a refused request, and a request to open another file, are reported in the `notes` of `tool_state`, and the open tool stays on its file.
+
+| Tool | Does |
+| --- | --- |
+| `tool_open` | Build and open `path` (`headless`). Answers like `tool_state`, plus `build_ms` |
+| `tool_close` | End the tool (asked to quit, killed after 3 s). Files are not changed |
+| `tool_state` | Whether a tool is open and how the last one ended; for an open one its pid, `tool` (`fx`, `anim`, `view`), `capabilities`, `title`, `status`, `problems` and `groups` of controls (id, label, kind, value, limits and flags; a collection has `items`), and `notes`: the errors and requests the tool made since the last call. `group` narrows it to one group. The picture data of items and asset options is left out unless `previews` is true |
+| `tool_set` | Set a control (`id`, `value`) and return the value the tool accepted. A value out of bounds, or for a read-only or disabled control, is an error |
+| `tool_invoke` | Run an action control by its id, or an item command as `<collection id>.<command>` with `arguments` (`{"item": id}`, and `{"item": id, "to": index}` for `move`). It returns when the command ran; read the changed state with `tool_state`. A failed command is an error that keeps the tool's `code`, such as `unknown-command` |
+| `tool_screenshot` | A PNG of the tool's content, never the grid, overlays or panels, as image content with its size and tick (`target` `game` or `window`, `scale`, `keep_alpha`). Needs a window. Nothing is written to disk |
+
+The fx editor's well-known controls, such as `playback.play`, `playback.scrub`, `playback.step`, `fx.restart` and `emitter.add`, are listed with their capabilities in [the tool protocol](../design/tool-protocol.md#capabilities). Playing in real time does not give a repeatable picture: pause with `playback.play`, then set `playback.scrub` or invoke `playback.step`, then take the screenshot. A tool's content is as large as its window, so on a high-resolution display a capture at `scale` 2 can exceed the 4096 pixel limit; use scale 1.
+
+The tool's output is in `read_logs` as the streams `tool-stdout` and `tool-stderr`, and the errors it reported over the protocol as `tool`. Its environment is `WPIX_BRIDGE`, `WPIX_BRIDGE_TOKEN` and `WPIX_HEADLESS`, as described [for the engine](engine/dev-tools.md#host-variables); the server listens on `127.0.0.1` only. Like the game tools, these run no code an agent supplies: the binary is the engine's `wpix-editor`, and what the agent writes reaches it only as the content of a file.
 
 ## Editors
 

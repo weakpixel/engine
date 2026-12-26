@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "weakpixel": {"command": "go", "args": ["tool", "wpix", "mcp"]}
+  }
+}
