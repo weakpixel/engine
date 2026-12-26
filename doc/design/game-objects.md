@@ -40,7 +40,7 @@ One folder of `<group>.god.json` instead of a file per package directory gives t
   With 0 or more than 16 required components the view falls back to `world.Query(...)` with `[]any` assertions.
 - **Optional components** always go through the low-level `World` methods (`GetCompOrNil`, `SetComp(e, values ...any)`, `RemoveComp`).
   `Set` writes all present values with one `SetComp` and removes absent optionals with one `RemoveComp`; that is why no-op structural calls must not bump the world revision ([ECS design](https://github.com/weakpixel/ecs/blob/main/doc/design.md#structural-changes)).
-- `init()` calls `types.RegisterComponent` for every component type the package declares or uses (each schema parsed once into a local, descriptions stripped, `TypeSchema.WithoutDescriptions`, so docs never bloat the binary), then `RegisterFeature` and `RegisterPreset`.
+- `init()` calls `god.RegisterComponent` for every component type the package declares or uses (each schema parsed once into a local, descriptions stripped, `TypeSchema.WithoutDescriptions`, so docs never bloat the binary), then `RegisterFeature` and `RegisterPreset`.
   Several packages register the same foreign component; identical registrations are no-ops.
 
 Required component order in the template follows the field names, sorted.
@@ -143,5 +143,5 @@ Components, features and presets merge by key; identical definitions (docs ignor
 - **Internal components stay in files.**
   `Contacts`, `KinematicTarget` and `ScriptData` are run-time state; `internal` only tells editors to hide them.
   They are still saved and loaded, so a snapshot of a running room round-trips and old files keep working.
-- **Assets** are resolved through a `types.AssetResolver` world resource.
+- **Assets** are resolved through a `god.AssetResolver` world resource.
   `god` defines only the interface; the engine's `resolver` package implements it ([asset-system.md](asset-system.md#authored-data)).

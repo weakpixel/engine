@@ -117,10 +117,10 @@ Entities for new objects are created before any component is decoded, so referen
 When objects were created or deleted, components with entity references are decoded again even if their text is unchanged, because the entity behind an id may be new.
 
 **Prefab instances are expanded first.**
-`types.Prefab.ExpandInstance` turns an instance entry into plain objects: its overrides (`components`, and `children` for the other objects of a [multi-object prefab](../guide/god/game-object-definition.md#multi-object-prefabs)) merged over the prefab's objects, the parts with ids `<id>/<part>`.
+`god.Prefab.ExpandInstance` turns an instance entry into plain objects: its overrides (`components`, and `children` for the other objects of a [multi-object prefab](../guide/god/game-object-definition.md#multi-object-prefabs)) merged over the prefab's objects, the parts with ids `<id>/<part>`.
 Everything after compares merged components, so a saved prefab is just another document version: the session keeps a stamp (`Version`, state) of every prefab it used and re-applies the current document when one changes.
 Prefabs load asynchronously and `Apply` must stay synchronous for a shell that answers every document, so a document with a loading prefab is kept as pending and finished in an edit tick; the bridge answers its `document` then.
-Drags of instances are reduced to overrides in Go (`types.Prefab.PartOverrides`, against the prefab's object expanded for that instance), where the schema is known, so the extension never diffs; it only merges, to show values.
+Drags of instances are reduced to overrides in Go (`god.Prefab.PartOverrides`, against the prefab's object expanded for that instance), where the schema is known, so the extension never diffs; it only merges, to show values.
 Without `WatchInterval` the asset server keeps no Decode results, so a dependent of a changed asset (a variant of a saved base) is read from its file again instead of re-finished.
 
 ## Modes

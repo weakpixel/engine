@@ -2,7 +2,7 @@
 
 # Weakpixel Engine
 
-`github.com/weakpixel/engine` is a small 2D game engine for Go on [Ebiten](https://ebitengine.org). Games are built from plain-struct components on an archetype-based Entity Component System; worlds and prefabs are JSON files of typed "Game Objects" that a code generator derives from annotated Go structs. Around that sit asset loading with hot reload, sprite, text and shader rendering, animation, tilemaps, collision and physics, audio and dialogue voices, input mapping, rooms, browser builds, command-line tools and a level editor. Everything targets Go 1.27.
+`github.com/weakpixel/engine` is a small 2D game engine for Go on [Ebiten](https://ebitengine.org). You make a game with scripts alone, without installing Go, or write it in Go. Games are built from plain-struct components on an archetype-based Entity Component System; worlds and prefabs are JSON files of typed "Game Objects" that a code generator derives from annotated Go structs. Around that sit asset loading with hot reload, sprite, text and shader rendering, animation, tilemaps, collision and physics, audio and dialogue voices, input mapping, rooms, browser builds, command-line tools and a level editor. Everything targets Go 1.27.
 
 The engine builds on three standalone modules with no dependencies of their own:
 
@@ -19,22 +19,32 @@ The engine builds on three standalone modules with no dependencies of their own:
 | Engine Runtime | `github.com/weakpixel/engine/game`, `gfx`, `render`, `anim`, `tilemap`, `collision`, `physics`, `sound`, `speech`, `input`, `room`, ... | The 2D runtime: [engine guide](doc/guide/engine/README.md), start with [`game.Engine`](doc/guide/engine/engine.md) |
 | GOD runtime | `github.com/weakpixel/engine/god` | Registered Game Object schemas, JSON loading and saving |
 | Generator | `go run github.com/weakpixel/engine/tools/wpix gen` | `// +game:*` markers to typed views and GOD files (`<god.specs>/<group>.god.json`) |
-| Tools | `github.com/weakpixel/engine/tools/wpix` | `new`, `gen`, `doc`, `assets`, `anim`, `serve`, `mcp` and more ([tools](doc/guide/tools.md)) |
-| Editor | `github.com/weakpixel/engine/editor/...`, `tools/wpix-editor` | The level editor core for the VSCode extension and the tool shell ([editor](doc/guide/engine/editor.md)) |
+| Scripting | `github.com/weakpixel/engine/goscript`, `script`, `scriptgame` | The goscript language, its engine bindings, and games made of scripts only ([scripting](doc/guide/engine/scripting.md)) |
+| Tools | `github.com/weakpixel/engine/tools/wpix` | `new`, `run`, `export`, `gen`, `doc`, `assets`, `anim`, `serve`, `mcp` and more ([tools](doc/guide/tools.md)) |
+| Editor | `github.com/weakpixel/engine/editor/...`, `tools/wpix-editor` | The level editor core for [Weakpixel Studio](https://github.com/weakpixel/studio) and the tool shell ([editor](doc/guide/engine/editor.md)) |
 | Math | `github.com/weakpixel/engine/xmath` | `float32` vectors, rectangles and matrices |
 
 `god` imports only the ECS module and the standard library, so a program that uses just the ECS and Game Objects compiles no Ebiten code.
 
 ## Quick start
 
-A new game, ready to run, test, build for the browser and edit in VSCode ([wpix new](doc/guide/tools.md#new)):
+Download `wpix` from the [latest release](https://github.com/weakpixel/engine/releases/latest) ([install](doc/guide/start/install.md)), then make a script game:
 
 ```bash
-go run github.com/weakpixel/engine/tools/wpix@latest new mygame
+wpix new mygame
+cd mygame && wpix run
+```
+
+Or make a game in Go (1.27 or later):
+
+```bash
+go run github.com/weakpixel/engine/tools/wpix@latest new --go mygame
 cd mygame && go run .
 ```
 
-Or add the engine to an existing module:
+New here? [Your first game](doc/guide/start/first-game.md) builds a small complete game step by step.
+
+To add the engine to an existing Go module:
 
 ```bash
 go get github.com/weakpixel/engine
@@ -42,10 +52,12 @@ go get github.com/weakpixel/engine
 
 ## Documentation
 
-All documentation lives in [doc/](doc/README.md), in two parts:
+All documentation lives in [doc/](doc/README.md):
 
-- **[Guide](doc/README.md#guide)**, for people who make games with the engine: Game Objects and GOD, the Engine Runtime and the tools. The ECS has its own [guide](https://github.com/weakpixel/ecs/blob/main/doc/README.md), and so has the [asset system](https://github.com/weakpixel/asset/blob/main/doc/guide.md).
-- **[Design](doc/design/README.md)**, for people who work on the engine: architecture, generator, asset library, renderer and editor, with the reasons behind them and what is not built yet.
+- **[Start](doc/README.md#start-here)**: overview, install, the first game, concepts.
+- **[Find a feature](doc/guide/start/features.md)** by what you want to do.
+- **[Reference](doc/README.md#reference)**: every feature, file format and tool. The ECS has its own [guide](https://github.com/weakpixel/ecs/blob/main/doc/README.md), and so has the [asset system](https://github.com/weakpixel/asset/blob/main/doc/guide.md).
+- **[Design](doc/design/README.md)**, for people who work on the engine: how it is built, why, and what is not built yet.
 
 ## Development
 

@@ -20,7 +20,7 @@ The engine's command-line tools are subcommands of one command, `wpix`. It runs 
 | [`wpix mcp`](#mcp) | Serves the project to an AI agent over the Model Context Protocol: components, presets and features, assets, worlds and prefabs |
 | `wpix help [command]`, `wpix version` | Lists the commands or shows one command's usage; prints the module version |
 | [`wpix-runtime`](engine/script-games.md) | Runs a script-only game: a folder with `game.gs` and `assets/` (its own command, `tools/wpix-runtime`; `wpix run` downloads and starts it) |
-| [VSCode extension](#vscode-extension) | Edits documents in a live view of the game ([own repository](https://github.com/weakpixel/weakpixel-engine-vscode)) |
+| [Editors](#editors) | Weakpixel Studio, `wpix-editor` and the older VSCode extension |
 
 Every subcommand exits 0 on success, 1 on errors in the input and 2 on a usage error. The commands are built on [Cobra](https://github.com/spf13/cobra): flags are GNU style (`--long`, and `-o` where a command has an output file), may stand before or after the arguments, and a single-dash long flag such as `-format` is a usage error. `wpix help <command>` (or `<command> --help`) lists a command's flags. Shell completion scripts are not provided.
 
@@ -58,7 +58,7 @@ The `//go:generate` lines below also work as `//go:generate go tool wpix gen` on
 //go:generate go run github.com/weakpixel/engine/tools/wpix gen
 ```
 
-Put the directive in a package that declares `+game:*` markers, run `go mod tidy` once (the generator needs `golang.org/x/tools`) and `go generate`. It writes `zz__gen.go` next to the sources and the package's GOD file into the project's specs folder as `<group>.god.json` (`god.specs` of [`.weakpixel.json`](project-file.md), found by walking up from the package directory), or, without that key, into `build/god` below the module root (build output: it stays out of git, and a fresh clone needs `go generate` once before the extension shows GOD data). `zz__gen.god.json` files from earlier versions next to the sources are removed. A package with functions marked `+script:export` also gets `zz__script.go`, their binding for scripts ([scripting](engine/scripting.md#exporting-go-functions)). It removes stale files it wrote earlier, and refuses to overwrite another package's file in the specs folder (two packages with the same group). Problems are reported all at once as `file:line:col: message`. Markers and the generated API: [Game Object API](god/api-game-object.md). The JSON file: [GOD](god/game-object-definition.md#2-god-json-schema).
+Put the directive in a package that declares `+game:*` markers, run `go mod tidy` once (the generator needs `golang.org/x/tools`) and `go generate`. It writes `zz__gen.go` next to the sources and the package's GOD file into the project's specs folder as `<group>.god.json` (`god.specs` of [`.weakpixel.json`](project-file.md), found by walking up from the package directory), or, without that key, into `build/god` below the module root (build output: it stays out of git, and a fresh clone needs `go generate` once before an editor shows the game's own components). `zz__gen.god.json` files from earlier versions next to the sources are removed. A package with functions marked `+script:export` also gets `zz__script.go`, their binding for scripts ([scripting](engine/scripting.md#exporting-go-functions)). It removes stale files it wrote earlier, and refuses to overwrite another package's file in the specs folder (two packages with the same group). Problems are reported all at once as `file:line:col: message`. Markers and the generated API: [Game Object API](god/api-game-object.md). The JSON file: [GOD](god/game-object-definition.md#2-god-json-schema).
 
 ```go
 //go:generate go run github.com/weakpixel/engine/tools/wpix gen --scripts
@@ -143,7 +143,7 @@ go run ./tools/wpix tileset from-atlas [-o out.png] [--tile WxH] [--columns n] [
 go run ./tools/wpix schema [-o dir] [god inputs...]   # -o is also --out
 ```
 
-Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `atlas` (TexturePacker), `bindings`, `game` ([`game.json`](engine/game-config.md)), `library`, `weakpixel` (`.weakpixel.json`), and `prefab` and `world`. The first six have a fixed shape; `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are a prefab's objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. A tool such as the VSCode extension points `jsonValidation` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
+Writes `<kind>.schema.json` (JSON Schema draft-07) for `anim`, `atlas` (TexturePacker), `bindings`, `game` ([`game.json`](engine/game-config.md)), `library`, `weakpixel` (`.weakpixel.json`), and `prefab` and `world`. The first six have a fixed shape; `prefab` and `world` come from the project's GOD files: every registered component is a property of `components` with its field types, `x-enum` names, asset kinds and doc comments, no component is required, and an object with `prefab` takes overrides. A `world` ([world](engine/worlds.md)) describes the document's fields and its rooms' objects, which are a prefab's objects plus `layer`; the cross references (layer, tileset and room ids, tile counts) are checked by the engine when it loads, not by the schema. In VSCode, point the setting `json.schemas` at the files. The GOD inputs are files, directories or `./...` patterns as for `wpix doc`, default `god.specs` of [`.weakpixel.json`](project-file.md), else `./...`; without GOD files `prefab` and `world` are skipped. Output folder: `-o`, else `schema.out`, else `build/schema`. The files are generated: don't edit them.
 
 ## framelog
 
@@ -221,7 +221,7 @@ What it creates:
 | `.weakpixel.json` | [Project settings](project-file.md): `god.specs` `build/god` (the default), `god.out` `build/god/project.god.json`, `godDoc.out` `build/god-doc`, `assets.root` `assets`, `editor.snap` `pixel`, `editor.grid` 8 |
 | `main.go` | Opens the window and runs the game (not in the editor build). `-assets <dir>` reads loose files with hot reload, `-pack <dir>` writes the [packed build](engine/asset-library.md#packs) |
 | `assets.go`, `assets_web.go` | The asset library: embedded, or packs over HTTP in the browser build with the `webassets` tag |
-| `editor.go` | The [editor build](engine/editor.md#making-a-game-editable-in-vscode) (`-tags editor`) on `editor/host` |
+| `editor.go` | The [editor build](engine/editor.md#making-a-game-editable) (`-tags editor`) on `editor/host` |
 | `main_test.go`, `editor_test.go` | The game and the editor build ticked without a window: the player walks, the editor opens the room |
 | `game/` | Package `game`: `game.go` (settings, input actions, `AddSystems`, `EnterFirstRoom`), `components.go` (a `PlayerControl` component and a `Player` Game Object), `player-system.go`; `zz__gen.go` is generated |
 | `<god.specs>/<group>.god.json` | Generated by `go generate` |
@@ -229,7 +229,7 @@ What it creates:
 | `web/index.html` | The [web shell](engine/web.md) |
 | `Makefile` | `run`, `dev` (loose assets, hot reload), `generate`, `test`, `check`, `doc`, `web`, `web-packed`, `web-dev` (browser build with hot reload), `editor`, `serve`, `clean` |
 | `README.md`, `CLAUDE.md` | What each file is and the commands; short notes for coding agents that point to this guide |
-| `.vscode/extensions.json`, `.gitignore` | Recommends the [VSCode extension](#vscode-extension) and the Go extension; ignores `build/` and `*.wasm` |
+| `.vscode/extensions.json`, `.gitignore` | Recommends the Go extension and the older [VSCode extension](#vscode-extension); ignores `build/` and `*.wasm` |
 
 The first world is `start/start.world.json` in the package `start`. `game.AddSystems` installs the [room director](engine/rooms.md) and `game.EnterFirstRoom` enters its room `start`, which mounts the package first (at once from embedded files, after its pack is mounted in the `webassets` build); the editor build does not call it, because the editor opens the world itself.
 
@@ -282,7 +282,7 @@ go tool wpix mcp [--project dir] [--game dir] [--tags editor,...]
 
 An [MCP](https://modelcontextprotocol.io) server on stdin and stdout for an AI agent such as Claude Code. It serves one client until stdin closes. stdout carries only protocol messages; diagnostics go to stderr. It speaks the protocol revision 2026-07-28 (stateless: no handshake, `server/discover`, the version in each request's `_meta`) and, for older clients, 2025-11-25 and 2025-06-18 through `initialize`. It offers tools only: no resources, prompts or subscriptions. It is written on the standard library; no MCP SDK is linked.
 
-Register it in a game made by [`wpix new`](#new):
+Register it in a Go game made by [`wpix new --go`](#new):
 
 ```sh
 claude mcp add weakpixel -- go tool wpix mcp
@@ -328,7 +328,7 @@ The offline checks are what the game would reject: the document parses (only `na
 
 ### Editing
 
-The edit tools change the file on disk, the way the VSCode extension edits its `TextDocument`: each call reads the current text, changes only the bytes of the edited value (indentation, key order and line ends elsewhere stay, so the git diff is the one or two lines you expect), and writes the file in one step (a temporary file in the same folder, then a rename). They never mutate a running game's state directly: with [a game running](#the-game) on the document, the new text is also sent to it as a `document` message (below); VSCode with the file open picks the change up as it picks up any edit of the file. There is no undo in the server: git and the editor's own undo cover that.
+The edit tools change the file on disk, the way an editor edits its text document: each call reads the current text, changes only the bytes of the edited value (indentation, key order and line ends elsewhere stay, so the git diff is the one or two lines you expect), and writes the file in one step (a temporary file in the same folder, then a rename). They never mutate a running game's state directly: with [a game running](#the-game) on the document, the new text is also sent to it as a `document` message (below); an editor with the file open picks the change up as it picks up any edit of the file. There is no undo in the server: git and the editor's own undo cover that.
 
 An edit is refused, and the file left alone, when its result has a problem the document did not have before. A document that already had problems can therefore still be fixed one problem at a time; the answer lists the problems that remain. Every edit tool answers with `path`, `changed`, the new `sha`, a `diff` (the changed lines) and the remaining `problems`. A tool that takes `expect` (the `sha` of `read_document`) is refused when the file changed since that read, so read-modify-write is safe.
 
@@ -387,7 +387,7 @@ The room, room content, tileset and editor tools work the same way:
 
 ### The game
 
-The game tools run the project's editor build as a child process and drive it over the [editor protocol](../design/editor-protocol.md#protocol), the one the VSCode extension speaks. The build needs `editor.game` (or `--game`): `game_start` runs `go build -tags <tags> -o build/wpix-mcp/<name>` in that package, never next to the source, and starts the binary there. **`build/` must be in `.gitignore`** (the generated starter's is; `game_start` warns when it is not). Only one game runs at a time; it is stopped when the server ends. The tools run the project's own code only: nothing an agent writes is compiled or executed except through the files it edits.
+The game tools run the project's editor build as a child process and drive it over the [editor protocol](../design/editor-protocol.md#protocol), the one Weakpixel Studio speaks. The build needs `editor.game` (or `--game`): `game_start` runs `go build -tags <tags> -o build/wpix-mcp/<name>` in that package, never next to the source, and starts the binary there. **`build/` must be in `.gitignore`** (the generated starter's is; `game_start` warns when it is not). Only one game runs at a time; it is stopped when the server ends. The tools run the project's own code only: nothing an agent writes is compiled or executed except through the files it edits.
 
 By default the game opens a window, so the developer sees what the agent does. `headless: true` (or `WPIX_HEADLESS=1` in the game's environment) runs the same build without a window or sound, ticking at the game's rate, for CI and machines without a display. A headless game draws nothing: `step`, `play` and the edit tools work, `screenshot` is refused.
 
@@ -413,9 +413,19 @@ Environment of the game process (set by the server; see [the engine guide](engin
 
 Safety: no tool runs code an agent supplies: no shell, no scripts, no `go run` of other packages (`game_start` builds the configured editor package only). The edit tools write only the documents and asset files named above, inside the asset root; they delete no file. Every path argument is an asset key (relative to the asset root) or an absolute path inside it; `..`, paths outside the root and symbolic links that lead out of it are refused. A tool's failure (bad arguments, an unknown key, a missing file, a refused edit) comes back as a tool error whose text says what to change. Exit codes: 0 when stdin closes, 1 an unreadable `.weakpixel.json`, 2 usage error.
 
-## VSCode extension
+## Editors
 
-The level editor's VSCode extension lives in its own repository, [weakpixel/weakpixel-engine-vscode](https://github.com/weakpixel/weakpixel-engine-vscode): it opens documents in a live view of your game (built to WebAssembly with `-tags editor`) next to an inspector, and writes every change into the file as a normal VSCode edit. Install, settings, commands and development are in its README. What a game needs for it, and the editor core and protocol it talks to, are here: [Making a game editable in VSCode](engine/editor.md#making-a-game-editable-in-vscode) and [doc/design/editor.md](../design/editor.md).
+| Editor | For |
+| --- | --- |
+| [Weakpixel Studio](https://github.com/weakpixel/studio) | Levels, prefabs, animations, effects and scripts, in a live view of your game. How to use it: [edit visually](start/editing.md) |
+| [`wpix-editor`](engine/editor.md#wpix-editor) | One animation or effect file, or a preview of another asset, in a window |
+
+What a Go game needs for an editor is in [making a game editable](engine/editor.md#making-a-game-editable), and how the editor core and its protocol work in [doc/design/editor.md](../design/editor.md).
+
+### VSCode extension
+
+The older [weakpixel-engine-vscode](https://github.com/weakpixel/weakpixel-engine-vscode) runs the same editor build in a VSCode tab.
+It is no longer maintained; use Weakpixel Studio.
 
 ## make targets
 

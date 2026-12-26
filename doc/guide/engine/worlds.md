@@ -20,6 +20,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 - [Loading a room](#loading-a-room)
 - [The layer table](#the-layer-table)
 - [Moving between rooms](#moving-between-rooms)
+- [Editing the text](#editing-the-text)
 - [Errors](#errors)
 - [Costs](#costs)
 
@@ -62,7 +63,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
       "objects": [
         { "id": "player", "layer": "actors", "components": {
             "Transform": { "Pos": { "X": 48, "Y": 320 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
-            "Sprite": { "Sprite": "chars/player.png", "Layer": 0 } } },
+            "Sprite": { "ID": "chars/player.png", "Layer": 0 } } },
         { "id": "to-loft", "components": {
             "Transform": { "Pos": { "X": 624, "Y": 300 }, "Rot": 0, "Scale": { "X": 1, "Y": 1 } },
             "RoomExit": { "Target": "loft", "World": "", "Spawn": "from-start", "Size": { "X": 16, "Y": 48 },

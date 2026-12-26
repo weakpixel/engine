@@ -1,6 +1,8 @@
-# Script-only games
+# Script games
 
-A script-only game has no Go code: a folder with a `game.gs` and an `assets/` folder.
+This page is the reference of `game.gs` and the script game project; to build one step by step, start with [your first game](../start/first-game.md).
+
+A script game has no Go code: a folder with a `game.gs` and an `assets/` folder.
 `game.gs` describes the game, an optional [`game.json`](game-config.md) holds its settings, and the `wpix-runtime` command builds the engine from that description and opens the window.
 Go games stay as they are; the two modes share the engine, the assets and the [scripts](scripting.md).
 
@@ -28,7 +30,7 @@ wpix export --target web              # build/export/web/: a static site
 wpix eject                            # turns the folder into a Go module that runs the same game.gs
 ```
 
-- [`wpix new`](../tools.md#new) writes a player that walks, a start room and input bindings, and pins the engine version in [`.weakpixel.json`](../project-file.md) (`"engine": "v0.1.0"`). The version pins the runtime: updating the engine is changing that line.
+- [`wpix new`](../tools.md#new) writes a player that walks, a start room and input bindings, and pins the engine version in [`.weakpixel.json`](../project-file.md) (`"engine": "v0.2.0"`). The version pins the runtime: updating the engine is changing that line.
 - [`wpix run`](../tools.md#run) downloads the `wpix-runtime` of that version into a cache folder, checks its checksum, and runs it on the folder. Later runs work offline.
 - [`wpix export`](../tools.md#export) writes the folder to ship: the runtime of the target platform named after the project, `game.gs`, `game.json`, and the assets as a packed library next to it. Copy the folder anywhere, it runs from any working folder, without hot reload. The `web` target is a static site for any file server.
 - [`wpix eject`](../tools.md#eject) is the way to Go: it adds a `go.mod` and a `main.go` that loads `game.gs` through [`scriptgame`](#go-mode), so Go systems and components can join the game.
@@ -228,8 +230,11 @@ These calls set the start; scripts change the camera and sound later with `camer
 
 ## Editing
 
-Built with `-tags editor`, `wpix-runtime` runs the [level editor](editor.md) host on the game: the same `main` runs, the script systems run in Play, and the first room is not started because the editor opens its own file.
-The editor in the browser, and Studio support for script projects, are not built yet.
+[Weakpixel Studio](https://github.com/weakpixel/studio) opens a script game without Go: it downloads the editor files of the release that the project pins ([edit visually](../start/editing.md)).
+
+The [level editor](editor.md) runs the same `main` and runs the script systems in Play.
+The first room is not started, because the editor opens its own file.
+To build the editor files from source, build `wpix-runtime` with `-tags editor`.
 
 ## Go mode
 

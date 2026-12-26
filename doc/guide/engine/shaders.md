@@ -421,7 +421,7 @@ The error reaches `Config.OnAssetError` (by default it is logged) and `render.Sh
 
 ## Hot reload
 
-With [asset hot reload](assets.md#hot-reload) on (`Config.WatchInterval`, or a host calling `Assets().Changed`), saving a `.kage` file recompiles it and swaps the shader in place: the handle stays valid, and sprites, tile layers, particles, layer groups and post passes draw with the new shader on the next frame. A save that does not compile, or that declares `Params` or `Time` with the wrong type, keeps the previous shader drawing and reports `asset: reload failed, keeping previous version: <key>: <error>` once through `Config.OnAssetError`. In the [level editor](../../design/editor.md) the same error is shown in VSCode.
+With [asset hot reload](assets.md#hot-reload) on (`Config.WatchInterval`, or a host calling `Assets().Changed`), saving a `.kage` file recompiles it and swaps the shader in place: the handle stays valid, and sprites, tile layers, particles, layer groups and post passes draw with the new shader on the next frame. A save that does not compile, or that declares `Params` or `Time` with the wrong type, keeps the previous shader drawing and reports `asset: reload failed, keeping previous version: <key>: <error>` once through `Config.OnAssetError`. In the [level editor](../../design/editor.md) the editor shows the same error.
 
 `Params` that come from data follow too: a changed layer `shader` or `shaderParams` reaches the spawned [`TileLayer`](tilemaps.md) when its map reloads, unless game code wrote that field since `Spawn`. `Params` that game code sets (post passes, groups, systems) are code and do not reload.
 
@@ -470,4 +470,4 @@ With [asset hot reload](assets.md#hot-reload) on (`Config.WatchInterval`, or a h
 | `Renderer.DrawFinal(screen, offscreen, geoM)` | `render` | The final pass, for `ebiten.FinalScreenDrawer`. `game.Engine` calls it. |
 | `Renderer.Stats().PostPasses` | `render` | Post passes that ran, the final pass included. |
 
-How it is built and why: [design/engine-renderer.md](../../design/render-effects.md#shaders).
+How it is built and why: [design/render-effects.md](../../design/render-effects.md#shaders).

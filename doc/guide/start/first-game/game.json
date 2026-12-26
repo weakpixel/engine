@@ -1,0 +1,12 @@
+{
+  "title": "Gem run",
+  "window": { "width": 960, "height": 540 },
+  "screen": { "width": 320, "height": 180, "background": "#14121a" },
+  "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"] },
+  "start": { "world": "start/start.world.json", "room": "start" },
+  "collisionLayers": [
+    { "name": "hero", "layer": 1 },
+    { "name": "thing", "layer": 2 }
+  ],
+  "screenLayers": [{ "id": "hud" }]
+}

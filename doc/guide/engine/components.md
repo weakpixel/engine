@@ -114,7 +114,7 @@ box := ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 260}}, gfx.NineSl
 ecs.GetComp[gfx.NineSlice](w, box).Size.X = 200
 ```
 
-With [`ScreenSpace`](#screenspace) the panel is drawn in screen space and not culled. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept. The `Panel` object (`Transform`, `NineSlice`) places one in a room; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
+With [`ScreenSpace`](#screenspace) the panel is drawn in screen space and not culled. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept. An object with a `Transform` and a `NineSlice` places one in a room; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
 
 ## Label
 
@@ -168,11 +168,11 @@ Plays a particle effect (a `*.fx.json` asset) at the entity: spawns, moves and f
 
 ## PlayerSlot
 
-`gfx.PlayerSlot{Player: 1}` says which input player controls the entity: the index for `Router.Player`. A game's controller system reads that player's action state for every entity with the component, so one system drives every player's character. It is a standalone `+game:component`: mark a `*gfx.PlayerSlot` field of your own objects as a component to author it. See [input.md](input.md#the-controller-pattern).
+`gfx.PlayerSlot{Player: 1}` says which input player controls the entity: the index for `Router.Player`. A game's controller system reads that player's action state for every entity with the component, so one system drives every player's character. Worlds and prefabs set it under the key `PlayerSlot`. See [input.md](input.md#the-controller-pattern).
 
 ## Collision components
 
-Package `collision` (GOD group `collision`) has `Collider`: a rect, circle or anim-body shape with the layers it is on and the layers it reacts to. See [collision.md](collision.md#collider).
+Package `collision` has `Collider`: a rect, circle or anim-body shape with the layers it is on and the layers it reacts to. See [collision.md](collision.md#collider).
 
 ## Room components
 

@@ -1,9 +1,13 @@
-# Getting started
+# Getting started with a Go game
 
-This page is a tour of the project that [`wpix new`](../tools.md#new) creates: what each file does, how to add a component and a system, how to open the level editor, and how to test.
+This page is a tour of the project that [`wpix new --go`](../tools.md#new) creates: what each file does, how to add a component and a system, how to open the level editor, and how to test.
+It is for people who write their game in Go.
+If you want to start without Go, read [your first game](../start/first-game.md); which one to choose is in the [overview](../start/overview.md#two-ways-to-make-a-game).
+
+You need Go 1.27 or later.
 
 ```sh
-go run github.com/weakpixel/engine/tools/wpix@latest new mygame
+go run github.com/weakpixel/engine/tools/wpix@latest new --go mygame
 cd mygame
 make run          # WASD or the arrow keys walk, Shift runs, Esc quits
 ```
@@ -23,7 +27,7 @@ To wire those pieces yourself instead, see [rendering.md](rendering.md#without-g
 | `assets/start/start.world.json` | The first [world](worlds.md), with one room. It places one instance of the player prefab |
 | `assets/global/prefabs/player.prefab.json` | The player prefab: a sprite, its position and its `PlayerControl` values |
 | `assets/global/input/player.bindings.json` | The keys and gamepad buttons of the actions |
-| `editor.go` | The editor build (`-tags editor`) that the VSCode extension runs |
+| `editor.go` | The editor build (`-tags editor`) that a level editor runs |
 | `main_test.go` | Runs the game without a window and checks that the player walks |
 | `editor_test.go` | Runs the editor build without a window and checks that it opens the room |
 | `assets.go` | Where the assets come from: embedded in the binary (`assets_web.go`: packs over HTTP in the `webassets` browser build) |
@@ -56,7 +60,7 @@ type Health struct {
 ```
 
 Put it in `game/components.go`, add it to the `Player` view if code should query it with the player (a `+game:component` field of `Player`), and run `make generate`.
-Then give an object the component in the editor (the inspector's **Add component** list), or in a world or prefab file under the key `<group>:Health`.
+Then give an object the component in the editor (the inspector's **Add component** list), or in a world or prefab file under the key `Health`.
 The markers and generated views are explained in [Game Objects](../god/api-game-object.md).
 
 ## Add a system
@@ -81,7 +85,7 @@ Open the project in [Weakpixel Studio](https://github.com/weakpixel/studio) and 
 The game runs in the editor with your systems paused; Play runs them.
 Every change you make there is written into the world file.
 `make editor` opens the same editor in a window of its own.
-See [editor.md](editor.md#making-a-game-editable-in-vscode).
+See [editor.md](editor.md#making-a-game-editable).
 
 ## Test
 
@@ -121,5 +125,7 @@ See [web.md](web.md).
 
 ## Next steps
 
+- [Concepts](../start/concepts.md): how objects, systems, rooms and assets fit together.
+- [What do you want to do?](../start/features.md): the page for each feature.
 - [Recipes](../recipes/README.md): short, tested pages for common tasks, such as a pause menu, bullets, a door to another room and a platformer character.
 - The [engine guide](README.md): every package of the Engine Runtime.

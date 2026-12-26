@@ -4,7 +4,7 @@ A 2D game engine for Go: the Engine Runtime on Ebiten (module `github.com/weakpi
 
 ## The docs are the spec
 
-`doc/` holds all documentation ([doc/README.md](doc/README.md) is the map). `doc/guide/` is the public API and behavior: implement against it. `doc/design/` is how and why, plus what is not built yet; [doc/design/README.md](doc/design/README.md) lists every page with its status, so read that table and then only the page you need. Every topic has one home; link to it.
+`doc/` holds all documentation ([doc/README.md](doc/README.md) is the map). `doc/guide/` is the public API and behavior: implement against it; `doc/guide/start/` teaches new users, and tests run its tutorial and the scripts of [goscript.md](doc/guide/engine/goscript.md). `doc/design/` is how and why, plus what is not built yet; [doc/design/README.md](doc/design/README.md) lists every page with its status, so read that table and then only the page you need. Every topic has one home; link to it.
 
 - Code and a doc disagree: fix the code, or fix the doc in the same change and say so. Never silently pick one.
 - Behavior the docs leave open: decide, implement, test, and add it to the doc.

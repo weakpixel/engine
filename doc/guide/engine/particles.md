@@ -131,7 +131,7 @@ Both apply at spawn only. A live particle keeps its direction and size when the 
 
 ## Authoring
 
-`wpix-editor <file>.fx.json` makes and edits effect files (a file that does not exist yet starts from the default effect) with presets, pickers and a live preview ([the fx tool](editor.md#the-fx-tool)); in VSCode a `*.fx.json` opens it on a double click. A file is also easy to write by hand. Place an effect in a room by dropping the file on it or by giving an object a `Transform` and a `ParticleEmitter` (the Particles preset). Effects of a game live in `global/fx/` (or the package of the room that uses them): an effect nothing references is an entry of its [asset library](asset-library.md) package, and its image and shader are loaded with it.
+`wpix-editor <file>.fx.json` makes and edits effect files (a file that does not exist yet starts from the default effect) with presets, pickers and a live preview ([the fx tool](editor.md#the-fx-tool)); Weakpixel Studio opens a `*.fx.json` in the same tool. A file is also easy to write by hand. Place an effect in a room by dropping the file on it or by giving an object a `Transform` and a `ParticleEmitter` (the Particles preset). Effects of a game live in `global/fx/` (or the package of the room that uses them): an effect nothing references is an entry of its [asset library](asset-library.md) package, and its image and shader are loaded with it.
 
 ## From scripts
 
@@ -144,4 +144,4 @@ Both apply at spawn only. A live particle keeps its direction and size when the 
 - Set `max` to what the effect needs. It sizes the pool and caps the work.
 - A simulation tick and the extract allocate nothing once the pools exist; the system looks the effect up once per entity per tick.
 - Measured numbers: [engine README](README.md#performance).
-- Not built: flipbook particles, curves and gradients, collisions, sub-emitters, trails. The design decisions are in [engine-renderer.md](../../design/simulation.md#particles).
+- Not built: flipbook particles, curves and gradients, collisions, sub-emitters, trails. The design decisions are in [simulation.md](../../design/simulation.md#particles).

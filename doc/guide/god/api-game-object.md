@@ -14,7 +14,7 @@ Markers are whole `//` comment lines.
 | --- | --- | --- |
 | `+game:view` | struct type | Generate a view for this struct. Takes no arguments. The former `+game:object` is reported as renamed. |
 | `+game:component` | field | The field is a component. `*T` is read/write; `T` is a read-only value component. No arguments: the identity belongs to the type. |
-| `+game:component` | struct type | Register the type as a component (`CID_<Type>`, in the GOD and in `types.Components()`) even if no view uses it. A type defined from a struct of its own package (`type HUDSprite Sprite`) is allowed too: it has the base's fields and their `+game:asset`, `+game:runtime` and `+game:default` markers. Accepts `:group=g,name=n` to set its [identity](game-object-definition.md#identity), the key `name` or `group.name` (defaults: the package's group, else none, and the Go type name). |
+| `+game:component` | struct type | Register the type as a component (`CID_<Type>`, in the GOD and in `god.Components()`) even if no view uses it. A type defined from a struct of its own package (`type HUDSprite Sprite`) is allowed too: it has the base's fields and their `+game:asset`, `+game:runtime` and `+game:default` markers. Accepts `:group=g,name=n` to set its [identity](game-object-definition.md#identity), the key `name` or `group.name` (defaults: the package's group, else none, and the Go type name). |
 | `+game:optional` | pointer field | The component may be absent. |
 | `+game:embed` | field | Flatten another `+game:view` into this one. |
 | `+game:asset:kind=k` | `json:"-"` field of a component struct | The field is an asset handle; in the schema and serialized GOD it is a key string (`format: "asset"`, `x-asset: k`). |
@@ -66,7 +66,7 @@ This table is the one list of markers; [game-object-definition.md](game-object-d
 //go:generate go run github.com/weakpixel/engine/tools/wpix gen
 ```
 
-`go generate` writes `zz__gen.go` into the package, and the package's GOD file into the project's specs folder (`god.specs` of [`.weakpixel.json`](../project-file.md), as `<group>.god.json`, or `<package name>.god.json` without a group) or, without one, `zz__gen.god.json` next to the sources. Do not edit them by hand. Everything it uses from `ecs` is exported API, so it works from any module (run `go mod tidy` after adding the directive; the generator needs `golang.org/x/tools`).
+`go generate` writes `zz__gen.go` into the package, and the package's GOD file into the project's specs folder (`god.specs` of [`.weakpixel.json`](../project-file.md), as `<group>.god.json`, or `<package name>.god.json` without a group) or, without one, into `build/god` below the module root. Do not edit them by hand. Everything it uses from `ecs` is exported API, so it works from any module (run `go mod tidy` after adding the directive; the generator needs `golang.org/x/tools`).
 
 It generates:
 
@@ -84,7 +84,7 @@ world := ecs.NewWorld()
 heroes := gametypes.NewHeroView(world)
 ```
 
-`New<Object>View` returns an `<Object>View` **value** bound to one `World`; it holds no entity state. Create it once and keep it — copies share the same underlying state, like [`ViewN`](https://github.com/weakpixel/ecs/blob/main/doc/api-generic.md#views). It has the same method set as a `ViewN`, with the object struct in place of `ComponentsN`:
+`New<Object>View` returns an `<Object>View` **value** bound to one `World`; it holds no entity state. Create it once and keep it: copies share the same underlying state, like [`ViewN`](https://github.com/weakpixel/ecs/blob/main/doc/api-generic.md#views). It has the same method set as a `ViewN`, with the object struct in place of `ComponentsN`:
 
 | Method | Description |
 | --- | --- |
