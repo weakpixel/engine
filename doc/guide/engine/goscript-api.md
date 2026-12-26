@@ -795,6 +795,14 @@ room.LayerClear returns the color SetLayerClear sets: the world's, also in a roo
 room.LayerClear(id string) Color
 ```
 
+### `room.LayerGlow`
+
+room.LayerGlow returns the strength SetLayerGlow sets: the world's, also in a room that shows its own. The errors are SetLayerParam's.
+
+```text
+room.LayerGlow(id string) float
+```
+
 ### `room.LayerParam`
 
 room.LayerParam returns number i (0 to 3) of the Params SetLayerParam sets, to ease from the value it has: the world's, also in a room that shows its own. The errors are SetLayerParam's.
@@ -817,6 +825,14 @@ room.OwnLayerClear returns the color the active room shows. The errors are SetOw
 
 ```text
 room.OwnLayerClear(id string) Color
+```
+
+### `room.OwnLayerGlow`
+
+room.OwnLayerGlow returns the strength of the glow the active room shows, to ease from it. The errors are SetOwnLayerParam's.
+
+```text
+room.OwnLayerGlow(id string) float
 ```
 
 ### `room.OwnLayerParam`
@@ -859,6 +875,14 @@ room.SetLayerClear sets the color a layer with an effect starts from in every fr
 room.SetLayerClear(id string, c Color)
 ```
 
+### `room.SetLayerGlow`
+
+room.SetLayerGlow sets the strength of the glow of a layer with an effect; 0 is none. An effect without a glow in the world file glows with the default threshold and radius. It is the world's value as SetLayerParam's is, with the same errors.
+
+```text
+room.SetLayerGlow(id string, strength float)
+```
+
 ### `room.SetLayerParam`
 
 room.SetLayerParam sets number i of the Params the shader of a layer's effect reads: 0 is Params.x, 3 is Params.w. It is the world's value: it stays while the world does, across its rooms, and starts from the world file again with another world. A room with Params of its own for the layer keeps showing those. An unknown layer, a layer without an effect, or no world, is an error.
@@ -881,6 +905,14 @@ room.SetOwnLayerClear sets the color a layer starts from in every frame, for the
 
 ```text
 room.SetOwnLayerClear(id string, c Color)
+```
+
+### `room.SetOwnLayerGlow`
+
+room.SetOwnLayerGlow sets the strength of the glow of a layer for the active room only; 0 is none. It lasts as long as SetOwnLayerParam's change, with the same errors.
+
+```text
+room.SetOwnLayerGlow(id string, strength float)
 ```
 
 ### `room.SetOwnLayerParam`
@@ -959,6 +991,14 @@ screen.LayerClear returns the color SetLayerClear sets, to ease from the one it 
 screen.LayerClear(id string) Color
 ```
 
+### `screen.LayerGlow`
+
+screen.LayerGlow returns the strength SetLayerGlow sets, to ease from the one it has. The errors are SetLayerParam's.
+
+```text
+screen.LayerGlow(id string) float
+```
+
 ### `screen.LayerParam`
 
 screen.LayerParam returns number i (0 to 3) of the Params of a screen layer's effect, to ease from the value it has. The errors are SetLayerParam's.
@@ -973,6 +1013,22 @@ screen.LayerVisible reports whether a screen layer shows; false for an unknown l
 
 ```text
 screen.LayerVisible(id string) bool
+```
+
+### `screen.PostOn`
+
+screen.PostOn reports whether a post effect is switched on.
+
+```text
+screen.PostOn(name string) bool
+```
+
+### `screen.PostParam`
+
+screen.PostParam returns the number SetPostParam sets, to ease from the one it has.
+
+```text
+screen.PostParam(name string, i int) float
 ```
 
 ### `screen.ResetLayer`
@@ -991,6 +1047,14 @@ screen.SetLayerClear sets the color a screen layer with an effect starts from in
 screen.SetLayerClear(id string, c Color)
 ```
 
+### `screen.SetLayerGlow`
+
+screen.SetLayerGlow sets the strength of the glow of a screen layer with an effect; 0 is none. It lasts as long as SetLayerParam's value, with the same errors.
+
+```text
+screen.SetLayerGlow(id string, strength float)
+```
+
 ### `screen.SetLayerParam`
 
 screen.SetLayerParam sets number i of the Params the shader of a screen layer's effect reads: 0 is Params.x, 3 is Params.w. The value stays until it is set again, in every room and world. A layer without an effect is an error.
@@ -1005,6 +1069,22 @@ screen.SetLayerVisible shows or hides a screen layer with everything on it. An u
 
 ```text
 screen.SetLayerVisible(id string, on bool)
+```
+
+### `screen.SetPost`
+
+screen.SetPost switches a post effect on or off: one of "post" in game.json, such as the scanlines a menu lets the player turn off. It lasts until it is called again. An unknown effect is an error, as in every function here.
+
+```text
+screen.SetPost(name string, on bool)
+```
+
+### `screen.SetPostParam`
+
+screen.SetPostParam sets number i of a post effect: of the Params of its shader (0 is Params.x, 3 is Params.w), or of a bloom the threshold (0), the strength (1) or the radius (2). It lasts until it is set again.
+
+```text
+screen.SetPostParam(name string, i int, v float)
 ```
 
 ## `sound` namespace

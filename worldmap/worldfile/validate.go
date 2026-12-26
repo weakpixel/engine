@@ -129,6 +129,9 @@ func checkEffect(e *errs, path string, fx *Effect) {
 	if _, err := ParseColor(fx.Clear); err != nil {
 		e.add(fieldPath(path, "clear"), "%v", err)
 	}
+	if fx.Glow != nil {
+		fx.Glow.check(e, fieldPath(path, "glow"))
+	}
 }
 
 // checkLayer validates one layer: its kind and the fields its kind allows.
@@ -252,7 +255,7 @@ func (f *File) checkRoomEffects(e *errs, path string, r *Room) {
 		if fx.Off && fx != (RoomEffect{Off: true}) {
 			e.add(at, "off with other fields")
 		}
-		checkEffect(e, at, &Effect{Blend: fx.Blend, Clear: fx.Clear})
+		checkEffect(e, at, &Effect{Blend: fx.Blend, Clear: fx.Clear, Glow: fx.Glow})
 	}
 }
 

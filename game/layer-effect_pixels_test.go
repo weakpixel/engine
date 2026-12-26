@@ -212,3 +212,37 @@ func TestEffectOverLayersPixels(t *testing.T) {
 		}
 	}
 }
+
+// TestGlowPixels: the glow of a layer in the world file shines beside its
+// tiles, and a room's own glow without strength turns it off there.
+func TestGlowPixels(t *testing.T) {
+	lit := func(layer, room string) int {
+		world := strings.Replace(roomWorld(`[]`), `"tilesets":["t"]}`, `"tilesets":["t"]`+layer+`}`, 1)
+		files := roomFiles(t, strings.Replace(world, `{"id":"start",`, `{"id":"start",`+room, 1))
+		files["t.png"] = &fstest.MapFile{Data: redPNG(t, files["t.png"].Data)}
+		e := newRoomEngine(t, files, nil)
+		mustLoadRoom(t, e, "w.world.json", "start")
+		e.Update()
+		w, h := e.Layout(0, 0)
+		screen := ebiten.NewImage(w, h)
+		defer screen.Deallocate()
+		e.Draw(screen)
+		n := 0
+		for y := range h {
+			for x := range w {
+				if rgba(screen, x, y).R > 0 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	const glow, off = `,"effect":{"glow":{"strength":2}}`, `"effects":{"ground":{"glow":{"strength":0}}},`
+	plain := lit("", "")
+	if got := lit(glow, ""); plain == 0 || got <= plain {
+		t.Errorf("%d red pixels with a glow, %d without", got, plain)
+	}
+	if got := lit(glow, off); got != plain {
+		t.Errorf("%d red pixels in a room that turns the glow off, want %d", got, plain)
+	}
+}

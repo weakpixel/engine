@@ -129,6 +129,7 @@ func TestConfigErrors(t *testing.T) {
 		{"conflict and a bad call", "engine.TPS(1)\nengine.Players(\"a\")", `{"tps": 1}`, []string{`sets "tps" too`, "game.gs:5:"}},
 		{"transition in both", "engine.Transition(\"a\", \"b.kage\")", "{\"transitions\": [\n{\"name\": \"a\", \"shader\": \"a.kage\"}]}", []string{`: engine.Transition: game.json:2:1 defines the transition "a" too; keep one of them`}},
 		{"default in both", "engine.Rooms(engine.RoomConfig{Default: \"cut\"})", `{"defaultTransition": "fade"}`, []string{`: engine.Rooms: field Default: game.json:1:2 sets "defaultTransition" too; keep one of them`}},
+		{"final pass in both", "engine.FinalPass(engine.Pass{Shader: \"a.kage\"})", `{"post": [{"name": "crt", "shader": "b.kage", "final": true}]}`, []string{`: engine.FinalPass: game.json:1:11 defines the final pass "crt" too; keep one of them`}},
 		{"unknown default", "", `{"defaultTransition": "a"}`, []string{`game.json:1:2: defaultTransition: the game has no transition "a"`}},
 		{"empty file", "", ``, []string{"game.json:1:1: "}},
 	}
@@ -181,5 +182,36 @@ func TestApplyWindowTitleAndSize(t *testing.T) {
 func TestConfigLimits(t *testing.T) {
 	if gameconfig.MaxPlayers != input.MaxPlayers || gameconfig.WorldSuffix != worldfile.Suffix {
 		t.Errorf("gameconfig has %d players and %q, want %d and %q", gameconfig.MaxPlayers, gameconfig.WorldSuffix, input.MaxPlayers, worldfile.Suffix)
+	}
+}
+
+// TestConfigPost: the effects of game.json come before the passes of game.gs,
+// whose targets count behind those of the blooms.
+func TestConfigPost(t *testing.T) {
+	g, err := loadBoth(`	engine.StartWorld("a.world.json", "", "")
+	half := engine.PostTarget(2)
+	engine.PostPass(engine.Pass{Shader: "own.kage", Out: half})`,
+		`{"post": [{"name": "glow", "bloom": {"threshold": 0, "strength": 2}}, {"name": "grade", "shader": "grade.kage", "params": [1], "off": true}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := g.Config(game.Config{NoAudio: true, InlineAssets: true, OnAssetError: func(error) {}}, fstest.MapFS{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := game.New(cfg)
+	t.Cleanup(e.Close)
+	for _, step := range g.steps[:2] {
+		step(e)
+	}
+	passes := e.Post().Passes
+	if len(passes) != 7 || e.PostOn("grade") || !e.PostOn("glow") || e.PostParam("grade", 0) != 1 || e.PostParam("glow", 1) != 2 {
+		t.Fatalf("%d passes: %+v", len(passes), passes)
+	}
+	if v := e.PostParam("glow", 0); v <= 0 || v > 0.001 {
+		t.Errorf("a threshold of 0 is %v", v)
+	}
+	if own := passes[6]; int(own.Out) != len(e.Post().Targets) || own.Out != 4 {
+		t.Errorf("the pass of game.gs writes target %d of %d", own.Out, len(e.Post().Targets))
 	}
 }

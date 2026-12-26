@@ -265,6 +265,10 @@ func (d *describer) postPassCall(c *goscript.Call) error {
 // resolution (PostChain.Final). It reads the frame; Src, Extra and Out do
 // not apply.
 func (d *describer) finalPassCall(c *goscript.Call) error {
+	if name := d.finalPost(); name != "" {
+		d.conflicts = append(d.conflicts, fmt.Errorf("%s: engine.FinalPass: %s defines the final pass %q too; keep one of them", c.Pos(), d.config.PostPos(name), name))
+		return nil
+	}
 	if d.final {
 		return errors.New("called twice: the chain has one final pass")
 	}
@@ -300,6 +304,10 @@ func (d *describer) postTargetCall(c *goscript.Call) error {
 	return nil
 }
 
+// bloomTargets are the targets of a bloom: half, quarter and scratch (see
+// PostChain.AddBloom).
+const bloomTargets = 3
+
 // bloomCall is engine.Bloom(engine.BloomConfig{...}): the engine's bloom
 // passes appended to the chain (PostChain.AddBloom), which declares three
 // targets of its own.
@@ -311,7 +319,7 @@ func (d *describer) bloomCall(c *goscript.Call) error {
 	if err := d.input(opts.Src); err != nil {
 		return fmt.Errorf("Src: %w", err)
 	}
-	d.targets += 3 // half, quarter and scratch: see PostChain.AddBloom
+	d.targets += bloomTargets
 	conf := *opts
 	d.g.steps = append(d.g.steps, func(e *game.Engine) { e.Post().AddBloom(conf) })
 	return nil

@@ -191,6 +191,8 @@ type Effect struct {
 	// "" for transparent. Read it with [ParseColor].
 	Clear       string `json:"clear,omitempty"`
 	SampleBelow bool   `json:"sampleBelow,omitempty"`
+	// Glow is nil for none.
+	Glow *Glow `json:"glow,omitempty"`
 }
 
 // BlendNames are the valid values of [Effect.Blend], in the order of the

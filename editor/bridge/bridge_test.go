@@ -119,7 +119,7 @@ func TestReadyAndDocument(t *testing.T) {
 	for _, c := range ready[0]["capabilities"].([]any) {
 		caps = append(caps, c.(string))
 	}
-	if want := []string{"object.parallax-panel", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.layer", "stage.play", "world.collision-layers", "world.effect-from", "world.image-scroll", "world.layer-chunks", "world.layer-hidden", "world.one-way-tiles", "world.room-effects", "world.room-own-effects", "world.rooms", "world.transitions"}; !slices.Equal(caps, want) {
+	if want := []string{"game.post", "object.parallax-panel", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.layer", "stage.play", "world.collision-layers", "world.effect-from", "world.image-scroll", "world.layer-chunks", "world.layer-glow", "world.layer-hidden", "world.one-way-tiles", "world.room-effects", "world.room-own-effects", "world.rooms", "world.transitions"}; !slices.Equal(caps, want) {
 		t.Errorf("ready capabilities = %v, want %v", caps, want)
 	}
 	if !slices.IsSorted(Capabilities) {
@@ -549,6 +549,21 @@ func TestSettingsScripts(t *testing.T) {
 	f.recv(`{"type":"settings","scripts":true}`)
 	if !f.b.Scripts() || !rt.Enabled() {
 		t.Error("scripts off after settings scripts:true")
+	}
+}
+
+// TestSettingsPost: the post part shows the post effects in edit mode; a
+// message without it keeps the choice.
+func TestSettingsPost(t *testing.T) {
+	f := newFixture(t)
+	f.recv(`{"type":"settings","post":true}`)
+	f.recv(`{"type":"settings","snap":"grid"}`)
+	if !f.b.PostShown() {
+		t.Error("post effects hidden after settings post:true")
+	}
+	f.recv(`{"type":"settings","post":false}`)
+	if f.b.PostShown() {
+		t.Error("post effects shown after settings post:false")
 	}
 }
 

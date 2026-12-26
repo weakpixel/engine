@@ -270,6 +270,9 @@ func (b *Bridge) settings(m inbound) {
 	if m.Scripts != nil {
 		b.SetScripts(*m.Scripts)
 	}
+	if m.Post != nil {
+		b.SetPostShown(*m.Post)
+	}
 	if m.Background != nil && !b.InStage() {
 		b.setEditBackground(*m.Background)
 	}

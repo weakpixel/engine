@@ -27,7 +27,7 @@ e := game.New(game.Config{
 })
 ```
 
-`effect` has the fields of a [world layer's effect](worlds.md#layers): `shader`, `params`, `blend`, `clear` and `sampleBelow`.
+`effect` has the fields of a [world layer's effect](worlds.md#layers): `shader`, `params`, `blend`, `clear`, `sampleBelow` and [`glow`](worlds.md#a-layer-that-glows).
 Unlike a world layer's, its shader runs only while something is on the layer, so the effect of a pause screen comes and goes with its prefab.
 Its shader loads into the global scope at the start.
 
@@ -83,6 +83,7 @@ world.Spawn(comp.Transform{Pos: vec2(8, 8)}, comp.ScreenSpace{},
 | `screen.SetLayerVisible(id, on)`, `LayerVisible(id)` | `e.SetScreenLayerVisible(id, on)`, `ScreenLayerVisible(id)` | Hide and show the layer |
 | `screen.SetLayerParam(id, i, v)`, `LayerParam(id, i)` | `e.SetScreenLayerParam(id, i, v)`, `ScreenLayerParam(id, i)` | Set and read one number of the effect's `Params` |
 | `screen.SetLayerClear(id, color)`, `LayerClear(id)` | `e.SetScreenLayerClear(id, color)`, `ScreenLayerClear(id)` | Set and read the effect's clear color |
+| `screen.SetLayerGlow(id, strength)`, `LayerGlow(id)` | `e.SetScreenLayerGlow(id, strength)`, `ScreenLayerGlow(id)` | Set and read the strength of the effect's glow |
 | `screen.ResetLayer(id)` | `e.ResetScreenLayer(id)` | Take back every change of the layer |
 | | `e.ScreenLayerGroup(id)` | Change any other option of the [group](post-processing.md#layer-groups) but its range |
 

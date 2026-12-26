@@ -157,6 +157,18 @@ func gameShape() (*god.TypeSchema, error) {
 		s.Minimum = god.Ptr(0.0)
 		return s
 	}
+	amount := func(desc string, most float64) *god.TypeSchema {
+		s := seconds(desc)
+		s.Maximum = god.Ptr(most)
+		return s
+	}
+	glow := func(desc string) *god.TypeSchema {
+		return obj(desc, nil, map[string]*god.TypeSchema{
+			"threshold": amount("Brightness above which a pixel glows (default 0.7).", 1),
+			"strength":  amount("Scales the glow; 0 is none (default 1).", worldfile.MaxGlowStrength),
+			"radius":    amount("How far it reaches: 1 is about 8 pixels (default 1).", worldfile.MaxGlowRadius),
+		})
+	}
 	collisionLayer := integer("Number of the layer, the bit in a collider's Layer and Mask.", 0)
 	collisionLayer.Maximum = god.Ptr(float64(gameconfig.MaxCollisionLayer))
 	return obj("", nil, map[string]*god.TypeSchema{
@@ -165,10 +177,18 @@ func gameShape() (*god.TypeSchema, error) {
 			"effect": obj("Draw the layer into its own image and composite it.", nil, map[string]*god.TypeSchema{
 				"shader": str("Asset key of a Kage shader."), "params": params, "blend": blend, "clear": clearColor,
 				"sampleBelow": boolean("The shader reads what is drawn below the layer."),
+				"glow":        glow("The bright parts of the layer shine over what is around them."),
 			}),
 		})),
 		"collisionLayers": list(obj("The name of a collision layer.", []string{"name", "layer"}, map[string]*god.TypeSchema{
 			"name": str("Name that the tile layers of worlds and scripts use."), "layer": collisionLayer,
+		})),
+		"post": list(obj("An effect over the finished picture, the HUD included. The list is in the order they run.", []string{"name"}, map[string]*god.TypeSchema{
+			"name":   str("Name that scripts switch it by."),
+			"shader": str("Asset key of a Kage shader. An effect has a shader or a bloom."), "params": params,
+			"bloom": glow("The bright parts of the whole picture glow."),
+			"off":   boolean("Start switched off."),
+			"final": boolean("Run the shader at the resolution of the window, for scanlines; only the last effect."),
 		})),
 		"transitions": list(obj("A room transition drawn by a shader.", []string{"name", "shader"}, map[string]*god.TypeSchema{
 			"name":   str("Name that exits and scripts choose it by."),

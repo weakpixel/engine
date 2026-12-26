@@ -58,6 +58,7 @@ type Engine struct {
 	// screenLayers are Config.ScreenLayers, installed for good.
 	screenLayers *worldmap.Installed
 	post         *render.PostChain
+	postEffects  postEffects // the effects of Config.Post in post
 	layout       render.Layout
 
 	audio *sound.AudioSystem
@@ -303,6 +304,7 @@ func New(cfg Config) *Engine {
 	e.groups = &render.GroupConfig{}
 	e.installScreenLayers()
 	e.post = &render.PostChain{}
+	e.installPost()
 	e.screen = &extract.Screen{Size: image.Pt(cfg.Width, cfg.Height)}
 	e.layout = render.Layout{Width: cfg.Width, Height: cfg.Height, Integer: cfg.IntegerScale}
 	e.registerResources()
@@ -474,8 +476,10 @@ func (e *Engine) Groups() *render.GroupConfig { return e.groups }
 // finished frame and an optional final pass at window resolution, for
 // example
 //
-//	e.Post().Passes = []render.Pass{{Shader: vignette, Params: [4]float32{0.6}}}
+//	e.Post().Passes = append(e.Post().Passes, render.Pass{Shader: vignette, Params: [4]float32{0.6}})
 //	e.Post().Final = &render.Pass{Shader: crt}
+//
+// The effects of [Config.Post] are its first passes: add others behind them.
 //
 // It is also a World resource (ecs.GetResource[render.PostChain]), so
 // systems can change a pass's Params or Off between frames.

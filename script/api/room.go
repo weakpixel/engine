@@ -224,6 +224,31 @@ func roomLayerClear(ctx *game.Context, id string) (gfx.Color, error) {
 	return ctx.Engine.WorldLayerClear(id), nil
 }
 
+// roomSetLayerGlow sets the strength of the glow of a layer with an effect; 0 is
+// none. An effect without a glow in the world file glows with the default
+// threshold and radius. It is the world's value as SetLayerParam's is, with
+// the same errors.
+//
+// +script:export:ns=room,name=SetLayerGlow
+func roomSetLayerGlow(ctx *game.Context, id string, strength float32) error {
+	if err := checkLayerEffect(ctx, id); err != nil {
+		return err
+	}
+	ctx.Engine.SetWorldLayerGlow(id, strength)
+	return nil
+}
+
+// roomLayerGlow returns the strength SetLayerGlow sets: the world's, also in a
+// room that shows its own. The errors are SetLayerParam's.
+//
+// +script:export:ns=room,name=LayerGlow
+func roomLayerGlow(ctx *game.Context, id string) (float32, error) {
+	if err := checkLayerEffect(ctx, id); err != nil {
+		return 0, err
+	}
+	return ctx.Engine.WorldLayerGlow(id), nil
+}
+
 // checkOwnEffect returns an error when the current world has no layer id or
 // the layer shows no effect in the active room.
 func checkOwnEffect(ctx *game.Context, id string) error {
@@ -286,6 +311,30 @@ func roomOwnLayerClear(ctx *game.Context, id string) (gfx.Color, error) {
 		return 0, err
 	}
 	return ctx.Engine.RoomLayerClear(id), nil
+}
+
+// roomSetOwnLayerGlow sets the strength of the glow of a layer for the active
+// room only; 0 is none. It lasts as long as SetOwnLayerParam's change, with
+// the same errors.
+//
+// +script:export:ns=room,name=SetOwnLayerGlow
+func roomSetOwnLayerGlow(ctx *game.Context, id string, strength float32) error {
+	if err := checkOwnEffect(ctx, id); err != nil {
+		return err
+	}
+	ctx.Engine.SetRoomLayerGlow(id, strength)
+	return nil
+}
+
+// roomOwnLayerGlow returns the strength of the glow the active room shows, to
+// ease from it. The errors are SetOwnLayerParam's.
+//
+// +script:export:ns=room,name=OwnLayerGlow
+func roomOwnLayerGlow(ctx *game.Context, id string) (float32, error) {
+	if err := checkOwnEffect(ctx, id); err != nil {
+		return 0, err
+	}
+	return ctx.Engine.RoomLayerGlow(id), nil
 }
 
 // roomResetLayer takes back what the game changed on a layer: its visibility

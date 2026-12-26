@@ -20,7 +20,8 @@ type BloomOptions struct {
 	Src TargetID
 }
 
-func (o BloomOptions) withDefaults() BloomOptions {
+// WithDefaults returns o with the default for every field that is zero.
+func (o BloomOptions) WithDefaults() BloomOptions {
 	if o.Threshold == 0 {
 		o.Threshold = 0.7
 	}
@@ -71,7 +72,7 @@ func (p *PostChain) AddBloom(opts BloomOptions) Bloom {
 
 // Set changes the options of the bloom; zero fields take their defaults.
 func (b Bloom) Set(p *PostChain, opts BloomOptions) {
-	o := opts.withDefaults()
+	o := opts.WithDefaults()
 	ps := p.Passes[b.first : b.first+bloomPasses]
 	ps[0].Src = o.Src
 	ps[0].Params = [4]float32{o.Threshold}

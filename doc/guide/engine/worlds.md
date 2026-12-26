@@ -149,6 +149,7 @@ room.SetLayerClear("lights", rgba(40, 40, 70, 255))
 | --- | --- | --- |
 | `room.SetLayerParam(id, i, v)`, `LayerParam(id, i)` | `e.SetWorldLayerParam(id, i, v)`, `WorldLayerParam(id, i)` | Set and read one number of `Params` |
 | `room.SetLayerClear(id, color)`, `LayerClear(id)` | `e.SetWorldLayerClear(id, color)`, `WorldLayerClear(id)` | Set and read the clear color |
+| `room.SetLayerGlow(id, strength)`, `LayerGlow(id)` | `e.SetWorldLayerGlow(id, strength)`, `WorldLayerGlow(id)` | Set and read the strength of the [glow](#a-layer-that-glows); 0 is none |
 | `room.ResetLayer(id)` | `e.ResetWorldLayer(id)` | Take back every change of the layer, its visibility too |
 | | `e.ResetWorldLayers()` | The same for every layer |
 
@@ -169,6 +170,27 @@ A change lasts as long as one of the visibility: across the rooms of the world, 
 | `game: <Method>: unknown layer "<id>"` | A method of the table above: no installed world, or a layer id it does not have |
 | `game: <Method>: layer "<id>" has no effect` | The same, except the resets, for a layer without an `effect` in the file |
 | `game: <Method>: param <i> is not in 0..3` | `SetWorldLayerParam`, `WorldLayerParam` |
+
+### A layer that glows
+
+With `glow` in its `effect`, the bright parts of a layer shine over what is around them: torches, neon signs, lava or magic. Equally bright things on other layers, such as a white wall, stay crisp.
+
+```json
+{ "id": "lights", "kind": "objects", "effect": { "glow": { "threshold": 0.5, "strength": 1.5, "radius": 1 } } }
+```
+
+| Field | Range | Meaning |
+| --- | --- | --- |
+| `threshold` | 0 to 1, default 0.7 | The brightness above which a pixel glows. It is the largest of red, green and blue |
+| `strength` | 0 to 10, default 1 | Scales the glow; 0 is none |
+| `radius` | 0 to 4, default 1 | How far it reaches: 1 is about 8 pixels each way |
+
+- `"glow": {}` is a glow with the defaults.
+- Layers in front of the layer cover its glow. It is added to the picture whatever the effect's `blend` is.
+- It is made of the layer as it is before the effect's `shader`, so what only the shader draws does not glow.
+- [An effect over several layers](#one-effect-over-several-layers) glows as one picture. A [screen layer](screen-layers.md) can glow too.
+- [A room](#a-rooms-own-effects) can set its own `glow`, all three fields at once, and turn it off with `"glow": { "strength": 0 }`. Its values ease between rooms with an open border.
+- It costs five draws a frame per layer that glows, most of them small. For a glow of the whole screen use [bloom](post-processing.md#bloom).
 
 ### One effect over several layers
 
@@ -208,11 +230,12 @@ A room can have its own effect on any layer while it is the active room: a dark 
 | `blend` | `"normal"` is the default |
 | `clear` | `"#00000000"` is transparent |
 | `sampleBelow` | `false` turns it off |
+| `glow` | `{ "strength": 0 }` turns it off |
 | `off` | `true` shows no effect in this room. No other field may be set beside it |
 
 - **The room wins.** While the room is active it shows its own effect, whatever the calls above set: they change and read the world's value. So night can fall while the hero is in the crypt, and it shows once the hero is outside.
 - **When it changes.** With the [room director](rooms.md) the effects change at the swap of a transition, so the new room never shows with the old look. Across [open and slide borders](rooms.md#open-borders) they change for the whole screen when the hero enters the room, also for the part of the old room still in view, and ease there: within half a second (`Config.EffectEase`), or as long as the slide takes.
-- **What eases.** `params` and `clear` move to the new values, and turn back from where they are when the hero does. An effect without a shader, such as a darkness with `"blend": "multiply"`, also fades in and out where the other room has none. Another shader or blend mode shows at once, and so does an effect with a shader that the other room does not have. To ease one, such as a fog in one room, give the layer the shader in the world with `params` that make it invisible, and let the room set its own `params`
+- **What eases.** `params`, `clear` and `glow` move to the new values, and turn back from where they are when the hero does. An effect without a shader, such as a darkness with `"blend": "multiply"`, also fades in and out where the other room has none. Another shader or blend mode shows at once, and so does an effect with a shader that the other room does not have. To ease one, such as a fog in one room, give the layer the shader in the world with `params` that make it invisible, and let the room set its own `params`
 - **Without the director**, the last room that spawned without `SpawnOptions.KeepEffects` is the active one. `Engine.ApplyRoomEffects(r)` picks another loaded room, and `Engine.EaseRoomEffects(r, seconds)` does so over time. When the active room unloads, the last loaded room that was active before takes over, or else the world's effects show.
 - **A reload** changes the effects of the active room at once.
 - **Loading.** The shaders of all rooms load with the world, so a room shows its effect from its first frame. A layer draws straight to the screen in a room without an effect on it, at no cost.
@@ -231,6 +254,7 @@ func Update(self, dt) {
 | --- | --- | --- |
 | `room.SetOwnLayerParam(id, i, v)`, `OwnLayerParam(id, i)` | `e.SetRoomLayerParam(id, i, v)`, `RoomLayerParam(id, i)` | Set and read one number of the `Params` the room shows |
 | `room.SetOwnLayerClear(id, color)`, `OwnLayerClear(id)` | `e.SetRoomLayerClear(id, color)`, `RoomLayerClear(id)` | Set and read the clear color the room shows |
+| `room.SetOwnLayerGlow(id, strength)`, `OwnLayerGlow(id)` | `e.SetRoomLayerGlow(id, strength)`, `RoomLayerGlow(id)` | Set and read the strength of the glow the room shows |
 | | `e.RoomLayerEffect(id)` | Reports whether the layer shows an effect in the active room |
 
 They work on every layer that shows an effect in the active room, the room's own or the world's, and never change the world's value. A change ends when another room becomes the active one, and entering the room again starts from the file. `room.ResetLayer`, a reload that changes the room's entry and Stop in the level editor take it back too. The active room is the one the hero is in, not the one of the object whose script calls. The calls allocate nothing.
@@ -249,7 +273,7 @@ Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**.
 | Layer field | Effect |
 | --- | --- |
 | `ySort: true` | Objects layers only. `render.LayerOptions{YSort: true}` on all 100 sublayers of the band. Sublayers never interleave by Y; items in one sublayer sort by their `SortY` ([draw order](rendering.md#draw-order)) |
-| `effect` | Any kind. One [layer group](post-processing.md) over the whole band: `shader`, `params`, `blend`, `clear`, `sampleBelow` as in `render.GroupOptions`. The shader also runs while nothing is on the layer, and not while the layer is hidden. Without `effect` the band draws straight to the screen |
+| `effect` | Any kind. One [layer group](post-processing.md) over the whole band: `shader`, `params`, `blend`, `clear`, `sampleBelow` and [`glow`](#a-layer-that-glows) as in `render.GroupOptions`. The shader also runs while nothing is on the layer, and not while the layer is hidden. Without `effect` the band draws straight to the screen |
 | `effectFrom` | Any kind. The id of a layer further back: the effect then covers [that layer, this one and all between them](#one-effect-over-several-layers) |
 | `dataOnly: true` | Tile layers only. The layer is part of each room's `Map` (queries, collision) but never spawned or drawn |
 | `chunked: false` | Tile layers only, default `true`. Draws the layer tile by tile instead of in [pre-rendered chunks](tilemaps.md#chunk-pre-rendering), which costs more: for a shader that works on each tile by itself |

@@ -15,7 +15,10 @@ import (
 )
 
 // Init implements [game.Tool]: it attaches the session to e.
-func (s *Session) Init(e *game.Engine) { s.e = e }
+func (s *Session) Init(e *game.Engine) {
+	s.e = e
+	s.showPost()
+}
 
 // Input implements [game.Tool]. The game reads the device through the
 // returned source. The session polls the device itself in edit mode (the
@@ -185,6 +188,7 @@ func (s *Session) Play() {
 	// The view navigation of a stage's Play starts from the buttons up.
 	s.mouse.buttons = 0
 	s.play, s.paused, s.stepping = true, false, false
+	s.showPost()
 	s.emit(Mode{Play: true})
 }
 
@@ -240,6 +244,7 @@ func (s *Session) Stop() {
 	}
 	s.e.ResetWorldLayers()
 	s.e.ResetScreenLayers()
+	s.e.ResetPost()
 	if s.cfg.OnReset != nil {
 		s.cfg.OnReset(s.e)
 	}
@@ -249,6 +254,7 @@ func (s *Session) Stop() {
 	}
 	s.mouse.buttons = 0
 	s.play, s.paused, s.stepping = false, false, false
+	s.showPost()
 	s.injected = injection{}
 	s.emit(Mode{Play: false})
 }
@@ -445,6 +451,19 @@ func (s *Session) SetScripts(on bool) {
 		s.scripts.SetEnabled(on)
 	}
 }
+
+// SetPostShown shows the game's post effects ([game.Config].Post) in edit
+// mode too, to tune them. By default they are off there, since a CRT look or
+// a vignette is in the way of editing; Play always has them.
+func (s *Session) SetPostShown(on bool) {
+	s.postShown = on
+	s.showPost()
+}
+
+// PostShown reports what [Session.SetPostShown] set last.
+func (s *Session) PostShown() bool { return s.postShown }
+
+func (s *Session) showPost() { s.e.ShowPost(s.play || s.postShown) }
 
 // Scripts reports what [Session.SetScripts] set last.
 func (s *Session) Scripts() bool { return !s.noScripts }

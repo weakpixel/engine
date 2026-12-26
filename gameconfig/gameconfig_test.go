@@ -27,7 +27,11 @@ const full = `{
   ],
   "defaultTransition": "iris",
   "scripts": { "objects": "camera" },
-  "collisionLayers": [{ "name": "wall", "layer": 4 }, { "name": "solid", "layer": 0 }]
+  "collisionLayers": [{ "name": "wall", "layer": 4 }, { "name": "solid", "layer": 0 }],
+  "post": [
+    { "name": "bloom", "bloom": { "threshold": 0.8 } },
+    { "name": "crt", "shader": "global/crt.kage", "params": [0.35], "off": true, "final": true }
+  ]
 }
 `
 
@@ -52,6 +56,9 @@ func TestParse(t *testing.T) {
 	if got := c.TransitionPos("dissolve"); got != "game.json:15:5" {
 		t.Errorf("TransitionPos(dissolve) = %q", got)
 	}
+	if got := c.PostPos("crt"); got != "game.json:22:5" {
+		t.Errorf("PostPos(crt) = %q", got)
+	}
 	c.pos = nil
 	want := &Config{
 		Title:  ptr("Mygame"),
@@ -74,6 +81,10 @@ func TestParse(t *testing.T) {
 		},
 		DefaultTransition: ptr("iris"),
 		Scripts:           Scripts{Objects: ptr("camera")},
+		Post: []PostEffect{
+			{Name: "bloom", Bloom: &worldfile.Glow{Threshold: 0.8, Strength: 1, Radius: 1}},
+			{Name: "crt", Shader: "global/crt.kage", Params: [4]float32{0.35}, Off: true, Final: true},
+		},
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("Parse = %+v, want %+v", c, want)
@@ -144,6 +155,14 @@ func TestParseErrors(t *testing.T) {
 			`4:1: transitions: "cut" is built in`, `4:1: transitions: "cut": "c.png" is not a shader: want a .kage asset key`,
 			`4:1: transitions: "cut": out: -1 is less than 0`, "5:1: transitions: entry 5: in: a string does not fit here",
 			`transitions: "e": "shader" is missing`, `transitions: "e": in: -2 is less than 0`, `transitions: entry 7: unknown field "shade"`}},
+		{"post type", `{"post": {}}`, []string{"1:10: post: want a list of objects"}},
+		{"post entries", "{\"post\": [\n{\"name\": \"a\", \"shader\": \"a.kage\", \"final\": true}, {\"name\": \"a\", \"bloom\": {}},\n{\"bloom\": {\"strength\": -1}}, 3,\n{\"name\": \"b\"}, {\"name\": \"c\", \"shader\": \"c.png\", \"bloom\": {}},\n{\"name\": \"d\", \"shader\": \"d.png\"}, {\"name\": \"e\", \"shader\": \"e.kage\", \"params\": 1},\n{\"name\": \"f\", \"bloom\": {}, \"final\": true}]}", []string{
+			`2:1: post: "a": only the last effect can be final`, `post: "a" is listed twice`,
+			`3:1: post: entry 2: "name" is missing`, `3:1: post: "": bloom.strength: -1 is not in 0..10`,
+			"post: entry 3: want an object with a name and a shader or a bloom, got 3",
+			`4:1: post: "b": "shader" or "bloom" is missing`, `post: "c": "shader" and "bloom" are two effects: give each an entry`,
+			`5:1: post: "d": "d.png" is not a shader: want a .kage asset key`, "post: entry 7: params: want a list of up to 4 numbers",
+			`6:1: post: "f": a bloom cannot be final`}},
 		{"default transition", `{"defaultTransition": ""}`, []string{"defaultTransition: the value is empty"}},
 		{"object scripts stage", `{"scripts": {"objects": "Simulate"}}`, []string{`scripts.objects: "Simulate" is not one of input, simulate, camera, post, none`}},
 		{"object scripts empty", `{"scripts": {"objects": ""}}`, []string{`scripts.objects: "" is not one of`}},

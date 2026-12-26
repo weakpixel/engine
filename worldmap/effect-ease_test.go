@@ -64,10 +64,14 @@ func TestEaseStep(t *testing.T) {
 	dark := look{blend: render.BlendMultiply, clear: gfx.RGBA(55, 55, 55, 255)}
 	tint := look{clear: gfx.RGBA(200, 0, 0, 100)}
 	fog := look{shader: shader, params: [4]float32{1}}
+	glows := func(l look, g render.Glow) look { l.glow = g; return l }
 	for _, tt := range []struct {
 		name           string
 		from, to, want look
 	}{
+		{"glow comes", look{}, glows(look{}, render.Glow{Threshold: 0.5, Strength: 2, Radius: 1}), glows(look{}, render.Glow{Threshold: 0.5, Strength: 1, Radius: 1})},
+		{"glow goes with its effect", glows(look{}, render.Glow{Threshold: 0.5, Strength: 2, Radius: 1}), off, glows(look{}, render.Glow{Threshold: 0.5, Strength: 1, Radius: 1})},
+		{"glow changes", glows(look{}, render.Glow{Threshold: 0, Strength: 1, Radius: 1}), glows(look{}, render.Glow{Threshold: 1, Strength: 3, Radius: 2}), glows(look{}, render.Glow{Threshold: 0.5, Strength: 2, Radius: 1.5})},
 		{"darkness comes", off, dark, look{blend: render.BlendMultiply, clear: gfx.RGBA(155, 155, 155, 255)}},
 		{"darkness goes", dark, off, look{blend: render.BlendMultiply, clear: gfx.RGBA(155, 155, 155, 255)}},
 		{"tint comes", off, tint, look{clear: gfx.RGBA(200, 0, 0, 50)}},

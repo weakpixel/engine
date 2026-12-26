@@ -379,7 +379,7 @@ The room, room content, tileset and editor tools work the same way:
 | `set_default_room` | `room` |
 | `set_borders` | `borders` (`open`, `slide` or `closed`; empty removes it), and optional `room`; without it the world's default ([open borders](engine/rooms.md#open-borders)) |
 | `set_room_image` | `room`, `layer` (an image layer), `image` (a png asset key; empty removes the room's picture, so the layer's own shows) |
-| `set_room_effect` | `room`, `layer`, `effect`: any of `shader`, `params`, `blend`, `clear` and `sampleBelow`, or `off` alone ([a room's own effects](engine/worlds.md#a-rooms-own-effects)). Replaces the room's whole entry for the layer; `null` removes it |
+| `set_room_effect` | `room`, `layer`, `effect`: any of `shader`, `params`, `blend`, `clear`, `sampleBelow` and `glow`, or `off` alone ([a room's own effects](engine/worlds.md#a-rooms-own-effects)). Replaces the room's whole entry for the layer; `null` removes it |
 | `clear_room_layer` | `room`, `layer`. Removes the room's cells or picture of a tile or image layer |
 | `add_tileset` | `id`, `source` (a `.tsj` or `.tsx` asset key) |
 | `remove_tileset` | `id`. Refused while a tile layer lists it; the error names each layer |

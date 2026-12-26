@@ -8,7 +8,7 @@ import (
 )
 
 // builtinShader names a shader the engine ships, used by the passes of
-// helpers such as [PostChain.AddBloom]; the zero value is none. Built-in
+// helpers such as [PostChain.AddBloom] and by [Glow]; the zero value is none. Built-in
 // shaders are not assets: they are compiled by the Renderer the first time a
 // pass that uses them runs, so a helper works from the first frame.
 type builtinShader uint8
@@ -19,6 +19,7 @@ const (
 	bloomBlur
 	bloomAdd
 	copyImage
+	glowAdd
 	builtinCount
 )
 
@@ -33,6 +34,8 @@ var (
 	srcBloomAdd []byte
 	//go:embed shaders/copy.kage
 	srcCopy []byte
+	//go:embed shaders/glow-add.kage
+	srcGlowAdd []byte
 )
 
 // builtinSource returns the Kage source and the name of b.
@@ -48,6 +51,8 @@ func builtinSource(b builtinShader) ([]byte, string) {
 		return srcBloomAdd, "bloom-add"
 	case copyImage:
 		return srcCopy, "copy"
+	case glowAdd:
+		return srcGlowAdd, "glow-add"
 	}
 	panic(fmt.Sprintf("render: unknown built-in shader %d", b))
 }

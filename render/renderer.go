@@ -97,6 +97,7 @@ type Renderer struct {
 	groups  *GroupConfig
 	targets []*ebiten.Image
 	below   *ebiten.Image
+	glow    glowImages // of the groups with a Glow
 	// gopts, gsopts and gparams are the reused options of group composites
 	// (gparams backs gsopts' Params uniform, see newUniforms).
 	gopts   ebiten.DrawImageOptions

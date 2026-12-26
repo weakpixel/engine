@@ -49,6 +49,8 @@ type Config struct {
 	// does not check that name: game.gs may define it.
 	Transitions       []Transition
 	DefaultTransition *string
+	// Post are the effects over the finished picture, in their order.
+	Post []PostEffect
 	// Scripts is "scripts": how scripts run.
 	Scripts Scripts
 
@@ -322,6 +324,7 @@ var fields = map[string]func(*parser, json.RawMessage) error{
 	"screenLayers":    screenLayers,
 	"collisionLayers": collisionLayers,
 	"transitions":     transitions,
+	"post":            post,
 	"defaultTransition": field(func(c *Config, v string) error {
 		c.DefaultTransition = &v
 		return notEmpty(v)
