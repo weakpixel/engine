@@ -79,6 +79,7 @@ The game picks the id of a new room, `room-<n>` for the lowest `n` that no room 
 Without `stamp` the brush paints one tile, given by `set` (`""` for the layer's first tileset), `tile` and `flip` (names from `"horizontal"`, `"vertical"` and `"diagonal"`).
 `stamp`, the last three tools and the message `brush` are behind the capability `world.tile-tools`; an older build takes the single tile only.
 A bad tool, flip, layer, tileset, tile or stamp answers `error` and keeps the brush; a brush outside a room view does too.
+The brush stays when another room of the world opens, and its tool goes `"off"` where it does not fit (the overview, a world without the layer).
 What the tools, the right button and the keys do is in the [editor guide](../guide/engine/editor.md#tile-painting); Space and the middle button still pan.
 The game draws the stroke at once over the map and sends one `tiles` or `tileLayerResize` when the button is released, whatever the tool, so a fill or a shape needs nothing new from a host.
 The preview stays until the room's map reloads from the host's new text, so the stroke never flickers back to the old cells.

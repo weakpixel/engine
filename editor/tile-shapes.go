@@ -117,3 +117,9 @@ func withSign(n, s int) int {
 	}
 	return n
 }
+
+// floorDiv is a/b rounded down, for b > 0.
+func floorDiv(a, b int) int { return (a - floorMod(a, b)) / b }
+
+// floorMod is the remainder of floorDiv, from 0 to b-1.
+func floorMod(a, b int) int { return ((a % b) + b) % b }

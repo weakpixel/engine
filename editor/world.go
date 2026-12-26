@@ -308,6 +308,7 @@ func (s *Session) openWorld(key, room string, text []byte) error {
 	s.e.SetWorldData(key, text)
 	s.world.update(f, r)
 	s.world.text = slices.Clone(text)
+	s.keepBrush()
 	s.syncWorldHidden()
 	s.syncRoomSelection()
 	if err := s.world.syncMaps(s, f, text); err != nil {

@@ -1,4 +1,4 @@
-package editor
+package worldedit
 
 import (
 	"testing"
@@ -52,8 +52,34 @@ func TestStampFlipAndRotate(t *testing.T) {
 func TestStampRepeats(t *testing.T) {
 	st := ids(2, 1, 2, 3, 4)
 	for _, tt := range []struct{ x, y, want int }{{0, 0, 1}, {3, 1, 4}, {-1, 0, 2}, {-2, -1, 3}} {
-		if got := st.at(tt.x, tt.y).ID; got != tt.want {
+		if got := st.At(tt.x, tt.y).ID; got != tt.want {
 			t.Errorf("at(%d, %d) = %d, want %d", tt.x, tt.y, got, tt.want)
+		}
+	}
+}
+
+func TestRotateFlip(t *testing.T) {
+	const h, v, d = worldfile.FlipHorizontal, worldfile.FlipVertical, worldfile.FlipDiagonal
+	tests := []struct {
+		name     string
+		from, cw worldfile.Flip
+	}{
+		{"none", 0, d | h},
+		{"90", d | h, h | v},
+		{"180", h | v, d | v},
+		{"270", d | v, 0},
+		{"mirrored", h, d | h | v},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := rotateFlip(tt.from); got != tt.cw {
+				t.Errorf("rotateFlip(%v) = %v, want %v", tt.from, got, tt.cw)
+			}
+		})
+	}
+	for f := range worldfile.Flip(8) {
+		if got := rotateFlip(rotateFlip(rotateFlip(rotateFlip(f)))); got != f {
+			t.Errorf("four turns of %v = %v", f, got)
 		}
 	}
 }

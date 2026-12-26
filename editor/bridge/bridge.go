@@ -328,7 +328,7 @@ func (b *Bridge) setBrush(p brushSetting) {
 // stamp returns the message's stamp, or the one of its single tile.
 func (p brushSetting) stamp() (editor.Stamp, error) {
 	if p.Stamp != nil {
-		return editor.Stamp{Width: p.Stamp.Width, Height: p.Stamp.Height, Cells: p.Stamp.Tiles}, nil
+		return *p.Stamp, nil
 	}
 	t := worldfile.Tile{Set: p.Set, ID: p.Tile}
 	for _, name := range p.Flip {
@@ -648,7 +648,7 @@ func (b *Bridge) event(ev editor.Event) {
 	case editor.BrushChange:
 		st := ev.Brush.Stamp
 		b.send(brushMsg{Type: "brush", Tool: ev.Brush.Tool.String(), Layer: ev.Brush.Layer,
-			Stamp: stampJSON{Width: st.Width, Height: st.Height, Tiles: append([]worldfile.Tile{}, st.Cells...)}})
+			Stamp: editor.Stamp{Width: st.Width, Height: st.Height, Cells: append([]worldfile.Tile{}, st.Cells...)}})
 	case editor.Tiles:
 		cells := make([][2]any, len(ev.Cells))
 		for i, c := range ev.Cells {

@@ -13,6 +13,7 @@ package bridge
 import (
 	"encoding/json"
 
+	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/god"
@@ -258,20 +259,12 @@ type rateSetting struct {
 // Stamp, the stamp is the single tile Tile of the layer's tileset Set ("" for
 // its first) with the flips by name ("horizontal", "vertical", "diagonal").
 type brushSetting struct {
-	Tool  string     `json:"tool"`
-	Layer string     `json:"layer"`
-	Stamp *stampJSON `json:"stamp"`
-	Set   string     `json:"set"`
-	Tile  int        `json:"tile"`
-	Flip  []string   `json:"flip"`
-}
-
-// stampJSON is an editor.Stamp: Width times Height cells, row by row, each
-// in the world document's form (null leaves the room's cell as it is).
-type stampJSON struct {
-	Width  int              `json:"width"`
-	Height int              `json:"height"`
-	Tiles  []worldfile.Tile `json:"tiles"`
+	Tool  string        `json:"tool"`
+	Layer string        `json:"layer"`
+	Stamp *editor.Stamp `json:"stamp"`
+	Set   string        `json:"set"`
+	Tile  int           `json:"tile"`
+	Flip  []string      `json:"flip"`
 }
 
 // stageSetting is the "stage" part of a settings message: the prefab
@@ -511,10 +504,10 @@ type roomToolMsg struct {
 // changed the tile brush; the host shows it and sends its next
 // "settings.brush" from it.
 type brushMsg struct {
-	Type  string    `json:"type"` // "brush"
-	Tool  string    `json:"tool"`
-	Layer string    `json:"layer"`
-	Stamp stampJSON `json:"stamp"`
+	Type  string       `json:"type"` // "brush"
+	Tool  string       `json:"tool"`
+	Layer string       `json:"layer"`
+	Stamp editor.Stamp `json:"stamp"`
 }
 
 // roomCreateMsg is editor.RoomCreate: the host appends a room with this id,

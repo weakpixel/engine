@@ -197,32 +197,6 @@ func (w *worldView) mustTileLayer(t *testing.T, id string) *worldfile.Layer {
 	return l
 }
 
-func TestRotateFlip(t *testing.T) {
-	const h, v, d = worldfile.FlipHorizontal, worldfile.FlipVertical, worldfile.FlipDiagonal
-	tests := []struct {
-		name     string
-		from, cw worldfile.Flip
-	}{
-		{"none", 0, d | h},
-		{"90", d | h, h | v},
-		{"180", h | v, d | v},
-		{"270", d | v, 0},
-		{"mirrored", h, d | h | v},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := rotateFlip(tt.from); got != tt.cw {
-				t.Errorf("rotateFlip(%v) = %v, want %v", tt.from, got, tt.cw)
-			}
-		})
-	}
-	for f := range worldfile.Flip(8) {
-		if got := rotateFlip(rotateFlip(rotateFlip(rotateFlip(f)))); got != f {
-			t.Errorf("four turns of %v = %v", f, got)
-		}
-	}
-}
-
 // A world whose tileset file is missing still opens: the rooms show, tile
 // layers of the tilesets that exist paint, and the only error the rooms
 // report is the missing file's.

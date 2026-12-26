@@ -13,6 +13,19 @@ import (
 
 // The start room is 8 by 4 cells of 8 pixels, its corner at (-64, 32).
 
+// ids is a stamp of w cells a row with these tile ids, -1 for empty.
+func ids(w int, ids ...int) Stamp {
+	st := Stamp{Width: w, Height: len(ids) / w}
+	for _, id := range ids {
+		if id < 0 {
+			st.Cells = append(st.Cells, worldfile.Tile{Empty: true})
+			continue
+		}
+		st.Cells = append(st.Cells, worldfile.Tile{ID: id})
+	}
+	return st
+}
+
 // at is the center of the start room's cell (x, y).
 func at(x, y int) gfx.Vec2 { return gfx.Vec2{X: float32(-60 + 8*x), Y: float32(36 + 8*y)} }
 
@@ -207,6 +220,28 @@ func TestPaintKeys(t *testing.T) {
 	f.tap(input.KeyB)
 	if f.s.Brush().Tool != PaintOff || len(f.events) != 0 {
 		t.Errorf("a tool on an objects layer: %+v", f.events)
+	}
+}
+
+// The brush stays in another room of the world and goes off in the overview.
+func TestBrushAcrossRooms(t *testing.T) {
+	f := paintFixture(t)
+	text := worldText(startAt, "[0]")
+	open := func(path string) {
+		t.Helper()
+		f.s.cfg.Path = path
+		if err := f.s.Open([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.brush(PaintFill, ids(1, 3))
+	open("w.world.json#loft")
+	if b := f.s.Brush(); b.Tool != PaintFill || !b.Stamp.Equal(ids(1, 3)) {
+		t.Errorf("in another room: %+v", b)
+	}
+	open("w.world.json")
+	if b := f.s.Brush(); b.Tool != PaintOff || !b.Stamp.Equal(ids(1, 3)) {
+		t.Errorf("in the overview: %+v", b)
 	}
 }
 

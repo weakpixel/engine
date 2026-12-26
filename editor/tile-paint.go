@@ -208,7 +208,7 @@ func (s *Session) checkBrush(b Brush) error {
 	if b.Tool == PaintErase && len(b.Stamp.Cells) == 0 {
 		return nil
 	}
-	return b.Stamp.validate(l)
+	return b.Stamp.Validate(l)
 }
 
 // useBrush makes b the brush. On the same layer the end of the last stroke
@@ -247,6 +247,15 @@ func (s *Session) changeBrush(b Brush) {
 
 // Brush returns the brush ([Session.SetBrush]).
 func (s *Session) Brush() Brush { return s.paint.brush }
+
+// keepBrush keeps the brush of the last world view in the one just opened:
+// painting goes on in another room, and stops where the brush does not fit
+// (the overview, a world without its layer).
+func (s *Session) keepBrush() {
+	if b := &s.paint.brush; b.Tool != PaintOff && s.checkBrush(*b) != nil {
+		b.Tool = PaintOff
+	}
+}
 
 // painting reports whether the left button paints now.
 func (s *Session) painting() bool {
@@ -430,7 +439,7 @@ func (s *Session) stampCells(patch *tilePatch, cells iter.Seq[image.Point], orig
 	for c := range cells {
 		t := worldfile.Tile{Empty: true}
 		if b.Tool != PaintErase {
-			if t = b.Stamp.at(c.X-origin.X, c.Y-origin.Y); t.Empty {
+			if t = b.Stamp.At(c.X-origin.X, c.Y-origin.Y); t.Empty {
 				continue
 			}
 		}
