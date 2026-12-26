@@ -199,6 +199,23 @@ func TestWorldRoomOpen(t *testing.T) {
 	}
 }
 
+// TestWorldRoomSelection: the overview's selected room goes to the host as
+// "roomSelection", "room": "" for none.
+func TestWorldRoomSelection(t *testing.T) {
+	f := worldFixture(t, "w.world.json")
+	f.recv(textMsg("document", "", bridgeWorld(`{"x":-64,"y":32}`)))
+	for _, room := range []string{"start", ""} {
+		f.b.event(editor.RoomSelection{Room: room})
+		got := f.host.take("roomSelection")
+		if len(got) != 1 || len(got[0]) != 2 {
+			t.Fatalf("roomSelection %v, want one {type, room}", got)
+		}
+		if r, ok := got[0]["room"]; !ok || r != room {
+			t.Fatalf("roomSelection %v, want room %q", got, room)
+		}
+	}
+}
+
 // settleWorld ticks until every room map of the world has spawned.
 func settleWorld(t *testing.T, f *fixture) {
 	t.Helper()

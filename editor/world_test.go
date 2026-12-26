@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"iter"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -351,6 +352,37 @@ func TestWorldDragRoom(t *testing.T) {
 	if f.s.world.maps["start"].room != l || f.mapPos("start") != (gfx.Vec2{X: -72, Y: 24}) {
 		t.Error("the echo of the room move spawned the map again or moved it")
 	}
+}
+
+// TestRoomSelectionEvents: the overview's selected room is reported as it
+// changes, and only then: a click on a room or on empty space, and a text
+// without the room.
+func TestRoomSelectionEvents(t *testing.T) {
+	f := worldFixture(t, "w.world.json", worldText(startAt, "[0]"))
+	f.update()
+	f.unzoom()
+	want := func(rooms ...string) {
+		t.Helper()
+		var got []string
+		for _, ev := range eventsOf[RoomSelection](f) {
+			got = append(got, ev.Room)
+		}
+		if !slices.Equal(got, rooms) {
+			t.Fatalf("reported %q, want %q", got, rooms)
+		}
+	}
+	want()
+	f.clickWorld(gfx.Vec2{X: -32, Y: 48})
+	want("start")
+	f.clickWorld(gfx.Vec2{X: -32, Y: 48}) // the same room again
+	want("start")
+	f.clickWorld(gfx.Vec2{X: 16, Y: 16})
+	want("start", "loft")
+	f.clickWorld(gfx.Vec2{X: 200, Y: 200})
+	want("start", "loft", "")
+	f.clickWorld(gfx.Vec2{X: 16, Y: 16})
+	f.apply(strings.Replace(worldText(startAt, "[0]"), `"id":"loft"`, `"id":"attic"`, 1))
+	want("start", "loft", "", "loft", "")
 }
 
 func TestRoomSelectBeforeMoveAndResize(t *testing.T) {

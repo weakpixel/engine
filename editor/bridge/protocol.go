@@ -4,7 +4,7 @@
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
-// choose, camera, rooms, layers, roomMove, roomOpen, roomCreate,
+// choose, camera, rooms, layers, roomMove, roomOpen, roomSelection, roomCreate,
 // roomResize, roomTool, transitions, collisionLayers, brushFlip, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // worldLayerHidden, previewTransition, screenshot, inspect, status, input, scriptParams.
@@ -440,6 +440,13 @@ type roomMoveMsg struct {
 // for Room "" (always sent); it is not an edit.
 type roomOpenMsg struct {
 	Type string `json:"type"` // "roomOpen"
+	Room string `json:"room"`
+}
+
+// roomSelectionMsg is editor.RoomSelection: the overview's selected room,
+// "" for none.
+type roomSelectionMsg struct {
+	Type string `json:"type"` // "roomSelection"
 	Room string `json:"room"`
 }
 

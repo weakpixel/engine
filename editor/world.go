@@ -157,6 +157,30 @@ type RoomOpen struct {
 
 func (RoomOpen) event() {}
 
+// RoomSelection reports the room selected in the overview after a change:
+// a click on a room or on empty space, a text without the room, a room
+// view or another file opened. Room is "" for none. The host offers
+// commands on it, such as deleting it; nothing in the text changes.
+type RoomSelection struct {
+	Room string
+}
+
+func (RoomSelection) event() {}
+
+// syncRoomSelection reports the overview's selected room when it is not
+// the one reported last: "" outside the overview.
+func (s *Session) syncRoomSelection() {
+	room := ""
+	if s.world != nil && s.world.room == "" {
+		room = s.world.selectedRoom
+	}
+	if room == s.roomSelection {
+		return
+	}
+	s.roomSelection = room
+	s.emit(RoomSelection{Room: room})
+}
+
 // DoubleClick is the longest time from the first click on a room of the
 // overview (or on empty space of a room view) to the second for the two to
 // open it ([RoomOpen]).
@@ -283,6 +307,7 @@ func (s *Session) openWorld(key, room string, text []byte) error {
 	s.world.update(f, r)
 	s.world.text = slices.Clone(text)
 	s.syncWorldHidden()
+	s.syncRoomSelection()
 	if err := s.world.syncMaps(s, f, text); err != nil {
 		s.closeDocument()
 		return err
@@ -322,6 +347,7 @@ func (s *Session) applyWorld(text []byte) error {
 	w.update(f, r)
 	w.text = slices.Clone(text)
 	s.syncWorldHidden()
+	s.syncRoomSelection()
 	// During a Play that left the room the maps are the director's, which
 	// follow the text by themselves; Stop makes the session's own again.
 	if !s.rooms.entered {
@@ -674,12 +700,14 @@ func (s *Session) pressRoom(cur, world gfx.Vec2) bool {
 	i, ok := v.roomAt(world)
 	if !ok {
 		v.selectedRoom = ""
+		s.syncRoomSelection()
 		return false
 	}
 	ms := &s.mouse
 	r := v.rooms[i]
 	if v.selectedRoom != r.ID {
 		v.selectedRoom = r.ID
+		s.syncRoomSelection()
 		ms.mode, ms.boxFrom, ms.moved = dragRoomSelect, cur, false
 		ms.room = r.ID
 		return true
@@ -769,6 +797,7 @@ func (s *Session) closeWorld() {
 		s.e.UnloadRoom(m.room)
 	}
 	s.world = nil
+	s.syncRoomSelection()
 }
 
 // placeWorld places what apply just set on an object of the room view:
