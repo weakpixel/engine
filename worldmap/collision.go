@@ -19,10 +19,19 @@ type RoomCollision struct {
 	grids []*tilemap.CollisionGrid
 }
 
+// oneWays are the sides of worldfile.OneWays; "" is every side.
+var oneWays = map[string]collision.OneWay{
+	"":      collision.OneWayNone,
+	"up":    collision.OneWayUp,
+	"down":  collision.OneWayDown,
+	"left":  collision.OneWayLeft,
+	"right": collision.OneWayRight,
+}
+
 // AddCollision builds a collision grid for every tile layer of the world f
 // that names a collisionLayer, from a room's Ready map m, placed at pos (the
 // room's position, which may be negative), and adds it to
-// collision.SpaceOf(w) with that layer. m.Layers[i] is the room's content of
+// collision.SpaceOf(w) with that layer and its oneWay. m.Layers[i] is the room's content of
 // f.MapLayers()[i].
 //
 // A world without such layers returns nil and leaves the World alone, so a
@@ -36,7 +45,7 @@ type RoomCollision struct {
 func AddCollision(w *ecs.World, m *tilemap.Map, f *worldfile.File, pos gfx.Vec2) (*RoomCollision, error) {
 	type pending struct {
 		layer *tilemap.Layer
-		mask  collision.Layers
+		opts  collision.TileOptions
 	}
 	var todo []pending
 	var errs []error
@@ -50,7 +59,7 @@ func AddCollision(w *ecs.World, m *tilemap.Map, f *worldfile.File, pos gfx.Vec2)
 				src.ID, src.CollisionLayer))
 			continue
 		}
-		todo = append(todo, pending{layer: &m.Layers[i], mask: mask})
+		todo = append(todo, pending{layer: &m.Layers[i], opts: collision.TileOptions{Layer: mask, OneWay: oneWays[src.OneWay]}})
 	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
@@ -61,7 +70,7 @@ func AddCollision(w *ecs.World, m *tilemap.Map, f *worldfile.File, pos gfx.Vec2)
 	rc := &RoomCollision{space: collision.SpaceOf(w)}
 	for _, p := range todo {
 		g := tilemap.NewCollisionGridAt(pos, m, p.layer)
-		rc.space.AddTiles(g, collision.TileOptions{Layer: p.mask})
+		rc.space.AddTiles(g, p.opts)
 		rc.grids = append(rc.grids, g)
 	}
 	return rc, nil

@@ -123,7 +123,7 @@ A body against a tile grid treats each solid cell as a box. A contact whose norm
 
 ### One-way platforms
 
-A collider or tile grid with `OneWay` set (`collision.OneWayUp` is a platform you jump through from below) blocks a body only when the contact normal points out of its blocking face and the body is not deeper inside it than it moves in one substep, so it came from the blocking side. A contact that blocked in the last substep keeps blocking while it lasts. A body with `Body.DropThrough` ignores all one-way contacts; physics clears the flag once the body touches no one-way collider.
+A collider or tile grid with `OneWay` set (`collision.OneWayUp` is a platform you jump through from below) blocks a body only when the contact normal points out of its blocking face and the body is not deeper inside it than it moves in one substep, so it came from the blocking side. A contact that blocked in the last substep keeps blocking while it lasts. A body with `Body.DropThrough` ignores all one-way contacts; physics clears the flag once the body touches no one-way collider. In a world file, a tile layer has [`oneWay`](worlds.md) for its tiles.
 
 ### Moving platforms
 

@@ -118,6 +118,8 @@ type effectGroup struct {
 	room, code  override
 	// shadeEmpty runs the shader also while nothing is on the layer.
 	shadeEmpty bool
+	// ease is on its way to what the active room shows.
+	ease ease
 	// shown is what the group last got.
 	shown look
 }
@@ -135,7 +137,8 @@ func (fx *effectGroup) options(l look) render.GroupOptions {
 	return o
 }
 
-// look returns what the layer shows now.
+// look returns what the layer shall show; shown is on its way there while
+// fx.ease runs.
 func (fx *effectGroup) look() look {
 	l := fx.room.apply(fx.world)
 	if l.off {
@@ -148,7 +151,7 @@ func (fx *effectGroup) look() look {
 // that did not change is left alone, so what a game set through
 // render.GroupConfig.Set lasts until a room or a setter replaces it.
 func (in *Installed) show(fx *effectGroup) {
-	l := fx.look()
+	l := fx.ease.step(fx.look())
 	if l == fx.shown {
 		return
 	}
@@ -202,7 +205,7 @@ func (in *Installed) effect(id string) *effectGroup {
 // roomEffect returns the effect that the layer id shows now, nil for an
 // unknown id and a layer that shows none.
 func (in *Installed) roomEffect(id string) *effectGroup {
-	if fx := in.anyEffect(id); fx != nil && !fx.shown.off {
+	if fx := in.anyEffect(id); fx != nil && !fx.look().off {
 		return fx
 	}
 	return nil
@@ -234,15 +237,50 @@ func (in *Installed) effectAt(i int) *effectGroup {
 // entered says that the room became the active one: what the game changed in
 // the room before ([Installed.SetRoomParam]) is gone. Without it a layer
 // keeps that while the room's entry for it is the same, as when the room is
-// only shown again. It allocates nothing.
+// only shown again, and an [Installed.EaseRoom] goes on. It allocates
+// nothing.
 func (in *Installed) SetRoom(effects map[string]worldfile.RoomEffect, entered bool) {
 	for k := range in.effects {
 		fx := &in.effects[k]
-		room := overrideOf(effects[in.table.ids[fx.layer]], in.shaders)
-		if entered || room != fx.room {
-			fx.room, fx.code = room, override{}
+		if entered {
+			fx.ease = ease{}
 		}
-		in.show(fx)
+		in.setRoom(fx, effects, entered)
+	}
+}
+
+// EaseRoom is [Installed.SetRoom] for a room that became the active one, and
+// lets the params and the clear color of every effect move there from what
+// they show now, within the given seconds (more than 0) of
+// [Installed.Advance]. A layer that changes to another shader or blend mode
+// changes at once, and so does one that gets or loses an effect with a
+// shader; without a shader the clear color fades in or out. The methods that
+// read a value return the one it moves to. It allocates nothing.
+func (in *Installed) EaseRoom(effects map[string]worldfile.RoomEffect, seconds float32) {
+	for k := range in.effects {
+		fx := &in.effects[k]
+		fx.ease = ease{from: fx.shown, left: seconds, total: seconds}
+		in.setRoom(fx, effects, true)
+	}
+}
+
+func (in *Installed) setRoom(fx *effectGroup, effects map[string]worldfile.RoomEffect, entered bool) {
+	room := overrideOf(effects[in.table.ids[fx.layer]], in.shaders)
+	if entered || room != fx.room {
+		fx.room, fx.code = room, override{}
+	}
+	in.show(fx)
+}
+
+// Advance moves what [Installed.EaseRoom] started on by the given seconds.
+// Call it once per tick; without an ease it does nothing. It allocates
+// nothing.
+func (in *Installed) Advance(seconds float32) {
+	for k := range in.effects {
+		if fx := &in.effects[k]; fx.ease.left > 0 {
+			fx.ease.left -= seconds
+			in.show(fx)
+		}
 	}
 }
 
@@ -381,7 +419,7 @@ func (in *Installed) resetEffect(fx *effectGroup) {
 // start gives the group every option anew: the world's of the file, under
 // the active room's.
 func (in *Installed) start(fx *effectGroup) {
-	fx.world = fx.file
+	fx.world, fx.ease = fx.file, ease{}
 	fx.shown = fx.look()
 	in.groups.Set(fx.id, fx.options(fx.shown))
 }

@@ -153,6 +153,7 @@ func (f *File) checkLayer(e *errs, path string, l *Layer) {
 	only("ySort", KindObjects, l.YSort)
 	only("tilesets", KindTiles, len(l.Tilesets) > 0)
 	only("collisionLayer", KindTiles, l.CollisionLayer != "")
+	only("oneWay", KindTiles, l.OneWay != "")
 	only("chunked", KindTiles, l.Chunked != nil)
 	only("dataOnly", KindTiles, l.DataOnly)
 	only("image", KindImage, l.Image != "")
@@ -175,6 +176,13 @@ func (f *File) checkLayer(e *errs, path string, l *Layer) {
 	}
 	if l.Kind != KindTiles {
 		return
+	}
+	switch {
+	case l.OneWay == "":
+	case !slices.Contains(OneWays, l.OneWay):
+		e.add(path+".oneWay", "unknown side %q, want %s", l.OneWay, strings.Join(OneWays, ", "))
+	case l.CollisionLayer == "":
+		e.add(path+".oneWay", "needs a collisionLayer: without one the tiles block nothing")
 	}
 	if len(l.Tilesets) == 0 {
 		e.add(path+".tilesets", "missing: a tile layer uses at least one tileset")

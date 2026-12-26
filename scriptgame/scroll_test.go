@@ -184,3 +184,63 @@ func main() {
 		t.Errorf("the camera is at x %v, not with the hero in the next room", x)
 	}
 }
+
+// TestRoomLeaveBeforeUnload: the objects of a room that a transition unloads
+// get RoomLeave while they and their room are still there, then Despawn.
+func TestRoomLeaveBeforeUnload(t *testing.T) {
+	files := fstest.MapFS{
+		"global/lib/rooms/rooms.gs": {Data: []byte(scrollRooms)},
+		"global/hero.gs": {Data: []byte(`package behavior
+
+func Update(self, dt) {
+	if room.Room() == "a" && !room.Busy() {
+		room.GoTo("b", "")
+	}
+}
+
+func RoomLeave(self, to) { print("hero leaves", room.Room(), "for", to) }
+func RoomEnter(self, from) { print("hero enters", room.Room(), "from", from) }
+`)},
+		"global/lamp.gs": {Data: []byte(`package behavior
+
+func RoomLeave(self, to) { print("lamp off in", room.Of(self).ID(), "at", self.Transform.Pos.X, "to", to) }
+func Despawn(self) { print("lamp gone", world.Alive(self)) }
+`)},
+		"strip/strip.world.json": {Data: []byte(`{"format":"weakpixel.world","version":0,"defaultRoom":"a","tileSize":{"x":8,"y":8},
+			"layers":[{"id":"main","kind":"objects"}],"tilesets":[],"rooms":[` + strings.Join([]string{
+			scrollRoom("a", 0, scrollObject("hero", 60, `"RoomTraveler":{},"Script":{"File":"global/hero.gs"}`),
+				scrollObject("lamp", 64, `"Script":{"File":"global/lamp.gs"}`)),
+			scrollRoom("b", 128),
+		}, ",") + `]}`)},
+	}
+	g, err := loadText([]byte(scrollGame))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := g.Config(game.Config{}, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ = gametest.Config(cfg)
+	cfg.OnAssetError = func(err error) { t.Error(err) }
+	e := game.New(cfg)
+	t.Cleanup(e.Close)
+	var out strings.Builder
+	g.Setup(e, script.Config{Output: &out, OnError: func(err error) { t.Error(err) }})
+	g.Start(e)
+	gametest.StepUntil(t, e, 240, "the hero in b", func() bool { return strings.Contains(out.String(), "hero enters b") })
+	gametest.Step(t, e, 5)
+	got := strings.Split(strings.TrimSpace(out.String()), "\n")
+	slices.Sort(got[5:7]) // the hero and the lamp, in no fixed order
+	want := []string{"load a", "enter a", "hero enters a from ", "load b", "leave a", "hero leaves a for b", "lamp off in a at 64 to b", "unload a", "enter b"}
+	for i, w := range want {
+		if i >= len(got) || strings.TrimSpace(got[i]) != strings.TrimSpace(w) {
+			t.Fatalf("line %d is not %q:\n%s", i+1, w, out.String())
+		}
+	}
+	for _, line := range []string{"hero leaves", "lamp off", "lamp gone false", "hero enters b from a"} {
+		if n := strings.Count(out.String(), line); n != 1 {
+			t.Errorf("%q %d times, want once:\n%s", line, n, out.String())
+		}
+	}
+}

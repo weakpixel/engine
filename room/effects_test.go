@@ -70,12 +70,24 @@ func TestRoomEffectsAtSwap(t *testing.T) {
 }
 
 // TestRoomEffectsAcrossBorders: a neighbor that loads ahead shows nothing of
-// its own; its values come when the hero walks in, on open and slide borders.
+// its own; its values come when the hero walks in, on open and slide borders,
+// within the time of the config.
 func TestRoomEffectsAcrossBorders(t *testing.T) {
-	for name, files := range map[string]fstest.MapFS{"open": stripFiles(), "slide": slideStrip()} {
-		t.Run(name, func(t *testing.T) {
-			files[stripKey] = lit(files[stripKey], "b")
-			s := enterSlides(t, files, nil)
+	for _, tt := range []struct {
+		name  string
+		files fstest.MapFS
+		cfg   Config
+		ticks int // the change takes, at 60 per second
+	}{
+		{"open", stripFiles(), Config{}, 30},
+		{"open, slower", stripFiles(), Config{EffectEase: 1}, 60},
+		{"open, at once", stripFiles(), Config{EffectEase: -1}, 0},
+		{"slide", slideStrip(), Config{EffectEase: 3}, 30},
+		{"slide, at once", slideStrip(), Config{Slide: -1}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.files[stripKey] = lit(tt.files[stripKey], "b")
+			s := enterSlides(t, tt.files, func(c *Config) { c.EffectEase, c.Slide = tt.cfg.EffectEase, tt.cfg.Slide })
 			s.walkBy(t, 126, func() {
 				if s.ambient(t) != 255 {
 					t.Fatalf("hero at %v: b's values show in %s", s.pos(), s.rooms.Room())
@@ -88,8 +100,18 @@ func TestRoomEffectsAcrossBorders(t *testing.T) {
 				t.Helper()
 				s.walk(gfx.Vec2{X: x, Y: 32})
 				s.tickUntil(t, "room "+room, func() bool { return s.rooms.Room() == room })
-				if got := s.ambient(t); got != want {
-					t.Errorf("in %s: ambient %d, want %d", room, got, want)
+				ticks := 0
+				for now := s.ambient(t); now != want && ticks < 100; ticks++ {
+					s.update(t, 1)
+					next := s.ambient(t)
+					if next == now || (next > now) != (want > now) {
+						t.Fatalf("in %s: ambient %d after %d, on the way to %d", room, next, now, want)
+					}
+					now = next
+				}
+				// One more or less for rounding.
+				if ticks < tt.ticks-1 || ticks > tt.ticks+1 {
+					t.Errorf("in %s: the change took %d ticks, want %d", room, ticks, tt.ticks)
 				}
 				s.idle(t)
 			}

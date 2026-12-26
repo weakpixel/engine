@@ -127,7 +127,7 @@ Rooms load fresh after an unload. Save a room's state in `OnUnload` and bring it
 **Screen by screen.** With `"borders": "slide"` the view stays inside the room the hero is in. When the hero crosses the edge, the game holds, the view slides over to the next room, and the game goes on. Everything else is as with `"open"`: loading ahead, the hooks and events, the two components of the hero. The value goes on the world or on one room, and both kinds mix: a crossing slides when either room is `slide`, and a `closed` room still connects to none.
 
 - The slide takes half a second; `Config.Slide` changes that, and a negative value makes the view jump.
-- Leave and enter happen when the slide starts. Behaviors get `RoomLeave` and `RoomEnter` when the game goes on.
+- Leave and enter happen when the slide starts. Behaviors get `RoomLeave` then too, and `RoomEnter` when the game goes on.
 - `rooms.Busy()` is true during the slide: no exit fires and `GoTo` returns false.
 - Rooms as large as the screen, or larger, look best. Beside a smaller room the screen has space left, and shows what is there.
 - The hero is not moved: it stands 4 units inside the new room. Keep walls away from the inner side of an open edge.
@@ -284,6 +284,7 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | `Default` | `"fade"` | The transition of exits and `GoTo` calls that name none |
 | `Out`, `In` | 0.25 s | Cover and uncover times of transitions without their own; negative means none |
 | `Slide` | 0.5 s | How long the view slides at a border with `"slide"`; negative means none |
+| `EffectEase` | 0.5 s | How long the [layer effects](worlds.md#a-rooms-own-effects) take to change at an open border; negative means at once. At a slide they take as long as the slide |
 | `KeepSimulating` | false | Leaves `StageSimulate` running during transitions and slides |
 | `Scene` | nil | A `game.Scene`, not pushed yet, that gets the director instead of the root and loads the rooms ([scenes](engine.md#scenes)): popping or replacing it unloads the current room. Its rooms load once it is pushed |
 | `NoExits` | false | Exits never fire (they keep their debug shapes) and every border is closed; `GoTo` still works. In an editor build it keeps Play inside the open room |

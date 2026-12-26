@@ -27,21 +27,38 @@ func (e *Engine) ApplyRoomEffects(rm *Room) {
 	if !rm.isSpawnedInWorld() {
 		panic("game: ApplyRoomEffects: not a spawned room")
 	}
-	e.useRoomEffects(rm)
+	e.useRoomEffects(rm, 0)
 }
 
-// useRoomEffects makes rm the active room.
-func (e *Engine) useRoomEffects(rm *Room) {
+// EaseRoomEffects is [Engine.ApplyRoomEffects] with a change that takes the
+// given seconds of real time, also while the game is held or paused: the
+// params and the clear color of every layer effect move from what they show
+// now to rm's. What cannot be in between changes at once: another shader or
+// blend mode, and an effect with a shader that one of the rooms does not
+// have. Zero or less changes everything at once. The room director calls it
+// at open borders. It allocates nothing.
+//
+// It panics with `game: EaseRoomEffects: not a spawned room` as
+// [Engine.ApplyRoomEffects] does.
+func (e *Engine) EaseRoomEffects(rm *Room, seconds float32) {
+	if !rm.isSpawnedInWorld() {
+		panic("game: EaseRoomEffects: not a spawned room")
+	}
+	e.useRoomEffects(rm, seconds)
+}
+
+// useRoomEffects makes rm the active room, within the given seconds.
+func (e *Engine) useRoomEffects(rm *Room, seconds float32) {
 	rm.effects = true
 	e.effects.owner = rm
-	e.showRoomEffects(true)
+	e.showRoomEffects(true, seconds)
 }
 
 // showRoomEffects gives the installed world the active room's effects, or
 // none when there is no such room or it is of another world, whose layers may
 // have the same ids. entered says that the active room is another one than
-// before, or starts again.
-func (e *Engine) showRoomEffects(entered bool) {
+// before, or starts again; seconds is how long the change to it takes.
+func (e *Engine) showRoomEffects(entered bool, seconds float32) {
 	if e.installed == nil {
 		return
 	}
@@ -56,7 +73,19 @@ func (e *Engine) showRoomEffects(entered bool) {
 		e.installed.in.SetRoom(nil, entered)
 		return
 	}
+	if entered && seconds > 0 {
+		e.installed.in.EaseRoom(room.Effects, seconds)
+		return
+	}
 	e.installed.in.SetRoom(room.Effects, entered)
+}
+
+// advanceRoomEffects moves the effects on that [Engine.EaseRoomEffects]
+// started, by one tick.
+func (e *Engine) advanceRoomEffects() {
+	if e.installed != nil {
+		e.installed.in.Advance(float32(e.clock.Unscaled.Seconds()))
+	}
 }
 
 // syncRoomEffects shows the active room's values again when its world was
@@ -68,7 +97,7 @@ func (e *Engine) syncRoomEffects() {
 	}
 	// As for the camera: only once the new version is decoded.
 	if e.currentRoom(owner.world); owner.world.latest.version != e.effects.version {
-		e.showRoomEffects(false)
+		e.showRoomEffects(false, 0)
 	}
 }
 
@@ -87,5 +116,5 @@ func (e *Engine) leaveRoomEffects(rm *Room) {
 			break
 		}
 	}
-	e.showRoomEffects(true)
+	e.showRoomEffects(true, 0)
 }

@@ -110,6 +110,7 @@ func (e *Engine) buildSchedule() {
 		e.syncWorldLayers()
 		e.syncRoomCamera()
 		e.syncRoomEffects()
+		e.advanceRoomEffects()
 		// Children of objects spawned by a document (here, or by a
 		// LoadDocument call since the last tick) are placed before the
 		// snapshot and the game systems see them. Not gated by a Tool.

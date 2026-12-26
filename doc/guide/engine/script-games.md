@@ -164,6 +164,7 @@ func Leave(from, to string) {
 | `Default` | string | The transition of exits and `room.GoTo` calls that name none (default `"fade"`) |
 | `Out`, `In` | seconds | Default durations of covering and uncovering; zero keeps the engine default, negative is none |
 | `Slide` | seconds | How long the view slides at a border with [`"slide"`](rooms.md#open-borders); zero is 0.5, negative is none |
+| `EffectEase` | seconds | How long a room's [layer effects](worlds.md#a-rooms-own-effects) take to change at an open border; zero is 0.5, negative is at once |
 | `KeepSimulating` | bool | Leaves `Simulate` running during transitions and slides |
 | `OnEnter` | `engine.Func` | Called as `f(from, to, spawn)` after each swap, before the travelers are placed |
 | `OnLeave` | `engine.Func` | Called as `f(from, to)` when the travelers leave a room |

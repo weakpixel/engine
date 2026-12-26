@@ -1,6 +1,9 @@
 package room
 
-import "time"
+import (
+	"cmp"
+	"time"
+)
 
 // This file moves the view across a border with worldfile.BordersSlide: the
 // room changes as at an open border, then the camera glides over to the new
@@ -13,10 +16,7 @@ const DefaultSlide = 0.5
 // startSlide lets the view slide into the room that has just become the
 // current one.
 func (r *Rooms) startSlide() {
-	d := r.cfg.Slide
-	if d == 0 {
-		d = DefaultSlide
-	}
+	d := r.slideTime()
 	// Reach first: the glide ends where the new room's limits put the view.
 	r.followReach(0)
 	r.e.CameraRig().Glide(time.Duration(d * float32(time.Second)))
@@ -28,6 +28,9 @@ func (r *Rooms) startSlide() {
 		r.scroll.slide = r.e.Hold()
 	}
 }
+
+// slideTime returns the duration of a slide in seconds, negative for none.
+func (r *Rooms) slideTime() float32 { return cmp.Or(r.cfg.Slide, DefaultSlide) }
 
 // sliding reports whether the view slides, and lets the game go on once it
 // has arrived.
