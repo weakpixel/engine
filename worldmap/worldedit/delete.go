@@ -79,6 +79,12 @@ func DeleteLayer(doc []byte, id string) ([]byte, Removed, error) {
 		}
 		gone.Rooms = append([]RoomRemoved{rr}, gone.Rooms...)
 	}
+	if by, ok := w.f.CoveredBy(i); ok && w.f.Layers[by].EffectFrom == id {
+		left := slices.Delete(layerIDsOf(w.f), i, i+1)
+		if next, err = setEffectFrom(next, by, rangeAfter(w.f, by, left, []string{id})); err != nil {
+			return nil, Removed{}, fmt.Errorf("worldedit: %w", err)
+		}
+	}
 	if next, err = w.dropEditorRefs(next, id); err == nil {
 		next, err = jsonedit.Delete(next, "layers", i)
 	}

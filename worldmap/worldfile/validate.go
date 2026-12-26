@@ -89,6 +89,7 @@ func (f *File) check() error {
 	for i, r := range f.Rooms {
 		checkBorders(&e, roomPath(r.ID, i)+".borders", r.Borders)
 	}
+	f.checkEffectRanges(&e)
 	switch _, ok := f.RoomRef(f.DefaultRoom); {
 	case f.DefaultRoom == "":
 		e.add("defaultRoom", "missing")

@@ -83,6 +83,9 @@ const (
 	// CapWorldImageScroll: the build reads "scroll" of a world's image
 	// layers, so a host may write it. An older build refuses such a world.
 	CapWorldImageScroll = "world.image-scroll"
+	// CapWorldEffectFrom: the build reads "effectFrom" of a world's layers,
+	// an effect over several of them. An older build refuses such a world.
+	CapWorldEffectFrom = "world.effect-from"
 	// CapWorldOneWayTiles: the build reads "oneWay" of a world's tile
 	// layers, so a host may write it. An older build refuses such a world.
 	CapWorldOneWayTiles = "world.one-way-tiles"
@@ -93,7 +96,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTransitions}
+var Capabilities = []string{CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas

@@ -102,6 +102,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		"shaderParams":   params,
 		"tilesets":       map[string]any{"type": "array", "items": strS(""), "minItems": 1, "description": "Tile layers: ids of world tilesets its cells use; the first is a cell's default."},
 		"collisionLayer": strS("Tile layers: collision layer name of the layer's solid tiles."),
+		"effectFrom":     strS("The lowest layer that the effect covers: it, this layer and all between them are drawn as one picture. A covered layer has no effect of its own. Absent: this layer alone."),
 		"oneWay":         map[string]any{"type": "string", "enum": oneWays, "description": "Tile layers with a collisionLayer: the only side the solid tiles block from; up is a platform one jumps through from below. Absent: every side."},
 		"chunked":        boolS("Tile layers: draw in pre-rendered chunks. Default true; false draws tile by tile, for a shader that works on each tile by itself."),
 		"dataOnly":       boolS("Tile layers: in each room's map (queries, collision) but never drawn."),

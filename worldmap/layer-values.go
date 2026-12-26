@@ -131,6 +131,12 @@ func newEffectGroup(i int, fx *worldfile.Effect, from, to int16, shader gfx.Shad
 	return effectGroup{layer: i, from: from, to: to, file: l, world: l, shown: l}
 }
 
+// sameLayers reports whether o is the effect of the same layer and covers the
+// same render layers.
+func (fx effectGroup) sameLayers(o effectGroup) bool {
+	return fx.layer == o.layer && fx.from == o.from && fx.to == o.to
+}
+
 func (fx *effectGroup) options(l look) render.GroupOptions {
 	o := l.options(fx.from, fx.to)
 	o.ShadeEmpty = fx.shadeEmpty

@@ -31,6 +31,9 @@ func RenameLayer(doc []byte, id, newID string) ([]byte, error) {
 		return nil, fmt.Errorf("worldedit: the world already has a layer %q", newID)
 	}
 	next, err := set(doc, newID, "layers", i, "id")
+	if by, ok := w.f.CoveredBy(i); ok && w.f.Layers[by].EffectFrom == id && err == nil {
+		next, err = setEffectFrom(next, by, newID)
+	}
 	for ri, ref := range w.f.Rooms {
 		if err != nil {
 			break

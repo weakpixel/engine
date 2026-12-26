@@ -170,6 +170,23 @@ A change lasts as long as one of the visibility: across the rooms of the world, 
 | `game: <Method>: layer "<id>" has no effect` | The same, except the resets, for a layer without an `effect` in the file |
 | `game: <Method>: param <i> is not in 0..3` | `SetWorldLayerParam`, `WorldLayerParam` |
 
+### One effect over several layers
+
+An effect normally covers its own layer. With `effectFrom` it also covers the layers behind it, down to the named one, and draws them all as one picture: water with a back and a front layer that ripples once, or a fog that bends ground, plants and actors together.
+
+```json
+{ "id": "water-back", "kind": "tiles", "tilesets": ["water"] },
+{ "id": "fish", "kind": "objects" },
+{ "id": "water-front", "kind": "tiles", "tilesets": ["water"], "effectFrom": "water-back",
+  "effect": { "shader": "fx/water.kage", "sampleBelow": true } }
+```
+
+- The layers it covers have no effect of their own, neither in the world nor in a room.
+- `effectFrom` counts for [the effects of rooms](#a-rooms-own-effects) too, so a room can change the effect of all of them, and it can stand on a layer that only rooms give an effect.
+- Calls such as `room.SetLayerParam` name the layer that has the effect.
+- A hidden layer is left out of the picture. The effect stops when all of its layers are hidden.
+- An edit of the layer list keeps the layers together: see `MoveLayer` under [Editing the text](#editing-the-text).
+
 ### A room's own effects
 
 A room can have its own effect on any layer while it is the active room: a dark crypt in a bright world, a fog that only the swamp has, or no water effect in a dry cave.
@@ -233,6 +250,7 @@ Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**.
 | --- | --- |
 | `ySort: true` | Objects layers only. `render.LayerOptions{YSort: true}` on all 100 sublayers of the band. Sublayers never interleave by Y; items in one sublayer sort by their `SortY` ([draw order](rendering.md#draw-order)) |
 | `effect` | Any kind. One [layer group](post-processing.md) over the whole band: `shader`, `params`, `blend`, `clear`, `sampleBelow` as in `render.GroupOptions`. The shader also runs while nothing is on the layer, and not while the layer is hidden. Without `effect` the band draws straight to the screen |
+| `effectFrom` | Any kind. The id of a layer further back: the effect then covers [that layer, this one and all between them](#one-effect-over-several-layers) |
 | `dataOnly: true` | Tile layers only. The layer is part of each room's `Map` (queries, collision) but never spawned or drawn |
 | `chunked: false` | Tile layers only, default `true`. Draws the layer tile by tile instead of in [pre-rendered chunks](tilemaps.md#chunk-pre-rendering), which costs more: for a shader that works on each tile by itself |
 
@@ -479,7 +497,7 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `DuplicateLayer(doc, id, newID, content)` | Insert a copy of a layer directly in front of it, with its settings, custom properties and snap grid but no name. With `content`, the rooms' cells or picture and own effects are copied too. Objects never are: the copy of an objects layer is empty |
 | `CreateLayer(doc, layer, index)` | Insert a layer at `index` (0 is the back), with its kind and the fields that are set. The id must be new and not empty, the fields must fit the kind (a tile layer lists at least one tileset), and a world has at most 100 layers. The layer is empty in every room |
 | `RenameLayer(doc, id, newID)` | Rename a layer and rewrite every reference: the `layer` of objects and the room `layers` keys in every room, `editor.defaultLayer` and the key of `editor.layerGrids` |
-| `MoveLayer(doc, id, index)` | Move a layer to `index`; the layers between shift one band, rooms are not touched |
+| `MoveLayer(doc, id, index)` | Move a layer to `index`; the layers between shift one band, rooms are not touched. The layers its effect covers (`effectFrom`) go along. A layer that lands between covered ones is covered too, or refused when it has an effect of its own; when the lowest covered layer leaves, `effectFrom` names the next one |
 | `SetLayer(doc, layer)` | Set every field of `layer.ID` but its id, kind and `props` (a kind never changes: delete the layer and create another). Only changed fields are written, and a zero value removes one. A tile layer may gain tilesets and reorder them; when the first tileset changes, every room's cells are rewritten so each keeps its tile. Removing a tileset that a room's cells use is refused, and the error names the rooms |
 | `DeleteLayer(doc, id)` | Delete a layer and its content (below); returns what it removed |
 | `SetObjectLayer(doc, room, id, layer)` | Put an object on an `objects` layer; `""` removes its layer |
@@ -532,6 +550,7 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 | Duplicate room id, missing or unknown `defaultRoom`, unknown room in `LoadRoom` | `rooms[<id>]`, `defaultRoom` |
 | Missing or unknown `kind`, a field of another kind, missing or unknown `tilesets`, `opacity` outside 0 to 1, bad `tint` | `layers[<id>].<field>` |
 | Unknown `collisionLayer` name | `layers[<id>].collisionLayer` |
+| `effectFrom` that names no layer further back; a covered layer with an effect or an `effectFrom` of its own | `layers[<id>].effectFrom`, `layers[<id>].effect` |
 | `oneWay` that is no side, or without a `collisionLayer` | `layers[<id>].oneWay` |
 | An entry for an unknown layer or an objects layer, cells for an image layer, an image for a tile layer | `rooms[<room>].layers[<id>]` |
 | A room's own effect for an unknown layer, a bad `clear` or `blend`, `off` with other fields | `rooms[<room>].effects[<id>]` |

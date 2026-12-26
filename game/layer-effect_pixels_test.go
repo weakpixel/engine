@@ -3,7 +3,11 @@
 package game
 
 import (
+	"bytes"
+	"image"
 	"image/color"
+	"image/draw"
+	"image/png"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -140,5 +144,71 @@ func TestEmptyLayerShaderPixels(t *testing.T) {
 	e.SetWorldLayerVisible("fx", false)
 	if green() {
 		t.Error("the effect of a hidden layer shows")
+	}
+}
+
+// kageSwap draws the red of the layer as green and the green as red.
+const kageSwap = `//kage:unit pixels
+
+package main
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	return imageSrc0At(src).grba
+}
+`
+
+// redPNG returns a red picture of the size of the PNG data.
+func redPNG(t *testing.T, data []byte) []byte {
+	t.Helper()
+	size, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, size.Width, size.Height))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{R: 255, A: 255}), image.Point{}, draw.Src)
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// TestEffectOverLayersPixels: with effectFrom one shader draws what is on the
+// layers behind too, once, and also while its own layer is hidden.
+func TestEffectOverLayersPixels(t *testing.T) {
+	shot := func(fx string, hide ...string) *ebiten.Image {
+		files := roomFiles(t, strings.Replace(roomWorld(`[]`), `"dataOnly":true`, `"dataOnly":true`+fx, 1))
+		files["t.png"] = &fstest.MapFile{Data: redPNG(t, files["t.png"].Data)}
+		files["swap.kage"] = &fstest.MapFile{Data: []byte(kageSwap)}
+		e := newRoomEngine(t, files, nil)
+		mustLoadRoom(t, e, "w.world.json", "start")
+		for _, id := range hide {
+			e.SetWorldLayerVisible(id, false)
+		}
+		e.Update()
+		w, h := e.Layout(0, 0)
+		screen := ebiten.NewImage(w, h)
+		t.Cleanup(screen.Deallocate)
+		e.Draw(screen)
+		return screen
+	}
+	plain := shot("")
+	over := `,"effectFrom":"ground","effect":{"shader":"swap.kage"}`
+	for name, img := range map[string]*ebiten.Image{"all": shot(over), "its own layer hidden": shot(over, "walls")} {
+		swapped := 0
+		for y := range plain.Bounds().Dy() {
+			for x := range plain.Bounds().Dx() {
+				was, got := rgba(plain, x, y), rgba(img, x, y)
+				if got.R != was.G || got.G != was.R || got.B != was.B {
+					t.Fatalf("%s: (%d,%d) is %v, without the effect %v", name, x, y, got, was)
+				}
+				if was.R != was.G {
+					swapped++
+				}
+			}
+		}
+		if swapped == 0 {
+			t.Errorf("%s: nothing in the picture tells the two apart", name)
+		}
 	}
 }

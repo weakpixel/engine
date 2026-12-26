@@ -32,8 +32,9 @@ func SetRoomEffect(doc []byte, room, layer string, fx *worldfile.RoomEffect) ([]
 // RemoveLayerEffect removes the effect of the world layer, and with it what
 // rooms set for the layer. With keepRooms the rooms that show an effect of
 // their own keep it: each gets all of it written down, so that it looks as
-// before without the world's below it. A layer without an effect in the world
-// is an error.
+// before without the world's below it, and the layers that the effect covers
+// stay covered. When no room keeps one, they are free again. A layer without
+// an effect in the world is an error.
 func RemoveLayerEffect(doc []byte, layer string, keepRooms bool) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -46,7 +47,7 @@ func RemoveLayerEffect(doc []byte, layer string, keepRooms bool) ([]byte, error)
 	case w.f.Layers[i].Effect == nil:
 		return nil, fmt.Errorf("worldedit: layer %q has no effect", layer)
 	}
-	next := doc
+	next, kept := doc, false
 	for ri, ref := range w.f.Rooms {
 		r, err := w.f.Room(ref.ID)
 		if err != nil {
@@ -55,11 +56,17 @@ func RemoveLayerEffect(doc []byte, layer string, keepRooms bool) ([]byte, error)
 		own := r.Effects[layer]
 		fx, shows := own.Over(w.f.Layers[i].Effect)
 		if keepRooms && shows && !own.IsZero() {
+			kept = true
 			next, err = set(next, wholeEffect(fx), "rooms", ri, "effects", layer)
 		} else {
 			next, err = removeRoomEffect(next, r, ri, layer)
 		}
 		if err != nil {
+			return nil, fmt.Errorf("worldedit: %w", err)
+		}
+	}
+	if !kept && w.f.Layers[i].EffectFrom != "" {
+		if next, err = setEffectFrom(next, i, ""); err != nil {
 			return nil, fmt.Errorf("worldedit: %w", err)
 		}
 	}
