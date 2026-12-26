@@ -21,12 +21,16 @@ const handleSize = 8
 type hit struct {
 	id     string
 	bounds gfx.Rect
-	layer  int16
-	y      float32
-	index  int // document order
-	// marker is set for an object without art, drawn as a marker icon:
-	// it is picked within markerPx instead of minPickPx.
+	// current is set for an object on the current objects layer of a room
+	// ([Session.Band]).
+	current bool
+	layer   int16
+	y       float32
+	index   int // document order
+	// marker is set for an object without art, drawn as a marker icon at
+	// pos, over the picture: it is picked within markerPx.
 	marker bool
+	pos    gfx.Vec2
 }
 
 // bounds returns the world-space rectangle of the object with entity e, and
@@ -97,24 +101,45 @@ func normRect(a, b gfx.Vec2) gfx.Rect {
 	}
 }
 
-// hits returns the document's placeable objects, front-most first: higher
-// render layer, then lower on screen (larger Y, as Y-sorted layers draw
-// it), then later in the document.
+// shown reports whether the editor's view shows the object o, so that it can
+// be picked: its world layer is not hidden in the editor, and art is not on a
+// layer the game hides. A marker icon stays on a layer only the game hides,
+// because the editor draws it and not the game.
+func (s *Session) shown(o *object) bool {
+	if s.world != nil && s.WorldLayerHidden(s.world.layers[o.root]) {
+		return false
+	}
+	w := s.e.World()
+	layer, draws := drawnLayer(w, o.entity)
+	return !draws || !hasArt(w, o.entity) || !s.e.Layers().Hidden(layer)
+}
+
+// hits returns the placeable objects the view shows, in draw order,
+// front-most first: higher render layer, then lower on screen (larger Y, as
+// Y-sorted layers draw it), then later in the document.
 func (s *Session) hits() []hit {
 	w := s.e.World()
 	sprites := s.e.Stores().Sprites()
+	band := s.Band()
 	hs := make([]hit, 0, len(s.order))
 	for i, id := range s.order {
 		o := s.objs[id]
-		if !w.IsAlive(o.entity) {
+		if !w.IsAlive(o.entity) || !s.shown(o) {
 			continue
 		}
 		r, layer, ok := bounds(w, sprites, s.alpha, o.entity)
 		if !ok {
 			continue
 		}
-		y := ecs.GetComp[gfx.Transform](w, o.entity).Pos.Y
-		hs = append(hs, hit{id: id, bounds: r, layer: layer, y: y, index: i, marker: !hasArt(w, o.entity)})
+		if l, draws := drawnLayer(w, o.entity); draws {
+			layer = l // also of a label or particles, which have no bounds of their own
+		}
+		pos := ecs.GetComp[gfx.Transform](w, o.entity).Pos
+		hs = append(hs, hit{
+			id: id, bounds: r, layer: layer, y: pos.Y, index: i,
+			current: band != "" && s.world.layers[o.root] == band,
+			marker:  !hasArt(w, o.entity), pos: pos,
+		})
 	}
 	slices.SortStableFunc(hs, func(a, b hit) int {
 		return cmp.Or(cmp.Compare(b.layer, a.layer), cmp.Compare(b.y, a.y), cmp.Compare(b.index, a.index))
@@ -141,38 +166,68 @@ var deviceScale = func() float64 {
 	return 1
 }
 
-// Pick returns the id of the front-most object of the document whose bounds
-// contain the world position p. When none does, an object smaller on screen
-// than minPickPx is picked within that size around its center (the nearest
-// center wins), so small objects stay clickable.
+// Pick returns the id of the object a click at the world position p selects
+// first: the first of [Session.pickAll].
 func (s *Session) Pick(p gfx.Vec2) (string, bool) {
+	if ids := s.pickAll(p); len(ids) > 0 {
+		return ids[0], true
+	}
+	return "", false
+}
+
+// pickAll returns the ids of the shown objects under the world position p, in
+// the order clicks go through them: the objects of the current layer
+// ([Session.Band]) before the others, and in each group the marker icons,
+// which are drawn over the picture, before the objects whose bounds contain
+// p, front-most first. When there is none, an object smaller on screen than
+// minPickPx is picked within that size around its center (only the nearest
+// one), so small objects stay clickable.
+func (s *Session) pickAll(p gfx.Vec2) []string {
+	perUnit := s.windowPxPerUnit()
+	if perUnit <= 0 {
+		return nil
+	}
 	hs := s.hits()
+	icon := markerPx * float32(deviceScale()) / perUnit // in world units
+	// The current layer's icons and objects, then those of the others.
+	var groups [4][]string
 	for _, h := range hs {
-		if h.bounds.Contains(p) {
-			return h.id, true
+		onIcon := h.marker && atLeast(gfx.Rect{Min: h.pos, Max: h.pos}, icon).Contains(p)
+		if !onIcon && !h.bounds.Contains(p) {
+			continue
+		}
+		g := 0
+		if !h.current {
+			g += 2
+		}
+		if !onIcon {
+			g++
+		}
+		groups[g] = append(groups[g], h.id)
+	}
+	if ids := slices.Concat(groups[:]...); len(ids) > 0 {
+		return ids
+	}
+	least := minPickPx * float32(deviceScale()) / perUnit
+	var best []string
+	bestD := float32(math.Inf(1))
+	for _, h := range hs {
+		if !atLeast(h.bounds, least).Contains(p) {
+			continue
+		}
+		c := gfx.Vec2{X: (h.bounds.Min.X + h.bounds.Max.X) / 2, Y: (h.bounds.Min.Y + h.bounds.Max.Y) / 2}
+		if d := p.Sub(c).Len(); d < bestD {
+			best, bestD = []string{h.id}, d
 		}
 	}
+	return best
+}
+
+// windowPxPerUnit is the size of one world unit in window pixels, 0 before
+// the view has a size.
+func (s *Session) windowPxPerUnit() float32 {
 	unit := s.windowRect(gfx.Rect{Max: gfx.Vec2{X: 1, Y: 1}})
-	pxPerUnit := unit.Max.X - unit.Min.X
-	if pxPerUnit <= 0 {
-		return "", false
-	}
-	least := minPickPx * float32(deviceScale()) / pxPerUnit // in world units
-	marker := markerPx * float32(deviceScale()) / pxPerUnit
-	best, bestD := "", float32(math.Inf(1))
-	for _, h := range hs {
-		area := least
-		if h.marker {
-			area = marker
-		}
-		if atLeast(h.bounds, area).Contains(p) {
-			c := gfx.Vec2{X: (h.bounds.Min.X + h.bounds.Max.X) / 2, Y: (h.bounds.Min.Y + h.bounds.Max.Y) / 2}
-			if d := p.Sub(c).Len(); d < bestD {
-				best, bestD = h.id, d
-			}
-		}
-	}
-	return best, best != ""
+	return unit.Max.X - unit.Min.X
 }
 
 // Bounds returns the world bounds of the object with id, as picking sees

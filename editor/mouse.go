@@ -49,9 +49,12 @@ type mouseState struct {
 	grab  gfx.Vec2
 	axes  gfx.Vec2
 	moved bool
-	// narrowTo is the object a press on a selected object of several hit:
-	// released without a drag, the selection narrows to it.
-	narrowTo string
+	// clickTo is the object to select when the press is released without a
+	// drag, "" for none; lastClick is where that last happened
+	// (click-through.go).
+	clickTo   string
+	lastClick clickSpot
+	pressed   gfx.Vec2 // world position of the last press on an object or gizmo
 	// startRot and startScale are the Transform's Rot and effective Scale
 	// when a rotate or scale drag began; grabAngle and grabDist are the
 	// cursor's angle and distance from the object then (window pixels).
@@ -162,6 +165,8 @@ func (s *Session) transformOf(id string) *gfx.Transform {
 // empty space (a selection box).
 func (s *Session) press(cur, world gfx.Vec2) {
 	ms := &s.mouse
+	again := ms.lastClick.near(world, s.windowPxPerUnit())
+	ms.lastClick, ms.clickTo = clickSpot{}, ""
 	if s.pressRoomCreate(world) {
 		return
 	}
@@ -171,36 +176,16 @@ func (s *Session) press(cur, world gfx.Vec2) {
 	// The gizmos are in front of every object.
 	if g, ok := s.pickGizmo(s.e.LogicalToWindow(cur)); ok {
 		s.beginGizmo(g, cur, world)
+		s.clickThroughGizmo(world, again)
+		ms.pressed = world
 		return
 	}
 	if s.pressRoom(cur, world) {
 		return
 	}
-	id, ok := s.Pick(world)
-	if s.alt {
-		// Alt selects the whole instance, not the part under the cursor.
-		id = s.rootOfPart(id)
-	}
-	if !ok {
+	ms.pressed = world
+	if !s.pressObject(world, again) {
 		ms.mode, ms.boxFrom, ms.boxTo, ms.boxAdd = dragBox, world, world, s.mod
-		return
-	}
-	switch {
-	case s.mod:
-		if i := slices.Index(s.selection, id); i >= 0 {
-			s.setSelection(slices.Delete(slices.Clone(s.selection), i, i+1)...)
-			return
-		}
-		s.setSelection(append(slices.Clone(s.selection), id)...)
-		s.beginMove(world, bothAxes, id, s.selection)
-	case slices.Contains(s.selection, id):
-		s.beginMove(world, bothAxes, id, s.selection)
-		if len(s.selection) > 1 {
-			ms.narrowTo = id
-		}
-	default:
-		s.setSelection(id)
-		s.beginMove(world, bothAxes, id, s.selection)
 	}
 }
 
@@ -404,19 +389,19 @@ func snapTo(v, grid float32) float32 {
 // cancelDrag drops the drag in progress without reporting anything.
 func (s *Session) cancelDrag() {
 	ms := &s.mouse
-	ms.mode, ms.moved, ms.narrowTo, ms.items, ms.room = dragNone, false, "", ms.items[:0], ""
+	ms.mode, ms.moved, ms.clickTo, ms.items, ms.room = dragNone, false, "", ms.items[:0], ""
 }
 
 // endDrag finishes a drag. A box selects what it touches. If objects moved,
 // rotated or scaled, it emits one Edit per object with its whole Transform
 // (its Transform override for a prefab instance). The session records that
 // JSON as applied, so the shell sending the edited document back changes
-// nothing. A press on a selected object of several that never moved narrows
-// the selection to it. An attached object reports its Parent, whose Local
-// the drag changed, instead of its Transform.
+// nothing. A press that never moved is a click and selects the object
+// clickTo. An attached object reports its Parent, whose Local the drag
+// changed, instead of its Transform.
 func (s *Session) endDrag() {
 	ms := &s.mouse
-	mode, moved, narrow, room := ms.mode, ms.moved, ms.narrowTo, ms.room
+	mode, moved, clicked, room := ms.mode, ms.moved, ms.clickTo, ms.room
 	items := slices.Clone(ms.items)
 	s.cancelDrag()
 	if (mode != dragRoom && mode != dragRoomSelect && mode != dragBox) || moved {
@@ -445,8 +430,9 @@ func (s *Session) endDrag() {
 			s.emitRoomResize(room)
 		}
 	case !moved:
-		if narrow != "" {
-			s.setSelection(narrow)
+		if clicked != "" {
+			s.setSelection(clicked)
+			ms.lastClick = clickSpot{pos: ms.pressed, set: true}
 		}
 	case mode == dragMotion:
 		s.emitComponent(items[0].id, MotionKey)
@@ -470,9 +456,9 @@ func (s *Session) endDrag() {
 // counts as a click on empty space.
 const boxMinSize = 3
 
-// finishBox selects the objects whose bounds the rubber band touches (added
-// to the selection when a modifier was held), or clears the selection for a
-// band so small it is a click.
+// finishBox selects the shown objects whose bounds the rubber band touches
+// (added to the selection when a modifier was held), or clears the selection
+// for a band so small it is a click.
 func (s *Session) finishBox() {
 	ms := &s.mouse
 	wr := s.windowRect(normRect(ms.boxFrom, ms.boxTo))
@@ -490,7 +476,7 @@ func (s *Session) finishBox() {
 		ids = slices.Clone(s.selection)
 	}
 	for _, id := range s.order {
-		if r, ok := s.Bounds(id); ok && r.Min.X <= box.Max.X && box.Min.X <= r.Max.X && r.Min.Y <= box.Max.Y && box.Min.Y <= r.Max.Y && !slices.Contains(ids, id) {
+		if r, ok := s.Bounds(id); ok && s.shown(s.objs[id]) && r.Min.X <= box.Max.X && box.Min.X <= r.Max.X && r.Min.Y <= box.Max.Y && box.Min.Y <= r.Max.Y && !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
 	}

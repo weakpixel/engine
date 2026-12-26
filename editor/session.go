@@ -358,6 +358,7 @@ func (s *Session) OpenAt(path string, text []byte) error {
 	s.Stop()
 	// A drag of the old document is dropped, not reported as an Edit.
 	s.cancelDrag()
+	s.mouse.lastClick = clickSpot{}
 	s.setSelection()
 	s.cfg.Path = path
 	s.camPinned = false

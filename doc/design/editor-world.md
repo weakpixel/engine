@@ -80,6 +80,12 @@ The session enforces this, not `worldedit` or the file format: a world whose roo
 Creating is a room tool the host selects (`settings.roomTool`), because a drag from empty space already has a meaning for rooms of a future selection box, and a modifier would not be visible on a toolbar.
 The tool returns to select after one room, so a click on the host's button is one room, and the session tells the host (`roomTool`) so its button follows.
 
+**Clicks go through overlapping objects.**
+The current layer comes first, because it is the one the user works on, but it is only a preference: with nothing of it under the cursor a click takes another layer's object, and more clicks on the same spot reach every object ([order](../guide/engine/editor.md#overlapping-objects)).
+A press on the selected object must drag it even when it is covered, so what a click selects is decided on release.
+The price is that an object over a selected large one takes a click before it can be dragged.
+Picking skips what the view does not show, so hiding a layer gives access to what is behind it.
+
 **A double click opens a room.**
 The session reports `roomOpen` and changes nothing, because the host owns the path and its tabs.
 It counts clicks on release, with a clock it is given, so a drag between two clicks or a slow second click opens nothing, and the tests need no real time.

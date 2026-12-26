@@ -141,18 +141,18 @@ In **edit mode** (after `Open`) the engine runs paused (`TickPause`): assets loa
 
 | Input | Does |
 | --- | --- |
-| Left press on an object | Selects it (replacing the selection) and starts a drag. A part of a prefab instance is selected by itself; hold Alt to select its whole instance |
+| Left press on an object | Selects it (replacing the selection) and starts a drag; [which one](#overlapping-objects) when several overlap. A part of a prefab instance is selected by itself; hold Alt to select its whole instance |
 | Shift, Ctrl or Meta + left press on an object | Adds it to the selection, or removes it if selected, and drags the selection |
-| Left press on a selected object of several | Keeps the selection and drags all of it; released without a drag, the selection narrows to that object |
+| Left press on a selected object | Keeps the selection and drags all of it, also when another object covers it; released without a drag, it is a click and selects the object that comes first there, or the next one for another click on [the same spot](#overlapping-objects) |
 | Left drag | Moves the dragged objects' `Transform.Pos` (the `Parent` `Local.Pos` of an attached object), the grabbed one rounded by the [snap mode](#snapping-and-the-grid); the others keep their offset to it. An object whose parent is dragged too is not moved by itself. An attached object with `PlaceAbsolute` moves with a dragged ancestor too (it is placed from its `Local` again on each step) and gets no edit, since its `Local` does not change. The root of a prefab stage is not moved ([the root](#the-root-of-a-prefab)) |
 | Left press on a gizmo of the selected object | Starts a move along one axis, a rotation or a scale |
 | Left release | Ends the drag: one `Edit` event per changed object with its whole `Transform` (a prefab instance's `Transform` override), or, for an attached object, its whole `Parent` (an override for a part or an instance) |
-| Left press on empty space, then drag | Draws a selection box; on release it selects the objects whose bounds it touches (added to the selection with Shift, Ctrl or Meta) |
+| Left press on empty space, then drag | Draws a selection box; on release it selects the shown objects whose bounds it touches (added to the selection with Shift, Ctrl or Meta) |
 | Left click on empty space | Clears the selection (a box under 3 window pixels; with a modifier it changes nothing) |
 | Middle drag, or Space with left drag | Pans the editor camera (the right button does nothing). A left press with Space held pans instead of picking; a drag that began earlier is not interrupted |
 | Wheel | Zooms around the cursor: 10% per notch, eased over a few ticks |
 
-Picking measures sprites by the visible art of their loaded frame (the bounds of the pixels with alpha above 0, found once per frame and cached; pivot, trim, scale; rotation and flips ignored). While the pixels cannot be read (the sprite is loading), the whole frame counts, `DebugShape`s by their outline, anything else as an 8×8 handle at its position. Higher render layers win, then lower on screen, then later in the document. When the click hits no object, an object smaller on screen than 12 device-independent pixels is picked within a 12 px square around its center (the nearest center wins), so tiny or far zoomed-out objects stay clickable. The selection is outlined in window pixels, never smaller than that square.
+Picking measures sprites by the visible art of their loaded frame (the bounds of the pixels with alpha above 0, found once per frame and cached; pivot, trim, scale; rotation and flips ignored). While the pixels cannot be read (the sprite is loading), the whole frame counts, `DebugShape`s by their outline, anything else as an 8×8 handle at its position. When the click hits no object, an object smaller on screen than 12 device-independent pixels is picked within a 12 px square around its center (the nearest center wins), so tiny or far zoomed-out objects stay clickable. The selection is outlined in window pixels, never smaller than that square.
 
 **Move handle.** With exactly one object selected (and a `Transform`), two arrows start at its position: X red to the right, Y green down, 40 pixels long however the camera is zoomed. A press within 6 pixels of an arrow (handles are tested before objects) drags along that axis; the other axis stays at its start value. **Snapping:** the [snap mode](#snapping-and-the-grid) rounds the dragged `Pos` on the axis it moves. The position is the start position plus the cursor's movement since the press, rounded on each axis the cursor has moved along; an axis it has not moved along keeps its start value, so a click, or a drag back to the press, never rounds an object that starts off the grid.
 
@@ -175,6 +175,18 @@ Picking measures sprites by the visible art of their loaded frame (the bounds of
 In a [prefab stage](#stages) the modes work the same, except that a stage has no game camera: `Play()` keeps the editor camera and `Stop()` leaves it where it is. The middle button, Space with the left button and the wheel still pan and zoom the view in Play (running or paused); selection, gizmos and drags stay off, and the grid (when shown) and axes still draw.
 
 **Scripts.** `SetScripts(false)` turns script execution off and `SetScripts(true)` (the default) on again, in a room and in a stage, also during Play. The session passes it to the world's script runtime ([`Runtime.SetEnabled`](scripting.md#in-the-editor)), also to one installed later; without a runtime it does nothing. With scripts off, Play runs the game's systems and tweens but no behavior. `Scripts()` reports the switch; the bridge sets it from `settings.scripts`.
+
+### Overlapping objects
+
+Where several objects lie under the cursor, `Pick(p)` and the first click take the first in this order:
+
+1. The objects of the current layer of a room (`SetBand`), then those of the other layers. Without a current layer, and outside a world, all objects count alike.
+2. Within each, the marker icons of objects without art, because they are drawn over the picture, then the other objects.
+3. Higher render layers, then lower on screen, then later in the document.
+
+Another click on the same spot (within 4 device-independent pixels, with nothing else pressed between) selects the next object in that order, and the first again after the last. That also works where the selected object's gizmo lies under the cursor. A press with a modifier always toggles the first one.
+
+Only what the view shows can be picked by a click or a selection box: not the objects of a layer [hidden in the editor](#worlds), whose marker icons are not drawn either, and not art on a layer the game hides (`visible`). The icons on a layer only the game hides stay and can be picked. `Select` selects any object.
 
 ### Snapping and the grid
 
