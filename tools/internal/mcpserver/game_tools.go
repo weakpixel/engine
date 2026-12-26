@@ -121,21 +121,48 @@ func (t *tools) readLogs(_ context.Context, a logsArgs) (any, error) {
 	return out, nil
 }
 
-func (t *tools) listLiveObjects(_ context.Context, _ struct{}) (any, error) {
+// liveObjectsArgs narrows list_live_objects; empty fields match all.
+type liveObjectsArgs struct {
+	ID        string `json:"id"`
+	Layer     string `json:"layer"`
+	Component string `json:"component"`
+}
+
+func (a liveObjectsArgs) filtering() bool { return a.ID != "" || a.Layer != "" || a.Component != "" }
+
+func (t *tools) listLiveObjects(_ context.Context, a liveObjectsArgs) (any, error) {
 	s, err := t.game.need()
 	if err != nil {
 		return nil, err
 	}
 	st := s.cl.state()
-	objs := st.Objects
-	if objs == nil {
-		objs = []objectInfo{}
-	}
+	objs := filterObjects(st.Objects, a)
 	sel := st.Selection
 	if sel == nil {
 		sel = []string{}
 	}
-	return map[string]any{"path": st.Path, "objects": objs, "selection": sel}, nil
+	out := map[string]any{"path": st.Path, "objects": objs, "selection": sel}
+	if a.filtering() {
+		out["total"] = len(st.Objects)
+	}
+	return out, nil
+}
+
+// filterObjects returns the objects that match every field of a set: id
+// contains a.ID (case ignored), the layer is a.Layer, a.Component is one of
+// its components. The order is kept; the result is never nil.
+func filterObjects(objs []objectInfo, a liveObjectsArgs) []objectInfo {
+	id := strings.ToLower(a.ID)
+	out := []objectInfo{}
+	for _, o := range objs {
+		if !strings.Contains(strings.ToLower(o.ID), id) ||
+			(a.Layer != "" && o.Layer != a.Layer) ||
+			(a.Component != "" && !slices.Contains(o.Components, a.Component)) {
+			continue
+		}
+		out = append(out, o)
+	}
+	return out
 }
 
 type selectArgs struct {
@@ -423,8 +450,17 @@ func (t *tools) gameTools() []*mcp.Tool {
 			}),
 			readOnly, t.readLogs),
 		tool("list_live_objects", "List the objects of the open document in the game",
-			"Lists the objects the running game has from the open document (id, prefab) and the selection. Changes nothing.",
-			none, readOnly, t.listLiveObjects),
+			"Lists the objects the running game has from the open document, in document order, and the selection. Each object has its id, "+
+				"and when set: prefab (an instance's prefab key), part (the id within its instance of a part that is not the root), "+
+				"layer (its world layer), parent (the id of the object its Parent points at) and components (its component keys, "+
+				"prefab instances expanded, sorted). id, layer and component narrow the list; an object must match all given, and "+
+				"total then gives the number of objects before narrowing. Changes nothing.",
+			mcp.Object(map[string]*mcp.Schema{
+				"id":        mcp.String("only objects whose id contains this text (case ignored)"),
+				"layer":     mcp.String("only objects on this world layer id"),
+				"component": mcp.String("only objects with this component key, such as RoomExit"),
+			}),
+			readOnly, t.listLiveObjects),
 		tool("select_objects", "Select objects in the game",
 			"Selects objects by id in the game (ids that name no object are ignored). reveal pans the camera to them when they are off screen. Edit mode only.",
 			mcp.Object(map[string]*mcp.Schema{

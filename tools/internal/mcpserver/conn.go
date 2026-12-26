@@ -40,6 +40,17 @@ var errGameGone = errors.New("the game has exited or the connection to it closed
 type objectInfo struct {
 	ID     string `json:"id"`
 	Prefab string `json:"prefab,omitempty"`
+	// Part is the id within its prefab instance of an object that is not
+	// the instance root ("sword" of "k1/sword").
+	Part string `json:"part,omitempty"`
+	// Layer is the world layer of the object's room record (a part has
+	// its root's); "" outside a world.
+	Layer string `json:"layer,omitempty"`
+	// Parent is the id of the object its Parent points at; "" for none.
+	Parent string `json:"parent,omitempty"`
+	// Components are its component keys as applied, prefab instances
+	// expanded, sorted.
+	Components []string `json:"components,omitempty"`
 }
 
 // cameraState is the editor camera.
