@@ -45,7 +45,7 @@ type watchedScript struct {
 // setup, before the first tick.
 func (b *Bridge) installScripts() {
 	if script.Of(b.Engine().World()) == nil {
-		script.Install(b.Engine(), script.Config{OnError: b.ReportError})
+		script.Install(b.Engine(), script.Config{OnError: b.ReportScriptError})
 	}
 }
 

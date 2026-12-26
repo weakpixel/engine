@@ -49,7 +49,7 @@ func init() {
 hello world
 ```
 
-`print` writes its values to the terminal.
+`print` writes its values to the terminal, and in the level editor to the console of its web view.
 The examples on this page run as they are; each shows its output below it.
 `wpix script fmt` formats your files ([tools](../tools.md#script)).
 
