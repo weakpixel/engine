@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.1](https://github.com/weakpixel/engine/compare/v0.2.0...v0.2.1) (2026-12-26)
+
+
+### Features
+
+* **editor:** objects message carries layer, parent and components ([536f42a](https://github.com/weakpixel/engine/commit/536f42aa88b216e40b5a893eb3a1857a06c6f735))
+* mcp for tools ([f7ccb7b](https://github.com/weakpixel/engine/commit/f7ccb7baa370c7fbc928e397bf4dd3a1bb0d9a73))
+* **mcp:** list_live_objects returns part, layer, parent and components, with filters ([b21e9ab](https://github.com/weakpixel/engine/commit/b21e9ab791e2dac9661f3e39cb465a974720d599))
+
+
+### Bug Fixes
+
+* add room selection to editor protocol ([b8cb718](https://github.com/weakpixel/engine/commit/b8cb718e2f95600341de514bca7470a06933812f))
+* cleanup and claude skills for mcp ([cb70731](https://github.com/weakpixel/engine/commit/cb7073128fd200fc05b0148c64555a28c78099de))
+
+
+### Performance
+
+* bump Weakpixel ECS for faster view iteration ([#142](https://github.com/weakpixel/engine/issues/142)) ([02564ad](https://github.com/weakpixel/engine/commit/02564ad530beb91eb3d3a666dae61402ca85887f))
+
 ## [0.2.0](https://github.com/weakpixel/engine/compare/v0.1.4...v0.2.0) (2026-12-25)
 
 
