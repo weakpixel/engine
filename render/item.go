@@ -142,7 +142,8 @@ type Item struct {
 	// item is first drawn white, at scale 1 and unrotated, into an
 	// offscreen image with a transparent margin of 4 pixels; the shader
 	// gets that image, so it sees the whole text, panel or shape. Each such
-	// item is a draw call of its own.
+	// item is a draw call of its own. A KindPanel item does the same, but
+	// what the shader paints is cropped at the frame and the panel's clip.
 	Shader gfx.ShaderHandle
 	// Params are per-item shader parameters (a flash amount, an outline
 	// color, a dissolve threshold): what they mean is up to the shader.

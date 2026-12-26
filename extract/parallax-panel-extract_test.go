@@ -129,11 +129,13 @@ func TestPanelClip(t *testing.T) {
 
 func TestPanelItem(t *testing.T) {
 	s := newScene(t)
+	sh := render.LoadShader(s.srv.Global(), "fx/flash.kage")
 	en := ecs.NewEntity2(s.w, gfx.Transform{Pos: gfx.Vec2{X: 5, Y: 6}, Rot: 1},
-		gfx.ParallaxPanel{Layer: 3, Tint: gfx.RGBA(1, 2, 3, 4), Image2: s.h(2), Image4: s.h(4), Look4: gfx.ParallaxLook{Tint: gfx.RGBA(9, 9, 9, 9)}})
+		gfx.ParallaxPanel{Layer: 3, Tint: gfx.RGBA(1, 2, 3, 4), Shader: sh, Params: [4]float32{1, 2, 3, 4}, Image2: s.h(2), Image4: s.h(4), Look4: gfx.ParallaxLook{Tint: gfx.RGBA(9, 9, 9, 9)}})
 	s.tick()
 	it, p := s.only(t)
-	if it.Size != (gfx.Vec2{X: 4, Y: 4}) || it.Layer != 3 || it.Rot != 0 || it.Color != gfx.RGBA(1, 2, 3, 4) || it.Sprite != s.h(2) {
+	if it.Size != (gfx.Vec2{X: 4, Y: 4}) || it.Layer != 3 || it.Rot != 0 || it.Color != gfx.RGBA(1, 2, 3, 4) || it.Sprite != s.h(2) ||
+		it.Shader != sh || it.Params != [4]float32{1, 2, 3, 4} {
 		t.Errorf("item = %+v", it)
 	}
 	if !p.Images[0].Sprite.IsZero() || p.Images[1].Sprite != s.h(2) || !p.Images[2].Sprite.IsZero() || p.Images[3].Sprite != s.h(4) || p.Images[3].Color != gfx.RGBA(9, 9, 9, 9) {

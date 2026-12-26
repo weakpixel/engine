@@ -34,7 +34,8 @@ type PanelImage struct {
 // drawPanel draws the images of the item's panel, cropped to its frame and
 // its clip. t is the item on screen at alpha a. Every copy of an image is a
 // quad of its texture, cut to the exact position, so nothing needs a mask or
-// an offscreen image.
+// an offscreen image. Only a panel with a shader goes through the scratch
+// image: the shader gets the whole frame as one picture.
 func (r *Renderer) drawPanel(dst *ebiten.Image, it *Item, a float32, t transform) {
 	p := r.queue.PanelOf(it)
 	if it.Scale.X <= 0 || it.Scale.Y <= 0 {
@@ -47,19 +48,40 @@ func (r *Renderer) drawPanel(dst *ebiten.Image, it *Item, a float32, t transform
 	toPanel := func(v gfx.Vec2) gfx.Vec2 {
 		return gfx.Vec2{X: (v.X-pos.X)/it.Scale.X + pivot.X, Y: (v.Y-pos.Y)/it.Scale.Y + pivot.Y}
 	}
-	window := gfx.Rect{Max: it.Size}.Intersect(gfx.Rect{Min: toPanel(p.Clip.Min), Max: toPanel(p.Clip.Max)})
+	frame := gfx.Rect{Max: it.Size}
+	window := frame.Intersect(gfx.Rect{Min: toPanel(p.Clip.Min), Max: toPanel(p.Clip.Max)})
 	if window.Empty() {
 		return
 	}
+	if sh := r.shader(it.Shader); sh != nil {
+		lo := gfx.Vec2{X: -pivot.X, Y: -pivot.Y}
+		if region, at, ok := r.beginScratch(lo, it.Size); ok {
+			// The picture has the whole frame, wherever the clip is: a shader
+			// that fades the frame's edge must not fade the edge of the
+			// screen. The clip crops what the shader paints instead.
+			r.drawPanelImages(region, p, a, 0, BlendNormal, frame, pivot, at)
+			margin := gfx.Vec2{X: shadeMargin, Y: shadeMargin}
+			r.endScratchPart(dst, region, sh, it, t, lo, window.Translate(margin))
+			return
+		}
+	}
+	r.drawPanelImages(dst, p, a, it.Color, it.Blend, window, pivot, t)
+}
+
+// drawPanelImages draws what shows of the panel's images in window (panel
+// pixels), tinted with tint, with the panel's pivot at t.
+func (r *Renderer) drawPanelImages(dst *ebiten.Image, p *Panel, a float32, tint gfx.Color, blend Blend, window gfx.Rect, pivot gfx.Vec2, t transform) {
 	for i := range p.Images {
 		if img := &p.Images[i]; !img.Sprite.IsZero() {
-			r.drawPanelImage(dst, it, img, a, window, pivot, t)
+			r.setStyle(tint, blend)
+			r.drawPanelImage(dst, img, a, window, pivot, t)
 		}
 	}
 }
 
-// drawPanelImage draws the copies of img that show in window (panel pixels).
-func (r *Renderer) drawPanelImage(dst *ebiten.Image, it *Item, img *PanelImage, a float32, window gfx.Rect, pivot gfx.Vec2, t transform) {
+// drawPanelImage draws the copies of img that show in window (panel pixels),
+// in the current style times the image's own color.
+func (r *Renderer) drawPanelImage(dst *ebiten.Image, img *PanelImage, a float32, window gfx.Rect, pivot gfx.Vec2, t transform) {
 	sp := r.stores.Sprites.Get(img.Sprite)
 	if sp == r.placeholder {
 		r.stats.Placeholders++
@@ -67,7 +89,6 @@ func (r *Renderer) drawPanelImage(dst *ebiten.Image, it *Item, img *PanelImage, 
 	if sp.Size.X <= 0 || sp.Size.Y <= 0 {
 		return
 	}
-	r.setStyle(it.Color, it.Blend)
 	cr, cg, cb, ca := img.Color.Floats()
 	r.opts.ColorScale.Scale(cr*ca, cg*ca, cb*ca, ca)
 	bounds := sp.Image.Bounds()
