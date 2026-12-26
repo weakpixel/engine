@@ -2,21 +2,23 @@ package room
 
 import "github.com/weakpixel/engine/game"
 
-// PlayFrom enters the room room of the world world for a level editor that
-// runs the game from the room it has open, with the travelers where that
-// room places them. It is [Rooms.Start] without a spawn, except that a room
-// without a hero is not reported as a mistake: an editor plays any room.
-// [Rooms.Release] ends it.
+// PlayFrom enters the room at for a level editor that runs the game from the
+// room it has open. Travelers the room places start where it has them.
+// Without one the director fetches the hero as [Rooms.StartDirect] does, from
+// the default room of at.World or else from home, and it arrives on the first
+// spawn point of the room or in its middle. A room without a hero anywhere is
+// not reported as a mistake: an editor plays any room. Unlike StartDirect it
+// does not cover the screen, because the editor's own view of the room shows
+// until the room is current. [Rooms.Release] ends it.
 //
 // It returns false, and does nothing, for a director that is in use, that
 // does not follow the hero (Config.NoExits), or whose rooms belong to a
 // scene (Config.Scene), which may not be pushed.
-func (r *Rooms) PlayFrom(world, room string) bool {
+func (r *Rooms) PlayFrom(at, home Place) bool {
 	if r.current != nil || r.run != nil || r.cfg.NoExits || r.cfg.Scene != nil {
 		return false
 	}
-	r.anyRoom = true
-	return r.Start(world, room, "")
+	return r.startDirect(at, "", home, "cut")
 }
 
 // Release ends what the director does and hands its rooms over, for the level

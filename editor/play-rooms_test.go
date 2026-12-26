@@ -3,8 +3,10 @@ package editor
 import (
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/room"
@@ -151,6 +153,92 @@ func TestPlayKeepsTheRoom(t *testing.T) {
 	f.updates(5)
 	if after, _ := f.s.Entity("hero"); after != before || d.Current() != nil {
 		t.Errorf("hero %v became %v, director in %q", before, after, d.Room())
+	}
+}
+
+// TestPlayFetchesTheHero: Play of a room the hero is not placed in takes it
+// from the default room of the open world, or else from the room the game
+// starts in, and Stop leaves nothing of it.
+func TestPlayFetchesTheHero(t *testing.T) {
+	spawn := `{"id":"door","components":{"Transform":{"Pos":{"X":4,"Y":20}},"SpawnPoint":{"Name":"door"}}}`
+	inLoft := func(text string, objects ...string) string {
+		lamp := worldObject("lamp", "back", 4, 4, 0)
+		return strings.Replace(text, lamp, strings.Join(append(objects, lamp), ","), 1)
+	}
+	tests := []struct {
+		name, text, home string
+		at               gfx.Vec2
+	}{
+		{"default room, onto the spawn point", inLoft(rowText(heroObject(56, 16)), spawn), "", gfx.Vec2{X: 4, Y: 20}},
+		{"default room, into the middle", rowText(heroObject(56, 16)), "", gfx.Vec2{X: 16, Y: 16}},
+		{"start room of the game", rowText(), "home.world.json", gfx.Vec2{X: 16, Y: 16}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			files := worldFiles(t, worldText(startAt, "[0]"))
+			files["home.world.json"] = &fstest.MapFile{Data: []byte(rowText(heroObject(8, 8)))}
+			f := newFixtureFS(t, Config{Path: "w.world.json#loft", Home: tc.home}, files)
+			d := room.Install(f.e, room.Config{OnError: func(err error) { t.Error(err) }})
+			f.update()
+			f.open(tc.text)
+			f.settleRooms()
+			w := f.e.World()
+			entities, rooms := countEntities(w), len(f.e.Rooms())
+			for n := range 12 {
+				f.s.Play()
+				for i := range n {
+					f.update()
+					if layers(f) == 0 || f.e.Post().Fade != 0 {
+						t.Fatalf("tick %d of Play shows no room", i)
+					}
+					for _, r := range f.e.Rooms() {
+						if r.World() == "home.world.json" && r.Spawned() {
+							t.Fatalf("tick %d of Play shows the room of the hero", i)
+						}
+					}
+				}
+				if n == 11 {
+					checkHero(t, f, d, tc.at)
+				}
+				f.s.Stop()
+				f.updates(2)
+				f.settleRooms()
+				f.update()
+				if got := countEntities(w); got != entities || len(f.e.Rooms()) != rooms || heroes(w) != 0 || f.e.Held() {
+					t.Fatalf("Stop after %d ticks: %d entities, %d rooms, %d heroes, want %d, %d and 0; held %v",
+						n, got, len(f.e.Rooms()), heroes(w), entities, rooms, f.e.Held())
+				}
+			}
+		})
+	}
+}
+
+// checkHero checks that Play runs in loft with one hero at at, which the
+// camera follows.
+func checkHero(t *testing.T, f *fixture, d *room.Rooms, at gfx.Vec2) {
+	t.Helper()
+	w := f.e.World()
+	if d.Room() != "loft" || heroes(w) != 1 {
+		t.Fatalf("room %q, %d heroes", d.Room(), heroes(w))
+	}
+	for _, c := range ecs.NewView2[gfx.Transform, room.Traveler](w).Each() {
+		if tr, _ := c.Unpack(); tr.Pos != at {
+			t.Errorf("hero at %v, want %v", tr.Pos, at)
+		}
+	}
+	rig := f.e.CameraRig()
+	if rig.Bounds != d.Current().Bounds() {
+		t.Errorf("camera bounds %v", rig.Bounds)
+	}
+	for _, c := range ecs.NewView2[gfx.Transform, camera.Target](w).Each() {
+		tr, _ := c.Unpack()
+		tr.Pos.X++
+	}
+	before := f.e.Camera().Pos
+	rig.Bounds, rig.Reach = gfx.Rect{}, gfx.Rect{}
+	f.update()
+	if got := f.e.Camera().Pos; got == before {
+		t.Errorf("the camera stays at %v while the hero moves", got)
 	}
 }
 

@@ -10,7 +10,8 @@ import (
 // This file lets Play in a room view leave the room. A game with a room
 // director (package room) plays as it does outside the editor: Play starts
 // the director in the open room, from the session's text, so open borders
-// scroll into the next room, exits fire and the hooks of rooms run. The
+// scroll into the next room, exits fire and the hooks of rooms run. A room
+// that does not place the hero gets it from the room that does. The
 // session's own maps and objects show until the director's room has
 // spawned, which takes a tick or two, and Stop puts them back.
 //
@@ -42,9 +43,18 @@ func (s *Session) startRooms() {
 		return
 	}
 	d := s.director()
-	if d != nil && d.PlayFrom(s.world.key, s.world.room) {
+	if d != nil && d.PlayFrom(room.Place{World: s.world.key, Room: s.world.room}, s.home()) {
 		s.rooms.director = d
 	}
+}
+
+// home is Config.Home as a room for the director, the zero Place without one.
+func (s *Session) home() room.Place {
+	world, id, ok := WorldPath(s.cfg.Home)
+	if !ok {
+		return room.Place{}
+	}
+	return room.Place{World: world, Room: id}
 }
 
 // enterRooms runs at the start of a tick of Play: once the director's room
