@@ -232,6 +232,22 @@ func (rt *Runtime) call(ctx *game.Context, f *goscript.Func, args ...goscript.Va
 // report sends err to OnError.
 func (rt *Runtime) report(err error) { rt.onErr(err) }
 
+// AlsoReport makes fn receive every error that goes to Config.OnError, after
+// it: the level editor passes the errors of a game's own runtime on to its
+// host this way. Call it before the first Update.
+//
+// Panics with "script: AlsoReport: nil func" for a nil fn.
+func (rt *Runtime) AlsoReport(fn func(error)) {
+	if fn == nil {
+		panic("script: AlsoReport: nil func")
+	}
+	first := rt.onErr
+	rt.onErr = func(err error) {
+		first(err)
+		fn(err)
+	}
+}
+
 // commands returns the context of the running call, or an error naming the
 // operation when no call runs (a host function called outside a script).
 func (rt *Runtime) context(op string) (*game.Context, error) {

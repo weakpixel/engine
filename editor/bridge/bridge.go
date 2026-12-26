@@ -69,6 +69,9 @@ type Bridge struct {
 	conn *hostlink.Conn
 	// extraCaps are the capabilities a build adds, see [Bridge.AddCapability].
 	extraCaps []string
+	// scriptErrors are the texts of the script errors sent since Play last
+	// started (script-errors.go).
+	scriptErrors map[string]bool
 	// warned are the world warnings the last applied document sent.
 	warned []string
 }
@@ -659,6 +662,9 @@ func (b *Bridge) event(ev editor.Event) {
 	case editor.Camera:
 		b.send(cameraMsg{Type: "camera", X: ev.X, Y: ev.Y, Zoom: ev.Zoom})
 	case editor.Mode:
+		if ev.Play && !b.playing {
+			clear(b.scriptErrors)
+		}
 		b.modeBackground(ev.Play)
 		b.send(modeMsg{Type: "mode", Play: ev.Play, Paused: ev.Paused})
 	}

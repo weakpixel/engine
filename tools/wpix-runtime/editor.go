@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"io/fs"
+	"os"
 
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
@@ -20,7 +21,8 @@ import (
 // config from the description, and Setup (the script systems, behaviors and
 // scenes) without Start, because the editor opens the world itself. assets
 // returns the game's own asset files (nil for none: a browser page serves
-// them). tune, when not nil, changes the engine config (tests). Native and
+// them). What scripts print goes to standard output, in a browser its
+// console; their errors reach the host page (host.Build). tune, when not nil, changes the engine config (tests). Native and
 // browser mains share it.
 func hostGame(src scriptgame.Source, assets func() (fs.FS, error), tune func(game.Config) game.Config) (host.Game, error) {
 	src.Direct = true
@@ -38,7 +40,7 @@ func hostGame(src scriptgame.Source, assets func() (fs.FS, error), tune func(gam
 			}
 			return g.Config(cfg, fsys)
 		},
-		Setup: func(e *game.Engine) { g.Setup(e, script.Config{}) },
+		Setup: func(e *game.Engine) { g.Setup(e, script.Config{Output: os.Stdout}) },
 	}, nil
 }
 

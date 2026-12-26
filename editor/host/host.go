@@ -271,12 +271,15 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		if g.Prefab != nil {
 			g.Prefab(e)
 		}
-		installStageScripts(e, br)
+		installStageScripts(e)
 		if br != nil {
 			br.SetStageLayer(editor.NewStageLayer(e))
 		}
 	} else if g.Setup != nil {
 		g.Setup(e)
+	}
+	if rt := script.Of(e.World()); rt != nil && br != nil {
+		rt.AlsoReport(br.ReportScriptError)
 	}
 	if plain && path != "" {
 		file := path
@@ -300,16 +303,12 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 // behaviors runner in StageSimulate, so a prefab's behaviors run in Play,
 // unless Game.Prefab installed a runtime itself (then the game runs its
 // behaviors where it wants them). The runtime uses the default
-// script.Config; with a bridge, script errors go to the host.
-func installStageScripts(e *game.Engine, br *bridge.Bridge) {
+// script.Config.
+func installStageScripts(e *game.Engine) {
 	if script.Of(e.World()) != nil {
 		return
 	}
-	var cfg script.Config
-	if br != nil {
-		cfg.OnError = br.ReportError
-	}
-	script.Install(e, cfg)
+	script.Install(e, script.Config{})
 	e.AddRunner(game.StageSimulate, "behaviors", script.Behaviors())
 }
 
