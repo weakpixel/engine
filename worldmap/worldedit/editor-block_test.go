@@ -18,7 +18,7 @@ func editorOf(t *testing.T, doc []byte) worldfile.Editor {
 
 func TestSetWorldGrid(t *testing.T) {
 	doc := []byte(testWorld)
-	g := &worldfile.Grid{CellSize: worldfile.Vec{X: 32, Y: 16}, Origin: worldfile.Vec{X: 1}}
+	g := &worldfile.Grid{CellSize: worldfile.Vec{X: 32, Y: 16}, Origin: worldfile.Vec{X: 8}}
 	got, err := SetWorldGrid(doc, g)
 	if err != nil {
 		t.Fatal(err)

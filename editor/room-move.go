@@ -16,7 +16,9 @@ import (
 const roomHoldReach = 24
 
 // dragRoomTo puts the dragged room where the cursor at world position p
-// takes it, rounded by [Session.roomSnap]. Other rooms are in the way:
+// takes it, rounded by [Session.roomSnap]. In a world with a tile layer an
+// axis the cursor did not move on goes to the tile grid too, so a move takes a
+// room that is off it in the file onto it. Other rooms are in the way:
 // the room holds at their borders ([Session.holdRoom]) until the drag goes
 // [roomHoldReach] past them.
 func (s *Session) dragRoomTo(p gfx.Vec2) {
@@ -27,6 +29,9 @@ func (s *Session) dragRoomTo(p gfx.Vec2) {
 	}
 	d := p.Sub(ms.grab)
 	pos := s.roomSnap(ms.roomStart.Add(d), gfx.Vec2{X: axisMoved(1, d.X), Y: axisMoved(1, d.Y)})
+	if tile, ok := s.world.tileGrid(); ok && d != (gfx.Vec2{}) {
+		pos = tile.Snap(pos, bothAxes)
+	}
 	if pos != ms.roomStart {
 		pos = s.holdRoom(s.world.rooms[i], pos)
 	}
@@ -78,6 +83,8 @@ func (w *worldView) roomIndex(id string) int {
 // no other room: want itself when it is free. Otherwise the room touches a
 // border of another room on at least one axis, and on the other axis it
 // touches one too or keeps want's value, so those are all the places tried.
+// In a world with a tile layer every place is on the tile grid: beside a
+// border that is off it, the room stops at the next whole tile.
 func (w *worldView) freePlace(r Room, want gfx.Vec2) gfx.Vec2 {
 	free := func(p gfx.Vec2) bool {
 		return !w.overlapsRoom(gfx.Rect{Min: p, Max: p.Add(r.Size)}, r.ID)
@@ -85,13 +92,16 @@ func (w *worldView) freePlace(r Room, want gfx.Vec2) gfx.Vec2 {
 	if free(want) {
 		return want
 	}
+	tile, _ := w.tileGrid()
+	before := func(v, tile float32) float32 { return onTiles(v, tile, math.Floor) }
+	after := func(v, tile float32) float32 { return onTiles(v, tile, math.Ceil) }
 	xs, ys := []float32{want.X}, []float32{want.Y}
 	for _, rooms := range [][]Room{w.rooms, w.created} {
 		for _, o := range rooms {
 			if o.ID != r.ID {
 				b := o.Rect()
-				xs = append(xs, b.Min.X-r.Size.X, b.Max.X)
-				ys = append(ys, b.Min.Y-r.Size.Y, b.Max.Y)
+				xs = append(xs, before(b.Min.X-r.Size.X, tile.CellSize.X), after(b.Max.X, tile.CellSize.X))
+				ys = append(ys, before(b.Min.Y-r.Size.Y, tile.CellSize.Y), after(b.Max.Y, tile.CellSize.Y))
 			}
 		}
 	}
@@ -117,6 +127,15 @@ func (w *worldView) freePlace(r Room, want gfx.Vec2) gfx.Vec2 {
 		}
 	}
 	return best
+}
+
+// onTiles rounds v to whole tiles from the world's origin; without a tile (0)
+// it returns v.
+func onTiles(v, tile float32, round func(float64) float64) float32 {
+	if tile <= 0 {
+		return v
+	}
+	return float32(round(float64(v/tile))) * tile
 }
 
 // sortByDistance sorts vs by their distance from v, closest first.

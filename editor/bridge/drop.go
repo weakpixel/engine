@@ -132,7 +132,7 @@ func (b *Bridge) drop(m inbound) {
 	}
 	kind := kindOf(m.Path)
 	if kind == "prefab" {
-		b.createInstance(m.Path, b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y)))))
+		b.createInstance(m.Path, b.SnapNew(b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))))
 		return
 	}
 	if kind == "" {
@@ -165,7 +165,7 @@ func (b *Bridge) drop(m inbound) {
 		b.sendError(fmt.Errorf("drop %s: %w", m.Path, err))
 		return
 	}
-	at := b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))
+	at := b.SnapNew(b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y)))))
 	obj, err := b.dropObject(cands[0], key, b.DocumentPos(at))
 	if err == nil {
 		obj, err = b.attachToRoot(obj, at)

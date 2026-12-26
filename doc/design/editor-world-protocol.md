@@ -50,13 +50,15 @@ A world uses the grids of its own `editor` block instead (`Session.ActiveGrid`):
 
 | View | Grid |
 | --- | --- |
-| Overview | `editor.worldGrid`, else the tile size from the origin. Every room edit (move, create, resize) snaps to it, whatever the snap mode is; Alt rounds to whole pixels. |
+| Overview | `editor.worldGrid`, else the tile size from the origin. Every room edit (move, create, resize) snaps to it, whatever the snap mode is; Alt rounds to whole pixels. With a tile layer in the world, both also round to whole tiles. |
 | Room | The current band's `editor.layerGrids` entry, its `origin` local to the room; else the tile size from the room's corner. |
 
-The current band is `settings` `band` (the id of an objects layer, `""` for none; `Session.SetBand`), else the band of the grabbed object, so a drag of a selection across bands moves every object by the grabbed one's rounded delta.
+The current band is `settings` `band` (the id of an objects layer, `""` for none; `Session.SetBand`).
+While an object is dragged the grid is that of its own band, so a drag of a selection across bands moves every object by the grabbed one's rounded delta.
 An unknown band, a tile or image layer, or `band` outside a world, answers `error`.
 A non-empty band turns tile painting off, and a paint or erase brush is refused while that band is selected.
 A broken `editor` block, a grid with a cell of 0 or less, or an unknown layer in it are warnings: the part is ignored and the world still opens.
+A room or a world grid off the tile grid is a warning too, and stays as it is.
 
 ## Rooms
 

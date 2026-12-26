@@ -379,6 +379,9 @@ func (s *Session) applyWorld(text []byte) error {
 func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	w.tileSize = gfx.Vec2{X: float32(f.TileSize.X), Y: float32(f.TileSize.Y)}
 	w.warnings = nil
+	for _, err := range f.OffTiles() {
+		w.warn(fmt.Errorf("world: %w", err))
+	}
 	w.tilesets = w.tilesets[:0]
 	for _, ts := range f.Tilesets {
 		w.tilesets = append(w.tilesets, ts.ID)
@@ -481,10 +484,10 @@ func (w *worldView) grid(band string) Grid {
 }
 
 // SetBand makes the objects layer id the current band of a world: new
-// objects go into it, and a drag snaps to its grid (editor.layerGrids).
+// objects go into it, and its grid (editor.layerGrids) is the one drawn. A
+// dragged object snaps to the grid of its own band.
 // Selecting an objects layer turns tile painting off.
-// "" clears it: a drag then snaps to the grid of the grabbed object's
-// band, and new objects go to editor.defaultLayer. A layer the open world
+// "" clears it: new objects then go to editor.defaultLayer. A layer the open world
 // does not have as an objects layer is an error, and so is a session
 // outside a world.
 func (s *Session) SetBand(id string) error {
@@ -521,16 +524,18 @@ func (s *Session) Band() string {
 	return s.band
 }
 
-// band is the band whose grid a drag snaps to: sel, else that of the
-// grabbed object's record.
+// band is the band whose grid a drag snaps to: that of the grabbed object's
+// record, else (nothing is dragged, or the object has no layer) sel.
 func (w *worldView) band(sel string, s *Session) string {
-	if sel != "" || len(s.mouse.items) == 0 {
+	if s.mouse.mode == dragNone || len(s.mouse.items) == 0 {
 		return sel
 	}
 	if o := s.objs[s.mouse.items[0].id]; o != nil {
-		return w.layers[o.root]
+		if l := w.layers[o.root]; l != "" {
+			return l
+		}
 	}
-	return ""
+	return sel
 }
 
 func vec(v worldfile.Vec) gfx.Vec2 { return gfx.Vec2{X: float32(v.X), Y: float32(v.Y)} }
@@ -717,17 +722,35 @@ func (s *Session) pressRoom(cur, world gfx.Vec2) bool {
 	return true
 }
 
-// roomSnap rounds p, on the axes in axes (see [Grid.Snap]), the way every
-// room edit of the overview is rounded: to the overview grid whatever the
-// snap mode is, or to whole pixels while Alt is held. Rooms are laid out on
-// the world grid, so the snap mode (made for objects) and the Ctrl toggle
-// do not apply to them.
-func (s *Session) roomSnap(p, axes gfx.Vec2) gfx.Vec2 {
+// roomGrid is the grid every room edit of the overview is rounded to: the
+// overview grid whatever the snap mode is, or whole pixels while Alt is held.
+// Rooms are laid out on the world grid, so the snap mode (made for objects)
+// and the Ctrl toggle do not apply to them. In a world with a tile layer it
+// is also whole tiles, so that no edit puts tiles between two cells: the
+// common multiple of both grids, and the tile grid while Alt is held.
+func (s *Session) roomGrid() Grid {
 	g := s.ActiveGrid()
 	if s.alt {
 		g = pixelGrid
 	}
-	return g.Snap(p, axes)
+	if tile, ok := s.world.tileGrid(); ok {
+		g = Grid{CellSize: commonCell(g.CellSize, tile.CellSize), Origin: tile.Snap(g.Origin, bothAxes)}
+	}
+	return g
+}
+
+// roomSnap rounds p to [Session.roomGrid] on the axes in axes (see
+// [Grid.Snap]).
+func (s *Session) roomSnap(p, axes gfx.Vec2) gfx.Vec2 { return s.roomGrid().Snap(p, axes) }
+
+// tileGrid is the grid the tiles of every room sit on, the tile size counted
+// from the world's origin; ok is false for a world without a tile layer,
+// whose rooms are free.
+func (w *worldView) tileGrid() (g Grid, ok bool) {
+	if w.file == nil || !w.file.HasTiles() {
+		return Grid{}, false
+	}
+	return Grid{CellSize: w.tileSize}, true
 }
 
 // clickRoom takes a click on the room id ("" for no room, in a room view):

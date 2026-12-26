@@ -196,7 +196,8 @@ func DeleteRoom(doc []byte, id string) ([]byte, []ExitRef, error) {
 // DuplicateRoom appends a copy of the room id as newID at pos (its top-left
 // corner in world pixels). The copy keeps the text of the room's name, map
 // layers and objects: their ids are per room, so they stay, and its exits
-// go where the original's go.
+// go where the original's go. In a world with a tile layer pos must be whole
+// tiles.
 func DuplicateRoom(doc []byte, id, newID string, pos worldfile.Vec) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -207,6 +208,9 @@ func DuplicateRoom(doc []byte, id, newID string, pos worldfile.Vec) ([]byte, err
 	}
 	if _, err := w.room(newID); err == nil {
 		return nil, fmt.Errorf("worldedit: the world already has a room %q", newID)
+	}
+	if err := w.checkTiles(newID, "position", pos, worldfile.Vec{}); err != nil {
+		return nil, err
 	}
 	room, err := RoomText(doc, id)
 	if err != nil {

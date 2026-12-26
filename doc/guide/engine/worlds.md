@@ -95,7 +95,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 | `borders` | Optional. `"open"` lets a traveler walk from one room into the next across an edge that two open rooms share; `"slide"` does too, but the view stays in the room and slides to the next one; `"closed"`, the default, does not. Every room inherits it ([open borders](rooms.md#open-borders)) |
 | `props` | Optional. The world's [custom properties](#custom-properties) |
 | `layers` | The world's layers, back to front, each of one kind; every room uses exactly these ([layers](#layers)). At most 100 |
-| `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` or `.tsx` tileset ([tiled.md](tiled.md#tilesets)). A tileset's own tile size describes the artwork and may differ from `tileSize`, as in Tiled |
+| `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` or `.tsx` tileset ([tiled.md](tiled.md#tilesets)). On a tile layer its tiles should [fit the world's tile size](#the-tile-grid) |
 | `editor` | Data only editors read: the world grid, the default layer of new objects and per-layer snap grids. The runtime ignores it |
 | `rooms` | Every room of the world. A room is never a file of its own |
 
@@ -236,6 +236,19 @@ Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**.
 | `chunked: false` | Tile layers only, default `true`. Draws the layer tile by tile instead of in [pre-rendered chunks](tilemaps.md#chunk-pre-rendering), which costs more: for a shader that works on each tile by itself |
 
 Reordering `layers` moves every band by multiples of 100 and changes no room content. Game code never writes band numbers: it looks them up by id in the [layer table](#the-layer-table).
+
+### The tile grid
+
+`tileSize` is one grid for the whole world: every tile layer of every room uses it. In a world with a tile layer, two rules keep tiles inside its cells:
+
+- **Rooms sit on whole tiles.** The `position` and `size` of every room, and the cell size and origin of `editor.worldGrid`, are multiples of `tileSize`.
+- **Tilesets fit the cell.** The tiles of every tileset on a tile layer are exactly `tileSize` large (in an image collection, every image), without a `tileoffset`. A tileset with `tilerendersize` `grid` fits at every size, because its tiles are scaled to the cell. For larger art, cut it into tiles of `tileSize`, or place it as an object.
+
+Objects are free: they can be at any position.
+
+The level editor and the [`worldedit` functions](#editing-the-text) keep rooms and the world grid on whole tiles. A world that breaks a rule still loads and draws: the level editor warns about its rooms and its world grid, and [`wpix assets check`](../tools.md#assets) about these and its tilesets. A layer's `offset` is a draw option and may be any value.
+
+In Go, `worldfile.File` has `HasTiles`, `WholeTiles(v)` and `OffTiles()` (an error for each value off the grid), and `tiled.Tileset` has `FitsCell(w, h)`.
 
 ## Camera
 
@@ -463,7 +476,7 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `SetLayer(doc, layer)` | Set every field of `layer.ID` but its id, kind and `props` (a kind never changes: delete the layer and create another). Only changed fields are written, and a zero value removes one. A tile layer may gain tilesets and reorder them; when the first tileset changes, every room's cells are rewritten so each keeps its tile. Removing a tileset that a room's cells use is refused, and the error names the rooms |
 | `DeleteLayer(doc, id)` | Delete a layer and its content (below); returns what it removed |
 | `SetObjectLayer(doc, room, id, layer)` | Put an object on an `objects` layer; `""` removes its layer |
-| `MoveRoom`, `CreateRoom`, `ResizeRoom` | Write a room's position, add an empty room, set a room's rectangle with the `LayerShift`s and `ObjectEdit`s that keep its content in place |
+| `MoveRoom`, `CreateRoom`, `ResizeRoom` | Write a room's position, add an empty room, set a room's rectangle with the `LayerShift`s and `ObjectEdit`s that keep its content in place. All of them refuse a rectangle that is off [the tile grid](#the-tile-grid), except that a room already off it can be moved and resized by whole tiles |
 | `SetTiles`, `ResizeTileLayer` | Write painted cells of a room's entry for a tile layer, or replace its `cellOrigin`, size and `tiles`; the first stroke creates the entry. A cell's `Set` must be one of the layer's tilesets |
 | `SetWorldCamera(doc, camera)`, `SetRoomCamera(doc, room, camera)` | Replace the world's or a room's whole [camera block](#camera); `nil`, or a block that sets nothing, removes it. An invalid block is an error and changes nothing |
 | `SetWorldBorders(doc, borders)`, `SetRoomBorders(doc, room, borders)` | Set the world's or a room's `borders`; `""` removes it |
@@ -478,9 +491,9 @@ It refuses an input that is not a valid world, and the result always validates, 
 | `AddTileset`, `RemoveTileset`, `RenameTileset` | Add a tileset (`id`, `source`), remove one with what uses it (it leaves the tile layers that list it, its cells become empty, the other cells keep their tiles; refused while it is a layer's only tileset, the error names those layers; `TilesetUsage` says what a removal takes), or rename one in every layer's `tilesets` and every cell's `set` |
 | `RenameRoom(doc, id, newID)` | Rename a room and rewrite `defaultRoom` and the `Target` of every `RoomExit` of this world (`World` empty) that goes to it |
 | `DeleteRoom(doc, id)` | Delete a room; the last room is refused, and `defaultRoom` moves to the first room left. Returns the `ExitRef`s of exits in other rooms that still go to it, and leaves them |
-| `DuplicateRoom(doc, id, newID, pos)` | Append a copy of a room at `pos`, as written; object ids stay |
+| `DuplicateRoom(doc, id, newID, pos)` | Append a copy of a room at `pos` (on [the tile grid](#the-tile-grid)), as written; object ids stay |
 | `SetRoomName`, `SetDefaultRoom` | Set or remove (`""`) a room's `name`; make a room the `defaultRoom` |
-| `SetWorldGrid`, `SetLayerGrid`, `SetDefaultLayer` | Set or remove (`nil`, `""`) `editor.worldGrid`, an `editor.layerGrids` entry, `editor.defaultLayer`. A grid needs positive sides, a layer must exist, and the default layer must be an `objects` layer; a block left empty is removed |
+| `SetWorldGrid`, `SetLayerGrid`, `SetDefaultLayer` | Set or remove (`nil`, `""`) `editor.worldGrid`, an `editor.layerGrids` entry, `editor.defaultLayer`. A grid needs positive sides, the world grid must fit [the tile grid](#the-tile-grid), a layer must exist, and the default layer must be an `objects` layer; a block left empty is removed |
 
 `DeleteLayer` deletes the layer's content in every room: the room's cells or picture of a tile or image layer, or the objects of an objects layer with every object that is attached to a removed object through its `Parent` (whatever its layer, because a `Parent` naming a missing object stops the room from loading).
 It also removes `editor.defaultLayer` when it names the layer, and its `editor.layerGrids` entry.

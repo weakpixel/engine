@@ -47,6 +47,8 @@ Problems that do not stop a document (an object without a band, an offset outsid
 
 The grid is a cell size per axis and an origin (`editor.Grid`), because a world's snap grids come from its `editor` block and need not be square or start at 0.
 The overview snaps every room edit to `editor.worldGrid` (see "Rooms" below); the room view uses the current band's `editor.layerGrids` entry, else the world's tile size from the room's corner.
+A dragged object uses the grid of its own band, because a layer's grid belongs to the objects on it and not to what happens to be selected.
+New objects snap in the `grid` mode only: in the other modes a drop stays under the cursor.
 The current band is a session setting: new objects and drops go into it, else into `editor.defaultLayer`.
 
 ## Rooms
@@ -55,9 +57,16 @@ The overview is where rooms are laid out, so it also creates and resizes them.
 Both are drags in the viewport that end in one event, like a room move: the session reports the finished edit and the host writes the text.
 
 **One snap rule for rooms.**
-Rooms are edited on the world grid whatever the snap mode is, with Alt for whole pixels.
+Rooms are edited on the world grid whatever the snap mode is, with Alt for whole pixels (whole tiles in a world with a tile layer).
 The snap mode and its Ctrl toggle were made for objects, which move on a layer grid, and a room that follows "pixel" by default lands off the grid its neighbors sit on.
 This replaced the first version, where a room drag followed the snap mode like an object.
+
+**Rooms sit on whole tiles.**
+In a world with a tile layer, every room edit also ends on the tile grid, so tiles of two rooms never meet between cells and a collision grid lines up across a border.
+Objects stay free: only tiles need a grid.
+The session rounds and `worldedit` refuses, so an Inspector field or a tool cannot do what a drag cannot.
+The file format allows it, and an old world off the grid opens with a warning, because refusing to load it would leave no way to repair it.
+A tileset that does not fit the tile size is no session warning: tilesets load after the text is applied, so the host and `wpix assets check` report it from the files (`tiled.Tileset.FitsCell`).
 
 **Rooms do not overlap.**
 Rooms are laid out side by side, so no drag leaves one on top of another.
@@ -89,7 +98,7 @@ Everything a room holds is relative to its top-left corner, so moving the left o
 The alternative, content that moves with the corner, would make dragging an edge shift every object, and it could not grow a room to the left without moving the map.
 The shifts are the object `Transform`s and the `cellOrigin` of the room's tile layer entries.
 A room has no per-layer `offset` (draw options belong to the world's layer), so tiles can only shift by whole cells.
-A left or top edge therefore moves on a common multiple of the world grid and the tile size when the world has a tile layer, so content never lands between cells.
+The whole-tile rule above therefore also keeps content from landing between cells.
 They travel in the `roomResize` message with the new rectangle, so the host writes them as one change and one undo step instead of a move followed by edits.
 They are computed from the document's text, because the overview spawns no objects to read a position from.
 A prefab instance's `Pos` is its prefab's root with its override over it, so the session loads the room's prefabs while the edge is dragged and the event waits if one is not ready at the release.
