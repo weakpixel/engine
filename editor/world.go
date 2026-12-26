@@ -303,7 +303,9 @@ func (s *Session) openWorld(key, room string, text []byte) error {
 		return fmt.Errorf("editor: cannot open world %s: the game has no asset files (did it fail to start?)", key)
 	}
 	s.closeDocument()
-	s.paint = paintState{brush: s.paint.brush} // no stroke or preview of the old room
+	// No stroke, preview or selection of the old room.
+	s.setSelectedCells(cellSet{})
+	s.paint = paintState{brush: s.paint.brush, seed: s.paint.seed}
 	s.world = &worldView{key: key, room: room, maps: map[string]*roomMap{}}
 	s.e.SetWorldData(key, text)
 	s.world.update(f, r)
@@ -511,7 +513,7 @@ func (s *Session) SetBand(id string) error {
 	if id != "" && s.paint.brush.Tool != PaintOff {
 		b := s.paint.brush
 		b.Tool = PaintOff
-		s.paint = paintState{brush: b}
+		s.useBrush(b)
 	}
 	return nil
 }

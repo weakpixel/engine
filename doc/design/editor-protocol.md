@@ -67,7 +67,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `scripts.params` | The host may send `scriptParams`. |
 | `world.rooms` | [World messages](editor-world-protocol.md). |
 | `world.layer-hidden`, `world.collision-layers`, `world.transitions` | World messages: `worldLayerHidden`, `collisionLayers`, `transitions`, `previewTransition`. |
-| `world.tile-tools` | [Painting](editor-world-protocol.md#painting) with stamps and shapes. |
+| `world.tile-tools`, `world.tile-selection` | [Painting](editor-world-protocol.md#painting). |
 | `world.room-effects` | A room's `effects` are read, `clear` and `params` only; an older build ignores them. |
 | `world.room-own-effects` | All of their fields, on every layer. |
 | `world.layer-chunks`, `world.layer-glow` | A tile layer's `chunked` is read, and `glow` of a layer's effect draws; an older build ignores them. |

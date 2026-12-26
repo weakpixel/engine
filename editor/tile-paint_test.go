@@ -168,7 +168,7 @@ func TestSetBrush(t *testing.T) {
 		{Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: -1})}, "tile -1 is negative"},
 		{Brush{Tool: PaintFill, Layer: "ground"}, "a stamp of 0x0 cells with 0 tiles"},
 		{Brush{Tool: PaintTiles, Layer: "ground", Stamp: Stamp{Width: 2, Height: 2, Cells: make([]worldfile.Tile, 3)}}, "a stamp of 2x2 cells with 3 tiles"},
-		{Brush{Tool: 7}, "unknown paint tool 7"},
+		{Brush{Tool: 99}, "unknown paint tool 99"},
 	}
 	for _, tt := range tests {
 		if err := f.s.SetBrush(tt.b); err == nil || !strings.Contains(err.Error(), tt.want) {

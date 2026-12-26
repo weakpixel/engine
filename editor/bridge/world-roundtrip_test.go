@@ -3,6 +3,7 @@ package bridge
 import (
 	"encoding/json"
 	"image"
+	"strings"
 	"testing"
 
 	"github.com/weakpixel/engine/editor"
@@ -142,6 +143,23 @@ func TestWorldRoundTrip(t *testing.T) {
 			t.Errorf("filled layer %+v", c)
 		}
 	})
+	t.Run("move selected tiles", func(t *testing.T) {
+		f, text := room(t)
+		f.recv(`{"type":"settings","brush":{"tool":"select","layer":"ground"}}`)
+		f.recv(`{"type":"tileSelection","command":"all"}`)
+		if msg := f.host.take("tileSelection"); len(msg) != 1 || msg[0]["cells"] != 32.0 {
+			t.Fatalf("selected %v", msg)
+		}
+		next := roundTrip(t, f, text, "tileLayerResize", func() { dragAt(f, gfx.Vec2{X: 4, Y: 4}, gfx.Vec2{X: 12, Y: 12}) })
+		if !strings.Contains(next, `"height":2`) && !strings.Contains(next, `"height": 2`) {
+			t.Errorf("moved a row down: %s", next)
+		}
+		roundTrip(t, f, next, "tiles", func() { f.recv(`{"type":"tileSelection","command":"delete"}`) })
+		f.recv(`{"type":"tileSelection","command":"paste"}`)
+		if errs := f.host.take("error"); len(errs) != 1 || !strings.Contains(errs[0]["message"].(string), "bridge: tileSelection: ") {
+			t.Errorf("a bad command answered %v", errs)
+		}
+	})
 	t.Run("tileLayerResize", func(t *testing.T) {
 		f, text := room(t)
 		roundTrip(t, f, text, "tileLayerResize", func() {
@@ -169,11 +187,17 @@ func TestWorldRoundTrip(t *testing.T) {
 }
 
 // clickAt clicks the left button at the world position (x, y).
-func clickAt(f *fixture, x, y float32) {
-	p := f.e.Camera().WorldToScreen(gfx.Vec2{X: x, Y: y}, image.Pt(320, 180))
-	f.src.Frame.Mouse = input.MouseFrame{X: p.X, Y: p.Y}
-	f.src.Frame.Mouse.SetDown(input.MouseLeft, true)
-	f.recv(`{"type":"status"}`) // a tick
+func clickAt(f *fixture, x, y float32) { dragAt(f, gfx.Vec2{X: x, Y: y}) }
+
+// dragAt presses the left button at the world points in turn and releases it
+// at the last one.
+func dragAt(f *fixture, points ...gfx.Vec2) {
+	for _, w := range points {
+		p := f.e.Camera().WorldToScreen(w, image.Pt(320, 180))
+		f.src.Frame.Mouse = input.MouseFrame{X: p.X, Y: p.Y}
+		f.src.Frame.Mouse.SetDown(input.MouseLeft, true)
+		f.recv(`{"type":"status"}`) // a tick
+	}
 	f.src.Frame.Mouse.SetDown(input.MouseLeft, false)
 	f.recv(`{"type":"status"}`) // a tick
 }

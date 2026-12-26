@@ -481,7 +481,7 @@ func TestWorldTileMessages(t *testing.T) {
 	}
 	f.b.event(editor.BrushChange{Brush: f.b.Brush()})
 	msg, _ := json.Marshal(f.host.take("brush"))
-	if want := `[{"layer":"ground","stamp":{"height":1,"tiles":[1,null],"width":2},"tool":"fill","type":"brush"}]`; string(msg) != want {
+	if want := `[{"layer":"ground","random":false,"stamp":{"height":1,"tiles":[1,null],"width":2},"tool":"fill","type":"brush"}]`; string(msg) != want {
 		t.Errorf("brush %s\nwant %s", msg, want)
 	}
 
