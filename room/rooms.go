@@ -399,7 +399,7 @@ func (r *Rooms) load() {
 		// must be out of it before the new one spawns.
 		r.takeTravelers(r.current)
 	}
-	l, err := r.loadRoom(run.world, run.target, false)
+	l, err := r.loadRoom(run.world, run.target, asTarget)
 	if err != nil {
 		run.failed = fmt.Errorf("room: GoTo %q: %w", run.name(), err)
 		return
@@ -407,10 +407,22 @@ func (r *Rooms) load() {
 	run.next = l
 }
 
-// loadRoom starts loading a room; beside is set for one that loads next to
-// the current one: it must leave the camera alone, and it takes its time,
-// because the game goes on.
-func (r *Rooms) loadRoom(world, id string, beside bool) (*game.Room, error) {
+// loadPurpose is what the director loads a room for.
+type loadPurpose int
+
+const (
+	// asTarget is the room a transition goes to.
+	asTarget loadPurpose = iota
+	// asNeighbor loads next to the current room: it must leave the camera
+	// alone, and it takes its time, because the game goes on.
+	asNeighbor
+	// toSearch loads only to take the travelers out of it (heroFetch).
+	toSearch
+)
+
+// loadRoom starts loading a room for purpose.
+func (r *Rooms) loadRoom(world, id string, purpose loadPurpose) (*game.Room, error) {
+	beside := purpose != asTarget
 	var opts tilemap.SpawnOptions
 	if r.cfg.Spawn != nil {
 		opts = r.cfg.Spawn(id)
@@ -431,7 +443,9 @@ func (r *Rooms) loadRoom(world, id string, beside bool) (*game.Room, error) {
 	// The target spawns with its assets loaded, so in the tick of the swap: a
 	// frame before it would show both rooms, and the layers and effects of
 	// the new room's world over the old room.
-	opts.Complete = opts.Complete || !beside
+	// A room to search spawns complete too, so it unloads in the same tick and
+	// no frame shows it.
+	opts.Complete = opts.Complete || purpose != asNeighbor
 	if r.cfg.Scene != nil {
 		return r.cfg.Scene.LoadRoom(world, id, opts)
 	}

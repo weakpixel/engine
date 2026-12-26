@@ -46,11 +46,11 @@ func TestReleaseAndPlayFrom(t *testing.T) {
 				s.e.UnloadRoom(r)
 			}
 			s.update(t, 2)
-			if !s.rooms.PlayFrom(stripKey, "b") {
+			if !s.rooms.PlayFrom(Place{stripKey, "b"}, Place{}) {
 				t.Fatal("PlayFrom refused")
 			}
 			s.idle(t)
-			if s.rooms.Room() != "b" || s.rooms.PlayFrom(stripKey, "a") {
+			if s.rooms.Room() != "b" || s.rooms.PlayFrom(Place{stripKey, "a"}, Place{}) {
 				t.Errorf("room %q, or PlayFrom ran twice", s.rooms.Room())
 			}
 			s.noErrors(t)
@@ -65,7 +65,7 @@ func TestPlayFromRefuses(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newScrollEnv(t, stripFiles(), func(c *Config) { c.NoExits, c.Scene = cfg.NoExits, cfg.Scene })
-			if s.rooms.PlayFrom(stripKey, "a") {
+			if s.rooms.PlayFrom(Place{stripKey, "a"}, Place{}) {
 				t.Error("PlayFrom started")
 			}
 		})

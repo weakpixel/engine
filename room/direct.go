@@ -35,7 +35,12 @@ type Place struct{ World, Room string }
 // transition runs. Meant for development: the chosen room loads twice when
 // the hero is fetched.
 func (r *Rooms) StartDirect(to Place, spawn string, home Place) bool {
-	if !r.GoTo(to.Room, spawn, InWorld(to.World), With("fade"), Seconds(0, 0)) {
+	return r.startDirect(to, spawn, home, "fade")
+}
+
+// startDirect is StartDirect behind the transition named transition.
+func (r *Rooms) startDirect(to Place, spawn string, home Place, transition string) bool {
+	if !r.GoTo(to.Room, spawn, InWorld(to.World), With(transition), Seconds(0, 0)) {
 		return false
 	}
 	r.anyRoom = true
@@ -97,7 +102,7 @@ func (r *Rooms) fetchNext() {
 	for len(h.from) > 0 && !h.fetched {
 		p := h.from[0]
 		h.from = h.from[1:]
-		l, err := r.loadRoom(p.World, p.Room, true)
+		l, err := r.loadRoom(p.World, p.Room, toSearch)
 		if err == nil {
 			l.Hurry()
 			h.room = l
@@ -106,7 +111,7 @@ func (r *Rooms) fetchNext() {
 		r.report(fmt.Errorf("room: looking for the hero in %q of %q: %w", p.Room, p.World, err))
 	}
 	h.done = true
-	l, err := r.loadRoom(run.world, run.target, false)
+	l, err := r.loadRoom(run.world, run.target, asTarget)
 	if err != nil {
 		run.failed = fmt.Errorf("room: GoTo %q: %w", run.name(), err)
 		return

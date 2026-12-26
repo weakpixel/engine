@@ -73,7 +73,8 @@ type Game struct {
 	Prefab func(e *game.Engine)
 	// World is the world key, with "#<room>" to open one room, opened when
 	// there is no host page (go run -tags editor). It is also the session's
-	// default Path.
+	// default Path, and the room Play looks for the hero in when the open
+	// world has none (editor.Config.Home).
 	World string
 	// DataOnly keeps the components of the page's GOD files that the
 	// program does not link as data only (god.RegisterDataOnly): the
@@ -224,7 +225,7 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		path = g.World
 	}
 	// A headless run ticks on its own clock (headless.Run): no pacing.
-	ecfg := editor.Config{Path: path, FixedRate: p.Headless}
+	ecfg := editor.Config{Path: path, Home: g.World, FixedRate: p.Headless}
 	if stage == StagePrefab {
 		ecfg.Stage = &editor.Stage{}
 		cfg.Background = prefabBackground

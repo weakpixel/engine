@@ -281,7 +281,7 @@ func (r *Rooms) loadNear(lay *layout, here, wanted int, view gfx.Rect) {
 		return
 	}
 	id := lay.places[best].id
-	l, err := r.loadRoom(r.world, id, true)
+	l, err := r.loadRoom(r.world, id, asNeighbor)
 	if err != nil {
 		r.failNeighbor(id, err)
 		return

@@ -139,6 +139,13 @@ Play in a room view is the game's own room director entering the open room from 
 So whatever a room change does in the game (hooks, events, camera, loading ahead) happens in Play too.
 The other way, giving the director the session's own objects, was rejected: a room that unloads and loads again would exist twice, once from the text and once from the session.
 
+**The hero comes along.**
+The hero is usually placed in one room only, so Play of any other room had no player and nothing for the camera to follow.
+`PlayFrom` uses the search of a direct run (`room.Rooms.StartDirect`): the world's default room first, then the room the game starts in (`editor.Config.Home`).
+The author changes nothing in the game, and Play and Run World start a room the same way.
+A setting that names the player's prefab was not needed: `RoomTraveler` already marks the hero.
+Unlike a direct run nothing covers the screen, because the session's own view shows until the hero is there; the room that is searched spawns complete and unloads in the same tick, so no frame shows it.
+
 **Nothing flickers.**
 The session's maps and objects show until the director's room has spawned, and are deleted at the start of the next tick, before any game system runs, because the director holds the simulation until then.
 Stop takes the director's rooms back (`room.Rooms.Release`), deletes their objects and leaves their maps in place until the session's own have spawned.
