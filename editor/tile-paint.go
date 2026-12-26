@@ -272,6 +272,9 @@ func (s *Session) useBrush(b Brush) {
 // nothing): the shell shows Brush and sends its next brush from it.
 type BrushChange struct {
 	Brush Brush
+	// Copied says that the stamp is a copy of the selected tiles
+	// ([TileCopy], [TileCut]): the shell keeps it to paste it again.
+	Copied bool
 }
 
 func (BrushChange) event() {}

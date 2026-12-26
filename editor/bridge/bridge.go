@@ -661,7 +661,7 @@ func (b *Bridge) event(ev editor.Event) {
 		b.send(roomToolMsg{Type: "roomTool", Tool: ev.Tool.String()})
 	case editor.BrushChange:
 		st := ev.Brush.Stamp
-		b.send(brushMsg{Type: "brush", Tool: ev.Brush.Tool.String(), Layer: ev.Brush.Layer, Random: ev.Brush.Random,
+		b.send(brushMsg{Type: "brush", Tool: ev.Brush.Tool.String(), Layer: ev.Brush.Layer, Random: ev.Brush.Random, Copied: ev.Copied,
 			Stamp: editor.Stamp{Width: st.Width, Height: st.Height, Cells: append([]worldfile.Tile{}, st.Cells...)}})
 	case editor.TileSelectionChange:
 		b.send(tileSelectionMsg{Type: "tileSelection", Cells: ev.Cells})

@@ -178,7 +178,7 @@ func TestCopyTiles(t *testing.T) {
 	f.command(TileCopy)
 	want := Brush{Tool: PaintTiles, Layer: "ground", Stamp: Stamp{Width: 2, Height: 2, Cells: []worldfile.Tile{
 		{Set: "t"}, {Empty: true}, {Empty: true}, {Empty: true}}}}
-	if ev := eventsOf[BrushChange](f); len(ev) != 1 || !ev[0].Brush.Equal(want) {
+	if ev := eventsOf[BrushChange](f); len(ev) != 1 || !ev[0].Copied || !ev[0].Brush.Equal(want) {
 		t.Fatalf("copied %+v, want %+v", ev, want)
 	}
 	if f.s.SelectedCells() != 0 {

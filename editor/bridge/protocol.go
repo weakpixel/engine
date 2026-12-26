@@ -518,6 +518,9 @@ type brushMsg struct {
 	Layer  string       `json:"layer"`
 	Stamp  editor.Stamp `json:"stamp"`
 	Random bool         `json:"random"`
+	// Copied: the stamp is a copy of the selected tiles, for the host's
+	// paste.
+	Copied bool `json:"copied,omitempty"`
 }
 
 // tileSelectionMsg is editor.TileSelectionChange: how many cells are

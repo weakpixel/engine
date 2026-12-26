@@ -88,7 +88,9 @@ func (s *Session) TileSelection(cmd TileCommand) error {
 		// Painting stays inside a selection, which would keep the copy from
 		// being painted anywhere else.
 		s.setSelectedCells(cellSet{})
-		s.changeBrush(Brush{Tool: PaintTiles, Layer: l.ID, Stamp: st})
+		b := Brush{Tool: PaintTiles, Layer: l.ID, Stamp: st}
+		s.useBrush(b)
+		s.emit(BrushChange{Brush: b, Copied: true}) // also when the stamp was the same before
 	}
 	return nil
 }
