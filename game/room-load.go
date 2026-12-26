@@ -332,6 +332,7 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 		return err // the map is Ready, so this does not happen
 	}
 
+	bounds := gfx.Rect{Min: pos, Max: pos.Add(gfx.Vec2{X: float32(r.room.Size.X), Y: float32(r.room.Size.Y)})}
 	var records []spawnedRecord
 	var objs []god.Object
 	if r.decoder != nil {
@@ -342,7 +343,7 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 		r.decoder = nil
 	}
 	if err == nil {
-		err = e.placeRoomObjects(r, table, records, objs, pos)
+		err = e.placeRoomObjects(r, table, records, objs, bounds)
 	}
 	if err != nil {
 		col.Remove()
@@ -359,7 +360,7 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 
 	r.collision = col
 	rm.tiles = RoomMap{Handle: r.tiles, Pos: pos, Layers: layers}
-	rm.bounds = gfx.Rect{Min: pos, Max: pos.Add(gfx.Vec2{X: float32(r.room.Size.X), Y: float32(r.room.Size.Y)})}
+	rm.bounds = bounds
 	if rm.owner != nil {
 		e.own(rm.owner, layers...)
 	}
@@ -404,11 +405,13 @@ func (e *Engine) decodeRoom(r *worldRoom, w *worldmap.World) (*worldfile.Room, *
 }
 
 // placeRoomObjects resolves the draw layers of the room's objects and moves
-// the roots by the room's position. objs are in document order with the
+// the roots by the room's position, the corner of bounds, which also crops
+// what draws only inside its room. objs are in document order with the
 // parts of each prefab instance right after its root, so records[i] is the
 // record of the i-th object without a Part. It notes which record each root
 // came from. All problems are collected.
-func (e *Engine) placeRoomObjects(r *worldRoom, table worldmap.LayerTable, records []spawnedRecord, objs []god.Object, pos gfx.Vec2) error {
+func (e *Engine) placeRoomObjects(r *worldRoom, table worldmap.LayerTable, records []spawnedRecord, objs []god.Object, bounds gfx.Rect) error {
+	pos := bounds.Min
 	var errs []error
 	r.records = make(map[ecs.Entity]spawnedRecord, len(records))
 	rec := -1
@@ -425,6 +428,7 @@ func (e *Engine) placeRoomObjects(r *worldRoom, table worldmap.LayerTable, recor
 		if err := worldmap.ResolveLayers(e.world, o.Entity, table, src.Layer); err != nil {
 			errs = append(errs, prefixEach(path, err))
 		}
+		worldmap.CropToRoom(e.world, o.Entity, bounds)
 		if !ecs.HasComp[hierarchy.Parent](e.world, o.Entity) && ecs.HasComp[gfx.Transform](e.world, o.Entity) {
 			t := ecs.GetComp[gfx.Transform](e.world, o.Entity)
 			t.Pos = t.Pos.Add(pos)

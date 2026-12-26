@@ -456,7 +456,9 @@ func (s *Session) endDrag() {
 		if t := s.transformOf(items[0].id); t != nil && t.Pos != items[0].start {
 			s.emitPlacement(items[0].id)
 		}
-		s.emitComponent(items[0].id, NineSliceKey)
+		if p, _, _, ok := s.nineSliceTarget(); ok {
+			s.emitComponent(items[0].id, p.key)
+		}
 	default:
 		for _, it := range items {
 			s.emitPlacement(it.id)

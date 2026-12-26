@@ -269,7 +269,7 @@ A Starling/ShoeBox `TextureAtlas` (many asset packs ship one next to their PNG) 
 
 ## Which kinds can be authored in rooms (GOD)
 
-Component fields marked `+game:asset` are written as keys in prefab and room JSON, and `resolver` turns them into handles. Eight kinds exist: `sprite` (`Sprite.ID`, `Sprite.Aux`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`ParticleEmitter.Effect`), `music` and `prefab` (the last two have no `gfx` field; use them in your own components). Package `speech` adds `voice` and `dialogue` ([speech](speech.md)), package `script` adds `script` ([scripting](scripting.md)). See [game-objects.md](game-objects.md) and [kinds.md](kinds.md#asset-kinds).
+Component fields marked `+game:asset` are written as keys in prefab and room JSON, and `resolver` turns them into handles. Eight kinds exist: `sprite` (`Sprite.ID`, `Sprite.Aux`, `ParallaxPanel.Image1` to `Image4`), `clip` (`Animator.Clip`), `font` (`Label.Font`), `shader` (`Sprite.Shader`, `Label.Shader`, `NineSlice.Shader`), `sound` (`SoundEmitter.Sound`), `effect` (`ParticleEmitter.Effect`), `music` and `prefab` (the last two have no `gfx` field; use them in your own components). Package `speech` adds `voice` and `dialogue` ([speech](speech.md)), package `script` adds `script` ([scripting](scripting.md)). See [game-objects.md](game-objects.md) and [kinds.md](kinds.md#asset-kinds).
 
 ## Your own kinds
 

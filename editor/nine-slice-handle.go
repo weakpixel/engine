@@ -8,16 +8,21 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/render"
 )
 
-// This file is the resize handles of a NineSlice: eight knobs on the panel's
-// rectangle that write NineSlice.Size, and Transform.Pos when the drag must
+// This file is the resize handles of a panel, a NineSlice or a ParallaxPanel:
+// eight knobs on the panel's rectangle that write its Size, and Transform.Pos when the drag must
 // move the panel to keep the opposite side where it is. The geometry is in
 // plain functions ([nineSliceBox]), so that tests need no session.
 
 // NineSliceKey is the component key of gfx.NineSlice, the component whose
 // Size the resize knobs write ([Session.nineSliceTarget]).
 const NineSliceKey = "NineSlice"
+
+// ParallaxPanelKey is the component key of gfx.ParallaxPanel, which has the
+// same knobs.
+const ParallaxPanelKey = "ParallaxPanel"
 
 const (
 	// resizeKnob is the side of a resize knob, in gizmo pixels.
@@ -130,46 +135,60 @@ func nineSliceKnobs(win gfx.Rect) [8]knob {
 	}
 }
 
-// nineSliceOf returns the NineSlice of object id, or nil.
-func (s *Session) nineSliceOf(id string) *gfx.NineSlice {
-	o := s.objs[id]
-	if o == nil || !s.e.World().IsAlive(o.entity) {
-		return nil
+// sizedPanel is the resizable component of an object: a gfx.NineSlice or a
+// gfx.ParallaxPanel.
+type sizedPanel struct {
+	key    string    // the component's key
+	size   *gfx.Vec2 // its Size field
+	shown  gfx.Vec2  // the size it draws at: a zero side is its image's own
+	origin gfx.Vec2
+}
+
+// panelOf returns the panel of the entity en, and false when it has none.
+func panelOf(w *ecs.World, sprites render.SpriteStore, en ecs.Entity) (sizedPanel, bool) {
+	if ns := ecs.GetCompOrNil[gfx.NineSlice](w, en); ns != nil {
+		size := ns.Size
+		if size.X == 0 || size.Y == 0 {
+			// The frame size, as the renderer reads it.
+			frame := sprites.Get(ns.ID)
+			if size.X == 0 {
+				size.X = frame.Size.X
+			}
+			if size.Y == 0 {
+				size.Y = frame.Size.Y
+			}
+		}
+		return sizedPanel{key: NineSliceKey, size: &ns.Size, shown: size, origin: ns.Origin}, true
 	}
-	return ecs.GetCompOrNil[gfx.NineSlice](s.e.World(), o.entity)
+	if p := ecs.GetCompOrNil[gfx.ParallaxPanel](w, en); p != nil {
+		size := p.FrameSize(func(id gfx.SpriteHandle) gfx.Vec2 { return sprites.Get(id).Size })
+		return sizedPanel{key: ParallaxPanelKey, size: &p.Size, shown: size, origin: p.Origin}, true
+	}
+	return sizedPanel{}, false
 }
 
 // nineSliceTarget returns the panel the resize knobs belong to: the single
-// selected object's NineSlice, its (world) Transform and the placement they
+// selected object's panel, its (world) Transform and the placement they
 // give. ok is false (no knobs) for no selection or several, an object
 // without both components, a rotated panel and a flipped one (a negative
 // Scale); the rectangle math, like picking, ignores both.
-func (s *Session) nineSliceTarget() (ns *gfx.NineSlice, t *gfx.Transform, box nineSliceBox, ok bool) {
+func (s *Session) nineSliceTarget() (p sizedPanel, t *gfx.Transform, box nineSliceBox, ok bool) {
 	if len(s.selection) != 1 {
-		return nil, nil, nineSliceBox{}, false
+		return sizedPanel{}, nil, nineSliceBox{}, false
 	}
 	id := s.selection[0]
-	ns, t = s.nineSliceOf(id), s.transformOf(id)
-	if ns == nil || t == nil || t.Rot != 0 {
-		return nil, nil, nineSliceBox{}, false
+	o, t := s.objs[id], s.transformOf(id)
+	if o == nil || t == nil || t.Rot != 0 || !s.e.World().IsAlive(o.entity) {
+		return sizedPanel{}, nil, nineSliceBox{}, false
 	}
 	scale := scaleOrOne(t.Scale)
 	if scale.X < 0 || scale.Y < 0 {
-		return nil, nil, nineSliceBox{}, false
+		return sizedPanel{}, nil, nineSliceBox{}, false
 	}
-	size := ns.Size
-	if size.X == 0 || size.Y == 0 {
-		// A zero side is the image's own: the frame size, as the renderer
-		// and bounds read it.
-		frame := s.e.Stores().Sprites().Get(ns.ID)
-		if size.X == 0 {
-			size.X = frame.Size.X
-		}
-		if size.Y == 0 {
-			size.Y = frame.Size.Y
-		}
+	if p, ok = panelOf(s.e.World(), s.e.Stores().Sprites(), o.entity); !ok {
+		return sizedPanel{}, nil, nineSliceBox{}, false
 	}
-	return ns, t, nineSliceBox{pos: t.Pos, size: size, origin: ns.Origin, scale: scale}, true
+	return p, t, nineSliceBox{pos: t.Pos, size: p.shown, origin: p.origin, scale: scale}, true
 }
 
 // shownNineSliceKnobs returns the eight knobs of the selected panel in
@@ -218,7 +237,7 @@ func abs32(v float32) float32 { return float32(math.Abs(float64(v))) }
 func (s *Session) dragNineSliceTo(cur gfx.Vec2) {
 	ms := &s.mouse
 	id := ms.items[0].id
-	ns, t, _, ok := s.nineSliceTarget()
+	p, t, _, ok := s.nineSliceTarget()
 	if !ok {
 		return
 	}
@@ -230,7 +249,7 @@ func (s *Session) dragNineSliceTo(cur gfx.Vec2) {
 	// Once the drag changed anything, Size is written even where it equals
 	// the start again, which also writes out a zero Size as the real one.
 	if size != ms.startBox.size || ms.moved {
-		ns.Size = size
+		*p.size = size
 	}
 	if pos != t.Pos {
 		// Prev moves with Pos, so the paused frame shows the new place

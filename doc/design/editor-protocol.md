@@ -59,6 +59,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | --- | --- |
 | `stage.play` | The build plays its prefab stage: Play, Pause, Step and Stop work there. |
 | `stage.layer` | `settings.stage` takes `layer`, and a prefab file may have a `layer`. |
+| `object.parallax-panel` | The component `ParallaxPanel` exists. |
 | `screenshot.capture` | The host may send `screenshot` (the same name and meaning as in the tool protocol). |
 | `scripts.toggle` | `settings` takes `scripts` to turn script behaviors off and on. |
 | `scripts.params` | The host may send `scriptParams`. |
@@ -68,6 +69,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `world.room-own-effects` | All of their fields, on every layer. |
 | `world.collision-layers` | `collisionLayers` (world messages). |
 | `world.layer-chunks` | A tile layer's `chunked` is read; an older build ignores it. |
+| `world.image-scroll` | An image layer's `scroll` is read; an older build refuses it. |
 | `world.transitions` | `transitions` and `previewTransition` (world messages). |
 | `game.config` | The build reads the text of `game.json` from the page's `gameConfig`. |
 | `game.script` | The build is the level editor of a script game (`wpix-runtime`, tags `editor`): it builds its game from the page's `gameScript`. A host puts `game.gs` on the page only when it is there; a release without it cannot open script games. |

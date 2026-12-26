@@ -70,6 +70,7 @@ The recipes are written in Go; the components and files in them work the same in
 | Let the player change the keys | [Rebinding and profiles](../engine/input.md#rebinding-and-profiles) | [Input](../engine/input.md) |
 | Show a score or a life bar | [Your first game, step 5](first-game.md#5-show-the-count) | [Screen layers](../engine/screen-layers.md) |
 | A pause menu | [A menu room and a pause overlay](../recipes/menu-and-overlay.md) | [Scenes](../engine/engine.md#scenes) |
+| A window with a moving sky behind it | `ParallaxPanel` in [components](../engine/components.md#parallaxpanel) | [Components](../engine/components.md) |
 | A window frame that stretches | `NineSlice` in [components](../engine/components.md) | [Components](../engine/components.md) |
 
 ## Running the game

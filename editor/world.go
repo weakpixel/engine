@@ -809,6 +809,9 @@ func (s *Session) placeWorld(w *ecs.World, en ecs.Entity, root string, set []str
 	if v == nil || v.room == "" {
 		return
 	}
+	if i := slices.IndexFunc(v.rooms, func(r Room) bool { return r.ID == v.room }); i >= 0 {
+		worldmap.CropToRoom(w, en, v.rooms[i].Rect())
+	}
 	var drawn bool
 	for _, k := range set {
 		if k == TransformKey && !ecs.HasComp[hierarchy.Parent](w, en) {
@@ -851,7 +854,7 @@ func (w *worldView) layerChanged(id string) bool {
 // (worldmap.ResolveLayers) and Parent, which decides whether it does. In
 // the room view apply sets them all whenever it sets one, because
 // resolving adds the band base to every drawn layer of the entity at once.
-var worldDrawnKeys = map[string]bool{"Sprite": true, "NineSlice": true, "Label": true, "ParticleEmitter": true, "Parent": true}
+var worldDrawnKeys = map[string]bool{"Sprite": true, "NineSlice": true, "ParallaxPanel": true, "Label": true, "ParticleEmitter": true, "Parent": true}
 
 // roomColor is the outline of the rooms in the overview, and of the open
 // room in the room view.
@@ -1036,6 +1039,9 @@ func drawnLayer(w *ecs.World, en ecs.Entity) (int16, bool) {
 		return c.Layer, true
 	}
 	if c := ecs.GetCompOrNil[gfx.NineSlice](w, en); c != nil {
+		return c.Layer, true
+	}
+	if c := ecs.GetCompOrNil[gfx.ParallaxPanel](w, en); c != nil {
 		return c.Layer, true
 	}
 	if c := ecs.GetCompOrNil[gfx.Label](w, en); c != nil {

@@ -88,3 +88,13 @@ func TestLayerAllDrawnComponents(t *testing.T) {
 		}
 	}
 }
+
+func TestLayerOfParallaxPanel(t *testing.T) {
+	tw := newTestWorld(t)
+	p := tw.w.NewEntity(gfx.Transform{}, gfx.ParallaxPanel{Layer: 7})
+	c := tw.w.NewEntity(gfx.Transform{}, gfx.ParallaxPanel{}, Parent{Entity: p, Local: Local{LayerOffset: 2}})
+	tw.run(1)
+	if got := ecs.GetComp[gfx.ParallaxPanel](tw.w, c).Layer; got != 9 {
+		t.Fatalf("child layer %d, want 9", got)
+	}
+}

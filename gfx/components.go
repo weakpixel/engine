@@ -416,11 +416,11 @@ type EmitterOverride struct {
 }
 
 // ScreenSpace marks an object as fixed to the screen (HUD, UI): its Sprite,
-// NineSlice and Label are drawn in screen space, with Transform.Pos in logical
-// screen pixels, the camera ignored and no culling. It has no fields; the
-// extract systems select marked entities with views of their own, so it
-// costs nothing per entity. Adding or removing it moves the entity between
-// archetypes: set it when authoring, not every tick.
+// NineSlice, ParallaxPanel and Label are drawn in screen space, with
+// Transform.Pos in logical screen pixels, the camera ignored and no culling.
+// It has no fields; the extract systems select marked entities with views of
+// their own, so it costs nothing per entity. Adding or removing it moves the
+// entity between archetypes: set it when authoring, not every tick.
 //
 // +game:component
 type ScreenSpace struct{}
@@ -489,6 +489,154 @@ type NineSlice struct {
 	// Hidden skips the panel. It is a field and not a tag so that toggling it
 	// does not move the entity between archetypes.
 	Hidden bool
+}
+
+// ParallaxLook says how a [ParallaxPanel] places and moves one of its images.
+type ParallaxLook struct {
+	// Parallax is how far the image moves with the panel when the camera
+	// moves: 1 is fixed to the panel, 0 moves with the camera, as something
+	// infinitely far away, and more than 1 is in front of the panel. While the
+	// camera is on the panel's center, every image sits at its Offset. A panel
+	// built in Go has to set it: the zero value moves with the camera.
+	//
+	// +game:default:X=1,Y=1
+	Parallax Vec2
+	// Scroll moves the image by itself, in panel pixels per second: positive X
+	// to the right, positive Y down. The image repeats along an axis it
+	// scrolls on. It can change at any time; the image goes on from where it is.
+	Scroll Vec2
+	// Offset is where the image's top-left corner is, in pixels from the
+	// panel's.
+	Offset Vec2
+	// RepeatX repeats the image to the left and right.
+	RepeatX bool
+	// RepeatY repeats the image up and down.
+	RepeatY bool
+	// Tint multiplies the image's color. Zero means no tint.
+	Tint Color
+}
+
+// ParallaxImages is how many images a [ParallaxPanel] has.
+const ParallaxImages = 4
+
+// ParallaxPanel shows up to four images behind each other in a frame, each
+// with its own parallax and scrolling: the view through a window, a sky with
+// clouds and hills. The images are cropped at the frame, and a panel placed in
+// a room of a world also at the room's border.
+//
+// Images are drawn at their own pixel size, from Image1 (the back) to Image4
+// (the front); empty ones are skipped. Transform.Scale scales the panel with
+// its images; a negative scale and Transform.Rot are ignored. With a
+// ScreenSpace the panel is fixed to the screen and its images scroll, but have
+// no parallax.
+//
+// +game:component
+type ParallaxPanel struct {
+	// Size is the size of the frame in pixels before Transform.Scale. A zero
+	// axis is the size of the first image that is set.
+	Size Vec2
+	// Origin is the pivot as a fraction of Size. The zero Origin is the
+	// top-left corner.
+	Origin Vec2 `json:",omitzero"`
+	// Layer is the draw order, as for Sprite.
+	Layer int16
+	// Tint multiplies the color of every image. Zero means no tint.
+	Tint Color `json:",omitzero"`
+	// Image1 is the image at the back.
+	//
+	// +game:asset:kind=sprite
+	Image1 SpriteHandle `json:"-"`
+	// Look1 places and moves Image1.
+	Look1 ParallaxLook
+	// Image2 is in front of Image1.
+	//
+	// +game:asset:kind=sprite
+	Image2 SpriteHandle `json:"-"`
+	// Look2 places and moves Image2.
+	Look2 ParallaxLook
+	// Image3 is in front of Image2.
+	//
+	// +game:asset:kind=sprite
+	Image3 SpriteHandle `json:"-"`
+	// Look3 places and moves Image3.
+	Look3 ParallaxLook
+	// Image4 is the image at the front.
+	//
+	// +game:asset:kind=sprite
+	Image4 SpriteHandle `json:"-"`
+	// Look4 places and moves Image4.
+	Look4 ParallaxLook
+	// Hidden skips the panel. It is a field and not a tag so that toggling it
+	// does not move the entity between archetypes.
+	Hidden bool
+
+	// Scrolled is how far Scroll has moved each image, in panel pixels, less
+	// than the image's size.
+	//
+	// +game:runtime
+	Scrolled [ParallaxImages]Vec2 `json:"-"`
+	// Room is the rectangle of the room the panel was placed in, which crops
+	// it. The zero Rect, as of a panel spawned by code, crops nothing.
+	//
+	// +game:runtime
+	Room Rect `json:"-"`
+}
+
+// Images returns the panel's images from the back to the front, with how each
+// is placed. The looks point into p.
+func (p *ParallaxPanel) Images() [ParallaxImages]ParallaxImage {
+	return [ParallaxImages]ParallaxImage{
+		{p.Image1, &p.Look1}, {p.Image2, &p.Look2}, {p.Image3, &p.Look3}, {p.Image4, &p.Look4},
+	}
+}
+
+// FirstImage returns the image furthest back that is set, the zero handle
+// when none is.
+func (p *ParallaxPanel) FirstImage() SpriteHandle {
+	for _, img := range p.Images() {
+		if !img.ID.IsZero() {
+			return img.ID
+		}
+	}
+	return SpriteHandle{}
+}
+
+// ParallaxImage is one image of a [ParallaxPanel].
+type ParallaxImage struct {
+	// ID is the image, the zero handle for none.
+	ID SpriteHandle
+	// Look is how the image is placed.
+	Look *ParallaxLook
+}
+
+// FrameSize is the size of the frame before scale: Size, with a zero axis
+// from the first image that is set. sizeOf gives the size of an image.
+func (p *ParallaxPanel) FrameSize(sizeOf func(SpriteHandle) Vec2) Vec2 {
+	size := p.Size
+	if size.X != 0 && size.Y != 0 {
+		return size
+	}
+	first := p.FirstImage()
+	if first.IsZero() {
+		return size
+	}
+	own := sizeOf(first)
+	if size.X == 0 {
+		size.X = own.X
+	}
+	if size.Y == 0 {
+		size.Y = own.Y
+	}
+	return size
+}
+
+// PanelScale is a Transform.Scale as a [ParallaxPanel] uses it: zero is
+// (1, 1), and a flip is ignored.
+func PanelScale(s Vec2) Vec2 {
+	if s == (Vec2{}) {
+		return Vec2{X: 1, Y: 1}
+	}
+	return s.Abs()
 }
 
 // Label draws text at the entity's Transform: in the world, or in screen

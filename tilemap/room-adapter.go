@@ -135,7 +135,8 @@ func (l mapLoader) roomLayer(ctx *asset.FinishContext, dec roomMapFile, sets []s
 	switch src.Kind {
 	case worldfile.KindImage:
 		out.Kind = Image
-		out.RepeatX, out.RepeatY = src.RepeatX, src.RepeatY
+		out.Scroll = gfx.Vec2{X: float32(src.Scroll.X), Y: float32(src.Scroll.Y)}
+		out.RepeatX, out.RepeatY = src.RepeatX || out.Scroll.X != 0, src.RepeatY || out.Scroll.Y != 0
 		if img := dec.room.ImageOf(src); img != "" && asset.DepErr(ctx, dec.images[img]) == nil { // a missing image draws nothing
 			h := gfx.SpriteHandle{Ref: asset.Resolve(ctx, dec.images[img]).Ref()}
 			out.Image, out.ImageSize = h, l.sprites.Get(h).Size

@@ -33,9 +33,9 @@ type hit struct {
 // false when it has no Transform (it cannot be placed in the viewport).
 // Sprites use the visible art of their loaded frame (alpha > 0; the whole
 // frame while loading or unreadable), with the renderer's pivot rules and
-// Transform.Scale; rotation and flips are ignored. A NineSlice uses its
-// whole rectangle. A DebugShape uses its outline; anything else a handle around
-// Transform.Pos.
+// Transform.Scale; rotation and flips are ignored. A NineSlice and a
+// ParallaxPanel use their whole rectangle. A DebugShape uses its outline;
+// anything else a handle around Transform.Pos.
 func bounds(w *ecs.World, sprites render.SpriteStore, alpha *alphaCache, e ecs.Entity) (gfx.Rect, int16, bool) {
 	if ecs.GetCompOrNil[gfx.Transform](w, e) == nil {
 		return gfx.Rect{}, 0, false
@@ -68,20 +68,12 @@ func bounds(w *ecs.World, sprites render.SpriteStore, alpha *alphaCache, e ecs.E
 		b := a.Add(gfx.Vec2{X: size.X * scale.X, Y: size.Y * scale.Y})
 		return normRect(a, b), sp.Layer, true
 	}
-	if ns := ecs.GetCompOrNil[gfx.NineSlice](w, e); ns != nil {
-		// The panel is its whole rectangle: Size (the frame's size when
-		// zero) from the Origin pivot, scaled by Transform.Scale.
-		size := ns.Size
-		if frame := sprites.Get(ns.ID); size.X == 0 || size.Y == 0 {
-			if size.X == 0 {
-				size.X = frame.Size.X
-			}
-			if size.Y == 0 {
-				size.Y = frame.Size.Y
-			}
-		}
-		a := t.Pos.Sub(gfx.Vec2{X: ns.Origin.X * size.X * scale.X, Y: ns.Origin.Y * size.Y * scale.Y})
-		return normRect(a, a.Add(gfx.Vec2{X: size.X * scale.X, Y: size.Y * scale.Y})), ns.Layer, true
+	if p, ok := panelOf(w, sprites, e); ok {
+		// A panel is its whole rectangle from the Origin pivot, scaled by
+		// Transform.Scale.
+		a := t.Pos.Sub(gfx.Vec2{X: p.origin.X * p.shown.X * scale.X, Y: p.origin.Y * p.shown.Y * scale.Y})
+		layer, _ := drawnLayer(w, e)
+		return normRect(a, a.Add(gfx.Vec2{X: p.shown.X * scale.X, Y: p.shown.Y * scale.Y})), layer, true
 	}
 	if ds := ecs.GetCompOrNil[gfx.DebugShape](w, e); ds != nil {
 		switch ds.Kind {

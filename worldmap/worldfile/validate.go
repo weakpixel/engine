@@ -158,6 +158,7 @@ func (f *File) checkLayer(e *errs, path string, l *Layer) {
 	only("image", KindImage, l.Image != "")
 	only("repeatX", KindImage, l.RepeatX)
 	only("repeatY", KindImage, l.RepeatY)
+	only("scroll", KindImage, l.Scroll != (Vec{}))
 	if l.Kind == KindObjects {
 		drawn := l.Offset != (Vec{}) || l.Opacity != nil || l.Parallax != nil ||
 			l.Tint != "" || l.Shader != "" || l.ShaderParams != [4]float32{}

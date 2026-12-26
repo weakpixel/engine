@@ -210,6 +210,7 @@ func TestValidateErrors(t *testing.T) {
 		{"no tilesets", `"tilesets": ["terrain", "cave"] }`, `"tilesets": [] }`, []string{"layers[ground].tilesets: missing"}},
 		{"unknown layer tileset", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "rock"] }`, []string{`layers[ground].tilesets: unknown tileset "rock"`}},
 		{"tileset twice", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "terrain"] }`, []string{`layers[ground].tilesets: tileset "terrain" listed twice`}},
+		{"scroll on objects", `"kind": "objects"`, `"kind": "objects", "scroll": {"x": 1}`, []string{"scroll: only image layers have it"}},
 		{"opacity", `"repeatX": true,`, `"repeatX": true, "opacity": 2,`, []string{"layers[sky].opacity: 2 outside 0..1"}},
 		{"tint", `"repeatX": true,`, `"repeatX": true, "tint": "#12",`, []string{"layers[sky].tint: color"}},
 		{"duplicate tileset", `{ "id": "cave", "source": "tiles/cave.tsj" }`, `{ "id": "terrain", "source": "a.tsj" }`, []string{"tilesets[terrain]: duplicate id"}},

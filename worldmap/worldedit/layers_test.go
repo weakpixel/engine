@@ -156,11 +156,11 @@ func TestSetLayer(t *testing.T) {
 
 	// Draw options of an image layer; only the layer's own text changes.
 	op := 0.5
-	got, err = SetLayer(doc, worldfile.Layer{ID: "sky", Kind: worldfile.KindImage, Image: "sky2.png", Opacity: &op, RepeatY: true})
+	got, err = SetLayer(doc, worldfile.Layer{ID: "sky", Kind: worldfile.KindImage, Image: "sky2.png", Opacity: &op, RepeatY: true, Scroll: worldfile.Vec{X: 12}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(got), `{"id": "sky", "kind": "image", "image": "sky2.png", "opacity": 0.5, "repeatY": true}`) {
+	if !strings.Contains(string(got), `{"id": "sky", "kind": "image", "image": "sky2.png", "opacity": 0.5, "repeatY": true, "scroll": {"x": 12, "y": 0}}`) {
 		t.Errorf("sky written as\n%s", got[:300])
 	}
 	if roomText(t, got, "b") != roomText(t, doc, "b") {

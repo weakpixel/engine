@@ -28,6 +28,9 @@ import (
 // offset = (camera center - map position) * (1 - parallax),
 // with the camera's previous view for Item.PrevPos so camera interpolation stays smooth.
 //
+// An image layer with a [Layer.Scroll] moves by it with the clock below, so
+// two maps with the same picture and speed show it at the same place.
+//
 // Animated tiles share one clock, the sum of the tick deltas since the
 // system started, so every cell with the same tile shows the same frame.
 // Hidden layers, maps that are not Ready and layers whose index is out of
@@ -57,6 +60,7 @@ type TilemapExtract struct {
 	screen   *extract.Screen
 	layers   *render.LayerConfig // nil: no layer is Y-sorted
 	clock    time.Duration
+	delta    time.Duration // of this tick
 	chunks   chunkCache
 }
 
@@ -81,7 +85,8 @@ func (s *TilemapExtract) Init(ctx *system.Context) {
 
 // Run implements system.Runner.
 func (s *TilemapExtract) Run(ctx *system.Context) {
-	s.clock += ctx.Time.Delta
+	s.delta = ctx.Time.Delta
+	s.clock += s.delta
 	s.chunks.beginTick()
 	// Everything this tick's frames can show: the previous and the current
 	// view, plus the pixel snap (see render.Camera.DrawBounds).
@@ -167,7 +172,30 @@ func (s *TilemapExtract) place(l *Layer, tl *TileLayer, tr *gfx.Transform) place
 		d := cam.Sub(mapPos)
 		return mapPos.Add(l.Offset).Add(gfx.Vec2{X: d.X * (1 - l.Parallax.X), Y: d.Y * (1 - l.Parallax.Y)})
 	}
-	return placement{pos: at(tr.Pos, s.cam.Pos), prev: at(tr.PrevPose().Pos, s.cam.PrevPose().Pos)}
+	pl := placement{pos: at(tr.Pos, s.cam.Pos), prev: at(tr.PrevPose().Pos, s.cam.PrevPose().Pos)}
+	if l.Scroll != (gfx.Vec2{}) {
+		scrolled := gfx.Vec2{X: s.scrolled(l.Scroll.X, l.ImageSize.X), Y: s.scrolled(l.Scroll.Y, l.ImageSize.Y)}
+		// The previous place is one step behind the wrapped one, so that the
+		// tick of a wrap moves the image like any other.
+		pl.pos = pl.pos.Add(scrolled)
+		pl.prev = pl.prev.Add(scrolled).Sub(s.scrollStep(l))
+	}
+	return pl
+}
+
+// scrolled is how far an image of the given size has moved at speed since the
+// system started, without the whole images. The sum is taken in float64: it
+// stays exact however long the game runs.
+func (s *TilemapExtract) scrolled(speed, size float32) float32 {
+	if speed == 0 || size <= 0 {
+		return 0
+	}
+	return float32(math.Mod(s.clock.Seconds()*float64(speed), float64(size)))
+}
+
+// scrollStep is how far layer l scrolled in this tick.
+func (s *TilemapExtract) scrollStep(l *Layer) gfx.Vec2 {
+	return l.Scroll.Mul(float32(s.delta.Seconds()))
 }
 
 // cellRange returns the cells [a, b) of one axis that can draw into the
@@ -257,6 +285,11 @@ func (s *TilemapExtract) pushImage(l *Layer, tl *TileLayer, pl placement, bounds
 		return
 	}
 	w, h := l.ImageSize.X, l.ImageSize.Y
+	if l.Scroll != (gfx.Vec2{}) {
+		// The copies also cover the view where they were a step ago.
+		step := s.scrollStep(l)
+		bounds = bounds.Union(gfx.Rect{Min: bounds.Min.Add(step), Max: bounds.Max.Add(step)})
+	}
 	// Without repeat, the image is one copy at the layer's corner; with it,
 	// copies tile the visible bounds along that axis.
 	i0, i1 := 0, 1

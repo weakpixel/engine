@@ -10,6 +10,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/worldmap"
 )
 
 // This file is the set of rooms the director has loaded: the current one
@@ -141,6 +142,10 @@ func (r *Rooms) adopt(l *game.Room) {
 	}
 	for _, o := range l.Objects() {
 		s.roomOf[o.Entity] = l
+		if r.Travels(o.Entity) {
+			// It goes on into other rooms, so its own does not crop it.
+			worldmap.CropToRoom(r.w, o.Entity, gfx.Rect{})
+		}
 	}
 	r.syncBackdrops()
 	if r.cfg.OnLoad != nil {

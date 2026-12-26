@@ -25,7 +25,7 @@
 //	s.AddStage("pre", extract.NewSnapshotTransforms(w).Run) // before anything moves entities
 //	// ... game systems ...
 //	s.Add(extract.ResetQueue)
-//	s.AddRunner(extract.NewSpriteExtract(w), extract.NewNineSliceExtract(w), extract.NewLabelExtract(w))
+//	s.AddRunner(extract.NewSpriteExtract(w), extract.NewNineSliceExtract(w), extract.NewParallaxPanelExtract(w), extract.NewLabelExtract(w))
 //	s.AddRunner(extract.NewSortQueue(w))
 package extract
 
@@ -188,6 +188,14 @@ func (r *resources) panelSize(ns *gfx.NineSlice) gfx.Vec2 {
 		size.Y = img.Y
 	}
 	return size
+}
+
+// spriteSize is the size of the image id, zero without a sprite store.
+func (r *resources) spriteSize(id gfx.SpriteHandle) gfx.Vec2 {
+	if r.sprites == (render.SpriteStore{}) {
+		return gfx.Vec2{}
+	}
+	return r.sprites.Get(id).Size
 }
 
 // diagonal is the length of the diagonal of a rectangle of the given size

@@ -37,6 +37,9 @@ func hasArt(w *ecs.World, e ecs.Entity) bool {
 	if ns := ecs.GetCompOrNil[gfx.NineSlice](w, e); ns != nil && !ns.Hidden {
 		return true
 	}
+	if p := ecs.GetCompOrNil[gfx.ParallaxPanel](w, e); p != nil && !p.Hidden && !p.FirstImage().IsZero() {
+		return true
+	}
 	if l := ecs.GetCompOrNil[gfx.Label](w, e); l != nil && l.Text != "" {
 		return true
 	}

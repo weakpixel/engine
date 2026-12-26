@@ -44,6 +44,9 @@ const (
 	// KindNineSlice draws Item.Sprite as a nine-slice panel of Item.Size,
 	// cut by Item.Insets (see gfx.NineSlice).
 	KindNineSlice
+	// KindPanel draws the images of a [Panel] cropped to a frame of
+	// Item.Size (see gfx.ParallaxPanel). Push it with [Queue.PushPanel].
+	KindPanel
 )
 
 // Blend selects how an Item is composited onto what is below it.
@@ -124,6 +127,9 @@ type Item struct {
 	// white (see gfx.Color).
 	Color gfx.Color
 	Blend Blend
+	// panel is the index of a KindPanel item's Panel in the Queue. It sits in
+	// padding, so it costs no size.
+	panel uint16
 
 	// Shader draws the item through a Kage shader instead of the default
 	// pipeline. The zero handle, and a shader that is loading or failed,
