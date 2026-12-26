@@ -17,6 +17,14 @@ type Transport interface {
 	Send(msg []byte)
 }
 
+// goner is the optional part of a [Transport] that knows the host has gone:
+// a connection to a native host reports it when the host closed it. The
+// shell then quits the engine, since nobody is left to use the tool, as the
+// level editor's bridge does. The page transport is never gone.
+type goner interface {
+	Gone() bool
+}
+
 // Inbox queues the messages from the host until the next tick. It is safe
 // for concurrent use: a JavaScript callback pushes, the shell drains on the
 // game goroutine.

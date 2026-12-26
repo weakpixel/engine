@@ -35,7 +35,8 @@ const instructions = "Tools for a weakpixel game project. Start with project_inf
 	"a field that is not there has that value, and the edit tools leave such values out too. " +
 	"Edit tools (set_component, set_field, add_component, remove_component, set_override, revert_override, place_object, " +
 	"remove_object, set_asset_field, create_document, write_asset_document) change only the bytes of the edited value in " +
-	"the file and refuse a result that would add a problem; pass the sha from read_document as expect to refuse stale edits."
+	"the file and refuse a result that would add a problem; pass the sha from read_document as expect to refuse stale edits. " +
+	"tool_open opens a file in its visual editor (a particle effect, an animation, a previewer); tool_state, tool_set, tool_invoke and tool_screenshot drive it."
 
 // Run serves the MCP protocol on stdin and stdout until stdin closes or ctx
 // is done. Diagnostics go to stderr; stdout carries protocol messages only.
@@ -45,6 +46,7 @@ func Run(ctx context.Context, opts Options, stdin io.Reader, stdout, stderr io.W
 		return err
 	}
 	defer t.game.shutdown()
+	defer t.tool.shutdown()
 	fmt.Fprintf(stderr, "wpix mcp: project %s, asset root %q\n", p.Root, p.AssetRoot)
 	for _, w := range p.Warnings {
 		fmt.Fprintf(stderr, "wpix mcp: warning: %s\n", w)
@@ -71,6 +73,7 @@ func build(opts Options) (*mcp.Server, *Project, *tools, error) {
 	s := mcp.NewServer(mcp.Info{Name: "weakpixel", Version: version}, instructions)
 	t := &tools{p: p}
 	t.game = newGameManager(t)
+	t.tool = newToolManager(t, t.game.logs)
 	s.Add(t.projectTools()...)
 	s.Add(t.documentTools()...)
 	s.Add(t.editTools()...)
@@ -81,6 +84,7 @@ func build(opts Options) (*mcp.Server, *Project, *tools, error) {
 	s.Add(t.assetEditTools()...)
 	s.Add(t.gameTools()...)
 	s.Add(t.liveTools()...)
+	s.Add(t.toolTools()...)
 	return s, p, t, nil
 }
 
@@ -89,6 +93,8 @@ type tools struct {
 	p *Project
 	// game runs the game the control tools drive.
 	game *gameManager
+	// tool runs the wpix-editor tool the tool_* tools drive.
+	tool *toolManager
 	// docMu makes every read-modify-write of a document one step: tool calls
 	// run concurrently, and so do the edits the game window sends.
 	docMu sync.Mutex

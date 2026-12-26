@@ -35,7 +35,7 @@ func (t *tools) projectTools() []*mcp.Tool {
 	return []*mcp.Tool{
 		tool("project_info", "Project info",
 			"Describes the project: its root, the asset root, where the GOD (component, feature and preset definitions) is read from, "+
-				"the editor package and build tags, whether a game runs, and warnings about missing settings. Changes nothing.",
+				"the editor package and build tags, whether a game runs and whether a tool is open, and warnings about missing settings. Changes nothing.",
 			mcp.Object(nil), readOnly, t.projectInfo),
 		tool("list_components", "List components",
 			"Lists the component types of the GOD with key (Name or group.Name), Go type and the first line of their doc. Changes nothing.",
@@ -82,6 +82,7 @@ func (t *tools) projectInfo(context.Context, noArgs) (any, error) {
 		"presets":      len(g.presets),
 		"editor":       map[string]any{"game": p.Game, "tags": p.Tags},
 		"gameRunning":  t.game.current() != nil,
+		"toolRunning":  t.tool.current() != nil,
 		"warnings":     nonNil(p.Warnings),
 	}
 	if g.err != nil {

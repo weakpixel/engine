@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 
 	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/editor"
@@ -65,9 +64,9 @@ type Bridge struct {
 	scripts     map[string]*watchedScript
 	scriptScope *asset.Scope
 
-	// gone is set when the host closed the connection (see DialHost): the
-	// next tick quits the engine, since nobody is left to edit.
-	gone atomic.Bool
+	// conn is the TCP connection of a bridge made by DialHost: once the host
+	// closed it, the next tick quits the engine, since nobody is left to edit.
+	conn *hostlink.Conn
 	// extraCaps are the capabilities a build adds, see [Bridge.AddCapability].
 	extraCaps []string
 	// warned are the world warnings the last applied document sent.
@@ -116,7 +115,7 @@ func (b *Bridge) Receive(msg []byte) {
 // Tick implements game.Tool: it handles the queued messages, then lets the
 // session run the tick.
 func (b *Bridge) Tick(e *game.Engine) game.TickMode {
-	if b.gone.Load() {
+	if b.conn != nil && b.conn.Gone() {
 		e.Quit()
 	}
 	b.ticks++

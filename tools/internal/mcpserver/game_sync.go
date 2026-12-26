@@ -18,14 +18,23 @@ import (
 )
 
 // writeDocument writes next as the text of the file abs (the asset key),
-// whose text was old (nil for a new file). Without a game on that document it
+// whose text was old (nil for a new file), and tells a tool that shows it.
+func (t *tools) writeDocument(abs, key string, old, next []byte) error {
+	if err := t.writeGameDocument(abs, key, old, next); err != nil {
+		return err
+	}
+	t.sendToTool(key, next)
+	return nil
+}
+
+// writeGameDocument is writeDocument for the game. Without a game on that document it
 // is a plain atomic write. With one, the game gets the text as a "document"
 // message right after the write and answers whether it applied (plan D5): if
 // it refuses, or does not answer, the file is put back as it was and the
 // game's error is returned, so an agent cannot leave a document the game
 // rejects. Other files (a prefab, a sheet) reach the game through the asset
 // watcher.
-func (t *tools) writeDocument(abs, key string, old, next []byte) error {
+func (t *tools) writeGameDocument(abs, key string, old, next []byte) error {
 	s := t.game.current()
 	if s == nil || openDoc(s.cl.openPath()) != key {
 		return writeFileAtomic(abs, next)

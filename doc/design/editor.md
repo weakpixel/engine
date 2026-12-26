@@ -82,14 +82,14 @@ It asks per folder, never for the whole workspace; `assetsChanged` makes it forg
 `host.Build` sets `game.Config.AssetsOnDemand` ([asset-system.md](asset-system.md#asset-library)), so starting a page costs what the packages it uses hold.
 
 **The native transport.**
-A native host reaches the game the same way, over loopback TCP instead of the page's script (`bridge.DialHost`).
+A native host reaches the game the same way, over loopback TCP instead of the page's script (`bridge.DialHost`, on `hostlink.Dial`, which the native `wpix-editor` shares for the [tool protocol](tool-protocol.md)).
 The host listens on `127.0.0.1:0` and starts the editor build with `WPIX_BRIDGE` (the address), `WPIX_BRIDGE_TOKEN`, `WPIX_STAGE`, `WPIX_PATH` and optionally `WPIX_HEADLESS=1` ([variables](../guide/engine/dev-tools.md#host-variables)); `host.PageFromHost` and `bridge.ConnectHost` read them where the browser build reads `globalThis.weakpixelHost`.
 The game sends the token as the first line, then each message is one JSON object per line (a JSON text holds no raw newline).
 Stdin and stdout were rejected because games print to stdout, and extra file descriptors because `exec.Cmd.ExtraFiles` does not exist on Windows.
 When the host closes the connection the bridge quits the engine at its next tick.
-A headless run (`host.RunHeadless`) calls `Engine.Update` on a ticker without `ebiten.RunGame`, with no sound and a manual input source; since nothing is drawn, a `screenshot` is never answered, which the host must know.
+A headless run (`headless.Run`) calls `Engine.Update` on a ticker without `ebiten.RunGame`, with no sound and a manual input source; since nothing is drawn, a `screenshot` is never answered, which the host must know.
 This is a transport only: the messages are the same.
-The first user is `wpix mcp` ([tools.md](../guide/tools.md#the-game)), whose host side is `tools/internal/mcpserver`.
+The first user is `wpix mcp` ([tools.md](../guide/tools.md#the-game)), whose host side is `tools/internal/mcpserver`; it hosts `wpix-editor` tools the same way.
 It cannot import `bridge` (Ebiten), so it repeats the message shapes and a test checks the constants.
 
 **A round trip is a `status`.**

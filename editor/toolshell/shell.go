@@ -306,6 +306,9 @@ func (s *Shell) Input(src input.Source) input.Source {
 // Tick implements [game.Tool]. It always pauses the game: only the engine's
 // own stages run.
 func (s *Shell) Tick(e *game.Engine) game.TickMode {
+	if g, ok := s.cfg.Transport.(goner); ok && g.Gone() {
+		e.Quit()
+	}
 	if !s.opened {
 		s.opened = true
 		s.open()

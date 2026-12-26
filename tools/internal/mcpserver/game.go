@@ -134,7 +134,7 @@ func (m *gameManager) build(ctx context.Context) (string, time.Duration, error) 
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
-	bin := filepath.Join(p.Root, "build", "weakpixel-mcp", name)
+	bin := filepath.Join(p.Root, "build", "wpix-mcp", name)
 	began := time.Now()
 	cmd := exec.CommandContext(ctx, "go", "build", "-tags", strings.Join(p.Tags, ","), "-o", bin, ".")
 	cmd.Dir = p.Game
@@ -156,7 +156,7 @@ func (m *gameManager) build(ctx context.Context) (string, time.Duration, error) 
 // be committed. It says nothing outside a git checkout.
 func (m *gameManager) buildIgnored() string {
 	p := m.t.p
-	cmd := exec.Command("git", "-C", p.Root, "check-ignore", "-q", filepath.Join("build", "weakpixel-mcp", "x"))
+	cmd := exec.Command("git", "-C", p.Root, "check-ignore", "-q", filepath.Join("build", "wpix-mcp", "x"))
 	err := cmd.Run()
 	var ee *exec.ExitError
 	if errors.As(err, &ee) && ee.ExitCode() == 1 {
@@ -228,13 +228,10 @@ func (m *gameManager) launch(ctx context.Context, bin string, buildDur time.Dura
 		return nil, err
 	}
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, tok, err := listenHost()
 	if err != nil {
 		return nil, err
 	}
-	token := make([]byte, 16)
-	rand.Read(token)
-	tok := hex.EncodeToString(token)
 
 	m.logs.add("server", "starting "+bin)
 	stdout, stderr := &lineWriter{ring: m.logs, stream: "stdout"}, &lineWriter{ring: m.logs, stream: "stderr"}
@@ -313,6 +310,18 @@ func (m *gameManager) launch(ctx context.Context, bin string, buildDur time.Dura
 	m.cur = s
 	m.mu.Unlock()
 	return s, nil
+}
+
+// listenHost opens the loopback listener a game or tool connects to, and
+// makes the secret it must present as its first line.
+func listenHost() (ln net.Listener, token string, err error) {
+	ln, err = net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, "", err
+	}
+	b := make([]byte, 16)
+	rand.Read(b)
+	return ln, hex.EncodeToString(b), nil
 }
 
 // gameLink is an accepted connection and the reader that read its token

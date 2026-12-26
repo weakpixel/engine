@@ -13,6 +13,10 @@
 #   runtime_<os>_<arch>  wpix-runtime_<os>_<arch>[.exe]. Linux needs cgo for Ebiten, so
 #                        build it on a machine of that os and arch; darwin and windows
 #                        cross-compile.
+#   editor_<os>_<arch>   wpix-editor_<os>_<arch>[.exe], the native editor (the tools of
+#                        wpix-editor in a window). Built like the runtime: linux needs
+#                        cgo for Ebiten, so build it on a machine of that os and arch;
+#                        darwin and windows cross-compile.
 #   web                  wpix-runtime_web.zip: wpix-runtime.wasm, wasm_exec.js, index.html.
 #   editor               wpix-editor_level.zip (the level editor of script games) and
 #                        wpix-editor_tools.zip (the tool editors): each game.wasm and
@@ -20,11 +24,12 @@
 #   checksums            checksums.txt, the SHA-256 of every file in <outdir>, in the
 #                        format of sha256sum. Run it last.
 #
-# Without parts it builds wpix, web, editor and the runtime of this machine, then checksums.
+# Without parts it builds wpix, web, editor and the runtime and native editor of this
+# machine, then checksums.
 set -eu
 
 if [ $# -lt 2 ]; then
-	echo "usage: build.sh <version> <outdir> [wpix|runtime_<os>_<arch>|web|editor|checksums ...]" >&2
+	echo "usage: build.sh <version> <outdir> [wpix|runtime_<os>_<arch>|editor_<os>_<arch>|web|editor|checksums ...]" >&2
 	exit 2
 fi
 version=$1
@@ -66,28 +71,35 @@ build_wpix() {
 	done
 }
 
-build_runtime() {
+# build_native <target> <package> <output prefix>: a program that links Ebiten.
+# Linux needs cgo for it, so it builds only on a machine of that os and arch;
+# darwin and windows cross-compile without cgo.
+build_native() {
 	t=$1
 	case $t in
 	linux_*)
 		host="$(go env GOOS)_$(go env GOARCH)"
 		if [ "$t" != "$host" ]; then
-			echo "build.sh: wpix-runtime for $t needs cgo: build it on a $t machine (this one is $host)" >&2
+			echo "build.sh: $3 for $t needs cgo: build it on a $t machine (this one is $host)" >&2
 			exit 1
 		fi
-		name=wpix-runtime_$t
+		name=$3_$t
 		echo "build $name"
-		CGO_ENABLED=1 go build -trimpath -ldflags "$ldflags" -o "$out/$name" ./tools/wpix-runtime
+		CGO_ENABLED=1 go build -trimpath -ldflags "$ldflags" -o "$out/$name" "$2"
 		;;
 	darwin_* | windows_*)
-		build_go "$t" ./tools/wpix-runtime wpix-runtime
+		build_go "$t" "$2" "$3"
 		;;
 	*)
-		echo "build.sh: unknown runtime target $t" >&2
+		echo "build.sh: unknown target $t for $3" >&2
 		exit 2
 		;;
 	esac
 }
+
+build_runtime() { build_native "$1" ./tools/wpix-runtime wpix-runtime; }
+
+build_editor_native() { build_native "$1" ./tools/wpix-editor wpix-editor; }
 
 # make_zip <zip> <dir>: zips the files of dir without a folder level.
 make_zip() {
@@ -144,7 +156,7 @@ build_checksums() {
 }
 
 if [ $# -eq 0 ]; then
-	set -- wpix web editor "runtime_$(go env GOOS)_$(go env GOARCH)" checksums
+	set -- wpix web editor "runtime_$(go env GOOS)_$(go env GOARCH)" "editor_$(go env GOOS)_$(go env GOARCH)" checksums
 fi
 for part in "$@"; do
 	case $part in
@@ -153,6 +165,7 @@ for part in "$@"; do
 	editor) build_editor ;;
 	checksums) build_checksums ;;
 	runtime_*) build_runtime "${part#runtime_}" ;;
+	editor_*) build_editor_native "${part#editor_}" ;;
 	*)
 		echo "build.sh: unknown part $part" >&2
 		exit 2

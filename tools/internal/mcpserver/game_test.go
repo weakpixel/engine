@@ -16,7 +16,7 @@ import (
 // the bridge's.
 func TestProtocolConstants(t *testing.T) {
 	for _, c := range [][2]string{
-		{envBridge, bridge.EnvBridge}, {envToken, bridge.EnvBridgeToken}, {envStage, hostlink.EnvStage},
+		{envBridge, hostlink.EnvBridge}, {envToken, hostlink.EnvBridgeToken}, {envStage, hostlink.EnvStage},
 		{envPath, hostlink.EnvPath}, {envHeadless, hostlink.EnvHeadless},
 	} {
 		if c[0] != c[1] {
@@ -75,7 +75,7 @@ func TestGameProcess(t *testing.T) {
 	if out["running"] != true || out["path"] != roomA || out["stage"] != "world" || out["headless"] != true {
 		t.Fatalf("game_start = %v", out)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "build", "weakpixel-mcp", "game")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "build", "wpix-mcp", "game")); err != nil {
 		t.Errorf("the binary is not under build/wpix-mcp/: %v", err)
 	}
 	if matches, _ := filepath.Glob(filepath.Join(dir, "game", "game*")); len(matches) > 0 {

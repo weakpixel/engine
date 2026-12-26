@@ -413,6 +413,29 @@ Environment of the game process (set by the server; see [the engine guide](engin
 
 Safety: no tool runs code an agent supplies: no shell, no scripts, no `go run` of other packages (`game_start` builds the configured editor package only). The edit tools write only the documents and asset files named above, inside the asset root; they delete no file. Every path argument is an asset key (relative to the asset root) or an absolute path inside it; `..`, paths outside the root and symbolic links that lead out of it are refused. A tool's failure (bad arguments, an unknown key, a missing file, a refused edit) comes back as a tool error whose text says what to change. Exit codes: 0 when stdin closes, 1 an unreadable `.weakpixel.json`, 2 usage error.
 
+### Tools
+
+The tool tools open a file in the engine's `wpix-editor`: a particle effect in the fx editor, an animation definition in the animation editor, any other asset in its previewer. They speak the [tool protocol](../design/tool-protocol.md), the one Weakpixel Studio speaks, so they know no tool by name: a tool describes its controls and capabilities, and the agent reads, sets and runs them. A game may run at the same time; only one tool is open at a time, and `tool_open` closes the previous one.
+
+`tool_open` builds `github.com/weakpixel/engine/tools/wpix-editor` from the project's Go module with `go build -o build/wpix-mcp/wpix-editor` (the engine version the module pins, and the Go build cache makes a repeat cheap), then runs it on the file with the project root as its working directory. The module needs the tool (`go get -tool github.com/weakpixel/engine/tools/wpix-editor`, which `wpix new --go` adds); a script game has no module, so it cannot use these tools. The file must exist: create an effect or an animation definition with `write_asset_document` first. A game's own `wpix-editor` (`editor.tools`) is not used, because it exists only as a WebAssembly build.
+
+The tool has a window by default, so the developer sees what the agent does. `headless: true` runs it without a window for CI and machines without a display: state, `tool_set` and `tool_invoke` work, `tool_screenshot` is refused. The tool ends when the server closes its connection.
+
+The file is shared as for the game. The server writes every edit the tool makes (a `tool_set`, a drag in the window) to the file as a whole new text, and sends the file's text to the tool when anything else changed it: the developer's editor, `write_asset_document`, an edit tool. A change by `write_asset_document` reaches the tool at once; others within half a second. There is no undo in the server. A tool's request to save a new file (its Save as) is carried out inside the asset root and never overwrites a file; a refused request, and a request to open another file, are reported in the `notes` of `tool_state`, and the open tool stays on its file.
+
+| Tool | Does |
+| --- | --- |
+| `tool_open` | Build and open `path` (`headless`). Answers like `tool_state`, plus `build_ms` |
+| `tool_close` | End the tool (asked to quit, killed after 3 s). Files are not changed |
+| `tool_state` | Whether a tool is open and how the last one ended; for an open one its pid, `tool` (`fx`, `anim`, `view`), `capabilities`, `title`, `status`, `problems` and `groups` of controls (id, label, kind, value, limits and flags; a collection has `items`), and `notes`: the errors and requests the tool made since the last call. `group` narrows it to one group. The picture data of items and asset options is left out unless `previews` is true |
+| `tool_set` | Set a control (`id`, `value`) and return the value the tool accepted. A value out of bounds, or for a read-only or disabled control, is an error |
+| `tool_invoke` | Run an action control by its id, or an item command as `<collection id>.<command>` with `arguments` (`{"item": id}`, and `{"item": id, "to": index}` for `move`). It returns when the command ran; read the changed state with `tool_state`. A failed command is an error that keeps the tool's `code`, such as `unknown-command` |
+| `tool_screenshot` | A PNG of the tool's content, never the grid, overlays or panels, as image content with its size and tick (`target` `game` or `window`, `scale`, `keep_alpha`). Needs a window. Nothing is written to disk |
+
+The fx editor's well-known controls, such as `playback.play`, `playback.scrub`, `playback.step`, `fx.restart` and `emitter.add`, are listed with their capabilities in [the tool protocol](../design/tool-protocol.md#capabilities). Playing in real time does not give a repeatable picture: pause with `playback.play`, then set `playback.scrub` or invoke `playback.step`, then take the screenshot. A tool's content is as large as its window, so on a high-resolution display a capture at `scale` 2 can exceed the 4096 pixel limit; use scale 1.
+
+The tool's output is in `read_logs` as the streams `tool-stdout` and `tool-stderr`, and the errors it reported over the protocol as `tool`. Its environment is `WPIX_BRIDGE`, `WPIX_BRIDGE_TOKEN` and `WPIX_HEADLESS`, as described [for the engine](engine/dev-tools.md#host-variables); the server listens on `127.0.0.1` only. Like the game tools, these run no code an agent supplies: the binary is the engine's `wpix-editor`, and what the agent writes reaches it only as the content of a file.
+
 ## Editors
 
 | Editor | For |

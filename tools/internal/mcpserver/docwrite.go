@@ -36,7 +36,7 @@ func (i docInfo) chain() []string {
 // and refuses it when it has a problem the old text did not have, then
 // writes it atomically. It answers with the new sha, the changed lines and
 // the problems that remain. With a game running on the document, the new text
-// also goes to the game, which can refuse it (see [tools.writeDocument]).
+// also goes to the game, which can refuse it (see [tools.writeGameDocument]).
 //
 // key may name a room of a native world, "<world>.world.json#<room>": edit
 // then sees that room as the document (doc holds its objects, text is the

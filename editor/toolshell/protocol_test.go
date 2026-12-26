@@ -2,10 +2,13 @@ package toolshell
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/editor/hostlink"
 )
@@ -331,5 +334,23 @@ func TestProtocolInitialValues(t *testing.T) {
 	data, _ := json.Marshal(ready["state"])
 	if !strings.Contains(string(data), `"unit":"px","value":32`) || strings.Contains(string(data), "initial value") {
 		t.Errorf("ready state does not carry the initial cell, or shows a skipped value in its status: %s", data)
+	}
+}
+
+// goneTransport is a transport whose host can leave.
+type goneTransport struct {
+	fakeTransport
+	gone bool
+}
+
+func (t *goneTransport) Gone() bool { return t.gone }
+
+func TestShellQuitsWhenHostGone(t *testing.T) {
+	tr := &goneTransport{}
+	f := newFixture(t, Config{Transport: tr})
+	f.tick(time.Millisecond) // fails the test if the engine quit
+	tr.gone = true
+	if err := f.e.Update(); !errors.Is(err, ebiten.Termination) {
+		t.Errorf("Update = %v, want ebiten.Termination once the host is gone", err)
 	}
 }

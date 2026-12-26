@@ -62,7 +62,7 @@ A collection without fields and commands is a plain selectable list, the common 
 ## Messages
 
 JSON objects with a `type`.
-The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the same page transport as the level editor ([tool-shell.md](tool-shell.md)); the messages themselves do not depend on it.
+The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the same page transport as the level editor, or as JSON lines over loopback TCP for a native host ([tool-shell.md](tool-shell.md)); the messages themselves do not depend on it.
 
 | Direction | Type | Fields | Meaning |
 | --- | --- | --- | --- |

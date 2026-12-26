@@ -298,8 +298,8 @@ func TestHeadless(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	t.Setenv(bridge.EnvBridge, ln.Addr().String())
-	t.Setenv(bridge.EnvBridgeToken, "tok")
+	t.Setenv(hostlink.EnvBridge, ln.Addr().String())
+	t.Setenv(hostlink.EnvBridgeToken, "tok")
 	t.Setenv(hostlink.EnvHeadless, "1")
 	t.Setenv(hostlink.EnvPath, "a/one.world.json")
 	g := newTestGame()
@@ -359,10 +359,10 @@ func TestHeadless(t *testing.T) {
 // an engine ticking forever.
 func TestHeadlessNeedsHost(t *testing.T) {
 	t.Setenv(hostlink.EnvHeadless, "1")
-	t.Setenv(bridge.EnvBridge, "")
+	t.Setenv(hostlink.EnvBridge, "")
 	g := newTestGame()
-	if err := Run(g.Game); err == nil || !strings.Contains(err.Error(), bridge.EnvBridge) {
-		t.Errorf("Run = %v, want an error naming %s", err, bridge.EnvBridge)
+	if err := Run(g.Game); err == nil || !strings.Contains(err.Error(), hostlink.EnvBridge) {
+		t.Errorf("Run = %v, want an error naming %s", err, hostlink.EnvBridge)
 	}
 }
 
@@ -377,7 +377,7 @@ func TestBuildHeadless(t *testing.T) {
 	if err := e.Update(); err != nil {
 		t.Fatal(err)
 	}
-	// RunHeadless ticks on its own clock: the session must not pace it.
+	// headless.Run ticks on its own clock: the session must not pace it.
 	if s.Rates() != (editor.Rates{}) || !s.DrawFrame(e) {
 		t.Errorf("a headless session paces the game: rates %+v", s.Rates())
 	}

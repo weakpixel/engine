@@ -17,6 +17,7 @@ import (
 	// The engine's editor features and presets, sent in "ready". Only
 	// editor builds link them (internal/deps).
 	_ "github.com/weakpixel/engine/editor/feature"
+	"github.com/weakpixel/engine/editor/headless"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/god"
@@ -153,7 +154,7 @@ func PageFromHost() Page {
 // runs in and runs it until the window closes.
 //
 // With WPIX_HEADLESS=1 there is no window ([Page.Headless]); see
-// [RunHeadless].
+// [headless.Run].
 func Run(g Game) error { return RunPage(g, PageFromHost()) }
 
 // RunPage is [Run] for a page the caller built, such as one whose stage the
@@ -174,9 +175,9 @@ func RunPage(g Game, p Page) error {
 	if p.Headless {
 		defer e.Close()
 		if !connected {
-			return fmt.Errorf("host: %s=1 needs a host to run for: set %s", hostlink.EnvHeadless, bridge.EnvBridge)
+			return fmt.Errorf("host: %s=1 needs a host to run for: set %s", hostlink.EnvHeadless, hostlink.EnvBridge)
 		}
-		return RunHeadless(e)
+		return headless.Run(e)
 	}
 	ebiten.SetWindowSize(1280, 720)
 	ebiten.SetWindowTitle("Weakpixel Engine editor")
@@ -222,7 +223,7 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	if path == "" {
 		path = g.World
 	}
-	// A headless run ticks on its own clock (RunHeadless): no pacing.
+	// A headless run ticks on its own clock (headless.Run): no pacing.
 	ecfg := editor.Config{Path: path, FixedRate: p.Headless}
 	if stage == StagePrefab {
 		ecfg.Stage = &editor.Stage{}

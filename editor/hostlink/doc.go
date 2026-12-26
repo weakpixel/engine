@@ -6,6 +6,10 @@
 // globalThis.weakpixelHost, which the VSCode webview defines before the game
 // starts; natively they come from WPIX_* environment variables.
 //
+// A native host reaches a game or tool over loopback TCP instead of a page:
+// [Dial] connects with the host's secret and then both sides exchange one
+// JSON message per line. The MCP server is such a host.
+//
 // Both the level editor's bridge (editor/bridge) and the tool shell
 // (editor/toolshell, tools/wpix-editor) build on it. It imports
 // only the standard library, so a tool links neither the bridge nor the
