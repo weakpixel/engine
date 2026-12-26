@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"strconv"
 	"strings"
@@ -180,32 +181,50 @@ func cut(doc []byte, e *element) []byte {
 	return splice(doc, start, e.end, "")
 }
 
-func (xmlFormat) set(doc []byte, id int, p tiled.Property) ([]byte, error) {
+// owner returns the element of an owner, nil for a tile without an entry.
+func (e *element) owner(id int) *element {
+	if id == tilesetItself {
+		return e
+	}
+	return e.tile(id)
+}
+
+func (xmlFormat) set(doc []byte, owner int, p tiled.Property) ([]byte, error) {
 	root, err := parseXML(doc)
 	if err != nil {
 		return nil, err
 	}
 	l, text := layoutOf(doc, root), propertyXML(p)
-	tile := root.tile(id)
-	if tile == nil {
+	e := root.owner(owner)
+	if e == nil {
 		indent := indentOf(doc, root) + l.unit
 		list := l.wrap(indent+l.unit, "<properties>", text, "</properties>")
-		entry := l.wrap(indent, fmt.Sprintf(`<tile id="%d">`, id), list, "</tile>")
-		return l.insert(doc, root, tileAfter(root, id), entry), nil
+		entry := l.wrap(indent, fmt.Sprintf(`<tile id="%d">`, owner), list, "</tile>")
+		return l.insert(doc, root, tileAfter(root, owner), entry), nil
 	}
-	list := tile.child("properties")
+	list := e.child("properties")
 	if list == nil {
-		text = l.wrap(indentOf(doc, tile)+l.unit, "<properties>", text, "</properties>")
-		// Tiled writes a tile's properties before its image and shapes.
-		if len(tile.children) > 0 {
-			return l.insert(doc, tile, tile.children[0], text), nil
-		}
-		return l.insert(doc, tile, nil, text), nil
+		text = l.wrap(indentOf(doc, e)+l.unit, "<properties>", text, "</properties>")
+		return l.insert(doc, e, afterProperties(e), text), nil
 	}
 	if old := list.property(p.Name); old != nil {
 		return splice(doc, old.start, old.end, text), nil
 	}
 	return l.insert(doc, list, nil, text), nil
+}
+
+// afterProperties returns the child a new list of properties goes in front
+// of, nil for the end. Tiled writes a tile's properties first, and a
+// tileset's after its offset, grid and transformations.
+func afterProperties(e *element) *element {
+	for _, c := range e.children {
+		switch c.name {
+		case "editorsettings", "tileoffset", "grid", "transformations":
+		default:
+			return c
+		}
+	}
+	return nil
 }
 
 // tileAfter returns the element a new tile goes in front of: the next tile
@@ -219,33 +238,135 @@ func tileAfter(root *element, id int) *element {
 	return nil
 }
 
-func (xmlFormat) remove(doc []byte, id int, name string) ([]byte, error) {
+func (xmlFormat) remove(doc []byte, owner int, name string) ([]byte, error) {
 	root, err := parseXML(doc)
 	if err != nil {
 		return nil, err
 	}
-	tile := root.tile(id)
-	list := tile.child("properties")
-	switch {
-	case len(list.children) > 1:
+	e := root.owner(owner)
+	if list := e.child("properties"); len(list.children) > 1 {
 		return cut(doc, list.property(name)), nil
-	case len(tile.children) > 1 || len(tile.attrs) > 1:
-		return cut(doc, list), nil
 	}
-	return cut(doc, tile), nil
+	return dropChild(doc, e, "properties"), nil
 }
 
-func (xmlFormat) rename(doc []byte, id int, name, to string) ([]byte, error) {
+// dropChild removes a child element e has, and e itself when it is a tile
+// with nothing else.
+func dropChild(doc []byte, e *element, name string) []byte {
+	if e.name == "tile" && len(e.children) == 1 && len(e.attrs) == 1 {
+		return cut(doc, e)
+	}
+	return cut(doc, e.child(name))
+}
+
+func (xmlFormat) removeTile(doc []byte, id int) ([]byte, error) {
 	root, err := parseXML(doc)
 	if err != nil {
 		return nil, err
 	}
-	p := root.tile(id).child("properties").property(name)
-	start, end, ok := attrSpan(doc[p.start:p.inner], "name")
-	if !ok {
-		return nil, fmt.Errorf("property %q: no name attribute", name)
+	return cut(doc, root.tile(id)), nil
+}
+
+func (xmlFormat) removeAnimation(doc []byte, id int) ([]byte, error) {
+	root, err := parseXML(doc)
+	if err != nil {
+		return nil, err
 	}
-	return splice(doc, p.start+start, p.start+end, quoted(to)), nil
+	return dropChild(doc, root.tile(id), "animation"), nil
+}
+
+func (xmlFormat) rename(doc []byte, owner int, name, to string) ([]byte, error) {
+	root, err := parseXML(doc)
+	if err != nil {
+		return nil, err
+	}
+	p := root.owner(owner).child("properties").property(name)
+	return setAttribute(doc, p, "name", to), nil
+}
+
+func (xmlFormat) setAttr(doc []byte, owner int, name string, value any) ([]byte, error) {
+	root, err := parseXML(doc)
+	if err != nil {
+		return nil, err
+	}
+	e := root.owner(owner)
+	switch {
+	case e == nil && value == nil:
+		return doc, nil
+	case e == nil:
+		entry := fmt.Sprintf(`<tile id="%d" %s=%s/>`, owner, name, quoted(fmt.Sprint(value)))
+		return layoutOf(doc, root).insert(doc, root, tileAfter(root, owner), entry), nil
+	case value != nil:
+		return setAttribute(doc, e, name, value), nil
+	case e.name == "tile" && len(e.children) == 0 && len(e.attrs) == 2 && e.attr(name) != "":
+		return cut(doc, e), nil // it held only its id and this attribute
+	}
+	return removeAttribute(doc, e, name), nil
+}
+
+func (xmlFormat) setImage(doc []byte, source string, size image.Point) ([]byte, error) {
+	return setChild(doc, "image", attr{"source", source}, attr{"width", size.X}, attr{"height", size.Y})
+}
+
+func (xmlFormat) setOffset(doc []byte, p tiled.Point) ([]byte, error) {
+	if p == (tiled.Point{}) {
+		root, err := parseXML(doc)
+		if err != nil || root.child("tileoffset") == nil {
+			return doc, err
+		}
+		return cut(doc, root.child("tileoffset")), nil
+	}
+	return setChild(doc, "tileoffset", attr{"x", p.X}, attr{"y", p.Y})
+}
+
+// setChild sets attributes of the child element name of the tileset, which
+// is added in front of the others when it is missing.
+func setChild(doc []byte, name string, attrs ...attr) ([]byte, error) {
+	root, err := parseXML(doc)
+	if err != nil {
+		return nil, err
+	}
+	if root.child(name) == nil {
+		text := "<" + name
+		for _, a := range attrs {
+			text += " " + a.name + "=" + quoted(fmt.Sprint(a.value))
+		}
+		var first *element
+		if len(root.children) > 0 {
+			first = root.children[0]
+		}
+		return layoutOf(doc, root).insert(doc, root, first, text+"/>"), nil
+	}
+	for _, a := range attrs {
+		if root, err = parseXML(doc); err != nil {
+			return nil, err
+		}
+		doc = setAttribute(doc, root.child(name), a.name, a.value)
+	}
+	return doc, nil
+}
+
+// setAttribute sets an attribute of e in its place, or adds it last.
+func setAttribute(doc []byte, e *element, name string, value any) []byte {
+	text, tag := quoted(fmt.Sprint(value)), doc[e.start:e.inner]
+	if start, end, ok := attrSpan(tag, name); ok {
+		return splice(doc, e.start+start, e.start+end, text)
+	}
+	last := len(bytes.TrimRight(bytes.TrimSuffix(bytes.TrimSuffix(tag, []byte(">")), []byte("/")), " \t\r\n"))
+	return splice(doc, e.start+last, e.start+last, " "+name+"="+text)
+}
+
+// removeAttribute removes an attribute of e, if it has it, with the white
+// space in front of it.
+func removeAttribute(doc []byte, e *element, name string) []byte {
+	tag := doc[e.start:e.inner]
+	value, end, ok := attrSpan(tag, name)
+	if !ok {
+		return doc
+	}
+	start := bytes.LastIndex(tag[:value], []byte(name))
+	start = len(bytes.TrimRight(tag[:start], " \t\r\n"))
+	return splice(doc, e.start+start, e.start+end, "")
 }
 
 // attrSpan finds the value of an attribute, with its quotes, in a well

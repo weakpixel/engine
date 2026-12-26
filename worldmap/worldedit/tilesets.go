@@ -43,6 +43,9 @@ type TilesetUse struct {
 	// Cells counts the cells of those layers, in every room, that show a
 	// tile of the tileset.
 	Cells int
+	// MaxID is the highest local tile id those cells show, -1 for none. A
+	// tileset with fewer tiles than that breaks the rooms that show it.
+	MaxID int
 	// Only are the layers among Layers that list no other tileset: a
 	// tileset they need cannot be removed.
 	Only []string
@@ -63,7 +66,7 @@ func TilesetUsage(doc []byte, id string) (TilesetUse, error) {
 
 // tilesetUse is TilesetUsage on an open world.
 func (w *world) tilesetUse(id string) (TilesetUse, error) {
-	var u TilesetUse
+	u := TilesetUse{MaxID: -1}
 	for _, l := range w.f.Layers {
 		if !slices.Contains(l.Tilesets, id) {
 			continue
@@ -80,6 +83,7 @@ func (w *world) tilesetUse(id string) (TilesetUse, error) {
 			for _, t := range r.Layers[l.ID].Tiles {
 				if !t.Empty && l.TilesetOf(t) == id {
 					u.Cells++
+					u.MaxID = max(u.MaxID, t.ID)
 				}
 			}
 		}

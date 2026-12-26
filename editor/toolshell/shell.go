@@ -133,6 +133,21 @@ type DocumentTool interface {
 	Load(text []byte) error
 }
 
+// TextPreviewer is an optional interface of a [Tool] that shows a file the
+// host edits as text, such as a tileset: the host sends its unsaved text and
+// the tool shows that instead of the file. Unlike a [DocumentTool] it never
+// edits the text, it may want it for some files only, and it can switch
+// files ([Closer]).
+type TextPreviewer interface {
+	// WantsText reports whether the tool shows the text of the open file; it
+	// is asked after every Open. The ready message then asks the host for the
+	// document.
+	WantsText() bool
+	// ShowText shows a new version of the open file's text. A text that
+	// cannot be shown is an error, and the tool keeps what it showed.
+	ShowText(text []byte) error
+}
+
 // Renderer draws a tool's state in a window, as overlays over the viewport,
 // with its own layout policy. The debugui renderer of package debugpanel is
 // the only implementation; the page build has none, since the host draws the
@@ -364,6 +379,9 @@ func (s *Shell) open() {
 	s.sendReady()
 }
 
+// Hosted reports whether a host runs the tool and sends it messages.
+func (s *Shell) Hosted() bool { return s.cfg.Transport != nil }
+
 // sendShot sends a screenshot answer to the host.
 func (s *Shell) sendShot(a shotproto.Answer) { send(s.cfg.Transport, a) }
 
@@ -378,9 +396,18 @@ func (s *Shell) sendReady() {
 	_, untitled := s.cfg.Document.(*MemoryDocument)
 	send(s.cfg.Transport, readyMsg{
 		Type: "ready", Version: hostlink.Version, Tool: s.cfg.Name, Path: s.cfg.Key,
-		Document:     isDoc && s.cfg.Document != nil && !untitled,
+		Document:     isDoc && s.cfg.Document != nil && !untitled || s.textPreviewer() != nil,
 		Capabilities: s.Capabilities(), State: p,
 	})
+}
+
+// textPreviewer is the tool when it shows the host's text of the open file,
+// else nil.
+func (s *Shell) textPreviewer() TextPreviewer {
+	if p, ok := s.cfg.Tool.(TextPreviewer); ok && p.WantsText() {
+		return p
+	}
+	return nil
 }
 
 // handle applies one host message.
@@ -392,6 +419,15 @@ func (s *Shell) handle(raw []byte) {
 	}
 	switch m.Type {
 	case "document":
+		if p := s.textPreviewer(); p != nil {
+			if err := p.ShowText([]byte(m.Text)); err != nil {
+				s.ReportError(err)
+			} else {
+				s.errMsg = ""
+			}
+			s.afterSet = true // the host waits for a state after every text
+			return
+		}
 		hd, ok := s.cfg.Document.(*HostDocument)
 		dt, isDoc := s.cfg.Tool.(DocumentTool)
 		if !ok || !isDoc {

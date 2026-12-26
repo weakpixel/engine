@@ -2,8 +2,11 @@ package viewer
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"image"
 	"image/color"
+	"io/fs"
 	"math"
 	"path"
 	"strconv"
@@ -16,6 +19,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/tiled"
 	"github.com/weakpixel/engine/tilemap"
 )
@@ -27,6 +31,7 @@ const tickDuration = time.Second / 60
 // Colors of the tileset overlay.
 var (
 	colCollision = color.RGBA{R: 255, G: 90, B: 90, A: 255}
+	colBorder    = color.RGBA{R: 70, G: 190, B: 220, A: 220}
 	colAnimMark  = color.RGBA{R: 90, G: 255, B: 160, A: 255}
 )
 
@@ -39,8 +44,22 @@ type tileEntity struct {
 	entity ecs.Entity
 }
 
-// tilesetView shows every tile of a tileset on its grid, one sprite entity
-// per tile, so single-image tilesets and image collections look alike.
+// shownText is a text of the host in the overlay, and the scope that holds
+// its tileset; zero while the view shows the file.
+type shownText struct {
+	key   string
+	scope *asset.Scope
+}
+
+// tilesetView shows every tile of a tileset, one sprite entity per tile: the
+// tiles of a single image where they are in it, with the pixels no tile uses
+// darkened around them, and those of an image collection on a grid.
+//
+// It shows the text the host has of the file, saved or not (ShowText). Each
+// text is served from the shell's overlay file system under a key of its own
+// beside the file, so the engine's loaders read it as they read a file. It is
+// not a reload of one key: that keeps the sprites a tileset published, and
+// reports each one a grid with fewer tiles no longer has as an error.
 type tilesetView struct {
 	tiledBase
 	handle  tilemap.TilesetHandle
@@ -49,10 +68,21 @@ type tilesetView struct {
 	// cols and rows are the grid, cell the size of a cell in pixels.
 	cols, rows int
 	cell       gfx.Vec2
-	clock      time.Duration
-	ids        bool
-	collision  bool
-	animate    bool
+	// margin is the border around the grid, spacing the gap between cells;
+	// both are 0 for a collection.
+	margin, spacing float32
+	// size is the size of the image, zero for a collection and for an image
+	// that failed to load, and unused the parts of it outside the cells.
+	size      image.Point
+	unused    []image.Rectangle
+	clock     time.Duration
+	ids       bool
+	collision bool
+	animate   bool
+	borders   bool
+	// text is what is loaded of the host's text, texts how many there were.
+	text  shownText
+	texts int
 	// hover and sel are tile ids, -1 for none.
 	hover, sel int
 }
@@ -81,16 +111,77 @@ func (v *tilesetView) tileset() *tilemap.Tileset {
 func (v *tilesetView) Open(s *toolshell.Shell, key string) error {
 	v.shell, v.key = s, key
 	v.hover, v.sel = -1, -1
-	v.ids, v.collision, v.animate = true, true, true
-	h, err := tilemap.LoadTilesetSync(v.scope, key)
+	v.ids, v.collision, v.animate, v.borders = true, true, true, true
+	if v.WantsText() {
+		if _, err := fs.Stat(s.FS(), key); errors.Is(err, fs.ErrNotExist) {
+			return nil // a tileset the host has not saved yet: its text comes next
+		}
+	}
+	return v.load()
+}
+
+// load loads the file and frames it.
+func (v *tilesetView) load() error {
+	h, err := tilemap.LoadTilesetSync(v.scope, v.key)
 	if err != nil {
 		return fmt.Errorf("view: %w", err)
 	}
 	v.handle = h
 	v.spawn()
 	v.ready = true
-	s.Frame(v.bounds())
+	v.shell.Frame(v.bounds())
 	return nil
+}
+
+// WantsText implements [toolshell.TextPreviewer]: true with a host, which
+// sends the text, and an overlay to serve it from.
+func (v *tilesetView) WantsText() bool { return v.shell.Hosted() && v.shell.Overlay() != nil }
+
+// ShowText implements [toolshell.TextPreviewer]. A text that does not load
+// leaves the one before.
+func (v *tilesetView) ShowText(text []byte) error {
+	if _, err := tiled.DecodeTileset(text); err != nil {
+		return fmt.Errorf("view: %s: %w", path.Base(v.key), err)
+	}
+	s := v.shell
+	v.texts++
+	next := shownText{
+		key:   path.Join(path.Dir(v.key), fmt.Sprintf("~%d-%s", v.texts, path.Base(v.key))),
+		scope: s.Engine().Assets().NewScope("tileset text"),
+	}
+	s.Overlay().Set(next.key, text)
+	h, err := tilemap.LoadTilesetSync(next.scope, next.key)
+	if err != nil {
+		next.release(s)
+		return fmt.Errorf("view: %w", err)
+	}
+	v.despawn(s)
+	v.text.release(s)
+	first := !v.ready
+	v.text, v.handle, v.ready = next, h, true
+	v.show()
+	if first {
+		s.Frame(v.bounds())
+	}
+	return nil
+}
+
+// release unloads the tileset of the text and stops serving it.
+func (t shownText) release(s *toolshell.Shell) {
+	if t.scope != nil {
+		t.scope.Release()
+		s.Overlay().Remove(t.key)
+	}
+}
+
+// show spawns the tiles of the loaded tileset again.
+func (v *tilesetView) show() {
+	v.spawn()
+	v.shell.SetContent(v.bounds())
+	if v.sel >= len(v.tileset().Tiles) {
+		v.sel = -1
+	}
+	v.hover = -1
 }
 
 // gridOf returns the columns and rows of the layout of a tileset: its own
@@ -111,6 +202,14 @@ func (v *tilesetView) spawn() {
 		v.cell = gfx.Vec2{X: 16, Y: 16}
 	}
 	v.cols, v.rows = gridOf(ts.File, len(ts.Tiles))
+	v.margin, v.spacing, v.size, v.unused = 0, 0, image.Point{}, nil
+	if !ts.File.IsCollection() {
+		v.margin, v.spacing = float32(ts.File.Margin), float32(ts.File.Spacing)
+		if tex := v.texture(); tex != nil {
+			v.size = tex.Size
+			v.unused = unusedParts(ts.File, v.rows, tex.Size)
+		}
+	}
 	w := v.shell.Engine().World()
 	v.tiles = v.tiles[:0]
 	for id := range ts.Tiles {
@@ -134,21 +233,76 @@ func (v *tilesetView) tilesetVersion() uint32 {
 
 // cellOrigin is the top-left corner of the cell of tile id.
 func (v *tilesetView) cellOrigin(id int) gfx.Vec2 {
-	return gfx.Vec2{X: float32(id%v.cols) * v.cell.X, Y: float32(id/v.cols) * v.cell.Y}
+	return gfx.Vec2{
+		X: v.margin + float32(id%v.cols)*(v.cell.X+v.spacing),
+		Y: v.margin + float32(id/v.cols)*(v.cell.Y+v.spacing),
+	}
 }
 
-// bounds is the rectangle of the whole grid.
+// grid is the rectangle from the first cell to the last.
+func (v *tilesetView) grid() gfx.Rect {
+	return gfx.Rect{Min: v.cellOrigin(0), Max: v.cellOrigin(v.cols*v.rows - 1).Add(v.cell)}
+}
+
+// bounds is the rectangle of the whole image, or of the grid when there is
+// no single image.
 func (v *tilesetView) bounds() gfx.Rect {
-	return gfx.Rect{Max: gfx.Vec2{X: float32(v.cols) * v.cell.X, Y: float32(v.rows) * v.cell.Y}}
+	if v.size != (image.Point{}) {
+		return gfx.Rect{Max: gfx.Vec2{X: float32(v.size.X), Y: float32(v.size.Y)}}
+	}
+	return gfx.Rect{Max: v.grid().Max}
+}
+
+// texture is the loaded image of a single-image tileset, else nil.
+func (v *tilesetView) texture() *render.Texture {
+	e, ts := v.shell.Engine(), v.tileset()
+	if ts.Atlas.IsZero() {
+		return nil
+	}
+	return asset.StoreOf[render.Texture](e.Assets()).Get(e.Stores().Atlases().Get(ts.Atlas).Texture)
+}
+
+// unusedParts returns the parts of an image of size pixels that no cell of
+// the grid of file covers, as bands across the image. Bands may cross.
+func unusedParts(file *tiled.Tileset, rows int, size image.Point) []image.Rectangle {
+	var out []image.Rectangle
+	add := func(x0, y0, x1, y1 int) {
+		if r := image.Rect(x0, y0, x1, y1).Intersect(image.Rectangle{Max: size}); x0 < x1 && y0 < y1 && !r.Empty() {
+			out = append(out, r)
+		}
+	}
+	stepX, stepY := file.TileWidth+file.Spacing, file.TileHeight+file.Spacing
+	right, bottom := file.Margin+file.Columns*stepX-file.Spacing, file.Margin+rows*stepY-file.Spacing
+	add(0, 0, file.Margin, size.Y)
+	add(0, 0, size.X, file.Margin)
+	for c := 1; c < file.Columns; c++ {
+		x := file.Margin + c*stepX
+		add(x-file.Spacing, 0, x, size.Y)
+	}
+	for r := 1; r < rows; r++ {
+		y := file.Margin + r*stepY
+		add(0, y-file.Spacing, size.X, y)
+	}
+	add(right, 0, size.X, size.Y)
+	add(0, bottom, size.X, size.Y)
+	if last := file.TileCount - (rows-1)*file.Columns; last < file.Columns { // a last row that is not full
+		add(file.Margin+last*stepX, bottom-file.TileHeight, right, bottom)
+	}
+	return out
 }
 
 // tileAt returns the id of the tile whose cell holds world position p, or -1
 // for no cell or a cell without a tile.
 func (v *tilesetView) tileAt(p gfx.Vec2) int {
-	if !v.bounds().Contains(p) {
+	if !v.grid().Contains(p) {
 		return -1
 	}
-	id := int(p.Y/v.cell.Y)*v.cols + int(p.X/v.cell.X)
+	col := int((p.X - v.margin) / (v.cell.X + v.spacing))
+	row := int((p.Y - v.margin) / (v.cell.Y + v.spacing))
+	id := row*v.cols + col
+	if o := v.cellOrigin(id); !(gfx.Rect{Min: o, Max: o.Add(v.cell)}).Contains(p) {
+		return -1 // between two cells
+	}
 	ts := v.tileset()
 	if id >= len(ts.Tiles) || ts.Tiles[id].Sprite.IsZero() {
 		return -1
@@ -156,15 +310,22 @@ func (v *tilesetView) tileAt(p gfx.Vec2) int {
 	return id
 }
 
-// close removes the tile entities.
+// close removes the tile entities and goes back to the file on disk.
 func (v *tilesetView) close(s *toolshell.Shell) {
+	v.despawn(s)
+	v.text.release(s)
+	v.text, v.ready = shownText{}, false
+}
+
+// despawn removes the tile entities.
+func (v *tilesetView) despawn(s *toolshell.Shell) {
 	w := s.Engine().World()
 	for _, t := range v.tiles {
 		if w.IsAlive(t.entity) {
 			w.DeleteEntity(t.entity)
 		}
 	}
-	v.tiles, v.ready = v.tiles[:0], false
+	v.tiles = v.tiles[:0]
 }
 
 // Sync implements [toolshell.Syncer]: animated tiles show the frame of the
@@ -197,13 +358,8 @@ func (v *tilesetView) Update(s *toolshell.Shell) {
 		return
 	}
 	if v.tilesetVersion() != v.version {
-		v.close(s)
-		v.spawn()
-		v.ready = true
-		s.SetContent(v.bounds())
-		if v.sel >= len(v.tileset().Tiles) {
-			v.sel = -1
-		}
+		v.despawn(s)
+		v.show()
 	}
 	v.hover = v.tileAt(s.MouseWorld())
 	if click, _ := v.ptr.update(s); click {
@@ -223,6 +379,10 @@ func (v *tilesetView) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 	}
 	b := s.WindowRect(v.bounds()).Grow(1)
 	s.StrokePolyline(screen, []gfx.Vec2{b.Min, {X: b.Max.X, Y: b.Min.Y}, b.Max, {X: b.Min.X, Y: b.Max.Y}}, true, 1, outline)
+	v.drawUnused(s, screen)
+	if v.borders {
+		v.drawBorders(s, screen)
+	}
 	sw, sh := float32(screen.Bounds().Dx()), float32(screen.Bounds().Dy())
 	ts := v.tileset()
 	for _, t := range v.tiles {
@@ -258,6 +418,64 @@ func (v *tilesetView) Draw(s *toolshell.Shell, screen ebiten.FinalScreen) {
 	}
 }
 
+// unusedShade is how bright the unused parts of the image are.
+const unusedShade = 0.35
+
+// drawUnused draws the parts of the image outside the cells, darkened. They
+// stay opaque, so bands that cross look the same where they do.
+func (v *tilesetView) drawUnused(s *toolshell.Shell, screen ebiten.FinalScreen) {
+	if len(v.unused) == 0 {
+		return
+	}
+	tex := v.texture()
+	if tex == nil || tex.Size != v.size {
+		return // reloading: the next Update measures it again
+	}
+	for _, part := range v.unused {
+		r := s.WindowRect(gfx.Rect{
+			Min: gfx.Vec2{X: float32(part.Min.X), Y: float32(part.Min.Y)},
+			Max: gfx.Vec2{X: float32(part.Max.X), Y: float32(part.Max.Y)},
+		})
+		var op ebiten.DrawImageOptions
+		op.GeoM.Scale(float64(r.Max.X-r.Min.X)/float64(part.Dx()), float64(r.Max.Y-r.Min.Y)/float64(part.Dy()))
+		op.GeoM.Translate(float64(r.Min.X), float64(r.Min.Y))
+		op.ColorScale.Scale(unusedShade, unusedShade, unusedShade, 1)
+		screen.DrawImage(tex.Image.SubImage(part.Add(tex.Image.Bounds().Min)).(*ebiten.Image), &op)
+	}
+}
+
+// minBorderPx is the smallest cell in window pixels that gets a border:
+// smaller ones would show nothing but lines.
+const minBorderPx = 5
+
+// drawBorders draws the borders of the cells as lines across the grid, one
+// between two cells that touch and two where there is a gap.
+func (v *tilesetView) drawBorders(s *toolshell.Shell, screen ebiten.FinalScreen) {
+	if px := pxPerUnit(s); min(v.cell.X, v.cell.Y)*px < minBorderPx {
+		return
+	}
+	g := s.WindowRect(v.grid())
+	line := func(at gfx.Vec2, vertical bool) {
+		p := s.WindowPoint(at)
+		if vertical {
+			s.FillRect(screen, p.X, g.Min.Y, 1, g.Max.Y-g.Min.Y, colBorder)
+		} else {
+			s.FillRect(screen, g.Min.X, p.Y, g.Max.X-g.Min.X, 1, colBorder)
+		}
+	}
+	lines := func(n, step int, vertical bool) {
+		for i := range n {
+			o := v.cellOrigin(i * step)
+			if i == 0 || v.spacing > 0 {
+				line(o, vertical)
+			}
+			line(o.Add(v.cell), vertical)
+		}
+	}
+	lines(v.cols, 1, true)
+	lines(v.rows, v.cols, false)
+}
+
 // State implements [toolshell.Tool].
 func (v *tilesetView) State() toolshell.State {
 	p := toolshell.State{Title: path.Base(v.key)}
@@ -280,6 +498,7 @@ func (v *tilesetView) State() toolshell.State {
 	}
 	info = append(info, propFields("tileset.prop.", ts.Props)...)
 	show := []toolshell.Control{
+		toolshell.Boolean("show.borders", "Tile borders", v.borders),
 		toolshell.Boolean("show.ids", "Ids", v.ids),
 		toolshell.Boolean("show.collision", "Collision", v.collision),
 		toolshell.Boolean("show.animate", "Animate", v.animate),
@@ -339,6 +558,8 @@ func frameIDs(file *tiled.Tileset, id int) string {
 func (v *tilesetView) Set(id string, val json.RawMessage) error {
 	var target *bool
 	switch id {
+	case "show.borders":
+		target = &v.borders
 	case "show.ids":
 		target = &v.ids
 	case "show.collision":

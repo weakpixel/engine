@@ -35,6 +35,13 @@ func (o *OverlayFS) Set(name string, data []byte) {
 	o.mu.Unlock()
 }
 
+// Remove stops serving the file name from memory: the base's is found again.
+func (o *OverlayFS) Remove(name string) {
+	o.mu.Lock()
+	delete(o.files, name)
+	o.mu.Unlock()
+}
+
 // Open implements [fs.FS]: an overlay file, else the base's.
 func (o *OverlayFS) Open(name string) (fs.File, error) {
 	o.mu.RLock()

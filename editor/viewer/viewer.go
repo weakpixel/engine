@@ -12,6 +12,7 @@ package viewer
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -69,6 +70,9 @@ var (
 	_ toolshell.Syncer      = (*Viewer)(nil)
 	_ toolshell.Checker     = (*Viewer)(nil)
 	_ toolshell.Capable     = (*Viewer)(nil)
+
+	_ toolshell.TextPreviewer = (*Viewer)(nil)
+	_ toolshell.TextPreviewer = (*tilesetView)(nil)
 
 	_ closer           = (*textureView)(nil)
 	_ toolshell.Syncer = (*textureView)(nil)
@@ -197,6 +201,22 @@ func (v *Viewer) Set(id string, val json.RawMessage) error { return v.inner.Set(
 // Invoke implements [toolshell.Tool].
 func (v *Viewer) Invoke(command string, args json.RawMessage) (json.RawMessage, error) {
 	return v.inner.Invoke(command, args)
+}
+
+// WantsText implements [toolshell.TextPreviewer]: a tileset shows the host's
+// unsaved text.
+func (v *Viewer) WantsText() bool {
+	p, ok := v.inner.(toolshell.TextPreviewer)
+	return ok && p.WantsText()
+}
+
+// ShowText implements [toolshell.TextPreviewer].
+func (v *Viewer) ShowText(text []byte) error {
+	p, ok := v.inner.(toolshell.TextPreviewer)
+	if !ok {
+		return errors.New("view: this file is shown from disk")
+	}
+	return p.ShowText(text)
 }
 
 // Capabilities implements [toolshell.Capable]: those of the previewer of

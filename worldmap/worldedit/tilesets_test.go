@@ -67,11 +67,12 @@ func TestRemoveUsedTileset(t *testing.T) {
 		name, id string
 		layer    []string
 		tiles    string // room b's ground cells after
+		maxID    int
 	}{
 		// u is second: its cell empties, the cell of t keeps no set.
-		{"second", "u", []string{"t"}, `[0,null]`},
+		{"second", "u", []string{"t"}, `[0,null]`, 1},
 		// t is first: its cell (no set) empties, u's cell drops its set.
-		{"first", "t", []string{"u"}, `[null,1]`},
+		{"first", "t", []string{"u"}, `[null,1]`, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -84,7 +85,7 @@ func TestRemoveUsedTileset(t *testing.T) {
 			if c.id == "t" {
 				wantCells = 3 // b ground, b data, c ground
 			}
-			if !slices.Equal(u.Layers, []string{"ground", "data"}) || u.Cells != wantCells || len(u.Only) != 0 {
+			if !slices.Equal(u.Layers, []string{"ground", "data"}) || u.Cells != wantCells || u.MaxID != c.maxID || len(u.Only) != 0 {
 				t.Errorf("usage = %+v", u)
 			}
 			got, err := RemoveTileset(doc, c.id)
