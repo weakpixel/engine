@@ -288,6 +288,15 @@ type ObjectInfo struct {
 	// Part is the id within the prefab of an object of a multi-object
 	// instance that is not its root ("sword"); its ID is "<root id>/<part>".
 	Part string `json:"part,omitempty"`
+	// Layer is the "layer" of the object's record in the open room of a
+	// world (a part has its root's); "" outside a world.
+	Layer string `json:"layer,omitempty"`
+	// Parent is the id of the object the object's Parent points at; "" for
+	// none or a parent that is not an object of the document.
+	Parent string `json:"parent,omitempty"`
+	// Components are the keys of the object's components as applied
+	// (prefab instances expanded), sorted.
+	Components []string `json:"components,omitempty"`
 }
 
 type objectsMsg struct {

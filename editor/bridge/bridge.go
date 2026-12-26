@@ -597,9 +597,10 @@ func (b *Bridge) Open(text []byte) error {
 }
 
 func (b *Bridge) sendObjects() {
-	objs := make([]ObjectInfo, 0, len(b.IDs()))
-	for _, o := range b.Document().Objects() {
-		objs = append(objs, ObjectInfo{ID: o.ID, Prefab: o.Prefab, Part: o.Part})
+	outline := b.OutlineObjects()
+	objs := make([]ObjectInfo, 0, len(outline))
+	for _, o := range outline {
+		objs = append(objs, ObjectInfo{ID: o.ID, Prefab: o.Prefab, Part: o.Part, Layer: o.Layer, Parent: o.Parent, Components: o.Components})
 	}
 	b.send(objectsMsg{Type: "objects", Objects: objs})
 }

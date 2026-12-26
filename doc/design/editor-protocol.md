@@ -15,7 +15,7 @@ The bridge queues incoming messages and handles them at the start of the next ti
 | --- | --- | --- | --- |
 | game → host | `ready` | `version`, `components`, `assetKinds`, `fieldFiles`, `features`, `presets`, `capabilities` | First tick. `components` is every registered component type, `{group?, name, doc?, goType?, internal?, schema}` sorted by key (`group` is left out when there is none, here and in every message): an object holds any of them and none is required ([extra components](../guide/god/game-object-definition.md#extra-components)). `internal: true` marks run-time state the inspector hides. `assetKinds` and `fieldFiles`: [file kinds](file-kinds.md). `features` and `presets` are the registered [features and presets](../guide/god/features.md), sorted by key, as the GOD lists them (`[]` when the build has none). `capabilities` lists what the game supports, sorted ([capabilities](#capabilities)). |
 | game → host | `applied` | `error` | Answer to each `document` and `open`; `error` is `""` when it was applied. A document waiting for prefabs is answered once they loaded; a saved prefab that re-applied the document sends one unasked. |
-| game → host | `objects` | `objects: [{id, prefab?, part?}]` | The document's objects after an open or apply; `prefab` is an instance's prefab key, `part` the id within the prefab of an object of a multi-object instance that is not its root (its `id` is `<root id>/<part>`; parts follow their root). |
+| game → host | `objects` | `objects: [{id, prefab?, part?, layer?, parent?, components?}]` | The document's objects after an open or apply, for the outline. `prefab`: an instance's prefab key. `part`: a non-root object's id in its instance (`id` is `<root id>/<part>`, after its root). `layer`: its room record's layer (a part's root's). `parent`: the object its `Parent` points at. `components`: its applied keys, instances expanded, sorted. |
 | game → host | `selection` | `ids` | The selection changed in the viewport (or objects disappeared). |
 | game → host | `edit` | `id`, `component`, `json`, `override?`, `part?` | A drag ended: replace the value of that component (its key, `Transform`). With `override` (a prefab instance) `json` is the component's override; `{}` drops it. With `part`, `id` is the instance root and `json` the override of that part, for `children.<part>` of the entry. |
 | game → host | `mode` | `play`, `paused?` | Play or Stop happened, or a `pause` paused or resumed Play (`paused` is set while Play is paused). |
@@ -46,12 +46,7 @@ The bridge queues incoming messages and handles them at the start of the next ti
 | game → host | `scriptParams` | `path`, `schema?`, `refs?`, `error?` | The [parameter schema](../guide/engine/scripting.md#in-the-editor) of the script (`script.ParamSchema`): a GOD `TypeSchema` for `Script.Params`, one property per parameter with its `default`, `x-editor` hints (`name`, `min`, `max`, `step`, `order`) and `x-enum`; an asset parameter is a string of format `asset` with its `x-asset` kind. `refs` (`script.RefSchema`) is the schema for `Script.Refs`: one nullable entity reference per `Entity` parameter, with `x-editor` `name` and `order`. `error` says why the script failed to load or compile (no `schema`), or which parameters could not be described (`schema` holds the rest). |
 | game → host | `field` | `id`, `field`, `value` | Write `value` (an asset key) at `field` of object `id`. |
 
-**Scripts.**
-The bridge imports `script`, so every editor build registers `Script` and `ScriptData`.
-A prefab stage installs scripts and the behaviors runner itself unless `Game.Prefab` did. A world build that did not install scripts by the bridge's first tick gets a runtime from the bridge, so documents with behaviors load and `scriptParams` works; a game that runs scripts installs them in its setup.
-The schema comes from the game because the game compiles the script against its own components: a host reading the file itself could not tell the type of a default that is an expression.
-Loading for the schema runs the script's top-level initializers outside a script call, so one that touches the world fails with an error instead of changing the document.
-`assetField` on `Script.Params.<name>` checks the file against that parameter of the object's script, because `Params` itself has no fields.
+How the bridge runs scripts and answers `scriptParams` is in [editor-scripts.md](editor-scripts.md).
 
 How a drop becomes an object, and which layer it lands on, is in [editor-drops.md](editor-drops.md).
 
