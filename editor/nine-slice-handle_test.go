@@ -229,6 +229,35 @@ func TestNineSliceResizeOverride(t *testing.T) {
 }
 
 // A resize of an attached panel moves its Local, reported as Parent.
+// In a room, a panel's Layer is moved into the band of its world layer. A
+// resize still reports the Layer of the document.
+func TestPanelResizeKeepsLayer(t *testing.T) {
+	for _, tt := range []struct{ key, layer, want string }{
+		{NineSliceKey, "", ""},
+		{NineSliceKey, `"Layer":7,`, `"Layer":7`},
+		{ParallaxPanelKey, "", ""},
+		{ParallaxPanelKey, `"Layer":7,`, `"Layer":7`},
+	} {
+		t.Run(tt.key+tt.layer, func(t *testing.T) {
+			panel := `{"id":"p","layer":"actors","components":{"Transform":{"Pos":{"X":10,"Y":4}},"` + tt.key + `":{` + tt.layer + `"Size":{"X":40,"Y":20}}}}`
+			f := worldFixture(t, "w.world.json#start", worldText(startAt, "[0]", panel))
+			f.update()
+			f.unzoom()
+			f.s.Select("p")
+			f.update()
+			// The room is at (-64, 32), so the right edge is at x -14.
+			f.dragWorld(v2(-14, 46), v2(-4, 46))
+			edits := eventsOf[Edit](f)
+			if len(edits) != 1 || edits[0].Component != tt.key || !strings.Contains(string(edits[0].JSON), `"Size":{"X":50,"Y":20}`) {
+				t.Fatalf("edits %v, want one of the size", edits)
+			}
+			if json := string(edits[0].JSON); tt.want == "" && strings.Contains(json, `"Layer"`) || !strings.Contains(json, tt.want) {
+				t.Errorf("the edit is %s, want the document's Layer (%s)", json, tt.want)
+			}
+		})
+	}
+}
+
 func TestNineSliceResizeChild(t *testing.T) {
 	child := `{"id":"c","components":{"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
 		`"Parent":{"Entity":"p","Local":{"Pos":{"X":10,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":1,"YSortSide":0}},` +

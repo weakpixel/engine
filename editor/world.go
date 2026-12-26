@@ -828,20 +828,42 @@ func (s *Session) placeWorld(w *ecs.World, en ecs.Entity, root string, set []str
 	}
 }
 
-// documentValue returns component v (a pointer to the component key of en)
-// as the document holds it: in a room view a root's Transform is local to
-// the room. Elsewhere, and for other components, it returns v. (The
-// viewport edits only Transform, Parent and Motion; a drawn component's
-// band-resolved Layer is never written back.)
-func (s *Session) documentValue(en ecs.Entity, v any) any {
-	vw := s.world
-	t, ok := v.(*gfx.Transform)
-	if vw == nil || vw.room == "" || !ok || ecs.HasComp[hierarchy.Parent](s.e.World(), en) {
-		return v
+// documentValue returns component v (a pointer to the component key of o's
+// entity) as the document holds it: in a room view a root's Transform is
+// local to the room, and a panel keeps the Layer of the document, because
+// the live one is moved into the band of its world layer or follows its
+// parent. Other components return v: the viewport edits only Transform,
+// Parent, Motion and the size of a panel.
+func (s *Session) documentValue(o *object, key string, v any) any {
+	switch c := v.(type) {
+	case *gfx.NineSlice:
+		panel := *c
+		panel.Layer = o.documentLayer(key)
+		return &panel
+	case *gfx.ParallaxPanel:
+		panel := *c
+		panel.Layer = o.documentLayer(key)
+		return &panel
+	case *gfx.Transform:
+		vw := s.world
+		if vw == nil || vw.room == "" || ecs.HasComp[hierarchy.Parent](s.e.World(), o.entity) {
+			return v
+		}
+		local := *c
+		local.Pos = local.Pos.Sub(vw.pos)
+		return &local
 	}
-	local := *t
-	local.Pos = local.Pos.Sub(vw.pos)
-	return &local
+	return v
+}
+
+// documentLayer is the Layer of the drawn component key as the last applied
+// document has it.
+func (o *object) documentLayer(key string) int16 {
+	var drawn struct{ Layer int16 }
+	// The document was decoded before, so its JSON is valid; a component
+	// without a Layer is on layer 0.
+	_ = json.Unmarshal([]byte(o.comps[key]), &drawn)
+	return drawn.Layer
 }
 
 // layerChanged reports whether the record id changed its "layer" in the
