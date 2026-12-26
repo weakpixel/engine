@@ -44,7 +44,7 @@ var (
 
 func TestPaintStroke(t *testing.T) {
 	f := paintFixture(t)
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: 3})}); err != nil {
 		t.Fatal(err)
 	}
 	f.stroke(cell0, cell1, cell0)
@@ -77,12 +77,10 @@ func TestPaintStroke(t *testing.T) {
 
 func TestPaintFlipsAndErase(t *testing.T) {
 	f := paintFixture(t)
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 2, Flip: worldfile.FlipDiagonal}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: 2, Flip: worldfile.FlipDiagonal | worldfile.FlipHorizontal})}); err != nil {
 		t.Fatal(err)
 	}
-	f.src.Frame.Keys.Set(input.KeyShiftLeft)
 	f.stroke(cell0)
-	f.src.Frame.Keys.Clear(input.KeyShiftLeft)
 	if ev := eventsOf[Tiles](f); len(ev) != 1 || ev[0].Cells[0].Tile != (worldfile.Tile{ID: 2, Flip: worldfile.FlipDiagonal | worldfile.FlipHorizontal}) {
 		t.Fatalf("Tiles %+v", ev)
 	}
@@ -102,7 +100,7 @@ func TestPaintFlipsAndErase(t *testing.T) {
 
 func TestPaintResizes(t *testing.T) {
 	f := paintFixture(t)
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: 3})}); err != nil {
 		t.Fatal(err)
 	}
 	f.stroke(past)
@@ -134,7 +132,7 @@ func TestPaintResizes(t *testing.T) {
 // a stroke in a layer the room has no cells in starts them.
 func TestPaintSecondTileset(t *testing.T) {
 	f := paintFixture(t)
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Set: "u", Tile: 2}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{Set: "u", ID: 2})}); err != nil {
 		t.Fatal(err)
 	}
 	f.stroke(cell1)
@@ -148,7 +146,7 @@ func TestPaintSecondTileset(t *testing.T) {
 	}
 
 	f.events = nil
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "floor", Tile: 1}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "floor", Stamp: TileStamp(worldfile.Tile{ID: 1})}); err != nil {
 		t.Fatal(err)
 	}
 	f.stroke(cell1)
@@ -166,8 +164,10 @@ func TestSetBrush(t *testing.T) {
 	}{
 		{Brush{Tool: PaintTiles, Layer: "nope"}, `the world has no tile layer "nope"`},
 		{Brush{Tool: PaintTiles, Layer: "back"}, `the world has no tile layer "back"`},
-		{Brush{Tool: PaintTiles, Layer: "floor", Set: "u"}, `tileset "u" is not one of layer "floor"'s tilesets`},
-		{Brush{Tool: PaintTiles, Layer: "ground", Tile: -1}, "tile -1 is negative"},
+		{Brush{Tool: PaintTiles, Layer: "floor", Stamp: TileStamp(worldfile.Tile{Set: "u"})}, `tileset "u" is not one of layer "floor"'s tilesets`},
+		{Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: -1})}, "tile -1 is negative"},
+		{Brush{Tool: PaintFill, Layer: "ground"}, "a stamp of 0x0 cells with 0 tiles"},
+		{Brush{Tool: PaintTiles, Layer: "ground", Stamp: Stamp{Width: 2, Height: 2, Cells: make([]worldfile.Tile, 3)}}, "a stamp of 2x2 cells with 3 tiles"},
 		{Brush{Tool: 7}, "unknown paint tool 7"},
 	}
 	for _, tt := range tests {
@@ -247,7 +247,7 @@ func TestPaintWithMissingTileset(t *testing.T) {
 	}
 	f.update()
 	f.unzoom()
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: 3})}); err != nil {
 		t.Fatal(err)
 	}
 	f.stroke(cell0)
@@ -257,7 +257,7 @@ func TestPaintWithMissingTileset(t *testing.T) {
 	}
 	// The layer's other tileset is the missing one: painting from it works
 	// too (its tile is a placeholder, and the document keeps the id).
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Set: "u", Tile: 2}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{Set: "u", ID: 2})}); err != nil {
 		t.Fatal(err)
 	}
 	f.events = nil

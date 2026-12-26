@@ -34,6 +34,7 @@ A drawn component's `Layer` stays the sublayer offset in the record's band.
 | game → host | `roomTool` | `tool` | The room tool went back to `"select"` after a create, so the host's toolbar follows. |
 | game → host | `tiles` | `room`, `layer`, `cells: [[index, value], ...]` | A paint stroke ended inside the layer's rectangle: write each `value` at `rooms[<room>].layers[<layer>].tiles[<index>]`, creating the room's entry on the first stroke. `value` is the document's cell form: `null`, a tile id of the layer's first tileset, or `{set?, id, flip?}`. Cells that keep their value are left out. |
 | game → host | `tileLayerResize` | `room`, `layer`, `cellOrigin: {x, y}`, `width`, `height`, `tiles` | A stroke reached past the layer's rectangle: replace those four fields of the room's entry for the layer. The rectangle grows to hold every painted cell; erased cells outside it are dropped. |
+| game → host | `brush` | `tool`, `layer`, `stamp: {width, height, tiles}` | Behind the capability `world.tile-tools`. A key or the right button in the view changed the brush: show it, and build the next `settings.brush` from it. `width` and `height` are 0 without a stamp. |
 | game → host | `transitions` | `names`, `default` | Behind the capability `world.transitions`, as the next message. The room transitions the game registered, `fade` and `cut` first, for a host's pick list, and the one of exits without a name. Sent after `ready`, and again when a world opens after they changed. Without a room director `names` is empty. |
 | game → host | `collisionLayers` | `names` | Behind the capability `world.collision-layers`. The names a tile layer's `collisionLayer` can have, in the order of their layers (`collision.LayerNames`), for a host's pick list; empty when the game names none. Sent with `transitions`, and again when a world opens after they changed. |
 | host → game | `previewTransition` | `name`, `target?` | Show the transition (`""` is the default) in the open room view, going to the room `target` or, without it, to the next one (`Session.PreviewTransition`). It writes nothing and sends nothing at its end. Outside a room view, in Play and for an unknown name the answer is `error`. |
@@ -73,10 +74,13 @@ The game picks the id of a new room, `room-<n>` for the lowest `n` that no room 
 
 ## Painting
 
-`settings` takes `brush: {tool, layer?, set?, tile?, flip?}` (`Session.SetBrush`): `tool` is `"off"` (default), `"paint"` or `"erase"`, `layer` a tile layer of the world, `set` one of its tilesets (`""` for the first), `tile` the id in that tileset and `flip` names from `"horizontal"`, `"vertical"` and `"diagonal"`.
-A bad tool, flip, layer, tileset or tile answers `error` and keeps the brush; a paint brush outside a room view does too.
-With a paint or erase brush the left button paints the cell under the cursor instead of selecting; Shift adds a horizontal and Alt a vertical flip, per cell; Space and the middle button still pan.
-The game draws the stroke at once over the map (the tile, or a tint for an erased cell) and sends one `tiles` or `tileLayerResize` when the button is released.
+`settings` takes `brush: {tool, layer?, stamp?}` (`Session.SetBrush`): `tool` is `"off"` (default), `"paint"`, `"erase"`, `"fill"`, `"rect"` or `"ellipse"`, and `layer` a tile layer of the world.
+`stamp` is `{width, height, tiles}`, the tiles to paint row by row in the document's cell form; `null` leaves the room's cell as it is.
+Without `stamp` the brush paints one tile, given by `set` (`""` for the layer's first tileset), `tile` and `flip` (names from `"horizontal"`, `"vertical"` and `"diagonal"`).
+`stamp`, the last three tools and the message `brush` are behind the capability `world.tile-tools`; an older build takes the single tile only.
+A bad tool, flip, layer, tileset, tile or stamp answers `error` and keeps the brush; a brush outside a room view does too.
+What the tools, the right button and the keys do is in the [editor guide](../guide/engine/editor.md#tile-painting); Space and the middle button still pan.
+The game draws the stroke at once over the map and sends one `tiles` or `tileLayerResize` when the button is released, whatever the tool, so a fill or a shape needs nothing new from a host.
 The preview stays until the room's map reloads from the host's new text, so the stroke never flickers back to the old cells.
 A stroke that changes nothing sends nothing.
 

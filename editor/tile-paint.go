@@ -1,13 +1,13 @@
 package editor
 
 import (
+	"errors"
 	"fmt"
 	"image"
-	"image/color"
+	"iter"
 	"math"
 	"slices"
-
-	"github.com/hajimehoshi/ebiten/v2"
+	"strings"
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
@@ -16,48 +16,51 @@ import (
 	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
-// This file is tile painting in a world's room view: with a [Brush] set,
-// the left button paints (or erases) the cell under the cursor of one tile
-// layer of the open room. The viewport shows the stroke at once (a local
-// preview over the map); the document changes only when the stroke ends,
-// as one [Tiles] event, or one [TileLayerResize] when the stroke reached
-// past the layer's rectangle. The text stays the result: the host writes
-// it, sends it back, and the room's map reloads from it.
+// This file is tile painting in a world's room view: with a [Brush] set, the
+// mouse paints, fills or erases cells of one tile layer of the open room.
+// The viewport shows a stroke at once (a local preview over the map,
+// tile-preview.go); the document changes only when the stroke ends, as one
+// [Tiles] event, or one [TileLayerResize] when the stroke reached past the
+// layer's rectangle. The text stays the result: the host writes it, sends it
+// back, and the room's map reloads from it.
 
-// PaintTool is what the left button does to tiles.
+// PaintTool is what the mouse does to tiles.
 type PaintTool uint8
 
 const (
-	// PaintOff leaves the left button to selecting and dragging objects.
+	// PaintOff leaves the mouse to selecting and dragging objects.
 	PaintOff PaintTool = iota
-	// PaintTiles paints the brush's tile.
+	// PaintTiles paints the brush's stamp along the drag.
 	PaintTiles
 	// PaintErase empties cells.
 	PaintErase
+	// PaintFill fills the connected cells that are the same as the clicked
+	// one.
+	PaintFill
+	// PaintRect fills the rectangle of the drag.
+	PaintRect
+	// PaintEllipse fills the ellipse of the drag.
+	PaintEllipse
 )
 
-// String returns the tool's name in the protocol: "off", "paint" or
-// "erase".
+// paintToolNames are the tools' names in the protocol, by tool.
+var paintToolNames = [...]string{"off", "paint", "erase", "fill", "rect", "ellipse"}
+
+// String returns the tool's name in the protocol: "off", "paint", "erase",
+// "fill", "rect" or "ellipse".
 func (t PaintTool) String() string {
-	switch t {
-	case PaintOff:
-		return "off"
-	case PaintTiles:
-		return "paint"
-	case PaintErase:
-		return "erase"
+	if int(t) < len(paintToolNames) {
+		return paintToolNames[t]
 	}
 	return fmt.Sprintf("PaintTool(%d)", uint8(t))
 }
 
-// ParsePaintTool returns the tool named s ("off", "paint" or "erase").
+// ParsePaintTool returns the tool named s, as [PaintTool.String] writes it.
 func ParsePaintTool(s string) (PaintTool, error) {
-	for _, t := range []PaintTool{PaintOff, PaintTiles, PaintErase} {
-		if t.String() == s {
-			return t, nil
-		}
+	if i := slices.Index(paintToolNames[:], s); i >= 0 {
+		return PaintTool(i), nil
 	}
-	return 0, fmt.Errorf("editor: unknown paint tool %q (want off, paint or erase)", s)
+	return 0, fmt.Errorf("editor: unknown paint tool %q (want %s)", s, strings.Join(paintToolNames[:], ", "))
 }
 
 // Brush is the tile painting state of a room view.
@@ -65,13 +68,15 @@ type Brush struct {
 	Tool PaintTool
 	// Layer is the id of the painted tile layer of the world.
 	Layer string
-	// Set is the tileset the brush paints from, one of the layer's
-	// tilesets; "" is the layer's first.
-	Set string
-	// Tile is the tile id in that tileset and Flip its flips. Holding
-	// Shift adds a horizontal flip and Alt a vertical one, per cell.
-	Tile int
-	Flip worldfile.Flip
+	// Stamp is the tiles to paint. The tileset of each is one of the
+	// layer's, "" for its first. PaintOff and PaintErase keep it for the
+	// next tool and work without one.
+	Stamp Stamp
+}
+
+// Equal reports whether both brushes are the same.
+func (b Brush) Equal(o Brush) bool {
+	return b.Tool == o.Tool && b.Layer == o.Layer && b.Stamp.Equal(o.Stamp)
 }
 
 // TileCell is one changed cell of a [Tiles] event: Index into the layer's
@@ -102,51 +107,142 @@ type TileLayerResize struct {
 func (Tiles) event()           {}
 func (TileLayerResize) event() {}
 
-// paintState is the stroke in progress and the preview of the last one.
+// strokeKind is what the pressed mouse button does until it is released.
+type strokeKind uint8
+
+const (
+	strokeNone strokeKind = iota
+	// strokeFree paints or erases along the drag.
+	strokeFree
+	// strokeRect and strokeEllipse cover the shape of the drag.
+	strokeRect
+	strokeEllipse
+	// strokePick takes the tiles of the dragged rectangle as the stamp.
+	strokePick
+	// strokeDropped does nothing until the button is released.
+	strokeDropped
+)
+
+// tilePatch is a set of cells (in layer cell coordinates) with new values,
+// in the order they were first set.
+type tilePatch struct {
+	cells map[image.Point]worldfile.Tile
+	order []image.Point
+}
+
+func (p *tilePatch) set(c image.Point, t worldfile.Tile) {
+	if p.cells == nil {
+		p.cells = map[image.Point]worldfile.Tile{}
+	}
+	if _, seen := p.cells[c]; !seen {
+		p.order = append(p.order, c)
+	}
+	p.cells[c] = t
+}
+
+func (p *tilePatch) clear() {
+	clear(p.cells)
+	p.order = p.order[:0]
+}
+
+// paintState is the brush, the stroke in progress and the preview of the
+// last one.
 type paintState struct {
-	brush Brush
-	// active is set while the left button paints; cells are the painted
-	// cells (layer cell coordinates) with their values, in paint order.
-	active bool
-	cells  map[image.Point]worldfile.Tile
-	order  []image.Point
+	brush  Brush
+	stroke strokeKind
+	// button is the mouse button of the stroke, start the cell it was
+	// pressed on, and last the cell the stroke reached. last stays after a
+	// free stroke for the line of Shift; hasLast says that there is one.
+	button      input.MouseButton
+	start, last image.Point
+	hasLast     bool
+	// square and centered are the modifiers the shape of the stroke was made
+	// with.
+	square, centered bool
+	// anchor is a cell where a copy of the stamp begins: a free stroke
+	// repeats the stamp from there in steps of its size.
+	anchor image.Point
+	// patch is the cells of the stroke, and after it the preview.
+	patch tilePatch
 	// waitVersion is the room map's version when the stroke ended: the
 	// preview shows until the map reloads with the new text.
 	waitVersion uint32
 	waiting     bool
+	// hover is what a click would paint (tile-preview.go).
+	hover hoverState
 }
 
-// SetBrush sets the brush of the room view. [PaintOff] always works; a
-// paint or erase brush is an error outside a room view, for a layer that is
-// not a tile layer of the world, a set that is not one of its tilesets, or a
-// negative tile. A paint or erase brush is also refused while an objects
-// layer is selected. A stroke in progress is dropped.
+// SetBrush sets the brush of the room view. [PaintOff] always works; any
+// other tool is an error outside a room view, while an objects layer is
+// selected, and for a layer that is not a tile layer of the world. A tool
+// that paints needs a stamp with cells, and every stamp with cells must have
+// tiles of the layer's tilesets. A stroke in progress is dropped. The session
+// keeps b.Stamp.Cells, which must not change afterwards.
 func (s *Session) SetBrush(b Brush) error {
-	if b.Tool > PaintErase {
+	if int(b.Tool) >= len(paintToolNames) {
 		return fmt.Errorf("editor: unknown paint tool %d", uint8(b.Tool))
 	}
 	if b.Tool != PaintOff {
-		v := s.world
-		if v == nil || v.room == "" {
-			return fmt.Errorf("editor: SetBrush: no room is open")
-		}
-		if band := s.Band(); band != "" {
-			return fmt.Errorf("editor: SetBrush: objects layer %q is selected", band)
-		}
-		l, _, ok := v.tileLayer(b.Layer)
-		if !ok {
-			return fmt.Errorf("editor: SetBrush: the world has no tile layer %q", b.Layer)
-		}
-		if b.Set != "" && !slices.Contains(l.Tilesets, b.Set) {
-			return fmt.Errorf("editor: SetBrush: tileset %q is not one of layer %q's tilesets", b.Set, b.Layer)
-		}
-		if b.Tile < 0 {
-			return fmt.Errorf("editor: SetBrush: tile %d is negative", b.Tile)
+		if err := s.checkBrush(b); err != nil {
+			return fmt.Errorf("editor: SetBrush: %w", err)
 		}
 	}
 	s.endDrag()
-	s.paint = paintState{brush: b}
+	s.useBrush(b)
 	return nil
+}
+
+// checkBrush reports why the open view cannot take the brush b, whose tool
+// is not PaintOff.
+func (s *Session) checkBrush(b Brush) error {
+	if s.world == nil || s.world.room == "" {
+		return errors.New("no room is open")
+	}
+	if band := s.Band(); band != "" {
+		return fmt.Errorf("objects layer %q is selected", band)
+	}
+	l, _, ok := s.world.tileLayer(b.Layer)
+	if !ok {
+		return fmt.Errorf("the world has no tile layer %q", b.Layer)
+	}
+	if b.Tool == PaintErase && len(b.Stamp.Cells) == 0 {
+		return nil
+	}
+	return b.Stamp.validate(l)
+}
+
+// useBrush makes b the brush. On the same layer the end of the last stroke
+// stays for the line of Shift, and so does its preview while the map has not
+// reloaded.
+func (s *Session) useBrush(b Brush) {
+	p := &s.paint
+	next := paintState{brush: b}
+	if b.Layer == p.brush.Layer && b.Tool != PaintOff {
+		next.last, next.hasLast, next.anchor = p.last, p.hasLast, p.anchor
+		if p.waiting {
+			next.patch, next.waiting, next.waitVersion = p.patch, true, p.waitVersion
+		}
+	}
+	*p = next
+}
+
+// BrushChange reports that the session changed the brush by itself, from a
+// key or the right button in the viewport ([Session.SetBrush] emits
+// nothing): the shell shows Brush and sends its next brush from it.
+type BrushChange struct {
+	Brush Brush
+}
+
+func (BrushChange) event() {}
+
+// changeBrush makes b the brush and reports it. A brush the view cannot
+// take changes nothing.
+func (s *Session) changeBrush(b Brush) {
+	if b.Equal(s.paint.brush) || (b.Tool != PaintOff && s.checkBrush(b) != nil) {
+		return
+	}
+	s.useBrush(b)
+	s.emit(BrushChange{Brush: b})
 }
 
 // Brush returns the brush ([Session.SetBrush]).
@@ -170,138 +266,269 @@ func (w *worldView) tileLayer(id string) (*worldfile.Layer, worldfile.RoomLayer,
 	return l, w.content[id], true
 }
 
-// handlePaint applies one tick of the left button with a brush: it paints
-// the cell under the cursor (world position world) while the button is
-// down and ends the stroke when it is released.
-func (s *Session) handlePaint(m *input.MouseFrame, world gfx.Vec2) {
+// handlePaint applies one tick of the mouse with a brush, the cursor at the
+// world position world. pressed tells the buttons that went down this tick.
+func (s *Session) handlePaint(m *input.MouseFrame, world gfx.Vec2, pressed func(input.MouseButton) bool) {
 	p := &s.paint
-	if !m.Down(input.MouseLeft) {
-		if p.active {
-			s.endStroke()
-		}
-		return
-	}
 	l, _, ok := s.world.tileLayer(p.brush.Layer)
 	if !ok {
 		return
 	}
-	if !p.active {
-		p.active, p.cells, p.order, p.waiting = true, map[image.Point]worldfile.Tile{}, nil, false
-	}
 	c := s.world.cellAt(l, world)
-	if !s.world.cellInRoom(l, c) {
-		// The neighbors around the open room are shown, not edited.
+	switch {
+	case p.stroke != strokeNone && !m.Down(p.button):
+		s.endStroke()
+	case p.stroke != strokeNone:
+		s.moveStroke(l, c)
+	case pressed(input.MouseLeft):
+		s.beginStroke(l, c)
+	case pressed(input.MouseRight):
+		// The right button takes tiles, and with the eraser it erases a
+		// rectangle.
+		kind := strokePick
+		if p.brush.Tool == PaintErase {
+			kind = strokeRect
+		}
+		s.startStroke(kind, input.MouseRight, c)
+		s.moveStroke(l, c)
+	}
+}
+
+// beginStroke starts what the left button does with the brush's tool at
+// cell c.
+func (s *Session) beginStroke(l *worldfile.Layer, c image.Point) {
+	p := &s.paint
+	switch p.brush.Tool {
+	case PaintTiles, PaintErase:
+		from, line := p.last, s.shift && p.hasLast
+		s.startStroke(strokeFree, input.MouseLeft, c)
+		if !line {
+			from, p.anchor = c, s.stampOrigin(c)
+		}
+		s.paintLine(&p.patch, l, p.anchor, from, c)
+		p.last = c
+	case PaintFill:
+		s.startStroke(strokeFree, input.MouseLeft, c)
+		s.fillArea(&p.patch, l, c)
+		s.endStroke()
+		p.stroke = strokeDropped // one click fills once
+	case PaintRect, PaintEllipse:
+		kind := strokeRect
+		if p.brush.Tool == PaintEllipse {
+			kind = strokeEllipse
+		}
+		s.startStroke(kind, input.MouseLeft, c)
+		s.moveStroke(l, c)
+	}
+}
+
+// startStroke starts a stroke of a button at cell c, without cells.
+func (s *Session) startStroke(kind strokeKind, b input.MouseButton, c image.Point) {
+	p := &s.paint
+	p.stroke, p.button, p.start = kind, b, c
+	p.waiting = false
+	p.patch.clear()
+}
+
+// moveStroke brings the stroke to cell c.
+func (s *Session) moveStroke(l *worldfile.Layer, c image.Point) {
+	p := &s.paint
+	switch p.stroke {
+	case strokeFree:
+		if c != p.last {
+			// The mouse can pass many cells in one tick.
+			s.paintLine(&p.patch, l, p.anchor, p.last, c)
+			p.last = c
+		}
+	case strokePick:
+		p.last = c
+	case strokeRect, strokeEllipse:
+		// Shift and Alt shape a left drag only: the right button's rectangle
+		// is the one dragged.
+		square, centered := s.shift && p.button == input.MouseLeft, s.alt && p.button == input.MouseLeft
+		if len(p.patch.order) > 0 && c == p.last && square == p.square && centered == p.centered {
+			return
+		}
+		p.last, p.square, p.centered = c, square, centered
+		p.patch.clear()
+		r, clip := p.strokeRect(), s.world.roomCells(l)
+		cells := rectCells(r, clip)
+		if p.stroke == strokeEllipse {
+			cells = ellipseCells(r, clip)
+		}
+		s.stampCells(&p.patch, cells, r.Min)
+	}
+}
+
+// strokeRect is the rectangle of cells a shape or pick stroke covers.
+func (p *paintState) strokeRect() image.Rectangle {
+	if p.stroke == strokePick {
+		return dragRect(p.start, p.last, false, false)
+	}
+	return dragRect(p.start, p.last, p.square, p.centered)
+}
+
+// stampOrigin is the top left cell of a stamp with cell c under the cursor
+// at its middle.
+func (s *Session) stampOrigin(c image.Point) image.Point {
+	st := s.paint.brush.Stamp
+	if s.paint.brush.Tool != PaintTiles {
+		return c
+	}
+	return c.Sub(image.Pt((st.Width-1)/2, (st.Height-1)/2))
+}
+
+// paintLine adds the brush along the line from a to b to patch: the stamps
+// that repeat from anchor in steps of the stamp's size and lie under the
+// line, or empty cells for the eraser. Cells outside the room are left out.
+func (s *Session) paintLine(patch *tilePatch, l *worldfile.Layer, anchor, a, b image.Point) {
+	clip := s.world.roomCells(l)
+	if s.paint.brush.Tool == PaintErase {
+		for c := range lineCells(a, b) {
+			if c.In(clip) {
+				patch.set(c, worldfile.Tile{Empty: true})
+			}
+		}
 		return
 	}
-	t := s.brushTile()
-	if _, seen := p.cells[c]; !seen {
-		p.order = append(p.order, c)
+	st := s.paint.brush.Stamp
+	size := image.Pt(st.Width, st.Height)
+	prev, first := image.Point{}, true
+	for c := range lineCells(a, b) {
+		d := c.Sub(anchor)
+		slot := image.Pt(floorDiv(d.X, size.X), floorDiv(d.Y, size.Y))
+		if !first && slot == prev {
+			continue
+		}
+		prev, first = slot, false
+		at := anchor.Add(image.Pt(slot.X*size.X, slot.Y*size.Y))
+		s.stampCells(patch, rectCells(image.Rectangle{Min: at, Max: at.Add(size)}, clip), at)
 	}
-	p.cells[c] = t
 }
 
-// brushTile is the value a cell painted now gets: the brush's tile with its
-// flips plus the held Shift (horizontal) and Alt (vertical), or an empty
-// cell for the eraser.
-func (s *Session) brushTile() worldfile.Tile {
+// fillArea adds the area around cell c to patch: the connected cells of the
+// room with c's value, covered with the stamp from the area's top left.
+func (s *Session) fillArea(patch *tilePatch, l *worldfile.Layer, c image.Point) {
+	content := s.world.content[l.ID]
+	old := tileAt(content, c)
+	area := connectedCells(c, s.world.roomCells(l), func(c image.Point) bool { return sameTile(l, tileAt(content, c), old) })
+	if len(area) == 0 {
+		return
+	}
+	origin := area[0]
+	for _, c := range area {
+		origin.X, origin.Y = min(origin.X, c.X), min(origin.Y, c.Y)
+	}
+	s.stampCells(patch, slices.Values(area), origin)
+}
+
+// stampCells adds cells to patch with the tiles of the stamp repeated from
+// origin, or empty for the eraser. A cell under an empty cell of the stamp is
+// left out.
+func (s *Session) stampCells(patch *tilePatch, cells iter.Seq[image.Point], origin image.Point) {
 	b := s.paint.brush
-	if b.Tool != PaintTiles {
-		return worldfile.Tile{Empty: true}
+	for c := range cells {
+		t := worldfile.Tile{Empty: true}
+		if b.Tool != PaintErase {
+			if t = b.Stamp.at(c.X-origin.X, c.Y-origin.Y); t.Empty {
+				continue
+			}
+		}
+		patch.set(c, t)
 	}
-	t := worldfile.Tile{Set: b.Set, ID: b.Tile, Flip: b.Flip}
-	if s.shift {
-		t.Flip ^= worldfile.FlipHorizontal
-	}
-	if s.alt {
-		t.Flip ^= worldfile.FlipVertical
-	}
-	return t
 }
 
-// BrushFlip reports that the session changed the paint brush's flips by
-// itself, from a flip key in the viewport ([Session.SetBrush] emits
-// nothing): the shell shows Flip as the brush's flips and sends them with
-// its next brush.
-type BrushFlip struct {
-	Flip worldfile.Flip
+// pickStamp takes the tiles of the layer's cells in r as the stamp, each
+// naming its tileset, so that it means the same on another layer. Only empty
+// cells pick nothing. A tool that uses the stamp stays.
+func (s *Session) pickStamp(l *worldfile.Layer, r image.Rectangle) {
+	r = r.Intersect(s.world.roomCells(l))
+	content := s.world.content[l.ID]
+	st := Stamp{Width: r.Dx(), Height: r.Dy()}
+	found := false
+	for c := range rectCells(r, r) {
+		t := tileAt(content, c)
+		if !t.Empty {
+			t.Set, found = l.TilesetOf(t), true
+		}
+		st.Cells = append(st.Cells, t)
+	}
+	if !found {
+		return
+	}
+	b := s.paint.brush
+	b.Stamp = st
+	s.changeBrush(b)
 }
 
-func (BrushFlip) event() {}
+// tileAt is the value of cell at in the room's content c of a layer, empty
+// outside its rectangle.
+func tileAt(c worldfile.RoomLayer, at image.Point) worldfile.Tile {
+	x, y := at.X-c.CellOrigin.X, at.Y-c.CellOrigin.Y
+	if i := y*c.Width + x; x >= 0 && x < c.Width && y >= 0 && y < c.Height && i < len(c.Tiles) {
+		return c.Tiles[i]
+	}
+	return worldfile.Tile{Empty: true}
+}
 
-// The flip keys of a paint brush in the room view. Ctrl or Meta held leaves
-// them to the host (copy, cut and paste).
+// The keys of the room view's brush. Ctrl or Meta held leaves them to the
+// host (copy, cut and paste). They are key positions, so the flips are not
+// on Y and Z, which trade places on some layouts.
 const (
-	keyFlipH  = input.KeyX // flips the brush's tile horizontally
+	keyFlipH  = input.KeyX // flips the stamp horizontally
 	keyFlipV  = input.KeyV // flips it vertically
 	keyRotate = input.KeyC // turns it 90° clockwise
 )
 
-// handleFlipKeys flips or turns the paint brush's tile for a flip key
-// pressed this tick (keys is this tick's keyboard, prev the last's) and
-// reports the new flips as a [BrushFlip].
-func (s *Session) handleFlipKeys(keys, prev *input.KeySet) {
-	if !s.painting() || s.paint.brush.Tool != PaintTiles || s.ctrl {
+// toolKeys are the keys that pick a paint tool.
+var toolKeys = [...]struct {
+	key  input.Key
+	tool PaintTool
+}{
+	{input.KeyB, PaintTiles},
+	{input.KeyF, PaintFill},
+	{input.KeyR, PaintRect},
+	{input.KeyO, PaintEllipse},
+	{input.KeyE, PaintErase},
+}
+
+// handlePaintKeys applies the paint keys pressed this tick (keys is this
+// tick's keyboard, prev the last's) and reports a new brush as a
+// [BrushChange]. Escape drops the stroke in progress, else the tool.
+func (s *Session) handlePaintKeys(keys, prev *input.KeySet) {
+	p := &s.paint
+	if s.ctrl || s.world == nil || s.world.room == "" {
 		return
 	}
 	pressed := func(k input.Key) bool { return keys.Has(k) && !prev.Has(k) }
-	f := s.paint.brush.Flip
-	if pressed(keyFlipH) {
-		f ^= worldfile.FlipHorizontal
-	}
-	if pressed(keyFlipV) {
-		f ^= worldfile.FlipVertical
-	}
-	if pressed(keyRotate) {
-		f = rotateFlip(f)
-	}
-	if f == s.paint.brush.Flip {
+	if p.stroke != strokeNone {
+		if pressed(input.KeyEscape) && p.stroke != strokeDropped {
+			p.stroke, p.hasLast = strokeDropped, false
+			p.patch.clear()
+		}
 		return
 	}
-	s.paint.brush.Flip = f
-	s.emit(BrushFlip{Flip: f})
-}
-
-// rotateFlip returns the flips that draw a tile drawn with f turned 90°
-// clockwise. A tile's flips are the matrix V·H·D (diagonal first, as the
-// map draws them), a signed permutation; turning it clockwise on screen (y
-// down) is H·D, the map (x, y) → (-y, x). The product is read back as
-// flips: with no swap of the axes it is diag(sx, sy) (no diagonal flip),
-// with one it is diag(sx, sy)·D = [0 sx; sy 0].
-func rotateFlip(f worldfile.Flip) worldfile.Flip {
-	sx, sy := float32(1), float32(1)
-	if f&worldfile.FlipHorizontal != 0 {
-		sx = -1
-	}
-	if f&worldfile.FlipVertical != 0 {
-		sy = -1
-	}
-	// m = diag(sx, sy) · (D when diagonal), rows [a b; c d].
-	a, b, c, d := sx, float32(0), float32(0), sy
-	if f&worldfile.FlipDiagonal != 0 {
-		a, b, c, d = 0, sx, sy, 0
-	}
-	// r = [0 -1; 1 0] · m.
-	a, b, c, d = -c, -d, a, b
-	var out worldfile.Flip
-	if b == 0 {
-		// diag(a, d)
-		if a < 0 {
-			out |= worldfile.FlipHorizontal
+	b := p.brush
+	for _, k := range toolKeys {
+		if pressed(k.key) {
+			b.Tool = k.tool
 		}
-		if d < 0 {
-			out |= worldfile.FlipVertical
+	}
+	if pressed(input.KeyEscape) {
+		b.Tool = PaintOff
+	}
+	if b.Tool != PaintOff && b.Tool != PaintErase && len(b.Stamp.Cells) > 0 {
+		if pressed(keyFlipH) {
+			b.Stamp = b.Stamp.FlipHorizontal()
 		}
-		return out
+		if pressed(keyFlipV) {
+			b.Stamp = b.Stamp.FlipVertical()
+		}
+		if pressed(keyRotate) {
+			b.Stamp = b.Stamp.Rotate()
+		}
 	}
-	// [0 b; c 0] = diag(b, c)·D
-	out |= worldfile.FlipDiagonal
-	if b < 0 {
-		out |= worldfile.FlipHorizontal
-	}
-	if c < 0 {
-		out |= worldfile.FlipVertical
-	}
-	return out
+	s.changeBrush(b)
 }
 
 // cellAt returns the cell of layer l under the world position p: cells are
@@ -311,17 +538,21 @@ func (w *worldView) cellAt(l *worldfile.Layer, p gfx.Vec2) image.Point {
 	return image.Pt(int(math.Floor(float64(local.X/w.tileSize.X))), int(math.Floor(float64(local.Y/w.tileSize.Y))))
 }
 
-// cellInRoom reports whether cell c of layer l belongs to the open room:
-// its center lies inside the room's rectangle. A cell over a neighbor room
+// roomCells is the cells of layer l that belong to the open room: those
+// whose center lies inside the room's rectangle. A cell over a neighbor room
 // (drawn dimmed around it) is not painted.
-func (w *worldView) cellInRoom(l *worldfile.Layer, c image.Point) bool {
+func (w *worldView) roomCells(l *worldfile.Layer) image.Rectangle {
 	i := slices.IndexFunc(w.rooms, func(r Room) bool { return r.ID == w.room })
 	if i < 0 {
-		return false
+		return image.Rectangle{}
 	}
-	r, cr := w.rooms[i].Rect(), w.cellRect(l, c)
-	p := cr.Min.Add(cr.Max).Mul(0.5)
-	return p.X >= r.Min.X && p.X < r.Max.X && p.Y >= r.Min.Y && p.Y < r.Max.Y
+	r, origin := w.rooms[i].Rect(), w.pos.Add(vec(l.Offset))
+	// The first cell whose center is at or past the world position p.
+	cell := func(p gfx.Vec2) image.Point {
+		d := p.Sub(origin)
+		return image.Pt(int(math.Ceil(float64(d.X/w.tileSize.X)-0.5)), int(math.Ceil(float64(d.Y/w.tileSize.Y)-0.5)))
+	}
+	return image.Rectangle{Min: cell(r.Min), Max: cell(r.Max)}
 }
 
 // SetPointerInView tells the session whether the pointer is over the view:
@@ -337,24 +568,30 @@ func (w *worldView) cellRect(l *worldfile.Layer, c image.Point) gfx.Rect {
 	return gfx.Rect{Min: min, Max: min.Add(w.tileSize)}
 }
 
-// endStroke reports the stroke: [Tiles] when every painted cell lies in the
-// layer's rectangle, else [TileLayerResize] with the rectangle grown to
-// hold them (erased cells outside it are dropped, they are empty already).
-// Cells that keep their value are left out; a stroke that changes nothing
-// reports nothing.
+// endStroke ends the stroke. A pick changes the stamp; any other stroke is
+// reported: [Tiles] when every painted cell lies in the layer's rectangle,
+// else [TileLayerResize] with the rectangle grown to hold them (erased cells
+// outside it are dropped, they are empty already). Cells that keep their
+// value are left out; a stroke that changes nothing reports nothing.
 func (s *Session) endStroke() {
 	p := &s.paint
-	p.active = false
+	kind := p.stroke
+	p.stroke = strokeNone
 	v := s.world
 	l, c, ok := v.tileLayer(p.brush.Layer)
-	if !ok {
+	if !ok || kind == strokeDropped {
 		return
 	}
+	if kind == strokePick {
+		s.pickStamp(l, dragRect(p.start, p.last, false, false))
+		return
+	}
+	p.hasLast = kind == strokeFree && p.brush.Tool != PaintFill
 	rect := image.Rect(c.CellOrigin.X, c.CellOrigin.Y, c.CellOrigin.X+c.Width, c.CellOrigin.Y+c.Height)
 	grown := rect
 	var cells []TileCell
-	for _, at := range p.order {
-		t := p.cells[at]
+	for _, at := range p.patch.order {
+		t := p.patch.cells[at]
 		if !at.In(rect) {
 			if !t.Empty {
 				grown = grown.Union(image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))})
@@ -368,12 +605,12 @@ func (s *Session) endStroke() {
 		cells = append(cells, TileCell{Index: i, Tile: t})
 	}
 	if grown != rect {
-		s.emit(v.resized(l, c, rect, grown, p))
+		s.emit(v.resized(l, c, rect, grown, &p.patch))
 		s.waitPreview()
 		return
 	}
 	if len(cells) == 0 {
-		p.cells, p.order = nil, nil
+		p.patch.clear()
 		return
 	}
 	s.emit(Tiles{Room: v.room, Layer: l.ID, Cells: cells})
@@ -382,7 +619,7 @@ func (s *Session) endStroke() {
 
 // resized is the room's cells c of layer l grown from rect to grown with
 // the stroke's cells painted in.
-func (w *worldView) resized(l *worldfile.Layer, c worldfile.RoomLayer, rect, grown image.Rectangle, p *paintState) TileLayerResize {
+func (w *worldView) resized(l *worldfile.Layer, c worldfile.RoomLayer, rect, grown image.Rectangle, p *tilePatch) TileLayerResize {
 	tiles := make([]worldfile.Tile, grown.Dx()*grown.Dy())
 	for i := range tiles {
 		tiles[i] = worldfile.Tile{Empty: true}
@@ -430,7 +667,8 @@ func (s *Session) updatePreview() {
 	}
 	h, ok := s.openRoomMap()
 	if !ok || s.e.Stores().Maps().Generic().Version(mapAsset(h)) != p.waitVersion {
-		p.waiting, p.cells, p.order = false, nil, nil
+		p.waiting = false
+		p.patch.clear()
 	}
 }
 
@@ -443,126 +681,5 @@ func (s *Session) openRoomMap() (tilemap.MapHandle, bool) {
 	return rm.Map().Handle, true
 }
 
-// eraseColor fills erased cells in the preview.
-var eraseColor = color.RGBA{R: 120, G: 20, B: 20, A: 120}
-
-// drawPaint draws the stroke's preview: each painted cell's tile (from the
-// room's map tile table) over the map, and a tint over erased cells.
-func (s *Session) drawPaint(screen ebiten.FinalScreen) {
-	p := &s.paint
-	if len(p.order) == 0 || s.world == nil {
-		return
-	}
-	l, _, ok := s.world.tileLayer(p.brush.Layer)
-	if !ok {
-		return
-	}
-	for _, c := range p.order {
-		t := p.cells[c]
-		r := s.windowRect(s.world.cellRect(l, c))
-		if t.Empty {
-			s.fillRect(screen, r.Min.X, r.Min.Y, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y, eraseColor)
-			continue
-		}
-		if img := s.tileImage(l, t); img != nil {
-			s.drawTile(screen, img, r, t.Flip, 1)
-		}
-	}
-}
-
-// tileImage returns the picture of tile t of layer l, from the open room's
-// map tile table, or nil when the map, the tileset or the tile is not
-// loaded.
-func (s *Session) tileImage(l *worldfile.Layer, t worldfile.Tile) *ebiten.Image {
-	h, ok := s.openRoomMap()
-	if !ok {
-		return nil
-	}
-	m := s.e.Stores().Maps().Get(h)
-	if m == nil {
-		return nil
-	}
-	i, ok := s.world.tilesetIndex(l.TilesetOf(t))
-	if !ok || i >= len(m.Tilesets) || m.Tilesets[i].First == 0 {
-		return nil
-	}
-	tile, ok := m.Tile(m.Tilesets[i].First + uint32(t.ID))
-	if !ok {
-		return nil
-	}
-	sp := s.e.Stores().Sprites().Get(tile.Sprite)
-	if sp == nil {
-		return nil
-	}
-	return sp.Image
-}
-
-// hoverAlpha is the opacity of the brush's tile under the cursor: solid
-// enough to judge it against its neighbors, see-through enough to show what
-// it replaces.
-const hoverAlpha = 0.75
-
-// hoverColor outlines the cell under the cursor of a brush.
-var hoverColor = color.RGBA{R: 255, G: 255, B: 255, A: 200}
-
-// drawBrushHover shows what a click would paint: the brush's tile, with
-// its flips and the held Shift and Alt, over the cell under the cursor (a
-// tint for the eraser), outlined. Nothing shows while Space pans, while the
-// pointer is outside the view, or over a cell outside the open room.
-func (s *Session) drawBrushHover(screen ebiten.FinalScreen) {
-	if !s.painting() || s.space || s.pointerOut.Load() {
-		return
-	}
-	l, _, ok := s.world.tileLayer(s.paint.brush.Layer)
-	if !ok {
-		return
-	}
-	world := s.e.Camera().ScreenToWorld(s.mouse.pos, s.screenSize())
-	c := s.world.cellAt(l, world)
-	if !s.world.cellInRoom(l, c) {
-		return
-	}
-	r := s.windowRect(s.world.cellRect(l, c))
-	t := s.brushTile()
-	if t.Empty {
-		s.fillRect(screen, r.Min.X, r.Min.Y, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y, eraseColor)
-	} else if img := s.tileImage(l, t); img != nil {
-		s.drawTile(screen, img, r, t.Flip, hoverAlpha)
-	}
-	s.strokeRect(screen, r, hoverColor)
-}
-
-// drawTile draws img into the window rectangle r with the cell's flips
-// (diagonal first, then horizontal and vertical, as the map draws them),
-// at opacity alpha.
-func (s *Session) drawTile(screen ebiten.FinalScreen, img *ebiten.Image, r gfx.Rect, f worldfile.Flip, alpha float32) {
-	b := img.Bounds()
-	w, h := float64(b.Dx()), float64(b.Dy())
-	var op ebiten.DrawImageOptions
-	// Flip around the image's center in its own pixels.
-	op.GeoM.Translate(-w/2, -h/2)
-	if f&worldfile.FlipDiagonal != 0 {
-		op.GeoM.SetElement(0, 0, 0)
-		op.GeoM.SetElement(0, 1, 1)
-		op.GeoM.SetElement(1, 0, 1)
-		op.GeoM.SetElement(1, 1, 0)
-		op.GeoM.SetElement(0, 2, -h/2)
-		op.GeoM.SetElement(1, 2, -w/2)
-		w, h = h, w
-	}
-	sx, sy := 1.0, 1.0
-	if f&worldfile.FlipHorizontal != 0 {
-		sx = -1
-	}
-	if f&worldfile.FlipVertical != 0 {
-		sy = -1
-	}
-	op.GeoM.Scale(sx, sy)
-	op.GeoM.Scale(float64(r.Max.X-r.Min.X)/w, float64(r.Max.Y-r.Min.Y)/h)
-	op.GeoM.Translate(float64(r.Min.X+r.Max.X)/2, float64(r.Min.Y+r.Max.Y)/2)
-	op.ColorScale.ScaleAlpha(alpha)
-	screen.DrawImage(img, &op)
-}
-
 // paintedCells returns the stroke's cells in paint order, for tests.
-func (s *Session) paintedCells() []image.Point { return slices.Clone(s.paint.order) }
+func (s *Session) paintedCells() []image.Point { return slices.Clone(s.paint.patch.order) }

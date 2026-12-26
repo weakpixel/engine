@@ -517,7 +517,7 @@ func TestWorldGrids(t *testing.T) {
 
 func TestObjectBandStopsTilePainting(t *testing.T) {
 	f := worldFixture(t, "w.world.json#start", worldText(startAt, "[0]"))
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 2}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: 2})}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.s.SetBand("actors"); err != nil {
@@ -531,14 +531,14 @@ func TestObjectBandStopsTilePainting(t *testing.T) {
 	if got := eventsOf[Tiles](f); len(got) != 0 {
 		t.Errorf("painting while an objects layer is selected: %+v", got)
 	}
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err == nil ||
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: 3})}); err == nil ||
 		!strings.Contains(err.Error(), `objects layer "actors" is selected`) {
 		t.Errorf("SetBrush on selected objects layer = %v", err)
 	}
 	if err := f.s.SetBand(""); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 3}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: 3})}); err != nil {
 		t.Errorf("SetBrush after clearing objects layer = %v", err)
 	}
 }

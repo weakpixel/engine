@@ -2,6 +2,7 @@ package worldedit
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -198,4 +199,43 @@ func TestSetObjectField(t *testing.T) {
 	wantErr(t, err, "component first")
 	_, err = SetObjectField(doc, "b", "nope", []string{"A"}, "x")
 	wantErr(t, err, "no object")
+}
+
+// SetTiles keeps the text around the painted cells, also with many cells in
+// any order.
+func TestSetTilesKeepsLayout(t *testing.T) {
+	const tiles = "[\n  0, {\"id\": 1, \"flip\": [\"horizontal\"]},\n  null , 3\n]"
+	doc := bigWorld(2, 2, tiles)
+	got, err := SetTiles(doc, "r", "g", []TileCell{
+		{Index: 3, Tile: worldfile.Tile{Empty: true}}, {Index: 1, Tile: worldfile.Tile{ID: 7}}, {Index: 1, Tile: worldfile.Tile{ID: 8}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := bigWorld(2, 2, "[\n  0, 8,\n  null , null\n]"); string(got) != string(want) {
+		t.Errorf("got %s\nwant %s", got, want)
+	}
+}
+
+// bigWorld is a world of the one room r of w by h cells on the layer g with
+// this tiles array.
+func bigWorld(w, h int, tiles string) []byte {
+	return fmt.Appendf(nil, `{"format":"weakpixel.world","version":0,"defaultRoom":"r","tileSize":{"x":8,"y":8},
+"tilesets":[{"id":"t","source":"t.tsj"}],"layers":[{"id":"g","kind":"tiles","tilesets":["t"]}],
+"rooms":[{"id":"r","position":{"x":0,"y":0},"size":{"x":%d,"y":%d},"layers":{"g":{"width":%d,"height":%d,"tiles":%s}},"objects":[]}]}`, 8*w, 8*h, w, h, tiles)
+}
+
+// BenchmarkSetTilesFill writes a fill of a whole room of 128 by 128 cells.
+func BenchmarkSetTilesFill(b *testing.B) {
+	const side = 128
+	doc := bigWorld(side, side, "["+strings.TrimSuffix(strings.Repeat("null,", side*side), ",")+"]")
+	cells := make([]TileCell, side*side)
+	for i := range cells {
+		cells[i] = TileCell{Index: i, Tile: worldfile.Tile{ID: 3}}
+	}
+	for b.Loop() {
+		if _, err := SetTiles(doc, "r", "g", cells); err != nil {
+			b.Fatal(err)
+		}
+	}
 }

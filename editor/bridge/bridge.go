@@ -307,21 +307,6 @@ func (b *Bridge) settings(m inbound) {
 	}
 }
 
-// flipNames are the names of the flips in f, as "settings.brush" takes
-// them, in the order horizontal, vertical, diagonal.
-func flipNames(f worldfile.Flip) []string {
-	out := []string{}
-	for _, n := range []struct {
-		flip worldfile.Flip
-		name string
-	}{{worldfile.FlipHorizontal, "horizontal"}, {worldfile.FlipVertical, "vertical"}, {worldfile.FlipDiagonal, "diagonal"}} {
-		if f&n.flip != 0 {
-			out = append(out, n.name)
-		}
-	}
-	return out
-}
-
 // setBrush sets the tile brush; a bad tool, flip, layer or tile answers an
 // error and keeps the brush.
 func (b *Bridge) setBrush(p brushSetting) {
@@ -330,23 +315,35 @@ func (b *Bridge) setBrush(p brushSetting) {
 		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
 		return
 	}
-	var flip worldfile.Flip
+	stamp, err := p.stamp()
+	if err != nil {
+		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
+		return
+	}
+	if err := b.SetBrush(editor.Brush{Tool: tool, Layer: p.Layer, Stamp: stamp}); err != nil {
+		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
+	}
+}
+
+// stamp returns the message's stamp, or the one of its single tile.
+func (p brushSetting) stamp() (editor.Stamp, error) {
+	if p.Stamp != nil {
+		return editor.Stamp{Width: p.Stamp.Width, Height: p.Stamp.Height, Cells: p.Stamp.Tiles}, nil
+	}
+	t := worldfile.Tile{Set: p.Set, ID: p.Tile}
 	for _, name := range p.Flip {
 		switch name {
 		case "horizontal":
-			flip |= worldfile.FlipHorizontal
+			t.Flip |= worldfile.FlipHorizontal
 		case "vertical":
-			flip |= worldfile.FlipVertical
+			t.Flip |= worldfile.FlipVertical
 		case "diagonal":
-			flip |= worldfile.FlipDiagonal
+			t.Flip |= worldfile.FlipDiagonal
 		default:
-			b.sendError(fmt.Errorf("bridge: settings: brush: unknown flip %q (want horizontal, vertical or diagonal)", name))
-			return
+			return editor.Stamp{}, fmt.Errorf("unknown flip %q (want horizontal, vertical or diagonal)", name)
 		}
 	}
-	if err := b.SetBrush(editor.Brush{Tool: tool, Layer: p.Layer, Set: p.Set, Tile: p.Tile, Flip: flip}); err != nil {
-		b.sendError(fmt.Errorf("bridge: settings: brush: %w", err))
-	}
+	return editor.TileStamp(t), nil
 }
 
 // setRoomTool sets the room tool of a world's overview; a bad name, or a
@@ -648,8 +645,10 @@ func (b *Bridge) event(ev editor.Event) {
 		b.send(msg)
 	case editor.RoomToolChange:
 		b.send(roomToolMsg{Type: "roomTool", Tool: ev.Tool.String()})
-	case editor.BrushFlip:
-		b.send(brushFlipMsg{Type: "brushFlip", Flip: flipNames(ev.Flip)})
+	case editor.BrushChange:
+		st := ev.Brush.Stamp
+		b.send(brushMsg{Type: "brush", Tool: ev.Brush.Tool.String(), Layer: ev.Brush.Layer,
+			Stamp: stampJSON{Width: st.Width, Height: st.Height, Tiles: append([]worldfile.Tile{}, st.Cells...)}})
 	case editor.Tiles:
 		cells := make([][2]any, len(ev.Cells))
 		for i, c := range ev.Cells {

@@ -11,6 +11,9 @@ import (
 	"testing/fstest"
 
 	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // TestPaintPreviewPixels: the stroke's tile shows in the viewport before
@@ -32,7 +35,7 @@ func TestPaintPreviewPixels(t *testing.T) {
 	f.settleRooms()
 	f.update()
 	f.unzoom()
-	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Tile: 0}); err != nil {
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: TileStamp(worldfile.Tile{ID: 0})}); err != nil {
 		t.Fatal(err)
 	}
 	f.stroke(past) // two cells right of the layer: no map tile there yet
@@ -47,5 +50,20 @@ func TestPaintPreviewPixels(t *testing.T) {
 	outside := screen.At(int(r.Max.X)+4, int(r.Max.Y)+4)
 	if _, _, _, a := outside.RGBA(); a != 0 {
 		t.Errorf("pixel next to the cell %v, want nothing drawn", outside)
+	}
+
+	// The stamp under the cursor shows before the click, see-through.
+	if err := f.s.SetBrush(Brush{Tool: PaintTiles, Layer: "ground", Stamp: ids(2, 0, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	f.s.mouse.pos = f.e.Camera().WorldToScreen(gfx.Vec2{X: -44, Y: 52}, image.Pt(screenW, screenH)) // cell 2, 2
+	hover := ebiten.NewImage(screenW, screenH)
+	f.s.drawBrushHover(hover)
+	for x := 1; x <= 4; x++ {
+		r := f.s.windowRect(f.s.world.cellRect(f.s.world.mustTileLayer(t, "ground"), image.Pt(x, 2)))
+		_, _, _, a := hover.At(int(r.Min.X+r.Max.X)/2, int(r.Min.Y+r.Max.Y)/2).RGBA()
+		if want := x == 2 || x == 3; (a > 0) != want {
+			t.Errorf("cell %d of the hover preview: alpha %d, want drawn %v", x, a, want)
+		}
 	}
 }

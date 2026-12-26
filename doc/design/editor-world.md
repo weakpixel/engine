@@ -117,6 +117,10 @@ The room's `size` and `name` are not part of what the spawned map depends on, so
 
 Tiles are painted in the viewport, not in the host, because the viewport knows the cells under the cursor and the map draws them.
 A stroke is previewed locally and becomes one `tiles` edit when it ends, or one `tileLayerResize` when it reached past the layer, so a stroke is one undo step in the host.
+Every tool (a stamp, a fill, a shape, a line) only decides which cells the stroke has, so hosts know two messages and not one per tool.
+The tool's keys are read in the viewport too, because it has the keyboard while the user paints; the `brush` message keeps the host's toolbar in step.
+The flips are on X, V and C and not on Tiled's X, Y and Z: the editor reads key positions, and Y and Z trade places on some layouts.
+The cells of a line, a shape and a connected area are plain functions (`editor/tile-shapes.go`), so they are tested without a game.
 The preview stays until the map reloads from the host's new text, so the picture never flickers back to the old tiles.
 
 ## The camera frame

@@ -5,7 +5,7 @@
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
 // choose, camera, rooms, layers, roomMove, roomOpen, roomSelection, roomCreate,
-// roomResize, roomTool, transitions, collisionLayers, brushFlip, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
+// roomResize, roomTool, transitions, collisionLayers, brush, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // worldLayerHidden, previewTransition, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -61,7 +61,7 @@ const (
 	// CapWorldRooms: the build opens native worlds (*.world.json, the
 	// overview, and a room with "#<room>"), sends "rooms", "layers",
 	// "roomMove", "roomOpen", "roomCreate", "roomResize", "roomTool",
-	// "brushFlip", "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
+	// "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
 	// "room" on "edit", "create" and "field" in a world.
 	CapWorldRooms = "world.rooms"
 	// CapWorldLayerHidden: the host may send "worldLayerHidden", and
@@ -100,6 +100,9 @@ const (
 	// CapWorldOneWayTiles: the build reads "oneWay" of a world's tile
 	// layers, so a host may write it. An older build refuses such a world.
 	CapWorldOneWayTiles = "world.one-way-tiles"
+	// CapWorldTileTools: "settings.brush" takes "stamp" and the tools "fill",
+	// "rect" and "ellipse", and the build sends "brush".
+	CapWorldTileTools = "world.tile-tools"
 	// CapObjectParallaxPanel: the build has the component ParallaxPanel, so a
 	// host may offer it.
 	CapObjectParallaxPanel = "object.parallax-panel"
@@ -107,7 +110,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTransitions}
+var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTileTools, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -250,16 +253,25 @@ type rateSetting struct {
 	Hidden *int `json:"hidden"`
 }
 
-// brushSetting is the "brush" part of a settings message: Tool "off",
-// "paint" or "erase", the world's tile layer, the tileset of the layer
-// ("" for its first), the tile id in it and the flips by name
-// ("horizontal", "vertical", "diagonal").
+// brushSetting is the "brush" part of a settings message: Tool (a name of
+// editor.PaintTool), the world's tile layer and the stamp to paint. Without
+// Stamp, the stamp is the single tile Tile of the layer's tileset Set ("" for
+// its first) with the flips by name ("horizontal", "vertical", "diagonal").
 type brushSetting struct {
-	Tool  string   `json:"tool"`
-	Layer string   `json:"layer"`
-	Set   string   `json:"set"`
-	Tile  int      `json:"tile"`
-	Flip  []string `json:"flip"`
+	Tool  string     `json:"tool"`
+	Layer string     `json:"layer"`
+	Stamp *stampJSON `json:"stamp"`
+	Set   string     `json:"set"`
+	Tile  int        `json:"tile"`
+	Flip  []string   `json:"flip"`
+}
+
+// stampJSON is an editor.Stamp: Width times Height cells, row by row, each
+// in the world document's form (null leaves the room's cell as it is).
+type stampJSON struct {
+	Width  int              `json:"width"`
+	Height int              `json:"height"`
+	Tiles  []worldfile.Tile `json:"tiles"`
 }
 
 // stageSetting is the "stage" part of a settings message: the prefab
@@ -495,12 +507,14 @@ type roomToolMsg struct {
 	Tool string `json:"tool"`
 }
 
-// brushFlipMsg is editor.BrushFlip: a flip key in the viewport changed the
-// tile brush's flips; the host shows them and sends them with its next
-// "settings.brush". Flip is in the order horizontal, vertical, diagonal.
-type brushFlipMsg struct {
-	Type string   `json:"type"` // "brushFlip"
-	Flip []string `json:"flip"`
+// brushMsg is editor.BrushChange: a key or the right button in the viewport
+// changed the tile brush; the host shows it and sends its next
+// "settings.brush" from it.
+type brushMsg struct {
+	Type  string    `json:"type"` // "brush"
+	Tool  string    `json:"tool"`
+	Layer string    `json:"layer"`
+	Stamp stampJSON `json:"stamp"`
 }
 
 // roomCreateMsg is editor.RoomCreate: the host appends a room with this id,
