@@ -114,7 +114,7 @@ func componentPath(i int, comp string, field []any) []any {
 
 // setAt writes value at comp.field of object i. On a plain object the
 // component must exist; on a prefab instance the write is an override at
-// that path, and, as the extension does, a field inside an array writes the
+// that path, and a field inside an array writes the
 // whole (merged) array, since an override replaces arrays.
 func (t *tools) setAt(text []byte, info docInfo, i int, obj docObject, comp string, field []any, value json.RawMessage) ([]byte, error) {
 	cur, ok, err := t.current(info, obj, comp)
@@ -356,7 +356,7 @@ func (t *tools) revertOverride(_ context.Context, a revertOverrideArgs) (any, er
 			return nil, fmt.Errorf("object %s does not override %s%s (overrides: %v)", obj.label(i), a.Component, dotted(field), overriddenPaths(obj.Components))
 		}
 		// Remove the override and every object above it that only held it,
-		// up to the component itself (as the extension does).
+		// up to the component itself.
 		cut := field
 		for len(cut) > 0 {
 			parent, _ := getIn(own, cut[:len(cut)-1])

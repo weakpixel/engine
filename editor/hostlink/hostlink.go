@@ -2,7 +2,7 @@ package hostlink
 
 // Version is the protocol version, sent in "ready" by the level editor's
 // bridge and by the tool shell. A host refuses a game with a version it does
-// not know. The extension's PROTOCOL_VERSION must equal it. Version 2: a
+// not know. Version 2: a
 // world's layers have kinds and rooms fill them (brush layers, tiles and
 // room resizes name world layers). Version 3: a level is a room of a world:
 // the stage "level", "mapLayers" and "mapLayerHidden" are gone.

@@ -9,7 +9,7 @@ import (
 
 // ConnectPage connects to the page's host script and returns the [Transport]
 // to it, or false when the page has none. It sets globalThis.weakpixelHost.toGame,
-// which the script calls with each message from the extension; receive is
+// which the script calls with each message from the editor host; receive is
 // called with the message text on a JavaScript event, not on the game
 // goroutine, so it must only queue the message.
 func ConnectPage(receive func(msg []byte)) (Transport, bool) {

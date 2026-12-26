@@ -15,7 +15,7 @@ import (
 
 // This file is the host side of the editor protocol (doc/design/editor.md,
 // "Protocol"): it keeps what the game last said and sends the messages the
-// MCP tools need. The messages are the extension's; only the transport is
+// MCP tools need. The messages are those of every editor host; only the transport is
 // different (JSON lines over loopback TCP, plan D4). The package cannot
 // import editor/bridge (it links Ebiten), so the message shapes are
 // repeated here; the tests run a real bridge against this client.

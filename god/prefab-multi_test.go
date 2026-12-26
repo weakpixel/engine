@@ -32,7 +32,7 @@ func registerMultiSchema() {
 	RegisterComponent(ComponentSchema{Group: "x", Name: "Links", RuntimeID: ecs.RegisterComp[testLinks](), Schema: linksSchema(), Decode: DecodeFunc[testLinks]()})
 }
 
-// expandFixture is testdata/prefab-expand.json, shared with the extension.
+// expandFixture is testdata/prefab-expand.json.
 type expandFixture struct {
 	Prefabs []struct {
 		Key string

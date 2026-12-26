@@ -36,7 +36,7 @@ go build -o build/mygame .
 
 For another platform set `GOOS` and `GOARCH`, for example `GOOS=windows GOARCH=amd64 go build -o build/mygame.exe .`
 On Windows add `-ldflags "-H=windowsgui"` to hide the console window.
-Building for macOS or Linux from another system may need a C compiler for that platform; see [Ebiten's instructions](https://ebitengine.org/en/documents/install.html).
+No C compiler is needed for any of them, unless your game imports a package that uses cgo.
 
 There is no command that makes an installer, an app bundle or an icon.
 

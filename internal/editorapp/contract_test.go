@@ -125,7 +125,7 @@ func boxPNG(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-// host is the extension's side of the tool protocol: it records what the
+// host is the editor host's side of the tool protocol: it records what the
 // tool sends.
 type host struct {
 	t    *testing.T

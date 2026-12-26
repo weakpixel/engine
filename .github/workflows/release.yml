@@ -55,20 +55,7 @@ jobs:
 
   build:
     needs: draft-release
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # wpix for every platform, the browser runtime, the editor files, and the runtimes and native editors that cross-compile.
-          - name: amd64 and cross builds
-            os: ubuntu-24.04
-            parts: "wpix web editor runtime_linux_amd64 runtime_darwin_amd64 runtime_darwin_arm64 runtime_windows_amd64 runtime_windows_arm64 editor_linux_amd64 editor_darwin_amd64 editor_darwin_arm64 editor_windows_amd64 editor_windows_arm64"
-          # The linux runtime and editor need cgo for Ebiten: build them on their own architecture.
-          - name: linux arm64
-            os: ubuntu-24.04-arm
-            parts: "runtime_linux_arm64 editor_linux_arm64"
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,12 +63,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Ebiten system libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev
       - name: Build
-        run: tools/release/build.sh "$TAG" build/release ${{ matrix.parts }}
+        run: tools/release/build.sh "$TAG" build/release wpix runtime native_editor web editor
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}

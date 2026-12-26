@@ -122,7 +122,7 @@ Components, features and presets merge by key; identical definitions (docs ignor
   A file may leave out any field: `DecodeComponent` fills it from the schema (`TypeSchema.Fill`: the `+game:default`, else zero), and writing leaves out what equals it (`TypeSchema.Prune`).
   The generator therefore emits no `required` list, so adding a field to a component never breaks existing worlds and prefabs, and files stay short enough to read and write by hand.
   The trade, the same as in scene formats that store only non-default values, is that changing a default changes every file that leaves the field out; the regenerated GOD file shows it in review.
-  Fill works on JSON, not on Go values, so the extension, the studio and the MCP server apply the same rule to text, pinned by the shared fixture `god/testdata/defaults.json`.
+  Fill works on JSON, not on Go values, so Weakpixel Studio and the MCP server apply the same rule to text, pinned by the shared fixture `god/testdata/defaults.json`.
   Arrays and maps are values: a present one is used whole, never merged with its default.
   Unknown properties, wrong types and runtime properties stay errors, because `Validate` runs before `Fill`, so typos are still caught.
   `EncodeComponent` stays complete, since the editor bridge sends its output to the hosts as the value to show; only what is written to a file is pruned.

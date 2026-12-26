@@ -31,12 +31,11 @@ What a release is for (script games without Go, the browser editor files) is in 
   Re-running the failed jobs, or running `release.yml` by hand with the tag, finishes it.
 - **The assets are plain files.**
   `wpix_<os>_<arch>[.exe]`, `wpix-runtime_<os>_<arch>[.exe]` and the native editor `wpix-editor_<os>_<arch>[.exe]` for linux, darwin and windows on amd64 and arm64, `wpix-runtime_web.zip` (`wpix-runtime.wasm`, `wasm_exec.js`, `index.html`), the editor files `wpix-editor_level.zip` and `wpix-editor_tools.zip` ([script-games.md](script-games.md)), and `checksums.txt` in the format of `sha256sum`.
-  `wpix` is pure Go and cross-compiles.
-  The linux runtime and native editor need cgo for Ebiten, so they are built on a native amd64 and a native arm64 runner; darwin and windows cross-compile without cgo.
+  Every program is built without cgo, so one runner cross-compiles them all: on Linux, Ebiten loads the system's libraries (OpenGL, X11, ALSA) when the program runs.
   The native editor is not the `wpix-editor_level.zip` and `wpix-editor_tools.zip` of the studio, which are WebAssembly; the two share a prefix and nothing else.
   Nothing downloads the native editor yet: the MCP server builds it from the project's module so that it matches the pinned engine version, and the files are for people who want it without a Go toolchain.
 - **`tools/release/build.sh <version> <outdir> [part...]` builds the assets.**
-  The workflow calls it per runner with the parts of that runner, and the last job writes `checksums.txt` from the uploaded assets.
+  The workflow calls it for every part but the checksums, and the last job writes `checksums.txt` from the uploaded assets.
   The same script builds a release on a developer machine, which is how a release is checked locally.
   It compiles the version into the programs (`release.Version`), so `wpix new` pins the release it came from.
   The web shell is `web/index.html` with its `wasm` meta tag pointed at `wpix-runtime.wasm`.
@@ -47,7 +46,7 @@ What a release is for (script games without Go, the browser editor files) is in 
 ## Releasing
 
 1. Merge changes on `main` with conventional PR titles; release-please updates the release PR.
-2. Optionally build this machine's assets with `tools/release/build.sh v0.N.M build/release` and check them.
+2. Optionally build the assets with `tools/release/build.sh v0.N.M build/release` and check them.
 3. Read the release PR's changelog, then merge it: this approves the tag.
 4. Watch the `release` run: it builds, verifies and publishes; re-run failed jobs if a runner fails.
 5. Move the hosts and games that pin the engine to the new tag.

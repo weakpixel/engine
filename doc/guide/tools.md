@@ -219,7 +219,7 @@ What it creates:
 | Path | What |
 | --- | --- |
 | `go.mod` | The module, requiring the engine, with `tool github.com/weakpixel/engine/tools/wpix` |
-| `.weakpixel.json` | [Project settings](project-file.md): `god.specs` `build/god` (the default), `god.out` `build/god/project.god.json`, `godDoc.out` `build/god-doc`, `assets.root` `assets`, `editor.snap` `pixel`, `editor.grid` 8 |
+| `.weakpixel.json` | [Project settings](project-file.md): `god.specs` `build/god` (the default), `god.out` `build/god/project.god.json`, `godDoc.out` `build/god-doc`, `assets.root` `assets`, `editor.snap` `pixel` |
 | `main.go` | Opens the window and runs the game (not in the editor build). `-assets <dir>` reads loose files with hot reload, `-pack <dir>` writes the [packed build](engine/asset-library.md#packs) |
 | `assets.go`, `assets_web.go` | The asset library: embedded, or packs over HTTP in the browser build with the `webassets` tag |
 | `editor.go` | The [editor build](engine/editor.md#making-a-game-editable) (`-tags editor`) on `editor/host` |

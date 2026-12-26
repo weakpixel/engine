@@ -7,7 +7,7 @@ The tools themselves are in [editor-tools.md](editor-tools.md) and [previewers.m
 
 `wpix-editor` (`tools/wpix-editor`) is a second binary that opens one file in the tool of its kind on a shared shell, `editor/toolshell`: `wpix-editor <file>`, with no tool names and no modes.
 Its js/wasm body is `editor/app`, which a game may call from its own main to add to the prefab stage ([editor.md](editor.md)).
-It is built from the user's module, like the level editor's game, and runs natively in a window or, built for js/wasm, in the extension's webview.
+It is built from the user's module, like the level editor's game, and runs natively in a window or, built for js/wasm, in an editor host's web view.
 
 - **One kind table.**
   `editor/filekind` (standard library only) lists every file kind once: its suffixes (the engine's own formats `.anim.json`, `.fx.json` and the Aseprite exports in lower case only, the rest in any case), whether it is edited and whether it has sound.
@@ -16,7 +16,7 @@ It is built from the user's module, like the level editor's game, and runs nativ
   A kind with `Stage` (the prefab) opens in the level editor's stage over the editor protocol, not in a tool: `editorapp.Kinds` and the tool contract tests skip it, `KindOf` refuses it, and `editorapp.Table` prints it with a `stage` marker.
   An edited kind (anim, fx) has its own editor; every other kind opens in the preview router of `viewer`.
   The suffix list lives in its own package because `viewer` routes by it and `editorapp` imports `viewer`.
-  `editorapp.Table` prints the table in the form the extension's file lists are compared with.
+  `editorapp.Table` prints the table in the form an editor host's file lists are compared with.
 - **The tool contract is tested, not only documented.**
   The shell finds a tool's optional interfaces (`Syncer`, `Initializer`, `Closer`, `Checker`, `DocumentTool`) with type assertions (`Checker.Check(fsys, key)` gets the asset root, so a tool that looks at content, the viewer, can read the file before a window opens), so a method with a wrong signature would silently drop the behavior; every tool asserts the interfaces it implements at compile time (`var _ toolshell.Syncer = (*Tool)(nil)`), and the viewer does the same for its previewers.
   `TestToolContract` (`internal/editorapp`) opens a sample file of every kind of `editorapp.Kinds` in its tool the way the page build does (host transport, host document for an edited kind), sends every editable control back with its own value and invokes every visible, enabled action; any `error` or failed `result` fails, so a control without its case in `Set` or `Invoke`, or one they always refuse, fails in tests instead of on the first click.
@@ -70,7 +70,7 @@ It is built from the user's module, like the level editor's game, and runs nativ
   `editor/viewkit` holds what the tools that show a texture share: `Texture` (one sprite entity with its top-left corner at world (0, 0), pinned at the center of its visible part, since a pivot exactly at the corner would mean the default one), `Frames` (frame outlines, label modes, hover, click selection and the Frames group with the frame collection, item ID the frame's position) and `Labels` (overlay text).
   The texture, atlas and shader previewers use `Texture`; the atlas previewer uses `Frames` (ids `atlas.labels`, `atlas.frame`); every previewer that writes overlay text uses `Labels`.
 - **debugui stays out of the wasm build.** debugui is imported only by `toolshell/debugpanel` and `tools/wpix-editor/internal/native`, and Cobra, which the command line uses, only by `tools/wpix-editor/cmd`.
-  A game module that builds `wpix-editor` for js/wasm (the extension does) then needs no new `go.sum` entries (neither for debugui nor for Cobra), because Go only asks for modules of packages it loads.
+  A game module that builds `wpix-editor` for js/wasm (an editor host does) then needs no new `go.sum` entries (neither for debugui nor for Cobra), because Go only asks for modules of packages it loads.
   The native build needs debugui in the game module's `go.sum`: the module runs it as a Go tool (`tool` directive, `go get -tool`), which adds debugui to `go.mod` and `go.sum`.
   `internal/deps` enforces both.
 

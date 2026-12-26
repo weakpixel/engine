@@ -8,7 +8,7 @@
 //
 // There are two stages. The world stage runs the game's systems (Game.Setup)
 // around the edited document. The prefab stage runs none of them: it shows the
-// prefab alone on a grid ([editor.Stage]). The extension names the stage and
+// prefab alone on a grid ([editor.Stage]). The editor host names the stage and
 // the first file on the host page; the page is reloaded when the stage
 // changes, because Ebiten runs one game per process.
 //

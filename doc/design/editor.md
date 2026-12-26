@@ -50,7 +50,7 @@ The prefab stage starts none of the game's systems and no rooms, resets the came
 It plays as a room does (prefab Play under [modes](#modes)).
 
 **The page names the stage.**
-The extension sets `weakpixelHost.stage` ([`world`](editor-world.md) or `prefab`, by file suffix) and `weakpixelHost.path` (the first file's asset key) beside `assetBase`.
+The host sets `weakpixelHost.stage` ([`world`](editor-world.md) or `prefab`, by file suffix) and `weakpixelHost.path` (the first file's asset key) beside `assetBase`.
 Ebiten runs one game per process, so a change of stage reloads the page; switching between two files of the same stage uses `open`.
 These page fields are not protocol messages.
 
@@ -64,7 +64,7 @@ Worlds keep the game's `-tags editor` build, which runs its systems.
 **A game may supply its own build of the prefab stage.**
 The wasm's main is `editor/app`; a game that needs its code there builds a main that links it and passes an `Extension` ([guide](../guide/engine/editor.md#a-games-own-wpix-editor)), named in `.weakpixel.json` as `editor.tools`.
 `Extension.Prefab` is `host.Game.Prefab`, so a game's editor build and its `wpix-editor` share one function.
-It is opt-in; the tools ignore the extension and the protocol is unchanged.
+It is opt-in; the tools ignore the `Extension` and the protocol is unchanged.
 
 **Components the build does not know are built from their schemas.**
 The wasm links every engine package with Game Object components (blank imports in `editor/app`, checked by `internal/deps`), so engine components are always known.
@@ -120,7 +120,7 @@ When objects were created or deleted, components with entity references are deco
 `god.Prefab.ExpandInstance` turns an instance entry into plain objects: its overrides (`components`, and `children` for the other objects of a [multi-object prefab](../guide/god/game-object-definition.md#multi-object-prefabs)) merged over the prefab's objects, the parts with ids `<id>/<part>`.
 Everything after compares merged components, so a saved prefab is just another document version: the session keeps a stamp (`Version`, state) of every prefab it used and re-applies the current document when one changes.
 Prefabs load asynchronously and `Apply` must stay synchronous for a shell that answers every document, so a document with a loading prefab is kept as pending and finished in an edit tick; the bridge answers its `document` then.
-Drags of instances are reduced to overrides in Go (`god.Prefab.PartOverrides`, against the prefab's object expanded for that instance), where the schema is known, so the extension never diffs; it only merges, to show values.
+Drags of instances are reduced to overrides in Go (`god.Prefab.PartOverrides`, against the prefab's object expanded for that instance), where the schema is known, so the host never diffs; it only merges, to show values.
 Without `WatchInterval` the asset server keeps no Decode results, so a dependent of a changed asset (a variant of a saved base) is read from its file again instead of re-finished.
 
 ## Modes
