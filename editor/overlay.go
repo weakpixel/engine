@@ -49,8 +49,8 @@ func hasArt(w *ecs.World, e ecs.Entity) bool {
 	return ecs.HasComp[gfx.DebugShape](w, e)
 }
 
-// drawMarkers draws an icon at every object that has a Transform and no
-// art (a sound emitter, a spawn point, a sensor), so it can be seen and
+// drawMarkers draws an icon at every object the view shows
+// ([Session.shown]) that has a Transform and no art (a sound emitter, a spawn point, a sensor), so it can be seen and
 // picked: the icon says what the object is (see markerIcons). An object
 // whose art is smaller on screen than minPickPx gets a white box of that
 // size around it instead, which is also the area that picks it (see
@@ -61,7 +61,7 @@ func (s *Session) drawMarkers(screen ebiten.FinalScreen) {
 	scale := float32(deviceScale())
 	for _, id := range s.order {
 		en := s.objs[id].entity
-		if !w.IsAlive(en) {
+		if !w.IsAlive(en) || !s.shown(s.objs[id]) {
 			continue
 		}
 		t := ecs.GetCompOrNil[gfx.Transform](w, en)
