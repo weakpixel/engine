@@ -649,6 +649,510 @@
       }
     },
     {
+      "name": "ParallaxPanel",
+      "doc": "ParallaxPanel shows up to four images behind each other in a frame, each\nwith its own parallax and scrolling: the view through a window, a sky with\nclouds and hills. The images are cropped at the frame, and a panel placed in\na room of a world also at the room's border.\n\nImages are drawn at their own pixel size, from Image1 (the back) to Image4\n(the front); empty ones are skipped. Transform.Scale scales the panel with\nits images; a negative scale and Transform.Rot are ignored. With a\nScreenSpace the panel is fixed to the screen and its images scroll, but have\nno parallax.",
+      "goType": "github.com/weakpixel/engine/gfx.ParallaxPanel",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Hidden": {
+            "type": "boolean",
+            "description": "Hidden skips the panel. It is a field and not a tag so that toggling it\ndoes not move the entity between archetypes."
+          },
+          "Image1": {
+            "type": "string",
+            "format": "asset",
+            "description": "Image1 is the image at the back.",
+            "x-asset": "sprite"
+          },
+          "Image2": {
+            "type": "string",
+            "format": "asset",
+            "description": "Image2 is in front of Image1.",
+            "x-asset": "sprite"
+          },
+          "Image3": {
+            "type": "string",
+            "format": "asset",
+            "description": "Image3 is in front of Image2.",
+            "x-asset": "sprite"
+          },
+          "Image4": {
+            "type": "string",
+            "format": "asset",
+            "description": "Image4 is the image at the front.",
+            "x-asset": "sprite"
+          },
+          "Layer": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Layer is the draw order, as for Sprite.",
+            "minimum": -32768,
+            "maximum": 32767
+          },
+          "Look1": {
+            "type": "object",
+            "description": "Look1 places and moves Image1.",
+            "properties": {
+              "Offset": {
+                "type": "object",
+                "description": "Offset is where the image's top-left corner is, in pixels from the\npanel's.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "Parallax": {
+                "type": "object",
+                "description": "Parallax is how far the image moves with the panel when the camera\nmoves: 1 is fixed to the panel, 0 moves with the camera, as something\ninfinitely far away, and more than 1 is in front of the panel. While the\ncamera is on the panel's center, every image sits at its Offset. A panel\nbuilt in Go has to set it: the zero value moves with the camera.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float",
+                    "default": 1
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float",
+                    "default": 1
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "RepeatX": {
+                "type": "boolean",
+                "description": "RepeatX repeats the image to the left and right."
+              },
+              "RepeatY": {
+                "type": "boolean",
+                "description": "RepeatY repeats the image up and down."
+              },
+              "Scroll": {
+                "type": "object",
+                "description": "Scroll moves the image by itself, in panel pixels per second: positive X\nto the right, positive Y down. The image repeats along an axis it\nscrolls on. It can change at any time; the image goes on from where it is.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "Tint": {
+                "type": "string",
+                "format": "color",
+                "description": "Tint multiplies the image's color. Zero means no tint."
+              }
+            },
+            "x-order": [
+              "Parallax",
+              "Scroll",
+              "Offset",
+              "RepeatX",
+              "RepeatY",
+              "Tint"
+            ]
+          },
+          "Look2": {
+            "type": "object",
+            "description": "Look2 places and moves Image2.",
+            "properties": {
+              "Offset": {
+                "type": "object",
+                "description": "Offset is where the image's top-left corner is, in pixels from the\npanel's.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "Parallax": {
+                "type": "object",
+                "description": "Parallax is how far the image moves with the panel when the camera\nmoves: 1 is fixed to the panel, 0 moves with the camera, as something\ninfinitely far away, and more than 1 is in front of the panel. While the\ncamera is on the panel's center, every image sits at its Offset. A panel\nbuilt in Go has to set it: the zero value moves with the camera.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float",
+                    "default": 1
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float",
+                    "default": 1
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "RepeatX": {
+                "type": "boolean",
+                "description": "RepeatX repeats the image to the left and right."
+              },
+              "RepeatY": {
+                "type": "boolean",
+                "description": "RepeatY repeats the image up and down."
+              },
+              "Scroll": {
+                "type": "object",
+                "description": "Scroll moves the image by itself, in panel pixels per second: positive X\nto the right, positive Y down. The image repeats along an axis it\nscrolls on. It can change at any time; the image goes on from where it is.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "Tint": {
+                "type": "string",
+                "format": "color",
+                "description": "Tint multiplies the image's color. Zero means no tint."
+              }
+            },
+            "x-order": [
+              "Parallax",
+              "Scroll",
+              "Offset",
+              "RepeatX",
+              "RepeatY",
+              "Tint"
+            ]
+          },
+          "Look3": {
+            "type": "object",
+            "description": "Look3 places and moves Image3.",
+            "properties": {
+              "Offset": {
+                "type": "object",
+                "description": "Offset is where the image's top-left corner is, in pixels from the\npanel's.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "Parallax": {
+                "type": "object",
+                "description": "Parallax is how far the image moves with the panel when the camera\nmoves: 1 is fixed to the panel, 0 moves with the camera, as something\ninfinitely far away, and more than 1 is in front of the panel. While the\ncamera is on the panel's center, every image sits at its Offset. A panel\nbuilt in Go has to set it: the zero value moves with the camera.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float",
+                    "default": 1
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float",
+                    "default": 1
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "RepeatX": {
+                "type": "boolean",
+                "description": "RepeatX repeats the image to the left and right."
+              },
+              "RepeatY": {
+                "type": "boolean",
+                "description": "RepeatY repeats the image up and down."
+              },
+              "Scroll": {
+                "type": "object",
+                "description": "Scroll moves the image by itself, in panel pixels per second: positive X\nto the right, positive Y down. The image repeats along an axis it\nscrolls on. It can change at any time; the image goes on from where it is.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "Tint": {
+                "type": "string",
+                "format": "color",
+                "description": "Tint multiplies the image's color. Zero means no tint."
+              }
+            },
+            "x-order": [
+              "Parallax",
+              "Scroll",
+              "Offset",
+              "RepeatX",
+              "RepeatY",
+              "Tint"
+            ]
+          },
+          "Look4": {
+            "type": "object",
+            "description": "Look4 places and moves Image4.",
+            "properties": {
+              "Offset": {
+                "type": "object",
+                "description": "Offset is where the image's top-left corner is, in pixels from the\npanel's.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "Parallax": {
+                "type": "object",
+                "description": "Parallax is how far the image moves with the panel when the camera\nmoves: 1 is fixed to the panel, 0 moves with the camera, as something\ninfinitely far away, and more than 1 is in front of the panel. While the\ncamera is on the panel's center, every image sits at its Offset. A panel\nbuilt in Go has to set it: the zero value moves with the camera.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float",
+                    "default": 1
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float",
+                    "default": 1
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "RepeatX": {
+                "type": "boolean",
+                "description": "RepeatX repeats the image to the left and right."
+              },
+              "RepeatY": {
+                "type": "boolean",
+                "description": "RepeatY repeats the image up and down."
+              },
+              "Scroll": {
+                "type": "object",
+                "description": "Scroll moves the image by itself, in panel pixels per second: positive X\nto the right, positive Y down. The image repeats along an axis it\nscrolls on. It can change at any time; the image goes on from where it is.",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "Tint": {
+                "type": "string",
+                "format": "color",
+                "description": "Tint multiplies the image's color. Zero means no tint."
+              }
+            },
+            "x-order": [
+              "Parallax",
+              "Scroll",
+              "Offset",
+              "RepeatX",
+              "RepeatY",
+              "Tint"
+            ]
+          },
+          "Origin": {
+            "type": "object",
+            "description": "Origin is the pivot as a fraction of Size. The zero Origin is the\ntop-left corner.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
+          },
+          "Room": {
+            "type": "object",
+            "description": "Room is the rectangle of the room the panel was placed in, which crops\nit. The zero Rect, as of a panel spawned by code, crops nothing.",
+            "properties": {
+              "Max": {
+                "type": "object",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              },
+              "Min": {
+                "type": "object",
+                "properties": {
+                  "X": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "Y": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "x-order": [
+                  "X",
+                  "Y"
+                ]
+              }
+            },
+            "x-runtime": true,
+            "x-order": [
+              "Min",
+              "Max"
+            ]
+          },
+          "Scrolled": {
+            "type": "array",
+            "description": "Scrolled is how far Scroll has moved each image, in panel pixels, less\nthan the image's size.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "X": {
+                  "type": "number",
+                  "format": "float"
+                },
+                "Y": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "x-order": [
+                "X",
+                "Y"
+              ]
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "x-runtime": true
+          },
+          "Size": {
+            "type": "object",
+            "description": "Size is the size of the frame in pixels before Transform.Scale. A zero\naxis is the size of the first image that is set.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
+          },
+          "Tint": {
+            "type": "string",
+            "format": "color",
+            "description": "Tint multiplies the color of every image. Zero means no tint."
+          }
+        },
+        "x-order": [
+          "Size",
+          "Origin",
+          "Layer",
+          "Tint",
+          "Image1",
+          "Look1",
+          "Image2",
+          "Look2",
+          "Image3",
+          "Look3",
+          "Image4",
+          "Look4",
+          "Hidden",
+          "Scrolled",
+          "Room"
+        ]
+      }
+    },
+    {
       "name": "ParticleEmitter",
       "doc": "ParticleEmitter plays a particle effect at the entity's Transform: the particles\npackage's System simulates it every tick and its Extract draws the\nparticles as batched sprites. The effect itself (image, colors, rate,\nlifetimes, speeds, shape, gravity) is an asset, an *.fx.json file; the\ncomponent holds its handle, as Animator holds a clip, plus the few things\nthat differ per placed instance. ParticleEmitter are not entities; they live in\npools owned by the system, so thousands of them cost no archetype churn.\n\nThe Transform's Rot turns the emission direction, the spawn shape and the\nparticles' start rotation; its Scale stretches the spawn shape and the\nparticle size. Both apply when a particle spawns, not to live particles.\nAn effect that is still loading spawns nothing; editing its file restarts\nthe particles of every entity that plays it.\n\nAn effect may hold several emitters (up to fxfile.MaxEmitters, in package\nparticles/fxfile); they play together, and Layer, Stop and Seed apply to\nall of them. Overrides change single values of single emitters.\n\nRandomness is deterministic: the same Seed (or entity) and inputs give\nthe same particles. Pool, Time, Live and Done are runtime state, never\nserialized. Restart a finished effect by zeroing Time and Done.",
       "goType": "github.com/weakpixel/engine/gfx.ParticleEmitter",
@@ -1317,7 +1821,7 @@
     },
     {
       "name": "ScreenSpace",
-      "doc": "ScreenSpace marks an object as fixed to the screen (HUD, UI): its Sprite,\nNineSlice and Label are drawn in screen space, with Transform.Pos in logical\nscreen pixels, the camera ignored and no culling. It has no fields; the\nextract systems select marked entities with views of their own, so it\ncosts nothing per entity. Adding or removing it moves the entity between\narchetypes: set it when authoring, not every tick.",
+      "doc": "ScreenSpace marks an object as fixed to the screen (HUD, UI): its Sprite,\nNineSlice, ParallaxPanel and Label are drawn in screen space, with\nTransform.Pos in logical screen pixels, the camera ignored and no culling.\nIt has no fields; the extract systems select marked entities with views of\ntheir own, so it costs nothing per entity. Adding or removing it moves the\nentity between archetypes: set it when authoring, not every tick.",
       "goType": "github.com/weakpixel/engine/gfx.ScreenSpace",
       "schema": {
         "type": "object"
@@ -1903,7 +2407,7 @@
       "name": "FixedToScreen",
       "label": "Fixed to screen",
       "category": "Look",
-      "doc": "FixedToScreen draws the object's sprite, panel and text in screen space\n(HUD, UI): the position is in screen pixels and the camera is ignored.",
+      "doc": "FixedToScreen draws the object's sprite, panels and text in screen space\n(HUD, UI): the position is in screen pixels and the camera is ignored.",
       "goType": "github.com/weakpixel/engine/editor/feature.FixedToScreen",
       "components": [
         {
@@ -1979,6 +2483,24 @@
       "components": [
         {
           "component": "NineSlice"
+        }
+      ]
+    },
+    {
+      "name": "ParallaxPanel",
+      "label": "Parallax panel",
+      "category": "Look",
+      "doc": "ParallaxPanel shows up to four images behind each other in a frame, each\nwith its own parallax and scrolling: a sky with clouds, the view through a\nwindow.",
+      "goType": "github.com/weakpixel/engine/editor/feature.ParallaxPanel",
+      "components": [
+        {
+          "component": "ParallaxPanel",
+          "init": {
+            "Size": {
+              "X": 320,
+              "Y": 180
+            }
+          }
         }
       ]
     },
@@ -2202,6 +2724,15 @@
       "goType": "github.com/weakpixel/engine/editor/feature.PanelPreset",
       "features": [
         "Panel"
+      ]
+    },
+    {
+      "name": "ParallaxPanel",
+      "label": "Parallax panel",
+      "doc": "ParallaxPanelPreset is a frame with up to four parallax images.",
+      "goType": "github.com/weakpixel/engine/editor/feature.ParallaxPanelPreset",
+      "features": [
+        "ParallaxPanel"
       ]
     },
     {

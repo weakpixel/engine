@@ -10,6 +10,7 @@ import (
 	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/physics"
 )
@@ -261,6 +262,26 @@ func TestBehaviorsDisabled(t *testing.T) {
 	if out := te.out.String(); strings.Count(out, "spawn v1") != 2 || !strings.Contains(out, "despawn") {
 		t.Errorf("turning scripts on did not spawn b and despawn a:\n%s", out)
 	}
+	if len(te.errors) > 0 {
+		t.Fatal(te.errors)
+	}
+}
+
+// TestBehaviorScrollsPanel: a script changes the speed of one image of a
+// parallax panel.
+func TestBehaviorScrollsPanel(t *testing.T) {
+	te := newTestEngine(t, map[string]string{"wind.gs": `package behavior
+
+func Update(self, dt) {
+	self.ParallaxPanel.Look2.Scroll.X = 60
+}
+`})
+	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
+	en := te.behaviorEntity("wind.gs", nil)
+	ecs.SetComp(te.w, en, gfx.ParallaxPanel{})
+	gametest.StepUntil(t, te.e, 20, "the script sets the speed", func() bool {
+		return ecs.GetComp[gfx.ParallaxPanel](te.w, en).Look2.Scroll.X == 60
+	})
 	if len(te.errors) > 0 {
 		t.Fatal(te.errors)
 	}

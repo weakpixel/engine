@@ -51,7 +51,7 @@ A prefab names its layer once, beside `objects`, for all its objects:
 }
 ```
 
-- `Layer` of a `Sprite`, `NineSlice`, `Label` or `ParticleEmitter` is then the order within the layer, from 0 to 99.
+- `Layer` of a `Sprite`, `NineSlice`, `ParallaxPanel`, `Label` or `ParticleEmitter` is then the order within the layer, from 0 to 99.
 - This holds for every spawn from code and scripts, also for a component passed as an override. An override whose `Layer` is outside 0 to 99 keeps that number as it is.
 - An attached object that takes its layer [from its parent](hierarchy.md) keeps doing so.
 - A prefab built from another one is on that one's layer unless it names its own. The layer of a prefab nested as a part is ignored: the outer prefab decides.

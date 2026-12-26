@@ -86,11 +86,11 @@ hierarchy.SetPlace(w, sword, hierarchy.PlaceRelative, false) // back to the hand
 
 ## Draw layer
 
-With the default `LayerRelative`, the layers of the child's `Sprite`, `NineSlice`, `Label` and `ParticleEmitter` (whichever it has) are set to the parent's layer plus `LayerOffset`, so a sword with offset 1 draws just over the hero wherever the hero's layer is moved to. The base is the layer of the nearest ancestor with a drawn component (its `Sprite`, else `NineSlice`, `Label`, `ParticleEmitter`), plus the offsets of the relative ancestors between them. An ancestor that draws nothing (an empty group) passes the base on, and a chain without any drawn ancestor has base 0. With `LayerAbsolute` the child's layers are left alone. The write is in place: no archetype move.
+With the default `LayerRelative`, the layers of the child's `Sprite`, `NineSlice`, `ParallaxPanel`, `Label` and `ParticleEmitter` (whichever it has) are set to the parent's layer plus `LayerOffset`, so a sword with offset 1 draws just over the hero wherever the hero's layer is moved to. The base is the layer of the nearest ancestor with a drawn component (its `Sprite`, else `NineSlice`, `ParallaxPanel`, `Label`, `ParticleEmitter`), plus the offsets of the relative ancestors between them. An ancestor that draws nothing (an empty group) passes the base on, and a chain without any drawn ancestor has base 0. With `LayerAbsolute` the child's layers are left alone. The write is in place: no archetype move.
 
 ## Y-sorted layers
 
-In a [`YSort` layer](rendering.md#draw-order) a child sorts by the Y of its **root** (or of its nearest [absolute](#absolute-children) ancestor, or its own Y if it is absolute), nudged by 1/1024 world units to the side `YSortSide` says: `YSortInFront` (default) draws it just over the root, `YSortBehind` just under it. Another actor draws over or under the whole group, depending only on its Y against the root's, however far the child sits from the root. The key applies to sprites and nine-slice panels; particles and labels keep their own `SortY`. In layers without `YSort` it is ignored.
+In a [`YSort` layer](rendering.md#draw-order) a child sorts by the Y of its **root** (or of its nearest [absolute](#absolute-children) ancestor, or its own Y if it is absolute), nudged by 1/1024 world units to the side `YSortSide` says: `YSortInFront` (default) draws it just over the root, `YSortBehind` just under it. Another actor draws over or under the whole group, depending only on its Y against the root's, however far the child sits from the root. The key applies to sprites, nine-slice and parallax panels; particles and labels keep their own `SortY`. In layers without `YSort` it is ignored.
 
 ## Deleting
 

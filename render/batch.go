@@ -4,6 +4,8 @@ import (
 	"image"
 
 	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/weakpixel/engine/gfx"
 )
 
 // This file batches quads. Unshaded sprites and the segments of shapes are
@@ -85,6 +87,15 @@ func (r *Renderer) addShadedQuad(dst, img, aux *ebiten.Image, g *ebiten.GeoM, cs
 // (target, source, second image, blend, shader, Params) differs. aux and
 // params are nil for unshaded quads.
 func (r *Renderer) queueQuad(dst, src, aux *ebiten.Image, rect image.Rectangle, g *ebiten.GeoM, cs *ebiten.ColorScale, blend Blend, sh *ebiten.Shader, params *[4]float32) {
+	r.queueRegion(dst, src, aux, gfx.Rect{
+		Min: gfx.Vec2{X: float32(rect.Min.X), Y: float32(rect.Min.Y)},
+		Max: gfx.Vec2{X: float32(rect.Max.X), Y: float32(rect.Max.Y)},
+	}, g, cs, blend, sh, params)
+}
+
+// queueRegion is queueQuad for a source rectangle that may start and end
+// inside a pixel, as an image cropped while it scrolls does.
+func (r *Renderer) queueRegion(dst, src, aux *ebiten.Image, rect gfx.Rect, g *ebiten.GeoM, cs *ebiten.ColorScale, blend Blend, sh *ebiten.Shader, params *[4]float32) {
 	b := &r.batch
 	if len(b.verts) > 0 && (b.dst != dst || b.src != src || b.aux != aux || b.blend != blend || b.shader != sh || (sh != nil && b.params != *params)) {
 		r.flush()
@@ -98,10 +109,9 @@ func (r *Renderer) queueQuad(dst, src, aux *ebiten.Image, rect image.Rectangle, 
 	// covers exactly the pixels the same unbatched call would.
 	a, bb, c, d := float32(g.Element(0, 0)), float32(g.Element(0, 1)), float32(g.Element(1, 0)), float32(g.Element(1, 1))
 	tx, ty := float32(g.Element(0, 2)), float32(g.Element(1, 2))
-	w, h := float32(rect.Dx()), float32(rect.Dy())
+	w, h := rect.W(), rect.H()
 	ax, by, cx, dy := a*w, bb*h, c*w, d*h
-	sx0, sy0 := float32(rect.Min.X), float32(rect.Min.Y)
-	sx1, sy1 := float32(rect.Max.X), float32(rect.Max.Y)
+	sx0, sy0, sx1, sy1 := rect.Min.X, rect.Min.Y, rect.Max.X, rect.Max.Y
 	v := ebiten.Vertex{ColorR: cs.R(), ColorG: cs.G(), ColorB: cs.B(), ColorA: cs.A()}
 	corner := func(x, y, sx, sy float32) ebiten.Vertex {
 		v.DstX, v.DstY, v.SrcX, v.SrcY = snapPixel(x), snapPixel(y), sx, sy

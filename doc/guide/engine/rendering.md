@@ -16,6 +16,7 @@ Each system caches resources in `Init` and pushes `render.Item`s in `Run` (0 all
 | `tilemap.NewTilemapExtract(w)` | world tiles | `tilemap.TileLayer`: one item per visible cell, or per visible chunk of a `Chunked` layer, culled, parallax, animated tiles; **before** `SpriteExtract` ([tilemaps.md](tilemaps.md)) |
 | `NewSpriteExtract(w)` | world sprites, screen sprites | world ones culled against the camera with the sprite's size, scale and pivot taken into account (counted in `Queue.Culled`), so a large glow draws until its edge leaves the view; `gfx.ScreenSpace` ones in screen space, not culled; skips `Hidden`; field `Margin` |
 | `NewNineSliceExtract(w)` | world and screen nine-slice panels | world ones culled by pivot with the panel's size added; screen ones as for sprites; skips `Hidden`; field `Margin` ([components.md](components.md#nineslice)) |
+| `NewParallaxPanelExtract(w)` | world and screen parallax panels | scrolls the images of `gfx.ParallaxPanel` by the tick's time; one item per panel, culled by its frame and its room; skips `Hidden` ([components.md](components.md#parallaxpanel)) |
 | `NewLabelExtract(w)` | world text, screen text | no culling; screen space with `gfx.ScreenSpace` |
 | `NewDebugExtract(w)` | world shapes | from `gfx.DebugShape` (culled by size and counted like sprites), the collider outlines of `gfx.DebugOutlines` and the shapes queued on `gfx.DebugDraw` this tick |
 | `NewSortQueue(w)` | | sorts; **last** |
@@ -38,7 +39,7 @@ q.Push(render.Item{Kind: render.KindRect, Space: render.WorldSpace, Pos: p,
 	Size: gfx.Vec2{X: 10, Y: 10}, Color: gfx.RGBA(255, 0, 0, 255)})
 ```
 
-`Queue` API: `Reset`, `Push(Item)`, `Sprite(layer, id, pos, prev) *Item` (push a sprite and tweak it), `Len`, `At(i)`, `Sort(cfg, sprites)`, `AddCulled(n)`/`Culled()` (the tick's culled count, cleared by `Reset`). Item `Kind`, `Space` and `Blend` values are in [kinds.md](kinds.md).
+`Queue` API: `Reset`, `Push(Item)`, `PushPanel(Item, Panel)` (a parallax panel with its images), `Sprite(layer, id, pos, prev) *Item` (push a sprite and tweak it), `Len`, `At(i)`, `Sort(cfg, sprites)`, `AddCulled(n)`/`Culled()` (the tick's culled count, cleared by `Reset`). Item `Kind`, `Space` and `Blend` values are in [kinds.md](kinds.md).
 
 ## Draw order
 

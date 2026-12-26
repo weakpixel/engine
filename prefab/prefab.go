@@ -225,7 +225,7 @@ func checkSublayers(p *god.Prefab) error {
 		if followsParentLayer(p, id) {
 			continue
 		}
-		for _, comp := range []string{"Sprite", "NineSlice", "Label", "ParticleEmitter"} {
+		for _, comp := range []string{"Sprite", "NineSlice", "ParallaxPanel", "Label", "ParticleEmitter"} {
 			raw, ok := p.PartComponent(id, comp)
 			if !ok {
 				continue

@@ -93,6 +93,9 @@ type Layer struct {
 	Image            gfx.SpriteHandle
 	ImageSize        gfx.Vec2
 	RepeatX, RepeatY bool
+	// Scroll moves the image by itself, in pixels per second. An axis with a
+	// speed always repeats.
+	Scroll gfx.Vec2
 
 	// Shader and Params put the layer through a shader; Spawn copies them
 	// into the [TileLayer]. The zero Shader draws normally.

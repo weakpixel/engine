@@ -160,6 +160,7 @@ func (e *Engine) buildSchedule() {
 		tilemap.NewTilemapExtract(w), // animated tiles
 		extract.NewSpriteExtract(w),
 		extract.NewNineSliceExtract(w),
+		extract.NewParallaxPanelExtract(w),
 		particles.NewExtract(w, particleSys),
 		extract.NewLabelExtract(w),
 	)

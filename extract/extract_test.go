@@ -86,12 +86,15 @@ func newScene(t testing.TB) *scene {
 	})
 	s.sched.AddStage("hierarchy", hierarchy.NewSystem(s.w).Run)
 	s.sched.AddStage("render-prepare", extract.ResetQueue)
-	s.sched.AddRunner(s.sprs, extract.NewNineSliceExtract(s.w), extract.NewLabelExtract(s.w), extract.NewDebugExtract(s.w))
+	s.sched.AddRunner(s.sprs, extract.NewNineSliceExtract(s.w), extract.NewParallaxPanelExtract(s.w), extract.NewLabelExtract(s.w), extract.NewDebugExtract(s.w))
 	s.sched.AddRunner(extract.NewSortQueue(s.w))
 	return s
 }
 
-func (s *scene) tick() { s.sched.Run(s.w, time.Second/60) }
+func (s *scene) tick() { s.run(time.Second / 60) }
+
+// run is a tick that lasts dt.
+func (s *scene) run(dt time.Duration) { s.sched.Run(s.w, dt) }
 
 func (s *scene) spawn(pos gfx.Vec2, sp gfx.Sprite) ecs.Entity {
 	return ecs.NewEntity2(s.w, gfx.Transform{Pos: pos}, sp)

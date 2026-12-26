@@ -26,6 +26,12 @@ type PanelPreset struct {
 	Panel
 }
 
+// ParallaxPanelPreset is a frame with up to four parallax images.
+// +game:preset:name=ParallaxPanel,label="Parallax panel"
+type ParallaxPanelPreset struct {
+	ParallaxPanel
+}
+
 // ParticlesPreset is a particle effect at a position.
 // +game:preset:name=Particles,label="Particles"
 type ParticlesPreset struct {

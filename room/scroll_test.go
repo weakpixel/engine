@@ -291,6 +291,34 @@ func TestScrollPlacedHero(t *testing.T) {
 	s.noErrors(t)
 }
 
+// TestTravelerPanelNotCropped: the panel of an object that goes on into other
+// rooms is not cropped to the room it was placed in; one that stays is.
+func TestTravelerPanelNotCropped(t *testing.T) {
+	files := stripFiles()
+	panel := `,"ParallaxPanel":{"Size":{"X":32,"Y":32}}`
+	files[stripKey] = openWorld("a", worldRoom("a", 0, 0, 128, 64, spawnDoc(64, 32, "door"),
+		`{"id":"window","layer":"actors","components":{`+transform(8, 8)+panel+`}}`,
+		`{"id":"ship","layer":"actors","components":{`+transform(40, 8)+panel+`,"RoomTraveler":{}}}`))
+	s := newScrollEnv(t, files, nil)
+	s.rooms.Start(stripKey, "a", "door")
+	s.idle(t)
+	s.noErrors(t)
+	want, found := map[string]gfx.Rect{"window": {Max: gfx.Vec2{X: 128, Y: 64}}, "ship": {}}, 0
+	for _, o := range s.rooms.Current().Objects() {
+		p := ecs.GetCompOrNil[gfx.ParallaxPanel](s.e.World(), o.Entity)
+		if p == nil {
+			continue
+		}
+		found++
+		if p.Room != want[o.ID] {
+			t.Errorf("%s is cropped to %v, want %v", o.ID, p.Room, want[o.ID])
+		}
+	}
+	if found != 2 {
+		t.Errorf("%d panels, want 2", found)
+	}
+}
+
 // TestScrollLeader: with several travelers the one the camera follows
 // decides, else the one with the lowest id.
 func TestScrollLeader(t *testing.T) {

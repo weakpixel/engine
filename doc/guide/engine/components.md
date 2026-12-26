@@ -7,7 +7,8 @@ Plain-data components. No Ebiten import, so they serialize and tools never compi
 | `Transform` | | all | yes |
 | `Sprite` | world | `SpriteExtract` | yes |
 | `Animator` | | `anim.AnimationSystem` | yes |
-| `ScreenSpace` | | marks the object's `Sprite`, `NineSlice` and `Label` as fixed to the screen | yes |
+| `ParallaxPanel` | world, or screen with `ScreenSpace` | `ParallaxPanelExtract` | yes (preset Parallax panel) |
+| `ScreenSpace` | | marks the object's `Sprite`, `NineSlice`, `ParallaxPanel` and `Label` as fixed to the screen | yes |
 | `Label` | world, or screen with `ScreenSpace` | `LabelExtract` | yes (preset Text) |
 | `DebugShape` | world | `DebugExtract` | no |
 | `SoundEmitter` | world (pans by `Transform`) | `sound.AudioSystem` (plays it) | yes (preset Sound) |
@@ -78,7 +79,7 @@ sp.Tint = gfx.RGBA(255, 120, 120, 255)
 
 ## ScreenSpace
 
-A field-less tag that fixes an object to the screen (HUD, UI): its `Sprite`, `NineSlice` and `Label` are drawn in screen space, `Transform.Pos` is in logical screen pixels, the camera is ignored and nothing is culled. Worlds and prefabs write it as `"ScreenSpace": {}`; editors show it as the feature "Fixed to screen".
+A field-less tag that fixes an object to the screen (HUD, UI): its `Sprite`, `NineSlice`, `ParallaxPanel` and `Label` are drawn in screen space, `Transform.Pos` is in logical screen pixels, the camera is ignored and nothing is culled. Worlds and prefabs write it as `"ScreenSpace": {}`; editors show it as the feature "Fixed to screen".
 
 ```go
 hud := ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 4, Y: 4}}, gfx.Sprite{ID: heart}, gfx.ScreenSpace{})
@@ -115,6 +116,47 @@ ecs.GetComp[gfx.NineSlice](w, box).Size.X = 200
 ```
 
 With [`ScreenSpace`](#screenspace) the panel is drawn in screen space and not culled. In a world, a `NineSlice` is culled with its size taken into account, so a panel whose pivot is off screen but whose body is visible is kept. An object with a `Transform` and a `NineSlice` places one in a room; the inspector shows `Insets` and `Size` as number fields and `ID` as a sprite asset field. `Shader` and `Params` draw the whole panel through a shader ([shaders guide](shaders.md#text-panels-and-shapes)).
+
+## ParallaxPanel
+
+A frame that shows up to four images behind each other, each with its own parallax and scrolling: the view through a window, a waterfall, or the sky of one room. The images never draw outside the frame, and a panel placed in a room is also cropped at the room's border.
+
+| Field | Meaning |
+| --- | --- |
+| `Size Vec2` | the frame in pixels, before `Transform.Scale`. Zero (per axis) means the size of the first image that is set |
+| `Origin Vec2` | pivot as a fraction of `Size`. Zero is the top-left corner |
+| `Layer int16` | draw order, as for `Sprite` |
+| `Tint Color` | multiplies the color of every image |
+| `Image1` to `Image4` | the images (asset kind `sprite`), from the back to the front. Empty ones are skipped |
+| `Look1` to `Look4` | how each image is placed and moves, see below |
+| `Hidden bool` | skip drawing; the images stand still meanwhile |
+
+A `ParallaxLook` has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `Parallax Vec2` | how far the image moves with the panel when the camera moves. `(1, 1)` is fixed to the panel, `(0, 0)` moves with the camera like something infinitely far away, and more than 1 is in front of the panel. A panel written in JSON starts at `(1, 1)`; one built in Go has to set it |
+| `Scroll Vec2` | moves the image by itself, in panel pixels per second: positive X to the right, positive Y down. The image repeats along an axis it scrolls on |
+| `Offset Vec2` | the image's top-left corner, in pixels from the panel's |
+| `RepeatX`, `RepeatY bool` | repeat the image along the axis |
+| `Tint Color` | multiplies this image's color |
+
+```json
+{ "id": "window", "layer": "back", "components": {
+    "Transform": { "Pos": { "X": 200, "Y": 40 } },
+    "ParallaxPanel": {
+      "Size": { "X": 96, "Y": 64 },
+      "Image1": "bg/sky.png", "Look1": { "Parallax": { "X": 0.2, "Y": 1 }, "RepeatX": true },
+      "Image2": "bg/clouds.png", "Look2": { "Parallax": { "X": 0.4, "Y": 1 }, "Scroll": { "X": 12, "Y": 0 } } } } }
+```
+
+- **Parallax** is measured from the panel's center: while the camera is on it, every image sits at its `Offset`. An image with a parallax other than 1 moves off the frame as the camera goes away, so repeat it or make it larger than the frame.
+- **The speed can change at any time**, for wind that picks up: `self.ParallaxPanel.Look2.Scroll.X = 60` in a script. The image goes on from where it is.
+- **Images draw at their own pixel size.** `Transform.Scale` scales the frame together with the images. `Transform.Rot` and a negative scale are ignored.
+- **The room's border.** The panel belongs to the room it is placed in, also as a child, and stays cropped to it when it moves. A panel that code or a script spawns, and one on a [traveler](rooms.md), has no such room and is cropped only at its frame.
+- **With [`ScreenSpace`](#screenspace)** the images scroll but have no parallax, because the camera is ignored.
+
+For one sky behind every room of a world, use an [image layer](worlds.md#layers) instead: it covers the whole view and goes on from room to room.
 
 ## Label
 

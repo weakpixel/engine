@@ -89,9 +89,9 @@ func EffectGroup(fx *worldfile.Effect, from, to int16, shader gfx.ShaderHandle) 
 	return lookOf(fx, shader).options(from, to)
 }
 
-// PlaceInBand moves the drawn components (Sprite, NineSlice, Label,
-// ParticleEmitter) of en that are on the render layers 0 to Stride-1 into
-// the band that starts at base. Other layers, and a LayerRelative child,
+// PlaceInBand moves the drawn components (Sprite, NineSlice,
+// ParallaxPanel, Label, ParticleEmitter) of en that are on the render layers 0
+// to Stride-1 into the band that starts at base. Other layers, and a LayerRelative child,
 // whose layers the hierarchy derives from its parent, stay as they are. A
 // prefab with a layer calls it for every object it spawns.
 func PlaceInBand(w *ecs.World, en ecs.Entity, base int16) {

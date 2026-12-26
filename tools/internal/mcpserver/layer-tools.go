@@ -191,7 +191,7 @@ func mergeLayer(cur worldfile.Layer, fields map[string]json.RawMessage) (worldfi
 }
 
 const layerFields = `the layer's other members by kind: tiles {tilesets: [tileset ids, first is a cell's default], collisionLayer, dataOnly, chunked: false draws tile by tile instead of in pre-rendered chunks}, ` +
-	`image {image: png key shown in rooms that set none, repeatX, repeatY}, tiles and image {offset, opacity, parallax, visible, tint, shader, shaderParams}`
+	`image {image: png key shown in rooms that set none, repeatX, repeatY, scroll: {x, y} in pixels per second, repeats on that axis}, tiles and image {offset, opacity, parallax, visible, tint, shader, shaderParams}`
 
 var effectSchema = mcp.Any(`the layer's group effect {shader?, params?: [4 numbers], blend?: normal|additive|multiply|screen|subtract|lighten|erase, clear?: "#rrggbb[aa]", sampleBelow?}; null removes it, absent keeps it`)
 

@@ -123,6 +123,15 @@ func init() {
 	})
 	god.RegisterFeature(god.Feature{
 		Group:    "",
+		Name:     "ParallaxPanel",
+		Label:    "Parallax panel",
+		Category: "Look",
+		Components: []god.FeatureComponent{
+			{Component: "ParallaxPanel", Init: []byte("{\"Size\":{\"X\":320,\"Y\":180}}")},
+		},
+	})
+	god.RegisterFeature(god.Feature{
+		Group:    "",
 		Name:     "Particles",
 		Label:    "Particles",
 		Category: "Effects",
@@ -270,6 +279,12 @@ func init() {
 		Name:     "Panel",
 		Label:    "Panel",
 		Features: []string{"Panel"},
+	})
+	god.RegisterPreset(god.Preset{
+		Group:    "",
+		Name:     "ParallaxPanel",
+		Label:    "Parallax panel",
+		Features: []string{"ParallaxPanel"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",

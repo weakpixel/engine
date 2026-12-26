@@ -142,7 +142,7 @@ func MoveLayer(doc []byte, id string, index int) ([]byte, error) {
 // of [worldfile.Layer]: every one but "id", "kind" and "props" (see [SetProp]).
 var layerKeys = []string{
 	"name", "effect", "ySort", "offset", "opacity", "parallax", "visible", "tint", "shader", "shaderParams",
-	"tilesets", "chunked", "collisionLayer", "dataOnly", "image", "repeatX", "repeatY",
+	"tilesets", "chunked", "collisionLayer", "dataOnly", "image", "repeatX", "repeatY", "scroll",
 }
 
 // SetLayer sets every field of the layer l.ID to those of l but its id, its

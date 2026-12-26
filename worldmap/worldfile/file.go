@@ -120,10 +120,13 @@ type Layer struct {
 	DataOnly bool `json:"dataOnly,omitempty"`
 
 	// Image is the picture (a sprite key) of rooms that set none; "" for
-	// none. Image layers only, as are RepeatX and RepeatY.
+	// none. Image layers only, as are RepeatX, RepeatY and Scroll.
 	Image   string `json:"image,omitempty"`
 	RepeatX bool   `json:"repeatX,omitempty"`
 	RepeatY bool   `json:"repeatY,omitempty"`
+	// Scroll moves the picture by itself, in pixels per second; the picture
+	// repeats along an axis it scrolls on.
+	Scroll Vec `json:"scroll,omitzero"`
 }
 
 // InMap reports whether the layer is part of each room's map: tile and

@@ -160,6 +160,7 @@ Measured numbers: [engine guide](../guide/engine/README.md#performance).
 ## Nine-slice panels
 
 `gfx.NineSlice` ([guide](../guide/engine/components.md#nineslice)) is one queue item (`KindNineSlice`), cut into pieces by the Renderer (`render/nine-slice.go`), not by the extract.
+A `gfx.ParallaxPanel` is one item too (`KindPanel`), its images in a side table of the `Queue`: as items of their own the sort by texture would reorder them.
 Decisions:
 
 - **Slice in `Draw`.**

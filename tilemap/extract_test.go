@@ -4,6 +4,7 @@ import (
 	"image"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -417,5 +418,60 @@ func TestExtractNoAllocs(t *testing.T) {
 	}
 	if e.queue.Len() == 0 {
 		t.Fatal("nothing queued")
+	}
+}
+
+// TestExtractScroll: a scrolling image repeats along its axis, moves by its
+// speed also over the wrap at its width (20), covers the view at both ends of
+// a tick, and is at the same place in two rooms.
+func TestExtractScroll(t *testing.T) {
+	world := func(speed string) map[string]string {
+		w := skyWorld()
+		w[mWorld] = strings.Replace(w[mWorld], `"repeatX":true,"parallax":{"x":0.5,"y":1}`, `"scroll":{"x":`+speed+`,"y":0}`, 1)
+		return w
+	}
+	for _, tt := range []struct {
+		speed string
+		step  float32
+	}{{"180", 3}, {"-180", -3}} {
+		t.Run(tt.speed, func(t *testing.T) {
+			e := newXEnv(t, world(tt.speed))
+			en := e.spawnTiles(mWorld+"#a", SpawnOptions{})[0]
+			m := MapStoreOf(e.srv).Get(ecs.GetComp[TileLayer](e.w, en).Map)
+			if l := m.Layers[0]; !l.RepeatX || l.RepeatY || !l.Backdrop() {
+				t.Fatalf("layer repeats %v, %v, backdrop %v", l.RepeatX, l.RepeatY, l.Backdrop())
+			}
+			e.look(gfx.Vec2{X: 8, Y: 8}) // sees 0..16
+			for tick := range 20 {
+				e.run(time.Second / 60)
+				lo, hi := float32(math.Inf(1)), float32(math.Inf(-1))
+				for _, it := range e.items() {
+					if it.Layer != 0 {
+						continue
+					}
+					if d := it.Pos.X - it.PrevPos.X; !it.HasPrev || math.Abs(float64(d-tt.step)) > 1e-3 {
+						t.Fatalf("tick %d moved %v, want %v", tick, d, tt.step)
+					}
+					lo = min(lo, max(it.Pos.X, it.PrevPos.X)-10)
+					hi = max(hi, min(it.Pos.X, it.PrevPos.X)+10)
+				}
+				if lo > 0 || hi < 16 {
+					t.Fatalf("tick %d covers %v..%v during the whole tick, want 0..16", tick, lo, hi)
+				}
+			}
+		})
+	}
+	at := func(room string, pos gfx.Vec2) float32 {
+		e := newXEnv(t, world("50"))
+		en := e.spawnTiles(mWorld+"#"+room, SpawnOptions{Pos: pos})[0]
+		ecs.GetComp[TileLayer](e.w, en).WorldAnchor = true
+		e.look(gfx.Vec2{X: 30, Y: 8})
+		for range 30 {
+			e.run(time.Second / 60)
+		}
+		return e.items()[0].Pos.X
+	}
+	if a, b := at("a", gfx.Vec2{}), at("b", gfx.Vec2{X: 30}); a != b {
+		t.Errorf("the picture is at %v in room a and %v in b", a, b)
 	}
 }

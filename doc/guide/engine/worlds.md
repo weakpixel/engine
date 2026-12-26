@@ -112,10 +112,12 @@ Asset keys in the document (tileset sources, images, shaders, prefabs, component
 | Kind | A room places | Layer fields |
 | --- | --- | --- |
 | `tiles` | Painted cells | `tilesets` (required: one or more world tileset ids, in order), `collisionLayer`, `dataOnly`, `chunked`, and the draw options |
-| `image` | One picture | `image` (the default picture, a sprite key), `repeatX`, `repeatY`, and the draw options |
+| `image` | One picture | `image` (the default picture, a sprite key), `repeatX`, `repeatY`, `scroll`, and the draw options |
 | `objects` | Game Objects whose `layer` names it | `ySort` |
 
 The draw options are `offset`, `opacity`, `tint`, `parallax`, `shader` and `shaderParams`, as in [tilemaps.md](tilemaps.md#the-map-value); they apply in every room. A field of another kind is an error, and so is a layer without a kind. A layer of any kind can carry [`props`](#custom-properties).
+
+**A picture that moves by itself.** `"scroll": { "x": 12, "y": 0 }` on an image layer moves its picture 12 pixels per second to the right, for drifting clouds. The picture repeats along an axis it scrolls on. The scroll is the same in every room, and two rooms with the same picture show it at the same place, so it goes on when the hero walks from one to the other. For a view in one room only, place a [`ParallaxPanel`](components.md#parallaxpanel).
 
 **Visibility.** `visible` (any kind, default `true`) says whether the layer is drawn when a room loads. A hidden layer still spawns its tiles, image and objects (collision, queries and scripts see them); only drawing is off, for the whole band. Game code turns a layer on or off at run time:
 
@@ -347,7 +349,7 @@ A room's `layers` is an object keyed by world layer id. A tile or image layer wi
 
 **Cells.** A `tiles` entry is `null` (empty), a zero-based tile id of the layer's **first** tileset, or `{ "set": "<tileset id>", "id": n, "flip": ["horizontal", "vertical", "diagonal"] }`. `set` picks another tileset of the layer's `tilesets` and may be left out for the first one; `flip` takes any subset of the flips ([flips](tilemaps.md#flips)). Cell `(x, y)` sits at room-local `(cellOrigin + (x, y)) * tileSize` plus the layer's `offset`, anchored like every tile ([placement](tilemaps.md#placement-and-coordinates)). Cells of several tilesets in one layer draw and collide like those of one.
 
-**Images** are placed at the room's corner plus the layer's `offset`, with the layer's `repeatX` and `repeatY`.
+**Images** are placed at the room's corner plus the layer's `offset`, with the layer's `repeatX`, `repeatY` and `scroll`.
 
 **Collision.** `collisionLayer` on a tile layer names a collision layer registered with `collision.NameLayers`, or in a script game listed in the [`collisionLayers` of `game.json`](game-config.md#collision-layers). `LoadRoom` builds a [collision grid](tilemaps.md#collision-grid) from that layer's cells in the room, with the tile shapes of whichever tileset each cell uses (exact shapes included), places it at the room's position (`NewCollisionGridAt`, negative positions too) and adds it to `collision.SpaceOf(e.World())` with that layer; unloading the room removes it. A world without `collisionLayer` layers creates no `Space`, so collision stays opt-in. `worldmap.AddCollision(w, m, world, pos)` does the same without `game.Engine` and returns a `*RoomCollision` with `Grids()` and `Remove()`. A `dataOnly` tile layer with `collisionLayer` is invisible collision terrain, painted in each room like any tile layer:
 
@@ -366,9 +368,10 @@ In one band, the tile or image layer draws before objects of the same sublayer (
 A room's `objects` is one [GOD document](../god/game-object-definition.md#document): one scope for entity references and ids unique in the room. A record is a GOD object record plus an optional `layer`, the id of an `objects` layer of the world. The loader removes `layer` and hands the rest to `god`.
 
 - **Objects that draw nothing** (exits, spawn points, triggers, script-only objects) need no `layer`.
-- **An object that draws** (`Sprite`, `NineSlice`, `Label` or `ParticleEmitter`, also from its prefab) needs a `layer`; without one the room fails to load.
+- **An object that draws** (`Sprite`, `NineSlice`, `ParallaxPanel`, `Label` or `ParticleEmitter`, also from its prefab) needs a `layer`; without one the room fails to load.
 - **The authored `Layer` is a sublayer offset.** At spawn, after prefab expansion and before any system runs, every drawn component of a root (no `hierarchy.Parent`) or of a `LayerAbsolute` child gets `base + Layer`. An offset outside 0 to 99 fails the room.
 - **Relative children are left alone.** The [hierarchy](hierarchy.md#draw-layer) derives a `LayerRelative` child's layer from its parent plus `LayerOffset`, as everywhere. A chain of offsets that leaves the band is not checked.
+- **Outside the room** an object goes on as inside: it moves, collides, runs its scripts and draws, except that a [`ParallaxPanel`](components.md#parallaxpanel) is cropped at the border. It belongs to its room wherever it is, and goes when the room unloads. An object that code or a script spawns belongs to no room and stays until something despawns it.
 - **Prefab instances.** The record's `layer` applies to the instance's root and its `LayerAbsolute` parts, so the prefab's own order (a shadow under the body, a sword over the hero) survives:
 
 ```json

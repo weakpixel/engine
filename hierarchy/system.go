@@ -35,6 +35,7 @@ type System struct {
 	parents    ecs.View1[Parent]
 	sprites    ecs.View1[gfx.Sprite]
 	nineSlices ecs.View1[gfx.NineSlice]
+	panels     ecs.View1[gfx.ParallaxPanel]
 	labels     ecs.View1[gfx.Label]
 	particles  ecs.View1[gfx.ParticleEmitter]
 	dead       []ecs.Entity // reused; entities to delete after the loop
@@ -50,6 +51,7 @@ func NewSystem(w *ecs.World) *System {
 		parents:    ecs.NewView1[Parent](w),
 		sprites:    ecs.NewView1[gfx.Sprite](w),
 		nineSlices: ecs.NewView1[gfx.NineSlice](w),
+		panels:     ecs.NewView1[gfx.ParallaxPanel](w),
 		labels:     ecs.NewView1[gfx.Label](w),
 		particles:  ecs.NewView1[gfx.ParticleEmitter](w),
 	}
@@ -116,9 +118,10 @@ func (s *System) walk(e ecs.Entity, p *Parent) (n int, root ecs.Entity, ok bool)
 func (s *System) writeLayers(e ecs.Entity, n int) {
 	sp := s.sprites.GetOrNil(e)
 	ns := s.nineSlices.GetOrNil(e)
+	pp := s.panels.GetOrNil(e)
 	lb := s.labels.GetOrNil(e)
 	pt := s.particles.GetOrNil(e)
-	if sp == nil && ns == nil && lb == nil && pt == nil {
+	if sp == nil && ns == nil && pp == nil && lb == nil && pt == nil {
 		return
 	}
 	acc := int32(s.chain[0].Local.LayerOffset)
@@ -142,6 +145,9 @@ func (s *System) writeLayers(e ecs.Entity, n int) {
 	if ns != nil {
 		ns.Layer = layer
 	}
+	if pp != nil {
+		pp.Layer = layer
+	}
 	if lb != nil {
 		lb.Layer = layer
 	}
@@ -151,13 +157,16 @@ func (s *System) writeLayers(e ecs.Entity, n int) {
 }
 
 // drawnLayer returns the layer of e's first drawn component: Sprite, then
-// NineSlice, Label, ParticleEmitter.
+// NineSlice, ParallaxPanel, Label, ParticleEmitter.
 func (s *System) drawnLayer(e ecs.Entity) (int16, bool) {
 	if sp := s.sprites.GetOrNil(e); sp != nil {
 		return sp.Layer, true
 	}
 	if ns := s.nineSlices.GetOrNil(e); ns != nil {
 		return ns.Layer, true
+	}
+	if pp := s.panels.GetOrNil(e); pp != nil {
+		return pp.Layer, true
 	}
 	if lb := s.labels.GetOrNil(e); lb != nil {
 		return lb.Layer, true

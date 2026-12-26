@@ -106,6 +106,7 @@ grid.Set(cx, cy, tilemap.CollisionNone)         // a wall broke; the map is unch
 - A tile sits on the **bottom-left corner** of its cell (Tiled's anchor), shifted by the tile's `Offset`. A tile taller than the cell reaches up into the cells above, as in Tiled.
 - A layer's `Offset` shifts it.
 - **Parallax** shifts the layer by `(camera center − map position) × (1 − parallax)`, as in Tiled. `Camera.Pos` is the camera center; the previous tick's shift uses the camera's previous view, so interpolation stays smooth.
+- An image layer's **`Scroll`** adds pixels per second times the clock of the [animated tiles](#animated-tiles), and the image repeats on that axis.
 - Moving a layer entity's `Transform.Pos` moves the layer. `Transform.Rot` and `Scale` are ignored.
 
 ### Flips
@@ -121,7 +122,7 @@ All cells with the same tile show the same frame, as in Tiled: `TilemapExtract` 
 
 `tilemap.Spawn(w, maps, h, opts)` creates one entity per **tile and image layer** that is not `DataOnly`, in draw order, with a `gfx.Transform` and a `tilemap.TileLayer{Map, Index, Layer, Hidden, Chunked, NoBackdrop, WorldAnchor, Tint, Shader, Params}`. The map must be Ready, otherwise `Spawn` returns an error and creates nothing. Deleting the entities is your job (`game.Engine.UnloadRoom` does it for the rooms it loaded).
 
-- `TileLayer.NoBackdrop` and `WorldAnchor` are for several maps side by side. A **backdrop** (`Layer.Backdrop()`) is an image layer that repeats or any layer with a parallax other than 1: it draws outside its map. `NoBackdrop` skips such a layer, so that only one map draws its sky. `WorldAnchor` counts the copies of a repeating image from the world's origin instead of the map's corner, on the axes it repeats along, so the pattern runs on unbroken from one map to the next. Both are off after `Spawn`.
+- `TileLayer.NoBackdrop` and `WorldAnchor` are for several maps side by side. A **backdrop** (`Layer.Backdrop()`) is an image layer that repeats or scrolls, or any layer with a parallax other than 1: it draws outside its map. `NoBackdrop` skips such a layer, so that only one map draws its sky. `WorldAnchor` counts the copies of a repeating image from the world's origin instead of the map's corner, on the axes it repeats along, so the pattern runs on unbroken from one map to the next. Both are off after `Spawn`.
 - A layer that is not visible spawns with `Hidden: true`. Toggling `TileLayer.Hidden` at run time is a field write, as for `gfx.Sprite`.
 - `TileLayer.Tint` is the layer's tint with its opacity folded into the alpha.
 - `TileLayer.Shader` and `Params` come from the layer's `Shader` and `Params` (`shader` and `shaderParams` in the [world](worlds.md#layers)). A layer in chunks runs its shader on each chunk, not on each tile, see [shaders](shaders.md#tile-layers). When the map is hot-reloaded, a layer made by `Spawn` takes the new layer's `Shader`, `Params` and `Chunked`, except a field game code has written since (it is compared with the value `Spawn` copied in); [hot reload](shaders.md#hot-reload).

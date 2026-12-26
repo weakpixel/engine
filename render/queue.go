@@ -27,6 +27,9 @@ type Queue struct {
 	// culled counts the items extract systems skipped this tick because they
 	// were outside the camera bounds (see AddCulled).
 	culled int
+	// panels are the images of the KindPanel items, apart from the items so
+	// that those stay small.
+	panels []Panel
 	// floor is the lowest layer Sort keeps while floored is set (see
 	// SetMinLayer). The zero Queue keeps every layer.
 	floor   int16
@@ -41,6 +44,7 @@ func (q *Queue) Reset() {
 	clear(q.items)
 	q.items = q.items[:0]
 	q.order = q.order[:0]
+	q.panels = q.panels[:0]
 	q.sorted = false
 	q.culled = 0
 }
@@ -50,6 +54,23 @@ func (q *Queue) Push(it Item) {
 	q.items = append(q.items, it)
 	q.sorted = false
 }
+
+// PushPanel appends a KindPanel item that draws the images of p. It.Pos,
+// It.Origin and It.Size place the frame, It.Color tints every image; It.Rot
+// and the flips are ignored. It.Sprite should be one of the images: panels are
+// batched by it. A queue holds 65,536 panels; more are dropped.
+func (q *Queue) PushPanel(it Item, p Panel) {
+	if len(q.panels) > math.MaxUint16 {
+		return
+	}
+	it.Kind, it.panel = KindPanel, uint16(len(q.panels))
+	q.panels = append(q.panels, p)
+	q.Push(it)
+}
+
+// PanelOf returns the images of a KindPanel item of the queue. The pointer is
+// valid until the next PushPanel or Reset.
+func (q *Queue) PanelOf(it *Item) *Panel { return &q.panels[it.panel] }
 
 // Sprite appends a world-space sprite item with Scale (1,1) at pos, moved
 // from prev (see Item.MovedFrom), and returns a pointer to the slot for
@@ -185,7 +206,9 @@ func (q *Queue) Sort(cfg *LayerConfig, sprites SpriteStore) {
 // keyed reports whether items of kind k have a batch key. Canvases have one
 // (0, see fillKeys) so that the comparison stays a strict weak order when
 // canvases and sprites share a layer.
-func keyed(k Kind) bool { return k == KindSprite || k == KindNineSlice || k == KindCanvas }
+func keyed(k Kind) bool {
+	return k == KindSprite || k == KindNineSlice || k == KindPanel || k == KindCanvas
+}
 
 // fillKeys fills q.keys with each sprite item's batch key (shader slot,
 // texture slot) and returns it, or returns nil when there is no store to look
@@ -200,7 +223,7 @@ func (q *Queue) fillKeys(sprites SpriteStore) []uint64 {
 	}
 	q.keys = slices.Grow(q.keys[:0], len(q.items))[:len(q.items)]
 	for i := range q.items {
-		if it := &q.items[i]; it.Kind == KindSprite || it.Kind == KindNineSlice {
+		if it := &q.items[i]; it.Kind == KindSprite || it.Kind == KindNineSlice || it.Kind == KindPanel {
 			q.keys[i] = uint64(it.Shader.Index())<<32 | uint64(sprites.Get(it.Sprite).Texture.Index())
 		} else if it.Kind == KindCanvas {
 			q.keys[i] = 0

@@ -16,8 +16,8 @@ type drawnLayer struct {
 }
 
 // drawnLayers returns the Layer fields of en's drawn components: the ones
-// the hierarchy also moves (Sprite, NineSlice, Label, ParticleEmitter).
-// The pointers are valid until the next structural change of en.
+// the hierarchy also moves (Sprite, NineSlice, ParallaxPanel, Label,
+// ParticleEmitter). The pointers are valid until the next structural change of en.
 func drawnLayers(w *ecs.World, en ecs.Entity) []drawnLayer {
 	var out []drawnLayer
 	if c := ecs.GetCompOrNil[gfx.Sprite](w, en); c != nil {
@@ -25,6 +25,9 @@ func drawnLayers(w *ecs.World, en ecs.Entity) []drawnLayer {
 	}
 	if c := ecs.GetCompOrNil[gfx.NineSlice](w, en); c != nil {
 		out = append(out, drawnLayer{"NineSlice", &c.Layer})
+	}
+	if c := ecs.GetCompOrNil[gfx.ParallaxPanel](w, en); c != nil {
+		out = append(out, drawnLayer{"ParallaxPanel", &c.Layer})
 	}
 	if c := ecs.GetCompOrNil[gfx.Label](w, en); c != nil {
 		out = append(out, drawnLayer{"Label", &c.Layer})
@@ -42,9 +45,9 @@ func relativeChild(w *ecs.World, en ecs.Entity) bool {
 	return p != nil && p.Local.LayerMode == hierarchy.LayerRelative
 }
 
-// ResolveLayers moves the drawn components (Sprite, NineSlice, Label,
-// ParticleEmitter) of entity en into the band of the world layer id: their
-// authored Layer is a sublayer offset and becomes Base(layer) + offset. A
+// ResolveLayers moves the drawn components (Sprite, NineSlice,
+// ParallaxPanel, Label, ParticleEmitter) of entity en into the band of the
+// world layer id: their authored Layer is a sublayer offset and becomes Base(layer) + offset. A
 // LayerRelative child is left alone, because the hierarchy derives its
 // layers from its parent. game.Engine.LoadRoom calls it for every spawned
 // room object, once, before any system runs.
@@ -74,6 +77,15 @@ func ResolveLayers(w *ecs.World, en ecs.Entity, t LayerTable, layer string) erro
 		*f.layer += base
 	}
 	return errors.Join(errs...)
+}
+
+// CropToRoom crops what en draws to room, the rectangle of the room it was
+// placed in: a gfx.ParallaxPanel; other components draw across the border.
+// The zero Rect takes the crop away.
+func CropToRoom(w *ecs.World, en ecs.Entity, room gfx.Rect) {
+	if p := ecs.GetCompOrNil[gfx.ParallaxPanel](w, en); p != nil {
+		p.Room = room
+	}
 }
 
 // MoveLayers moves the drawn components of en from the bands of table from

@@ -24,7 +24,7 @@ const transformKey = "Transform"
 
 // layerKeys are the components that have a render Layer, as in the editor's
 // bridge.
-var layerKeys = []string{"Sprite", "NineSlice", "Label", "ParticleEmitter"}
+var layerKeys = []string{"Sprite", "NineSlice", "ParallaxPanel", "Label", "ParticleEmitter"}
 
 // freshID returns "<base>-<n>" (base lower-cased) with the smallest n >= 1
 // that no id in used has, as the editor's bridge does for a new object.

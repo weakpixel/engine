@@ -103,6 +103,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		"image":          xAsset(strS("Image layers: the picture of rooms that set none, root-relative."), "sprite"),
 		"repeatX":        boolS(""),
 		"repeatY":        boolS(""),
+		"scroll":         vec,
 	})
 	return map[string]any{
 		"$schema": jsonSchemaURL, "title": "weakpixel world (*.world.json)",

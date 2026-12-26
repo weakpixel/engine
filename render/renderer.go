@@ -251,6 +251,8 @@ func (r *Renderer) Draw(dst *ebiten.Image, q *Queue, cam *Camera, alpha float64)
 			r.drawCanvas(target, it, t)
 		case KindNineSlice:
 			r.drawNineSlice(target, it, t)
+		case KindPanel:
+			r.drawPanel(target, it, a, t)
 		}
 	}
 	r.flush()
