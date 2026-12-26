@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.3](https://github.com/weakpixel/engine/compare/v0.2.2...v0.2.3) (2026-12-26)
+
+
+### Features
+
+* **gfx:** a parallax panel draws through a shader ([#149](https://github.com/weakpixel/engine/issues/149)) ([0dde974](https://github.com/weakpixel/engine/commit/0dde97410de43fde0d2c6b5d30e23c2d594df9e5))
+* glow of a layer, and post effects in game.json ([#153](https://github.com/weakpixel/engine/issues/153)) ([dc3afe8](https://github.com/weakpixel/engine/commit/dc3afe8cc278eeb1bc88ab98b4ba5d306454acf3))
+* keep tiles on the tile grid, and check a layer's tilesets ([#148](https://github.com/weakpixel/engine/issues/148)) ([1d0f185](https://github.com/weakpixel/engine/commit/1d0f185792e2a561e66fd6b37f9b02b949fd25b8))
+* **room:** RoomLeave on unload, one-way tile layers and eased layer effects ([#151](https://github.com/weakpixel/engine/issues/151)) ([693ced5](https://github.com/weakpixel/engine/commit/693ced5e86d48a17a4b5c8bf8f87094ca2092487))
+* **worldmap:** one effect over several layers ([#152](https://github.com/weakpixel/engine/issues/152)) ([55b71ba](https://github.com/weakpixel/engine/commit/55b71ba78c9710c241280a2ae5a997847d4bd5e7))
+
 ## [0.2.2](https://github.com/weakpixel/engine/compare/v0.2.1...v0.2.2) (2026-12-26)
 
 
