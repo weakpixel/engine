@@ -70,7 +70,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `world.collision-layers` | `collisionLayers` (world messages). |
 | `world.layer-chunks` | A tile layer's `chunked` is read; an older build ignores it. |
 | `world.image-scroll` | An image layer's `scroll` is read; an older build refuses it. |
-| `world.one-way-tiles` | A tile layer's `oneWay` is read; an older build refuses it. |
+| `world.effect-from`, `world.one-way-tiles` | A layer's `effectFrom` and a tile layer's `oneWay` are read; an older build refuses them. |
 | `world.transitions` | `transitions` and `previewTransition` (world messages). |
 | `game.config` | The build reads the text of `game.json` from the page's `gameConfig`. |
 | `game.script` | The build is the level editor of a script game (`wpix-runtime`, tags `editor`): it builds its game from the page's `gameScript`. A host puts `game.gs` on the page only when it is there; a release without it cannot open script games. |

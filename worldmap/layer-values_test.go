@@ -236,3 +236,46 @@ func TestUpdateRoomEffects(t *testing.T) {
 		}
 	}
 }
+
+// TestUpdateEffectRange: a reload gives an effect the layers from its
+// effectFrom on, also those another effect had before, and a group of the
+// game on one of them is an error that changes nothing.
+func TestUpdateEffectRange(t *testing.T) {
+	const fogLayer, actors = `{"id":"fog",`, `{"id":"actors","kind":"objects","ySort":true}`
+	over := strings.Replace(world, fogLayer, fogLayer+`"effectFrom":"back",`, 1)
+	single := strings.Replace(world, actors, `{"id":"actors","kind":"objects","effectFrom":"back","effect":{}}`, 1)
+	var groups render.GroupConfig
+	in, err := Install(loadWorld(t, single), nil, &groups)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := func(when, id string, from, to int16, n int) {
+		t.Helper()
+		g, ok := in.Group(id)
+		if o := groups.Options(g); !ok || o.From != from || o.To != to || groups.Len() != n {
+			t.Errorf("%s: %s covers %d..%d, %d groups; want %d..%d and %d", when, id, o.From, o.To, groups.Len(), from, to, n)
+		}
+	}
+	want("installed", "actors", 0, 199, 2)
+	update := func(doc string) error {
+		ok, err := in.Update(loadWorld(t, doc))
+		if ok != (err == nil) {
+			t.Errorf("Update = %v, %v", ok, err)
+		}
+		return err
+	}
+	if err := update(over); err != nil {
+		t.Fatal(err)
+	}
+	want("another layer takes them", "fog", 0, 299, 1)
+	if err := update(world); err != nil {
+		t.Fatal(err)
+	}
+	want("alone again", "fog", 200, 299, 1)
+
+	groups.Add(render.GroupOptions{From: 50, To: 60})
+	if err := update(over); err == nil || !strings.Contains(err.Error(), "layers[fog].effect: band 0..299 overlaps a layer group of the game") {
+		t.Errorf("over a group of the game: %v", err)
+	}
+	want("refused", "fog", 200, 299, 2)
+}

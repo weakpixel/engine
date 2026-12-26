@@ -44,7 +44,8 @@ func CreateLayer(doc []byte, l worldfile.Layer, index int) ([]byte, error) {
 
 // DuplicateLayer inserts a copy of the layer id as newID directly in front of
 // it, with every setting and custom property but no name, so a
-// list shows the two apart. The editor's snap grid of the layer is copied too.
+// list shows the two apart, and with an effect that covers the copy alone.
+// The editor's snap grid of the layer is copied too.
 //
 // With content, every room that has cells, a picture or effect values of its
 // own for the layer gets the same for the copy; without, the copy is empty in
@@ -75,6 +76,10 @@ func DuplicateLayer(doc []byte, id, newID string, content bool) ([]byte, error) 
 	layer, err := set(doc[span.Start:span.End:span.End], newID, "id")
 	if err == nil && w.f.Layers[i].Name != "" {
 		layer, err = jsonedit.Delete(layer, "name")
+	}
+	if err == nil {
+		// The layers behind stay with the original's effect.
+		layer, err = remove(layer, "effectFrom")
 	}
 	if err != nil {
 		return done(nil, err)
@@ -111,6 +116,11 @@ func copyMember(doc []byte, id, newID string, path ...any) ([]byte, error) {
 // back, len(layers)-1 the front), keeping its text. Every layer between
 // the two positions shifts one band, so what they draw changes order;
 // rooms are not touched, they name layers by id.
+//
+// The layers that its effect covers ([worldfile.Layer.EffectFrom]) go along. A layer
+// that lands between the layers another effect covers is covered too, which
+// is an error for one with an effect of its own; one that leaves them is not
+// covered any more, and "effectFrom" follows.
 func MoveLayer(doc []byte, id string, index int) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
@@ -123,25 +133,57 @@ func MoveLayer(doc []byte, id string, index int) ([]byte, error) {
 	if index < 0 || index >= len(w.f.Layers) {
 		return nil, fmt.Errorf("worldedit: layer index %d is out of range [0, %d]", index, len(w.f.Layers)-1)
 	}
-	if from == index {
-		return doc, nil
+	ids := layerIDsOf(w.f)
+	order := reorder(w.f, from, index)
+	next := doc
+	// The effect ranges first, while the layers are where w.f has them.
+	for owner, l := range w.f.Layers {
+		if l.EffectFrom == "" || owner == from {
+			continue
+		}
+		first := rangeAfter(w.f, owner, order, moving(w.f, from))
+		if err := w.checkMoveInto(owner, first, order, from); err != nil {
+			return nil, err
+		}
+		if first != l.EffectFrom {
+			if next, err = setEffectFrom(next, owner, first); err != nil {
+				return done(nil, err)
+			}
+		}
 	}
-	span, err := jsonedit.Find(doc, "layers", from)
-	if err != nil {
-		return nil, fmt.Errorf("worldedit: %w", err)
+	// One entry after the other to its place; the front ones first when the
+	// layer moves forward, so that a move of one layer moves only its text.
+	place := func(at int) {
+		if was := slices.Index(ids, order[at]); was != at && err == nil {
+			next, err = moveLayerText(next, was, at)
+			ids = slices.Insert(slices.Delete(ids, was, was+1), at, order[at])
+		}
 	}
-	text := append([]byte(nil), doc[span.Start:span.End]...)
-	next, err := jsonedit.Delete(doc, "layers", from)
-	if err != nil {
-		return nil, fmt.Errorf("worldedit: %w", err)
+	if index > from {
+		for at := range slices.Backward(order) {
+			place(at)
+		}
+	} else {
+		for at := range order {
+			place(at)
+		}
 	}
-	return done(jsonedit.Insert(next, text, index, "layers"))
+	return done(next, err)
+}
+
+// layerIDsOf returns the ids of the layers, back to front.
+func layerIDsOf(f *worldfile.File) []string {
+	ids := make([]string, len(f.Layers))
+	for i, l := range f.Layers {
+		ids[i] = l.ID
+	}
+	return ids
 }
 
 // layerKeys are the members of a layer that [SetLayer] writes, in the order
 // of [worldfile.Layer]: every one but "id", "kind" and "props" (see [SetProp]).
 var layerKeys = []string{
-	"name", "effect", "ySort", "offset", "opacity", "parallax", "visible", "tint", "shader", "shaderParams",
+	"name", "effect", "effectFrom", "ySort", "offset", "opacity", "parallax", "visible", "tint", "shader", "shaderParams",
 	"tilesets", "chunked", "collisionLayer", "oneWay", "dataOnly", "image", "repeatX", "repeatY", "scroll",
 }
 

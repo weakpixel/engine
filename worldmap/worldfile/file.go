@@ -86,6 +86,11 @@ type Layer struct {
 	Props Props `json:"props,omitempty"`
 	// Effect is a layer group over the band, nil for none; any kind.
 	Effect *Effect `json:"effect,omitempty"`
+	// EffectFrom is the id of the lowest layer that the effect covers: that
+	// one, this one and all between them are drawn as one picture. "" is this
+	// layer alone. It counts for the effects of rooms too, and a layer it
+	// covers has no effect of its own. Read it with [File.EffectRange].
+	EffectFrom string `json:"effectFrom,omitempty"`
 
 	// YSort sorts the band's sprites by Y. Objects layers only.
 	YSort bool `json:"ySort,omitempty"`

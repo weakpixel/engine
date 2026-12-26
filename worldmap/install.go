@@ -34,8 +34,8 @@ type Installed struct {
 
 // Install sets Y-sort on every render layer of the bands of w's ySort
 // layers, hides the bands of layers with "visible": false (owner
-// [render.HideGame]) and adds a layer group over each band with an effect in the
-// world or in one of its rooms. The group of a layer that only rooms give an
+// [render.HideGame]) and adds a layer group over each band, or the bands from
+// its "effectFrom" on, with an effect in the world or in one of its rooms. The group of a layer that only rooms give an
 // effect is off until [Installed.SetRoom] shows such a room. layers and
 // groups may be nil (nothing of that kind is installed). [Installed.Update]
 // takes a new version of w.
@@ -83,8 +83,10 @@ func (in *Installed) apply(w *World) error {
 	if err != nil {
 		return err
 	}
+	// A group whose range changed goes too, before any is added: its new
+	// range may be that of another old one.
 	for _, old := range in.effects {
-		if !slices.ContainsFunc(effects, func(fx effectGroup) bool { return fx.layer == old.layer }) {
+		if !slices.ContainsFunc(effects, old.sameLayers) {
 			in.groups.Remove(old.id)
 		}
 	}
@@ -92,7 +94,7 @@ func (in *Installed) apply(w *World) error {
 		fx := &effects[i]
 		old := in.effectAt(fx.layer)
 		switch {
-		case old == nil:
+		case old == nil || !old.sameLayers(*fx):
 			fx.id = in.groups.Add(fx.options(fx.file))
 		case old.file != fx.file:
 			fx.id, fx.room, fx.code = old.id, old.room, old.code
@@ -136,8 +138,10 @@ func (in *Installed) effectsOf(w *World) ([]effectGroup, error) {
 		if l.Effect == nil && !roomEffect(w.File, l.ID) {
 			continue
 		}
-		from, to := bandOf(in.table, i)
-		if in.effectAt(i) == nil && !in.groups.Free(from, to) {
+		first := w.File.EffectRange(i)
+		from, _ := bandOf(in.table, first)
+		_, to := bandOf(in.table, i)
+		if !in.freeOfGame(first, i) {
 			errs = append(errs, fmt.Errorf("layers[%s].effect: band %d..%d overlaps a layer group of the game", l.ID, from, to))
 			continue
 		}
@@ -148,6 +152,20 @@ func (in *Installed) effectsOf(w *World) ([]effectGroup, error) {
 		effects = append(effects, fx)
 	}
 	return effects, errors.Join(errs...)
+}
+
+// freeOfGame reports whether no group of the game is on the layers first to
+// last. A band in one of the groups of in is free: only one group can be
+// there.
+func (in *Installed) freeOfGame(first, last int) bool {
+	for i := first; i <= last; i++ {
+		from, to := bandOf(in.table, i)
+		own := slices.ContainsFunc(in.effects, func(fx effectGroup) bool { return fx.from <= from && to <= fx.to })
+		if !own && !in.groups.Free(from, to) {
+			return false
+		}
+	}
+	return true
 }
 
 // roomEffect reports whether a room gives the layer id, which has no effect
