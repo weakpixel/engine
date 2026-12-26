@@ -121,6 +121,16 @@ func TestGridShownAndDrawn(t *testing.T) {
 	}
 }
 
+// TestCoarseGridStep: cells too small to draw show every 8th line, then
+// every 64th, and larger ones are left as they are.
+func TestCoarseGridStep(t *testing.T) {
+	for _, tt := range []struct{ step, want float32 }{{16, 16}, {4, 4}, {3, 24}, {0.5, 4}, {0.25, 16}} {
+		if got := coarseGridStep(tt.step); got != tt.want {
+			t.Errorf("coarseGridStep(%v) = %v, want %v", tt.step, got, tt.want)
+		}
+	}
+}
+
 func ptr[T any](v T) *T { return &v }
 
 // TestMoveHandleSnapsItsAxis: the arrow drags along one axis; the snap
