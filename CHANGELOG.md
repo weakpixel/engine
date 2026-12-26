@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.2](https://github.com/weakpixel/engine/compare/v0.2.1...v0.2.2) (2026-12-26)
+
+
+### Features
+
+* parallax panel with up to four images, and scrolling image layers ([#144](https://github.com/weakpixel/engine/issues/144)) ([b307f56](https://github.com/weakpixel/engine/commit/b307f5695aec19af92842a2361634df1cb15a270))
+
+
+### Bug Fixes
+
+* **editor:** keep the grid of a world visible at every zoom ([#146](https://github.com/weakpixel/engine/issues/146)) ([e1c0564](https://github.com/weakpixel/engine/commit/e1c05647cdad62439b80f0b5abc4681f5654656a))
+* **editor:** resizing a panel in a room keeps its Layer ([#147](https://github.com/weakpixel/engine/issues/147)) ([336180c](https://github.com/weakpixel/engine/commit/336180c801842455a51ba061f50409192341a9c0))
+
 ## [0.2.1](https://github.com/weakpixel/engine/compare/v0.2.0...v0.2.1) (2026-12-26)
 
 
