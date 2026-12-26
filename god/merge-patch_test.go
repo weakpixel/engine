@@ -8,7 +8,7 @@ import (
 )
 
 // TestMergePatch runs the shared cases of testdata/merge-patch.json (the
-// VSCode extension runs the same file against its own merge).
+// MCP server's tests run the same file against its own merge).
 func TestMergePatch(t *testing.T) {
 	data, err := os.ReadFile("testdata/merge-patch.json")
 	if err != nil {

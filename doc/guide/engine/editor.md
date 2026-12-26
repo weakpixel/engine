@@ -20,11 +20,11 @@ A Go game made with `wpix new --go` does this: its `editor.go` is the reference.
 | `editor.New(Config)` | A session in edit mode. `Config.Path` names the document: a [world](#worlds) (`*.world.json`, optionally `#<room>`), or the prefab of a prefab stage; `Config.Events` receives [events](#events); `Config.OnReset` runs after Stop; `Config.OnOpen` runs when `OpenAt` switches files; `Config.Stage` makes it a [prefab stage](#stages). |
 | `Open(text)` | Loads the document. Every object needs a unique `"id"`. Errors are joined; nothing spawns then. A document whose [prefabs](#prefab-instances) are still loading opens empty and is applied once they are ready (`Pending()`, then an `Applied` event). |
 | `Apply(text)` | Applies a new version of the document [by id](#applying-a-document). All or nothing; waits for loading prefabs like `Open`. |
-| `Name()` | The top-level `"name"` of the last document `Open` accepted (`""` if none); a rejected document leaves it. The extension reads the file itself, so the protocol is unchanged. |
+| `Name()` | The top-level `"name"` of the last document `Open` accepted (`""` if none); a rejected document leaves it. The host reads the file itself, so the protocol is unchanged. |
 | `Pending()` | Whether a document given to `Open` or `Apply` waits for its prefabs. |
 | `Document()`, `IDs()`, `Entity(id)` | The open room or prefab as a `*game.Room`, its object ids in document order, an object's entity. |
 | `Select(ids...)`, `Selected()` | Set or read the selection (ids). |
-| `SetColliders(show)`, `Colliders()` | Turn the collider outlines of edit mode on (default) or off; read the state. The extension sends it with the `settings` message. |
+| `SetColliders(show)`, `Colliders()` | Turn the collider outlines of edit mode on (default) or off; read the state. The host sends it with the `settings` message. |
 | `Pick(worldPos)`, `Bounds(id)` | Front-most object at a world point; an object's world bounds. |
 | `Frame()` | Centers the camera on the selection, or on the whole room, and zooms so their bounds fill 90% of the view, at most 8x (bounds without width or height keep the zoom). Opening a room frames it. |
 | `Reveal()` | Pans the camera to the selection only when it is not inside the view shrunk by 10% per side; zoom stays. Nothing in Play or without a selection. |
@@ -254,14 +254,9 @@ func main() {
 
 `host.Run` connects the bridge (a plain `editor.Session` without a host), builds the FS, creates the engine and opens the file. A host sends the document after the game's `ready`; without one `host.Run` reads `Game.World` from the FS. `host.Build` does the same without running the window, for tests. The `editor.go` that `wpix new --go` writes is the reference.
 
-### Making a game editable in VSCode
-
-The older [VSCode extension](../tools.md#vscode-extension) runs the same editor build, so a game needs nothing more for it.
-The extension is no longer maintained.
-
 ### Stages
 
-The extension tells the page which stage to run (`globalThis.weakpixelHost.stage`) and which file to open first (`path`), and reloads the page when the stage changes, because Ebiten runs one game per process. Switching between two rooms, or two prefabs, stays in the page.
+The host tells the page which stage to run (`globalThis.weakpixelHost.stage`) and which file to open first (`path`), and reloads the page when the stage changes, because Ebiten runs one game per process. Switching between two rooms, or two prefabs, stays in the page.
 
 | Stage | Files | Runs |
 | --- | --- | --- |
@@ -283,7 +278,7 @@ To keep every such component data only, set `DataOnly` in `host.Game` (or `app.E
 #### A game's own wpix-editor
 
 When schema components are not enough, because a prefab should hold the game's own Go types or run the game's edit mode systems or drawing, the game builds its own `wpix-editor`: a `main` package that imports the game's packages and calls `app.Main` (package `github.com/weakpixel/engine/editor/app`) with an `app.Extension`.
-It is the engine's `wpix-editor` (every tool and the prefab stage) plus what the extension adds:
+It is the engine's `wpix-editor` (every tool and the prefab stage) plus what the `Extension` adds:
 
 ```go
 //go:build js && wasm
@@ -310,7 +305,7 @@ Name its folder in [`.weakpixel.json`](../project-file.md) as `editor.tools` (fo
 
 `host.Game` has the same `Prefab` hook, so the game's editor build and its own `wpix-editor` can share one function; `host.Build` calls it in the prefab stage only.
 The game's packages are linked, so their components are their Go types there; the GOD files of the page still register any component the build does not link.
-The tools ignore the extension.
+The tools ignore the `Extension`.
 The build depends on the game's code, so a host rebuilds it when the game's Go files change, where the engine's `wpix-editor` depends on the engine version only.
 Leave `editor.tools` out unless the prefab stage needs the game's code: the engine's build opens every prefab.
 

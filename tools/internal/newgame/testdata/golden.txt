@@ -4,7 +4,7 @@
 /screenshots/
 -- .vscode/extensions.json --
 {
-  "recommendations": ["weakpixel.vscode-weakpixel", "golang.go"]
+  "recommendations": ["golang.go"]
 }
 -- .weakpixel.json --
 {
@@ -29,7 +29,7 @@ A 2D game on the Weakpixel Engine (`github.com/weakpixel/engine`, an ECS plus a 
 ## Where things are
 
 - `game/`: the game. Components and Game Objects (`+game:*` markers) in `components.go`, one system per file, settings and actions in `game.go`.
-- `main.go`: window only. `editor.go`: the VSCode editor build (`-tags editor`).
+- `main.go`: window only. `editor.go`: the level editor build (`-tags editor`).
 - `assets/`: the asset library. Asset keys are paths from `assets/`. Levels are the rooms of `*.world.json` files, prefabs are `*.prefab.json`.
 
 ## Rules
@@ -100,7 +100,7 @@ web-dev:
 	cp "$(GOROOT)/lib/wasm/wasm_exec.js" web/index.html build/web-dev/
 	go tool wpix serve --assets assets build/web-dev
 
-# The level editor in a window, without VSCode.
+# The level editor in a window, without Weakpixel Studio.
 editor:
 	go run -tags editor .
 
@@ -133,7 +133,7 @@ make test     # the game's tests, without a window
 | `make web` | The browser build in `build/web/`; `make serve` serves it on http://localhost:8080 |
 | `make web-packed` | The browser build with the assets as packs, fetched over HTTP, in `build/web-packed/` |
 | `make web-dev` | The browser build for development: serves it on http://localhost:8080 and reloads the assets you save in the open page |
-| `make editor` | The level editor in a window, without VSCode |
+| `make editor` | The level editor in a window, without Weakpixel Studio |
 
 The engine's command-line tools run as `go tool wpix <command>` at the engine version in `go.mod` (`go tool wpix help` lists them). `go tool wpix-editor assets/<file>.png` opens a texture in the engine's preview, with a grid, pan and zoom; any asset file opens in the tool of its kind (`go tool wpix-editor help` lists them).
 
@@ -145,23 +145,23 @@ The engine's command-line tools run as `go tool wpix <command>` at the engine ve
 | `assets.go`, `assets_web.go` | Where the assets come from: embedded, or packs over HTTP in the `webassets` browser build |
 | `zz__gen.assets_embed.go` | The embed list of `assets/`, written by `make generate` |
 | `watch.go`, `watch_web.go` | Pushed asset changes for hot reload: none, or from the dev server in the `webdev` browser build |
-| `editor.go` | The editor build (`-tags editor`) that the VSCode extension runs |
+| `editor.go` | The editor build (`-tags editor`) that Weakpixel Studio runs |
 | `main_test.go`, `editor_test.go` | Run the game, and the editor build, without a window: the player walks, the editor opens the world |
 | `game/game.go` | Settings, input actions, `AddSystems` and the first room |
 | `game/components.go` | The `PlayerControl` component and the `Player` view |
 | `game/player-system.go` | Moves the player by the move action |
 | `assets/` | The [asset library](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#the-layout): `global/` loads at start, every other folder is a package (`start/` holds the first world) |
 | `assets/.assetignore` | Files in `assets/` the game does not ship ([`.gitignore` syntax](https://github.com/weakpixel/engine/blob/main/doc/guide/engine/asset-library.md#ignoring-files)) |
-| `assets/start/start.world.json` | The first world and its room. Open it in VSCode to edit it |
+| `assets/start/start.world.json` | The first world and its room. Open it in Weakpixel Studio to edit it |
 | `assets/global/prefabs/player.prefab.json` | The player prefab the room places |
 | `assets/global/input/player.bindings.json` | Keys and gamepad buttons of the actions |
-| `build/god/` | Generated GOD files (not committed): the schema of every Game Object, read by the editor extension. Run `go generate ./...` once after cloning |
+| `build/god/` | Generated GOD files (not committed): the schema of every Game Object, read by the editor. Run `go generate ./...` once after cloning |
 | `web/index.html` | The page of the browser build |
 | `.weakpixel.json` | [Project settings](https://github.com/weakpixel/engine/blob/main/doc/guide/project-file.md) for the tools and the editor |
 
-## Editing levels in VSCode
+## Editing levels
 
-Install the [Weakpixel VSCode extension](https://github.com/weakpixel/weakpixel-engine-vscode) (`.vscode/extensions.json` recommends it) and open `assets/start/start.world.json`: the game runs in the editor tab, and every change is written into the file.
+Open this folder in [Weakpixel Studio](https://github.com/weakpixel/studio) and select `assets/start/start.world.json`: the game runs in the editor, and every change is written into the file.
 
 ## Learn more
 
@@ -336,11 +336,11 @@ import (
 	"example.com/mygame/game"
 )
 
-// main is the editor build's entry: the VSCode extension builds this
+// main is the editor build's entry: Weakpixel Studio builds this
 // package with -tags editor to WebAssembly and shows the game in the level
 // editor (go run -tags editor . opens the editor in a window). The host
 // connects the editor and opens the world; the game only adds its systems.
-// See doc/guide/engine/editor.md#making-a-game-editable-in-vscode.
+// See doc/guide/engine/editor.md#making-a-game-editable.
 func main() {
 	if err := host.Run(editorGame()); err != nil {
 		log.Fatal(err)
@@ -360,7 +360,7 @@ func editorGame() host.Game {
 }
 
 // diskAssets is the assets folder on disk: the editor build embeds nothing.
-// In VSCode the workspace's files are read over HTTP instead and there is no
+// In Weakpixel Studio the project's files are read over HTTP instead and there is no
 // folder.
 func diskAssets() (fs.FS, error) {
 	if st, err := os.Stat("assets"); err == nil && st.IsDir() {
@@ -395,7 +395,7 @@ func TestEditorBuild(t *testing.T) {
 		cfg.InlineAssets = true // loads take the same ticks in every run
 		return cfg, err
 	}
-	e, s, err := host.Build(g, host.Page{}) // no VSCode page outside a browser
+	e, s, err := host.Build(g, host.Page{}) // no host page outside a browser
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,7 +442,7 @@ type Player struct {
 -- game/game.go --
 // Package game is the game: its components and Game Objects, its systems and
 // its input actions. The main package only opens a window around it, and the
-// editor build (editor.go) runs the same systems inside the VSCode level
+// editor build (editor.go) runs the same systems inside the level
 // editor.
 package game
 
@@ -494,7 +494,7 @@ func Config(cfg engine.Config, fsys fs.FS) (engine.Config, error) {
 	cfg.Input.Bindings = bindings
 	// Development hotkey: F12 saves the frame as a PNG in screenshots/ (F9
 	// in a browser, which keeps F12 for its developer tools). Under the
-	// editor the PNG goes to VSCode. Delete the line to turn it off.
+	// editor the PNG goes to the editor host. Delete the line to turn it off.
 	cfg.Screenshots.Key = engine.DevScreenshotKey()
 	return cfg, nil
 }

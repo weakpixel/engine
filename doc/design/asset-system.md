@@ -40,7 +40,7 @@ Asset hot reload follows one mental model: development only, opt-in, atomic per 
 What the engine adds:
 
 - **Sources of pushed changes.**
-  The VSCode extension's file watcher sends `assetsChanged`; in the browser the dev server (`tools/internal/devserver`, `wpix serve`) polls the asset tree on the server, where a stat is cheap, and streams batches of keys as server-sent events, which the page reads with `httpfs.WatchChanges`.
+  An editor host's file watcher sends `assetsChanged`; in the browser the dev server (`tools/internal/devserver`, `wpix serve`) polls the asset tree on the server, where a stat is cheap, and streams batches of keys as server-sent events, which the page reads with `httpfs.WatchChanges`.
   `game.Config.AssetChanges` hands every pending batch to `Server.Changed` at the start of the assets stage, so a reload starts in the tick the change arrived in.
 - **Why it's safe mid-game:** swaps happen inside `Update`, which `AssetSystem` runs before every other system; the render queue stores handles, not images; `Draw` resolves handles after the swap.
 - **Derived data** follows `EventModified` or `Store.Version`: the input system's bindings, shader recompiles, re-cut atlases, tilesets and clip sets.

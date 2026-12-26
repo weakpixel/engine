@@ -32,7 +32,7 @@ func registerMultiSchema() {
 	RegisterComponent(ComponentSchema{Group: "x", Name: "Links", RuntimeID: ecs.RegisterComp[testLinks](), Schema: linksSchema(), Decode: DecodeFunc[testLinks]()})
 }
 
-// expandFixture is testdata/prefab-expand.json, shared with the extension.
+// expandFixture is testdata/prefab-expand.json.
 type expandFixture struct {
 	Prefabs []struct {
 		Key string
@@ -123,8 +123,7 @@ func multiWorld(t *testing.T) (*ecs.World, PrefabMap) {
 	return w, m
 }
 
-// TestPrefabExpandInstance runs the shared cases of testdata/prefab-expand.json
-// (the VSCode extension runs the same file against its own expansion).
+// TestPrefabExpandInstance runs the cases of testdata/prefab-expand.json.
 func TestPrefabExpandInstance(t *testing.T) {
 	fx, m := loadExpandFixture(t)
 	for _, tc := range fx.Cases {

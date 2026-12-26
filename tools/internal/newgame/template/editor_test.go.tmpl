@@ -24,7 +24,7 @@ func TestEditorBuild(t *testing.T) {
 		cfg.InlineAssets = true // loads take the same ticks in every run
 		return cfg, err
 	}
-	e, s, err := host.Build(g, host.Page{}) // no VSCode page outside a browser
+	e, s, err := host.Build(g, host.Page{}) // no host page outside a browser
 	if err != nil {
 		t.Fatal(err)
 	}

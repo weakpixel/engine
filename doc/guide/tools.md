@@ -20,7 +20,7 @@ The engine's command-line tools are subcommands of one command, `wpix`. It runs 
 | [`wpix mcp`](#mcp) | Serves the project to an AI agent over the Model Context Protocol: components, presets and features, assets, worlds and prefabs |
 | `wpix help [command]`, `wpix version` | Lists the commands or shows one command's usage; prints the module version |
 | [`wpix-runtime`](engine/script-games.md) | Runs a script-only game: a folder with `game.gs` and `assets/` (its own command, `tools/wpix-runtime`; `wpix run` downloads and starts it) |
-| [Editors](#editors) | Weakpixel Studio, `wpix-editor` and the older VSCode extension |
+| [Editors](#editors) | Weakpixel Studio and `wpix-editor` |
 
 Every subcommand exits 0 on success, 1 on errors in the input and 2 on a usage error. The commands are built on [Cobra](https://github.com/spf13/cobra): flags are GNU style (`--long`, and `-o` where a command has an output file), may stand before or after the arguments, and a single-dash long flag such as `-format` is a usage error. `wpix help <command>` (or `<command> --help`) lists a command's flags. Shell completion scripts are not provided.
 
@@ -218,7 +218,7 @@ What it creates:
 | Path | What |
 | --- | --- |
 | `go.mod` | The module, requiring the engine, with `tool github.com/weakpixel/engine/tools/wpix` |
-| `.weakpixel.json` | [Project settings](project-file.md): `god.specs` `build/god` (the default), `god.out` `build/god/project.god.json`, `godDoc.out` `build/god-doc`, `assets.root` `assets`, `editor.snap` `pixel`, `editor.grid` 8 |
+| `.weakpixel.json` | [Project settings](project-file.md): `god.specs` `build/god` (the default), `god.out` `build/god/project.god.json`, `godDoc.out` `build/god-doc`, `assets.root` `assets`, `editor.snap` `pixel` |
 | `main.go` | Opens the window and runs the game (not in the editor build). `-assets <dir>` reads loose files with hot reload, `-pack <dir>` writes the [packed build](engine/asset-library.md#packs) |
 | `assets.go`, `assets_web.go` | The asset library: embedded, or packs over HTTP in the browser build with the `webassets` tag |
 | `editor.go` | The [editor build](engine/editor.md#making-a-game-editable) (`-tags editor`) on `editor/host` |
@@ -229,7 +229,7 @@ What it creates:
 | `web/index.html` | The [web shell](engine/web.md) |
 | `Makefile` | `run`, `dev` (loose assets, hot reload), `generate`, `test`, `check`, `doc`, `web`, `web-packed`, `web-dev` (browser build with hot reload), `editor`, `serve`, `clean` |
 | `README.md`, `CLAUDE.md` | What each file is and the commands; short notes for coding agents that point to this guide |
-| `.vscode/extensions.json`, `.gitignore` | Recommends the Go extension and the older [VSCode extension](#vscode-extension); ignores `build/` and `*.wasm` |
+| `.vscode/extensions.json`, `.gitignore` | Recommends the Go extension of VSCode; ignores `build/` and `*.wasm` |
 
 The first world is `start/start.world.json` in the package `start`. `game.AddSystems` installs the [room director](engine/rooms.md) and `game.EnterFirstRoom` enters its room `start`, which mounts the package first (at once from embedded files, after its pack is mounted in the `webassets` build); the editor build does not call it, because the editor opens the world itself.
 
@@ -421,11 +421,6 @@ Safety: no tool runs code an agent supplies: no shell, no scripts, no `go run` o
 | [`wpix-editor`](engine/editor.md#wpix-editor) | One animation or effect file, or a preview of another asset, in a window |
 
 What a Go game needs for an editor is in [making a game editable](engine/editor.md#making-a-game-editable), and how the editor core and its protocol work in [doc/design/editor.md](../design/editor.md).
-
-### VSCode extension
-
-The older [weakpixel-engine-vscode](https://github.com/weakpixel/weakpixel-engine-vscode) runs the same editor build in a VSCode tab.
-It is no longer maintained; use Weakpixel Studio.
 
 ## make targets
 

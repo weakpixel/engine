@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// TestInitialValue runs the shared cases of testdata/initial-value.json (the
-// VSCode extension runs the same file against its own initialValue).
+// TestInitialValue runs the cases of testdata/initial-value.json.
 func TestInitialValue(t *testing.T) {
 	data, err := os.ReadFile("testdata/initial-value.json")
 	if err != nil {

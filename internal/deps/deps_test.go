@@ -414,7 +414,7 @@ func TestVoiceLibraryOnlyInSpeech(t *testing.T) {
 // TestToolShellDependencies checks that debugui and Cobra reach only the
 // native wpix-editor: the tool shell, the tools and the whole js/wasm
 // build of the command stay free of them. A game module that builds the wasm
-// editor for the VSCode extension then needs no go.sum entries for either.
+// editor for an editor host then needs no go.sum entries for either.
 func TestToolShellDependencies(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go tool not found")

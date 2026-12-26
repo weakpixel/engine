@@ -39,7 +39,7 @@ const (
 	StageWorld Stage = "world"
 )
 
-// Prefab stage look. The extension's settings will override these.
+// Prefab stage look. The editor host's settings will override these.
 var (
 	prefabBackground = color.RGBA{R: 0x24, G: 0x24, B: 0x2a, A: 0xff}
 )
@@ -47,7 +47,7 @@ var (
 // Game describes a game to the editor host.
 type Game struct {
 	// FS returns the game's own assets (in-memory extras, a folder on disk;
-	// an editor build embeds nothing). In the VSCode webview the workspace's
+	// an editor build embeds nothing). In an editor host's page the workspace's
 	// files are read first and these fill in what the workspace lacks;
 	// without a host page they are the assets. Nil, or a nil FS, is none.
 	FS func() (fs.FS, error)
@@ -85,7 +85,7 @@ type Game struct {
 }
 
 // Page is what the host page tells the game: which stage and file to open,
-// where the workspace's assets are, and how to reach the extension.
+// where the workspace's assets are, and how to reach the editor host.
 type Page struct {
 	// Stage is the stage to run; "" means StageWorld.
 	Stage Stage
@@ -125,13 +125,13 @@ type Page struct {
 	// is drawn, so screenshots are not served. It needs a bridge to a host
 	// (the game ends with the connection).
 	Headless bool
-	// Connect connects the bridge to the extension. Nil, or returning
+	// Connect connects the bridge to the editor host. Nil, or returning
 	// false, runs a plain editor session.
 	Connect func(editor.Config) (*bridge.Bridge, bool)
 }
 
 // PageFromHost reads the page the game runs in: the stage, first file and
-// asset root the extension put on globalThis.weakpixelHost. Outside a browser
+// asset root the editor host put on globalThis.weakpixelHost. Outside a browser
 // it returns a Page that connects to nothing.
 func PageFromHost() Page {
 	base, _ := hostlink.AssetBase()
@@ -196,7 +196,7 @@ func RunPage(g Game, p Page) error {
 
 // Build creates the engine and the editor session for page p without
 // running it, so tests can tick it. In the world stage the session starts
-// paused on p.Path; with a bridge the document comes from the extension,
+// paused on p.Path; with a bridge the document comes from the editor host,
 // without one the host opens the file from the assets.
 func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	if g.Config == nil {
@@ -333,8 +333,8 @@ func registerGOD(files []string, dataOnly bool) []error {
 }
 
 // reportTo returns an OnAssetError that sends every asset error to the
-// extension through br, so a broken file (a shader that does not compile
-// after a save) shows up in VSCode, and then calls next, or logs when next is
+// editor host through br, so a broken file (a shader that does not compile
+// after a save) shows up in the editor, and then calls next, or logs when next is
 // nil as the engine does by default.
 func reportTo(br *bridge.Bridge, next func(error)) func(error) {
 	if next == nil {

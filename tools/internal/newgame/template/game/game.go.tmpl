@@ -1,6 +1,6 @@
 // Package game is the game: its components and Game Objects, its systems and
 // its input actions. The main package only opens a window around it, and the
-// editor build (editor.go) runs the same systems inside the VSCode level
+// editor build (editor.go) runs the same systems inside the level
 // editor.
 package game
 
@@ -52,7 +52,7 @@ func Config(cfg engine.Config, fsys fs.FS) (engine.Config, error) {
 	cfg.Input.Bindings = bindings
 	// Development hotkey: F12 saves the frame as a PNG in screenshots/ (F9
 	// in a browser, which keeps F12 for its developer tools). Under the
-	// editor the PNG goes to VSCode. Delete the line to turn it off.
+	// editor the PNG goes to the editor host. Delete the line to turn it off.
 	cfg.Screenshots.Key = engine.DevScreenshotKey()
 	return cfg, nil
 }

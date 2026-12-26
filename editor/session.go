@@ -4,10 +4,10 @@
 // selects and drags objects with the mouse, moves an editor camera while the
 // game is paused, and runs Play/Stop.
 //
-// It has no widgets and no undo history. A shell drives it: the VSCode
-// extension sends every change of the document's text through [Session.Apply]
-// and turns the session's [Event]s into text edits, so VSCode owns undo,
-// save and diff. See doc/guide/engine/editor.md.
+// It has no widgets and no undo history. A shell drives it: the
+// editor host sends every change of the document's text through
+// [Session.Apply] and turns the session's [Event]s into text edits, so the
+// host owns undo, save and diff. See doc/guide/engine/editor.md.
 //
 // A Session is used from the game goroutine only.
 package editor

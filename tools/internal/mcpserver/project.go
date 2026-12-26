@@ -28,7 +28,7 @@ const enginePath = "github.com/weakpixel/engine"
 
 // isLibraryRoot reports whether dir is an asset library root: it holds a
 // library.json or a global/ folder. That marks the asset root when
-// assets.root is not set (the VSCode extension's rule, see
+// assets.root is not set (see
 // doc/guide/project-file.md).
 func isLibraryRoot(entries []os.DirEntry) bool {
 	for _, e := range entries {

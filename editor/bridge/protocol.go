@@ -1,6 +1,6 @@
 // Package bridge connects an editor.Session to a host over JSON messages:
-// the VSCode extension (through the webview, see transport_js.go) or, in
-// tests, a fake. The protocol is transport-agnostic; doc/design/editor.md
+// an editor host (through the page's script, see transport_js.go, or natively
+// over TCP) or, in tests, a fake. The protocol is transport-agnostic; doc/design/editor.md
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,

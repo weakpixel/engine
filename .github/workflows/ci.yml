@@ -35,10 +35,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Ebiten system libraries
+      - name: Libraries Ebiten loads at run time, and a display
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev xvfb
+          sudo apt-get install -y libasound2t64 libgl1 libxcursor1 libxi6 libxinerama1 libxrandr2 libxxf86vm1 xvfb
       - name: make all
         run: xvfb-run -a make all
       - name: generate and gofmt left no changes

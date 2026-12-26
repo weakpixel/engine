@@ -100,7 +100,7 @@ A release also carries what a host needs to edit a script project without a Go t
 - **Two more release assets, `wpix-editor_level.zip` and `wpix-editor_tools.zip`**, each with `game.wasm` and the `wasm_exec.js` of the toolchain that built it.
   The `editor-level` zip is `wpix-runtime` built with `-tags editor` for js/wasm.
   The tools zip is `tools/wpix-editor` for js/wasm: the prefab stage, sheets, animations and effects.
-  `build.sh editor` builds both through `go run ./tools/release/editor-files`, and the ubuntu job runs it.
+  `build.sh editor` builds both through `go run ./tools/release/editor-files`, and the release workflow runs it.
 - **`release.EnsureEditor(version)` returns the unpacked folders** (`editor-level` and `editor-tools` in the cache), downloaded and checked like `EnsureWeb`.
   `release.EditorFromSource(engineDir)` builds the same files with the same code (`release.BuildEditorFiles`) into `<engineDir>/build/editor-source/`; a host selects it with `WPIX_ENGINE_DIR`.
   `release` imports only the standard library, so programs in other modules can use it.

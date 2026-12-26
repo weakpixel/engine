@@ -659,7 +659,7 @@ func (b *Bridge) event(ev editor.Event) {
 	}
 }
 
-// ReportError sends err to the extension as an "error" message, which it
+// ReportError sends err to the editor host as an "error" message, which it
 // shows to the developer. The host uses it for asset load and reload
 // failures (a .kage that no longer compiles) and for GOD files the prefab
 // stage cannot read, which would otherwise only reach the webview console.

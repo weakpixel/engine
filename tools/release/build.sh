@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the assets of an engine release into <outdir> (doc/design/script-games.md,
-# "Releases"). CI runs it once per runner; it works the same on a developer machine:
+# "Releases"). CI runs it; it works the same on a developer machine:
 #
 #   tools/release/build.sh <version> <outdir> [part ...]
 #
@@ -10,9 +10,9 @@
 #
 #   wpix                 wpix_<os>_<arch>[.exe] for linux, darwin and windows on amd64 and
 #                        arm64: pure Go, cross-compiled.
-#   runtime_<os>_<arch>  wpix-runtime_<os>_<arch>[.exe]. Linux needs cgo for Ebiten, so
-#                        build it on a machine of that os and arch; darwin and windows
-#                        cross-compile.
+#   runtime              wpix-runtime_<os>_<arch>[.exe] for the same platforms, also
+#                        without cgo and cross-compiled.
+#   runtime_<os>_<arch>  The runtime of one platform.
 #   web                  wpix-runtime_web.zip: wpix-runtime.wasm, wasm_exec.js, index.html.
 #   editor               wpix-editor_level.zip (the level editor of script games) and
 #                        wpix-editor_tools.zip (the tool editors): each game.wasm and
@@ -20,11 +20,11 @@
 #   checksums            checksums.txt, the SHA-256 of every file in <outdir>, in the
 #                        format of sha256sum. Run it last.
 #
-# Without parts it builds wpix, web, editor and the runtime of this machine, then checksums.
+# Without parts it builds everything, then checksums.
 set -eu
 
 if [ $# -lt 2 ]; then
-	echo "usage: build.sh <version> <outdir> [wpix|runtime_<os>_<arch>|web|editor|checksums ...]" >&2
+	echo "usage: build.sh <version> <outdir> [wpix|runtime|runtime_<os>_<arch>|web|editor|checksums ...]" >&2
 	exit 2
 fi
 version=$1
@@ -66,24 +66,18 @@ build_wpix() {
 	done
 }
 
+build_runtimes() {
+	for t in $targets; do
+		build_runtime "$t"
+	done
+}
+
+# build_runtime <target>: the runtime of one platform.
 build_runtime() {
-	t=$1
-	case $t in
-	linux_*)
-		host="$(go env GOOS)_$(go env GOARCH)"
-		if [ "$t" != "$host" ]; then
-			echo "build.sh: wpix-runtime for $t needs cgo: build it on a $t machine (this one is $host)" >&2
-			exit 1
-		fi
-		name=wpix-runtime_$t
-		echo "build $name"
-		CGO_ENABLED=1 go build -trimpath -ldflags "$ldflags" -o "$out/$name" ./tools/wpix-runtime
-		;;
-	darwin_* | windows_*)
-		build_go "$t" ./tools/wpix-runtime wpix-runtime
-		;;
+	case " $targets " in
+	*" $1 "*) build_go "$1" ./tools/wpix-runtime wpix-runtime ;;
 	*)
-		echo "build.sh: unknown runtime target $t" >&2
+		echo "build.sh: unknown runtime target $1" >&2
 		exit 2
 		;;
 	esac
@@ -144,7 +138,7 @@ build_checksums() {
 }
 
 if [ $# -eq 0 ]; then
-	set -- wpix web editor "runtime_$(go env GOOS)_$(go env GOARCH)" checksums
+	set -- wpix runtime web editor checksums
 fi
 for part in "$@"; do
 	case $part in
@@ -152,6 +146,7 @@ for part in "$@"; do
 	web) build_web ;;
 	editor) build_editor ;;
 	checksums) build_checksums ;;
+	runtime) build_runtimes ;;
 	runtime_*) build_runtime "${part#runtime_}" ;;
 	*)
 		echo "build.sh: unknown part $part" >&2

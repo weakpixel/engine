@@ -65,7 +65,7 @@ type nullHost struct{}
 
 func (nullHost) Send([]byte) {}
 
-// connector is a Page.Connect that attaches a bridge with no extension and
+// connector is a Page.Connect that attaches a bridge with no editor host and
 // keeps it.
 type connector struct{ b *bridge.Bridge }
 
@@ -154,7 +154,7 @@ func TestUnknownStage(t *testing.T) {
 
 // TestLayeredFSDirectories: directories come from the page's file index and
 // the game's own files even when the HTTP side answers them with 401, as
-// VSCode's webview server does.
+// a host's asset server may.
 func TestLayeredFSDirectories(t *testing.T) {
 	web := http.StatusUnauthorized
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -233,7 +233,7 @@ func TestLayeredFSNoOwn(t *testing.T) {
 	}
 }
 
-// recordHost keeps what the bridge sends to the extension.
+// recordHost keeps what the bridge sends to the editor host.
 type recordHost struct {
 	msgs []map[string]any
 	// br is the bridge of openPrefabFiles.
@@ -247,9 +247,9 @@ func (h *recordHost) Send(data []byte) {
 	}
 }
 
-// TestAssetErrorsReachExtension: a failed asset is sent as an "error"
+// TestAssetErrorsReachHost: a failed asset is sent as an "error"
 // message, and the game's own OnAssetError still runs.
-func TestAssetErrorsReachExtension(t *testing.T) {
+func TestAssetErrorsReachHost(t *testing.T) {
 	g := newTestGame()
 	game0 := g.Config
 	var own []error
@@ -462,7 +462,7 @@ func TestPrefabGameGODComponents(t *testing.T) {
 }
 
 // openPrefab builds g's prefab stage on a page with the GOD file godText
-// and the prefab doc, sends the document as the extension does, and ticks
+// and the prefab doc, sends the document as the editor host does, and ticks
 // until it is applied.
 func openPrefab(t *testing.T, g Game, godText, doc string) (*game.Engine, *editor.Session) {
 	t.Helper()

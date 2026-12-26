@@ -13,7 +13,7 @@ import (
 // Document is the text document a [DocumentTool] edits. Tools hand it whole
 // texts from the format's encoder (the shell never diffs); how the text is
 // stored and undone depends on the backend: [FileDocument] natively,
-// [HostDocument] in VSCode.
+// [HostDocument] under an editor host.
 type Document interface {
 	// Text returns the current text.
 	Text() []byte
@@ -197,7 +197,7 @@ func (d *FileDocument) CheckDisk() (External, error) {
 	return ExternalReloaded, nil
 }
 
-// HostDocument is the document of the host page (VSCode): the extension owns
+// HostDocument is the document of the host page: the editor host owns
 // the text and its undo. Edit sends an edit message; the host answers with a
 // document message, which [HostDocument.Receive] filters for the echo of the
 // last edit.

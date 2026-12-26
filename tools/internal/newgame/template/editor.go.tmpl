@@ -13,11 +13,11 @@ import (
 	"{{.Module}}/game"
 )
 
-// main is the editor build's entry: the VSCode extension builds this
+// main is the editor build's entry: Weakpixel Studio builds this
 // package with -tags editor to WebAssembly and shows the game in the level
 // editor (go run -tags editor . opens the editor in a window). The host
 // connects the editor and opens the world; the game only adds its systems.
-// See doc/guide/engine/editor.md#making-a-game-editable-in-vscode.
+// See doc/guide/engine/editor.md#making-a-game-editable.
 func main() {
 	if err := host.Run(editorGame()); err != nil {
 		log.Fatal(err)
@@ -37,7 +37,7 @@ func editorGame() host.Game {
 }
 
 // diskAssets is the assets folder on disk: the editor build embeds nothing.
-// In VSCode the workspace's files are read over HTTP instead and there is no
+// In Weakpixel Studio the project's files are read over HTTP instead and there is no
 // folder.
 func diskAssets() (fs.FS, error) {
 	if st, err := os.Stat("assets"); err == nil && st.IsDir() {
