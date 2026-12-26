@@ -4,7 +4,7 @@
 
 ## Startup screen
 
-With `Config.Startup` set, the game shows a startup screen from its first frame until the initial assets have loaded, and for at least 5 seconds even when loading is faster. nil, the default, shows none. A project made with `wpix new` turns it on in its `main` (not in its tests or editor build).
+With `Config.Startup` set, the game shows a startup screen from its first frame until the initial assets have loaded, and for at least 5 seconds even when loading is faster. nil, the default, shows none. A project made with `wpix new --go` turns it on in its `main` (not in its tests or editor build), and a script game shows it unless [`game.json`](game-config.md) says `"startupScreen": false`.
 
 ```go
 // The default: the Weakpixel engine image on a dark background.

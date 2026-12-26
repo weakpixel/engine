@@ -12,6 +12,7 @@ Rooms are opt-in: `game` never imports `room`, and a game that does not call `ro
 - [Several worlds](#several-worlds)
 - [Custom transitions](#custom-transitions)
 - [Config](#config)
+- [From scripts](#from-scripts)
 - [Not covered](#not-covered)
 
 ## Setup

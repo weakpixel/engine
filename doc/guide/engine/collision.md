@@ -1,6 +1,6 @@
 # Collision
 
-Package `collision` (`github.com/weakpixel/engine/collision`, GOD group `collision`) finds overlapping colliders every tick, sends `Enter` and `Exit` events and answers point, rect and ray queries, also against tile grids. It detects only: nothing is moved. It is headless (`ecs`, `ecs/system`, `gfx` and the standard library) and opt-in: `game` never adds it.
+Package `collision` (`github.com/weakpixel/engine/collision`) finds overlapping colliders every tick, sends `Enter` and `Exit` events and answers point, rect and ray queries, also against tile grids. It detects only: nothing is moved. It is headless (`ecs`, `ecs/system`, `gfx` and the standard library) and opt-in: `game` never adds it.
 
 ```go
 var (

@@ -73,7 +73,8 @@ Scripts change a layer through `screen`, with the calls [`room`](worlds.md#layer
 screen.SetLayerParam("menus", 2, 0.5)            // Params.z of the shader
 screen.SetLayerClear("menus", rgba(0, 0, 0, 128))
 screen.SetLayerVisible("status", false)
-label := Label{Text: "Hi", Layer: screen.Layer("status")} // an object built in code
+world.Spawn(comp.Transform{Pos: vec2(8, 8)}, comp.ScreenSpace{},
+	comp.Label{Text: "Hi", Layer: screen.Layer("status")}) // an object built in code
 ```
 
 | Script | Go | Does |

@@ -1,0 +1,14 @@
+{
+  "name": "HUD",
+  "layer": "hud",
+  "objects": [
+    {
+      "id": "gems",
+      "components": {
+        "Transform": { "Pos": { "X": 8, "Y": 8 } },
+        "Label": { "Text": "Gems" },
+        "ScreenSpace": {}
+      }
+    }
+  ]
+}

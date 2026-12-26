@@ -26,22 +26,24 @@
 }
 ```
 
+An *editor host* is the program around the level editor: [Weakpixel Studio](https://github.com/weakpixel/studio), or another one that speaks the [editor protocol](../design/editor-protocol.md).
+
 | Key | Used by | Meaning | Without it |
 | --- | --- | --- | --- |
 | `engine` | `wpix run`, `wpix export` | The Weakpixel engine release a script project (one with a `game.gs` and no `go.mod`) runs on, `v` plus a version such as `v0.3.0`. `wpix new` writes the version of the `wpix` that made the project. A project with a `go.mod` ignores it: the engine version comes from `go.mod`. | The project cannot download a runtime; set `WPIX_RUNTIME` |
-| `god.specs` | `wpix gen`, `wpix doc` | Folder of the per-package GOD files. `go generate` writes each package's file there as `<group>.god.json`; `wpix doc` reads that folder when no inputs are given. The GOD files are build output: leave the key out and they go to `build/god` below the module root (ignored by git). Set it to a folder you commit if people without Go work in the project with the VSCode extension, which reads the files for the inspector, code lenses and the assets view. | `build/god` below the module root; `wpix doc` reads that folder when it exists, else `./...` |
+| `god.specs` | `wpix gen`, `wpix doc` | Folder of the per-package GOD files. `go generate` writes each package's file there as `<group>.god.json`; `wpix doc` reads that folder when no inputs are given. The GOD files are build output: leave the key out and they go to `build/god` below the module root (ignored by git). Set it to a folder you commit if people without Go work in the project with an editor, which reads the files for its inspector. | `build/god` below the module root; `wpix doc` reads that folder when it exists, else `./...` |
 | `god.out` | `wpix doc --format god` | The merged GOD of the whole project (all components and objects in one file). | `--format god` needs `-o` |
 | `godDoc.out` | `wpix doc` | Folder for the rendered docs: `index.html`, `god.md`, or the `--split` Markdown files. | `god-doc.<format>` (`god-doc/` with `--split`) in the current directory |
 | `schema.out` | `wpix schema` | Folder the JSON schemas of the game's JSON files are written to, see [tools](tools.md#schema). | `build/schema` |
-| `assets.root` | `wpix assets`, VSCode extension | The asset [library](engine/asset-library.md) root. Asset keys are relative to it. | `wpix assets` needs the `<root>` argument; the extension uses the nearest folder above the file that holds a `global/` folder or a `library.json` |
-| `assets.prefabs` | VSCode extension | Folder under `assets.root` where Create Prefab from Selection starts. Must stay inside the root. | `<package of the open room>/prefabs`, else `global/prefabs` |
-| `editor.game` | VSCode extension | Directory of the package the editor builds to WebAssembly (the one with the [editor `main`](engine/editor.md#making-a-game-editable-in-vscode)) | The nearest directory with a `package main` at or above the opened file |
-| `editor.tags` | VSCode extension | Build tags of that build, an array | `["editor"]` |
+| `assets.root` | `wpix assets`, editor hosts | The asset [library](engine/asset-library.md) root. Asset keys are relative to it. | `wpix assets` needs the `<root>` argument; an editor uses the nearest folder above the file that holds a `global/` folder or a `library.json` |
+| `assets.prefabs` | Editor hosts | Folder under `assets.root` where Create Prefab from Selection starts. Must stay inside the root. | `<package of the open room>/prefabs`, else `global/prefabs` |
+| `editor.game` | Editor hosts | Directory of the package the editor builds to WebAssembly (the one with the [editor `main`](engine/editor.md#making-a-game-editable)) | The nearest directory with a `package main` at or above the opened file |
+| `editor.tags` | Editor hosts | Build tags of that build, an array | `["editor"]` |
 | `editor.tools` | Editor hosts | Directory of the game's [own `wpix-editor`](engine/editor.md#a-games-own-wpix-editor), a `main` package that calls `app.Main` with the game's extension; hosts build it instead of the engine's `wpix-editor` for the tools and the prefab stage | The engine's `wpix-editor` |
 | `editor.snap` | Editor hosts | How a drag rounds the position it moves: `pixel` (whole world units), `grid` (the corners of the [active grid](engine/editor.md#snapping-and-the-grid)) or `free` (no rounding). Alt held while dragging gives `free`, Ctrl or Cmd gives `grid` (`pixel` when the mode is `grid`); see [snapping](engine/editor.md#snapping-and-the-grid) | `pixel` |
 | `editor.grid` | Editor hosts | No effect: the grids of a world are in its document ([`editor`](engine/worlds.md#editing-the-text)), and without one a room uses the world's tile size. The key is still accepted | |
-| `editor.screenshots` | VSCode extension | Folder the extension saves [screenshots](engine/dev-tools.md#screenshots) of the level editor and the tool panels into, relative to this file; the editor build never writes files itself (see the [protocol](../design/editor-protocol.md#protocol)) | `screenshots` |
-| `editor.prefab.background` | VSCode extension | Background of the [prefab stage](engine/editor.md#stages) as `#rrggbb` | `#24242a` |
+| `editor.screenshots` | Editor hosts | Folder the editor saves [screenshots](engine/dev-tools.md#screenshots) of the level editor and the tool panels into, relative to this file; the editor build never writes files itself (see the [protocol](../design/editor-protocol.md#protocol)) | `screenshots` |
+| `editor.prefab.background` | Editor hosts | Background of the [prefab stage](engine/editor.md#stages) as `#rrggbb` | `#24242a` |
 | `editor.prefab.grid` | Editor hosts | Grid step of the prefab stage in world units, greater than 0 | 16 |
 | `editor.rate.idle`, `editor.rate.active`, `editor.rate.hidden` | Editor hosts | Tick rates of the editor build's [pacing](engine/editor.md#pacing): while nothing happens in edit mode, while you work in the view, while the view is hidden (0 stops ticks) | 10, 60, 0 |
 

@@ -1,0 +1,23 @@
+{
+  "name": "Gem",
+  "objects": [
+    {
+      "id": "gem",
+      "components": {
+        "Transform": { "Scale": { "X": 0.5, "Y": 0.5 } },
+        "Sprite": {
+          "ID": "global/sprites/player.png",
+          "Tint": "#40e0a0ff",
+          "Origin": { "X": 0.5, "Y": 0.5 }
+        },
+        "Collider": {
+          "Offset": { "X": -8, "Y": -8 },
+          "Size": { "X": 16, "Y": 16 },
+          "Layer": 4,
+          "Mask": 2
+        },
+        "Script": { "File": "start/gem.gs" }
+      }
+    }
+  ]
+}

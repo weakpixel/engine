@@ -112,6 +112,5 @@ A release also carries what a host needs to edit a script project without a Go t
 
 ## Not built yet
 
-- Studio support for script projects (it downloads the editor files with `release.EnsureEditor`).
-- Imports in `game.gs`, setting system fields from `game.gs`, scene enter and exit hooks from scripts.
+- Imports of script libraries in `game.gs`, setting system fields from `game.gs`, scene enter and exit hooks from scripts.
 - Script calls that change the post chain, groups, layers, the fade or the time scale at run time; `game.gs` sets only their start.

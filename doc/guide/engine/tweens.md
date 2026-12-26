@@ -12,6 +12,7 @@ Tweens are not components. A `tween.Tweens` resource owns every running tween, i
 - [Overwrite and Additive](#overwrite-and-additive)
 - [Your own fields](#your-own-fields)
 - [Fields by path](#fields-by-path)
+- [Tween motion](#tween-motion)
 - [Callbacks and their cost](#callbacks-and-their-cost)
 - [Dead targets](#dead-targets)
 - [Pause and the editor](#pause-and-the-editor)

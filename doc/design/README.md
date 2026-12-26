@@ -1,7 +1,7 @@
 # Design
 
 How the Weakpixel engine is built and why.
-These pages are for people changing the engine; to *use* it, read the [guide](../README.md#guide).
+These pages are for people changing the engine; to *use* it, read the [guide](../README.md#start-here).
 Design pages don't repeat API signatures: they link to the guide page that owns them.
 
 Each page holds one topic, so read this table and then only the page you need.
@@ -39,7 +39,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [goscript-types.md](goscript-types.md) | The goscript type checker: static types, typed host members and hooks, type assertions; dict keys as fields and `maybe` | Built; type switches, typed imports not yet |
 | [scripting.md](scripting.md) | Package `script`: goscript in the engine, component references, queries, script systems and assets, behaviors and data bags | Engine core, behaviors, entity and asset parameters and their editor fields, the engine API (input, sound, camera, prefab, math, tween, exported Go functions) built |
 | [script-engine-api.md](script-engine-api.md) | The engine API in scripts beyond the first namespaces: scenes, rooms, particles, animation, speech, collision and physics, debug drawing | Built; scenes from scripts, a general event API not yet |
-| [script-games.md](script-games.md) | Games made of goscript only: `scriptgame`, `game.gs`'s `main` and the `engine` setup namespace, the `wpix-runtime` command | Built, with the browser editor files; Studio support not yet |
+| [script-games.md](script-games.md) | Games made of goscript only: `scriptgame`, `game.gs`'s `main` and the `engine` setup namespace, the `wpix-runtime` command | Built, with the browser editor files and Studio support |
 | [releases.md](releases.md) | The release PR, tags, the release assets and `build.sh`, publishing, PR title rules | Built; signing, automatic bumps in hosts not yet |
 | [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components, systems as struct types, loading, unmounting and hot reload | Built; methods on library components not yet |
 | [tilemaps.md](tilemaps.md) | The tile model (`Cell`, `Shape`, tile and image layers), missing tilesets | Built |

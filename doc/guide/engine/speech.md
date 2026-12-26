@@ -8,10 +8,12 @@ Speech is opt-in: `game` never imports `speech`, and a game that does not call `
 - [Speaking entities](#speaking-entities)
 - [Dialogue boxes](#dialogue-boxes)
 - [Events](#events)
+- [Previewing voices and dialogues](#previewing-voices-and-dialogues)
 - [Pausing](#pausing)
 - [Assets](#assets)
 - [No audio, browsers and costs](#no-audio-browsers-and-costs)
 - [Config](#config)
+- [From scripts](#from-scripts)
 - [Panics](#panics)
 - [Not covered](#not-covered)
 
@@ -45,7 +47,7 @@ sp.Say(npc, "Hello there, traveler!", speech.SayOptions{})
 | `Speed` | Scales how fast the voice speaks; 0 means 1. |
 | `Pan` | Added to the pan of every note, -1 (left) to 1 (right). |
 
-An object with a `Transform`, a `Label` and a `Speaker` places a speaking text in a room (the Talker preset).
+In worlds and prefabs the component's key is `SpeechVoice` (its Go type is `speech.Speaker`). An object with a `Transform`, a `Label` and a `SpeechVoice` places a speaking text in a room (the Talker preset).
 
 | Method | Does |
 | --- | --- |
@@ -114,7 +116,7 @@ Read `speech.Event{Entity, Kind, Line}` with a `system.EventReader` on `system.E
 
 ## Previewing voices and dialogues
 
-`go tool wpix-editor <file>` opens a `*.voice.json` or a `*.dialogue.json` with sound ([editor.md](editor.md#wpix-editor)): a voice says a line typed in the panel and draws its notes, a dialogue plays line by line with a Next button. In VSCode the sound starts after the first click inside the view. Edit voices and dialogues in the library's Voice Editor.
+`go tool wpix-editor <file>` opens a `*.voice.json` or a `*.dialogue.json` with sound ([editor.md](editor.md#wpix-editor)): a voice says a line typed in the panel and draws its notes, a dialogue plays line by line with a Next button. In an editor that runs it in a web view the sound starts after the first click inside the view. Edit voices and dialogues in the library's Voice Editor.
 
 A tool that runs the engine paused (`game.TickPause` skips `StagePost`) calls `Step(dt)` once per tick instead of the system; a game never needs it.
 

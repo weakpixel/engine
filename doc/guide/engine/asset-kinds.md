@@ -21,7 +21,7 @@ This page explains each kind of asset the engine loads, when you use it, how to 
 | [Effect](#effect) | A particle effect with its sprite and shader | Sparks, smoke, glows (`ParticleEmitter.Effect`) | `fx/sparks.fx.json` | `particles.LoadEffect` | `gfx.EffectHandle` |
 | [Voice](#voices-and-dialogues) | How a character speaks, with its language and samples | `SpeechVoice.Voice` | `talk/bard.voice.json` or `chirpy` | `speech.LoadVoice` | `gfx.VoiceHandle` |
 | [Dialogue](#voices-and-dialogues) | A conversation with its speakers' voices | `DialogueBox.Dialogue` | `talk/village.dialogue.json` | `speech.LoadDialogue` | `gfx.DialogueHandle` |
-| [Script](scripting.md) | A compiled goscript file | `Script.Script` | `enemies/bat.gs` | `script.Load` | `gfx.ScriptHandle` |
+| [Script](scripting.md) | A compiled goscript file | `Script.File` | `enemies/bat.gs` | `script.Load` | `gfx.ScriptHandle` |
 
 Rule of thumb: **components hold sprites, clips and fonts**. You load atlases and clip sets to *find* sprites and clips by name. You never need textures or font sources unless you write a loader or your own renderer.
 

@@ -1,6 +1,8 @@
 # Scripting
 
-Package `script` runs [goscript](../../design/goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is a valid Go file whose package clause says what it is (`package behavior` or a library's name), whose imports name [script libraries](#script-libraries), and whose types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
+Package `script` runs [goscript](goscript.md) files inside a `game.Engine`. goscript is a small, dynamically typed language with Go syntax: a script is a valid Go file whose package clause says what it is (`package behavior` or a library's name), whose imports name [script libraries](#script-libraries), and whose types are optional annotations. Scripts read and write the same components and resources as Go systems, and the common paths allocate nothing.
+
+New to the language? Read [the goscript language](goscript.md) first.
 
 The [generated `.gs` API reference](goscript-api.md) lists the language built-ins and engine namespace calls as scripts use them. This is not the Go embedder API.
 
@@ -112,18 +114,18 @@ A runner runs the behaviors of the entities its scene owns (`Engine.SceneOf`, se
 | `Speech(self, kind, line)` | For the `speech.Event`s of the behavior entity (a line it says, a dialogue box it is), with the kind compared to `speech.Started`, `speech.Completed`, `speech.Skipped`, `speech.Stopped`, `speech.LineStarted`, `speech.LineDone` or `speech.DialogueFinished`, and the event's line number ([speech events](speech.md#events)). |
 | `Spawn(self)` | The first time the runner runs the entity's script, before its first `Update`. |
 | `Update(self, dt)` | Every Run, with `ctx.Time.Dt` in seconds. |
-| `Despawn(self)` | Once, at the end of a Run, after the entity died or lost its Behavior. A dead `self` fails component access (`world.Alive(self)` tells), so use it for the script's own bookkeeping. |
+| `Despawn(self)` | Once, at the end of a Run, after the entity died or lost its `Script`. A dead `self` fails component access (`world.Alive(self)` tells), so use it for the script's own bookkeeping. |
 
 Every function is optional. Events are readable until the end of the next tick, so a runner before physics sees the previous tick's events and one after it sees this tick's.
 
 - **Shared and per entity.** Every entity running a file shares its module: lowercase top-level vars are one variable for all of them, in every scene. Per-entity state goes into parameters or the entity's bag.
 - **Hot reload.** When the file changes, the next Run loads it with fresh top-level vars and rebuilds each entity's parameters from defaults and overrides. `Spawn` does not run again, and bags keep their data.
 - **Errors.** A runtime error goes to `script.Config.OnError` with the script, the entity and the position; the entity runs again next tick. A script that is not compiled yet, or fails to, runs nothing until a version compiles.
-- **A copied component** (a prefab spawn, `ecs.SetComp` with another entity's `Behavior`) starts a fresh instance with its own `Spawn`.
+- **A copied component** (a prefab spawn, `ecs.SetComp` with another entity's `script.Behavior`, the Go type of `Script`) starts a fresh instance with its own `Spawn`.
 
 ### Parameters
 
-Exported (capitalized) top-level vars of a behavior are its parameters: each entity has its own values, the script's defaults with the entity's overrides from `Behavior.Params`. A parameter reads and writes like a global, and a write stays with the entity, so parameters are also typed per-entity state.
+Exported (capitalized) top-level vars of a behavior are its parameters: each entity has its own values, the script's defaults with the overrides in `Params` of its `Script` component. A parameter reads and writes like a global, and a write stays with the entity, so parameters are also typed per-entity state.
 
 | Type | From | Override in `Params` |
 | --- | --- | --- |
@@ -134,11 +136,11 @@ Exported (capitalized) top-level vars of a behavior are its parameters: each ent
 | `Vec2` | `var Home Vec2`, `var Home = vec2(1, 2)` | `{"X": 1, "Y": 2}` |
 | `Color` | `var Tint Color`, `var Tint = rgba(255, 0, 0, 255)` | `"#rrggbbaa"` |
 | An asset type (`Sprite`, `Sound`, `Prefab`, ...) | `var Shot Sound` | an asset key, `"sfx/shot.wav"` |
-| `Entity` | `var Target Entity` | in `Behavior.Refs`, not `Params` (see below) |
+| `Entity` | `var Target Entity` | in `Refs`, not `Params` (see below) |
 
 The type is the annotation, or the kind of the default. An asset or entity parameter needs the annotation, and its default is nil.
 The runtime loads an asset parameter's key into a scope of its own the first time an entity uses it, and keeps it loaded while the runtime lives; a key of a kind the game does not link (`Voice` without package `speech`) is an error.
-An entity parameter is set in `Behavior.Refs`, which maps the parameter's name to another object of the same document by id, like any entity field: `"Refs": {"Target": "boss"}`. It reads as that entity, or nil when it is left out; check `world.Alive(Target)` before using one that may have been despawned. The marker `+script:param`, on the var's line or in its doc comment, gives the editor hints: `min=`, `max=`, `step=` (numbers), `label="..."`, and `enum=idle,chase,flee` (an int parameter whose values the names stand for; an override may use a name). `Runtime.ScriptParams(h)` returns the schema (`script.Param`: name, type, default, hints) once a runner has loaded the script.
+An entity parameter is set in `Refs` of the `Script` component, which maps the parameter's name to another object of the same document by id, like any entity field: `"Refs": {"Target": "boss"}`. It reads as that entity, or nil when it is left out; check `world.Alive(Target)` before using one that may have been despawned. The marker `+script:param`, on the var's line or in its doc comment, gives the editor hints: `min=`, `max=`, `step=` (numbers), `label="..."`, and `enum=idle,chase,flee` (an int parameter whose values the names stand for; an override may use a name). `Runtime.ScriptParams(h)` returns the schema (`script.Param`: name, type, default, hints) once a runner has loaded the script.
 
 Problems with parameters are asset errors: they go to `game.Config.OnAssetError` when the script loads (a parameter without a type or default, an unknown marker key) or when an entity's parameters are built (an override for a parameter the script does not declare, a value of the wrong type, a `Refs` entry for a parameter that is not an `Entity`), and the default is used.
 
@@ -294,7 +296,7 @@ stage := maybe(other.ScriptData.quest.stage) // nil when other has no quest
 | `Color`, `rgba(r, g, b, a)` | `gfx.Color` | Channels 0..255 as fields `R`, `G`, `B`, `A`; prints as `#rrggbbaa`. |
 | `Entity` | `ecs.Entity` | Compares with `==`; the zero entity reads as `nil`. |
 | `Sprite`, `Font`, `Clip`, `Shader`, `Sound`, `Music`, `Prefab`, `Effect`, `Voice`, `Dialogue`, `Script` | `gfx.SpriteHandle`, ... `gfx.ScriptHandle` | Asset handles: read from and assigned to component fields and parameters, compared with `==`; the zero handle reads as `nil`. A function that takes a handle also takes the asset's key ([engine namespaces](#engine-namespaces)). |
-| `list{...}`, `dict{...}`, script structs, closures | | The language's own values: [lists and dictionaries](#lists-and-dictionaries), structs and closures are described in [goscript.md](../../design/goscript.md#the-language). |
+| `list{...}`, `dict{...}`, script structs, closures | | The language's own values: [lists and dictionaries](#lists-and-dictionaries), structs and closures are described in [the language guide](goscript.md). |
 
 `Vec2`, `Color`, `Entity` and asset handles live inside the script value itself, so making them and computing with them never allocates.
 

@@ -95,7 +95,7 @@ The `.assetignore` files themselves are never assets. `check` reports, all at on
 //go:generate go tool wpix assets embed assets --tags "!editor" -o zz__gen.assets_embed.go
 ```
 
-The generated file declares `var assets embed.FS` (`--var`, `--pkg` default `main`) with one `//go:embed` line per pattern: a folder where nothing below it is left out, so a file added there embeds without regenerating, and single files elsewhere. A library without `.assetignore` gives `//go:embed assets`. It also embeds files below the top folder whose names start with `.` or `_`, which the library lists and a plain folder embed skips. The root is named relative to the package folder; names with `*?[\"` and a library with errors are refused. Regenerate after changing an `.assetignore`. `library.DiffFiles(os.DirFS("assets"), embedded)` returns the files that differ, so a test can catch a stale list (a game made with `wpix new` has one in `assets_test.go`).
+The generated file declares `var assets embed.FS` (`--var`, `--pkg` default `main`) with one `//go:embed` line per pattern: a folder where nothing below it is left out, so a file added there embeds without regenerating, and single files elsewhere. A library without `.assetignore` gives `//go:embed assets`. It also embeds files below the top folder whose names start with `.` or `_`, which the library lists and a plain folder embed skips. The root is named relative to the package folder; names with `*?[\"` and a library with errors are refused. Regenerate after changing an `.assetignore`. `library.DiffFiles(os.DirFS("assets"), embedded)` returns the files that differ, so a test can catch a stale list (a Go game made with `wpix new --go` has one in `assets_test.go`).
 
 ## What a package loads
 

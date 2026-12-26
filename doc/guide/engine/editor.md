@@ -1,15 +1,17 @@
 # Level editor
 
-`editor` is the core of the Weakpixel level editor: a [`game.Tool`](dev-tools.md#the-tool-hook) that edits a world or a prefab in the running game. The game renders the room with its real systems and assets; the editor picks, selects and drags objects, moves its own camera, and runs Play/Stop. It has no widgets and no undo history: a *shell* drives it. The shell is the [VSCode extension](https://github.com/weakpixel/weakpixel-engine-vscode) (its own repository), which runs the game as WebAssembly in an editor tab and keeps the file as a text document, so VSCode owns undo, save and diff.
+`editor` is the core of the Weakpixel level editor: a [`game.Tool`](dev-tools.md#the-tool-hook) that edits a world or a prefab in the running game. The game renders the room with its real systems and assets; the editor picks, selects and drags objects, moves its own camera, and runs Play/Stop. It has no widgets and no undo history: a *shell* drives it. The shell is an *editor host* such as [Weakpixel Studio](https://github.com/weakpixel/studio), which runs the game as WebAssembly in a web view and keeps the file as a text document, so the host owns undo and save.
 
-A game that does not attach the editor links none of its code. For the VSCode editor the game has a second `main` behind the `editor` build tag that calls [`host.Run`](#making-a-game-editable-in-vscode). To drive a session by hand instead (your own shell, a test):
+This page is for people who make their game editable, extend the editor or write a host. To *use* an editor, read [edit visually](../start/editing.md).
+
+A game that does not attach the editor links none of its code. For an editor host the game has a second `main` behind the `editor` build tag that calls [`host.Run`](#making-a-game-editable). To drive a session by hand instead (your own shell, a test):
 
 ```go
 s := editor.New(editor.Config{Path: "forest/forest.world.json#start"})
 cfg.Tool = s
 ```
 
-A game made with `wpix new` does this: its `editor.go` is the reference.
+A Go game made with `wpix new --go` does this: its `editor.go` is the reference. A script game needs nothing: its editor build comes with the engine release.
 
 ## Session
 
@@ -42,7 +44,7 @@ Use a session on the game goroutine only. Open it once the engine exists, for ex
 - a component is set only if its JSON changed (whitespace does not count), and removed if it disappeared;
 - when objects were created or deleted, components with entity references are decoded again, so references follow the current entities.
 
-The whole document is checked first (JSON shape, ids, no `class` or `group`, every component against its schema, every changed component through `types.DecodeComponent`). On any problem nothing changes and the errors come back joined, each naming the object; a value that does not match its schema reads `objects[0] (a): Transform: $.Pos.X: ...`. Asset keys resolve in the room's asset scope.
+The whole document is checked first (JSON shape, ids, no `class` or `group`, every component against its schema, every changed component through `god.DecodeComponent`). On any problem nothing changes and the errors come back joined, each naming the object; a value that does not match its schema reads `objects[0] (a): Transform: $.Pos.X: ...`. Asset keys resolve in the room's asset scope.
 
 ### Parent links
 
@@ -57,11 +59,11 @@ The hierarchy stage would panic on a cycle, and it deletes an object whose `Pare
 
 ### Prefab instances
 
-An object can be an [instance of a prefab](game-objects.md#prefabs): `{"id", "prefab": "<key>", "components": {overrides}}`. A prefab file's optional top-level `"name"` is accepted and ignored by the session (the extension reads it to list prefabs, file name as fallback); the protocol is unchanged. The session loads the prefab into the room's asset scope (it stays held until the room is unloaded) and compares the **merged** components, the overrides over the prefab's values, so the rules above apply unchanged. Its entity carries `types.PrefabInstance` like a spawned one (`types.PrefabOf`), and an object that becomes an instance, or switches prefab, gets a new entity.
+An object can be an [instance of a prefab](game-objects.md#prefabs): `{"id", "prefab": "<key>", "components": {overrides}}`. A prefab file's optional top-level `"name"` is accepted and ignored by the session ; the protocol is unchanged. The session loads the prefab into the room's asset scope (it stays held until the room is unloaded) and compares the **merged** components, the overrides over the prefab's values, so the rules above apply unchanged. Its entity carries `god.PrefabInstance` like a spawned one (`god.PrefabOf`), and an object that becomes an instance, or switches prefab, gets a new entity.
 
 - **Loading.** While a prefab the document uses is loading, `Open` and `Apply` return nil and the document waits (`Pending()`); it is applied in a later edit tick and the outcome is an `Applied{Err}` event. A newer document replaces one that waits. A prefab that fails is an error of the objects that use it: `objects[0] (a): prefab "global/prefabs/villager.prefab.json": ...`.
 - **Saved prefabs.** When a prefab the room uses is reloaded (its file was saved, so the shell reported it with `asset.Server.Changed`), the session applies the current document again in the next edit tick, so every instance that does not override the changed field follows it; the outcome is an `Applied` event. A variant follows a saved base too (its file is read again).
-- **Cycles.** In a prefab stage, an instance of the prefab being edited (`Config.Path`), or of a prefab built from it, directly or through others (`types.Prefab.DependsOn`), is refused: saved, the file would fail with `prefab cycle`. `Session.CheckNesting(p)` returns the error; `Open` and `Apply` report it as `objects[1] (i): prefab "a.prefab.json" is the prefab being edited: it cannot hold an instance of itself`, or `... prefab "b.prefab.json" is built from "a.prefab.json", the prefab being edited: an instance of it would make a prefab cycle`. The bridge checks a `create` or a dropped prefab first and sends an `error` instead of the object. A room has no such limit.
+- **Cycles.** In a prefab stage, an instance of the prefab being edited (`Config.Path`), or of a prefab built from it, directly or through others (`god.Prefab.DependsOn`), is refused: saved, the file would fail with `prefab cycle`. `Session.CheckNesting(p)` returns the error; `Open` and `Apply` report it as `objects[1] (i): prefab "a.prefab.json" is the prefab being edited: it cannot hold an instance of itself`, or `... prefab "b.prefab.json" is built from "a.prefab.json", the prefab being edited: an instance of it would make a prefab cycle`. The bridge checks a `create` or a dropped prefab first and sends an `error` instead of the object. A room has no such limit.
 - **Drags** of an instance report its override, not the whole component: `Edit.Override` is set and `Edit.JSON` holds only the fields that differ from the prefab (`{}` when none do, and the shell drops the entry).
 
 ## Worlds
@@ -219,11 +221,11 @@ A room with anything that moves on its own (a sprite clip, an animated tile, par
 
 ## Bridge
 
-`editor/bridge` puts the [JSON protocol](../../design/editor-protocol.md#protocol) in front of a session for a host such as the VSCode extension. `bridge.New(cfg, transport)` returns a `*Bridge` (it embeds the `*Session`; set it as `Config.Tool`); `Receive(msg)` queues a message from any goroutine. In a browser, `bridge.ConnectHost(cfg)` connects to the page's host script and returns false when there is none, so a game falls back to a plain session.
+`editor/bridge` puts the [JSON protocol](../../design/editor-protocol.md#protocol) in front of a session for a host such as Weakpixel Studio. `bridge.New(cfg, transport)` returns a `*Bridge` (it embeds the `*Session`; set it as `Config.Tool`); `Receive(msg)` queues a message from any goroutine. In a browser, `bridge.ConnectHost(cfg)` connects to the page's host script and returns false when there is none, so a game falls back to a plain session.
 
-## Making a game editable in VSCode
+## Making a game editable
 
-The [VSCode extension](https://github.com/weakpixel/weakpixel-engine-vscode) builds the game's main package with `GOOS=js GOARCH=wasm` and `-tags editor`, and runs it in the editor tab. The game does not wire the editor in itself: `editor/host` is the entry of the editor build. The game describes itself with a `host.Game` and a `main` that exists only under the `editor` tag; its normal `main` (`//go:build !editor`) is not compiled in.
+A host such as Weakpixel Studio builds the main package of a Go game with `GOOS=js GOARCH=wasm` and `-tags editor`, and runs it in its view. The game does not wire the editor in itself: `editor/host` is the entry of the editor build. The game describes itself with a `host.Game` and a `main` that exists only under the `editor` tag; its normal `main` (`//go:build !editor`) is not compiled in.
 
 ```go
 //go:build editor
@@ -233,7 +235,7 @@ package main
 func main() {
 	err := host.Run(host.Game{
 		FS:     diskAssets,              // the game's own assets (a folder on disk, in-memory extras); no embed
-		World:  "forest/forest.world.json#start", // opened when there is no VSCode
+		World:  "forest/forest.world.json#start", // opened when there is no host
 		Config: func(fsys fs.FS) (game.Config, error) { /* library.Open(fsys), resolution, ... */ },
 		Setup:  func(e *game.Engine) { /* AddRunner ... */ },
 	})
@@ -245,12 +247,17 @@ func main() {
 
 | `host.Game` field | Does |
 | --- | --- |
-| `FS` | The game's own assets: a folder on disk (`os.DirFS`) or in-memory extras. An editor build embeds nothing (embedding stays a feature of the game's normal build). In VSCode the workspace's files are read first (over HTTP, so a saved file reloads in place) and these fill in what the workspace lacks; without VSCode they are the assets. Directories are listed from the host's listing endpoint (`weakpixelHost.assetList`, see [tool-shell.md](../../design/tool-shell.md)) plus these files, because HTTP cannot list them; an editor page loads assets on demand (`game.Config.AssetsOnDemand`). |
+| `FS` | The game's own assets: a folder on disk (`os.DirFS`) or in-memory extras. An editor build embeds nothing (embedding stays a feature of the game's normal build). In a host the project's files are read first (over HTTP, so a saved file reloads in place) and these fill in what the project lacks; without one they are the assets. Directories are listed from the host's listing endpoint (`weakpixelHost.assetList`, see [tool-shell.md](../../design/tool-shell.md)) plus these files, because HTTP cannot list them; an editor page loads assets on demand (`game.Config.AssetsOnDemand`). |
 | `Config` | The engine config over the FS the host built. The host sets `Tool`. |
 | `Setup` | Adds the game's systems to the engine. World stage only. A game with scripts calls `script.Install` here; when it does not, the bridge installs scripts on its first tick, so behaviors load and show their parameters in every stage ([scripting](scripting.md#in-the-editor)). |
-| `World` | The world, with `#<room>` for one room of it, opened when there is no VSCode (`go run -tags editor`), and the default first file. |
+| `World` | The world, with `#<room>` for one room of it, opened when there is no host (`go run -tags editor .`), and the default first file. |
 
-`host.Run` connects the bridge (a plain `editor.Session` without VSCode), builds the FS, creates the engine and opens the file. In VSCode the extension sends the document after the game's `ready`; without VSCode the host reads `Game.World` from the FS. `host.Build` does the same without running the window, for tests. The `editor.go` that `wpix new` writes is the reference.
+`host.Run` connects the bridge (a plain `editor.Session` without a host), builds the FS, creates the engine and opens the file. A host sends the document after the game's `ready`; without one `host.Run` reads `Game.World` from the FS. `host.Build` does the same without running the window, for tests. The `editor.go` that `wpix new --go` writes is the reference.
+
+### Making a game editable in VSCode
+
+The older [VSCode extension](../tools.md#vscode-extension) runs the same editor build, so a game needs nothing more for it.
+The extension is no longer maintained.
 
 ### Stages
 
@@ -309,7 +316,7 @@ Leave `editor.tools` out unless the prefab stage needs the game's code: the engi
 
 ## wpix-editor
 
-`wpix-editor` opens one file in a window, without VSCode, and shows its tool's panel in two columns over the viewport. The file name picks the kind, and every kind has one tool: a kind that can be edited opens its editor, any other kind opens its preview. There are no modes and no tool names on the command line. The design is in [tool-shell.md](../../design/tool-shell.md).
+`wpix-editor` opens one file in a window and shows its tool's panel in two columns over the viewport. The file name picks the kind, and every kind has one tool: a kind that can be edited opens its editor, any other kind opens its preview. There are no modes and no tool names on the command line. The design is in [tool-shell.md](../../design/tool-shell.md).
 
 ```sh
 go tool wpix-editor assets/player/idle.png
@@ -325,7 +332,7 @@ go tool wpix-editor help
 
 `--sheet <export>` is only for a new `.anim.json`; on any other file it is a usage error. `go tool wpix-editor --help` lists the kinds. Usage errors (no file, two files, a file of no kind, a flag for the wrong kind) exit with 2, other failures with 1.
 
-A project made by `wpix new` has the tool. For an existing project, add it once:
+A Go project made by `wpix new --go` has the tool. For an existing one, add it once:
 
 ```sh
 go get -tool github.com/weakpixel/engine/tools/wpix-editor
@@ -361,9 +368,9 @@ The asset root is `assets.root` of the [`.weakpixel.json`](../project-file.md) f
 | `Tab` | Hide or show both panels |
 | Ctrl or Cmd with `Z`, `Shift+Z` or `Y`, `S` | Undo, redo and save, for tools that edit a file |
 
-The shortcuts of all editors, including the VSCode level editor keys (F5, F10, F, Delete), are listed on one page in the extension repository: [`doc/shortcuts.md`](https://github.com/weakpixel/weakpixel-engine-vscode/blob/main/doc/shortcuts.md). Play and step are F5/F10 in the level editor and `Enter`/`.` in the tools on purpose.
+Play and step are F5/F10 in the level editor and `Enter`/`.` in the tools on purpose.
 
-The panels lie over the viewport, which fills the window: the left one holds the View section and the lists you pick content from, the right one the properties of what is selected (and the status line). The left panel is left out in a window narrower than 800 pixels; its sections then join the right one. Fit frames the content in the free area between the panels; with the panels hidden (`Tab`) it uses the whole window. The View section holds the grid (on or off, cell size, offset), the background, the zoom, and the Fit and 1:1 buttons. Zoomed out so far that cells would be under 4 pixels, the grid shows every eighth line (every 64th, and so on), so a large map or world still has one. Mouse and keys go to a panel while the cursor is over it or a text field has focus. In VSCode the panel stays one column in the Weakpixel Tool view.
+The panels lie over the viewport, which fills the window: the left one holds the View section and the lists you pick content from, the right one the properties of what is selected (and the status line). The left panel is left out in a window narrower than 800 pixels; its sections then join the right one. Fit frames the content in the free area between the panels; with the panels hidden (`Tab`) it uses the whole window. The View section holds the grid (on or off, cell size, offset), the background, the zoom, and the Fit and 1:1 buttons. Zoomed out so far that cells would be under 4 pixels, the grid shows every eighth line (every 64th, and so on), so a large map or world still has one. Mouse and keys go to a panel while the cursor is over it or a text field has focus. In a host that shows the panel in a view of its own, it stays one column.
 
 ### Previews
 
@@ -375,7 +382,7 @@ The preview (the `view` tool) shows every kind that is not edited, with the engi
 
 ### The fx tool
 
-`go tool wpix-editor <name>.fx.json` with a file that does not exist yet opens the default smoke effect, already playing; Ctrl/Cmd+S writes it and the built-in sprite as `<name>.png` next to it, so the saved effect never names a built-in image. In VSCode, New Particle Effect opens the same effect untitled, and **Save as** writes `global/fx/<name>.fx.json` (and the sprite) and continues on the new file; Ctrl/Cmd+Z undoes edits before and after saving. With an existing `*.fx.json` file it edits that effect and writes the whole file in the canonical form ([effect file](particles.md#the-effect-file)). The effect is placed in a room with a `ParticleEmitter` component; layer and seed belong to that component and are not edited here.
+`go tool wpix-editor <name>.fx.json` with a file that does not exist yet opens the default smoke effect, already playing; Ctrl/Cmd+S writes it and the built-in sprite as `<name>.png` next to it, so the saved effect never names a built-in image. In a browser host a new effect opens untitled, and **Save as** writes `global/fx/<name>.fx.json` (and the sprite) and continues on the new file; Ctrl/Cmd+Z undoes edits before and after saving. With an existing `*.fx.json` file it edits that effect and writes the whole file in the canonical form ([effect file](particles.md#the-effect-file)). The effect is placed in a room with a `ParticleEmitter` component; layer and seed belong to that component and are not edited here.
 
 | Input | Does |
 | --- | --- |

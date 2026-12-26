@@ -87,7 +87,7 @@ Generator errors (all reported at once, with `file:line:col`):
                                                                   without god.specs)
 ```
 
-`zz__gen.go` calls `types.RegisterComponent` for every component type the package declares
+`zz__gen.go` calls `god.RegisterComponent` for every component type the package declares
 or uses, then `RegisterFeature` and `RegisterPreset` for its [features and presets](features.md). A registered `ComponentSchema` holds
 the identity (`Group`, `Name`), the Go type, a `TypeSchema` describing the JSON form, a
 `Decode` function and the runtime component ID. Registering an identical definition again is a no-op (packages using the same
@@ -127,12 +127,12 @@ merges the files into one project GOD (`god.out`, see [tools](../tools.md#doc)).
 | `DecodeComponent(world, c, raw, refs) (any, error)` | One component's JSON to a value for `SetComp`: validate, resolve [entity references](#entity-references) through `refs`, decode, resolve asset keys. `Deserialize` uses it. |
 | `EncodeComponent(world, c, v, refs) (json.RawMessage, error)` | The inverse: marshal, asset handles to keys, entities to ids through `refs`. |
 | `Refs` / `ObjectRefs(objs)` | Maps entities to document ids (`RefID`) and back (`RefEntity`). `ObjectRefs` uses `Object.ID`. A nil `Refs` makes every non-null reference an error (`no Refs for entity reference`). |
-| `SetAssetResolver(world, r)` | Install the [`AssetResolver`](#asset-fields) used for asset properties (a world resource of type `types.AssetResolver`). |
+| `SetAssetResolver(world, r)` | Install the [`AssetResolver`](#asset-fields) used for asset properties (a world resource of type `god.AssetResolver`). |
 | `ParsePrefab(key, data, src) (*Prefab, error)` | Parse and validate a [prefab](#prefabs) file; `src` finds the base of a variant. |
 | `(*Prefab).Bind(world, assets) (*BoundPrefab, error)` / `(*BoundPrefab).Spawn(overrides ...any) ecs.Entity` | Decode a prefab once for a world, then spawn copies without JSON. `Spawn` returns the root of a [multi-object prefab](#multi-object-prefabs). |
 | `(*BoundPrefab).SpawnAll(dst, overrides ...any) []ecs.Entity` / `(*Prefab).Parts()` / `(*Prefab).PartIndex(id)` | Spawn a multi-object prefab and get every entity, root first, in `Parts()` order. |
 | `(*Prefab).DependsOn(key) bool` | Whether the prefab is built from the prefab `key`: its base, a prefab it nests, or one of theirs. False for its own key. Tools use it to refuse an instance that would make a [cycle](#errors) before the file is saved. |
-| `PrefabSource` / `PrefabMap` / `SetPrefabSource(world, src)` | Where `Deserialize` and `Serialize` find prefabs by key (a world resource of type `types.PrefabSource`). |
+| `PrefabSource` / `PrefabMap` / `SetPrefabSource(world, src)` | Where `Deserialize` and `Serialize` find prefabs by key (a world resource of type `god.PrefabSource`). |
 | `PrefabOf(world, e) (string, bool)` / `PrefabPartOf(world, e) (key, part string, ok bool)` | The key of the prefab `e` was made from (its `PrefabInstance` tag), and which of the prefab's objects it is (`part` is `""` for the root). |
 | `(*Prefab).Expand(overrides)` / `(*Prefab).Overrides(components)` | The merged components of an instance with these overrides, and back: the minimal overrides for complete components. For tools such as the level editor; `Deserialize` and `Serialize` use the same functions. |
 | `(*Prefab).ExpandInstance(PrefabEntry) ([]ExpandedObject, error)` | The plain objects an instance entry (`id`, `components`, `children`) stands for, root first, with qualified ids. For tools such as the level editor; `Deserialize` and `Serialize` use it. |
@@ -154,9 +154,9 @@ type Object struct {
 `Deserialize` returns `[]Object` in document order, so its result can be passed straight back to `Serialize`:
 
 ```go
-objs, err := types.Deserialize(world, in)
+objs, err := god.Deserialize(world, in)
 // ... the game runs ...
-err = types.Serialize(world, out, objs...) // writes the same document shape
+err = god.Serialize(world, out, objs...) // writes the same document shape
 ```
 
 `Deserialize` works in two phases, so references can point forward (after expanding [prefab instances](#prefabs) into plain objects, several for an instance of a [multi-object prefab](#multi-object-prefabs)):
@@ -175,7 +175,7 @@ An object is an entity and the set of components it holds; it has no class or ty
 `Objects` gives "save everything" in one line:
 
 ```go
-err := types.Serialize(world, out, slices.Collect(types.Objects(world))...)
+err := god.Serialize(world, out, slices.Collect(god.Objects(world))...)
 ```
 
 It looks up every registered component type per entity, so it is for tools, not per-tick code.
@@ -305,7 +305,7 @@ type AssetResolver interface {
     ResolveAsset(kind, path string) (any, error)       // key -> handle (assignable to the field type)
     AssetKey(kind string, h any) (string, error)       // handle -> key
 }
-types.SetAssetResolver(world, resolver)                 // stored as the world resource types.AssetResolver
+god.SetAssetResolver(world, resolver)                 // stored as the world resource god.AssetResolver
 ```
 
 Behavior:
@@ -470,7 +470,7 @@ Generator errors (all collected, at the marker's line):
 
 ### Editor hints
 
-`+game:editor` on a field tells an editor how to show and edit it. It is for the property list of an editor such as the VSCode inspector; nothing at run time reads it. All arguments are optional and the marker takes any of them in one line:
+`+game:editor` on a field tells an editor how to show and edit it. It is for the property list of an editor such as the inspector of Weakpixel Studio; nothing at run time reads it. All arguments are optional and the marker takes any of them in one line:
 
 ```go
 type Light struct {
@@ -543,7 +543,7 @@ $.Shape: 7 is not a value of the enum (0 EmitPoint, 1 EmitCircle, 2 EmitRect)
 ## 3. Serialized GOD
 
 The serialized GOD is the instance data: the entities of a world as JSON. It is what
-`types.Deserialize` reads. It is *not* the same as the GOD JSON schema above - the schema
+`god.Deserialize` reads. It is *not* the same as the GOD JSON schema above - the schema
 describes component *types*, the serialized GOD holds objects and their component values.
 
 ### Document
@@ -569,7 +569,7 @@ describes component *types*, the serialized GOD holds objects and their componen
 
 | Field | Meaning |
 |---|---|
-| `name` | Optional string, top level only: a human-readable label for editors (the VS Code extension lists prefabs by it). `DocumentName(data)` reads it from a document, `(*Prefab).Name()` returns a prefab's (`""` if none). It is not unique and never used for lookups; `Deserialize` ignores it and `Serialize` never writes it (editors edit the file text, so the name survives). |
+| `name` | Optional string, top level only: a human-readable label for editors. `DocumentName(data)` reads it from a document, `(*Prefab).Name()` returns a prefab's (`""` if none). It is not unique and never used for lookups; `Deserialize` ignores it and `Serialize` never writes it (editors edit the file text, so the name survives). |
 | `objects` | Required array. Each entry creates one entity; the returned entities keep this order. |
 | `id` | Optional string, unique within the document: the target of [entity references](#entity-references). Returned as `Object.ID`. |
 | `prefab` | Optional key of a [prefab](#prefabs): the object is an instance of it, and `components` holds overrides. Returned as `Object.Prefab`. |
@@ -700,7 +700,7 @@ A component with entity references is decoded once by `Bind`, with placeholder e
 
 ### Serializing
 
-`types.Serialize(world, w, objs...)` writes one document with one entry per `Object`,
+`god.Serialize(world, w, objs...)` writes one document with one entry per `Object`,
 in argument order. Each object gets every registered component the entity has, sorted by key, each without the properties at their [defaults](#defaults). The whole document is built
 before anything is written, so on error nothing is written to `w`. A stale entity is a
 programmer error and panics (see [ecs panics](https://github.com/weakpixel/ecs/blob/main/doc/api-low-level.md#panics)).
@@ -719,7 +719,7 @@ default while the prefab changes it written as that default; both sides are comp
 followed by `Serialize` gives back the authored instances. A map entry of the prefab that
 the entity no longer has cannot be expressed as an override and is an error.
 
-`types.SerializeComponents(world, e)` returns only the `components`
+`god.SerializeComponents(world, e)` returns only the `components`
 object (`{"game.Transform": {...}, ...}`) of a single entity, with the same rules. Use it to
 embed object data in your own file format. It has no document, so a non-zero entity
 reference is an error; use `EncodeComponent` with your own `Refs` instead.
