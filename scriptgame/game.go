@@ -64,6 +64,8 @@ type Game struct {
 	chosen Start
 	// screenLayers are the layers above every world, from game.json.
 	screenLayers []worldmap.ScreenLayer
+	// post are the effects over the finished picture, from game.json.
+	post []game.PostEffect
 	// collisionLayers are the names of collision layers, from game.json.
 	collisionLayers map[collision.Layers]string
 	// transitions are the shader transitions of game.json, then those

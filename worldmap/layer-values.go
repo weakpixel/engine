@@ -18,6 +18,8 @@ type look struct {
 	blend       render.Blend
 	clear       gfx.Color
 	sampleBelow bool
+	// glow has a strength of 0 for none.
+	glow render.Glow
 }
 
 // lookOf returns the look of a checked effect, whose shader is loaded as
@@ -26,11 +28,26 @@ func lookOf(fx *worldfile.Effect, shader gfx.ShaderHandle) look {
 	if fx == nil {
 		return look{off: true}
 	}
-	return look{shader: shader, params: fx.Params, blend: blendOf(fx.Blend), clear: colorOf(fx.Clear), sampleBelow: fx.SampleBelow}
+	return look{shader: shader, params: fx.Params, blend: blendOf(fx.Blend), clear: colorOf(fx.Clear),
+		sampleBelow: fx.SampleBelow, glow: glowOf(fx.Glow)}
+}
+
+// glowOf returns the checked glow g. None is the default one without
+// strength, so that a strength the game sets shows a sensible glow.
+func glowOf(g *worldfile.Glow) render.Glow {
+	if g == nil {
+		none := worldfile.DefaultGlow
+		none.Strength = 0
+		g = &none
+	}
+	return render.Glow(*g)
 }
 
 // options returns the group options of l over the render layers from..to.
 func (l look) options(from, to int16) render.GroupOptions {
+	if l.glow.Strength <= 0 {
+		l.glow = render.Glow{}
+	}
 	return render.GroupOptions{
 		From: from, To: to,
 		Off:         l.off,
@@ -39,6 +56,7 @@ func (l look) options(from, to int16) render.GroupOptions {
 		Blend:       l.blend,
 		Clear:       render.ClearColor(l.clear),
 		SampleBelow: l.sampleBelow,
+		Glow:        l.glow,
 	}
 }
 
@@ -51,7 +69,7 @@ func colorOf(code string) gfx.Color {
 // override is what a room sets of a look: the fields of over that has names.
 type override struct {
 	over look
-	has  struct{ shader, params, blend, clear, sampleBelow bool }
+	has  struct{ shader, params, blend, clear, sampleBelow, glow bool }
 }
 
 // overrideOf converts a room's checked entry. A shader that did not load is
@@ -74,6 +92,9 @@ func overrideOf(r worldfile.RoomEffect, shaders map[string]gfx.ShaderHandle) ove
 	if r.SampleBelow != nil {
 		o.over.sampleBelow, o.has.sampleBelow = *r.SampleBelow, true
 	}
+	if r.Glow != nil {
+		o.over.glow, o.has.glow = glowOf(r.Glow), true
+	}
 	return o
 }
 
@@ -84,6 +105,9 @@ func (o *override) apply(l look) look {
 		return look{off: true}
 	case *o == override{}:
 		return l
+	}
+	if l.off {
+		l.glow = glowOf(nil)
 	}
 	l.off = false
 	if o.has.shader {
@@ -101,6 +125,9 @@ func (o *override) apply(l look) look {
 	}
 	if o.has.sampleBelow {
 		l.sampleBelow = o.over.sampleBelow
+	}
+	if o.has.glow {
+		l.glow = o.over.glow
 	}
 	return l
 }
@@ -178,6 +205,9 @@ func (in *Installed) show(fx *effectGroup) {
 	if l.sampleBelow != was.sampleBelow {
 		o.SampleBelow = to.SampleBelow
 	}
+	if l.glow != was.glow {
+		o.Glow = to.Glow
+	}
 	in.groups.Set(fx.id, o)
 	fx.shown = l
 }
@@ -196,6 +226,14 @@ func (in *Installed) showClear(fx *effectGroup) {
 	in.show(fx)
 	o := in.groups.Options(fx.id)
 	o.Clear = render.ClearColor(fx.shown.clear)
+	in.groups.Set(fx.id, o)
+}
+
+// showGlow is showParams for the glow.
+func (in *Installed) showGlow(fx *effectGroup) {
+	in.show(fx)
+	o := in.groups.Options(fx.id)
+	o.Glow = fx.shown.glow
 	in.groups.Set(fx.id, o)
 }
 
@@ -336,6 +374,29 @@ func (in *Installed) Clear(id string) (gfx.Color, bool) {
 	return fx.world.clear, true
 }
 
+// SetGlow is [Installed.SetParam] for the strength of the layer's glow; 0 is
+// none. An effect without a glow in the file gets one of the default
+// threshold and radius ([worldfile.DefaultGlow]).
+func (in *Installed) SetGlow(id string, strength float32) bool {
+	fx := in.effect(id)
+	if fx == nil {
+		return false
+	}
+	fx.world.glow.Strength = strength
+	in.showGlow(fx)
+	return true
+}
+
+// Glow returns the strength that [Installed.SetGlow] sets, 0 for no glow;
+// false for an unknown id and a layer without an effect in the world.
+func (in *Installed) Glow(id string) (float32, bool) {
+	fx := in.effect(id)
+	if fx == nil {
+		return 0, false
+	}
+	return fx.world.glow.Strength, true
+}
+
 // SetRoomParam sets number i (0 to 3) of the Params that the layer id shows
 // in the active room, whether its effect is the room's or the world's. The
 // world's value stays, and the change is gone when another room becomes the
@@ -383,6 +444,30 @@ func (in *Installed) RoomClear(id string) (gfx.Color, bool) {
 		return 0, false
 	}
 	return fx.look().clear, true
+}
+
+// SetRoomGlow is [Installed.SetRoomParam] for the strength of the layer's
+// glow, as [Installed.SetGlow] sets the world's.
+func (in *Installed) SetRoomGlow(id string, strength float32) bool {
+	fx := in.roomEffect(id)
+	if fx == nil {
+		return false
+	}
+	glow := fx.look().glow
+	glow.Strength = strength
+	fx.code.over.glow, fx.code.has.glow = glow, true
+	in.showGlow(fx)
+	return true
+}
+
+// RoomGlow returns the strength [Installed.SetRoomGlow] sets: what the layer
+// id shows. It reports false as that does.
+func (in *Installed) RoomGlow(id string) (float32, bool) {
+	fx := in.roomEffect(id)
+	if fx == nil {
+		return 0, false
+	}
+	return fx.look().glow.Strength, true
 }
 
 // Reset takes back what the game changed: every layer's visibility and

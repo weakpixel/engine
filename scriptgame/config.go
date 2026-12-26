@@ -44,6 +44,7 @@ func (g *Game) Config(cfg game.Config, assets fs.FS) (game.Config, error) {
 	}
 	cfg.Camera = render.Camera{Zoom: g.zoom}
 	cfg.ScreenLayers = g.screenLayers
+	cfg.Post = g.post
 	if len(g.actions) > 0 {
 		actions, err := g.buildActions()
 		if err != nil {

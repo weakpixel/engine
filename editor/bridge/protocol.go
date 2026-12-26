@@ -86,6 +86,14 @@ const (
 	// CapWorldEffectFrom: the build reads "effectFrom" of a world's layers,
 	// an effect over several of them. An older build refuses such a world.
 	CapWorldEffectFrom = "world.effect-from"
+	// CapPostEffects: the build reads "post" of game.json, and "settings"
+	// takes "post" to show the effects in edit mode. An older build refuses
+	// such a game.json.
+	CapPostEffects = "game.post"
+	// CapWorldLayerGlow: the build reads "glow" of a layer's effect, in a
+	// world, in a room and in the screen layers of game.json. An older build
+	// ignores it.
+	CapWorldLayerGlow = "world.layer-glow"
 	// CapWorldOneWayTiles: the build reads "oneWay" of a world's tile
 	// layers, so a host may write it. An older build refuses such a world.
 	CapWorldOneWayTiles = "world.one-way-tiles"
@@ -96,7 +104,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTransitions}
+var Capabilities = []string{CapPostEffects, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -193,8 +201,11 @@ type inbound struct {
 	Animate *bool `json:"animate"`
 	// Scripts turns script execution on (default) or off, in a document and
 	// in the prefab stage (Session.SetScripts).
-	Scripts *bool         `json:"scripts"`
-	Stage   *stageSetting `json:"stage"`
+	Scripts *bool `json:"scripts"`
+	// Post shows the post effects of game.json in edit mode too (default
+	// off, Session.SetPostShown).
+	Post  *bool         `json:"post"`
+	Stage *stageSetting `json:"stage"`
 	// Background is the world stage's background in edit mode ("#rrggbb",
 	// "" for the game's own).
 	Background *string `json:"background"`

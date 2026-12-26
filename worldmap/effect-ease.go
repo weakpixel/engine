@@ -18,7 +18,7 @@ type ease struct {
 // step returns the look between e.from and to at the time of e. The target
 // may move while the ease runs, as when a script changes the effect.
 //
-// Only numbers can be eased, the params and the clear color. A change to
+// Only numbers can be eased: the params, the clear color and the glow. A change to
 // another shader or blend mode shows at once, and so does an effect with a
 // shader that comes or goes: nothing says which params make it invisible.
 func (e *ease) step(to look) look {
@@ -42,21 +42,38 @@ func (e *ease) step(to look) look {
 		l.params[i] = xmath.Lerp(from.params[i], l.params[i], t)
 	}
 	l.clear = easeColor(from.clear, l.clear, t)
+	l.glow = easeGlow(from.glow, l.glow, t)
 	return l
 }
 
-// neutral returns l with the clear color that leaves the picture below as it
-// is, for easing a tint or a darkness in and out. It is off for an effect
+// neutral returns l without a glow and with the clear color that leaves the
+// picture below as it is, for easing a tint or a darkness in and out. It is off for an effect
 // with a shader.
 func (l look) neutral() look {
 	if l.shader != (gfx.ShaderHandle{}) {
 		return look{off: true}
 	}
+	l.glow.Strength = 0
 	l.clear = gfx.RGBA(0, 0, 0, 0)
 	if l.blend == render.BlendMultiply {
 		l.clear = gfx.RGBA(255, 255, 255, 255)
 	}
 	return l
+}
+
+// easeGlow returns the glow t of the way from a to b. One without strength
+// takes the other's threshold and radius: only the strength fades then.
+func easeGlow(a, b render.Glow, t float32) render.Glow {
+	if a.Strength <= 0 {
+		a.Threshold, a.Radius = b.Threshold, b.Radius
+	} else if b.Strength <= 0 {
+		b.Threshold, b.Radius = a.Threshold, a.Radius
+	}
+	return render.Glow{
+		Threshold: xmath.Lerp(a.Threshold, b.Threshold, t),
+		Strength:  xmath.Lerp(a.Strength, b.Strength, t),
+		Radius:    xmath.Lerp(a.Radius, b.Radius, t),
+	}
 }
 
 // easeColor returns the color t of the way from a to b, not premultiplied.

@@ -50,12 +50,18 @@ type GroupOptions struct {
 	// Without it an effect is gone while its layers are empty, as a pause
 	// screen's must be. A group whose layers are all hidden never runs it.
 	ShadeEmpty bool
+	// Glow lets the bright parts of the group's image shine over what is below
+	// and beside them. It is added right after the group is composited, so
+	// layers in front of the group cover it. It is made of the group image as
+	// it is before Shader, and it is additive whatever Blend is. It costs five
+	// draws, mostly into small images.
+	Glow Glow
 	// NoComposite draws the group's layers into its image and never
 	// composites it onto the scene, not even an empty group with a visible
 	// Clear. The image is only seen by post passes that read it with
 	// [TargetGroup] (masks, displacement maps, light maps to blur first).
-	// Shader, Params, Blend and SampleBelow are ignored, and the group does
-	// not count in [Stats].Groups. Without a pass that reads it the group
+	// Shader, Params, Blend, SampleBelow and Glow are ignored, and the group
+	// does not count in [Stats].Groups. Without a pass that reads it the group
 	// is drawn for nothing.
 	NoComposite bool
 	// Off draws the group's layers as if the group were not there: straight
@@ -126,7 +132,7 @@ func (c *GroupConfig) Add(opts GroupOptions) GroupID {
 }
 
 // Set replaces the options of group id. Changing only Params, Shader, Blend,
-// Clear or Off does not allocate.
+// Clear, Glow or Off does not allocate.
 //
 // Panics like [GroupConfig.Add], and with "render: unknown group" for an id
 // that Add did not return.

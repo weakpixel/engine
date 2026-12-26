@@ -1,0 +1,29 @@
+//kage:unit pixels
+
+package main
+
+// Params.x: how strongly the glow is added.
+var Params vec4
+
+// tap reads the glow image (imageSrc0) at r, a position in its pixels
+// clamped to its pixel centers so the border does not fade out.
+func tap(r vec2) vec4 {
+	r = clamp(r, vec2(0.5), imageSrc0Size()-vec2(0.5))
+	return imageSrc0At(imageSrc0Origin() + r)
+}
+
+// Fragment upsamples the smaller glow image bilinearly: Kage samples the
+// nearest pixel, and a quarter-size image would show as blocks. The result
+// is drawn with the additive blend.
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	p := src - imageSrc0Origin() - vec2(0.5)
+	f := fract(p)
+	b := floor(p) + vec2(0.5)
+	g := mix(
+		mix(tap(b), tap(b+vec2(1, 0)), f.x),
+		mix(tap(b+vec2(0, 1)), tap(b+vec2(1, 1)), f.x),
+		f.y)
+	rgb := min(g.rgb*Params.x, vec3(1))
+	// Premultiplied alpha: a glow over a transparent pixel needs alpha.
+	return vec4(rgb, max(rgb.r, max(rgb.g, rgb.b)))
+}

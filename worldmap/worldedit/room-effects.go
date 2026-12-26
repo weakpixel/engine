@@ -76,7 +76,7 @@ func RemoveLayerEffect(doc []byte, layer string, keepRooms bool) ([]byte, error)
 // wholeEffect returns the entry of a room that shows fx on a layer without
 // an effect in the world.
 func wholeEffect(fx worldfile.Effect) worldfile.RoomEffect {
-	r := worldfile.RoomEffect{Blend: fx.Blend, Clear: fx.Clear}
+	r := worldfile.RoomEffect{Blend: fx.Blend, Clear: fx.Clear, Glow: fx.Glow}
 	if fx.Shader != "" {
 		r.Shader = &fx.Shader
 	}

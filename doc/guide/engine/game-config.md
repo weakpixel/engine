@@ -1,8 +1,8 @@
 # Game settings: `game.json`
 
-`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with, the layers above every world, the names of the collision layers, the room transitions and where the objects' scripts run.
+`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with, the layers above every world, the names of the collision layers, the room transitions, the effects over the picture and where the objects' scripts run.
 It sits next to `game.gs`, is optional, and ships with the game.
-`game.gs` keeps the rest of the description: systems, scenes, effects.
+`game.gs` keeps the rest of the description: systems, scenes, layer groups and passes.
 
 ```json
 {
@@ -17,6 +17,7 @@ It sits next to `game.gs`, is optional, and ships with the game.
   "collisionLayers": [{ "name": "player", "layer": 1 }, { "name": "wall", "layer": 4 }],
   "transitions": [{ "name": "dissolve", "shader": "global/fx/dissolve.kage", "out": 0.05, "in": 0.7 }],
   "defaultTransition": "dissolve",
+  "post": [{ "name": "bloom", "bloom": { "threshold": 0.8, "strength": 0.6 } }],
   "scripts": { "objects": "simulate" }
 }
 ```
@@ -43,6 +44,7 @@ Paths are asset keys.
 | `collisionLayers` | The [names of collision layers](#collision-layers) | none; Go games call `collision.NameLayers` | none |
 | `transitions` | The [transitions](#transitions) that room exits choose from | `engine.Transition`, without times | none |
 | `defaultTransition` | The transition of exits that name none | `Default` of `engine.RoomConfig` | `fade` |
+| `post` | The [effects over the finished picture](#post-effects), in order | `engine.Bloom`, `engine.PostPass`, `engine.FinalPass`, without names | none |
 | `scripts.objects` | The [stage of the objects' scripts](#scripts), or `none` | `engine.Behaviors` | `simulate` |
 
 ## Collision layers
@@ -69,6 +71,29 @@ Each entry of `transitions` is a room transition drawn by a [shader](rooms.md#a-
 
 Exits choose by name, so two exits of one room can use different transitions, and two entries can share a shader with other times.
 `defaultTransition` may name an entry, a built-in one, or one that `engine.Transition` defines.
+
+## Post effects
+
+Each entry of `post` is an effect over the finished picture, the [screen layers](screen-layers.md) included:
+
+```json
+"post": [
+  { "name": "bloom", "bloom": { "threshold": 0.8, "strength": 0.6, "radius": 1 } },
+  { "name": "grade", "shader": "global/fx/grade.kage", "params": [0.2, 0, 0, 0] },
+  { "name": "crt", "shader": "global/fx/crt.kage", "params": [0.35, 0, 0, 0], "final": true }
+]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | What [scripts](post-processing.md#effects-by-name) switch and change it by: `screen.SetPost("crt", false)` |
+| `shader`, `params` | A `.kage` file that draws the picture anew ([post-processing](post-processing.md#post-processing)), and the four numbers it reads |
+| `bloom` | Instead of a shader: the bright parts of the whole picture glow. Its fields are those of [a layer's glow](worlds.md#a-layer-that-glows) |
+| `off` | `true` starts it switched off, for an effect that a menu or a script turns on |
+| `final` | `true` runs the shader at the resolution of the window, for scanlines ([final pass](post-processing.md#final-pass-window-resolution)). Only the last entry can have it |
+
+The effects run in the order of the list, and before the passes of `game.gs`.
+For an effect that belongs to one world or one room, or that must leave the HUD alone, use [the effect of a layer](worlds.md#a-rooms-own-effects) with `sampleBelow` on the front layer of the world.
 
 ## Scripts
 
@@ -100,13 +125,19 @@ Transitions may live in both files, but each name in one of them:
 game.gs:5:2: engine.Transition: game.json:9:22 defines the transition "dissolve" too; keep one of them
 ```
 
+Both files may add post effects, but only one of them the final pass:
+
+```
+game.gs:7:2: engine.FinalPass: game.json:12:5 defines the final pass "crt" too; keep one of them
+```
+
 Keep a setting in `game.gs` when it depends on something, such as `engine.DirectRun()`.
 
 ## Errors and reloading
 
 Unknown and repeated keys, wrong types and bad values are all reported at once, each as `game.json:line:col: problem`.
 A `defaultTransition` that neither file defines is an error too.
-Asset keys are checked when the engine loads them; [`wpix assets check`](../tools.md#assets) finds a missing transition shader before that.
+Asset keys are checked when the engine loads them; [`wpix assets check`](../tools.md#assets) finds a missing shader of a transition or a post effect before that.
 
 A saved `game.json` restarts the game in the same window, as a saved `game.gs` does ([script games](script-games.md#make-run-and-ship-a-game)).
 A version with errors prints them, and the old game keeps running.

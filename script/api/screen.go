@@ -91,6 +91,85 @@ func screenLayerClear(ctx *game.Context, id string) (gfx.Color, error) {
 	return ctx.Engine.ScreenLayerClear(id), nil
 }
 
+// screenSetLayerGlow sets the strength of the glow of a screen layer with an
+// effect; 0 is none. It lasts as long as SetLayerParam's value, with the same
+// errors.
+//
+// +script:export:ns=screen,name=SetLayerGlow
+func screenSetLayerGlow(ctx *game.Context, id string, strength float32) error {
+	if err := checkScreenEffect(ctx, id); err != nil {
+		return err
+	}
+	ctx.Engine.SetScreenLayerGlow(id, strength)
+	return nil
+}
+
+// screenLayerGlow returns the strength SetLayerGlow sets, to ease from the one
+// it has. The errors are SetLayerParam's.
+//
+// +script:export:ns=screen,name=LayerGlow
+func screenLayerGlow(ctx *game.Context, id string) (float32, error) {
+	if err := checkScreenEffect(ctx, id); err != nil {
+		return 0, err
+	}
+	return ctx.Engine.ScreenLayerGlow(id), nil
+}
+
+// checkPost returns an error when the game has no post effect name.
+func checkPost(ctx *game.Context, name string) error {
+	if !ctx.Engine.HasPost(name) {
+		return fmt.Errorf("the game has no post effect %q", name)
+	}
+	return nil
+}
+
+// screenSetPost switches a post effect on or off: one of "post" in game.json,
+// such as the scanlines a menu lets the player turn off. It lasts until it is
+// called again. An unknown effect is an error, as in every function here.
+//
+// +script:export:ns=screen,name=SetPost
+func screenSetPost(ctx *game.Context, name string, on bool) error {
+	if err := checkPost(ctx, name); err != nil {
+		return err
+	}
+	ctx.Engine.SetPost(name, on)
+	return nil
+}
+
+// screenPostOn reports whether a post effect is switched on.
+//
+// +script:export:ns=screen,name=PostOn
+func screenPostOn(ctx *game.Context, name string) (bool, error) {
+	if err := checkPost(ctx, name); err != nil {
+		return false, err
+	}
+	return ctx.Engine.PostOn(name), nil
+}
+
+// screenSetPostParam sets number i of a post effect: of the Params of its
+// shader (0 is Params.x, 3 is Params.w), or of a bloom the threshold (0), the
+// strength (1) or the radius (2). It lasts until it is set again.
+//
+// +script:export:ns=screen,name=SetPostParam
+func screenSetPostParam(ctx *game.Context, name string, i int, v float32) error {
+	if err := errors.Join(checkPost(ctx, name), checkParam(i)); err != nil {
+		return err
+	}
+	ctx.Engine.SetPostParam(name, i, v)
+	return nil
+}
+
+// screenPostParam returns the number SetPostParam sets, to ease from the one
+// it has.
+//
+// +script:export:ns=screen,name=PostParam
+func screenPostParam(ctx *game.Context, name string, i int) (float32, error) {
+	if err := errors.Join(checkPost(ctx, name), checkParam(i)); err != nil {
+		return 0, err
+	}
+	return ctx.Engine.PostParam(name, i), nil
+}
+
 // screenResetLayer takes back what the game changed on a screen layer: its
 // visibility and its effect are as the game's settings say. An unknown layer
 // is an error.

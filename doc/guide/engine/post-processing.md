@@ -23,7 +23,8 @@ water := groups.Add(render.GroupOptions{
 | `Clear` | The color the image starts from every frame. Zero is transparent. A visible `Clear` composites even when no item is in the group, unless all its layers are [hidden](rendering.md#hidden-layers). |
 | `ShadeEmpty` | Run `Shader` also when no item is in the group: for a shader that draws something itself, such as fog, or bends what is below. Without it the effect is gone while its layers are empty. A group whose layers are all hidden never runs it. The effects of [world layers](worlds.md#layers) have it on, those of [screen layers](screen-layers.md) off. |
 | `SampleBelow` | Copy the screen below the group and pass it to the shader as `imageSrc1`. One screen-sized copy per frame. |
-| `NoComposite` | Draw the group's layers into its image and never composite it, not even an empty group with a visible `Clear`. `Shader`, `Params`, `Blend` and `SampleBelow` are ignored and the group is not counted in `Stats().Groups`. Only [post passes that read it](#layers-as-pass-inputs) see the image. |
+| `Glow` | The bright parts of the group's image shine over what is below and beside them; layers in front cover the glow. `Threshold`, `Strength` (0: no glow) and `Radius`, as in [bloom](#bloom), but without defaults. It is made of the image as it is before `Shader`, and added right after the composite. |
+| `NoComposite` | Draw the group's layers into its image and never composite it, not even an empty group with a visible `Clear`. `Shader`, `Params`, `Blend`, `SampleBelow` and `Glow` are ignored and the group is not counted in `Stats().Groups`. Only [post passes that read it](#layers-as-pass-inputs) see the image. |
 | `Off` | Draw the group's layers as if there were no group, without a draw call of its own. The group keeps its id and its layers, so an effect can come and go; a pass that reads it gets an empty image. |
 
 Layers outside every group draw straight to the screen, as before. Layers above a group draw on top of its result.
@@ -137,7 +138,7 @@ func WaterSystem(ctx *game.Context) {
 
 ### Costs
 
-Each group in use is one more screen-sized image, one clear and one composite draw per frame; `SampleBelow` adds a copy. `Renderer.Stats().Groups` counts the groups composited in the last frame. Drawing with groups allocates nothing (`TestDrawGroupsNoAllocs`).
+Each group in use is one more screen-sized image, one clear and one composite draw per frame; `SampleBelow` adds a copy, and `Glow` five shader draws, into a half-size and two quarter-size images that all groups share. `Renderer.Stats().Groups` counts the groups composited in the last frame. Drawing with groups allocates nothing (`TestDrawGroupsNoAllocs`).
 
 ## Post-processing
 
@@ -228,6 +229,38 @@ A pass may not read the image it writes, and only the chain and targets can be w
 | `Out` is `TargetFrame` or `TargetPrevious` | `render: post pass <i> writes TargetFrame` (or `TargetPrevious`) |
 | `Out` is a `TargetGroup` | `render: post pass <i> writes group <g>` |
 
+### Effects by name
+
+`Config.Post` lists effects over the finished picture, screen layers included, that a menu or a script switches by name. A [script game](script-games.md) sets the same list as [`post` in `game.json`](game-config.md#post-effects).
+
+```go
+e := game.New(game.Config{
+	Post: []game.PostEffect{
+		{Name: "bloom", Bloom: &render.BloomOptions{Threshold: 0.8, Strength: 0.6}},
+		{Name: "crt", Shader: "global/fx/crt.kage", Params: [4]float32{0.35}, Final: true},
+	},
+})
+e.SetPost("crt", false)          // a settings menu turns it off
+e.SetPostParam("bloom", 1, 1.2)  // the strength of the bloom
+```
+
+They are the first passes of the chain, in the order of the list. Append passes of your own to `e.Post().Passes`, and never replace the list.
+
+| Script | Go | Does |
+| --- | --- | --- |
+| `screen.SetPost(name, on)`, `PostOn(name)` | `e.SetPost(name, on)`, `PostOn(name)` | Switch an effect, and tell whether it is on |
+| `screen.SetPostParam(name, i, v)`, `PostParam(name, i)` | `e.SetPostParam(name, i, v)`, `PostParam(name, i)` | Set and read number `i` of the shader's `Params`; of a bloom 0 is the threshold, 1 the strength and 2 the radius |
+| | `e.HasPost(name)` | Whether the list has the effect |
+| | `e.ResetPost()` | All of them as in the list again |
+
+A change lasts until the next one, across rooms and scenes. The calls allocate nothing. In the [level editor](editor.md) the effects are off in edit mode, unless the host shows them, and on in Play.
+
+| Panic | When |
+| --- | --- |
+| `game: Config.Post: ...` | `New` with an effect without a name or listed twice, with neither or both of `Shader` and `Bloom`, or with a `Final` that is a bloom or not the last one |
+| `game: <Method>: unknown post effect "<name>"` | A method of the table with a name the list does not have |
+| `game: <Method>: param <i> is not in 0..3` | `SetPostParam`, `PostParam` |
+
 ### Bloom
 
 `PostChain.AddBloom` appends a ready-made bloom to the chain: the bright parts of the chain so far are shrunk to a half and a quarter of the screen size, blurred there and added back, so they glow. It needs no shader asset, so it works from the first frame.
@@ -248,7 +281,7 @@ bloom.SetOff(e.Post(), true) // off
 
 It declares three targets (half, quarter and a quarter-size scratch image) and five passes. Passes added later see the bloom; the ones before it are what glows. Do not remove or reorder passes before the bloom's, because `Bloom` finds its passes by index. The frame should be opaque; a glow over a transparent pixel is added with matching alpha.
 
-**Glow only for some layers.** Targets are 8 bits per channel, so a bloom over the whole frame cannot tell a white wall from a white-hot laser: both are 1.0. Put what should glow on layers of their own, make a group of them, and pass it as `Src`:
+**Glow only for some layers.** To let the layers of a world glow, use the [`glow`](worlds.md#a-layer-that-glows) of a layer or `GroupOptions.Glow`: layers in front cover it. A bloom with `Src` adds the glow of a group to the finished frame instead, over everything. Targets are 8 bits per channel, so a bloom over the whole frame cannot tell a white wall from a white-hot laser: both are 1.0. Put what should glow on layers of their own, make a group of them, and pass it as `Src`:
 
 ```go
 glow := e.Groups().Add(render.GroupOptions{From: 20, To: 20}) // neon signs, lasers, magic

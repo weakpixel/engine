@@ -115,15 +115,23 @@ func (r *Renderer) begin(id GroupID) {
 }
 
 // composite draws the image of group id onto dst: through the group's
-// shader if it is loaded, else unchanged, with the group's blend mode.
+// shader if it is loaded, else unchanged, with the group's blend mode. Then
+// it adds the group's glow.
 func (r *Renderer) composite(dst *ebiten.Image, id GroupID) {
 	r.flush() // the group's last quads, or dst's quads below the group
 	o := &r.groups.groups[id].opts
 	if o.NoComposite {
 		return
 	}
-	img := r.targets[id]
 	r.stats.Groups++
+	r.shadeGroup(dst, r.targets[id], o)
+	if o.Glow.on() {
+		r.addGlow(dst, r.targets[id], o.Glow)
+	}
+}
+
+// shadeGroup draws the group image img onto dst as o says, without its glow.
+func (r *Renderer) shadeGroup(dst, img *ebiten.Image, o *GroupOptions) {
 	r.stats.DrawCalls++
 	sh := r.shader(o.Shader)
 	if sh == nil {

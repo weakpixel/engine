@@ -134,20 +134,22 @@ func TestLayerEffectMethods(t *testing.T) {
 		param    func(string, int) float32
 		setClear func(string, gfx.Color)
 		clear    func(string) gfx.Color
+		setGlow  func(string, float32)
+		glow     func(string) float32
 		reset    func(string)
 	}{
-		{"WorldLayer", e.SetWorldLayerParam, e.WorldLayerParam, e.SetWorldLayerClear, e.WorldLayerClear, e.ResetWorldLayer},
-		{"ScreenLayer", e.SetScreenLayerParam, e.ScreenLayerParam, e.SetScreenLayerClear, e.ScreenLayerClear, e.ResetScreenLayer},
+		{"WorldLayer", e.SetWorldLayerParam, e.WorldLayerParam, e.SetWorldLayerClear, e.WorldLayerClear, e.SetWorldLayerGlow, e.WorldLayerGlow, e.ResetWorldLayer},
+		{"ScreenLayer", e.SetScreenLayerParam, e.ScreenLayerParam, e.SetScreenLayerClear, e.ScreenLayerClear, e.SetScreenLayerGlow, e.ScreenLayerGlow, e.ResetScreenLayer},
 	} {
 		t.Run(m.kind, func(t *testing.T) {
-			change := func() { m.setParam("fx", 3, m.param("fx", 3)+1); m.setClear("fx", green) }
+			change := func() { m.setParam("fx", 3, m.param("fx", 3)+1); m.setClear("fx", green); m.setGlow("fx", 2) }
 			change()
-			if m.param("fx", 3) != 1 || m.clear("fx") != green {
-				t.Errorf("param %v, clear %v", m.param("fx", 3), m.clear("fx"))
+			if m.param("fx", 3) != 1 || m.clear("fx") != green || m.glow("fx") != 2 {
+				t.Errorf("param %v, clear %v, glow %v", m.param("fx", 3), m.clear("fx"), m.glow("fx"))
 			}
 			m.reset("fx")
-			if m.param("fx", 3) != 0 || m.clear("fx") != red {
-				t.Errorf("after the reset: param %v, clear %v", m.param("fx", 3), m.clear("fx"))
+			if m.param("fx", 3) != 0 || m.clear("fx") != red || m.glow("fx") != 0 {
+				t.Errorf("after the reset: param %v, clear %v, glow %v", m.param("fx", 3), m.clear("fx"), m.glow("fx"))
 			}
 			if n := testing.AllocsPerRun(50, func() { change(); m.reset("fx") }); n != 0 {
 				t.Errorf("%v allocs, want 0", n)
@@ -158,6 +160,8 @@ func TestLayerEffectMethods(t *testing.T) {
 			mustPanic(t, "game: "+m.kind+"Param: param -1 is not in 0..3", func() { m.param("fx", -1) })
 			mustPanic(t, "game: Set"+m.kind+`Clear: unknown layer "nope"`, func() { m.setClear("nope", red) })
 			mustPanic(t, "game: "+m.kind+`Clear: layer "actors" has no effect`, func() { m.clear("actors") })
+			mustPanic(t, "game: Set"+m.kind+`Glow: layer "actors" has no effect`, func() { m.setGlow("actors", 1) })
+			mustPanic(t, "game: "+m.kind+`Glow: unknown layer "nope"`, func() { m.glow("nope") })
 			mustPanic(t, "game: Reset"+m.kind+`: unknown layer "nope"`, func() { m.reset("nope") })
 		})
 	}

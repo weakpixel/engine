@@ -66,6 +66,8 @@ func entryProblem(item json.RawMessage, want string, err error) string {
 		return fmt.Sprintf("want an object with %s, got %s", want, item)
 	case strings.HasPrefix(wrong.Field, "effect.params"):
 		return "effect.params: want a list of up to 4 numbers"
+	case strings.HasPrefix(wrong.Field, "params"):
+		return "params: want a list of up to 4 numbers"
 	}
 	return fmt.Sprintf("%s: a %s does not fit here", wrong.Field, wrong.Value)
 }

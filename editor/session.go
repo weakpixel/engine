@@ -224,6 +224,8 @@ type Session struct {
 	hideColliders bool
 	// still freezes the game's animations outside Play (SetAnimate).
 	still bool
+	// postShown keeps the post effects on in edit mode (SetPostShown).
+	postShown bool
 	// noScripts turns script execution off (SetScripts); scripts is the
 	// runtime it was last applied to.
 	noScripts bool

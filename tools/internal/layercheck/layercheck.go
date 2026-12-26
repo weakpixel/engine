@@ -38,7 +38,7 @@ func Findings(root string) ([]library.Finding, error) {
 		collision[l.Name] = true
 	}
 	fsys := os.DirFS(root)
-	out := missingShaders(fsys, config.Transitions)
+	out := append(missingShaders(fsys, config.Transitions), missingPostShaders(fsys, config.Post)...)
 	err = fs.WalkDir(fsys, ".", func(key string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -99,6 +99,22 @@ func missingShaders(fsys fs.FS, transitions []gameconfig.Transition) []library.F
 		if _, err := fs.Stat(fsys, t.Shader); err != nil {
 			out = append(out, library.Finding{Severity: library.Error, Path: gameconfig.FileName,
 				Msg: fmt.Sprintf("transitions: %q: no shader %q", t.Name, t.Shader)})
+		}
+	}
+	return out
+}
+
+// missingPostShaders returns an error for each post effect whose shader is
+// not in the library fsys.
+func missingPostShaders(fsys fs.FS, post []gameconfig.PostEffect) []library.Finding {
+	var out []library.Finding
+	for _, fx := range post {
+		if fx.Shader == "" {
+			continue
+		}
+		if _, err := fs.Stat(fsys, fx.Shader); err != nil {
+			out = append(out, library.Finding{Severity: library.Error, Path: gameconfig.FileName,
+				Msg: fmt.Sprintf("post: %q: no shader %q", fx.Name, fx.Shader)})
 		}
 	}
 	return out

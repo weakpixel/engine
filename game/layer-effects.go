@@ -89,6 +89,22 @@ func (e *Engine) WorldLayerClear(id string) gfx.Color {
 	return c
 }
 
+// SetWorldLayerGlow sets the strength of the glow of the installed world's
+// layer id; 0 is none. An effect without "glow" in the world file glows with
+// the default threshold and radius. It is the world's value, as
+// [Engine.SetWorldLayerParam]'s is, and panics as that does.
+func (e *Engine) SetWorldLayerGlow(id string, strength float32) {
+	effectLayer(e.worldLayers(), "SetWorldLayerGlow", id).SetGlow(id, strength)
+}
+
+// WorldLayerGlow returns the strength [Engine.SetWorldLayerGlow] sets: the
+// world's value, also in a room that shows its own. It panics as
+// SetWorldLayerParam does.
+func (e *Engine) WorldLayerGlow(id string) float32 {
+	v, _ := effectLayer(e.worldLayers(), "WorldLayerGlow", id).Glow(id)
+	return v
+}
+
 // roomEffectLayer returns the installed world's layers, after checking that
 // the layer id shows an effect in the active room. It panics as method.
 func (e *Engine) roomEffectLayer(method, id string) *worldmap.Installed {
@@ -160,6 +176,19 @@ func (e *Engine) ResetWorldLayer(id string) {
 	knownLayer(e.worldLayers(), "ResetWorldLayer", id).ResetLayer(id)
 }
 
+// SetRoomLayerGlow is [Engine.SetRoomLayerParam] for the strength of the
+// layer's glow; 0 is none.
+func (e *Engine) SetRoomLayerGlow(id string, strength float32) {
+	e.roomEffectLayer("SetRoomLayerGlow", id).SetRoomGlow(id, strength)
+}
+
+// RoomLayerGlow returns the strength [Engine.SetRoomLayerGlow] sets: what the
+// active room shows. It panics as SetRoomLayerParam does.
+func (e *Engine) RoomLayerGlow(id string) float32 {
+	v, _ := e.roomEffectLayer("RoomLayerGlow", id).RoomGlow(id)
+	return v
+}
+
 // SetScreenLayerParam sets number i (0 to 3) of the Params that the shader
 // of the effect of the screen layer id reads, until it is set again. It
 // allocates nothing.
@@ -195,6 +224,20 @@ func (e *Engine) SetScreenLayerClear(id string, c gfx.Color) {
 func (e *Engine) ScreenLayerClear(id string) gfx.Color {
 	c, _ := effectLayer(e.screenLayers, "ScreenLayerClear", id).Clear(id)
 	return c
+}
+
+// SetScreenLayerGlow sets the strength of the glow of the screen layer id,
+// until it is set again; 0 is none. It panics as [Engine.SetScreenLayerParam]
+// does.
+func (e *Engine) SetScreenLayerGlow(id string, strength float32) {
+	effectLayer(e.screenLayers, "SetScreenLayerGlow", id).SetGlow(id, strength)
+}
+
+// ScreenLayerGlow returns the strength [Engine.SetScreenLayerGlow] sets. It
+// panics as SetScreenLayerParam does.
+func (e *Engine) ScreenLayerGlow(id string) float32 {
+	v, _ := effectLayer(e.screenLayers, "ScreenLayerGlow", id).Glow(id)
+	return v
 }
 
 // ResetScreenLayer is [Engine.ResetScreenLayers] for the layer id alone. It

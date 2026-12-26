@@ -146,11 +146,13 @@ func get(i) { return room.LayerParam("lights", i) }
 func grow() {
 	room.SetLayerParam("lights", 1, room.LayerParam("lights", 1) + 0.25)
 	room.SetLayerClear("lights", rgba(200, 100, 0, 128))
+	room.SetLayerGlow("lights", room.LayerGlow("lights") + 1.5)
 }
 func unknown() { room.SetLayerParam("nope", 0, 1) }
 func none() { room.SetLayerParam("main", 0, 1) }
 func noneRead() { return room.LayerParam("main", 0) }
 func noneClear() { room.SetLayerClear("main", rgba(1, 2, 3, 255)) }
+func noneGlow() { room.SetLayerGlow("main", 1) }
 func low() { room.SetLayerParam("lights", -1, 1) }
 func high() { return room.LayerParam("lights", 4) }
 func clear() { return room.LayerClear("lights") == rgba(200, 100, 0, 128) }
@@ -178,13 +180,14 @@ func resetUnknown() { room.ResetLayer("nope") }
 	}
 	g, _ := te.e.WorldLayerGroup("lights")
 	o := te.e.Groups().Options(g)
-	if o.Params != [4]float32{0.5, 0.25, 0, 2} || o.Clear != (color.RGBA{R: 100, G: 50, A: 128}) || o.Blend != render.BlendMultiply {
+	if o.Params != [4]float32{0.5, 0.25, 0, 2} || o.Clear != (color.RGBA{R: 100, G: 50, A: 128}) || o.Blend != render.BlendMultiply || o.Glow != (render.Glow{Threshold: 0.7, Strength: 1.5, Radius: 1}) {
 		t.Errorf("group %+v", o)
 	}
 	fails("unknown", `room.SetLayerParam: the world has no layer "nope"`)
 	fails("none", `room.SetLayerParam: layer "main" has no effect in the world file`)
 	fails("noneRead", `room.LayerParam: layer "main" has no effect`)
 	fails("noneClear", `room.SetLayerClear: layer "main" has no effect`)
+	fails("noneGlow", `room.SetLayerGlow: layer "main" has no effect`)
 	fails("low", "room.SetLayerParam: param -1 is not in 0..3")
 	fails("high", "room.LayerParam: param 4 is not in 0..3")
 
@@ -276,9 +279,10 @@ func TestOwnLayerEffect(t *testing.T) {
 func storm() {
 	room.SetOwnLayerParam("main", 0, room.OwnLayerParam("main", 0) + 0.5)
 	room.SetOwnLayerClear("main", rgba(0, 0, 40, 255))
+	room.SetOwnLayerGlow("main", 2)
 	return room.OwnLayerParam("main", 0)
 }
-func clear() { return room.OwnLayerClear("main") == rgba(0, 0, 40, 255) }
+func clear() { return room.OwnLayerClear("main") == rgba(0, 0, 40, 255) && room.OwnLayerGlow("main") == 2 }
 func reset() { room.ResetLayer("main"); return room.OwnLayerParam("main", 0) }
 func off() { room.SetOwnLayerParam("lights", 0, 1) }
 func high() { room.SetOwnLayerParam("main", 4, 1) }

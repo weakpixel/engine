@@ -70,6 +70,9 @@ type RoomEffect struct {
 	Clear string `json:"clear,omitempty"`
 	// SampleBelow replaces Effect.SampleBelow; nil is absent.
 	SampleBelow *bool `json:"sampleBelow,omitempty"`
+	// Glow replaces Effect.Glow; nil is absent, so none is a glow with the
+	// Strength 0.
+	Glow *Glow `json:"glow,omitempty"`
 }
 
 // IsZero reports whether the entry sets nothing.
@@ -99,6 +102,9 @@ func (r RoomEffect) Over(fx *Effect) (Effect, bool) {
 	}
 	if r.SampleBelow != nil {
 		o.SampleBelow = *r.SampleBelow
+	}
+	if r.Glow != nil {
+		o.Glow = r.Glow
 	}
 	return o, true
 }

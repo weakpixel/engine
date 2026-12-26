@@ -21,6 +21,14 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 
 	vec := objS("", []string{"x", "y"}, map[string]any{"x": numS(""), "y": numS("")})
 	point := objS("", []string{"x", "y"}, map[string]any{"x": intS(""), "y": intS("")})
+	amount := func(desc string, most float64) map[string]any {
+		return map[string]any{"type": "number", "minimum": 0, "maximum": most, "description": desc}
+	}
+	glow := objS("The bright parts of the layer shine over what is around them; layers in front cover the glow.", nil, map[string]any{
+		"threshold": amount("Brightness above which a pixel glows. Default 0.7.", 1),
+		"strength":  amount("Scales the glow; 0 is none. Default 1.", worldfile.MaxGlowStrength),
+		"radius":    amount("How far it reaches: 1 is about 8 pixels. Default 1.", worldfile.MaxGlowRadius),
+	})
 	params := map[string]any{"type": "array", "items": numS(""), "maxItems": 4, "description": "Up to four shader parameters."}
 	tile := map[string]any{
 		"description": "A tile id of the layer's first tileset, null for no tile, or {set?, id, flip?} for a tile of another of its tilesets or a flipped one.",
@@ -72,6 +80,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 				"blend":       map[string]any{"type": "string", "enum": blends},
 				"clear":       strS("#rrggbb or #rrggbbaa the layer's image starts as."),
 				"sampleBelow": map[string]any{"type": "boolean"},
+				"glow":        glow,
 			}),
 			"description": "The room's own effects of the world's layers, by layer id; the world need not give the layer an effect."},
 		"objects": map[string]any{"type": "array", "items": object},
@@ -92,6 +101,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 			"blend":       map[string]any{"enum": blends},
 			"clear":       strS("#rrggbb or #rrggbbaa the image starts as."),
 			"sampleBelow": boolS("The shader reads what is drawn below the band."),
+			"glow":        glow,
 		}),
 		"offset":         vec,
 		"opacity":        map[string]any{"type": "number", "minimum": 0, "maximum": 1},
