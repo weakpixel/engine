@@ -259,8 +259,17 @@ func (s *TilemapExtract) pushCell(m *Map, tl *TileLayer, origin, delta gfx.Vec2,
 		Kind: render.KindSprite, Layer: tl.Layer, SortY: bottom,
 		Sprite: t.FrameAt(s.clock), Pos: pos, PrevPos: pos.Add(delta), HasPrev: delta != (gfx.Vec2{}),
 		Rot: rot, Scale: t.Scale, Origin: center, FlipX: fx, FlipY: fy, Color: tl.Tint,
-		Shader: tl.Shader, Params: tl.Params,
+		Shader: s.shader(tl), Params: tl.Params,
 	})
+}
+
+// shader returns the shader tl draws with: none while the layers draw plain
+// ([render.LayerConfig.SetPlain]).
+func (s *TilemapExtract) shader(tl *TileLayer) gfx.ShaderHandle {
+	if s.layers.Plain() {
+		return gfx.ShaderHandle{}
+	}
+	return tl.Shader
 }
 
 // tilePos returns where tile t of cell (cx, cy) is drawn, for a layer whose
@@ -314,7 +323,7 @@ func (s *TilemapExtract) pushImage(l *Layer, tl *TileLayer, pl placement, bounds
 				Kind: render.KindSprite, Layer: tl.Layer, SortY: min.Y + h,
 				Sprite: l.Image, Pos: pos, PrevPos: pos.Add(delta), HasPrev: delta != (gfx.Vec2{}),
 				Scale: gfx.Vec2{X: 1, Y: 1}, Origin: center, Color: tl.Tint,
-				Shader: tl.Shader, Params: tl.Params,
+				Shader: s.shader(tl), Params: tl.Params,
 			})
 		}
 	}

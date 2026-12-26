@@ -10,6 +10,7 @@ import (
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 )
@@ -73,6 +74,33 @@ func TestChunkedItemsCarryShader(t *testing.T) {
 	for i, it := range items {
 		if it.Shader.IsZero() || it.Params != ([4]float32{2, 3}) {
 			t.Errorf("item %d (%v) shader %v params %v", i, it.Kind, it.Shader, it.Params)
+		}
+	}
+}
+
+// TestPlainLayersDropShader: chunks, tiles and animated tiles lose the layer's
+// shader while the layers draw plain, and have it again afterwards.
+func TestPlainLayersDropShader(t *testing.T) {
+	e := shaderEnv(t)
+	layers := &render.LayerConfig{}
+	ecs.SetResource(e.w, layers)
+	e.ex.Init(&system.Context{World: e.w})
+	tls := e.spawnTiles(mRoom, SpawnOptions{})
+	e.look(gfx.Vec2{X: 16, Y: 12})
+	e.run(150 * time.Millisecond)
+	for _, chunked := range []bool{true, false} {
+		tileLayerOf(e, tls[0]).Chunked = chunked
+		for _, plain := range []bool{true, false} {
+			layers.SetPlain(plain)
+			e.run(0)
+			if len(e.items()) == 0 {
+				t.Fatal("no items")
+			}
+			for i, it := range e.items() {
+				if it.Shader.IsZero() != plain {
+					t.Errorf("chunked %v, plain %v: item %d has shader %v", chunked, plain, i, it.Shader)
+				}
+			}
 		}
 	}
 }

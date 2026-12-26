@@ -226,6 +226,8 @@ type Session struct {
 	still bool
 	// postShown keeps the post effects on in edit mode (SetPostShown).
 	postShown bool
+	// noLayerEffects draws the layers plain in edit mode (SetLayerEffects).
+	noLayerEffects bool
 	// noScripts turns script execution off (SetScripts); scripts is the
 	// runtime it was last applied to.
 	noScripts bool

@@ -273,6 +273,9 @@ func (b *Bridge) settings(m inbound) {
 	if m.Post != nil {
 		b.SetPostShown(*m.Post)
 	}
+	if m.LayerEffects != nil {
+		b.SetLayerEffects(*m.LayerEffects)
+	}
 	if m.Background != nil && !b.InStage() {
 		b.setEditBackground(*m.Background)
 	}

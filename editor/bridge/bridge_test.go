@@ -119,7 +119,7 @@ func TestReadyAndDocument(t *testing.T) {
 	for _, c := range ready[0]["capabilities"].([]any) {
 		caps = append(caps, c.(string))
 	}
-	if want := []string{"game.post", "object.parallax-panel", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.layer", "stage.play", "world.collision-layers", "world.effect-from", "world.image-scroll", "world.layer-chunks", "world.layer-glow", "world.layer-hidden", "world.one-way-tiles", "world.room-effects", "world.room-own-effects", "world.rooms", "world.transitions"}; !slices.Equal(caps, want) {
+	if want := []string{"game.post", "layer-effects.toggle", "object.parallax-panel", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.layer", "stage.play", "world.collision-layers", "world.effect-from", "world.image-scroll", "world.layer-chunks", "world.layer-glow", "world.layer-hidden", "world.one-way-tiles", "world.room-effects", "world.room-own-effects", "world.rooms", "world.transitions"}; !slices.Equal(caps, want) {
 		t.Errorf("ready capabilities = %v, want %v", caps, want)
 	}
 	if !slices.IsSorted(Capabilities) {
@@ -564,6 +564,21 @@ func TestSettingsPost(t *testing.T) {
 	f.recv(`{"type":"settings","post":false}`)
 	if f.b.PostShown() {
 		t.Error("post effects shown after settings post:false")
+	}
+}
+
+// TestSettingsLayerEffects: the layerEffects part hides the effects of all
+// layers in edit mode; a message without it keeps the choice.
+func TestSettingsLayerEffects(t *testing.T) {
+	f := newFixture(t)
+	f.recv(`{"type":"settings","layerEffects":false}`)
+	f.recv(`{"type":"settings","snap":"grid"}`)
+	if f.b.LayerEffects() || !f.e.Layers().Plain() {
+		t.Error("layer effects shown after settings layerEffects:false")
+	}
+	f.recv(`{"type":"settings","layerEffects":true}`)
+	if !f.b.LayerEffects() || f.e.Layers().Plain() {
+		t.Error("layer effects hidden after settings layerEffects:true")
 	}
 }
 

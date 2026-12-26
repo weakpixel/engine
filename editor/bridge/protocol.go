@@ -40,6 +40,9 @@ const (
 	// picture below of the screen layer a prefab is on, and a prefab file
 	// may have a "layer".
 	CapStageLayer = "stage.layer"
+	// CapLayerEffectsToggle: "settings" takes "layerEffects" to turn the
+	// effects of all layers off and on in edit mode.
+	CapLayerEffectsToggle = "layer-effects.toggle"
 	// CapScriptsToggle: "settings" takes "scripts" to turn script
 	// behaviors off and on.
 	CapScriptsToggle = "scripts.toggle"
@@ -104,7 +107,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapPostEffects, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTransitions}
+var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -204,8 +207,11 @@ type inbound struct {
 	Scripts *bool `json:"scripts"`
 	// Post shows the post effects of game.json in edit mode too (default
 	// off, Session.SetPostShown).
-	Post  *bool         `json:"post"`
-	Stage *stageSetting `json:"stage"`
+	Post *bool `json:"post"`
+	// LayerEffects shows (default) or hides the effects of all layers in edit
+	// mode (Session.SetLayerEffects).
+	LayerEffects *bool         `json:"layerEffects"`
+	Stage        *stageSetting `json:"stage"`
 	// Background is the world stage's background in edit mode ("#rrggbb",
 	// "" for the game's own).
 	Background *string `json:"background"`
