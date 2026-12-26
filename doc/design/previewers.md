@@ -18,10 +18,18 @@ The shell it runs on is in [tool-shell.md](tool-shell.md); the editing tools are
   Objects are not entities in the engine, so they are window-space outlines (`viewer/shapes.go`: rect, ellipse as 24 segments, polygon, polyline, a cross for a point, the box of a tile object or text; hit test by box, point-in-polygon, or 5 device-independent pixels for lines and points, where a point's cross has 4 px arms), named with the same label cache and size rules as atlas frames.
   Overlay labels are 13 px Go Regular on a dark plate, in device-independent pixels: the final screen is in device pixels, so the label cache renders at 13 times the display scale factor (re-rendering when it changes), and the 24 px minimum width a frame or object needs for an unforced label scales the same way.
   Each layer's checkbox is Tiled's own `visible` (from the converter's layer list, since the world has it composed with the groups); a group's checkbox hides its children, and the toggles are kept by layer path across a hot reload.
-  A tileset (`*.tsj`, `*.tsx`) is one sprite entity per tile on the tileset's grid (`columns`, else a square-ish grid for a collection), so single-image tilesets and collections look alike; animated tiles take `Tile.FrameAt` of a clock the previewer advances by 1/60 s per tick (the "Animate" checkbox pauses them at frame 0).
+  A tileset (`*.tsj`, `*.tsx`) is one sprite entity per tile: at its place in a single image, else on a square-ish grid for a collection; animated tiles take `Tile.FrameAt` of a clock the previewer advances by 1/60 s per tick (the "Animate" checkbox pauses them at frame 0).
   What the conversion leaves out is listed in the panel as problems, so a preview never silently differs from Tiled.
   A hot reload (the asset version of the map or tileset changed) deletes and spawns the entities again and keeps the camera.
   Tiled files are never written (Tiled is the editor).
+- **A tileset preview shows how the image is cut.**
+  Around the tiles of a single image it draws what no tile uses (margin, spacing, left-over pixels), darkened, as bands of the texture in the overlay, and lines around the cells ("Tile borders").
+  The lines are one rectangle per grid line, not four per tile, so a large tileset stays cheap; cells under 5 window pixels get none.
+- **A tileset preview shows the host's unsaved text** (`toolshell.TextPreviewer`: `ready.document` is true, and the host sends `document` as for a document tool).
+  The tool never edits the text, so it is not a `DocumentTool`, and it still switches files in place.
+  Each text is served from the shell's `OverlayFS` under a key of its own beside the file (so the image path holds) and loaded with the engine's loaders in a scope of its own; the tileset before it is released once the new one is there, and stays when the new one fails.
+  Reloading one key instead would report every sprite that a smaller grid no longer publishes as an error, because games may hold them.
+  A tileset without a file waits for its text, so a host can show one before it is saved.
 - **Voices and dialogues preview with sound** (`editor/voiceview`, routed by `viewer`).
   A page or window starts with sound when its first file's kind has sound (`filekind.Info.Sound` turns off `game.Config.NoAudio`, natively and in the js/wasm build), because `NoAudio` is fixed when the engine starts and package speech must be installed before the schedule is built.
   The viewer's `Init` then creates the voice previewer, whose `Init` calls `speech.Install`, and keeps it across files; a viewer that started without sound refuses a voice or a dialogue, so the host reloads the page for it.

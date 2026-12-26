@@ -38,7 +38,9 @@ The game counts its own message as applied, so the echoed `document` changes not
 | Rename, delete, duplicate or name a room, pick the default room | A rooms panel | Direct text edit | `worldedit.RenameRoom`, `DeleteRoom`, `DuplicateRoom`, `SetRoomName`, `SetDefaultRoom` |
 | Set the world grid, a layer grid or the default layer | A world settings panel | Direct text edit | `worldedit.SetWorldGrid`, `SetLayerGrid`, `SetDefaultLayer` |
 | Set, remove or rename a custom property of a tileset's tile | A properties panel beside the tileset preview | Direct text edit of the `.tsj` or `.tsx` | `tilesetedit.SetTileProp`, `RemoveTileProp`, `RenameTileProp` (`tiled/tilesetedit`) |
+| Change a tileset's image, grid, settings or own properties, or a tile's class | A properties panel beside the tileset preview | Direct text edit of the `.tsj` or `.tsx` | `tilesetedit.SetImage`, `SetGrid`, `SetSettings`, `SetProp`, `RemoveProp`, `RenameProp`, `SetTileClass` |
 | Create a world | A menu | A new file | `worldfile.New` |
+| Create a tileset for an image | A menu | A new file | `tilesetedit.New` |
 
 `hostedit.Apply(text, message)` in `editor/bridge/hostedit` applies any of the messages in the first three rows to the text, so a host has one call for all of them.
 The bridge's tests use it as their host (`TestWorldRoundTrip`): the message, applied and sent back as a `document`, must change nothing more.

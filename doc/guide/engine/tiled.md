@@ -7,7 +7,7 @@ A game does not load Tiled maps (`*.tmx`, `*.tmj`); its levels are rooms of a wo
 | Package | Job |
 | --- | --- |
 | `tiled` | The file model and decoding of tilesets and maps, plus the checks one file allows. Standard library only, so tools can use it without Ebiten. |
-| `tiled/tilesetedit` | Changes the custom properties of a tile in the text of a tileset. |
+| `tiled/tilesetedit` | Creates a tileset for an image, and changes the grid, settings and properties in the text of one. |
 | `tilemap` | The asset type `Tileset` with its loader and handle. |
 | `worldmap/tiledimport` | Converts a map to the text of a world, for the preview. |
 
@@ -87,6 +87,34 @@ text, err = tilesetedit.RemoveTileProp(text, 3, "pace")
 ```
 
 A new property goes last, and a tile the file has no entry for gets one. A class value can be renamed or removed, not set. A tile the tileset does not have, a taken name and a value that does not match its type are errors.
+`SetProp`, `RenameProp` and `RemoveProp` do the same for the properties of the tileset itself, and `SetTileClass` sets a tile's class.
+
+## Creating a tileset and changing its grid
+
+`tilesetedit` also makes a tileset for an image and changes how an existing one cuts its image, again as text in and text out, for `*.tsj` and `*.tsx`:
+
+```go
+grid := tiled.Grid{TileWidth: 16, TileHeight: 16, Margin: 0, Spacing: 1}
+text, err = tilesetedit.New("terrain", "terrain.png", image.Pt(256, 128), grid) // a *.tsj
+
+grid.TileWidth = 32
+text, lost, err := tilesetedit.SetGrid(text, grid, image.Pt(256, 128))
+```
+
+The image size is the caller's to read from the file: the package opens no files.
+`tiled.Grid.Count(w, h)` says how many columns and rows an image has room for, counted as Tiled does, and the file's `columns` and `tilecount` follow from it.
+A grid without room for one tile is an error.
+
+| Function | What it does |
+| --- | --- |
+| `New(name, source, size, grid)` | The text of a new `*.tsj` tileset; `source` is the image's path relative to the tileset |
+| `SetGrid(doc, grid, size)` | Tile size, margin, spacing and image size of a single-image tileset. The grid and size the file already has change nothing |
+| `SetImage(doc, source, size)` | Another image, cut with the present grid |
+| `SetSettings(doc, settings)` | Name, class, `tilerendersize` (`ScaleToCell`) and `tileoffset`. `SettingsOf` reads them |
+
+**Tiles keep their ids** when the grid changes, so with another number of columns an id shows another part of the image, in the tileset's own data and in every world that uses it.
+Data of ids past the new last tile is removed, and so are animations that show one of them; `lost` lists both.
+Before a change, check the worlds that use the tileset: `FitsCell` for [the tile grid](worlds.md#the-tile-grid), and the `MaxID` of [`worldedit.TilesetUsage`](worlds.md#editing-the-text), because a room that shows a tile the tileset no longer has does not load.
 
 ## Previewing a Tiled map
 

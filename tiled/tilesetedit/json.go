@@ -3,6 +3,8 @@ package tilesetedit
 import (
 	"encoding/json"
 	"fmt"
+	"image"
+	"slices"
 
 	"github.com/weakpixel/engine/jsonedit"
 	"github.com/weakpixel/engine/tiled"
@@ -19,16 +21,19 @@ type jsonProperty struct {
 	Value        any    `json:"value"`
 }
 
-// jsonTiles is what the edits need of a tileset: which entry of "tiles" is
-// which tile, what is in it, and the names of its properties.
+// jsonTiles is what the edits need of a tileset: its members, which entry of
+// "tiles" is which tile, and what is in it.
 type jsonTiles struct {
+	root  map[string]json.RawMessage
 	Tiles []map[string]json.RawMessage `json:"tiles"`
 }
 
 func readJSONTiles(doc []byte) (jsonTiles, error) {
 	var t jsonTiles
-	err := json.Unmarshal(doc, &t)
-	return t, err
+	if err := json.Unmarshal(doc, &t); err != nil {
+		return t, err
+	}
+	return t, json.Unmarshal(doc, &t.root)
 }
 
 // id returns the local id of entry i.
@@ -53,13 +58,26 @@ func (t jsonTiles) index(id int) (i int, ok bool) {
 	return at, false
 }
 
-// property returns the place of a property in entry i's list, or the list's
+// find returns the members of an owner and the path to it; ok is false for a
+// tile without an entry.
+func (t jsonTiles) find(owner int) (members map[string]json.RawMessage, path []any, ok bool) {
+	if owner == tilesetItself {
+		return t.root, nil, true
+	}
+	i, ok := t.index(owner)
+	if !ok {
+		return nil, nil, false
+	}
+	return t.Tiles[i], []any{"tiles", i}, true
+}
+
+// propertyIndex returns the place of a property in a list, or the list's
 // length.
-func (t jsonTiles) property(i int, name string) int {
+func propertyIndex(list json.RawMessage, name string) int {
 	var props []struct {
 		Name string `json:"name"`
 	}
-	_ = json.Unmarshal(t.Tiles[i]["properties"], &props)
+	_ = json.Unmarshal(list, &props)
 	for j, p := range props {
 		if p.Name == name {
 			return j
@@ -68,7 +86,10 @@ func (t jsonTiles) property(i int, name string) int {
 	return len(props)
 }
 
-func (jsonFormat) set(doc []byte, id int, p tiled.Property) ([]byte, error) {
+// at is path with steps added; it never shares path's array.
+func at(path []any, steps ...any) []any { return append(slices.Clone(path), steps...) }
+
+func (jsonFormat) set(doc []byte, owner int, p tiled.Property) ([]byte, error) {
 	value := p.Value
 	if c, ok := value.(tiled.Color); ok {
 		value = c.String()
@@ -81,42 +102,74 @@ func (jsonFormat) set(doc []byte, id int, p tiled.Property) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	i, ok := t.index(id)
+	members, path, ok := t.find(owner)
 	if !ok {
-		entry := fmt.Appendf(nil, `{"id":%d,"properties":[%s]}`, id, text)
-		if len(t.Tiles) == 0 {
-			return jsonedit.Set(doc, fmt.Appendf(nil, "[%s]", entry), "tiles")
-		}
-		return jsonedit.Insert(doc, entry, i, "tiles")
+		return t.insert(doc, owner, fmt.Sprintf(`"properties":[%s]`, text))
 	}
-	if _, ok := t.Tiles[i]["properties"]; !ok {
-		return jsonedit.Set(doc, fmt.Appendf(nil, "[%s]", text), "tiles", i, "properties")
+	list, ok := members["properties"]
+	if !ok {
+		return jsonedit.Set(doc, fmt.Appendf(nil, "[%s]", text), at(path, "properties")...)
 	}
-	return jsonedit.Set(doc, text, "tiles", i, "properties", t.property(i, p.Name))
+	return jsonedit.Set(doc, text, at(path, "properties", propertyIndex(list, p.Name))...)
 }
 
-func (jsonFormat) remove(doc []byte, id int, name string) ([]byte, error) {
+// insert adds an entry for tile id with one member.
+func (t jsonTiles) insert(doc []byte, id int, member string) ([]byte, error) {
+	entry := fmt.Appendf(nil, `{"id":%d,%s}`, id, member)
+	if len(t.Tiles) == 0 {
+		return jsonedit.Set(doc, fmt.Appendf(nil, "[%s]", entry), "tiles")
+	}
+	i, _ := t.index(id)
+	return jsonedit.Insert(doc, entry, i, "tiles")
+}
+
+func (jsonFormat) remove(doc []byte, owner int, name string) ([]byte, error) {
 	t, err := readJSONTiles(doc)
 	if err != nil {
 		return nil, err
 	}
-	i, _ := t.index(id)
+	members, path, _ := t.find(owner)
 	var props []json.RawMessage
-	if err := json.Unmarshal(t.Tiles[i]["properties"], &props); err != nil {
+	if err := json.Unmarshal(members["properties"], &props); err != nil {
 		return nil, err
 	}
-	switch {
-	case len(props) > 1:
-		return jsonedit.Delete(doc, "tiles", i, "properties", t.property(i, name))
-	case len(t.Tiles[i]) > 2: // more than "id" and "properties"
-		return jsonedit.Delete(doc, "tiles", i, "properties")
-	case len(t.Tiles) > 1:
-		return jsonedit.Delete(doc, "tiles", i)
+	if len(props) > 1 {
+		return jsonedit.Delete(doc, at(path, "properties", propertyIndex(members["properties"], name))...)
 	}
-	return jsonedit.Delete(doc, "tiles")
+	return t.drop(doc, owner, "properties")
 }
 
-func (jsonFormat) rename(doc []byte, id int, name, to string) ([]byte, error) {
+// drop removes a member of an owner that has it, and the entry of a tile
+// that has nothing else.
+func (t jsonTiles) drop(doc []byte, owner int, member string) ([]byte, error) {
+	members, path, _ := t.find(owner)
+	if owner != tilesetItself && len(members) <= 2 { // "id" and the member
+		return jsonFormat{}.removeTile(doc, owner)
+	}
+	return jsonedit.Delete(doc, at(path, member)...)
+}
+
+func (jsonFormat) removeTile(doc []byte, id int) ([]byte, error) {
+	t, err := readJSONTiles(doc)
+	if err != nil {
+		return nil, err
+	}
+	if len(t.Tiles) == 1 {
+		return jsonedit.Delete(doc, "tiles")
+	}
+	i, _ := t.index(id)
+	return jsonedit.Delete(doc, "tiles", i)
+}
+
+func (jsonFormat) removeAnimation(doc []byte, id int) ([]byte, error) {
+	t, err := readJSONTiles(doc)
+	if err != nil {
+		return nil, err
+	}
+	return t.drop(doc, id, "animation")
+}
+
+func (jsonFormat) rename(doc []byte, owner int, name, to string) ([]byte, error) {
 	t, err := readJSONTiles(doc)
 	if err != nil {
 		return nil, err
@@ -125,6 +178,40 @@ func (jsonFormat) rename(doc []byte, id int, name, to string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	i, _ := t.index(id)
-	return jsonedit.Replace(doc, text, "tiles", i, "properties", t.property(i, name), "name")
+	members, path, _ := t.find(owner)
+	return jsonedit.Replace(doc, text, at(path, "properties", propertyIndex(members["properties"], name), "name")...)
+}
+
+func (jsonFormat) setAttr(doc []byte, owner int, name string, value any) ([]byte, error) {
+	t, err := readJSONTiles(doc)
+	if err != nil {
+		return nil, err
+	}
+	members, path, ok := t.find(owner)
+	_, has := members[name]
+	if value == nil {
+		if !has {
+			return doc, nil
+		}
+		return t.drop(doc, owner, name)
+	}
+	text, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return t.insert(doc, owner, fmt.Sprintf("%q:%s", name, text))
+	}
+	return jsonedit.Set(doc, text, at(path, name)...)
+}
+
+func (f jsonFormat) setImage(doc []byte, source string, size image.Point) ([]byte, error) {
+	return setAttrs(f, doc, tilesetItself, attr{"image", source}, attr{"imagewidth", size.X}, attr{"imageheight", size.Y})
+}
+
+func (f jsonFormat) setOffset(doc []byte, p tiled.Point) ([]byte, error) {
+	if p == (tiled.Point{}) {
+		return f.setAttr(doc, tilesetItself, "tileoffset", nil)
+	}
+	return f.setAttr(doc, tilesetItself, "tileoffset", map[string]float64{"x": p.X, "y": p.Y})
 }
