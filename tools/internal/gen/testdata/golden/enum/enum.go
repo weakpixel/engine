@@ -28,6 +28,16 @@ const (
 // Untyped is not a member of Kind.
 const Untyped = 5
 
+// OpenKind is an extensible shape suggestion set.
+//
+// +game:enum:open=true
+type OpenKind uint8
+
+const (
+	OpenPoint OpenKind = iota
+	OpenCircle
+)
+
 // Plain is an integer type without the marker; it stays a number.
 type Plain int
 
@@ -37,5 +47,6 @@ type Shape struct {
 	Maybe  *Kind
 	Many   []Kind
 	ByName map[string]Kind
+	Open   OpenKind
 	Size   Plain
 }

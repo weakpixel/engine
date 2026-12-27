@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/ebitengine/debugui v0.3.1
-	github.com/hajimehoshi/ebiten/v2 v2.10.5
+	github.com/hajimehoshi/ebiten/v2 v2.10.7
 	github.com/spf13/cobra v1.10.2
 	github.com/weakpixel/asset v0.0.2
 	github.com/weakpixel/ecs v0.0.2-0.20261226084116-1b149b531b57
@@ -17,7 +17,7 @@ require (
 	github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6 // indirect
 	github.com/ebitengine/hideconsole v1.0.0 // indirect
 	github.com/ebitengine/oto/v3 v3.5.1 // indirect
-	github.com/ebitengine/purego v0.11.1 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/hajimehoshi/bitmapfont/v4 v4.2.0 // indirect

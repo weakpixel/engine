@@ -61,9 +61,14 @@ type TypeSchema struct {
 	Default json.RawMessage `json:"default,omitempty"`
 
 	// XEnum lists the named values of an integer type marked +game:enum,
-	// sorted by value. When set, Validate accepts only these values. The wire
-	// value stays the integer; the names are for tools such as the editor.
+	// sorted by value. When XEnumOpen is false, Validate accepts only these
+	// values. The wire value stays the integer; the names are for tools such as
+	// the editor.
 	XEnum []EnumValue `json:"x-enum,omitempty"`
+	// XEnumOpen marks an x-enum whose named values are suggestions rather than
+	// the complete set of valid values. Validate still checks the integer's
+	// type and bounds, but accepts values not listed in XEnum.
+	XEnumOpen bool `json:"x-enum-open,omitempty"`
 
 	// GoType names a Go type with a custom JSON encoding (e.g. "time.Time"). Its
 	// wire shape is not described and not validated.
@@ -395,7 +400,7 @@ func (s *TypeSchema) validate(path string, v any, errs *[]error) {
 			fail("%s is less than the minimum %v", n, *s.Minimum)
 		case s.Maximum != nil && f > *s.Maximum:
 			fail("%s is greater than the maximum %v", n, *s.Maximum)
-		case s.XEnum != nil && !s.isEnumValue(f):
+		case s.XEnum != nil && !s.XEnumOpen && !s.isEnumValue(f):
 			fail("%s is not a value of the enum (%s)", n, s.enumList())
 		}
 	}

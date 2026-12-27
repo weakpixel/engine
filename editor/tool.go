@@ -510,6 +510,7 @@ func (s *Session) syncScripts() {
 // markers of objects without art, the selection box, the selection's
 // outlines and the gizmos. It draws nothing while a transition previews.
 func (s *Session) DrawFinal(e *game.Engine, screen ebiten.FinalScreen) {
+	refreshDeviceScale()
 	if s.transition != nil {
 		return // the preview shows the game's picture alone
 	}

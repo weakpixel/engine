@@ -7,14 +7,16 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 )
 
-// This file is the resize handles of a panel, a NineSlice or a ParallaxPanel:
-// eight knobs on the panel's rectangle that write its Size, and Transform.Pos when the drag must
-// move the panel to keep the opposite side where it is. The geometry is in
-// plain functions ([nineSliceBox]), so that tests need no session.
+// This file contains the resize handles of a NineSlice, ParallaxPanel or
+// rectangular Collider: eight knobs on the component's rectangle that write
+// its Size, and Transform.Pos when the drag must move the component to keep
+// the opposite side where it is. The geometry is in plain functions
+// ([nineSliceBox]), so that tests need no session.
 
 // NineSliceKey is the component key of gfx.NineSlice, the component whose
 // Size the resize knobs write ([Session.nineSliceTarget]).
@@ -23,6 +25,10 @@ const NineSliceKey = "NineSlice"
 // ParallaxPanelKey is the component key of gfx.ParallaxPanel, which has the
 // same knobs.
 const ParallaxPanelKey = "ParallaxPanel"
+
+// ColliderKey is the component key of a rectangular collision.Collider whose
+// Size the resize knobs write ([Session.resizeTarget]).
+const ColliderKey = "Collider"
 
 const (
 	// resizeKnob is the side of a resize knob, in gizmo pixels.
@@ -144,6 +150,18 @@ type sizedPanel struct {
 	origin gfx.Vec2
 }
 
+// resizeTarget is the component rectangle currently controlled by the resize
+// knobs. box.pos is the position used by [resizeNineSlice]; transformPos
+// converts its result back to the object's Transform.Pos. Panels use their
+// pivot position directly, while a collider's box begins at Transform.Pos plus
+// Collider.Offset.
+type resizeTarget struct {
+	key          string
+	size         *gfx.Vec2
+	box          nineSliceBox
+	transformPos func(gfx.Vec2) gfx.Vec2
+}
+
 // panelOf returns the panel of the entity en, and false when it has none.
 func panelOf(w *ecs.World, sprites render.SpriteStore, en ecs.Entity) (sizedPanel, bool) {
 	if ns := ecs.GetCompOrNil[gfx.NineSlice](w, en); ns != nil {
@@ -167,11 +185,28 @@ func panelOf(w *ecs.World, sprites render.SpriteStore, en ecs.Entity) (sizedPane
 	return sizedPanel{}, false
 }
 
+// colliderTarget returns the rectangular Collider of en, and false for a
+// circle, custom shape or animation-owned body. Its offset is part of the
+// displayed rectangle but is never edited by a resize.
+func colliderTarget(w *ecs.World, en ecs.Entity, t *gfx.Transform) (resizeTarget, bool) {
+	c := ecs.GetCompOrNil[collision.Collider](w, en)
+	if c == nil || c.Shape != collision.ShapeRect {
+		return resizeTarget{}, false
+	}
+	scale := scaleOrOne(t.Scale)
+	offset := gfx.Vec2{X: c.Offset.X * scale.X, Y: c.Offset.Y * scale.Y}
+	return resizeTarget{
+		key:          ColliderKey,
+		size:         &c.Size,
+		box:          nineSliceBox{pos: t.Pos.Add(offset), size: c.Size, origin: gfx.Vec2{}, scale: scale},
+		transformPos: func(pos gfx.Vec2) gfx.Vec2 { return pos.Sub(offset) },
+	}, true
+}
+
 // nineSliceTarget returns the panel the resize knobs belong to: the single
-// selected object's panel, its (world) Transform and the placement they
-// give. ok is false (no knobs) for no selection or several, an object
-// without both components, a rotated panel and a flipped one (a negative
-// Scale); the rectangle math, like picking, ignores both.
+// selected object's panel, its (world) Transform and the placement they give.
+// It is retained for panel-specific callers; resizeTarget adds rectangular
+// Collider support.
 func (s *Session) nineSliceTarget() (p sizedPanel, t *gfx.Transform, box nineSliceBox, ok bool) {
 	if len(s.selection) != 1 {
 		return sizedPanel{}, nil, nineSliceBox{}, false
@@ -191,27 +226,57 @@ func (s *Session) nineSliceTarget() (p sizedPanel, t *gfx.Transform, box nineSli
 	return p, t, nineSliceBox{pos: t.Pos, size: p.shown, origin: p.origin, scale: scale}, true
 }
 
-// shownNineSliceKnobs returns the eight knobs of the selected panel in
-// window pixels and which of them are shown. The root of a prefab stage does
-// not move ([Session.anchored]), so it only shows the knobs that leave
-// Transform.Pos alone. ok is false when the selection has no knobs
-// ([Session.nineSliceTarget]).
+// resizeTarget returns the selected object's resizable rectangle. A panel
+// wins over a Collider when an object has both, preserving the existing panel
+// gizmo behavior.
+func (s *Session) resizeTarget() (target resizeTarget, t *gfx.Transform, ok bool) {
+	if len(s.selection) != 1 {
+		return resizeTarget{}, nil, false
+	}
+	id := s.selection[0]
+	o, t := s.objs[id], s.transformOf(id)
+	if o == nil || t == nil || t.Rot != 0 || !s.e.World().IsAlive(o.entity) {
+		return resizeTarget{}, nil, false
+	}
+	scale := scaleOrOne(t.Scale)
+	if scale.X < 0 || scale.Y < 0 {
+		return resizeTarget{}, nil, false
+	}
+	if p, ok := panelOf(s.e.World(), s.e.Stores().Sprites(), o.entity); ok {
+		target = resizeTarget{
+			key:          p.key,
+			size:         p.size,
+			box:          nineSliceBox{pos: t.Pos, size: p.shown, origin: p.origin, scale: scale},
+			transformPos: func(pos gfx.Vec2) gfx.Vec2 { return pos },
+		}
+		return target, t, true
+	}
+	target, ok = colliderTarget(s.e.World(), o.entity, t)
+	return target, t, ok
+}
+
+// shownNineSliceKnobs returns the eight knobs of the selected resizable
+// component in window pixels and which of them are shown. The root of a
+// prefab stage does not move ([Session.anchored]), so it only shows the knobs
+// that leave Transform.Pos alone. ok is false when the selection has no
+// knobs ([Session.resizeTarget]).
 func (s *Session) shownNineSliceKnobs() (ks [8]knob, shown [8]bool, ok bool) {
-	_, _, box, ok := s.nineSliceTarget()
+	target, _, ok := s.resizeTarget()
 	if !ok {
 		return ks, shown, false
 	}
-	ks = nineSliceKnobs(s.windowRect(box.rect()))
+	ks = nineSliceKnobs(s.windowRect(target.box.rect()))
 	anchored := s.anchored(s.selection[0])
 	for i, k := range ks {
-		shown[i] = !anchored || !box.movesPos(k.edges)
+		shown[i] = !anchored || !target.box.movesPos(k.edges)
 	}
 	return ks, shown, true
 }
 
 // nineSliceKnobAt returns the edges of the resize knob under the window
 // position p. Where knobs overlap the nearest wins, the first of the
-// [nineSliceKnobs] order on a tie.
+// [nineSliceKnobs] order on a tie. It works for panels and rectangular
+// colliders.
 func (s *Session) nineSliceKnobAt(p gfx.Vec2) (roomEdges, bool) {
 	ks, shown, ok := s.shownNineSliceKnobs()
 	if !ok {
@@ -232,12 +297,13 @@ func (s *Session) nineSliceKnobAt(p gfx.Vec2) (roomEdges, bool) {
 func abs32(v float32) float32 { return float32(math.Abs(float64(v))) }
 
 // dragNineSliceTo continues a resize drag with the cursor at world position
-// cur: Size, and Pos when it moves, are written in place (the Local of an
-// attached panel follows, as for a move). endDrag reports them.
+// cur: the resizable component's Size, and Pos when it moves, are written in
+// place (the Local of an attached object follows, as for a move). endDrag
+// reports them.
 func (s *Session) dragNineSliceTo(cur gfx.Vec2) {
 	ms := &s.mouse
 	id := ms.items[0].id
-	p, t, _, ok := s.nineSliceTarget()
+	target, t, ok := s.resizeTarget()
 	if !ok {
 		return
 	}
@@ -245,11 +311,15 @@ func (s *Session) dragNineSliceTo(cur gfx.Vec2) {
 	if g, snap := s.snapGrid(); snap {
 		grid = &g
 	}
-	size, pos := resizeNineSlice(ms.startBox, ms.knobEdges, cur.Sub(ms.grab), grid)
+	size, boxPos := resizeNineSlice(ms.startBox, ms.knobEdges, cur.Sub(ms.grab), grid)
+	pos := target.transformPos(boxPos)
 	// Once the drag changed anything, Size is written even where it equals
 	// the start again, which also writes out a zero Size as the real one.
 	if size != ms.startBox.size || ms.moved {
-		*p.size = size
+		*target.size = size
+		if target.key == ColliderKey {
+			staticsChanged(s.e.World())
+		}
 	}
 	if pos != t.Pos {
 		// Prev moves with Pos, so the paused frame shows the new place
@@ -258,7 +328,7 @@ func (s *Session) dragNineSliceTo(cur gfx.Vec2) {
 		t.Pos = pos
 		s.dragged(id)
 	}
-	ms.moved = ms.moved || size != ms.startBox.size || pos != ms.startBox.pos
+	ms.moved = ms.moved || size != ms.startBox.size || pos != ms.items[0].start
 }
 
 // drawNineSliceKnobs draws the resize knobs of the selected panel, sized in

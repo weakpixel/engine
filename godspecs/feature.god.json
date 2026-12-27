@@ -172,7 +172,25 @@
             "format": "int32",
             "description": "Shape is ShapeRect, ShapeCircle, ShapeAnimBody or a custom kind.",
             "minimum": 0,
-            "maximum": 255
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "ShapeRect",
+                "doc": "ShapeRect is a rectangle of Size whose top-left corner is\nTransform.Pos + Offset."
+              },
+              {
+                "value": 1,
+                "name": "ShapeCircle",
+                "doc": "ShapeCircle is a circle of radius Size.X around Transform.Pos +\nOffset."
+              },
+              {
+                "value": 2,
+                "name": "ShapeAnimBody",
+                "doc": "ShapeAnimBody is a rectangle like ShapeRect whose Offset and Size the\nanim.AnimationSystem writes from the body of the entity's animation\ndefinition (the union of its body rects). The collider is skipped\nwhile Size is zero (no clip loaded yet)."
+              }
+            ],
+            "x-enum-open": true
           },
           "Size": {
             "type": "object",

@@ -8,7 +8,10 @@ import (
 
 // ShapeKind selects the shape of a [Collider]. Values from [ShapeCustom] on
 // are the game's own: register them with [Space.RegisterShape] and
-// [Space.RegisterPair]. The set is open, so it is a plain number in GOD.
+// [Space.RegisterPair]. The set is open; the built-in values are named in GOD
+// as suggestions for editors, while custom values remain valid.
+//
+// +game:enum:open=true
 type ShapeKind uint8
 
 // Shape kinds.
@@ -26,7 +29,7 @@ const (
 	ShapeAnimBody
 
 	// ShapeCustom is the first kind a game may define.
-	ShapeCustom ShapeKind = 128
+	ShapeCustom = 128
 )
 
 var shapeNames = [...]string{"rect", "circle", "anim-body"}

@@ -14,9 +14,27 @@ func (l *loaded) isEnum(named *types.Named) bool {
 	if decl == nil {
 		return false
 	}
-	markers, _ := decl.typeMarkers()
-	_, ok := markers[markEnum]
+	_, ok := l.enumArgs(decl)
 	return ok
+}
+
+// enumArgs returns the options of the +game:enum marker on named.
+func (l *loaded) enumArgs(decl *typeDecl) (enumArgs, bool) {
+	markers, _ := decl.typeMarkers()
+	m, ok := markers[markEnum]
+	if !ok {
+		return enumArgs{}, false
+	}
+	return m.Value.(enumArgs), true
+}
+
+func (l *loaded) isOpenEnum(named *types.Named) bool {
+	decl := l.decls[named.Origin().Obj().Pos()]
+	if decl == nil {
+		return false
+	}
+	args, ok := l.enumArgs(decl)
+	return ok && args.Open
 }
 
 // enumValues is the x-enum of named: one entry per constant, with its

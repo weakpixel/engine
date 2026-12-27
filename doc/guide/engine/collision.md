@@ -31,7 +31,7 @@ for ev := range enters.Read() { // *system.EventReader[collision.Enter]
 
 | Field | Meaning |
 | --- | --- |
-| `Shape` | `ShapeRect` (0), `ShapeCircle` (1), `ShapeAnimBody` (2), or a custom kind from `ShapeCustom` (128) on. A plain number in GOD, since the set is open |
+| `Shape` | `ShapeRect` (0), `ShapeCircle` (1), `ShapeAnimBody` (2), or a custom kind from `ShapeCustom` (128) on. GOD names the three built-in choices for the inspector, while custom numeric kinds remain valid |
 | `Offset` | added to `Transform.Pos`: the top-left corner of a rect, the center of a circle |
 | `Size` | width and height of a rect, the radius (in `X`) of a circle |
 | `Layer` | bitmask of the layers the collider is on. Zero means `DefaultLayer` (layer 0) |

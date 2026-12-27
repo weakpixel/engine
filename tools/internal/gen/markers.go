@@ -25,6 +25,10 @@ const (
 	markerPrefix    = "+" + markerNamespace
 )
 
+type enumArgs struct {
+	Open bool `marker:"open,optional"`
+}
+
 // groupArgs are the arguments of the package marker +game:group.
 type groupArgs struct {
 	Name string `marker:"name"`
@@ -60,7 +64,7 @@ func newRegistry() *marker.Registry {
 		{markGroup, marker.DescribesPackage, groupArgs{}},
 		{markAsset, marker.DescribesField, assetArgs{}},
 		{markRuntime, marker.DescribesField, struct{}{}},
-		{markEnum, marker.DescribesType, struct{}{}},
+		{markEnum, marker.DescribesType, enumArgs{}},
 		{markRefs, marker.DescribesType, struct{}{}},
 		{markEditor, marker.DescribesField, gamemark.EditorArgs{}},
 		{markFeature, marker.DescribesType, featureArgs{}},

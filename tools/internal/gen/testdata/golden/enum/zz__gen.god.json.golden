@@ -108,6 +108,23 @@
               }
             ]
           },
+          "Open": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 255,
+            "x-enum": [
+              {
+                "value": 0,
+                "name": "OpenPoint"
+              },
+              {
+                "value": 1,
+                "name": "OpenCircle"
+              }
+            ],
+            "x-enum-open": true
+          },
           "Size": {
             "type": "integer",
             "format": "int64"
@@ -118,6 +135,7 @@
           "Maybe",
           "Many",
           "ByName",
+          "Open",
           "Size"
         ]
       }

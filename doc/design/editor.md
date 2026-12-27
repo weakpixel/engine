@@ -156,4 +156,5 @@ The bridge's `open` message calls it, so a shell switches files without reloadin
 - Re-parenting an object in the viewport.
 - Snapping in the inspector, label and anim-box picking, per-axis scale handles, rotating or scaling several objects at once.
 - Resize knobs of rotated panels.
+- Resize handles for circle, custom and animation-owned colliders.
 - Editing several selected objects at once in the inspector.

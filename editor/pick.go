@@ -157,13 +157,23 @@ const minPickPx = 12
 // it: a glyph of up to 10 pixels with a border.
 const markerPx = 16
 
+// nativeDeviceScale is the last display scale observed while Ebiten is
+// drawing. It starts at one because tools and headless tests can update an
+// engine without running Ebiten's game loop, where Monitor is not safe to
+// call on macOS.
+var nativeDeviceScale = 1.0
+
 // deviceScale is the display's scale factor (devicePixelRatio in a browser):
 // window pixels are device pixels. It is a variable so tests can set it.
-var deviceScale = func() float64 {
+var deviceScale = func() float64 { return nativeDeviceScale }
+
+// refreshDeviceScale updates the native display scale. Call this only from an
+// Ebiten draw callback: Monitor must run on Ebiten's thread before RunGame and
+// is concurrent-safe only after the game loop has started.
+func refreshDeviceScale() {
 	if m := ebiten.Monitor(); m != nil {
-		return max(m.DeviceScaleFactor(), 1)
+		nativeDeviceScale = max(m.DeviceScaleFactor(), 1)
 	}
-	return 1
 }
 
 // Pick returns the id of the object a click at the world position p selects

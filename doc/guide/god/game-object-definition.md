@@ -256,7 +256,8 @@ A subset of OpenAPI v3 / JSON Schema, same keywords and meaning, plus the `x-` e
 | `x-order` | object | The property names in the declaration order of the Go struct (embedded structs inlined where they are embedded), because a JSON object has no order. The generator sets it on every struct; editors show properties in this order after those with an `x-editor` `order`, and in sorted order when it is missing. `Validate` ignores it. |
 | `x-editor` | any property | Hints for editors, declared with `+game:editor`, see [Editor hints](#editor-hints). Never used when decoding; `Validate` ignores them. |
 | `x-runtime` | any property | Runtime state, see [Runtime fields](#runtime-fields). `Validate` rejects the property in input. |
-| `x-enum` | integer | The named values of a `+game:enum` type, `[{"value": 0, "name": "EmitPoint", "doc": "..."}, ...]` sorted by value, see [Enums](#enums). `Validate` accepts only these values. |
+| `x-enum` | integer | The named values of a `+game:enum` type, `[{"value": 0, "name": "EmitPoint", "doc": "..."}, ...]` sorted by value, see [Enums](#enums). `Validate` accepts only these values unless `x-enum-open` is true. |
+| `x-enum-open` | integer with `x-enum` | The `x-enum` values are editor suggestions for an open `+game:enum:open=true` type. `Validate` still checks the integer's type and bounds, but accepts values not listed in `x-enum`. |
 
 ### Colors
 
@@ -372,8 +373,11 @@ unchanged; `name` is runtime data (the editor shows it), `doc` is documentation 
 [Documentation fields](#documentation-fields)). A `[]T` of a `uint8` enum is a byte string
 in `encoding/json` and carries no `x-enum`.
 
-The marker is opt-in, so an open set (for example `sound.Bus`, where games add their own
-values) stays a plain number. Generator errors:
+Use `+game:enum:open=true` when the type has built-in values but games may add other
+values. The schema keeps the built-in values in `x-enum` for the editor and sets
+`x-enum-open`; `Validate` accepts any value within the underlying integer bounds. An
+unknown value remains numeric in the editor, so the editor does not discard a game-defined
+shape or mode. An ordinary `+game:enum` remains closed. Generator errors:
 
 | Problem | Message |
 |---|---|

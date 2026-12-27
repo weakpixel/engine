@@ -22,7 +22,7 @@ const (
 	dragRotate              // the one object of items turns around its position
 	dragScale               // the one object of items scales around its position
 	dragMotion              // the end point of the TweenMotion of the one object of items
-	dragResize              // the grabbed edges of the NineSlice of the one object of items follow the cursor (nine-slice-handle.go)
+	dragResize              // the grabbed edges of the resizable component of the one object follow the cursor (nine-slice-handle.go)
 	dragBox                 // a rubber band over empty space selects what it touches
 	dragRoomSelect          // a room is selected without moving it (world.go)
 	dragRoom                // a room of a world's overview follows the cursor (room-move.go)
@@ -72,8 +72,8 @@ type mouseState struct {
 	// size when the drag began (room-edit.go).
 	roomEdges roomEdges
 	roomSize  gfx.Vec2
-	// knobEdges are the edges a nine-slice resize drag grabbed and startBox
-	// the panel's placement when it began (nine-slice-handle.go).
+	// knobEdges are the edges a resize drag grabbed and startBox the component
+	// rectangle when it began (nine-slice-handle.go).
 	knobEdges roomEdges
 	startBox  nineSliceBox
 	zoom      camzoom.Zoom // eases the wheel zoom
@@ -228,14 +228,14 @@ func (s *Session) beginGizmo(g gizmo, cur, world gfx.Vec2) {
 		ms.mode, ms.moved = dragMotion, false
 		ms.items = append(ms.items[:0], dragItem{id, s.transformOf(id).Pos})
 	case gizmoResize:
-		_, t, box, ok := s.nineSliceTarget()
+		target, t, ok := s.resizeTarget()
 		e, found := s.nineSliceKnobAt(s.e.LogicalToWindow(cur))
 		if !ok || !found {
 			return
 		}
 		ms.mode, ms.grab, ms.moved = dragResize, world, false
 		ms.items = append(ms.items[:0], dragItem{id, t.Pos})
-		ms.startBox, ms.knobEdges = box, e
+		ms.startBox, ms.knobEdges = target.box, e
 	case gizmoRotate, gizmoScale:
 		t := s.transformOf(id)
 		o, _ := s.handleOrigin()
@@ -443,8 +443,8 @@ func (s *Session) endDrag() {
 		if t := s.transformOf(items[0].id); t != nil && t.Pos != items[0].start {
 			s.emitPlacement(items[0].id)
 		}
-		if p, _, _, ok := s.nineSliceTarget(); ok {
-			s.emitComponent(items[0].id, p.key)
+		if target, _, ok := s.resizeTarget(); ok {
+			s.emitComponent(items[0].id, target.key)
 		}
 	default:
 		for _, it := range items {

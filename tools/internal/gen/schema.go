@@ -290,6 +290,7 @@ func (s *schemaBuilder) schemaOf(t types.Type) *god.TypeSchema {
 		out := basicSchema(u)
 		if named, ok := t.(*types.Named); ok && out.Type == "integer" && s.l.isEnum(named) && validEnum(named) {
 			out.XEnum = s.l.enumValues(named)
+			out.XEnumOpen = s.l.isOpenEnum(named)
 		}
 		return out
 	case *types.Struct:
