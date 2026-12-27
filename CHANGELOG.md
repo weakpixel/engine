@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.6](https://github.com/weakpixel/engine/compare/v0.2.5...v0.2.6) (2026-12-27)
+
+
+### Features
+
+* **editor:** paint tiles with stamps, fills, shapes and lines ([#162](https://github.com/weakpixel/engine/issues/162)) ([bcaa807](https://github.com/weakpixel/engine/commit/bcaa8070a5ddb37ae9c56c114f245494de6525a6))
+* **editor:** select, copy and move tiles ([#164](https://github.com/weakpixel/engine/issues/164)) ([afcf228](https://github.com/weakpixel/engine/commit/afcf2285046d49ef6d40195872d6e91af088f7a2))
+
 ## [0.2.5](https://github.com/weakpixel/engine/compare/v0.2.4...v0.2.5) (2026-12-26)
 
 
