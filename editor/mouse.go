@@ -76,6 +76,7 @@ type mouseState struct {
 	// rectangle when it began (nine-slice-handle.go).
 	knobEdges roomEdges
 	startBox  nineSliceBox
+	circle    bool
 	zoom      camzoom.Zoom // eases the wheel zoom
 }
 
@@ -235,7 +236,7 @@ func (s *Session) beginGizmo(g gizmo, cur, world gfx.Vec2) {
 		}
 		ms.mode, ms.grab, ms.moved = dragResize, world, false
 		ms.items = append(ms.items[:0], dragItem{id, t.Pos})
-		ms.startBox, ms.knobEdges = target.box, e
+		ms.startBox, ms.knobEdges, ms.circle = target.box, e, target.circle
 	case gizmoRotate, gizmoScale:
 		t := s.transformOf(id)
 		o, _ := s.handleOrigin()

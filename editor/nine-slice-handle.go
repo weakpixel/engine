@@ -13,10 +13,9 @@ import (
 )
 
 // This file contains the resize handles of a NineSlice, ParallaxPanel or
-// rectangular Collider: eight knobs on the component's rectangle that write
-// its Size, and Transform.Pos when the drag must move the component to keep
-// the opposite side where it is. The geometry is in plain functions
-// ([nineSliceBox]), so that tests need no session.
+// Collider: eight knobs on panels and rectangular colliders, or one radius
+// knob on a circle. The geometry is in plain functions ([nineSliceBox]), so
+// that tests need no session.
 
 // NineSliceKey is the component key of gfx.NineSlice, the component whose
 // Size the resize knobs write ([Session.nineSliceTarget]).
@@ -160,6 +159,9 @@ type resizeTarget struct {
 	size         *gfx.Vec2
 	box          nineSliceBox
 	transformPos func(gfx.Vec2) gfx.Vec2
+	circle       bool
+	center       gfx.Vec2
+	scaleX       float32
 }
 
 // panelOf returns the panel of the entity en, and false when it has none.
@@ -185,15 +187,25 @@ func panelOf(w *ecs.World, sprites render.SpriteStore, en ecs.Entity) (sizedPane
 	return sizedPanel{}, false
 }
 
-// colliderTarget returns the rectangular Collider of en, and false for a
-// circle, custom shape or animation-owned body. Its offset is part of the
-// displayed rectangle but is never edited by a resize.
+// colliderTarget returns the built-in resizable Collider of en, and false for
+// a custom shape or animation-owned body. Its offset is part of the displayed
+// geometry but is never edited by a resize.
 func colliderTarget(w *ecs.World, en ecs.Entity, t *gfx.Transform) (resizeTarget, bool) {
 	c := ecs.GetCompOrNil[collision.Collider](w, en)
-	if c == nil || c.Shape != collision.ShapeRect {
+	if c == nil || (c.Shape != collision.ShapeRect && c.Shape != collision.ShapeCircle) {
 		return resizeTarget{}, false
 	}
 	scale := scaleOrOne(t.Scale)
+	if c.Shape == collision.ShapeCircle {
+		return resizeTarget{
+			key:    ColliderKey,
+			size:   &c.Size,
+			box:    nineSliceBox{size: c.Size},
+			circle: true,
+			center: t.Pos.Add(gfx.Vec2{X: c.Offset.X * scale.X, Y: c.Offset.Y * scale.Y}),
+			scaleX: scale.X,
+		}, true
+	}
 	offset := gfx.Vec2{X: c.Offset.X * scale.X, Y: c.Offset.Y * scale.Y}
 	return resizeTarget{
 		key:          ColliderKey,
@@ -274,10 +286,17 @@ func (s *Session) shownNineSliceKnobs() (ks [8]knob, shown [8]bool, ok bool) {
 }
 
 // nineSliceKnobAt returns the edges of the resize knob under the window
-// position p. Where knobs overlap the nearest wins, the first of the
-// [nineSliceKnobs] order on a tie. It works for panels and rectangular
-// colliders.
+// position p. Where rectangular knobs overlap the nearest wins, the first of
+// the [nineSliceKnobs] order on a tie. A circle returns its right-edge marker.
 func (s *Session) nineSliceKnobAt(p gfx.Vec2) (roomEdges, bool) {
+	if target, _, ok := s.resizeTarget(); ok && target.circle {
+		knob := s.circleKnob(target)
+		reach := (resizeKnob/2 + handleTolerance/2) * s.gizmoPx()
+		if max(abs32(p.X-knob.X), abs32(p.Y-knob.Y)) <= reach {
+			return edgeRight, true
+		}
+		return 0, false
+	}
 	ks, shown, ok := s.shownNineSliceKnobs()
 	if !ok {
 		return 0, false
@@ -294,6 +313,18 @@ func (s *Session) nineSliceKnobAt(p gfx.Vec2) (roomEdges, bool) {
 	return best, found
 }
 
+// circleKnob returns the rightmost radius knob of a circle target in window
+// pixels. The target's scale is positive because resizeTarget filters flipped
+// transforms.
+func (s *Session) circleKnob(target resizeTarget) gfx.Vec2 {
+	return s.windowPoint(target.center.Add(gfx.Vec2{X: target.size.X * target.scaleX}))
+}
+
+// windowPoint maps a world point to window pixels.
+func (s *Session) windowPoint(p gfx.Vec2) gfx.Vec2 {
+	return s.e.LogicalToWindow(s.e.Camera().WorldToScreen(p, s.screenSize()))
+}
+
 func abs32(v float32) float32 { return float32(math.Abs(float64(v))) }
 
 // dragNineSliceTo continues a resize drag with the cursor at world position
@@ -305,6 +336,10 @@ func (s *Session) dragNineSliceTo(cur gfx.Vec2) {
 	id := ms.items[0].id
 	target, t, ok := s.resizeTarget()
 	if !ok {
+		return
+	}
+	if ms.circle {
+		s.dragCircleTo(cur, target)
 		return
 	}
 	var grid *Grid
@@ -331,20 +366,47 @@ func (s *Session) dragNineSliceTo(cur gfx.Vec2) {
 	ms.moved = ms.moved || size != ms.startBox.size || pos != ms.items[0].start
 }
 
-// drawNineSliceKnobs draws the resize knobs of the selected panel, sized in
-// gizmo pixels ([Session.gizmoPx]).
+// dragCircleTo resizes a circle from its rightmost point. The center stays
+// fixed, so the drag changes no Transform or Parent placement.
+func (s *Session) dragCircleTo(cur gfx.Vec2, target resizeTarget) {
+	ms := &s.mouse
+	startRadius := ms.startBox.size.X
+	right := target.center.X + startRadius*target.scaleX + cur.X - ms.grab.X
+	if grid, snap := s.snapGrid(); snap {
+		right = grid.Snap(gfx.Vec2{X: right}, gfx.Vec2{X: 1}).X
+	}
+	radius := max(float32(math.Round(float64((right-target.center.X)/target.scaleX))), minPanelSize)
+	changed := radius != startRadius
+	if changed || ms.moved {
+		target.size.X = radius
+		staticsChanged(s.e.World())
+	}
+	ms.moved = ms.moved || changed
+}
+
+// drawNineSliceKnobs draws the resize knobs of the selected panel or collider,
+// sized in gizmo pixels ([Session.gizmoPx]).
 func (s *Session) drawNineSliceKnobs(screen ebiten.FinalScreen) {
-	ks, shown, ok := s.shownNineSliceKnobs()
+	target, _, ok := s.resizeTarget()
 	if !ok {
 		return
 	}
-	px := s.gizmoPx()
-	side, rim := resizeKnob*px, px
+	if target.circle {
+		s.drawResizeKnob(screen, s.circleKnob(target))
+		return
+	}
+	ks, shown, _ := s.shownNineSliceKnobs()
 	for i, k := range ks {
 		if !shown[i] {
 			continue
 		}
-		s.fillRect(screen, k.at.X-side/2-rim, k.at.Y-side/2-rim, side+2*rim, side+2*rim, resizeKnobEdge)
-		s.fillRect(screen, k.at.X-side/2, k.at.Y-side/2, side, side, resizeKnobColor)
+		s.drawResizeKnob(screen, k.at)
 	}
+}
+
+func (s *Session) drawResizeKnob(screen ebiten.FinalScreen, at gfx.Vec2) {
+	px := s.gizmoPx()
+	side, rim := resizeKnob*px, px
+	s.fillRect(screen, at.X-side/2-rim, at.Y-side/2-rim, side+2*rim, side+2*rim, resizeKnobEdge)
+	s.fillRect(screen, at.X-side/2, at.Y-side/2, side, side, resizeKnobColor)
 }

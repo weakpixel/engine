@@ -47,7 +47,11 @@ func TestColliderResizeKnobPick(t *testing.T) {
 	if g, ok := f.s.pickGizmo(f.e.LogicalToWindow(px(130, 105))); !ok || g != gizmoResize {
 		t.Errorf("top collider knob = %v %v, want resize", g, ok)
 	}
-	for _, id := range []string{"circle", "body"} {
+	f.s.Select("circle")
+	if _, ok := f.s.nineSliceKnobAt(f.e.LogicalToWindow(px(220, 100))); !ok {
+		t.Error("circle resize knob not shown")
+	}
+	for _, id := range []string{"body"} {
 		f.s.Select(id)
 		if _, _, ok := f.s.shownNineSliceKnobs(); ok {
 			t.Errorf("resize knobs shown for %s", id)
@@ -62,6 +66,63 @@ func TestColliderResizeKnobPick(t *testing.T) {
 	f.s.Select("c", "other")
 	if _, _, ok := f.s.shownNineSliceKnobs(); ok {
 		t.Error("resize knobs shown for multiple selected objects")
+	}
+}
+
+func TestColliderCircleResize(t *testing.T) {
+	f, px := gizmoFixture(t, `{"id":"c","components":{"Transform":{"Pos":{"X":100,"Y":100},"Rot":0,"Scale":{"X":1,"Y":1}},"Collider":{"Shape":1,"Offset":{"X":10,"Y":5},"Size":{"X":20,"Y":7}}}}`)
+	f.s.Select("c")
+	if g, ok := f.s.pickGizmo(f.e.LogicalToWindow(px(130, 105))); !ok || g != gizmoResize {
+		t.Fatalf("circle gizmo = %v %v, want resize", g, ok)
+	}
+	f.gesture(px(130, 105), px(140, 105))
+	c := f.collider("c")
+	if c.Size != v2(30, 7) {
+		t.Errorf("circle Size = %v, want (30, 7)", c.Size)
+	}
+	if c.Offset != v2(10, 5) || f.pos("c") != v2(100, 100) {
+		t.Errorf("circle placement changed: offset %v pos %v", c.Offset, f.pos("c"))
+	}
+	tr := ecs.GetComp[gfx.Transform](f.e.World(), f.entity("c"))
+	sh, ok := collision.ShapeOf(tr, &c)
+	if !ok || sh.Center != v2(110, 105) || sh.Radius != 30 {
+		t.Errorf("circle shape = center %v radius %v ok %v", sh.Center, sh.Radius, ok)
+	}
+	if f.edits() != 1 || f.lastEdit().Component != ColliderKey {
+		t.Errorf("edits = %v, want one Collider edit", f.events)
+	}
+}
+
+func TestColliderCircleResizeScaleSnapAndMinimum(t *testing.T) {
+	obj := strings.Replace(`{"id":"c","components":{"Transform":{"Pos":{"X":100,"Y":100},"Rot":0,"Scale":{"X":1,"Y":1}},"Collider":{"Shape":1,"Size":{"X":20,"Y":3}}}}`,
+		`"Scale":{"X":1,"Y":1}`, `"Scale":{"X":2,"Y":3}`, 1)
+	f, px := gizmoFixture(t, obj)
+	f.s.Select("c")
+	f.gesture(px(140, 100), px(150, 100))
+	if got := f.collider("c").Size; got != v2(25, 3) {
+		t.Errorf("scaled circle Size = %v, want (25, 3)", got)
+	}
+
+	f, px = gizmoFixture(t, `{"id":"c","components":{"Transform":{"Pos":{"X":100,"Y":100}},"Collider":{"Shape":1,"Size":{"X":20,"Y":3}}}}`)
+	f.s.SetSnap(SnapGrid)
+	f.s.Select("c")
+	f.gesture(px(120, 100), px(130, 100))
+	if got := f.collider("c").Size.X; got != 28 {
+		t.Errorf("snapped circle radius = %v, want 28", got)
+	}
+
+	f, px = gizmoFixture(t, `{"id":"c","components":{"Transform":{"Pos":{"X":100,"Y":100}},"Collider":{"Shape":1,"Size":{"X":2,"Y":3}}}}`)
+	f.s.Select("c")
+	f.gesture(px(102, 100), px(50, 100))
+	if got := f.collider("c").Size.X; got != 1 {
+		t.Errorf("minimum circle radius = %v, want 1", got)
+	}
+
+	f, px = gizmoFixture(t, `{"id":"c","components":{"Transform":{"Pos":{"X":100,"Y":100}},"Collider":{"Shape":1,"Size":{"X":0,"Y":3}}}}`)
+	f.s.Select("c")
+	f.gesture(px(100, 100), px(110, 100))
+	if got := f.collider("c").Size.X; got != 10 {
+		t.Errorf("zero circle radius was not written out: %v", got)
 	}
 }
 
@@ -233,5 +294,46 @@ func TestColliderResizeChild(t *testing.T) {
 	}
 	if got := f.parent("c").Local.Pos; got != v2(0, 0) {
 		t.Errorf("Local.Pos = %v, want (0, 0)", got)
+	}
+}
+
+func TestColliderCircleResizeOverride(t *testing.T) {
+	files := testFiles(t)
+	files["box.prefab.json"] = &fstest.MapFile{Data: []byte(doc(`{"id":"root","components":{"Transform":{"Pos":{"X":0,"Y":0}},"Collider":{"Shape":1,"Size":{"X":20,"Y":3}}}}`))}
+	f := newFixtureFS(t, Config{}, files)
+	f.open(doc(`{"id":"instance","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":100}}}}`))
+	if err := f.waitApplied(); err != nil {
+		t.Fatal(err)
+	}
+	f.settle()
+	f.unzoom()
+	f.update()
+	f.s.Select("instance")
+	px := func(x, y float32) gfx.Vec2 {
+		return f.e.Camera().WorldToScreen(gfx.Vec2{X: x, Y: y}, image.Pt(screenW, screenH))
+	}
+	f.gesture(px(120, 100), px(130, 100))
+	ed := f.lastEdit()
+	if !ed.Override || ed.Component != ColliderKey || !strings.Contains(string(ed.JSON), `"Size":{"X":30}`) {
+		t.Errorf("edit %+v %s %s, want a Collider override with Size.X 30", ed.Override, ed.Component, ed.JSON)
+	}
+}
+
+func TestColliderCircleResizeAttached(t *testing.T) {
+	child := `{"id":"c","components":{"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},` +
+		`"Parent":{"Entity":"p","Local":{"Pos":{"X":10,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":1,"YSortSide":0}},` +
+		`"Collider":{"Shape":1,"Offset":{"X":2,"Y":0},"Size":{"X":20,"Y":3}}}}`
+	f, px := gizmoFixture(t, visual("p", 100, 0, 0), child)
+	f.settle()
+	f.s.Select("c")
+	f.events = nil
+	f.gesture(px(132, 0), px(142, 0))
+	if got := f.collider("c").Size; got != v2(30, 3) {
+		t.Errorf("Size = %v, want (30, 3)", got)
+	}
+	for _, ev := range f.events {
+		if e, ok := ev.(Edit); ok && (e.Component == ParentKey || e.Component == "Transform") {
+			t.Errorf("circle resize emitted placement edit: %+v", e)
+		}
 	}
 }
