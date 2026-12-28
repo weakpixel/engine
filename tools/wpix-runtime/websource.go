@@ -8,7 +8,7 @@ import (
 
 	"github.com/weakpixel/asset/httpfs"
 	"github.com/weakpixel/engine/game/scriptgame"
-	"github.com/weakpixel/engine/gameconfig"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // webSource is a game served over HTTP next to the page: game.gs and game.json (when it

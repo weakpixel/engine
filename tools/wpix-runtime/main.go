@@ -27,7 +27,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/game/scriptgame"
-	"github.com/weakpixel/engine/project"
+	"github.com/weakpixel/engine/support/project"
 )
 
 func main() { os.Exit(run(os.Args[1:])) }

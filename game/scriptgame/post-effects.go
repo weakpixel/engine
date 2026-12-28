@@ -2,7 +2,7 @@ package scriptgame
 
 import (
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/gameconfig"
+	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/render"
 )
 

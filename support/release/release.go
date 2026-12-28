@@ -36,13 +36,13 @@ const (
 )
 
 // DefaultURL is where the releases live.
-const DefaultURL = "https://github.com/weakpixel/engine/releases/download"
+const DefaultURL = "https://github.com/weakpixel/engine/support/releases/download"
 
 // ChecksumsFile is the name of the checksum list of a release.
 const ChecksumsFile = "checksums.txt"
 
 // Version is the engine release this program belongs to, set by the release
-// build with -ldflags "-X github.com/weakpixel/engine/release.Version=v0.3.0".
+// build with -ldflags "-X github.com/weakpixel/engine/support/release.Version=v0.3.0".
 // "" for a program built from a checkout.
 var Version string
 

@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	"github.com/weakpixel/engine/formats/worldfile"
-	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/support/jsonedit"
 )
 
 // CreateLayer inserts l into the world's layers at index (0 is the back,

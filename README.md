@@ -28,7 +28,7 @@ The engine builds on three standalone modules with no dependencies of their own:
 
 ## Quick start
 
-Download `wpix` from the [latest release](https://github.com/weakpixel/engine/releases/latest) ([install](doc/guide/start/install.md)), then make a script game:
+Download `wpix` from the [latest release](https://github.com/weakpixel/engine/support/releases/latest) ([install](doc/guide/start/install.md)), then make a script game:
 
 ```bash
 wpix new mygame

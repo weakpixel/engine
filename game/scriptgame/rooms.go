@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/gameconfig"
+	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/runtime/room"
 	"github.com/weakpixel/engine/runtime/script"

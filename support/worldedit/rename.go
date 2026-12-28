@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/support/jsonedit"
 )
 
 // RenameLayer renames the layer id to newID and rewrites every reference

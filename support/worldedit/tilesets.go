@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/formats/worldfile"
-	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/support/jsonedit"
 )
 
 // AddTileset appends ts to the world's tilesets. The id must be new and not

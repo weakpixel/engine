@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/gameconfig"
+	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"

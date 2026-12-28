@@ -311,7 +311,7 @@ var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // key whose own path is a key of known holds an object.
 var known = map[string][]string{
 	"":              {"engine", "runtime/god", "godDoc", "schema", "assets", "editor"},
-	"runtime/god":           {"specs", "out"},
+	"runtime/god":   {"specs", "out"},
 	"godDoc":        {"out"},
 	"schema":        {"out"},
 	"assets":        {"root", "prefabs"},

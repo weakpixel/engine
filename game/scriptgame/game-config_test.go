@@ -10,7 +10,7 @@ import (
 
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/gameconfig"
+	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/input"
 )
 

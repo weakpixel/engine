@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/weakpixel/engine/release"
+	"github.com/weakpixel/engine/support/release"
 )
 
 func main() {

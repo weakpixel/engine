@@ -23,10 +23,10 @@ func newMCPCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&opts.Dir, "project", "", "project directory (default: found from the working directory)")
+	cmd.Flags().StringVar(&opts.Dir, "support/project", "", "project directory (default: found from the working directory)")
 	cmd.Flags().StringVar(&opts.Game, "game", "", "package directory of the editor build (default: editor.game of .weakpixel.json)")
 	cmd.Flags().StringSliceVar(&opts.Tags, "tags", nil, `build tags of the editor build (default: editor.tags, else "editor")`)
-	_ = cmd.MarkFlagDirname("project")
+	_ = cmd.MarkFlagDirname("support/project")
 	_ = cmd.MarkFlagDirname("game")
 
 	return cmd

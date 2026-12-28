@@ -18,7 +18,7 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/weakpixel/engine/release"
+	"github.com/weakpixel/engine/support/release"
 	"github.com/weakpixel/engine/tools/internal/cli"
 )
 

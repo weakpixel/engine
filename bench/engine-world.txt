@@ -454,7 +454,7 @@ ok  	github.com/weakpixel/engine/internal/marker/enum	0.471s
 PASS
 ok  	github.com/weakpixel/engine/internal/shaderparam	0.459s
 PASS
-ok  	github.com/weakpixel/engine/jsonedit	0.410s
+ok  	github.com/weakpixel/engine/support/jsonedit	0.410s
 PASS
 ok  	github.com/weakpixel/engine/runtime/motion	0.416s
 goos: darwin
@@ -574,9 +574,9 @@ ok  	github.com/weakpixel/engine/runtime/physics	74.371s
 PASS
 ok  	github.com/weakpixel/engine/runtime/prefab	0.505s
 PASS
-ok  	github.com/weakpixel/engine/project	0.438s
+ok  	github.com/weakpixel/engine/support/project	0.438s
 PASS
-ok  	github.com/weakpixel/engine/release	0.513s
+ok  	github.com/weakpixel/engine/support/release	0.513s
 goos: darwin
 goarch: amd64
 pkg: github.com/weakpixel/engine/render

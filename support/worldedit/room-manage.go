@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	"github.com/weakpixel/engine/formats/worldfile"
-	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/support/jsonedit"
 )
 
 // exitComponent is the component key of a room exit (room.Exit). Its

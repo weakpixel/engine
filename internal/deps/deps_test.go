@@ -95,14 +95,14 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "the JSON splice helper and the project file reader use the standard library only",
-			pkgs:    []string{"jsonedit", "project"},
+			pkgs:    []string{"support/jsonedit", "support/project"},
 			allowed: func(dep string) bool { return false },
 			reason:  "jsonedit and project may depend on nothing but the standard library (they are shared by the tools and by editor hosts in other modules)",
 		},
 		{
 			name:    "the script game settings use the JSON splice helper and the world format only",
-			pkgs:    []string{"gameconfig"},
-			allowed: func(dep string) bool { return dep == root+"jsonedit" || dep == root+"formats/worldfile" },
+			pkgs:    []string{"support/gameconfig"},
+			allowed: func(dep string) bool { return dep == root+"support/jsonedit" || dep == root+"formats/worldfile" },
 			reason:  "gameconfig is called by editor hosts and tools without Ebiten: it may import the standard library, jsonedit and worldmap/worldfile only",
 		},
 		{
@@ -115,7 +115,7 @@ func TestPackageDependencyRules(t *testing.T) {
 			name: "the world text edits use the standard library and the document packages",
 			pkgs: []string{"support/worldedit"},
 			allowed: func(dep string) bool {
-				return dep == root+"formats/worldfile" || dep == root+"jsonedit"
+				return dep == root+"formats/worldfile" || dep == root+"support/jsonedit"
 			},
 			reason: "worldmap/worldedit is called by editor hosts and tools without Ebiten: it may import the standard library, worldmap/worldfile and jsonedit only",
 		},
@@ -123,7 +123,7 @@ func TestPackageDependencyRules(t *testing.T) {
 			name: "the host side of the world messages uses the text edits only",
 			pkgs: []string{"editor/bridge/hostedit"},
 			allowed: func(dep string) bool {
-				return dep == root+"formats/worldfile" || dep == root+"jsonedit" || dep == root+"support/worldedit"
+				return dep == root+"formats/worldfile" || dep == root+"support/jsonedit" || dep == root+"support/worldedit"
 			},
 			reason: "editor/bridge/hostedit is called by editor hosts: it may import the standard library, worldmap/worldedit, worldmap/worldfile and jsonedit only",
 		},
@@ -155,7 +155,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "release uses the standard library only",
-			pkgs:    []string{"release"},
+			pkgs:    []string{"support/release"},
 			allowed: func(dep string) bool { return false },
 			reason:  "release downloads and builds the editor files for programs in other modules (the Studio) and may depend on nothing but the standard library",
 		},
@@ -196,7 +196,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name:    "tiled/tilesetedit uses the standard library, tiled and jsonedit",
 			pkgs:    []string{"formats/tilesetedit"},
-			allowed: func(dep string) bool { return dep == root+"formats/tiled" || dep == root+"jsonedit" },
+			allowed: func(dep string) bool { return dep == root+"formats/tiled" || dep == root+"support/jsonedit" },
 			reason:  "tiled/tilesetedit is called by editor hosts and tools without Ebiten: it may import the standard library, tiled and jsonedit only",
 		},
 		{

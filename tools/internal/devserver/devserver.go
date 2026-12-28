@@ -40,7 +40,7 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/runtime/asset/library"
-	"github.com/weakpixel/engine/gameconfig"
+	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/tools/internal/cli"
 )
 

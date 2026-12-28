@@ -26,7 +26,7 @@ Every subcommand exits 0 on success, 1 on errors in the input and 2 on a usage e
 
 ## Installing wpix without Go
 
-A [release](https://github.com/weakpixel/engine/releases) has one `wpix` binary per platform (`wpix_linux_amd64`, `wpix_darwin_arm64`, `wpix_windows_amd64.exe`, ...). Download it, make it executable and put it on your `PATH`; nothing else is needed to make, run and ship a [script game](engine/script-games.md). Releases are not signed: macOS asks to confirm a downloaded binary once (System Settings, Privacy and Security, Open Anyway, or `xattr -d com.apple.quarantine wpix`), and Windows SmartScreen shows "More info", "Run anyway". The programs `wpix` downloads itself carry no such mark.
+A [release](https://github.com/weakpixel/engine/support/releases) has one `wpix` binary per platform (`wpix_linux_amd64`, `wpix_darwin_arm64`, `wpix_windows_amd64.exe`, ...). Download it, make it executable and put it on your `PATH`; nothing else is needed to make, run and ship a [script game](engine/script-games.md). Releases are not signed: macOS asks to confirm a downloaded binary once (System Settings, Privacy and Security, Open Anyway, or `xattr -d com.apple.quarantine wpix`), and Windows SmartScreen shows "More info", "Run anyway". The programs `wpix` downloads itself carry no such mark.
 
 Every command except `wpix new --go`, `wpix eject` and the Go tools needs no Go.
 
@@ -36,7 +36,7 @@ Every command except `wpix new --go`, `wpix eject` and the Go tools needs no Go.
 | --- | --- |
 | `WPIX_RUNTIME` | Path of a local `wpix-runtime` binary. `wpix run` and `wpix export` use it instead of downloading the pinned release (engine development, CI) |
 | `WPIX_CACHE` | The folder downloaded releases are kept in, `<version>/` below it; default `weakpixel/engine` in the user cache folder (`os.UserCacheDir`) |
-| `WPIX_RELEASE_URL` | Base URL of the releases, `<base>/<version>/<asset>`; default `https://github.com/weakpixel/engine/releases/download`. For a mirror, or tests |
+| `WPIX_RELEASE_URL` | Base URL of the releases, `<base>/<version>/<asset>`; default `https://github.com/weakpixel/engine/support/releases/download`. For a mirror, or tests |
 | `WPIX_ENGINE_DIR` | An engine checkout. A host that edits script projects (the Studio) builds the editor files from it, into `build/editor-source/` below the checkout, instead of downloading them. It needs Go |
 
 A downloaded file is checked against the release's `checksums.txt` before it is kept, and a cached file is used without the network. A `wpix` built from a checkout has no version and cannot download: set `WPIX_RUNTIME`, or run `go run ./tools/wpix-runtime`.

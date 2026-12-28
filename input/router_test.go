@@ -210,7 +210,7 @@ func TestInteractions(t *testing.T) {
 	  "jump":   [{"control":"key:J","interaction":{"tap":"100ms"}}],
 	  "charge": [{"control":"key:J","interaction":{"hold":"100ms"}}],
 	  "attack": [{"control":"key:A","interaction":{"doubleTap":"100ms"}}],
-	  "brake":  [{"control":"key:B","interaction":{"release":true}}],
+	  "brake":  [{"control":"key:B","interaction":{"support/release":true}}],
 	  "pause":  [{"control":"key:P","interaction":{"repeat":{"delay":"100ms","every":"50ms"}}}]}}}}`), ta.acts)
 	if err != nil {
 		t.Fatal(err)
@@ -276,7 +276,7 @@ func TestInteractions(t *testing.T) {
 		}
 		step(KeyA, false, 10)
 	})
-	t.Run("release", func(t *testing.T) {
+	t.Run("support/release", func(t *testing.T) {
 		step(KeyB, true, 2)
 		if st.Down(ta.brake) {
 			t.Fatal("release fired on press")

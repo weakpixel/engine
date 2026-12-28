@@ -7,7 +7,7 @@ import (
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/gameconfig"
+	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"

@@ -11,10 +11,10 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
-	"github.com/weakpixel/engine/gameconfig"
+	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/project"
+	"github.com/weakpixel/engine/support/project"
 	"github.com/weakpixel/engine/runtime/script"
 	"github.com/weakpixel/engine/game/scriptgame"
 )

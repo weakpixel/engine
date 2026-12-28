@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/weakpixel/engine/formats/worldfile"
-	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/support/jsonedit"
 )
 
 // Removed lists what [DeleteLayer] took out of the rooms.

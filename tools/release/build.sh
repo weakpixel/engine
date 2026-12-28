@@ -46,7 +46,7 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 cd "$root"
 
-ldflags="-s -w -X github.com/weakpixel/engine/release.Version=$version"
+ldflags="-s -w -X github.com/weakpixel/engine/support/release.Version=$version"
 targets="linux_amd64 linux_arm64 darwin_amd64 darwin_arm64 windows_amd64 windows_arm64"
 
 # exe_suffix prints ".exe" for a windows target.

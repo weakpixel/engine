@@ -14,7 +14,7 @@ import (
 
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/editor/bridge/hostedit"
-	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/support/jsonedit"
 )
 
 // writeDocument writes next as the text of the file abs (the asset key),

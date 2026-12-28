@@ -57,6 +57,6 @@ With `assets.root` set, `wpix assets` runs without its `<root>` argument (`wpix 
 - **Flags win.** A command-line input, root or `-o` overrides the file.
 - **Values are checked.** `editor.snap` is `pixel`, `grid` or `free` (a number is refused), `editor.grid` and `editor.prefab.grid` are greater than 0, `editor.prefab.background` is `#rrggbb`, `editor.rate.idle` and `editor.rate.hidden` are 0 or more and `editor.rate.active` 1 or more, `engine` is `v` plus a semantic version, and `assets.prefabs` stays inside the root. Every problem is reported at once.
 
-Go programs read the file with package `github.com/weakpixel/engine/project` (`project.Load`), which applies these rules; an editor host in another module uses it too, and `github.com/weakpixel/engine/jsonedit` for minimal edits of world and prefab text.
+Go programs read the file with package `github.com/weakpixel/engine/support/project` (`project.Load`), which applies these rules; an editor host in another module uses it too, and `github.com/weakpixel/engine/support/jsonedit` for minimal edits of world and prefab text.
 
 The [GOD guide](god/game-object-definition.md) explains the files these keys point at; [Tools](tools.md) lists the commands.

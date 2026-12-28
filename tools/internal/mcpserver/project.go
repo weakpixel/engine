@@ -16,7 +16,7 @@ import (
 
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/god"
-	"github.com/weakpixel/engine/project"
+	"github.com/weakpixel/engine/support/project"
 	"github.com/weakpixel/engine/tools/internal/goddoc"
 )
 

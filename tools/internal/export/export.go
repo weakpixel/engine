@@ -18,8 +18,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/gameconfig"
-	"github.com/weakpixel/engine/release"
+	"github.com/weakpixel/engine/support/gameconfig"
+	"github.com/weakpixel/engine/support/release"
 	"github.com/weakpixel/engine/tools/internal/assets"
 	"github.com/weakpixel/engine/tools/internal/cli"
 	"github.com/weakpixel/engine/tools/internal/runproject"
