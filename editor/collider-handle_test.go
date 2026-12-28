@@ -8,8 +8,8 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/collision"
 )
 
 func colliderObject(id string, x, y, w, h, ox, oy float32) string {
@@ -253,7 +253,7 @@ func TestColliderResizeOverride(t *testing.T) {
 	files := testFiles(t)
 	files["box.prefab.json"] = &fstest.MapFile{Data: []byte(doc(colliderObject("root", 0, 0, 40, 20, 0, 0)))}
 	f := newFixtureFS(t, Config{}, files)
-	f.open(doc(`{"id":"instance","runtime/prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":100}}}}`))
+	f.open(doc(`{"id":"instance","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":100}}}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +301,7 @@ func TestColliderCircleResizeOverride(t *testing.T) {
 	files := testFiles(t)
 	files["box.prefab.json"] = &fstest.MapFile{Data: []byte(doc(`{"id":"root","components":{"Transform":{"Pos":{"X":0,"Y":0}},"Collider":{"Shape":1,"Size":{"X":20,"Y":3}}}}`))}
 	f := newFixtureFS(t, Config{}, files)
-	f.open(doc(`{"id":"instance","runtime/prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":100}}}}`))
+	f.open(doc(`{"id":"instance","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":100}}}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}

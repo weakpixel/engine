@@ -94,7 +94,7 @@ func TestDrawShadedNineSlicePassThrough(t *testing.T) {
 		name string
 		edit func(*Item)
 	}{
-		{"formats/tiled", func(it *Item) { it.Tile = true }},
+		{"tiled", func(it *Item) { it.Tile = true }},
 		{"centered pivot", func(it *Item) { it.Origin = gfx.Vec2{X: 0.5, Y: 0.5} }},
 		{"own size", func(it *Item) { it.Size = gfx.Vec2{} }},
 		{"shrunk borders", func(it *Item) { it.Size = gfx.Vec2{X: 3, Y: 3} }},

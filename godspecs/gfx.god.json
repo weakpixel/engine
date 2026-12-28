@@ -1286,7 +1286,7 @@
             "type": "string",
             "format": "asset",
             "description": "Sound selects the effect. The zero handle plays nothing; a sound that\nis still loading starts when it is ready, a failed one sets Done.",
-            "x-asset": "runtime/sound"
+            "x-asset": "sound"
           },
           "Voice": {
             "type": "integer",

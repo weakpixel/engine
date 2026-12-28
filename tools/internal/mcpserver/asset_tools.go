@@ -12,10 +12,10 @@ import (
 
 	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/formats/fileformat"
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/formats/fxfile"
-	"github.com/weakpixel/engine/tools/internal/mcp"
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/tools/internal/mcp"
 )
 
 // maxAssetText bounds the text write_asset_document accepts.

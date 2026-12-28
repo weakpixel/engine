@@ -125,14 +125,14 @@ func TestViewportEvents(t *testing.T) {
 		t.Fatalf("timed out waiting for %s; log: %+v", what, logs)
 	}
 	flat := func() string { return strings.Join(strings.Fields(readAsset(t, dir, worldA)), "") }
-	f.cl.handle([]byte(`{"type":"edit","runtime/room":"start","id":"left","component":"Transform","json":{"Pos":{"X":99,"Y":20}},"override":true}`))
+	f.cl.handle([]byte(`{"type":"edit","room":"start","id":"left","component":"Transform","json":{"Pos":{"X":99,"Y":20}},"override":true}`))
 	waitFor("the edit", func() bool { return strings.Contains(flat(), `"X":99`) })
 
-	f.cl.handle([]byte(`{"type":"create","runtime/room":"start","object":{"id":"dropped","components":{"Transform":{"Pos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}},"demo.Health":{"HP":1,"Kind":0}}}}`))
+	f.cl.handle([]byte(`{"type":"create","room":"start","object":{"id":"dropped","components":{"Transform":{"Pos":{"X":3,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1}},"demo.Health":{"HP":1,"Kind":0}}}}`))
 	waitFor("the object", func() bool { return strings.Contains(readAsset(t, dir, worldA), `"dropped"`) })
 
 	// An override reverted in the window ({}) is removed from the file.
-	f.cl.handle([]byte(`{"type":"edit","runtime/room":"start","id":"left","component":"Transform","json":{},"override":true}`))
+	f.cl.handle([]byte(`{"type":"edit","room":"start","id":"left","component":"Transform","json":{},"override":true}`))
 	waitFor("the revert", func() bool { return !strings.Contains(flat(), `"X":99`) })
 
 	final := readAsset(t, dir, worldA)
@@ -232,11 +232,11 @@ func TestGameToolsInproc(t *testing.T) {
 	if len(sel["selection"].([]any)) != 1 || sel["note"] == nil {
 		t.Errorf("select_objects = %v", sel)
 	}
-	cam := mustCall(t, s, "set_camera", `{"x":5,"y":6,"zoom":2}`)["runtime/camera"].(map[string]any)
+	cam := mustCall(t, s, "set_camera", `{"x":5,"y":6,"zoom":2}`)["camera"].(map[string]any)
 	if cam["x"] != float64(5) || cam["zoom"] != float64(2) {
 		t.Errorf("set_camera = %v", cam)
 	}
-	if got := mustCall(t, s, "get_camera", `{}`)["runtime/camera"].(map[string]any); got["y"] != float64(6) {
+	if got := mustCall(t, s, "get_camera", `{}`)["camera"].(map[string]any); got["y"] != float64(6) {
 		t.Errorf("get_camera = %v", got)
 	}
 	mustCall(t, s, "frame_view", `{}`)
@@ -270,7 +270,7 @@ func TestGameToolsInproc(t *testing.T) {
 
 	// A world cannot replace a prefab in the prefab stage.
 	mustContain(t, mustFail(t, s, "open_document", `{"path":"a/a.world.json"}`), "stage")
-	mustContain(t, mustFail(t, s, "open_document", `{"path":"a/a.world.json","runtime/room":"nope"}`), `no room "nope"`)
+	mustContain(t, mustFail(t, s, "open_document", `{"path":"a/a.world.json","room":"nope"}`), `no room "nope"`)
 	mustFail(t, s, "reload_assets", `{"paths":[]}`)
 	mustCall(t, s, "reload_assets", `{"paths":["global/dot.png"]}`)
 

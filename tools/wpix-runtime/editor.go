@@ -12,8 +12,8 @@ import (
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/scriptgame"
-	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // hostGame loads the files of the game (their names are in its error

@@ -9,8 +9,8 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 
 // handleSize is the side of the square that stands for an object with a

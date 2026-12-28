@@ -26,7 +26,7 @@ type objArgs struct {
 	Path string `json:"path"`
 	// Room is the room of a world document (*.world.json); a
 	// prefab has none. Path may name it too ("<world>#<room>").
-	Room   string `json:"runtime/room"`
+	Room   string `json:"room"`
 	ID     string `json:"id"`
 	Index  *int   `json:"index"`
 	Expect string `json:"expect"`
@@ -54,7 +54,7 @@ func roomKey(path, room string) string {
 func objProps(extra map[string]*mcp.Schema) map[string]*mcp.Schema {
 	props := map[string]*mcp.Schema{
 		"path":   mcp.String("asset key of the document (e.g. forest/forest.world.json, or a prefab)"),
-		"runtime/room":   mcp.String("for a world (*.world.json): the id of the room whose object this is"),
+		"room":   mcp.String("for a world (*.world.json): the id of the room whose object this is"),
 		"id":     mcp.String("the object's id"),
 		"index":  mcp.Integer("the object's position in objects, for objects without an id", 0, 1<<30),
 		"expect": mcp.String("sha from read_document; the edit is refused if the file changed since"),

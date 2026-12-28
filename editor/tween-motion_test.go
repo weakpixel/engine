@@ -59,8 +59,8 @@ func TestTweenMotionPrefabInstances(t *testing.T) {
 		`"Parent":{"Entity":"m","Local":{"Pos":{"X":5,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":1,"YSortSide":0}}}}]}`)}
 	f := newFixtureFS(t, Config{}, files)
 	f.open(doc(
-		`{"id":"p1","runtime/prefab":"mover.prefab.json","components":{"Transform":{"Pos":{"X":0,"Y":0}}}}`,
-		`{"id":"p2","runtime/prefab":"mover.prefab.json","components":{"Transform":{"Pos":{"X":0,"Y":100}},"TweenMotion":{"Value":{"X":0,"Y":-40}}}}`))
+		`{"id":"p1","prefab":"mover.prefab.json","components":{"Transform":{"Pos":{"X":0,"Y":0}}}}`,
+		`{"id":"p2","prefab":"mover.prefab.json","components":{"Transform":{"Pos":{"X":0,"Y":100}},"TweenMotion":{"Value":{"X":0,"Y":-40}}}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +181,7 @@ func TestMotionHandleOverride(t *testing.T) {
 	files := testFiles(t)
 	files["mover.prefab.json"] = &fstest.MapFile{Data: []byte(doc(motionObject("m", 0, 0)))}
 	f := newFixtureFS(t, Config{}, files)
-	f.open(doc(`{"id":"p1","runtime/prefab":"mover.prefab.json","components":{"Transform":{"Pos":{"X":0,"Y":50}}}}`))
+	f.open(doc(`{"id":"p1","prefab":"mover.prefab.json","components":{"Transform":{"Pos":{"X":0,"Y":50}}}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}

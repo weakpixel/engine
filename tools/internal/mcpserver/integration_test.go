@@ -48,12 +48,12 @@ func TestIntegration(t *testing.T) {
 	const world = "start/mcp-integration.world.json"
 	mustCall(t, s, "create_document", `{"path":"`+world+`","name":"MCP integration"}`)
 
-	out := mustCall(t, s, "game_start", `{"path":"`+world+`","runtime/room":"start","headless":true}`)
+	out := mustCall(t, s, "game_start", `{"path":"`+world+`","room":"start","headless":true}`)
 	if out["running"] != true || out["stage"] != "world" {
 		t.Fatalf("game_start = %v", out)
 	}
 
-	placed := mustCall(t, s, "place_object", `{"path":"`+world+`","runtime/room":"start","runtime/prefab":"global/prefabs/player.prefab.json","x":40,"y":50}`)
+	placed := mustCall(t, s, "place_object", `{"path":"`+world+`","room":"start","prefab":"global/prefabs/player.prefab.json","x":40,"y":50}`)
 	id, _ := placed["id"].(string)
 	if id == "" || placed["changed"] != true {
 		t.Fatalf("place_object = %v", placed)
@@ -88,7 +88,7 @@ func TestIntegration(t *testing.T) {
 	}
 
 	// A value the game rejects (a field of the wrong type passes no offline check).
-	mustFail(t, s, "set_field", `{"path":"`+world+`","runtime/room":"start","id":"`+id+`","component":"Transform","field":["Pos","X"],"value":"left"}`)
+	mustFail(t, s, "set_field", `{"path":"`+world+`","room":"start","id":"`+id+`","component":"Transform","field":["Pos","X"],"value":"left"}`)
 
 	logs := mustCall(t, s, "read_logs", `{}`)
 	if logs["lines"] == nil {

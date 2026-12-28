@@ -17,8 +17,8 @@ import (
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/testdata/gametypes"
 	"github.com/weakpixel/engine/runtime/tween"
+	"github.com/weakpixel/engine/testdata/gametypes"
 )
 
 // The logical screen of the test engine; the default camera shows world

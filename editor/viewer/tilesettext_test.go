@@ -9,10 +9,10 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/engine/editor/toolshell"
-	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/formats/tilesetedit"
+	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/gfx"
 )
 
 // hostLog is a host that keeps the messages.

@@ -290,7 +290,7 @@ func TestNewProject(t *testing.T) {
 	}
 
 	// wpix doc reads build/god/ and writes god.out from .weakpixel.json.
-	cmd := exec.Command(goBin, "tool", "wpix", "doc", "--format", "runtime/god")
+	cmd := exec.Command(goBin, "tool", "wpix", "doc", "--format", "god")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("go tool wpix doc --format god: %v\n%s", err, out)

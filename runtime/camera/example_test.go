@@ -32,7 +32,7 @@ func ExampleSystem() {
 	s.AddStage("snapshot", extract.NewSnapshotTransforms(w).Run,
 		func(*system.Context) { cam.Snapshot() })
 	// ... input and simulation stages go here ...
-	s.AddStage("runtime/camera")
+	s.AddStage("camera")
 	s.AddRunner(camera.NewSystem(w))
 
 	s.Run(w, time.Second/60) // the first tick with a target snaps

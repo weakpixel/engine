@@ -38,19 +38,19 @@ func TestApply(t *testing.T) {
 		name, msg string
 		check     func(t *testing.T, text string)
 	}{
-		{"roomMove", `{"type":"roomMove","runtime/room":"a","x":-16,"y":8}`, func(t *testing.T, text string) {
+		{"roomMove", `{"type":"roomMove","room":"a","x":-16,"y":8}`, func(t *testing.T, text string) {
 			if r := room(t, text); r.Position != (worldfile.Vec{X: -16, Y: 8}) {
 				t.Errorf("position %v", r.Position)
 			}
 		}},
-		{"roomCreate", `{"type":"roomCreate","runtime/room":"b","position":{"x":32,"y":0},"size":{"x":16,"y":16}}`, func(t *testing.T, text string) {
+		{"roomCreate", `{"type":"roomCreate","room":"b","position":{"x":32,"y":0},"size":{"x":16,"y":16}}`, func(t *testing.T, text string) {
 			room(t, text)
 			f, _ := worldfile.Decode([]byte(text))
 			if ref, ok := f.RoomRef("b"); !ok || ref.Position.X != 32 || ref.Size.Y != 16 {
 				t.Errorf("room b %+v", ref)
 			}
 		}},
-		{"roomResize", `{"type":"roomResize","runtime/room":"a","position":{"x":-8,"y":0},"size":{"x":40,"y":32},
+		{"roomResize", `{"type":"roomResize","room":"a","position":{"x":-8,"y":0},"size":{"x":40,"y":32},
 			"layers":[{"layer":"ground","cellOrigin":{"x":1,"y":0}}],
 			"edits":[{"id":"hero","component":"Transform","json":{"Pos":{"X":9,"Y":2}}}]}`, func(t *testing.T, text string) {
 			r := room(t, text)
@@ -61,33 +61,33 @@ func TestApply(t *testing.T) {
 				t.Errorf("hero %s", r.Objects[0].Record)
 			}
 		}},
-		{"tiles", `{"type":"tiles","runtime/room":"a","layer":"ground","cells":[[0,{"set":"u","id":3}],[1,null]]}`, func(t *testing.T, text string) {
+		{"tiles", `{"type":"tiles","room":"a","layer":"ground","cells":[[0,{"set":"u","id":3}],[1,null]]}`, func(t *testing.T, text string) {
 			if l := room(t, text).Layers["ground"]; l.Tiles[0] != (worldfile.Tile{Set: "u", ID: 3}) || !l.Tiles[1].Empty {
 				t.Errorf("tiles %+v", l.Tiles)
 			}
 		}},
-		{"tileLayerResize", `{"type":"tileLayerResize","runtime/room":"a","layer":"ground","cellOrigin":{"x":-1,"y":0},"width":3,"height":1,"tiles":[null,0,{"id":1,"flip":["horizontal"]}]}`, func(t *testing.T, text string) {
+		{"tileLayerResize", `{"type":"tileLayerResize","room":"a","layer":"ground","cellOrigin":{"x":-1,"y":0},"width":3,"height":1,"tiles":[null,0,{"id":1,"flip":["horizontal"]}]}`, func(t *testing.T, text string) {
 			l := room(t, text).Layers["ground"]
 			if l.CellOrigin.X != -1 || l.Width != 3 || l.Tiles[2].Flip != worldfile.FlipHorizontal {
 				t.Errorf("layer %+v", l)
 			}
 		}},
-		{"edit", `{"type":"edit","runtime/room":"a","id":"hero","component":"Transform","json":{"Pos":{"X":5,"Y":6}}}`, func(t *testing.T, text string) {
+		{"edit", `{"type":"edit","room":"a","id":"hero","component":"Transform","json":{"Pos":{"X":5,"Y":6}}}`, func(t *testing.T, text string) {
 			if !strings.Contains(string(room(t, text).Objects[0].Record), `"X":5`) {
 				t.Errorf("text %s", text)
 			}
 		}},
-		{"edit override {}", `{"type":"edit","runtime/room":"a","id":"hero","component":"Sprite","json":{},"override":true}`, func(t *testing.T, text string) {
+		{"edit override {}", `{"type":"edit","room":"a","id":"hero","component":"Sprite","json":{},"override":true}`, func(t *testing.T, text string) {
 			if strings.Contains(string(room(t, text).Objects[0].Record), "Sprite") {
 				t.Errorf("the Sprite entry is left")
 			}
 		}},
-		{"create", `{"type":"create","runtime/room":"a","object":{"id":"new","layer":"back","components":{"Transform":{}}}}`, func(t *testing.T, text string) {
+		{"create", `{"type":"create","room":"a","object":{"id":"new","layer":"back","components":{"Transform":{}}}}`, func(t *testing.T, text string) {
 			if r := room(t, text); len(r.Objects) != 2 || r.Objects[1].ID != "new" {
 				t.Errorf("objects %+v", r.Objects)
 			}
 		}},
-		{"field", `{"type":"field","runtime/room":"a","id":"hero","field":["Sprite","ID"],"value":"new.png"}`, func(t *testing.T, text string) {
+		{"field", `{"type":"field","room":"a","id":"hero","field":["Sprite","ID"],"value":"new.png"}`, func(t *testing.T, text string) {
 			if !strings.Contains(string(room(t, text).Objects[0].Record), `"ID":"new.png"`) {
 				t.Errorf("text %s", text)
 			}
@@ -110,7 +110,7 @@ func TestApplyNotHandled(t *testing.T) {
 		`{"type":"create","object":{"id":"x"}}`,
 		`{"type":"field","id":"hero","field":["A"],"value":"x"}`,
 		`{"type":"roomTool","tool":"select"}`,
-		`{"type":"roomOpen","runtime/room":"start"}`, // opens a view, changes no text
+		`{"type":"roomOpen","room":"start"}`, // opens a view, changes no text
 	} {
 		next, handled, err := run(t, msg)
 		if handled || err != nil || next != "" {
@@ -121,13 +121,13 @@ func TestApplyNotHandled(t *testing.T) {
 
 func TestApplyErrors(t *testing.T) {
 	for msg, want := range map[string]string{
-		`{"type":"roomMove","runtime/room":"nope","x":0,"y":0}`:                                  "no room",
-		`{"type":"roomCreate","runtime/room":"a","position":{"x":0,"y":0},"size":{"x":1,"y":1}}`: "already has a room",
-		`{"type":"tiles","runtime/room":"a","layer":"ground","cells":[[5,1]]}`:                   "outside",
-		`{"type":"tiles","runtime/room":"a","layer":"ground","cells":[["x",1]]}`:                 "cell 0",
-		`{"type":"edit","runtime/room":"a","id":"nobody","component":"Transform","json":{}}`:     "no object",
-		`{"type":"roomMove","runtime/room":"a","x":"left"}`:                                      "roomMove",
-		`{"type":"create","runtime/room":"a"}`:                                                   "no object",
+		`{"type":"roomMove","room":"nope","x":0,"y":0}`:                                  "no room",
+		`{"type":"roomCreate","room":"a","position":{"x":0,"y":0},"size":{"x":1,"y":1}}`: "already has a room",
+		`{"type":"tiles","room":"a","layer":"ground","cells":[[5,1]]}`:                   "outside",
+		`{"type":"tiles","room":"a","layer":"ground","cells":[["x",1]]}`:                 "cell 0",
+		`{"type":"edit","room":"a","id":"nobody","component":"Transform","json":{}}`:     "no object",
+		`{"type":"roomMove","room":"a","x":"left"}`:                                      "roomMove",
+		`{"type":"create","room":"a"}`:                                                   "no object",
 	} {
 		next, handled, err := run(t, msg)
 		if !handled || next != "" || err == nil || !strings.Contains(err.Error(), want) {

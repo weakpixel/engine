@@ -11,7 +11,7 @@
 //	resolver.Install(world, res)    // god.SetAssetResolver
 //
 // The resolver knows no asset kind itself. Every kind ("sprite", "clip",
-// "runtime/sound", "voice", ...) is registered in package assetkind by the package
+// "sound", "voice", ...) is registered in package assetkind by the package
 // that owns the asset type (render, anim, sound, prefab, particles, speech),
 // so a kind exists in every program that links its owner; a game built on
 // package game links all of them except the opt-in speech. The kinds and the

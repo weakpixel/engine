@@ -52,7 +52,7 @@ func run(args []string) int {
 	fs := flag.NewFlagSet("wpix-runtime", flag.ContinueOnError)
 	var start scriptgame.Start
 	fs.StringVar(&start.World, "world", "", "asset key of the world to open instead of the game's own (*.world.json)")
-	fs.StringVar(&start.Room, "runtime/room", "", "room of --world to open (default: the world's default room)")
+	fs.StringVar(&start.Room, "room", "", "room of --world to open (default: the world's default room)")
 	fs.StringVar(&start.Spawn, "spawn", "", "spawn point of the room to start on")
 	if err := fs.Parse(args); err != nil {
 		return 2

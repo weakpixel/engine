@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/formats/fxfile"
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/runtime/camera"
-	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/runtime/physics"
 	"github.com/weakpixel/engine/runtime/tween"
 )

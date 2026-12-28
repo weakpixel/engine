@@ -1,6 +1,6 @@
 {
-  "runtime/god": {
-    "specs": "runtime/god"
+  "god": {
+    "specs": "god"
   },
   "assets": {
     "root": "assets"

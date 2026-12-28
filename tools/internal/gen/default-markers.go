@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/internal/marker"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // defaultSetting is one value of a +game:default marker: the line it is on,

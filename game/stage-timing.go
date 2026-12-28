@@ -20,8 +20,8 @@ import (
 // stages around the four game stages. buildSchedule adds them in this order.
 var schedStages = [...]string{
 	"assets", "snapshot",
-	"input", "simulate", "runtime/camera", "post",
-	"runtime/hierarchy", "runtime/anim", "render-prepare", "audio",
+	"input", "simulate", "camera", "post",
+	"hierarchy", "anim", "render-prepare", "audio",
 }
 
 // numSchedStages is the number of stages in the schedule.

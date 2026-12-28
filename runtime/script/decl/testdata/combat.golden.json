@@ -94,7 +94,7 @@
         "Hit": {
           "type": "string",
           "format": "asset",
-          "x-asset": "runtime/sound"
+          "x-asset": "sound"
         },
         "Icon": {
           "type": "string",

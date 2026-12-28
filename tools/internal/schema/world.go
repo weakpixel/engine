@@ -3,8 +3,8 @@ package schema
 import (
 	"maps"
 
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // worldSchema builds the JSON Schema of a native world document
@@ -67,7 +67,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		"name":     strS("Label for editors."),
 		"position": vec,
 		"size":     vec,
-		"runtime/camera":   camera,
+		"camera":   camera,
 		"borders":  borders,
 		"props":    custom,
 		"layers": map[string]any{"type": "object", "additionalProperties": content,
@@ -132,7 +132,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 			"name":        strS("Label for editors."),
 			"defaultRoom": strS("Id of the room a world opens with."),
 			"tileSize":    point,
-			"runtime/camera":      camera,
+			"camera":      camera,
 			"borders":     borders,
 			"props":       custom,
 			"layers":      map[string]any{"type": "array", "items": layer, "maxItems": worldfile.MaxLayers},

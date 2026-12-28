@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/camera"
 )
 
 func TestCameraFrame(t *testing.T) {
@@ -45,7 +45,7 @@ func TestCameraFrame(t *testing.T) {
 // camera back.
 func TestWorldCameraPlayStop(t *testing.T) {
 	text := strings.Replace(worldText(startAt, "[0]"), `"id":"start","name":"Start",`,
-		`"id":"start","name":"Start","runtime/camera":{"mode":"static","zoom":{"mode":"fixed","value":2}},`, 1)
+		`"id":"start","name":"Start","camera":{"mode":"static","zoom":{"mode":"fixed","value":2}},`, 1)
 	f := worldFixture(t, "w.world.json#start", text)
 	if got := f.s.world.camera; got.Mode != "static" || got.Zoom == nil || got.Zoom.Value != 2 {
 		t.Fatalf("session camera block = %+v", got)

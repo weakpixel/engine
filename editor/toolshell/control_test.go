@@ -123,7 +123,7 @@ func TestStateCheck(t *testing.T) {
 		{"range of three", one(Control{ID: "a", Label: "A", Kind: KindRange, Value: json.RawMessage(`[1,2,3]`)}), []string{"range value has 3 numbers"}},
 		{"crossed range", one(Control{ID: "a", Label: "A", Kind: KindRange, Value: json.RawMessage(`[2,1]`)}), []string{"range value 2 is above 1"}},
 		{"short color", one(Color("a", "A", "#fff")), []string{`color "#fff" is not #rrggbbaa`}},
-		{"asset kind", one(Asset("a", "A", "runtime/sound", "", nil)), []string{`asset kind "runtime/sound"`}},
+		{"asset kind", one(Asset("a", "A", "sound", "", nil)), []string{`asset kind "sound"`}},
 		{"asset not in options", one(Asset("a", "A", AssetImage, "x.png", []string{"y.png"})), []string{`asset "x.png" is not one of its options`}},
 		{"unit on a boolean", one(Boolean("a", "A", true).WithUnit("s")), []string{"unit on a boolean"}},
 		{"preview on an enum", one(EnumOf("a", "A", 0, Option{ID: "x", Preview: "data:"})), []string{"option previews on a enum"}},

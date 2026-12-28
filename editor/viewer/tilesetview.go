@@ -18,9 +18,9 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/runtime/tilemap"
 )
 

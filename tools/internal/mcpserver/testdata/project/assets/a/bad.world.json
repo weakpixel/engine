@@ -20,7 +20,7 @@
         },
         {
           "id": "y",
-          "runtime/prefab": "global/prefabs/missing.prefab.json"
+          "prefab": "global/prefabs/missing.prefab.json"
         }
       ]
     }

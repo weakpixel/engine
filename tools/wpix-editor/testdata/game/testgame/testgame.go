@@ -12,10 +12,10 @@ import (
 
 	"golang.org/x/image/font/gofont/goregular"
 
-	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	testassets "github.com/weakpixel/engine/testdata/assets"
 )
 
@@ -118,13 +118,13 @@ const village = `{
         {
           "id": "villager-left",
           "layer": "actors",
-          "runtime/prefab": "global/prefabs/villager.prefab.json",
+          "prefab": "global/prefabs/villager.prefab.json",
           "components": {"Transform": {"Pos": {"X": 48, "Y": 40}}}
         },
         {
           "id": "villager-right",
           "layer": "actors",
-          "runtime/prefab": "global/prefabs/villager.prefab.json",
+          "prefab": "global/prefabs/villager.prefab.json",
           "components": {"Transform": {"Pos": {"X": 72, "Y": 40}}, "Sprite": {"FlipX": true}}
         },
         {
@@ -145,7 +145,7 @@ const village = `{
         {
           "id": "runner",
           "layer": "actors",
-          "runtime/prefab": "global/prefabs/runner.prefab.json",
+          "prefab": "global/prefabs/runner.prefab.json",
           "components": {"Transform": {"Pos": {"X": 40, "Y": 40}}, "Stamina": {"Value": 7}}
         }
       ]

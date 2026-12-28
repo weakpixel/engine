@@ -1,4 +1,4 @@
 {
-  "runtime/god": { "specs": "build/god" },
+  "god": { "specs": "build/god" },
   "editor": { "tools": "." }
 }

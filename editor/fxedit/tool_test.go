@@ -12,11 +12,11 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/runtime/particles"
-	"github.com/weakpixel/engine/formats/fxfile"
 )
 
 type toolRig struct {

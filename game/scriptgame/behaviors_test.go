@@ -9,9 +9,9 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
-	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/runtime/room"
 	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // behaviorsProbe has one system per stage that prints its stage's name, so
@@ -28,7 +28,7 @@ func (p *Simulate) Update(dt) { print("simulate") }
 
 type Camera struct{}
 
-func (p *Camera) Update(dt) { print("runtime/camera") }
+func (p *Camera) Update(dt) { print("camera") }
 
 type Post struct{}
 
@@ -43,7 +43,7 @@ func main() {
 	engine.Resolution(64, 64)
 	engine.System(engine.Input, "input", "global/lib/probe", "Input")
 	engine.System(engine.Simulate, "simulate", "global/lib/probe", "Simulate")
-	engine.System(engine.Camera, "runtime/camera", "global/lib/probe", "Camera")
+	engine.System(engine.Camera, "camera", "global/lib/probe", "Camera")
 	engine.System(engine.Post, "post", "global/lib/probe", "Post")
 	%s
 	engine.StartWorld("one/one.world.json", "", "")
@@ -162,11 +162,11 @@ func TestBehaviorsExplicit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := stageBefore(lines); got != "runtime/camera" {
+	if got := stageBefore(lines); got != "camera" {
 		t.Errorf("behaviors follow %q, want camera", got)
 	}
-	if n := count(lines, "behavior"); n != count(lines, "runtime/camera") {
-		t.Errorf("%d behavior runs in %d ticks: a second runner?", n, count(lines, "runtime/camera"))
+	if n := count(lines, "behavior"); n != count(lines, "camera") {
+		t.Errorf("%d behavior runs in %d ticks: a second runner?", n, count(lines, "camera"))
 	}
 }
 

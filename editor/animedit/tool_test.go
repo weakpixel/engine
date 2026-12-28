@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
@@ -48,7 +48,7 @@ func newRigKey(t *testing.T, key, def string) *rig {
 	tool := New().(*Tool)
 	r.tool = tool
 	r.sh = toolshell.New(toolshell.Config{
-		Name: "runtime/anim", Tool: tool, Key: key, FS: heroFS(t),
+		Name: "anim", Tool: tool, Key: key, FS: heroFS(t),
 		Transport: r, Document: toolshell.NewHostDocument(r),
 	})
 	r.e = game.New(game.Config{
@@ -98,7 +98,7 @@ func (r *rig) mouse(x, y float32, down bool) {
 func TestToolOpensAndDrawsABoxWithOneEdit(t *testing.T) {
 	r := newRig(t, heroDef)
 	ready := r.of("ready")
-	if len(ready) != 1 || ready[0]["tool"] != "runtime/anim" || ready[0]["document"] != true {
+	if len(ready) != 1 || ready[0]["tool"] != "anim" || ready[0]["document"] != true {
 		t.Fatalf("ready = %v", ready)
 	}
 	panel := r.tool.State()

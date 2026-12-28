@@ -12,10 +12,10 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/physics"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/collision"
+	"github.com/weakpixel/engine/runtime/physics"
 	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
@@ -46,7 +46,7 @@ var roomObjects = `[
 	{"id":"hero","layer":"actors","components":{` + roomAt(10, 0) + `,` + roomSprite(2) + `}},
 	{"id":"pet","components":{` + roomAt(0, 0) + `,` + roomSprite(0) + `,` + roomParent("hero", 0, 1) + `}},
 	{"id":"badge","layer":"fx","components":{` + roomAt(0, 0) + `,` + roomSprite(5) + `,` + roomParent("hero", 1, 0) + `}},
-	{"id":"k1","layer":"actors","runtime/prefab":"prefabs/knight.prefab.json","components":{"Transform":{"Pos":{"X":20}}}},
+	{"id":"k1","layer":"actors","prefab":"prefabs/knight.prefab.json","components":{"Transform":{"Pos":{"X":20}}}},
 	{"id":"marker","components":{` + roomAt(1, 1) + `}}
 ]`
 
@@ -430,7 +430,7 @@ func TestLoadRoomErrors(t *testing.T) {
 			[]string{`rooms[start].objects[hero]: draws (Sprite) but has no layer`}},
 		{"offset out of range", roomWorld(strings.Replace(roomObjects, roomAt(10, 0)+`,`+roomSprite(2), roomAt(10, 0)+`,`+roomSprite(100), 1)), "start",
 			[]string{`rooms[start].objects[hero]: Sprite.Layer 100 is a sublayer offset outside 0..99`}},
-		{"prefab part out of range", strings.Replace(roomWorld(roomObjects), `"layer":"actors","runtime/prefab"`, `"layer":"actors","children":{"shadow":{"Sprite":{"Layer":-1}}},"runtime/prefab"`, 1), "start",
+		{"prefab part out of range", strings.Replace(roomWorld(roomObjects), `"layer":"actors","prefab"`, `"layer":"actors","children":{"shadow":{"Sprite":{"Layer":-1}}},"prefab"`, 1), "start",
 			[]string{`rooms[start].objects[k1].children[shadow]: Sprite.Layer -1 is a sublayer offset outside 0..99`}},
 		{"unknown layer", roomWorld(strings.Replace(roomObjects, `"layer":"fx"`, `"layer":"fz"`, 1)), "start",
 			[]string{`rooms[start].objects[badge].layer: unknown layer "fz"`}},

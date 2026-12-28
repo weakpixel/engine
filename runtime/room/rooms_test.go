@@ -473,7 +473,7 @@ func heroRoom(t *testing.T) fstest.MapFS {
 		"h/hero.png":         tileset(t),
 		"h/hero.prefab.json": {Data: []byte(prefab)},
 		"h/h.world.json": worldDoc(`[{"id":"actors","kind":"objects"}]`, "h",
-			worldRoom("h", 0, 0, 64, 64, spawnDoc(0, 0, "start"), `{"id":"p1","layer":"actors","runtime/prefab":"h/hero.prefab.json"}`)),
+			worldRoom("h", 0, 0, 64, 64, spawnDoc(0, 0, "start"), `{"id":"p1","layer":"actors","prefab":"h/hero.prefab.json"}`)),
 	}
 }
 

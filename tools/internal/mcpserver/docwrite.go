@@ -18,13 +18,13 @@ type editFunc func(text []byte, doc *document, info docInfo) ([]byte, error)
 // docInfo says which document an edit is for.
 type docInfo struct {
 	key  string // clean asset key
-	kind string // "world" or "runtime/prefab"
+	kind string // "world" or "prefab"
 }
 
 // chain is the prefab chain to start expansions with: a prefab expands
 // from itself, so a variant that names itself is a cycle.
 func (i docInfo) chain() []string {
-	if i.kind == "runtime/prefab" {
+	if i.kind == "prefab" {
 		return []string{i.key}
 	}
 	return nil

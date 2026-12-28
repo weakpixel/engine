@@ -19,8 +19,8 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/runtime/script"
 	"github.com/weakpixel/engine/runtime/script/decl"
 	"github.com/weakpixel/engine/tools/wpix-editor/testdata/ext/spin"
@@ -351,7 +351,7 @@ func TestEditorTestGameLibrary(t *testing.T) {
 		}
 	})
 
-	t.Run("runtime/prefab", func(t *testing.T) {
+	t.Run("prefab", func(t *testing.T) {
 		e, s, rec := open(t, host.Page{Stage: host.StagePrefab, Path: testgame.LibraryPrefab})
 		st := stamina(t, e, s, "runner")
 		if got := st.FieldByName("Value").Interface(); got != float32(3) {

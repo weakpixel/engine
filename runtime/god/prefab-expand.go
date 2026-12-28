@@ -10,7 +10,7 @@ import (
 )
 
 // PrefabEntry is the object entry of a document that names a prefab: the
-// parts of an `{"id", "runtime/prefab", "components", "children"}` entry that
+// parts of an `{"id", "prefab", "components", "children"}` entry that
 // [Prefab.ExpandInstance] reads.
 type PrefabEntry struct {
 	// ID is the entry's "id": the id of the instance's root. The other
@@ -218,7 +218,7 @@ func (p *Prefab) checkRemoved(objs []ExpandedObject, removed []bool, idFor func(
 }
 
 // Expand returns the components of an instance of p's root: overrides,
-// the "components" of a document entry that names p as its "runtime/prefab",
+// the "components" of a document entry that names p as its "prefab",
 // merged over the root's components (objects merge key by key, other
 // values replace, an override of null removes a component). The result
 // is not validated against the schema (see [CheckComponents]); the

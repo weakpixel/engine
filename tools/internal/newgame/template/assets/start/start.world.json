@@ -15,7 +15,7 @@
         {
           "id": "player",
           "layer": "main",
-          "runtime/prefab": "global/prefabs/player.prefab.json",
+          "prefab": "global/prefabs/player.prefab.json",
           "components": {
             "Transform": { "Pos": { "X": 160, "Y": 96 } }
           }

@@ -10,18 +10,18 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset/httpfs"
-	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/internal/assetlist"
+	"github.com/weakpixel/engine/runtime/camera"
 	// The engine's editor features and presets, sent in "ready". Only
 	// editor builds link them (internal/deps).
 	_ "github.com/weakpixel/engine/editor/feature"
 	"github.com/weakpixel/engine/editor/headless"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/runtime/script"
 )
 
@@ -33,7 +33,7 @@ const (
 	// Game.Prefab), no room and no game camera rig. Play runs the
 	// engine's systems, those of Game.Prefab and the prefab's script
 	// behaviors on the prefab alone.
-	StagePrefab Stage = "runtime/prefab"
+	StagePrefab Stage = "prefab"
 	// StageWorld edits a native world (*.world.json) among the game's
 	// systems: an overview of its rooms and one room at a time. Game.Setup
 	// runs, and the world's rooms spawn their own maps.

@@ -24,10 +24,10 @@ import (
 	// in every game's own. Most are linked anyway; room is not, and the
 	// blank imports keep that from depending on chance. internal/deps
 	// checks the list.
-	_ "github.com/weakpixel/engine/runtime/camera"
-	_ "github.com/weakpixel/engine/runtime/collision"
 	_ "github.com/weakpixel/engine/editor/feature"
 	_ "github.com/weakpixel/engine/gfx"
+	_ "github.com/weakpixel/engine/runtime/camera"
+	_ "github.com/weakpixel/engine/runtime/collision"
 	_ "github.com/weakpixel/engine/runtime/hierarchy"
 	_ "github.com/weakpixel/engine/runtime/physics"
 	_ "github.com/weakpixel/engine/runtime/room"

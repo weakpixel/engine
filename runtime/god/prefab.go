@@ -20,7 +20,7 @@ const maxPrefabDepth = 16
 // Prefab is a parsed, validated prefab: pre-defined Game Objects whose
 // component values are filled in, stored as a GOD document (`*.prefab.json`)
 // of one or more objects. The first object is the root. Documents place it
-// with an object entry `{"id": ..., "runtime/prefab": "<key>", "components":
+// with an object entry `{"id": ..., "prefab": "<key>", "components":
 // {<overrides>}, "children": {<part>: <overrides>}}` and game code spawns
 // copies with [Prefab.Bind] and [BoundPrefab.Spawn].
 //
@@ -106,7 +106,7 @@ func (m PrefabMap) Add(key string, data []byte) error {
 }
 
 // SetPrefabSource makes src the world's PrefabSource, used by Deserialize
-// for object entries with a "runtime/prefab" and by Serialize for objects with
+// for object entries with a "prefab" and by Serialize for objects with
 // [Object.Prefab]. It is a world resource of type PrefabSource (an
 // interface).
 func SetPrefabSource(world *ecs.World, src PrefabSource) {
@@ -124,7 +124,7 @@ func worldPrefabSource(world *ecs.World) PrefabSource {
 // ParsePrefab parses data, the content of the prefab file key: a GOD
 // document with one or more objects. A prefab with several objects needs an
 // "id" on each of them, and ids must not contain "/". The first object may
-// name a base prefab ("runtime/prefab"), and any other may be an instance of a prefab
+// name a base prefab ("prefab"), and any other may be an instance of a prefab
 // to nest, which src must return; a missing src is then an error. Every
 // component is validated against its schema after merging (see
 // [CheckComponents]), and
@@ -178,7 +178,7 @@ func parsePrefab(key string, data []byte, src PrefabSource) (*Prefab, error) {
 				errs = append(errs, fmt.Errorf(`%sa prefab with several objects needs an "id" on each`, label(i)))
 			}
 			if in.Children != nil {
-				errs = append(errs, fmt.Errorf(`%s"children" needs a "runtime/prefab"`, label(i)))
+				errs = append(errs, fmt.Errorf(`%s"children" needs a "prefab"`, label(i)))
 			}
 			flat = append(flat, ExpandedObject{ID: in.ID, Components: in.Components})
 			origin, inherited = append(origin, i), append(inherited, "")
@@ -463,14 +463,14 @@ func DocumentName(data []byte) string {
 	return name
 }
 
-// PrefabKeys returns the distinct "runtime/prefab" keys of the objects of a GOD
+// PrefabKeys returns the distinct "prefab" keys of the objects of a GOD
 // document (a world or a prefab file), in document order. Loaders use it to
 // load a document's prefabs before deserializing it. Only the JSON shape is
 // read; nothing is validated.
 func PrefabKeys(data []byte) ([]string, error) {
 	var doc struct {
 		Objects []struct {
-			Prefab string `json:"runtime/prefab"`
+			Prefab string `json:"prefab"`
 		} `json:"objects"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {

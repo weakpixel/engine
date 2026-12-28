@@ -22,9 +22,9 @@ type Kind string
 
 // The file kinds.
 const (
-	Anim     Kind = "runtime/anim"     // an animation definition, edited
+	Anim     Kind = "anim"     // an animation definition, edited
 	Fx       Kind = "fx"       // a particle effect, edited
-	Prefab   Kind = "runtime/prefab"   // a prefab, edited in the level editor's prefab stage
+	Prefab   Kind = "prefab"   // a prefab, edited in the level editor's prefab stage
 	Texture  Kind = "texture"  // an image
 	Atlas    Kind = "atlas"    // a texture atlas with named frames
 	Font     Kind = "font"     // a TrueType or OpenType font

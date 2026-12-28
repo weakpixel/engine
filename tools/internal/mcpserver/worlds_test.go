@@ -64,11 +64,11 @@ func hallObjects(t *testing.T, text string) []worldfile.Object {
 func TestWorldEditTools(t *testing.T) {
 	_, read, call, fail := worldServer(t)
 
-	mustContain(t, fail("place_object", `{"path":"w/w.world.json","x":1,"y":1}`), `is a world: give "runtime/room"`)
-	mustContain(t, fail("place_object", `{"path":"w/w.world.json","runtime/room":"cellar","x":1,"y":1}`), `has no room "cellar"`)
-	mustContain(t, fail("place_object", `{"path":"w/w.world.json","runtime/room":"hall","band":"nope","x":1,"y":1}`), `has no layer "nope"`)
+	mustContain(t, fail("place_object", `{"path":"w/w.world.json","x":1,"y":1}`), `is a world: give "room"`)
+	mustContain(t, fail("place_object", `{"path":"w/w.world.json","room":"cellar","x":1,"y":1}`), `has no room "cellar"`)
+	mustContain(t, fail("place_object", `{"path":"w/w.world.json","room":"hall","band":"nope","x":1,"y":1}`), `has no layer "nope"`)
 
-	out := call("place_object", `{"path":"w/w.world.json","runtime/room":"hall","x":4,"y":5}`)
+	out := call("place_object", `{"path":"w/w.world.json","room":"hall","x":4,"y":5}`)
 	if out["id"] != "object-1" || out["changed"] != true {
 		t.Fatalf("place_object = %v", out)
 	}
@@ -80,12 +80,12 @@ func TestWorldEditTools(t *testing.T) {
 	if len(objs) != 2 || objs[1].ID != "object-1" || objs[1].Layer != "main" || !strings.Contains(string(objs[1].Record), `"X":4`) {
 		t.Fatalf("hall objects %+v", objs)
 	}
-	call("place_object", `{"path":"w/w.world.json","runtime/room":"hall","band":"back","x":0,"y":0,"id":"b"}`)
+	call("place_object", `{"path":"w/w.world.json","room":"hall","band":"back","x":0,"y":0,"id":"b"}`)
 	if objs := hallObjects(t, read()); objs[2].Layer != "back" {
 		t.Errorf("band back placed in %q", objs[2].Layer)
 	}
 
-	call("set_field", `{"path":"w/w.world.json","runtime/room":"hall","id":"c","component":"Transform","field":["Pos","X"],"value":7}`)
+	call("set_field", `{"path":"w/w.world.json","room":"hall","id":"c","component":"Transform","field":["Pos","X"],"value":7}`)
 	text = read()
 	if objs := hallObjects(t, text); !strings.Contains(string(objs[0].Record), `"X": 7`) && !strings.Contains(string(objs[0].Record), `"X":7`) {
 		t.Errorf("set_field: %s", objs[0].Record)
@@ -94,21 +94,21 @@ func TestWorldEditTools(t *testing.T) {
 		t.Error("set_field in the hall changed the attic")
 	}
 
-	call("set_object_layer", `{"path":"w/w.world.json","runtime/room":"hall","id":"c","layer":"back"}`)
+	call("set_object_layer", `{"path":"w/w.world.json","room":"hall","id":"c","layer":"back"}`)
 	if objs := hallObjects(t, read()); objs[0].Layer != "back" {
 		t.Errorf("set_object_layer left %q", objs[0].Layer)
 	}
-	mustContain(t, fail("set_object_layer", `{"path":"w/w.world.json","runtime/room":"hall","id":"c","layer":"sky"}`), `has no layer "sky"`)
-	mustContain(t, fail("set_object_layer", `{"path":"w/w.world.json","runtime/room":"hall","id":"zz","layer":"back"}`), `zz`)
+	mustContain(t, fail("set_object_layer", `{"path":"w/w.world.json","room":"hall","id":"c","layer":"sky"}`), `has no layer "sky"`)
+	mustContain(t, fail("set_object_layer", `{"path":"w/w.world.json","room":"hall","id":"zz","layer":"back"}`), `zz`)
 
 	// The offline check refuses what would break the world.
 	before := read()
-	mustContain(t, fail("add_component", `{"path":"w/w.world.json","runtime/room":"hall","id":"c","component":"demo.Nope"}`), "demo.Nope")
+	mustContain(t, fail("add_component", `{"path":"w/w.world.json","room":"hall","id":"c","component":"demo.Nope"}`), "demo.Nope")
 	if read() != before {
 		t.Error("a refused edit changed the file")
 	}
 
-	call("remove_object", `{"path":"w/w.world.json","runtime/room":"attic","id":"n"}`)
+	call("remove_object", `{"path":"w/w.world.json","room":"attic","id":"n"}`)
 	if strings.Contains(read(), `"id":"n"`) {
 		t.Error("remove_object left the attic's object")
 	}
@@ -168,7 +168,7 @@ func TestWorldLayerTools(t *testing.T) {
 	}
 	out := call("delete_world_layer", `{`+path+`,"id":"actors"}`)
 	removed := out["removed"].([]any)
-	if len(removed) != 1 || removed[0].(map[string]any)["runtime/room"] != "hall" || removed[0].(map[string]any)["objects"].([]any)[0] != "c" {
+	if len(removed) != 1 || removed[0].(map[string]any)["room"] != "hall" || removed[0].(map[string]any)["objects"].([]any)[0] != "c" {
 		t.Errorf("removed %v", out["removed"])
 	}
 	text = read()
@@ -198,8 +198,8 @@ func TestWorldPropertyTool(t *testing.T) {
 	const path = `"path":"w/w.world.json"`
 	original := read()
 	call("set_world_property", `{`+path+`,"name":"music","value":"forest.ogg"}`)
-	call("set_world_property", `{`+path+`,"runtime/room":"hall","name":"dark","value":true}`)
-	call("set_world_property", `{`+path+`,"runtime/room":"hall","name":"dark","newName":"night"}`)
+	call("set_world_property", `{`+path+`,"room":"hall","name":"dark","value":true}`)
+	call("set_world_property", `{`+path+`,"room":"hall","name":"dark","newName":"night"}`)
 	call("set_world_property", `{`+path+`,"layer":"back","name":"wind","value":2.0}`)
 	f, err := worldfile.Decode([]byte(read()))
 	if err != nil {
@@ -218,13 +218,13 @@ func TestWorldPropertyTool(t *testing.T) {
 	before := read()
 	mustContain(t, fail("set_world_property", `{`+path+`,"name":"x"}`), "value")
 	mustContain(t, fail("set_world_property", `{`+path+`,"name":"x","value":[1]}`), "want a string, a number or a bool")
-	mustContain(t, fail("set_world_property", `{`+path+`,"runtime/room":"nope","name":"x","value":1}`), "no room")
+	mustContain(t, fail("set_world_property", `{`+path+`,"room":"nope","name":"x","value":1}`), "no room")
 	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"back","fields":{"props":{"a":1}}}`), "set_world_property")
 	if read() != before {
 		t.Error("a refused edit changed the file")
 	}
 	call("set_world_property", `{`+path+`,"name":"music","value":null}`)
-	call("set_world_property", `{`+path+`,"runtime/room":"hall","name":"night","value":null}`)
+	call("set_world_property", `{`+path+`,"room":"hall","name":"night","value":null}`)
 	call("set_world_property", `{`+path+`,"layer":"back","name":"wind","value":null}`)
 	if read() != original {
 		t.Errorf("removing the properties left %s", read())
@@ -245,27 +245,27 @@ func TestWorldRoomTools(t *testing.T) {
 		return f
 	}
 
-	call("set_room_name", `{`+path+`,"runtime/room":"attic","name":"Attic"}`)
+	call("set_room_name", `{`+path+`,"room":"attic","name":"Attic"}`)
 	if r, _ := decode().RoomRef("attic"); r.Name != "Attic" {
 		t.Errorf("name %q", r.Name)
 	}
-	call("duplicate_room", `{`+path+`,"runtime/room":"attic","newId":"loft","x":16,"y":0}`)
+	call("duplicate_room", `{`+path+`,"room":"attic","newId":"loft","x":16,"y":0}`)
 	if r, ok := decode().RoomRef("loft"); !ok || r.Position.X != 16 || r.Name != "Attic" {
 		t.Errorf("duplicate: %+v", r)
 	}
 	call("set_borders", `{`+path+`,"borders":"open"}`)
-	call("set_borders", `{`+path+`,"runtime/room":"loft","borders":"closed"}`)
+	call("set_borders", `{`+path+`,"room":"loft","borders":"closed"}`)
 	if f := decode(); f.Borders != "open" {
 		t.Errorf("world borders %q", f.Borders)
 	} else if r, _ := f.RoomRef("loft"); r.Borders != "closed" {
 		t.Errorf("room borders %q", r.Borders)
 	}
-	call("set_default_room", `{`+path+`,"runtime/room":"loft"}`)
-	call("rename_room", `{`+path+`,"runtime/room":"loft","newId":"roof"}`)
+	call("set_default_room", `{`+path+`,"room":"loft"}`)
+	call("rename_room", `{`+path+`,"room":"loft","newId":"roof"}`)
 	if f := decode(); f.DefaultRoom != "roof" {
 		t.Errorf("default room %q after the rename", f.DefaultRoom)
 	}
-	out := call("delete_room", `{`+path+`,"runtime/room":"roof"}`)
+	out := call("delete_room", `{`+path+`,"room":"roof"}`)
 	if d, ok := out["danglingExits"].([]any); !ok || len(d) != 0 {
 		t.Errorf("danglingExits %v", out["danglingExits"])
 	}
@@ -276,7 +276,7 @@ func TestWorldRoomTools(t *testing.T) {
 	call("add_tileset", `{`+path+`,"id":"t","source":"tiles/t.tsj"}`)
 	call("add_world_layer", `{`+path+`,"id":"ground","kind":"tiles","fields":{"tilesets":["t"],"collisionLayer":"solid","opacity":0.5}}`)
 	call("add_world_layer", `{`+path+`,"id":"sky","kind":"image","index":0}`)
-	call("set_room_image", `{`+path+`,"runtime/room":"hall","layer":"sky","image":"sky.png"}`)
+	call("set_room_image", `{`+path+`,"room":"hall","layer":"sky","image":"sky.png"}`)
 	call("rename_tileset", `{`+path+`,"id":"t","newId":"terrain"}`)
 	f, r, err := worldfile.DecodeRoom([]byte(read()), "hall")
 	if err != nil {
@@ -296,7 +296,7 @@ func TestWorldRoomTools(t *testing.T) {
 		t.Errorf("duplicate_world_layer: %+v, %v", r, err)
 	}
 	call("delete_world_layer", `{`+path+`,"id":"clouds"}`)
-	call("clear_room_layer", `{`+path+`,"runtime/room":"hall","layer":"sky"}`)
+	call("clear_room_layer", `{`+path+`,"room":"hall","layer":"sky"}`)
 	if strings.Contains(read(), "sky.png") {
 		t.Error("clear_room_layer left the picture")
 	}
@@ -312,29 +312,29 @@ func TestWorldRoomTools(t *testing.T) {
 	}
 
 	call("set_world_layer", `{`+path+`,"id":"main","effect":{"clear":"#ffffff"}}`)
-	call("set_room_effect", `{`+path+`,"runtime/room":"hall","layer":"main","effect":{"clear":"#101030"}}`)
+	call("set_room_effect", `{`+path+`,"room":"hall","layer":"main","effect":{"clear":"#101030"}}`)
 	if _, r, _ := worldfile.DecodeRoom([]byte(read()), "hall"); r.Effects["main"].Clear != "#101030" {
 		t.Errorf("room effects %+v", r.Effects)
 	}
 	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"main","effect":null}`), "hall")
-	mustContain(t, fail("set_room_effect", `{`+path+`,"runtime/room":"hall","layer":"back","effect":{"off":true,"clear":"#101030"}}`), "off with other fields")
-	call("set_room_effect", `{`+path+`,"runtime/room":"hall","layer":"back","effect":{"shader":"fog.kage","sampleBelow":true}}`)
+	mustContain(t, fail("set_room_effect", `{`+path+`,"room":"hall","layer":"back","effect":{"off":true,"clear":"#101030"}}`), "off with other fields")
+	call("set_room_effect", `{`+path+`,"room":"hall","layer":"back","effect":{"shader":"fog.kage","sampleBelow":true}}`)
 	if _, r, _ := worldfile.DecodeRoom([]byte(read()), "hall"); r.Effects["back"].Shader == nil || *r.Effects["back"].Shader != "fog.kage" {
 		t.Errorf("room effects %+v", r.Effects)
 	}
-	call("set_room_effect", `{`+path+`,"runtime/room":"hall","layer":"back","effect":null}`)
-	call("set_room_effect", `{`+path+`,"runtime/room":"hall","layer":"main","effect":null}`)
+	call("set_room_effect", `{`+path+`,"room":"hall","layer":"back","effect":null}`)
+	call("set_room_effect", `{`+path+`,"room":"hall","layer":"main","effect":null}`)
 	if strings.Contains(read(), `"effects"`) {
 		t.Error("null left the room's effects")
 	}
 
 	before := read()
 	mustContain(t, fail("remove_tileset", `{`+path+`,"id":"terrain"}`), "ground")
-	mustContain(t, fail("set_room_image", `{`+path+`,"runtime/room":"hall","layer":"main","image":"a.png"}`), "objects layer")
-	mustContain(t, fail("clear_room_layer", `{`+path+`,"runtime/room":"hall","layer":"main"}`), "objects layer")
+	mustContain(t, fail("set_room_image", `{`+path+`,"room":"hall","layer":"main","image":"a.png"}`), "objects layer")
+	mustContain(t, fail("clear_room_layer", `{`+path+`,"room":"hall","layer":"main"}`), "objects layer")
 	mustContain(t, fail("set_world_layer", `{`+path+`,"id":"ground","fields":{"kind":"image"}}`), "kind never changes")
 	mustContain(t, fail("add_world_layer", `{`+path+`,"id":"x"}`), "kind")
-	mustContain(t, fail("rename_room", `{`+path+`,"runtime/room":"hall","newId":"attic"}`), "already has a room")
+	mustContain(t, fail("rename_room", `{`+path+`,"room":"hall","newId":"attic"}`), "already has a room")
 	mustContain(t, fail("set_world_editor", `{`+path+`,"worldGrid":{"cellSize":{"x":0,"y":8}}}`), "must be positive")
 	mustContain(t, fail("set_world_editor", `{`+path+`}`), "at least one")
 	if read() != before {

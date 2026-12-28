@@ -15,12 +15,12 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/support/worldedit"
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // worldObject is a room record: a visual at room-local (x, y) with sprite
@@ -970,8 +970,8 @@ func shiftFixture(t *testing.T, mutate func(string) string) *fixture {
 		worldObject("hero", "actors", 10, 4, 0),
 		worldObject("rock", "back", 0, 8, 0),
 		strings.Replace(relChild("kid", "hero", 1), `{"id":"kid",`, `{"id":"kid","layer":"actors",`, 1),
-		`{"id":"crate","layer":"actors","runtime/prefab":"crate.prefab.json"}`,
-		`{"id":"crate2","layer":"actors","runtime/prefab":"crate.prefab.json","components":{"Transform":{"Pos":{"X":5,"Y":6}}}}`)
+		`{"id":"crate","layer":"actors","prefab":"crate.prefab.json"}`,
+		`{"id":"crate2","layer":"actors","prefab":"crate.prefab.json","components":{"Transform":{"Pos":{"X":5,"Y":6}}}}`)
 	if mutate != nil {
 		text = mutate(text)
 	}
@@ -1048,7 +1048,7 @@ func TestRoomResizeShiftTop(t *testing.T) {
 // warning, without stopping the others.
 func TestRoomResizeShiftInstance(t *testing.T) {
 	f := shiftFixture(t, func(s string) string {
-		return strings.Replace(s, `{"id":"crate2","layer":"actors","runtime/prefab":"crate.prefab.json"`, `{"id":"crate2","layer":"actors","runtime/prefab":"gone.prefab.json"`, 1)
+		return strings.Replace(s, `{"id":"crate2","layer":"actors","prefab":"crate.prefab.json"`, `{"id":"crate2","layer":"actors","prefab":"gone.prefab.json"`, 1)
 	})
 	ev := resizeLeft(t, f, -80)
 	ids := map[string]bool{}

@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/runtime/god"
-	"github.com/weakpixel/engine/support/project"
 	"github.com/weakpixel/engine/runtime/script/decl"
+	"github.com/weakpixel/engine/support/project"
 )
 
 // scriptsPackage is the "package" of the GOD file of script libraries, and

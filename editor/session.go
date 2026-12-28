@@ -27,8 +27,8 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/runtime/script"
 	"github.com/weakpixel/engine/support/worldedit"
 )
@@ -283,7 +283,7 @@ func (s *Session) Name() string { return s.name }
 // have a unique "id". It returns the document's problems, joined; nothing
 // is spawned then. Open replaces a document opened before.
 //
-// Objects may be prefab instances ("runtime/prefab" and overrides): the session
+// Objects may be prefab instances ("prefab" and overrides): the session
 // loads their prefabs into the document's scope. If one is still loading, Open
 // returns nil with the document empty and [Session.Pending] true; the document
 // is applied in a later tick and the outcome reported as [Applied].

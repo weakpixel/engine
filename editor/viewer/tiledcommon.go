@@ -9,8 +9,8 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/viewkit"
-	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/formats/tiled"
+	"github.com/weakpixel/engine/gfx"
 )
 
 // doubleClickTicks is the longest gap between two clicks of a double click,

@@ -22,7 +22,7 @@ type Object struct {
 	// (component fields of type ecs.Entity) point at objects by ID.
 	ID string
 	// Prefab is the key of the prefab the object is an instance of, or "".
-	// Deserialize fills it for entries with a "runtime/prefab", [Objects] from the
+	// Deserialize fills it for entries with a "prefab", [Objects] from the
 	// entity's [PrefabInstance] tag; Serialize then writes only what
 	// differs from the prefab.
 	Prefab string
@@ -39,7 +39,7 @@ type Object struct {
 // instance is one object of a Deserialize stream.
 type instance struct {
 	ID         string                     `json:"id"`
-	Prefab     string                     `json:"runtime/prefab"`
+	Prefab     string                     `json:"prefab"`
 	Components map[string]json.RawMessage `json:"components"`
 	// Children are the overrides of the parts of a prefab instance, see
 	// [PrefabEntry.Children].
@@ -80,7 +80,7 @@ func checkNoClass(in instance) error {
 // class. It returns the objects in input order. On error no entity of this
 // call remains in the world.
 //
-// An entry with "runtime/prefab": "<key>" is an instance of that prefab, found
+// An entry with "prefab": "<key>" is an instance of that prefab, found
 // through the world's [PrefabSource]: its components are overrides merged
 // over the prefab's (see [Prefab]).
 // Such entities also get a [PrefabInstance] tag. An instance of a prefab
@@ -156,7 +156,7 @@ func (f flatInstance) label() string {
 	return fmt.Sprintf("objects[%d]", f.origin)
 }
 
-// expandInstance turns an entry with a "runtime/prefab" into plain objects through
+// expandInstance turns an entry with a "prefab" into plain objects through
 // the world's PrefabSource.
 func expandInstance(world *ecs.World, in instance) ([]ExpandedObject, error) {
 	p, err := lookupPrefab(worldPrefabSource(world), in.Prefab)
@@ -181,7 +181,7 @@ func expandInstance(world *ecs.World, in instance) ([]ExpandedObject, error) {
 // not among objs, and two objects with the same id, are errors.
 //
 // An Object with a Prefab is written as an instance of that prefab (found
-// through the world's [PrefabSource]): "runtime/prefab", and as "components" only what differs from the prefab (a removed
+// through the world's [PrefabSource]): "prefab", and as "components" only what differs from the prefab (a removed
 // optional component is null); "components" is left out when nothing
 // differs. The objects of an instance with [Object.Part] set (their ID is
 // `<root ID>/<Part>`) are not entries of their own: they are folded into

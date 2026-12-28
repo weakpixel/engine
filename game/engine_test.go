@@ -11,9 +11,9 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/render/extract"
 )
 
 func mustPanic(t *testing.T, want string, f func()) {
@@ -83,7 +83,7 @@ func TestStageOrder(t *testing.T) {
 	// Added out of order: slots, not call order, decide.
 	e.AddSystem(StagePost, "post", rec("post"))
 	e.AddSystem(StageInput, "input", rec("input"))
-	e.AddSystem(StageCamera, "runtime/camera", rec("runtime/camera"))
+	e.AddSystem(StageCamera, "camera", rec("camera"))
 	e.AddSystem(StageSimulate, "sim1", rec("sim1"))
 	e.AddSystem(StageSimulate, "sim2", rec("sim2"))
 	e.Start(func(*Engine) { got = append(got, "start") })

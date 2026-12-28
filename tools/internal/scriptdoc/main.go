@@ -63,7 +63,7 @@ func run(args []string, stderr io.Writer) error {
 		return errors.New("scriptdoc: -o is required")
 	}
 
-	data, err := Generate(".", "../script/api")
+	data, err := Generate(".", "../runtime/script/api")
 	if err != nil {
 		return err
 	}

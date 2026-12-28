@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/formats/fileformat"
+	"github.com/weakpixel/engine/runtime/asset/library"
 )
 
 func TestCheckAssetKey(t *testing.T) {
@@ -36,14 +36,14 @@ func TestCheckAssetKey(t *testing.T) {
 		{"sprite", "b.sheet.json#0", "use a Tiled tileset"},
 		{"sprite", "h.json#h 0", ""},
 		{"clip", "h.json#run", ""},
-		{"runtime/sound", "music/m.ogg", ""},
+		{"sound", "music/m.ogg", ""},
 		{"music", "s.ogg", ""},
 		{"font", "f.ttf#16", ""},
-		{"runtime/script", "n.gs", ""},
+		{"script", "n.gs", ""},
 		{"voice", "chirpy", ""},
 		{"own", "any.json", ""}, // a game's own asset kind
 
-		{"runtime/script", "x.png", "is a texture, the field takes a script"},
+		{"script", "x.png", "is a texture, the field takes a script"},
 		{"sprite", "a.anim.json#run", "is a anim, the field takes a sprite"},
 		{"sprite", "any.json", "is a file of no known kind"},
 		{"sprite", "b.xml", "is a map, the field takes a sprite"},

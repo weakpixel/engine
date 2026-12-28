@@ -12,10 +12,10 @@ import (
 // stage, first file and headless mode from the host's variables and has no
 // host page.
 func TestNativeSettings(t *testing.T) {
-	t.Setenv(hostlink.EnvStage, "runtime/prefab")
+	t.Setenv(hostlink.EnvStage, "prefab")
 	t.Setenv(hostlink.EnvPath, "a/one.prefab.json")
 	t.Setenv(hostlink.EnvHeadless, "1")
-	if got := hostlink.Stage(); got != "runtime/prefab" {
+	if got := hostlink.Stage(); got != "prefab" {
 		t.Errorf("Stage = %q", got)
 	}
 	if got := hostlink.Path(); got != "a/one.prefab.json" {

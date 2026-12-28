@@ -8,8 +8,8 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // bridgeGOD names the component bridge.Tint and the class bridge.Mob, which
@@ -35,7 +35,7 @@ func TestDataOnlyComponents(t *testing.T) {
 	}
 	files := fstest.MapFS{"mob.prefab.json": {Data: []byte(mobPrefab)}}
 	f := newFixtureFiles(t, files)
-	inst := `{"id":"m1","runtime/prefab":"mob.prefab.json","components":{"Transform":{"Pos":{"X":5}},"bridge.Tint":{"Amount":4}}}`
+	inst := `{"id":"m1","prefab":"mob.prefab.json","components":{"Transform":{"Pos":{"X":5}},"bridge.Tint":{"Amount":4}}}`
 	f.recv(documentMsg(inst))
 	var applied []map[string]any
 	f.until(func() bool { applied = append(applied, f.host.take("applied")...); return len(applied) > 0 })

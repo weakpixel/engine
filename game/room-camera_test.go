@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/runtime/camera"
-	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/camera"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 var (
@@ -24,10 +24,10 @@ var (
 func cameraWorld(world, loft string) string {
 	text := roomWorld(roomObjects)
 	if world != "" {
-		text = strings.Replace(text, `"tileSize":{"x":8,"y":8},`, `"tileSize":{"x":8,"y":8},"runtime/camera":`+world+`,`, 1)
+		text = strings.Replace(text, `"tileSize":{"x":8,"y":8},`, `"tileSize":{"x":8,"y":8},"camera":`+world+`,`, 1)
 	}
 	if loft != "" {
-		text = strings.Replace(text, `{"id":"loft",`, `{"id":"loft","runtime/camera":`+loft+`,`, 1)
+		text = strings.Replace(text, `{"id":"loft",`, `{"id":"loft","camera":`+loft+`,`, 1)
 	}
 	return text
 }
@@ -201,7 +201,7 @@ func TestRoomCameraReload(t *testing.T) {
 		}
 	}
 	// A changed block and a resized room are applied; the engine's bounds follow.
-	next := strings.Replace(text, `"runtime/camera":{"mode":"smooth"}`, `"runtime/camera":{"mode":"static","zoom":{"mode":"fit"}}`, 1)
+	next := strings.Replace(text, `"camera":{"mode":"smooth"}`, `"camera":{"mode":"static","zoom":{"mode":"fit"}}`, 1)
 	next = strings.Replace(next, `"size":{"x":64,"y":32}`, `"size":{"x":80,"y":32}`, 1)
 	e.SetWorldData("w.world.json", []byte(next))
 	tickUntil(t, e, func() bool { return rig.Mode == camera.FollowStatic }, func() {})
@@ -323,7 +323,7 @@ func TestApplyRoomCameraAfterReload(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	next := strings.Replace(text, `"runtime/camera":{"mode":"smooth"}`, `"runtime/camera":{"mode":"static","zoom":{"mode":"fit"}}`, 1)
+	next := strings.Replace(text, `"camera":{"mode":"smooth"}`, `"camera":{"mode":"static","zoom":{"mode":"fit"}}`, 1)
 	e.SetWorldData("w.world.json", []byte(next))
 	tickUntil(t, e, func() bool { return rig.Mode == camera.FollowStatic }, func() {})
 

@@ -4,10 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/support/gameconfig"
-	"github.com/weakpixel/engine/runtime/god"
-	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // kind is one JSON file kind with a fixed shape.
@@ -59,7 +59,7 @@ func rect(desc string) *god.TypeSchema {
 // in each description; tests check the shipped sample files against them.
 func kinds() []kind {
 	return []kind{
-		{name: "runtime/anim", title: "weakpixel animation definition (*.anim.json)", build: animShape,
+		{name: "anim", title: "weakpixel animation definition (*.anim.json)", build: animShape,
 			desc: "Gameplay data layered over an Aseprite export (animfile.File)."},
 		{name: "atlas", title: "weakpixel atlas (*.atlas.json, TexturePacker)", raw: atlasShape(),
 			desc: "TexturePacker JSON, hash or array form. Only the fields the engine reads are described."},
@@ -219,7 +219,7 @@ func gameShape() (*god.TypeSchema, error) {
 		}),
 		"start": obj("The room the game opens with.", []string{"world"}, map[string]*god.TypeSchema{
 			"world": str("Asset key of the world (*.world.json)."),
-			"runtime/room":  str("Id of the room; left out, the world's default room."),
+			"room":  str("Id of the room; left out, the world's default room."),
 			"spawn": str("Spawn point the hero arrives on."),
 		}),
 	}), nil
@@ -244,7 +244,7 @@ func projectShape() (*god.TypeSchema, error) {
 	min0 := god.Ptr(0.0)
 	return obj("", nil, map[string]*god.TypeSchema{
 		"engine": {Type: "string", Description: "The engine release a script game runs on, such as v0.1.0 (ignored with a go.mod)."},
-		"runtime/god": section("Game Object definition files.", map[string]*god.TypeSchema{
+		"god": section("Game Object definition files.", map[string]*god.TypeSchema{
 			"specs": str("Folder of the per-package GOD files."),
 			"out":   str("The merged project GOD."),
 		}),
@@ -261,7 +261,7 @@ func projectShape() (*god.TypeSchema, error) {
 			"snap":        str("How drags round positions: pixel (whole world units, the default), grid (the grid of the world, or editor.prefab.grid in a prefab) or free (no rounding)."),
 			"grid":        {Type: "number", Description: "No effect: the grids of a world are in its document.", Minimum: min0},
 			"screenshots": str("Folder screenshots are saved to, relative to this file."),
-			"runtime/prefab": section("The prefab stage.", map[string]*god.TypeSchema{
+			"prefab": section("The prefab stage.", map[string]*god.TypeSchema{
 				"background": str("Background colour as #rrggbb."),
 				"grid":       {Type: "number", Description: "Grid step in world units, greater than 0 (default 16).", Minimum: min0},
 			}),

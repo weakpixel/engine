@@ -98,7 +98,7 @@ const mobPrefab = `{"objects":[{"id":"self","components":{
 	"sample.Health": {"Cur": 5, "Max": 5}
 }}]}`
 
-const bigMobPrefab = `{"objects":[{"runtime/prefab":"mob","components":{
+const bigMobPrefab = `{"objects":[{"prefab":"mob","components":{
 	"sample.Health": {"Max": 9},
 	"sample.Tint": {"Icon": "red.png"}
 }}]}`

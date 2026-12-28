@@ -14,10 +14,10 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/worldmap"
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // kageParamGreen adds Params.x as green to the layer.

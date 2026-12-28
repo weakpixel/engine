@@ -8,13 +8,13 @@ import (
 	"slices"
 
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/script"
 	"github.com/weakpixel/engine/runtime/worldmap"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // DefaultBudget bounds the loop iterations and calls of main (see

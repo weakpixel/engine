@@ -269,7 +269,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name:    "scripts are opt-in",
 			pkgs:    []string{"game"},
-			allowed: func(dep string) bool { return dep != root+"runtime/script" && dep != root+"goscript" },
+			allowed: func(dep string) bool { return dep != root+"script" && dep != root+"goscript" },
 			reason:  "game must not import script or goscript: games install scripting with script.Install",
 		},
 		{
@@ -399,7 +399,7 @@ func TestVoiceLibraryOnlyInSpeech(t *testing.T) {
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		fields := strings.Fields(line)
 		pkg, imps := fields[0], fields[1:]
-		speech := pkg == root+"runtime/speech" || strings.HasPrefix(pkg, root+"speech/")
+		speech := pkg == root+"runtime/speech" || strings.HasPrefix(pkg, root+"runtime/speech/")
 		for _, imp := range imps {
 			if speech && !speechAllowed(imp) {
 				t.Errorf("%s imports %s: speech may import the standard library, the voice core, ecs, god, the asset module, asset/library, gfx, sound, game, assetkind and xmath only", pkg, imp)

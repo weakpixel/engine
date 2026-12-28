@@ -10,8 +10,8 @@ import (
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/scriptgame"
-	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // watchInterval is how often the player checks game.gs and the assets for

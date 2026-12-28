@@ -12,7 +12,7 @@ import (
 )
 
 // createInstance sends "create" with a new instance of the prefab key at
-// pos: {"id", "runtime/prefab", "components"} where the components override only
+// pos: {"id", "prefab", "components"} where the components override only
 // the Transform position (none if the prefab has no Transform) and the
 // Layer of its drawn components when the map's default layer differs. Its id is
 // "<prefab name>-<n>", unused in the document.
@@ -67,7 +67,7 @@ func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) 
 	}
 	return json.Marshal(struct {
 		ID         string                     `json:"id"`
-		Prefab     string                     `json:"runtime/prefab"`
+		Prefab     string                     `json:"prefab"`
 		Components map[string]json.RawMessage `json:"components"`
 	}{b.freshID(prefabName(key)), key, comps})
 }

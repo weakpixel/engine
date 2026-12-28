@@ -135,10 +135,10 @@ func TestRunProjectSettings(t *testing.T) {
 	}
 	work := t.TempDir()
 	writeTree(t, work, "god/game.god.json")
-	if err := os.WriteFile(filepath.Join(work, "runtime/god", "game.god.json"), sample, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(work, "god", "game.god.json"), sample, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	settings := `{"runtime/god": {"specs": "runtime/god", "out": "god/project.god.json"}, "godDoc": {"out": "out"}}`
+	settings := `{"god": {"specs": "god", "out": "god/project.god.json"}, "godDoc": {"out": "out"}}`
 	if err := os.WriteFile(filepath.Join(work, ".weakpixel.json"), []byte(settings), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestRunProjectSettings(t *testing.T) {
 	}
 	t.Chdir(filepath.Join(work, "sub")) // the file is found by walking up
 
-	for _, format := range []string{"", "md", "runtime/god", ""} {
+	for _, format := range []string{"", "md", "god", ""} {
 		if code, _, stderr := runDoc(t, Options{Format: format}); code != 0 {
 			t.Fatalf("format %q: code %d: %s", format, code, stderr)
 		}
@@ -157,13 +157,13 @@ func TestRunProjectSettings(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	merged, _ := os.ReadFile(filepath.Join(work, "runtime/god", "project.god.json"))
+	merged, _ := os.ReadFile(filepath.Join(work, "god", "project.god.json"))
 	if !strings.Contains(string(merged), `"generator": "wpix doc"`) || !strings.Contains(string(merged), `"name": "Score"`) {
 		t.Errorf("merged GOD: %.200s", merged)
 	}
 
 	// Flags win over the file.
-	if code, _, stderr := runDoc(t, Options{Output: "flag.md", Inputs: []string{filepath.Join(work, "runtime/god", "game.god.json")}}); code != 0 {
+	if code, _, stderr := runDoc(t, Options{Output: "flag.md", Inputs: []string{filepath.Join(work, "god", "game.god.json")}}); code != 0 {
 		t.Fatalf("code %d: %s", code, stderr)
 	}
 	if _, err := os.Stat("flag.md"); err != nil {
@@ -173,7 +173,7 @@ func TestRunProjectSettings(t *testing.T) {
 
 func TestRunGodFormatNeedsOutput(t *testing.T) {
 	t.Chdir(t.TempDir())
-	code, _, stderr := runDoc(t, Options{Format: "runtime/god", Inputs: []string{filepath.Join("..", "nope.god.json")}})
+	code, _, stderr := runDoc(t, Options{Format: "god", Inputs: []string{filepath.Join("..", "nope.god.json")}})
 	if code != 2 || !strings.Contains(stderr, "--format god needs -o or god.out") {
 		t.Fatalf("code %d: %s", code, stderr)
 	}

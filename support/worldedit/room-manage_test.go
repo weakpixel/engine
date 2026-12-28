@@ -22,7 +22,7 @@ const exitWorld = `{
     {"id": "hall", "name": "Hall", "position": {"x": 0, "y": 0}, "size": {"x": 64, "y": 32},
       "objects": [
         {"id": "up", "layer": "main", "components": {"RoomExit": {"Target": "loft", "World": "", "Spawn": "s"}}},
-        {"id": "door", "runtime/prefab": "door.prefab.json", "children": {"trigger": {"RoomExit": {"Target": "loft"}}}},
+        {"id": "door", "prefab": "door.prefab.json", "children": {"trigger": {"RoomExit": {"Target": "loft"}}}},
         {"id": "away", "components": {"RoomExit": {"Target": "loft", "World": "other.world.json"}}}
       ]},
     {"id": "loft", "position": {"x": 64, "y": 0}, "size": {"x": 64, "y": 32},

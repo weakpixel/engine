@@ -219,10 +219,10 @@ func TestScanPrefabs(t *testing.T) {
 	fsys := fstest.MapFS{
 		"global/prefabs/coin.prefab.json": f(`{"objects": [{"components": {"Sprite": {"ID": "global/coin.png"}}}]}`),
 		"global/coin.png":                 f("png"),
-		"forest/forest.world.json":        f(`{"objects": [{"runtime/prefab": "forest/prefabs/tree.prefab.json"}, {"runtime/prefab": "global/prefabs/coin.prefab.json"}]}`),
+		"forest/forest.world.json":        f(`{"objects": [{"prefab": "forest/prefabs/tree.prefab.json"}, {"prefab": "global/prefabs/coin.prefab.json"}]}`),
 		"forest/prefabs/tree.prefab.json": f(`{"objects": [{"components": {"Sprite": {"ID": "forest/tree.png"}}}]}`),
 		"forest/tree.png":                 f("png"),
-		"cave/cave.world.json":            f(`{"objects": [{"runtime/prefab": "forest/prefabs/tree.prefab.json"}]}`),
+		"cave/cave.world.json":            f(`{"objects": [{"prefab": "forest/prefabs/tree.prefab.json"}]}`),
 	}
 	cat, findings, err := Scan(fsys)
 	if err != nil {
@@ -317,7 +317,7 @@ func TestScanWorlds(t *testing.T) {
 		"layers": [{"id": "fx", "kind": "objects", "effect": {"shader": "global/fog.kage"}}, {"id": "sky", "kind": "image"}],
 		"tilesets": [{"id": "t", "source": "forest/t.tsj"}],
 		"rooms": [{"id": "a", "layers": {"sky": {"image": "sky/sky.png"}},
-			"objects": [{"id": "rock", "runtime/prefab": "rocks/rock.prefab.json", "components": {}}]}]}`
+			"objects": [{"id": "rock", "prefab": "rocks/rock.prefab.json", "components": {}}]}]}`
 	fsys := fstest.MapFS{
 		"library.json":             f(`{"packages": {"forest": {"uses": ["sky"]}}}`),
 		"global/fog.kage":          f("kage"),

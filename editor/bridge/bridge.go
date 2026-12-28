@@ -11,14 +11,14 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/editor/shotproto"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/god"
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // Transport sends one message to the host. It is called on the game
@@ -236,7 +236,7 @@ func (b *Bridge) handle(raw []byte) {
 			return
 		}
 		shotproto.Serve(b.Engine(), r, func(a shotproto.Answer) { b.send(a) })
-	case "runtime/camera":
+	case "camera":
 		b.SetCamera(gfx.Vec2{X: float32(m.X), Y: float32(m.Y)}, m.Zoom)
 	default:
 		b.sendError(fmt.Errorf("bridge: unknown message type %q", m.Type))
@@ -675,7 +675,7 @@ func (b *Bridge) event(ev editor.Event) {
 		b.send(tileLayerResizeMsg{Type: "tileLayerResize", Room: ev.Room, Layer: ev.Layer,
 			CellOrigin: vecInt{ev.CellOrigin.X, ev.CellOrigin.Y}, Width: ev.Width, Height: ev.Height, Tiles: ev.Tiles})
 	case editor.Camera:
-		b.send(cameraMsg{Type: "runtime/camera", X: ev.X, Y: ev.Y, Zoom: ev.Zoom})
+		b.send(cameraMsg{Type: "camera", X: ev.X, Y: ev.Y, Zoom: ev.Zoom})
 	case editor.Mode:
 		if ev.Play && !b.playing {
 			clear(b.scriptErrors)

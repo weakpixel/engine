@@ -10,9 +10,9 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/runtime/hierarchy"
-	"github.com/weakpixel/engine/input"
 )
 
 // prefabFixture is a fixture whose files have box.prefab.json (a Visual
@@ -43,7 +43,7 @@ func (f *fixture) waitApplied() error {
 
 func TestPrefabInstances(t *testing.T) {
 	f := prefabFixture(t)
-	f.open(doc(`{"id":"a","runtime/prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":20}}}}`, visual("plain", 0, 0, 0)))
+	f.open(doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":20}}}}`, visual("plain", 0, 0, 0)))
 	if !f.s.Pending() || len(f.s.IDs()) != 0 {
 		t.Fatalf("Open with a loading prefab: pending %v, ids %v", f.s.Pending(), f.s.IDs())
 	}
@@ -63,7 +63,7 @@ func TestPrefabInstances(t *testing.T) {
 	}
 
 	// The prefab is loaded now: Apply works at once, by merged component.
-	f.apply(doc(`{"id":"a","runtime/prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":20}},"Sprite":{"Layer":3}}}`, visual("plain", 0, 0, 0)))
+	f.apply(doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":20}},"Sprite":{"Layer":3}}}`, visual("plain", 0, 0, 0)))
 	if f.s.Pending() || f.entity("a") != a || ecs.GetComp[gfx.Sprite](w, a).Layer != 3 {
 		t.Fatalf("apply: pending %v, same entity %v", f.s.Pending(), f.entity("a") == a)
 	}
@@ -71,7 +71,7 @@ func TestPrefabInstances(t *testing.T) {
 	// An object that becomes an instance (or another prefab's) is created
 	// again, so its PrefabInstance tag is right.
 	plain := f.entity("plain")
-	f.apply(doc(`{"id":"a","runtime/prefab":"box.prefab.json"}`, `{"id":"plain","runtime/prefab":"box.prefab.json"}`))
+	f.apply(doc(`{"id":"a","prefab":"box.prefab.json"}`, `{"id":"plain","prefab":"box.prefab.json"}`))
 	if f.entity("plain") == plain || w.IsAlive(plain) {
 		t.Fatal("plain was not recreated as an instance")
 	}
@@ -81,10 +81,10 @@ func TestPrefabInstances(t *testing.T) {
 
 	// Problems of instances are reported like others.
 	for text, want := range map[string]string{
-		doc(`{"id":"a","runtime/prefab":"box.prefab.json","class":"AnimatedVisual"}`):                     `objects[0]: object classes were removed`,
-		doc(`{"id":"a","runtime/prefab":"box.prefab.json","components":{"Nope":{}}}`):                     `objects[0] (a): component Nope is not registered`,
-		doc(`{"id":"a","runtime/prefab":"bad key#"}`):                                                     `objects[0] (a): prefab "bad key#": `,
-		doc(`{"id":"a","runtime/prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":"x"}}}}`): `objects[0] (a): Transform: $.Pos.X: `,
+		doc(`{"id":"a","prefab":"box.prefab.json","class":"AnimatedVisual"}`):                     `objects[0]: object classes were removed`,
+		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Nope":{}}}`):                     `objects[0] (a): component Nope is not registered`,
+		doc(`{"id":"a","prefab":"bad key#"}`):                                                     `objects[0] (a): prefab "bad key#": `,
+		doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":"x"}}}}`): `objects[0] (a): Transform: $.Pos.X: `,
 	} {
 		if err := f.s.Apply([]byte(text)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", text, err, want)
@@ -95,7 +95,7 @@ func TestPrefabInstances(t *testing.T) {
 // TestPrefabPlayStop: Stop restores instances from the document.
 func TestPrefabPlayStop(t *testing.T) {
 	f := prefabFixture(t)
-	f.open(doc(`{"id":"a","runtime/prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":20}}}}`))
+	f.open(doc(`{"id":"a","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":20}}}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}
@@ -127,11 +127,11 @@ func knightFixture(t *testing.T) *fixture {
 	return newFixtureFS(t, Config{}, files)
 }
 
-const knightLevel = `{"id":"k1","runtime/prefab":"knight.prefab.json","components":{"Transform":{"Pos":{"X":100}}},"children":{"sword":{"Sprite":{"Layer":4}}}}`
+const knightLevel = `{"id":"k1","prefab":"knight.prefab.json","components":{"Transform":{"Pos":{"X":100}}},"children":{"sword":{"Sprite":{"Layer":4}}}}`
 
 func TestMultiObjectInstance(t *testing.T) {
 	f := knightFixture(t)
-	f.open(doc(knightLevel, `{"id":"k2","runtime/prefab":"knight.prefab.json","children":{"sword":null}}`))
+	f.open(doc(knightLevel, `{"id":"k2","prefab":"knight.prefab.json","children":{"sword":null}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}
@@ -155,20 +155,20 @@ func TestMultiObjectInstance(t *testing.T) {
 
 	// The same document again changes nothing; a removed part goes away.
 	sword := f.entity("k1/sword")
-	f.apply(doc(knightLevel, `{"id":"k2","runtime/prefab":"knight.prefab.json","children":{"sword":null}}`))
+	f.apply(doc(knightLevel, `{"id":"k2","prefab":"knight.prefab.json","children":{"sword":null}}`))
 	if f.entity("k1/sword") != sword {
 		t.Error("an unchanged part was recreated")
 	}
-	f.apply(doc(`{"id":"k1","runtime/prefab":"knight.prefab.json","children":{"sword":null}}`))
+	f.apply(doc(`{"id":"k1","prefab":"knight.prefab.json","children":{"sword":null}}`))
 	if w.IsAlive(sword) || len(f.s.IDs()) != 1 {
 		t.Errorf("the removed part is alive or listed: %v", f.s.IDs())
 	}
 
 	// Problems are reported with the entry.
 	for text, want := range map[string]string{
-		doc(`{"id":"k1","runtime/prefab":"knight.prefab.json","children":{"axe":{}}}`): `objects[0] (k1): children: prefab "knight.prefab.json" has no object "axe"`,
+		doc(`{"id":"k1","prefab":"knight.prefab.json","children":{"axe":{}}}`): `objects[0] (k1): children: prefab "knight.prefab.json" has no object "axe"`,
 		doc(`{"id":"a/b","class":"Visual"}`):                                   `objects[0]: id "a/b" contains "/"`,
-		doc(`{"id":"k1","children":{}}`):                                       `objects[0]: "children" needs a "runtime/prefab"`,
+		doc(`{"id":"k1","children":{}}`):                                       `objects[0]: "children" needs a "prefab"`,
 	} {
 		if err := f.s.Apply([]byte(text)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want %q", text, err, want)

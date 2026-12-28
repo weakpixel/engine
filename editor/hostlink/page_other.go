@@ -14,8 +14,8 @@ func ConnectPage(func(msg []byte)) (Transport, bool) { return nil, false }
 // own FS, not from a host page.
 func AssetBase() (string, bool) { return "", false }
 
-// Stage returns the WPIX_STAGE environment variable ("world" or "runtime/prefab"; or
-// "runtime/prefab"), "" when it is not set.
+// Stage returns the WPIX_STAGE environment variable ("world" or "prefab"; or
+// "prefab"), "" when it is not set.
 func Stage() string { return os.Getenv(EnvStage) }
 
 // Untitled returns false: a native editor opens files on disk; a missing

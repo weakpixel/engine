@@ -11,12 +11,12 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
-	"github.com/weakpixel/engine/support/gameconfig"
+	"github.com/weakpixel/engine/game/scriptgame"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/support/project"
 	"github.com/weakpixel/engine/runtime/script"
-	"github.com/weakpixel/engine/game/scriptgame"
+	"github.com/weakpixel/engine/support/gameconfig"
+	"github.com/weakpixel/engine/support/project"
 )
 
 // newScript writes a script project into a new folder and returns it.

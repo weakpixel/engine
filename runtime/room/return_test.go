@@ -23,7 +23,7 @@ func returnFiles(t *testing.T) fstest.MapFS {
 		worldRoom("hall", 0, 0, 64, 64,
 			`{"id":"lamp","layer":"actors","components":{"Transform":{},"Sprite":{"ID":"h/hero.png"},"Parent":{"Entity":"hero","Local":{"Pos":{"X":2}}}}}`,
 			spawnDoc(1, 1, "door"),
-			`{"id":"hero","layer":"actors","runtime/prefab":"h/hero.prefab.json"}`,
+			`{"id":"hero","layer":"actors","prefab":"h/hero.prefab.json"}`,
 			`{"id":"barrel","components":{`+transform(9, 9)+`}}`),
 		worldRoom("yard", 64, 0, 64, 64, spawnDoc(2, 2, "door")))
 	return files

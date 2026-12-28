@@ -56,7 +56,7 @@ func setComponent(doc []byte, r *worldfile.Room, ri int, e ObjectEdit) ([]byte, 
 }
 
 // AddObject appends the object record (a JSON object with its id, and
-// "layer", "runtime/prefab" and "components" as the document has them) to the room's
+// "layer", "prefab" and "components" as the document has them) to the room's
 // objects. The id must be new in the room.
 func AddObject(doc []byte, room string, record []byte) ([]byte, error) {
 	w, err := open(doc)

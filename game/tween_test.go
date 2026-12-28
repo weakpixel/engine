@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/runtime/tween"
 )
 

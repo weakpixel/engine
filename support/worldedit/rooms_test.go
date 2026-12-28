@@ -92,7 +92,7 @@ func TestResizeRoom(t *testing.T) {
 	}
 
 	t.Run("instance override is created where it had none", func(t *testing.T) {
-		withInstance := strings.Replace(testWorld, `{"id": "sign",`, `{"id": "inst", "layer": "actors", "runtime/prefab": "p.prefab.json"}, {"id": "sign",`, 1)
+		withInstance := strings.Replace(testWorld, `{"id": "sign",`, `{"id": "inst", "layer": "actors", "prefab": "p.prefab.json"}, {"id": "sign",`, 1)
 		got, err := ResizeRoom([]byte(withInstance), "b", worldfile.Vec{X: 48}, worldfile.Vec{X: 80, Y: 32}, nil,
 			[]ObjectEdit{{ID: "inst", Component: "Transform", JSON: []byte(`{"Pos":{"X":9}}`), Override: true}})
 		if err != nil {

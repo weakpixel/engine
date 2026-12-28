@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/formats/shaderparam"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/xmath"
 )
 

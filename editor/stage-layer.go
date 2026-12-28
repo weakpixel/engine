@@ -6,12 +6,12 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/render/extract"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/runtime/worldmap"
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // StageLayer shows the document of a prefab stage as the screen layer it is

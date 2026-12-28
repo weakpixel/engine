@@ -41,7 +41,7 @@
                   "press": {
                     "type": "boolean"
                   },
-                  "support/release": {
+                  "release": {
                     "type": "boolean"
                   },
                   "repeat": {

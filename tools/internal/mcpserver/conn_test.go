@@ -180,7 +180,7 @@ func TestConn(t *testing.T) {
 		}
 	})
 
-	t.Run("runtime/camera", func(t *testing.T) {
+	t.Run("camera", func(t *testing.T) {
 		cam, err := cl.setCamera(ctx, 12, 34, 2)
 		if err != nil || cam != (cameraState{X: 12, Y: 34, Zoom: 2}) {
 			t.Errorf("camera %+v, %v", cam, err)

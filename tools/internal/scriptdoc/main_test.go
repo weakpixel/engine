@@ -145,7 +145,7 @@ func TestRepositoryScriptExports(t *testing.T) {
 		t.Fatal(err)
 	}
 	goscriptDir := filepath.Join(root, "goscript")
-	apiDir := filepath.Join(root, "runtime/script", "api")
+	apiDir := filepath.Join(root, "script", "api")
 	functions, err := collectScriptFunctions(apiDir)
 	if err != nil {
 		t.Fatal(err)

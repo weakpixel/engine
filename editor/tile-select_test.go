@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/input"
 )
 
 // selected is the start room's selection, "#" for a selected cell.

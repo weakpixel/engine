@@ -17,10 +17,10 @@ var fields = []struct {
 	// The music/ folder decides how a package preloads an audio file, not
 	// which field may name it.
 	{"music", []Kind{KindAudio}},
-	{"runtime/prefab", []Kind{KindPrefab}},
-	{"runtime/script", []Kind{KindScript}},
+	{"prefab", []Kind{KindPrefab}},
+	{"script", []Kind{KindScript}},
 	{"shader", []Kind{KindShader}},
-	{"runtime/sound", []Kind{KindAudio}},
+	{"sound", []Kind{KindAudio}},
 	// Every file but the texture gives its frames ("hero.atlas.json#idle"). An
 	// animation definition has none of its own: they are the export's.
 	{"sprite", []Kind{KindTexture, KindAtlas, KindAseprite, KindTileset}},
@@ -52,7 +52,7 @@ func FieldFiles(field string) []Kind {
 // MainField returns the asset kind of the field a file of kind k usually
 // goes into, which a file dropped on the editor's canvas becomes: "sprite"
 // for a texture, an atlas or a tileset, "clip" for an Aseprite export,
-// "runtime/sound" for audio. It is "" for a file no field takes.
+// "sound" for audio. It is "" for a file no field takes.
 func MainField(k Kind) string {
 	switch k {
 	case KindTexture, KindAtlas, KindTileset:
@@ -60,7 +60,7 @@ func MainField(k Kind) string {
 	case KindAnim, KindAseprite:
 		return "clip"
 	case KindAudio:
-		return "runtime/sound"
+		return "sound"
 	case KindFont, KindShader, KindPrefab, KindEffect, KindVoice, KindDialogue, KindScript:
 		return string(k)
 	}

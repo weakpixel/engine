@@ -25,7 +25,7 @@ func TestCheckStart(t *testing.T) {
 	}{
 		{"none", scriptgame.Start{}, ""},
 		{"default room", scriptgame.Start{World: world}, ""},
-		{"runtime/room", scriptgame.Start{World: world, Room: "cave", Spawn: "x"}, ""},
+		{"room", scriptgame.Start{World: world, Room: "cave", Spawn: "x"}, ""},
 		{"room alone", scriptgame.Start{Room: "cave"}, "--room and --spawn need --world"},
 		{"spawn alone", scriptgame.Start{Spawn: "cave"}, "--room and --spawn need --world"},
 		{"no world", scriptgame.Start{World: "start/a.png"}, `"start/a.png" is not a *.world.json file`},

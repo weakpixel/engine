@@ -58,7 +58,7 @@ var benchScenes = []benchScene{
 		e.look(gfx.Vec2{X: 128 * 16, Y: 128 * 16})
 		return e
 	}},
-	{"runtime/room", func(b *testing.B, chunked bool) *xenv { return roomScene(b, chunked, "") }},
+	{"room", func(b *testing.B, chunked bool) *xenv { return roomScene(b, chunked, "") }},
 	{"room-shader", func(b *testing.B, chunked bool) *xenv { return roomScene(b, chunked, `,"shader":"w.kage"`) }},
 }
 

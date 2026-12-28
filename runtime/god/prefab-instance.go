@@ -8,7 +8,7 @@ import (
 
 // PrefabInstance is a component that records which prefab an entity was
 // made from, and which of its objects it is. [Deserialize] adds it to the
-// entities of object entries with a "runtime/prefab", and [BoundPrefab.Spawn] to
+// entities of object entries with a "prefab", and [BoundPrefab.Spawn] to
 // every entity it spawns. Like [ObjectClass] it is in no object schema, so
 // [Serialize] never writes it as a component; it writes the entity as an
 // instance of the prefab instead.

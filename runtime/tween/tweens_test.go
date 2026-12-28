@@ -275,7 +275,7 @@ func TestOverwrite(t *testing.T) {
 	e3 := spawnAt(w, 0)
 	To(tw, e3, Pos, gfx.Vec2{X: 4}, 0.5).Relative().Additive()
 	for range 4 {
-		ecs.GetComp[gfx.Transform](w, e3).Pos.X += 1 // "runtime/physics"
+		ecs.GetComp[gfx.Transform](w, e3).Pos.X += 1 // "physics"
 		tw.Update(step, step)
 	}
 	if got := posX(w, e3); !near(got, 8) {

@@ -18,15 +18,15 @@ import (
 	"time"
 
 	"github.com/weakpixel/asset/httpfs"
-	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/editor/internal/assetlist"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/runtime/script"
 )
 
@@ -794,7 +794,7 @@ func TestPageRequestsDoNotGrow(t *testing.T) {
 		key   string
 	}{
 		{"world", StageWorld, "a/forest.world.json"},
-		{"runtime/prefab", StagePrefab, "a/one.prefab.json"},
+		{"prefab", StagePrefab, "a/one.prefab.json"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			small, big := requests(t, tc.stage, tc.key, 0), requests(t, tc.stage, tc.key, 10000)

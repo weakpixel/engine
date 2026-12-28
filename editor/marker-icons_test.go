@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/collision"
 )
 
 // TestMarkerGlyphs keeps the icon table drawable: rectangular glyphs of
@@ -38,7 +38,7 @@ func TestMarkerIconFor(t *testing.T) {
 		name string
 		e    ecs.Entity
 		want string
-	}{{"runtime/sound", sound, "SoundEmitter"}, {"sensor", sensor, "Collider"}, {"sound first", both, "SoundEmitter"}, {"plain", plain, ""}} {
+	}{{"sound", sound, "SoundEmitter"}, {"sensor", sensor, "Collider"}, {"sound first", both, "SoundEmitter"}, {"plain", plain, ""}} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := markerIconFor(w, tt.e).component; got != tt.want {
 				t.Errorf("icon %q, want %q", got, tt.want)

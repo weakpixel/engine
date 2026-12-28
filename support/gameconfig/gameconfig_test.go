@@ -16,7 +16,7 @@ const full = `{
   "tps": 30,
   "startupScreen": false,
   "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 2 },
-  "start": { "world": "start/start.world.json", "runtime/room": "start", "spawn": "door" },
+  "start": { "world": "start/start.world.json", "room": "start", "spawn": "door" },
   "screenLayers": [
     { "id": "dialog" },
     { "id": "menus", "effect": { "shader": "global/dim.kage", "params": [1, 2], "blend": "screen", "clear": "#00000080", "sampleBelow": true } }
@@ -26,7 +26,7 @@ const full = `{
     { "name": "dissolve", "shader": "global/dissolve.kage", "out": 0, "in": 0.7 }
   ],
   "defaultTransition": "iris",
-  "scripts": { "objects": "runtime/camera" },
+  "scripts": { "objects": "camera" },
   "collisionLayers": [{ "name": "wall", "layer": 4 }, { "name": "solid", "layer": 0 }],
   "post": [
     { "name": "bloom", "bloom": { "threshold": 0.8 } },
@@ -80,7 +80,7 @@ func TestParse(t *testing.T) {
 			{Name: "dissolve", Shader: "global/dissolve.kage", Out: ptr(float32(0)), In: ptr(float32(0.7))},
 		},
 		DefaultTransition: ptr("iris"),
-		Scripts:           Scripts{Objects: ptr("runtime/camera")},
+		Scripts:           Scripts{Objects: ptr("camera")},
 		Post: []PostEffect{
 			{Name: "bloom", Bloom: &worldfile.Glow{Threshold: 0.8, Strength: 1, Radius: 1}},
 			{Name: "crt", Shader: "global/crt.kage", Params: [4]float32{0.35}, Off: true, Final: true},
@@ -173,7 +173,7 @@ func TestParseErrors(t *testing.T) {
 		{"scripts unknown", `{"scripts": {"object": "post"}}`, []string{`unknown key "scripts.object"`}},
 		{"layer types", `{"screenLayers": [{"id": "a", "effect": {"params": "1"}}]}`, []string{"screenLayers: entry 0: effect.params: want a list of up to 4 numbers"}},
 		{"too many layers", `{"screenLayers": [` + strings.Repeat(`{},`, 100) + `{}]}`, []string{"101 layers, at most 100"}},
-		{"room without world", `{"start": {"runtime/room": "a"}}`, []string{`1:2: start: "world" is missing`}},
+		{"room without world", `{"start": {"room": "a"}}`, []string{`1:2: start: "world" is missing`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

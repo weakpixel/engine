@@ -28,7 +28,7 @@ var (
 // initial value (entity references aside, which the codec maps) and, for the component types linked into this test,
 // writes what the engine's own type writes for it.
 func TestSchemaTypesOfEngineComponents(t *testing.T) {
-	files, err := filepath.Glob("../godspecs/*.god.json")
+	files, err := filepath.Glob("../../godspecs/*.god.json")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no GOD files: %v", err)
 	}

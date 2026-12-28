@@ -19,24 +19,24 @@ func TestExecute(t *testing.T) {
 		{"no args", nil, 2, "", "wpix needs a command"},
 		{"help", []string{"help"}, 0, "framelog", ""},
 		{"--help", []string{"--help"}, 0, "assets", ""},
-		{"help command", []string{"help", "runtime/anim"}, 0, "", ""},
+		{"help command", []string{"help", "anim"}, 0, "", ""},
 		{"help unknown", []string{"help", "nope"}, 2, "", `unknown command "nope"`},
 		{"unknown", []string{"nope"}, 2, "", `unknown command "nope"`},
 		{"version", []string{"version"}, 0, "(devel)", ""},
 		{"--version", []string{"--version"}, 0, "(devel)", ""},
-		{"script help", []string{"runtime/script", "--help"}, 0, "fmt", ""},
+		{"script help", []string{"script", "--help"}, 0, "fmt", ""},
 		{"doc bad format", []string{"doc", "--format", "pdf"}, 2, "", `unknown format "pdf"`},
 		{"doc single-dash long flag", []string{"doc", "-format", "md"}, 2, "", "unknown shorthand flag"},
 		{"gen bad flag", []string{"gen", "--x"}, 2, "", "unknown flag"},
-		{"anim unknown", []string{"runtime/anim", "nope"}, 2, "", `wpix anim: unknown command "nope"`},
-		{"anim without command", []string{"runtime/anim"}, 2, "", "wpix anim needs a command"},
-		{"script without command", []string{"runtime/script"}, 2, "", "wpix script needs a command"},
-		{"anim validate without files", []string{"runtime/anim", "validate"}, 2, "", "requires at least 1 arg"},
-		{"anim create without --file", []string{"runtime/anim", "create"}, 2, "", "required flag(s)"},
-		{"anim create with extra args", []string{"runtime/anim", "create", "--file", "a.json", "b.json"}, 2, "", "unknown command"},
-		{"anim create bad flag", []string{"runtime/anim", "create", "--nope"}, 2, "", "unknown flag"},
-		{"anim validate missing file", []string{"runtime/anim", "validate", "nope.anim.json"}, 1, "nope.anim.json: error", "wpix anim validate"},
-		{"anim help", []string{"runtime/anim", "--help"}, 0, "validate", ""},
+		{"anim unknown", []string{"anim", "nope"}, 2, "", `wpix anim: unknown command "nope"`},
+		{"anim without command", []string{"anim"}, 2, "", "wpix anim needs a command"},
+		{"script without command", []string{"script"}, 2, "", "wpix script needs a command"},
+		{"anim validate without files", []string{"anim", "validate"}, 2, "", "requires at least 1 arg"},
+		{"anim create without --file", []string{"anim", "create"}, 2, "", "required flag(s)"},
+		{"anim create with extra args", []string{"anim", "create", "--file", "a.json", "b.json"}, 2, "", "unknown command"},
+		{"anim create bad flag", []string{"anim", "create", "--nope"}, 2, "", "unknown flag"},
+		{"anim validate missing file", []string{"anim", "validate", "nope.anim.json"}, 1, "nope.anim.json: error", "wpix anim validate"},
+		{"anim help", []string{"anim", "--help"}, 0, "validate", ""},
 		{"assets without args", []string{"assets"}, 2, "", "wpix assets needs a command"},
 		{"assets unknown", []string{"assets", "nope"}, 2, "", `unknown command "nope"`},
 		{"assets two roots", []string{"assets", "check", "a", "b"}, 2, "", "accepts at most 1 arg"},
@@ -79,7 +79,7 @@ func TestExecute(t *testing.T) {
 func TestEveryCommandListed(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	Execute([]string{"help"}, &stdout, &stderr)
-	for _, name := range []string{"gen", "doc", "runtime/script", "runtime/anim", "assets", "tileset", "schema", "framelog", "serve", "new", "version"} {
+	for _, name := range []string{"gen", "doc", "script", "anim", "assets", "tileset", "schema", "framelog", "serve", "new", "version"} {
 		if !strings.Contains(stdout.String(), "\n  "+name+" ") {
 			t.Errorf("help does not list %q:\n%s", name, &stdout)
 		}
@@ -95,7 +95,7 @@ func TestScriptFormatCommandDefaultsToCurrentDirectory(t *testing.T) {
 	t.Chdir(dir)
 
 	var stdout, stderr bytes.Buffer
-	if code := Execute([]string{"runtime/script", "fmt"}, &stdout, &stderr); code != 0 {
+	if code := Execute([]string{"script", "fmt"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, want 0 (stderr %q)", code, stderr.String())
 	}
 	got, err := os.ReadFile(path)
@@ -110,7 +110,7 @@ func TestScriptFormatCommandDefaultsToCurrentDirectory(t *testing.T) {
 func TestScriptFormatCommandReportsPath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.gs")
 	var stdout, stderr bytes.Buffer
-	if code := Execute([]string{"runtime/script", "fmt", path}, &stdout, &stderr); code != 1 {
+	if code := Execute([]string{"script", "fmt", path}, &stdout, &stderr); code != 1 {
 		t.Fatalf("exit code = %d, want 1 (stderr %q)", code, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), path) {

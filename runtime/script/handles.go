@@ -14,7 +14,7 @@ import (
 // AssetKindScript is the asset kind of a [Script] (a *.gs file): the name a
 // component field carries in its +game:asset:kind=... marker, as
 // [Behavior.Script] does.
-const AssetKindScript = "runtime/script"
+const AssetKindScript = "script"
 
 func init() {
 	assetkind.Register(AssetKindScript, assetkind.Of(Load,

@@ -11,11 +11,11 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/particles"
 	"github.com/weakpixel/engine/formats/fxfile"
-	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/formats/shaderparam"
+	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/particles"
 )
 
 func TestPresetsAreValidAndPlay(t *testing.T) {

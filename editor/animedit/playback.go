@@ -3,8 +3,8 @@ package animedit
 import (
 	"time"
 
-	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/formats/animfile"
+	"github.com/weakpixel/engine/runtime/anim"
 )
 
 // TickDuration is how much playback time one tool tick adds. The engine runs

@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/runtime/worldmap"
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // effectWorld is roomWorld with a red clear color on fx, and blue in loft.

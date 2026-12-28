@@ -2,10 +2,10 @@ package game
 
 import (
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/input/inputsys"
-	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/anim"
+	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/runtime/sound"
 	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/runtime/worldmap"

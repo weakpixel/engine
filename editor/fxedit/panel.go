@@ -206,7 +206,7 @@ func (s *State) motionSection() toolshell.Group {
 	llo, lhi := orderedRange(e.LifeMin, e.LifeMax)
 	slo, shi := orderedRange(e.SpeedMin, e.SpeedMax)
 	plo, phi := orderedRange(e.SpinMin, e.SpinMax)
-	return toolshell.Group{ID: "runtime/motion", Label: "Motion", Controls: []toolshell.Control{
+	return toolshell.Group{ID: "motion", Label: "Motion", Controls: []toolshell.Control{
 		toolshell.NumberRange(IDLife, "Life", llo, lhi).Range(0, 10).WithStep(0.1).WithDigits(2).WithHint("Seconds; both 0 = 1 second"),
 		num(IDAngle, "Angle", wrapDegrees(Degrees(e.Angle)), 1).Range(-180, 180).WithStep(5).WithHint("Degrees, clockwise from +X (-90 = up)"),
 		num(IDSpread, "Spread", Degrees(e.Spread), 1).Range(0, 360).WithStep(5),

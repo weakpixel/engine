@@ -10,7 +10,7 @@ import (
 // +game:asset:kind=... marker.
 const (
 	// AssetKindSound is a [Sound], a short effect decoded to memory.
-	AssetKindSound = "runtime/sound"
+	AssetKindSound = "sound"
 	// AssetKindMusic is a [Music], a track streamed while it plays.
 	AssetKindMusic = "music"
 )

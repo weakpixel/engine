@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/asset/library"
 )
 
 // PrefabGame returns the built-in [Game] of the engine-only prefab editor:

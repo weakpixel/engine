@@ -2,7 +2,7 @@
 "tilesets":[],"layers":[{"id":"actors","kind":"objects"}],
 "rooms":[{"id":"clearing","position":{"x":0,"y":0},"size":{"x":160,"y":96},"objects":[
 	{"id":"hero","components":{"Transform":{"Pos":{"X":0,"Y":0},"Scale":{"X":1,"Y":1}},"Health":{"Value":77}}},
-	{"id":"golem","layer":"actors","runtime/prefab":"forest/golem.prefab.json","components":{
+	{"id":"golem","layer":"actors","prefab":"forest/golem.prefab.json","components":{
 		"Transform":{"Pos":{"X":7,"Y":9},"Scale":{"X":1,"Y":1}},
 		"Aggro":{"Target":"hero"}}},
 	{"id":"tank","components":{

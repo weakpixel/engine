@@ -34,25 +34,25 @@ func TestLoad(t *testing.T) {
 		},
 		{
 			name:  "relative paths resolve against the file",
-			file:  `{"runtime/god": {"specs": "runtime/god", "out": "god/project.god.json"}, "godDoc": {"out": "build/doc"}}`,
+			file:  `{"god": {"specs": "god", "out": "god/project.god.json"}, "godDoc": {"out": "build/doc"}}`,
 			start: "a/b",
-			want:  Settings{GODSpecs: "runtime/god", GODOut: "god/project.god.json", GODDocOut: "build/doc"},
+			want:  Settings{GODSpecs: "god", GODOut: "god/project.god.json", GODDocOut: "build/doc"},
 		},
 		{
 			name:  "missing sections leave paths empty",
-			file:  `{"runtime/god": {"specs": "specs"}}`,
+			file:  `{"god": {"specs": "specs"}}`,
 			start: ".",
 			want:  Settings{GODSpecs: "specs"},
 		},
 		{
 			name:    "unknown keys are all reported",
-			file:    `{"gods": {}, "runtime/god": {"spec": "x", "outt": "y"}, "godDoc": {"out": "d"}}`,
+			file:    `{"gods": {}, "god": {"spec": "x", "outt": "y"}, "godDoc": {"out": "d"}}`,
 			start:   ".",
 			wantErr: []string{`unknown key "god.outt"`, `unknown key "god.spec"`, `unknown key "gods"`},
 		},
 		{
 			name:  "assets and editor sections",
-			file:  `{"assets": {"root": "assets", "prefabs": "global/prefabs"}, "editor": {"game": "cmd/game", "tags": ["editor", "dev"], "tools": "editor/tools", "snap": "grid", "grid": 8, "screenshots": "shots", "runtime/prefab": {"background": "#14121a", "grid": 4}}}`,
+			file:  `{"assets": {"root": "assets", "prefabs": "global/prefabs"}, "editor": {"game": "cmd/game", "tags": ["editor", "dev"], "tools": "editor/tools", "snap": "grid", "grid": 8, "screenshots": "shots", "prefab": {"background": "#14121a", "grid": 4}}}`,
 			start: "a",
 			want: Settings{
 				AssetsRoot: "assets", AssetsPrefabs: "global/prefabs",
@@ -80,19 +80,19 @@ func TestLoad(t *testing.T) {
 		},
 		{
 			name:    "nested unknown keys are reported with their path",
-			file:    `{"editor": {"runtime/prefab": {"colour": "#fff", "grid": 16}, "gam": "x"}, "assets": {"roots": "a"}}`,
+			file:    `{"editor": {"prefab": {"colour": "#fff", "grid": 16}, "gam": "x"}, "assets": {"roots": "a"}}`,
 			start:   ".",
 			wantErr: []string{`unknown key "assets.roots"`, `unknown key "editor.gam"`, `unknown key "editor.prefab.colour"`},
 		},
 		{
 			name:    "nested section is not an object",
-			file:    `{"editor": {"runtime/prefab": 3}}`,
+			file:    `{"editor": {"prefab": 3}}`,
 			start:   ".",
 			wantErr: []string{"editor.prefab: want an object"},
 		},
 		{
 			name:    "bad values are all reported",
-			file:    `{"assets": {"prefabs": "../x"}, "editor": {"snap": "diagonal", "grid": 0, "runtime/prefab": {"background": "red", "grid": -2}, "rate": {"idle": -1, "active": 0, "hidden": -2}}}`,
+			file:    `{"assets": {"prefabs": "../x"}, "editor": {"snap": "diagonal", "grid": 0, "prefab": {"background": "red", "grid": -2}, "rate": {"idle": -1, "active": 0, "hidden": -2}}}`,
 			start:   ".",
 			wantErr: []string{`assets.prefabs: "../x" must be a folder inside assets.root`, `editor.snap: "diagonal" is not pixel, grid or free`, "editor.grid: 0 is not greater than 0", `editor.prefab.background: "red" is not a #rrggbb colour`, "editor.prefab.grid: -2 is not greater than 0", "editor.rate.idle: -1 is below 0", "editor.rate.active: 0 is below 1", "editor.rate.hidden: -2 is below 0"},
 		},
@@ -104,13 +104,13 @@ func TestLoad(t *testing.T) {
 		},
 		{
 			name:    "bad JSON",
-			file:    `{"runtime/god": `,
+			file:    `{"god": `,
 			start:   ".",
 			wantErr: []string{".weakpixel.json: unexpected EOF"},
 		},
 		{
 			name:    "section is not an object",
-			file:    `{"runtime/god": "x"}`,
+			file:    `{"god": "x"}`,
 			start:   ".",
 			wantErr: []string{"god: want an object"},
 		},
@@ -171,7 +171,7 @@ func TestLoad(t *testing.T) {
 // settings file of an enclosing module.
 func TestLoadStopsAtModuleRoot(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, FileName), `{"runtime/god": {"specs": "runtime/god"}}`)
+	writeFile(t, filepath.Join(root, FileName), `{"god": {"specs": "god"}}`)
 	writeFile(t, filepath.Join(root, "nested", "go.mod"), "module nested\n")
 	if err := os.MkdirAll(filepath.Join(root, "nested", "pkg"), 0o755); err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestLoadStopsAtModuleRoot(t *testing.T) {
 	if err != nil || s != nil || path != "" {
 		t.Errorf("Load = %v, %q, %v; want nil settings, no path, no error", s, path, err)
 	}
-	writeFile(t, filepath.Join(root, "nested", FileName), `{"runtime/god": {"specs": "own"}}`)
+	writeFile(t, filepath.Join(root, "nested", FileName), `{"god": {"specs": "own"}}`)
 	s, _, err = Load(filepath.Join(root, "nested", "pkg"))
 	if err != nil {
 		t.Fatal(err)
@@ -194,7 +194,7 @@ func TestLoadStopsAtModuleRoot(t *testing.T) {
 // go.mod) ends the walk like a module root does.
 func TestLoadStopsAtScriptGame(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, FileName), `{"runtime/god": {"specs": "runtime/god"}}`)
+	writeFile(t, filepath.Join(root, FileName), `{"god": {"specs": "god"}}`)
 	writeFile(t, filepath.Join(root, "game", ScriptGameFile), "package main\n")
 	if err := os.MkdirAll(filepath.Join(root, "game", "assets"), 0o755); err != nil {
 		t.Fatal(err)
@@ -203,7 +203,7 @@ func TestLoadStopsAtScriptGame(t *testing.T) {
 	if err != nil || s != nil || path != "" {
 		t.Errorf("Load = %v, %q, %v; want nil settings, no path, no error", s, path, err)
 	}
-	want := filepath.Join(root, "game", "build", "runtime/god")
+	want := filepath.Join(root, "game", "build", "god")
 	if got := DefaultSpecs(filepath.Join(root, "game", "assets")); got != want {
 		t.Errorf("DefaultSpecs = %s, want %s", got, want)
 	}
@@ -212,8 +212,8 @@ func TestLoadStopsAtScriptGame(t *testing.T) {
 // TestLoadNearest checks that the walk stops at the nearest file.
 func TestLoadNearest(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, FileName), `{"runtime/god": {"specs": "outer"}}`)
-	writeFile(t, filepath.Join(root, "sub", FileName), `{"runtime/god": {"specs": "inner"}}`)
+	writeFile(t, filepath.Join(root, FileName), `{"god": {"specs": "outer"}}`)
+	writeFile(t, filepath.Join(root, "sub", FileName), `{"god": {"specs": "inner"}}`)
 	if err := os.MkdirAll(filepath.Join(root, "sub", "pkg"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,7 @@ func TestDefaultSpecs(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "pkg", "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(root, "build", "runtime/god")
+	want := filepath.Join(root, "build", "god")
 	for _, dir := range []string{root, filepath.Join(root, "pkg", "sub")} {
 		if got := DefaultSpecs(dir); got != want {
 			t.Errorf("DefaultSpecs(%s) = %s, want %s", dir, got, want)

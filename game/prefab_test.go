@@ -9,9 +9,9 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/runtime/prefab"
-	"github.com/weakpixel/engine/render"
 )
 
 const boxPrefab = `{"objects":[{"components":{` +
@@ -23,10 +23,10 @@ func prefabFiles(t *testing.T) fstest.MapFS {
 	fsys["prefabs/box.prefab.json"] = &fstest.MapFile{Data: []byte(boxPrefab)}
 	fsys["prefabs/bad.prefab.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"class":"Nope"}]}`)}
 	fsys["lvl.json"] = &fstest.MapFile{Data: []byte(`{"objects":[` +
-		`{"id":"a","runtime/prefab":"prefabs/box.prefab.json","components":{"Transform":{"Pos":{"X":5}}}},` +
-		`{"id":"b","runtime/prefab":"prefabs/box.prefab.json","components":{"Sprite":{"Layer":4}}}]}`)}
-	fsys["bad-prefab.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"runtime/prefab":"prefabs/bad.prefab.json"}]}`)}
-	fsys["bad-override.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"runtime/prefab":"prefabs/box.prefab.json","components":{"Sprite":{"Layer":"x"}}}]}`)}
+		`{"id":"a","prefab":"prefabs/box.prefab.json","components":{"Transform":{"Pos":{"X":5}}}},` +
+		`{"id":"b","prefab":"prefabs/box.prefab.json","components":{"Sprite":{"Layer":4}}}]}`)}
+	fsys["bad-prefab.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"prefab":"prefabs/bad.prefab.json"}]}`)}
+	fsys["bad-override.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"prefab":"prefabs/box.prefab.json","components":{"Sprite":{"Layer":"x"}}}]}`)}
 	return fsys
 }
 
@@ -113,7 +113,7 @@ func TestLevelWithPrefabsErrors(t *testing.T) {
 		t.Error("nothing reported to OnAssetError")
 	}
 
-	if _, err := e.LoadDocument("x", []byte(`{"objects":[{"runtime/prefab":"bad key#"}]}`)); err == nil || !strings.Contains(err.Error(), `game: LoadDocument "x": prefab "bad key#"`) {
+	if _, err := e.LoadDocument("x", []byte(`{"objects":[{"prefab":"bad key#"}]}`)); err == nil || !strings.Contains(err.Error(), `game: LoadDocument "x": prefab "bad key#"`) {
 		t.Errorf("bad key: %v", err)
 	}
 }
@@ -125,7 +125,7 @@ func TestLevelWithMultiObjectPrefab(t *testing.T) {
 	fsys := mapFiles(t)
 	fsys["prefabs/knight.prefab.json"] = &fstest.MapFile{Data: []byte(hierDoc(visual("knight", "0", ""), visual("sword", "0", "knight")))}
 	fsys["lvl.json"] = &fstest.MapFile{Data: []byte(`{"objects":[` +
-		`{"id":"k1","runtime/prefab":"prefabs/knight.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":0}}},` +
+		`{"id":"k1","prefab":"prefabs/knight.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":0}}},` +
 		`"children":{"sword":{"Parent":{"Local":{"Pos":{"X":7}}}}}},` +
 		visual("torch", "0", "k1/sword") + `]}`)}
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: fsys, OnAssetError: func(error) {}})

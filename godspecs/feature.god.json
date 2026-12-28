@@ -1874,7 +1874,7 @@
             "type": "string",
             "format": "asset",
             "description": "File is the *.gs file. The zero handle, a missing or a failed\nscript does nothing until a version compiles.",
-            "x-asset": "runtime/script"
+            "x-asset": "script"
           },
           "Params": {
             "type": "object",
@@ -1929,7 +1929,7 @@
             "type": "string",
             "format": "asset",
             "description": "Sound selects the effect. The zero handle plays nothing; a sound that\nis still loading starts when it is ready, a failed one sets Done.",
-            "x-asset": "runtime/sound"
+            "x-asset": "sound"
           },
           "Voice": {
             "type": "integer",

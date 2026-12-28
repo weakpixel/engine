@@ -20,7 +20,7 @@ import (
 //
 //	e.AddRunner(game.StageSimulate, "input", input)
 //	e.AddRunner(game.StageSimulate, "behaviors", script.Behaviors())
-//	e.AddRunner(game.StageSimulate, "runtime/physics", game.Wrap(phys))
+//	e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
 //
 // Every Run, for each behavior entity of the scene, it calls the script's
 //

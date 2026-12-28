@@ -7,8 +7,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 

@@ -49,7 +49,7 @@ const (
 	goblin = `{"objects":[{"components":{
 		"Transform":{"Pos":{"X":0,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1}},
 		"Sprite":{"ID":"art/goblin.png","Layer":3,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#ffffffff","Blend":0,"Hidden":false}}}]}`
-	archer = `{"objects":[{"runtime/prefab":"prefabs/goblin.prefab.json","components":{"Sprite":{"ID":"art/archer.png"}}}]}`
+	archer = `{"objects":[{"prefab":"prefabs/goblin.prefab.json","components":{"Sprite":{"ID":"art/archer.png"}}}]}`
 )
 
 type fixture struct {
@@ -68,8 +68,8 @@ func newFixtureWatch(t *testing.T, watch time.Duration) *fixture {
 			"prefabs/goblin.prefab.json": {Data: []byte(goblin)},
 			"prefabs/archer.prefab.json": {Data: []byte(archer)},
 			"prefabs/bad.prefab.json":    {Data: []byte(`{"objects":[{"components":{"Nope":{}}}]}`)},
-			"prefabs/loop-a.prefab.json": {Data: []byte(`{"objects":[{"runtime/prefab":"prefabs/loop-b.prefab.json"}]}`)},
-			"prefabs/loop-b.prefab.json": {Data: []byte(`{"objects":[{"runtime/prefab":"prefabs/loop-a.prefab.json"}]}`)},
+			"prefabs/loop-a.prefab.json": {Data: []byte(`{"objects":[{"prefab":"prefabs/loop-b.prefab.json"}]}`)},
+			"prefabs/loop-b.prefab.json": {Data: []byte(`{"objects":[{"prefab":"prefabs/loop-a.prefab.json"}]}`)},
 			"deep/er/archer.prefab.json": {Data: []byte(archer)},
 			"prefabs/knight.prefab.json": {Data: []byte(knight)},
 			"prefabs/horse.prefab.json":  {Data: []byte(horse(3))},
@@ -234,7 +234,7 @@ func TestSource(t *testing.T) {
 	sc := f.srv.NewScope("level")
 	god.SetPrefabSource(f.world, prefab.Source(f.srv, func() *asset.Scope { return sc }))
 	god.SetAssetResolver(f.world, blobResolver{f.srv, sc})
-	doc := `{"objects":[{"id":"a","runtime/prefab":"prefabs/archer.prefab.json","components":{"Sprite":{"Layer":5}}}]}`
+	doc := `{"objects":[{"id":"a","prefab":"prefabs/archer.prefab.json","components":{"Sprite":{"Layer":5}}}]}`
 
 	_, err := god.Deserialize(f.world, strings.NewReader(doc))
 	if err == nil || !strings.Contains(err.Error(), `prefab "prefabs/archer.prefab.json": not loaded yet`) {
@@ -253,11 +253,11 @@ func TestSource(t *testing.T) {
 	if err := god.Serialize(f.world, &out, objs...); err != nil {
 		t.Fatal(err)
 	}
-	if out.String() != `{"objects":[{"id":"a","runtime/prefab":"prefabs/archer.prefab.json","components":{"Sprite":{"Layer":5}}}]}` {
+	if out.String() != `{"objects":[{"id":"a","prefab":"prefabs/archer.prefab.json","components":{"Sprite":{"Layer":5}}}]}` {
 		t.Fatalf("Serialize = %s", out.String())
 	}
 
-	_, err = god.Deserialize(f.world, strings.NewReader(`{"objects":[{"runtime/prefab":"bad key#"}]}`))
+	_, err = god.Deserialize(f.world, strings.NewReader(`{"objects":[{"prefab":"bad key#"}]}`))
 	if err == nil || !strings.Contains(err.Error(), `prefab "bad key#"`) {
 		t.Fatalf("bad key: %v", err)
 	}
@@ -276,7 +276,7 @@ func visual(id, art, parent string, layer int) string {
 
 var (
 	knight = `{"objects":[` + visual("knight", "art/goblin.png", "", 3) + `,` + visual("sword", "art/archer.png", "knight", 3) + `,` + visual("glint", "art/goblin.png", "sword", 3) + `]}`
-	rider  = `{"objects":[` + visual("rider", "art/goblin.png", "", 3) + `,{"id":"horse","runtime/prefab":"prefabs/horse.prefab.json","components":{"Parent":{"Entity":"rider","Local":{"Pos":{"X":0,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":0,"YSortSide":0}}}}]}`
+	rider  = `{"objects":[` + visual("rider", "art/goblin.png", "", 3) + `,{"id":"horse","prefab":"prefabs/horse.prefab.json","components":{"Parent":{"Entity":"rider","Local":{"Pos":{"X":0,"Y":4},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":0,"YSortSide":0}}}}]}`
 	loose  = `{"objects":[` + visual("knight", "art/goblin.png", "", 3) + `,` + visual("sword", "art/archer.png", "knight", 3) + `,` + visual("torch", "art/goblin.png", "", 3) + `]}`
 )
 

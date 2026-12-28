@@ -7,7 +7,7 @@ import "github.com/weakpixel/engine/runtime/god"
 // (doc/guide/god/game-object-definition.md#3-serialized-god).
 //
 // Every component key is a property of "components"; unknown keys are errors,
-// as in god.Deserialize. The value shapes sit in if/else on "runtime/prefab", so a
+// as in god.Deserialize. The value shapes sit in if/else on "prefab", so a
 // property's own shape is either the full component or its override. No
 // component is required: an object is the set of components it has.
 func prefabSchema(comps []god.ComponentSchema) map[string]any {
@@ -41,7 +41,7 @@ func objectEntry(comps []god.ComponentSchema) (entry, defs map[string]any) {
 
 	rules := []any{
 		map[string]any{
-			"if":   map[string]any{"required": []string{"runtime/prefab"}},
+			"if":   map[string]any{"required": []string{"prefab"}},
 			"then": map[string]any{"properties": map[string]any{"components": map[string]any{"properties": patch}}},
 			"else": map[string]any{
 				"required":   []string{"components"},
@@ -54,7 +54,7 @@ func objectEntry(comps []god.ComponentSchema) (entry, defs map[string]any) {
 		"additionalProperties": false,
 		"properties": map[string]any{
 			"id":     map[string]any{"type": "string", "description": "Unique in the document; the target of entity references."},
-			"runtime/prefab": map[string]any{"type": "string", "description": "Key of a prefab; the object is an instance and components holds overrides.", "x-asset": "runtime/prefab"},
+			"prefab": map[string]any{"type": "string", "description": "Key of a prefab; the object is an instance and components holds overrides.", "x-asset": "prefab"},
 			"components": map[string]any{
 				"type": "object", "additionalProperties": false, "properties": names,
 				"description": "Component values by component key.",

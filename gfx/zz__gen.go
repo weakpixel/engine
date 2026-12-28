@@ -87,7 +87,7 @@ func init() {
 		Schema:    s6,
 		Decode:    god.DecodeFunc[ScreenSpace](),
 	})
-	s7 := god.MustParseSchema(`{"type":"object","properties":{"Bus":{"type":"integer","format":"int32","minimum":0,"maximum":255},"Done":{"type":"boolean","x-runtime":true},"Loop":{"type":"boolean"},"Sound":{"type":"string","format":"asset","x-asset":"runtime/sound"},"Voice":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295,"x-runtime":true},"Volume":{"type":"number","format":"float","default":1}},"x-order":["Sound","Volume","Bus","Loop","Voice","Done"]}`)
+	s7 := god.MustParseSchema(`{"type":"object","properties":{"Bus":{"type":"integer","format":"int32","minimum":0,"maximum":255},"Done":{"type":"boolean","x-runtime":true},"Loop":{"type":"boolean"},"Sound":{"type":"string","format":"asset","x-asset":"sound"},"Voice":{"type":"integer","format":"int32","minimum":0,"maximum":4294967295,"x-runtime":true},"Volume":{"type":"number","format":"float","default":1}},"x-order":["Sound","Volume","Bus","Loop","Voice","Done"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "SoundEmitter",

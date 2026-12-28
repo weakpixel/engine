@@ -20,7 +20,7 @@ func TestRawKeys(t *testing.T) {
 		{"press", true, true, true, false, 1},
 		{"held", true, true, false, false, 2},
 		{"held again", true, true, false, false, 3},
-		{"support/release", false, false, false, true, 0},
+		{"release", false, false, false, true, 0},
 		{"up again", false, false, false, false, 0},
 	}
 	for _, s := range steps {

@@ -120,7 +120,7 @@ func writeModule(t *testing.T, dir, pkgName, src string) {
 // TestGoldenScript renders testdata/golden/script, whose functions are
 // marked +script:export, and compares the glue with zz__script.go.golden.
 func TestGoldenScript(t *testing.T) {
-	dir := filepath.Join("testdata", "golden", "runtime/script")
+	dir := filepath.Join("testdata", "golden", "script")
 	outputs, err := generate(dir, []string{"."})
 	if err != nil {
 		t.Fatal(err)

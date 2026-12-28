@@ -62,7 +62,7 @@ func benchmarkExtract(b *testing.B, emitters, per int, overridden bool) {
 		x.queue.Reset()
 		x.Run(ctx)
 	}
-	b.ReportMetric(float64(x.queue.Len()), "runtime/particles")
+	b.ReportMetric(float64(x.queue.Len()), "particles")
 }
 
 func BenchmarkParticleSystem(b *testing.B) {

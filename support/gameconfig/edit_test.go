@@ -14,7 +14,7 @@ func TestSet(t *testing.T) {
 		{"new file", "", "title", "A", "{\n  \"title\": \"A\"\n}\n"},
 		{"replace keeps the rest", "{\n\t\"tps\":  30,\n\t\"title\": \"A\"\n}\n", "title", "B & C", "{\n\t\"tps\":  30,\n\t\"title\": \"B & C\"\n}\n"},
 		{"replace in an object", `{"screen": {"zoom": 1}}`, "screen.zoom", 2.5, `{"screen": {"zoom": 2.5}}`},
-		{"add to an object", `{"start": {"world": "a.world.json"}}`, "start.room", "r1", `{"start": {"world": "a.world.json", "runtime/room": "r1"}}`},
+		{"add to an object", `{"start": {"world": "a.world.json"}}`, "start.room", "r1", `{"start": {"world": "a.world.json", "room": "r1"}}`},
 		{"transitions", `{"tps": 30}`, "transitions", []Transition{{Name: "a", Shader: "a.kage"}}, `{"tps": 30, "transitions": [{"name": "a", "shader": "a.kage"}]}`},
 		{"layers", `{"tps": 30}`, "screenLayers", []ScreenLayer{{ID: "a"}}, `{"tps": 30, "screenLayers": [{"id": "a"}]}`},
 		{"add an object", `{"tps": 30}`, "input.mappings", []string{"a"}, `{"tps": 30, "input": {"mappings": ["a"]}}`},
@@ -59,7 +59,7 @@ func TestSetErrors(t *testing.T) {
 func TestUnset(t *testing.T) {
 	tests := []struct{ name, text, key, want string }{
 		{"top key", `{"tps": 30, "title": "A"}`, "title", `{"tps": 30}`},
-		{"one of an object", `{"start": {"world": "a.world.json", "runtime/room": "r"}}`, "start.room", `{"start": {"world": "a.world.json"}}`},
+		{"one of an object", `{"start": {"world": "a.world.json", "room": "r"}}`, "start.room", `{"start": {"world": "a.world.json"}}`},
 		{"last of an object", `{"tps": 30, "screen": {"zoom": 2}}`, "screen.zoom", `{"tps": 30}`},
 		{"not set", `{"tps": 30}`, "screen.zoom", `{"tps": 30}`},
 		{"empty file", "", "title", ""},

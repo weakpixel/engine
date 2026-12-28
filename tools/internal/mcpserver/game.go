@@ -193,7 +193,7 @@ func (m *gameManager) start(ctx context.Context, opts startOptions) (*gameSessio
 // stageOf is the editor stage of a document: prefabs have their own.
 func stageOf(path string) string {
 	if fileformat.KindOf(openDoc(path)) == fileformat.KindPrefab {
-		return "runtime/prefab"
+		return "prefab"
 	}
 	return "world"
 }

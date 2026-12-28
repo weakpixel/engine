@@ -97,7 +97,7 @@ func newAliases(target string) *aliases {
 	return &aliases{
 		target: target,
 		byPath: map[string]string{},
-		used:   map[string]bool{"ecs": true, "iter": true, "runtime/god": true},
+		used:   map[string]bool{"ecs": true, "iter": true, "god": true},
 	}
 }
 

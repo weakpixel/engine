@@ -17,7 +17,7 @@ func TestSetProp(t *testing.T) {
 	}{
 		{"world", PropTarget{}, func(f *worldfile.File) worldfile.Props { return f.Props }},
 		{"layer", PropTarget{Layer: "ground"}, func(f *worldfile.File) worldfile.Props { return f.Layers[1].Props }},
-		{"runtime/room", PropTarget{Room: "b"}, func(f *worldfile.File) worldfile.Props {
+		{"room", PropTarget{Room: "b"}, func(f *worldfile.File) worldfile.Props {
 			r, err := f.Room("b")
 			if err != nil {
 				t.Fatal(err)

@@ -247,9 +247,9 @@ const arenaKey = "arena/arena.world.json"
 // room hall that sets a static camera and a room yard that sets none.
 func arenaFiles() fstest.MapFS {
 	return fstest.MapFS{arenaKey: {Data: []byte(`{"format":"weakpixel.world","version":0,"defaultRoom":"hall",
-	"tileSize":{"x":8,"y":8},"runtime/camera":{"mode":"smooth","zoom":{"mode":"fit"}},
+	"tileSize":{"x":8,"y":8},"camera":{"mode":"smooth","zoom":{"mode":"fit"}},
 	"layers":[{"id":"back","kind":"objects"}],"tilesets":[],"rooms":[
-	{"id":"hall","runtime/camera":{"mode":"static","zoom":{"mode":"fixed","value":2}},"position":{"x":0,"y":0},"size":{"x":128,"y":64},
+	{"id":"hall","camera":{"mode":"static","zoom":{"mode":"fixed","value":2}},"position":{"x":0,"y":0},"size":{"x":128,"y":64},
 	 "objects":[` + spawnDoc(0, 0, "start") + `,` + worldExitDoc(100, 0, "yard", "", "from-hall") + `]},
 	{"id":"yard","position":{"x":1000,"y":0},"size":{"x":32,"y":32},"objects":[` + spawnDoc(5, 5, "from-hall") + `]}]}`)}}
 }

@@ -208,7 +208,7 @@ func TestMultiObjectPrefabCycle(t *testing.T) {
 	// horse nesting rider, which nests horse.
 	err := m.Add("horse", []byte(`{"objects":[
 		{"id":"horse","components":{"t.Pos":{"X":0,"Y":0},"t.Sprite":{"ID":"h.png"}}},
-		{"id":"r","runtime/prefab":"rider"}]}`))
+		{"id":"r","prefab":"rider"}]}`))
 	if err == nil || !strings.Contains(err.Error(), "prefab cycle: horse -> rider -> horse") {
 		t.Fatalf("cycle: %v", err)
 	}
@@ -216,10 +216,10 @@ func TestMultiObjectPrefabCycle(t *testing.T) {
 
 const multiLevel = `{"objects":[
 	{"id":"hero","components":{"t.Pos":{"X":1,"Y":1}}},
-	{"id":"k1","runtime/prefab":"knight","components":{"t.Pos":{"X":5,"Y":5}},"children":{"sword":{"t.Follow":{"Target":"hero"}},"shadow":null}},
+	{"id":"k1","prefab":"knight","components":{"t.Pos":{"X":5,"Y":5}},"children":{"sword":{"t.Follow":{"Target":"hero"}},"shadow":null}},
 	{"id":"torch","components":{"t.Pos":{"X":0,"Y":0},"t.Sprite":{"ID":"t.png"},"t.Follow":{"Target":"k1/sword","Speed":1}}},
-	{"id":"k2","runtime/prefab":"knight"},
-	{"id":"r1","runtime/prefab":"rider","children":{"horse/saddle":{"t.Pos":{"X":1}},"hat":null}}
+	{"id":"k2","prefab":"knight"},
+	{"id":"r1","prefab":"rider","children":{"horse/saddle":{"t.Pos":{"X":1}},"hat":null}}
 ]}`
 
 func TestDeserializeMultiObjectInstances(t *testing.T) {
@@ -285,14 +285,14 @@ func TestDeserializeMultiObjectInstances(t *testing.T) {
 
 func TestDeserializeMultiObjectErrors(t *testing.T) {
 	for _, tc := range []struct{ name, doc, want string }{
-		{"no id", `{"objects":[{"runtime/prefab":"knight"}]}`, `objects[0]: instance of multi-object prefab "knight" needs an "id"`},
-		{"removed part still referenced", `{"objects":[{"id":"a","runtime/prefab":"knight","children":{"sword":null}}]}`, `objects[0]: children: removing "sword" leaves "glint" with a reference to it`},
-		{"unknown part", `{"objects":[{"id":"a","runtime/prefab":"knight","children":{"axe":{}}}]}`, `objects[0]: children: prefab "knight" has no object "axe"`},
-		{"bad part override", `{"objects":[{"id":"a","runtime/prefab":"knight","children":{"sword":{"t.Sprite":{"ID":3}}}}]}`, `objects[0] part "sword": component t.Sprite: $.ID: expected string`},
+		{"no id", `{"objects":[{"prefab":"knight"}]}`, `objects[0]: instance of multi-object prefab "knight" needs an "id"`},
+		{"removed part still referenced", `{"objects":[{"id":"a","prefab":"knight","children":{"sword":null}}]}`, `objects[0]: children: removing "sword" leaves "glint" with a reference to it`},
+		{"unknown part", `{"objects":[{"id":"a","prefab":"knight","children":{"axe":{}}}]}`, `objects[0]: children: prefab "knight" has no object "axe"`},
+		{"bad part override", `{"objects":[{"id":"a","prefab":"knight","children":{"sword":{"t.Sprite":{"ID":3}}}}]}`, `objects[0] part "sword": component t.Sprite: $.ID: expected string`},
 		{"slash in an authored id", `{"objects":[{"id":"a/b","components":{"t.Pos":{"X":0,"Y":0}}}]}`, `objects[0]: id "a/b" contains "/"`},
-		{"children without prefab", `{"objects":[{"id":"a","children":{},"components":{"t.Pos":{"X":0,"Y":0}}}]}`, `objects[0]: "children" needs a "runtime/prefab"`},
-		{"duplicate with a part", `{"objects":[{"id":"a","runtime/prefab":"knight"},{"id":"b","runtime/prefab":"knight"},{"id":"a","runtime/prefab":"horse"}]}`, `objects[2]: duplicate id "a"`},
-		{"unknown level id", `{"objects":[{"id":"a","runtime/prefab":"knight","children":{"sword":{"t.Follow":{"Target":"zz"}}}}]}`, `objects[0] part "sword": component t.Follow: $.Target: unknown object id "zz"`},
+		{"children without prefab", `{"objects":[{"id":"a","children":{},"components":{"t.Pos":{"X":0,"Y":0}}}]}`, `objects[0]: "children" needs a "prefab"`},
+		{"duplicate with a part", `{"objects":[{"id":"a","prefab":"knight"},{"id":"b","prefab":"knight"},{"id":"a","prefab":"horse"}]}`, `objects[2]: duplicate id "a"`},
+		{"unknown level id", `{"objects":[{"id":"a","prefab":"knight","children":{"sword":{"t.Follow":{"Target":"zz"}}}}]}`, `objects[0] part "sword": component t.Follow: $.Target: unknown object id "zz"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, _ := multiWorld(t)
@@ -332,7 +332,7 @@ func TestMultiObjectRoundTrip(t *testing.T) {
 
 func TestSerializeMultiObjectErrors(t *testing.T) {
 	w, _ := multiWorld(t)
-	objs, err := Deserialize(w, strings.NewReader(`{"objects":[{"id":"k1","runtime/prefab":"knight"}]}`))
+	objs, err := Deserialize(w, strings.NewReader(`{"objects":[{"id":"k1","prefab":"knight"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +362,7 @@ func TestSerializeMultiObjectErrors(t *testing.T) {
 	if err := Serialize(w, &out, root); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"objects":[{"id":"k1","runtime/prefab":"knight","children":{"glint":null,"shadow":null,"sword":null}}]}`
+	want := `{"objects":[{"id":"k1","prefab":"knight","children":{"glint":null,"shadow":null,"sword":null}}]}`
 	if eq, _ := jsonEqual(out.Bytes(), []byte(want)); !eq {
 		t.Fatalf("got %s, want %s", out.Bytes(), want)
 	}

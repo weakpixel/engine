@@ -6,11 +6,11 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/runtime/worldmap"
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 const menuPrefab = `{"layer": "menus", "objects": [
@@ -24,10 +24,10 @@ func screenLayerEngine(t *testing.T, change func(*Config)) *Engine {
 		NoAudio: true, InlineAssets: true, OnAssetError: func(error) {},
 		FS: fstest.MapFS{
 			"menu.prefab.json":    {Data: []byte(menuPrefab)},
-			"variant.prefab.json": {Data: []byte(`{"objects": [{"runtime/prefab": "menu.prefab.json"}]}`)},
-			"moved.prefab.json":   {Data: []byte(`{"layer": "map", "objects": [{"runtime/prefab": "menu.prefab.json"}]}`)},
+			"variant.prefab.json": {Data: []byte(`{"objects": [{"prefab": "menu.prefab.json"}]}`)},
+			"moved.prefab.json":   {Data: []byte(`{"layer": "map", "objects": [{"prefab": "menu.prefab.json"}]}`)},
 			"nested.prefab.json": {Data: []byte(`{"objects": [{"id": "root", "components": {"Transform": {}, "Sprite": {"Layer": 3}}},
-				{"id": "m", "runtime/prefab": "menu.prefab.json", "components": {"Parent": {"Entity": "root", "Local": {"LayerMode": 1}}}}]}`)},
+				{"id": "m", "prefab": "menu.prefab.json", "components": {"Parent": {"Entity": "root", "Local": {"LayerMode": 1}}}}]}`)},
 			"unknown.prefab.json": {Data: []byte(`{"layer": "nope", "objects": [{"components": {"Sprite": {}}}]}`)},
 			"high.prefab.json":    {Data: []byte(`{"layer": "menus", "objects": [{"components": {"Sprite": {"Layer": 100}}}]}`)},
 		},

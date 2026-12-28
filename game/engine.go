@@ -15,20 +15,20 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/runtime/anim"
-	"github.com/weakpixel/engine/runtime/asset/library"
-	"github.com/weakpixel/engine/runtime/camera"
-	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/god"
-	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/input/ebiteninput"
 	"github.com/weakpixel/engine/input/inputsys"
+	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/render/extract"
+	"github.com/weakpixel/engine/runtime/anim"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/camera"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/runtime/motion"
 	"github.com/weakpixel/engine/runtime/particles"
 	"github.com/weakpixel/engine/runtime/prefab"
-	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/resolver"
 	"github.com/weakpixel/engine/runtime/sound"
 	"github.com/weakpixel/engine/runtime/tilemap"
@@ -579,7 +579,7 @@ func (e *Engine) AddSystem(st Stage, name string, sys System) {
 // implements [Initializer] is initialized before its first Run. Add a
 // system.Runner (an engine package's system) with [Wrap]:
 //
-//	e.AddRunner(game.StageSimulate, "runtime/physics", game.Wrap(phys))
+//	e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
 //	e.AddRunner(game.StageSimulate, "hero", &HeroSystem{})
 //
 // Panics like [Engine.AddSystem].

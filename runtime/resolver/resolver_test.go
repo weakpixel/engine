@@ -265,7 +265,7 @@ func TestTextFontKey(t *testing.T) {
 	}
 }
 
-// TestSoundSourceKeys checks that SoundEmitter.Sound round-trips as a "runtime/sound"
+// TestSoundSourceKeys checks that SoundEmitter.Sound round-trips as a "sound"
 // asset key and that its runtime fields stay out of the data.
 func TestSoundSourceKeys(t *testing.T) {
 	s := newScene(t)

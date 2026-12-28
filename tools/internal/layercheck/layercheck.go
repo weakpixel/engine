@@ -12,10 +12,10 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/support/project"
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // Findings returns an error for every prefab under the library root whose

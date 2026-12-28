@@ -16,9 +16,9 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/formats/fileformat"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/runtime/tilemap"
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // Version is the protocol version, sent in "ready". A host refuses a game
@@ -63,7 +63,7 @@ const (
 	// overview, and a room with "#<room>"), sends "rooms", "layers",
 	// "roomMove", "roomOpen", "roomCreate", "roomResize", "roomTool",
 	// "tiles" and "tileLayerResize", takes "settings.roomTool", and puts
-	// "runtime/room" on "edit", "create" and "field" in a world.
+	// "room" on "edit", "create" and "field" in a world.
 	CapWorldRooms = "world.rooms"
 	// CapWorldLayerHidden: the host may send "worldLayerHidden", and
 	// "layers" carries "visible" and "hidden".
@@ -183,7 +183,7 @@ type inbound struct {
 	Preset string `json:"preset"`
 	// assetField: the object, the field (component key
 	// first, then property names) and Path, the dropped file.
-	Prefab string   `json:"runtime/prefab"`
+	Prefab string   `json:"prefab"`
 	ID     string   `json:"id"`
 	Field  []string `json:"field"`
 	// camera: the editor camera's world position (X, Y, shared with drop's
@@ -406,7 +406,7 @@ type fieldMsg struct {
 // cameraMsg reports the editor camera once it stopped moving; the host
 // sends the same message back after a rebuild to restore it.
 type cameraMsg struct {
-	Type string  `json:"type"` // "runtime/camera"
+	Type string  `json:"type"` // "camera"
 	X    float32 `json:"x"`
 	Y    float32 `json:"y"`
 	Zoom float32 `json:"zoom"`
@@ -440,7 +440,7 @@ type collisionLayersMsg struct {
 type roomsMsg struct {
 	Type string `json:"type"` // "rooms"
 	// Room is the open room, "" for the overview.
-	Room  string     `json:"runtime/room"`
+	Room  string     `json:"room"`
 	Rooms []roomInfo `json:"rooms"`
 }
 
@@ -481,7 +481,7 @@ type layerInfo struct {
 // roomMoveMsg is editor.RoomMove: the host writes rooms[Room].position.
 type roomMoveMsg struct {
 	Type string  `json:"type"` // "roomMove"
-	Room string  `json:"runtime/room"`
+	Room string  `json:"room"`
 	X    float32 `json:"x"`
 	Y    float32 `json:"y"`
 }
@@ -492,14 +492,14 @@ type roomMoveMsg struct {
 // for Room "" (always sent); it is not an edit.
 type roomOpenMsg struct {
 	Type string `json:"type"` // "roomOpen"
-	Room string `json:"runtime/room"`
+	Room string `json:"room"`
 }
 
 // roomSelectionMsg is editor.RoomSelection: the overview's selected room,
 // "" for none.
 type roomSelectionMsg struct {
 	Type string `json:"type"` // "roomSelection"
-	Room string `json:"runtime/room"`
+	Room string `json:"room"`
 }
 
 // roomToolMsg is editor.RoomToolChange: the session put the room tool
@@ -534,7 +534,7 @@ type tileSelectionMsg struct {
 // position and size, and no map layers or objects, to "rooms".
 type roomCreateMsg struct {
 	Type     string `json:"type"` // "roomCreate"
-	Room     string `json:"runtime/room"`
+	Room     string `json:"room"`
 	Position vec    `json:"position"`
 	Size     vec    `json:"size"`
 }
@@ -544,7 +544,7 @@ type roomCreateMsg struct {
 // as an "edit" of the object of that id in this room, as one change.
 type roomResizeMsg struct {
 	Type     string       `json:"type"` // "roomResize"
-	Room     string       `json:"runtime/room"`
+	Room     string       `json:"room"`
 	Position vec          `json:"position"`
 	Size     vec          `json:"size"`
 	Layers   []layerShift `json:"layers"`
@@ -571,7 +571,7 @@ type resizeEdit struct {
 // document's cell form (null, an id, or {"id", "flip"}).
 type tilesMsg struct {
 	Type  string   `json:"type"` // "tiles"
-	Room  string   `json:"runtime/room"`
+	Room  string   `json:"room"`
 	Layer string   `json:"layer"`
 	Cells [][2]any `json:"cells"`
 }
@@ -580,7 +580,7 @@ type tilesMsg struct {
 // layer's cellOrigin, width, height and tiles.
 type tileLayerResizeMsg struct {
 	Type       string           `json:"type"` // "tileLayerResize"
-	Room       string           `json:"runtime/room"`
+	Room       string           `json:"room"`
 	Layer      string           `json:"layer"`
 	CellOrigin vecInt           `json:"cellOrigin"`
 	Width      int              `json:"width"`

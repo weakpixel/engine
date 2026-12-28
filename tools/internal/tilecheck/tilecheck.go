@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/runtime/asset/library"
 )
 
 // Findings returns a warning for every room and world grid of a world in the

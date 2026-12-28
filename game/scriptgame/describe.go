@@ -7,7 +7,6 @@ import (
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"
@@ -15,6 +14,7 @@ import (
 	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/physics"
 	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/xmath"
 )
 
@@ -322,7 +322,7 @@ func (d *describer) physicsCall(c *goscript.Call) error {
 	d.physics = true
 	conf := *cfg
 	d.g.steps = append(d.g.steps, func(e *game.Engine) {
-		e.AddRunner(game.StageSimulate, "runtime/physics", game.Wrap(physics.NewSystem(e.World(), conf)))
+		e.AddRunner(game.StageSimulate, "physics", game.Wrap(physics.NewSystem(e.World(), conf)))
 	})
 	return nil
 }
@@ -339,7 +339,7 @@ func (d *describer) collisionCall(c *goscript.Call) error {
 	d.collision = true
 	conf := *cfg
 	d.g.steps = append(d.g.steps, func(e *game.Engine) {
-		e.AddRunner(game.StageSimulate, "runtime/collision", game.Wrap(collision.NewSystem(e.World(), conf)))
+		e.AddRunner(game.StageSimulate, "collision", game.Wrap(collision.NewSystem(e.World(), conf)))
 	})
 	return nil
 }

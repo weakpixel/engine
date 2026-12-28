@@ -46,7 +46,7 @@ const goblinPrefab = `{"objects":[{"id":"self","components":{
 	"t.Health": {"Cur": 5, "Max": 5}
 }}]}`
 
-const archerPrefab = `{"objects":[{"runtime/prefab":"goblin","components":{
+const archerPrefab = `{"objects":[{"prefab":"goblin","components":{
 	"t.Sprite": {"ID": "archer.png"},
 	"t.Health": {"Max": 8}
 }}]}`
@@ -100,9 +100,9 @@ func TestParsePrefab(t *testing.T) {
 		{"two objects without ids", `{"objects":[{"components":{"t.Pos":{"X":0,"Y":0}}},{"components":{"t.Pos":{"X":0,"Y":0}}}]}`, `a prefab with several objects needs an "id" on each`},
 		{"bad json", `{"objects":`, `prefab "x": deserialize:`},
 		{"invalid component", `{"objects":[{"components":{"t.Pos":{"X":"a","Y":0}}}]}`, "component t.Pos: $.X: expected number, got string"},
-		{"unknown base", `{"objects":[{"runtime/prefab":"nope"}]}`, `prefab "nope": unknown prefab`},
-		{"class", `{"objects":[{"runtime/prefab":"goblin","class":"Other"}]}`, errClass},
-		{"bad override", `{"objects":[{"runtime/prefab":"goblin","components":{"t.Health":{"Max":"x"}}}]}`, "component t.Health: $.Max: expected integer, got string"},
+		{"unknown base", `{"objects":[{"prefab":"nope"}]}`, `prefab "nope": unknown prefab`},
+		{"class", `{"objects":[{"prefab":"goblin","class":"Other"}]}`, errClass},
+		{"bad override", `{"objects":[{"prefab":"goblin","components":{"t.Health":{"Max":"x"}}}]}`, "component t.Health: $.Max: expected integer, got string"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := ParsePrefab("x", []byte(tc.doc), m)
@@ -148,7 +148,7 @@ func TestParsePrefabCycle(t *testing.T) {
 	_, m, _ := prefabWorld(t)
 	// Re-parsing goblin as a variant of archer (a variant of goblin) closes
 	// a cycle.
-	_, err := ParsePrefab("goblin", []byte(`{"objects":[{"runtime/prefab":"archer"}]}`), m)
+	_, err := ParsePrefab("goblin", []byte(`{"objects":[{"prefab":"archer"}]}`), m)
 	if err == nil || !strings.Contains(err.Error(), "prefab cycle: goblin -> archer -> goblin") {
 		t.Fatalf("cycle: %v", err)
 	}
@@ -157,7 +157,7 @@ func TestParsePrefabCycle(t *testing.T) {
 	key := "goblin"
 	for i := range maxPrefabDepth {
 		next := "v" + string(rune('a'+i))
-		err := m.Add(next, []byte(`{"objects":[{"runtime/prefab":"`+key+`"}]}`))
+		err := m.Add(next, []byte(`{"objects":[{"prefab":"`+key+`"}]}`))
 		if i < maxPrefabDepth-2 && err != nil {
 			t.Fatalf("depth %d: %v", i, err)
 		}
@@ -175,9 +175,9 @@ func TestParsePrefabCycle(t *testing.T) {
 func TestDeserializePrefabInstances(t *testing.T) {
 	w, _, res := prefabWorld(t)
 	doc := `{"objects":[
-		{"id":"g1","runtime/prefab":"goblin","components":{"t.Pos":{"X":10,"Y":20}}},
-		{"id":"g2","runtime/prefab":"goblin","components":{"t.Pos":{"X":30,"Y":20},"t.Health":null,"t.Follow":{"Target":"g1","Speed":2}}},
-		{"id":"a1","runtime/prefab":"archer"},
+		{"id":"g1","prefab":"goblin","components":{"t.Pos":{"X":10,"Y":20}}},
+		{"id":"g2","prefab":"goblin","components":{"t.Pos":{"X":30,"Y":20},"t.Health":null,"t.Follow":{"Target":"g1","Speed":2}}},
+		{"id":"a1","prefab":"archer"},
 		{"id":"plain","components":{"t.Pos":{"X":1,"Y":1}}}
 	]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
@@ -215,10 +215,10 @@ func TestDeserializePrefabInstances(t *testing.T) {
 	}
 
 	for _, tc := range []struct{ name, doc, want string }{
-		{"unknown prefab", `{"objects":[{"runtime/prefab":"nope"}]}`, `objects[0]: prefab "nope": unknown prefab`},
-		{"class", `{"objects":[{"runtime/prefab":"goblin","group":"pf","class":"Unit"}]}`, `objects[0]: ` + errClass},
-		{"bad override", `{"objects":[{"runtime/prefab":"goblin","components":{"t.Pos":{"X":true}}}]}`, "objects[0]: component t.Pos: $.X: expected number, got boolean"},
-		{"unknown component", `{"objects":[{"runtime/prefab":"goblin","components":{"Nope":{}}}]}`, "objects[0]: component Nope is not registered"},
+		{"unknown prefab", `{"objects":[{"prefab":"nope"}]}`, `objects[0]: prefab "nope": unknown prefab`},
+		{"class", `{"objects":[{"prefab":"goblin","group":"pf","class":"Unit"}]}`, `objects[0]: ` + errClass},
+		{"bad override", `{"objects":[{"prefab":"goblin","components":{"t.Pos":{"X":true}}}]}`, "objects[0]: component t.Pos: $.X: expected number, got boolean"},
+		{"unknown component", `{"objects":[{"prefab":"goblin","components":{"Nope":{}}}]}`, "objects[0]: component Nope is not registered"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			n := countEntities(w)
@@ -233,7 +233,7 @@ func TestDeserializePrefabInstances(t *testing.T) {
 	}
 
 	bare := ecs.NewWorld()
-	if _, err := Deserialize(bare, strings.NewReader(`{"objects":[{"runtime/prefab":"goblin"}]}`)); err == nil || !strings.Contains(err.Error(), "no PrefabSource set") {
+	if _, err := Deserialize(bare, strings.NewReader(`{"objects":[{"prefab":"goblin"}]}`)); err == nil || !strings.Contains(err.Error(), "no PrefabSource set") {
 		t.Fatalf("without source: %v", err)
 	}
 }
@@ -241,10 +241,10 @@ func TestDeserializePrefabInstances(t *testing.T) {
 func TestSerializePrefabInstances(t *testing.T) {
 	w, _, _ := prefabWorld(t)
 	doc := `{"objects":[` +
-		`{"id":"g1","runtime/prefab":"goblin","components":{"t.Pos":{"X":10,"Y":20}}},` +
-		`{"id":"g2","runtime/prefab":"goblin","components":{"t.Follow":{"Speed":2,"Target":"g1"},"t.Health":null,"t.Pos":{"X":30}}},` +
-		`{"runtime/prefab":"archer"},` +
-		`{"runtime/prefab":"archer","components":{"t.Sprite":{"ID":"","Layer":3}}},` +
+		`{"id":"g1","prefab":"goblin","components":{"t.Pos":{"X":10,"Y":20}}},` +
+		`{"id":"g2","prefab":"goblin","components":{"t.Follow":{"Speed":2,"Target":"g1"},"t.Health":null,"t.Pos":{"X":30}}},` +
+		`{"prefab":"archer"},` +
+		`{"prefab":"archer","components":{"t.Sprite":{"ID":"","Layer":3}}},` +
 		`{"components":{"t.Pos":{"X":1,"Y":1}}}]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
@@ -274,7 +274,7 @@ func TestSerializePrefabInstances(t *testing.T) {
 	if err := Serialize(w, &out, objs[2]); err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"objects":[{"runtime/prefab":"archer","components":{"t.Health":{"Cur":1}}}]}`; out.String() != want {
+	if want := `{"objects":[{"prefab":"archer","components":{"t.Health":{"Cur":1}}}]}`; out.String() != want {
 		t.Fatalf("changed field:\n got %s\nwant %s", out.String(), want)
 	}
 
@@ -334,14 +334,14 @@ func TestBoundPrefabSpawn(t *testing.T) {
 	if err := Serialize(w, &out, Object{Prefab: "archer", Entity: e}); err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"objects":[{"runtime/prefab":"archer","components":{"t.Pos":{"X":3,"Y":4}}}]}`; out.String() != want {
+	if want := `{"objects":[{"prefab":"archer","components":{"t.Pos":{"X":3,"Y":4}}}]}`; out.String() != want {
 		t.Errorf("serialized spawn = %s", out.String())
 	}
 }
 
 func TestBoundPrefabSelfReference(t *testing.T) {
 	w, m, _ := prefabWorld(t)
-	if err := m.Add("chaser", []byte(`{"objects":[{"id":"me","runtime/prefab":"goblin","components":{"t.Follow":{"Target":"me","Speed":1}}}]}`)); err != nil {
+	if err := m.Add("chaser", []byte(`{"objects":[{"id":"me","prefab":"goblin","components":{"t.Follow":{"Target":"me","Speed":1}}}]}`)); err != nil {
 		t.Fatal(err)
 	}
 	b, err := m["chaser"].Bind(w, nil)
@@ -414,7 +414,7 @@ func BenchmarkPrefabSpawn(b *testing.B) {
 }
 
 func TestPrefabKeys(t *testing.T) {
-	keys, err := PrefabKeys([]byte(`{"objects":[{"runtime/prefab":"b"},{"group":"g"},{"runtime/prefab":"a"},{"runtime/prefab":"b"}]}`))
+	keys, err := PrefabKeys([]byte(`{"objects":[{"prefab":"b"},{"group":"g"},{"prefab":"a"},{"prefab":"b"}]}`))
 	if err != nil || !slices.Equal(keys, []string{"b", "a"}) {
 		t.Fatalf("PrefabKeys = %v, %v", keys, err)
 	}
@@ -426,7 +426,7 @@ func TestPrefabKeys(t *testing.T) {
 func TestPrefabName(t *testing.T) {
 	_, m, _ := prefabWorld(t)
 	named := `{"name":"Goblin","objects":[{"components":{"t.Pos":{"X":0,"Y":0}}}]}`
-	namedVariant := `{"objects":[{"runtime/prefab":"named"}]}`
+	namedVariant := `{"objects":[{"prefab":"named"}]}`
 	if err := m.Add("named", []byte(named)); err != nil {
 		t.Fatal(err)
 	}
@@ -472,7 +472,7 @@ func TestDeserializeIgnoresName(t *testing.T) {
 func TestDocumentName(t *testing.T) {
 	for _, tc := range []struct{ name, doc, want string }{
 		{"level", `{"name":"Forest","objects":[]}`, "Forest"},
-		{"runtime/prefab", `{"name":"Goblin","objects":[{"components":{}}]}`, "Goblin"},
+		{"prefab", `{"name":"Goblin","objects":[{"components":{}}]}`, "Goblin"},
 		{"missing", `{"objects":[]}`, ""},
 		{"empty", `{"name":"","objects":[]}`, ""},
 		{"not a string", `{"name":5,"objects":[]}`, ""},
@@ -503,10 +503,10 @@ func TestPrefabFreeComponents(t *testing.T) {
 	// Instances inherit the extra component, change it, remove it, or add
 	// another one; Serialize writes back exactly that.
 	doc := `{"objects":[` +
-		`{"runtime/prefab":"chest"},` +
-		`{"runtime/prefab":"chest","components":{"x.Loot":{"Gold":9}}},` +
-		`{"runtime/prefab":"chest","components":{"x.Loot":null}},` +
-		`{"runtime/prefab":"chest","components":{"x.Buff":{"N":1}}},` +
+		`{"prefab":"chest"},` +
+		`{"prefab":"chest","components":{"x.Loot":{"Gold":9}}},` +
+		`{"prefab":"chest","components":{"x.Loot":null}},` +
+		`{"prefab":"chest","components":{"x.Buff":{"N":1}}},` +
 		`{"components":{"t.Pos":{"X":0,"Y":0},"x.Buff":{"N":3}}}]}`
 	objs, err := Deserialize(w, strings.NewReader(doc))
 	if err != nil {
@@ -556,7 +556,7 @@ func TestPrefabFreeComponents(t *testing.T) {
 func TestPrefabDependsOn(t *testing.T) {
 	_, m, _ := prefabWorld(t)
 	// captain is a variant of archer, itself a variant of goblin.
-	if err := m.Add("captain", []byte(`{"objects":[{"runtime/prefab":"archer"}]}`)); err != nil {
+	if err := m.Add("captain", []byte(`{"objects":[{"prefab":"archer"}]}`)); err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {

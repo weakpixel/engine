@@ -51,7 +51,7 @@ func TestWorldEditsDoNotFlicker(t *testing.T) {
 		{"layer property", replace(base, ground, ground+`,"props":{"a":1}`), true},
 		{"layer name", replace(base, ground, ground+`,"name":"Ground"`), true},
 		{"room property", replace(base, start, start+`"props":{"a":1},`), true},
-		{"room camera", replace(base, start, start+`"runtime/camera":{"zoom":{"mode":"fixed","value":2}},`), true},
+		{"room camera", replace(base, start, start+`"camera":{"zoom":{"mode":"fixed","value":2}},`), true},
 		{"layer tint", replace(base, ground, ground+`,"tint":"#ff0000"`), false},
 	}
 	for _, tc := range tests {

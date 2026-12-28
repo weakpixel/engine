@@ -20,7 +20,7 @@ func TestProject(t *testing.T) {
 	if want, _ := filepath.EvalSymlinks(filepath.Join(abs, "assets")); p.AssetRoot != want {
 		t.Errorf("AssetRoot = %s, want %s", p.AssetRoot, want)
 	}
-	if len(p.GODInputs) != 2 || p.GODInputs[0] != filepath.Join(abs, "runtime/god") || filepath.Base(p.GODInputs[1]) != "godspecs" {
+	if len(p.GODInputs) != 2 || p.GODInputs[0] != filepath.Join(abs, "god") || filepath.Base(p.GODInputs[1]) != "godspecs" {
 		t.Errorf("GODInputs = %v, want the specs folder and the engine's godspecs", p.GODInputs)
 	}
 	if p.Game != abs || !slices.Equal(p.Tags, []string{"editor"}) {
@@ -47,7 +47,7 @@ func TestProjectReloadsGOD(t *testing.T) {
 	if p.GOD().presetKey["demo.Crate"] == nil {
 		t.Fatal("no demo.Crate")
 	}
-	file := filepath.Join(dir, "runtime/god", "demo.god.json")
+	file := filepath.Join(dir, "god", "demo.god.json")
 	data, _ := os.ReadFile(file)
 	if err := os.WriteFile(file, []byte(strings.ReplaceAll(string(data), `"Crate"`, `"Box"`)), 0o644); err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestProjectPathGuard(t *testing.T) {
 		{"../x", "outside the asset root"},
 		{"levels/../../x", "outside the asset root"},
 		{"/etc/passwd", "outside the asset root"},
-		{filepath.Join(dir, "runtime/god", "demo.god.json"), "outside the asset root"},
+		{filepath.Join(dir, "god", "demo.god.json"), "outside the asset root"},
 		{"escape/x.world.json", "symbolic link"},
 		{"escape", "symbolic link"},
 		{"", "empty path"},

@@ -24,7 +24,7 @@ func scriptProject(t *testing.T, files map[string]string) string {
 			t.Fatal(err)
 		}
 	}
-	write(".weakpixel.json", `{"assets": {"root": "assets"}, "runtime/god": {"specs": "specs"}}`)
+	write(".weakpixel.json", `{"assets": {"root": "assets"}, "god": {"specs": "specs"}}`)
 	for rel, content := range files {
 		write("assets/"+rel, content)
 	}

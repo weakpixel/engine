@@ -6,8 +6,8 @@ import (
 	"io/fs"
 	"slices"
 
-	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/runtime/asset/library"
 )
 
 // bootstrapInputActions reads action declarations before the bindings

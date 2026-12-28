@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/weakpixel/engine/tools/internal/mcp"
-	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/support/worldedit"
+	"github.com/weakpixel/engine/tools/internal/mcp"
 )
 
 // worldLayerArgs are the arguments of the world layer tools; each tool uses some.
@@ -95,7 +95,7 @@ func (t *tools) deleteWorldLayer(_ context.Context, a worldLayerArgs) (any, erro
 		return nil, err
 	}
 	type roomRemoved struct {
-		Room    string   `json:"runtime/room"`
+		Room    string   `json:"room"`
 		Objects []string `json:"objects"`
 		Content bool     `json:"content"`
 		Effect  bool     `json:"effect"`

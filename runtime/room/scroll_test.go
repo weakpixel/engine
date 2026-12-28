@@ -264,7 +264,7 @@ func TestScrollPlacedHero(t *testing.T) {
 	files := returnFiles(t)
 	doc := func(id string, x int, objs ...string) string { return worldRoom(id, x, 0, 128, 64, objs...) }
 	files[returnKey] = openWorld("a",
-		doc("a", 0, spawnDoc(64, 32, "door"), `{"id":"hero","layer":"actors","runtime/prefab":"h/hero.prefab.json"}`,
+		doc("a", 0, spawnDoc(64, 32, "door"), `{"id":"hero","layer":"actors","prefab":"h/hero.prefab.json"}`,
 			`{"id":"lamp","layer":"actors","components":{"Transform":{},"Sprite":{"ID":"h/hero.png"},"Parent":{"Entity":"hero","Local":{"Pos":{"X":2}}}}}`),
 		doc("b", 128), doc("c", 256), doc("d", 384))
 	s := newScrollEnv(t, files, nil)

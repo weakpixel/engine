@@ -70,7 +70,7 @@ type Scripts struct {
 // runs the Script components of a script game's objects, or
 // ObjectScriptsNone for none. The names are those of game.Stage.String;
 // scriptgame checks that they stay so. This package does not import game.
-var ObjectScriptStages = []string{"input", "simulate", "runtime/camera", "post", ObjectScriptsNone}
+var ObjectScriptStages = []string{"input", "simulate", "camera", "post", ObjectScriptsNone}
 
 // ObjectScriptsNone is the value of "scripts.objects" that runs no object
 // scripts.

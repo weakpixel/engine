@@ -108,7 +108,7 @@ func TestFrameChanged(t *testing.T) {
 		name   string
 		change func()
 	}{
-		{"runtime/camera", func() { e.Camera().Pos.X += 1 }},
+		{"camera", func() { e.Camera().Pos.X += 1 }},
 		{"background", func() { e.SetBackground(color.White) }},
 		{"window size", func() { e.Layout(100, 50) }},
 		{"queue item", func() { e.queue.Push(render.Item{Kind: render.KindRect}) }},

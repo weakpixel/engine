@@ -77,7 +77,7 @@ func TestAssets(t *testing.T) {
 			t.Errorf("empty prefab = %s", readAsset(t, dir, "global/prefabs/empty.prefab.json"))
 		}
 		// The new prefab can be instantiated.
-		mustCall(t, s, "place_object", `{`+doc2(roomA)+`,"runtime/prefab":"global/prefabs/p.prefab.json","x":1,"y":1}`)
+		mustCall(t, s, "place_object", `{`+doc2(roomA)+`,"prefab":"global/prefabs/p.prefab.json","x":1,"y":1}`)
 	})
 
 	t.Run("write_asset_document validates by kind", func(t *testing.T) {

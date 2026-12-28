@@ -37,7 +37,7 @@ func newRunCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.Addr, "addr", ":8080", "address of the web server, with --web")
 
 	cmd.Flags().StringVar(&opts.World, "world", "", "asset key of a world to open instead of the game's own (script projects)")
-	cmd.Flags().StringVar(&opts.Room, "runtime/room", "", "room of --world to open (default: the world's default room)")
+	cmd.Flags().StringVar(&opts.Room, "room", "", "room of --world to open (default: the world's default room)")
 	cmd.Flags().StringVar(&opts.Spawn, "spawn", "", "spawn point of the room to start on, with --world")
 
 	return cmd

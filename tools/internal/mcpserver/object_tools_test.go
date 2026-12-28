@@ -90,7 +90,7 @@ func TestObjects(t *testing.T) {
 		if comps := objectOf(t, nil, dir, roomA, "object-1")["components"].(map[string]any); len(comps) != 1 || comps["Transform"] == nil {
 			t.Errorf("object without a preset = %v", comps)
 		}
-		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"preset":"demo.Crate","runtime/prefab":"global/prefabs/crate.prefab.json","x":0,"y":0}`), "not both")
+		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"preset":"demo.Crate","prefab":"global/prefabs/crate.prefab.json","x":0,"y":0}`), "not both")
 		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"preset":"demo.Crate"}`), `missing required "x"`)
 
 		// An explicit layer goes into the drawn components.
@@ -104,22 +104,22 @@ func TestObjects(t *testing.T) {
 	t.Run("a prefab instance overrides only the position", func(t *testing.T) {
 		dir := copyFixture(t)
 		s := newServer(t, dir)
-		out := mustCall(t, s, "place_object", `{`+doc+`,"runtime/prefab":"global/prefabs/crate.prefab.json","x":12,"y":0}`)
+		out := mustCall(t, s, "place_object", `{`+doc+`,"prefab":"global/prefabs/crate.prefab.json","x":12,"y":0}`)
 		if out["id"] != "crate-1" {
 			t.Errorf("id = %v", out["id"])
 		}
 		obj := objectOf(t, nil, dir, roomA, "crate-1")
-		want := `{"components":{"Transform":{"Pos":{"X":12}}},"id":"crate-1","runtime/prefab":"global/prefabs/crate.prefab.json"}`
+		want := `{"components":{"Transform":{"Pos":{"X":12}}},"id":"crate-1","prefab":"global/prefabs/crate.prefab.json"}`
 		if got, _ := json.Marshal(obj); string(got) != want {
 			t.Errorf("instance = %s\nwant %s", got, want)
 		}
 		// A position equal to the prefab's writes no override.
-		mustCall(t, s, "place_object", `{`+doc+`,"runtime/prefab":"global/prefabs/crate.prefab.json","x":0,"y":0,"id":"home"}`)
-		if got, _ := json.Marshal(objectOf(t, nil, dir, roomA, "home")); string(got) != `{"components":{},"id":"home","runtime/prefab":"global/prefabs/crate.prefab.json"}` {
+		mustCall(t, s, "place_object", `{`+doc+`,"prefab":"global/prefabs/crate.prefab.json","x":0,"y":0,"id":"home"}`)
+		if got, _ := json.Marshal(objectOf(t, nil, dir, roomA, "home")); string(got) != `{"components":{},"id":"home","prefab":"global/prefabs/crate.prefab.json"}` {
 			t.Errorf("instance = %s", got)
 		}
-		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"runtime/prefab":"global/prefabs/none.prefab.json","x":0,"y":0}`), "does not exist")
-		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"runtime/prefab":"global/dot.png","x":0,"y":0}`), "not a *.prefab.json")
+		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"prefab":"global/prefabs/none.prefab.json","x":0,"y":0}`), "does not exist")
+		mustContain(t, mustFail(t, s, "place_object", `{`+doc+`,"prefab":"global/dot.png","x":0,"y":0}`), "not a *.prefab.json")
 		// A prefab holds one object.
 		mustContain(t, mustFail(t, s, "place_object", `{"path":"global/prefabs/crate.prefab.json","preset":"demo.Crate","x":0,"y":0}`), "exactly one object")
 	})

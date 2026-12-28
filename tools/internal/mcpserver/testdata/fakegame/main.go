@@ -67,7 +67,7 @@ func main() {
 		case "screenshot":
 			png, _ := base64.StdEncoding.DecodeString(onePixelPNG)
 			send(map[string]any{"type": "screenshot", "id": m["id"], "png": png, "width": 1, "height": 1, "tick": 7})
-		case "step", "select", "runtime/camera", "frame", "settings", "assetsChanged":
+		case "step", "select", "camera", "frame", "settings", "assetsChanged":
 			if m["type"] == "assetsChanged" {
 				fmt.Println("assetsChanged", m["paths"])
 			}

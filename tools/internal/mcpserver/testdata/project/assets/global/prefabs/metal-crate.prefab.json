@@ -2,7 +2,7 @@
   "name": "metal crate",
   "objects": [
     {
-      "runtime/prefab": "global/prefabs/crate.prefab.json",
+      "prefab": "global/prefabs/crate.prefab.json",
       "components": {
         "demo.Health": {"Kind": 1}
       }

@@ -4,9 +4,9 @@ import (
 	"go/token"
 	"go/types"
 
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/internal/gamemark"
 	"github.com/weakpixel/engine/internal/marker"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // pendingShowIf is a showIf condition waiting for the sibling properties of

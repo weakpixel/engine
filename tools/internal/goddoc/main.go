@@ -45,7 +45,7 @@ import (
 // default from the project settings (.weakpixel.json) or from the other
 // fields.
 type Options struct {
-	Format string   // "html", "md" or "runtime/god"; empty means from the extension of Output, else html
+	Format string   // "html", "md" or "god"; empty means from the extension of Output, else html
 	Output string   // output file, "-" for stdout
 	Split  bool     // Markdown only: Output is a directory
 	Title  string   // document title; empty means "Game Objects"
@@ -92,7 +92,7 @@ func resolve(opts Options) (*Options, error) {
 		case opts.Split || ext == ".md" || ext == ".markdown":
 			opts.Format = "md"
 		case strings.HasSuffix(opts.Output, ".god.json"):
-			opts.Format = "runtime/god"
+			opts.Format = "god"
 		default:
 			opts.Format = "html"
 		}
@@ -115,7 +115,7 @@ func resolve(opts Options) (*Options, error) {
 }
 
 // Formats are the values of Options.Format.
-var Formats = []string{"html", "md", "runtime/god"}
+var Formats = []string{"html", "md", "god"}
 
 // docFileNames are the names of the outputs in godDoc.out, by format.
 var docFileNames = map[string]string{"html": "index.html", "md": "god.md"}
@@ -124,9 +124,9 @@ var docFileNames = map[string]string{"html": "index.html", "md": "god.md"}
 // god-doc.<format> (god-doc/ with --split).
 func defaultOutput(opts *Options, settings *project.Settings) (string, error) {
 	switch {
-	case opts.Format == "runtime/god" && settings.GODOut == "":
+	case opts.Format == "god" && settings.GODOut == "":
 		return "", errors.New("--format god needs -o or god.out in .weakpixel.json")
-	case opts.Format == "runtime/god":
+	case opts.Format == "god":
 		return settings.GODOut, nil
 	case opts.Split && settings.GODDocOut != "":
 		return settings.GODDocOut, nil
@@ -159,7 +159,7 @@ func generate(opts *Options, stdout io.Writer) error {
 		}
 	case opts.Format == "md":
 		out[""] = []byte(renderMarkdown(doc))
-	case opts.Format == "runtime/god":
+	case opts.Format == "god":
 		data, err := json.MarshalIndent(doc.merged(), "", "  ")
 		if err != nil {
 			return err

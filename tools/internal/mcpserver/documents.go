@@ -14,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/formats/fileformat"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 )
@@ -81,13 +81,13 @@ func parseDocument(data []byte) (*document, error) {
 	return out, nil
 }
 
-// documentKind returns "world" or "runtime/prefab" for a document key.
+// documentKind returns "world" or "prefab" for a document key.
 func documentKind(key string) (string, error) {
 	switch library.KindOf(key) {
 	case library.KindWorld:
 		return "world", nil
 	case library.KindPrefab:
-		return "runtime/prefab", nil
+		return "prefab", nil
 	}
 	if fileformat.HasSuffix(key, fileformat.LevelSuffix) {
 		return "", fmt.Errorf("%s is %w", key, fileformat.ErrLevelDocument)
@@ -240,7 +240,7 @@ func (t *tools) checkDocument(key string, data []byte) (*document, []string) {
 	}
 	var problems []string
 	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
-	if kind, _ := documentKind(key); kind == "runtime/prefab" && len(doc.Objects) != 1 {
+	if kind, _ := documentKind(key); kind == "prefab" && len(doc.Objects) != 1 {
 		add("a prefab holds exactly one object, this one has %d", len(doc.Objects))
 	}
 	g := t.p.GOD()
@@ -267,7 +267,7 @@ func (t *tools) checkDocument(key string, data []byte) (*document, []string) {
 			continue
 		}
 		var chain []string
-		if kind, _ := documentKind(key); kind == "runtime/prefab" {
+		if kind, _ := documentKind(key); kind == "prefab" {
 			chain = []string{key}
 		}
 		exp, err := t.expandObject(obj, chain)
@@ -328,7 +328,7 @@ func (t *tools) documentTools() []*mcp.Tool {
 				"itself (component.Field.Sub). Changes nothing.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":   pathArg,
-				"runtime/room":   mcp.String("for a world: the id of the room whose object this is"),
+				"room":   mcp.String("for a world: the id of the room whose object this is"),
 				"id":     mcp.String("the object's id"),
 				"index":  mcp.Integer("the object's position in objects, for objects without an id", 0, 1<<30),
 				"merged": mcp.Boolean("merge a prefab instance over its prefab (default false: the components as written)"),
@@ -402,7 +402,7 @@ func (t *tools) readDocument(_ context.Context, a readDocumentArgs) (any, error)
 
 type getObjectArgs struct {
 	Path   string `json:"path"`
-	Room   string `json:"runtime/room"`
+	Room   string `json:"room"`
 	ID     string `json:"id"`
 	Index  *int   `json:"index"`
 	Merged bool   `json:"merged"`
@@ -418,7 +418,7 @@ func (t *tools) getObject(_ context.Context, a getObjectArgs) (any, error) {
 		return nil, fmt.Errorf("%s: %v", key, err)
 	}
 	obj := doc.Objects[i]
-	out := map[string]any{"path": key, "index": i, "id": obj.ID, "runtime/prefab": obj.Prefab}
+	out := map[string]any{"path": key, "index": i, "id": obj.ID, "prefab": obj.Prefab}
 	comps := obj.Components
 	if comps == nil {
 		comps = map[string]json.RawMessage{}

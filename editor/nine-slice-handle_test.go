@@ -210,7 +210,7 @@ func TestNineSliceResizeOverride(t *testing.T) {
 	files := testFiles(t)
 	files["frame.prefab.json"] = &fstest.MapFile{Data: []byte(doc(panel("m", 0, 0, 40, 20, 0, 0)))}
 	f := newFixtureFS(t, Config{}, files)
-	f.open(doc(`{"id":"p1","runtime/prefab":"frame.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":100}}}}`))
+	f.open(doc(`{"id":"p1","prefab":"frame.prefab.json","components":{"Transform":{"Pos":{"X":100,"Y":100}}}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}

@@ -44,7 +44,7 @@ func TestKindsCoverFilekind(t *testing.T) {
 
 func TestKindOf(t *testing.T) {
 	for name, tool := range map[string]string{
-		"a.png": "view", "a.anim.json": "runtime/anim", "a.fx.json": "fx",
+		"a.png": "view", "a.anim.json": "anim", "a.fx.json": "fx",
 		"a.aseprite.json": "view", "a.voice.json": "view", "a.TMJ": "view",
 	} {
 		if k, err := KindOf(name); err != nil || k.Tool != tool {

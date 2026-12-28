@@ -3,8 +3,8 @@ package game
 import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/render/extract"
+	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/runtime/particles"
 	"github.com/weakpixel/engine/runtime/tilemap"
 )
@@ -57,7 +57,7 @@ const (
 	numStages
 )
 
-var stageNames = [numStages]string{"input", "simulate", "runtime/camera", "post"}
+var stageNames = [numStages]string{"input", "simulate", "camera", "post"}
 
 // String returns the stage name used in the schedule.
 func (s Stage) String() string {
@@ -142,7 +142,7 @@ func (e *Engine) buildSchedule() {
 			// so a KinematicTarget already holds its body's position. The
 			// follow camera runs before the game's camera systems, so they
 			// can add to its result (shake) or override it.
-			engine = []*engineRunner{{run: e.motionSys, name: "runtime/motion"}, {run: e.tweensSys, name: "tweens"}, {run: e.cameraSys, name: "follow camera"}}
+			engine = []*engineRunner{{run: e.motionSys, name: "motion"}, {run: e.tweensSys, name: "tweens"}, {run: e.cameraSys, name: "follow camera"}}
 		}
 		e.stageRunners[st] = &stageRunner{e: e, st: st, engine: engine}
 		s.AddRunner(e.stageRunners[st])

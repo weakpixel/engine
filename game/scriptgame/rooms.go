@@ -8,10 +8,10 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/runtime/room"
 	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // funcRef is what engine.Func(lib, name) returns: a function of a script

@@ -90,8 +90,8 @@ type logColumns struct {
 // stageColumns are the per-stage columns of the frame log, in schedule
 // order, as game.Engine writes them (doc/guide/engine/dev-tools.md).
 var stageColumns = []string{
-	"assets", "snapshot", "input", "simulate", "runtime/camera", "post",
-	"runtime/hierarchy", "runtime/anim", "render_prepare", "audio", "other",
+	"assets", "snapshot", "input", "simulate", "camera", "post",
+	"hierarchy", "anim", "render_prepare", "audio", "other",
 }
 
 // readLog parses the CSV. cols reports which optional columns the log has,

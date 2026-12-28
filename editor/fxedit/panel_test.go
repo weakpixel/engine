@@ -10,9 +10,9 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/engine/editor/toolshell"
-	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/formats/shaderparam"
+	"github.com/weakpixel/engine/gfx"
 )
 
 // rig is a State with its hooks recorded.

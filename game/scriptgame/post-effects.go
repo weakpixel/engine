@@ -2,8 +2,8 @@ package scriptgame
 
 import (
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // addPost adds the post effects of game.json. They are the first of the

@@ -81,7 +81,7 @@ func TestRefAndAssetSchema(t *testing.T) {
 		want string
 	}{
 		{"params", ParamSchema(ps), `{"type":"object","nullable":true,"properties":{` +
-			`"Next":{"type":"string","format":"asset","x-asset":"runtime/script","x-editor":{"order":1}},` +
+			`"Next":{"type":"string","format":"asset","x-asset":"script","x-editor":{"order":1}},` +
 			`"Speed":{"type":"number","default":2,"x-editor":{"order":2}}}}`},
 		{"refs", RefSchema(ps), `{"type":"object","nullable":true,"properties":{` +
 			`"Target":{"type":"string","format":"entity","nullable":true,"x-editor":{"name":"Follow","order":0}}}}`},

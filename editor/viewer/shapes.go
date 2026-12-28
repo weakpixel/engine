@@ -8,8 +8,8 @@ import (
 
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/viewkit"
-	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/formats/tiled"
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/xmath"
 )

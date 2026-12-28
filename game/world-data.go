@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/formats/fileformat"
-	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // This file lets a tool hand the engine the text of a world document

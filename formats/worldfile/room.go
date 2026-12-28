@@ -273,7 +273,7 @@ func (o *Object) UnmarshalJSON(data []byte) error {
 	fields := [...]struct {
 		key string
 		dst *string
-	}{{"id", &o.ID}, {"layer", &o.Layer}, {"runtime/prefab", &o.Prefab}}
+	}{{"id", &o.ID}, {"layer", &o.Layer}, {"prefab", &o.Prefab}}
 	for _, f := range fields {
 		raw, ok := m[f.key]
 		if !ok {

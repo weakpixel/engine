@@ -84,7 +84,7 @@ func newScene(t testing.TB) *scene {
 			s.move(ctx)
 		}
 	})
-	s.sched.AddStage("runtime/hierarchy", hierarchy.NewSystem(s.w).Run)
+	s.sched.AddStage("hierarchy", hierarchy.NewSystem(s.w).Run)
 	s.sched.AddStage("render-prepare", extract.ResetQueue)
 	s.sched.AddRunner(s.sprs, extract.NewNineSliceExtract(s.w), extract.NewParallaxPanelExtract(s.w), extract.NewLabelExtract(s.w), extract.NewDebugExtract(s.w))
 	s.sched.AddRunner(extract.NewSortQueue(s.w))

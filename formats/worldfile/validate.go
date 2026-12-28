@@ -69,7 +69,7 @@ func (f *File) check() error {
 	if f.TileSize.X <= 0 || f.TileSize.Y <= 0 {
 		e.add("tileSize", "must be positive, got %dx%d", f.TileSize.X, f.TileSize.Y)
 	}
-	f.Camera.check(&e, "runtime/camera")
+	f.Camera.check(&e, "camera")
 	checkBorders(&e, "borders", f.Borders)
 	f.Props.check(&e, "props")
 	if len(f.Layers) > MaxLayers {

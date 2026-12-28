@@ -1,5 +1,5 @@
 {
-  "runtime/god": {
-    "specs": "runtime/god"
+  "god": {
+    "specs": "god"
   }
 }

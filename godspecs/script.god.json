@@ -14,7 +14,7 @@
             "type": "string",
             "format": "asset",
             "description": "File is the *.gs file. The zero handle, a missing or a failed\nscript does nothing until a version compiles.",
-            "x-asset": "runtime/script"
+            "x-asset": "script"
           },
           "Params": {
             "type": "object",

@@ -113,7 +113,7 @@ func TestRoomSetObjectsAndScope(t *testing.T) {
 func TestDocumentName(t *testing.T) {
 	e := New(Config{NoAudio: true, InlineAssets: true, FS: prefabFiles(t), OnAssetError: func(error) {}})
 	defer e.Close()
-	const inst = `{"id":"a","runtime/prefab":"prefabs/box.prefab.json"}`
+	const inst = `{"id":"a","prefab":"prefabs/box.prefab.json"}`
 	for _, tc := range []struct{ name, doc, want string }{
 		{"named", `{"name":"Forest","objects":[]}`, "Forest"},
 		{"unnamed", `{"objects":[]}`, ""},

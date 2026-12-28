@@ -12,9 +12,9 @@ func SetWorldCamera(doc []byte, c *worldfile.Camera) ([]byte, error) {
 		return nil, err
 	}
 	if c.IsZero() {
-		return done(remove(doc, "runtime/camera"))
+		return done(remove(doc, "camera"))
 	}
-	return done(set(doc, c, "runtime/camera"))
+	return done(set(doc, c, "camera"))
 }
 
 // SetRoomCamera sets the camera block of room, which overrides the world's
@@ -31,7 +31,7 @@ func SetRoomCamera(doc []byte, room string, c *worldfile.Camera) ([]byte, error)
 		return nil, err
 	}
 	if c.IsZero() {
-		return done(remove(doc, "rooms", i, "runtime/camera"))
+		return done(remove(doc, "rooms", i, "camera"))
 	}
-	return done(set(doc, c, "rooms", i, "runtime/camera"))
+	return done(set(doc, c, "rooms", i, "camera"))
 }

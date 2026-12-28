@@ -85,7 +85,7 @@ func TestPreviewTransitionEnds(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
-		{"runtime/camera", func(f *fixture) { f.s.SetCamera(gfx.Vec2{X: 1, Y: 2}, 3) }},
+		{"camera", func(f *fixture) { f.s.SetCamera(gfx.Vec2{X: 1, Y: 2}, 3) }},
 		{"frame", func(f *fixture) { f.s.Frame() }},
 		{"play", func(f *fixture) { f.s.Play() }},
 		{"another", func(f *fixture) {
@@ -105,7 +105,7 @@ func TestPreviewTransitionEnds(t *testing.T) {
 			if p.ended != 1 {
 				t.Errorf("ended %d times, want once", p.ended)
 			}
-			if c.name == "runtime/camera" && f.e.Camera().Pos != (gfx.Vec2{X: 1, Y: 2}) {
+			if c.name == "camera" && f.e.Camera().Pos != (gfx.Vec2{X: 1, Y: 2}) {
 				t.Errorf("camera %v, want the host's", f.e.Camera().Pos)
 			}
 			if len(f.s.Selected()) != 0 {

@@ -10,12 +10,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/anim"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // formatAsset is the TypeSchema format of asset key fields.
@@ -131,7 +131,7 @@ func (b *Bridge) drop(m inbound) {
 		return
 	}
 	kind := kindOf(m.Path)
-	if kind == "runtime/prefab" {
+	if kind == "prefab" {
 		b.createInstance(m.Path, b.SnapNew(b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))))
 		return
 	}

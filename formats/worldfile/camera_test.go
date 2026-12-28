@@ -11,8 +11,8 @@ func ptr[T any](v T) *T { return &v }
 func TestCameraBlocksDecode(t *testing.T) {
 	doc := strings.Replace(world, `"tileSize": { "x": 16, "y": 16 },`,
 		`"tileSize": { "x": 16, "y": 16 },
-  "runtime/camera": { "mode": "smooth", "zoom": { "mode": "fit", "integer": true }, "blend": 0.5 },`, 1)
-	doc = strings.Replace(doc, `"id": "loft",`, `"id": "loft", "runtime/camera": { "mode": "static", "axes": "x" },`, 1)
+  "camera": { "mode": "smooth", "zoom": { "mode": "fit", "integer": true }, "blend": 0.5 },`, 1)
+	doc = strings.Replace(doc, `"id": "loft",`, `"id": "loft", "camera": { "mode": "static", "axes": "x" },`, 1)
 	f, r, err := DecodeRoom([]byte(doc), "loft")
 	if err != nil {
 		t.Fatal(err)
@@ -73,19 +73,19 @@ func TestCameraValidate(t *testing.T) {
 		old, new string
 		want     []string
 	}{
-		{"world mode", `"tileSize": { "x": 16, "y": 16 },`, `"tileSize": { "x": 16, "y": 16 }, "runtime/camera": { "mode": "orbit" },`,
+		{"world mode", `"tileSize": { "x": 16, "y": 16 },`, `"tileSize": { "x": 16, "y": 16 }, "camera": { "mode": "orbit" },`,
 			[]string{`camera.mode: unknown follow mode "orbit"`}},
-		{"room axes", `"id": "loft",`, `"id": "loft", "runtime/camera": { "axes": "z" },`,
+		{"room axes", `"id": "loft",`, `"id": "loft", "camera": { "axes": "z" },`,
 			[]string{`rooms[loft].camera.axes: unknown axes "z"`}},
-		{"zoom mode", `"id": "loft",`, `"id": "loft", "runtime/camera": { "zoom": { "mode": "stretch" } },`,
+		{"zoom mode", `"id": "loft",`, `"id": "loft", "camera": { "zoom": { "mode": "stretch" } },`,
 			[]string{`rooms[loft].camera.zoom.mode: unknown zoom mode "stretch"`}},
-		{"zoom without mode", `"id": "loft",`, `"id": "loft", "runtime/camera": { "zoom": { "integer": true } },`,
+		{"zoom without mode", `"id": "loft",`, `"id": "loft", "camera": { "zoom": { "integer": true } },`,
 			[]string{`rooms[loft].camera.zoom.mode: missing`}},
-		{"fixed without value", `"id": "loft",`, `"id": "loft", "runtime/camera": { "zoom": { "mode": "fixed" } },`,
+		{"fixed without value", `"id": "loft",`, `"id": "loft", "camera": { "zoom": { "mode": "fixed" } },`,
 			[]string{`rooms[loft].camera.zoom.value: the fixed zoom needs a positive value`}},
-		{"negative blend", `"id": "loft",`, `"id": "loft", "runtime/camera": { "blend": -1 },`,
+		{"negative blend", `"id": "loft",`, `"id": "loft", "camera": { "blend": -1 },`,
 			[]string{`rooms[loft].camera.blend: must not be negative`}},
-		{"all at once", `"id": "loft",`, `"id": "loft", "runtime/camera": { "mode": "x", "axes": "y2", "blend": -2 },`,
+		{"all at once", `"id": "loft",`, `"id": "loft", "camera": { "mode": "x", "axes": "y2", "blend": -2 },`,
 			[]string{"camera.mode", "camera.axes", "camera.blend"}},
 	}
 	for _, tt := range tests {
@@ -108,7 +108,7 @@ func TestCameraValidate(t *testing.T) {
 }
 
 func TestCameraValid(t *testing.T) {
-	doc := strings.Replace(world, `"id": "loft",`, `"id": "loft", "runtime/camera": { "mode": "static", "axes": "both", "zoom": { "mode": "fixed", "value": 2 }, "blend": 0 },`, 1)
+	doc := strings.Replace(world, `"id": "loft",`, `"id": "loft", "camera": { "mode": "static", "axes": "both", "zoom": { "mode": "fixed", "value": 2 }, "blend": 0 },`, 1)
 	if err := Validate([]byte(doc)); err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestCameraMergeStages(t *testing.T) {
 }
 
 func TestCameraStagesDecode(t *testing.T) {
-	doc := strings.Replace(world, `"id": "loft",`, `"id": "loft", "runtime/camera": {
+	doc := strings.Replace(world, `"id": "loft",`, `"id": "loft", "camera": {
 		"mode": "spring", "smooth": { "time": 0.2 },
 		"deadZone": { "on": true, "size": { "x": 64, "y": 48 } },
 		"spring": { "frequency": 3, "damping": 0.7 },
@@ -198,7 +198,7 @@ func TestCameraValidateStages(t *testing.T) {
 		"lookAhead.minSpeed": `"lookAhead": { "minSpeed": -1 }`,
 	} {
 		t.Run(field, func(t *testing.T) {
-			doc := strings.Replace(world, `"id": "loft",`, `"id": "loft", "runtime/camera": { `+block+` },`, 1)
+			doc := strings.Replace(world, `"id": "loft",`, `"id": "loft", "camera": { `+block+` },`, 1)
 			err := Validate([]byte(doc))
 			if err == nil || !strings.Contains(err.Error(), "rooms[loft].camera."+field+": must not be negative") {
 				t.Errorf("error %v, want rooms[loft].camera.%s: must not be negative", err, field)

@@ -4,8 +4,8 @@ import (
 	"go/token"
 	"go/types"
 
-	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/internal/marker/enum"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // isEnum reports whether named is declared with +game:enum.

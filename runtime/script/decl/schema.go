@@ -90,8 +90,8 @@ func (b *builder) structSchema(st *ast.StructType) *god.TypeSchema {
 // their kinds.
 var assetKinds = map[string]string{
 	"Sprite": "sprite", "Font": "font", "Clip": "clip", "Shader": "shader",
-	"Sound": "runtime/sound", "Music": "music", "Prefab": "runtime/prefab", "Effect": "effect",
-	"Voice": "voice", "Dialogue": "dialogue", "Script": "runtime/script",
+	"Sound": "sound", "Music": "music", "Prefab": "prefab", "Effect": "effect",
+	"Voice": "voice", "Dialogue": "dialogue", "Script": "script",
 }
 
 // integerBits are the fixed-size integer types narrower than 64 bits.
