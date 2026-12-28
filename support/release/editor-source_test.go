@@ -13,7 +13,7 @@ func TestEditorFromSource(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds two wasm modules")
 	}
-	level, tools, err := EditorFromSource("..")
+	level, tools, err := EditorFromSource("../..")
 	if err != nil {
 		t.Fatal(err)
 	}
