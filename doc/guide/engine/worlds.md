@@ -516,6 +516,14 @@ world.Spawn(
 Every function takes the whole world text and returns the whole new text through minimal `jsonedit` splices (indentation, key order and the other rooms keep every byte), or an error and no text.
 It refuses an input that is not a valid world, and the result always validates, so a host makes one undo step of each call. Errors start with `worldedit: `.
 
+When that text is applied, `support/worldchange` classifies the old and new
+world semantically. Formatting and metadata are reused. Effects update in
+place; painted tiles and room objects follow the normal in-place reload and
+object-application paths. Layer topology, visibility/Y-sort band changes and
+room layer geometry replace affected maps, while an overview room move moves
+the existing map. The classifier is shared by the editor, engine hot reload
+and MCP edit results; it is not part of the editor host protocol.
+
 | Function | Does |
 | --- | --- |
 | `DuplicateLayer(doc, id, newID, content)` | Insert a copy of a layer directly in front of it, with its settings, custom properties and snap grid but no name. With `content`, the rooms' cells or picture and own effects are copied too. Objects never are: the copy of an objects layer is empty |

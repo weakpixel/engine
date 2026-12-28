@@ -8,6 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/weakpixel/engine/support/assetchange"
+	"github.com/weakpixel/engine/support/worldchange"
 )
 
 // editFunc turns the text of a document into its new text, usually with
@@ -86,6 +89,19 @@ func (t *tools) commit(key string, data, next []byte, before []string) (map[stri
 		out["changed"], out["sha"], out["diff"] = false, sha(data), ""
 		return out, nil
 	}
+	if isWorldKey(key) {
+		change, err := worldchange.CompareText(data, next)
+		if err != nil {
+			return nil, fmt.Errorf("%s: classify world change: %w", key, err)
+		}
+		out["change"] = summarizeWorldChange(change)
+	} else if isClassifiedAssetKey(key) {
+		change, err := assetchange.CompareText(key, data, next)
+		if err != nil {
+			return nil, fmt.Errorf("%s: classify asset change: %w", key, err)
+		}
+		out["change"] = summarizeAssetChange(change)
+	}
 	abs, _, err := t.p.AssetPath(key)
 	if err != nil {
 		return nil, err
@@ -95,6 +111,27 @@ func (t *tools) commit(key string, data, next []byte, before []string) (map[stri
 	}
 	out["changed"], out["sha"], out["diff"] = true, sha(next), lineDiff(data, next)
 	return out, nil
+}
+
+func isClassifiedAssetKey(key string) bool {
+	key = strings.ToLower(key)
+	return strings.HasSuffix(key, ".prefab.json") || strings.HasSuffix(key, ".anim.json") || strings.HasSuffix(key, ".fx.json")
+}
+
+func summarizeAssetChange(change assetchange.Set) map[string]any {
+	items := make(map[string]uint32, len(change.Items))
+	for key, item := range change.Items {
+		items[key] = uint32(item.Kind)
+	}
+	return map[string]any{"kind": uint32(change.Kind), "items": items}
+}
+
+func summarizeWorldChange(change worldchange.Set) map[string]any {
+	rooms := make(map[string]uint32, len(change.Rooms))
+	for id, room := range change.Rooms {
+		rooms[id] = uint32(room.Kind)
+	}
+	return map[string]any{"kind": uint32(change.Kind), "rooms": rooms}
 }
 
 // newProblems returns the problems of after that before did not have.

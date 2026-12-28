@@ -12,6 +12,7 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/support/worldchange"
 )
 
 // Init implements [game.Tool]: it attaches the session to e.
@@ -225,7 +226,7 @@ func (s *Session) Stop() {
 	}
 	s.playEntities = nil
 	if entered {
-		if err := s.world.syncMaps(s, s.world.file, s.world.text); err != nil {
+		if err := s.world.syncMaps(s, s.world.file, s.world.text, worldchange.Set{}); err != nil {
 			panic("editor: restoring the rooms after Play: " + err.Error())
 		}
 	}

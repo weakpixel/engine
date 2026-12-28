@@ -3,12 +3,11 @@
 // and its tools share, and [FieldFiles] knows which kinds an asset field
 // takes (doc/design/file-kinds.md).
 //
-// [Detect] and [KindOfFile] recognize foreign file formats by their content,
-// for files whose name says too little: a plain *.json or *.xml. An imported
-// Aseprite export, Tiled map or TexturePacker atlas often keeps the generic
-// name its tool gave it, while the engine's own formats and the well-defined
-// suffixes (*.tmj, *.tsx, *.png, ...) say what a file is by name. Suffixes
-// stay the preferred way; callers look at the content only when [Sniffs]
+// [Detect] and [KindOfFile] recognize formats by content for files whose name
+// says too little: a plain *.json or *.xml. This includes native JSON assets
+// whose shape identifies a prefab, world, effect or animation definition, as
+// well as imported Aseprite exports, Tiled maps and TexturePacker atlases.
+// Suffixes stay the preferred way; callers look at content only when [Sniffs]
 // holds for a name that no kind's suffix matches.
 //
 // [Detect] reads the whole document, because Aseprite writes "meta" after

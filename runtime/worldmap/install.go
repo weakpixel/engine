@@ -8,6 +8,7 @@ import (
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/support/worldchange"
 )
 
 // Installed is the layers of a world, or a game's screen layers
@@ -17,6 +18,7 @@ import (
 // configuration; game.Engine manages that for rooms it loads.
 type Installed struct {
 	table  LayerTable
+	file   *worldfile.File
 	layers *render.LayerConfig
 	groups *render.GroupConfig
 	// ySorted are the layers with Y-sort in the file, by index.
@@ -46,7 +48,7 @@ type Installed struct {
 //
 // Cost: 100 bit writes per Y-sorted or hidden band and one Add per effect.
 func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (*Installed, error) {
-	in := &Installed{table: w.Layers, layers: layers, groups: groups}
+	in := &Installed{table: w.Layers, file: w.File, layers: layers, groups: groups}
 	if layers != nil {
 		in.bands = len(w.File.Layers)
 	}
@@ -66,12 +68,17 @@ func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (
 // use [Installed.Uninstall] and [Install] then. The error is Install's for an
 // effect that overlaps a group of the game; nothing is changed then either.
 func (in *Installed) Update(w *World) (bool, error) {
-	if !slices.Equal(in.table.ids, w.Layers.ids) {
+	change, err := worldchange.Compare(in.file, w.File)
+	if err != nil {
+		return false, err
+	}
+	if change.Kind.Has(worldchange.LayerTopology) || !slices.Equal(in.table.ids, w.Layers.ids) {
 		return false, nil
 	}
 	if err := in.apply(w); err != nil {
 		return false, err
 	}
+	in.file = w.File
 	return true, nil
 }
 

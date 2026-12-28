@@ -99,6 +99,32 @@ func KindOf(name string) Kind {
 	return KindUnknown
 }
 
+// KindOfData returns the kind of name, using the name's suffix first and
+// content for a plain .json or .xml name. In addition to [KindOfFile]'s
+// foreign-format sniffing, it recognizes native JSON documents whose shape
+// identifies them: prefabs, worlds, particle effects and animation
+// definitions. It does not validate the document; the kind's decoder does
+// that.
+func KindOfData(name string, data []byte) Kind {
+	if k := KindOf(name); k != KindUnknown || !Sniffs(name) {
+		return k
+	}
+	if k := nativeJSONKind(data); k != KindUnknown {
+		return k
+	}
+	switch Detect(data) {
+	case TiledMap, TiledMapXML:
+		return KindMap
+	case TiledTileset:
+		return KindTileset
+	case Aseprite:
+		return KindAseprite
+	case TexturePacker, TextureAtlasXML:
+		return KindAtlas
+	}
+	return KindUnknown
+}
+
 // ErrTiledWorld is the error of [KindOfFile] for a Tiled world.
 var ErrTiledWorld = errors.New("a Tiled world, which the engine does not read: use a native world (*.world.json)")
 
@@ -140,6 +166,9 @@ func KindOfFile(fsys fs.FS, name string) (Kind, error) {
 	data, err := readHead(fsys, name)
 	if err != nil {
 		return KindUnknown, err
+	}
+	if k := nativeJSONKind(data); k != KindUnknown {
+		return k, nil
 	}
 	switch Detect(data) {
 	case TiledMap, TiledMapXML:
