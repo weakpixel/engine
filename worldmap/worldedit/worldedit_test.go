@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // testWorld has three rooms; "b" and "c" have content, "a" none. Layers:

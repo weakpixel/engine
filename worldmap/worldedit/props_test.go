@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 func TestSetProp(t *testing.T) {

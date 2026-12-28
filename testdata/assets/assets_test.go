@@ -9,7 +9,7 @@ import (
 	"github.com/weakpixel/engine/render"
 	testassets "github.com/weakpixel/engine/testdata/assets"
 	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // maxBytes keeps the library small: tests should not grow it into a demo.

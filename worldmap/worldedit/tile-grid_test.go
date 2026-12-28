@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // TestRoomsOnTiles: in a world with a tile layer (testWorld, tiles of 8x8)

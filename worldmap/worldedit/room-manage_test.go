@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // exitWorld has rooms "hall", "loft" and "cave"; "loft" is the default.

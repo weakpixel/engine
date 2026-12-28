@@ -14,7 +14,7 @@ import (
 	"github.com/weakpixel/engine/physics"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/xmath"
 )
 

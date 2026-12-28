@@ -3,7 +3,7 @@ package worldedit
 import (
 	"fmt"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // SetRoomImage sets the picture (a sprite key) the image layer shows in the

@@ -2,7 +2,7 @@ package room
 
 import (
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 const (

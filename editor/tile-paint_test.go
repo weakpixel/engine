@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // paintFixture is the start room (at -64, 32) open with its ground layer

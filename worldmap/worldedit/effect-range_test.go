@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // rangeWorld has the layers a b c d e; the effect of d covers b and c.

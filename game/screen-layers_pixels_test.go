@@ -12,7 +12,7 @@ import (
 
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/worldmap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // kageBelowGreen draws what is below, plus green.

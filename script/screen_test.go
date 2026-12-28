@@ -9,7 +9,7 @@ import (
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/worldmap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // TestScreenNamespace: scripts find a screen layer by its name, and change

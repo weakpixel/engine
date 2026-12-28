@@ -15,7 +15,7 @@ import (
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // This file loads rooms of native worlds (*.world.json, see

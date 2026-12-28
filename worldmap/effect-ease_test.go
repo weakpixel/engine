@@ -6,7 +6,7 @@ import (
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // TestEaseRoom: params and clear color move to the room's within the time,

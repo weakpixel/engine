@@ -11,7 +11,7 @@ import (
 
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/shaderparam"
 )
 

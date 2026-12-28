@@ -8,7 +8,7 @@ import (
 
 	"github.com/weakpixel/engine/tools/internal/mcp"
 	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // roomArgs are the arguments of the room, room content and tileset tools of

@@ -13,7 +13,7 @@ import (
 	"github.com/weakpixel/engine/anim"
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/physics"
 	"github.com/weakpixel/engine/tween"
 )

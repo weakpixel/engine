@@ -16,7 +16,7 @@ import (
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // Room is a loaded room of a native world ([Engine.LoadRoom]): its tile map,

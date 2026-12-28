@@ -11,7 +11,7 @@ import (
 
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // This file lets a tool hand the engine the text of a world document

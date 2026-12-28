@@ -9,7 +9,7 @@ import (
 
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/tiled"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // Findings returns a warning for every room and world grid of a world in the

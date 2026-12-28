@@ -4,7 +4,7 @@ import (
 	"maps"
 
 	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // worldSchema builds the JSON Schema of a native world document

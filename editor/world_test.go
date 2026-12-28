@@ -20,7 +20,7 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // worldObject is a room record: a visual at room-local (x, y) with sprite

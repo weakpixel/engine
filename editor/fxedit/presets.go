@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/formats/fxfile"
 )
 
 // Preset is a named starting point for an effect: one emitter, or a

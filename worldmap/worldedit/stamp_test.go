@@ -3,7 +3,7 @@ package worldedit
 import (
 	"testing"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // ids is a stamp of w cells a row with these tile ids, -1 for empty.

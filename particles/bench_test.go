@@ -7,7 +7,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/render"
 )
 

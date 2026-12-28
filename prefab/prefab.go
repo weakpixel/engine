@@ -34,7 +34,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/hierarchy"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // Suffix is the file name suffix of prefab files.

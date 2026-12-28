@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/fileformat"
 )
 

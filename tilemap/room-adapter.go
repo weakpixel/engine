@@ -9,7 +9,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // This file is the room adapter: it turns one room of a native world

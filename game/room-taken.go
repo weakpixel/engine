@@ -7,7 +7,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // This file keeps track of objects that left their room alive (the hero

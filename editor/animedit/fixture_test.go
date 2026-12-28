@@ -10,7 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/formats/animfile"
 )
 
 // heroDef is a definition of the fixture sheet: idle (frames 0..1) and run

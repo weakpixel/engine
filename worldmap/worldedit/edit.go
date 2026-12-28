@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	"github.com/weakpixel/engine/jsonedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // world is the decoded input of one edit.

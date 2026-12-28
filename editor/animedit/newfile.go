@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/formats/animfile"
 )
 
 // NewDefinition returns the text of the starter definition of the Aseprite

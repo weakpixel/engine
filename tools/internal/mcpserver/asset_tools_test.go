@@ -2,7 +2,7 @@ package mcpserver
 
 import (
 	"encoding/json"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"os"
 	"path/filepath"
 	"strings"

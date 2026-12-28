@@ -12,7 +12,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/anim"
-	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"

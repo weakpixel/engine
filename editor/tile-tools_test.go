@@ -8,7 +8,7 @@ import (
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // The start room is 8 by 4 cells of 8 pixels, its corner at (-64, 32).

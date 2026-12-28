@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // Apply applies one game → host world message to the world text and returns

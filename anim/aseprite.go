@@ -5,7 +5,7 @@ import (
 	"path"
 
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"

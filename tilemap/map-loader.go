@@ -7,7 +7,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // mapLoader loads every [Map], a room of a native world, with the room

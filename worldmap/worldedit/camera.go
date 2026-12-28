@@ -1,6 +1,6 @@
 package worldedit
 
-import "github.com/weakpixel/engine/worldmap/worldfile"
+import "github.com/weakpixel/engine/formats/worldfile"
 
 // SetWorldCamera sets the world's camera block, the default every room
 // inherits (see worlds.md); it replaces the whole block. A nil block, or

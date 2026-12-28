@@ -11,7 +11,7 @@ import (
 	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 var (

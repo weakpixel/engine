@@ -5,7 +5,7 @@ import (
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/render"
 )
 

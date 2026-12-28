@@ -15,7 +15,7 @@ import (
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/jsonedit"
 	"github.com/weakpixel/engine/tools/internal/mcp"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // transformKey is the component that holds an object's position

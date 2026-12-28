@@ -5,7 +5,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/formats/fxfile"
 )
 
 var clockEmitter = fxfile.Emitter{Rate: 30, LifeMin: 2, LifeMax: 2, SpeedMin: 10, SpeedMax: 10, Spread: 3}

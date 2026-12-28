@@ -14,14 +14,14 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 
 	"github.com/weakpixel/engine/anim"
-	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/assetkind"
 	"github.com/weakpixel/engine/editor/fxedit"
 	"github.com/weakpixel/engine/fileformat"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/script"
@@ -29,7 +29,7 @@ import (
 	"github.com/weakpixel/engine/tiled"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap/tiledimport"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // The tests in this file hold the table of package fileformat against the

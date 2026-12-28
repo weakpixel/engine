@@ -7,7 +7,7 @@ import (
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // kind is one JSON file kind with a fixed shape.

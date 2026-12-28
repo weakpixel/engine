@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // effectWorld is roomWorld with a red clear color on fx, and blue in loft.

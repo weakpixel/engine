@@ -28,7 +28,7 @@ ok  	github.com/weakpixel/engine/anim	29.755s
 PASS
 ok  	github.com/weakpixel/engine/anim/animbody	0.641s
 PASS
-ok  	github.com/weakpixel/engine/anim/animfile	0.418s
+ok  	github.com/weakpixel/engine/formats/animfile	0.418s
 PASS
 ok  	github.com/weakpixel/engine/asset/library	0.447s
 PASS
@@ -504,7 +504,7 @@ BenchmarkParticleExtract/1x10k-12          	    3946	    280865 ns/op	      9849
 PASS
 ok  	github.com/weakpixel/engine/particles	47.773s
 PASS
-ok  	github.com/weakpixel/engine/particles/fxfile	0.452s
+ok  	github.com/weakpixel/engine/formats/fxfile	0.452s
 goos: darwin
 goarch: amd64
 pkg: github.com/weakpixel/engine/physics
@@ -909,7 +909,7 @@ ok  	github.com/weakpixel/engine/tween	96.960s
 PASS
 ok  	github.com/weakpixel/engine/worldmap	0.641s
 PASS
-ok  	github.com/weakpixel/engine/worldmap/worldfile	0.389s
+ok  	github.com/weakpixel/engine/formats/worldfile	0.389s
 PASS
 ok  	github.com/weakpixel/engine/xmath	0.391s
 FAIL

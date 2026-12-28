@@ -10,7 +10,7 @@ import (
 	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/worldmap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 const menuPrefab = `{"layer": "menus", "objects": [

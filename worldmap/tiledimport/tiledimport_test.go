@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 const twoSets = `"tilesets":[{"firstgid":1,"source":"../tiles/ground.tsj"},{"firstgid":9,"source":"deco.tsj"}]`

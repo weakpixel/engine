@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // SetWorldGrid sets editor.worldGrid, the grid rooms are laid out on in the

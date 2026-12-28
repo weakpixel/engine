@@ -1,6 +1,6 @@
 package game
 
-import "github.com/weakpixel/engine/worldmap/worldfile"
+import "github.com/weakpixel/engine/formats/worldfile"
 
 // Props returns the room's custom properties: its world's with the room's own
 // over them, name by name. WorldProps has the world's alone.

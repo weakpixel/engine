@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/fileformat"
 )

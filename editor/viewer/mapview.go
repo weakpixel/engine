@@ -19,7 +19,7 @@ import (
 	"github.com/weakpixel/engine/tiled"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap/tiledimport"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // objRef points at an object: a layer of the converted map and an index in

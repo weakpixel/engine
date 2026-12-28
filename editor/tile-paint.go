@@ -14,7 +14,7 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // This file is tile painting in a world's room view: with a [Brush] set, the

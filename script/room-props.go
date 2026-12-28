@@ -5,7 +5,7 @@ import (
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // returnProp returns the property named by argument first of the call of fn

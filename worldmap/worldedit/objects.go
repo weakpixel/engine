@@ -9,7 +9,7 @@ import (
 	"strconv"
 
 	"github.com/weakpixel/engine/jsonedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // SetObjectComponent writes the component of one object of the room: the

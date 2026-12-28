@@ -2,7 +2,7 @@ package particles
 
 import (
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/formats/fxfile"
 )
 
 // Resolve returns the emitter i of the effect that c plays: eff's, with the

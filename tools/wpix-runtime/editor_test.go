@@ -16,7 +16,7 @@ import (
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // TestHostDoesNotStart checks that the editor host runs Setup but not Start:

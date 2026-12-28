@@ -102,7 +102,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name:    "the script game settings use the JSON splice helper and the world format only",
 			pkgs:    []string{"gameconfig"},
-			allowed: func(dep string) bool { return dep == root+"jsonedit" || dep == root+"worldmap/worldfile" },
+			allowed: func(dep string) bool { return dep == root+"jsonedit" || dep == root+"formats/worldfile" },
 			reason:  "gameconfig is called by editor hosts and tools without Ebiten: it may import the standard library, jsonedit and worldmap/worldfile only",
 		},
 		{
@@ -115,7 +115,7 @@ func TestPackageDependencyRules(t *testing.T) {
 			name: "the world text edits use the standard library and the document packages",
 			pkgs: []string{"worldmap/worldedit"},
 			allowed: func(dep string) bool {
-				return dep == root+"worldmap/worldfile" || dep == root+"jsonedit"
+				return dep == root+"formats/worldfile" || dep == root+"jsonedit"
 			},
 			reason: "worldmap/worldedit is called by editor hosts and tools without Ebiten: it may import the standard library, worldmap/worldfile and jsonedit only",
 		},
@@ -123,13 +123,13 @@ func TestPackageDependencyRules(t *testing.T) {
 			name: "the host side of the world messages uses the text edits only",
 			pkgs: []string{"editor/bridge/hostedit"},
 			allowed: func(dep string) bool {
-				return dep == root+"worldmap/worldfile" || dep == root+"jsonedit" || dep == root+"worldmap/worldedit"
+				return dep == root+"formats/worldfile" || dep == root+"jsonedit" || dep == root+"worldmap/worldedit"
 			},
 			reason: "editor/bridge/hostedit is called by editor hosts: it may import the standard library, worldmap/worldedit, worldmap/worldfile and jsonedit only",
 		},
 		{
 			name:    "the world document reader uses the standard library only",
-			pkgs:    []string{"worldmap/worldfile"},
+			pkgs:    []string{"formats/worldfile"},
 			allowed: func(dep string) bool { return false },
 			reason:  "worldmap/worldfile is read by the runtime, the tools and editor hosts, and may depend on nothing but the standard library",
 		},
@@ -137,7 +137,7 @@ func TestPackageDependencyRules(t *testing.T) {
 			name: "the Tiled map converter uses the standard library and the format packages",
 			pkgs: []string{"worldmap/tiledimport"},
 			allowed: func(dep string) bool {
-				return dep == root+"tiled" || dep == root+"fileformat" || dep == root+"worldmap/worldfile"
+				return dep == root+"tiled" || dep == root+"fileformat" || dep == root+"formats/worldfile"
 			},
 			reason: "worldmap/tiledimport may import the standard library, tiled, fileformat and worldmap/worldfile only",
 		},
@@ -176,8 +176,8 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name: "headless engine packages and tools do not import Ebiten",
 			pkgs: []string{
-				"xmath", "asset/library", "assetkind", "input", "gfx", "anim/animfile", "tiled", "textureatlas", "atlasfile",
-				"particles/fxfile", "tween", "collision", "physics", "script/decl", "internal/gamemark",
+				"xmath", "asset/library", "assetkind", "input", "gfx", "formats/animfile", "tiled", "textureatlas", "atlasfile",
+				"formats/fxfile", "tween", "collision", "physics", "script/decl", "internal/gamemark",
 				// The command-line tools run without a display. Their tests may
 				// still use render; listDeps ignores test imports.
 				"tools/internal/anim", "tools/internal/assets", "tools/internal/framelog", "tools/internal/newgame", "tools/internal/goddoc", "tools/internal/gen", "tools/internal/mcpserver", "tools/wpix", "tools/wpix/cmd",
@@ -260,7 +260,7 @@ func TestPackageDependencyRules(t *testing.T) {
 			// generated Game Object code; nothing else is allowed, so the
 			// loader (render, asset loading) stays in particles.
 			name: "the fx file format imports only gfx and xmath",
-			pkgs: []string{"particles/fxfile"},
+			pkgs: []string{"formats/fxfile"},
 			allowed: func(dep string) bool {
 				return isECS(dep) || isAsset(dep) || dep == root+"god" || dep == root+"gfx" || dep == root+"xmath"
 			},

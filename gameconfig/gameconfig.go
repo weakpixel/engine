@@ -18,7 +18,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // FileName is the name of the settings file.

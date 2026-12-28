@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/anim"
-	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/formats/animfile"
 )
 
 // TickDuration is how much playback time one tool tick adds. The engine runs

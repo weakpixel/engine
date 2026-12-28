@@ -15,7 +15,7 @@ import (
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/project"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // Findings returns an error for every prefab under the library root whose

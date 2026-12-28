@@ -6,7 +6,7 @@ import (
 	"math"
 
 	"github.com/weakpixel/engine/jsonedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // LayerShift is the new cellOrigin of a resized room's cells of one tile

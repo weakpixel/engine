@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // fileOf is a world of open rooms at the rectangles x, y, w, h, named a, b,

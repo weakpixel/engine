@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/weakpixel/engine/jsonedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // This file keeps the layers that an effect covers together
