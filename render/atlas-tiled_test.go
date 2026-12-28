@@ -11,7 +11,7 @@ import (
 )
 
 func TestTiledTilesetAtlas(t *testing.T) {
-	temple, err := os.ReadFile("../tiled/testdata/temple.tsj")
+	temple, err := os.ReadFile("../formats/tiled/testdata/temple.tsj")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestTiledTilesetAtlasFailures(t *testing.T) {
 // TestTiledTilesetAtlasTSX checks that a Tiled XML tileset (*.tsx) is an
 // atlas like the JSON one.
 func TestTiledTilesetAtlasTSX(t *testing.T) {
-	temple, err := os.ReadFile("../tiled/testdata/temple.tsx")
+	temple, err := os.ReadFile("../formats/tiled/testdata/temple.tsx")
 	if err != nil {
 		t.Fatal(err)
 	}

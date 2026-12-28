@@ -6,10 +6,10 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/runtime/asset/library"
-	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/runtime/room"
 )
 

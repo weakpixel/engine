@@ -122,7 +122,7 @@ func TestSetGridAnimation(t *testing.T) {
 // A grid and its way back leave a file of Tiled as it was.
 func TestSetGridTiledFiles(t *testing.T) {
 	for _, name := range []string{"temple.tsj", "temple.tsx"} {
-		text, err := os.ReadFile(filepath.Join("..", "testdata", name))
+		text, err := os.ReadFile(filepath.Join("..", "tiled", "testdata", name))
 		if err != nil {
 			t.Fatal(err)
 		}

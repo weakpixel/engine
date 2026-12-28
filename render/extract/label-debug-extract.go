@@ -6,8 +6,8 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 
 // LabelExtract queues a text item for every entity with a Transform and a

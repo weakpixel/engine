@@ -4,10 +4,10 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/physics"
 )
 

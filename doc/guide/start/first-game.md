@@ -252,19 +252,19 @@ Now place three gems in the room, in the list `objects`.
 {
   "id": "gem-1",
   "layer": "main",
-  "runtime/prefab": "start/gem.prefab.json",
+  "prefab": "start/gem.prefab.json",
   "components": { "Transform": { "Pos": { "X": 100, "Y": 40 } } }
 },
 {
   "id": "gem-2",
   "layer": "main",
-  "runtime/prefab": "start/gem.prefab.json",
+  "prefab": "start/gem.prefab.json",
   "components": { "Transform": { "Pos": { "X": 160, "Y": 150 } } }
 },
 {
   "id": "gem-3",
   "layer": "main",
-  "runtime/prefab": "start/gem.prefab.json",
+  "prefab": "start/gem.prefab.json",
   "components": { "Transform": { "Pos": { "X": 220, "Y": 40 } } }
 },
 ```

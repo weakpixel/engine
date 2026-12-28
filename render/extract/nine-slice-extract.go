@@ -4,8 +4,8 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 
 // NineSliceExtract queues a world-space item for every visible entity with a

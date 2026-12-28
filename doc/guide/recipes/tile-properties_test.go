@@ -7,9 +7,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/tilemap"
 )
 

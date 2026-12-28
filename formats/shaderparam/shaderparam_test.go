@@ -223,7 +223,7 @@ func TestParseAllErrors(t *testing.T) {
 }
 
 // shaderGuide is the user guide whose Kage examples must keep working.
-const shaderGuide = "../doc/guide/engine/shaders.md"
+const shaderGuide = "../../doc/guide/engine/shaders.md"
 
 // kageBlocks returns the bodies of the ```kage fenced blocks of a Markdown
 // document.

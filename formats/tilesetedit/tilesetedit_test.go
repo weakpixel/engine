@@ -201,7 +201,7 @@ func TestXMLLayout(t *testing.T) {
 func TestTiledFiles(t *testing.T) {
 	for _, name := range []string{"temple.tsj", "temple.tsx", "colliders.tsj", "colliders.tsx"} {
 		t.Run(name, func(t *testing.T) {
-			text, err := os.ReadFile(filepath.Join("..", "testdata", name))
+			text, err := os.ReadFile(filepath.Join("..", "tiled", "testdata", name))
 			if err != nil {
 				t.Fatal(err)
 			}

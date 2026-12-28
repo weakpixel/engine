@@ -64,7 +64,7 @@ A script game (`game.gs`, no `go.mod`) has no editor package and no Go module, s
 }
 -- .weakpixel.json --
 {
-  "runtime/god": {
+  "god": {
     "out": "build/god/project.god.json"
   },
   "godDoc": {
@@ -323,7 +323,7 @@ sha256 c1792893a0fdf6752a414d3d287b1c108de5c0035cb4cc86c6de004b06be4000
         {
           "id": "player",
           "layer": "main",
-          "runtime/prefab": "global/prefabs/player.prefab.json",
+          "prefab": "global/prefabs/player.prefab.json",
           "components": {
             "Transform": { "Pos": { "X": 160, "Y": 96 } }
           }
