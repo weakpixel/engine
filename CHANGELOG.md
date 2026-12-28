@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.0](https://github.com/weakpixel/engine/compare/v0.2.6...v0.3.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* reorganize public engine package tree
+* reorganize public engine package tree ([#166](https://github.com/weakpixel/engine/issues/166))
+
+### Features
+
+* add collider circle support in editor ([f265671](https://github.com/weakpixel/engine/commit/f2656710723abcb68515fa041eb4a657889623d9))
+* add collider resize handles and open enum schemas ([f71c91d](https://github.com/weakpixel/engine/commit/f71c91d4d3969f3c68abdc31ac5fa6c77a4ea474))
+
+
+### Refactoring
+
+* reorganize public engine package tree ([aeef509](https://github.com/weakpixel/engine/commit/aeef509cfe713ec1812c5ce304f0f28b89913dfb))
+* reorganize public engine package tree ([#166](https://github.com/weakpixel/engine/issues/166)) ([aeef509](https://github.com/weakpixel/engine/commit/aeef509cfe713ec1812c5ce304f0f28b89913dfb))
+
 ## [0.2.6](https://github.com/weakpixel/engine/compare/v0.2.5...v0.2.6) (2026-12-27)
 
 
