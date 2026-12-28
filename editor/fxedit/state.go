@@ -11,9 +11,9 @@ import (
 
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/editor/toolshell"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/formats/fxfile"
-	"github.com/weakpixel/engine/shaderparam"
+	"github.com/weakpixel/engine/formats/shaderparam"
 	"github.com/weakpixel/engine/xmath"
 )
 

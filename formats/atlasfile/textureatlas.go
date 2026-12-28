@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/weakpixel/engine/textureatlas"
+	"github.com/weakpixel/engine/formats/textureatlas"
 )
 
 // decodeTextureAtlasXML reads a Starling/ShoeBox TextureAtlas (package

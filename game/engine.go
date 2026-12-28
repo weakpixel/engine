@@ -18,7 +18,7 @@ import (
 	"github.com/weakpixel/engine/anim"
 	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/camera"
-	"github.com/weakpixel/engine/extract"
+	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/hierarchy"

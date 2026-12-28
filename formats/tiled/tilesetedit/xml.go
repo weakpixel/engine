@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 )
 
 // xmlFormat edits a *.tsx text.

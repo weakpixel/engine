@@ -15,7 +15,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 )
 
 // tilesetItself is the owner of the tileset's own properties and attributes;

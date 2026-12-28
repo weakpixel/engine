@@ -14,7 +14,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 )
 
 // Kind names a file kind.

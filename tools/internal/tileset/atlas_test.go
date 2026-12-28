@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/weakpixel/engine/textureatlas"
+	"github.com/weakpixel/engine/formats/textureatlas"
 )
 
 func TestAtlasExample(t *testing.T) {

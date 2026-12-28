@@ -13,10 +13,10 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/collision"
-	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/render/extract"
 )
 
 // scene is a World with the resources and the schedule of a game's render

@@ -3,7 +3,7 @@ package tileset
 import (
 	"encoding/json"
 
-	"github.com/weakpixel/engine/textureatlas"
+	"github.com/weakpixel/engine/formats/textureatlas"
 )
 
 // tsj is the Tiled JSON tileset (the fields tiled reads, plus the

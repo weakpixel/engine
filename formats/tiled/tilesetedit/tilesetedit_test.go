@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 )
 
 // The tileset of the tests in both formats: tile 1 has a string and a class

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 )
 
 func TestCheckAssetKey(t *testing.T) {

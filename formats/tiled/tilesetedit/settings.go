@@ -7,7 +7,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 )
 
 // Lost is the data of tiles a changed grid took with it.

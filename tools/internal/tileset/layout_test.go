@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/textureatlas"
+	"github.com/weakpixel/engine/formats/textureatlas"
 )
 
 func mustAtlas(t *testing.T, xml string) *textureatlas.Atlas {

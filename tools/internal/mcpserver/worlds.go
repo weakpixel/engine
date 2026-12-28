@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/worldmap/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
 )

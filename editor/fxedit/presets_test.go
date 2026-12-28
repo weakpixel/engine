@@ -15,7 +15,7 @@ import (
 	"github.com/weakpixel/engine/particles"
 	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/shaderparam"
+	"github.com/weakpixel/engine/formats/shaderparam"
 )
 
 func TestPresetsAreValidAndPlay(t *testing.T) {

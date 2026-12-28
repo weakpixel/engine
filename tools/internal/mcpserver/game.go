@@ -18,7 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 )
 
 // The environment variables that connect a game to this server. They must

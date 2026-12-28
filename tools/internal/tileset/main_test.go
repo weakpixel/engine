@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/tools/internal/cli"
 )
 

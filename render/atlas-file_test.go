@@ -4,7 +4,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/weakpixel/engine/atlasfile"
+	"github.com/weakpixel/engine/formats/atlasfile"
 	"github.com/weakpixel/engine/gfx"
 )
 

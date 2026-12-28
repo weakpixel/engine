@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/formats/worldfile"
 )

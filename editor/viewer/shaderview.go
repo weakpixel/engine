@@ -23,7 +23,7 @@ import (
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/shaderparam"
+	"github.com/weakpixel/engine/formats/shaderparam"
 )
 
 // sampleKey is the asset key of the built-in texture a shader is tried on.

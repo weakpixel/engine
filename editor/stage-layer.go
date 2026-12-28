@@ -6,7 +6,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/extract"
+	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"

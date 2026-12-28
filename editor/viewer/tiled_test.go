@@ -13,7 +13,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	testassets "github.com/weakpixel/engine/testdata/assets"
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/tilemap"
 )
 

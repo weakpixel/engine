@@ -8,7 +8,7 @@ import (
 	"strconv"
 
 	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 )
 
 // Limits of the scan for the sizes a project uses; a project with more

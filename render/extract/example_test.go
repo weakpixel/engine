@@ -7,9 +7,9 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/render/extract"
 )
 
 // The render stage of a game's schedule: snapshot first, extract and sort

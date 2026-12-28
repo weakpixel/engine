@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/formats/worldfile"
 )

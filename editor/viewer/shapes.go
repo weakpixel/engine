@@ -9,7 +9,7 @@ import (
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/viewkit"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/tilemap"
 	"github.com/weakpixel/engine/xmath"
 )

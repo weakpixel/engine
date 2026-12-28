@@ -14,8 +14,8 @@ import (
 	"image"
 	"io/fs"
 
-	"github.com/weakpixel/engine/fileformat"
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/fileformat"
+	"github.com/weakpixel/engine/formats/tiled"
 )
 
 // Point is a pair of numbers: pixels for a size or an offset, a fraction of

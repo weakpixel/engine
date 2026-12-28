@@ -5,7 +5,7 @@ import (
 	"image"
 	"strconv"
 
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 )
 
 // decodeTiledTileset reads a single-image Tiled tileset (*.tsj, *.tsx) as an

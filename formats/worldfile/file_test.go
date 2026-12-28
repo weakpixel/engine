@@ -193,7 +193,7 @@ func TestValidateErrors(t *testing.T) {
 		old, new string
 		want     []string
 	}{
-		{"format", `"weakpixel.world"`, `"tiled"`, []string{`format: want "weakpixel.world", got "tiled"`}},
+		{"format", `"weakpixel.world"`, `"formats/tiled"`, []string{`format: want "weakpixel.world", got "formats/tiled"`}},
 		{"version", `"version": 0`, `"version": 2`, []string{"version: want 0, got 2"}},
 		{"tile size", `"tileSize": { "x": 16, "y": 16 }`, `"tileSize": { "x": 0, "y": 16 }`, []string{"tileSize: must be positive"}},
 		{"duplicate layer", `{ "id": "actors", "kind": "objects"`, `{ "id": "sky", "kind": "objects"`, []string{"layers[sky]: duplicate id"}},

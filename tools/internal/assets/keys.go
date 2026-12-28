@@ -15,7 +15,7 @@ import (
 
 	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 )
 
 // keyConst is one generated constant.

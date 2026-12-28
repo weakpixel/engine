@@ -8,7 +8,7 @@ import (
 	"io/fs"
 
 	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 

@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/formats/animfile"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 )
 
 // CreateOptions are the arguments of `wpix anim create`.

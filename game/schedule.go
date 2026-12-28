@@ -4,7 +4,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/anim"
-	"github.com/weakpixel/engine/extract"
+	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/particles"
 	"github.com/weakpixel/engine/tilemap"
 )

@@ -1,6 +1,6 @@
 package tilemap
 
-import "github.com/weakpixel/engine/tiled"
+import "github.com/weakpixel/engine/formats/tiled"
 
 // ShapeKind is the kind of a collision [Shape].
 type ShapeKind uint8

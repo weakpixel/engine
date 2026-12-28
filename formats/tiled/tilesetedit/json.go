@@ -6,8 +6,8 @@ import (
 	"image"
 	"slices"
 
+	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/jsonedit"
-	"github.com/weakpixel/engine/tiled"
 )
 
 // jsonFormat edits a *.tsj text.

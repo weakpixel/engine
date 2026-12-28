@@ -10,7 +10,7 @@ import (
 
 	"github.com/weakpixel/engine/gfx"
 	testassets "github.com/weakpixel/engine/testdata/assets"
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 )
 
 // collisionFiles is a 16x16 tileset whose tiles have collision shapes:

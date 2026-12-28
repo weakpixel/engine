@@ -17,14 +17,14 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/particles"
 	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/shaderparam"
+	"github.com/weakpixel/engine/formats/shaderparam"
 )
 
 // Suffix is the file suffix of an effect.

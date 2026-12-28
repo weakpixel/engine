@@ -89,7 +89,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "the shader parameter markers need only the marker library",
-			pkgs:    []string{"shaderparam"},
+			pkgs:    []string{"formats/shaderparam"},
 			allowed: func(dep string) bool { return dep == root+"internal/marker" },
 			reason:  "shaderparam may import the standard library and internal/marker only (no Ebiten, no render, no ecs)",
 		},
@@ -137,7 +137,7 @@ func TestPackageDependencyRules(t *testing.T) {
 			name: "the Tiled map converter uses the standard library and the format packages",
 			pkgs: []string{"worldmap/tiledimport"},
 			allowed: func(dep string) bool {
-				return dep == root+"tiled" || dep == root+"fileformat" || dep == root+"formats/worldfile"
+				return dep == root+"formats/tiled" || dep == root+"formats/fileformat" || dep == root+"formats/worldfile"
 			},
 			reason: "worldmap/tiledimport may import the standard library, tiled, fileformat and worldmap/worldfile only",
 		},
@@ -176,7 +176,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name: "headless engine packages and tools do not import Ebiten",
 			pkgs: []string{
-				"xmath", "asset/library", "assetkind", "input", "gfx", "formats/animfile", "tiled", "textureatlas", "atlasfile",
+				"xmath", "asset/library", "assetkind", "input", "gfx", "formats/animfile", "formats/tiled", "formats/textureatlas", "formats/atlasfile",
 				"formats/fxfile", "tween", "collision", "physics", "script/decl", "internal/gamemark",
 				// The command-line tools run without a display. Their tests may
 				// still use render; listDeps ignores test imports.
@@ -189,28 +189,28 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "fileformat uses the standard library only",
-			pkgs:    []string{"fileformat"},
+			pkgs:    []string{"formats/fileformat"},
 			allowed: func(dep string) bool { return false },
 			reason:  "fileformat is shared by the runtime (render) and the editor (editor/filekind): it may depend on nothing but the standard library",
 		},
 		{
 			name:    "tiled/tilesetedit uses the standard library, tiled and jsonedit",
-			pkgs:    []string{"tiled/tilesetedit"},
-			allowed: func(dep string) bool { return dep == root+"tiled" || dep == root+"jsonedit" },
+			pkgs:    []string{"formats/tilesetedit"},
+			allowed: func(dep string) bool { return dep == root+"formats/tiled" || dep == root+"jsonedit" },
 			reason:  "tiled/tilesetedit is called by editor hosts and tools without Ebiten: it may import the standard library, tiled and jsonedit only",
 		},
 		{
 			name:    "textureatlas uses the standard library only",
-			pkgs:    []string{"textureatlas"},
+			pkgs:    []string{"formats/textureatlas"},
 			allowed: func(dep string) bool { return false },
 			reason:  "textureatlas is shared by the render atlas loader and the wpix tileset tool: it may depend on nothing but the standard library",
 		},
 		{
 			name: "atlasfile uses the standard library and the atlas format packages",
-			pkgs: []string{"atlasfile"},
+			pkgs: []string{"formats/atlasfile"},
 			allowed: func(dep string) bool {
 				switch dep {
-				case root + "fileformat", root + "textureatlas", root + "tiled":
+				case root + "formats/fileformat", root + "formats/textureatlas", root + "formats/tiled":
 					return true
 				}
 				return false
@@ -220,7 +220,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name:    "editor/filekind uses the standard library and fileformat",
 			pkgs:    []string{"editor/filekind"},
-			allowed: func(dep string) bool { return dep == root+"fileformat" },
+			allowed: func(dep string) bool { return dep == root+"formats/fileformat" },
 			reason:  "filekind is read by Studio and the preview router: it may import nothing but the standard library and fileformat",
 		},
 		{
@@ -252,7 +252,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name:    "the asset library imports only the asset module and fileformat",
 			pkgs:    []string{"asset/library"},
-			allowed: func(dep string) bool { return isAsset(dep) || dep == root+"fileformat" },
+			allowed: func(dep string) bool { return isAsset(dep) || dep == root+"formats/fileformat" },
 			reason:  "asset/library may import the standard library, github.com/weakpixel/asset and fileformat only (and the asset module itself only the standard library)",
 		},
 		{
@@ -290,7 +290,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name: "anim does not know collision",
-			pkgs: []string{"anim", "extract"},
+			pkgs: []string{"anim", "render/extract"},
 			allowed: func(dep string) bool {
 				return dep != root+"collision" && dep != root+"anim/animbody"
 			},

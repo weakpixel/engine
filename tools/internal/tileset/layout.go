@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"image"
 
-	"github.com/weakpixel/engine/textureatlas"
+	"github.com/weakpixel/engine/formats/textureatlas"
 )
 
 // Align places a sub-texture's frame inside a larger cell.

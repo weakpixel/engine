@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 )
 
 // Tileset is a loaded Tiled tileset (*.tsj): its tiles with sprites, sizes,
