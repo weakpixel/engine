@@ -10,13 +10,13 @@ import (
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
-	"github.com/weakpixel/engine/scriptgame"
+	"github.com/weakpixel/engine/game/scriptgame"
 )
 
 // copyGame copies the scriptgame test game into a new folder.
 func copyGame(t *testing.T) string {
 	t.Helper()
-	src := filepath.Join("..", "..", "scriptgame", "testdata", "game")
+	src := filepath.Join("..", "..", "game/scriptgame", "testdata", "game")
 	dst := t.TempDir()
 	err := filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
 		if err != nil {

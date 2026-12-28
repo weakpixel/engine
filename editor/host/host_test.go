@@ -27,7 +27,7 @@ import (
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/script"
 )
 
 // emptyPrefab is a document with no objects, and emptyWorld a world with one

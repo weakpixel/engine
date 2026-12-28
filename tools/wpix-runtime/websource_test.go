@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/weakpixel/engine/game/scriptgame"
 	"github.com/weakpixel/engine/runtime/asset/library"
-	"github.com/weakpixel/engine/scriptgame"
 )
 
 // packedGame writes the test game with its assets packed into dir/assets and

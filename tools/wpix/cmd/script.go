@@ -9,7 +9,7 @@ import (
 
 func newScriptCmd() *cobra.Command {
 	cmd := cli.Group(&cobra.Command{
-		Use:   "script",
+		Use:   "runtime/script",
 		Short: "Work with goscript files",
 	})
 	cmd.AddCommand(newScriptFmtCmd())

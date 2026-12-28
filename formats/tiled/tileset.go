@@ -334,7 +334,7 @@ func decodeTile(ts *Tileset, r *rawTile) (Tile, error) {
 	if r.ObjectGroup != nil {
 		objs, err := decodeObjects(r.ObjectGroup.Objects)
 		if err != nil {
-			errs = append(errs, withContext("collision", err))
+			errs = append(errs, withContext("runtime/collision", err))
 		}
 		t.Collision = objs
 	}

@@ -68,7 +68,7 @@ func TestFind(t *testing.T) {
 		isScript bool
 		wantErr  string
 	}{
-		"script":       {script, true, ""},
+		"runtime/script":       {script, true, ""},
 		"go with game": {goDir, false, ""},
 		"empty":        {t.TempDir(), false, "not a game project"},
 	} {

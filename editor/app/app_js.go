@@ -31,7 +31,7 @@ import (
 	_ "github.com/weakpixel/engine/runtime/hierarchy"
 	_ "github.com/weakpixel/engine/runtime/physics"
 	_ "github.com/weakpixel/engine/runtime/room"
-	_ "github.com/weakpixel/engine/script"
+	_ "github.com/weakpixel/engine/runtime/script"
 	_ "github.com/weakpixel/engine/runtime/speech"
 )
 

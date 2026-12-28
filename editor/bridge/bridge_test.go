@@ -19,7 +19,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/script"
 )
 
 // fakeHost is the Transport of the tests: it records what the game sent.
@@ -139,7 +139,7 @@ func TestReadyAndDocument(t *testing.T) {
 	}
 
 	fieldFiles := ready[0]["fieldFiles"].(map[string]any)
-	for field, suffix := range map[string]string{"runtime/sound": ".ogg", "music": ".ogg", "sprite": ".tsj", "clip": ".ase.json", "font": ".otf", "script": ".gs"} {
+	for field, suffix := range map[string]string{"runtime/sound": ".ogg", "music": ".ogg", "sprite": ".tsj", "clip": ".ase.json", "font": ".otf", "runtime/script": ".gs"} {
 		if !slices.Contains(fieldFiles[field].([]any), any(suffix)) {
 			t.Errorf("fieldFiles[%s] = %v, want %s in it", field, fieldFiles[field], suffix)
 		}
@@ -348,7 +348,7 @@ func TestKindOf(t *testing.T) {
 		"sfx/hit.wav":          "runtime/sound",
 		"talk/kip.voice.json":  "voice",
 		"talk/v.dialogue.json": "dialogue",
-		"enemies/bat.gs":       "script",
+		"enemies/bat.gs":       "runtime/script",
 		"talk/elf.lang.json":   "",
 		"music/cave.ogg":       "runtime/sound",
 		"ui/a.ttf":             "font",

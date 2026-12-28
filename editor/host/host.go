@@ -22,7 +22,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/script"
 )
 
 // Stage says what the editor is editing and so what runs around it.

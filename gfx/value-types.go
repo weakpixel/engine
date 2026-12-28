@@ -1,6 +1,6 @@
 package gfx
 
-import "github.com/weakpixel/engine/god"
+import "github.com/weakpixel/engine/runtime/god"
 
 // The schemas the generator writes for the value types of this package. A
 // component that an editor builds from its GOD schema

@@ -117,7 +117,7 @@ type file struct {
 	GOD    *struct {
 		Specs string `json:"specs"`
 		Out   string `json:"out"`
-	} `json:"god"`
+	} `json:"runtime/god"`
 	GODDoc *struct {
 		Out string `json:"out"`
 	} `json:"godDoc"`
@@ -138,7 +138,7 @@ type file struct {
 		Prefab *struct {
 			Background string   `json:"background"`
 			Grid       *float64 `json:"grid"`
-		} `json:"prefab"`
+		} `json:"runtime/prefab"`
 		Rate *EditorRate `json:"rate"`
 	} `json:"editor"`
 }
@@ -310,12 +310,12 @@ var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // known lists the allowed keys per object path ("" is the top level). A
 // key whose own path is a key of known holds an object.
 var known = map[string][]string{
-	"":              {"engine", "god", "godDoc", "schema", "assets", "editor"},
-	"god":           {"specs", "out"},
+	"":              {"engine", "runtime/god", "godDoc", "schema", "assets", "editor"},
+	"runtime/god":           {"specs", "out"},
 	"godDoc":        {"out"},
 	"schema":        {"out"},
 	"assets":        {"root", "prefabs"},
-	"editor":        {"game", "tags", "tools", "snap", "grid", "screenshots", "prefab", "rate"},
+	"editor":        {"game", "tags", "tools", "snap", "grid", "screenshots", "runtime/prefab", "rate"},
 	"editor.prefab": {"background", "grid"},
 	"editor.rate":   {"idle", "active", "hidden"},
 }

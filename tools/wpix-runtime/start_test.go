@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/game/scriptgame"
 	"github.com/weakpixel/engine/runtime/room"
-	"github.com/weakpixel/engine/scriptgame"
 )
 
 func TestCheckStart(t *testing.T) {

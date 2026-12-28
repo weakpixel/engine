@@ -14,7 +14,7 @@ import (
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game/gametest"
-	"github.com/weakpixel/engine/scriptgame"
+	"github.com/weakpixel/engine/game/scriptgame"
 )
 
 // TestScriptErrorsReachHost: an object script that fails in every tick of

@@ -24,7 +24,7 @@ import (
 	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/script"
 	"github.com/weakpixel/engine/runtime/speech"
 	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/runtime/tilemap"

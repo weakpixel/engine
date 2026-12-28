@@ -143,7 +143,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "games do not read Tiled maps",
-			pkgs:    []string{"game", "scriptgame", "runtime/room", "runtime/tilemap", "tools/wpix-runtime"},
+			pkgs:    []string{"game", "game/scriptgame", "runtime/room", "runtime/tilemap", "tools/wpix-runtime"},
 			allowed: func(dep string) bool { return dep != root+"support/tiledimport" },
 			reason:  "a Tiled map is converted by the editor's preview only: games load native worlds",
 		},
@@ -269,7 +269,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name:    "scripts are opt-in",
 			pkgs:    []string{"game"},
-			allowed: func(dep string) bool { return dep != root+"script" && dep != root+"goscript" },
+			allowed: func(dep string) bool { return dep != root+"runtime/script" && dep != root+"goscript" },
 			reason:  "game must not import script or goscript: games install scripting with script.Install",
 		},
 		{
@@ -359,7 +359,7 @@ func TestNoDirectEbitenImports(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go tool not found")
 	}
-	for _, pkg := range []string{"runtime/particles", "runtime/speech", "scriptgame"} {
+	for _, pkg := range []string{"runtime/particles", "runtime/speech", "game/scriptgame"} {
 		out, err := exec.Command("go", "list", "-f", "{{join .Imports \"\\n\"}}", root+pkg).Output()
 		if err != nil {
 			t.Fatalf("go list %s: %v", pkg, err)

@@ -22,8 +22,8 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/runtime/room"
-	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/scriptgame"
+	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/game/scriptgame"
 	"github.com/weakpixel/engine/xmath"
 )
 

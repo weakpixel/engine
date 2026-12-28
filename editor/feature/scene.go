@@ -3,7 +3,7 @@ package feature
 import (
 	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/script"
 )
 
 // Script runs a goscript behavior on the object.

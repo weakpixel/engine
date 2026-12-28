@@ -39,11 +39,11 @@ func TestCheckAssetKey(t *testing.T) {
 		{"runtime/sound", "music/m.ogg", ""},
 		{"music", "s.ogg", ""},
 		{"font", "f.ttf#16", ""},
-		{"script", "n.gs", ""},
+		{"runtime/script", "n.gs", ""},
 		{"voice", "chirpy", ""},
 		{"own", "any.json", ""}, // a game's own asset kind
 
-		{"script", "x.png", "is a texture, the field takes a script"},
+		{"runtime/script", "x.png", "is a texture, the field takes a script"},
 		{"sprite", "a.anim.json#run", "is a anim, the field takes a sprite"},
 		{"sprite", "any.json", "is a file of no known kind"},
 		{"sprite", "b.xml", "is a map, the field takes a sprite"},

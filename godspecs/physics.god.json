@@ -1,12 +1,12 @@
 {
   "version": 0,
   "generator": "wpix gen",
-  "package": "github.com/weakpixel/engine/physics",
+  "package": "github.com/weakpixel/engine/runtime/physics",
   "components": [
     {
       "name": "Contacts",
       "doc": "Contacts reports what a body or a [MoveAndSlide] mover touches: physics\nwrites it every tick for bodies that have it, MoveAndSlide on every call.\nIt is runtime state, never serialized; only its presence is authored, so\neditors hide it and add it through a feature (a mover, a body).",
-      "goType": "github.com/weakpixel/engine/physics.Contacts",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Contacts",
       "schema": {
         "type": "object",
         "properties": {
@@ -68,7 +68,7 @@
     {
       "name": "KinematicTarget",
       "doc": "KinematicTarget moves a kinematic body to Target every tick by setting its\nVelocity to (Target - Pos) / dt, so a platform driven by a tween (see\n[KinematicTargetPos]) is an ordinary kinematic body: it carries riders, drags\ncrates by friction and pushes with momentum. Tweening Transform.Pos\ninstead teleports the platform after physics has run.\n\nA fresh KinematicTarget takes the body's position as its target on the first tick\nphysics sees it, so it never jumps to the origin. Removing KinematicTarget leaves\nthe body with its last Velocity: zero it.\n\nTarget is set by code and tweens, so editors hide the component and add\nit through a feature.",
-      "goType": "github.com/weakpixel/engine/physics.KinematicTarget",
+      "goType": "github.com/weakpixel/engine/runtime/physics.KinematicTarget",
       "schema": {
         "type": "object",
         "properties": {
@@ -101,7 +101,7 @@
     {
       "name": "Mover",
       "doc": "Mover holds the [MoveOptions] of an entity that moves with\n[MoveAndSlideMover], and the pixel remainder that Pixel needs between\ncalls, so the options are authored with the entity (the editor's Mover\nfeature) and scripts move it without building options each tick.",
-      "goType": "github.com/weakpixel/engine/physics.Mover",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Mover",
       "schema": {
         "type": "object",
         "properties": {
@@ -172,7 +172,7 @@
     {
       "name": "PhysicsBody",
       "doc": "Body makes an entity with a gfx.Transform and a [Velocity] a physics\nbody; add a collision.Collider for it to collide. It holds the tuning the\nintegrator reads every tick.\n\nA zero Body is a dynamic body of mass 1 without gravity: falling bodies\nset GravityScale to 1. The editor writes GravityScale 1 for a new Body.",
-      "goType": "github.com/weakpixel/engine/physics.Body",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Body",
       "schema": {
         "type": "object",
         "properties": {
@@ -271,7 +271,7 @@
     {
       "name": "PhysicsMaterial",
       "doc": "Material sets the surface behavior of a collider: a dynamic crate, a\nstatic wall or a kinematic platform. Without one, the collider uses\nConfig.DefaultMaterial; a Material is taken literally, so Friction 0 is\nice.\n\nThe two sides of a contact combine: bounce is the larger one, friction\nsqrt(a * b), the surface velocity is this side's SurfaceVel minus the\nother's.",
-      "goType": "github.com/weakpixel/engine/physics.Material",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Material",
       "schema": {
         "type": "object",
         "properties": {
@@ -314,7 +314,7 @@
     {
       "name": "Velocity",
       "doc": "Velocity is the speed of an entity in world units per second. Physics\nmoves bodies by it, [NewMoveSystem] moves other entities by it, and game\ncode sets it (a jump: v.Vel.Y = -300) or reads it (walk or idle).\n\nWhile a dynamic body stands on a kinematic body, its Velocity is relative\nto that body (the platform's motion is added on top); when it leaves, the\nplatform's velocity is added to it.",
-      "goType": "github.com/weakpixel/engine/physics.Velocity",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Velocity",
       "schema": {
         "type": "object",
         "properties": {

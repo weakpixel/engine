@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/formats/fileformat"
-	"github.com/weakpixel/engine/scriptgame"
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/game/scriptgame"
 )
 
 // checkStartFlags checks the flags --world, --room and --spawn by

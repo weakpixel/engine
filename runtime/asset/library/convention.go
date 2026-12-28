@@ -66,7 +66,7 @@ const (
 	KindVoice    Kind = "voice"          // *.voice.json
 	KindLanguage Kind = "language"       // *.lang.json
 	KindDialogue Kind = "dialogue"       // *.dialogue.json
-	KindScript   Kind = "script"         // *.gs
+	KindScript   Kind = "runtime/script"         // *.gs
 )
 
 // KindOf returns the kind of the file at p (a key's path, without "#sub")

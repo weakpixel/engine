@@ -29,7 +29,7 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/script"
 	"github.com/weakpixel/engine/support/worldedit"
 )
 

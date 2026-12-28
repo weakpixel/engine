@@ -619,7 +619,7 @@ PASS
 ok  	github.com/weakpixel/engine/runtime/room	0.741s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/script
+pkg: github.com/weakpixel/engine/runtime/script
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkMove1000-12           	    3523	    322445 ns/op	       0 B/op	       0 allocs/op
 BenchmarkMove1000-12           	    3775	    319548 ns/op	       0 B/op	       0 allocs/op
@@ -695,15 +695,15 @@ BenchmarkLibraryParse-12                          	   12420	     96381 ns/op	   
 BenchmarkLibraryParse-12                          	   12439	     96323 ns/op	   69131 B/op	    1282 allocs/op
 FAIL
 exit status 1
-FAIL	github.com/weakpixel/engine/script	85.293s
-?   	github.com/weakpixel/engine/script/api	[no test files]
+FAIL	github.com/weakpixel/engine/runtime/script	85.293s
+?   	github.com/weakpixel/engine/runtime/script/api	[no test files]
 PASS
-ok  	github.com/weakpixel/engine/script/bind	0.632s
+ok  	github.com/weakpixel/engine/runtime/script/bind	0.632s
 PASS
-ok  	github.com/weakpixel/engine/script/decl	0.405s
-?   	github.com/weakpixel/engine/script/internal/gameexport	[no test files]
+ok  	github.com/weakpixel/engine/runtime/script/decl	0.405s
+?   	github.com/weakpixel/engine/runtime/script/internal/gameexport	[no test files]
 PASS
-ok  	github.com/weakpixel/engine/scriptgame	0.690s
+ok  	github.com/weakpixel/engine/game/scriptgame	0.690s
 PASS
 ok  	github.com/weakpixel/engine/sheetfile	0.385s
 goos: darwin

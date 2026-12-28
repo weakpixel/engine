@@ -6,7 +6,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/hierarchy"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/render"
 )
 

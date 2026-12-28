@@ -12,9 +12,9 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/hierarchy"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/render/extract"
 )
@@ -84,7 +84,7 @@ func newScene(t testing.TB) *scene {
 			s.move(ctx)
 		}
 	})
-	s.sched.AddStage("hierarchy", hierarchy.NewSystem(s.w).Run)
+	s.sched.AddStage("runtime/hierarchy", hierarchy.NewSystem(s.w).Run)
 	s.sched.AddStage("render-prepare", extract.ResetQueue)
 	s.sched.AddRunner(s.sprs, extract.NewNineSliceExtract(s.w), extract.NewParallaxPanelExtract(s.w), extract.NewLabelExtract(s.w), extract.NewDebugExtract(s.w))
 	s.sched.AddRunner(extract.NewSortQueue(s.w))

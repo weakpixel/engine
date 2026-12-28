@@ -1,12 +1,12 @@
 {
   "version": 0,
   "generator": "wpix gen",
-  "package": "github.com/weakpixel/engine/script",
+  "package": "github.com/weakpixel/engine/runtime/script",
   "components": [
     {
       "name": "Script",
       "doc": "Behavior gives an entity a script: the behavior runner ([Behaviors])\ncalls the script's Spawn(self), Update(self, dt), Despawn(self) and\nevent handlers for it. An entity has at most one behavior.",
-      "goType": "github.com/weakpixel/engine/script.Behavior",
+      "goType": "github.com/weakpixel/engine/runtime/script.Behavior",
       "schema": {
         "type": "object",
         "properties": {
@@ -14,7 +14,7 @@
             "type": "string",
             "format": "asset",
             "description": "File is the *.gs file. The zero handle, a missing or a failed\nscript does nothing until a version compiles.",
-            "x-asset": "script"
+            "x-asset": "runtime/script"
           },
           "Params": {
             "type": "object",
@@ -45,7 +45,7 @@
     {
       "name": "ScriptData",
       "doc": "Data is a data bag: string-keyed, dynamic script data. As a component it\nholds one entity's data (e.ScriptData in scripts); as a resource,\ndata scripts share (res.ScriptData). In GOD files it is a JSON object\nof plain data: numbers, strings, bools, lists and objects, and entities\nas {\"$entity\": \"\u003cobject id\u003e\"}, mapped like entity fields.\n\nScripts write it, so editors hide it; it stays in files and saves.",
-      "goType": "github.com/weakpixel/engine/script.Data",
+      "goType": "github.com/weakpixel/engine/runtime/script.Data",
       "schema": {
         "x-go-type": "script.Data",
         "x-entity-refs": true

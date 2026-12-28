@@ -42,7 +42,7 @@ func renderScript(pkg *types.Package, exports []export) ([]byte, error) {
 	if strings.Contains(regs.String(), "reflect.") {
 		std = append(std, `"reflect"`)
 	}
-	mods = append(mods, `"github.com/weakpixel/engine/goscript"`, `"github.com/weakpixel/engine/script/bind"`)
+	mods = append(mods, `"github.com/weakpixel/engine/goscript"`, `"github.com/weakpixel/engine/runtime/script/bind"`)
 	for _, imp := range al.order {
 		spec := fmt.Sprintf("%q", imp.Path)
 		if path.Base(imp.Path) != imp.Name {

@@ -11,7 +11,7 @@ import (
 
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/project"
-	"github.com/weakpixel/engine/script/decl"
+	"github.com/weakpixel/engine/runtime/script/decl"
 )
 
 // scriptsPackage is the "package" of the GOD file of script libraries, and

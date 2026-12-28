@@ -16,11 +16,11 @@ type Kind string
 // The kinds. [Kind.Suffixes] has the names of each.
 const (
 	KindUnknown  Kind = ""         // no kind by name; a plain *.json or *.xml may have one by content
-	KindPrefab   Kind = "prefab"   // a GOD prefab document
+	KindPrefab   Kind = "runtime/prefab"   // a GOD prefab document
 	KindWorld    Kind = "world"    // a native world
 	KindEffect   Kind = "effect"   // a particle effect
 	KindAtlas    Kind = "atlas"    // a texture atlas with named frames
-	KindAnim     Kind = "anim"     // an animation definition
+	KindAnim     Kind = "runtime/anim"     // an animation definition
 	KindAseprite Kind = "aseprite" // an Aseprite export
 	KindMap      Kind = "map"      // a Tiled map
 	KindTileset  Kind = "tileset"  // a Tiled tileset
@@ -32,7 +32,7 @@ const (
 	KindLanguage Kind = "language" // a language of package speech
 	KindDialogue Kind = "dialogue" // a dialogue of package speech
 	KindBindings Kind = "bindings" // input bindings
-	KindScript   Kind = "script"   // a goscript file
+	KindScript   Kind = "runtime/script"   // a goscript file
 )
 
 // kinds is the one list of the asset files the engine reads: the asset

@@ -14,9 +14,9 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/host"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // TestHostDoesNotStart checks that the editor host runs Setup but not Start:
@@ -71,7 +71,7 @@ func (r *recorder) Send(b []byte) { r.msgs = append(r.msgs, string(b)) }
 // TestLoadHostGame checks the browser path: the game comes from text, and a
 // text that does not load names the file and position of every problem.
 func TestLoadHostGame(t *testing.T) {
-	good, err := os.ReadFile(filepath.Join("..", "..", "scriptgame", "testdata", "game", "game.gs"))
+	good, err := os.ReadFile(filepath.Join("..", "..", "game/scriptgame", "testdata", "game", "game.gs"))
 	if err != nil {
 		t.Fatal(err)
 	}

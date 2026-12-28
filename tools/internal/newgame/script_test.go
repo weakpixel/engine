@@ -15,8 +15,8 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/project"
-	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/scriptgame"
+	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/game/scriptgame"
 )
 
 // newScript writes a script project into a new folder and returns it.

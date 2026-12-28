@@ -38,7 +38,7 @@ const world = `{
       },
       "objects": [
         { "id": "player", "layer": "actors", "components": { "Sprite": { "Layer": 0 } } },
-        { "id": "chest", "layer": "actors", "prefab": "prefabs/chest.prefab.json", "components": {} },
+        { "id": "chest", "layer": "actors", "runtime/prefab": "prefabs/chest.prefab.json", "components": {} },
         { "id": "to-loft", "components": { "RoomExit": { "Target": "loft" } } }
       ]
     },

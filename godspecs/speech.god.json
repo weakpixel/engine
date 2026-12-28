@@ -1,12 +1,12 @@
 {
   "version": 0,
   "generator": "wpix gen",
-  "package": "github.com/weakpixel/engine/speech",
+  "package": "github.com/weakpixel/engine/runtime/speech",
   "components": [
     {
       "name": "DialogueBox",
       "doc": "DialogueBox plays a *.dialogue.json file on its entity: the current\nline types out into the entity's gfx.Label in its speaker's voice, and\nthe speaker's display name goes into the Label of Name. [Speech.Play]\nstarts it, [Speech.Next] is the game's \"advance\" input. The state of the\nrunning dialogue lives in the [Speech], not here.",
-      "goType": "github.com/weakpixel/engine/speech.DialogueBox",
+      "goType": "github.com/weakpixel/engine/runtime/speech.DialogueBox",
       "schema": {
         "type": "object",
         "properties": {
@@ -42,7 +42,7 @@
     {
       "name": "SpeechVoice",
       "doc": "Speaker gives an entity a voice. [Speech.Say] speaks a line with it; if\nthe entity has a gfx.Label, the system sets Label.Text to the part of the\nline said so far while it speaks. The state of the running line lives in\nthe [Speech], not here, so the component is plain authored data.",
-      "goType": "github.com/weakpixel/engine/speech.Speaker",
+      "goType": "github.com/weakpixel/engine/runtime/speech.Speaker",
       "schema": {
         "type": "object",
         "properties": {

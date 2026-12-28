@@ -21,8 +21,8 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/script/decl"
+	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/runtime/script/decl"
 	"github.com/weakpixel/engine/tools/wpix-editor/testdata/ext/spin"
 	"github.com/weakpixel/engine/tools/wpix-editor/testdata/game/testgame"
 )

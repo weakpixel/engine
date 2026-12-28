@@ -9,9 +9,9 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/scriptgame"
 	"github.com/weakpixel/engine/gameconfig"
-	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/scriptgame"
+	"github.com/weakpixel/engine/runtime/script"
 )
 
 // watchInterval is how often the player checks game.gs and the assets for

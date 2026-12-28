@@ -19,7 +19,7 @@ const (
 	markExport       = "script:export"
 	scriptOutputName = "zz__script.go"
 
-	bindPath   = "github.com/weakpixel/engine/script/bind"
+	bindPath   = "github.com/weakpixel/engine/runtime/script/bind"
 	assetPath  = "github.com/weakpixel/asset"
 	ecsPath    = "github.com/weakpixel/ecs"
 	gamePath   = "github.com/weakpixel/engine/game"
