@@ -15,9 +15,9 @@ A 2D game engine for Go: the Engine Runtime on Ebiten (module `github.com/weakpi
 | Area | Code | Read |
 | --- | --- | --- |
 | Packages, modules, dependency rules | everything | [architecture.md](doc/design/architecture.md), [packages.md](doc/design/packages.md) |
-| Game Objects, GOD, prefabs | `god`, `tools/wpix`, `tools/internal/{gen,goddoc}`, `testdata/gametypes`, `tools/internal/gen/testdata/extmod` | skill `game-object-gen` |
-| Engine Runtime | root packages: `game`, `gfx`, `render`, `extract`, `asset/library`, `assetkind`, `anim`, `tiled`, `tilemap`, `sound`, `input`, `camera`, `prefab`, `resolver`, `particles`, `tween`, `room`, `speech`, ... | [doc/guide/engine/](doc/guide/engine/README.md) |
-| goscript (scripting language) | `goscript`, `script` (engine integration) | [goscript.md](doc/design/goscript.md), [scripting.md](doc/design/scripting.md) |
+| Game Objects, GOD, prefabs | `runtime/god`, `tools/wpix`, `tools/internal/{gen,goddoc}`, `testdata/gametypes`, `tools/internal/gen/testdata/extmod` | skill `game-object-gen` |
+| Engine Runtime | root packages: `game`, `gfx`, `render`, `input`, `runtime/...`, `formats/...`, `support/...` | [doc/guide/engine/](doc/guide/engine/README.md) |
+| goscript (scripting language) | `goscript`, `runtime/script` (engine integration) | [goscript.md](doc/design/goscript.md), [scripting.md](doc/design/scripting.md) |
 | Web builds | `web` | [web.md](doc/guide/engine/web.md) |
 | Level editor, tools | `editor/...`, `tools/wpix-editor` | [editor.md](doc/design/editor.md), [editor-protocol.md](doc/design/editor-protocol.md), [tool-shell.md](doc/design/tool-shell.md) |
 | Benchmarks | `bench/` | [architecture.md](doc/design/architecture.md#cross-cutting-conventions) |
@@ -27,7 +27,7 @@ Other repositories:
 - **weakpixel/ecs, weakpixel/asset, weakpixel/voice** are their own modules and never name the engine. A change merges there first; then an engine PR bumps the version (`go.mod`, and `extmod` for ECS; `go mod tidy`). Work across them with an untracked `go.work` (`go work init . ../ecs`), never a committed `replace`, and never edit the module cache.
 - **weakpixel/studio** is the editor host: it speaks the editor and tool protocols (`hostlink.Version`), and a protocol change merges here first.
 - **The demos and weakpixel/contrib** (optional add-on modules) build on this module; nothing here imports them, and the docs don't name the demos.
-- `god`, [generator.go.tpl](tools/internal/gen/generator.go.tpl) and generated Game Object code use the ECS API: an ECS change that breaks them updates them in the same change.
+- `runtime/god`, [generator.go.tpl](tools/internal/gen/generator.go.tpl) and generated Game Object code use the ECS API: an ECS change that breaks them updates them in the same change.
 
 ## Workflow
 
@@ -58,12 +58,12 @@ While iterating, run only the tests of the packages you changed, with long outpu
 - **Import rules, enforced by `go test ./internal/deps/`:**
   - `god` imports only the ECS and the stdlib; `golang.org/x/tools` only in `tools/internal/gen`.
   - Ebiten only in `render`, `sound`, `input/ebiteninput`, `game`, `editor`, `tools/wpix-editor` and tests of `tools/internal/anim`; debugui only in `editor/toolshell/debugpanel` and `tools/wpix-editor/internal/native`.
-  - stdlib only: `input` (panics start `input: `), `anim/animfile`, `tiled`; `asset/library` adds only the asset module and `fileformat`.
+  - stdlib only: `input` (panics start `input: `), `formats/animfile`, `formats/tiled`; `runtime/asset/library` adds only the asset module and `formats/fileformat`.
   - `gfx` imports neither Ebiten nor `render`; `render` never imports `ecs`.
   - Cobra only under `tools/` and never in the js/wasm build of `wpix-editor`; shared CLI helpers in `tools/internal/cli`.
   - Pixel-reading tests need a display and use the `ebitentest` build tag.
 - **Generated Game Object code uses exported ECS API only**: it must compile from other modules (`extmod`).
-- **Panics for programmer errors, errors for bad input.** `god` panics start with `god: `.
+- **Panics for programmer errors, errors for bad input.** `runtime/god` panics start with `god: `.
 - **Hot paths are 0 allocs/op** (generated views, extract systems, `Renderer.Draw`, asset `Store.Get`), enforced with `testing.AllocsPerRun` tests.
 
 ## Code quality and conventions
@@ -82,6 +82,6 @@ While iterating, run only the tests of the packages you changed, with long outpu
 | --- | --- |
 | `plan`, `implement` | The user runs `/plan` or `/implement` |
 | `engine-status` | Checking what is built, partial or not started, or what to do next |
-| `game-object-gen` | `wpix gen`, its template or tests, `testdata/gametypes`, `extmod`, GOD JSON, `god` |
+| `game-object-gen` | `wpix gen`, its template or tests, `testdata/gametypes`, `extmod`, GOD JSON, `runtime/god` |
 | `doc-writer` | Any documentation change (runs on Haiku) |
 | `editor-edits` | Adding an editor edit or a protocol message: protocol or text edit, and where the text change lives |
