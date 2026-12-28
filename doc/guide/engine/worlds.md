@@ -299,11 +299,11 @@ A world and each of its rooms can carry a `camera` block that sets how the [foll
 
 ```json
 {
-  "runtime/camera": { "mode": "smooth", "zoom": { "mode": "fit", "integer": true }, "blend": 0.4 },
+  "camera": { "mode": "smooth", "zoom": { "mode": "fit", "integer": true }, "blend": 0.4 },
   "rooms": [
-    { "id": "start", "runtime/camera": { "mode": "static" } },
-    { "id": "loft", "runtime/camera": { "axes": "x", "zoom": { "mode": "fixed", "value": 2 } } },
-    { "id": "yard", "runtime/camera": { "mode": "spring", "spring": { "damping": 0.7 }, "lookAhead": { "on": true, "distance": 40 } } }
+    { "id": "start", "camera": { "mode": "static" } },
+    { "id": "loft", "camera": { "axes": "x", "zoom": { "mode": "fixed", "value": 2 } } },
+    { "id": "yard", "camera": { "mode": "spring", "spring": { "damping": 0.7 }, "lookAhead": { "on": true, "distance": 40 } } }
   ]
 }
 ```
@@ -437,7 +437,7 @@ A room's `objects` is one [GOD document](../god/game-object-definition.md#docume
 - **Prefab instances.** The record's `layer` applies to the instance's root and its `LayerAbsolute` parts, so the prefab's own order (a shadow under the body, a sword over the hero) survives:
 
 ```json
-{ "id": "chest", "layer": "actors", "runtime/prefab": "prefabs/chest.prefab.json", "components": {} }
+{ "id": "chest", "layer": "actors", "prefab": "prefabs/chest.prefab.json", "components": {} }
 ```
 
 - **Position.** The `Transform.Pos` of every object without a `Parent` is moved by the room's `position`; children follow through the hierarchy. Object positions in the document are room-local.
