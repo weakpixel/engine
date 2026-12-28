@@ -85,7 +85,7 @@ rig := camera.Rig{
 }
 ```
 
-This camera eases after the target, ignores small moves inside the dead zone, and looks ahead in the direction of motion. The tested version is `ExampleRig` in [camera/example_test.go](../../../camera/example_test.go).
+This camera eases after the target, ignores small moves inside the dead zone, and looks ahead in the direction of motion. The tested version is `ExampleRig` in [camera/example_test.go](../../../runtime/camera/example_test.go).
 
 ## Bounds
 
@@ -239,7 +239,7 @@ s.AddStage("runtime/camera")
 s.AddRunner(camera.NewSystem(w))
 ```
 
-The full version is `ExampleSystem` in [camera/example_test.go](../../../camera/example_test.go).
+The full version is `ExampleSystem` in [camera/example_test.go](../../../runtime/camera/example_test.go).
 
 ## Tuning tips
 

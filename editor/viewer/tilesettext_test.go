@@ -12,7 +12,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/formats/tiled"
-	"github.com/weakpixel/engine/formats/tiled/tilesetedit"
+	"github.com/weakpixel/engine/formats/tilesetedit"
 )
 
 // hostLog is a host that keeps the messages.

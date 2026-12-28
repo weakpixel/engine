@@ -297,7 +297,7 @@ func (g *Game) Layout(outW, outH int) (int, int) {
 }
 ```
 
-The full wiring is compiled in [extract/example_test.go](../../../extract/example_test.go).
+The full wiring is compiled in [extract/example_test.go](../../../render/extract/example_test.go).
 
 ### The frame contract
 

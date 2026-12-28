@@ -1,6 +1,6 @@
 # Script-only games
 
-Design of games made of goscript only: package [`scriptgame`](../../scriptgame/doc.go) and the command [`wpix-runtime`](../../tools/wpix-runtime/main.go).
+Design of games made of goscript only: package [`scriptgame`](../../game/scriptgame/doc.go) and the command [`wpix-runtime`](../../tools/wpix-runtime/main.go).
 The guide is [script-games.md](../guide/engine/script-games.md).
 
 ## Decisions

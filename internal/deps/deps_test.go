@@ -167,7 +167,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name: "script/decl and internal/gamemark use only god, internal/marker and the standard library",
-			pkgs: []string{"script/decl", "internal/gamemark"},
+			pkgs: []string{"runtime/script/decl", "internal/gamemark"},
 			allowed: func(dep string) bool {
 				return isECS(dep) || dep == root+"runtime/god" || dep == root+"internal/marker" || dep == root+"internal/gamemark"
 			},
@@ -177,7 +177,7 @@ func TestPackageDependencyRules(t *testing.T) {
 			name: "headless engine packages and tools do not import Ebiten",
 			pkgs: []string{
 				"xmath", "runtime/asset/library", "runtime/assetkind", "input", "gfx", "formats/animfile", "formats/tiled", "formats/textureatlas", "formats/atlasfile",
-				"formats/fxfile", "runtime/tween", "runtime/collision", "runtime/physics", "script/decl", "internal/gamemark",
+				"formats/fxfile", "runtime/tween", "runtime/collision", "runtime/physics", "runtime/script/decl", "internal/gamemark",
 				// The command-line tools run without a display. Their tests may
 				// still use render; listDeps ignores test imports.
 				"tools/internal/anim", "tools/internal/assets", "tools/internal/framelog", "tools/internal/newgame", "tools/internal/goddoc", "tools/internal/gen", "tools/internal/mcpserver", "tools/wpix", "tools/wpix/cmd",
@@ -292,7 +292,7 @@ func TestPackageDependencyRules(t *testing.T) {
 			name: "anim does not know collision",
 			pkgs: []string{"runtime/anim", "render/extract"},
 			allowed: func(dep string) bool {
-				return dep != root+"runtime/collision" && dep != root+"anim/animbody"
+				return dep != root+"runtime/collision" && dep != root+"runtime/anim/animbody"
 			},
 			reason: "anim and extract must not depend on collision: the anim-body sync lives in anim/animbody",
 		},
