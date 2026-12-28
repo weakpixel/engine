@@ -100,7 +100,7 @@ A [script game](script-games.md) needs none of this: its root runs behaviors in 
 ```go
 e.AddRunner(game.StageSimulate, "player input", playerInput)
 e.AddRunner(game.StageSimulate, "behaviors", script.Behaviors())
-e.AddRunner(game.StageSimulate, "runtime/physics", game.Wrap(phys))
+e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
 pause.AddRunner(game.StageSimulate, "behaviors", script.Behaviors())
 ```
 

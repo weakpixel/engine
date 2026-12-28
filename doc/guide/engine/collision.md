@@ -11,7 +11,7 @@ var (
 
 sys := collision.NewSystem(e.World(), collision.Config{})
 e.AddRunner(game.StageSimulate, "mover", mover)
-e.AddRunner(game.StageSimulate, "runtime/collision", game.Wrap(sys))
+e.AddRunner(game.StageSimulate, "collision", game.Wrap(sys))
 e.AddRunner(game.StageSimulate, "pickups", pickups) // after the moves, before the readers
 
 hero := e.World().NewEntity(gfx.Transform{Pos: start},

@@ -10,7 +10,7 @@ var (
 
 phys := physics.NewSystem(e.World(), physics.Config{Gravity: gfx.Vec2{Y: 980}})
 e.AddRunner(game.StageSimulate, "player input", playerInput)
-e.AddRunner(game.StageSimulate, "runtime/physics", game.Wrap(phys))
+e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
 e.AddRunner(game.StageSimulate, "landing dust", landingDust) // after Velocity writers, before readers
 phys.Space().AddTiles(walls, collision.TileOptions{Layer: Wall})
 

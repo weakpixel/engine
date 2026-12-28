@@ -76,7 +76,7 @@ func (s *HeroSystem) Run(ctx *game.Context) {
 }
 
 e.AddRunner(game.StageSimulate, "hero", &HeroSystem{})
-e.AddRunner(game.StageSimulate, "runtime/physics", game.Wrap(physics.NewSystem(e.World(), physics.Config{})))
+e.AddRunner(game.StageSimulate, "physics", game.Wrap(physics.NewSystem(e.World(), physics.Config{})))
 ```
 
 | Field | What |
