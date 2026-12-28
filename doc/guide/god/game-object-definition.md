@@ -634,10 +634,10 @@ A prefab file is a serialized GOD document with **one or more objects**, each va
 
 The optional top-level `"name"` labels the file for editors (`Prefab.Name()`); a variant does not inherit its base's name. Its `"id"` is optional with one object; entity references inside the prefab may point at it (a reference to `"self"` is a reference to each spawned copy). Every entity reference in a prefab must name an object of the same prefab (`unknown object id "x"`).
 
-**Instances.** A document entry with `"prefab"` is an instance. Its `components` are **overrides**, merged into the prefab's components:
+**Instances.** A document entry with `"runtime/prefab"` is an instance. Its `components` are **overrides**, merged into the prefab's components:
 
 ```json
-{"id": "k1", "prefab": "prefabs/knight.prefab.json", "components": {"game.Transform": {"X": 5}}}
+{"id": "k1", "runtime/prefab": "prefabs/knight.prefab.json", "components": {"game.Transform": {"X": 5}}}
 ```
 
 - JSON objects merge key by key, recursively: `{"game.Transform": {"X": 5}}` changes `X` and keeps the prefab's `Y`, so a later change to the prefab reaches every instance that did not override that field.
@@ -646,7 +646,7 @@ The optional top-level `"name"` labels the file for editors (`Prefab.Name()`); a
 - `group` and `class` are refused like on any object (`ErrClass`).
 - The merged object is validated like any other, with the usual error texts; errors carry the `objects[i]:` prefix.
 
-**Variants.** A prefab's object may itself be an instance of another prefab (its base), with overrides: `{"objects": [{"prefab": "prefabs/knight.prefab.json", "components": {"game.Weapon": {...}}}]}`. Chains are limited to 16 prefabs; a cycle is an error naming it (`prefab cycle: a -> b -> a`).
+**Variants.** A prefab's object may itself be an instance of another prefab (its base), with overrides: `{"objects": [{"runtime/prefab": "prefabs/knight.prefab.json", "components": {"game.Weapon": {...}}}]}`. Chains are limited to 16 prefabs; a cycle is an error naming it (`prefab cycle: a -> b -> a`).
 
 #### Multi-object prefabs
 
@@ -665,7 +665,7 @@ A prefab file may hold several objects: a root plus objects that belong to it, l
 - `components` overrides the root, as before. **`children`** maps a part id to that part's component overrides, merged like `components`:
 
   ```json
-  {"id": "k1", "prefab": "prefabs/knight.prefab.json",
+  {"id": "k1", "runtime/prefab": "prefabs/knight.prefab.json",
    "components": {"game.Transform": {"X": 440, "Y": 250}},
    "children": {"sword": {"Sprite": {"ID": "items/axe.png"}}, "shadow": null}}
   ```
@@ -676,7 +676,7 @@ A prefab file may hold several objects: a root plus objects that belong to it, l
 - `PrefabPartOf(world, e)` returns the prefab key and part id of an entity; `PrefabOf` still returns the key.
 - The same expansion is a method: `(*Prefab).ExpandInstance(PrefabEntry)` returns the plain objects of an entry (`ID`, `Components`, `Part`), root first. The level editor uses it. `Prefab.Expand` and `Prefab.Overrides` stay what they were and see only the root.
 
-**Nesting.** An object of a prefab file after the first may itself be an instance of another prefab (`{"id": "horse", "prefab": "prefabs/horse.prefab.json", "children": {...}}`). Parsing flattens it the same way: the knight's parts are `knight`, `sword`, `horse`, `horse/saddle`, and an instance overrides `"children": {"horse/saddle": {...}}`. The nested instance needs an `id`, like every object of a multi-object prefab.
+**Nesting.** An object of a prefab file after the first may itself be an instance of another prefab (`{"id": "horse", "runtime/prefab": "prefabs/horse.prefab.json", "children": {...}}`). Parsing flattens it the same way: the knight's parts are `knight`, `sword`, `horse`, `horse/saddle`, and an instance overrides `"children": {"horse/saddle": {...}}`. The nested instance needs an `id`, like every object of a multi-object prefab.
 
 **Variants of multi-object prefabs.** A variant's first object is an instance of its base and may use `children`. It inherits the base's part ids unqualified, so instances of the variant address the same names (`sword`, not `<root id>/sword`). It keeps the base's root id unless it names its own, and may add objects after its first; their ids must not clash with the base's (`duplicate id "sword" (also in base "k")`) and they reference base parts by their plain ids.
 
@@ -716,7 +716,7 @@ before. A reference to an entity that is not among `objs` (stale or simply not p
 and two objects with the same final id are errors. Editors that want stable diffs give
 every object an `ID` before saving.
 
-An `Object` with `Prefab` set is written as an instance: `"prefab"`, and as `components` only what differs from the prefab (sub-objects reduced to
+An `Object` with `Prefab` set is written as an instance: `"runtime/prefab"`, and as `components` only what differs from the prefab (sub-objects reduced to
 their changed keys, a removed component as `null`, a field the entity has at its
 default while the prefab changes it written as that default; both sides are compared
 [filled](#defaults)); `components` is omitted when nothing differs. The objects of an instance of a [multi-object prefab](#multi-object-prefabs) (`Object.Part` set) are folded into the root's `children`. So `Deserialize`
@@ -765,7 +765,7 @@ parts an instance expands to names the entry and the part: `objects[1] part "swo
 | `children` value that is not an object or null | `objects[0]: children.sword: expected an object of components or null` |
 | Removed part still referenced | `objects[0]: children: removing "sword" leaves "glint" with a reference to it` |
 | Error in a part's components | `objects[0] part "sword": component Sprite: $.ID: ...` |
-| `children` without `prefab` | `objects[0]: "children" needs a "prefab"` |
+| `children` without `prefab` | `objects[0]: "children" needs a "runtime/prefab"` |
 | `Serialize`: part without its root | `objects[3]: part "sword" of prefab "p.prefab.json" has no root object "k1"` |
 | `Serialize`: part with the wrong ID | `objects[3]: part "sword" of prefab "p.prefab.json" needs the ID "<root ID>/sword", has "k1/axe"` |
 | Variant or nesting cycle | `prefab "a": prefab cycle: a -> b -> a` |

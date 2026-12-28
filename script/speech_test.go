@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/speech"
+	"github.com/weakpixel/engine/runtime/speech"
 )
 
 // talker says one line on its first Update and prints its speech events.

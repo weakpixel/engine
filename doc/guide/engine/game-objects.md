@@ -122,7 +122,7 @@ An optional top-level `"layer"` names the [screen layer](screen-layers.md#puttin
 **In a room**, an entry names the prefab and overrides what differs:
 
 ```json
-{"id": "villager-left",  "prefab": "global/prefabs/villager.prefab.json",
+{"id": "villager-left",  "runtime/prefab": "global/prefabs/villager.prefab.json",
  "components": {"Transform": {"Pos": {"X": 440, "Y": 250}}}}
 ```
 

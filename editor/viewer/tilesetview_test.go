@@ -17,7 +17,7 @@ import (
 // animTileset is a 4 x 2 single-image tileset whose tile 0 plays tiles 0 and
 // 1, 100 ms each, and has one collision rectangle.
 const animTileset = `{"columns":4,"image":"t.png","imageheight":32,"imagewidth":64,"margin":0,"spacing":0,
- "name":"anim","tilecount":8,"tilewidth":16,"tileheight":16,
+ "name":"runtime/anim","tilecount":8,"tilewidth":16,"tileheight":16,
  "tiles":[{"id":0,"animation":[{"tileid":0,"duration":100},{"tileid":1,"duration":100}],
    "objectgroup":{"draworder":"index","name":"","objects":[{"id":1,"x":2,"y":2,"width":8,"height":8,"visible":true}],"opacity":1,"type":"objectgroup","visible":true,"x":0,"y":0}}]}`
 

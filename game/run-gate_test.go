@@ -6,7 +6,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tween"
+	"github.com/weakpixel/engine/runtime/tween"
 )
 
 // TestRunModes holds the rows of the table in

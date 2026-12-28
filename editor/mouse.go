@@ -9,7 +9,7 @@ import (
 	"github.com/weakpixel/engine/editor/camzoom"
 	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/input"
 )
 

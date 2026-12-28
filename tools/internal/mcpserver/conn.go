@@ -220,7 +220,7 @@ func (c *client) handle(raw []byte) {
 	case "entities":
 		c.entities = json.RawMessage(bytes.Clone(raw))
 		c.entitiesN++
-	case "camera":
+	case "runtime/camera":
 		c.camera = cameraState{X: m.X, Y: m.Y, Zoom: m.Zoom}
 		c.cameraN++
 	case "edit", "create", "field", "roomMove", "roomCreate", "roomResize", "tiles", "tileLayerResize":
@@ -573,7 +573,7 @@ func (c *client) setCamera(ctx context.Context, x, y, zoom float64) (cameraState
 	if zoom <= 0 {
 		zoom = 1
 	}
-	if _, err := c.sendSync(ctx, map[string]any{"type": "camera", "x": x, "y": y, "zoom": zoom}); err != nil {
+	if _, err := c.sendSync(ctx, map[string]any{"type": "runtime/camera", "x": x, "y": y, "zoom": zoom}); err != nil {
 		return cameraState{}, err
 	}
 	c.mu.Lock()

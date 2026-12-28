@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // A host can hide a world layer in the editor's view only, to make working

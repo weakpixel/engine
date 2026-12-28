@@ -22,7 +22,7 @@ func TestTypeChecks(t *testing.T) {
 		{"nested field", "package behavior\nfunc Spawn(self) { self.test.Health.Box.Min.Z = 1 }", "Vec2 has no field Z"},
 		{"vec2 field", "package behavior\nfunc Update(self, dt) { self.test.Vel.V.X += \"a\" }", "operator + not defined on float and string"},
 		{"color field", "package behavior\nfunc Spawn(self) { self.test.Health.Tint.R = 1.5 }", "cannot use float as int in assignment"},
-		{"collision", "package behavior\nfunc Enter(self, other) { other.test.Vell = nil }", "Entity has no field test.Vell"},
+		{"runtime/collision", "package behavior\nfunc Enter(self, other) { other.test.Vell = nil }", "Entity has no field test.Vell"},
 		{"resource", "func f() { res.Settings.Sped = 1 }", "res.Settings has no field Sped"},
 		{"resource field type", `func f() { res.Settings.Level = "a" }`, "cannot use string as int in assignment"},
 		{"bag is a dict", "package behavior\nfunc Spawn(self) { self.ScriptData = 1 }", "cannot use int as dict in assignment"},

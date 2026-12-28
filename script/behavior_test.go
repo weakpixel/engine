@@ -7,12 +7,12 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/physics"
+	"github.com/weakpixel/engine/runtime/physics"
 )
 
 const batV1 = `package behavior

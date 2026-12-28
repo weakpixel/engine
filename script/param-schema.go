@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/goscript"
 )
 

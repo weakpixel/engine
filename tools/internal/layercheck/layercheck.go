@@ -12,7 +12,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/project"
 	"github.com/weakpixel/engine/formats/worldfile"

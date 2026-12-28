@@ -4,10 +4,10 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/physics"
+	"github.com/weakpixel/engine/runtime/physics"
 )
 
 // physicsMoveAndSlide moves e by delta against the solids its collider

@@ -8,10 +8,10 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/script/decl"
-	"github.com/weakpixel/engine/tween"
+	"github.com/weakpixel/engine/runtime/tween"
 	"github.com/weakpixel/engine/xmath"
 )
 

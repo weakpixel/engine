@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"path"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // CheckNesting returns an error when, in a prefab [Stage], an instance of

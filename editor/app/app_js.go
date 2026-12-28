@@ -24,15 +24,15 @@ import (
 	// in every game's own. Most are linked anyway; room is not, and the
 	// blank imports keep that from depending on chance. internal/deps
 	// checks the list.
-	_ "github.com/weakpixel/engine/camera"
-	_ "github.com/weakpixel/engine/collision"
+	_ "github.com/weakpixel/engine/runtime/camera"
+	_ "github.com/weakpixel/engine/runtime/collision"
 	_ "github.com/weakpixel/engine/editor/feature"
 	_ "github.com/weakpixel/engine/gfx"
-	_ "github.com/weakpixel/engine/hierarchy"
-	_ "github.com/weakpixel/engine/physics"
-	_ "github.com/weakpixel/engine/room"
+	_ "github.com/weakpixel/engine/runtime/hierarchy"
+	_ "github.com/weakpixel/engine/runtime/physics"
+	_ "github.com/weakpixel/engine/runtime/room"
 	_ "github.com/weakpixel/engine/script"
-	_ "github.com/weakpixel/engine/speech"
+	_ "github.com/weakpixel/engine/runtime/speech"
 )
 
 // Main is the main of a js/wasm wpix-editor. It runs the tool of the kind

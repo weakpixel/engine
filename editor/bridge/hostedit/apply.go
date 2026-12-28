@@ -5,14 +5,14 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // Apply applies one game → host world message to the world text and returns
 // the new text. msg is the message's JSON as the game sent it. handled is
 // false, with no text and no error, for a message this package does not
-// write: another type, and an "edit", "create" or "field" without a "room"
+// write: another type, and an "edit", "create" or "field" without a "runtime/room"
 // (those edit a prefab). On an error the text is not changed and no text is
 // returned; the host reports it and keeps its document.
 //
@@ -22,7 +22,7 @@ import (
 func Apply(text, msg []byte) (next []byte, handled bool, err error) {
 	var head struct {
 		Type string `json:"type"`
-		Room string `json:"room"`
+		Room string `json:"runtime/room"`
 	}
 	if err := json.Unmarshal(msg, &head); err != nil {
 		return nil, false, fmt.Errorf("hostedit: %w", err)
@@ -49,7 +49,7 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 	switch typ {
 	case "roomMove":
 		var m struct {
-			Room string  `json:"room"`
+			Room string  `json:"runtime/room"`
 			X    float64 `json:"x"`
 			Y    float64 `json:"y"`
 		}
@@ -59,7 +59,7 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 		return worldedit.MoveRoom(text, m.Room, vec{X: m.X, Y: m.Y})
 	case "roomCreate":
 		var m struct {
-			Room     string `json:"room"`
+			Room     string `json:"runtime/room"`
 			Position vec    `json:"position"`
 			Size     vec    `json:"size"`
 		}
@@ -69,7 +69,7 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 		return worldedit.CreateRoom(text, m.Room, m.Position, m.Size)
 	case "roomResize":
 		var m struct {
-			Room     string            `json:"room"`
+			Room     string            `json:"runtime/room"`
 			Position vec               `json:"position"`
 			Size     vec               `json:"size"`
 			Layers   []layerShift      `json:"layers"`
@@ -89,7 +89,7 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 		return worldedit.ResizeRoom(text, m.Room, m.Position, m.Size, layers, edits)
 	case "tiles":
 		var m struct {
-			Room  string               `json:"room"`
+			Room  string               `json:"runtime/room"`
 			Layer string               `json:"layer"`
 			Cells [][2]json.RawMessage `json:"cells"`
 		}
@@ -108,7 +108,7 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 		return worldedit.SetTiles(text, m.Room, m.Layer, cells)
 	case "tileLayerResize":
 		var m struct {
-			Room       string           `json:"room"`
+			Room       string           `json:"runtime/room"`
 			Layer      string           `json:"layer"`
 			CellOrigin worldfile.Point  `json:"cellOrigin"`
 			Width      int              `json:"width"`
@@ -121,7 +121,7 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 		return worldedit.ResizeTileLayer(text, m.Room, m.Layer, m.CellOrigin, m.Width, m.Height, m.Tiles)
 	case "edit":
 		var m struct {
-			Room string `json:"room"`
+			Room string `json:"runtime/room"`
 			worldObjectEdit
 		}
 		if err := json.Unmarshal(msg, &m); err != nil {
@@ -130,7 +130,7 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 		return worldedit.SetObjectComponent(text, m.Room, m.edit())
 	case "create":
 		var m struct {
-			Room   string          `json:"room"`
+			Room   string          `json:"runtime/room"`
 			Object json.RawMessage `json:"object"`
 		}
 		if err := json.Unmarshal(msg, &m); err != nil {
@@ -142,7 +142,7 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 		return worldedit.AddObject(text, m.Room, m.Object)
 	case "field":
 		var m struct {
-			Room  string   `json:"room"`
+			Room  string   `json:"runtime/room"`
 			ID    string   `json:"id"`
 			Field []string `json:"field"`
 			Value string   `json:"value"`

@@ -2,13 +2,13 @@ package game
 
 import (
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/anim"
+	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/input/inputsys"
-	"github.com/weakpixel/engine/prefab"
+	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/sound"
-	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/sound"
+	"github.com/weakpixel/engine/runtime/tilemap"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // Stores gives typed access to the asset stores of an [Engine]:

@@ -18,7 +18,7 @@ func TestStagePartsAttachToRoot(t *testing.T) {
 
 	for _, msg := range []string{
 		`{"type":"create","preset":"Sprite"}`,
-		`{"type":"create","prefab":"lamp.prefab.json"}`,
+		`{"type":"create","runtime/prefab":"lamp.prefab.json"}`,
 	} {
 		stage.recv(msg)
 		created := stage.host.take("create")

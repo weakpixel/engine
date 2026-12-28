@@ -6,7 +6,7 @@ import (
 
 	"github.com/weakpixel/asset"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // Reading a room's objects costs far more than creating them, so the engine

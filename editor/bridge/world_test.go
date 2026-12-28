@@ -17,7 +17,7 @@ import (
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 
@@ -81,7 +81,7 @@ func TestWorldOpenSendsRoomsAndLayers(t *testing.T) {
 	// The first document opens the world: the lists go out with the open
 	// and again with "applied".
 	rooms := f.host.take("rooms")
-	if len(rooms) != 2 || rooms[1]["room"] != "" {
+	if len(rooms) != 2 || rooms[1]["runtime/room"] != "" {
 		t.Fatalf("rooms %v", rooms)
 	}
 	list := rooms[1]["rooms"].([]any)
@@ -104,7 +104,7 @@ func TestWorldOpenSendsRoomsAndLayers(t *testing.T) {
 	if a := f.host.take("applied"); len(a) != 1 || a[0]["error"] != "" {
 		t.Fatalf("applied %v", a)
 	}
-	if r := f.host.take("rooms"); len(r) != 1 || r[0]["room"] != "start" {
+	if r := f.host.take("rooms"); len(r) != 1 || r[0]["runtime/room"] != "start" {
 		t.Fatalf("rooms %v", r)
 	}
 	if o := f.host.take("objects"); len(o) == 0 || len(o[len(o)-1]["objects"].([]any)) != 1 {
@@ -126,7 +126,7 @@ func TestWorldEditCarriesRoom(t *testing.T) {
 	// Edit event goes out as a message.
 	f.b.event(editor.Edit{ID: "hero", Component: editor.TransformKey, JSON: json.RawMessage(`{"Pos":{"X":12,"Y":0}}`)})
 	edits := f.host.take("edit")
-	if len(edits) != 1 || edits[0]["room"] != "start" || edits[0]["id"] != "hero" {
+	if len(edits) != 1 || edits[0]["runtime/room"] != "start" || edits[0]["id"] != "hero" {
 		t.Fatalf("edits %v", edits)
 	}
 }
@@ -138,7 +138,7 @@ func TestWorldFieldCarriesRoom(t *testing.T) {
 	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`, worldRecord("hero", "actors", 10, 0))))
 	f.recv(`{"type":"assetField","id":"hero","field":["Sprite","ID"],"path":"t.png"}`)
 	got := f.host.take("field")
-	if len(got) != 1 || got[0]["room"] != "start" || got[0]["id"] != "hero" || got[0]["value"] != "t.png" {
+	if len(got) != 1 || got[0]["runtime/room"] != "start" || got[0]["id"] != "hero" || got[0]["value"] != "t.png" {
 		t.Fatalf("field %v", got)
 	}
 }
@@ -160,7 +160,7 @@ func TestWorldRoomMove(t *testing.T) {
 	})
 	f.b.event(editor.RoomMove{Room: "start", X: -32, Y: 16})
 	mv := f.host.take("roomMove")
-	if len(mv) != 1 || mv[0]["room"] != "start" || mv[0]["x"] != float64(-32) || mv[0]["y"] != float64(16) {
+	if len(mv) != 1 || mv[0]["runtime/room"] != "start" || mv[0]["x"] != float64(-32) || mv[0]["y"] != float64(16) {
 		t.Fatalf("roomMove %v", mv)
 	}
 	f.recv(textMsg("document", "", bridgeWorld(`{"x":-32,"y":16}`)))
@@ -181,13 +181,13 @@ func TestWorldRoomMove(t *testing.T) {
 
 // TestWorldRoomOpen: a double click on a room of the overview sends
 // "roomOpen" with the room; the host opens the room view with "open". No
-// room (the overview, from a room view) sends "room": "".
+// room (the overview, from a room view) sends "runtime/room": "".
 func TestWorldRoomOpen(t *testing.T) {
 	f := worldFixture(t, "w.world.json")
 	f.recv(textMsg("document", "", bridgeWorld(`{"x":-64,"y":32}`)))
 	f.b.event(editor.RoomOpen{Room: "start"})
 	got := f.host.take("roomOpen")
-	if len(got) != 1 || got[0]["room"] != "start" || len(got[0]) != 2 {
+	if len(got) != 1 || got[0]["runtime/room"] != "start" || len(got[0]) != 2 {
 		t.Fatalf("roomOpen %v, want {type, room}", got)
 	}
 	f.b.event(editor.RoomOpen{})
@@ -195,13 +195,13 @@ func TestWorldRoomOpen(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("roomOpen %v, want one", got)
 	}
-	if room, ok := got[0]["room"]; !ok || room != "" {
+	if room, ok := got[0]["runtime/room"]; !ok || room != "" {
 		t.Fatalf("roomOpen %v, want room \"\"", got)
 	}
 }
 
 // TestWorldRoomSelection: the overview's selected room goes to the host as
-// "roomSelection", "room": "" for none.
+// "roomSelection", "runtime/room": "" for none.
 func TestWorldRoomSelection(t *testing.T) {
 	f := worldFixture(t, "w.world.json")
 	f.recv(textMsg("document", "", bridgeWorld(`{"x":-64,"y":32}`)))
@@ -211,7 +211,7 @@ func TestWorldRoomSelection(t *testing.T) {
 		if len(got) != 1 || len(got[0]) != 2 {
 			t.Fatalf("roomSelection %v, want one {type, room}", got)
 		}
-		if r, ok := got[0]["room"]; !ok || r != room {
+		if r, ok := got[0]["runtime/room"]; !ok || r != room {
 			t.Fatalf("roomSelection %v, want room %q", got, room)
 		}
 	}
@@ -270,7 +270,7 @@ func TestWorldRoomCreate(t *testing.T) {
 	settleWorld(t, f)
 	f.b.event(editor.RoomCreate{Room: "room-1", Position: gfx.Vec2{X: 96, Y: 8}, Size: gfx.Vec2{X: 48, Y: 32}})
 	got := f.host.take("roomCreate")
-	want := `[{"position":{"x":96,"y":8},"room":"room-1","size":{"x":48,"y":32},"type":"roomCreate"}]`
+	want := `[{"position":{"x":96,"y":8},"runtime/room":"room-1","size":{"x":48,"y":32},"type":"roomCreate"}]`
 	if raw, _ := json.Marshal(got); string(raw) != want {
 		t.Fatalf("roomCreate %s\nwant %s", raw, want)
 	}
@@ -303,7 +303,7 @@ func TestWorldRoomResize(t *testing.T) {
 	got := f.host.take("roomResize")
 	want := `[{"edits":[{"component":"Transform","id":"hero","json":{"Pos":{"X":26,"Y":4}},"override":true}],` +
 		`"layers":[{"cellOrigin":{"x":2,"y":0},"layer":"ground"}],` +
-		`"position":{"x":-80,"y":32},"room":"start","size":{"x":80,"y":32},"type":"roomResize"}]`
+		`"position":{"x":-80,"y":32},"runtime/room":"start","size":{"x":80,"y":32},"type":"roomResize"}]`
 	if raw, _ := json.Marshal(got); string(raw) != want {
 		t.Fatalf("roomResize %s\nwant %s", raw, want)
 	}
@@ -364,10 +364,10 @@ func TestWorldCreate(t *testing.T) {
 		t.Fatalf("errors %v", errs)
 	}
 	f.recv(textMsg("open", "w.world.json#start", bridgeWorld(`{"x":-64,"y":32}`)))
-	f.recv(`{"type":"camera","x":-60,"y":40,"zoom":1}`)
+	f.recv(`{"type":"runtime/camera","x":-60,"y":40,"zoom":1}`)
 	f.recv(`{"type":"create"}`)
 	c := f.host.take("create")
-	if len(c) != 1 || c[0]["room"] != "start" {
+	if len(c) != 1 || c[0]["runtime/room"] != "start" {
 		t.Fatalf("create %v", c)
 	}
 	pos := c[0]["object"].(map[string]any)["components"].(map[string]any)["Transform"].(map[string]any)["Pos"].(map[string]any)
@@ -377,7 +377,7 @@ func TestWorldCreate(t *testing.T) {
 
 	// In the snap mode grid, new objects start on a grid corner.
 	f.recv(`{"type":"settings","snap":"grid"}`)
-	f.recv(`{"type":"camera","x":-58,"y":47,"zoom":1}`)
+	f.recv(`{"type":"runtime/camera","x":-58,"y":47,"zoom":1}`)
 	f.recv(`{"type":"create"}`)
 	if c = f.host.take("create"); len(c) != 1 {
 		t.Fatalf("create %v", c)
@@ -491,13 +491,13 @@ func TestWorldTileMessages(t *testing.T) {
 		{Index: 2, Tile: worldfile.Tile{ID: 1, Flip: worldfile.FlipHorizontal}},
 	}})
 	raw, _ := json.Marshal(f.host.take("tiles"))
-	if want := `[{"cells":[[0,3],[1,null],[2,{"flip":["horizontal"],"id":1}]],"layer":"ground","room":"start","type":"tiles"}]`; string(raw) != want {
+	if want := `[{"cells":[[0,3],[1,null],[2,{"flip":["horizontal"],"id":1}]],"layer":"ground","runtime/room":"start","type":"tiles"}]`; string(raw) != want {
 		t.Errorf("tiles %s\nwant %s", raw, want)
 	}
 	f.b.event(editor.TileLayerResize{Room: "start", Layer: "ground", CellOrigin: image.Pt(-1, 0), Width: 2, Height: 1,
 		Tiles: []worldfile.Tile{{ID: 1}, {Empty: true}}})
 	raw, _ = json.Marshal(f.host.take("tileLayerResize"))
-	if want := `[{"cellOrigin":{"x":-1,"y":0},"height":1,"layer":"ground","room":"start","tiles":[1,null],"type":"tileLayerResize","width":2}]`; string(raw) != want {
+	if want := `[{"cellOrigin":{"x":-1,"y":0},"height":1,"layer":"ground","runtime/room":"start","tiles":[1,null],"type":"tileLayerResize","width":2}]`; string(raw) != want {
 		t.Errorf("tileLayerResize %s\nwant %s", raw, want)
 	}
 }

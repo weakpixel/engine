@@ -10,11 +10,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/anim"
+	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/render"
 )
 
@@ -131,7 +131,7 @@ func (b *Bridge) drop(m inbound) {
 		return
 	}
 	kind := kindOf(m.Path)
-	if kind == "prefab" {
+	if kind == "runtime/prefab" {
 		b.createInstance(m.Path, b.SnapNew(b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))))
 		return
 	}

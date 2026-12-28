@@ -2,7 +2,7 @@ package api
 
 import (
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/xmath"
 )

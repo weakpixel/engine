@@ -65,12 +65,12 @@ func TestProjectTools(t *testing.T) {
 		out := mustCall(t, s, "list_assets", `{}`)
 		got, _ := json.Marshal(out["assets"])
 		want := `[{"key":"a/a.world.json","kind":"world"},{"key":"a/bad.world.json","kind":"world"},` +
-			`{"key":"global/dot.png","kind":"texture"},{"key":"global/prefabs/crate.prefab.json","kind":"prefab"},` +
-			`{"key":"global/prefabs/metal-crate.prefab.json","kind":"prefab"}]`
+			`{"key":"global/dot.png","kind":"texture"},{"key":"global/prefabs/crate.prefab.json","kind":"runtime/prefab"},` +
+			`{"key":"global/prefabs/metal-crate.prefab.json","kind":"runtime/prefab"}]`
 		if string(got) != want {
 			t.Errorf("assets = %s", got)
 		}
-		out = mustCall(t, s, "list_assets", `{"kind":"prefab","limit":1}`)
+		out = mustCall(t, s, "list_assets", `{"kind":"runtime/prefab","limit":1}`)
 		if out["total"] != 2.0 || out["truncated"] != true || len(out["assets"].([]any)) != 1 {
 			t.Errorf("filtered = %v", out)
 		}
@@ -119,7 +119,7 @@ func TestStarterVoice(t *testing.T) {
 		{"voice", "talk/kip.voice.json", false},
 		{"voice", "kip.voice.json", false},
 		{"voice", "talk/chirpy", false},
-		{"sound", "chirpy", false},
+		{"runtime/sound", "chirpy", false},
 		{"dialogue", "village", false},
 	} {
 		if got := starterVoice(c.want, c.key); got != c.starter {

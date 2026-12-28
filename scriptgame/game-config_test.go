@@ -42,7 +42,7 @@ func TestConfigIsTheSameGame(t *testing.T) {
 		`"tps": 30`,
 		`"startupScreen": false`,
 		`"input": {"bindings": "global/b.json", "mappings": ["a", "b"], "players": 2}`,
-		`"start": {"world": "a.world.json", "room": "r", "spawn": "s"}`,
+		`"start": {"world": "a.world.json", "runtime/room": "r", "spawn": "s"}`,
 	}
 	want, err := loadText([]byte("package main\n\nfunc main() {\n" + strings.Join(calls, "\n") + "\n}\n"))
 	if err != nil {

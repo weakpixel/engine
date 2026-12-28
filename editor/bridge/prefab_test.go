@@ -35,7 +35,7 @@ func (f *fixture) until(cond func() bool) {
 func TestPrefabInstances(t *testing.T) {
 	files := fstest.MapFS{"box.prefab.json": {Data: []byte(boxPrefab)}}
 	f := newFixtureFiles(t, files)
-	inst := `{"id":"p1","prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":5}}}}`
+	inst := `{"id":"p1","runtime/prefab":"box.prefab.json","components":{"Transform":{"Pos":{"X":5}}}}`
 	f.recv(documentMsg(inst))
 	var applied []map[string]any
 	f.until(func() bool { applied = append(applied, f.host.take("applied")...); return len(applied) > 0 })
@@ -44,7 +44,7 @@ func TestPrefabInstances(t *testing.T) {
 	}
 	objs := f.host.take("objects")
 	last := objs[len(objs)-1]["objects"].([]any)
-	if o := last[0].(map[string]any); len(last) != 1 || o["prefab"] != "box.prefab.json" || o["class"] != nil {
+	if o := last[0].(map[string]any); len(last) != 1 || o["runtime/prefab"] != "box.prefab.json" || o["class"] != nil {
 		t.Fatalf("objects = %v", last)
 	}
 	e, _ := f.b.Entity("p1")
@@ -80,7 +80,7 @@ func TestPrefabInstances(t *testing.T) {
 	}
 	at := f.e.Camera().ScreenToWorld(gfx.Vec2{X: 160, Y: 90}, image.Pt(320, 180))
 	obj := created[0]["object"].(map[string]any)
-	if obj["id"] != "box-1" || obj["prefab"] != "box.prefab.json" || obj["group"] != nil {
+	if obj["id"] != "box-1" || obj["runtime/prefab"] != "box.prefab.json" || obj["group"] != nil {
 		t.Fatalf("created %v", obj)
 	}
 	// Only the coordinates that differ from the prefab's (0) are written.
@@ -93,7 +93,7 @@ func TestPrefabInstances(t *testing.T) {
 			t.Fatalf("created %s %v, want %v", field, v, at)
 		}
 	}
-	f.recv(`{"type":"create","prefab":"box.prefab.json"}`)
+	f.recv(`{"type":"create","runtime/prefab":"box.prefab.json"}`)
 	if created := f.host.take("create"); len(created) != 1 || created[0]["object"].(map[string]any)["id"] != "box-1" {
 		t.Fatalf("create by prefab = %v (errors %v)", created, f.host.take("error"))
 	}
@@ -111,11 +111,11 @@ func TestPrefabInstances(t *testing.T) {
 	}
 
 	// A broken instance is reported once the prefab is known.
-	f.recv(documentMsg(`{"id":"p1","prefab":"box.prefab.json","components":{"Sprite":{"Layer":"x"}}}`))
+	f.recv(documentMsg(`{"id":"p1","runtime/prefab":"box.prefab.json","components":{"Sprite":{"Layer":"x"}}}`))
 	if applied := f.host.take("applied"); len(applied) != 1 || !strings.Contains(applied[0]["error"].(string), "objects[0] (p1): Sprite: $.Layer: expected integer") {
 		t.Fatalf("applied = %v", applied)
 	}
-	f.recv(documentMsg(`{"id":"p1","prefab":"missing.prefab.json"}`))
+	f.recv(documentMsg(`{"id":"p1","runtime/prefab":"missing.prefab.json"}`))
 	f.until(func() bool { applied = f.host.take("applied"); return len(applied) > 0 })
 	if !strings.Contains(applied[0]["error"].(string), `objects[0] (p1): prefab "missing.prefab.json": `) {
 		t.Fatalf("applied = %v", applied)

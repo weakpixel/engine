@@ -8,7 +8,7 @@ import (
 	"unsafe"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // resourceType is a Go type that scripts reach as res.Key.

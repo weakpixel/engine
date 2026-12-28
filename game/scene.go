@@ -6,7 +6,7 @@ import (
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // SceneOptions say how a [Scene] affects the scenes below it on the stack.

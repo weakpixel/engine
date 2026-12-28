@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")

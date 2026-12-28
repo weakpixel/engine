@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 )
 
 // OverlayFS is an asset filesystem that serves a few in-memory files over a

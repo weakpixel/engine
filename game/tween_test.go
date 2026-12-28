@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tween"
+	"github.com/weakpixel/engine/runtime/tween"
 )
 
 func TestTweensResource(t *testing.T) {

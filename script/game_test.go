@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 )
@@ -49,7 +49,7 @@ const batPrefab = `{"objects":[{"components":{
 	"Collider":{"Size":{"X":4,"Y":4},"Layer":1,"Mask":1}}}]}`
 
 const batDocument = `{"objects":[
-	{"id":"bat","prefab":"bat.prefab.json","components":{"Script":{"Params":{"Speed":5}}}},
+	{"id":"bat","runtime/prefab":"bat.prefab.json","components":{"Script":{"Params":{"Speed":5}}}},
 	{"id":"wall","components":{
 		"Transform":{"Pos":{"X":0,"Y":12},"Scale":{"X":1,"Y":1}},
 		"Sprite":{"ID":""},
@@ -59,7 +59,7 @@ func TestBehaviorDocument(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"bat.gs": hitBat, "bat.prefab.json": batPrefab})
 	col := collision.NewSystem(te.w, collision.Config{})
 	te.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
-	te.e.AddRunner(game.StageSimulate, "collision", game.Wrap(col))
+	te.e.AddRunner(game.StageSimulate, "runtime/collision", game.Wrap(col))
 	l, err := te.e.LoadDocument("lvl.json", []byte(batDocument))
 	if err != nil {
 		t.Fatal(err)

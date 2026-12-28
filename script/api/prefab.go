@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/prefab"
+	"github.com/weakpixel/engine/runtime/prefab"
 )
 
 // prefabSpawn queues spawning the prefab p with overrides (component

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/formats/fileformat"
 )
 
@@ -36,7 +36,7 @@ func TestCheckAssetKey(t *testing.T) {
 		{"sprite", "b.sheet.json#0", "use a Tiled tileset"},
 		{"sprite", "h.json#h 0", ""},
 		{"clip", "h.json#run", ""},
-		{"sound", "music/m.ogg", ""},
+		{"runtime/sound", "music/m.ogg", ""},
 		{"music", "s.ogg", ""},
 		{"font", "f.ttf#16", ""},
 		{"script", "n.gs", ""},

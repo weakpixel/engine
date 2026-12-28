@@ -14,7 +14,7 @@
       "objects": [
         {
           "id": "left",
-          "prefab": "global/prefabs/metal-crate.prefab.json",
+          "runtime/prefab": "global/prefabs/metal-crate.prefab.json",
           "components": {
             "Transform": {
               "Pos": {"X": 10, "Y": 20}
@@ -23,7 +23,7 @@
         },
         {
           "id": "bare",
-          "prefab": "global/prefabs/crate.prefab.json",
+          "runtime/prefab": "global/prefabs/crate.prefab.json",
           "components": {
             "demo.Health": null
           }

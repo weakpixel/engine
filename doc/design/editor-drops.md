@@ -12,7 +12,7 @@ A `drop` whose `option` names such a component uses it, so a host may offer comp
 Exactly one candidate creates an object; several ask the host to choose; none is an error.
 A feature creates an object (id `<feature name>-<n>`) with a `Transform` and the components `god.ToggleFeature` adds, requirements included; a component creates an object with a `Transform` and that component (id `<component name>-<n>`).
 The new object is written without the fields at their defaults as files hold it, with the `Transform` at the drop point and the file's key in the asset field (the component's `ID` if it is of that kind, else the first by name; a file with several parts gives one of them, such as the default clip of an `*.anim.json`).
-A `*.prefab.json` (asset kind `prefab`) is not a field value: it becomes `{"id": "<prefab name>-<n>", "prefab", "components": {"Transform": <position override>}}`.
+A `*.prefab.json` (asset kind `prefab`) is not a field value: it becomes `{"id": "<prefab name>-<n>", "runtime/prefab", "components": {"Transform": <position override>}}`.
 Go code names the key `editor.TransformKey`.
 
 ## Default layer

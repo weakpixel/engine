@@ -15,7 +15,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/particles"
+	"github.com/weakpixel/engine/runtime/particles"
 	"github.com/weakpixel/engine/formats/fxfile"
 )
 

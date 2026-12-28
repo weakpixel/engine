@@ -39,7 +39,7 @@ var paramTypes = []ParamType{ParamInt, ParamFloat, ParamBool, ParamString, Param
 func (t ParamType) IsAsset() bool { return handleTypeNamed(string(t)) != nil }
 
 // AssetKind is the asset kind of an asset type's keys ("sprite",
-// "sound", ...), "" for other types.
+// "runtime/sound", ...), "" for other types.
 func (t ParamType) AssetKind() string {
 	if h := handleTypeNamed(string(t)); h != nil {
 		return h.Kind

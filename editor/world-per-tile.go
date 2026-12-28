@@ -4,7 +4,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // WorldLayersChanged reports that [WorldLayer.PerTile] of a layer changed:

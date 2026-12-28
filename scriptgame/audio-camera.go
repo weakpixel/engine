@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/sound"
-	"github.com/weakpixel/engine/speech"
+	"github.com/weakpixel/engine/runtime/sound"
+	"github.com/weakpixel/engine/runtime/speech"
 	"github.com/weakpixel/engine/xmath"
 )
 

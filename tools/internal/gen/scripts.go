@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/project"
 	"github.com/weakpixel/engine/script/decl"
 )

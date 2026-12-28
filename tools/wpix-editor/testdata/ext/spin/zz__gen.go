@@ -4,7 +4,7 @@ package spin
 
 import (
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 var (

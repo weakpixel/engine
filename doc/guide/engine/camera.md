@@ -235,7 +235,7 @@ The system only assigns `Camera.Pos` and, while a rotating shake runs, `Rotation
 s.AddStage("snapshot", extract.NewSnapshotTransforms(w).Run,
 	func(*system.Context) { cam.Snapshot() })
 // ... input and simulation stages ...
-s.AddStage("camera")
+s.AddStage("runtime/camera")
 s.AddRunner(camera.NewSystem(w))
 ```
 

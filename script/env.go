@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/internal/fieldpath"
 )

@@ -5,7 +5,7 @@ import (
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // installScreenLayers installs Config.ScreenLayers. Their shaders load into

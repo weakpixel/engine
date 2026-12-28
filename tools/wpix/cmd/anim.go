@@ -9,7 +9,7 @@ import (
 
 func newAnimCmd() *cobra.Command {
 	cmd := cli.Group(&cobra.Command{
-		Use:   "anim",
+		Use:   "runtime/anim",
 		Short: "Validate and create *.anim.json animation definitions",
 	})
 	cmd.AddCommand(newAnimValidateCmd(), newAnimCreateCmd())

@@ -19,7 +19,7 @@ var control = mcp.Annotations{}
 
 type startArgs struct {
 	Path     string `json:"path"`
-	Room     string `json:"room"`
+	Room     string `json:"runtime/room"`
 	Headless bool   `json:"headless"`
 }
 
@@ -193,7 +193,7 @@ func (t *tools) playGame(ctx context.Context, _ struct{}) (any, error) {
 		return nil, err
 	}
 	if !on {
-		if s.stage == "prefab" {
+		if s.stage == "runtime/prefab" {
 			return nil, errors.New("a prefab cannot be played; open a world (game_stop, then game_start with a *.world.json)")
 		}
 		return nil, errors.New("the game did not enter play mode (read_logs may say why)")
@@ -245,7 +245,7 @@ func (t *tools) frameView(ctx context.Context, _ struct{}) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"camera": cam}, nil
+	return map[string]any{"runtime/camera": cam}, nil
 }
 
 func (t *tools) getCamera(_ context.Context, _ struct{}) (any, error) {
@@ -253,7 +253,7 @@ func (t *tools) getCamera(_ context.Context, _ struct{}) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"camera": s.cl.state().Camera, "playing": s.cl.state().Play}, nil
+	return map[string]any{"runtime/camera": s.cl.state().Camera, "playing": s.cl.state().Play}, nil
 }
 
 type cameraArgs struct {
@@ -282,12 +282,12 @@ func (t *tools) setCamera(ctx context.Context, a cameraArgs) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"camera": cam}, nil
+	return map[string]any{"runtime/camera": cam}, nil
 }
 
 type openArgs struct {
 	Path string `json:"path"`
-	Room string `json:"room"`
+	Room string `json:"runtime/room"`
 }
 
 func (t *tools) openDocument(ctx context.Context, a openArgs) (any, error) {
@@ -422,7 +422,7 @@ func (t *tools) gameTools() []*mcp.Tool {
 				"is drawn and screenshot is refused. Only one game runs at a time.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":     mcp.String("asset key of the world (*.world.json) or prefab (*.prefab.json) to open"),
-				"room":     mcp.String("for a world: the id of the room to open; default the overview of all rooms"),
+				"runtime/room":     mcp.String("for a world: the id of the room to open; default the overview of all rooms"),
 				"headless": mcp.Boolean("run without a window (default false)"),
 			}, "path"),
 			control, t.gameStart),
@@ -495,7 +495,7 @@ func (t *tools) gameTools() []*mcp.Tool {
 				"world and a prefab, stop the game and start it again.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path": mcp.String("asset key of the document"),
-				"room": mcp.String("for a world: the id of the room to open; default the overview of all rooms"),
+				"runtime/room": mcp.String("for a world: the id of the room to open; default the overview of all rooms"),
 			}, "path"),
 			control, t.openDocument),
 		tool("reload_assets", "Reload assets",

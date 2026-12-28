@@ -14,13 +14,13 @@ func TestStageRefusesPrefabCycle(t *testing.T) {
 	files := func() fstest.MapFS {
 		fs := testFiles(t)
 		fs["a.prefab.json"] = &fstest.MapFile{Data: []byte(plain)}
-		fs["b.prefab.json"] = &fstest.MapFile{Data: []byte(doc(visual("b", 0, 0, 1), `{"id":"inner","prefab":"a.prefab.json","components":{"Parent":{"Entity":"b"}}}`))}
+		fs["b.prefab.json"] = &fstest.MapFile{Data: []byte(doc(visual("b", 0, 0, 1), `{"id":"inner","runtime/prefab":"a.prefab.json","components":{"Parent":{"Entity":"b"}}}`))}
 		fs["c.prefab.json"] = &fstest.MapFile{Data: []byte(plain)}
 		return fs
 	}
 	root := visual("a", 0, 0, 1)
 	inst := func(id, key string) string {
-		return `{"id":"` + id + `","prefab":"` + key + `","components":{"Parent":{"Entity":"a"}}}`
+		return `{"id":"` + id + `","runtime/prefab":"` + key + `","components":{"Parent":{"Entity":"a"}}}`
 	}
 	tests := []struct {
 		name, key, want string

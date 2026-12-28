@@ -6,7 +6,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/hierarchy"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 
 func TestOutlineObjects(t *testing.T) {
@@ -33,7 +33,7 @@ func TestOutlineObjects(t *testing.T) {
 			name: "prefab instances and their parts",
 			setup: func(t *testing.T) *fixture {
 				f := knightFixture(t)
-				f.open(doc(knightLevel, `{"id":"k2","prefab":"knight.prefab.json","children":{"sword":null}}`))
+				f.open(doc(knightLevel, `{"id":"k2","runtime/prefab":"knight.prefab.json","children":{"sword":null}}`))
 				if err := f.waitApplied(); err != nil {
 					t.Fatal(err)
 				}
@@ -61,7 +61,7 @@ func TestOutlineObjects(t *testing.T) {
 			name: "world room: a part has its root's layer",
 			setup: func(t *testing.T) *fixture {
 				knight := doc(visual("knight", 0, 0, 1), kid("sword", 50, "knight", 2))
-				root := `{"id":"k1","layer":"actors","prefab":"knight.prefab.json","components":{}}`
+				root := `{"id":"k1","layer":"actors","runtime/prefab":"knight.prefab.json","components":{}}`
 				f := worldFixtureFiles(t, "w.world.json#start", worldText(startAt, "[0]", root),
 					map[string]string{"knight.prefab.json": knight})
 				if err := f.waitApplied(); err != nil {

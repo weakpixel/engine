@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/script/decl"
 )

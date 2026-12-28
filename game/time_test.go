@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/anim"
-	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/runtime/anim"
+	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/formats/fxfile"
-	"github.com/weakpixel/engine/physics"
-	"github.com/weakpixel/engine/tween"
+	"github.com/weakpixel/engine/runtime/physics"
+	"github.com/weakpixel/engine/runtime/tween"
 )
 
 const testTick = time.Second / 60

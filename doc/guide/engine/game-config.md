@@ -12,7 +12,7 @@ It sits next to `game.gs`, is optional, and ships with the game.
   "tps": 60,
   "startupScreen": true,
   "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 1 },
-  "start": { "world": "start/start.world.json", "room": "start", "spawn": "" },
+  "start": { "world": "start/start.world.json", "runtime/room": "start", "spawn": "" },
   "screenLayers": [{ "id": "status" }, { "id": "menus" }],
   "collisionLayers": [{ "name": "player", "layer": 1 }, { "name": "wall", "layer": 4 }],
   "transitions": [{ "name": "dissolve", "shader": "global/fx/dissolve.kage", "out": 0.05, "in": 0.7 }],

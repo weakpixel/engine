@@ -2,7 +2,7 @@ package script
 
 import (
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/tween"
+	"github.com/weakpixel/engine/runtime/tween"
 )
 
 // apiDocs are the docs of the names the script package registers by hand,

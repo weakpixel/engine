@@ -1,4 +1,4 @@
-// Package animedit is the "anim" tool of wpix-editor: an editor for
+// Package animedit is the "runtime/anim" tool of wpix-editor: an editor for
 // *.anim.json animation definitions (doc/guide/engine/animation.md). It plays
 // a clip of the definition's sheet and shows the pivot, the body and the hit
 // and hurt boxes of the current frame; boxes are drawn, moved, resized and

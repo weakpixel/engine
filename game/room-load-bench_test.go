@@ -6,7 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // benchWorld is a world of n rooms, each with a 32x32 tile layer and

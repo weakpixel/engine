@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/room"
 	"github.com/weakpixel/engine/script"
 )
 

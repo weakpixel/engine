@@ -8,8 +8,8 @@ import (
 	"math"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 

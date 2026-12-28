@@ -21,7 +21,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/formats/tiled"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // tickDuration is how far the animation clock moves each tick; the shell

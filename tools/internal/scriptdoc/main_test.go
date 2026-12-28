@@ -54,7 +54,7 @@ func spawn(_ *game.Context, key string, overrides ...any) error { return nil }
 `)
 	writeFile(t, apiDir, "collision.go", `package api
 import (
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 )
 

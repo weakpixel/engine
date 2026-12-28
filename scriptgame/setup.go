@@ -2,9 +2,9 @@ package scriptgame
 
 import (
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/room"
 	"github.com/weakpixel/engine/script"
 )
 

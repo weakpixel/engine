@@ -19,7 +19,7 @@ type Transport interface {
 // host. They do not overlap the WPIX_SCREENSHOT_* variables of the
 // engine.
 const (
-	// EnvStage is the stage to run, "world" or "prefab" (see [Stage]).
+	// EnvStage is the stage to run, "world" or "runtime/prefab" (see [Stage]).
 	EnvStage = "WPIX_STAGE"
 	// EnvPath is the asset key of the first file (see [Path]).
 	EnvPath = "WPIX_PATH"

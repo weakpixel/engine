@@ -5,7 +5,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // editorGOD names the component editor.Stats, which no package registers.
@@ -22,13 +22,13 @@ func TestDataOnlyDocument(t *testing.T) {
 	files := testFiles(t)
 	files["stat.prefab.json"] = &fstest.MapFile{Data: []byte(doc(strings.Replace(visual("stat", 0, 0, 1), `"components":{`, `"components":{"editor.Stats":{"HP":5},`, 1)))}
 	f := newFixtureFS(t, Config{}, files)
-	f.open(doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor.Stats":{"HP":9}}}`))
+	f.open(doc(`{"id":"a","runtime/prefab":"stat.prefab.json","components":{"editor.Stats":{"HP":9}}}`))
 	if err := f.waitApplied(); err != nil {
 		t.Fatal(err)
 	}
 	for text, want := range map[string]string{
-		doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor.Stats":{"HP":"x"}}}`):                    "objects[0] (a): editor.Stats: $.HP: ",
-		doc(`{"id":"a","prefab":"stat.prefab.json","components":{"editor.Stat":{"HP":1}}}`):                       "component editor.Stat is not registered",
+		doc(`{"id":"a","runtime/prefab":"stat.prefab.json","components":{"editor.Stats":{"HP":"x"}}}`):                    "objects[0] (a): editor.Stats: $.HP: ",
+		doc(`{"id":"a","runtime/prefab":"stat.prefab.json","components":{"editor.Stat":{"HP":1}}}`):                       "component editor.Stat is not registered",
 		strings.Replace(doc(visual("b", 0, 0, 0)), `"components":{`, `"components":{"editor.Stats":{"HP":1},`, 1): "",
 	} {
 		err := f.s.Apply([]byte(text))

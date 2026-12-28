@@ -7,9 +7,9 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/hierarchy"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 
 // ParentKey is the component key of hierarchy.Parent. The handles of an

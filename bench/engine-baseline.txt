@@ -30,7 +30,7 @@ BenchmarkSpriteGet-12    	489156394	         2.532 ns/op	       0 B/op	       0 
 BenchmarkSpriteGet-12    	488090835	         2.430 ns/op	       0 B/op	       0 allocs/op
 PASS
 ok  	github.com/weakpixel/engine/render	13.076s
-pkg: github.com/weakpixel/engine/anim
+pkg: github.com/weakpixel/engine/runtime/anim
 BenchmarkAnimation/1k-12 	   43701	     24256 ns/op	       0 B/op	       0 allocs/op
 BenchmarkAnimation/1k-12 	   56144	     21581 ns/op	       0 B/op	       0 allocs/op
 BenchmarkAnimation/1k-12 	   55504	     21647 ns/op	       0 B/op	       0 allocs/op

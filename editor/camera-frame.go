@@ -5,7 +5,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 )

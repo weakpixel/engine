@@ -7,13 +7,13 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/prefab"
-	"github.com/weakpixel/engine/room"
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/prefab"
+	"github.com/weakpixel/engine/runtime/room"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // The actions of the menus: Confirm starts the game, Pause opens and closes

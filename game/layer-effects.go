@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // This file changes the effects of world layers and screen layers while the

@@ -13,7 +13,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // mapFiles is a world with a 2x1 room whose tileset needs an image: assets that are

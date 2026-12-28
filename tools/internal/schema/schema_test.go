@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/weakpixel/engine/gameconfig"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/project"
 	testassets "github.com/weakpixel/engine/testdata/assets"
 	"github.com/weakpixel/engine/tools/internal/goddoc"
@@ -94,7 +94,7 @@ func TestKindsAcceptSamples(t *testing.T) {
 	}
 	lib := testassets.Lib()
 	for name, file := range map[string]string{
-		"anim":     "global/hero/hero.anim.json",
+		"runtime/anim":     "global/hero/hero.anim.json",
 		"bindings": "global/input/hero.bindings.json",
 	} {
 		if err := shape[name].Validate(lib[file].Data); err != nil {
@@ -103,20 +103,20 @@ func TestKindsAcceptSamples(t *testing.T) {
 	}
 	for _, tc := range []struct{ kind, doc string }{
 		{"library", `{"entries": {"global": ["global/fonts/ui.ttf#16"]}}`},
-		{"game", `{"title": "A", "window": {"width": 2, "height": 1}, "screen": {"width": 2, "height": 1, "integerScale": true, "zoom": 1.5, "background": "#14121a"}, "tps": 60, "startupScreen": false, "input": {"bindings": "b", "mappings": ["m"], "players": 2}, "start": {"world": "a.world.json", "room": "r", "spawn": "s"}}`},
-		{"weakpixel", `{"god": {"specs": "god", "out": "o.json"}, "schema": {"out": "s"}, "assets": {"root": "assets"}, "editor": {"tags": ["editor"], "snap": "grid", "grid": 8, "screenshots": "shots", "prefab": {"grid": 16}, "rate": {"idle": 5, "active": 60, "hidden": 0}}}`},
+		{"game", `{"title": "A", "window": {"width": 2, "height": 1}, "screen": {"width": 2, "height": 1, "integerScale": true, "zoom": 1.5, "background": "#14121a"}, "tps": 60, "startupScreen": false, "input": {"bindings": "b", "mappings": ["m"], "players": 2}, "start": {"world": "a.world.json", "runtime/room": "r", "spawn": "s"}}`},
+		{"weakpixel", `{"runtime/god": {"specs": "runtime/god", "out": "o.json"}, "schema": {"out": "s"}, "assets": {"root": "assets"}, "editor": {"tags": ["editor"], "snap": "grid", "grid": 8, "screenshots": "shots", "runtime/prefab": {"grid": 16}, "rate": {"idle": 5, "active": 60, "hidden": 0}}}`},
 	} {
 		if err := shape[tc.kind].Validate([]byte(tc.doc)); err != nil {
 			t.Errorf("%s: %v", tc.kind, err)
 		}
 	}
 	for _, tc := range []struct{ kind, doc string }{
-		{"anim", `{"version": 1}`},
-		{"anim", `{"version": 2, "sheet": "a.json"}`},
+		{"runtime/anim", `{"version": 1}`},
+		{"runtime/anim", `{"version": 2, "sheet": "a.json"}`},
 		{"game", `{"window": {"width": 2}}`},
 		{"game", `{"input": {"players": 9}}`},
-		{"game", `{"start": {"room": "r"}}`},
-		{"weakpixel", `{"god": {"spec": "god"}}`},
+		{"game", `{"start": {"runtime/room": "r"}}`},
+		{"weakpixel", `{"runtime/god": {"spec": "runtime/god"}}`},
 		{"weakpixel", `{"editor": {"snap": 8}}`},
 	} {
 		if err := shape[tc.kind].Validate([]byte(tc.doc)); err == nil {
@@ -236,7 +236,7 @@ func TestRunWritesFiles(t *testing.T) {
 	if err := Run(Options{Out: dir, Inputs: []string{fixtureGOD}}, &stdout); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"anim", "atlas", "bindings", "game", "library", "weakpixel", "prefab", "world"} {
+	for _, name := range []string{"runtime/anim", "atlas", "bindings", "game", "library", "weakpixel", "runtime/prefab", "world"} {
 		data, err := os.ReadFile(filepath.Join(dir, name+".schema.json"))
 		if err != nil {
 			t.Fatal(err)
@@ -309,7 +309,7 @@ func TestWorldSchema(t *testing.T) {
 	if _, ok := prefabObj["properties"].(map[string]any)["layer"]; ok {
 		t.Error("the prefab schema's objects got a layer")
 	}
-	for _, k := range []string{"id", "prefab", "components"} {
+	for _, k := range []string{"id", "runtime/prefab", "components"} {
 		if marshal(t, objProps[k]) != marshal(t, prefabObj["properties"].(map[string]any)[k]) {
 			t.Errorf("object %s differs from the prefab's", k)
 		}

@@ -3,10 +3,10 @@ package scriptgame
 import (
 	"fmt"
 
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/physics"
+	"github.com/weakpixel/engine/runtime/physics"
 	"github.com/weakpixel/engine/xmath"
 )
 

@@ -5,7 +5,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2/audio"
 
-	"github.com/weakpixel/engine/sound"
+	"github.com/weakpixel/engine/runtime/sound"
 )
 
 // clip is the player of the audio preview: one clip that can be played,

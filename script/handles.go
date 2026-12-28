@@ -2,7 +2,7 @@ package script
 
 import (
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/assetkind"
+	"github.com/weakpixel/engine/runtime/assetkind"
 	"github.com/weakpixel/engine/gfx"
 )
 

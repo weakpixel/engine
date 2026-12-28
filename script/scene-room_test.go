@@ -10,7 +10,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/room"
 )
 
 // oneObjectWorld is a world whose room "a" at (8, 0) has one object and a
@@ -33,7 +33,7 @@ func roomTestFiles() map[string]string {
 		"t.png":        img.String(),
 		"t.tsj": `{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":2,"tiles":[{"id":1,"class":"mud","properties":[
 			{"name":"speed","type":"float","value":0.5},{"name":"depth","type":"int","value":3},{"name":"wet","type":"bool","value":true},
-			{"name":"sound","type":"string","value":"splash"},{"name":"shade","type":"color","value":"#ff102030"},{"name":"link","type":"object","value":4}]}]}`,
+			{"name":"runtime/sound","type":"string","value":"splash"},{"name":"shade","type":"color","value":"#ff102030"},{"name":"link","type":"object","value":4}]}]}`,
 	}
 }
 
@@ -125,7 +125,7 @@ func TestRoomTileAt(t *testing.T) {
 	const src = `
 var r = nil
 func load() { r = room.Load("w.world.json", "a") }
-func mud() { t := room.TileAt("ground", vec2(9, 1)); return t.Class, t.Prop("speed"), t.Prop("depth"), t.Prop("wet"), t.Prop("sound") }
+func mud() { t := room.TileAt("ground", vec2(9, 1)); return t.Class, t.Prop("speed"), t.Prop("depth"), t.Prop("wet"), t.Prop("runtime/sound") }
 func shade() { return room.TileAt("ground", vec2(9, 1)).Prop("shade") == rgba(16, 32, 48, 255) }
 func none() { t := room.TileAt("ground", vec2(9, 1)); return t.Prop("link"), t.Prop("nope"), room.TileAt("ground", vec2(17, 1)), room.TileAt("nope", vec2(9, 1)) }
 func ofRoom() { return r.TileAt("ground", vec2(9, 1)).Class }

@@ -12,7 +12,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/particles"
+	"github.com/weakpixel/engine/runtime/particles"
 	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/formats/shaderparam"

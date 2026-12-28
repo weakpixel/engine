@@ -1,5 +1,5 @@
 {
-  "god": {
+  "runtime/god": {
     "out": "build/god/project.god.json"
   },
   "godDoc": {

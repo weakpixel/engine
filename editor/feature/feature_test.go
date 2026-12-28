@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 func TestTweenMotionFeature(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 )
 
 // EmbedOptions are the arguments of `wpix assets embed`.

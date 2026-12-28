@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 

@@ -39,7 +39,7 @@ func TestCollect(t *testing.T) {
 		"god/game.god.json",
 	)
 	// A merged GOD that wpix doc wrote is skipped by walks.
-	if err := os.WriteFile(filepath.Join(dir, "god", "project.god.json"), []byte(`{"generator":"wpix doc"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "runtime/god", "project.god.json"), []byte(`{"generator":"wpix doc"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
@@ -51,7 +51,7 @@ func TestCollect(t *testing.T) {
 		wantErr string
 	}{
 		{"all", []string{"./..."}, []string{"a/b/zz__gen.god.json", "a/zz__gen.god.json", "god/game.god.json", "mod/c/zz__gen.god.json", "zz__gen.god.json"}, ""},
-		{"specs folder", []string{"god"}, []string{"god/game.god.json"}, ""},
+		{"specs folder", []string{"runtime/god"}, []string{"god/game.god.json"}, ""},
 		{"explicit merged file is read", []string{"god/project.god.json"}, []string{"god/project.god.json"}, ""},
 		{"dir pattern", []string{"a/..."}, []string{"a/b/zz__gen.god.json", "a/zz__gen.god.json"}, ""},
 		{"plain directory is recursive", []string{"a"}, []string{"a/b/zz__gen.god.json", "a/zz__gen.god.json"}, ""},

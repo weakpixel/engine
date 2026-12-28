@@ -92,7 +92,7 @@ func generate(dir string, godInputs []string, stdout io.Writer) error {
 	case err != nil:
 		fmt.Fprintf(stdout, "prefab, world: skipped (no usable GOD files: %v)\n", err)
 	default:
-		files["prefab"] = prefabSchema(comps)
+		files["runtime/prefab"] = prefabSchema(comps)
 		files["world"] = worldSchema(comps)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {

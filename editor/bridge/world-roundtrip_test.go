@@ -10,7 +10,7 @@ import (
 	"github.com/weakpixel/engine/editor/bridge/hostedit"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 
@@ -175,7 +175,7 @@ func TestWorldRoundTrip(t *testing.T) {
 	})
 	t.Run("create", func(t *testing.T) {
 		f, text := room(t)
-		f.recv(`{"type":"camera","x":4,"y":8,"zoom":1}`)
+		f.recv(`{"type":"runtime/camera","x":4,"y":8,"zoom":1}`)
 		roundTrip(t, f, text, "create", func() { f.recv(`{"type":"create"}`) })
 	})
 	t.Run("field", func(t *testing.T) {

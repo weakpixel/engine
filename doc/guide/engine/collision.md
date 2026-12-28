@@ -1,6 +1,6 @@
 # Collision
 
-Package `collision` (`github.com/weakpixel/engine/collision`) finds overlapping colliders every tick, sends `Enter` and `Exit` events and answers point, rect and ray queries, also against tile grids. It detects only: nothing is moved. It is headless (`ecs`, `ecs/system`, `gfx` and the standard library) and opt-in: `game` never adds it.
+Package `collision` (`github.com/weakpixel/engine/runtime/collision`) finds overlapping colliders every tick, sends `Enter` and `Exit` events and answers point, rect and ray queries, also against tile grids. It detects only: nothing is moved. It is headless (`ecs`, `ecs/system`, `gfx` and the standard library) and opt-in: `game` never adds it.
 
 ```go
 var (
@@ -11,7 +11,7 @@ var (
 
 sys := collision.NewSystem(e.World(), collision.Config{})
 e.AddRunner(game.StageSimulate, "mover", mover)
-e.AddRunner(game.StageSimulate, "collision", game.Wrap(sys))
+e.AddRunner(game.StageSimulate, "runtime/collision", game.Wrap(sys))
 e.AddRunner(game.StageSimulate, "pickups", pickups) // after the moves, before the readers
 
 hero := e.World().NewEntity(gfx.Transform{Pos: start},

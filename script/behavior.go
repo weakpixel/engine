@@ -5,12 +5,12 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/physics"
-	"github.com/weakpixel/engine/speech"
+	"github.com/weakpixel/engine/runtime/physics"
+	"github.com/weakpixel/engine/runtime/speech"
 )
 
 // Behaviors returns the game system that runs behaviors: the scripts of the
@@ -20,7 +20,7 @@ import (
 //
 //	e.AddRunner(game.StageSimulate, "input", input)
 //	e.AddRunner(game.StageSimulate, "behaviors", script.Behaviors())
-//	e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
+//	e.AddRunner(game.StageSimulate, "runtime/physics", game.Wrap(phys))
 //
 // Every Run, for each behavior entity of the scene, it calls the script's
 //

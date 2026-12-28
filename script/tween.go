@@ -10,8 +10,8 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/internal/fieldpath"
-	"github.com/weakpixel/engine/motion"
-	"github.com/weakpixel/engine/tween"
+	"github.com/weakpixel/engine/runtime/motion"
+	"github.com/weakpixel/engine/runtime/tween"
 	"github.com/weakpixel/engine/xmath"
 )
 

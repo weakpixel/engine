@@ -9,7 +9,7 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/script"
 )
 

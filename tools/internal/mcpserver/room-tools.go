@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/engine/tools/internal/mcp"
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 
@@ -17,7 +17,7 @@ type roomArgs struct {
 	Path   string `json:"path"`
 	Expect string `json:"expect"`
 	// Room is the room's id.
-	Room string `json:"room"`
+	Room string `json:"runtime/room"`
 	// ID is the tileset; NewID the id a rename or duplicate gives.
 	ID    string `json:"id"`
 	NewID string `json:"newId"`
@@ -54,7 +54,7 @@ func (t *tools) deleteRoom(_ context.Context, a roomArgs) (any, error) {
 		return nil, err
 	}
 	type exitRef struct {
-		Room   string `json:"room"`
+		Room   string `json:"runtime/room"`
 		Object string `json:"object"`
 		Part   string `json:"part,omitempty"`
 	}
@@ -211,52 +211,52 @@ func (t *tools) roomTools() []*mcp.Tool {
 	return []*mcp.Tool{
 		tool("rename_room", "Rename a world room",
 			"Renames a room of a world and rewrites defaultRoom and the Target of every RoomExit of the world that goes to it (World empty). Exits from other worlds are not changed. Writes the world's file.",
-			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema, "newId": mcp.String("the new id")}), "path", "room", "newId"),
+			mcp.Object(roomProps(map[string]*mcp.Schema{"runtime/room": roomSchema, "newId": mcp.String("the new id")}), "path", "runtime/room", "newId"),
 			editable, t.renameRoom),
 		tool("delete_room", "Delete a world room",
 			"Deletes a room of a world with its content and objects; the last room is not deleted. defaultRoom moves to the first room left when it named the room. "+
 				"The answer's danglingExits lists the exits of other rooms that still go to it (they are left as they are). Writes the world's file.",
-			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema}), "path", "room"),
+			mcp.Object(roomProps(map[string]*mcp.Schema{"runtime/room": roomSchema}), "path", "runtime/room"),
 			destructive, t.deleteRoom),
 		tool("duplicate_room", "Duplicate a world room",
 			"Appends a copy of a room as newId at (x, y), its top-left corner in world pixels (whole tiles in a world with a tile layer); its content, objects and their ids are copied as they are. Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{
-				"room": roomSchema, "newId": mcp.String("the copy's id"),
+				"runtime/room": roomSchema, "newId": mcp.String("the copy's id"),
 				"x": mcp.Number("the copy's left edge in world pixels"), "y": mcp.Number("the copy's top edge in world pixels"),
-			}), "path", "room", "newId", "x", "y"),
+			}), "path", "runtime/room", "newId", "x", "y"),
 			editable, t.duplicateRoom),
 		tool("set_room_name", "Set a world room's display name",
 			"Sets the display name of a room of a world; an empty name removes it. Writes the world's file.",
-			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema, "name": mcp.String("display name, empty removes it")}), "path", "room", "name"),
+			mcp.Object(roomProps(map[string]*mcp.Schema{"runtime/room": roomSchema, "name": mcp.String("display name, empty removes it")}), "path", "runtime/room", "name"),
 			editable, t.setRoomName),
 		tool("set_default_room", "Set a world's default room",
 			"Makes a room the world's defaultRoom, the room a game enters when it names none. Writes the world's file.",
-			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema}), "path", "room"),
+			mcp.Object(roomProps(map[string]*mcp.Schema{"runtime/room": roomSchema}), "path", "runtime/room"),
 			editable, t.setDefaultRoom),
 		tool("set_borders", "Set whether a world's rooms connect",
 			"Sets the borders of a world, the default of its rooms, or of one room: with \"open\" the hero walks across an edge that two open rooms share, without an exit or a transition; \"slide\" is the same, but the view stays inside the room and slides to the next one while the game holds; \"closed\" is the default. An empty value removes the setting (the room then inherits the world's). Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{
-				"room":    mcp.String("the room's id; leave out for the world's default"),
+				"runtime/room":    mcp.String("the room's id; leave out for the world's default"),
 				"borders": mcp.Enum("open, slide or closed, empty removes the setting", "open", "slide", "closed", ""),
 			}), "path", "borders"),
 			editable, t.setBorders),
 		tool("set_room_image", "Set a world room's picture of an image layer",
 			"Sets the picture (a png asset key) an image layer of the world shows in one room; an empty image removes the room's picture, so the layer's own shows. Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{
-				"room": roomSchema, "layer": mcp.String("the image layer's id"), "image": mcp.String("png asset key, empty for the layer's own"),
-			}), "path", "room", "layer", "image"),
+				"runtime/room": roomSchema, "layer": mcp.String("the image layer's id"), "image": mcp.String("png asset key, empty for the layer's own"),
+			}), "path", "runtime/room", "layer", "image"),
 			editable, t.setRoomImage),
 		tool("set_room_effect", "Set a world room's own effect of a layer",
 			"Sets the effect a layer of the world has in one room, while the room is the active one. The fields are those of the layer's effect: shader, params (four numbers, all replaced), blend, clear (\"#rrggbb\" or \"#rrggbbaa\", the color the layer starts as, such as the ambient light of a light map), sampleBelow and glow ({threshold, strength, radius}, strength 0 for none); {\"off\": true} shows no effect in the room. "+
 				"It replaces the room's whole entry: what is left out is the world's, except params beside a shader, which are zero then. The layer needs no effect in the world. null removes the entry. Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{
-				"room": roomSchema, "layer": mcp.String("the layer's id"),
+				"runtime/room": roomSchema, "layer": mcp.String("the layer's id"),
 				"effect": mcp.Any(`{"shader"?: "fx/fog.kage", "params"?: [0, 0, 0, 0], "blend"?: "normal", "clear"?: "#101030", "sampleBelow"?: true}, {"off": true}, or null`),
-			}), "path", "room", "layer", "effect"),
+			}), "path", "runtime/room", "layer", "effect"),
 			editable, t.setRoomEffect),
 		tool("clear_room_layer", "Clear a world room's tiles or picture of a layer",
 			"Removes a room's content of a tile or image layer of the world: its painted cells, or its picture. Other rooms keep theirs. Writes the world's file.",
-			mcp.Object(roomProps(map[string]*mcp.Schema{"room": roomSchema, "layer": mcp.String("the tile or image layer's id")}), "path", "room", "layer"),
+			mcp.Object(roomProps(map[string]*mcp.Schema{"runtime/room": roomSchema, "layer": mcp.String("the tile or image layer's id")}), "path", "runtime/room", "layer"),
 			destructive, t.clearRoomLayer),
 		tool("add_tileset", "Add a tileset to a world",
 			"Adds a tileset to a world: id is the name tile layers use, source the asset key of a .tsj or .tsx tileset. Writes the world's file.",

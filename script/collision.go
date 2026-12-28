@@ -5,7 +5,7 @@ import (
 	"reflect"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/xmath"
 )

@@ -6,11 +6,11 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/room"
 )
 
 // The world of the recipe: "meadow" and "woods" share an edge and are open,

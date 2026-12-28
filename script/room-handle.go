@@ -7,8 +7,8 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/room"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/room"
+	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/xmath"
 )
 

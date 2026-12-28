@@ -17,7 +17,7 @@ import (
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/script"
 )
@@ -139,7 +139,7 @@ func TestReadyAndDocument(t *testing.T) {
 	}
 
 	fieldFiles := ready[0]["fieldFiles"].(map[string]any)
-	for field, suffix := range map[string]string{"sound": ".ogg", "music": ".ogg", "sprite": ".tsj", "clip": ".ase.json", "font": ".otf", "script": ".gs"} {
+	for field, suffix := range map[string]string{"runtime/sound": ".ogg", "music": ".ogg", "sprite": ".tsj", "clip": ".ase.json", "font": ".otf", "script": ".gs"} {
 		if !slices.Contains(fieldFiles[field].([]any), any(suffix)) {
 			t.Errorf("fieldFiles[%s] = %v, want %s in it", field, fieldFiles[field], suffix)
 		}
@@ -345,12 +345,12 @@ func TestKindOf(t *testing.T) {
 		"hero/sheet.json":      "",
 		"ui/Cursor.PNG":        "sprite",
 		"fx/flash.kage":        "shader",
-		"sfx/hit.wav":          "sound",
+		"sfx/hit.wav":          "runtime/sound",
 		"talk/kip.voice.json":  "voice",
 		"talk/v.dialogue.json": "dialogue",
 		"enemies/bat.gs":       "script",
 		"talk/elf.lang.json":   "",
-		"music/cave.ogg":       "sound",
+		"music/cave.ogg":       "runtime/sound",
 		"ui/a.ttf":             "font",
 		"hero/a.ase.json":      "clip",
 		"hero/a.atlas.json":    "sprite",
@@ -422,11 +422,11 @@ func TestCreateAndAssetField(t *testing.T) {
 	}
 }
 
-// TestCameraMessages: a "camera" message restores the editor camera, also
+// TestCameraMessages: a "runtime/camera" message restores the editor camera, also
 // before the document arrives, and the camera is reported once it settles.
 func TestCameraMessages(t *testing.T) {
 	f := newFixture(t)
-	f.recv(`{"type":"camera","x":40,"y":-20,"zoom":2}`)
+	f.recv(`{"type":"runtime/camera","x":40,"y":-20,"zoom":2}`)
 	f.recv(documentMsg(visual("a", 500, 500)))
 	tick := func(n int) {
 		for range n {
@@ -439,7 +439,7 @@ func TestCameraMessages(t *testing.T) {
 	if cam := f.e.Camera(); cam.Pos != (gfx.Vec2{X: 40, Y: -20}) || cam.Zoom != 2 {
 		t.Fatalf("camera %v zoom %v; the opened document was framed over the restored view", cam.Pos, cam.Zoom)
 	}
-	if got := f.host.take("camera"); len(got) != 0 {
+	if got := f.host.take("runtime/camera"); len(got) != 0 {
 		t.Fatalf("the restored camera was sent back: %v", got)
 	}
 
@@ -450,7 +450,7 @@ func TestCameraMessages(t *testing.T) {
 	tick(1)
 	f.src.Frame.Mouse.SetDown(input.MouseMiddle, false)
 	tick(40)
-	got := f.host.take("camera")
+	got := f.host.take("runtime/camera")
 	if len(got) != 1 || got[0]["x"] != float64(30) || got[0]["y"] != float64(-20) || got[0]["zoom"] != float64(2) {
 		t.Fatalf("camera messages %v; want one at 30,-20 zoom 2", got)
 	}
@@ -683,7 +683,7 @@ func TestObjectsMessageHasParts(t *testing.T) {
 	kid := strings.Replace(visual("sword", 0, 0), `"Hidden":false}}}`,
 		`"Hidden":false},"Parent":{"Entity":"knight","Local":{"Pos":{"X":5,"Y":0},"Rot":0,"Scale":{"X":1,"Y":1},"PlaceMode":0,"LayerOffset":0,"LayerMode":0,"YSortSide":0}}}}`, 1)
 	f := newFixtureFiles(t, fstest.MapFS{"knight.prefab.json": {Data: []byte(`{"objects":[` + visual("knight", 0, 0) + `,` + kid + `]}`)}})
-	f.recv(documentMsg(`{"id":"k1","prefab":"knight.prefab.json"}`))
+	f.recv(documentMsg(`{"id":"k1","runtime/prefab":"knight.prefab.json"}`))
 	for range 60 {
 		if len(f.host.take("applied")) > 0 && len(f.b.Document().Objects()) > 0 {
 			break

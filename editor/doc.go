@@ -8,7 +8,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // docObject is one object of an editor document: a serialized GOD object
@@ -17,7 +17,7 @@ import (
 // session expands it.
 type docObject struct {
 	ID     string `json:"id"`
-	Prefab string `json:"prefab"`
+	Prefab string `json:"runtime/prefab"`
 	// Layer is the world layer of a record of a world room (world.go); a
 	// document has none.
 	Layer      string                     `json:"layer"`
@@ -82,7 +82,7 @@ func parseDocument(text []byte) ([]docObject, string, error) {
 			continue
 		}
 		if o.Children != nil {
-			errs = append(errs, fmt.Errorf(`objects[%d]: "children" needs a "prefab"`, i))
+			errs = append(errs, fmt.Errorf(`objects[%d]: "children" needs a "runtime/prefab"`, i))
 		}
 		if err := god.CheckComponents(o.Components); err != nil {
 			errs = append(errs, objectErrors(fmt.Sprintf("objects[%d]", i), i, o.ID, err)...)

@@ -4,7 +4,7 @@
 
 ```json
 {
-  "god": {
+  "runtime/god": {
     "out": "build/god/project.god.json"
   },
   "godDoc": {
@@ -21,7 +21,7 @@
     "game": ".",
     "tags": ["editor"],
     "snap": "pixel",
-    "prefab": { "background": "#14121a", "grid": 16 }
+    "runtime/prefab": { "background": "#14121a", "grid": 16 }
   }
 }
 ```

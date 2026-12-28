@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/engine/tools/internal/mcp"
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 
@@ -95,7 +95,7 @@ func (t *tools) deleteWorldLayer(_ context.Context, a worldLayerArgs) (any, erro
 		return nil, err
 	}
 	type roomRemoved struct {
-		Room    string   `json:"room"`
+		Room    string   `json:"runtime/room"`
 		Objects []string `json:"objects"`
 		Content bool     `json:"content"`
 		Effect  bool     `json:"effect"`

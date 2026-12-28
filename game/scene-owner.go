@@ -4,7 +4,7 @@ import (
 	"maps"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // sceneOwners maps the entities of pushed scenes to their scene. The root's

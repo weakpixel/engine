@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/formats/fxfile"

@@ -3,7 +3,7 @@ package scriptgame
 import (
 	"fmt"
 
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // screenLayer returns the first render layer of the screen layer name of

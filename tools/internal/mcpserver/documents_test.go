@@ -21,8 +21,8 @@ func TestReadDocument(t *testing.T) {
 			t.Errorf("problems = %v", out["problems"])
 		}
 		got, _ := json.Marshal(out["rooms"])
-		want := `[{"id":"start","objects":[{"components":["Transform","demo.Health"],"id":"left","index":0,"prefab":"global/prefabs/metal-crate.prefab.json"},` +
-			`{"components":["Transform"],"id":"bare","index":1,"prefab":"global/prefabs/crate.prefab.json"},{"components":["Transform"],"index":2}]}]`
+		want := `[{"id":"start","objects":[{"components":["Transform","demo.Health"],"id":"left","index":0,"runtime/prefab":"global/prefabs/metal-crate.prefab.json"},` +
+			`{"components":["Transform"],"id":"bare","index":1,"runtime/prefab":"global/prefabs/crate.prefab.json"},{"components":["Transform"],"index":2}]}]`
 		if string(got) != want {
 			t.Errorf("rooms = %s", got)
 		}
@@ -73,11 +73,11 @@ func TestReadDocumentChecks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("global/prefabs/loop-a.prefab.json", `{"objects":[{"prefab":"global/prefabs/loop-b.prefab.json"}]}`)
-	write("global/prefabs/loop-b.prefab.json", `{"objects":[{"prefab":"global/prefabs/loop-a.prefab.json"}]}`)
+	write("global/prefabs/loop-a.prefab.json", `{"objects":[{"runtime/prefab":"global/prefabs/loop-b.prefab.json"}]}`)
+	write("global/prefabs/loop-b.prefab.json", `{"objects":[{"runtime/prefab":"global/prefabs/loop-a.prefab.json"}]}`)
 	write("global/prefabs/two.prefab.json", `{"objects":[{"components":{}},{"components":{}}]}`)
-	write("a/c.prefab.json", `{"objects":[{"id":"l","prefab":"global/prefabs/loop-a.prefab.json"},`+
-		`{"id":"w","class":"Visual","prefab":"global/prefabs/crate.prefab.json"},{"id":"n"}]}`)
+	write("a/c.prefab.json", `{"objects":[{"id":"l","runtime/prefab":"global/prefabs/loop-a.prefab.json"},`+
+		`{"id":"w","class":"Visual","runtime/prefab":"global/prefabs/crate.prefab.json"},{"id":"n"}]}`)
 	write("a/d.prefab.json", `{"objects":[], "extra": 1}`)
 	write("a/e.prefab.json", `{"objects":[]} {}`)
 	s := newServer(t, dir)
@@ -181,7 +181,7 @@ func TestReadWorld(t *testing.T) {
 	world := `{"format":"weakpixel.world","version":0,"name":"W","defaultRoom":"hall","tileSize":{"x":8,"y":8},
 	"layers":[{"id":"back","kind":"objects"},{"id":"main","kind":"objects"}],"tilesets":[],"rooms":[
 		{"id":"hall","name":"Hall","position":{"x":0,"y":0},"size":{"x":8,"y":8},"objects":[
-			{"id":"c","layer":"main","prefab":"global/prefabs/metal-crate.prefab.json","components":{}},
+			{"id":"c","layer":"main","runtime/prefab":"global/prefabs/metal-crate.prefab.json","components":{}},
 			{"components":{"Transform":{"Pos":{"X":1,"Y":2}}}}]},
 		{"id":"attic","position":{"x":8,"y":0},"size":{"x":8,"y":8},"objects":[
 			{"id":"n","layer":"back","components":{"demo.Nope":{}}}]}]}`
@@ -204,7 +204,7 @@ func TestReadWorld(t *testing.T) {
 		t.Errorf("layers = %s", got)
 	}
 	got, _ := json.Marshal(out["rooms"])
-	want := `[{"id":"hall","name":"Hall","objects":[{"components":["Transform","demo.Health"],"id":"c","index":0,"layer":"main","prefab":"global/prefabs/metal-crate.prefab.json"},` +
+	want := `[{"id":"hall","name":"Hall","objects":[{"components":["Transform","demo.Health"],"id":"c","index":0,"layer":"main","runtime/prefab":"global/prefabs/metal-crate.prefab.json"},` +
 		`{"components":["Transform"],"index":1}]},` +
 		`{"id":"attic","objects":[{"components":["demo.Nope"],"id":"n","index":0,"layer":"back"}]}]`
 	if string(got) != want {
@@ -217,9 +217,9 @@ func TestReadWorld(t *testing.T) {
 	if got, _ := json.Marshal(list["documents"]); !strings.HasSuffix(string(got), `{"kind":"world","name":"W","objects":3,"path":"w/w.world.json","rooms":2}]`) {
 		t.Errorf("list_documents = %s", got)
 	}
-	if got := mustCall(t, s, "get_object", `{"path":"w/w.world.json","room":"hall","id":"c"}`); got["path"] != "w/w.world.json#hall" || got["index"] != 0.0 {
+	if got := mustCall(t, s, "get_object", `{"path":"w/w.world.json","runtime/room":"hall","id":"c"}`); got["path"] != "w/w.world.json#hall" || got["index"] != 0.0 {
 		t.Errorf("get_object = %v", got)
 	}
 	_, errText := callTool(t, s, "get_object", `{"path":"w/w.world.json","id":"c"}`)
-	mustContain(t, errText, `give "room"`)
+	mustContain(t, errText, `give "runtime/room"`)
 }

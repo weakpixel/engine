@@ -6,7 +6,7 @@ import (
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/sound"
+	"github.com/weakpixel/engine/runtime/sound"
 	"github.com/weakpixel/engine/xmath"
 )
 

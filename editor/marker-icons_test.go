@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/gfx"
 )
 
@@ -38,7 +38,7 @@ func TestMarkerIconFor(t *testing.T) {
 		name string
 		e    ecs.Entity
 		want string
-	}{{"sound", sound, "SoundEmitter"}, {"sensor", sensor, "Collider"}, {"sound first", both, "SoundEmitter"}, {"plain", plain, ""}} {
+	}{{"runtime/sound", sound, "SoundEmitter"}, {"sensor", sensor, "Collider"}, {"sound first", both, "SoundEmitter"}, {"plain", plain, ""}} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := markerIconFor(w, tt.e).component; got != tt.want {
 				t.Errorf("icon %q, want %q", got, tt.want)

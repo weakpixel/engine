@@ -6,7 +6,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/speech"
+	"github.com/weakpixel/engine/runtime/speech"
 )
 
 // speechOf returns the controller speech.Install set up.

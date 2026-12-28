@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/engine/tools/internal/mcp"
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 
@@ -16,7 +16,7 @@ type propArgs struct {
 	Path   string `json:"path"`
 	Expect string `json:"expect"`
 	// Room or Layer is whose property it is; neither is the world's.
-	Room  string `json:"room"`
+	Room  string `json:"runtime/room"`
 	Layer string `json:"layer"`
 	Name  string `json:"name"`
 	// Value is the new value; null removes the property.
@@ -62,7 +62,7 @@ func (t *tools) propTools() []*mcp.Tool {
 				"A room inherits the world's properties and overrides them by name; removing a room's shows the world's again. Writes the world's file.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":    mcp.String("asset key of the world (e.g. forest/forest.world.json)"),
-				"room":    mcp.String("room id, for a property of that room"),
+				"runtime/room":    mcp.String("room id, for a property of that room"),
 				"layer":   mcp.String("layer id, for a property of that layer (the same in every room)"),
 				"name":    mcp.String("the property's name"),
 				"value":   mcp.Any(`a string, number or bool; null removes the property. Colors are "#rrggbb[aa]" strings, files asset keys`),

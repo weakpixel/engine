@@ -4,7 +4,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/room"
 )
 
 // Behaviors hear of a room change at two moments. RoomLeave runs at once,

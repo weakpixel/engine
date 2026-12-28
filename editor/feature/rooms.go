@@ -1,6 +1,6 @@
 package feature
 
-import "github.com/weakpixel/engine/room"
+import "github.com/weakpixel/engine/runtime/room"
 
 // RoomExit sends travelers that enter the area to another room.
 // +game:feature:label="Room exit",category=Rooms

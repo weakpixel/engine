@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/tools/internal/layercheck"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 	"github.com/weakpixel/engine/tools/internal/tilecheck"
@@ -65,7 +65,7 @@ func (t *tools) projectTools() []*mcp.Tool {
 		tool("list_documents", "List documents",
 			"Lists the prefabs (*.prefab.json) and native worlds (*.world.json) of the asset library with their "+
 				"name and object count (a world: its objects in all rooms, and its room count). Changes nothing.",
-			mcp.Object(map[string]*mcp.Schema{"kind": mcp.Enum("only prefabs or worlds", "prefab", "world")}), readOnly, t.listDocuments),
+			mcp.Object(map[string]*mcp.Schema{"kind": mcp.Enum("only prefabs or worlds", "runtime/prefab", "world")}), readOnly, t.listDocuments),
 	}
 }
 
@@ -374,7 +374,7 @@ func (t *tools) listDocuments(_ context.Context, a listDocumentsArgs) (any, erro
 	}
 	out := []entry{}
 	for _, f := range files {
-		if (f.Kind != "prefab" && f.Kind != "world") || (a.Kind != "" && f.Kind != a.Kind) {
+		if (f.Kind != "runtime/prefab" && f.Kind != "world") || (a.Kind != "" && f.Kind != a.Kind) {
 			continue
 		}
 		e := entry{Path: f.Key, Kind: f.Kind}

@@ -17,9 +17,9 @@ import (
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/hierarchy"
-	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/hierarchy"
+	"github.com/weakpixel/engine/runtime/tilemap"
+	"github.com/weakpixel/engine/runtime/worldmap"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 

@@ -7,12 +7,12 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/physics"
+	"github.com/weakpixel/engine/runtime/physics"
 )
 
 // collisionWorld is a test engine with layers named solid and enemy, a hero
@@ -243,7 +243,7 @@ func TestGameplayExample(t *testing.T) {
 	cw := newCollisionWorld(t)
 	cw.fs["hero.gs"] = &fstest.MapFile{Data: []byte(gameplayExample)}
 	cw.e.AddRunner(game.StageSimulate, "behaviors", Behaviors())
-	cw.e.AddRunner(game.StagePost, "collision", game.Wrap(cw.sys))
+	cw.e.AddRunner(game.StagePost, "runtime/collision", game.Wrap(cw.sys))
 	cw.e.SetDebug(true)
 	ecs.SetComp(cw.w, cw.hero, gfx.Animator{Speed: 1})
 	ecs.SetComp(cw.w, cw.hero, Behavior{File: Load(cw.e.Assets().Global(), "hero.gs")})

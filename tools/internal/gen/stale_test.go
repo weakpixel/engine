@@ -84,7 +84,7 @@ func TestWriteSpecs(t *testing.T) {
 		return string(data)
 	}
 
-	dir, specs := t.TempDir(), filepath.Join(t.TempDir(), "god")
+	dir, specs := t.TempDir(), filepath.Join(t.TempDir(), "runtime/god")
 	if err := os.WriteFile(filepath.Join(dir, jsonOutputName), spec("example.com/a"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestRunWritesGODToBuildGod(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, jsonOutputName)); !os.IsNotExist(err) {
 		t.Errorf("zz__gen.god.json was written next to the sources (stat err = %v)", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "build", "god", "plain.god.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "build", "runtime/god", "plain.god.json")); err != nil {
 		t.Errorf("build/god/plain.god.json was not written: %v", err)
 	}
 }

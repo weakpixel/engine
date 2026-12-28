@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/jsonedit"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 	"github.com/weakpixel/engine/formats/worldfile"
@@ -148,7 +148,7 @@ func (t *tools) newInstance(key, id string, x, y float64, layer *int, chain []st
 	}
 	return marshalJSON(struct {
 		ID         string                     `json:"id"`
-		Prefab     string                     `json:"prefab"`
+		Prefab     string                     `json:"runtime/prefab"`
 		Components map[string]json.RawMessage `json:"components"`
 	}{id, key, comps})
 }
@@ -190,10 +190,10 @@ func sameJSON(a, b any) bool {
 
 type placeArgs struct {
 	Path   string   `json:"path"`
-	Room   string   `json:"room"`
+	Room   string   `json:"runtime/room"`
 	Band   string   `json:"band"`
 	Preset string   `json:"preset"`
-	Prefab string   `json:"prefab"`
+	Prefab string   `json:"runtime/prefab"`
 	X      *float64 `json:"x"`
 	Y      *float64 `json:"y"`
 	ID     string   `json:"id"`
@@ -203,7 +203,7 @@ type placeArgs struct {
 
 func (t *tools) placeObject(_ context.Context, a placeArgs) (any, error) {
 	if a.Preset != "" && a.Prefab != "" {
-		return nil, errors.New(`give "preset" (such as demo.Crate) or "prefab" (a *.prefab.json key), not both`)
+		return nil, errors.New(`give "preset" (such as demo.Crate) or "runtime/prefab" (a *.prefab.json key), not both`)
 	}
 	if a.X == nil || a.Y == nil {
 		return nil, errors.New(`"x" and "y" are required`)
@@ -355,10 +355,10 @@ func (t *tools) objectEditTools() []*mcp.Tool {
 				"layer is the sublayer offset in the band (0 to 99), and the record's layer is band, else the world's editor.defaultLayer. Writes the document's file.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":   mcp.String("asset key of the document (a world or prefab)"),
-				"room":   mcp.String("for a world: the id of the room to place the object in"),
+				"runtime/room":   mcp.String("for a world: the id of the room to place the object in"),
 				"band":   mcp.String("for a world: the layer id the object draws in; default editor.defaultLayer"),
 				"preset": mcp.String("preset key, e.g. demo.Crate (list_presets); none for an object with only a Transform"),
-				"prefab": mcp.String("asset key of a prefab to instantiate (list_assets kind prefab)"),
+				"runtime/prefab": mcp.String("asset key of a prefab to instantiate (list_assets kind prefab)"),
 				"x":      mcp.Number("world x of the object"),
 				"y":      mcp.Number("world y of the object"),
 				"id":     mcp.String("id for the new object; default <name>-<n>"),
@@ -375,7 +375,7 @@ func (t *tools) objectEditTools() []*mcp.Tool {
 				"Its drawn components keep their Layer, which is the sublayer offset in the band. Writes the document's file.",
 			mcp.Object(objProps(map[string]*mcp.Schema{
 				"layer": mcp.String("layer id of the world (read_document lists them)"),
-			}), "path", "room", "layer"),
+			}), "path", "runtime/room", "layer"),
 			editable, t.setObjectLayer),
 	}
 }

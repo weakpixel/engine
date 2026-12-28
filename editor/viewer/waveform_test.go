@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/weakpixel/engine/sound"
+	"github.com/weakpixel/engine/runtime/sound"
 )
 
 // pcmOf is the PCM stream of a generated WAV.

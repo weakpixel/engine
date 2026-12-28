@@ -4,11 +4,11 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/physics"
+	"github.com/weakpixel/engine/runtime/physics"
 )
 
 // The character's actions.
@@ -68,7 +68,7 @@ func (s *PlatformerSystem) Run(ctx *game.Context) {
 // SpawnPlatformer adds the systems, a floor and the hero standing above it.
 func SpawnPlatformer(e *game.Engine) ecs.Entity {
 	e.AddRunner(game.StageSimulate, "platformer", &PlatformerSystem{})
-	e.AddRunner(game.StageSimulate, "collision", game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
+	e.AddRunner(game.StageSimulate, "runtime/collision", game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
 	ecs.NewEntity2(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 0, Y: 100}},
 		collision.Collider{Size: gfx.Vec2{X: 320, Y: 16}, Layer: Solid, Static: true})
 	start := gfx.Vec2{X: 40, Y: 60}

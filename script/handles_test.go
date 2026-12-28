@@ -3,7 +3,7 @@ package script
 import (
 	"testing"
 
-	"github.com/weakpixel/engine/assetkind"
+	"github.com/weakpixel/engine/runtime/assetkind"
 	"github.com/weakpixel/engine/gfx"
 )
 

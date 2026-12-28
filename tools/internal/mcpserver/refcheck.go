@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/formats/fileformat"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // walkSchema calls fn for every value in v (decoded JSON) that s marks as an

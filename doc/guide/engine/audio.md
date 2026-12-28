@@ -80,7 +80,7 @@ Pan is linear and keeps the center at full volume on both sides; panning only lo
 
 | Field | Meaning |
 | --- | --- |
-| `Sound` | The effect, an asset key (`"kind": "sound"`) in data. A loading sound starts when ready; a failed one sets `Done`. |
+| `Sound` | The effect, an asset key (`"kind": "runtime/sound"`) in data. A loading sound starts when ready; a failed one sets `Done`. |
 | `Volume`, `Bus` | As for requests; zero volume means 1. |
 | `Loop` | Off: play once. On: play while the emitter exists. |
 | `Voice`, `Done` | Runtime only, never serialized. |

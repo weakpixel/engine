@@ -10,7 +10,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/room"
 	"github.com/weakpixel/engine/script"
 )
 

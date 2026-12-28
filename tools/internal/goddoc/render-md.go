@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // mdFile is one Markdown output file: its name ("" for the single-file

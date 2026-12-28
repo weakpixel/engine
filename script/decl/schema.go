@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/internal/gamemark"
 	"github.com/weakpixel/engine/internal/marker"
 )
@@ -90,7 +90,7 @@ func (b *builder) structSchema(st *ast.StructType) *god.TypeSchema {
 // their kinds.
 var assetKinds = map[string]string{
 	"Sprite": "sprite", "Font": "font", "Clip": "clip", "Shader": "shader",
-	"Sound": "sound", "Music": "music", "Prefab": "prefab", "Effect": "effect",
+	"Sound": "runtime/sound", "Music": "music", "Prefab": "runtime/prefab", "Effect": "effect",
 	"Voice": "voice", "Dialogue": "dialogue", "Script": "script",
 }
 

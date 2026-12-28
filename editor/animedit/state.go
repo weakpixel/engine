@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/weakpixel/engine/anim"
+	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/gfx"

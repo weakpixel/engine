@@ -7,14 +7,14 @@ import (
 	"io/fs"
 	"slices"
 
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gameconfig"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // DefaultBudget bounds the loop iterations and calls of main (see

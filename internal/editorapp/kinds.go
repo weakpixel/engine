@@ -16,7 +16,7 @@ import (
 // Kind is a file kind of [filekind.All] with the tool that opens it.
 type Kind struct {
 	filekind.Info
-	// Tool is the name of the tool: the editor of an edited kind ("anim",
+	// Tool is the name of the tool: the editor of an edited kind ("runtime/anim",
 	// "fx"), "view" for every previewed kind (they share the
 	// preview router of package viewer). It is the shell's name, which the
 	// ready message carries.
@@ -47,7 +47,7 @@ type Kind struct {
 // editor's stage instead and have no tool. There is no global registry: a
 // new kind is a line in filekind and one here.
 var Kinds = []Kind{
-	{Info: info(filekind.Anim), Tool: "anim", New: animedit.New,
+	{Info: info(filekind.Anim), Tool: "runtime/anim", New: animedit.New,
 		Summary: "edit an animation definition: pivot, body, hit and hurt boxes, clips",
 		Starter: textStarter(animedit.NewDefinition), Flag: "sheet", FlagValue: "export", Noun: "definition"},
 	{Info: info(filekind.Fx), Tool: "fx", New: fxedit.New,

@@ -40,7 +40,7 @@ func AssetBase() (string, bool) {
 }
 
 // Stage returns the stage the host page asks for
-// (globalThis.weakpixelHost.stage: "world" or "prefab"), "" when it names
+// (globalThis.weakpixelHost.stage: "world" or "runtime/prefab"), "" when it names
 // none.
 func Stage() string { return hostString("stage") }
 
@@ -95,7 +95,7 @@ func stringList(key string) []string {
 // (globalThis.weakpixelHost.god), "" entries dropped. A page that opens a
 // prefab without the game's code names its components this way (see
 // host.Page.GOD).
-func GOD() []string { return stringList("god") }
+func GOD() []string { return stringList("runtime/god") }
 
 // GameScript returns the text of the project's game.gs
 // (globalThis.weakpixelHost.gameScript), "" when the page has none. A script

@@ -5,10 +5,10 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tween"
+	"github.com/weakpixel/engine/runtime/tween"
 )
 
 // Collision layers of the recipe.
@@ -67,7 +67,7 @@ func (s *HitSystem) Run(ctx *game.Context) {
 
 func TestHitReaction(t *testing.T) {
 	e, _ := newEngine(t, game.Config{TPS: 60}, nil, "")
-	e.AddRunner(game.StageSimulate, "collision", game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
+	e.AddRunner(game.StageSimulate, "runtime/collision", game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
 	e.AddRunner(game.StageSimulate, "hit", &HitSystem{})
 	w := e.World()
 	ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 50}},

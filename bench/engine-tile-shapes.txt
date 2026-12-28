@@ -1,6 +1,6 @@
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/collision
+pkg: github.com/weakpixel/engine/runtime/collision
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkTileShapes/full-12         	    3740	    384320 ns/op	       0 B/op	       0 allocs/op
 BenchmarkTileShapes/full-12         	    4071	    300087 ns/op	       0 B/op	       0 allocs/op
@@ -13,4 +13,4 @@ BenchmarkTileShapes/partial-12      	    1886	    724116 ns/op	       0 B/op	   
 BenchmarkTileShapes/partial-12      	    2036	    677665 ns/op	       0 B/op	       0 allocs/op
 BenchmarkTileShapes/partial-12      	    2340	    737063 ns/op	       0 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/collision	13.761s
+ok  	github.com/weakpixel/engine/runtime/collision	13.761s

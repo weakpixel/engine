@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/weakpixel/engine/collision"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/collision"
+	"github.com/weakpixel/engine/runtime/room"
 )
 
 // TestTransitions: the bridge lists the game's transitions after "ready", and

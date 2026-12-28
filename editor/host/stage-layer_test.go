@@ -14,7 +14,7 @@ import (
 func TestStageLayer(t *testing.T) {
 	const doc = `{"layer": "menus", "objects": [
 		{"id": "a", "components": {"Transform": {}, "Label": {"Text": "a", "Layer": 1}}},
-		{"id": "b", "prefab": "global/part.prefab.json", "components": {"Parent": {"Entity": "a"}}}]}`
+		{"id": "b", "runtime/prefab": "global/part.prefab.json", "components": {"Parent": {"Entity": "a"}}}]}`
 	e, _, rec := openPrefabFiles(t, PrefabGame(), "", doc, map[string]string{
 		"global/part.prefab.json": `{"layer": "other", "objects": [{"components": {"Transform": {}, "Label": {"Text": "b"}}}]}`,
 	})

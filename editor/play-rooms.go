@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/room"
 )
 
 // This file lets Play in a room view leave the room. A game with a room

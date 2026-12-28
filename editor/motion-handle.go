@@ -8,8 +8,8 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/hierarchy"
-	"github.com/weakpixel/engine/motion"
+	"github.com/weakpixel/engine/runtime/hierarchy"
+	"github.com/weakpixel/engine/runtime/motion"
 )
 
 // MotionKey is the component key of motion.Tween, the "Tween motion"

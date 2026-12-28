@@ -2,7 +2,7 @@ package script
 
 import (
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/speech"
+	"github.com/weakpixel/engine/runtime/speech"
 )
 
 // speechKinds are the speech.EventKind constants scripts compare the kind

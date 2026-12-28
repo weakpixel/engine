@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/formats/fileformat"
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/formats/worldfile"
 )
 
@@ -165,7 +165,7 @@ func (t *tools) editRoom(key, room, expect string, edit editFunc) (map[string]an
 // text of the world key.
 func roomDocument(key, room string, data []byte) (*document, error) {
 	if room == "" {
-		return nil, fmt.Errorf(`%s is a world: give "room", the id of one of its rooms (read_document lists them)`, key)
+		return nil, fmt.Errorf(`%s is a world: give "runtime/room", the id of one of its rooms (read_document lists them)`, key)
 	}
 	f, err := worldfile.Decode(data)
 	if err != nil {

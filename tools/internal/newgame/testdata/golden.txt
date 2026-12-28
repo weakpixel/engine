@@ -64,7 +64,7 @@ A script game (`game.gs`, no `go.mod`) has no editor package and no Go module, s
 }
 -- .weakpixel.json --
 {
-  "god": {
+  "runtime/god": {
     "out": "build/god/project.god.json"
   },
   "godDoc": {
@@ -323,7 +323,7 @@ sha256 c1792893a0fdf6752a414d3d287b1c108de5c0035cb4cc86c6de004b06be4000
         {
           "id": "player",
           "layer": "main",
-          "prefab": "global/prefabs/player.prefab.json",
+          "runtime/prefab": "global/prefabs/player.prefab.json",
           "components": {
             "Transform": { "Pos": { "X": 160, "Y": 96 } }
           }
@@ -341,7 +341,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 )
 
 // TestEmbeddedAssetsMatchLibrary fails when zz__gen.assets_embed.go is
@@ -512,10 +512,10 @@ import (
 	"io/fs"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	engine "github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/room"
 )
 
 // go generate writes zz__gen.go (the typed views of the Game Objects in
@@ -665,7 +665,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	engine "github.com/weakpixel/engine/game"
 
 	"example.com/mygame/game"

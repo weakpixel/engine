@@ -1,6 +1,6 @@
 # Physics
 
-Package `physics` (`github.com/weakpixel/engine/physics`) moves entities: gravity, velocity, damping, mass, bounce and friction for dynamic bodies, code-driven kinematic bodies (moving platforms, elevators), surface materials (ice, trampolines, conveyors), one-way platforms, riders carried by the platform they stand on, and ground/wall/ceiling flags for game code. `MoveAndSlide` moves characters whose movement the game owns. It runs on [collision](collision.md): the same `Collider`, layers, masks, events and queries. It is headless (`ecs`, `ecs/system`, `gfx`, `collision`, `tween` and the standard library) and opt-in: `game` never adds it.
+Package `physics` (`github.com/weakpixel/engine/runtime/physics`) moves entities: gravity, velocity, damping, mass, bounce and friction for dynamic bodies, code-driven kinematic bodies (moving platforms, elevators), surface materials (ice, trampolines, conveyors), one-way platforms, riders carried by the platform they stand on, and ground/wall/ceiling flags for game code. `MoveAndSlide` moves characters whose movement the game owns. It runs on [collision](collision.md): the same `Collider`, layers, masks, events and queries. It is headless (`ecs`, `ecs/system`, `gfx`, `collision`, `tween` and the standard library) and opt-in: `game` never adds it.
 
 ```go
 var (
@@ -10,7 +10,7 @@ var (
 
 phys := physics.NewSystem(e.World(), physics.Config{Gravity: gfx.Vec2{Y: 980}})
 e.AddRunner(game.StageSimulate, "player input", playerInput)
-e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
+e.AddRunner(game.StageSimulate, "runtime/physics", game.Wrap(phys))
 e.AddRunner(game.StageSimulate, "landing dust", landingDust) // after Velocity writers, before readers
 phys.Space().AddTiles(walls, collision.TileOptions{Layer: Wall})
 
