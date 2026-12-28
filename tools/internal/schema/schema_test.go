@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/gameconfig"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/project"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/support/gameconfig"
+	"github.com/weakpixel/engine/support/project"
 	testassets "github.com/weakpixel/engine/testdata/assets"
 	"github.com/weakpixel/engine/tools/internal/goddoc"
 )

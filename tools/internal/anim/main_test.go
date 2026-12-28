@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/anim"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/anim"
 	testassets "github.com/weakpixel/engine/testdata/assets"
 )
 

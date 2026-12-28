@@ -7,7 +7,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 {{- if or .Components .Features .Presets }}
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 {{- end }}
 {{- range .Imports }}
 	{{ .Name }} "{{ .Path }}"

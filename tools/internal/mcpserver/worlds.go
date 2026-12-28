@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/fileformat"
-	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/fileformat"
+	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/support/worldedit"
 )
 
 // checkWorld runs the offline checks on a native world document

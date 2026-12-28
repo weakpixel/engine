@@ -54,7 +54,7 @@
     {
       "name": "CameraTarget",
       "doc": "Target marks the entity the camera follows; the entity also needs a\ngfx.Transform. It is a Game Object component with the key CameraTarget,\nso a level or prefab can mark the entity; code adds it with ecs.SetComp.\n\nWith several targets the highest Priority wins, and among equal\npriorities the entity with the lowest ecs.Entity ID (stable, unlike view\norder, which changes when entities move between archetypes). With none the\nSystem leaves the camera alone.",
-      "goType": "github.com/weakpixel/engine/camera.Target",
+      "goType": "github.com/weakpixel/engine/runtime/camera.Target",
       "schema": {
         "type": "object",
         "properties": {
@@ -93,7 +93,7 @@
     {
       "name": "Collider",
       "doc": "Collider gives an entity with a gfx.Transform a collision shape. The\nshape is axis-aligned: Transform.Scale scales Offset and Size (a negative\nscale mirrors), Transform.Rot is ignored.",
-      "goType": "github.com/weakpixel/engine/collision.Collider",
+      "goType": "github.com/weakpixel/engine/runtime/collision.Collider",
       "schema": {
         "type": "object",
         "properties": {
@@ -230,7 +230,7 @@
     {
       "name": "Contacts",
       "doc": "Contacts reports what a body or a [MoveAndSlide] mover touches: physics\nwrites it every tick for bodies that have it, MoveAndSlide on every call.\nIt is runtime state, never serialized; only its presence is authored, so\neditors hide it and add it through a feature (a mover, a body).",
-      "goType": "github.com/weakpixel/engine/physics.Contacts",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Contacts",
       "schema": {
         "type": "object",
         "properties": {
@@ -292,7 +292,7 @@
     {
       "name": "DialogueBox",
       "doc": "DialogueBox plays a *.dialogue.json file on its entity: the current\nline types out into the entity's gfx.Label in its speaker's voice, and\nthe speaker's display name goes into the Label of Name. [Speech.Play]\nstarts it, [Speech.Next] is the game's \"advance\" input. The state of the\nrunning dialogue lives in the [Speech], not here.",
-      "goType": "github.com/weakpixel/engine/speech.DialogueBox",
+      "goType": "github.com/weakpixel/engine/runtime/speech.DialogueBox",
       "schema": {
         "type": "object",
         "properties": {
@@ -328,7 +328,7 @@
     {
       "name": "KinematicTarget",
       "doc": "KinematicTarget moves a kinematic body to Target every tick by setting its\nVelocity to (Target - Pos) / dt, so a platform driven by a tween (see\n[KinematicTargetPos]) is an ordinary kinematic body: it carries riders, drags\ncrates by friction and pushes with momentum. Tweening Transform.Pos\ninstead teleports the platform after physics has run.\n\nA fresh KinematicTarget takes the body's position as its target on the first tick\nphysics sees it, so it never jumps to the origin. Removing KinematicTarget leaves\nthe body with its last Velocity: zero it.\n\nTarget is set by code and tweens, so editors hide the component and add\nit through a feature.",
-      "goType": "github.com/weakpixel/engine/physics.KinematicTarget",
+      "goType": "github.com/weakpixel/engine/runtime/physics.KinematicTarget",
       "schema": {
         "type": "object",
         "properties": {
@@ -417,7 +417,7 @@
     {
       "name": "Mover",
       "doc": "Mover holds the [MoveOptions] of an entity that moves with\n[MoveAndSlideMover], and the pixel remainder that Pixel needs between\ncalls, so the options are authored with the entity (the editor's Mover\nfeature) and scripts move it without building options each tick.",
-      "goType": "github.com/weakpixel/engine/physics.Mover",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Mover",
       "schema": {
         "type": "object",
         "properties": {
@@ -1612,7 +1612,7 @@
     {
       "name": "PhysicsBody",
       "doc": "Body makes an entity with a gfx.Transform and a [Velocity] a physics\nbody; add a collision.Collider for it to collide. It holds the tuning the\nintegrator reads every tick.\n\nA zero Body is a dynamic body of mass 1 without gravity: falling bodies\nset GravityScale to 1. The editor writes GravityScale 1 for a new Body.",
-      "goType": "github.com/weakpixel/engine/physics.Body",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Body",
       "schema": {
         "type": "object",
         "properties": {
@@ -1711,7 +1711,7 @@
     {
       "name": "PhysicsMaterial",
       "doc": "Material sets the surface behavior of a collider: a dynamic crate, a\nstatic wall or a kinematic platform. Without one, the collider uses\nConfig.DefaultMaterial; a Material is taken literally, so Friction 0 is\nice.\n\nThe two sides of a contact combine: bounce is the larger one, friction\nsqrt(a * b), the surface velocity is this side's SurfaceVel minus the\nother's.",
-      "goType": "github.com/weakpixel/engine/physics.Material",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Material",
       "schema": {
         "type": "object",
         "properties": {
@@ -1774,7 +1774,7 @@
     {
       "name": "RoomExit",
       "doc": "Exit is an area that sends the travelers to another room. The area is the\nrectangle from the entity's Transform.Pos (its top-left corner) with Size,\nas a gfx.DebugShape rect draws it; rotation and scale are ignored. The\ndirector gives every exit such a debug shape, so the debug overlay and the\neditor show the area.",
-      "goType": "github.com/weakpixel/engine/room.Exit",
+      "goType": "github.com/weakpixel/engine/runtime/room.Exit",
       "schema": {
         "type": "object",
         "properties": {
@@ -1850,7 +1850,7 @@
     {
       "name": "RoomTraveler",
       "doc": "Traveler marks an entity that triggers exits, is moved to the spawn\npoint and survives the room swap (the director takes it out of the old\nroom before unloading it). The hero is a traveler.",
-      "goType": "github.com/weakpixel/engine/room.Traveler",
+      "goType": "github.com/weakpixel/engine/runtime/room.Traveler",
       "schema": {
         "type": "object"
       }
@@ -1866,7 +1866,7 @@
     {
       "name": "Script",
       "doc": "Behavior gives an entity a script: the behavior runner ([Behaviors])\ncalls the script's Spawn(self), Update(self, dt), Despawn(self) and\nevent handlers for it. An entity has at most one behavior.",
-      "goType": "github.com/weakpixel/engine/script.Behavior",
+      "goType": "github.com/weakpixel/engine/runtime/script.Behavior",
       "schema": {
         "type": "object",
         "properties": {
@@ -1959,7 +1959,7 @@
     {
       "name": "SpawnPoint",
       "doc": "Spawn names an arrival point at the entity's Transform.Pos.",
-      "goType": "github.com/weakpixel/engine/room.Spawn",
+      "goType": "github.com/weakpixel/engine/runtime/room.Spawn",
       "schema": {
         "type": "object",
         "properties": {
@@ -1976,7 +1976,7 @@
     {
       "name": "SpeechVoice",
       "doc": "Speaker gives an entity a voice. [Speech.Say] speaks a line with it; if\nthe entity has a gfx.Label, the system sets Label.Text to the part of the\nline said so far while it speaks. The state of the running line lives in\nthe [Speech], not here, so the component is plain authored data.",
-      "goType": "github.com/weakpixel/engine/speech.Speaker",
+      "goType": "github.com/weakpixel/engine/runtime/speech.Speaker",
       "schema": {
         "type": "object",
         "properties": {
@@ -2145,7 +2145,7 @@
     {
       "name": "TweenMotion",
       "doc": "Tween animates one field of its object from the value it has when Play\nstarts: a platform that glides back and forth, a sprite that pulses, a\ndoor that opens. The engine ([System]) starts the tween once, so a change\nof a field of the component during Play does not restart it; assigning\na new Tween does, and so do Stop and Play.\n\nA Tween on an object that has a kinematic body must target the body's\nposition (leave Field empty): see [System] for what is refused and why.",
-      "goType": "github.com/weakpixel/engine/motion.Tween",
+      "goType": "github.com/weakpixel/engine/runtime/motion.Tween",
       "schema": {
         "type": "object",
         "properties": {
@@ -2315,7 +2315,7 @@
     {
       "name": "Velocity",
       "doc": "Velocity is the speed of an entity in world units per second. Physics\nmoves bodies by it, [NewMoveSystem] moves other entities by it, and game\ncode sets it (a jump: v.Vel.Y = -300) or reads it (walk or idle).\n\nWhile a dynamic body stands on a kinematic body, its Velocity is relative\nto that body (the platform's motion is added on top); when it leaves, the\nplatform's velocity is added to it.",
-      "goType": "github.com/weakpixel/engine/physics.Velocity",
+      "goType": "github.com/weakpixel/engine/runtime/physics.Velocity",
       "schema": {
         "type": "object",
         "properties": {

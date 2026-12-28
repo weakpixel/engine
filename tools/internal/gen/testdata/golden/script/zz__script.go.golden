@@ -8,7 +8,7 @@ import (
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/script/bind"
+	"github.com/weakpixel/engine/runtime/script/bind"
 )
 
 func init() {

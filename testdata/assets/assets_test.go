@@ -4,12 +4,12 @@ import (
 	"testing"
 
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/anim"
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/runtime/anim"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/render"
 	testassets "github.com/weakpixel/engine/testdata/assets"
-	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/tilemap"
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // maxBytes keeps the library small: tests should not grow it into a demo.

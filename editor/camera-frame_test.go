@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/camera"
 )
 
 func TestCameraFrame(t *testing.T) {

@@ -12,10 +12,10 @@ import (
 
 	"golang.org/x/image/font/gofont/goregular"
 
-	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/editor/host"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	testassets "github.com/weakpixel/engine/testdata/assets"
 )
 

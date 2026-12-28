@@ -10,12 +10,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/anim"
 	"github.com/weakpixel/engine/editor"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/anim"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // formatAsset is the TypeSchema format of asset key fields.

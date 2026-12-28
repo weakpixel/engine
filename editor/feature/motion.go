@@ -1,6 +1,6 @@
 package feature
 
-import "github.com/weakpixel/engine/motion"
+import "github.com/weakpixel/engine/runtime/motion"
 
 // TweenMotion animates one field of the object while the game plays: a
 // platform that glides back and forth, a sprite that pulses, a door that

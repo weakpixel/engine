@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/script/decl"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/script/decl"
 )
 
 // TestScriptDeclMatchesGenerator checks that a script library's components

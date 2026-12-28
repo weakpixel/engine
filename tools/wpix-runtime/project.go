@@ -7,9 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/weakpixel/engine/gameconfig"
-	"github.com/weakpixel/engine/project"
-	"github.com/weakpixel/engine/scriptgame"
+	"github.com/weakpixel/engine/game/scriptgame"
+	"github.com/weakpixel/engine/support/gameconfig"
+	"github.com/weakpixel/engine/support/project"
 )
 
 // layout is where a script game's files are.

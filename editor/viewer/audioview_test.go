@@ -13,7 +13,7 @@ import (
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/sound"
+	"github.com/weakpixel/engine/runtime/sound"
 )
 
 // testWAV is a 16-bit stereo PCM WAV at 48 kHz of the given number of

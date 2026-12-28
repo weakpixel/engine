@@ -1,6 +1,6 @@
 package feature
 
-import "github.com/weakpixel/engine/collision"
+import "github.com/weakpixel/engine/runtime/collision"
 
 // SpritePreset is an image at a position.
 // +game:preset:name=Sprite,label="Sprite"

@@ -11,7 +11,7 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/script"
 )
 
 // Init implements [game.Tool]: it attaches the session to e.

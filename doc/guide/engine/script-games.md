@@ -18,7 +18,7 @@ mygame/
 
 ## Make, run and ship a game
 
-You need the `wpix` binary of a [release](https://github.com/weakpixel/engine/releases) and nothing else, no Go ([install](../tools.md#installing-wpix-without-go)).
+You need the `wpix` binary of a [release](https://github.com/weakpixel/engine/support/releases) and nothing else, no Go ([install](../tools.md#installing-wpix-without-go)).
 
 ```sh
 wpix new mygame                       # game.json, game.gs, assets/, .weakpixel.json pinned to this wpix's version

@@ -12,8 +12,8 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // TestPaintPreviewPixels: the stroke's tile shows in the viewport before

@@ -24,8 +24,8 @@ import (
 	"github.com/weakpixel/engine/editor/filekind"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/voiceview"
-	"github.com/weakpixel/engine/tiled"
-	"github.com/weakpixel/engine/worldmap/tiledimport"
+	"github.com/weakpixel/engine/formats/tiled"
+	"github.com/weakpixel/engine/support/tiledimport"
 )
 
 // kindOf returns the kind of the file at asset key of fsys, which must be one

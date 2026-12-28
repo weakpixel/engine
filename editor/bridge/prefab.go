@@ -8,7 +8,7 @@ import (
 
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/prefab"
+	"github.com/weakpixel/engine/runtime/prefab"
 )
 
 // createInstance sends "create" with a new instance of the prefab key at

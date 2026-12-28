@@ -54,7 +54,7 @@ func spawn(_ *game.Context, key string, overrides ...any) error { return nil }
 `)
 	writeFile(t, apiDir, "collision.go", `package api
 import (
-	"github.com/weakpixel/engine/collision"
+	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/game"
 )
 
@@ -145,7 +145,7 @@ func TestRepositoryScriptExports(t *testing.T) {
 		t.Fatal(err)
 	}
 	goscriptDir := filepath.Join(root, "goscript")
-	apiDir := filepath.Join(root, "script", "api")
+	apiDir := filepath.Join(root, "runtime", "script", "api")
 	functions, err := collectScriptFunctions(apiDir)
 	if err != nil {
 		t.Fatal(err)

@@ -8,8 +8,8 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/collision"
 )
 
 func colliderObject(id string, x, y, w, h, ox, oy float32) string {

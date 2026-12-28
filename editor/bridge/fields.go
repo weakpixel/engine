@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/weakpixel/engine/editor"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // create answers "create" with a new object at the center of the view: one

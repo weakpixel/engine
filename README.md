@@ -16,19 +16,19 @@ The engine builds on three standalone modules with no dependencies of their own:
 
 | Part | Import path | What it is |
 | --- | --- | --- |
-| Engine Runtime | `github.com/weakpixel/engine/game`, `gfx`, `render`, `anim`, `tilemap`, `collision`, `physics`, `sound`, `speech`, `input`, `room`, ... | The 2D runtime: [engine guide](doc/guide/engine/README.md), start with [`game.Engine`](doc/guide/engine/engine.md) |
-| GOD runtime | `github.com/weakpixel/engine/god` | Registered Game Object schemas, JSON loading and saving |
+| Engine Runtime | `github.com/weakpixel/engine/game`, `gfx`, `render`, `input`, `runtime/anim`, `runtime/tilemap`, `runtime/collision`, `runtime/physics`, `runtime/sound`, `runtime/speech`, `runtime/room`, ... | The 2D runtime: [engine guide](doc/guide/engine/README.md), start with [`game.Engine`](doc/guide/engine/engine.md) |
+| GOD runtime | `github.com/weakpixel/engine/runtime/god` | Registered Game Object schemas, JSON loading and saving |
 | Generator | `go run github.com/weakpixel/engine/tools/wpix gen` | `// +game:*` markers to typed views and GOD files (`<god.specs>/<group>.god.json`) |
-| Scripting | `github.com/weakpixel/engine/goscript`, `script`, `scriptgame` | The goscript language, its engine bindings, and games made of scripts only ([scripting](doc/guide/engine/scripting.md)) |
+| Scripting | `github.com/weakpixel/engine/goscript`, `runtime/script`, `game/scriptgame` | The goscript language, its engine bindings, and games made of scripts only ([scripting](doc/guide/engine/scripting.md)) |
 | Tools | `github.com/weakpixel/engine/tools/wpix` | `new`, `run`, `export`, `gen`, `doc`, `assets`, `anim`, `serve`, `mcp` and more ([tools](doc/guide/tools.md)) |
 | Editor | `github.com/weakpixel/engine/editor/...`, `tools/wpix-editor` | The level editor core for [Weakpixel Studio](https://github.com/weakpixel/studio) and the tool shell ([editor](doc/guide/engine/editor.md)) |
 | Math | `github.com/weakpixel/engine/xmath` | `float32` vectors, rectangles and matrices |
 
-`god` imports only the ECS module and the standard library, so a program that uses just the ECS and Game Objects compiles no Ebiten code.
+`runtime/god` imports only the ECS module and the standard library, so a program that uses just the ECS and Game Objects compiles no Ebiten code.
 
 ## Quick start
 
-Download `wpix` from the [latest release](https://github.com/weakpixel/engine/releases/latest) ([install](doc/guide/start/install.md)), then make a script game:
+Download `wpix` from the [latest release](https://github.com/weakpixel/engine/support/releases/latest) ([install](doc/guide/start/install.md)), then make a script game:
 
 ```bash
 wpix new mygame

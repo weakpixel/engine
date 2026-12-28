@@ -1,12 +1,12 @@
 {
   "version": 0,
   "generator": "wpix gen",
-  "package": "github.com/weakpixel/engine/camera",
+  "package": "github.com/weakpixel/engine/runtime/camera",
   "components": [
     {
       "name": "CameraTarget",
       "doc": "Target marks the entity the camera follows; the entity also needs a\ngfx.Transform. It is a Game Object component with the key CameraTarget,\nso a level or prefab can mark the entity; code adds it with ecs.SetComp.\n\nWith several targets the highest Priority wins, and among equal\npriorities the entity with the lowest ecs.Entity ID (stable, unlike view\norder, which changes when entities move between archetypes). With none the\nSystem leaves the camera alone.",
-      "goType": "github.com/weakpixel/engine/camera.Target",
+      "goType": "github.com/weakpixel/engine/runtime/camera.Target",
       "schema": {
         "type": "object",
         "properties": {

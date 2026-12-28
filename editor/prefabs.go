@@ -6,8 +6,8 @@ import (
 	"fmt"
 
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/prefab"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/prefab"
 )
 
 // errPending is returned by apply when a prefab the document uses is still

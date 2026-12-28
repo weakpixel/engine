@@ -9,9 +9,9 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/prefab"
 )
 
 const boxPrefab = `{"objects":[{"components":{` +

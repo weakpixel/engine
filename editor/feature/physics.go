@@ -1,8 +1,8 @@
 package feature
 
 import (
-	"github.com/weakpixel/engine/collision"
-	"github.com/weakpixel/engine/physics"
+	"github.com/weakpixel/engine/runtime/collision"
+	"github.com/weakpixel/engine/runtime/physics"
 )
 
 // Collision gives the object a shape that collides and triggers events.

@@ -5,7 +5,7 @@ Go is only needed for a [Go game](overview.md#two-ways-to-make-a-game).
 
 ## The wpix command
 
-1. Open the [latest release](https://github.com/weakpixel/engine/releases/latest) and download the file for your computer:
+1. Open the [latest release](https://github.com/weakpixel/engine/support/releases/latest) and download the file for your computer:
 
    | System | File |
    | --- | --- |
@@ -73,7 +73,7 @@ The project pins the engine version, so a new release never changes a game by it
 - Script game: change `"engine": "v0.2.0"` in [`.weakpixel.json`](../project-file.md) to the new version.
 - Go game: `go get github.com/weakpixel/engine@latest`, then `go mod tidy` and `go generate ./...`.
 
-Read the [release notes](https://github.com/weakpixel/engine/releases) first: while the version is 0, a new minor version can change formats and names.
+Read the [release notes](https://github.com/weakpixel/engine/support/releases) first: while the version is 0, a new minor version can change formats and names.
 
 ## Next
 

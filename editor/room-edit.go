@@ -10,7 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/support/worldedit"
 )
 
 // This file is the room tool of a world's overview: what the left button

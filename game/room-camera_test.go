@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/camera"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 var (

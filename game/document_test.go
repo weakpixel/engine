@@ -7,12 +7,12 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 const visualDoc = `{"objects":[{"components":{"Transform":{"Pos":{"X":1,"Y":2},"Rot":0,"Scale":{"X":1,"Y":1}},"Sprite":{"ID":"","Layer":0,"Origin":{"X":0,"Y":0},"FlipX":false,"FlipY":false,"Tint":"#00000000","Blend":0,"Hidden":false}}}]}`

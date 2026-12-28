@@ -7,10 +7,10 @@ import (
 	"image"
 	"math"
 
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/support/worldedit"
 )
 
 // This file keeps what a room holds where it is in the world when a resize

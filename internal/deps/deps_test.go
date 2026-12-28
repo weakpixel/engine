@@ -71,8 +71,8 @@ func TestPackageDependencyRules(t *testing.T) {
 	}{
 		{
 			name:    "god uses the standard library and the ECS module only",
-			pkgs:    []string{"god"},
-			allowed: func(dep string) bool { return isECS(dep) || strings.HasPrefix(dep, root+"god") },
+			pkgs:    []string{"runtime/god"},
+			allowed: func(dep string) bool { return isECS(dep) || strings.HasPrefix(dep, root+"runtime/god") },
 			reason:  "god may depend only on the standard library and the github.com/weakpixel/ecs module",
 		},
 		{
@@ -89,20 +89,20 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "the shader parameter markers need only the marker library",
-			pkgs:    []string{"shaderparam"},
+			pkgs:    []string{"formats/shaderparam"},
 			allowed: func(dep string) bool { return dep == root+"internal/marker" },
 			reason:  "shaderparam may import the standard library and internal/marker only (no Ebiten, no render, no ecs)",
 		},
 		{
 			name:    "the JSON splice helper and the project file reader use the standard library only",
-			pkgs:    []string{"jsonedit", "project"},
+			pkgs:    []string{"support/jsonedit", "support/project"},
 			allowed: func(dep string) bool { return false },
 			reason:  "jsonedit and project may depend on nothing but the standard library (they are shared by the tools and by editor hosts in other modules)",
 		},
 		{
 			name:    "the script game settings use the JSON splice helper and the world format only",
-			pkgs:    []string{"gameconfig"},
-			allowed: func(dep string) bool { return dep == root+"jsonedit" || dep == root+"worldmap/worldfile" },
+			pkgs:    []string{"support/gameconfig"},
+			allowed: func(dep string) bool { return dep == root+"support/jsonedit" || dep == root+"formats/worldfile" },
 			reason:  "gameconfig is called by editor hosts and tools without Ebiten: it may import the standard library, jsonedit and worldmap/worldfile only",
 		},
 		{
@@ -113,9 +113,9 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name: "the world text edits use the standard library and the document packages",
-			pkgs: []string{"worldmap/worldedit"},
+			pkgs: []string{"support/worldedit"},
 			allowed: func(dep string) bool {
-				return dep == root+"worldmap/worldfile" || dep == root+"jsonedit"
+				return dep == root+"formats/worldfile" || dep == root+"support/jsonedit"
 			},
 			reason: "worldmap/worldedit is called by editor hosts and tools without Ebiten: it may import the standard library, worldmap/worldfile and jsonedit only",
 		},
@@ -123,28 +123,28 @@ func TestPackageDependencyRules(t *testing.T) {
 			name: "the host side of the world messages uses the text edits only",
 			pkgs: []string{"editor/bridge/hostedit"},
 			allowed: func(dep string) bool {
-				return dep == root+"worldmap/worldfile" || dep == root+"jsonedit" || dep == root+"worldmap/worldedit"
+				return dep == root+"formats/worldfile" || dep == root+"support/jsonedit" || dep == root+"support/worldedit"
 			},
 			reason: "editor/bridge/hostedit is called by editor hosts: it may import the standard library, worldmap/worldedit, worldmap/worldfile and jsonedit only",
 		},
 		{
 			name:    "the world document reader uses the standard library only",
-			pkgs:    []string{"worldmap/worldfile"},
+			pkgs:    []string{"formats/worldfile"},
 			allowed: func(dep string) bool { return false },
 			reason:  "worldmap/worldfile is read by the runtime, the tools and editor hosts, and may depend on nothing but the standard library",
 		},
 		{
 			name: "the Tiled map converter uses the standard library and the format packages",
-			pkgs: []string{"worldmap/tiledimport"},
+			pkgs: []string{"support/tiledimport"},
 			allowed: func(dep string) bool {
-				return dep == root+"tiled" || dep == root+"fileformat" || dep == root+"worldmap/worldfile"
+				return dep == root+"formats/tiled" || dep == root+"formats/fileformat" || dep == root+"formats/worldfile"
 			},
 			reason: "worldmap/tiledimport may import the standard library, tiled, fileformat and worldmap/worldfile only",
 		},
 		{
 			name:    "games do not read Tiled maps",
-			pkgs:    []string{"game", "scriptgame", "room", "tilemap", "tools/wpix-runtime"},
-			allowed: func(dep string) bool { return dep != root+"worldmap/tiledimport" },
+			pkgs:    []string{"game", "game/scriptgame", "runtime/room", "runtime/tilemap", "tools/wpix-runtime"},
+			allowed: func(dep string) bool { return dep != root+"support/tiledimport" },
 			reason:  "a Tiled map is converted by the editor's preview only: games load native worlds",
 		},
 		{
@@ -155,7 +155,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "release uses the standard library only",
-			pkgs:    []string{"release"},
+			pkgs:    []string{"support/release"},
 			allowed: func(dep string) bool { return false },
 			reason:  "release downloads and builds the editor files for programs in other modules (the Studio) and may depend on nothing but the standard library",
 		},
@@ -167,17 +167,17 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name: "script/decl and internal/gamemark use only god, internal/marker and the standard library",
-			pkgs: []string{"script/decl", "internal/gamemark"},
+			pkgs: []string{"runtime/script/decl", "internal/gamemark"},
 			allowed: func(dep string) bool {
-				return isECS(dep) || dep == root+"god" || dep == root+"internal/marker" || dep == root+"internal/gamemark"
+				return isECS(dep) || dep == root+"runtime/god" || dep == root+"internal/marker" || dep == root+"internal/gamemark"
 			},
 			reason: "wpix gen -scripts and the script runtime share them, so they must not pull in the engine",
 		},
 		{
 			name: "headless engine packages and tools do not import Ebiten",
 			pkgs: []string{
-				"xmath", "asset/library", "assetkind", "input", "gfx", "anim/animfile", "tiled", "textureatlas", "atlasfile",
-				"particles/fxfile", "tween", "collision", "physics", "script/decl", "internal/gamemark",
+				"xmath", "runtime/asset/library", "runtime/assetkind", "input", "gfx", "formats/animfile", "formats/tiled", "formats/textureatlas", "formats/atlasfile",
+				"formats/fxfile", "runtime/tween", "runtime/collision", "runtime/physics", "runtime/script/decl", "internal/gamemark",
 				// The command-line tools run without a display. Their tests may
 				// still use render; listDeps ignores test imports.
 				"tools/internal/anim", "tools/internal/assets", "tools/internal/framelog", "tools/internal/newgame", "tools/internal/goddoc", "tools/internal/gen", "tools/internal/mcpserver", "tools/wpix", "tools/wpix/cmd",
@@ -189,28 +189,28 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "fileformat uses the standard library only",
-			pkgs:    []string{"fileformat"},
+			pkgs:    []string{"formats/fileformat"},
 			allowed: func(dep string) bool { return false },
 			reason:  "fileformat is shared by the runtime (render) and the editor (editor/filekind): it may depend on nothing but the standard library",
 		},
 		{
 			name:    "tiled/tilesetedit uses the standard library, tiled and jsonedit",
-			pkgs:    []string{"tiled/tilesetedit"},
-			allowed: func(dep string) bool { return dep == root+"tiled" || dep == root+"jsonedit" },
+			pkgs:    []string{"formats/tilesetedit"},
+			allowed: func(dep string) bool { return dep == root+"formats/tiled" || dep == root+"support/jsonedit" },
 			reason:  "tiled/tilesetedit is called by editor hosts and tools without Ebiten: it may import the standard library, tiled and jsonedit only",
 		},
 		{
 			name:    "textureatlas uses the standard library only",
-			pkgs:    []string{"textureatlas"},
+			pkgs:    []string{"formats/textureatlas"},
 			allowed: func(dep string) bool { return false },
 			reason:  "textureatlas is shared by the render atlas loader and the wpix tileset tool: it may depend on nothing but the standard library",
 		},
 		{
 			name: "atlasfile uses the standard library and the atlas format packages",
-			pkgs: []string{"atlasfile"},
+			pkgs: []string{"formats/atlasfile"},
 			allowed: func(dep string) bool {
 				switch dep {
-				case root + "fileformat", root + "textureatlas", root + "tiled":
+				case root + "formats/fileformat", root + "formats/textureatlas", root + "formats/tiled":
 					return true
 				}
 				return false
@@ -220,7 +220,7 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name:    "editor/filekind uses the standard library and fileformat",
 			pkgs:    []string{"editor/filekind"},
-			allowed: func(dep string) bool { return dep == root+"fileformat" },
+			allowed: func(dep string) bool { return dep == root+"formats/fileformat" },
 			reason:  "filekind is read by Studio and the preview router: it may import nothing but the standard library and fileformat",
 		},
 		{
@@ -237,22 +237,22 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name:    "the asset kind registry imports only the asset module",
-			pkgs:    []string{"assetkind"},
+			pkgs:    []string{"runtime/assetkind"},
 			allowed: isAsset,
 			reason:  "assetkind may import the standard library and github.com/weakpixel/asset only, so every package that owns an asset kind (render included) can import it",
 		},
 		{
 			name: "the resolver knows no asset kind",
-			pkgs: []string{"resolver"},
+			pkgs: []string{"runtime/resolver"},
 			allowed: func(dep string) bool {
-				return isECS(dep) || isAsset(dep) || dep == root+"god" || dep == root+"assetkind"
+				return isECS(dep) || isAsset(dep) || dep == root+"runtime/god" || dep == root+"runtime/assetkind"
 			},
 			reason: "resolver may import only ecs, god, the asset module and assetkind: the packages that own an asset kind register it there",
 		},
 		{
 			name:    "the asset library imports only the asset module and fileformat",
-			pkgs:    []string{"asset/library"},
-			allowed: func(dep string) bool { return isAsset(dep) || dep == root+"fileformat" },
+			pkgs:    []string{"runtime/asset/library"},
+			allowed: func(dep string) bool { return isAsset(dep) || dep == root+"formats/fileformat" },
 			reason:  "asset/library may import the standard library, github.com/weakpixel/asset and fileformat only (and the asset module itself only the standard library)",
 		},
 		{
@@ -260,9 +260,9 @@ func TestPackageDependencyRules(t *testing.T) {
 			// generated Game Object code; nothing else is allowed, so the
 			// loader (render, asset loading) stays in particles.
 			name: "the fx file format imports only gfx and xmath",
-			pkgs: []string{"particles/fxfile"},
+			pkgs: []string{"formats/fxfile"},
 			allowed: func(dep string) bool {
-				return isECS(dep) || isAsset(dep) || dep == root+"god" || dep == root+"gfx" || dep == root+"xmath"
+				return isECS(dep) || isAsset(dep) || dep == root+"runtime/god" || dep == root+"gfx" || dep == root+"xmath"
 			},
 			reason: "particles/fxfile may import only gfx and xmath (and what gfx itself needs: ecs, god, the asset module); the loader stays in particles",
 		},
@@ -275,14 +275,14 @@ func TestPackageDependencyRules(t *testing.T) {
 		{
 			name:    "rooms are opt-in",
 			pkgs:    []string{"game"},
-			allowed: func(dep string) bool { return dep != root+"room" },
+			allowed: func(dep string) bool { return dep != root+"runtime/room" },
 			reason:  "game must not import room: games install rooms with room.Install",
 		},
 		{
 			name: "collision is headless",
-			pkgs: []string{"collision"},
+			pkgs: []string{"runtime/collision"},
 			allowed: func(dep string) bool {
-				return !strings.HasPrefix(dep, root) || strings.HasPrefix(dep, root+"god") ||
+				return !strings.HasPrefix(dep, root) || strings.HasPrefix(dep, root+"runtime/god") ||
 					strings.HasPrefix(dep, root+"gfx") ||
 					dep == root+"xmath"
 			},
@@ -290,30 +290,30 @@ func TestPackageDependencyRules(t *testing.T) {
 		},
 		{
 			name: "anim does not know collision",
-			pkgs: []string{"anim", "extract"},
+			pkgs: []string{"runtime/anim", "render/extract"},
 			allowed: func(dep string) bool {
-				return dep != root+"collision" && dep != root+"anim/animbody"
+				return dep != root+"runtime/collision" && dep != root+"runtime/anim/animbody"
 			},
 			reason: "anim and extract must not depend on collision: the anim-body sync lives in anim/animbody",
 		},
 		{
 			name: "physics is headless",
-			pkgs: []string{"physics"},
+			pkgs: []string{"runtime/physics"},
 			allowed: func(dep string) bool {
-				return !strings.HasPrefix(dep, root) || strings.HasPrefix(dep, root+"god") ||
+				return !strings.HasPrefix(dep, root) || strings.HasPrefix(dep, root+"runtime/god") ||
 					strings.HasPrefix(dep, root+"gfx") ||
-					dep == root+"collision" || dep == root+"tween" || dep == root+"internal/fieldpath" || dep == root+"xmath"
+					dep == root+"runtime/collision" || dep == root+"runtime/tween" || dep == root+"internal/fieldpath" || dep == root+"xmath"
 			},
 			reason: "physics may import only ecs, ecs/system, god, gfx, xmath, collision and tween (and their dependencies, such as internal/fieldpath)",
 		},
 		{
 			name: "motion is headless",
-			pkgs: []string{"motion"},
+			pkgs: []string{"runtime/motion"},
 			allowed: func(dep string) bool {
-				return !strings.HasPrefix(dep, root) || strings.HasPrefix(dep, root+"god") ||
+				return !strings.HasPrefix(dep, root) || strings.HasPrefix(dep, root+"runtime/god") ||
 					strings.HasPrefix(dep, root+"gfx") ||
-					dep == root+"hierarchy" || dep == root+"physics" || dep == root+"collision" ||
-					dep == root+"tween" || dep == root+"internal/fieldpath" || dep == root+"xmath"
+					dep == root+"runtime/hierarchy" || dep == root+"runtime/physics" || dep == root+"runtime/collision" ||
+					dep == root+"runtime/tween" || dep == root+"internal/fieldpath" || dep == root+"xmath"
 			},
 			reason: "motion may import only ecs, ecs/system, god, gfx, xmath, hierarchy, physics and tween (and their dependencies, such as collision and internal/fieldpath)",
 		},
@@ -347,7 +347,7 @@ func TestGameDoesNotWireCollision(t *testing.T) {
 		t.Fatalf("go list game: %v", err)
 	}
 	for _, imp := range strings.Fields(string(out)) {
-		if imp == root+"collision" {
+		if imp == root+"runtime/collision" {
 			t.Errorf("game imports collision: collision is opt-in")
 		}
 	}
@@ -359,7 +359,7 @@ func TestNoDirectEbitenImports(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go tool not found")
 	}
-	for _, pkg := range []string{"particles", "speech", "scriptgame"} {
+	for _, pkg := range []string{"runtime/particles", "runtime/speech", "game/scriptgame"} {
 		out, err := exec.Command("go", "list", "-f", "{{join .Imports \"\\n\"}}", root+pkg).Output()
 		if err != nil {
 			t.Fatalf("go list %s: %v", pkg, err)
@@ -389,7 +389,7 @@ func TestVoiceLibraryOnlyInSpeech(t *testing.T) {
 		if !strings.Contains(imp, ".") {
 			return true // standard library
 		}
-		for _, p := range []string{"god", "asset/library", "gfx", "sound", "game", "assetkind", "xmath"} {
+		for _, p := range []string{"runtime/god", "runtime/asset/library", "gfx", "runtime/sound", "game", "runtime/assetkind", "xmath"} {
 			if imp == root+p || strings.HasPrefix(imp, root+p+"/") {
 				return true
 			}
@@ -399,7 +399,7 @@ func TestVoiceLibraryOnlyInSpeech(t *testing.T) {
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		fields := strings.Fields(line)
 		pkg, imps := fields[0], fields[1:]
-		speech := pkg == root+"speech" || strings.HasPrefix(pkg, root+"speech/")
+		speech := pkg == root+"runtime/speech" || strings.HasPrefix(pkg, root+"runtime/speech/")
 		for _, imp := range imps {
 			if speech && !speechAllowed(imp) {
 				t.Errorf("%s imports %s: speech may import the standard library, the voice core, ecs, god, the asset module, asset/library, gfx, sound, game, assetkind and xmath only", pkg, imp)

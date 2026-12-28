@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/script"
 )
 
 // TestStagePlayStop: a prefab stage plays like a document (the game's systems

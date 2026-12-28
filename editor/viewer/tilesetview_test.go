@@ -7,11 +7,11 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/formats/tiled"
+	"github.com/weakpixel/engine/formats/tilesetedit"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	testassets "github.com/weakpixel/engine/testdata/assets"
-	"github.com/weakpixel/engine/tiled"
-	"github.com/weakpixel/engine/tiled/tilesetedit"
 )
 
 // animTileset is a 4 x 2 single-image tileset whose tile 0 plays tiles 0 and

@@ -223,7 +223,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/extract"
+	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 )
@@ -297,7 +297,7 @@ func (g *Game) Layout(outW, outH int) (int, int) {
 }
 ```
 
-The full wiring is compiled in [extract/example_test.go](../../../extract/example_test.go).
+The full wiring is compiled in [extract/example_test.go](../../../render/extract/example_test.go).
 
 ### The frame contract
 

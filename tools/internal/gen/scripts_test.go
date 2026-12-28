@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // scriptProject writes a project with god.specs "specs", asset root

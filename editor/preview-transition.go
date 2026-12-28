@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/room"
+	"github.com/weakpixel/engine/runtime/room"
 )
 
 // This file previews a room transition in a room view. The game's director

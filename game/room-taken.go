@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // This file keeps track of objects that left their room alive (the hero

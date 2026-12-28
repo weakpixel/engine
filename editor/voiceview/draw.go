@@ -15,7 +15,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/speech"
+	"github.com/weakpixel/engine/runtime/speech"
 )
 
 // Layout of the view in device-independent pixels (times the display's

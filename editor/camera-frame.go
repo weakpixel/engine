@@ -5,9 +5,9 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/camera"
 )
 
 // cameraFrameColor is the frame of the area one game screen shows in the

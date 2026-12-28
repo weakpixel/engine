@@ -10,11 +10,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/tilemap"
+	"github.com/weakpixel/engine/support/worldedit"
 )
 
 // This file is tile painting in a world's room view: with a [Brush] set, the

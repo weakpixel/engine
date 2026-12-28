@@ -63,8 +63,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/project"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/support/project"
 	"github.com/weakpixel/engine/tools/internal/cli"
 	"github.com/weakpixel/engine/tools/internal/layercheck"
 	"github.com/weakpixel/engine/tools/internal/tilecheck"

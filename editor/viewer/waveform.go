@@ -5,7 +5,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/weakpixel/engine/sound"
+	"github.com/weakpixel/engine/runtime/sound"
 )
 
 // peakBuckets is how many min/max pairs a waveform keeps, whatever the

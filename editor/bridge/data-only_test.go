@@ -8,8 +8,8 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // bridgeGOD names the component bridge.Tint and the class bridge.Mob, which

@@ -18,16 +18,16 @@ import (
 	"time"
 
 	"github.com/weakpixel/asset/httpfs"
-	"github.com/weakpixel/engine/asset/library"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/editor/internal/assetlist"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/script"
 )
 
 // emptyPrefab is a document with no objects, and emptyWorld a world with one

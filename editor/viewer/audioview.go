@@ -13,7 +13,7 @@ import (
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/sound"
+	"github.com/weakpixel/engine/runtime/sound"
 )
 
 // The control IDs of the audio preview. The playback ones are the

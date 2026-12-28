@@ -9,7 +9,7 @@ import (
 	"github.com/weakpixel/ecs"
 
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // gradualRoom starts loading a room of 10 objects gradually, with a budget

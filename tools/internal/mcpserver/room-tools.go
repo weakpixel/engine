@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/support/worldedit"
 	"github.com/weakpixel/engine/tools/internal/mcp"
-	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // roomArgs are the arguments of the room, room content and tileset tools of

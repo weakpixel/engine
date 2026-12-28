@@ -20,7 +20,7 @@ A script game describes the same engine in [`game.gs`](script-games.md).
 | [script-games.md](script-games.md) | Games with no Go code: `game.gs`, the `engine` setup calls, `wpix-runtime` |
 | [game-config.md](game-config.md) | `game.json`: the settings of a script game (title, window, screen, input, start room, screen layers) |
 | [goscript.md](goscript.md) | The goscript language, with examples that run |
-| [scripting.md](scripting.md) | `script`: goscript systems (struct types in libraries), components as `e.Name`, resources under `res`, `world`, queries, hot reload, costs |
+| [scripting.md](scripting.md) | `runtime/script`: goscript systems (struct types in libraries), components as `e.Name`, resources under `res`, `world`, queries, hot reload, costs |
 | [goscript-api.md](goscript-api.md) | Every built-in function and engine call of `.gs` scripts (generated) |
 | [ebiten.md](ebiten.md) | The `ebiten` script namespace: window, cursor, raw keys, mouse, gamepads, touches and timing, with Ebiten's names |
 
@@ -29,31 +29,31 @@ A script game describes the same engine in [`game.gs`](script-games.md).
 | Page | Read it to learn |
 | --- | --- |
 | [worlds.md](worlds.md) | The world format, the levels of a game: layers as bands of render layers, rooms with tile, image and object layers, `LoadRoom`, `worldmap.LayerTable` |
-| [rooms.md](rooms.md) | `room`: exits and spawn points placed in the editor, moving between rooms, fade, iris and custom transitions |
+| [rooms.md](rooms.md) | `runtime/room`: exits and spawn points placed in the editor, moving between rooms, fade, iris and custom transitions |
 | [screen-layers.md](screen-layers.md) | Named layers above every world (HUD, dialogs, menus), each with an optional effect |
-| [game-objects.md](game-objects.md) | Authoring worlds and prefabs as GOD: `resolver`, asset fields, runtime fields |
+| [game-objects.md](game-objects.md) | Authoring worlds and prefabs as GOD: `runtime/resolver`, asset fields, runtime fields |
 | [components.md](components.md) | `gfx`: `Transform`, `Sprite`, `Animator`, `Label`, ... and the zero-value rules |
-| [hierarchy.md](hierarchy.md) | `hierarchy`: attaching an entity to a parent, local placement, layers and Y-sorting of children, deleting subtrees |
-| [tilemaps.md](tilemaps.md) | `tilemap`: the tile model, the map data API, the collision grid, spawning, parallax, flips, chunks |
+| [hierarchy.md](hierarchy.md) | `runtime/hierarchy`: attaching an entity to a parent, local placement, layers and Y-sorting of children, deleting subtrees |
+| [tilemaps.md](tilemaps.md) | `runtime/tilemap`: the tile model, the map data API, the collision grid, spawning, parallax, flips, chunks |
 | [tiled.md](tiled.md) | Tiled tilesets: what is supported, tile properties; previewing a Tiled map |
 
 ### Movement and collision
 
 | Page | Read it to learn |
 | --- | --- |
-| [collision.md](collision.md) | `collision`: colliders, layers and masks (who reacts), `Enter`/`Exit` events, contacts, point/rect/ray queries, tile grids, replacing the broad or narrow phase |
-| [physics.md](physics.md) | `physics`: `Body`, `Velocity`, `Contacts`, `Material`, the solver, tiles, one-way and moving platforms, `KinematicTarget` with tweens, `MoveAndSlide`, `NewMoveSystem`, hooks |
-| [tweens.md](tweens.md) | `tween`: animating fields over time (move, scale, fade, shader params), easing, sequences, overwrite, your own fields |
+| [collision.md](collision.md) | `runtime/collision`: colliders, layers and masks (who reacts), `Enter`/`Exit` events, contacts, point/rect/ray queries, tile grids, replacing the broad or narrow phase |
+| [physics.md](physics.md) | `runtime/physics`: `Body`, `Velocity`, `Contacts`, `Material`, the solver, tiles, one-way and moving platforms, `KinematicTarget` with tweens, `MoveAndSlide`, `NewMoveSystem`, hooks |
+| [tweens.md](tweens.md) | `runtime/tween`: animating fields over time (move, scale, fade, shader params), easing, sequences, overwrite, your own fields |
 | [math.md](math.md) | `xmath`: vectors, rectangles, transform matrices, geometry, random numbers, noise, interpolation, angles, smoothing, springs, easing |
 
 ### Graphics
 
 | Page | Read it to learn |
 | --- | --- |
-| [rendering.md](rendering.md) | `extract` + `render`: queue, camera, layers, interpolation, culling, writing an extract system, the wiring without `game.Engine` |
-| [camera.md](camera.md) | `camera`: the follow camera, its modes (`default`, `smooth`, `deadzone`, `spring`, `lookahead`) and how to combine them, bounds, snapping |
-| [animation.md](animation.md) | `anim`: Aseprite clips, `*.anim.json` definitions, hit/hurt boxes, `wpix anim` |
-| [particles.md](particles.md) | `particles`: `gfx.ParticleEmitter`, the `*.fx.json` effect file and its keys, how the pools work, hot reload, authoring |
+| [rendering.md](rendering.md) | `render/extract` + `render`: queue, camera, layers, interpolation, culling, writing an extract system, the wiring without `game.Engine` |
+| [camera.md](camera.md) | `runtime/camera`: the follow camera, its modes (`default`, `smooth`, `deadzone`, `spring`, `lookahead`) and how to combine them, bounds, snapping |
+| [animation.md](animation.md) | `runtime/anim`: Aseprite clips, `*.anim.json` definitions, hit/hurt boxes, `wpix anim` |
+| [particles.md](particles.md) | `runtime/particles`: `gfx.ParticleEmitter`, the `*.fx.json` effect file and its keys, how the pools work, hot reload, authoring |
 | [shaders.md](shaders.md) | Kage shaders on sprites: how to write one, tested examples, driving `Params`, costs |
 | [post-processing.md](post-processing.md) | Layer groups (a shader over whole layers, light maps, fog of war) and post-processing passes (bloom, targets, the final pass) |
 
@@ -61,8 +61,8 @@ A script game describes the same engine in [`game.gs`](script-games.md).
 
 | Page | Read it to learn |
 | --- | --- |
-| [audio.md](audio.md) | `sound`: effects, music crossfades, buses, positional sound, `SoundEmitter` |
-| [speech.md](speech.md) | `speech`: speaking entities and dialogue boxes with the voices of the voice library, events, pausing |
+| [audio.md](audio.md) | `runtime/sound`: effects, music crossfades, buses, positional sound, `SoundEmitter` |
+| [speech.md](speech.md) | `runtime/speech`: speaking entities and dialogue boxes with the voices of the voice library, events, pausing |
 | [input.md](input.md) | `input`: actions, bindings files, mapping contexts, players and devices, rebinding and profiles, touch, replay |
 
 ### Assets
@@ -87,32 +87,38 @@ A script game describes the same engine in [`game.gs`](script-games.md).
 | Package | Job |
 | --- | --- |
 | `game` | `Engine`: implements `ebiten.Game` and wires everything below. Start here. |
+| `game/scriptgame` | Loads and configures a game written only in goscript. |
 | `xmath` | Float32 math (root package, standard library only): `Vec2`, `Rect`, `Mat3`, ray and shape tests, seeded `Rand`, noise, interpolation, angles, frame-rate independent smoothing and springs, easing curves. `gfx.Vec2` and `gfx.Rect` are aliases of its types. Guide: [math.md](math.md). |
 | `gfx` | Components (`Transform`, `Sprite`, `ScreenSpace`, `Animator`, `Label`, `ParallaxPanel`, `DebugShape`, `SoundEmitter`, `ParticleEmitter`, `PlayerSlot`), value types (`Vec2` and `Rect` as aliases of `xmath`, packed `Color`, `Box`), and the handles components hold (`SpriteHandle`, `FontHandle`, `ClipHandle`, `ShaderHandle`, `SoundHandle`, `MusicHandle`). `Transform`, `Sprite`, `ScreenSpace`, `NineSlice`, `Animator`, `Label`, `SoundEmitter` and `ParticleEmitter` are Game Object components. |
+| `input` | Actions, bindings, players, profiles, replay, and input sources. `input/ebiteninput` and `input/inputsys` are nested backends and ECS integration. |
+| `goscript` | The standalone goscript language core: parser, compiler, VM, and host bindings. |
 | `github.com/weakpixel/asset` | Handle-based asset system (its own module): `Handle[T]`, `Store[T]`, `Server`, `Scope`, background loading, dependencies, placeholders; `httpfs` for browser builds. |
-| `asset/library` | The opt-in asset library: folder convention, groups, catalog, zip packs mounted per scope, overlays. Standard library and the asset module only. |
+| `runtime/asset/library` | The opt-in asset library: folder convention, groups, catalog, zip packs mounted per scope, overlays. Standard library and the asset module only. |
 | `render` | Asset types and loaders (`Texture`, `Sprite`, `Atlas` (Tiled `*.tsj`/`*.tsx`, TexturePacker, TextureAtlas XML), `FontSource`, `Font`, `Shader`), the game-facing sprite, font, shader and atlas API, `Queue`, `Camera`, `LayerConfig`, `Renderer`, `Layout`. |
-| `extract` | Systems that turn components into queue items during `Update`, plus `AssetSystem` and `SortQueue`. |
-| `camera` | Follow camera: the `Target` component, `Rig` (follow modes, bounds, snapping) and the `System` that moves `render.Camera`. |
-| `anim` | `Clip`/`ClipSet` assets from Aseprite exports and `*.anim.json` definitions, `AnimationSystem`, `ShapesOf`. |
-| `anim/animfile` | Parsing and checks of the animation file formats, shared by `anim` and `wpix anim`. |
-| `tiled` | The Tiled file model (`.tsj`, `.tsx`, `.tmj`, `.tmx`) and its checks; standard library only. |
-| `tilemap` | The tile model (`Map`, `Layer`, `Cell`, `Shape`), `Tileset` and `Map` assets, the `TileLayer` component, `Spawn`, `TilemapExtract`, `CollisionGrid`. |
-| `particles` | `System` (simulates `gfx.ParticleEmitter` pools) and `Extract` (one sprite item per live particle). |
-| `particles/fxfile` | Parsing, checks and writing of the `*.fx.json` effect file, shared by `particles`, the `fx` tool and `wpix mcp`. No Ebiten. |
-| `motion` | The `TweenMotion` component and `motion.System`, which start authored tweens (a field by name, a value, an ease and a loop) from world and prefab files. `ecs`, `gfx`, `god`, `hierarchy`, `physics` and `tween` only. |
-| `tween` | `Tweens` (the resource that owns running tweens), `To`/`From`, `Lens` and the built-in lenses, `Ease`, `Sequence`, `System`. Standard library, `ecs`, `ecs/system`, `gfx` and `xmath` only. |
-| `collision` | Opt-in collision detection: the `Collider` component, layer helpers, `Space` (contacts, queries, tile grids), `System`, `Enter`/`Exit` events, the `Grid` broad phase. Standard library, `ecs`, `ecs/system`, `gfx` and `xmath` only; `game` never adds it. |
-| `physics` | Opt-in physics on top of `collision`: the `Body`, `Velocity`, `Contacts`, `Material` and `KinematicTarget` components, the `System` (integration, impulse solver, one-way and moving platforms), `MoveAndSlide`, `MoveSystem`, the `Impact` event. Standard library, `ecs`, `ecs/system`, `gfx`, `xmath`, `collision` and `tween` only; `game` never adds it. |
-| `hierarchy` | `Parent` and its `Local`, the `System` that writes children's world `Transform` and layers and deletes orphans, `Attach`, `Detach`, `Delete`, `Children`, `WorldOf`, `CheckCycles`. Imports `ecs`, `ecs/system`, `gfx`; `extract` and `game` import it. |
-| `room` | Opt-in rooms: `Install`, `Rooms` (`GoTo`, `Start`, `Current`), the `RoomExit`, `SpawnPoint` and `RoomTraveler` components, `Transition` (`Fade`, `Cut`, `Func`, `Shader`). Imports `game`; `game` never imports it. |
+| `render/extract` | Systems that turn components into queue items during `Update`, plus `AssetSystem` and `SortQueue`. |
+| `runtime/god` | Game Object Definition runtime: component registry, schemas, serialization, features, presets, and asset-resolution contracts. |
+| `runtime/camera` | Follow camera: the `Target` component, `Rig` (follow modes, bounds, snapping) and the `System` that moves `render.Camera`. |
+| `runtime/anim` | `Clip`/`ClipSet` assets from Aseprite exports and `*.anim.json` definitions, `AnimationSystem`, `ShapesOf`. |
+| `formats/animfile` | Parsing and checks of the animation file formats, shared by `runtime/anim` and `wpix anim`. |
+| `formats/tiled` | The Tiled file model (`.tsj`, `.tsx`, `.tmj`, `.tmx`) and its checks; standard library only. |
+| `runtime/tilemap` | The tile model (`Map`, `Layer`, `Cell`, `Shape`), `Tileset` and `Map` assets, the `TileLayer` component, `Spawn`, `TilemapExtract`, `CollisionGrid`. |
+| `runtime/particles` | `System` (simulates `gfx.ParticleEmitter` pools) and `Extract` (one sprite item per live particle). |
+| `formats/fxfile` | Parsing, checks and writing of the `*.fx.json` effect file, shared by `runtime/particles`, the `fx` tool and `wpix mcp`. No Ebiten. |
+| `runtime/motion` | The `TweenMotion` component and `motion.System`, which start authored tweens (a field by name, a value, an ease and a loop) from world and prefab files. `ecs`, `gfx`, `runtime/god`, `runtime/hierarchy`, `runtime/physics` and `runtime/tween` only. |
+| `runtime/tween` | `Tweens` (the resource that owns running tweens), `To`/`From`, `Lens` and the built-in lenses, `Ease`, `Sequence`, `System`. Standard library, `ecs`, `ecs/system`, `gfx` and `xmath` only. |
+| `runtime/collision` | Opt-in collision detection: the `Collider` component, layer helpers, `Space` (contacts, queries, tile grids), `System`, `Enter`/`Exit` events, the `Grid` broad phase. Standard library, `ecs`, `ecs/system`, `gfx` and `xmath` only; `game` never adds it. |
+| `runtime/physics` | Opt-in physics on top of `runtime/collision`: the `Body`, `Velocity`, `Contacts`, `Material` and `KinematicTarget` components, the `System` (integration, impulse solver, one-way and moving platforms), `MoveAndSlide`, `MoveSystem`, the `Impact` event. Standard library, `ecs`, `ecs/system`, `gfx`, `xmath`, `runtime/collision` and `runtime/tween` only; `game` never adds it. |
+| `runtime/hierarchy` | `Parent` and its `Local`, the `System` that writes children's world `Transform` and layers and deletes orphans, `Attach`, `Detach`, `Delete`, `Children`, `WorldOf`, `CheckCycles`. Imports `ecs`, `ecs/system`, `gfx`; `render/extract` and `game` import it. |
+| `runtime/room` | Opt-in rooms: `Install`, `Rooms` (`GoTo`, `Start`, `Current`), the `RoomExit`, `SpawnPoint` and `RoomTraveler` components, `Transition` (`Fade`, `Cut`, `Func`, `Shader`). Imports `game`; `game` never imports it. |
 | `input` | Actions, bindings files (`ParseBindings`, loader), `Router`, `Player`, `State`, profiles and rebinding, names and glyph keys, `Recorder`/`ReplaySource`. Standard library and `asset` only. `input/ebiteninput` is the Ebiten source; `input/inputsys` has `InputSystem` and `TouchControlsExtract`. |
-| `sound` | `Sound`/`Music` assets (WAV, Ogg, MP3), `Queue`, `Mixer` and buses, `Listener`, `AudioSystem`, the Ebiten and null backends. |
-| `speech` | Opt-in speech with the `github.com/weakpixel/voice` library: `Install`, `Speech` (`Say`, `Play`, `Next`, ...), the `SpeechVoice` and `DialogueBox` components, voice, language and dialogue assets, `Event`. Imports `game`; `game` never imports it. No Ebiten calls. Guide: [speech.md](speech.md). |
-| `script` | Opt-in scripting with goscript: `Install`, `Runtime`, `System`, `RegisterResource`, the `Script` asset (`*.gs`), the `Vec2`, `Color` and `Entity` script types. Imports `game`; `game` never imports it. Guide: [scripting.md](scripting.md). |
+| `runtime/sound` | `Sound`/`Music` assets (WAV, Ogg, MP3), `Queue`, `Mixer` and buses, `Listener`, `AudioSystem`, the Ebiten and null backends. |
+| `runtime/speech` | Opt-in speech with the `github.com/weakpixel/voice` library: `Install`, `Speech` (`Say`, `Play`, `Next`, ...), the `SpeechVoice` and `DialogueBox` components, voice, language and dialogue assets, `Event`. Imports `game`; `game` never imports it. No Ebiten calls. Guide: [speech.md](speech.md). |
+| `runtime/script` | Opt-in scripting with goscript: `Install`, `Runtime`, `System`, `RegisterResource`, the `Script` asset (`*.gs`), the `Vec2`, `Color` and `Entity` script types. Imports `game`; `game` never imports it. Guide: [scripting.md](scripting.md). |
 | `goscript` | The language core: compiler, VM, `Env` host bindings. Standard library only; knows nothing about the engine. Design: [goscript.md](../../design/goscript.md). |
-| `resolver` | The `god.AssetResolver` that turns asset keys in GOD files into handles and back. |
-| `assetkind` | The registry of asset kinds the resolver looks up; each asset package registers its own. |
+| `runtime/resolver` | The `god.AssetResolver` that turns asset keys in GOD files into handles and back. |
+| `runtime/assetkind` | The registry of asset kinds the resolver looks up; each asset package registers its own. |
+| `formats/atlasfile`, `formats/fileformat`, `formats/fxfile`, `formats/shaderparam`, `formats/textureatlas`, `formats/tilesetedit`, `formats/worldfile` | Public parsers and document models for atlas, file-kind, effect, shader, tileset, and native-world data. |
+| `support/gameconfig`, `support/jsonedit`, `support/project`, `support/release`, `support/tiledimport`, `support/worldedit` | Public host, project, release, conversion, and text-preserving document helpers. |
 
 Which package imports which, and why: [design/packages.md](../../design/packages.md#engine-runtime-packages).
 

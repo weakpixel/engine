@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/internal/marker"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // featureArgs are the arguments of +game:feature on a struct type.

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weakpixel/engine/formats/shaderparam"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/shaderparam"
 )
 
 func apply(t *testing.T, e *Emitter, ctx Context, id, v string) error {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/hierarchy"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 
 // knightOpen opens knightLevel and returns the fixture and a world-to-pixel

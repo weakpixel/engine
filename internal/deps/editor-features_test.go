@@ -35,7 +35,7 @@ func TestEditorFeaturesOnlyInEditorBuilds(t *testing.T) {
 			}
 		}
 	}
-	for _, pkg := range []string{root + "game", root + "render", root + "god"} {
+	for _, pkg := range []string{root + "game", root + "render", root + "runtime/god"} {
 		for _, dep := range listDeps(t, pkg) {
 			if dep == feature {
 				t.Errorf("%s links %s", pkg, feature)

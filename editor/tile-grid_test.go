@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // offTiles is worldText with the room start moved off the tile grid (8).

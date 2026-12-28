@@ -1,7 +1,7 @@
 ?   	github.com/weakpixel/engine	[no test files]
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/anim
+pkg: github.com/weakpixel/engine/runtime/anim
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkAnimation/1k-12 	   36688	     29799 ns/op	       0 B/op	       0 allocs/op
 BenchmarkAnimation/1k-12 	   42994	     27654 ns/op	       0 B/op	       0 allocs/op
@@ -24,20 +24,20 @@ BenchmarkAnimation/10k-12         	    4561	    275484 ns/op	       0 B/op	     
 BenchmarkAnimation/10k-12         	    4572	    276821 ns/op	       0 B/op	       0 allocs/op
 BenchmarkAnimation/10k-12         	    4366	    279153 ns/op	       0 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/anim	29.755s
+ok  	github.com/weakpixel/engine/runtime/anim	29.755s
 PASS
-ok  	github.com/weakpixel/engine/anim/animbody	0.641s
+ok  	github.com/weakpixel/engine/runtime/anim/animbody	0.641s
 PASS
-ok  	github.com/weakpixel/engine/anim/animfile	0.418s
+ok  	github.com/weakpixel/engine/formats/animfile	0.418s
 PASS
-ok  	github.com/weakpixel/engine/asset/library	0.447s
+ok  	github.com/weakpixel/engine/runtime/asset/library	0.447s
 PASS
-ok  	github.com/weakpixel/engine/assetkind	0.427s
+ok  	github.com/weakpixel/engine/runtime/assetkind	0.427s
 PASS
-ok  	github.com/weakpixel/engine/camera	0.628s
+ok  	github.com/weakpixel/engine/runtime/camera	0.628s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/collision
+pkg: github.com/weakpixel/engine/runtime/collision
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkSystemRun/1000/uniform-12         	    3192	    376493 ns/op	       0 B/op	       0 allocs/op
 BenchmarkSystemRun/1000/uniform-12         	    3124	    379329 ns/op	       0 B/op	       0 allocs/op
@@ -130,7 +130,7 @@ BenchmarkTileShapes/partial-12             	    2232	    540725 ns/op	       0 B
 BenchmarkTileShapes/partial-12             	    2228	    548811 ns/op	       0 B/op	       0 allocs/op
 BenchmarkTileShapes/partial-12             	    2168	    558351 ns/op	       0 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/collision	115.878s
+ok  	github.com/weakpixel/engine/runtime/collision	115.878s
 PASS
 ok  	github.com/weakpixel/engine/doc/guide/recipes	0.792s
 PASS
@@ -168,7 +168,7 @@ PASS
 ok  	github.com/weakpixel/engine/editor/voiceview	0.695s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/extract
+pkg: github.com/weakpixel/engine/render/extract
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkExtract/1k-12            	   13934	     86053 ns/op	       0 B/op	       0 allocs/op
 BenchmarkExtract/1k-12            	   14046	     85640 ns/op	       0 B/op	       0 allocs/op
@@ -201,7 +201,7 @@ BenchmarkSnapshotTransforms-12    	   18500	     65224 ns/op	       0 B/op	     
 BenchmarkSnapshotTransforms-12    	   18249	     70607 ns/op	       0 B/op	       0 allocs/op
 BenchmarkSnapshotTransforms-12    	   18583	     64953 ns/op	       0 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/extract	36.826s
+ok  	github.com/weakpixel/engine/render/extract	36.826s
 goos: darwin
 goarch: amd64
 pkg: github.com/weakpixel/engine/game
@@ -224,7 +224,7 @@ PASS
 ok  	github.com/weakpixel/engine/gfx	0.434s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/god
+pkg: github.com/weakpixel/engine/runtime/god
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkPrefabSpawnMulti-12    	  893239	      1438 ns/op	    1750 B/op	       2 allocs/op
 BenchmarkPrefabSpawnMulti-12    	  983713	      1067 ns/op	    1675 B/op	       2 allocs/op
@@ -247,7 +247,7 @@ BenchmarkPrefabSpawn-12         	 4736264	       259.3 ns/op	     577 B/op	     
 BenchmarkPrefabSpawn-12         	 4522137	       268.4 ns/op	     604 B/op	       0 allocs/op
 BenchmarkPrefabSpawn-12         	 4608279	       268.0 ns/op	     593 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/god	23.978s
+ok  	github.com/weakpixel/engine/runtime/god	23.978s
 goos: darwin
 goarch: amd64
 pkg: github.com/weakpixel/engine/goscript
@@ -396,7 +396,7 @@ PASS
 ok  	github.com/weakpixel/engine/goscript	167.034s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/hierarchy
+pkg: github.com/weakpixel/engine/runtime/hierarchy
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkSystem/1000children/depth1-12         	   10000	    105532 ns/op	       0 B/op	       0 allocs/op
 BenchmarkSystem/1000children/depth1-12         	   10000	    105261 ns/op	       0 B/op	       0 allocs/op
@@ -419,7 +419,7 @@ BenchmarkSystem/1000children/depth3-12         	    7412	    158239 ns/op	      
 BenchmarkSystem/1000children/depth3-12         	    7653	    158881 ns/op	       0 B/op	       0 allocs/op
 BenchmarkSystem/1000children/depth3-12         	    7593	    157193 ns/op	       0 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/hierarchy	23.796s
+ok  	github.com/weakpixel/engine/runtime/hierarchy	23.796s
 goos: darwin
 goarch: amd64
 pkg: github.com/weakpixel/engine/input
@@ -454,12 +454,12 @@ ok  	github.com/weakpixel/engine/internal/marker/enum	0.471s
 PASS
 ok  	github.com/weakpixel/engine/internal/shaderparam	0.459s
 PASS
-ok  	github.com/weakpixel/engine/jsonedit	0.410s
+ok  	github.com/weakpixel/engine/support/jsonedit	0.410s
 PASS
-ok  	github.com/weakpixel/engine/motion	0.416s
+ok  	github.com/weakpixel/engine/runtime/motion	0.416s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/particles
+pkg: github.com/weakpixel/engine/runtime/particles
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkParticleSystem/100x100-12         	   19834	     60140 ns/op	       0 B/op	       0 allocs/op
 BenchmarkParticleSystem/100x100-12         	   19849	     60210 ns/op	       0 B/op	       0 allocs/op
@@ -502,12 +502,12 @@ BenchmarkParticleExtract/1x10k-12          	    4050	    287076 ns/op	      9849
 BenchmarkParticleExtract/1x10k-12          	    3952	    292976 ns/op	      9849 particles	    1517 B/op	       0 allocs/op
 BenchmarkParticleExtract/1x10k-12          	    3946	    280865 ns/op	      9849 particles	    1520 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/particles	47.773s
+ok  	github.com/weakpixel/engine/runtime/particles	47.773s
 PASS
-ok  	github.com/weakpixel/engine/particles/fxfile	0.452s
+ok  	github.com/weakpixel/engine/formats/fxfile	0.452s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/physics
+pkg: github.com/weakpixel/engine/runtime/physics
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkRun/1k-pile-12   	     572	   2115582 ns/op	     280 B/op	       0 allocs/op
 BenchmarkRun/1k-pile-12   	     560	   2170514 ns/op	     286 B/op	       0 allocs/op
@@ -570,13 +570,13 @@ BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   19136	     6
 BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   19046	     62892 ns/op	       0 B/op	       0 allocs/op
 BenchmarkMoveSystem/n=10000/bodies=25pct/variant=today-12       	   18903	     62970 ns/op	       0 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/physics	74.371s
+ok  	github.com/weakpixel/engine/runtime/physics	74.371s
 PASS
-ok  	github.com/weakpixel/engine/prefab	0.505s
+ok  	github.com/weakpixel/engine/runtime/prefab	0.505s
 PASS
-ok  	github.com/weakpixel/engine/project	0.438s
+ok  	github.com/weakpixel/engine/support/project	0.438s
 PASS
-ok  	github.com/weakpixel/engine/release	0.513s
+ok  	github.com/weakpixel/engine/support/release	0.513s
 goos: darwin
 goarch: amd64
 pkg: github.com/weakpixel/engine/render
@@ -614,12 +614,12 @@ BenchmarkSpriteGet/generic-12        	483441982	         2.466 ns/op	       0 B/
 PASS
 ok  	github.com/weakpixel/engine/render	37.934s
 PASS
-ok  	github.com/weakpixel/engine/resolver	0.703s
+ok  	github.com/weakpixel/engine/runtime/resolver	0.703s
 PASS
-ok  	github.com/weakpixel/engine/room	0.741s
+ok  	github.com/weakpixel/engine/runtime/room	0.741s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/script
+pkg: github.com/weakpixel/engine/runtime/script
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkMove1000-12           	    3523	    322445 ns/op	       0 B/op	       0 allocs/op
 BenchmarkMove1000-12           	    3775	    319548 ns/op	       0 B/op	       0 allocs/op
@@ -695,20 +695,20 @@ BenchmarkLibraryParse-12                          	   12420	     96381 ns/op	   
 BenchmarkLibraryParse-12                          	   12439	     96323 ns/op	   69131 B/op	    1282 allocs/op
 FAIL
 exit status 1
-FAIL	github.com/weakpixel/engine/script	85.293s
-?   	github.com/weakpixel/engine/script/api	[no test files]
+FAIL	github.com/weakpixel/engine/runtime/script	85.293s
+?   	github.com/weakpixel/engine/runtime/script/api	[no test files]
 PASS
-ok  	github.com/weakpixel/engine/script/bind	0.632s
+ok  	github.com/weakpixel/engine/runtime/script/bind	0.632s
 PASS
-ok  	github.com/weakpixel/engine/script/decl	0.405s
-?   	github.com/weakpixel/engine/script/internal/gameexport	[no test files]
+ok  	github.com/weakpixel/engine/runtime/script/decl	0.405s
+?   	github.com/weakpixel/engine/runtime/script/internal/gameexport	[no test files]
 PASS
-ok  	github.com/weakpixel/engine/scriptgame	0.690s
+ok  	github.com/weakpixel/engine/game/scriptgame	0.690s
 PASS
 ok  	github.com/weakpixel/engine/sheetfile	0.385s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/sound
+pkg: github.com/weakpixel/engine/runtime/sound
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkRunEmitters-12    	   17781	     67425 ns/op	       0 B/op	       0 allocs/op
 BenchmarkRunEmitters-12    	   17377	     69069 ns/op	       0 B/op	       0 allocs/op
@@ -721,14 +721,14 @@ BenchmarkRunEmitters-12    	   17812	     67292 ns/op	       0 B/op	       0 all
 BenchmarkRunEmitters-12    	   17871	     69212 ns/op	       0 B/op	       0 allocs/op
 BenchmarkRunEmitters-12    	   16858	     70239 ns/op	       0 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/sound	12.299s
+ok  	github.com/weakpixel/engine/runtime/sound	12.299s
 PASS
-ok  	github.com/weakpixel/engine/speech	0.659s
+ok  	github.com/weakpixel/engine/runtime/speech	0.659s
 PASS
-ok  	github.com/weakpixel/engine/tiled	0.396s
+ok  	github.com/weakpixel/engine/formats/tiled	0.396s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/tilemap
+pkg: github.com/weakpixel/engine/runtime/tilemap
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkTilemapExtract/level-12         	   85845	     13665 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
 BenchmarkTilemapExtract/level-12         	   83060	     13784 ns/op	       672.0 items/op	       0 B/op	       0 allocs/op
@@ -771,7 +771,7 @@ BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1049 ns/op	        32.0
 BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1053 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
 BenchmarkTilemapExtract/large-chunked-12 	 1000000	      1049 ns/op	        32.00 items/op	       0 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/tilemap	48.386s
+ok  	github.com/weakpixel/engine/runtime/tilemap	48.386s
 PASS
 ok  	github.com/weakpixel/engine/tools/internal/anim	0.601s
 PASS
@@ -822,7 +822,7 @@ PASS
 ok  	github.com/weakpixel/engine/tools/wpix-runtime	0.727s
 goos: darwin
 goarch: amd64
-pkg: github.com/weakpixel/engine/tween
+pkg: github.com/weakpixel/engine/runtime/tween
 cpu: Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz
 BenchmarkTweens/pos-10k-12         	    2616	    444859 ns/op	       0 B/op	       0 allocs/op
 BenchmarkTweens/pos-10k-12         	    2709	    441148 ns/op	       0 B/op	       0 allocs/op
@@ -905,11 +905,11 @@ BenchmarkLensKinds/start/field-12            	 8190182	       147.4 ns/op	      
 BenchmarkLensKinds/start/field-12            	 8202526	       146.3 ns/op	       0 B/op	       0 allocs/op
 BenchmarkLensKinds/start/field-12            	 8201613	       146.3 ns/op	       0 B/op	       0 allocs/op
 PASS
-ok  	github.com/weakpixel/engine/tween	96.960s
+ok  	github.com/weakpixel/engine/runtime/tween	96.960s
 PASS
-ok  	github.com/weakpixel/engine/worldmap	0.641s
+ok  	github.com/weakpixel/engine/runtime/worldmap	0.641s
 PASS
-ok  	github.com/weakpixel/engine/worldmap/worldfile	0.389s
+ok  	github.com/weakpixel/engine/formats/worldfile	0.389s
 PASS
 ok  	github.com/weakpixel/engine/xmath	0.391s
 FAIL

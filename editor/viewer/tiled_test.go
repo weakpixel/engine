@@ -9,12 +9,12 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/runtime/tilemap"
 	testassets "github.com/weakpixel/engine/testdata/assets"
-	"github.com/weakpixel/engine/tiled"
-	"github.com/weakpixel/engine/tilemap"
 )
 
 // openFiles is like open, with a recording transport so tests see the

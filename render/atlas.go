@@ -7,7 +7,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/atlasfile"
+	"github.com/weakpixel/engine/formats/atlasfile"
 	"github.com/weakpixel/engine/gfx"
 )
 

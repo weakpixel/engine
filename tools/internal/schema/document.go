@@ -1,6 +1,6 @@
 package schema
 
-import "github.com/weakpixel/engine/god"
+import "github.com/weakpixel/engine/runtime/god"
 
 // prefabSchema builds the JSON Schema of a prefab file, a serialized GOD
 // document with one object, from the project's components

@@ -8,7 +8,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // docObject is one object of an editor document: a serialized GOD object

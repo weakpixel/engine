@@ -10,8 +10,8 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // TestStageLayerPixels: the backdrop fills the view and the effect draws over

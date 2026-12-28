@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/weakpixel/engine/prefab"
+	"github.com/weakpixel/engine/runtime/prefab"
 )
 
 // checkParents rejects a document whose Parent links the World cannot hold,

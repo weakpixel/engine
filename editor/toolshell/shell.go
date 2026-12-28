@@ -21,10 +21,10 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/editor/shotproto"
-	"github.com/weakpixel/engine/extract"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/render/extract"
 )
 
 // Tool is one tool of wpix-editor: it loads what its file needs, reacts

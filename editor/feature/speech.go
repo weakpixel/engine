@@ -1,6 +1,6 @@
 package feature
 
-import "github.com/weakpixel/engine/speech"
+import "github.com/weakpixel/engine/runtime/speech"
 
 // Voice speaks the object's text in a voice while it types out.
 // +game:feature:label="Voice",category=Speech

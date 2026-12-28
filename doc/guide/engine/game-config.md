@@ -147,7 +147,7 @@ A changed title or window size applies at the restart; an unchanged one leaves a
 
 ## From Go
 
-Package [`gameconfig`](../../../gameconfig/gameconfig.go) reads and edits the file without the engine.
+Package [`gameconfig`](../../../support/gameconfig/gameconfig.go) reads and edits the file without the engine.
 `Parse` returns a `Config` whose unset fields are nil, and `Config.Pos` tells where a key stands.
 `Set` and `Unset` change one key in the text and leave the rest as it is.
 `scriptgame.ReadSource` reads both files of a game for `scriptgame.Load`.

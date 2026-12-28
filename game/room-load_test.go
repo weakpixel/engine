@@ -12,11 +12,11 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/physics"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/collision"
+	"github.com/weakpixel/engine/runtime/physics"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // roomSprite is a full Sprite component with the given Layer.

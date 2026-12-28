@@ -3,10 +3,10 @@ package game
 import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/anim"
-	"github.com/weakpixel/engine/extract"
-	"github.com/weakpixel/engine/particles"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/render/extract"
+	"github.com/weakpixel/engine/runtime/anim"
+	"github.com/weakpixel/engine/runtime/particles"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // Stage is a slot in the Engine's fixed per-tick order where game systems

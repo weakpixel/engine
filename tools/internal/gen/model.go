@@ -7,8 +7,8 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/internal/marker"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // diag is a generator error anchored at a source position.

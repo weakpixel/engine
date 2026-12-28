@@ -17,7 +17,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset/httpfs"
-	"github.com/weakpixel/engine/scriptgame"
+	"github.com/weakpixel/engine/game/scriptgame"
 )
 
 func main() {

@@ -10,7 +10,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/motion"
+	"github.com/weakpixel/engine/runtime/motion"
 )
 
 // motionObject is a visual with a TweenMotion that moves it 60 units right

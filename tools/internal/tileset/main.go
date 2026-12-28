@@ -40,7 +40,7 @@ import (
 
 	"github.com/weakpixel/engine/tools/internal/cli"
 
-	"github.com/weakpixel/engine/textureatlas"
+	"github.com/weakpixel/engine/formats/textureatlas"
 )
 
 // FromAtlasOptions are the arguments of `wpix tileset from-atlas`.

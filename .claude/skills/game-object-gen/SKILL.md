@@ -5,7 +5,7 @@ description: Use for wpix gen, +game markers, generated Game Object views, GOD s
 
 # Game Object generator and GOD runtime
 
-The specs are [the Game Object API](../../../doc/guide/god/api-game-object.md) and [the GOD definition](../../../doc/guide/god/game-object-definition.md). Use those pages for complete marker, runtime, schema, and serialization requirements; this skill focuses on generator internals and the workflow for changing them.
+The specs are [the Game Object API](../../../doc/guide/god/api-game-object.md) and [the GOD definition](../../../doc/guide/god/game-object-definition.md). Use those pages for complete marker, runtime, schema, and serialization requirements; this skill focuses on generator internals and the workflow for changing them. The runtime package is `runtime/god`.
 
 ## Generator pipeline
 
@@ -24,7 +24,7 @@ wpix doc       merge GOD files; Markdown, HTML and --format god output
 
 ## Contract with ecs
 
-The template may use only exported API of the `github.com/weakpixel/ecs` module ([guide](https://github.com/weakpixel/ecs/blob/main/doc/README.md)), so generated code compiles from other modules (`extmod`). `ViewN` values share state when copied; in-place writes and no-op removals must not bump the revision. Untyped iteration uses `World.Query(ids...)`; `World.Query()` with no IDs matches every entity. There is no `Selector` type.
+The template may use only exported API of the `github.com/weakpixel/ecs` module ([guide](https://github.com/weakpixel/ecs/blob/main/doc/README.md)), so generated code compiles from other modules (`extmod`). Generated code imports `github.com/weakpixel/engine/runtime/god`. `ViewN` values share state when copied; in-place writes and no-op removals must not bump the revision. Untyped iteration uses `World.Query(ids...)`; `World.Query()` with no IDs matches every entity. There is no `Selector` type.
 
 The generated view accessor (`<Object>View` / `New<Object>View`) exists only in Go; documents name components, not views. The API guide owns the generated method and behavior contract. When a template change affects output, regenerate it and test the generator and consumers; if an ECS API used by the template changes, that change merges in `weakpixel/ecs` first and the engine PR that bumps the module version updates the template.
 
@@ -43,4 +43,4 @@ Documentation extracted from Go comments belongs in the package's GOD file (`<sp
 
 When writing or editing `.gs` generator fixtures or script library sources, run `go run ./tools/wpix script fmt <changed .gs files>` before tests.
 
-Before describing a runtime behavior as missing, check the guide and the current `testdata/gametypes` and `god` implementation. The docs own the complete runtime behavior checklist; don't keep completed migration tasks here.
+Before describing a runtime behavior as missing, check the guide and the current `testdata/gametypes` and `runtime/god` implementation. The docs own the complete runtime behavior checklist; don't keep completed migration tasks here.

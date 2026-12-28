@@ -23,14 +23,14 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/prefab"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/script"
-	"github.com/weakpixel/engine/worldmap/worldedit"
+	"github.com/weakpixel/engine/runtime/prefab"
+	"github.com/weakpixel/engine/runtime/script"
+	"github.com/weakpixel/engine/support/worldedit"
 )
 
 // Config configures a [Session].

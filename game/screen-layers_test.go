@@ -6,11 +6,11 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/hierarchy"
-	"github.com/weakpixel/engine/prefab"
-	"github.com/weakpixel/engine/worldmap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/hierarchy"
+	"github.com/weakpixel/engine/runtime/prefab"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 const menuPrefab = `{"layer": "menus", "objects": [

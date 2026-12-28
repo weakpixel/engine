@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/tools/internal/layercheck"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 	"github.com/weakpixel/engine/tools/internal/tilecheck"

@@ -5,7 +5,7 @@ import (
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/hierarchy"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 
 // TestRoomCropsPanels: a panel placed in a room is cropped to it, also as a

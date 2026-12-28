@@ -8,7 +8,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 func mustLoadRoomData(t *testing.T, e *Engine, room, text string, opts tilemap.SpawnOptions) *Room {

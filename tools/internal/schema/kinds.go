@@ -4,10 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/gameconfig"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // kind is one JSON file kind with a fixed shape.

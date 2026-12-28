@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/resolver"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/resolver"
 )
 
 // idRefs resolves entity references of a document being applied: ids name

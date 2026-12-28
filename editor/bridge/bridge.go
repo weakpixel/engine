@@ -11,14 +11,14 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/editor/shotproto"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/collision"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // Transport sends one message to the host. It is called on the game

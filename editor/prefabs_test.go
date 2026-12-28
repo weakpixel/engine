@@ -10,9 +10,9 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/hierarchy"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 
 // prefabFixture is a fixture whose files have box.prefab.json (a Visual

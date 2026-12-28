@@ -15,11 +15,11 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/viewkit"
+	"github.com/weakpixel/engine/formats/tiled"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/tiled"
-	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap/tiledimport"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/tilemap"
+	"github.com/weakpixel/engine/support/tiledimport"
 )
 
 // objRef points at an object: a layer of the converted map and an index in

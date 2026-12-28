@@ -18,7 +18,7 @@ The host (Studio, the MCP server) owns every document's text and its undo. The g
    - In a **panel, menu, inspector or tool** (the values are typed or picked from lists the host has): a **direct text edit** by the host. There is no message, and the game sees the new `document`. Such an edit has to keep working while the game build compiles, fails or reloads (`objectLayer` was once a game event and broke without a game).
 2. **Does working out the change need the game's live state** (entities, camera, loaded assets, the session's selection or drag)? If not, it is a text edit even when it looks like an editor action.
 3. **Either way, write the text change once, in the engine:**
-   - a standard-library-only function, text in and text out, through `jsonedit` minimal splices; it never returns an invalid document (for example `worldmap/worldedit`);
+   - a standard-library-only function, text in and text out, through `support/jsonedit` minimal splices; it never returns an invalid document (for example `support/worldedit`);
    - for a protocol message, its payload maps one to one onto such a function, and the host applies the message with one call (for example `editor/bridge/hostedit.Apply`);
    - the payload types live in that package, and the editor's events reuse them.
 4. **One user action is one text change and one undo step.** A gesture that changes several places (a resize that shifts content) is one message with everything in it, never a move followed by edits.
@@ -44,7 +44,7 @@ For a **new text edit**:
 
 | What | Where |
 | --- | --- |
-| JSON splices | `jsonedit` |
+| JSON splices | `support/jsonedit` |
 | World text edits | `worldmap/worldedit` |
 | Applying world messages in a host | `editor/bridge/hostedit` (`Apply`; `TestWorldRoundTrip` is its test) |
 | Protocol messages | `editor/bridge/protocol.go`, `doc/design/editor-protocol.md`, `doc/design/editor-world-protocol.md` |

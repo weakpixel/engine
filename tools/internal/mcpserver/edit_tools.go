@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/support/jsonedit"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 )
 

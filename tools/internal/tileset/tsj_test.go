@@ -4,7 +4,7 @@ import (
 	"image"
 	"testing"
 
-	"github.com/weakpixel/engine/tiled"
+	"github.com/weakpixel/engine/formats/tiled"
 )
 
 func TestTSJ(t *testing.T) {

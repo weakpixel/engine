@@ -10,19 +10,19 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/asset/httpfs"
-	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/bridge"
 	"github.com/weakpixel/engine/editor/internal/assetlist"
+	"github.com/weakpixel/engine/runtime/camera"
 	// The engine's editor features and presets, sent in "ready". Only
 	// editor builds link them (internal/deps).
 	_ "github.com/weakpixel/engine/editor/feature"
 	"github.com/weakpixel/engine/editor/headless"
 	"github.com/weakpixel/engine/editor/hostlink"
 	"github.com/weakpixel/engine/game"
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/script"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/script"
 )
 
 // Stage says what the editor is editing and so what runs around it.

@@ -13,7 +13,7 @@ import (
 	"text/template"
 	"unicode"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 const (

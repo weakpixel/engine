@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // propWorld is [mapWorld] with custom properties on the world, the layer b

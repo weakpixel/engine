@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/hierarchy"
+	"github.com/weakpixel/engine/runtime/hierarchy"
 )
 
 // OutlineObject is one object of the open document as a host's outline

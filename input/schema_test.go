@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 var update = flag.Bool("update", false, "rewrite input/schema/*.schema.json from the Go types")

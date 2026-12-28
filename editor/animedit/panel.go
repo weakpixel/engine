@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weakpixel/engine/anim"
-	"github.com/weakpixel/engine/anim/animfile"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/formats/animfile"
+	"github.com/weakpixel/engine/runtime/anim"
 )
 
 // Panel is the panel of the tool as it is now, without the view section the

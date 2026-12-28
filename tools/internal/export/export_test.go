@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/release"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/support/release"
 	"github.com/weakpixel/engine/tools/internal/cli"
 	"github.com/weakpixel/engine/tools/internal/newgame"
 )

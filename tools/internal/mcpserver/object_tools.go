@@ -11,11 +11,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/jsonedit"
+	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/support/jsonedit"
 	"github.com/weakpixel/engine/tools/internal/mcp"
-	"github.com/weakpixel/engine/worldmap/worldfile"
 )
 
 // transformKey is the component that holds an object's position

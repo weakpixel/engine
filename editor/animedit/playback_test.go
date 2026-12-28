@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/weakpixel/engine/anim/animfile"
+	"github.com/weakpixel/engine/formats/animfile"
 )
 
 func timeline(loop animfile.LoopMode, ms ...int) *animfile.ResolvedClip {

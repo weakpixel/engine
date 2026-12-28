@@ -12,7 +12,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/tilemap"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // mapWorld is a world of two 4x2 rooms of 8x8 tiles side by side, "m" and

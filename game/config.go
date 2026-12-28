@@ -22,12 +22,12 @@ import (
 	"time"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/asset/library"
-	"github.com/weakpixel/engine/camera"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/sound"
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/camera"
+	"github.com/weakpixel/engine/runtime/sound"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // Config configures an [Engine]. The zero value is valid: every field has a

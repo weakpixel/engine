@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // supportedVersion is the only "version" of a GOD file wpix doc reads.

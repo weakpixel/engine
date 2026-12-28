@@ -15,10 +15,10 @@ import (
 
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/editor/hostlink"
-	"github.com/weakpixel/engine/fileformat"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/fileformat"
+	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/tilemap"
 )
 
 // Version is the protocol version, sent in "ready". A host refuses a game

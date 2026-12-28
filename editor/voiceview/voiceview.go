@@ -21,9 +21,9 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/editor/toolshell"
-	"github.com/weakpixel/engine/fileformat"
+	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/speech"
+	"github.com/weakpixel/engine/runtime/speech"
 )
 
 // The control IDs of the tool.

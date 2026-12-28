@@ -6,7 +6,7 @@ import (
 	"iter"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/god"
+	"github.com/weakpixel/engine/runtime/god"
 	ext "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full/ext"
 	ext2 "github.com/weakpixel/engine/tools/internal/gen/testdata/golden/full/ext2dir"
 )

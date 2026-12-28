@@ -5,9 +5,9 @@ import (
 
 	"github.com/weakpixel/asset"
 
-	"github.com/weakpixel/engine/camera"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/camera"
 )
 
 // roomCamera is the engine's record of the camera settings a room applied

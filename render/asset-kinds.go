@@ -2,8 +2,8 @@ package render
 
 import (
 	"github.com/weakpixel/asset"
-	"github.com/weakpixel/engine/assetkind"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/assetkind"
 )
 
 // Asset kinds of this package: the names a component field carries in its

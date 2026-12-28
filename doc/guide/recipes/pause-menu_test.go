@@ -7,8 +7,8 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/tween"
-	"github.com/weakpixel/engine/worldmap"
+	"github.com/weakpixel/engine/runtime/tween"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // Pause pauses and resumes the game.

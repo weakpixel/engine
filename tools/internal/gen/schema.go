@@ -10,9 +10,9 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"github.com/weakpixel/engine/god"
 	"github.com/weakpixel/engine/internal/gamemark"
 	"github.com/weakpixel/engine/internal/marker"
+	"github.com/weakpixel/engine/runtime/god"
 )
 
 // packageGroup returns the +game:group:name of pkg, or "" when it has none.

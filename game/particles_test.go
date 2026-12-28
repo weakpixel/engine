@@ -5,10 +5,10 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/particles"
-	"github.com/weakpixel/engine/particles/fxfile"
+	"github.com/weakpixel/engine/runtime/particles"
 )
 
 // fxFiles is the asset filesystem of a game that plays one effect: sparks.

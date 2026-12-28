@@ -10,9 +10,9 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"github.com/weakpixel/engine/prefab"
-	"github.com/weakpixel/engine/worldmap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/runtime/prefab"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // kageBelowGreen draws what is below, plus green.

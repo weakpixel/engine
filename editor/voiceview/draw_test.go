@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/weakpixel/engine/speech"
+	"github.com/weakpixel/engine/runtime/speech"
 )
 
 func TestWrap(t *testing.T) {

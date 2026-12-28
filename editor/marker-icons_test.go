@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/collision"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/collision"
 )
 
 // TestMarkerGlyphs keeps the icon table drawable: rectangular glyphs of

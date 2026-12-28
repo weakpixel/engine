@@ -1,12 +1,12 @@
 {
   "version": 0,
   "generator": "wpix gen",
-  "package": "github.com/weakpixel/engine/motion",
+  "package": "github.com/weakpixel/engine/runtime/motion",
   "components": [
     {
       "name": "TweenMotion",
       "doc": "Tween animates one field of its object from the value it has when Play\nstarts: a platform that glides back and forth, a sprite that pulses, a\ndoor that opens. The engine ([System]) starts the tween once, so a change\nof a field of the component during Play does not restart it; assigning\na new Tween does, and so do Stop and Play.\n\nA Tween on an object that has a kinematic body must target the body's\nposition (leave Field empty): see [System] for what is refused and why.",
-      "goType": "github.com/weakpixel/engine/motion.Tween",
+      "goType": "github.com/weakpixel/engine/runtime/motion.Tween",
       "schema": {
         "type": "object",
         "properties": {

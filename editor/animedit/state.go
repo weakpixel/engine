@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/weakpixel/engine/anim"
-	"github.com/weakpixel/engine/anim/animfile"
 	"github.com/weakpixel/engine/editor/toolshell"
+	"github.com/weakpixel/engine/formats/animfile"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/runtime/anim"
 )
 
 // ToolKind is the tool the mouse uses in the viewport.

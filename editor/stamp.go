@@ -1,8 +1,8 @@
 package editor
 
 import (
-	"github.com/weakpixel/engine/worldmap/worldedit"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/support/worldedit"
 )
 
 // Stamp is the tiles a [Brush] paints. It is [worldedit.Stamp], which a host

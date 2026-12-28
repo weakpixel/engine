@@ -1,6 +1,6 @@
 package goddoc
 
-import "github.com/weakpixel/engine/god"
+import "github.com/weakpixel/engine/runtime/god"
 
 // Definitions are the merged definitions of a set of GOD files.
 type Definitions struct {

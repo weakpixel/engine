@@ -1,7 +1,7 @@
 # Script libraries
 
 Design of script libraries: goscript files whose exported functions, vars and constants other scripts use through imports, as in Go, and which declare components.
-The language side is package [`goscript`](../../goscript/import.go); the engine side is package [`script`](../../script/library.go) with hooks in [`asset/library`](../../asset/library/library.go).
+The language side is package [`goscript`](../../goscript/import.go); the engine side is package [`script`](../../runtime/script/library.go) with hooks in [`asset/library`](../../runtime/asset/library/library.go).
 The guide is [scripting.md](../guide/engine/scripting.md#script-libraries).
 
 ## Imports in goscript

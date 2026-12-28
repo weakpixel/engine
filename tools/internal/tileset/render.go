@@ -4,7 +4,7 @@ import (
 	"image"
 	"image/draw"
 
-	"github.com/weakpixel/engine/textureatlas"
+	"github.com/weakpixel/engine/formats/textureatlas"
 )
 
 // Render copies every sub-texture of a from src into its cell on a

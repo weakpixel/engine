@@ -9,14 +9,14 @@ import (
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
-	"github.com/weakpixel/engine/asset/library"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/god"
-	"github.com/weakpixel/engine/hierarchy"
-	"github.com/weakpixel/engine/prefab"
-	"github.com/weakpixel/engine/tilemap"
-	"github.com/weakpixel/engine/worldmap"
-	"github.com/weakpixel/engine/worldmap/worldfile"
+	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/runtime/god"
+	"github.com/weakpixel/engine/runtime/hierarchy"
+	"github.com/weakpixel/engine/runtime/prefab"
+	"github.com/weakpixel/engine/runtime/tilemap"
+	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // Room is a loaded room of a native world ([Engine.LoadRoom]): its tile map,
