@@ -272,6 +272,8 @@ func (s *Session) screenRectToWorld(r gfx.Rect) gfx.Rect {
 	return gfx.Rect{Min: r.Min.Add(offset), Max: r.Max.Add(offset)}
 }
 
+// objectWorldPoint converts p, in the space of e's Transform.Pos, to the
+// editor's world coordinates: they differ for a ScreenSpace object.
 func (s *Session) objectWorldPoint(e ecs.Entity, p gfx.Vec2) gfx.Vec2 {
 	if ecs.GetCompOrNil[gfx.ScreenSpace](s.e.World(), e) == nil {
 		return p
@@ -280,6 +282,18 @@ func (s *Session) objectWorldPoint(e ecs.Entity, p gfx.Vec2) gfx.Vec2 {
 		return s.e.Camera().ScreenToWorld(p, s.screenSize())
 	}
 	return p.Sub(s.screenPreviewCenter())
+}
+
+// objectPoint is the inverse of [Session.objectWorldPoint]: it converts the
+// world position p, such as the cursor, to the space of e's Transform.Pos.
+func (s *Session) objectPoint(e ecs.Entity, p gfx.Vec2) gfx.Vec2 {
+	if ecs.GetCompOrNil[gfx.ScreenSpace](s.e.World(), e) == nil {
+		return p
+	}
+	if !s.InStage() {
+		return s.e.Camera().WorldToScreen(p, s.screenSize())
+	}
+	return p.Add(s.screenPreviewCenter())
 }
 
 func (s *Session) screenPreviewCenter() gfx.Vec2 {

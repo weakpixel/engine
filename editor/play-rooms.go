@@ -123,7 +123,7 @@ func (s *Session) stopRooms() (keep map[ecs.Entity]bool) {
 		for _, en := range r.Map().Layers {
 			keep[en] = true
 		}
-		s.world.maps[r.ID()] = &roomMap{room: r, pos: r.Bounds().Min}
+		s.world.maps[r.ID()] = &roomMap{room: r, standIn: true, pos: r.Bounds().Min}
 	}
 	return keep
 }
