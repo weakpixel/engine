@@ -198,7 +198,7 @@ Kinds print as `rect`, `circle`, `anim-body`, `custom(<n>)`.
 
 ## Performance
 
-`System.Run`, `Contacts`, `QueryRect`, `QueryPoint` and `Raycast` do not allocate once warm (`AllocsPerRun` tests). Measured on a Xeon 2.8 GHz (`go test -bench . ./collision/`), with moving colliders plus 10,000 static ones and a tile floor:
+`System.Run`, `Contacts`, `QueryRect`, `QueryPoint` and `Raycast` do not allocate once warm (`AllocsPerRun` tests). Measured on a Xeon 2.8 GHz (`go test -bench . ./runtime/collision/`), with moving colliders plus 10,000 static ones and a tile floor:
 
 | Moving colliders | Spread over 4000x4000 | Clustered in 800x800 |
 | --- | --- | --- |
