@@ -312,7 +312,11 @@ func (c *toolClient) set(ctx context.Context, id string, value json.RawMessage) 
 	if err != nil {
 		return nil, err
 	}
+	// The tool sends a state after both accepted and rejected sets. Consume
+	// that state before returning a rejection, otherwise the next set can
+	// mistake this request's stale state for its own result.
 	if res.Status != "succeeded" {
+		_ = c.await(ctx, toolSetTimeout, "the rejected value's state", func() bool { return c.stateN > n })
 		return nil, errors.New(cmpOr(res.Error, "the tool refused the value"))
 	}
 	if err := c.await(ctx, toolSetTimeout, "the value", func() bool { return c.stateN > n }); err != nil {
