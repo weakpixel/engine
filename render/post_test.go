@@ -381,3 +381,87 @@ func TestDrawPostGroupInputNoAllocs(t *testing.T) {
 		t.Fatalf("allocs per Draw: %v reading groups, %v without (limit %v)", got, base, limit)
 	}
 }
+
+// TestDrawPostBefore: the passes of Before run first, with targets of their
+// own, and replacing Before frees them.
+func TestDrawPostBefore(t *testing.T) {
+	r, q, sh := postEnv(t)
+	dst := newTarget(32, 32)
+	draw := func(passes int) {
+		t.Helper()
+		r.Draw(dst, q, &Camera{}, 1)
+		if n := r.Stats().PostPasses; n != passes {
+			t.Fatalf("%d passes ran, want %d", n, passes)
+		}
+	}
+	main, before := &PostChain{}, &PostChain{}
+	main.AddTarget(Target{Scale: 4})
+	main.Passes = []Pass{{Shader: sh, Out: 1}}
+	before.AddBloom(BloomOptions{})
+	main.Before = before
+	r.SetPost(main)
+	draw(bloomPasses + 1)
+	if n := len(r.ptargets[partBefore]); n != 3 {
+		t.Fatalf("%d target images of Before, want 3", n)
+	}
+	if w := r.ptargets[partBefore][0].Bounds().Dx(); w != 16 {
+		t.Errorf("target 1 of Before is %d wide, want 16", w)
+	}
+	own := r.ptargets[partMain][0]
+	if w := own.Bounds().Dx(); w != 8 {
+		t.Errorf("target 1 of the chain is %d wide, want 8", w)
+	}
+
+	main.Before = &PostChain{Passes: []Pass{{Shader: sh}}}
+	draw(2)
+	if n := len(r.ptargets[partBefore]); n != 0 || r.ptargets[partMain][0] != own {
+		t.Errorf("%d target images of the old Before are left, or the chain lost its own", n)
+	}
+	main.Passes[0].Off = true
+	main.Before = before
+	draw(bloomPasses)
+	main.Before = nil
+	draw(0)
+	if n := len(r.ptargets[partBefore]); n != 0 {
+		t.Errorf("%d target images of Before are left without a running pass", n)
+	}
+}
+
+func TestFinalPass(t *testing.T) {
+	own, before := &Pass{}, &Pass{Off: true}
+	for name, tt := range map[string]struct {
+		chain PostChain
+		want  *Pass
+	}{
+		"none":         {PostChain{Before: &PostChain{}}, nil},
+		"no before":    {PostChain{Final: own}, own},
+		"only before":  {PostChain{Before: &PostChain{Final: before}}, before},
+		"its own wins": {PostChain{Final: own, Before: &PostChain{Final: before}}, own},
+	} {
+		if got := tt.chain.FinalPass(); got != tt.want {
+			t.Errorf("%s: %p, want %p", name, got, tt.want)
+		}
+	}
+}
+
+// TestDrawPostBeforeNoAllocs: passes in Before allocate no more than the same
+// passes in the chain itself.
+func TestDrawPostBeforeNoAllocs(t *testing.T) {
+	if testing.CoverMode() != "" || raceEnabled {
+		t.Skip("instrumentation allocates")
+	}
+	r, q, _ := postEnv(t)
+	dst, cam := newTarget(64, 64), &Camera{}
+	allocs := func(p *PostChain) float64 {
+		r.SetPost(p)
+		r.Draw(dst, q, cam, 1) // compiles the shaders, allocates the images
+		return testing.AllocsPerRun(50, func() { r.Draw(dst, q, cam, 1) })
+	}
+	own, before := &PostChain{}, &PostChain{}
+	own.AddBloom(BloomOptions{})
+	before.AddBloom(BloomOptions{})
+	want := allocs(own)
+	if got := allocs(&PostChain{Before: before}); got > want {
+		t.Errorf("%v allocs per Draw with Before, %v without", got, want)
+	}
+}

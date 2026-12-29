@@ -130,6 +130,16 @@ type PostChain struct {
 	// Targets are the offscreen images the passes can write and read; the
 	// target at index i has the ID i+1. Declare them with [PostChain.AddTarget].
 	Targets []Target
+	// Before, when set, is a chain whose passes run before Passes, as if they
+	// were its first ones: the first pass of this chain reads their output,
+	// and TargetFrame is the frame before both. It keeps indexes apart: its
+	// passes and those of this chain use the Targets of their own chain, so
+	// Before can be replaced between frames without moving a pass, a target
+	// or a [Bloom] of this chain. Its Final is used while this chain has none
+	// (see [PostChain.FinalPass]); its Fade and its own Before do nothing.
+	// Replace the pointer rather than its Passes to exchange all of it at
+	// once: the renderer then frees the images of the old Targets.
+	Before *PostChain
 	// Final, when set, is drawn by [Renderer.DrawFinal] at window (device)
 	// resolution: the shader gets the logical frame as imageSrc0 and runs
 	// once per window pixel, for effects that need real pixels (CRT
@@ -141,6 +151,37 @@ type PostChain struct {
 	// fully covered). Unlike a Sprite tint, a zero alpha byte means no fade,
 	// so the zero value does nothing; the fade costs one draw while it is on.
 	Fade gfx.Color
+}
+
+// FinalPass returns the pass [Renderer.DrawFinal] runs: Final, else the Final
+// of Before, else nil. A Final that is Off or not loaded still counts.
+func (p *PostChain) FinalPass() *Pass {
+	if p.Final == nil && p.Before != nil {
+		return p.Before.Final
+	}
+	return p.Final
+}
+
+// The parts of a chain, in the order they run: the index of parts and of
+// Renderer.ptargets.
+const (
+	partBefore = iota
+	partMain
+	partCount
+)
+
+// parts returns Before (may be nil) and p itself.
+func (p *PostChain) parts() [partCount]*PostChain {
+	return [partCount]*PostChain{partBefore: p.Before, partMain: p}
+}
+
+// passes returns the passes of p, none for a nil chain. The slice shares its
+// elements with p.
+func (p *PostChain) passes() []Pass {
+	if p == nil {
+		return nil
+	}
+	return p.Passes
 }
 
 // CopyPass returns a pass that copies src into the target out unchanged,
@@ -183,10 +224,12 @@ func (r *Renderer) postOn() bool {
 	if r.post == nil {
 		return false
 	}
-	for i := range r.post.Passes {
-		p := &r.post.Passes[i]
-		if p.on(r.passShader(p)) {
-			return true
+	for _, part := range r.post.parts() {
+		for i := range part.passes() {
+			p := &part.Passes[i]
+			if p.on(r.passShader(p)) {
+				return true
+			}
 		}
 	}
 	return false
@@ -204,55 +247,62 @@ func (r *Renderer) beginPost(dst *ebiten.Image) *ebiten.Image {
 
 // postPlan is what runPost learns about the running passes before drawing.
 type postPlan struct {
-	last      int  // the last running pass that writes the chain, -1 if none
-	keepFrame bool // a pass reads TargetFrame after the chain was written
-	usePrev   bool // a pass reads TargetPrevious
+	last      *Pass // the last running pass that writes the chain, nil if none
+	writes    int   // how many running passes write the chain
+	keepFrame bool  // a pass reads TargetFrame after the chain was written
+	usePrev   bool  // a pass reads TargetPrevious
 }
 
-// planPost validates the running passes of the chain and finds the facts
-// runPost needs. It panics on a pass that refers to an unknown target, reads
-// and writes the same target, or writes TargetFrame or TargetPrevious.
+// planPost validates the running passes of the chain, Before included, and
+// finds the facts runPost needs. It panics on a pass that refers to an unknown
+// target, reads and writes the same target, or writes TargetFrame or
+// TargetPrevious.
 func (r *Renderer) planPost() postPlan {
-	pl := postPlan{last: -1}
-	n, ng := len(r.post.Targets), r.groups
-	writes := 0
-	for i := range r.post.Passes {
-		p := &r.post.Passes[i]
-		if !p.on(r.passShader(p)) {
-			continue
-		}
-		checkTarget(i, p.Src, n, ng)
-		if p.Out == TargetFrame || p.Out == TargetPrevious {
-			panic(fmt.Sprintf("render: post pass %d writes %s", i, targetName(p.Out)))
-		}
-		checkTarget(i, p.Out, n, ng)
-		if _, ok := groupOf(p.Out); ok {
-			panic(fmt.Sprintf("render: post pass %d writes %s", i, targetName(p.Out)))
-		}
-		reads := func(id TargetID) {
-			if id > 0 && id == p.Out {
-				panic(fmt.Sprintf("render: post pass %d reads and writes target %d", i, id))
+	var pl postPlan
+	for _, part := range r.post.parts() {
+		for i := range part.passes() {
+			p := &part.Passes[i]
+			if p.on(r.passShader(p)) {
+				pl.add(i, p, len(part.Targets), r.groups)
 			}
-			switch id {
-			case TargetFrame:
-				pl.keepFrame = pl.keepFrame || writes > 0
-			case TargetPrevious:
-				pl.usePrev = true
-			}
-		}
-		reads(p.Src)
-		for _, id := range p.Extra {
-			if id != 0 {
-				checkTarget(i, id, n, ng)
-				reads(id)
-			}
-		}
-		if p.Out == TargetChain {
-			pl.last = i
-			writes++
 		}
 	}
 	return pl
+}
+
+// add validates the running pass p, number i of a chain with n targets, and
+// notes what it reads and writes.
+func (pl *postPlan) add(i int, p *Pass, n int, ng *GroupConfig) {
+	checkTarget(i, p.Src, n, ng)
+	if p.Out == TargetFrame || p.Out == TargetPrevious {
+		panic(fmt.Sprintf("render: post pass %d writes %s", i, targetName(p.Out)))
+	}
+	checkTarget(i, p.Out, n, ng)
+	if _, ok := groupOf(p.Out); ok {
+		panic(fmt.Sprintf("render: post pass %d writes %s", i, targetName(p.Out)))
+	}
+	reads := func(id TargetID) {
+		if id > 0 && id == p.Out {
+			panic(fmt.Sprintf("render: post pass %d reads and writes target %d", i, id))
+		}
+		switch id {
+		case TargetFrame:
+			pl.keepFrame = pl.keepFrame || pl.writes > 0
+		case TargetPrevious:
+			pl.usePrev = true
+		}
+	}
+	reads(p.Src)
+	for _, id := range p.Extra {
+		if id != 0 {
+			checkTarget(i, id, n, ng)
+			reads(id)
+		}
+	}
+	if p.Out == TargetChain {
+		pl.last = p
+		pl.writes++
+	}
 }
 
 // checkTarget panics if id is not a special target, one of the n declared
@@ -278,34 +328,49 @@ func targetName(id TargetID) string {
 	return "TargetPrevious"
 }
 
-// postTarget returns the image of declared target id, allocated or resized
-// to Scale on first use.
-func (r *Renderer) postTarget(id TargetID) *ebiten.Image {
+// postTarget returns the image of target id of the given part of the chain,
+// allocated or resized to Scale on first use.
+func (r *Renderer) postTarget(part int, id TargetID) *ebiten.Image {
 	i := int(id) - 1
-	s := max(r.post.Targets[i].Scale, 1)
+	s := max(r.post.parts()[part].Targets[i].Scale, 1)
 	size := image.Pt((r.screen.X+s-1)/s, (r.screen.Y+s-1)/s)
-	return screenImage(&r.ptargets[i], size)
+	return screenImage(&r.ptargets[part][i], size)
 }
 
-// syncTargets makes r.ptargets as long as the chain's Targets, freeing the
-// images of removed ones. It allocates only when the chain gained a target.
-func (r *Renderer) syncTargets() {
-	n := len(r.post.Targets)
-	for _, img := range r.ptargets[min(n, len(r.ptargets)):] {
-		if img != nil {
-			img.Deallocate()
+// syncBefore frees the target images of a PostChain.Before that was replaced
+// or removed, so the targets of the next one start transparent. It runs in
+// every Draw, because without a running pass runPost does not.
+func (r *Renderer) syncBefore() {
+	var before *PostChain
+	if r.post != nil {
+		before = r.post.Before
+	}
+	if before != r.before {
+		r.before = before
+		r.syncTargets(partBefore, 0)
+	}
+}
+
+// syncTargets makes the target images of a part n long, freeing those of
+// removed targets. It allocates only when the part gained a target.
+func (r *Renderer) syncTargets(part, n int) {
+	imgs := r.ptargets[part]
+	for i := min(n, len(imgs)); i < len(imgs); i++ {
+		if imgs[i] != nil {
+			imgs[i].Deallocate()
+			// The slice may grow over this element again.
+			imgs[i] = nil
 		}
 	}
-	if n <= cap(r.ptargets) {
-		r.ptargets = r.ptargets[:n]
-		return
+	if n > cap(imgs) {
+		imgs = append(imgs[:cap(imgs)], make([]*ebiten.Image, n-cap(imgs))...)
 	}
-	r.ptargets = append(r.ptargets[:cap(r.ptargets)], make([]*ebiten.Image, n-cap(r.ptargets))...)
+	r.ptargets[part] = imgs[:n]
 }
 
-// postInput returns the image id names for a pass: chain is the chain so
+// postInput returns the image id names for a pass of the given part: chain is the chain so
 // far, scene the frame and prev the previous frame.
-func (r *Renderer) postInput(id TargetID, chain, scene, prev *ebiten.Image) *ebiten.Image {
+func (r *Renderer) postInput(part int, id TargetID, chain, scene, prev *ebiten.Image) *ebiten.Image {
 	switch id {
 	case TargetChain:
 		return chain
@@ -322,74 +387,87 @@ func (r *Renderer) postInput(id TargetID, chain, scene, prev *ebiten.Image) *ebi
 		}
 		return r.targets[g]
 	}
-	return r.postTarget(id)
+	return r.postTarget(part, id)
 }
 
-// runPost runs the passes of the chain on scene (r.postImgs[0]). Passes that
-// write the chain alternate between two chain images (r.postImgs[1] and the
-// frame image, or a third one when a later pass still reads the frame); the
-// last one writes dst. With a pass that reads TargetPrevious that last pass
-// writes the history image instead, which is then copied to dst.
+// chainImages hands out the images of the passes that write the chain. They
+// alternate between two images: r.postImgs[1] and the frame image, or a third
+// one when a later pass still reads the frame.
+type chainImages struct {
+	scene     *ebiten.Image
+	final     *ebiten.Image // what the last pass writes
+	keepFrame bool
+	n         int // chain images used so far
+}
+
+// nextChainImage returns the image of the next pass that writes the chain. The images
+// are allocated only for chains that need them.
+func (r *Renderer) nextChainImage(c *chainImages, last bool) *ebiten.Image {
+	if last {
+		return c.final
+	}
+	k := c.n % 2
+	c.n++
+	switch {
+	case k == 0:
+		return screenImage(&r.postImgs[1], r.screen)
+	case c.keepFrame:
+		return screenImage(&r.postAlt, r.screen)
+	}
+	return c.scene
+}
+
+// runPost runs the passes of the chain, those of Before first, on scene
+// (r.postImgs[0]). The last pass that writes the chain writes dst. With a pass
+// that reads TargetPrevious it writes the history image instead, which is then
+// copied to dst.
 func (r *Renderer) runPost(dst, scene *ebiten.Image) {
 	pl := r.planPost()
-	r.syncTargets()
-
-	var prev, final *ebiten.Image
-	final = dst
+	imgs := chainImages{scene: scene, final: dst, keepFrame: pl.keepFrame}
+	var prev *ebiten.Image
 	if pl.usePrev {
-		prev, final = r.beginHistory(scene)
+		prev, imgs.final = r.beginHistory(scene)
 	} else {
 		r.dropHistory()
 	}
-	pingpong := [2]*ebiten.Image{}
-	n := 0 // chain images used so far
 	chain := scene
 	ins := &r.psopts.Images
-	for i := range r.post.Passes {
-		p := &r.post.Passes[i]
-		sh := r.passShader(p)
-		if !p.on(sh) {
+	for k, part := range r.post.parts() {
+		if part == nil {
 			continue
 		}
-		var out *ebiten.Image
-		switch {
-		case p.Out != TargetChain:
-			out = r.postTarget(p.Out)
-		case i == pl.last:
-			out = final
-		default:
-			// The chain images are allocated only for chains that need
-			// them.
-			k := n % 2
-			n++
-			switch {
-			case k == 0:
-				pingpong[0] = screenImage(&r.postImgs[1], r.screen)
-			case pl.keepFrame:
-				pingpong[1] = screenImage(&r.postAlt, r.screen)
-			default:
-				pingpong[1] = scene
+		r.syncTargets(k, len(part.Targets))
+		for i := range part.Passes {
+			p := &part.Passes[i]
+			sh := r.passShader(p)
+			if !p.on(sh) {
+				continue
 			}
-			out = pingpong[k]
-		}
-		ins[0] = r.postInput(p.Src, chain, scene, prev)
-		for k, id := range p.Extra {
-			ins[k+1] = nil
-			if id != 0 {
-				ins[k+1] = r.postInput(id, chain, scene, prev)
+			var out *ebiten.Image
+			if p.Out == TargetChain {
+				out = r.nextChainImage(&imgs, p == pl.last)
+			} else {
+				out = r.postTarget(k, p.Out)
 			}
-		}
-		r.shade(out, sh, p)
-		if p.Out == TargetChain {
-			chain = out
+			ins[0] = r.postInput(k, p.Src, chain, scene, prev)
+			for x, id := range p.Extra {
+				ins[x+1] = nil
+				if id != 0 {
+					ins[x+1] = r.postInput(k, id, chain, scene, prev)
+				}
+			}
+			r.shade(out, sh, p)
+			if p.Out == TargetChain {
+				chain = out
+			}
 		}
 	}
-	if pl.last < 0 {
+	if pl.last == nil {
 		// No pass writes the chain: the frame still has to reach the screen.
-		r.copyImage(final, scene)
+		r.copyImage(imgs.final, scene)
 	}
 	if pl.usePrev {
-		r.copyImage(dst, final)
+		r.copyImage(dst, imgs.final)
 		r.histIdx = 1 - r.histIdx
 	}
 }
@@ -491,8 +569,8 @@ func (r *Renderer) shade(out *ebiten.Image, sh *ebiten.Shader, p *Pass) {
 }
 
 // DrawFinal draws the logical frame offscreen onto the window screen, at
-// window resolution: through PostChain.Final if it is set, not Off and
-// loaded, else with ebiten.DefaultDrawFinalScreen. Its arguments are those
+// window resolution: through [PostChain.FinalPass] if it is set, not Off
+// and loaded, else with ebiten.DefaultDrawFinalScreen. Its arguments are those
 // of ebiten.FinalScreenDrawer, whose DrawFinalScreen should call it;
 // game.Engine does. geoM scales and centers the frame in the window and is
 // applied to the shader's rectangle, so imageSrc0At(src) samples the frame
@@ -502,7 +580,7 @@ func (r *Renderer) shade(out *ebiten.Image, sh *ebiten.Shader, p *Pass) {
 func (r *Renderer) DrawFinal(screen ebiten.FinalScreen, offscreen *ebiten.Image, geoM ebiten.GeoM) {
 	var p *Pass
 	if r.post != nil {
-		p = r.post.Final
+		p = r.post.FinalPass()
 	}
 	var sh *ebiten.Shader
 	if p != nil {

@@ -244,7 +244,7 @@ e.SetPost("crt", false)          // a settings menu turns it off
 e.SetPostParam("bloom", 1, 1.2)  // the strength of the bloom
 ```
 
-They are the first passes of the chain, in the order of the list. Append passes of your own to `e.Post().Passes`, and never replace the list.
+They run in the order of the list, before the passes of your own in `e.Post().Passes`. They are a chain of their own, `e.Post().Before`, which belongs to the engine: change them with the calls below, never through it.
 
 | Script | Go | Does |
 | --- | --- | --- |
@@ -252,14 +252,43 @@ They are the first passes of the chain, in the order of the list. Append passes 
 | `screen.SetPostParam(name, i, v)`, `PostParam(name, i)` | `e.SetPostParam(name, i, v)`, `PostParam(name, i)` | Set and read number `i` of the shader's `Params`; of a bloom 0 is the threshold, 1 the strength and 2 the radius |
 | | `e.HasPost(name)` | Whether the list has the effect |
 | | `e.ResetPost()` | All of them as in the list again |
+| | `e.PostEffects()` | A copy of the list, without what `SetPost` and `SetPostParam` changed |
 
-A change lasts until the next one, across rooms and scenes. The calls allocate nothing. In the [level editor](editor.md) the effects are off in edit mode, unless the host shows them, and on in Play.
+A change lasts until the next one, across rooms and scenes. The calls that set or read one effect allocate nothing. In the [level editor](editor.md) the effects are off in edit mode, unless the host shows them, and on in Play.
 
 | Panic | When |
 | --- | --- |
-| `game: Config.Post: ...` | `New` with an effect without a name or listed twice, with neither or both of `Shader` and `Bloom`, or with a `Final` that is a bloom or not the last one |
+| `game: Config.Post: ...` | `New` with an effect without a name or listed twice, with neither or both of `Shader` and `Bloom`, with a `Shader` that is not an asset key, or with a `Final` that is a bloom or not the last one |
 | `game: <Method>: unknown post effect "<name>"` | A method of the table with a name the list does not have |
 | `game: <Method>: param <i> is not in 0..3` | `SetPostParam`, `PostParam` |
+
+### Changing the effects while the game runs
+
+A running engine takes another list, for an editor or a settings file that is read again. The world, the scenes, a running transition and what you added to `e.Post()` are not touched.
+
+```go
+list := e.PostEffects()
+list[0].Bloom.Strength = 1.2
+err := e.UpdatePost(list) // values: at once
+if errors.Is(err, game.ErrPostStructure) {
+	err = e.ReconfigurePost(list) // anything: at the start of an Update
+}
+```
+
+| Go | Takes | Takes effect |
+| --- | --- | --- |
+| `e.UpdatePost(list)` | A list that differs only in values: `Params`, `Off`, the numbers of a bloom. Any other list is `game.ErrPostStructure` | In the next frame. It allocates nothing, so a slider can call it in every tick |
+| `e.ReconfigurePost(list)` | Every valid list: effects added, removed or reordered, another shader, a bloom in place of a shader, another final effect | As a whole at the start of an `Update`, before any system, once its new shaders are loaded or failed; at once if only values differ |
+| `e.PostPending()` | | Whether a list still waits |
+| `game.ComparePost(old, new)` | Two lists | `PostSame`, `PostValues` or `PostStructure` |
+
+- While a list waits, the old effects stay on screen, and the calls by name know the old ones. The last call wins, and `UpdatePost` changes the list that waits.
+- A shader that fails to load does not hold the list up. `Config.OnAssetError` gets the error, and the effect does nothing until the file is repaired.
+- What `SetPost` and `SetPostParam` changed stays until the list changes the same value: a player who turned the scanlines off keeps them off while the bloom is tuned. Effects are matched by name. With another shader, or a bloom in place of one, the numbers start from the list. `ResetPost` goes back to the new list.
+- After an effect is removed, the Go calls with its name panic and the script calls are errors, so ask `HasPost` first when lists change.
+- A list with a problem from the table above is an error, and so is a new final effect while your code has set `e.Post().Final`. Nothing changes then. If your code sets `Final` later, yours is used.
+
+A chain without the engine works the same way: `render.PostChain.Before` is a chain whose passes run before `Passes`, with targets of its own, and whose `Final` is used while the chain has none. Replace the pointer to exchange all of it at once.
 
 ### Bloom
 

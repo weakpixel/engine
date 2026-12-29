@@ -134,8 +134,10 @@ type Config struct {
 	ScreenLayers []worldmap.ScreenLayer
 	// Post are effects over the finished picture, screen layers included, in
 	// the order they run. They come before every pass that code adds to
-	// [Engine.Post], and [Engine.SetPost] switches them by name. New panics
-	// for a bad list ([CheckPostEffects]).
+	// [Engine.Post], and [Engine.SetPost] switches them by name.
+	// [Engine.UpdatePost] and [Engine.ReconfigurePost] take another list while
+	// the game runs. New copies the list and panics for a bad one
+	// ([CheckPostEffects]).
 	Post []PostEffect
 	// UnknownScreenLayers loads a prefab whose layer is not in ScreenLayers
 	// and leaves its objects on their own layers, instead of failing it. A

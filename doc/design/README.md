@@ -16,7 +16,8 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [file-kinds.md](file-kinds.md) | A supported file suffix, what an asset field takes, how a plain `.json` or `.xml` gets its kind | Built |
 | [input.md](input.md) | Actions, compiled bindings, frames and edges, contexts, the profile diff, devices and players | Built; prompt drawing not yet |
 | [engine-renderer.md](engine-renderer.md) | Components, extract systems and the ecs-free renderer: frame contract, sorting, batching, stats, canvases, nine-slice panels | Built; several cameras, variable timestep not yet |
-| [render-effects.md](render-effects.md) | Sprite shaders, layer groups, post-processing | Built |
+| [render-effects.md](render-effects.md) | Sprite shaders, layer groups | Built |
+| [post-processing.md](post-processing.md) | The post chain: passes, targets, bloom, the final pass; named effects and changing them while the game runs | Built |
 | [simulation.md](simulation.md) | Particles, tweens, the attachment hierarchy | Built |
 | [physics.md](physics.md) | Collision detection and physics | Built |
 | [scenes.md](scenes.md) | The scene stack, room transitions, the startup screen | Built |
