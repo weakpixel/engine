@@ -22,6 +22,23 @@ One user action is one text change and one undo step.
 A gesture that changes several places (a resize that shifts the content) is one message with everything in it, never a move followed by edits.
 The game counts its own message as applied, so the echoed `document` changes nothing and spawns nothing again.
 
+After the host accepts the new world text, the engine compares the old and new
+documents with `support/worldchange`. Formatting and metadata are reusable;
+tile cells reload through `SetWorldData`; object edits reapply the open room's
+objects; room moves move overview maps (and replace the open room map so its
+collision world follows); layer topology, render-band changes such as
+visibility/Y-sort, and room layer geometry replace maps. Layer and room effect
+values update in place. This classification is shared by editor sync, engine
+world hot reload, and MCP commit results; it does not change the host protocol.
+
+The same MCP commit boundary also uses `support/assetchange` for prefab,
+animation-definition and particle-effect documents. These results describe
+references, topology, geometry, playback, visual/simulation fields and live
+particle restart fields. They are diagnostics and synchronization vocabulary:
+prefab reload still affects future spawns, animation playback keeps its
+existing runtime policy, and particle lanes restart only for their existing
+cycle-key changes.
+
 ## What exists
 
 | Edit | Starts in | Path | Text function |

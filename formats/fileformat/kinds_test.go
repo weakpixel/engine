@@ -82,16 +82,20 @@ func TestFieldTable(t *testing.T) {
 
 func TestKindOfFile(t *testing.T) {
 	fsys := fstest.MapFS{
-		"map.json":    {Data: []byte(`{"type":"map"}`)},
-		"tiles.XML":   {Data: []byte(`<tileset/>`)},
-		"w.json":      {Data: []byte(`{"type":"world"}`)},
-		"hero.json":   {Data: []byte(`{"frames":[],"meta":{"app":"Aseprite"}}`)},
-		"ui.json":     {Data: []byte(`{"frames":{},"meta":{"image":"a.png"}}`)},
-		"sheet.xml":   {Data: []byte(`<TextureAtlas imagePath="a.png"/>`)},
-		"level.xml":   {Data: []byte(`<map/>`)},
-		"data.json":   {Data: []byte(`{"a":1}`)},
-		"x.anim.json": {Data: []byte(`{"type":"map"}`)},
-		"notes.dat":   {Data: []byte(`{"type":"map"}`)},
+		"map.json":          {Data: []byte(`{"type":"map"}`)},
+		"tiles.XML":         {Data: []byte(`<tileset/>`)},
+		"w.json":            {Data: []byte(`{"type":"world"}`)},
+		"hero.json":         {Data: []byte(`{"frames":[],"meta":{"app":"Aseprite"}}`)},
+		"ui.json":           {Data: []byte(`{"frames":{},"meta":{"image":"a.png"}}`)},
+		"sheet.xml":         {Data: []byte(`<TextureAtlas imagePath="a.png"/>`)},
+		"level.xml":         {Data: []byte(`<map/>`)},
+		"data.json":         {Data: []byte(`{"a":1}`)},
+		"plain-prefab.json": {Data: []byte(`{"objects":[{"components":{}}]}`)},
+		"plain-effect.json": {Data: []byte(`{"emitters":[{}]}`)},
+		"plain-anim.json":   {Data: []byte(`{"version":1,"sheet":"hero.aseprite.json","clips":{}}`)},
+		"plain-world.json":  {Data: []byte(`{"format":"weakpixel.world","rooms":[]}`)},
+		"x.anim.json":       {Data: []byte(`{"type":"map"}`)},
+		"notes.dat":         {Data: []byte(`{"type":"map"}`)},
 	}
 	tests := []struct {
 		name string
@@ -109,6 +113,10 @@ func TestKindOfFile(t *testing.T) {
 		{"sheet.xml", KindAtlas, nil},
 		{"level.xml", KindMap, nil},
 		{"data.json", KindUnknown, nil},
+		{"plain-prefab.json", KindPrefab, nil},
+		{"plain-effect.json", KindEffect, nil},
+		{"plain-anim.json", KindAnim, nil},
+		{"plain-world.json", KindWorld, nil},
 		{"x.anim.json", KindAnim, nil}, // the name wins over the content
 		{"notes.dat", KindUnknown, nil},
 		{"missing.json", KindUnknown, fs.ErrNotExist},

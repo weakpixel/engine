@@ -133,7 +133,10 @@ func TestWorldLayerTools(t *testing.T) {
 	_, read, call, fail := worldServer(t)
 	const path = `"path":"w/w.world.json"`
 
-	call("add_world_layer", `{`+path+`,"id":"fx","kind":"objects","name":"Effects","ySort":true,"effect":{"blend":"additive"}}`)
+	out := call("add_world_layer", `{`+path+`,"id":"fx","kind":"objects","name":"Effects","ySort":true,"effect":{"blend":"additive"}}`)
+	if change, ok := out["change"].(map[string]any); !ok || change["kind"].(float64) == 0 {
+		t.Errorf("add: missing change summary: %v", out["change"])
+	}
 	f, _ := worldfile.Decode([]byte(read()))
 	if ids := worldLayerIDs(t, read()); strings.Join(ids, ",") != "back,main,fx" || f.Layers[2].Name != "Effects" || !f.Layers[2].YSort || f.Layers[2].Effect == nil || f.Layers[2].Effect.Blend != "additive" {
 		t.Errorf("add: layers %v %+v", ids, f.Layers[2])
@@ -166,7 +169,7 @@ func TestWorldLayerTools(t *testing.T) {
 	if objs := hallObjects(t, text); objs[0].Layer != "actors" || !strings.Contains(text, `"defaultLayer":"actors"`) {
 		t.Errorf("rename: %s", text)
 	}
-	out := call("delete_world_layer", `{`+path+`,"id":"actors"}`)
+	out = call("delete_world_layer", `{`+path+`,"id":"actors"}`)
 	removed := out["removed"].([]any)
 	if len(removed) != 1 || removed[0].(map[string]any)["room"] != "hall" || removed[0].(map[string]any)["objects"].([]any)[0] != "c" {
 		t.Errorf("removed %v", out["removed"])

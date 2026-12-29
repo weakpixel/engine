@@ -4,6 +4,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/formats/fxfile"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/support/assetchange"
 	"github.com/weakpixel/engine/xmath"
 )
 
@@ -107,17 +108,10 @@ func capacityOf(e *fxfile.Emitter) int {
 // cycleKey is the part of an emitter that a hot reload cannot apply to live
 // particles: the cycle, the pool capacity and the spawn area. The System
 // restarts a pool when it changes; any other change shows at once.
-type cycleKey struct {
-	Duration  float32
-	Loop      bool
-	Burst     uint16
-	Max       uint16
-	Shape     gfx.EmitShape
-	ShapeSize gfx.Vec2
-}
+type cycleKey = assetchange.EffectCycle
 
 func cycleOf(e *fxfile.Emitter) cycleKey {
-	return cycleKey{e.Duration, e.Loop, e.Burst, e.Max, e.Shape, e.ShapeSize}
+	return assetchange.EffectCycleOf(e)
 }
 
 // setLanes makes p hold n lanes. A slot that was in use before keeps its

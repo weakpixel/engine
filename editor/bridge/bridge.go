@@ -39,10 +39,7 @@ type Bridge struct {
 	// assetsChanged is called before the engine reloads the keys of an
 	// assetsChanged message (OnAssetsChanged).
 	assetsChanged func(keys []string)
-	// stageLayer shows a prefab as its screen layer, nil outside a stage.
-	stageLayer *editor.StageLayer
-
-	ready bool
+	ready         bool
 	// transitions is the last "transitions" sent, nil before the first.
 	transitions *transitionsMsg
 	// collisionLayers is the last "collisionLayers" sent, nil before the first.
@@ -301,11 +298,6 @@ func (b *Bridge) settings(m inbound) {
 			return
 		}
 		b.Engine().SetBackground(c)
-	}
-	if p.Layer != nil {
-		if err := b.showStageLayer(*p.Layer); err != nil {
-			b.sendError(fmt.Errorf("bridge: settings: stage.layer: %w", err))
-		}
 	}
 }
 

@@ -687,6 +687,14 @@ prefab.Spawn queues spawning the prefab p with overrides (component values that 
 prefab.Spawn(p Prefab, overrides ...any) Entity
 ```
 
+### `prefab.SpawnOnLayer`
+
+prefab.SpawnOnLayer queues spawning p with its drawn components in the screen-layer band beginning at base. The remaining arguments are ordinary prefab overrides. The prefab's serialized component values are preserved.
+
+```text
+prefab.SpawnOnLayer(p Prefab, base int, overrides ...any) Entity
+```
+
 ## `rect` namespace
 
 ### `rect.Center`

@@ -20,6 +20,10 @@ import (
 //
 // +script:export:ns=prefab,name=Spawn
 func prefabSpawn(ctx *game.Context, p gfx.PrefabHandle, overrides ...any) (ecs.Entity, error) {
+	return prefabSpawnAtLayer(ctx, p, nil, overrides...)
+}
+
+func prefabSpawnAtLayer(ctx *game.Context, p gfx.PrefabHandle, base *int16, overrides ...any) (ecs.Entity, error) {
 	store := prefab.StoreOf(ctx.Engine.Assets())
 	switch _, state := store.Lookup(p); {
 	case p.IsZero():
@@ -35,13 +39,27 @@ func prefabSpawn(ctx *game.Context, p gfx.PrefabHandle, overrides ...any) (ecs.E
 		switch {
 		case !w.IsReserved(root): // despawned in the same stage
 		case store.Ready(p):
-			store.SpawnReserved(p, root, overrides...)
+			if base == nil {
+				store.SpawnReserved(p, root, overrides...)
+			} else {
+				store.Get(p).SpawnReservedOnLayer(root, *base, overrides...)
+			}
 			scene.Own(root)
 		default: // reloading since: release the handle
 			w.DeleteEntity(root)
 		}
 	})
 	return root, nil
+}
+
+// prefabSpawnOnLayer queues spawning p with its drawn components in the
+// screen-layer band beginning at base. The remaining arguments are ordinary
+// prefab overrides. The prefab's serialized component values are preserved.
+//
+// +script:export:ns=prefab,name=SpawnOnLayer
+func prefabSpawnOnLayer(ctx *game.Context, p gfx.PrefabHandle, base int, overrides ...any) (ecs.Entity, error) {
+	b := int16(base)
+	return prefabSpawnAtLayer(ctx, p, &b, overrides...)
 }
 
 // prefabLoad returns the prefab p, which a key loads: prefab.Load(key)

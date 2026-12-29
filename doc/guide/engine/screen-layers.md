@@ -38,7 +38,7 @@ A screen layer sets the order and the effect, nothing else:
 
 ## Putting a prefab on a layer
 
-A prefab names its layer once, beside `objects`, for all its objects:
+A legacy prefab may name its layer once, beside `objects`, for all its objects. New code should choose the layer at the spawn site, so the prefab remains reusable:
 
 ```json
 {
@@ -56,6 +56,15 @@ A prefab names its layer once, beside `objects`, for all its objects:
 - An attached object that takes its layer [from its parent](hierarchy.md) keeps doing so.
 - A prefab built from another one is on that one's layer unless it names its own. The layer of a prefab nested as a part is ignored: the outer prefab decides.
 - An instance placed in a room is drawn on the world layer the room gives it.
+
+Scripts use `prefab.SpawnOnLayer` with the value returned by `screen.Layer`:
+
+```go
+prefab.SpawnOnLayer("global/hud/coin.prefab.json", screen.Layer("status"),
+	comp.Transform{Pos: vec2(12, 28)})
+```
+
+This preserves the prefab's component and asset values and moves every drawable root or part into the selected band. A child whose layer comes from its parent keeps its hierarchy-relative placement. Existing top-level `layer` fields remain supported for compatibility.
 
 ## In a scene
 
@@ -109,6 +118,6 @@ You need these numbers only to keep a range of your own free: `engine.Group` and
 | A script | `the game has no screen layer "<id>"`, `screen layer "<id>" has no effect` |
 | Go, panics | `game: Config.ScreenLayers: ...`, `game: SetScreenLayerVisible: unknown layer "<id>"` |
 
-The [editor](editor.md)'s prefab stage does not know the game, so it accepts any name; a host shows the layer's effect there ([protocol](../../design/editor-protocol.md)).
+The [editor](editor.md)'s prefab stage is a content preview: it shows plain prefab content and never applies a screen-layer effect or backdrop. Screen-layer effects remain game-owned settings from `game.json`.
 
 Recipes: [a menu room and a pause overlay](../recipes/menu-and-overlay.md), [a pause menu](../recipes/pause-menu.md).

@@ -168,12 +168,13 @@ func (s *Session) drawParentLinks(screen ebiten.FinalScreen) {
 	cam := s.e.Camera()
 	toWindow := func(p gfx.Vec2) gfx.Vec2 { return s.e.LogicalToWindow(cam.WorldToScreen(p, s.screenSize())) }
 	for _, id := range s.selection {
-		_, parent, ok := s.parentOf(id)
+		p, parent, ok := s.parentOf(id)
 		t := s.transformOf(id)
 		if !ok || t == nil {
 			continue
 		}
-		a, b := toWindow(t.Pos), toWindow(parent.Pos)
+		a := toWindow(s.objectWorldPoint(s.objs[id].entity, t.Pos))
+		b := toWindow(s.objectWorldPoint(p.Entity, parent.Pos))
 		n := max(int(b.Sub(a).Len()/linkDotGap), 1)
 		for i := 0; i <= n; i++ {
 			p := a.Add(b.Sub(a).Mul(float32(i) / float32(n)))

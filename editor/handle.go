@@ -75,7 +75,7 @@ func (s *Session) handleOrigin() (gfx.Vec2, bool) {
 		return gfx.Vec2{}, false
 	}
 	cam := s.e.Camera()
-	return s.e.LogicalToWindow(cam.WorldToScreen(t.Pos, s.screenSize())), true
+	return s.e.LogicalToWindow(cam.WorldToScreen(s.objectWorldPoint(s.objs[s.selection[0]].entity, t.Pos), s.screenSize())), true
 }
 
 // gizmo names a handle of the selected object.

@@ -10,7 +10,7 @@ Root authoring API: game, gfx, render, input, goscript, xmath
 Editor and tools:   editor, tools
 Runtime domains:    runtime/{anim,asset,assetkind,camera,collision,god,hierarchy,motion,particles,physics,prefab,resolver,room,script,sound,speech,tilemap,tween,worldmap}
 Formats:            formats/{animfile,atlasfile,fileformat,fxfile,shaderparam,textureatlas,tiled,tilesetedit,worldfile}
-Host support:       support/{gameconfig,jsonedit,project,release,tiledimport,worldedit}
+Host support:       support/{assetchange,gameconfig,jsonedit,project,release,tiledimport,worldchange,worldedit}
 
 Dependency direction stays downward: formats and support are reusable by runtime domains, runtime domains are consumed by game and editor, and render extraction is the public `render/extract` extension point. The renderer never imports ECS, and `runtime/tilemap` may consume `formats/worldfile` while `runtime/worldmap` consumes `runtime/tilemap`.
 ```
@@ -30,7 +30,8 @@ Dependency direction stays downward: formats and support are reusable by runtime
 | `render/extract` | `ecs`, `ecs/system`, `asset`, `runtime/collision`, `gfx`, `runtime/hierarchy`, `render` | The bridge: systems that read components in `Update` and fill the queue |
 | `runtime/anim` | `ecs`, `ecs/system`, `asset`, `runtime/assetkind`, `gfx`, `render`, `formats/animfile` | Clip assets and the `AnimationSystem`. No Ebiten calls |
 | `support/gameconfig` | stdlib, `support/jsonedit`, `formats/worldfile` | Reads and edits `game.json`, the [settings of a script game](../guide/engine/game-config.md); used by `game/scriptgame`, `wpix schema` and editor hosts |
-| `runtime/worldmap`, `/worldfile`, `/worldedit` | `asset`, `render`, `runtime/tilemap`; `formats/worldfile`: stdlib only; `support/worldedit`: stdlib, `formats/worldfile`, `support/jsonedit` | [Native worlds](../guide/engine/worlds.md) |
+| `support/assetchange` | stdlib, `gfx`, `formats/animfile`, `formats/fxfile` | Headless semantic classification for prefab, animation and particle text; runtimes retain their live-state policies |
+| `runtime/worldmap`, `/worldfile`, `/worldedit`, `/worldchange` | `asset`, `render`, `runtime/tilemap`; `formats/worldfile`: stdlib only; `support/worldedit`: stdlib, `formats/worldfile`, `support/jsonedit`; `support/worldchange`: stdlib, `formats/worldfile` | [Native worlds](../guide/engine/worlds.md) and shared semantic change classification |
 | `runtime/tilemap` | `ecs`, `ecs/system`, `asset`, `runtime/collision`, `gfx`, `render`, `render/extract`, `formats/tiled`, `formats/worldfile` | The tile model, `Tileset`, and `Map` (a room of a world) assets, the `TileLayer` component, `Spawn` and the `TilemapExtract` (which reads `extract.Screen`). No Ebiten calls |
 | `runtime/particles` | `ecs`, `ecs/system`, `gfx`, `render`, `render/extract`, `asset`, `runtime/assetkind`, `formats/fxfile` | The effect asset (`*.fx.json` loader over `formats/fxfile`) and the `System` that simulates `gfx.ParticleEmitter` pools and the `Extract` that queues one sprite item per live particle. Particles are pool entries, not entities. No Ebiten calls (`internal/deps` checks it) |
 | `runtime/sound` | Ebiten `audio` (and its decoders), `ecs`, `ecs/system`, `asset`, `runtime/assetkind`, `gfx` | `Sound` and `Music` assets, `Queue`, `Mixer`, `Listener`, the `AudioSystem` and its `Backend`s. Independent of `render`: audio needs no GPU, and a headless server can run it on the `NullBackend` |
