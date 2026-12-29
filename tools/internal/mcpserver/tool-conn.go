@@ -70,6 +70,10 @@ type toolResult struct {
 	Value  json.RawMessage `json:"value,omitempty"`
 	Error  string          `json:"error,omitempty"`
 	Code   string          `json:"code,omitempty"`
+
+	// stateN is the client's count of states when the result arrived, so a
+	// state after the result is told from one that was still on its way.
+	stateN int
 }
 
 // toolInfo is what a tool said about itself in its ready message.
@@ -172,7 +176,7 @@ func (c *toolClient) handle(raw []byte) {
 		c.state = bytes.Clone(m.State)
 		c.stateN++
 	case "result":
-		c.results[m.ID] = toolResult{Status: m.Status, Value: bytes.Clone(m.Value), Error: m.Error, Code: m.Code}
+		c.results[m.ID] = toolResult{Status: m.Status, Value: bytes.Clone(m.Value), Error: m.Error, Code: m.Code, stateN: c.stateN}
 	case "edit":
 		// An edit replaces the whole document, so only the newest matters.
 		c.edit, c.hasEdit = []byte(m.Text), true
@@ -290,14 +294,15 @@ func (c *toolClient) sendDocument(text []byte) error {
 // which the shell sends before the state that shows the accepted value
 // (doc/design/tool-protocol.md#set). A rejected value is the result's error,
 // so another error the tool reports at the same time is not taken for it.
-// The state is the tool's new one.
+// The state is the first one after the result: an earlier one may still
+// belong to the request before, such as a refused set, which does not wait
+// for its state.
 func (c *toolClient) set(ctx context.Context, id string, value json.RawMessage) (json.RawMessage, error) {
 	c.opMu.Lock()
 	defer c.opMu.Unlock()
 	c.mu.Lock()
 	c.idN++
 	req := fmt.Sprintf("mcp-%d", c.idN)
-	n := c.stateN
 	c.mu.Unlock()
 	if err := c.send(map[string]any{"type": "set", "id": id, "value": value, "request": req}); err != nil {
 		return nil, err
@@ -312,14 +317,10 @@ func (c *toolClient) set(ctx context.Context, id string, value json.RawMessage) 
 	if err != nil {
 		return nil, err
 	}
-	// The tool sends a state after both accepted and rejected sets. Consume
-	// that state before returning a rejection, otherwise the next set can
-	// mistake this request's stale state for its own result.
 	if res.Status != "succeeded" {
-		_ = c.await(ctx, toolSetTimeout, "the rejected value's state", func() bool { return c.stateN > n })
 		return nil, errors.New(cmpOr(res.Error, "the tool refused the value"))
 	}
-	if err := c.await(ctx, toolSetTimeout, "the value", func() bool { return c.stateN > n }); err != nil {
+	if err := c.await(ctx, toolSetTimeout, "the value", func() bool { return c.stateN > res.stateN }); err != nil {
 		return nil, err
 	}
 	c.mu.Lock()

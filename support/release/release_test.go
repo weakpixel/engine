@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -269,4 +270,13 @@ func TestEnsureEditor(t *testing.T) {
 			t.Fatal("no error")
 		}
 	})
+}
+
+// TestDefaultURL checks the shape of the address, <owner>/<repo>/releases/download,
+// because no other test uses the real one.
+func TestDefaultURL(t *testing.T) {
+	const want = "https://github.com/*/*/releases/download"
+	if ok, _ := path.Match(want, DefaultURL); !ok {
+		t.Errorf("DefaultURL = %s, want the form %s", DefaultURL, want)
+	}
 }
