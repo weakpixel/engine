@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.1](https://github.com/weakpixel/engine/compare/v0.4.0...v0.4.1) (2026-12-29)
+
+
+### Features
+
+* **engine:** add shared semantic asset change classification ([#168](https://github.com/weakpixel/engine/issues/168)) ([f2c086c](https://github.com/weakpixel/engine/commit/f2c086c7fd3c7f36b4db8d8f1090ec54da7a1219))
+
+
+### Bug Fixes
+
+* **release:** restore the download address of the releases ([#170](https://github.com/weakpixel/engine/issues/170)) ([c033990](https://github.com/weakpixel/engine/commit/c0339903ab3c090db50f50a18a8174c03911e82e))
+* repair CI after the package move ([#169](https://github.com/weakpixel/engine/issues/169)) ([162c621](https://github.com/weakpixel/engine/commit/162c6212ae6493a827989f448a08bff500fe0525))
+
 ## [0.4.0](https://github.com/weakpixel/engine/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 
