@@ -3,6 +3,8 @@ package worldchange
 import (
 	"strings"
 	"testing"
+
+	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 const changeWorld = `{
@@ -75,6 +77,54 @@ func TestCompareText(t *testing.T) {
 			rc, ok := got.Rooms[tt.room]
 			if !ok || rc.Kind != tt.roomKind {
 				t.Errorf("room %q = %+v, want %v", tt.room, rc, tt.roomKind)
+			}
+		})
+	}
+}
+
+// TestCombinedChange: a room's own change does not hide what the layers
+// changed for it.
+func TestCombinedChange(t *testing.T) {
+	next := strings.Replace(changeWorld, `{"id":"actors","kind":"objects"}`, `{"id":"actors","kind":"objects"},{"id":"top","kind":"objects"}`, 1)
+	next = strings.Replace(next, `"tiles":[0]`, `"tiles":[1]`, 1)
+	got := change(t, next)
+	if k := got.Rooms["start"].Kind; k != LayerTopology|RoomTiles {
+		t.Errorf("start = %v, want the layers and the tiles", k)
+	}
+	if k := got.Rooms["loft"].Kind; k != LayerTopology {
+		t.Errorf("loft = %v, want the layers", k)
+	}
+}
+
+// TestCompareInvalidRoom: Compare follows a room that breaks and one that is
+// repaired, and an invalid room that stays the same is no change.
+func TestCompareInvalidRoom(t *testing.T) {
+	file := func(text string) *worldfile.File {
+		f, err := worldfile.Decode([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	broken := strings.Replace(changeWorld, `"tiles":[0]`, `"tiles":[0,0]`, 1)
+	for _, tt := range []struct {
+		name, old, next string
+		want            bool
+	}{
+		{"breaks", changeWorld, broken, true},
+		{"repaired", broken, changeWorld, true},
+		{"stays broken", broken, strings.Replace(broken, `"World"`, `"Other"`, 1), false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Compare(file(tt.old), file(tt.next))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if k := got.Rooms["start"].Kind; k.Has(RoomGeometry|RoomTiles|RoomObjects) != tt.want || !tt.want && k != 0 {
+				t.Errorf("start = %v, changed in every part: want %v", k, tt.want)
+			}
+			if k := got.Rooms["loft"].Kind; k != 0 {
+				t.Errorf("loft = %v, want no change", k)
 			}
 		})
 	}

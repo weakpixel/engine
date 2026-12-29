@@ -30,6 +30,8 @@ collision world follows); layer topology, render-band changes such as
 visibility/Y-sort, and room layer geometry replace maps. Layer and room effect
 values update in place. This classification is shared by editor sync, engine
 world hot reload, and MCP commit results; it does not change the host protocol.
+A room that does not decode counts as changed in every part, so an invalid
+room blocks no edit, and the edit that repairs it spawns it again.
 
 The same MCP commit boundary also uses `support/assetchange` for prefab,
 animation-definition and particle-effect documents. These results describe

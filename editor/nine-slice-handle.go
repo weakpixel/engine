@@ -159,9 +159,13 @@ type resizeTarget struct {
 	size         *gfx.Vec2
 	box          nineSliceBox
 	transformPos func(gfx.Vec2) gfx.Vec2
-	circle       bool
-	center       gfx.Vec2
-	scaleX       float32
+	// screen is set for a panel of a ScreenSpace object: its box is in
+	// logical screen pixels, like Transform.Pos. A Collider is always in the
+	// world.
+	screen bool
+	circle bool
+	center gfx.Vec2
+	scaleX float32
 }
 
 // panelOf returns the panel of the entity en, and false when it has none.
@@ -260,6 +264,7 @@ func (s *Session) resizeTarget() (target resizeTarget, t *gfx.Transform, ok bool
 			size:         p.size,
 			box:          nineSliceBox{pos: t.Pos, size: p.shown, origin: p.origin, scale: scale},
 			transformPos: func(pos gfx.Vec2) gfx.Vec2 { return pos },
+			screen:       ecs.GetCompOrNil[gfx.ScreenSpace](s.e.World(), o.entity) != nil,
 		}
 		return target, t, true
 	}
@@ -277,7 +282,11 @@ func (s *Session) shownNineSliceKnobs() (ks [8]knob, shown [8]bool, ok bool) {
 	if !ok {
 		return ks, shown, false
 	}
-	ks = nineSliceKnobs(s.windowRect(target.box.rect()))
+	r := target.box.rect()
+	if target.screen {
+		r = s.screenRectToWorld(r)
+	}
+	ks = nineSliceKnobs(s.windowRect(r))
 	anchored := s.anchored(s.selection[0])
 	for i, k := range ks {
 		shown[i] = !anchored || !target.box.movesPos(k.edges)
@@ -342,11 +351,16 @@ func (s *Session) dragNineSliceTo(cur gfx.Vec2) {
 		s.dragCircleTo(cur, target)
 		return
 	}
+	grab := ms.grab
+	if target.screen {
+		e := s.objs[id].entity
+		cur, grab = s.objectPoint(e, cur), s.objectPoint(e, grab)
+	}
 	var grid *Grid
 	if g, snap := s.snapGrid(); snap {
 		grid = &g
 	}
-	size, boxPos := resizeNineSlice(ms.startBox, ms.knobEdges, cur.Sub(ms.grab), grid)
+	size, boxPos := resizeNineSlice(ms.startBox, ms.knobEdges, cur.Sub(grab), grid)
 	pos := target.transformPos(boxPos)
 	// Once the drag changed anything, Size is written even where it equals
 	// the start again, which also writes out a zero Size as the real one.

@@ -28,10 +28,11 @@ const (
 )
 
 // motionEnd describes the TweenMotion of the single selected object when it
-// moves the object's position: the object's world position and the world
-// position its end point is at. ok is false for no selection or several, an
+// moves the object's position: the object's position and the position its
+// end point is at. ok is false for no selection or several, an
 // object without a Transform or a motion, a motion of another field (a
 // tint, a scale) and a Value that is no vector (the system would refuse it).
+// Both are in the space of Transform.Pos ([Session.objectWorldPoint]).
 //
 // For a child the hierarchy places, the end point lies in the parent's
 // space: it moves with the parent, as the tween does.
@@ -85,7 +86,7 @@ func (s *Session) motionKnob() (gfx.Vec2, bool) {
 	if !ok {
 		return gfx.Vec2{}, false
 	}
-	return s.worldToWindow(end), true
+	return s.worldToWindow(s.objectWorldPoint(s.objs[s.selection[0]].entity, end)), true
 }
 
 // dragMotionTo puts the end point of the selected object's motion at the
@@ -98,6 +99,7 @@ func (s *Session) dragMotionTo(cur gfx.Vec2) {
 	if !ok {
 		return
 	}
+	cur = s.objectPoint(s.objs[id].entity, cur)
 	if g, ok := s.snapGrid(); ok {
 		cur = g.Snap(cur, bothAxes)
 	}
@@ -131,7 +133,8 @@ func (s *Session) drawMotion(screen ebiten.FinalScreen) {
 	if !ok {
 		return
 	}
-	a, b := s.worldToWindow(start), s.worldToWindow(end)
+	en := s.objs[s.selection[0]].entity
+	a, b := s.worldToWindow(s.objectWorldPoint(en, start)), s.worldToWindow(s.objectWorldPoint(en, end))
 	px := s.gizmoPx()
 	dash, knob := motionDash*px, knobRadius*px
 	n := max(int(b.Sub(a).Len()/(motionDashGap*px)), 1)

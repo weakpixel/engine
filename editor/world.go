@@ -120,10 +120,13 @@ type worldView struct {
 }
 
 // roomMap is one spawned room map: the room LoadRoomData returned and
-// what it was spawned from. raw is the room's JSON it last saw.
+// where it is.
 type roomMap struct {
 	room *game.Room
-	raw  []byte
+	// standIn is set for a room of the director that shows after Play until
+	// the session's own takes its place (stopRooms): syncMaps replaces it
+	// whatever changed.
+	standIn bool
 	// pos is where the map's layers are now: the room position, or where a
 	// drag of the overview put them.
 	pos gfx.Vec2
@@ -326,9 +329,6 @@ func (s *Session) openWorld(key, room string, text []byte) error {
 	return nil
 }
 
-// slices0 copies b.
-func slices0(b []byte) []byte { return append([]byte(nil), b...) }
-
 // applyWorld applies a new version of the world text: the room maps
 // follow (a changed room's tiles reload in place, a room whose layers or
 // position changed is spawned again), and in the room view the open room's
@@ -340,7 +340,7 @@ func (s *Session) applyWorld(text []byte) error {
 	if err != nil {
 		return err
 	}
-	change, err := worldchange.CompareText(w.text, text)
+	change, err := worldchange.Compare(w.file, f)
 	if err != nil {
 		return fmt.Errorf("editor: world change: %w", err)
 	}
@@ -567,14 +567,13 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte, change 
 		m := w.maps[ref.ID]
 		pos := vec(ref.Position)
 		rc := change.Rooms[ref.ID]
-		replace := m == nil || rc.Kind&(worldchange.LayerTopology|worldchange.LayerBand|worldchange.RoomGeometry) != 0
+		replace := m == nil || m.standIn || rc.Kind&(worldchange.LayerTopology|worldchange.LayerBand|worldchange.RoomGeometry) != 0
 		// The overview moves a map whose room only moved; the room view
 		// spawns it again, so that its collision moves too.
 		if m != nil && !replace && rc.Kind&worldchange.RoomPlacement != 0 && m.pos != pos && w.room != "" {
 			replace = true
 		}
 		if m != nil && !replace {
-			m.raw = slices0(ref.Raw)
 			s.moveMap(m, pos)
 			continue
 		}
@@ -593,7 +592,7 @@ func (w *worldView) syncMaps(s *Session, f *worldfile.File, text []byte, change 
 			delete(w.maps, ref.ID)
 			return err
 		}
-		w.maps[ref.ID] = &roomMap{room: l, raw: slices0(ref.Raw), pos: pos}
+		w.maps[ref.ID] = &roomMap{room: l, pos: pos}
 	}
 	for id, m := range w.maps {
 		if !want[id] {

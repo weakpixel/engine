@@ -27,9 +27,12 @@ func CompareText(old, next []byte) (Set, error) {
 	return Compare(before, after)
 }
 
-// Compare compares two complete, valid world documents. It returns an error
-// only when a room cannot be decoded; [worldfile.Decode] itself checks the
-// world header and room references.
+// Compare compares two decoded world documents. Rooms may be invalid, so that
+// an editor can follow the edits that repair one: a room that differs and
+// does not decode in one of the documents counts as changed in every part. It
+// returns an error only for a nil document.
+//
+// Cost: it decodes the rooms whose text differs, and no others.
 func Compare(old, next *worldfile.File) (Set, error) {
 	if old == nil || next == nil {
 		return Set{}, fmt.Errorf("nil world document")
@@ -70,18 +73,12 @@ func Compare(old, next *worldfile.File) (Set, error) {
 		if _, ok := before[id]; !ok {
 			out.Kind |= RoomTopology
 			out.Rooms[id] = RoomChange{Kind: RoomTopology | RoomGeometry | RoomTiles | RoomObjects}
-			_ = ref
 			continue
 		}
-		b, err := old.Room(id)
-		if err != nil {
-			return Set{}, fmt.Errorf("room %q in old world: %w", id, err)
-		}
-		a, err := next.Room(id)
-		if err != nil {
-			return Set{}, fmt.Errorf("room %q in new world: %w", id, err)
-		}
-		rc := compareRoom(b, a)
+		// The room's own change comes on top of what the world's layers
+		// already changed for it.
+		rc := out.Rooms[id]
+		rc.Kind |= changeOfRoom(old, next, before[id], ref)
 		if rc.Kind != 0 {
 			out.Rooms[id] = rc
 		}
@@ -90,6 +87,19 @@ func Compare(old, next *worldfile.File) (Set, error) {
 		out.Rooms = nil
 	}
 	return out, nil
+}
+
+// changeOfRoom returns what differs between two versions of a room.
+func changeOfRoom(old, next *worldfile.File, before, after worldfile.RoomRef) Kind {
+	if bytes.Equal(before.Raw, after.Raw) {
+		return 0
+	}
+	b, berr := old.Room(before.ID)
+	a, aerr := next.Room(after.ID)
+	if berr != nil || aerr != nil {
+		return RoomPlacement | RoomGeometry | RoomTiles | RoomObjects
+	}
+	return compareRoom(b, a).Kind
 }
 
 func decode(data []byte) (*worldfile.File, error) {
