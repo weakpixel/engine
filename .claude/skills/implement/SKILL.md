@@ -41,13 +41,14 @@ Rules:
 - **When the plan turns out to be wrong** (a step is impossible, the spec conflicts, a better approach appears): make small, obvious adjustments and log them as a deviation. For anything that changes scope, the public API or a recorded decision, stop and ask the user, then update the plan before continuing.
 - **When blocked** (missing dependency, needs network, failing test you can't fix): set `Status: blocked`, log the reason and what you tried, and report to the user.
 - Update the plan file as you go, not only at the end, so an interrupted session can resume.
-- Don't commit unless the user asks.
+- Don't commit unless the user asks. A request to deliver the feature (skill `engine-feature`), or a project rule that work ends in a PR, is such a request: then commit on the plan's branch, one coherent commit per step or group of steps.
 
 ## 4. Finish
 
-- Run `make all` and check every **Acceptance criteria** box against real output.
+- Run `make all` (headless: `xvfb-run -a make all`), `make wasm-test`, and `make wasm-build` when browser or editor behavior is touched, and check every **Acceptance criteria** box against real output.
 - Make sure the decisions taken are written into `doc/` (the plan's Decisions say where).
 - Append a dated entry to **Implementation log**: what was done, deviations, and follow-ups.
+- When the work ends in a PR, continue with steps 5 and 6 of skill `engine-feature`: PR title and description, CI, host bump, release PR. The plan stays `in-progress` until the PR is merged.
 - Set `Status: done` only if every step and every acceptance criterion is checked. Otherwise leave it `in-progress` and say what's left.
 - Report to the user:
   - what changed, with file links;

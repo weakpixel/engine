@@ -1,6 +1,6 @@
 ---
 name: mcp
-description: Use to see an engine change working in a real game through the weakpixel MCP server: render, particles, animation, rooms, the level editor or the wpix-editor tools, with screenshots. Also use when changing the MCP server (tools/internal/mcpserver), the editor or tool protocol, or the starter's MCP skill, to try the change end to end.
+description: Use to see an engine change working in a real game through the weakpixel MCP server (render, particles, animation, rooms, the level editor or the wpix-editor tools, with screenshots). Also use when changing the MCP server (tools/internal/mcpserver), the editor or tool protocol, or the starter's MCP skill, to try the change end to end.
 ---
 
 # Trying engine changes through the MCP server
