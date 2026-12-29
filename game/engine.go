@@ -58,7 +58,7 @@ type Engine struct {
 	// screenLayers are Config.ScreenLayers, installed for good.
 	screenLayers *worldmap.Installed
 	post         *render.PostChain
-	postEffects  postEffects // the effects of Config.Post in post
+	postEffects  postEffects // the effects of Config.Post, in post.Before
 	layout       render.Layout
 
 	audio *sound.AudioSystem
@@ -479,7 +479,10 @@ func (e *Engine) Groups() *render.GroupConfig { return e.groups }
 //	e.Post().Passes = append(e.Post().Passes, render.Pass{Shader: vignette, Params: [4]float32{0.6}})
 //	e.Post().Final = &render.Pass{Shader: crt}
 //
-// The effects of [Config.Post] are its first passes: add others behind them.
+// It holds what the game adds. The effects of [Config.Post] are a chain of
+// their own in its Before, which runs first; change them with [Engine.SetPost],
+// [Engine.UpdatePost] and [Engine.ReconfigurePost], never through Before, which
+// they replace.
 //
 // It is also a World resource (ecs.GetResource[render.PostChain]), so
 // systems can change a pass's Params or Off between frames.
@@ -679,6 +682,7 @@ func (e *Engine) Update() error {
 	}
 	tick := time.Second / time.Duration(e.tps())
 	e.applySceneOps(tick)
+	e.applyPost()
 	e.queue.SetMinLayer(e.minLayer)
 	e.starting = e.updateStartup(tick)
 	dt := e.clock.Advance(tick, e.effectiveScale())

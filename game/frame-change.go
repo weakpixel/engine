@@ -24,7 +24,8 @@ type drawnFrame struct {
 	bg     color.Color
 	fade   gfx.Color
 	outer  image.Point
-	// passes and final are copies of the post chain, compared while the
+	// passes and final are copies of the post chain, the passes of its
+	// Before first, compared while the
 	// clock stands still (see Engine.Time).
 	passes   []render.Pass
 	final    render.Pass
@@ -85,25 +86,35 @@ func (e *Engine) rememberFrame() {
 		// A copy, not the pointer: the queue reuses its items next tick.
 		d.items = append(d.items, *e.queue.At(i))
 	}
-	d.passes = append(d.passes[:0], e.post.Passes...)
-	d.hasFinal = e.post.Final != nil
+	d.passes = append(append(d.passes[:0], e.passesBefore()...), e.post.Passes...)
+	final := e.post.FinalPass()
+	d.hasFinal = final != nil
 	if d.hasFinal {
-		d.final = *e.post.Final
+		d.final = *final
 	}
 	d.camera, d.bg, d.fade, d.outer = *e.camera, e.cfg.Background, e.post.Fade, d.layout
 	d.valid, d.dirty = true, false
 }
 
-// postChanged reports whether the post chain makes the frame differ from
-// the last drawn one: any pass while the clock runs (its Time moves),
-// else a pass or the final pass that differs from the drawn frame's.
-func (e *Engine) postChanged() bool {
-	p, d := e.post, &e.drawn
-	if e.clock.Delta > 0 {
-		return len(p.Passes) > 0 || p.Final != nil
+// passesBefore returns the passes that run before those of the chain itself.
+func (e *Engine) passesBefore() []render.Pass {
+	if e.post.Before == nil {
+		return nil
 	}
-	if (p.Final != nil) != d.hasFinal || p.Final != nil && *p.Final != d.final {
+	return e.post.Before.Passes
+}
+
+// postChanged reports whether the post chain makes the frame differ from
+// the last drawn one: any pass, now or then, while the clock runs (its Time
+// moves), else a pass or the final pass that differs from the drawn frame's.
+func (e *Engine) postChanged() bool {
+	before, passes, final, d := e.passesBefore(), e.post.Passes, e.post.FinalPass(), &e.drawn
+	n := len(before) + len(passes)
+	if e.clock.Delta > 0 {
+		return n+len(d.passes) > 0 || final != nil || d.hasFinal
+	}
+	if (final != nil) != d.hasFinal || final != nil && *final != d.final {
 		return true
 	}
-	return !slices.Equal(p.Passes, d.passes)
+	return n != len(d.passes) || !slices.Equal(before, d.passes[:len(before)]) || !slices.Equal(passes, d.passes[len(before):])
 }

@@ -124,14 +124,16 @@ type Renderer struct {
 	// fsopts/fparams are the reused options of the copy, the passes and the
 	// final pass (each params slice backs its map's Params uniform).
 	post     *PostChain
+	before   *PostChain // PostChain.Before of the last Draw (see syncBefore)
 	postImgs [2]*ebiten.Image
 	// postAlt is the third chain image of chains that read TargetFrame
-	// after writing the chain, ptargets the images of PostChain.Targets,
+	// after writing the chain, ptargets the images of the Targets of both
+	// parts of the chain (Before and the chain itself),
 	// hist the history images behind TargetPrevious (histIdx is the one
 	// holding the previous frame, histOK that it does).
 	postAlt  *ebiten.Image
 	builtins [builtinCount]*ebiten.Shader // compiled on first use
-	ptargets []*ebiten.Image
+	ptargets [partCount][]*ebiten.Image
 	hist     [2]*ebiten.Image
 	histIdx  int
 	histOK   bool
@@ -225,6 +227,7 @@ func (r *Renderer) Draw(dst *ebiten.Image, q *Queue, cam *Camera, alpha float64)
 	r.next, r.active, r.queue = 0, -1, q
 	r.frame++
 	r.dropRemovedGroups()
+	r.syncBefore()
 	screen := dst
 	if r.postOn() {
 		dst = r.beginPost(screen)

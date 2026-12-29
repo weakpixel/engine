@@ -20,23 +20,26 @@ func newPostEngine(t *testing.T, post []PostEffect) *Engine {
 	return e
 }
 
-// TestPostEffects: the effects are the first passes of the chain, are
+// TestPostEffects: the effects are a chain before the game's own passes, are
 // switched and changed by name while the game adds passes behind them, and
 // go back to the config.
 func TestPostEffects(t *testing.T) {
 	e := newPostEngine(t, testPost)
-	chain := e.Post()
+	own, chain := e.Post(), e.Post().Before
 	const grade = 5 // behind the passes of the bloom
 	if len(chain.Passes) != grade+1 || chain.Final == nil {
 		t.Fatalf("%d passes, final %v", len(chain.Passes), chain.Final)
 	}
-	chain.Passes = append(chain.Passes, render.Pass{Params: [4]float32{9}})
+	if len(own.Passes) != 0 || len(own.Targets) != 0 || own.Final != nil {
+		t.Fatalf("the game's own chain starts with %+v", own)
+	}
+	own.Passes = append(own.Passes, render.Pass{Params: [4]float32{9}})
 	want := func(when string, bloom, gradeOn, crt bool) {
 		t.Helper()
 		if got := [3]bool{!chain.Passes[0].Off && !chain.Passes[4].Off, !chain.Passes[grade].Off, !chain.Final.Off}; got != [3]bool{bloom, gradeOn, crt} {
 			t.Errorf("%s: bloom, grade, crt are on: %v", when, got)
 		}
-		if p := chain.Passes[grade+1]; p.Off || p.Params[0] != 9 {
+		if p := own.Passes[0]; p.Off || p.Params[0] != 9 {
 			t.Errorf("%s: the game's own pass changed: %+v", when, p)
 		}
 	}
@@ -85,6 +88,9 @@ func TestCheckPostEffects(t *testing.T) {
 	}
 	bloom := &render.BloomOptions{}
 	for want, list := range map[string][]PostEffect{
+		`"a": "../a.kage" is not an asset key`:   {{Name: "a", Shader: "../a.kage"}},
+		`"a": "a\\b.kage" is not an asset key`:   {{Name: "a", Shader: `a\b.kage`}},
+		`"a": "a.kage#x" is not an asset key`:    {{Name: "a", Shader: "a.kage#x"}},
 		"effect 0 has no name":                   {{Shader: "a.kage"}},
 		`"a": listed twice`:                      {{Name: "a", Shader: "a.kage"}, {Name: "a", Bloom: bloom}},
 		`"a": neither a shader nor a bloom`:      {{Name: "a"}},

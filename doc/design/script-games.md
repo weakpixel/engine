@@ -92,7 +92,7 @@ A release also carries what a host needs to edit a script project without a Go t
 - **`game.gs` reaches the browser editor through the host page.**
   `hostlink.GameScript` reads the page field `gameScript`, and `host.Page.GameScript` carries it; `gameConfig` is the same for `game.json`, announced by the capability `game.config`.
   Like `assetList`, `god` and `initial` it is a page field and not a message, so `hostlink.Version` stays 1 and an engine that predates it opens no script game.
-  The host sends the current text and reloads the page when one of them changes; the editor build watches nothing.
+  The host sends the current text and reloads the page when one of them changes, except for [post effects](#live-post-effects); the editor build watches nothing.
 - **`wpix-runtime` has a js editor main** (`main_editor_js.go`, tags `editor` and js).
   It builds the same `host.Game` as the native editor main, through one `hostGame` over the script text, and takes the assets from the host page.
   A `game.gs` that fails to load shows no game: the page connects with an empty game and sends every error, with its position, as an `error` message right after `ready`.
@@ -109,6 +109,23 @@ A release also carries what a host needs to edit a script project without a Go t
   A host refuses a version it does not know and gates each feature on a capability.
   Releases before this protocol are not supported.
 - **`tools/release/editor-smoke.cjs` checks the files** in headless Chromium behind a fake host page (`make editor-smoke`): `ready` with `game.script`, the world opens, Play runs a script system, a broken `game.gs` or `game.json` reports its positions, and the tool editor's `ready` carries its capabilities.
+
+### Live post effects
+
+A host can change `post` of `game.json` without a new page, so the world, the camera, the selection and Play stay.
+
+- **The host sends `postEffects` with the list, written as in the file.**
+  The capability is `game.post-live`, and `effects` is `[]` when the file has no `post`.
+  The list goes through the parser of the file (`scriptgame.ParsePost`) and then to `Engine.ReconfigurePost` ([effects by name](post-processing.md#effects-by-name)).
+  A list with problems answers `error` and changes nothing.
+- **`gameconfig.Compare` decides between the message and a new page.**
+  It compares two parsed files, so formatting is no change, and it says whether only `post` differs.
+  A file that does not parse needs a new page, which reports the problems with their positions.
+- **It is a message about the state of the game, not an edit.**
+  The host has already changed the text of `game.json` and owns it.
+- **A page whose game failed to load does not have the capability.**
+  Only a new page can repair it, also when `post` was the problem.
+- **The capability comes with its handler** (`Bridge.OnPostEffects`), because only a build that reads `game.json` can take the list.
 
 ## Not built yet
 

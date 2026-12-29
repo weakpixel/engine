@@ -90,6 +90,10 @@ const (
 	// takes "post" to show the effects in edit mode. An older build refuses
 	// such a game.json.
 	CapPostEffects = "game.post"
+	// CapPostLive: the host may send "postEffects", so a change of "post" in
+	// game.json needs no new page. Not in [Capabilities]: only a build that
+	// reads game.json has it ([Bridge.OnPostEffects]).
+	CapPostLive = "game.post-live"
 	// CapWorldLayerGlow: the build reads "glow" of a layer's effect, in a
 	// world, in a room and in the screen layers of game.json. An older build
 	// ignores it.
@@ -154,6 +158,8 @@ func kindOf(p string) string { return fileformat.MainField(fileformat.KindOf(p))
 // inbound is any message from the host; Type selects which fields are set.
 type inbound struct {
 	Type string `json:"type"`
+	// postEffects: the list as "post" of game.json has it.
+	Effects json.RawMessage `json:"effects"`
 	// document, open
 	Text string `json:"text"`
 	// assetsChanged

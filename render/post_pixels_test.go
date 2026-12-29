@@ -295,10 +295,10 @@ func TestDrawPostTargetSizes(t *testing.T) {
 	for _, tt := range []struct{ screen, half, quarter int }{{16, 8, 4}, {10, 5, 3}, {16, 8, 4}} {
 		dst := newTarget(tt.screen, tt.screen)
 		r.Draw(dst, q, &Camera{}, 1)
-		if s := r.ptargets[0].Bounds().Size(); s.X != tt.half || s.Y != tt.half {
+		if s := r.ptargets[partMain][0].Bounds().Size(); s.X != tt.half || s.Y != tt.half {
 			t.Fatalf("screen %d: half target = %v, want %d", tt.screen, s, tt.half)
 		}
-		if s := r.ptargets[1].Bounds().Size(); s.X != tt.quarter || s.Y != tt.quarter {
+		if s := r.ptargets[partMain][1].Bounds().Size(); s.X != tt.quarter || s.Y != tt.quarter {
 			t.Fatalf("screen %d: quarter target = %v, want %d", tt.screen, s, tt.quarter)
 		}
 		// No pass writes the chain: the frame reaches the screen unchanged.
@@ -502,4 +502,46 @@ func TestDrawPostGroup(t *testing.T) {
 			t.Fatalf("sprite pixel = %v, want red", got)
 		}
 	})
+}
+
+// TestDrawPostBeforePixels: a chain split between Before and Passes draws what
+// the same passes in one list draw.
+func TestDrawPostBeforePixels(t *testing.T) {
+	r, q, swap, setRed, _ := postPixels(t)
+	still := TargetID(1)
+	for name, passes := range map[string][]Pass{
+		"order":    {{Shader: swap}, {Shader: setRed}, {Shader: swap}},
+		"frame":    {{Shader: setRed}, {Shader: swap}, {Shader: swap, Src: TargetFrame}},
+		"previous": {{Shader: swap}, {Shader: setRed, Params: [4]float32{0.5}}, {Shader: swap, Src: TargetPrevious}},
+		"copy":     {{Shader: swap}, CopyPass(TargetChain, still), {Shader: setRed, Src: still}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			targets := []Target{{}}
+			// Several frames each, for the previous frame.
+			frames := func(p *PostChain) (out [3]*ebiten.Image) {
+				r.dropHistory()
+				r.SetPost(p)
+				for i := range out {
+					out[i] = drawOnGreen(r, q)
+				}
+				return out
+			}
+			want := frames(&PostChain{Passes: passes, Targets: targets})
+			for at := 1; at <= len(passes); at++ {
+				if name == "copy" && at == 2 {
+					continue // the target would be on the other side
+				}
+				got := frames(&PostChain{Before: &PostChain{Passes: passes[:at], Targets: targets}, Passes: passes[at:], Targets: targets})
+				for i := range got {
+					for y := range 16 {
+						for x := range 16 {
+							if a, b := pixel(got[i], x, y), pixel(want[i], x, y); a != b {
+								t.Fatalf("split at %d, frame %d, pixel (%d,%d): %v, want %v", at, i, x, y, a, b)
+							}
+						}
+					}
+				}
+			}
+		})
+	}
 }

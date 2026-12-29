@@ -5,6 +5,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 )
@@ -155,6 +156,33 @@ func TestShaderTransition(t *testing.T) {
 		t.Fatalf("passes %+v, targets %d: want the still target again", post.Passes, len(post.Targets))
 	}
 	en.idle(t)
+}
+
+// TestShaderTransitionReconfigurePost: a new list of post effects that comes in
+// during a transition does not touch the passes of the transition.
+func TestShaderTransitionReconfigurePost(t *testing.T) {
+	en := newEnv(t, Config{})
+	tr := Shader(en.e, "global/fx/t.kage").(*shader)
+	en.rooms.Register("t", tr)
+	en.start(t)
+	en.tickUntil(t, "the shader", func() bool { return en.e.Stores().Shaders().Ready(tr.h) })
+	post := en.e.Post()
+	en.rooms.GoTo("b", "from-a", With("t"), Seconds(0.2, 0.2))
+	en.update(t, 1)
+	// The same shader as the transition's: it must not take the effect for its
+	// own pass.
+	err := en.e.ReconfigurePost([]game.PostEffect{{Name: "bloom", Bloom: &render.BloomOptions{}}, {Name: "t", Shader: "global/fx/t.kage", Params: [4]float32{9}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	en.tickUntil(t, "the new effects", func() bool { return !en.e.PostPending() })
+	if !en.rooms.Busy() || len(post.Passes) != 2 || post.Passes[1].Shader != tr.h || len(post.Before.Passes) != 6 {
+		t.Fatalf("busy %v, passes %+v, effects %+v", en.rooms.Busy(), post.Passes, post.Before.Passes)
+	}
+	en.idle(t)
+	if len(post.Passes) != 0 || en.e.PostParam("t", 0) != 9 || !en.e.HasPost("bloom") {
+		t.Errorf("after the transition: passes %+v, effects %+v", post.Passes, post.Before.Passes)
+	}
 }
 
 // TestShaderNotLoaded: a shader that is not ready fades instead.

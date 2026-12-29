@@ -17,7 +17,7 @@ func TestPostInEditMode(t *testing.T) {
 	t.Cleanup(e.Close)
 	want := func(when string, on bool) {
 		t.Helper()
-		if got := !e.Post().Passes[0].Off; got != on {
+		if got := !e.Post().Before.Passes[0].Off; got != on {
 			t.Errorf("%s: post effects on: %v", when, got)
 		}
 	}

@@ -2,7 +2,7 @@ package bridge
 
 import (
 	"encoding/json"
-
+	"errors"
 	"fmt"
 	"github.com/weakpixel/asset"
 	"image/color"
@@ -39,7 +39,10 @@ type Bridge struct {
 	// assetsChanged is called before the engine reloads the keys of an
 	// assetsChanged message (OnAssetsChanged).
 	assetsChanged func(keys []string)
-	ready         bool
+	// postEffects handles the list of a postEffects message
+	// (OnPostEffects).
+	postEffects func(list []byte) error
+	ready       bool
 	// transitions is the last "transitions" sent, nil before the first.
 	transitions *transitionsMsg
 	// collisionLayers is the last "collisionLayers" sent, nil before the first.
@@ -99,6 +102,25 @@ func New(cfg editor.Config, t Transport) *Bridge {
 // file system forgets its listings of those keys there, so files the host
 // created or deleted show up. Call it before the first tick.
 func (b *Bridge) OnAssetsChanged(fn func(keys []string)) { b.assetsChanged = fn }
+
+// OnPostEffects sets fn, which runs on the game goroutine with the list of each
+// postEffects message, written like "post" of game.json, and makes "ready" list
+// [CapPostLive]. The host gets the error of fn. Call it before the first tick.
+func (b *Bridge) OnPostEffects(fn func(list []byte) error) {
+	b.postEffects = fn
+	b.AddCapability(CapPostLive)
+}
+
+// setPostEffects handles a postEffects message.
+func (b *Bridge) setPostEffects(list []byte) {
+	err := errors.New("this build does not read game.json")
+	if b.postEffects != nil {
+		err = b.postEffects(list)
+	}
+	if err != nil {
+		b.sendError(fmt.Errorf("bridge: postEffects: %w", err))
+	}
+}
 
 // Receive queues one message from the host. It is safe to call from any
 // goroutine (a JavaScript callback, a reader of stdin); the message is
@@ -214,6 +236,8 @@ func (b *Bridge) handle(raw []byte) {
 		b.Frame()
 	case "settings":
 		b.settings(m)
+	case "postEffects":
+		b.setPostEffects(m.Effects)
 	case "tileSelection":
 		b.tileSelection(m.Command)
 	case "previewTransition":

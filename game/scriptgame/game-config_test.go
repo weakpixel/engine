@@ -205,13 +205,13 @@ func TestConfigPost(t *testing.T) {
 		step(e)
 	}
 	passes := e.Post().Passes
-	if len(passes) != 7 || e.PostOn("grade") || !e.PostOn("glow") || e.PostParam("grade", 0) != 1 || e.PostParam("glow", 1) != 2 {
+	if effects := e.Post().Before.Passes; len(effects) != 6 || len(passes) != 1 || e.PostOn("grade") || !e.PostOn("glow") || e.PostParam("grade", 0) != 1 || e.PostParam("glow", 1) != 2 {
 		t.Fatalf("%d passes: %+v", len(passes), passes)
 	}
 	if v := e.PostParam("glow", 0); v <= 0 || v > 0.001 {
 		t.Errorf("a threshold of 0 is %v", v)
 	}
-	if own := passes[6]; int(own.Out) != len(e.Post().Targets) || own.Out != 4 {
+	if own := passes[0]; int(own.Out) != len(e.Post().Targets) || own.Out != 1 {
 		t.Errorf("the pass of game.gs writes target %d of %d", own.Out, len(e.Post().Targets))
 	}
 }

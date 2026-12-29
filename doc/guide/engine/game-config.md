@@ -142,6 +142,7 @@ Asset keys are checked when the engine loads them; [`wpix assets check`](../tool
 A saved `game.json` restarts the game in the same window, as a saved `game.gs` does ([script games](script-games.md#make-run-and-ship-a-game)).
 A version with errors prints them, and the old game keeps running.
 A changed title or window size applies at the restart; an unchanged one leaves a window the player resized alone.
+The level editor in Weakpixel Studio does not restart for a change of `post` alone: the open room shows the new effects at once.
 
 `wpix schema` writes `game.schema.json`, which lets an editor complete and check the file ([tools](../tools.md#schema)).
 
