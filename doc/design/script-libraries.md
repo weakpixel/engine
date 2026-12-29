@@ -66,7 +66,7 @@ The runtime records importers when they compile, scripts on asset workers, so th
 
 ## Measured costs
 
-Linux amd64, Go 1.27, `go test ./script/ -bench`:
+Linux amd64, Go 1.27, `go test ./runtime/script/ -bench`:
 
 | Benchmark | Result |
 | --- | --- |

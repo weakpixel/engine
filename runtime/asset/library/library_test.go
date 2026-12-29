@@ -245,7 +245,7 @@ func TestMountOverlay(t *testing.T) {
 }
 
 // TestMountConcurrentReads runs under -race (make all does not, run
-// `go test -race ./asset/library`): workers read while the game goroutine
+// `go test -race ./runtime/asset/library`): workers read while the game goroutine
 // mounts and unmounts.
 func TestMountConcurrentReads(t *testing.T) {
 	lib, err := Open(fixture())

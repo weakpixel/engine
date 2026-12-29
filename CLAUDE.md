@@ -41,7 +41,7 @@ PR titles are Conventional Commits (`feat(editor): ...`, `fix: ...`), because th
 make all                 # generate, fmt, build, test, vet, then the display tests (test-ebiten); headless: xvfb-run -a make all
 make wasm-build          # js/wasm cross-build, plus the editor test game with -tags editor
 make wasm-test           # non-Ebiten js/wasm tests under Node
-go test ./god/... ./tools/internal/gen/... ./internal/deps/
+go test ./runtime/god/... ./tools/internal/gen/... ./internal/deps/
 go run ./tools/wpix script fmt path/to/script.gs
 make bench name=<label>  # god benchmarks -> bench/<label>.txt; make benchcmp new=<label>
 ```
@@ -72,8 +72,8 @@ While iterating, run only the tests of the packages you changed, with long outpu
 - Model the domain: each concept gets its own type, and its own file or package where it fits; no god object. New unexported packages go under the area's `internal/`.
 - Every exported identifier has a doc comment with its contract (preconditions, ownership, pointer validity, cost) and its panics. Comments explain why. Explain performance tricks inline so nobody "simplifies" them away.
 - Collect all validation errors (`errors.Join`, generator diags with `file:line:col`).
-- File names are kebab-case (`component-registry_test.go`). Tests use the standard `testing` package, table-driven with `t.Run`, and `mustPanic(t, want, f)` (see [god/component-registry_test.go](god/component-registry_test.go)).
-- **Editor edits:** an edit that starts in the viewport is a protocol message from the game, and one that starts in a panel, menu or tool is a direct text edit by the host. Either way, the text change is a standard-library-only engine function that hosts call (`worldmap/worldedit`, `editor/bridge/hostedit`). Use skill `editor-edits` before adding an edit or a protocol message.
+- File names are kebab-case (`component-registry_test.go`). Tests use the standard `testing` package, table-driven with `t.Run`, and `mustPanic(t, want, f)` (see [runtime/god/component-registry_test.go](runtime/god/component-registry_test.go)).
+- **Editor edits:** an edit that starts in the viewport is a protocol message from the game, and one that starts in a panel, menu or tool is a direct text edit by the host. Either way, the text change is a standard-library-only engine function that hosts call (`support/worldedit`, `editor/bridge/hostedit`). Use skill `editor-edits` before adding an edit or a protocol message.
 - Modern Go: `iter.Seq2`, range-over-func, `for i := range n`, `reflect.TypeFor[T]()`, `slices`, `maps`. Generated code stays thin and calls tested hand-written helpers.
 
 ## Skills

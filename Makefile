@@ -42,7 +42,7 @@ mcp-sandbox:
 .PHONY: bench
 bench:
 	mkdir -p bench
-	go test ./god/... -run '^$$' -bench . -benchmem -count $(count) | tee bench/$(name).txt
+	go test ./runtime/god/... -run '^$$' -bench . -benchmem -count $(count) | tee bench/$(name).txt
 
 .PHONY: benchcmp
 benchcmp:
@@ -93,8 +93,8 @@ wasm-build:
 .PHONY: wasm-test
 wasm-test:
 	@command -v node >/dev/null || { echo "wasm-test: node not found, skipped"; exit 0; }
-	$(WASM_ENV) go test ./god/...
-	$(WASM_ENV) go test ./asset/library/... ./anim/animfile ./tiled ./input ./gfx ./sound ./tween ./editor/hostlink
+	$(WASM_ENV) go test ./runtime/god/...
+	$(WASM_ENV) go test ./runtime/asset/library/... ./formats/animfile ./formats/tiled ./input ./gfx ./runtime/sound ./runtime/tween ./editor/hostlink
 
 # Builds the editor files from this checkout (release.EditorFromSource, the
 # files of a release) and loads them in headless Chromium behind a fake host
@@ -103,4 +103,4 @@ wasm-test:
 editor-smoke:
 	@command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null || { echo "editor-smoke: node or playwright not found, skipped"; exit 0; }
 	go run ./tools/release/editor-files build/editor-smoke/level build/editor-smoke/tools
-	node tools/release/editor-smoke.cjs build/editor-smoke/level build/editor-smoke/tools scriptgame/testdata/game
+	node tools/release/editor-smoke.cjs build/editor-smoke/level build/editor-smoke/tools game/scriptgame/testdata/game
