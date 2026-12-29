@@ -459,7 +459,7 @@ Run from the repository root.
 | `make wasm-test` | Runs the tests that need no browser under js/wasm (`go_js_wasm_exec`, needs Node; skipped without it). Not part of `all` |
 | `make engine-bench name=<label>` | Engine package benchmarks into `bench/engine-<label>.txt` |
 | `make god-doc` | The merged GOD `build/god/project.god.json` and `build/god-doc/index.html` and `god.md` for the engine's GOD files in the `godspecs/` folder |
-| `make bench name=<label>` | Benchmarks of `god` and its subpackages (`./god/...`) into `bench/<label>.txt` |
+| `make bench name=<label>` | Benchmarks of `god` and its subpackages (`./runtime/god/...`) into `bench/<label>.txt` |
 | `make benchcmp new=<label>` | `benchstat bench/baseline.txt bench/<label>.txt`; fails with a hint while there is no baseline |
 | `make race`, `make vet` | Race tests and vet |
 | `make modtidy` | `go mod tidy` |

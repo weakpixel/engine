@@ -6,7 +6,7 @@
 //
 // game-build-dir and tools-dir hold game.wasm and wasm_exec.js (release.EditorFiles).
 // game-dir is a script game (a game.gs and an assets folder, such as
-// scriptgame/testdata/game) the level editor opens. The checks:
+// game/scriptgame/testdata/game) the level editor opens. The checks:
 //
 //   world:   "ready" carries the protocol version and the game.script and game.config capabilities; the world opens ("applied"
 //            without an error); Play runs a script system (the game's pause

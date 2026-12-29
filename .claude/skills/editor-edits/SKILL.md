@@ -45,7 +45,7 @@ For a **new text edit**:
 | What | Where |
 | --- | --- |
 | JSON splices | `support/jsonedit` |
-| World text edits | `worldmap/worldedit` |
+| World text edits | `support/worldedit` |
 | Applying world messages in a host | `editor/bridge/hostedit` (`Apply`; `TestWorldRoundTrip` is its test) |
 | Protocol messages | `editor/bridge/protocol.go`, `doc/design/editor-protocol.md`, `doc/design/editor-world-protocol.md` |
 | MCP edit tools | `tools/internal/mcpserver` |
