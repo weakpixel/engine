@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/weakpixel/engine/compare/v0.4.1...v0.4.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **editor:** repair the regressions of the world change classification ([#172](https://github.com/weakpixel/engine/issues/172)) ([0c31471](https://github.com/weakpixel/engine/commit/0c314710fef05b83c61ba928a942864bd4b4c915))
+
 ## [0.4.1](https://github.com/weakpixel/engine/compare/v0.4.0...v0.4.1) (2026-12-29)
 
 
