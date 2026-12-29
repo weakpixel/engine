@@ -9,7 +9,7 @@
 // game/scriptgame/testdata/game) the level editor opens. The checks:
 //
 //   world:   "ready" carries the protocol version and the game.script and game.config capabilities; the world opens ("applied"
-//            without an error); Play runs a script system (the game's pause
+//            without an error); new post effects are taken and a bad list is an error; Play runs a script system (the game's pause
 //            scene appears in "status"); a game.gs that does not compile, and
 //            a game.json with a bad key, show no game and send their errors
 //            with positions.
@@ -137,12 +137,16 @@ async function checkWorld(browser, gameBuildDir, gameDir, problems) {
   let s = await session(browser, gameBuildDir, assets, host, problems);
   const ready = await s.wait("ready", (m) => m.type === "ready");
   if (ready && ready.version !== protocolVersion) problems.push(`world ready: version ${ready.version}, want ${protocolVersion}`);
-  for (const name of ["game.script", "game.config", "game.run-world"]) {
+  for (const name of ["game.script", "game.config", "game.post-live", "game.run-world"]) {
     if (ready && !(ready.capabilities || []).includes(name)) problems.push(`world ready lacks the ${name} capability`);
   }
   await s.send({ type: "open", path: worldKey, text: fs.readFileSync(path.join(assets, worldKey), "utf8") });
   const applied = await s.wait("applied", (m) => m.type === "applied");
   if (applied && applied.error) problems.push(`world did not open: ${applied.error}`);
+  // New post effects without a new page. A bad list is an error of its own.
+  await s.send({ type: "postEffects", effects: [{ name: "tint", shader: "global/shaders/tint.kage" }, { name: "glow", bloom: {} }] });
+  await s.send({ type: "postEffects", effects: [{ name: "none" }] });
+  await s.wait("error of a bad post effect", (m) => m.type === "error" && m.message.startsWith("bridge: postEffects: "));
   await s.send({ type: "play" });
   await s.wait("mode with play", (m) => m.type === "mode" && m.play);
   // The mover system pushes the pause scene on its third tick.
@@ -153,7 +157,7 @@ async function checkWorld(browser, gameBuildDir, gameDir, problems) {
     paused = (await s.all()).find((m) => m.type === "status" && m.play && (m.scenes || []).includes("pause"));
   }
   if (!paused) problems.push("Play did not run the script system: the pause scene never appeared in status");
-  const errors = (await s.all()).filter((m) => m.type === "error");
+  const errors = (await s.all()).filter((m) => m.type === "error" && !m.message.startsWith("bridge: postEffects: "));
   if (errors.length) problems.push(`world errors: ${errors.map((e) => e.message).join("; ")}`);
   await s.close();
 

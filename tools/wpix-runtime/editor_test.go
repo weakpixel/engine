@@ -101,6 +101,86 @@ func TestLoadHostGame(t *testing.T) {
 	}
 }
 
+// TestLivePagePostEffects changes the post effects of a page that runs: the
+// game takes the new list, a bad one is an error that changes nothing, and the
+// world stays open.
+func TestLivePagePostEffects(t *testing.T) {
+	l, err := findLayout(copyGame(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, _, err := l.readGame()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := hostGame(src, func() (fs.FS, error) { return os.DirFS(l.Assets), nil }, headless)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorder{}
+	var b *bridge.Bridge
+	e, s, err := host.Build(g, livePage(scriptPage(host.Page{Connect: func(cfg editor.Config) (*bridge.Bridge, bool) {
+		b = bridge.New(cfg, rec)
+		return b, true
+	}})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	gametest.Step(t, e, 5)
+	if !strings.Contains(strings.Join(rec.msgs, "\n"), `"`+bridge.CapPostLive+`"`) {
+		t.Fatalf("ready lacks %s", bridge.CapPostLive)
+	}
+	world, err := os.ReadFile(filepath.Join(l.Assets, "start", "start.world.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, _ := json.Marshal(map[string]string{"type": "open", "path": "start/start.world.json#start", "text": string(world)})
+	b.Receive(open)
+	gametest.Step(t, e, 2)
+	s.Play()
+	gametest.Step(t, e, 5) // Play spawns the room again
+	hero, ok := s.Entity("hero")
+	if !ok {
+		t.Fatalf("the world did not open: %q", rec.msgs)
+	}
+
+	send := func(list string) {
+		t.Helper()
+		rec.msgs = nil
+		b.Receive([]byte(`{"type":"postEffects","effects":` + list + `}`))
+		for i := 0; i < 200 && (i < 2 || e.PostPending()); i++ {
+			gametest.Step(t, e, 1)
+		}
+	}
+	errorsSent := func() (out []string) {
+		for _, m := range rec.msgs {
+			if strings.Contains(m, `"type":"error"`) {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
+	send(`[{"name": "tint", "shader": "global/shaders/tint.kage"}, {"name": "glow", "bloom": {"strength": 2}}]`)
+	if got := e.PostEffects(); len(got) != 2 || got[0].Name != "tint" || got[1].Bloom.Strength != 2 || !e.HasPost("glow") || e.PostPending() {
+		t.Fatalf("effects %+v, pending %v; errors %v", got, e.PostPending(), errorsSent())
+	}
+	send(`[{"name": "tint", "shader": "tint.png"}, {"name": "tint", "bloom": {}}]`)
+	if got := errorsSent(); len(got) != 1 || !strings.Contains(got[0], "bridge: postEffects: ") || !strings.Contains(got[0], "tint.png") || !strings.Contains(got[0], "listed twice") {
+		t.Errorf("a bad list answered %v", got)
+	}
+	if got := e.PostEffects(); len(got) != 2 || got[1].Name != "glow" {
+		t.Errorf("a bad list changed the effects: %+v", got)
+	}
+	send(`[]`)
+	if got := e.PostEffects(); len(got) != 0 || len(errorsSent()) != 0 {
+		t.Errorf("after [] %+v, errors %v", got, errorsSent())
+	}
+	if now, ok := s.Entity("hero"); !ok || now != hero || !e.World().IsAlive(hero) || !s.Playing() {
+		t.Errorf("the world was spawned again: hero %v, was %v, found %v", now, hero, ok)
+	}
+}
+
 // TestFailedPageReportsErrors checks that a game.gs that fails to load shows
 // no game and sends each of its errors to the host after "ready".
 func TestFailedPageReportsErrors(t *testing.T) {
@@ -139,6 +219,9 @@ func TestFailedPageReportsErrors(t *testing.T) {
 		if !strings.Contains(strings.Join(rec.msgs, "\n"), `"`+name+`"`) {
 			t.Errorf("ready lacks the %s capability", name)
 		}
+	}
+	if strings.Contains(strings.Join(rec.msgs, "\n"), bridge.CapPostLive) {
+		t.Errorf("a failed page has %s, but only a new page can repair it", bridge.CapPostLive)
 	}
 	// The host opens the user's world on every page: that must fail with a
 	// message, not end the program.

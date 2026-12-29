@@ -79,6 +79,30 @@ func scriptPage(p host.Page) host.Page {
 	return p
 }
 
+// livePage returns p with a Connect that lets the host change the post effects
+// of game.json while the page runs. It is only for a game that loaded: a host
+// loads a failed page again on every change, which may repair it.
+func livePage(p host.Page) host.Page {
+	connect := p.Connect
+	p.Connect = func(cfg editor.Config) (*bridge.Bridge, bool) {
+		if connect == nil {
+			return nil, false
+		}
+		b, ok := connect(cfg)
+		if ok {
+			b.OnPostEffects(func(list []byte) error {
+				effects, err := scriptgame.ParsePost(list)
+				if err != nil {
+					return err
+				}
+				return b.Engine().ReconfigurePost(effects)
+			})
+		}
+		return b, ok
+	}
+	return p
+}
+
 // failedPage returns the page that shows no game for game files whose load
 // failed with err: p connects to the host as usual and reports every error
 // of err (one message each, with its position) right after "ready". The game
