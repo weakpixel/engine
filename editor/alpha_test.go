@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/weakpixel/ecs"
 
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/render"
 )
 
 // TestPickUsesVisibleArt: a sprite with transparent margins is picked, and
@@ -34,6 +36,55 @@ func TestPickUsesVisibleArt(t *testing.T) {
 	if reads != 1 {
 		t.Errorf("pixels read %d times, want once (cached per sprite)", reads)
 	}
+}
+
+// TestScreenSpaceBoundsUseRenderCoordinates keeps a default-position HUD
+// object visible in the prefab stage without changing its authored position.
+func TestScreenSpaceBoundsUseRenderCoordinates(t *testing.T) {
+	f := newFixture(t, Config{Stage: &Stage{}})
+	text := `{"objects":[{"id":"hud","components":{"Transform":{},"Sprite":{"ID":"box.png"},"ScreenSpace":{}}}]}`
+	f.open(text)
+	f.settle()
+	f.s.Frame()
+
+	if got := f.pos("hud"); got != (gfx.Vec2{}) {
+		t.Fatalf("framing changed the saved Transform.Pos: %v", got)
+	}
+	r, ok := f.s.Bounds("hud")
+	if !ok || r.Max.X <= r.Min.X || r.Max.Y <= r.Min.Y {
+		t.Fatalf("ScreenSpace bounds = %v, %v", r, ok)
+	}
+	center := r.Min.Add(r.Max).Mul(0.5)
+	if id, ok := f.s.Pick(center); !ok || id != "hud" {
+		t.Fatalf("picking ScreenSpace art returned %q, %v", id, ok)
+	}
+}
+
+// TestScreenSpacePreviewQueuesCenteredWorldItems makes the renderer use the
+// same centered preview mapping as the editor tools, while keeping the
+// document Transform at its authored value.
+func TestScreenSpacePreviewQueuesCenteredWorldItems(t *testing.T) {
+	f := newFixture(t, Config{Stage: &Stage{}})
+	f.open(`{"objects":[{"id":"hud","components":{"Transform":{},"Sprite":{"ID":"box.png"},"ScreenSpace":{}}}]}`)
+	f.settle()
+	q := ecs.GetResource[render.Queue](f.e.World())
+	for i := range q.Len() {
+		item := q.At(i)
+		if item.Kind != render.KindSprite {
+			continue
+		}
+		if item.Space != render.WorldSpace {
+			t.Fatalf("preview sprite stayed in %v", item.Space)
+		}
+		if item.Pos != (gfx.Vec2{X: -screenW / 2, Y: -screenH / 2}) {
+			t.Fatalf("preview sprite position = %v, want centered mapping", item.Pos)
+		}
+		if got := f.pos("hud"); got != (gfx.Vec2{}) {
+			t.Fatalf("preview changed authored Transform.Pos: %v", got)
+		}
+		return
+	}
+	t.Fatal("preview queued no sprite")
 }
 
 // TestPickFallsBackToFrame: when the pixels cannot be read, the frame rect

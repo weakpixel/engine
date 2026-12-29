@@ -273,9 +273,6 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 			g.Prefab(e)
 		}
 		installStageScripts(e)
-		if br != nil {
-			br.SetStageLayer(editor.NewStageLayer(e))
-		}
 	} else if g.Setup != nil {
 		g.Setup(e)
 	}

@@ -79,7 +79,7 @@ sp.Tint = gfx.RGBA(255, 120, 120, 255)
 
 ## ScreenSpace
 
-A field-less tag that fixes an object to the screen (HUD, UI): its `Sprite`, `NineSlice`, `ParallaxPanel` and `Label` are drawn in screen space, `Transform.Pos` is in logical screen pixels, the camera is ignored and nothing is culled. Worlds and prefabs write it as `"ScreenSpace": {}`; editors show it as the feature "Fixed to screen".
+A field-less tag that fixes an object to the screen (HUD, UI): its `Sprite`, `NineSlice`, `ParallaxPanel` and `Label` are drawn in screen space, `Transform.Pos` is in logical screen pixels, the camera is ignored and nothing is culled. Worlds and prefabs write it as `"ScreenSpace": {}`; editors show it as the feature "Fixed to screen" and explain that position is in logical screen pixels.
 
 ```go
 hud := ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 4, Y: 4}}, gfx.Sprite{ID: heart}, gfx.ScreenSpace{})

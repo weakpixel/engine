@@ -81,6 +81,7 @@ func init() {
 		bind.Func{Name: "prefab.Load", Fn: script_prefab_Load, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any}, Results: []bind.Type{bind.Any}, Doc: "prefab.Load returns the prefab p, which a key loads: prefab.Load(key) starts loading a prefab whose key is built at run time."},
 		bind.Func{Name: "prefab.Ready", Fn: script_prefab_Ready, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any}, Results: []bind.Type{bind.Bool}, Doc: "prefab.Ready reports whether the prefab p is loaded and can spawn."},
 		bind.Func{Name: "prefab.Spawn", Fn: script_prefab_Spawn, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any, bind.Any}, Results: []bind.Type{bind.Entity}, Variadic: true, Doc: "prefab.Spawn queues spawning the prefab p with overrides (component values that replace or add the root's) and returns the root entity, which exists at the end of the stage and belongs to the calling system's scene, like world.Spawn. It fails for a prefab that is not ready: a constant key is loaded before the script starts, a key built at run time loads on first use (check prefab.Ready)."},
+		bind.Func{Name: "prefab.SpawnOnLayer", Fn: script_prefab_SpawnOnLayer, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any, bind.Int, bind.Any}, Results: []bind.Type{bind.Entity}, Variadic: true, Doc: "prefab.SpawnOnLayer queues spawning p with its drawn components in the screen-layer band beginning at base. The remaining arguments are ordinary prefab overrides. The prefab's serialized component values are preserved."},
 		bind.Func{Name: "rect.Center", Fn: script_rect_Center, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.StructOf[xmath.Rect]()}, Results: []bind.Type{bind.Vec2}, Doc: "rect.Center returns the middle point of r."},
 		bind.Func{Name: "rect.Centered", Fn: script_rect_Centered, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.Vec2, bind.Vec2}, Results: []bind.Type{bind.StructOf[xmath.Rect]()}, Doc: "rect.Centered returns the rectangle of size around c."},
 		bind.Func{Name: "rect.Contains", Fn: script_rect_Contains, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.StructOf[xmath.Rect](), bind.Vec2}, Results: []bind.Type{bind.Bool}, Doc: "rect.Contains reports whether p lies inside r (Min in, Max out)."},
@@ -1346,6 +1347,36 @@ func script_prefab_Spawn(c *goscript.Call) error {
 		return err
 	}
 	r0, err := prefabSpawn(p0, p1, p2...)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(a.EntityValue(r0))
+	return nil
+}
+
+// script_prefab_SpawnOnLayer is the script glue of prefabSpawnOnLayer, prefab.SpawnOnLayer in scripts.
+func script_prefab_SpawnOnLayer(c *goscript.Call) error {
+	a, err := bind.Begin(c, "prefab.SpawnOnLayer", 2, true)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := bind.Handle[gfx.PrefabHandle](&a, 0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Int(1)
+	if err != nil {
+		return err
+	}
+	p3, err := a.Components(2)
+	if err != nil {
+		return err
+	}
+	r0, err := prefabSpawnOnLayer(p0, p1, int(p2), p3...)
 	if err != nil {
 		return a.Err(err)
 	}

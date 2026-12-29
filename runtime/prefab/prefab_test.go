@@ -88,6 +88,11 @@ func newFixtureWatch(t *testing.T, watch time.Duration) *fixture {
 	prefab.RegisterLoader(f.srv, prefab.Options{
 		World:  f.world,
 		Assets: func(sc *asset.Scope) god.AssetResolver { return blobResolver{f.srv, sc} },
+		Place: func(w *ecs.World, en ecs.Entity, base int16) {
+			if s := ecs.GetCompOrNil[gfx.Sprite](w, en); s != nil {
+				s.Layer += base
+			}
+		},
 	})
 	f.store = prefab.StoreOf(f.srv)
 	return f
@@ -138,6 +143,17 @@ func TestSpawn(t *testing.T) {
 	f.store.SpawnReserved(h, root, gfx.Transform{Pos: at, Scale: gfx.Vec2{X: 1, Y: 1}})
 	if tr := ecs.GetComp[gfx.Transform](f.world, root); tr.Pos != at || f.spriteText(root) != "goblin" {
 		t.Errorf("SpawnReserved: Pos = %v, sprite %q", tr.Pos, f.spriteText(root))
+	}
+}
+
+func TestSpawnReservedOnLayerWithoutSerializedLayer(t *testing.T) {
+	f := newFixture(t)
+	h := f.load(t, f.srv.Global(), "prefabs/goblin.prefab.json")
+	f.settle()
+	root := f.world.ReserveEntity()
+	f.store.Get(h).SpawnReservedOnLayer(root, 100)
+	if got := ecs.GetComp[gfx.Sprite](f.world, root).Layer; got != 103 {
+		t.Fatalf("SpawnReservedOnLayer layer = %d, want 103", got)
 	}
 }
 

@@ -37,10 +37,6 @@ const (
 	// CapScreenshot: the host may send "screenshot". The name and meaning
 	// are the tool protocol's.
 	CapScreenshot = "screenshot.capture"
-	// CapStageLayer: "settings.stage" takes "layer", the effect and the
-	// picture below of the screen layer a prefab is on, and a prefab file
-	// may have a "layer".
-	CapStageLayer = "stage.layer"
 	// CapLayerEffectsToggle: "settings" takes "layerEffects" to turn the
 	// effects of all layers off and on in edit mode.
 	CapLayerEffectsToggle = "layer-effects.toggle"
@@ -115,7 +111,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStageLayer, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
+var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -280,20 +276,6 @@ type brushSetting struct {
 // stage's background ("#rrggbb", "" keeps it).
 type stageSetting struct {
 	Background string `json:"background"`
-	// Layer draws the document as the screen layer it is on; absent leaves
-	// what is set.
-	Layer *stageLayerSetting `json:"layer"`
-}
-
-// stageLayerSetting is "settings.stage.layer". It replaces both parts: an
-// empty one turns them off.
-type stageLayerSetting struct {
-	// Effect is the layer's effect, as in game.json and world files.
-	Effect *worldfile.Effect `json:"effect"`
-	// Backdrop is a PNG or JPEG, base64, shown behind the document. It is
-	// for effects that sample what is below. "same" keeps the one shown,
-	// so a host does not send the picture with every change of a slider.
-	Backdrop string `json:"backdrop"`
 }
 
 // Outbound messages. Each has its own type so empty lists are sent as [].

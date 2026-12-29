@@ -96,6 +96,24 @@ func (p *Prefab) SpawnReserved(root ecs.Entity, overrides ...any) {
 	p.place()
 }
 
+// SpawnReservedOnLayer is [Prefab.SpawnReserved] with the prefab's drawn
+// components placed in the render band beginning at base. A LayerRelative
+// child keeps the hierarchy's relative placement. This is the spawn-time
+// form used for screen layers; it leaves the prefab asset and all component
+// values unchanged.
+func (p *Prefab) SpawnReservedOnLayer(root ecs.Entity, base int16, overrides ...any) {
+	if p.bound == nil {
+		panic("prefab: Spawn: not ready")
+	}
+	p.bound.SpawnReserved(root, overrides...)
+	if p.move == nil {
+		panic("prefab: Spawn: layer placement is unavailable")
+	}
+	for _, en := range p.bound.Spawned() {
+		p.move(p.bound.World(), en, base)
+	}
+}
+
 // SpawnAll is [Prefab.Spawn] that appends every spawned entity to dst in
 // [god.Prefab.Parts] order, root first, and returns it; see
 // god.BoundPrefab.SpawnAll. It panics like Spawn.
@@ -194,11 +212,13 @@ func (l *loader) Finish(ctx *asset.FinishContext, s *spec) (Prefab, error) {
 		}
 	}
 	var out Prefab
+	// SpawnOnLayer uses the placement operation even when the prefab itself
+	// does not serialize a legacy layer. A game supplies Place for both forms.
+	out.move = l.opts.Place
 	if name := p.Layer(); name != "" && l.opts.Layer != nil {
 		if out.band, out.placed = l.opts.Layer(name); !out.placed {
 			return Prefab{}, fmt.Errorf("prefab %q: layer: the game has no screen layer %q", p.Key(), name)
 		}
-		out.move = l.opts.Place
 		if err := checkSublayers(p); err != nil {
 			return Prefab{}, err
 		}

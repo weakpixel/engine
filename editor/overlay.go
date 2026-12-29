@@ -79,7 +79,7 @@ func (s *Session) drawMarkers(screen ebiten.FinalScreen) {
 			}
 			continue
 		}
-		p := s.e.LogicalToWindow(cam.WorldToScreen(t.Pos, size))
+		p := s.e.LogicalToWindow(cam.WorldToScreen(s.objectWorldPoint(en, t.Pos), size))
 		s.drawMarkerIcon(screen, markerIconFor(w, en), float32(math.Round(float64(p.X))), float32(math.Round(float64(p.Y))), scale)
 	}
 }

@@ -119,7 +119,6 @@ func (s *Session) shown(o *object) bool {
 // Y-sorted layers draw it), then later in the document.
 func (s *Session) hits() []hit {
 	w := s.e.World()
-	sprites := s.e.Stores().Sprites()
 	band := s.Band()
 	hs := make([]hit, 0, len(s.order))
 	for i, id := range s.order {
@@ -127,7 +126,7 @@ func (s *Session) hits() []hit {
 		if !w.IsAlive(o.entity) || !s.shown(o) {
 			continue
 		}
-		r, layer, ok := bounds(w, sprites, s.alpha, o.entity)
+		r, layer, ok := s.objectBounds(o.entity)
 		if !ok {
 			continue
 		}
@@ -247,6 +246,43 @@ func (s *Session) Bounds(id string) (gfx.Rect, bool) {
 	if !ok || !s.e.World().IsAlive(o.entity) {
 		return gfx.Rect{}, false
 	}
-	r, _, ok := bounds(s.e.World(), s.e.Stores().Sprites(), s.alpha, o.entity)
+	r, _, ok := s.objectBounds(o.entity)
 	return r, ok
+}
+
+// objectBounds returns bounds in the editor's world coordinate system. The
+// renderer keeps ScreenSpace positions in logical screen pixels; prefab stages
+// center those pixels for preview, while the world editor maps them through
+// its camera before tools frame, pick or outline them.
+func (s *Session) objectBounds(e ecs.Entity) (gfx.Rect, int16, bool) {
+	r, layer, ok := bounds(s.e.World(), s.e.Stores().Sprites(), s.alpha, e)
+	if !ok || ecs.GetCompOrNil[gfx.ScreenSpace](s.e.World(), e) == nil {
+		return r, layer, ok
+	}
+	return s.screenRectToWorld(r), layer, true
+}
+
+func (s *Session) screenRectToWorld(r gfx.Rect) gfx.Rect {
+	if !s.InStage() {
+		cam, size := s.e.Camera(), s.screenSize()
+		return normRect(cam.ScreenToWorld(r.Min, size), cam.ScreenToWorld(r.Max, size))
+	}
+	center := s.screenPreviewCenter()
+	offset := gfx.Vec2{X: -center.X, Y: -center.Y}
+	return gfx.Rect{Min: r.Min.Add(offset), Max: r.Max.Add(offset)}
+}
+
+func (s *Session) objectWorldPoint(e ecs.Entity, p gfx.Vec2) gfx.Vec2 {
+	if ecs.GetCompOrNil[gfx.ScreenSpace](s.e.World(), e) == nil {
+		return p
+	}
+	if !s.InStage() {
+		return s.e.Camera().ScreenToWorld(p, s.screenSize())
+	}
+	return p.Sub(s.screenPreviewCenter())
+}
+
+func (s *Session) screenPreviewCenter() gfx.Vec2 {
+	size := s.screenSize()
+	return gfx.Vec2{X: float32(size.X) / 2, Y: float32(size.Y) / 2}
 }

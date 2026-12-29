@@ -18,6 +18,9 @@ import (
 // Init implements [game.Tool]: it attaches the session to e.
 func (s *Session) Init(e *game.Engine) {
 	s.e = e
+	if s.cfg.Stage != nil {
+		e.AddExtract(stagePreviewExtract{})
+	}
 	s.showPost()
 	s.showLayerEffects()
 }
