@@ -20,7 +20,7 @@ Write the plan **directly** to `<project>/plan/<plan-slug>.plan.md` with the Wri
 ## Steps
 
 1. **Understand the request.** If `$ARGUMENTS` is empty, ask what to plan. If the request is about what to build next, load the `engine-status` skill first.
-2. **Load context.** Read the relevant `doc/*.md` pages (they are the spec) and load the domain skills that apply (for example `game-object-gen`). Read the code the plan will touch, and check what already exists rather than trusting the status column of doc/design/README.md.
+2. **Load context.** Read the relevant `doc/*.md` pages (they are the spec) and load the domain skills that apply (for example `game-object-gen`). Read the code the plan will touch, and check what already exists rather than trusting the status column of doc/design/README.md. For a feature, go through the layer table of skill `engine-feature` and give every row a step or a line under **Out of scope**.
 3. **Check existing plans.** `ls plan/`. If a plan already covers this request, update that file instead of creating a duplicate, and tell the user.
 4. **Resolve decisions.** For anything the docs leave open, recommend an option. Ask the user (AskUserQuestion) only when the choice really is theirs and changes the plan. Record every decision in the plan, including the ones you made yourself.
 5. **Write the plan** using the template below. Choose a short kebab-case slug that describes the outcome (`asset-packages`, `typed-query-allocs`), not the date.
@@ -33,7 +33,8 @@ Write the plan **directly** to `<project>/plan/<plan-slug>.plan.md` with the Wri
 - Write acceptance criteria that can be checked: commands that must pass, behaviors with a named test, doc sections that must be updated.
 - Reference the spec by file and section (`doc/guide/engine/assets.md#hot-reload`) instead of copying it.
 - If the work is too big for one session (roughly 15 steps or more), split it into several plans and link them under **Related plans**.
-- Every plan's last step is: run `make all`, then update the docs for any decisions or API changes.
+- One plan covers one repository. When a feature needs several, write one plan each, in merge order (`ecs`, `asset` or `voice`, then the engine, then `studio`), and link them under **Related plans**. The first step of a later plan bumps the version of the earlier one.
+- Docs are updated in the step that changes the behavior. Every plan's last steps are the full checks (`make all`, WASM targets as needed) and the delivery: PR, host bump, release PR.
 
 ## Template
 
@@ -43,7 +44,9 @@ Write the plan **directly** to `<project>/plan/<plan-slug>.plan.md` with the Wri
 Status: draft | ready | in-progress | blocked | done
 Created: <YYYY-MM-DD>
 Roadmap phase: <phase number and name, or "n/a">
-Related plans: <slugs or "none">
+Related plans: <slugs or "none", and which merges first>
+Branch: <feature/... or fix/...>
+PR title: <Conventional Commit, with `!` when it breaks something>
 
 ## Goal
 <1–3 sentences: what will be true when this plan is done.>
@@ -56,13 +59,17 @@ Related plans: <slugs or "none">
 ## Decisions
 - <decision> — <why>. (Documented in: <doc file> | to document in step N)
 
+## Compatibility
+- <what breaks for games, files, scripts or hosts, and how to migrate; or "nothing">
+
 ## Out of scope
 - <item>
 
 ## Steps
 - [ ] 1. <action> — files: <paths> — verify: <command or test name>
 - [ ] 2. ...
-- [ ] N. Run `make all`; update docs for decisions/API changes — verify: clean `make all`, no generate diff
+- [ ] N-1. Run `make all` and the needed WASM targets; try it with skill `mcp` when it is visible — verify: clean run, no generate diff, screenshots
+- [ ] N. Deliver: PR with green CI, then the host bump or its plan — verify: PR link, the change is in the release PR after the merge
 
 ## Acceptance criteria
 - [ ] <checkable criterion>

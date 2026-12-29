@@ -25,15 +25,25 @@ A 2D game engine for Go: the Engine Runtime on Ebiten (module `github.com/weakpi
 Other repositories:
 
 - **weakpixel/ecs, weakpixel/asset, weakpixel/voice** are their own modules and never name the engine. A change merges there first; then an engine PR bumps the version (`go.mod`, and `extmod` for ECS; `go mod tidy`). Work across them with an untracked `go.work` (`go work init . ../ecs`), never a committed `replace`, and never edit the module cache.
-- **weakpixel/studio** is the editor host: it speaks the editor and tool protocols (`hostlink.Version`), and a protocol change merges here first.
+- **weakpixel/studio** is the editor host: it speaks the editor and tool protocols (`hostlink.Version`), and a protocol change merges here first. Studio pins a merged engine commit or tag, so an engine feature reaches its users only after a bump there.
 - **The demos and weakpixel/contrib** (optional add-on modules) build on this module; nothing here imports them, and the docs don't name the demos.
 - `runtime/god`, [generator.go.tpl](tools/internal/gen/generator.go.tpl) and generated Game Object code use the ECS API: an ECS change that breaks them updates them in the same change.
 
 ## Workflow
 
+A feature goes through these steps; skill `engine-feature` has the details, the layers a feature reaches and the checks that are easy to miss:
+
+1. **Scope** what exists, which repositories change and in which order, and whether it breaks something.
+2. **Plan** (`/plan`), and wait for the user's OK.
+3. **Branch** from the latest `origin/main`: `feature/`, `fix/` or `chore/`. Never push to `main`.
+4. **Build** every layer it reaches: runtime, file format and schema, scripts, editor and protocol, MCP, docs, with tests in the same step.
+5. **Check**: a look in a running game, then `make all` and the WASM targets, once.
+6. **PR** with a title that reads well in the changelog, `!` when it breaks something, and green CI. The maintainer merges.
+7. **Follow up**: bump and extend Studio, check the release PR, finish the plan.
+
 Non-trivial work goes through `/plan <request>` (one plan file in the plan folder the project names, else `plan/`; no code) and `/implement [plan-slug]` (step by step, ticking steps as their checks pass, logging deviations, status `draft` → `ready` → `in-progress` → `done` or `blocked`). The plan file is the record: keep it current. During `/implement` the plan's scope wins; changes to scope, public API or a recorded decision need the user's OK first. Small, obvious requests need no plan.
 
-PR titles are Conventional Commits (`feat(editor): ...`, `fix: ...`), because the squash commit feeds release-please; CI checks them ([releases.md](doc/design/releases.md)). Releases happen only when the maintainer merges the release PR.
+PR titles are Conventional Commits (`feat(editor): ...`, `fix: ...`), because the squash commit feeds release-please; CI checks them ([releases.md](doc/design/releases.md)). Releases happen only when the maintainer merges the release PR: never push a tag, and never edit `CHANGELOG.md`, `.release-please-manifest.json` or the release PR by hand. Skill `engine-release` prepares and checks one.
 
 ## Commands
 
@@ -46,7 +56,7 @@ go run ./tools/wpix script fmt path/to/script.gs
 make bench name=<label>  # god benchmarks -> bench/<label>.txt; make benchcmp new=<label>
 ```
 
-While iterating, run only the tests of the packages you changed, with long output in a file. Run `make all` once before calling a task done (WASM targets only when browser behavior is touched); a change isn't done while `make all` leaves generated files uncommitted.
+While iterating, run only the tests of the packages you changed, with long output in a file. Run `make all` once before calling a task done (`make wasm-build` and `make editor-smoke` only when browser or editor behavior is touched; CI runs `make wasm-test` on every PR); a change isn't done while `make all` leaves generated files uncommitted.
 
 ## Hard rules
 
@@ -78,10 +88,15 @@ While iterating, run only the tests of the packages you changed, with long outpu
 
 ## Skills
 
+Skills are in `.claude/skills/<name>/SKILL.md`, and `.agents/skills/<name>` links to each for Codex: add the link with a new skill (`ln -s ../../.claude/skills/<name> .agents/skills/<name>`). Skill names of this repository don't repeat a name in Studio, because both are often open together.
+
 | Skill | Use when |
 | --- | --- |
-| `plan`, `implement` | The user runs `/plan` or `/implement` |
+| `engine-feature` | Taking a feature or a cross-package fix from request to merged and ready for release |
+| `engine-release` | Preparing, checking or finishing an engine release |
+| `plan`, `implement` | The user runs `/plan` or `/implement`, or `engine-feature` reaches that step |
 | `engine-status` | Checking what is built, partial or not started, or what to do next |
 | `game-object-gen` | `wpix gen`, its template or tests, `testdata/gametypes`, `extmod`, GOD JSON, `runtime/god` |
 | `doc-writer` | Any documentation change (runs on Haiku) |
+| `mcp` | Seeing a change in a running game or tool, with screenshots; changing the MCP server |
 | `editor-edits` | Adding an editor edit or a protocol message: protocol or text edit, and where the text change lives |
