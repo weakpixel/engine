@@ -73,6 +73,7 @@ func TestSymbolsDetails(t *testing.T) {
 		{"ebiten.KeyA", goscript.SymbolConst, "", "ebiten.Key"},
 		{"Vec2.Len", goscript.SymbolMethod, "", ""},
 		{"comp.Transform", goscript.SymbolType, "", ""},
+		{"comp.Transform.Teleport", goscript.SymbolMethod, "Teleport(Vec2)", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

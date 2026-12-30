@@ -403,6 +403,8 @@ world.Remove(e, comp.game.Frozen)          // removes, queued
 - A script struct field named like a component group (`game`, `mylib`, ...) is a compile error, so `x.mylib.Health` always means a component. Variables, parameters and functions may use group names. A component name that does not exist is a compile error, and a type without its root fails with a hint: `undefined: Transform (did you mean comp.Transform?)`.
 - A component without a group can be a type annotation (`var t comp.Transform`). Go syntax has no three-part type, so a grouped one cannot (`var h comp.mylib.Health` does not parse): leave such vars unannotated.
 - References are valid for the script call that read them. A reference kept in a top-level var and used in a later tick fails with `stale reference to <type>`, because the ECS may have moved the row; keep the entity instead.
+- `e.Transform.Teleport(pos)` places an entity without blending from where it was, as in Go ([Transform](components.md#transform)). It is the only component method scripts have.
+  Use it for a respawn, a door or the end of a climb clip that already moved the picture; with `e.Transform.Pos = pos` the sprite slides from the old place for one tick. For normal movement assign `Pos`.
 - Field types scripts reach: bool, ints, uints, floats, string, `Vec2`, `Color`, `Entity`, asset handles and nested structs. Other fields (slices, maps, pointers to structs; so `ParticleEmitter.Overrides` too) fail with `field T.F (<type>) is not reachable from scripts`.
 - Optional fields, pointers to a bool, number, string, `Vec2` or `Color`, read as `nil` when unset and as the value otherwise. Assigning a value sets it, assigning `nil` clears it: `e.game.Cooldown = 2.5`. Assigning points the field at a new value, so copies of the component (prefab spawns share their pointers) keep theirs; it allocates.
 
@@ -457,7 +459,7 @@ for e := range world.Query(comp.Transform, comp.game.Enemy).Without(comp.game.Fr
 
 | Never allocates | Allocates (by design) |
 | --- | --- |
-| Calling `Update`, query loops, component and resource field reads and writes | Component literals, `world.Spawn`, `prefab.Spawn`, assigning a component, `world.Remove`, `world.Despawn` (queued commands) |
+| Calling `Update`, query loops, component and resource field reads and writes, `Transform.Teleport` | Component literals, `world.Spawn`, `prefab.Spawn`, assigning a component, `world.Remove`, `world.Despawn` (queued commands) |
 | Input reads, `sound.Play` with a key, `camera.AddTrauma`, `math` functions, `collision.Raycast`, collision query loops, `physics.MoveAndSlide`, `anim.Play` of the playing clip, `debug` drawing | The first call with each asset key built at run time (it loads the asset), a `Rect` a function returns (`Room.Bounds` too), `log.Print`, `speech.Say` (it composes the line), `particles.Play`, assigning an optional field |
 | Running behaviors (`Update`, parameter reads and writes), bag reads | A behavior entity's first run (its parameter slice), a new bag, a bag gaining a key |
 | `Vec2`, `Color` and `Entity` values and math | String concatenation, lists, dicts, closures, script structs |

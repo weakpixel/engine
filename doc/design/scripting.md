@@ -31,6 +31,8 @@ Every script of an Engine runs on the runtime's one VM, which shares one registe
   Go owns when a resource exists, so there is no question whether a replace is immediate or queued, and no Go system holds a pointer that a script swapped.
   The cost is the one-line reset: a script resets fields or calls an exported Go function, and keeps its own global state in the shared bag, its top-level vars or components.
   `Get` and `Set` are reserved resource names, kept for functions under `res.`.
+- **Component methods are few and written by hand.**
+  `e.Transform.Teleport(pos)` is the Go method; `component-methods.go` adds each one, so a new Go method does not silently become script API.
 - **Components are references into the ECS.**
   Reading `e.g.N` returns a heap host value whose pointer is the component's row in its column, found with `World.GetCompOrNil` (the pointer comes out of the returned `any` without allocating).
   The fields of each Go struct type are built once with `reflect` (offset and kind) into goscript field hooks; an access is a type check, an epoch check and a load or store through `unsafe`.

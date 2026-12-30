@@ -73,6 +73,7 @@ func structTypeLocked(rt reflect.Type, name string) *structType {
 		fa.Type = fieldValueType(f.Type)
 		st.t.Fields[f.Name] = fa
 	}
+	st.addComponentMethods()
 	st.t.New = st.newValue
 	st.t.String = func(v goscript.Value) string { return tname }
 	return st
