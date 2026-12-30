@@ -288,6 +288,9 @@ func (e *Engine) spawnRoom(rm *Room) asset.State {
 	if rm.opts.Complete && !rm.scope.Done() {
 		return asset.Waiting
 	}
+	if rm.opts.BeforeSpawn != nil && !rm.opts.BeforeSpawn(r.file) {
+		return asset.Waiting
+	}
 	if err := e.spawnRoomNow(rm); err != nil {
 		return e.failWorldRoom(rm, err)
 	}

@@ -147,25 +147,31 @@ func Children(w *ecs.World, e ecs.Entity) []ecs.Entity {
 	return out
 }
 
-// Delete deletes e and all its descendants now. Like ecs.World.DeleteEntity
-// it panics inside an Each; during a tick, delete the parent instead and let
-// the [System] delete the children. It scans every Parent in the World.
-func Delete(w *ecs.World, e ecs.Entity) {
-	var pairs [][2]ecs.Entity // child, parent
-	for c, p := range ecs.NewView1[Parent](w).Each() {
-		pairs = append(pairs, [2]ecs.Entity{c, p.Entity})
+// Delete deletes ents and all their descendants now; dead ones are skipped.
+// Like ecs.World.DeleteEntity it panics inside an Each; during a tick, delete
+// the parent instead and let the [System] delete the children. It scans every
+// Parent in the World once per level of descendants.
+func Delete(w *ecs.World, ents ...ecs.Entity) {
+	doomed := make(map[ecs.Entity]bool, len(ents))
+	// The order of the deletions decides which ids later entities get, so it
+	// must not be a map's.
+	order := slices.Clone(ents)
+	for _, e := range ents {
+		doomed[e] = true
 	}
-	doomed := []ecs.Entity{e}
-	for i := 0; i < len(doomed); i++ {
-		for _, pr := range pairs {
-			if pr[1] == doomed[i] && !slices.Contains(doomed, pr[0]) {
-				doomed = append(doomed, pr[0])
+	children := ecs.NewView1[Parent](w)
+	for grown := len(order) > 0; grown; {
+		grown = false
+		for c, p := range children.Each() {
+			if doomed[p.Entity] && !doomed[c] {
+				doomed[c], grown = true, true
+				order = append(order, c)
 			}
 		}
 	}
-	for _, d := range doomed {
-		if w.IsAlive(d) {
-			w.DeleteEntity(d)
+	for _, e := range order {
+		if w.IsAlive(e) {
+			w.DeleteEntity(e)
 		}
 	}
 }

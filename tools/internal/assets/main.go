@@ -61,6 +61,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/weakpixel/engine/runtime/asset/library"
@@ -68,6 +69,7 @@ import (
 	"github.com/weakpixel/engine/tools/internal/cli"
 	"github.com/weakpixel/engine/tools/internal/layercheck"
 	"github.com/weakpixel/engine/tools/internal/tilecheck"
+	"github.com/weakpixel/engine/tools/internal/worldcheck"
 )
 
 // DefaultPackOut is the output folder of pack without an option. build/ is
@@ -175,7 +177,11 @@ func Check(opts CheckOptions, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	findings = append(append(findings, layers...), tiles...)
+	worlds, err := worldcheck.Findings(os.DirFS(root))
+	if err != nil {
+		return err
+	}
+	findings = slices.Concat(findings, layers, tiles, worlds)
 	if opts.JSON {
 		return reportJSON(stdout, findings)
 	}

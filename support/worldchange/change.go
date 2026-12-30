@@ -7,7 +7,7 @@ type Kind uint32
 
 const (
 	// Metadata changes data that does not alter a spawned room map or its
-	// objects, such as a name, camera block, custom property or editor block.
+	// objects, such as a name, the script, camera block, custom property or editor block.
 	Metadata Kind = 1 << iota
 	// LayerPresentation changes a layer's world/room effect.
 	LayerPresentation

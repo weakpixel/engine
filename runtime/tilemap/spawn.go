@@ -5,6 +5,7 @@ import (
 
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 )
 
@@ -42,6 +43,17 @@ type SpawnOptions struct {
 	// found when the room spawns, and may still load then: game.Room.Done
 	// tells. Read by game.Engine.LoadRoom; [Spawn] ignores it.
 	Complete bool
+	// BeforeSpawn, if set, runs each tick once the room could spawn, until it
+	// returns true: then the room spawns at once. The layers of the world
+	// before are still installed while it runs. world is the decoded document
+	// of the room's world, read-only. The room may still fail to spawn
+	// afterwards, on a layer or a collision layer that does not fit. Read by
+	// game.Engine.LoadRoom; [Spawn] ignores it.
+	BeforeSpawn func(world *worldfile.File) bool
+	// Fresh spawns every object of the room, also those that an earlier load
+	// of the room gave away and that are still alive (game.Room.TakeObjects).
+	// Read by game.Engine.LoadRoom; [Spawn] ignores it.
+	Fresh bool
 }
 
 // Spawn creates one entity per layer of map h, in draw order

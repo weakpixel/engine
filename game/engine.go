@@ -142,6 +142,8 @@ type Engine struct {
 	boot *library.Load
 	// rooms are the loaded rooms, in load order (see Rooms).
 	rooms []*Room
+	// worldObjects is what belongs to the room director's current world.
+	worldObjects worldObjects
 	// taken are the records whose objects left their room alive, by the
 	// room's path (see [Room.TakeObjects]).
 	taken map[string][]takenRecord

@@ -38,6 +38,10 @@ type File struct {
 	// Borders is one of [Borders], the default every room
 	// inherits; "" is closed. Read a room's with [File.BordersOf].
 	Borders string `json:"borders,omitempty"`
+	// Script is the import path of the script library that builds what is in
+	// the world ("caves/lib/setup"), "" for none: its Enter runs when the
+	// world is entered, its Leave when it is left.
+	Script string `json:"script,omitempty"`
 	// Props are the world's custom properties, which every room inherits.
 	Props    Props     `json:"props,omitempty"`
 	Layers   []Layer   `json:"layers"`

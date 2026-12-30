@@ -71,6 +71,7 @@ func (f *File) check() error {
 	}
 	f.Camera.check(&e, "camera")
 	checkBorders(&e, "borders", f.Borders)
+	checkScript(&e, "script", f.Script)
 	f.Props.check(&e, "props")
 	if len(f.Layers) > MaxLayers {
 		e.add("layers", "%d layers, at most %d", len(f.Layers), MaxLayers)

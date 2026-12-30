@@ -25,6 +25,8 @@ type roomArgs struct {
 	Name string `json:"name"`
 	// Borders is what set_borders sets.
 	Borders string `json:"borders"`
+	// Script is what set_world_script sets.
+	Script string `json:"script"`
 	// X and Y are the duplicate's position.
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
@@ -91,6 +93,12 @@ func (t *tools) setBorders(_ context.Context, a roomArgs) (any, error) {
 			return worldedit.SetWorldBorders(data, a.Borders)
 		}
 		return worldedit.SetRoomBorders(data, a.Room, a.Borders)
+	})
+}
+
+func (t *tools) setWorldScript(_ context.Context, a roomArgs) (any, error) {
+	return t.editWorld(a.Path, a.Expect, func(data []byte) ([]byte, error) {
+		return worldedit.SetWorldScript(data, a.Script)
 	})
 }
 
@@ -240,6 +248,12 @@ func (t *tools) roomTools() []*mcp.Tool {
 				"borders": mcp.Enum("open, slide or closed, empty removes the setting", "open", "slide", "closed", ""),
 			}), "path", "borders"),
 			editable, t.setBorders),
+		tool("set_world_script", "Set the script of a world",
+			"Sets the script library that builds what is in a world: the engine calls its Enter(from, spawn) when the game enters the world, to spawn the player, a status display and so on, and its Leave(to) before everything of the world is deleted, to save data in variables of a library. A world without one places its hero in its default room. An empty value removes it. Create the library's .gs file yourself. Writes the world's file.",
+			mcp.Object(roomProps(map[string]*mcp.Schema{
+				"script": mcp.String("the library's folder, <package>/lib/<name>, such as caves/lib/setup; empty removes it"),
+			}), "path", "script"),
+			editable, t.setWorldScript),
 		tool("set_room_image", "Set a world room's picture of an image layer",
 			"Sets the picture (a png asset key) an image layer of the world shows in one room; an empty image removes the room's picture, so the layer's own shows. Writes the world's file.",
 			mcp.Object(roomProps(map[string]*mcp.Schema{

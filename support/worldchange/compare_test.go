@@ -40,6 +40,9 @@ func TestCompareText(t *testing.T) {
 		roomKind Kind
 	}{
 		{name: "formatting only", edit: func(s string) string { return strings.ReplaceAll(s, " ", "  ") }},
+		{name: "script", edit: func(s string) string {
+			return strings.Replace(s, `"name":"World"`, `"name":"World","script":"caves/lib/setup"`, 1)
+		}, kind: Metadata},
 		{name: "effect", edit: func(s string) string { return strings.Replace(s, `"#000000"`, `"#ffffff"`, 1) }, kind: LayerPresentation, room: "start", roomKind: LayerPresentation},
 		{name: "y sort", edit: func(s string) string {
 			return strings.Replace(s, `{"id":"actors","kind":"objects"}`, `{"id":"actors","kind":"objects","ySort":true}`, 1)

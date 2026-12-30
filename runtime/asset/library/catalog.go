@@ -261,7 +261,11 @@ func (s *scanner) checkRef(f string, r ref) {
 		return
 	}
 	if r.Library && !s.libs[r.Path] {
-		s.add(Error, f, fmt.Sprintf("import %q: no script library %s (a library is a folder <package>/lib/<name>/ of .gs files)", r.Raw, r.Path))
+		what := "import"
+		if KindOf(f) == KindWorld {
+			what = "script"
+		}
+		s.add(Error, f, fmt.Sprintf("%s %q: no script library %s (a library is a folder <package>/lib/<name>/ of .gs files)", what, r.Raw, r.Path))
 		return
 	}
 	if !r.Library && !s.files[r.Path] {

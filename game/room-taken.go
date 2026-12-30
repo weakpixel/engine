@@ -88,6 +88,9 @@ func (e *Engine) takeRecord(path string, rec takenRecord) {
 // the others and their entities by id.
 func (e *Engine) recordsToSpawn(rm *Room) (records []spawnedRecord, out map[int]bool, existing map[string]ecs.Entity) {
 	r := rm.world
+	if rm.opts.Fresh {
+		delete(e.taken, rm.path)
+	}
 	taken := slices.DeleteFunc(e.taken[rm.path], func(t takenRecord) bool { return !e.world.IsAlive(t.owner) })
 	if len(taken) == 0 {
 		delete(e.taken, rm.path)

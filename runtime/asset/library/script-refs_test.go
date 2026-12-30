@@ -18,6 +18,7 @@ func TestScanScriptImports(t *testing.T) {
 		"temple/lib/rites/rites.gs":   f("package rites\n\nimport \"global/lib/combat\"\n"),
 		"temple/altar.png":            f("png"),
 		"forest/golem.gs":             f(golem),
+		"caves/caves.world.json":      f(`{"script":"temple/lib/rites"}`),
 	}
 	cat, findings, err := Scan(fsys)
 	if err != nil {
@@ -33,6 +34,10 @@ func TestScanScriptImports(t *testing.T) {
 		t.Errorf("temple uses %v, want global", g.Uses)
 	}
 
+	if g, _ := cat.Package("caves"); !slices.Equal(g.Uses, []string{"temple"}) {
+		t.Errorf("caves uses %v, want temple, whose library its world names", g.Uses)
+	}
+
 	tests := []struct {
 		name string
 		fsys fstest.MapFS
@@ -42,6 +47,10 @@ func TestScanScriptImports(t *testing.T) {
 			"global/x.png":    f("png"),
 			"forest/golem.gs": f("package behavior\nimport \"forest/lib/nope\"\n"),
 		}, []string{`forest/golem.gs: error: import "forest/lib/nope": no script library forest/lib/nope`}},
+		{"a world's script", fstest.MapFS{
+			"global/x.png":           f("png"),
+			"caves/caves.world.json": f(`{"script":"caves/lib/nope"}`),
+		}, []string{`caves/caves.world.json: error: script "caves/lib/nope": no script library caves/lib/nope`}},
 		{"not a library folder", fstest.MapFS{
 			"global/x.png":     f("png"),
 			"global/util/u.gs": f("package util\n"),

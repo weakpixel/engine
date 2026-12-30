@@ -263,6 +263,11 @@ func TestWorldRoomTools(t *testing.T) {
 	} else if r, _ := f.RoomRef("loft"); r.Borders != "closed" {
 		t.Errorf("room borders %q", r.Borders)
 	}
+	call("set_world_script", `{`+path+`,"script":"w/lib/setup"}`)
+	if f := decode(); f.Script != "w/lib/setup" {
+		t.Errorf("script %q", f.Script)
+	}
+	call("set_world_script", `{`+path+`,"script":""}`)
 	call("set_default_room", `{`+path+`,"room":"loft"}`)
 	call("rename_room", `{`+path+`,"room":"loft","newId":"roof"}`)
 	if f := decode(); f.DefaultRoom != "roof" {
