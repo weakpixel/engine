@@ -118,8 +118,8 @@ func TestWorldExitInsideWorld(t *testing.T) {
 }
 
 // TestWorldExitToAnotherWorld: RoomExit.World loads the other world's
-// default room, swaps the installed layers and moves the traveler's layer
-// to the same band of the new world.
+// default room and swaps the installed layers. A traveler that Go code created
+// belongs to the game, so it comes along as it is.
 func TestWorldExitToAnotherWorld(t *testing.T) {
 	en := startForest(t)
 	en.walk(gfx.Vec2{X: 205, Y: 5})
@@ -133,9 +133,6 @@ func TestWorldExitToAnotherWorld(t *testing.T) {
 	}
 	if !en.e.World().IsAlive(en.hero) || en.pos() != (gfx.Vec2{X: -498, Y: 2}) {
 		t.Fatalf("hero at %v", en.pos())
-	}
-	if l := ecs.GetComp[gfx.Sprite](en.e.World(), en.hero).Layer; l != 1 {
-		t.Fatalf("hero layer %d, want caves' actors + 1", l)
 	}
 	if !en.e.Layers().Options(50).YSort || en.e.Layers().Options(150).YSort {
 		t.Fatal("the caves' layers did not replace the forest's")
@@ -152,8 +149,8 @@ func TestWorldExitToAnotherWorld(t *testing.T) {
 		t.Fatal("GoTo refused")
 	}
 	en.idle(t)
-	if en.rooms.Room() != "loft" || en.rooms.World() != forestKey || ecs.GetComp[gfx.Sprite](en.e.World(), en.hero).Layer != 101 {
-		t.Fatalf("room %q world %q layer %d", en.rooms.Room(), en.rooms.World(), ecs.GetComp[gfx.Sprite](en.e.World(), en.hero).Layer)
+	if en.rooms.Room() != "loft" || en.rooms.World() != forestKey {
+		t.Fatalf("room %q world %q", en.rooms.Room(), en.rooms.World())
 	}
 }
 

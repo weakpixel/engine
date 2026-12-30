@@ -53,7 +53,7 @@ func SetUpRooms(e *game.Engine) (*room.Rooms, ecs.Entity) {
 How it works:
 
 - The exit is the rectangle from its `Pos` (the top-left corner) with `Size`. `Trigger` 0 fires when a traveler walks in; 1 waits for the input action named in `Action` (a door that needs a button).
-- `Target` is a room of the same world. To lead into another world, name that world's file in the exit's `World` field.
+- `Target` is a room of the same world. To lead into another world, name that world's file in the exit's `World` field. A world [starts empty](../engine/rooms.md#several-worlds), except for entities Go code created itself, like this hero.
 - The director covers the screen with the transition (`"fade"`), unloads the old room, loads the new one, moves every traveler to the spawn point, and uncovers. `rooms.Busy()` is true meanwhile, and game systems are held.
 - `rooms.GoTo("cave", "from-start")` does the same from code, for a teleporter or a menu.
 

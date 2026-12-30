@@ -104,8 +104,7 @@ type Source struct {
 	Config []byte
 	// Start, when its World is set, opens the game in that room instead of
 	// the one the game names, which it then need not do: a direct run. The
-	// startup screen stays away, and a room without a hero gets it from
-	// where it is placed (room.Rooms.StartDirect).
+	// startup screen stays away (room.Rooms.StartDirect).
 	Start Start
 	// Direct makes engine.DirectRun() true without a Start, for a level
 	// editor, which opens the room itself.

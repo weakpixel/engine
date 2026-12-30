@@ -116,7 +116,7 @@ func decode(data []byte) (*worldfile.File, error) {
 func metadata(a, b *worldfile.File) bool {
 	return a.Format != b.Format || a.Version != b.Version || a.Name != b.Name ||
 		a.DefaultRoom != b.DefaultRoom || a.TileSize != b.TileSize ||
-		a.Borders != b.Borders || !jsonEqual(a.Camera, b.Camera) ||
+		a.Borders != b.Borders || a.Script != b.Script || !jsonEqual(a.Camera, b.Camera) ||
 		!jsonEqual(a.Props, b.Props) || !jsonEqual(a.Editor, b.Editor)
 }
 

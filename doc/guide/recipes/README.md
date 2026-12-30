@@ -15,6 +15,7 @@ The page [What do you want to do?](../start/features.md) lists features that hav
 | [A menu room and a pause overlay](menu-and-overlay.md) | A menu as a room, a pause screen as a prefab over the running room |
 | [Spawn bullets](spawn-bullets.md) | Spawning and deleting from systems with `Commands`, a cooldown |
 | [A door to another room](door-to-room.md) | `room` exits and spawn points placed in a world |
+| [A hero for each world](hero-per-world.md) | A script for each world, which spawns the hero, and health that crosses in a library |
 | [Walk from room to room](walk-between-rooms.md) | Rooms with open borders, which scroll without a transition |
 | [Slow down on mud](tile-properties.md) | A tile's custom property at a position, `Room.TileAt` |
 | [A platformer character](platformer-character.md) | `physics.MoveAndSlide`, gravity, a buffered jump |

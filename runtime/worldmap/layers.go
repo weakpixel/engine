@@ -95,31 +95,3 @@ func CropToRoom(w *ecs.World, en ecs.Entity, room gfx.Rect) {
 		p.Room = room
 	}
 }
-
-// MoveLayers moves the drawn components of en from the bands of table from
-// to the bands with the same ids in table to, keeping each sublayer offset.
-// The room director calls it for travelers that cross into another world.
-// Layers outside from's bands (the game's own, HUD or negative) and
-// LayerRelative children (the hierarchy follows their parent) are left
-// alone. It returns an error naming every layer id that to does not have;
-// those components keep their layer.
-func MoveLayers(w *ecs.World, en ecs.Entity, from, to LayerTable) error {
-	if relativeChild(w, en) {
-		return nil
-	}
-	var errs []error
-	for _, f := range drawnLayers(w, en) {
-		l := int(*f.layer)
-		if l < 0 || l >= from.Len()*Stride {
-			continue
-		}
-		id := from.ID(l / Stride)
-		i, ok := to.Index(id)
-		if !ok {
-			errs = append(errs, fmt.Errorf("%s: layer %q is not a layer of the new world", f.name, id))
-			continue
-		}
-		*f.layer = int16(i*Stride + l%Stride)
-	}
-	return errors.Join(errs...)
-}

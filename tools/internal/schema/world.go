@@ -134,6 +134,7 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 			"tileSize":    point,
 			"camera":      camera,
 			"borders":     borders,
+			"script":      strS("The script library that builds what is in the world, by its folder: <package>/lib/<name>. Its Enter(from, spawn) runs when the world is entered, its Leave(to) when it is left."),
 			"props":       custom,
 			"layers":      map[string]any{"type": "array", "items": layer, "maxItems": worldfile.MaxLayers},
 			"tilesets": map[string]any{"type": "array", "items": objS("", []string{"id", "source"}, map[string]any{

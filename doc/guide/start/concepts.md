@@ -84,7 +84,8 @@ It has:
 
 The **room director** moves the hero: a `RoomExit` or `room.GoTo` names a room and a `SpawnPoint` in it.
 When a room is left, its objects are deleted, and they start fresh from the file next time.
-What must last longer lives elsewhere: an entity with `RoomTraveler` goes along, and the variables of a script library stay.
+What must last longer lives elsewhere: an entity with `RoomTraveler` goes along to the next room, and the variables of a script library stay.
+Another world starts empty, without the hero of the last one: its [script](../engine/worlds.md#the-world-script) or its default room brings one.
 
 More: [worlds](../engine/worlds.md), [rooms](../engine/rooms.md).
 

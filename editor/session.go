@@ -38,11 +38,6 @@ type Config struct {
 	// Path names the document: its asset scope and game.Room.Path. Nothing
 	// is read from it; the document comes from [Session.Open].
 	Path string
-	// Home is the room the game itself starts in, as "<world key>#<room>" or
-	// a world key for its default room. Play of a room without a hero looks
-	// for one there when the default room of the open world has none
-	// (room.Rooms.PlayFrom). "" is no such room.
-	Home string
 	// Events receives what the user did in the viewport, synchronously on
 	// the game goroutine. Nil drops them.
 	Events func(Event)

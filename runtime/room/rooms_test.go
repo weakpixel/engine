@@ -461,7 +461,8 @@ func TestTransitionOnRealTime(t *testing.T) {
 	}
 }
 
-// heroRoom is world h with one room: a spawn "start" and an instance of a prefab whose
+// heroRoom is world h with an empty room next, that has a spawn "start", and
+// a room h: a spawn "start" and an instance of a prefab whose
 // root is a traveler drawn with h/hero.png and whose part "sword" is
 // attached to it. The art and the prefab live in h's package, so only the
 // room holds them.
@@ -473,13 +474,14 @@ func heroRoom(t *testing.T) fstest.MapFS {
 		"h/hero.png":         tileset(t),
 		"h/hero.prefab.json": {Data: []byte(prefab)},
 		"h/h.world.json": worldDoc(`[{"id":"actors","kind":"objects"}]`, "h",
-			worldRoom("h", 0, 0, 64, 64, spawnDoc(0, 0, "start"), `{"id":"p1","layer":"actors","prefab":"h/hero.prefab.json"}`)),
+			worldRoom("h", 0, 0, 64, 64, spawnDoc(0, 0, "start"), `{"id":"p1","layer":"actors","prefab":"h/hero.prefab.json"}`),
+			worldRoom("next", 64, 0, 64, 64, spawnDoc(0, 0, "start"))),
 	}
 }
 
 // TestTravelerPrefabKeepsPartsAndArt: a traveler placed in a room as a
 // multi-object prefab keeps its parts, still attached, and its art when it
-// leaves the room whose package holds them.
+// leaves the room whose scope holds them.
 func TestTravelerPrefabKeepsPartsAndArt(t *testing.T) {
 	en := newEnvFiles(t, Config{}, heroRoom(t))
 	en.rooms.Start("h/h.world.json", "", "start")
@@ -501,7 +503,7 @@ func TestTravelerPrefabKeepsPartsAndArt(t *testing.T) {
 	art := ecs.GetComp[gfx.Sprite](w, hero).ID
 	en.tickUntil(t, "the hero's art to load", func() bool { return sprites.Ready(art) })
 
-	en.rooms.GoTo("b", "from-a", InWorld(homeKey))
+	en.rooms.GoTo("next", "start")
 	en.idle(t)
 	en.update(t, 2)
 	if !w.IsAlive(hero) || !w.IsAlive(sword) {

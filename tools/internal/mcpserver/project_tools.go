@@ -16,6 +16,7 @@ import (
 	"github.com/weakpixel/engine/tools/internal/layercheck"
 	"github.com/weakpixel/engine/tools/internal/mcp"
 	"github.com/weakpixel/engine/tools/internal/tilecheck"
+	"github.com/weakpixel/engine/tools/internal/worldcheck"
 )
 
 // assetKinds are the values of list_assets' kind filter: the library's
@@ -336,7 +337,11 @@ func (t *tools) checkAssets(context.Context, noArgs) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	findings = append(append(findings, layers...), tiles...)
+	worlds, err := worldcheck.Findings(os.DirFS(t.p.AssetRoot))
+	if err != nil {
+		return nil, err
+	}
+	findings = slices.Concat(findings, layers, tiles, worlds)
 	type finding struct {
 		Severity string `json:"severity"`
 		Path     string `json:"path"`

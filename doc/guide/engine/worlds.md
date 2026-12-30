@@ -17,6 +17,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 - [Custom properties](#custom-properties)
 - [Room content](#room-content)
 - [Objects](#objects)
+- [The world script](#the-world-script)
 - [Loading a room](#loading-a-room)
 - [The layer table](#the-layer-table)
 - [Moving between rooms](#moving-between-rooms)
@@ -93,6 +94,7 @@ The world format is the engine's own. Rooms feed the [tile model](tilemaps.md) e
 | `tileSize` | The cell size of every tile layer of every room, in pixels |
 | `camera` | Optional. The [camera block](#camera) every room inherits |
 | `borders` | Optional. `"open"` lets a traveler walk from one room into the next across an edge that two open rooms share; `"slide"` does too, but the view stays in the room and slides to the next one; `"closed"`, the default, does not. Every room inherits it ([open borders](rooms.md#open-borders)) |
+| `script` | Optional. The [script library](scripting.md#script-libraries) that says what is in the world, as its folder: `"forest/lib/setup"` ([the world script](#the-world-script)) |
 | `props` | Optional. The world's [custom properties](#custom-properties) |
 | `layers` | The world's layers, back to front, each of one kind; every room uses exactly these ([layers](#layers)). At most 100 |
 | `tilesets` | `id` (the name tile layers and cells use) and `source`, the asset key of an external `.tsj` or `.tsx` tileset ([tiled.md](tiled.md#tilesets)). On a tile layer its tiles should [fit the world's tile size](#the-tile-grid) |
@@ -442,6 +444,52 @@ A room's `objects` is one [GOD document](../god/game-object-definition.md#docume
 
 - **Position.** A root object's `Transform.Pos` is relative to the room's top-left corner. The engine adds the room's `position` when it loads the object. A root with [`ScreenSpace`](components.md#screenspace) uses logical screen pixels instead. At `(4, 6)` it stays four pixels from the left and six from the top, even in a room at `(640, 0)`. Remove any offset you added to compensate for the room's position. Children follow their parent through the hierarchy.
 - **References across bands** work: `layer` changes where an object draws, not its reference scope.
+
+## The world script
+
+A world can name a [script library](scripting.md#script-libraries) that builds what is in it: the hero, the status display, the music.
+The game then needs no hero placed in a room, and every world can have another one.
+
+```json
+"script": "forest/lib/setup"
+```
+
+```go
+// forest/lib/setup/setup.gs
+package setup
+
+import "global/lib/progress"
+
+func Enter(from, spawn) {
+	prefab.Spawn("global/hero.prefab.json", comp.game.Health{Value: progress.Health})
+}
+
+func Leave(to) {
+	for e := range world.Query(comp.RoomTraveler, comp.game.Health) {
+		progress.Health = e.Health.Value
+	}
+}
+```
+
+| Function | Runs |
+| --- | --- |
+| `Enter(from, spawn)` | When the game enters the world, behind the covered screen, with the first room there. `from` is the key of the world left, `""` at the start, and `spawn` the name of the spawn point the hero arrives on |
+| `Leave(to)` | When the game leaves the world, with everything of it still there. `to` is the key of the next world |
+
+Both are optional, and neither runs between rooms of one world.
+A `RoomTraveler` that `Enter` spawns is placed on the spawn point.
+
+**Every world starts empty**, with a script or without one: nothing that lived in the last world comes along ([several worlds](rooms.md#several-worlds)).
+What must cross is data, in a variable of a library.
+Keep that library in `global/`: a library of a package that only one world uses starts anew when the package unmounts.
+A world without a script gets its hero from a room: the one entered, or else the world's default room.
+
+The world is entered once the library and the assets its scripts name are loaded, so a prefab is there when `Enter` spawns it.
+A library that is missing or fails goes to `OnError` with the key of the world, and the world opens without it; `wpix assets check` finds a missing one before that, and functions with other parameters.
+In the level editor the script runs in Play only, so while you edit a room you see its spawn points and not the hero.
+
+Go games have the same moments in [`Config.OnEnterWorld` and `OnLeaveWorld`](rooms.md#config).
+The recipe [A hero for each world](../recipes/hero-per-world.md) has a whole example.
 
 ## Loading a room
 

@@ -22,8 +22,9 @@ type ref struct {
 	Path string
 	// Raw is the text as the file wrote it.
 	Raw string
-	// Library marks an import of a script library: Path is the library's
-	// folder ("global/lib/combat"), which holds its .gs files.
+	// Library marks an import of a script library, or the "script" of a
+	// world: Path is the library's folder ("global/lib/combat"), which holds
+	// its .gs files.
 	Library bool
 }
 
@@ -97,6 +98,9 @@ func scanRefs(p string, data []byte) []ref {
 				add(s, key)
 			}
 		})
+		if k == KindWorld {
+			out = append(out, worldScript(doc)...)
+		}
 		return sortRefs(out)
 	}
 	dir := path.Dir(p)
@@ -212,6 +216,25 @@ func speechRef(k Kind, field, s string) (string, bool) {
 	return "", false
 }
 
+// worldScript returns the script library that a world names in "script".
+func worldScript(doc any) []ref {
+	world, _ := doc.(map[string]any)
+	script, _ := world["script"].(string)
+	if script == "" {
+		return nil
+	}
+	return []ref{libraryRef(script)}
+}
+
+// libraryRef is the reference to the script library at the folder dir.
+func libraryRef(dir string) ref {
+	r := ref{Raw: dir, Library: true}
+	if clean := path.Clean(dir); fs.ValidPath(clean) && clean == dir {
+		r.Path = clean
+	}
+	return r
+}
+
 // scriptRefs returns the script libraries a goscript file imports: each
 // import path is a library folder relative to the root
 // (import "global/lib/combat"). Only the imports are parsed; a file that
@@ -227,11 +250,7 @@ func scriptRefs(data []byte) []ref {
 		if err != nil {
 			continue
 		}
-		r := ref{Raw: raw, Library: true}
-		if clean := path.Clean(raw); fs.ValidPath(clean) && clean == raw {
-			r.Path = clean
-		}
-		out = append(out, r)
+		out = append(out, libraryRef(raw))
 	}
 	return sortRefs(out)
 }

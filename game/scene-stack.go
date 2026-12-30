@@ -20,6 +20,7 @@ const (
 	opPush sceneOpKind = iota
 	opPop
 	opReplace
+	opPopTo
 )
 
 // Root returns the root scene: the systems added with [Engine.AddSystem] and
@@ -66,6 +67,14 @@ func (e *Engine) Pop() { e.queueScene(opPop, nil) }
 // Panics like [Engine.Push]; applying it panics like [Engine.Pop] when only
 // the root is left.
 func (e *Engine) Replace(s *Scene) { e.queueScene(opReplace, s) }
+
+// PopTo removes every scene above s, each as [Engine.Pop] does it. It is
+// queued like Pop, and counts from the stack it then finds: a scene that a Pop
+// queued before removes is not popped twice. When s is the topmost scene or
+// not on the stack, nothing happens.
+//
+// Panics with "game: nil scene" for a nil s.
+func (e *Engine) PopTo(s *Scene) { e.queueScene(opPopTo, s) }
 
 // ResetScenes takes the scene stack back to scenes, a copy that
 // [Engine.Scenes] returned before. The level editor calls it when Play stops.
@@ -119,6 +128,12 @@ func (e *Engine) applySceneOps(dt time.Duration) {
 		case opReplace:
 			e.popScene(false)
 			e.pushScene(op.scene, dt, false)
+		case opPopTo:
+			if slices.Contains(e.stack, op.scene) {
+				for e.Top() != op.scene {
+					e.popScene(true)
+				}
+			}
 		}
 	}
 	clear(e.sceneOps)

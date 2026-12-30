@@ -159,7 +159,16 @@ func (s *Scene) own(r *Room, err error) (*Room, error) {
 //
 // The entities are recorded for [Engine.SceneOf] while the scene is on the
 // stack (from its push on, for entities owned before it).
+//
+// While the room director is in a world of the scene, they also belong to
+// that world and go with it ([Engine.BeginWorld]).
 func (s *Scene) Own(entities ...ecs.Entity) {
+	if s.engine != nil && s.engine.worldObjects.scene == s {
+		s.engine.AddWorldObjects(entities...)
+	}
+	if s.engine != nil && s == s.engine.root {
+		return // never popped, so a list would only grow
+	}
 	s.owned = append(s.owned, entities...)
 	if s.engine != nil && slices.Contains(s.engine.stack, s) {
 		s.engine.own(s, entities...)

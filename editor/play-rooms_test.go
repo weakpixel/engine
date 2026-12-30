@@ -3,7 +3,6 @@ package editor
 import (
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
@@ -157,8 +156,7 @@ func TestPlayKeepsTheRoom(t *testing.T) {
 }
 
 // TestPlayFetchesTheHero: Play of a room the hero is not placed in takes it
-// from the default room of the open world, or else from the room the game
-// starts in, and Stop leaves nothing of it.
+// from the default room of the open world, and Stop leaves nothing of it.
 func TestPlayFetchesTheHero(t *testing.T) {
 	spawn := `{"id":"door","components":{"Transform":{"Pos":{"X":4,"Y":20}},"SpawnPoint":{"Name":"door"}}}`
 	inLoft := func(text string, objects ...string) string {
@@ -166,18 +164,16 @@ func TestPlayFetchesTheHero(t *testing.T) {
 		return strings.Replace(text, lamp, strings.Join(append(objects, lamp), ","), 1)
 	}
 	tests := []struct {
-		name, text, home string
-		at               gfx.Vec2
+		name, text string
+		at         gfx.Vec2
 	}{
-		{"default room, onto the spawn point", inLoft(rowText(heroObject(56, 16)), spawn), "", gfx.Vec2{X: 4, Y: 20}},
-		{"default room, into the middle", rowText(heroObject(56, 16)), "", gfx.Vec2{X: 16, Y: 16}},
-		{"start room of the game", rowText(), "home.world.json", gfx.Vec2{X: 16, Y: 16}},
+		{"default room, onto the spawn point", inLoft(rowText(heroObject(56, 16)), spawn), gfx.Vec2{X: 4, Y: 20}},
+		{"default room, into the middle", rowText(heroObject(56, 16)), gfx.Vec2{X: 16, Y: 16}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			files := worldFiles(t, worldText(startAt, "[0]"))
-			files["home.world.json"] = &fstest.MapFile{Data: []byte(rowText(heroObject(8, 8)))}
-			f := newFixtureFS(t, Config{Path: "w.world.json#loft", Home: tc.home}, files)
+			f := newFixtureFS(t, Config{Path: "w.world.json#loft"}, files)
 			d := room.Install(f.e, room.Config{OnError: func(err error) { t.Error(err) }})
 			f.update()
 			f.open(tc.text)
@@ -190,11 +186,6 @@ func TestPlayFetchesTheHero(t *testing.T) {
 					f.update()
 					if layers(f) == 0 || f.e.Post().Fade != 0 {
 						t.Fatalf("tick %d of Play shows no room", i)
-					}
-					for _, r := range f.e.Rooms() {
-						if r.World() == "home.world.json" && r.Spawned() {
-							t.Fatalf("tick %d of Play shows the room of the hero", i)
-						}
 					}
 				}
 				if n == 11 {

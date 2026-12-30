@@ -3,6 +3,7 @@ package script
 import (
 	"fmt"
 
+	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/goscript"
 )
 
@@ -20,16 +21,31 @@ import (
 // Config.OnError: the caller adds what it knows (where the callback was
 // set) and passes them to [Runtime.Report].
 func (rt *Runtime) CallFunc(lib, name string, args ...goscript.Value) error {
-	rt.pollLibraries()
-	l := rt.libs.get(lib)
-	if l == nil || l.state != libraryLoaded || l.handle.Module() == nil {
-		return fmt.Errorf("library %s is not loaded", lib)
+	mod, err := rt.libraryModule(lib)
+	if err != nil {
+		return err
 	}
-	f := l.handle.Module().Func(name)
+	f := mod.Func(name)
 	if f == nil {
 		return fmt.Errorf("%s has no function %s", lib, name)
 	}
-	if rt.begin(rt.callbackContext(rt.engine.Root())) {
+	return rt.callFrom(rt.engine.Root(), f, args...)
+}
+
+// libraryModule returns the loaded code of the library at import path lib.
+func (rt *Runtime) libraryModule(lib string) (*goscript.Module, error) {
+	rt.pollLibraries()
+	l := rt.libs.get(lib)
+	if l == nil || l.state != libraryLoaded || l.handle.Module() == nil {
+		return nil, fmt.Errorf("library %s is not loaded", lib)
+	}
+	return l.handle.Module(), nil
+}
+
+// callFrom calls f from Go code with a context of scene and returns the
+// script's error.
+func (rt *Runtime) callFrom(scene *game.Scene, f *goscript.Func, args ...goscript.Value) error {
+	if rt.begin(rt.callbackContext(scene)) {
 		defer rt.end()
 	}
 	var res [1]goscript.Value

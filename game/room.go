@@ -397,19 +397,19 @@ func (e *Engine) spawnPendingRooms() {
 	if len(e.pending) == 0 {
 		return
 	}
-	keep := e.pending[:0]
-	for _, r := range e.pending {
+	// A copy, because game code that runs before a room spawns
+	// (SpawnOptions.BeforeSpawn) may load and unload rooms.
+	for _, r := range slices.Clone(e.pending) {
+		if r.Unloaded() {
+			continue
+		}
 		switch e.spawnRoom(r) {
 		case asset.Ready, asset.Failed:
-			// Settled: spawned, or failed with Err set. The replaced room
-			// has spawned, so unloading it leaves e.pending alone.
+			// Settled: spawned, or failed with Err set.
+			e.pending = without(e.pending, r)
 			e.unloadReplaced(r)
-		default:
-			keep = append(keep, r)
 		}
 	}
-	clear(e.pending[len(keep):])
-	e.pending = keep
 }
 
 // failRoom records why room r did not spawn and settles it.

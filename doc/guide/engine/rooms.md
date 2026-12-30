@@ -42,7 +42,7 @@ hero := ecs.NewEntity2(e.World(), gfx.Transform{}, room.Traveler{})
 | --- | --- | --- |
 | `RoomExit` | `Target`, `World`, `Spawn`, `Size`, `Trigger`, `Action`, `Transition` | An area that sends the travelers to the room `Target` (a room id; `""` is the current room), onto the spawn `Spawn`. `World` names [another world](#several-worlds) (`""`: the current one) |
 | `SpawnPoint` | `Name` | An arrival point at the entity's `Transform.Pos` |
-| `RoomTraveler` | none | Triggers exits, is moved to the spawn and survives the swap, with everything attached below it (`Parent`, such as the parts of its prefab) and the assets its components use. The hero is one |
+| `RoomTraveler` | none | Triggers exits, is moved to the spawn and goes along to the next room of the world, with everything attached below it (`Parent`, such as the parts of its prefab) and the assets its components use. The hero is one |
 
 An exit is an object with a `Transform` and a `RoomExit`, a spawn point one with a `Transform` and a `SpawnPoint` (the Room exit and Spawn point presets). In a room of the world file:
 
@@ -76,14 +76,16 @@ rooms.GoTo("", "checkpoint-2")                                        // same ro
 
 `GoTo` returns false and does nothing while a transition runs (`rooms.Busy()`). `rooms.Room()` is the current room's id, `rooms.Current()` the loaded `*game.Room` and `rooms.Phase()` the running phase. `rooms.EnteredTick()` is the tick (`Engine.Tick()`) of the last swap, for code that polls instead of reading the `Entered` event; `rooms.LastEntered()` and `rooms.LastLeft()` return the last event with a count, for a system that a transition held while the event passed. `Install` also sets the director as a World resource, so code that has only the World finds it with `ecs.GetResource[room.Rooms]` (scripts do). Problems found later (an unknown room, a room that fails to load, an unknown spawn) go to `Config.OnError` and leave the old room in place.
 
-**Starting in any room.** `rooms.StartDirect(room.Place{World: key, Room: id}, spawn, home)` is `Start` for development: it opens a room somebody picked, which may be one the hero is not placed in. When no `RoomTraveler` exists after the room has spawned, the director fetches the hero, with what is attached to it, from the world's default room, or else from `home`, the room the game itself starts in. The hero arrives on `spawn`, else on the room's first spawn point, else in its middle. The screen is black meanwhile, the hooks run for the picked room only, and a later visit to the room the hero came from makes no second one. Without a hero anywhere the room runs without one.
+**Starting in any room.** `rooms.StartDirect(room.Place{World: key, Room: id}, spawn)` is `Start` for development: it opens a room somebody picked, which may be one the hero is not placed in. The hero arrives on `spawn`, else on the room's first spawn point, else in its middle. The screen is black until the room is there.
+
+**Finding the hero.** When no `RoomTraveler` exists after a world was entered and its [script](worlds.md#the-world-script) ran, the director fetches the hero, with what is attached to it, from the world's default room. The hooks run for the entered room only, and a later visit to the default room makes no second hero. Without a hero there the room runs without one.
 
 ## What happens in a transition
 
 | Phase | Progress | What the director does |
 | --- | --- | --- |
 | `Out` | 0 to 1 over the out time | Holds `StageSimulate` (`Engine.Hold`), so the hero cannot walk on |
-| `Wait` | 1 | Loads the target room, which spawns only when its assets are loaded or have failed (`SpawnOptions.Complete`). Then, in the same tick: calls `OnLoad` for it and `OnLeave` for the old room, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room, calls `OnUnload`, unloads it, calls `OnEnter` and sends the `Entered` event. The new room gets its [camera settings](worlds.md#camera) and bounds at the swap, just before `OnEnter`, not when it spawns: every frame until the swap shows the old room, which a shader transition keeps as its still. Then the director places the travelers on the spawn (`Transform.Teleport`) and snaps the camera |
+| `Wait` | 1 | Loads the target room, which spawns only when its assets are loaded or have failed (`SpawnOptions.Complete`). Then, in the same tick: calls `OnLoad` for it and `OnLeave` for the old room, holds the travelers' assets in the director's own scope, takes the travelers and what is attached to them out of the old room, calls `OnUnload`, unloads it, calls `OnEnter` and sends the `Entered` event. Into [another world](#several-worlds) there are more steps. The new room gets its [camera settings](worlds.md#camera) and bounds at the swap, just before `OnEnter`, not when it spawns: every frame until the swap shows the old room, which a shader transition keeps as its still. Then the director places the travelers on the spawn (`Transform.Teleport`) and snaps the camera |
 | `In` | 1 to 0 over the in time | Releases the hold at the end |
 
 - Loading starts only once the screen is covered, because the new room spawns at its own world position and could show through a half-covered old room. Both rooms are loaded only during `Wait`, and no frame shows both: the new one spawns in the tick of the swap. The exception is a room with a component that names an asset beside an entity: that asset is only found at the spawn, and the swap waits for it.
@@ -160,9 +162,18 @@ rooms.GoTo("", "entry", room.InWorld("caves/caves.world.json"))     // its defau
 
 An exit does the same with `RoomExit.World`. `rooms.World()` is the current world's key and `Entered.World` the world entered.
 
-- **Layers.** The new room installs its world's [layer table](worlds.md#the-layer-table) when it spawns, in the tick of the swap, so Y-sort and band effects change with the room. Rooms of one world share the world's tilesets and packs.
+**A new world starts empty.** The director deletes everything that lived in the old one: its rooms, the travelers, and what scripts, behaviors and `ctx.Spawn` made in it, also what outlived its room. In this order, behind the covered screen:
+
+1. `OnLeave`, `OnLeaveWorld` and `Leave` of the old [world script](worlds.md#the-world-script) run, with the old world complete.
+2. The new room spawns and installs its world's [layer table](worlds.md#the-layer-table), and everything of the old world goes.
+3. `OnEnterWorld` and `Enter` of the new world's script run.
+4. If there is no traveler yet, the director [fetches the hero](#going-to-a-room-from-code) from the default room.
+5. `OnEnter` runs and the travelers are placed: on the spawn point, or without a name on the first one of the room, or else in its middle.
+
+- **What stays.** Variables of script libraries, resources, and entities that Go code created itself (`ecs.NewEntity2`): those belong to the game. Such a traveler comes along, and keeps the `Layer` numbers it has, which may be another layer in the new world.
+- **Scenes above close.** A [scene](engine.md#scenes) over the director's, such as a pause menu, is popped by the change, so a menu can lead to a title world. The first world of the game closes none.
+- **Starting again.** `rooms.RestartWorld(room, spawn)` leaves the current world and enters it anew. `GoTo` with `InWorld` of the current world is a change of rooms.
 - **Effects.** A room's [own layer effects](worlds.md#a-rooms-own-effects) show from the same tick, also between rooms of one world.
-- **Travelers.** A traveler's draw layers are numbers in the old world's bands. When the world changes, the director moves every drawn component of a traveler (and of the roots and absolute children attached to it) to the band with the same layer id in the new world, keeping the sublayer offset (`worldmap.MoveLayers`). A layer id the new world does not have goes to `OnError` and the component keeps its layer. Layers outside the world's bands (HUD) are left alone.
 - **Errors.** An unknown room or world fails the transition: `room: GoTo "<world>#<room>": ...` goes to `OnError` and the old room stays.
 
 ## Custom transitions
@@ -278,6 +289,8 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 | `Spawn` | zero `tilemap.SpawnOptions` | The spawn options of the room with that id |
 | `OnEnter` | none | Runs after each swap (also after `Start` and for a teleport), before the travelers are placed. It may set `CameraRig().Bounds` or any [camera setting](camera.md#settings), which the director then keeps (the world's blocks are applied before it runs). The same `room.Entered` value is sent as an event afterwards (`system.EventsOf[room.Entered]`), for systems such as music or a room name in the HUD |
 | `OnLeave` | none | Runs when the travelers leave a room for another one; `room.Left` has `From`, `To`, the old `Room` and `Scrolled`, and is sent as an event too. The room may stay loaded ([open borders](#open-borders)). Not for `Start` or a teleport inside a room |
+| `OnEnterWorld` | none | Runs when a world was entered, before its script's `Enter`. `room.WorldEntered` has `From`, `To`, `Room` and `Spawn`, and is sent as an event too |
+| `OnLeaveWorld` | none | Runs before a world is left, with everything in it still there. `room.WorldLeft` has `From` and `To`, and is sent as an event too |
 | `OnLoad` | none | Runs once for each room the director loads, after it spawned and before `OnEnter`. Use it to bring back what the room should remember |
 | `OnUnload` | none | Runs right before the director unloads a room, with the travelers already taken out of its objects. Use it to save what the room should remember. Not when the game closes or `Scene` is popped |
 | `OnError` | `log.Print` | Receives what goes wrong in a transition, in the loading of rooms and in the setup of open borders |
@@ -292,7 +305,7 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 
 ## From scripts
 
-Scripts call the director through the `room` namespace: `room.GoTo`, `room.GoToWith`, `room.GoToWorld`, `room.Room`, `room.World`, `room.Busy` and `room.JustEntered`, and reach its rooms with `room.Current`, `room.At`, `room.Of`, `room.Loaded` and `room.Scrolled` ([scripting](scripting.md#engine-namespaces)). A behavior hears of a change in `RoomEnter(self, from)` and `RoomLeave(self, to)` ([behaviors](scripting.md#behaviors)).
+Scripts call the director through the `room` namespace: `room.GoTo`, `room.GoToWith`, `room.GoToWorld`, `room.RestartWorld`, `room.Room`, `room.World`, `room.Busy` and `room.JustEntered`, and reach its rooms with `room.Current`, `room.At`, `room.Of`, `room.Loaded` and `room.Scrolled` ([scripting](scripting.md#engine-namespaces)). A behavior hears of a change in `RoomEnter(self, from)` and `RoomLeave(self, to)` ([behaviors](scripting.md#behaviors)).
 
 ## Not covered
 
