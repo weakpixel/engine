@@ -36,6 +36,25 @@ Now no object crosses, and only data does.
 - **An edit never runs the script.**
   Objects that a script makes have no place in the document, so the level editor shows what the file says and Play shows the rest.
 
+## Screen layers
+
+A status display or a menu lies on a layer of the world with `"screen": true` ([guide](../guide/engine/screen-layers.md)).
+
+- **In the world, not in `game.json`.**
+  The list of the game reached into every world, although nothing of a world outlives it any more, and it needed a second set of calls for the same things.
+  As world layers they share the table, the bands, the effects of a room, the script calls and the editor's layer list.
+- **A flag on an objects layer, not a kind.**
+  Everything an objects layer can do holds, and the flag only fixes its content to the screen.
+- **The layer gives the objects `ScreenSpace`.**
+  A prefab stays the same in a room and on the screen, and no spawn can forget the tag.
+- **A room's objects on it show only in the current room.**
+  Rooms next to it load ahead across open borders, and a hint must not show before the hero is there.
+  The tag `gfx.ScreenHidden` takes the others out of the extract's queries, so a drawn object costs no check.
+- **Its effect runs only while something is on it**, because a blur belongs to the menu that is open.
+- **A scene is told its layer when it is pushed** (`Engine.PushOnLayer`), not when it is made: the number depends on the world the game is in.
+- **A prefab names no layer.** The place that spawns it knows the world and its layers.
+- **Render layers from 10000 up belong to the game**, for one that has no world.
+
 ## What the engine records
 
 `Engine.BeginWorld` starts the record of a world for the scene the rooms belong to, and returns the one before, which `DeleteWorldObjects` deletes.

@@ -38,9 +38,8 @@ const maxPrefabDepth = 16
 //
 // A Prefab is immutable and safe for concurrent use.
 type Prefab struct {
-	key   string
-	name  string
-	layer string
+	key  string
+	name string
 	// parts are the objects, the root first, with nested prefabs and
 	// bases flattened in.
 	parts []prefabPart
@@ -154,7 +153,7 @@ func parsePrefab(key string, data []byte, src PrefabSource) (*Prefab, error) {
 		}
 		return ""
 	}
-	p := &Prefab{key: key, name: head.Name, layer: head.Layer, depth: 1}
+	p := &Prefab{key: key, name: head.Name, depth: 1}
 
 	// Flatten: plain objects as they are, instances expanded into their
 	// objects (the first object's base keeps its part ids, a nested
@@ -196,9 +195,7 @@ func parsePrefab(key string, data []byte, src PrefabSource) (*Prefab, error) {
 		rootID, prefix := in.ID, in.ID+"/"
 		if i == 0 {
 			// A variant keeps the base's part ids and, unless it names
-			// itself, the root's. Without a layer of its own it takes the
-			// base's too.
-			p.layer = cmp.Or(p.layer, dep.layer)
+			// itself, the root's.
 			rootID, prefix = cmp.Or(in.ID, dep.parts[0].id), ""
 		}
 		objs, err := dep.expandEntry(in.entry(), rootID, prefix)
@@ -428,12 +425,6 @@ func (p *Prefab) PartComponent(id, key string) (json.RawMessage, bool) {
 	raw, ok := p.parts[i].components[key]
 	return raw, ok
 }
-
-// Layer returns the top-level "layer" of the prefab file, or its base's when
-// it has none ("" for none): the name of the layer the whole prefab is drawn
-// on. This package gives it no meaning; package prefab applies it. The layer
-// of a prefab nested as a part is ignored.
-func (p *Prefab) Layer() string { return p.layer }
 
 // Component returns the expanded JSON of the root's component with key
 // "Name" or "group.Name" and whether the root has it. The result must not be

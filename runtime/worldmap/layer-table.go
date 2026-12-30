@@ -16,18 +16,16 @@ const (
 	MaxLayers = worldfile.MaxLayers
 )
 
-// LayerTable maps the layer ids of a world, or of a game's screen layers, to
-// render layers. It is a small value
-// that shares its id slice with the World it came from; copy it freely and
-// do not modify it. The zero LayerTable has no layers.
+// LayerTable maps the layer ids of a world to render layers. It is a small
+// value that shares its slices with the World it came from; copy it freely
+// and do not modify it. The zero LayerTable has no layers.
 //
 // Game code never writes band numbers: reordering a world's layers moves
 // every band by multiples of Stride, and the table follows.
 type LayerTable struct {
-	// first is the render layer the first band starts at: 0 for a world,
-	// ScreenBase for the screen layers.
-	first int16
-	ids   []string
+	ids []string
+	// screen says which layers are fixed to the screen, by index.
+	screen []bool
 }
 
 // NewLayerTable returns the table of layer ids, back to front. It copies
@@ -46,14 +44,28 @@ func NewLayerTable(ids ...string) LayerTable {
 	return LayerTable{ids: slices.Clone(ids)}
 }
 
-// tableOf returns the table of a decoded world.
-func tableOf(f *worldfile.File) LayerTable {
-	ids := make([]string, len(f.Layers))
+// TableOf returns the table of a checked world document.
+func TableOf(f *worldfile.File) LayerTable {
+	t := LayerTable{ids: make([]string, len(f.Layers)), screen: make([]bool, len(f.Layers))}
 	for i, l := range f.Layers {
-		ids[i] = l.ID
+		t.ids[i], t.screen[i] = l.ID, l.Screen
 	}
-	return LayerTable{ids: ids}
+	return t
 }
+
+// Screen reports whether the layer id is fixed to the screen ("screen" in the
+// world file); false for an unknown id and for a table of [NewLayerTable].
+func (t LayerTable) Screen(id string) bool {
+	i, ok := t.Index(id)
+	return ok && t.screenAt(i)
+}
+
+// ScreenBand is [LayerTable.Screen] for the layer that owns the render layer.
+func (t LayerTable) ScreenBand(layer int16) bool {
+	return layer >= 0 && t.screenAt(int(layer)/Stride)
+}
+
+func (t LayerTable) screenAt(i int) bool { return i < len(t.screen) && t.screen[i] }
 
 // Len returns the number of layers.
 func (t LayerTable) Len() int { return len(t.ids) }
@@ -82,7 +94,7 @@ func (t LayerTable) Base(id string) int16 {
 }
 
 // band returns the first render layer of layer i.
-func (t LayerTable) band(i int) int16 { return t.first + int16(i*Stride) }
+func (t LayerTable) band(i int) int16 { return int16(i * Stride) }
 
 // Layer returns Base(id) + offset.
 //

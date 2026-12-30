@@ -251,52 +251,13 @@ func (s *Session) Bounds(id string) (gfx.Rect, bool) {
 }
 
 // objectBounds returns bounds in the editor's world coordinate system. The
-// renderer keeps ScreenSpace positions in logical screen pixels; prefab stages
-// center those pixels for preview, while the world editor maps them through
-// its camera before tools frame, pick or outline them.
+// renderer keeps ScreenSpace positions in logical screen pixels; the view
+// shows them where [Session.screenView] says, and tools frame, pick and
+// outline them there.
 func (s *Session) objectBounds(e ecs.Entity) (gfx.Rect, int16, bool) {
 	r, layer, ok := bounds(s.e.World(), s.e.Stores().Sprites(), s.alpha, e)
 	if !ok || ecs.GetCompOrNil[gfx.ScreenSpace](s.e.World(), e) == nil {
 		return r, layer, ok
 	}
 	return s.screenRectToWorld(r), layer, true
-}
-
-func (s *Session) screenRectToWorld(r gfx.Rect) gfx.Rect {
-	if !s.InStage() {
-		cam, size := s.e.Camera(), s.screenSize()
-		return normRect(cam.ScreenToWorld(r.Min, size), cam.ScreenToWorld(r.Max, size))
-	}
-	center := s.screenPreviewCenter()
-	offset := gfx.Vec2{X: -center.X, Y: -center.Y}
-	return gfx.Rect{Min: r.Min.Add(offset), Max: r.Max.Add(offset)}
-}
-
-// objectWorldPoint converts p, in the space of e's Transform.Pos, to the
-// editor's world coordinates: they differ for a ScreenSpace object.
-func (s *Session) objectWorldPoint(e ecs.Entity, p gfx.Vec2) gfx.Vec2 {
-	if ecs.GetCompOrNil[gfx.ScreenSpace](s.e.World(), e) == nil {
-		return p
-	}
-	if !s.InStage() {
-		return s.e.Camera().ScreenToWorld(p, s.screenSize())
-	}
-	return p.Sub(s.screenPreviewCenter())
-}
-
-// objectPoint is the inverse of [Session.objectWorldPoint]: it converts the
-// world position p, such as the cursor, to the space of e's Transform.Pos.
-func (s *Session) objectPoint(e ecs.Entity, p gfx.Vec2) gfx.Vec2 {
-	if ecs.GetCompOrNil[gfx.ScreenSpace](s.e.World(), e) == nil {
-		return p
-	}
-	if !s.InStage() {
-		return s.e.Camera().WorldToScreen(p, s.screenSize())
-	}
-	return p.Add(s.screenPreviewCenter())
-}
-
-func (s *Session) screenPreviewCenter() gfx.Vec2 {
-	size := s.screenSize()
-	return gfx.Vec2{X: float32(size.X) / 2, Y: float32(size.Y) / 2}
 }

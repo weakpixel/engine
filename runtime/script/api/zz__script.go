@@ -81,7 +81,7 @@ func init() {
 		bind.Func{Name: "prefab.Load", Fn: script_prefab_Load, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any}, Results: []bind.Type{bind.Any}, Doc: "prefab.Load returns the prefab p, which a key loads: prefab.Load(key) starts loading a prefab whose key is built at run time."},
 		bind.Func{Name: "prefab.Ready", Fn: script_prefab_Ready, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any}, Results: []bind.Type{bind.Bool}, Doc: "prefab.Ready reports whether the prefab p is loaded and can spawn."},
 		bind.Func{Name: "prefab.Spawn", Fn: script_prefab_Spawn, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any, bind.Any}, Results: []bind.Type{bind.Entity}, Variadic: true, Doc: "prefab.Spawn queues spawning the prefab p with overrides (component values that replace or add the root's) and returns the root entity, which exists at the end of the stage and belongs to the calling system's scene, like world.Spawn. It fails for a prefab that is not ready: a constant key is loaded before the script starts, a key built at run time loads on first use (check prefab.Ready)."},
-		bind.Func{Name: "prefab.SpawnOnLayer", Fn: script_prefab_SpawnOnLayer, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any, bind.Int, bind.Any}, Results: []bind.Type{bind.Entity}, Variadic: true, Doc: "prefab.SpawnOnLayer queues spawning p with its drawn components in the screen-layer band beginning at base. The remaining arguments are ordinary prefab overrides. The prefab's serialized component values are preserved."},
+		bind.Func{Name: "prefab.SpawnOnLayer", Fn: script_prefab_SpawnOnLayer, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any, bind.Int, bind.Any}, Results: []bind.Type{bind.Entity}, Variadic: true, Doc: "prefab.SpawnOnLayer is Spawn onto the layer whose render layers begin at base: prefab.SpawnOnLayer(hud, room.Layer(\"status\")). The Layer of the prefab's objects is their order within that layer. On a layer of the world that is fixed to the screen, every object of the prefab is too, and its position is in screen pixels."},
 		bind.Func{Name: "rect.Center", Fn: script_rect_Center, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.StructOf[xmath.Rect]()}, Results: []bind.Type{bind.Vec2}, Doc: "rect.Center returns the middle point of r."},
 		bind.Func{Name: "rect.Centered", Fn: script_rect_Centered, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.Vec2, bind.Vec2}, Results: []bind.Type{bind.StructOf[xmath.Rect]()}, Doc: "rect.Centered returns the rectangle of size around c."},
 		bind.Func{Name: "rect.Contains", Fn: script_rect_Contains, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.StructOf[xmath.Rect](), bind.Vec2}, Results: []bind.Type{bind.Bool}, Doc: "rect.Contains reports whether p lies inside r (Min in, Max out)."},
@@ -113,23 +113,16 @@ func init() {
 		bind.Func{Name: "room.SetOwnLayerGlow", Fn: script_room_SetOwnLayerGlow, Params: []bind.Type{bind.String, bind.Float}, Doc: "room.SetOwnLayerGlow sets the strength of the glow of a layer for the active room only; 0 is none. It lasts as long as SetOwnLayerParam's change, with the same errors."},
 		bind.Func{Name: "room.SetOwnLayerParam", Fn: script_room_SetOwnLayerParam, Params: []bind.Type{bind.String, bind.Int, bind.Float}, Doc: "room.SetOwnLayerParam sets number i of the Params the shader of a layer's effect reads (0 is Params.x, 3 is Params.w) for the active room only, such as a storm that grows in one room. The effect may be the room's own or the world's. The change is gone when another room becomes the active one; SetLayerParam changes the world's value instead. An unknown layer, a layer without an effect in the room, or no world, is an error."},
 		bind.Func{Name: "room.World", Fn: script_room_World, Results: []bind.Type{bind.String}, Doc: "room.World returns the world key of the current room, \"\" before the first."},
+		bind.Func{Name: "scene.Layer", Fn: script_scene_Layer, Results: []bind.Type{bind.Int}, Doc: "scene.Layer returns the render layer PushOnLayer or ReplaceOnLayer opened the scene of the running script on, to put what the scene spawns there: prefab.SpawnOnLayer(menu, scene.Layer()). It is an error in a scene that was opened without a layer."},
 		bind.Func{Name: "scene.Name", Fn: script_scene_Name, Results: []bind.Type{bind.String}, Doc: "scene.Name returns the name of the scene whose system runs the script."},
 		bind.Func{Name: "scene.Pop", Fn: script_scene_Pop, Doc: "scene.Pop queues popping the top scene. It fails when only the root is on the stack (a push queued in the same tick does not count)."},
 		bind.Func{Name: "scene.Push", Fn: script_scene_Push, Params: []bind.Type{bind.String}, Doc: "scene.Push queues pushing the scene added under name. The change applies at the start of the next Update."},
+		bind.Func{Name: "scene.PushOnLayer", Fn: script_scene_PushOnLayer, Params: []bind.Type{bind.String, bind.Int}, Doc: "scene.PushOnLayer is Push for a scene that draws from a render layer on, such as a menu on a screen layer of the current world: scene.PushOnLayer(\"pause\", room.Layer(\"menus\")). Without DrawBelow in the scene's options, nothing on lower layers is drawn while it is open."},
 		bind.Func{Name: "scene.Replace", Fn: script_scene_Replace, Params: []bind.Type{bind.String}, Doc: "scene.Replace queues replacing the top scene with the scene added under name."},
+		bind.Func{Name: "scene.ReplaceOnLayer", Fn: script_scene_ReplaceOnLayer, Params: []bind.Type{bind.String, bind.Int}, Doc: "scene.ReplaceOnLayer is Replace for a scene that draws from a render layer on, as PushOnLayer does."},
 		bind.Func{Name: "scene.Top", Fn: script_scene_Top, Results: []bind.Type{bind.String}, Doc: "scene.Top returns the name of the top scene of the stack (\"root\" when nothing was pushed)."},
-		bind.Func{Name: "screen.Layer", Fn: script_screen_Layer, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Int}, Doc: "screen.Layer returns the first of the 100 render layers of the screen layer id (\"screenLayers\" of game.json), for an object built in code: Label{Layer: screen.Layer(\"menus\")}. Add 1 to 99 to order objects within it. An unknown layer is an error, as in every function here."},
-		bind.Func{Name: "screen.LayerClear", Fn: script_screen_LayerClear, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Color}, Doc: "screen.LayerClear returns the color SetLayerClear sets, to ease from the one it has. The errors are SetLayerParam's."},
-		bind.Func{Name: "screen.LayerGlow", Fn: script_screen_LayerGlow, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Float}, Doc: "screen.LayerGlow returns the strength SetLayerGlow sets, to ease from the one it has. The errors are SetLayerParam's."},
-		bind.Func{Name: "screen.LayerParam", Fn: script_screen_LayerParam, Params: []bind.Type{bind.String, bind.Int}, Results: []bind.Type{bind.Float}, Doc: "screen.LayerParam returns number i (0 to 3) of the Params of a screen layer's effect, to ease from the value it has. The errors are SetLayerParam's."},
-		bind.Func{Name: "screen.LayerVisible", Fn: script_screen_LayerVisible, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Bool}, Doc: "screen.LayerVisible reports whether a screen layer shows; false for an unknown layer."},
 		bind.Func{Name: "screen.PostOn", Fn: script_screen_PostOn, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Bool}, Doc: "screen.PostOn reports whether a post effect is switched on."},
 		bind.Func{Name: "screen.PostParam", Fn: script_screen_PostParam, Params: []bind.Type{bind.String, bind.Int}, Results: []bind.Type{bind.Float}, Doc: "screen.PostParam returns the number SetPostParam sets, to ease from the one it has."},
-		bind.Func{Name: "screen.ResetLayer", Fn: script_screen_ResetLayer, Params: []bind.Type{bind.String}, Doc: "screen.ResetLayer takes back what the game changed on a screen layer: its visibility and its effect are as the game's settings say. An unknown layer is an error."},
-		bind.Func{Name: "screen.SetLayerClear", Fn: script_screen_SetLayerClear, Params: []bind.Type{bind.String, bind.Color}, Doc: "screen.SetLayerClear sets the color a screen layer with an effect starts from in every frame; a zero alpha is transparent. It lasts as long as SetLayerParam's value, with the same errors."},
-		bind.Func{Name: "screen.SetLayerGlow", Fn: script_screen_SetLayerGlow, Params: []bind.Type{bind.String, bind.Float}, Doc: "screen.SetLayerGlow sets the strength of the glow of a screen layer with an effect; 0 is none. It lasts as long as SetLayerParam's value, with the same errors."},
-		bind.Func{Name: "screen.SetLayerParam", Fn: script_screen_SetLayerParam, Params: []bind.Type{bind.String, bind.Int, bind.Float}, Doc: "screen.SetLayerParam sets number i of the Params the shader of a screen layer's effect reads: 0 is Params.x, 3 is Params.w. The value stays until it is set again, in every room and world. A layer without an effect is an error."},
-		bind.Func{Name: "screen.SetLayerVisible", Fn: script_screen_SetLayerVisible, Params: []bind.Type{bind.String, bind.Bool}, Doc: "screen.SetLayerVisible shows or hides a screen layer with everything on it. An unknown layer is an error."},
 		bind.Func{Name: "screen.SetPost", Fn: script_screen_SetPost, Params: []bind.Type{bind.String, bind.Bool}, Doc: "screen.SetPost switches a post effect on or off: one of \"post\" in game.json, such as the scanlines a menu lets the player turn off. It lasts until it is called again. An unknown effect is an error, as in every function here."},
 		bind.Func{Name: "screen.SetPostParam", Fn: script_screen_SetPostParam, Params: []bind.Type{bind.String, bind.Int, bind.Float}, Doc: "screen.SetPostParam sets number i of a post effect: of the Params of its shader (0 is Params.x, 3 is Params.w), or of a bloom the threshold (0), the strength (1) or the radius (2). It lasts until it is set again."},
 		bind.Func{Name: "sound.Play", Fn: script_sound_Play, Keys: []bind.Key{bind.KeyOf[gfx.SoundHandle](0)}, Params: []bind.Type{bind.Any}, Doc: "sound.Play plays s once on the effects bus: sound.Play(\"sfx/jump.wav\"). A sound that is not loaded (yet) plays nothing, like every request of the sound queue."},
@@ -2086,6 +2079,24 @@ func script_room_World(c *goscript.Call) error {
 	return nil
 }
 
+// script_scene_Layer is the script glue of sceneLayer, scene.Layer in scripts.
+func script_scene_Layer(c *goscript.Call) error {
+	a, err := bind.Begin(c, "scene.Layer", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0, err := sceneLayer(p0)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(bind.IntValue(r0))
+	return nil
+}
+
 // script_scene_Name is the script glue of sceneName, scene.Name in scripts.
 func script_scene_Name(c *goscript.Call) error {
 	a, err := bind.Begin(c, "scene.Name", 0, false)
@@ -2137,6 +2148,30 @@ func script_scene_Push(c *goscript.Call) error {
 	return nil
 }
 
+// script_scene_PushOnLayer is the script glue of scenePushOnLayer, scene.PushOnLayer in scripts.
+func script_scene_PushOnLayer(c *goscript.Call) error {
+	a, err := bind.Begin(c, "scene.PushOnLayer", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.Int(1)
+	if err != nil {
+		return err
+	}
+	if err := scenePushOnLayer(p0, p1, int(p2)); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
 // script_scene_Replace is the script glue of sceneReplace, scene.Replace in scripts.
 func script_scene_Replace(c *goscript.Call) error {
 	a, err := bind.Begin(c, "scene.Replace", 1, false)
@@ -2157,90 +2192,9 @@ func script_scene_Replace(c *goscript.Call) error {
 	return nil
 }
 
-// script_scene_Top is the script glue of sceneTop, scene.Top in scripts.
-func script_scene_Top(c *goscript.Call) error {
-	a, err := bind.Begin(c, "scene.Top", 0, false)
-	if err != nil {
-		return err
-	}
-	p0, err := a.Context()
-	if err != nil {
-		return err
-	}
-	r0 := sceneTop(p0)
-	a.Return(goscript.String(string(r0)))
-	return nil
-}
-
-// script_screen_Layer is the script glue of screenLayer, screen.Layer in scripts.
-func script_screen_Layer(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.Layer", 1, false)
-	if err != nil {
-		return err
-	}
-	p0, err := a.Context()
-	if err != nil {
-		return err
-	}
-	p1, err := a.String(0)
-	if err != nil {
-		return err
-	}
-	r0, err := screenLayer(p0, p1)
-	if err != nil {
-		return a.Err(err)
-	}
-	a.Return(bind.IntValue(r0))
-	return nil
-}
-
-// script_screen_LayerClear is the script glue of screenLayerClear, screen.LayerClear in scripts.
-func script_screen_LayerClear(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.LayerClear", 1, false)
-	if err != nil {
-		return err
-	}
-	p0, err := a.Context()
-	if err != nil {
-		return err
-	}
-	p1, err := a.String(0)
-	if err != nil {
-		return err
-	}
-	r0, err := screenLayerClear(p0, p1)
-	if err != nil {
-		return a.Err(err)
-	}
-	a.Return(a.ColorValue(r0))
-	return nil
-}
-
-// script_screen_LayerGlow is the script glue of screenLayerGlow, screen.LayerGlow in scripts.
-func script_screen_LayerGlow(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.LayerGlow", 1, false)
-	if err != nil {
-		return err
-	}
-	p0, err := a.Context()
-	if err != nil {
-		return err
-	}
-	p1, err := a.String(0)
-	if err != nil {
-		return err
-	}
-	r0, err := screenLayerGlow(p0, p1)
-	if err != nil {
-		return a.Err(err)
-	}
-	a.Return(bind.FloatValue(r0))
-	return nil
-}
-
-// script_screen_LayerParam is the script glue of screenLayerParam, screen.LayerParam in scripts.
-func script_screen_LayerParam(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.LayerParam", 2, false)
+// script_scene_ReplaceOnLayer is the script glue of sceneReplaceOnLayer, scene.ReplaceOnLayer in scripts.
+func script_scene_ReplaceOnLayer(c *goscript.Call) error {
+	a, err := bind.Begin(c, "scene.ReplaceOnLayer", 2, false)
 	if err != nil {
 		return err
 	}
@@ -2256,17 +2210,15 @@ func script_screen_LayerParam(c *goscript.Call) error {
 	if err != nil {
 		return err
 	}
-	r0, err := screenLayerParam(p0, p1, int(p2))
-	if err != nil {
+	if err := sceneReplaceOnLayer(p0, p1, int(p2)); err != nil {
 		return a.Err(err)
 	}
-	a.Return(bind.FloatValue(r0))
 	return nil
 }
 
-// script_screen_LayerVisible is the script glue of screenLayerVisible, screen.LayerVisible in scripts.
-func script_screen_LayerVisible(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.LayerVisible", 1, false)
+// script_scene_Top is the script glue of sceneTop, scene.Top in scripts.
+func script_scene_Top(c *goscript.Call) error {
+	a, err := bind.Begin(c, "scene.Top", 0, false)
 	if err != nil {
 		return err
 	}
@@ -2274,12 +2226,8 @@ func script_screen_LayerVisible(c *goscript.Call) error {
 	if err != nil {
 		return err
 	}
-	p1, err := a.String(0)
-	if err != nil {
-		return err
-	}
-	r0 := screenLayerVisible(p0, p1)
-	a.Return(goscript.Bool(bool(r0)))
+	r0 := sceneTop(p0)
+	a.Return(goscript.String(string(r0)))
 	return nil
 }
 
@@ -2328,126 +2276,6 @@ func script_screen_PostParam(c *goscript.Call) error {
 		return a.Err(err)
 	}
 	a.Return(bind.FloatValue(r0))
-	return nil
-}
-
-// script_screen_ResetLayer is the script glue of screenResetLayer, screen.ResetLayer in scripts.
-func script_screen_ResetLayer(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.ResetLayer", 1, false)
-	if err != nil {
-		return err
-	}
-	p0, err := a.Context()
-	if err != nil {
-		return err
-	}
-	p1, err := a.String(0)
-	if err != nil {
-		return err
-	}
-	if err := screenResetLayer(p0, p1); err != nil {
-		return a.Err(err)
-	}
-	return nil
-}
-
-// script_screen_SetLayerClear is the script glue of screenSetLayerClear, screen.SetLayerClear in scripts.
-func script_screen_SetLayerClear(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.SetLayerClear", 2, false)
-	if err != nil {
-		return err
-	}
-	p0, err := a.Context()
-	if err != nil {
-		return err
-	}
-	p1, err := a.String(0)
-	if err != nil {
-		return err
-	}
-	p2, err := a.Color(1)
-	if err != nil {
-		return err
-	}
-	if err := screenSetLayerClear(p0, p1, p2); err != nil {
-		return a.Err(err)
-	}
-	return nil
-}
-
-// script_screen_SetLayerGlow is the script glue of screenSetLayerGlow, screen.SetLayerGlow in scripts.
-func script_screen_SetLayerGlow(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.SetLayerGlow", 2, false)
-	if err != nil {
-		return err
-	}
-	p0, err := a.Context()
-	if err != nil {
-		return err
-	}
-	p1, err := a.String(0)
-	if err != nil {
-		return err
-	}
-	p2, err := a.Float(1)
-	if err != nil {
-		return err
-	}
-	if err := screenSetLayerGlow(p0, p1, float32(p2)); err != nil {
-		return a.Err(err)
-	}
-	return nil
-}
-
-// script_screen_SetLayerParam is the script glue of screenSetLayerParam, screen.SetLayerParam in scripts.
-func script_screen_SetLayerParam(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.SetLayerParam", 3, false)
-	if err != nil {
-		return err
-	}
-	p0, err := a.Context()
-	if err != nil {
-		return err
-	}
-	p1, err := a.String(0)
-	if err != nil {
-		return err
-	}
-	p2, err := a.Int(1)
-	if err != nil {
-		return err
-	}
-	p3, err := a.Float(2)
-	if err != nil {
-		return err
-	}
-	if err := screenSetLayerParam(p0, p1, int(p2), float32(p3)); err != nil {
-		return a.Err(err)
-	}
-	return nil
-}
-
-// script_screen_SetLayerVisible is the script glue of screenSetLayerVisible, screen.SetLayerVisible in scripts.
-func script_screen_SetLayerVisible(c *goscript.Call) error {
-	a, err := bind.Begin(c, "screen.SetLayerVisible", 2, false)
-	if err != nil {
-		return err
-	}
-	p0, err := a.Context()
-	if err != nil {
-		return err
-	}
-	p1, err := a.String(0)
-	if err != nil {
-		return err
-	}
-	p2, err := a.Bool(1)
-	if err != nil {
-		return err
-	}
-	if err := screenSetLayerVisible(p0, p1, p2); err != nil {
-		return a.Err(err)
-	}
 	return nil
 }
 

@@ -146,7 +146,7 @@ func TestSpawn(t *testing.T) {
 	}
 }
 
-func TestSpawnReservedOnLayerWithoutSerializedLayer(t *testing.T) {
+func TestSpawnReservedOnLayer(t *testing.T) {
 	f := newFixture(t)
 	h := f.load(t, f.srv.Global(), "prefabs/goblin.prefab.json")
 	f.settle()

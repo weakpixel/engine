@@ -425,6 +425,12 @@ type EmitterOverride struct {
 // +game:component
 type ScreenSpace struct{}
 
+// ScreenHidden keeps an entity with [ScreenSpace] from being drawn. The engine
+// sets and removes it on the objects a room placed on a screen layer of its
+// world, which only show while that room is the active one; it is no part of
+// saved data.
+type ScreenHidden struct{}
+
 // Insets are the widths of the four borders of a nine-slice image, in pixels
 // of the source image.
 type Insets struct {

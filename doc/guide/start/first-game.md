@@ -3,7 +3,7 @@
 In this tutorial you build a small complete game: walk around, collect three gems, avoid a guard, and leave through a door that opens when you have them all.
 It is a [script game](../engine/script-games.md), so you need the `wpix` command and a text editor, no Go and no artwork ([install](install.md)).
 
-You will use a behavior, a prefab, collision events, a script library, a system, a HUD and two rooms.
+You will use a behavior, a prefab, collision events, a script library, a world script, a HUD and two rooms.
 The finished files are in the folder [`first-game`](first-game/game.gs), and a test plays them, so you can compare when something does not work.
 
 - [1. Create and run the project](#1-create-and-run-the-project)
@@ -138,9 +138,8 @@ Then delete the folder `assets/global/lib/walker` and change `main` so that it n
 ```go
 func main() {
 	engine.Collision()
+}
 ```
-
-Close `main` with a `}` on the next line for now; step 5 adds one more call.
 
 Save `game.gs` last, and walk again.
 The hero stops at the edges of the room now.
@@ -150,7 +149,7 @@ If a file has a mistake, run `wpix assets check`: it lists missing files and bro
 ## 4. Add gems
 
 First give the collision layers names, so you can remember what the numbers mean.
-Every key of `game.json` but the last ends with a comma, so add one after `start`.
+Add them before `start`.
 
 `game.json`:
 
@@ -275,12 +274,17 @@ Restart the game and walk over a gem: it disappears.
 ## 5. Show the count
 
 Text on the screen must not move with the camera and must be above every room.
-Give the game a [screen layer](../engine/screen-layers.md) for it.
+A layer of the world with `"screen": true` does that: it is a [screen layer](../engine/screen-layers.md).
+Add one after `main`, and name a script for the world.
 
-`game.json`:
+`assets/start/start.world.json`:
 
 ```json
-"screenLayers": [{ "id": "hud" }]
+"layers": [
+  { "id": "main", "kind": "objects" },
+  { "id": "hud", "kind": "objects", "screen": true }
+],
+"script": "start/lib/setup",
 ```
 
 Create `assets/global/hud.prefab.json`:
@@ -288,61 +292,48 @@ Create `assets/global/hud.prefab.json`:
 ```json
 {
   "name": "HUD",
-  "layer": "hud",
   "objects": [
     {
       "id": "gems",
       "components": {
         "Transform": { "Pos": { "X": 8, "Y": 8 } },
         "Label": { "Text": "Gems" },
-        "ScreenSpace": {}
+        "Script": { "File": "global/hud.gs" }
       }
     }
   ]
 }
 ```
 
-`ScreenSpace` makes `Pos` a position on the screen, with (0, 0) in the top-left corner.
+On a screen layer, `Pos` is a position on the screen, with (0, 0) in the top-left corner.
 
-The HUD belongs to the game and not to one room, so a **system** makes it.
-A system is a struct type in a library; `Init` runs once and `Update` every tick.
-Create `assets/global/lib/hud/hud.gs`:
+Its behavior writes the current count into the text.
+Create `assets/global/hud.gs`:
 
 ```go
-package hud
+package behavior
 
 import "global/lib/score"
 
-// Hud shows the number of gems in a corner of the screen.
-type Hud struct {
-	label Entity
-}
-
-// Init spawns the text once, when the game starts.
-func (h *Hud) Init() {
-	h.label = prefab.Spawn("global/hud.prefab.json")
-}
-
-// Update writes the current count into the text.
-func (h *Hud) Update(dt) {
-	if world.Alive(h.label) {
-		h.label.Label.Text = "Gems " + string(score.Gems) + " of " + string(score.Goal)
-	}
+// Update shows the number of gems.
+func Update(self, dt) {
+	self.Label.Text = "Gems " + string(score.Gems) + " of " + string(score.Goal)
 }
 ```
 
-Behaviors run by themselves, but a system runs only when `main` adds it.
-
-`game.gs`:
+The HUD belongs to the world and not to one room, so the script of the world places it.
+Create `assets/start/lib/setup/setup.gs`:
 
 ```go
-func main() {
-	engine.Collision()
-	engine.System(engine.Simulate, "hud", "global/lib/hud", "Hud")
+package setup
+
+// Enter runs when the game enters the world, and not between its rooms.
+func Enter(from, spawn) {
+	prefab.SpawnOnLayer("global/hud.prefab.json", room.Layer("hud"))
 }
 ```
 
-`engine.Simulate` is the [stage](../engine/engine.md#tick-order) for game logic.
+[The world script](../engine/worlds.md#the-world-script) can also spawn the hero, for a game with several worlds.
 
 ## 6. Add a guard
 

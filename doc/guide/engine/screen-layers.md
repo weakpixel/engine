@@ -1,123 +1,137 @@
 # Screen layers
 
-A screen layer is a named layer that belongs to the game and draws above every [world](worlds.md): a HUD, a dialog box, a minimap, a pause menu.
-You choose the names and their order, and each layer can have an effect, which is a shader over everything on it.
-The engine gives no name a meaning, and a game without screen layers behaves as before.
+A screen layer is a layer of a [world](worlds.md) that is fixed to the screen: a status display, a dialog box, a minimap, a pause menu.
+What is on it ignores the camera, and its position is a position on the screen, with (0, 0) in the top-left corner.
 
-A script game lists them back to front in [`game.json`](game-config.md):
+It is an `objects` layer with `"screen": true`, in the `layers` of the world file:
 
 ```json
-{
-  "screenLayers": [
-    { "id": "status" },
-    { "id": "menus",
-      "effect": { "shader": "global/menus/blur.kage", "params": [320, 180, 0, 0], "sampleBelow": true } }
-  ]
+"layers": [
+  { "id": "ground", "kind": "tiles", "tilesets": ["forest"] },
+  { "id": "actors", "kind": "objects" },
+  { "id": "status", "kind": "objects", "screen": true },
+  { "id": "menus", "kind": "objects", "screen": true,
+    "effect": { "shader": "global/menus/blur.kage", "params": [320, 180, 0, 0], "sampleBelow": true } }
+]
+```
+
+You choose the names, and no name has a meaning to the engine.
+A screen layer keeps its place in the list like any other layer: put it last to draw above the world, or first for a backdrop that stands still.
+Each world has its own; a world without one simply has no menus of that kind.
+
+- [Putting something on it](#putting-something-on-it)
+- [The effect](#the-effect)
+- [Menus](#menus)
+- [While the game runs](#while-the-game-runs)
+- [Without a world](#without-a-world)
+- [In the editor](#in-the-editor)
+
+## Putting something on it
+
+Everything placed on a screen layer gets the component [`ScreenSpace`](components.md#screenspace), the parts of a prefab and attached objects included.
+You need not add it yourself, so the same prefab works on a screen layer and in a room.
+
+**For the whole world**, such as the status display: spawn it in [the world script](worlds.md#the-world-script).
+
+```go
+// forest/lib/setup/setup.gs
+package setup
+
+func Enter(from, spawn) {
+	prefab.SpawnOnLayer("global/hud/status.prefab.json", room.Layer("status"))
 }
 ```
 
-A Go game sets the same list in its config:
+`prefab.SpawnOnLayer(key, layer, overrides...)` is `prefab.Spawn` onto a layer, whichever it is.
+The `Layer` of the prefab's sprites and labels, from 0 to 99, is then their order within that layer; one outside that range stays as it is, and so does an attached object that takes its layer [from its parent](hierarchy.md).
+
+**For one room**, such as a hint or a sign in a corner: place the object in the room, with `"layer": "status"`.
+It shows only while that room is the current one, also when the game has loaded the rooms next to it for an [open border](rooms.md#open-borders).
+The current room is the one whose own layer effects show ([`Engine.ApplyRoomEffects`](worlds.md#a-rooms-own-effects)).
+
+**An object built in code** needs the component and the layer:
 
 ```go
-e := game.New(game.Config{
-	ScreenLayers: []worldmap.ScreenLayer{
-		{ID: "status"},
-		{ID: "menus", Effect: &worldfile.Effect{Shader: "global/menus/blur.kage", SampleBelow: true}},
-	},
-})
-```
-
-`effect` has the fields of a [world layer's effect](worlds.md#layers): `shader`, `params`, `blend`, `clear`, `sampleBelow` and [`glow`](worlds.md#a-layer-that-glows).
-Unlike a world layer's, its shader runs only while something is on the layer, so the effect of a pause screen comes and goes with its prefab.
-Its shader loads into the global scope at the start.
-
-A screen layer sets the order and the effect, nothing else:
-
-- It does not fix objects to the screen. A sprite or label that must stay in place while the camera moves has the [`ScreenSpace`](components.md#screenspace) component; one that does not, such as fog above every room, moves with the world.
-- It does not pause the game. That is a [scene](engine.md#scenes) with `PauseTime`.
-
-## Putting a prefab on a layer
-
-A legacy prefab may name its layer once, beside `objects`, for all its objects. New code should choose the layer at the spawn site, so the prefab remains reusable:
-
-```json
-{
-  "layer": "menus",
-  "objects": [
-    { "id": "menu", "components": {
-        "Transform": { "Pos": { "X": 140, "Y": 80 } },
-        "Label": { "Text": "Paused", "Layer": 1 } } }
-  ]
-}
-```
-
-- `Layer` of a `Sprite`, `NineSlice`, `ParallaxPanel`, `Label` or `ParticleEmitter` is then the order within the layer, from 0 to 99.
-- This holds for every spawn from code and scripts, also for a component passed as an override. An override whose `Layer` is outside 0 to 99 keeps that number as it is.
-- An attached object that takes its layer [from its parent](hierarchy.md) keeps doing so.
-- A prefab built from another one is on that one's layer unless it names its own. The layer of a prefab nested as a part is ignored: the outer prefab decides.
-- An instance placed in a room is drawn on the world layer the room gives it.
-
-Scripts use `prefab.SpawnOnLayer` with the value returned by `screen.Layer`:
-
-```go
-prefab.SpawnOnLayer("global/hud/coin.prefab.json", screen.Layer("status"),
-	comp.Transform{Pos: vec2(12, 28)})
-```
-
-This preserves the prefab's component and asset values and moves every drawable root or part into the selected band. A child whose layer comes from its parent keeps its hierarchy-relative placement. Existing top-level `layer` fields remain supported for compatibility.
-
-## In a scene
-
-`Layer` of a scene's options hides what is below it when `DrawBelow` is off. In `game.gs` it takes a name:
-
-```go
-engine.Scene("pause", engine.SceneOptions{Layer: "menus", DrawBelow: true, PauseTime: true})
-```
-
-## While the game runs
-
-Scripts change a layer through `screen`, with the calls [`room`](worlds.md#layers) has for the layers of a world:
-
-```go
-screen.SetLayerParam("menus", 2, 0.5)            // Params.z of the shader
-screen.SetLayerClear("menus", rgba(0, 0, 0, 128))
-screen.SetLayerVisible("status", false)
 world.Spawn(comp.Transform{Pos: vec2(8, 8)}, comp.ScreenSpace{},
-	comp.Label{Text: "Hi", Layer: screen.Layer("status")}) // an object built in code
+	comp.Label{Text: "Hi", Layer: room.Layer("status") + 1})
+```
+
+In Go, `prefab.Prefab.SpawnOnLayer(layer, overrides...)` spawns a prefab on `e.WorldLayers().Base("status")`.
+
+## The effect
+
+A screen layer can have an `effect` with the fields of [every world layer](worlds.md#layers), [`glow`](worlds.md#a-layer-that-glows) included, and a room can change it with [its own effects](worlds.md#a-rooms-own-effects).
+One thing differs: the shader of a screen layer runs only while something is on the layer.
+So the blur of a pause menu comes and goes with the menu.
+
+## Menus
+
+A menu is a [scene](engine.md#scenes) opened on a layer.
+In `game.gs`:
+
+```go
+pause := engine.Scene("pause", engine.SceneOptions{DrawBelow: true, PauseTime: true})
+pause.System(engine.Input, "menu", "global/lib/menu", "Pause")
+```
+
+Anywhere in a script:
+
+```go
+scene.PushOnLayer("pause", room.Layer("menus"))
+```
+
+The system of the scene spawns its content on the layer the scene was opened on.
+Closing the scene deletes it, so the system makes it again the next time:
+
+```go
+// global/lib/menu/menu.gs
+package menu
+
+type Pause struct {
+	panel Entity
+}
+
+func (p *Pause) Update(dt) {
+	if !world.Alive(p.panel) {
+		p.panel = prefab.SpawnOnLayer("global/ui/pause.prefab.json", scene.Layer())
+	}
+	if input.Player(0).JustPressed("pause") {
+		scene.Pop()
+	}
+}
 ```
 
 | Script | Go | Does |
 | --- | --- | --- |
-| `screen.Layer(id)` | `e.ScreenLayers().Base(id)` | The first render layer of the layer; add 1 to 99 for the order within it |
-| `screen.SetLayerVisible(id, on)`, `LayerVisible(id)` | `e.SetScreenLayerVisible(id, on)`, `ScreenLayerVisible(id)` | Hide and show the layer |
-| `screen.SetLayerParam(id, i, v)`, `LayerParam(id, i)` | `e.SetScreenLayerParam(id, i, v)`, `ScreenLayerParam(id, i)` | Set and read one number of the effect's `Params` |
-| `screen.SetLayerClear(id, color)`, `LayerClear(id)` | `e.SetScreenLayerClear(id, color)`, `ScreenLayerClear(id)` | Set and read the effect's clear color |
-| `screen.SetLayerGlow(id, strength)`, `LayerGlow(id)` | `e.SetScreenLayerGlow(id, strength)`, `ScreenLayerGlow(id)` | Set and read the strength of the effect's glow |
-| `screen.ResetLayer(id)` | `e.ResetScreenLayer(id)` | Take back every change of the layer |
-| | `e.ScreenLayerGroup(id)` | Change any other option of the [group](post-processing.md#layer-groups) but its range |
+| `scene.PushOnLayer(name, layer)` | `e.PushOnLayer(s, layer)` | Open a scene on a render layer |
+| `scene.ReplaceOnLayer(name, layer)` | `e.ReplaceOnLayer(s, layer)` | Put it in the place of the top scene |
+| `scene.Layer()` | `s.Layer()` | The layer the scene was opened on; an error (in Go `false`) after a plain `Push` |
 
-A change lasts until the next one, in every room and world.
-The level editor takes all of them back when Play stops (`e.ResetScreenLayers`).
-The calls allocate nothing.
-A layer needs an effect in the list before code can change it.
-The Go methods panic for a wrong use, such as `game: SetScreenLayerParam: unknown layer "<id>"`, with the texts of the [world layer methods](worlds.md#layers).
+With `DrawBelow` off, a scene opened on a layer hides everything on the layers below it: a full-screen inventory.
+A screen layer does not pause the game; that is `PauseTime` of the scene.
 
-## Render layers
+A change to another world closes the open scenes and deletes what the world script spawned, because the next world has layers of its own.
 
-Layer `i` of the list owns the 100 render layers from `10000 + 100*i`, and a game has at most 100 screen layers.
-A world uses 0 to 9999, so the two never overlap.
-You need these numbers only to keep a range of your own free: `engine.Group` and `render.GroupConfig.Add` work on any layer that no screen layer with an effect uses, and `engine.Group` refuses every screen layer.
+## While the game runs
 
-## Errors
+Scripts and Go code change a screen layer with the calls that [every world layer](worlds.md#layers) has:
 
-| Where | Message |
-| --- | --- |
-| `game.json` | `game.json:4:5: screenLayers: ...`: a missing or repeated `id`, more than 100 layers, a bad effect |
-| `game.gs` | `engine.Scene: Layer: game.json has no screen layer "<id>"`, and `engine.Group: ... belong to the screen layer "<id>" of game.json; give that layer an effect instead` |
-| A prefab | `layer: the game has no screen layer "<id>"`, and `<component>.Layer <n> is outside 0..99`; the prefab fails to load. [`wpix assets check`](../tools.md#assets) reports an unknown layer in a script game before it runs |
-| A script | `the game has no screen layer "<id>"`, `screen layer "<id>" has no effect` |
-| Go, panics | `game: Config.ScreenLayers: ...`, `game: SetScreenLayerVisible: unknown layer "<id>"` |
+```go
+room.SetLayerVisible("status", false)
+room.SetLayerParam("menus", 2, 0.5) // Params.z of the shader
+```
 
-The [editor](editor.md)'s prefab stage is a content preview: it shows plain prefab content and never applies a screen-layer effect or backdrop. Screen-layer effects remain game-owned settings from `game.json`.
+Ask for `room.Layer(id)` when you spawn and do not keep the number: another world has its layers in other places.
+
+## Without a world
+
+A Go game without worlds has no screen layers.
+It gives its objects `gfx.ScreenSpace` and a render layer of its choice.
+Worlds use the render layers 0 to 9999, so those from 10000 up are free for the game, also for a [group](post-processing.md#layer-groups) with an effect ([a pause menu](../recipes/pause-menu.md) in code).
+
+## In the editor
+
+The room view shows the objects on a screen layer inside the camera frame, where a game screen shows them, and saves their screen positions.
+What a world script spawns shows in Play only.
 
 Recipes: [a menu room and a pause overlay](../recipes/menu-and-overlay.md), [a pause menu](../recipes/pause-menu.md).

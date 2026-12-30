@@ -27,7 +27,6 @@ import (
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/runtime/sound"
-	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // Config configures an [Engine]. The zero value is valid: every field has a
@@ -126,23 +125,13 @@ type Config struct {
 	// camera stays where your systems put it. New panics like
 	// [camera.Rig.Check] for an unknown Mode, Axes or Zoom mode.
 	CameraRig camera.Rig
-	// ScreenLayers are the layers above every world, back to front, each
-	// with an optional effect: what a dialog, a minimap or a pause menu is
-	// drawn on. A prefab names one with "layer"; [Engine.ScreenLayers]
-	// gives code their render layers. New panics for a bad list
-	// (worldmap.CheckScreenLayers).
-	ScreenLayers []worldmap.ScreenLayer
-	// Post are effects over the finished picture, screen layers included, in
+	// Post are effects over the finished picture, menus and status display included, in
 	// the order they run. They come before every pass that code adds to
 	// [Engine.Post], and [Engine.SetPost] switches them by name.
 	// [Engine.UpdatePost] and [Engine.ReconfigurePost] take another list while
 	// the game runs. New copies the list and panics for a bad one
 	// ([CheckPostEffects]).
 	Post []PostEffect
-	// UnknownScreenLayers loads a prefab whose layer is not in ScreenLayers
-	// and leaves its objects on their own layers, instead of failing it. A
-	// prefab editor that does not know the game sets it.
-	UnknownScreenLayers bool
 	// NoRoomCamera stops the engine from applying the camera blocks of a
 	// world and its rooms, and a room's rectangle as the camera bounds,
 	// when a room spawns (see worlds.md). The game then applies

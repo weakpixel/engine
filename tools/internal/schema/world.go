@@ -90,11 +90,12 @@ func worldSchema(comps []god.ComponentSchema) map[string]any {
 		kinds = append(kinds, k)
 	}
 	layer := objS("A world layer, defined once for every room: its kind and settings, and a band of render layers, in draw order.", []string{"id", "kind"}, map[string]any{
-		"id":    strS("Unique in the world."),
-		"kind":  map[string]any{"enum": kinds, "description": "tiles: cells of its tilesets; image: a picture; objects: the objects whose layer names it."},
-		"name":  strS("Label for editors."),
-		"props": custom,
-		"ySort": boolS("Objects layers: draw the band sorted by Y."),
+		"id":     strS("Unique in the world."),
+		"kind":   map[string]any{"enum": kinds, "description": "tiles: cells of its tilesets; image: a picture; objects: the objects whose layer names it."},
+		"name":   strS("Label for editors."),
+		"props":  custom,
+		"ySort":  boolS("Objects layers: draw the band sorted by Y."),
+		"screen": boolS("Objects layers: what is placed on it is fixed to the screen and ignores the camera, such as a status display or a menu; positions in a room are screen positions."),
 		"effect": objS("Draw the band into its own image and composite it.", nil, map[string]any{
 			"shader":      xAsset(strS("A Kage shader for the composite."), "shader"),
 			"params":      params,

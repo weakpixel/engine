@@ -32,7 +32,7 @@ func NewNineSliceExtract(w *ecs.World) *NineSliceExtract {
 	return &NineSliceExtract{
 		view:     ecs.NewView2[gfx.Transform, gfx.NineSlice](w, ecs.Without[hierarchy.Parent](), ecs.Without[gfx.ScreenSpace]()),
 		children: ecs.NewView3[gfx.Transform, gfx.NineSlice, hierarchy.Parent](w, ecs.Without[gfx.ScreenSpace]()),
-		screen:   ecs.NewView3[gfx.Transform, gfx.NineSlice, gfx.ScreenSpace](w),
+		screen:   ecs.NewView3[gfx.Transform, gfx.NineSlice, gfx.ScreenSpace](w, ecs.Without[gfx.ScreenHidden]()),
 	}
 }
 

@@ -42,7 +42,7 @@ func NewSpriteExtract(w *ecs.World) *SpriteExtract {
 	return &SpriteExtract{
 		view:     ecs.NewView2[gfx.Transform, gfx.Sprite](w, ecs.Without[hierarchy.Parent](), ecs.Without[gfx.ScreenSpace]()),
 		children: ecs.NewView3[gfx.Transform, gfx.Sprite, hierarchy.Parent](w, ecs.Without[gfx.ScreenSpace]()),
-		screen:   ecs.NewView3[gfx.Transform, gfx.Sprite, gfx.ScreenSpace](w),
+		screen:   ecs.NewView3[gfx.Transform, gfx.Sprite, gfx.ScreenSpace](w, ecs.Without[gfx.ScreenHidden]()),
 	}
 }
 

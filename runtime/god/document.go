@@ -109,13 +109,10 @@ func DeserializeWith(world *ecs.World, r io.Reader, existing map[string]ecs.Enti
 type documentHead struct {
 	// Name is a label for editors, "" for none.
 	Name string `json:"name"`
-	// Layer is the layer a prefab is drawn on (see [Prefab.Layer]), ""
-	// for none.
-	Layer string `json:"layer"`
 }
 
 // readDocument reads a serialized GOD document: {"name": "...", "objects":
-// [...]}, nothing else but the optional keys of a documentHead, and nothing
+// [...]}, nothing else but an optional "name", and nothing
 // after it. Only prefabs keep the head.
 func readDocument(r io.Reader) (insts []instance, head documentHead, err error) {
 	dec := json.NewDecoder(r)

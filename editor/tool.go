@@ -18,9 +18,7 @@ import (
 // Init implements [game.Tool]: it attaches the session to e.
 func (s *Session) Init(e *game.Engine) {
 	s.e = e
-	if s.cfg.Stage != nil {
-		e.AddExtract(stagePreviewExtract{})
-	}
+	e.AddExtract(screenPreviewExtract{s})
 	s.showPost()
 	s.showLayerEffects()
 }
@@ -257,7 +255,6 @@ func (s *Session) Stop() {
 		s.e.ApplyRoomEffects(rm)
 	}
 	s.e.ResetWorldLayers()
-	s.e.ResetScreenLayers()
 	s.e.ResetPost()
 	if s.cfg.OnReset != nil {
 		s.cfg.OnReset(s.e)
@@ -482,7 +479,7 @@ func (s *Session) showPost() { s.e.ShowPost(s.play || s.postShown) }
 
 // SetLayerEffects shows (the default) or hides the effects of all layers in
 // edit mode, since a darkness, a fog or a heat haze can be in the way of
-// editing: the effects of world layers, of rooms and of screen layers, and
+// editing: the effects of world layers, and of rooms, and
 // the shaders of tile and image layers ([render.LayerConfig.SetPlain]). It
 // changes no document. Play always has them.
 func (s *Session) SetLayerEffects(show bool) {

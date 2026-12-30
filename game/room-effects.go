@@ -1,5 +1,10 @@
 package game
 
+import (
+	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/gfx"
+)
+
 // roomEffects is the engine's record of the active room, whose own layer
 // effects show (worldfile.Room.Effects).
 type roomEffects struct {
@@ -9,6 +14,9 @@ type roomEffects struct {
 	owner *Room
 	// version is the version of owner's world the values were read from.
 	version uint32
+	// screenChanged says that owner or the spawned rooms changed since
+	// syncScreenObjects ran.
+	screenChanged bool
 }
 
 // ApplyRoomEffects makes rm the room whose own layer effects show, as if it
@@ -51,6 +59,7 @@ func (e *Engine) EaseRoomEffects(rm *Room, seconds float32) {
 func (e *Engine) useRoomEffects(rm *Room, seconds float32) {
 	rm.effects = true
 	e.effects.owner = rm
+	e.effects.screenChanged = true
 	e.showRoomEffects(true, seconds)
 }
 
@@ -107,6 +116,7 @@ func (e *Engine) leaveRoomEffects(rm *Room) {
 		return
 	}
 	e.effects.owner = nil
+	e.effects.screenChanged = true
 	for i := len(e.rooms) - 1; i >= 0; i-- {
 		// Not just any room, as for the camera: one loaded beside the
 		// active one, such as a neighbor in the level editor, never shows
@@ -117,4 +127,36 @@ func (e *Engine) leaveRoomEffects(rm *Room) {
 		}
 	}
 	e.showRoomEffects(true, 0)
+}
+
+// syncScreenObjects shows the objects that the active room placed on its
+// world's screen layers and hides those of the other rooms: rooms that are
+// loaded side by side share the screen, not their hints and signs. It changes
+// components, so it runs between systems, right before the frame is
+// collected. Without another active room or a new one it does nothing.
+func (e *Engine) syncScreenObjects() {
+	if !e.effects.screenChanged {
+		return
+	}
+	e.effects.screenChanged = false
+	for _, rm := range e.rooms {
+		if !rm.isSpawnedInWorld() {
+			continue
+		}
+		hide := e.effects.owner != nil && rm != e.effects.owner
+		for _, en := range rm.world.screen {
+			if e.world.IsAlive(en) {
+				setScreenHidden(e.world, en, hide)
+			}
+		}
+	}
+}
+
+func setScreenHidden(w *ecs.World, en ecs.Entity, hide bool) {
+	switch has := ecs.HasComp[gfx.ScreenHidden](w, en); {
+	case hide && !has:
+		ecs.SetComp(w, en, gfx.ScreenHidden{})
+	case !hide && has:
+		ecs.RemoveComp[gfx.ScreenHidden](w, en)
+	}
 }

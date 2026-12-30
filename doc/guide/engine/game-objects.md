@@ -117,7 +117,7 @@ A field left out has its default (`Scale` 1, `Speed` 1, the rest zero), and edit
 
 A prefab file may carry an optional top-level `"name"`, a label for editors (`Prefab.Name()`).
 
-An optional top-level `"layer"` names the [screen layer](screen-layers.md#putting-a-prefab-on-a-layer) all objects of the prefab draw on when code or a script spawns it (`Prefab.Layer()`).
+A prefab names no layer: a room's record or the code that spawns it chooses one.
 
 **In a room**, an entry names the prefab and overrides what differs:
 
@@ -155,7 +155,7 @@ if prefabs.Ready(goblin) {
 
 A prefab is parsed and validated on a decode worker, then bound to the World once: spawning reads no JSON (see `BenchmarkPrefabSpawn`). The base of a variant and every prefab a prefab nests are dependencies, so such a prefab is Ready after them, reloads when one of them changes, and a cycle fails the prefab that closes it. The art a prefab references loads into a scope the prefab owns: it draws placeholders until loaded and is released with the prefab, when the last scope holding the prefab is released. With `Config.WatchInterval` on, a changed prefab file reloads, its variants are rebuilt, and the next spawn uses the new values; entities already spawned keep theirs.
 
-A system that needs the root before the spawn applies reserves it: `root := ctx.World.ReserveEntity()`, then queue `prefabs.SpawnReserved(h, root, overrides...)` in a command. Scripts call `prefab.Spawn(key, overrides...)`, which does that and returns the root. To place reusable overlay content on a screen layer at the spawn site, use `prefab.SpawnOnLayer(key, screen.Layer("status"), overrides...)`; it preserves the prefab values while moving its drawable components into that screen-layer band ([scripting](scripting.md#engine-namespaces)).
+A system that needs the root before the spawn applies reserves it: `root := ctx.World.ReserveEntity()`, then queue `prefabs.SpawnReserved(h, root, overrides...)` in a command. Scripts call `prefab.Spawn(key, overrides...)`, which does that and returns the root. To choose the layer, use `prefab.SpawnOnLayer(key, room.Layer("status"), overrides...)`, in Go `Prefab.SpawnOnLayer(base, overrides...)` or `SpawnReservedOnLayer`: the prefab keeps its values, and the `Layer` of its drawn components is their order within that layer. On a [screen layer](screen-layers.md) it is fixed to the screen too.
 
 ### Prefabs with several objects
 

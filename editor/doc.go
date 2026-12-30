@@ -44,10 +44,7 @@ func parseDocument(text []byte) ([]docObject, string, error) {
 	dec := json.NewDecoder(bytes.NewReader(text))
 	dec.DisallowUnknownFields()
 	var doc struct {
-		Name string `json:"name"` // label for editors
-		// Layer is the screen layer of a prefab. The host reads it from the
-		// text; the stage keeps the objects on their own layers.
-		Layer   string       `json:"layer"`
+		Name    string       `json:"name"` // label for editors
 		Objects *[]docObject `json:"objects"`
 	}
 	if err := dec.Decode(&doc); err != nil {

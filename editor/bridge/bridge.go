@@ -597,7 +597,7 @@ func (b *Bridge) sendLayers() {
 	layers := b.WorldLayerList()
 	li := make([]layerInfo, len(layers))
 	for i, l := range layers {
-		li[i] = layerInfo{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: nonNil(l.Tilesets), YSort: l.YSort, Effect: l.Effect, Visible: l.Visible, Hidden: l.Hidden, PerTile: l.PerTile}
+		li[i] = layerInfo{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: nonNil(l.Tilesets), YSort: l.YSort, Screen: l.Screen, Effect: l.Effect, Visible: l.Visible, Hidden: l.Hidden, PerTile: l.PerTile}
 	}
 	b.send(layersMsg{Type: "layers", Layers: li})
 }

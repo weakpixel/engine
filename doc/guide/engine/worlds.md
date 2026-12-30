@@ -115,7 +115,7 @@ Asset keys in the document (tileset sources, images, shaders, prefabs, component
 | --- | --- | --- |
 | `tiles` | Painted cells | `tilesets` (required: one or more world tileset ids, in order), `collisionLayer`, `oneWay`, `dataOnly`, `chunked`, and the draw options |
 | `image` | One picture | `image` (the default picture, a sprite key), `repeatX`, `repeatY`, `scroll`, and the draw options |
-| `objects` | Game Objects whose `layer` names it | `ySort` |
+| `objects` | Game Objects whose `layer` names it | `ySort`, `screen` |
 
 The draw options are `offset`, `opacity`, `tint`, `parallax`, `shader` and `shaderParams`, as in [tilemaps.md](tilemaps.md#the-map-value); they apply in every room. A field of another kind is an error, and so is a layer without a kind. A layer of any kind can carry [`props`](#custom-properties).
 
@@ -190,7 +190,7 @@ With `glow` in its `effect`, the bright parts of a layer shine over what is arou
 - `"glow": {}` is a glow with the defaults.
 - Layers in front of the layer cover its glow. It is added to the picture whatever the effect's `blend` is.
 - It is made of the layer as it is before the effect's `shader`, so what only the shader draws does not glow.
-- [An effect over several layers](#one-effect-over-several-layers) glows as one picture. A [screen layer](screen-layers.md) can glow too.
+- [An effect over several layers](#one-effect-over-several-layers) glows as one picture.
 - [A room](#a-rooms-own-effects) can set its own `glow`, all three fields at once, and turn it off with `"glow": { "strength": 0 }`. Its values ease between rooms with an open border.
 - It costs five draws a frame per layer that glows, most of them small. For a glow of the whole screen use [bloom](post-processing.md#bloom).
 
@@ -270,12 +270,13 @@ They work on every layer that shows an effect in the active room, the room's own
 
 ### Bands and layer fields
 
-Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**. The band's base `100*i` is sublayer 0. Tile and image layers draw at their band's base; objects draw at `base + Layer` ([objects](#objects)). World content therefore uses render layers 0 to 9999. Negative render layers and those from 10000 up belong to the game; a world never touches them. Name the ones above as [screen layers](screen-layers.md), for a HUD, dialogs or menus.
+Layer `i` owns the 100 render layers `[100*i, 100*i + 99]`, called its **band**. The band's base `100*i` is sublayer 0. Tile and image layers draw at their band's base; objects draw at `base + Layer` ([objects](#objects)). World content therefore uses render layers 0 to 9999. Negative render layers and those from 10000 up belong to the game; a world never touches them. For a HUD, dialogs or menus, use a [screen layer](screen-layers.md) of the world.
 
 | Layer field | Effect |
 | --- | --- |
 | `ySort: true` | Objects layers only. `render.LayerOptions{YSort: true}` on all 100 sublayers of the band. Sublayers never interleave by Y; items in one sublayer sort by their `SortY` ([draw order](rendering.md#draw-order)) |
-| `effect` | Any kind. One [layer group](post-processing.md) over the whole band: `shader`, `params`, `blend`, `clear`, `sampleBelow` and [`glow`](#a-layer-that-glows) as in `render.GroupOptions`. The shader also runs while nothing is on the layer, and not while the layer is hidden. Without `effect` the band draws straight to the screen |
+| `screen: true` | Objects layers only. A [screen layer](screen-layers.md): everything on it is fixed to the screen, its positions are screen positions, and what a room places on it shows only while that room is the current one |
+| `effect` | Any kind. One [layer group](post-processing.md) over the whole band: `shader`, `params`, `blend`, `clear`, `sampleBelow` and [`glow`](#a-layer-that-glows) as in `render.GroupOptions`. The shader also runs while nothing is on the layer, except on a [screen layer](screen-layers.md#the-effect), and not while the layer is hidden. Without `effect` the band draws straight to the screen |
 | `effectFrom` | Any kind. The id of a layer further back: the effect then covers [that layer, this one and all between them](#one-effect-over-several-layers) |
 | `dataOnly: true` | Tile layers only. The layer is part of each room's `Map` (queries, collision) but never spawned or drawn |
 | `chunked: false` | Tile layers only, default `true`. Draws the layer tile by tile instead of in [pre-rendered chunks](tilemaps.md#chunk-pre-rendering), which costs more: for a shader that works on each tile by itself |
@@ -442,7 +443,7 @@ A room's `objects` is one [GOD document](../god/game-object-definition.md#docume
 { "id": "chest", "layer": "actors", "prefab": "prefabs/chest.prefab.json", "components": {} }
 ```
 
-- **Position.** A root object's `Transform.Pos` is relative to the room's top-left corner. The engine adds the room's `position` when it loads the object. A root with [`ScreenSpace`](components.md#screenspace) uses logical screen pixels instead. At `(4, 6)` it stays four pixels from the left and six from the top, even in a room at `(640, 0)`. Remove any offset you added to compensate for the room's position. Children follow their parent through the hierarchy.
+- **Position.** A root object's `Transform.Pos` is relative to the room's top-left corner. The engine adds the room's `position` when it loads the object. A root on a [screen layer](screen-layers.md), or with [`ScreenSpace`](components.md#screenspace), uses logical screen pixels instead. At `(4, 6)` it stays four pixels from the left and six from the top, even in a room at `(640, 0)`. Remove any offset you added to compensate for the room's position. Children follow their parent through the hierarchy.
 - **References across bands** work: `layer` changes where an object draws, not its reference scope.
 
 ## The world script
@@ -462,6 +463,7 @@ import "global/lib/progress"
 
 func Enter(from, spawn) {
 	prefab.Spawn("global/hero.prefab.json", comp.game.Health{Value: progress.Health})
+	prefab.SpawnOnLayer("global/status.prefab.json", room.Layer("status"))
 }
 
 func Leave(to) {

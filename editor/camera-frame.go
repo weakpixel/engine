@@ -40,20 +40,14 @@ func cameraFrame(room gfx.Rect, view gfx.Vec2, set camera.Settings, manualZoom f
 // drawCameraFrame outlines what one game screen shows in the open room, at
 // the zoom its camera settings ask for, and marks the center of a static
 // camera with a cross. It draws nothing while the screen size is unknown.
-func (s *Session) drawCameraFrame(screen ebiten.FinalScreen, room gfx.Rect) {
-	size := s.screenSize()
-	if size.X <= 0 || size.Y <= 0 {
+func (s *Session) drawCameraFrame(screen ebiten.FinalScreen) {
+	frame, ok := s.roomCameraFrame()
+	if !ok {
 		return
 	}
-	set := game.CameraSettings(s.e.CameraBase(), s.world.camera)
-	manual := float32(1)
-	if s.editCamSet && s.gameCamera.Zoom > 0 {
-		manual = s.gameCamera.Zoom
-	}
-	frame := cameraFrame(room, gfx.Vec2{X: float32(size.X), Y: float32(size.Y)}, set, manual)
 	wr := s.windowRect(frame)
 	s.strokeRect(screen, wr, cameraFrameColor)
-	if set.Mode == camera.FollowStatic {
+	if set := game.CameraSettings(s.e.CameraBase(), s.world.camera); set.Mode == camera.FollowStatic {
 		c, arm := (wr.Min.Add(wr.Max)).Mul(0.5), cameraCross*s.gizmoPx()
 		s.fillRect(screen, c.X-arm, c.Y, 2*arm, 1, cameraFrameColor)
 		s.fillRect(screen, c.X, c.Y-arm, 1, 2*arm, cameraFrameColor)

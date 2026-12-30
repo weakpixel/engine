@@ -38,7 +38,7 @@ func NewParallaxPanelExtract(w *ecs.World) *ParallaxPanelExtract {
 	s := &ParallaxPanelExtract{
 		view:     ecs.NewView2[gfx.Transform, gfx.ParallaxPanel](w, ecs.Without[hierarchy.Parent](), ecs.Without[gfx.ScreenSpace]()),
 		children: ecs.NewView3[gfx.Transform, gfx.ParallaxPanel, hierarchy.Parent](w, ecs.Without[gfx.ScreenSpace]()),
-		screen:   ecs.NewView3[gfx.Transform, gfx.ParallaxPanel, gfx.ScreenSpace](w),
+		screen:   ecs.NewView3[gfx.Transform, gfx.ParallaxPanel, gfx.ScreenSpace](w, ecs.Without[gfx.ScreenHidden]()),
 	}
 	s.sizeOf = s.res.spriteSize
 	return s

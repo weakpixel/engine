@@ -46,6 +46,9 @@ func push() { scene.Push("pause") }
 func pushMissing() { scene.Push("title") }
 func pop() { scene.Pop() }
 func names() { return scene.Top(), scene.Name() }
+func pushOnLayer(n) { scene.PushOnLayer("pause", n) }
+func replaceOnLayer(n) { scene.ReplaceOnLayer("pause", n) }
+func layer() { return scene.Layer() }
 `)
 	if _, err := te.call(t, m, "pop"); err == nil || !strings.Contains(err.Error(), "scene.Pop: only the root scene is on the stack") {
 		t.Fatalf("Pop on the root: %v", err)
@@ -72,6 +75,34 @@ func names() { return scene.Top(), scene.Name() }
 	gametest.Step(t, te.e, 1)
 	if te.e.Top() != te.e.Root() {
 		t.Fatal("not popped")
+	}
+
+	for _, tt := range []struct {
+		fn   string
+		arg  int64
+		want string
+	}{
+		{"pushOnLayer", 40000, "scene.PushOnLayer: layer 40000 is not in -32768..32767"},
+		{"replaceOnLayer", 5, "scene.ReplaceOnLayer: only the root scene is on the stack"},
+		{"layer", 0, `scene.Layer: scene "root" was not opened on a layer`},
+	} {
+		args := []goscript.Value{goscript.Int(tt.arg)}
+		if tt.fn == "layer" {
+			args = nil
+		}
+		if _, err := te.call(t, m, tt.fn, args...); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: error %v, want %q", tt.fn, err, tt.want)
+		}
+	}
+	for _, fn := range []string{"pushOnLayer", "replaceOnLayer"} {
+		n := int64(len(fn))
+		if _, err := te.call(t, m, fn, goscript.Int(n)); err != nil {
+			t.Fatal(err)
+		}
+		gametest.Step(t, te.e, 1)
+		if l, ok := pause.Layer(); te.e.Top() != pause || !ok || int64(l) != n {
+			t.Errorf("%s: top %q on layer %d, %v", fn, te.e.Top().Name(), l, ok)
+		}
 	}
 }
 

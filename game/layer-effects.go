@@ -7,8 +7,7 @@ import (
 	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
-// This file changes the effects of world layers and screen layers while the
-// game runs. Both are a [worldmap.Installed].
+// This file changes the effects of world layers while the game runs.
 
 // effectLayer returns the installed layers in, after checking that the layer
 // id has an effect. It panics as method of the engine; in is nil when no
@@ -187,62 +186,4 @@ func (e *Engine) SetRoomLayerGlow(id string, strength float32) {
 func (e *Engine) RoomLayerGlow(id string) float32 {
 	v, _ := e.roomEffectLayer("RoomLayerGlow", id).RoomGlow(id)
 	return v
-}
-
-// SetScreenLayerParam sets number i (0 to 3) of the Params that the shader
-// of the effect of the screen layer id reads, until it is set again. It
-// allocates nothing.
-//
-// It panics with `game: SetScreenLayerParam: ` and `unknown layer "<id>"`,
-// `layer "<id>" has no effect`, or `param <i> is not in 0..3`.
-func (e *Engine) SetScreenLayerParam(id string, i int, v float32) {
-	const method = "SetScreenLayerParam"
-	in := effectLayer(e.screenLayers, method, id)
-	checkParam(method, i)
-	in.SetParam(id, i, v)
-}
-
-// ScreenLayerParam returns the number [Engine.SetScreenLayerParam] sets. It
-// panics as that does.
-func (e *Engine) ScreenLayerParam(id string, i int) float32 {
-	const method = "ScreenLayerParam"
-	in := effectLayer(e.screenLayers, method, id)
-	checkParam(method, i)
-	v, _ := in.Param(id, i)
-	return v
-}
-
-// SetScreenLayerClear sets the color that the screen layer id starts from in
-// every frame, until it is set again; a zero alpha is transparent. It panics
-// as [Engine.SetScreenLayerParam] does.
-func (e *Engine) SetScreenLayerClear(id string, c gfx.Color) {
-	effectLayer(e.screenLayers, "SetScreenLayerClear", id).SetClear(id, c)
-}
-
-// ScreenLayerClear returns the color [Engine.SetScreenLayerClear] sets. It
-// panics as SetScreenLayerParam does.
-func (e *Engine) ScreenLayerClear(id string) gfx.Color {
-	c, _ := effectLayer(e.screenLayers, "ScreenLayerClear", id).Clear(id)
-	return c
-}
-
-// SetScreenLayerGlow sets the strength of the glow of the screen layer id,
-// until it is set again; 0 is none. It panics as [Engine.SetScreenLayerParam]
-// does.
-func (e *Engine) SetScreenLayerGlow(id string, strength float32) {
-	effectLayer(e.screenLayers, "SetScreenLayerGlow", id).SetGlow(id, strength)
-}
-
-// ScreenLayerGlow returns the strength [Engine.SetScreenLayerGlow] sets. It
-// panics as SetScreenLayerParam does.
-func (e *Engine) ScreenLayerGlow(id string) float32 {
-	v, _ := effectLayer(e.screenLayers, "ScreenLayerGlow", id).Glow(id)
-	return v
-}
-
-// ResetScreenLayer is [Engine.ResetScreenLayers] for the layer id alone. It
-// panics with `game: ResetScreenLayer: unknown layer "<id>"` for an id the
-// game does not have.
-func (e *Engine) ResetScreenLayer(id string) {
-	knownLayer(e.screenLayers, "ResetScreenLayer", id).ResetLayer(id)
 }

@@ -48,6 +48,10 @@ type Config struct {
 	// Stage makes the session a prefab stage: see [Stage]. Nil, the
 	// default, is the level editor.
 	Stage *Stage
+	// Screen is the logical size of the game's screen, for the frame and the
+	// screen layers of a room view, because the engine of an editor may run
+	// with the size of its view. The zero Point is the engine's own size.
+	Screen image.Point
 	// FixedRate turns pacing off: the session never changes the tick rate
 	// and every frame is drawn. A headless run sets it, since it ticks on
 	// its own clock. See [Session.SetRates].
@@ -131,6 +135,9 @@ type object struct {
 	// comps holds the compact JSON of each present component as last
 	// applied, to find what a new document version changed.
 	comps map[string]string
+	// onScreen is set for an object on a world layer that is fixed to the
+	// screen, which gives its entity gfx.ScreenSpace.
+	onScreen bool
 }
 
 // Session is the editor core; it implements [game.Tool]. Create it with

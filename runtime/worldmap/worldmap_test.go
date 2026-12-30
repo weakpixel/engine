@@ -10,6 +10,7 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/asset"
+	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/tilemap"
 )
@@ -95,6 +96,15 @@ func TestLayerTable(t *testing.T) {
 	}
 
 	// Reordering the layers moves the bands by multiples of Stride.
+	fixed := TableOf(&worldfile.File{Layers: []worldfile.Layer{{ID: "world"}, {ID: "menus", Screen: true}}})
+	if !fixed.Screen("menus") || fixed.Screen("world") || fixed.Screen("nope") || tab.Screen("actors") {
+		t.Error("Screen is wrong")
+	}
+	for layer, want := range map[int16]bool{-1: false, 99: false, 100: true, 199: true, 200: false} {
+		if got := fixed.ScreenBand(layer); got != want {
+			t.Errorf("ScreenBand(%d) = %v", layer, got)
+		}
+	}
 	re := NewLayerTable("actors", "background", "foreground")
 	if re.Base("actors") != 0 || re.Layer("background", 5) != 105 {
 		t.Fatal("reordered bands")
@@ -308,10 +318,12 @@ func TestInstalledUpdate(t *testing.T) {
 		groups  int
 		ySort   bool // of actors
 		visible bool // actors
+		screen  bool // fog
 	}{
 		{name: "a room alone", doc: edit(`"size":{"x":8,"y":8}`, `"size":{"x":16,"y":8}`), ok: true, param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 1, ySort: true, visible: true},
 		{name: "clear", doc: edit(`"clear":"#ff000080"`, `"clear":"#0000ff"`), ok: true, param: 0.5, clear: color.RGBA{B: 255, A: 255}, groups: 1, ySort: true, visible: true},
 		{name: "hidden, no ySort, new effect", doc: edit(actors, `{"id":"actors","kind":"objects","visible":false,"effect":{}}`), ok: true, param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 2},
+		{name: "on the screen", doc: edit(`{"id":"fog",`, `{"id":"fog","screen":true,`), ok: true, screen: true, param: 0.5, clear: color.RGBA{R: 128, A: 128}, groups: 1, ySort: true, visible: true},
 		{name: "other order", doc: edit(`{"id":"back","kind":"tiles","tilesets":["t"]},`+actors, actors+`,{"id":"back","kind":"tiles","tilesets":["t"]}`), param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 1, ySort: true, visible: true},
 		{name: "overlap", doc: edit(actors, `{"id":"actors","kind":"objects","visible":false,"effect":{}}`), game: render.GroupOptions{From: 150, To: 150}, err: "layers[actors].effect: band 100..199 overlaps a layer group of the game", param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 2, ySort: true, visible: true},
 	}
@@ -344,6 +356,9 @@ func TestInstalledUpdate(t *testing.T) {
 			o = groups.Options(fog)
 			if o.Params[0] != tt.param || o.Clear != tt.clear || groups.Len() != tt.groups {
 				t.Errorf("fog %+v, %d groups", o, groups.Len())
+			}
+			if in.Table().Screen("fog") != tt.screen || o.ShadeEmpty == tt.screen {
+				t.Errorf("fog on the screen: %v, want %v; its empty layer shades: %v", in.Table().Screen("fog"), tt.screen, o.ShadeEmpty)
 			}
 			if layers.Options(150).YSort != tt.ySort || in.Visible("actors") != tt.visible || in.Visible("back") {
 				t.Errorf("actors ySort %v visible %v, back visible %v", layers.Options(150).YSort, in.Visible("actors"), in.Visible("back"))

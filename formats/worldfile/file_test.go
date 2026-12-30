@@ -203,6 +203,7 @@ func TestValidateErrors(t *testing.T) {
 		{"bad blend", `"sampleBelow": true }`, `"sampleBelow": true, "blend": "overlay", "clear": "red" }`, []string{
 			`layers[foreground].effect.blend: unknown blend "overlay"`, `layers[foreground].effect.clear: color "red"`}},
 		{"ySort on tiles", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "ySort": true }`, []string{"layers[ground].ySort: only objects layers have it"}},
+		{"screen on tiles", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "screen": true }`, []string{"layers[ground].screen: only objects layers have it"}},
 		{"image on tiles", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "image": "a.png" }`, []string{"layers[ground].image: only image layers have it"}},
 		{"chunked on image", `"repeatX": true,`, `"repeatX": true, "chunked": false,`, []string{"layers[sky].chunked: only tiles layers have it"}},
 		{"collision on image", `"repeatX": true,`, `"repeatX": true, "collisionLayer": "wall",`, []string{"layers[sky].collisionLayer: only tiles layers have it"}},

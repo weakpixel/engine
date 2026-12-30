@@ -11,8 +11,7 @@ import (
 	"github.com/weakpixel/engine/support/worldchange"
 )
 
-// Installed is the layers of a world, or a game's screen layers
-// ([InstallScreenLayers]), installed into a renderer's configuration:
+// Installed is the layers of a world, installed into a renderer's configuration:
 // the Y-sort of its ySort bands, the hidden bands of its invisible layers
 // and one layer group per band effect. Undo it with [Installed.Uninstall]. One world is installed at a time per
 // configuration; game.Engine manages that for rooms it loads.
@@ -78,7 +77,7 @@ func (in *Installed) Update(w *World) (bool, error) {
 	if err := in.apply(w); err != nil {
 		return false, err
 	}
-	in.file = w.File
+	in.table, in.file = w.Layers, w.File
 	return true, nil
 }
 
@@ -103,7 +102,7 @@ func (in *Installed) apply(w *World) error {
 		switch {
 		case old == nil || !old.sameLayers(*fx):
 			fx.id = in.groups.Add(fx.options(fx.file))
-		case old.file != fx.file:
+		case old.file != fx.file || old.shadeEmpty != fx.shadeEmpty:
 			fx.id, fx.room, fx.code = old.id, old.room, old.code
 			in.start(fx)
 		default:
@@ -153,9 +152,10 @@ func (in *Installed) effectsOf(w *World) ([]effectGroup, error) {
 			continue
 		}
 		fx := newEffectGroup(i, l.Effect, from, to, w.Effects[i])
-		// Fog on a layer without tiles still shows. A screen layer is not
-		// like that: its effect comes and goes with what is on it.
-		fx.shadeEmpty = true
+		// Fog on a layer without tiles still shows. A layer fixed to the
+		// screen is not like that: the blur of a menu comes and goes with
+		// the menu.
+		fx.shadeEmpty = !l.Screen
 		effects = append(effects, fx)
 	}
 	return effects, errors.Join(errs...)

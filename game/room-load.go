@@ -73,6 +73,9 @@ type worldRoom struct {
 	// camera and the custom properties (see Engine.currentRoom): room and
 	// file stay the ones the room spawned from.
 	latest roomVersion
+	// screen are the spawned objects on the world's screen layers, which only
+	// show while this is the active room (see Engine.syncScreenObjects).
+	screen []ecs.Entity
 }
 
 // roomVersion is a room decoded from one version of its world.
@@ -369,6 +372,7 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 	rm.objects = objs
 	e.ownObjects(rm, objs)
 	rm.spawned = true
+	e.effects.screenChanged = true
 	if !rm.opts.KeepCamera {
 		e.enterRoomCamera(rm)
 	}
@@ -399,11 +403,7 @@ func (e *Engine) decodeRoom(r *worldRoom, w *worldmap.World) (*worldfile.Room, *
 	if err != nil {
 		return nil, nil, worldmap.LayerTable{}, err
 	}
-	ids := make([]string, len(f.Layers))
-	for i, ly := range f.Layers {
-		ids[i] = ly.ID
-	}
-	return room, f, worldmap.NewLayerTable(ids...), nil
+	return room, f, worldmap.TableOf(f), nil
 }
 
 // placeRoomObjects resolves the draw layers of the room's objects and moves
@@ -429,6 +429,9 @@ func (e *Engine) placeRoomObjects(r *worldRoom, table worldmap.LayerTable, recor
 		}
 		if err := worldmap.ResolveLayers(e.world, o.Entity, table, src.Layer); err != nil {
 			errs = append(errs, prefixEach(path, err))
+		}
+		if table.Screen(src.Layer) {
+			r.screen = append(r.screen, o.Entity)
 		}
 		worldmap.CropToRoom(e.world, o.Entity, bounds)
 		if worldmap.InRoomSpace(e.world, o.Entity) && ecs.HasComp[gfx.Transform](e.world, o.Entity) {
@@ -593,4 +596,14 @@ func (e *Engine) ResetWorldLayers() {
 // installed or it has no layer id.
 func (e *Engine) WorldLayerVisible(id string) bool {
 	return e.installed != nil && e.installed.in.Visible(id)
+}
+
+// placeInLayer is prefab.Options.Place: it moves the drawn components of en
+// into the band that starts at base and fixes en to the screen when that is a
+// screen layer of the installed world.
+func (e *Engine) placeInLayer(w *ecs.World, en ecs.Entity, base int16) {
+	worldmap.PlaceInBand(w, en, base)
+	if e.WorldLayers().ScreenBand(base) {
+		worldmap.FixToScreen(w, en)
+	}
 }

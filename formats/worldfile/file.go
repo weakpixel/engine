@@ -98,6 +98,9 @@ type Layer struct {
 
 	// YSort sorts the band's sprites by Y. Objects layers only.
 	YSort bool `json:"ySort,omitempty"`
+	// Screen fixes what is placed on the layer to the screen: it gets
+	// gfx.ScreenSpace. Objects layers only.
+	Screen bool `json:"screen,omitempty"`
 
 	// Visible is whether the game draws the layer when a world installs;
 	// nil (absent) is true. Any kind; read it with [Layer.IsVisible]. Game

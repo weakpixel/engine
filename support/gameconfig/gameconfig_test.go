@@ -17,10 +17,6 @@ const full = `{
   "startupScreen": false,
   "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 2 },
   "start": { "world": "start/start.world.json", "room": "start", "spawn": "door" },
-  "screenLayers": [
-    { "id": "dialog" },
-    { "id": "menus", "effect": { "shader": "global/dim.kage", "params": [1, 2], "blend": "screen", "clear": "#00000080", "sampleBelow": true } }
-  ],
   "transitions": [
     { "name": "iris", "shader": "global/iris.kage" },
     { "name": "dissolve", "shader": "global/dissolve.kage", "out": 0, "in": 0.7 }
@@ -53,10 +49,10 @@ func TestParse(t *testing.T) {
 			t.Errorf("the full sample does not set %s", key)
 		}
 	}
-	if got := c.TransitionPos("dissolve"); got != "game.json:15:5" {
+	if got := c.TransitionPos("dissolve"); got != "game.json:11:5" {
 		t.Errorf("TransitionPos(dissolve) = %q", got)
 	}
-	if got := c.PostPos("crt"); got != "game.json:22:5" {
+	if got := c.PostPos("crt"); got != "game.json:18:5" {
 		t.Errorf("PostPos(crt) = %q", got)
 	}
 	c.pos = nil
@@ -67,13 +63,10 @@ func TestParse(t *testing.T) {
 			Size: &Size{320, 180}, IntegerScale: ptr(true), Zoom: ptr(1.5),
 			Background: &color.NRGBA{R: 0x14, G: 0x12, B: 0x1a, A: 0xff},
 		},
-		TPS:           ptr(30),
-		StartupScreen: ptr(false),
-		Input:         Input{Bindings: ptr("global/input/player.bindings.json"), Mappings: []string{"gameplay"}, Players: ptr(2)},
-		Start:         &Start{World: "start/start.world.json", Room: "start", Spawn: "door"},
-		ScreenLayers: []ScreenLayer{{ID: "dialog"}, {ID: "menus", Effect: &worldfile.Effect{
-			Shader: "global/dim.kage", Params: [4]float32{1, 2}, Blend: "screen", Clear: "#00000080", SampleBelow: true,
-		}}},
+		TPS:             ptr(30),
+		StartupScreen:   ptr(false),
+		Input:           Input{Bindings: ptr("global/input/player.bindings.json"), Mappings: []string{"gameplay"}, Players: ptr(2)},
+		Start:           &Start{World: "start/start.world.json", Room: "start", Spawn: "door"},
 		CollisionLayers: []CollisionLayer{{Name: "wall", Layer: ptr(4)}, {Name: "solid", Layer: ptr(0)}},
 		Transitions: []Transition{
 			{Name: "iris", Shader: "global/iris.kage"},
@@ -137,11 +130,7 @@ func TestParseErrors(t *testing.T) {
 		{"mapping empty", `{"input": {"mappings": [""]}}`, []string{"input.mappings: a mapping name is empty"}},
 		{"players", `{"input": {"players": 9}}`, []string{"input.players: 9 is not in 1..8"}},
 		{"world", `{"start": {"world": "a.tmj"}}`, []string{`start.world: "a.tmj" is not a *.world.json file`}},
-		{"layers type", `{"screenLayers": {}}`, []string{"1:18: screenLayers: want a list of objects"}},
-		{"layers entries", "{\"screenLayers\": [\n{\"id\": \"a\"}, {\"id\": \"a\"},\n{},\n{\"id\": \"b\", \"efect\": {}}, 3,\n{\"id\": \"c\", \"effect\": {\"blend\": \"x\", \"clear\": \"red\"}}]}", []string{
-			`2:14: screenLayers: "a" is listed twice`, `3:1: screenLayers: entry 2: "id" is missing`,
-			`4:1: screenLayers: entry 3: unknown field "efect"`, "4:27: screenLayers: entry 4: want an object with an id and an effect, got 3",
-			`5:1: screenLayers: "c": effect.blend: unknown blend "x"`, `5:1: screenLayers: "c": effect.clear: color "red"`}},
+		{"screen layers", `{"screenLayers": []}`, []string{`unknown key "screenLayers"`}},
 		{"collision layers type", `{"collisionLayers": {"wall": 4}}`, []string{"1:21: collisionLayers: want a list of objects"}},
 		{"collision layers entries", "{\"collisionLayers\": [\n{\"name\": \"a\", \"layer\": 1}, {\"name\": \"a\", \"layer\": 1},\n{\"layer\": 2}, {\"name\": \"b\"},\n{\"name\": \"c\", \"layer\": 32}, {\"name\": \"d\", \"layer\": -1}, \"e\", {\"name\": \"f\", \"layer\": \"1\"}]}", []string{
 			`2:28: collisionLayers: "a" is listed twice`, `2:28: collisionLayers: "a": layer 1 is "a" already`,
@@ -171,8 +160,6 @@ func TestParseErrors(t *testing.T) {
 		{"object scripts twice", `{"scripts": {"objects": "post", "objects": "none"}}`, []string{`"scripts.objects" is set twice`}},
 		{"scripts type", `{"scripts": "simulate"}`, []string{"scripts: want an object"}},
 		{"scripts unknown", `{"scripts": {"object": "post"}}`, []string{`unknown key "scripts.object"`}},
-		{"layer types", `{"screenLayers": [{"id": "a", "effect": {"params": "1"}}]}`, []string{"screenLayers: entry 0: effect.params: want a list of up to 4 numbers"}},
-		{"too many layers", `{"screenLayers": [` + strings.Repeat(`{},`, 100) + `{}]}`, []string{"101 layers, at most 100"}},
 		{"room without world", `{"start": {"room": "a"}}`, []string{`1:2: start: "world" is missing`}},
 	}
 	for _, tt := range tests {

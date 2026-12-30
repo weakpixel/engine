@@ -50,13 +50,18 @@ func relativeChild(w *ecs.World, en ecs.Entity) bool {
 // world layer id: their authored Layer is a sublayer offset and becomes Base(layer) + offset. A
 // LayerRelative child is left alone, because the hierarchy derives its
 // layers from its parent. game.Engine.LoadRoom calls it for every spawned
-// room object, once, before any system runs.
+// room object, once, before any system runs. On a layer that is fixed to the
+// screen, en gets gfx.ScreenSpace too, also a child and an object that draws
+// nothing.
 //
 // It returns an error, and changes nothing it reports, for an entity that
 // draws without a layer ("draws (Sprite) but has no layer") and for each
 // offset outside 0..Stride-1. It panics like [LayerTable.Base] for a layer
 // id t does not have.
 func ResolveLayers(w *ecs.World, en ecs.Entity, t LayerTable, layer string) error {
+	if t.Screen(layer) {
+		FixToScreen(w, en)
+	}
 	if relativeChild(w, en) {
 		return nil
 	}
@@ -77,6 +82,28 @@ func ResolveLayers(w *ecs.World, en ecs.Entity, t LayerTable, layer string) erro
 		*f.layer += base
 	}
 	return errors.Join(errs...)
+}
+
+// PlaceInBand moves the drawn components (Sprite, NineSlice, ParallaxPanel,
+// Label, ParticleEmitter) of en that are on the render layers 0 to Stride-1
+// into the band that starts at base. Other layers, and a LayerRelative child,
+// whose layers the hierarchy derives from its parent, stay as they are.
+func PlaceInBand(w *ecs.World, en ecs.Entity, base int16) {
+	if relativeChild(w, en) {
+		return
+	}
+	for _, f := range drawnLayers(w, en) {
+		if *f.layer >= 0 && *f.layer < Stride {
+			*f.layer += base
+		}
+	}
+}
+
+// FixToScreen gives en gfx.ScreenSpace, unless it has it.
+func FixToScreen(w *ecs.World, en ecs.Entity) {
+	if !ecs.HasComp[gfx.ScreenSpace](w, en) {
+		ecs.SetComp(w, en, gfx.ScreenSpace{})
+	}
 }
 
 // InRoomSpace reports whether the Transform of the room object en is written

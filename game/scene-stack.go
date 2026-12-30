@@ -12,6 +12,9 @@ import (
 type sceneOp struct {
 	kind  sceneOpKind
 	scene *Scene
+	// layer is the render layer to push scene on, when onLayer.
+	layer   int16
+	onLayer bool
 }
 
 type sceneOpKind uint8
@@ -49,7 +52,19 @@ func (e *Engine) Scenes() []*Scene { return slices.Clone(e.stack) }
 // Panics with "game: nil scene" for a nil s. Applying it panics with "game:
 // scene already on the stack" if s is on the stack.
 func (e *Engine) Push(s *Scene) {
-	e.queueScene(opPush, s)
+	e.queueScene(sceneOp{kind: opPush, scene: s})
+}
+
+// PushOnLayer is [Engine.Push] for a scene that draws from the render layer
+// on, such as the base of a world layer that is fixed to the screen:
+//
+//	e.PushOnLayer(pause, e.WorldLayers().Base("menus"))
+//
+// Without SceneOptions.DrawBelow, nothing on lower layers is drawn while the
+// scene is on the stack. [Scene.Layer] returns the layer. The number is of
+// the world that is installed now: another world may have other layers.
+func (e *Engine) PushOnLayer(s *Scene, layer int16) {
+	e.queueScene(sceneOp{kind: opPush, scene: s, layer: layer, onLayer: true})
 }
 
 // Pop removes the topmost scene: OnExit, then its rooms are unloaded, its
@@ -59,14 +74,20 @@ func (e *Engine) Push(s *Scene) {
 //
 // Applying it panics with "game: Pop with only the root scene" when only the
 // root is left.
-func (e *Engine) Pop() { e.queueScene(opPop, nil) }
+func (e *Engine) Pop() { e.queueScene(sceneOp{kind: opPop}) }
 
 // Replace pops the topmost scene and pushes s in its place, without OnUncover
 // and OnCover in between. Replacing with the scene itself reenters it.
 //
 // Panics like [Engine.Push]; applying it panics like [Engine.Pop] when only
 // the root is left.
-func (e *Engine) Replace(s *Scene) { e.queueScene(opReplace, s) }
+func (e *Engine) Replace(s *Scene) { e.queueScene(sceneOp{kind: opReplace, scene: s}) }
+
+// ReplaceOnLayer is [Engine.Replace] for a scene that draws from the render
+// layer on, as [Engine.PushOnLayer] does.
+func (e *Engine) ReplaceOnLayer(s *Scene, layer int16) {
+	e.queueScene(sceneOp{kind: opReplace, scene: s, layer: layer, onLayer: true})
+}
 
 // PopTo removes every scene above s, each as [Engine.Pop] does it. It is
 // queued like Pop, and counts from the stack it then finds: a scene that a Pop
@@ -74,15 +95,15 @@ func (e *Engine) Replace(s *Scene) { e.queueScene(opReplace, s) }
 // not on the stack, nothing happens.
 //
 // Panics with "game: nil scene" for a nil s.
-func (e *Engine) PopTo(s *Scene) { e.queueScene(opPopTo, s) }
+func (e *Engine) PopTo(s *Scene) { e.queueScene(sceneOp{kind: opPopTo, scene: s}) }
 
 // ResetScenes takes the scene stack back to scenes, a copy that
 // [Engine.Scenes] returned before. The level editor calls it when Play stops.
 //
 // Queued changes are dropped. The scenes above the part that both stacks
 // share are popped at once, each as [Engine.Pop] does it, and the missing
-// ones are pushed at the start of the next Update, starting empty as after
-// any push. With an unchanged stack nothing else happens.
+// ones are pushed at the start of the next Update, on the layer they had,
+// starting empty as after any push. With an unchanged stack nothing else happens.
 //
 // Call it between ticks or from a [Tool]'s Tick, not from a system or hook.
 func (e *Engine) ResetScenes(scenes []*Scene) {
@@ -100,15 +121,16 @@ func (e *Engine) ResetScenes(scenes []*Scene) {
 	clear(e.sceneOps)
 	e.sceneOps = e.sceneOps[:0]
 	for i := shared; i < len(scenes); i++ {
-		e.Push(scenes[i])
+		sc := scenes[i]
+		e.queueScene(sceneOp{kind: opPush, scene: sc, layer: sc.layer, onLayer: sc.onLayer})
 	}
 }
 
-func (e *Engine) queueScene(kind sceneOpKind, s *Scene) {
-	if kind != opPop && s == nil {
+func (e *Engine) queueScene(op sceneOp) {
+	if op.kind != opPop && op.scene == nil {
 		panicf("nil scene")
 	}
-	e.sceneOps = append(e.sceneOps, sceneOp{kind, s})
+	e.sceneOps = append(e.sceneOps, op)
 }
 
 // applySceneOps applies the queued operations in call order and rebuilds the
@@ -122,12 +144,12 @@ func (e *Engine) applySceneOps(dt time.Duration) {
 		op := e.sceneOps[i]
 		switch op.kind {
 		case opPush:
-			e.pushScene(op.scene, dt, true)
+			e.pushScene(op, dt, true)
 		case opPop:
 			e.popScene(true)
 		case opReplace:
 			e.popScene(false)
-			e.pushScene(op.scene, dt, false)
+			e.pushScene(op, dt, false)
 		case opPopTo:
 			if slices.Contains(e.stack, op.scene) {
 				for e.Top() != op.scene {
@@ -141,7 +163,8 @@ func (e *Engine) applySceneOps(dt time.Duration) {
 	e.rebuildActive()
 }
 
-func (e *Engine) pushScene(s *Scene, dt time.Duration, cover bool) {
+func (e *Engine) pushScene(op sceneOp, dt time.Duration, cover bool) {
+	s := op.scene
 	if slices.Contains(e.stack, s) {
 		panicf("scene already on the stack")
 	}
@@ -149,6 +172,7 @@ func (e *Engine) pushScene(s *Scene, dt time.Duration, cover bool) {
 		old.cover(e, old)
 	}
 	s.engine = e
+	s.layer, s.onLayer = op.layer, op.onLayer
 	if !s.pushed {
 		s.pushed = true
 		e.initScene(s, dt)
@@ -251,7 +275,9 @@ func (e *Engine) rebuildActive() {
 	e.minLayer = math.MinInt16
 	for i := n - 1; i > 0; i-- {
 		if s := e.stack[i]; !s.opts.DrawBelow {
-			e.minLayer = s.opts.Layer
+			if s.onLayer {
+				e.minLayer = s.layer
+			}
 			break
 		}
 	}

@@ -20,7 +20,6 @@ func TestCompare(t *testing.T) {
 		{"bloom value", `{"post": [` + bloom + `]}`, `{"post": [{"name": "glow", "bloom": {"strength": 3}}]}`, ChangePost},
 		{"title", `{"title": "A"}`, `{"title": "B"}`, ChangeOther},
 		{"title and post", `{"title": "A"}`, `{"title": "B", "post": [` + crt + `]}`, ChangeOther},
-		{"a layer's effect", `{"screenLayers": [{"id": "ui"}]}`, `{"screenLayers": [{"id": "ui", "effect": {"glow": {}}}]}`, ChangeOther},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

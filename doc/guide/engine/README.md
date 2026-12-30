@@ -18,7 +18,7 @@ A script game describes the same engine in [`game.gs`](script-games.md).
 | [engine.md](engine.md) | `game.Engine`: config, tick order, rooms, escape hatches |
 | [getting-started.md](getting-started.md) | A tour of the project `wpix new --go` creates: its files, adding a component and a system, the editor, tests |
 | [script-games.md](script-games.md) | Games with no Go code: `game.gs`, the `engine` setup calls, `wpix-runtime` |
-| [game-config.md](game-config.md) | `game.json`: the settings of a script game (title, window, screen, input, start room, screen layers) |
+| [game-config.md](game-config.md) | `game.json`: the settings of a script game (title, window, screen, input, start room, effects) |
 | [goscript.md](goscript.md) | The goscript language, with examples that run |
 | [scripting.md](scripting.md) | `runtime/script`: goscript systems (struct types in libraries), components as `e.Name`, resources under `res`, `world`, queries, hot reload, costs |
 | [goscript-api.md](goscript-api.md) | Every built-in function and engine call of `.gs` scripts (generated) |
@@ -30,7 +30,7 @@ A script game describes the same engine in [`game.gs`](script-games.md).
 | --- | --- |
 | [worlds.md](worlds.md) | The world format, the levels of a game: layers as bands of render layers, rooms with tile, image and object layers, `LoadRoom`, `worldmap.LayerTable` |
 | [rooms.md](rooms.md) | `runtime/room`: exits and spawn points placed in the editor, moving between rooms, fade, iris and custom transitions |
-| [screen-layers.md](screen-layers.md) | Named layers above every world (HUD, dialogs, menus), each with an optional effect |
+| [screen-layers.md](screen-layers.md) | Layers of a world that are fixed to the screen (HUD, dialogs, menus), each with an optional effect |
 | [game-objects.md](game-objects.md) | Authoring worlds and prefabs as GOD: `runtime/resolver`, asset fields, runtime fields |
 | [components.md](components.md) | `gfx`: `Transform`, `Sprite`, `Animator`, `Label`, ... and the zero-value rules |
 | [hierarchy.md](hierarchy.md) | `runtime/hierarchy`: attaching an entity to a parent, local placement, layers and Y-sorting of children, deleting subtrees |

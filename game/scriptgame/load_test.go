@@ -124,7 +124,7 @@ func main() {
 	cfg.Substeps = 4
 	cfg.Collision = engine.CollisionConfig{CellSize: 32, Stay: true}
 	engine.Physics(cfg)
-	s := engine.Scene("menu", engine.SceneOptions{Layer: 5})
+	s := engine.Scene("menu", engine.SceneOptions{DrawBelow: true})
 	s.Behaviors(engine.Post)
 	engine.StartWorld("ok.world.json", "", "")
 }
@@ -137,7 +137,7 @@ func main() {
 	}
 	// The steps are physics, and the behaviors runner and the rooms, which
 	// every game gets.
-	if len(g.steps) != 3 || len(g.scenes) != 1 || len(g.scenes[0].steps) != 1 || g.scenes[0].opts.Layer != 5 {
+	if len(g.steps) != 3 || len(g.scenes) != 1 || len(g.scenes[0].steps) != 1 || !g.scenes[0].opts.DrawBelow {
 		t.Errorf("steps %d, scenes %d", len(g.steps), len(g.scenes))
 	}
 }

@@ -2,6 +2,7 @@ package host
 
 import (
 	"fmt"
+	"image"
 	"image/color"
 	"io/fs"
 	"log"
@@ -224,12 +225,11 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		path = g.World
 	}
 	// A headless run ticks on its own clock (headless.Run): no pacing.
-	ecfg := editor.Config{Path: path, FixedRate: p.Headless}
+	ecfg := editor.Config{Path: path, FixedRate: p.Headless, Screen: image.Pt(cfg.Width, cfg.Height)}
 	if stage == StagePrefab {
 		ecfg.Stage = &editor.Stage{}
 		cfg.Background = prefabBackground
 		cfg.CameraRig = camera.Rig{}
-		cfg.UnknownScreenLayers = true
 	}
 	// The editor stages use the whole view, whatever the game's configured
 	// resolution. IntegerScale makes the logical screen the window itself at

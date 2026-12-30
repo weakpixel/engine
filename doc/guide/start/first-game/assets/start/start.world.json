@@ -4,7 +4,11 @@
   "name": "Start",
   "defaultRoom": "start",
   "tileSize": { "x": 16, "y": 16 },
-  "layers": [{ "id": "main", "kind": "objects" }],
+  "layers": [
+    { "id": "main", "kind": "objects" },
+    { "id": "hud", "kind": "objects", "screen": true }
+  ],
+  "script": "start/lib/setup",
   "tilesets": [],
   "rooms": [
     {

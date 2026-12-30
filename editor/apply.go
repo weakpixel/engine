@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/runtime/resolver"
 )
@@ -131,6 +132,13 @@ func (s *Session) apply(text []byte, force bool) error {
 		// A tag or parent can change the origin while the stored Pos stays the same.
 		spaceChanged := false
 		drawnChanged := s.world.layerChanged(rootID(p.doc))
+		onScreen := s.world.onScreen(rootID(p.doc))
+		if !p.create && old.onScreen != onScreen {
+			spaceChanged, drawnChanged = true, true
+			if _, own := p.doc.Components["ScreenSpace"]; !onScreen && !own && ecs.HasComp[gfx.ScreenSpace](w, p.entity) {
+				p.remove = append(p.remove, ecs.RegisterComp[gfx.ScreenSpace]())
+			}
+		}
 		for j, c := range comps {
 			raw, present := p.doc.Components[c.Key()]
 			if !p.create && (c.Key() == "ScreenSpace" || c.Key() == "Parent") {
@@ -198,7 +206,7 @@ func (s *Session) apply(text []byte, force bool) error {
 			w.SetComp(p.entity, p.set...)
 		}
 		s.placeWorld(w, p.entity, rootID(p.doc), p.setKeys)
-		objs[p.doc.ID] = &object{id: p.doc.ID, prefab: p.doc.Prefab, part: p.doc.Part, root: rootID(p.doc), entity: p.entity, comps: p.comps}
+		objs[p.doc.ID] = &object{id: p.doc.ID, prefab: p.doc.Prefab, part: p.doc.Part, root: rootID(p.doc), entity: p.entity, comps: p.comps, onScreen: s.world.onScreen(rootID(p.doc))}
 		order[i] = p.doc.ID
 		docObjs[i] = god.Object{ID: p.doc.ID, Prefab: p.doc.Prefab, Part: p.doc.Part, Entity: p.entity}
 	}
