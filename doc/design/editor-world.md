@@ -19,7 +19,7 @@ The overview spawns every room's map instead of thumbnails; a large world may ne
 
 **Objects stay at their world position.**
 The room view spawns the room at its real `position` and adds it to each world-space root's `Transform`, as `LoadRoom` does, and the session converts back to room-local values when it writes an edit.
-`ScreenSpace` roots use logical pixels for placement, dragging and saving, so a resize also skips them.
+`ScreenSpace` roots use logical pixels for placement, dragging and saving; a resize skips them.
 Neighbor rooms can then be shown as context later without a coordinate switch.
 
 ## The text is the source
@@ -132,6 +132,7 @@ The preview stays until the map reloads from the host's new text, so the picture
 The room view draws a frame for what one game screen shows in the open room: the screen's logical size divided by the zoom the room's camera settings ask for, centered on the room.
 A fixed or fitting zoom shows how much of the room the game will show, a static camera shows where it will sit (with a cross at its center), and for a following camera the frame is the size of the view, not its place.
 Without a zoom policy the frame uses the game camera's zoom, saved while the editor camera is in use.
+The frame is also the screen of [screen layers](editor-screen-layers.md).
 The block is read from the last applied text (the room's block merged over the world's) and the base from `Engine.CameraBase`, so editing the block in the host moves the frame with the text, and the frame is a pure function of both (`cameraFrame`).
 It has no text label: the mode is visible only through the cross, and the settings are the host's to show.
 

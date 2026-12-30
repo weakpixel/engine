@@ -43,23 +43,21 @@ import (
 type Engine struct {
 	cfg Config
 
-	world    *ecs.World
-	assets   *asset.Server
-	resolver *resolver.Resolver
-	stores   render.Stores
-	renderer *render.Renderer // created lazily, see Renderer
-	canvases *render.Canvases // pre-rendered images (tilemap chunks)
-	queue    *render.Queue
-	camera   *render.Camera
-	rig      *camera.Rig
-	screen   *extract.Screen
-	layers   *render.LayerConfig
-	groups   *render.GroupConfig
-	// screenLayers are Config.ScreenLayers, installed for good.
-	screenLayers *worldmap.Installed
-	post         *render.PostChain
-	postEffects  postEffects // the effects of Config.Post, in post.Before
-	layout       render.Layout
+	world       *ecs.World
+	assets      *asset.Server
+	resolver    *resolver.Resolver
+	stores      render.Stores
+	renderer    *render.Renderer // created lazily, see Renderer
+	canvases    *render.Canvases // pre-rendered images (tilemap chunks)
+	queue       *render.Queue
+	camera      *render.Camera
+	rig         *camera.Rig
+	screen      *extract.Screen
+	layers      *render.LayerConfig
+	groups      *render.GroupConfig
+	post        *render.PostChain
+	postEffects postEffects // the effects of Config.Post, in post.Before
+	layout      render.Layout
 
 	audio *sound.AudioSystem
 	// sampleRate is the rate sounds are decoded at: the audio context's,
@@ -260,16 +258,12 @@ func New(cfg Config) *Engine {
 	particles.RegisterLoaders(e.assets)
 	tilemap.RegisterLoaders(e.assets)
 	worldmap.RegisterLoaders(e.assets)
-	prefabLayer := e.screenLayerBand
-	if cfg.UnknownScreenLayers {
-		prefabLayer = nil
-	}
 	prefab.RegisterLoader(e.assets, prefab.Options{World: e.world, Assets: func(sc *asset.Scope) god.AssetResolver {
 		// Each prefab resolves its art into its own scope, released with it.
 		r := resolver.New(e.assets)
 		r.SetScope(sc)
 		return r
-	}, Layer: prefabLayer, Place: worldmap.PlaceInBand})
+	}, Place: e.placeInLayer})
 	e.stores = render.StoresOf(e.assets)
 	e.canvases = render.NewCanvases(e.stores)
 	e.initAudio(onErr)
@@ -304,7 +298,6 @@ func New(cfg Config) *Engine {
 	e.queue = &render.Queue{}
 	e.layers = &render.LayerConfig{}
 	e.groups = &render.GroupConfig{}
-	e.installScreenLayers()
 	e.post = &render.PostChain{}
 	e.installPost()
 	e.screen = &extract.Screen{Size: image.Pt(cfg.Width, cfg.Height)}

@@ -13,7 +13,6 @@ import (
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/runtime/room"
-	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // The actions of the menus: Confirm starts the game, Pause opens and closes
@@ -38,7 +37,10 @@ const menuWorld = `{
   "name": "Forest",
   "defaultRoom": "menu",
   "tileSize": { "x": 16, "y": 16 },
-  "layers": [{ "id": "things", "kind": "objects" }],
+  "layers": [
+    { "id": "things", "kind": "objects" },
+    { "id": "menus", "kind": "objects", "screen": true }
+  ],
   "tilesets": [],
   "rooms": [
     { "id": "menu", "position": { "x": 0, "y": 0 }, "size": { "x": 320, "y": 192 },
@@ -56,12 +58,8 @@ const menuWorld = `{
   ]
 }`
 
-// overlayLayers are the layers above every room.
-var overlayLayers = []worldmap.ScreenLayer{{ID: "menus"}} // game.Config.ScreenLayers
-
 // The pause overlay, a prefab.
 const pausePrefab = `{
-  "layer": "menus",
   "objects": [
     { "id": "pause", "components": {
         "Transform": { "Pos": { "X": 140, "Y": 80 } },
@@ -80,13 +78,15 @@ func AddMenu(e *game.Engine, rooms *room.Rooms) {
 	})
 }
 
-// NewOverlay returns a scene that shows the prefab key over the frozen game.
-// The scene owns the prefab's entities, so closing it deletes them.
+// NewOverlay returns a scene that shows the prefab key over the frozen game,
+// on the layer it is opened on. The scene owns the prefab's root, so closing
+// it deletes the prefab.
 func NewOverlay(e *game.Engine, key string) *game.Scene {
 	overlay := prefab.Load(e.Assets().Global(), key)
-	s := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: e.ScreenLayers().Base("menus"), PauseTime: true})
+	s := game.NewScene("pause", game.SceneOptions{DrawBelow: true, PauseTime: true})
 	s.OnEnter(func(e *game.Engine, s *game.Scene) {
-		s.Own(prefab.StoreOf(e.Assets()).SpawnAll(overlay, nil)...)
+		layer, _ := s.Layer() // the one it was opened on
+		s.Own(prefab.StoreOf(e.Assets()).Get(overlay).SpawnOnLayer(layer))
 	})
 	s.AddSystem(game.StageInput, "close overlay", func(*game.Context) {
 		if e.Input().Player(0).State().JustPressed(Overlay) {
@@ -96,11 +96,12 @@ func NewOverlay(e *game.Engine, key string) *game.Scene {
 	return s
 }
 
-// AddOverlayKey opens overlay when Overlay is pressed in any room but the menu.
+// AddOverlayKey opens overlay on the world's layer "menus" when Overlay is
+// pressed in any room but the menu.
 func AddOverlayKey(e *game.Engine, rooms *room.Rooms, overlay *game.Scene) {
 	e.AddSystem(game.StageInput, "open overlay", func(*game.Context) {
 		if rooms.Room() != "menu" && !rooms.Busy() && e.Input().Player(0).State().JustPressed(Overlay) {
-			e.Push(overlay)
+			e.PushOnLayer(overlay, e.WorldLayers().Base("menus"))
 		}
 	})
 }
@@ -113,7 +114,7 @@ func TestMenuAndOverlay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, src := newEngine(t, game.Config{Library: lib, ScreenLayers: overlayLayers}, menuActions, menuBindings)
+	e, src := newEngine(t, game.Config{Library: lib}, menuActions, menuBindings)
 	rooms := room.Install(e, room.Config{})
 	AddMenu(e, rooms)
 	AddOverlayKey(e, rooms, NewOverlay(e, "global/ui/pause.prefab.json"))
@@ -146,12 +147,15 @@ func TestMenuAndOverlay(t *testing.T) {
 	running := rooms.Current()
 	press(input.KeyEscape)
 	for _, l := range view.Each() {
-		if want := e.ScreenLayers().Base("menus"); l.Layer != want {
+		if want := e.WorldLayers().Base("menus"); l.Layer != want {
 			t.Errorf("the overlay is on render layer %d, want %d", l.Layer, want)
 		}
 	}
 	if got := labels(); !slices.Equal(got, []string{"Paused"}) || e.Top().Name() != "pause" {
 		t.Fatalf("labels %q in scene %q with the overlay open", got, e.Top().Name())
+	}
+	if got := count(ecs.NewView2[gfx.Label, gfx.ScreenSpace](e.World()).Each()); got != 1 {
+		t.Errorf("%d labels are fixed to the screen, want the overlay's", got)
 	}
 	press(input.KeyEscape)
 	if got := labels(); len(got) != 0 || e.Top() != e.Root() {

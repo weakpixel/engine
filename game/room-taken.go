@@ -58,6 +58,17 @@ func (r *Room) TakeObjects(owner ecs.Entity, ents ...ecs.Entity) {
 			}
 		}
 	}
+	if r.world != nil {
+		r.world.screen = slices.DeleteFunc(r.world.screen, func(en ecs.Entity) bool {
+			if !slices.Contains(ents, en) {
+				return false
+			}
+			if w := r.world.e.world; w.IsAlive(en) {
+				setScreenHidden(w, en, false) // no longer tied to this room
+			}
+			return true
+		})
+	}
 	r.objects = slices.DeleteFunc(slices.Clone(r.objects), func(o god.Object) bool { return slices.Contains(ents, o.Entity) })
 }
 

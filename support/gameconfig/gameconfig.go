@@ -17,8 +17,6 @@ import (
 	"image/color"
 	"slices"
 	"strings"
-
-	"github.com/weakpixel/engine/formats/worldfile"
 )
 
 // FileName is the name of the settings file.
@@ -40,8 +38,6 @@ type Config struct {
 	StartupScreen *bool
 	Input         Input
 	Start         *Start
-	// ScreenLayers are the layers above every world, back to front.
-	ScreenLayers []ScreenLayer
 	// CollisionLayers are the names of collision layers.
 	CollisionLayers []CollisionLayer
 	// Transitions are the room transitions the file defines, and
@@ -104,15 +100,6 @@ type Start struct {
 	Room string
 	// Spawn is the spawn point the hero arrives on, "" for none.
 	Spawn string
-}
-
-// ScreenLayer is one entry of "screenLayers".
-type ScreenLayer struct {
-	// ID is the name objects, scenes and scripts use. No name has a meaning
-	// to the engine.
-	ID string `json:"id"`
-	// Effect is drawn over the whole layer, nil for none.
-	Effect *worldfile.Effect `json:"effect,omitempty"`
 }
 
 // Pos returns where the file sets key, as "name:line:col", or "" when it does
@@ -321,7 +308,6 @@ var fields = map[string]func(*parser, json.RawMessage) error{
 		}
 		return nil
 	}),
-	"screenLayers":    screenLayers,
 	"collisionLayers": collisionLayers,
 	"transitions":     transitions,
 	"post":            post,

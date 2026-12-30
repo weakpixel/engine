@@ -156,7 +156,7 @@ func (e *Engine) buildSchedule() {
 	addStage()
 	particleSys := particles.NewSystem(w, particles.EffectStoreOf(e.assets))
 	s.AddRunner(anim.NewAnimationSystem(w), particleSys)
-	addStage(extract.ResetQueue)
+	addStage(func(*system.Context) { e.syncScreenObjects() }, extract.ResetQueue)
 	s.AddRunner(
 		tilemap.NewTilemapExtract(w), // animated tiles
 		extract.NewSpriteExtract(w),

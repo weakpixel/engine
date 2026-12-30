@@ -131,10 +131,8 @@ More: [the asset library](../engine/asset-library.md), [kinds of assets](../engi
 
 ## Draw order
 
-From back to front:
-
-1. The layers of the world, in the order of the file.
-2. The [screen layers](../engine/screen-layers.md) of `game.json`, such as a HUD.
+The layers of the world draw in the order of its file, back to front.
+A [screen layer](../engine/screen-layers.md) is a layer that is fixed to the screen, such as one for a HUD; it usually stands last.
 
 Inside a layer, a component's `Layer` field (0 to 99) orders its objects, and a layer with `ySort` draws what is further down in front.
 
@@ -196,7 +194,7 @@ Each step is a separate feature that knows only components, so you can replace a
 | Room | One area of a world |
 | Runner | The Go form of a system with an `Init` and a `Run` method |
 | Scene | A set of systems on a stack, such as a pause menu |
-| Screen layer | A named layer above every world |
+| Screen layer | A layer of a world that is fixed to the screen |
 | Stage | A slot of the tick: `Input`, `Simulate`, `Camera`, `Post` |
 | System | Code that runs once per tick for the whole game |
 | Tick | One step of the game, 1/60 of a second by default |

@@ -6,7 +6,7 @@ Uses: [worlds](../engine/worlds.md), [rooms](../engine/rooms.md), [prefabs](../e
 
 A full screen, such as a title or a menu, is a room of a world. Something shown on top of a room, such as a HUD or a pause menu, is a prefab. Both are placed in the editor.
 
-In `forest/forest.world.json`, the room `menu` holds the title:
+In `forest/forest.world.json`, the room `menu` holds the title, and the [screen layer](../engine/screen-layers.md) `menus` stands above every room, fixed to the screen:
 
 ```json
 {
@@ -15,7 +15,10 @@ In `forest/forest.world.json`, the room `menu` holds the title:
   "name": "Forest",
   "defaultRoom": "menu",
   "tileSize": { "x": 16, "y": 16 },
-  "layers": [{ "id": "things", "kind": "objects" }],
+  "layers": [
+    { "id": "things", "kind": "objects" },
+    { "id": "menus", "kind": "objects", "screen": true }
+  ],
   "tilesets": [],
   "rooms": [
     { "id": "menu", "position": { "x": 0, "y": 0 }, "size": { "x": 320, "y": 192 },
@@ -34,24 +37,16 @@ In `forest/forest.world.json`, the room `menu` holds the title:
 }
 ```
 
-The overlay is the prefab `global/ui/pause.prefab.json`, on the [screen layer](../engine/screen-layers.md) `menus`:
+The overlay is the prefab `global/ui/pause.prefab.json`. It names no layer, because the code that shows it chooses one:
 
 ```json
 {
-  "layer": "menus",
   "objects": [
     { "id": "pause", "components": {
         "Transform": { "Pos": { "X": 140, "Y": 80 } },
         "Label": { "Text": "Paused" } } }
   ]
 }
-```
-
-The game lists that layer, so that it draws above every room (a script game does it in `game.json`):
-
-```go
-// overlayLayers are the layers above every room.
-var overlayLayers = []worldmap.ScreenLayer{{ID: "menus"}} // game.Config.ScreenLayers
 ```
 
 Declare the actions and bind them:
@@ -93,13 +88,15 @@ func AddMenu(e *game.Engine, rooms *room.Rooms) {
 The overlay is a `game.Scene` that spawns the prefab:
 
 ```go
-// NewOverlay returns a scene that shows the prefab key over the frozen game.
-// The scene owns the prefab's entities, so closing it deletes them.
+// NewOverlay returns a scene that shows the prefab key over the frozen game,
+// on the layer it is opened on. The scene owns the prefab's root, so closing
+// it deletes the prefab.
 func NewOverlay(e *game.Engine, key string) *game.Scene {
 	overlay := prefab.Load(e.Assets().Global(), key)
-	s := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: e.ScreenLayers().Base("menus"), PauseTime: true})
+	s := game.NewScene("pause", game.SceneOptions{DrawBelow: true, PauseTime: true})
 	s.OnEnter(func(e *game.Engine, s *game.Scene) {
-		s.Own(prefab.StoreOf(e.Assets()).SpawnAll(overlay, nil)...)
+		layer, _ := s.Layer() // the one it was opened on
+		s.Own(prefab.StoreOf(e.Assets()).Get(overlay).SpawnOnLayer(layer))
 	})
 	s.AddSystem(game.StageInput, "close overlay", func(*game.Context) {
 		if e.Input().Player(0).State().JustPressed(Overlay) {
@@ -111,11 +108,12 @@ func NewOverlay(e *game.Engine, key string) *game.Scene {
 ```
 
 ```go
-// AddOverlayKey opens overlay when Overlay is pressed in any room but the menu.
+// AddOverlayKey opens overlay on the world's layer "menus" when Overlay is
+// pressed in any room but the menu.
 func AddOverlayKey(e *game.Engine, rooms *room.Rooms, overlay *game.Scene) {
 	e.AddSystem(game.StageInput, "open overlay", func(*game.Context) {
 		if rooms.Room() != "menu" && !rooms.Busy() && e.Input().Player(0).State().JustPressed(Overlay) {
-			e.Push(overlay)
+			e.PushOnLayer(overlay, e.WorldLayers().Base("menus"))
 		}
 	})
 }
@@ -134,7 +132,8 @@ How it works:
 - The menu needs no code of its own: the director loads it, and unloads it when the game goes on to the next room.
 - `NewOverlay` loads the prefab once, into the global scope, so it is ready long before anyone presses Esc.
 - The room keeps its layers and its state while the overlay is open, because the overlay is not a room.
-- A HUD works the same way without a scene: give it a screen layer of its own below `menus`, spawn its prefab once, and keep it over room changes.
+- A HUD works the same way without a scene: give it a screen layer of its own below `menus`, and spawn its prefab when the game [enters the world](../engine/worlds.md#the-world-script). It stays over every room of the world.
+- A game with several worlds gives each one a layer `menus`; the overlay then opens in all of them.
 
 For a pause menu built in code, with an animated cursor, see [a pause menu](pause-menu.md).
 

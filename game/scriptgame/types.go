@@ -21,40 +21,12 @@ var (
 	sceneType           *goscript.Type
 )
 
-// sceneOptions is the Go side of engine.SceneOptions.
-type sceneOptions struct {
-	opts game.SceneOptions
-	// screenLayer is Layer given as the name of a screen layer, "" for a
-	// number.
-	screenLayer string
-}
-
 func init() {
-	sceneOptionsType = newConfigType("engine.SceneOptions", map[string]field[sceneOptions]{
-		"UpdateBelow": boolField(func(o *sceneOptions) *bool { return &o.opts.UpdateBelow }),
-		"InputBelow":  boolField(func(o *sceneOptions) *bool { return &o.opts.InputBelow }),
-		"DrawBelow":   boolField(func(o *sceneOptions) *bool { return &o.opts.DrawBelow }),
-		"PauseTime":   boolField(func(o *sceneOptions) *bool { return &o.opts.PauseTime }),
-		"Layer": {
-			get: func(o *sceneOptions) goscript.Value {
-				if o.screenLayer != "" {
-					return goscript.String(o.screenLayer)
-				}
-				return goscript.Int(int64(o.opts.Layer))
-			},
-			set: func(o *sceneOptions, v goscript.Value) error {
-				if name, ok := v.AsString(); ok {
-					o.screenLayer = name
-					return nil
-				}
-				n, err := layerValue(v)
-				if err != nil {
-					return fmt.Errorf("%w, or the name of a screen layer", err)
-				}
-				o.opts.Layer, o.screenLayer = n, ""
-				return nil
-			},
-		},
+	sceneOptionsType = newConfigType("engine.SceneOptions", map[string]field[game.SceneOptions]{
+		"UpdateBelow": boolField(func(o *game.SceneOptions) *bool { return &o.UpdateBelow }),
+		"InputBelow":  boolField(func(o *game.SceneOptions) *bool { return &o.InputBelow }),
+		"DrawBelow":   boolField(func(o *game.SceneOptions) *bool { return &o.DrawBelow }),
+		"PauseTime":   boolField(func(o *game.SceneOptions) *bool { return &o.PauseTime }),
 	})
 	collisionConfigType = newConfigType("engine.CollisionConfig", map[string]field[collision.Config]{
 		"CellSize": float32Field(func(c *collision.Config) *float32 { return &c.CellSize }),

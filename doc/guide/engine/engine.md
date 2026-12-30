@@ -154,13 +154,14 @@ A game rarely calls `LoadRoom` itself: the opt-in director of package `room` ([r
 A game with screens (title, gameplay, pause, inventory) keeps them on a stack of `game.Scene`s. The systems you add with `Engine.AddSystem` and `AddRunner` form the root scene (`Engine.Root()`), always at the bottom: it cannot be popped or replaced, and a game that never pushes a scene only has it.
 
 ```go
-pause := game.NewScene("pause", game.SceneOptions{DrawBelow: true, Layer: e.ScreenLayers().Base("menus")})
+pause := game.NewScene("pause", game.SceneOptions{DrawBelow: true})
 pause.AddSystem(game.StageInput, "close menu", func(ctx *game.Context) { /* Esc: ctx.Engine.Pop() */ })
 pause.OnEnter(func(e *game.Engine, s *game.Scene) { s.Own(spawnPanel(e, s.Scope())) })
 
-e.Push(pause) // from a system: the root freezes next tick
+e.PushOnLayer(pause, e.WorldLayers().Base("menus")) // from a system: the root freezes next tick
 ```
 
+- `PushOnLayer(s, layer)` and `ReplaceOnLayer(s, layer)` are `Push` and `Replace` for a scene that draws from a render layer on, such as a menu on a [screen layer](screen-layers.md#menus) of the current world. `s.Layer()` returns it, for what the scene spawns; after a plain push it reports false.
 - `Push(s)`, `Pop()` and `Replace(s)` only queue the change. `Update` applies the queue in call order at its start, before any system runs, so systems never see a half-switched stack. Called before the first `Update` or from a `Start` hook, they apply before the first tick. `Top()` is the topmost scene, `Scenes()` a copy of the stack, root first.
 - `ResetScenes(scenes)` takes the stack back to a copy that `Scenes()` returned before: it drops queued changes, pops at once what was pushed since, and pushes what is missing at the next `Update`. The level editor calls it when Play stops.
 - `AddSystem` and `AddRunner` of a scene work like the Engine's and panic with `game: AddSystem after the scene was pushed` once the scene was pushed. A runner's `Init` runs the first time the scene is pushed, once per `Scene` value (on the very first tick, before the root's own `Init`).
@@ -170,13 +171,13 @@ e.Push(pause) // from a system: the root freezes next tick
 - `Engine.SceneOf(e)` returns the scene that owns `e` (its own entities and those of its rooms' objects and map layers), or the root for every other entity. Systems that run per scene use it to pick their entities; it is a map lookup and allocates nothing, and with only the root on the stack it is one length check.
 - Panics: `game: nil scene`, `game: scene already on the stack` (applying a push of a scene that is on it), `game: Pop with only the root scene` (also for `Replace`), `game: Scope before the scene was pushed`.
 
-**Options.** `SceneOptions{UpdateBelow, InputBelow, DrawBelow bool; Layer int16; PauseTime bool}` say what the scenes below keep doing. The zero value is the pause/menu default: they are frozen, read no input and are not drawn. Time keeps running unless `PauseTime` is set ([time](#time)).
+**Options.** `SceneOptions{UpdateBelow, InputBelow, DrawBelow, PauseTime bool}` say what the scenes below keep doing. The zero value is the pause/menu default: they are frozen, read no input and, below a scene pushed on a layer, are not drawn. Time keeps running unless `PauseTime` is set ([time](#time)).
 
 | Option | When false (default) |
 | --- | --- |
 | `UpdateBelow` | The scene below, and so every scene under it, does not run. A pause scene freezes the root too. |
 | `InputBelow` | Scenes below skip their `StageInput` systems even if `UpdateBelow` keeps them simulating, so the top scene owns the presses. Read intent in `StageInput` (the convention); systems that read the router elsewhere are not filtered. |
-| `DrawBelow` | Items on layers below the scene's `Layer` are not drawn (`render.Queue.SetMinLayer`, counted as culled). Give a scene above the rooms a [screen layer](screen-layers.md): `Layer: e.ScreenLayers().Base("menus")`. |
+| `DrawBelow` | Items on layers below the one the scene was pushed on are not drawn (`render.Queue.SetMinLayer`, counted as culled). After a plain `Push` there is no such layer and everything keeps drawing. |
 | `PauseTime` | Time keeps running. When true, the game clock stops while the scene is on the stack ([time](#time)). |
 
 Per tick, a stage runs the root's systems and then those of the active scenes, bottom to top, so an overlay acts after the game below it. The engine's own systems are not per scene: the input system, tweens, follow camera, animations, particles, extraction and audio run once for the whole World, so a frozen game below a pause menu keeps its animations and particles playing unless the menu sets `PauseTime`. A Tool's pause, the startup screen and `Hold()` apply to scene systems exactly as to the root's ([what runs when](#what-runs-when)).

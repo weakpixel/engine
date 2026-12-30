@@ -52,13 +52,18 @@ func prefabSpawnAtLayer(ctx *game.Context, p gfx.PrefabHandle, base *int16, over
 	return root, nil
 }
 
-// prefabSpawnOnLayer queues spawning p with its drawn components in the
-// screen-layer band beginning at base. The remaining arguments are ordinary
-// prefab overrides. The prefab's serialized component values are preserved.
+// prefabSpawnOnLayer is Spawn onto the layer whose render layers begin at
+// base: prefab.SpawnOnLayer(hud, room.Layer("status")). The Layer of the
+// prefab's objects is their order within that layer. On a layer of the world
+// that is fixed to the screen, every object of the prefab is too, and its
+// position is in screen pixels.
 //
 // +script:export:ns=prefab,name=SpawnOnLayer
 func prefabSpawnOnLayer(ctx *game.Context, p gfx.PrefabHandle, base int, overrides ...any) (ecs.Entity, error) {
-	b := int16(base)
+	b, err := renderLayer(base)
+	if err != nil {
+		return ecs.Entity{}, err
+	}
 	return prefabSpawnAtLayer(ctx, p, &b, overrides...)
 }
 

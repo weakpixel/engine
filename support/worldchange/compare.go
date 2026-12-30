@@ -57,6 +57,9 @@ func Compare(old, next *worldfile.File) (Set, error) {
 	if layerMapChanged(old, next) {
 		markAll(&out, next, RoomGeometry)
 	}
+	if screenChanged(old.Layers, next.Layers) {
+		markAll(&out, next, RoomObjects)
+	}
 	if !jsonEqual(old.Tilesets, next.Tilesets) {
 		markAll(&out, next, RoomGeometry)
 	}
@@ -153,6 +156,20 @@ func layerBandChanged(a, b []worldfile.Layer) bool {
 	}
 	for i := range a {
 		if a[i].ID == b[i].ID && (a[i].YSort != b[i].YSort || a[i].IsVisible() != b[i].IsVisible()) {
+			return true
+		}
+	}
+	return false
+}
+
+// screenChanged reports whether a layer starts or stops being fixed to the
+// screen, which places the objects on it anew.
+func screenChanged(a, b []worldfile.Layer) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].ID == b[i].ID && a[i].Screen != b[i].Screen {
 			return true
 		}
 	}

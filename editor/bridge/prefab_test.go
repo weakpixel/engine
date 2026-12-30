@@ -135,7 +135,9 @@ func TestCreateScreenPrefabInRoom(t *testing.T) {
 	}
 	obj := created[0]["object"].(map[string]any)
 	tr := obj["components"].(map[string]any)["Transform"]
-	if got, _ := json.Marshal(tr); string(got) != `{"Pos":{"X":48,"Y":36}}` {
+	// The camera frame, one screen of 320x180, is centered on the room as the
+	// camera is, which shows it at zoom 2.
+	if got, _ := json.Marshal(tr); string(got) != `{"Pos":{"X":104,"Y":63}}` {
 		t.Errorf("created with %s", got)
 	}
 }

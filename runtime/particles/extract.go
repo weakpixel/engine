@@ -46,7 +46,7 @@ type Extract struct {
 func NewExtract(w *ecs.World, sys *System) *Extract {
 	return &Extract{
 		view:   ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w, ecs.Without[gfx.ScreenSpace]()),
-		screen: ecs.NewView3[gfx.Transform, gfx.ParticleEmitter, gfx.ScreenSpace](w),
+		screen: ecs.NewView3[gfx.Transform, gfx.ParticleEmitter, gfx.ScreenSpace](w, ecs.Without[gfx.ScreenHidden]()),
 		sys:    sys,
 	}
 }

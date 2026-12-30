@@ -32,7 +32,7 @@ Read the first one: later ones often follow from it.
   - Does it have a `Transform`?
   - Is its `Scale` very small, or its `Tint` or `Color` transparent?
   - Is another layer in front? Layers are listed from back to front.
-- **An object scrolls away that should not**, such as a score: give it `ScreenSpace`.
+- **An object scrolls away that should not**, such as a score: put it on a [screen layer](../engine/screen-layers.md).
 - **The whole room is missing:** one object with an unknown component stops the room. See the terminal.
 
 ## A script does nothing

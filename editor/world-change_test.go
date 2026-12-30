@@ -144,7 +144,10 @@ func TestScreenSpaceInRoom(t *testing.T) {
 	}
 	check(v2(40, 40))
 	f.e.Camera().Zoom = 2
-	f.gesture(v2(41, 41), v2(51, 41), v2(61, 41))
+	shown := func(x, y float32) gfx.Vec2 { // screen pixels -> cursor
+		return f.e.Camera().WorldToScreen(f.s.screenToWorld(v2(x, y)), f.s.screenSize())
+	}
+	f.gesture(shown(41, 41), shown(51, 41), shown(61, 41))
 	check(v2(60, 40))
 	edits := eventsOf[Edit](f)
 	if len(edits) != 1 || !strings.Contains(string(edits[0].JSON), `"Pos":{"X":60,"Y":40}`) {

@@ -7,7 +7,6 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/runtime/collision"
-	"github.com/weakpixel/engine/runtime/worldmap"
 	"github.com/weakpixel/engine/support/gameconfig"
 )
 
@@ -66,9 +65,6 @@ func (d *describer) readConfig(src Source) error {
 	}
 	g.addTransitions(c.Transitions)
 	d.addPost(c.Post)
-	for _, l := range c.ScreenLayers {
-		g.screenLayers = append(g.screenLayers, worldmap.ScreenLayer(l))
-	}
 	if len(c.CollisionLayers) > 0 {
 		g.collisionLayers = make(map[collision.Layers]string, len(c.CollisionLayers))
 	}

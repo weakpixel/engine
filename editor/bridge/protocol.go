@@ -95,9 +95,12 @@ const (
 	// reads game.json has it ([Bridge.OnPostEffects]).
 	CapPostLive = "game.post-live"
 	// CapWorldLayerGlow: the build reads "glow" of a layer's effect, in a
-	// world, in a room and in the screen layers of game.json. An older build
-	// ignores it.
+	// world and in a room. An older build ignores it.
 	CapWorldLayerGlow = "world.layer-glow"
+	// CapWorldScreenLayers: the build reads "screen" of a world's objects layers,
+	// so a host may write it, and "layers" tells it. An older build refuses
+	// such a world and has its screen layers in game.json.
+	CapWorldScreenLayers = "world.screen-layers"
 	// CapWorldOneWayTiles: the build reads "oneWay" of a world's tile
 	// layers, so a host may write it. An older build refuses such a world.
 	CapWorldOneWayTiles = "world.one-way-tiles"
@@ -115,7 +118,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
+var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -456,7 +459,10 @@ type layerInfo struct {
 	Kind     string   `json:"kind"`
 	Tilesets []string `json:"tilesets"`
 	YSort    bool     `json:"ySort"`
-	Effect   bool     `json:"effect"`
+	// Screen says that the layer is fixed to the screen ("screen" of the
+	// world file).
+	Screen bool `json:"screen,omitempty"`
+	Effect bool `json:"effect"`
 	// Visible is the world file's "visible"; Hidden the editor's own
 	// toggle ("worldLayerHidden").
 	Visible bool `json:"visible"`

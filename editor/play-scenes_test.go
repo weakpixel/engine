@@ -13,7 +13,7 @@ import (
 func TestStopClosesScenes(t *testing.T) {
 	f := newFixture(t, Config{})
 	w := f.e.World()
-	title := game.NewScene("title", game.SceneOptions{Layer: 1000})
+	title := game.NewScene("title", game.SceneOptions{})
 	title.OnEnter(func(e *game.Engine, s *game.Scene) {
 		s.Own(ecs.NewEntity1(e.World(), gfx.Transform{}))
 	})

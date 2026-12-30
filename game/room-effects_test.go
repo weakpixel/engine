@@ -5,10 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/tilemap"
-	"github.com/weakpixel/engine/runtime/worldmap"
 )
 
 // effectWorld is roomWorld with a red clear color on fx, and blue in loft.
@@ -117,54 +115,40 @@ func TestRoomEffectsOtherWorld(t *testing.T) {
 	}
 }
 
-// TestLayerEffectMethods: the methods on world layers and screen layers read
-// and change the effect without allocating, and name a wrong use.
+// TestLayerEffectMethods: the methods on world layers read and change the effect without allocating, and name a wrong use.
 func TestLayerEffectMethods(t *testing.T) {
-	cfg := Config{NoAudio: true, InlineAssets: true, FS: roomFiles(t, effectWorld),
-		ScreenLayers: []worldmap.ScreenLayer{{ID: "actors"}, {ID: "fx", Effect: &worldfile.Effect{Clear: "#ff0000"}}}}
-	e := New(cfg)
-	t.Cleanup(e.Close)
+	e := newRoomEngine(t, roomFiles(t, effectWorld), nil)
 	mustPanic(t, `game: SetWorldLayerParam: unknown layer "fx"`, func() { e.SetWorldLayerParam("fx", 0, 1) })
 	loadRoom(t, e, "start")
 
 	red, green := gfx.RGBA(255, 0, 0, 255), gfx.RGBA(0, 255, 0, 255)
-	for _, m := range []struct {
-		kind     string
-		setParam func(string, int, float32)
-		param    func(string, int) float32
-		setClear func(string, gfx.Color)
-		clear    func(string) gfx.Color
-		setGlow  func(string, float32)
-		glow     func(string) float32
-		reset    func(string)
-	}{
-		{"WorldLayer", e.SetWorldLayerParam, e.WorldLayerParam, e.SetWorldLayerClear, e.WorldLayerClear, e.SetWorldLayerGlow, e.WorldLayerGlow, e.ResetWorldLayer},
-		{"ScreenLayer", e.SetScreenLayerParam, e.ScreenLayerParam, e.SetScreenLayerClear, e.ScreenLayerClear, e.SetScreenLayerGlow, e.ScreenLayerGlow, e.ResetScreenLayer},
-	} {
-		t.Run(m.kind, func(t *testing.T) {
-			change := func() { m.setParam("fx", 3, m.param("fx", 3)+1); m.setClear("fx", green); m.setGlow("fx", 2) }
-			change()
-			if m.param("fx", 3) != 1 || m.clear("fx") != green || m.glow("fx") != 2 {
-				t.Errorf("param %v, clear %v, glow %v", m.param("fx", 3), m.clear("fx"), m.glow("fx"))
-			}
-			m.reset("fx")
-			if m.param("fx", 3) != 0 || m.clear("fx") != red || m.glow("fx") != 0 {
-				t.Errorf("after the reset: param %v, clear %v, glow %v", m.param("fx", 3), m.clear("fx"), m.glow("fx"))
-			}
-			if n := testing.AllocsPerRun(50, func() { change(); m.reset("fx") }); n != 0 {
-				t.Errorf("%v allocs, want 0", n)
-			}
-			m.reset("actors") // a layer without an effect has its visibility
-			mustPanic(t, "game: Set"+m.kind+`Param: layer "actors" has no effect`, func() { m.setParam("actors", 0, 1) })
-			mustPanic(t, "game: Set"+m.kind+"Param: param 4 is not in 0..3", func() { m.setParam("fx", 4, 1) })
-			mustPanic(t, "game: "+m.kind+"Param: param -1 is not in 0..3", func() { m.param("fx", -1) })
-			mustPanic(t, "game: Set"+m.kind+`Clear: unknown layer "nope"`, func() { m.setClear("nope", red) })
-			mustPanic(t, "game: "+m.kind+`Clear: layer "actors" has no effect`, func() { m.clear("actors") })
-			mustPanic(t, "game: Set"+m.kind+`Glow: layer "actors" has no effect`, func() { m.setGlow("actors", 1) })
-			mustPanic(t, "game: "+m.kind+`Glow: unknown layer "nope"`, func() { m.glow("nope") })
-			mustPanic(t, "game: Reset"+m.kind+`: unknown layer "nope"`, func() { m.reset("nope") })
-		})
+	change := func() {
+		e.SetWorldLayerParam("fx", 3, e.WorldLayerParam("fx", 3)+1)
+		e.SetWorldLayerClear("fx", green)
+		e.SetWorldLayerGlow("fx", 2)
 	}
+	check := func(param float32, clear gfx.Color, glow float32) {
+		t.Helper()
+		if e.WorldLayerParam("fx", 3) != param || e.WorldLayerClear("fx") != clear || e.WorldLayerGlow("fx") != glow {
+			t.Errorf("param %v, clear %v, glow %v", e.WorldLayerParam("fx", 3), e.WorldLayerClear("fx"), e.WorldLayerGlow("fx"))
+		}
+	}
+	change()
+	check(1, green, 2)
+	e.ResetWorldLayer("fx")
+	check(0, red, 0)
+	if n := testing.AllocsPerRun(50, func() { change(); e.ResetWorldLayer("fx") }); n != 0 {
+		t.Errorf("%v allocs, want 0", n)
+	}
+	e.ResetWorldLayer("actors") // a layer without an effect has its visibility
+	mustPanic(t, `game: SetWorldLayerParam: layer "actors" has no effect`, func() { e.SetWorldLayerParam("actors", 0, 1) })
+	mustPanic(t, "game: SetWorldLayerParam: param 4 is not in 0..3", func() { e.SetWorldLayerParam("fx", 4, 1) })
+	mustPanic(t, "game: WorldLayerParam: param -1 is not in 0..3", func() { e.WorldLayerParam("fx", -1) })
+	mustPanic(t, `game: SetWorldLayerClear: unknown layer "nope"`, func() { e.SetWorldLayerClear("nope", red) })
+	mustPanic(t, `game: WorldLayerClear: layer "actors" has no effect`, func() { e.WorldLayerClear("actors") })
+	mustPanic(t, `game: SetWorldLayerGlow: layer "actors" has no effect`, func() { e.SetWorldLayerGlow("actors", 1) })
+	mustPanic(t, `game: WorldLayerGlow: unknown layer "nope"`, func() { e.WorldLayerGlow("nope") })
+	mustPanic(t, `game: ResetWorldLayer: unknown layer "nope"`, func() { e.ResetWorldLayer("nope") })
 }
 
 // stormWorld gives the room loft, and only it, an effect on the layer back.

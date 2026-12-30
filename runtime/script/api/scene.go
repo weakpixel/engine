@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/weakpixel/engine/game"
 )
@@ -67,3 +68,65 @@ func sceneTop(ctx *game.Context) string { return ctx.Engine.Top().Name() }
 //
 // +script:export:ns=scene,name=Name
 func sceneName(ctx *game.Context) string { return ctx.Scene.Name() }
+
+// renderLayer returns n as a render layer, or an error for a number no layer
+// has.
+func renderLayer(n int) (int16, error) {
+	if n < math.MinInt16 || n > math.MaxInt16 {
+		return 0, fmt.Errorf("layer %d is not in %d..%d", n, math.MinInt16, math.MaxInt16)
+	}
+	return int16(n), nil
+}
+
+// scenePushOnLayer is Push for a scene that draws from a render layer on, such
+// as a menu on a screen layer of the current world:
+// scene.PushOnLayer("pause", room.Layer("menus")). Without DrawBelow in the
+// scene's options, nothing on lower layers is drawn while it is open.
+//
+// +script:export:ns=scene,name=PushOnLayer
+func scenePushOnLayer(ctx *game.Context, name string, layer int) error {
+	l, err := renderLayer(layer)
+	if err != nil {
+		return err
+	}
+	s, err := sceneByName(ctx, name)
+	if err != nil {
+		return err
+	}
+	ctx.Engine.PushOnLayer(s, l)
+	return nil
+}
+
+// sceneReplaceOnLayer is Replace for a scene that draws from a render layer
+// on, as PushOnLayer does.
+//
+// +script:export:ns=scene,name=ReplaceOnLayer
+func sceneReplaceOnLayer(ctx *game.Context, name string, layer int) error {
+	l, err := renderLayer(layer)
+	if err != nil {
+		return err
+	}
+	s, err := sceneByName(ctx, name)
+	if err != nil {
+		return err
+	}
+	if len(ctx.Engine.Scenes()) == 1 {
+		return errors.New("only the root scene is on the stack")
+	}
+	ctx.Engine.ReplaceOnLayer(s, l)
+	return nil
+}
+
+// sceneLayer returns the render layer PushOnLayer or ReplaceOnLayer opened the
+// scene of the running script on, to put what the scene spawns there:
+// prefab.SpawnOnLayer(menu, scene.Layer()). It is an error in a scene that was
+// opened without a layer.
+//
+// +script:export:ns=scene,name=Layer
+func sceneLayer(ctx *game.Context) (int, error) {
+	l, ok := ctx.Scene.Layer()
+	if !ok {
+		return 0, fmt.Errorf("scene %q was not opened on a layer: use scene.PushOnLayer", ctx.Scene.Name())
+	}
+	return int(l), nil
+}

@@ -68,7 +68,7 @@ Decisions:
   A light map with an ambient color must darken the scene even on a frame with no light sprites; a transparent group with no items is skipped, so an unused group costs nothing.
 - **`ShadeEmpty` for shaders that draw on their own.**
   Fog on a world layer without tiles must show, but the shader of a pause screen must not run while no pause screen is open.
-  The renderer cannot tell the two apart, so world layer effects set it and screen layers do not.
+  The renderer cannot tell the two apart, so world layer effects set it, except those of screen layers.
 - **A hidden group is skipped.**
   The queue remembers what its last `Sort` dropped, so an empty group whose layers are all hidden or below the scene stack's floor draws neither its `Clear` nor its shader.
 - **`NoComposite` instead of a second "layer to target" mechanism.**

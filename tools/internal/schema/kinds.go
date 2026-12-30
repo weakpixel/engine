@@ -149,7 +149,6 @@ func gameShape() (*god.TypeSchema, error) {
 	zoom.Minimum = god.Ptr(0.0)
 	params := list(&god.TypeSchema{Type: "number"})
 	params.Description = "Up to 4 numbers the shader reads as Params."
-	blend := str("How the layer is put on the picture below: " + strings.Join(worldfile.BlendNames, ", ") + " (default normal).")
 	clearColor := str("#rrggbb or #rrggbbaa the layer starts as in every frame.")
 	clearColor.Format = god.FormatColor
 	seconds := func(desc string) *god.TypeSchema {
@@ -172,14 +171,6 @@ func gameShape() (*god.TypeSchema, error) {
 	collisionLayer := integer("Number of the layer, the bit in a collider's Layer and Mask.", 0)
 	collisionLayer.Maximum = god.Ptr(float64(gameconfig.MaxCollisionLayer))
 	return obj("", nil, map[string]*god.TypeSchema{
-		"screenLayers": list(obj("A layer above every world. The list is back to front.", []string{"id"}, map[string]*god.TypeSchema{
-			"id": str("Name that prefabs, scenes and scripts use."),
-			"effect": obj("Draw the layer into its own image and composite it.", nil, map[string]*god.TypeSchema{
-				"shader": str("Asset key of a Kage shader."), "params": params, "blend": blend, "clear": clearColor,
-				"sampleBelow": boolean("The shader reads what is drawn below the layer."),
-				"glow":        glow("The bright parts of the layer shine over what is around them."),
-			}),
-		})),
 		"collisionLayers": list(obj("The name of a collision layer.", []string{"name", "layer"}, map[string]*god.TypeSchema{
 			"name": str("Name that the tile layers of worlds and scripts use."), "layer": collisionLayer,
 		})),

@@ -47,6 +47,9 @@ func TestCompareText(t *testing.T) {
 		{name: "y sort", edit: func(s string) string {
 			return strings.Replace(s, `{"id":"actors","kind":"objects"}`, `{"id":"actors","kind":"objects","ySort":true}`, 1)
 		}, kind: LayerBand, room: "start", roomKind: LayerBand},
+		{name: "on the screen", edit: func(s string) string {
+			return strings.Replace(s, `{"id":"actors","kind":"objects"}`, `{"id":"actors","kind":"objects","screen":true}`, 1)
+		}, room: "start", roomKind: RoomObjects},
 		{name: "layer order", edit: func(s string) string {
 			old := `{"id":"back","kind":"image","effect":{"clear":"#000000"}},
     {"id":"floor","kind":"tiles","tilesets":["terrain"]}`

@@ -351,17 +351,38 @@ func TestSceneDrawBelow(t *testing.T) {
 		t.Fatalf("root only: layers %v", got)
 	}
 
-	over := NewScene("over", SceneOptions{DrawBelow: true, Layer: 1000})
-	pause := NewScene("pause", SceneOptions{Layer: 1000})
-	e.Push(over)
+	over := NewScene("over", SceneOptions{DrawBelow: true})
+	pause := NewScene("pause", SceneOptions{})
+	e.PushOnLayer(over, 1000)
 	update(t, e, 1)
 	if got := layers(); len(got) != 4 {
 		t.Fatalf("DrawBelow true: layers %v", got)
 	}
-	e.Push(pause)
+	e.PushOnLayer(pause, 1000)
 	update(t, e, 1)
 	if got := layers(); !slices.Equal(got, []int16{1000}) || e.queue.Culled() < 3 {
 		t.Fatalf("DrawBelow false at 1000: layers %v, culled %d", got, e.queue.Culled())
+	}
+	if l, ok := pause.Layer(); !ok || l != 1000 {
+		t.Errorf("Layer = %d, %v", l, ok)
+	}
+	stack := e.Scenes()
+	e.Pop()
+	update(t, e, 1)
+	e.ResetScenes(stack)
+	update(t, e, 1)
+	if got := layers(); !slices.Equal(got, []int16{1000}) {
+		t.Errorf("after ResetScenes: layers %v, want the layer from before", got)
+	}
+	e.ReplaceOnLayer(pause, 5)
+	update(t, e, 1)
+	if got := layers(); !slices.Equal(got, []int16{5, 1000}) {
+		t.Errorf("replaced on 5: layers %v", got)
+	}
+	e.Replace(pause)
+	update(t, e, 1)
+	if _, ok := pause.Layer(); ok || len(layers()) != 4 {
+		t.Errorf("pushed without a layer: layers %v, want all", layers())
 	}
 	e.Pop()
 	e.Pop()

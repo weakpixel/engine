@@ -226,6 +226,8 @@ type WorldLayer struct {
 	// YSort and Effect say whether the layer's band is Y-sorted and has a
 	// group effect.
 	YSort, Effect bool
+	// Screen says that what is on the layer is fixed to the screen.
+	Screen bool
 	// Visible is the world file's "visible": whether the game draws the
 	// layer. Hidden is the editor's own toggle
 	// ([Session.SetWorldLayerHidden]).
@@ -397,15 +399,11 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	if !slices.ContainsFunc(w.rooms, func(r Room) bool { return r.ID == w.selectedRoom }) {
 		w.selectedRoom = ""
 	}
-	ids := make([]string, len(f.Layers))
-	for i, l := range f.Layers {
-		ids[i] = l.ID
-	}
-	w.table = worldmap.NewLayerTable(ids...)
+	w.table = worldmap.TableOf(f)
 	w.readEditor(f.Editor)
 	w.layerInfos = w.layerInfos[:0]
 	for _, l := range f.Layers {
-		w.layerInfos = append(w.layerInfos, WorldLayer{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: l.Tilesets, YSort: l.YSort, Effect: l.Effect != nil, Visible: l.IsVisible()})
+		w.layerInfos = append(w.layerInfos, WorldLayer{ID: l.ID, Name: l.Name, Kind: l.Kind, Tilesets: l.Tilesets, YSort: l.YSort, Screen: l.Screen, Effect: l.Effect != nil, Visible: l.IsVisible()})
 	}
 	if r == nil {
 		return
@@ -464,6 +462,10 @@ func (w *worldView) readEditor(raw json.RawMessage) {
 		}
 	}
 }
+
+// onScreen reports whether the record id of the open room is on a layer that
+// is fixed to the screen; false outside a world.
+func (w *worldView) onScreen(id string) bool { return w != nil && w.table.Screen(w.layers[id]) }
 
 // warn records a problem of the text that does not stop it from applying.
 func (w *worldView) warn(err error) { w.warnings = append(w.warnings, err) }
@@ -548,7 +550,7 @@ func sameTable(a, b worldmap.LayerTable) bool {
 		return false
 	}
 	for i := range a.Len() {
-		if a.ID(i) != b.ID(i) {
+		if id := a.ID(i); id != b.ID(i) || a.Screen(id) != b.Screen(id) {
 			return false
 		}
 	}
@@ -784,6 +786,10 @@ func (s *Session) placeWorld(w *ecs.World, en ecs.Entity, root string, set []str
 	if i := slices.IndexFunc(v.rooms, func(r Room) bool { return r.ID == v.room }); i >= 0 {
 		worldmap.CropToRoom(w, en, v.rooms[i].Rect())
 	}
+	if v.table.Screen(v.layers[root]) {
+		// Before the Transform: its position is then in screen pixels.
+		worldmap.FixToScreen(w, en)
+	}
 	var drawn bool
 	for _, k := range set {
 		if k == TransformKey && worldmap.InRoomSpace(w, en) {
@@ -901,7 +907,7 @@ func (s *Session) drawRoomView(screen ebiten.FinalScreen) {
 	for _, r := range s.world.rooms {
 		if r.ID == s.world.room {
 			s.strokeRoomOutline(screen, s.windowRect(r.Rect()).Grow(openRoomBorder*s.gizmoPx()), roomColor, openRoomBorder)
-			s.drawCameraFrame(screen, r.Rect())
+			s.drawCameraFrame(screen)
 		}
 	}
 }

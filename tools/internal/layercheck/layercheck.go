@@ -1,11 +1,9 @@
 // Package layercheck checks a script game's game.json against its asset
-// library: that prefabs name screen layers it lists, that the tile layers of
-// worlds name collision layers it lists, and that the shaders of its room
-// transitions exist.
+// library: that the tile layers of worlds name collision layers it lists, and
+// that the shaders of its room transitions and post effects exist.
 package layercheck
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -18,10 +16,10 @@ import (
 	"github.com/weakpixel/engine/support/project"
 )
 
-// Findings returns an error for every prefab under the library root whose
-// "layer" is not in the "screenLayers" of the game's game.json, for every tile
-// layer of a world whose "collisionLayer" is not in its "collisionLayers", and for every
-// entry of its "transitions" whose shader is not in the library. The game is
+// Findings returns an error for every tile layer of a world under the library
+// root whose "collisionLayer" is not in the "collisionLayers" of the game's
+// game.json, and for every entry of its "transitions" and "post" whose shader
+// is not in the library. The game is
 // the project the root belongs to. A Go game sets them in code, so it gets no
 // findings, and neither does a game.json that does not parse: running the
 // game reports that.
@@ -30,10 +28,7 @@ func Findings(root string) ([]library.Finding, error) {
 	if err != nil || config == nil {
 		return nil, err
 	}
-	screen, collision := map[string]bool{}, map[string]bool{}
-	for _, l := range config.ScreenLayers {
-		screen[l.ID] = true
-	}
+	collision := map[string]bool{}
 	for _, l := range config.CollisionLayers {
 		collision[l.Name] = true
 	}
@@ -43,35 +38,17 @@ func Findings(root string) ([]library.Finding, error) {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		kind := library.KindOf(key)
-		if kind != library.KindPrefab && kind != library.KindWorld {
+		if library.KindOf(key) != library.KindWorld {
 			return nil
 		}
 		data, err := fs.ReadFile(fsys, key)
 		if err != nil {
 			return err
 		}
-		if kind == library.KindPrefab {
-			out = append(out, unknownScreenLayer(key, data, screen)...)
-		} else {
-			out = append(out, unknownCollisionLayers(key, data, collision)...)
-		}
+		out = append(out, unknownCollisionLayers(key, data, collision)...)
 		return nil
 	})
 	return out, err
-}
-
-// unknownScreenLayer returns an error when the prefab key names a screen layer
-// that is not in names.
-func unknownScreenLayer(key string, data []byte, names map[string]bool) []library.Finding {
-	var doc struct {
-		Layer string `json:"layer"`
-	}
-	if json.Unmarshal(data, &doc) != nil || doc.Layer == "" || names[doc.Layer] {
-		return nil
-	}
-	return []library.Finding{{Severity: library.Error, Path: key,
-		Msg: fmt.Sprintf("layer: %s has no screen layer %q", gameconfig.FileName, doc.Layer)}}
 }
 
 // unknownCollisionLayers returns an error for each layer of the world key

@@ -27,7 +27,7 @@ func NewLabelExtract(w *ecs.World) *LabelExtract {
 	return &LabelExtract{
 		view:     ecs.NewView2[gfx.Transform, gfx.Label](w, ecs.Without[hierarchy.Parent](), ecs.Without[gfx.ScreenSpace]()),
 		children: ecs.NewView3[gfx.Transform, gfx.Label, hierarchy.Parent](w, ecs.Without[gfx.ScreenSpace]()),
-		screen:   ecs.NewView3[gfx.Transform, gfx.Label, gfx.ScreenSpace](w),
+		screen:   ecs.NewView3[gfx.Transform, gfx.Label, gfx.ScreenSpace](w, ecs.Without[gfx.ScreenHidden]()),
 	}
 }
 

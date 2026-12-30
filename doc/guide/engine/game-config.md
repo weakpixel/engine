@@ -1,6 +1,6 @@
 # Game settings: `game.json`
 
-`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with, the layers above every world, the names of the collision layers, the room transitions, the effects over the picture and where the objects' scripts run.
+`game.json` holds the settings of a [script game](script-games.md): the title, the window, the screen, the input, the room the game opens with, the names of the collision layers, the room transitions, the effects over the picture and where the objects' scripts run.
 It sits next to `game.gs`, is optional, and ships with the game.
 `game.gs` keeps the rest of the description: systems, scenes, layer groups and passes.
 
@@ -13,7 +13,6 @@ It sits next to `game.gs`, is optional, and ships with the game.
   "startupScreen": true,
   "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 1 },
   "start": { "world": "start/start.world.json", "room": "start", "spawn": "" },
-  "screenLayers": [{ "id": "status" }, { "id": "menus" }],
   "collisionLayers": [{ "name": "player", "layer": 1 }, { "name": "wall", "layer": 4 }],
   "transitions": [{ "name": "dissolve", "shader": "global/fx/dissolve.kage", "out": 0.05, "in": 0.7 }],
   "defaultTransition": "dissolve",
@@ -40,7 +39,6 @@ Paths are asset keys.
 | `input.players` | The number of player slots, 1 to 8 | `engine.Players` | 1 |
 | `start.world` | The [world](worlds.md) the game opens with, a `*.world.json` | `engine.StartWorld` | required, here or there |
 | `start.room`, `start.spawn` | The room, and the spawn point the hero arrives on | `engine.StartWorld` | the world's default room, none |
-| `screenLayers` | The [screen layers](screen-layers.md), back to front: a list of `{id, effect}` | none; Go games set `game.Config.ScreenLayers` | none |
 | `collisionLayers` | The [names of collision layers](#collision-layers) | none; Go games call `collision.NameLayers` | none |
 | `transitions` | The [transitions](#transitions) that room exits choose from | `engine.Transition`, without times | none |
 | `defaultTransition` | The transition of exits that name none | `Default` of `engine.RoomConfig` | `fade` |
@@ -74,7 +72,7 @@ Exits choose by name, so two exits of one room can use different transitions, an
 
 ## Post effects
 
-Each entry of `post` is an effect over the finished picture, the [screen layers](screen-layers.md) included:
+Each entry of `post` is an effect over the finished picture, [screen layers](screen-layers.md) included:
 
 ```json
 "post": [

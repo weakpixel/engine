@@ -689,7 +689,7 @@ prefab.Spawn(p Prefab, overrides ...any) Entity
 
 ### `prefab.SpawnOnLayer`
 
-prefab.SpawnOnLayer queues spawning p with its drawn components in the screen-layer band beginning at base. The remaining arguments are ordinary prefab overrides. The prefab's serialized component values are preserved.
+prefab.SpawnOnLayer is Spawn onto the layer whose render layers begin at base: prefab.SpawnOnLayer(hud, room.Layer("status")). The Layer of the prefab's objects is their order within that layer. On a layer of the world that is fixed to the screen, every object of the prefab is too, and its position is in screen pixels.
 
 ```text
 prefab.SpawnOnLayer(p Prefab, base int, overrides ...any) Entity
@@ -949,6 +949,14 @@ room.World() string
 
 ## `scene` namespace
 
+### `scene.Layer`
+
+scene.Layer returns the render layer PushOnLayer or ReplaceOnLayer opened the scene of the running script on, to put what the scene spawns there: prefab.SpawnOnLayer(menu, scene.Layer()). It is an error in a scene that was opened without a layer.
+
+```text
+scene.Layer() int
+```
+
 ### `scene.Name`
 
 scene.Name returns the name of the scene whose system runs the script.
@@ -973,12 +981,28 @@ scene.Push queues pushing the scene added under name. The change applies at the 
 scene.Push(name string)
 ```
 
+### `scene.PushOnLayer`
+
+scene.PushOnLayer is Push for a scene that draws from a render layer on, such as a menu on a screen layer of the current world: scene.PushOnLayer("pause", room.Layer("menus")). Without DrawBelow in the scene's options, nothing on lower layers is drawn while it is open.
+
+```text
+scene.PushOnLayer(name string, layer int)
+```
+
 ### `scene.Replace`
 
 scene.Replace queues replacing the top scene with the scene added under name.
 
 ```text
 scene.Replace(name string)
+```
+
+### `scene.ReplaceOnLayer`
+
+scene.ReplaceOnLayer is Replace for a scene that draws from a render layer on, as PushOnLayer does.
+
+```text
+scene.ReplaceOnLayer(name string, layer int)
 ```
 
 ### `scene.Top`
@@ -990,46 +1014,6 @@ scene.Top() string
 ```
 
 ## `screen` namespace
-
-### `screen.Layer`
-
-screen.Layer returns the first of the 100 render layers of the screen layer id ("screenLayers" of game.json), for an object built in code: Label{Layer: screen.Layer("menus")}. Add 1 to 99 to order objects within it. An unknown layer is an error, as in every function here.
-
-```text
-screen.Layer(id string) int
-```
-
-### `screen.LayerClear`
-
-screen.LayerClear returns the color SetLayerClear sets, to ease from the one it has. The errors are SetLayerParam's.
-
-```text
-screen.LayerClear(id string) Color
-```
-
-### `screen.LayerGlow`
-
-screen.LayerGlow returns the strength SetLayerGlow sets, to ease from the one it has. The errors are SetLayerParam's.
-
-```text
-screen.LayerGlow(id string) float
-```
-
-### `screen.LayerParam`
-
-screen.LayerParam returns number i (0 to 3) of the Params of a screen layer's effect, to ease from the value it has. The errors are SetLayerParam's.
-
-```text
-screen.LayerParam(id string, i int) float
-```
-
-### `screen.LayerVisible`
-
-screen.LayerVisible reports whether a screen layer shows; false for an unknown layer.
-
-```text
-screen.LayerVisible(id string) bool
-```
 
 ### `screen.PostOn`
 
@@ -1045,46 +1029,6 @@ screen.PostParam returns the number SetPostParam sets, to ease from the one it h
 
 ```text
 screen.PostParam(name string, i int) float
-```
-
-### `screen.ResetLayer`
-
-screen.ResetLayer takes back what the game changed on a screen layer: its visibility and its effect are as the game's settings say. An unknown layer is an error.
-
-```text
-screen.ResetLayer(id string)
-```
-
-### `screen.SetLayerClear`
-
-screen.SetLayerClear sets the color a screen layer with an effect starts from in every frame; a zero alpha is transparent. It lasts as long as SetLayerParam's value, with the same errors.
-
-```text
-screen.SetLayerClear(id string, c Color)
-```
-
-### `screen.SetLayerGlow`
-
-screen.SetLayerGlow sets the strength of the glow of a screen layer with an effect; 0 is none. It lasts as long as SetLayerParam's value, with the same errors.
-
-```text
-screen.SetLayerGlow(id string, strength float)
-```
-
-### `screen.SetLayerParam`
-
-screen.SetLayerParam sets number i of the Params the shader of a screen layer's effect reads: 0 is Params.x, 3 is Params.w. The value stays until it is set again, in every room and world. A layer without an effect is an error.
-
-```text
-screen.SetLayerParam(id string, i int, v float)
-```
-
-### `screen.SetLayerVisible`
-
-screen.SetLayerVisible shows or hides a screen layer with everything on it. An unknown layer is an error.
-
-```text
-screen.SetLayerVisible(id string, on bool)
 ```
 
 ### `screen.SetPost`

@@ -21,7 +21,7 @@ water := groups.Add(render.GroupOptions{
 | `Shader`, `Params` | Composites the group image. Zero, loading or failed: the image is composited unchanged. |
 | `Blend` | How the result lands on what is below: any `render.Blend` ([kinds](kinds.md#blend-modes-renderblend)); `BlendMultiply` for light maps. |
 | `Clear` | The color the image starts from every frame. Zero is transparent. A visible `Clear` composites even when no item is in the group, unless all its layers are [hidden](rendering.md#hidden-layers). |
-| `ShadeEmpty` | Run `Shader` also when no item is in the group: for a shader that draws something itself, such as fog, or bends what is below. Without it the effect is gone while its layers are empty. A group whose layers are all hidden never runs it. The effects of [world layers](worlds.md#layers) have it on, those of [screen layers](screen-layers.md) off. |
+| `ShadeEmpty` | Run `Shader` also when no item is in the group: for a shader that draws something itself, such as fog, or bends what is below. Without it the effect is gone while its layers are empty. A group whose layers are all hidden never runs it. The effects of [world layers](worlds.md#layers) have it on, except those of [screen layers](screen-layers.md). |
 | `SampleBelow` | Copy the screen below the group and pass it to the shader as `imageSrc1`. One screen-sized copy per frame. |
 | `Glow` | The bright parts of the group's image shine over what is below and beside them; layers in front cover the glow. `Threshold`, `Strength` (0: no glow) and `Radius`, as in [bloom](#bloom), but without defaults. It is made of the image as it is before `Shader`, and added right after the composite. |
 | `NoComposite` | Draw the group's layers into its image and never composite it, not even an empty group with a visible `Clear`. `Shader`, `Params`, `Blend`, `SampleBelow` and `Glow` are ignored and the group is not counted in `Stats().Groups`. Only [post passes that read it](#layers-as-pass-inputs) see the image. |
@@ -37,7 +37,7 @@ Layers outside every group draw straight to the screen, as before. Layers above 
 | `render: group layers overlap` | `Add` or `Set` with a range that shares a layer with another group |
 | `render: unknown group` | `Set`, `Options` or `Remove` with an id `Add` did not return, or that was removed |
 
-The groups of a world's layer effects belong to the world: change them through [`Engine.SetWorldLayerParam` and its siblings](worlds.md#layers) or `room.SetLayerParam`. Those of [screen layers](screen-layers.md) belong to the engine: `Engine.SetScreenLayerParam` or `screen.SetLayerParam`. `Clear` is premultiplied; `render.ClearColor` converts a `gfx.Color`.
+The groups of a world's layer effects belong to the world: change them through [`Engine.SetWorldLayerParam` and its siblings](worlds.md#layers) or `room.SetLayerParam`. `Clear` is premultiplied; `render.ClearColor` converts a `gfx.Color`.
 
 ### Group shaders
 

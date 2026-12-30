@@ -5,5 +5,4 @@ package main
 // the screen, the input and the first room, are in game.json.
 func main() {
 	engine.Collision()
-	engine.System(engine.Simulate, "hud", "global/lib/hud", "Hud")
 }

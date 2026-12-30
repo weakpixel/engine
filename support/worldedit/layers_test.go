@@ -132,13 +132,13 @@ func TestSetLayer(t *testing.T) {
 	fx := &worldfile.Effect{Blend: "additive", Clear: "#000000"}
 	front := worldfile.Layer{ID: "front", Kind: worldfile.KindObjects}
 	set := front
-	set.Name, set.YSort, set.Effect = "Front", true, fx
+	set.Name, set.YSort, set.Screen, set.Effect = "Front", true, true, fx
 	got, err := SetLayer(doc, set)
 	if err != nil {
 		t.Fatal(err)
 	}
 	l := mustWorld(t, got).Layers[5]
-	if l.Name != "Front" || !l.YSort || l.Effect == nil || l.Effect.Blend != "additive" {
+	if l.Name != "Front" || !l.YSort || !l.Screen || l.Effect == nil || l.Effect.Blend != "additive" {
 		t.Fatalf("layer %+v", l)
 	}
 
@@ -147,7 +147,7 @@ func TestSetLayer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l := mustWorld(t, got).Layers[5]; l.Name != "" || l.YSort || l.Effect != nil {
+	if l := mustWorld(t, got).Layers[5]; l.Name != "" || l.YSort || l.Screen || l.Effect != nil {
 		t.Fatalf("layer %+v", l)
 	}
 	if string(got) != testWorld {

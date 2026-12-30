@@ -13,7 +13,6 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/script"
-	"github.com/weakpixel/engine/runtime/worldmap"
 	"github.com/weakpixel/engine/support/gameconfig"
 )
 
@@ -62,8 +61,6 @@ type Game struct {
 	first Start
 	// chosen is the room of Source.Start, the zero Start without one.
 	chosen Start
-	// screenLayers are the layers above every world, from game.json.
-	screenLayers []worldmap.ScreenLayer
 	// post are the effects over the finished picture, from game.json.
 	post []game.PostEffect
 	// collisionLayers are the names of collision layers, from game.json.

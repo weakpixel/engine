@@ -72,7 +72,7 @@ func (worldLoader) Decode(ctx *asset.DecodeContext, data []byte) (worldSpec, err
 
 func (worldLoader) Finish(ctx *asset.FinishContext, spec worldSpec) (World, error) {
 	w := World{
-		File: spec.file, Layers: tableOf(spec.file),
+		File: spec.file, Layers: TableOf(spec.file),
 		Tilesets: make([]tilemap.TilesetHandle, len(spec.tilesets)),
 		Effects:  make([]gfx.ShaderHandle, len(spec.shaders)),
 

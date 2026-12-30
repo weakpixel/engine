@@ -152,9 +152,9 @@ func TestWorldLayerTools(t *testing.T) {
 	}
 
 	// Omitted fields keep their value; null removes the effect.
-	call("set_world_layer", `{`+path+`,"id":"fx","ySort":false}`)
+	call("set_world_layer", `{`+path+`,"id":"fx","ySort":false,"fields":{"screen":true}}`)
 	f, _ = worldfile.Decode([]byte(read()))
-	if l := f.Layers[2]; l.YSort || l.Name != "Effects" || l.Effect == nil {
+	if l := f.Layers[2]; l.YSort || !l.Screen || l.Name != "Effects" || l.Effect == nil {
 		t.Errorf("set: %+v", l)
 	}
 	call("set_world_layer", `{`+path+`,"id":"fx","effect":null,"name":""}`)

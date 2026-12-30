@@ -146,6 +146,9 @@ func (s *Session) objectShifts(room *worldfile.Room, d gfx.Vec2) ([]Edit, error)
 		if _, child := doc.Components["Parent"]; child {
 			continue // placed relative to its parent
 		}
+		if s.world.table.Screen(o.Layer) {
+			continue // in screen pixels
+		}
 		pos, screen, err := s.recordPos(doc)
 		if errors.Is(err, errPending) {
 			pending = true

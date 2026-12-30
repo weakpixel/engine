@@ -10,12 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/runtime/god"
 )
@@ -380,13 +378,14 @@ func setPath(raw json.RawMessage, path []string, value string) (json.RawMessage,
 	return json.Marshal(obj)
 }
 
-// creationPos converts the viewport's world point to the root's stored position.
+// creationPos converts the viewport's world point to the stored position of a
+// new root. screen says that the object has ScreenSpace itself; on a screen
+// layer every object has it.
 func (b *Bridge) creationPos(at gfx.Vec2, screen bool) gfx.Vec2 {
-	if !screen || b.OpenRoom() == "" {
+	if b.OpenRoom() == "" || !screen && !b.WorldLayers().Screen(b.DefaultBand()) {
 		return b.DocumentPos(b.SnapNew(at))
 	}
-	size := ecs.GetResource[extract.Screen](b.Engine().World()).Size
-	pos := b.Engine().Camera().WorldToScreen(at, size)
+	pos := b.ScreenPos(at)
 	if b.Snap() == editor.SnapGrid {
 		grid := b.ActiveGrid()
 		grid.Origin = b.DocumentPos(grid.Origin)

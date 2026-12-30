@@ -22,12 +22,12 @@ type SceneOptions struct {
 	// false, only the scenes above them read input, even if UpdateBelow
 	// keeps them simulating.
 	InputBelow bool
-	// DrawBelow keeps the scenes below drawing. When false, items on layers
-	// below Layer are not drawn (see render.Queue.SetMinLayer), so give
-	// stacked scenes increasing layer bands (game 0 to 999, pause 1000 up).
+	// DrawBelow keeps the scenes below drawing. When false, nothing below the
+	// render layer the scene was pushed on ([Engine.PushOnLayer]) is drawn
+	// (see render.Queue.SetMinLayer), so give stacked scenes increasing
+	// layers. After a plain [Engine.Push] there is no such layer and
+	// everything keeps drawing.
 	DrawBelow bool
-	// Layer is the lowest layer this scene draws on when DrawBelow is false.
-	Layer int16
 	// PauseTime stops the game clock while this scene is on the stack: the
 	// effective time scale is 0, so sprite clips, animated tiles,
 	// particles, tweens, the follow camera, the shader Time and the scenes
@@ -54,6 +54,9 @@ type Scene struct {
 	// Update); its systems are fixed from then on.
 	pushed bool
 	engine *Engine
+	// layer is the render layer of the last push, when onLayer.
+	layer   int16
+	onLayer bool
 
 	rooms []*Room
 	owned []ecs.Entity
@@ -73,6 +76,11 @@ func (s *Scene) Name() string { return s.name }
 
 // Options returns the scene's options.
 func (s *Scene) Options() SceneOptions { return s.opts }
+
+// Layer returns the render layer the scene was last pushed on
+// ([Engine.PushOnLayer], [Engine.ReplaceOnLayer]), so that its hooks and
+// systems put their entities there; false after a plain push.
+func (s *Scene) Layer() (layer int16, ok bool) { return s.layer, s.onLayer }
 
 // AddSystem appends the system sys, named name, to a stage slot of the
 // scene; within a slot systems run in the order added, after the systems of

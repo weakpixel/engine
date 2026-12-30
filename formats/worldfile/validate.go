@@ -156,6 +156,7 @@ func (f *File) checkLayer(e *errs, path string, l *Layer) {
 		}
 	}
 	only("ySort", KindObjects, l.YSort)
+	only("screen", KindObjects, l.Screen)
 	only("tilesets", KindTiles, len(l.Tilesets) > 0)
 	only("collisionLayer", KindTiles, l.CollisionLayer != "")
 	only("oneWay", KindTiles, l.OneWay != "")
