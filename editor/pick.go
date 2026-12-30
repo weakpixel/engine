@@ -137,7 +137,7 @@ func (s *Session) hits() []hit {
 		hs = append(hs, hit{
 			id: id, bounds: r, layer: layer, y: pos.Y, index: i,
 			current: band != "" && s.world.layers[o.root] == band,
-			marker:  !hasArt(w, o.entity), pos: pos,
+			marker:  !hasArt(w, o.entity), pos: s.objectWorldPoint(o.entity, pos),
 		})
 	}
 	slices.SortStableFunc(hs, func(a, b hit) int {

@@ -10,10 +10,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/editor"
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/runtime/anim"
 	"github.com/weakpixel/engine/runtime/god"
 )
@@ -131,8 +133,9 @@ func (b *Bridge) drop(m inbound) {
 		return
 	}
 	kind := kindOf(m.Path)
+	at := b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))
 	if kind == "prefab" {
-		b.createInstance(m.Path, b.SnapNew(b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))))
+		b.createInstance(m.Path, at)
 		return
 	}
 	if kind == "" {
@@ -165,10 +168,9 @@ func (b *Bridge) drop(m inbound) {
 		b.sendError(fmt.Errorf("drop %s: %w", m.Path, err))
 		return
 	}
-	at := b.SnapNew(b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y)))))
-	obj, err := b.dropObject(cands[0], key, b.DocumentPos(at))
+	obj, err := b.dropObject(cands[0], key, at)
 	if err == nil {
-		obj, err = b.attachToRoot(obj, at)
+		obj, err = b.attachToRoot(obj, b.SnapNew(at))
 	}
 	if err != nil {
 		b.sendError(fmt.Errorf("drop %s: %w", m.Path, err))
@@ -286,6 +288,7 @@ func (b *Bridge) dropObject(c candidate, key string, pos gfx.Vec2) (json.RawMess
 // equals the defaults. Its id is "<name>-<n>" (name lower-cased), unused in
 // the document.
 func (b *Bridge) newObject(name string, comps map[string]json.RawMessage, pos gfx.Vec2) (json.RawMessage, error) {
+	pos = b.creationPos(pos, comps["ScreenSpace"] != nil)
 	at, err := json.Marshal(pos)
 	if err != nil {
 		return nil, err
@@ -375,4 +378,19 @@ func setPath(raw json.RawMessage, path []string, value string) (json.RawMessage,
 	}
 	obj[path[0]] = inner
 	return json.Marshal(obj)
+}
+
+// creationPos converts the viewport's world point to the root's stored position.
+func (b *Bridge) creationPos(at gfx.Vec2, screen bool) gfx.Vec2 {
+	if !screen || b.OpenRoom() == "" {
+		return b.DocumentPos(b.SnapNew(at))
+	}
+	size := ecs.GetResource[extract.Screen](b.Engine().World()).Size
+	pos := b.Engine().Camera().WorldToScreen(at, size)
+	if b.Snap() == editor.SnapGrid {
+		grid := b.ActiveGrid()
+		grid.Origin = b.DocumentPos(grid.Origin)
+		pos = grid.Snap(pos, gfx.Vec2{X: 1, Y: 1})
+	}
+	return pos
 }

@@ -9,10 +9,10 @@ import (
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/internal/roompos"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/god"
-	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/runtime/prefab"
 	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/runtime/worldmap"
@@ -117,7 +117,7 @@ type installedWorld struct {
 //     ignored; opts.NoObjects leaves out the next point);
 //   - the room's objects as one GOD document, with every drawn component of
 //     a root or LayerAbsolute object moved into its record's band and every
-//     root moved by the room's position;
+//     world-space root moved by the room's position;
 //   - the world's layer table installed into Engine.Layers and
 //     Engine.Groups, replacing the previous world's.
 //
@@ -405,7 +405,7 @@ func (e *Engine) decodeRoom(r *worldRoom, w *worldmap.World) (*worldfile.Room, *
 }
 
 // placeRoomObjects resolves the draw layers of the room's objects and moves
-// the roots by the room's position, the corner of bounds, which also crops
+// world-space roots by the room's position, the corner of bounds, which also crops
 // what draws only inside its room. objs are in document order with the
 // parts of each prefab instance right after its root, so records[i] is the
 // record of the i-th object without a Part. It notes which record each root
@@ -429,7 +429,7 @@ func (e *Engine) placeRoomObjects(r *worldRoom, table worldmap.LayerTable, recor
 			errs = append(errs, prefixEach(path, err))
 		}
 		worldmap.CropToRoom(e.world, o.Entity, bounds)
-		if !ecs.HasComp[hierarchy.Parent](e.world, o.Entity) && ecs.HasComp[gfx.Transform](e.world, o.Entity) {
+		if roompos.UsesOrigin(e.world, o.Entity) && ecs.HasComp[gfx.Transform](e.world, o.Entity) {
 			t := ecs.GetComp[gfx.Transform](e.world, o.Entity)
 			t.Pos = t.Pos.Add(pos)
 		}

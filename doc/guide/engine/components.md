@@ -5,14 +5,14 @@ Plain-data components. No Ebiten import, so they serialize and tools never compi
 | Component | Space | Drawn by | Game Object |
 | --- | --- | --- | --- |
 | `Transform` | | all | yes |
-| `Sprite` | world | `SpriteExtract` | yes |
+| `Sprite` | world, or screen with `ScreenSpace` | `SpriteExtract` | yes |
 | `Animator` | | `anim.AnimationSystem` | yes |
 | `ParallaxPanel` | world, or screen with `ScreenSpace` | `ParallaxPanelExtract` | yes (preset Parallax panel) |
-| `ScreenSpace` | | marks the object's `Sprite`, `NineSlice`, `ParallaxPanel` and `Label` as fixed to the screen | yes |
+| `ScreenSpace` | | marks the object's `Sprite`, `NineSlice`, `ParallaxPanel`, `Label` and `ParticleEmitter` as fixed to the screen | yes |
 | `Label` | world, or screen with `ScreenSpace` | `LabelExtract` | yes (preset Text) |
 | `DebugShape` | world | `DebugExtract` | no |
 | `SoundEmitter` | world (pans by `Transform`) | `sound.AudioSystem` (plays it) | yes (preset Sound) |
-| `ParticleEmitter` | world | `particles.System` (simulates), `particles.Extract` (draws) | yes (preset Particles) |
+| `ParticleEmitter` | world, or screen with `ScreenSpace` | `particles.System` (simulates), `particles.Extract` (draws) | yes (preset Particles) |
 | `PlayerSlot` | | game systems (read input) | yes |
 | `UnscaledTime` | | `anim.AnimationSystem`, `particles.System` (keep real time) | yes |
 
@@ -79,7 +79,9 @@ sp.Tint = gfx.RGBA(255, 120, 120, 255)
 
 ## ScreenSpace
 
-A field-less tag that fixes an object to the screen (HUD, UI): its `Sprite`, `NineSlice`, `ParallaxPanel` and `Label` are drawn in screen space, `Transform.Pos` is in logical screen pixels, the camera is ignored and nothing is culled. Worlds and prefabs write it as `"ScreenSpace": {}`; editors show it as the feature "Fixed to screen" and explain that position is in logical screen pixels.
+A field-less tag that fixes an object to the screen (HUD, UI): its `Sprite`, `NineSlice`, `ParallaxPanel`, `Label` and `ParticleEmitter` are drawn in screen space, `Transform.Pos` is in logical screen pixels, the camera is ignored and nothing is culled. Worlds and prefabs write it as `"ScreenSpace": {}`; editors show it as the feature "Fixed to screen" and explain that position is in logical screen pixels.
+
+A [room](worlds.md#objects) stores a tagged root's position directly in screen pixels. Moving the room keeps the HUD in place.
 
 ```go
 hud := ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 4, Y: 4}}, gfx.Sprite{ID: heart}, gfx.ScreenSpace{})

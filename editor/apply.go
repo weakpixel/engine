@@ -128,9 +128,15 @@ func (s *Session) apply(text []byte, force bool) error {
 		}
 		comps := god.ObjectComponents(slices.Values(keys))
 		changed := make([]bool, len(comps))
+		// A tag or parent can change the origin while the stored Pos stays the same.
+		spaceChanged := false
 		drawnChanged := s.world.layerChanged(rootID(p.doc))
 		for j, c := range comps {
 			raw, present := p.doc.Components[c.Key()]
+			if !p.create && (c.Key() == "ScreenSpace" || c.Key() == "Parent") {
+				_, had := old.comps[c.Key()]
+				spaceChanged = spaceChanged || present != had
+			}
 			if !present {
 				if !p.create && w.HasComp(p.entity, c.RuntimeID) {
 					p.remove = append(p.remove, c.RuntimeID)
@@ -147,7 +153,8 @@ func (s *Session) apply(text []byte, force bool) error {
 			raw, present := p.doc.Components[c.Key()]
 			// In a world room every drawn component is set again when one
 			// changes: placeWorld resolves them into the band together.
-			if !present || !changed[j] && !(s.world != nil && drawnChanged && worldDrawnKeys[c.Key()]) {
+			resetTransform := spaceChanged && c.Key() == TransformKey
+			if !present || !changed[j] && !(s.world != nil && (resetTransform || drawnChanged && worldDrawnKeys[c.Key()])) {
 				continue
 			}
 			v, err := god.DecodeComponent(w, c, raw, refs)

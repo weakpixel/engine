@@ -176,7 +176,8 @@ Decisions:
   The extract adds the panel's scaled diagonal to the culling margin, so no origin or rotation can cull a visible panel.
 - **Screen space is a tag, `ScreenSpace`, not a component type per drawable.**
   One property ("fixed to the screen") then applies to sprites, panels and text alike, and editors show it as one feature.
-  The extract systems split by archetype: world views exclude the tag, a screen view requires it, and view filters are checked once per archetype, so there is no per-entity cost.
+  Sprite and panel extraction split the views by archetype.
+  Particle extraction checks the tag once per entity so every emitter in the effect shares its coordinate space and culling rule.
   It replaced `ScreenSprite` and `ScreenNineSlice`, which made moving to the screen a change of type.
   Labels follow it too: world text by default, HUD text tagged.
   Trim offsets, flips and shaders are not supported.

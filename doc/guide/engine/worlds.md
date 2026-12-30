@@ -440,7 +440,7 @@ A room's `objects` is one [GOD document](../god/game-object-definition.md#docume
 { "id": "chest", "layer": "actors", "prefab": "prefabs/chest.prefab.json", "components": {} }
 ```
 
-- **Position.** The `Transform.Pos` of every object without a `Parent` is moved by the room's `position`; children follow through the hierarchy. Object positions in the document are room-local.
+- **Position.** A root object's `Transform.Pos` is relative to the room's top-left corner. The engine adds the room's `position` when it loads the object. A root with [`ScreenSpace`](components.md#screenspace) uses logical screen pixels instead. At `(4, 6)` it stays four pixels from the left and six from the top, even in a room at `(640, 0)`. Remove any offset you added to compensate for the room's position. Children follow their parent through the hierarchy.
 - **References across bands** work: `layer` changes where an object draws, not its reference scope.
 
 ## Loading a room

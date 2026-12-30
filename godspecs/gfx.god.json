@@ -1253,7 +1253,7 @@
     },
     {
       "name": "ScreenSpace",
-      "doc": "ScreenSpace marks an object as fixed to the screen (HUD, UI): its Sprite,\nNineSlice, ParallaxPanel and Label are drawn in screen space, with\nTransform.Pos in logical screen pixels, the camera ignored and no culling.\nIt has no fields; the extract systems select marked entities with views of\ntheir own, so it costs nothing per entity. Adding or removing it moves the\nentity between archetypes: set it when authoring, not every tick.",
+      "doc": "ScreenSpace marks an object as fixed to the screen (HUD, UI): its Sprite,\nNineSlice, ParallaxPanel, Label and ParticleEmitter are drawn in screen space, with\nTransform.Pos in logical screen pixels, the camera ignored and no culling.\nA room leaves the position of a tagged root in screen pixels.\nAdding or removing the tag moves the entity between archetypes:\nset it when authoring, not every tick.",
       "goType": "github.com/weakpixel/engine/gfx.ScreenSpace",
       "schema": {
         "type": "object"

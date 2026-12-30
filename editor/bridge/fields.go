@@ -17,17 +17,17 @@ import (
 // m.Prefab, an instance of that prefab.
 func (b *Bridge) create(m inbound) {
 	if m.Prefab != "" {
-		b.createInstance(m.Prefab, b.SnapNew(b.Engine().Camera().Pos))
+		b.createInstance(m.Prefab, b.Engine().Camera().Pos)
 		return
 	}
 	if b.Document() == nil {
 		b.sendError(fmt.Errorf("create %s: no document is open", m.Preset))
 		return
 	}
-	at := b.SnapNew(b.Engine().Camera().Pos)
-	obj, err := b.presetObject(m.Preset, b.DocumentPos(at))
+	at := b.Engine().Camera().Pos
+	obj, err := b.presetObject(m.Preset, at)
 	if err == nil {
-		obj, err = b.attachToRoot(obj, at)
+		obj, err = b.attachToRoot(obj, b.SnapNew(at))
 	}
 	if err != nil {
 		b.sendError(fmt.Errorf("create %s: %w", m.Preset, err))
