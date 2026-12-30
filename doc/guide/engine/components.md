@@ -55,6 +55,8 @@ To place an entity somewhere without blending from where it was (a respawn, a do
 t.Teleport(door) // Pos = door, Prev cleared: no streak across the screen
 ```
 
+Scripts call the same method: `e.Transform.Teleport(door)`.
+
 `PrevPose()` returns `Prev`, or the current pose when none is recorded (an entity created or teleported this tick). Systems that need the start-of-tick position (velocity from movement, entering an area) read `t.PrevPose().Pos`.
 
 ## Sprite

@@ -45,6 +45,8 @@ func values() {
 	c.A = 9
 	return (v + Vec2{X: 1}).Len(), c
 }
+
+func teleport(e) { e.Transform.Teleport(vec2(3, 4)) }
 `
 
 func TestAllocsZero(t *testing.T) {
@@ -70,6 +72,7 @@ func TestAllocsZero(t *testing.T) {
 		{"query loop over 900 entities", "loop", []goscript.Value{goscript.Float(0.5)}},
 		{"resource fields", "resource", nil},
 		{"Vec2 and Color values", "values", nil},
+		{"component method", "teleport", []goscript.Value{te.entity(e)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

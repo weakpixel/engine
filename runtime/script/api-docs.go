@@ -47,6 +47,9 @@ var apiDocs = map[string]string{
 	"Resources":            "The type of res: one field per resource.",
 	"Resources.ScriptData": "A dict shared by every script of the game.",
 
+	// Component methods.
+	"comp.Transform.Teleport": "Moves the entity to the position without blending from where it was: for a respawn, a door or the end of a climb. For normal movement assign Pos.",
+
 	// Input.
 	"input.Player":         "Returns player slot n, whose methods read actions by name: input.Player(0).JustPressed(\"jump\").",
 	"input.Any":            "Returns the combined state of every player; it has no ConsumePress.",
