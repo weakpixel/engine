@@ -13,7 +13,7 @@ Produce **one plan file** at `plan/<plan-slug>.plan.md` (relative to the workspa
 
 ## Where the plan goes
 
-If the project instructions or project memory name a plan folder (for example a shared folder outside the repo), use that folder instead of `plan/` everywhere below; it is pre-approved in the same way.
+Plans are never committed ([where plans live](../../../CLAUDE.md#where-plans-live)). On the user's machine they go into `plan/`, which Git ignores. If the project instructions or project memory name a plan folder (a Claude Project has a shared one), use that folder instead of `plan/` everywhere below; it is pre-approved in the same way.
 
 Write the plan **directly** to `<project>/plan/<plan-slug>.plan.md` with the Write tool (create `plan/` if it's missing). This is pre-approved: don't ask for permission first. Never write the plan to `$HOME/.claude/plans/` or any other location outside the project, and don't use EnterPlanMode/ExitPlanMode for it. Those tools route the plan file into `$HOME/.claude/`. This skill is the planning workflow. Writes under `plan/` are the only file changes allowed in this step.
 
@@ -34,7 +34,7 @@ Write the plan **directly** to `<project>/plan/<plan-slug>.plan.md` with the Wri
 - Reference the spec by file and section (`doc/guide/engine/assets.md#hot-reload`) instead of copying it.
 - If the work is too big for one session (roughly 15 steps or more), split it into several plans and link them under **Related plans**.
 - One plan covers one repository. When a feature needs several, write one plan each, in merge order (`ecs`, `asset` or `voice`, then the engine, then `studio`), and link them under **Related plans**. The first step of a later plan bumps the version of the earlier one.
-- Docs are updated in the step that changes the behavior. Every plan's last steps are the full checks (`make all`, WASM targets as needed) and the delivery: PR, host bump, release PR.
+- Docs are updated in the step that changes the behavior. Every plan's last steps are the [final checks](../../../CLAUDE.md#final-checks) that apply, by name, and the delivery: the hand-over or the PR, then the host bump. A release is never a step of a feature plan.
 
 ## Template
 
@@ -68,8 +68,8 @@ PR title: <Conventional Commit, with `!` when it breaks something>
 ## Steps
 - [ ] 1. <action> — files: <paths> — verify: <command or test name>
 - [ ] 2. ...
-- [ ] N-1. Run `make all` and the needed WASM targets; try it with skill `mcp` when it is visible — verify: clean run, no generate diff, screenshots
-- [ ] N. Deliver: PR with green CI, then the host bump or its plan — verify: PR link, the change is in the release PR after the merge
+- [ ] N-1. Final checks: <the rows of the table in CLAUDE.md that apply> — verify: clean run, nothing `skipped`, no generate diff
+- [ ] N. Deliver: hand over (user's machine) or PR with green CI (Claude Project); then the host bump or its plan — verify: PR title and description, or the PR link
 
 ## Acceptance criteria
 - [ ] <checkable criterion>

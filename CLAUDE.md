@@ -34,16 +34,55 @@ Other repositories:
 A feature goes through these steps; skill `engine-feature` has the details, the layers a feature reaches and the checks that are easy to miss:
 
 1. **Scope** what exists, which repositories change and in which order, and whether it breaks something.
-2. **Plan** (`/plan`), and wait for the user's OK.
-3. **Branch** from the latest `origin/main`: `feature/`, `fix/` or `chore/`. Never push to `main`.
+2. **Plan** (`/plan`) if [one is needed](#when-a-plan-is-needed), and wait for the user's OK.
+3. **Branch**: `feature/`, `fix/` or `chore/`. Nobody pushes to `main`.
 4. **Build** every layer it reaches: runtime, file format and schema, scripts, editor and protocol, MCP, docs, with tests in the same step.
-5. **Check**: a look in a running game, then `make all` and the WASM targets, once.
-6. **PR** with a title that reads well in the changelog, `!` when it breaks something, and green CI. The maintainer merges.
-7. **Follow up**: bump and extend Studio, check the release PR, finish the plan.
+5. **Check** once at the end, by the table under [Final checks](#final-checks).
+6. **Deliver**: hand over or open the PR, by the table below. The title reads well in the changelog and has `!` when it breaks something.
+7. **Follow up** after the merge: the bump in Studio, and the plan's end.
 
-Non-trivial work goes through `/plan <request>` (one plan file in the plan folder the project names, else `plan/`; no code) and `/implement [plan-slug]` (step by step, ticking steps as their checks pass, logging deviations, status `draft` → `ready` → `in-progress` → `done` or `blocked`). The plan file is the record: keep it current. During `/implement` the plan's scope wins; changes to scope, public API or a recorded decision need the user's OK first. Small, obvious requests need no plan.
+### Who commits, pushes and opens the PR
 
-PR titles are Conventional Commits (`feat(editor): ...`, `fix: ...`), because the squash commit feeds release-please; CI checks them ([releases.md](doc/design/releases.md)). Releases happen only when the maintainer merges the release PR: never push a tag, and never edit `CHANGELOG.md`, `.release-please-manifest.json` or the release PR by hand. Skill `engine-release` prepares and checks one.
+| | On the user's machine | In a Claude Project |
+| --- | --- | --- |
+| How to tell | The default, also for Codex | The session's own instructions say that it works in a project thread, or tell it to push a branch or open a PR |
+| Branch | Work in the user's checkout. If it is on `main`, propose a branch name | Create it from the latest `origin/main` |
+| Commit | Only when the user asks | Yes, on the branch |
+| Push, PR, CI fixes | **The user does it.** Hand over: the changed files, a PR title and description, the checks that ran and that did not | Push, open the PR, keep CI green |
+| Merge, tag, release | The user | The user |
+
+A direct request ("commit this", "open the PR") always wins over this table, for that one time.
+
+### When a plan is needed
+
+No plan when **all** of this holds; otherwise `/plan`. In doubt, ask in one line.
+
+- The change stays in one repository and one area, and the way to do it is clear.
+- It adds or changes no exported API, file format, script name, protocol message or dependency.
+- No decision is open that the user would want to make.
+
+| No plan | Plan |
+| --- | --- |
+| Fix a wrong bounds check, with its test | A fix that changes what a saved file means |
+| Correct a guide page or a log message | A new field in `game.json` or in a world |
+| Rename an unexported function | A new component, script function or `wpix` command |
+| Do exactly what the user spelled out in one file | Anything that also needs a change in ECS or Studio |
+
+### Where plans live
+
+- **Plans are never committed.** A plan is a working paper, and it is the record of the work while the work lasts: keep it current.
+- **On the user's machine** they are in `plan/` of this repository. Git ignores that folder and the files stay there. Leave plans you did not write alone, whatever their status.
+- **In a Claude Project** they are in the shared folder that the project's instructions or memory name, so other threads see them.
+- What must outlive the plan goes into `doc/`, because readers of the repository never see a plan. Don't link to a plan from a committed file.
+
+`/plan <request>` writes one plan file and no code. `/implement [plan-slug]` carries it out: ticks steps as their checks pass, logs deviations, and moves the status `draft` → `ready` → `in-progress` → `done` or `blocked`. During `/implement` the plan's scope wins; changes to scope, public API or a recorded decision need the user's OK first.
+
+### Feature work and releases are separate
+
+- **Feature work ends** when the change is handed over (on the user's machine), or merged with its Studio follow-up done or planned (in a Claude Project). It never starts skill `engine-release`; at most, say in one line that a release is needed before users get the feature.
+- **Release work starts only when the user asks for it**, with skill `engine-release`. Merging the release PR is the user's step. Never push a tag, and never edit `CHANGELOG.md`, `.release-please-manifest.json` or the release PR by hand.
+
+PR titles are Conventional Commits (`feat(editor): ...`, `fix: ...`), because the squash commit feeds release-please; CI checks them ([releases.md](doc/design/releases.md)).
 
 ## Commands
 
@@ -51,12 +90,28 @@ PR titles are Conventional Commits (`feat(editor): ...`, `fix: ...`), because th
 make all                 # generate, fmt, build, test, vet, then the display tests (test-ebiten); headless: xvfb-run -a make all
 make wasm-build          # js/wasm cross-build, plus the editor test game with -tags editor
 make wasm-test           # non-Ebiten js/wasm tests under Node
+make editor-smoke        # the browser editor files of a release load in headless Chromium
 go test ./runtime/god/... ./tools/internal/gen/... ./internal/deps/
 go run ./tools/wpix script fmt path/to/script.gs
 make bench name=<label>  # god benchmarks -> bench/<label>.txt; make benchcmp new=<label>
 ```
 
-While iterating, run only the tests of the packages you changed, with long output in a file. Run `make all` once before calling a task done (`make wasm-build` and `make editor-smoke` only when browser or editor behavior is touched; CI runs `make wasm-test` on every PR); a change isn't done while `make all` leaves generated files uncommitted.
+While iterating, run only the tests of the packages you changed, with long output in a file.
+
+### Final checks
+
+This table is the only place that says which checks a change needs. Run them once, on the final state, before you hand over or open the PR. When several rows match, run all of them.
+
+| The change touches | Required | In CI |
+| --- | --- | --- |
+| Only Markdown | `go test ./internal/deps/ ./doc/...` | yes |
+| Anything else (Go, `.gs`, JSON, templates, `go.mod`) | `make all`, `make wasm-build`, `make wasm-test` | all but `wasm-build` |
+| `editor/`, `game/`, `web/`, `tools/wpix-editor`, `tools/wpix-runtime`, `tools/release`, `support/release` or `go.mod` | also `make editor-smoke` | no |
+| Something a player or an editor user sees | also a look in a running game with skill `mcp`, with screenshots for the user | no |
+| A hot path | also its `AllocsPerRun` test, and `make bench` for a performance claim | tests only |
+| The editor or tool protocol, or anything Studio shows | also Studio's `make e2e` against this checkout | no |
+
+A target that prints `skipped` (Node or Playwright is missing) did not pass. A check that could not run is named in the hand-over or the PR. Afterwards `git status --short` shows only files you mean to change: `make all` regenerates files, and they belong to the change.
 
 ## Hard rules
 
@@ -92,8 +147,8 @@ Skills are in `.claude/skills/<name>/SKILL.md`, and `.agents/skills/<name>` link
 
 | Skill | Use when |
 | --- | --- |
-| `engine-feature` | Taking a feature or a cross-package fix from request to merged and ready for release |
-| `engine-release` | Preparing, checking or finishing an engine release |
+| `engine-feature` | Taking a feature or a cross-package fix from the request to its hand-over or merge |
+| `engine-release` | The user asks to prepare, check or finish an engine release |
 | `plan`, `implement` | The user runs `/plan` or `/implement`, or `engine-feature` reaches that step |
 | `engine-status` | Checking what is built, partial or not started, or what to do next |
 | `game-object-gen` | `wpix gen`, its template or tests, `testdata/gametypes`, `extmod`, GOD JSON, `runtime/god` |

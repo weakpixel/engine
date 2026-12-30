@@ -24,10 +24,10 @@ Some parts are Claude Code's own. Read them like this:
 
 ## Working rules that are easy to miss
 
-- **Plan first, then wait.** Non-trivial work gets a plan file and the user's OK before code changes. The plan file is the record, so another agent can continue from it: tick steps, and log deviations as you go.
+- **Plan first, then wait.** `CLAUDE.md` says when a plan is needed and where it lives; it is never committed. Get the user's OK before code changes, then tick steps and log deviations as you go, so another agent can continue from the file.
 - **Continue, don't restart.** Before you begin, run `git status`, and look at the branch, its open PR and the plan, because another agent may have started. Never discard changes you did not make.
-- **The user merges and releases.** Work ends in a PR with green CI. Don't push to `main`, merge, tag or touch the release PR.
-- **Sandbox limits are not results.** If network, display or permissions stop a check, ask for access, or say in the PR which check did not run. Without a display, use `xvfb-run -a make all`.
+- **The user pushes, merges and releases.** Codex usually runs on the user's machine: leave the changes uncommitted unless asked, and hand over a PR title and description. `CLAUDE.md` has the table, also for sessions that are told to open the PR themselves. Never start release work without a request.
+- **Sandbox limits are not results.** If network, display or permissions stop a check, ask for access, or say in the hand-over which check did not run. Without a display, use `xvfb-run -a make all`.
 - **Another repository first.** For ECS, asset or voice changes, and for the Studio side, read that repository's `CLAUDE.md` before changing it. A sibling checkout is usually at `../<name>`.
 
 If instructions conflict, the user's message wins, then `CLAUDE.md`, then a skill. Ask when that does not settle it, and never skip a rule silently.
