@@ -33,7 +33,7 @@ cell := xmath.FloorDiv(px, 16)                // -1 for px in [-16, 0), unlike p
 pitch := xmath.Remap(speed, 0, 300, 0.8, 1.4)
 ```
 
-`Lerp(a, b, t)` returns exactly `a` at 0 and exactly `b` at 1 and extrapolates outside. The `float32` wrappers (`Sqrt`, `Sin`, `Atan2`, ...) save you the `float32(math.Sqrt(float64(x)))` casts.
+`Lerp(a, b, t)` returns exactly `a` at 0 and exactly `b` at 1 and extrapolates outside. When `a` and `b` are equal it returns exactly that value for every `t`. The `float32` wrappers (`Sqrt`, `Sin`, `Atan2`, ...) save you the `float32(math.Sqrt(float64(x)))` casts.
 
 ## Smoothing and why dt matters
 

@@ -64,3 +64,16 @@ func TestWrap(t *testing.T) {
 		t.Errorf("Wrap of empty range = %v, want lo", got)
 	}
 }
+
+// TestLerpEqualEndsIsExact: blending a value with itself never moves it, not
+// even by a rounding error.
+func TestLerpEqualEndsIsExact(t *testing.T) {
+	for _, v := range []float32{0, 0.1, 25, 95, 480, 505, 935, -10.5} {
+		for i := range 1000 {
+			a := float32(i) / 1000
+			if got := Lerp(v, v, a); got != v {
+				t.Fatalf("Lerp(%v, %v, %v) = %v, want exactly %v", v, v, a, got, v)
+			}
+		}
+	}
+}
