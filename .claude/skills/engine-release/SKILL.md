@@ -1,12 +1,12 @@
 ---
 name: engine-release
-description: Use to prepare, check or finish a release of the Weakpixel engine - is main ready, is the version and changelog of the release PR right, did the tag and assets come out, which hosts must follow. Also when a release run failed.
+description: Use to prepare, check or finish a release of the Weakpixel engine when the user asks for one - is main ready, is the version and changelog of the release PR right, did the tag and assets come out, which hosts must follow. Also when a release run failed.
 ---
 
 # Preparing an engine release
 
 [doc/design/releases.md](../../../doc/design/releases.md) is the spec: how release-please, the tag, the draft and the assets work.
-This skill is the checklist around it.
+This skill is the checklist around it. It starts only when the user asks for a release, never as the last step of a feature.
 
 **You prepare and check. The maintainer merges the release PR, and that merge is the release.**
 Never merge it, push a tag, edit a release or start `release.yml` without their word.

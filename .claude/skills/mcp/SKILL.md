@@ -7,7 +7,7 @@ description: Use to see an engine change working in a real game through the weak
 
 The MCP server (`wpix mcp`, code in `tools/internal/mcpserver`, guide `doc/guide/tools.md#mcp`) runs a game's editor build and the engine's `wpix-editor` tools, and returns screenshots. In this repository `.mcp.json` runs it from source (`go run ./tools/wpix mcp`) against a sandbox game in `build/mcp-sandbox`, which uses this checkout through a `replace` directive. So every tool call sees the engine as it is in the working tree.
 
-Tests stay the proof: a change is done when its tests and `make all` pass. Use the server to look at what tests cannot show (how an effect, a shader or a layout looks) and to try a change end to end before writing the test for it.
+Tests stay the proof: a change is done when its tests and the [final checks](../../../CLAUDE.md#final-checks) pass. Use the server to look at what tests cannot show (how an effect, a shader or a layout looks) and to try a change end to end before writing the test for it.
 
 ## Setup
 

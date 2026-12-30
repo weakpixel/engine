@@ -50,8 +50,8 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 
 - **The ECS core** (registry, entities, archetype storage, structural changes, the revision counter, views, resources) is designed in its own repository: [weakpixel/ecs design](https://github.com/weakpixel/ecs/blob/main/doc/design.md).
 - **Doc comments** in the code record the contract of each identifier and explain non-obvious performance tricks next to them.
-- **Plans** (not committed) hold the working plans of individual changes.
-  Decisions that outlive a plan are copied into these pages.
+- **Plans** hold the working plans of individual changes and are never committed: [CLAUDE.md](../../CLAUDE.md#where-plans-live) says where they are.
+  A plan is the record only while its change is in progress; decisions that outlive it are copied into these pages.
 - **Contributor rules** for working in the repository (workflow, hard rules, conventions) are in [CLAUDE.md](../../CLAUDE.md).
 
 ## Keeping this section honest

@@ -1,12 +1,13 @@
 ---
 name: engine-feature
-description: Use to take a Weakpixel engine feature, or a fix that spans several packages or repositories, from the request to merged and ready for release - scope, plan, branch, every layer the feature reaches, checks, PR, the Studio follow-up. Not for a small local fix.
+description: Use to take a Weakpixel engine feature, or a fix that spans several packages or repositories, from the request to its hand-over or merge - scope, plan, branch, every layer the feature reaches, checks, PR, the Studio follow-up. Not for a small local fix, and not for a release.
 ---
 
-# A feature from request to release
+# A feature from request to merge
 
 The order of work and the points that are easy to miss.
 The rules are in [CLAUDE.md](../../../CLAUDE.md), and each step names the skill or page that owns its details.
+`CLAUDE.md` also says who commits, pushes and opens the PR (it differs between the user's machine and a Claude Project), when a plan is needed, where plans live, and which final checks a change needs. This skill does not repeat that.
 Read a skill named here from its `SKILL.md` when you can't invoke it.
 
 ## 1. Scope
@@ -19,8 +20,8 @@ Read a skill named here from its `SKILL.md` when you can't invoke it.
 
 ## 2. Plan and branch
 
-1. Follow skill `plan`: one plan per repository, linked under **Related plans**. The user approves the plan before code is written. A small, obvious request needs no plan.
-2. Branch from the latest `origin/main`: `feature/<topic>`, `fix/<topic>` or `chore/<topic>`. A feature with several milestones gets one feature branch and one PR per milestone.
+1. Follow skill `plan`: one plan per repository, linked under **Related plans**. The user approves the plan before code is written.
+2. Name the branch `feature/<topic>`, `fix/<topic>` or `chore/<topic>`. A feature with several milestones gets one feature branch and one PR per milestone.
 3. A plan that builds on an unmerged one branches from that branch. Its PR opens after the first one merges, rebased onto `main`.
 
 ## 3. Build every layer it reaches
@@ -42,20 +43,13 @@ Follow skill `implement`. For each row, build it, or note in the plan why it doe
 
 1. While you iterate, run the tests of the packages you changed. A fix has a test that fails without it.
 2. Look at anything visible in a running game with skill `mcp`, and show the user the screenshots that matter. Try the feature as a user would: from an empty project, with a wrong value, after hot reload, after Play and Stop.
-3. Run once at the end:
-
-   ```bash
-   xvfb-run -a make all   # plain `make all` with a display
-   make wasm-build        # when web, editor or tool code can be affected
-   make wasm-test         # CI runs it on every PR
-   make editor-smoke      # when the editor files of a release are affected
-   git status --short     # generated files are committed, nothing else is left
-   ```
-
+3. Run the [final checks](../../../CLAUDE.md#final-checks) once at the end.
 4. After a rename or a move, also `git grep` the old name in strings, URLs, workflows, `tools/release`, templates, docs and skills. The compiler does not see those: a package move once rewrote the download address of the releases.
-5. For a feature that Studio shows, run Studio's tests against this branch before the engine PR merges (untracked `go.work`, `make e2e` in Studio). A gap in the protocol is cheap to fix now and needs another release later.
+5. For a feature that Studio shows, run Studio's tests against this checkout before the engine PR merges (untracked `go.work`, `make e2e` in Studio). A gap in the protocol is cheap to fix now and needs another release later.
 
-## 5. Pull request
+## 5. Hand over or open the PR
+
+On the user's machine, steps 1 to 3 end in a title and a description that you give to the user, who pushes and opens the PR. In a Claude Project you do all of it.
 
 1. Read the whole diff once as a reviewer: scope, leftovers, names, doc comments, docs that no longer fit.
 2. The title is a Conventional Commit and becomes a changelog line, so write it for users of the engine: `feat(editor): select, copy and move tiles`. Check it:
@@ -67,18 +61,19 @@ Follow skill `implement`. For each row, build it, or note in the plan why it doe
    Only `feat`, `fix` and `perf` appear in the changelog. Mark a breaking change with `!`, whatever its type.
 3. The squash commit takes the PR's title and description, and release-please reads both. So the description says what changed, what breaks and how to migrate, and what was checked and what was not. Follow the attribution rules of `CLAUDE.md`.
 4. CI must be green. Fix the cause of a failure and never skip a test. If `main` fails the same way, say so and fix it in a PR of its own.
-5. The maintainer merges. Never push to `main`: such a commit skips the title check and the tests.
+5. The user merges. A push to `main` skips the title check and the tests, so never do that.
 
 ## 6. After the merge
 
+On the user's machine this starts when the user says that the PR is merged. Until then, list these steps in the hand-over.
+
 1. Bump the hosts. Studio's side of the feature follows in its own PR, pinned to the merge commit on `main`, never to a commit of the PR branch (Studio's skills `studio-feature` and `studio-engine-bump`).
-2. Check that release-please updated the release PR and that the feature is in it with the right version. The release itself is skill `engine-release`, and only when the user asks for it.
-3. Finish the plan: log the PRs and deviations, set `done`, move lasting decisions to the design page, and archive the plan where the project keeps finished ones.
-4. Tell the user what a machine could not check (macOS, Windows, real audio, gamepads), and what is left as a follow-up.
+2. Finish the plan: log the PRs and deviations, set `done`, move lasting decisions to the design page, and archive the plan where the project keeps finished ones.
+3. Tell the user what a machine could not check (macOS, Windows, real audio, gamepads), what is left as a follow-up, and that users get the feature with the next release. Don't start release work.
 
 ## Done means
 
 - Every row of the table is built or left out on purpose, with tests and docs.
-- `make all` and the needed WASM targets passed on the last commit, and CI is green.
-- The hosts that show the feature have it, or a plan or follow-up says when.
-- The release PR lists it. If it needs a new release to reach users, the user knows that.
+- The final checks that `CLAUDE.md` requires passed on the final state, or the hand-over names those that could not run.
+- On the user's machine: the user has the changes, the PR title and description, and the list of what follows after the merge.
+- In a Claude Project: the PR is merged with green CI, and the hosts that show the feature have it, or a plan or follow-up says when.
