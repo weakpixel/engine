@@ -17,7 +17,6 @@ import (
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/internal/roompos"
 	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/runtime/worldmap"
@@ -787,7 +786,7 @@ func (s *Session) placeWorld(w *ecs.World, en ecs.Entity, root string, set []str
 	}
 	var drawn bool
 	for _, k := range set {
-		if k == TransformKey && roompos.UsesOrigin(w, en) {
+		if k == TransformKey && worldmap.InRoomSpace(w, en) {
 			t := ecs.GetComp[gfx.Transform](w, en)
 			t.Pos = t.Pos.Add(v.pos)
 		}
@@ -819,7 +818,7 @@ func (s *Session) documentValue(o *object, key string, v any) any {
 		return &panel
 	case *gfx.Transform:
 		vw := s.world
-		if vw == nil || vw.room == "" || !roompos.UsesOrigin(s.e.World(), o.entity) {
+		if vw == nil || vw.room == "" || !worldmap.InRoomSpace(s.e.World(), o.entity) {
 			return v
 		}
 		local := *c

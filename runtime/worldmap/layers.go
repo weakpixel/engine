@@ -79,6 +79,14 @@ func ResolveLayers(w *ecs.World, en ecs.Entity, t LayerTable, layer string) erro
 	return errors.Join(errs...)
 }
 
+// InRoomSpace reports whether the Transform of the room object en is written
+// relative to its room, so that placing the room adds the room's position to
+// it. It is false for a child, which follows its hierarchy.Parent, and for an
+// object with gfx.ScreenSpace, whose position is in logical screen pixels.
+func InRoomSpace(w *ecs.World, en ecs.Entity) bool {
+	return !ecs.HasComp[hierarchy.Parent](w, en) && !ecs.HasComp[gfx.ScreenSpace](w, en)
+}
+
 // CropToRoom crops what en draws to room, the rectangle of the room it was
 // placed in: a gfx.ParallaxPanel; other components draw across the border.
 // The zero Rect takes the crop away.

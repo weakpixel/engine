@@ -315,11 +315,12 @@ func (r *Rooms) unloadFar(lay *layout, here int, view gfx.Rect) {
 
 // objectNear reports whether an object of l is within loadGap of the view:
 // an enemy that follows the hero into the next room keeps its own room
-// loaded. Travelers do not count, since they leave the room anyway.
+// loaded. Travelers do not count, since they leave the room anyway, nor do
+// objects fixed to the screen, whose position says nothing about the world.
 func (r *Rooms) objectNear(l *game.Room, view gfx.Rect) bool {
 	near := view.GrowV(view.Size().Mul(loadGap))
 	for _, o := range l.Objects() {
-		if !r.w.IsAlive(o.Entity) {
+		if !r.w.IsAlive(o.Entity) || ecs.HasComp[gfx.ScreenSpace](r.w, o.Entity) {
 			continue
 		}
 		if t := ecs.GetCompOrNil[gfx.Transform](r.w, o.Entity); t != nil && near.Contains(t.Pos) && !r.Travels(o.Entity) {

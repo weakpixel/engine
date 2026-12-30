@@ -9,7 +9,6 @@ import (
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
-	"github.com/weakpixel/engine/internal/roompos"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/god"
@@ -429,7 +428,7 @@ func (e *Engine) placeRoomObjects(r *worldRoom, table worldmap.LayerTable, recor
 			errs = append(errs, prefixEach(path, err))
 		}
 		worldmap.CropToRoom(e.world, o.Entity, bounds)
-		if roompos.UsesOrigin(e.world, o.Entity) && ecs.HasComp[gfx.Transform](e.world, o.Entity) {
+		if worldmap.InRoomSpace(e.world, o.Entity) && ecs.HasComp[gfx.Transform](e.world, o.Entity) {
 			t := ecs.GetComp[gfx.Transform](e.world, o.Entity)
 			t.Pos = t.Pos.Add(pos)
 		}

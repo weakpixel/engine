@@ -30,11 +30,12 @@ type Extract struct {
 	// it to about half of the largest particle.
 	Margin float32
 
-	view  ecs.View2[gfx.Transform, gfx.ParticleEmitter]
-	sys   *System
-	queue *render.Queue
-	cam   *render.Camera
-	size  *extract.Screen
+	view   ecs.View2[gfx.Transform, gfx.ParticleEmitter] // without ScreenSpace
+	screen ecs.View3[gfx.Transform, gfx.ParticleEmitter, gfx.ScreenSpace]
+	sys    *System
+	queue  *render.Queue
+	cam    *render.Camera
+	size   *extract.Screen
 	// sprites gives the size of particles for culling; zero without a
 	// Stores resource.
 	sprites render.SpriteStore
@@ -43,7 +44,11 @@ type Extract struct {
 // NewExtract returns the extract for w that draws the particles sys
 // simulates.
 func NewExtract(w *ecs.World, sys *System) *Extract {
-	return &Extract{view: ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w), sys: sys}
+	return &Extract{
+		view:   ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w, ecs.Without[gfx.ScreenSpace]()),
+		screen: ecs.NewView3[gfx.Transform, gfx.ParticleEmitter, gfx.ScreenSpace](w),
+		sys:    sys,
+	}
 }
 
 // Init implements system.Initializer.
@@ -57,30 +62,37 @@ func (x *Extract) Init(ctx *system.Context) {
 }
 
 // Run implements system.Runner.
-func (x *Extract) Run(ctx *system.Context) {
+func (x *Extract) Run(*system.Context) {
 	bounds := x.cam.DrawBounds(x.size.Size).Grow(x.Margin)
 	culled := 0
 	for ent, comps := range x.view.Each() {
 		t, c := comps.Unpack()
-		p := x.sys.poolOf(ent, c.Pool)
-		if p == nil {
-			continue
-		}
-		eff, state := x.sys.effects.Lookup(c.Effect)
-		if state != asset.Ready || len(eff.Emitters) != len(p.lanes) {
-			continue // unloaded or reloaded since the last Run; the system fixes the pool next tick
-		}
-		space := render.WorldSpace
-		if ecs.HasComp[gfx.ScreenSpace](ctx.World, ent) {
-			space = render.ScreenSpace
-		}
-		for i, l := range p.lanes {
-			ee := &eff.Emitters[i]
-			resolved := Resolve(ee, c, i)
-			culled += x.queueLane(l, &resolved, ee.SpriteRef, ee.ShaderRef, t, c.Layer+resolved.Layer, space, bounds)
-		}
+		culled += x.queueEmitter(ent, t, c, render.WorldSpace, bounds)
+	}
+	for ent, comps := range x.screen.Each() {
+		t, c, _ := comps.Unpack()
+		culled += x.queueEmitter(ent, t, c, render.ScreenSpace, bounds)
 	}
 	x.queue.AddCulled(culled)
+}
+
+// queueEmitter queues the live particles of the entity ent and returns how
+// many it culled.
+func (x *Extract) queueEmitter(ent ecs.Entity, t *gfx.Transform, c *gfx.ParticleEmitter, space render.Space, bounds gfx.Rect) (culled int) {
+	p := x.sys.poolOf(ent, c.Pool)
+	if p == nil {
+		return 0
+	}
+	eff, state := x.sys.effects.Lookup(c.Effect)
+	if state != asset.Ready || len(eff.Emitters) != len(p.lanes) {
+		return 0 // unloaded or reloaded since the last Run; the system fixes the pool next tick
+	}
+	for i, l := range p.lanes {
+		ee := &eff.Emitters[i]
+		resolved := Resolve(ee, c, i)
+		culled += x.queueLane(l, &resolved, ee.SpriteRef, ee.ShaderRef, t, c.Layer+resolved.Layer, space, bounds)
+	}
+	return culled
 }
 
 // queueLane queues the live particles of one emitter and returns how many it
