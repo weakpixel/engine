@@ -31,8 +31,8 @@ import (
 // session's text (game.Engine.LoadRoomData), so the view always shows the
 // text the host holds, not the saved file.
 //
-// Objects live in world coordinates (the room's position added to every
-// root's Transform, as LoadRoom places them) and their drawn layers are
+// Objects live in world coordinates (the room's position added to each
+// world-space root's Transform, as LoadRoom places them) and their drawn layers are
 // resolved into their record's band; edits convert back to the document's
 // room-local, band-relative form.
 
@@ -252,7 +252,7 @@ func (s *Session) WorldLayerList() []WorldLayer {
 }
 
 // DocumentPos converts the world position p into the position a new
-// object's Transform holds in the document: room-local in a world's room
+// world-space object's Transform holds in the document: room-local in a world's room
 // view, p itself elsewhere.
 func (s *Session) DocumentPos(p gfx.Vec2) gfx.Vec2 {
 	if s.world == nil || s.world.room == "" {
@@ -773,7 +773,7 @@ func (s *Session) closeWorld() {
 }
 
 // placeWorld places what apply just set on an object of the room view:
-// a root's Transform moves by the room position, and the drawn components'
+// a world-space root's Transform moves by the room position, and the drawn components'
 // sublayer offsets move into the band of the record's layer. set are the
 // keys of the components apply set.
 func (s *Session) placeWorld(w *ecs.World, en ecs.Entity, root string, set []string) {
@@ -786,7 +786,7 @@ func (s *Session) placeWorld(w *ecs.World, en ecs.Entity, root string, set []str
 	}
 	var drawn bool
 	for _, k := range set {
-		if k == TransformKey && !ecs.HasComp[hierarchy.Parent](w, en) {
+		if k == TransformKey && worldmap.InRoomSpace(w, en) {
 			t := ecs.GetComp[gfx.Transform](w, en)
 			t.Pos = t.Pos.Add(v.pos)
 		}
@@ -801,7 +801,7 @@ func (s *Session) placeWorld(w *ecs.World, en ecs.Entity, root string, set []str
 }
 
 // documentValue returns component v (a pointer to the component key of o's
-// entity) as the document holds it: in a room view a root's Transform is
+// entity) as the document holds it: in a room view a world-space root's Transform is
 // local to the room, and a panel keeps the Layer of the document, because
 // the live one is moved into the band of its world layer or follows its
 // parent. Other components return v: the viewport edits only Transform,
@@ -818,7 +818,7 @@ func (s *Session) documentValue(o *object, key string, v any) any {
 		return &panel
 	case *gfx.Transform:
 		vw := s.world
-		if vw == nil || vw.room == "" || ecs.HasComp[hierarchy.Parent](s.e.World(), o.entity) {
+		if vw == nil || vw.room == "" || !worldmap.InRoomSpace(s.e.World(), o.entity) {
 			return v
 		}
 		local := *c

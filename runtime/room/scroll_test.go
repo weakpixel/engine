@@ -258,6 +258,33 @@ func TestScrollChasingObject(t *testing.T) {
 	}
 }
 
+// TestScrollScreenObject: an object that is fixed to the screen does not keep
+// its room loaded, although its screen position, read as a world position, is
+// near the view in the first room.
+func TestScrollScreenObject(t *testing.T) {
+	files := stripFiles()
+	hint := `{"id":"hint","layer":"actors","components":{` + transform(4, 6) + `,"Label":{"Text":"c"},"ScreenSpace":{}}}`
+	doc := string(files[stripKey].Data)
+	room := `{"id":"c","position":{"x":256,"y":0},"size":{"x":128,"y":64},"objects":[`
+	if !strings.Contains(doc, room) {
+		t.Fatalf("no room c in %s", doc)
+	}
+	files[stripKey].Data = []byte(strings.Replace(doc, room, room+hint+",", 1))
+	s := newScrollEnv(t, files, nil)
+	s.rooms.Start(stripKey, "a", "door")
+	s.idle(t)
+	s.walkBy(t, 320, nil)
+	c := s.rooms.Current()
+	if s.rooms.Room() != "c" || s.rooms.Of(s.mustObject(t, "hint")) != c {
+		t.Fatalf("room %q, want c with its hint", s.rooms.Room())
+	}
+	s.walkBy(t, 20, nil)
+	if !c.Unloaded() {
+		t.Errorf("loaded %q, want c unloaded behind the hero", s.loaded())
+	}
+	s.noErrors(t)
+}
+
 // TestScrollPlacedHero: a hero placed in a room survives the unload of that
 // room with its art, and is not there twice when the room loads again.
 func TestScrollPlacedHero(t *testing.T) {

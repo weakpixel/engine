@@ -416,11 +416,11 @@ type EmitterOverride struct {
 }
 
 // ScreenSpace marks an object as fixed to the screen (HUD, UI): its Sprite,
-// NineSlice, ParallaxPanel and Label are drawn in screen space, with
+// NineSlice, ParallaxPanel, Label and ParticleEmitter are drawn in screen space, with
 // Transform.Pos in logical screen pixels, the camera ignored and no culling.
-// It has no fields; the extract systems select marked entities with views of
-// their own, so it costs nothing per entity. Adding or removing it moves the
-// entity between archetypes: set it when authoring, not every tick.
+// A room leaves the position of a tagged root in screen pixels.
+// Adding or removing the tag moves the entity between archetypes:
+// set it when authoring, not every tick.
 //
 // +game:component
 type ScreenSpace struct{}

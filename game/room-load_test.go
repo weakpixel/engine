@@ -112,6 +112,34 @@ func objectOf(t *testing.T, l *Room, id string) ecs.Entity {
 
 func spriteLayer(e *Engine, en ecs.Entity) int16 { return ecs.GetComp[gfx.Sprite](e.World(), en).Layer }
 
+func TestRoomScreenSpace(t *testing.T) {
+	objects := `[
+		{"id":"hud","components":{` + roomAt(4, 6) + `,"ScreenSpace":{}}},
+		{"id":"child","components":{` + roomAt(0, 0) + `,"ScreenSpace":{},` + roomParent("hud", 0, 0) + `}},
+		{"id":"actor","components":{` + roomAt(4, 6) + `}}
+	]`
+	for _, origin := range []gfx.Vec2{{}, {X: 640}, {X: -320, Y: 192}} {
+		t.Run(fmt.Sprint(origin), func(t *testing.T) {
+			doc := strings.Replace(roomWorld(objects), `"x":-64,"y":32`, fmt.Sprintf(`"x":%g,"y":%g`, origin.X, origin.Y), 1)
+			e := newRoomEngine(t, roomFiles(t, doc), nil)
+			room := mustLoadRoom(t, e, "w.world.json", "start")
+			if err := room.Err(); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.Update(); err != nil {
+				t.Fatal(err)
+			}
+			for id, want := range map[string]gfx.Vec2{
+				"hud": {X: 4, Y: 6}, "child": {X: 9, Y: 6}, "actor": origin.Add(gfx.Vec2{X: 4, Y: 6}),
+			} {
+				if got := ecs.GetComp[gfx.Transform](e.World(), objectOf(t, room, id)).Pos; got != want {
+					t.Errorf("%s at %v, want %v", id, got, want)
+				}
+			}
+		})
+	}
+}
+
 func TestLoadRoom(t *testing.T) {
 	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
 	l := mustLoadRoom(t, e, "w.world.json", "") // the default room

@@ -345,7 +345,10 @@ const (
 func (s *Session) moveTo(cur gfx.Vec2) {
 	ms := &s.mouse
 	first := ms.items[0]
-	d := cur.Sub(ms.grab)
+	// A mixed selection follows the same cursor displacement in both spaces.
+	en := s.objs[first.id].entity
+	grab := s.objectPoint(en, ms.grab)
+	d := s.objectPoint(en, cur).Sub(grab)
 	want := first.start
 	if ms.axes.X != 0 {
 		want.X += d.X
@@ -357,6 +360,9 @@ func (s *Session) moveTo(cur gfx.Vec2) {
 	// click, or a drag back to the press, does not round an object that
 	// starts off the grid.
 	if g, ok := s.snapGrid(); ok {
+		if s.world != nil && ecs.HasComp[gfx.ScreenSpace](s.e.World(), en) {
+			g.Origin = g.Origin.Sub(s.world.pos)
+		}
 		want = g.Snap(want, gfx.Vec2{X: axisMoved(ms.axes.X, d.X), Y: axisMoved(ms.axes.Y, d.Y)})
 	}
 	delta := want.Sub(first.start)
@@ -365,7 +371,13 @@ func (s *Session) moveTo(cur gfx.Vec2) {
 		if t == nil {
 			continue
 		}
-		if p := it.start.Add(delta); p != t.Pos {
+		move := delta
+		other := s.objs[it.id].entity
+		if ecs.HasComp[gfx.ScreenSpace](s.e.World(), other) != ecs.HasComp[gfx.ScreenSpace](s.e.World(), en) {
+			target := s.objectWorldPoint(en, grab.Add(delta))
+			move = s.objectPoint(other, target).Sub(s.objectPoint(other, ms.grab))
+		}
+		if p := it.start.Add(move); p != t.Pos {
 			t.Prev.Pos = t.Prev.Pos.Add(p.Sub(t.Pos))
 			t.Pos = p
 			s.dragged(it.id)

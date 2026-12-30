@@ -17,9 +17,9 @@ import (
 // Layer of its drawn components when the map's default layer differs. Its id is
 // "<prefab name>-<n>", unused in the document.
 func (b *Bridge) createInstance(key string, pos gfx.Vec2) {
-	obj, err := b.newInstance(key, b.DocumentPos(pos))
+	obj, err := b.newInstance(key, pos)
 	if err == nil {
-		obj, err = b.attachToRoot(obj, pos)
+		obj, err = b.attachToRoot(obj, b.SnapNew(pos))
 	}
 	if err != nil {
 		b.sendError(fmt.Errorf("create an instance of %s: %w", key, err))
@@ -42,7 +42,8 @@ func (b *Bridge) newInstance(key string, pos gfx.Vec2) (json.RawMessage, error) 
 	}
 	patches := map[string]json.RawMessage{}
 	if _, ok := p.Component(editor.TransformKey); ok {
-		at, err := json.Marshal(gfx.Vec2{X: pos.X, Y: pos.Y})
+		_, screen := p.Component("ScreenSpace")
+		at, err := json.Marshal(b.creationPos(pos, screen))
 		if err != nil {
 			return nil, err
 		}

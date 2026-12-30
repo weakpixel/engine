@@ -14,7 +14,7 @@ import (
 )
 
 // This file keeps what a room holds where it is in the world when a resize
-// moves the room's top-left corner. Everything a room holds is placed
+// moves the room's top-left corner. World content is placed
 // relative to that corner (an object's Transform, a layer's cellOrigin and
 // offset), so a corner that moved by d needs every one of them shifted by -d.
 // The shifts are computed from the document's text, not from entities,
@@ -146,13 +146,16 @@ func (s *Session) objectShifts(room *worldfile.Room, d gfx.Vec2) ([]Edit, error)
 		if _, child := doc.Components["Parent"]; child {
 			continue // placed relative to its parent
 		}
-		pos, err := s.recordPos(doc)
+		pos, screen, err := s.recordPos(doc)
 		if errors.Is(err, errPending) {
 			pending = true
 			continue
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("world: rooms[%s].objects[%s]: not shifted by the resize: %w", room.ID, o.ID, err))
+			continue
+		}
+		if screen {
 			continue
 		}
 		e, err := transformEdit(doc, pos.Sub(d))
@@ -168,28 +171,28 @@ func (s *Session) objectShifts(room *worldfile.Room, d gfx.Vec2) ([]Edit, error)
 	return edits, errors.Join(errs...)
 }
 
-// recordPos returns the Transform Pos of a root record: its own, or for an
+// recordPos returns the position and screen tag of a root record: its own, or for an
 // instance the prefab's with the instance's overrides over it.
-func (s *Session) recordPos(doc docObject) (gfx.Vec2, error) {
+func (s *Session) recordPos(doc docObject) (gfx.Vec2, bool, error) {
 	comps := doc.Components
 	if doc.Prefab != "" {
 		p, err := s.prefab(doc.Prefab)
 		if err != nil {
-			return gfx.Vec2{}, fmt.Errorf("prefab %q: %w", doc.Prefab, err)
+			return gfx.Vec2{}, false, fmt.Errorf("prefab %q: %w", doc.Prefab, err)
 		}
 		objs, err := p.ExpandInstance(god.PrefabEntry{ID: doc.ID, Components: doc.Components, Children: doc.Children})
 		if err != nil {
-			return gfx.Vec2{}, err
+			return gfx.Vec2{}, false, err
 		}
 		comps = objs[0].Components
 	}
 	var t struct{ Pos posJSON }
 	if raw := comps[TransformKey]; raw != nil {
 		if err := json.Unmarshal(raw, &t); err != nil {
-			return gfx.Vec2{}, fmt.Errorf("Transform: %w", err)
+			return gfx.Vec2{}, false, fmt.Errorf("Transform: %w", err)
 		}
 	}
-	return gfx.Vec2{X: t.Pos.X, Y: t.Pos.Y}, nil
+	return gfx.Vec2{X: t.Pos.X, Y: t.Pos.Y}, comps["ScreenSpace"] != nil, nil
 }
 
 // transformEdit is the Edit that puts the record's Transform at pos: the

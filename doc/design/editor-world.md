@@ -18,7 +18,8 @@ Selecting a room is `open` with a fragment, which reuses `open`'s camera and Pla
 The overview spawns every room's map instead of thumbnails; a large world may need thumbnails later.
 
 **Objects stay at their world position.**
-The room view spawns the room at its real `position` and adds it to every root's `Transform`, as `LoadRoom` does, and the session converts back to room-local values when it writes an edit.
+The room view spawns the room at its real `position` and adds it to each world-space root's `Transform`, as `LoadRoom` does, and the session converts back to room-local values when it writes an edit.
+`ScreenSpace` roots use logical pixels for placement, dragging and saving, so a resize also skips them.
 Neighbor rooms can then be shown as context later without a coordinate switch.
 
 ## The text is the source
@@ -100,7 +101,7 @@ A drag too small to cover a grid cell creates nothing and keeps the tool, so a s
 The session picks the id (`room-<n>`) because it knows the rooms of the text and the ones still waiting for it; the host would have to read the text to do the same.
 
 **Resize keeps the content where it is in the world.**
-Everything a room holds is relative to its top-left corner, so moving the left or top edge moves the content unless it is shifted back.
+World content is relative to the room's top-left corner, so moving the left or top edge moves the content unless it is shifted back.
 The alternative, content that moves with the corner, would make dragging an edge shift every object, and it could not grow a room to the left without moving the map.
 The shifts are the object `Transform`s and the `cellOrigin` of the room's tile layer entries.
 A room has no per-layer `offset` (draw options belong to the world's layer), so tiles can only shift by whole cells.

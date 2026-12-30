@@ -116,8 +116,11 @@ func TestExtractCullsBySize(t *testing.T) {
 func TestExtractNoAllocs(t *testing.T) {
 	w, s, x, q := newTestExtract(t)
 	ctx := ctxOf(w)
-	for range 10 {
-		spawnEmitter(w, fxfile.Emitter{Rate: 600, LifeMin: 0.2, LifeMax: 0.5, Max: 200, SpeedMax: 10})
+	for i := range 10 {
+		en := spawnEmitter(w, fxfile.Emitter{Rate: 600, LifeMin: 0.2, LifeMax: 0.5, Max: 200, SpeedMax: 10})
+		if i%2 == 0 {
+			ecs.SetComp(w, en, gfx.ScreenSpace{})
+		}
 	}
 	for range 60 {
 		s.Run(ctx)
@@ -183,5 +186,27 @@ func TestExtractForwardsShader(t *testing.T) {
 	}
 	if n != 2 {
 		t.Errorf("%d shaded items, want 2", n)
+	}
+}
+
+func TestExtractScreenParticles(t *testing.T) {
+	w, s, x, q := newTestExtract(t)
+	ctx := ctxOf(w)
+	ecs.GetResource[render.Camera](w).Pos.X = 640
+	for _, local := range []bool{false, true} {
+		en := spawnEmitter(w, fxfile.Emitter{Burst: 1, Local: local, LifeMin: 10, LifeMax: 10})
+		ecs.SetComp(w, en, gfx.ScreenSpace{})
+		ecs.GetComp[gfx.Transform](w, en).Pos = gfx.Vec2{X: 4, Y: 6}
+	}
+	spawnEmitter(w, fxfile.Emitter{Burst: 1, LifeMin: 10, LifeMax: 10})
+	s.Run(ctx)
+	x.Run(ctx)
+	if q.Len() != 2 || q.Culled() != 1 {
+		t.Fatalf("queued %d, culled %d", q.Len(), q.Culled())
+	}
+	for i := range q.Len() {
+		if it := q.At(i); it.Space != render.ScreenSpace || it.Pos != (gfx.Vec2{X: 4, Y: 6}) {
+			t.Errorf("particle %+v", it)
+		}
 	}
 }

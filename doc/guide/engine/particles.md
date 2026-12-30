@@ -16,7 +16,9 @@ ecs.NewView2[gfx.Transform, gfx.ParticleEmitter](w).NewEntity(
 
 Particles are **not entities**. They live in pools owned by `particles.System`, one pool per `ParticleEmitter` entity, so thousands of short-lived particles cost no archetype moves and no deferred deletes. The component stores only a runtime pool id (`Pool`) and counters. A pool is released in the tick after its entity is deleted or loses the component, and its memory is reused by the next effect. A cloned entity (copied `Pool` id) gets a pool of its own.
 
-Each tick, in the `anim` stage after the `AnimationSystem`, the system moves the live particles (explicit Euler on the tick delta), removes the dead ones, and spawns new ones. The delta is the scaled tick of the game [clock](engine.md#time), or the unscaled tick for an entity with the `gfx.UnscaledTime` marker; at a zero delta particles stay where they are and nothing spawns. The `anim` stage runs while a [Tool](editor.md) pauses the game, so effects play live in the editor. `particles.Extract` runs in `render-prepare` right after the `SpriteExtract` and queues one `KindSprite` item per live particle. Particles keep their previous position, so drawing is interpolated like sprites. Those wholly outside the camera bounds are culled and counted in `Stats.Culled`.
+Each tick, in the `anim` stage after the `AnimationSystem`, the system moves the live particles (explicit Euler on the tick delta), removes the dead ones, and spawns new ones. The delta is the scaled tick of the game [clock](engine.md#time), or the unscaled tick for an entity with the `gfx.UnscaledTime` marker; at a zero delta particles stay where they are and nothing spawns. The `anim` stage runs while a [Tool](editor.md) pauses the game, so effects play live in the editor. `particles.Extract` runs in `render-prepare` right after the `SpriteExtract` and queues one `KindSprite` item per live particle. Particles keep their previous position, so drawing is interpolated like sprites. World particles entirely outside the camera bounds are culled and counted in `Stats.Culled`.
+
+Add [`ScreenSpace`](components.md#screenspace) to the entity that holds `ParticleEmitter` to play an effect on the HUD. The emitter and its particles use logical screen pixels. Moving or zooming the camera leaves them in place, and the camera never culls them. A local particle follows the emitter as it moves across the screen.
 
 ## The component
 
@@ -88,7 +90,7 @@ The random numbers come from a PCG per pool, seeded from `Seed` or the entity, s
 }
 ```
 
-`emitters` holds one to eight emitters. They play together on the entity that places the effect, each with its own cycle, burst and pool: a fire can be embers, smoke and a glow in one file. `Layer`, `Stop` and `Seed` of the component apply to every emitter, and its [overrides](#overrides) to one each; `Live` counts the particles of all of them and `Done` is set when all are done. `version` is optional and must be 0. Units are world units and seconds; angles are degrees; a pair is `[min, max]`; a vector is `[x, y]`. Every key is optional, and every zero value is sensible, so an emitter with only `sprite` and `rate` shows white, one-second particles that spawn at the entity and stay there.
+`emitters` holds one to eight emitters. They play together on the entity that places the effect, each with its own cycle, burst and pool: a fire can be embers, smoke and a glow in one file. `Layer`, `Stop` and `Seed` of the component apply to every emitter, and its [overrides](#overrides) to one each; `Live` counts the particles of all of them and `Done` is set when all are done. `version` is optional and must be 0. Units are world units (logical pixels for screen effects) and seconds; angles are degrees; a pair is `[min, max]`; a vector is `[x, y]`. Every key is optional, and every zero value is sensible, so an emitter with only `sprite` and `rate` shows white, one-second particles that spawn at the entity and stay there.
 
 | Key | Meaning | Absent means |
 | --- | --- | --- |
@@ -127,7 +129,7 @@ The emitter's `Transform` places each particle when it spawns:
 - `Rot` turns the emission direction (`Angle` is relative to it), the spawn shape and the particle's start rotation (`RandomRotation` adds a random angle on top). A thruster or torch entity can be rotated without editing `Angle`.
 - `Scale` stretches the spawn shape per axis and multiplies the particle size (`Scale`, `EndScale`). Zero means (1, 1), as for sprites. Speed, gravity and drag are not scaled.
 
-Both apply at spawn only. A live particle keeps its direction and size when the emitter turns or scales later; with `Local`, it keeps following the emitter's position, not its rotation. `Gravity` is always in world space, so smoke rises from a tilted emitter.
+Both apply at spawn only. A live particle keeps its direction and size when the emitter turns or scales later; with `Local`, it keeps following the emitter's position, not its rotation. `Gravity` uses the axes of the world or screen, independent of the emitter's rotation, so smoke rises from a tilted emitter.
 
 ## Authoring
 

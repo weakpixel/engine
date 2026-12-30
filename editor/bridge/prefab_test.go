@@ -121,3 +121,21 @@ func TestPrefabInstances(t *testing.T) {
 		t.Fatalf("applied = %v", applied)
 	}
 }
+
+func TestCreateScreenPrefabInRoom(t *testing.T) {
+	hud := strings.Replace(boxPrefab, `"components":{`, `"components":{"ScreenSpace":{},`, 1)
+	f := worldFixtureWith(t, "w.world.json#start", fstest.MapFS{"hud.prefab.json": {Data: []byte(hud)}})
+	f.recv(textMsg("document", "", bridgeWorld(`{"x":640,"y":0}`)))
+	settleWorld(t, f)
+	f.recv(`{"type":"camera","x":672,"y":16,"zoom":2}`)
+	f.recv(`{"type":"drop","path":"hud.prefab.json","x":48,"y":36}`)
+	created := f.host.take("create")
+	if len(created) != 1 {
+		t.Fatalf("create %v, errors %v", created, f.host.take("error"))
+	}
+	obj := created[0]["object"].(map[string]any)
+	tr := obj["components"].(map[string]any)["Transform"]
+	if got, _ := json.Marshal(tr); string(got) != `{"Pos":{"X":48,"Y":36}}` {
+		t.Errorf("created with %s", got)
+	}
+}

@@ -125,3 +125,61 @@ func TestScreenSpaceHandles(t *testing.T) {
 		})
 	}
 }
+
+func TestScreenSpaceInRoom(t *testing.T) {
+	doc := func(x float32, screen bool) string {
+		obj := worldObject("hud", "actors", x, 40, 0)
+		if screen {
+			obj = strings.Replace(obj, `"components":{`, `"components":{"ScreenSpace":{},`, 1)
+		}
+		return worldText(startAt, "[0]", obj)
+	}
+	f := worldFixture(t, "w.world.json#start", doc(40, true))
+	f.update()
+	check := func(want gfx.Vec2) {
+		t.Helper()
+		if got := f.pos("hud"); got != want {
+			t.Fatalf("hud at %v, want %v", got, want)
+		}
+	}
+	check(v2(40, 40))
+	f.e.Camera().Zoom = 2
+	f.gesture(v2(41, 41), v2(51, 41), v2(61, 41))
+	check(v2(60, 40))
+	edits := eventsOf[Edit](f)
+	if len(edits) != 1 || !strings.Contains(string(edits[0].JSON), `"Pos":{"X":60,"Y":40}`) {
+		t.Fatalf("edits %v", edits)
+	}
+	// A host nudge edits Pos and a paste adds another record to the same room.
+	nudged := doc(61, true)
+	f.apply(nudged)
+	check(v2(61, 40))
+	pasted := strings.Replace(worldObject("copy", "actors", 70, 40, 0), `"components":{`, `"components":{"ScreenSpace":{},`, 1)
+	withCopy := strings.Replace(nudged, `"objects":[`, `"objects":[`+pasted+",", 1)
+	f.apply(withCopy)
+	if got := f.pos("copy"); got != v2(70, 40) {
+		t.Fatalf("pasted HUD at %v", got)
+	}
+	f.apply(doc(60, true))
+	f.s.Play()
+	f.update()
+	check(v2(60, 40))
+	f.s.Stop()
+	f.update()
+	check(v2(60, 40))
+	f.apply(doc(60, false))
+	check(v2(-4, 72))
+	f.apply(doc(60, true))
+	check(v2(60, 40))
+}
+
+func TestResizeLeavesScreenPositionsAlone(t *testing.T) {
+	f := shiftFixture(t, func(text string) string {
+		return strings.Replace(text, `"components":{`, `"components":{"ScreenSpace":{},`, 1)
+	})
+	for _, edit := range resizeLeft(t, f, -80).Edits {
+		if edit.ID == "hero" {
+			t.Errorf("resize moved HUD: %s", edit.JSON)
+		}
+	}
+}
