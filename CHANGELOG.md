@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.0](https://github.com/weakpixel/engine/compare/v0.4.2...v0.5.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* define screen layers in the world ([#180](https://github.com/weakpixel/engine/issues/180))
+* let a script build what is in a world ([#179](https://github.com/weakpixel/engine/issues/179))
+* **game:** change post effects while the game runs ([#175](https://github.com/weakpixel/engine/issues/175))
+
+### Features
+
+* define screen layers in the world ([#180](https://github.com/weakpixel/engine/issues/180)) ([dfd01f0](https://github.com/weakpixel/engine/commit/dfd01f0cce8a888b9e14605bff64720c59881225))
+* **game:** change post effects while the game runs ([#175](https://github.com/weakpixel/engine/issues/175)) ([3007641](https://github.com/weakpixel/engine/commit/3007641bb447df5594c7e1f1d02d12bfd204123f))
+* let a script build what is in a world ([#179](https://github.com/weakpixel/engine/issues/179)) ([e09cbd7](https://github.com/weakpixel/engine/commit/e09cbd72f521f1cc7a34107893e96fe9a3e6c72d))
+
+
+### Bug Fixes
+
+* keep room objects that are fixed to the screen in place in every room ([#178](https://github.com/weakpixel/engine/issues/178)) ([130e73a](https://github.com/weakpixel/engine/commit/130e73a04c52dedd0f4c5caed20a62394399c6af))
+
 ## [0.4.2](https://github.com/weakpixel/engine/compare/v0.4.1...v0.4.2) (2026-12-29)
 
 
