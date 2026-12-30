@@ -66,6 +66,7 @@ A Go game started with `make run` has its assets built in; use `make dev`.
 - **Everything moves with the hero.** A system that queries only `Transform` finds every object; add a component that only the hero has.
 - **The speed depends on the computer.** Multiply it by `dt`.
 - **The hero does not come along to the next room.** It needs a `RoomTraveler`.
+- **There is no hero in another world.** Every world starts empty. Spawn the hero in the [script of the world](../engine/worlds.md#the-world-script), or place one in its default room.
 - **All objects share one value.** In a behavior, a variable in lowercase is shared. Start its name with a capital letter to make it a [parameter](../engine/scripting.md#parameters).
 
 ## Error messages

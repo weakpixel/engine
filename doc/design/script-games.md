@@ -46,9 +46,9 @@ The guide is [script-games.md](../guide/engine/script-games.md).
   `scriptgame.Source.Start` carries the room of `wpix-runtime --world`; it wins over `engine.StartWorld`, which such a run does not need, and the player keeps it for every restart.
   The flags are not an environment variable, because an older runtime refuses an unknown flag but would ignore a variable and open the wrong room.
 - **The hero is fetched, not made.**
-  Most rooms have no hero, since it walks in from another one.
-  `room.Rooms.StartDirect` spawns the chosen room, and when that leaves the World without a traveler, unloads it, takes the traveler out of its home room and spawns the chosen room again.
-  The second load keeps one order for every case: the room that spawns last installs its world's layers.
+  Most rooms have no hero, since it walks in from another one or the [script of the world](world-script.md) spawns it.
+  `room.Rooms.StartDirect` enters the chosen room as the game would, and the director takes a missing hero from the world's default room.
+  The room the game starts in is not searched: its hero belongs to another world.
 - **`engine.DirectRun()` lets a game leave out its title screen.**
   It is true for a chosen room and in the level editor, and only the game knows which of its systems stand in the way.
 - **`package main` is reserved.**

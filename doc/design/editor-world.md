@@ -149,10 +149,10 @@ The other way, giving the director the session's own objects, was rejected: a ro
 
 **The hero comes along.**
 The hero is usually placed in one room only, so Play of any other room had no player and nothing for the camera to follow.
-`PlayFrom` uses the search of a direct run (`room.Rooms.StartDirect`): the world's default room first, then the room the game starts in (`editor.Config.Home`).
+`PlayFrom` enters the world as the game does: its [script](world-script.md) runs, and a hero that is still missing comes from the world's default room.
 The author changes nothing in the game, and Play and Run World start a room the same way.
 A setting that names the player's prefab was not needed: `RoomTraveler` already marks the hero.
-Unlike a direct run nothing covers the screen, because the session's own view shows until the hero is there; the room that is searched spawns complete and unloads in the same tick, so no frame shows it.
+Unlike a direct run nothing covers the screen, because the session's own view shows until the open room is there; a hero from the default room can come a tick or two later, and that room unloads in the tick it spawns, so no frame shows it.
 
 **Nothing flickers.**
 The session's maps and objects show until the director's room has spawned, and are deleted at the start of the next tick, before any game system runs, because the director holds the simulation until then.

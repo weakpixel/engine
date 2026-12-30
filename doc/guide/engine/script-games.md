@@ -53,7 +53,7 @@ wpix run --world forest/forest.world.json --room cave --spawn door mygame
 `--room` is the room (default: the world's default room) and `--spawn` the spawn point; both need `--world`.
 `wpix-runtime` takes the same flags.
 The choice stays when the game restarts, and the startup screen does not show.
-A room without a hero gets it from the world's default room, else from the room the game starts in ([rooms](rooms.md#going-to-a-room-from-code)).
+The world's [script](worlds.md#the-world-script) runs as always, and a world without a hero gets it from its default room ([rooms](rooms.md#going-to-a-room-from-code)).
 
 `engine.DirectRun()` is true in `main` then, and in the level editor, where the author also picked the room.
 A game uses it to leave out a title screen:

@@ -20,6 +20,7 @@ The recipes are written in Go; the components and files in them work the same in
 | Make a level | [The world document](../engine/worlds.md#the-document) | [Worlds and rooms](../engine/worlds.md) |
 | Paint with tiles | [Layers](../engine/worlds.md#layers) of kind `tiles` | [Tilesets](../engine/tiled.md), [tilemaps](../engine/tilemaps.md) |
 | Go through a door | [A door to another room](../recipes/door-to-room.md) | [Rooms and transitions](../engine/rooms.md) |
+| Give each world its own hero | [A hero for each world](../recipes/hero-per-world.md) | [The world script](../engine/worlds.md#the-world-script) |
 | Scroll from room to room | [Walk from room to room](../recipes/walk-between-rooms.md) | [Open borders](../engine/rooms.md#open-borders) |
 | React to the kind of tile | [Slow down on mud](../recipes/tile-properties.md) | [Tile properties](../engine/tiled.md#tile-properties) |
 | Give a room extra data | [Custom properties](../engine/worlds.md#custom-properties) | [Worlds and rooms](../engine/worlds.md) |
