@@ -20,8 +20,16 @@ func ClampAbs(x, m float32) float32 {
 
 // Lerp returns the value t of the way from a to b, extrapolating outside
 // 0..1, e.g. width := Lerp(0, barW, hp/maxHP). It is exactly a at t = 0 and
-// exactly b at t = 1.
-func Lerp(a, b, t float32) float32 { return (1-t)*a + t*b }
+// exactly b at t = 1, and exactly a for every t when a == b.
+func Lerp(a, b, t float32) float32 {
+	// (1-t)*a + t*a can round to a neighbor of a. Drawing blends two equal
+	// positions for everything that stands still, and at a half pixel that
+	// error is enough to move a sprite by a whole pixel for one frame.
+	if a == b {
+		return a
+	}
+	return (1-t)*a + t*b
+}
 
 // InvLerp returns where v lies between a and b (0 at a, 1 at b), or 0 when
 // a == b, e.g. t := InvLerp(minSpeed, maxSpeed, speed).
