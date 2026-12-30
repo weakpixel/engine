@@ -91,7 +91,7 @@ func init() {
 		bind.Func{Name: "room.Busy", Fn: script_room_Busy, Results: []bind.Type{bind.Bool}, Doc: "room.Busy reports whether a transition runs."},
 		bind.Func{Name: "room.GoTo", Fn: script_room_GoTo, Params: []bind.Type{bind.String, bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.GoTo starts the default transition to room id, placing travelers on the spawn point named spawn. It returns false when a transition is already running."},
 		bind.Func{Name: "room.GoToWith", Fn: script_room_GoToWith, Params: []bind.Type{bind.String, bind.String, bind.String, bind.Float, bind.Float}, Results: []bind.Type{bind.Bool}, Doc: "room.GoToWith is GoTo with the transition named transition (\"\" for the default) and the seconds of covering and uncovering (zero is instant; both negative keep the transition's own durations, one negative is zero)."},
-		bind.Func{Name: "room.GoToWorld", Fn: script_room_GoToWorld, Params: []bind.Type{bind.String, bind.String, bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.GoToWorld starts the default transition to room id of the world document world (\"caves.world.json\"; id \"\" is its default room), placing travelers on the spawn point named spawn. It returns false when a transition is already running."},
+		bind.Func{Name: "room.GoToWorld", Fn: script_room_GoToWorld, Params: []bind.Type{bind.String, bind.String, bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.GoToWorld starts the default transition to room id of the world document world (\"caves.world.json\"; id \"\" is its default room), placing travelers on the spawn point named spawn. Another world than the current one starts empty: everything of the old one is deleted, the hero too, and the new world's script or its default room brings a hero. Scenes above the rooms' scene, such as a pause menu, close. It returns false when a transition is already running."},
 		bind.Func{Name: "room.JustEntered", Fn: script_room_JustEntered, Results: []bind.Type{bind.Bool}, Doc: "room.JustEntered reports whether a room was entered in this tick or the previous one. A script in StageSimulate sees it once, in the tick after the swap."},
 		bind.Func{Name: "room.Layer", Fn: script_room_Layer, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Int}, Doc: "room.Layer returns the first of the 100 render layers of the layer id of the current world, for an object a script spawns: ParticleEmitter{Layer: room.Layer(\"lights\")}. Add 1 to 99 to order objects within it. Look it up when you spawn, because another world has its layers in other places. An unknown layer, or no world, is an error."},
 		bind.Func{Name: "room.LayerClear", Fn: script_room_LayerClear, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Color}, Doc: "room.LayerClear returns the color SetLayerClear sets: the world's, also in a room that shows its own. The errors are SetLayerParam's."},
@@ -102,6 +102,7 @@ func init() {
 		bind.Func{Name: "room.OwnLayerGlow", Fn: script_room_OwnLayerGlow, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Float}, Doc: "room.OwnLayerGlow returns the strength of the glow the active room shows, to ease from it. The errors are SetOwnLayerParam's."},
 		bind.Func{Name: "room.OwnLayerParam", Fn: script_room_OwnLayerParam, Params: []bind.Type{bind.String, bind.Int}, Results: []bind.Type{bind.Float}, Doc: "room.OwnLayerParam returns number i (0 to 3) of the Params the active room shows, to ease from it with SetOwnLayerParam. The errors are SetOwnLayerParam's."},
 		bind.Func{Name: "room.ResetLayer", Fn: script_room_ResetLayer, Params: []bind.Type{bind.String}, Doc: "room.ResetLayer takes back what the game changed on a layer: its visibility and its effect are the world file's again, in the active room too. An unknown layer, or no world, is an error."},
+		bind.Func{Name: "room.RestartWorld", Fn: script_room_RestartWorld, Params: []bind.Type{bind.String, bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.RestartWorld leaves the current world and enters it again, as if the game came from another one: everything in it is deleted, the world's script runs its Leave and its Enter, and the travelers arrive in room id (\"\" is the default room) on the spawn point named spawn. Variables of script libraries keep their values. It returns false when a transition is already running, and before the first world."},
 		bind.Func{Name: "room.Room", Fn: script_room_Room, Results: []bind.Type{bind.String}, Doc: "room.Room returns the id of the current room, \"\" before the first."},
 		bind.Func{Name: "room.Scrolled", Fn: script_room_Scrolled, Results: []bind.Type{bind.Bool}, Doc: "room.Scrolled reports whether the hero came into the current room across an open border, without a transition."},
 		bind.Func{Name: "room.SetLayerClear", Fn: script_room_SetLayerClear, Params: []bind.Type{bind.String, bind.Color}, Doc: "room.SetLayerClear sets the color a layer with an effect starts from in every frame, such as the ambient light of a light map; a zero alpha is transparent. It is the world's value as SetLayerParam's is, with the same errors."},
@@ -1826,6 +1827,32 @@ func script_room_ResetLayer(c *goscript.Call) error {
 	if err := roomResetLayer(p0, p1); err != nil {
 		return a.Err(err)
 	}
+	return nil
+}
+
+// script_room_RestartWorld is the script glue of roomRestartWorld, room.RestartWorld in scripts.
+func script_room_RestartWorld(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.RestartWorld", 2, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	p2, err := a.String(1)
+	if err != nil {
+		return err
+	}
+	r0, err := roomRestartWorld(p0, p1, p2)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(goscript.Bool(bool(r0)))
 	return nil
 }
 

@@ -80,7 +80,7 @@ func TestStartWorld(t *testing.T) {
 
 // TestDirectRun checks that a chosen start wins over game.gs, which need not
 // name one, that main can ask for it, and that the hero of the game's own
-// first room comes along.
+// world does not come along.
 func TestDirectRun(t *testing.T) {
 	assets := fstest.MapFS{
 		"land/w.world.json": startWorldAssets["land/w.world.json"],
@@ -102,7 +102,7 @@ func TestDirectRun(t *testing.T) {
 	}{
 		{"own start", `engine.StartWorld("home/h.world.json", "", "")`, Start{}, false, DefaultTitle, "home", 1},
 		{"editor", `engine.StartWorld("home/h.world.json", "", "")`, Start{}, true, "direct", "home", 1},
-		{"chosen", `engine.StartWorld("home/h.world.json", "", "")`, attic, false, "direct", "attic", 1},
+		{"chosen", `engine.StartWorld("home/h.world.json", "", "")`, attic, false, "direct", "attic", 0},
 		{"chosen without StartWorld", "", attic, false, "direct", "attic", 0},
 	}
 	for _, tt := range tests {

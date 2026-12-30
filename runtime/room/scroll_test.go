@@ -566,7 +566,7 @@ func TestScrollToAnotherWorld(t *testing.T) {
 	s.rooms.GoTo("hall", "entry", InWorld(cavesKey), Seconds(0, 0))
 	s.idle(t)
 	s.update(t, 2)
-	s.wantLog(t, "load hall", `leave a to "hall"`, "unload a", "unload b", `enter hall from "a"`)
+	s.wantLog(t, `leave a to "hall"`, "load hall", "unload a", "unload b", `enter hall from "a"`)
 	if n := len(s.e.Rooms()); n != 1 || s.e.CameraRig().Reach != (gfx.Rect{}) {
 		t.Errorf("%d rooms loaded, reach %v", n, s.e.CameraRig().Reach)
 	}

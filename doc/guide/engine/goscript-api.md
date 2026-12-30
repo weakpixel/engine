@@ -773,7 +773,7 @@ room.GoToWith(id string, spawn string, transition string, out float, in float) b
 
 ### `room.GoToWorld`
 
-room.GoToWorld starts the default transition to room id of the world document world ("caves.world.json"; id "" is its default room), placing travelers on the spawn point named spawn. It returns false when a transition is already running.
+room.GoToWorld starts the default transition to room id of the world document world ("caves.world.json"; id "" is its default room), placing travelers on the spawn point named spawn. Another world than the current one starts empty: everything of the old one is deleted, the hero too, and the new world's script or its default room brings a hero. Scenes above the rooms' scene, such as a pause menu, close. It returns false when a transition is already running.
 
 ```text
 room.GoToWorld(world string, id string, spawn string) bool
@@ -857,6 +857,14 @@ room.ResetLayer takes back what the game changed on a layer: its visibility and 
 
 ```text
 room.ResetLayer(id string)
+```
+
+### `room.RestartWorld`
+
+room.RestartWorld leaves the current world and enters it again, as if the game came from another one: everything in it is deleted, the world's script runs its Leave and its Enter, and the travelers arrive in room id ("" is the default room) on the spawn point named spawn. Variables of script libraries keep their values. It returns false when a transition is already running, and before the first world.
+
+```text
+room.RestartWorld(id string, spawn string) bool
 ```
 
 ### `room.Room`

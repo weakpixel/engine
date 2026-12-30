@@ -165,6 +165,7 @@ func Install(e *game.Engine, cfg Config) *Runtime {
 	}
 	ecs.SetResource(w, rt)
 	rt.installLibraries()
+	rt.installWorldScripts()
 	return rt
 }
 

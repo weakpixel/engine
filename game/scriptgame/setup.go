@@ -61,7 +61,7 @@ type roomLoader struct{ first, chosen Start }
 func (l roomLoader) Init(ctx *game.Context) {
 	rooms := ecs.GetResource[room.Rooms](ctx.World)
 	if c := l.chosen; c.World != "" {
-		rooms.StartDirect(room.Place{World: c.World, Room: c.Room}, c.Spawn, room.Place{World: l.first.World, Room: l.first.Room})
+		rooms.StartDirect(room.Place{World: c.World, Room: c.Room}, c.Spawn)
 		return
 	}
 	rooms.Start(l.first.World, l.first.Room, l.first.Spawn)

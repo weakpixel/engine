@@ -16,7 +16,6 @@ import (
 	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/runtime/tilemap"
-	"github.com/weakpixel/engine/runtime/worldmap"
 	"github.com/weakpixel/engine/xmath"
 )
 
@@ -71,6 +70,20 @@ type Config struct {
 	// for transitions without their own (Rooms.RegisterTimed). Zero means
 	// DefaultOut / DefaultIn; negative means none.
 	Out, In float32
+	// OnEnterWorld runs when the game enters a world: the first one, another
+	// one, or the same again (Rooms.RestartWorld). The room entered is the
+	// current one, nothing of the world before is left, and the screen is
+	// covered. The Enter of the world's script runs right after it, then the
+	// travelers are looked for and OnEnter runs. Spawn what belongs to the
+	// world here, with game.Scene.Own or a Context's Spawn, and it goes with
+	// the world.
+	OnEnterWorld func(WorldEntered)
+	// OnLeaveWorld runs when the game leaves a world, after OnLeave and before
+	// the Leave of the world's script, while everything of the world still
+	// lives and its layers are installed. Only save data here: when the next
+	// room then fails to spawn, the game stays in the world. It does not run
+	// when the game closes.
+	OnLeaveWorld func(WorldLeft)
 	// Slide is how long, in seconds, the view slides into the next room at
 	// a border with "borders": "slide". Zero means DefaultSlide; negative
 	// means none, so the view jumps there.
@@ -167,6 +180,9 @@ type Rooms struct {
 	enteredAt uint64
 	entered   bool
 	scrolled  bool
+	// script is the script of the current world, as it was when the world was
+	// entered.
+	script string
 	// anyRoom is set while a level editor plays the room it has open
 	// (PlayFrom), which may be one the hero is not placed in.
 	anyRoom bool
@@ -196,8 +212,24 @@ type run struct {
 	placed       bool // the travelers are placed; the rooms around them load
 	failed       error
 	release      func()
-	// hero is the search for travelers of StartDirect, nil otherwise.
-	hero *heroFetch
+	// from is the room the run left, set at the swap.
+	from string
+	// entered is set once OnEnter ran for the target room.
+	entered bool
+
+	// fromWorld is the world the run left, "" for the first one.
+	fromWorld string
+	// enters is set when the run enters a world: another one, the first one,
+	// or the current one again (RestartWorld).
+	enters bool
+	// left is set once the old world was left for next.
+	left bool
+	// search is the room that findHero looks for travelers in, nil for none.
+	search *game.Room
+	// newcomer is set when the travelers came with the world entered: its
+	// script spawned them, or they were found in its default room. They
+	// arrive on a spawn point also when the run names none.
+	newcomer bool
 }
 
 // Install adds the director to e, in StagePost, and returns it (to
@@ -239,6 +271,7 @@ type options struct {
 	timed      bool
 	world      string
 	inWorld    bool
+	restart    bool
 }
 
 // With names the transition of the GoTo call.
@@ -246,7 +279,8 @@ func With(name string) Option { return func(o *options) { o.transition = name } 
 
 // InWorld makes the GoTo call's id a room of the world key
 // ("caves/caves.world.json"; id "" is its default room). Without it, an id is
-// a room of the current world.
+// a room of the current world. Another world than the current one is entered
+// anew: see [Rooms.GoTo].
 func InWorld(key string) Option { return func(o *options) { o.world, o.inWorld = key, true } }
 
 // Seconds sets the durations of covering and uncovering for the GoTo call;
@@ -291,6 +325,13 @@ func (r *Rooms) Start(world, room, spawn string) bool {
 // false, and does nothing, while another transition runs. Problems found
 // later (an unknown room or spawn) go to Config.OnError and leave the
 // travelers where they were.
+//
+// A room of another world starts that world empty. Everything of the old
+// world is deleted: its rooms, its travelers, and what the director's scene
+// spawned while the world was current (game.Engine.BeginWorld). Then the new
+// world's script spawns what is in it. Without a traveler after that, the one
+// placed in the world's default room comes into the room entered. Scenes above
+// the director's scene, such as a pause menu, close when the change starts.
 func (r *Rooms) GoTo(id, spawn string, opts ...Option) bool {
 	if r.Busy() {
 		return false
@@ -307,9 +348,12 @@ func (r *Rooms) GoTo(id, spawn string, opts ...Option) bool {
 	if o.inWorld {
 		world = o.world
 	}
-	run := &run{target: id, spawn: spawn, world: world, tr: tr.Transition}
+	run := &run{target: id, spawn: spawn, world: world, tr: tr.Transition, fromWorld: r.world, enters: o.restart || world != r.world}
+	if run.enters && r.world != "" {
+		r.closeScenes()
+	}
 	to := id
-	if to == "" && !run.loads(r) {
+	if to == "" && !run.loads() {
 		to = r.room
 	}
 	run.frame = Frame{Engine: r.e, Phase: Out, From: r.room, To: to, Spawn: spawn}
@@ -326,7 +370,7 @@ func (r *Rooms) GoTo(id, spawn string, opts ...Option) bool {
 
 // loads reports whether the transition loads a room: anything but an empty
 // target in the current world (a teleport).
-func (run *run) loads(r *Rooms) bool { return run.target != "" || run.world != r.world }
+func (run *run) loads() bool { return run.target != "" || run.enters }
 
 // RunsWhilePaused makes the director run under a Tool's TickPause, where it
 // only marks exits and spawns (see Install).
@@ -382,19 +426,19 @@ func (r *Rooms) step(dt float32) {
 // load starts loading the target room once the screen is covered.
 func (r *Rooms) load() {
 	run := r.run
-	if !run.loads(r) {
+	if !run.loads() {
 		return
 	}
 	if run.world == "" {
 		run.failed = fmt.Errorf("room: GoTo %q: no current world: enter the first room with Start", run.target)
 		return
 	}
-	if l := r.neighbor(run.world, run.target); l != nil {
+	if l := r.neighbor(run.world, run.target); l != nil && !run.enters {
 		l.Hurry()
 		run.next, run.loaded = l, true
 		return
 	}
-	if r.current != nil && run.world == r.world && run.target == r.room {
+	if r.current != nil && !run.enters && run.target == r.room {
 		// The room is loaded again while it still stands, so its travelers
 		// must be out of it before the new one spawns.
 		r.takeTravelers(r.current)
@@ -416,7 +460,7 @@ const (
 	// asNeighbor loads next to the current room: it must leave the camera
 	// alone, and it takes its time, because the game goes on.
 	asNeighbor
-	// toSearch loads only to take the travelers out of it (heroFetch).
+	// toSearch loads only to take the travelers out of it (findHero).
 	toSearch
 )
 
@@ -437,6 +481,10 @@ func (r *Rooms) loadRoom(world, id string, purpose loadPurpose) (*game.Room, err
 		r.run.cameraAtSwap = true
 	}
 	opts.KeepCamera = opts.KeepCamera || beside
+	if purpose == asTarget && r.run.enters {
+		opts.Fresh = true
+		opts.BeforeSpawn = r.leaveWorld
+	}
 	// Its effect values show from the swap, or once the hero walks in.
 	opts.KeepEffects = true
 	opts.Gradual = opts.Gradual || beside
@@ -465,9 +513,6 @@ func (r *Rooms) ready() bool {
 		return r.settled()
 	}
 	if !run.swapped {
-		if r.fetching() {
-			return false
-		}
 		if l := run.next; l != nil {
 			if l.Done() && !l.Spawned() {
 				run.failed = fmt.Errorf("room: GoTo %q: %w", run.name(), errors.Join(l.Err(), errors.New("the room did not spawn")))
@@ -477,10 +522,15 @@ func (r *Rooms) ready() bool {
 				return false
 			}
 		}
-		if !r.heroReady() {
+		r.swap()
+		r.findHero()
+	}
+	if !run.entered {
+		if r.searching() {
 			return false
 		}
-		r.swap()
+		run.entered = true
+		r.enterRoom()
 	}
 	if r.scrolls() {
 		r.place(run.spawn)
@@ -492,44 +542,51 @@ func (r *Rooms) ready() bool {
 	return true
 }
 
-// swap replaces the current room with the loaded one (unless the
-// transition stays in the room) and calls OnEnter.
+// swap replaces the current room with the loaded one, unless the transition
+// stays in the room. At a world change it also ends the old world and enters
+// the new one (world.go).
 func (r *Rooms) swap() {
 	run := r.run
 	run.swapped = true
-	from := r.room
-	if run.next != nil {
-		if err := run.next.Err(); err != nil {
-			r.report(fmt.Errorf("room: GoTo %q: %w", run.name(), err))
+	run.from = r.room
+	if run.next == nil {
+		if r.current != nil {
+			r.e.CameraRig().Bounds = r.current.Bounds()
 		}
-		to := run.next.ID() // the default room's id, for an empty target
+		return
+	}
+	if err := run.next.Err(); err != nil {
+		r.report(fmt.Errorf("room: GoTo %q: %w", run.name(), err))
+	}
+	to := run.next.ID() // the default room's id, for an empty target
+	if run.enters {
+		r.changeWorld(run.next)
+	} else {
 		r.adopt(run.next)
 		if r.room != "" {
 			r.leave(Left{From: r.room, To: to, Room: r.current})
 		}
-		if r.current != nil {
-			r.moveTravelerLayers(r.travelingEntities(), r.current.LayerTable(), run.next.LayerTable())
-		} else if run.hero != nil && run.hero.fetched {
-			r.moveTravelerLayers(r.travelingEntities(), run.hero.layers, run.next.LayerTable())
-		}
-		if run.world != r.world {
-			clear(r.scroll.failed)
-		}
 		r.unloadApartFrom(run.next)
-		r.room, r.world, r.current = to, run.world, run.next
-		run.frame.To = to
-		if (run.loaded || run.cameraAtSwap) && r.e.AutoRoomCamera() {
-			r.e.ApplyRoomCamera(r.current)
-		}
-		r.e.ApplyRoomEffects(r.current)
 	}
+	r.room, r.world, r.current = to, run.world, run.next
+	run.frame.To = to
+	if (run.loaded || run.cameraAtSwap) && r.e.AutoRoomCamera() {
+		r.e.ApplyRoomCamera(r.current)
+	}
+	r.e.ApplyRoomEffects(r.current)
+	// Set before the hooks of the world and the room, so they can replace them.
+	r.e.CameraRig().Bounds = r.current.Bounds()
+	if run.enters {
+		r.enterWorld()
+	}
+}
+
+// enterRoom calls OnEnter for the room the travelers arrive in.
+func (r *Rooms) enterRoom() {
+	run := r.run
 	r.clearReach()
-	// The bounds are set before OnEnter, so OnEnter can replace them.
-	if r.current != nil {
-		r.e.CameraRig().Bounds = r.current.Bounds()
-	}
 	r.syncBackdrops()
-	r.enter(Entered{From: from, To: r.room, World: r.world, Spawn: run.spawn, Room: r.current})
+	r.enter(Entered{From: run.from, To: r.room, World: r.world, Spawn: run.spawn, Room: r.current})
 }
 
 // enter reports a room that became the current one.
@@ -575,33 +632,6 @@ func (r *Rooms) LastLeft() (ev Left, n uint64) { return r.lastLeft, r.exited }
 // name is the target of the run for messages: "<world>#<room>".
 func (run *run) name() string { return run.world + "#" + run.target }
 
-// moveTravelerLayers moves the travelers' draw layers from the bands of one
-// world into those of the new room's (worldmap.MoveLayers) when the world
-// changes; a layer the new world does not have is reported and kept.
-func (r *Rooms) moveTravelerLayers(travelers []ecs.Entity, from, to worldmap.LayerTable) {
-	if from.Len() == 0 || to.Len() == 0 || sameTable(from, to) {
-		return
-	}
-	for _, en := range travelers {
-		if err := worldmap.MoveLayers(r.w, en, from, to); err != nil {
-			r.report(fmt.Errorf("room: traveler %v: %w", en, err))
-		}
-	}
-}
-
-// sameTable reports whether two tables list the same ids in the same order.
-func sameTable(a, b worldmap.LayerTable) bool {
-	if a.Len() != b.Len() {
-		return false
-	}
-	for i := range a.Len() {
-		if a.ID(i) != b.ID(i) {
-			return false
-		}
-	}
-	return true
-}
-
 // EnteredTick returns the tick ([game.Engine.Tick]) of the last swap (also
 // Start, a teleport and a scroll into the next room), and false before the first one. Code that polls
 // instead of reading the [Entered] event compares it with the current tick.
@@ -643,6 +673,7 @@ func (r *Rooms) takeTravelers(l *game.Room) {
 	}
 	for t, ents := range taken {
 		l.TakeObjects(t, ents...)
+		r.e.AddWorldObjects(ents...) // no room deletes them anymore
 		for _, en := range ents {
 			delete(r.scroll.roomOf, en)
 		}
@@ -702,11 +733,10 @@ func (r *Rooms) travelerOf(en ecs.Entity) (ecs.Entity, bool) {
 }
 
 // place moves every traveler onto the spawn point name and the camera with
-// them; "" leaves the travelers where they are, except those StartDirect
-// fetched from another room, which then arrive on arrival.
+// them; "" leaves the travelers where they are, except those that came with
+// the world, which then arrive on arrival.
 func (r *Rooms) place(name string) {
-	fetched := r.run.hero != nil && r.run.hero.fetched
-	if name == "" && !fetched {
+	if name == "" && !r.run.newcomer {
 		r.e.CameraRig().Snap()
 		return
 	}
@@ -715,7 +745,7 @@ func (r *Rooms) place(name string) {
 		pos = r.arrival()
 	} else if !ok {
 		r.report(fmt.Errorf("room: room %q has no spawn %q", r.room, name))
-		if !fetched {
+		if !r.run.newcomer {
 			return
 		}
 		pos = r.arrival()

@@ -103,7 +103,10 @@ func roomScrolled(ctx *game.Context) (bool, error) {
 
 // roomGoToWorld starts the default transition to room id of the
 // world document world ("caves.world.json"; id "" is its default room),
-// placing travelers on the spawn point named spawn. It returns false when
+// placing travelers on the spawn point named spawn. Another world than the
+// current one starts empty: everything of the old one is deleted, the hero
+// too, and the new world's script or its default room brings a hero. Scenes
+// above the rooms' scene, such as a pause menu, close. It returns false when
 // a transition is already running.
 //
 // +script:export:ns=room,name=GoToWorld
@@ -113,6 +116,22 @@ func roomGoToWorld(ctx *game.Context, world, id, spawn string) (bool, error) {
 		return false, err
 	}
 	return r.GoTo(id, spawn, room.InWorld(world)), nil
+}
+
+// roomRestartWorld leaves the current world and enters it again, as if the game
+// came from another one: everything in it is deleted, the world's script runs
+// its Leave and its Enter, and the travelers arrive in room id ("" is the
+// default room) on the spawn point named spawn. Variables of script libraries
+// keep their values. It returns false when a transition is already running,
+// and before the first world.
+//
+// +script:export:ns=room,name=RestartWorld
+func roomRestartWorld(ctx *game.Context, id, spawn string) (bool, error) {
+	r, err := rooms(ctx)
+	if err != nil {
+		return false, err
+	}
+	return r.RestartWorld(id, spawn), nil
 }
 
 // roomWorld returns the world key of the current room, "" before the first.
