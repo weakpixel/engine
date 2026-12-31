@@ -458,6 +458,10 @@ The left panel has Playback (the clip list, play, frame, flip, tool), the Boxes 
 
 All three return an error during Play and before a document is open, and the last two in a world's overview.
 
+**Rooms.** In a world's overview `PasteRooms(ids...)` returns a `RoomCopy{Room, ID, Position}` for each room, with the middle of the group at the mouse, and `DuplicateRooms(ids...)` puts the copies right of the originals. Both round to the overview's grid, take the closest place where no copy is over another room, and keep the distance between the copies. The shell writes them as one change with `worldedit.DuplicateRooms` (or `hostedit.Apply`). The session outlines the copies until the next text and selects them when that text has them. Several copies are selected only after `SetRoomMultiSelect(true)`.
+
+**A menu at the mouse.** A right click in edit mode emits `ContextMenu{X, Y}` when the button is released, with the position in window pixels. The click selects the object or room under it first, unless it is selected already, and on empty space it clears the selection. With a tile tool on, the right button takes tiles instead. `PasteObjectsAt(clip, p)` and `PasteRoomsAt(p, ids...)` paste at a world position, such as `WindowToWorld` of that click.
+
 ## Events
 
 `Config.Events` gets, synchronously:
@@ -467,6 +471,7 @@ All three return an error during Play and before a document is open, and the las
 | `Edit{ID, Component, JSON, Override}` | A drag ended. `JSON` is the whole component as the document holds it (asset keys, entity ids); the session already counts it as applied, so sending the edited document back changes nothing. For a prefab instance `Override` is set and `JSON` is the component's override (`{}`: none). |
 | `Applied{Err}` | A document was applied (or rejected) later than `Open`/`Apply` returned: after the prefabs it waited for loaded, or after a prefab it uses changed. |
 | `Selection{IDs}` | The selection changed by mouse or by `Apply` (deleted objects drop out). Not sent for `Select`. |
+| `ContextMenu{X, Y}` | A right click in edit mode, see [Copy and paste](#copy-and-paste). |
 | `Mode{Play, Paused}` | Play or Stop, or Play paused or resumed. |
 | `Camera{X, Y, Zoom}` | The editor camera settled after moving (see Modes). |
 | `RoomMove{Room, X, Y}` | A room of a world's overview was dragged: the room's new `position`. Counted as applied. |

@@ -79,6 +79,9 @@ type worldView struct {
 	// host's text does not have yet: they are drawn until the next text is
 	// applied (room-edit.go).
 	created []Room
+	// copied are the ids among them that are copies, which are selected once
+	// the text has them (room-copy.go).
+	copied []string
 	// camera is the open room's camera block merged over the world's, from
 	// the last applied text (camera-frame.go).
 	camera worldfile.Camera
@@ -335,6 +338,7 @@ func (s *Session) applyWorld(text []byte) error {
 	prevPos, prevTable, prevLayers := w.pos, w.table, w.layers
 	w.update(f, r)
 	w.text = slices.Clone(text)
+	s.selectCopies()
 	s.syncWorldHidden()
 	s.syncRoomSelection()
 	// During a Play that left the room the maps are the director's, which

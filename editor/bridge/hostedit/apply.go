@@ -16,7 +16,7 @@ import (
 // (those edit a prefab). On an error the text is not changed and no text is
 // returned; the host reports it and keeps its document.
 //
-// The messages handled are roomMove, roomsMove, roomCreate, roomResize, tiles,
+// The messages handled are roomMove, roomsMove, roomsCopy, roomCreate, roomResize, tiles,
 // tileLayerResize, and edit, create, createAll and field with a room. Each is one
 // call of worldmap/worldedit, so it is one change and one undo step.
 func Apply(text, msg []byte) (next []byte, handled bool, err error) {
@@ -28,7 +28,7 @@ func Apply(text, msg []byte) (next []byte, handled bool, err error) {
 		return nil, false, fmt.Errorf("hostedit: %w", err)
 	}
 	switch head.Type {
-	case "roomMove", "roomsMove", "roomCreate", "roomResize", "tiles", "tileLayerResize":
+	case "roomMove", "roomsMove", "roomsCopy", "roomCreate", "roomResize", "tiles", "tileLayerResize":
 	case "edit", "create", "createAll", "field":
 		if head.Room == "" {
 			return nil, false, nil
@@ -73,6 +73,22 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 			moves[i] = worldedit.RoomPosition{Room: r.Room, Position: vec{X: r.X, Y: r.Y}}
 		}
 		return worldedit.MoveRooms(text, moves)
+	case "roomsCopy":
+		var m struct {
+			Copies []struct {
+				Room     string `json:"room"`
+				ID       string `json:"id"`
+				Position vec    `json:"position"`
+			} `json:"copies"`
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: roomsCopy: %w", err)
+		}
+		copies := make([]worldedit.RoomCopy, len(m.Copies))
+		for i, c := range m.Copies {
+			copies[i] = worldedit.RoomCopy{Room: c.Room, ID: c.ID, Position: c.Position}
+		}
+		return worldedit.DuplicateRooms(text, copies)
 	case "roomCreate":
 		var m struct {
 			Room     string `json:"room"`

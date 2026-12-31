@@ -16,15 +16,18 @@ import (
 // made from the preset m.Preset (or with only a Transform), or, with
 // m.Prefab, an instance of that prefab.
 func (b *Bridge) create(m inbound) {
+	at := b.Engine().Camera().Pos
+	if m.At != nil {
+		at = b.windowPoint(*m.At)
+	}
 	if m.Prefab != "" {
-		b.createInstance(m.Prefab, b.Engine().Camera().Pos)
+		b.createInstance(m.Prefab, at)
 		return
 	}
 	if b.Document() == nil {
 		b.sendError(fmt.Errorf("create %s: no document is open", m.Preset))
 		return
 	}
-	at := b.Engine().Camera().Pos
 	obj, err := b.presetObject(m.Preset, at)
 	if err == nil {
 		obj, err = b.attachToRoot(obj, b.SnapNew(at))

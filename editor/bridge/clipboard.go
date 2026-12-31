@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"math"
 
 	"github.com/weakpixel/engine/editor"
+	"github.com/weakpixel/engine/gfx"
 )
 
 // copyObjects answers "copy" with "copied", or with nothing when ids names no
@@ -27,16 +30,53 @@ func (b *Bridge) copyObjects(ids []string) {
 }
 
 // pasteObjects answers "paste" with "createAll".
-func (b *Bridge) pasteObjects(clip *editor.Clip) {
-	if clip == nil {
+func (b *Bridge) pasteObjects(m inbound) {
+	if m.Clip == nil {
 		b.sendError(errors.New("paste: no clip"))
 		return
 	}
-	if err := b.checkClipPrefabs(*clip); err != nil {
+	if err := b.checkClipPrefabs(*m.Clip); err != nil {
 		b.sendError(fmt.Errorf("paste: %w", err))
 		return
 	}
-	b.sendCreateAll("paste")(b.PasteObjects(*clip))
+	if m.At != nil {
+		b.sendCreateAll("paste")(b.PasteObjectsAt(*m.Clip, b.windowPoint(*m.At)))
+		return
+	}
+	b.sendCreateAll("paste")(b.PasteObjects(*m.Clip))
+}
+
+// pasteRooms answers "pasteRooms" with "roomsCopy".
+func (b *Bridge) pasteRooms(m inbound) {
+	if m.At != nil {
+		b.sendRoomsCopy("paste")(b.PasteRoomsAt(b.windowPoint(*m.At), m.Rooms...))
+		return
+	}
+	b.sendRoomsCopy("paste")(b.PasteRooms(m.Rooms...))
+}
+
+// sendRoomsCopy returns the function that asks the host for copies, or reports
+// err; without copies it sends nothing.
+func (b *Bridge) sendRoomsCopy(what string) func(copies []editor.RoomCopy, err error) {
+	return func(copies []editor.RoomCopy, err error) {
+		if err != nil {
+			b.sendError(fmt.Errorf("%s: %w", what, err))
+			return
+		}
+		if len(copies) == 0 {
+			return
+		}
+		msg := roomsCopyMsg{Type: "roomsCopy"}
+		for _, c := range copies {
+			msg.Copies = append(msg.Copies, roomCopy{Room: c.Room, ID: c.ID, Position: vec{c.Position.X, c.Position.Y}})
+		}
+		b.send(msg)
+	}
+}
+
+// windowPoint is the world position of a point in window pixels.
+func (b *Bridge) windowPoint(p vec) gfx.Vec2 {
+	return b.WindowToWorld(image.Pt(int(math.Round(float64(p.X))), int(math.Round(float64(p.Y)))))
 }
 
 // duplicateObjects answers "duplicate" with "createAll".
