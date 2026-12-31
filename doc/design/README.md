@@ -33,6 +33,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [editor-edits.md](editor-edits.md) | When an editor edit is a protocol message and when a direct text edit by the host, and why the text change is always engine code (`worldedit`, `hostedit`) | Built |
 | [editor-scripts.md](editor-scripts.md) | How the level editor's bridge registers and runs scripts, and where the `scriptParams` schema comes from | Built |
 | [editor-drops.md](editor-drops.md) | How a dropped file becomes an object, and the default layer of a new object | Built |
+| [editor-clipboard.md](editor-clipboard.md) | Copy, paste and duplicate of objects: messages and decisions | Built |
 | [tool-shell.md](tool-shell.md) | The `wpix-editor` shell: kind table, tool contract, panels, documents, the page adapter | Built |
 | [tool-protocol.md](tool-protocol.md) | The tool protocol: semantic controls, collections, capabilities, set and invoke, initial values, evolution rules, the debug panel's layout | Built |
 | [editor-tools.md](editor-tools.md) | The `fx` and `anim` tools | Built |

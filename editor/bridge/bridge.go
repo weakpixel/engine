@@ -214,6 +214,12 @@ func (b *Bridge) handle(raw []byte) {
 		b.drop(m)
 	case "create":
 		b.create(m)
+	case "copy":
+		b.copyObjects(m.IDs)
+	case "paste":
+		b.pasteObjects(m.Clip)
+	case "duplicate":
+		b.duplicateObjects(m.IDs)
 	case "assetField":
 		b.assetField(m)
 	case "play":

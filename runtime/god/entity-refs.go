@@ -123,6 +123,36 @@ func mapRefs(s *TypeSchema, data []byte, fn func(path string, v any) (any, error
 	return json.Marshal(v)
 }
 
+// MapEntityRefs returns raw, a value (or an override) of the component key as
+// a document has it, with every reference to another object replaced: fn gets
+// the id and returns the new one, "" for null. A value without references, and
+// one of an unknown component, comes back as it is. A malformed reference or
+// JSON is an error.
+func MapEntityRefs(key string, raw json.RawMessage, fn func(id string) string) (json.RawMessage, error) {
+	c, ok := LookupComponent(SplitKey(key))
+	if !ok {
+		if c, ok = DataOnlyComponent(key); !ok {
+			return raw, nil
+		}
+	}
+	if !hasEntityRef(c.Schema) {
+		return raw, nil
+	}
+	return mapRefs(c.Schema, raw, func(_ string, v any) (any, error) {
+		if v == nil {
+			return nil, nil
+		}
+		id, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf("expected entity id string, got %s", kind(v))
+		}
+		if id = fn(id); id == "" {
+			return nil, nil
+		}
+		return id, nil
+	})
+}
+
 // errNoRefs is reported for a non-null reference when no Refs was given.
 var errNoRefs = errors.New("no Refs for entity reference")
 

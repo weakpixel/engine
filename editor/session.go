@@ -159,7 +159,10 @@ type Session struct {
 	// objs maps ids to objects; order is the document order.
 	objs  map[string]*object
 	order []string
-	// doc is the text of the last applied document, for Stop.
+	// reserved are the ids of pasted objects that the text does not have yet, so
+	// that a second paste before the host's answer takes others.
+	reserved map[string]bool
+	// doc is the text of the last applied document, for Stop and for copies.
 	doc []byte
 	// prefabs are the prefabs of the document's instances, held in the
 	// document's scope; prefabSeen is what the last apply saw of each.
@@ -282,7 +285,7 @@ type Session struct {
 // it is attached to an engine (game.Config.Tool) and [Session.Open] is
 // called.
 func New(cfg Config) *Session {
-	s := &Session{cfg: cfg, objs: map[string]*object{}, alpha: newAlphaCache(), now: time.Now}
+	s := &Session{cfg: cfg, objs: map[string]*object{}, reserved: map[string]bool{}, alpha: newAlphaCache(), now: time.Now}
 	if !cfg.FixedRate {
 		s.pace = newPacer(ebiten.TPS, ebiten.SetTPS, time.Now)
 	}
@@ -324,6 +327,7 @@ func (s *Session) closeDocument() {
 	if s.document != nil {
 		s.e.UnloadRoom(s.document)
 		s.document, s.objs, s.order, s.doc = nil, map[string]*object{}, nil, nil
+		clear(s.reserved)
 	}
 	s.closeWorld()
 }

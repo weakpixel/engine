@@ -90,6 +90,24 @@ func TestAddObject(t *testing.T) {
 	wantErr(t, err, "no room")
 }
 
+// TestAddObjects: several records are one change, all or none.
+func TestAddObjects(t *testing.T) {
+	doc := []byte(testWorld)
+	record := func(id string) json.RawMessage { return json.RawMessage(`{"id": "` + id + `", "components": {}}`) }
+	got, err := AddObjects(doc, "b", []json.RawMessage{record("x"), record("y")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := mustWorld(t, got).Room("b")
+	if n := len(r.Objects); r.Objects[n-2].ID != "x" || r.Objects[n-1].ID != "y" {
+		t.Errorf("objects %+v", r.Objects)
+	}
+	_, err = AddObjects(doc, "b", []json.RawMessage{record("x"), record("x")})
+	wantErr(t, err, "duplicate")
+	_, err = AddObjects(doc, "b", []json.RawMessage{record("x"), record("sign")})
+	wantErr(t, err, "duplicate")
+}
+
 func TestSetObjectLayer(t *testing.T) {
 	doc := []byte(testWorld)
 	got, err := SetObjectLayer(doc, "b", "sign", "front")
