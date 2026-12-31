@@ -219,6 +219,8 @@ func typeString(s *god.TypeSchema) string {
 		return s.GoType
 	case s.Type == "string" && s.Format == "byte":
 		return "bytes"
+	case s.Format == god.FormatCategories:
+		return `collision categories (["name", ...])` // a bitmask at runtime
 	case s.Type == "array":
 		if s.MinItems != nil && s.MaxItems != nil && *s.MinItems == *s.MaxItems {
 			return fmt.Sprintf("array[%d] of %s", *s.MaxItems, typeString(s.Items))

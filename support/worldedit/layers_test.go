@@ -38,7 +38,7 @@ func TestCreateLayer(t *testing.T) {
 	// Each kind with only the fields that are set.
 	op := 0.5
 	for _, l := range []worldfile.Layer{
-		{ID: "walls", Kind: worldfile.KindTiles, Tilesets: []string{"t", "u"}, CollisionLayer: "wall"},
+		{ID: "walls", Kind: worldfile.KindTiles, Tilesets: []string{"t", "u"}, CollisionCategory: "wall"},
 		{ID: "hills", Kind: worldfile.KindImage, Image: "hills.png", RepeatX: true, Opacity: &op},
 	} {
 		got, err := CreateLayer([]byte(testWorld), l, 0)

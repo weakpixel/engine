@@ -15,7 +15,7 @@ import (
 	"github.com/weakpixel/engine/runtime/physics"
 )
 
-// collisionWorld is a test engine with layers named solid and enemy, a hero
+// collisionWorld is a test engine with the categories solid and enemy, a hero
 // of 10 x 10 at (0, 0) that detects both, a wall on solid from x = 30 and a
 // sensor enemy overlapping the hero, after one collision run.
 type collisionWorld struct {
@@ -26,15 +26,12 @@ type collisionWorld struct {
 
 func newCollisionWorld(t *testing.T) *collisionWorld {
 	t.Helper()
-	collision.NameLayers(map[collision.Layers]string{collision.Layer(1): "solid", collision.Layer(2): "enemy"})
-	t.Cleanup(func() {
-		collision.NameLayers(map[collision.Layers]string{collision.Layer(1): "", collision.Layer(2): ""})
-	})
+	collision.NameCategories(map[collision.Categories]string{collision.Category(1): "solid", collision.Category(2): "enemy"})
 	cw := &collisionWorld{testEngine: newTestEngine(t, nil)}
-	solid, enemy := collision.Layer(1), collision.Layer(2)
-	cw.hero = cw.w.NewEntity(gfx.Transform{}, collision.Collider{Size: gfx.Vec2{X: 10, Y: 10}, Mask: solid | enemy}, physics.Contacts{})
-	cw.wall = cw.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 30, Y: -20}}, collision.Collider{Size: gfx.Vec2{X: 10, Y: 50}, Layer: solid, Static: true})
-	cw.enemy = cw.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 5}}, collision.Collider{Size: gfx.Vec2{X: 4, Y: 4}, Layer: enemy, Sensor: true})
+	solid, enemy := collision.Category(1), collision.Category(2)
+	cw.hero = cw.w.NewEntity(gfx.Transform{}, collision.Collider{Size: gfx.Vec2{X: 10, Y: 10}, ReactsTo: solid | enemy}, physics.Contacts{})
+	cw.wall = cw.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 30, Y: -20}}, collision.Collider{Size: gfx.Vec2{X: 10, Y: 50}, Category: solid, Static: true})
+	cw.enemy = cw.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 5}}, collision.Collider{Size: gfx.Vec2{X: 4, Y: 4}, Category: enemy, Sensor: true})
 	cw.sys = collision.NewSystem(cw.w, collision.Config{})
 	cw.sys.Run(nil)
 	return cw
@@ -43,12 +40,12 @@ func newCollisionWorld(t *testing.T) *collisionWorld {
 func TestCollisionNamespace(t *testing.T) {
 	cw := newCollisionWorld(t)
 	m := cw.load(t, `
-func ray() { return collision.Raycast(vec2(0, 5), vec2(100, 5), collision.Layer("solid")) }
-func miss() { return collision.Raycast(vec2(0, 5), vec2(10, 5), collision.Layer("solid")) }
+func ray() { return collision.Raycast(vec2(0, 5), vec2(100, 5), collision.Category("solid")) }
+func miss() { return collision.Raycast(vec2(0, 5), vec2(10, 5), collision.Category("solid")) }
 func query() {
 	n := 0
 	found := nil
-	for e := range collision.QueryRect(rect.XYWH(0, 0, 20, 20), collision.Layer("enemy")) {
+	for e := range collision.QueryRect(rect.XYWH(0, 0, 20, 20), collision.Category("enemy")) {
 		n++
 		found = e
 	}
@@ -56,7 +53,7 @@ func query() {
 }
 func point() {
 	n := 0
-	for range collision.QueryPoint(vec2(35, 0), collision.Layer("solid")|collision.Layer("enemy")) {
+	for range collision.QueryPoint(vec2(35, 0), collision.Category("solid")|collision.Category("enemy")) {
 		n++
 	}
 	return n
@@ -71,13 +68,14 @@ func contacts(self) {
 func nested(self) {
 	n := 0
 	for range collision.Contacts(self) {
-		for range collision.QueryRect(rect.XYWH(-100, -100, 300, 300), collision.Layer("solid")) {
+		for range collision.QueryRect(rect.XYWH(-100, -100, 300, 300), collision.Category("solid")) {
 			n++
 		}
 	}
 	return n
 }
-func unknown() { collision.Layer("water") }
+func unknown() { collision.Category("") }
+func fresh() { return collision.Category("fresh") == collision.Category("fresh"), collision.Category("fresh") != collision.Category("solid") }
 `)
 	res, err := cw.call(t, m, "ray")
 	if err != nil {
@@ -103,8 +101,11 @@ func unknown() { collision.Layer("water") }
 	if res, err := cw.call(t, m, "nested", cw.entity(cw.hero)); err != nil || format(res) != "1" {
 		t.Fatalf("nested = %s, %v", format(res), err)
 	}
-	if _, err := cw.call(t, m, "unknown"); err == nil || !strings.Contains(err.Error(), `collision.Layer: no layer named "water"`) {
-		t.Fatalf("unknown layer: %v", err)
+	if _, err := cw.call(t, m, "unknown"); err == nil || !strings.Contains(err.Error(), "the name of a category is empty") {
+		t.Fatalf("empty category: %v", err)
+	}
+	if res, err := cw.call(t, m, "fresh"); err != nil || format(res) != "true true" {
+		t.Fatalf("fresh = %s, %v; a new name is a category of its own", format(res), err)
 	}
 }
 
@@ -172,8 +173,8 @@ func TestAllocsCollisionAPI(t *testing.T) {
 var area = rect.XYWH(0, 0, 20, 20)
 func tick(self) {
 	n := 0
-	_, p, _, ok := collision.Raycast(vec2(0, 5), vec2(100, 5), collision.Layer("solid"))
-	for e := range collision.QueryRect(area, collision.Layer("enemy")) {
+	_, p, _, ok := collision.Raycast(vec2(0, 5), vec2(100, 5), collision.Category("solid"))
+	for e := range collision.QueryRect(area, collision.Category("enemy")) {
 		if world.Alive(e) {
 			n++
 		}
@@ -229,11 +230,11 @@ func Update(self, dt) {
 	} else if moved.X != 0 {
 		anim.Play(self, "chars/player.aseprite.json#run")
 	}
-	_, point, _, ok := collision.Raycast(self.Transform.Pos, self.Transform.Pos+vec2(64, 0), collision.Layer("solid"))
+	_, point, _, ok := collision.Raycast(self.Transform.Pos, self.Transform.Pos+vec2(64, 0), collision.Category("solid"))
 	if ok {
 		debug.Line(self.Transform.Pos, point, rgba(255, 0, 0, 255))
 	}
-	for other := range collision.QueryRect(rect.Centered(self.Transform.Pos, vec2(48, 48)), collision.Layer("enemy")) {
+	for other := range collision.QueryRect(rect.Centered(self.Transform.Pos, vec2(48, 48)), collision.Category("enemy")) {
 		particles.Play("fx/spark.fx.json", other.Transform.Pos)
 	}
 }

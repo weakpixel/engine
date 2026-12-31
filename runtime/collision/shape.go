@@ -22,9 +22,9 @@ type Shape struct {
 	Center gfx.Vec2
 	// Radius is the circle's radius in world units, zero for other kinds.
 	Radius float32
-	// Layer is the collider's layer set, with the zero-Layer default
-	// applied; Mask is its mask.
-	Layer, Mask Layers
+	// Category is the collider's category set, with the zero-Category default
+	// applied; ReactsTo is as in the collider.
+	Category, ReactsTo Categories
 	// Pos and Scale are the entity's Transform.Pos and Transform.Scale (zero
 	// Scale is (1, 1)), for custom kinds that need them.
 	Pos, Scale gfx.Vec2
@@ -65,7 +65,7 @@ func makeShape(e ecs.Entity, t *gfx.Transform, c *Collider, n *narrow) (sh Shape
 	s := scaleOf(t)
 	sh = Shape{
 		Entity: e, Kind: c.Shape,
-		Layer: c.LayerOrDefault(), Mask: c.Mask,
+		Category: c.CategoryOrDefault(), ReactsTo: c.ReactsTo,
 		Pos: t.Pos, Scale: s, Collider: *c,
 	}
 	switch c.Shape {

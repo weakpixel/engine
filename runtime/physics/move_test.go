@@ -22,9 +22,9 @@ func newMoveWorld(walls ...gfx.Rect) *moveWorld {
 	mw := &moveWorld{w: ecs.NewWorld()}
 	mw.sched.AddRunner(collision.NewSystem(mw.w, collision.Config{}))
 	mw.hero = mw.w.NewEntity(gfx.Transform{}, Velocity{}, Contacts{},
-		collision.Collider{Size: v(10, 10), Layer: lBody, Mask: lWall})
+		collision.Collider{Size: v(10, 10), Category: lBody, ReactsTo: lWall})
 	for _, r := range walls {
-		mw.w.NewEntity(gfx.Transform{Pos: r.Min}, collision.Collider{Size: r.Max.Sub(r.Min), Layer: lWall, Static: true})
+		mw.w.NewEntity(gfx.Transform{Pos: r.Min}, collision.Collider{Size: r.Max.Sub(r.Min), Category: lWall, Static: true})
 	}
 	mw.detect()
 	return mw
@@ -65,7 +65,7 @@ func TestMoveAndSlideSlidesAlongWall(t *testing.T) {
 func TestMoveAndSlideNoTileSeamSnag(t *testing.T) {
 	mw := newMoveWorld()
 	g := newGrid().row(1, -1, 20) // floor top at y=16
-	collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Layer: lWall})
+	collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Category: lWall})
 	ecs.GetComp[gfx.Transform](mw.w, mw.hero).Pos = v(0, 6)
 	for range 60 {
 		res := mw.move(v(3.3, 2), MoveOptions{}) // walk right, with gravity
@@ -88,7 +88,7 @@ func TestMoveAndSlideGridSeam(t *testing.T) {
 	left, right := newGrid().row(1, 0, 5), newGrid().row(1, 0, 5)
 	right.off = v(96, 0)
 	for _, g := range []*grid{left, right} {
-		collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Layer: lWall})
+		collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Category: lWall})
 	}
 	ecs.GetComp[gfx.Transform](mw.w, mw.hero).Pos = v(60, 6)
 	for range 20 {
@@ -108,7 +108,7 @@ func TestMoveAndSlideTilesAtOffset(t *testing.T) {
 		mw := newMoveWorld()
 		g := newGrid().row(1, -1, 20) // floor top at y=16 in grid space
 		g.off = off
-		collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Layer: lWall})
+		collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Category: lWall})
 		ecs.GetComp[gfx.Transform](mw.w, mw.hero).Pos = off.Add(v(40, 6))
 		res := mw.move(v(0, 20), MoveOptions{})
 		return res, mw.pos().Sub(off), g
@@ -125,7 +125,7 @@ func TestMoveAndSlideTilesAtOffset(t *testing.T) {
 func TestMoveAndSlideOneWay(t *testing.T) {
 	mw := newMoveWorld()
 	p := mw.w.NewEntity(gfx.Transform{Pos: v(-20, 20)},
-		collision.Collider{Size: v(50, 4), Layer: lWall, Static: true, OneWay: collision.OneWayUp})
+		collision.Collider{Size: v(50, 4), Category: lWall, Static: true, OneWay: collision.OneWayUp})
 	mw.detect()
 	if res := mw.move(v(0, 15), MoveOptions{}); !res.OnGround || res.HitYEntity != p || mw.pos().Y != 10 {
 		t.Errorf("falling onto it: %+v at %v, want landed at y=10", res, mw.pos())
@@ -137,7 +137,7 @@ func TestMoveAndSlideOneWay(t *testing.T) {
 		t.Errorf("jump up through it: %+v at %v, want y=-5", res, mw.pos())
 	}
 	g := newGrid().row(3, -2, 2) // y 48..64, one-way
-	collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Layer: lWall, OneWay: collision.OneWayUp})
+	collision.SpaceOf(mw.w).AddTiles(g, collision.TileOptions{Category: lWall, OneWay: collision.OneWayUp})
 	ecs.GetComp[gfx.Transform](mw.w, mw.hero).Pos = v(0, 30)
 	if res := mw.move(v(0, 20), MoveOptions{}); !res.OnGround || res.HitYTiles != g || mw.pos().Y != 38 {
 		t.Errorf("one-way tiles: %+v at %v, want landed at y=38", res, mw.pos())
@@ -192,7 +192,7 @@ func TestMoveAndSlideWritesTouching(t *testing.T) {
 
 func TestMoveAndSlideAllocs(t *testing.T) {
 	mw := newMoveWorld(rect(-50, 20, 100, 10), rect(15, -50, 10, 70))
-	collision.SpaceOf(mw.w).AddTiles(newGrid().row(1, -2, 2), collision.TileOptions{Layer: lWall})
+	collision.SpaceOf(mw.w).AddTiles(newGrid().row(1, -2, 2), collision.TileOptions{Category: lWall})
 	mw.detect()
 	var rem gfx.Vec2
 	d := float32(3)
@@ -204,7 +204,7 @@ func TestMoveAndSlideAllocs(t *testing.T) {
 	}
 
 	mw = newMoveWorld(rect(-50, 10, 200, 10))
-	mw.w.NewEntity(gfx.Transform{Pos: v(10, 0)}, collision.Collider{Size: v(10, 10), Layer: lWall}, Body{}, Velocity{})
+	mw.w.NewEntity(gfx.Transform{Pos: v(10, 0)}, collision.Collider{Size: v(10, 10), Category: lWall}, Body{}, Velocity{})
 	mw.detect()
 	if res := mw.move(v(2, 0), MoveOptions{Push: 1}); res.Pushed == (ecs.Entity{}) {
 		t.Fatalf("no push: %+v", res)
@@ -217,7 +217,7 @@ func TestMoveAndSlideAllocs(t *testing.T) {
 	}
 
 	cw := newMoveWorld(rect(15, 7, 20, 20), rect(-20, -25, 32, 10))
-	collision.SpaceOf(cw.w).AddTiles(newGrid().row(-4, -2, 2), collision.TileOptions{Layer: lWall})
+	collision.SpaceOf(cw.w).AddTiles(newGrid().row(-4, -2, 2), collision.TileOptions{Category: lWall})
 	cw.detect()
 	if a := testing.AllocsPerRun(100, func() {
 		ecs.GetComp[gfx.Transform](cw.w, cw.hero).Pos = gfx.Vec2{}
@@ -266,7 +266,7 @@ func TestMoveAndSlideSeesMovedColliders(t *testing.T) {
 	// A non-static collider moved since the last detection blocks where it
 	// is now, not where the Space last saw it.
 	mw := newMoveWorld()
-	crate := mw.w.NewEntity(gfx.Transform{Pos: v(30, -20)}, collision.Collider{Size: v(10, 50), Layer: lWall})
+	crate := mw.w.NewEntity(gfx.Transform{Pos: v(30, -20)}, collision.Collider{Size: v(10, 50), Category: lWall})
 	mw.detect()
 	ecs.GetComp[gfx.Transform](mw.w, crate).Pos.X = 20
 	if res := mw.move(v(30, 0), MoveOptions{}); mw.pos() != v(10, 0) || !res.HitX {
@@ -357,7 +357,7 @@ func TestCornerCorrectWallBeside(t *testing.T) {
 
 func TestCornerCorrectTiles(t *testing.T) {
 	mw := newMoveWorld()
-	collision.SpaceOf(mw.w).AddTiles(newGrid().row(-2, -3, -1), collision.TileOptions{Layer: lWall}) // x -48..0, y -32..-16
+	collision.SpaceOf(mw.w).AddTiles(newGrid().row(-2, -3, -1), collision.TileOptions{Category: lWall}) // x -48..0, y -32..-16
 	ecs.GetComp[gfx.Transform](mw.w, mw.hero).Pos = v(-2, 0)
 	if res := mw.move(v(0, -20), MoveOptions{CornerCorrect: 4}); mw.pos() != v(0, -20) || res.CornerShift != 2 || res.HitY {
 		t.Errorf("at %v, %+v; want shifted to (0, -20)", mw.pos(), res)
@@ -441,7 +441,7 @@ func TestLedgeCorrectCeilingAbove(t *testing.T) {
 
 func TestLedgeCorrectTiles(t *testing.T) {
 	mw := newMoveWorld()
-	collision.SpaceOf(mw.w).AddTiles(newGrid().row(0, 1, 3), collision.TileOptions{Layer: lWall}) // x 16..64, y 0..16
+	collision.SpaceOf(mw.w).AddTiles(newGrid().row(0, 1, 3), collision.TileOptions{Category: lWall}) // x 16..64, y 0..16
 	ecs.GetComp[gfx.Transform](mw.w, mw.hero).Pos = v(0, -7)
 	if res := mw.move(v(10, 0), MoveOptions{LedgeCorrect: 4}); mw.pos() != v(10, -10) || res.LedgeShift != -3 || res.HitX {
 		t.Errorf("at %v, %+v; want stepped onto the tiles at (10, -10)", mw.pos(), res)

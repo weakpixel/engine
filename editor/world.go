@@ -263,6 +263,9 @@ func (s *Session) WorldLayers() worldmap.LayerTable {
 // decodeWorld decodes the world text and, for a room view, the room.
 func decodeWorld(text []byte, room string) (*worldfile.File, *worldfile.Room, error) {
 	f, err := worldfile.Decode(text)
+	if err == nil {
+		err = worldfile.CheckCollision(text)
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("editor: %w", err)
 	}

@@ -108,7 +108,7 @@ The last object of a list has no comma after its `}`, here and in the next steps
     "Collider": {
       "Offset": { "X": -8, "Y": -8 },
       "Size": { "X": 16, "Y": 16 },
-      "Layer": 2
+      "Category": ["hero"]
     },
     "Script": { "File": "start/hero.gs" },
     "RoomTraveler": {},
@@ -148,22 +148,10 @@ If a file has a mistake, run `wpix assets check`: it lists missing files and bro
 
 ## 4. Add gems
 
-First give the collision layers names, so you can remember what the numbers mean.
-Add them before `start`.
-
-`game.json`:
-
-```json
-"collisionLayers": [
-  { "name": "hero", "layer": 1 },
-  { "name": "thing", "layer": 2 }
-],
-```
-
-A `Collider` has two bit masks: `Layer` says what it *is*, and `Mask` says what it *reacts to*.
-Layer number 1 is the bit `1 << 1`, which is 2, and layer number 2 is the bit 4.
-The hero above has `"Layer": 2`.
-A gem is on layer `thing` and reacts to the hero.
+A `Collider` has two lists of names: `Category` says what it *is*, and `ReactsTo` says what it *reacts to*.
+You choose the names; objects that use the same word belong together.
+The hero above has `"Category": ["hero"]`.
+A gem is a `thing` and reacts to the hero.
 
 You want several gems, so make a **prefab**, an object that rooms place as often as they like.
 Create `assets/start/gem.prefab.json`:
@@ -184,8 +172,8 @@ Create `assets/start/gem.prefab.json`:
         "Collider": {
           "Offset": { "X": -8, "Y": -8 },
           "Size": { "X": 16, "Y": 16 },
-          "Layer": 4,
-          "Mask": 2
+          "Category": ["thing"],
+          "ReactsTo": ["hero"]
         },
         "Script": { "File": "start/gem.gs" }
       }
@@ -240,7 +228,7 @@ func Enter(self, other) {
 }
 ```
 
-`Enter` is called by the engine because the gem's `Mask` contains the hero's layer.
+`Enter` is called by the engine because the gem's `ReactsTo` contains the hero's category.
 `other` is the object it touched.
 
 Now place three gems in the room, in the list `objects`.
@@ -383,8 +371,8 @@ The engine fades out and in by itself.
     "Collider": {
       "Offset": { "X": -8, "Y": -8 },
       "Size": { "X": 16, "Y": 16 },
-      "Layer": 4,
-      "Mask": 2
+      "Category": ["thing"],
+      "ReactsTo": ["hero"]
     },
     "Script": {
       "File": "start/guard.gs",
@@ -433,8 +421,8 @@ Place it as the last object of the room.
     "Collider": {
       "Offset": { "X": -8, "Y": -8 },
       "Size": { "X": 16, "Y": 16 },
-      "Layer": 4,
-      "Mask": 2
+      "Category": ["thing"],
+      "ReactsTo": ["hero"]
     },
     "Script": { "File": "start/door.gs" }
   }

@@ -38,7 +38,7 @@ func TestOnGroundFlags(t *testing.T) {
 func platformWorld(t *testing.T, touching bool) (tw *world, platform, rider ecs.Entity) {
 	tw = newWorld(t, platformer)
 	platform = tw.w.NewEntity(gfx.Transform{Pos: v(0, 100)},
-		collision.Collider{Size: v(64, 8), Layer: lWall}, Body{Kind: Kinematic}, Velocity{})
+		collision.Collider{Size: v(64, 8), Category: lWall}, Body{Kind: Kinematic}, Velocity{})
 	if touching {
 		rider = tw.box(v(20, 88), 12, 12, Contacts{})
 	} else {
@@ -95,10 +95,10 @@ func TestLeavePlatformKeepsItsVelocity(t *testing.T) {
 func TestMoverRidesPlatform(t *testing.T) {
 	tw := newWorld(t, platformer)
 	platform := tw.w.NewEntity(gfx.Transform{Pos: v(0, 100)},
-		collision.Collider{Size: v(64, 8), Layer: lWall}, Body{Kind: Kinematic}, Velocity{})
+		collision.Collider{Size: v(64, 8), Category: lWall}, Body{Kind: Kinematic}, Velocity{})
 	tw.step(1)
 	hero := tw.w.NewEntity(gfx.Transform{Pos: v(30, 86)}, Velocity{}, Contacts{},
-		collision.Collider{Size: v(10, 14), Layer: lBody, Mask: lWall})
+		collision.Collider{Size: v(10, 14), Category: lBody, ReactsTo: lWall})
 	var worst float32
 	for _, pv := range []gfx.Vec2{v(0, -60), v(0, 80), v(70, -40), v(-90, 0)} {
 		*tw.vel(platform) = pv

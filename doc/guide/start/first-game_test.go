@@ -66,6 +66,9 @@ func TestPageShowsProject(t *testing.T) {
 			return err
 		}
 		name, _ := filepath.Rel(project, path)
+		if name == "game.json" {
+			return nil // as wpix new writes it: the page only describes it
+		}
 		if !shown[filepath.ToSlash(name)] {
 			t.Errorf("the page never shows %s", name)
 		}

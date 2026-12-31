@@ -22,16 +22,16 @@ func populate(tb testing.TB, n, statics int, size float32) (sys *System, tick fu
 	r := rand.New(rand.NewPCG(5, 6))
 	dyn := make([]ecs.Entity, n)
 	for i := range dyn {
-		c := Collider{Size: v(8, 12), Layer: lEnemy, Mask: LayersOf(lEnemy, lWall)}
+		c := Collider{Size: v(8, 12), Category: lEnemy, ReactsTo: CategoriesOf(lEnemy, lWall)}
 		if i%4 == 0 {
 			c.Shape, c.Size = ShapeCircle, v(5, 0)
 		}
 		dyn[i] = w.NewEntity(gfx.Transform{Pos: v(r.Float32()*size, r.Float32()*size)}, c)
 	}
 	for range statics {
-		w.NewEntity(gfx.Transform{Pos: v(r.Float32()*size, r.Float32()*size)}, Collider{Size: v(16, 16), Layer: lWall, Static: true})
+		w.NewEntity(gfx.Transform{Pos: v(r.Float32()*size, r.Float32()*size)}, Collider{Size: v(16, 16), Category: lWall, Static: true})
 	}
-	sys.Space().AddTiles(sliceFloor(int(size/16), -1, int(size/16)+1), TileOptions{Layer: lWall})
+	sys.Space().AddTiles(sliceFloor(int(size/16), -1, int(size/16)+1), TileOptions{Category: lWall})
 	ticks := 0
 	return sys, func() {
 		d := float32(ticks%7) - 3
@@ -62,17 +62,17 @@ func TestQueryAllocs(t *testing.T) {
 	tests := map[string]func(){
 		"Contacts": func() { n += len(sp.Contacts(e)) },
 		"QueryRect": func() {
-			for range sp.QueryRect(rect(100, 100, 200, 200), AllLayers) {
+			for range sp.QueryRect(rect(100, 100, 200, 200), AllCategories) {
 				n++
 			}
 		},
 		"QueryPoint": func() {
-			for range sp.QueryPoint(v(150, 150), AllLayers) {
+			for range sp.QueryPoint(v(150, 150), AllCategories) {
 				n++
 			}
 		},
 		"Raycast": func() {
-			if _, ok := sp.Raycast(v(0, 0), v(400, 420), AllLayers); ok {
+			if _, ok := sp.Raycast(v(0, 0), v(400, 420), AllCategories); ok {
 				n++
 			}
 		},

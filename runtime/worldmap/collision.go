@@ -29,16 +29,16 @@ var oneWays = map[string]collision.OneWay{
 }
 
 // AddCollision builds a collision grid for every tile layer of the world f
-// that names a collisionLayer, from a room's Ready map m, placed at pos (the
-// room's position, which may be negative), and adds it to
-// collision.SpaceOf(w) with that layer and its oneWay. m.Layers[i] is the room's content of
-// f.MapLayers()[i].
+// that names a collisionCategory, from a room's Ready map m, placed at pos
+// (the room's position, which may be negative), and adds it to
+// collision.SpaceOf(w) with that category and the layer's oneWay.
+// m.Layers[i] is the room's content of f.MapLayers()[i].
 //
 // A world without such layers returns nil and leaves the World alone, so a
-// game without collision never gets a Space. Collision layer names resolve
-// through collision.LayerNamed (register them with collision.NameLayers
-// first); every unknown name is an error naming its JSON path, and then no
-// grid is added. Cost: O(cells) per grid, like tilemap.NewCollisionGrid.
+// game without collision never gets a Space. The names resolve through
+// collision.CategoryFor, so they need no list. Its errors name the JSON
+// path, and then no grid is added. Cost: O(cells) per grid, like
+// tilemap.NewCollisionGrid.
 //
 // It lives here, not in game, because game never imports collision: the
 // collision package stays opt-in.
@@ -50,16 +50,15 @@ func AddCollision(w *ecs.World, m *tilemap.Map, f *worldfile.File, pos gfx.Vec2)
 	var todo []pending
 	var errs []error
 	for i, src := range f.MapLayers() {
-		if src.CollisionLayer == "" {
+		if src.CollisionCategory == "" {
 			continue
 		}
-		mask, ok := collision.LayerNamed(src.CollisionLayer)
-		if !ok {
-			errs = append(errs, fmt.Errorf("layers[%s].collisionLayer: unknown collision layer %q (register it with collision.NameLayers)",
-				src.ID, src.CollisionLayer))
+		category, err := collision.CategoryFor(src.CollisionCategory)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("layers[%s].collisionCategory: %w", src.ID, err))
 			continue
 		}
-		todo = append(todo, pending{layer: &m.Layers[i], opts: collision.TileOptions{Layer: mask, OneWay: oneWays[src.OneWay]}})
+		todo = append(todo, pending{layer: &m.Layers[i], opts: collision.TileOptions{Category: category, OneWay: oneWays[src.OneWay]}})
 	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err

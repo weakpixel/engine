@@ -67,7 +67,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `scripts.toggle` | `settings` takes `scripts` to turn script behaviors off and on. |
 | `scripts.params` | The host may send `scriptParams`. |
 | `world.rooms` | [World messages](editor-world-protocol.md). |
-| `world.layer-hidden`, `world.collision-layers`, `world.transitions` | World messages: `worldLayerHidden`, `collisionLayers`, `transitions`, `previewTransition`. |
+| `world.layer-hidden`, `collision.categories`, `world.transitions` | World messages: `worldLayerHidden`, `collisionCategories`, `transitions`, `previewTransition`. |
 | `world.tile-tools`, `world.tile-selection` | [Painting](editor-world-protocol.md#painting). |
 | `world.room-multi-select` | [Several selected rooms](editor-world-protocol.md#rooms). |
 | `world.room-effects` | A room's `effects` are read, `clear` and `params` only; an older build ignores them. |

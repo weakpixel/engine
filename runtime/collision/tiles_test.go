@@ -66,10 +66,10 @@ func TestTileContacts(t *testing.T) {
 	tw := newWorld(t, Config{})
 	g := floor(2, 0, 9) // floor top at y=32
 	sp := tw.sys.Space()
-	sp.AddTiles(g, TileOptions{Layer: lWall})
+	sp.AddTiles(g, TileOptions{Category: lWall})
 	// A 20 wide box standing 1 unit deep in the floor, across cells 1 and 2.
 	hero := tw.spawn(v(20, 13), box(20, 20, lPlayer, lWall))
-	ghost := tw.spawn(v(20, 13), box(20, 20, lPlayer, lPickup)) // no wall in its mask
+	ghost := tw.spawn(v(20, 13), box(20, 20, lPlayer, lPickup)) // does not react to walls
 	en, _ := tw.step()
 	if len(en) != 1 || en[0].Self != hero || en[0].Tiles != g || en[0].Other != (ecs.Entity{}) {
 		t.Fatalf("enters %+v", en)
@@ -134,7 +134,7 @@ func TestTilesAtOffset(t *testing.T) {
 		tw := newWorld(t, Config{})
 		g := offsetGrid{floor(2, 0, 9), off} // floor top at off.Y+32
 		sp := tw.sys.Space()
-		sp.AddTiles(g, TileOptions{Layer: lWall})
+		sp.AddTiles(g, TileOptions{Category: lWall})
 		// 20 wide, 1 unit deep in the floor, across cells 1 and 2.
 		hero := tw.spawn(off.Add(v(20, 13)), box(20, 20, lPlayer, lWall))
 		clear := tw.spawn(v(20, 13), box(20, 20, lPlayer, lWall)) // where the grid would be at (0, 0)

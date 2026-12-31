@@ -9,11 +9,11 @@ import (
 )
 
 var (
-	lPlayer = Layer(1)
-	lEnemy  = Layer(2)
-	lPickup = Layer(3)
-	lWall   = Layer(4)
-	lBullet = Layer(5)
+	lPlayer = Category(1)
+	lEnemy  = Category(2)
+	lPickup = Category(3)
+	lWall   = Category(4)
+	lBullet = Category(5)
 )
 
 // world is a test World with a collision System and event readers.
@@ -49,8 +49,8 @@ func (tw *world) step() (enters []Enter, exits []Exit) {
 	return enters, exits
 }
 
-func box(w, h float32, layer, mask Layers) Collider {
-	return Collider{Size: v(w, h), Layer: layer, Mask: mask}
+func box(w, h float32, category, reactsTo Categories) Collider {
+	return Collider{Size: v(w, h), Category: category, ReactsTo: reactsTo}
 }
 
 func TestEnterExitOnce(t *testing.T) {
@@ -119,9 +119,9 @@ func TestStayOptIn(t *testing.T) {
 	}
 }
 
-func TestOneSidedMask(t *testing.T) {
+func TestOneSidedReactsTo(t *testing.T) {
 	tw := newWorld(t, Config{})
-	hero := tw.spawn(v(0, 0), box(10, 10, lPlayer, LayersOf(lWall, lPickup, lEnemy)))
+	hero := tw.spawn(v(0, 0), box(10, 10, lPlayer, CategoriesOf(lWall, lPickup, lEnemy)))
 	coin := tw.spawn(v(5, 5), box(4, 4, lPickup, 0))
 	en, _ := tw.step()
 	if len(en) != 1 || en[0].Self != hero || en[0].Other != coin {
@@ -132,7 +132,7 @@ func TestOneSidedMask(t *testing.T) {
 	}
 }
 
-func TestMutualMask(t *testing.T) {
+func TestMutualReactsTo(t *testing.T) {
 	tw := newWorld(t, Config{})
 	bullet := tw.spawn(v(0, 0), box(4, 4, lBullet, lEnemy))
 	enemy := tw.spawn(v(2, 0), box(10, 10, lEnemy, lBullet))
@@ -188,10 +188,10 @@ func TestFilter(t *testing.T) {
 func TestStaticMoved(t *testing.T) {
 	tw := newWorld(t, Config{})
 	hero := tw.spawn(v(0, 0), box(10, 10, lPlayer, lWall))
-	door := tw.spawn(v(100, 0), Collider{Size: v(10, 10), Layer: lWall, Static: true})
-	tw.spawn(v(0, 0), Collider{Size: v(10, 10), Layer: lWall, Mask: lWall, Static: true}) // static-static: never tested
+	door := tw.spawn(v(100, 0), Collider{Size: v(10, 10), Category: lWall, Static: true})
+	tw.spawn(v(0, 0), Collider{Size: v(10, 10), Category: lWall, ReactsTo: lWall, Static: true}) // static-static: never tested
 	en, _ := tw.step()
-	if len(en) != 1 { // only hero vs the masked static wall
+	if len(en) != 1 { // only hero vs the static wall it reacts to
 		t.Fatalf("enters %+v", en)
 	}
 	tw.move(door, v(5, 0))
@@ -210,7 +210,7 @@ func TestStaticMoved(t *testing.T) {
 func TestStaticDetectsDynamic(t *testing.T) {
 	tw := newWorld(t, Config{})
 	hero := tw.spawn(v(0, 0), box(10, 10, lPlayer, 0))
-	zone := tw.spawn(v(5, 0), Collider{Size: v(50, 50), Layer: Layer(6), Mask: lPlayer, Static: true})
+	zone := tw.spawn(v(5, 0), Collider{Size: v(50, 50), Category: Category(6), ReactsTo: lPlayer, Static: true})
 	en, _ := tw.step()
 	if len(en) != 1 || en[0].Self != zone || en[0].Other != hero {
 		t.Fatalf("enters %+v", en)
@@ -235,7 +235,7 @@ func TestCustomShape(t *testing.T) {
 		calls++
 		return v(0, -1), 1, self.Bounds.Overlaps(other.Bounds)
 	})
-	gem := tw.spawn(v(0, 0), Collider{Shape: diamond, Size: v(3, 3), Layer: lPickup})
+	gem := tw.spawn(v(0, 0), Collider{Shape: diamond, Size: v(3, 3), Category: lPickup})
 	hero := tw.spawn(v(2, 2), box(10, 10, lPlayer, lPickup))
 	en, _ := tw.step()
 	if len(en) != 1 || en[0].Self != hero || en[0].Other != gem || en[0].Normal != v(0, 1) || calls != 1 {
@@ -243,13 +243,13 @@ func TestCustomShape(t *testing.T) {
 	}
 	mustPanic(t, "collision: shape kind circle is built in", func() { sp.RegisterShape(ShapeCircle, nil) })
 	mustPanic(t, "collision: shapes rect and circle are built in", func() { sp.RegisterPair(ShapeRect, ShapeCircle, nil) })
-	tw.spawn(v(0, 0), Collider{Shape: diamond, Size: v(3, 3), Layer: lPickup, Mask: lPickup})
+	tw.spawn(v(0, 0), Collider{Shape: diamond, Size: v(3, 3), Category: lPickup, ReactsTo: lPickup})
 	mustPanic(t, "collision: no narrow phase for shapes custom(128) and custom(128)", func() { tw.step() })
 }
 
 func TestAnimBodySkippedUntilReady(t *testing.T) {
 	tw := newWorld(t, Config{})
-	hero := tw.spawn(v(0, 0), Collider{Shape: ShapeAnimBody, Layer: lPlayer, Mask: lWall})
+	hero := tw.spawn(v(0, 0), Collider{Shape: ShapeAnimBody, Category: lPlayer, ReactsTo: lWall})
 	tw.spawn(v(-20, -5), box(40, 10, lWall, 0))
 	if en, _ := tw.step(); len(en) != 0 {
 		t.Fatalf("zero-size anim body detected %+v", en)
@@ -263,11 +263,11 @@ func TestAnimBodySkippedUntilReady(t *testing.T) {
 
 // TestDebugOutlinesResource checks the source the debug overlay reads: the
 // World gets a gfx.DebugOutlines resource whose outlines are the colliders of
-// the last run, colored by layer.
+// the last run, colored by category.
 func TestDebugOutlinesResource(t *testing.T) {
 	w := ecs.NewWorld()
 	sys := NewSystem(w, Config{})
-	w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 10, Y: 5}}, Collider{Offset: gfx.Vec2{X: -4, Y: -13}, Size: gfx.Vec2{X: 8, Y: 13}, Layer: Layer(1)})
+	w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 10, Y: 5}}, Collider{Offset: gfx.Vec2{X: -4, Y: -13}, Size: gfx.Vec2{X: 8, Y: 13}, Category: Category(1)})
 	w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: -10}}, Collider{Shape: ShapeCircle, Size: gfx.Vec2{X: 3}, Static: true})
 	sys.Run(nil)
 
@@ -283,10 +283,10 @@ func TestDebugOutlinesResource(t *testing.T) {
 		t.Fatalf("outlines = %+v, want 2", got)
 	}
 	rect, circle := got[0], got[1] // dynamic shapes come first
-	if rect.Circle || rect.Bounds.Min != (gfx.Vec2{X: 6, Y: -8}) || rect.Color != ColliderColor(Layer(1)) {
+	if rect.Circle || rect.Bounds.Min != (gfx.Vec2{X: 6, Y: -8}) || rect.Color != ColliderColor(Category(1)) {
 		t.Errorf("rect outline = %+v", rect)
 	}
-	if !circle.Circle || circle.Center != (gfx.Vec2{X: -10}) || circle.Radius != 3 || circle.Color != ColliderColor(DefaultLayer) {
+	if !circle.Circle || circle.Center != (gfx.Vec2{X: -10}) || circle.Radius != 3 || circle.Color != ColliderColor(DefaultCategory) {
 		t.Errorf("circle outline = %+v", circle)
 	}
 }

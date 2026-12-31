@@ -586,7 +586,7 @@ func Update(self, dt) {
 }
 ```
 
-A mover that animates, looks ahead and reacts to enemies in range uses the collision, physics, animation, particles and debug namespaces the same way (the layers are named with `collision.NameLayers`, and the entity has a `Collider`, `Contacts` and an `Animator`):
+A mover that animates, looks ahead and reacts to enemies in range uses the collision, physics, animation, particles and debug namespaces the same way (the entity has a `Collider`, `Contacts` and an `Animator`):
 
 ```go
 package behavior
@@ -600,11 +600,11 @@ func Update(self, dt) {
 	} else if moved.X != 0 {
 		anim.Play(self, "chars/player.aseprite.json#run")
 	}
-	_, point, _, ok := collision.Raycast(self.Transform.Pos, self.Transform.Pos+vec2(64, 0), collision.Layer("solid"))
+	_, point, _, ok := collision.Raycast(self.Transform.Pos, self.Transform.Pos+vec2(64, 0), collision.Category("solid"))
 	if ok {
 		debug.Line(self.Transform.Pos, point, rgba(255, 0, 0, 255))
 	}
-	for other := range collision.QueryRect(rect.Centered(self.Transform.Pos, vec2(48, 48)), collision.Layer("enemy")) {
+	for other := range collision.QueryRect(rect.Centered(self.Transform.Pos, vec2(48, 48)), collision.Category("enemy")) {
 		particles.Play("fx/spark.fx.json", other.Transform.Pos)
 	}
 }
@@ -629,7 +629,7 @@ func Update(self, dt) {
 | `particles` | `Play(effect, pos)` spawns a one-shot emitter at `pos` that deletes itself when done (`DespawnOnDone`), owned by the script's scene like `world.Spawn`, and returns it; `Restart(e)` and `Stop(e)` act on an entity's `ParticleEmitter` ([particles](particles.md)). |
 | `anim` | `Play(e, clip)` plays a clip on the entity's `Animator` and restarts only when the clip changes, so calling it every tick is cheap; `Restart(e)`, `Done(e)`, `Frame(e)` ([animation](animation.md)). |
 | `speech` | `Say(e, text)`, `SayWith(e, text, speed, instant)`, `SayAs(e, text, voice)`, `Skip`, `Stop`, `Pause`, `Resume`, `Speaking`, `Revealed` for lines; `Play(box, start)`, `Next`, `StopDialogue`, `PauseDialogue`, `ResumeDialogue`, `Playing` for dialogue boxes; the event kinds `speech.Started` to `speech.DialogueFinished` ([speech](speech.md)). Without `speech.Install` every call fails with `speech is not installed`. |
-| `collision` | `Layer(name)` is the mask of a layer named with `collision.NameLayers` or in [`game.json`](game-config.md#collision-layers) (an unnamed layer is `1 << n`; combine masks with `\|`). `Raycast(from, to, mask)` returns the entity hit (`nil` for a tile), the point, the normal and true, or `nil`, two zero vectors and false. `QueryPoint(p, mask)` and `QueryRect(r, mask)` are ranged as `for e := range ...`, `Contacts(e)` as `for other, normal := range ...`; their `Len()` is the number of results ([collision](collision.md#queries)). |
+| `collision` | `Category(name)` is the [category](collision.md#names) that colliders and tile layers call by that name; combine several with `\|`. `Raycast(from, to, categories)` returns the entity hit (`nil` for a tile), the point, the normal and true, or `nil`, two zero vectors and false. `QueryPoint(p, categories)` and `QueryRect(r, categories)` are ranged as `for e := range ...`, `Contacts(e)` as `for other, normal := range ...`; their `Len()` is the number of results ([collision](collision.md#queries)). |
 | `physics` | `MoveAndSlide(e, delta)` moves the entity with the options of its `Mover` component, writes its `Contacts` and returns how far it moved ([physics](physics.md#the-mover-component)). |
 | `debug` | `Line(a, b, color)`, `Rect(r, color)`, `Circle(center, radius, color)` draw outlines in this tick's frame while the debug overlay is on (`gfx.DebugDraw`, [engine](engine.md)); `Enabled()` reports whether it is. |
 | `tween` | `To(e, field, value, seconds)`, `From(...)`, `Kill(t)`, `Complete(t)`, `Pause(t)`, `Resume(t)`, `KillEntity(e)`, `Sequence(t...)`, the eases `tween.Linear` to `tween.Step`: [Tweens](#tweens). |

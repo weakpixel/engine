@@ -34,7 +34,7 @@ func TestStaticGridRefill(t *testing.T) {
 		{"remove", func(tw *world, s []ecs.Entity) { tw.w.DeleteEntity(s[7]) }, false, 1},
 		{"remove the Collider", func(tw *world, s []ecs.Entity) { ecs.RemoveComp[Collider](tw.w, s[7]) }, false, 1},
 		{"add", func(tw *world, _ []ecs.Entity) {
-			tw.spawn(v(900, 900), Collider{Size: v(16, 16), Layer: lWall, Static: true})
+			tw.spawn(v(900, 900), Collider{Size: v(16, 16), Category: lWall, Static: true})
 		}, false, 1},
 	}
 	for _, tt := range tests {
@@ -44,7 +44,7 @@ func TestStaticGridRefill(t *testing.T) {
 			var statics []ecs.Entity
 			for i := range 300 {
 				statics = append(statics, tw.spawn(v(float32(i%20)*30, float32(i/20)*30),
-					Collider{Size: v(16, 16), Layer: lWall, Static: true}))
+					Collider{Size: v(16, 16), Category: lWall, Static: true}))
 			}
 			tw.step()
 			tw.step()
@@ -68,7 +68,7 @@ func TestStaticGridRefill(t *testing.T) {
 			if tt.name == "move" {
 				at := func(p gfx.Vec2) int {
 					n := 0
-					for range tw.sys.Space().QueryRect(gfx.Rect{Min: p, Max: p.Add(v(1, 1))}, AllLayers) {
+					for range tw.sys.Space().QueryRect(gfx.Rect{Min: p, Max: p.Add(v(1, 1))}, AllCategories) {
 						n++
 					}
 					return n

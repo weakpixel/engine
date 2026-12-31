@@ -108,10 +108,10 @@ func push(w *ecs.World, sp *collision.Space, first blocker, dx float32, opts Mov
 }
 
 // sweepBody sweeps the pushed body e along X by d with its own collider,
-// mask and DropThrough, ignoring the bodies in row.
+// ReactsTo and DropThrough, ignoring the bodies in row.
 func sweepBody(w *ecs.World, sp *collision.Space, e ecs.Entity, row []ecs.Entity, d float32) blocker {
 	t := ecs.GetComp[gfx.Transform](w, e)
 	c := ecs.GetComp[collision.Collider](w, e)
 	box, _ := boundsOf(t, c)
-	return sweep(w, sp, e, row, c.Mask, box, 0, d, ecs.GetComp[Body](w, e).DropThrough)
+	return sweep(w, sp, e, row, c.ReactsTo, box, 0, d, ecs.GetComp[Body](w, e).DropThrough)
 }

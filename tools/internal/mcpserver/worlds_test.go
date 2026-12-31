@@ -282,7 +282,7 @@ func TestWorldRoomTools(t *testing.T) {
 	}
 
 	call("add_tileset", `{`+path+`,"id":"t","source":"tiles/t.tsj"}`)
-	call("add_world_layer", `{`+path+`,"id":"ground","kind":"tiles","fields":{"tilesets":["t"],"collisionLayer":"solid","opacity":0.5}}`)
+	call("add_world_layer", `{`+path+`,"id":"ground","kind":"tiles","fields":{"tilesets":["t"],"collisionCategory":"solid","opacity":0.5}}`)
 	call("add_world_layer", `{`+path+`,"id":"sky","kind":"image","index":0}`)
 	call("set_room_image", `{`+path+`,"room":"hall","layer":"sky","image":"sky.png"}`)
 	call("rename_tileset", `{`+path+`,"id":"t","newId":"terrain"}`)
@@ -291,7 +291,7 @@ func TestWorldRoomTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	ground, _ := f.Layer("ground")
-	if ground == nil || ground.Kind != worldfile.KindTiles || ground.OpacityOr1() != 0.5 || ground.CollisionLayer != "solid" ||
+	if ground == nil || ground.Kind != worldfile.KindTiles || ground.OpacityOr1() != 0.5 || ground.CollisionCategory != "solid" ||
 		len(ground.Tilesets) != 1 || ground.Tilesets[0] != "terrain" || r.Layers["sky"].Image != "sky.png" {
 		t.Errorf("ground %+v, hall layers %+v", ground, r.Layers)
 	}

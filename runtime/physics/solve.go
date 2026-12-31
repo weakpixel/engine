@@ -81,7 +81,7 @@ func (s *Solve) Vel(c *Contact) (self, other *gfx.Vec2) {
 
 // InvMass returns the per-axis inverse masses of the two sides of c: zero
 // for a side that must not be changed (no body, kinematic, a locked axis,
-// or a side whose Mask does not have the other's layer).
+// or a side whose ReactsTo does not have the other's category).
 func (s *Solve) InvMass(c *Contact) (self, other gfx.Vec2) { return c.invA, c.invB }
 
 // RestThreshold returns the approach speed below which the built-in

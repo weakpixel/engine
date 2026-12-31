@@ -275,6 +275,9 @@ func (s *schemaBuilder) schemaOf(t types.Type) *god.TypeSchema {
 	if isColor(t) {
 		return colorSchema()
 	}
+	if isCategories(t) {
+		return categoriesSchema()
+	}
 	if named, ok := t.(*types.Named); ok {
 		if slices.Contains(s.stack, named) {
 			return unknown()
@@ -338,18 +341,24 @@ const colorPath = "github.com/weakpixel/engine/gfx"
 
 // isColor reports whether t is the named type gfx.Color, a packed uint32 in
 // memory that files write as "#rrggbbaa" (its MarshalText).
-func isColor(t types.Type) bool {
-	named, ok := types.Unalias(t).(*types.Named)
-	if !ok {
-		return false
-	}
-	obj := named.Obj()
-	return obj.Name() == "Color" && obj.Pkg() != nil && obj.Pkg().Path() == colorPath
-}
+func isColor(t types.Type) bool { return isNamed(t, colorPath, "Color") }
 
 // colorSchema is the schema of a gfx.Color: a "#rrggbbaa" string.
 func colorSchema() *god.TypeSchema {
 	return &god.TypeSchema{Type: "string", Format: god.FormatColor}
+}
+
+// categoriesPath is the import path of the package that declares
+// collision.Categories.
+const categoriesPath = "github.com/weakpixel/engine/runtime/collision"
+
+// isCategories reports whether t is the named type collision.Categories, a
+// bitmask in memory that files write as a list of names (its MarshalJSON).
+func isCategories(t types.Type) bool { return isNamed(t, categoriesPath, "Categories") }
+
+// categoriesSchema is the schema of a collision.Categories.
+func categoriesSchema() *god.TypeSchema {
+	return &god.TypeSchema{Type: "array", Format: god.FormatCategories, Items: &god.TypeSchema{Type: "string"}}
 }
 
 func basicSchema(b *types.Basic) *god.TypeSchema {

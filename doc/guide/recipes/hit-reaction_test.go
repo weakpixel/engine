@@ -11,10 +11,10 @@ import (
 	"github.com/weakpixel/engine/runtime/tween"
 )
 
-// Collision layers of the recipe.
+// Collision categories of the recipe.
 var (
-	Hazards  = collision.Layer(3)
-	Fighters = collision.Layer(4)
+	Hazards  = collision.Category(3)
+	Fighters = collision.Category(4)
 )
 
 // Spikes hurt every fighter that touches them.
@@ -71,9 +71,9 @@ func TestHitReaction(t *testing.T) {
 	e.AddRunner(game.StageSimulate, "hit", &HitSystem{})
 	w := e.World()
 	ecs.NewEntity3(w, gfx.Transform{Pos: gfx.Vec2{X: 50}},
-		collision.Collider{Size: gfx.Vec2{X: 16, Y: 8}, Layer: Hazards, Static: true}, Spikes{Damage: 1})
+		collision.Collider{Size: gfx.Vec2{X: 16, Y: 8}, Category: Hazards, Static: true}, Spikes{Damage: 1})
 	fighter := ecs.NewEntity4(w, gfx.Transform{}, gfx.Sprite{},
-		collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}, Layer: Fighters, Mask: collision.LayersOf(Hazards)},
+		collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}, Category: Fighters, ReactsTo: collision.CategoriesOf(Hazards)},
 		Health{HP: 3})
 
 	update(t, e, 2)

@@ -11,7 +11,7 @@ import (
 func tileWorld(t *testing.T, m *Material) (*world, *grid) {
 	tw := newWorld(t, platformer)
 	g := newGrid().row(4, 0, 19)
-	tw.sys.Space().AddTiles(g, collision.TileOptions{Layer: lWall})
+	tw.sys.Space().AddTiles(g, collision.TileOptions{Category: lWall})
 	if m != nil {
 		tw.sys.SetTileMaterial(g, *m)
 	}
@@ -81,7 +81,7 @@ func splitFloor(t *testing.T) (tw *world, left, right *grid) {
 	left, right = newGrid().row(4, 0, 9), newGrid().row(4, 0, 9)
 	right.off = v(160, 0)
 	for _, g := range []*grid{left, right} {
-		tw.sys.Space().AddTiles(g, collision.TileOptions{Layer: lWall})
+		tw.sys.Space().AddTiles(g, collision.TileOptions{Category: lWall})
 		tw.sys.SetTileMaterial(g, Material{}) // ice: only the seam could slow it
 	}
 	return tw, left, right
@@ -115,9 +115,9 @@ func TestGridSeam(t *testing.T) {
 	// Only what the body collides with, and only where the cells line up,
 	// closes the side of a tile.
 	for name, open := range map[string]func(tw *world, right *grid){
-		"other layer": func(tw *world, right *grid) {
+		"other category": func(tw *world, right *grid) {
 			tw.sys.Space().RemoveTiles(right)
-			tw.sys.Space().AddTiles(right, collision.TileOptions{Layer: lBody << 5})
+			tw.sys.Space().AddTiles(right, collision.TileOptions{Category: lBody << 5})
 		},
 		"not in line": func(_ *world, right *grid) { right.off = v(160, 8) },
 	} {

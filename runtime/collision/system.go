@@ -16,7 +16,7 @@ type Config struct {
 	// of them changes. Nil uses a Grid of CellSize.
 	Broadphase, StaticBroadphase Broadphase
 	// Filter, when set, decides per detecting side whether self reacts to
-	// other, after the mask test passed: a bullet ignores its shooter. It is
+	// other, after the ReactsTo test passed: a bullet ignores its shooter. It is
 	// not called for tile grids.
 	Filter func(self, other ecs.Entity) bool
 	// Stay, when set, also sends a Stay event every run for each pair that

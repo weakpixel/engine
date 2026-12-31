@@ -560,15 +560,15 @@ func TestLoadRoomPacked(t *testing.T) {
 	}
 }
 
-// wallLayer is the collision layer the room tests name "room-wall".
-const wallLayer = collision.Layers(1 << 9)
+// wallLayer is the collision category the room tests name "room-wall".
+const wallLayer = collision.Categories(1 << 9)
 
 // TestLoadRoomCollision checks that a data-only tile layer with a
-// collisionLayer collides at the room's (negative) position, and that its
+// collisionCategory collides at the room's (negative) position, and that its
 // grid leaves the Space with the room.
 func TestLoadRoomCollision(t *testing.T) {
-	collision.NameLayers(map[collision.Layers]string{wallLayer: "room-wall"})
-	files := roomFiles(t, strings.Replace(roomWorld(roomObjects), `"id":"walls",`, `"id":"walls","collisionLayer":"room-wall",`, 1))
+	collision.NameCategories(map[collision.Categories]string{wallLayer: "room-wall"})
+	files := roomFiles(t, strings.Replace(roomWorld(roomObjects), `"id":"walls",`, `"id":"walls","collisionCategory":"room-wall",`, 1))
 	files["t.tsj"] = &fstest.MapFile{Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":4,
 		"tiles":[{"id":2,"objectgroup":{"objects":[{"id":1,"x":0,"y":0,"width":8,"height":8}]}}]}`)}
 	e := newRoomEngine(t, files, nil)
@@ -582,8 +582,8 @@ func TestLoadRoomCollision(t *testing.T) {
 	}
 	var grids []collision.TileGrid
 	for g, opts := range space.TileGrids() {
-		if opts.Layer != wallLayer {
-			t.Errorf("grid layer = %v", opts.Layer)
+		if opts.Category != wallLayer {
+			t.Errorf("grid category = %v", opts.Category)
 		}
 		grids = append(grids, g)
 	}
@@ -613,8 +613,8 @@ func TestLoadRoomCollision(t *testing.T) {
 // TestLoadRoomOneWay: the tiles of a layer with oneWay stop a body that falls
 // on them and let it through from below.
 func TestLoadRoomOneWay(t *testing.T) {
-	collision.NameLayers(map[collision.Layers]string{wallLayer: "room-wall"})
-	files := roomFiles(t, strings.Replace(roomWorld(roomObjects), `"id":"walls",`, `"id":"walls","collisionLayer":"room-wall","oneWay":"up",`, 1))
+	collision.NameCategories(map[collision.Categories]string{wallLayer: "room-wall"})
+	files := roomFiles(t, strings.Replace(roomWorld(roomObjects), `"id":"walls",`, `"id":"walls","collisionCategory":"room-wall","oneWay":"up",`, 1))
 	files["t.tsj"] = &fstest.MapFile{Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":4,
 		"tiles":[{"id":2,"objectgroup":{"objects":[{"id":1,"x":0,"y":0,"width":8,"height":8}]}}]}`)}
 	e := newRoomEngine(t, files, nil)
@@ -627,7 +627,7 @@ func TestLoadRoomOneWay(t *testing.T) {
 		want     float32
 	}{{"falls on it", 40, 40, 54}, {"jumps through", 80, -40, 40}} {
 		body := ecs.NewEntity2(w, gfx.Transform{Pos: gfx.Vec2{X: -56, Y: tt.from}},
-			collision.Collider{Offset: gfx.Vec2{X: -2, Y: -2}, Size: gfx.Vec2{X: 4, Y: 4}, Mask: wallLayer})
+			collision.Collider{Offset: gfx.Vec2{X: -2, Y: -2}, Size: gfx.Vec2{X: 4, Y: 4}, ReactsTo: wallLayer})
 		physics.MoveAndSlide(w, body, gfx.Vec2{Y: tt.by}, physics.MoveOptions{})
 		if y := ecs.GetComp[gfx.Transform](w, body).Pos.Y; math.Abs(float64(y-tt.want)) > 0.1 {
 			t.Errorf("%s: y %v, want %v", tt.name, y, tt.want)
@@ -636,22 +636,28 @@ func TestLoadRoomOneWay(t *testing.T) {
 }
 
 func TestLoadRoomCollisionErrors(t *testing.T) {
-	// No collisionLayer: the World gets no Space.
+	// No collisionCategory: the World gets no Space.
 	e := newRoomEngine(t, roomFiles(t, roomWorld(roomObjects)), nil)
 	mustLoadRoom(t, e, "w.world.json", "start")
 	if ecs.GetResourceOrNil[collision.Space](e.World()) != nil {
-		t.Fatal("a room without collision layers created a Space")
+		t.Fatal("a room without collision categories created a Space")
 	}
 
-	files := roomFiles(t, strings.Replace(roomWorld(roomObjects), `"id":"walls",`, `"id":"walls","collisionLayer":"no-such-layer",`, 1))
-	e = newRoomEngine(t, files, func(error) {})
-	l := mustLoadRoom(t, e, "w.world.json", "start")
-	want := `layers[walls].collisionLayer: unknown collision layer "no-such-layer"`
-	if err := l.Err(); err == nil || !strings.Contains(err.Error(), want) {
-		t.Fatalf("err = %v, want %q", err, want)
-	}
-	if n := count(ecs.NewView1[gfx.Transform](e.World())); n != 0 || e.WorldLayers().Len() != 0 {
-		t.Fatalf("a room with an unknown collision layer spawned %d entities or installed its world", n)
+	for _, tt := range []struct{ name, set, want string }{
+		{"old key", `"collisionLayer":"wall"`, `layers[walls].collisionLayer: the key is "collisionCategory" now`},
+		{"one-way without a category", `"oneWay":"up"`, "layers[walls].oneWay: needs a collisionCategory"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			files := roomFiles(t, strings.Replace(roomWorld(roomObjects), `"id":"walls",`, `"id":"walls",`+tt.set+`,`, 1))
+			e := newRoomEngine(t, files, func(error) {})
+			_, err := e.LoadRoom("w.world.json", "start", tilemap.SpawnOptions{})
+			if err == nil {
+				err = mustLoadRoom(t, e, "w.world.json", "start").Err()
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("err = %v, want %q", err, tt.want)
+			}
+		})
 	}
 }
 

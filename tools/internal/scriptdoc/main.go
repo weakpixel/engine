@@ -314,7 +314,7 @@ func scriptType(expr ast.Expr) (string, error) {
 			return "Color", nil
 		case "Entity":
 			return "Entity", nil
-		case "Layers":
+		case "Categories":
 			return "int", nil
 		}
 		if strings.HasSuffix(name, "Handle") {

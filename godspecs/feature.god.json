@@ -97,19 +97,13 @@
       "schema": {
         "type": "object",
         "properties": {
-          "Layer": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Layer is the bitmask of layers this collider is on. Zero means\nDefaultLayer (layer 0).",
-            "minimum": 0,
-            "maximum": 4294967295
-          },
-          "Mask": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Mask is the bitmask of layers this collider reacts to: it detects the\ncolliders on them. Zero reacts to nothing (a coin, a wall).",
-            "minimum": 0,
-            "maximum": 4294967295
+          "Category": {
+            "type": "array",
+            "format": "collision-categories",
+            "description": "Category is what this collider is: a set of categories. Zero means\nDefaultCategory (category 0).",
+            "items": {
+              "type": "string"
+            }
           },
           "Offset": {
             "type": "object",
@@ -162,6 +156,14 @@
                 "doc": "OneWayRight blocks only bodies coming from the right."
               }
             ]
+          },
+          "ReactsTo": {
+            "type": "array",
+            "format": "collision-categories",
+            "description": "ReactsTo is the set of categories this collider reacts to: it detects the\ncolliders of them. Zero reacts to nothing (a coin, a wall).",
+            "items": {
+              "type": "string"
+            }
           },
           "Sensor": {
             "type": "boolean",
@@ -219,8 +221,8 @@
           "Shape",
           "Offset",
           "Size",
-          "Layer",
-          "Mask",
+          "Category",
+          "ReactsTo",
           "Static",
           "Sensor",
           "OneWay"

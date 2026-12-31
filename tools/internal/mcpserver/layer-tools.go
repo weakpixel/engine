@@ -190,7 +190,7 @@ func mergeLayer(cur worldfile.Layer, fields map[string]json.RawMessage) (worldfi
 	return l, nil
 }
 
-const layerFields = `the layer's other members by kind: tiles {tilesets: [tileset ids, first is a cell's default], collisionLayer, oneWay: up|down|left|right (blocks from that side only), dataOnly, chunked: false draws tile by tile instead of in pre-rendered chunks}, ` +
+const layerFields = `the layer's other members by kind: tiles {tilesets: [tileset ids, first is a cell's default], collisionCategory, oneWay: up|down|left|right (blocks from that side only), dataOnly, chunked: false draws tile by tile instead of in pre-rendered chunks}, ` +
 	`objects {screen: true fixes what is on the layer to the screen, for a status display or a menu; its positions are screen pixels}, ` +
 	`image {image: png key shown in rooms that set none, repeatX, repeatY, scroll: {x, y} in pixels per second, repeats on that axis}, tiles and image {offset, opacity, parallax, visible, tint, shader, shaderParams}, any kind {effectFrom: the lowest layer id that the effect covers together with this one and all between; they have no effect of their own}`
 

@@ -18,7 +18,7 @@ import (
 // tiles), then each room's objects as a GOD document, as checkDocument does
 // for a prefab. It returns every problem, each naming its JSON path.
 func (t *tools) checkWorld(key string, data []byte) []string {
-	if err := worldfile.Validate(data); err != nil {
+	if err := errors.Join(worldfile.Validate(data), worldfile.CheckCollision(data)); err != nil {
 		return strings.Split(err.Error(), "\n")
 	}
 	f, err := worldfile.Decode(data)

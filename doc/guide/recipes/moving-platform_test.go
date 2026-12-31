@@ -11,10 +11,10 @@ import (
 	"github.com/weakpixel/engine/runtime/tween"
 )
 
-// Collision layers of the recipe.
+// Collision categories of the recipe.
 var (
-	Platforms = collision.Layer(5)
-	Crates    = collision.Layer(6)
+	Platforms = collision.Category(5)
+	Crates    = collision.Category(6)
 )
 
 // SpawnMovingPlatform adds a platform that moves from start to end and back
@@ -24,7 +24,7 @@ var (
 // a velocity at the start of every tick, so riders are carried along.
 func SpawnMovingPlatform(e *game.Engine, start, end gfx.Vec2, seconds float32) ecs.Entity {
 	platform := ecs.NewEntity5(e.World(), gfx.Transform{Pos: start},
-		collision.Collider{Size: gfx.Vec2{X: 48, Y: 8}, Layer: Platforms},
+		collision.Collider{Size: gfx.Vec2{X: 48, Y: 8}, Category: Platforms},
 		physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.KinematicTarget{})
 	tween.To(e.Tweens(), platform, physics.KinematicTargetPos, end, seconds).
 		Ease(tween.InOutSine).Yoyo().Repeat(-1)
@@ -37,7 +37,7 @@ func TestMovingPlatform(t *testing.T) {
 	platform := SpawnMovingPlatform(e, gfx.Vec2{X: 0, Y: 100}, gfx.Vec2{X: 200, Y: 100}, 2)
 	// A crate dropped onto the platform.
 	crate := ecs.NewEntity5(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 16, Y: 80}},
-		collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}, Layer: Crates, Mask: collision.LayersOf(Platforms)},
+		collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}, Category: Crates, ReactsTo: collision.CategoriesOf(Platforms)},
 		physics.Body{GravityScale: 1}, physics.Velocity{}, physics.Contacts{})
 	pos := func(en ecs.Entity) gfx.Vec2 { return ecs.GetComp[gfx.Transform](e.World(), en).Pos }
 

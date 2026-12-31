@@ -22,10 +22,10 @@ const platformerBindings = `{"version": 1, "mappings": {"gameplay": {"bindings":
   "move": [{"composite": "dpad", "up": "key:W", "down": "key:S", "left": "key:A", "right": "key:D"}],
   "jump": [{"control": "key:Space"}]}}}}`
 
-// Collision layers: what the hero stands on, and the hero.
+// Collision categories: what the hero stands on, and the hero.
 var (
-	Solid = collision.Layer(1)
-	Hero  = collision.Layer(2)
+	Solid = collision.Category(1)
+	Hero  = collision.Category(2)
 )
 
 // Platformer is a character the player runs and jumps with.
@@ -70,12 +70,12 @@ func SpawnPlatformer(e *game.Engine) ecs.Entity {
 	e.AddRunner(game.StageSimulate, "platformer", &PlatformerSystem{})
 	e.AddRunner(game.StageSimulate, "collision", game.Wrap(collision.NewSystem(e.World(), collision.Config{})))
 	ecs.NewEntity2(e.World(), gfx.Transform{Pos: gfx.Vec2{X: 0, Y: 100}},
-		collision.Collider{Size: gfx.Vec2{X: 320, Y: 16}, Layer: Solid, Static: true})
+		collision.Collider{Size: gfx.Vec2{X: 320, Y: 16}, Category: Solid, Static: true})
 	start := gfx.Vec2{X: 40, Y: 60}
 	return ecs.NewEntity5(e.World(), gfx.Transform{Pos: start},
 		// The feet are at Pos: the box is 8 by 16 above it.
 		collision.Collider{Size: gfx.Vec2{X: 8, Y: 16}, Offset: gfx.Vec2{X: -4, Y: -16},
-			Layer: Hero, Mask: collision.LayersOf(Solid)},
+			Category: Hero, ReactsTo: collision.CategoriesOf(Solid)},
 		Platformer{Speed: 90, JumpSpeed: 260, Gravity: 900},
 		physics.Velocity{}, physics.Contacts{})
 }

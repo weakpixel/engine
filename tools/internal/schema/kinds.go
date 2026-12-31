@@ -168,12 +168,7 @@ func gameShape() (*god.TypeSchema, error) {
 			"radius":    amount("How far it reaches: 1 is about 8 pixels (default 1).", worldfile.MaxGlowRadius),
 		})
 	}
-	collisionLayer := integer("Number of the layer, the bit in a collider's Layer and Mask.", 0)
-	collisionLayer.Maximum = god.Ptr(float64(gameconfig.MaxCollisionLayer))
 	return obj("", nil, map[string]*god.TypeSchema{
-		"collisionLayers": list(obj("The name of a collision layer.", []string{"name", "layer"}, map[string]*god.TypeSchema{
-			"name": str("Name that the tile layers of worlds and scripts use."), "layer": collisionLayer,
-		})),
 		"post": list(obj("An effect over the finished picture, the HUD included. The list is in the order they run.", []string{"name"}, map[string]*god.TypeSchema{
 			"name":   str("Name that scripts switch it by."),
 			"shader": str("Asset key of a Kage shader. An effect has a shader or a bloom."), "params": params,

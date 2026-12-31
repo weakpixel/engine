@@ -11,7 +11,6 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"
-	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/script"
 	"github.com/weakpixel/engine/support/gameconfig"
 )
@@ -63,8 +62,6 @@ type Game struct {
 	chosen Start
 	// post are the effects over the finished picture, from game.json.
 	post []game.PostEffect
-	// collisionLayers are the names of collision layers, from game.json.
-	collisionLayers map[collision.Layers]string
 	// transitions are the shader transitions of game.json, then those
 	// engine.Transition named, in the order of the calls; the director
 	// registers them when installed.

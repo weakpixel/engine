@@ -6,7 +6,6 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/support/gameconfig"
 )
 
@@ -65,12 +64,6 @@ func (d *describer) readConfig(src Source) error {
 	}
 	g.addTransitions(c.Transitions)
 	d.addPost(c.Post)
-	if len(c.CollisionLayers) > 0 {
-		g.collisionLayers = make(map[collision.Layers]string, len(c.CollisionLayers))
-	}
-	for _, l := range c.CollisionLayers {
-		g.collisionLayers[collision.Layer(*l.Layer)] = l.Name
-	}
 	return nil
 }
 

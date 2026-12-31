@@ -12,7 +12,6 @@ import (
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/camera"
-	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/room"
 	"github.com/weakpixel/engine/runtime/script"
 	"github.com/weakpixel/engine/runtime/sound"
@@ -102,17 +101,12 @@ func TestGroupIDs(t *testing.T) {
 	}
 }
 
-// TestCollisionLayerNames: the names of game.json are known before a room
-// loads, for the tile layers of worlds and for scripts.
-func TestCollisionLayerNames(t *testing.T) {
-	g, err := loadBoth("", `{"start": {"world": "start/start.world.json"}, "collisionLayers": [{"name": "config-wall", "layer": 4}]}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { collision.NameLayers(map[collision.Layers]string{collision.Layer(4): ""}) })
-	newTestEngine(t, g)
-	if l, ok := collision.LayerNamed("config-wall"); !ok || l != collision.Layer(4) {
-		t.Errorf("config-wall is %v, %v, want layer 4", l, ok)
+// TestCollisionLayersAreGone: colliders, tile layers and scripts use the names
+// of collision categories without a list.
+func TestCollisionLayersAreGone(t *testing.T) {
+	_, err := loadBoth("", `{"start": {"world": "start/start.world.json"}, "collisionLayers": [{"name": "wall", "layer": 4}]}`)
+	if err == nil || !strings.Contains(err.Error(), `unknown key "collisionLayers"`) {
+		t.Errorf("err = %v", err)
 	}
 }
 

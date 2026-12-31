@@ -313,7 +313,7 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 	table := r.table
 	pos := gfx.Vec2{X: float32(r.room.Position.X), Y: float32(r.room.Position.Y)}
 
-	// Collision first: an unknown collision layer fails the room before
+	// Collision first: an unknown collision category fails the room before
 	// anything is installed or spawned.
 	col, err := worldmap.AddCollision(e.world, e.Stores().Maps().Get(r.tiles), r.file, pos)
 	if err != nil {

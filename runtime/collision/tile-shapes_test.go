@@ -54,8 +54,8 @@ func TestShapedTileContacts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tw := newWorld(t, Config{})
 			sp := tw.sys.Space()
-			sp.AddTiles(newShapedGrid(), TileOptions{Layer: lWall})
-			e := tw.spawn(tc.pos, Collider{Size: tc.size, Layer: lPlayer, Mask: lWall})
+			sp.AddTiles(newShapedGrid(), TileOptions{Category: lWall})
+			e := tw.spawn(tc.pos, Collider{Size: tc.size, Category: lPlayer, ReactsTo: lWall})
 			tw.step()
 			cs := sp.Contacts(e)
 			if got := len(cs) > 0; got != tc.hit {
@@ -71,11 +71,11 @@ func TestShapedTileContacts(t *testing.T) {
 func TestShapedContactNormals(t *testing.T) {
 	tw := newWorld(t, Config{})
 	sp := tw.sys.Space()
-	sp.AddTiles(newShapedGrid(), TileOptions{Layer: lWall})
+	sp.AddTiles(newShapedGrid(), TileOptions{Category: lWall})
 	// A box poking through the hypotenuse from above-left: pushed up-left.
-	e := tw.spawn(v(4, 4), Collider{Size: v(6, 6), Layer: lPlayer, Mask: lWall})
+	e := tw.spawn(v(4, 4), Collider{Size: v(6, 6), Category: lPlayer, ReactsTo: lWall})
 	// A disc touching the triangle's slanted edge.
-	c := tw.spawn(v(6, 6), Collider{Shape: ShapeCircle, Size: v(4, 0), Layer: lEnemy, Mask: lWall})
+	c := tw.spawn(v(6, 6), Collider{Shape: ShapeCircle, Size: v(4, 0), Category: lEnemy, ReactsTo: lWall})
 	tw.step()
 	h := float32(math.Sqrt2 / 2)
 	for _, tc := range []struct {
@@ -100,14 +100,14 @@ func TestShapedGridOptions(t *testing.T) {
 		cfg  Config
 		opts TileOptions
 	}{
-		{"option", Config{}, TileOptions{Layer: lWall, FullCells: true}},
-		{"config", Config{FullTileCells: true}, TileOptions{Layer: lWall}},
+		{"option", Config{}, TileOptions{Category: lWall, FullCells: true}},
+		{"config", Config{FullTileCells: true}, TileOptions{Category: lWall}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tw := newWorld(t, tc.cfg)
 			sp := tw.sys.Space()
 			sp.AddTiles(newShapedGrid(), tc.opts)
-			e := tw.spawn(v(0, 0), Collider{Size: v(4, 4), Layer: lPlayer, Mask: lWall})
+			e := tw.spawn(v(0, 0), Collider{Size: v(4, 4), Category: lPlayer, ReactsTo: lWall})
 			tw.step()
 			if len(sp.Contacts(e)) != 1 {
 				t.Error("no full-box contact")
@@ -120,7 +120,7 @@ func TestShapedRaycast(t *testing.T) {
 	tw := newWorld(t, Config{})
 	sp := tw.sys.Space()
 	g := newShapedGrid()
-	sp.AddTiles(g, TileOptions{Layer: lWall})
+	sp.AddTiles(g, TileOptions{Category: lWall})
 	tw.step()
 	h := float32(math.Sqrt2 / 2)
 	tests := []struct {
@@ -159,10 +159,10 @@ func TestShapedTilesAllocs(t *testing.T) {
 	var sched system.Schedule
 	sched.AddRunner(sys)
 	g := newShapedGrid()
-	sys.Space().AddTiles(g, TileOptions{Layer: lWall})
+	sys.Space().AddTiles(g, TileOptions{Category: lWall})
 	for i := range 20 {
-		w.NewEntity(gfx.Transform{Pos: v(float32(i*2), 4)}, Collider{Size: v(6, 6), Layer: lPlayer, Mask: lWall})
-		w.NewEntity(gfx.Transform{Pos: v(float32(i*2), 4)}, Collider{Shape: ShapeCircle, Size: v(3, 0), Layer: lPlayer, Mask: lWall})
+		w.NewEntity(gfx.Transform{Pos: v(float32(i*2), 4)}, Collider{Size: v(6, 6), Category: lPlayer, ReactsTo: lWall})
+		w.NewEntity(gfx.Transform{Pos: v(float32(i*2), 4)}, Collider{Shape: ShapeCircle, Size: v(3, 0), Category: lPlayer, ReactsTo: lWall})
 	}
 	run := func() { sched.Run(w, time.Second/60) }
 	for range 5 {
@@ -171,7 +171,7 @@ func TestShapedTilesAllocs(t *testing.T) {
 	if a := testing.AllocsPerRun(50, run); a != 0 {
 		t.Errorf("run allocs = %v, want 0", a)
 	}
-	ray := func() { sys.Space().Raycast(v(8, -4), v(8, 20), AllLayers) }
+	ray := func() { sys.Space().Raycast(v(8, -4), v(8, 20), AllCategories) }
 	ray()
 	if a := testing.AllocsPerRun(50, ray); a != 0 {
 		t.Errorf("raycast allocs = %v, want 0", a)

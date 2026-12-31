@@ -86,3 +86,21 @@ func TestDiffPatch(t *testing.T) {
 		t.Fatalf("removed map entry: %v", err)
 	}
 }
+
+// TestDiffPatchCategories: the names of a set have no order, so writing them
+// sorted is no override of a prefab.
+func TestDiffPatchCategories(t *testing.T) {
+	s := MustParseSchema(`{"type":"object","properties":{"C":{"type":"array","format":"collision-categories","items":{"type":"string"}},"L":{"type":"array","items":{"type":"string"}}}}`)
+	for _, tt := range []struct{ name, base, value, want string }{
+		{"other order", `{"C":["wall","gem"]}`, `{"C":["gem","wall"]}`, ""},
+		{"other names replace the list", `{"C":["wall","gem"]}`, `{"C":["gem"]}`, `{"C":["gem"]}`},
+		{"a list keeps its order", `{"L":["b","a"]}`, `{"L":["a","b"]}`, `{"L":["a","b"]}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, _, err := diffPatch(s, []byte(tt.base), []byte(tt.value))
+			if err != nil || string(got) != tt.want {
+				t.Errorf("diffPatch = %s, %v; want %s", got, err, tt.want)
+			}
+		})
+	}
+}

@@ -74,7 +74,7 @@ func TestImpactSpeed(t *testing.T) {
 	tw := newWorld(t, platformer)
 	impact := system.NewEventReader[Impact](tw.w)
 	g := newGrid().row(4, -2, 4)
-	tw.sys.Space().AddTiles(g, collision.TileOptions{Layer: lWall})
+	tw.sys.Space().AddTiles(g, collision.TileOptions{Category: lWall})
 	tw.box(v(0, 0), 8, 8)
 	for range 60 {
 		tw.step(1)
@@ -90,7 +90,7 @@ func TestImpactSpeed(t *testing.T) {
 }
 
 func TestMutualPairSolvedOnce(t *testing.T) {
-	// Two equal bodies in each other's masks, overlapping by 4: each is
+	// Two equal bodies that react to each other, overlapping by 4: each is
 	// pushed 2 by one constraint (two would push each 4).
 	tw := newWorld(t, Config{})
 	a := tw.box(v(0, 0), 10, 10)

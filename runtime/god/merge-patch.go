@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 )
 
@@ -51,7 +52,7 @@ func mergePatch(base, patch json.RawMessage) (json.RawMessage, error) {
 // error.
 func diffPatch(s *TypeSchema, base, value json.RawMessage) (json.RawMessage, bool, error) {
 	if !isJSONObject(base) || !isJSONObject(value) {
-		equal, err := jsonEqual(base, value)
+		equal, err := valuesEqual(s, base, value)
 		if err != nil || equal {
 			return nil, false, err
 		}
@@ -104,6 +105,22 @@ func diffPatch(s *TypeSchema, base, value json.RawMessage) (json.RawMessage, boo
 	}
 	out, err := json.Marshal(patch)
 	return out, true, err
+}
+
+// valuesEqual compares two values of schema s that are not both objects. A
+// set of categories compares without order: a file lists the names as its
+// author wrote them, and writing sorts them.
+func valuesEqual(s *TypeSchema, a, b json.RawMessage) (bool, error) {
+	if s == nil || s.Format != FormatCategories {
+		return jsonEqual(a, b)
+	}
+	var x, y []string
+	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
+		return jsonEqual(a, b)
+	}
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(slices.Compact(x), slices.Compact(y)), nil
 }
 
 // propertySchema returns the schema of property k of object schema s, or

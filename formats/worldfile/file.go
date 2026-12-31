@@ -124,12 +124,12 @@ type Layer struct {
 	// Chunked is whether the layer's cells draw in pre-rendered chunks; nil
 	// (absent) is true. Tile layers only; read it with [Layer.IsChunked].
 	Chunked *bool `json:"chunked,omitempty"`
-	// CollisionLayer names a collision layer (collision.NameLayers). Tile
+	// CollisionCategory names a collision category (collision.NameCategories). Tile
 	// layers only.
-	CollisionLayer string `json:"collisionLayer,omitempty"`
+	CollisionCategory string `json:"collisionCategory,omitempty"`
 	// OneWay makes the solid tiles block from one side only, one of
 	// [OneWays]: the blocking face, so "up" is a platform one jumps through
-	// from below. "" blocks from every side. It needs a CollisionLayer.
+	// from below. "" blocks from every side. It needs a CollisionCategory.
 	OneWay string `json:"oneWay,omitempty"`
 	// DataOnly keeps a tile layer in each room's Map (queries, collision)
 	// but never spawns or draws it. Tile layers only.

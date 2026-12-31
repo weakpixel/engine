@@ -9,8 +9,8 @@ import (
 	"github.com/weakpixel/engine/gfx"
 )
 
-// Contact is one overlap seen from the side that detects it: Self's Mask
-// has a layer Other is on. When both detect each other there are two
+// Contact is one overlap seen from the side that detects it: Self's ReactsTo
+// has a category of Other. When both detect each other there are two
 // contacts, one per side, with opposite normals.
 type Contact struct {
 	// Self is the detecting entity, Other the detected one; Other is the
@@ -42,7 +42,7 @@ type Enter struct{ Contact }
 type Stay struct{ Contact }
 
 // Exit is sent when Self stops detecting Other: they no longer overlap, the
-// mask or filter no longer accepts the pair, the tile grid was removed, or
+// ReactsTo or the filter no longer accepts the pair, the tile grid was removed, or
 // either entity was deleted or lost its Collider (then the entity in the
 // event is stale; check World.IsAlive).
 type Exit struct {

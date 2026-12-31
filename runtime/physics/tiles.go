@@ -18,7 +18,7 @@ func (s *System) addTileContact(c *collision.Contact, a int32) {
 	if b.col == nil || b.col.Sensor || b.inv == (gfx.Vec2{}) {
 		return
 	}
-	n, ok := s.outerNormal(c.Tiles, c.Cell.X, c.Cell.Y, c.Normal, b.col.Mask)
+	n, ok := s.outerNormal(c.Tiles, c.Cell.X, c.Cell.Y, c.Normal, b.col.ReactsTo)
 	if !ok {
 		return
 	}
@@ -37,14 +37,14 @@ func (s *System) addTileContact(c *collision.Contact, a int32) {
 
 // outerNormal drops the parts of n that point into solid neighbors of cell
 // (cx, cy) of g and reports false when nothing is left. A neighbor may
-// belong to another grid that a body with mask collides with: two rooms side
+// belong to another grid that a body with reactsTo collides with: two rooms side
 // by side have a grid each, and their floors must be one floor.
-func (s *System) outerNormal(g collision.TileGrid, cx, cy int, n gfx.Vec2, mask collision.Layers) (gfx.Vec2, bool) {
+func (s *System) outerNormal(g collision.TileGrid, cx, cy int, n gfx.Vec2, reactsTo collision.Categories) (gfx.Vec2, bool) {
 	const eps = 1e-6
-	if sx := int(xmath.SignEps(n.X, eps)); sx != 0 && s.solidNeighbor(g, cx+sx, cy, mask) {
+	if sx := int(xmath.SignEps(n.X, eps)); sx != 0 && s.solidNeighbor(g, cx+sx, cy, reactsTo) {
 		n.X = 0
 	}
-	if sy := int(xmath.SignEps(n.Y, eps)); sy != 0 && s.solidNeighbor(g, cx, cy+sy, mask) {
+	if sy := int(xmath.SignEps(n.Y, eps)); sy != 0 && s.solidNeighbor(g, cx, cy+sy, reactsTo) {
 		n.Y = 0
 	}
 	return n.NormOk()
@@ -54,7 +54,7 @@ func (s *System) outerNormal(g collision.TileGrid, cx, cy int, n gfx.Vec2, mask 
 // place is a solid cell of another grid. Only a cell that lines up with g's
 // counts, since any other leaves a part of the face between them open, and
 // no one-way grid, which has no solid sides.
-func (s *System) solidNeighbor(g collision.TileGrid, cx, cy int, mask collision.Layers) bool {
+func (s *System) solidNeighbor(g collision.TileGrid, cx, cy int, reactsTo collision.Categories) bool {
 	if g.Solid(cx, cy) {
 		return true
 	}
@@ -64,11 +64,11 @@ func (s *System) solidNeighbor(g collision.TileGrid, cx, cy int, mask collision.
 	want := g.CellRect(cx, cy)
 	for i := range s.grids {
 		o := &s.grids[i]
-		layer := o.opts.Layer
-		if layer == 0 {
-			layer = collision.DefaultLayer
+		category := o.opts.Category
+		if category == 0 {
+			category = collision.DefaultCategory
 		}
-		if o.grid == g || o.opts.OneWay != collision.OneWayNone || !mask.Any(layer) {
+		if o.grid == g || o.opts.OneWay != collision.OneWayNone || !reactsTo.Any(category) {
 			continue
 		}
 		if x, y := o.grid.CellOf(want.Center()); o.grid.Solid(x, y) && sameRect(o.grid.CellRect(x, y), want) {

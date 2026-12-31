@@ -16,7 +16,7 @@ func pushWorld(t *testing.T, xs []float32, masses ...float32) (tw *world, hero e
 	tw = newWorld(t, platformer)
 	tw.wall(v(-200, 100), 600, 20)
 	hero = tw.w.NewEntity(gfx.Transform{Pos: v(0, 90)}, Velocity{}, Contacts{},
-		collision.Collider{Size: v(10, 10), Layer: lBody, Mask: collision.LayersOf(lBody, lWall)})
+		collision.Collider{Size: v(10, 10), Category: lBody, ReactsTo: collision.CategoriesOf(lBody, lWall)})
 	for i, x := range xs {
 		c := tw.box(v(x, 90), 10, 10)
 		if i < len(masses) {
@@ -118,7 +118,7 @@ func TestPushNotKinematicOrStatic(t *testing.T) {
 	block := map[string]func(tw *world) ecs.Entity{
 		"kinematic": func(tw *world) ecs.Entity {
 			return tw.w.NewEntity(gfx.Transform{Pos: v(10, 90)},
-				collision.Collider{Size: v(10, 10), Layer: lWall}, Body{Kind: Kinematic}, Velocity{})
+				collision.Collider{Size: v(10, 10), Category: lWall}, Body{Kind: Kinematic}, Velocity{})
 		},
 		"static": func(tw *world) ecs.Entity { return tw.wall(v(10, 90), 10, 10) },
 		"lockX": func(tw *world) ecs.Entity {
@@ -127,10 +127,10 @@ func TestPushNotKinematicOrStatic(t *testing.T) {
 			return c
 		},
 		"no body": func(tw *world) ecs.Entity {
-			return tw.w.NewEntity(gfx.Transform{Pos: v(10, 90)}, collision.Collider{Size: v(10, 10), Layer: lWall})
+			return tw.w.NewEntity(gfx.Transform{Pos: v(10, 90)}, collision.Collider{Size: v(10, 10), Category: lWall})
 		},
 		"tiles": func(tw *world) ecs.Entity {
-			collision.SpaceOf(tw.w).AddTiles(newGrid().row(5, 2, 2), collision.TileOptions{Layer: lWall}) // x 32..48
+			collision.SpaceOf(tw.w).AddTiles(newGrid().row(5, 2, 2), collision.TileOptions{Category: lWall}) // x 32..48
 			return ecs.Entity{}
 		},
 	}

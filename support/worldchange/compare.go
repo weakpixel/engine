@@ -188,29 +188,29 @@ func layerMapChanged(a, b *worldfile.File) bool {
 			continue
 		}
 		xp := struct {
-			Offset, Parallax, Scroll worldfile.Vec
-			Opacity                  *float64
-			Tint, Shader             string
-			ShaderParams             [4]float32
-			Tilesets                 []string
-			Chunked                  *bool
-			CollisionLayer, OneWay   string
-			DataOnly                 bool
-			Image                    string
-			RepeatX, RepeatY         bool
-		}{x.Offset, x.ParallaxOr1(), x.Scroll, x.Opacity, x.Tint, x.Shader, x.ShaderParams, x.Tilesets, x.Chunked, x.CollisionLayer, x.OneWay, x.DataOnly, x.Image, x.RepeatX, x.RepeatY}
+			Offset, Parallax, Scroll  worldfile.Vec
+			Opacity                   *float64
+			Tint, Shader              string
+			ShaderParams              [4]float32
+			Tilesets                  []string
+			Chunked                   *bool
+			CollisionCategory, OneWay string
+			DataOnly                  bool
+			Image                     string
+			RepeatX, RepeatY          bool
+		}{x.Offset, x.ParallaxOr1(), x.Scroll, x.Opacity, x.Tint, x.Shader, x.ShaderParams, x.Tilesets, x.Chunked, x.CollisionCategory, x.OneWay, x.DataOnly, x.Image, x.RepeatX, x.RepeatY}
 		yp := struct {
-			Offset, Parallax, Scroll worldfile.Vec
-			Opacity                  *float64
-			Tint, Shader             string
-			ShaderParams             [4]float32
-			Tilesets                 []string
-			Chunked                  *bool
-			CollisionLayer, OneWay   string
-			DataOnly                 bool
-			Image                    string
-			RepeatX, RepeatY         bool
-		}{y.Offset, y.ParallaxOr1(), y.Scroll, y.Opacity, y.Tint, y.Shader, y.ShaderParams, y.Tilesets, y.Chunked, y.CollisionLayer, y.OneWay, y.DataOnly, y.Image, y.RepeatX, y.RepeatY}
+			Offset, Parallax, Scroll  worldfile.Vec
+			Opacity                   *float64
+			Tint, Shader              string
+			ShaderParams              [4]float32
+			Tilesets                  []string
+			Chunked                   *bool
+			CollisionCategory, OneWay string
+			DataOnly                  bool
+			Image                     string
+			RepeatX, RepeatY          bool
+		}{y.Offset, y.ParallaxOr1(), y.Scroll, y.Opacity, y.Tint, y.Shader, y.ShaderParams, y.Tilesets, y.Chunked, y.CollisionCategory, y.OneWay, y.DataOnly, y.Image, y.RepeatX, y.RepeatY}
 		if !jsonEqual(xp, yp) {
 			return true
 		}

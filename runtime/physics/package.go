@@ -8,9 +8,9 @@
 // collision.
 //
 // Physics runs on package collision: [NewSystem] creates the World's
-// collision.System and drives it, so layers, masks, events and queries work
+// collision.System and drives it, so categories, events and queries work
 // as without physics. A body is pushed out of a collider only when its own
-// Mask has a layer the collider is on. Bodies stay upright: there is no
+// ReactsTo has a category of the collider. Bodies stay upright: there is no
 // rotation.
 //
 // The resolver and per-contact behavior can be replaced with

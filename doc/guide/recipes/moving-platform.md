@@ -5,10 +5,10 @@ A platform that glides back and forth and carries whatever stands on it.
 Uses: [physics](../engine/physics.md#kinematictarget-tweened-platforms) (`physics.KinematicTarget`), [tweens](../engine/tweens.md).
 
 ```go
-// Collision layers of the recipe.
+// Collision categories of the recipe.
 var (
-	Platforms = collision.Layer(5)
-	Crates    = collision.Layer(6)
+	Platforms = collision.Category(5)
+	Crates    = collision.Category(6)
 )
 ```
 
@@ -20,7 +20,7 @@ var (
 // a velocity at the start of every tick, so riders are carried along.
 func SpawnMovingPlatform(e *game.Engine, start, end gfx.Vec2, seconds float32) ecs.Entity {
 	platform := ecs.NewEntity5(e.World(), gfx.Transform{Pos: start},
-		collision.Collider{Size: gfx.Vec2{X: 48, Y: 8}, Layer: Platforms},
+		collision.Collider{Size: gfx.Vec2{X: 48, Y: 8}, Category: Platforms},
 		physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.KinematicTarget{})
 	tween.To(e.Tweens(), platform, physics.KinematicTargetPos, end, seconds).
 		Ease(tween.InOutSine).Yoyo().Repeat(-1)

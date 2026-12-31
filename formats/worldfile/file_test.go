@@ -7,7 +7,7 @@ import (
 )
 
 // world is the two-room example of doc/guide/engine/worlds.md plus a prefab
-// placement, a cell of a second tileset and a data-only collision layer.
+// placement, a cell of a second tileset and a data-only collision category.
 const world = `{
   "format": "weakpixel.world",
   "version": 0,
@@ -18,7 +18,7 @@ const world = `{
     { "id": "sky", "kind": "image", "name": "Sky", "image": "bg/sky.png",
       "repeatX": true, "parallax": { "x": 0.2, "y": 1 } },
     { "id": "ground", "kind": "tiles", "name": "Ground", "tilesets": ["terrain", "cave"] },
-    { "id": "walls", "kind": "tiles", "tilesets": ["terrain"], "collisionLayer": "wall", "dataOnly": true },
+    { "id": "walls", "kind": "tiles", "tilesets": ["terrain"], "collisionCategory": "wall", "dataOnly": true },
     { "id": "actors", "kind": "objects", "name": "Actors", "ySort": true },
     { "id": "foreground", "kind": "objects", "name": "Foreground",
       "effect": { "shader": "shaders/heat-haze.kage", "params": [1, 0, 0, 0], "sampleBelow": true } }
@@ -76,7 +76,7 @@ func TestDecodeExample(t *testing.T) {
 	if sky.Kind != KindImage || !sky.RepeatX || sky.ParallaxOr1() != (Vec{0.2, 1}) || sky.OpacityOr1() != 1 || !sky.IsVisible() {
 		t.Fatalf("sky = %+v", sky)
 	}
-	if !walls.DataOnly || walls.CollisionLayer != "wall" || walls.InMap() != true || f.Layers[3].InMap() {
+	if !walls.DataOnly || walls.CollisionCategory != "wall" || walls.InMap() != true || f.Layers[3].InMap() {
 		t.Fatalf("walls = %+v", walls)
 	}
 
@@ -206,10 +206,9 @@ func TestValidateErrors(t *testing.T) {
 		{"screen on tiles", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "screen": true }`, []string{"layers[ground].screen: only objects layers have it"}},
 		{"image on tiles", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "image": "a.png" }`, []string{"layers[ground].image: only image layers have it"}},
 		{"chunked on image", `"repeatX": true,`, `"repeatX": true, "chunked": false,`, []string{"layers[sky].chunked: only tiles layers have it"}},
-		{"collision on image", `"repeatX": true,`, `"repeatX": true, "collisionLayer": "wall",`, []string{"layers[sky].collisionLayer: only tiles layers have it"}},
+		{"collision on image", `"repeatX": true,`, `"repeatX": true, "collisionCategory": "wall",`, []string{"layers[sky].collisionCategory: only tiles layers have it"}},
 		{"one-way on image", `"repeatX": true,`, `"repeatX": true, "oneWay": "up",`, []string{"layers[sky].oneWay: only tiles layers have it"}},
-		{"unknown one-way", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "collisionLayer": "wall", "oneWay": "top" }`, []string{`layers[ground].oneWay: unknown side "top", want up, down, left, right`}},
-		{"one-way without collision", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "oneWay": "up" }`, []string{"layers[ground].oneWay: needs a collisionLayer"}},
+		{"unknown one-way", `"tilesets": ["terrain", "cave"] }`, `"tilesets": ["terrain", "cave"], "collisionCategory": "wall", "oneWay": "top" }`, []string{`layers[ground].oneWay: unknown side "top", want up, down, left, right`}},
 		{"effect from nowhere", `"name": "Foreground",`, `"effectFrom": "nope",`, []string{`layers[foreground].effectFrom: unknown layer "nope"`}},
 		{"effect from itself", `"name": "Foreground",`, `"effectFrom": "foreground",`, []string{`layers[foreground].effectFrom: layer "foreground" is not behind this one`}},
 		{"effect from a layer in front", `"name": "Actors", "ySort": true`, `"effectFrom": "foreground"`, []string{`layers[actors].effectFrom: layer "foreground" is not behind this one`}},

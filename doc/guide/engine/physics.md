@@ -4,18 +4,18 @@ Package `physics` (`github.com/weakpixel/engine/runtime/physics`) moves entities
 
 ```go
 var (
-	Body = collision.Layer(1)
-	Wall = collision.Layer(2)
+	Body = collision.Category(1)
+	Wall = collision.Category(2)
 )
 
 phys := physics.NewSystem(e.World(), physics.Config{Gravity: gfx.Vec2{Y: 980}})
 e.AddRunner(game.StageSimulate, "player input", playerInput)
 e.AddRunner(game.StageSimulate, "physics", game.Wrap(phys))
 e.AddRunner(game.StageSimulate, "landing dust", landingDust) // after Velocity writers, before readers
-phys.Space().AddTiles(walls, collision.TileOptions{Layer: Wall})
+phys.Space().AddTiles(walls, collision.TileOptions{Category: Wall})
 
 crate := e.World().NewEntity(gfx.Transform{Pos: p},
-	collision.Collider{Size: gfx.Vec2{X: 16, Y: 16}, Layer: Body, Mask: collision.LayersOf(Body, Wall)},
+	collision.Collider{Size: gfx.Vec2{X: 16, Y: 16}, Category: Body, ReactsTo: collision.CategoriesOf(Body, Wall)},
 	physics.Body{GravityScale: 1}, physics.Velocity{}, physics.Contacts{})
 
 // A jump, in a system before physics:
@@ -62,7 +62,7 @@ While a dynamic body stands on a kinematic body, its `Velocity` is relative to t
 | `Ground` | the entity it stands on; zero for a tile grid |
 | `GroundNormal` | unit normal of the ground, pointing up out of it |
 
-Only the detecting side gets flags: a body whose mask does not have the floor's layer is not on the ground.
+Only the detecting side gets flags: a body whose `ReactsTo` does not have the floor's category is not on the ground.
 
 ### Material
 
@@ -77,15 +77,15 @@ Only the detecting side gets flags: a body whose mask does not have the floor's 
 Per contact the two sides combine: bounce is the larger one, friction is `sqrt(a * b)`, surface velocity is the other side's `SurfaceVel` minus this side's. A tile grid gets a material with `System.SetTileMaterial(grid, m)` (one grid per material: an ice layer, a conveyor layer).
 
 ```go
-w.NewEntity(gfx.Transform{Pos: p}, collision.Collider{Size: size, Layer: Wall, Static: true},
+w.NewEntity(gfx.Transform{Pos: p}, collision.Collider{Size: size, Category: Wall, Static: true},
 	physics.Material{Bounce: 1.2}) // trampoline
 ```
 
 Bounces below `Solve.RestThreshold()` (twice what gravity adds in a substep) are dropped, so resting bodies do not jitter.
 
-## Layers and masks
+## Categories
 
-Physics uses the [collision rule](collision.md#layers-and-masks-who-reacts): a body is pushed out of another collider only when its own `Mask` has a layer the other is on. When both bodies detect each other, the push is split by inverse mass; when only one does, it is pushed as if the other were immovable and the other is not touched. A dynamic body against a kinematic body or a collider without a body takes the whole correction. `Sensor` colliders report contacts and events but never push.
+Physics uses the [collision rule](collision.md#category-and-reactsto-who-reacts): a body is pushed out of another collider only when its own `ReactsTo` has a category of the other. When both bodies detect each other, the push is split by inverse mass; when only one does, it is pushed as if the other were immovable and the other is not touched. A dynamic body against a kinematic body or a collider without a body takes the whole correction. `Sensor` colliders report contacts and events but never push.
 
 ## The System
 
@@ -149,7 +149,7 @@ Scale landing dust or hit sounds with `Speed`.
 Tweens run in `StageCamera`, after physics. A platform tweened with `tween.Pos` teleports after physics has run: physics sees no velocity, so riders are not carried, crates are pushed out without momentum and friction cannot drag. Tween its `Follow` target instead:
 
 ```go
-platform := w.NewEntity(gfx.Transform{Pos: start}, collision.Collider{Size: size, Layer: Wall},
+platform := w.NewEntity(gfx.Transform{Pos: start}, collision.Collider{Size: size, Category: Wall},
 	physics.Body{Kind: physics.Kinematic}, physics.Velocity{}, physics.KinematicTarget{})
 tween.To(e.Tweens(), platform, physics.KinematicTargetPos, gfx.Vec2{X: 300, Y: 80}, 2).
 	Ease(tween.InOutSine).Yoyo().Repeat(-1)
@@ -172,7 +172,7 @@ if res.HitY || (res.OnGround && v.Vel.Y > 0) {
 }
 ```
 
-`MoveAndSlide(w, e, delta, opts) MoveResult` moves `e`'s `Transform.Pos` by `delta` against the solids its `Collider.Mask` detects: colliders that are not sensors, tile grids, and one-way colliders and grids from their blocking side. It moves along X first, then Y, each axis stopping flush at the first blocker, so a diagonal move into a wall slides along it and tile seams never snag. It tests colliders where they are now, not where the last detection saw them. A solid the mover overlaps by up to one unit blocks it where it is (a box that moved into it, a platform that rose into its feet); a solid it overlaps by more does not block it, so a mover can always get out.
+`MoveAndSlide(w, e, delta, opts) MoveResult` moves `e`'s `Transform.Pos` by `delta` against the solids its `Collider.ReactsTo` detects: colliders that are not sensors, tile grids, and one-way colliders and grids from their blocking side. It moves along X first, then Y, each axis stopping flush at the first blocker, so a diagonal move into a wall slides along it and tile seams never snag. It tests colliders where they are now, not where the last detection saw them. A solid the mover overlaps by up to one unit blocks it where it is (a box that moved into it, a platform that rose into its feet); a solid it overlaps by more does not block it, so a mover can always get out.
 
 | `MoveOptions` field | Meaning |
 | --- | --- |
@@ -222,7 +222,7 @@ pushing := res.Pushed != (ecs.Entity{}) // play the push animation
 - Only X moves push. Landing on a body or bumping it from below is a normal Y hit.
 - Only dynamic bodies without `LockX` are pushed. Kinematic bodies, colliders without a `Body` and tiles block as without `Push`.
 - A row of up to 8 dynamic bodies that touch (less than half a unit apart) is pushed together; a ninth body in the row blocks it.
-- `MoveAndSlide` moves the pushed bodies' `Transform.Pos` itself and leaves their `Velocity` alone, so a crate stops when the mover stops. Each body is swept with its own collider and mask, so the row stops flush at a wall and the mover stops flush at the row. `HitX` stays false while the row moved; when it cannot move, the move stops as at a wall (`HitX`, `HitXEntity` is the first body, `Pushed` zero). A push comes before ledge correction, so `LedgeCorrect` still applies to a blocked row.
+- `MoveAndSlide` moves the pushed bodies' `Transform.Pos` itself and leaves their `Velocity` alone, so a crate stops when the mover stops. Each body is swept with its own collider and `ReactsTo`, so the row stops flush at a wall and the mover stops flush at the row. `HitX` stays false while the row moved; when it cannot move, the move stops as at a wall (`HitX`, `HitXEntity` is the first body, `Pushed` zero). A push comes before ledge correction, so `LedgeCorrect` still applies to a blocked row.
 - Bodies standing on a pushed body are not moved with it; friction in the next physics step drags them.
 - In pixel mode the pushed move is rounded toward zero to whole units and the fraction is carried in `Remainder.X`, so the average speed matches the share and the positions stay on the grid.
 
