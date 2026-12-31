@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.1](https://github.com/weakpixel/engine/compare/v0.5.0...v0.5.1) (2026-12-30)
+
+
+### Features
+
+* **script:** move an entity without interpolation with Transform.Teleport ([#181](https://github.com/weakpixel/engine/issues/181)) ([13dec3f](https://github.com/weakpixel/engine/commit/13dec3f693879567bc85d48bfd6f145be707bad1))
+
+
+### Bug Fixes
+
+* draw still objects at exactly their position between ticks ([#183](https://github.com/weakpixel/engine/issues/183)) ([2820cd4](https://github.com/weakpixel/engine/commit/2820cd44cb12481838afe9a6401b597fb2b79eae))
+
 ## [0.5.0](https://github.com/weakpixel/engine/compare/v0.4.2...v0.5.0) (2026-12-30)
 
 
