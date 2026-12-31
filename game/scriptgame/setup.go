@@ -7,8 +7,7 @@ import (
 	"github.com/weakpixel/engine/runtime/script"
 )
 
-// Setup names the collision categories of game.json (for the whole process, as
-// collision.NameCategories does), installs the script runtime on e with cfg, then adds what the
+// Setup installs the script runtime on e with cfg, then adds what the
 // description names, in the order of the calls: the engine systems
 // (physics, collision, rooms, speech), the script systems and behaviors of
 // the root, and the scenes with their systems. The root's behaviors runner and
