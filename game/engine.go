@@ -58,6 +58,9 @@ type Engine struct {
 	post        *render.PostChain
 	postEffects postEffects // the effects of Config.Post, in post.Before
 	layout      render.Layout
+	// layoutPending is set by SetLayout until the next Layout call: the image
+	// of a Draw in between has the old size.
+	layoutPending bool
 
 	audio *sound.AudioSystem
 	// sampleRate is the rate sounds are decoded at: the audio context's,
@@ -730,7 +733,7 @@ func (e *Engine) tps() int {
 // [Tool] that is a [DrawGate] can skip frames; Draw then leaves screen as
 // it is.
 func (e *Engine) Draw(screen *ebiten.Image) {
-	if e.skipDraw() {
+	if e.layoutPending || e.skipDraw() {
 		return
 	}
 	now := time.Now()
@@ -797,7 +800,7 @@ func (e *Engine) DrawFinalScreen(screen ebiten.FinalScreen, offscreen *ebiten.Im
 		e.captureWindow(screen.Bounds(), geoM)
 	}
 	e.Renderer().DrawFinal(screen, offscreen, geoM)
-	if e.cfg.Tool != nil {
+	if e.cfg.Tool != nil && !e.layoutPending {
 		e.cfg.Tool.DrawFinal(e, screen)
 	}
 }
@@ -809,7 +812,42 @@ func (e *Engine) Layout(outW, outH int) (int, int) {
 	w, h := e.layout.Size(outW, outH)
 	e.screen.Size = image.Pt(w, h)
 	e.drawn.layout = image.Pt(outW, outH)
+	e.layoutPending = false
 	return w, h
+}
+
+// SetLayout replaces the logical resolution and scaling that
+// Config.Width, Height and IntegerScale set, and returns the one before. It
+// is for a [Tool] that works at the size of its window and plays the game at
+// the game's own resolution, as the level editor does.
+//
+// The systems of the current tick already see the new size. The window
+// follows at the next [Engine.Layout], which Ebitengine calls before the next
+// tick; a Draw before it is skipped, because its image still has the old
+// size (see [DrawGate] for keeping the last frame meanwhile). Setting the
+// layout that is in use does nothing.
+//
+// It panics with `game: SetLayout: width and height must be positive`.
+func (e *Engine) SetLayout(l render.Layout) render.Layout {
+	if l.Width <= 0 || l.Height <= 0 {
+		panicf("SetLayout: width and height must be positive")
+	}
+	old := e.layout
+	if l == old {
+		return old
+	}
+	e.layout = l
+	e.drawn.dirty = true // the same scene looks different at another size
+	out := e.drawn.layout
+	if out == (image.Point{}) {
+		// No window yet: the size New starts with, too.
+		e.screen.Size = image.Pt(l.Width, l.Height)
+		return old
+	}
+	w, h := l.Size(out.X, out.Y)
+	e.screen.Size = image.Pt(w, h)
+	e.layoutPending = true
+	return old
 }
 
 // Close stops every sound and the asset workers. Call it after

@@ -48,10 +48,14 @@ type Config struct {
 	// Stage makes the session a prefab stage: see [Stage]. Nil, the
 	// default, is the level editor.
 	Stage *Stage
-	// Screen is the logical size of the game's screen, for the frame and the
-	// screen layers of a room view, because the engine of an editor may run
-	// with the size of its view. The zero Point is the engine's own size.
+	// Screen is the logical size of the game's screen, because the engine of
+	// an editor may run with the size of its view: the frame and the screen
+	// layers of a room view show it, and Play runs the game at it (a [Stage]
+	// keeps the size of the view). The zero Point is the engine's own size.
 	Screen image.Point
+	// IntegerScale is the game's game.Config.IntegerScale, for Play at the
+	// size of Screen.
+	IntegerScale bool
 	// FixedRate turns pacing off: the session never changes the tick rate
 	// and every frame is drawn. A headless run sets it, since it ticks on
 	// its own clock. See [Session.SetRates].
@@ -185,6 +189,9 @@ type Session struct {
 	playEntities map[ecs.Entity]bool
 	// playScenes is the scene stack when Play started; Stop goes back to it.
 	playScenes []*game.Scene
+	// editLayout is the engine's layout before Play, which runs at the
+	// game's (setPlayLayout).
+	editLayout render.Layout
 	// playResources are the values of the script resources at Play.
 	playResources script.ResourceValues
 	// rooms is what the game's room director does of Play (play-rooms.go).

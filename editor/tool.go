@@ -158,8 +158,9 @@ func (s *Session) Pause(on bool) {
 	s.emit(Mode{Play: true, Paused: on})
 }
 
-// Play runs the game from the edited state: the game camera comes back and
-// the game gets the input. [Session.Stop] returns to the state before Play.
+// Play runs the game from the edited state: the game camera comes back, the
+// screen gets the game's resolution (Config.Screen), with bars where the view
+// has another shape, and the game gets the input. [Session.Stop] returns to the state before Play.
 // It emits [Mode]. Playing twice is a no-op.
 //
 // A [Stage] has no game camera: Play keeps the editor camera, and the
@@ -187,6 +188,8 @@ func (s *Session) Play() {
 			*s.e.Camera() = s.gameCamera
 		}
 	}
+	// Before the camera and the rooms start, which read the screen's size.
+	s.setPlayLayout()
 	// The overview loads every room, so the camera blocks on the rig are the
 	// last room's: the game plays the open room's.
 	if rm := s.spawnedOpenRoom(); rm != nil {
@@ -267,6 +270,7 @@ func (s *Session) Stop() {
 	if s.cfg.OnReset != nil {
 		s.cfg.OnReset(s.e)
 	}
+	s.endPlayLayout()
 	if s.cfg.Stage == nil {
 		s.gameCamera = *s.e.Camera()
 		*s.e.Camera() = s.editCamera
@@ -277,6 +281,25 @@ func (s *Session) Stop() {
 	s.showLayerEffects()
 	s.injected = injection{}
 	s.emit(Mode{Play: false})
+}
+
+// setPlayLayout gives the engine the game's resolution for Play. Shaders of
+// layer effects and post passes count in logical pixels, and so do screen
+// layers and a camera without a zoom policy, so at the size of the view the
+// game would look different than on its own.
+func (s *Session) setPlayLayout() {
+	if size := s.cfg.Screen; s.cfg.Stage == nil && size.X > 0 && size.Y > 0 {
+		s.editLayout = s.e.SetLayout(render.Layout{Width: size.X, Height: size.Y, Integer: s.cfg.IntegerScale})
+	}
+}
+
+// endPlayLayout gives the editor back the layout that setPlayLayout
+// replaced, if it did.
+func (s *Session) endPlayLayout() {
+	if s.editLayout != (render.Layout{}) {
+		s.e.SetLayout(s.editLayout)
+		s.editLayout = render.Layout{}
+	}
 }
 
 // Frame centers the camera on the document's objects (on the selection when

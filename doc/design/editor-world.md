@@ -9,6 +9,9 @@ A world opens in its own stage, `world`, chosen by the file kind `world` (`.worl
 It runs `Game.Setup` and the game's systems, because rooms are what the game plays.
 The session spawns the rooms itself, so the host does not need to know which maps a world draws.
 The host sizes this stage to its view rather than the game's configured resolution, so the editor can use the full space without game-aspect letterboxing.
+Play is the exception: it switches the engine to the game's resolution (`Engine.SetLayout`) and Stop switches it back.
+Shaders of layer effects and post passes, screen layers and a camera without a zoom policy all count in logical pixels, so at the size of the view a water shader had waves of another size than in the game.
+Bars beside the picture are the price, and what they hide is not visible in the game either.
 
 ## Two views, one path
 

@@ -225,14 +225,15 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		path = g.World
 	}
 	// A headless run ticks on its own clock (headless.Run): no pacing.
-	ecfg := editor.Config{Path: path, FixedRate: p.Headless, Screen: image.Pt(cfg.Width, cfg.Height)}
+	ecfg := editor.Config{Path: path, FixedRate: p.Headless, Screen: gameScreen(cfg), IntegerScale: cfg.IntegerScale}
 	if stage == StagePrefab {
 		ecfg.Stage = &editor.Stage{}
 		cfg.Background = prefabBackground
 		cfg.CameraRig = camera.Rig{}
 	}
 	// The editor stages use the whole view, whatever the game's configured
-	// resolution. IntegerScale makes the logical screen the window itself at
+	// resolution; only Play in a world switches to that (editor.Config.Screen).
+	// IntegerScale makes the logical screen the window itself at
 	// scale 1, with no letterbox bars.
 	cfg.Width, cfg.Height, cfg.IntegerScale = fillWindow, fillWindow, true
 	var (
@@ -379,6 +380,15 @@ func (noList) IsDir(name string) bool                { return name == "." }
 func (noList) ReadDir(string) ([]fs.DirEntry, error) { return nil, nil }
 func (noList) ListTree(string) error                 { return nil }
 func (noList) Invalidate(...string)                  {}
+
+// gameScreen is the logical resolution the game runs at on its own:
+// game.Config's, or its default where the config leaves it out.
+func gameScreen(cfg game.Config) image.Point {
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		return image.Pt(640, 360)
+	}
+	return image.Pt(cfg.Width, cfg.Height)
+}
 
 // fillWindow is the logical size a stage is configured with. With
 // IntegerScale the engine picks the largest whole scale that fits that size
