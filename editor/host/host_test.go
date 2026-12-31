@@ -96,6 +96,24 @@ func TestWorldStage(t *testing.T) {
 	if !s.Playing() {
 		t.Error("the world stage cannot play")
 	}
+	if w, h := e.Layout(960, 640); w != 320 || h != 180 {
+		t.Errorf("Play layout %dx%d, want the game's 320x180", w, h)
+	}
+	s.Stop()
+	if w, h := e.Layout(960, 640); w != 960 || h != 640 {
+		t.Errorf("layout after Stop %dx%d, want full view 960x640", w, h)
+	}
+}
+
+// TestGameScreenDefault: a config without a resolution plays at the one
+// game.New gives it.
+func TestGameScreenDefault(t *testing.T) {
+	e := game.New(game.Config{NoAudio: true, InlineAssets: true})
+	defer e.Close()
+	w, h := e.Layout(1000, 1000)
+	if got := gameScreen(game.Config{}); got.X != w || got.Y != h {
+		t.Errorf("gameScreen = %v, the engine's default is %dx%d", got, w, h)
+	}
 }
 
 func TestPrefabStage(t *testing.T) {
