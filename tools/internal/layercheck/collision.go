@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weakpixel/engine/formats/tiled"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/runtime/asset/library"
 )
@@ -21,8 +22,8 @@ var scriptCategory = regexp.MustCompile("collision\\.Category\\(\\s*[\"`]([^\"`]
 
 // categoryUse collects which collision categories a game's files use.
 type categoryUse struct {
-	// used are the names that a collider or a tile layer has, or that a
-	// script says.
+	// used are the names that a collider, a tile layer or a tile has, or
+	// that a script says.
 	used map[string]bool
 	// reacts maps each name some collider reacts to to the first file that
 	// says so.
@@ -35,7 +36,7 @@ func newCategoryUse() *categoryUse {
 	return &categoryUse{used: map[string]bool{"default": true}, reacts: map[string]string{}}
 }
 
-// add reads the file key: a prefab, a world or a script.
+// add reads the file key: a prefab, a world, a tileset or a script.
 func (u *categoryUse) add(key string, data []byte) {
 	if strings.HasSuffix(key, ".gs") {
 		u.addScript(data)
@@ -45,6 +46,9 @@ func (u *categoryUse) add(key string, data []byte) {
 	case library.KindWorld:
 		u.addWorld(key, data)
 	case library.KindPrefab:
+	case library.KindTileset:
+		u.addTileset(key, data)
+		return
 	default:
 		return
 	}
@@ -72,6 +76,22 @@ func (u *categoryUse) addWorld(key string, data []byte) {
 	}
 	for _, l := range f.Layers {
 		u.used[l.CollisionCategory] = true
+	}
+}
+
+// addTileset reads the categories that tiles have themselves.
+func (u *categoryUse) addTileset(key string, data []byte) {
+	ts, err := tiled.DecodeTileset(data)
+	if err != nil {
+		return // the library check reports it
+	}
+	for _, t := range ts.Tiles {
+		name, err := t.Props.CollisionCategory()
+		if err != nil {
+			u.error(key, fmt.Sprintf("tile %d: %v", t.ID, err))
+		} else if name != "" {
+			u.used[name] = true
+		}
 	}
 }
 
@@ -144,7 +164,7 @@ func (u *categoryUse) unmatched() []library.Finding {
 	for _, name := range slices.Sorted(maps.Keys(u.reacts)) {
 		if !u.used[name] {
 			out = append(out, library.Finding{Severity: library.Warning, Path: u.reacts[name],
-				Msg: fmt.Sprintf("Collider.ReactsTo: no collider, tile layer or script uses the collision category %q", name)})
+				Msg: fmt.Sprintf("Collider.ReactsTo: no collider, tile layer, tile or script uses the collision category %q", name)})
 		}
 	}
 	return out
@@ -157,7 +177,7 @@ func readCategories(fsys fs.FS) (*categoryUse, error) {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		if kind := library.KindOf(key); !strings.HasSuffix(key, ".gs") && kind != library.KindWorld && kind != library.KindPrefab {
+		if kind := library.KindOf(key); !strings.HasSuffix(key, ".gs") && kind != library.KindWorld && kind != library.KindPrefab && kind != library.KindTileset {
 			return nil
 		}
 		data, err := fs.ReadFile(fsys, key)

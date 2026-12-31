@@ -62,13 +62,13 @@ Other engines call this a collision *layer* and *mask*. Here a layer is where so
 
 ### Names
 
-Files and scripts use names. **A name needs no list:** colliders, the [tile layers of a world](worlds.md#layers) and `collision.Category("wall")` in a script that use the same word mean the same category, in every world of the game.
+Files and scripts use names. **A name needs no list:** colliders, the [tile layers of a world](worlds.md#layers), their tiles and `collision.Category("wall")` in a script that use the same word mean the same category, in every world of the game.
 
 ```json
 "Collider": { "Size": { "X": 8, "Y": 8 }, "Category": ["gem"], "ReactsTo": ["player"] }
 ```
 
-Both fields are lists, because a collider can be several things (`["enemy", "flying"]`). The order does not matter. A mistyped name is a category that nothing has, so the collider just never reacts; `wpix assets check` warns about a name in `ReactsTo` that no collider, tile layer or script uses. A game has at most 32 categories, `default` included; a file that needs another one does not load, and the error lists the names in use.
+Both fields are lists, because a collider can be several things (`["enemy", "flying"]`). The order does not matter. A mistyped name is a category that nothing has, so the collider just never reacts; `wpix assets check` warns about a name in `ReactsTo` that no collider, tile layer, tile or script uses. A game has at most 32 categories, `default` included; a file that needs another one does not load, and the error lists the names in use.
 
 At run time a set is a `uint32` bitmask (`collision.Categories`). A name gets a free number, from 31 down, when it is first used, so the numbers change from run to run: never save one. Go code that wants constants names them **before anything is loaded**:
 
@@ -152,7 +152,7 @@ space.AddTiles(platforms, collision.TileOptions{Category: Wall, OneWay: collisio
 space.RemoveTiles(walls) // its pairs end with an Exit on the next run
 ```
 
-- A grid has one category (`TileOptions.Category`, zero is `DefaultCategory`). Walls and water that differ are two grids built from two tile layers. Grids never detect.
+- A grid has one category (`TileOptions.Category`, zero is `DefaultCategory`). Walls and water that differ are two grids: a [world](worlds.md#layers) makes one per category of a tile layer (`tilemap.NewCategoryGrids`), code can also build them from two layers. Grids never detect.
 - Colliders whose `ReactsTo` has the grid's category get one contact per overlapped solid cell and one `Enter`/`Exit` per grid, so walking along a floor does not flood the queue.
 - All positions are world positions. Cell (0, 0) starts at `CellRect(0, 0).Min`, which is world (0, 0) unless the grid is placed elsewhere: build a `*tilemap.CollisionGrid` with `NewCollisionGridAt(origin, m)` (or move it with `SetWorldOrigin`) and a map spawned at `Pos` (-320, 64) collides, queries and raycasts where it draws.
 - A plain `TileGrid` counts a solid cell as a full box, also a `CollisionPartial` one. A `ShapedTileGrid` (`Partial(cx, cy)` and `Shapes(cx, cy) []TileShape`, which `*tilemap.CollisionGrid` is) is tested against the exact shapes of its partial cells: rectangles, circles and convex polygons in world units. A box or circle collider touching only the empty part of a cell gets no contact; one touching a shape gets one contact per cell, the deepest, with the shape's normal (a polygon edge gives a diagonal normal). Other collider kinds see full boxes. A `Raycast` passes through the empty part of a partial cell and hits the shape.

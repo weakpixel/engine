@@ -42,6 +42,9 @@ Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the
   A list in `game.json` or in the world would be a second place to keep: prefabs are shared by all worlds, so the worlds would have to agree anyway.
   The price is that a mistyped name is silent while the game runs, so `wpix assets check` warns about a name that a collider reacts to and nothing has.
 - **"Category" and "ReactsTo", not "layer" and "mask".** A layer is where something is drawn; a mask is only clear to someone who thinks in bits, and files have none.
+- **A tile can replace the category of its layer, but only on a layer that collides.** The layer stays the switch, so a tileset never makes a decoration layer solid.
+- **One collision grid per category of a layer, not a category per cell.** `Enter` and `Exit` are sent once per grid, so with one grid a hero who walks from a wall tile onto a spike would get no event for the spike.
+- **A tile with a category of its own and no shape collides as a whole,** because Studio cannot draw shapes and nobody marks a tile as water to have it ignored.
 - **Old collision keys of a world are an error of loading, not of `worldfile.Decode`** (`worldfile.CheckCollision`), because a host also opens and edits worlds of games on older engines.
 - **A duplicated layer never copies objects.**
   Object ids are unique in a room, and other objects and scripts refer to them, so a copy would need new ids that nothing points to.

@@ -24,7 +24,13 @@ func TestFindings(t *testing.T) {
 			"assets/global/b.prefab.json": `{"objects": [{"id": "a", "prefab": "global/a.prefab.json", "children": {"x": {"Collider": {"Category": ["enemy"]}}}}]}`}, ""},
 		{"a category nothing has", map[string]string{"game.gs": "",
 			"assets/global/a.prefab.json": `{"objects": [{"id": "a", "components": {"Collider": {"Category": ["player"], "ReactsTo": ["plaier", "player"]}}}]}`},
-			`global/a.prefab.json: warn: Collider.ReactsTo: no collider, tile layer or script uses the collision category "plaier"`},
+			`global/a.prefab.json: warn: Collider.ReactsTo: no collider, tile layer, tile or script uses the collision category "plaier"`},
+		{"a category of a tile", map[string]string{"game.gs": "",
+			"assets/global/t.tsj": tileset(`{"name":"collisionCategory","type":"string","value":"hazard"}`), "assets/global/t.png": "",
+			"assets/global/a.prefab.json": `{"objects": [{"id": "a", "components": {"Collider": {"ReactsTo": ["hazard"]}}}]}`}, ""},
+		{"a wrong category of a tile", map[string]string{"game.gs": "",
+			"assets/global/t.tsj": tileset(`{"name":"collisionCategory","type":"int","value":3}`), "assets/global/t.png": ""},
+			`global/t.tsj: error: tile 0: property collisionCategory: want type string, not int`},
 		{"a Go game may have it in code", map[string]string{"go.mod": "module x",
 			"assets/global/a.prefab.json": `{"objects": [{"id": "a", "components": {"Collider": {"ReactsTo": ["enemy"]}}}]}`}, ""},
 		{"old collider", map[string]string{"go.mod": "module x",
@@ -67,4 +73,9 @@ func TestFindings(t *testing.T) {
 			}
 		})
 	}
+}
+
+// tileset is a tileset whose tile 0 has the property prop.
+func tileset(prop string) string {
+	return `{"type":"tileset","name":"t","image":"t.png","imagewidth":8,"imageheight":8,"tilewidth":8,"tileheight":8,"columns":1,"tilecount":1,"tiles":[{"id":0,"properties":[` + prop + `]}]}`
 }

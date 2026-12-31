@@ -747,3 +747,47 @@ func TestLoadRoomNotDoneBeforeWorld(t *testing.T) {
 		t.Error("not done after it spawned")
 	}
 }
+
+// TestRoomTileCategories: a tile with a collision category of its own has that
+// one and not the layer's, and is solid as a whole when it has no shape.
+func TestRoomTileCategories(t *testing.T) {
+	collision.NameCategories(map[collision.Categories]string{wallLayer: "room-wall"})
+	tileset := func(props string) *fstest.MapFile {
+		return &fstest.MapFile{Data: []byte(`{"name":"t","image":"t.png","tilewidth":8,"tileheight":8,"columns":2,"tilecount":4,"tiles":[
+			{"id":1,"properties":[` + props + `]},
+			{"id":2,"objectgroup":{"objects":[{"id":1,"x":0,"y":0,"width":8,"height":8}]}}]}`)}
+	}
+	world := strings.Replace(roomWorld(roomObjects), `"id":"walls",`, `"id":"walls","collisionCategory":"room-wall",`, 1)
+	world = strings.Replace(world, `"tiles":[2,2]`, `"tiles":[2,1]`, 1)
+	files := roomFiles(t, world)
+	files["t.tsj"] = tileset(`{"name":"collisionCategory","type":"string","value":"room-hazard"}`)
+	e := newRoomEngine(t, files, nil)
+	if err := mustLoadRoom(t, e, "w.world.json", "start").Err(); err != nil {
+		t.Fatal(err)
+	}
+	hazard, ok := collision.CategoryNamed("room-hazard")
+	if !ok {
+		t.Fatal("no category room-hazard")
+	}
+	space := collision.SpaceOf(e.World())
+	// Cells (0,3), a wall, and (1,3), a spike, of a room at (-64, 32).
+	for _, tt := range []struct {
+		name string
+		x    float32
+		of   collision.Categories
+		want bool
+	}{
+		{"wall is a wall", -60, wallLayer, true}, {"wall is no hazard", -60, hazard, false},
+		{"spike is a hazard", -52, hazard, true}, {"spike is no wall", -52, wallLayer, false},
+	} {
+		if _, got := space.Raycast(gfx.Vec2{X: tt.x, Y: 40}, gfx.Vec2{X: tt.x, Y: 62}, tt.of); got != tt.want {
+			t.Errorf("%s: hit = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+
+	files["t.tsj"] = tileset(`{"name":"collisionCategory","type":"int","value":1}`)
+	err := mustLoadRoom(t, newRoomEngine(t, files, nil), "w.world.json", "start").Err()
+	if want := `layers[walls]: tileset "t": tile 1: property collisionCategory: want type string, not int`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("wrong type: %v, want %q", err, want)
+	}
+}
