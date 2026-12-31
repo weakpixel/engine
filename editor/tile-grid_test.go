@@ -130,7 +130,7 @@ func TestRoomFreePlaceOnTiles(t *testing.T) {
 		{gfx.Vec2{}, gfx.Vec2{X: -8}},
 		{gfx.Vec2{X: 24}, gfx.Vec2{X: 32}},
 	} {
-		if got := w.freePlace(r, tc.want); got != tc.free {
+		if got := w.freePlace([]Room{r}, tc.want); got != tc.free {
 			t.Errorf("free place for %v is %v, want %v", tc.want, got, tc.free)
 		}
 	}

@@ -64,8 +64,8 @@ type worldView struct {
 	key string
 	// room is the id of the open room, "" for the overview.
 	room string
-	// selectedRoom is the room selected in the overview.
-	selectedRoom string
+	// selectedRooms are the rooms selected in the overview (room-select.go).
+	selectedRooms []string
 	// roomTool is what the left button does in the overview (room-edit.go).
 	roomTool RoomTool
 	// file is the last applied world text, decoded: a resize reads the
@@ -143,6 +143,15 @@ type RoomMove struct {
 
 func (RoomMove) event() {}
 
+// RoomsMove reports that several selected rooms were dragged together: Moves
+// has each room that moved, as one change of the text and one undo step. The
+// session takes it as applied, as a [RoomMove].
+type RoomsMove struct {
+	Moves []RoomMove
+}
+
+func (RoomsMove) event() {}
+
 // RoomOpen is a double click on the room Room in a world's overview with
 // the Select room tool, or on empty space of a room view outside the open
 // room: the host opens the room view, the path "<world>#<Room>", or the
@@ -154,30 +163,6 @@ type RoomOpen struct {
 }
 
 func (RoomOpen) event() {}
-
-// RoomSelection reports the room selected in the overview after a change:
-// a click on a room or on empty space, a text without the room, a room
-// view or another file opened. Room is "" for none. The host offers
-// commands on it, such as deleting it; nothing in the text changes.
-type RoomSelection struct {
-	Room string
-}
-
-func (RoomSelection) event() {}
-
-// syncRoomSelection reports the overview's selected room when it is not
-// the one reported last: "" outside the overview.
-func (s *Session) syncRoomSelection() {
-	room := ""
-	if s.world != nil && s.world.room == "" {
-		room = s.world.selectedRoom
-	}
-	if room == s.roomSelection {
-		return
-	}
-	s.roomSelection = room
-	s.emit(RoomSelection{Room: room})
-}
 
 // DoubleClick is the longest time from the first click on a room of the
 // overview (or on empty space of a room view) to the second for the two to
@@ -396,9 +381,7 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	for _, ref := range f.Rooms {
 		w.rooms = append(w.rooms, Room{ID: ref.ID, Name: ref.Name, Position: vec(ref.Position), Size: vec(ref.Size), Open: f.BordersOf(&ref) != worldfile.BordersClosed, Slides: f.BordersOf(&ref) == worldfile.BordersSlide})
 	}
-	if !slices.ContainsFunc(w.rooms, func(r Room) bool { return r.ID == w.selectedRoom }) {
-		w.selectedRoom = ""
-	}
+	w.selectedRooms = slices.DeleteFunc(w.selectedRooms, func(id string) bool { return w.roomIndex(id) < 0 })
 	w.table = worldmap.TableOf(f)
 	w.readEditor(f.Editor)
 	w.layerInfos = w.layerInfos[:0]
@@ -645,34 +628,6 @@ func (w *worldView) roomAt(p gfx.Vec2) (int, bool) {
 	return 0, false
 }
 
-// pressRoom selects the room under world position world, or starts dragging
-// it when it is already selected. Rooms are only selected in the overview:
-// it has no objects.
-func (s *Session) pressRoom(cur, world gfx.Vec2) bool {
-	v := s.world
-	if v == nil || v.room != "" || v.roomTool != RoomToolSelect {
-		return false
-	}
-	i, ok := v.roomAt(world)
-	if !ok {
-		v.selectedRoom = ""
-		s.syncRoomSelection()
-		return false
-	}
-	ms := &s.mouse
-	r := v.rooms[i]
-	if v.selectedRoom != r.ID {
-		v.selectedRoom = r.ID
-		s.syncRoomSelection()
-		ms.mode, ms.boxFrom, ms.moved = dragRoomSelect, cur, false
-		ms.room = r.ID
-		return true
-	}
-	ms.mode, ms.grab, ms.moved = dragRoom, world, false
-	ms.room, ms.roomStart = r.ID, r.Position
-	return true
-}
-
 // roomGrid is the grid every room edit of the overview is rounded to: the
 // overview grid whatever the snap mode is, or whole pixels while Alt is held.
 // Rooms are laid out on the world grid, so the snap mode (made for objects)
@@ -745,20 +700,6 @@ func (w *worldView) inOpenRoom(p gfx.Vec2) bool {
 	}
 	r := w.rooms[i].Rect()
 	return p.X >= r.Min.X && p.X <= r.Max.X && p.Y >= r.Min.Y && p.Y <= r.Max.Y
-}
-
-// emitRoomMove reports the dragged room's position as a RoomMove, unless the
-// drag ended where it began. (ms.roomStart outlives the drag, which only
-// resets the mode.)
-func (s *Session) emitRoomMove(id string) {
-	for _, r := range s.world.rooms {
-		if r.ID == id {
-			if r.Position != s.mouse.roomStart {
-				s.emit(RoomMove{Room: id, X: r.Position.X, Y: r.Position.Y})
-			}
-			return
-		}
-	}
 }
 
 // closeWorld unloads the room maps and leaves the world stage.
@@ -883,7 +824,7 @@ func (s *Session) drawRooms(screen ebiten.FinalScreen) {
 	}
 	for _, r := range s.world.rooms {
 		c := roomColor
-		if s.world.room == "" && r.ID == s.world.selectedRoom {
+		if s.world.roomSelected(r.ID) {
 			c = roomSelectedColor
 			s.strokeRoomOutline(screen, s.windowRect(r.Rect()), c, roomOutlineWidth)
 			continue

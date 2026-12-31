@@ -84,7 +84,7 @@ func TestRoomFreePlace(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := &worldView{rooms: tc.rooms, created: tc.created}
-			if got := w.freePlace(room("r", 0, 0, 10, 10), tc.want); got != tc.free {
+			if got := w.freePlace([]Room{room("r", 0, 0, 10, 10)}, tc.want); got != tc.free {
 				t.Errorf("free place %v, want %v", got, tc.free)
 			}
 		})

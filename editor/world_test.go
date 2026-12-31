@@ -399,8 +399,8 @@ func TestRoomSelectBeforeMoveAndResize(t *testing.T) {
 		}
 
 		f.clickWorld(gfx.Vec2{X: -32, Y: 48})
-		if f.s.world.selectedRoom != "start" {
-			t.Fatalf("selected room = %q, want start", f.s.world.selectedRoom)
+		if f.s.world.singleRoom() != "start" {
+			t.Fatalf("selected room = %q, want start", f.s.world.singleRoom())
 		}
 		if _, _, ok := f.s.roomHandleAt(window); !ok {
 			t.Error("selected room has no resize handle")
@@ -414,8 +414,8 @@ func TestRoomSelectBeforeMoveAndResize(t *testing.T) {
 
 		from := gfx.Vec2{X: -32, Y: 48}
 		f.dragWorld(from, from.Add(gfx.Vec2{X: 16}))
-		if f.s.world.selectedRoom != "start" || len(eventsOf[RoomMove](f)) != 0 {
-			t.Fatalf("first drag selected %q and moved rooms %v", f.s.world.selectedRoom, eventsOf[RoomMove](f))
+		if f.s.world.singleRoom() != "start" || len(eventsOf[RoomMove](f)) != 0 {
+			t.Fatalf("first drag selected %q and moved rooms %v", f.s.world.singleRoom(), eventsOf[RoomMove](f))
 		}
 		if got := f.s.Rooms()[0].Position; got != (gfx.Vec2{X: -64, Y: 32}) {
 			t.Fatalf("first drag moved room to %v", got)
@@ -427,8 +427,8 @@ func TestRoomSelectBeforeMoveAndResize(t *testing.T) {
 		}
 
 		f.clickWorld(gfx.Vec2{X: 200, Y: 200})
-		if f.s.world.selectedRoom != "" {
-			t.Errorf("clicking empty space left room %q selected", f.s.world.selectedRoom)
+		if f.s.world.singleRoom() != "" {
+			t.Errorf("clicking empty space left room %q selected", f.s.world.singleRoom())
 		}
 	})
 
@@ -439,8 +439,8 @@ func TestRoomSelectBeforeMoveAndResize(t *testing.T) {
 
 		edge := gfx.Vec2{X: -1, Y: 48}
 		f.dragWorld(edge, edge.Add(gfx.Vec2{X: 16}))
-		if f.s.world.selectedRoom != "start" || len(resizes(f)) != 0 {
-			t.Fatalf("first drag selected %q and resized rooms %v", f.s.world.selectedRoom, resizes(f))
+		if f.s.world.singleRoom() != "start" || len(resizes(f)) != 0 {
+			t.Fatalf("first drag selected %q and resized rooms %v", f.s.world.singleRoom(), resizes(f))
 		}
 		if got := f.s.Rooms()[0].Size; got != (gfx.Vec2{X: 64, Y: 32}) {
 			t.Fatalf("first drag resized room to %v", got)

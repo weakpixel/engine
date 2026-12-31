@@ -4,7 +4,7 @@
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
-// choose, camera, rooms, layers, roomMove, roomOpen, roomSelection, roomCreate,
+// choose, camera, rooms, layers, roomMove, roomsMove, roomOpen, roomSelection, roomCreate,
 // roomResize, roomTool, transitions, collisionLayers, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // worldLayerHidden, previewTransition, tileSelection, screenshot, inspect, status, input, scriptParams.
@@ -71,6 +71,10 @@ const (
 	// layer without an effect in the world, and turn one off. An older build
 	// refuses such a world.
 	CapWorldRoomOwnEffects = "world.room-own-effects"
+	// CapWorldRoomMultiSelect: "settings" takes "roomMultiSelect", with which
+	// the build sends "roomsMove" and more than one of "rooms" in
+	// "roomSelection".
+	CapWorldRoomMultiSelect = "world.room-multi-select"
 	// CapWorldTransitions: the build sends "transitions", the names of the
 	// game's room transitions, and takes "previewTransition".
 	CapWorldTransitions = "world.transitions"
@@ -118,7 +122,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
+var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomMultiSelect, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -208,6 +212,9 @@ type inbound struct {
 	// RoomTool is what the left button does in a world's overview:
 	// "select" or "create" (Session.SetRoomTool).
 	RoomTool *string `json:"roomTool"`
+	// RoomMultiSelect lets the user select several rooms of the overview
+	// (Session.SetRoomMultiSelect).
+	RoomMultiSelect *bool `json:"roomMultiSelect"`
 	// Band is the current world layer (Session.SetBand), "" for none.
 	Band      *string `json:"band"`
 	ShowGrid  *bool   `json:"showGrid"`
@@ -480,6 +487,20 @@ type roomMoveMsg struct {
 	Y    float32 `json:"y"`
 }
 
+// roomsMoveMsg is editor.RoomsMove: the host writes the position of each room
+// of Moves, as one change.
+type roomsMoveMsg struct {
+	Type  string         `json:"type"` // "roomsMove"
+	Moves []roomPosition `json:"moves"`
+}
+
+// roomPosition is a room of a roomsMoveMsg and its new position.
+type roomPosition struct {
+	Room string  `json:"room"`
+	X    float32 `json:"x"`
+	Y    float32 `json:"y"`
+}
+
 // roomOpenMsg is editor.RoomOpen: a double click on a room of the
 // overview, or on empty space outside the open room of a room view. The
 // host opens the room view, "<world>#<Room>", or the overview, "<world>",
@@ -489,11 +510,13 @@ type roomOpenMsg struct {
 	Room string `json:"room"`
 }
 
-// roomSelectionMsg is editor.RoomSelection: the overview's selected room,
-// "" for none.
+// roomSelectionMsg is editor.RoomSelection: Rooms are the overview's selected
+// rooms, and Room the only one, "" for none and for several, so that a host
+// that knows only Room never acts on one of several.
 type roomSelectionMsg struct {
-	Type string `json:"type"` // "roomSelection"
-	Room string `json:"room"`
+	Type  string   `json:"type"` // "roomSelection"
+	Room  string   `json:"room"`
+	Rooms []string `json:"rooms"`
 }
 
 // roomToolMsg is editor.RoomToolChange: the session put the room tool

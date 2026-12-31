@@ -45,7 +45,7 @@ cycle-key changes.
 
 | Edit | Starts in | Path | Text function |
 | --- | --- | --- | --- |
-| Drag a room, create a room, resize a room | The overview | Message `roomMove`, `roomCreate`, `roomResize` | `worldedit.MoveRoom`, `CreateRoom`, `ResizeRoom` |
+| Drag one or several rooms, create a room, resize a room | The overview | Message `roomMove`, `roomsMove`, `roomCreate`, `roomResize` | `worldedit.MoveRoom`, `MoveRooms`, `CreateRoom`, `ResizeRoom` |
 | Paint tiles | A room view | Message `tiles`, `tileLayerResize` | `worldedit.SetTiles`, `ResizeTileLayer` |
 | Drag an object, drop or create one, set an asset field | A room view | Message `edit`, `create`, `field` with a `room` | `worldedit.SetObjectComponent`, `AddObject`, `SetObjectField` |
 | Add, duplicate, delete, rename, reorder or change a layer | A layer panel | Direct text edit | `worldedit.CreateLayer`, `DuplicateLayer`, `DeleteLayer`, `RenameLayer`, `MoveLayer`, `SetLayer` |
@@ -54,7 +54,7 @@ cycle-key changes.
 | Set or remove a room's own effect of a layer | A layer panel in a room view | Direct text edit | `worldedit.SetRoomEffect`, `ClearRoomEffects`, `RemoveLayerEffect` |
 | Set or clear a room's picture of an image layer, clear a room's tiles of a layer | A layer panel in a room view | Direct text edit | `worldedit.SetRoomImage`, `ClearRoomLayer` |
 | Add, remove or rename a tileset | A tileset panel | Direct text edit | `worldedit.AddTileset`, `RemoveTileset`, `RenameTileset` |
-| Rename, delete, duplicate or name a room, pick the default room | A rooms panel | Direct text edit | `worldedit.RenameRoom`, `DeleteRoom`, `DuplicateRoom`, `SetRoomName`, `SetDefaultRoom` |
+| Rename, delete, duplicate or name a room, pick the default room | A rooms panel | Direct text edit | `worldedit.RenameRoom`, `DeleteRoom`, `DeleteRooms`, `DuplicateRoom`, `SetRoomName`, `SetDefaultRoom` |
 | Set the world grid, a layer grid or the default layer | A world settings panel | Direct text edit | `worldedit.SetWorldGrid`, `SetLayerGrid`, `SetDefaultLayer` |
 | Set, remove or rename a custom property of a tileset's tile | A properties panel beside the tileset preview | Direct text edit of the `.tsj` or `.tsx` | `tilesetedit.SetTileProp`, `RemoveTileProp`, `RenameTileProp` (`tiled/tilesetedit`) |
 | Change a tileset's image, grid, settings or own properties, or a tile's class | A properties panel beside the tileset preview | Direct text edit of the `.tsj` or `.tsx` | `tilesetedit.SetImage`, `SetGrid`, `SetSettings`, `SetProp`, `RemoveProp`, `RenameProp`, `SetTileClass` |

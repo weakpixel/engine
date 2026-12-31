@@ -70,9 +70,9 @@ func cellsText(size, cell gfx.Vec2) string {
 // always has its whole label.
 func (s *Session) roomLabels() []roomLabel {
 	v := s.world
-	rooms := slices.Concat(v.rooms, v.created)
+	rooms, single := slices.Concat(v.rooms, v.created), v.singleRoom()
 	slices.SortStableFunc(rooms, func(a, b Room) int {
-		return cmp.Compare(btoi(a.ID == v.selectedRoom), btoi(b.ID == v.selectedRoom))
+		return cmp.Compare(btoi(a.ID == single), btoi(b.ID == single))
 	})
 	full := s.labelHeight(true)
 	places := make([]gfx.Rect, len(rooms)) // where a whole label would start
@@ -82,7 +82,7 @@ func (s *Session) roomLabels() []roomLabel {
 	labels := make([]roomLabel, 0, len(rooms))
 	for i, r := range rooms {
 		space := float32(math.Inf(1))
-		selected := r.ID == v.selectedRoom
+		selected := r.ID == single
 		if !selected {
 			for _, o := range places {
 				if o.Min.X > places[i].Min.X && o.Min.Y < places[i].Max.Y && places[i].Min.Y < o.Max.Y {

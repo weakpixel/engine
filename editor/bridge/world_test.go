@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"maps"
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -201,18 +202,23 @@ func TestWorldRoomOpen(t *testing.T) {
 }
 
 // TestWorldRoomSelection: the overview's selected room goes to the host as
-// "roomSelection", "room": "" for none.
+// "roomSelection": "room" is "" for none and for several, which "rooms" lists.
 func TestWorldRoomSelection(t *testing.T) {
 	f := worldFixture(t, "w.world.json")
 	f.recv(textMsg("document", "", bridgeWorld(`{"x":-64,"y":32}`)))
-	for _, room := range []string{"start", ""} {
-		f.b.event(editor.RoomSelection{Room: room})
+	for _, tc := range []struct {
+		ev    editor.RoomSelection
+		room  string
+		rooms []any
+	}{
+		{editor.RoomSelection{Room: "start", Rooms: []string{"start"}}, "start", []any{"start"}},
+		{editor.RoomSelection{Rooms: []string{"start", "loft"}}, "", []any{"start", "loft"}},
+		{editor.RoomSelection{}, "", []any{}},
+	} {
+		f.b.event(tc.ev)
 		got := f.host.take("roomSelection")
-		if len(got) != 1 || len(got[0]) != 2 {
-			t.Fatalf("roomSelection %v, want one {type, room}", got)
-		}
-		if r, ok := got[0]["room"]; !ok || r != room {
-			t.Fatalf("roomSelection %v, want room %q", got, room)
+		if len(got) != 1 || got[0]["room"] != tc.room || !reflect.DeepEqual(got[0]["rooms"], tc.rooms) {
+			t.Fatalf("roomSelection %v, want room %q and rooms %v", got, tc.room, tc.rooms)
 		}
 	}
 }

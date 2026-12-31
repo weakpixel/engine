@@ -23,9 +23,9 @@ func overlaps(a, b gfx.Rect) bool {
 }
 
 // overlapsRoom reports whether r overlaps the area of a room of the
-// overview other than the one named skip, or of a room waiting for the text.
-func (w *worldView) overlapsRoom(r gfx.Rect, skip string) bool {
-	hit := func(o Room) bool { return o.ID != skip && overlaps(r, o.Rect()) }
+// overview other than those named skip, or of a room waiting for the text.
+func (w *worldView) overlapsRoom(r gfx.Rect, skip ...string) bool {
+	hit := func(o Room) bool { return overlaps(r, o.Rect()) && !slices.Contains(skip, o.ID) }
 	return slices.ContainsFunc(w.rooms, hit) || slices.ContainsFunc(w.created, hit)
 }
 

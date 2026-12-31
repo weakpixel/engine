@@ -174,3 +174,45 @@ func TestRoomNameAndDefault(t *testing.T) {
 	_, err = SetDefaultRoom(doc, "x")
 	wantErr(t, err, `no room "x"`)
 }
+
+func TestDeleteRooms(t *testing.T) {
+	doc := []byte(exitWorld)
+	for _, tc := range []struct {
+		name     string
+		ids      []string
+		left     []string
+		dangling []ExitRef
+	}{
+		{"exits between deleted rooms are gone", []string{"cave", "loft"}, []string{"hall"}, []ExitRef{{"hall", "up", ""}, {"hall", "door", "trigger"}}},
+		{"named twice", []string{"loft", "loft"}, []string{"hall", "cave"}, []ExitRef{{"hall", "up", ""}, {"hall", "door", "trigger"}, {"cave", "[0]", ""}}},
+		{"the default room goes", []string{"hall", "loft"}, []string{"cave"}, []ExitRef{{"cave", "[0]", ""}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, dangling, err := DeleteRooms(doc, tc.ids)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := mustWorld(t, got)
+			if !slices.Equal(roomIDs(f), tc.left) || !slices.Contains(tc.left, f.DefaultRoom) {
+				t.Errorf("rooms %v with default %q, want %v", roomIDs(f), f.DefaultRoom, tc.left)
+			}
+			if !slices.Equal(dangling, tc.dangling) {
+				t.Errorf("dangling exits %v, want %v", dangling, tc.dangling)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name string
+		ids  []string
+		want string
+	}{
+		{"none", nil, "no room to delete"},
+		{"unknown", []string{"loft", "x"}, `no room "x"`},
+		{"every room", []string{"hall", "loft", "cave"}, "a world keeps at least one room"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := DeleteRooms(doc, tc.ids)
+			wantErr(t, err, tc.want)
+		})
+	}
+}

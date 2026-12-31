@@ -53,7 +53,7 @@ func TestRoomLabels(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := labelFixture(t, tc.rooms...)
 			lookAt(f, tc.zoom, gfx.Vec2{X: 10, Y: 60})
-			f.s.world.selectedRoom = tc.selected
+			f.s.world.selectedRooms = []string{tc.selected}
 			var got []string
 			for _, l := range f.s.roomLabels() {
 				got = append(got, l.name+"|"+l.cells)

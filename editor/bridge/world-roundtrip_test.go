@@ -99,6 +99,17 @@ func TestWorldRoundTrip(t *testing.T) {
 			t.Errorf("the game shows %v", r[0].Position)
 		}
 	})
+	t.Run("roomsMove", func(t *testing.T) {
+		f, text := overview(t)
+		next := roundTrip(t, f, text, "roomsMove", func() {
+			f.b.event(editor.RoomsMove{Moves: []editor.RoomMove{{Room: "start", X: -32, Y: 16}, {Room: "loft", X: 48, Y: -16}}})
+		})
+		for i, want := range []worldfile.Vec{{X: -32, Y: 16}, {X: 48, Y: -16}} {
+			if p := rooms(t, next)[i].Position; p != want {
+				t.Errorf("room %d at %v, want %v", i, p, want)
+			}
+		}
+	})
 	t.Run("roomCreate", func(t *testing.T) {
 		f, text := overview(t)
 		next := roundTrip(t, f, text, "roomCreate", func() {

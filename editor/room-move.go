@@ -15,16 +15,16 @@ import (
 // follows the cursor over that room.
 const roomHoldReach = 24
 
-// dragRoomTo puts the dragged room where the cursor at world position p
-// takes it, rounded by [Session.roomSnap]. In a world with a tile layer an
-// axis the cursor did not move on goes to the tile grid too, so a move takes a
-// room that is off it in the file onto it. Other rooms are in the way:
-// the room holds at their borders ([Session.holdRoom]) until the drag goes
-// [roomHoldReach] past them.
+// dragRoomTo puts the dragged rooms where the cursor at world position p
+// takes them: the grabbed room rounded by [Session.roomSnap], and the others at
+// the distance to it that they had when the drag began. In a world with a tile
+// layer an axis the cursor did not move on goes to the tile grid too, so a move
+// takes a grabbed room that is off it in the file onto it. Other rooms are in
+// the way: the dragged rooms hold at their borders ([Session.holdRooms]) until
+// the drag goes [roomHoldReach] past them.
 func (s *Session) dragRoomTo(p gfx.Vec2) {
 	ms := &s.mouse
-	i := s.world.roomIndex(ms.room)
-	if i < 0 || s.world.maps[ms.room] == nil {
+	if s.world.roomIndex(ms.room) < 0 || s.world.maps[ms.room] == nil {
 		return
 	}
 	d := p.Sub(ms.grab)
@@ -33,35 +33,80 @@ func (s *Session) dragRoomTo(p gfx.Vec2) {
 		pos = tile.Snap(pos, bothAxes)
 	}
 	if pos != ms.roomStart {
-		pos = s.holdRoom(s.world.rooms[i], pos)
+		pos = s.holdRooms(pos)
 	}
-	s.placeRoom(i, pos)
+	s.placeDragged(pos)
 	ms.moved = ms.moved || pos != ms.roomStart
 }
 
-// holdRoom returns where the room r goes when the cursor wants it at want:
-// the closest free place while that is within [roomHoldReach], else want
-// itself, over another room. It depends on want alone and not on the way
-// there, so a room lets go of a border and takes hold of the opposite one
-// at the same distance, and dragging back undoes a drag.
-func (s *Session) holdRoom(r Room, want gfx.Vec2) gfx.Vec2 {
-	free := s.world.freePlace(r, want)
+// draggedRooms are the dragged rooms with the positions they had when the
+// drag began, the grabbed one first. A room that a new text took away is left
+// out.
+func (s *Session) draggedRooms() []Room {
+	rooms := make([]Room, 0, len(s.mouse.roomItems))
+	for _, it := range s.mouse.roomItems {
+		if i := s.world.roomIndex(it.id); i >= 0 {
+			r := s.world.rooms[i]
+			r.Position = it.start
+			rooms = append(rooms, r)
+		}
+	}
+	return rooms
+}
+
+// placeDragged moves the dragged rooms so that the grabbed one is at pos.
+func (s *Session) placeDragged(pos gfx.Vec2) {
+	d := pos.Sub(s.mouse.roomStart)
+	for _, it := range s.mouse.roomItems {
+		if i := s.world.roomIndex(it.id); i >= 0 {
+			s.placeRoom(i, it.start.Add(d))
+		}
+	}
+}
+
+// holdRooms returns where the grabbed room goes when the cursor wants it at
+// want: the closest place where every dragged room is free while that is
+// within [roomHoldReach], else want itself, over another room. It depends on
+// want alone and not on the way there, so a room lets go of a border and takes
+// hold of the opposite one at the same distance, and dragging back undoes a
+// drag.
+func (s *Session) holdRooms(want gfx.Vec2) gfx.Vec2 {
+	free := s.world.freePlace(s.draggedRooms(), want)
 	if s.windowDist(want, free) <= roomHoldReach*s.gizmoPx() {
 		return free
 	}
 	return want
 }
 
-// landRoom ends a move of the room id: released over another room, it goes
-// to the closest free place, so a moved room never rests on another one. A
-// room dragged back to where it began stays there, overlapping or not.
-func (s *Session) landRoom(id string) {
-	i := s.world.roomIndex(id)
+// landRooms ends a move: rooms released over other ones go to the closest
+// free place together, so a moved room never rests on one that stayed. Rooms
+// dragged back to where they began stay there, overlapping or not.
+func (s *Session) landRooms() {
+	i := s.world.roomIndex(s.mouse.roomItems[0].id)
 	if i < 0 || s.world.rooms[i].Position == s.mouse.roomStart {
 		return
 	}
-	r := s.world.rooms[i]
-	s.placeRoom(i, s.world.freePlace(r, r.Position))
+	s.placeDragged(s.world.freePlace(s.draggedRooms(), s.world.rooms[i].Position))
+}
+
+// emitRoomMove reports the positions of the dragged rooms, as a [RoomMove]
+// for one room and as a [RoomsMove] for several, unless the drag ended where
+// it began.
+func (s *Session) emitRoomMove() {
+	var moves []RoomMove
+	for _, it := range s.mouse.roomItems {
+		if i := s.world.roomIndex(it.id); i >= 0 && s.world.rooms[i].Position != it.start {
+			p := s.world.rooms[i].Position
+			moves = append(moves, RoomMove{Room: it.id, X: p.X, Y: p.Y})
+		}
+	}
+	switch len(moves) {
+	case 0:
+	case 1:
+		s.emit(moves[0])
+	default:
+		s.emit(RoomsMove{Moves: moves})
+	}
 }
 
 // placeRoom moves the i-th room of the overview and its map to pos.
@@ -79,54 +124,102 @@ func (w *worldView) roomIndex(id string) int {
 	return slices.IndexFunc(w.rooms, func(r Room) bool { return r.ID == id })
 }
 
-// freePlace returns the position closest to want where the room r overlaps
-// no other room: want itself when it is free. Otherwise the room touches a
-// border of another room on at least one axis, and on the other axis it
-// touches one too or keeps want's value, so those are all the places tried.
-// In a world with a tile layer every place is on the tile grid: beside a
-// border that is off it, the room stops at the next whole tile.
-func (w *worldView) freePlace(r Room, want gfx.Vec2) gfx.Vec2 {
-	free := func(p gfx.Vec2) bool {
-		return !w.overlapsRoom(gfx.Rect{Min: p, Max: p.Add(r.Size)}, r.ID)
-	}
-	if free(want) {
+// freePlace returns the position closest to want where group[0] can be so
+// that no room of group overlaps a room outside of it, while the others keep
+// their distance to group[0]: want itself when it is free. Otherwise a room of
+// the group touches a border of another room on at least one axis, and on the
+// other axis one touches a border too or keeps want's value, so those are all
+// the places tried. In a world with a tile layer every place is on the tile
+// grid: beside a border that is off it, the group stops at the next whole tile.
+func (w *worldView) freePlace(group []Room, want gfx.Vec2) gfx.Vec2 {
+	if len(group) == 0 {
 		return want
 	}
-	tile, _ := w.tileGrid()
-	before := func(v, tile float32) float32 { return onTiles(v, tile, math.Floor) }
-	after := func(v, tile float32) float32 { return onTiles(v, tile, math.Ceil) }
-	xs, ys := []float32{want.X}, []float32{want.Y}
-	for _, rooms := range [][]Room{w.rooms, w.created} {
-		for _, o := range rooms {
-			if o.ID != r.ID {
-				b := o.Rect()
-				xs = append(xs, before(b.Min.X-r.Size.X, tile.CellSize.X), after(b.Max.X, tile.CellSize.X))
-				ys = append(ys, before(b.Min.Y-r.Size.Y, tile.CellSize.Y), after(b.Max.Y, tile.CellSize.Y))
-			}
-		}
+	blocks := w.blockedPlaces(group)
+	if !slices.ContainsFunc(blocks, func(b gfx.Rect) bool { return inside(want, b) }) {
+		return want
 	}
+	xs := make([]float32, 1, 1+2*len(blocks))
+	xs[0] = want.X
+	for _, b := range blocks {
+		xs = append(xs, b.Min.X, b.Max.X)
+	}
+	slices.Sort(xs)
+	xs = slices.Compact(xs) // rooms on a grid share most borders
 	sortByDistance(xs, want.X)
-	sortByDistance(ys, want.Y)
-	// Closest values first, so both loops stop at the first value that is
-	// already farther away than the best place: a world of hundreds of rooms
-	// tries few of its places on a tick of a drag.
+	// Closest values first, so the loop stops at the first value that is
+	// already farther away than the best place, and what is farther away than
+	// it is left out: a world of hundreds of rooms tries few of its places on a
+	// tick of a drag.
 	best, bestDist := want, float32(math.Inf(1))
+	var column []gfx.Rect // reused for every x
 	for _, x := range xs {
 		if abs32(x-want.X) >= bestDist {
 			break
 		}
-		for _, y := range ys {
-			p := gfx.Vec2{X: x, Y: y}
-			dist := p.Sub(want).Len()
-			if dist >= bestDist {
-				break
+		column = column[:0]
+		for _, b := range blocks {
+			if x > b.Min.X+overlapTolerance && x < b.Max.X-overlapTolerance {
+				column = append(column, b)
 			}
-			if free(p) {
-				best, bestDist = p, dist
-			}
+		}
+		p := gfx.Vec2{X: x, Y: closestGap(column, want.Y)}
+		if dist := p.Sub(want).Len(); dist < bestDist {
+			best, bestDist = p, dist
+			near := gfx.Rect{Min: want, Max: want}.Grow(dist)
+			blocks = slices.DeleteFunc(blocks, func(b gfx.Rect) bool { return !overlaps(b, near) })
 		}
 	}
 	return best
+}
+
+// blockedPlaces returns, for each room of group and each room outside of it,
+// the positions of group[0] that put the first over the second: those strictly
+// inside the rectangle. In a world with a tile layer its sides are on whole
+// tiles.
+func (w *worldView) blockedPlaces(group []Room) []gfx.Rect {
+	tile, _ := w.tileGrid()
+	others := slices.DeleteFunc(slices.Concat(w.rooms, w.created), func(o Room) bool {
+		return slices.ContainsFunc(group, func(r Room) bool { return r.ID == o.ID })
+	})
+	blocks := make([]gfx.Rect, 0, len(group)*len(others))
+	for _, r := range group {
+		off := r.Position.Sub(group[0].Position)
+		for _, o := range others {
+			b := o.Rect()
+			blocks = append(blocks, gfx.Rect{
+				Min: gfx.Vec2{X: onTiles(b.Min.X-r.Size.X-off.X, tile.CellSize.X, math.Floor), Y: onTiles(b.Min.Y-r.Size.Y-off.Y, tile.CellSize.Y, math.Floor)},
+				Max: gfx.Vec2{X: onTiles(b.Max.X-off.X, tile.CellSize.X, math.Ceil), Y: onTiles(b.Max.Y-off.Y, tile.CellSize.Y, math.Ceil)},
+			})
+		}
+	}
+	return blocks
+}
+
+// inside reports whether p is inside r by more than [overlapTolerance].
+func inside(p gfx.Vec2, r gfx.Rect) bool {
+	r = r.Grow(-overlapTolerance)
+	return p.X > r.Min.X && p.X < r.Max.X && p.Y > r.Min.Y && p.Y < r.Max.Y
+}
+
+// closestGap returns the y closest to want that is inside the height of none
+// of column by more than [overlapTolerance], the upper one of two as close. It sorts column.
+func closestGap(column []gfx.Rect, want float32) float32 {
+	slices.SortFunc(column, func(a, b gfx.Rect) int { return cmp.Compare(a.Min.Y, b.Min.Y) })
+	for i := 0; i < len(column); {
+		// Heights that overlap leave no gap between them.
+		top, bottom := column[i].Min.Y, column[i].Max.Y
+		for i++; i < len(column) && column[i].Min.Y < bottom-overlapTolerance; i++ {
+			bottom = max(bottom, column[i].Max.Y)
+		}
+		if want > top+overlapTolerance && want < bottom-overlapTolerance {
+			if want-top <= bottom-want {
+				return top
+			}
+			return bottom
+		}
+	}
+	return want
 }
 
 // onTiles rounds v to whole tiles from the world's origin; without a tile (0)
@@ -151,8 +244,8 @@ func (s *Session) windowDist(a, b gfx.Vec2) float32 {
 	return window(a).Sub(window(b)).Len()
 }
 
-// drawRoomLanding outlines the place the dragged room goes to when it is
-// released, while it is over another room.
+// drawRoomLanding outlines the places the dragged rooms go to when they are
+// released, while one is over another room.
 func (s *Session) drawRoomLanding(screen ebiten.FinalScreen) {
 	if s.mouse.mode != dragRoom || !s.mouse.moved {
 		return
@@ -161,8 +254,14 @@ func (s *Session) drawRoomLanding(screen ebiten.FinalScreen) {
 	if i < 0 {
 		return
 	}
-	r := s.world.rooms[i]
-	if free := s.world.freePlace(r, r.Position); free != r.Position {
-		s.strokeRect(screen, s.windowRect(gfx.Rect{Min: free, Max: free.Add(r.Size)}), roomSelectedColor)
+	group, pos := s.draggedRooms(), s.world.rooms[i].Position
+	free := s.world.freePlace(group, pos)
+	if free == pos {
+		return
+	}
+	d := free.Sub(s.mouse.roomStart)
+	for _, r := range group {
+		r.Position = r.Position.Add(d)
+		s.strokeRect(screen, s.windowRect(r.Rect()), roomSelectedColor)
 	}
 }

@@ -122,3 +122,35 @@ func TestResizeRoom(t *testing.T) {
 	_, err = ResizeRoom(doc, "nope", worldfile.Vec{}, worldfile.Vec{X: 8, Y: 8}, nil, nil)
 	wantErr(t, err, "no room")
 }
+
+func TestMoveRooms(t *testing.T) {
+	doc := []byte(testWorld)
+	got, err := MoveRooms(doc, []RoomPosition{{"c", worldfile.Vec{X: 160, Y: 32}}, {"b", worldfile.Vec{X: -16, Y: 8}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := mustWorld(t, got)
+	for id, want := range map[string]worldfile.Vec{"b": {X: -16, Y: 8}, "c": {X: 160, Y: 32}} {
+		if ref, _ := f.RoomRef(id); ref.Position != want {
+			t.Errorf("room %s at %v, want %v", id, ref.Position, want)
+		}
+	}
+	one, _ := MoveRoom(doc, "c", worldfile.Vec{X: 160, Y: 32})
+	if both, _ := MoveRoom(one, "b", worldfile.Vec{X: -16, Y: 8}); string(both) != string(got) {
+		t.Error("the text differs from one move after the other")
+	}
+	for _, tc := range []struct {
+		name  string
+		moves []RoomPosition
+		want  string
+	}{
+		{"none", nil, "no room to move"},
+		{"unknown", []RoomPosition{{Room: "b"}, {Room: "nope"}}, `no room "nope"`},
+		{"twice", []RoomPosition{{Room: "b"}, {Room: "b"}}, `room "b" is moved twice`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := MoveRooms(doc, tc.moves)
+			wantErr(t, err, tc.want)
+		})
+	}
+}
