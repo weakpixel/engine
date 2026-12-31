@@ -6,6 +6,7 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/room"
 	"github.com/weakpixel/engine/runtime/script"
@@ -58,5 +59,47 @@ func Leave(to) { print("leave") }
 		if n := countEntities(w); n != entities || heroes(w) != 0 {
 			t.Fatalf("after Stop: %d entities, %d heroes, want %d and 0", n, heroes(w), entities)
 		}
+	}
+}
+
+// TestStopRestoresScriptResources: every Play starts from the same values of
+// the resources that script libraries declare, those that init wrote too.
+func TestStopRestoresScriptResources(t *testing.T) {
+	var out strings.Builder
+	files := worldFiles(t, worldText(startAt, "[0]"))
+	files["lib/session/session.gs"] = &fstest.MapFile{Data: []byte(`package session
+
+// +game:resource
+type Session struct {
+	// +game:default=3
+	Lives int
+	Coins int
+}
+
+func init() { res.Session.Coins = 10 }
+
+type Drain struct{}
+
+func (d *Drain) Update(dt) {
+	print(res.Session.Lives, res.Session.Coins)
+	res.Session.Lives--
+	res.Session.Coins++
+}
+`)}
+	f := newFixtureFS(t, Config{Path: "w.world.json#start"}, files)
+	script.Install(f.e, script.Config{Output: &out, OnError: func(err error) { t.Error(err) }})
+	f.e.AddRunner(game.StageSimulate, "drain", script.System("lib/session", "Drain"))
+	f.update()
+	f.open(rowText(""))
+	f.updates(3)
+	for i := range 2 {
+		out.Reset()
+		f.s.Play()
+		f.updates(4)
+		if !strings.HasPrefix(out.String(), "3 10\n2 11\n") {
+			t.Fatalf("Play %d printed %q, want it to start at 3 10", i+1, out.String())
+		}
+		f.s.Stop()
+		f.updates(2)
 	}
 }

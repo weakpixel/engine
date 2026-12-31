@@ -1,9 +1,10 @@
-// Package decl reads the components a script library declares: struct types
-// marked +game:component in a goscript file. It turns each into a
-// god.ComponentSchema, the same schema the generator writes for an
-// equivalent Go struct, and reports where each declaration is, so a loader
-// can remove the declarations before compiling the file (library code names
-// its components as comp.<key>, like every script).
+// Package decl reads the components and resources a script library
+// declares: struct types marked +game:component or +game:resource in a
+// goscript file. It turns each into a god.ComponentSchema, the same schema
+// the generator writes for an equivalent Go struct, and reports where each
+// declaration is, so a loader can remove the declarations before compiling
+// the file (library code names them comp.<key> and res.<key>, like every
+// script).
 //
 // It depends on the standard library, god and internal/marker only, so tools
 // (wpix gen -scripts) and the engine share it without linking Ebiten.
@@ -27,12 +28,15 @@ type File struct {
 	Package string
 	// Components are the file's components, in source order.
 	Components []Component
+	// Resources are the file's resources, in source order. They are
+	// described like components; their Schema.Internal is false.
+	Resources []Component
 }
 
-// Component is one component declaration.
+// Component is one component or resource declaration.
 type Component struct {
-	// Schema is the component: key, doc, schema and internal flag. GoType is
-	// empty; RuntimeID and Decode are not set.
+	// Schema is the key, doc, schema and internal flag. GoType is empty;
+	// RuntimeID and Decode are not set.
 	Schema god.ComponentSchema
 	// TypeName is the struct's name in the script.
 	TypeName string
@@ -41,9 +45,9 @@ type Component struct {
 	Start, End int
 }
 
-// Parse reads the components of the library file name. Every problem is
-// reported, as "name:line:col: message" errors joined with errors.Join; the
-// components found are returned with them.
+// Parse reads the components and resources of the library file name. Every
+// problem is reported, as "name:line:col: message" errors joined with
+// errors.Join; the declarations found are returned with them.
 func Parse(name string, src []byte) (*File, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, name, src, parser.ParseComments|parser.SkipObjectResolution)
@@ -70,6 +74,23 @@ func Strip(src []byte, comps []Component) []byte {
 	return out
 }
 
+// kind is what a marked struct declares, as messages name it.
+type kind string
+
+const (
+	kindComponent kind = "component"
+	kindResource  kind = "resource"
+)
+
+// marker is the marker that declares the kind.
+func (k kind) marker() string { return "game:" + string(k) }
+
+// identity is the group and name a marker sets; empty when it does not.
+type identity struct {
+	group, name string
+	internal    bool
+}
+
 // reader holds one Parse.
 type reader struct {
 	fset *token.FileSet
@@ -77,8 +98,9 @@ type reader struct {
 	src  []byte
 	out  *File
 	errs []error
-	// components are the marked type names, for methods declared on them.
-	components map[string]bool
+	// kinds are the marked type names and what they declare, for methods
+	// declared on them.
+	kinds map[string]kind
 }
 
 func (r *reader) errorf(pos token.Pos, format string, args ...any) {
@@ -92,7 +114,7 @@ func (r *reader) diags(ds []marker.Diag) {
 }
 
 func (r *reader) read() {
-	r.components = map[string]bool{}
+	r.kinds = map[string]kind{}
 	for _, decl := range r.file.Decls {
 		g, ok := decl.(*ast.GenDecl)
 		if !ok || g.Tok != token.TYPE {
@@ -106,16 +128,33 @@ func (r *reader) read() {
 			}
 			set, ds := registry.Collect(doc, marker.DescribesType)
 			r.diags(ds)
-			mv, marked := set[markComponent]
-			if !marked {
+			comp, isComp := set[markComponent]
+			res, isRes := set[markResource]
+			var k kind
+			var id identity
+			switch {
+			case isComp && isRes:
+				r.errorf(ts.Pos(), "%s: a type is a component or a resource, not both", ts.Name.Name)
+				continue
+			case isComp:
+				args := comp.Value.(componentArgs)
+				k, id = kindComponent, identity{args.Group, args.Name, args.Internal}
+			case isRes:
+				args := res.Value.(resourceArgs)
+				k, id = kindResource, identity{group: args.Group, name: args.Name}
+			default:
 				r.checkFieldsUnmarked(ts)
 				continue
 			}
 			if len(g.Specs) != 1 {
-				r.errorf(ts.Pos(), "component %s: declare it in a type declaration of its own", ts.Name.Name)
+				r.errorf(ts.Pos(), "%s %s: declare it in a type declaration of its own", k, ts.Name.Name)
 				continue
 			}
-			r.component(g, ts, doc, mv.Value.(componentArgs))
+			if c, ok := r.declaration(k, g, ts, doc, id); ok && k == kindComponent {
+				r.out.Components = append(r.out.Components, c)
+			} else if ok {
+				r.out.Resources = append(r.out.Resources, c)
+			}
 		}
 	}
 	for _, decl := range r.file.Decls {
@@ -123,8 +162,12 @@ func (r *reader) read() {
 		if !ok || fd.Recv == nil || len(fd.Recv.List) != 1 {
 			continue
 		}
-		if name := recvName(fd.Recv.List[0].Type); r.components[name] {
+		name := recvName(fd.Recv.List[0].Type)
+		switch r.kinds[name] {
+		case kindComponent:
 			r.errorf(fd.Pos(), "method %s of component %s: components have no methods yet; write a function that takes the entity", fd.Name.Name, name)
+		case kindResource:
+			r.errorf(fd.Pos(), "method %s of resource %s: resources have no methods; write a function that uses res", fd.Name.Name, name)
 		}
 	}
 }
@@ -140,8 +183,8 @@ func recvName(t ast.Expr) string {
 	return ""
 }
 
-// checkFieldsUnmarked reports component field markers in a struct that is
-// not a component, where they would do nothing.
+// checkFieldsUnmarked reports field markers in a struct that is neither a
+// component nor a resource, where they would do nothing.
 func (r *reader) checkFieldsUnmarked(ts *ast.TypeSpec) {
 	st, ok := ts.Type.(*ast.StructType)
 	if !ok {
@@ -151,51 +194,52 @@ func (r *reader) checkFieldsUnmarked(ts *ast.TypeSpec) {
 		set, ds := registry.Collect(f.Doc, marker.DescribesField)
 		r.diags(ds)
 		if len(set) > 0 {
-			r.errorf(f.Pos(), "%s: field markers need +%s on the type", ts.Name.Name, markComponent)
+			r.errorf(f.Pos(), "%s: field markers need +%s or +%s on the type", ts.Name.Name, markComponent, markResource)
 			return
 		}
 	}
 }
 
-// component reads one marked struct.
-func (r *reader) component(g *ast.GenDecl, ts *ast.TypeSpec, doc *ast.CommentGroup, args componentArgs) {
+// declaration reads one marked struct. It returns false when it is no
+// declaration of the kind, which it reports.
+func (r *reader) declaration(k kind, g *ast.GenDecl, ts *ast.TypeSpec, doc *ast.CommentGroup, id identity) (Component, bool) {
 	name := ts.Name.Name
-	r.components[name] = true
+	r.kinds[name] = k
 	st, ok := ts.Type.(*ast.StructType)
 	if !ok || ts.TypeParams != nil || ts.Assign.IsValid() {
-		r.errorf(ts.Pos(), "component %s: a component is a struct type", name)
-		return
+		r.errorf(ts.Pos(), "%s %s: a %s is a struct type", k, name, k)
+		return Component{}, false
 	}
-	key := args.Name
+	key := id.name
 	if key == "" {
 		key = name
 	}
 	switch {
-	case args.Group != "" && !god.IsGroup(args.Group):
-		r.errorf(ts.Pos(), "component %s: +%s group %q must be a lower-case word ([a-z][a-z0-9]*)", name, markComponent, args.Group)
-		return
+	case id.group != "" && !god.IsGroup(id.group):
+		r.errorf(ts.Pos(), "%s %s: +%s group %q must be a lower-case word ([a-z][a-z0-9]*)", k, name, k.marker(), id.group)
+		return Component{}, false
 	case !god.IsName(key):
-		r.errorf(ts.Pos(), "component %s: +%s name %q must be an identifier that starts upper case", name, markComponent, key)
-		return
+		r.errorf(ts.Pos(), "%s %s: +%s name %q must be an identifier that starts upper case", k, name, k.marker(), key)
+		return Component{}, false
 	}
-	b := &builder{r: r, label: name}
+	b := &builder{r: r, kind: k, label: name}
 	schema := b.structSchema(st)
 	start := g.Pos()
 	if doc != nil && doc.Pos() < start {
 		start = doc.Pos()
 	}
-	r.out.Components = append(r.out.Components, Component{
+	return Component{
 		Schema: god.ComponentSchema{
-			Group:    args.Group,
+			Group:    id.group,
 			Name:     key,
 			Doc:      docText(doc, ts.Comment),
 			Schema:   schema,
-			Internal: args.Internal,
+			Internal: id.internal,
 		},
 		TypeName: name,
 		Start:    r.fset.Position(start).Offset,
 		End:      r.fset.Position(g.End()).Offset,
-	})
+	}, true
 }
 
 // docText is a declaration's documentation without marker lines, like the

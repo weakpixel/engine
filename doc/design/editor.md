@@ -130,7 +130,8 @@ The editor polls the device source itself because the paused input stage does no
 Play is `TickRun`, and `TickPause` while a `pause` holds it (no reset; `step` returns `TickStep` once, as in edit mode).
 Stop first takes the scene stack back to what it was at Play (`Engine.ResetScenes`), because a scene left open freezes the game below it in the next Play and can cover the room.
 Stop deletes the entities that did not exist when Play started (everything the game spawned), re-applies the document with every component forced and clears every tween, so no tween started during Play keeps animating the restored objects.
-Game state outside the document is the game's business (`Config.OnReset`).
+The resources that script libraries declare go back to the copy taken at Play ([script-libraries.md](script-libraries.md#resources-in-libraries)).
+Other game state outside the document is the game's business (`Config.OnReset`).
 
 **Pacing** picks the tick rate and skips unchanged frames; it has its own page, [editor-pacing.md](editor-pacing.md).
 

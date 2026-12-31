@@ -14,7 +14,7 @@ Now no object crosses, and only data does.
 
 - **Every world starts empty, also one without a script.**
   Two rules, one for worlds with a script and one for those without, would make a world behave by where the player came from.
-- **What crosses is a variable of a library.**
+- **What crosses is a variable or a resource of a library.**
   Libraries already outlive rooms, a script needs no new call for it, and the author sees in one place what the game remembers.
 - **The script is a library, named by its folder.**
   It can import, hold constants and use the checks and hot reload that libraries have.

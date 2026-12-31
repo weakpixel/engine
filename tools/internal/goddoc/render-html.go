@@ -18,6 +18,9 @@ var page = template.Must(template.New("page").Parse(pageTemplate))
 type htmlPage struct {
 	Title      string
 	Components []htmlComponent
+	Resources  []htmlComponent
+	// ResourcesNote introduces the resources.
+	ResourcesNote string
 }
 
 type htmlComponent struct {
@@ -39,10 +42,10 @@ func paragraphs(text string) []string {
 	return out
 }
 
-// componentID is the anchor of a component: its key with every character
-// but letters, digits, '-' and '_' replaced by '-'.
-func componentID(c *component) string {
-	return "comp-" + strings.Map(func(r rune) rune {
+// anchorID is the anchor of a component or resource: prefix and its key with
+// every character but letters, digits, '-' and '_' replaced by '-'.
+func anchorID(prefix string, c *component) string {
+	return prefix + strings.Map(func(r rune) rune {
 		if r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) {
 			return r
 		}
@@ -52,12 +55,23 @@ func componentID(c *component) string {
 
 // renderHTML writes doc as one self-contained HTML page.
 func renderHTML(w io.Writer, doc *document) error {
-	data := htmlPage{Title: doc.Title}
-	for _, c := range doc.Components {
-		data.Components = append(data.Components, htmlComponent{
-			ID: componentID(c), Key: c.Key, GoType: c.GoType, Type: c.Type, Doc: paragraphs(c.Doc),
+	return page.Execute(w, htmlPage{
+		Title:         doc.Title,
+		Components:    htmlComponents("comp-", doc.Components),
+		Resources:     htmlComponents("res-", doc.Resources),
+		ResourcesNote: resourcesNote,
+	})
+}
+
+// htmlComponents returns list as the template needs it, with anchors that
+// start with prefix.
+func htmlComponents(prefix string, list []*component) []htmlComponent {
+	var out []htmlComponent
+	for _, c := range list {
+		out = append(out, htmlComponent{
+			ID: anchorID(prefix, c), Key: c.Key, GoType: c.GoType, Type: c.Type, Doc: paragraphs(c.Doc),
 			Internal: c.Internal, Rows: c.Rows, Features: c.Features,
 		})
 	}
-	return page.Execute(w, data)
+	return out
 }

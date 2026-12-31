@@ -192,3 +192,40 @@ func TestLoadDocumentFeatures(t *testing.T) {
 		t.Fatalf("error = %v, want a feature conflict", err)
 	}
 }
+
+// TestResources checks that resources are merged like components, may share a
+// key with one, and are in every format.
+func TestResources(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, field string) string {
+		path := filepath.Join(dir, name)
+		data := `{"version":0,"generator":"wpix gen","components":[{"name":"Score","schema":{"type":"object"}}],
+			"resources":[{"name":"Score","doc":"Points of the run.","schema":{"type":"object","properties":{"` + field + `":{"type":"integer"}}}}]}`
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	a, b, other := write("a.god.json", "Total"), write("b.god.json", "Total"), write("c.god.json", "Best")
+	doc, err := loadDocument("T", []string{a, b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := doc.merged(); len(m.Components) != 1 || len(m.Resources) != 1 || m.Resources[0].Doc != "Points of the run." {
+		t.Fatalf("merged %+v", m)
+	}
+	var html strings.Builder
+	if err := renderHTML(&html, doc); err != nil {
+		t.Fatal(err)
+	}
+	for name, out := range map[string]string{"html": html.String(), "md": renderMarkdown(doc), "split": renderMarkdownSplit(doc)[splitResources]} {
+		if !strings.Contains(out, "Resources") || !strings.Contains(out, "Points of the run.") || !strings.Contains(out, "Total") {
+			t.Errorf("%s lacks the resource:\n%s", name, out)
+		}
+	}
+	checkLinks(t, map[string]string{"": renderMarkdown(doc)}, "")
+	checkLinks(t, renderMarkdownSplit(doc), splitIndex)
+	if _, err := loadDocument("T", []string{a, other}); err == nil || !strings.Contains(err.Error(), "resource Score differs from the one in") {
+		t.Fatalf("error = %v", err)
+	}
+}

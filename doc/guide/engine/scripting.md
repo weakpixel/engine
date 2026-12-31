@@ -250,11 +250,13 @@ Field types are `bool`, `string`, `int` (int64), `int8` to `int64`, `uint8` to `
 Keys are game-wide: a key that Go code or another library declares with another shape is reported (`<file>: component <key>: component "<key>" is already registered with another type (skipped)`) and the library loads without it.
 A component declared in a behavior fails to load: `<file>: components are declared in script libraries: move <Name> to a library in <package>/lib/<name>/`.
 
+**Resources.** A struct marked `+game:resource` declares a value that the whole game shares as `res.<Name>`: [declaring a resource](#declaring-a-resource-in-a-library).
+
 **The script of a world** is a library with the functions `Enter(from, spawn)` and `Leave(to)`, which the world file names ([worlds](worlds.md#the-world-script)).
 
 **State.** A library has one set of top-level vars, shared by every importer; `init()` runs once per load.
 Exported vars are not per-entity parameters: a library has no entity.
-State that must outlive a reload belongs in components or `res.ScriptData`.
+State that must outlive a reload belongs in components, a [declared resource](#declaring-a-resource-in-a-library) or `res.ScriptData`.
 
 **Loading.** With an asset library, a package's libraries load when its files become readable, before its entries and rooms: `global/` and `boot/` at boot, other packages when they are mounted.
 Without one, `Install` lists the asset root (`lib/<name>/` and `<package>/lib/<name>/`); a file system that cannot list folders needs the asset library, which serves a catalog.
@@ -412,7 +414,71 @@ A component literal `comp.g.N{A: 1}` names its fields; omitted fields are zero. 
 
 ## Resources
 
-`res.Name` is the ECS resource registered with `script.RegisterResource[T](group, name)` before `Install` (`res.group.Name` when `group` is not empty). Registering makes the type known to scripts; it does not add the resource, which Go sets and removes as it likes.
+A resource is one value that the whole game shares, such as the state of a play-through.
+Scripts read and write its fields as `res.Name.Field`, with no import.
+A script library declares one with a marker, and Go code gives scripts one of its own.
+
+- A resource is read-only itself: scripts write its fields, but never replace or remove it. `res.Session = x` is a compile error (`cannot assign to res.Session (read-only)`), and there are no resource literals. To reset one, write its fields.
+- References to resources follow the same one-call rule as components.
+- `world` has no resources, only the methods below. `Get` and `Set` are reserved resource names.
+
+### Declaring a resource in a library
+
+A struct marked `+game:resource` in a [script library](#script-libraries) is a resource:
+
+```go
+// global/lib/session/session.gs
+package session
+
+// Session is the state of one play-through.
+// +game:resource
+type Session struct {
+	// Lives is how often the hero may still die.
+	// +game:default=3
+	Lives int
+	Score int
+	// Checkpoint is where the hero comes back.
+	Checkpoint Vec2
+}
+
+// NewGame starts over.
+func NewGame() {
+	res.Session.Lives = 3
+	res.Session.Score = 0
+}
+```
+
+```go
+// forest/spike.gs
+package behavior
+
+func Enter(self, other) {
+	if other.RoomTraveler != nil {
+		res.Session.Lives--
+	}
+}
+```
+
+- **It exists once its library is loaded**, before the library's vars and `init()`, with its `+game:default` values and zero values elsewhere, so it is never `nil`. All libraries that load together know each other's resources and components, whatever their order.
+- **Markers.** `+game:resource` takes `group=` and `name=` like a component (`res.run.Stats`). Field types, `+game:default` and doc comments are those of [library components](#script-libraries). A `list` or `dict` field, `+game:editor` and methods are errors; keep a list in a library var or in `res.ScriptData`.
+- **It lives as long as the game.** Room and world changes, a hot reload and an unmounted package keep the values. A reload runs `init()` again, so what `init()` writes is written again. A change of the fields is reported (`<library>: resources changed: restart the game to apply`), and until then the old fields stay.
+- **In the editor**, Stop brings back the values from before Play.
+- **Keys are game-wide and have one owner.** A key that Go code or another library has is reported and skipped, also with the same fields: `<file>: resource <key>: library <library> declares it already (skipped)`. A component may have the same name: `comp.Session` and `res.Session` are two things.
+- **Outside a library** it fails to load: `<file>: resources are declared in script libraries: move <Name> to a library in <package>/lib/<name>/`.
+- **Go code cannot reach it.** A resource that both need is one of Go's.
+- An `Entity` in a resource can be gone after a world change (`world.Alive`), and an asset handle in it does not keep the asset loaded.
+
+Which place for shared state:
+
+| | Type checks | Start values | Keeps its value on hot reload | Import |
+| --- | --- | --- | --- | --- |
+| Declared resource, `res.Session.Lives` | yes | yes | yes | no |
+| Library var, `session.Lives` | yes | yes | no | yes |
+| Shared bag, `res.ScriptData.lives` | no | no | yes | no |
+
+### Resources of Go code
+
+`res.Name` is also the ECS resource registered with `script.RegisterResource[T](group, name)` before `Install` (`res.group.Name` when `group` is not empty). Registering makes the type known to scripts; it does not add the resource, which Go sets and removes as it likes.
 
 ```go
 // Go, before script.Install:
@@ -427,9 +493,7 @@ if s := res.Settings; s != nil {
 res.Settings.Lives = 3 // fails at run time when the resource is not set
 ```
 
-- A resource is read-only for scripts: they read and write its fields, but never create, replace or remove it. `res.Settings = x` is a compile error (`cannot assign to res.Settings (read-only)`), and a script never names a resource's type, so there are no resource literals. To reset one, write its fields or call an exported Go function.
-- A missing resource reads as `nil`. References to resources follow the same one-call rule as components.
-- `world` has no resources, only the methods below. `Get` and `Set` are reserved resource names.
+- Go owns when it exists; a missing one reads as `nil`.
 
 ## World
 

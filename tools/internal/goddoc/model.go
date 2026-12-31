@@ -27,11 +27,13 @@ const generatorName = "wpix doc"
 type document struct {
 	Title      string
 	Components []*component // sorted by key
+	Resources  []*component // of script libraries, sorted by key
 	Features   []god.Feature
 	Presets    []god.Preset // both sorted by key
 }
 
-// component is a component type.
+// component is a component type, or a resource, which is described the same
+// way.
 type component struct {
 	Group, Name string
 	Key         string // "Name" or "group.Name", unique: used as title and anchor
@@ -64,19 +66,30 @@ type godFile struct {
 	Generator  string                `json:"generator"`
 	Package    string                `json:"package,omitempty"`
 	Components []god.ComponentSchema `json:"components"`
+	Resources  []god.ComponentSchema `json:"resources,omitempty"`
 	Features   []god.Feature         `json:"features,omitempty"`
 	Presets    []god.Preset          `json:"presets,omitempty"`
 }
 
-// loadDocument reads and merges the definition files. Components, features
-// and presets merge by key: identical definitions (docs ignored) collapse
+// loadDocument reads and merges the definition files. Components, resources,
+// features and presets merge by key: identical definitions (docs ignored) collapse
 // into one, a different definition under the same key is an error naming
 // both files. An "objects" array (GOD files from before object classes
 // left the GOD) is ignored. All problems (unreadable file, bad JSON,
 // unsupported version, conflicts) are reported together.
 func loadDocument(title string, files []string) (*document, error) {
 	var errs []error
-	comps := map[string]*component{}
+	comps, resources := map[string]*component{}, map[string]*component{}
+	merge := func(into map[string]*component, what, source string, list []god.ComponentSchema) {
+		for _, cs := range list {
+			key := cs.Key()
+			if prev := into[key]; prev == nil {
+				into[key] = newComponent(cs, source)
+			} else if !sameComponent(prev.def, cs) {
+				errs = append(errs, fmt.Errorf("%s: %s %s differs from the one in %s", source, what, key, prev.Source))
+			}
+		}
+	}
 
 	var loaded []godFile
 	var sources []string
@@ -100,16 +113,8 @@ func loadDocument(title string, files []string) (*document, error) {
 	}
 
 	for i, f := range loaded {
-		for _, cs := range f.Components {
-			key := cs.Key()
-			if prev := comps[key]; prev != nil {
-				if !sameComponent(prev.def, cs) {
-					errs = append(errs, fmt.Errorf("%s: component %s differs from the one in %s", sources[i], key, prev.Source))
-				}
-				continue
-			}
-			comps[key] = newComponent(cs, sources[i])
-		}
+		merge(comps, "component", sources[i], f.Components)
+		merge(resources, "resource", sources[i], f.Resources)
 	}
 	features := map[string]god.Feature{}
 	presets := map[string]god.Preset{}
@@ -142,6 +147,9 @@ func loadDocument(title string, files []string) (*document, error) {
 	doc := &document{Title: title}
 	for _, k := range slices.Sorted(maps.Keys(comps)) {
 		doc.Components = append(doc.Components, comps[k])
+	}
+	for _, k := range slices.Sorted(maps.Keys(resources)) {
+		doc.Resources = append(doc.Resources, resources[k])
 	}
 	for _, k := range slices.Sorted(maps.Keys(features)) {
 		doc.Features = append(doc.Features, features[k])
@@ -195,6 +203,9 @@ func (doc *document) merged() godFile {
 	f := godFile{Version: supportedVersion, Generator: generatorName, Components: []god.ComponentSchema{}, Features: doc.Features, Presets: doc.Presets}
 	for _, c := range doc.Components {
 		f.Components = append(f.Components, c.def)
+	}
+	for _, r := range doc.Resources {
+		f.Resources = append(f.Resources, r.def)
 	}
 	return f
 }

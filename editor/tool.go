@@ -178,6 +178,9 @@ func (s *Session) Play() {
 		s.playEntities[en] = true
 	}
 	s.playScenes = s.e.Scenes()
+	if s.scripts != nil {
+		s.playResources = s.scripts.ResourceValues()
+	}
 	if s.cfg.Stage == nil {
 		s.editCamera = *s.e.Camera()
 		if s.editCamSet {
@@ -203,7 +206,8 @@ func (s *Session) Play() {
 // created during Play are deleted, the document's
 // objects are restored from the document (every component, and objects the
 // game deleted come back), the selection is kept by id, every tween is
-// cleared, Config.OnReset is called and the editor camera returns (a
+// cleared, the resources of script libraries get their values from before
+// Play, Config.OnReset is called and the editor camera returns (a
 // [Stage] kept it). It emits [Mode]. Stopping in edit mode is a no-op.
 func (s *Session) Stop() {
 	if !s.play {
@@ -256,6 +260,10 @@ func (s *Session) Stop() {
 	}
 	s.e.ResetWorldLayers()
 	s.e.ResetPost()
+	// The next Play starts from the same script resources as this one.
+	if s.scripts != nil {
+		s.scripts.SetResourceValues(s.playResources)
+	}
 	if s.cfg.OnReset != nil {
 		s.cfg.OnReset(s.e)
 	}

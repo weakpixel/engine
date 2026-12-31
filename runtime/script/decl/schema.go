@@ -16,10 +16,11 @@ import (
 	"github.com/weakpixel/engine/runtime/god"
 )
 
-// builder builds the schema of one component.
+// builder builds the schema of one component or resource.
 type builder struct {
 	r     *reader
-	label string // the component's type name, for messages
+	kind  kind
+	label string // the type name, for messages
 }
 
 // pendingShowIf is a showIf condition waiting for the struct's siblings.
@@ -30,7 +31,7 @@ type pendingShowIf struct {
 	label string
 }
 
-// structSchema describes a component struct like the generator describes
+// structSchema describes a marked struct like the generator describes
 // the equivalent Go struct: one property per field, in declaration order,
 // none required.
 func (b *builder) structSchema(st *ast.StructType) *god.TypeSchema {
@@ -46,7 +47,7 @@ func (b *builder) structSchema(st *ast.StructType) *god.TypeSchema {
 		for _, id := range f.Names {
 			label := b.label + "." + id.Name
 			if !token.IsExported(id.Name) {
-				b.r.errorf(id.Pos(), "%s: a component field starts upper case (it is a property of the component)", label)
+				b.r.errorf(id.Pos(), "%s: a %s field starts upper case (it is a property of the %s)", label, b.kind, b.kind)
 				continue
 			}
 			if _, dup := out.Properties[id.Name]; dup {
@@ -60,7 +61,9 @@ func (b *builder) structSchema(st *ast.StructType) *god.TypeSchema {
 			if lines := set.Lines(markDefault); len(lines) > 0 {
 				b.applyDefaults(label, prop, lines)
 			}
-			if mv, ok := set[markEditor]; ok {
+			if mv, ok := set[markEditor]; ok && b.kind == kindResource {
+				b.r.errorf(mv.Pos, "%s: +%s is for components: no editor shows a resource", label, markEditor)
+			} else if ok {
 				args := mv.Value.(gamemark.EditorArgs)
 				h, problems := gamemark.EditorHints(args, prop)
 				for _, msg := range problems {
@@ -102,7 +105,7 @@ var integerBits = map[string]int{"int8": 8, "uint8": 8, "int16": 16, "uint16": 1
 func (b *builder) fieldType(label string, t ast.Expr) (*god.TypeSchema, bool) {
 	id, ok := t.(*ast.Ident)
 	if !ok {
-		b.r.errorf(t.Pos(), "%s: a component field has a type of its own: %s is not one (use bool, string, int, float, a sized number, Vec2, Rect, Color, Entity or an asset type)", label, exprText(t))
+		b.r.errorf(t.Pos(), "%s: a %s field has a type of its own: %s is not one (use bool, string, int, float, a sized number, Vec2, Rect, Color, Entity or an asset type)", label, b.kind, exprText(t))
 		return nil, false
 	}
 	switch name := id.Name; {
@@ -139,10 +142,12 @@ func (b *builder) fieldType(label string, t ast.Expr) (*god.TypeSchema, bool) {
 		return &god.TypeSchema{Type: "string", Format: "asset", XAsset: assetKinds[name]}, true
 	case name == "uint" || name == "uintptr" || name == "byte" || name == "rune":
 		b.r.errorf(t.Pos(), "%s: %s has no fixed size in a file: use uint8, uint16, uint32, uint64 or int", label, name)
+	case b.kind == kindResource && (name == "any" || name == "list" || name == "dict" || name == "func"):
+		b.r.errorf(t.Pos(), "%s: %s is not a resource field type (use a sized type, or keep the value in res.ScriptData)", label, name)
 	case name == "any" || name == "list" || name == "dict" || name == "func":
 		b.r.errorf(t.Pos(), "%s: %s is not a component field type: a component holds data the editor can show (use a sized type, or keep the value in res.ScriptData)", label, name)
 	default:
-		b.r.errorf(t.Pos(), "%s: %s is not a component field type (use bool, string, int, float, a sized number, Vec2, Rect, Color, Entity or an asset type)", label, name)
+		b.r.errorf(t.Pos(), "%s: %s is not a %s field type (use bool, string, int, float, a sized number, Vec2, Rect, Color, Entity or an asset type)", label, name, b.kind)
 	}
 	return nil, false
 }

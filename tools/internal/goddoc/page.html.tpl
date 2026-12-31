@@ -1,3 +1,35 @@
+{{define "entry" -}}
+<section id="{{.ID}}" data-filter="{{.Key}}">
+<h3>{{.Key}}</h3>
+{{- range .Doc}}
+<p>{{.}}</p>
+{{- end}}
+{{- if .GoType}}
+<p>Go type: <code>{{.GoType}}</code></p>
+{{- end}}
+{{- if .Internal}}
+<p><em>Internal: run-time state editors hide; only features add it.</em></p>
+{{- end}}
+{{- if .Rows}}
+<details open>
+<summary>Fields</summary>
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Nullable</th><th>Description</th></tr></thead>
+<tbody>
+{{- range .Rows}}
+<tr><td><code>{{.Name}}</code></td><td><code>{{.Type}}</code>{{if .Runtime}} <em>(runtime)</em>{{end}}</td><td>{{if .Required}}yes{{end}}</td><td>{{if .Nullable}}yes{{end}}</td><td>{{.Description}}{{if .Values}}<ul class="values">{{range .Values}}<li><code>{{.Value}} {{.Name}}</code>{{if .Doc}}: {{.Doc}}{{end}}</li>{{end}}</ul>{{end}}{{if .Default}} <span class="default">Default: <code>{{.Default}}</code></span>{{end}}</td></tr>
+{{- end}}
+</tbody>
+</table>
+</details>
+{{- else}}
+<p>Type: <code>{{.Type}}</code></p>
+{{- end}}
+{{- if .Features}}
+<p class="used">Features:{{range .Features}} {{.}}{{end}}</p>
+{{- end}}
+</section>
+{{- end -}}
 <!doctype html>
 <html lang="en">
 <head>
@@ -84,40 +116,28 @@ try { var t = localStorage.getItem("god-doc-theme"); if (t === "light" || t === 
 {{- end}}
 </ul>
 </div>
+{{- if .Resources}}
+<div id="tab-resources">
+<h2>Resources</h2>
+<ul>
+{{- range .Resources}}
+<li data-filter="{{.Key}}"><a href="#{{.ID}}">{{.Key}}</a></li>
+{{- end}}
+</ul>
+</div>
+{{- end}}
 </nav>
 <main>
 <h2 class="part">Components</h2>
 {{- range .Components}}
-<section id="{{.ID}}" data-filter="{{.Key}}">
-<h3>{{.Key}}</h3>
-{{- range .Doc}}
-<p>{{.}}</p>
+{{template "entry" .}}
 {{- end}}
-{{- if .GoType}}
-<p>Go type: <code>{{.GoType}}</code></p>
+{{- if .Resources}}
+<h2 class="part">Resources</h2>
+<p>{{.ResourcesNote}}</p>
+{{- range .Resources}}
+{{template "entry" .}}
 {{- end}}
-{{- if .Internal}}
-<p><em>Internal: run-time state editors hide; only features add it.</em></p>
-{{- end}}
-{{- if .Rows}}
-<details open>
-<summary>Fields</summary>
-<table>
-<thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Nullable</th><th>Description</th></tr></thead>
-<tbody>
-{{- range .Rows}}
-<tr><td><code>{{.Name}}</code></td><td><code>{{.Type}}</code>{{if .Runtime}} <em>(runtime)</em>{{end}}</td><td>{{if .Required}}yes{{end}}</td><td>{{if .Nullable}}yes{{end}}</td><td>{{.Description}}{{if .Values}}<ul class="values">{{range .Values}}<li><code>{{.Value}} {{.Name}}</code>{{if .Doc}}: {{.Doc}}{{end}}</li>{{end}}</ul>{{end}}{{if .Default}} <span class="default">Default: <code>{{.Default}}</code></span>{{end}}</td></tr>
-{{- end}}
-</tbody>
-</table>
-</details>
-{{- else}}
-<p>Type: <code>{{.Type}}</code></p>
-{{- end}}
-{{- if .Features}}
-<p class="used">Features:{{range .Features}} {{.}}{{end}}</p>
-{{- end}}
-</section>
 {{- end}}
 </main>
 <script>

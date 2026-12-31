@@ -184,6 +184,27 @@ func TestWorldScripts(t *testing.T) {
 	w.check(t, w.out.String(), "leave land to land/w.world.json\nenter land from land/w.world.json on door health 1\n", "walker")
 }
 
+// TestWorldScriptsResource: a resource of a library crosses a world change
+// like a variable.
+func TestWorldScriptsResource(t *testing.T) {
+	files := worldScriptFiles()
+	files["global/lib/state/state.gs"] = `package state
+
+// +game:resource
+type Hero struct {
+	// +game:default=3
+	Health int
+}
+
+func Health() { return res.Hero.Health }
+func Hurt() { res.Hero.Health -= 1 }
+`
+	w := startWorldScripts(t, files)
+	w.check(t, w.out.String(), "enter land from  on door health 3\n", "walker")
+	w.check(t, w.goTo(t, "caves/c.world.json", "", "door"),
+		"leave land to caves/c.world.json\nenter caves from land/w.world.json on door health 2\n", "bubbles diver")
+}
+
 // TestWorldChangeFromScene: a scene that freezes the game closes when it
 // changes the world.
 func TestWorldChangeFromScene(t *testing.T) {

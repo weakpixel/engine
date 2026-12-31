@@ -34,8 +34,8 @@ var reservedResourceNames = []string{"Get", "Set"}
 // from scripts as res.Name (group "") or res.group.Name. The field is
 // read-only: reading it gives a reference to the World's resource, nil when
 // it is not set, and writing its fields writes the resource, but scripts
-// never create, replace or remove a resource and never name its type; Go
-// owns when it exists. Register resource types before [Install], like
+// never create, replace or remove a resource of Go code; Go owns when it
+// exists. (A script library declares its own with +game:resource.) Register resource types before [Install], like
 // component types; registering the same type under the same key again is a
 // no-op.
 //

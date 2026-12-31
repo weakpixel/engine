@@ -42,7 +42,7 @@ Pages stay under 16 KB and hold one sentence per line (`TestDesignPageBudget` in
 | [script-engine-api.md](script-engine-api.md) | The engine API in scripts beyond the first namespaces: scenes, rooms, particles, animation, speech, collision and physics, debug drawing | Built; scenes from scripts, a general event API not yet |
 | [script-games.md](script-games.md) | Games made of goscript only: `scriptgame`, `game.gs`'s `main` and the `engine` setup namespace, the `wpix-runtime` command | Built, with the browser editor files and Studio support |
 | [releases.md](releases.md) | The release PR, tags, the release assets and `build.sh`, publishing, PR title rules | Built; signing, automatic bumps in hosts not yet |
-| [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components, systems as struct types, loading, unmounting and hot reload | Built; methods on library components not yet |
+| [script-libraries.md](script-libraries.md) | Script libraries: goscript imports, libraries in asset packages, their components and resources, systems as struct types, loading, unmounting and hot reload | Built; methods on library components not yet |
 | [tilemaps.md](tilemaps.md) | The tile model (`Cell`, `Shape`, tile and image layers), missing tilesets | Built |
 | [worlds.md](worlds.md) | The world format (`*.world.json`), the only level format: bands, rooms, layer resolution, the world scope | Built, with editing in the level editor; writing a converted Tiled map not yet |
 | [world-script.md](world-script.md) | What belongs to a world, the change from one world to another, the script of a world | Built |

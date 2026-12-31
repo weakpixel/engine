@@ -306,8 +306,11 @@ type godFile struct {
 	// packages' (see writeSpecs).
 	Package    string                `json:"package"`
 	Components []god.ComponentSchema `json:"components"`
-	Features   []god.Feature         `json:"features,omitempty"`
-	Presets    []god.Preset          `json:"presets,omitempty"`
+	// Resources are the resources script libraries declare; only
+	// scripts.god.json has them.
+	Resources []god.ComponentSchema `json:"resources,omitempty"`
+	Features  []god.Feature         `json:"features,omitempty"`
+	Presets   []god.Preset          `json:"presets,omitempty"`
 }
 
 // renderJSON produces the Game Object Definition of pkg, or nil if there is
