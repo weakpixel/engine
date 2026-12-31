@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/weakpixel/engine/compare/v0.6.0...v0.7.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* say what a collider is with Category and ReactsTo names ([#194](https://github.com/weakpixel/engine/issues/194))
+
+### Features
+
+* give a tile its own collision category ([#196](https://github.com/weakpixel/engine/issues/196)) ([7cf9cc0](https://github.com/weakpixel/engine/commit/7cf9cc0a6e5f7c362b8a82033925512719b03ca5))
+* say what a collider is with Category and ReactsTo names ([#194](https://github.com/weakpixel/engine/issues/194)) ([b66ca5c](https://github.com/weakpixel/engine/commit/b66ca5c925bbd2c917b85320674e2b581a492111))
+
 ## [0.6.0](https://github.com/weakpixel/engine/compare/v0.5.2...v0.6.0) (2026-12-31)
 
 
