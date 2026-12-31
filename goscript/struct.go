@@ -89,6 +89,9 @@ type annotation struct {
 	kind Kind        // KindNil: any
 	st   *structType // KindStruct
 	host *Type       // KindHost
+	// pointer is set for *T, whose unassigned vars and fields are nil for
+	// the types that have a zero value of their own.
+	pointer bool
 }
 
 // anyAnnotation is the type of x.(any): any value but nil.

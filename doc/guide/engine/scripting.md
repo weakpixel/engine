@@ -296,13 +296,49 @@ stage := maybe(other.ScriptData.quest.stage) // nil when other has no quest
 | Script | Go | Notes |
 | --- | --- | --- |
 | `int`, `float`, `bool`, `string` | `int64`, `float64`, `bool`, `string` | Component fields of any int or float size read and write as these. |
-| `Vec2`, `vec2(x, y)`, `Vec2{X: x, Y: y}` | `xmath.Vec2` | `+` and `-` between vectors, `*` and `/` by a number, unary `-`, fields `X`, `Y`, methods `Len()`, `Norm()`, `Dot(v)`, `Angle()`. |
+| `Vec2`, `vec2(x, y)`, `Vec2{X: x, Y: y}` | `xmath.Vec2` | `+` and `-` between vectors, `*` and `/` by a number, unary `-`, fields `X`, `Y` and [methods](#vec2-and-rect-methods). |
+| `Rect`, `rect.XYWH(x, y, w, h)`, `rect.Centered(c, size)`, `Rect{Min: a, Max: b}` | `xmath.Rect` | Fields `Min` (inside) and `Max` (outside) and [methods](#vec2-and-rect-methods). Shared, not copied, see below. |
 | `Color`, `rgba(r, g, b, a)` | `gfx.Color` | Channels 0..255 as fields `R`, `G`, `B`, `A`; prints as `#rrggbbaa`. |
 | `Entity` | `ecs.Entity` | Compares with `==`; the zero entity reads as `nil`. |
 | `Sprite`, `Font`, `Clip`, `Shader`, `Sound`, `Music`, `Prefab`, `Effect`, `Voice`, `Dialogue`, `Script` | `gfx.SpriteHandle`, ... `gfx.ScriptHandle` | Asset handles: read from and assigned to component fields and parameters, compared with `==`; the zero handle reads as `nil`. A function that takes a handle also takes the asset's key ([engine namespaces](#engine-namespaces)). |
 | `list{...}`, `dict{...}`, script structs, closures | | The language's own values: [lists and dictionaries](#lists-and-dictionaries), structs and closures are described in [the language guide](goscript.md). |
 
 `Vec2`, `Color`, `Entity` and asset handles live inside the script value itself, so making them and computing with them never allocates.
+
+A `Rect` is too big for that: each new one allocates, and assigning one does not copy it.
+After `b := a`, writing `b.Min.X` changes `a` too, and `a == b` asks whether both are the same rectangle, not whether their corners are equal.
+To get a copy, write `Rect{Min: a.Min, Max: a.Max}`.
+A rectangle read from a component field is a reference into the component, valid only during that call.
+
+A variable declared without a value starts at zero, as in Go: `var v Vec2` is `vec2(0, 0)`, `var c Color` is `rgba(0, 0, 0, 0)` and `var r Rect` is a new empty rectangle.
+`Vec2` and `Color` fields of a script struct start at zero too; a `Rect` field starts as `nil`, like a field that holds another struct.
+An `Entity` or asset handle starts as `nil`.
+
+### Vec2 and Rect methods
+
+The methods do what those of [`xmath`](math.md) do. None changes the value it is called on.
+
+| Type | Methods |
+| --- | --- |
+| `Vec2` to a number | `Len()`, `LenSq()`, `Dist(v)`, `DistSq(v)`, `Dot(v)`, `Angle()`, `AngleTo(v)` |
+| `Vec2` to a `Vec2` | `Norm()`, `WithLen(l)`, `ClampLen(l)`, `Rotate(a)`, `Perp()`, `Project(v)`, `Reflect(normal)`, `Approach(target, step)`, `Damp(target, halfLife, dt)`, `Min(v)`, `Max(v)`, `Clamp(lo, hi)`, `Abs()`, `Floor()`, `Round()`, `Snap(step)` |
+| `Vec2` to a bool | `IsZero()` |
+| `Rect` to a number, a `Vec2` or a bool | `W()`, `H()`, `Size()`, `Center()`, `ClampPoint(p)`, `Empty()`, `Contains(p)`, `ContainsRect(r)`, `Overlaps(r)` |
+| `Rect` to a new `Rect` | `Intersect(r)`, `Union(r)`, `Translate(d)`, `Grow(m)`, `GrowV(m)`, `Lerp(r, t)` |
+
+```go
+func Update(self, dt) {
+	pos := self.Transform.Pos
+	target := vec2(160, 90)
+	if pos.Dist(target) > 2 {
+		self.Transform.Pos = pos.Approach(target, 40*dt)
+	}
+	zone := rect.Centered(target, vec2(48, 48))
+	if zone.Contains(pos) {
+		debug.Rect(zone.Grow(4), rgba(0, 255, 0, 255))
+	}
+}
+```
 
 ## Lists and dictionaries
 
@@ -383,6 +419,7 @@ func Update(self, dt) {
 }
 ```
 
+`list` and `dict` are type names as well, but say nothing about what is inside.
 A list item, a dict entry, an unannotated parameter and a variable declared `any` have no known type: their uses are checked when the script runs.
 A type assertion gives such a value a type: `e := v.(Enemy)` stops the script with `cannot use int as Enemy in type assertion` when `v` is not an `Enemy`, and `e, ok := v.(Enemy)` gives the zero value and false instead.
 A dict parameter (`func apply(cfg dict)`) checks that callers pass a dict, not which keys it has; use a struct when the compiler should check the fields.
@@ -524,9 +561,9 @@ for e := range world.Query(comp.Transform, comp.game.Enemy).Without(comp.game.Fr
 | Never allocates | Allocates (by design) |
 | --- | --- |
 | Calling `Update`, query loops, component and resource field reads and writes, `Transform.Teleport` | Component literals, `world.Spawn`, `prefab.Spawn`, assigning a component, `world.Remove`, `world.Despawn` (queued commands) |
-| Input reads, `sound.Play` with a key, `camera.AddTrauma`, `math` functions, `collision.Raycast`, collision query loops, `physics.MoveAndSlide`, `anim.Play` of the playing clip, `debug` drawing | The first call with each asset key built at run time (it loads the asset), a `Rect` a function returns (`Room.Bounds` too), `log.Print`, `speech.Say` (it composes the line), `particles.Play`, assigning an optional field |
+| Input reads, `sound.Play` with a key, `camera.AddTrauma`, `math` functions, `collision.Raycast`, collision query loops, `physics.MoveAndSlide`, `anim.Play` of the playing clip, `debug` drawing | The first call with each asset key built at run time (it loads the asset), a new `Rect` (`rect.XYWH`, a literal, `var r Rect`, `r.Grow`, `Room.Bounds`), `log.Print`, `speech.Say` (it composes the line), `particles.Play`, assigning an optional field |
 | Running behaviors (`Update`, parameter reads and writes), bag reads | A behavior entity's first run (its parameter slice), a new bag, a bag gaining a key |
-| `Vec2`, `Color` and `Entity` values and math | String concatenation, lists, dicts, closures, script structs |
+| `Vec2`, `Color` and `Entity` values and math, `Rect` methods that return no `Rect` | String concatenation, lists, dicts, closures, script structs |
 | `world.Query(...)` after its first call | The first call of each distinct query |
 
 `script/alloc_test.go` and `TestAllocsEngineAPI` check the left column at 0 allocs/op. `BenchmarkMove1000` (a query over 1000 entities, two component reads, a vector multiply-add and a write each) runs at about 0.17 ms per tick against 0.007 ms for the same `ecs.View2` loop in Go; `BenchmarkBehaviors1000`, the same work as 1000 behaviors, at about 0.25 ms.
@@ -579,7 +616,7 @@ func Update(self, dt) {
 | `camera` | `AddTrauma(t)`, `Snap()`, `SetBounds(rect)`, `Pos()`, `Zoom()`, `SetZoom(z)`, `Follow(e)`: at the end of the stage `e` gets a `camera.Target` and every other entity loses its one ([camera](camera.md)). |
 | `prefab` | `Spawn(prefab, overrides...)` queues spawning the prefab with component overrides and returns the root entity, owned by the system's scene like `world.Spawn`; it fails for a prefab that is not ready. `SpawnOnLayer(prefab, layer, overrides...)` spawns it on a layer, such as `room.Layer("status")` ([screen layers](screen-layers.md#putting-something-on-it)). `Load(key)` returns the handle of a key and starts loading it, `Ready(prefab)` reports whether it can spawn ([prefabs](game-objects.md#prefabs)). |
 | `math` | `Lerp`, `InvLerp`, `Clamp`, `Abs`, `Min`, `Max`, `Sqrt`, `Pow`, `Sin`, `Cos`, `Atan2`, `Floor`, `Ceil`, `Round`, `Sign`, `Deg`, `Rad` on floats; `LerpVec(a, b, t)` and `FromAngle(a)` on `Vec2`; the easings `EaseLinear`, `EaseInQuad` to `EaseOutBounce` of [math](math.md); the constant `math.Pi`; `Seed(n)`, `Rand()`, `RandRange(lo, hi)` and `RandInt(lo, hi)` (both ends included) from a random source per engine, seeded with 1 until `Seed`. |
-| `rect` | `XYWH(x, y, w, h)`, `Centered(c, size)`, `Contains(r, p)`, `Overlaps(a, b)`, `Center(r)`, `Size(r)` on `xmath.Rect` values (fields `Min` and `Max`). |
+| `rect` | `XYWH(x, y, w, h)` and `Centered(c, size)` make a `Rect`; the rest are its [methods](#vec2-and-rect-methods). |
 | `log` | `Print(values...)` writes the values with the Go `log` package, prefixed `script: `. |
 | `scene` | `Push(name)`, `Replace(name)` and `Pop()` queue a change of the scene stack like the Engine's calls, for scenes the game added with `Engine.AddScene` ([scenes](engine.md#scenes)); `PushOnLayer(name, layer)` and `ReplaceOnLayer(name, layer)` open a scene on a render layer, such as a [screen layer](screen-layers.md#menus), and `Layer()` is that layer for the scene running the script; `Top()` is the name of the top scene, `Name()` the name of the scene running the script. An unknown name, and `Pop` or `Replace` with only the root on the stack, are script errors. |
 | `room` | `GoTo(id, spawn)`, `GoToWith(id, spawn, transition, out, in)` (`""` for the default transition; both seconds negative keep [the transition's own](rooms.md#custom-transitions)), `GoToWorld(world, id, spawn)` for a room of another [world](worlds.md) (`id` `""` is its default room), which [starts empty](rooms.md#several-worlds), `RestartWorld(id, spawn)`, `Room()`, `World()`, `Busy()`, and `JustEntered()`, true in the tick of a swap and the next one ([rooms](rooms.md)). `Scrolled()` is true when the hero came into the current room across an [open border](rooms.md#open-borders). `Current()`, `At(pos)` and `Of(entity)` return a `Room` (or nil), and `Loaded()` the list of them; two are equal when they are the same room. Without `room.Install` the calls on ids fail with `rooms are not installed`. |

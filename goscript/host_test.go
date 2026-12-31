@@ -296,3 +296,60 @@ func TestHostPointer(t *testing.T) {
 		t.Fatal("nil pointer is not nil")
 	}
 }
+
+// TestHostZeroValue covers the start value of a var or struct field whose
+// host type has a zero value, and of one whose type has none.
+func TestHostZeroValue(t *testing.T) {
+	env := NewEnv()
+	inline := &Type{Name: "ZInline", Inline: true, ZeroValue: true}
+	plain := &Type{Name: "ZPlain", Inline: true}
+	heap := &Type{Name: "ZHeap", ZeroValue: true}
+	heap.New = func(c *Call) error { c.Return(HostValue(heap, new(int))); return nil }
+	env.Type(inline)
+	env.Type(plain)
+	env.Type(heap)
+	const decls = `package p
+type S struct { I ZInline; IP *ZInline; H ZHeap }
+var gi ZInline
+var g1, g2 ZHeap
+`
+	isZero := func(v Value) bool { bits, ok := inline.Bits(v); return ok && bits == 0 }
+	isHeap := func(v Value) bool { ht, ok := HostTypeOf(v); return ok && ht == heap }
+	tests := []struct {
+		name, body string
+		ok         func(Value) bool
+	}{
+		{"inline local", "var v ZInline; return v", isZero},
+		{"inline global", "return gi", isZero},
+		{"inline struct field", "return S{}.I", isZero},
+		{"inline failed assertion", "var a any; v, _ := a.(ZInline); return v", isZero},
+		{"inline pointer", "var v *ZInline; return v", Value.IsNil},
+		{"inline pointer field", "return S{}.IP", Value.IsNil},
+		{"no zero value", "var v ZPlain; return v", Value.IsNil},
+		{"heap local", "var v ZHeap; return v", isHeap},
+		{"heap global", "return g1", isHeap},
+		{"heap vars are separate", "var a, b ZHeap; return a != b && g1 != g2", func(v Value) bool { b, ok := v.AsBool(); return ok && b }},
+		{"heap var in a loop is new", "var last any; for range 2 { var v ZHeap; if v == last { return false }; last = v }; return true", func(v Value) bool { b, ok := v.AsBool(); return ok && b }},
+		{"heap pointer", "var v *ZHeap; return v", Value.IsNil},
+		{"heap struct field", "return S{}.H", Value.IsNil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			prog, err := Compile("t.gs", []byte(decls+"func f() any { "+tt.body+" }"), env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := New(Options{}).Load(prog)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := make([]Value, 1)
+			if _, err := m.Func("f").Call(nil, out); err != nil {
+				t.Fatal(err)
+			}
+			if !tt.ok(out[0]) {
+				t.Errorf("got %v", out[0])
+			}
+		})
+	}
+}

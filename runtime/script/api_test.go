@@ -148,7 +148,7 @@ func numbers() {
 }
 func rects() {
 	r := rect.XYWH(0, 0, 10, 20)
-	return rect.Contains(r, vec2(5, 5)), rect.Contains(r, vec2(5, 25)), rect.Overlaps(r, rect.Centered(vec2(10, 10), vec2(4, 4))), rect.Center(r), rect.Size(r), r.Max.Y
+	return r.Contains(vec2(5, 5)), r.Contains(vec2(5, 25)), r.Overlaps(rect.Centered(vec2(10, 10), vec2(4, 4))), r.Center(), r.Size(), r.Max.Y
 }
 func randoms() {
 	math.Seed(7)

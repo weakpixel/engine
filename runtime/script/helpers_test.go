@@ -30,6 +30,7 @@ type (
 		Tint    gfx.Color
 		Target  ecs.Entity
 		Box     tRect
+		Area    xmath.Rect
 		Small   uint8
 		Hidden  []int
 	}

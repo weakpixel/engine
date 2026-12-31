@@ -37,6 +37,18 @@ func TestTypeChecks(t *testing.T) {
 		{"export count", "func f() { camera.AddTrauma() }", "camera.AddTrauma takes 1 arguments, got 0"},
 		{"export arg", `func f() { camera.AddTrauma("a") }`, "cannot use string as float in argument to camera.AddTrauma"},
 		{"export result", "func f() { p := camera.Pos(); p.Z = 1 }", "Vec2 has no field Z"},
+		{"rect param", "func f(r Rect) { r.Foo = 1 }", "Rect has no field Foo"},
+		{"rect arg", "func f(r Rect) { f(3) }", "cannot use int as Rect in argument to f"},
+		{"rect result", "func f() Rect { return vec2(1, 2) }", "cannot use Vec2 as Rect"},
+		{"rect struct field", "type Zone struct { Area Rect }\nfunc f(z Zone) { z.Area.Foo = 1 }", "Rect has no field Foo"},
+		{"rect literal", "func f() { _ = Rect{Foo: 1} }", "unknown field Foo in Rect"},
+		{"rect assertion", "func f(v) { r := v.(Rect); r.Foo = 1 }", "Rect has no field Foo"},
+		{"rect export arg", "func f() { camera.SetBounds(3) }", "cannot use int as Rect in argument to camera.SetBounds"},
+		{"rect method", "func f(r Rect) { r.Foo() }", "Rect has no method Foo"},
+		{"rect method arg", "func f(r Rect) { r.Contains(r) }", "cannot use Rect as Vec2 in argument to Rect.Contains"},
+		{"rect method result", "func f(r Rect) { n := 1; n = r.Empty() }", "cannot use bool as int in assignment"},
+		{"vec2 method result", "func f(v Vec2) { s := \"\"; s = v.Dist(v) }", "cannot use float as string in assignment"},
+		{"own rect", "type Rect struct { W int }", "Rect redeclares a host function, type, global or namespace"},
 		{"component literal", `func f() { _ = comp.test.Health{HP: "x"} }`, "cannot use string as int in field comp.test.Health.HP"},
 	}
 	for _, tt := range errs {
@@ -53,6 +65,8 @@ func TestTypeChecks(t *testing.T) {
 		{"entity fields stay open", "package behavior\nfunc Spawn(self) { self.test.Health.Target = self; self.test.Health.Target = nil }"},
 		{"alive nil", "func f() { return world.Alive(nil) }"},
 		{"int into float field", "func f(e) { e.test.Vel.Spin = 1 }"},
+		{"rect", "var area Rect = rect.XYWH(0, 0, 1, 1)\nfunc f(r Rect) Rect { b := r.Union(area); b.Min.X = 1; return b }"},
+		{"rect nil", "func f(r Rect) { if r == nil { f(nil) } }"},
 		{"other package", "package lib\nfunc Update(self, dt) { self.HP = dt }"},
 	}
 	for _, tt := range accepts {

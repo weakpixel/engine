@@ -495,9 +495,32 @@ func (fs *funcState) hostLit(e *ast.CompositeLit, t *Type, dst int) {
 		fs.c.d.errorf(e.Type.Pos(), "cannot make a %s with a literal", t.Name)
 		return
 	}
+	fs.callHostNew(t, dst, e)
+}
+
+// callHostNew puts the value that t's New hook makes from the fields of
+// the literal e into dst; a nil e has no fields.
+func (fs *funcState) callHostNew(t *Type, dst int, e *ast.CompositeLit) {
 	mark := fs.freeReg
 	base := fs.alloc()
 	fs.emit(abx(opLoadK, base, fs.constIndex(funcValue(t.newFunc))))
+	if e != nil {
+		fs.hostLitFields(e, t)
+		if fs.freeReg-base-1 >= argsVar {
+			fs.c.d.errorf(e.Pos(), "too many fields in a %s literal", t.Name)
+		}
+		fs.setPos(e.Lbrace)
+	}
+	fs.emit(abc(opCall, base, fs.freeReg-base-1, 1))
+	if base != dst {
+		fs.emit(abc(opMove, dst, base, 0))
+	}
+	fs.freeReg = mark
+}
+
+// hostLitFields puts the names and values of e's fields, alternating, into
+// the next free registers.
+func (fs *funcState) hostLitFields(e *ast.CompositeLit, t *Type) {
 	for _, el := range e.Elts {
 		kv, ok := el.(*ast.KeyValueExpr)
 		if !ok {
@@ -516,15 +539,6 @@ func (fs *funcState) hostLit(e *ast.CompositeLit, t *Type, dst int) {
 		fs.loadConst(fs.alloc(), String(key.Name))
 		fs.expr(kv.Value, fs.alloc())
 	}
-	if fs.freeReg-base-1 >= argsVar {
-		fs.c.d.errorf(e.Pos(), "too many fields in a %s literal", t.Name)
-	}
-	fs.setPos(e.Lbrace)
-	fs.emit(abc(opCall, base, fs.freeReg-base-1, 1))
-	if base != dst {
-		fs.emit(abc(opMove, dst, base, 0))
-	}
-	fs.freeReg = mark
 }
 
 // listChunk is how many items one opListAppend takes from registers.

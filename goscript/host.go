@@ -43,6 +43,13 @@ type Type struct {
 	// name is a field of the type. Nil makes literals of the type a compile
 	// error. It may allocate: a literal makes a value.
 	New func(c *Call) error
+	// ZeroValue makes a declared but unassigned value of the type start at
+	// its zero, as in Go, instead of nil: Make(0) for an inline type, a new
+	// value from New without fields for a heap type. A field of a script
+	// struct starts at zero only for an inline type; for a heap type it is
+	// nil, like a field that holds another script struct. A heap type
+	// without New ignores it.
+	ZeroValue bool
 	// Range and Next make the values rangeable: for k, v := range x. Range,
 	// if set, returns the starting state of a loop over v (otherwise it is
 	// nil); Next is called with v and a pointer to the state before every

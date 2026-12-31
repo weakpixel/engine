@@ -4,7 +4,7 @@
 
 This page lists built-in functions, the `list` and `dict` collection forms, and engine namespace calls available to `.gs` scripts.
 
-The `number` label means either `int` or `float`; it is not a script type. Other runtime APIs, including `world`, `res`, `comp`, `input`, `log`, `tween`, `vec2`, `rgba`, and collision queries, are documented in the [scripting guide](scripting.md). The language syntax and value rules are described in the [goscript design reference](../../design/goscript.md#the-language).
+The `number` label means either `int` or `float`; it is not a script type. Other runtime APIs, including `world`, `res`, `comp`, `input`, `log`, `tween`, `vec2`, `rgba`, the methods of `Vec2` and `Rect`, and collision queries, are documented in the [scripting guide](scripting.md). The language syntax and value rules are described in the [goscript design reference](../../design/goscript.md#the-language).
 
 ## Built-in functions
 
@@ -697,44 +697,12 @@ prefab.SpawnOnLayer(p Prefab, base int, overrides ...any) Entity
 
 ## `rect` namespace
 
-### `rect.Center`
-
-rect.Center returns the middle point of r.
-
-```text
-rect.Center(r Rect) Vec2
-```
-
 ### `rect.Centered`
 
 rect.Centered returns the rectangle of size around c.
 
 ```text
 rect.Centered(c Vec2, size Vec2) Rect
-```
-
-### `rect.Contains`
-
-rect.Contains reports whether p lies inside r (Min in, Max out).
-
-```text
-rect.Contains(r Rect, p Vec2) bool
-```
-
-### `rect.Overlaps`
-
-rect.Overlaps reports whether a and b share an area.
-
-```text
-rect.Overlaps(a Rect, b Rect) bool
-```
-
-### `rect.Size`
-
-rect.Size returns Max - Min.
-
-```text
-rect.Size(r Rect) Vec2
 ```
 
 ### `rect.XYWH`
