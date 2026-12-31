@@ -24,6 +24,12 @@ const FormatEntity = "entity"
 // color picker for it.
 const FormatColor = "color"
 
+// FormatCategories is the Format of a set of collision categories: an array
+// of names such as ["player", "wall"], whose order does not matter. The
+// generator emits it for every field of type collision.Categories. Editors
+// offer the names in use for it, and any other name is valid.
+const FormatCategories = "collision-categories"
+
 // TypeSchema describes the JSON form of a component or one of its parts. It is
 // a subset of OpenAPI v3 / JSON Schema: the same keywords with the same
 // meaning, plus the x- extensions below.
@@ -34,7 +40,7 @@ const FormatColor = "color"
 // an object with Properties are invalid.
 type TypeSchema struct {
 	Type     string `json:"type,omitempty"`
-	Format   string `json:"format,omitempty"` // int32, int64, float, double, byte, asset, entity, color
+	Format   string `json:"format,omitempty"` // int32, int64, float, double, byte, asset, entity, color, collision-categories
 	Nullable bool   `json:"nullable,omitempty"`
 
 	// Description is documentation text (the Go doc comment of a type or

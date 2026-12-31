@@ -27,7 +27,7 @@ type Grid struct {
 	// comparison function, and it orders the entries by cell, row first.
 	entries []uint64
 	bounds  []gfx.Rect  // by Proxy
-	masks   []layerMask // by Proxy
+	rules   []proxyRule // by Proxy
 	minCell []cellXY    // by Proxy: the cell of bounds.Min, for ownerKey
 	sorted  bool
 
@@ -45,8 +45,8 @@ type Grid struct {
 // cellXY is a cell's coordinates.
 type cellXY struct{ x, y int32 }
 
-// layerMask is the layer set and mask a proxy was inserted with.
-type layerMask struct{ layer, mask Layers }
+// proxyRule is what a proxy is and what it reacts to, as given to Insert.
+type proxyRule struct{ category, reactsTo Categories }
 
 // cellRect is a rectangle of cells, both ends inclusive; empty when x0 > x1.
 type cellRect struct{ x0, y0, x1, y1 int32 }
@@ -114,7 +114,7 @@ func (g *Grid) cellRange(a, b float32) (int32, int32) {
 func (g *Grid) Reset() {
 	g.entries = g.entries[:0]
 	g.bounds = g.bounds[:0]
-	g.masks = g.masks[:0]
+	g.rules = g.rules[:0]
 	g.minCell = g.minCell[:0]
 	g.sorted = true
 	g.dense = false
@@ -125,7 +125,7 @@ func (g *Grid) Reset() {
 //
 // Panics with "collision: Grid proxy <id> out of range" for a negative id
 // or one of MaxGridProxies or more.
-func (g *Grid) Insert(id Proxy, b gfx.Rect, layer, mask Layers) {
+func (g *Grid) Insert(id Proxy, b gfx.Rect, category, reactsTo Categories) {
 	if id < 0 || id > maxProxy {
 		panic("collision: Grid proxy " + strconv.Itoa(int(id)) + " out of range")
 	}
@@ -134,11 +134,11 @@ func (g *Grid) Insert(id Proxy, b gfx.Rect, layer, mask Layers) {
 	}
 	if int(id) >= len(g.bounds) {
 		g.bounds = slices.Grow(g.bounds, int(id)+1-len(g.bounds))[:id+1]
-		g.masks = slices.Grow(g.masks, int(id)+1-len(g.masks))[:id+1]
+		g.rules = slices.Grow(g.rules, int(id)+1-len(g.rules))[:id+1]
 		g.minCell = slices.Grow(g.minCell, int(id)+1-len(g.minCell))[:id+1]
 	}
 	g.bounds[id] = b
-	g.masks[id] = layerMask{layer, mask}
+	g.rules[id] = proxyRule{category, reactsTo}
 	x0, x1 := g.cellRange(b.Min.X, b.Max.X)
 	y0, y1 := g.cellRange(b.Min.Y, b.Max.Y)
 	g.minCell[id] = cellXY{x0, y0}
@@ -231,13 +231,13 @@ func (g *Grid) Pairs(out []Pair) []Pair {
 		run := es[i:j]
 		for a := range run {
 			pa := entryProxy(run[a])
-			ma := g.masks[pa]
+			ra := g.rules[pa]
 			ba := g.bounds[pa]
 			for b := a + 1; b < len(run); b++ {
 				pb := entryProxy(run[b])
-				// The mask test first: it is cheaper than the bounds, and
+				// The categories first: it is cheaper than the bounds, and
 				// it drops the pairs that nobody reacts to.
-				if mb := g.masks[pb]; !ma.mask.Any(mb.layer) && !mb.mask.Any(ma.layer) {
+				if rb := g.rules[pb]; !ra.reactsTo.Any(rb.category) && !rb.reactsTo.Any(ra.category) {
 					continue
 				}
 				bb := g.bounds[pb]

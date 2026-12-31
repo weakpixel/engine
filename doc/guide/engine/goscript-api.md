@@ -229,20 +229,20 @@ camera.Zoom() float
 
 ## `collision` namespace
 
-### `collision.Layer`
+### `collision.Category`
 
-collision.Layer returns the mask of the named layer; combine masks with |. An unnamed layer n is 1 \<\< n.
+collision.Category returns the category called name, as colliders and tile layers name it; combine several with |. A name nothing else uses is a new category.
 
 ```text
-collision.Layer(name string) int
+collision.Category(name string) int
 ```
 
 ### `collision.Raycast`
 
-collision.Raycast casts a ray from from to to against the colliders and solid tiles on the layers of mask, as the last collision run placed them, and returns the first hit: the entity (nil for a tile), the point, the normal and true; or nil, two zero vectors and false.
+collision.Raycast casts a ray from from to to against the colliders and solid tiles of one of categories, as the last collision run placed them, and returns the first hit: the entity (nil for a tile), the point, the normal and true; or nil, two zero vectors and false.
 
 ```text
-collision.Raycast(from Vec2, to Vec2, mask int) (Entity, Vec2, Vec2, bool)
+collision.Raycast(from Vec2, to Vec2, categories int) (Entity, Vec2, Vec2, bool)
 ```
 
 ## `debug` namespace

@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/weakpixel/engine/runtime/collision"
@@ -60,29 +61,30 @@ func TestPreviewTransitionMessage(t *testing.T) {
 	}
 }
 
-// TestCollisionLayers: the bridge lists the names of the collision layers
+// TestCollisionCategories: the bridge lists the names of the collision categories
 // after "ready", and again when a world opens after the game named others.
-func TestCollisionLayers(t *testing.T) {
-	name := func(n int, name string) {
-		collision.NameLayers(map[collision.Layers]string{collision.Layer(n): name})
-		t.Cleanup(func() { collision.NameLayers(map[collision.Layers]string{collision.Layer(n): ""}) })
-	}
-	f := worldFixture(t, "w.world.json")
-	want := func(when, names string) {
-		t.Helper()
-		got := f.host.take("collisionLayers")
-		if len(got) != 1 || fmt.Sprint(got[0]["names"]) != names {
-			t.Errorf("%s: %v, want %s", when, got, names)
+func TestCollisionCategories(t *testing.T) {
+	name := func(name string) {
+		if _, err := collision.CategoryFor(name); err != nil {
+			t.Fatal(err)
 		}
 	}
-	name(4, "wall")
+	f := worldFixture(t, "w.world.json")
+	want := func(when, name string) {
+		t.Helper()
+		got := f.host.take("collisionCategories")
+		if len(got) != 1 || !slices.Contains(got[0]["names"].([]any), any(name)) {
+			t.Errorf("%s: %v, want %s in it", when, got, name)
+		}
+	}
+	name("bridge-wall")
 	f.recv(`{"type":"status"}`)
-	want("ready", "[wall]")
-	name(1, "player")
+	want("ready", "bridge-wall")
+	name("bridge-player")
 	f.recv(textMsg("open", "w.world.json#start", bridgeWorld(`{"x":0,"y":0}`)))
-	want("another one", "[player wall]")
+	want("another one", "bridge-player")
 	f.recv(textMsg("document", "", bridgeWorld(`{"x":0,"y":0}`)))
-	if got := f.host.take("collisionLayers"); len(got) != 0 {
+	if got := f.host.take("collisionCategories"); len(got) != 0 {
 		t.Errorf("sent again unchanged: %v", got)
 	}
 }

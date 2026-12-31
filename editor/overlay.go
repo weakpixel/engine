@@ -110,7 +110,7 @@ func (s *Session) drawColliders(screen ebiten.FinalScreen) {
 		if !ok {
 			continue
 		}
-		col := toRGBA(collision.ColliderColor(sh.Layer))
+		col := toRGBA(collision.ColliderColor(sh.Category))
 		if sh.Kind == collision.ShapeCircle {
 			s.drawCircle(screen, sh.Center, sh.Radius, col)
 			continue

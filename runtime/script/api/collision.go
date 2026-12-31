@@ -1,34 +1,27 @@
 package api
 
 import (
-	"fmt"
-
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/collision"
 )
 
-// collisionLayer returns the mask of the named layer; combine masks with
-// |. An unnamed layer n is 1 << n.
+// collisionCategory returns the category called name, as colliders and tile
+// layers name it; combine several with |. A name nothing else uses is a new
+// category.
 //
-// +script:export:ns=collision,name=Layer
-func collisionLayer(name string) (collision.Layers, error) {
-	l, ok := collision.LayerNamed(name)
-	if !ok {
-		return 0, fmt.Errorf("no layer named %q (name it in game.json, or with collision.NameLayers)", name)
-	}
-	return l, nil
-}
+// +script:export:ns=collision,name=Category
+func collisionCategory(name string) (collision.Categories, error) { return collision.CategoryFor(name) }
 
 // collisionRaycast casts a ray from from to to against the colliders and
-// solid tiles on the layers of mask, as the last collision run placed
+// solid tiles of one of categories, as the last collision run placed
 // them, and returns the first hit: the entity (nil for a tile), the point,
 // the normal and true; or nil, two zero vectors and false.
 //
 // +script:export:ns=collision,name=Raycast
-func collisionRaycast(ctx *game.Context, from, to gfx.Vec2, mask collision.Layers) (ecs.Entity, gfx.Vec2, gfx.Vec2, bool) {
-	h, ok := collision.SpaceOf(ctx.World).Raycast(from, to, mask)
+func collisionRaycast(ctx *game.Context, from, to gfx.Vec2, categories collision.Categories) (ecs.Entity, gfx.Vec2, gfx.Vec2, bool) {
+	h, ok := collision.SpaceOf(ctx.World).Raycast(from, to, categories)
 	if !ok {
 		return ecs.Entity{}, gfx.Vec2{}, gfx.Vec2{}, false
 	}

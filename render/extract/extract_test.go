@@ -352,7 +352,7 @@ func TestOtherExtractors(t *testing.T) {
 func TestDebugExtractColliders(t *testing.T) {
 	s := newScene(t)
 	sys := collision.NewSystem(s.w, collision.Config{})
-	s.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 10, Y: 5}}, collision.Collider{Offset: gfx.Vec2{X: -4, Y: -13}, Size: gfx.Vec2{X: 8, Y: 13}, Layer: collision.Layer(1)})
+	s.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 10, Y: 5}}, collision.Collider{Offset: gfx.Vec2{X: -4, Y: -13}, Size: gfx.Vec2{X: 8, Y: 13}, Category: collision.Category(1)})
 	s.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: -10}}, collision.Collider{Shape: collision.ShapeCircle, Size: gfx.Vec2{X: 3}, Static: true})
 	s.w.NewEntity(gfx.Transform{Pos: gfx.Vec2{X: 900}}, collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}}) // culled
 	sys.Run(nil)
@@ -366,10 +366,10 @@ func TestDebugExtractColliders(t *testing.T) {
 	if len(byKind) != 2 || s.queue.Culled() != 1 {
 		t.Fatalf("queued %v, culled %d; want a rect and a circle, one culled", byKind, s.queue.Culled())
 	}
-	if r.Pos != (gfx.Vec2{X: 6, Y: -8}) || r.Size != (gfx.Vec2{X: 8, Y: 13}) || r.Layer != extract.DebugLayer || r.Color != collision.ColliderColor(collision.Layer(1)) {
+	if r.Pos != (gfx.Vec2{X: 6, Y: -8}) || r.Size != (gfx.Vec2{X: 8, Y: 13}) || r.Layer != extract.DebugLayer || r.Color != collision.ColliderColor(collision.Category(1)) {
 		t.Errorf("rect item = %+v", r)
 	}
-	if c.Pos != (gfx.Vec2{X: -10}) || c.Size.X != 3 || c.Color != collision.ColliderColor(collision.DefaultLayer) {
+	if c.Pos != (gfx.Vec2{X: -10}) || c.Size.X != 3 || c.Color != collision.ColliderColor(collision.DefaultCategory) {
 		t.Errorf("circle item = %+v", c)
 	}
 }

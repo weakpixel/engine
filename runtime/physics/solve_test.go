@@ -118,12 +118,12 @@ func TestTrampoline(t *testing.T) {
 	}
 }
 
-func TestOneSidedMaskPush(t *testing.T) {
+func TestOneSidedReactsToPush(t *testing.T) {
 	tw := newWorld(t, Config{})
 	// a reacts to b; b does not react to a: only a is pushed.
 	a := tw.box(v(0, 0), 10, 10)
 	b := tw.box(v(5, 0), 10, 10)
-	ecsCollider(tw, b).Mask = 0
+	ecsCollider(tw, b).ReactsTo = 0
 	*tw.vel(a) = v(0, 0)
 	tw.step(10)
 	if p := tw.pos(b); p != v(5, 0) {

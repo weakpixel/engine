@@ -47,7 +47,7 @@ type SpawnOptions struct {
 	// returns true: then the room spawns at once. The layers of the world
 	// before are still installed while it runs. world is the decoded document
 	// of the room's world, read-only. The room may still fail to spawn
-	// afterwards, on a layer or a collision layer that does not fit. Read by
+	// afterwards, on a layer or a collision category that does not fit. Read by
 	// game.Engine.LoadRoom; [Spawn] ignores it.
 	BeforeSpawn func(world *worldfile.File) bool
 	// Fresh spawns every object of the room, also those that an earlier load

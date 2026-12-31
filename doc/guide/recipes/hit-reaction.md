@@ -5,10 +5,10 @@ A fighter that walks into spikes freezes the game for three ticks, loses health,
 Uses: [collision events](../engine/collision.md#events-and-contacts), [time scale](../engine/engine.md#time), [tweens](../engine/tweens.md), [camera shake](../engine/camera.md#shake).
 
 ```go
-// Collision layers of the recipe.
+// Collision categories of the recipe.
 var (
-	Hazards  = collision.Layer(3)
-	Fighters = collision.Layer(4)
+	Hazards  = collision.Category(3)
+	Fighters = collision.Category(4)
 )
 ```
 
@@ -69,7 +69,7 @@ e.AddRunner(game.StageSimulate, "hit", &HitSystem{})
 
 How it works:
 
-- The fighter's `Collider.Mask` includes `Hazards`, so the fighter detects spikes and gets the `collision.Enter` event with itself as `Self`. The spikes' mask is empty: they react to nothing.
+- The fighter's `Collider.ReactsTo` includes `Hazards`, so the fighter detects spikes and gets the `collision.Enter` event with itself as `Self`. The spikes' `ReactsTo` is empty: they react to nothing.
 - `Enter` fires once when the overlap starts. Standing in the spikes does not hit again. For damage every tick, read `collision.SpaceOf(w).Contacts(e)` instead.
 - The tint tween goes from the sprite's tint to red and back. A zero `Tint` counts as white, so the sprite ends white.
 - `SetTimeScale(0)` is the hit-stop: from the next tick, movement, physics, animations, tweens and the camera stand still, while game systems keep running with a zero delta. The system counts three ticks and sets the scale back to 1. The flash and the shake start when time runs again.

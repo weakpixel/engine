@@ -13,7 +13,7 @@ func oneWayWorld(t *testing.T, tiles bool) *world {
 	tw.wall(v(-100, 200), 300, 20)
 	if tiles {
 		g := newGrid().row(6, -2, 4) // y 96..112
-		tw.sys.Space().AddTiles(g, collision.TileOptions{Layer: lWall, OneWay: collision.OneWayUp})
+		tw.sys.Space().AddTiles(g, collision.TileOptions{Category: lWall, OneWay: collision.OneWayUp})
 	} else {
 		p := tw.wall(v(-32, 100), 96, 8)
 		ecsCollider(tw, p).OneWay = collision.OneWayUp

@@ -57,7 +57,7 @@ func TestGridMatchesBruteForce(t *testing.T) {
 		for range 2 {
 			g.Reset()
 			for i, b := range boxes {
-				g.Insert(Proxy(i), b, AllLayers, AllLayers)
+				g.Insert(Proxy(i), b, AllCategories, AllCategories)
 			}
 		}
 		got := sortedPairs(g.Pairs(nil))
@@ -88,7 +88,7 @@ func TestGridAllocs(t *testing.T) {
 	run := func() {
 		g.Reset()
 		for i, b := range boxes {
-			g.Insert(Proxy(i), b, AllLayers, AllLayers)
+			g.Insert(Proxy(i), b, AllCategories, AllCategories)
 		}
 		pairs = g.Pairs(pairs[:0])
 		hits = g.Query(rect(-40, -40, 40, 40), hits[:0])
@@ -138,7 +138,7 @@ func TestGridModes(t *testing.T) {
 			fill := func() {
 				g.Reset()
 				for i, b := range boxes {
-					g.Insert(Proxy(i), b, AllLayers, AllLayers)
+					g.Insert(Proxy(i), b, AllCategories, AllCategories)
 				}
 			}
 			fill()
@@ -172,11 +172,11 @@ func TestGridModes(t *testing.T) {
 	}
 }
 
-func TestGridPairsMasks(t *testing.T) {
-	bullet, enemy := LayersOf(lBullet), LayersOf(lEnemy)
+func TestGridPairsReactsTo(t *testing.T) {
+	bullet, enemy := CategoriesOf(lBullet), CategoriesOf(lEnemy)
 	tests := []struct {
 		name           string
-		l1, m1, l2, m2 Layers
+		l1, m1, l2, m2 Categories
 		want           int
 	}{
 		{"bullets ignore each other", bullet, enemy, bullet, enemy, 0},
@@ -194,7 +194,7 @@ func TestGridPairsMasks(t *testing.T) {
 				t.Errorf("%d pairs, want %d", got, tt.want)
 			}
 			if got := len(g.Query(rect(6, 6, 7, 7), nil)); got != 2 {
-				t.Errorf("Query found %d proxies, want 2: it ignores layers", got)
+				t.Errorf("Query found %d proxies, want 2: it ignores categories", got)
 			}
 		})
 	}

@@ -1,6 +1,7 @@
-// Package layercheck checks a script game's game.json against its asset
-// library: that the tile layers of worlds name collision layers it lists, and
-// that the shaders of its room transitions and post effects exist.
+// Package layercheck checks what the library check does not know: the
+// collision categories in prefabs, worlds and scripts, and that the shaders
+// of the room transitions and post effects in a script game's game.json
+// exist.
 package layercheck
 
 import (
@@ -10,62 +11,38 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/support/gameconfig"
 	"github.com/weakpixel/engine/support/project"
 )
 
-// Findings returns an error for every tile layer of a world under the library
-// root whose "collisionLayer" is not in the "collisionLayers" of the game's
-// game.json, and for every entry of its "transitions" and "post" whose shader
-// is not in the library. The game is
-// the project the root belongs to. A Go game sets them in code, so it gets no
-// findings, and neither does a game.json that does not parse: running the
-// game reports that.
+// Findings returns an error for every old or wrong collision setting of a
+// collider or a tile layer under the library root, and for every entry of
+// "transitions" and "post" in game.json whose shader is not in the library.
+// For a script game it adds a warning for each category that a collider
+// reacts to and nothing has. A Go game sets such things in code, so it gets
+// only the first, and a game.json that does not parse is left out: running
+// the game reports that.
 func Findings(root string) ([]library.Finding, error) {
-	config, err := gameConfig(root)
-	if err != nil || config == nil {
+	fsys := os.DirFS(root)
+	use, err := readCategories(fsys)
+	if err != nil {
 		return nil, err
 	}
-	collision := map[string]bool{}
-	for _, l := range config.CollisionLayers {
-		collision[l.Name] = true
+	out := use.findings
+	dir, isScript := scriptGame(root)
+	if !isScript {
+		return out, nil
 	}
-	fsys := os.DirFS(root)
-	out := append(missingShaders(fsys, config.Transitions), missingPostShaders(fsys, config.Post)...)
-	err = fs.WalkDir(fsys, ".", func(key string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		if library.KindOf(key) != library.KindWorld {
-			return nil
-		}
-		data, err := fs.ReadFile(fsys, key)
-		if err != nil {
-			return err
-		}
-		out = append(out, unknownCollisionLayers(key, data, collision)...)
-		return nil
-	})
-	return out, err
-}
-
-// unknownCollisionLayers returns an error for each layer of the world key
-// whose collision layer is not in names.
-func unknownCollisionLayers(key string, data []byte, names map[string]bool) []library.Finding {
-	f, err := worldfile.Decode(data)
-	if err != nil {
-		return nil // the library check reports it
+	if text, err := os.ReadFile(filepath.Join(dir, project.ScriptGameFile)); err == nil {
+		use.addScript(text)
 	}
-	var out []library.Finding
-	for _, l := range f.Layers {
-		if l.CollisionLayer != "" && !names[l.CollisionLayer] {
-			out = append(out, library.Finding{Severity: library.Error, Path: key,
-				Msg: fmt.Sprintf("layers[%s].collisionLayer: %s has no collision layer %q", l.ID, gameconfig.FileName, l.CollisionLayer)})
-		}
+	out = append(out, use.unmatched()...)
+	config, err := gameConfig(dir)
+	if err != nil || config == nil {
+		return out, err
 	}
-	return out
+	return append(append(out, missingShaders(fsys, config.Transitions)...), missingPostShaders(fsys, config.Post)...), nil
 }
 
 // missingShaders returns an error for each transition whose shader is not in
@@ -97,20 +74,24 @@ func missingPostShaders(fsys fs.FS, post []gameconfig.PostEffect) []library.Find
 	return out
 }
 
-// gameConfig returns the settings of the script game root belongs to, empty
-// ones without a game.json; nil when there is nothing to check against.
-func gameConfig(root string) (*gameconfig.Config, error) {
+// scriptGame returns the folder of the script game that the library root
+// belongs to, and false when it belongs to none.
+func scriptGame(root string) (dir string, ok bool) {
 	_, settings, err := project.Load(root)
 	if err != nil || settings == "" {
-		return nil, nil
+		return "", false
 	}
-	dir := filepath.Dir(settings)
-	if _, err := os.Stat(filepath.Join(dir, project.ScriptGameFile)); err != nil {
-		return nil, nil
-	}
+	dir = filepath.Dir(settings)
+	_, err = os.Stat(filepath.Join(dir, project.ScriptGameFile))
+	return dir, err == nil
+}
+
+// gameConfig returns the settings of the script game in dir, nil when it has
+// no game.json or one that does not parse.
+func gameConfig(dir string) (*gameconfig.Config, error) {
 	text, err := os.ReadFile(filepath.Join(dir, gameconfig.FileName))
 	if errors.Is(err, fs.ErrNotExist) {
-		return &gameconfig.Config{}, nil
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err

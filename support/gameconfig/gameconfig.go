@@ -38,8 +38,6 @@ type Config struct {
 	StartupScreen *bool
 	Input         Input
 	Start         *Start
-	// CollisionLayers are the names of collision layers.
-	CollisionLayers []CollisionLayer
 	// Transitions are the room transitions the file defines, and
 	// DefaultTransition is the one that exits take without a name. Parse
 	// does not check that name: game.gs may define it.
@@ -308,9 +306,8 @@ var fields = map[string]func(*parser, json.RawMessage) error{
 		}
 		return nil
 	}),
-	"collisionLayers": collisionLayers,
-	"transitions":     transitions,
-	"post":            post,
+	"transitions": transitions,
+	"post":        post,
 	"defaultTransition": field(func(c *Config, v string) error {
 		c.DefaultTransition = &v
 		return notEmpty(v)

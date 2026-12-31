@@ -51,6 +51,9 @@ func toJSONSchema(s *god.TypeSchema, patch bool) map[string]any {
 		out["format"] = "color-hex"
 		out["pattern"] = colorPattern
 	}
+	if s.Format == god.FormatCategories {
+		out["uniqueItems"] = true
+	}
 	if len(s.Default) > 0 {
 		out["default"] = json.RawMessage(s.Default)
 	}

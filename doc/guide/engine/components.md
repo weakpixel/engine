@@ -221,7 +221,7 @@ Plays a particle effect (a `*.fx.json` asset) at the entity: spawns, moves and f
 
 ## Collision components
 
-Package `collision` has `Collider`: a rect, circle or anim-body shape with the layers it is on and the layers it reacts to. See [collision.md](collision.md#collider).
+Package `collision` has `Collider`: a rect, circle or anim-body shape with its categories and the categories it reacts to. See [collision.md](collision.md#collider).
 
 ## Room components
 

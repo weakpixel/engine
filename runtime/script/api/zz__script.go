@@ -25,8 +25,8 @@ func init() {
 		bind.Func{Name: "camera.SetZoom", Fn: script_camera_SetZoom, Params: []bind.Type{bind.Float}, Doc: "camera.SetZoom sets the zoom; 0 means 1."},
 		bind.Func{Name: "camera.Snap", Fn: script_camera_Snap, Doc: "camera.Snap makes the camera jump to its goal on the next tick instead of moving there."},
 		bind.Func{Name: "camera.Zoom", Fn: script_camera_Zoom, Results: []bind.Type{bind.Float}, Doc: "camera.Zoom returns the zoom, world units to pixels."},
-		bind.Func{Name: "collision.Layer", Fn: script_collision_Layer, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Int}, Doc: "collision.Layer returns the mask of the named layer; combine masks with |. An unnamed layer n is 1 << n."},
-		bind.Func{Name: "collision.Raycast", Fn: script_collision_Raycast, Params: []bind.Type{bind.Vec2, bind.Vec2, bind.Int}, Results: []bind.Type{bind.Entity, bind.Vec2, bind.Vec2, bind.Bool}, Doc: "collision.Raycast casts a ray from from to to against the colliders and solid tiles on the layers of mask, as the last collision run placed them, and returns the first hit: the entity (nil for a tile), the point, the normal and true; or nil, two zero vectors and false."},
+		bind.Func{Name: "collision.Category", Fn: script_collision_Category, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Int}, Doc: "collision.Category returns the category called name, as colliders and tile layers name it; combine several with |. A name nothing else uses is a new category."},
+		bind.Func{Name: "collision.Raycast", Fn: script_collision_Raycast, Params: []bind.Type{bind.Vec2, bind.Vec2, bind.Int}, Results: []bind.Type{bind.Entity, bind.Vec2, bind.Vec2, bind.Bool}, Doc: "collision.Raycast casts a ray from from to to against the colliders and solid tiles of one of categories, as the last collision run placed them, and returns the first hit: the entity (nil for a tile), the point, the normal and true; or nil, two zero vectors and false."},
 		bind.Func{Name: "debug.Circle", Fn: script_debug_Circle, Params: []bind.Type{bind.Vec2, bind.Float, bind.Color}, Doc: "debug.Circle draws the outline of the circle of radius r around center, like Line."},
 		bind.Func{Name: "debug.Enabled", Fn: script_debug_Enabled, Results: []bind.Type{bind.Bool}, Doc: "debug.Enabled reports whether the debug overlay is on, so a script can skip work that only feeds debug drawing."},
 		bind.Func{Name: "debug.Line", Fn: script_debug_Line, Params: []bind.Type{bind.Vec2, bind.Vec2, bind.Color}, Doc: "debug.Line draws a line from a to b in this tick's frame while the debug overlay is on; it does nothing while it is off."},
@@ -349,9 +349,9 @@ func script_camera_Zoom(c *goscript.Call) error {
 	return nil
 }
 
-// script_collision_Layer is the script glue of collisionLayer, collision.Layer in scripts.
-func script_collision_Layer(c *goscript.Call) error {
-	a, err := bind.Begin(c, "collision.Layer", 1, false)
+// script_collision_Category is the script glue of collisionCategory, collision.Category in scripts.
+func script_collision_Category(c *goscript.Call) error {
+	a, err := bind.Begin(c, "collision.Category", 1, false)
 	if err != nil {
 		return err
 	}
@@ -359,7 +359,7 @@ func script_collision_Layer(c *goscript.Call) error {
 	if err != nil {
 		return err
 	}
-	r0, err := collisionLayer(p0)
+	r0, err := collisionCategory(p0)
 	if err != nil {
 		return a.Err(err)
 	}
@@ -389,7 +389,7 @@ func script_collision_Raycast(c *goscript.Call) error {
 	if err != nil {
 		return err
 	}
-	r0, r1, r2, r3 := collisionRaycast(p0, p1, p2, collision.Layers(p3))
+	r0, r1, r2, r3 := collisionRaycast(p0, p1, p2, collision.Categories(p3))
 	a.Return(a.EntityValue(r0), a.Vec2Value(r1), a.Vec2Value(r2), goscript.Bool(bool(r3)))
 	return nil
 }

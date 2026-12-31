@@ -38,8 +38,11 @@ Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the
 - **An authored `Layer` on a root is a sublayer offset; relative children keep the hierarchy's rule.** Writing the band number onto every drawable would be overwritten by `hierarchy` every tick and would flatten a prefab's internal order. The resolution runs once at spawn, so there is no per-tick cost.
 - **A screen layer is an objects layer with a flag**, not a kind and not a list of the game ([why](world-script.md#screen-layers)).
 - **`prefab` knows no bands.** The engine hands it `Options.Place`, because `prefab` imports neither Ebiten nor `render`.
-- **Collision layers by name (`collision.LayerNamed`).** The engine already names collision layers; a registry in the document would be a second mapping step. An unknown name is a load error.
-  A script game lists the names in `game.json`, because it has no Go code to call `collision.NameLayers`; `wpix assets check` finds a name that is missing there.
+- **Collision categories by name, without a list.** Colliders, tile layers and scripts that use the same word mean the same category (`collision.CategoryFor`).
+  A list in `game.json` or in the world would be a second place to keep: prefabs are shared by all worlds, so the worlds would have to agree anyway.
+  The price is that a mistyped name is silent while the game runs, so `wpix assets check` warns about a name that a collider reacts to and nothing has.
+- **"Category" and "ReactsTo", not "layer" and "mask".** A layer is where something is drawn; a mask is only clear to someone who thinks in bits, and files have none.
+- **Old collision keys of a world are an error of loading, not of `worldfile.Decode`** (`worldfile.CheckCollision`), because a host also opens and edits worlds of games on older engines.
 - **A duplicated layer never copies objects.**
   Object ids are unique in a room, and other objects and scripts refer to them, so a copy would need new ids that nothing points to.
 - **Two visibility flags.** The file's `visible` and `Engine.SetWorldLayerVisible` are the game's flag, the editor's eye is its own (`render.HideEditor`), so hiding a layer while editing never changes the file or undoes what game code did. Both hide whole bands in `Queue.Sort`, which costs a bit per render layer instead of work per entity.
@@ -54,7 +57,7 @@ Drawing, chunks, culling, animated tiles, hot reload, the collision grid and the
 - **Stop resets the installed world.** `Installed` keeps the file's start values, and `Engine.ResetWorldLayers` writes them back when Play stops in the level editor, without making the groups' images anew.
 - **A reload updates the installed world in place, layer by layer.** `Installed.Update` compares each layer with the version before and touches only what differs, so an edit of a room does not take back what the game changed, and a group keeps its image. Other layer ids or another order wait for the next room, because the spawned entities carry the old band numbers.
 - **A transition's target spawns complete.** `SpawnOptions.Complete` holds the spawn back until the assets are there, so spawn and swap share a tick. Deferring only the layers to the swap would leave two rooms of different worlds drawn over each other while a picture loads.
-- **No standalone collision maps.** A `dataOnly` tile layer with `collisionLayer` is invisible collision terrain painted with the same tools as visible tiles: one grid concept instead of two.
+- **No standalone collision maps.** A `dataOnly` tile layer with `collisionCategory` is invisible collision terrain painted with the same tools as visible tiles: one grid concept instead of two.
 - **Errors, not panics, for documents; panics for `LayerTable` misuse.** Documents are input, so every problem is collected with `errors.Join` and named by JSON path. An unknown layer id or out-of-range offset in game code is a programmer error and panics with `worldmap: `.
 - **The engine owns the installed world.** One world's layers are installed in `Engine.Layers` and `Engine.Groups` at a time. Installing clears the previous world's Y-sort and removes its effect groups (`render.GroupConfig.Remove`). An effect that overlaps a game group fails the room before anything is added (`GroupConfig.Free`).
 - **A world scope plus a room scope.** The world document, its tilesets and its mounted packs are shared by the loaded rooms of that world; each room's own assets go into the room's scope. Moving between rooms of one world reloads no tileset and mounts no pack.

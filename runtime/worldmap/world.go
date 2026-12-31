@@ -47,6 +47,9 @@ func (worldLoader) Decode(ctx *asset.DecodeContext, data []byte) (worldSpec, err
 	if err != nil {
 		return worldSpec{}, err
 	}
+	if err := worldfile.CheckCollision(data); err != nil {
+		return worldSpec{}, err
+	}
 	spec := worldSpec{file: f, tilesets: make([]asset.DepRef[tilemap.Tileset], len(f.Tilesets)),
 		shaders: make([]asset.DepRef[render.Shader], len(f.Layers)), rooms: map[string]asset.DepRef[render.Shader]{}}
 	for i, ts := range f.Tilesets {

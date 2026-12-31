@@ -29,7 +29,7 @@
             "Collider": {
               "Offset": { "X": -8, "Y": -8 },
               "Size": { "X": 16, "Y": 16 },
-              "Layer": 2
+              "Category": ["hero"]
             },
             "Script": { "File": "start/hero.gs" },
             "RoomTraveler": {},
@@ -74,8 +74,8 @@
             "Collider": {
               "Offset": { "X": -8, "Y": -8 },
               "Size": { "X": 16, "Y": 16 },
-              "Layer": 4,
-              "Mask": 2
+              "Category": ["thing"],
+              "ReactsTo": ["hero"]
             },
             "Script": {
               "File": "start/guard.gs",
@@ -96,8 +96,8 @@
             "Collider": {
               "Offset": { "X": -8, "Y": -8 },
               "Size": { "X": 16, "Y": 16 },
-              "Layer": 4,
-              "Mask": 2
+              "Category": ["thing"],
+              "ReactsTo": ["hero"]
             },
             "Script": { "File": "start/door.gs" }
           }

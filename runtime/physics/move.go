@@ -101,7 +101,7 @@ func MoveAndSlideMover(w *ecs.World, e ecs.Entity, delta gfx.Vec2) MoveResult {
 }
 
 // MoveAndSlide moves e's Transform.Pos by delta against the solids its
-// Collider.Mask detects: colliders that are not sensors, tile grids, and
+// Collider.ReactsTo detects: colliders that are not sensors, tile grids, and
 // one-way colliders and grids from their blocking side. It moves along X
 // first, then Y, each axis stopping flush at the first blocker, so a
 // diagonal move into a wall slides along it. If e has a [Contacts], it is
@@ -151,7 +151,7 @@ func MoveAndSlide(w *ecs.World, e ecs.Entity, delta gfx.Vec2, opts MoveOptions) 
 	}
 	sp := collision.SpaceOf(w)
 	if delta.X != 0 {
-		b := sweep(w, sp, e, nil, c.Mask, box, 0, delta.X, opts.DropThrough)
+		b := sweep(w, sp, e, nil, c.ReactsTo, box, 0, delta.X, opts.DropThrough)
 		dx := b.gap * xmath.Sign(delta.X) // delta.X when nothing is hit
 		if b.hit && opts.Push > 0 && pushable(w, b.entity) {
 			if p, ok := push(w, sp, b, delta.X, opts); ok {
@@ -162,7 +162,7 @@ func MoveAndSlide(w *ecs.World, e ecs.Entity, delta gfx.Vec2, opts MoveOptions) 
 		}
 		if b.hit && opts.LedgeCorrect >= 1 {
 			hitBox := moveRect(box, gfx.Vec2{X: dx})
-			if s, nb, ok := nudge(w, sp, e, c.Mask, hitBox, 0, delta.X-dx, delta.Y, opts.LedgeCorrect, opts.DropThrough); ok {
+			if s, nb, ok := nudge(w, sp, e, c.ReactsTo, hitBox, 0, delta.X-dx, delta.Y, opts.LedgeCorrect, opts.DropThrough); ok {
 				box = moveRect(box, gfx.Vec2{Y: s})
 				res.LedgeShift, res.Moved.Y = s, s
 				b, dx = nb, dx+nb.gap*xmath.Sign(delta.X)
@@ -179,11 +179,11 @@ func MoveAndSlide(w *ecs.World, e ecs.Entity, delta gfx.Vec2, opts MoveOptions) 
 		res.Moved.X = dx
 	}
 	if delta.Y != 0 {
-		b := sweep(w, sp, e, nil, c.Mask, box, 1, delta.Y, opts.DropThrough)
+		b := sweep(w, sp, e, nil, c.ReactsTo, box, 1, delta.Y, opts.DropThrough)
 		dy := b.gap * xmath.Sign(delta.Y)
 		if b.hit && delta.Y < 0 && opts.CornerCorrect >= 1 {
 			hitBox := moveRect(box, gfx.Vec2{Y: dy})
-			if s, nb, ok := nudge(w, sp, e, c.Mask, hitBox, 1, delta.Y-dy, delta.X, opts.CornerCorrect, opts.DropThrough); ok {
+			if s, nb, ok := nudge(w, sp, e, c.ReactsTo, hitBox, 1, delta.Y-dy, delta.X, opts.CornerCorrect, opts.DropThrough); ok {
 				box = moveRect(box, gfx.Vec2{X: s})
 				res.CornerShift = s
 				res.Moved.X += s
@@ -205,7 +205,7 @@ func MoveAndSlide(w *ecs.World, e ecs.Entity, delta gfx.Vec2, opts MoveOptions) 
 		// Standing flush on the ground is no hit when the move does not go
 		// down (a pixel move rounds to zero every other tick at walking
 		// gravity), but the mover is still on the ground.
-		if b := sweep(w, sp, e, nil, c.Mask, box, 1, groundProbe, opts.DropThrough); b.hit {
+		if b := sweep(w, sp, e, nil, c.ReactsTo, box, 1, groundProbe, opts.DropThrough); b.hit {
 			res.OnGround, ground = true, b.entity
 		}
 	}
@@ -227,7 +227,7 @@ func MoveAndSlide(w *ecs.World, e ecs.Entity, delta gfx.Vec2, opts MoveOptions) 
 // negative tries only negative shifts, positive only positive ones, zero
 // tries -k then +k for each k. It returns s and the sweep from the shifted
 // box, or false when no shift works.
-func nudge(w *ecs.World, sp *collision.Space, self ecs.Entity, mask collision.Layers, box gfx.Rect, axis int, d, perp, limit float32, drop bool) (float32, blocker, bool) {
+func nudge(w *ecs.World, sp *collision.Space, self ecs.Entity, reactsTo collision.Categories, box gfx.Rect, axis int, d, perp, limit float32, drop bool) (float32, blocker, bool) {
 	other := 1 - axis
 	need := min(1, xmath.Abs(d))
 	for k := 1; k <= int(limit); k++ {
@@ -236,10 +236,10 @@ func nudge(w *ecs.World, sp *collision.Space, self ecs.Entity, mask collision.La
 				continue
 			}
 			s := dir * float32(k)
-			if b := sweep(w, sp, self, nil, mask, box, other, s, drop); b.gap < float32(k) {
+			if b := sweep(w, sp, self, nil, reactsTo, box, other, s, drop); b.gap < float32(k) {
 				continue
 			}
-			if b := sweep(w, sp, self, nil, mask, moveRect(box, axisVec(other, s)), axis, d, drop); b.gap >= need {
+			if b := sweep(w, sp, self, nil, reactsTo, moveRect(box, axisVec(other, s)), axis, d, drop); b.gap >= need {
 				return s, b, true
 			}
 		}
@@ -249,14 +249,14 @@ func nudge(w *ecs.World, sp *collision.Space, self ecs.Entity, mask collision.La
 
 // sweep finds the nearest solid that box hits when it moves by d along
 // axis (0 X, 1 Y), ignoring self and the colliders in skip.
-func sweep(w *ecs.World, sp *collision.Space, self ecs.Entity, skip []ecs.Entity, mask collision.Layers, box gfx.Rect, axis int, d float32, drop bool) blocker {
+func sweep(w *ecs.World, sp *collision.Space, self ecs.Entity, skip []ecs.Entity, reactsTo collision.Categories, box gfx.Rect, axis int, d float32, drop bool) blocker {
 	reach := moveRect(box, axisVec(axis, d))
 	q := gfx.Rect{
 		Min: gfx.Vec2{X: min(box.Min.X, reach.Min.X), Y: min(box.Min.Y, reach.Min.Y)},
 		Max: gfx.Vec2{X: max(box.Max.X, reach.Max.X), Y: max(box.Max.Y, reach.Max.Y)},
 	}
 	best := blocker{gap: xmath.Abs(d)}
-	for sh := range sp.QueryShapes(q.Grow(moveMargin), mask) {
+	for sh := range sp.QueryShapes(q.Grow(moveMargin), reactsTo) {
 		if sh.Entity == self || sh.Collider.Sensor || slices.Contains(skip, sh.Entity) {
 			continue
 		}
@@ -268,11 +268,11 @@ func sweep(w *ecs.World, sp *collision.Space, self ecs.Entity, skip []ecs.Entity
 		}
 	}
 	for g, opts := range sp.TileGrids() {
-		layer := opts.Layer
-		if layer == 0 {
-			layer = collision.DefaultLayer
+		category := opts.Category
+		if category == 0 {
+			category = collision.DefaultCategory
 		}
-		if !mask.Any(layer) || (opts.OneWay != collision.OneWayNone && (drop || !oneWayFaces(opts.OneWay, axis, d))) {
+		if !reactsTo.Any(category) || (opts.OneWay != collision.OneWayNone && (drop || !oneWayFaces(opts.OneWay, axis, d))) {
 			continue
 		}
 		x0, y0 := g.CellOf(q.Min)

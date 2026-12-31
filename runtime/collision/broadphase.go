@@ -19,15 +19,15 @@ type Pair struct{ A, B Proxy }
 type Broadphase interface {
 	// Reset drops every proxy.
 	Reset()
-	// Insert adds a proxy with the given world bounds, layer set and mask.
-	Insert(id Proxy, bounds gfx.Rect, layer, mask Layers)
+	// Insert adds a proxy with the given world bounds, categories and what they react to,.
+	Insert(id Proxy, bounds gfx.Rect, category, reactsTo Categories)
 	// Pairs appends every pair of proxies whose bounds overlap (share an
-	// area) and in which at least one side detects the other (its mask holds
-	// a layer of the other), each pair once, in any order, and returns the
+	// area) and in which at least one side detects the other (it reacts to
+	// a category of the other), each pair once, in any order, and returns the
 	// extended slice. A pair that no side detects may be left out, which
 	// keeps a crowd of bullets that ignore each other free.
 	Pairs(out []Pair) []Pair
-	// Query appends every proxy whose bounds intersect q, whatever its layers, each once, and
+	// Query appends every proxy whose bounds intersect q, whatever its categories, each once, and
 	// returns the extended slice. An axis on which q has zero size matches
 	// when q lies in [Min, Max) of the proxy's bounds, so a point query
 	// works as gfx.Rect.Contains.

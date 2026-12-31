@@ -162,7 +162,7 @@ This is one second in the life of a gem:
 1. The room loads. The director spawns its objects, and the gem's picture and script load with them.
 2. The player holds D. The bindings turn it into the action `move`.
 3. In `Simulate`, the hero's behavior reads `move` and changes `Transform.Pos`.
-4. The collision system sees that the hero's box overlaps the gem's, and that the gem's mask contains the hero's layer.
+4. The collision system sees that the hero's box overlaps the gem's, and that the gem reacts to the hero's category.
 5. The gem's behavior gets `Enter`, counts itself in a script library, plays a sound and deletes itself.
 6. In `Camera`, the camera moves after the hero.
 7. The engine collects what is visible and draws it.
@@ -186,7 +186,7 @@ Each step is a separate feature that knows only components, so you can replace a
 | Layer | In a world, a named level of the draw order. In collision, one of 32 groups of colliders. `Layer` of a sprite is its order within a world layer |
 | Library (script) | A folder of scripts below `lib/` that others import |
 | Mapping | A group of input bindings that is switched on and off together |
-| Mask | The collision layers a collider reacts to |
+| Category | What a collider is, such as `player` or `wall`; `ReactsTo` lists the categories it reacts to |
 | Object | An entity as written in a world or prefab file |
 | Package | A top-level folder of `assets/` that is loaded as one; also the first line of a script |
 | Prefab | An object in a file of its own, to place or spawn |

@@ -58,10 +58,10 @@ import (
 	"github.com/weakpixel/engine/game"
 )
 
-// Returns a collision mask.
+// Returns collision categories.
 //
-// +script:export:ns=collision,name=Mask
-func mask(_ *game.Context, value collision.Layers) collision.Layers { return value }
+// +script:export:ns=collision,name=Echo
+func echo(_ *game.Context, value collision.Categories) collision.Categories { return value }
 `)
 
 	data, err := Generate(goscriptDir, apiDir)
@@ -87,7 +87,7 @@ func mask(_ *game.Context, value collision.Layers) collision.Layers { return val
 		"math.Add(left float, right float) float",
 		"## `prefab` namespace",
 		"prefab.Spawn(key string, overrides ...any)",
-		"collision.Mask(value int) int",
+		"collision.Echo(value int) int",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("generated Markdown does not contain %q:\n%s", want, text)

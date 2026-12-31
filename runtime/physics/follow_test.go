@@ -16,7 +16,7 @@ func followWorld(t *testing.T) (tw *world, tws *tween.Tweens, platform ecs.Entit
 	tws = tween.New(tw.w)
 	tw.sched.AddRunner(tween.NewSystem(tws))
 	platform = tw.w.NewEntity(gfx.Transform{Pos: v(0, 100)},
-		collision.Collider{Size: v(64, 8), Layer: lWall}, Body{Kind: Kinematic}, Velocity{}, KinematicTarget{})
+		collision.Collider{Size: v(64, 8), Category: lWall}, Body{Kind: Kinematic}, Velocity{}, KinematicTarget{})
 	return tw, tws, platform
 }
 

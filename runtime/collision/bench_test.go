@@ -39,7 +39,7 @@ func BenchmarkRaycast(b *testing.B) {
 	sp := sys.Space()
 	b.ReportAllocs()
 	for b.Loop() {
-		sp.Raycast(v(0, 0), v(4000, 3900), AllLayers)
+		sp.Raycast(v(0, 0), v(4000, 3900), AllCategories)
 	}
 }
 
@@ -65,13 +65,13 @@ func benchBullets(b *testing.B, size float32) {
 	pos := func() gfx.Transform { return gfx.Transform{Pos: v(r.Float32()*size, r.Float32()*size)} }
 	bullets := make([]ecs.Entity, 5000)
 	for i := range bullets {
-		bullets[i] = w.NewEntity(pos(), Collider{Size: v(4, 4), Layer: lBullet, Mask: LayersOf(lEnemy, lWall)})
+		bullets[i] = w.NewEntity(pos(), Collider{Size: v(4, 4), Category: lBullet, ReactsTo: CategoriesOf(lEnemy, lWall)})
 	}
 	for range 200 {
-		w.NewEntity(pos(), Collider{Size: v(16, 16), Layer: lEnemy, Mask: LayersOf(lBullet)})
+		w.NewEntity(pos(), Collider{Size: v(16, 16), Category: lEnemy, ReactsTo: CategoriesOf(lBullet)})
 	}
 	for range 10000 {
-		w.NewEntity(pos(), Collider{Size: v(16, 16), Layer: lWall, Static: true})
+		w.NewEntity(pos(), Collider{Size: v(16, 16), Category: lWall, Static: true})
 	}
 	ticks := 0
 	tick := func() {
@@ -124,7 +124,7 @@ func BenchmarkTileShapes(b *testing.B) {
 	for _, mode := range []struct {
 		name string
 		opts TileOptions
-	}{{"full", TileOptions{Layer: lWall, FullCells: true}}, {"partial", TileOptions{Layer: lWall}}} {
+	}{{"full", TileOptions{Category: lWall, FullCells: true}}, {"partial", TileOptions{Category: lWall}}} {
 		b.Run(mode.name, func(b *testing.B) {
 			w := ecs.NewWorld()
 			sys := NewSystem(w, Config{})
@@ -134,7 +134,7 @@ func BenchmarkTileShapes(b *testing.B) {
 			r := rand.New(rand.NewPCG(3, 4))
 			dyn := make([]ecs.Entity, 1000)
 			for i := range dyn {
-				c := Collider{Size: v(8, 12), Layer: lPlayer, Mask: lWall}
+				c := Collider{Size: v(8, 12), Category: lPlayer, ReactsTo: lWall}
 				if i%4 == 0 {
 					c.Shape, c.Size = ShapeCircle, v(5, 0)
 				}

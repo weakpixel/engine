@@ -80,12 +80,12 @@ type Collider struct {
 	// Size is the width and height of a rect, the radius (in X) of a
 	// circle.
 	Size gfx.Vec2
-	// Layer is the bitmask of layers this collider is on. Zero means
-	// DefaultLayer (layer 0).
-	Layer Layers
-	// Mask is the bitmask of layers this collider reacts to: it detects the
-	// colliders on them. Zero reacts to nothing (a coin, a wall).
-	Mask Layers
+	// Category is what this collider is: a set of categories. Zero means
+	// DefaultCategory (category 0).
+	Category Categories
+	// ReactsTo is the set of categories this collider reacts to: it detects the
+	// colliders of them. Zero reacts to nothing (a coin, a wall).
+	ReactsTo Categories
 	// Static marks a collider that does not move on its own. Static pairs
 	// are never tested; a static collider that is moved anyway is picked up
 	// on the next tick.

@@ -171,7 +171,7 @@ func (s *Space) detect() {
 			s.testPair(d, &s.statics[h])
 		}
 		for t := range s.tiles {
-			if d.Mask.Any(s.tiles[t].layer) {
+			if d.ReactsTo.Any(s.tiles[t].category) {
 				s.tileContacts(d, &s.tiles[t])
 			}
 		}
@@ -295,7 +295,7 @@ func (s *Space) collect() {
 	}
 	s.dyn.Reset()
 	for i := range s.dynamic {
-		s.dyn.Insert(Proxy(i), s.dynamic[i].Bounds, s.dynamic[i].Layer, s.dynamic[i].Mask)
+		s.dyn.Insert(Proxy(i), s.dynamic[i].Bounds, s.dynamic[i].Category, s.dynamic[i].ReactsTo)
 	}
 	if !readStatics {
 		return
@@ -315,7 +315,7 @@ func (s *Space) collect() {
 	}
 	s.stat.Reset()
 	for i := range s.statics {
-		s.stat.Insert(Proxy(i), s.statics[i].Bounds, s.statics[i].Layer, s.statics[i].Mask)
+		s.stat.Insert(Proxy(i), s.statics[i].Bounds, s.statics[i].Category, s.statics[i].ReactsTo)
 	}
 }
 

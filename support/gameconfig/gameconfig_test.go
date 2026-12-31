@@ -23,7 +23,6 @@ const full = `{
   ],
   "defaultTransition": "iris",
   "scripts": { "objects": "camera" },
-  "collisionLayers": [{ "name": "wall", "layer": 4 }, { "name": "solid", "layer": 0 }],
   "post": [
     { "name": "bloom", "bloom": { "threshold": 0.8 } },
     { "name": "crt", "shader": "global/crt.kage", "params": [0.35], "off": true, "final": true }
@@ -52,7 +51,7 @@ func TestParse(t *testing.T) {
 	if got := c.TransitionPos("dissolve"); got != "game.json:11:5" {
 		t.Errorf("TransitionPos(dissolve) = %q", got)
 	}
-	if got := c.PostPos("crt"); got != "game.json:18:5" {
+	if got := c.PostPos("crt"); got != "game.json:17:5" {
 		t.Errorf("PostPos(crt) = %q", got)
 	}
 	c.pos = nil
@@ -63,11 +62,10 @@ func TestParse(t *testing.T) {
 			Size: &Size{320, 180}, IntegerScale: ptr(true), Zoom: ptr(1.5),
 			Background: &color.NRGBA{R: 0x14, G: 0x12, B: 0x1a, A: 0xff},
 		},
-		TPS:             ptr(30),
-		StartupScreen:   ptr(false),
-		Input:           Input{Bindings: ptr("global/input/player.bindings.json"), Mappings: []string{"gameplay"}, Players: ptr(2)},
-		Start:           &Start{World: "start/start.world.json", Room: "start", Spawn: "door"},
-		CollisionLayers: []CollisionLayer{{Name: "wall", Layer: ptr(4)}, {Name: "solid", Layer: ptr(0)}},
+		TPS:           ptr(30),
+		StartupScreen: ptr(false),
+		Input:         Input{Bindings: ptr("global/input/player.bindings.json"), Mappings: []string{"gameplay"}, Players: ptr(2)},
+		Start:         &Start{World: "start/start.world.json", Room: "start", Spawn: "door"},
 		Transitions: []Transition{
 			{Name: "iris", Shader: "global/iris.kage"},
 			{Name: "dissolve", Shader: "global/dissolve.kage", Out: ptr(float32(0)), In: ptr(float32(0.7))},
@@ -131,12 +129,7 @@ func TestParseErrors(t *testing.T) {
 		{"players", `{"input": {"players": 9}}`, []string{"input.players: 9 is not in 1..8"}},
 		{"world", `{"start": {"world": "a.tmj"}}`, []string{`start.world: "a.tmj" is not a *.world.json file`}},
 		{"screen layers", `{"screenLayers": []}`, []string{`unknown key "screenLayers"`}},
-		{"collision layers type", `{"collisionLayers": {"wall": 4}}`, []string{"1:21: collisionLayers: want a list of objects"}},
-		{"collision layers entries", "{\"collisionLayers\": [\n{\"name\": \"a\", \"layer\": 1}, {\"name\": \"a\", \"layer\": 1},\n{\"layer\": 2}, {\"name\": \"b\"},\n{\"name\": \"c\", \"layer\": 32}, {\"name\": \"d\", \"layer\": -1}, \"e\", {\"name\": \"f\", \"layer\": \"1\"}]}", []string{
-			`2:28: collisionLayers: "a" is listed twice`, `2:28: collisionLayers: "a": layer 1 is "a" already`,
-			`3:1: collisionLayers: entry 2: "name" is missing`, `3:15: collisionLayers: "b": "layer" is missing`,
-			`4:1: collisionLayers: "c": layer 32 is not in 0..31`, `collisionLayers: "d": layer -1 is not in 0..31`,
-			`collisionLayers: entry 6: want an object with a name and a layer, got "e"`, "collisionLayers: entry 7: layer: a string does not fit here"}},
+		{"collision layers", `{"collisionLayers": []}`, []string{`unknown key "collisionLayers"`}},
 		{"transitions type", `{"transitions": 1}`, []string{"1:17: transitions: want a list of objects"}},
 		{"transitions entries", "{\"transitions\": [\n{\"name\": \"a\", \"shader\": \"a.kage\"}, {\"name\": \"a\", \"shader\": \"b.kage\"},\n{\"shader\": \"a.kage\"}, 3,\n{\"name\": \"cut\", \"shader\": \"c.png\", \"out\": -1},\n{\"name\": \"d\", \"in\": \"x\"}, {\"name\": \"e\", \"in\": -2}, {\"name\": \"f\", \"shade\": 1}]}", []string{
 			`2:36: transitions: "a" is listed twice`, `3:1: transitions: entry 2: "name" is missing`,

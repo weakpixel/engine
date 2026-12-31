@@ -127,8 +127,8 @@ var apiDocs = map[string]string{
 	"Ease":                "An easing curve for Tween.Ease, tween.Linear to tween.Step.",
 
 	// Collision.
-	"collision.QueryPoint": "Returns the entities whose colliders contain the point and match the layer mask, ranged as for e := range ....",
-	"collision.QueryRect":  "Returns the entities whose colliders overlap the rect and match the layer mask, ranged as for e := range ....",
+	"collision.QueryPoint": "Returns the entities whose colliders contain the point and have one of the categories, ranged as for e := range ....",
+	"collision.QueryRect":  "Returns the entities whose colliders overlap the rect and have one of the categories, ranged as for e := range ....",
 	"collision.Contacts":   "Returns what the entity touches, ranged as for other, normal := range ....",
 	"Hits":                 "The results of a collision query, ranged in a for loop.",
 	"Hits.Len":             "Returns the number of results.",

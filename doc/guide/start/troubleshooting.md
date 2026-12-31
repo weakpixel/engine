@@ -61,7 +61,7 @@ A Go game started with `make run` has its assets built in; use `make dev`.
 
 ## Movement and touching
 
-- **`Enter` is never called.** Check in this order: `game.gs` calls `engine.Collision()` or `engine.Physics()`; both objects have a `Transform` and a `Collider` with a `Size`; and the `Mask` of the object whose script has `Enter` contains the `Layer` of the other. These are bit masks: layer 3 is written 8 ([layers and masks](../engine/collision.md#layers-and-masks-who-reacts)).
+- **`Enter` is never called.** Check in this order: `game.gs` calls `engine.Collision()` or `engine.Physics()`; both objects have a `Transform` and a `Collider` with a `Size`; and the `ReactsTo` of the object whose script has `Enter` contains the `Category` of the other, written the same ([who reacts](../engine/collision.md#category-and-reactsto-who-reacts)). `wpix assets check` finds a name that nothing has.
 - **The hero walks through walls.** Collision only reports. To be stopped, move with `physics.MoveAndSlide`, or use a physics body.
 - **Everything moves with the hero.** A system that queries only `Transform` finds every object; add a component that only the hero has.
 - **The speed depends on the computer.** Multiply it by `dt`.

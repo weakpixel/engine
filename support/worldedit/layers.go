@@ -184,7 +184,7 @@ func layerIDsOf(f *worldfile.File) []string {
 // of [worldfile.Layer]: every one but "id", "kind" and "props" (see [SetProp]).
 var layerKeys = []string{
 	"name", "effect", "effectFrom", "ySort", "screen", "offset", "opacity", "parallax", "visible", "tint", "shader", "shaderParams",
-	"tilesets", "chunked", "collisionLayer", "oneWay", "dataOnly", "image", "repeatX", "repeatY", "scroll",
+	"tilesets", "chunked", "collisionCategory", "oneWay", "dataOnly", "image", "repeatX", "repeatY", "scroll",
 }
 
 // SetLayer sets every field of the layer l.ID to those of l but its id, its

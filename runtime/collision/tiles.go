@@ -24,8 +24,8 @@ type TileGrid interface {
 
 // TileOptions place a tile grid in a [Space].
 type TileOptions struct {
-	// Layer is the layer set of every cell; zero is DefaultLayer.
-	Layer Layers
+	// Category is the category set of every cell; zero is DefaultCategory.
+	Category Categories
 	// OneWay makes every cell block from one side only (for physics).
 	OneWay OneWay
 	// FullCells makes a [ShapedTileGrid] count its partial cells as full
@@ -36,17 +36,17 @@ type TileOptions struct {
 
 // tileGrid is a grid added to a Space.
 type tileGrid struct {
-	grid  TileGrid
-	id    uint32 // > 0, in the order grids were added
-	layer Layers
-	opts  TileOptions
+	grid     TileGrid
+	id       uint32 // > 0, in the order grids were added
+	category Categories
+	opts     TileOptions
 	// shaped is grid as a ShapedTileGrid; nil for a plain grid and when
 	// full boxes were asked for. Looked up once, in AddTiles, so the narrow
 	// phase does not assert an interface per cell.
 	shaped ShapedTileGrid
 }
 
-// AddTiles adds grid to the space: colliders whose Mask has the grid's layer
+// AddTiles adds grid to the space: colliders whose ReactsTo has the grid's category
 // get a contact per overlapped solid cell and one Enter and Exit per grid.
 // Grids never detect anything. The grid is read each tick, so cells changed
 // in place (a broken wall) count from the next run on. A [ShapedTileGrid]
@@ -63,12 +63,12 @@ func (s *Space) AddTiles(grid TileGrid, opts TileOptions) {
 	if s.tileIndex(grid) >= 0 {
 		panic("collision: tile grid already added")
 	}
-	layer := opts.Layer
-	if layer == 0 {
-		layer = DefaultLayer
+	category := opts.Category
+	if category == 0 {
+		category = DefaultCategory
 	}
 	s.nextGrid++
-	tg := tileGrid{grid: grid, id: s.nextGrid, layer: layer, opts: opts}
+	tg := tileGrid{grid: grid, id: s.nextGrid, category: category, opts: opts}
 	if sg, ok := grid.(ShapedTileGrid); ok && !opts.FullCells && !s.fullTiles {
 		tg.shaped = sg
 	}

@@ -11,7 +11,7 @@ Decisions:
 - **Detection and physics are separate packages over one data model.**
   A trigger, a coin or a hit area needs only a `Collider`; a body adds a physics component.
   The shape and the filter live once.
-- **"Mask is what I react to", one event per detecting side.**
+- **"ReactsTo is what I react to", one event per detecting side.**
   Game code never swaps A and B: the actor is always `Self`.
   Physics uses the same `Detects` rule for who is pushed.
 - **No hash map in the broad phase.**

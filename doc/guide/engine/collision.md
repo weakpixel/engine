@@ -4,9 +4,9 @@ Package `collision` (`github.com/weakpixel/engine/runtime/collision`) finds over
 
 ```go
 var (
-	Player = collision.Layer(1) // name the layers once
-	Pickup = collision.Layer(3)
-	Wall   = collision.Layer(4)
+	Player = collision.Category(1) // name the categories once
+	Pickup = collision.Category(3)
+	Wall   = collision.Category(4)
 )
 
 sys := collision.NewSystem(e.World(), collision.Config{})
@@ -16,8 +16,8 @@ e.AddRunner(game.StageSimulate, "pickups", pickups) // after the moves, before t
 
 hero := e.World().NewEntity(gfx.Transform{Pos: start},
 	collision.Collider{Size: gfx.Vec2{X: 8, Y: 13}, Offset: gfx.Vec2{X: -4, Y: -13},
-		Layer: Player, Mask: collision.LayersOf(Wall, Pickup)})
-coin := e.World().NewEntity(gfx.Transform{Pos: p}, collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}, Layer: Pickup})
+		Category: Player, ReactsTo: collision.CategoriesOf(Wall, Pickup)})
+coin := e.World().NewEntity(gfx.Transform{Pos: p}, collision.Collider{Size: gfx.Vec2{X: 8, Y: 8}, Category: Pickup})
 
 // In the pickup system (reader created once, in Init):
 for ev := range enters.Read() { // *system.EventReader[collision.Enter]
@@ -34,8 +34,8 @@ for ev := range enters.Read() { // *system.EventReader[collision.Enter]
 | `Shape` | `ShapeRect` (0), `ShapeCircle` (1), `ShapeAnimBody` (2), or a custom kind from `ShapeCustom` (128) on. GOD names the three built-in choices for the inspector, while custom numeric kinds remain valid |
 | `Offset` | added to `Transform.Pos`: the top-left corner of a rect, the center of a circle |
 | `Size` | width and height of a rect, the radius (in `X`) of a circle |
-| `Layer` | bitmask of the layers the collider is on. Zero means `DefaultLayer` (layer 0) |
-| `Mask` | bitmask of the layers it reacts to. Zero reacts to nothing (a coin, a wall) |
+| `Category` | what the collider is, a set of [categories](#category-and-reactsto-who-reacts): `["player"]` in files. Left out it is `default` |
+| `ReactsTo` | the categories it reacts to: `["wall", "gem"]` in files. Left out it reacts to nothing (a coin, a wall) |
 | `Static` | never moves on its own; see [Static colliders](#static-colliders) |
 | `Sensor` | for physics: report contacts, never push. Detection treats every collider the same |
 | `OneWay` | for physics: block from one side only, `OneWayNone` (0), `OneWayUp`, `OneWayDown`, `OneWayLeft`, `OneWayRight`. The name is the blocking face: `OneWayUp` is a platform you jump through from below |
@@ -46,32 +46,52 @@ Shapes are axis-aligned. `Transform.Scale` scales `Offset` and `Size` (zero is (
 
 `ShapeAnimBody` takes its box from the `body` of the entity's [`*.anim.json`](animation.md#animation-definition-animjson): `animbody.System` (package `anim/animbody`; add it to the simulate stage before `collision.System`) writes the union of the `body` rects into `Offset` and `Size` (the hero's `{"x": -4, "y": -13, "w": 8, "h": 13}` gives Offset (-4, -13), Size (8, 13)) from the current clip, `Clip.Body`, when they differ. It never uses the per-frame boxes: a roll's `hurt` shapes do not change the collider, and neither does `Sprite.FlipX`, so author a symmetric body or use an explicit rect. The collider is skipped while `Size` is zero (the clip is not loaded yet; the first `animbody.System` run after it loads fills it). Explicit rects stay the default because the solid box (the feet, top-down) and the hurt box (the whole sprite) usually differ.
 
-## Layers and masks: who reacts
+## Category and ReactsTo: who reacts
 
-**`Mask` is what I react to.** A collider *detects* another when its `Mask` has a layer the other is on: `a.Detects(&b)` is `a.Mask.Any(b.LayerOrDefault())`. A pair is tested when either side detects the other, and **each detecting side gets its own event, with itself as `Self`**:
+**`Category` is what I am, `ReactsTo` is what I react to.** A collider *detects* another when its `ReactsTo` has a category of the other: `a.Detects(&b)` is `a.ReactsTo.Any(b.CategoryOrDefault())`. A pair is tested when either side detects the other, and **each detecting side gets its own event, with itself as `Self`**:
 
 | Case | Colliders | Events |
 | --- | --- | --- |
-| Coin | player: `Layer: Player, Mask: LayersOf(Wall, Pickup)`; coin: `Layer: Pickup` | one, `Self` = player, `Other` = coin |
-| Bullet | bullet: `Layer: Bullet, Mask: Enemy`; enemy: `Layer: Enemy, Mask: Bullet` | two: `{Self: bullet, Other: enemy}` and `{Self: enemy, Other: bullet}`, so a bullet system and a damage system each see the pair from their side |
-| Trigger zone | zone: `Layer: Zone, Mask: Player` | one, `Self` = zone; the player's mask need not know zones |
+| Coin | player: `Category: Player, ReactsTo: CategoriesOf(Wall, Pickup)`; coin: `Category: Pickup` | one, `Self` = player, `Other` = coin |
+| Bullet | bullet: `Category: Bullet, ReactsTo: Enemy`; enemy: `Category: Enemy, ReactsTo: Bullet` | two: `{Self: bullet, Other: enemy}` and `{Self: enemy, Other: bullet}`, so a bullet system and a damage system each see the pair from their side |
+| Trigger zone | zone: `Category: Zone, ReactsTo: Player` | one, `Self` = zone; the player's `ReactsTo` need not know zones |
 
-Physics follows the same rule: a body is pushed out of another only when its own mask has the other's layer (a ghost drops `Wall` from its mask).
+Physics follows the same rule: a body is pushed out of another only when its own `ReactsTo` has a category of the other (a ghost drops `Wall` from it).
 
-Layers are a `uint32` bitmask (32 layers) with helpers, so game code never spells out bits:
+Other engines call this a collision *layer* and *mask*. Here a layer is where something is [drawn](worlds.md#layers), and a collider's category has nothing to do with that.
+
+### Names
+
+Files and scripts use names. **A name needs no list:** colliders, the [tile layers of a world](worlds.md#layers) and `collision.Category("wall")` in a script that use the same word mean the same category, in every world of the game.
+
+```json
+"Collider": { "Size": { "X": 8, "Y": 8 }, "Category": ["gem"], "ReactsTo": ["player"] }
+```
+
+Both fields are lists, because a collider can be several things (`["enemy", "flying"]`). The order does not matter. A mistyped name is a category that nothing has, so the collider just never reacts; `wpix assets check` warns about a name in `ReactsTo` that no collider, tile layer or script uses. A game has at most 32 categories, `default` included; a file that needs another one does not load, and the error lists the names in use.
+
+At run time a set is a `uint32` bitmask (`collision.Categories`). A name gets a free number, from 31 down, when it is first used, so the numbers change from run to run: never save one. Go code that wants constants names them **before anything is loaded**:
+
+```go
+collision.NameCategories(map[collision.Categories]string{Player: "player", Wall: "wall"})
+```
 
 | API | Does |
 | --- | --- |
-| `Layer(n)` | the single layer `n`, 0..31; `DefaultLayer` is `Layer(0)`, also `NoLayers`, `AllLayers` |
-| `LayersOf(ls...)` | the union |
-| `l.Has(o)`, `l.Any(o)` | every layer of `o` is in `l`; at least one is |
-| `l.With(o)`, `l.Without(o)`, `l.IsEmpty()` | add, remove, empty |
-| `l.String()` | `"1\|3\|4"`, or names: `NameLayers(map[Layers]string{Player: "player"})` gives `"player\|3"` (startup only, changes no behavior) |
-| `LayerNamed(name)` | the layer `NameLayers` gave that name, and false for an unknown name; it scans the 32 names, so look a name up once |
-| `LayerNames()` | the names given with `NameLayers`, in the order of their layers |
-| `c.Detects(&o)`, `c.DetectedBy(&o)`, `c.LayerOrDefault()` | the rule above, and the zero-Layer default |
+| `Category(n)` | the single category `n`, 0..31; `DefaultCategory` is `Category(0)`, named `default`, also `NoCategories`, `AllCategories` |
+| `CategoriesOf(cs...)` | the union |
+| `c.Has(o)`, `c.Any(o)` | every category of `o` is in `c`; at least one is |
+| `c.With(o)`, `c.Without(o)`, `c.IsEmpty()` | add, remove, empty |
+| `c.String()` | `"player\|3"`: names, or numbers of categories without one |
+| `NameCategories(map)` | names the constants of Go code, at startup. Constants above the ones you name can meet a number that a name of a file gets, so name all you use |
+| `CategoryFor(name)` | the category of that name, a new one for a new name; an error for an empty name and for the 33rd. It scans the 32 names, so look a name up once |
+| `CategoryNamed(name)` | the same without adding: false for a name nobody used |
+| `CategoryNames()` | the names in use, sorted |
+| `collider.Detects(&o)`, `collider.DetectedBy(&o)`, `collider.CategoryOrDefault()` | the rule above, and the default of a zero `Category` |
 
-For rules a mask cannot express (a bullet ignores its shooter), set `Config.Filter func(self, other ecs.Entity) bool`. It is called per detecting side after the mask test; false drops that side. It is not called for tile grids.
+`Categories` is a list of names in JSON (its `MarshalJSON`); writing a category without a name is an error.
+
+For rules that categories cannot express (a bullet ignores its shooter), set `Config.Filter func(self, other ecs.Entity) bool`. It is called per detecting side after the `ReactsTo` test; false drops that side. It is not called for tile grids.
 
 ## Events and contacts
 
@@ -79,7 +99,7 @@ For rules a mask cannot express (a bullet ignores its shooter), set `Config.Filt
 | --- | --- |
 | `Enter{Contact}` | `Self` starts detecting `Other` (one per side and pair; one per collider and tile grid, however many cells touch). The contact is the pair's first this tick |
 | `Stay{Contact}` | only with `Config.Stay`: every run in which `Self` still detects `Other`, after the run of the `Enter` (one per side and pair, one per collider and tile grid) |
-| `Exit{Self, Other, Tiles}` | `Self` stops detecting `Other`: they no longer overlap, the mask or filter no longer accepts the pair, the tile grid was removed, or either entity was deleted or lost its `Collider` (then the entity is stale: check `World.IsAlive`) |
+| `Exit{Self, Other, Tiles}` | `Self` stops detecting `Other`: they no longer overlap, `ReactsTo` or the filter no longer accepts the pair, the tile grid was removed, or either entity was deleted or lost its `Collider` (then the entity is stale: check `World.IsAlive`) |
 
 Events go through `system.EventsOf[collision.Enter]`, `[collision.Stay]` and `[collision.Exit]` with the usual lifetime: readable until the end of the next tick, once per reader ([events](https://github.com/weakpixel/ecs/blob/main/doc/api-systems.md#events)). Shapes that only touch along an edge do not overlap.
 
@@ -102,7 +122,7 @@ By default there is no `Stay` event: "still touching" is `SpaceOf(w).Contacts(e)
 | --- | --- | --- |
 | `CellSize` | 64 | cell size of the default grids, in world units. About twice a typical collider is good. `Raycast` also walks the broad phase in steps of this length |
 | `Broadphase`, `StaticBroadphase` | a `Grid` | replace the broad phase of the dynamic or the static colliders |
-| `Filter` | nil (accept) | see [above](#layers-and-masks-who-reacts) |
+| `Filter` | nil (accept) | see [above](#category-and-reactsto-who-reacts) |
 | `Stay` | false | also send a `Stay` event per pair per tick that stays in contact ([events](#events-and-contacts)) |
 
 Queries and `Contacts` read the state of the last run: a collider spawned or moved this tick counts from the next run on.
@@ -127,13 +147,13 @@ A `TileGrid` is a grid of solid cells: `*tilemap.CollisionGrid` is one ([collisi
 
 ```go
 walls := tilemap.NewCollisionGrid(m, wallLayer)
-space.AddTiles(walls, collision.TileOptions{Layer: Wall})
-space.AddTiles(platforms, collision.TileOptions{Layer: Wall, OneWay: collision.OneWayUp})
+space.AddTiles(walls, collision.TileOptions{Category: Wall})
+space.AddTiles(platforms, collision.TileOptions{Category: Wall, OneWay: collision.OneWayUp})
 space.RemoveTiles(walls) // its pairs end with an Exit on the next run
 ```
 
-- A grid is on one layer (`TileOptions.Layer`, zero is `DefaultLayer`). Walls and water in different layers are two grids built from two Tiled layers. Grids never detect.
-- Colliders whose mask has the grid's layer get one contact per overlapped solid cell and one `Enter`/`Exit` per grid, so walking along a floor does not flood the queue.
+- A grid has one category (`TileOptions.Category`, zero is `DefaultCategory`). Walls and water that differ are two grids built from two tile layers. Grids never detect.
+- Colliders whose `ReactsTo` has the grid's category get one contact per overlapped solid cell and one `Enter`/`Exit` per grid, so walking along a floor does not flood the queue.
 - All positions are world positions. Cell (0, 0) starts at `CellRect(0, 0).Min`, which is world (0, 0) unless the grid is placed elsewhere: build a `*tilemap.CollisionGrid` with `NewCollisionGridAt(origin, m)` (or move it with `SetWorldOrigin`) and a map spawned at `Pos` (-320, 64) collides, queries and raycasts where it draws.
 - A plain `TileGrid` counts a solid cell as a full box, also a `CollisionPartial` one. A `ShapedTileGrid` (`Partial(cx, cy)` and `Shapes(cx, cy) []TileShape`, which `*tilemap.CollisionGrid` is) is tested against the exact shapes of its partial cells: rectangles, circles and convex polygons in world units. A box or circle collider touching only the empty part of a cell gets no contact; one touching a shape gets one contact per cell, the deepest, with the shape's normal (a polygon edge gives a diagonal normal). Other collider kinds see full boxes. A `Raycast` passes through the empty part of a partial cell and hits the shape.
 - `TileOptions.FullCells` (per grid) and `Config.FullTileCells` (every grid of the Space) turn the exact shapes off: partial cells are full boxes again. [Physics](physics.md) sets `FullTileCells`, so bodies and `MoveAndSlide` treat partial cells as full boxes; slopes are not built.
@@ -142,24 +162,24 @@ space.RemoveTiles(walls) // its pairs end with an Exit on the next run
 ## Queries
 
 ```go
-for e := range space.QueryPoint(p, collision.AllLayers) { ... }
+for e := range space.QueryPoint(p, collision.AllCategories) { ... }
 for e := range space.QueryRect(r, Enemy) { ... }
 if hit, ok := space.Raycast(eye, target, Wall); ok { ... } // line of sight
 ```
 
 | Method | Returns |
 | --- | --- |
-| `QueryPoint(p, mask)` | colliders on a layer of `mask` that contain `p` (as `gfx.Rect.Contains` for boxes, the open disc for circles) |
-| `QueryRect(r, mask)` | colliders on a layer of `mask` that overlap `r` (touching is not enough) |
-| `Raycast(from, to, mask)` | the nearest `RayHit` of the segment with a collider or a solid tile cell on a layer of `mask` |
-| `QueryShapes(r, mask)` | the placed `*Shape`s on a layer of `mask` whose bounds overlap `r` (valid until the next run): what a custom mover tests itself against |
+| `QueryPoint(p, categories)` | colliders of one of `categories` that contain `p` (as `gfx.Rect.Contains` for boxes, the open disc for circles) |
+| `QueryRect(r, categories)` | colliders of one of `categories` that overlap `r` (touching is not enough) |
+| `Raycast(from, to, categories)` | the nearest `RayHit` of the segment with a collider or a solid tile cell of one of `categories` |
+| `QueryShapes(r, categories)` | the placed `*Shape`s of one of `categories` whose bounds overlap `r` (valid until the next run): what a custom mover tests itself against |
 | `TileGrids()` | every tile grid with its `TileOptions`, in the order added |
 
 Queries do not search tile grids; use the grid's own lookups. Custom shapes count by their bounds. `RayHit` has `Entity` (zero for a tile), `Tiles` and `Cell`, `Point`, `Normal` (of the face entered) and `Fraction` (0..1 along the segment). A ray that only grazes a shape (along an edge, through a corner) misses it; a ray that starts inside a shape hits it at `Fraction` 0 with a zero `Normal`. Queries may nest and do not allocate when ranged over directly.
 
 ## Replacing the broad and narrow phase
 
-The broad phase is the `Broadphase` interface (`Reset`, `Insert(Proxy, gfx.Rect, layer, mask Layers)`, `Pairs(out []Pair) []Pair`, `Query(gfx.Rect, out []Proxy) []Proxy`); its methods append to caller-owned slices, so the `Space` calls them without allocating. `Pairs` may leave out pairs in which neither side's mask holds a layer of the other, so colliders that ignore each other (a crowd of bullets) cost no narrow-phase work. `NewGrid(cellSize)` is the default: a uniform grid kept as a slice sorted by cell, rebuilt each tick without allocating; when the occupied cells fill a small rectangle it counting-sorts the entries and looks rows up in an offsets table instead of a binary search. A sweep-and-prune or a tree goes into `Config`. A `Grid` holds at most `MaxGridProxies` (2^24) proxies and clamps cells to ±2^19 per axis.
+The broad phase is the `Broadphase` interface (`Reset`, `Insert(Proxy, gfx.Rect, category, reactsTo Categories)`, `Pairs(out []Pair) []Pair`, `Query(gfx.Rect, out []Proxy) []Proxy`); its methods append to caller-owned slices, so the `Space` calls them without allocating. `Pairs` may leave out pairs in which neither side reacts to the other, so colliders that ignore each other (a crowd of bullets) cost no narrow-phase work. `NewGrid(cellSize)` is the default: a uniform grid kept as a slice sorted by cell, rebuilt each tick without allocating; when the occupied cells fill a small rectangle it counting-sorts the entries and looks rows up in an offsets table instead of a binary search. A sweep-and-prune or a tree goes into `Config`. A `Grid` holds at most `MaxGridProxies` (2^24) proxies and clamps cells to ±2^19 per axis.
 
 Custom shapes:
 
@@ -173,18 +193,21 @@ space.RegisterPair(Diamond, collision.ShapeRect, func(self, other *collision.Sha
 
 ## Debug overlay
 
-While the engine's debug overlay is on, `extract.DebugExtract` outlines the colliders of the last run, colored by the collider's lowest layer (`collision.ColliderColor`; eight colors that repeat). Custom shapes draw as their bounds. `extract` does not import `collision`: `collision.SpaceOf` sets a `gfx.DebugOutlines` resource and `DebugExtract` draws what it yields.
+While the engine's debug overlay is on, `extract.DebugExtract` outlines the colliders of the last run, colored by the collider's lowest category number (`collision.ColliderColor`; eight colors that repeat). Custom shapes draw as their bounds. `extract` does not import `collision`: `collision.SpaceOf` sets a `gfx.DebugOutlines` resource and `DebugExtract` draws what it yields.
 
 ## From scripts
 
-The `collision` namespace has `Layer(name)` (through `LayerNamed`), `Raycast`, `QueryPoint`, `QueryRect` and `Contacts`: [scripting](scripting.md#engine-namespaces).
+The `collision` namespace has `Category(name)` (through `CategoryFor`), `Raycast`, `QueryPoint`, `QueryRect` and `Contacts`: [scripting](scripting.md#engine-namespaces).
 
 ## Panics
 
 | Message | Cause |
 | --- | --- |
-| `collision: layer <n> out of range 0..31` | `Layer(n)` |
-| `collision: NameLayers: <l> is not a single layer` | a `NameLayers` key with zero or several layers |
+| `collision: category <n> out of range 0..31` | `Category(n)` |
+| `collision: NameCategories: <c> is not a single category` | a `NameCategories` key with zero or several categories |
+| `collision: NameCategories: category <n>: the name is empty` | an empty name |
+| `collision: NameCategories: "<name>" is category <n> already` | the name has another number: it was used before the call, or named twice |
+| `collision: NameCategories: category <n> is "<name>" already` | the category has another name; category 0 is always `default` |
 | `collision: Space already has a system` | a second `NewSystem` for one World |
 | `collision: unknown shape kind <k>: register it with Space.RegisterShape` | a collider of a custom kind without `RegisterShape` |
 | `collision: no narrow phase for shapes <a> and <b>` | two colliders whose kinds have no `RegisterPair` meet |

@@ -81,12 +81,12 @@ var rectRType = reflect.TypeFor[xmath.Rect]()
 // QueryRect and Contacts.
 func (rt *Runtime) addCollision(env *goscript.Env) {
 	env.Type(hitsType)
-	mask := func(c *goscript.Call, fn string, i int) (collision.Layers, error) {
+	categories := func(c *goscript.Call, fn string, i int) (collision.Categories, error) {
 		n, err := c.Int(i)
 		if err != nil {
-			return 0, fmt.Errorf("%s: argument %d: want a layer mask (int), got %s", fn, i+1, kindName(c.Arg(i)))
+			return 0, fmt.Errorf("%s: argument %d: want collision categories (int), got %s", fn, i+1, kindName(c.Arg(i)))
 		}
-		return collision.Layers(n), nil
+		return collision.Categories(n), nil
 	}
 	env.Func("collision.QueryPoint", func(c *goscript.Call) error {
 		const fn = "collision.QueryPoint"
@@ -94,7 +94,7 @@ func (rt *Runtime) addCollision(env *goscript.Env) {
 		if !ok {
 			return fmt.Errorf("%s: argument 1: want Vec2, got %s", fn, kindName(c.Arg(0)))
 		}
-		m, err := mask(c, fn, 1)
+		m, err := categories(c, fn, 1)
 		if err != nil {
 			return err
 		}
@@ -112,7 +112,7 @@ func (rt *Runtime) addCollision(env *goscript.Env) {
 			return fmt.Errorf("%s: argument 1: want Rect, got %s", fn, kindName(c.Arg(0)))
 		}
 		r := *(*xmath.Rect)(rp)
-		m, err := mask(c, fn, 1)
+		m, err := categories(c, fn, 1)
 		if err != nil {
 			return err
 		}

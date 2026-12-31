@@ -46,14 +46,14 @@ const batPrefab = `{"objects":[{"components":{
 	"Sprite":{"ID":""},
 	"Script":{"File":"bat.gs","Params":{"Speed":1}},
 	"ScriptData":{"hits":0},
-	"Collider":{"Size":{"X":4,"Y":4},"Layer":1,"Mask":1}}}]}`
+	"Collider":{"Size":{"X":4,"Y":4},"Category":["body"],"ReactsTo":["body"]}}}]}`
 
 const batDocument = `{"objects":[
 	{"id":"bat","prefab":"bat.prefab.json","components":{"Script":{"Params":{"Speed":5}}}},
 	{"id":"wall","components":{
 		"Transform":{"Pos":{"X":0,"Y":12},"Scale":{"X":1,"Y":1}},
 		"Sprite":{"ID":""},
-		"Collider":{"Size":{"X":40,"Y":4},"Layer":1,"Static":true}}}]}`
+		"Collider":{"Size":{"X":40,"Y":4},"Category":["body"],"Static":true}}}]}`
 
 func TestBehaviorDocument(t *testing.T) {
 	te := newTestEngine(t, map[string]string{"bat.gs": hitBat, "bat.prefab.json": batPrefab})

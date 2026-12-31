@@ -16,8 +16,8 @@ import (
 const tick = time.Second / 60
 
 var (
-	lBody = collision.Layer(1)
-	lWall = collision.Layer(2)
+	lBody = collision.Category(1)
+	lWall = collision.Category(2)
 )
 
 func v(x, y float32) gfx.Vec2 { return gfx.Vec2{X: x, Y: y} }
@@ -50,7 +50,7 @@ func (tw *world) step(n int) {
 func (tw *world) box(pos gfx.Vec2, w, h float32, values ...any) ecs.Entity {
 	vals := []any{
 		gfx.Transform{Pos: pos},
-		collision.Collider{Size: v(w, h), Layer: lBody, Mask: collision.LayersOf(lBody, lWall)},
+		collision.Collider{Size: v(w, h), Category: lBody, ReactsTo: collision.CategoriesOf(lBody, lWall)},
 		Body{GravityScale: 1}, Velocity{},
 	}
 	return tw.w.NewEntity(append(vals, values...)...)
@@ -58,7 +58,7 @@ func (tw *world) box(pos gfx.Vec2, w, h float32, values ...any) ecs.Entity {
 
 // wall spawns a static collider.
 func (tw *world) wall(pos gfx.Vec2, w, h float32, values ...any) ecs.Entity {
-	vals := []any{gfx.Transform{Pos: pos}, collision.Collider{Size: v(w, h), Layer: lWall, Static: true}}
+	vals := []any{gfx.Transform{Pos: pos}, collision.Collider{Size: v(w, h), Category: lWall, Static: true}}
 	return tw.w.NewEntity(append(vals, values...)...)
 }
 

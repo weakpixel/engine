@@ -13,8 +13,8 @@
         "Collider": {
           "Offset": { "X": -8, "Y": -8 },
           "Size": { "X": 16, "Y": 16 },
-          "Layer": 4,
-          "Mask": 2
+          "Category": ["thing"],
+          "ReactsTo": ["hero"]
         },
         "Script": { "File": "start/gem.gs" }
       }

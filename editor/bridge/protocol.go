@@ -5,7 +5,7 @@
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
 // createAll, copied, roomsCopy, contextMenu, choose, camera, rooms, layers, roomMove, roomsMove, roomOpen, roomSelection, roomCreate,
-// roomResize, roomTool, transitions, collisionLayers, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create, copy, paste, duplicate, pasteRooms, duplicateRooms,
+// roomResize, roomTool, transitions, collisionCategories, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create, copy, paste, duplicate, pasteRooms, duplicateRooms,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // worldLayerHidden, previewTransition, tileSelection, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -88,9 +88,11 @@ const (
 	// CapWorldTransitions: the build sends "transitions", the names of the
 	// game's room transitions, and takes "previewTransition".
 	CapWorldTransitions = "world.transitions"
-	// CapWorldCollisionLayers: the build sends "collisionLayers", the names
-	// a tile layer's collisionLayer can have.
-	CapWorldCollisionLayers = "world.collision-layers"
+	// CapCollisionCategories: colliders and tile layers ("collisionCategory")
+	// name their collision categories, any name is allowed, and the build
+	// sends "collisionCategories", the names in use. An older build has
+	// numbers in colliders and "collisionLayer".
+	CapCollisionCategories = "collision.categories"
 	// CapWorldLayerChunks: the build reads "chunked" of a world's tile
 	// layers, so a host may write it, and "layers" carries "perTile".
 	CapWorldLayerChunks = "world.layer-chunks"
@@ -132,7 +134,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapClipboard, CapContextMenu, CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomCopy, CapWorldRoomEffects, CapWorldRoomMultiSelect, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
+var Capabilities = []string{CapCollisionCategories, CapClipboard, CapContextMenu, CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomCopy, CapWorldRoomEffects, CapWorldRoomMultiSelect, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -481,10 +483,10 @@ type transitionsMsg struct {
 	Default string   `json:"default"`
 }
 
-// collisionLayersMsg lists the names of the game's collision layers, when
+// collisionCategoriesMsg lists the names of the game's collision categories, when
 // transitionsMsg is sent.
-type collisionLayersMsg struct {
-	Type string `json:"type"` // "collisionLayers"
+type collisionCategoriesMsg struct {
+	Type string `json:"type"` // "collisionCategories"
 	// Names are in the order of their layers, none in a game that names none.
 	Names []string `json:"names"`
 }

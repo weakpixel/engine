@@ -24,20 +24,20 @@ func pile(tb testing.TB, n, statics int) (tick func()) {
 	r := rand.New(rand.NewPCG(1, 2))
 	const width = 1600
 	g := newGrid().row(40, -1, width/16+1) // floor top at y=640
-	sys.Space().AddTiles(g, collision.TileOptions{Layer: lWall})
+	sys.Space().AddTiles(g, collision.TileOptions{Category: lWall})
 	for range statics {
 		w.NewEntity(gfx.Transform{Pos: v(r.Float32()*width, 200+r.Float32()*400)},
-			collision.Collider{Size: v(16, 8), Layer: lWall, Static: true, OneWay: collision.OneWayUp})
+			collision.Collider{Size: v(16, 8), Category: lWall, Static: true, OneWay: collision.OneWayUp})
 	}
 	for i := range n {
-		c := collision.Collider{Size: v(10, 10), Layer: lBody, Mask: collision.LayersOf(lBody, lWall)}
+		c := collision.Collider{Size: v(10, 10), Category: lBody, ReactsTo: collision.CategoriesOf(lBody, lWall)}
 		if i%4 == 0 {
 			c.Shape, c.Size = collision.ShapeCircle, v(5, 0)
 		}
 		w.NewEntity(gfx.Transform{Pos: v(r.Float32()*width, r.Float32()*600)}, c,
 			Body{GravityScale: 1}, Velocity{}, Contacts{})
 	}
-	plat := w.NewEntity(gfx.Transform{Pos: v(100, 500)}, collision.Collider{Size: v(64, 8), Layer: lWall},
+	plat := w.NewEntity(gfx.Transform{Pos: v(100, 500)}, collision.Collider{Size: v(64, 8), Category: lWall},
 		Body{Kind: Kinematic}, Velocity{}, KinematicTarget{})
 	ticks := 0
 	return func() {

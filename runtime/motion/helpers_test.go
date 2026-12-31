@@ -35,8 +35,8 @@ func init() {
 }
 
 var (
-	lBody = collision.Layer(1)
-	lWall = collision.Layer(2)
+	lBody = collision.Category(1)
+	lWall = collision.Category(2)
 )
 
 func v(x, y float32) gfx.Vec2 { return gfx.Vec2{X: x, Y: y} }

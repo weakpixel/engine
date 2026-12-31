@@ -11,27 +11,27 @@ import (
 )
 
 // QueryPoint yields the colliders of the last run that contain p (as
-// gfx.Rect.Contains for boxes, the open disc for circles) and are on a
-// layer of mask. A custom shape counts by its bounds. Tile grids are not
+// gfx.Rect.Contains for boxes, the open disc for circles) and are
+// of one of categories. A custom shape counts by its bounds. Tile grids are not
 // searched: use the grid's own lookups. Yields no entity twice; does not
 // allocate when ranged over directly.
-func (s *Space) QueryPoint(p gfx.Vec2, mask Layers) iter.Seq[ecs.Entity] {
-	return func(yield func(ecs.Entity) bool) { s.query(gfx.Rect{Min: p, Max: p}, mask, yield) }
+func (s *Space) QueryPoint(p gfx.Vec2, categories Categories) iter.Seq[ecs.Entity] {
+	return func(yield func(ecs.Entity) bool) { s.query(gfx.Rect{Min: p, Max: p}, categories, yield) }
 }
 
 // QueryRect yields the colliders of the last run that overlap r (share an
-// area with it; touching is not enough) and are on a layer of mask. Same
+// area with it; touching is not enough) and are of one of categories. Same
 // rules as [Space.QueryPoint].
-func (s *Space) QueryRect(r gfx.Rect, mask Layers) iter.Seq[ecs.Entity] {
-	return func(yield func(ecs.Entity) bool) { s.query(r, mask, yield) }
+func (s *Space) QueryRect(r gfx.Rect, categories Categories) iter.Seq[ecs.Entity] {
+	return func(yield func(ecs.Entity) bool) { s.query(r, categories, yield) }
 }
 
 // QueryShapes yields the placed colliders of the last run whose bounds
-// overlap r and that are on a layer of mask, dynamic ones first: the shapes
+// overlap r and that are of one of categories, dynamic ones first: the shapes
 // a mover tests itself against (see package physics). The shapes belong to
 // the Space and are valid until the next run. Tile grids are not searched
 // ([Space.TileGrids]). Does not allocate when ranged over directly.
-func (s *Space) QueryShapes(r gfx.Rect, mask Layers) iter.Seq[*Shape] {
+func (s *Space) QueryShapes(r gfx.Rect, categories Categories) iter.Seq[*Shape] {
 	return func(yield func(*Shape) bool) {
 		buf := s.borrow()
 		defer func() { s.giveBack(buf) }()
@@ -42,7 +42,7 @@ func (s *Space) QueryShapes(r gfx.Rect, mask Layers) iter.Seq[*Shape] {
 			buf = set.bp.Query(r, buf[:0])
 			for _, p := range buf {
 				sh := &set.shapes[p]
-				if sh.Layer.Any(mask) && sh.Bounds.Overlaps(r) && !yield(sh) {
+				if sh.Category.Any(categories) && sh.Bounds.Overlaps(r) && !yield(sh) {
 					return
 				}
 			}
@@ -62,7 +62,7 @@ func (s *Space) borrow() []Proxy {
 
 func (s *Space) giveBack(b []Proxy) { s.queryBuf = append(s.queryBuf, b) }
 
-func (s *Space) query(q gfx.Rect, mask Layers, yield func(ecs.Entity) bool) {
+func (s *Space) query(q gfx.Rect, categories Categories, yield func(ecs.Entity) bool) {
 	buf := s.borrow()
 	defer func() { s.giveBack(buf) }()
 	for _, set := range [2]struct {
@@ -72,7 +72,7 @@ func (s *Space) query(q gfx.Rect, mask Layers, yield func(ecs.Entity) bool) {
 		buf = set.bp.Query(q, buf[:0])
 		for _, p := range buf {
 			sh := &set.shapes[p]
-			if sh.Layer.Any(mask) && shapeHits(sh, q) && !yield(sh.Entity) {
+			if sh.Category.Any(categories) && shapeHits(sh, q) && !yield(sh.Entity) {
 				return
 			}
 		}
@@ -106,15 +106,15 @@ type RayHit struct {
 }
 
 // Raycast returns the nearest hit of the segment from -> to with the
-// colliders of the last run on a layer of mask and the cells of the tile
-// grids on such a layer. A ray that only grazes a shape (runs along an edge
+// colliders of the last run of one of categories and the cells of the tile
+// grids on such a category. A ray that only grazes a shape (runs along an edge
 // or touches a corner) does not hit it. A custom shape is hit by its
 // bounds. It does not allocate once warm.
-func (s *Space) Raycast(from, to gfx.Vec2, mask Layers) (RayHit, bool) {
+func (s *Space) Raycast(from, to gfx.Vec2, categories Categories) (RayHit, bool) {
 	d := to.Sub(from)
 	best := RayHit{Fraction: float32(math.Inf(1))}
 	for i := range s.tiles {
-		if g := &s.tiles[i]; g.layer.Any(mask) {
+		if g := &s.tiles[i]; g.category.Any(categories) {
 			if h, ok := rayTiles(g, from, d); ok && h.Fraction < best.Fraction {
 				best = h
 			}
@@ -139,8 +139,8 @@ func (s *Space) Raycast(from, to gfx.Vec2, mask Layers) (RayHit, bool) {
 			Min: gfx.Vec2{X: min(a.X, b.X), Y: min(a.Y, b.Y)},
 			Max: gfx.Vec2{X: max(a.X, b.X), Y: max(a.Y, b.Y)},
 		}
-		buf = s.rayShapes(s.dyn, s.dynamic, q, from, d, mask, &best, buf)
-		buf = s.rayShapes(s.stat, s.statics, q, from, d, mask, &best, buf)
+		buf = s.rayShapes(s.dyn, s.dynamic, q, from, d, categories, &best, buf)
+		buf = s.rayShapes(s.stat, s.statics, q, from, d, categories, &best, buf)
 	}
 	s.giveBack(buf)
 	if math.IsInf(float64(best.Fraction), 1) {
@@ -152,11 +152,11 @@ func (s *Space) Raycast(from, to gfx.Vec2, mask Layers) (RayHit, bool) {
 
 // rayShapes tests the ray against the shapes of bp whose bounds intersect
 // q and keeps the nearest hit in best. buf is scratch.
-func (s *Space) rayShapes(bp Broadphase, shapes []Shape, q gfx.Rect, from, d gfx.Vec2, mask Layers, best *RayHit, buf []Proxy) []Proxy {
+func (s *Space) rayShapes(bp Broadphase, shapes []Shape, q gfx.Rect, from, d gfx.Vec2, categories Categories, best *RayHit, buf []Proxy) []Proxy {
 	buf = bp.Query(q, buf[:0])
 	for _, p := range buf {
 		sh := &shapes[p]
-		if !sh.Layer.Any(mask) {
+		if !sh.Category.Any(categories) {
 			continue
 		}
 		var h xmath.Hit

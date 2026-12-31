@@ -113,7 +113,7 @@ Asset keys in the document (tileset sources, images, shaders, prefabs, component
 
 | Kind | A room places | Layer fields |
 | --- | --- | --- |
-| `tiles` | Painted cells | `tilesets` (required: one or more world tileset ids, in order), `collisionLayer`, `oneWay`, `dataOnly`, `chunked`, and the draw options |
+| `tiles` | Painted cells | `tilesets` (required: one or more world tileset ids, in order), `collisionCategory`, `oneWay`, `dataOnly`, `chunked`, and the draw options |
 | `image` | One picture | `image` (the default picture, a sprite key), `repeatX`, `repeatY`, `scroll`, and the draw options |
 | `objects` | Game Objects whose `layer` names it | `ySort`, `screen` |
 
@@ -410,20 +410,16 @@ A room's `layers` is an object keyed by world layer id. A tile or image layer wi
 
 **Images** are placed at the room's corner plus the layer's `offset`, with the layer's `repeatX`, `repeatY` and `scroll`.
 
-**Collision.** `collisionLayer` on a tile layer names a collision layer registered with `collision.NameLayers`, or in a script game listed in the [`collisionLayers` of `game.json`](game-config.md#collision-layers). `LoadRoom` builds a [collision grid](tilemaps.md#collision-grid) from that layer's cells in the room, with the tile shapes of whichever tileset each cell uses (exact shapes included), places it at the room's position (`NewCollisionGridAt`, negative positions too) and adds it to `collision.SpaceOf(e.World())` with that layer; unloading the room removes it. A world without `collisionLayer` layers creates no `Space`, so collision stays opt-in. `worldmap.AddCollision(w, m, world, pos)` does the same without `game.Engine` and returns a `*RoomCollision` with `Grids()` and `Remove()`. A `dataOnly` tile layer with `collisionLayer` is invisible collision terrain, painted in each room like any tile layer:
+**Collision.** `collisionCategory` on a tile layer names the [collision category](collision.md#names) of its solid tiles, the same word that a collider has in `ReactsTo`. It needs no list. `LoadRoom` builds a [collision grid](tilemaps.md#collision-grid) from that layer's cells in the room, with the tile shapes of whichever tileset each cell uses (exact shapes included), places it at the room's position (`NewCollisionGridAt`, negative positions too) and adds it to `collision.SpaceOf(e.World())` with that category; unloading the room removes it. A world without such layers creates no `Space`, so collision stays opt-in. `worldmap.AddCollision(w, m, world, pos)` does the same without `game.Engine` and returns a `*RoomCollision` with `Grids()` and `Remove()`. A `dataOnly` tile layer with `collisionCategory` is invisible collision terrain, painted in each room like any tile layer:
 
 ```json
-{ "id": "walls", "kind": "tiles", "tilesets": ["terrain"], "collisionLayer": "wall", "dataOnly": true }
+{ "id": "walls", "kind": "tiles", "tilesets": ["terrain"], "collisionCategory": "wall", "dataOnly": true }
 ```
 
 **One-way tiles.** `oneWay` makes the solid tiles of such a layer block from one side only, for [physics](physics.md#one-way-platforms): `"up"` is a platform the hero jumps through from below and lands on, and `"down"`, `"left"` and `"right"` block from those sides. It counts for the whole layer, so paint platforms on a layer of their own, one tile high. A body with `DropThrough` falls through.
 
 ```json
-{ "id": "platforms", "kind": "tiles", "tilesets": ["terrain"], "collisionLayer": "wall", "oneWay": "up" }
-```
-
-```go
-collision.NameLayers(map[collision.Layers]string{wall: "wall"}) // at startup, before LoadRoom
+{ "id": "platforms", "kind": "tiles", "tilesets": ["terrain"], "collisionCategory": "wall", "oneWay": "up" }
 ```
 
 In one band, the tile or image layer draws before objects of the same sublayer (tile extraction runs before sprite extraction); a tile, image or objects layer later in the list draws over it.
@@ -632,9 +628,9 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 | Duplicate tileset id | `tilesets[<id>]` |
 | Duplicate room id, missing or unknown `defaultRoom`, unknown room in `LoadRoom` | `rooms[<id>]`, `defaultRoom` |
 | Missing or unknown `kind`, a field of another kind, missing or unknown `tilesets`, `opacity` outside 0 to 1, bad `tint` | `layers[<id>].<field>` |
-| Unknown `collisionLayer` name | `layers[<id>].collisionLayer` |
+| `collisionLayer`, the old name of `collisionCategory` | `layers[<id>].collisionLayer` |
 | `effectFrom` that names no layer further back; a covered layer with an effect or an `effectFrom` of its own | `layers[<id>].effectFrom`, `layers[<id>].effect` |
-| `oneWay` that is no side, or without a `collisionLayer` | `layers[<id>].oneWay` |
+| `oneWay` that is no side, or without a `collisionCategory` | `layers[<id>].oneWay` |
 | An entry for an unknown layer or an objects layer, cells for an image layer, an image for a tile layer | `rooms[<room>].layers[<id>]` |
 | A room's own effect for an unknown layer, a bad `clear` or `blend`, `off` with other fields | `rooms[<room>].effects[<id>]` |
 | `tiles` length not `width*height`, bad tile id or flip name, a `set` that is not one of the layer's tilesets | `rooms[<room>].layers[<id>].tiles[<n>]` |

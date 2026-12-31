@@ -45,7 +45,7 @@ func TestQueryShapes(t *testing.T) {
 	a := tw.spawn(v(0, 0), box(10, 10, lWall, 0))
 	tw.spawn(v(10, 0), box(10, 10, lWall, 0)) // touches the query's edge only
 	tw.spawn(v(0, 0), box(10, 10, lEnemy, 0))
-	b := tw.spawn(v(-20, 0), Collider{Size: v(10, 10), Layer: lWall, Static: true})
+	b := tw.spawn(v(-20, 0), Collider{Size: v(10, 10), Category: lWall, Static: true})
 	tw.step()
 	var got []string
 	for sh := range tw.sys.Space().QueryShapes(gfx.Rect{Min: v(-15, 2), Max: v(10, 4)}, lWall) {
@@ -67,10 +67,10 @@ func TestTileGrids(t *testing.T) {
 	tw := newWorld(t, Config{})
 	sp := tw.sys.Space()
 	g1, g2 := floor(4, 0, 3), newTestGrid(image.Pt(0, 0))
-	sp.AddTiles(g1, TileOptions{Layer: lWall})
+	sp.AddTiles(g1, TileOptions{Category: lWall})
 	sp.AddTiles(g2, TileOptions{OneWay: OneWayUp})
 	got := maps.Collect(sp.TileGrids())
-	if len(got) != 2 || got[g1].Layer != lWall || got[g2].OneWay != OneWayUp {
+	if len(got) != 2 || got[g1].Category != lWall || got[g2].OneWay != OneWayUp {
 		t.Errorf("TileGrids = %v", got)
 	}
 }

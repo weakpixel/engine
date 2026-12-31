@@ -193,10 +193,10 @@ func TestDrivenByTweensCarriesRider(t *testing.T) {
 	m := linear("", v(120, 0))
 	m.Ease, m.Seconds, m.Loop = tween.InOutSine, 2, motion.PingPong
 	platform := tw.w.NewEntity(gfx.Transform{Pos: v(0, 100)},
-		collision.Collider{Size: v(64, 8), Layer: lWall}, physics.Body{Kind: physics.Kinematic}, physics.Velocity{},
+		collision.Collider{Size: v(64, 8), Category: lWall}, physics.Body{Kind: physics.Kinematic}, physics.Velocity{},
 		physics.KinematicTarget{}, m)
 	rider := tw.w.NewEntity(gfx.Transform{Pos: v(20, 88)},
-		collision.Collider{Size: v(12, 12), Layer: lBody, Mask: collision.LayersOf(lBody, lWall)},
+		collision.Collider{Size: v(12, 12), Category: lBody, ReactsTo: collision.CategoriesOf(lBody, lWall)},
 		physics.Body{GravityScale: 1}, physics.Velocity{}, physics.Contacts{})
 	tw.step(20)
 	if !ecs.GetComp[physics.Contacts](tw.w, rider).OnGround {
