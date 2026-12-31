@@ -24,8 +24,13 @@ var (
 	ColorType = &goscript.Type{Name: "Color", Inline: true, ZeroValue: true}
 )
 
-// Vec2Value returns v as a script value.
+// Vec2Value returns v as a script value. A coordinate of -0 becomes 0:
+// inline values compare by their bits, in == and as dict keys, and -0 has
+// other bits than the 0 it equals in Go.
 func Vec2Value(v xmath.Vec2) goscript.Value {
+	// Not a no-op: -0 + 0 is +0, and every other float stays as it is.
+	v.X += 0
+	v.Y += 0
 	return Vec2Type.Make(uint64(math.Float32bits(v.X)) | uint64(math.Float32bits(v.Y))<<32)
 }
 

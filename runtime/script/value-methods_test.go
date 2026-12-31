@@ -1,10 +1,13 @@
 package script
 
 import (
+	"math"
 	"strings"
 	"testing"
 
+	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/xmath"
 )
 
 // TestValueMethods calls every method of Vec2 and Rect; each expression
@@ -128,5 +131,35 @@ func f() {
 		if v != goscript.Bool(true) {
 			t.Errorf("result %d is %v, want true", i, v)
 		}
+	}
+}
+
+// TestVec2Equality covers == on vectors with negative coordinates, and with
+// a -0 coordinate, which equals 0 as in Go, also in a dict key.
+func TestVec2Equality(t *testing.T) {
+	te := newTestEngine(t, nil)
+	negZero := float32(math.Copysign(0, -1))
+	e := te.w.NewEntity(gfx.Transform{Pos: xmath.V(negZero, 1)})
+	tests := []struct{ name, expr string }{
+		{"method", "vec2(1, 0).Perp() == vec2(0, 1)"},
+		{"negated", "-vec2(0, 1) == vec2(0, -1)"},
+		{"times a number", "vec2(0, 1) * -1 == vec2(0, -1)"},
+		{"component field", "e.Transform.Pos == vec2(0, 1)"},
+		{"dict key", "dict{vec2(0, -1): 5}[-vec2(0, 1)] == 5"},
+		{"sign of y", "-vec2(0, 1) != vec2(0, 1)"},
+		{"negative y differs", "vec2(0, -1) != vec2(0, -1.5)"},
+		{"x differs at a negative y", "vec2(1, -1) != vec2(-1, -1)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := te.load(t, "func f(e) { return "+tt.expr+" }")
+			got, err := te.call(t, m, "f", te.entity(e))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got[0] != goscript.Bool(true) {
+				t.Errorf("%s is false", tt.expr)
+			}
+		})
 	}
 }

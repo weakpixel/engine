@@ -304,6 +304,7 @@ stage := maybe(other.ScriptData.quest.stage) // nil when other has no quest
 | `list{...}`, `dict{...}`, script structs, closures | | The language's own values: [lists and dictionaries](#lists-and-dictionaries), structs and closures are described in [the language guide](goscript.md). |
 
 `Vec2`, `Color`, `Entity` and asset handles live inside the script value itself, so making them and computing with them never allocates.
+`==` on two of them compares their contents, and a `Vec2` never holds `-0`: it becomes `0`.
 
 A `Rect` is too big for that: each new one allocates, and assigning one does not copy it.
 After `b := a`, writing `b.Min.X` changes `a` too, and `a == b` asks whether both are the same rectangle, not whether their corners are equal.

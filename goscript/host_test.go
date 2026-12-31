@@ -353,3 +353,21 @@ var g1, g2 ZHeap
 		})
 	}
 }
+
+// TestHostInlineEqual checks that every bit of an inline value counts for
+// ==, also when its top bit, the tag of heap values, is set.
+func TestHostInlineEqual(t *testing.T) {
+	inline := &Type{Name: "EInline", Inline: true}
+	NewEnv().Type(inline)
+	for _, base := range []uint64{0, 1 << 63} {
+		a := inline.Make(base)
+		if !Equal(a, inline.Make(base)) {
+			t.Errorf("%#x is not equal to itself", base)
+		}
+		for bit := range 64 {
+			if Equal(a, inline.Make(base^1<<bit)) {
+				t.Errorf("%#x equals a value with another bit %d", base, bit)
+			}
+		}
+	}
+}
