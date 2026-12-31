@@ -15,7 +15,7 @@ Bars beside the picture are the price, and what they hide is not visible in the 
 
 ## Two views, one path
 
-The overview (the path alone) spawns every room's map at its `position` and no objects, and draws each room's outline and name.
+The overview (the path alone) spawns every room's map at its `position` and no objects, and draws each room's outline, name and size in cells.
 The room view (`forest.world.json#start`) edits one room's objects.
 Selecting a room is `open` with a fragment, which reuses `open`'s camera and Play handling and needs no message of its own.
 The overview spawns every room's map instead of thumbnails; a large world may need thumbnails later.
