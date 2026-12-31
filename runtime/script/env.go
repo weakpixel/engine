@@ -68,6 +68,7 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 	}
 	resType.Fields["ScriptData"] = sharedBagField()
 	env.Type(resType)
+	rt.resType = resType
 	env.Global("res", goscript.HostValue(resType, rt))
 	rt.worldType.Methods = rt.worldMethods()
 	env.Type(rt.worldType)

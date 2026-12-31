@@ -40,9 +40,9 @@ type scriptLibrary struct {
 	handle *goscript.Library
 	state  libraryState
 	prog   *goscript.Program // nil unless loaded
-	// shapes are the components the first version declared, by key, with
-	// the types they got; nil before the first version was read.
-	shapes map[string]reflect.Type
+	// shapes are the components and resources the first version declared;
+	// nil before the first version was read.
+	shapes *libraryShapes
 	// watch follows the files for hot reload; shared by the versions.
 	watch *libraryWatch
 	// deps holds the assets of the constant keys the library passes to
@@ -170,6 +170,10 @@ func libraryFiles(fsys fs.FS) ([]string, error) {
 // package lists them) that are not loaded yet. Libraries that import each
 // other load in import order; a library whose imports form a cycle, or
 // import a library that failed, fails. Problems go to OnError.
+//
+// The components and resources of all of them are registered before the
+// first one compiles: their names need no import, so no import order says
+// which library must come first.
 func (rt *Runtime) loadLibraries(fsys fs.FS, files []string) {
 	dirs := map[string][]string{}
 	for _, f := range files {
@@ -206,8 +210,32 @@ func (rt *Runtime) loadLibraries(fsys fs.FS, files []string) {
 			imports[dir] = append(imports[dir], paths...)
 		}
 	}
+	type declared struct {
+		lib   *scriptLibrary
+		files []goscript.SourceFile
+		decls declarations
+	}
+	var ready []declared
 	for _, dir := range importOrder(dirs, imports, rt.report) {
-		rt.loadLibrary(dir, srcs[dir])
+		l := rt.addLibrary(dir, srcs[dir])
+		if len(srcs[dir]) == 0 {
+			continue
+		}
+		decls, err := rt.declare(l, srcs[dir])
+		if err != nil {
+			rt.report(err)
+			continue
+		}
+		ready = append(ready, declared{l, srcs[dir], decls})
+	}
+	for _, d := range ready {
+		next, err := rt.compileLibrary(d.lib, d.files, d.decls)
+		if err != nil {
+			rt.report(err)
+			continue
+		}
+		rt.libs.put(next)
+		rt.keepResourceStart(next.path)
 	}
 }
 
@@ -269,12 +297,10 @@ func importOrder(dirs map[string][]string, imports map[string][]string, report f
 	return order
 }
 
-// loadLibrary loads the library in folder dir from its files, on the
-// first mount of its package or a mount after an unmount: it registers the
-// components the files declare (once per runtime), compiles the rest, runs
-// its top-level initializers and init functions, and binds it for
-// importers. It starts watching the files for hot reload.
-func (rt *Runtime) loadLibrary(dir string, files []goscript.SourceFile) {
+// addLibrary records the library in folder dir, on the first mount of its
+// package or a mount after an unmount, as failed until compileLibrary binds
+// it, and starts watching its files for hot reload.
+func (rt *Runtime) addLibrary(dir string, files []goscript.SourceFile) *scriptLibrary {
 	l := &scriptLibrary{path: dir, state: libraryFailed} // failed until bound
 	if prev := rt.libs.get(dir); prev != nil {
 		l.handle, l.shapes = prev.handle, prev.shapes
@@ -286,41 +312,60 @@ func (rt *Runtime) loadLibrary(dir string, files []goscript.SourceFile) {
 	}
 	l.watch = rt.watchLibrary(dir, l.files)
 	rt.libs.put(l)
-	if len(files) == 0 {
-		return
-	}
-	next, err := rt.buildLibrary(l, files)
-	if err != nil {
-		rt.report(err)
-		return
-	}
-	rt.libs.put(next)
+	return l
 }
 
-// buildLibrary compiles and loads a version of library l from files and
-// binds it. The first version of a library in this runtime registers its
-// components; later ones keep the registered types and report a change of
-// their shapes (D2). It returns the loaded library, or an error with l
-// left as it is (still bound to its last good version, if any).
+// buildLibrary loads a new version of library l from files and binds it.
+// It returns the loaded library, or an error with l left as it is (still
+// bound to its last good version, if any).
 func (rt *Runtime) buildLibrary(l *scriptLibrary, files []goscript.SourceFile) (*scriptLibrary, error) {
-	comps, err := parseComponents(files)
+	decls, err := rt.declare(l, files)
 	if err != nil {
 		return nil, err
 	}
-	shapes := componentShapes(comps)
-	if l.shapes == nil {
-		for _, c := range comps {
-			if err := rt.addComponent(c.Schema); err != nil {
-				rt.report(fmt.Errorf("%s: component %s: %w (skipped)", c.file, c.Schema.Key(), err))
-			}
-		}
-		l.shapes = shapes // even when the code fails: the types are registered now
-	} else if !maps.Equal(shapes, l.shapes) {
-		rt.report(fmt.Errorf("%s: components changed: restart the game to apply", l.path))
+	return rt.compileLibrary(l, files, decls)
+}
+
+// declare reads the components and resources files declare. The first
+// version of a library in this runtime registers them; later ones keep the
+// registered types, and the values of the resources, and report a change of
+// their shapes.
+func (rt *Runtime) declare(l *scriptLibrary, files []goscript.SourceFile) (declarations, error) {
+	decls, err := parseDeclarations(files)
+	if err != nil {
+		return decls, err
 	}
+	shapes := decls.shapes()
+	if l.shapes != nil {
+		if !maps.Equal(shapes.components, l.shapes.components) {
+			rt.report(fmt.Errorf("%s: components changed: restart the game to apply", l.path))
+		}
+		if !maps.Equal(shapes.resources, l.shapes.resources) {
+			rt.report(fmt.Errorf("%s: resources changed: restart the game to apply", l.path))
+		}
+		return decls, nil
+	}
+	for _, c := range decls.components {
+		if err := rt.addComponent(c.Schema); err != nil {
+			rt.report(fmt.Errorf("%s: component %s: %w (skipped)", c.file, c.Schema.Key(), err))
+		}
+	}
+	for _, r := range decls.resources {
+		if err := rt.addResource(l.path, r.Schema); err != nil {
+			rt.report(fmt.Errorf("%s: resource %s: %w (skipped)", r.file, r.Schema.Key(), err))
+		}
+	}
+	l.shapes = shapes // even when the code fails: the types are registered now
+	return decls, nil
+}
+
+// compileLibrary compiles the code of library l without its declarations,
+// runs its top-level initializers and init functions, and binds it for
+// importers. It returns the loaded library, or an error with l left as it is.
+func (rt *Runtime) compileLibrary(l *scriptLibrary, files []goscript.SourceFile, decls declarations) (*scriptLibrary, error) {
 	stripped := make([]goscript.SourceFile, len(files))
 	for i, f := range files {
-		stripped[i] = goscript.SourceFile{Name: f.Name, Src: decl.Strip(f.Src, comps.of(f.Name))}
+		stripped[i] = goscript.SourceFile{Name: f.Name, Src: decl.Strip(f.Src, decls.in(f.Name))}
 	}
 	prog, err := goscript.CompileFiles(l.path, stripped, rt.env)
 	if err != nil {
@@ -348,29 +393,34 @@ func (rt *Runtime) buildLibrary(l *scriptLibrary, files []goscript.SourceFile) (
 	return &scriptLibrary{path: l.path, files: l.files, handle: l.handle, state: libraryLoaded, prog: prog, shapes: l.shapes, watch: l.watch, deps: deps}, nil
 }
 
-// fileComponent is a component declaration and the file it is in.
-type fileComponent struct {
+// fileDeclaration is a component or resource declaration and the file it
+// is in.
+type fileDeclaration struct {
 	decl.Component
 	file string
 }
 
-// fileComponents are the component declarations of a library.
-type fileComponents []fileComponent
+// declarations are the components and resources a library declares.
+type declarations struct {
+	components, resources []fileDeclaration
+}
 
-// of returns the declarations in file.
-func (cs fileComponents) of(file string) []decl.Component {
+// in returns the declarations in file.
+func (ds declarations) in(file string) []decl.Component {
 	var out []decl.Component
-	for _, c := range cs {
-		if c.file == file {
-			out = append(out, c.Component)
+	for _, list := range [][]fileDeclaration{ds.components, ds.resources} {
+		for _, d := range list {
+			if d.file == file {
+				out = append(out, d.Component)
+			}
 		}
 	}
 	return out
 }
 
-// parseComponents reads the component declarations of a library's files.
-func parseComponents(files []goscript.SourceFile) (fileComponents, error) {
-	var out fileComponents
+// parseDeclarations reads the declarations of a library's files.
+func parseDeclarations(files []goscript.SourceFile) (declarations, error) {
+	var out declarations
 	var errs []error
 	for _, f := range files {
 		df, err := decl.Parse(f.Name, f.Src)
@@ -379,24 +429,37 @@ func parseComponents(files []goscript.SourceFile) (fileComponents, error) {
 			continue
 		}
 		for _, c := range df.Components {
-			out = append(out, fileComponent{Component: c, file: f.Name})
+			out.components = append(out.components, fileDeclaration{Component: c, file: f.Name})
+		}
+		for _, r := range df.Resources {
+			out.resources = append(out.resources, fileDeclaration{Component: r, file: f.Name})
 		}
 	}
 	return out, errors.Join(errs...)
 }
 
-// componentShapes returns the Go type each component would get, by key:
-// two versions of a library declare the same components when these are
-// equal (doc comments and editor hints may differ). A component whose type
-// cannot be built is left out; registering it reports why.
-func componentShapes(comps fileComponents) map[string]reflect.Type {
-	shapes := map[string]reflect.Type{}
-	for _, c := range comps {
+// libraryShapes are the Go types of a library's components and resources,
+// by key: two versions of a library declare the same ones when these are
+// equal (doc comments, defaults and editor hints may differ).
+type libraryShapes struct {
+	components, resources map[string]reflect.Type
+}
+
+// shapes returns the types ds would get. A declaration whose type cannot be
+// built is left out; registering it reports why.
+func (ds declarations) shapes() *libraryShapes {
+	out := &libraryShapes{components: map[string]reflect.Type{}, resources: map[string]reflect.Type{}}
+	for _, c := range ds.components {
 		if t, err := god.SchemaComponentType(c.Schema.Key(), c.Schema.Schema); err == nil {
-			shapes[c.Schema.Key()] = t
+			out.components[c.Schema.Key()] = t
 		}
 	}
-	return shapes
+	for _, r := range ds.resources {
+		if t, err := resourceStruct(r.Schema); err == nil {
+			out.resources[r.Schema.Key()] = t
+		}
+	}
+	return out
 }
 
 // addComponent registers the component of a library with god and the ECS,

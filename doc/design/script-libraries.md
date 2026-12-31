@@ -1,6 +1,6 @@
 # Script libraries
 
-Design of script libraries: goscript files whose exported functions, vars and constants other scripts use through imports, as in Go, and which declare components.
+Design of script libraries: goscript files whose exported functions, vars and constants other scripts use through imports, as in Go, and which declare components and resources.
 The language side is package [`goscript`](../../goscript/import.go); the engine side is package [`script`](../../runtime/script/library.go) with hooks in [`asset/library`](../../runtime/asset/library/library.go).
 The guide is [scripting.md](../guide/engine/scripting.md#script-libraries).
 
@@ -39,6 +39,26 @@ The host's `Importer` (`Env.SetImporter`) returns a `Library`, a stable handle p
   A library's components are added as `comp.<key>` types and `Entity` fields with `Env.Type` and `Env.AddField` under the environment's lock, while other scripts compile.
 - **Shapes do not hot-reload.**
   A component's type is registered with the ECS for the process; a reload that changes the shapes is reported and the old types stay, while the functions still swap.
+
+## Resources in libraries
+
+- **A marker, not a call.**
+  `+game:resource` on a struct follows library components, `wpix gen --scripts` reads it without running the game, and the compiler knows the fields.
+  A call such as `res.Register("Session", dict{...})` would have no types, and whether a name exists would depend on what ran before.
+- **The runtime holds the value, not the World.**
+  The ECS keys resources by a Go type known at compile time, and no Go code could name a type built from a script.
+  The runtime lives as long as its World, so scripts see no difference.
+- **Its own type identity.**
+  `SchemaComponentType` returns one Go type for equal keys and fields, so a component and a resource with the same name could share one.
+  A resource's type is built with the key `resource:<key>`, which no component key can be.
+- **One owner per key**, stricter than for components: two libraries that share one state by accident is a bug that is hard to see.
+- **Values outlive the code.**
+  The value belongs to the runtime, so reloads and unmounts do not touch it; a change of the fields needs a restart, as for components.
+- **The editor puts the values back at Stop.**
+  Play takes a copy (`Runtime.ResourceValues`) instead of resetting to the defaults, because `init` may have written values and does not run again.
+  Fields are plain values, so the copy is shallow; this and the GOD schema are why `list` and `dict` fields are refused.
+- **Declarations first.**
+  Libraries that load together register their components and resources before the first one compiles, because `comp` and `res` names need no import and so no import order puts the declaring library first.
 
 ## Systems in libraries
 
@@ -79,4 +99,4 @@ A browser build with a packed `global/` loads its libraries on the pack's mount 
 
 ## Not built yet
 
-Methods on library components and exported library struct types.
+Methods on library components, exported library struct types, and `list` and `dict` fields of resources.

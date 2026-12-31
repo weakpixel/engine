@@ -19,6 +19,7 @@ import (
 // Marker names, without the leading "+".
 const (
 	Component = "game:component"
+	Resource  = "game:resource"
 	Editor    = "game:editor"
 	Default   = "game:default"
 )
@@ -31,6 +32,13 @@ type ComponentArgs struct {
 	// Internal marks runtime state that editors do not show: only features
 	// add or remove it.
 	Internal bool `marker:"internal,optional"`
+}
+
+// ResourceArgs are the optional arguments of +game:resource on a type of a
+// script library: the resource's identity.
+type ResourceArgs struct {
+	Group string `marker:"group,optional"`
+	Name  string `marker:"name,optional"`
 }
 
 // EditorArgs are the arguments of +game:editor, all optional. The numbers

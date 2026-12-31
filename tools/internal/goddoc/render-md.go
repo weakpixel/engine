@@ -166,6 +166,7 @@ func renderMarkdown(doc *document) string {
 		for _, c := range doc.Components {
 			mdComponent(w, c, 3)
 		}
+		mdResources(w, doc, 2)
 		mdFeatures(w, doc, 2)
 	}}})[""]
 }
@@ -174,11 +175,12 @@ func renderMarkdown(doc *document) string {
 const (
 	splitIndex      = "index.md"
 	splitComponents = "components.md"
+	splitResources  = "resources.md"
 	splitFeatures   = "features.md"
 )
 
 // renderMarkdownSplit renders doc as index.md, components.md and, when
-// there are any, features.md, returned by file name.
+// there are any, resources.md and features.md, returned by file name.
 func renderMarkdownSplit(doc *document) map[string]string {
 	files := []mdFile{
 		{splitIndex, func(w *mdWriter) {
@@ -192,20 +194,46 @@ func renderMarkdownSplit(doc *document) map[string]string {
 			}
 		}},
 	}
+	if len(doc.Resources) > 0 {
+		files = append(files, mdFile{splitResources, func(w *mdWriter) { mdResources(w, doc, 1) }})
+	}
 	if len(doc.Features) > 0 || len(doc.Presets) > 0 {
 		files = append(files, mdFile{splitFeatures, func(w *mdWriter) { mdFeatures(w, doc, 1) }})
 	}
 	return renderFiles(files)
 }
 
-// mdContents writes the index of the components.
+// mdContents writes the index of the components and resources.
 func mdContents(w *mdWriter, doc *document) {
 	w.para("**Components**")
 	for _, c := range doc.Components {
 		w.line("- " + w.link(c.Key, c))
 	}
 	w.line("")
+	if len(doc.Resources) > 0 {
+		w.para("**Resources**")
+		for _, r := range doc.Resources {
+			w.line("- " + w.link(r.Key, r))
+		}
+		w.line("")
+	}
 }
+
+// mdResources writes the resources of the script libraries, if there are
+// any.
+func mdResources(w *mdWriter, doc *document, level int) {
+	if len(doc.Resources) == 0 {
+		return
+	}
+	w.heading(level, "Resources", nil)
+	w.para(resourcesNote)
+	for _, r := range doc.Resources {
+		mdComponent(w, r, level+1)
+	}
+}
+
+// resourcesNote introduces the resources in every format.
+const resourcesNote = "One value per game, which every script reaches under res. Script libraries declare them."
 
 func mdComponent(w *mdWriter, c *component, level int) {
 	w.heading(level, c.Key, c)

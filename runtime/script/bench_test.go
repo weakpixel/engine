@@ -166,13 +166,13 @@ func BenchmarkLibraryParse(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		comps, err := parseComponents(files)
+		decls, err := parseDeclarations(files)
 		if err != nil {
 			b.Fatal(err)
 		}
 		stripped := make([]goscript.SourceFile, len(files))
 		for i, f := range files {
-			stripped[i] = goscript.SourceFile{Name: f.Name, Src: decl.Strip(f.Src, comps.of(f.Name))}
+			stripped[i] = goscript.SourceFile{Name: f.Name, Src: decl.Strip(f.Src, decls.in(f.Name))}
 		}
 		if _, err := goscript.CompileFiles("global/lib/combat", stripped, te.rt.Env()); err != nil {
 			b.Fatal(err)

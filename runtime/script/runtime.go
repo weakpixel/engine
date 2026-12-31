@@ -56,6 +56,10 @@ type Runtime struct {
 	byScriptType map[*goscript.Type]*structType
 	worldValue   goscript.Value
 	queryType    *goscript.Type
+	// resType is the type of the res global. resources are the resources
+	// that script libraries declared, by key (script-resource.go).
+	resType   *goscript.Type
+	resources map[string]*scriptResource
 
 	// ctx is the context of the running script call; nil between calls.
 	ctx *game.Context

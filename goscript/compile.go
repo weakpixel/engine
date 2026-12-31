@@ -180,12 +180,20 @@ func (c *compiler) isGroup(name string) bool { return c.env != nil && c.env.grou
 
 // rootHint returns " (did you mean comp.g.N?)" when g.N is not a host type
 // but a host type's name ends in .g.N, as when an engine names its
-// component types under a root namespace; else "".
+// component types under a root namespace, or when N or g.N is a field of a
+// host global (res.Settings); else "".
 func (c *compiler) rootHint(name string) string {
 	var found []string
 	for full := range c.env.types {
 		if strings.HasSuffix(full, "."+name) {
 			found = append(found, full)
+		}
+	}
+	for global, v := range c.env.globals {
+		if t, ok := HostTypeOf(v); ok && !strings.Contains(global, ".") {
+			if _, isField := t.Fields[name]; isField {
+				found = append(found, global+"."+name)
+			}
 		}
 	}
 	if len(found) == 0 {

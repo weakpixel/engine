@@ -181,6 +181,7 @@ func (rt *Runtime) reloadLibrary(l *scriptLibrary, srcs []goscript.SourceFile, s
 		return
 	}
 	rt.libs.put(next)
+	rt.keepResourceStart(l.path) // for a library whose first versions failed
 	if l.prog != nil && l.prog.SameConsts(next.prog) {
 		return
 	}

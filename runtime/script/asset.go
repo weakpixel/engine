@@ -119,17 +119,23 @@ func registerAssets(rt *Runtime) {
 	}
 }
 
-// checkNoComponents reports a component declared in a behavior or system:
-// components are declared in script libraries. The file is parsed only
-// when it holds the marker.
+// checkNoComponents reports a component or a resource declared in a
+// behavior: both are declared in script libraries. The file is parsed only
+// when it holds a marker.
 func checkNoComponents(path string, src []byte) error {
-	if !bytes.Contains(src, []byte("+game:component")) {
+	if !bytes.Contains(src, []byte("+game:component")) && !bytes.Contains(src, []byte("+game:resource")) {
 		return nil
 	}
 	f, err := decl.Parse(path, src)
-	if err != nil || len(f.Components) == 0 {
+	if err != nil {
 		return nil // syntax errors are the compiler's to report
 	}
-	c := f.Components[0]
-	return fmt.Errorf("%s: components are declared in script libraries: move %s to a library in <package>/%s/<name>/", path, c.TypeName, LibraryDir)
+	what, list := "components", f.Components
+	if len(list) == 0 {
+		what, list = "resources", f.Resources
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s: %s are declared in script libraries: move %s to a library in <package>/%s/<name>/", path, what, list[0].TypeName, LibraryDir)
 }

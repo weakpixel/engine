@@ -24,13 +24,13 @@ Every script of an Engine runs on the runtime's one VM, which shares one registe
   Reserving group names instead was rejected: a new third-party group would break scripts that used the name.
   A bare component type fits a Go type annotation (`var t comp.Transform`); a grouped one does not, because Go syntax allows only `T` and `pkg.T`.
 - **Resources are reached only under `res`, read-only.**
-  `res` is one host global whose fields are the registered resources (`res.Settings`, `res.mylib.Limits`); `world` has only methods.
-  A field reads the World's resource on every access, because Go may set or remove it at any time, and is nil when it is not set.
-  Scripts write the resource's fields through it but never create, replace or remove a resource: the field has no setter, and the compiler refuses `res.Settings = x` because it knows the global's type.
-  So scripts never name a resource type, and there are no resource literals.
-  Go owns when a resource exists, so there is no question whether a replace is immediate or queued, and no Go system holds a pointer that a script swapped.
-  The cost is the one-line reset: a script resets fields or calls an exported Go function, and keeps its own global state in the shared bag, its top-level vars or components.
-  `Get` and `Set` are reserved resource names, kept for functions under `res.`.
+  `res` is one host global whose fields are the resources (`res.Settings`, `res.mylib.Limits`); `world` has only methods.
+  Scripts write a resource's fields but never replace or remove it: the field has no setter, so the compiler refuses `res.Settings = x`, and there are no resource literals.
+  So there is no question whether a replace is immediate or queued, and no Go system holds a pointer that a script swapped.
+  The cost is the one-line reset: a script resets fields.
+  A Go resource is read from the World on every access, because Go may set or remove it at any time, and is nil when it is not set.
+  A library declares its own with `+game:resource` ([script-libraries.md](script-libraries.md#resources-in-libraries)).
+  `Get` and `Set` are reserved names, kept for functions under `res.`.
 - **Component methods are few and written by hand.**
   `e.Transform.Teleport(pos)` is the Go method; `component-methods.go` adds each one, so a new Go method does not silently become script API.
 - **Components are references into the ECS.**

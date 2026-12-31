@@ -201,6 +201,21 @@ func TestLibraryErrors(t *testing.T) {
 		{"component outside a library", map[string]string{
 			"s.gs": "package behavior\n// +game:component\ntype Spikes struct{ N int }\nfunc Update(self, dt) {}\n",
 		}, "s.gs", []string{"s.gs: components are declared in script libraries: move Spikes to a library in <package>/lib/<name>/"}},
+		{"resource outside a library", map[string]string{
+			"s.gs": "package behavior\n// +game:resource\ntype Score struct{ N int }\nfunc Update(self, dt) {}\n",
+		}, "s.gs", []string{"s.gs: resources are declared in script libraries: move Score to a library in <package>/lib/<name>/"}},
+		{"bare resource name", map[string]string{
+			"global/lib/bad/bad.gs": "package bad\n// +game:resource\ntype Score struct{ N int }\nfunc F() any { return Score{} }\n",
+		}, "", []string{"global/lib/bad/bad.gs:4:23: goscript: undefined: Score (did you mean res.Score?)"}},
+		{"resource keys that are taken", map[string]string{
+			"global/lib/a/a.gs": "package a\n// +game:resource\ntype Score struct{ N int }\n",
+			"global/lib/b/b.gs": "package b\n// +game:resource\ntype Score struct{ N int }\n// +game:resource\ntype Settings struct{ N int }\n// +game:resource\ntype ScriptData struct{}\n// +game:resource\ntype Get struct{}\n",
+		}, "", []string{
+			"global/lib/b/b.gs: resource Score: library global/lib/a declares it already (skipped)",
+			"global/lib/b/b.gs: resource Settings: the engine or the game's Go code has a resource of that name (skipped)",
+			"global/lib/b/b.gs: resource ScriptData: the engine or the game's Go code has a resource of that name (skipped)",
+			"global/lib/b/b.gs: resource Get: the name Get is reserved (skipped)",
+		}},
 		{"library as a behavior", nil, "global/lib/loot/loot.gs", []string{"global/lib/loot/loot.gs is a script library, not a behavior"}},
 	}
 	for _, tt := range tests {

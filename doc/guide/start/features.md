@@ -31,6 +31,7 @@ The recipes are written in Go; the components and files in them work the same in
 | --- | --- | --- |
 | Script one object | [Your first game, step 3](first-game.md#3-give-the-hero-its-own-script) | [Behaviors](../engine/scripting.md#behaviors) |
 | Rules over many objects | [A script system](../engine/scripting.md#running-a-script-system) | [Queries](../engine/scripting.md#queries) |
+| Count lives and points for the whole game | [A resource in a library](../engine/scripting.md#declaring-a-resource-in-a-library) | [Resources](../engine/scripting.md#resources) |
 | Place or spawn copies | [Your first game, step 4](first-game.md#4-add-gems) | [Prefabs](../engine/game-objects.md#prefabs) |
 | Shoot | [Spawn bullets](../recipes/spawn-bullets.md) | [World calls](../engine/scripting.md#world) |
 | Notice a touch | [Your first game, step 4](first-game.md#4-add-gems) | [Collision](../engine/collision.md) |

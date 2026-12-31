@@ -217,6 +217,7 @@ presets, which refer to components by key. It has no objects: views are code onl
 | `generator` | `"wpix gen"` for a package's file (the generator uses it to recognize its own stale files), `"wpix doc"` for a merged project GOD. |
 | `package` | Import path of the package the file is generated from. Not in a merged GOD. |
 | `components[]` | Every component type the package declares (`+game:component` on the type, used or not) or its views, features and presets use (foreign ones included, so the file is self-contained), sorted by key. Merging files dedupes them. |
+| `resources[]` | The resources that script libraries declare ([scripting](../engine/scripting.md#declaring-a-resource-in-a-library)), sorted by key, with the fields `group`, `name`, `doc` and `schema` of a component. Only `scripts.god.json` and a merged GOD have it. Left out when empty. |
 | `features[]`, `presets[]` | The package's [features and presets](features.md#god-file-fields), sorted by key. Left out when empty. |
 
 ### Component type fields (`components[]`)

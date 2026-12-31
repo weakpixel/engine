@@ -166,10 +166,12 @@ func TestAllocsBehaviors(t *testing.T) {
 
 // TestAllocsLibrary checks that library components cost what Go
 // components cost: a query and field access on them, a call and a var
-// write through an import, and the per-tick poll for changed libraries
-// allocate nothing.
+// write through an import, field access on a declared resource, and the
+// per-tick poll for changed libraries allocate nothing.
 func TestAllocsLibrary(t *testing.T) {
-	te := newLibraryEngine(t, libraryFS(t, nil), fromRoot)
+	te := newLibraryEngine(t, libraryFS(t, map[string]string{
+		"global/lib/tally/tally.gs": "package tally\n// +game:resource\ntype Tally struct { Hits int; At Vec2 }\n",
+	}), fromRoot)
 	health, _ := god.LookupComponent("", "Health")
 	armor, _ := god.LookupComponent("", "Armor")
 	for range 100 {
@@ -188,6 +190,8 @@ func loop(dt) {
 		}
 	}
 	combat.Kills += 0
+	res.Tally.Hits++
+	res.Tally.At.X += 1
 	return n
 }
 `)

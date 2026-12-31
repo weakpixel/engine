@@ -482,8 +482,8 @@ Both are optional, and neither runs between rooms of one world.
 A `RoomTraveler` that `Enter` spawns is placed on the spawn point.
 
 **Every world starts empty**, with a script or without one: nothing that lived in the last world comes along ([several worlds](rooms.md#several-worlds)).
-What must cross is data, in a variable of a library.
-Keep that library in `global/`: a library of a package that only one world uses starts anew when the package unmounts.
+What must cross is data, in a [resource](scripting.md#declaring-a-resource-in-a-library) or a variable of a library.
+Keep that library in `global/`: the variables of a library of a package that only one world uses start anew when the package unmounts.
 A world without a script gets its hero from a room: the one entered, or else the world's default room.
 
 The world is entered once the library and the assets its scripts name are loaded, so a prefab is there when `Enter` spawns it.
