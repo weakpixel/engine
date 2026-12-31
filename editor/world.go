@@ -871,8 +871,8 @@ var neighborDim = color.RGBA{A: 150}
 // outside the open room in the room view.
 const openRoomBorder = 2
 
-// drawRooms outlines the rooms of the overview; in the room view it dims
-// the other rooms and borders the open one.
+// drawRooms outlines and labels the rooms of the overview; in the room view
+// it dims the other rooms and borders the open one.
 func (s *Session) drawRooms(screen ebiten.FinalScreen) {
 	if s.world == nil {
 		return
@@ -890,6 +890,7 @@ func (s *Session) drawRooms(screen ebiten.FinalScreen) {
 		}
 		s.strokeRect(screen, s.windowRect(r.Rect()), c)
 	}
+	s.drawRoomLabels(screen)
 	s.drawOpenBorders(screen)
 	s.drawNewRooms(screen)
 }

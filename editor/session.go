@@ -252,6 +252,8 @@ type Session struct {
 	scripts   *script.Runtime
 	// gizmoScale is the size of the gizmos (SetGizmoScale); 0 is 1.
 	gizmoScale float32
+	// texts are the rendered texts of the room labels (room-label.go).
+	texts textImages
 	// alpha caches the visible bounds of sprite frames for picking.
 	alpha *alphaCache
 	// pixel is a white 1x1 image for drawing outlines, made on first use.
