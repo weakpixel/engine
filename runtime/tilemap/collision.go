@@ -1,9 +1,13 @@
 package tilemap
 
 import (
+	"errors"
+	"fmt"
 	"image"
 	"iter"
+	"maps"
 	"math"
+	"slices"
 
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/collision"
@@ -102,7 +106,107 @@ func NewCollisionGrid(m *Map, layers ...*Layer) *CollisionGrid {
 // NewCollisionGridAt is [NewCollisionGrid] for a map whose pixel (0, 0) sits
 // at world position origin: the grid's lookups, cell rectangles and cells in
 // a [collision.Space] are in world pixels. It panics like NewCollisionGrid.
+// The categories that tiles name do not count, see [NewCategoryGrids].
 func NewCollisionGridAt(origin gfx.Vec2, m *Map, layers ...*Layer) *CollisionGrid {
+	return newCollisionGrid(origin, m, layers, (*Tile).collisionShapes)
+}
+
+// CategoryGrid is the solid cells of one collision category in a tile layer,
+// see [NewCategoryGrids].
+type CategoryGrid struct {
+	Category string
+	Grid     *CollisionGrid
+}
+
+// NewCategoryGrids builds the grids of the tile layer l like
+// [NewCollisionGridAt], one for each collision category that its cells use,
+// sorted by name with category first. category is that of the layer; a tile
+// whose reserved property "collisionCategory" names another
+// ([tiled.Properties.CollisionCategory]) has that one instead. Such a tile
+// without a collision shape is solid as a whole.
+//
+// A grid per category, and not a category per cell, gives a collider one
+// Enter for each category it touches in the layer. The first grid is there
+// also when no cell uses it.
+//
+// The errors name the tiles whose property is wrong, of those that l uses. It
+// panics like NewCollisionGrid. The cost is that of NewCollisionGrid for each
+// category.
+func NewCategoryGrids(origin gfx.Vec2, m *Map, l *Layer, category string) ([]CategoryGrid, error) {
+	own, err := m.tileCategories(l)
+	if err != nil {
+		return nil, err
+	}
+	names := []string{category}
+	for _, name := range slices.Sorted(maps.Values(own)) {
+		if !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	grids := make([]CategoryGrid, len(names))
+	for i, name := range names {
+		shapes := func(t *Tile, id uint32) []Shape {
+			c, ok := own[id]
+			switch {
+			case !ok && name == category:
+				return t.Shapes
+			case !ok || c != name:
+				return nil
+			case len(t.Shapes) == 0:
+				return []Shape{{Kind: ShapeRect, W: float64(t.Size.X), H: float64(t.Size.Y)}}
+			}
+			return t.Shapes
+		}
+		grids[i] = CategoryGrid{Category: name, Grid: newCollisionGrid(origin, m, []*Layer{l}, shapes)}
+	}
+	return grids, nil
+}
+
+// tileCategories returns the categories of the tiles that cells of l use and
+// that have their own, by map-wide tile id.
+func (m *Map) tileCategories(l *Layer) (map[uint32]string, error) {
+	own := map[uint32]string{}
+	seen := map[uint32]bool{}
+	var errs []error
+	for _, c := range l.Cells {
+		id := c.Tile()
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		t, ok := m.Tile(id)
+		if !ok {
+			continue
+		}
+		name, err := t.Props.CollisionCategory()
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", m.tileName(id), err))
+		} else if name != "" {
+			own[id] = name
+		}
+	}
+	return own, errors.Join(errs...)
+}
+
+// tileName describes the tile id for an error, by its tileset and its id
+// there.
+func (m *Map) tileName(id uint32) string {
+	var in MapTileset
+	for _, ts := range m.Tilesets { // sorted by First
+		if ts.First <= id {
+			in = ts
+		}
+	}
+	return fmt.Sprintf("tileset %q: tile %d", in.Name, id-in.First)
+}
+
+// tileShapes returns the shapes with which the tile id collides, nil for
+// none.
+type tileShapes func(t *Tile, id uint32) []Shape
+
+func (t *Tile) collisionShapes(uint32) []Shape { return t.Shapes }
+
+func newCollisionGrid(origin gfx.Vec2, m *Map, layers []*Layer, shapes tileShapes) *CollisionGrid {
 	if len(layers) == 0 {
 		for i := range m.Layers {
 			if m.Layers[i].Kind == Tiles {
@@ -125,7 +229,7 @@ func NewCollisionGridAt(origin gfx.Vec2, m *Map, layers ...*Layer) *CollisionGri
 	g.cells = make([]Collision, g.W*g.H)
 	var sb shapeBuilder
 	for _, l := range layers {
-		g.addLayer(m, l, &sb)
+		g.addLayer(m, l, &sb, shapes)
 	}
 	sb.finish(g)
 	return g
@@ -141,14 +245,18 @@ func (m *Map) ownsLayer(l *Layer) bool {
 	return false
 }
 
-func (g *CollisionGrid) addLayer(m *Map, l *Layer, sb *shapeBuilder) {
+func (g *CollisionGrid) addLayer(m *Map, l *Layer, sb *shapeBuilder, solid tileShapes) {
 	tw, th := float64(m.TileW), float64(m.TileH)
 	for y := range l.H {
 		for x := range l.W {
 			c := l.Cells[y*l.W+x]
 			flip := c.Flip()
 			t, ok := m.Tile(c.Tile())
-			if !ok || len(t.Shapes) == 0 {
+			if !ok {
+				continue
+			}
+			shapes := solid(t, c.Tile())
+			if len(shapes) == 0 {
 				continue
 			}
 			// The tile's top-left corner in map pixels: its bottom-left
@@ -159,8 +267,8 @@ func (g *CollisionGrid) addLayer(m *Map, l *Layer, sb *shapeBuilder) {
 			left := cx*tw + float64(t.Offset.X+l.Offset.X)
 			top := (cy+1)*th + float64(t.Offset.Y+l.Offset.Y) - h
 			xf := tileXform{sx: sx, sy: sy, w: w, h: h, flip: flip, left: left, top: top}
-			for i := range t.Shapes {
-				sb.add(g, partsOf(&t.Shapes[i], xf))
+			for i := range shapes {
+				sb.add(g, partsOf(&shapes[i], xf))
 			}
 		}
 	}

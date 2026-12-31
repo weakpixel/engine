@@ -74,7 +74,19 @@ c, ok := tile.Props.Color("glow")        // tiled.Color; gfx.Color(c) converts
 stats, ok := tile.Props.Class("stats")   // the members the file sets, by name
 ```
 
-Getters: `String`, `File`, `Int`, `Float`, `Bool`, `Color`, `Object`, `Class`, and `Get` for the raw `Property{Name, Type, PropertyType, Value}`. The engine gives no tile property a meaning of its own.
+Getters: `String`, `File`, `Int`, `Float`, `Bool`, `Color`, `Object`, `Class`, and `Get` for the raw `Property{Name, Type, PropertyType, Value}`. Except for the reserved ones, the engine gives no tile property a meaning of its own.
+
+### Reserved tile properties
+
+| Name | Type | Does |
+| --- | --- | --- |
+| `collisionCategory` | string | What the tile is to colliders, such as `hazard`, in place of the category of its tile layer ([worlds](worlds.md#layers)). `tile.Props.CollisionCategory()` reads it |
+
+```json
+{ "id": 7, "properties": [ { "name": "collisionCategory", "type": "string", "value": "hazard" } ] }
+```
+
+`tiled.ReservedTileProperties` is this list for hosts and tools, `tiled.IsReservedTileProperty(name)` asks for one. `wpix assets check` reports a wrong type or an empty name.
 
 ### Editing the properties
 

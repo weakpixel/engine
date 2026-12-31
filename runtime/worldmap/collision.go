@@ -28,10 +28,12 @@ var oneWays = map[string]collision.OneWay{
 	"right": collision.OneWayRight,
 }
 
-// AddCollision builds a collision grid for every tile layer of the world f
+// AddCollision builds the collision grids of every tile layer of the world f
 // that names a collisionCategory, from a room's Ready map m, placed at pos
-// (the room's position, which may be negative), and adds it to
-// collision.SpaceOf(w) with that category and the layer's oneWay.
+// (the room's position, which may be negative), and adds them to
+// collision.SpaceOf(w) with the layer's oneWay. A layer has a grid for its
+// category, and one for each other category that its tiles name themselves
+// (tilemap.NewCategoryGrids).
 // m.Layers[i] is the room's content of f.MapLayers()[i].
 //
 // A world without such layers returns nil and leaves the World alone, so a
@@ -44,8 +46,8 @@ var oneWays = map[string]collision.OneWay{
 // collision package stays opt-in.
 func AddCollision(w *ecs.World, m *tilemap.Map, f *worldfile.File, pos gfx.Vec2) (*RoomCollision, error) {
 	type pending struct {
-		layer *tilemap.Layer
-		opts  collision.TileOptions
+		grid *tilemap.CollisionGrid
+		opts collision.TileOptions
 	}
 	var todo []pending
 	var errs []error
@@ -53,12 +55,19 @@ func AddCollision(w *ecs.World, m *tilemap.Map, f *worldfile.File, pos gfx.Vec2)
 		if src.CollisionCategory == "" {
 			continue
 		}
-		category, err := collision.CategoryFor(src.CollisionCategory)
+		grids, err := tilemap.NewCategoryGrids(pos, m, &m.Layers[i], src.CollisionCategory)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("layers[%s].collisionCategory: %w", src.ID, err))
+			errs = append(errs, fmt.Errorf("layers[%s]: %w", src.ID, err))
 			continue
 		}
-		todo = append(todo, pending{layer: &m.Layers[i], opts: collision.TileOptions{Category: category, OneWay: oneWays[src.OneWay]}})
+		for _, g := range grids {
+			category, err := collision.CategoryFor(g.Category)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("layers[%s].collisionCategory: %w", src.ID, err))
+				continue
+			}
+			todo = append(todo, pending{g.Grid, collision.TileOptions{Category: category, OneWay: oneWays[src.OneWay]}})
+		}
 	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
@@ -68,14 +77,14 @@ func AddCollision(w *ecs.World, m *tilemap.Map, f *worldfile.File, pos gfx.Vec2)
 	}
 	rc := &RoomCollision{space: collision.SpaceOf(w)}
 	for _, p := range todo {
-		g := tilemap.NewCollisionGridAt(pos, m, p.layer)
-		rc.space.AddTiles(g, p.opts)
-		rc.grids = append(rc.grids, g)
+		rc.space.AddTiles(p.grid, p.opts)
+		rc.grids = append(rc.grids, p.grid)
 	}
 	return rc, nil
 }
 
-// Grids returns the room's grids, in layer order. The slice is the
+// Grids returns the room's grids, in layer order. A layer whose tiles have
+// categories of their own has several, its own category first. The slice is the
 // RoomCollision's own; do not modify it.
 func (rc *RoomCollision) Grids() []*tilemap.CollisionGrid {
 	if rc == nil {

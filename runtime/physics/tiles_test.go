@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/runtime/collision"
 )
 
@@ -151,4 +152,41 @@ func TestGridSeam(t *testing.T) {
 			t.Errorf("box at %v with speed %v, want 200 along the floor", p, vx)
 		}
 	})
+}
+
+// TestSlideAcrossCategories: the solid tiles of one floor in two grids, as a
+// tile layer with two categories has them, are one floor to a body that reacts
+// to both. A body that reacts to one of them falls through the other.
+func TestSlideAcrossCategories(t *testing.T) {
+	const lIce = collision.Categories(1 << 12)
+	tw := newWorld(t, platformer)
+	even, odd := newGrid(), newGrid()
+	for x := range 20 {
+		g := even
+		if x%2 == 1 {
+			g = odd
+		}
+		g.solid[image.Pt(x, 4)] = true
+	}
+	tw.sys.Space().AddTiles(even, collision.TileOptions{Category: lWall})
+	tw.sys.Space().AddTiles(odd, collision.TileOptions{Category: lIce})
+	tw.sys.SetTileMaterial(even, Material{})
+	tw.sys.SetTileMaterial(odd, Material{})
+	b, ghost := tw.box(v(4, 52), 12, 12), tw.box(v(18, 40), 12, 12)
+	ecs.GetComp[collision.Collider](tw.w, b).ReactsTo = lWall | lIce
+	ecs.GetComp[collision.Collider](tw.w, ghost).ReactsTo = lWall
+	tw.step(5)
+	*tw.vel(b) = v(200, 0)
+	for i := range 60 {
+		tw.step(1)
+		if vx := tw.vel(b).X; vx != 200 {
+			t.Fatalf("tick %d at x=%v: speed %v, want 200 (snagged on a seam?)", i, tw.pos(b).X, vx)
+		}
+	}
+	if y := tw.pos(b).Y; !near(y, 52, 0.5) {
+		t.Errorf("box at y=%v, want resting at ~52", y)
+	}
+	if y := tw.pos(ghost).Y; y < 80 {
+		t.Errorf("the box that does not react to ice rests on it at y=%v", y)
+	}
 }

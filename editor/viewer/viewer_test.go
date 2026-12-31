@@ -196,7 +196,7 @@ func TestPreviewCapabilities(t *testing.T) {
 		t.Errorf("map capabilities = %v", got)
 	}
 	_, sv, _, _ := openFiles(t, testassets.Lib(), "temple/temple.tsj")
-	if got := sv.Capabilities(); !slices.Equal(got, []string{CapTilesetTiles}) {
+	if got := sv.Capabilities(); !slices.Equal(got, []string{CapTilesetCollisionCategory, CapTilesetTiles}) {
 		t.Errorf("tileset capabilities = %v", got)
 	}
 	_, v, _ := open(t, fstest.MapFS{"hero.atlas.json": {Data: []byte(hash)}, "hero.png": {Data: pngBytes(t, 32, 16)}}, "hero.atlas.json")

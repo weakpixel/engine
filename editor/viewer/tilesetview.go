@@ -93,6 +93,11 @@ type tilesetView struct {
 // own.
 const CapTilesetTiles = "tileset.tiles"
 
+// CapTilesetCollisionCategory is the tileset preview's capability: the engine
+// reads the reserved property "collisionCategory" of a tile
+// (tiled.ReservedTileProperties), so a host can offer a field for it.
+const CapTilesetCollisionCategory = "tileset.collision-category"
+
 // ControlTile is the hidden readout with the local id of the selected tile,
 // "" for none ([CapTilesetTiles]).
 const ControlTile = "tile.id"
@@ -100,7 +105,9 @@ const ControlTile = "tile.id"
 var _ toolshell.Capable = (*tilesetView)(nil)
 
 // Capabilities implements [toolshell.Capable].
-func (*tilesetView) Capabilities() []string { return []string{CapTilesetTiles} }
+func (*tilesetView) Capabilities() []string {
+	return []string{CapTilesetCollisionCategory, CapTilesetTiles}
+}
 
 // tileset is the loaded tileset.
 func (v *tilesetView) tileset() *tilemap.Tileset {

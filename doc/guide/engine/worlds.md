@@ -416,6 +416,16 @@ A room's `layers` is an object keyed by world layer id. A tile or image layer wi
 { "id": "walls", "kind": "tiles", "tilesets": ["terrain"], "collisionCategory": "wall", "dataOnly": true }
 ```
 
+**Walls, water and spikes in one layer.** A tile can have a category of its own: the reserved property `collisionCategory` of the tile in its tileset ([reserved tile properties](tiled.md#reserved-tile-properties)). The layer decides *whether* its tiles collide, a tile decides *what* it is:
+
+| Tile layer | Tile | The tile collides as |
+| --- | --- | --- |
+| `"collisionCategory": "wall"` | no property | `wall`, where it has a collision shape |
+| `"collisionCategory": "wall"` | `collisionCategory` is `hazard` | `hazard` and not `wall`; the whole tile when it has no collision shape |
+| none | with or without | nothing: the layer is decoration |
+
+A layer has one collision grid per category (`tilemap.NewCategoryGrids`), so a hero gets one `Enter` for the walls and one for the spikes, also while touching both. Bodies slide over the seam between two categories as over any other. `oneWay` counts for every category of the layer. A property of another type than string, or an empty one, on a tile that the room uses is an error and the room does not load.
+
 **One-way tiles.** `oneWay` makes the solid tiles of such a layer block from one side only, for [physics](physics.md#one-way-platforms): `"up"` is a platform the hero jumps through from below and lands on, and `"down"`, `"left"` and `"right"` block from those sides. It counts for the whole layer, so paint platforms on a layer of their own, one tile high. A body with `DropThrough` falls through.
 
 ```json
@@ -628,6 +638,7 @@ game: LoadRoom "forest.world.json#start": rooms[start].objects[player].layer: un
 | Duplicate tileset id | `tilesets[<id>]` |
 | Duplicate room id, missing or unknown `defaultRoom`, unknown room in `LoadRoom` | `rooms[<id>]`, `defaultRoom` |
 | Missing or unknown `kind`, a field of another kind, missing or unknown `tilesets`, `opacity` outside 0 to 1, bad `tint` | `layers[<id>].<field>` |
+| A tile with a wrong [`collisionCategory`](tiled.md#reserved-tile-properties) | `layers[<id>]: tileset "<name>": tile <n>` |
 | `collisionLayer`, the old name of `collisionCategory` | `layers[<id>].collisionLayer` |
 | `effectFrom` that names no layer further back; a covered layer with an effect or an `effectFrom` of its own | `layers[<id>].effectFrom`, `layers[<id>].effect` |
 | `oneWay` that is no side, or without a `collisionCategory` | `layers[<id>].oneWay` |
