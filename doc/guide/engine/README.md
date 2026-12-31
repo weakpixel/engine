@@ -41,7 +41,7 @@ A script game describes the same engine in [`game.gs`](script-games.md).
 
 | Page | Read it to learn |
 | --- | --- |
-| [collision.md](collision.md) | `runtime/collision`: colliders, layers and masks (who reacts), `Enter`/`Exit` events, contacts, point/rect/ray queries, tile grids, replacing the broad or narrow phase |
+| [collision.md](collision.md) | `runtime/collision`: colliders, categories (who reacts), `Enter`/`Exit` events, contacts, point/rect/ray queries, tile grids, replacing the broad or narrow phase |
 | [physics.md](physics.md) | `runtime/physics`: `Body`, `Velocity`, `Contacts`, `Material`, the solver, tiles, one-way and moving platforms, `KinematicTarget` with tweens, `MoveAndSlide`, `NewMoveSystem`, hooks |
 | [tweens.md](tweens.md) | `runtime/tween`: animating fields over time (move, scale, fade, shader params), easing, sequences, overwrite, your own fields |
 | [math.md](math.md) | `xmath`: vectors, rectangles, transform matrices, geometry, random numbers, noise, interpolation, angles, smoothing, springs, easing |

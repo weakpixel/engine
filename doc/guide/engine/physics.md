@@ -83,7 +83,7 @@ w.NewEntity(gfx.Transform{Pos: p}, collision.Collider{Size: size, Category: Wall
 
 Bounces below `Solve.RestThreshold()` (twice what gravity adds in a substep) are dropped, so resting bodies do not jitter.
 
-## Layers and masks
+## Categories
 
 Physics uses the [collision rule](collision.md#category-and-reactsto-who-reacts): a body is pushed out of another collider only when its own `ReactsTo` has a category of the other. When both bodies detect each other, the push is split by inverse mass; when only one does, it is pushed as if the other were immovable and the other is not touched. A dynamic body against a kinematic body or a collider without a body takes the whole correction. `Sensor` colliders report contacts and events but never push.
 
