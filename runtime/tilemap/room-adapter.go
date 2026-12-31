@@ -9,6 +9,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/internal/worlddocs"
 	"github.com/weakpixel/engine/render"
 )
 
@@ -29,17 +30,14 @@ type roomMapFile struct {
 	shaders  map[string]asset.DepRef[render.Shader]
 }
 
-// decodeRoom decodes the room ctx.Key.Sub of the world document data, the
-// document itself through docs (decoded once while its bytes stay the same).
-func decodeRoom(ctx *asset.DecodeContext, docs *worldDocs, data []byte) (roomMapFile, error) {
+// decodeRoom decodes the room ctx.Key.Sub of the world document data. Both
+// are shared with the other readers of the text (worlddocs), so they are only
+// read.
+func decodeRoom(ctx *asset.DecodeContext, data []byte) (roomMapFile, error) {
 	if ctx.Key.Sub == "" {
 		return roomMapFile{}, errors.New(`a world document is not a map: name a room, like "forest.world.json#start"`)
 	}
-	f, err := docs.decode(ctx.Key.Path, data)
-	if err != nil {
-		return roomMapFile{}, err
-	}
-	r, err := f.Room(ctx.Key.Sub)
+	f, r, err := worlddocs.DecodeRoom(data, ctx.Key.Sub)
 	if err != nil {
 		return roomMapFile{}, err
 	}

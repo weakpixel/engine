@@ -17,6 +17,7 @@ import (
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/internal/worlddocs"
 	"github.com/weakpixel/engine/runtime/hierarchy"
 	"github.com/weakpixel/engine/runtime/tilemap"
 	"github.com/weakpixel/engine/runtime/worldmap"
@@ -71,6 +72,9 @@ type worldView struct {
 	// file is the last applied world text, decoded: a resize reads the
 	// room it shifts from it (room-shift.go).
 	file *worldfile.File
+	// decoded is the open room of file, nil in the overview. Holding it
+	// keeps it shared, so the next edit is compared without decoding it.
+	decoded *worldfile.Room
 	// text is what file was decoded from.
 	text []byte
 	// resizing are the resizes that wait for a prefab to load.
@@ -260,9 +264,10 @@ func (s *Session) WorldLayers() worldmap.LayerTable {
 	return s.world.table
 }
 
-// decodeWorld decodes the world text and, for a room view, the room.
+// decodeWorld decodes the world text and, for a room view, the room. The game
+// and its loaders read the same decoded text (worlddocs), so it is only read.
 func decodeWorld(text []byte, room string) (*worldfile.File, *worldfile.Room, error) {
-	f, err := worldfile.Decode(text)
+	f, err := worlddocs.Decode(text)
 	if err == nil {
 		err = worldfile.CheckCollision(text)
 	}
@@ -272,7 +277,7 @@ func decodeWorld(text []byte, room string) (*worldfile.File, *worldfile.Room, er
 	if room == "" {
 		return f, nil, nil
 	}
-	r, err := f.Room(room)
+	r, err := worlddocs.Room(f, room)
 	if err != nil {
 		return nil, nil, fmt.Errorf("editor: %w", err)
 	}
@@ -382,7 +387,7 @@ func (w *worldView) update(f *worldfile.File, r *worldfile.Room) {
 	for _, ts := range f.Tilesets {
 		w.tilesets = append(w.tilesets, ts.ID)
 	}
-	w.file = f
+	w.file, w.decoded = f, r
 	w.created = w.created[:0]
 	w.rooms = w.rooms[:0]
 	for _, ref := range f.Rooms {

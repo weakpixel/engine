@@ -9,6 +9,7 @@ import (
 	"github.com/weakpixel/engine/formats/fileformat"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/internal/worlddocs"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/god"
@@ -390,16 +391,16 @@ func (e *Engine) spawnRoomNow(rm *Room) error {
 // LoadRoomData room, else from the World asset w.
 func (e *Engine) decodeRoom(r *worldRoom, w *worldmap.World) (*worldfile.Room, *worldfile.File, worldmap.LayerTable, error) {
 	if !r.data {
-		room, err := w.File.Room(r.id)
+		room, err := worlddocs.Room(w.File, r.id)
 		return room, w.File, w.Layers, err
 	}
 	text := e.worldText(r.ref.key)
 	if text == nil {
 		// SetWorldData(key, nil) went back to the file.
-		room, err := w.File.Room(r.id)
+		room, err := worlddocs.Room(w.File, r.id)
 		return room, w.File, w.Layers, err
 	}
-	f, room, err := worldfile.DecodeRoom(text, r.id)
+	f, room, err := worlddocs.DecodeRoom(text, r.id)
 	if err != nil {
 		return nil, nil, worldmap.LayerTable{}, err
 	}
