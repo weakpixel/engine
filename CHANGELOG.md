@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.6.0](https://github.com/weakpixel/engine/compare/v0.5.2...v0.6.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **goscript:** name the Rect type and add Vec2 and Rect methods ([#191](https://github.com/weakpixel/engine/issues/191))
+
+### Features
+
+* **editor:** copy rooms, and create objects at the mouse ([#192](https://github.com/weakpixel/engine/issues/192)) ([96e6934](https://github.com/weakpixel/engine/commit/96e69344e3adb54a58f4d61bd820ad1357d67ee0))
+* **editor:** copy, paste and duplicate objects ([#190](https://github.com/weakpixel/engine/issues/190)) ([fa15d64](https://github.com/weakpixel/engine/commit/fa15d64843a7d5b3bf524f1f210f2f674fc5ff2d))
+* **editor:** select and move several rooms in the world overview ([#189](https://github.com/weakpixel/engine/issues/189)) ([12eed96](https://github.com/weakpixel/engine/commit/12eed96f7d818defb526c6388601c5852b8f346a))
+* **editor:** show each room's name and size in the world overview ([#188](https://github.com/weakpixel/engine/issues/188)) ([f6de3f0](https://github.com/weakpixel/engine/commit/f6de3f082fb536dc24ada18ad93c87da1ce4ebf1))
+* **goscript:** name the Rect type and add Vec2 and Rect methods ([#191](https://github.com/weakpixel/engine/issues/191)) ([1d8f7df](https://github.com/weakpixel/engine/commit/1d8f7dfb962682567aca1080588114907b345edf))
+
+
+### Bug Fixes
+
+* **editor:** play a room at the game's resolution ([#186](https://github.com/weakpixel/engine/issues/186)) ([bb5ded0](https://github.com/weakpixel/engine/commit/bb5ded0b0bb24c8dc5c2f6845a47922bc2ade8f5))
+* **goscript:** compare Vec2 values correctly with == ([#193](https://github.com/weakpixel/engine/issues/193)) ([bbe83e0](https://github.com/weakpixel/engine/commit/bbe83e0b9dd210726599ea03ee40344659fa4476))
+
 ## [0.5.2](https://github.com/weakpixel/engine/compare/v0.5.1...v0.5.2) (2026-12-31)
 
 
