@@ -168,12 +168,18 @@ func (s *Session) placeOf(id, parent string) *ClipPlace {
 // It is an error during Play, before a document is open, in a world's
 // overview, and for a clip that cannot be read.
 func (s *Session) PasteObjects(clip Clip) ([]json.RawMessage, error) {
+	return s.PasteObjectsAt(clip, s.pointerWorld())
+}
+
+// PasteObjectsAt is [Session.PasteObjects] at the world position p instead of
+// the mouse, for a menu that was opened there.
+func (s *Session) PasteObjectsAt(clip Clip, p gfx.Vec2) ([]json.RawMessage, error) {
 	anchor, err := s.pasteReady(clip)
 	if err != nil || anchor == nil {
 		return s.newObjects(clip, gfx.Vec2{}, err)
 	}
 	screen := s.pastesOnScreen(*anchor)
-	at := s.snapPlace(s.pointerWorld(), s.pasteLayer(*anchor), screen)
+	at := s.snapPlace(p, s.pasteLayer(*anchor), screen)
 	step := s.cellStep(s.pasteLayer(*anchor))
 	for range maxPasteSteps {
 		if !s.occupied(*anchor, at) {
@@ -364,21 +370,25 @@ func (s *Session) newIDs(clip Clip) map[string]string {
 	out := make(map[string]string, len(clip.Objects))
 	taken := map[string]bool{}
 	for _, o := range clip.Objects {
-		base := o.ID
-		if i := strings.LastIndexByte(base, '-'); i > 0 {
-			if _, err := strconv.ParseUint(base[i+1:], 10, 32); err == nil {
-				base = base[:i]
-			}
-		}
-		for n := 1; ; n++ {
-			id := base + "-" + strconv.Itoa(n)
-			if s.objs[id] == nil && !s.reserved[id] && !taken[id] {
-				out[o.ID], taken[id] = id, true
-				break
-			}
-		}
+		id := nextID(o.ID, func(id string) bool { return s.objs[id] != nil || s.reserved[id] || taken[id] })
+		out[o.ID], taken[id] = id, true
 	}
 	return out
+}
+
+// nextID is the id of a copy of id: "crate" and "crate-2" give the "crate-<n>"
+// with the lowest n, from 1, that is not used.
+func nextID(id string, used func(id string) bool) string {
+	if i := strings.LastIndexByte(id, '-'); i > 0 {
+		if _, err := strconv.ParseUint(id[i+1:], 10, 32); err == nil {
+			id = id[:i]
+		}
+	}
+	for n := 1; ; n++ {
+		if next := id + "-" + strconv.Itoa(n); !used(next) {
+			return next
+		}
+	}
 }
 
 // pastedRef is the id that a reference to the object id of a clip's file has

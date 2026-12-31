@@ -124,6 +124,10 @@ func (s *Session) handleMouse(m *input.MouseFrame) {
 		s.dragTo(cur, world)
 	case !m.Down(input.MouseLeft) && ms.mode != dragNone:
 		s.endDrag()
+	case ms.mode == dragNone && ms.buttons&(1<<input.MouseRight) != 0 && !m.Down(input.MouseRight):
+		// On release: a menu that opens under a held button takes its release
+		// as a choice.
+		s.rightClick(cur, world)
 	}
 
 	s.navigate(m, spacePan)

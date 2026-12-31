@@ -599,6 +599,7 @@ and MCP edit results; it is not part of the editor host protocol.
 | `RenameRoom(doc, id, newID)` | Rename a room and rewrite `defaultRoom` and the `Target` of every `RoomExit` of this world (`World` empty) that goes to it |
 | `DeleteRoom(doc, id)` | Delete a room; the last room is refused, and `defaultRoom` moves to the first room left. Returns the `ExitRef`s of exits in other rooms that still go to it, and leaves them |
 | `DuplicateRoom(doc, id, newID, pos)` | Append a copy of a room at `pos` (on [the tile grid](#the-tile-grid)), as written; object ids stay |
+| `DuplicateRooms(doc, copies)` | The same for several rooms as one change; the exits among the copied rooms lead to the copies |
 | `SetRoomName`, `SetDefaultRoom` | Set or remove (`""`) a room's `name`; make a room the `defaultRoom` |
 | `SetWorldGrid`, `SetLayerGrid`, `SetDefaultLayer` | Set or remove (`nil`, `""`) `editor.worldGrid`, an `editor.layerGrids` entry, `editor.defaultLayer`. A grid needs positive sides, the world grid must fit [the tile grid](#the-tile-grid), a layer must exist, and the default layer must be an `objects` layer; a block left empty is removed |
 

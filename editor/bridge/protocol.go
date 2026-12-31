@@ -4,8 +4,8 @@
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
-// createAll, copied, choose, camera, rooms, layers, roomMove, roomsMove, roomOpen, roomSelection, roomCreate,
-// roomResize, roomTool, transitions, collisionLayers, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create, copy, paste, duplicate,
+// createAll, copied, roomsCopy, contextMenu, choose, camera, rooms, layers, roomMove, roomsMove, roomOpen, roomSelection, roomCreate,
+// roomResize, roomTool, transitions, collisionLayers, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create, copy, paste, duplicate, pasteRooms, duplicateRooms,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // worldLayerHidden, previewTransition, tileSelection, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -79,6 +79,12 @@ const (
 	// the build sends "roomsMove" and more than one of "rooms" in
 	// "roomSelection".
 	CapWorldRoomMultiSelect = "world.room-multi-select"
+	// CapWorldRoomCopy: the host may send "pasteRooms" and "duplicateRooms", and
+	// the build answers with "roomsCopy".
+	CapWorldRoomCopy = "world.room-copy"
+	// CapContextMenu: the build sends "contextMenu", and "create", "paste" and
+	// "pasteRooms" take "at".
+	CapContextMenu = "edit.context-menu"
 	// CapWorldTransitions: the build sends "transitions", the names of the
 	// game's room transitions, and takes "previewTransition".
 	CapWorldTransitions = "world.transitions"
@@ -126,7 +132,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapClipboard, CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomMultiSelect, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
+var Capabilities = []string{CapClipboard, CapContextMenu, CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomCopy, CapWorldRoomEffects, CapWorldRoomMultiSelect, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -198,9 +204,15 @@ type inbound struct {
 	// first, then property names) and Path, the dropped file.
 	Prefab string `json:"prefab"`
 	// paste: Clip is what "copied" had.
-	Clip  *editor.Clip `json:"clip"`
-	ID    string       `json:"id"`
-	Field []string     `json:"field"`
+	Clip *editor.Clip `json:"clip"`
+	// create, paste, pasteRooms: At is where, in window (device) pixels as X
+	// and Y of drop. Without it create uses the view center and the others the
+	// mouse.
+	At *vec `json:"at"`
+	// pasteRooms, duplicateRooms: the ids of the rooms.
+	Rooms []string `json:"rooms"`
+	ID    string   `json:"id"`
+	Field []string `json:"field"`
 	// camera: the editor camera's world position (X, Y, shared with drop's
 	// window position) and Zoom.
 	Zoom float32 `json:"zoom"`
@@ -401,6 +413,28 @@ type copiedMsg struct {
 	Type string      `json:"type"` // "copied"
 	IDs  []string    `json:"ids"`
 	Clip editor.Clip `json:"clip"`
+}
+
+// roomsCopyMsg answers "pasteRooms" and "duplicateRooms": the host adds a copy
+// of each room, as one change (worldedit.DuplicateRooms).
+type roomsCopyMsg struct {
+	Type   string     `json:"type"` // "roomsCopy"
+	Copies []roomCopy `json:"copies"`
+}
+
+// roomCopy is an editor.RoomCopy.
+type roomCopy struct {
+	Room     string `json:"room"`
+	ID       string `json:"id"`
+	Position vec    `json:"position"`
+}
+
+// contextMenuMsg is editor.ContextMenu, a right click at a position in window
+// (device) pixels, which the host may send back as "at".
+type contextMenuMsg struct {
+	Type string  `json:"type"` // "contextMenu"
+	X    float32 `json:"x"`
+	Y    float32 `json:"y"`
 }
 
 // chooseMsg asks the host which feature (or component) a drop creates an

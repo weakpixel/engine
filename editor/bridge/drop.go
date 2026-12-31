@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"image"
 	"maps"
-	"math"
 	"slices"
 	"strings"
 
@@ -131,7 +129,7 @@ func (b *Bridge) drop(m inbound) {
 		return
 	}
 	kind := kindOf(m.Path)
-	at := b.WindowToWorld(image.Pt(int(math.Round(m.X)), int(math.Round(m.Y))))
+	at := b.windowPoint(vec{float32(m.X), float32(m.Y)})
 	if kind == "prefab" {
 		b.createInstance(m.Path, at)
 		return

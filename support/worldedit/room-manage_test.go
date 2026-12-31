@@ -216,3 +216,61 @@ func TestDeleteRooms(t *testing.T) {
 		})
 	}
 }
+
+// Exits among the copied rooms lead to the copies, the others stay.
+func TestDuplicateRooms(t *testing.T) {
+	doc := []byte(exitWorld)
+	got, err := DuplicateRooms(doc, []RoomCopy{
+		{Room: "hall", ID: "hall-1", Position: worldfile.Vec{X: 0, Y: 64}},
+		{Room: "loft", ID: "loft-1", Position: worldfile.Vec{X: 64, Y: 64}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := mustWorld(t, got)
+	if want := []string{"hall", "loft", "cave", "hall-1", "loft-1"}; !slices.Equal(roomIDs(f), want) {
+		t.Fatalf("rooms %v, want %v", roomIDs(f), want)
+	}
+	w, err := open(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for target, want := range map[string][]ExitRef{
+		"loft":   {{"hall", "up", ""}, {"hall", "door", "trigger"}, {"loft", "stay", ""}, {"cave", "[0]", ""}},
+		"loft-1": {{"hall-1", "up", ""}, {"hall-1", "door", "trigger"}, {"loft-1", "stay", ""}},
+	} {
+		exits, err := w.exitsTo(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var refs []ExitRef
+		for _, e := range exits {
+			refs = append(refs, e.ref)
+		}
+		if !slices.Equal(refs, want) {
+			t.Errorf("exits to %s: %v, want %v", target, refs, want)
+		}
+	}
+	if !bytes.HasPrefix(got, doc[:bytes.LastIndex(doc, []byte("\n  ]"))]) {
+		t.Error("the rooms before the copies changed")
+	}
+
+	// A room copied without the target of its exits still leads to it.
+	got, err = DuplicateRooms(doc, []RoomCopy{{Room: "cave", ID: "cave-1", Position: worldfile.Vec{Y: 64}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, err = open(got); err != nil {
+		t.Fatal(err)
+	}
+	if exits, _ := w.exitsTo("loft"); len(exits) != 5 {
+		t.Errorf("%d exits to loft, want 5", len(exits))
+	}
+
+	_, err = DuplicateRooms(doc, nil)
+	wantErr(t, err, "no room to copy")
+	_, err = DuplicateRooms(doc, []RoomCopy{{Room: "hall", ID: "a"}, {Room: "hall", ID: "b"}})
+	wantErr(t, err, `room "hall" is copied twice`)
+	_, err = DuplicateRooms(doc, []RoomCopy{{Room: "hall", ID: "a"}, {Room: "loft", ID: "a"}})
+	wantErr(t, err, `already has a room "a"`)
+}

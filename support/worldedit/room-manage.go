@@ -247,6 +247,55 @@ func DuplicateRoom(doc []byte, id, newID string, pos worldfile.Vec) ([]byte, err
 	return done(appendRaw(doc, room, len(w.f.Rooms)-1))
 }
 
+// RoomCopy names a copy for [DuplicateRooms]: of the room Room, with the id ID
+// and its top-left corner at Position.
+type RoomCopy struct {
+	Room, ID string
+	Position worldfile.Vec
+}
+
+// DuplicateRooms is [DuplicateRoom] for several rooms as one change, except
+// that the exits among them follow the copies: an exit of a copy that led to
+// one of the copied rooms, its own too, leads to the copy of that room. A room
+// is copied at most once per call.
+func DuplicateRooms(doc []byte, copies []RoomCopy) ([]byte, error) {
+	if len(copies) == 0 {
+		return nil, errors.New("worldedit: no room to copy")
+	}
+	next := doc
+	made := make(map[string]string, len(copies)) // the copy of each room
+	for _, c := range copies {
+		if _, ok := made[c.Room]; ok {
+			return nil, fmt.Errorf("worldedit: room %q is copied twice", c.Room)
+		}
+		var err error
+		if next, err = DuplicateRoom(next, c.Room, c.ID, c.Position); err != nil {
+			return nil, err
+		}
+		made[c.Room] = c.ID
+	}
+	w, err := open(next)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range copies {
+		exits, err := w.exitsTo(c.Room)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range exits {
+			if !slices.ContainsFunc(copies, func(c RoomCopy) bool { return c.ID == e.ref.Room }) {
+				continue
+			}
+			// Setting a value moves no path, so those found before stay right.
+			if next, err = set(next, c.ID, e.path...); err != nil {
+				return done(nil, err)
+			}
+		}
+	}
+	return next, nil
+}
+
 // appendRaw puts room after the last room (index last) as it is written,
 // separated as the last room is from what comes before it. jsonedit.Insert
 // would lay the copy out again in the document's style; a duplicate keeps

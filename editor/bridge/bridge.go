@@ -217,9 +217,13 @@ func (b *Bridge) handle(raw []byte) {
 	case "copy":
 		b.copyObjects(m.IDs)
 	case "paste":
-		b.pasteObjects(m.Clip)
+		b.pasteObjects(m)
 	case "duplicate":
 		b.duplicateObjects(m.IDs)
+	case "pasteRooms":
+		b.pasteRooms(m)
+	case "duplicateRooms":
+		b.sendRoomsCopy("duplicate")(b.DuplicateRooms(m.Rooms...))
 	case "assetField":
 		b.assetField(m)
 	case "play":
@@ -688,6 +692,8 @@ func (b *Bridge) event(ev editor.Event) {
 			msg.Edits[i] = resizeEdit{ID: e.ID, Component: e.Component, JSON: e.JSON, Override: e.Override}
 		}
 		b.send(msg)
+	case editor.ContextMenu:
+		b.send(contextMenuMsg{Type: "contextMenu", X: ev.X, Y: ev.Y})
 	case editor.RoomToolChange:
 		b.send(roomToolMsg{Type: "roomTool", Tool: ev.Tool.String()})
 	case editor.BrushChange:

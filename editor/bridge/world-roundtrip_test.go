@@ -119,6 +119,17 @@ func TestWorldRoundTrip(t *testing.T) {
 			t.Errorf("rooms %+v", got)
 		}
 	})
+	t.Run("roomsCopy", func(t *testing.T) {
+		f, text := overview(t)
+		next := roundTrip(t, f, text, "roomsCopy", func() { f.recv(`{"type":"duplicateRooms","rooms":["start","loft"]}`) })
+		got := rooms(t, next)
+		if len(got) != 4 || got[2].ID != "start-1" || got[3].ID != "loft-1" {
+			t.Fatalf("rooms %+v", got)
+		}
+		if shown := f.b.Rooms(); len(shown) != 4 || float64(shown[2].Position.X) != got[2].Position.X {
+			t.Errorf("the game shows %+v", shown)
+		}
+	})
 	t.Run("roomResize", func(t *testing.T) {
 		f, text := overview(t)
 		next := roundTrip(t, f, text, "roomResize", func() {

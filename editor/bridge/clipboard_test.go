@@ -328,3 +328,32 @@ func TestPasteOnScreenLayer(t *testing.T) {
 		t.Errorf("at %v, want whole pixels at %v", got, want)
 	}
 }
+
+// "at" places what a menu makes where the menu was opened, wherever the mouse
+// is now.
+func TestAtAPosition(t *testing.T) {
+	f, _ := roomWith(t, `{"id":"hero","layer":"actors","components":{"Transform":{"Pos":{"X":8,"Y":8}}}}`)
+	pointAt(f, gfx.Vec2{})
+	want := gfx.Vec2{X: 24, Y: 16}
+	at := f.b.Engine().LogicalToWindow(f.e.Camera().WorldToScreen(want.Add(gfx.Vec2{X: 80}), image.Pt(320, 180)))
+	where := fmt.Sprintf(`"at":{"x":%v,"y":%v}`, at.X, at.Y)
+
+	f.recv(`{"type":"create",` + where + `}`)
+	got := f.host.take("create")
+	if len(got) != 1 {
+		t.Fatalf("create = %v (errors %v)", got, f.host.take("error"))
+	}
+	var o worldfile.Object
+	if err := json.Unmarshal([]byte(jsonText(got[0]["object"])), &o); err != nil {
+		t.Fatal(err)
+	}
+	if p := compsOf(t, o).Transform.Pos; p != want {
+		t.Errorf("created at %v, want %v", p, want)
+	}
+
+	paste := copyClip(t, f, "hero")
+	objs := pasted(t, f, strings.TrimSuffix(paste, "}")+","+where+"}")
+	if p := compsOf(t, objs[0]).Transform.Pos; p != want {
+		t.Errorf("pasted at %v, want %v", p, want)
+	}
+}

@@ -47,6 +47,7 @@ cycle-key changes.
 | --- | --- | --- | --- |
 | Drag one or several rooms, create a room, resize a room | The overview | Message `roomMove`, `roomsMove`, `roomCreate`, `roomResize` | `worldedit.MoveRoom`, `MoveRooms`, `CreateRoom`, `ResizeRoom` |
 | Paint tiles | A room view | Message `tiles`, `tileLayerResize` | `worldedit.SetTiles`, `ResizeTileLayer` |
+| Paste or duplicate rooms | The overview | Message `roomsCopy` | `worldedit.DuplicateRooms` |
 | Drag an object, drop or create one, set an asset field | A room view | Message `edit`, `create`, `field` with a `room` | `worldedit.SetObjectComponent`, `AddObject`, `SetObjectField` |
 | Paste or duplicate objects | A room view | Message `createAll` with a `room` | `worldedit.AddObjects` |
 | Add, duplicate, delete, rename, reorder or change a layer | A layer panel | Direct text edit | `worldedit.CreateLayer`, `DuplicateLayer`, `DeleteLayer`, `RenameLayer`, `MoveLayer`, `SetLayer` |
