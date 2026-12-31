@@ -223,7 +223,7 @@ func (c *client) handle(raw []byte) {
 	case "camera":
 		c.camera = cameraState{X: m.X, Y: m.Y, Zoom: m.Zoom}
 		c.cameraN++
-	case "edit", "create", "field", "roomMove", "roomCreate", "roomResize", "tiles", "tileLayerResize":
+	case "edit", "create", "field", "roomMove", "roomsMove", "roomCreate", "roomResize", "tiles", "tileLayerResize":
 		var ev viewportEvent
 		json.Unmarshal(raw, &ev)
 		ev.Raw = bytes.Clone(raw)

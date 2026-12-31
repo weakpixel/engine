@@ -25,13 +25,19 @@ const (
 	dragResize              // the grabbed edges of the resizable component of the one object follow the cursor (nine-slice-handle.go)
 	dragBox                 // a rubber band over empty space selects what it touches
 	dragRoomSelect          // a room is selected without moving it (world.go)
-	dragRoom                // a room of a world's overview follows the cursor (room-move.go)
+	dragRoom                // the selected rooms of a world's overview follow the cursor (room-move.go)
 	dragRoomCreate          // the corner of a new room follows the cursor (room-edit.go)
 	dragRoomResize          // the grabbed edges of a room follow the cursor (room-edit.go)
 )
 
 // dragItem is an object being moved, with its Pos when the drag began.
 type dragItem struct {
+	id    string
+	start gfx.Vec2
+}
+
+// roomItem is a room being moved, with its position when the drag began.
+type roomItem struct {
 	id    string
 	start gfx.Vec2
 }
@@ -65,9 +71,11 @@ type mouseState struct {
 	boxAdd              bool     // the band adds to the selection
 	// A room create drag reuses boxFrom and boxTo for its corners.
 	// room and roomStart are the dragged room of a world's overview and its
-	// position when the drag began.
+	// position when the drag began. roomItems are all rooms of a move, the
+	// grabbed one first: the others keep their distance to it.
 	room      string
 	roomStart gfx.Vec2
+	roomItems []roomItem
 	// roomEdges are the grabbed edges of a room resize and roomSize its
 	// size when the drag began (room-edit.go).
 	roomEdges roomEdges
@@ -428,9 +436,12 @@ func (s *Session) endDrag() {
 		s.finishBox()
 	case mode == dragRoom:
 		if moved {
-			s.landRoom(room)
-			s.emitRoomMove(room)
+			s.landRooms()
+			s.emitRoomMove()
 		} else {
+			if len(s.world.selectedRooms) > 1 {
+				s.selectRooms(room)
+			}
 			s.clickRoom(room)
 		}
 	case mode == dragRoomSelect:
@@ -472,7 +483,7 @@ const boxMinSize = 3
 
 // finishBox selects the shown objects whose bounds the rubber band touches
 // (added to the selection when a modifier was held), or clears the selection
-// for a band so small it is a click.
+// for a band so small it is a click. In a world's overview it selects rooms.
 func (s *Session) finishBox() {
 	ms := &s.mouse
 	wr := s.windowRect(normRect(ms.boxFrom, ms.boxTo))
@@ -485,6 +496,7 @@ func (s *Session) finishBox() {
 	}
 	s.lastRoomClick = roomClick{}
 	box := normRect(ms.boxFrom, ms.boxTo)
+	s.boxRooms(box, ms.boxAdd)
 	var ids []string
 	if ms.boxAdd {
 		ids = slices.Clone(s.selection)

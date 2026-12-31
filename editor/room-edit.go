@@ -141,7 +141,7 @@ func (s *Session) finishRoomCreate() {
 	}
 	r := s.newRoomRect()
 	size := r.Max.Sub(r.Min)
-	if size.X <= 0 || size.Y <= 0 || v.overlapsRoom(r, "") {
+	if size.X <= 0 || size.Y <= 0 || v.overlapsRoom(r) {
 		return
 	}
 	id := v.freeRoomID()
@@ -183,7 +183,7 @@ func (s *Session) drawNewRooms(screen ebiten.FinalScreen) {
 	}
 	r := s.newRoomRect()
 	c := roomColor
-	if v.overlapsRoom(r, "") {
+	if v.overlapsRoom(r) {
 		c = roomWarnColor
 	}
 	s.strokeRect(screen, s.windowRect(r), c)
@@ -252,7 +252,7 @@ func (s *Session) roomHandleAt(p gfx.Vec2) (i int, e roomEdges, ok bool) {
 		return 0, 0, false
 	}
 	for i := len(v.rooms) - 1; i >= 0; i-- {
-		if v.rooms[i].ID == v.selectedRoom {
+		if v.rooms[i].ID == v.singleRoom() {
 			if e := roomEdgesAt(s.windowRect(v.rooms[i].Rect()), p, roomHandleReach*s.gizmoPx()); e != 0 {
 				return i, e, true
 			}
@@ -445,26 +445,28 @@ func (s *Session) strokeRoomOutline(screen ebiten.FinalScreen, r gfx.Rect, c col
 }
 
 // drawRoomHandles draws squares on the corners and edge midpoints of the
-// selected room, and outlines it in the warning color while a move or
-// a resize overlaps another room.
+// selected room while it is the only one, and outlines each selected room in
+// the warning color while a move or a resize puts it over another room.
 func (s *Session) drawRoomHandles(screen ebiten.FinalScreen) {
 	v := s.world
 	ms := &s.mouse
 	if v.roomTool != RoomToolSelect {
 		return
 	}
-	i := slices.IndexFunc(v.rooms, func(r Room) bool { return r.ID == v.selectedRoom })
+	c := roomSelectedColor
+	if ms.moved && (ms.mode == dragRoom || ms.mode == dragRoomResize) {
+		for _, r := range v.rooms {
+			if v.roomSelected(r.ID) && v.overlapsRoom(r.Rect(), v.selectedRooms...) {
+				c = roomWarnColor
+				s.strokeRoomOutline(screen, s.windowRect(r.Rect()), c, roomOutlineWidth)
+			}
+		}
+	}
+	i := v.roomIndex(v.singleRoom())
 	if i < 0 {
 		return
 	}
-	r := v.rooms[i]
-	wr := s.windowRect(r.Rect())
-	c := roomSelectedColor
-	changing := ms.moved && (ms.mode == dragRoom || ms.mode == dragRoomResize)
-	if changing && v.overlapsRoom(r.Rect(), r.ID) {
-		c = roomWarnColor
-		s.strokeRoomOutline(screen, wr, c, roomOutlineWidth)
-	}
+	wr := s.windowRect(v.rooms[i].Rect())
 	mid := gfx.Vec2{X: (wr.Min.X + wr.Max.X) / 2, Y: (wr.Min.Y + wr.Max.Y) / 2}
 	size := roomHandleSize * s.gizmoPx()
 	for _, x := range []float32{wr.Min.X, mid.X, wr.Max.X} {

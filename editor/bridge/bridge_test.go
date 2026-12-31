@@ -119,7 +119,7 @@ func TestReadyAndDocument(t *testing.T) {
 	for _, c := range ready[0]["capabilities"].([]any) {
 		caps = append(caps, c.(string))
 	}
-	if want := []string{"game.post", "layer-effects.toggle", "object.parallax-panel", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.play", "world.collision-layers", "world.effect-from", "world.image-scroll", "world.layer-chunks", "world.layer-glow", "world.layer-hidden", "world.one-way-tiles", "world.room-effects", "world.room-own-effects", "world.rooms", "world.screen-layers", "world.tile-selection", "world.tile-tools", "world.transitions"}; !slices.Equal(caps, want) {
+	if want := []string{"game.post", "layer-effects.toggle", "object.parallax-panel", "screenshot.capture", "scripts.params", "scripts.toggle", "stage.play", "world.collision-layers", "world.effect-from", "world.image-scroll", "world.layer-chunks", "world.layer-glow", "world.layer-hidden", "world.one-way-tiles", "world.room-effects", "world.room-multi-select", "world.room-own-effects", "world.rooms", "world.screen-layers", "world.tile-selection", "world.tile-tools", "world.transitions"}; !slices.Equal(caps, want) {
 		t.Errorf("ready capabilities = %v, want %v", caps, want)
 	}
 	if !slices.IsSorted(Capabilities) {

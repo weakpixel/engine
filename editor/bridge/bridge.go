@@ -279,6 +279,9 @@ func (b *Bridge) settings(m inbound) {
 	if m.RoomTool != nil {
 		b.setRoomTool(*m.RoomTool)
 	}
+	if m.RoomMultiSelect != nil {
+		b.SetRoomMultiSelect(*m.RoomMultiSelect)
+	}
 	if m.Band != nil {
 		if err := b.SetBand(*m.Band); err != nil {
 			b.sendError(fmt.Errorf("bridge: settings: %w", err))
@@ -657,10 +660,16 @@ func (b *Bridge) event(ev editor.Event) {
 		b.send(selectionMsg{Type: "selection", IDs: ids})
 	case editor.RoomMove:
 		b.send(roomMoveMsg{Type: "roomMove", Room: ev.Room, X: ev.X, Y: ev.Y})
+	case editor.RoomsMove:
+		msg := roomsMoveMsg{Type: "roomsMove", Moves: make([]roomPosition, len(ev.Moves))}
+		for i, m := range ev.Moves {
+			msg.Moves[i] = roomPosition{Room: m.Room, X: m.X, Y: m.Y}
+		}
+		b.send(msg)
 	case editor.RoomOpen:
 		b.send(roomOpenMsg{Type: "roomOpen", Room: ev.Room})
 	case editor.RoomSelection:
-		b.send(roomSelectionMsg{Type: "roomSelection", Room: ev.Room})
+		b.send(roomSelectionMsg{Type: "roomSelection", Room: ev.Room, Rooms: append([]string{}, ev.Rooms...)})
 	case editor.RoomCreate:
 		b.send(roomCreateMsg{Type: "roomCreate", Room: ev.Room, Position: vec{ev.Position.X, ev.Position.Y}, Size: vec{ev.Size.X, ev.Size.Y}})
 	case editor.RoomResize:

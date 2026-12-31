@@ -80,8 +80,10 @@ A hard stop would trap a room behind its neighbors, so a drag that goes further 
 The held place is computed from where the cursor wants the room and nothing else, so every border behaves the same from both sides and dragging back undoes a drag.
 The session enforces this, not `worldedit` or the file format: a world whose rooms already overlap still opens, and moving a room repairs it.
 
+Several selected rooms move as one block, so they stay together.
+
 **A tool, not a modifier.**
-Creating is a room tool the host selects (`settings.roomTool`), because a drag from empty space already has a meaning for rooms of a future selection box, and a modifier would not be visible on a toolbar.
+Creating is a room tool the host selects (`settings.roomTool`), because a drag from empty space draws the selection box, and a modifier would not be visible on a toolbar.
 The tool returns to select after one room, so a click on the host's button is one room, and the session tells the host (`roomTool`) so its button follows.
 
 **Clicks go through overlapping objects.**

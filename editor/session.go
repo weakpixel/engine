@@ -172,9 +172,11 @@ type Session struct {
 	pendingOpen bool
 
 	selection []string
-	// roomSelection is the overview's selected room as last reported
-	// (RoomSelection), "" for none.
-	roomSelection string
+	// roomSelection are the overview's selected rooms as last reported
+	// (RoomSelection), and roomMulti lets there be several
+	// (SetRoomMultiSelect).
+	roomSelection []string
+	roomMulti     bool
 	play          bool
 	// paused holds Play still (Session.Pause); stepping runs one tick of a
 	// paused game.

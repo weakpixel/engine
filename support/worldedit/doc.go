@@ -19,10 +19,10 @@
 //     layer ([SetRoomImage], [ClearRoomLayer]) and its own effect of a
 //     layer ([SetRoomEffect], [ClearRoomEffects], [RemoveLayerEffect]), tilesets ([AddTileset],
 //     [RemoveTileset], [RenameTileset]), rooms ([RenameRoom],
-//     [DeleteRoom], [DuplicateRoom], [SetRoomName], [SetDefaultRoom]) and
+//     [DeleteRoom], [DeleteRooms], [DuplicateRoom], [SetRoomName], [SetDefaultRoom]) and
 //     the editor block ([SetWorldGrid], [SetLayerGrid], [SetDefaultLayer]);
 //   - the text side of the world messages the level editor's game sends
-//     ([MoveRoom], [CreateRoom], [ResizeRoom], [SetTiles],
+//     ([MoveRoom], [MoveRooms], [CreateRoom], [ResizeRoom], [SetTiles],
 //     [ResizeTileLayer], [SetObjectComponent], [AddObject]); the editor's
 //     events carry the same payload types.
 //

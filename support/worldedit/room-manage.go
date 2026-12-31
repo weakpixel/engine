@@ -31,10 +31,10 @@ type exitAt struct {
 	path []any
 }
 
-// exitsTo returns every RoomExit of the world whose Target is the room id
+// exitsTo returns every RoomExit of the world whose Target is one of ids
 // and whose World is empty (this world), in document order. Exits inside
-// the room id itself are included.
-func (w *world) exitsTo(id string) ([]exitAt, error) {
+// those rooms themselves are included.
+func (w *world) exitsTo(ids ...string) ([]exitAt, error) {
 	var out []exitAt
 	for ri, ref := range w.f.Rooms {
 		r, err := w.f.Room(ref.ID)
@@ -51,7 +51,7 @@ func (w *world) exitsTo(id string) ([]exitAt, error) {
 			}
 			base := []any{"rooms", ri, "objects", oi}
 			name := objectName(o.ID, oi)
-			if targets(rec.Components[exitComponent], id) {
+			if targets(rec.Components[exitComponent], ids) {
 				out = append(out, exitAt{ExitRef{ref.ID, name, ""}, append(slices.Clone(base), "components", exitComponent, "Target")})
 			}
 			parts := make([]string, 0, len(rec.Children))
@@ -60,7 +60,7 @@ func (w *world) exitsTo(id string) ([]exitAt, error) {
 			}
 			slices.Sort(parts)
 			for _, p := range parts {
-				if targets(rec.Children[p][exitComponent], id) {
+				if targets(rec.Children[p][exitComponent], ids) {
 					out = append(out, exitAt{ExitRef{ref.ID, name, p}, append(slices.Clone(base), "children", p, exitComponent, "Target")})
 				}
 			}
@@ -69,9 +69,9 @@ func (w *world) exitsTo(id string) ([]exitAt, error) {
 	return out, nil
 }
 
-// targets reports whether the RoomExit value raw goes to the room id of
-// this world.
-func targets(raw json.RawMessage, id string) bool {
+// targets reports whether the RoomExit value raw goes to one of the
+// rooms ids of this world.
+func targets(raw json.RawMessage, ids []string) bool {
 	if raw == nil {
 		return false
 	}
@@ -79,7 +79,7 @@ func targets(raw json.RawMessage, id string) bool {
 		Target string `json:"Target"`
 		World  string `json:"World"`
 	}
-	return json.Unmarshal(raw, &e) == nil && e.Target == id && e.World == ""
+	return json.Unmarshal(raw, &e) == nil && slices.Contains(ids, e.Target) && e.World == ""
 }
 
 // SetRoomName sets the display name of the room id; "" removes it.
@@ -158,34 +158,55 @@ func RenameRoom(doc []byte, id, newID string) ([]byte, error) {
 // the room are returned and left as they are, so a host can name them when
 // it asks to confirm; the editor reports them as unknown targets.
 func DeleteRoom(doc []byte, id string) ([]byte, []ExitRef, error) {
+	return DeleteRooms(doc, []string{id})
+}
+
+// DeleteRooms is [DeleteRoom] for several rooms as one change; naming a room
+// twice is the same as once. At least one room of the world stays. The exits
+// returned are those of the rooms that stay.
+func DeleteRooms(doc []byte, ids []string) ([]byte, []ExitRef, error) {
 	w, err := open(doc)
 	if err != nil {
 		return nil, nil, err
 	}
-	i, err := w.room(id)
-	if err != nil {
-		return nil, nil, err
+	if len(ids) == 0 {
+		return nil, nil, errors.New("worldedit: no room to delete")
 	}
-	if len(w.f.Rooms) == 1 {
-		return nil, nil, fmt.Errorf("worldedit: room %q is the world's only room", id)
+	var at []int
+	for _, id := range ids {
+		i, err := w.room(id)
+		if err != nil {
+			return nil, nil, err
+		}
+		at = append(at, i)
 	}
-	exits, err := w.exitsTo(id)
+	slices.Sort(at)
+	at = slices.Compact(at)
+	switch {
+	case len(w.f.Rooms) == 1:
+		return nil, nil, fmt.Errorf("worldedit: room %q is the world's only room", ids[0])
+	case len(at) == len(w.f.Rooms):
+		return nil, nil, errors.New("worldedit: a world keeps at least one room")
+	}
+	exits, err := w.exitsTo(ids...)
 	if err != nil {
 		return nil, nil, err
 	}
 	var dangling []ExitRef
 	for _, e := range exits {
-		if e.ref.Room != id {
+		if !slices.Contains(ids, e.ref.Room) {
 			dangling = append(dangling, e.ref)
 		}
 	}
-	next, err := jsonedit.Delete(doc, "rooms", i)
-	if err == nil && w.f.DefaultRoom == id {
-		first := w.f.Rooms[0].ID
-		if i == 0 {
-			first = w.f.Rooms[1].ID
+	next := doc
+	for _, i := range slices.Backward(at) { // from the end, so the indices before stay right
+		if next, err = jsonedit.Delete(next, "rooms", i); err != nil {
+			return nil, nil, fmt.Errorf("worldedit: %w", err)
 		}
-		next, err = set(next, first, "defaultRoom")
+	}
+	if slices.Contains(ids, w.f.DefaultRoom) {
+		stays := slices.IndexFunc(w.f.Rooms, func(r worldfile.RoomRef) bool { return !slices.Contains(ids, r.ID) })
+		next, err = set(next, w.f.Rooms[stays].ID, "defaultRoom")
 	}
 	if next, err = done(next, err); err != nil {
 		return nil, nil, err

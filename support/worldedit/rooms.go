@@ -39,18 +39,44 @@ type ObjectEdit struct {
 // In a world with a tile layer it must be whole tiles, or differ from the old
 // position by whole tiles.
 func MoveRoom(doc []byte, room string, pos worldfile.Vec) ([]byte, error) {
+	return MoveRooms(doc, []RoomPosition{{Room: room, Position: pos}})
+}
+
+// RoomPosition is the new position of a room: its top-left corner, in world
+// pixels.
+type RoomPosition struct {
+	Room     string
+	Position worldfile.Vec
+}
+
+// MoveRooms sets the positions of several rooms as one change. Each follows
+// the rule of [MoveRoom] for whole tiles, and no room is named twice.
+func MoveRooms(doc []byte, moves []RoomPosition) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
 		return nil, err
 	}
-	i, err := w.room(room)
-	if err != nil {
-		return nil, err
+	if len(moves) == 0 {
+		return nil, errors.New("worldedit: no room to move")
 	}
-	if err := w.checkTiles(room, "position", pos, w.f.Rooms[i].Position); err != nil {
-		return nil, err
+	next, seen := doc, map[string]bool{}
+	for _, m := range moves {
+		i, err := w.room(m.Room)
+		if err != nil {
+			return nil, err
+		}
+		if seen[m.Room] {
+			return nil, fmt.Errorf("worldedit: room %q is moved twice", m.Room)
+		}
+		seen[m.Room] = true
+		if err := w.checkTiles(m.Room, "position", m.Position, w.f.Rooms[i].Position); err != nil {
+			return nil, err
+		}
+		if next, err = set(next, m.Position, "rooms", i, "position"); err != nil {
+			return done(nil, err)
+		}
 	}
-	return done(set(doc, pos, "rooms", i, "position"))
+	return done(next, nil)
 }
 
 // checkTiles refuses the value v ("position" or "size") of a room that is not
