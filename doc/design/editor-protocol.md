@@ -49,9 +49,7 @@ The bridge queues incoming messages and handles them at the start of the next ti
 
 How the bridge runs scripts and answers `scriptParams` is in [editor-scripts.md](editor-scripts.md).
 
-Copy, paste and duplicate (`copy`, `copied`, `paste`, `duplicate`, `createAll`) are in [editor-clipboard.md](editor-clipboard.md).
-
-How a drop becomes an object, and which layer it lands on, is in [editor-drops.md](editor-drops.md).
+Drops are in [editor-drops.md](editor-drops.md), copy and paste in [editor-clipboard.md](editor-clipboard.md).
 
 ## Capabilities
 
