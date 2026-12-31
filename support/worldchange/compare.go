@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/weakpixel/engine/formats/worldfile"
 )
@@ -233,13 +234,11 @@ func compareRoom(a, b *worldfile.Room) RoomChange {
 		!jsonEqual(a.Props, b.Props) {
 		out.Kind |= Metadata
 	}
-	if !jsonEqual(a.Layers, b.Layers) {
-		if roomLayerGeometryChanged(a.Layers, b.Layers) {
-			out.Kind |= RoomGeometry
-		}
-		if roomLayerTilesChanged(a.Layers, b.Layers) {
-			out.Kind |= RoomTiles
-		}
+	if roomLayerGeometryChanged(a.Layers, b.Layers) {
+		out.Kind |= RoomGeometry
+	}
+	if roomLayerTilesChanged(a.Layers, b.Layers) {
+		out.Kind |= RoomTiles
 	}
 	if !jsonEqual(a.Effects, b.Effects) {
 		out.Kind |= LayerPresentation
@@ -280,7 +279,9 @@ func roomLayerTilesChanged(a, b map[string]worldfile.RoomLayer) bool {
 		ids[id] = struct{}{}
 	}
 	for id := range ids {
-		if !jsonEqual(a[id].Tiles, b[id].Tiles) {
+		// Cell by cell, not as JSON like the small parts: a room can have
+		// tens of thousands of cells, and an editor compares it on every edit.
+		if !slices.Equal(a[id].Tiles, b[id].Tiles) {
 			return true
 		}
 	}

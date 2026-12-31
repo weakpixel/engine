@@ -325,6 +325,7 @@ func TestInstalledUpdate(t *testing.T) {
 		{name: "hidden, no ySort, new effect", doc: edit(actors, `{"id":"actors","kind":"objects","visible":false,"effect":{}}`), ok: true, param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 2},
 		{name: "on the screen", doc: edit(`{"id":"fog",`, `{"id":"fog","screen":true,`), ok: true, screen: true, param: 0.5, clear: color.RGBA{R: 128, A: 128}, groups: 1, ySort: true, visible: true},
 		{name: "other order", doc: edit(`{"id":"back","kind":"tiles","tilesets":["t"]},`+actors, actors+`,{"id":"back","kind":"tiles","tilesets":["t"]}`), param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 1, ySort: true, visible: true},
+		{name: "other kind", doc: edit(`{"id":"actors","kind":"objects","ySort":true}`, `{"id":"actors","kind":"image"}`), param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 1, ySort: true, visible: true},
 		{name: "overlap", doc: edit(actors, `{"id":"actors","kind":"objects","visible":false,"effect":{}}`), game: render.GroupOptions{From: 150, To: 150}, err: "layers[actors].effect: band 100..199 overlaps a layer group of the game", param: 9, clear: color.RGBA{R: 128, A: 128}, groups: 2, ySort: true, visible: true},
 	}
 	for _, tt := range tests {

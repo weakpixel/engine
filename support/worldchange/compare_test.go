@@ -1,6 +1,7 @@
 package worldchange
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -62,6 +63,16 @@ func TestCompareText(t *testing.T) {
 			return strings.Replace(s, `"size":{"x":64,"y":64}`, `"size":{"x":80,"y":64}`, 1)
 		}, room: "start", roomKind: Metadata},
 		{name: "tiles", edit: func(s string) string { return strings.Replace(s, `"tiles":[0]`, `"tiles":[1]`, 1) }, room: "start", roomKind: RoomTiles},
+		{name: "tile flip", edit: func(s string) string {
+			return strings.Replace(s, `"tiles":[0]`, `"tiles":[{"id":0,"flip":["horizontal"]}]`, 1)
+		}, room: "start", roomKind: RoomTiles},
+		{name: "tile erased", edit: func(s string) string { return strings.Replace(s, `"tiles":[0]`, `"tiles":[null]`, 1) }, room: "start", roomKind: RoomTiles},
+		{name: "same tile written another way", edit: func(s string) string {
+			return strings.Replace(s, `"tiles":[0]`, `"tiles":[{"id":0}]`, 1)
+		}},
+		{name: "tile rectangle", edit: func(s string) string {
+			return strings.Replace(s, `"cellOrigin":{"x":0,"y":0}`, `"cellOrigin":{"x":1,"y":0}`, 1)
+		}, room: "start", roomKind: RoomGeometry},
 		{name: "objects", edit: func(s string) string { return strings.Replace(s, `"X":1`, `"X":2`, 1) }, room: "start", roomKind: RoomObjects},
 		{name: "new room", edit: func(s string) string {
 			old := `    {"id":"loft","position":{"x":64,"y":0},"size":{"x":64,"y":64},"objects":[]}
@@ -140,5 +151,28 @@ func TestCompareTextRejectsInvalidRoom(t *testing.T) {
 	_, err := CompareText([]byte(changeWorld), []byte(strings.Replace(changeWorld, `"objects":[]`, `"objects":{}`, 1)))
 	if err == nil {
 		t.Fatal("CompareText accepted an invalid world")
+	}
+}
+
+// BenchmarkCompareObjectMove is what an editor pays for a dragged object in a
+// room with many cells, besides decoding the document.
+func BenchmarkCompareObjectMove(b *testing.B) {
+	const w, h = 700, 60
+	tiles := strings.TrimSuffix(strings.Repeat("0,null,null,", w*h/3), ",")
+	text := strings.Replace(changeWorld, `"width":1,"height":1,"tiles":[0]`, fmt.Sprintf(`"width":%d,"height":%d,"tiles":[%s]`, w, h, tiles), 1)
+	decode := func(text string) *worldfile.File {
+		f, err := worldfile.Decode([]byte(text))
+		if err != nil {
+			b.Fatal(err)
+		}
+		return f
+	}
+	old, next := decode(text), decode(strings.Replace(text, `"X":1`, `"X":2`, 1))
+	b.ReportAllocs()
+	for b.Loop() {
+		set, err := Compare(old, next)
+		if err != nil || set.Rooms["start"].Kind != RoomObjects {
+			b.Fatalf("%+v, %v", set, err)
+		}
 	}
 }
