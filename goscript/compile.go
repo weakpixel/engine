@@ -445,7 +445,11 @@ func (c *compiler) annotation(t ast.Expr) *annotation {
 		return nil
 	}
 	if star, ok := t.(*ast.StarExpr); ok {
-		t = star.X // *T is T: structs are references anyway
+		ann := c.annotation(star.X) // *T is T: structs are references anyway
+		if ann != nil {
+			ann.pointer = true
+		}
+		return ann
 	}
 	switch t := t.(type) {
 	case *ast.InterfaceType:
@@ -503,7 +507,8 @@ var annotationKinds = map[string]Kind{
 }
 
 // zeroOf returns the value a var or field of annotation ann starts with:
-// Go's zero for the scalar types, nil otherwise.
+// Go's zero for the scalar types and the inline host types that have one
+// ([Type.ZeroValue]), nil otherwise.
 func zeroOf(ann *annotation) Value {
 	if ann == nil {
 		return Value{}
@@ -517,6 +522,10 @@ func zeroOf(ann *annotation) Value {
 		return Bool(false)
 	case KindString:
 		return String("")
+	case KindHost:
+		if ann.host.Inline && ann.host.ZeroValue && !ann.pointer {
+			return ann.host.Make(0)
+		}
 	}
 	return Value{}
 }

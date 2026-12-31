@@ -17,11 +17,11 @@ import (
 var (
 	// Vec2Type is xmath.Vec2 in scripts: two float32, written vec2(x, y) or
 	// Vec2{X: x, Y: y}, with + and - between vectors, * and / by a number,
-	// unary -, the fields X and Y and the methods Len, Norm, Dot and Angle.
-	Vec2Type = &goscript.Type{Name: "Vec2", Inline: true}
+	// unary -, the fields X and Y and the methods of vec2Methods.
+	Vec2Type = &goscript.Type{Name: "Vec2", Inline: true, ZeroValue: true}
 	// ColorType is gfx.Color in scripts: rgba(r, g, b, a) with 0..255
 	// channels, the int fields R, G, B and A, printed as "#rrggbbaa".
-	ColorType = &goscript.Type{Name: "Color", Inline: true}
+	ColorType = &goscript.Type{Name: "Color", Inline: true, ZeroValue: true}
 )
 
 // Vec2Value returns v as a script value.
@@ -57,6 +57,7 @@ func entityOf(t *goscript.Type, v goscript.Value) (ecs.Entity, bool) {
 func init() {
 	initVec2()
 	initColor()
+	initRect()
 }
 
 func vecField(get func(xmath.Vec2) float32, set func(*xmath.Vec2, float32)) goscript.Field {
@@ -83,32 +84,7 @@ func initVec2() {
 		"X": vecField(func(v xmath.Vec2) float32 { return v.X }, func(v *xmath.Vec2, f float32) { v.X = f }),
 		"Y": vecField(func(v xmath.Vec2) float32 { return v.Y }, func(v *xmath.Vec2, f float32) { v.Y = f }),
 	}
-	Vec2Type.Methods = map[string]func(*goscript.Call) error{
-		"Len": func(c *goscript.Call) error {
-			v, _ := AsVec2(c.Arg(0))
-			c.Return(goscript.Float(float64(v.Len())))
-			return nil
-		},
-		"Norm": func(c *goscript.Call) error {
-			v, _ := AsVec2(c.Arg(0))
-			c.Return(Vec2Value(v.Norm()))
-			return nil
-		},
-		"Angle": func(c *goscript.Call) error {
-			v, _ := AsVec2(c.Arg(0))
-			c.Return(goscript.Float(float64(v.Angle())))
-			return nil
-		},
-		"Dot": func(c *goscript.Call) error {
-			v, _ := AsVec2(c.Arg(0))
-			w, ok := AsVec2(c.Arg(1))
-			if !ok {
-				return fmt.Errorf("Vec2.Dot needs a Vec2, got %s", c.Arg(1).Kind())
-			}
-			c.Return(goscript.Float(float64(v.Dot(w))))
-			return nil
-		},
-	}
+	setMethods(Vec2Type, vec2Methods)
 	Vec2Type.Binary = vec2Binary
 	Vec2Type.String = func(v goscript.Value) string {
 		vec, _ := AsVec2(v)

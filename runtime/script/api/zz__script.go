@@ -82,11 +82,7 @@ func init() {
 		bind.Func{Name: "prefab.Ready", Fn: script_prefab_Ready, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any}, Results: []bind.Type{bind.Bool}, Doc: "prefab.Ready reports whether the prefab p is loaded and can spawn."},
 		bind.Func{Name: "prefab.Spawn", Fn: script_prefab_Spawn, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any, bind.Any}, Results: []bind.Type{bind.Entity}, Variadic: true, Doc: "prefab.Spawn queues spawning the prefab p with overrides (component values that replace or add the root's) and returns the root entity, which exists at the end of the stage and belongs to the calling system's scene, like world.Spawn. It fails for a prefab that is not ready: a constant key is loaded before the script starts, a key built at run time loads on first use (check prefab.Ready)."},
 		bind.Func{Name: "prefab.SpawnOnLayer", Fn: script_prefab_SpawnOnLayer, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any, bind.Int, bind.Any}, Results: []bind.Type{bind.Entity}, Variadic: true, Doc: "prefab.SpawnOnLayer is Spawn onto the layer whose render layers begin at base: prefab.SpawnOnLayer(hud, room.Layer(\"status\")). The Layer of the prefab's objects is their order within that layer. On a layer of the world that is fixed to the screen, every object of the prefab is too, and its position is in screen pixels."},
-		bind.Func{Name: "rect.Center", Fn: script_rect_Center, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.StructOf[xmath.Rect]()}, Results: []bind.Type{bind.Vec2}, Doc: "rect.Center returns the middle point of r."},
 		bind.Func{Name: "rect.Centered", Fn: script_rect_Centered, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.Vec2, bind.Vec2}, Results: []bind.Type{bind.StructOf[xmath.Rect]()}, Doc: "rect.Centered returns the rectangle of size around c."},
-		bind.Func{Name: "rect.Contains", Fn: script_rect_Contains, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.StructOf[xmath.Rect](), bind.Vec2}, Results: []bind.Type{bind.Bool}, Doc: "rect.Contains reports whether p lies inside r (Min in, Max out)."},
-		bind.Func{Name: "rect.Overlaps", Fn: script_rect_Overlaps, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.StructOf[xmath.Rect](), bind.StructOf[xmath.Rect]()}, Results: []bind.Type{bind.Bool}, Doc: "rect.Overlaps reports whether a and b share an area."},
-		bind.Func{Name: "rect.Size", Fn: script_rect_Size, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.StructOf[xmath.Rect]()}, Results: []bind.Type{bind.Vec2}, Doc: "rect.Size returns Max - Min."},
 		bind.Func{Name: "rect.XYWH", Fn: script_rect_XYWH, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.Float, bind.Float, bind.Float, bind.Float}, Results: []bind.Type{bind.StructOf[xmath.Rect]()}, Doc: "rect.XYWH returns the rectangle with corner (x, y) and size (w, h)."},
 		bind.Func{Name: "room.Busy", Fn: script_room_Busy, Results: []bind.Type{bind.Bool}, Doc: "room.Busy reports whether a transition runs."},
 		bind.Func{Name: "room.GoTo", Fn: script_room_GoTo, Params: []bind.Type{bind.String, bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.GoTo starts the default transition to room id, placing travelers on the spawn point named spawn. It returns false when a transition is already running."},
@@ -1378,21 +1374,6 @@ func script_prefab_SpawnOnLayer(c *goscript.Call) error {
 	return nil
 }
 
-// script_rect_Center is the script glue of rectCenter, rect.Center in scripts.
-func script_rect_Center(c *goscript.Call) error {
-	a, err := bind.Begin(c, "rect.Center", 1, false)
-	if err != nil {
-		return err
-	}
-	p0, err := bind.Struct[xmath.Rect](&a, 0)
-	if err != nil {
-		return err
-	}
-	r0 := rectCenter(p0)
-	a.Return(a.Vec2Value(r0))
-	return nil
-}
-
 // script_rect_Centered is the script glue of rectCentered, rect.Centered in scripts.
 func script_rect_Centered(c *goscript.Call) error {
 	a, err := bind.Begin(c, "rect.Centered", 2, false)
@@ -1409,59 +1390,6 @@ func script_rect_Centered(c *goscript.Call) error {
 	}
 	r0 := rectCentered(p0, p1)
 	a.Return(bind.StructValue(&a, r0))
-	return nil
-}
-
-// script_rect_Contains is the script glue of rectContains, rect.Contains in scripts.
-func script_rect_Contains(c *goscript.Call) error {
-	a, err := bind.Begin(c, "rect.Contains", 2, false)
-	if err != nil {
-		return err
-	}
-	p0, err := bind.Struct[xmath.Rect](&a, 0)
-	if err != nil {
-		return err
-	}
-	p1, err := a.Vec2(1)
-	if err != nil {
-		return err
-	}
-	r0 := rectContains(p0, p1)
-	a.Return(goscript.Bool(bool(r0)))
-	return nil
-}
-
-// script_rect_Overlaps is the script glue of rectOverlaps, rect.Overlaps in scripts.
-func script_rect_Overlaps(c *goscript.Call) error {
-	a, err := bind.Begin(c, "rect.Overlaps", 2, false)
-	if err != nil {
-		return err
-	}
-	p0, err := bind.Struct[xmath.Rect](&a, 0)
-	if err != nil {
-		return err
-	}
-	p1, err := bind.Struct[xmath.Rect](&a, 1)
-	if err != nil {
-		return err
-	}
-	r0 := rectOverlaps(p0, p1)
-	a.Return(goscript.Bool(bool(r0)))
-	return nil
-}
-
-// script_rect_Size is the script glue of rectSize, rect.Size in scripts.
-func script_rect_Size(c *goscript.Call) error {
-	a, err := bind.Begin(c, "rect.Size", 1, false)
-	if err != nil {
-		return err
-	}
-	p0, err := bind.Struct[xmath.Rect](&a, 0)
-	if err != nil {
-		return err
-	}
-	r0 := rectSize(p0)
-	a.Return(a.Vec2Value(r0))
 	return nil
 }
 

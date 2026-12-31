@@ -316,7 +316,8 @@ no pet
 
 ## Type annotations
 
-You may write a type after a parameter, a result, a field or a variable: `int`, `float`, `bool`, `string`, `list`, `dict`, `any`, a struct of your own, or an engine type such as `Vec2` and `Entity`.
+You may write a type after a parameter, a result, a field or a variable: `int`, `float`, `bool`, `string`, `list`, `dict`, `any`, a struct of your own, or an engine type such as `Vec2`, `Rect` and `Entity`.
+A `list` or `dict` parameter checks that it gets one, not what is inside.
 The compiler then finds mistakes before the script runs, and the engine checks the rest while it runs.
 
 ```go

@@ -27,6 +27,8 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 		}
 	}
 
+	nameType(rectStruct)
+
 	rt.entityType = &goscript.Type{Name: "Entity", Inline: true, Fields: map[string]goscript.Field{}}
 	rt.entityType.String = func(v goscript.Value) string {
 		e, _ := entityOf(rt.entityType, v)

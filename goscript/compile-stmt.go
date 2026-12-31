@@ -275,7 +275,7 @@ func (fs *funcState) varSpecLocal(vs *ast.ValueSpec) {
 	switch {
 	case len(vs.Values) == 0:
 		for i := range vs.Names {
-			fs.zeroValue(base+i, ann, vs.Type)
+			fs.zeroValue(base+i, ann)
 		}
 	case len(vs.Values) == len(vs.Names):
 		for i, e := range vs.Values {
@@ -300,12 +300,19 @@ func (fs *funcState) varSpecLocal(vs *ast.ValueSpec) {
 
 // zeroValue loads the starting value of `var x T` into dst: Go's zero for
 // scalars, a new zero struct for a script struct type (so x.f = 1 works,
-// as in Go), nil otherwise, including for a pointer type *T as in Go.
-func (fs *funcState) zeroValue(dst int, ann *annotation, typ ast.Expr) {
-	_, pointer := typ.(*ast.StarExpr)
-	if ann != nil && ann.kind == KindStruct && !pointer {
-		fs.emit(abx(opNewStruct, dst, fs.structIndex(ann.st)))
-		return
+// as in Go) and the zero of a host type that has one ([Type.ZeroValue]),
+// nil otherwise, including for a pointer type *T as in Go.
+func (fs *funcState) zeroValue(dst int, ann *annotation) {
+	if ann != nil && !ann.pointer {
+		switch {
+		case ann.kind == KindStruct:
+			fs.emit(abx(opNewStruct, dst, fs.structIndex(ann.st)))
+			return
+		case ann.kind == KindHost && !ann.host.Inline && ann.host.ZeroValue && ann.host.newFunc != nil:
+			// A heap value is shared by reference, so every var needs a new one.
+			fs.callHostNew(ann.host, dst, nil)
+			return
+		}
 	}
 	fs.loadConst(dst, zeroOf(ann))
 }
@@ -330,7 +337,7 @@ func (fs *funcState) varSpecGlobal(v *varSpec) {
 	if len(vs.Values) == 0 {
 		r := fs.alloc()
 		for _, g := range v.globals {
-			fs.zeroValue(r, ann, vs.Type)
+			fs.zeroValue(r, ann)
 			fs.emit(abx(opSetGlobal, r, g))
 		}
 		return

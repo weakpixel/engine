@@ -42,10 +42,18 @@ func Update(self, dt) {
 - **The host declares its types.**
   A `goscript.Field` has a `Type`, a host type has `MethodTypes` and `RangeKey`/`RangeValue`, `Env.TypedFunc` registers a function with a `Signature`, and `Env.Hook` gives the parameters of a package's named functions their types.
   All of it is optional: a member without a type is any.
-- **The engine declares** the types of component and resource fields (from reflect: ints, floats, bools, strings, `Vec2`, `Color` and nested structs), the entity's component fields, `ScriptData` as dict, the world's and a query's methods, `for e := range query` as Entity, `vec2` and `rgba`, and the exported Go functions (the `+script:export` glue writes `bind.Type`s for each parameter and result).
+- **The engine declares** the types of component and resource fields (from reflect: ints, floats, bools, strings, `Vec2`, `Color`, `Rect` and nested structs), the entity's component fields, `ScriptData` as dict, the world's and a query's methods, `for e := range query` as Entity, `vec2` and `rgba`, and the exported Go functions (the `+script:export` glue writes `bind.Type`s for each parameter and result).
   Entity fields inside components, asset handles (which also take keys) and optional fields stay any.
   Behavior hooks are typed: `Spawn(self)`, `Update(self, dt)` with `dt` a float, `Despawn(self)`, `Enter`, `Stay`, `Exit` and `Impact(self, other)`, `Speech(self, kind, line)`.
   A hook parameter written with another type is a compile error.
+- **Value types start at zero.**
+  A host type with `ZeroValue` starts a declared var at its zero, as in Go, because `var v Vec2; v.X` would otherwise compile and then fail on nil.
+  `Vec2`, `Color` and `Rect` set it; `Entity` and asset handles read their zero as nil anyway.
+  A `Rect` has 16 bytes and a script value holds 8, so it is a reference: copying it on every assignment would allocate and need a rule of its own in the VM.
+  It therefore follows script structs: a var gets a new one, a struct field starts as nil.
+- **Only `Rect` has a name among the nested structs.**
+  Functions take and return it, so scripts need to annotate it.
+  `Insets`, `Pose`, `Local` and `ParallaxLook` are only reached as fields of their component.
 - **Type assertions narrow.**
   `v.(T)` checks when it runs that `v` has exactly type `T`: no int to float conversion, and nil never fits, as in Go.
   A miss stops the script with `cannot use int as Enemy in type assertion`.

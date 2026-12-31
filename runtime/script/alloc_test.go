@@ -21,6 +21,9 @@ func fields(e, dt) {
 	h := e.test.Health
 	h.HP++
 	h.Box.Min.X += 1
+	if h.Area.Contains(t.Pos) || h.Area.Overlaps(h.Area) || h.Area.Size().IsZero() {
+		h.Area.Max = h.Area.ClampPoint(t.Pos)
+	}
 	return h.HP, h.Name, h.Tint, e.test.Tag == nil
 }
 
@@ -43,7 +46,9 @@ func values() {
 	v := vec2(1, 2)
 	c := rgba(1, 2, 3, 4)
 	c.A = 9
-	return (v + Vec2{X: 1}).Len(), c
+	var sum Vec2
+	sum += v.Approach(vec2(9, 9), 2).Rotate(1)
+	return (sum + Vec2{X: 1}).Dist(v), c
 }
 
 func teleport(e) { e.Transform.Teleport(vec2(3, 4)) }
