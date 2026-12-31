@@ -19,6 +19,7 @@ import (
 // asset.Store.Get: valid until the next asset.Server.Update.
 type World struct {
 	// File is the decoded document, checked except for its rooms' contents.
+	// It is read-only: the engine shares it with every reader of the text.
 	File *worldfile.File
 	// Layers is the table of the world's layer ids.
 	Layers LayerTable
