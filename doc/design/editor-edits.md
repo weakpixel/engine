@@ -48,6 +48,7 @@ cycle-key changes.
 | Drag one or several rooms, create a room, resize a room | The overview | Message `roomMove`, `roomsMove`, `roomCreate`, `roomResize` | `worldedit.MoveRoom`, `MoveRooms`, `CreateRoom`, `ResizeRoom` |
 | Paint tiles | A room view | Message `tiles`, `tileLayerResize` | `worldedit.SetTiles`, `ResizeTileLayer` |
 | Drag an object, drop or create one, set an asset field | A room view | Message `edit`, `create`, `field` with a `room` | `worldedit.SetObjectComponent`, `AddObject`, `SetObjectField` |
+| Paste or duplicate objects | A room view | Message `createAll` with a `room` | `worldedit.AddObjects` |
 | Add, duplicate, delete, rename, reorder or change a layer | A layer panel | Direct text edit | `worldedit.CreateLayer`, `DuplicateLayer`, `DeleteLayer`, `RenameLayer`, `MoveLayer`, `SetLayer` |
 | Put an object on another layer | An inspector | Direct text edit | `worldedit.SetObjectLayer` |
 | Edit a room's objects with the document edits (delete, rename, duplicate, parent, features, prefabs, components) | A panel or inspector in a room view | Direct text edit | `worldedit.EditRoom` around the host's document edit; `RoomText` to read |
@@ -61,7 +62,7 @@ cycle-key changes.
 | Create a world | A menu | A new file | `worldfile.New` |
 | Create a tileset for an image | A menu | A new file | `tilesetedit.New` |
 
-`hostedit.Apply(text, message)` in `editor/bridge/hostedit` applies any of the messages in the first three rows to the text, so a host has one call for all of them.
+`hostedit.Apply(text, message)` in `editor/bridge/hostedit` applies any of the messages in the first four rows to the text, so a host has one call for all of them.
 The bridge's tests use it as their host (`TestWorldRoundTrip`): the message, applied and sent back as a `document`, must change nothing more.
 
 ## Why

@@ -108,6 +108,7 @@ func TestApplyNotHandled(t *testing.T) {
 		`{"type":"selection","ids":["a"]}`,
 		`{"type":"edit","id":"hero","component":"Transform","json":{}}`, // a level's edit: no room
 		`{"type":"create","object":{"id":"x"}}`,
+		`{"type":"createAll","objects":[{"id":"x"}]}`,
 		`{"type":"field","id":"hero","field":["A"],"value":"x"}`,
 		`{"type":"roomTool","tool":"select"}`,
 		`{"type":"roomOpen","room":"start"}`, // opens a view, changes no text
@@ -128,6 +129,7 @@ func TestApplyErrors(t *testing.T) {
 		`{"type":"edit","room":"a","id":"nobody","component":"Transform","json":{}}`:     "no object",
 		`{"type":"roomMove","room":"a","x":"left"}`:                                      "roomMove",
 		`{"type":"create","room":"a"}`:                                                   "no object",
+		`{"type":"createAll","room":"a"}`:                                                "no objects",
 	} {
 		next, handled, err := run(t, msg)
 		if !handled || next != "" || err == nil || !strings.Contains(err.Error(), want) {

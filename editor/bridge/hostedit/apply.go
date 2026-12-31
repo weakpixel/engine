@@ -12,12 +12,12 @@ import (
 // Apply applies one game → host world message to the world text and returns
 // the new text. msg is the message's JSON as the game sent it. handled is
 // false, with no text and no error, for a message this package does not
-// write: another type, and an "edit", "create" or "field" without a "room"
+// write: another type, and an "edit", "create", "createAll" or "field" without a "room"
 // (those edit a prefab). On an error the text is not changed and no text is
 // returned; the host reports it and keeps its document.
 //
 // The messages handled are roomMove, roomsMove, roomCreate, roomResize, tiles,
-// tileLayerResize, and edit, create and field with a room. Each is one
+// tileLayerResize, and edit, create, createAll and field with a room. Each is one
 // call of worldmap/worldedit, so it is one change and one undo step.
 func Apply(text, msg []byte) (next []byte, handled bool, err error) {
 	var head struct {
@@ -29,7 +29,7 @@ func Apply(text, msg []byte) (next []byte, handled bool, err error) {
 	}
 	switch head.Type {
 	case "roomMove", "roomsMove", "roomCreate", "roomResize", "tiles", "tileLayerResize":
-	case "edit", "create", "field":
+	case "edit", "create", "createAll", "field":
 		if head.Room == "" {
 			return nil, false, nil
 		}
@@ -156,6 +156,18 @@ func apply(typ string, text, msg []byte) ([]byte, error) {
 			return nil, errors.New("hostedit: create: no object")
 		}
 		return worldedit.AddObject(text, m.Room, m.Object)
+	case "createAll":
+		var m struct {
+			Room    string            `json:"room"`
+			Objects []json.RawMessage `json:"objects"`
+		}
+		if err := json.Unmarshal(msg, &m); err != nil {
+			return nil, fmt.Errorf("hostedit: createAll: %w", err)
+		}
+		if len(m.Objects) == 0 {
+			return nil, errors.New("hostedit: createAll: no objects")
+		}
+		return worldedit.AddObjects(text, m.Room, m.Objects)
 	case "field":
 		var m struct {
 			Room  string   `json:"room"`

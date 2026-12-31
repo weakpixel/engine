@@ -59,6 +59,12 @@ func setComponent(doc []byte, r *worldfile.Room, ri int, e ObjectEdit) ([]byte, 
 // "layer", "prefab" and "components" as the document has them) to the room's
 // objects. The id must be new in the room.
 func AddObject(doc []byte, room string, record []byte) ([]byte, error) {
+	return AddObjects(doc, room, []json.RawMessage{record})
+}
+
+// AddObjects appends the object records to the room's objects as one change,
+// each as [AddObject] does. When one cannot be added, none is.
+func AddObjects(doc []byte, room string, records []json.RawMessage) ([]byte, error) {
 	w, err := open(doc)
 	if err != nil {
 		return nil, err
@@ -67,11 +73,16 @@ func AddObject(doc []byte, room string, record []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var rec map[string]json.RawMessage
-	if err := json.Unmarshal(record, &rec); err != nil {
-		return nil, errors.New("worldedit: an object record is a JSON object")
+	for _, record := range records {
+		var rec map[string]json.RawMessage
+		if err := json.Unmarshal(record, &rec); err != nil {
+			return nil, errors.New("worldedit: an object record is a JSON object")
+		}
+		if doc, err = jsonedit.Insert(doc, record, -1, "rooms", ri, "objects"); err != nil {
+			return nil, fmt.Errorf("worldedit: %w", err)
+		}
 	}
-	return done(jsonedit.Insert(doc, record, -1, "rooms", ri, "objects"))
+	return done(doc, nil)
 }
 
 // SetObjectLayer puts the object id of the room on the world layer layer;

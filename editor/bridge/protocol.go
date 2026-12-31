@@ -4,8 +4,8 @@
 // lists every message.
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
-// choose, camera, rooms, layers, roomMove, roomsMove, roomOpen, roomSelection, roomCreate,
-// roomResize, roomTool, transitions, collisionLayers, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create,
+// createAll, copied, choose, camera, rooms, layers, roomMove, roomsMove, roomOpen, roomSelection, roomCreate,
+// roomResize, roomTool, transitions, collisionLayers, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create, copy, paste, duplicate,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // worldLayerHidden, previewTransition, tileSelection, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -37,6 +37,10 @@ const (
 	// CapScreenshot: the host may send "screenshot". The name and meaning
 	// are the tool protocol's.
 	CapScreenshot = "screenshot.capture"
+	// CapClipboard: the host may send "copy", "paste" and "duplicate" for the
+	// objects of a room or a prefab, and the build sends "copied" and
+	// "createAll".
+	CapClipboard = "edit.clipboard"
 	// CapLayerEffectsToggle: "settings" takes "layerEffects" to turn the
 	// effects of all layers off and on in edit mode.
 	CapLayerEffectsToggle = "layer-effects.toggle"
@@ -122,7 +126,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomMultiSelect, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
+var Capabilities = []string{CapClipboard, CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldCollisionLayers, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomEffects, CapWorldRoomMultiSelect, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -171,7 +175,7 @@ type inbound struct {
 	Text string `json:"text"`
 	// assetsChanged
 	Paths []string `json:"paths"`
-	// select: IDs, and Reveal to pan the camera to them when they are off
+	// select: IDs (also of "copy" and "duplicate"), and Reveal to pan the camera to them when they are off
 	// screen.
 	IDs    []string `json:"ids"`
 	Reveal bool     `json:"reveal"`
@@ -192,9 +196,11 @@ type inbound struct {
 	Preset string `json:"preset"`
 	// assetField: the object, the field (component key
 	// first, then property names) and Path, the dropped file.
-	Prefab string   `json:"prefab"`
-	ID     string   `json:"id"`
-	Field  []string `json:"field"`
+	Prefab string `json:"prefab"`
+	// paste: Clip is what "copied" had.
+	Clip  *editor.Clip `json:"clip"`
+	ID    string       `json:"id"`
+	Field []string     `json:"field"`
 	// camera: the editor camera's world position (X, Y, shared with drop's
 	// window position) and Zoom.
 	Zoom float32 `json:"zoom"`
@@ -379,6 +385,22 @@ type createMsg struct {
 	Type   string          `json:"type"` // "create"
 	Room   string          `json:"room,omitempty"`
 	Object json.RawMessage `json:"object"`
+}
+
+// createAllMsg is createMsg for several objects, which the host appends as one
+// change.
+type createAllMsg struct {
+	Type    string            `json:"type"` // "createAll"
+	Room    string            `json:"room,omitempty"`
+	Objects []json.RawMessage `json:"objects"`
+}
+
+// copiedMsg answers "copy". The host keeps Clip and sends it back with
+// "paste"; IDs are the copied objects of the document, for a cut.
+type copiedMsg struct {
+	Type string      `json:"type"` // "copied"
+	IDs  []string    `json:"ids"`
+	Clip editor.Clip `json:"clip"`
 }
 
 // chooseMsg asks the host which feature (or component) a drop creates an

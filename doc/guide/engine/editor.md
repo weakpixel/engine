@@ -447,6 +447,17 @@ The left panel has Emitters (the list of emitters with a Mute and a Solo checkbo
 
 The left panel has Playback (the clip list, play, frame, flip, tool), the Boxes list and View; the right panel has File (default clip, pivot, body), Clip (loop, fps, speed, own pivot, the duration of the shown frame), Box (the selected box's kind, id, frame range and rect, Copy to this frame, Extend to this frame, Delete; shown only with a box selected) and Problems: the errors and warnings of `wpix anim validate` (its info notes need no change and are left out). A box needs a pivot, so the first box tool use without one asks for it. A document that does not parse (an edit in a text editor, say) stays on screen dimmed and is never overwritten.
 
+## Copy and paste
+
+`CopyObjects(ids...)` returns a `Clip` of the objects and of what is attached to them, and `PasteObjects(clip)` returns the records of new objects made from it, for the shell to append to the document as one change. `DuplicateObjects(ids...)` does both at once.
+
+- **Where a paste goes:** the object closest to the middle of the copied ones goes to the mouse, or to the middle of the view while the mouse is outside, rounded by the [snap mode](#snapping-and-the-grid) without held keys. The others keep their distance to it. Where an object like it is already, the paste goes one grid cell further. A duplicate goes one grid cell right and down of the originals.
+- **Another file:** a clip works in every room and prefab of the game. In a prefab the objects are attached to the root; in a world they keep their layer when the world has it, else they go on `DefaultBand()`.
+- **References:** entity fields and parents among the copied objects name the copies. One to another object stays in the file the clip is from, and is null elsewhere.
+- **Prefab instances** are copied with their overrides; a part copies its whole instance.
+
+All three return an error during Play and before a document is open, and the last two in a world's overview.
+
 ## Events
 
 `Config.Events` gets, synchronously:

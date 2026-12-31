@@ -211,6 +211,7 @@ func (s *Session) apply(text []byte, force bool) error {
 		docObjs[i] = god.Object{ID: p.doc.ID, Prefab: p.doc.Prefab, Part: p.doc.Part, Entity: p.entity}
 	}
 	s.objs, s.order, s.doc = objs, order, slices.Clone(text)
+	maps.DeleteFunc(s.reserved, func(id string, _ bool) bool { return objs[id] != nil })
 	s.document.SetObjects(docObjs)
 	// SetComp of a present component writes in place, which the collision
 	// Space does not notice by itself for static colliders.

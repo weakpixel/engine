@@ -49,7 +49,7 @@ The bridge queues incoming messages and handles them at the start of the next ti
 
 How the bridge runs scripts and answers `scriptParams` is in [editor-scripts.md](editor-scripts.md).
 
-How a drop becomes an object, and which layer it lands on, is in [editor-drops.md](editor-drops.md).
+Drops are in [editor-drops.md](editor-drops.md), copy and paste in [editor-clipboard.md](editor-clipboard.md).
 
 ## Capabilities
 
@@ -59,6 +59,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | Capability | Meaning |
 | --- | --- |
 | `stage.play` | The build plays its prefab stage: Play, Pause, Step and Stop work there. |
+| `edit.clipboard` | [Copy and paste](editor-clipboard.md). |
 | `object.parallax-panel` | The component `ParallaxPanel` exists. |
 | `screenshot.capture` | The host may send `screenshot` (as in the tool protocol). |
 | `game.post` | `post` of `game.json` is read; an older build refuses it. `settings` takes `post` (default false) to show these effects in edit mode too (`Session.SetPostShown`). |
