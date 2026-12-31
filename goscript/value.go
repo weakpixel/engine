@@ -270,10 +270,13 @@ func Equal(a, b Value) bool {
 	case KindString:
 		return a.u == b.u && (a.p == b.p || a.str() == b.str())
 	case KindHost:
-		if t := hostTypeOf(a); t.Equal != nil {
+		t := hostTypeOf(a)
+		if t.Equal != nil {
 			return hostTypeOf(b) == t && t.Equal(a, b)
 		}
-		if a.u&heapTag != 0 {
+		// Not a test of heapTag: an inline value uses all 64 bits itself, so
+		// that bit can be set in it too (a Vec2 with a negative Y).
+		if !t.Inline {
 			// Heap host values are equal when they point at the same memory
 			// as the same type; the host's extra bits (an epoch) do not
 			// count.
