@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/weakpixel/engine/compare/v0.5.1...v0.5.2) (2026-12-31)
+
+
+### Features
+
+* **script:** declare game-wide resources in script libraries ([#184](https://github.com/weakpixel/engine/issues/184)) ([54c3927](https://github.com/weakpixel/engine/commit/54c3927813afe2419a463fc0b7f8bf4ad55eb70c))
+
 ## [0.5.1](https://github.com/weakpixel/engine/compare/v0.5.0...v0.5.1) (2026-12-30)
 
 
