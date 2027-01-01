@@ -64,3 +64,21 @@ type Spawn struct {
 //
 // +game:component:name=RoomTraveler
 type Traveler struct{}
+
+// Remember makes the room remember the object while the room is unloaded: an
+// object that was deleted stays away when the hero comes back, and a script
+// keeps the values of its parameters (its exported top-level vars), which its
+// Spawn then sees. Without it an object is as in the world file each time its
+// room loads.
+//
+// The object needs an id, and in a prefab Remember belongs on the root. What
+// travels with the hero is not remembered. [Rooms.Forget] and a restart of
+// the world bring everything back. See doc/guide/engine/rooms.md.
+//
+// +game:component
+type Remember struct {
+	// Components names more components to keep as they are, by key, such as
+	// "Transform" for a crate that was pushed away. An entity field of one
+	// must refer to an object of the same room.
+	Components []string
+}

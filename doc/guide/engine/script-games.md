@@ -171,7 +171,7 @@ func Leave(from, to string) {
 | `KeepSimulating` | bool | Leaves `Simulate` running during transitions and slides |
 | `OnEnter` | `engine.Func` | Called as `f(from, to, spawn)` after each swap, before the travelers are placed |
 | `OnLeave` | `engine.Func` | Called as `f(from, to)` when the travelers leave a room |
-| `OnLoad`, `OnUnload` | `engine.Func` | Called as `f(id)` after a room has loaded and right before it unloads: the places to bring back and to save its state. With [open borders](rooms.md#open-borders) rooms load before the hero reaches them |
+| `OnLoad`, `OnUnload` | `engine.Func` | Called as `f(id)` after a room has loaded and right before it unloads: the places to bring back and to save state that the room does not [remember](rooms.md#rooms-that-remember) itself. With [open borders](rooms.md#open-borders) rooms load before the hero reaches them |
 
 `OnEnter` also runs, with an empty `spawn`, when the hero walks across an open border; nothing is placed then.
 A hook runs as a script call, with every host call of a system (`room.*`, `sound.*`, `camera.*`).

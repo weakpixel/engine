@@ -723,6 +723,22 @@ room.Busy reports whether a transition runs.
 room.Busy() bool
 ```
 
+### `room.Forget`
+
+room.Forget makes every room forget what its objects with a Remember component were like, for a new game. The rooms that are loaded do not save their state until they load again.
+
+```text
+room.Forget()
+```
+
+### `room.ForgetRoom`
+
+room.ForgetRoom is Forget for the room id of the current world.
+
+```text
+room.ForgetRoom(id string)
+```
+
 ### `room.GoTo`
 
 room.GoTo starts the default transition to room id, placing travelers on the spawn point named spawn. It returns false when a transition is already running.

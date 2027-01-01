@@ -10,6 +10,12 @@ import (
 	"sort"
 )
 
+// MergePatch returns base with patch over it, both the JSON of one component or
+// of an object of components: objects merge key by key, recursively, and
+// anything else in patch replaces what base has. It is how a prefab instance
+// overrides its prefab. null in patch sets null and never deletes a key.
+func MergePatch(base, patch json.RawMessage) (json.RawMessage, error) { return mergePatch(base, patch) }
+
 // mergePatch applies the override patch to base, the JSON of one component
 // (or of a value inside one): when both are JSON objects they merge key by
 // key, recursively; anything else in patch replaces base. Unlike RFC 7386,

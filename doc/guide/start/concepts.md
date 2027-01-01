@@ -83,7 +83,7 @@ It has:
 - **Objects** in each room, on the object layers.
 
 The **room director** moves the hero: a `RoomExit` or `room.GoTo` names a room and a `SpawnPoint` in it.
-When a room is left, its objects are deleted, and they start fresh from the file next time.
+When a room is left, its objects are deleted, and they start fresh from the file next time. An object with `Remember` is the exception: a collected coin stays gone ([rooms that remember](../engine/rooms.md#rooms-that-remember)).
 What must last longer lives elsewhere: an entity with `RoomTraveler` goes along to the next room, and the variables of a script library stay.
 Another world starts empty, without the hero of the last one: its [script](../engine/worlds.md#the-world-script) or its default room brings one.
 

@@ -106,6 +106,16 @@ func FixToScreen(w *ecs.World, en ecs.Entity) {
 	}
 }
 
+// Draws reports whether the component key draws on a render layer, which
+// [ResolveLayers] moves into the band of the object's world layer.
+func Draws(key string) bool {
+	switch key {
+	case "Sprite", "NineSlice", "ParallaxPanel", "Label", "ParticleEmitter":
+		return true
+	}
+	return false
+}
+
 // InRoomSpace reports whether the Transform of the room object en is written
 // relative to its room, so that placing the room adds the room's position to
 // it. It is false for a child, which follows its hierarchy.Parent, and for an

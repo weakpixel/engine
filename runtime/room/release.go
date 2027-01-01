@@ -25,7 +25,7 @@ func (r *Rooms) PlayFrom(at Place) bool {
 // editor that called [Rooms.PlayFrom] and takes the World back: a transition
 // stops where it is, no room is current anymore, and the loaded rooms, in
 // load order, are the caller's to unload (game.Engine.UnloadRoom). No hook runs and no event is sent. Travelers stay alive, but no
-// longer hold their assets, and what the world's script spawned is the
+// longer hold their assets, the rooms remember nothing ([Remember]), and what the world's script spawned is the
 // caller's to delete.
 //
 // [Rooms.Start] enters the next room as if it were the first.
@@ -58,6 +58,7 @@ func (r *Rooms) Release() []*game.Room {
 		r.held = nil
 	}
 	r.scroll, r.carried = scroll{}, nil
+	r.memory.rooms = nil
 	r.room, r.world, r.script, r.current = "", "", "", nil
 	r.e.BeginWorld(nil)
 	r.entered, r.scrolled, r.anyRoom = false, false, false

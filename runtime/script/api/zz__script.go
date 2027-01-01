@@ -85,6 +85,8 @@ func init() {
 		bind.Func{Name: "rect.Centered", Fn: script_rect_Centered, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.Vec2, bind.Vec2}, Results: []bind.Type{bind.StructOf[xmath.Rect]()}, Doc: "rect.Centered returns the rectangle of size around c."},
 		bind.Func{Name: "rect.XYWH", Fn: script_rect_XYWH, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.Float, bind.Float, bind.Float, bind.Float}, Results: []bind.Type{bind.StructOf[xmath.Rect]()}, Doc: "rect.XYWH returns the rectangle with corner (x, y) and size (w, h)."},
 		bind.Func{Name: "room.Busy", Fn: script_room_Busy, Results: []bind.Type{bind.Bool}, Doc: "room.Busy reports whether a transition runs."},
+		bind.Func{Name: "room.Forget", Fn: script_room_Forget, Doc: "room.Forget makes every room forget what its objects with a Remember component were like, for a new game. The rooms that are loaded do not save their state until they load again."},
+		bind.Func{Name: "room.ForgetRoom", Fn: script_room_ForgetRoom, Params: []bind.Type{bind.String}, Doc: "room.ForgetRoom is Forget for the room id of the current world."},
 		bind.Func{Name: "room.GoTo", Fn: script_room_GoTo, Params: []bind.Type{bind.String, bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.GoTo starts the default transition to room id, placing travelers on the spawn point named spawn. It returns false when a transition is already running."},
 		bind.Func{Name: "room.GoToWith", Fn: script_room_GoToWith, Params: []bind.Type{bind.String, bind.String, bind.String, bind.Float, bind.Float}, Results: []bind.Type{bind.Bool}, Doc: "room.GoToWith is GoTo with the transition named transition (\"\" for the default) and the seconds of covering and uncovering (zero is instant; both negative keep the transition's own durations, one negative is zero)."},
 		bind.Func{Name: "room.GoToWorld", Fn: script_room_GoToWorld, Params: []bind.Type{bind.String, bind.String, bind.String}, Results: []bind.Type{bind.Bool}, Doc: "room.GoToWorld starts the default transition to room id of the world document world (\"caves.world.json\"; id \"\" is its default room), placing travelers on the spawn point named spawn. Another world than the current one starts empty: everything of the old one is deleted, the hero too, and the new world's script or its default room brings a hero. Scenes above the rooms' scene, such as a pause menu, close. It returns false when a transition is already running."},
@@ -1435,6 +1437,42 @@ func script_room_Busy(c *goscript.Call) error {
 		return a.Err(err)
 	}
 	a.Return(goscript.Bool(bool(r0)))
+	return nil
+}
+
+// script_room_Forget is the script glue of roomForget, room.Forget in scripts.
+func script_room_Forget(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.Forget", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	if err := roomForget(p0); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_room_ForgetRoom is the script glue of roomForgetRoom, room.ForgetRoom in scripts.
+func script_room_ForgetRoom(c *goscript.Call) error {
+	a, err := bind.Begin(c, "room.ForgetRoom", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.String(0)
+	if err != nil {
+		return err
+	}
+	if err := roomForgetRoom(p0, p1); err != nil {
+		return a.Err(err)
+	}
 	return nil
 }
 

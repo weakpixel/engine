@@ -1,6 +1,8 @@
 package tilemap
 
 import (
+	"encoding/json"
+
 	"fmt"
 
 	"github.com/weakpixel/asset"
@@ -54,6 +56,21 @@ type SpawnOptions struct {
 	// of the room gave away and that are still alive (game.Room.TakeObjects).
 	// Read by game.Engine.LoadRoom; [Spawn] ignores it.
 	Fresh bool
+	// Saved, if set, returns what the objects of the room with the given id
+	// were like when the room was last unloaded, by object id; the room
+	// spawns them so. It is called once, when the world is loaded, and the
+	// result is only read. Read by game.Engine.LoadRoom; [Spawn] ignores it.
+	Saved func(room string) map[string]SavedObject
+}
+
+// SavedObject is what a room remembers of an object (SpawnOptions.Saved).
+type SavedObject struct {
+	// Gone is set for an object that was deleted and does not spawn: the ids
+	// of the object and of the parts of its prefab. A reference of another
+	// object to one of them is the zero entity.
+	Gone []string `json:"gone,omitempty"`
+	// Components are merged over those of the object's record, by key.
+	Components map[string]json.RawMessage `json:"components,omitempty"`
 }
 
 // Spawn creates one entity per layer of map h, in draw order
