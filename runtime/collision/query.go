@@ -108,8 +108,10 @@ type RayHit struct {
 // Raycast returns the nearest hit of the segment from -> to with the
 // colliders of the last run of one of categories and the cells of the tile
 // grids on such a category. A ray that only grazes a shape (runs along an edge
-// or touches a corner) does not hit it. A custom shape is hit by its
-// bounds. It does not allocate once warm.
+// or touches a corner) does not hit it. The line between two solid tiles is
+// inside solid ground, so a ray along it hits them, also when the two belong
+// to different grids. A custom shape is hit by its bounds. It does not
+// allocate once warm.
 func (s *Space) Raycast(from, to gfx.Vec2, categories Categories) (RayHit, bool) {
 	d := to.Sub(from)
 	best := RayHit{Fraction: float32(math.Inf(1))}
@@ -120,6 +122,7 @@ func (s *Space) Raycast(from, to gfx.Vec2, categories Categories) (RayHit, bool)
 			}
 		}
 	}
+	s.raySeams(from, d, categories, &best)
 	// Query the broad phases piece by piece along the ray, one cell long
 	// each, instead of with the bounds of the whole ray: a long diagonal ray
 	// would otherwise test every collider in the square it spans. A hit

@@ -779,6 +779,7 @@ func TestRoomTileCategories(t *testing.T) {
 	}{
 		{"wall is a wall", -60, wallLayer, true}, {"wall is no hazard", -60, hazard, false},
 		{"spike is a hazard", -52, hazard, true}, {"spike is no wall", -52, wallLayer, false},
+		{"between the two", -56, wallLayer | hazard, true}, {"edge of the wall alone", -56, wallLayer, false},
 	} {
 		if _, got := space.Raycast(gfx.Vec2{X: tt.x, Y: 40}, gfx.Vec2{X: tt.x, Y: 62}, tt.of); got != tt.want {
 			t.Errorf("%s: hit = %v, want %v", tt.name, got, tt.want)

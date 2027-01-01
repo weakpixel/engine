@@ -175,7 +175,7 @@ if hit, ok := space.Raycast(eye, target, Wall); ok { ... } // line of sight
 | `QueryShapes(r, categories)` | the placed `*Shape`s of one of `categories` whose bounds overlap `r` (valid until the next run): what a custom mover tests itself against |
 | `TileGrids()` | every tile grid with its `TileOptions`, in the order added |
 
-Queries do not search tile grids; use the grid's own lookups. Custom shapes count by their bounds. `RayHit` has `Entity` (zero for a tile), `Tiles` and `Cell`, `Point`, `Normal` (of the face entered) and `Fraction` (0..1 along the segment). A ray that only grazes a shape (along an edge, through a corner) misses it; a ray that starts inside a shape hits it at `Fraction` 0 with a zero `Normal`. Queries may nest and do not allocate when ranged over directly.
+Queries do not search tile grids; use the grid's own lookups. Custom shapes count by their bounds. `RayHit` has `Entity` (zero for a tile), `Tiles` and `Cell`, `Point`, `Normal` (of the face entered) and `Fraction` (0..1 along the segment). A ray that only grazes a shape (along an edge, through a corner) misses it; a ray along the line between two solid tiles is inside solid ground and hits them, also when the tiles belong to two grids (two rooms side by side, two categories of one layer); a ray that starts inside a shape hits it at `Fraction` 0 with a zero `Normal`. Queries may nest and do not allocate when ranged over directly.
 
 ## Replacing the broad and narrow phase
 
