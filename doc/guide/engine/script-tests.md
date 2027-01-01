@@ -10,6 +10,7 @@ The examples use the game of the tutorial, [Your first game](../start/first-game
 
 - [Play the game in a test](#play-the-game-in-a-test)
 - [Test a library](#test-a-library)
+- [Take pictures](#take-pictures)
 - [Run the tests](#run-the-tests)
 - [What `t` can do](#what-t-can-do)
 - [Good to know](#good-to-know)
@@ -118,6 +119,37 @@ func TestDone(t) {
 
 These tests have the whole engine too: `world.Spawn` makes an object to try a function on, and `t.Step(1)` puts it into the world.
 
+## Take pictures
+
+`t.Shot(name)` saves what a player would see after the last tick.
+So a test can play up to a state and show it to you.
+
+`assets/tests/looks_test.gs`:
+
+```go
+package tests
+
+// TestCaught walks into the guard.
+func TestCaught(t) {
+	t.Start()
+	t.Hold("move", vec2(1, 0))
+	t.Until("the guard is there", 300, func() any { return room.Busy() })
+	t.Shot("caught by the guard")
+}
+```
+
+```sh
+wpix test --shots build/shots    # writes build/shots/tests/TestCaught/caught-by-the-guard.png
+```
+
+- **Only a run with `--shots` takes pictures.** In any other run `t.Shot` checks its name and does nothing, so the tests stay fast and need no display.
+- **The file** is `<package>/<test>/<name>.png` in the folder, with `-` for characters that a file name should not have. A name can be used once per test or part. Files of earlier runs are overwritten, not removed.
+- **The picture** has the game's own resolution, with its post effects. A change that the test makes shows after the next tick: `t.Step(1)`.
+- **Linux needs a display** for it: put `xvfb-run -a` in front on a machine without one, as in the [workflow](#run-the-tests-on-github). No window shows.
+- **Nothing is compared.** Two runs on one machine give equal files, but colors can differ a little between graphics cards.
+
+To take a picture without writing a test, see [`--shot`](dev-tools.md#from-the-command-line) and [a script from outside](script-from-outside.md).
+
 ## Run the tests
 
 ```sh
@@ -161,6 +193,12 @@ Controls:
 | `t.Player(i)` | The same three calls for player `i`, from 0. `t.Press` is player 0 |
 | `t.Key(name, down)` | Presses or releases a key by its [name](input.md#controls), such as `Space` or `A`, for code that reads keys |
 
+Pictures:
+
+| Call | Does |
+| --- | --- |
+| `t.Shot(name)` | Saves a picture of the last tick, [in a run with `--shots`](#take-pictures) |
+
 Checks. All but `t.Error` and `t.Log` end the test when they fail:
 
 | Call | Does |
@@ -185,7 +223,7 @@ Checks. All but `t.Error` and `t.Log` end the test when they fail:
 - **Do not run ticks inside `for e := range world.Query(...)`.** Collect the objects in a list first, then loop over the list.
 - **Players never get the tests.** The folder `tests/` and all files `*_test.gs` are [left out](asset-library.md#ignoring-files) of every export. A game file cannot use something in `tests/`.
 - **A test file cannot declare components or resources.** Put a library for tests in `assets/tests/lib/<name>/`.
-- **Pictures are not compared.** A test run reads only the size of a picture, so it starts fast, and damaged pixels are not noticed. Check positions, components and rooms; look at the game for the rest, or take pictures with a [script from outside](script-from-outside.md).
+- **A run without `--shots` has no pictures.** It reads only the size of a picture, so it starts fast, and damaged pixels are not noticed. Check positions, components and rooms; [take pictures](#take-pictures) for the rest.
 
 ## Run the tests on GitHub
 
@@ -211,6 +249,18 @@ jobs:
 ```
 
 The tests need no display and no graphics card.
+To keep the pictures of `t.Shot` too, replace the last step; `xvfb-run` is the display:
+
+```yaml
+      - name: Run the tests
+        run: xvfb-run -a ./wpix test --shots build/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: build/shots
+```
+
 To keep the same `wpix` too, replace `latest/download` with `download/` and a version, such as `download/v1.2.3`.
 
 ## In a Go game

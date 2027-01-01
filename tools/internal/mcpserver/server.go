@@ -117,6 +117,9 @@ func tool[A any](name, title, desc string, input *mcp.Schema, ann mcp.Annotation
 			if err != nil {
 				return nil, err
 			}
+			if res, ok := out.(*mcp.Result); ok { // one with pictures
+				return res, nil
+			}
 			return mcp.JSONResult(out)
 		},
 	}

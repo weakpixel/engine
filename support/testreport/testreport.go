@@ -43,6 +43,8 @@ type Event struct {
 	// Log is what the test and the game printed.
 	Log     string  `json:"log,omitempty"`
 	Seconds float64 `json:"seconds,omitempty"`
+	// Shots are the picture files that t.Shot wrote, in a run with pictures.
+	Shots []string `json:"shots,omitempty"`
 	// Passed, Failed and Skipped count the tests, in the End event. Subtests
 	// are not counted; a package whose tests could not run counts as failed.
 	Passed  int `json:"passed,omitempty"`

@@ -38,7 +38,7 @@ var errStopped = errors.New("the test has ended")
 
 // match is one game made for one test.
 type match struct {
-	r      *runner
+	r      *Runner
 	pkg    string
 	game   *scriptgame.Game
 	engine *game.Engine
@@ -48,6 +48,9 @@ type match struct {
 
 	log output
 	tps int
+	// shots are the pictures of this game so far, by their paths in the
+	// folder of the run.
+	shots map[string]bool
 
 	input *controls.Controls
 	ticks int
@@ -75,7 +78,7 @@ type match struct {
 }
 
 // newMatch makes the game g with nothing running yet.
-func newMatch(r *runner, g *scriptgame.Game, pkg string, start scriptgame.Start) (*match, error) {
+func newMatch(r *Runner, g *scriptgame.Game, pkg string, start scriptgame.Start) (*match, error) {
 	m := &match{r: r, pkg: pkg, game: g, start: start}
 	m.captureLog()
 	cfg := game.Config{}
@@ -94,7 +97,7 @@ func newMatch(r *runner, g *scriptgame.Game, pkg string, start scriptgame.Start)
 	cfg.OnAssetError = m.gameError
 	cfg.Input.OnError = m.gameError
 	cfg.Input.Source = nil
-	cfg.NoTextures = true
+	cfg.NoTextures = r.o.Shots == ""
 	cfg, src := headless.Config(cfg)
 	m.engine = game.New(cfg)
 	m.input = controls.New(m.engine.Input(), src)

@@ -29,6 +29,12 @@ func TestTest(t *testing.T) {
 	if want := "args: --test --run A|B -v --json " + dir; !strings.Contains(out.String(), want) {
 		t.Errorf("output %q lacks %q", out.String(), want)
 	}
+	out.Reset()
+	t.Setenv("DISPLAY", ":99")
+	Test(context.Background(), TestOptions{Options: Options{Dir: dir, Stdout: &out}, Shots: "/tmp/shots"})
+	if want := "args: --test --shots /tmp/shots " + dir; !strings.Contains(out.String(), want) {
+		t.Errorf("output %q lacks %q", out.String(), want)
+	}
 }
 
 func TestTestErrors(t *testing.T) {
@@ -36,6 +42,10 @@ func TestTestErrors(t *testing.T) {
 	err := Test(context.Background(), TestOptions{Options: Options{Dir: scriptProject(t, lastWithoutTests)}})
 	if err == nil || !strings.Contains(err.Error(), "a release after "+lastWithoutTests) {
 		t.Errorf("old engine: %v", err)
+	}
+	err = Test(context.Background(), TestOptions{Options: Options{Dir: scriptProject(t, lastWithoutShots)}, Shots: "shots"})
+	if err == nil || !strings.Contains(err.Error(), "a release after "+lastWithoutShots) {
+		t.Errorf("old engine with --shots: %v", err)
 	}
 	goDir := t.TempDir()
 	write(t, filepath.Join(goDir, "go.mod"), "module x\n")

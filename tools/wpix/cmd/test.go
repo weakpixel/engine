@@ -16,6 +16,8 @@ func newTestCmd() *cobra.Command {
 			"go.mod): those in assets/tests/, and those next to the script library they test. Each test gets\n" +
 			"a new game without a window. They run on the wpix-runtime of the engine version that\n" +
 			".weakpixel.json pins, like wpix run.\n\n" +
+			"With --shots the pictures that the tests take with t.Shot are saved; the run then needs a display\n" +
+			"(xvfb-run -a on a Linux machine without one), but shows no window.\n\n" +
 			"Exit codes: 0 all tests passed, 1 a test failed, did not compile or none was found, 2 a usage\n" +
 			"error.",
 		Args: cli.Args(cobra.MaximumNArgs(1)),
@@ -32,6 +34,7 @@ func newTestCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&opts.Run, "run", "", "run only the tests whose name matches this regular expression")
 	cmd.Flags().BoolVarP(&opts.Verbose, "verbose", "v", false, "list the tests that passed too, and what they printed")
+	cmd.Flags().StringVar(&opts.Shots, "shots", "", "save the pictures of t.Shot in this `folder`, as <package>/<test>/<name>.png")
 	cmd.Flags().BoolVar(&opts.JSON, "json", false, "write one JSON object per line instead of text, for other tools")
 	return cmd
 }

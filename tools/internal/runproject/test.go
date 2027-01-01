@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/weakpixel/engine/support/release"
@@ -19,7 +20,8 @@ type TestOptions struct {
 	Options        // Dir and the streams
 	Run     string // a regular expression for the names of the tests to run
 	Verbose bool
-	JSON    bool // the output of package support/testreport
+	Shots   string // the folder for the pictures of t.Shot, "" for none
+	JSON    bool   // the output of package support/testreport
 }
 
 // Test runs the tests of a script project on the runtime that the project
@@ -36,11 +38,21 @@ func Test(ctx context.Context, o TestOptions) error {
 	if v := p.Engine(); os.Getenv(release.EnvRuntime) == "" && v != "" && !newer(v, lastWithoutTests) {
 		return fmt.Errorf(`the project runs on engine %s, which has no tests in goscript: set "engine" in .weakpixel.json to a release after %s`, v, lastWithoutTests)
 	}
+	args := []string{"--test"}
+	if o.Shots != "" {
+		if err := checkShots(p); err != nil {
+			return err
+		}
+		dir, err := filepath.Abs(o.Shots)
+		if err != nil {
+			return err
+		}
+		args = append(args, "--shots", dir)
+	}
 	rt, err := RuntimePath(p)
 	if err != nil {
 		return err
 	}
-	args := []string{"--test"}
 	if o.Run != "" {
 		args = append(args, "--run", o.Run)
 	}

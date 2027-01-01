@@ -763,12 +763,7 @@ func (e *Engine) Draw(screen *ebiten.Image) {
 	if e.gate != nil {
 		e.rememberFrame()
 	}
-	screen.Fill(e.cfg.Background)
-	r := e.Renderer()
-	// The last tick moved Time by its scaled delta, so at scale 0 Time
-	// stands at Elapsed instead of moving between two ticks.
-	r.SetTime(shaderTime(e.clock.Elapsed, e.clock.Delta, alpha))
-	r.Draw(screen, e.queue, e.camera, alpha)
+	r := e.drawGame(screen, alpha)
 	if len(e.shots.queue) > 0 {
 		// Before the stats overlay, which a capture never contains.
 		e.captureFrame(screen)
@@ -784,6 +779,18 @@ func (e *Engine) Draw(screen *ebiten.Image) {
 		e.drawTimingPage(screen)
 	}
 	e.frameLog.draw(now, e.lastUpdate, alpha, e.camera, e.screen.Size, drawDur)
+}
+
+// drawGame draws the background and the queue of the last Update into screen,
+// at alpha between its tick and the one before.
+func (e *Engine) drawGame(screen *ebiten.Image, alpha float64) *render.Renderer {
+	screen.Fill(e.cfg.Background)
+	r := e.Renderer()
+	// The last tick moved Time by its scaled delta, so at scale 0 Time
+	// stands at Elapsed instead of moving between two ticks.
+	r.SetTime(shaderTime(e.clock.Elapsed, e.clock.Delta, alpha))
+	r.Draw(screen, e.queue, e.camera, alpha)
+	return r
 }
 
 // shaderTime is the value of the shader Time uniform for a Draw with the

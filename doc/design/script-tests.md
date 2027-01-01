@@ -35,11 +35,15 @@ The files directly in `tests/`, a top folder of the assets, are one package, `pa
   The cost is the code before the parts, once per part, which makes it a setup.
   A part inside another part is refused, because skipping would need the whole path.
   An error that the test itself expects does not count inside a part: the last game, which decides, would not see it.
-- **A test run has no textures.**
+- **A test run has no textures, unless it takes pictures.**
   Ebiten uploads and frees images when it draws a frame.
   A test run draws none, so the pixels of every picture of every finished test would stay in memory.
   `game.Config.NoTextures` reads only the sizes, which also takes most of the time out of a start.
   `gametest` keeps textures, since a Go test may draw.
+  With `--shots` the runtime runs the tests inside Ebiten's loop in a hidden window, one game every two frames, which keeps the memory flat (`tools/wpix-runtime/test-window.go` says why two).
+- **`t.Shot` checks its name in every run.**
+  Else a test that passes without pictures would fail with them for its name.
+  The test is the same in both; only the files differ.
 - **`t.Object` also finds travelers.**
   The room director takes a traveler out of its room's list, but the engine keeps the ids of what was taken (`Engine.TakenObjects`).
   The room's own object wins over one that came with the same id.

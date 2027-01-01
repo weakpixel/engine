@@ -22,6 +22,7 @@ type testFlags struct {
 	run     string
 	verbose bool
 	json    bool
+	shots   string // the folder for the pictures of t.Shot, "" for none
 }
 
 // check returns an error for flags that do not go together.
@@ -39,7 +40,7 @@ func (f testFlags) check(start scriptgame.Start) error {
 // returns the exit code: 0 when all tests passed, 1 when one failed, when the
 // game does not load and when there is no test to run, 2 for a bad --run.
 func runTests(l layout, f testFlags, out, errOut io.Writer) int {
-	o := scripttest.Options{Assets: l.assetFS()}
+	o := scripttest.Options{Assets: l.assetFS(), Shots: f.shots}
 	if f.run != "" {
 		re, err := regexp.Compile(f.run)
 		if err != nil {
@@ -61,26 +62,39 @@ func runTests(l layout, f testFlags, out, errOut io.Writer) int {
 		rep.event(eventOf(r))
 	}
 	begin := time.Now()
+	// finish reports the end of the run and returns the exit code.
+	finish := func(err error) int {
+		total.Seconds = time.Since(begin).Seconds()
+		switch {
+		case err != nil:
+			total.Message = err.Error()
+		case total.Passed+total.Failed+total.Skipped > 0:
+		case f.run != "":
+			total.Message = fmt.Sprintf("no test matches --run %q", f.run)
+		default:
+			total.Message = "no tests: write func TestName(t) in a file *_test.gs, in assets/tests/ or next to the library it tests"
+		}
+		rep.event(total)
+		if total.Failed > 0 || total.Message != "" {
+			return 1
+		}
+		return 0
+	}
 	src, _, err := l.readGame()
-	if err == nil {
-		o.Source = src
-		_, err = scripttest.Run(o)
+	if err != nil {
+		return finish(err)
 	}
-	total.Seconds = time.Since(begin).Seconds()
-	switch {
-	case err != nil:
-		total.Message = err.Error()
-	case total.Passed+total.Failed+total.Skipped > 0:
-	case f.run != "":
-		total.Message = fmt.Sprintf("no test matches --run %q", f.run)
-	default:
-		total.Message = "no tests: write func TestName(t) in a file *_test.gs, in assets/tests/ or next to the library it tests"
+	o.Source = src
+	r, err := scripttest.New(o)
+	if err != nil {
+		return finish(err)
 	}
-	rep.event(total)
-	if total.Failed > 0 || total.Message != "" {
-		return 1
+	if f.shots != "" {
+		return runHidden(r.Next, finish)
 	}
-	return 0
+	for r.Next() {
+	}
+	return finish(nil)
 }
 
 // count adds r to the totals. Subtests count with their test.
@@ -102,7 +116,7 @@ func isSubtest(name string) bool { return strings.Contains(name, "/") }
 func eventOf(r scripttest.Result) testreport.Event {
 	e := testreport.Event{
 		Kind: testreport.Kind(r.Status), Package: r.Package, Test: r.Test, Key: r.Key, Line: r.Line,
-		Message: r.SkipReason, Log: r.Log, Seconds: r.Elapsed.Seconds(),
+		Message: r.SkipReason, Log: r.Log, Seconds: r.Elapsed.Seconds(), Shots: r.Shots,
 	}
 	for _, p := range r.Problems {
 		q := testreport.Problem{Key: p.Key, Line: p.Line, Col: p.Col, Message: p.Message}
@@ -163,6 +177,11 @@ func (r *textReport) writePackage() {
 	fmt.Fprintf(r.out, "%-4s  %s  %s  %.2fs\n", word, r.events[0].Package, tests, seconds)
 	for _, e := range r.events {
 		r.writeTest(e)
+	}
+	for _, e := range r.events {
+		for _, file := range e.Shots {
+			fmt.Fprintln(r.out, file)
+		}
 	}
 	r.events = nil
 }
