@@ -112,7 +112,8 @@ func registerAssets(rt *Runtime) {
 	asset.Register[librarySource, []byte](rt.engine.Assets(), librarySourceLoader{}, librarySource{})
 	if lib := rt.engine.Library(); lib != nil {
 		lib.SetLoader(library.KindScript, func(sc *asset.Scope, key string) {
-			if _, inLib := LibraryOf(key); !inLib { // libraries load when their package mounts
+			// Libraries load when their package mounts, and tests are no behaviors.
+			if _, inLib := LibraryOf(key); !inLib && !library.IsTestScript(key) {
 				asset.Load[Script](sc, key)
 			}
 		})

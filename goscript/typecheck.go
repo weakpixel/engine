@@ -258,7 +258,7 @@ func (tc *checker) annotation(t ast.Expr) *annotation {
 // top-level function name of this program's package ([Env.Hook]).
 func (tc *checker) hookParams(name string) []ValueType {
 	if env := tc.c.env; env != nil {
-		return env.hooks[tc.c.prog.pkg][name]
+		return env.hook(tc.c.prog.pkg, name)
 	}
 	return nil
 }

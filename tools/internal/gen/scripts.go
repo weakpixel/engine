@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/runtime/script/decl"
 	"github.com/weakpixel/engine/support/project"
@@ -62,6 +63,9 @@ func scriptsGOD(root string) ([]byte, error) {
 	for _, path := range files {
 		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
+		if library.IsTestScript(rel) {
+			continue
+		}
 		src, err := os.ReadFile(path)
 		if err != nil {
 			errs = append(errs, err)

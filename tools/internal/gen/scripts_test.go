@@ -38,6 +38,7 @@ func TestRunScripts(t *testing.T) {
 		"forest/lib/loot/loot.gs":       "package loot\n\n// +game:component\ntype Loot struct { Drop Prefab }\n",
 		"global/lib/session/session.gs": "package session\n\n// Session is one play-through.\n// +game:resource\ntype Session struct {\n// +game:default=3\nLives int }\n",
 		"lib/util/util.gs":              "package util\n\nfunc Clamp(x) { return x }\n",
+		"global/lib/combat/x_test.gs":   "package combat\n\n// +game:component\ntype InTest struct { X int }\n",
 		"forest/golem.gs":               "package behavior\n\n// +game:component\ntype NotRead struct { X int }\n",
 	})
 	if err := RunScripts(dir); err != nil {

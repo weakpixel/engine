@@ -25,6 +25,7 @@ import (
 	"testing"
 
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/game/internal/headless"
 	"github.com/weakpixel/engine/input"
 )
 
@@ -36,24 +37,7 @@ import (
 // not a ManualSource): set keys on its Frame before a tick. A new source's
 // Frame has the logical screen size (cfg.Width and cfg.Height, 640x360
 // when zero) for touch regions. Config does not touch any other field.
-func Config(cfg game.Config) (game.Config, *input.ManualSource) {
-	cfg.NoAudio = true
-	cfg.InlineAssets = true
-	cfg.Input.HideTouchControls = true
-	if cfg.Window == nil {
-		cfg.Window = game.NewMemoryWindow(cfg.Width, cfg.Height)
-	}
-	if cfg.Input.Source == nil {
-		src := &input.ManualSource{}
-		src.Frame.Width, src.Frame.Height = 640, 360
-		if cfg.Width > 0 && cfg.Height > 0 {
-			src.Frame.Width, src.Frame.Height = uint16(cfg.Width), uint16(cfg.Height)
-		}
-		cfg.Input.Source = src
-	}
-	src, _ := cfg.Input.Source.(*input.ManualSource)
-	return cfg, src
-}
+func Config(cfg game.Config) (game.Config, *input.ManualSource) { return headless.Config(cfg) }
 
 // Step runs n ticks of e (n calls of e.Update). An error from Update fails
 // the test with t.Fatal, which stops it, so call Step only from the test's

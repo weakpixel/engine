@@ -135,3 +135,35 @@ func TestDirectRun(t *testing.T) {
 		})
 	}
 }
+
+// TestTestsInLibrary: a game has the files of its tests only when it is
+// loaded for them, for an editor or for a direct run of one of their worlds.
+func TestTestsInLibrary(t *testing.T) {
+	assets := fstest.MapFS{"start/a.txt": {}, "tests/a.world.json": {Data: []byte("{}")}}
+	for _, tt := range []struct {
+		name string
+		src  Source
+		want bool
+	}{
+		{"player", Source{}, false},
+		{"tests", Source{Tests: true}, true},
+		{"world of the tests", Source{Start: Start{World: "tests/a.world.json"}}, true},
+		{"other world", Source{Start: Start{World: "start/a.world.json"}}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			src := tt.src
+			src.Name, src.Text = "game.gs", []byte("package main\n\nfunc main() { engine.StartWorld(\"start/a.world.json\", \"\", \"\") }\n")
+			g, err := Load(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := g.Config(game.Config{}, assets)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cfg.Library.HasPackage("tests"); got != tt.want {
+				t.Errorf("the library has the tests: %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

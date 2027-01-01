@@ -151,7 +151,11 @@ func (d *describer) speechCall(c *goscript.Call) error {
 	}
 	d.speech = true
 	conf := *cfg
-	d.g.steps = append(d.g.steps, func(e *game.Engine) { speech.Install(e, conf) })
+	d.g.steps = append(d.g.steps, func(e *game.Engine) {
+		conf := conf
+		conf.OnError = d.g.onError
+		speech.Install(e, conf)
+	})
 	return nil
 }
 

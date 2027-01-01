@@ -5,6 +5,8 @@ import (
 	"go/token"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 	"unsafe"
 )
 
@@ -151,6 +153,8 @@ var (
 	hostTypes    [maxHostTypes + 1]*Type
 	hostTypesMu  sync.Mutex
 	numHostTypes int
+	// freeHostTypes are the indexes up to numHostTypes that Release gave back.
+	freeHostTypes []int
 )
 
 func hostTagIndex(p unsafe.Pointer) (int, bool) {
@@ -186,11 +190,15 @@ func (t *Type) register() {
 	if t.index != 0 {
 		return
 	}
-	if numHostTypes == maxHostTypes {
+	if n := len(freeHostTypes); n > 0 {
+		t.index = freeHostTypes[n-1]
+		freeHostTypes = freeHostTypes[:n-1]
+	} else if numHostTypes == maxHostTypes {
 		panic(fmt.Sprintf("goscript: more than %d host types", maxHostTypes))
+	} else {
+		numHostTypes++
+		t.index = numHostTypes
 	}
-	numHostTypes++
-	t.index = numHostTypes
 	t.methodFuncs = map[string]*Func{}
 	for name, m := range t.Methods {
 		t.methodFuncs[name] = &Func{native: m, name: t.Name + "." + name}
@@ -199,6 +207,22 @@ func (t *Type) register() {
 		t.newFunc = &Func{native: t.New, name: t.Name}
 	}
 	hostTypes[t.index] = t
+}
+
+// Release gives the place of t in the process's table of host types back, so
+// a host that makes types again and again, one set for each of its runtimes,
+// does not run out of them. Call it when nothing uses t or a value of t any
+// more: no Env, no Program and no script value. Releasing a type that is not
+// registered does nothing.
+func (t *Type) Release() {
+	hostTypesMu.Lock()
+	defer hostTypesMu.Unlock()
+	if t.index == 0 {
+		return
+	}
+	hostTypes[t.index] = nil
+	freeHostTypes = append(freeHostTypes, t.index)
+	t.index = 0
 }
 
 // Make returns an inline value of t with the given bits. It panics when t
@@ -279,17 +303,18 @@ func (t *Type) Deref(v Value) (unsafe.Pointer, uint32, bool) {
 type Env struct {
 	// mu guards the maps: writers add names, Compile holds a read lock for
 	// the whole compile so it sees one consistent Env.
-	mu         sync.RWMutex
-	funcs      map[string]*Func // by full name, "sound.Play" or "clamp"
-	namespaces map[string]bool  // proper prefixes of dotted names: "comp", "comp.gfx"
-	types      map[string]*Type // by full name, "gfx.Transform" or "Vec"
-	groups     map[string]bool  // first parts of dotted field names
-	globals    map[string]Value
-	unnamed    []*Type                           // FieldType: reachable by field access only
-	importer   Importer                          // SetImporter
-	sigs       map[string]Signature              // TypedFunc, by function name
-	hooks      map[string]map[string][]ValueType // Hook: package, function, parameter types
-	docs       map[string]string                 // Doc, by name ("world.Query" for a member)
+	mu          sync.RWMutex
+	funcs       map[string]*Func // by full name, "sound.Play" or "clamp"
+	namespaces  map[string]bool  // proper prefixes of dotted names: "comp", "comp.gfx"
+	types       map[string]*Type // by full name, "gfx.Transform" or "Vec"
+	groups      map[string]bool  // first parts of dotted field names
+	globals     map[string]Value
+	unnamed     []*Type                           // FieldType: reachable by field access only
+	importer    Importer                          // SetImporter
+	sigs        map[string]Signature              // TypedFunc, by function name
+	hooks       map[string]map[string][]ValueType // Hook: package, function, parameter types
+	prefixHooks []prefixHook                      // HookPrefix, in order
+	docs        map[string]string                 // Doc, by name ("world.Query" for a member)
 }
 
 // NewEnv returns an empty Env.
@@ -384,6 +409,41 @@ func (e *Env) Hook(pkg, name string, params ...ValueType) {
 	e.hooks[pkg][name] = params
 }
 
+// HookPrefix is [Env.Hook] for every function named prefix or prefix and
+// then anything but a lower-case letter, in every package: the test functions
+// of a game, TestXxx(t). A name that has a hook of its own keeps it.
+func (e *Env) HookPrefix(prefix string, params ...ValueType) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.prefixHooks = append(e.prefixHooks, prefixHook{prefix: prefix, params: params})
+}
+
+// prefixHook is one [Env.HookPrefix].
+type prefixHook struct {
+	prefix string
+	params []ValueType
+}
+
+// startsLower reports whether s starts with a lower-case letter.
+func startsLower(s string) bool {
+	r, _ := utf8.DecodeRuneInString(s)
+	return unicode.IsLower(r)
+}
+
+// hook returns the parameter types declared for function name of package
+// pkg, nil for none.
+func (e *Env) hook(pkg, name string) []ValueType {
+	if params, ok := e.hooks[pkg][name]; ok {
+		return params
+	}
+	for _, h := range e.prefixHooks {
+		if rest, ok := strings.CutPrefix(name, h.prefix); ok && !startsLower(rest) {
+			return h.params
+		}
+	}
+	return nil
+}
+
 // claim checks that a new dotted or plain name does not collide with a
 // namespace or a plain name, and records its namespaces: every proper
 // prefix of a dotted name, so "comp.Transform" makes comp and comp.gfx
@@ -460,6 +520,14 @@ func (e *Env) Type(t *Type) {
 	}
 	e.claim(t.Name, ns, dotted, "host type")
 	e.types[t.Name] = t
+}
+
+// NamedType returns the type registered with [Env.Type] under name, nil for
+// none.
+func (e *Env) NamedType(name string) *Type {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.types[name]
 }
 
 // FieldType registers t for field and method access only: values of t

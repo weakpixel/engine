@@ -75,6 +75,8 @@ raw/           # every folder named raw below forest/
 - `*` and `?` do not cross `/`, `[a-z]` and `[!a-z]` are classes, `**` matches any number of folders (`**/tmp`, `raw/**`, `a/**/b`).
 - Of the rules that match a path, the one in the deepest `.assetignore`, and there the last line, wins. Matching is case-sensitive, like keys.
 
+The tests of a script game are ignored the same way, without a line in any file and whatever a `.assetignore` says: everything in the top folder `tests/`, and files named `*_test.gs`. So a player never gets them. Editors and the program that runs the tests open the library with `library.WithTests()`, which keeps them.
+
 An ignored file is not part of the library:
 
 | Where | |

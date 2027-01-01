@@ -11,6 +11,7 @@ import (
 	"github.com/weakpixel/engine/goscript"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
+	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/physics"
 	"github.com/weakpixel/engine/runtime/script"
@@ -44,7 +45,7 @@ type describer struct {
 }
 
 func newDescriber(src Source) *describer {
-	return &describer{g: &Game{startup: true, chosen: src.Start}, config: &gameconfig.Config{}, direct: src.direct(), actionNames: map[string]bool{}, sceneNames: map[string]bool{}}
+	return &describer{g: &Game{startup: true, chosen: src.Start, tests: src.Tests || library.TestFile(src.Start.World)}, config: &gameconfig.Config{}, direct: src.direct(), actionNames: map[string]bool{}, sceneNames: map[string]bool{}}
 }
 
 // env returns the environment game.gs compiles against: the value
@@ -190,8 +191,12 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 			g.background, g.hasBackground = col, true
 			return nil
 		},
-		"Startup":      func(c *goscript.Call) (err error) { g.startup, err = c.Bool(0); return },
-		"DirectRun":    func(c *goscript.Call) error { c.Return(goscript.Bool(d.direct)); return nil },
+		"Startup": func(c *goscript.Call) (err error) { g.startup, err = c.Bool(0); return },
+		"DirectRun": func(c *goscript.Call) error {
+			d.g.asksDirect = true
+			c.Return(goscript.Bool(d.direct))
+			return nil
+		},
 		"ButtonAction": func(c *goscript.Call) error { return d.action(c, input.Button) },
 		"AxisAction":   func(c *goscript.Call) error { return d.action(c, input.Axis) },
 		"Vec2Action":   func(c *goscript.Call) error { return d.action(c, input.Vec2) },
