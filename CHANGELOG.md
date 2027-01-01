@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.3](https://github.com/weakpixel/engine/compare/v0.7.2...v0.7.3) (2027-01-01)
+
+
+### Features
+
+* **mcp:** open rooms, prefabs and tools of a script game ([#207](https://github.com/weakpixel/engine/issues/207)) ([9a6efbe](https://github.com/weakpixel/engine/commit/9a6efbe0d356b175a3a14eca171e85bc6b432ed2))
+* run a game with a script from outside ([#205](https://github.com/weakpixel/engine/issues/205)) ([660d611](https://github.com/weakpixel/engine/commit/660d611b7fc84786a287c36c172e04ee2fa2c935))
+* take pictures in the tests of a script game ([#206](https://github.com/weakpixel/engine/issues/206)) ([98e0f85](https://github.com/weakpixel/engine/commit/98e0f85e62f16c46db6610e258cd0988dce81a72))
+* take screenshots of a game from the command line ([#203](https://github.com/weakpixel/engine/issues/203)) ([98ec965](https://github.com/weakpixel/engine/commit/98ec965be08c602dd6886e3af4b7b877a968a5b1))
+
 ## [0.7.2](https://github.com/weakpixel/engine/compare/v0.7.1...v0.7.2) (2027-01-01)
 
 
