@@ -28,6 +28,15 @@ func init() {
 	})
 	god.RegisterFeature(god.Feature{
 		Group:    "",
+		Name:     "CameraZone",
+		Label:    "Camera zone",
+		Category: "Rooms",
+		Components: []god.FeatureComponent{
+			{Component: "CameraZone", Init: []byte("{\"Size\":{\"X\":320,\"Y\":180}}")},
+		},
+	})
+	god.RegisterFeature(god.Feature{
+		Group:    "",
 		Name:     "Collision",
 		Label:    "Collision",
 		Category: "Physics",
@@ -245,6 +254,13 @@ func init() {
 		Name:     "AnimatedSprite",
 		Label:    "Animated sprite",
 		Features: []string{"Animation", "Sprite"},
+	})
+	god.RegisterPreset(god.Preset{
+		Group:    "",
+		Name:     "CameraZone",
+		Label:    "Camera zone",
+		Category: "Rooms",
+		Features: []string{"CameraZone"},
 	})
 	god.RegisterPreset(god.Preset{
 		Group:    "",

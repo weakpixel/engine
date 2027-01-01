@@ -5,7 +5,7 @@
 //
 // Game → host: ready, applied, objects, selection, edit, mode, create,
 // createAll, copied, roomsCopy, contextMenu, choose, camera, rooms, layers, roomMove, roomsMove, roomOpen, roomSelection, roomCreate,
-// roomResize, roomTool, transitions, collisionCategories, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create, copy, paste, duplicate, pasteRooms, duplicateRooms,
+// roomResize, roomCamera, roomTool, transitions, collisionCategories, brush, tileSelection, tiles, tileLayerResize, screenshot, entities, status, scriptParams, error. Host → game: document, open, assetsChanged, select, drop, create, copy, paste, duplicate, pasteRooms, duplicateRooms,
 // assetField, play, stop, step, pause, frame, camera, settings, visible,
 // worldLayerHidden, previewTransition, tileSelection, screenshot, inspect, status, input, scriptParams.
 package bridge
@@ -82,6 +82,10 @@ const (
 	// CapWorldRoomCopy: the host may send "pasteRooms" and "duplicateRooms", and
 	// the build answers with "roomsCopy".
 	CapWorldRoomCopy = "world.room-copy"
+	// CapWorldRoomCamera: the build reads "camera.anchor" of a world's rooms, so
+	// a host may write it, and "settings" takes "roomCamera", with which the
+	// build sends "roomCamera". An older build refuses such a world.
+	CapWorldRoomCamera = "world.room-camera"
 	// CapContextMenu: the build sends "contextMenu", and "create", "paste" and
 	// "pasteRooms" take "at".
 	CapContextMenu = "edit.context-menu"
@@ -134,7 +138,7 @@ const (
 
 // Capabilities are what every bridge advertises, sorted. A build adds its own
 // with [Bridge.AddCapability].
-var Capabilities = []string{CapCollisionCategories, CapClipboard, CapContextMenu, CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomCopy, CapWorldRoomEffects, CapWorldRoomMultiSelect, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
+var Capabilities = []string{CapCollisionCategories, CapClipboard, CapContextMenu, CapPostEffects, CapLayerEffectsToggle, CapObjectParallaxPanel, CapScreenshot, CapScriptParams, CapScriptsToggle, CapStagePlay, CapWorldEffectFrom, CapWorldImageScroll, CapWorldLayerChunks, CapWorldLayerGlow, CapWorldLayerHidden, CapWorldOneWayTiles, CapWorldRoomCamera, CapWorldRoomCopy, CapWorldRoomEffects, CapWorldRoomMultiSelect, CapWorldRoomOwnEffects, CapWorldRooms, CapWorldScreenLayers, CapWorldTileSelection, CapWorldTileTools, CapWorldTransitions}
 
 // AssetKinds maps file suffixes to the asset kind (x-asset) of the field a
 // file of that type usually goes into, which a file dropped on the canvas
@@ -235,6 +239,9 @@ type inbound struct {
 	// RoomMultiSelect lets the user select several rooms of the overview
 	// (Session.SetRoomMultiSelect).
 	RoomMultiSelect *bool `json:"roomMultiSelect"`
+	// RoomCamera lets the user drag the static camera of a room
+	// (Session.SetRoomCameraDrag).
+	RoomCamera *bool `json:"roomCamera"`
 	// Band is the current world layer (Session.SetBand), "" for none.
 	Band      *string `json:"band"`
 	ShowGrid  *bool   `json:"showGrid"`
@@ -612,6 +619,15 @@ type roomCreateMsg struct {
 	Room     string `json:"room"`
 	Position vec    `json:"position"`
 	Size     vec    `json:"size"`
+}
+
+// roomCameraMsg is editor.RoomCamera: the host writes camera.anchor of the
+// room (worldedit.SetRoomCameraAnchor).
+type roomCameraMsg struct {
+	Type string  `json:"type"` // "roomCamera"
+	Room string  `json:"room"`
+	X    float32 `json:"x"`
+	Y    float32 `json:"y"`
 }
 
 // roomResizeMsg is editor.RoomResize: the host writes the room's position

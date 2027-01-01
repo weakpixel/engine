@@ -16,7 +16,7 @@ import (
 
 // edits are the game → host messages that ask the host to change the text.
 var editTypes = map[string]bool{
-	"roomMove": true, "roomCreate": true, "roomResize": true, "tiles": true, "tileLayerResize": true,
+	"roomMove": true, "roomCreate": true, "roomResize": true, "roomCamera": true, "tiles": true, "tileLayerResize": true,
 	"edit": true, "create": true, "field": true,
 }
 
@@ -141,6 +141,22 @@ func TestWorldRoundTrip(t *testing.T) {
 			t.Errorf("the game shows %+v", r[0])
 		}
 		_ = next
+	})
+	t.Run("roomCamera", func(t *testing.T) {
+		f, text := room(t)
+		text = strings.Replace(text, `"id":"start",`, `"id":"start","camera":{"mode":"static"},`, 1)
+		f.recv(textMsg("document", "", text))
+		settleWorld(t, f)
+		f.recv(`{"type":"settings","roomCamera":true}`)
+		next := roundTrip(t, f, text, "roomCamera", func() { f.b.event(editor.RoomCamera{Room: "start", At: gfx.Vec2{X: 12, Y: 9}}) })
+		wf, err := worldfile.Decode([]byte(next))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := wf.Room("start")
+		if err != nil || r.Camera.Mode != "static" || *r.Camera.Anchor != (worldfile.Vec{X: 12, Y: 9}) {
+			t.Errorf("camera %+v, %v", r.Camera, err)
+		}
 	})
 	t.Run("tiles", func(t *testing.T) {
 		f, text := room(t)

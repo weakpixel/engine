@@ -12,8 +12,8 @@ import (
 	"github.com/weakpixel/engine/runtime/collision"
 )
 
-// This file contains the resize handles of a NineSlice, ParallaxPanel or
-// Collider: eight knobs on panels and rectangular colliders, or one radius
+// This file contains the resize handles of a NineSlice, ParallaxPanel,
+// Collider or CameraZone: eight knobs on panels, zones and rectangular colliders, or one radius
 // knob on a circle. The geometry is in plain functions ([nineSliceBox]), so
 // that tests need no session.
 
@@ -28,6 +28,10 @@ const ParallaxPanelKey = "ParallaxPanel"
 // ColliderKey is the component key of a rectangular collision.Collider whose
 // Size the resize knobs write ([Session.resizeTarget]).
 const ColliderKey = "Collider"
+
+// CameraZoneKey is the component key of camera.Zone, whose Size the resize
+// knobs write too ([zoneTarget]).
+const CameraZoneKey = "CameraZone"
 
 const (
 	// resizeKnob is the side of a resize knob, in gizmo pixels.
@@ -244,7 +248,7 @@ func (s *Session) nineSliceTarget() (p sizedPanel, t *gfx.Transform, box nineSli
 
 // resizeTarget returns the selected object's resizable rectangle. A panel
 // wins over a Collider when an object has both, preserving the existing panel
-// gizmo behavior.
+// gizmo behavior, and a Collider over a camera zone.
 func (s *Session) resizeTarget() (target resizeTarget, t *gfx.Transform, ok bool) {
 	if len(s.selection) != 1 {
 		return resizeTarget{}, nil, false
@@ -268,7 +272,9 @@ func (s *Session) resizeTarget() (target resizeTarget, t *gfx.Transform, ok bool
 		}
 		return target, t, true
 	}
-	target, ok = colliderTarget(s.e.World(), o.entity, t)
+	if target, ok = colliderTarget(s.e.World(), o.entity, t); !ok {
+		target, ok = zoneTarget(s.e.World(), o.entity, t)
+	}
 	return target, t, ok
 }
 

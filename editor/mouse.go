@@ -28,6 +28,7 @@ const (
 	dragRoom                // the selected rooms of a world's overview follow the cursor (room-move.go)
 	dragRoomCreate          // the corner of a new room follows the cursor (room-edit.go)
 	dragRoomResize          // the grabbed edges of a room follow the cursor (room-edit.go)
+	dragCamera              // the static camera of a room follows the cursor (camera-frame.go)
 )
 
 // dragItem is an object being moved, with its Pos when the drag began.
@@ -85,7 +86,10 @@ type mouseState struct {
 	knobEdges roomEdges
 	startBox  nineSliceBox
 	circle    bool
-	zoom      camzoom.Zoom // eases the wheel zoom
+	// cameraStart and cameraAt are the world positions of a dragged static
+	// camera, when the drag began and now.
+	cameraStart, cameraAt gfx.Vec2
+	zoom                  camzoom.Zoom // eases the wheel zoom
 }
 
 // bothAxes is the drag mask of a free drag.
@@ -194,7 +198,7 @@ func (s *Session) press(cur, world gfx.Vec2) {
 		ms.pressed = world
 		return
 	}
-	if s.pressRoom(cur, world) {
+	if s.pressRoom(cur, world) || s.pressCamera(cur, world) {
 		return
 	}
 	ms.pressed = world
@@ -295,6 +299,10 @@ func (s *Session) dragTo(cur, world gfx.Vec2) {
 	}
 	if ms.mode == dragRoomResize {
 		s.dragRoomEdges(world)
+		return
+	}
+	if ms.mode == dragCamera {
+		s.dragCameraTo(world)
 		return
 	}
 	if len(ms.items) == 0 {
@@ -457,6 +465,10 @@ func (s *Session) endDrag() {
 	case mode == dragRoomResize:
 		if moved {
 			s.emitRoomResize(room)
+		}
+	case mode == dragCamera:
+		if moved {
+			s.emitRoomCamera(ms.cameraAt)
 		}
 	case !moved:
 		if clicked != "" {

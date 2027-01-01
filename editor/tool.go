@@ -562,6 +562,7 @@ func (s *Session) DrawFinal(e *game.Engine, screen ebiten.FinalScreen) {
 	if !s.hideColliders {
 		s.drawColliders(screen)
 	}
+	s.drawCameraZones(screen)
 	s.drawMarkers(screen)
 	s.drawBox(screen)
 	if len(s.selection) == 0 {
