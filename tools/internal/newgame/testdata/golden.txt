@@ -47,6 +47,8 @@ description: Use the weakpixel MCP server (tools such as project_info, read_docu
 
 A script game (`game.gs`, no `go.mod`) has no editor package and no Go module, so `game_*` and `tool_*` are not available. The project, document and edit tools work; run the game with `wpix run`.
 
+`run_tests` runs the game's tests and returns each failure with its file and line. Call it after a change to a script or a world, and write a test (`assets/tests/<name>_test.gs`) for what you add: it starts the game, presses its controls by action name and checks objects.
+
 ## Rules
 
 - Change files through the server or the editor, never generated files (`zz__gen.go`, `build/god/`).

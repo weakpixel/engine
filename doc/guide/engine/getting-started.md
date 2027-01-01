@@ -93,6 +93,8 @@ See [editor.md](editor.md#making-a-game-editable).
 The game test feeds keys through an `input.ManualSource`, steps the engine tick by tick and checks where the player went.
 Copy it for your own systems.
 
+A game that loads a `game.gs` can also run [tests in goscript](script-tests.md#in-a-go-game).
+
 Package `game/gametest` makes such tests reproducible:
 
 | Function | What it does |

@@ -12,6 +12,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/gametest"
 	"github.com/weakpixel/engine/game/scriptgame"
+	"github.com/weakpixel/engine/game/scriptgame/scripttest"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/runtime/script"
@@ -38,7 +39,7 @@ func TestScriptProject(t *testing.T) {
 	for _, name := range []string{
 		"game.gs", "game.json", ".weakpixel.json", ".gitignore", "README.md",
 		"assets/global/lib/walker/walker.gs", "assets/global/input/player.bindings.json",
-		"assets/start/start.world.json", "assets/global/sprites/player.png",
+		"assets/start/start.world.json", "assets/global/sprites/player.png", "assets/tests/player_test.gs",
 	} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Errorf("missing %s", name)
@@ -86,6 +87,19 @@ func TestScriptProject(t *testing.T) {
 	gametest.Step(t, e, 30)
 	if moved := x() - before; moved < 10 {
 		t.Errorf("the player moved %v after 30 ticks of D", moved)
+	}
+}
+
+// TestScriptProjectTests runs the test that the scaffold comes with.
+func TestScriptProjectTests(t *testing.T) {
+	dir := newScript(t, Options{})
+	src, err := scriptgame.ReadSource(os.DirFS(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	results, err := scripttest.Run(scripttest.Options{Source: src, Assets: os.DirFS(filepath.Join(dir, "assets"))})
+	if err != nil || len(results) != 1 || results[0].Status != scripttest.Passed {
+		t.Errorf("results = %+v, %v", results, err)
 	}
 }
 

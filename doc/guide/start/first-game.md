@@ -13,7 +13,8 @@ The finished files are in the folder [`first-game`](first-game/game.gs), and a t
 - [5. Show the count](#5-show-the-count)
 - [6. Add a guard](#6-add-a-guard)
 - [7. Add a door and an ending](#7-add-a-door-and-an-ending)
-- [8. Share the game](#8-share-the-game)
+- [8. Test the game](#8-test-the-game)
+- [9. Share the game](#9-share-the-game)
 - [Where to go next](#where-to-go-next)
 
 ## 1. Create and run the project
@@ -43,6 +44,7 @@ Errors are printed in the terminal with the file and line, and the last working 
 | `assets/global/lib/walker/walker.gs` | A script that moves the player |
 | `assets/global/input/player.bindings.json` | The actions `move` and `run`, and the keys and buttons that trigger them |
 | `assets/global/sprites/player.png` | A 16x16 placeholder picture |
+| `assets/tests/player_test.gs` | A [test](#8-test-the-game) that plays the game |
 
 Four ideas explain almost everything in these files:
 
@@ -501,7 +503,53 @@ The count lives in a library, so it survives the change of rooms, and `score.Res
 Play it through.
 You have a game with a goal, a danger and an ending.
 
-## 8. Share the game
+## 8. Test the game
+
+Playing the game to the end after every change gets slow.
+Let the computer do it: a **test** starts the game, presses the controls and checks what happens.
+
+`wpix new` wrote one test, which walks the player.
+Replace the file with two for your game.
+
+`assets/tests/player_test.gs`:
+
+```go
+package tests
+
+import "global/lib/score"
+
+// TestPlayerTakesGem walks up to the first gem.
+func TestPlayerTakesGem(t) {
+	t.Start()
+	t.Object("player").Transform.Pos = vec2(100, 70)
+	t.Hold("move", vec2(0, -1))
+	t.Until("the gem is taken", 60, func() any { return score.Gems == 1 })
+}
+
+// TestDoorOpens has all gems and walks into the door.
+func TestDoorOpens(t) {
+	t.Start()
+	score.Add(score.Goal)
+	t.Object("player").Transform.Pos = vec2(270, 96)
+	t.Hold("move", vec2(1, 0))
+	t.Until("the end is there", 120, func() any { return room.Room() == "end" })
+}
+```
+
+Run them in a second terminal:
+
+```sh
+wpix test
+```
+
+No window opens, and both tests finish in a moment, because game time does not have to pass in real time.
+Each test gets a new game, so the gem of the first test is back in the second.
+Change `Goal` or the door's script, run the tests again, and see what they say.
+Players never get the folder `tests/`.
+
+[Tests of a script game](../engine/script-tests.md) shows what else a test can do, and how to run tests on GitHub.
+
+## 9. Share the game
 
 ```sh
 wpix run --web                        # play it in the browser

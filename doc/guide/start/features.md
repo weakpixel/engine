@@ -82,7 +82,7 @@ The recipes are written in Go; the components and files in them work the same in
 | Change title, window, screen size | [`game.json`](../engine/game-config.md) | Go: [`Config`](../engine/engine.md#config) |
 | Start in another room to test it | [Running a chosen room](../engine/script-games.md#running-a-chosen-room) | [`wpix run`](../tools.md#run) |
 | Find out why it stutters | [Timing](../engine/dev-tools.md#timing) | [Development tools](../engine/dev-tools.md) |
-| Test the game without a window | [Test](../engine/getting-started.md#test) | Go only |
+| Test the game without a window | [Tests of a script game](../engine/script-tests.md) | Go: [`gametest`](../engine/getting-started.md#test) |
 | Give it to others | [Ship a game](shipping.md) | [`wpix export`](../tools.md#export) |
 | Save progress | Not built. Go code can write its own files; scripts cannot store data between two runs | |
 
