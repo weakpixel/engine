@@ -173,6 +173,9 @@ type Session struct {
 	// view.
 	pending     []byte
 	pendingOpen bool
+	// playWaits holds the game still at the start of Play until pending is
+	// applied.
+	playWaits bool
 
 	selection []string
 	// roomSelection are the overview's selected rooms as last reported

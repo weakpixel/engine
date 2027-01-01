@@ -13,6 +13,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"runtime"
 	"sync"
 
 	"github.com/weakpixel/engine/tools/internal/mcp"
@@ -39,7 +41,9 @@ const instructions = "Tools for a weakpixel game project. Start with project_inf
 	"tool_open opens a file in its visual editor (a particle effect, an animation, a previewer); tool_state, tool_set, tool_invoke and tool_screenshot drive it."
 
 // Run serves the MCP protocol on stdin and stdout until stdin closes or ctx
-// is done. Diagnostics go to stderr; stdout carries protocol messages only.
+// is done. Diagnostics go to stderr; stdout carries protocol messages only. So
+// there are no diagnostics when both are the same file, as under xvfb-run,
+// which sends stderr to stdout.
 func Run(ctx context.Context, opts Options, stdin io.Reader, stdout, stderr io.Writer) error {
 	s, p, t, err := build(opts)
 	if err != nil {
@@ -47,11 +51,27 @@ func Run(ctx context.Context, opts Options, stdin io.Reader, stdout, stderr io.W
 	}
 	defer t.game.shutdown()
 	defer t.tool.shutdown()
+	if sameFile(stdout, stderr) {
+		stderr = io.Discard
+	}
 	fmt.Fprintf(stderr, "wpix mcp: project %s, asset root %q\n", p.Root, p.AssetRoot)
 	for _, w := range p.Warnings {
 		fmt.Fprintf(stderr, "wpix mcp: warning: %s\n", w)
 	}
 	return s.Serve(ctx, stdin, stdout)
+}
+
+// sameFile reports whether a and b are open on the same file or pipe. On
+// Windows it is always false: os.SameFile can't tell two pipes apart there.
+func sameFile(a, b io.Writer) bool {
+	fa, okA := a.(*os.File)
+	fb, okB := b.(*os.File)
+	if !okA || !okB || runtime.GOOS == "windows" {
+		return false
+	}
+	ia, errA := fa.Stat()
+	ib, errB := fb.Stat()
+	return errA == nil && errB == nil && os.SameFile(ia, ib)
 }
 
 // New opens the project and returns a server with every tool registered.
