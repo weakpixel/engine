@@ -29,7 +29,8 @@ Tests stay the proof: a change is done when its tests and the [final checks](../
 
 - **In a room:** `game_start` with `path` `start/start.world.json` and `room` `start`; change the document with the edit tools (`place_object`, `set_component`, `set_field`), then `screenshot`. For a moving scene: `play`, `pause`, `step` a known number of ticks, then `screenshot`, so two captures compare.
 - **An effect or animation:** write it with `write_asset_document` into the sandbox (an effect's sprite must exist in the asset root), `tool_open` it, read `tool_state`, change controls with `tool_set`, `tool_invoke` `fx.restart`, pause with `playback.play`, set `playback.scrub`, then `tool_screenshot` with `scale` 1 (a HiDPI window at scale 2 is over the 4096 pixel limit).
-- **Without a display** (CI, a remote machine): `headless: true` on `game_start` or `tool_open`; state, edits and commands work, screenshots are refused.
+- **Without a display** (CI, a remote machine): `headless: true` on `game_start` or `tool_open`; state, edits and commands work. Screenshots need a display: start the server with `xvfb-run -a`.
+- **A script game:** `WPIX_ENGINE_DIR=<this checkout> wpix mcp` in its folder builds its editors from the working tree.
 - `read_logs` shows the output of the game (`stdout`, `stderr`), the tool (`tool-stdout`, `tool-stderr`) and their protocol errors (`bridge`, `tool`).
 - `game_stop` and `tool_close` when done.
 

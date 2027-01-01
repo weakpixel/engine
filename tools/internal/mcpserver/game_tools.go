@@ -55,7 +55,7 @@ func (t *tools) gameStart(ctx context.Context, a startArgs) (any, error) {
 	if !a.Headless {
 		out["note"] = "the game has a window; screenshot works, and edits in the window are written to the document"
 	} else {
-		out["note"] = "headless: nothing is drawn, so screenshot is refused; step and play work"
+		out["note"] = "headless: no window is shown; step and play work, and screenshot where the machine has a display"
 	}
 	return out, nil
 }
@@ -416,14 +416,14 @@ func (t *tools) gameTools() []*mcp.Tool {
 	none := mcp.Object(nil)
 	return []*mcp.Tool{
 		tool("game_start", "Start the game",
-			"Builds the project's editor package (go build -tags editor, output in build/wpix-mcp/) and starts it on the world (all rooms, or the one of room) or prefab at "+
+			"Builds the project's editor package (go build -tags editor, output in build/wpix-mcp/; a script game has none and uses the level editor of its engine release, downloaded once) and starts it on the world (all rooms, or the one of room) or prefab at "+
 				"path, as a child process. By default the game has a window, so the developer watches; edits they make there are written to "+
-				"the document, and edits you make to it show in the window. headless: true runs without a window (CI, no display): nothing "+
-				"is drawn and screenshot is refused. Only one game runs at a time.",
+				"the document, and edits you make to it show in the window. headless: true shows no window (CI): "+
+				"screenshot still works where the machine has a display, on Linux started with xvfb-run -a. Only one game runs at a time.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":     mcp.String("asset key of the world (*.world.json) or prefab (*.prefab.json) to open"),
 				"room":     mcp.String("for a world: the id of the room to open; default the overview of all rooms"),
-				"headless": mcp.Boolean("run without a window (default false)"),
+				"headless": mcp.Boolean("show no window (default false)"),
 			}, "path"),
 			control, t.gameStart),
 		tool("game_stop", "Stop the game",
@@ -434,8 +434,8 @@ func (t *tools) gameTools() []*mcp.Tool {
 				"(names, bottom first), the last error the game reported for a document, and how the previous game ended. Changes nothing.",
 			none, readOnly, t.gameStatus),
 		tool("game_rebuild", "Rebuild and restart the game",
-			"Builds the game again after a code change. Only if the build succeeds, the running game is replaced by the new one, with "+
-				"the same document open and the same camera. On a build error the output is returned and the old game keeps running.",
+			"Builds the game again after a code change; in a script game it loads game.gs and game.json again. Only if the build succeeds, the running game is replaced by the new one, with "+
+				"the same document open and the same camera. On an error the output is returned and the old game keeps running.",
 			none, control, t.gameRebuild),
 		tool("read_logs", "Read the game's output",
 			"Returns lines the game printed (stdout, stderr) and errors it reported over the editor protocol (stream bridge), "+

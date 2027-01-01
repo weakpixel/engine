@@ -18,6 +18,7 @@ func TestPackageSurface(t *testing.T) {
 		"game/scriptgame":            "script-only game loader",
 		"game/scriptgame/scripttest": "runner of a script game's tests",
 		"gfx":                        "components and render data",
+		"godspecs":                   "the engine's GOD files, embedded for wpix",
 		"goscript":                   "standalone scripting language",
 		"input":                      "input model and sources",
 		"internal":                   "engine-only packages",

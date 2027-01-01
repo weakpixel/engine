@@ -36,7 +36,7 @@ func RunScripts(dir string) error {
 	if settings.GODSpecs != "" {
 		specs = settings.GODSpecs
 	}
-	data, err := scriptsGOD(settings.AssetsRoot)
+	data, err := ScriptsGOD(settings.AssetsRoot)
 	if err != nil {
 		return err
 	}
@@ -46,9 +46,8 @@ func RunScripts(dir string) error {
 	return writeSpecs(specs, output{PkgPath: scriptsPackage, Group: scriptsPackage, JSON: data})
 }
 
-// scriptsGOD returns the GOD file of the libraries under root, or nil when
-// they declare no component and no resource.
-func scriptsGOD(root string) ([]byte, error) {
+// ScriptFiles lists the files of the script libraries under root, sorted.
+func ScriptFiles(root string) ([]string, error) {
 	var files []string
 	for _, pattern := range []string{"lib/*/*.gs", "*/lib/*/*.gs"} {
 		found, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(pattern)))
@@ -58,6 +57,16 @@ func scriptsGOD(root string) ([]byte, error) {
 		files = append(files, found...)
 	}
 	slices.Sort(files)
+	return files, nil
+}
+
+// ScriptsGOD returns the GOD file of the script libraries under the asset root
+// root, or nil when they declare no component and no resource.
+func ScriptsGOD(root string) ([]byte, error) {
+	files, err := ScriptFiles(root)
+	if err != nil {
+		return nil, err
+	}
 	var errs []error
 	comps, resources := newSchemaSet("component"), newSchemaSet("resource")
 	for _, path := range files {

@@ -37,7 +37,7 @@ func (t *tools) projectTools() []*mcp.Tool {
 	return []*mcp.Tool{
 		tool("project_info", "Project info",
 			"Describes the project: its root, the asset root, where the GOD (component, feature and preset definitions) is read from, "+
-				"the editor package and build tags, whether a game runs and whether a tool is open, and warnings about missing settings. Changes nothing.",
+				"the editor package and build tags, whether it is a script game (without Go code), whether a game runs and whether a tool is open, and warnings about missing settings. Changes nothing.",
 			mcp.Object(nil), readOnly, t.projectInfo),
 		tool("list_components", "List components",
 			"Lists the component types of the GOD with key (Name or group.Name), Go type and the first line of their doc. Changes nothing.",
@@ -88,7 +88,8 @@ func (t *tools) projectInfo(context.Context, noArgs) (any, error) {
 		"root":         p.Root,
 		"settingsFile": p.SettingsFile,
 		"assetRoot":    p.AssetRoot,
-		"godInputs":    p.GODInputs,
+		"godInputs":    nonNil(p.GODInputs),
+		"scriptGame":   p.Script,
 		"components":   len(g.components),
 		"presets":      len(g.presets),
 		"editor":       map[string]any{"game": p.Game, "tags": p.Tags},
@@ -119,6 +120,9 @@ func nonNil[T any](s []T) []T {
 func (t *tools) god() (*godData, error) {
 	g := t.p.GOD()
 	if g.err != nil {
+		if t.p.Script {
+			return nil, fmt.Errorf("the components of the script libraries could not be read: %v", g.err)
+		}
 		return nil, fmt.Errorf("the GOD files could not be read (run go generate in the game?): %v", g.err)
 	}
 	return g, nil

@@ -104,6 +104,9 @@ A release also carries what a host needs to edit a script project without a Go t
 - **`release.EnsureEditor(version)` returns the unpacked folders** (`editor-level` and `editor-tools` in the cache), downloaded and checked like `EnsureWeb`.
   `release.EditorFromSource(engineDir)` builds the same files with the same code (`release.BuildEditorFiles`) into `<engineDir>/build/editor-source/`; a host selects it with `WPIX_ENGINE_DIR`.
   `release` imports only the standard library, so programs in other modules can use it.
+- **The native level editor is `wpix-level-editor_<os>_<arch>`**: `wpix-runtime` built with `-tags editor` for the desktop.
+  `wpix mcp` runs it for a script game, as Go games have their own editor build; `release.LevelEditor` and `release.ToolEditor` download it and `wpix-editor`, or build them from the checkout of `WPIX_ENGINE_DIR`.
+  The MCP server knows the engine's components from the GOD files in its own program (package `godspecs`) and those of the script libraries from their source, because a script game has no generated GOD files.
 - **A release needs no compatibility table.**
   Both editors send `version` and `capabilities` in `ready`; the level editor of a script game adds `game.script`, which a host reads before it puts `game.gs` on the page.
   A host refuses a version it does not know and gates each feature on a capability.

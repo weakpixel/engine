@@ -143,7 +143,7 @@ Where the PNG goes (`Config.Screenshots`):
 
 ### From the command line
 
-`wpix run`, `wpix-runtime` and `wpix-editor` save a picture and quit:
+`wpix run`, `wpix-runtime`, `wpix-editor` and the level editor of script games save a picture and quit:
 
 ```bash
 wpix run --shot build/start.png
@@ -178,6 +178,8 @@ Linux draws only with a display. On a machine without one, such as a CI runner, 
           name: pictures
           path: build/*.png
 ```
+
+The [level editor of a script game](script-games.md#the-level-editor-as-a-program) takes pictures of a room or a prefab as the editor shows it, or of Play.
 
 To take the picture when the game reaches a state, and not at a tick you have to guess, use a [script from outside](script-from-outside.md).
 
@@ -214,7 +216,7 @@ A native program that drives an editor build or a `wpix-editor` tool (the [MCP s
 | `WPIX_BRIDGE_TOKEN` | The secret the game sends first; the host refuses a connection that does not present it. |
 | `WPIX_STAGE` | `world` or `prefab`: the editor stage. `wpix-editor` ignores it. |
 | `WPIX_PATH` | The asset key of the first file. `wpix-editor` ignores it. |
-| `WPIX_HEADLESS` | `1`: no window, no sound; the engine ticks at its rate. Needs `WPIX_BRIDGE` (the game or tool ends with the connection). Nothing is drawn, so screenshots are not served. |
+| `WPIX_HEADLESS` | `1`: no visible window, no sound, no input from the devices. Needs `WPIX_BRIDGE` (the game or tool ends with the connection). Screenshots work where the machine has a display; on a Linux machine without one (`xvfb-run -a` gives it one) nothing is drawn and a screenshot is answered with an error. |
 
 Costs: a frame without a request does no extra work and allocates nothing. A capture frame copies the frame once on the GPU and waits for the GPU to finish it (`ReadPixels`), one stall on the game goroutine. The PNG is encoded and written on another goroutine; natively that keeps the frames that follow smooth, in a browser (one thread) the encode takes time from them. `ShotWindow` runs the final pass a second time.
 

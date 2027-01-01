@@ -18,6 +18,7 @@ import (
 	"github.com/weakpixel/engine/runtime/god"
 	"github.com/weakpixel/engine/support/project"
 	"github.com/weakpixel/engine/tools/internal/goddoc"
+	"github.com/weakpixel/engine/tools/internal/runproject"
 )
 
 // enginePath is the module whose godspecs folder holds the GOD files of the
@@ -53,6 +54,10 @@ type Project struct {
 	// GODInputs are the files and folders the GOD is read from: god.specs
 	// (else the project root) and the engine's godspecs folder.
 	GODInputs []string
+	// Script is set for a script game: a game.gs and no go.mod. Its GOD is the
+	// engine's, as this program knows it, and what its script libraries declare;
+	// GODInputs is empty, and there is no editor package to build.
+	Script bool
 	// Game and Tags are the package and build tags of the editor build.
 	Game string
 	Tags []string
@@ -143,6 +148,27 @@ func OpenProject(opts ProjectOptions) (*Project, error) {
 		p.AssetRoot = real
 	}
 
+	p.Game = cmpOr(opts.Game, settings.EditorGame)
+	if p.Game != "" && !filepath.IsAbs(p.Game) {
+		p.Game = filepath.Join(dir, p.Game)
+	}
+	p.Tags = opts.Tags
+	if len(p.Tags) == 0 {
+		p.Tags = settings.EditorTags
+	}
+	if len(p.Tags) == 0 {
+		p.Tags = []string{"editor"}
+	}
+	if found, err := runproject.Find(p.Root); err == nil && found.IsScript {
+		p.Script = true
+		return p, nil
+	}
+	p.findGOD(settings)
+	return p, nil
+}
+
+// findGOD fills GODInputs of a Go game.
+func (p *Project) findGOD(settings *project.Settings) {
 	if def := filepath.Join(p.Root, filepath.FromSlash(project.DefaultGODSpecs)); settings.GODSpecs != "" {
 		p.GODInputs = append(p.GODInputs, settings.GODSpecs)
 	} else if fi, err := os.Stat(def); err == nil && fi.IsDir() {
@@ -155,19 +181,6 @@ func OpenProject(opts ProjectOptions) (*Project, error) {
 	} else if !slices.Contains(p.GODInputs, engine) {
 		p.GODInputs = append(p.GODInputs, engine)
 	}
-
-	p.Game = cmpOr(opts.Game, settings.EditorGame)
-	if p.Game != "" && !filepath.IsAbs(p.Game) {
-		p.Game = filepath.Join(dir, p.Game)
-	}
-	p.Tags = opts.Tags
-	if len(p.Tags) == 0 {
-		p.Tags = settings.EditorTags
-	}
-	if len(p.Tags) == 0 {
-		p.Tags = []string{"editor"}
-	}
-	return p, nil
 }
 
 func cmpOr(a, b string) string {
@@ -250,14 +263,17 @@ func engineGOD(root string) (string, error) {
 // GOD returns the merged GOD, reloading it when a GOD file was added,
 // removed or changed since the last call.
 func (p *Project) GOD() *godData {
-	stamp := godStamp(p.GODInputs)
+	stamp, load := godStamp(p.GODInputs), func() (goddoc.Definitions, error) { return goddoc.Load(p.GODInputs) }
+	if p.Script {
+		stamp, load = scriptStamp(p.AssetRoot), func() (goddoc.Definitions, error) { return scriptGOD(p.AssetRoot) }
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.god != nil && stamp == p.stamp {
 		return p.god
 	}
 	g := &godData{compByKey: map[string]*god.ComponentSchema{}, presetKey: map[string]*god.Preset{}}
-	defs, err := goddoc.Load(p.GODInputs)
+	defs, err := load()
 	g.components, g.features, g.presets, g.err = defs.Components, defs.Features, defs.Presets, err
 	for i := range g.components {
 		g.compByKey[g.components[i].Key()] = &g.components[i]

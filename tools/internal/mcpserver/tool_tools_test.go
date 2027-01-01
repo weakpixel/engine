@@ -104,10 +104,10 @@ func TestToolTools(t *testing.T) {
 		t.Errorf("notes were reported twice: %v", again["notes"])
 	}
 
-	// Headless draws nothing.
-	mustContain(t, mustFail(t, s, "tool_screenshot", `{}`), "without a window")
+	// A tool that draws nothing says so itself.
+	mustContain(t, mustFail(t, s, "tool_screenshot", `{}`), "draws nothing")
 
-	// With a window the picture comes as image content.
+	// Else the picture comes as image content.
 	mustCall(t, s, "tool_open", `{"path":"`+fxKey+`"}`)
 	res, _ := callRaw(t, s, "tool_screenshot", `{"scale":2}`)
 	if res == nil || res.IsError || len(res.Content) != 2 || res.Content[1].Type != "image" || res.Content[1].MimeType != "image/png" {

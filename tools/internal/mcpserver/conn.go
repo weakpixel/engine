@@ -600,7 +600,7 @@ func (c *client) frame(ctx context.Context) (cameraState, error) {
 
 // screenshot asks the game for a capture and waits for the answer with the
 // request's id.
-func (c *client) screenshot(ctx context.Context, target string, scale int, keepAlpha bool) (shotAnswer, error) {
+func (c *client) screenshot(ctx context.Context, shot shotArgs) (shotAnswer, error) {
 	c.mu.Lock()
 	c.idN++
 	id := fmt.Sprintf("mcp-%d", c.idN)
@@ -612,7 +612,7 @@ func (c *client) screenshot(ctx context.Context, target string, scale int, keepA
 		delete(c.shots, id)
 		c.mu.Unlock()
 	}()
-	req := map[string]any{"type": "screenshot", "id": id, "target": target, "scale": scale, "keepAlpha": keepAlpha}
+	req := map[string]any{"type": "screenshot", "id": id, "target": shot.Target, "scale": shot.Scale, "keepAlpha": shot.KeepAlpha, "maxSize": shot.MaxSize}
 	if err := c.send(req); err != nil {
 		return shotAnswer{}, err
 	}
@@ -629,7 +629,7 @@ func (c *client) screenshot(ctx context.Context, target string, scale int, keepA
 	case <-c.closedCh:
 		return shotAnswer{}, errGameGone
 	case <-timer.C:
-		return shotAnswer{}, fmt.Errorf("the game did not answer the screenshot within %v (a game without a window draws nothing)", shotTimeout)
+		return shotAnswer{}, fmt.Errorf("the game did not answer the screenshot within %v (an older engine draws nothing without a window)", shotTimeout)
 	}
 }
 

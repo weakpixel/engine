@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/formats/fileformat"
+	"github.com/weakpixel/engine/support/release"
 )
 
 // The environment variables that connect a game to this server. They must
@@ -120,6 +121,21 @@ func trimLines(s string, n int) string {
 	return strings.Join(lines[:n], "\n") + fmt.Sprintf("\n... %d more lines", len(lines)-n)
 }
 
+// program returns the editor build that opens the document at path, and the
+// folder it runs in: the game's own, which it builds, or for a script game the
+// level editor of its engine release.
+func (m *gameManager) program(ctx context.Context, path string) (bin, dir string, took time.Duration, err error) {
+	if p := m.t.p; p.Script && p.Game == "" {
+		bin, took, err = p.scriptEditor(ctx, release.LevelEditor)
+		return bin, p.Root, took, err
+	}
+	if dir, err = m.t.docGameDir(path); err != nil {
+		return "", "", 0, err
+	}
+	bin, took, err = m.build(ctx, dir)
+	return bin, dir, took, err
+}
+
 // build compiles the editor package dir into build/wpix-mcp/ of the
 // project (plan D4: never next to the source) and returns the binary.
 func (m *gameManager) build(ctx context.Context, dir string) (string, time.Duration, error) {
@@ -178,11 +194,7 @@ func (m *gameManager) start(ctx context.Context, opts startOptions) (*gameSessio
 	if m.current() != nil {
 		return nil, errors.New("a game is already running: game_stop it first, or game_rebuild to restart it with new code")
 	}
-	dir, err := m.t.docGameDir(opts.Path)
-	if err != nil {
-		return nil, err
-	}
-	bin, took, err := m.build(ctx, dir)
+	bin, dir, took, err := m.program(ctx, opts.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -417,19 +429,22 @@ func (m *gameManager) rebuild(ctx context.Context) (*gameSession, error) {
 		return nil, errors.New("no game is running: game_start starts one (it builds it)")
 	}
 	st := old.cl.state()
-	dir, err := m.t.docGameDir(st.Path)
-	if err != nil {
-		return nil, err
-	}
-	bin, took, err := m.build(ctx, dir)
+	bin, dir, took, err := m.program(ctx, st.Path)
 	if err != nil {
 		return nil, err
 	}
 	opts := startOptions{Path: st.Path, Headless: old.headless, Dir: dir}
-	m.stopSession(old)
+	// A script game has no build that finds its errors: they show when it
+	// starts, so the old game goes only then.
+	if !m.t.p.Script {
+		m.stopSession(old)
+	}
 	s, err := m.launch(ctx, bin, took, opts)
 	if err != nil {
 		return nil, err
+	}
+	if m.t.p.Script {
+		m.stopSession(old)
 	}
 	if st.Camera.Zoom > 0 {
 		if _, err := s.cl.setCamera(ctx, st.Camera.X, st.Camera.Y, st.Camera.Zoom); err != nil {

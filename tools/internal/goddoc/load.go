@@ -1,6 +1,8 @@
 package goddoc
 
-import "github.com/weakpixel/engine/runtime/god"
+import (
+	"github.com/weakpixel/engine/runtime/god"
+)
 
 // Definitions are the merged definitions of a set of GOD files.
 type Definitions struct {
@@ -17,7 +19,22 @@ func Load(inputs []string) (Definitions, error) {
 	if err != nil {
 		return Definitions{}, err
 	}
-	doc, err := loadDocument("", files)
+	sources, err := readSources(files)
+	if err != nil {
+		return Definitions{}, err
+	}
+	return Merge(sources)
+}
+
+// Source is the text of a GOD file. Name is for messages.
+type Source struct {
+	Name string
+	Data []byte
+}
+
+// Merge is [Load] for GOD files that are in memory.
+func Merge(sources []Source) (Definitions, error) {
+	doc, err := mergeDocument("", sources)
 	if err != nil {
 		return Definitions{}, err
 	}

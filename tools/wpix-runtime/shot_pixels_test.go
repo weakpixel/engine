@@ -5,8 +5,6 @@ package main
 import (
 	"bytes"
 	"errors"
-	"image"
-	"image/draw"
 	"image/png"
 	"os"
 	"os/exec"
@@ -42,17 +40,6 @@ func (m *Mover) Update(dt) {
 	"rooms":[{"id":"start","position":{"x":0,"y":0},"size":{"x":160,"y":96},"objects":[
 		{"id":"hero","layer":"actors","components":{"Transform":{"Pos":{"X":0,"Y":0},"Scale":{"X":1,"Y":1}},"Sprite":{"ID":"start/box.png"}}}]}]}`
 )
-
-// writeBox writes a white square as a picture.
-func writeBox(file string) error {
-	img := image.NewRGBA(image.Rect(0, 0, 16, 16))
-	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
-	var data bytes.Buffer
-	if err := png.Encode(&data, img); err != nil {
-		return err
-	}
-	return os.WriteFile(file, data.Bytes(), 0o644)
-}
 
 // moverDir writes the mover with the text lib as its library.
 func moverDir(t *testing.T, lib string) string {

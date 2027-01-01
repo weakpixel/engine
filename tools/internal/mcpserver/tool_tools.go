@@ -211,15 +211,9 @@ func (t *tools) toolInvoke(ctx context.Context, a toolInvokeArgs) (any, error) {
 	return out, nil
 }
 
-type toolShotArgs struct {
-	Target    string `json:"target"`
-	Scale     int    `json:"scale"`
-	KeepAlpha bool   `json:"keep_alpha"`
-}
-
 // toolScreenshot returns a PNG of the open tool's content.
 func (t *tools) toolScreenshot(ctx context.Context, raw json.RawMessage) (*mcp.Result, error) {
-	var a toolShotArgs
+	var a shotArgs
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return nil, err
 	}
@@ -227,19 +221,11 @@ func (t *tools) toolScreenshot(ctx context.Context, raw json.RawMessage) (*mcp.R
 	if err != nil {
 		return nil, err
 	}
-	if s.headless {
-		return nil, errors.New("this tool runs without a window and draws nothing, so it cannot take a screenshot: tool_close, then tool_open without headless")
-	}
-	ans, err := s.cl.screenshot(ctx, a.Target, a.Scale, a.KeepAlpha)
+	ans, err := s.cl.screenshot(ctx, a)
 	if err != nil {
 		return nil, err
 	}
-	info, _ := json.Marshal(map[string]any{"width": ans.Width, "height": ans.Height, "tick": ans.Tick})
-	res := mcp.TextResult(string(info))
-	img := mcp.ImageResult(ans.PNG, "image/png")
-	res.Content = append(res.Content, img.Content...)
-	res.StructuredContent = map[string]any{"width": ans.Width, "height": ans.Height, "tick": ans.Tick}
-	return res, nil
+	return shotResult(ans, map[string]any{}), nil
 }
 
 // toolClose ends the open tool.
@@ -256,14 +242,14 @@ func (t *tools) toolTools() []*mcp.Tool {
 	none := mcp.Object(nil)
 	return []*mcp.Tool{
 		tool("tool_open", "Open a file in its wpix-editor tool",
-			"Builds the engine's wpix-editor from the project's Go module (output in build/wpix-mcp/) and opens the existing file at path in the tool of its kind: "+
+			"Starts the engine's wpix-editor (a Go game builds it from its module into build/wpix-mcp/, a script game downloads it with its engine release) and opens the existing file at path in the tool of its kind: "+
 				"a particle effect (*.fx.json) in the fx editor, an animation definition (*.anim.json) in the animation editor, any other asset kind in its previewer. "+
 				"By default the tool has a window, so the developer watches; edits you make to the file show in it, and edits made in the tool are written to the file. "+
-				"headless: true runs without a window (CI, no display): nothing is drawn and tool_screenshot is refused. Only one tool is open at a time: this closes the previous one. "+
+				"headless: true shows no window (CI): tool_screenshot still works where the machine has a display, on Linux started with xvfb-run -a. Only one tool is open at a time: this closes the previous one. "+
 				"A game may run at the same time. Answers like tool_state: the tool's capabilities and its controls.",
 			mcp.Object(map[string]*mcp.Schema{
 				"path":     mcp.String("asset key of an existing file, such as fx/spark.fx.json"),
-				"headless": mcp.Boolean("run without a window (default false)"),
+				"headless": mcp.Boolean("show no window (default false)"),
 			}, "path"),
 			control, t.toolOpen),
 		tool("tool_close", "Close the open tool",
@@ -302,13 +288,9 @@ func (t *tools) toolTools() []*mcp.Tool {
 		{
 			Name: "tool_screenshot", Title: "Take a screenshot of the open tool",
 			Description: "Returns a PNG of what the open tool shows: its content only, never the grid, overlays or panels, as image content with its size and tick. " +
-				"target game (default) is the content at its logical size, scale 1 to 8 multiplies it; target window is the whole window. Needs a tool with a window (not headless). " +
+				"target game (default) is the content at its logical size, scale 1 to 8 multiplies it; target window is the whole window. A headless tool needs a display for it (xvfb-run on Linux). " +
 				"Pause and scrub or step first for a repeatable picture (see tool_invoke). Nothing is written to disk.",
-			Input: mcp.Object(map[string]*mcp.Schema{
-				"target":     mcp.Enum("game (default) or window", "game", "window"),
-				"scale":      mcp.Integer("whole-number scale of a game capture, 1 to 8 (default 1)", 1, 8),
-				"keep_alpha": mcp.Boolean("keep transparency instead of the opaque picture"),
-			}),
+			Input:       mcp.Object(shotSchema()),
 			Annotations: readOnly,
 			Handler:     t.toolScreenshot,
 		},

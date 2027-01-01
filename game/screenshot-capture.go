@@ -43,8 +43,10 @@ type ScreenshotConfig struct {
 type shots struct {
 	// queue waits for the next Draw after the startup screen; window holds
 	// the ShotWindow requests of that Draw until DrawFinalScreen.
-	queue  []ShotRequest
-	window []ShotRequest
+	queue []ShotRequest
+	// refused, when set, is the answer to every request.
+	refused error
+	window  []ShotRequest
 	// frame is the copy of the last captured logical frame, taken before
 	// the stats overlay; frameTick and frameAt are its tick and time. win
 	// is the window-sized target of ShotWindow. Both are reused while the
@@ -83,8 +85,17 @@ type shotDone struct {
 // It never panics: invalid requests are answered with ShotResult.Err.
 // Call it on the game goroutine.
 func (e *Engine) Screenshot(req ShotRequest) {
+	if err := e.shots.refused; err != nil {
+		e.finishShot(req, ShotResult{Tick: e.ticks, Err: err})
+		return
+	}
 	e.shots.queue = append(e.shots.queue, req)
 }
+
+// RefuseScreenshots makes every later [Engine.Screenshot] answer with err. It is
+// for a program that runs the ticks without drawing, where a request would
+// wait forever. Call it on the game goroutine.
+func (e *Engine) RefuseScreenshots(err error) { e.shots.refused = err }
 
 // SetScreenshotSink replaces Config.Screenshots.Sink; see there. Editor
 // hosts call it to send captures to their host instead of writing files.

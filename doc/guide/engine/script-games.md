@@ -38,6 +38,7 @@ wpix eject                            # turns the folder into a Go module that r
 - [`wpix eject`](../tools.md#eject) is the way to Go: it adds a `go.mod` and a `main.go` that loads `game.gs` through [`scriptgame`](#go-mode), so Go systems and components can join the game.
 - Without a release (engine development), `wpix-runtime` also runs from source: `go run github.com/weakpixel/engine/tools/wpix-runtime [dir]`, and `WPIX_RUNTIME` makes `wpix run` use a local binary.
 - A release also holds the browser editor of script games, `wpix-editor_level.zip` and `wpix-editor_tools.zip` (`game.wasm` and `wasm_exec.js` each). An editor host downloads them with `release.EnsureEditor` instead of building them with Go; `WPIX_ENGINE_DIR` builds them from a checkout (see [tools](../tools.md#environment-variables)).
+- For agents and CI jobs it holds the editors as programs: `wpix-level-editor` and `wpix-editor` of each platform. [`wpix mcp`](../tools.md#mcp) downloads and runs them.
 
 `wpix-runtime` looks for `game.gs` in the folder and for the assets at `assets.root` of the [project file](../project-file.md), else `assets/`.
 Loose files are watched: changed assets reload in place.
@@ -238,6 +239,29 @@ These calls set the start; scripts change the camera and sound later with `camer
 The [level editor](editor.md) runs the same `main` and runs the script systems in Play.
 The first room is not started, because the editor opens its own file.
 To build the editor files from source, build `wpix-runtime` with `-tags editor`.
+
+### The level editor as a program
+
+A release has the level editor of script games as a program, `wpix-level-editor_<os>_<arch>`, next to [`wpix-editor`](editor.md#wpix-editor).
+It is made for pictures and for [`wpix mcp`](../tools.md#mcp); to edit a game by hand, use the studio.
+
+```bash
+wpix-level-editor --open caves/caves.world.json#hall --shot build/hall.png
+wpix-level-editor --open caves/caves.world.json#hall --play --shot build/play.png --shot-at 60
+wpix-level-editor --open caves/caves.world.json#hall --play --script shots.gs --shots build/shots
+wpix-level-editor --open global/prefabs/lamp.prefab.json --shot build/lamp.png --shot-max 400
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--open <key>` | The world or prefab to open. `#room` opens one room with its objects; a world without it is the overview, which shows the tiles and pictures of every room, without objects |
+| `--play` | Starts Play in it |
+| `--shot` and its flags | A picture, [as for the game](dev-tools.md#from-the-command-line), without the marks of the editor |
+| `--script`, `--shots` | A [script from outside](script-from-outside.md); it needs `--play` |
+
+The folder of the game is the last argument, the current folder without one.
+`wpix run --world` with `--room` shows the same room as a player sees it. The editor shows all of it, and prefabs.
+From a checkout of the engine, `go build -tags editor -o build/wpix-level-editor ./tools/wpix-runtime` builds the program.
 
 ## Go mode
 

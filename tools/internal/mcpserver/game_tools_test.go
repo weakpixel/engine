@@ -308,9 +308,8 @@ func TestScreenshotTool(t *testing.T) {
 	}
 
 	tl.game.current().headless = true
-	res, _ = callRaw(t, s, "screenshot", `{}`)
-	if !res.IsError || !strings.Contains(res.Content[0].Text, "without a window") {
-		t.Errorf("headless screenshot: %+v", res)
+	if res, _ = callRaw(t, s, "screenshot", `{"max_size":100}`); res.IsError {
+		t.Errorf("headless screenshot: %+v", res) // the game knows whether it draws
 	}
 	for _, m := range f.sent {
 		if m["type"] == "screenshot" && m["target"] == "window" {
