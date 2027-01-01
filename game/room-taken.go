@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"maps"
 	"slices"
 	"strings"
 
@@ -85,6 +86,24 @@ func (r *Room) idsOf(id string) map[string]ecs.Entity {
 		}
 	}
 	return ids
+}
+
+// TakenObjects returns the living objects with the document id id that
+// [Room.TakeObjects] took out of their rooms, such as a hero that walked into
+// another room, or a part "hero/sword" of it. Objects of different rooms can
+// have the same id; they come in the order of their worlds and rooms. An
+// object that is in the list of a room is not one of them. It searches all
+// taken objects, so it is for tests and tools.
+func (e *Engine) TakenObjects(id string) []ecs.Entity {
+	var out []ecs.Entity
+	for _, path := range slices.Sorted(maps.Keys(e.taken)) {
+		for _, t := range e.taken[path] {
+			if en, ok := t.ids[id]; ok && e.world.IsAlive(en) && !slices.Contains(out, en) {
+				out = append(out, en)
+			}
+		}
+	}
+	return out
 }
 
 // takeRecord notes that rec of the room path is out.

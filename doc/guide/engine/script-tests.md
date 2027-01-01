@@ -51,6 +51,45 @@ After that nothing moves until the test runs ticks: `t.Step(30)` runs 30 of them
 A test can open a small world made for it, in the same folder: `t.StartWorld("tests/doors.world.json")`.
 You edit such a world like any other, and can [run it](script-games.md#running-a-chosen-room) with `wpix run --world tests/doors.world.json`.
 
+### One test for every room
+
+`t.RunNew(name, f)` runs `f(t)` as a part of the test in a new game, so that each part can start the game in its own way.
+
+`assets/tests/rooms_test.gs`:
+
+```go
+package tests
+
+// TestRooms opens every room and lets it run for a second.
+func TestRooms(t) {
+	for _, name := range (list{"start", "end"}) {
+		t.RunNew(name, func(t) {
+			t.StartWorld("start/start.world.json", name)
+			t.Wait(1)
+			stands(t, 8)
+		})
+	}
+}
+
+// stands checks that the player did not leave the room to the left.
+func stands(t testing.T, left float) {
+	t.True(t.Object("player").Transform.Pos.X >= left, "the player is outside")
+}
+```
+
+The test function runs again from its start for every part.
+Code before the first part is therefore a setup that each part gets, and nothing that a part changes is seen by another.
+Code after the parts runs once, in one more new game.
+Call `t.RunNew` in the test function itself, not inside `t.Run` or another part, and `t.ExpectError` inside the part that has the error.
+
+### Helper functions
+
+In a function `TestXxx` the type of `t` is known.
+In a helper, declare it: `t testing.T`.
+Then a misspelled call on `t` is an error before the tests run, and not only when the line is reached.
+Do not write `func stands(t, id string)`: as in Go, both parameters are strings then, and the error is `cannot use testing.T as string`.
+Write `func stands(t testing.T, id string)`.
+
 ## Test a library
 
 A file `*_test.gs` in the folder of a [script library](scripting.md#script-libraries) belongs to the library.
@@ -126,7 +165,7 @@ Checks. All but `t.Error` and `t.Log` end the test when they fail:
 
 | Call | Does |
 | --- | --- |
-| `t.Object(id)` | Returns the object of the current room with this `id`; the test fails when there is none |
+| `t.Object(id)` | Returns the object of the current room with this `id`; the test fails when there is none. It also finds a [traveler](rooms.md#exits-spawns-and-travelers) that was placed in another room and is in this one now, and what is attached to it |
 | `t.Equal(got, want)` | Compares two values, also what is in lists, dicts and structs |
 | `t.Near(got, want, tolerance)` | Compares two numbers or two `Vec2` |
 | `t.True(ok, message...)` | Fails with the message when `ok` is false |
@@ -135,6 +174,7 @@ Checks. All but `t.Error` and `t.Log` end the test when they fail:
 | `t.Log(values...)` | Prints, shown when the test fails |
 | `t.Skip(reason)` | Ends the test without a failure |
 | `t.Run(name, f)` | Runs `f(t)` as a part with its own name and result, in the same game |
+| `t.RunNew(name, f)` | The same [in a new game](#one-test-for-every-room) |
 
 ## Good to know
 
@@ -145,7 +185,7 @@ Checks. All but `t.Error` and `t.Log` end the test when they fail:
 - **Do not run ticks inside `for e := range world.Query(...)`.** Collect the objects in a list first, then loop over the list.
 - **Players never get the tests.** The folder `tests/` and all files `*_test.gs` are [left out](asset-library.md#ignoring-files) of every export. A game file cannot use something in `tests/`.
 - **A test file cannot declare components or resources.** Put a library for tests in `assets/tests/lib/<name>/`.
-- **Pictures are not compared.** Check positions, components and rooms; look at the game for the rest.
+- **Pictures are not compared.** A test run reads only the size of a picture, so it starts fast, and damaged pixels are not noticed. Check positions, components and rooms; look at the game for the rest.
 
 ## Run the tests on GitHub
 

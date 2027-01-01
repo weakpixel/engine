@@ -51,7 +51,7 @@ func (textureLoader) Finish(_ *asset.FinishContext, img image.Image) (Texture, e
 		return Texture{}, err
 	}
 	size := e.Bounds().Size()
-	return Texture{Image: e, Size: size, Bytes: int64(size.X) * int64(size.Y) * 4}, nil
+	return Texture{Image: e, Size: size, Bytes: textureBytes(size)}, nil
 }
 
 // tooBigPanic is the text of Ebiten's panic for an image larger than the
@@ -83,6 +83,35 @@ func (textureLoader) Unload(t *Texture) { t.Image.Deallocate() }
 
 // Size reports the GPU memory to [asset.Stats] and the keep-alive budget.
 func (textureLoader) Size(t *Texture) int64 { return t.Bytes }
+
+// textureSizeLoader makes empty textures of the size of their files, see
+// [LoaderOptions.NoTextures].
+type textureSizeLoader struct{}
+
+func (textureSizeLoader) Decode(_ *asset.DecodeContext, data []byte) (image.Point, error) {
+	c, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return image.Point{}, err
+	}
+	if c.Width <= 0 || c.Height <= 0 {
+		return image.Point{}, errors.New("image is empty")
+	}
+	return image.Point{X: c.Width, Y: c.Height}, nil
+}
+
+// Finish makes an image without pixels: Ebiten allocates them at the first
+// use, which never comes. Bytes is what the texture would need, so that the
+// keep-alive budget evicts the same assets as in the game.
+func (textureSizeLoader) Finish(_ *asset.FinishContext, size image.Point) (Texture, error) {
+	return Texture{Image: ebiten.NewImage(size.X, size.Y), Size: size, Bytes: textureBytes(size)}, nil
+}
+
+func (textureSizeLoader) Unload(t *Texture) { textureLoader{}.Unload(t) }
+
+func (textureSizeLoader) Size(t *Texture) int64 { return t.Bytes }
+
+// textureBytes is the GPU memory estimate of a texture of this size.
+func textureBytes(size image.Point) int64 { return int64(size.X) * int64(size.Y) * 4 }
 
 // placeholderImage is what missing, loading and failed textures and sprites
 // show: a magenta and black checker in development, a transparent pixel when

@@ -17,6 +17,12 @@ type LoaderOptions struct {
 	// nothing (a transparent 1x1 image) instead of the magenta checker. Use it
 	// in release builds; keep the checker in development so gaps are visible.
 	TransparentPlaceholders bool
+	// NoTextures reads the size of a picture file and not its pixels: every
+	// [Texture] is an empty image of the right size. It is for a run that
+	// never draws. Ebiten uploads and frees images when it draws a frame, so
+	// without one the pixels of every texture, also an unloaded one, would
+	// stay in memory. Damaged pixels are not noticed.
+	NoTextures bool
 }
 
 // placeholderFontSize is the size of the Go Regular face that stands in for
@@ -32,7 +38,7 @@ func RegisterLoaders(srv *asset.Server, opts LoaderOptions) {
 	img := placeholderImage(opts.TransparentPlaceholders)
 	size := img.Bounds().Size()
 
-	textures := asset.Register[Texture, image.Image](srv, textureLoader{}, Texture{Image: img, Size: size})
+	textures := registerTextures(srv, opts.NoTextures, Texture{Image: img, Size: size})
 	asset.Register[Sprite, wholeImage](srv, spriteLoader{textures: textures}, Sprite{
 		Image:  img,
 		Rect:   image.Rectangle{Max: size},
@@ -49,4 +55,11 @@ func RegisterLoaders(srv *asset.Server, opts LoaderOptions) {
 	sources := asset.Register[FontSource, *text.GoTextFaceSource](srv, fontSourceLoader{}, FontSource{Source: fontSrc})
 	asset.Register[Shader, []byte](srv, shaderLoader{}, Shader{}) // nil Shader: "no shader"
 	asset.Register[Font, fontSpec](srv, fontLoader{sources: sources}, newFont(fontSrc, placeholderFontSize))
+}
+
+func registerTextures(srv *asset.Server, sizesOnly bool, placeholder Texture) *asset.Store[Texture] {
+	if sizesOnly {
+		return asset.Register[Texture, image.Point](srv, textureSizeLoader{}, placeholder)
+	}
+	return asset.Register[Texture, image.Image](srv, textureLoader{}, placeholder)
 }
