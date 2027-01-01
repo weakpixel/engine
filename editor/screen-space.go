@@ -3,7 +3,6 @@ package editor
 import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
-	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
 )
@@ -89,22 +88,6 @@ func (s *Session) objectPoint(e ecs.Entity, p gfx.Vec2) gfx.Vec2 {
 		return p
 	}
 	return s.ScreenPos(p)
-}
-
-// roomCameraFrame returns the world rectangle one game screen shows in the
-// open room, at the zoom its camera settings ask for; false while the screen
-// size is unknown.
-func (s *Session) roomCameraFrame() (gfx.Rect, bool) {
-	room, ok := s.worldBounds()
-	view := s.gameScreen()
-	if !ok || view.X <= 0 || view.Y <= 0 {
-		return gfx.Rect{}, false
-	}
-	manual := float32(1)
-	if s.editCamSet && s.gameCamera.Zoom > 0 {
-		manual = s.gameCamera.Zoom
-	}
-	return cameraFrame(room, view, game.CameraSettings(s.e.CameraBase(), s.world.camera), manual), true
 }
 
 // screenPreviewExtract turns the draw items in screen space into world-space

@@ -9,6 +9,7 @@ import (
 
 var (
 	CID_Target = ecs.RegisterComp[Target]()
+	CID_Zone   = ecs.RegisterComp[Zone]()
 )
 
 func init() {
@@ -20,5 +21,14 @@ func init() {
 		RuntimeID: CID_Target,
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Target](),
+	})
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Axes":{"type":"string"},"Free":{"type":"boolean"},"Mode":{"type":"string"},"Priority":{"type":"integer","format":"int32","minimum":-32768,"maximum":32767},"Size":{"type":"object","properties":{"X":{"type":"number","format":"float"},"Y":{"type":"number","format":"float"}},"x-order":["X","Y"]},"Time":{"type":"number","format":"float","x-editor":{"step":0.1,"unit":"s"}},"Zoom":{"type":"number","format":"float","x-editor":{"min":0,"step":0.25}}},"x-order":["Size","Mode","Axes","Zoom","Free","Time","Priority"]}`)
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "",
+		Name:      "CameraZone",
+		GoType:    "github.com/weakpixel/engine/runtime/camera.Zone",
+		RuntimeID: CID_Zone,
+		Schema:    s1,
+		Decode:    god.DecodeFunc[Zone](),
 	})
 }

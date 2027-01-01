@@ -304,7 +304,7 @@ A world and each of its rooms can carry a `camera` block that sets how the [foll
 {
   "camera": { "mode": "smooth", "zoom": { "mode": "fit", "integer": true }, "blend": 0.4 },
   "rooms": [
-    { "id": "start", "camera": { "mode": "static" } },
+    { "id": "start", "camera": { "mode": "static", "anchor": { "x": 480, "y": 90 } } },
     { "id": "loft", "camera": { "axes": "x", "zoom": { "mode": "fixed", "value": 2 } } },
     { "id": "yard", "camera": { "mode": "spring", "spring": { "damping": 0.7 }, "lookAhead": { "on": true, "distance": 40 } } }
   ]
@@ -315,6 +315,7 @@ A world and each of its rooms can carry a `camera` block that sets how the [foll
 | --- | --- | --- |
 | `mode` | `default`, `smooth`, `deadzone`, `spring`, `lookahead`, `static` | `Rig.Mode` ([modes](camera.md#modes)) |
 | `axes` | `both`, `x`, `y` | `Rig.Axes` ([axes](camera.md#following-one-axis)) |
+| `anchor` | `{ "x", "y" }`, pixels from the room's top-left corner; only in a room's block. Absent is the room's center | `Rig.Anchor` (mode `static`, [static camera](camera.md#static-camera)) |
 | `zoom` | `{ "mode", "value", "integer" }`; `mode` is `manual`, `fixed`, `fit`, `fill`, `fit-width` or `fit-height`, and `value` is the zoom of `fixed` | `Rig.Zoom` ([zoom policy](camera.md#zoom-policy)) |
 | `blend` | seconds, 0 or more | `Rig.Blend` ([blending](camera.md#blending)) |
 | `smooth` | `{ "time" }`, seconds | `Rig.Smooth` (modes `smooth`, `lookahead`) |
@@ -323,9 +324,9 @@ A world and each of its rooms can carry a `camera` block that sets how the [foll
 | `lookAhead` | `{ "on", "distance", "time", "minSpeed" }`; pixels, seconds, pixels per second | `Rig.LookAhead` |
 | `teleport` | pixels, 0 or more; 0 is off | `Rig.TeleportDistance` |
 
-Every field of these objects is optional, and a value of 0 means the engine's default ([parameters](camera.md#parameters-and-defaults)), except `teleport` and `on`, where 0 and `false` turn the feature off. Bounds, shake and the offset are not part of the block: the bounds are the room's rectangle.
+Every field of these objects is optional, and a value of 0 means the engine's default ([parameters](camera.md#parameters-and-defaults)), except `teleport` and `on`, where 0 and `false` turn the feature off. Bounds, shake and the offset are not part of the block: the bounds are the room's rectangle. A part of a room gets its own camera from a [camera zone](camera.md#camera-zones).
 
-**Which value wins.** A field is resolved from the top: the game's own settings (`Config.CameraRig`, or what the game set before the first room), then the world's block, then the room's block. A field a block does not set inherits. `zoom` merges as one unit: a room that sets `zoom` replaces the world's whole `zoom` (its mode, value and `integer`), because they only make sense together. `smooth`, `deadZone`, `spring` and `lookAhead` merge field by field, so a room that sets only `spring.damping` keeps the world's `spring.frequency`, and `"deadZone": { "on": false }` turns off a dead zone the world turned on; only a dead zone's `size` is replaced as one unit. `"mode": "manual"` and `"blend": 0` are values, so a room can turn the world's policy or easing off.
+**Which value wins.** A field is resolved from the top: the game's own settings (`Config.CameraRig`, or what the game set before the first room), then the world's block, then the room's block, then the [zone](camera.md#camera-zones) the target is in, then what [`SetCameraFollow`](camera.md#changing-the-camera-while-the-game-runs) changed. A field a block does not set inherits. `zoom` merges as one unit: a room that sets `zoom` replaces the world's whole `zoom` (its mode, value and `integer`), because they only make sense together. `smooth`, `deadZone`, `spring` and `lookAhead` merge field by field, so a room that sets only `spring.damping` keeps the world's `spring.frequency`, and `"deadZone": { "on": false }` turns off a dead zone the world turned on; only a dead zone's `size` is replaced as one unit. `"mode": "manual"` and `"blend": 0` are values, so a room can turn the world's policy or easing off.
 
 **When it applies.** The engine applies the block when a room spawns, with or without the room director, so `LoadRoom` alone behaves the same as a room entered through an exit:
 
@@ -339,23 +340,24 @@ Every field of these objects is optional, and a value of 0 means the engine's de
 
 | API | Does |
 | --- | --- |
-| `Config.NoRoomCamera` | Applies nothing: neither the blocks nor the room's bounds |
+| `Config.NoRoomCamera` | Applies nothing: neither the blocks nor the room's bounds nor camera zones |
 | `Room.Camera()` | The settings a room asks for: `CameraBase()` with the world's and the room's block merged over it. The zero `Settings` for a document without a world, and before the room's world is Ready |
 | `Engine.CameraBase()`, `SetCameraBase(s)` | The game's own settings. `SetCameraBase` changes them for the rig now (no room applied) or under the loaded room (the room's block stays on top, applied without a snap) |
+| `Engine.SetCameraFollow(block)`, `ResetCameraFollow()` | Puts fields of a block over everything while the game runs, and takes them back ([camera](camera.md#changing-the-camera-while-the-game-runs)) |
 | `Engine.ApplyRoomCamera(r)` | Makes the room `r` the one the rig uses, as if it had just spawned (settings, bounds, snap); also with `NoRoomCamera`. For several rooms loaded at once |
 | `Engine.EnterRoomCamera(r)` | The same without the snap: `blend` eases the new bounds and zoom. For a target that moves from one loaded room into another |
 | `tilemap.SpawnOptions.KeepCamera` | Loads a room beside the current one: it spawns without touching the camera |
 | `tilemap.SpawnOptions.Gradual`, `Room.Hurry()` | Reads the objects of the room over several ticks, for at most `Config.CommitBudget` in each; `Hurry` ends that when the player waits for the room |
 | `tilemap.SpawnOptions.Complete` | Spawns the room only when every asset it names is loaded or has failed. An asset of a component that also refers to an entity is found at the spawn and may load after it (`Room.Done`) |
-| `game.CameraSettings(base, block)` | The conversion of a merged block over `base`, for tools |
+| `game.CameraSettings(base, block)`, `CameraAnchor(room, anchor)` | The conversion of a merged block over `base`, and of its anchor, for tools |
 
 | Panic | When |
 | --- | --- |
 | `game: ApplyRoomCamera: not a spawned room`, `game: EnterRoomCamera: not a spawned room` | `nil`, a document without a world, a room that has not spawned, or an unloaded one |
 
-A game that sets settings in the middle of a room (`Rig.SetSettings`, or a field of the rig) keeps them until the next room or reload.
+A game that sets settings in the middle of a room (`Rig.SetSettings`, or a field of the rig) keeps them until the next room or reload, or until the target walks into or out of a camera zone.
 
-**Validation.** An unknown mode, axes or zoom mode, a `zoom` without a `mode`, a `fixed` zoom without a positive `value`, and a negative `blend`, `teleport`, stage time, distance, frequency, damping, speed or size are errors named by path, for example `rooms[loft].camera.zoom.value`.
+**Validation.** An unknown mode, axes or zoom mode, a `zoom` without a `mode`, an `anchor` in the world's block, a `fixed` zoom without a positive `value`, and a negative `blend`, `teleport`, stage time, distance, frequency, damping, speed or size are errors named by path, for example `rooms[loft].camera.zoom.value`.
 
 ## Custom properties
 
@@ -592,6 +594,7 @@ and MCP edit results; it is not part of the editor host protocol.
 | `MoveRoom`, `CreateRoom`, `ResizeRoom` | Write a room's position, add an empty room, set a room's rectangle with the `LayerShift`s and `ObjectEdit`s that keep its content in place. All of them refuse a rectangle that is off [the tile grid](#the-tile-grid), except that a room already off it can be moved and resized by whole tiles |
 | `SetTiles`, `ResizeTileLayer` | Write painted cells of a room's entry for a tile layer, or replace its `cellOrigin`, size and `tiles`; the first stroke creates the entry. A cell's `Set` must be one of the layer's tilesets |
 | `SetWorldCamera(doc, camera)`, `SetRoomCamera(doc, room, camera)` | Replace the world's or a room's whole [camera block](#camera); `nil`, or a block that sets nothing, removes it. An invalid block is an error and changes nothing |
+| `SetRoomCameraAnchor(doc, room, at)` | Sets or, with `nil`, removes the `anchor` of a room's block and keeps the rest |
 | `SetWorldBorders(doc, borders)`, `SetRoomBorders(doc, room, borders)` | Set the world's or a room's `borders`; `""` removes it |
 | `SetProp(doc, target, name, value)`, `RenameProp(doc, target, name, to)` | Set, remove (`nil`) or rename a [custom property](#custom-properties) of a `PropTarget`: `{Room: id}`, `{Layer: id}` or, empty, the world. A property keeps its place |
 | `SetRoomEffect(doc, room, layer, values)` | Set a room's [own effect](#a-rooms-own-effects) of a layer, the whole entry; `nil` removes it |

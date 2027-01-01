@@ -21,9 +21,12 @@ func init() {
 		bind.Func{Name: "camera.AddTrauma", Fn: script_camera_AddTrauma, Params: []bind.Type{bind.Float}, Doc: "camera.AddTrauma adds t to the camera shake (0..1)."},
 		bind.Func{Name: "camera.Follow", Fn: script_camera_Follow, Params: []bind.Type{bind.Entity}, Doc: "camera.Follow makes the camera follow e: at the end of the stage, e gets a camera.Target and every other entity loses its one. A dead e only removes the others'."},
 		bind.Func{Name: "camera.Pos", Fn: script_camera_Pos, Results: []bind.Type{bind.Vec2}, Doc: "camera.Pos returns the world position at the center of the view."},
+		bind.Func{Name: "camera.ResetFollow", Fn: script_camera_ResetFollow, Doc: "camera.ResetFollow takes back everything SetFollow set."},
 		bind.Func{Name: "camera.SetBounds", Fn: script_camera_SetBounds, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Params: []bind.Type{bind.StructOf[xmath.Rect]()}, Doc: "camera.SetBounds keeps the view inside b; the zero rectangle is unbounded."},
 		bind.Func{Name: "camera.SetZoom", Fn: script_camera_SetZoom, Params: []bind.Type{bind.Float}, Doc: "camera.SetZoom sets the zoom; 0 means 1."},
 		bind.Func{Name: "camera.Snap", Fn: script_camera_Snap, Doc: "camera.Snap makes the camera jump to its goal on the next tick instead of moving there."},
+		bind.Func{Name: "camera.View", Fn: script_camera_View, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Results: []bind.Type{bind.StructOf[xmath.Rect]()}, Doc: "camera.View returns the rectangle of the world the camera shows: ViewSize around Pos."},
+		bind.Func{Name: "camera.ViewSize", Fn: script_camera_ViewSize, Results: []bind.Type{bind.Vec2}, Doc: "camera.ViewSize returns the width and height of the world the camera shows, in world units: it follows the zoom and the size of the game's screen. A rotation does not count."},
 		bind.Func{Name: "camera.Zoom", Fn: script_camera_Zoom, Results: []bind.Type{bind.Float}, Doc: "camera.Zoom returns the zoom, world units to pixels."},
 		bind.Func{Name: "collision.Category", Fn: script_collision_Category, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Int}, Doc: "collision.Category returns the category called name, as colliders and tile layers name it; combine several with |. A name nothing else uses is a new category."},
 		bind.Func{Name: "collision.Raycast", Fn: script_collision_Raycast, Params: []bind.Type{bind.Vec2, bind.Vec2, bind.Int}, Results: []bind.Type{bind.Entity, bind.Vec2, bind.Vec2, bind.Bool}, Doc: "collision.Raycast casts a ray from from to to against the colliders and solid tiles of one of categories, as the last collision run placed them, and returns the first hit: the entity (nil for a tile), the point, the normal and true; or nil, two zero vectors and false."},
@@ -292,6 +295,20 @@ func script_camera_Pos(c *goscript.Call) error {
 	return nil
 }
 
+// script_camera_ResetFollow is the script glue of cameraResetFollow, camera.ResetFollow in scripts.
+func script_camera_ResetFollow(c *goscript.Call) error {
+	a, err := bind.Begin(c, "camera.ResetFollow", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	cameraResetFollow(p0)
+	return nil
+}
+
 // script_camera_SetBounds is the script glue of cameraSetBounds, camera.SetBounds in scripts.
 func script_camera_SetBounds(c *goscript.Call) error {
 	a, err := bind.Begin(c, "camera.SetBounds", 1, false)
@@ -339,6 +356,36 @@ func script_camera_Snap(c *goscript.Call) error {
 		return err
 	}
 	cameraSnap(p0)
+	return nil
+}
+
+// script_camera_View is the script glue of cameraView, camera.View in scripts.
+func script_camera_View(c *goscript.Call) error {
+	a, err := bind.Begin(c, "camera.View", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0 := cameraView(p0)
+	a.Return(bind.StructValue(&a, r0))
+	return nil
+}
+
+// script_camera_ViewSize is the script glue of cameraViewSize, camera.ViewSize in scripts.
+func script_camera_ViewSize(c *goscript.Call) error {
+	a, err := bind.Begin(c, "camera.ViewSize", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0 := cameraViewSize(p0)
+	a.Return(a.Vec2Value(r0))
 	return nil
 }
 

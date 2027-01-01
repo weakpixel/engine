@@ -99,10 +99,11 @@ func (s *System) follow(dt float32) bool {
 		hold = s.cam.Pos
 	}
 	var goal gfx.Vec2
-	if ok && !static {
-		goal = tr.Pos.Add(target.Offset)
+	if static {
+		goal = r.stand(hold)
+	} else {
+		goal = aim(tr.Pos.Add(target.Offset), hold, r.Bounds, r.Axes)
 	}
-	goal = aim(goal, hold, r.Bounds, static, r.Axes)
 
 	teleported := !static && r.TeleportDistance > 0 && goal.Sub(st.follow).Len() > r.TeleportDistance
 	if st.snap || !st.hadTarget || teleported {
@@ -194,6 +195,14 @@ func (s *System) place(p, off gfx.Vec2) gfx.Vec2 {
 		return s.clamp(p.Add(off))
 	}
 	return s.clamp(p).Add(off)
+}
+
+// Followed returns the position (Transform.Pos, without [Target.Offset]) of
+// the target the camera follows, as it is now, and false without a target. In
+// the static mode it is the one the camera would follow.
+func (s *System) Followed() (gfx.Vec2, bool) {
+	_, tr, ok := s.pick()
+	return tr.Pos, ok
 }
 
 // pick returns the target with the highest Priority, ties going to the

@@ -35,9 +35,9 @@ const (
 	// FollowLookAhead eases toward a point ahead of the target in its
 	// direction of motion (Rig.LookAhead, Rig.Smooth).
 	FollowLookAhead FollowMode = "lookahead"
-	// FollowStatic ignores the target: the camera sits at the center of
-	// Rig.Bounds (a room's center for a room), easing there over Rig.Blend.
-	// With zero Bounds it stays where it is. The rig moves the camera in
+	// FollowStatic ignores the target: the camera stands on Rig.Anchor when
+	// Rig.Anchored is set, else at the center of Rig.Bounds (a room's center
+	// for a room), easing there over Rig.Blend. With neither, for zero Bounds it stays where it is. The rig moves the camera in
 	// this mode with or without a Target; the shake still applies.
 	FollowStatic FollowMode = "static"
 )

@@ -61,6 +61,11 @@ func TestApply(t *testing.T) {
 				t.Errorf("hero %s", r.Objects[0].Record)
 			}
 		}},
+		{"roomCamera", `{"type":"roomCamera","room":"a","x":12,"y":9.5}`, func(t *testing.T, text string) {
+			if c := room(t, text).Camera; c == nil || *c.Anchor != (worldfile.Vec{X: 12, Y: 9.5}) {
+				t.Errorf("camera %+v", c)
+			}
+		}},
 		{"tiles", `{"type":"tiles","room":"a","layer":"ground","cells":[[0,{"set":"u","id":3}],[1,null]]}`, func(t *testing.T, text string) {
 			if l := room(t, text).Layers["ground"]; l.Tiles[0] != (worldfile.Tile{Set: "u", ID: 3}) || !l.Tiles[1].Empty {
 				t.Errorf("tiles %+v", l.Tiles)

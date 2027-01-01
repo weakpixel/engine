@@ -45,19 +45,14 @@ func (a FollowAxes) locks() (x, y bool) { return a == AxesY, a == AxesX }
 
 // aim returns the goal the pipeline moves toward: goal with the locked axes
 // replaced by the center of bounds, or by hold (where the camera is) when
-// bounds is the zero Rect. The static mode locks both axes.
-func aim(goal, hold gfx.Vec2, bounds gfx.Rect, static bool, axes FollowAxes) gfx.Vec2 {
+// bounds is the zero Rect. The static mode has no target to aim at, see
+// [Rig.stand].
+func aim(goal, hold gfx.Vec2, bounds gfx.Rect, axes FollowAxes) gfx.Vec2 {
 	lockX, lockY := axes.locks()
-	if static {
-		lockX, lockY = true, true
-	}
 	if !lockX && !lockY {
 		return goal
 	}
-	c := hold
-	if bounds != (gfx.Rect{}) {
-		c = bounds.Center()
-	}
+	c := centerOr(bounds, hold)
 	if lockX {
 		goal.X = c.X
 	}
@@ -65,4 +60,21 @@ func aim(goal, hold gfx.Vec2, bounds gfx.Rect, static bool, axes FollowAxes) gfx
 		goal.Y = c.Y
 	}
 	return goal
+}
+
+// stand returns where the static mode puts the camera: on the anchor, else
+// at the center of Bounds, else at hold, where it is.
+func (r *Rig) stand(hold gfx.Vec2) gfx.Vec2 {
+	if r.Anchored {
+		return r.Anchor
+	}
+	return centerOr(r.Bounds, hold)
+}
+
+// centerOr returns the center of bounds, or hold for the zero Rect.
+func centerOr(bounds gfx.Rect, hold gfx.Vec2) gfx.Vec2 {
+	if bounds == (gfx.Rect{}) {
+		return hold
+	}
+	return bounds.Center()
 }

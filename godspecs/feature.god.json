@@ -91,6 +91,80 @@
       }
     },
     {
+      "name": "CameraZone",
+      "doc": "Zone is a part of a room with a camera of its own: while the entity the\ncamera follows is inside, the view keeps to the zone and uses the zone's\nzoom and mode, and the camera glides in and out. The area is the rectangle\nfrom the entity's Transform.Pos (its top-left corner) with Size; rotation\nand scale are ignored. The engine applies zones to the [Rig]\n(game.Engine), see doc/guide/engine/camera.md#camera-zones.\n\nA zone counts in the room its center is in. Where zones overlap, the\nhighest Priority wins, then the smaller area, then the lower entity ID.",
+      "goType": "github.com/weakpixel/engine/runtime/camera.Zone",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Axes": {
+            "type": "string",
+            "description": "Axes is the axes the camera follows inside the zone: both, x or y.\nEmpty keeps the room's."
+          },
+          "Free": {
+            "type": "boolean",
+            "description": "Free lets the view leave the zone: it stays inside the room, as\noutside of the zone. Without it the view stays inside the zone."
+          },
+          "Mode": {
+            "type": "string",
+            "description": "Mode is the follow mode inside the zone: default, smooth, deadzone,\nspring, lookahead or static, which shows the zone's center. Empty keeps\nthe room's."
+          },
+          "Priority": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Priority picks among zones that overlap; higher wins.",
+            "minimum": -32768,
+            "maximum": 32767
+          },
+          "Size": {
+            "type": "object",
+            "description": "Size is the width and height of the area, in world units. A zone\nwithout a size does nothing.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ]
+          },
+          "Time": {
+            "type": "number",
+            "format": "float",
+            "description": "Time is how long the camera takes to move in and out, in seconds. 0\nmeans DefaultZoneTime, and a negative time jumps.",
+            "x-editor": {
+              "step": 0.1,
+              "unit": "s"
+            }
+          },
+          "Zoom": {
+            "type": "number",
+            "format": "float",
+            "description": "Zoom is the zoom inside the zone. 0 keeps the room's.",
+            "x-editor": {
+              "min": 0,
+              "step": 0.25
+            }
+          }
+        },
+        "x-order": [
+          "Size",
+          "Mode",
+          "Axes",
+          "Zoom",
+          "Free",
+          "Time",
+          "Priority"
+        ]
+      }
+    },
+    {
       "name": "Collider",
       "doc": "Collider gives an entity with a gfx.Transform a collision shape. The\nshape is axis-aligned: Transform.Scale scales Offset and Size (a negative\nscale mirrors), Transform.Rot is ignored.",
       "goType": "github.com/weakpixel/engine/runtime/collision.Collider",
@@ -2396,6 +2470,24 @@
       ]
     },
     {
+      "name": "CameraZone",
+      "label": "Camera zone",
+      "category": "Rooms",
+      "doc": "CameraZone gives a part of a room a camera of its own: limits, zoom, mode.",
+      "goType": "github.com/weakpixel/engine/editor/feature.CameraZone",
+      "components": [
+        {
+          "component": "CameraZone",
+          "init": {
+            "Size": {
+              "X": 320,
+              "Y": 180
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Collision",
       "label": "Collision",
       "category": "Physics",
@@ -2735,6 +2827,16 @@
       "features": [
         "Animation",
         "Sprite"
+      ]
+    },
+    {
+      "name": "CameraZone",
+      "label": "Camera zone",
+      "category": "Rooms",
+      "doc": "CameraZonePreset is a camera zone of one usual screen.",
+      "goType": "github.com/weakpixel/engine/editor/feature.CameraZonePreset",
+      "features": [
+        "CameraZone"
       ]
     },
     {

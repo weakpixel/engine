@@ -108,3 +108,45 @@ func TestSetCameraStages(t *testing.T) {
 		t.Errorf("room: negative damping gave %v, %v", out, err)
 	}
 }
+
+func TestSetRoomCameraAnchor(t *testing.T) {
+	doc, err := SetRoomCamera([]byte(testWorld), "b", &worldfile.Camera{Mode: "static", Blend: f64(0.25)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := SetRoomCameraAnchor(doc, "b", &worldfile.Vec{X: 12, Y: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := mustWorld(t, got).Room("b")
+	if c := r.Camera; c.Anchor == nil || *c.Anchor != (worldfile.Vec{X: 12, Y: 8}) || c.Mode != "static" || *c.Blend != 0.25 {
+		t.Errorf("camera = %+v", c)
+	}
+	// A resize from the left moves the corner, not the camera.
+	moved, err := ResizeRoom(got, "b", worldfile.Vec{X: 48}, worldfile.Vec{X: 80, Y: 32}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := mustWorld(t, got).Rooms[1].Position
+	if r, _ := mustWorld(t, moved).Room("b"); *r.Camera.Anchor != (worldfile.Vec{X: 12 + was.X - 48, Y: 8 + was.Y}) {
+		t.Errorf("anchor after the resize = %+v, the room was at %+v", r.Camera.Anchor, was)
+	}
+	if back, err := SetRoomCameraAnchor(got, "b", nil); err != nil || !bytes.Equal(back, doc) {
+		t.Errorf("removing gave different text (err %v):\n%s", err, back)
+	}
+	// A room without a block gets one, and loses it again.
+	only, err := SetRoomCameraAnchor([]byte(testWorld), "a", &worldfile.Vec{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := mustWorld(t, only).Room("a"); r.Camera == nil || r.Camera.Anchor == nil {
+		t.Errorf("room a = %+v", r.Camera)
+	}
+	if back, err := SetRoomCameraAnchor(only, "a", nil); err != nil || string(back) != testWorld {
+		t.Errorf("removing the only field (err %v):\n%s", err, back)
+	}
+	_, err = SetRoomCameraAnchor(doc, "nope", nil)
+	wantErr(t, err, "nope")
+	_, err = SetWorldCamera(doc, &worldfile.Camera{Anchor: &worldfile.Vec{}})
+	wantErr(t, err, "camera.anchor: only a room's camera block can set it")
+}

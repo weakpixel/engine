@@ -73,8 +73,7 @@ A host ignores names it does not know, and the [evolution rules](tool-protocol.m
 | `world.room-effects` | A room's `effects` are read, `clear` and `params` only; an older build ignores them. |
 | `world.room-own-effects` | All of their fields, on every layer. |
 | `world.layer-chunks`, `world.layer-glow` | A tile layer's `chunked` is read, and `glow` of a layer's effect draws; an older build ignores them. |
-| `world.image-scroll` | An image layer's `scroll` is read; an older build refuses it. |
-| `world.effect-from`, `world.one-way-tiles` | A layer's `effectFrom` and a tile layer's `oneWay` are read; an older build refuses them. |
+| `world.effect-from`, `world.image-scroll`, `world.one-way-tiles`, `world.room-camera` | A layer's `effectFrom`, an image layer's `scroll`, a tile layer's `oneWay` and a room's `camera.anchor` are read; an older build refuses them. |
 | `world.screen-layers` | `screen` of an objects layer is read and told in `layers`; an older build refuses it. |
 | `game.config` | The build reads the text of `game.json` from the page's `gameConfig`. |
 | `game.post-live` | The host may send `postEffects`. |

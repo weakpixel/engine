@@ -1,9 +1,11 @@
 package editor
 
 import (
+	"image"
 	"strings"
 	"testing"
 
+	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/camera"
 )
@@ -29,6 +31,12 @@ func TestCameraFrame(t *testing.T) {
 		{"fill", camera.Settings{Zoom: camera.Zoom{Mode: camera.ZoomFill}}, 1, room},
 		{"fit-width on a taller room", camera.Settings{Zoom: camera.Zoom{Mode: camera.ZoomFitWidth}}, 1, gfx.Rect{
 			Min: gfx.Vec2{X: 100, Y: 380 - 180}, Max: gfx.Vec2{X: 740, Y: 380 + 180}}},
+		{"anchor of a static camera", camera.Settings{Mode: camera.FollowStatic, Anchor: gfx.Vec2{X: 300, Y: 400}, Anchored: true}, 1,
+			gfx.Rect{Min: gfx.Vec2{X: 140, Y: 310}, Max: gfx.Vec2{X: 460, Y: 490}}},
+		{"anchor at the edge", camera.Settings{Mode: camera.FollowStatic, Anchor: gfx.Vec2{X: 100, Y: 560}, Anchored: true}, 1,
+			gfx.Rect{Min: gfx.Vec2{X: 100, Y: 380}, Max: gfx.Vec2{X: 420, Y: 560}}},
+		{"anchor of another mode", camera.Settings{Anchor: gfx.Vec2{X: 300, Y: 400}, Anchored: true}, 1,
+			gfx.Rect{Min: gfx.Vec2{X: 260, Y: 290}, Max: gfx.Vec2{X: 580, Y: 470}}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -75,5 +83,90 @@ func TestWorldCameraPlayStop(t *testing.T) {
 	f.s.Stop()
 	if cam := f.e.Camera(); cam.Pos != editCam.Pos || cam.Zoom != editCam.Zoom {
 		t.Errorf("Stop: camera pos %v zoom %v, want the editor's %v at %v", cam.Pos, cam.Zoom, editCam.Pos, editCam.Zoom)
+	}
+}
+
+// staticRoom opens the room start, 64 by 32 at (-64, 32), with a static
+// camera and a game screen of 16 by 8.
+func staticRoom(t *testing.T, block string, objects ...string) *fixture {
+	t.Helper()
+	text := strings.Replace(worldText(startAt, "[0]", objects...), `"id":"start","name":"Start",`,
+		`"id":"start","name":"Start","camera":`+block+`,`, 1)
+	f := worldFixture(t, "w.world.json#start", text)
+	f.s.cfg.Screen = image.Pt(16, 8)
+	f.s.SetRoomCameraDrag(true)
+	f.update()
+	f.events = nil
+	return f
+}
+
+func (f *fixture) cameraDrags() (drags []RoomCamera) {
+	for _, ev := range f.events {
+		if c, ok := ev.(RoomCamera); ok {
+			drags = append(drags, c)
+		}
+	}
+	return drags
+}
+
+// TestDragStaticCamera: the cross of a static camera follows the cursor by
+// whole pixels, as far as its view stays in the room, and one drag is one
+// event.
+func TestDragStaticCamera(t *testing.T) {
+	f := staticRoom(t, `{"mode":"static"}`)
+	at := func(x, y float32) gfx.Vec2 { return gfx.Vec2{X: x, Y: y} }
+	f.dragWorld(at(-32, 48), at(-42.2, 52.1))
+	if got := f.cameraDrags(); len(got) != 1 || got[0] != (RoomCamera{Room: "start", At: at(22, 20)}) {
+		t.Fatalf("events %+v, want one at (22, 20)", got)
+	}
+	if c, ok := f.s.staticCamera(); !ok || c != at(-42, 52) {
+		t.Errorf("the cross is at %v, want (-42, 52)", c)
+	}
+	// The view of 16 by 8 stops at the room's corner.
+	f.events = nil
+	f.dragWorld(at(-42, 52), at(-300, 300))
+	if got := f.cameraDrags(); len(got) != 1 || got[0].At != at(8, 28) {
+		t.Errorf("events %+v, want one at (8, 28)", got)
+	}
+	f.events = nil
+	f.clickWorld(at(-56, 60))
+	f.dragWorld(at(-20, 40), at(-24, 44)) // beside the cross
+	f.s.SetRoomCameraDrag(false)
+	f.dragWorld(at(-56, 60), at(-40, 44))
+	if got := f.cameraDrags(); len(got) != 0 {
+		t.Errorf("events %+v, want none", got)
+	}
+}
+
+func TestStaticCameraOnlyInItsMode(t *testing.T) {
+	f := staticRoom(t, `{"mode":"smooth","anchor":{"x":10,"y":10}}`)
+	f.dragWorld(gfx.Vec2{X: -32, Y: 48}, gfx.Vec2{X: -42, Y: 52})
+	if got := f.cameraDrags(); len(got) != 0 {
+		t.Errorf("events %+v, want none", got)
+	}
+}
+
+// TestCameraZoneResize: a zone has the knobs of a collider, and the frame of
+// a selected zone is one game screen in its middle.
+func TestCameraZoneResize(t *testing.T) {
+	zone := `{"id":"zone","layer":"back","components":{"Transform":{"Pos":{"X":8,"Y":8}},"CameraZone":{"Size":{"X":24,"Y":16},"Zoom":2}}}`
+	f := staticRoom(t, `{"mode":"smooth"}`, zone)
+	f.s.Select("zone")
+	f.events = nil
+	f.dragWorld(gfx.Vec2{X: -32, Y: 56}, gfx.Vec2{X: -24, Y: 60})
+	z := ecs.GetComp[camera.Zone](f.e.World(), f.entity("zone"))
+	if z.Size != (gfx.Vec2{X: 32, Y: 20}) {
+		t.Errorf("size %v, want (32, 20)", z.Size)
+	}
+	if ev := f.lastEdit(); ev.Component != CameraZoneKey || !strings.Contains(string(ev.JSON), `"X":32`) {
+		t.Errorf("edit %+v", ev)
+	}
+	area := z.Rect(gfx.Vec2{X: -56, Y: 40})
+	frame, ok := f.s.zoneFrame(*z, area)
+	if want := (gfx.Rect{Min: gfx.Vec2{X: -44, Y: 48}, Max: gfx.Vec2{X: -36, Y: 52}}); !ok || frame != want {
+		t.Errorf("frame %v, want %v", frame, want)
+	}
+	if ic := markerIconFor(f.e.World(), f.entity("zone")); ic.component != CameraZoneKey {
+		t.Errorf("icon of %q", ic.component)
 	}
 }

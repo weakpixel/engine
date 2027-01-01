@@ -70,6 +70,9 @@ func (f *File) check() error {
 		e.add("tileSize", "must be positive, got %dx%d", f.TileSize.X, f.TileSize.Y)
 	}
 	f.Camera.check(&e, "camera")
+	if f.Camera != nil && f.Camera.Anchor != nil {
+		e.add("camera.anchor", "only a room's camera block can set it, because rooms have different sizes")
+	}
 	checkBorders(&e, "borders", f.Borders)
 	checkScript(&e, "script", f.Script)
 	f.Props.check(&e, "props")

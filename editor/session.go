@@ -183,7 +183,10 @@ type Session struct {
 	// (SetRoomMultiSelect).
 	roomSelection []string
 	roomMulti     bool
-	play          bool
+	// roomCameraDrag lets the cross of a static camera be dragged
+	// (SetRoomCameraDrag).
+	roomCameraDrag bool
+	play           bool
 	// paused holds Play still (Session.Pause); stepping runs one tick of a
 	// paused game.
 	paused   bool

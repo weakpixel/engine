@@ -129,6 +129,7 @@ var apiDocs = map[string]string{
 	// Collision.
 	"collision.QueryPoint":               "Returns the entities whose colliders contain the point and have one of the categories, ranged as for e := range ....",
 	"collision.QueryRect":                "Returns the entities whose colliders overlap the rect and have one of the categories, ranged as for e := range ....",
+	"camera.SetFollow":                   "Changes how the camera follows while the game runs: a dict with the names and units of the camera block of a world, such as dict{\"lookAhead\": dict{\"on\": true, \"distance\": 96}}. It goes over the settings of the game, the room and a camera zone; fields it leaves out stay as they are. Calls add up until camera.ResetFollow or the next world.",
 	"collision.Overlaps":                 "Reports whether an entity's collider or a solid tile of one of the categories overlaps the rect. The options, which may be left out, say what does not count.",
 	"collision.OverlapOpts":              "What collision.Overlaps leaves out; without fields, nothing.",
 	"collision.OverlapOpts.Except":       "An entity that does not count, such as self.",

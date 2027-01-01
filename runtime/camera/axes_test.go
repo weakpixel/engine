@@ -2,6 +2,7 @@ package camera
 
 import (
 	"testing"
+	"time"
 
 	"github.com/weakpixel/engine/gfx"
 )
@@ -128,6 +129,43 @@ func TestFollowStatic(t *testing.T) {
 		s.tick()
 		if !near(s.cam.Pos, vec(1400, 300), 0.01) {
 			t.Errorf("Pos = %v, want (1400, 300)", s.cam.Pos)
+		}
+	})
+}
+
+// TestStaticAnchor: a static camera stands on the anchor, inside Bounds, and
+// no other mode reads it.
+func TestStaticAnchor(t *testing.T) {
+	bounds := gfx.Rect{Max: vec(1000, 600)}
+	tests := []struct {
+		name string
+		rig  Rig
+		want gfx.Vec2
+	}{
+		{"static", Rig{Mode: FollowStatic, Bounds: bounds, Anchor: vec(300, 400), Anchored: true}, vec(300, 400)},
+		{"not anchored", Rig{Mode: FollowStatic, Bounds: bounds, Anchor: vec(300, 400)}, vec(500, 300)},
+		{"the view stays inside", Rig{Mode: FollowStatic, Bounds: bounds, Anchor: vec(10, 590), Anchored: true}, vec(160, 510)},
+		{"without bounds", Rig{Mode: FollowStatic, Anchor: vec(-50, 40), Anchored: true}, vec(-50, 40)},
+		{"on a locked axis", Rig{Mode: FollowStatic, Axes: AxesX, Bounds: bounds, Anchor: vec(300, 400), Anchored: true}, vec(300, 400)},
+		{"another mode", Rig{Bounds: bounds, Anchor: vec(300, 400), Anchored: true}, vec(400, 200)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t, &tc.rig)
+			s.spawn(vec(400, 200), Target{})
+			s.tick()
+			if !near(s.cam.Pos, tc.want, 0.01) {
+				t.Errorf("Pos = %v, want %v", s.cam.Pos, tc.want)
+			}
+		})
+	}
+	t.Run("blend", func(t *testing.T) {
+		s := newScene(t, &Rig{Mode: FollowStatic, Blend: 100 * time.Millisecond, Bounds: bounds})
+		s.tick()
+		s.rig.Anchor, s.rig.Anchored = vec(300, 300), true
+		s.tick()
+		if x := s.cam.Pos.X; x <= 300 || x >= 500 {
+			t.Errorf("x = %v after a tick, want it on its way", x)
 		}
 	})
 }

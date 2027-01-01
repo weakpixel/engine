@@ -292,6 +292,9 @@ func (b *Bridge) settings(m inbound) {
 	if m.RoomMultiSelect != nil {
 		b.SetRoomMultiSelect(*m.RoomMultiSelect)
 	}
+	if m.RoomCamera != nil {
+		b.SetRoomCameraDrag(*m.RoomCamera)
+	}
 	if m.Band != nil {
 		if err := b.SetBand(*m.Band); err != nil {
 			b.sendError(fmt.Errorf("bridge: settings: %w", err))
@@ -670,6 +673,8 @@ func (b *Bridge) event(ev editor.Event) {
 		b.send(selectionMsg{Type: "selection", IDs: ids})
 	case editor.RoomMove:
 		b.send(roomMoveMsg{Type: "roomMove", Room: ev.Room, X: ev.X, Y: ev.Y})
+	case editor.RoomCamera:
+		b.send(roomCameraMsg{Type: "roomCamera", Room: ev.Room, X: ev.At.X, Y: ev.At.Y})
 	case editor.RoomsMove:
 		msg := roomsMoveMsg{Type: "roomsMove", Moves: make([]roomPosition, len(ev.Moves))}
 		for i, m := range ev.Moves {

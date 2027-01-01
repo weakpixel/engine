@@ -38,12 +38,18 @@ type Rig struct {
 	// Axes is the axes the camera follows; "" means both. A locked axis
 	// sits at the center of Bounds (see FollowAxes).
 	Axes FollowAxes
+	// Anchor is where the camera stands in the static mode when Anchored is
+	// set, in world units: the center of the view, which still stays inside
+	// Bounds. Without Anchored a static camera stands at the center of
+	// Bounds. Other modes ignore both.
+	Anchor   gfx.Vec2
+	Anchored bool
 	// Zoom is the zoom policy: which Camera.Zoom the rig writes. The zero
 	// Zoom leaves the zoom to the game.
 	Zoom Zoom
 	// Blend is the time constant of the easing of Bounds and zoom changes
 	// (each tick covers 1 - exp(-dt/Blend) of the remaining change), and
-	// of the static mode's move to the bounds' center. Zero means no
+	// of the static mode's move to its place. Zero means no
 	// easing: a change takes effect at once. A snap, the first tick, and a
 	// change to or from zero Bounds jump.
 	Blend time.Duration
@@ -162,6 +168,11 @@ type viewState struct {
 // on its own the first tick it has a target after a tick without one, and
 // when TeleportDistance is exceeded. Snap ends a [Rig.Glide].
 func (r *Rig) Snap() { r.state.snap, r.glide = true, glide{} }
+
+// Pending reports whether Snap or Glide was called and the next tick with a
+// target has not run yet. Code that wants to glide for a small reason checks
+// it, to leave a jump or a glide for a bigger one alone.
+func (r *Rig) Pending() bool { return r.state.snap }
 
 // reset puts the state on goal, as a snap does.
 func (r *Rig) reset(goal gfx.Vec2) {

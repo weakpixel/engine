@@ -88,6 +88,7 @@ func (rt *Runtime) buildEnv() *goscript.Env {
 
 	addInput(env)
 	rt.addTween(env)
+	rt.addCamera(env)
 	rt.addCollision(env)
 	rt.addRooms(env)
 	addSpeech(env)
