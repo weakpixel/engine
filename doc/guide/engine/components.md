@@ -225,6 +225,8 @@ Package `collision` has `Collider`: a rect, circle or anim-body shape with its c
 
 ## Room components
 
+Package `camera` has `CameraTarget` (`camera.Target` in Go, [the target](camera.md#target)) and `CameraZone` (`camera.Zone`, [zones](camera.md#camera-zones)).
+
 Package `room` has its own components (`room.Exit`, `room.Spawn`, `room.Traveler` in Go): `RoomExit`, `SpawnPoint` and the tag `RoomTraveler`. See [rooms.md](rooms.md#exits-spawns-and-travelers).
 
 ## Speech components

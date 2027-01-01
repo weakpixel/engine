@@ -110,11 +110,48 @@ e.CameraRig().Bounds = r.Bounds() // the camera sits at the center of the bounds
 ```
 
 - The camera sits at the center of `Rig.Bounds`. For a room of a [world](worlds.md#camera) that is the room's center.
+- To place it somewhere else, set `Rig.Anchor` to the point at the center of the view, in world units, and `Rig.Anchored` to true. In a world file the room's [`camera.anchor`](worlds.md#camera) does that, and in the room view of the editor you drag the cross.
 - It ignores the `Target`, and moves the camera with or without one. This is the one mode in which the rig moves the camera when there is no `Target`.
 - With zero `Bounds` the camera stays where it is.
 - The view is still clamped to the bounds, and the [shake](#shake) still applies.
-- `Blend` eases the move when the bounds change; with `Blend` zero the camera jumps.
+- `Blend` eases the move when the bounds or the anchor change; with `Blend` zero the camera jumps.
 - The dead zone and look-ahead stages are off.
+
+## Camera zones
+
+A zone gives a part of a room a camera of its own: a boss arena the view does not leave, a cave that is zoomed out, a puzzle that stands still. It is an object with a `Transform` and a `CameraZone` (the preset Camera zone), so you place, resize and copy it like any other object:
+
+```json
+{
+  "id": "arena",
+  "components": {
+    "Transform": { "Pos": { "X": 400, "Y": 100 } },
+    "CameraZone": { "Size": { "X": 320, "Y": 180 }, "Zoom": 1.5 }
+  }
+}
+```
+
+| Field | Zero value | Meaning |
+| --- | --- | --- |
+| `Size` | | Width and height of the area, from `Transform.Pos`, its top-left corner. Rotation and scale are ignored. Without a size the zone does nothing |
+| `Mode` | the room's | The [follow mode](#modes) inside. `static` shows the center of the zone |
+| `Axes` | the room's | The [axes](#following-one-axis) the camera follows inside |
+| `Zoom` | the room's | A fixed zoom inside |
+| `Free` | `false` | `false` keeps the view inside the zone, `true` inside the room as everywhere else |
+| `Time` | 0.5 | Seconds the camera takes to move in and out. A negative time jumps |
+| `Priority` | 0 | Picks among zones that overlap; higher wins |
+
+- **Inside** is where the `Transform.Pos` of the followed `CameraTarget` is. The camera leaves the zone when the target is 4 units past its edge, so standing on the edge does not flip it.
+- **Several zones.** The highest `Priority` wins, then the smaller area, then the lower entity id.
+- **Moving in and out** is a [glide](#snapping): position and zoom arrive together, in every mode. A room that is entered inside a zone shows the zone at once.
+- **A zone smaller than the view** is centered in it, so for an arena or a puzzle of one screen the size is enough.
+- **The current room.** A zone counts in the room its center is in. At an [open border](rooms.md#open-borders) the view keeps to the zone and does not reach into the next room.
+- **From code.** Move, change, add or delete a zone at any time; the view goes along with one that moves. In a script it is `e.CameraZone`. Without a target the camera keeps its zone.
+- **Order.** A zone goes over the room's [camera block](worlds.md#camera), and [`SetFollow`](#changing-the-camera-while-the-game-runs) over the zone. `Rig.Bounds` that the game set come back after the zone. Settings it wrote to the rig itself don't: use `SetFollow` or `Engine.SetCameraBase`.
+- **`Camera.Zoom`** of a game that sets the zoom itself is back after a zone with a `Zoom`.
+- **Mistakes.** A zone with an unknown `Mode` or `Axes` is ignored and reported once to `Config.OnAssetError`.
+
+The engine applies zones right before the follow camera, for a room of a world with or without the room director. `Config.NoRoomCamera` turns them off. Without `game.Engine`, `Zone.Rect` and `Zone.Over(settings, area)` are the parts to build on, and `System.Followed()` is the target's position.
 
 ## Following one axis
 
@@ -165,9 +202,9 @@ An unknown mode panics with `camera: unknown zoom mode "x"`, and `fixed` without
 
 ## Settings
 
-`camera.Settings{Mode, Axes, Zoom, Blend, Smooth, DeadZone, Spring, LookAhead, TeleportDistance}` is the part of the Rig that says how the camera behaves, as opposed to its state, `Bounds` and `Shake`. `Rig.Settings()` reads it and `Rig.SetSettings(s)` writes it without touching anything else, so the camera does not jump. `Settings.Check()` and `Rig.Check()` panic with the messages above; `SetSettings` checks first and then changes nothing.
+`camera.Settings{Mode, Axes, Anchor, Anchored, Zoom, Blend, Smooth, DeadZone, Spring, LookAhead, TeleportDistance}` is the part of the Rig that says how the camera behaves, as opposed to its state, `Bounds` and `Shake`. `Rig.Settings()` reads it and `Rig.SetSettings(s)` writes it without touching anything else, so the camera does not jump. `Settings.Check()` and `Rig.Check()` panic with the messages above; `SetSettings` checks first and then changes nothing.
 
-A [world file](worlds.md#camera) sets all of these per world and per room, and the engine applies them with `SetSettings` when a room spawns. Everything above stays usable from code with no world at all.
+A [world file](worlds.md#camera) sets these per world and per room, and the engine applies them with `SetSettings` when a room spawns. Everything above stays usable from code with no world at all.
 
 ## Snapping
 
@@ -179,7 +216,7 @@ A snap moves the camera straight to the goal. It clears the camera's previous vi
 - on the first tick with a target after a tick without one, for example the first tick of the game, or a room reload that spawns the target again.
 - when the goal is further than `TeleportDistance` from the follow position.
 
-**Gliding.** `Rig.Glide(d)` is a snap that takes its time: the camera moves within `d` from where it is to where the rig puts it, position and zoom, slowly at both ends and in every mode. Change the bounds or the settings first, then call it. `Rig.Gliding()` reports whether one runs, and `Snap()` ends it. The [room director](rooms.md#open-borders) slides from room to room with it.
+**Gliding.** `Rig.Glide(d)` is a snap that takes its time: the camera moves within `d` from where it is to where the rig puts it, position and zoom, slowly at both ends and in every mode. Change the bounds or the settings first, then call it. `Rig.Gliding()` reports whether one runs, and `Snap()` ends it. `Rig.Pending()` reports whether a snap or a glide waits for the next tick. The [room director](rooms.md#open-borders) slides from room to room with it.
 
 ## Shake
 
@@ -226,6 +263,39 @@ When a `game.Tool` pauses the game, the camera stage is skipped like every other
 ## In scripts
 
 The `camera` namespace calls the rig: `camera.AddTrauma(0.2)`, `camera.Snap()`, `camera.SetBounds(rect.XYWH(0, 0, w, h))`, `camera.Pos()`, `camera.Zoom()`, `camera.SetZoom(2)` and `camera.Follow(e)`, which moves the `camera.Target` to `e` at the end of the stage. See [scripting](scripting.md#engine-namespaces).
+
+### What the camera shows
+
+`camera.ViewSize()` is the width and height of the world that the camera shows, and `camera.View()` the rectangle. Both follow the zoom and the size of the game's screen, so use them in place of half the screen in numbers:
+
+```go
+// Keeps a storm cloud just outside the right edge of the view.
+view := camera.ViewSize()
+self.Transform.Pos.X = camera.Pos().X + view.X/2 + 16
+```
+
+In `Simulate` they are the view of the tick before, like `camera.Pos()`, because the camera moves after the game. `ViewSize` allocates nothing; `View` makes a new `Rect`. A rotation does not count.
+
+### Changing the camera while the game runs
+
+`camera.SetFollow(dict)` changes how the camera follows, with the names and units of the [camera block](worlds.md#camera) of a world. A dash that looks further ahead:
+
+```go
+func startDash() {
+	camera.SetFollow(dict{"lookAhead": dict{"on": true, "distance": 96, "time": 0.1}})
+}
+
+func endDash() { camera.ResetFollow() }
+```
+
+- It goes over the settings of the game, the world, the room and a [zone](#camera-zones). Fields the dict leaves out stay as they are.
+- Calls add up, and `camera.ResetFollow()` takes all of them back, so a script need not know the values before.
+- The camera does not jump: the look-ahead eases by its own `time`, and the zoom by `blend`.
+- It stays when the hero goes to another room, and ends with the world: another world, a restarted one and Stop in the editor begin without it.
+- An unknown name or a wrong value is a script error that names it. `anchor` belongs to a room, so it is an error here.
+- It makes a dict, which allocates. Call it when something starts or ends, not in every tick.
+
+In Go it is `Engine.SetCameraFollow(worldfile.Camera)` and `Engine.ResetCameraFollow()`.
 
 ## Without game.Engine
 

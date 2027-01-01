@@ -45,6 +45,7 @@ cycle-key changes.
 
 | Edit | Starts in | Path | Text function |
 | --- | --- | --- | --- |
+| Drag the cross of a static camera | The room view | Message `roomCamera` | `worldedit.SetRoomCameraAnchor` |
 | Drag one or several rooms, create a room, resize a room | The overview | Message `roomMove`, `roomsMove`, `roomCreate`, `roomResize` | `worldedit.MoveRoom`, `MoveRooms`, `CreateRoom`, `ResizeRoom` |
 | Paint tiles | A room view | Message `tiles`, `tileLayerResize` | `worldedit.SetTiles`, `ResizeTileLayer` |
 | Paste or duplicate rooms | The overview | Message `roomsCopy` | `worldedit.DuplicateRooms` |
