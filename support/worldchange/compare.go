@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/weakpixel/engine/formats/worldfile"
+	"github.com/weakpixel/engine/internal/worlddocs"
 )
 
 // CompareText decodes and compares two complete world documents. Formatting
@@ -32,7 +34,8 @@ func CompareText(old, next []byte) (Set, error) {
 // does not decode in one of the documents counts as changed in every part. It
 // returns an error only for a nil document.
 //
-// Cost: it decodes the rooms whose text differs, and no others.
+// Cost: it decodes the rooms whose text differs, and no others; one that the
+// running engine has decoded from the same File is not decoded again.
 func Compare(old, next *worldfile.File) (Set, error) {
 	if old == nil || next == nil {
 		return Set{}, fmt.Errorf("nil world document")
@@ -97,8 +100,8 @@ func changeOfRoom(old, next *worldfile.File, before, after worldfile.RoomRef) Ki
 	if bytes.Equal(before.Raw, after.Raw) {
 		return 0
 	}
-	b, berr := old.Room(before.ID)
-	a, aerr := next.Room(after.ID)
+	b, berr := worlddocs.Room(old, before.ID)
+	a, aerr := worlddocs.Room(next, after.ID)
 	if berr != nil || aerr != nil {
 		return RoomPlacement | RoomGeometry | RoomTiles | RoomObjects
 	}
@@ -233,13 +236,11 @@ func compareRoom(a, b *worldfile.Room) RoomChange {
 		!jsonEqual(a.Props, b.Props) {
 		out.Kind |= Metadata
 	}
-	if !jsonEqual(a.Layers, b.Layers) {
-		if roomLayerGeometryChanged(a.Layers, b.Layers) {
-			out.Kind |= RoomGeometry
-		}
-		if roomLayerTilesChanged(a.Layers, b.Layers) {
-			out.Kind |= RoomTiles
-		}
+	if roomLayerGeometryChanged(a.Layers, b.Layers) {
+		out.Kind |= RoomGeometry
+	}
+	if roomLayerTilesChanged(a.Layers, b.Layers) {
+		out.Kind |= RoomTiles
 	}
 	if !jsonEqual(a.Effects, b.Effects) {
 		out.Kind |= LayerPresentation
@@ -280,7 +281,9 @@ func roomLayerTilesChanged(a, b map[string]worldfile.RoomLayer) bool {
 		ids[id] = struct{}{}
 	}
 	for id := range ids {
-		if !jsonEqual(a[id].Tiles, b[id].Tiles) {
+		// Cell by cell, not as JSON like the small parts: a room can have
+		// tens of thousands of cells, and an editor compares it on every edit.
+		if !slices.Equal(a[id].Tiles, b[id].Tiles) {
 			return true
 		}
 	}

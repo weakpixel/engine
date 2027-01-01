@@ -4,6 +4,7 @@ import (
 	"github.com/weakpixel/asset"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/internal/worlddocs"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/tilemap"
 )
@@ -18,6 +19,7 @@ import (
 // asset.Store.Get: valid until the next asset.Server.Update.
 type World struct {
 	// File is the decoded document, checked except for its rooms' contents.
+	// It is read-only: the engine shares it with every reader of the text.
 	File *worldfile.File
 	// Layers is the table of the world's layer ids.
 	Layers LayerTable
@@ -43,7 +45,7 @@ type worldSpec struct {
 type worldLoader struct{}
 
 func (worldLoader) Decode(ctx *asset.DecodeContext, data []byte) (worldSpec, error) {
-	f, err := worldfile.Decode(data)
+	f, err := worlddocs.Decode(data) // shared: World.File is only read
 	if err != nil {
 		return worldSpec{}, err
 	}

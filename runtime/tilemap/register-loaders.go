@@ -14,5 +14,5 @@ func RegisterLoaders(srv *asset.Server) {
 	atlases := render.AtlasStoreOf(srv) // panics if the render loaders are missing
 	sprites := render.SpriteStoreOf(srv)
 	tilesets := asset.Register[Tileset, tilesetSpec](srv, tilesetLoader{atlases: atlases, sprites: sprites}, Tileset{})
-	asset.Register[Map, roomMapFile](srv, mapLoader{tilesets: TilesetStore{tilesets}, sprites: sprites, docs: &worldDocs{}}, Map{})
+	asset.Register[Map, roomMapFile](srv, mapLoader{tilesets: TilesetStore{tilesets}, sprites: sprites}, Map{})
 }

@@ -35,7 +35,7 @@ The rejected options were a room spawner inside the editor, which would copy and
 The session spawns its maps with `NoObjects` and the open room's objects itself, so that `Apply` can diff them by id.
 
 **Only the open room applies.**
-`Apply` decodes the world's header and the open room (`worldfile.DecodeRoom`) and diffs that room's objects by id.
+`Apply` decodes the world's header and the open room and diffs that room's objects by id.
 A change to another room reloads only that room's map, so the cost of an edit does not grow with the world.
 A map whose layer structure is unchanged (only tiles or the position changed) reloads in place or moves; another change spawns it again.
 A change to the world's layer list (an id, the order, a kind, a tileset list, a draw option, a `ySort` or an `effect`) spawns every map again, because a map keeps the bands and effects it was spawned with, and the engine installs the world's layers again when the loaded world is a newer version.

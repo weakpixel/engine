@@ -15,8 +15,6 @@ import (
 type mapLoader struct {
 	tilesets TilesetStore
 	sprites  render.SpriteStore
-	// docs keeps decoded world documents for room keys (world-docs.go).
-	docs *worldDocs
 }
 
 // IsRoomKey reports whether key names a room of a native world: a
@@ -30,7 +28,7 @@ func (l mapLoader) Decode(ctx *asset.DecodeContext, data []byte) (roomMapFile, e
 	if !fileformat.HasSuffix(ctx.Key.Path, worldfile.Suffix) {
 		return roomMapFile{}, fmt.Errorf("not a room of a world: want <name>%s#<room>", worldfile.Suffix)
 	}
-	return decodeRoom(ctx, l.docs, data)
+	return decodeRoom(ctx, data)
 }
 
 func (l mapLoader) Finish(ctx *asset.FinishContext, dec roomMapFile) (Map, error) {

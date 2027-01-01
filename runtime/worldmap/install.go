@@ -8,7 +8,6 @@ import (
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/render"
-	"github.com/weakpixel/engine/support/worldchange"
 )
 
 // Installed is the layers of a world, installed into a renderer's configuration:
@@ -67,11 +66,9 @@ func Install(w *World, layers *render.LayerConfig, groups *render.GroupConfig) (
 // use [Installed.Uninstall] and [Install] then. The error is Install's for an
 // effect that overlaps a group of the game; nothing is changed then either.
 func (in *Installed) Update(w *World) (bool, error) {
-	change, err := worldchange.Compare(in.file, w.File)
-	if err != nil {
-		return false, err
-	}
-	if change.Kind.Has(worldchange.LayerTopology) || !slices.Equal(in.table.ids, w.Layers.ids) {
+	// Only the layers count here. worldchange.Compare would also decode and
+	// compare every changed room, on every edit of a world in the editor.
+	if !sameLayers(in.file.Layers, w.File.Layers) || !slices.Equal(in.table.ids, w.Layers.ids) {
 		return false, nil
 	}
 	if err := in.apply(w); err != nil {
@@ -79,6 +76,12 @@ func (in *Installed) Update(w *World) (bool, error) {
 	}
 	in.table, in.file = w.Layers, w.File
 	return true, nil
+}
+
+// sameLayers reports whether a and b have the same layers in the same order,
+// by id and kind.
+func sameLayers(a, b []worldfile.Layer) bool {
+	return slices.EqualFunc(a, b, func(x, y worldfile.Layer) bool { return x.ID == y.ID && x.Kind == y.Kind })
 }
 
 // apply makes the render configuration follow w, whose layer ids are those
