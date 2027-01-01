@@ -94,10 +94,10 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "shaderparam may import the standard library and internal/marker only (no Ebiten, no render, no ecs)",
 		},
 		{
-			name:    "the JSON splice helper and the project file reader use the standard library only",
-			pkgs:    []string{"support/jsonedit", "support/project"},
+			name:    "the JSON splice helper, the project file reader and the test report use the standard library only",
+			pkgs:    []string{"support/jsonedit", "support/project", "support/testreport"},
 			allowed: func(dep string) bool { return false },
-			reason:  "jsonedit and project may depend on nothing but the standard library (they are shared by the tools and by editor hosts in other modules)",
+			reason:  "jsonedit, project and testreport may depend on nothing but the standard library (they are shared by the tools and by editor hosts in other modules)",
 		},
 		{
 			name:    "the script game settings use the JSON splice helper and the world format only",

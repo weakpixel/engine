@@ -77,6 +77,7 @@ func TestPackageSurface(t *testing.T) {
 		"support/jsonedit":      "support",
 		"support/project":       "support",
 		"support/release":       "support",
+		"support/testreport":    "support",
 		"support/tiledimport":   "support",
 		"support/worldedit":     "support",
 	} {

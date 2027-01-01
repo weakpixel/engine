@@ -63,6 +63,11 @@ func (t *tools) projectTools() []*mcp.Tool {
 			"Checks the asset library like `wpix assets check`: missing references, case mismatches, oversized textures and "+
 				"other findings, each with the file. Changes nothing.",
 			mcp.Object(nil), readOnly, t.checkAssets),
+		tool("run_tests", "Run the game's tests",
+			"Runs the tests of a script game like `wpix test`: the functions TestName(t) in its *_test.gs files. Returns how many passed, "+
+				"failed and were skipped, and each failed test with its problems (file, line, message) and what it printed. Needs the engine release "+
+				"that the project pins, which the first call downloads. Changes nothing in the project.",
+			mcp.Object(map[string]*mcp.Schema{"run": mcp.String("only tests whose name matches this regular expression (e.g. Hero)")}), readOnly, t.runTests),
 		tool("list_documents", "List documents",
 			"Lists the prefabs (*.prefab.json) and native worlds (*.world.json) of the asset library with their "+
 				"name and object count (a world: its objects in all rooms, and its room count). Changes nothing.",

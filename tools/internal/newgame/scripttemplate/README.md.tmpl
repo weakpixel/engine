@@ -5,6 +5,7 @@ A game on the [Weakpixel engine](https://github.com/weakpixel/engine), written i
 ```sh
 wpix run                              # play: WASD or the arrow keys walk, Shift runs; saved changes reload
 wpix run --web                        # the same game in the browser
+wpix test                             # the tests in assets/tests/, without a window
 wpix export --target windows_amd64    # a folder to ship, in build/export/windows_amd64/
 wpix export --target web              # a static site, in build/export/web/
 wpix eject                            # turn the folder into a Go module that runs the same game.gs
@@ -19,6 +20,7 @@ wpix eject                            # turn the folder into a Go module that ru
 | `assets/` | The asset library: `global/` loads at start, every other folder is a package (`start/` holds the first world) |
 | `assets/global/lib/walker/walker.gs` | The script system that walks the player |
 | `assets/global/input/player.bindings.json` | Which keys and pads trigger the actions |
+| `assets/tests/player_test.gs` | A test that plays the game; add more files `*_test.gs` next to it. Players never get this folder |
 | `.weakpixel.json` | The project file: the engine version `wpix run` downloads, and the asset root |
 | `.mcp.json`, `.claude/skills/weakpixel-mcp/` | Register `wpix mcp` for Claude Code, and a skill that tells it how to use it |
 

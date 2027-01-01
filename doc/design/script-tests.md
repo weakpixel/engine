@@ -2,6 +2,8 @@
 
 Design of the tests of a script game: package [`scripttest`](../../game/scriptgame/scripttest/runner.go), and what the language and the script runtime do for it.
 
+The guide is [script-tests.md](../guide/engine/script-tests.md).
+
 A test is a function `TestXxx(t)` in a file `*_test.gs`.
 In the folder of a script library it belongs to the library and sees its private names.
 The files directly in `tests/`, a top folder of the assets, are one package, `package tests`, for tests of the whole game.
@@ -57,3 +59,16 @@ Only a call that Go made outside the schedule can step aside; a system that trie
 
 The compiler checks calls on `t` without an annotation: `Env.HookPrefix` declares the parameter of every function named `TestXxx`.
 The types of `t` and `t.Player(i)` are made per runtime, since `t.Object` returns that runtime's `Entity` type.
+
+## The command
+
+- **`wpix test` starts the pinned `wpix-runtime --test`.**
+  The tests run on the engine the game ships with, and a CI machine downloads nothing else.
+  `wpix` checks the pinned version first, because an older runtime answers an unknown flag with its usage text.
+- **Finding no test is a failure.**
+  A wrong folder or a misspelled `--run` would otherwise be a green CI job.
+- **The JSON output has an end.**
+  Package [`testreport`](../../support/testreport/testreport.go) is the contract: a reader that sees no `end` event reports a run that broke off.
+  It uses the standard library only, so an editor host can import it.
+- **A Go project is refused.**
+  Its components are Go code that `wpix-runtime` does not have; `scripttest.Run` works from its own `go test`, with hooks for its host functions and systems.

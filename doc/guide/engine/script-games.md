@@ -25,6 +25,7 @@ wpix new mygame                       # game.json, game.gs, assets/, .weakpixel.
 cd mygame
 wpix run                              # downloads wpix-runtime of that version once, opens the window
 wpix run --web                        # the same game in the browser, with hot reload
+wpix test                             # runs the tests in assets/tests/ and next to the libraries
 wpix export --target windows_amd64    # build/export/windows_amd64/: mygame.exe, game files, packed assets
 wpix export --target web              # build/export/web/: a static site
 wpix eject                            # turns the folder into a Go module that runs the same game.gs
@@ -32,6 +33,7 @@ wpix eject                            # turns the folder into a Go module that r
 
 - [`wpix new`](../tools.md#new) writes a player that walks, a start room and input bindings, and pins the engine version in [`.weakpixel.json`](../project-file.md) (`"engine": "v0.2.0"`). The version pins the runtime: updating the engine is changing that line.
 - [`wpix run`](../tools.md#run) downloads the `wpix-runtime` of that version into a cache folder, checks its checksum, and runs it on the folder. Later runs work offline.
+- [`wpix test`](../tools.md#test) runs the game's [tests](script-tests.md) without a window.
 - [`wpix export`](../tools.md#export) writes the folder to ship: the runtime of the target platform named after the project, `game.gs`, `game.json`, and the assets as a packed library next to it. Copy the folder anywhere, it runs from any working folder, without hot reload. The `web` target is a static site for any file server.
 - [`wpix eject`](../tools.md#eject) is the way to Go: it adds a `go.mod` and a `main.go` that loads `game.gs` through [`scriptgame`](#go-mode), so Go systems and components can join the game.
 - Without a release (engine development), `wpix-runtime` also runs from source: `go run github.com/weakpixel/engine/tools/wpix-runtime [dir]`, and `WPIX_RUNTIME` makes `wpix run` use a local binary.

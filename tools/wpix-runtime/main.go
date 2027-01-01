@@ -4,6 +4,7 @@
 // a game.gs, an optional game.json and an assets folder, and no Go code.
 //
 //	wpix-runtime [--world key [--room id] [--spawn name]] [dir]
+//	wpix-runtime --test [--run regexp] [-v] [--json] [dir]
 //
 // dir defaults to the current folder; without a dir and without a game.gs
 // there, the command runs the exported game in the folder of its own
@@ -14,7 +15,8 @@
 // changed game.gs or game.json restarts the game in the same window (a version that fails
 // prints its errors and the old game keeps running). --world opens the game
 // in a room of that world instead of its own first one, also after a
-// restart. Built with -tags editor
+// restart. --test runs the tests the game has in goscript, without a window,
+// and ends with exit code 1 when one fails (see test.go). Built with -tags editor
 // it runs the level editor host instead (see main_editor.go). See
 // doc/guide/engine/script-games.md.
 package main
@@ -54,7 +56,16 @@ func run(args []string) int {
 	fs.StringVar(&start.World, "world", "", "asset key of the world to open instead of the game's own (*.world.json)")
 	fs.StringVar(&start.Room, "room", "", "room of --world to open (default: the world's default room)")
 	fs.StringVar(&start.Spawn, "spawn", "", "spawn point of the room to start on")
+	var tests testFlags
+	fs.BoolVar(&tests.test, "test", false, "run the tests of the game (*_test.gs) instead of the game, without a window")
+	fs.StringVar(&tests.run, "run", "", "with --test, run only the tests whose name matches this regular expression")
+	fs.BoolVar(&tests.verbose, "v", false, "with --test, list the tests that passed and what they printed")
+	fs.BoolVar(&tests.json, "json", false, "with --test, write one JSON object per line (package support/testreport)")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if err := tests.check(start); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
 	if err := checkStartFlags(start); err != nil {
@@ -65,6 +76,9 @@ func run(args []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	if tests.test {
+		return runTests(l, tests, os.Stdout, os.Stderr)
 	}
 	if err := checkStart(l, start); err != nil {
 		fmt.Fprintln(os.Stderr, err)

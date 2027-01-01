@@ -19,6 +19,7 @@ A script game describes the same engine in [`game.gs`](script-games.md).
 | [getting-started.md](getting-started.md) | A tour of the project `wpix new --go` creates: its files, adding a component and a system, the editor, tests |
 | [script-games.md](script-games.md) | Games with no Go code: `game.gs`, the `engine` setup calls, `wpix-runtime` |
 | [game-config.md](game-config.md) | `game.json`: the settings of a script game (title, window, screen, input, start room, effects) |
+| [script-tests.md](script-tests.md) | Tests written in goscript: play the game, press its controls, check the result; `wpix test`, GitHub Actions |
 | [goscript.md](goscript.md) | The goscript language, with examples that run |
 | [scripting.md](scripting.md) | `runtime/script`: goscript systems (struct types in libraries), components as `e.Name`, resources under `res`, `world`, queries, hot reload, costs |
 | [goscript-api.md](goscript-api.md) | Every built-in function and engine call of `.gs` scripts (generated) |
