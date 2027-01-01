@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.4](https://github.com/weakpixel/engine/compare/v0.7.3...v0.7.4) (2027-01-01)
+
+
+### Features
+
+* camera zones, a place for a static camera, and camera settings in scripts ([#214](https://github.com/weakpixel/engine/issues/214)) ([75f282b](https://github.com/weakpixel/engine/commit/75f282bbe4be7a7ed528db321a8f19c4676dadef))
+* check an area for entities and solid tiles ([#210](https://github.com/weakpixel/engine/issues/210)) ([b8dd68e](https://github.com/weakpixel/engine/commit/b8dd68ed01088a14872396e7f1f4e7f816dbf021))
+* gravity, impact speed and time scale in scripts ([#212](https://github.com/weakpixel/engine/issues/212)) ([d2323f1](https://github.com/weakpixel/engine/commit/d2323f13521bea6d9e53601ad42fd29a7acabb34))
+* rooms remember opened chests and collected items ([#211](https://github.com/weakpixel/engine/issues/211)) ([3461da8](https://github.com/weakpixel/engine/commit/3461da83cbeda2cac8df8a18f8ac85a9f52a8011))
+
+
+### Bug Fixes
+
+* **editor:** Play right after opening a room waits for its prefabs ([#213](https://github.com/weakpixel/engine/issues/213)) ([b750142](https://github.com/weakpixel/engine/commit/b750142f7d8917fb2705fc3053d29faf8a7b2fed))
+* rays between two solid tiles hit them ([#208](https://github.com/weakpixel/engine/issues/208)) ([8efc96d](https://github.com/weakpixel/engine/commit/8efc96de8e6885b1ff9103873b87fcd62d0f55c7))
+
 ## [0.7.3](https://github.com/weakpixel/engine/compare/v0.7.2...v0.7.3) (2027-01-01)
 
 
