@@ -21,6 +21,7 @@ jobs:
           go run ./tools/wpix new --no-git build/g
           build/rt.exe --shot build/out/start.png --shot-at 1,60 build/g
           build/ed.exe build/g/assets/global/sprites/player.png --shot build/out/tool.png
+      - run: for f in build/out/*.png; do echo "PNG $f"; base64 < $f | tr -d '\n\r'; echo; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: "shots-${{ matrix.os }}", path: build/out}
