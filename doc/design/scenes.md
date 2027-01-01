@@ -59,6 +59,18 @@ Decisions:
   It moves the camera to another room at the swap, because a dissolve from a room to itself shows nothing.
 - **The timing is a separate state machine** (`seq`, one event per tick), tested without an engine.
 
+Rooms remember objects that carry `Remember` ([guide](../guide/engine/rooms.md#rooms-that-remember), `runtime/room/memory.go`).
+
+- **Opt-in per object.**
+  Remembering everything would bring back half-dead enemies at odd places.
+- **Deleted or not, and the script's parameters.**
+  Parameters are the typed state of one entity and plain data already, so a chest needs one var and no save call.
+- **The state is merged into the record before the objects are read** (`tilemap.SpawnOptions.Saved`), so nothing shows for a tick that should be gone, and `Spawn` of a script sees the values.
+- **The director keeps it, not the engine.**
+  `LoadRoom` is also what the editor uses, and there a room must be as in its file.
+- **`Forget` also keeps the loaded rooms from saving.**
+  Otherwise a new game that starts from inside a room would bring that room's old state back at the unload.
+
 Open borders ([guide](../guide/engine/rooms.md#open-borders)) have the same director move the hero without a transition.
 Decisions:
 
@@ -87,7 +99,7 @@ Decisions:
   The view limits stop at such a border, the crossing holds the game, and `camera.Rig.Glide` moves the camera to its place in the new room.
   The glide is part of the camera, not of the director, so it ends exactly where the follow mode, the limits and the zoom of the new room put the view.
 
-Not built: a crossfade between skies, preloading during `Out`, saved room state (games save it in `OnUnload`), an editor gizmo beyond the debug shape.
+Not built: a crossfade between skies, preloading during `Out`, an editor gizmo beyond the debug shape.
 
 ## Scenes
 

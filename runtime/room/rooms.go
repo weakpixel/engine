@@ -193,6 +193,8 @@ type Rooms struct {
 	entries, exited uint64
 	// beforeLeave are the functions of BeforeLeave.
 	beforeLeave []func(Left)
+
+	memory memory
 }
 
 // run is the transition in progress.
@@ -442,6 +444,8 @@ func (r *Rooms) load() {
 		// The room is loaded again while it still stands, so its travelers
 		// must be out of it before the new one spawns.
 		r.takeTravelers(r.current)
+		// The new one starts as the old one is now.
+		r.save(r.current)
 	}
 	l, err := r.loadRoom(run.world, run.target, asTarget)
 	if err != nil {
@@ -487,6 +491,11 @@ func (r *Rooms) loadRoom(world, id string, purpose loadPurpose) (*game.Room, err
 	}
 	// Its effect values show from the swap, or once the hero walks in.
 	opts.KeepEffects = true
+	// A restarted world is as in its file. Its memory goes at the swap, since
+	// the old rooms stay when the load fails.
+	if restart := purpose == asTarget && r.run.enters && world == r.world; !restart {
+		opts.Saved = func(room string) map[string]tilemap.SavedObject { return r.memory.saved(world, room) }
+	}
 	opts.Gradual = opts.Gradual || beside
 	// The target spawns with its assets loaded, so in the tick of the swap: a
 	// frame before it would show both rooms, and the layers and effects of
@@ -562,6 +571,9 @@ func (r *Rooms) swap() {
 	if run.enters {
 		r.changeWorld(run.next)
 	} else {
+		if to == r.room && run.next != r.current {
+			r.stopSaving(r.current) // the new one has its state already
+		}
 		r.adopt(run.next)
 		if r.room != "" {
 			r.leave(Left{From: r.room, To: to, Room: r.current})

@@ -9,6 +9,7 @@ import (
 
 var (
 	CID_Exit     = ecs.RegisterComp[Exit]()
+	CID_Remember = ecs.RegisterComp[Remember]()
 	CID_Spawn    = ecs.RegisterComp[Spawn]()
 	CID_Traveler = ecs.RegisterComp[Traveler]()
 )
@@ -23,22 +24,31 @@ func init() {
 		Schema:    s0,
 		Decode:    god.DecodeFunc[Exit](),
 	})
-	s1 := god.MustParseSchema(`{"type":"object","properties":{"Name":{"type":"string"}},"x-order":["Name"]}`)
+	s1 := god.MustParseSchema(`{"type":"object","properties":{"Components":{"type":"array","nullable":true,"items":{"type":"string"}}},"x-order":["Components"]}`)
+	god.RegisterComponent(god.ComponentSchema{
+		Group:     "",
+		Name:      "Remember",
+		GoType:    "github.com/weakpixel/engine/runtime/room.Remember",
+		RuntimeID: CID_Remember,
+		Schema:    s1,
+		Decode:    god.DecodeFunc[Remember](),
+	})
+	s2 := god.MustParseSchema(`{"type":"object","properties":{"Name":{"type":"string"}},"x-order":["Name"]}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "SpawnPoint",
 		GoType:    "github.com/weakpixel/engine/runtime/room.Spawn",
 		RuntimeID: CID_Spawn,
-		Schema:    s1,
+		Schema:    s2,
 		Decode:    god.DecodeFunc[Spawn](),
 	})
-	s2 := god.MustParseSchema(`{"type":"object"}`)
+	s3 := god.MustParseSchema(`{"type":"object"}`)
 	god.RegisterComponent(god.ComponentSchema{
 		Group:     "",
 		Name:      "RoomTraveler",
 		GoType:    "github.com/weakpixel/engine/runtime/room.Traveler",
 		RuntimeID: CID_Traveler,
-		Schema:    s2,
+		Schema:    s3,
 		Decode:    god.DecodeFunc[Traveler](),
 	})
 }

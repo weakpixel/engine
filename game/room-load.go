@@ -62,6 +62,9 @@ type worldRoom struct {
 	// records are the spawned records of the room, by the entity of their
 	// root, for [Room.TakeObjects].
 	records map[ecs.Entity]spawnedRecord
+	// saved is what the room remembers of its objects, by id
+	// (tilemap.SpawnOptions.Saved).
+	saved map[string]tilemap.SavedObject
 	// decoder reads the objects of doc ahead of the spawn, nil before the
 	// room's prefabs are Ready and after the spawn (see
 	// Engine.decodeObjects).
@@ -231,7 +234,13 @@ func (e *Engine) spawnRoom(rm *Room) asset.State {
 		if err != nil {
 			return e.failWorldRoom(rm, err)
 		}
-		r.id, r.room, r.file, r.doc, r.table = room.ID, room, file, room.Document(), table
+		r.id, r.room, r.file, r.table = room.ID, room, file, table
+		if rm.opts.Saved != nil {
+			r.saved = rm.opts.Saved(room.ID)
+		}
+		if r.doc, err = savedDocument(room, r.saved); err != nil {
+			return e.failWorldRoom(rm, err)
+		}
 		if !r.data {
 			// The room is of this version of the world, so currentRoom need
 			// not decode it again.
@@ -276,7 +285,10 @@ func (e *Engine) spawnRoom(rm *Room) asset.State {
 		}
 		r.room, r.file, r.table = room, file, table
 		if !rm.opts.NoObjects {
-			r.doc, r.decoder = room.Document(), nil
+			r.decoder = nil
+			if r.doc, err = savedDocument(room, r.saved); err != nil {
+				return e.failWorldRoom(rm, err)
+			}
 		}
 	}
 	if st, err := e.prefabState(r.prefabs); err != nil {
