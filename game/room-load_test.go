@@ -785,6 +785,11 @@ func TestRoomTileCategories(t *testing.T) {
 			t.Errorf("%s: hit = %v, want %v", tt.name, got, tt.want)
 		}
 	}
+	// The spike's cell, from 1 to 7 of its 8 pixels.
+	spike := gfx.Rect{Min: gfx.Vec2{X: -55, Y: 57}, Max: gfx.Vec2{X: -49, Y: 63}}
+	if !space.Overlaps(spike, hazard, collision.OverlapOptions{}) || space.Overlaps(spike, wallLayer, collision.OverlapOptions{}) {
+		t.Error("the spike's area: want the hazard only")
+	}
 
 	files["t.tsj"] = tileset(`{"name":"collisionCategory","type":"int","value":1}`)
 	err := mustLoadRoom(t, newRoomEngine(t, files, nil), "w.world.json", "start").Err()

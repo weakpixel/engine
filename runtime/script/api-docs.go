@@ -127,11 +127,16 @@ var apiDocs = map[string]string{
 	"Ease":                "An easing curve for Tween.Ease, tween.Linear to tween.Step.",
 
 	// Collision.
-	"collision.QueryPoint": "Returns the entities whose colliders contain the point and have one of the categories, ranged as for e := range ....",
-	"collision.QueryRect":  "Returns the entities whose colliders overlap the rect and have one of the categories, ranged as for e := range ....",
-	"collision.Contacts":   "Returns what the entity touches, ranged as for other, normal := range ....",
-	"Hits":                 "The results of a collision query, ranged in a for loop.",
-	"Hits.Len":             "Returns the number of results.",
+	"collision.QueryPoint":                  "Returns the entities whose colliders contain the point and have one of the categories, ranged as for e := range ....",
+	"collision.QueryRect":                   "Returns the entities whose colliders overlap the rect and have one of the categories, ranged as for e := range ....",
+	"collision.Overlaps":                    "Reports whether an entity's collider or a solid tile of one of the categories overlaps the rect. The options, which may be left out, say what does not count.",
+	"collision.OverlapOptions":              "What collision.Overlaps leaves out; without fields, nothing.",
+	"collision.OverlapOptions.Except":       "An entity that does not count, such as self.",
+	"collision.OverlapOptions.SkipEntities": "Leaves out the entities, so that only tiles count.",
+	"collision.OverlapOptions.SkipTiles":    "Leaves out the tiles, so that only entities count.",
+	"collision.Contacts":                    "Returns what the entity touches, ranged as for other, normal := range ....",
+	"Hits":                                  "The results of a collision query, ranged in a for loop.",
+	"Hits.Len":                              "Returns the number of results.",
 
 	// Rooms.
 	"room.Load":      "Loads the room id of the world document (\"\" is its default room) into the running script's scene and returns the Room, which spawns once its assets are ready. To move the game to another room, use room.GoToWorld instead.",

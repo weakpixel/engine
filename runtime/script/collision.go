@@ -84,10 +84,14 @@ func hitsNext(vm *goscript.VM, v goscript.Value, state *goscript.Value) (goscrip
 
 var rectRType = reflect.TypeFor[xmath.Rect]()
 
-// addCollision registers the Hits type and collision.QueryPoint,
-// QueryRect and Contacts.
+// overlapOptions is collision.OverlapOptions in scripts.
+var overlapOptions = structTypeOf(reflect.TypeFor[collision.OverlapOptions](), "collision.OverlapOptions")
+
+// addCollision registers the types Hits and collision.OverlapOptions, and
+// collision.QueryPoint, QueryRect, Overlaps and Contacts.
 func (rt *Runtime) addCollision(env *goscript.Env) {
 	env.Type(hitsType)
+	env.Type(overlapOptions.t)
 	categories := func(c *goscript.Call, fn string, i int) (collision.Categories, error) {
 		n, err := c.Int(i)
 		if err != nil {
@@ -128,6 +132,36 @@ func (rt *Runtime) addCollision(env *goscript.Env) {
 			*list = append(*list, hit{e: e})
 		}
 		c.Return(v)
+		return nil
+	})
+	// Overlaps is registered here and not with +script:export, because its
+	// options may be left out.
+	env.TypedFunc("collision.Overlaps", goscript.Signature{
+		Params:   []goscript.ValueType{rectKind.typ, {Kind: goscript.KindInt}, goscript.HostValueType(overlapOptions.t)},
+		Results:  []goscript.ValueType{{Kind: goscript.KindBool}},
+		Variadic: true,
+	}, func(c *goscript.Call) error {
+		const fn = "collision.Overlaps"
+		if n := len(c.Args()); n != 2 && n != 3 {
+			return fmt.Errorf("%s: want 2 or 3 arguments, got %d", fn, n)
+		}
+		area, err := rectKind.from(c.VM(), c.Arg(0))
+		if err != nil {
+			return fmt.Errorf("%s: argument 1: %w", fn, err)
+		}
+		m, err := categories(c, fn, 1)
+		if err != nil {
+			return err
+		}
+		var opts collision.OverlapOptions
+		if len(c.Args()) == 3 {
+			p, _, err := overlapOptions.ptr(c.VM(), c.Arg(2))
+			if err != nil {
+				return fmt.Errorf("%s: argument 3: %w", fn, err)
+			}
+			opts = *(*collision.OverlapOptions)(p)
+		}
+		c.Return(goscript.Bool(collision.SpaceOf(rt.world).Overlaps(area, m, opts)))
 		return nil
 	})
 	env.Func("collision.Contacts", func(c *goscript.Call) error {
