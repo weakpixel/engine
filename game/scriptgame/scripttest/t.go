@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -135,6 +136,7 @@ func (m *match) addT(env *goscript.Env) {
 
 		"ExpectError": {call: expectError, params: types(stringType)},
 		"Run":         {call: run, params: types(stringType, anyType)},
+		"RunNew":      {call: runNew, params: types(stringType, anyType)},
 	}
 	maps.Copy(methods, controlMethods)
 	m.tType = newType("testing.T", methods)
@@ -440,16 +442,51 @@ func expectError(t hand, c *goscript.Call) error {
 }
 
 func run(t hand, c *goscript.Call) error {
-	name, err := c.String(1)
+	_, err := runPart(t, c, t.testT)
+	return err
+}
+
+// runNew runs a part in a new game. A function value belongs to the game it
+// was made in, so the test function runs again from its start for every part:
+// a game skips the parts that ran before, runs the next one and ends. The last
+// game finds no part left and gives the test its own result.
+func runNew(t hand, c *goscript.Call) error {
+	m := t.m
+	if m.current != m.top {
+		return errors.New("a part cannot start a new game: call it in the test function, not inside t.Run or t.RunNew")
+	}
+	i := m.nextPart
+	m.nextPart++
+	if i < len(m.parts) {
+		m.results = append(m.results, m.parts[i]...)
+		t.failedSub = t.failedSub || m.parts[i][0].Status == Failed
+		return nil
+	}
+	// The part has no parent: an error that the test expects must come in the
+	// test's own code, which the last game runs without the parts.
+	results, err := runPart(t, c, nil)
 	if err != nil {
 		return err
 	}
+	results[0].Log = m.log.String()
+	m.ran = results
+	t.stopped = true
+	return errStopped
+}
+
+// runPart runs the function of t.Run or t.RunNew as a subtest of t, whose
+// errors parent can expect, and returns its results, its own first.
+func runPart(t hand, c *goscript.Call, parent *testT) ([]Result, error) {
+	name, err := c.String(1)
+	if err != nil {
+		return nil, err
+	}
 	f, ok := c.Arg(2).AsFunc()
 	if !ok {
-		return errors.New("the last argument is not a function")
+		return nil, errors.New("the last argument is not a function")
 	}
 	m, pos := t.m, c.Pos()
-	sub := &testT{m: m, parent: t.testT, res: Result{Package: m.pkg, Test: t.res.Test + "/" + name, Key: pos.Filename, Line: pos.Line}}
+	sub := &testT{m: m, parent: parent, res: Result{Package: m.pkg, Test: t.res.Test + "/" + name, Key: pos.Filename, Line: pos.Line}}
 	at, before := len(m.results), m.ticks
 	m.results = append(m.results, Result{}) // its place, before those of its own subtests
 	begin := time.Now()
@@ -464,9 +501,9 @@ func run(t hand, c *goscript.Call) error {
 	}
 	if m.restart != nil { // a subtest chose the room: the whole test starts again
 		t.stopped = true
-		return errStopped
+		return nil, errStopped
 	}
-	return nil
+	return slices.Clone(m.results[at:]), nil
 }
 
 // text joins values with spaces.

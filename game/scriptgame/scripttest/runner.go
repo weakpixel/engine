@@ -81,7 +81,8 @@ type Result struct {
 	Problems []Problem
 	// SkipReason is what t.Skip was called with.
 	SkipReason string
-	// Log is what the test and the game printed. Subtests share their test's.
+	// Log is what the test and the game printed. Subtests share their test's,
+	// but a part of t.RunNew has the log of its own game.
 	Log string
 	// Elapsed is the real time it took, Ticks how many ticks the game ran.
 	Elapsed time.Duration
@@ -157,11 +158,14 @@ func (r *runner) runPackage(p testPackage) {
 	}
 }
 
-// runTest runs one test in a game of its own. loaded is false when the
+// runTest runs one test in a game of its own, and in one more for each part
+// it runs with t.RunNew. loaded is false when the
 // package did not load; the result is then the package's.
 func (r *runner) runTest(pkg string, f testFunc) (results []Result, loaded bool) {
 	begin := time.Now()
 	g, start := r.game, scriptgame.Start{}
+	var parts [][]Result
+	ticks := 0
 	for {
 		m, err := newMatch(r, g, pkg, start)
 		if err == nil {
@@ -177,10 +181,18 @@ func (r *runner) runTest(pkg string, f testFunc) (results []Result, loaded bool)
 			}
 			return []Result{res}, false
 		}
+		m.parts = parts
 		results = m.run(f)
 		m.close()
+		if m.ran != nil {
+			parts = append(parts, m.ran)
+			ticks += m.ticks
+			g, start = r.game, scriptgame.Start{}
+			continue
+		}
 		if m.restart == nil {
 			results[0].Elapsed = time.Since(begin)
+			results[0].Ticks += ticks
 			return results, true
 		}
 		// main asked engine.DirectRun before the test chose its room: make the

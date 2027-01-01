@@ -29,6 +29,20 @@ The files directly in `tests/`, a top folder of the assets, are one package, `pa
   Resources, library variables, rooms and the random seed start fresh, so the order of tests does not matter.
   Component types stay registered for the process, as when a game restarts in the editor.
   `script.Runtime.Close` and `goscript.Type.Release` give back the host types of each game, which are in a table of the process with a limited size.
+- **A part with a new game runs the test function again.**
+  A function value belongs to the VM of its game, so `t.RunNew` cannot take the part to another one.
+  Each game skips the parts that ran, runs the next and ends; the last game finds none left and gives the test its own result.
+  The cost is the code before the parts, once per part, which makes it a setup.
+  A part inside another part is refused, because skipping would need the whole path.
+  An error that the test itself expects does not count inside a part: the last game, which decides, would not see it.
+- **A test run has no textures.**
+  Ebiten uploads and frees images when it draws a frame.
+  A test run draws none, so the pixels of every picture of every finished test would stay in memory.
+  `game.Config.NoTextures` reads only the sizes, which also takes most of the time out of a start.
+  `gametest` keeps textures, since a Go test may draw.
+- **`t.Object` also finds travelers.**
+  The room director takes a traveler out of its room's list, but the engine keeps the ids of what was taken (`Engine.TakenObjects`).
+  The room's own object wins over one that came with the same id.
 - **Time is ticks.**
   The game runs headless with the configuration of `gametest`: no sound, assets finish inside the update that starts them, a fixed seed, no wall clock.
   A game without a tick rate gets 60, because the rate that another game in the process chose would stay.

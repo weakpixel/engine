@@ -124,3 +124,33 @@ func TestUploadImageTooBig(t *testing.T) {
 	other := func(image.Image) *ebiten.Image { panic("something else") }
 	mustPanic(t, "something else", func() { _, _ = uploadImage(img, other) })
 }
+
+// TestNoTextures checks that only the sizes of pictures are read.
+func TestNoTextures(t *testing.T) {
+	picture := pngFile(t, 16, 8, color.RGBA{R: 255, A: 255}).Data
+	var errs []error
+	srv := asset.NewServer(asset.Options{
+		FS:      fstest.MapFS{"cut.png": {Data: picture[:40]}, "junk.png": textFile("not an image")},
+		OnError: func(err error) { errs = append(errs, err) },
+	})
+	t.Cleanup(srv.Close)
+	RegisterLoaders(srv, LoaderOptions{NoTextures: true})
+	sc := srv.NewScope("s")
+	cut, junk := asset.Load[Texture](sc, "cut.png"), asset.Load[Texture](sc, "junk.png")
+	sprite := asset.Load[Sprite](sc, "cut.png")
+	for range 5 {
+		srv.Update()
+	}
+
+	textures := asset.StoreOf[Texture](srv)
+	size := image.Point{X: 16, Y: 8}
+	if got := textures.Get(cut); got.Size != size || got.Image.Bounds().Size() != size || got.Bytes != 16*8*4 {
+		t.Errorf("texture = %+v", got)
+	}
+	if got := asset.StoreOf[Sprite](srv).Get(sprite); got.Size.X != 16 || got.Size.Y != 8 {
+		t.Errorf("sprite size = %v", got.Size)
+	}
+	if textures.Err(junk) == nil || len(errs) != 1 {
+		t.Errorf("errors %v, want the one of junk.png", errs)
+	}
+}

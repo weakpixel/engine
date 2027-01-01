@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	"github.com/weakpixel/ecs"
@@ -56,8 +57,17 @@ type match struct {
 	restart *scriptgame.Start
 	started bool // Start or StartWorld was called
 
-	// current is the innermost test that runs, which gets the errors of the
+	// parts are the results of the t.RunNew parts that ran in earlier games
+	// of this test, one list per call, and nextPart counts the calls in this
+	// game. ran is the result of the part that ran in this game: the test
+	// then runs again, in a new game, for the next one.
+	parts    [][]Result
+	nextPart int
+	ran      []Result
+
+	// top is the running test function. current is the innermost test that runs, which gets the errors of the
 	// game; nil while the package loads, when they go to loadErrs.
+	top      *testT
 	current  *testT
 	loadErrs []error
 	results  []Result
@@ -84,6 +94,7 @@ func newMatch(r *runner, g *scriptgame.Game, pkg string, start scriptgame.Start)
 	cfg.OnAssetError = m.gameError
 	cfg.Input.OnError = m.gameError
 	cfg.Input.Source = nil
+	cfg.NoTextures = true
 	cfg, src := headless.Config(cfg)
 	m.engine = game.New(cfg)
 	m.input = newControls(m.engine.Input(), src)
@@ -155,6 +166,7 @@ func (m *match) run(f testFunc) []Result {
 		return []Result{{Package: m.pkg, Status: Failed, Problems: []Problem{{Message: "the tests do not compile"}}}}
 	}
 	t := &testT{m: m, res: Result{Package: m.pkg, Test: f.name, Key: f.key, Line: f.line}}
+	m.top = t
 	m.call(t, func() error { return m.rt.CallFunc(m.pkg, f.name, goscript.HostValue(m.tType, &hand{testT: t})) })
 	t.res.Log, t.res.Ticks = m.log.String(), m.ticks
 	return append([]Result{t.res}, m.results...)
@@ -272,7 +284,8 @@ func (m *match) startGame(t *testT, start scriptgame.Start) error {
 	return fmt.Errorf("the first room is not there after %d ticks", maxStartTicks)
 }
 
-// object returns the object id of the current room.
+// object returns the object id of the current room, or the one that came with
+// a traveler from another room and is in the current one now.
 func (m *match) object(id string) (goscript.Value, error) {
 	r := m.rooms().Current()
 	if r == nil || !r.Spawned() {
@@ -286,6 +299,14 @@ func (m *match) object(id string) (goscript.Value, error) {
 			return goscript.Value{}, fmt.Errorf("object %q was in room %s but is gone", id, r.ID())
 		}
 		return m.rt.EntityValue(o.Entity), nil
+	}
+	came := slices.DeleteFunc(m.engine.TakenObjects(id), func(en ecs.Entity) bool { return m.rooms().Of(en) != r })
+	switch len(came) {
+	case 0:
+	case 1:
+		return m.rt.EntityValue(came[0]), nil
+	default:
+		return goscript.Value{}, fmt.Errorf("%d objects %q came to room %s from other rooms: give them different ids", len(came), id, r.ID())
 	}
 	return goscript.Value{}, fmt.Errorf("room %s has no object %q; it has %s", r.ID(), id, someIDs(r))
 }

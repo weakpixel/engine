@@ -104,6 +104,11 @@ type Config struct {
 	// TransparentPlaceholders draws nothing, instead of the magenta
 	// checker, for assets that are not ready yet.
 	TransparentPlaceholders bool
+	// NoTextures loads only the sizes of pictures, not their pixels
+	// (render.LoaderOptions.NoTextures), for a run that never calls
+	// [Engine.Draw]: it starts faster and its memory does not grow with
+	// every loaded picture. The tests of script games use it.
+	NoTextures bool
 
 	// SampleRate is the audio sample rate. 0 means sound.DefaultSampleRate
 	// (48000). Ebiten allows one audio context per process: if one exists

@@ -256,7 +256,7 @@ func New(cfg Config) *Engine {
 		WatchInterval: cfg.WatchInterval,
 		OnError:       onErr,
 	})
-	render.RegisterLoaders(e.assets, render.LoaderOptions{TransparentPlaceholders: cfg.TransparentPlaceholders})
+	render.RegisterLoaders(e.assets, render.LoaderOptions{TransparentPlaceholders: cfg.TransparentPlaceholders, NoTextures: cfg.NoTextures})
 	anim.RegisterLoaders(e.assets)
 	particles.RegisterLoaders(e.assets)
 	tilemap.RegisterLoaders(e.assets)
