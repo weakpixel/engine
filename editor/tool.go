@@ -66,6 +66,10 @@ func (s *Session) Tick(e *game.Engine) game.TickMode {
 	// Animate off, and while Play is paused.
 	e.ToolTime().Paused = s.still && !s.play || s.play && s.paused
 	if s.play {
+		if s.waitToPlay() {
+			s.paceTick(false)
+			return game.TickPause
+		}
 		s.enterRooms()
 		s.paceTick(false)
 		if s.cfg.Stage != nil && s.paused && s.src != nil {
@@ -163,6 +167,9 @@ func (s *Session) Pause(on bool) {
 // has another shape, and the game gets the input. [Session.Stop] returns to the state before Play.
 // It emits [Mode]. Playing twice is a no-op.
 //
+// While the document waits for its prefabs ([Session.Pending]), the game
+// stands still: its first tick is the one that applies the document.
+//
 // A [Stage] has no game camera: Play keeps the editor camera, and the
 // middle button, Space with the left button and the wheel still pan and
 // zoom it (selection, gizmos and drags stay off, as in a document's Play).
@@ -173,11 +180,6 @@ func (s *Session) Play() {
 	s.endTransition()
 	s.endDrag()
 	s.setSelectedCells(cellSet{})
-	w := s.e.World()
-	s.playEntities = map[ecs.Entity]bool{}
-	for en := range w.Query().Each() {
-		s.playEntities[en] = true
-	}
 	s.playScenes = s.e.Scenes()
 	if s.scripts != nil {
 		s.playResources = s.scripts.ResourceValues()
@@ -191,18 +193,44 @@ func (s *Session) Play() {
 	}
 	// Before the camera and the rooms start, which read the screen's size.
 	s.setPlayLayout()
-	// The overview loads every room, so the camera blocks on the rig are the
-	// last room's: the game plays the open room's.
-	if rm := s.spawnedOpenRoom(); rm != nil {
-		s.e.ApplyRoomCamera(rm)
-	}
-	s.startRooms()
+	s.playWaits = s.pending != nil
+	s.startDocument()
 	// The view navigation of a stage's Play starts from the buttons up.
 	s.mouse.buttons = 0
 	s.play, s.paused, s.stepping = true, false, false
 	s.showPost()
 	s.showLayerEffects()
 	s.emit(Mode{Play: true})
+}
+
+// startDocument starts Play in the open document: everything there is now was
+// there before Play, and the room director enters the open room.
+func (s *Session) startDocument() {
+	s.playEntities = map[ecs.Entity]bool{}
+	for en := range s.e.World().Query().Each() {
+		s.playEntities[en] = true
+	}
+	// The overview loads every room, so the camera blocks on the rig are the
+	// last room's: the game plays the open room's.
+	if rm := s.spawnedOpenRoom(); rm != nil {
+		s.e.ApplyRoomCamera(rm)
+	}
+	s.startRooms()
+}
+
+// waitToPlay runs at the start of a tick of Play and reports whether the game
+// has to stand still because the document still waits for its prefabs.
+func (s *Session) waitToPlay() bool {
+	if !s.playWaits {
+		return false
+	}
+	s.updatePrefabs()
+	if s.pending != nil {
+		return true
+	}
+	s.playWaits = false
+	s.startDocument()
+	return false
 }
 
 // Stop ends Play (paused or not): scenes the game pushed during Play are
@@ -278,7 +306,7 @@ func (s *Session) Stop() {
 		*s.e.Camera() = s.editCamera
 	}
 	s.mouse.buttons = 0
-	s.play, s.paused, s.stepping = false, false, false
+	s.play, s.paused, s.stepping, s.playWaits = false, false, false, false
 	s.showPost()
 	s.showLayerEffects()
 	s.injected = injection{}

@@ -22,7 +22,7 @@ description: Use the weakpixel MCP server (tools such as project_info, read_docu
 - `write_asset_document` replaces a whole `*.prefab.json`, `*.world.json`, `*.anim.json` or `*.fx.json` after the engine's decoder accepts it. Use it for new effects and animation definitions, and when a change is too large for the edit tools.
 - There is no undo in the server. Git is the undo: look at `git diff` after a series of edits.
 
-## Running the game (Go projects)
+## Running the game
 
 - `game_start` with `path` (a world or prefab) and optional `room` starts the game's editor build (a script game downloads it once with its engine version) and opens a window the developer can watch. Edits you make show in it at once; drags in the window are written to the file.
 - `play`, `pause`, `step` (`count` ticks of a paused game), `send_input` (keys, mouse, a virtual gamepad for a number of ticks) and `stop` (back to the document's state).
@@ -33,7 +33,7 @@ description: Use the weakpixel MCP server (tools such as project_info, read_docu
 - `max_size` of `screenshot` and `tool_screenshot` returns a smaller picture: about 800 is enough for a layout, take the full size for small text.
 - One game runs at a time. `game_stop` when you are done.
 
-## Effects, animations and previews (Go projects)
+## Effects, animations and previews
 
 - `tool_open` with `path` opens an existing file in the tool of its kind: a `*.fx.json` in the fx editor, a `*.anim.json` in the animation editor, any other asset in its preview. Create a new effect or definition with `write_asset_document` first.
 - `tool_state` lists the tool's groups of controls (id, kind, value, limits) and its `capabilities`. Use `group` to read one group. `notes` reports what the tool said since the last call.
@@ -45,7 +45,7 @@ description: Use the weakpixel MCP server (tools such as project_info, read_docu
 
 ## Script games
 
-A script game (`game.gs`, no `go.mod`) has no editor package and no Go module, so `game_*` and `tool_*` are not available. The project, document and edit tools work; run the game with `wpix run`.
+A script game (`game.gs`, no `go.mod`) has nothing to build: the `game_*` and `tool_*` tools run the editors of the engine version in `.weakpixel.json`, which the first start downloads.
 
 `run_tests` runs the game's tests and returns each failure with its file and line. Call it after a change to a script or a world, and write a test (`assets/tests/<name>_test.gs`) for what you add: it starts the game, presses its controls by action name and checks objects.
 

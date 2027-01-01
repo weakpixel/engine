@@ -3,6 +3,7 @@ package editor
 import (
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
@@ -268,6 +269,37 @@ func layers(f *fixture) (n int) {
 		n += len(r.Map().Layers)
 	}
 	return n
+}
+
+// TestPlayWaitsForPrefabs: Play right after Open, before the prefabs of the
+// room are loaded, starts once they are, as a later Play does.
+func TestPlayWaitsForPrefabs(t *testing.T) {
+	hero := `{"id":"hero","layer":"actors","prefab":"hero.prefab.json","components":{"Transform":{"Pos":{"X":56,"Y":16}}}}`
+	files := worldFiles(t, rowText(hero))
+	files["hero.prefab.json"] = &fstest.MapFile{Data: []byte(`{"objects":[{"id":"hero","components":{"Transform":{},"RoomTraveler":{}}}]}`)}
+	f := newFixtureFS(t, Config{Path: "w.world.json#start"}, files)
+	d := room.Install(f.e, room.Config{OnError: func(err error) { t.Error(err) }})
+	f.open(rowText(hero))
+	if !f.s.Pending() {
+		t.Fatal("the document does not wait for its prefab")
+	}
+	// Stop before the prefabs are there leaves an ordinary edit mode.
+	f.s.Play()
+	f.s.Stop()
+	f.s.Play()
+	if !f.s.Playing() {
+		t.Fatal("not playing")
+	}
+	f.updates(10)
+	if d.Room() != "start" || heroes(f.e.World()) != 1 || f.pos("hero") != (gfx.Vec2{X: -8, Y: 16}) {
+		t.Fatalf("room %q, %d heroes, pending %v", d.Room(), heroes(f.e.World()), f.s.Pending())
+	}
+	f.s.Stop()
+	f.updates(2)
+	f.settleRooms()
+	if d.Room() != "" || heroes(f.e.World()) != 1 || f.pos("hero") != (gfx.Vec2{X: -8, Y: 16}) {
+		t.Fatalf("after Stop: room %q, %d heroes", d.Room(), heroes(f.e.World()))
+	}
 }
 
 // TestPlayForgetsWhatRoomsRemember: a coin taken in Play is gone for the rest
