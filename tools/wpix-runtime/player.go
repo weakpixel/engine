@@ -1,15 +1,18 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/game/scriptgame"
+	"github.com/weakpixel/engine/internal/shotenv"
 	"github.com/weakpixel/engine/runtime/script"
 	"github.com/weakpixel/engine/support/gameconfig"
 )
@@ -67,6 +70,11 @@ type player struct {
 	// interval is how long to wait between checks of the stamp; 0 checks on
 	// every Update.
 	interval time.Duration
+	// once is set for a run that takes pictures and ends: a change of the
+	// files does not restart it.
+	once bool
+	// errs counts the errors the game reported.
+	errs int
 
 	engine    *game.Engine
 	game      *scriptgame.Game
@@ -100,7 +108,9 @@ func (p *player) load() error {
 		p.failed = version
 		return err
 	}
-	cfg := game.Config{AssetChanges: p.src.assetChanges()}
+	cfg := game.Config{AssetChanges: p.src.assetChanges(), OnAssetError: p.logError}
+	cfg.Input.OnError = p.logError
+	g.OnError(p.logError)
 	if p.src.watching() {
 		cfg.WatchInterval = watchInterval
 	}
@@ -119,7 +129,7 @@ func (p *player) load() error {
 	}
 	e := game.New(cfg)
 	g.ApplyWindow(e.Window(), p.game)
-	g.Setup(e, script.Config{Output: p.out, OnError: func(err error) { fmt.Fprintln(p.out, err) }})
+	g.Setup(e, script.Config{Output: p.out, OnError: func(err error) { p.errs++; fmt.Fprintln(p.out, err) }})
 	g.Start(e)
 	if p.engine != nil {
 		p.engine.Close()
@@ -129,11 +139,18 @@ func (p *player) load() error {
 	return nil
 }
 
+// logError logs an error of the game's assets, bindings or rooms, as the
+// engine does without a handler, and counts it.
+func (p *player) logError(err error) {
+	p.errs++
+	log.Print(err)
+}
+
 // reloadIfChanged restarts the game when game.gs or game.json changed since the last load
 // or failed attempt. A version that fails is printed once and the running
 // game stays.
 func (p *player) reloadIfChanged() {
-	if !p.src.watching() || p.interval > 0 && time.Since(p.lastCheck) < p.interval {
+	if p.once || !p.src.watching() || p.interval > 0 && time.Since(p.lastCheck) < p.interval {
 		return
 	}
 	p.lastCheck = time.Now()
@@ -156,7 +173,24 @@ func (p *player) reloadIfChanged() {
 // Update implements ebiten.Game.
 func (p *player) Update() error {
 	p.reloadIfChanged()
-	return p.engine.Update()
+	err := p.engine.Update()
+	if p.once && err != nil {
+		shotenv.EndWithin(endGrace, p.exitCode(err))
+	}
+	return err
+}
+
+// endGrace is how long a run that takes pictures may take to close its
+// window; it is shorter than the engine's own, which does not know p.errs.
+const endGrace = 3 * time.Second
+
+// exitCode is the exit code of a run that takes pictures and ended with err,
+// the result of ebiten.RunGame or of the last Update.
+func (p *player) exitCode(err error) int {
+	if err != nil && !errors.Is(err, ebiten.Termination) || p.errs > 0 {
+		return 1
+	}
+	return 0
 }
 
 // Draw implements ebiten.Game.

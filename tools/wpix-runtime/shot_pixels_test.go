@@ -1,0 +1,149 @@
+//go:build ebitentest && !editor && !js
+
+package main
+
+import (
+	"bytes"
+	"errors"
+	"image"
+	"image/draw"
+	"image/png"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The mover is a game whose picture differs in every tick: its library moves
+// every Transform to the right.
+const (
+	moverGame = `package main
+
+func main() {
+	engine.System(engine.Simulate, "mover", "global/lib/mover", "Mover")
+}
+`
+	moverLib = `package mover
+
+type Mover struct{}
+
+func (m *Mover) Update(dt) {
+	for e := range world.Query(comp.Transform) {
+		e.Transform.Pos.X += 60 * dt
+	}
+}
+`
+	moverWorld = `{"format":"weakpixel.world","version":0,"defaultRoom":"start","tileSize":{"x":16,"y":16},
+	"tilesets":[],"layers":[{"id":"actors","kind":"objects"}],
+	"rooms":[{"id":"start","position":{"x":0,"y":0},"size":{"x":160,"y":96},"objects":[
+		{"id":"hero","layer":"actors","components":{"Transform":{"Pos":{"X":0,"Y":0},"Scale":{"X":1,"Y":1}},"Sprite":{"ID":"start/box.png"}}}]}]}`
+)
+
+// writeBox writes a white square as a picture.
+func writeBox(file string) error {
+	img := image.NewRGBA(image.Rect(0, 0, 16, 16))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	var data bytes.Buffer
+	if err := png.Encode(&data, img); err != nil {
+		return err
+	}
+	return os.WriteFile(file, data.Bytes(), 0o644)
+}
+
+// moverDir writes the mover with the text lib as its library.
+func moverDir(t *testing.T, lib string) string {
+	t.Helper()
+	dir := copyGame(t)
+	folder := filepath.Join(dir, "assets", "global", "lib", "mover")
+	err := errors.Join(
+		os.MkdirAll(folder, 0o755),
+		os.WriteFile(filepath.Join(dir, "game.gs"), []byte(moverGame), 0o644),
+		os.WriteFile(filepath.Join(folder, "mover.gs"), []byte(lib), 0o644),
+		writeBox(filepath.Join(dir, "assets", "start", "box.png")),
+		os.WriteFile(filepath.Join(dir, "assets", "start", "start.world.json"), []byte(moverWorld), 0o644),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// TestShot runs the built program with --shot, as a CI machine does.
+func TestShot(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "wpix-runtime.exe")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	out := t.TempDir()
+	// run starts the program without a sound device and returns its exit code
+	// and what it printed.
+	run := func(t *testing.T, env []string, args ...string) (int, string) {
+		t.Helper()
+		cmd := exec.Command(bin, args...)
+		cmd.Env = append(append(os.Environ(), "HOME="+out, "PULSE_SERVER=none"), env...)
+		text, err := cmd.CombinedOutput()
+		var exit *exec.ExitError
+		if err != nil && !errors.As(err, &exit) {
+			t.Fatal(err)
+		}
+		return cmd.ProcessState.ExitCode(), string(text)
+	}
+	read := func(t *testing.T, name string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(out, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+
+	mover := moverDir(t, moverLib)
+	start := []string{"--world", "start/start.world.json"}
+
+	t.Run("exact ticks", func(t *testing.T) {
+		for _, name := range []string{"a", "b"} {
+			args := append(slices.Clone(start), "--shot", filepath.Join(out, name+".png"), "--shot-at", "10,30", mover)
+			if code, text := run(t, nil, args...); code != 0 {
+				t.Fatalf("exit code %d:\n%s", code, text)
+			}
+		}
+		if !bytes.Equal(read(t, "a-10.png"), read(t, "b-10.png")) || !bytes.Equal(read(t, "a-30.png"), read(t, "b-30.png")) {
+			t.Error("two runs gave different pictures of the same tick")
+		}
+		if bytes.Equal(read(t, "a-10.png"), read(t, "a-30.png")) {
+			t.Error("the pictures of tick 10 and 30 are equal")
+		}
+	})
+	t.Run("smaller", func(t *testing.T) {
+		if code, text := run(t, nil, "--shot", filepath.Join(out, "small.png"), "--shot-max", "64", copyGame(t)); code != 0 {
+			t.Fatalf("exit code %d:\n%s", code, text)
+		}
+		cfg, err := png.DecodeConfig(bytes.NewReader(read(t, "small.png")))
+		if err != nil || max(cfg.Width, cfg.Height) != 64 {
+			t.Errorf("size %dx%d, %v", cfg.Width, cfg.Height, err)
+		}
+	})
+	t.Run("script error", func(t *testing.T) {
+		dir := moverDir(t, strings.Replace(moverLib, "60 * dt", "e.Nothing.At.All", 1))
+		if code, text := run(t, nil, append(start, "--shot", filepath.Join(out, "x.png"), dir)...); code != 1 {
+			t.Errorf("exit code %d:\n%s", code, text)
+		}
+	})
+	t.Run("too slow", func(t *testing.T) {
+		code, text := run(t, nil, "--shot", filepath.Join(out, "x.png"), "--shot-at", "9000", "--shot-timeout", "1s", copyGame(t))
+		if code != 1 || !strings.Contains(text, "tick 9000 did not come within 1s") {
+			t.Errorf("exit code %d:\n%s", code, text)
+		}
+	})
+	t.Run("no display", func(t *testing.T) {
+		if runtime.GOOS != "linux" {
+			t.Skip("only Linux can be without a display")
+		}
+		if code, text := run(t, []string{"DISPLAY=", "WAYLAND_DISPLAY="}, "--shot", filepath.Join(out, "x.png"), copyGame(t)); code != 1 || !strings.Contains(text, "xvfb-run") {
+			t.Errorf("exit code %d:\n%s", code, text)
+		}
+	})
+}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/weakpixel/engine/internal/editorapp"
+	"github.com/weakpixel/engine/internal/shotenv"
 	"github.com/weakpixel/engine/tools/internal/cli"
 	"github.com/weakpixel/engine/tools/wpix-editor/internal/native"
 )
@@ -43,6 +44,8 @@ func TestExecute(t *testing.T) {
 		{"an effect", []string{"new.fx.json"}, 0, &native.Options{File: "new.fx.json"}, "", ""},
 		{"a voice", []string{"talk/kip.voice.json"}, 0, &native.Options{File: "talk/kip.voice.json"}, "", ""},
 		{"an Aseprite export", []string{"hero.aseprite.json"}, 0, &native.Options{File: "hero.aseprite.json"}, "", ""},
+		{"a picture", []string{"a.png", "--shot", "b.png", "--shot-at", "3"}, 0, &native.Options{File: "a.png", Shot: shotenv.Flags{File: "b.png", At: "3"}}, "", ""},
+		{"a picture flag alone", []string{"a.png", "--shot-at", "3"}, 2, nil, "", "need --shot"},
 		{"two files", []string{"a.png", "b.png"}, 2, nil, "", "accepts 1 file, received 2"},
 		{"sheet for a texture", []string{"--sheet", "s.json", "a.png"}, 2, nil, "", "--sheet applies to .anim.json files only, not to a.png"},
 		{"sheet without value", []string{"a.anim.json", "--sheet"}, 2, nil, "", "needs an argument"},

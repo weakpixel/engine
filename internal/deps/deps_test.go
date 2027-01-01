@@ -106,6 +106,12 @@ func TestPackageDependencyRules(t *testing.T) {
 			reason:  "gameconfig is called by editor hosts and tools without Ebiten: it may import the standard library, jsonedit and worldmap/worldfile only",
 		},
 		{
+			name:    "the screenshot flags and variables use the standard library only",
+			pkgs:    []string{"internal/shotenv"},
+			allowed: func(dep string) bool { return false },
+			reason:  "internal/shotenv is shared by the engine and by wpix, which must not link Ebiten for it",
+		},
+		{
 			name:    "the field path resolver uses the standard library only",
 			pkgs:    []string{"internal/fieldpath"},
 			allowed: func(dep string) bool { return false },

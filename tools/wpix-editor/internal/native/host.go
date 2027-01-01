@@ -58,12 +58,12 @@ func runHosted(opts Options, addr string) error {
 		cfg.Renderer = panel
 	}
 	sh := toolshell.New(cfg)
-	e := newEngine(kind, fsys, sh, noWindow)
+	e := newEngine(kind, fsys, sh, noWindow, sh.ReportError)
 	defer e.Close()
 	if noWindow {
 		return headless.Run(e)
 	}
-	if err := runWindow(e, panel, opts.File); err != nil {
+	if err := runWindow(e, panel, opts.File, func() bool { return false }); err != nil {
 		return fmt.Errorf("wpix-editor: %w", err)
 	}
 	return nil

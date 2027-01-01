@@ -3,66 +3,139 @@ package game
 import (
 	"fmt"
 	"log"
+	"os"
 	"runtime"
 	"slices"
 	"strconv"
-	"strings"
+	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/internal/shotenv"
 )
 
-// Environment variables that take screenshots without code, next to
-// WPIX_FRAMELOG. See doc/guide/engine/dev-tools.md#screenshots.
-const (
-	// shotKeyEnv names the hotkey ("F12"); Config.Screenshots.Key wins.
-	shotKeyEnv = "WPIX_SCREENSHOT_KEY"
-	// shotAtEnv is a comma-separated list of ticks, counted from the first
-	// tick after the startup screen, that each take a ShotGame capture.
-	shotAtEnv = "WPIX_SCREENSHOT_AT"
-	// shotDirEnv overrides Config.Screenshots.Dir.
-	shotDirEnv = "WPIX_SCREENSHOT_DIR"
-	// shotQuitEnv ("1") quits once the last WPIX_SCREENSHOT_AT capture
-	// was written.
-	shotQuitEnv = "WPIX_SCREENSHOT_QUIT"
-)
-
-// shotEnv is the WPIX_SCREENSHOT_AT schedule: the ticks still to
-// capture (ascending), the ticks counted so far and the captures not
-// delivered yet. The zero value is inactive.
+// shotEnv is the WPIX_SCREENSHOT_AT schedule: the ticks still to capture
+// (ascending), the ticks counted so far and the captures not delivered yet.
+// The zero value is inactive.
 type shotEnv struct {
-	at          []int
-	n           int
-	quit        bool
+	at    []int
+	n     int
+	quit  bool
+	began bool // the initial load was done, so the ticks count
+
+	// file is where the captures go, "" for new names in the folder; each
+	// gets its tick in the name when there are several. max is their
+	// ShotRequest.MaxSize.
+	file    string
+	several bool
+	max     int
+
+	// framing is set from the tick of a capture until its frame is drawn:
+	// the game stands still meanwhile, so the picture is of that tick also
+	// when Ebiten runs several ticks per frame.
+	framing     bool
+	framingAt   time.Time
 	outstanding int
+	// err is the first capture that failed; with quit the game ends with it.
+	err error
+	// timeout, with quit, bounds the time since the first Update.
+	timeout time.Duration
+	started time.Time
+	// ended, when set, is called with the exit code once the run is over. New
+	// sets it for the process's own environment, tests do not.
+	ended func(code int)
 }
 
+// active reports whether ticks are left to capture.
 func (s *shotEnv) active() bool { return len(s.at) > 0 }
 
-// tick counts one tick after the startup screen and requests the capture
-// that is due.
+// maxFraming is how long a game that goes on after its captures stands still
+// for the frame of one.
+const maxFraming = time.Second
+
+// endGrace is how long the game loop may take to stop after the last
+// capture, before the process ends without it ([shotenv.EndWithin]). A program
+// that wants another exit code calls that with less.
+const endGrace = 5 * time.Second
+
+// pending reports whether a scheduled capture is still to come.
+func (s *shotEnv) pending() bool { return s.active() || s.outstanding > 0 }
+
+// tick counts one tick after the initial load and requests the capture that
+// is due.
 func (s *shotEnv) tick(e *Engine) {
 	s.n++
-	for len(s.at) > 0 && s.at[0] <= s.n {
-		s.at = s.at[1:]
-		s.outstanding++
-		e.Screenshot(ShotRequest{Done: func(res ShotResult) {
-			s.outstanding--
-			switch {
-			case res.Err != nil:
-				log.Print(res.Err)
-			case res.Path != "":
-				log.Printf("game: screenshot saved to %s", res.Path)
-			}
-		}})
+	if len(s.at) == 0 || s.at[0] > s.n {
+		return
+	}
+	req := ShotRequest{Path: s.file, MaxSize: s.max, Done: s.delivered}
+	if s.file != "" && s.several {
+		req.Path = shotenv.FileAt(s.file, s.at[0])
+	}
+	s.at = s.at[1:]
+	s.outstanding++
+	s.framing, s.framingAt = true, time.Now()
+	e.Screenshot(req)
+}
+
+// delivered receives the result of a scheduled capture.
+func (s *shotEnv) delivered(res ShotResult) {
+	s.outstanding--
+	switch {
+	case res.Err != nil:
+		if s.err == nil {
+			s.err = res.Err
+		}
+		log.Print(res.Err)
+	case res.Path != "":
+		log.Printf("game: screenshot saved to %s", res.Path)
 	}
 }
 
-// quitIfDone quits the engine once WPIX_SCREENSHOT_QUIT is set and
-// every scheduled capture was delivered.
-func (s *shotEnv) quitIfDone(e *Engine) {
-	if s.quit && s.n > 0 && len(s.at) == 0 && s.outstanding == 0 {
-		e.Quit()
+// update runs at the start of every Update. It reports whether the tick is
+// left out, because a capture waits for its frame or, when the game is over,
+// for its file, and returns what ends the run of WPIX_SCREENSHOT_QUIT.
+func (s *shotEnv) update(e *Engine) (wait bool, err error) {
+	wait, err = s.check(e)
+	if err != nil && s.ended != nil {
+		code := 1
+		if err == ebiten.Termination {
+			code = 0
+		}
+		s.ended(code)
+		s.ended = nil
 	}
+	return wait, err
+}
+
+// check is update without the end of the process.
+func (s *shotEnv) check(e *Engine) (wait bool, err error) {
+	if !s.quit {
+		// Without a frame for a while nobody draws (a headless run, a
+		// minimized window): the game must not stand still for a picture.
+		return s.framing && time.Since(s.framingAt) < maxFraming, nil
+	}
+	if s.started.IsZero() {
+		s.started = time.Now()
+	}
+	switch {
+	case !s.pending():
+		if s.err != nil {
+			return false, s.err
+		}
+		return false, ebiten.Termination
+	case s.timeout > 0 && time.Since(s.started) > s.timeout:
+		if s.active() {
+			return false, fmt.Errorf("game: screenshot: tick %d did not come within %v", s.at[0], s.timeout)
+		}
+		return false, fmt.Errorf("game: screenshot: no picture within %v", s.timeout)
+	case s.framing || e.quit && s.outstanding > 0:
+		return true, nil
+	case e.quit:
+		return false, fmt.Errorf("game: screenshot: the game ended before tick %d", s.at[0])
+	}
+	return false, nil
 }
 
 // resolveShotEnv applies the WPIX_SCREENSHOT_* variables (read with
@@ -80,31 +153,81 @@ func resolveShotEnv(cfg ScreenshotConfig, getenv func(string) string) (Screensho
 func parseShotEnv(cfg ScreenshotConfig, getenv func(string) string) (ScreenshotConfig, shotEnv, []error) {
 	var env shotEnv
 	var errs []error
-	if v := getenv(shotKeyEnv); v != "" && cfg.Key == 0 {
+	bad := func(name string, err error) { errs = append(errs, fmt.Errorf("game: %s: %w", name, err)) }
+	if v := getenv(shotenv.Key); v != "" && cfg.Key == 0 {
 		if k, ok := input.ParseKey(v); ok {
 			cfg.Key = k
 		} else {
-			errs = append(errs, fmt.Errorf("game: %s: unknown key %q", shotKeyEnv, v))
+			bad(shotenv.Key, fmt.Errorf("unknown key %q", v))
 		}
 	}
-	if v := getenv(shotDirEnv); v != "" {
+	if v := getenv(shotenv.Dir); v != "" {
 		cfg.Dir = v
 	}
-	if v := getenv(shotAtEnv); v != "" {
-		for f := range strings.SplitSeq(v, ",") {
-			n, err := strconv.Atoi(strings.TrimSpace(f))
-			if err != nil || n < 1 {
-				errs = append(errs, fmt.Errorf("game: %s: %q is not a tick number (1 or more)", shotAtEnv, f))
-				continue
-			}
-			env.at = append(env.at, n)
+	env.file = getenv(shotenv.File)
+	if v := getenv(shotenv.At); v != "" {
+		at, problems := shotenv.ParseAt(v)
+		for _, err := range problems {
+			bad(shotenv.At, err)
 		}
-		slices.Sort(env.at)
-		env.at = slices.Compact(env.at)
+		slices.Sort(at)
+		env.at = slices.Compact(at)
+	} else if env.file != "" {
+		env.at = []int{1}
 	}
-	env.quit = getenv(shotQuitEnv) == "1"
+	env.several = len(env.at) > 1
+	if v := getenv(shotenv.Max); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			bad(shotenv.Max, fmt.Errorf("%q is not a size in pixels", v))
+		} else {
+			env.max = n
+		}
+	}
+	if v := getenv(shotenv.Timeout); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 0 {
+			bad(shotenv.Timeout, fmt.Errorf("%q is not a duration such as 60s", v))
+		} else {
+			env.timeout = d
+		}
+	}
+	// Without a picture to wait for, the game would end at its first tick.
+	env.quit = getenv(shotenv.Quit) == "1" && len(env.at) > 0
 	return cfg, env, errs
 }
+
+// IsHidden reports whether the environment asks for a game that nobody sees
+// (WPIX_HIDDEN=1): [New] then keeps Ebiten's window invisible, plays no sound,
+// reads no input device and finishes every asset in the tick that loads it.
+// The game still draws, so screenshots work, and it needs a display.
+func IsHidden() bool { return os.Getenv(shotenv.Hidden) == "1" }
+
+// hide returns cfg for a hidden run; see [IsHidden].
+func (c Config) hide() Config {
+	c.NoAudio = true
+	c.InlineAssets = true
+	c.Startup = nil
+	if c.Input.Source == nil {
+		c.Input.Source = &input.ManualSource{}
+	}
+	if c.Window == nil && c.Tool == nil {
+		c.Window = hiddenWindow{}
+	}
+	return c
+}
+
+// hiddenWindow is Ebiten's window without the calls that would show it, take
+// the mouse from the user or stop the game because it has no focus.
+type hiddenWindow struct{ ebitenWindow }
+
+func (hiddenWindow) SetFullscreen(bool)          {}
+func (hiddenWindow) Maximize()                   {}
+func (hiddenWindow) Minimize()                   {}
+func (hiddenWindow) Restore()                    {}
+func (hiddenWindow) RequestAttention()           {}
+func (hiddenWindow) SetCursorMode(CursorMode)    {}
+func (hiddenWindow) SetRunnableOnUnfocused(bool) {}
 
 // DevScreenshotKey is the hotkey development builds turn on with
 // ScreenshotConfig.Key: F12, or F9 in js/wasm, because a browser keeps F12

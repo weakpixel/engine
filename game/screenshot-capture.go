@@ -122,7 +122,12 @@ func (e *Engine) updateShots() {
 		s.keyDown = down
 	}
 	if e.startup == nil && s.env.active() {
-		s.env.tick(e)
+		// The load is asked for after the schedule ran, so that a room whose
+		// load the first tick starts counts.
+		s.env.began = s.env.began || e.initialLoadDone()
+		if s.env.began {
+			s.env.tick(e)
+		}
 	}
 }
 
@@ -136,6 +141,7 @@ func (e *Engine) captureFrame(screen *ebiten.Image) {
 	s.frame.Clear()
 	op := &ebiten.DrawImageOptions{Blend: ebiten.BlendCopy}
 	s.frame.DrawImage(screen, op)
+	s.env.framing = false
 	s.frameTick = e.ticks
 	s.frameAt = time.Now()
 
@@ -244,7 +250,9 @@ func (e *Engine) encodeShot(req ShotRequest, pix []byte, w, h int, tick uint64, 
 	custom := e.cfg.Screenshots.Sink != nil
 	s.running.Add(1)
 	s.wg.Go(func() {
-		res := ShotResult{Width: w, Height: h, Tick: tick}
+		res := ShotResult{Tick: tick}
+		pix, w, h := shrinkShot(pix, w, h, req.MaxSize)
+		res.Width, res.Height = w, h
 		res.PNG, res.Err = encodeShot(pix, w, h, req.KeepAlpha)
 		if res.Err == nil && !custom {
 			res.Path, res.Err = defaultShotSink(dir, req, at, tick, res.PNG)
@@ -294,7 +302,6 @@ func (e *Engine) deliverShots() {
 			log.Printf("game: screenshot saved to %s", res.Path)
 		}
 	}
-	e.shots.env.quitIfDone(e)
 }
 
 // closeShots waits for the encoders and delivers their results; Close

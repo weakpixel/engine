@@ -55,6 +55,7 @@ func newRootCmd(run runFunc) *cobra.Command {
 	}
 	root.Flags().StringVar(&opts.Sheet, "sheet", "", "Aseprite export (.aseprite.json or .ase.json) a new .anim.json starts from")
 	_ = root.MarkFlagFilename("sheet", "json")
+	opts.Shot.Register(root.Flags())
 	cli.AddVersion(root)
 	return root
 }
@@ -75,6 +76,9 @@ func checkArgs(cmd *cobra.Command, args []string, opts native.Options) error {
 	}
 	if opts.Sheet != "" && kind.Flag != "sheet" {
 		return cli.Usagef("--sheet applies to %s files only, not to %s", suffixOfFlag("sheet"), filepath.Base(args[0]))
+	}
+	if err := opts.Shot.Check(); err != nil {
+		return cli.Usagef("%v", err)
 	}
 	return nil
 }

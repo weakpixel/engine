@@ -3,7 +3,7 @@
 // Command wpix-runtime runs a game written in goscript only: the folder has
 // a game.gs, an optional game.json and an assets folder, and no Go code.
 //
-//	wpix-runtime [--world key [--room id] [--spawn name]] [dir]
+//	wpix-runtime [--world key [--room id] [--spawn name]] [--shot file.png [--shot-at ticks]] [dir]
 //	wpix-runtime --test [--run regexp] [-v] [--json] [dir]
 //
 // dir defaults to the current folder; without a dir and without a game.gs
@@ -15,13 +15,15 @@
 // changed game.gs or game.json restarts the game in the same window (a version that fails
 // prints its errors and the old game keeps running). --world opens the game
 // in a room of that world instead of its own first one, also after a
-// restart. --test runs the tests the game has in goscript, without a window,
+// restart. --shot saves a picture of the game and quits, without showing a
+// window (package internal/shotenv has its flags). --test runs the tests the game has in goscript, without a window,
 // and ends with exit code 1 when one fails (see test.go). Built with -tags editor
 // it runs the level editor host instead (see main_editor.go). See
 // doc/guide/engine/script-games.md.
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -29,6 +31,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/weakpixel/engine/game/scriptgame"
+	"github.com/weakpixel/engine/internal/shotenv"
 	"github.com/weakpixel/engine/support/project"
 )
 
@@ -61,15 +64,21 @@ func run(args []string) int {
 	fs.StringVar(&tests.run, "run", "", "with --test, run only the tests whose name matches this regular expression")
 	fs.BoolVar(&tests.verbose, "v", false, "with --test, list the tests that passed and what they printed")
 	fs.BoolVar(&tests.json, "json", false, "with --test, write one JSON object per line (package support/testreport)")
+	var shot shotenv.Flags
+	shot.Register(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if err := tests.check(start); err != nil {
+	if err := errors.Join(tests.check(start), shot.Check()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
 	if err := checkStartFlags(start); err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	if tests.test && shot.File != "" {
+		fmt.Fprintln(os.Stderr, "--shot does not work with --test")
 		return 2
 	}
 	l, err := chooseLayout(fs.Args())
@@ -84,15 +93,28 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	if shot.File != "" {
+		if err := errors.Join(shotenv.CheckDisplay(), shot.Apply()); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
 	p, err := newPlayer(l, start, os.Stdout, nil, watchInterval)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	defer p.Close()
+	p.once = shot.File != ""
 	if err := ebiten.RunGame(p); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	if p.once && p.errs > 0 {
+		fmt.Fprintf(os.Stderr, "the game reported %d errors\n", p.errs)
+	}
+	if p.once {
+		return p.exitCode(nil)
 	}
 	return 0
 }
