@@ -52,6 +52,7 @@ type Space struct {
 	first          []int     // index in contacts of each key's first contact
 	queryBuf       [][]Proxy // a stack of query buffers, for nested queries
 	cell           Shape     // the tile cell tileContacts tests
+	probe          Shape     // the area Overlaps tests
 }
 
 // SpaceOf returns w's Space, creating it on first use with the default grid

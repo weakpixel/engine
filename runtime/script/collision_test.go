@@ -1,6 +1,7 @@
 package script
 
 import (
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -109,6 +110,66 @@ func fresh() { return collision.Category("fresh") == collision.Category("fresh")
 	}
 }
 
+// pillar is a collision.TileGrid with one solid cell of 16 x 16 at (64, 0).
+type pillar struct{}
+
+func (pillar) Solid(cx, cy int) bool { return cx == 4 && cy == 0 }
+func (pillar) CellRect(cx, cy int) gfx.Rect {
+	return gfx.Rect{Min: gfx.Vec2{X: float32(cx * 16), Y: float32(cy * 16)}, Max: gfx.Vec2{X: float32(cx*16 + 16), Y: float32(cy*16 + 16)}}
+}
+func (pillar) CellOf(p gfx.Vec2) (int, int) {
+	return int(math.Floor(float64(p.X / 16))), int(math.Floor(float64(p.Y / 16)))
+}
+
+func TestCollisionOverlaps(t *testing.T) {
+	cw := newCollisionWorld(t)
+	collision.SpaceOf(cw.w).AddTiles(pillar{}, collision.TileOptions{Category: collision.Category(1)})
+	m := cw.load(t, `
+var onlyTiles = collision.OverlapOpts{SkipEntities: true}
+
+func tile() { return collision.Overlaps(rect.XYWH(60, 2, 8, 8), collision.Category("solid")) }
+func wall() { return collision.Overlaps(rect.XYWH(25, 2, 8, 8), collision.Category("solid")) }
+func free() { return collision.Overlaps(rect.XYWH(45, 2, 8, 8), collision.Category("solid")) }
+func except(e) {
+	area := rect.XYWH(25, 2, 8, 8)
+	return collision.Overlaps(area, collision.Category("solid"), collision.OverlapOpts{Except: e})
+}
+func noTiles() {
+	return collision.Overlaps(rect.XYWH(60, 2, 8, 8), collision.Category("solid"), collision.OverlapOpts{SkipTiles: true})
+}
+func kept() { return collision.Overlaps(rect.XYWH(25, 2, 8, 8), collision.Category("solid"), onlyTiles) }
+func wrong(x) { return collision.Overlaps(rect.XYWH(0, 0, 8, 8), collision.Category("solid"), x) }
+func tooMany(x) { return collision.Overlaps(rect.XYWH(0, 0, 8, 8), collision.Category("solid"), onlyTiles, onlyTiles) }
+`)
+	tests := []struct {
+		fn   string
+		args []goscript.Value
+		want string
+	}{
+		{"tile", nil, "true"},
+		{"wall", nil, "true"},
+		{"free", nil, "false"},
+		{"except", []goscript.Value{cw.entity(cw.wall)}, "false"},
+		{"except", []goscript.Value{cw.entity(cw.hero)}, "true"},
+		{"noTiles", nil, "false"},
+		{"kept", nil, "false"},
+	}
+	for _, tc := range tests {
+		if res, err := cw.call(t, m, tc.fn, tc.args...); err != nil || format(res) != tc.want {
+			t.Errorf("%s = %s, %v; want %s", tc.fn, format(res), err, tc.want)
+		}
+	}
+	for fn, want := range map[string]string{
+		"wrong":   "collision.Overlaps: argument 3: cannot use int as collision.OverlapOpts",
+		"tooMany": "collision.Overlaps: want 2 or 3 arguments, got 4",
+	} {
+		args := []goscript.Value{goscript.Int(1)}
+		if _, err := cw.call(t, m, fn, args...); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", fn, err, want)
+		}
+	}
+}
+
 func TestPhysicsNamespace(t *testing.T) {
 	cw := newCollisionWorld(t)
 	m := cw.load(t, `
@@ -162,7 +223,7 @@ func draw() {
 	}
 }
 
-// TestAllocsCollisionAPI: a raycast, a query loop, a contacts loop, a move,
+// TestAllocsCollisionAPI: a raycast, an area check, a query loop, a contacts loop, a move,
 // anim.Play of the playing clip and debug drawing allocate nothing per call
 // once warm.
 func TestAllocsCollisionAPI(t *testing.T) {
@@ -171,9 +232,13 @@ func TestAllocsCollisionAPI(t *testing.T) {
 	ecs.SetComp(cw.w, cw.hero, gfx.Animator{Speed: 1})
 	m := cw.load(t, `
 var area = rect.XYWH(0, 0, 20, 20)
+var options = collision.OverlapOpts{SkipEntities: true}
 func tick(self) {
 	n := 0
 	_, p, _, ok := collision.Raycast(vec2(0, 5), vec2(100, 5), collision.Category("solid"))
+	if collision.Overlaps(area, collision.Category("solid"), options) {
+		return 0
+	}
 	for e := range collision.QueryRect(area, collision.Category("enemy")) {
 		if world.Alive(e) {
 			n++

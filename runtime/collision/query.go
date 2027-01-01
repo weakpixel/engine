@@ -21,7 +21,8 @@ func (s *Space) QueryPoint(p gfx.Vec2, categories Categories) iter.Seq[ecs.Entit
 
 // QueryRect yields the colliders of the last run that overlap r (share an
 // area with it; touching is not enough) and are of one of categories. Same
-// rules as [Space.QueryPoint].
+// rules as [Space.QueryPoint]. To ask whether an area is free, tiles
+// included, use [Space.Overlaps].
 func (s *Space) QueryRect(r gfx.Rect, categories Categories) iter.Seq[ecs.Entity] {
 	return func(yield func(ecs.Entity) bool) { s.query(r, categories, yield) }
 }

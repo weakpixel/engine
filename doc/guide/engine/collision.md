@@ -165,17 +165,23 @@ space.RemoveTiles(walls) // its pairs end with an Exit on the next run
 for e := range space.QueryPoint(p, collision.AllCategories) { ... }
 for e := range space.QueryRect(r, Enemy) { ... }
 if hit, ok := space.Raycast(eye, target, Wall); ok { ... } // line of sight
+if !space.Overlaps(r, Wall, collision.OverlapOpts{Except: self}) { ... } // room to stand
 ```
 
 | Method | Returns |
 | --- | --- |
 | `QueryPoint(p, categories)` | colliders of one of `categories` that contain `p` (as `gfx.Rect.Contains` for boxes, the open disc for circles) |
 | `QueryRect(r, categories)` | colliders of one of `categories` that overlap `r` (touching is not enough) |
+| `Overlaps(r, categories, opts)` | whether a collider or a solid tile of one of `categories` overlaps `r` (touching is not enough, and an empty `r` overlaps nothing) |
 | `Raycast(from, to, categories)` | the nearest `RayHit` of the segment with a collider or a solid tile cell of one of `categories` |
 | `QueryShapes(r, categories)` | the placed `*Shape`s of one of `categories` whose bounds overlap `r` (valid until the next run): what a custom mover tests itself against |
 | `TileGrids()` | every tile grid with its `TileOptions`, in the order added |
 
-Queries do not search tile grids; use the grid's own lookups. Custom shapes count by their bounds. `RayHit` has `Entity` (zero for a tile), `Tiles` and `Cell`, `Point`, `Normal` (of the face entered) and `Fraction` (0..1 along the segment). A ray that only grazes a shape (along an edge, through a corner) misses it; a ray along the line between two solid tiles is inside solid ground and hits them, also when the tiles belong to two grids (two rooms side by side, two categories of one layer); a ray that starts inside a shape hits it at `Fraction` 0 with a zero `Normal`. Queries may nest and do not allocate when ranged over directly.
+`Overlaps` and `Raycast` see tiles. The other queries yield entities, and a tile is none; which cells are in an area is a lookup of the grid (`CollisionGrid.SolidIn`).
+
+`OverlapOpts` say what `Overlaps` leaves out, and the zero value leaves out nothing: `Except` is one entity that does not count, such as the one that asks, `SkipTiles` counts only colliders and `SkipEntities` only tiles. `Overlaps` stops at the first hit, tests a partial cell by its shapes, and counts a one-way tile like any other.
+
+Custom shapes count by their bounds. `RayHit` has `Entity` (zero for a tile), `Tiles` and `Cell`, `Point`, `Normal` (of the face entered) and `Fraction` (0..1 along the segment). A ray that only grazes a shape (along an edge, through a corner) misses it; a ray along the line between two solid tiles is inside solid ground and hits them, also when the tiles belong to two grids (two rooms side by side, two categories of one layer); a ray that starts inside a shape hits it at `Fraction` 0 with a zero `Normal`. Queries may nest and do not allocate when ranged over directly.
 
 ## Replacing the broad and narrow phase
 
@@ -197,7 +203,7 @@ While the engine's debug overlay is on, `extract.DebugExtract` outlines the coll
 
 ## From scripts
 
-The `collision` namespace has `Category(name)` (through `CategoryFor`), `Raycast`, `QueryPoint`, `QueryRect` and `Contacts`: [scripting](scripting.md#engine-namespaces).
+The `collision` namespace has `Category(name)` (through `CategoryFor`), `Raycast`, `Overlaps`, `QueryPoint`, `QueryRect` and `Contacts`: [scripting](scripting.md#engine-namespaces).
 
 ## Panics
 
@@ -221,7 +227,7 @@ Kinds print as `rect`, `circle`, `anim-body`, `custom(<n>)`.
 
 ## Performance
 
-`System.Run`, `Contacts`, `QueryRect`, `QueryPoint` and `Raycast` do not allocate once warm (`AllocsPerRun` tests). Measured on a Xeon 2.8 GHz (`go test -bench . ./runtime/collision/`), with moving colliders plus 10,000 static ones and a tile floor:
+`System.Run`, `Contacts`, `QueryRect`, `QueryPoint`, `Overlaps` and `Raycast` do not allocate once warm (`AllocsPerRun` tests). Measured on a Xeon 2.8 GHz (`go test -bench . ./runtime/collision/`), with moving colliders plus 10,000 static ones and a tile floor:
 
 | Moving colliders | Spread over 4000x4000 | Clustered in 800x800 |
 | --- | --- | --- |
