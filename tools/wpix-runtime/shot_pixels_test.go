@@ -133,7 +133,7 @@ func TestShot(t *testing.T) {
 		}
 	})
 	t.Run("too slow", func(t *testing.T) {
-		code, text := run(t, nil, "--shot", filepath.Join(out, "x.png"), "--shot-at", "9000", "--shot-timeout", "1s", copyGame(t))
+		code, text := run(t, nil, "--shot", filepath.Join(out, "x.png"), "--shot-at", "9000", "--timeout", "1s", copyGame(t))
 		if code != 1 || !strings.Contains(text, "tick 9000 did not come within 1s") {
 			t.Errorf("exit code %d:\n%s", code, text)
 		}

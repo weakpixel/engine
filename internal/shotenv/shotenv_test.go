@@ -21,12 +21,12 @@ func TestFlags(t *testing.T) {
 	}{
 		{"", nil, ""},
 		{"--shot out/a.png", []string{File + "=" + abs, At + "=1", Max + "=0", Quit + "=1", Timeout + "=1m0s", Hidden + "=1"}, ""},
-		{"--shot out/a.png --shot-at 1,60 --shot-max 800 --shot-timeout 5s --show",
+		{"--shot out/a.png --shot-at 1,60 --shot-max 800 --timeout 5s --show",
 			[]string{File + "=" + abs, At + "=1,60", Max + "=800", Quit + "=1", Timeout + "=5s", Hidden + "="}, ""},
 		{"--shot a.jpg", nil, `"a.jpg" is not a .png file`},
 		{"--shot a.png --shot-at 0,x", nil, `"0" is not a tick number`},
 		{"--shot a.png --shot-max -1", nil, "--shot-max -1 is negative"},
-		{"--shot a.png --shot-timeout -1s", nil, "--shot-timeout -1s is negative"},
+		{"--shot a.png --timeout -1s", nil, "--timeout -1s is negative"},
 		{"--shot-at 3", nil, "need --shot"},
 		{"--show", nil, "need --shot"},
 	}
@@ -96,7 +96,7 @@ func TestDefaultTimeoutInHelp(t *testing.T) {
 	var f Flags
 	fs := flag.NewFlagSet("", flag.ContinueOnError)
 	f.Register(fs)
-	if u := fs.Lookup("shot-timeout").Usage; !strings.Contains(u, DefaultTimeout.String()) {
+	if u := fs.Lookup("timeout").Usage; !strings.Contains(u, DefaultTimeout.String()) {
 		t.Errorf("the help %q does not name %v", u, DefaultTimeout)
 	}
 }

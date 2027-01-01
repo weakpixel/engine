@@ -33,7 +33,7 @@ const (
 	// Quit ("1") ends the game once the pictures of At are written.
 	Quit = "WPIX_SCREENSHOT_QUIT"
 	// Timeout is how long the game may take for them with Quit ("60s").
-	Timeout = "WPIX_SCREENSHOT_TIMEOUT"
+	Timeout = "WPIX_TIMEOUT"
 	// Hidden ("1") runs the game without a visible window, sound and input
 	// devices.
 	Hidden = "WPIX_HIDDEN"
@@ -48,7 +48,7 @@ type Flags struct {
 	File    string        // --shot
 	At      string        // --shot-at, "" means tick 1
 	Max     int           // --shot-max, 0 means the full size
-	Timeout time.Duration // --shot-timeout, 0 means DefaultTimeout
+	Timeout time.Duration // --timeout, 0 means DefaultTimeout
 	Show    bool          // --show
 }
 
@@ -65,7 +65,7 @@ func (f *Flags) Register(fs flagSet) {
 	fs.StringVar(&f.File, "shot", "", "save a picture to this PNG `file` and quit, without showing a window or playing sound")
 	fs.StringVar(&f.At, "shot-at", "", "tick of the picture, 1 for the first one after loading (default 1); with several, such as 1,60, each file name gets its tick")
 	fs.IntVar(&f.Max, "shot-max", 0, "scale the picture down to at most this many pixels on its longer side")
-	fs.DurationVar(&f.Timeout, "shot-timeout", 0, "fail when the pictures take longer than this (default 1m0s)")
+	fs.DurationVar(&f.Timeout, "timeout", 0, "fail when the pictures take longer than this (default 1m0s)")
 	fs.BoolVar(&f.Show, "show", false, "with --shot, show the window while the game runs")
 }
 
@@ -74,7 +74,7 @@ func (f *Flags) Register(fs flagSet) {
 func (f Flags) Check() error {
 	if f.File == "" {
 		if f != (Flags{}) {
-			return errors.New("--shot-at, --shot-max, --shot-timeout and --show need --shot")
+			return errors.New("--shot-at, --shot-max, --timeout and --show need --shot")
 		}
 		return nil
 	}
@@ -85,7 +85,7 @@ func (f Flags) Check() error {
 		return fmt.Errorf("--shot-max %d is negative", f.Max)
 	}
 	if f.Timeout < 0 {
-		return fmt.Errorf("--shot-timeout %v is negative", f.Timeout)
+		return fmt.Errorf("--timeout %v is negative", f.Timeout)
 	}
 	if f.At != "" {
 		if _, errs := ParseAt(f.At); len(errs) > 0 {
@@ -134,7 +134,7 @@ func (f Flags) Args() []string {
 		args = append(args, "--shot-max", strconv.Itoa(f.Max))
 	}
 	if f.Timeout != 0 {
-		args = append(args, "--shot-timeout", f.Timeout.String())
+		args = append(args, "--timeout", f.Timeout.String())
 	}
 	if f.Show {
 		args = append(args, "--show")

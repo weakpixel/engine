@@ -156,7 +156,7 @@ wpix-editor assets/global/fx/fire.fx.json --shot build/fire.png --shot-max 800
 | `--shot <file.png>` | The picture: the logical frame (`game.ShotGame`). An existing file is overwritten |
 | `--shot-at <ticks>` | The tick, 1 (the default) for the first one after the initial load. With several, such as `1,60`, the files are `hall-1.png` and `hall-60.png` |
 | `--shot-max <pixels>` | `MaxSize` |
-| `--shot-timeout <duration>` | The longest time it may take, `60s` by default |
+| `--timeout <duration>` | The longest time it may take, `60s` by default |
 | `--show` | Runs the game as usual, with its window, sound and startup screen, to watch it |
 
 Without `--show` the run is hidden: no visible window, no sound, no input from the devices, no startup screen, and assets finish in the tick that loads them.
@@ -196,7 +196,7 @@ Without code changes:
 | `WPIX_SCREENSHOT_FILE` | The file of the `WPIX_SCREENSHOT_AT` captures (tick 1 without it), with the tick in the name when there are several. |
 | `WPIX_SCREENSHOT_MAX` | Their `MaxSize`. |
 | `WPIX_SCREENSHOT_QUIT` | `1`: quit after the last `WPIX_SCREENSHOT_AT` capture was written. `Update`, and so `ebiten.RunGame`, returns an error when one failed or did not come. |
-| `WPIX_SCREENSHOT_TIMEOUT` | With `WPIX_SCREENSHOT_QUIT`, the longest time until then, such as `60s`. |
+| `WPIX_TIMEOUT` | With `WPIX_SCREENSHOT_QUIT`, the longest time until then, such as `60s`. |
 | `WPIX_HIDDEN` | `1`: the hidden run described above, with or without captures. `game.IsHidden()` reports it. |
 
 A bad value is logged and ignored. They work for every program built on `game.Engine`, the `wpix-editor` tools included.
