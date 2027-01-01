@@ -221,6 +221,38 @@ func Close() { print("closed") }
 			t.Errorf("exit code %d:\n%s", code, text)
 		}
 	})
+	t.Run("pictures of tests", func(t *testing.T) {
+		const text = `package tests
+
+func TestMoves(t) {
+	t.StartWorld("start/start.world.json")
+	t.Shot("at the start")
+	t.Step(20)
+	t.Shot("later")
+}
+
+func TestParts(t) {
+	t.RunNew("one", func(t) { t.StartWorld("start/start.world.json"); t.Shot("at the start") })
+}
+`
+		dir := moverDir(t, moverLib)
+		game := strings.Replace(moverGame, "{\n", "{\n\tengine.StartWorld(\"start/start.world.json\", \"start\", \"\")\n", 1)
+		err := errors.Join(os.WriteFile(filepath.Join(dir, "game.gs"), []byte(game), 0o644), os.MkdirAll(filepath.Join(dir, "assets/tests"), 0o755), os.WriteFile(filepath.Join(dir, "assets/tests/a_test.gs"), []byte(text), 0o644))
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, printed := run(t, nil, "--test", "--shots", filepath.Join(out, "tests"), dir)
+		if code != 0 || !strings.Contains(printed, "later.png") || !strings.Contains(printed, "2 passed") {
+			t.Fatalf("exit code %d:\n%s", code, printed)
+		}
+		first, later := read(t, "tests/tests/TestMoves/at-the-start.png"), read(t, "tests/tests/TestMoves/later.png")
+		if bytes.Equal(first, later) {
+			t.Error("the two pictures are equal")
+		}
+		if !bytes.Equal(first, read(t, "tests/tests/TestParts/one/at-the-start.png")) {
+			t.Error("two games show the same tick differently")
+		}
+	})
 	t.Run("no display", func(t *testing.T) {
 		if runtime.GOOS != "linux" {
 			t.Skip("only Linux can be without a display")

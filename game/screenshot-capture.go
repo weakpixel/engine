@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"image"
 	"log"
 	"sync"
@@ -132,6 +133,26 @@ func (e *Engine) updateShots() {
 			s.env.tick(e)
 		}
 	}
+}
+
+// Capture draws the game as the last Update left it and returns the frame as a
+// PNG at the logical size, at once. It is for a program that runs the ticks
+// itself, such as a test run: no frame of the window is involved, and in a
+// window [Engine.Screenshot] is cheaper. It needs Ebiten's game loop, because
+// it reads pixels: call it from the Update or Draw that Ebiten runs. Before the
+// first Update it returns an error.
+func (e *Engine) Capture() ([]byte, error) {
+	if !e.built {
+		return nil, errors.New("game: Capture before the first Update: there is nothing to draw")
+	}
+	size := e.screen.Size
+	if err := checkShotSize(size.X, size.Y, shotLimit()); err != nil {
+		return nil, err
+	}
+	frame := ebiten.NewImage(size.X, size.Y)
+	defer frame.Deallocate()
+	e.drawGame(frame, 1)
+	return encodeShot(readScaled(frame, 1), size.X, size.Y, false)
 }
 
 // captureFrame serves the queued requests from the frame Draw just drew

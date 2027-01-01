@@ -17,6 +17,15 @@ const lastWithoutShots = "v0.7.2"
 // shotEnv checks that p can take the pictures of o.Shot and returns the
 // variables that ask a Go game for them.
 func (o Options) shotEnv(p Project) ([]string, error) {
+	if err := checkShots(p); err != nil {
+		return nil, err
+	}
+	return o.Shot.Env()
+}
+
+// checkShots returns an error when the engine of p or this machine cannot take
+// pictures.
+func checkShots(p Project) error {
 	v, from := p.Engine(), `"engine" in .weakpixel.json`
 	if !p.IsScript {
 		v, from = goEngine(p.Dir), "github.com/weakpixel/engine in go.mod"
@@ -24,12 +33,9 @@ func (o Options) shotEnv(p Project) ([]string, error) {
 		v = ""
 	}
 	if v != "" && !newer(v, lastWithoutShots) {
-		return nil, fmt.Errorf("the project runs on engine %s, which has no --shot and no --script: set %s to a release after %s", v, from, lastWithoutShots)
+		return fmt.Errorf("the project runs on engine %s, which takes no pictures from the command line: set %s to a release after %s", v, from, lastWithoutShots)
 	}
-	if err := shotenv.CheckDisplay(); err != nil {
-		return nil, err
-	}
-	return o.Shot.Env()
+	return shotenv.CheckDisplay()
 }
 
 var (

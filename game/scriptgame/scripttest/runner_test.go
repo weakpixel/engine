@@ -410,7 +410,7 @@ func TestCloseReleasesTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := newMatch(&runner{o: Options{Assets: gameFS(nil)}}, g, "tests", scriptgame.Start{})
+	m, err := newMatch(&Runner{o: Options{Assets: gameFS(nil)}}, g, "tests", scriptgame.Start{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,5 +426,44 @@ func TestCloseReleasesTypes(t *testing.T) {
 			}()
 			goscript.HostValue(typ, h)
 		}()
+	}
+}
+
+// TestShotWithoutPictures: the calls are checked in a run without pictures
+// too, which writes none.
+func TestShotWithoutPictures(t *testing.T) {
+	tests := []struct{ name, code, problem string }{
+		{"two names", `t.Start(); t.Shot("shop open"); t.Shot("shop closed")`, ""},
+		{"one name in two parts", `
+	for _, n := range (list{"a", "b"}) {
+		t.RunNew(n, func(t) { t.Start(); t.Shot("x") })
+	}
+	t.Start()
+	t.Run("c", func(t) { t.Shot("x") })
+	t.Shot("x")`, ""},
+		{"twice", `t.Start(); t.Shot("shop open"); t.Shot("shop: open")`, `has taken a picture "shop: open" already`},
+		{"no name", `t.Start(); t.Shot("?!")`, "no letter or digit"},
+		{"before the start", `t.Shot("x")`, "no tick has run yet"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			results := runFiles(t, body(tt.code))
+			got := problems(results)
+			if tt.problem == "" && got != "" || !strings.Contains(got, tt.problem) {
+				t.Errorf("problems %q, want %q", got, tt.problem)
+			}
+			for _, r := range results {
+				if len(r.Shots) > 0 {
+					t.Errorf("%s has pictures %v", r.Test, r.Shots)
+				}
+			}
+		})
+	}
+}
+
+func TestShotPath(t *testing.T) {
+	got, err := shotPath("global/lib/hero", "TestA/3 gems", "../Shop open!")
+	if want := "global/lib/hero/TestA/3-gems/Shop-open.png"; err != nil || got != want {
+		t.Errorf("shotPath = %q, %v, want %q", got, err, want)
 	}
 }

@@ -259,15 +259,16 @@ Exit codes: 0 ok, 1 failure (a download that fails or does not match its checksu
 ## test
 
 ```sh
-wpix test [--run <regexp>] [-v] [--json] [dir]
+wpix test [--run <regexp>] [--shots <folder>] [-v] [--json] [dir]
 ```
 
 Runs the tests of the script game in `dir` (default: the working folder): the functions `TestName(t)` in its `*_test.gs` files. [Tests of a script game](engine/script-tests.md) explains how to write them.
 They run on the `wpix-runtime` of the engine version that the project pins, downloaded as for [`wpix run`](#run), each test in a new game without a window. The release must be newer than v0.7.0.
 
 - **`--run`** runs only the tests whose function name matches the regular expression.
+- **`--shots`** saves the [pictures of `t.Shot`](engine/script-tests.md#take-pictures) in the folder and lists the files. It needs a display and an engine release after v0.7.2.
 - **`-v`** also lists the tests that passed, and what they printed.
-- **`--json`** writes one object per line, for editors and other tools: `event` is `start`, `pass`, `fail`, `skip` or `end`, with `package`, `test`, `key` and `line` of the test, `problems` (each with `key`, `line`, `col`, `message`, `callers`), `log` and `seconds`. The last line is always `end`, with the counts `passed`, `failed` and `skipped` or a `message` why nothing ran; output without it is of a run that broke off. Go programs read it with `testreport.Read` (package `support/testreport`).
+- **`--json`** writes one object per line, for editors and other tools: `event` is `start`, `pass`, `fail`, `skip` or `end`, with `package`, `test`, `key` and `line` of the test, `problems` (each with `key`, `line`, `col`, `message`, `callers`), `log`, `seconds`, and `shots`, the picture files. The last line is always `end`, with the counts `passed`, `failed` and `skipped` or a `message` why nothing ran; output without it is of a run that broke off. Go programs read it with `testreport.Read` (package `support/testreport`).
 
 Exit codes: 0 all tests passed, 1 a test failed, a file does not compile or no test was found, 2 a usage error (not a game folder, a Go game, a bad `--run`).
 
@@ -342,7 +343,7 @@ Tools. The project and document tools only read; the edit tools further down cha
 | `list_presets` | Presets (key, label, category, doc, features, the component keys an object made from it gets) and features (key, label, category, `oneOf`, requirements, components), optional `group` filter |
 | `list_assets` | Asset keys with their kind, filtered by `kind` and `prefix`, at most `limit` (default 200, up to 5000), with the total |
 | `check_assets` | The findings of [`wpix assets check`](#assets) |
-| `run_tests` | The result of [`wpix test`](#test) in a script game: how many tests passed, failed and were skipped, and each failure with its problems and output; `run` filters by name |
+| `run_tests` | The result of [`wpix test`](#test) in a script game: how many tests passed, failed and were skipped, and each failure with its problems and output; `run` filters by name. With `shots` also the [pictures](engine/script-tests.md#take-pictures) the tests take: the first 8 in the answer, and the files of all |
 | `list_documents` | [Worlds](engine/worlds.md) and prefabs with name and object count (a world: the objects of all its rooms, and `rooms`) |
 | `read_document` | A world or prefab: its text, the SHA-256 of the text, its objects (index, id, type, prefab) and the problems of the offline checks below. A world gives `layers`, `defaultRoom` and `rooms`, each with its objects (index, id, layer, prefab, components); its problems are those `write_asset_document` checks. `get_object` and the edit tools below take a `room` |
 | `get_object` | One object by `id` or `index`; with `merged`, a prefab instance merged over its prefab, and the fields it overrides (`Transform.Pos.X`) |

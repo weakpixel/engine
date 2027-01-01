@@ -71,6 +71,9 @@ func run(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	if tests.test {
+		tests.shots, shot.Shots = shot.Shots, ""
+	}
 	if err := errors.Join(tests.check(start), shot.Check()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
@@ -80,7 +83,7 @@ func run(args []string) int {
 		return 2
 	}
 	if tests.test && shot.Active() {
-		fmt.Fprintln(os.Stderr, "--shot and --script do not work with --test")
+		fmt.Fprintln(os.Stderr, "--shot and --script do not work with --test: a test takes pictures with t.Shot, and --shots names their folder")
 		return 2
 	}
 	l, err := chooseLayout(fs.Args())
@@ -89,6 +92,12 @@ func run(args []string) int {
 		return 1
 	}
 	if tests.test {
+		if tests.shots != "" {
+			if err := shotenv.CheckDisplay(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+		}
 		return runTests(l, tests, os.Stdout, os.Stderr)
 	}
 	if err := checkStart(l, start); err != nil {

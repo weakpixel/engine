@@ -121,6 +121,7 @@ func (m *match) addT(env *goscript.Env) {
 		"Wait":       {call: wait, params: types(anyType)},
 		"Until":      {call: until, params: types(stringType, intType, anyType), results: types(intType)},
 
+		"Shot":   {call: shot, params: types(stringType)},
 		"Player": {call: player, params: types(intType), results: types(goscript.HostValueType(m.playerType))},
 		"Key":    {call: key, params: types(stringType, boolType)},
 		"Object": {call: object, params: types(stringType), results: types(entity)},
