@@ -7,6 +7,7 @@
 package native
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"github.com/weakpixel/engine/editor/toolshell/debugpanel"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/internal/editorapp"
+	"github.com/weakpixel/engine/internal/shotenv"
 )
 
 // watchInterval is how often the asset folder is polled, so a PNG edited on
@@ -33,6 +35,9 @@ type Options struct {
 	// Sheet is --sheet: the Aseprite export a new definition starts from
 	// (a .anim.json that does not exist yet).
 	Sheet string
+	// Shot is --shot: pictures of the tool's content to take before it
+	// quits.
+	Shot shotenv.Flags
 }
 
 // flagValue is the value of the flag a kind's starter needs.
@@ -67,6 +72,11 @@ func Run(opts Options) error {
 			return err
 		}
 	}
+	if opts.Shot.File != "" {
+		if err := errors.Join(shotenv.CheckDisplay(), opts.Shot.Apply()); err != nil {
+			return err
+		}
+	}
 	panel := debugpanel.New()
 	// The overlay serves assets that are code (the fx tool's built-in
 	// sprites) next to the files of the asset root.
@@ -80,34 +90,40 @@ func Run(opts Options) error {
 		cfg.Document = doc
 	}
 	sh := toolshell.New(cfg)
-	e := newEngine(kind, fsys, sh, false)
-	runErr := runWindow(e, panel, opts.File)
+	report := sh.ReportError
+	var assetErrs []error
+	if opts.Shot.File != "" {
+		// A picture with a missing image in it is not what was asked for.
+		report = func(err error) { sh.ReportError(err); assetErrs = append(assetErrs, err) }
+	}
+	e := newEngine(kind, fsys, sh, false, report)
+	runErr := runWindow(e, panel, opts.File, func() bool { return len(assetErrs) > 0 })
 	e.Close()
-	return runErr
+	return errors.Join(append(assetErrs, runErr)...)
 }
 
 // newEngine is the engine a tool runs on: the logical screen is the window
 // itself, the tool's assets come from fsys, and the asset folder is polled so
 // a file edited on disk reloads. A headless engine has no sound.
-func newEngine(kind editorapp.Kind, fsys fs.FS, sh *toolshell.Shell, headless bool) *game.Engine {
+func newEngine(kind editorapp.Kind, fsys fs.FS, sh *toolshell.Shell, headless bool, onError func(error)) *game.Engine {
 	return game.New(game.Config{
 		Width: editorapp.FillWindow, Height: editorapp.FillWindow, IntegerScale: true,
 		NoAudio:       !kind.Sound || headless,
 		FS:            fsys,
 		WatchInterval: watchInterval,
-		OnAssetError:  sh.ReportError,
+		OnAssetError:  onError,
 		Tool:          sh,
 		Screenshots:   game.ScreenshotConfig{Key: game.DevScreenshotKey()},
 	})
 }
 
 // runWindow opens the window of e with panel drawn over it and returns when
-// it closes.
-func runWindow(e *game.Engine, panel *debugpanel.Panel, file string) error {
+// it closes. failed reports whether a run that takes pictures had errors.
+func runWindow(e *game.Engine, panel *debugpanel.Panel, file string, failed func() bool) error {
 	ebiten.SetWindowSize(1280, 720)
 	ebiten.SetWindowTitle("wpix-editor " + file)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
-	return ebiten.RunGame(physicalScreen{e, panel})
+	return ebiten.RunGame(physicalScreen{e, panel, failed})
 }
 
 // physicalScreen makes the engine's logical screen the physical screen: on a
@@ -119,7 +135,21 @@ func runWindow(e *game.Engine, panel *debugpanel.Panel, file string) error {
 // unchanged, including DrawFinalScreen.
 type physicalScreen struct {
 	*game.Engine
-	panel *debugpanel.Panel
+	panel  *debugpanel.Panel
+	failed func() bool
+}
+
+// endGrace is how long a run with errors may take to close its window before
+// the process ends with exit code 1; the engine does the same for a run
+// without errors, a little later.
+const endGrace = 3 * time.Second
+
+func (g physicalScreen) Update() error {
+	err := g.Engine.Update()
+	if err != nil && g.failed() {
+		shotenv.EndWithin(endGrace, 1)
+	}
+	return err
 }
 
 func (g physicalScreen) Layout(w, h int) (int, int) {

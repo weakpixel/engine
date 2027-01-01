@@ -17,7 +17,10 @@ func newRunCmd() *cobra.Command {
 			"version that .weakpixel.json pins in \"engine\", downloaded once into the user cache; saved\n" +
 			"changes of game.gs, game.json and the assets reload. A Go project runs with go run . in dir.\n" +
 			"With --web a script project is served to a browser, with the same hot reload.\n" +
-			"With --world a script project opens in that world, and stays there when it restarts.\n\n" +
+			"With --world a script project opens in that world, and stays there when it restarts.\n" +
+			"With --shot it saves a picture and quits, without a visible window or a sound device; the exit code\n" +
+			"is 1 when there is no picture or a script game reported an error. Linux needs a display for it:\n" +
+			"without one, put xvfb-run -a in front.\n\n" +
 			"WPIX_RUNTIME names a local wpix-runtime binary and skips the download; WPIX_RELEASE_URL and\n" +
 			"WPIX_CACHE change where releases come from and are kept. The exit code of the game is passed on.",
 		Args: cli.Args(cobra.MaximumNArgs(1)),
@@ -39,6 +42,8 @@ func newRunCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.World, "world", "", "asset key of a world to open instead of the game's own (script projects)")
 	cmd.Flags().StringVar(&opts.Room, "room", "", "room of --world to open (default: the world's default room)")
 	cmd.Flags().StringVar(&opts.Spawn, "spawn", "", "spawn point of the room to start on, with --world")
+
+	opts.Shot.Register(cmd.Flags())
 
 	return cmd
 }

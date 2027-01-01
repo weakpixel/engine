@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"github.com/weakpixel/engine/internal/shotenv"
 	"github.com/weakpixel/engine/support/project"
 	"github.com/weakpixel/engine/support/release"
 	"github.com/weakpixel/engine/tools/internal/cli"
@@ -29,6 +30,9 @@ type Options struct {
 	// World, Room and Spawn open a script project in a chosen room instead
 	// of its own first one; "" for World leaves the choice to the game.
 	World, Room, Spawn string
+
+	// Shot takes pictures of the game and ends it; the zero value runs it.
+	Shot shotenv.Flags
 
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
@@ -100,7 +104,12 @@ func Run(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
+	if err := o.Shot.Check(); err != nil {
+		return cli.Usagef("%v", err)
+	}
 	switch {
+	case o.Shot.File != "" && o.Web:
+		return cli.Usagef("--shot does not work with --web: a browser tool such as Playwright takes pictures of a page")
 	case start != nil && !p.IsScript:
 		return cli.Usagef("--world needs a script project: %s has a go.mod, and its own main opens the first room", p.Dir)
 	case start != nil && o.Web:
@@ -109,14 +118,22 @@ func Run(ctx context.Context, o Options) error {
 		return cli.Usagef("--web needs a script project: %s has a go.mod (a Go game builds its own web version, see doc/guide/engine/web.md)", p.Dir)
 	case o.Web:
 		return runWeb(ctx, p, o)
-	case !p.IsScript:
-		return passThrough(ctx, o, p.Dir, "go", "run", ".")
+	}
+	var env []string
+	if o.Shot.File != "" {
+		if env, err = o.shotEnv(p); err != nil {
+			return err
+		}
+	}
+	if !p.IsScript {
+		return passThrough(ctx, o, p.Dir, env, "go", "run", ".")
 	}
 	rt, err := RuntimePath(p)
 	if err != nil {
 		return err
 	}
-	return passThrough(ctx, o, p.Dir, rt, append(start, p.Dir)...)
+	args := append(start, o.Shot.Args()...)
+	return passThrough(ctx, o, p.Dir, nil, rt, append(args, p.Dir)...)
 }
 
 // startArgs returns the runtime's arguments for the chosen room, nil for
@@ -154,11 +171,15 @@ func RuntimePath(p Project) (string, error) {
 	return release.Ensure(v, release.RuntimeAsset())
 }
 
-// passThrough runs a program with the caller's standard streams in dir and
+// passThrough runs a program with the caller's standard streams in dir, with
+// env added to the environment, and
 // returns its exit code as a [cli.ExitError].
-func passThrough(ctx context.Context, o Options, dir, name string, args ...string) error {
+func passThrough(ctx context.Context, o Options, dir string, env []string, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
+	if env != nil {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = o.Stdin, o.Stdout, o.Stderr
 	err := cmd.Run()
 	var exit *exec.ExitError

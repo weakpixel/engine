@@ -52,6 +52,7 @@ wpix run --world forest/forest.world.json --room cave --spawn door mygame
 ```
 
 `--world` opens the game in that world instead of its own first one, to try a room without changing the game.
+[`--shot`](dev-tools.md#from-the-command-line) saves a picture of it and quits.
 `--room` is the room (default: the world's default room) and `--spawn` the spawn point; both need `--world`.
 `wpix-runtime` takes the same flags.
 The choice stays when the game restarts, and the startup screen does not show.

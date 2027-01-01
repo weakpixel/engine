@@ -45,6 +45,12 @@ type ShotRequest struct {
 	// nearest-neighbour filtering, 1..MaxShotScale; 0 means 1. Ignored for
 	// ShotWindow.
 	Scale int
+	// MaxSize scales the picture down, with a smooth filter and in its own
+	// shape, until its longer side has at most this many pixels; a smaller
+	// picture stays as it is. 0 means the full size. It works after Scale and
+	// for both targets. Meant for pictures as large as a window; in a frame
+	// of pixel art the single pixels get lost.
+	MaxSize int
 	// KeepAlpha keeps the frame's alpha channel. By default the PNG is
 	// opaque: the frame as the window shows it over black.
 	KeepAlpha bool
@@ -92,8 +98,11 @@ const maxShotSize = 4096
 const defaultShotDir = "screenshots"
 
 // shotScale returns the effective scale of r, or an error for a scale
-// outside 0..MaxShotScale or an unknown target.
+// outside 0..MaxShotScale, a negative MaxSize or an unknown target.
 func shotScale(r ShotRequest) (int, error) {
+	if r.MaxSize < 0 {
+		return 0, fmt.Errorf("game: screenshot: maximum size %d is negative", r.MaxSize)
+	}
 	switch r.Target {
 	case ShotGame:
 	case ShotWindow:
@@ -136,6 +145,41 @@ func shotCandidate(name string, n int) string {
 	}
 	ext := filepath.Ext(name)
 	return strings.TrimSuffix(name, ext) + "-" + strconv.Itoa(n) + ext
+}
+
+// shrinkShot returns w x h premultiplied RGBA pixels scaled down so that the
+// longer side is at most limit; pix itself when it already fits or limit is 0.
+// A new pixel is the average of the area it covers, so thin lines fade instead
+// of vanishing. pix is not modified.
+func shrinkShot(pix []byte, w, h, limit int) ([]byte, int, int) {
+	long := max(w, h)
+	if limit <= 0 || long <= limit {
+		return pix, w, h
+	}
+	nw, nh := max((w*limit+long/2)/long, 1), max((h*limit+long/2)/long, 1)
+	out := make([]byte, 4*nw*nh)
+	for y := range nh {
+		y0, y1 := float64(y*h)/float64(nh), float64((y+1)*h)/float64(nh)
+		for x := range nw {
+			x0, x1 := float64(x*w)/float64(nw), float64((x+1)*w)/float64(nw)
+			var sum [4]float64
+			for sy := int(y0); sy < h && float64(sy) < y1; sy++ {
+				rows := min(y1, float64(sy+1)) - max(y0, float64(sy))
+				for sx := int(x0); sx < w && float64(sx) < x1; sx++ {
+					part := rows * (min(x1, float64(sx+1)) - max(x0, float64(sx)))
+					p := pix[4*(sy*w+sx):][:4]
+					for c := range sum {
+						sum[c] += part * float64(p[c])
+					}
+				}
+			}
+			area := (x1 - x0) * (y1 - y0)
+			for c := range sum {
+				out[4*(y*nw+x)+c] = uint8(sum[c]/area + 0.5)
+			}
+		}
+	}
+	return out, nw, nh
 }
 
 // encodeShot encodes w x h premultiplied RGBA pixels (the layout of

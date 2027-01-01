@@ -51,3 +51,25 @@ web/build.sh -packed ./mygame build/web/mygame-packed
 | Files | No `os` file access: `SetWindowSize`/`SetWindowTitle` do nothing, the frame log reports an error and stays off. Store settings and saves (for example `input.Profile.Marshal` output) in `localStorage` through `syscall/js`. |
 | Screenshots | [`Engine.Screenshot`](dev-tools.md#screenshots) offers the PNG as a browser download instead of writing a file; the encode runs on the one thread. |
 | Exit | `ebiten.Termination` or a `log.Fatal` stops the game and leaves the last frame on the canvas; the shell shows "The game has ended." or the error. |
+
+## Pictures of a page
+
+The `--shot` flags and the environment variables of the [screenshots](dev-tools.md#screenshots) do not reach a page.
+A program that drives the browser takes the picture, for example with [Playwright](https://playwright.dev) while `wpix run --web` serves the game:
+
+```js
+const { chromium } = require("playwright");
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  await page.goto("http://localhost:8080/");
+  await page.getByText("Click to start").click();
+  await page.locator("canvas").waitFor();
+  await page.waitForTimeout(8000); // the startup screen and the first room
+  await page.screenshot({ path: "build/web.png" });
+  await browser.close();
+})();
+```
+
+The page runs in real time, so the picture is not of an exact tick.

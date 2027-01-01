@@ -122,6 +122,7 @@ A request is served by the next `Draw`, inside the real frame: the engine never 
 | --- | --- |
 | `Target` | `game.ShotGame` (default): the logical frame at `Config.Width` x `Config.Height`, with layer groups, post passes and `PostChain.Fade`. `game.ShotWindow`: the frame as the window shows it, at window resolution, with the final pass (or Ebiten's default scaling) and the letterbox bars of `IntegerScale`. Pixel-art captures want the first; a final-pass effect such as CRT only shows in the second. |
 | `Scale` | Enlarges a `ShotGame` capture by a whole multiple (1..8, 0 means 1) with nearest-neighbour filtering. Ignored for `ShotWindow`. |
+| `MaxSize` | Scales the picture down, in its shape and with a smooth filter, until its longer side has at most this many pixels; a smaller picture stays as it is. 0 means the full size. For pictures as large as a window; pixel art loses its single pixels. |
 | `KeepAlpha` | Keeps the frame's alpha. By default the PNG is opaque: the frame over black, as the window shows it. |
 | `Path` | The file to write natively (folder created, file overwritten). Empty means a new name in `Config.Screenshots.Dir`. |
 | `ID` | An opaque tag echoed in `ShotResult.ID`; the editor protocols use it to match answers to requests. |
@@ -129,7 +130,7 @@ A request is served by the next `Draw`, inside the real frame: the engine never 
 
 A capture never contains the stats overlay or anything a [development tool](#the-tool-hook) draws in `DrawFinal` (an editor's selection, markers and outlines, a tool's grid and panels). Debug shapes and touch controls are part of the frame and are captured.
 
-`ShotResult` has `Path` (the file written, `""` when none was), `PNG` (the encoded image), `ID`, `Width`, `Height`, `Tick` (the number of `Update`s before the frame) and `Err`. `Screenshot` never panics: an unknown target, a scale outside 1..8 or an image larger than 4096 pixels (or Ebiten's lower device limit, `ebiten.MaxImageSize`) on a side are reported in `Err`.
+`ShotResult` has `Path` (the file written, `""` when none was), `PNG` (the encoded image), `ID`, `Width`, `Height`, `Tick` (the number of `Update`s before the frame) and `Err`. `Screenshot` never panics: an unknown target, a scale outside 1..8, a negative `MaxSize` or an image larger than 4096 pixels (or Ebiten's lower device limit, `ebiten.MaxImageSize`) on a side are reported in `Err`.
 
 Where the PNG goes (`Config.Screenshots`):
 
@@ -140,6 +141,47 @@ Where the PNG goes (`Config.Screenshots`):
 
 `Screenshots.Sink func(game.ShotResult) error` replaces both: it receives every successful capture (with `PNG`, without `Path`) on the game goroutine before `Done`, and a returned error becomes `Err`. `Engine.SetScreenshotSink` sets it later. Editors use it to send captures to their host: under the [level editor and the tools](../../design/editor-protocol.md#protocol) the game never writes a file.
 
+### From the command line
+
+`wpix run`, `wpix-runtime` and `wpix-editor` save a picture and quit:
+
+```bash
+wpix run --shot build/start.png
+wpix run --world caves/caves.world.json --room hall --shot build/hall.png --shot-at 1,60
+wpix-editor assets/global/fx/fire.fx.json --shot build/fire.png --shot-max 800
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--shot <file.png>` | The picture: the logical frame (`game.ShotGame`). An existing file is overwritten |
+| `--shot-at <ticks>` | The tick, 1 (the default) for the first one after the initial load. With several, such as `1,60`, the files are `hall-1.png` and `hall-60.png` |
+| `--shot-max <pixels>` | `MaxSize` |
+| `--timeout <duration>` | The longest time it may take, `60s` by default |
+| `--show` | Runs the game as usual, with its window, sound and startup screen, to watch it |
+
+Without `--show` the run is hidden: no visible window, no sound, no input from the devices, no startup screen, and assets finish in the tick that loads them.
+The game stands still while the picture of a tick is taken.
+So the same command shows the same state of the game on a slow machine and on a fast one; colors can still differ a little between graphics cards, so don't compare pictures of different machines byte by byte.
+
+The exit code is 0 when every picture was written.
+It is 1 when a picture failed, the time was up, the game ended first, or a script game or a tool reported an error.
+
+Linux draws only with a display. On a machine without one, such as a CI runner, put `xvfb-run -a` in front; it needs no graphics card and no sound device:
+
+```yaml
+      - name: Take a picture of every start
+        run: |
+          xvfb-run -a ./wpix run --shot build/start.png
+          xvfb-run -a ./wpix run --world caves/caves.world.json --shot build/caves.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: build/*.png
+```
+
+A Go game gets the flags of `wpix run` as the variables below, so its `main` needs no change, as long as it ends with an exit code when `ebiten.RunGame` returns an error.
+In a browser, take the picture with the tool that drives it, as in [web.md](web.md#pictures-of-a-page).
+
 ### Hotkey and environment variables
 
 `Config.Screenshots.Key` (an `input.Key`, zero for none) is a development hotkey: every press, the edge from up to down of the raw key state, takes one `ShotGame` capture (`KeyTarget` picks `ShotWindow` instead). It needs no input action and works in any game. It also works while a [development tool](#the-tool-hook) pauses the game; keys the tool's own UI used never reach it. `game.DevScreenshotKey()` is F12, or F9 in a browser, which keeps F12 for its developer tools. The [starter project](../tools.md) turns it on, and so do the `wpix-editor` tools.
@@ -149,15 +191,19 @@ Without code changes:
 | Variable | Effect |
 | --- | --- |
 | `WPIX_SCREENSHOT_KEY` | A key name such as `F12`: turns the hotkey on. A `Key` set in code wins. |
-| `WPIX_SCREENSHOT_AT` | Comma-separated tick numbers, counted from the first tick after the startup screen. Each takes one `ShotGame` capture. |
+| `WPIX_SCREENSHOT_AT` | Comma-separated tick numbers, counted from the first tick after the startup screen and the initial load. Each takes one `ShotGame` capture of exactly that tick. |
 | `WPIX_SCREENSHOT_DIR` | Overrides `Config.Screenshots.Dir`. |
-| `WPIX_SCREENSHOT_QUIT` | `1`: quit after the last `WPIX_SCREENSHOT_AT` capture was written. |
+| `WPIX_SCREENSHOT_FILE` | The file of the `WPIX_SCREENSHOT_AT` captures (tick 1 without it), with the tick in the name when there are several. |
+| `WPIX_SCREENSHOT_MAX` | Their `MaxSize`. |
+| `WPIX_SCREENSHOT_QUIT` | `1`: quit after the last `WPIX_SCREENSHOT_AT` capture was written. `Update`, and so `ebiten.RunGame`, returns an error when one failed or did not come. |
+| `WPIX_TIMEOUT` | With `WPIX_SCREENSHOT_QUIT`, the longest time until then, such as `60s`. |
+| `WPIX_HIDDEN` | `1`: the hidden run described above, with or without captures. `game.IsHidden()` reports it. |
 
-`WPIX_SCREENSHOT_AT=1,60 WPIX_SCREENSHOT_QUIT=1 go run ./mygame` writes two PNGs and exits, which is how to take golden images in CI. A native window still opens, because Ebiten needs a display: use `xvfb-run` on Linux CI. A bad value is logged and ignored. They work for every program built on `game.Engine`, the `wpix-editor` tools included.
+A bad value is logged and ignored. They work for every program built on `game.Engine`, the `wpix-editor` tools included.
 
 ### Host variables
 
-A native program that drives an editor build or a `wpix-editor` tool (the [MCP server](../tools.md#the-game) does both) sets these instead of a browser page; `editor/host`, `editor/bridge` and the native `wpix-editor` read them. The names are constants of `editor/hostlink`. They share no name with the `WPIX_SCREENSHOT_*` variables above, and unset they change nothing.
+A native program that drives an editor build or a `wpix-editor` tool (the [MCP server](../tools.md#the-game) does both) sets these instead of a browser page; `editor/host`, `editor/bridge` and the native `wpix-editor` read them. The names are constants of `editor/hostlink`. They share no name with the variables above, and unset they change nothing.
 
 | Variable | Effect |
 | --- | --- |

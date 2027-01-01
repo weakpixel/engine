@@ -26,6 +26,7 @@ type Request struct {
 	Target    string `json:"target"`
 	Scale     int    `json:"scale"`
 	KeepAlpha bool   `json:"keepAlpha"`
+	MaxSize   int    `json:"maxSize"` // the longest side in pixels, 0 for the full size
 }
 
 // Answer is the game-to-host message. PNG is base64 in the JSON. Error is
@@ -42,7 +43,7 @@ type Answer struct {
 
 // shotRequest converts r into an engine request, or reports a bad target.
 func (r Request) shotRequest() (game.ShotRequest, error) {
-	req := game.ShotRequest{ID: r.ID, Scale: r.Scale, KeepAlpha: r.KeepAlpha}
+	req := game.ShotRequest{ID: r.ID, Scale: r.Scale, KeepAlpha: r.KeepAlpha, MaxSize: r.MaxSize}
 	switch r.Target {
 	case "", "game":
 		req.Target = game.ShotGame

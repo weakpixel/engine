@@ -50,7 +50,7 @@ func Test(ctx context.Context, o TestOptions) error {
 	if o.JSON {
 		args = append(args, "--json")
 	}
-	return passThrough(ctx, o.Options, p.Dir, rt, append(args, p.Dir)...)
+	return passThrough(ctx, o.Options, p.Dir, nil, rt, append(args, p.Dir)...)
 }
 
 // newer reports whether release version a comes after b. A pre-release counts

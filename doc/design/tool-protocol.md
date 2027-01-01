@@ -78,7 +78,7 @@ The page adapter carries them over `weakpixelHost.fromGame` and `toGame`, the sa
 | host → tool | `invoke` | `id`, `command`, `arguments` | Run an action or item command; answered by exactly one `result` in the tick that handled it. |
 | host → tool | `document` | `text` | The document's current text, after `ready` and after every change. |
 | host → tool | `assetsChanged` | `paths` | As for the level editor. |
-| host → tool | `screenshot` | `id`, `target?`, `scale?`, `keepAlpha?` | As for the level editor; answered by `screenshot`. |
+| host → tool | `screenshot` | `id`, `target?`, `scale?`, `keepAlpha?`, `maxSize?` | As for the level editor; answered by `screenshot`. |
 | host → tool | `open` | `path` | Show another file in the same game; answered by `ready`. Only a tool that advertises `document.open` switches files; others answer `error`. |
 
 `hostlink.Version` (3) is sent in `ready` and shared with the editor bridge.

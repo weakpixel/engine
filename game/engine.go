@@ -19,6 +19,7 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/input/ebiteninput"
 	"github.com/weakpixel/engine/input/inputsys"
+	"github.com/weakpixel/engine/internal/shotenv"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/runtime/anim"
@@ -209,6 +210,11 @@ type Engine struct {
 // Panics with "game: ..." if the pieces cannot be wired, for example when
 // cfg.World already has an incompatible resource.
 func New(cfg Config) *Engine {
+	if IsHidden() {
+		cfg = cfg.hide()
+		ebiten.SetWindowVisible(false)
+		ebiten.SetRunnableOnUnfocused(true)
+	}
 	cfg = cfg.withDefaults()
 	var shotsEnv shotEnv
 	cfg.Screenshots, shotsEnv = resolveShotEnv(cfg.Screenshots, os.Getenv)
@@ -227,6 +233,7 @@ func New(cfg Config) *Engine {
 	}
 	e := &Engine{cfg: cfg, debug: cfg.Debug, statsPage: cfg.StatsOverlay, timeScale: 1}
 	e.shots.env = shotsEnv
+	e.shots.env.ended = func(code int) { shotenv.EndWithin(endGrace, code) }
 	e.root = &Scene{name: "root", engine: e}
 	e.stack = []*Scene{e.root}
 	e.minLayer = math.MinInt16
@@ -657,10 +664,13 @@ func (e *Engine) Quit() { e.quit = true }
 // 1s/TPS, constant; the stages see it times the time scale (see
 // [Engine.SetTimeScale] and gfx.Time).
 func (e *Engine) Update() error {
+	e.deliverShots()
+	if wait, err := e.shots.env.update(e); wait || err != nil {
+		return err
+	}
 	if e.quit {
 		return ebiten.Termination
 	}
-	e.deliverShots()
 	if !e.built {
 		e.buildSchedule()
 		e.built = true
@@ -696,7 +706,7 @@ func (e *Engine) Update() error {
 		e.endTimedTick(began, schedEnd, e.lastUpdate)
 	}
 	e.frameLog.tick(e.lastUpdate.Sub(began), &e.timing)
-	if e.quit {
+	if e.quit && !e.shots.env.quit {
 		return ebiten.Termination
 	}
 	return nil
@@ -738,7 +748,7 @@ func (e *Engine) Draw(screen *ebiten.Image) {
 	}
 	now := time.Now()
 	alpha := 1.0
-	if !e.lastUpdate.IsZero() {
+	if !e.lastUpdate.IsZero() && !e.shots.env.framing {
 		alpha = min(now.Sub(e.lastUpdate).Seconds()*float64(e.tps()), 1)
 	}
 	if e.startup != nil {
