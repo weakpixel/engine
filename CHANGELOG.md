@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/weakpixel/engine/compare/v0.7.1...v0.7.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **script:** keep the memory of wpix test flat and find travelers ([#201](https://github.com/weakpixel/engine/issues/201)) ([0406b37](https://github.com/weakpixel/engine/commit/0406b3725612c424e572a7d36726964f6c1360c8))
+
 ## [0.7.1](https://github.com/weakpixel/engine/compare/v0.7.0...v0.7.1) (2027-01-01)
 
 
